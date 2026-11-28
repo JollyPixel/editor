@@ -102,6 +102,10 @@ Configures a suite and drives the `@jolly-pixel/ui` components a page renders, w
 - Roles: `CookieAuthentication` and `ContextAccess`, one network role per browser context
 - Browser: locators for dialogs, fields and tree rows, pointer geometry and drags, `pixelAt` (the
   rendered color under a client point), `recordSockets` and `CommandConsole`
+- Electron: `defineElectronConfig` runs `test/e2e/*.e2e.ts` on one worker with no web server.
+  `ElectronSession.launch` starts an app with a fresh `--user-data-dir`, which `seed` can fill
+  first, and `window` waits for the first window a predicate accepts. Disposing it closes the app
+  and deletes the folder.
 
 ### Editor
 

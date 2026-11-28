@@ -52,14 +52,18 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
   idleMs?: number | null;
 }
 
-export interface ProjectStatus {
-  slug: string;
+export interface ProjectStatus extends ProjectEntry {
   id: string | null;
   unavailable: string | null;
 }
 
+export interface ProjectHost {
+  statuses(): Promise<ProjectStatus[]>;
+  remove(slug: string): Promise<void>;
+}
+
 export class HostedProjects<TBackend extends HostedBackend>
-implements AsyncDisposable {
+implements ProjectHost, AsyncDisposable {
   #registry: ProjectRegistry;
   #openProject: (root: string) => Promise<Project>;
   #start: HostedProjectsOptions<TBackend>["start"];
@@ -105,7 +109,7 @@ implements AsyncDisposable {
   async create(
     slug: string
   ): Promise<void> {
-    await this.#openProject(await this.#registry.create(slug));
+    await this.#registry.create(slug, (root) => this.#openProject(root));
   }
 
   async import(
@@ -197,14 +201,14 @@ implements AsyncDisposable {
       }
 
       return {
-        slug: entry.slug,
+        ...entry,
         id,
         unavailable: null
       };
     }
     catch (error) {
       return {
-        slug: entry.slug,
+        ...entry,
         id,
         unavailable: reason(error)
       };

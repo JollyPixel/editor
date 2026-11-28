@@ -15,6 +15,7 @@ import {
   requireSlug
 } from "./projectEntries.ts";
 import type {
+  FolderFiller,
   ProjectEntry,
   ProjectRegistry
 } from "./ProjectRegistry.ts";
@@ -62,7 +63,8 @@ export class ProjectFolder implements ProjectRegistry {
   }
 
   async create(
-    slug: string
+    slug: string,
+    fill: FolderFiller
   ): Promise<string> {
     const root = this.#namedRoot(slug);
     try {
@@ -71,6 +73,7 @@ export class ProjectFolder implements ProjectRegistry {
     catch (error) {
       throw folderTaken(slug, error);
     }
+    await fill(root);
 
     return root;
   }

@@ -11,7 +11,7 @@
         "environment"
       ],
       "page": "index.html",
-      "preferences": "src/preferences.ts"
+      "preferences": "dist/preferences.json"
     }
   },
   "scripts": {

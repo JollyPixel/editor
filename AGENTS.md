@@ -60,7 +60,7 @@
   when present. Use the glossary's terms and update it when adding a domain
   concept.
 - These workspaces have an `AGENTS.md`; read it before changing them:
-  `packages/asset-server`, `packages/cdp`, `packages/e2e`, `packages/ecs`,
+  `packages/asset-server`, `packages/cdp`, `packages/desktop`, `packages/e2e`, `packages/ecs`,
   `packages/golem`,
   `packages/network`, `packages/pixel-draw-renderer`, `packages/server`, `packages/studio`,
   `packages/three`,

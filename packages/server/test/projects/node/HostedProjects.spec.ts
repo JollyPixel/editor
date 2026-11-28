@@ -44,6 +44,7 @@ describe("HostedProjects", () => {
 
     assert.deepEqual(statuses, [{
       slug: "castle",
+      root: path.join(folder, "castle"),
       id: null,
       unavailable: null
     }]);

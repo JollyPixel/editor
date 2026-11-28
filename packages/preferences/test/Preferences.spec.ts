@@ -144,4 +144,20 @@ describe("Preferences", () => {
     assert.deepEqual(changes[0].overrides, {});
     assert.deepEqual([...preferences], []);
   });
+
+  test("replace writes the given overrides in place of the scope's, once", () => {
+    const changes: PreferenceChange[] = [];
+    const preferences = new Preferences({
+      overrides: [["camera", { invertY: true }]],
+      write: (change) => changes.push(change)
+    });
+
+    preferences.replace(kCamera, { speed: 2 });
+    preferences.replace(kCamera, { speed: 2 });
+
+    assert.deepEqual(preferences.overrides("camera"), { speed: 2 });
+    assert.deepEqual(changes.map((change) => change.overrides), [
+      { speed: 2 }
+    ]);
+  });
 });

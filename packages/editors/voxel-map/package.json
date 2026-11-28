@@ -11,7 +11,7 @@
         "voxelmap"
       ],
       "page": "index.html",
-      "preferences": "src/preferences.ts"
+      "preferences": "dist/preferences.json"
     },
     "scene": "./scene",
     "preview": [

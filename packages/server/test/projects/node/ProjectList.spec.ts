@@ -5,6 +5,7 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -44,13 +45,19 @@ async function fixture(): Promise<Fixture> {
     }),
     project: async(...names) => {
       const root = path.join(dir, ...names);
-      const projectFile = path.join(root, PROJECT_FILE_PATH);
-      await fs.mkdir(path.dirname(projectFile), { recursive: true });
-      await fs.writeFile(projectFile, JSON.stringify({ version: 1 }));
+      await writeProjectFile(root);
 
       return root;
     }
   };
+}
+
+async function writeProjectFile(
+  root: string
+): Promise<void> {
+  const projectFile = path.join(root, PROJECT_FILE_PATH);
+  await fs.mkdir(path.dirname(projectFile), { recursive: true });
+  await fs.writeFile(projectFile, JSON.stringify({ version: 1 }));
 }
 
 async function slugs(
@@ -142,14 +149,70 @@ describe("ProjectList", () => {
     const { dir, open } = await fixture();
     const projects = open();
 
-    const castle = await projects.create("castle");
+    const castle = await projects.create("castle", writeProjectFile);
 
     assert.equal(castle, path.join(dir, "created", "castle"));
-    assert.ok((await fs.stat(castle)).isDirectory());
-    await assert.rejects(projects.create("CASTLE"), ProjectFolderError);
+    assert.deepEqual(await slugs(projects), ["castle"]);
+    await assert.rejects(
+      projects.create("CASTLE", writeProjectFile),
+      ProjectFolderError
+    );
     await fs.mkdir(path.join(dir, "created", "moon"));
-    await assert.rejects(projects.create("moon"), ProjectFolderError);
-    await assert.rejects(projects.create("../moon"), ProjectFolderError);
+    await assert.rejects(
+      projects.create("moon", writeProjectFile),
+      ProjectFolderError
+    );
+    await assert.rejects(
+      projects.create("../moon", writeProjectFile),
+      ProjectFolderError
+    );
+  });
+
+  test("announces a created project once its folder holds the project", async() => {
+    const { dir, open } = await fixture();
+    const projects = open();
+    const forest = path.join(dir, "games", "forest");
+    const projectFiles = [path.join(dir, "created", "castle"), forest].map(
+      (root) => path.join(root, PROJECT_FILE_PATH)
+    );
+    const held: number[] = [];
+    projects.on("changed", () => {
+      held.push(projectFiles.filter((file) => existsSync(file)).length);
+    });
+
+    await projects.create("castle", writeProjectFile);
+    await projects.createAt(forest, writeProjectFile);
+    await assert.rejects(
+      projects.create("moon", () => Promise.reject(new Error("no template"))),
+      { message: "no template" }
+    );
+
+    assert.deepEqual(held, [1, 2]);
+    assert.deepEqual(await slugs(projects), ["castle", "forest"]);
+  });
+
+  test("creates a project in a chosen folder only while it is empty", async() => {
+    const { dir, open } = await fixture();
+    const projects = open();
+    const castle = path.join(dir, "games", "Castle");
+    const empty = path.join(dir, "empty");
+    const notes = path.join(dir, "notes");
+    await fs.mkdir(empty);
+    await fs.mkdir(notes);
+    await fs.writeFile(path.join(notes, "todo.txt"), "draw a castle");
+
+    assert.deepEqual(await projects.createAt(castle, writeProjectFile), {
+      slug: "Castle",
+      root: castle
+    });
+    await projects.createAt(empty, writeProjectFile);
+    await assert.rejects(
+      projects.createAt(notes, writeProjectFile),
+      ProjectFolderError
+    );
+
+    assert.deepEqual(await slugs(open()), ["Castle", "empty"]);
+    assert.deepEqual(await fs.readdir(notes), ["todo.txt"]);
   });
 
   test("renames a project without moving its folder", async() => {
@@ -180,6 +243,25 @@ describe("ProjectList", () => {
     assert.deepEqual(await open().list(), []);
     assert.ok((await fs.stat(path.join(castle, PROJECT_FILE_PATH))).isFile());
     await assert.rejects(projects.remove("castle"), UnknownProjectError);
+  });
+
+  test("announces every written change and no refused one", async() => {
+    const { project, open } = await fixture();
+    const projects = open();
+    let changes = 0;
+    projects.on("changed", () => changes++);
+
+    await projects.add(await project("castle"));
+    await projects.create("forest", writeProjectFile);
+    await projects.rename("castle", "fortress");
+    await projects.remove("forest");
+    await assert.rejects(projects.remove("forest"), UnknownProjectError);
+    await assert.rejects(
+      projects.create("fortress", writeProjectFile),
+      ProjectFolderError
+    );
+
+    assert.equal(changes, 4);
   });
 
   test("hides a folder that lost its project until it comes back", async() => {

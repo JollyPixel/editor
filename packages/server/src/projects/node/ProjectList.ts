@@ -1,8 +1,10 @@
 // Import Node.js Dependencies
+import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Third-party Dependencies
+import { writeFileAtomic } from "@openally/atomic-fs";
 import { Mutex } from "@openally/mutex";
 import * as z from "zod";
 
@@ -17,6 +19,7 @@ import {
   requireSlug
 } from "./projectEntries.ts";
 import type {
+  FolderFiller,
   ProjectEntry,
   ProjectRegistry
 } from "./ProjectRegistry.ts";
@@ -43,7 +46,12 @@ export interface ProjectListOptions {
   folder: string;
 }
 
-export class ProjectList implements ProjectRegistry {
+export interface ProjectListEvents {
+  changed: [];
+}
+
+export class ProjectList extends EventEmitter<ProjectListEvents>
+  implements ProjectRegistry {
   #file: string;
   #folder: string;
   #changes = new Mutex({ concurrency: 1 });
@@ -51,6 +59,7 @@ export class ProjectList implements ProjectRegistry {
   constructor(
     options: ProjectListOptions
   ) {
+    super();
     this.#file = path.resolve(options.file);
     this.#folder = path.resolve(options.folder);
   }
@@ -79,23 +88,31 @@ export class ProjectList implements ProjectRegistry {
       throw new ProjectFolderError(`"${resolved}" holds no project`);
     }
 
-    return this.#change((entries) => {
-      const listed = entries.find((entry) => entry.root === resolved);
-      if (listed !== undefined) {
-        return listed;
-      }
-      const entry = {
-        slug: freeSlug(entries, path.basename(resolved)),
-        root: resolved
-      };
-      entries.push(entry);
+    return this.#change((entries) => listRoot(entries, resolved));
+  }
 
-      return entry;
+  async createAt(
+    root: string,
+    fill: FolderFiller
+  ): Promise<ProjectEntry> {
+    const resolved = path.resolve(root);
+
+    return this.#change(async(entries) => {
+      await fs.mkdir(resolved, { recursive: true });
+      if ((await fs.readdir(resolved)).length > 0) {
+        throw new ProjectFolderError(
+          `"${resolved}" already holds files: add it as a project folder instead`
+        );
+      }
+      await fill(resolved);
+
+      return listRoot(entries, resolved);
     });
   }
 
   async create(
-    slug: string
+    slug: string,
+    fill: FolderFiller
   ): Promise<string> {
     requireSlug(slug);
     const root = path.join(this.#folder, slug);
@@ -109,6 +126,7 @@ export class ProjectList implements ProjectRegistry {
       catch (error) {
         throw folderTaken(slug, error);
       }
+      await fill(root);
       entries.push({
         slug,
         root
@@ -152,6 +170,7 @@ export class ProjectList implements ProjectRegistry {
     const entries = await readList(this.#file);
     const result = await apply(entries);
     await writeList(this.#file, entries);
+    this.emit("changed");
 
     return result;
   }
@@ -188,10 +207,26 @@ async function writeList(
     version: 1,
     projects: entries
   });
-  const pending = `${file}.tmp`;
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(pending, `${JSON.stringify(data, null, 2)}\n`);
-  await fs.rename(pending, file);
+  await writeFileAtomic(file, `${JSON.stringify(data, null, 2)}\n`, {
+    mkdir: true
+  });
+}
+
+function listRoot(
+  entries: ProjectEntry[],
+  root: string
+): ProjectEntry {
+  const listed = entries.find((entry) => entry.root === root);
+  if (listed !== undefined) {
+    return listed;
+  }
+  const entry = {
+    slug: freeSlug(entries, path.basename(root)),
+    root
+  };
+  entries.push(entry);
+
+  return entry;
 }
 
 function listedIndex(

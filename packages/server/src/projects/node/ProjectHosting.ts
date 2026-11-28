@@ -19,8 +19,10 @@ import { SingleProject } from "./SingleProject.ts";
 // CONSTANTS
 const kProjectListFile = "projects.json";
 
-export interface ProjectHostingParts {
-  registry: ProjectRegistry;
+export interface ProjectHostingParts<
+  TRegistry extends ProjectRegistry = ProjectRegistry
+> {
+  registry: TRegistry;
   mount: ProjectMount;
   /**
    * Folder of the server's own state, such as its accounts.
@@ -34,7 +36,9 @@ export interface ProjectHostingParts {
   privateFiles?: Iterable<string>;
 }
 
-export class ProjectHosting {
+export class ProjectHosting<
+  TRegistry extends ProjectRegistry = ProjectRegistry
+> {
   static single(
     root: string
   ): ProjectHosting {
@@ -63,7 +67,7 @@ export class ProjectHosting {
   static list(
     state: string,
     folder: string
-  ): ProjectHosting {
+  ): ProjectHosting<ProjectList> {
     const resolved = path.resolve(state);
 
     return new ProjectHosting({
@@ -76,13 +80,13 @@ export class ProjectHosting {
     });
   }
 
-  readonly registry: ProjectRegistry;
+  readonly registry: TRegistry;
   readonly mount: ProjectMount;
   readonly state: string;
   readonly privateFiles: readonly string[];
 
   constructor(
-    parts: ProjectHostingParts
+    parts: ProjectHostingParts<TRegistry>
   ) {
     this.registry = parts.registry;
     this.mount = parts.mount;

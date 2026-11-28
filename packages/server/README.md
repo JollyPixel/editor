@@ -125,10 +125,14 @@ state lives:
   `<state>/projects.json` at `/p/<slug>/`, wherever they are on disk.
   `ProjectList.add(root)` lists an existing project under its folder name,
   made unique. A project created through `/api/projects/` goes to `folder`.
+  `ProjectList.createAt(root, fill)` creates one in an empty folder the
+  caller picks. A create lists the project only once `fill` has written its
+  folder, so a failed fill lists nothing.
   Deleting a project only removes it from the list, and renaming changes its
   slug, not its folder. A listed folder that lost its project file is hidden
   until the file is back. The list file is read on every call, so a change
-  another process writes answers without a restart.
+  another process writes answers without a restart. Its `registry` is the
+  `ProjectList`, which emits `changed` after each write it makes.
 
 The server's state holds the accounts. The first account to register owns the
 server: it is an admin of every project, and only it creates, imports, renames
@@ -138,6 +142,11 @@ A project opens on its first request or socket and closes after 10 minutes
 without one (`idleMs`, `null` to keep it open). `openProject` opens it: the
 caller decides where its editor and kind packages resolve from and which
 project file a new project starts with (`template`).
+
+`JollyServer.projects` and `ServerBackend.projects` are a `ProjectHost`: they
+manage the hosted projects without an account, for a process embedding the
+server. `remove(slug)` closes an open project before removing it from the
+registry, and `statuses()` gives each project's folder and why it cannot open.
 
 The server reads nothing next to its own files and ships no editor list. The
 caller also passes the assets that seed a new project (`seed`), the built

@@ -1,0 +1,29 @@
+# AGENTS.md
+
+## Builds
+
+- `vite build` writes five targets to `dist/`: `main/main.js` (ESM),
+  `preload/app/app.cjs`, `preload/studio/studio.cjs`, `server/main.mjs` and
+  `renderer/`. Sandboxed preloads cannot be ES modules nor `require` a
+  local file, so each preload is one bundle in its own folder.
+- The server entry inlines `@jolly-pixel/studio` (it exports raw `.ts`, which
+  Node does not strip under `node_modules`) and imports every other package.
+  The build fails on a package missing from `dependencies`: add it there, so
+  `pnpm deploy` ships it. Anything only Vite bundles is a devDependency.
+- `dev` serves the studio's `dist/`: run its `build:hosted` after a shell
+  change. Workspace dependencies load from their own `dist/` as usual.
+- Package through `scripts/package.ts`, never the Forge CLI: the CLI refuses
+  pnpm's isolated layout, which the app never reads since `app.asar` holds
+  only `package.json` and `dist/`.
+
+## Gotchas
+
+- `ready` fires only after the ESM main entry finishes evaluating. A top-level
+  `await app.whenReady()` never resolves: chain `.then()` instead.
+- Electron takes `app.getPath("userData")` from `--user-data-dir`, which
+  `ElectronSession` sets to a fresh folder per launch.
+- The local server's port is remembered on purpose: IndexedDB, the offline
+  Play worker and `localStorage` are scoped to the origin, port included.
+- `ipcRenderer.invoke` rejects with `Error invoking remote method '<channel>':`
+  before the main-process message. The preload strips that prefix so pages
+  show the message alone; keep it in step with Electron's wording.

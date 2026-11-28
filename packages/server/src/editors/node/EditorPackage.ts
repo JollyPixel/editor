@@ -1,7 +1,6 @@
 // Import Node.js Dependencies
 import fs from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 // Import Third-party Dependencies
 import { PreferenceScope } from "@jolly-pixel/preferences";
@@ -16,6 +15,10 @@ const kNoPreferences = {
   preferences: [],
   sharedPreferences: []
 };
+const kPreferencesFileSchema = z.object({
+  preferences: z.array(z.unknown()),
+  sharedPreferences: z.array(z.unknown())
+});
 const kKindPackageField = z.undefined({
   error: "belongs to the manifest of the asset kind package, not the editor."
 }).optional();
@@ -70,12 +73,12 @@ export interface EditorPackageData {
    */
   page: EditorPage;
   /**
-   * The scopes the module named by the manifest's `preferences` exports by
-   * default: the ones this editor declares.
+   * The `preferences` of the JSON file the manifest's `preferences` names:
+   * the scopes this editor declares.
    */
   preferences: readonly PreferenceScope[];
   /**
-   * The scopes the same module exports as `shared`: declared by another
+   * The `sharedPreferences` of the same file: scopes declared by another
    * editor and read by this one too.
    */
   sharedPreferences: readonly PreferenceScope[];
@@ -212,32 +215,23 @@ async function loadPreferences(
   file: string
 ): Promise<EditorPreferences> {
   try {
-    const module: {
-      default?: unknown;
-      shared?: unknown;
-    } = await import(pathToFileURL(file).href);
+    const scopes = kPreferencesFileSchema.parse(
+      JSON.parse(await fs.readFile(file, "utf8"))
+    );
 
     return {
-      preferences: parseScopes(module.default),
-      sharedPreferences: module.shared === undefined ?
-        [] :
-        parseScopes(module.shared)
+      preferences: scopes.preferences.map(
+        (scope) => PreferenceScope.from(scope)
+      ),
+      sharedPreferences: scopes.sharedPreferences.map(
+        (scope) => PreferenceScope.from(scope)
+      )
     };
   }
   catch (error) {
     throw new TypeError(
-      `"${packageName}" exports no valid preference scopes from "${file}".`,
+      `"${packageName}" declares no valid preference scopes in "${file}".`,
       { cause: error }
     );
   }
-}
-
-function parseScopes(
-  exported: unknown
-): PreferenceScope[] {
-  const scopes = Array.isArray(exported) ? exported : [exported];
-
-  return scopes.map(
-    (scope) => PreferenceScope.from(JSON.parse(JSON.stringify(scope)))
-  );
 }

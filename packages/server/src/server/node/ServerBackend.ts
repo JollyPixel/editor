@@ -25,7 +25,10 @@ import type { Project } from "../../project/node/Project.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
 import { UnknownProjectError } from "../../projects/node/errors/UnknownProjectError.ts";
 import { ProjectUnavailableError } from "../../projects/node/errors/ProjectUnavailableError.ts";
-import { HostedProjects } from "../../projects/node/HostedProjects.ts";
+import {
+  HostedProjects,
+  type ProjectHost
+} from "../../projects/node/HostedProjects.ts";
 import type { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
 import { ProjectIndex } from "../../projects/node/ProjectIndex.ts";
 import type {
@@ -196,6 +199,10 @@ export class ServerBackend implements AsyncDisposable {
         this.#serveProject(location, request, response, next);
       }
     };
+  }
+
+  get projects(): ProjectHost {
+    return this.#projects;
   }
 
   attach(

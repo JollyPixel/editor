@@ -215,6 +215,21 @@ export default defineConfig(typescriptConfig({
           }
         ]
       }
+    },
+    {
+      files: ["packages/desktop/src/renderer/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error", {
+            patterns: [
+              {
+                group: ["node:*", "electron"],
+                message: "Desktop pages run sandboxed: reach main through the preload API."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }));
