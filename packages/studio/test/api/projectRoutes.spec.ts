@@ -18,7 +18,7 @@ import {
 } from "@jolly-pixel/server/testing";
 
 // Import Internal Dependencies
-import { studioSeed } from "../../node/studioFiles.ts";
+import { WORKSPACE_STUDIO } from "../../node/workspace.ts";
 import { ProjectArchiveClient } from "../../src/project/ProjectArchiveClient.ts";
 import { serveBackend } from "../helpers/studioBackend.ts";
 
@@ -52,7 +52,7 @@ async function signedIn(
 }
 
 async function seededPaths(): Promise<string[]> {
-  return Object.keys(await studioSeed()).sort();
+  return Object.keys(await WORKSPACE_STUDIO.seed()).sort();
 }
 
 describe("GET /api/project/archive", () => {

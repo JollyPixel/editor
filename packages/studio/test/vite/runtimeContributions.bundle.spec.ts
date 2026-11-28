@@ -13,12 +13,16 @@ import {
   createProjectContributionsPlugin,
   findProjectContributions
 } from "@jolly-pixel/asset-server/node";
+import { ServerSettings } from "@jolly-pixel/server/node";
 
 // Import Internal Dependencies
-import { openStudioProject } from "../../node/studioFiles.ts";
+import {
+  openWorkspaceProject,
+  WORKSPACE_STUDIO
+} from "../../node/workspace.ts";
 
 // CONSTANTS
-const kStudioRoot = path.join(import.meta.dirname, "..", "..");
+const kStudioRoot = WORKSPACE_STUDIO.root;
 const kEntry = "\0runtime-contributions-entry";
 const kEditorOnly = new RegExp([
   /[\\/]packages[\\/](editors|asset-server|event-store)[\\/]/.source,
@@ -42,7 +46,9 @@ describe("runtime contributions bundle", () => {
   let moduleIds: string[];
 
   before(async() => {
-    const project = await openStudioProject();
+    const project = await openWorkspaceProject(
+      ServerSettings.parse(process.env)
+    );
     const editors = Array.from(project.editors, (editor) => editor.package);
     packages = findProjectContributions(
       [

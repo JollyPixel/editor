@@ -8,12 +8,16 @@
   or run `pnpm run build:deps` to rebuild them all.
   `pnpm run dev:editors` watches ui, editor.host and the pixel-art lib.
 - Editors and kinds under `packages/editors` and `packages/assets` resolve by
-  name from those folders (`openStudioProject` in `node/studioFiles.ts`). Add
+  name from those folders (`StudioFiles.openProject` in `node/StudioFiles.ts`). Add
   one to `package.json` only when studio code imports it, so the `^...` filter
   skips the others: rebuild with `build:deps`.
-- Open the project with `openStudioProject` and take the backend's seed and
-  shell preferences from `studioBackendFiles`: a bare `Project.open`
-  gets no package folders and an empty template.
+- Open the project with `StudioFiles.openProject` and take the backend's seed
+  and shell preferences from `backendFiles`: a bare `Project.open` gets no
+  package folders and an empty template.
+- `StudioFiles` finds every file from the root it is given, and `./node`
+  exports it for the desktop app. Only `node/workspace.ts` (`WORKSPACE_STUDIO`)
+  locates the workspace from `import.meta.dirname`. Perf and tests open the
+  workspace project with `openWorkspaceProject(settings)`.
 - Game export ships the player from `dist/` (`BuiltPlayer`), except under
   `pnpm dev`: `vite/player/DevPlayer.ts` builds it from the sources on the
   first export and again once a module it imports changes.

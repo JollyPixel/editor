@@ -18,13 +18,17 @@ import {
 } from "vite";
 import { KIND_HANDLER_INPUT } from "@jolly-pixel/asset.common/testing";
 import { PlayerPage } from "@jolly-pixel/server";
+import { ServerSettings } from "@jolly-pixel/server/node";
 import { SCRIPT_IMPORTS } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
-import { openStudioProject } from "../../node/studioFiles.ts";
+import {
+  openWorkspaceProject,
+  WORKSPACE_STUDIO
+} from "../../node/workspace.ts";
 
 // CONSTANTS
-const kStudioRoot = path.join(import.meta.dirname, "..", "..");
+const kStudioRoot = WORKSPACE_STUDIO.root;
 const kThreeCore = /[\\/]three[\\/]build[\\/]three\.core\.js$/;
 const kUiModule = /[\\/]packages[\\/]ui[\\/]dist[\\/]/;
 const kPlayerModule = /[\\/]src[\\/]play[\\/]modules[\\/]/;
@@ -102,7 +106,9 @@ describe("@jolly-pixel/studio bundle", () => {
   let workerSource: string | undefined;
 
   before(async() => {
-    const project = await openStudioProject();
+    const project = await openWorkspaceProject(
+      ServerSettings.parse(process.env)
+    );
     editorPages = Array.from(project.editors)
       .filter((editor) => editor.page.kind === "source")
       .map((editor) => editor.name);

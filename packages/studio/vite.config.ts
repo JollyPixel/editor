@@ -30,9 +30,9 @@ import { ServerSettings } from "@jolly-pixel/server/node";
 
 // Import Internal Dependencies
 import {
-  openStudioProject,
-  STUDIO_ROOT
-} from "./node/studioFiles.ts";
+  openWorkspaceProject,
+  WORKSPACE_STUDIO
+} from "./node/workspace.ts";
 import { backend } from "./vite/backend.ts";
 import { bootPreloads } from "./vite/bootPreloads.ts";
 import { scriptDocs } from "./vite/docs/scriptDocs.ts";
@@ -60,11 +60,13 @@ export default defineConfig(async(env): Promise<UserConfig> => {
     { port: PORTS.studio }
   );
   const settings = ServerSettings.parse(process.env);
-  const hosting = settings.hosting(STUDIO_ROOT);
-  const project = await openStudioProject({
-    inMemory: mode.assetServer.inMemory || settings.hostsFolder,
-    settings
-  });
+  const hosting = settings.hosting(WORKSPACE_STUDIO.root);
+  const project = await openWorkspaceProject(
+    settings,
+    {
+      inMemory: mode.assetServer.inMemory || settings.hostsFolder
+    }
+  );
   const pages = editorPages(
     new EditorPageFiles(project.editors),
     {
@@ -104,11 +106,13 @@ export default defineConfig(async(env): Promise<UserConfig> => {
       projectContributions(project),
       projectManifest(project),
       bootPreloads(),
-      scriptDocs(path.join(STUDIO_ROOT, "..")),
+      scriptDocs(path.join(WORKSPACE_STUDIO.root, "..")),
       createProjectFileWatchPlugin(project.file),
       playerModules(),
       offlinePlay(),
       mode.serve && backend({
+        files: WORKSPACE_STUDIO,
+        hosting,
         project,
         mode,
         settings,

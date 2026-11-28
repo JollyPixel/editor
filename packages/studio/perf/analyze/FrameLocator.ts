@@ -8,7 +8,7 @@ import {
 } from "@jolly-pixel/cdp";
 
 // Import Internal Dependencies
-import { STUDIO_SHELL_DIR } from "../../node/studioFiles.ts";
+import { WORKSPACE_STUDIO } from "../../node/workspace.ts";
 import { sourcePackage } from "./sourcePackage.ts";
 
 export interface ServedEditors {
@@ -101,7 +101,7 @@ export class FrameLocator {
 
     return shellAsset === undefined ?
       null :
-      SourceMapFile.load(path.join(STUDIO_SHELL_DIR, shellAsset));
+      SourceMapFile.load(path.join(WORKSPACE_STUDIO.shell, shellAsset));
   }
 }
 

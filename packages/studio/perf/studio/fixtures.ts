@@ -7,10 +7,10 @@ import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 
 // Import Internal Dependencies
-import { STUDIO_ROOT } from "../../node/studioFiles.ts";
+import { WORKSPACE_STUDIO } from "../../node/workspace.ts";
 
 // CONSTANTS
-const kRepositoryRoot = path.join(STUDIO_ROOT, "..", "..");
+const kRepositoryRoot = path.join(WORKSPACE_STUDIO.root, "..", "..");
 const kScriptSources = "packages/{editors/script,assets/script,scripting}/src/**/*.ts";
 const kMarkdownSources = "packages/*/{README.md,docs/**/*.md}";
 const kPackageManifests = "packages/**/package.json";

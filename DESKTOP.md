@@ -42,10 +42,11 @@ its own location (`STUDIO_ROOT = import.meta.dirname/..`), and Node refuses
 to strip types from `.ts` files under `node_modules`. Neither works from an
 installed app.
 
-- `studioFiles.ts` takes the studio root instead and returns the shell folder,
-  the package search folders, the template, the seed and the preference
-  scopes. `start.ts` and `vite.config.ts` pass the current root; their
-  behavior does not change. The studio exports it as `./node`.
+- `StudioFiles` (`node/StudioFiles.ts`) takes the studio root instead and
+  holds the shell folder, the package search folders, the template, the seed
+  and the preference scopes. `node/workspace.ts` builds the workspace one for
+  `start.ts`, `vite.config.ts`, perf and tests. The studio exports it as
+  `./node`.
 - The desktop bundles its main, preload and server entries with Vite, which
   inlines the studio wiring.
 - The app ships the studio's `dist/` and `public/` with the built editor and
@@ -184,8 +185,8 @@ presence and tab state stay in one place.
 
 Each step lands working on its own.
 
-1. Studio: `studioFiles` takes a root and is exported as `./node`; `start.ts`
-   and `vite.config.ts` move onto it.
+1. Studio: `StudioFiles` takes a root and is exported as `./node`; `start.ts`
+   and `vite.config.ts` move onto it. Done.
 2. Server: `ProjectList` and `ProjectHosting.list(state)`.
 3. Desktop skeleton: the workspace, the server entry and the Connections
    window with the local server. Open shows the local projects page. Runs in

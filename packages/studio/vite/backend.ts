@@ -8,17 +8,14 @@ import { PLAY_PAGE_DIR } from "@jolly-pixel/server";
 import {
   ServerBackend,
   ShellPackages,
+  type ProjectHosting,
   type ServerBackendOptions,
   type Project,
   type ServerSettings
 } from "@jolly-pixel/server/node";
 
 // Import Internal Dependencies
-import {
-  openStudioProject,
-  STUDIO_ROOT,
-  studioBackendFiles
-} from "../node/studioFiles.ts";
+import type { StudioFiles } from "../node/StudioFiles.ts";
 import { DevPlayer } from "./player/DevPlayer.ts";
 import { E2E_BACKEND_OPTIONS } from "./e2eBackend.ts";
 import type { EditorPagesApi } from "./pages/editorPages.ts";
@@ -27,6 +24,8 @@ import { playerModules } from "./player/modules.ts";
 import { projectContributions } from "./project/contributions.ts";
 
 export interface BackendPluginOptions {
+  files: StudioFiles;
+  hosting: ProjectHosting;
   project: Project;
   mode: RunMode;
   settings: ServerSettings;
@@ -40,6 +39,8 @@ export function backend(
   options: BackendPluginOptions
 ): Plugin {
   const {
+    files,
+    hosting,
     project,
     mode,
     settings
@@ -50,7 +51,6 @@ export function backend(
     name: "studio-backend",
     apply: "serve",
     async configureServer(server) {
-      const hosting = settings.hosting(STUDIO_ROOT);
       const { root } = server.config;
       const pages = options.pages.served(server);
       const player = new DevPlayer({
@@ -67,14 +67,12 @@ export function backend(
           openProject: async(root) => (
             root === project.file.root ?
               project :
-              openStudioProject({
-                settings,
-                root
-              })
+              files.openProject(root)
           ),
           shellPackages: ShellPackages.compiledFrom(project),
           ...backendOptions(mode, settings),
-          ...await studioBackendFiles(player),
+          ...await files.backendFiles(),
+          player,
           editorPages: pages,
           playPage: {
             html: pages.claim(PLAY_PAGE_DIR)
