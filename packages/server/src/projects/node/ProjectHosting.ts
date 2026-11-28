@@ -12,8 +12,12 @@ import {
   type ProjectMount
 } from "./ProjectMount.ts";
 import { ProjectFolder } from "./ProjectFolder.ts";
+import { ProjectList } from "./ProjectList.ts";
 import type { ProjectRegistry } from "./ProjectRegistry.ts";
 import { SingleProject } from "./SingleProject.ts";
+
+// CONSTANTS
+const kProjectListFile = "projects.json";
 
 export interface ProjectHostingParts {
   registry: ProjectRegistry;
@@ -53,6 +57,22 @@ export class ProjectHosting {
       mount: new PrefixMount(),
       state: path.join(resolved, STATE_DIRECTORY),
       privateFiles: [`${folderGlob(resolved)}/**`]
+    });
+  }
+
+  static list(
+    state: string,
+    folder: string
+  ): ProjectHosting {
+    const resolved = path.resolve(state);
+
+    return new ProjectHosting({
+      registry: new ProjectList({
+        file: path.join(resolved, kProjectListFile),
+        folder
+      }),
+      mount: new PrefixMount(),
+      state: resolved
     });
   }
 

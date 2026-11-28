@@ -121,6 +121,14 @@ state lives:
   `.jollypixel/project.json` at `/p/<folder name>/`. A folder added while the
   server runs answers without a restart. The server's state lives in
   `<directory>/.jollypixel/`.
+- `ProjectHosting.list(state, folder)` serves the project folders listed in
+  `<state>/projects.json` at `/p/<slug>/`, wherever they are on disk.
+  `ProjectList.add(root)` lists an existing project under its folder name,
+  made unique. A project created through `/api/projects/` goes to `folder`.
+  Deleting a project only removes it from the list, and renaming changes its
+  slug, not its folder. A listed folder that lost its project file is hidden
+  until the file is back. The list file is read on every call, so a change
+  another process writes answers without a restart.
 
 The server's state holds the accounts. The first account to register owns the
 server: it is an admin of every project, and only it creates, imports, renames
@@ -165,7 +173,7 @@ const hosting = settings.hosting(process.cwd());
 ## 🌐 Routes
 
 Each project answers these paths at `/`, or under `/p/<slug>/` with
-`ProjectHosting.folder`:
+`ProjectHosting.folder` and `ProjectHosting.list`:
 
 - `/ws-sync`: the WebSocket of the asset server and presence.
 - `/api/accounts/`: registration, sign-in and sessions.
@@ -182,9 +190,9 @@ Each project answers these paths at `/`, or under `/p/<slug>/` with
 - `/project-manifest.json`, `/editors/<name>/` and `/play/`: the project's
   manifest and pages.
 
-With `ProjectHosting.folder`, `/` redirects to the `/projects/` page, and
-`/api/projects/` lists, creates, imports, renames and deletes the hosted
-projects.
+With `ProjectHosting.folder` and `ProjectHosting.list`, `/` redirects to the
+`/projects/` page, and `/api/projects/` lists, creates, imports, renames and
+deletes the hosted projects.
 
 ## 🧪 Testing helpers
 

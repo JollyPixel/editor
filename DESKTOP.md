@@ -59,13 +59,16 @@ installed app.
 
 A third `ProjectRegistry` in `@jolly-pixel/server`, `ProjectList`, next to
 `ProjectFolder` and `SingleProject`. A headless `JollyServer` can use it as
-well; the desktop only passes `ProjectHosting.list(state)`.
+well; the desktop only passes `ProjectHosting.list(state, folder)`.
 
 - It keeps absolute project folders in a JSON file in the server's state
   folder. The slug is the folder name, deduplicated on collision, mounted with
   `PrefixMount`.
 - Add registers an existing folder holding `.jollypixel/project.json`. Create
-  makes a project in a folder the user picks, so `create` takes a parent path.
+  makes a project in the default `folder`, as the studio's New project and
+  Import do. Creating in a folder the user picks waits for step 5 and goes
+  through `HostedProjects`, which seeds the project. A listed folder that lost
+  its project file is hidden until it comes back.
 - Remove forgets the folder and never deletes a file. Rename changes the slug,
   not the folder.
 - The server state (`accounts.db` and the list) lives under
@@ -187,7 +190,7 @@ Each step lands working on its own.
 
 1. Studio: `StudioFiles` takes a root and is exported as `./node`; `start.ts`
    and `vite.config.ts` move onto it. Done.
-2. Server: `ProjectList` and `ProjectHosting.list(state)`.
+2. Server: `ProjectList` and `ProjectHosting.list(state, folder)`. Done.
 3. Desktop skeleton: the workspace, the server entry and the Connections
    window with the local server. Open shows the local projects page. Runs in
    dev on the workspace folders.
