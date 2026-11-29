@@ -3,6 +3,7 @@ import type { HostLogger } from "../../debug/readDebugLogger.ts";
 import { PageAppearance } from "../../preferences/appearance/PageAppearance.ts";
 import { EditorLaunch } from "../EditorLaunch.ts";
 import { ShellChannel } from "../../shell/ShellChannel.ts";
+import { shellWindow } from "../../shell/shellWindow.ts";
 import {
   parseLaunchMessage,
   type FrameMessage
@@ -47,11 +48,8 @@ export class HostMessageLaunchSource implements LaunchSource {
   }
 
   async read(): Promise<EditorLaunch | undefined> {
-    const { parent } = window;
-    if (
-      parent === null ||
-      parent === window
-    ) {
+    const shell = shellWindow();
+    if (shell === null) {
       return Promise.resolve(undefined);
     }
 
@@ -72,7 +70,7 @@ export class HostMessageLaunchSource implements LaunchSource {
     );
 
     window.addEventListener("message", (event) => {
-      if (event.source !== parent) {
+      if (event.source !== shell.port) {
         return;
       }
       const message = parseLaunchMessage(event.data);
@@ -90,8 +88,9 @@ export class HostMessageLaunchSource implements LaunchSource {
       const launch = EditorLaunch.fromTarget(
         message.target,
         new ShellChannel({
-          port: parent,
+          port: shell.port,
           origin: event.origin,
+          framed: shell.framed,
           launch: message
         })
       )?.viewing(message.tag ?? null);
@@ -107,7 +106,7 @@ export class HostMessageLaunchSource implements LaunchSource {
       }
     }, { signal: listening.signal });
     for (const origin of this.origins) {
-      parent.postMessage(
+      shell.port.postMessage(
         { type: "jolly-ready" } satisfies FrameMessage,
         origin
       );

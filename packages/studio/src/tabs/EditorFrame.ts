@@ -4,9 +4,17 @@ import type {
   ShellMessage
 } from "@jolly-pixel/editor.host";
 
+export interface FrameTarget {
+  readonly window: Window | null;
+  show(visible: boolean): void;
+  retitle(title: string): void;
+  remove(): void;
+}
+
 export interface EditorFrameOptions {
   id: string;
-  element: HTMLIFrameElement;
+  target: FrameTarget;
+  title: string;
   reads: ReadonlySet<string>;
   origin: string;
 }
@@ -15,9 +23,10 @@ type LaunchHints = Pick<LaunchMessage, "reveal" | "tag">;
 
 export class EditorFrame {
   readonly id: string;
-  readonly element: HTMLIFrameElement;
   readonly reads: ReadonlySet<string>;
+  readonly target: FrameTarget;
 
+  #title: string;
   #origin: string;
   #stops: Array<() => void> | null = null;
   #unsent: LaunchHints = {};
@@ -26,17 +35,36 @@ export class EditorFrame {
     options: EditorFrameOptions
   ) {
     this.id = options.id;
-    this.element = options.element;
     this.reads = options.reads;
+    this.target = options.target;
+    this.#title = options.title;
     this.#origin = options.origin;
+    this.target.retitle(this.#title);
+  }
+
+  get title(): string {
+    return this.#title;
   }
 
   accepts(
     event: MessageEvent
   ): boolean {
     return event.source !== null &&
-      event.source === this.element.contentWindow &&
+      event.source === this.target.window &&
       event.origin === this.#origin;
+  }
+
+  show(
+    visible: boolean
+  ): void {
+    this.target.show(visible);
+  }
+
+  retitle(
+    title: string
+  ): void {
+    this.#title = title;
+    this.target.retitle(title);
   }
 
   launch(
@@ -88,7 +116,7 @@ export class EditorFrame {
 
   dispose(): void {
     this.closePorts();
-    this.element.remove();
+    this.target.remove();
   }
 
   #direct(
@@ -110,6 +138,6 @@ export class EditorFrame {
     message: ShellMessage | LaunchMessage,
     transfer: Transferable[]
   ): void {
-    this.element.contentWindow?.postMessage(message, this.#origin, transfer);
+    this.target.window?.postMessage(message, this.#origin, transfer);
   }
 }

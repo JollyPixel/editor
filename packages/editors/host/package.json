@@ -31,6 +31,10 @@
     "./viewport": {
       "types": "./dist/viewport/index.d.ts",
       "default": "./dist/viewport/index.js"
+    },
+    "./window-name": {
+      "types": "./dist/shell/windowName.d.ts",
+      "default": "./dist/shell/windowName.js"
     }
   },
   "imports": {

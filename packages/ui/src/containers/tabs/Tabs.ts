@@ -181,6 +181,7 @@ export class Tabs extends LitElement {
           @dblclick=${this.#onDoubleClick}
           @mousedown=${this.#onMouseDown}
           @auxclick=${this.#onAuxClick}
+          @contextmenu=${this.#onContextMenu}
           @pointerdown=${this.#onPointerDown}
         >${icon}${text}${tab.badge === "" ?
           nothing :
@@ -387,6 +388,28 @@ export class Tabs extends LitElement {
       event.preventDefault();
       this.#requestClose(index);
     }
+  };
+
+  #onContextMenu = (
+    event: MouseEvent
+  ) => {
+    const tab = this._tabs[tabIndex(event.currentTarget)];
+    if (tab === undefined || !(event.currentTarget instanceof HTMLElement)) {
+      return;
+    }
+
+    event.preventDefault();
+    const fromPointer = event.button === 2;
+    const rect = event.currentTarget.getBoundingClientRect();
+    emitContainerEvent(
+      this,
+      "jolly-tab-context-request",
+      {
+        value: tab.value,
+        x: fromPointer ? event.clientX : rect.left,
+        y: fromPointer ? event.clientY : rect.bottom
+      }
+    );
   };
 
   #onCloseClick = (

@@ -29,6 +29,7 @@ import type {
   StudioInvokes
 } from "../preload/api.ts";
 import { AppWindow } from "./AppWindow.ts";
+import { EditorWindowBounds } from "./EditorWindowBounds.ts";
 import { forkServer } from "./forkServer.ts";
 import { LocalProjectsClient } from "./LocalProjectsClient.ts";
 import { LocalServer } from "./LocalServer.ts";
@@ -81,8 +82,11 @@ const remoteServers = new RemoteServers(path.join(kUserData, "servers.json"));
 const preferences = new PreferencesStore(
   path.join(kUserData, "preferences.json")
 );
+const editorWindowBounds = new EditorWindowBounds(
+  path.join(kUserData, "editor-window.json")
+);
 const studioWindows = new StudioWindows(
-  (url) => openStudioWindow(url, choosePartition(url))
+  (url) => openStudioWindow(url, choosePartition(url), editorWindowBounds)
 );
 const appPages = new Set<WebContents>();
 const handle = invokeHandler<AppInvokes>(
@@ -169,7 +173,10 @@ app.on("before-quit", (event) => {
   });
 });
 
-void app.whenReady().then(() => {
+void Promise.all([
+  app.whenReady(),
+  editorWindowBounds.load()
+]).then(() => {
   Menu.setApplicationMenu(applicationMenu());
   connectionsWindow.show();
 });

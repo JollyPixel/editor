@@ -2,14 +2,18 @@
 import path from "node:path";
 
 // Import Third-party Dependencies
+import { EDITOR_WINDOW_NAME_PREFIX } from "@jolly-pixel/editor.host/window-name";
 import {
   BrowserWindow,
+  dialog,
+  screen,
   shell,
   type WebContents,
   type WebPreferences
 } from "electron";
 
 // Import Internal Dependencies
+import type { EditorWindowBounds } from "./EditorWindowBounds.ts";
 import { navigation } from "./navigation.ts";
 import type { StudioWindow } from "./StudioWindows.ts";
 
@@ -57,7 +61,8 @@ export function openAppWindow(
 
 export function openStudioWindow(
   url: URL,
-  partition: string
+  partition: string,
+  editorBounds: EditorWindowBounds
 ): StudioWindow {
   const webPreferences: WebPreferences = {
     ...kIsolated,
@@ -71,7 +76,11 @@ export function openStudioWindow(
     webPreferences
   });
   const contents = window.webContents;
-  guardNavigation(contents, url.origin, webPreferences);
+  serveStudio(contents, {
+    origin: url.origin,
+    webPreferences,
+    editorBounds
+  });
 
   return {
     get url() {
@@ -92,48 +101,132 @@ export function openStudioWindow(
   };
 }
 
-function guardNavigation(
+interface StudioContents {
+  origin: string;
+  webPreferences: WebPreferences;
+  editorBounds: EditorWindowBounds;
+}
+
+function serveStudio(
   contents: WebContents,
-  origin: string,
-  webPreferences: WebPreferences
+  studio: StudioContents
 ): void {
-  function stays(
-    target: string
-  ): boolean {
-    const verdict = navigation(origin, target);
-    if (verdict === "external") {
-      void shell.openExternal(target);
+  const { origin, webPreferences, editorBounds } = studio;
+  guardNavigation(contents, origin);
+  confirmUnload(contents);
+  contents.setWindowOpenHandler(({ url: target, frameName }) => {
+    if (!stays(origin, target)) {
+      return {
+        action: "deny"
+      };
     }
 
-    return verdict === "inside";
-  }
+    const placement = isEditorWindow(frameName) ?
+      editorBounds.placement(
+        screen.getAllDisplays().map((display) => display.workArea)
+      ) :
+      {};
+
+    return {
+      action: "allow",
+      overrideBrowserWindowOptions: {
+        ...placement,
+        webPreferences
+      }
+    };
+  });
+  contents.on("did-create-window", (child, { frameName }) => {
+    serveStudio(child.webContents, studio);
+    if (isEditorWindow(frameName)) {
+      followOpener(child, contents, editorBounds);
+    }
+  });
+}
+
+function guardNavigation(
+  contents: WebContents,
+  origin: string
+): void {
   function guard(
     event: Electron.Event<{ url: string; }>
   ): void {
-    if (!stays(event.url)) {
+    if (!stays(origin, event.url)) {
       event.preventDefault();
     }
   }
 
   contents.on("will-navigate", guard);
   contents.on("will-redirect", guard);
-  contents.setWindowOpenHandler(({ url: target }) => {
-    if (!stays(target)) {
-      return {
-        action: "deny"
-      };
-    }
+}
 
-    return {
-      action: "allow",
-      overrideBrowserWindowOptions: {
-        webPreferences
-      }
-    };
+function stays(
+  origin: string,
+  target: string
+): boolean {
+  const verdict = navigation(origin, target);
+  if (verdict === "external") {
+    void shell.openExternal(target);
+  }
+
+  return verdict === "inside";
+}
+
+function isEditorWindow(
+  frameName: string
+): boolean {
+  return frameName.startsWith(EDITOR_WINDOW_NAME_PREFIX);
+}
+
+function confirmUnload(
+  contents: WebContents
+): void {
+  contents.on("will-prevent-unload", (event) => {
+    if (confirmsLeave(contents)) {
+      event.preventDefault();
+    }
   });
-  contents.on("did-create-window", (child) => {
-    guardNavigation(child.webContents, origin, webPreferences);
+}
+
+function followOpener(
+  child: BrowserWindow,
+  opener: WebContents,
+  editorBounds: EditorWindowBounds
+): void {
+  function closeChild(): void {
+    if (!child.isDestroyed()) {
+      child.close();
+    }
+  }
+
+  opener.once("destroyed", closeChild);
+  child.on("close", () => {
+    void editorBounds.remember(child.getNormalBounds());
   });
+  child.once("closed", () => {
+    if (!opener.isDestroyed()) {
+      opener.off("destroyed", closeChild);
+    }
+  });
+}
+
+function confirmsLeave(
+  contents: WebContents
+): boolean {
+  const owner = BrowserWindow.fromWebContents(contents);
+  const options: Electron.MessageBoxSyncOptions = {
+    type: "question",
+    title: "Unsaved changes",
+    message: "Leave this page?",
+    detail: "Changes that have not reached the server will be lost.",
+    buttons: ["Leave", "Stay"],
+    defaultId: 1,
+    cancelId: 1
+  };
+  const choice = owner === null ?
+    dialog.showMessageBoxSync(options) :
+    dialog.showMessageBoxSync(owner, options);
+
+  return choice === 0;
 }
 
 async function load(

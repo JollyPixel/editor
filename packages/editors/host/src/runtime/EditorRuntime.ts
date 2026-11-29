@@ -15,6 +15,7 @@ import {
   HOST_PARAMS,
   type HostParams
 } from "../params/HostParams.ts";
+import { shellWindow } from "../shell/shellWindow.ts";
 
 // CONSTANTS
 const kPerformancePaneKey = "performance";
@@ -22,10 +23,11 @@ const kPerformancePaneKey = "performance";
 export interface EditorRuntimeCreateOptions extends RuntimeOptions {
   params?: HostParams;
   /**
-   * Whether the page runs inside a frame such as a studio tab.
-   * @default window.parent !== window
+   * Whether a shell such as the studio holds the page, in a tab or in its
+   * own window.
+   * @default true when the page has a shell
    */
-  framed?: boolean;
+  inShell?: boolean;
 }
 
 export interface PerformancePaneOptions {
@@ -45,11 +47,11 @@ export class EditorRuntime {
     const {
       params = HOST_PARAMS.read(),
       renderOnDemand = true,
-      framed = window.parent !== window,
+      inShell = shellWindow() !== null,
       renderer = {},
       ...runtimeOptions
     } = options;
-    const render = params.render ?? (framed ? "on-demand" : "continuous");
+    const render = params.render ?? (inShell ? "on-demand" : "continuous");
     const runtime = await Runtime.create(
       canvas,
       {

@@ -155,6 +155,9 @@ function buildTabs(
   tabs.addEventListener("jolly-tab-edit", (event) => {
     tabs.dataset.edit = event.detail.value;
   });
+  tabs.addEventListener("jolly-tab-context-request", (event) => {
+    tabs.dataset.context = event.detail.value;
+  });
 
   return tabs;
 }

@@ -35,6 +35,7 @@ async function waitForLaunch(): Promise<PreviewLaunch> {
       shell.resolve(new ShellChannel({
         port: parent,
         origin: event.origin,
+        framed: true,
         launch
       }));
     }

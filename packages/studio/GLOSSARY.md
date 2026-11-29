@@ -175,6 +175,14 @@ opens no editor either. A tab shows the asset name
 without its kind extension and the full path on hover. A tab loads its frame
 when first focused, and the open tabs are saved under `studio:tabs`.
 
+### Editor window
+
+A tab's editor page moved to a browser window of its own with the tab's
+"Move to new window" command. The tab stays in the strip and focuses the
+window; the shell launches and serves it as it would its frame. Closing the
+window gives the tab a new frame, and closing the shell closes its windows. A
+tab with unsaved changes cannot move.
+
 ### Tab cap
 
 The most editor tabs open at once, four. Opening another asks to close the

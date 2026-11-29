@@ -312,6 +312,38 @@ export class EditorTabs {
     return true;
   }
 
+  moveToWindow(
+    id: string
+  ): boolean {
+    const entry = this.#open.get(id);
+    const moved = entry !== undefined &&
+      !entry.item.modified &&
+      this.#frames.moveToWindow(entry.tab, () => this.#reframe(entry));
+    if (moved) {
+      this.markState(id, "booting");
+    }
+
+    return moved;
+  }
+
+  isUnsaved(
+    id: string
+  ): boolean {
+    return this.#open.get(id)?.item.modified ?? false;
+  }
+
+  moveBack(
+    id: string
+  ): boolean {
+    return this.#frames.moveBack(id);
+  }
+
+  inWindow(
+    id: string
+  ): boolean {
+    return this.#frames.inWindow(id);
+  }
+
   reload(
     id: string
   ): boolean {
@@ -320,13 +352,12 @@ export class EditorTabs {
       return false;
     }
 
-    this.#frames.remove(id);
-    this.markUnsaved(id, false);
-    if (this.#active === id) {
-      this.#show(id);
+    if (this.#frames.reloadWindow(id)) {
+      this.markUnsaved(id, false);
     }
     else {
-      this.#setStatus(entry, "idle");
+      this.#frames.remove(id);
+      this.#reframe(entry);
     }
 
     return true;
@@ -443,6 +474,19 @@ export class EditorTabs {
     this.#idleWaiters = [];
     for (const resolve of waiters) {
       resolve();
+    }
+  }
+
+  #reframe(
+    entry: OpenTab
+  ): void {
+    const { id } = entry.tab;
+    this.markUnsaved(id, false);
+    if (this.#active === id) {
+      this.#show(id);
+    }
+    else {
+      this.#setStatus(entry, "idle");
     }
   }
 

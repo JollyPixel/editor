@@ -29,10 +29,10 @@ for an editor that builds its own multisampled render targets.
 
 Takes the arguments of `Runtime.create`.
 
-- In a frame, such as a studio tab, the view renders on demand: after input,
-  `world.invalidate()`, and while a `world.keepAlive()` predicate holds. A
-  component that changes the scene from room traffic must invalidate the
-  world itself.
+- When a shell holds the page, in a studio tab or in a window the studio
+  opened, the view renders on demand: after input, `world.invalidate()`, and
+  while a `world.keepAlive()` predicate holds. A component that changes the
+  scene from room traffic must invalidate the world itself.
 - A standalone page renders continuously, so the performance overlay reports
   a real frame rate. `?render=continuous` or `?render=on-demand` overrides
   both.

@@ -29,10 +29,16 @@ remains of the plan.
 The app keeps its state under Electron's `userData` folder:
 `server/accounts.db`, `server/projects.json`, `servers.json` (the saved
 remotes), `preferences.json` (the overrides of every preference scope a
-studio window wrote, restored on each server the app signs in to) and
-`local-server.json`, the port reused on the next start so the
-studio's per-origin storage survives a restart. The studio's New project goes
+studio window wrote, restored on each server the app signs in to),
+`local-server.json` (the port reused on the next start so the studio's
+per-origin storage survives a restart) and `editor-window.json`, the
+bounds the next editor window opens with. The studio's New project goes
 to `Documents/JollyPixel`; the Server window creates wherever the user picks.
+
+A studio tab moved to its own window opens as another window of that studio,
+with the same session and preload. It opens where the last editor window
+closed, if a screen still shows that spot, and closes with its studio window.
+A page that holds unsaved changes asks before its window closes or reloads.
 
 A remote server's URL must use `https`, unless it is on loopback. Each remote
 origin gets its own persistent session, cleared when the remote is removed.

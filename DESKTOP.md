@@ -1,29 +1,8 @@
 # Desktop app
 
-What remains of the desktop app plan: an editor tab in its own window, and
-signing in to the local server without the studio's dialog.
-`packages/desktop/README.md` describes what the app already does.
-
-## An editor tab in its own window
-
-One shell keeps serving every window of a project: its catalog share,
-presence and tab state stay in one place.
-
-- The editor host addresses `opener ?? parent` in
-  `HostMessageLaunchSource`; `ShellChannel` already takes the shell window as
-  its port.
-- `EditorFrame` takes either an iframe or a `Window` from `window.open`. A
-  "Move to new window" tab command opens the editor URL in a popup and
-  launches it with the same message and ports. The tab stays in the strip and
-  focuses the window.
-- Closing the window gives the tab its iframe back, which reloads the editor,
-  as moving an iframe already does. Closing the shell closes its editor
-  windows.
-- The command is offered on the web too, as a popup.
-- In the app, same-origin popups already open as `BrowserWindow`s on the
-  studio window's partition, with the studio preload, and any other URL goes
-  to the system browser (`guardNavigation` in `src/main/windows.ts`). Editor
-  windows add remembered bounds.
+What remains of the desktop app plan: signing in to the local server without
+the studio's dialog. `packages/desktop/README.md` describes what the app
+already does.
 
 ## Signing in to the local server
 
@@ -57,8 +36,6 @@ it creates the owner itself and signs its windows in.
 
 ## Tests
 
-- `EditorFrame` with a window target under happy-dom.
-- The host launch source with an opener.
 - In accounts: creating the owner refuses a second one, and an opened
   session signs its account in.
 - The desktop smoke test creates the owner from the Connections window
@@ -66,14 +43,11 @@ it creates the owner itself and signs its windows in.
 
 ## Steps
 
-1. Editor windows: the host's `opener`, the `EditorFrame` window target and
-   the tab command, then the remembered bounds in the app.
-2. Local sign-in: the accounts owner and session calls, then the desktop's
-   master password, first-run form and session cookie.
+1. The accounts owner and session calls, then the desktop's master password,
+   first-run form and session cookie.
 
-Step 1 changes editor.host, the studio and the desktop, all private. Step 2
-changes accounts, which is published and needs a changeset, plus the private
-server and desktop.
+This changes accounts, which is published and needs a changeset, plus the
+private server and desktop.
 
 ## Out of scope
 

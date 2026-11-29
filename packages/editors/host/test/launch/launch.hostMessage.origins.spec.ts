@@ -12,6 +12,7 @@ import { captureLogs } from "../helpers/logs.ts";
 import {
   fakeParent,
   frameIn,
+  openedBy,
   postFromParent
 } from "../helpers/parentFrame.ts";
 import { SHELL_ORIGIN } from "../helpers/shell.ts";
@@ -20,6 +21,39 @@ describe("HostMessageLaunchSource", () => {
   afterEach(() => {
     document.head.replaceChildren();
     window.history.replaceState(null, "", "/");
+  });
+
+  test("takes the launch posted by the window that opened the page", async(context) => {
+    const opener = fakeParent();
+    context.after(openedBy(opener));
+
+    const pending = new HostMessageLaunchSource({
+      origins: [SHELL_ORIGIN]
+    }).read();
+    assert.deepEqual(opener.posted, [
+      {
+        message: { type: "jolly-ready" },
+        origin: SHELL_ORIGIN
+      }
+    ]);
+    postFromParent(opener, { type: "jolly-launch", target: "from-opener" });
+
+    const launch = await pending;
+    assert.equal(launch?.target.value, "from-opener");
+    assert.equal(launch?.shell?.origin, SHELL_ORIGIN);
+    assert.equal(launch?.shell?.framed, false);
+  });
+
+  test("stays standalone when its opener did not open it as an editor window", async(context) => {
+    const opener = fakeParent();
+    context.after(openedBy(opener, "play"));
+
+    const launch = await new HostMessageLaunchSource({
+      origins: [SHELL_ORIGIN]
+    }).read();
+
+    assert.equal(launch, undefined);
+    assert.deepEqual(opener.posted, []);
   });
 
   test("ignores a launch from an origin outside the allow-list", async(context) => {
