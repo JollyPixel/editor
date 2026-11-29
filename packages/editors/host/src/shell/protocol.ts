@@ -87,6 +87,7 @@ const kLaunchMessageSchema = z.object({
   reveal: z.catch(z.optional(z.string()), undefined),
   appearance: z.catch(z.optional(kAppearanceSchema), undefined),
   identity: z.catch(z.nullable(kLaunchIdentitySchema), null),
+  socket: z.catch(z.optional(z.url()), undefined),
   preferences: z.catch(z.record(z.string(), kOverridesSchema), {}),
   ports: z.catch(kLaunchPortsSchema, {})
 });

@@ -59,6 +59,7 @@ export class ShellChannel implements Notifier {
   readonly catalog: ShellCatalog | null;
   readonly console: MessagePort | null;
   readonly identity: PeerIdentity | null;
+  readonly socket: URL | null;
 
   #port: ShellPort;
   #appearance: Appearance | null;
@@ -86,6 +87,7 @@ export class ShellChannel implements Notifier {
         launch.identity.peerId,
         launch.identity.avatar
       );
+    this.socket = launch.socket === undefined ? null : new URL(launch.socket);
     this.#appearance = launch.appearance ?? null;
     this.#preferences = launch.preferences;
     this.#unreadReveal = launch.reveal ?? null;

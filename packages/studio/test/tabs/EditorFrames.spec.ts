@@ -51,6 +51,7 @@ describe("EditorFrames", () => {
             target: "map-1",
             appearance: { theme: "dark", density: "comfortable" },
             identity: null,
+            socket: `${FRAME_ORIGIN}/ws-sync`,
             preferences: {}
           },
           ["catalog"],
@@ -58,6 +59,26 @@ describe("EditorFrames", () => {
         ]
       ]
     );
+  });
+
+  test("launches with the sync socket of the project the page belongs to", () => {
+    const base = document.createElement("base");
+    base.href = "/p/castle/";
+    document.head.append(base);
+    try {
+      editorFrames().show(MAP_TAB);
+      const posted = recordPosts(frame());
+
+      postFrom(frame().contentWindow, { type: "jolly-ready" });
+
+      assert.equal(
+        parseLaunchMessage(posted[0]?.[0])?.socket,
+        `${FRAME_ORIGIN}/p/castle/ws-sync`
+      );
+    }
+    finally {
+      base.remove();
+    }
   });
 
   test("launches with the shell's preferences, then pushes each change", () => {

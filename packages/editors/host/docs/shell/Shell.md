@@ -59,6 +59,7 @@ Versions menu does. `shell.onView(listener, signal)` hears each `jolly-view`.
   reveal?: string,
   appearance?: Appearance,
   identity: { username: string; peerId: string; avatar?: string; } | null,
+  socket?: string,
   preferences: Record<string, PreferenceOverrides>,
   ports: { catalog?: MessagePort; console?: MessagePort; }
 }
@@ -78,13 +79,17 @@ notifications.
 
 - The frame posts `jolly-ready` and waits one second for `jolly-launch` from
   an allowed origin. An invalid `tag`, `reveal`, `appearance`, `identity`,
-  `preferences` or `ports` field is dropped, not the whole launch.
+  `socket`, `preferences` or `ports` field is dropped, not the whole launch.
 - The frame's page stays hidden while it waits, then shows in the launch
   appearance, so it never paints its own theme or density first. It also
   shows when no launch arrives in time.
 - With `identity`, the frame joins as that peer instead of prompting, so every
   frame shares the shell's name and presence color. `avatar` is the
   same-origin path of the peer's uploaded avatar.
+- `socket` is the absolute URL of the project's sync socket, read as
+  `shell.socket`. The frame joins its rooms there instead of `/ws-sync` at its
+  origin's root, which a server hosting each project under `/p/<slug>/` does
+  not answer.
 - `shell.onAppearance(listener, signal)` calls the listener with the latest
   appearance at once, then with each `jolly-appearance`.
   `shell.onPreferences(listener, signal)` calls it once per scope with the
