@@ -2,7 +2,7 @@
 import type { ReactiveControllerHost } from "lit";
 
 // Import Internal Dependencies
-import type { LocalServerStatus } from "../preload/api.ts";
+import type { LocalServerStatus } from "../ipc/pages.ts";
 import { desktop } from "./desktop.ts";
 import { whileConnected } from "./whileConnected.ts";
 
@@ -34,7 +34,7 @@ export class LocalServerController {
     whileConnected(host, () => {
       void desktop.localServer.status().then((status) => this.#show(status));
 
-      return desktop.localServer.onStatus((status) => this.#show(status));
+      return desktop.localServer.on("status", (status) => this.#show(status));
     });
   }
 

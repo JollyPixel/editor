@@ -2,7 +2,7 @@
 import type { ReactiveControllerHost } from "lit";
 
 // Import Internal Dependencies
-import type { Unsubscribe } from "../preload/api.ts";
+import type { Unsubscribe } from "../ipc/pages.ts";
 
 export function whileConnected(
   host: ReactiveControllerHost,

@@ -1,9 +1,8 @@
-// Import Node.js Dependencies
-import fs from "node:fs/promises";
-import path from "node:path";
-
 // Import Third-party Dependencies
 import * as z from "zod";
+
+// Import Internal Dependencies
+import { JsonFile } from "../common/JsonFile.ts";
 
 // CONSTANTS
 const kAnyPort = 0;
@@ -14,23 +13,21 @@ const kPortSchema = z.object({
 export type Listen = (port: number) => Promise<URL>;
 
 export class PortFile {
-  #file: string;
+  #file: JsonFile<z.infer<typeof kPortSchema>>;
 
   constructor(
-    file: string
+    path: string
   ) {
-    this.#file = file;
+    this.#file = new JsonFile(path, kPortSchema);
   }
 
   async listen(
     listen: Listen
   ): Promise<URL> {
     const url = await this.#listenRemembered(listen);
-    await fs.mkdir(path.dirname(this.#file), { recursive: true });
-    await fs.writeFile(
-      this.#file,
-      `${JSON.stringify({ port: Number(url.port) })}\n`
-    );
+    await this.#file.write({
+      port: Number(url.port)
+    });
 
     return url;
   }
@@ -38,7 +35,7 @@ export class PortFile {
   async #listenRemembered(
     listen: Listen
   ): Promise<URL> {
-    const port = await this.#read();
+    const port = await this.#remembered();
     try {
       return await listen(port);
     }
@@ -51,28 +48,13 @@ export class PortFile {
     }
   }
 
-  async #read(): Promise<number> {
-    let text: string;
+  async #remembered(): Promise<number> {
     try {
-      text = await fs.readFile(this.#file, "utf8");
+      return (await this.#file.read())?.port ?? kAnyPort;
     }
     catch {
       return kAnyPort;
     }
-    const result = kPortSchema.safeParse(parseJson(text));
-
-    return result.success ? result.data.port : kAnyPort;
-  }
-}
-
-function parseJson(
-  text: string
-): unknown {
-  try {
-    return JSON.parse(text);
-  }
-  catch {
-    return undefined;
   }
 }
 

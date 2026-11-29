@@ -15,7 +15,7 @@ import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type { RemoteServer } from "../../preload/api.ts";
+import type { RemoteServer } from "../../ipc/pages.ts";
 import { desktop } from "../desktop.ts";
 import { LocalServerController } from "../LocalServerController.ts";
 import { rowStyles } from "../rowStyles.ts";
@@ -74,7 +74,8 @@ export class ConnectionsPage extends LitElement {
     this._remotes = [];
     this._editing = null;
     this._error = null;
-    whileConnected(this, () => desktop.remotes.onChange(
+    whileConnected(this, () => desktop.remotes.on(
+      "changed",
       () => this.#loadRemotes()
     ));
   }

@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { DesktopApp } from "../preload/api.ts";
+import type { DesktopApp } from "../ipc/pages.ts";
 
 declare global {
   interface Window {

@@ -57,6 +57,7 @@
     "@jolly-pixel/studio": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@jolly-pixel/voxel.renderer": "workspace:*",
+    "@openally/atomic-fs": "1.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -66,7 +67,6 @@
     "@jolly-pixel/asset-server": "workspace:*",
     "@jolly-pixel/e2e": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
-    "@openally/atomic-fs": "1.0.0",
     "cookie": "2.0.2",
     "electron": "45.3.1",
     "lit": "3.3.3"

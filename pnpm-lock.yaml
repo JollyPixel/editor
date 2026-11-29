@@ -959,6 +959,9 @@ importers:
       '@jolly-pixel/voxel.renderer':
         specifier: workspace:*
         version: link:../voxel-renderer
+      '@openally/atomic-fs':
+        specifier: 1.0.0
+        version: 1.0.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -981,9 +984,6 @@ importers:
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../ui
-      '@openally/atomic-fs':
-        specifier: 1.0.0
-        version: 1.0.0
       cookie:
         specifier: 2.0.2
         version: 2.0.2

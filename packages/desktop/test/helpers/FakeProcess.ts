@@ -1,13 +1,16 @@
+// Import Node.js Dependencies
+import { setImmediate } from "node:timers/promises";
+
 // Import Internal Dependencies
 import {
   LocalServer,
   type ServerProcess
-} from "../../src/main/LocalServer.ts";
-import type { LocalServerStatus } from "../../src/preload/api.ts";
+} from "../../src/main/local/LocalServer.ts";
+import type { LocalServerStatus } from "../../src/ipc/pages.ts";
 import type {
   ServerCommand,
   ServerReport
-} from "../../src/server/protocol.ts";
+} from "../../src/ipc/server.ts";
 
 export type SignIn = (url: URL, sessionCookie: string) => Promise<void>;
 
@@ -94,6 +97,19 @@ export function runningServer(): LocalServerFixture {
     url: "http://127.0.0.1:4100/",
     sessionCookie: null
   });
+
+  return fixture;
+}
+
+export async function ownedServer(): Promise<LocalServerFixture> {
+  const fixture = createServer();
+  fixture.server.start();
+  fixture.processes[0].report({
+    type: "ready",
+    url: "http://127.0.0.1:4100/",
+    sessionCookie: "jolly_session=token; Max-Age=60; Path=/"
+  });
+  await setImmediate();
 
   return fixture;
 }

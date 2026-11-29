@@ -23,7 +23,7 @@ import {
   type ListedProject,
   type LocalServerStatus,
   type LogLine
-} from "../../preload/api.ts";
+} from "../../ipc/pages.ts";
 import { desktop } from "../desktop.ts";
 import { LocalServerController } from "../LocalServerController.ts";
 import { rowStyles } from "../rowStyles.ts";
@@ -136,10 +136,11 @@ export class ServerPage extends LitElement {
     this._lines = [];
     this._projects = [];
     this._error = null;
-    whileConnected(this, () => desktop.logs.onLine((line) => {
+    whileConnected(this, () => desktop.logs.on("line", (line) => {
       this._lines = [...this._lines, line].slice(-LOG_LINES_KEPT);
     }));
-    whileConnected(this, () => desktop.projects.onChange(
+    whileConnected(this, () => desktop.projects.on(
+      "changed",
       () => this.#loadProjects()
     ));
   }
