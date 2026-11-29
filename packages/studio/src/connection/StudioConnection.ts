@@ -20,6 +20,7 @@ import {
 import { StudioSignedIn } from "../accounts/StudioSignedIn.ts";
 import type { StudioUser } from "../accounts/StudioUser.ts";
 import { StudioClients } from "../api/StudioClients.ts";
+import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
 import "../shell/account/SignInDialog.ts";
 
 export interface StudioConnection {
@@ -28,7 +29,9 @@ export interface StudioConnection {
   user: StudioUser;
 }
 
-export function connectStudio(): Promise<StudioConnection> {
+export function connectStudio(
+  preferencesMirror?: PreferencesMirror
+): Promise<StudioConnection> {
   if (
     import.meta.env.MODE === "static" ||
       HOST_PARAMS.read().offline !== undefined
@@ -38,12 +41,14 @@ export function connectStudio(): Promise<StudioConnection> {
 
   return withOfflineFallback({
     message: "The asset catalog is unreachable.",
-    online: connectOnline,
+    online: () => connectOnline(preferencesMirror),
     offline: connectOffline
   });
 }
 
-async function connectOnline(): Promise<StudioConnection> {
+async function connectOnline(
+  preferencesMirror: PreferencesMirror | undefined
+): Promise<StudioConnection> {
   const accounts = new AccountsClient({
     url: new URL(`.${ACCOUNTS_URL_PATH}`, document.baseURI)
   });
@@ -57,7 +62,8 @@ async function connectOnline(): Promise<StudioConnection> {
         url: new URL(`.${DEFAULT_WEBSOCKET_PATH}`, document.baseURI)
       })
     }),
-    reload: () => location.reload()
+    reload: () => location.reload(),
+    preferencesMirror
   });
 
   return {

@@ -8,6 +8,7 @@ import {
 } from "vite";
 import {
   createAssetServerPlugin,
+  createEditorPreferencesPlugin,
   createProjectFileWatchPlugin,
   createProjectKindsPlugin,
   ProjectFile,
@@ -50,6 +51,7 @@ export default defineConfig(async(env): Promise<UserConfig> => {
     server: mode.server,
     plugins: [
       mode.plugins(),
+      createEditorPreferencesPlugin(),
       createProjectKindsPlugin(kinds),
       createProjectFileWatchPlugin(projectFile),
       createAssetServerPlugin({

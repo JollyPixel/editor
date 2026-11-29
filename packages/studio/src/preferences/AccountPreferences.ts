@@ -10,6 +10,8 @@ import { preferenceOverridesSchema } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import type { PreferencesClient } from "./PreferencesClient.ts";
+import type { PreferencesMirror } from "./PreferencesMirror.ts";
+import { ScopeOutbox } from "./ScopeOutbox.ts";
 
 // CONSTANTS
 export const PREFERENCES_CHANNEL = "jolly-pixel:preferences";
@@ -32,16 +34,19 @@ export interface AccountPreferencesOptions {
    * @default new BroadcastChannel(PREFERENCES_CHANNEL)
    */
   channel?: BroadcastChannel | null;
+  /**
+   * A copy of the preferences kept outside the server, such as the desktop
+   * app's. Every change is written to it.
+   */
+  mirror?: PreferencesMirror;
 }
 
 export class AccountPreferences implements Disposable {
   readonly preferences: Preferences;
 
   #accountId: string;
-  #client: AccountPreferencesClient;
   #channel: BroadcastChannel | null;
-  #pending = new Map<string, PreferenceOverrides>();
-  #sending = new Set<string>();
+  #outboxes: ScopeOutbox[];
   #errorListeners = new Set<(message: string) => void>();
 
   constructor(
@@ -49,7 +54,19 @@ export class AccountPreferences implements Disposable {
     options: AccountPreferencesOptions
   ) {
     this.#accountId = options.accountId;
-    this.#client = options.client;
+    const { client, mirror } = options;
+    this.#outboxes = [
+      this.#outbox(
+        "Preferences not saved",
+        (scope, overrides) => client.replace(scope, overrides)
+      )
+    ];
+    if (mirror !== undefined) {
+      this.#outboxes.push(this.#outbox(
+        "Preferences not saved on this machine",
+        (scope, overrides) => mirror.write(scope, overrides)
+      ));
+    }
     this.#channel = options.channel === undefined ?
       new BroadcastChannel(PREFERENCES_CHANNEL) :
       options.channel;
@@ -83,43 +100,33 @@ export class AccountPreferences implements Disposable {
       scope: change.scope,
       overrides: change.overrides
     });
-    this.#pending.set(change.scope, change.overrides);
-    void this.#send(change.scope);
-  }
-
-  async #send(
-    scope: string
-  ): Promise<void> {
-    if (this.#sending.has(scope)) {
-      return;
-    }
-
-    this.#sending.add(scope);
-    try {
-      let overrides = this.#pending.get(scope);
-      while (overrides !== undefined) {
-        this.#pending.delete(scope);
-        await this.#replace(scope, overrides);
-        overrides = this.#pending.get(scope);
-      }
-    }
-    finally {
-      this.#sending.delete(scope);
+    for (const outbox of this.#outboxes) {
+      outbox.post(change.scope, change.overrides);
     }
   }
 
-  async #replace(
-    scope: string,
-    overrides: PreferenceOverrides
-  ): Promise<void> {
-    try {
-      await this.#client.replace(scope, overrides);
-    }
-    catch (error) {
-      const message = `Preferences not saved: ${errorMessage(error)}`;
-      for (const listener of this.#errorListeners) {
-        listener(message);
+  #outbox(
+    failure: string,
+    deliver: (
+      scope: string,
+      overrides: PreferenceOverrides
+    ) => Promise<unknown>
+  ): ScopeOutbox {
+    return new ScopeOutbox(async(scope, overrides) => {
+      try {
+        await deliver(scope, overrides);
       }
+      catch (error) {
+        this.#report(`${failure}: ${errorMessage(error)}`);
+      }
+    });
+  }
+
+  #report(
+    message: string
+  ): void {
+    for (const listener of this.#errorListeners) {
+      listener(message);
     }
   }
 

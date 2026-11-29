@@ -8,6 +8,7 @@ import { EditorPageFolders } from "../../editors/node/EditorPageFolders.ts";
 import { BuiltPlayer } from "../../game/node/BuiltPlayer.ts";
 import type { Project } from "../../project/node/Project.ts";
 import { ShellPackages } from "../../project/node/ShellPackages.ts";
+import type { ProjectHost } from "../../projects/node/HostedProjects.ts";
 import type { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
 import { serveBuild } from "../../http/node/serveBuild.ts";
 import {
@@ -92,6 +93,10 @@ export class JollyServer implements AsyncDisposable {
     backend.attach(this.#http, {
       ownsUpgrades: true
     });
+  }
+
+  get projects(): ProjectHost {
+    return this.#backend.projects;
   }
 
   async listen(

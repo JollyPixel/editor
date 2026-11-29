@@ -67,6 +67,21 @@ export function defineE2EConfig(
   };
 }
 
+export function defineElectronConfig(): PlaywrightTestConfig {
+  const ci = Boolean(process.env.CI);
+
+  return {
+    testDir: "./test/e2e",
+    testMatch: "**/*.e2e.ts",
+    fullyParallel: false,
+    workers: 1,
+    retries: ci ? 1 : 0,
+    use: {
+      trace: ci ? "on-first-retry" : "off"
+    }
+  };
+}
+
 export interface ScenarioConfigOptions {
   port: number;
   command: string;

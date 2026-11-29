@@ -12,7 +12,7 @@
       ],
       "dist": "dist-page",
       "page": "page/index.html",
-      "preferences": "src/preferences.ts"
+      "preferences": "dist/preferences.json"
     }
   },
   "exports": {
@@ -30,7 +30,7 @@
   },
   "scripts": {
     "prepublishOnly": "rimraf ./dist && tsc -b",
-    "build": "tsc -b",
+    "build": "tsc -b && node scripts/writePreferences.ts",
     "build:page": "vite build",
     "build:watch": "pnpm run \"/^build:watch:/\"",
     "build:watch:page": "vite build --watch",

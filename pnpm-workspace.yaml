@@ -17,6 +17,7 @@ trustLockfile: false
 strictDepBuilds: true
 dangerouslyAllowAllBuilds: false
 allowBuilds:
+  electron-winstaller: true
   esbuild: false
   node-av: false
 

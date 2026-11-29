@@ -16,7 +16,7 @@ flowchart TB
 
 - The project file lists the editors and kinds. Only the server writes it.
 - `vite/backend` mounts the back-end in dev, `JollyServer` when hosted. The static build has none and starts offline.
-- The back-end lives in `@jolly-pixel/server`. The studio passes it the shell, the project template, the seed and the package folders from `node/studioFiles.ts`.
+- The back-end lives in `@jolly-pixel/server`. The studio passes it the shell, the project template, the seed and the package folders from a `StudioFiles` (`node/StudioFiles.ts`), built from the studio root.
 - Code: `node/`, `vite/`.
 
 ## Data in the shell, code in the frames

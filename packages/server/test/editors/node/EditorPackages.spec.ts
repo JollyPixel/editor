@@ -48,14 +48,17 @@ const kPaletteScope = {
 
 async function createPreferencesPackage(
   root: string,
-  module: string
+  scopes: object
 ): Promise<void> {
   const directory = await writeEditorPackage(path.join(root, "editor"), {
     name: "voxel-map",
     kinds: ["voxelmap"],
-    preferences: "preferences.mjs"
+    preferences: "preferences.json"
   });
-  await fs.writeFile(path.join(directory, "preferences.mjs"), module);
+  await fs.writeFile(
+    path.join(directory, "preferences.json"),
+    JSON.stringify(scopes)
+  );
 }
 
 describe("EditorPackages", () => {
@@ -142,15 +145,12 @@ describe("EditorPackages", () => {
     assert.strictEqual(voxelMap.page.kind, "source");
   });
 
-  test("reads the scopes the package's module exports by default and as shared", async() => {
+  test("reads the declared and shared scopes of the package's preferences file", async() => {
     const root = await kRoots.create();
-    await createPreferencesPackage(
-      root,
-      [
-        `export default [${JSON.stringify(kGridScope)}];`,
-        `export const shared = [${JSON.stringify(kPaletteScope)}];`
-      ].join("\n")
-    );
+    await createPreferencesPackage(root, {
+      preferences: [kGridScope],
+      sharedPreferences: [kPaletteScope]
+    });
 
     const editors = await EditorPackages.read(
       ["./editor"],
@@ -165,16 +165,16 @@ describe("EditorPackages", () => {
     assert.deepEqual(shared.map((scope) => scope.name), ["pixel-art"]);
   });
 
-  test("rejects a preferences module that exports no valid scope", async() => {
+  test("rejects a preferences file that holds no valid scope", async() => {
     const root = await kRoots.create();
-    await createPreferencesPackage(
-      root,
-      "export default { name: \"Voxel Map\" };"
-    );
+    await createPreferencesPackage(root, {
+      preferences: [{ name: "Voxel Map" }],
+      sharedPreferences: []
+    });
 
     await assert.rejects(
       EditorPackages.read(["./editor"], new PackageResolver(root)),
-      /"\.\/editor" exports no valid preference scopes/
+      /"\.\/editor" declares no valid preference scopes/
     );
   });
 

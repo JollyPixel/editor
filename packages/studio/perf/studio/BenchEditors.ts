@@ -2,11 +2,14 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+// Import Third-party Dependencies
+import { ServerSettings } from "@jolly-pixel/server/node";
+
 // Import Internal Dependencies
 import {
-  openStudioProject,
-  STUDIO_ROOT
-} from "../../node/studioFiles.ts";
+  openWorkspaceProject,
+  WORKSPACE_STUDIO
+} from "../../node/workspace.ts";
 import {
   MAP,
   MODEL,
@@ -22,7 +25,7 @@ import {
 } from "./fixtures.ts";
 
 // CONSTANTS
-const kPackagesRoot = path.join(STUDIO_ROOT, "..");
+const kPackagesRoot = path.join(WORKSPACE_STUDIO.root, "..");
 const kLargeFixtureBytes = 100 * 1024;
 const kSmallFixtureBytes = 20 * 1024;
 const kBenchTargets: BenchTarget[] = [
@@ -154,9 +157,12 @@ export class BenchEditors implements Iterable<BenchEditor> {
   readonly #distByPage: ReadonlyMap<string, string>;
 
   static async read(): Promise<BenchEditors> {
-    const project = await openStudioProject({
-      inMemory: true
-    });
+    const project = await openWorkspaceProject(
+      ServerSettings.parse(process.env),
+      {
+        inMemory: true
+      }
+    );
     const dists = new Map(
       Array.from(project.editors, ({ name, dist }) => [name, dist])
     );

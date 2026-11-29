@@ -12,11 +12,17 @@ import {
   type ProjectMount
 } from "./ProjectMount.ts";
 import { ProjectFolder } from "./ProjectFolder.ts";
+import { ProjectList } from "./ProjectList.ts";
 import type { ProjectRegistry } from "./ProjectRegistry.ts";
 import { SingleProject } from "./SingleProject.ts";
 
-export interface ProjectHostingParts {
-  registry: ProjectRegistry;
+// CONSTANTS
+const kProjectListFile = "projects.json";
+
+export interface ProjectHostingParts<
+  TRegistry extends ProjectRegistry = ProjectRegistry
+> {
+  registry: TRegistry;
   mount: ProjectMount;
   /**
    * Folder of the server's own state, such as its accounts.
@@ -30,7 +36,9 @@ export interface ProjectHostingParts {
   privateFiles?: Iterable<string>;
 }
 
-export class ProjectHosting {
+export class ProjectHosting<
+  TRegistry extends ProjectRegistry = ProjectRegistry
+> {
   static single(
     root: string
   ): ProjectHosting {
@@ -56,13 +64,29 @@ export class ProjectHosting {
     });
   }
 
-  readonly registry: ProjectRegistry;
+  static list(
+    state: string,
+    folder: string
+  ): ProjectHosting<ProjectList> {
+    const resolved = path.resolve(state);
+
+    return new ProjectHosting({
+      registry: new ProjectList({
+        file: path.join(resolved, kProjectListFile),
+        folder
+      }),
+      mount: new PrefixMount(),
+      state: resolved
+    });
+  }
+
+  readonly registry: TRegistry;
   readonly mount: ProjectMount;
   readonly state: string;
   readonly privateFiles: readonly string[];
 
   constructor(
-    parts: ProjectHostingParts
+    parts: ProjectHostingParts<TRegistry>
   ) {
     this.registry = parts.registry;
     this.mount = parts.mount;

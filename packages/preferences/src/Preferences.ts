@@ -116,6 +116,20 @@ export class Preferences {
     ));
   }
 
+  replace(
+    scope: PreferenceScope,
+    overrides: PreferenceOverrides
+  ): void {
+    const cleared = Object.keys(this.overrides(scope.name))
+      .filter((field) => scope.has(field))
+      .map((field) => [field, scope.fields[field].default]);
+
+    this.update(scope, {
+      ...Object.fromEntries(cleared),
+      ...overrides
+    });
+  }
+
   receive(
     scope: string,
     overrides: PreferenceOverrides

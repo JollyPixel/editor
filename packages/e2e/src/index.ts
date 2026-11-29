@@ -7,5 +7,6 @@ export * from "./config/playwright.ts";
 export * from "./config/plugins/prebundleWorkspace.ts";
 export * from "./config/ports.ts";
 export * from "./config/RunMode.ts";
+export * from "./electron/ElectronSession.ts";
 export * from "./roles/ContextAccess.ts";
 export * from "./roles/CookieAuthentication.ts";

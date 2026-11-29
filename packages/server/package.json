@@ -59,6 +59,8 @@
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/scripting": "workspace:*",
+    "@openally/atomic-fs": "1.0.0",
+    "@openally/mutex": "4.0.0",
     "@openally/servo": "1.2.0",
     "cookie": "2.0.2",
     "fastify": "5.12.8",

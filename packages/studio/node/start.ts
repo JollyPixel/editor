@@ -5,31 +5,21 @@ import {
 } from "@jolly-pixel/server/node";
 
 // Import Internal Dependencies
-import {
-  openStudioProject,
-  STUDIO_ROOT,
-  STUDIO_SHELL_DIR,
-  studioSeed
-} from "./studioFiles.ts";
-import { SHELL_PREFERENCES } from "../shared/preferences.ts";
+import { WORKSPACE_STUDIO } from "./workspace.ts";
 
 // CONSTANTS
 const kShutdownSignals = ["SIGINT", "SIGTERM"] as const;
 
 const settings = ServerSettings.parse(process.env);
-const hosting = settings.hosting(STUDIO_ROOT);
+const hosting = settings.hosting(WORKSPACE_STUDIO.root);
 const server = await JollyServer.open({
   hosting,
-  openProject: (root) => openStudioProject({
-    settings,
-    root
-  }),
-  shell: STUDIO_SHELL_DIR,
+  openProject: (root) => WORKSPACE_STUDIO.openProject(root),
+  shell: WORKSPACE_STUDIO.shell,
   allowedHosts: settings.allowedHosts,
   compression: settings.compression,
   backend: {
-    seed: await studioSeed(),
-    preferences: SHELL_PREFERENCES,
+    ...await WORKSPACE_STUDIO.backendFiles(),
     trustProxy: settings.trustProxy,
     accounts: {
       masterPassword: settings.masterPassword,

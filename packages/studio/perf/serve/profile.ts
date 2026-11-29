@@ -13,16 +13,15 @@ import {
 import { PORTS } from "@jolly-pixel/e2e";
 import {
   JollyServer,
-  ProjectHosting
+  ProjectHosting,
+  ServerSettings
 } from "@jolly-pixel/server/node";
 
 // Import Internal Dependencies
 import {
-  openStudioProject,
-  STUDIO_SHELL_DIR,
-  studioSeed
-} from "../../node/studioFiles.ts";
-import { SHELL_PREFERENCES } from "../../shared/preferences.ts";
+  openWorkspaceProject,
+  WORKSPACE_STUDIO
+} from "../../node/workspace.ts";
 import { E2E_BACKEND_OPTIONS } from "../../vite/e2eBackend.ts";
 
 const { values: args } = parseArgs({
@@ -33,17 +32,19 @@ const { values: args } = parseArgs({
   }
 });
 
-const project = await openStudioProject({
-  inMemory: true
-});
+const project = await openWorkspaceProject(
+  ServerSettings.parse(process.env),
+  {
+    inMemory: true
+  }
+);
 const server = await JollyServer.open({
   hosting: ProjectHosting.single(project.file.root),
   openProject: async() => project,
-  shell: STUDIO_SHELL_DIR,
+  shell: WORKSPACE_STUDIO.shell,
   backend: {
     inMemory: true,
-    seed: await studioSeed(),
-    preferences: SHELL_PREFERENCES,
+    ...await WORKSPACE_STUDIO.backendFiles(),
     ...E2E_BACKEND_OPTIONS
   }
 });

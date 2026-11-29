@@ -16,7 +16,7 @@ import {
 
 // Import Internal Dependencies
 import { STUDIO_PROJECT_FILE } from "../../../node/projectTemplate.ts";
-import { STUDIO_ROOT } from "../../../node/studioFiles.ts";
+import { WORKSPACE_STUDIO } from "../../../node/workspace.ts";
 import { SEEDED_PROJECTS } from "./seededProjects.ts";
 
 // CONSTANTS
@@ -30,7 +30,7 @@ await writeProject(SEEDED_PROJECTS.forest, randomUUID(), "request");
 
 process.env[PROJECTS_FOLDER_ENV] = folder;
 const server = await createServer({
-  root: STUDIO_ROOT,
+  root: WORKSPACE_STUDIO.root,
   mode: "e2e",
   cacheDir: kCacheDir,
   server: {

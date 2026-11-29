@@ -1,0 +1,72 @@
+{
+  "name": "@jolly-pixel/desktop",
+  "description": "Electron app that runs a local studio server and opens studio windows",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "productName": "JollyPixel",
+  "main": "dist/main/main.js",
+  "files": [
+    "dist/server"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "build:app": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted && pnpm run build",
+    "dev": "vite build && electron .",
+    "package": "pnpm run build:app && node scripts/package.ts package",
+    "make": "pnpm run build:app && node scripts/package.ts make",
+    "test-only": "node --test \"test/**/*.spec.ts\"",
+    "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint src test scripts vite.config.ts forge.config.ts playwright.config.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JollyPixel/editor.git",
+    "directory": "packages/desktop"
+  },
+  "keywords": [],
+  "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
+  "license": "MIT",
+  "dependencies": {
+    "@jolly-pixel/asset.environment": "workspace:*",
+    "@jolly-pixel/asset.font": "workspace:*",
+    "@jolly-pixel/asset.model": "workspace:*",
+    "@jolly-pixel/asset.pixel-art": "workspace:*",
+    "@jolly-pixel/asset.scene": "workspace:*",
+    "@jolly-pixel/asset.script": "workspace:*",
+    "@jolly-pixel/asset.sound": "workspace:*",
+    "@jolly-pixel/asset.voxel-animation": "workspace:*",
+    "@jolly-pixel/asset.voxel-map": "workspace:*",
+    "@jolly-pixel/asset.voxel-model": "workspace:*",
+    "@jolly-pixel/editor.environment": "workspace:*",
+    "@jolly-pixel/editor.host": "workspace:*",
+    "@jolly-pixel/editor.model": "workspace:*",
+    "@jolly-pixel/editor.pixel-art": "workspace:*",
+    "@jolly-pixel/editor.scene": "workspace:*",
+    "@jolly-pixel/editor.script": "workspace:*",
+    "@jolly-pixel/editor.sound": "workspace:*",
+    "@jolly-pixel/editor.texture": "workspace:*",
+    "@jolly-pixel/editor.voxel-map": "workspace:*",
+    "@jolly-pixel/editor.voxel-model": "workspace:*",
+    "@jolly-pixel/pixel-draw.renderer": "workspace:*",
+    "@jolly-pixel/preferences": "workspace:*",
+    "@jolly-pixel/server": "workspace:*",
+    "@jolly-pixel/studio": "workspace:*",
+    "@jolly-pixel/utils": "workspace:*",
+    "@jolly-pixel/voxel.renderer": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electron-forge/core": "8.0.1",
+    "@electron-forge/maker-squirrel": "8.0.1",
+    "@electron-forge/maker-zip": "8.0.1",
+    "@jolly-pixel/asset-server": "workspace:*",
+    "@jolly-pixel/e2e": "workspace:*",
+    "@jolly-pixel/ui": "workspace:*",
+    "@openally/atomic-fs": "1.0.0",
+    "electron": "45.3.1",
+    "lit": "3.3.3"
+  }
+}

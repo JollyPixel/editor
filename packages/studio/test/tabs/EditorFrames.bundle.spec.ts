@@ -9,8 +9,11 @@ import {
   type Rolldown
 } from "vite";
 
+// Import Internal Dependencies
+import { WORKSPACE_STUDIO } from "../../node/workspace.ts";
+
 // CONSTANTS
-const kStudioRoot = path.join(import.meta.dirname, "..", "..");
+const kStudioRoot = WORKSPACE_STUDIO.root;
 const kForbiddenModules = /\/(node_modules\/three|engine\/(dist|src)\/components)\//;
 
 describe("EditorFrames bundle", () => {

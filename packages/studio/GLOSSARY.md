@@ -138,9 +138,10 @@ The `jollypixel.editor` field of an editor package's `package.json`:
 `{ name, kinds, dist?, page?, preferences? }`. It tells the studio which kinds
 the editor opens, which folder holds its built page, with `page`, which source
 HTML the studio build compiles together with the shell, and with
-`preferences`, which module exports the editor's preference scopes: by
-default the ones it declares, as `shared` the ones it reads from another
-editor.
+`preferences`, which JSON file holds the editor's preference scopes:
+`preferences` for the ones it declares, `sharedPreferences` for the ones it
+reads from another editor. The editor's `build` writes it to
+`dist/preferences.json` from the exports of `src/preferences.ts`.
 
 ### Project manifest
 
@@ -214,6 +215,12 @@ them from the `access` section; offline, only export is allowed.
 Who the shell runs for: the signed-in account online, or nobody offline. It
 holds the project rights, the preferences and what Play opens; online only, it
 also holds the account, the roster, the share links and the agent tokens.
+
+### Preferences mirror
+
+A copy of the preferences kept outside the server, such as the desktop app's.
+The shell writes every change to it and, when it boots, replaces each scope it
+declares with the mirrored overrides.
 
 ### Project owner
 

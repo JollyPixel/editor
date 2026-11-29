@@ -6,6 +6,7 @@ export * from "./projects/node/ProjectHosting.ts";
 export * from "./projects/node/ProjectMount.ts";
 export * from "./projects/node/ProjectRegistry.ts";
 export * from "./projects/node/ProjectFolder.ts";
+export * from "./projects/node/ProjectList.ts";
 export * from "./projects/node/SingleProject.ts";
 export * from "./projects/node/OpenProjects.ts";
 export * from "./projects/node/HostedProjects.ts";

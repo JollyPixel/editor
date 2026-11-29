@@ -30,6 +30,7 @@ import type { FileDownload } from "../browser/FileDownload.ts";
 import { StudioAgentTokens } from "../golem/StudioAgentTokens.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
 import { AccountPreferences } from "../preferences/AccountPreferences.ts";
+import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
 import { StudioProjectSettings } from "../project/StudioProjectSettings.ts";
 import { StudioShareLinks } from "../shares/StudioShareLinks.ts";
 import { SessionRenewal } from "./SessionRenewal.ts";
@@ -58,6 +59,11 @@ export interface StudioSignInOptions {
    */
   connect: (profile: PeerMetadata) => Client;
   reload: () => void;
+  /**
+   * Keeps a copy of the account's preferences outside the server, such as
+   * the desktop app's. Every change is written to it.
+   */
+  preferencesMirror?: PreferencesMirror;
 }
 
 export interface StudioSignedInOptions extends StudioSignInOptions {
@@ -82,7 +88,8 @@ export class StudioSignedIn extends EventTarget {
       ...options,
       preferences: new AccountPreferences(overrides, {
         accountId: account.id,
-        client: options.api.preferences
+        client: options.api.preferences,
+        mirror: options.preferencesMirror
       }),
       rights,
       sections

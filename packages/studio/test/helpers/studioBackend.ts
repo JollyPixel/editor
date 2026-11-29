@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import {
-  BuiltPlayer,
-  ServerSettings
-} from "@jolly-pixel/server/node";
+import { ServerSettings } from "@jolly-pixel/server/node";
 import {
   listenBackend,
   type ServeBackendOptions,
@@ -11,21 +8,22 @@ import {
 
 // Import Internal Dependencies
 import {
-  STUDIO_SHELL_DIR,
-  openStudioProject,
-  studioBackendFiles
-} from "../../node/studioFiles.ts";
+  openWorkspaceProject,
+  WORKSPACE_STUDIO
+} from "../../node/workspace.ts";
 
 export async function serveBackend(
   options: ServeBackendOptions = {}
 ): Promise<ServedBackend> {
-  const project = await openStudioProject({
-    inMemory: true,
-    settings: ServerSettings.parse({})
-  });
+  const project = await openWorkspaceProject(
+    ServerSettings.parse({}),
+    {
+      inMemory: true
+    }
+  );
 
   return listenBackend(project, {
     ...options,
-    ...await studioBackendFiles(new BuiltPlayer(STUDIO_SHELL_DIR))
+    ...await WORKSPACE_STUDIO.backendFiles()
   });
 }

@@ -26,7 +26,7 @@
 - The server never locates files relative to itself and ships no editor list.
   Its caller passes the shell folder, the project template, the seed, the
   game player, the shell's preference scopes and the package folders; the
-  studio does it from `node/studioFiles.ts`. Only `src/testing/` resolves
+  studio does it from `node/StudioFiles.ts`. Only `src/testing/` resolves
   `asset.voxel-map` from this package's own install, for its fixture project.
 - Only `ServerSettings` reads environment variables. Everything else
   takes typed options, such as the accounts' `masterPassword`.

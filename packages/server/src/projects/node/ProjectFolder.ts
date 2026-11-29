@@ -3,14 +3,19 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Third-party Dependencies
-import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
 import { STATE_DIRECTORY } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import { PROJECT_SLUG_PATTERN } from "../api.ts";
-import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
 import { UnknownProjectError } from "./errors/UnknownProjectError.ts";
+import {
+  folderTaken,
+  heldProjects,
+  holdsProject,
+  requireSlug
+} from "./projectEntries.ts";
 import type {
+  FolderFiller,
   ProjectEntry,
   ProjectRegistry
 } from "./ProjectRegistry.ts";
@@ -45,7 +50,8 @@ export class ProjectFolder implements ProjectRegistry {
     const children = await fs.readdir(this.#directory, {
       withFileTypes: true
     });
-    const entries = children
+
+    return heldProjects(children
       .filter((child) => child.isDirectory() &&
         PROJECT_SLUG_PATTERN.test(child.name))
       .map((child) => {
@@ -53,18 +59,12 @@ export class ProjectFolder implements ProjectRegistry {
           slug: child.name,
           root: this.#root(child.name)
         };
-      });
-    const held = await Promise.all(
-      entries.map((entry) => holdsProject(entry.root))
-    );
-
-    return entries
-      .filter((_entry, index) => held[index])
-      .sort((left, right) => left.slug.localeCompare(right.slug));
+      }));
   }
 
   async create(
-    slug: string
+    slug: string,
+    fill: FolderFiller
   ): Promise<string> {
     const root = this.#namedRoot(slug);
     try {
@@ -73,6 +73,7 @@ export class ProjectFolder implements ProjectRegistry {
     catch (error) {
       throw folderTaken(slug, error);
     }
+    await fill(root);
 
     return root;
   }
@@ -115,9 +116,7 @@ export class ProjectFolder implements ProjectRegistry {
   #namedRoot(
     slug: string
   ): string {
-    if (!PROJECT_SLUG_PATTERN.test(slug)) {
-      throw new ProjectFolderError(`"${slug}" cannot name a project`);
-    }
+    requireSlug(slug);
 
     return this.#root(slug);
   }
@@ -126,26 +125,6 @@ export class ProjectFolder implements ProjectRegistry {
     slug: string
   ): string {
     return path.join(this.#directory, slug);
-  }
-}
-
-function folderTaken(
-  slug: string,
-  cause?: unknown
-): ProjectFolderError {
-  return new ProjectFolderError(`a folder is already named "${slug}"`, cause);
-}
-
-async function holdsProject(
-  root: string
-): Promise<boolean> {
-  try {
-    const stats = await fs.stat(path.join(root, PROJECT_FILE_PATH));
-
-    return stats.isFile();
-  }
-  catch {
-    return false;
   }
 }
 

@@ -47,3 +47,6 @@ devDepends on this package. Locators match `jolly-*` tags and ARIA roles;
   because a row's accessible name includes its action labels.
 - `RunMode` keeps the asset server in memory in `--mode e2e` and every build,
   so tests never touch the project on disk.
+- Electron's `window` event fires at `about:blank`, before the app loads the
+  page, so `ElectronSession.window` polls `windows()` instead of filtering
+  `waitForEvent("window")` by URL.

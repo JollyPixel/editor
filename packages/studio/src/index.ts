@@ -26,6 +26,10 @@ import {
 import { EditorRegistry } from "./editors/EditorRegistry.ts";
 import { EditorPrefetch } from "./editors/EditorPrefetch.ts";
 import "./icons.ts";
+import {
+  PREFERENCES_MIRROR_KEY,
+  restoreMirrored
+} from "./preferences/PreferencesMirror.ts";
 import { StudioAppearance } from "./preferences/StudioAppearance.ts";
 import { SettingsSections } from "./shell/settings/SettingsSections.ts";
 import { settingsConsole } from "./shell/settings/settingsConsole.ts";
@@ -77,17 +81,22 @@ async function boot(): Promise<void> {
     hint: new LocalStorageAdapter()
   });
   const editorConsole = mountConsole({ appearance });
-  const [connection, manifest] = await Promise.all([
-    connectStudio(),
-    ProjectManifest.fetch(document.baseURI)
+  const mirror = window[PREFERENCES_MIRROR_KEY];
+  const [connection, manifest, mirrored] = await Promise.all([
+    connectStudio(mirror),
+    ProjectManifest.fetch(document.baseURI),
+    mirror?.read().catch(() => {
+      return {};
+    }) ?? {}
   ]);
   const { user } = connection;
   const { preferences } = user;
-  appearance.follow(preferences);
   const scopes = new PreferenceScopes(
     SHELL_PREFERENCES,
     manifest.editorScopes()
   );
+  restoreMirrored(preferences, scopes, mirrored);
+  appearance.follow(preferences);
   const editors = createEditorRegistry(manifest, connection.editorQuery);
   const settings = new SettingsSections({
     user,
