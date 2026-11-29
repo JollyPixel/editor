@@ -1,4 +1,5 @@
 // Import Internal Dependencies
+import { EDITOR_WINDOW_NAME_PREFIX } from "#src/shell/windowName.ts";
 import { SHELL_ORIGIN } from "./shell.ts";
 
 export type FakeParent = MessagePort & {
@@ -28,19 +29,20 @@ export function fakeParent(): FakeParent {
 export function frameIn(
   parent: MessageEventSource
 ): () => void {
-  const descriptor = Object.getOwnPropertyDescriptor(window, "parent");
-  Object.defineProperty(window, "parent", {
-    configurable: true,
-    get: () => parent
-  });
+  return stubWindow("parent", parent);
+}
+
+export function openedBy(
+  opener: MessageEventSource,
+  name = `${EDITOR_WINDOW_NAME_PREFIX}map`
+): () => void {
+  const restoreOpener = stubWindow("opener", opener);
+  const previousName = window.name;
+  window.name = name;
 
   return () => {
-    if (descriptor === undefined) {
-      Reflect.deleteProperty(window, "parent");
-    }
-    else {
-      Object.defineProperty(window, "parent", descriptor);
-    }
+    window.name = previousName;
+    restoreOpener();
   };
 }
 
@@ -54,4 +56,24 @@ export function postFromParent(
     origin,
     data
   }));
+}
+
+function stubWindow(
+  property: "parent" | "opener",
+  value: MessageEventSource
+): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(window, property);
+  Object.defineProperty(window, property, {
+    configurable: true,
+    get: () => value
+  });
+
+  return () => {
+    if (descriptor === undefined) {
+      Reflect.deleteProperty(window, property);
+    }
+    else {
+      Object.defineProperty(window, property, descriptor);
+    }
+  };
 }

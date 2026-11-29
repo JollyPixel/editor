@@ -55,6 +55,19 @@ test.describe("Tabs", () => {
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
   });
 
+  test("a right click or Shift+F10 requests a menu for that tab without selecting it", async({ page }) => {
+    await openTabs(page);
+
+    const host = page.locator("jolly-tabs");
+    const tabs = host.locator("[role=tab]");
+    await tabs.nth(1).click({ button: "right" });
+    await expect(host).toHaveAttribute("data-context", "stone");
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+
+    await tabs.first().press("Shift+F10");
+    await expect(host).toHaveAttribute("data-context", "grass");
+  });
+
   test("the line variant shows a segment label only on hover", async({ page }) => {
     await openTabs(page, { line: true });
 

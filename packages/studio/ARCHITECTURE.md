@@ -45,6 +45,11 @@ flowchart TB
 ```
 
 - The iframe is created on first focus, then only hidden: moving it would reload it.
+- An editor window replaces the tab's iframe with a popup and a placeholder
+  in the frames container. The shell polls `closed` to give the tab its
+  iframe back. Its `window.open` name starts with the editor host's
+  `EDITOR_WINDOW_NAME_PREFIX`, which tells the page to take its launch from
+  its opener and the desktop app to remember the window's bounds.
 - The launch carries ports for the shell catalog and the frame's console.
 - Code: `src/tabs/`, `src/shell/`.
 

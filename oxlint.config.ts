@@ -12,7 +12,13 @@ import { typescriptConfig } from "@openally/config.oxlint";
 const kUiElements = readdirSync(new URL("./packages/ui/src/elements", import.meta.url))
   .map((file: string) => file.replace(/\.ts$/, ""));
 const kAssetServerLayers = ["common", "model", "storage", "catalog", "live", "client", "node"];
-const kAccessorApis = ["getLayoutMap", "setAnimationLoop"];
+const kAccessorApis = [
+  "getLayoutMap",
+  "getNormalBounds",
+  "getURL",
+  "setAnimationLoop",
+  "setWindowOpenHandler"
+];
 const kFakeAccessorApis = [
   ...kAccessorApis,
   "getImageData",

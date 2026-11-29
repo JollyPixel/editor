@@ -14,13 +14,14 @@ import {
   type RegistrationBody
 } from "../http/routes.schema.ts";
 import { AccountsRequestError } from "./errors/AccountsRequestError.ts";
-import { InvalidPasswordError } from "../session/errors/InvalidPasswordError.ts";
 import type { RegisterOptions } from "../registration/RegisterOptions.ts";
 import type { RegistrationResult } from "../registration/RegistrationResult.ts";
-import { credentialsBody } from "./credentialsBody.ts";
+import {
+  credentialsBody,
+  newCredentialsBody
+} from "./credentialsBody.ts";
 
 // CONSTANTS
-export const MIN_PASSWORD_LENGTH = 8;
 const kAccepted = 202;
 const kUnauthorized = 401;
 const kBytesPerMegabyte = 1_024 * 1_024;
@@ -57,12 +58,7 @@ export class AccountsClient {
     password: string,
     options: RegisterOptions = {}
   ): Promise<RegistrationResult> {
-    if ([...password].length < MIN_PASSWORD_LENGTH) {
-      throw new InvalidPasswordError(
-        `a password has at least ${MIN_PASSWORD_LENGTH} characters`
-      );
-    }
-    const credentials = await credentialsBody(username, password);
+    const credentials = await newCredentialsBody(username, password);
     const response = await this.#request("register", {
       ...credentials,
       masterPassword: options.masterPassword

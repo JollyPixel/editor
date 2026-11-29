@@ -17,6 +17,7 @@ import {
 import { readDebugLogger } from "#src/debug/readDebugLogger.ts";
 import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
 import { parseFrameMessage } from "#src/shell/protocol.ts";
+import type { ShellChannel } from "#src/shell/ShellChannel.ts";
 import { PageState } from "#src/mount/PageState.ts";
 import type { OfflineMode } from "#src/connection/OfflineMode.ts";
 import { LAST_OPENED_STORAGE_PREFIX } from "#src/launch/sources/LastOpenedLaunchSource.ts";
@@ -199,6 +200,26 @@ describe("Placement unsaved guard", () => {
     placement.dispose();
     assert.equal(unload(), false);
     connection.dispose();
+  });
+
+  test("asks before unloading while unsaved in its own window, not in a frame", async() => {
+    async function unloadWhileUnsaved(
+      shell: ShellChannel
+    ): Promise<boolean> {
+      const { connection } = await fakeConnection();
+      const placement = place(new EditorLaunch(new AssetId("map"), shell));
+      placement.guardUnsaved(connection.assets);
+      connection.assets.open(fakeDocumentKind("voxelmap"), "map")
+        .document.changes.edit();
+      const prevented = unload();
+      placement.dispose();
+      connection.dispose();
+
+      return prevented;
+    }
+
+    assert.equal(await unloadWhileUnsaved(shellChannel({ framed: false })), true);
+    assert.equal(await unloadWhileUnsaved(kShell), false);
   });
 });
 

@@ -46,11 +46,16 @@ export interface ShellPort {
 export interface ShellChannelOptions {
   port: ShellPort;
   origin: string;
+  /**
+   * False when the shell opened the page in a window of its own.
+   */
+  framed: boolean;
   launch: LaunchMessage;
 }
 
 export class ShellChannel implements Notifier {
   readonly origin: string;
+  readonly framed: boolean;
   readonly catalog: ShellCatalog | null;
   readonly console: MessagePort | null;
   readonly identity: PeerIdentity | null;
@@ -71,6 +76,7 @@ export class ShellChannel implements Notifier {
     const { catalog, console: consolePort } = launch.ports;
     this.#port = port;
     this.origin = origin;
+    this.framed = options.framed;
     this.catalog = catalog === undefined ? null : new ShellCatalog(catalog);
     this.console = consolePort ?? null;
     this.identity = launch.identity === null ?

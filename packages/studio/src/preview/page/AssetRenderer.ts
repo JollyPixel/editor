@@ -35,7 +35,7 @@ export class AssetRenderer {
   ): Promise<AssetRenderer> {
     void BakedRoomEnvironment.load();
     const editorRuntime = await EditorRuntime.create(options.canvas, {
-      framed: true,
+      inShell: true,
       focusCanvas: false
     });
     await editorRuntime.load(new PreviewScene());

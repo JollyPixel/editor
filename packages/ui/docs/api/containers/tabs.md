@@ -33,6 +33,7 @@ interface TabsEvents {
   "jolly-tab-close": { value: string; };
   "jolly-tab-action": { value: string; };
   "jolly-tab-edit": { value: string; };
+  "jolly-tab-context-request": { value: string; x: number; y: number; };
   "jolly-tab-reorder": { value: string; index: number; };
 }
 ```
@@ -42,6 +43,9 @@ The element never removes or moves a tab itself: the listener does.
 - `jolly-tab-edit` asks the host to rename or edit a tab. It fires on a double
   click, after the first click selected the tab, and on F2 for the focused
   tab. A disabled tab fires it too without being selected.
+- `jolly-tab-context-request` asks the host to open a menu for a tab. It fires
+  on a right click, at the pointer, and on the context menu key or Shift+F10,
+  below the focused tab. It does not select the tab.
 - A double click leaves the tab unfocused, so focus restored to it later, such
   as by a closing dialog, draws no focus ring. F2 keeps the focus.
 

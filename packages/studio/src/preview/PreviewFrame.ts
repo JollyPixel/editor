@@ -12,6 +12,7 @@ import {
 
 // Import Internal Dependencies
 import { EditorFrame } from "../tabs/EditorFrame.ts";
+import { IframeTarget } from "../tabs/IframeTarget.ts";
 import { PreviewQueue } from "./PreviewQueue.ts";
 import {
   PREVIEW_REQUESTS,
@@ -109,7 +110,6 @@ export class PreviewFrame implements PreviewSource {
 
   #createFrame(): EditorFrame {
     const element = document.createElement("iframe");
-    element.title = "Asset preview";
     element.tabIndex = -1;
     element.setAttribute("aria-hidden", "true");
     element.style.cssText = kHiddenStyle;
@@ -121,7 +121,8 @@ export class PreviewFrame implements PreviewSource {
 
     return new EditorFrame({
       id: PREVIEW_TARGET,
-      element,
+      target: new IframeTarget(element),
+      title: "Asset preview",
       reads: kNoScopes,
       origin: this.#origin
     });
@@ -163,7 +164,7 @@ export class PreviewFrame implements PreviewSource {
       type: PREVIEW_REQUESTS,
       port: requests
     };
-    frame.element.contentWindow?.postMessage(opened, this.#origin, [requests]);
+    frame.target.window?.postMessage(opened, this.#origin, [requests]);
   }
 
   readonly #onMessage = (

@@ -13,6 +13,7 @@ export interface ShellChannelFixture extends Partial<
 > {
   port?: ShellPort;
   origin?: string;
+  framed?: boolean;
 }
 
 export function shellChannel(
@@ -21,12 +22,14 @@ export function shellChannel(
   const {
     port = { postMessage: () => undefined },
     origin = SHELL_ORIGIN,
+    framed = true,
     ...launch
   } = fixture;
 
   return new ShellChannel({
     port,
     origin,
+    framed,
     launch: {
       type: "jolly-launch",
       target: "launch-target",

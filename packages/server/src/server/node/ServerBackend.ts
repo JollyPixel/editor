@@ -9,6 +9,7 @@ import type { Http2SecureServer } from "node:http2";
 import type { Duplex } from "node:stream";
 
 // Import Third-party Dependencies
+import type { Accounts } from "@jolly-pixel/accounts/node";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 import { HandshakePolicy } from "@jolly-pixel/network/node";
 import { splitTarget } from "@openally/servo";
@@ -96,6 +97,15 @@ export interface AttachOptions {
   ownsUpgrades?: boolean;
 }
 
+interface ServerBackendParts {
+  resources: AsyncDisposableStack;
+  accounts: Accounts;
+  mount: ProjectMount;
+  projects: HostedProjects<ProjectBackend>;
+  api: ServerApi;
+  hosts: HandshakePolicy;
+}
+
 export class ServerBackend implements AsyncDisposable {
   static async open(
     options: ServerBackendOptions
@@ -142,17 +152,19 @@ export class ServerBackend implements AsyncDisposable {
       trustProxy
     }));
 
-    return new ServerBackend(
-      opening.move(),
-      hosting.mount,
+    return new ServerBackend({
+      resources: opening.move(),
+      accounts,
+      mount: hosting.mount,
       projects,
       api,
-      new HandshakePolicy({
+      hosts: new HandshakePolicy({
         allowedHosts: options.allowedHosts
       })
-    );
+    });
   }
 
+  readonly accounts: Accounts;
   readonly middleware: Middleware;
 
   #resources: AsyncDisposableStack;
@@ -161,15 +173,13 @@ export class ServerBackend implements AsyncDisposable {
   #listeners = new DisposableStack();
 
   private constructor(
-    resources: AsyncDisposableStack,
-    mount: ProjectMount,
-    projects: HostedProjects<ProjectBackend>,
-    api: ServerApi,
-    hosts: HandshakePolicy
+    parts: ServerBackendParts
   ) {
-    this.#resources = resources;
+    const { mount, api, hosts } = parts;
+    this.#resources = parts.resources;
+    this.accounts = parts.accounts;
     this.#mount = mount;
-    this.#projects = projects;
+    this.#projects = parts.projects;
     this.middleware = (request, response, next) => {
       if (!hosts.admitsHost(request.headers.host ?? "")) {
         sendPlainText(response, 403);

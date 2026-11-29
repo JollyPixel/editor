@@ -147,6 +147,8 @@ project file a new project starts with (`template`).
 manage the hosted projects without an account, for a process embedding the
 server. `remove(slug)` closes an open project before removing it from the
 registry, and `statuses()` gives each project's folder and why it cannot open.
+Their `accounts` are the server's `Accounts`, through which such a process
+creates the owner and opens its sessions.
 
 The server reads nothing next to its own files and ships no editor list. The
 caller also passes the assets that seed a new project (`seed`), the built

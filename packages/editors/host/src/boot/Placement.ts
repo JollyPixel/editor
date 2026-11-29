@@ -186,8 +186,9 @@ export class Placement {
     const shell = this.#shell;
     if (shell !== null) {
       this.#teardown.defer(reportUnsaved(shell, assets));
-
-      return;
+      if (shell.framed) {
+        return;
+      }
     }
 
     window.addEventListener("beforeunload", (event) => {

@@ -21,6 +21,7 @@ import {
   LazyTemplate,
   NotificationQueue
 } from "@jolly-pixel/ui";
+import "@jolly-pixel/ui/elements/context-menu";
 import "@jolly-pixel/ui/elements/notifications";
 import "@jolly-pixel/ui/elements/tab";
 import "@jolly-pixel/ui/elements/tabs";
@@ -51,6 +52,7 @@ import type { StudioPlay } from "../play/StudioPlay.ts";
 import { BrowserState } from "../browser/BrowserState.ts";
 import type { StudioErrorEvent } from "./StudioErrorEvent.ts";
 import { HOME_TAB_ID } from "../tabs/EditorTabs.ts";
+import { TabMenu } from "../tabs/TabMenu.ts";
 import type { StudioSettings } from "./settings/StudioSettings.ts";
 import { StudioAgentChat } from "../golem/StudioAgentChat.ts";
 import { CatalogPresence } from "../catalog/CatalogPresence.ts";
@@ -278,6 +280,9 @@ export class Studio extends LitElement implements GolemConsoleHost {
   @query("studio-docs")
   declare _docsPage: StudioDocs | null;
 
+  @query("#tab-menu")
+  declare _tabMenu: HTMLElementTagNameMap["jolly-context-menu"] | null;
+
   @query("jolly-notifications")
   declare _notifications: HTMLElementTagNameMap["jolly-notifications"] | null;
 
@@ -291,6 +296,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
   declare _play: StudioPlay | null;
 
   #session: StudioSession | null = null;
+  #tabActions: TabMenu | null = null;
   #presence: CatalogPresence | null = null;
   #scopes: PreferenceScopes | null = null;
   #browserState = new BrowserState();
@@ -500,7 +506,12 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
     return html`
       <header id="studio-header">
-        <jolly-tabs id="editor-tabs" reorderable value=${HOME_TAB_ID}>
+        <jolly-tabs
+          id="editor-tabs"
+          reorderable
+          value=${HOME_TAB_ID}
+          @jolly-tab-context-request=${this.#openTabMenu}
+        >
           <jolly-tab
             ${ref(this.#homeTab)}
             value=${HOME_TAB_ID}
@@ -510,6 +521,11 @@ export class Studio extends LitElement implements GolemConsoleHost {
             fixed
           ></jolly-tab>
         </jolly-tabs>
+        <jolly-context-menu
+          id="tab-menu"
+          label="Tab actions"
+          @jolly-context-action=${this.#onTabAction}
+        ></jolly-context-menu>
         <jolly-toolbar id="studio-actions" label="Studio actions">
           <studio-play-button
             .play=${this._play}
@@ -663,6 +679,32 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
   readonly #openDocs = (): void => {
     this.openDocs();
+  };
+
+  readonly #openTabMenu = (
+    event: HTMLElementEventMap["jolly-tab-context-request"]
+  ): void => {
+    const tabs = this.#session?.tabs;
+    const { value, x, y } = event.detail;
+    if (tabs === undefined || !tabs.has(value) || this._tabMenu === null) {
+      return;
+    }
+
+    this.#tabActions = new TabMenu(tabs, value);
+    this._tabMenu.items = this.#tabActions.entries;
+    this._tabMenu.openAt(x, y);
+  };
+
+  readonly #onTabAction = (
+    event: HTMLElementEventMap["jolly-context-action"]
+  ): void => {
+    if (this.#tabActions?.run(event.detail.id) === "window-blocked") {
+      this.#notifications.notify({
+        tone: "warning",
+        title: "The editor window did not open.",
+        message: "Allow pop-ups for this site, then try again."
+      });
+    }
   };
 
   readonly #onAssetOpen = (

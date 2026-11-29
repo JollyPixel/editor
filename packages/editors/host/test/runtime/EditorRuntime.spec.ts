@@ -62,29 +62,29 @@ function recordCreates(
 describe("EditorRuntime", () => {
   const scene = {} as Systems.Scene;
 
-  test("renders on demand only in a frame or when the render param asks for it", async(t) => {
+  test("renders on demand only inside a shell or when the render param asks for it", async(t) => {
     const created = recordCreates(t);
 
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read(""),
-      framed: true
+      inShell: true
     });
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read("?render=continuous"),
-      framed: true
+      inShell: true
     });
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read(""),
-      framed: true,
+      inShell: true,
       renderOnDemand: false
     });
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read(""),
-      framed: false
+      inShell: false
     });
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read("?render=on-demand"),
-      framed: false
+      inShell: false
     });
 
     assert.deepEqual(
@@ -103,12 +103,12 @@ describe("EditorRuntime", () => {
 
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read("?gpu-time"),
-      framed: true,
+      inShell: true,
       renderer
     });
     await EditorRuntime.create("canvas", {
       params: HOST_PARAMS.read(""),
-      framed: true,
+      inShell: true,
       renderer
     });
 

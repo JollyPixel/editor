@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, it, type TestContext } from "node:test";
 
 // Import Internal Dependencies
-import { PreferencesStoreError } from "../../src/main/errors/PreferencesStoreError.ts";
+import { JsonFileError } from "../../src/common/errors/JsonFileError.ts";
 import { PreferencesStore } from "../../src/main/PreferencesStore.ts";
 import { tempDir } from "../helpers/tempDir.ts";
 
@@ -41,10 +41,10 @@ describe("PreferencesStore", () => {
     await fs.writeFile(file, "{ \"scopes\": [] }");
     const store = new PreferencesStore(file);
 
-    await assert.rejects(store.read(), PreferencesStoreError);
+    await assert.rejects(store.read(), JsonFileError);
     await assert.rejects(
       store.write("studio", { theme: "dark" }),
-      PreferencesStoreError
+      JsonFileError
     );
     assert.equal(await fs.readFile(file, "utf8"), "{ \"scopes\": [] }");
   });

@@ -1,12 +1,19 @@
 # Shell
 
-A shell is a page that frames editor pages, such as the studio. It launches
-each frame with a target, shares its catalog, console, appearance and
-preferences with it, and hears back the frame's state.
+A shell is a page that frames editor pages, such as the studio, or opens them
+in windows of their own. It launches each frame or window with a target,
+shares its catalog, console, appearance and preferences with it, and hears
+back its state.
 
 On the editor side, `context.shell` is a `ShellChannel` when a shell launched
 the page and `null` otherwise. `shell.openAsset(id, reveal?)` asks the shell to
-open another asset in its own tab.
+open another asset in its own tab. `shell.framed` is `false` when the page
+runs in a window the shell opened.
+
+A shell opens an editor window with `window.open(url, name)`, where `name`
+starts with `EDITOR_WINDOW_NAME_PREFIX`. The page takes its launch from its
+opener only under such a name. `@jolly-pixel/editor.host/window-name` exports
+the prefix alone, for code that cannot load the DOM.
 
 ## Reveals
 

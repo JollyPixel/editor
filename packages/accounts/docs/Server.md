@@ -52,6 +52,18 @@ Signs an account in server-wide, whatever project it belongs to. `body` is a `Cr
 
 Resolves to `{ account, cookie }`, where `cookie` is the `Set-Cookie` value of the new session, or throws `InvalidCredentialsError` or `AccountsThrottledError`, whose `retryAfterMs` gives the wait. A project's [`POST login`](#post-login) then checks the account with [`AccountsRealm.admit`](#admitaccountid).
 
+### `owner()`
+
+The `Account` that owns the server, or `null` while the database has no account.
+
+### `createOwner(body)`
+
+Creates the server owner from a `CredentialsBody`, such as one [`newCredentialsBody`](./Client.md#newcredentialsbodyusername-password) builds, for a host that sets up its own server instead of letting the first registration claim it. It skips the master password and the throttle, and the account belongs to no realm. Resolves to the new `Account`, or throws `AccountChangeRefusedError` when the server already has an owner.
+
+### `openSession(accountId, secure)`
+
+Opens a session for an account without checking its password, for a host that signs its own windows in. `secure` makes the cookie `Secure`. Returns `{ account, cookie }` as [`login`](#loginbody-requester) does, or throws `AccountChangeRefusedError` when no account has that id.
+
 ### `memberships(accountId)`
 
 The account's memberships in every realm of the database, oldest first, as `{ realmId, role, pending }`. The owner has none: it belongs to every realm. A server lists an account's projects with it without opening them.

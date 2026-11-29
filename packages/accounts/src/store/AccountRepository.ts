@@ -66,6 +66,15 @@ export class AccountRepository implements Iterable<AccountEntity> {
     return row === undefined ? null : rehydrate(row);
   }
 
+  owner(): AccountEntity | null {
+    const row = this.#db.get<AccountRow>(
+      `SELECT ${kAccountColumns} FROM ${kAccountTables}
+       WHERE ownership.user_id IS NOT NULL`
+    );
+
+    return row === undefined ? null : rehydrate(row);
+  }
+
   named(
     username: Username
   ): AccountEntity | null {

@@ -5,13 +5,13 @@ import process from "node:process";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import { openStudioServer } from "./openStudioServer.ts";
 import type {
   CallCommand,
   ServerCommand,
   ServerOptions,
   ServerReport
-} from "./protocol.ts";
+} from "../ipc/server.ts";
+import { openStudioServer } from "./LocalStudio.ts";
 
 const options: ServerOptions = JSON.parse(process.argv[2]);
 const opened = openStudioServer(
@@ -22,9 +22,10 @@ const opened = openStudioServer(
 );
 
 opened.then(
-  ({ url }) => report({
+  ({ url, studio }) => report({
     type: "ready",
-    url: url.href
+    url: url.href,
+    sessionCookie: studio.sessionCookie()
   }),
   (error: unknown) => {
     console.error(error);
@@ -53,12 +54,12 @@ async function answer(
   command: CallCommand
 ): Promise<void> {
   try {
-    const { projects } = await opened;
+    const { studio } = await opened;
     report({
       type: "reply",
       id: command.id,
       ok: true,
-      value: await projects.answer(command.call)
+      value: await studio.answer(command.call)
     });
   }
   catch (error) {

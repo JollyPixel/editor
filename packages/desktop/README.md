@@ -5,34 +5,73 @@ Electron app that runs a local studio server and opens studio windows
 The app starts a studio server on `127.0.0.1` in an Electron utility process
 and opens its pages in sandboxed windows. Every studio window loads the shell
 from the server it talks to, so the app bundles no studio code of its own
-besides the server entry. `DESKTOP.md` at the repository root holds what
-remains of the plan.
+besides the server entry.
 
-- `src/main/`: the windows, `LocalServer` (the server process supervisor),
-  `LocalProjectsClient` (the project calls sent to that process and their
-  replies), `LogBuffer` (the server output the Logs tab shows),
-  `RemoteServers` (the saved remote servers), `PreferencesStore` (the
-  machine copy of the account preferences) and `StudioWindows` (one window
-  per projects page or project).
+- `src/ipc/`: what the processes say to each other. `pages.ts` is the one
+  contract between main and the pages: the calls of each group
+  (`DesktopCalls`, `StudioCalls`), the events main sends (`DesktopEvents`),
+  and the tables (`DESKTOP_CALLS`, `STUDIO_CALLS`) that name every call with
+  the kind of each argument. A call is the `<group>:<name>` channel.
+  `server.ts` types the calls and reports between main and the server
+  process.
+- `src/main/`: `main.ts` wires everything together. `AppPages` serves a
+  group of calls to the pages allowed to make them, checks each argument
+  against its kind, and broadcasts events to the app pages. `AppLifecycle`
+  hides the Server window on close, quits once no window shows and stops the
+  server first.
+  - `local/`: `LocalServer` supervises the server process, sends it calls,
+    and signs the app in as its owner. `ProjectsDesk` answers the project
+    calls: it asks for a folder, creates or adds the project there, and opens
+    projects in the local session. `LogBuffer` keeps the output the Logs tab
+    shows.
+  - `remotes/`: `RemoteServers`, the saved remote servers, and
+    `ServerAddress`, the URL rules they follow. `RemotesDesk` opens a remote
+    in the session of its origin and clears that session once no saved
+    remote uses the origin.
+  - `sessions/`: the local session and one session per remote origin, the
+    owner cookie set on the local one, and the clearing of a remote one.
+  - `windows/`: the Connections and Server windows (`AppWindow`), studio
+    windows (`StudioWindow`, one per session and projects page or project
+    through `StudioWindows`), the bounds editor windows reopen with, and the
+    menu. `StudioWindow` talks to Electron through `StudioDesktop`: every
+    window a studio page opens keeps the studio's session and preload, and
+    navigation leaves the studio's origin only for the system browser.
+  - `PreferencesStore`: the machine copy of the account preferences.
 - `src/server/`: the utility process entry. It opens a `JollyServer` on the
   project list kept in the app's user data folder, `PortFile` listens on the
-  port of the previous run, and `LocalProjects` answers the project calls of
-  the Server window.
-- `src/preload/`: `app.ts` exposes named operations to the Connections and
-  Server windows, never `ipcRenderer` itself. `api.ts` types every channel
-  once (`AppInvokes`, `AppEvents`) for both the preload and main.
-  `studio.ts` gives every studio window the preferences mirror the shell
-  writes each change to.
+  port of the previous run, and `LocalStudio` answers the calls of main:
+  the projects of the Server window and the creation of the owner.
+- `src/common/`: `JsonFile`, which reads the JSON files main and the server
+  process keep under `userData` and replaces them atomically.
+- `src/preload/`: `app.ts` builds the Connections and Server windows'
+  `window.jollyDesktop` from `DESKTOP_CALLS`, with an `on(event, listener)`
+  per group, and never exposes `ipcRenderer` itself. `studio.ts` gives every
+  studio window the preferences mirror the shell writes each change to.
 - `src/renderer/`: the Connections window (the local server and the saved
   remotes) and the Server window (Projects and Logs).
 
 The app keeps its state under Electron's `userData` folder:
 `server/accounts.db`, `server/projects.json`, `servers.json` (the saved
 remotes), `preferences.json` (the overrides of every preference scope a
-studio window wrote, restored on each server the app signs in to) and
-`local-server.json`, the port reused on the next start so the
-studio's per-origin storage survives a restart. The studio's New project goes
+studio window wrote, restored on each server the app signs in to),
+`local-server.json` (the port reused on the next start so the studio's
+per-origin storage survives a restart) and `editor-window.json`, the
+bounds the next editor window opens with. The studio's New project goes
 to `Documents/JollyPixel`; the Server window creates wherever the user picks.
+
+The local server opens its accounts with a random master password minted on
+each start, so no one registers the first account over HTTP. Until the server
+has an owner, the Connections window asks for a username and a password and
+the server process creates the owner. On each start the process opens a
+session for the owner, and main sets its cookie on the local session before
+any local window loads. A page in the user's browser reaches the loopback port
+too, so only the app's windows get that cookie; a browser signs in with the
+owner's password.
+
+A studio tab moved to its own window opens as another window of that studio,
+with the same session and preload. It opens where the last editor window
+closed, if a screen still shows that spot, and closes with its studio window.
+A page that holds unsaved changes asks before its window closes or reloads.
 
 A remote server's URL must use `https`, unless it is on loopback. Each remote
 origin gets its own persistent session, cleared when the remote is removed.

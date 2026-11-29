@@ -11,6 +11,7 @@ export * from "./shell/playShortcut.ts";
 export * from "./shell/catalog/CatalogShare.ts";
 export * from "./shell/catalog/ShellCatalog.ts";
 export * from "./shell/FrameConsoles.ts";
+export * from "./shell/windowName.ts";
 export {
   EDITOR_STATE_ATTRIBUTE,
   type EditorState

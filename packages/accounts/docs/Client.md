@@ -51,6 +51,10 @@ PBKDF2-SHA-256 with `PREHASH_ITERATIONS` (600,000) iterations, salted with `joll
 
 Resolves to the `CredentialsBody` that `POST login` expects: the normalized username and the [pre-hashed](#prehashpasswordusername-password) password. Throws `InvalidUsernameError` for a username `Username.parse` refuses.
 
+## `newCredentialsBody(username, password)`
+
+The `CredentialsBody` of a new account, as [`credentialsBody`](#credentialsbodyusername-password) builds it, for a caller that creates an account without `register`. Rejects with `InvalidPasswordError` when the password is shorter than `MIN_PASSWORD_LENGTH` (8).
+
 ## `AccountsRoster`
 
 A client for the `accounts` room. It is iterable over `RosterEntry` and emits `"change"` whenever the server pushes a roster.

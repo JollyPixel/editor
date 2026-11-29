@@ -107,14 +107,17 @@ notification and is rolled back.
 ### Placement
 
 Where the page runs, decided once from the launch: framed by another app such
-as the studio, or alone in a browser tab; connected to a server, opened from a
-share link, or in offline mode. It sets what the page offers. A framed
-page hands its console and its unsaved-changes warning to the app around it,
-while a page in a tab shows its own console and asks the browser to warn
-before leaving. The asset picker appears only in a tab, the version picker
-only on a server, and a share link gets neither.
+as the studio, in a window that app opened, or alone in a browser tab;
+connected to a server, opened from a share link, or in offline mode. It sets
+what the page offers. A framed page hands its console and its unsaved-changes
+warning to the app around it, while a page in a tab shows its own console and
+asks the browser to warn before leaving. A page in a window the app opened
+reports its unsaved changes to the app and also asks the browser to warn. The
+asset picker appears only in a tab, the version picker only on a server, and a
+share link gets neither.
 
-*In code:* read from `launch.shell`, `launch.credential` and
+*In code:* read from `launch.shell` (`shell.framed` is false in a window),
+`launch.credential` and
 `session.offline`. An editor sees the result in `context.shell` and in which
 of `context.toolbar.targets` and `tags` are set.
 

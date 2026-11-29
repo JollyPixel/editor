@@ -23,7 +23,7 @@ import {
   type ListedProject,
   type LocalServerStatus,
   type LogLine
-} from "../../preload/api.ts";
+} from "../../ipc/pages.ts";
 import { desktop } from "../desktop.ts";
 import { LocalServerController } from "../LocalServerController.ts";
 import { rowStyles } from "../rowStyles.ts";
@@ -136,10 +136,11 @@ export class ServerPage extends LitElement {
     this._lines = [];
     this._projects = [];
     this._error = null;
-    whileConnected(this, () => desktop.logs.onLine((line) => {
+    whileConnected(this, () => desktop.logs.on("line", (line) => {
       this._lines = [...this._lines, line].slice(-LOG_LINES_KEPT);
     }));
-    whileConnected(this, () => desktop.projects.onChange(
+    whileConnected(this, () => desktop.projects.on(
+      "changed",
       () => this.#loadProjects()
     ));
   }
@@ -186,7 +187,7 @@ export class ServerPage extends LitElement {
         </header>
         <jolly-tabs value="projects">
           <jolly-tab value="projects" label="Projects">
-            <div class="panel">${this.#projectsPanel(server.running)}</div>
+            <div class="panel">${this.#projectsPanel()}</div>
           </jolly-tab>
           <jolly-tab value="logs" label="Logs">
             <div class="panel">
@@ -203,12 +204,17 @@ export class ServerPage extends LitElement {
     `;
   }
 
-  #projectsPanel(
-    running: boolean
-  ): TemplateResult {
-    if (!running) {
+  #projectsPanel(): TemplateResult {
+    if (!this.#server.running) {
       return html`
         <p class="empty">Start the local server to manage its projects.</p>
+      `;
+    }
+    if (!this.#server.owned) {
+      return html`
+        <p class="empty">
+          Create the owner in the Connections window to manage the projects.
+        </p>
       `;
     }
 

@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import {
+  EDITOR_WINDOW_NAME_PREFIX,
   PageAppearance,
   parseFrameMessage,
   readDebugLogger,
@@ -18,7 +19,13 @@ import type { PreferenceScopes } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import type { EditorTab } from "./EditorTabs.ts";
 import { EditorFrame } from "./EditorFrame.ts";
+import { EditorWindow } from "./EditorWindow.ts";
+import { IframeTarget } from "./IframeTarget.ts";
 import { FrameNotifications } from "./FrameNotifications.ts";
+
+// CONSTANTS
+const kMinWindowWidth = 640;
+const kMinWindowHeight = 480;
 
 export interface EditorFramesOptions {
   container: HTMLElement;
@@ -60,6 +67,11 @@ export interface EditorFramesOptions {
   logger?: HostLogger;
 }
 
+interface TabFrame {
+  frame: EditorFrame;
+  editorWindow: EditorWindow | null;
+}
+
 export class EditorFrames {
   #container: HTMLElement;
   #launchOrigin: string;
@@ -73,7 +85,8 @@ export class EditorFrames {
   #onShellCommand: ((command: ShellCommand, from: string) => void) | undefined;
   #notifications: FrameNotifications;
   #logger: HostLogger;
-  #frames = new Map<string, EditorFrame>();
+  #frames = new Map<string, TabFrame>();
+  #shown: string | null = null;
   #listening = new AbortController();
 
   constructor(
@@ -95,6 +108,7 @@ export class EditorFrames {
 
     const { signal } = this.#listening;
     window.addEventListener("message", this.#onMessage, { signal });
+    window.addEventListener("pagehide", this.#closeWindows, { signal });
     this.#appearance.watch(this.#shareAppearance, signal);
     this.#stopPreferences = this.#preferences.subscribe(
       this.#sharePreferences
@@ -106,10 +120,14 @@ export class EditorFrames {
   ): boolean {
     const created = tab !== null && !this.#frames.has(tab.id);
     if (created) {
-      this.#frames.set(tab.id, this.#createFrame(tab));
+      this.#frames.set(tab.id, {
+        frame: this.#createFrame(tab),
+        editorWindow: null
+      });
     }
-    for (const [id, { element }] of this.#frames) {
-      element.hidden = id !== tab?.id;
+    this.#shown = tab?.id ?? null;
+    for (const [id, { frame }] of this.#frames) {
+      frame.show(id === this.#shown);
     }
     this.#consoles?.focus(tab?.id ?? null);
 
@@ -120,28 +138,25 @@ export class EditorFrames {
     id: string,
     title: string
   ): void {
-    const frame = this.#frames.get(id);
-    if (frame !== undefined) {
-      frame.element.title = title;
-    }
+    this.#frames.get(id)?.frame.retitle(title);
   }
 
   reveal(
     id: string,
     key: string
   ): void {
-    this.#frames.get(id)?.reveal(key);
+    this.#frames.get(id)?.frame.reveal(key);
   }
 
   view(
     id: string,
     tag: string
   ): void {
-    this.#frames.get(id)?.view(tag);
+    this.#frames.get(id)?.frame.view(tag);
   }
 
   notifySessionRenewed(): void {
-    for (const frame of this.#frames.values()) {
+    for (const { frame } of this.#frames.values()) {
       frame.post({
         type: "jolly-session-renewed"
       });
@@ -154,11 +169,78 @@ export class EditorFrames {
     this.#sharePreferences(scope, this.#preferences.overrides(scope));
   }
 
+  moveToWindow(
+    tab: EditorTab,
+    onClosed: () => void
+  ): boolean {
+    if (this.inWindow(tab.id)) {
+      return false;
+    }
+
+    const popup = window.open(
+      tab.url,
+      `${EDITOR_WINDOW_NAME_PREFIX}${tab.id}`,
+      this.#windowFeatures()
+    );
+    if (popup === null) {
+      return false;
+    }
+
+    this.remove(tab.id);
+    const editorWindow = new EditorWindow({
+      popup,
+      url: tab.url,
+      container: this.#container,
+      onClosed: () => {
+        this.remove(tab.id);
+        onClosed();
+      }
+    });
+    const frame = new EditorFrame({
+      id: tab.id,
+      target: editorWindow,
+      title: tab.label,
+      reads: this.#scopes.readBy(tab.editor),
+      origin: this.#launchOrigin
+    });
+    this.#frames.set(tab.id, {
+      frame,
+      editorWindow
+    });
+    frame.show(tab.id === this.#shown);
+
+    return true;
+  }
+
+  inWindow(
+    id: string
+  ): boolean {
+    return this.#editorWindow(id) !== null;
+  }
+
+  moveBack(
+    id: string
+  ): boolean {
+    const editorWindow = this.#editorWindow(id);
+    editorWindow?.close();
+
+    return editorWindow !== null;
+  }
+
+  reloadWindow(
+    id: string
+  ): boolean {
+    const editorWindow = this.#editorWindow(id);
+    editorWindow?.reload();
+
+    return editorWindow !== null;
+  }
+
   remove(
     id: string
   ): void {
     this.#notifications.release(id);
-    this.#frames.get(id)?.dispose();
+    this.#frames.get(id)?.frame.dispose();
     this.#frames.delete(id);
   }
 
@@ -166,27 +248,40 @@ export class EditorFrames {
     this.#listening.abort();
     this.#stopPreferences();
     this.#notifications.dispose();
-    for (const frame of this.#frames.values()) {
+    for (const { frame } of this.#frames.values()) {
       frame.dispose();
     }
     this.#frames.clear();
+  }
+
+  #editorWindow(
+    id: string
+  ): EditorWindow | null {
+    return this.#frames.get(id)?.editorWindow ?? null;
   }
 
   #createFrame(
     tab: EditorTab
   ): EditorFrame {
     const element = document.createElement("iframe");
-    element.title = tab.label;
     element.allow = "keyboard-map";
     element.src = tab.url;
     this.#container.append(element);
 
     return new EditorFrame({
       id: tab.id,
-      element,
+      target: new IframeTarget(element),
+      title: tab.label,
       reads: this.#scopes.readBy(tab.editor),
       origin: this.#launchOrigin
     });
+  }
+
+  #windowFeatures(): string {
+    const width = Math.max(this.#container.clientWidth, kMinWindowWidth);
+    const height = Math.max(this.#container.clientHeight, kMinWindowHeight);
+
+    return `popup,width=${width},height=${height}`;
   }
 
   #launch(
@@ -231,8 +326,8 @@ export class EditorFrames {
     event: MessageEvent
   ): void => {
     const frame = [...this.#frames.values()].find(
-      (candidate) => candidate.accepts(event)
-    );
+      (candidate) => candidate.frame.accepts(event)
+    )?.frame;
     if (frame === undefined) {
       return;
     }
@@ -252,7 +347,7 @@ export class EditorFrames {
       case "jolly-notification":
       case "jolly-notification-update":
       case "jolly-notification-dismiss":
-        this.#notifications.receive(frame.id, frame.element.title, message);
+        this.#notifications.receive(frame.id, frame.title, message);
         break;
       case "jolly-update-preferences":
         if (frame.reads.has(message.scope)) {
@@ -264,11 +359,19 @@ export class EditorFrames {
     }
   };
 
+  readonly #closeWindows = (): void => {
+    for (const [id, { editorWindow }] of [...this.#frames]) {
+      if (editorWindow !== null) {
+        this.remove(id);
+      }
+    }
+  };
+
   readonly #sharePreferences = (
     scope: string,
     overrides: PreferenceOverrides
   ): void => {
-    for (const frame of this.#frames.values()) {
+    for (const { frame } of this.#frames.values()) {
       if (frame.reads.has(scope)) {
         frame.post({
           type: "jolly-preferences",
@@ -282,7 +385,7 @@ export class EditorFrames {
   readonly #shareAppearance = (
     appearance: Appearance
   ): void => {
-    for (const frame of this.#frames.values()) {
+    for (const { frame } of this.#frames.values()) {
       frame.post({
         type: "jolly-appearance",
         appearance

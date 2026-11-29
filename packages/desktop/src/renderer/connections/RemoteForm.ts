@@ -21,7 +21,7 @@ import { errorMessage } from "@jolly-pixel/utils";
 import type {
   RemoteServer,
   RemoteServerDraft
-} from "../../preload/api.ts";
+} from "../../ipc/pages.ts";
 import { desktop } from "../desktop.ts";
 
 // CONSTANTS

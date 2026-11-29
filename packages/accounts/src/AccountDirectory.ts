@@ -133,6 +133,22 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     return account;
   }
 
+  async createOwner(
+    credentials: Credentials
+  ): Promise<AccountEntity> {
+    const hash = await this.hash(credentials.password);
+    const owner = this.database.transaction(() => {
+      if (this.claimed) {
+        throw new AccountChangeRefusedError("the server already has an owner");
+      }
+
+      return this.insert(credentials.username, hash);
+    });
+    this.emit("changed");
+
+    return owner;
+  }
+
   async login(
     credentials: Credentials,
     address: string
