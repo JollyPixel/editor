@@ -17,6 +17,7 @@ import {
 } from "lit/directives/ref.js";
 import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 import type { CatalogShare } from "@jolly-pixel/editor.host";
+import { titleBarInsets } from "@jolly-pixel/editor.host/frame";
 import {
   LazyTemplate,
   NotificationQueue
@@ -115,7 +116,18 @@ export class Studio extends LitElement implements GolemConsoleHost {
       flex: 0 0 auto;
       align-items: flex-end;
       gap: var(--studio-gutter);
-      padding: var(--studio-gutter) var(--studio-gutter) 0;
+      min-height: env(titlebar-area-height, 0px);
+      padding-block: var(--studio-gutter) 0;
+      ${titleBarInsets(css`var(--studio-gutter)`)}
+      app-region: drag;
+    }
+
+    jolly-frame-menu {
+      margin-block-end: 2px;
+    }
+
+    #editor-tabs::part(tab) {
+      app-region: no-drag;
     }
 
     #editor-tabs {
@@ -172,6 +184,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
       flex: 0 0 auto;
       gap: var(--studio-gutter);
       margin-block-end: 2px;
+      app-region: no-drag;
     }
 
     #studio-actions .divider {
@@ -506,6 +519,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
     return html`
       <header id="studio-header">
+        <jolly-frame-menu></jolly-frame-menu>
         <jolly-tabs
           id="editor-tabs"
           reorderable

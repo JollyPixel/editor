@@ -180,3 +180,7 @@ An open dialog holds an [input layer](../interaction/input-layers.md).
 - `jolly-context-menu` and field popovers use the same motion, scaled from
   the edge nearest their anchor.
 - `prefers-reduced-motion: reduce` disables the transitions.
+
+The dialog, menus and popovers set `app-region: no-drag`, so they stay
+clickable where they cover a window drag region, such as a desktop app's
+title bar.

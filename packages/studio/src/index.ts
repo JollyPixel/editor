@@ -3,6 +3,7 @@ import {
   PageAppearance,
   mountConsole
 } from "@jolly-pixel/editor.host";
+import { followThemeColor } from "@jolly-pixel/editor.host/frame";
 import { LocalStorageAdapter } from "@jolly-pixel/ui";
 import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/scope";
@@ -80,6 +81,8 @@ async function boot(): Promise<void> {
     page: new PageAppearance(document),
     hint: new LocalStorageAdapter()
   });
+  const studio = required("jolly-studio");
+  followThemeColor(studio);
   const editorConsole = mountConsole({ appearance });
   const mirror = window[PREFERENCES_MIRROR_KEY];
   const [connection, manifest, mirrored] = await Promise.all([
@@ -106,7 +109,6 @@ async function boot(): Promise<void> {
     kinds: editors.kindSet()
   });
   const docs = new DocsLibrary(scriptDocs);
-  const studio = required("jolly-studio");
   await studio.attach({
     console: editorConsole,
     share: connection.share,

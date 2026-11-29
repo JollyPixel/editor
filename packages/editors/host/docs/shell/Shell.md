@@ -15,6 +15,34 @@ starts with `EDITOR_WINDOW_NAME_PREFIX`. The page takes its launch from its
 opener only under such a name. `@jolly-pixel/editor.host/window-name` exports
 the prefix alone, for code that cannot load the DOM.
 
+## Window frame
+
+An app that hides the system title bar, such as the desktop app, leaves the
+page to draw it. A page in an editor window puts a `<jolly-title-bar>` above
+everything else, holding the frame menu and the page's `document.title`, and
+sets its `theme-color` to the bar's background. The bar is as tall as
+`env(titlebar-area-height)`, so it takes no room where the system draws the
+title bar.
+
+The `@jolly-pixel/editor.host/frame` entry exports the pieces for the
+shell's own pages:
+
+- `<jolly-title-bar>`: a bar that moves the window, leaves room for the
+  window buttons and starts with the frame menu. Its content is slotted and
+  ends with an ellipsis when the bar is too narrow.
+- `<jolly-frame-menu>`: a button listing the app's actions. It stays hidden
+  unless the page has a `window[DESKTOP_FRAME_KEY]`.
+- `titleBarInsets(gutter)`: inline padding that keeps clear of the window
+  buttons, for a header that serves as the title bar. Set it on an element
+  inside a shadow root, not on `:host`: a page reset such as
+  `* { padding: 0 }` wins over a host's own padding.
+- `followThemeColor(element)`: keeps the page's `theme-color` on the
+  element's background until the returned function is called.
+
+`@jolly-pixel/editor.host/desktop-frame` exports `DESKTOP_FRAME_KEY` and the
+`DesktopFrame` type alone, for code that cannot load the DOM. A
+`DesktopFrame` lists its menu with `menu()` and runs an item with `run(id)`.
+
 ## Reveals
 
 A reveal names something the opened editor should show, such as a voxel map

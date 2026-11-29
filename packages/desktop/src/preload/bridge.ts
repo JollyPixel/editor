@@ -1,13 +1,20 @@
 // Import Third-party Dependencies
 import {
+  contextBridge,
   ipcRenderer,
   type IpcRendererEvent
 } from "electron";
+import {
+  DESKTOP_FRAME_KEY,
+  type DesktopFrame
+} from "@jolly-pixel/editor.host/desktop-frame";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import {
+  ANY_PAGE_CALLS,
   pageChannel,
+  type AnyPageCalls,
   type AsyncCalls,
   type CallTable,
   type Subscriptions
@@ -35,6 +42,11 @@ export function pageCalls<TCalls>(
   ]);
 
   return Object.fromEntries(groups) as PageCalls<TCalls>;
+}
+
+export function exposeFrame(): void {
+  const frame: DesktopFrame = pageCalls<AnyPageCalls>(ANY_PAGE_CALLS).frame;
+  contextBridge.exposeInMainWorld(DESKTOP_FRAME_KEY, frame);
 }
 
 export function subscriptions<TEvents>(

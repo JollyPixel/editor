@@ -39,7 +39,8 @@ export class ServerPage extends LitElement {
     css`
       :host {
         display: block;
-        height: 100%;
+        flex: 1;
+        min-height: 0;
         color: var(--jolly-text);
       }
 

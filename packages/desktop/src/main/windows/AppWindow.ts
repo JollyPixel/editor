@@ -9,6 +9,7 @@ import {
   appPagePreferences,
   RENDERER_FOLDER
 } from "./isolation.ts";
+import { titleBarOptions } from "./titleBar.ts";
 
 export interface AppWindowOptions {
   page: "connections" | "server";
@@ -54,6 +55,7 @@ export class AppWindow {
       width,
       height,
       title,
+      ...titleBarOptions(),
       webPreferences: appPagePreferences()
     });
     window.webContents.on("will-navigate", (event) => event.preventDefault());

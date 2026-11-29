@@ -9,9 +9,9 @@ besides the server entry.
 
 - `src/ipc/`: what the processes say to each other. `pages.ts` is the one
   contract between main and the pages: the calls of each group
-  (`DesktopCalls`, `StudioCalls`), the events main sends (`DesktopEvents`),
-  and the tables (`DESKTOP_CALLS`, `STUDIO_CALLS`) that name every call with
-  the kind of each argument. A call is the `<group>:<name>` channel.
+  (`DesktopCalls`, `StudioCalls`, `AnyPageCalls`), the events main sends
+  (`DesktopEvents`), and the tables (`DESKTOP_CALLS`, `STUDIO_CALLS`,
+  `ANY_PAGE_CALLS`) that name every call with the kind of each argument. A call is the `<group>:<name>` channel.
   `server.ts` types the calls and reports between main and the server
   process.
 - `src/main/`: `main.ts` wires everything together. `AppPages` serves a
@@ -32,8 +32,9 @@ besides the server entry.
     owner cookie set on the local one, and the clearing of a remote one.
   - `windows/`: the Connections and Server windows (`AppWindow`), studio
     windows (`StudioWindow`, one per session and projects page or project
-    through `StudioWindows`), the bounds editor windows reopen with, and the
-    menu. `StudioWindow` talks to Electron through `StudioDesktop`: every
+    through `StudioWindows`), the bounds editor windows reopen with, the
+    title bar options (`titleBar.ts`), the menu the pages' title bars open
+    (`FrameMenu`) and the application menu. `StudioWindow` talks to Electron through `StudioDesktop`: every
     window a studio page opens keeps the studio's session and preload, and
     navigation leaves the studio's origin only for the system browser.
   - `PreferencesStore`: the machine copy of the account preferences.
@@ -46,7 +47,8 @@ besides the server entry.
 - `src/preload/`: `app.ts` builds the Connections and Server windows'
   `window.jollyDesktop` from `DESKTOP_CALLS`, with an `on(event, listener)`
   per group, and never exposes `ipcRenderer` itself. `studio.ts` gives every
-  studio window the preferences mirror the shell writes each change to.
+  studio window the preferences mirror the shell writes each change to. Both
+  expose the frame menu calls, `ANY_PAGE_CALLS`, which every page may make.
 - `src/renderer/`: the Connections window (the local server and the saved
   remotes) and the Server window (Projects and Logs).
 
@@ -72,6 +74,17 @@ A studio tab moved to its own window opens as another window of that studio,
 with the same session and preload. It opens where the last editor window
 closed, if a screen still shows that spot, and closes with its studio window.
 A page that holds unsaved changes asks before its window closes or reloads.
+
+The Connections, Server, studio and editor windows hide the system title bar.
+The system draws only its window buttons, over the page. On a studio or
+editor page they take the color of its `theme-color`, which the page keeps on
+its title bar's background; the app's own pages set none and keep the dark
+default. The page draws the rest: the studio's header, or the
+`<jolly-title-bar>` on the projects page, editor pages and the app's own
+pages. Their menu button lists Connections, Local server, Reload, Developer
+tools and Quit. Any page the preload runs in may run them, a remote server's
+studio pages included. Other popups, such as Play, keep the system frame. The
+application menu still holds the keyboard shortcuts, and the macOS menu bar.
 
 A remote server's URL must use `https`, unless it is on loopback. Each remote
 origin gets its own persistent session, cleared when the remote is removed.

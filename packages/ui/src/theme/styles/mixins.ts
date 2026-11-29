@@ -56,6 +56,10 @@ export const headerTexture = css`
   mask-image: linear-gradient(to right, black, transparent);
 `;
 
+export const noDrag = css`
+  app-region: no-drag;
+`;
+
 export const overlayMotion = css`
   .overlay-motion,
   .overlay-motion::backdrop {
@@ -68,6 +72,7 @@ export const overlayMotion = css`
   }
 
   .overlay-motion {
+    ${noDrag}
     transform: scale(var(--jolly-overlay-scale, 0.96));
     transform-origin: var(--jolly-overlay-origin, center);
     will-change: transform;

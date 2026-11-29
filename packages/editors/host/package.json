@@ -5,12 +5,21 @@
   "type": "module",
   "private": true,
   "sideEffects": [
+    "./dist/shell/frame/*.js",
     "./dist/ui/*.js"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./desktop-frame": {
+      "types": "./dist/shell/frame/DesktopFrame.d.ts",
+      "default": "./dist/shell/frame/DesktopFrame.js"
+    },
+    "./frame": {
+      "types": "./dist/shell/frame/index.d.ts",
+      "default": "./dist/shell/frame/index.js"
     },
     "./offline": {
       "types": "./dist/offline/index.d.ts",

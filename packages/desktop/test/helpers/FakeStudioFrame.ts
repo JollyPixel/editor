@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 
 // Import Third-party Dependencies
-import type { BrowserWindowConstructorOptions } from "electron";
+import type {
+  BrowserWindowConstructorOptions,
+  TitleBarOverlay
+} from "electron";
 
 // Import Internal Dependencies
 import type { WindowRectangle } from "../../src/main/windows/EditorWindowBounds.ts";
@@ -66,6 +69,12 @@ export class FakeContents extends EventEmitter implements StudioContents<FakeFra
     this.emit(event, navigation);
 
     return !navigation.prevented;
+  }
+
+  paints(
+    color: string | null
+  ): void {
+    this.emit("did-change-theme-color", {}, color);
   }
 
   leaves(): boolean {
@@ -159,6 +168,7 @@ export class FakeFrame extends EventEmitter implements StudioFrame<FakeFrame> {
 
 export class FakeDesktop implements StudioDesktop<FakeFrame> {
   windows: FakeFrame[] = [];
+  titleBars = new Map<FakeFrame, TitleBarOverlay[]>();
   external: string[] = [];
   leave = false;
   load = Promise.resolve();
@@ -184,6 +194,15 @@ export class FakeDesktop implements StudioDesktop<FakeFrame> {
 
   confirmLeave(): boolean {
     return this.leave;
+  }
+
+  paintTitleBar(
+    window: FakeFrame,
+    overlay: TitleBarOverlay
+  ): void {
+    const painted = this.titleBars.get(window) ?? [];
+    painted.push(overlay);
+    this.titleBars.set(window, painted);
   }
 }
 

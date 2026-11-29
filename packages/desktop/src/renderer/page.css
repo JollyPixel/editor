@@ -1,7 +1,6 @@
 * {
   box-sizing: border-box;
   margin: 0;
-  padding: 0;
 }
 
 html,
@@ -10,6 +9,8 @@ body {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
   background: #0e1316;
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 13px;

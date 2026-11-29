@@ -129,6 +129,41 @@ describe("studioWindowFactory", () => {
     assert.deepEqual(placement.remembered, [editor.bounds]);
   });
 
+  it("paints the studio window's title bar in the page's theme color", () => {
+    const { desktop, window } = openStudio();
+    const contents = window.webContents;
+
+    contents.paints("#f4f5f7");
+    contents.paints("#101418");
+    contents.paints(null);
+
+    const [light, dark, unset] = desktop.titleBars.get(window) ?? [];
+    assert.equal(window.options.titleBarStyle, "hidden");
+    assert.equal(light.color, "#f4f5f7");
+    assert.equal(dark.color, "#101418");
+    assert.notEqual(light.symbolColor, dark.symbolColor);
+    assert.equal(unset.symbolColor, dark.symbolColor);
+  });
+
+  it("hides the title bar of editor windows only, painted in their own page's color", () => {
+    const { desktop, window } = openStudio();
+    const editor = window.webContents.openWindow(`${kStudio}p/castle/`, kEditorFrame);
+    const popup = window.webContents.openWindow(`${kStudio}p/forest/`);
+    assert.ok(editor && popup);
+
+    editor.webContents.paints("#f4f5f7");
+    popup.webContents.paints("#101418");
+
+    assert.equal(editor.options.titleBarStyle, "hidden");
+    assert.equal(popup.options.titleBarStyle, undefined);
+    assert.deepEqual(
+      desktop.titleBars.get(editor)?.map((overlay) => overlay.color),
+      ["#f4f5f7"]
+    );
+    assert.equal(desktop.titleBars.has(popup), false);
+    assert.equal(desktop.titleBars.has(window), false);
+  });
+
   it("leaves a page with unsaved changes only when the user confirms", () => {
     const { desktop, window } = openStudio();
 

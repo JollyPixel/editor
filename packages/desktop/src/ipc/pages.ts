@@ -3,6 +3,9 @@ import type { PreferenceOverrides } from "@jolly-pixel/preferences";
 import type {
   MirroredPreferences
 } from "@jolly-pixel/studio/src/preferences/PreferencesMirror.ts";
+import type {
+  DesktopFrameEntry
+} from "@jolly-pixel/editor.host/desktop-frame";
 
 // Import Internal Dependencies
 import type { ListedProject } from "./server.ts";
@@ -44,6 +47,12 @@ export const STUDIO_CALLS = {
     write: ["id", "overrides"]
   }
 } as const satisfies CallTable<StudioCalls>;
+export const ANY_PAGE_CALLS = {
+  frame: {
+    menu: [],
+    run: ["id"]
+  }
+} as const satisfies CallTable<AnyPageCalls>;
 
 export type LocalServerStatus =
   | { state: "stopped"; }
@@ -115,6 +124,13 @@ export interface StudioCalls {
   preferences: {
     read(): MirroredPreferences;
     write(scope: string, overrides: PreferenceOverrides): void;
+  };
+}
+
+export interface AnyPageCalls {
+  frame: {
+    menu(): DesktopFrameEntry[];
+    run(id: string): void;
   };
 }
 

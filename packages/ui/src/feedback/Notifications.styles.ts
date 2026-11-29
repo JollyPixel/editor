@@ -4,7 +4,8 @@ import { css } from "lit";
 // Import Internal Dependencies
 import {
   focusRing,
-  iconButton
+  iconButton,
+  noDrag
 } from "../theme/styles/mixins.ts";
 
 export const notificationsStyles = css`
@@ -117,6 +118,8 @@ export const notificationsStyles = css`
     background: var(--jolly-surface-raised, #222);
     box-shadow: var(--jolly-shadow-floating, 0 4px 12px rgb(0 0 0 / 35%));
     pointer-events: auto;
+
+    ${noDrag}
   }
 
   :host([placement^="bottom"]) .chip {
