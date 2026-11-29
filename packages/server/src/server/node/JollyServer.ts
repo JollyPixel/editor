@@ -3,6 +3,9 @@ import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 
+// Import Third-party Dependencies
+import type { Accounts } from "@jolly-pixel/accounts/node";
+
 // Import Internal Dependencies
 import { EditorPageFolders } from "../../editors/node/EditorPageFolders.ts";
 import { BuiltPlayer } from "../../game/node/BuiltPlayer.ts";
@@ -97,6 +100,10 @@ export class JollyServer implements AsyncDisposable {
 
   get projects(): ProjectHost {
     return this.#backend.projects;
+  }
+
+  get accounts(): Accounts {
+    return this.#backend.accounts;
   }
 
   async listen(

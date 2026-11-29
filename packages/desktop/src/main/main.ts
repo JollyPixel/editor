@@ -29,10 +29,11 @@ import type {
   StudioInvokes
 } from "../preload/api.ts";
 import { AppWindow } from "./AppWindow.ts";
+import { cookieDetails } from "./cookieDetails.ts";
 import { EditorWindowBounds } from "./EditorWindowBounds.ts";
 import { forkServer } from "./forkServer.ts";
-import { LocalProjectsClient } from "./LocalProjectsClient.ts";
 import { LocalServer } from "./LocalServer.ts";
+import { LocalServerCalls } from "./LocalServerCalls.ts";
 import { LogBuffer } from "./LogBuffer.ts";
 import {
   LOCAL_PARTITION,
@@ -52,6 +53,7 @@ const kUserData = app.getPath("userData");
 const kProjectsFolder = path.join(app.getPath("documents"), "JollyPixel");
 const kNewProjectName = "New project";
 const kIdSchema = z.string().min(1);
+const kTextSchema = z.string();
 const kDraftSchema = z.object({
   label: z.string(),
   url: z.string()
@@ -75,9 +77,10 @@ const localServer = new LocalServer({
     state: path.join(kUserData, "server"),
     folder: kProjectsFolder,
     portFile: path.join(kUserData, "local-server.json")
-  }, (stream, chunk) => logs.write(stream, chunk))
+  }, (stream, chunk) => logs.write(stream, chunk)),
+  signIn: (url, sessionCookie) => signInLocal(url, sessionCookie)
 });
-const localProjects = new LocalProjectsClient(localServer);
+const localCalls = new LocalServerCalls(localServer);
 const remoteServers = new RemoteServers(path.join(kUserData, "servers.json"));
 const preferences = new PreferencesStore(
   path.join(kUserData, "preferences.json")
@@ -117,7 +120,7 @@ localServer.on("status", (status) => {
   logs.note(statusNote(status));
   broadcast("local-server:status-changed", status);
 });
-localProjects.on("changed", () => broadcast("projects:changed"));
+localCalls.on("projects-changed", () => broadcast("projects:changed"));
 remoteServers.on("changed", () => broadcast("remotes:changed"));
 logs.on("line", (line) => broadcast("logs:line", line));
 
@@ -126,13 +129,17 @@ handle("local-server:stop", () => localServer.stop());
 handle("local-server:status", () => localServer.status);
 handle("local-server:open", () => studioWindows.open(localUrl()));
 handle("local-server:open-window", () => serverWindow.show());
+handle("local-server:create-owner", (_event, username, password) => createOwner(
+  kTextSchema.parse(username),
+  kTextSchema.parse(password)
+));
 handle("logs:read", () => logs.lines());
-handle("projects:list", () => localProjects.call({
+handle("projects:list", () => localCalls.call({
   name: "list"
 }));
 handle("projects:add", (event) => addProject(event));
 handle("projects:create", (event) => createProject(event));
-handle("projects:forget", (_event, slug) => localProjects.call({
+handle("projects:forget", (_event, slug) => localCalls.call({
   name: "forget",
   slug: kIdSchema.parse(slug)
 }));
@@ -247,7 +254,7 @@ async function addProject(
   });
   const [root] = picked.filePaths;
   if (!picked.canceled && root !== undefined) {
-    await localProjects.call({
+    await localCalls.call({
       name: "add",
       root
     });
@@ -267,11 +274,32 @@ async function createProject(
     return;
   }
 
-  const slug = await localProjects.call({
+  const slug = await localCalls.call({
     name: "create",
     root: path.resolve(picked.filePath)
   });
   await studioWindows.open(projectUrl(slug));
+}
+
+async function createOwner(
+  username: string,
+  password: string
+): Promise<void> {
+  const sessionCookie = await localCalls.call({
+    name: "create-owner",
+    username,
+    password
+  });
+  await localServer.claim(sessionCookie);
+}
+
+async function signInLocal(
+  url: URL,
+  sessionCookie: string
+): Promise<void> {
+  await session.fromPartition(LOCAL_PARTITION).cookies.set(
+    cookieDetails(url, sessionCookie)
+  );
 }
 
 async function removeRemote(
@@ -319,6 +347,9 @@ function localUrl(): URL {
   const status = localServer.status;
   if (status.state !== "running") {
     throw new Error("The local server is not running.");
+  }
+  if (!status.owner) {
+    throw new Error("Create the owner of the local server first.");
   }
 
   return new URL(status.url);

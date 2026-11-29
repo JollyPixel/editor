@@ -5,20 +5,20 @@ import { EventEmitter } from "node:events";
 import type { LocalServerStatus } from "../preload/api.ts";
 import type {
   CallReply,
-  ProjectCall,
-  ProjectCallResult,
+  ServerCall,
+  ServerCallResult,
   ServerMessage
 } from "../server/protocol.ts";
 import type { LocalServer } from "./LocalServer.ts";
 
-interface LocalProjectsClientEvents {
-  changed: [];
+interface LocalServerCallsEvents {
+  "projects-changed": [];
 }
 
-type PendingCall = PromiseWithResolvers<ProjectCallResult<ProjectCall>>;
+type PendingCall = PromiseWithResolvers<ServerCallResult<ServerCall>>;
 
-export class LocalProjectsClient
-  extends EventEmitter<LocalProjectsClientEvents> {
+export class LocalServerCalls
+  extends EventEmitter<LocalServerCallsEvents> {
   #server: LocalServer;
   #pending = new Map<number, PendingCall>();
   #nextId = 0;
@@ -32,9 +32,9 @@ export class LocalProjectsClient
     server.on("status", (status) => this.#follow(status));
   }
 
-  async call<TCall extends ProjectCall>(
+  async call<TCall extends ServerCall>(
     call: TCall
-  ): Promise<ProjectCallResult<TCall>> {
+  ): Promise<ServerCallResult<TCall>> {
     const id = this.#nextId++;
     this.#server.post({
       type: "call",
@@ -44,7 +44,7 @@ export class LocalProjectsClient
     const pending: PendingCall = Promise.withResolvers();
     this.#pending.set(id, pending);
 
-    return pending.promise as Promise<ProjectCallResult<TCall>>;
+    return pending.promise as Promise<ServerCallResult<TCall>>;
   }
 
   #receive(
@@ -55,7 +55,7 @@ export class LocalProjectsClient
         this.#settle(message);
         break;
       case "projects-changed":
-        this.emit("changed");
+        this.emit("projects-changed");
         break;
       default:
         message satisfies never;

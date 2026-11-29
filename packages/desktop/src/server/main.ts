@@ -8,6 +8,8 @@ import { errorMessage } from "@jolly-pixel/utils";
 import { openStudioServer } from "./openStudioServer.ts";
 import type {
   CallCommand,
+  ServerCall,
+  ServerCallResult,
   ServerCommand,
   ServerOptions,
   ServerReport
@@ -22,9 +24,10 @@ const opened = openStudioServer(
 );
 
 opened.then(
-  ({ url }) => report({
+  ({ url, owner }) => report({
     type: "ready",
-    url: url.href
+    url: url.href,
+    sessionCookie: owner.sessionCookie()
   }),
   (error: unknown) => {
     console.error(error);
@@ -53,12 +56,11 @@ async function answer(
   command: CallCommand
 ): Promise<void> {
   try {
-    const { projects } = await opened;
     report({
       type: "reply",
       id: command.id,
       ok: true,
-      value: await projects.answer(command.call)
+      value: await respond(command.call)
     });
   }
   catch (error) {
@@ -69,6 +71,16 @@ async function answer(
       message: errorMessage(error)
     });
   }
+}
+
+async function respond(
+  call: ServerCall
+): Promise<ServerCallResult<ServerCall>> {
+  const { projects, owner } = await opened;
+
+  return call.name === "create-owner" ?
+    owner.create(call.username, call.password) :
+    projects.answer(call);
 }
 
 async function stop(): Promise<void> {

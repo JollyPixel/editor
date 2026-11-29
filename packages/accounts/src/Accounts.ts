@@ -3,6 +3,7 @@ import type { IncomingHttpHeaders } from "node:http";
 
 // Import Internal Dependencies
 import type { Account } from "./account/Account.ts";
+import { AccountChangeRefusedError } from "./account/errors/AccountChangeRefusedError.ts";
 import { AccountDirectory } from "./AccountDirectory.ts";
 import {
   AccountsRealm,
@@ -150,6 +151,37 @@ export class Accounts implements Disposable {
           pending: membership.pending
         };
       });
+  }
+
+  owner(): Account | null {
+    const owner = this.#database.accounts.owner();
+
+    return owner === null ? null : this.#directory.toAccount(owner);
+  }
+
+  async createOwner(
+    body: CredentialsBody
+  ): Promise<Account> {
+    const owner = await this.#directory.createOwner(parseCredentials(body));
+
+    return this.#directory.toAccount(owner);
+  }
+
+  openSession(
+    accountId: string,
+    secure: boolean
+  ): SignIn {
+    const account = this.#directory.account(accountId);
+    if (account === null) {
+      throw new AccountChangeRefusedError(
+        `no account has the id "${accountId}"`
+      );
+    }
+
+    return {
+      account,
+      cookie: this.#sessions.open(accountId, secure)
+    };
   }
 
   async login(

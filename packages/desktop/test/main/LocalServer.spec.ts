@@ -1,27 +1,133 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
 import { createServer } from "../helpers/FakeProcess.ts";
 
+// CONSTANTS
+const kUrl = "http://127.0.0.1:4100/";
+const kSessionCookie = "jolly_session=token; Max-Age=60; Path=/";
+
 describe("LocalServer", () => {
-  it("runs once the process reports its URL", () => {
-    const { server, processes, statuses } = createServer();
+  it("runs without an owner once the process reports its URL and no session", () => {
+    const signIns: string[] = [];
+    const { server, processes, statuses } = createServer(async(_url, session) => {
+      signIns.push(session);
+    });
 
     server.start();
     processes[0].report({
       type: "ready",
-      url: "http://127.0.0.1:4100/"
+      url: kUrl,
+      sessionCookie: null
     });
 
     assert.deepEqual(statuses, [
       { state: "starting" },
       {
         state: "running",
-        url: "http://127.0.0.1:4100/"
+        url: kUrl,
+        owner: false
       }
     ]);
+    assert.deepEqual(signIns, []);
+  });
+
+  it("signs in with the reported session before it runs as owned", async() => {
+    const signIn = Promise.withResolvers<void>();
+    const signIns: [string, string][] = [];
+    const { server, processes } = createServer((url, session) => {
+      signIns.push([url.href, session]);
+
+      return signIn.promise;
+    });
+
+    server.start();
+    processes[0].report({
+      type: "ready",
+      url: kUrl,
+      sessionCookie: kSessionCookie
+    });
+
+    assert.deepEqual(server.status, { state: "starting" });
+    signIn.resolve();
+    await signIn.promise;
+
+    assert.deepEqual(signIns, [[kUrl, kSessionCookie]]);
+    assert.deepEqual(server.status, {
+      state: "running",
+      url: kUrl,
+      owner: true
+    });
+  });
+
+  for (const [when, reported, claimed] of [
+    ["on start", kSessionCookie, null],
+    ["as a new owner", null, kSessionCookie]
+  ] as const) {
+    it(`fails and kills the process when signing in fails ${when}`, async() => {
+      const { server, processes } = createServer(
+        () => Promise.reject(new Error("cookie refused"))
+      );
+
+      server.start();
+      processes[0].report({
+        type: "ready",
+        url: kUrl,
+        sessionCookie: reported
+      });
+      if (claimed !== null) {
+        await server.claim(claimed);
+      }
+      await setImmediate();
+
+      assert.deepEqual(server.status, {
+        state: "failed",
+        message: "The app could not sign in to the local server. cookie refused"
+      });
+      assert.equal(processes[0].killed, true);
+    });
+  }
+
+  it("keeps stopping when the process is stopped while signing in", async() => {
+    const signIn = Promise.withResolvers<void>();
+    const { server, processes } = createServer(() => signIn.promise);
+    server.start();
+    processes[0].report({
+      type: "ready",
+      url: kUrl,
+      sessionCookie: kSessionCookie
+    });
+
+    void server.stop();
+    signIn.resolve();
+    await signIn.promise;
+
+    assert.deepEqual(server.status, { state: "stopping" });
+  });
+
+  it("claims the server with the session of a new owner", async() => {
+    const signIns: string[] = [];
+    const { server, processes } = createServer(async(_url, session) => {
+      signIns.push(session);
+    });
+    server.start();
+    processes[0].report({
+      type: "ready",
+      url: kUrl,
+      sessionCookie: null
+    });
+
+    await server.claim(kSessionCookie);
+
+    assert.deepEqual(signIns, [kSessionCookie]);
+    assert.deepEqual(server.status, {
+      state: "running",
+      url: kUrl,
+      owner: true
+    });
   });
 
   it("spawns one process when started twice", () => {
@@ -55,7 +161,8 @@ describe("LocalServer", () => {
     server.start();
     processes[0].report({
       type: "ready",
-      url: "http://127.0.0.1:4100/"
+      url: kUrl,
+      sessionCookie: null
     });
     processes[0].exit(3);
 

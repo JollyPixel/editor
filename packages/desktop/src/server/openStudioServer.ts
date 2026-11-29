@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +11,7 @@ import {
 import { StudioFiles } from "@jolly-pixel/studio/node/StudioFiles.ts";
 
 // Import Internal Dependencies
+import { LocalOwner } from "./LocalOwner.ts";
 import { LocalProjects } from "./LocalProjects.ts";
 import { PortFile } from "./PortFile.ts";
 import type { ServerOptions } from "./protocol.ts";
@@ -20,6 +22,7 @@ const kHost = "127.0.0.1";
 export interface StudioServer {
   server: JollyServer;
   projects: LocalProjects;
+  owner: LocalOwner;
   url: URL;
 }
 
@@ -33,7 +36,12 @@ export async function openStudioServer(
     hosting,
     openProject: (root) => files.openProject(root),
     shell: files.shell,
-    backend: await files.backendFiles()
+    backend: {
+      ...await files.backendFiles(),
+      accounts: {
+        masterPassword: randomBytes(32).toString("base64url")
+      }
+    }
   });
   hosting.registry.on("changed", onProjectsChanged);
 
@@ -45,6 +53,7 @@ export async function openStudioServer(
         host: server.projects,
         openProject: (root) => files.openProject(root)
       }),
+      owner: new LocalOwner(server.accounts),
       url: await new PortFile(options.portFile).listen(
         (port) => server.listen(port, kHost)
       )

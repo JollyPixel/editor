@@ -46,6 +46,14 @@ export class LocalServerController {
     return this.status.state === "running";
   }
 
+  get owned(): boolean {
+    return this.status.state === "running" && this.status.owner;
+  }
+
+  get awaitingOwner(): boolean {
+    return this.status.state === "running" && !this.status.owner;
+  }
+
   get busy(): boolean {
     return this.status.state === "starting" ||
       this.status.state === "stopping";

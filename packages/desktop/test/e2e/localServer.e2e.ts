@@ -16,8 +16,9 @@ import {
 
 // CONSTANTS
 const kServerStartMs = 30_000;
+const kPassword = "correct horse battery staple";
 
-test("the packaged app serves a listed project from its local server", async() => {
+test("the packaged app creates the owner and opens a listed project signed in", async() => {
   await using session = await ElectronSession.launch({
     executablePath: packagedApp(),
     seed: (userData) => seedProject(userData, "castle", {
@@ -29,15 +30,18 @@ test("the packaged app serves a listed project from its local server", async() =
 
   await localServer.getByRole("button", { name: "Start" }).click();
   await expect(localServer.getByRole("status")).toHaveText("Running", { timeout: kServerStartMs });
+  const ownerForm = connections.getByRole("form", { name: "Create the owner" });
+  await ownerForm.getByLabel("Username").fill("owner");
+  await ownerForm.getByLabel("Password", { exact: true }).fill(kPassword);
+  await ownerForm.getByLabel("Confirm password").fill(kPassword);
+  await ownerForm.getByRole("button", { name: "Create owner" }).click();
+  await expect(ownerForm).toBeHidden();
   await localServer.getByRole("button", { name: "Open" }).click();
 
   const studio = await session.window((page) => page.url().startsWith("http://127.0.0.1:"));
   await expect(studio).toHaveTitle("JollyPixel Projects");
   await studio.goto(new URL("/p/castle/", studio.url()).href);
-  await studio.getByRole("button", { name: "Create an account", exact: true }).click();
-  await studio.getByLabel("Username").fill("owner");
-  await studio.getByLabel("Password").fill("correct horse battery staple");
-  await studio.getByRole("button", { name: "Create account", exact: true }).click();
 
   await expect(treeRow(studio, "hello.ts")).toBeVisible();
+  await expect(studio.getByRole("dialog")).toHaveCount(0);
 });

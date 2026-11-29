@@ -20,6 +20,7 @@ import { desktop } from "../desktop.ts";
 import { LocalServerController } from "../LocalServerController.ts";
 import { rowStyles } from "../rowStyles.ts";
 import { whileConnected } from "../whileConnected.ts";
+import "./OwnerForm.ts";
 import "./RemoteForm.ts";
 
 type Editing = RemoteServer | "new" | null;
@@ -104,10 +105,13 @@ export class ConnectionsPage extends LitElement {
           >Manage</jolly-button>
           <jolly-button
             variant="accent"
-            ?disabled=${!server.running}
+            ?disabled=${!server.owned}
             @click=${() => this.#run(() => desktop.localServer.open())}
           >Open</jolly-button>
         </section>
+        ${server.awaitingOwner ?
+          html`<desktop-owner-form></desktop-owner-form>` :
+          nothing}
         <header>
           <h2>Servers</h2>
           <jolly-button

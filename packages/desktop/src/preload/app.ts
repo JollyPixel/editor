@@ -23,6 +23,11 @@ const desktop: DesktopApp = {
     status: () => call("local-server:status"),
     open: () => call("local-server:open"),
     openWindow: () => call("local-server:open-window"),
+    createOwner: (username, password) => call(
+      "local-server:create-owner",
+      username,
+      password
+    ),
     onStatus: (listener) => subscribe("local-server:status-changed", listener)
   },
   logs: {

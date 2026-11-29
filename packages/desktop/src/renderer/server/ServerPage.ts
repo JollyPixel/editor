@@ -186,7 +186,7 @@ export class ServerPage extends LitElement {
         </header>
         <jolly-tabs value="projects">
           <jolly-tab value="projects" label="Projects">
-            <div class="panel">${this.#projectsPanel(server.running)}</div>
+            <div class="panel">${this.#projectsPanel()}</div>
           </jolly-tab>
           <jolly-tab value="logs" label="Logs">
             <div class="panel">
@@ -203,12 +203,17 @@ export class ServerPage extends LitElement {
     `;
   }
 
-  #projectsPanel(
-    running: boolean
-  ): TemplateResult {
-    if (!running) {
+  #projectsPanel(): TemplateResult {
+    if (!this.#server.running) {
       return html`
         <p class="empty">Start the local server to manage its projects.</p>
+      `;
+    }
+    if (!this.#server.owned) {
+      return html`
+        <p class="empty">
+          Create the owner in the Connections window to manage the projects.
+        </p>
       `;
     }
 

@@ -1,6 +1,9 @@
 // Import Node.js Dependencies
 import { EventEmitter } from "node:events";
 
+// Import Third-party Dependencies
+import { errorMessage } from "@jolly-pixel/utils";
+
 // Import Internal Dependencies
 import type { LocalServerStatus } from "../preload/api.ts";
 import type {
@@ -23,6 +26,7 @@ export interface ServerProcess {
 
 export interface LocalServerOptions {
   spawn: () => ServerProcess;
+  signIn: (url: URL, sessionCookie: string) => Promise<void>;
   stopTimeoutMs?: number;
 }
 
@@ -107,6 +111,21 @@ export class LocalServer extends EventEmitter<LocalServerEvents> {
     this.#running.child.post(command);
   }
 
+  async claim(
+    sessionCookie: string
+  ): Promise<void> {
+    const status = this.#status;
+    if (status.state !== "running") {
+      throw new Error("The local server is not running.");
+    }
+
+    await this.#own(
+      status.url,
+      sessionCookie,
+      () => this.#status === status
+    );
+  }
+
   #onReport(
     child: ServerProcess,
     report: ServerReport
@@ -127,19 +146,60 @@ export class LocalServer extends EventEmitter<LocalServerEvents> {
       return;
     }
 
-    if (report.type === "ready") {
+    if (report.type === "failed") {
+      this.#fail(report.message);
+    }
+    else if (report.sessionCookie === null) {
       this.#update({
         state: "running",
-        url: report.url
+        url: report.url,
+        owner: false
       });
     }
     else {
-      this.#update({
-        state: "failed",
-        message: report.message
-      });
-      child.kill();
+      void this.#own(
+        report.url,
+        report.sessionCookie,
+        () => this.#status.state === "starting" &&
+          this.#running?.child === child
+      );
     }
+  }
+
+  async #own(
+    url: string,
+    sessionCookie: string,
+    current: () => boolean
+  ): Promise<void> {
+    try {
+      await this.#options.signIn(new URL(url), sessionCookie);
+    }
+    catch (error) {
+      if (current()) {
+        this.#fail(
+          `The app could not sign in to the local server. ${errorMessage(error)}`
+        );
+      }
+
+      return;
+    }
+    if (current()) {
+      this.#update({
+        state: "running",
+        url,
+        owner: true
+      });
+    }
+  }
+
+  #fail(
+    message: string
+  ): void {
+    this.#update({
+      state: "failed",
+      message
+    });
+    this.#running?.child.kill();
   }
 
   #onExit(

@@ -9,6 +9,8 @@ import type {
   ServerReport
 } from "../../src/server/protocol.ts";
 
+export type SignIn = (url: URL, sessionCookie: string) => Promise<void>;
+
 export interface LocalServerFixture {
   server: LocalServer;
   processes: FakeProcess[];
@@ -61,7 +63,9 @@ export class FakeProcess implements ServerProcess {
   }
 }
 
-export function createServer(): LocalServerFixture {
+export function createServer(
+  signIn: SignIn = () => Promise.resolve()
+): LocalServerFixture {
   const processes: FakeProcess[] = [];
   const statuses: LocalServerStatus[] = [];
   const server = new LocalServer({
@@ -70,7 +74,8 @@ export function createServer(): LocalServerFixture {
       processes.push(child);
 
       return child;
-    }
+    },
+    signIn
   });
   server.on("status", (status) => statuses.push(status));
 
@@ -86,7 +91,8 @@ export function runningServer(): LocalServerFixture {
   fixture.server.start();
   fixture.processes[0].report({
     type: "ready",
-    url: "http://127.0.0.1:4100/"
+    url: "http://127.0.0.1:4100/",
+    sessionCookie: null
   });
 
   return fixture;

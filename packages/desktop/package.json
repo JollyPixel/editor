@@ -30,6 +30,7 @@
   "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
   "license": "MIT",
   "dependencies": {
+    "@jolly-pixel/accounts": "workspace:*",
     "@jolly-pixel/asset.environment": "workspace:*",
     "@jolly-pixel/asset.font": "workspace:*",
     "@jolly-pixel/asset.model": "workspace:*",
@@ -66,6 +67,7 @@
     "@jolly-pixel/e2e": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
     "@openally/atomic-fs": "1.0.0",
+    "cookie": "2.0.2",
     "electron": "45.3.1",
     "lit": "3.3.3"
   }

@@ -16,6 +16,14 @@ export type ProjectCall =
   | { name: "create"; root: string; }
   | { name: "forget"; slug: string; };
 
+export interface OwnerCall {
+  name: "create-owner";
+  username: string;
+  password: string;
+}
+
+export type ServerCall = ProjectCall | OwnerCall;
+
 export interface ProjectCallResults {
   list: ListedProject[];
   add: void;
@@ -23,8 +31,15 @@ export interface ProjectCallResults {
   forget: void;
 }
 
+export interface ServerCallResults extends ProjectCallResults {
+  "create-owner": string;
+}
+
 export type ProjectCallResult<TCall extends ProjectCall> =
   ProjectCallResults[TCall["name"]];
+
+export type ServerCallResult<TCall extends ServerCall> =
+  ServerCallResults[TCall["name"]];
 
 export interface StopCommand {
   type: "stop";
@@ -33,7 +48,7 @@ export interface StopCommand {
 export interface CallCommand {
   type: "call";
   id: number;
-  call: ProjectCall;
+  call: ServerCall;
 }
 
 export type ServerCommand = StopCommand | CallCommand;
@@ -41,6 +56,7 @@ export type ServerCommand = StopCommand | CallCommand;
 export interface ServerReady {
   type: "ready";
   url: string;
+  sessionCookie: string | null;
 }
 
 export interface ServerFailed {
@@ -55,7 +71,7 @@ export type CallReply =
     type: "reply";
     id: number;
     ok: true;
-    value: ProjectCallResult<ProjectCall>;
+    value: ServerCallResult<ServerCall>;
   }
   | { type: "reply"; id: number; ok: false; message: string; };
 

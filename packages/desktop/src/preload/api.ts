@@ -14,7 +14,7 @@ export const LOG_LINES_KEPT = 5_000;
 export type LocalServerStatus =
   | { state: "stopped"; }
   | { state: "starting"; }
-  | { state: "running"; url: string; }
+  | { state: "running"; url: string; owner: boolean; }
   | { state: "stopping"; }
   | { state: "failed"; message: string; };
 
@@ -40,6 +40,7 @@ export interface AppInvokes {
   "local-server:status": () => LocalServerStatus;
   "local-server:open": () => void;
   "local-server:open-window": () => void;
+  "local-server:create-owner": (username: string, password: string) => void;
   "logs:read": () => LogLine[];
   "projects:list": () => ListedProject[];
   "projects:add": () => void;
@@ -85,6 +86,7 @@ export interface LocalServerApi {
   onStatus(listener: (status: LocalServerStatus) => void): Unsubscribe;
   open(): Promise<void>;
   openWindow(): Promise<void>;
+  createOwner(username: string, password: string): Promise<void>;
 }
 
 export interface LogsApi {

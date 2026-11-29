@@ -5,19 +5,19 @@ Electron app that runs a local studio server and opens studio windows
 The app starts a studio server on `127.0.0.1` in an Electron utility process
 and opens its pages in sandboxed windows. Every studio window loads the shell
 from the server it talks to, so the app bundles no studio code of its own
-besides the server entry. `DESKTOP.md` at the repository root holds what
-remains of the plan.
+besides the server entry.
 
 - `src/main/`: the windows, `LocalServer` (the server process supervisor),
-  `LocalProjectsClient` (the project calls sent to that process and their
+  `LocalServerCalls` (the calls sent to that process and their
   replies), `LogBuffer` (the server output the Logs tab shows),
   `RemoteServers` (the saved remote servers), `PreferencesStore` (the
   machine copy of the account preferences) and `StudioWindows` (one window
   per projects page or project).
 - `src/server/`: the utility process entry. It opens a `JollyServer` on the
   project list kept in the app's user data folder, `PortFile` listens on the
-  port of the previous run, and `LocalProjects` answers the project calls of
-  the Server window.
+  port of the previous run, `LocalProjects` answers the project calls of
+  the Server window, and `LocalOwner` creates the server owner and opens its
+  sessions.
 - `src/preload/`: `app.ts` exposes named operations to the Connections and
   Server windows, never `ipcRenderer` itself. `api.ts` types every channel
   once (`AppInvokes`, `AppEvents`) for both the preload and main.
@@ -34,6 +34,15 @@ studio window wrote, restored on each server the app signs in to),
 per-origin storage survives a restart) and `editor-window.json`, the
 bounds the next editor window opens with. The studio's New project goes
 to `Documents/JollyPixel`; the Server window creates wherever the user picks.
+
+The local server opens its accounts with a random master password minted on
+each start, so no one registers the first account over HTTP. Until the server
+has an owner, the Connections window asks for a username and a password and
+the server process creates the owner. On each start the process opens a
+session for the owner, and main sets its cookie on the local session before
+any local window loads. A page in the user's browser reaches the loopback port
+too, so only the app's windows get that cookie; a browser signs in with the
+owner's password.
 
 A studio tab moved to its own window opens as another window of that studio,
 with the same session and preload. It opens where the last editor window

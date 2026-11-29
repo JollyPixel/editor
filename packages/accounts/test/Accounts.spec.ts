@@ -14,7 +14,11 @@ import {
   createAccounts,
   createRealm
 } from "./helpers/accounts.ts";
-import type { Requester } from "#src/node.ts";
+import {
+  AccountChangeRefusedError,
+  type Accounts,
+  type Requester
+} from "#src/node.ts";
 
 // CONSTANTS
 const kRequester: Requester = {
@@ -85,5 +89,60 @@ describe("Accounts.memberships", () => {
         pending: true
       }
     ]);
+  });
+});
+
+describe("Accounts.createOwner", () => {
+  test("creates the owner without the master password, who then logs in with it", async() => {
+    using accounts = createAccounts(undefined, { masterPassword: "secret" });
+
+    const owner = await accounts.createOwner({ username: "Alice", password: PASSWORD.value });
+    const { account } = await accounts.login(
+      {
+        username: "alice",
+        password: PASSWORD.value
+      },
+      kRequester
+    );
+
+    assert.deepEqual([owner.username, owner.owner], ["Alice", true]);
+    assert.deepEqual(accounts.owner(), owner);
+    assert.deepEqual(account, owner);
+  });
+
+  test("refuses a second owner, whether the first was created or registered", async() => {
+    for (const claim of [
+      (accounts: Accounts) => accounts.createOwner({ username: "Alice", password: PASSWORD.value }),
+      (accounts: Accounts) => createRealm(accounts).register(
+        { username: "Alice", password: PASSWORD.value },
+        kRequester
+      )
+    ]) {
+      using accounts = createAccounts();
+      await claim(accounts);
+
+      await assert.rejects(
+        accounts.createOwner({ username: "Bob", password: PASSWORD.value }),
+        AccountChangeRefusedError
+      );
+      assert.equal(accounts.owner()?.username, "Alice");
+    }
+  });
+});
+
+describe("Accounts.openSession", () => {
+  test("opens a session that signs the account in", async() => {
+    using accounts = createAccounts();
+    const owner = await accounts.createOwner({ username: "Alice", password: PASSWORD.value });
+
+    const { cookie } = accounts.openSession(owner.id, false);
+
+    assert.deepEqual(accounts.signedIn({ cookie: cookie.split(";")[0] }), owner);
+  });
+
+  test("refuses an unknown account", () => {
+    using accounts = createAccounts();
+
+    assert.throws(() => accounts.openSession("missing", false), AccountChangeRefusedError);
   });
 });
