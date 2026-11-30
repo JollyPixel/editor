@@ -1,6 +1,9 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { createStarterSceneFile } from "@jolly-pixel/asset.scene";
+
 // Import Internal Dependencies
 import type { McpAgent } from "./McpAgent.ts";
 
@@ -23,6 +26,15 @@ export async function createForest(
     "catalog_create",
     { path: "levels/forest.scene.json" }
   );
+  await agent.call("asset_apply", {
+    assetId,
+    commands: createStarterSceneFile().actors.map((actor) => {
+      return {
+        action: "actor-added",
+        actors: [actor]
+      };
+    })
+  });
 
   return assetId;
 }

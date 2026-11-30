@@ -39,6 +39,14 @@ export function createSceneFile(): SceneFile {
   return {
     version: SCENE_FILE_VERSION,
     environment: null,
+    actors: []
+  };
+}
+
+export function createStarterSceneFile(): SceneFile {
+  return {
+    version: SCENE_FILE_VERSION,
+    environment: null,
     actors: [
       seedActor("Main Camera", "Camera", { projectionMode: "perspective" }, {
         position: kCameraPosition,

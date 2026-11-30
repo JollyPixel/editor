@@ -10,6 +10,7 @@ import {
 
 // Import Internal Dependencies
 import {
+  createStarterSceneFile,
   sceneAssetKind,
   type SceneState
 } from "#src/index.ts";
@@ -54,6 +55,7 @@ export async function openScene(
     studio.record(record);
   }
   const hosted = studio.host("scenes/level.scene.json", sceneAssetKind());
+  hosted.state.load(createStarterSceneFile());
 
   return {
     hosted,

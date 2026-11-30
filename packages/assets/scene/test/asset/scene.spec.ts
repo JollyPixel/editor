@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  createSceneFile,
+  createStarterSceneFile,
   SCENE_FILE
 } from "#src/index.ts";
 import { SceneTransform } from "#src/model/changes/SceneTransform.ts";
@@ -16,9 +16,9 @@ import {
   sceneFile
 } from "../helpers/scene.ts";
 
-describe("createSceneFile", () => {
+describe("createStarterSceneFile", () => {
   test("seeds a main camera, a sun and a sky", () => {
-    const file = createSceneFile();
+    const file = createStarterSceneFile();
 
     assert.deepEqual(
       file.actors.map(({ name, components }) => [name, components.map(({ type, data }) => [type, data])]),
@@ -31,7 +31,7 @@ describe("createSceneFile", () => {
   });
 
   test("aims the main camera from (0, 2, 6) at the origin", () => {
-    const [camera] = createSceneFile().actors;
+    const [camera] = createStarterSceneFile().actors;
     const { position, rotation } = camera.transform;
     const pitch = rotation.x * Math.PI / 180;
     const length = Math.hypot(position.x, position.y, position.z);
@@ -42,7 +42,7 @@ describe("createSceneFile", () => {
   });
 
   test("gives every actor and component a distinct id", () => {
-    const { actors } = createSceneFile();
+    const { actors } = createStarterSceneFile();
     const ids = actors.flatMap((entry) => [entry.id, ...entry.components.map(({ id }) => id)]);
 
     assert.equal(new Set(ids).size, 6);

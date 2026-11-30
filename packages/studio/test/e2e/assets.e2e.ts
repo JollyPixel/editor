@@ -7,6 +7,7 @@ import {
   BLOCKSET,
   MAP,
   MODEL,
+  README,
   SEED_ROW_COUNT,
   TEXTURE
 } from "./support/assets.ts";
@@ -44,7 +45,8 @@ test("moves several selected rows into a new folder", async({ studio }) => {
   await assets.select("maps", "models");
   await assets.move("maps", "world");
 
-  await expect(assets.rows).toHaveCount(1);
+  await expect(assets.rows).toHaveCount(2);
+  await expect(assets.row(README)).toBeVisible();
   await assets.expand("world");
   await expect(assets.row("maps")).toBeVisible();
   await expect(assets.row("models")).toBeVisible();

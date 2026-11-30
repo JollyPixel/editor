@@ -41,7 +41,7 @@ A scene is a tree of actors. Each actor has an `id`, a `name`, a `parentId` (`nu
 
 - `actor-transformed` takes only the transform fields that change: `{ "action": "actor-transformed", "id": "…", "transform": { "position": { "x": 0, "y": 1, "z": 0 } } }`.
 - A component has an `id`, a `type`, `data` and `assets`, which maps a slot to `{ "id": <asset id>, "kind": <kind> }`.
-- A new scene starts with a "Main Camera", a "Sun" directional light and a "Sky" hemisphere light. Its sky, fog and overall light come from its environment, an `environment` asset: `asset_open` on one gives its guide.
+- A new scene starts empty. Play shows it only through a `Camera` component, and the `default` environment has no light, so add a camera and at least one `Light`. Its sky, fog and overall light come from its environment, an `environment` asset: `asset_open` on one gives its guide.
 
 ## Scene components
 

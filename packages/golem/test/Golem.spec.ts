@@ -6,6 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { createStarterSceneFile } from "@jolly-pixel/asset.scene";
 import {
   SCENE_SELECTION_PRESENCE_KEY,
   sceneDocumentKind
@@ -61,8 +62,16 @@ async function createScene(
   golem: Golem
 ): Promise<SceneAsset> {
   const assetId = await golem.catalog.create("scenes/level.scene.json", null);
+  const scene = await golem.open(assetId, "scene");
+  await scene.apply(createStarterSceneFile().actors.map((actor) => {
+    return {
+      action: "actor-added",
+      actors: [actor]
+    };
+  }));
+  await scene.settled();
 
-  return golem.open(assetId, "scene");
+  return scene;
 }
 
 describe("Golem", { timeout: kTimeoutMs }, () => {

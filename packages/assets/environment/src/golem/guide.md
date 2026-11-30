@@ -5,6 +5,6 @@ An `environment` asset (`.environment.json`) is the look a scene renders in: `sk
 - The sun's `elevation` is in degrees above the horizon, so a low value gives a sunset. `exp2` fog density is around 0.01 to 0.05.
 - Each change replaces whole sections. A person editing the same section at the same time can make yours refused: read the asset again, then retry.
 - Point a scene at it with the scene's `useEnvironment` intent, by id or path.
-- Lights placed in a scene add to the environment's sun and ambient light. A new scene seeds a "Sun" and a "Sky" light for the `default` environment, which has neither. With an environment that has a sun, remove or dim those lights, or the scene is lit twice.
+- Lights placed in a scene add to the environment's sun and ambient light. The `default` environment has neither, so a scene using it needs its own lights. With an environment that has a sun, remove or dim a scene's directional light, or the scene is lit twice.
 - You cannot see the result, and `catalog_preview` has no image for environments. Report the values you set.
 - In a script, `golem.open(assetId, "environment")` returns an `EnvironmentAsset` with `read()` and `change(input)`, which takes the intent's input.

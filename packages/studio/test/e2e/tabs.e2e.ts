@@ -8,6 +8,7 @@ import {
 } from "./fixtures.ts";
 import {
   MAP,
+  README,
   TEXTURE
 } from "./support/assets.ts";
 import {
@@ -81,10 +82,14 @@ test("an editor takes the full width and hides the asset browser", async({ studi
   await expect(studio.assets.root).toBeVisible();
 });
 
-test("home creates the project README, then presents it", async({ studio }) => {
-  const { home, tabs } = studio;
+test("home presents the seeded README, and creates one once it is deleted", async({ studio }) => {
+  const { assets, home, tabs } = studio;
   await studio.openOffline();
+  await expect(home.readme.getByRole("heading", { name: "My game" })).toBeVisible();
 
+  await assets.select(README);
+  await assets.action("Delete").click();
+  await assets.deleteDialog.deleteButton.click();
   await home.readmeButton("Create README.md").click();
   await expect(tabs.tab(README_TAB)).toHaveAttribute("aria-selected", "true");
   const preview = studio.frames.only().locator("jolly-markdown");

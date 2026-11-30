@@ -187,13 +187,14 @@ describe("scene kind build", () => {
 });
 
 describe("scene kind create", () => {
-  test("starts a new scene from the seed", async() => {
+  test("starts a new scene empty", async() => {
     const handler = sceneAssetKind();
     const state = handler.create("scene-1");
 
     const decoded = SCENE_FILE.decode(await handler.serialize(state));
 
-    assert.deepEqual(decoded.actors.map(({ name }) => name), ["Main Camera", "Sun", "Sky"]);
+    assert.deepEqual(decoded.actors, []);
+    assert.equal(decoded.environment, null);
   });
 
   test("refuses an instance of the scene it creates", () => {

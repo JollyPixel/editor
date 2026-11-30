@@ -1,6 +1,10 @@
 // Import Third-party Dependencies
 import type { AssetSeedMap } from "@jolly-pixel/asset-server";
-import { SCENE_KIND } from "@jolly-pixel/asset.scene";
+import {
+  createStarterSceneFile,
+  SCENE_FILE,
+  SCENE_KIND
+} from "@jolly-pixel/asset.scene";
 
 export interface SceneProject {
   seed: AssetSeedMap;
@@ -11,7 +15,8 @@ export function createSceneProject(): SceneProject {
     seed: {
       "scenes/main.scene.json": {
         id: crypto.randomUUID(),
-        kind: SCENE_KIND
+        kind: SCENE_KIND,
+        content: () => SCENE_FILE.encode(createStarterSceneFile())
       }
     }
   };

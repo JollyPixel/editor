@@ -20,8 +20,10 @@ export const MAP = "overworld.voxelmap.json";
 export const BLOCKSET = "overworld.blockset.json";
 export const MODEL = "model.voxelmodel.json";
 export const TEXTURE = "model.pixelart";
+export const README = "README.md";
 export const SEED_FOLDERS = ["maps", "models"];
-export const SEED_ROW_COUNT = 6;
+export const SEED_ROW_COUNT = 7;
+const kSeedRootFiles = [README];
 const kBelowRowsOffset = 10;
 
 export interface SeedOptions {
@@ -109,7 +111,9 @@ export class AssetBrowser {
     options: SeedOptions = {}
   ): Promise<void> {
     await expect(this.rows).toHaveCount(
-      options.collapsed ? SEED_FOLDERS.length : SEED_ROW_COUNT
+      options.collapsed ?
+        SEED_FOLDERS.length + kSeedRootFiles.length :
+        SEED_ROW_COUNT
     );
   }
 
