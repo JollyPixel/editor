@@ -46,7 +46,7 @@ With `JOLLY_PROJECTS=<dir>`, each subfolder of `<dir>` that holds `.jollypixel/p
 
 A project opens on its first request or socket and closes after 10 minutes with neither. A project that fails to open, for instance because it lists an editor or kind package the studio build lacks, answers its pages with the reason and leaves the others running. The build compiles the packages of the studio's project file, which every new project starts from. Two folders with the same `id` in `project.json`, as a copied folder has, refuse to open the second until one of them gets a new `id`.
 
-`/` sends the browser to the projects page, which lists the projects of the signed-in account and the ones awaiting an admin's approval. A project that cannot open shows the reason there instead of a link. The server owner sees every project and manages them from that page:
+`/` sends the browser to the projects page, which lists the projects of the signed-in account and the ones awaiting an admin's approval. A project that cannot open shows the reason there instead of an Open button. The server owner sees every project and manages them from that page: New project and Import… open a dialog, and each project's ⋯ menu renames or deletes it.
 
 - A new project starts from the studio's project file and seed assets.
 - An imported project starts from the studio's project file and holds the assets of the archive, without the seed. The archive is the one `/api/project/archive` exports; it carries no settings.

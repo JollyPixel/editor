@@ -23,7 +23,7 @@ import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/separator";
 
 // Import Internal Dependencies
-import { roleLabel } from "../../../accounts/UsersTreeModel.ts";
+import { roleLabel } from "../../../accounts/roleLabel.ts";
 import type { AccessDraft } from "../../../project/AccessDraft.ts";
 import { listRowStyles } from "../../listRowStyles.ts";
 import { RosterController } from "../../RosterController.ts";

@@ -6,7 +6,7 @@ import type {
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { roleLabel } from "../../accounts/UsersTreeModel.ts";
+import { roleLabel } from "../../accounts/roleLabel.ts";
 
 // CONSTANTS
 const kOwnerLabel = "Owner";

@@ -33,7 +33,8 @@ export type BuiltinIconName =
   | "stop"
   | "loop"
   | "import"
-  | "export";
+  | "export"
+  | "more";
 export type IconName = BuiltinIconName | (string & {});
 export type IconGlyph = string | SVGTemplateResult;
 
