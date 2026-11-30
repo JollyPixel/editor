@@ -18,7 +18,7 @@ import { errorMessage } from "@jolly-pixel/utils";
 import type { RemoteServer } from "../../ipc/pages.ts";
 import { desktop } from "../desktop.ts";
 import { LocalServerController } from "../LocalServerController.ts";
-import { rowStyles } from "../rowStyles.ts";
+import { cardStyles } from "../cardStyles.ts";
 import { whileConnected } from "../whileConnected.ts";
 import "./OwnerForm.ts";
 import "./RemoteForm.ts";
@@ -28,7 +28,7 @@ type Editing = RemoteServer | "new" | null;
 @customElement("desktop-connections")
 export class ConnectionsPage extends LitElement {
   static override styles = [
-    rowStyles,
+    cardStyles,
     css`
       :host {
         display: flex;
