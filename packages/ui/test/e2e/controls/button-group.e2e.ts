@@ -127,4 +127,26 @@ test.describe("controls: button group", () => {
     const label = await paint.locator(".segment-label").boundingBox();
     expect(icon!.y + icon!.height).toBeLessThanOrEqual(label!.y);
   });
+
+  test("underlines the selected option of a strip without filling any", async({ page }) => {
+    const group = row(page, "jolly-button-group", "default");
+    const move = group.getByRole("radio", { name: "Move" });
+    const paint = group.getByRole("radio", { name: "Paint" });
+
+    await group.evaluate((node: HTMLElementTagNameMap["jolly-button-group"]) => {
+      node.layout = "strip";
+    });
+
+    await expect(move).toHaveAttribute("aria-checked", "true");
+    await expect(move).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(paint).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(move).toHaveCSS("opacity", "1");
+    await expect(paint).not.toHaveCSS("opacity", "1");
+
+    const [selected, ...others] = await group.evaluate((node) => [
+      ...node.shadowRoot!.querySelectorAll(".segment")
+    ].map((segment) => getComputedStyle(segment, "::after").backgroundColor));
+    expect(selected).not.toBe("rgba(0, 0, 0, 0)");
+    expect(others.every((color) => color === "rgba(0, 0, 0, 0)")).toBe(true);
+  });
 });

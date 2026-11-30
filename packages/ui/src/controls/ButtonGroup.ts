@@ -17,7 +17,7 @@ import type { JollyOption } from "./types.ts";
 import { RovingFocus } from "../interaction/focus/RovingFocus.ts";
 
 export interface ButtonGroupDefaults {
-  layout: "segmented" | "grid" | "tiles";
+  layout: "segmented" | "grid" | "tiles" | "strip";
   columns: number;
 }
 
