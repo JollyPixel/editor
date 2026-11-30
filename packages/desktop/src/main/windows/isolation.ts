@@ -5,19 +5,19 @@ import path from "node:path";
 import type { WebPreferences } from "electron";
 
 // CONSTANTS
-const kBuild = path.join(import.meta.dirname, "..");
+export const BUILD_FOLDER = path.join(import.meta.dirname, "..");
 
-export const RENDERER_FOLDER = path.join(kBuild, "renderer");
+export const RENDERER_FOLDER = path.join(BUILD_FOLDER, "renderer");
 
 export function appPagePreferences(): WebPreferences {
-  return isolated(path.join(kBuild, "preload", "app", "app.cjs"));
+  return isolated(path.join(BUILD_FOLDER, "preload", "app", "app.cjs"));
 }
 
 export function studioPagePreferences(
   partition: string
 ): WebPreferences {
   return {
-    ...isolated(path.join(kBuild, "preload", "studio", "studio.cjs")),
+    ...isolated(path.join(BUILD_FOLDER, "preload", "studio", "studio.cjs")),
     partition
   };
 }

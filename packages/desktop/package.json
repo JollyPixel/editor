@@ -10,11 +10,10 @@
     "dist/server"
   ],
   "scripts": {
-    "build": "vite build",
-    "build:app": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted && pnpm run build",
-    "dev": "vite build && electron .",
-    "package": "pnpm run build:app && node scripts/package.ts package",
-    "make": "pnpm run build:app && node scripts/package.ts make",
+    "build": "node scripts/icons.ts && vite build",
+    "build:studio": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted",
+    "dev": "pnpm run build && electron .",
+    "package": "pnpm run build:studio && pnpm run build && node scripts/package.ts",
     "test-only": "node --test \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "test:e2e": "playwright test",
@@ -69,6 +68,7 @@
     "@jolly-pixel/ui": "workspace:*",
     "cookie": "2.0.2",
     "electron": "45.3.1",
-    "lit": "3.3.3"
+    "lit": "3.3.3",
+    "sharp": "0.35.5"
   }
 }

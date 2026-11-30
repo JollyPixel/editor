@@ -13,6 +13,8 @@ import type {
 } from "../ipc/server.ts";
 import { openStudioServer } from "./LocalStudio.ts";
 
+process.env.ELECTRON_RUN_AS_NODE = "1";
+
 const options: ServerOptions = JSON.parse(process.argv[2]);
 const opened = openStudioServer(
   options,

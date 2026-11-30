@@ -28,6 +28,7 @@ import {
   forgetRemote,
   signInLocally
 } from "./sessions/sessions.ts";
+import { showAppIcon } from "./windows/appIcon.ts";
 import { AppWindow } from "./windows/AppWindow.ts";
 import { EditorWindowBounds } from "./windows/EditorWindowBounds.ts";
 import { FrameMenu } from "./windows/FrameMenu.ts";
@@ -125,6 +126,7 @@ void Promise.all([
   app.whenReady(),
   editorWindowBounds.load()
 ]).then(() => {
+  showAppIcon(app);
   Menu.setApplicationMenu(applicationMenu({
     connections: connectionsWindow,
     server: serverWindow

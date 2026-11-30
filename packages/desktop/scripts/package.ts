@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { findPackageJSON } from "node:module";
 import path from "node:path";
-import process from "node:process";
+import { parseArgs } from "node:util";
 
 // Import Third-party Dependencies
 import { api } from "@electron-forge/core";
@@ -17,10 +17,11 @@ const kRoot = path.join(import.meta.dirname, "..");
 const kServer = path.join("out", "resources", "server");
 const kStudio = path.join(kRoot, kServer, "node_modules", "@jolly-pixel", "studio");
 
-const [command] = process.argv.slice(2);
-if (command !== "package" && command !== "make") {
-  throw new TypeError(`Expected "package" or "make", got "${command}".`);
-}
+const { values } = parseArgs({
+  options: {
+    make: { type: "boolean", default: false }
+  }
+});
 
 await fs.rm(path.join(kRoot, kServer), {
   recursive: true,
@@ -29,7 +30,7 @@ await fs.rm(path.join(kRoot, kServer), {
 run(`pnpm deploy --filter @jolly-pixel/desktop --prod --node-linker hoisted ${kServer}`);
 await requireShellPackages();
 
-if (command === "make") {
+if (values.make) {
   await api.make({
     dir: kRoot,
     interactive: false
