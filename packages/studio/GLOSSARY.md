@@ -24,7 +24,9 @@ Its packages resolve from its own `node_modules` before the studio's.
 ### Seed
 
 The assets written into a project root that lacks them, from
-`createStudioSeed`. A seed entry never overwrites an existing path.
+`createStudioSeed`. A seed entry never overwrites an existing path. The seed
+includes the root `README.md` the Home page renders, with a short JollyPixel
+presentation.
 
 ### Shell
 

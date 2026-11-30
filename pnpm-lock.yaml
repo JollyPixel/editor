@@ -2075,6 +2075,9 @@ importers:
       '@jolly-pixel/asset.pixel-art':
         specifier: workspace:*
         version: link:../assets/pixel-art
+      '@jolly-pixel/asset.script':
+        specifier: workspace:*
+        version: link:../assets/script
       '@jolly-pixel/asset.voxel-map':
         specifier: workspace:*
         version: link:../assets/voxel-map

@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import type { AssetSeedMap } from "@jolly-pixel/asset-server";
 import { PIXEL_ART_KIND } from "@jolly-pixel/asset.pixel-art";
+import { TEXT_KIND } from "@jolly-pixel/asset.script";
 import {
   createPixelArtFile,
   encodePixelArtFile
@@ -24,6 +25,9 @@ import {
   encodeVoxelWorld
 } from "@jolly-pixel/voxel.renderer";
 
+// Import Internal Dependencies
+import { PROJECT_README } from "./projectReadme.ts";
+
 // CONSTANTS
 export const TEXTURE_SIZE = {
   x: 64,
@@ -33,6 +37,7 @@ const kBlocksetAssetId = "blockset-overworld";
 const kMapAssetId = "map-overworld";
 const kModelTextureAssetId = "model-texture";
 const kModelAssetId = "model-default";
+const kReadmeAssetId = "project-readme";
 const kBlocksetId = "default";
 
 export async function createStudioSeed(
@@ -43,6 +48,11 @@ export async function createStudioSeed(
   });
 
   return {
+    "README.md": {
+      id: kReadmeAssetId,
+      kind: TEXT_KIND,
+      content: () => new TextEncoder().encode(PROJECT_README)
+    },
     "maps/overworld.blockset.json": {
       id: kBlocksetAssetId,
       kind: BLOCKSET_KIND,
