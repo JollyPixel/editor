@@ -28,6 +28,7 @@ import { ChunkTextureNode } from "./ChunkTextureNode.ts";
 import { chunkLight } from "./ChunkLightNode.ts";
 import { texelLoad } from "../../shading/texelLoad.ts";
 import {
+  FACE_TEMPLATE_LAYOUT,
   FACE_TEMPLATE_TEXELS,
   FACE_TEMPLATES_PER_ROW,
   type FaceTemplateTable
@@ -49,9 +50,6 @@ const kAoLevelBits = 2;
 const kAoLevelMask = 0b11;
 const kAoMaxLevel = 3;
 const kShadeMax = 127;
-const kUvTexel = 4;
-const kRegionTexel = 5;
-const kNormalTexel = 6;
 const kBlendIndexBits = 8;
 const kBlendIndexMask = (1 << kBlendIndexBits) - 1;
 const kPlaceholder = new THREE.DataTexture(
@@ -80,6 +78,7 @@ export interface PulledFaceNodes {
   normal: Vec3Node;
   uv: Vec2Node;
   region: Vec4Node;
+  faceRect: Vec4Node;
   brightness: FloatNode;
   faceBrightness: FloatNode;
   /**
@@ -155,8 +154,8 @@ export function pulledFaceNodes(
   }
 
   const vertex = texel(int(corner));
-  const vs = texel(int(kUvTexel));
-  const normal = texel(int(kNormalTexel));
+  const vs = texel(int(FACE_TEMPLATE_LAYOUT.uv));
+  const normal = texel(int(FACE_TEMPLATE_LAYOUT.normal));
   const cornerMask = oneHot(corner);
   const local = vertex.xyz;
   const axes = int(normal.w);
@@ -169,7 +168,7 @@ export function pulledFaceNodes(
     float(cell.shiftRight(uint(PULLED_CELL_BITS * 2)).bitAnd(uint(kCellMask)))
   );
   const worldCell = cellPosition.add(round(modelPosition));
-  const regionId = int(texel(int(kRegionTexel)).x);
+  const regionId = int(texel(int(FACE_TEMPLATE_LAYOUT.region)).x);
   const region = texelLoad(
     templates.regions.node,
     ivec2(
@@ -185,6 +184,7 @@ export function pulledFaceNodes(
     normal: normal.xyz,
     uv: region.xy.add(region.zw.mul(tileUv)),
     region,
+    faceRect: texel(int(FACE_TEMPLATE_LAYOUT.faceRect)),
     brightness: shade(ao, plane),
     faceBrightness: faceShade(ao),
     plane,
@@ -227,6 +227,7 @@ export function enableVertexPulling(
     uv: varying(nodes.uv),
     region: varying(nodes.region),
     vertexRegion: nodes.region,
+    vertexFaceRect: nodes.faceRect,
     brightness: centroid(nodes.brightness).clamp(0, 1),
     faceBrightness: centroid(nodes.faceBrightness).clamp(0, 1),
     light: centroid(nodes.light)

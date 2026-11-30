@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
+  FACE_TEMPLATE_LAYOUT,
   FACE_TEMPLATE_TEXELS,
   PULLED_AO_BITS,
   PULLED_CELL_BITS,
@@ -20,9 +21,9 @@ const kTemplateMask = (1 << PULLED_TEMPLATE_BITS) - 1;
 const kAoMask = (1 << PULLED_AO_BITS) - 1;
 const kFlipShift = PULLED_TEMPLATE_BITS + PULLED_AO_BITS;
 const kTemplateFloats = FACE_TEMPLATE_TEXELS * 4;
-const kUvTexel = 4;
-const kRegionTexel = 5;
-const kNormalTexel = 6;
+const kUvTexel = FACE_TEMPLATE_LAYOUT.uv;
+const kRegionTexel = FACE_TEMPLATE_LAYOUT.region;
+const kNormalTexel = FACE_TEMPLATE_LAYOUT.normal;
 const kUnorm16 = 65535;
 const kSnorm8 = 127;
 const kAoLevelBits = 2;

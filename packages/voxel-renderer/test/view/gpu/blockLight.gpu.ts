@@ -1,15 +1,15 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { once } from "node:events";
 import { it } from "node:test";
-import { fileURLToPath } from "node:url";
 
 // Import Third-party Dependencies
-import { build } from "esbuild";
-import { chromium, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 // Import Internal Dependencies
+import {
+  FORCE_WEBGL,
+  openProbePage
+} from "../../helpers/gpu/probePage.ts";
 import type {
   BlockLightProbe,
   BlockLightProbeOptions
@@ -32,7 +32,7 @@ async function render(
     return renderBlockLightScene(probeOptions);
   }, {
     ...options,
-    forceWebGL: process.env.VOXEL_TEST_WEBGPU !== "1"
+    forceWebGL: FORCE_WEBGL
   });
 }
 
@@ -50,40 +50,10 @@ function assertFadesWithDistance(
 it("glows with the block texture and lights the floor around it on the GPU", {
   timeout: 120_000
 }, async() => {
-  const bundle = await build({
-    entryPoints: [fileURLToPath(new URL("./fixtures/blockLight.ts", import.meta.url))],
-    bundle: true,
-    write: false,
-    format: "esm",
-    platform: "browser"
-  });
-  const server = createServer((request, response) => {
-    response.setHeader("Content-Type", request.url === "/probe.js" ?
-      "text/javascript" : "text/html");
-    response.end(request.url === "/probe.js" ? bundle.outputFiles[0].text :
-      "<!doctype html><title>Block light</title>");
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  const { page, errors, close } = await openProbePage(
+    new URL("./fixtures/blockLight.ts", import.meta.url)
+  );
   try {
-    browser = await chromium.launch({
-      channel: process.env.VOXEL_TEST_BROWSER ?? "chrome",
-      headless: true,
-      args: ["--enable-unsafe-swiftshader", "--enable-unsafe-webgpu"]
-    });
-    const page = await browser.newPage();
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => {
-      if (message.type() === "error" || message.type() === "warning") {
-        errors.push(message.text());
-      }
-    });
-    await page.goto(`http://127.0.0.1:${address.port}`);
-
     const lambert = await render(page, {
       material: "lambert",
       strength: 1
@@ -165,8 +135,6 @@ it("glows with the block texture and lights the floor around it on the GPU", {
     assert.deepEqual(errors, []);
   }
   finally {
-    await browser?.close();
-    server.close();
-    await once(server, "close");
+    await close();
   }
 });

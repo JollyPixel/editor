@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { Node } from "three/webgpu";
 import {
   abs,
+  ceil,
   clamp,
   cross,
   dFdx,
@@ -33,11 +34,7 @@ import {
   aoFactorNode,
   type AoStrengthUniform
 } from "./ambientOcclusionNodes.ts";
-import {
-  atlasSize,
-  regionStart,
-  regionTexels
-} from "./atlasNodes.ts";
+import { atlasSize } from "./atlasNodes.ts";
 import {
   BlockLightIrradianceNode,
   emissionNode,
@@ -52,6 +49,7 @@ import {
 // CONSTANTS
 const kMinimumWeight = 1e-6;
 const kFootprintScale = 2;
+const kTexelEpsilon = 1 / 64;
 
 export type TileShadedMaterial =
   | THREE.MeshLambertMaterial
@@ -67,6 +65,7 @@ export interface TileInputs {
   uv: Vec2Node;
   region: Vec4Node;
   vertexRegion: Vec4Node;
+  vertexFaceRect: Vec4Node;
   brightness: FloatNode;
   faceBrightness: FloatNode;
   light: Vec3Node;
@@ -100,7 +99,7 @@ interface TileSample {
   sampled: Vec4Node;
   texel: Vec2Node;
   position: Vec2Node;
-  region?: Vec4Node;
+  bounds: TexelBounds;
 }
 
 interface TexelBounds {
@@ -126,12 +125,13 @@ export function enableTileShading(
   const uv = tile === undefined ?
     inputs.uv :
     remapTileUv(inputs.uv, inputs.region, region);
+  const size = atlasSize(map);
+  const bounds = faceTexelBounds(map, region, varying(inputs.vertexFaceRect));
   const clamped = clamp(
     uv,
-    region.xy,
-    region.xy.add(region.zw)
+    bounds.start.add(0.5).div(size),
+    bounds.end.sub(0.5).div(size)
   );
-  const size = atlasSize(map);
   const texel = inputs.uv.mul(size);
   const sampled = texture(map, clamped).level(float(0));
 
@@ -150,7 +150,7 @@ export function enableTileShading(
         vec4(sampled.rgb.mul(tile.shade), sampled.a),
       texel,
       position: clamped.mul(size),
-      region: tile?.region
+      bounds
     },
     {
       ...options,
@@ -176,7 +176,12 @@ function applyTileColor(
   let diffuse = sample.sampled;
   let brightness = inputs.brightness;
   if (averages && map && flat) {
-    diffuse = varying(regionAverage(map, averages, inputs.vertexRegion));
+    const faceBounds = faceTexelBounds(
+      map,
+      inputs.vertexRegion,
+      inputs.vertexFaceRect
+    );
+    diffuse = varying(boundsAverage(map, averages, faceBounds));
     brightness = inputs.faceBrightness;
   }
   else if (averages && map) {
@@ -185,12 +190,9 @@ function applyTileColor(
       map,
       averages,
       sample,
-      sample.region === undefined ?
-        varyingBounds(map, inputs.vertexRegion) :
-        texelBounds(map, sample.region),
       footprint
     );
-    brightness = minifiedBrightness(map, inputs, footprint);
+    brightness = minifiedBrightness(inputs, sample.bounds, footprint);
   }
   const alphaMode = surface?.alphaMode ?? "opaque";
   const splitAlpha = alphaMode === "blend" && !flat ?
@@ -254,11 +256,10 @@ function footprintAverage(
   map: THREE.Texture,
   averages: THREE.Texture,
   sample: TileSample,
-  bounds: TexelBounds,
   footprint: Vec2Node
 ): Vec4Node {
   const size = atlasSize(map);
-  const { start, end } = bounds;
+  const { start, end } = sample.bounds;
 
   const half = max(footprint.mul(kFootprintScale), float(1)).mul(0.5);
   const low = clamp(sample.position.sub(half), start, end);
@@ -328,36 +329,33 @@ function applyTileNormal(
   })();
 }
 
-function texelBounds(
+function faceTexelBounds(
   map: THREE.Texture,
-  tileRegion: Vec4Node
+  tileRegion: Vec4Node,
+  faceRect: Vec4Node
 ): TexelBounds {
-  const start = regionStart(tileRegion, atlasSize(map));
+  const size = atlasSize(map);
+  function atlasTexel(
+    tileUv: Vec2Node
+  ): Vec2Node {
+    return tileRegion.xy.add(tileRegion.zw.mul(tileUv)).mul(size);
+  }
+
+  const start = floor(atlasTexel(faceRect.xy).add(kTexelEpsilon));
+  const end = ceil(atlasTexel(faceRect.zw).sub(kTexelEpsilon));
 
   return {
     start,
-    end: start.add(regionTexels(map, tileRegion))
-  };
-}
-
-function varyingBounds(
-  map: THREE.Texture,
-  tileRegion: Vec4Node
-): TexelBounds {
-  const { start, end } = texelBounds(map, tileRegion);
-
-  return {
-    start: varying(start),
-    end: varying(end)
+    end: max(end, start.add(1))
   };
 }
 
 function minifiedBrightness(
-  map: THREE.Texture,
   inputs: TileInputs,
+  bounds: TexelBounds,
   footprint: Vec2Node
 ): FloatNode {
-  const faces = footprint.div(varying(regionTexels(map, inputs.vertexRegion)));
+  const faces = footprint.div(bounds.end.sub(bounds.start));
   const weight = clamp(
     max(faces.x, faces.y).mul(kFootprintScale),
     float(0),
@@ -397,16 +395,14 @@ function tableAt(
   return lerp(bottom, top, fy);
 }
 
-function regionAverage(
+function boundsAverage(
   map: THREE.Texture,
   averages: THREE.Texture,
-  tileRegion: Vec4Node
+  bounds: TexelBounds
 ): Vec4Node {
-  const size = atlasSize(map);
-  const tableSize = size.add(1);
-  const start = regionStart(tileRegion, size);
-  const extent = regionTexels(map, tileRegion);
-  const end = start.add(extent);
+  const tableSize = atlasSize(map).add(1);
+  const { start, end } = bounds;
+  const extent = end.sub(start);
   const table = texture<"vec4">(averages);
 
   function corner(

@@ -20,13 +20,6 @@ export function atlasSize(
   return vec2(size);
 }
 
-export function regionStart(
-  tileRegion: Vec4Node,
-  size: Vec2Node
-): Vec2Node {
-  return round(tileRegion.xy.mul(size).sub(0.5));
-}
-
 export function regionTexels(
   map: THREE.Texture,
   tileRegion: Vec4Node

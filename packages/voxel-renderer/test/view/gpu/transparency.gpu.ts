@@ -1,15 +1,12 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { once } from "node:events";
 import { it } from "node:test";
-import { fileURLToPath } from "node:url";
-
-// Import Third-party Dependencies
-import { build } from "esbuild";
-import { chromium } from "@playwright/test";
 
 // Import Internal Dependencies
+import {
+  FORCE_WEBGL,
+  openProbePage
+} from "../../helpers/gpu/probePage.ts";
 import type { ProbeOptions } from "./fixtures/transparency.ts";
 
 interface ProbeCase {
@@ -23,7 +20,7 @@ function probeCases(
 ): ProbeCase[] {
   const cases: ProbeCase[] = [];
   const settings = {
-    reverse, forceWebGL: process.env.VOXEL_TEST_WEBGPU !== "1"
+    reverse, forceWebGL: FORCE_WEBGL
   };
   const suffix = `reverse=${reverse}`;
   function sample(
@@ -95,39 +92,14 @@ function probeCases(
 it("composites voxel alpha on the GPU", {
   timeout: 120_000
 }, async() => {
-  const bundle = await build({
-    entryPoints: [fileURLToPath(new URL("./fixtures/transparency.ts", import.meta.url))],
-    bundle: true,
-    write: false,
-    format: "esm",
-    platform: "browser"
-  });
-  const server = createServer((request, response) => {
-    response.setHeader("Content-Type", request.url === "/probe.js" ?
-      "text/javascript" : "text/html");
-    response.end(request.url === "/probe.js" ? bundle.outputFiles[0].text :
-      "<!doctype html><title>Transparency regression</title>");
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  const { page, errors, close } = await openProbePage(
+    new URL("./fixtures/transparency.ts", import.meta.url),
+    {
+      reportsConsole: (message) => message.type() === "error" ||
+        message.text().includes("not found on geometry")
+    }
+  );
   try {
-    browser = await chromium.launch({
-      channel: process.env.VOXEL_TEST_BROWSER ?? "chrome",
-      headless: true,
-      args: ["--enable-unsafe-swiftshader", "--enable-unsafe-webgpu"]
-    });
-    const page = await browser.newPage();
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("console", (message) => {
-      if (message.type() === "error" || message.text().includes("not found on geometry")) {
-        errors.push(message.text());
-      }
-    });
-    await page.goto(`http://127.0.0.1:${address.port}`);
     const cases: ProbeCase[] = [];
     for (const reverse of [false, true]) {
       cases.push(...probeCases(reverse));
@@ -165,7 +137,7 @@ it("composites voxel alpha on the GPU", {
 
       return result;
     }, {
-      forceWebGL: process.env.VOXEL_TEST_WEBGPU !== "1"
+      forceWebGL: FORCE_WEBGL
     });
     assert.deepEqual(errors, []);
     for (let sampleIndex = 0; sampleIndex < colored.length; sampleIndex += 2) {
@@ -179,8 +151,6 @@ it("composites voxel alpha on the GPU", {
     }
   }
   finally {
-    await browser?.close();
-    server.close();
-    await once(server, "close");
+    await close();
   }
 });
