@@ -37,7 +37,7 @@ class BlockSurface {
 
 | Setting | Default | Behavior |
 |---|---|---|
-| `alphaMode` | `"opaque"` | `"opaque"` ignores texture alpha. `"mask"` discards texels below the cutoff. `"blend"` keeps fractional alpha and writes no depth. |
+| `alphaMode` | `"opaque"` | `"opaque"` ignores texture alpha. `"mask"` discards texels below the cutoff. `"blend"` keeps fractional alpha and writes no depth, except for full-alpha texels drawn through a [`VoxelTransparencyPassNode`](../core/VoxelTransparencyPassNode.md). |
 | `side` | `"front"` for opaque, `"double"` otherwise | Draw the outer side of faces only, or both sides. |
 | `alphaCutoff` | the view's `rendering.alphaTest` (`0.1`) for mask, `0` otherwise | Mask threshold, `0` to `1`. |
 | `materialGroup` | none | Gives the block its own material on the same atlas, see [`MaterialGroup`](../materials/MaterialGroup.md). Each group adds a draw call per chunk. |

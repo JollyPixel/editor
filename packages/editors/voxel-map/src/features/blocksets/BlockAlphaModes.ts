@@ -11,6 +11,7 @@ import {
 import {
   RectArea,
   type PixelDocument,
+  type PixelTransparency,
   type SelectionRect
 } from "@jolly-pixel/pixel-draw.renderer";
 
@@ -19,7 +20,7 @@ import { findBlocksReferencingBlockset } from "./blockTextureTiles.ts";
 
 export interface BlocksetPixels {
   readonly tileSize: number;
-  readonly pixels: Pick<PixelDocument, "hasTransparency">;
+  readonly pixels: Pick<PixelDocument, "transparency">;
 }
 
 export interface BlockAlphaModesOptions {
@@ -31,13 +32,18 @@ export interface BlockAlphaModesOptions {
 
 function resolveAlphaMode(
   current: BlockAlphaMode | undefined,
-  transparent: boolean
+  transparency: PixelTransparency
 ): BlockAlphaMode {
-  if (current === "blend") {
-    return "blend";
+  switch (transparency) {
+    case "opaque":
+      return current === "blend" ? "blend" : "opaque";
+    case "cutout":
+      return current === "blend" ? "blend" : "mask";
+    case "translucent":
+      return current === "mask" ? "mask" : "blend";
+    default:
+      return transparency satisfies never;
   }
-
-  return transparent ? "mask" : "opaque";
 }
 
 export class BlockAlphaModes {
@@ -58,18 +64,18 @@ export class BlockAlphaModes {
     defaultBlocksetId: string | null = null
   ): ResolvedBlockDefinition {
     const resolved = resolveBlockDefinition(block);
-    const transparent = this.#transparent(
+    const transparency = this.#transparency(
       BlockTextures.fromBlock(resolved)
         .withDefaultBlockset(defaultBlocksetId)
         .createTexturedBlock(resolved)
     );
-    if (transparent === null) {
+    if (transparency === null) {
       return resolved;
     }
 
     const alphaMode = resolveAlphaMode(
       resolved.alphaMode,
-      transparent
+      transparency
     );
 
     return alphaMode === (resolved.alphaMode ?? "opaque") ?
@@ -109,9 +115,9 @@ export class BlockAlphaModes {
     });
   }
 
-  #transparent(
+  #transparency(
     block: ResolvedBlockDefinition
-  ): boolean | null {
+  ): PixelTransparency | null {
     const shape = this.#view.shapes.get(block.shapeId);
     const blocksetIds = new Set(
       BlockTextureLayout.fromShape(block, shape).slots.flatMap(
@@ -123,6 +129,7 @@ export class BlockAlphaModes {
     }
 
     let known = true;
+    let transparency: PixelTransparency = "opaque";
     for (const blocksetId of blocksetIds) {
       const source = this.#resolvePixels(blocksetId);
       if (source === undefined) {
@@ -136,15 +143,17 @@ export class BlockAlphaModes {
         blocksetId,
         source.tileSize
       );
-
-      const hasSomeTransparency = entry?.geometries.some(
-        (geometry) => source.pixels.hasTransparency(geometry)
-      );
-      if (hasSomeTransparency) {
-        return true;
+      for (const geometry of entry?.geometries ?? []) {
+        const tile = source.pixels.transparency(geometry);
+        if (tile === "translucent") {
+          return tile;
+        }
+        if (tile === "cutout") {
+          transparency = tile;
+        }
       }
     }
 
-    return known ? false : null;
+    return known ? transparency : null;
   }
 }

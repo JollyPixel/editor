@@ -28,6 +28,7 @@ import {
 // Import Internal Dependencies
 import type { BlockSurface } from "../../document/blocks/BlockSurface.ts";
 import { shadowPassSwitch } from "./ShadowPassSwitchNode.ts";
+import { splitBlendedAlpha } from "./blendedPhase.ts";
 import {
   aoFactorNode,
   type AoStrengthUniform
@@ -192,7 +193,10 @@ function applyTileColor(
     brightness = minifiedBrightness(map, inputs, footprint);
   }
   const alphaMode = surface?.alphaMode ?? "opaque";
-  const keepsAlpha = (alphaMode === "blend" && !flat) ||
+  const splitAlpha = alphaMode === "blend" && !flat ?
+    splitBlendedAlpha(material) :
+    null;
+  const keepsAlpha = splitAlpha !== null ||
     (alphaMode === "mask" && alphaToCoverage);
 
   const tint = shadedTint(material, brightness, aoStrength);
@@ -205,7 +209,10 @@ function applyTileColor(
     if (surface?.alphaMode === "mask") {
       diffuse.a.lessThan(surface.alphaCutoff).discard();
     }
-    const alpha = keepsAlpha ? diffuse.a : float(1);
+    let alpha = keepsAlpha ? diffuse.a : float(1);
+    if (splitAlpha) {
+      alpha = splitAlpha(diffuse.a);
+    }
     blockLight?.received.assign(inputs.light);
 
     return vec4(tint, float(1)).mul(vec4(diffuse.rgb, alpha));

@@ -94,9 +94,14 @@ The document owns every UV region until `disownUvRegions` hands the ones `filter
 ```ts
 size(): Vec2;
 hasTransparency(geometry: UVGeometry): boolean;
+transparency(geometry: UVGeometry): PixelTransparency;
+
+type PixelTransparency = "opaque" | "cutout" | "translucent";
 ```
 
-`hasTransparency` reports whether any pixel inside the geometry has alpha below 255. Triangle and compound shapes test pixel centers.
+`transparency` classifies the pixels inside the geometry: `"translucent"` when one has alpha above 0 and below 255, otherwise `"cutout"` when one has alpha 0, otherwise `"opaque"`. A geometry reaching past the texture is at least `"cutout"`, and an empty one is `"opaque"`. Triangle and compound shapes test pixel centers.
+
+`hasTransparency` reports whether `transparency` is anything but `"opaque"`.
 
 ## Edits
 

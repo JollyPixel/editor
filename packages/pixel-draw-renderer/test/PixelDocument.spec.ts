@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import type { PixelCommand } from "#src/sync/PixelCommand.ts";
 import type { UVRegionData } from "#src/uv/region/UVRegion.ts";
+import type { UVGeometry } from "#src/uv/geometry/types.ts";
+import type { PixelTransparency } from "#src/PixelDocument.ts";
 import {
   createDocument,
   pixelAt
@@ -132,5 +134,57 @@ describe("PixelDocument", () => {
       assert.equal(events.length, 0);
       assert.deepEqual(resets, ["load"]);
     });
+  });
+
+  describe("transparency", () => {
+    const kCases: {
+      name: string;
+      geometry: UVGeometry;
+      expected: PixelTransparency;
+    }[] = [
+      {
+        name: "opaque pixels",
+        geometry: { x: 0, y: 1, width: 2, height: 1 },
+        expected: "opaque"
+      },
+      {
+        name: "a fully transparent pixel",
+        geometry: { x: 0, y: 0, width: 1, height: 1 },
+        expected: "cutout"
+      },
+      {
+        name: "a partly transparent pixel",
+        geometry: { x: 1, y: 0, width: 1, height: 1 },
+        expected: "translucent"
+      },
+      {
+        name: "a partly transparent pixel after a fully transparent one",
+        geometry: { x: 0, y: 0, width: 2, height: 1 },
+        expected: "translucent"
+      },
+      {
+        name: "a rect reaching past the texture over opaque pixels",
+        geometry: { x: 0, y: 1, width: 4, height: 4 },
+        expected: "cutout"
+      }
+    ];
+
+    for (const { name, geometry, expected } of kCases) {
+      test(`is "${expected}" for ${name}`, () => {
+        const doc = createDocument();
+        doc.loadSnapshot({
+          size: { x: 2, y: 2 },
+          pixels: new Uint8ClampedArray([
+            0, 0, 0, 0,
+            90, 180, 255, 120,
+            1, 2, 3, 255,
+            4, 5, 6, 255
+          ]),
+          uvRegions: []
+        });
+
+        assert.equal(doc.transparency(geometry), expected);
+      });
+    }
   });
 });

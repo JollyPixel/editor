@@ -85,6 +85,9 @@ function probeCases(
   sample("opaque foreground rejects glass", {
     alpha: 0.5, count: 2, occluder: true
   }, [0, 255, 0]);
+  sample("opaque texels of a blended surface hide the ones behind", {
+    alpha: 1, count: 2, startZ: 3, colored: true, side: "front"
+  }, reverse ? [255, 0, 0] : [0, 0, 255]);
 
   return cases;
 }

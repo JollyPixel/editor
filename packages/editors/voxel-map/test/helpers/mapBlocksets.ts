@@ -82,7 +82,7 @@ function makePixels(
         };
       },
       invalidateIslands: () => undefined,
-      hasTransparency: transparent
+      transparency: () => (transparent() ? "cutout" : "opaque")
     }
   );
 
