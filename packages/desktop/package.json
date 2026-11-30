@@ -10,12 +10,10 @@
     "dist/server"
   ],
   "scripts": {
-    "build": "vite build",
-    "build:app": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted && pnpm run icons && pnpm run build",
-    "dev": "pnpm run icons && vite build && electron .",
-    "icons": "node scripts/icons.ts",
-    "package": "pnpm run build:app && node scripts/package.ts package",
-    "make": "pnpm run build:app && node scripts/package.ts make",
+    "build": "node scripts/icons.ts && vite build",
+    "build:studio": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted",
+    "dev": "pnpm run build && electron .",
+    "package": "pnpm run build:studio && pnpm run build && node scripts/package.ts",
     "test-only": "node --test \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "test:e2e": "playwright test",

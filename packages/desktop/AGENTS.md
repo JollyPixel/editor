@@ -10,7 +10,7 @@
   Node does not strip under `node_modules`) and imports every other package.
   The build fails on a package missing from `dependencies`: add it there, so
   `pnpm deploy` ships it. Anything only Vite bundles is a devDependency.
-- `dev` serves the studio's `dist/`: run its `build:hosted` after a shell
+- `dev` serves the studio's `dist/`: run `build:studio` after a shell
   change. Workspace dependencies load from their own `dist/` as usual.
 - Package through `scripts/package.ts`, never the Forge CLI: the CLI refuses
   pnpm's isolated layout, which the app never reads since `app.asar` holds
@@ -18,11 +18,13 @@
 
 ## Gotchas
 
-- Electron reads no SVG icon. `icons` renders `assets/*.svg` to the
-  gitignored `icon.png`, `.ico` and `.icns`; `dev` and `build:app` run it, a
-  bare `vite build` does not.
+- Electron reads no SVG icon. `build` first renders `assets/*.svg` to the
+  gitignored `icon.png`, `.ico` and `.icns`; a bare `vite build` does not.
 - `ready` fires only after the ESM main entry finishes evaluating. A top-level
   `await app.whenReady()` never resolves: chain `.then()` instead.
+- In the server, `process.execPath` is the Electron binary: without
+  `ELECTRON_RUN_AS_NODE`, which the server entry sets, a child spawned from it
+  opens a second app window instead of running a script.
 - Electron takes `app.getPath("userData")` from `--user-data-dir`, which
   `ElectronSession` sets to a fresh folder per launch.
 - The local server's port is remembered on purpose: IndexedDB, the offline
