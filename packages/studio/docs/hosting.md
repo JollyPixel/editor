@@ -18,7 +18,7 @@ $ pnpm --filter @jolly-pixel/studio build:hosted
 $ pnpm --filter @jolly-pixel/studio start
 ```
 
-To run it outside the workspace, `pnpm --filter @jolly-pixel/studio deploy --prod <dir>` after `build:hosted` writes a folder that starts with `node node/start.ts`.
+To run it outside the workspace, `pnpm --filter @jolly-pixel/studio deploy --prod <dir>` after `build:hosted` writes a folder that starts with `node node/start.ts`. [vps.md](./vps.md) runs it from a clone on a Linux VPS behind Caddy instead.
 
 `start` loads `.env` when the file exists and reads:
 
