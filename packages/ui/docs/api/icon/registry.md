@@ -17,7 +17,7 @@ SVG grid:
 `chevron`, `settings`, `close`, `plus`, `revert`, `drag`, `lock`, `eye`,
 `search`, `folder`, `check`, `info`, `warning`, `error`, `trash`,
 `eyedropper`, `undo`, `redo`, `duplicate`, `pencil`, `play`, `pause`, `stop`,
-`loop`, `import` and `export`. Most carry a default tone, which
+`loop`, `import`, `export` and `more`. Most carry a default tone, which
 `iconTone()` reports.
 
 A built-in never replaces a glyph registered under the same name before
@@ -170,7 +170,9 @@ its accessible label.
 type BuiltinIconName =
   | "chevron" | "close" | "plus" | "revert" | "drag" | "lock"
   | "eye" | "search" | "folder" | "check" | "info" | "warning" | "error"
-  | "trash" | "settings";
+  | "trash" | "settings" | "eyedropper" | "undo" | "redo" | "duplicate"
+  | "pencil" | "play" | "pause" | "stop" | "loop" | "import" | "export"
+  | "more";
 type IconName = BuiltinIconName | (string & {}); // completion for built-ins
 type IconGlyph = string | SVGTemplateResult;
 type IconTone = typeof ICON_TONES[number];

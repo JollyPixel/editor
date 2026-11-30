@@ -53,6 +53,7 @@ export type IconName =
   | "cube"
   | "triangle"
   | "trash"
+  | "more"
   | "collapse"
   | "expand"
   | "unfold"

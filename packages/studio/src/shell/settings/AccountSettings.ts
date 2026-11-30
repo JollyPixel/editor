@@ -19,7 +19,7 @@ import "@jolly-pixel/ui/elements/separator";
 import { pickFiles } from "@jolly-pixel/utils/dom";
 
 // Import Internal Dependencies
-import { roleLabel } from "../../accounts/UsersTreeModel.ts";
+import { roleLabel } from "../../accounts/roleLabel.ts";
 import { settingsStyles } from "./settingsStyles.ts";
 import "./PreferencesTransfer.ts";
 

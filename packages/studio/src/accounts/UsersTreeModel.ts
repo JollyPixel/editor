@@ -12,6 +12,7 @@ import type {
 
 // Import Internal Dependencies
 import type { ChatAgent } from "../golem/StudioAgentChat.ts";
+import { roleLabel } from "./roleLabel.ts";
 
 // CONSTANTS
 const kRolePrefix = "role:";
@@ -362,10 +363,4 @@ export function parseRoleAction(
   return actionId.startsWith(kRolePrefix) ?
     actionId.slice(kRolePrefix.length) :
     null;
-}
-
-export function roleLabel(
-  role: string
-): string {
-  return role.charAt(0).toUpperCase() + role.slice(1);
 }

@@ -36,11 +36,12 @@ test("the first account owns the server and sees every project, marked when it c
 
   await projects.goto();
 
-  await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("admin");
-  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("admin");
+  await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("Admin");
+  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Admin");
   await expect(projects.row(SEEDED_PROJECTS.copy))
     .toContainText(`has the same id as the project "${SEEDED_PROJECTS.castle}"`);
-  await expect(projects.row(SEEDED_PROJECTS.copy).getByRole("link")).toHaveCount(0);
+  await expect(projects.row(SEEDED_PROJECTS.copy).getByRole("button", { name: "Open" }))
+    .toHaveCount(0);
 });
 
 test("an account joins another project on request, once an admin approves it", async({
@@ -60,7 +61,7 @@ test("an account joins another project on request, once an admin approves it", a
   );
   const projects = new ProjectsPage(page);
   await projects.goto();
-  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("awaiting approval");
+  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Awaiting an admin's approval");
 
   const admin = await browser.newContext({ baseURL });
   try {
@@ -71,7 +72,7 @@ test("an account joins another project on request, once an admin approves it", a
 
     await expect(async() => {
       await page.reload();
-      await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("member", {
+      await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Member", {
         timeout: 1_000
       });
     }).toPass();
@@ -85,7 +86,7 @@ test("the owner signs in, then creates, renames, deletes and imports projects", 
   const projects = new ProjectsPage(page);
   await projects.goto();
   await projects.signIn(kOwner);
-  await expect(projects.createForm).toBeVisible();
+  await expect(projects.newProjectButton).toBeVisible();
   const archive = await page.request.get(`${kCastle}${PROJECT_URL_PATH}archive`);
   expect(archive.ok()).toBe(true);
 
@@ -101,7 +102,7 @@ test("the owner signs in, then creates, renames, deletes and imports projects", 
 
   await expect(page).toHaveURL(/\/p\/restored\/$/);
   await projects.goto();
-  await expect(projects.row("restored")).toContainText("admin");
+  await expect(projects.row("restored")).toContainText("Admin");
 });
 
 test("the owner removes a member, deletes an account and hands over the server", async({
@@ -129,6 +130,6 @@ test("the owner removes a member, deletes an account and hands over the server",
 
   const projects = new ProjectsPage(page);
   await projects.goto();
-  await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("admin");
-  await expect(projects.createForm).toHaveCount(0);
+  await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("Admin");
+  await expect(projects.newProjectButton).toHaveCount(0);
 });

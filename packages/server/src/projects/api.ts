@@ -32,6 +32,7 @@ export const PROJECTS_ROUTES = {
 export const PROJECT_PAGES_PREFIX = "/p/";
 export const PROJECTS_PAGE_DIR = "projects";
 export const PROJECT_SLUG_PATTERN = /^[A-Za-z0-9][\w.-]*$/;
+export const PROJECT_SLUG_MAX_LENGTH = 64;
 
 export const projectSummarySchema = z.object({
   slug: z.string(),
@@ -46,7 +47,7 @@ export const projectsReplySchema = z.object({
 });
 
 export const projectRefSchema = z.object({
-  slug: z.string().regex(PROJECT_SLUG_PATTERN).max(64)
+  slug: z.string().regex(PROJECT_SLUG_PATTERN).max(PROJECT_SLUG_MAX_LENGTH)
 });
 
 export const projectSummaryReplySchema = z.object({
