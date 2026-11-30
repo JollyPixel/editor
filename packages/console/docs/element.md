@@ -26,6 +26,9 @@ their own.
 | `commands.close()`, `element.hide()` | closes it |
 | `element.toggle()` | toggles it |
 
+The open console covers the page, window drag regions included, and stays
+clickable over them (`app-region: no-drag`).
+
 `element.open` tells whether it is open. Opening closes other open dialogs and popovers; a dialog
 that cannot be dismissed keeps the console closed.
 

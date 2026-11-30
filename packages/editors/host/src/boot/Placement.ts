@@ -13,6 +13,7 @@ import { Teardown } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import { forwardConsole } from "../console/forwardConsole.ts";
 import { forwardPlayShortcut } from "../shell/playShortcut.ts";
+import { mountWindowFrame } from "../shell/frame/mountWindowFrame.ts";
 import {
   mountConsole,
   type PageConsole
@@ -120,6 +121,9 @@ export class Placement {
       teardown.defer(() => pageConsole.dispose());
       if (shell !== null) {
         teardown.defer(forwardPlayShortcut((scope) => shell.play(scope)));
+        if (!shell.framed) {
+          teardown.defer(mountWindowFrame());
+        }
       }
       this.#console = pageConsole;
       this.#preferences = this.#openPreferences();

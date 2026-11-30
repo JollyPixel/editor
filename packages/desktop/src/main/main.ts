@@ -30,6 +30,7 @@ import {
 } from "./sessions/sessions.ts";
 import { AppWindow } from "./windows/AppWindow.ts";
 import { EditorWindowBounds } from "./windows/EditorWindowBounds.ts";
+import { FrameMenu } from "./windows/FrameMenu.ts";
 import { applicationMenu } from "./windows/menu.ts";
 import { electronStudioDesktop } from "./windows/studioDesktop.ts";
 import { studioWindowFactory } from "./windows/StudioWindow.ts";
@@ -79,6 +80,11 @@ const serverWindow = new AppWindow({
   pages.register(window);
   lifecycle.hideOnClose(window);
 });
+const frameMenu = new FrameMenu({
+  connections: connectionsWindow,
+  server: serverWindow,
+  quit: () => app.quit()
+});
 
 localServer.on("status", (status) => {
   logs.note(statusNote(status));
@@ -113,6 +119,7 @@ pages.serve("remotes", new RemotesDesk({
   forgetSession: forgetRemote
 }));
 pages.serveStudio("preferences", preferences);
+pages.serveAnyPage("frame", (sender) => frameMenu.pageDesk(sender));
 
 void Promise.all([
   app.whenReady(),

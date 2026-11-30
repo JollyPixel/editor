@@ -10,8 +10,12 @@ import {
   STUDIO_CALLS,
   type StudioCalls
 } from "../ipc/pages.ts";
-import { pageCalls } from "./bridge.ts";
+import {
+  exposeFrame,
+  pageCalls
+} from "./bridge.ts";
 
 const mirror: PreferencesMirror = pageCalls<StudioCalls>(STUDIO_CALLS).preferences;
 
 contextBridge.exposeInMainWorld(PREFERENCES_MIRROR_KEY, mirror);
+exposeFrame();

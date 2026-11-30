@@ -4,9 +4,11 @@ import * as z from "zod";
 
 // Import Internal Dependencies
 import {
+  ANY_PAGE_CALLS,
   DESKTOP_CALLS,
   STUDIO_CALLS,
   pageChannel,
+  type AnyPageCalls,
   type ArgumentKind,
   type ArgumentTypes,
   type DesktopCalls,
@@ -37,14 +39,14 @@ export interface PageWindow {
   on(event: "closed", listener: () => void): unknown;
 }
 
-export interface PageCall {
-  readonly sender: PageContents;
+export interface PageCall<TContents extends PageContents = PageContents> {
+  readonly sender: TContents;
 }
 
-export interface PageIpc {
+export interface PageIpc<TContents extends PageContents = PageContents> {
   handle(
     channel: string,
-    listener: (call: PageCall, ...args: unknown[]) => unknown
+    listener: (call: PageCall<TContents>, ...args: unknown[]) => unknown
   ): void;
 }
 
@@ -58,17 +60,18 @@ export type Desk<TGroup> = {
 
 type DeskMethod = (...args: unknown[]) => unknown;
 type SenderCheck = (sender: PageContents) => boolean;
+type PageDesk<TContents> = (sender: TContents) => object;
 type EventPayload<
   TGroup extends keyof DesktopEvents,
   TEvent extends keyof DesktopEvents[TGroup]
 > = Extract<DesktopEvents[TGroup][TEvent], unknown[]>;
 
-export class AppPages {
-  #ipc: PageIpc;
+export class AppPages<TContents extends PageContents = PageContents> {
+  #ipc: PageIpc<TContents>;
   #pages = new Set<PageContents>();
 
   constructor(
-    ipc: PageIpc
+    ipc: PageIpc<TContents>
   ) {
     this.#ipc = ipc;
   }
@@ -88,7 +91,7 @@ export class AppPages {
     this.#serve(
       group,
       DESKTOP_CALLS[group],
-      desk,
+      () => desk,
       (sender) => this.#pages.has(sender)
     );
   }
@@ -100,8 +103,20 @@ export class AppPages {
     this.#serve(
       group,
       STUDIO_CALLS[group],
-      desk,
+      () => desk,
       (sender) => !this.#pages.has(sender)
+    );
+  }
+
+  serveAnyPage<TGroup extends keyof AnyPageCalls & string>(
+    group: TGroup,
+    pageDesk: (sender: TContents) => Desk<AnyPageCalls[TGroup]>
+  ): void {
+    this.#serve(
+      group,
+      ANY_PAGE_CALLS[group],
+      pageDesk,
+      () => true
     );
   }
 
@@ -122,16 +137,18 @@ export class AppPages {
   #serve(
     group: string,
     calls: Readonly<Record<string, readonly ArgumentKind[]>>,
-    desk: object,
+    pageDesk: PageDesk<TContents>,
     answers: SenderCheck
   ): void {
     for (const [name, kinds] of Object.entries(calls)) {
       const channel = pageChannel(group, name);
-      const method = Reflect.get(desk, name) as DeskMethod;
       this.#ipc.handle(channel, (call, ...args) => {
         if (!answers(call.sender)) {
           throw new Error(`"${call.sender.getURL()}" cannot call "${channel}".`);
         }
+
+        const desk = pageDesk(call.sender);
+        const method = Reflect.get(desk, name) as DeskMethod;
 
         return method.apply(desk, checked(channel, kinds, args));
       });

@@ -51,12 +51,13 @@ describe("parseFrameMessage", () => {
 });
 
 describe("parseLaunchMessage", () => {
-  test("parses a launch and drops invalid reveal, appearance, preferences or ports", () => {
+  test("parses a launch and drops invalid reveal, appearance, socket, preferences or ports", () => {
     assert.deepEqual(parseLaunchMessage({
       type: "jolly-launch",
       target: "x",
       reveal: 42,
       appearance: { theme: "pink", density: "compact" },
+      socket: "ws-sync",
       preferences: { runtime: "stats" },
       ports: { catalog: "not a port" }
     }), {
@@ -65,6 +66,7 @@ describe("parseLaunchMessage", () => {
       reveal: undefined,
       appearance: undefined,
       identity: null,
+      socket: undefined,
       preferences: {},
       ports: {}
     });

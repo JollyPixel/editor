@@ -9,6 +9,7 @@ import {
 
 // Import Internal Dependencies
 import type { StudioDesktop } from "./StudioWindow.ts";
+import { paintTitleBar } from "./titleBar.ts";
 
 // CONSTANTS
 const kLeaveChoice = 0;
@@ -31,6 +32,7 @@ export function electronStudioDesktop(): StudioDesktop<BrowserWindow> {
     workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
     confirmLeave: (window) => (
       dialog.showMessageBoxSync(window, kLeaveQuestion) === kLeaveChoice
-    )
+    ),
+    paintTitleBar
   };
 }

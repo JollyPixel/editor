@@ -56,6 +56,8 @@ Renders the queue's chips and follows its changes.
 - Hovering the stack or focusing a chip pauses every timer; leaving resumes
   them with the time they had left.
 - Under `prefers-reduced-motion`, chips enter and leave without transitions.
+- Chips set `app-region: no-drag`, so they stay clickable over a window drag
+  region, such as a desktop app's title bar.
 
 ## Styling
 

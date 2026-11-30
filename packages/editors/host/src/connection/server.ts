@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { Client } from "@jolly-pixel/network/client";
+import {
+  Client,
+  connectWebSocket
+} from "@jolly-pixel/network/client";
 import { promptPeerIdentity } from "@jolly-pixel/ui";
 import { toPeerProfileMetadata } from "@jolly-pixel/ui/network";
 
@@ -33,8 +36,10 @@ export async function serverConnection(
       storageKey: IDENTITY_STORAGE_KEY
     })
   );
+  const url = shell?.socket ?? undefined;
   const client = new Client({
-    profile: toPeerProfileMetadata(identity)
+    profile: toPeerProfileMetadata(identity),
+    socket: () => connectWebSocket({ url })
   });
   shell?.renewWhenRefused(client);
 

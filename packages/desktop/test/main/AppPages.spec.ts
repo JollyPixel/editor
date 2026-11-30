@@ -151,6 +151,28 @@ describe("AppPages", () => {
     assert.deepEqual(written, []);
   });
 
+  it("answers a window call from any page with the desk of that page", async() => {
+    const { ipc, pages, window } = servedPages();
+    const studio = new FakeContents("http://127.0.0.1:4100/p/castle/");
+    const ran: [string, PageContents][] = [];
+    pages.serveAnyPage("frame", (sender) => {
+      return {
+        menu: () => [],
+        run(id) {
+          ran.push([id, sender]);
+        }
+      };
+    });
+
+    await ipc.invoke(window.webContents, "frame:run", "reload");
+    await ipc.invoke(studio, "frame:run", "devtools");
+
+    assert.deepEqual(ran, [
+      ["reload", window.webContents],
+      ["devtools", studio]
+    ]);
+  });
+
   it("refuses arguments a call does not take", async() => {
     const { ipc, window, forgotten } = servedPages();
 

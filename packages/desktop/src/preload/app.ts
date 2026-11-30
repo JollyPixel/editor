@@ -11,6 +11,7 @@ import {
   type Subscriptions
 } from "../ipc/pages.ts";
 import {
+  exposeFrame,
   pageCalls,
   subscriptions
 } from "./bridge.ts";
@@ -24,6 +25,7 @@ const desktop: DesktopApp = {
 };
 
 contextBridge.exposeInMainWorld("jollyDesktop", desktop);
+exposeFrame();
 
 function withEvents<TGroup extends keyof DesktopCalls & string>(
   group: TGroup

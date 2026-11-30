@@ -12,6 +12,7 @@ import {
   type LaunchPorts,
   type ShellCommand
 } from "@jolly-pixel/editor.host";
+import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 import type { PreferenceOverrides, Preferences } from "@jolly-pixel/preferences";
 import type { Notifier } from "@jolly-pixel/ui";
 import type { PreferenceScopes } from "@jolly-pixel/server";
@@ -304,6 +305,7 @@ export class EditorFrames {
       target: frame.id,
       appearance: this.#appearance.toJSON(),
       identity: this.#identity(),
+      socket: new URL(`.${DEFAULT_WEBSOCKET_PATH}`, document.baseURI).href,
       preferences: Object.fromEntries(
         [...this.#preferences].filter(([scope]) => frame.reads.has(scope))
       ),

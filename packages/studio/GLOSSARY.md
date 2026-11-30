@@ -33,6 +33,11 @@ and the account, and the workbench below it
 that shows Home or one editor frame. It holds data only and never loads a
 kind handler or editor code.
 
+In the desktop app the header is the window's title bar: it moves the
+window, leaves room for the system's window buttons and starts with the
+frame menu, the button listing the app's actions. Pages without the header,
+such as the projects page, put a `<jolly-title-bar>` on top instead.
+
 ### Header actions
 
 The `<studio-header-actions>` buttons between Play and the account, on every tab:

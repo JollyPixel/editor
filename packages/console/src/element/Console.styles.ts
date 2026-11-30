@@ -23,6 +23,7 @@ export const consoleStyles = css`
   }
 
   dialog {
+    app-region: no-drag;
     width: 100vw;
     max-width: none;
     height: 100vh;

@@ -112,7 +112,8 @@ connected to a server, opened from a share link, or in offline mode. It sets
 what the page offers. A framed page hands its console and its unsaved-changes
 warning to the app around it, while a page in a tab shows its own console and
 asks the browser to warn before leaving. A page in a window the app opened
-reports its unsaved changes to the app and also asks the browser to warn. The
+reports its unsaved changes to the app and also asks the browser to warn, and
+draws a title bar where the app hides the system one. The
 asset picker appears only in a tab, the version picker only on a server, and a
 share link gets neither.
 

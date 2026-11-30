@@ -269,3 +269,29 @@ describe("Placement state report", () => {
     );
   });
 });
+
+describe("Placement window frame", () => {
+  afterEach(leaveAll);
+
+  test("draws a title bar named after the page in its own window only, until left", () => {
+    document.title = "Scene Editor";
+    function titleBar(): string | null {
+      return document.querySelector("jolly-title-bar")?.textContent ?? null;
+    }
+
+    const framed = place(new EditorLaunch(new AssetId("map"), kShell));
+    const standalone = place(new EditorLaunch(new AssetId("map")));
+    assert.equal(titleBar(), null);
+
+    const windowed = place(new EditorLaunch(
+      new AssetId("map"),
+      shellChannel({ framed: false })
+    ));
+    assert.equal(titleBar(), "Scene Editor");
+
+    windowed.dispose();
+    framed.dispose();
+    standalone.dispose();
+    assert.equal(titleBar(), null);
+  });
+});

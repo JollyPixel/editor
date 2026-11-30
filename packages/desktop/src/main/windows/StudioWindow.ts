@@ -2,6 +2,7 @@
 import { EDITOR_WINDOW_NAME_PREFIX } from "@jolly-pixel/editor.host/window-name";
 import type {
   BrowserWindowConstructorOptions,
+  TitleBarOverlay,
   WebPreferences
 } from "electron";
 
@@ -15,6 +16,10 @@ import type {
   StudioWindow,
   StudioWindowFactory
 } from "./StudioWindows.ts";
+import {
+  titleBarOptions,
+  titleBarOverlay
+} from "./titleBar.ts";
 
 // CONSTANTS
 const kAbortedLoad = "ERR_ABORTED";
@@ -62,6 +67,10 @@ export interface StudioContents<TFrame> {
     event: "did-create-window",
     listener: (window: TFrame, details: CreatedWindow) => void
   ): unknown;
+  on(
+    event: "did-change-theme-color",
+    listener: (event: unknown, color: string | null) => void
+  ): unknown;
   once(event: "destroyed", listener: () => void): unknown;
   off(event: "destroyed", listener: () => void): unknown;
   setWindowOpenHandler(handler: (request: OpenRequest) => OpenAnswer): void;
@@ -91,6 +100,7 @@ export interface StudioDesktop<TFrame extends StudioFrame<TFrame>> {
   openExternal(url: string): void;
   workAreas(): WindowRectangle[];
   confirmLeave(window: TFrame): boolean;
+  paintTitleBar(window: TFrame, overlay: TitleBarOverlay): void;
 }
 
 interface Studio<TFrame extends StudioFrame<TFrame>> {
@@ -110,8 +120,10 @@ export function studioWindowFactory<TFrame extends StudioFrame<TFrame>>(
       width: 1280,
       height: 800,
       title: "JollyPixel",
+      ...titleBarOptions(),
       webPreferences
     });
+    paintThemeColor(window, desktop);
     serveStudio(window, {
       desktop,
       origin: url.origin,
@@ -175,14 +187,17 @@ function serveStudio<TFrame extends StudioFrame<TFrame>>(
       };
     }
 
-    const placement = isEditorWindow(frameName) ?
-      studio.editorBounds.placement(studio.desktop.workAreas()) :
+    const editorOptions = isEditorWindow(frameName) ?
+      {
+        ...studio.editorBounds.placement(studio.desktop.workAreas()),
+        ...titleBarOptions()
+      } :
       {};
 
     return {
       action: "allow",
       overrideBrowserWindowOptions: {
-        ...placement,
+        ...editorOptions,
         webPreferences: studio.webPreferences
       }
     };
@@ -190,8 +205,18 @@ function serveStudio<TFrame extends StudioFrame<TFrame>>(
   contents.on("did-create-window", (child, { frameName }) => {
     serveStudio(child, studio);
     if (isEditorWindow(frameName)) {
+      paintThemeColor(child, studio.desktop);
       followOpener(child, window, studio.editorBounds);
     }
+  });
+}
+
+function paintThemeColor<TFrame extends StudioFrame<TFrame>>(
+  window: TFrame,
+  desktop: StudioDesktop<TFrame>
+): void {
+  window.webContents.on("did-change-theme-color", (_event, color) => {
+    desktop.paintTitleBar(window, titleBarOverlay(color));
   });
 }
 
