@@ -18,6 +18,9 @@
 
 ## Gotchas
 
+- Electron reads no SVG icon. `icons` renders `assets/*.svg` to the
+  gitignored `icon.png`, `.ico` and `.icns`; `dev` and `build:app` run it, a
+  bare `vite build` does not.
 - `ready` fires only after the ESM main entry finishes evaluating. A top-level
   `await app.whenReady()` never resolves: chain `.then()` instead.
 - Electron takes `app.getPath("userData")` from `--user-data-dir`, which

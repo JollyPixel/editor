@@ -993,6 +993,9 @@ importers:
       lit:
         specifier: 3.3.3
         version: 3.3.3
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@26.6.6)
 
   packages/e2e:
     dependencies:

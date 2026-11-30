@@ -161,3 +161,8 @@ packages/studio/project/
 
 # Pixel-art editor page served by the studio
 packages/editors/pixel-art/dist-page/
+
+# Desktop app icons rendered from the SVG sources
+packages/desktop/assets/icon.png
+packages/desktop/assets/icon.ico
+packages/desktop/assets/icon.icns

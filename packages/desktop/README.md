@@ -113,6 +113,16 @@ $ pnpm --filter @jolly-pixel/desktop run make
 dependencies to `out/resources/server` with `pnpm deploy`, then writes the app
 to `out/JollyPixel-<platform>-<arch>/`. `make` builds the installers instead.
 
+```bash
+$ pnpm --filter @jolly-pixel/desktop run icons
+```
+
+The app icon comes from `assets/icon.svg`, and from `assets/icon-small.svg`
+at 32 pixels and below, where the full logo blurs. `icons` renders them to
+`icon.png` (Linux windows, macOS dock in `dev`), `icon.ico` (Windows
+executable, installer and windows) and `icon.icns` (macOS app). `dev`,
+`package` and `make` run it first, so the generated files stay out of Git.
+
 ## ✨ Contributors guide
 
 ```bash

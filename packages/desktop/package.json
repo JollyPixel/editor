@@ -11,8 +11,9 @@
   ],
   "scripts": {
     "build": "vite build",
-    "build:app": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted && pnpm run build",
-    "dev": "vite build && electron .",
+    "build:app": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted && pnpm run icons && pnpm run build",
+    "dev": "pnpm run icons && vite build && electron .",
+    "icons": "node scripts/icons.ts",
     "package": "pnpm run build:app && node scripts/package.ts package",
     "make": "pnpm run build:app && node scripts/package.ts make",
     "test-only": "node --test \"test/**/*.spec.ts\"",
@@ -69,6 +70,7 @@
     "@jolly-pixel/ui": "workspace:*",
     "cookie": "2.0.2",
     "electron": "45.3.1",
-    "lit": "3.3.3"
+    "lit": "3.3.3",
+    "sharp": "0.35.5"
   }
 }
