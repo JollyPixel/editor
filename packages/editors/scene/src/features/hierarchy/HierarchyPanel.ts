@@ -127,6 +127,8 @@ export class HierarchyPanel extends LitElement {
         ?reorderable=${reorderable}
         ?row-drag=${reorderable}
         indent-guides
+        toggle-style="box"
+        reserve-toggle="tree"
         renamable
         .nodes=${this.#tree.nodes}
         .selected=${this.#tree.selected}
