@@ -74,6 +74,8 @@ const kIslandEvents = [
   "region-reoriented"
 ] as const;
 
+export type PixelTransparency = "opaque" | "cutout" | "translucent";
+
 export interface PixelDocumentOptions {
   size: Vec2;
   defaultColor?: ByteColorInput;
@@ -290,23 +292,33 @@ export class PixelDocument extends Emitter<
   hasTransparency(
     geometry: UVGeometry
   ): boolean {
+    return this.transparency(geometry) !== "opaque";
+  }
+
+  transparency(
+    geometry: UVGeometry
+  ): PixelTransparency {
     const size = this.buffer.size();
     const area = RectArea.from(boundingRect(geometry));
     if (area.isEmpty) {
-      return false;
-    }
-    if (!area.fitsWithin(size)) {
-      return true;
+      return "opaque";
     }
 
+    let transparency: PixelTransparency = area.fitsWithin(size) ?
+      "opaque" :
+      "cutout";
     const pixels = this.buffer.pixels({ copy: false });
     for (const index of coveredPixels(geometry, size)) {
-      if (pixels[(index * 4) + 3] < 255) {
-        return true;
+      const alpha = pixels[(index * 4) + 3];
+      if (alpha === 0) {
+        transparency = "cutout";
+      }
+      else if (alpha < 255) {
+        return "translucent";
       }
     }
 
-    return false;
+    return transparency;
   }
 
   paintPixels(

@@ -5,6 +5,10 @@ independent) transparency, so overlapping water, glass and leaves composite
 without sorting. Use it in place of `pass()` as the scene input of a
 `THREE.RenderPipeline`. `VoxelView` does not install it.
 
+Texels of blended blocks with full alpha are drawn with the opaque surfaces:
+they write depth and hide what lies behind them, so a window frame stays solid
+while its glass blends. Only texels below full alpha are blended.
+
 ```ts
 import * as THREE from "three/webgpu";
 import { voxelTransparencyPass } from "@jolly-pixel/voxel.renderer";
@@ -49,9 +53,10 @@ scene, camera and renderer.
 The node's value is the final colour, so further nodes can use it. The
 `PassNode` texture API covers the opaque draw only:
 
-- `getTextureNode("output")` is the opaque image, before transparent surfaces.
-- `getTextureNode("depth")` and `getLinearDepthNode()` hold opaque depth;
-  transparent surfaces write no depth.
+- `getTextureNode("output")` is the opaque image, with the full-alpha texels
+  of blended blocks, before translucent texels.
+- `getTextureNode("depth")` and `getLinearDepthNode()` hold the depth of that
+  image; translucent texels write no depth.
 - `setMRT()` adds attachments, such as normals, to the opaque draw.
 
 Pass `{ samples: 0 }` when a later node samples the depth or MRT textures.
@@ -91,7 +96,8 @@ camera.postProcessing = ({ scene, camera }) => {
 };
 ```
 
-The MRT covers the opaque draw only: transparent glowing blocks do not bloom.
+The MRT covers the opaque draw only: translucent texels of glowing blocks do
+not bloom.
 
 ## Limitations
 

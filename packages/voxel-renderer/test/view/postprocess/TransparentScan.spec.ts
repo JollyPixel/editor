@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { TransparentScan } from "../../../src/view/postprocess/TransparentScan.ts";
+import { splitBlendedAlpha } from "../../../src/view/shading/blendedPhase.ts";
 
 function createMesh(
   material: THREE.Material | THREE.Material[]
@@ -21,7 +22,7 @@ describe("TransparentScan", () => {
     group.add(createMesh(new THREE.MeshBasicMaterial({ transparent: true })));
     scene.add(createMesh(new THREE.MeshBasicMaterial()), group);
 
-    assert.equal(new TransparentScan().foundIn(scene), true);
+    assert.equal(new TransparentScan().scan(scene), "blended");
   });
 
   it("finds a transparent entry of a material array", () => {
@@ -31,7 +32,7 @@ describe("TransparentScan", () => {
       new THREE.MeshBasicMaterial({ transparent: true })
     ]));
 
-    assert.equal(new TransparentScan().foundIn(scene), true);
+    assert.equal(new TransparentScan().scan(scene), "blended");
   });
 
   it("ignores opaque materials and hidden subtrees", () => {
@@ -42,7 +43,28 @@ describe("TransparentScan", () => {
     scene.add(createMesh(new THREE.MeshBasicMaterial()), hidden);
     const scan = new TransparentScan();
 
-    assert.equal(scan.foundIn(scene), false);
-    assert.equal(scan.foundIn(scene), false);
+    assert.equal(scan.scan(scene), "none");
+    assert.equal(scan.scan(scene), "none");
+  });
+
+  it("reports a transparent split blended material past a plain one", () => {
+    const split = new THREE.MeshBasicMaterial({ transparent: true });
+    splitBlendedAlpha(split);
+    const scene = new THREE.Scene();
+    scene.add(
+      createMesh(new THREE.MeshBasicMaterial({ transparent: true })),
+      createMesh([new THREE.MeshBasicMaterial(), split])
+    );
+
+    assert.equal(new TransparentScan().scan(scene), "split");
+  });
+
+  it("ignores a split blended material drawn as opaque", () => {
+    const split = new THREE.MeshBasicMaterial();
+    splitBlendedAlpha(split);
+    const scene = new THREE.Scene();
+    scene.add(createMesh(split));
+
+    assert.equal(new TransparentScan().scan(scene), "none");
   });
 });

@@ -10,6 +10,7 @@ import {
   type VoxelView
 } from "@jolly-pixel/voxel.renderer";
 import type {
+  PixelTransparency,
   SelectionRect,
   UVGeometry
 } from "@jolly-pixel/pixel-draw.renderer";
@@ -37,23 +38,25 @@ function makeBlock(
   };
 }
 
+type TileTransparencies = Partial<Record<number, PixelTransparency>>;
+
 function makePixels(
-  transparentTiles: Set<number>
+  tiles: TileTransparencies
 ): BlocksetPixels {
   return {
     tileSize: 16,
     pixels: {
-      hasTransparency: (geometry: UVGeometry) => {
+      transparency: (geometry: UVGeometry) => {
         const rect: SelectionRect = "rect" in geometry ? geometry.rect : geometry;
 
-        return transparentTiles.has(rect.x / 16);
+        return tiles[rect.x / 16] ?? "opaque";
       }
     }
   };
 }
 
 function setup(
-  transparentTiles = new Set<number>(),
+  tiles: TileTransparencies = {},
   loaded = new Set(["atlas"])
 ) {
   const blocks = new BlockRegistry();
@@ -61,7 +64,7 @@ function setup(
     shapes: BlockShapeRegistry.createDefault(),
     document: { blocks }
   } as unknown as VoxelView;
-  const pixels = makePixels(transparentTiles);
+  const pixels = makePixels(tiles);
   const alphaModes = new BlockAlphaModes({
     view,
     resolvePixels: (blocksetId) => (loaded.has(blocksetId) ? pixels : undefined)
@@ -72,7 +75,7 @@ function setup(
 
 describe("BlockAlphaModes.resolve", () => {
   it("sets a cutout on a block whose tile shows transparency", () => {
-    const { alphaModes } = setup(new Set([1]));
+    const { alphaModes } = setup({ 1: "cutout" });
 
     assert.equal(alphaModes.resolve(makeBlock(1, 1)).alphaMode, "mask");
     assert.equal(
@@ -81,8 +84,27 @@ describe("BlockAlphaModes.resolve", () => {
     );
   });
 
+  it("blends a block whose tile shows partly transparent pixels", () => {
+    const { alphaModes } = setup({ 1: "translucent" });
+
+    assert.equal(alphaModes.resolve(makeBlock(1, 1)).alphaMode, "blend");
+    assert.equal(
+      alphaModes.resolve(makeBlock(1, 1, { alphaMode: "opaque" })).alphaMode,
+      "blend"
+    );
+  });
+
+  it("keeps a cutout chosen for a partly transparent tile", () => {
+    const { alphaModes } = setup({ 1: "translucent" });
+
+    assert.equal(
+      alphaModes.resolve(makeBlock(1, 1, { alphaMode: "mask" })).alphaMode,
+      "mask"
+    );
+  });
+
   it("never changes a blended block", () => {
-    const { alphaModes } = setup(new Set([1]));
+    const { alphaModes } = setup({ 1: "cutout" });
 
     for (const col of [0, 1]) {
       assert.equal(
@@ -103,7 +125,7 @@ describe("BlockAlphaModes.resolve", () => {
   });
 
   it("reads the default blockset for texture refs that name none", () => {
-    const { alphaModes } = setup(new Set([1]));
+    const { alphaModes } = setup({ 1: "cutout" });
     const block = makeBlock(1, 1, { defaultTexture: { col: 1, row: 0 } });
 
     assert.equal(alphaModes.resolve(block, "atlas").alphaMode, "mask");
@@ -114,7 +136,7 @@ describe("BlockAlphaModes.resolve", () => {
   });
 
   it("keeps the mode while a blockset the block reads is not loaded", () => {
-    const { alphaModes } = setup(new Set([1]), new Set());
+    const { alphaModes } = setup({ 1: "cutout" }, new Set());
 
     assert.equal(alphaModes.resolve(makeBlock(1, 1)).alphaMode, undefined);
     assert.equal(
@@ -126,7 +148,7 @@ describe("BlockAlphaModes.resolve", () => {
 
 describe("BlockAlphaModes.staleIn", () => {
   it("lists only the blocks whose mode no longer matches their pixels", () => {
-    const { blocks, alphaModes } = setup(new Set([1, 2]));
+    const { blocks, alphaModes } = setup({ 1: "cutout", 2: "cutout" });
     blocks.register(makeBlock(1, 0));
     blocks.register(makeBlock(2, 1));
     blocks.register(makeBlock(3, 2, { alphaMode: "mask" }));
@@ -139,7 +161,7 @@ describe("BlockAlphaModes.staleIn", () => {
   });
 
   it("skips the blocks outside the painted bounds", () => {
-    const { blocks, alphaModes } = setup(new Set([1, 2]));
+    const { blocks, alphaModes } = setup({ 1: "cutout", 2: "cutout" });
     blocks.register(makeBlock(1, 1));
     blocks.register(makeBlock(2, 2));
 
@@ -151,7 +173,7 @@ describe("BlockAlphaModes.staleIn", () => {
   });
 
   it("is empty for a blockset that is not loaded", () => {
-    const { blocks, alphaModes } = setup(new Set([1]), new Set());
+    const { blocks, alphaModes } = setup({ 1: "cutout" }, new Set());
     blocks.register(makeBlock(1, 1));
 
     assert.deepEqual(alphaModes.staleIn("atlas"), []);

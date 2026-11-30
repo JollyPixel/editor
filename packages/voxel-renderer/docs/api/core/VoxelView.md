@@ -311,7 +311,8 @@ group), under `root`.
   go in a separate blended mesh.
 - Opaque and masked surfaces write depth; blended ones do not. To composite
   overlapping transparent blocks, render the scene through a
-  [`VoxelTransparencyPassNode`](./VoxelTransparencyPassNode.md).
+  [`VoxelTransparencyPassNode`](./VoxelTransparencyPassNode.md), which also
+  draws the full-alpha texels of blended blocks as solid surfaces.
 - A blockset id containing `:surface=` makes mesh building throw `RangeError`.
 - Meshes cast shadows from the faces they show, since hidden faces between
   blocks are never meshed. Give the light a `shadow.normalBias` of one to two

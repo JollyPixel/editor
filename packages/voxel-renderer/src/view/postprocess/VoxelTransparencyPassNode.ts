@@ -13,6 +13,10 @@ import {
 // Import Internal Dependencies
 import { SettledSize } from "./SettledSize.ts";
 import { TransparentScan } from "./TransparentScan.ts";
+import {
+  drawBlendedPhase,
+  isSplitBlended
+} from "../shading/blendedPhase.ts";
 
 // CONSTANTS
 const kDepthWeightRange = 10;
@@ -21,6 +25,33 @@ const kTargetOptions = {
   minFilter: THREE.LinearFilter,
   magFilter: THREE.LinearFilter
 };
+const kOpaqueTexels: Partial<BlendState> = {
+  blending: THREE.NoBlending,
+  depthWrite: true,
+  forceSinglePass: true
+};
+
+type RenderObjectFunction = Parameters<
+  THREE.Renderer["setRenderObjectFunction"]
+>[0] & {};
+type BlendState = Pick<
+  THREE.Material,
+  | "blending"
+  | "blendSrc"
+  | "blendDst"
+  | "blendSrcAlpha"
+  | "blendDstAlpha"
+  | "blendEquation"
+  | "blendEquationAlpha"
+  | "depthWrite"
+  | "forceSinglePass"
+>;
+
+interface TranslucentLayer {
+  readonly target: THREE.RenderTarget;
+  readonly output: THREE.MRTNode;
+  readonly blending: BlendState;
+}
 
 export interface VoxelTransparencyPassOptions {
   /**
@@ -32,11 +63,8 @@ export interface VoxelTransparencyPassOptions {
 
 export class VoxelTransparencyPassNode extends THREE.PassNode {
   #scene: THREE.Scene;
-  #accumulation: THREE.RenderTarget;
-  #coverage: THREE.RenderTarget;
+  #layers: readonly TranslucentLayer[];
   #composite: THREE.Node;
-  #accumulationOutput: THREE.MRTNode;
-  #coverageOutput: THREE.MRTNode;
   #renderer: THREE.Renderer | null = null;
   #allocated = new SettledSize();
   #primed = false;
@@ -52,9 +80,9 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
     this.transparent = false;
     this.#scene = scene;
 
-    this.#accumulation = new THREE.RenderTarget(1, 1, kTargetOptions);
-    this.#coverage = new THREE.RenderTarget(1, 1, kTargetOptions);
-    for (const target of [this.#accumulation, this.#coverage]) {
+    const accumulation = new THREE.RenderTarget(1, 1, kTargetOptions);
+    const coverage = new THREE.RenderTarget(1, 1, kTargetOptions);
+    for (const target of [accumulation, coverage]) {
       target.depthTexture = this.renderTarget.depthTexture;
       target.texture.name = "output";
     }
@@ -69,18 +97,28 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
       0.01,
       32
     );
-    this.#accumulationOutput = mrt({
-      output: vec4(output.rgb.mul(output.a), output.a).mul(weight)
-    });
-    this.#coverageOutput = mrt({ output: vec4(0, 0, 0, output.a) });
+    this.#layers = [
+      {
+        target: accumulation,
+        output: mrt({
+          output: vec4(output.rgb.mul(output.a), output.a).mul(weight)
+        }),
+        blending: translucentBlending(THREE.OneFactor)
+      },
+      {
+        target: coverage,
+        output: mrt({ output: vec4(0, 0, 0, output.a) }),
+        blending: translucentBlending(THREE.OneMinusSrcAlphaFactor)
+      }
+    ];
 
     const base = this.getTextureNode("output");
-    const accumulated = passTexture(this, this.#accumulation.texture);
-    const coverage = passTexture(this, this.#coverage.texture).a.clamp(0, 1);
-    const remaining = coverage.oneMinus();
-    const alpha = coverage.add(base.a.mul(remaining));
+    const accumulated = passTexture(this, accumulation.texture);
+    const covered = passTexture(this, coverage.texture).a.clamp(0, 1);
+    const remaining = covered.oneMinus();
+    const alpha = covered.add(base.a.mul(remaining));
     const rgb = accumulated.rgb.div(accumulated.a.max(0.000001))
-      .mul(coverage).add(base.rgb.mul(remaining));
+      .mul(covered).add(base.rgb.mul(remaining));
     this.#composite = vec4(rgb, alpha);
   }
 
@@ -89,8 +127,9 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
   ): THREE.Node {
     super.setup(builder);
     this.#renderer = builder.renderer;
-    this.#accumulation.samples = this.renderTarget.samples;
-    this.#coverage.samples = this.renderTarget.samples;
+    for (const { target } of this.#layers) {
+      target.samples = this.renderTarget.samples;
+    }
 
     return this.#composite;
   }
@@ -106,10 +145,12 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
     super.setSize(this.#allocated.width, this.#allocated.height);
 
     const { width: targetWidth, height: targetHeight } = this.renderTarget;
-    this.#accumulation.setSize(targetWidth, targetHeight);
-    this.#coverage.setSize(targetWidth, targetHeight);
+    for (const { target } of this.#layers) {
+      target.setSize(targetWidth, targetHeight);
+    }
     if (!this.#primed && this.#renderer) {
-      for (const target of [this.renderTarget, this.#accumulation, this.#coverage]) {
+      this.#renderer.initRenderTarget(this.renderTarget);
+      for (const { target } of this.#layers) {
         this.#renderer.initRenderTarget(target);
       }
       this.#primed = true;
@@ -140,11 +181,11 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
     try {
       super.updateBefore(frame);
 
-      const transparent = this.#transparents.foundIn(scene);
-      if (!transparent && this.#cleared) {
+      const transparency = this.#transparents.scan(scene);
+      if (transparency === "none" && this.#cleared) {
         return;
       }
-      this.#cleared = !transparent;
+      this.#cleared = transparency === "none";
 
       renderer.autoClear = false;
       renderer.opaque = false;
@@ -152,49 +193,20 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
       renderer.setClearColor(0, 0);
       scene.background = null;
       scene.backgroundNode = null;
-      for (const coverage of [false, true]) {
-        renderer.setRenderTarget(coverage ? this.#coverage : this.#accumulation);
-        renderer.setMRT(coverage ? this.#coverageOutput : this.#accumulationOutput);
+      for (const layer of this.#layers) {
+        renderer.setRenderTarget(layer.target);
+        renderer.setMRT(layer.output);
         renderer.clear(true, false, false);
-        if (!transparent) {
-          continue;
-        }
-        renderer.setRenderObjectFunction((...args) => {
-          const material = args[4];
-          const saved = {
-            blending: material.blending,
-            blendSrc: material.blendSrc,
-            blendDst: material.blendDst,
-            blendSrcAlpha: material.blendSrcAlpha,
-            blendDstAlpha: material.blendDstAlpha,
-            blendEquation: material.blendEquation,
-            blendEquationAlpha: material.blendEquationAlpha,
-            depthWrite: material.depthWrite,
-            forceSinglePass: material.forceSinglePass
-          };
-          try {
-            material.blending = THREE.CustomBlending;
-            material.blendSrc = THREE.OneFactor;
-            material.blendDst = coverage ?
-              THREE.OneMinusSrcAlphaFactor : THREE.OneFactor;
-            material.blendSrcAlpha = THREE.OneFactor;
-            material.blendDstAlpha = material.blendDst;
-            material.blendEquation = THREE.AddEquation;
-            material.blendEquationAlpha = THREE.AddEquation;
-            material.depthWrite = false;
-            material.forceSinglePass = true;
-            if (state.renderObject) {
-              state.renderObject(...args);
-            }
-            else {
-              renderer.renderObject(...args);
-            }
-          }
-          finally {
-            Object.assign(material, saved);
-          }
-        });
-        renderer.render(scene, this.camera);
+      }
+      if (transparency === "none") {
+        return;
+      }
+
+      if (transparency === "split") {
+        this.#drawOpaqueTexels(renderer, state.renderObject);
+      }
+      for (const layer of this.#layers) {
+        this.#drawTranslucent(renderer, layer, state.renderObject);
       }
     }
     finally {
@@ -211,11 +223,112 @@ export class VoxelTransparencyPassNode extends THREE.PassNode {
   }
 
   override dispose(): void {
-    for (const target of [this.#accumulation, this.#coverage]) {
+    for (const { target } of this.#layers) {
       target.depthTexture = null;
       target.dispose();
     }
     super.dispose();
+  }
+
+  #drawOpaqueTexels(
+    renderer: THREE.Renderer,
+    renderObject: RenderObjectFunction | null
+  ): void {
+    renderer.setRenderTarget(this.renderTarget);
+    renderer.setMRT(this.getMRT());
+    renderer.setRenderObjectFunction((...args) => {
+      if (isSplitBlended(args[4])) {
+        drawOverridden(
+          args[4],
+          kOpaqueTexels,
+          () => drawObject(renderer, renderObject, args)
+        );
+      }
+    });
+    drawBlendedPhase(
+      "opaque",
+      () => renderer.render(this.#scene, this.camera)
+    );
+  }
+
+  #drawTranslucent(
+    renderer: THREE.Renderer,
+    layer: TranslucentLayer,
+    renderObject: RenderObjectFunction | null
+  ): void {
+    renderer.setRenderTarget(layer.target);
+    renderer.setMRT(layer.output);
+    renderer.setRenderObjectFunction((...args) => {
+      drawOverridden(
+        args[4],
+        layer.blending,
+        () => drawObject(renderer, renderObject, args)
+      );
+    });
+    drawBlendedPhase(
+      "translucent",
+      () => renderer.render(this.#scene, this.camera)
+    );
+  }
+}
+
+function translucentBlending(
+  blendDst: BlendState["blendDst"]
+): BlendState {
+  return {
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: blendDst,
+    blendEquation: THREE.AddEquation,
+    blendEquationAlpha: THREE.AddEquation,
+    depthWrite: false,
+    forceSinglePass: true
+  };
+}
+
+function snapshotBlending(
+  material: THREE.Material
+): BlendState {
+  return {
+    blending: material.blending,
+    blendSrc: material.blendSrc,
+    blendDst: material.blendDst,
+    blendSrcAlpha: material.blendSrcAlpha,
+    blendDstAlpha: material.blendDstAlpha,
+    blendEquation: material.blendEquation,
+    blendEquationAlpha: material.blendEquationAlpha,
+    depthWrite: material.depthWrite,
+    forceSinglePass: material.forceSinglePass
+  };
+}
+
+function drawObject(
+  renderer: THREE.Renderer,
+  renderObject: RenderObjectFunction | null,
+  args: Parameters<RenderObjectFunction>
+): void {
+  if (renderObject) {
+    renderObject(...args);
+  }
+  else {
+    renderer.renderObject(...args);
+  }
+}
+
+function drawOverridden(
+  material: THREE.Material,
+  overrides: Partial<BlendState>,
+  draw: () => void
+): void {
+  const saved = snapshotBlending(material);
+  Object.assign(material, overrides);
+  try {
+    draw();
+  }
+  finally {
+    Object.assign(material, saved);
   }
 }
 
