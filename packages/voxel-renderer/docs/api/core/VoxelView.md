@@ -337,8 +337,8 @@ Atlases are sampled nearest-neighbour without mipmaps, which would mix
 neighbouring tiles.
 
 - `"average"` (default) shows the average of the texels a pixel covers, within
-  the face's own tile. Distant terrain stops shimmering and distant masked
-  foliage fills in.
+  the part of its tile the face shows. Distant terrain stops shimmering and
+  distant masked foliage fills in.
 - `"nearest"` turns the filter off.
 - Faces whose atlas pixels cannot be read, such as a cross-origin image without
   CORS or a `.ktx2` atlas, fall back to nearest sampling.
@@ -348,8 +348,9 @@ neighbouring tiles.
 
 ### Far distance
 
-Past `range.farDistance` chunks from `focus`, a chunk draws each face in its
-tile's flat average colour, and its blended blocks turn opaque.
+Past `range.farDistance` chunks from `focus`, a chunk draws each face in the
+flat average colour of the part of its tile it shows, and its blended blocks
+turn opaque.
 
 - Only materials change, so crossing the threshold never remeshes.
 - A chunk switches back half a chunk inside the threshold, so chunks on the

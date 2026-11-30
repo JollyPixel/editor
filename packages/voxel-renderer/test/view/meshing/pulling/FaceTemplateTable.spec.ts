@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
+  FACE_TEMPLATE_LAYOUT,
   FACE_TEMPLATE_TEXELS,
   FACE_TEMPLATES_PER_ROW,
   FaceTemplateTable
@@ -83,6 +84,24 @@ describe("FaceTemplateTable", () => {
     assert.deepEqual(Array.from(texels.subarray(20, 24)), [7, 0, 0, 0]);
     assert.deepEqual(Array.from(texels.subarray(24, 27)), [0, 0, 1]);
     assert.equal(texels[27], 0 + (1 * 4));
+  });
+
+  it("writes the part of the tile a partial face spans", () => {
+    const table = new FaceTemplateTable();
+    const face = makeFace(0);
+    face.uvs = new Uint16Array([
+      26214, 0,
+      65535, 0,
+      65535, 13107,
+      26214, 13107
+    ]);
+    const texels = templateTexels(table, table.internFace(face));
+    const rect = FACE_TEMPLATE_LAYOUT.faceRect * 4;
+
+    assert.deepEqual(
+      Array.from(texels.subarray(rect, rect + 4)),
+      [0.4, 0, 1, 0.2].map(Math.fround)
+    );
   });
 
   it("repeats the last corner of a triangle", () => {

@@ -18,11 +18,14 @@ import { FaceRegionTable } from "./FaceRegionTable.ts";
 export const FACE_TEMPLATE_TEXELS = 8;
 export const FACE_TEMPLATES_PER_ROW = 256;
 export const MAX_FACE_TEMPLATES = 1 << 22;
+export const FACE_TEMPLATE_LAYOUT = {
+  uv: 4,
+  region: 5,
+  normal: 6,
+  faceRect: 7
+} as const;
 const kRowTexels = FACE_TEMPLATES_PER_ROW * FACE_TEMPLATE_TEXELS;
 const kTemplateFloats = FACE_TEMPLATE_TEXELS * 4;
-const kUvTexel = 4;
-const kRegionTexel = 5;
-const kNormalTexel = 6;
 const kUnorm16 = 65535;
 const kSnorm8 = 127;
 const kAoStates = 256;
@@ -153,7 +156,7 @@ export class FaceTemplateTable {
     id: number,
     target: THREE.Vector3
   ): THREE.Vector3 {
-    const offset = (id * kTemplateFloats) + (kNormalTexel * 4);
+    const offset = (id * kTemplateFloats) + (FACE_TEMPLATE_LAYOUT.normal * 4);
 
     return target.set(
       this.#data[offset],
@@ -231,6 +234,7 @@ function writeTemplate(
 ): void {
   const { positions, uvs } = face;
   const last = face.vertexCount - 1;
+  const vOffset = offset + (FACE_TEMPLATE_LAYOUT.uv * 4);
 
   for (let corner = 0; corner < 4; corner++) {
     const source = corner > last ? last : corner;
@@ -239,17 +243,44 @@ function writeTemplate(
     data[texel + 1] = positions[(source * 3) + 1];
     data[texel + 2] = positions[(source * 3) + 2];
     data[texel + 3] = uvs[source * 2] / kUnorm16;
-    data[offset + (kUvTexel * 4) + corner] = uvs[(source * 2) + 1] / kUnorm16;
+    data[vOffset + corner] = uvs[(source * 2) + 1] / kUnorm16;
   }
 
-  data[offset + (kRegionTexel * 4)] = face.regionId;
+  data[offset + (FACE_TEMPLATE_LAYOUT.region * 4)] = face.regionId;
 
   const axis = face.cull < 0 ? 1 : FACE_AXIS[face.cull];
-  const normalOffset = offset + (kNormalTexel * 4);
+  const normalOffset = offset + (FACE_TEMPLATE_LAYOUT.normal * 4);
   data[normalOffset] = face.normalX / kSnorm8;
   data[normalOffset + 1] = face.normalY / kSnorm8;
   data[normalOffset + 2] = face.normalZ / kSnorm8;
   data[normalOffset + 3] = aoUAxis(axis) + (aoVAxis(axis) * 4);
+
+  writeFaceRect(data, offset + (FACE_TEMPLATE_LAYOUT.faceRect * 4), face);
+}
+
+function writeFaceRect(
+  data: Float32Array,
+  offset: number,
+  face: FaceTemplate
+): void {
+  const { uvs } = face;
+  let minU = 1;
+  let minV = 1;
+  let maxU = 0;
+  let maxV = 0;
+  for (let vertex = 0; vertex < face.vertexCount; vertex++) {
+    const u = uvs[vertex * 2] / kUnorm16;
+    const v = uvs[(vertex * 2) + 1] / kUnorm16;
+    minU = Math.min(minU, u);
+    minV = Math.min(minV, v);
+    maxU = Math.max(maxU, u);
+    maxV = Math.max(maxV, v);
+  }
+
+  data[offset] = minU;
+  data[offset + 1] = minV;
+  data[offset + 2] = maxU;
+  data[offset + 3] = maxV;
 }
 
 function contentKey(
