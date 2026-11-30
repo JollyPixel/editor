@@ -1,7 +1,7 @@
 # `jolly-button-group`
 
 `jolly-button-group` edits one value through a segmented row, a grid of
-buttons or a grid of tiles. It implements the
+buttons, a grid of tiles or a strip of tabs. It implements the
 [shared field API](../field/shared-field-api.md).
 
 ```ts
@@ -18,7 +18,7 @@ field.value = "move";
 ```ts
 interface ButtonGroup<T> {
   options: JollyOption<T>[]; // property only
-  layout: "segmented" | "grid" | "tiles"; // default "segmented"
+  layout: "segmented" | "grid" | "tiles" | "strip"; // default "segmented"
   columns: number; // 0 lets the grid choose
   iconOnly: boolean; // attribute icon-only
 }
@@ -54,3 +54,15 @@ field.options = [
 - `--jolly-button-group-tile-size` sets the smallest tile width and height,
   default `96px`.
 - `--jolly-button-group-tile-icon-size` sets the icon size, default `40px`.
+
+## Strip
+
+The `strip` layout draws no background behind its options. Each option keeps
+its natural width, and the row wraps when it runs out of room. The selected
+option is underlined in `--jolly-accent-fill`; the others are dimmed until
+hovered or focused. It suits a row of full-colour icons, such as a filter
+above a list.
+
+```html
+<jolly-button-group layout="strip" icon-only aria-label="Kind"></jolly-button-group>
+```

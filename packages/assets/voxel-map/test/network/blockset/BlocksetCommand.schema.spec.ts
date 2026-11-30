@@ -65,6 +65,29 @@ describe("blocksetCommandSchema", () => {
     );
   });
 
+  test("keeps tile refs placed off the tile grid", () => {
+    const block = {
+      id: 3,
+      name: "stone",
+      shapeId: "cube",
+      defaultTexture: { col: 1.3125, row: 0.5 },
+      faceTextures: {
+        top: [0.25, 2.75]
+      }
+    };
+
+    assert.deepStrictEqual(
+      blocksetCommandSchema.parse({
+        action: "block-defined",
+        block
+      }),
+      {
+        action: "block-defined",
+        block
+      }
+    );
+  });
+
   test("refuses a defined block with malformed optional fields", () => {
     const fields = [
       { faceTextures: { top: "stone" } },

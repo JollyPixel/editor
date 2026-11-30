@@ -95,17 +95,6 @@ export class AssetBrowser extends LitElement {
         gap: var(--studio-gutter);
         height: 100%;
         box-sizing: border-box;
-
-        --kind-selected-bg: color-mix(
-          in oklab,
-          var(--jolly-accent-fill) 40%,
-          transparent
-        );
-        --kind-selected-bg-hover: color-mix(
-          in oklab,
-          var(--jolly-accent-fill) 50%,
-          transparent
-        );
       }
 
       .browser {
@@ -135,25 +124,22 @@ export class AssetBrowser extends LitElement {
       }
 
       .browser .card-head {
-        padding-inline: var(--jolly-space-2);
+        align-items: flex-end;
+        padding: var(--jolly-space-1) var(--jolly-space-2) 0;
+        border-block-end: 1px solid
+          color-mix(in oklab, var(--jolly-border) 70%, transparent);
       }
 
       .kinds {
         flex: 1;
 
         --jolly-field-inset-start: 0px;
-        --jolly-control-height: 24px;
-        --jolly-icon-size: 30px;
-        --jolly-accent-fill: var(--kind-selected-bg);
-        --jolly-accent-fill-hover: var(--kind-selected-bg-hover);
-        --jolly-accent-fill-focus: var(--kind-selected-bg-hover);
-        --jolly-text-on-fill: var(--jolly-accent-text);
+        --jolly-control-height: 32px;
+        --jolly-icon-size: 24px;
       }
 
       jolly-toolbar {
-        padding: 0 var(--jolly-space-2) var(--jolly-space-1);
-        border-block-end: 1px solid
-          color-mix(in oklab, var(--jolly-border) 70%, transparent);
+        padding: var(--jolly-space-1) var(--jolly-space-2);
 
         --jolly-control-bg: transparent;
         --jolly-invalid-bg: transparent;
@@ -250,9 +236,8 @@ export class AssetBrowser extends LitElement {
           <jolly-button-group
             class="kinds"
             icon-only
-            layout="grid"
+            layout="strip"
             aria-label="Asset kind"
-            .columns=${view?.kindOptions.length ?? 0}
             .options=${view?.kindOptions ?? kNoKindOptions}
             .value=${view?.kind ?? ""}
             @jolly-change=${this.#onKindChange}

@@ -81,6 +81,46 @@ export const buttonGroupStyles = css`
     font-weight: 600;
   }
 
+  :host([layout="strip"]) {
+    --jolly-row-bg-focus: transparent;
+  }
+
+  :host([layout="strip"]) .group {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  :host([layout="strip"]) .segment {
+    --jolly-control-bg: transparent;
+    --jolly-control-bg-hover: transparent;
+    --jolly-control-bg-active: transparent;
+    --segment-checked-bg: transparent;
+    --segment-checked-bg-hover: transparent;
+    --segment-checked-bg-focus: var(--jolly-control-bg-focus);
+    --segment-checked-color: currentcolor;
+
+    flex: 0 0 auto;
+    border-radius: var(--jolly-radius-sm, 2px);
+  }
+
+  :host([layout="strip"]) .segment:not([aria-checked="true"], :disabled) {
+    opacity: 0.72;
+  }
+
+  :host([layout="strip"]) .segment:is(:hover, :focus-visible):not(:disabled) {
+    opacity: 1;
+  }
+
+  :host([layout="strip"]) .segment[aria-checked="true"]::after {
+    position: absolute;
+    inset-inline: var(--jolly-space-1, 4px);
+    bottom: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--jolly-accent-fill);
+    content: "";
+  }
+
   .segment-caption {
     max-width: 100%;
     color: var(--jolly-text-muted);
@@ -113,16 +153,22 @@ export const buttonGroupStyles = css`
   }
 
   .segment[aria-checked="true"] {
-    background: var(--jolly-accent-fill);
-    color: var(--jolly-text-on-fill);
+    background: var(--segment-checked-bg, var(--jolly-accent-fill));
+    color: var(--segment-checked-color, var(--jolly-text-on-fill));
   }
 
   .segment[aria-checked="true"]:hover:not(:disabled) {
-    background: var(--jolly-accent-fill-hover);
+    background: var(
+      --segment-checked-bg-hover,
+      var(--jolly-accent-fill-hover)
+    );
   }
 
   .segment[aria-checked="true"]:focus-visible {
-    background: var(--jolly-accent-fill-focus);
+    background: var(
+      --segment-checked-bg-focus,
+      var(--jolly-accent-fill-focus)
+    );
   }
 
   .segment:disabled {

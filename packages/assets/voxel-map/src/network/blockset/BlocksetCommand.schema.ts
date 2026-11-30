@@ -31,10 +31,10 @@ const kUnitSchema = z.number().check(z.minimum(0), z.maximum(1));
 const kNonEmptyString = z.string().check(z.minLength(1));
 const kHexColorSchema = z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/));
 const kTileRefSchema = z.union([
-  z.tuple([z.int(), z.int()]),
+  z.tuple([z.number(), z.number()]),
   z.looseObject({
-    col: z.int(),
-    row: z.int(),
+    col: z.number(),
+    row: z.number(),
     blocksetId: z.optional(z.string()),
     rotation: z.optional(z.literal([0, 1, 2, 3])),
     size: z.optional(z.number().check(z.positive()))
