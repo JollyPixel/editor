@@ -1,3 +1,5 @@
+export * from "./FaceDirectionRanges.ts";
+export * from "./FaceRangeRecords.ts";
 export * from "./FaceRegionTable.ts";
 export * from "./FaceTemplateTable.ts";
 export * from "./PulledChunkGeometry.ts";

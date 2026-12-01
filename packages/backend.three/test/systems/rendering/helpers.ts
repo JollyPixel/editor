@@ -51,13 +51,25 @@ export function createPipelineSpy(
   };
 }
 
+export function createFrameSpy(
+  onPresent: () => void = () => void 0
+) {
+  return {
+    begin: mock.fn((_samples: number) => void 0),
+    present: mock.fn(onPresent),
+    dispose: mock.fn()
+  };
+}
+
 export function createRendererSpy() {
   return {
+    samples: 4,
     setViewport: mock.fn(),
     setScissor: mock.fn(),
     setScissorTest: mock.fn(),
     setSize: mock.fn(),
     clear: mock.fn(),
+    clearDepth: mock.fn(),
     render: mock.fn(),
     dispose: mock.fn(),
     getSize: (target: THREE.Vector2) => target.set(800, 600),

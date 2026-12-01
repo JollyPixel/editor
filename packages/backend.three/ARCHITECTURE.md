@@ -33,8 +33,14 @@ flowchart TB
     Order --> Camera{"camera has post-processing?"}
     Camera -->|"no"| Direct["Render in its viewport"]
     Camera -->|"yes"| Pipeline["RenderPipeline per camera"]
+    Direct --> Frame["FrameTarget<br/>half-float, follows the viewport"]
+    Pipeline --> Frame
+    Frame --> Overlays["'draw' handlers"]
+    Overlays --> Present["One tone-mapped copy to the canvas"]
 ```
 
+- Three.js copies its own framebuffer to the canvas after every screen
+  render, so cameras and overlays draw into `FrameTarget` and it presents once.
 - Pipelines compile asynchronously; `compiled` fires when the last settles.
 - The scene graph's `postProcessing` applies to cameras that have none.
 

@@ -201,15 +201,29 @@ renderer.on("resize", ({ width, height }) => {
 1. Resizes if needed, and skips the frame entirely while the canvas
    is still zero-sized.
 2. Refreshes the depth-sorted camera order if it changed.
-3. Delegates to the active render strategy, which clears and calls
-   `prepareRender` on every camera.
-4. Emits the `"draw"` event.
+3. Clears the frame target, a half-float render target sized to the canvas,
+   and renders every camera into it after calling its `prepareRender`.
+4. Emits the `"draw"` event while the frame target is still bound.
+5. Copies the frame target to the canvas once, applying tone mapping and the
+   output color space.
+
+A `"draw"` handler that renders draws over the finished cameras, before the
+frame reaches the canvas. `setViewport()`, `setScissor()` and
+`setScissorTest()` apply to the frame target during the handler, so an
+overlay can draw into a corner:
 
 ```ts
 renderer.on("draw", ({ source }) => {
-  // source is the THREE.WebGPURenderer
+  source.clearDepth();
+  source.setViewport(16, 16, 128, 128);
+  source.render(overlay, overlayCamera);
+  source.setViewport(0, 0, width, height);
 });
 ```
+
+The frame target is multisampled with the renderer's `samples` only when a
+camera renders without post-processing. Depth is cleared after each
+post-processed camera.
 
 `source.info.render` is only valid inside a `"draw"` handler: three.js resets
 it on every animation-loop tick. Under a [`Runtime`](../runtime/Runtime.md),
@@ -266,7 +280,7 @@ draw. It is read-only; register and remove cameras with `addRenderComponent()` a
 | Event | Payload | When it fires |
 | ----- | ------- | ------------- |
 | `resize` | `CanvasDimensions` | After the canvas size changes |
-| `draw` | `{ source: THREE.WebGPURenderer }` | After each render frame |
+| `draw` | `{ source: THREE.WebGPURenderer }` | After the cameras of each frame, before it reaches the canvas |
 | `compiled` | none | When the last pending [pipeline compile](#pipeline-compiles) settles |
 | `deviceLost` | `{ api, message, reason }` | When the GPU device or WebGL context is lost |
 

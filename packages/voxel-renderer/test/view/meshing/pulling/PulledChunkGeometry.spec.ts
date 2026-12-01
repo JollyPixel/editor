@@ -7,6 +7,8 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
+  FaceDirectionRanges,
+  FaceRangeRecords,
   PulledChunkGeometry,
   PulledChunkMesh
 } from "../../../../src/view/meshing/index.ts";
@@ -202,10 +204,11 @@ describe("PulledChunkGeometry - layout", () => {
 
     assert.throws(() => new PulledChunkGeometry({
       words: new Uint32Array(3),
-      faceCount: 2,
+      ranges: FaceDirectionRanges.fromCounts([2, 0, 0, 0, 0, 0, 0]),
       templates: fixture.builder.faceTemplates,
+      records: new FaceRangeRecords(),
       bounds: new THREE.Box3()
-    }), RangeError);
+    }), /expected 4 words/);
   });
 });
 

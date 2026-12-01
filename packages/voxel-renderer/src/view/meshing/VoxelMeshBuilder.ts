@@ -12,6 +12,7 @@ import type {
 import type { ChunkGeometryKey } from "./ChunkGeometryKey.ts";
 import { BlockVariantCache } from "./variants/BlockVariantCache.ts";
 import { FaceTemplateTable } from "./pulling/FaceTemplateTable.ts";
+import { FaceRangeRecords } from "./pulling/FaceRangeRecords.ts";
 import { PulledFaceBuffer } from "./pulling/PulledFaceBuffer.ts";
 import { PulledChunkGeometry } from "./pulling/PulledChunkGeometry.ts";
 import { MeshBuildStats } from "./MeshBuildStats.ts";
@@ -34,6 +35,7 @@ export interface VoxelMeshBuilderOptions {
    */
   ambientOcclusion?: boolean;
   faceTemplates?: FaceTemplateTable;
+  faceRangeRecords?: FaceRangeRecords;
   blendGroups?: BlendGroupList;
   logger?: VoxelLogger;
   visibility?: MeshableLayerVisibility;
@@ -46,6 +48,7 @@ export class VoxelMeshBuilder {
 
   readonly faceTemplates: FaceTemplateTable;
 
+  #faceRangeRecords: FaceRangeRecords | null;
   #world: MeshableWorld;
   #visibility: MeshableLayerVisibility | undefined;
   #variants: BlockVariantCache;
@@ -90,6 +93,7 @@ export class VoxelMeshBuilder {
     this.#world = options.world;
     this.#visibility = options.visibility;
     this.faceTemplates = options.faceTemplates ?? new FaceTemplateTable();
+    this.#faceRangeRecords = options.faceRangeRecords ?? null;
     this.ambientOcclusion = options.ambientOcclusion ?? false;
     this.#variants = new BlockVariantCache({
       blockRegistry: options.blockRegistry,
@@ -146,7 +150,13 @@ export class VoxelMeshBuilder {
   createGeometry(
     data: PulledMeshData
   ): PulledChunkGeometry {
-    return PulledChunkGeometry.fromMeshData(data, this.faceTemplates);
+    this.#faceRangeRecords ??= new FaceRangeRecords();
+
+    return PulledChunkGeometry.fromMeshData(
+      data,
+      this.faceTemplates,
+      this.#faceRangeRecords
+    );
   }
 
   #mesh(

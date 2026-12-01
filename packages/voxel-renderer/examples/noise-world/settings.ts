@@ -22,6 +22,11 @@ const kSeedBounds: IntBounds = {
   min: 0,
   max: MAX_SEED
 };
+const kViewBounds: IntBounds = {
+  default: 8,
+  min: 0,
+  max: 24
+};
 const kMaxWorkers = 32;
 const kSmallWorldSize = 512;
 
@@ -30,6 +35,11 @@ export class WorldSettings {
   readonly chunkSize: number;
   readonly seed: number;
   readonly workers: number;
+  readonly viewDistance: number;
+  readonly flight: boolean;
+  readonly traa: boolean;
+  readonly shadows: boolean;
+  readonly nearestTiles: boolean;
 
   constructor(
     params: URLSearchParams
@@ -42,7 +52,25 @@ export class WorldSettings {
       min: 0,
       max: kMaxWorkers
     });
+    this.viewDistance = readInt(params, "view", kViewBounds);
+    this.flight = readFlag(params, "flight", false);
+    this.traa = readFlag(params, "traa", true);
+    this.shadows = readFlag(params, "shadows", true);
+    this.nearestTiles = params.get("minification") === "nearest";
   }
+}
+
+function readFlag(
+  params: URLSearchParams,
+  key: string,
+  fallback: boolean
+): boolean {
+  const value = params.get(key);
+  if (value === null) {
+    return fallback;
+  }
+
+  return value !== "0" && value !== "false";
 }
 
 function defaultWorkerCount(

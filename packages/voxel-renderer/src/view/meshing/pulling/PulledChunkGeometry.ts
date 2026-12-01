@@ -4,6 +4,12 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import type { PulledMeshData } from "../types.ts";
 import type { FaceTemplateTable } from "./FaceTemplateTable.ts";
+import type { FaceRangeRecords } from "./FaceRangeRecords.ts";
+import {
+  FaceDirectionRanges,
+  type FaceSides
+} from "./FaceDirectionRanges.ts";
+import { facingSides } from "./directionCulling.ts";
 
 // CONSTANTS
 export const PULLED_FACE_WORDS = 2;
@@ -45,11 +51,13 @@ const kSphere = new THREE.Sphere();
 const kSphereHit = new THREE.Vector3();
 const kRay = new THREE.Ray();
 const kInverse = new THREE.Matrix4();
+const kSides: FaceSides = ["both", "both", "both"];
 
 export interface PulledChunkGeometryOptions {
   words: Uint32Array<ArrayBuffer>;
-  faceCount: number;
+  ranges: FaceDirectionRanges;
   templates: FaceTemplateTable;
+  records: FaceRangeRecords;
   bounds: THREE.Box3;
   /**
    * Switches faces to the blended four-word layout.
@@ -86,14 +94,16 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
 
   static fromMeshData(
     data: PulledMeshData,
-    templates: FaceTemplateTable
+    templates: FaceTemplateTable,
+    records: FaceRangeRecords
   ): PulledChunkGeometry {
     const [minX, minY, minZ, maxX, maxY, maxZ] = data.bounds;
 
     return new PulledChunkGeometry({
       words: data.words,
-      faceCount: data.faceCount,
+      ranges: new FaceDirectionRanges(data.ranges),
       templates,
+      records,
       bounds: new THREE.Box3(
         new THREE.Vector3(minX, minY, minZ),
         new THREE.Vector3(maxX, maxY, maxZ)
@@ -105,12 +115,15 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
   readonly faces: THREE.DataTexture;
   readonly faceCount: number;
   readonly faceWords: number;
+  readonly ranges: FaceDirectionRanges;
   readonly templates: FaceTemplateTable;
   readonly blends: THREE.DataTexture | null;
   light: THREE.Texture | null = null;
 
   #words: Uint32Array<ArrayBuffer>;
   #bounds: THREE.Box3;
+  #records: FaceRangeRecords;
+  #recordSlot: number;
 
   constructor(
     options: PulledChunkGeometryOptions
@@ -119,11 +132,13 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
 
     const {
       words,
-      faceCount,
+      ranges,
       templates,
+      records,
       bounds,
       blendPalette
     } = options;
+    const faceCount = ranges.faceCount;
     const faceWords = PulledChunkGeometry.faceWordCount({ blendPalette });
     const [width, height] = textureSize(faceCount);
     const capacity = width * height * faceWords;
@@ -135,6 +150,9 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
 
     this.faceCount = faceCount;
     this.faceWords = faceWords;
+    this.ranges = ranges;
+    this.#records = records;
+    this.#recordSlot = records.allocate(ranges);
     this.templates = templates;
     this.#words = words;
     this.faces = dataTexture(
@@ -177,6 +195,27 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
   override computeBoundingSphere(): void {
     this.boundingSphere ??= new THREE.Sphere();
     this.#bounds.getBoundingSphere(this.boundingSphere);
+  }
+
+  selectFacing(
+    camera: THREE.Camera,
+    matrixWorld: THREE.Matrix4,
+    side: THREE.Side,
+    records: number[]
+  ): void {
+    facingSides(camera, matrixWorld, this.#bounds, side, kSides);
+    this.ranges.selectFacing(kSides, records);
+  }
+
+  drawRecords(
+    records: readonly number[],
+    offsets: number[]
+  ): void {
+    offsets.length = 0;
+    for (const record of records) {
+      offsets.push(this.#records.byteOffset(this.#recordSlot, record));
+    }
+    this.setIndirect(this.#records.attribute, offsets);
   }
 
   copyCornerTo(
@@ -266,6 +305,11 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
   override dispose(): void {
     this.faces.dispose();
     this.blends?.dispose();
+    if (this.#recordSlot !== -1) {
+      this.#records.release(this.#recordSlot);
+      this.#recordSlot = -1;
+    }
+    this.indirect = null;
     this.deleteAttribute("position");
     this.deleteAttribute("normal");
     this.setIndex(null);

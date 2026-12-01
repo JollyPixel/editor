@@ -36,6 +36,7 @@ import {
   type VoxelInspectorOptions
 } from "./inspector/index.ts";
 import {
+  FaceRangeRecords,
   FaceTemplateTable,
   VoxelMeshBuilder
 } from "./meshing/index.ts";
@@ -146,6 +147,7 @@ export class VoxelView {
 
   #chunkGroup = new THREE.Group();
   #faceTemplates = new FaceTemplateTable();
+  #faceRangeRecords = new FaceRangeRecords();
   #meshBuilder: VoxelMeshBuilder;
   #materials: ChunkMaterialCache;
   #pipeline: ChunkPipeline;
@@ -300,6 +302,7 @@ export class VoxelView {
       blendGroups,
       alphaTest,
       faceTemplates: this.#faceTemplates,
+      faceRangeRecords: this.#faceRangeRecords,
       logger: this.#logger,
       visibility: this.layerVisibility
     });
@@ -519,6 +522,7 @@ export class VoxelView {
     this.#collider?.dispose();
     this.#materials.dispose();
     this.#faceTemplates.dispose();
+    this.#faceRangeRecords.dispose();
     this.atlases.dispose();
   }
 

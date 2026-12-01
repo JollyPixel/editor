@@ -12,6 +12,7 @@ import {
 } from "../../../../src/rendering/compositing/CameraCompositor.ts";
 import type { ThreeRenderComponent } from "../../../../src/rendering/ThreeRenderComponent.ts";
 import {
+  createFrameSpy,
   createRenderComponent,
   createRendererSpy
 } from "../helpers.ts";
@@ -24,7 +25,9 @@ describe("Systems.Rendering.CameraCompositor", () => {
     components: ThreeRenderComponent[]
   ) {
     const renderer = createRendererSpy();
-    const compositor = new CameraCompositor(renderer as any);
+    const compositor = new CameraCompositor(renderer as any, {
+      frame: createFrameSpy()
+    });
     for (const component of components) {
       compositor.add(component);
     }
@@ -49,7 +52,9 @@ describe("Systems.Rendering.CameraCompositor", () => {
 
   test("should follow a depth changed after the camera was added", () => {
     const renderer = createRendererSpy();
-    const compositor = new CameraCompositor(renderer as any);
+    const compositor = new CameraCompositor(renderer as any, {
+      frame: createFrameSpy()
+    });
     const first = createRenderComponent();
     const second = createRenderComponent();
     compositor.add(first);
@@ -118,7 +123,9 @@ describe("Systems.Rendering.CameraCompositor", () => {
   test("should not dispose the renderer it borrows", () => {
     const renderer = createRendererSpy();
 
-    new CameraCompositor(renderer as any).dispose();
+    new CameraCompositor(renderer as any, {
+      frame: createFrameSpy()
+    }).dispose();
 
     assert.strictEqual(renderer.dispose.mock.callCount(), 0);
   });

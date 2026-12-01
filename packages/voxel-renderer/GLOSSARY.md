@@ -116,3 +116,7 @@ Not drawing what cannot be seen. It never changes the world.
 - **Chunk culling** hides whole chunks outside the **view distance**, the
   chunk radius kept active around the view's focus. Depending on their state
   and the configured policy, those chunks stay unmeshed, hidden or unloaded.
+- **Direction culling** skips, at each draw, the faces of a chunk that point
+  away from the camera or the shadow-casting light. Meshing groups a chunk's
+  faces by the axis direction they point along; faces on no axis, such as
+  ramp slopes, are always drawn.
