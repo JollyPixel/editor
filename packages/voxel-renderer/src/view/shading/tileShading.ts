@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import type * as THREE from "three";
-import type { Node } from "three/webgpu";
+import type {
+  Node,
+  NodeBuilder
+} from "three/webgpu";
 import {
   abs,
   ceil,
@@ -12,6 +15,7 @@ import {
   float,
   floor,
   Fn,
+  If,
   inverseSqrt,
   max,
   mix,
@@ -28,6 +32,7 @@ import {
 
 // Import Internal Dependencies
 import type { BlockSurface } from "../../document/blocks/BlockSurface.ts";
+import type { AtlasAverages } from "../atlases/AtlasAverages.ts";
 import { shadowPassSwitch } from "./ShadowPassSwitchNode.ts";
 import { splitBlendedAlpha } from "./blendedPhase.ts";
 import {
@@ -50,6 +55,7 @@ import {
 const kMinimumWeight = 1e-6;
 const kFootprintScale = 2;
 const kTexelEpsilon = 1 / 64;
+const kFilterableTables = "float32-filterable";
 
 export type TileShadedMaterial =
   | THREE.MeshLambertMaterial
@@ -78,7 +84,7 @@ export interface TileInputs {
 export interface TileShadingOptions {
   surface?: BlockSurface;
   aoStrength?: AoStrengthUniform;
-  averages?: THREE.Texture | null;
+  averages?: AtlasAverages | null;
   normal?: THREE.Texture | null;
   flat?: boolean;
   alphaToCoverage?: boolean;
@@ -181,7 +187,7 @@ function applyTileColor(
       inputs.vertexRegion,
       inputs.vertexFaceRect
     );
-    diffuse = varying(boundsAverage(map, averages, faceBounds));
+    diffuse = varying(boundsAverage(map, averages.texture, faceBounds));
     brightness = inputs.faceBrightness;
   }
   else if (averages && map) {
@@ -254,31 +260,47 @@ function casterColor(
 
 function footprintAverage(
   map: THREE.Texture,
-  averages: THREE.Texture,
+  averages: AtlasAverages,
   sample: TileSample,
   footprint: Vec2Node
 ): Vec4Node {
-  const size = atlasSize(map);
-  const { start, end } = sample.bounds;
+  return Fn((builder: NodeBuilder) => {
+    const filtered = builder.renderer.hasFeature(kFilterableTables);
+    const size = atlasSize(map);
+    const sampled = sample.sampled.toVar();
+    const position = sample.position.toVar();
+    const start = sample.bounds.start.toVar();
+    const end = sample.bounds.end.toVar();
+    const spread = footprint.toVar();
+    const weight = minificationWeight(spread).toVar();
+    const result = vec4(sampled).toVar();
 
-  const half = max(footprint.mul(kFootprintScale), float(1)).mul(0.5);
-  const low = clamp(sample.position.sub(half), start, end);
-  const high = clamp(sample.position.add(half), start, end);
+    If(weight.greaterThan(0), () => {
+      const half = max(spread.mul(kFootprintScale), float(1)).mul(0.5);
+      const low = clamp(position.sub(half), start, end);
+      const high = clamp(position.add(half), start, end);
 
-  const table = texture<"vec4">(averages);
-  const tableSize = size.add(1);
-  const sum = tableAt(table, tableSize, high.x, high.y)
-    .sub(tableAt(table, tableSize, low.x, high.y))
-    .sub(tableAt(table, tableSize, high.x, low.y))
-    .add(tableAt(table, tableSize, low.x, low.y));
-  const extent = high.sub(low);
-  const area = max(extent.x.mul(extent.y), float(kMinimumWeight));
-  const average = vec4(
-    sum.rgb.div(max(sum.a, float(kMinimumWeight))),
-    sum.a.div(area)
-  );
+      const table = texture<"vec4">(
+        filtered ? averages.filtered : averages.texture
+      );
+      const tableSize = size.add(1);
+      const at = filtered ? filteredTableAt : tableAt;
+      const sum = at(table, tableSize, high.x, high.y)
+        .sub(at(table, tableSize, low.x, high.y))
+        .sub(at(table, tableSize, high.x, low.y))
+        .add(at(table, tableSize, low.x, low.y));
+      const extent = high.sub(low);
+      const area = max(extent.x.mul(extent.y), float(kMinimumWeight));
+      const average = vec4(
+        sum.rgb.div(max(sum.a, float(kMinimumWeight))),
+        sum.a.div(area)
+      );
 
-  return lerp(sample.sampled, average, minificationWeight(footprint));
+      result.assign(lerp(sampled, average, weight));
+    });
+
+    return result;
+  })();
 }
 
 function texelFootprint(
@@ -393,6 +415,17 @@ function tableAt(
   const top = lerp(tap(x0, y1), tap(x1, y1), fx);
 
   return lerp(bottom, top, fy);
+}
+
+function filteredTableAt(
+  table: TableNode,
+  tableSize: Vec2Node,
+  x: FloatNode,
+  y: FloatNode
+): Vec4Node {
+  return table
+    .sample(vec2(x, y).add(0.5).div(tableSize))
+    .level(float(0));
 }
 
 function boundsAverage(

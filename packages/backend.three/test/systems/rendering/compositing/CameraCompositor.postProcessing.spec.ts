@@ -16,6 +16,7 @@ import type {
   PostProcessingContext
 } from "../../../../src/rendering/compositing/PostProcessing.ts";
 import {
+  createFrameSpy,
   createPipelineSpy,
   createRenderComponent,
   createRendererSpy
@@ -38,10 +39,11 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
 
       return pipeline;
     });
-    const compositor = new CameraCompositor(
-      renderer as any,
-      createPipeline
-    );
+    const frame = createFrameSpy();
+    const compositor = new CameraCompositor(renderer as any, {
+      createPipeline,
+      frame
+    });
 
     function render(
       components: ThreeRenderComponent[],
@@ -64,6 +66,7 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
 
     return {
       renderer,
+      frame,
       compositor,
       pipelines,
       createPipeline,
@@ -88,6 +91,40 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
     assert.strictEqual(context.renderer, renderer);
     assert.strictEqual(context.scene, scene);
     assert.strictEqual(context.camera, component.threeCamera);
+  });
+
+  test("should multisample the frame only when a camera renders directly", () => {
+    const { frame, render } = setup();
+    const processed = createRenderComponent({
+      postProcessing: () => new THREE.Node()
+    });
+
+    render([processed]);
+    render([processed, createRenderComponent()]);
+
+    assert.deepStrictEqual(
+      frame.begin.mock.calls.map((call) => call.arguments[0]),
+      [0, 4]
+    );
+  });
+
+  test("should present the frame once, after the overlays", () => {
+    const { frame, compositor, pipelines } = setup();
+    const order: string[] = [];
+    compositor.add(createRenderComponent({
+      postProcessing: () => new THREE.Node()
+    }));
+
+    frame.present.mock.mockImplementation(() => order.push("present"));
+    compositor.render(
+      scene,
+      new Systems.CanvasDimensions(800, 600),
+      null,
+      () => order.push("overlays")
+    );
+
+    assert.strictEqual(pipelines[0].render.mock.callCount(), 1);
+    assert.deepStrictEqual(order, ["overlays", "present"]);
   });
 
   test("should render cameras without post-processing directly", () => {

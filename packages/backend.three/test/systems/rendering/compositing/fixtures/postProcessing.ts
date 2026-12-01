@@ -58,6 +58,11 @@ export async function probe(
     prepareRender: () => void 0
   };
   const overlay = new THREE.Scene();
+  const marker = new THREE.Mesh(
+    plane.geometry,
+    new THREE.MeshBasicNodeMaterial({ color: 0x00ff00 })
+  );
+  overlay.add(marker);
   const compositor = new CameraCompositor(renderer);
   compositor.add(component);
   const sample = document.createElement("canvas");
@@ -70,12 +75,18 @@ export async function probe(
     let remaining = kFrames;
     void renderer.setAnimationLoop(() => {
       try {
-        compositor.render(scene, new Systems.CanvasDimensions(kSize, kSize), null);
-        if (options.overlay) {
-          renderer.setViewport(kSize - 8, 0, 8, 8);
-          renderer.render(overlay, camera);
-          renderer.setViewport(0, 0, kSize, kSize);
-        }
+        compositor.render(
+          scene,
+          new Systems.CanvasDimensions(kSize, kSize),
+          null,
+          () => {
+            if (options.overlay) {
+              renderer.setViewport(kSize / 2, 0, kSize / 2, kSize);
+              renderer.render(overlay, camera);
+              renderer.setViewport(0, 0, kSize, kSize);
+            }
+          }
+        );
         remaining--;
         if (remaining === 0) {
           context.drawImage(renderer.domElement, 0, 0);
@@ -99,6 +110,7 @@ export async function probe(
     compositor.dispose();
     plane.geometry.dispose();
     plane.material.dispose();
+    marker.material.dispose();
     renderer.dispose();
   }
 }

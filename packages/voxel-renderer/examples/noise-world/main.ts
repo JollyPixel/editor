@@ -27,6 +27,7 @@ import {
   TERRAIN_BLEND_GROUPS
 } from "./terrainAtlas.ts";
 import { WorldBuild } from "./WorldBuild.ts";
+import { OrbitFlight } from "./flight.ts";
 
 // CONSTANTS
 const kTerrainLayer = "Terrain";
@@ -41,7 +42,6 @@ const kFog = {
   height: 64
 };
 const kFogDensityScale = 0.001;
-const kDefaultViewChunks = 8;
 const kFarChunks = 14;
 const kMaxDetailChunks = 40;
 const kMaxBlendWidth = 64;
@@ -63,7 +63,7 @@ const scene = world.sceneManager.graph.scene;
 const center = settings.size / 2;
 const cameraDistance = Math.min(
   settings.size / 4,
-  kDefaultViewChunks * settings.chunkSize / 2
+  settings.viewDistance * settings.chunkSize / 2
 );
 const flyCamera = world.createActor("camera")
   .addComponentAndGet(OrbitFlyCamera, {
@@ -84,6 +84,12 @@ const daylight = flyCamera.actor.addComponentAndGet(Daylight, {
     height: kFog.height
   }
 });
+daylight.shadows = settings.shadows;
+const flight = flyCamera.actor.addComponentAndGet(OrbitFlight, {
+  camera: flyCamera,
+  center: { x: center, y: 0, z: center },
+  radius: settings.size / 4
+});
 
 const voxelMap = world.createActor("map")
   .addComponentAndGet(VoxelRenderer, {
@@ -96,15 +102,18 @@ const voxelMap = world.createActor("map")
     blocksets,
     rendering: {
       material: "lambert",
-      alphaTest: 0.5
+      alphaTest: 0.5,
+      tileMinification: settings.nearestTiles ? "nearest" : "average"
     },
     lighting: {
       ambientOcclusion: kAmbientOcclusion,
-      castShadow: true,
-      receiveShadow: true
+      castShadow: settings.shadows,
+      receiveShadow: settings.shadows
     },
     range: {
-      viewDistance: kDefaultViewChunks,
+      viewDistance: settings.viewDistance === 0 ?
+        undefined :
+        settings.viewDistance,
       farDistance: kFarChunks
     },
     meshing: {
@@ -128,6 +137,7 @@ if (chunkMeshes) {
 const pane = createExamplePane({ title: "Noise World" });
 
 let build: WorldBuild;
+let pendingFlight = settings.flight;
 
 const worldStats = {
   size: `${settings.size} × ${settings.size}`,
@@ -142,7 +152,7 @@ const viewStats = {
   drawn: ""
 };
 const view = {
-  distance: kDefaultViewChunks,
+  distance: settings.viewDistance,
   policy: voxels.range.policy,
   far: kFarChunks
 };
@@ -156,10 +166,11 @@ const controls = {
   alphaToCoverage: voxels.rendering.alphaToCoverage,
   blending: false,
   blendSpread: 1,
-  traa: true
+  traa: settings.traa,
+  flight: false
 };
 const traaPipeline = temporalAntialiasing();
-flyCamera.postProcessing = traaPipeline;
+flyCamera.postProcessing = settings.traa ? traaPipeline : null;
 
 const worldFolder = pane.addFolder({ title: "World" });
 worldFolder.addMonitors(worldStats, {
@@ -287,6 +298,9 @@ controlsFolder
   .addBinding(controls, "traa", { label: "TRAA [T]" })
   .on("change", ({ value }) => setTemporalAntialiasing(value));
 controlsFolder
+  .addBinding(controls, "flight", { label: "orbit flight [O]" })
+  .on("change", ({ value }) => setFlight(value));
+controlsFolder
   .addBinding(controls, "blending", { label: "tile blending [B]" })
   .on("change", ({ value }) => setTileBlending(value));
 controlsFolder
@@ -318,7 +332,8 @@ const keyActions: Record<string, () => void> = {
     controls.minification === "average" ? "nearest" : "average"
   ),
   KeyT: () => setTemporalAntialiasing(!controls.traa),
-  KeyB: () => setTileBlending(!controls.blending)
+  KeyB: () => setTileBlending(!controls.blending),
+  KeyO: () => setFlight(!controls.flight)
 };
 
 document.addEventListener("keydown", (event) => {
@@ -375,8 +390,24 @@ function buildWorld(
     size: settings.size
   });
   build = current;
+  delete document.documentElement.dataset.meshed;
   syncWorldStats();
-  void current.meshed.then(syncWorldStats);
+  void current.meshed.then(() => {
+    syncWorldStats();
+    document.documentElement.dataset.meshed = "true";
+    if (pendingFlight) {
+      pendingFlight = false;
+      setFlight(true);
+      pane.refresh();
+    }
+  });
+}
+
+function setFlight(
+  value: boolean
+): void {
+  controls.flight = value;
+  flight.flying = value;
 }
 
 function setDebugMode(

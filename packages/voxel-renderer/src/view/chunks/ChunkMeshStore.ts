@@ -214,6 +214,8 @@ export class ChunkMeshStore {
       const mesh = new PulledChunkMesh(geometry, material);
       mesh.name = `voxel_chunk_${key}:${geometryKey}`;
       mesh.position.set(origin.x, origin.y, origin.z);
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
       mesh.castShadow = this.#castShadow;
       mesh.receiveShadow = this.#receiveShadow;
       this.#materials.retain(mesh.material);

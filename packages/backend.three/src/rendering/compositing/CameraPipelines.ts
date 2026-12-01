@@ -4,7 +4,6 @@ import * as THREE from "three/webgpu";
 // Import Internal Dependencies
 import type { ThreeRenderComponent } from "../ThreeRenderComponent.ts";
 import type { PostProcessing } from "./PostProcessing.ts";
-import { OffscreenCameraPipeline } from "./OffscreenCameraPipeline.ts";
 
 export interface CameraPipeline {
   render(): void;
@@ -101,5 +100,8 @@ function createRenderPipeline(
   renderer: THREE.WebGPURenderer,
   outputNode: THREE.Node
 ): CameraPipeline {
-  return new OffscreenCameraPipeline(renderer, outputNode);
+  const pipeline = new THREE.RenderPipeline(renderer, outputNode);
+  pipeline.outputColorTransform = false;
+
+  return pipeline;
 }

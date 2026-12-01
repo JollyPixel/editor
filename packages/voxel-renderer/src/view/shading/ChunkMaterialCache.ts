@@ -214,9 +214,9 @@ export class ChunkMaterialCache {
       new THREE.MeshLambertMaterial(options);
 
     const averages = this.tileAveraging ?
-      AtlasAverages.fromTexture(texture)?.texture :
+      AtlasAverages.fromTexture(texture) :
       null;
-    const flat = far && averages !== null && averages !== undefined;
+    const flat = far && averages !== null;
     const normal = flat ? null : atlas.normal;
     const relief = hasRelief(normal, group);
     const inputs = enableVertexPulling(

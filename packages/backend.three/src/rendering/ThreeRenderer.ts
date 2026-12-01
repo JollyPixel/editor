@@ -287,8 +287,12 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       return;
     }
 
-    this.#compositor.render(graph.scene, canvas, graph.postProcessing);
-    this.emit("draw", { source: this.#source });
+    this.#compositor.render(
+      graph.scene,
+      canvas,
+      graph.postProcessing,
+      () => this.emit("draw", { source: this.#source })
+    );
   }
 
   clear() {

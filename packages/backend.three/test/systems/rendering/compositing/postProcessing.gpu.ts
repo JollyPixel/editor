@@ -28,6 +28,12 @@ function isRed(
   return pixel[0] > 150 && pixel[1] < 60 && pixel[2] < 60;
 }
 
+function isGreen(
+  pixel: number[]
+): boolean {
+  return pixel[1] > 150 && pixel[0] < 60 && pixel[2] < 60;
+}
+
 function isCleared(
   pixel: number[]
 ): boolean {
@@ -100,17 +106,16 @@ describe("camera post-processing on the GPU", { timeout: 120_000 }, () => {
     assert.deepEqual(errors, []);
   });
 
-  it("should keep the pipeline output under a later tone-mapped render", async() => {
+  it("should draw an overlay inside its own viewport over the pipeline output", async() => {
     const { left, right } = await probe({ overlay: true });
 
     assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isRed(right), `right: ${right}`);
+    assert.ok(isGreen(right), `right: ${right}`);
     assert.deepEqual(errors, []);
   });
 
   it("should draw the pipeline output inside the camera viewport", async() => {
     const { left, right } = await probe({
-      overlay: true,
       viewport: { x: 0, y: 0, width: 0.5, height: 1 }
     });
 

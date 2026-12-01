@@ -42,6 +42,7 @@ export class AtlasAverages {
   }
 
   readonly texture: THREE.DataTexture;
+  readonly filtered: THREE.DataTexture;
 
   #source: THREE.Texture;
   #version: number;
@@ -57,16 +58,8 @@ export class AtlasAverages {
     this.#stride = pixels.width + 1;
     this.#table = allocateSummedAreaTable(pixels);
 
-    this.texture = new THREE.DataTexture(
-      this.#table,
-      pixels.width + 1,
-      pixels.height + 1,
-      THREE.RGBAFormat,
-      THREE.FloatType
-    );
-    this.texture.magFilter = THREE.NearestFilter;
-    this.texture.minFilter = THREE.NearestFilter;
-    this.texture.generateMipmaps = false;
+    this.texture = createTableTexture(this.#table, pixels, THREE.NearestFilter);
+    this.filtered = createTableTexture(this.#table, pixels, THREE.LinearFilter);
     this.#fill(pixels);
 
     source.addEventListener("dispose", this.#onSourceDisposed);
@@ -88,14 +81,17 @@ export class AtlasAverages {
       image.width !== pixels.width + 1 ||
       image.height !== pixels.height + 1
     ) {
-      this.texture.dispose();
       this.#stride = pixels.width + 1;
       this.#table = allocateSummedAreaTable(pixels);
-      this.texture.image = {
+      const image = {
         data: this.#table,
         width: pixels.width + 1,
         height: pixels.height + 1
       };
+      for (const texture of [this.texture, this.filtered]) {
+        texture.dispose();
+        texture.image = image;
+      }
     }
     this.#fill(pixels);
 
@@ -130,6 +126,7 @@ export class AtlasAverages {
     this.#source.removeEventListener("dispose", this.#onSourceDisposed);
     kTables.delete(this.#source);
     this.texture.dispose();
+    this.filtered.dispose();
   }
 
   #onSourceDisposed = (): void => {
@@ -184,7 +181,27 @@ export class AtlasAverages {
     }
 
     this.texture.needsUpdate = true;
+    this.filtered.needsUpdate = true;
   }
+}
+
+function createTableTexture(
+  table: Float32Array,
+  pixels: AtlasPixels,
+  filter: THREE.MagnificationTextureFilter
+): THREE.DataTexture {
+  const texture = new THREE.DataTexture(
+    table,
+    pixels.width + 1,
+    pixels.height + 1,
+    THREE.RGBAFormat,
+    THREE.FloatType
+  );
+  texture.magFilter = filter;
+  texture.minFilter = filter;
+  texture.generateMipmaps = false;
+
+  return texture;
 }
 
 function allocateSummedAreaTable(
