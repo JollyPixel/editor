@@ -14,7 +14,14 @@ import {
   state
 } from "lit/decorators.js";
 import "@jolly-pixel/editor.script/markdown";
+import {
+  SearchQuery,
+  type ContextMenuItem
+} from "@jolly-pixel/ui";
+import "@jolly-pixel/ui/elements/context-menu";
+import "@jolly-pixel/ui/elements/icon";
 import "@jolly-pixel/ui/elements/message";
+import "@jolly-pixel/ui/elements/search";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -25,14 +32,16 @@ import { navRowStyles } from "../navRowStyles.ts";
 import {
   DocsLibrary,
   type DocsBook,
-  type DocsPage
+  type DocsPage,
+  type DocsPlace,
+  type DocsSection
 } from "./DocsLibrary.ts";
 
 type DocsView =
-  | { readonly state: "empty"; readonly page?: undefined; }
-  | { readonly state: "loading"; readonly page: DocsPage; }
-  | { readonly state: "failed"; readonly page: DocsPage; readonly reason: string; }
-  | { readonly state: "ready"; readonly page: DocsPage; readonly markdown: string; };
+  | { readonly state: "empty"; readonly place?: undefined; }
+  | { readonly state: "loading"; readonly place: DocsPlace; }
+  | { readonly state: "failed"; readonly place: DocsPlace; readonly reason: string; }
+  | { readonly state: "ready"; readonly place: DocsPlace; readonly markdown: string; };
 
 @customElement("studio-docs")
 export class StudioDocs extends LitElement {
@@ -42,18 +51,78 @@ export class StudioDocs extends LitElement {
       gap: var(--studio-gutter);
       width: 100%;
       height: 100%;
+
+      --docs-chevron-size: 10px;
     }
 
     :host([hidden]) {
       display: none;
     }
 
-    nav h4 {
-      margin: var(--jolly-space-2) 0 0;
-      padding: var(--jolly-space-1) var(--jolly-space-3);
+    .menu-head {
+      display: flex;
+      flex: 0 0 auto;
+      flex-direction: column;
+      gap: var(--jolly-space-1);
+      padding: var(--jolly-space-2) var(--jolly-space-2) 0;
+    }
+
+    .book {
+      min-height: 30px;
+      background: var(--jolly-control-bg);
+      font-weight: 600;
+    }
+
+    .chevron {
+      flex: 0 0 auto;
+      color: var(--jolly-text-muted);
+      transition: transform var(--jolly-duration-fast, 100ms) var(--jolly-easing, ease);
+
+      --jolly-icon-size: var(--docs-chevron-size);
+    }
+
+    .book .chevron {
+      margin-inline-start: auto;
+      transform: rotate(90deg);
+    }
+
+    .fold {
       color: var(--jolly-text-muted);
       font-size: 0.85em;
       font-weight: 600;
+    }
+
+    .fold[aria-expanded="true"] .chevron {
+      transform: rotate(90deg);
+    }
+
+    nav ul ul {
+      padding: 0;
+    }
+
+    nav ul ul .nav-row {
+      padding-inline-start: calc(var(--jolly-space-2) * 2 + var(--docs-chevron-size));
+    }
+
+    .nav-row small {
+      flex: 0 0 auto;
+      margin-inline-start: auto;
+      color: var(--jolly-text-muted);
+      font-size: 0.85em;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .no-match {
+      margin: 0;
+      padding: var(--jolly-space-1) var(--jolly-space-3);
+      color: var(--jolly-text-muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .chevron {
+        transition: none;
+      }
     }
 
     section.card {
@@ -75,14 +144,30 @@ export class StudioDocs extends LitElement {
   @state()
   declare _view: DocsView;
 
+  @state()
+  declare _query: SearchQuery;
+
+  @state()
+  declare _expanded: ReadonlySet<DocsSection>;
+
   @query(".card-body")
   declare _body: HTMLElement | null;
+
+  @query("jolly-context-menu")
+  declare _bookMenu: HTMLElementTagNameMap["jolly-context-menu"] | null;
+
+  @query("jolly-search")
+  declare _search: HTMLElementTagNameMap["jolly-search"] | null;
+
+  #visited = new Map<DocsBook, DocsPage>();
 
   constructor() {
     super();
     this.library = DocsLibrary.EMPTY;
     this.browserState = new BrowserState();
     this._view = { state: "empty" };
+    this._query = SearchQuery.EMPTY;
+    this._expanded = new Set();
   }
 
   get page(): string {
@@ -97,75 +182,161 @@ export class StudioDocs extends LitElement {
   }
 
   protected override willUpdate(): void {
-    const page = this.#current();
-    if (page === this._view.page) {
+    const place = this.#current();
+    if (place === this._view.place) {
       return;
     }
 
-    if (page === undefined) {
+    if (place === undefined) {
       this._view = { state: "empty" };
 
       return;
     }
 
-    this._view = { state: "loading", page };
-    void this.#load(page);
+    this.#visited.set(place.book, place.page);
+    if (place.section !== undefined) {
+      this._expanded = new Set(this._expanded).add(place.section);
+    }
+
+    this._view = { state: "loading", place };
+    void this.#load(place);
   }
 
   protected override updated(
     changed: PropertyValues<this>
   ): void {
     const previous = changed.get("_view");
-    if (previous !== undefined && previous.page !== this._view.page) {
+    if (previous !== undefined && previous.place !== this._view.place) {
       this._body?.scrollTo({ top: 0 });
     }
   }
 
   override render(): TemplateResult {
-    const current = this._view.page;
+    const { place } = this._view;
 
     return html`
       <div class="card menu">
-        <nav aria-label="Documentation pages">
-          ${this.library.books.map(
-            (book, index) => this.#book(book, index, current)
-          )}
-        </nav>
+        ${place === undefined ? nothing : this.#menu(place)}
       </div>
-      <section class="card" aria-label=${current?.title ?? "Docs"}>
+      <section class="card" aria-label=${place?.page.title ?? "Docs"}>
         <div class="card-body">${this.#body(this._view)}</div>
       </section>
     `;
   }
 
-  #book(
-    book: DocsBook,
-    index: number,
-    current: DocsPage | undefined
+  #menu(
+    current: DocsPlace
   ): TemplateResult {
-    const headingId = `docs-book-${index}`;
+    const items = this.library.openings.map((opening): ContextMenuItem => {
+      const { book } = opening;
+      const page = this.#visited.get(book) ?? opening.page;
+      const item = {
+        id: page.id,
+        label: book.label
+      };
+
+      return book === current.book ? { ...item, icon: "check" } : item;
+    });
 
     return html`
-      <section aria-labelledby=${headingId}>
-        <h3 id=${headingId}>${book.label}</h3>
-        ${book.sections.map((section) => html`
-          ${section.label === undefined ?
-            nothing :
-            html`<h4>${section.label}</h4>`}
-          <ul>
-            ${section.pages.map((page) => html`
-              <li>
-                <button
-                  class="nav-row"
-                  type="button"
-                  aria-current=${page === current ? "page" : nothing}
-                  @click=${() => this.#show(page)}
-                ><span>${page.title}</span></button>
-              </li>
-            `)}
-          </ul>
-        `)}
-      </section>
+      <div class="menu-head">
+        <button
+          class="nav-row book"
+          type="button"
+          aria-haspopup="menu"
+          @click=${this.#openBookMenu}
+        >
+          <span>${current.book.label}</span>
+          <jolly-icon class="chevron" name="chevron"></jolly-icon>
+        </button>
+        <jolly-context-menu
+          label="Documentation books"
+          .items=${items}
+          @jolly-context-action=${this.#onBookAction}
+        ></jolly-context-menu>
+        <jolly-search
+          placeholder="Filter pages"
+          label="Filter pages"
+          @jolly-input=${this.#onFilter}
+        ></jolly-search>
+      </div>
+      <nav aria-label="Documentation pages">
+        ${this._query.isEmpty ?
+          this.#book(current.book, current.page) :
+          this.#matches(current.page)}
+      </nav>
+    `;
+  }
+
+  #book(
+    book: DocsBook,
+    current: DocsPage
+  ): TemplateResult {
+    return html`
+      <ul>
+        ${book.pages.map((page) => this.#row(page, current))}
+        ${book.sections.map((section) => this.#fold(section, current))}
+      </ul>
+    `;
+  }
+
+  #fold(
+    section: DocsSection,
+    current: DocsPage
+  ): TemplateResult {
+    const open = this._expanded.has(section);
+
+    return html`
+      <li>
+        <button
+          class="nav-row fold"
+          type="button"
+          aria-expanded=${open}
+          @click=${() => this.#toggle(section)}
+        >
+          <jolly-icon class="chevron" name="chevron"></jolly-icon>
+          <span>${section.label}</span>
+          <small>${section.pages.length}</small>
+        </button>
+        ${open ?
+          html`<ul>${section.pages.map((page) => this.#row(page, current))}</ul>` :
+          nothing}
+      </li>
+    `;
+  }
+
+  #matches(
+    current: DocsPage
+  ): TemplateResult {
+    const places = this.library.search(this._query);
+    if (places.length === 0) {
+      return html`<p class="no-match">No page matches.</p>`;
+    }
+
+    return html`
+      <ul>
+        ${places.map((place) => this.#row(place.page, current, place.book.label))}
+      </ul>
+    `;
+  }
+
+  #row(
+    page: DocsPage,
+    current: DocsPage,
+    detail?: string
+  ): TemplateResult {
+    return html`
+      <li>
+        <button
+          class="nav-row"
+          type="button"
+          aria-current=${page === current ? "page" : nothing}
+          @click=${() => this.#show(page)}
+        >
+          <span>${page.title}</span>
+          ${detail === undefined ? nothing : html`<small>${detail}</small>`}
+        </button>
+      </li>
     `;
   }
 
@@ -177,19 +348,22 @@ export class StudioDocs extends LitElement {
         return html`<jolly-message flush>No documentation was built into this studio.</jolly-message>`;
       case "loading":
         return nothing;
-      case "failed":
-        return html`<jolly-message flush>Could not load ${view.page.title}: ${view.reason}</jolly-message>`;
+      case "failed": {
+        const { title } = view.place.page;
+
+        return html`<jolly-message flush>Could not load ${title}: ${view.reason}</jolly-message>`;
+      }
       case "ready":
         return html`
           <jolly-markdown
             .markdown=${view.markdown}
-            @click=${(event: MouseEvent) => this.#followLink(event, view.page)}
+            @click=${(event: MouseEvent) => this.#followLink(event, view.place.page)}
           ></jolly-markdown>
         `;
     }
   }
 
-  #current(): DocsPage | undefined {
+  #current(): DocsPlace | undefined {
     return this.library.find(this.page) ?? this.library.first;
   }
 
@@ -199,26 +373,57 @@ export class StudioDocs extends LitElement {
     this.page = page.id;
   }
 
+  #toggle(
+    section: DocsSection
+  ): void {
+    const expanded = new Set(this._expanded);
+    if (!expanded.delete(section)) {
+      expanded.add(section);
+    }
+    this._expanded = expanded;
+  }
+
+  readonly #openBookMenu = (
+    event: MouseEvent
+  ): void => {
+    if (event.currentTarget instanceof HTMLElement) {
+      this._bookMenu?.openBelow(event.currentTarget);
+    }
+  };
+
+  readonly #onBookAction = (
+    event: HTMLElementEventMap["jolly-context-action"]
+  ): void => {
+    this._search?.clear();
+    this.page = event.detail.id;
+  };
+
+  readonly #onFilter = (
+    event: CustomEvent<{ value: string; }>
+  ): void => {
+    this._query = new SearchQuery(event.detail.value);
+  };
+
   async #load(
-    page: DocsPage
+    place: DocsPlace
   ): Promise<void> {
     let view: DocsView;
     try {
       view = {
         state: "ready",
-        page,
-        markdown: await page.load()
+        place,
+        markdown: await place.page.load()
       };
     }
     catch (error) {
       view = {
         state: "failed",
-        page,
+        place,
         reason: errorMessage(error)
       };
     }
 
-    if (this._view.page === page) {
+    if (this._view.place === place) {
       this._view = view;
     }
   }

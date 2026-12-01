@@ -52,12 +52,13 @@ interface PageFile {
 }
 
 interface SectionFiles {
-  label: string | undefined;
+  label: string;
   pages: PageFile[];
 }
 
 interface BookFiles {
   label: string;
+  pages: PageFile[];
   sections: SectionFiles[];
 }
 
@@ -74,10 +75,12 @@ export function scriptDocs(
       if (id === kResolvedModule) {
         const books = packages.map((entry) => bookFiles(packagesRoot, entry));
         for (const book of books) {
-          for (const section of book.sections) {
-            for (const page of section.pages) {
-              this.addWatchFile(page.file);
-            }
+          const pages = [
+            book.pages,
+            ...book.sections.map((section) => section.pages)
+          ].flat();
+          for (const page of pages) {
+            this.addWatchFile(page.file);
           }
         }
 
@@ -125,10 +128,16 @@ function bookFiles(
     });
   }
 
-  const sections = new Map<string | null, SectionFiles>();
+  const ungrouped: PageFile[] = [];
+  const sections = new Map<string, SectionFiles>();
   for (const page of pages) {
+    if (page.folder === null) {
+      ungrouped.push(page);
+      continue;
+    }
+
     const section = sections.get(page.folder) ?? {
-      label: page.folder === null ? undefined : titleize(page.folder),
+      label: titleize(page.folder),
       pages: []
     };
     section.pages.push(page);
@@ -137,6 +146,7 @@ function bookFiles(
 
   return {
     label: entry.label,
+    pages: ungrouped,
     sections: [...sections.values()]
   };
 }
@@ -199,19 +209,23 @@ function booksModule(
   books: readonly BookFiles[]
 ): string {
   const entries = books.map((book) => {
-    const sections = book.sections.map((section) => {
-      const label = section.label === undefined ?
-        "" :
-        `label: ${JSON.stringify(section.label)}, `;
-
-      return `{ ${label}pages: [${section.pages.map(pageEntry).join(", ")}] }`;
-    });
+    const sections = book.sections.map(
+      (section) => `{ label: ${JSON.stringify(section.label)}, ` +
+        `pages: ${pagesEntry(section.pages)} }`
+    );
 
     return `{ label: ${JSON.stringify(book.label)}, ` +
+      `pages: ${pagesEntry(book.pages)}, ` +
       `sections: [${sections.join(", ")}] }`;
   });
 
   return `export default [${entries.join(",\n")}];\n`;
+}
+
+function pagesEntry(
+  pages: readonly PageFile[]
+): string {
+  return `[${pages.map(pageEntry).join(", ")}]`;
 }
 
 function pageEntry(
