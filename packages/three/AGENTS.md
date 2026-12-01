@@ -16,5 +16,10 @@ These hold for every workspace that renders with `three/webgpu`.
   page shows through as gray pixels at joints. Set `alphaToCoverage: false`.
 - `THREE.Euler` serializes as `isEuler`/`_x`/`_y`/`_z`/`_order`. Flatten math
   objects to plain `{ x, y, z }` before they enter a network command.
+- A buffer attribute uploads once per `render()` call. Write indirect draw
+  records before rendering, never from a draw hook.
+- Shadow maps render inside the main pass, between a mesh's `onBeforeRender`
+  and its draw, and call the hooks again for the shadow draw. Restore any
+  per-draw geometry state, such as `indirectOffset`, in `onAfterRender`.
 - A hidden browser tab renders no frames: `requestAnimationFrame` stops, so
   matrices and render hooks go stale during browser automation.

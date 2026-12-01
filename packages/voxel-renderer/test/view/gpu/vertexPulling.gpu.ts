@@ -13,7 +13,10 @@ import {
   openProbePage,
   type ProbePage
 } from "../../helpers/gpu/probePage.ts";
-import type { ParityOptions } from "./fixtures/vertexPulling.ts";
+import type {
+  ParityFrame,
+  ParityOptions
+} from "./fixtures/vertexPulling.ts";
 
 // CONSTANTS
 const kTolerance = 8;
@@ -24,7 +27,11 @@ const kScenes: Omit<ParityOptions, "forceWebGL" | "expanded">[] = [
   { channel: "shade", ambientOcclusion: true },
   { channel: "faceShade", ambientOcclusion: true },
   { channel: "lit", ambientOcclusion: true },
-  { channel: "velocity" }
+  { channel: "velocity" },
+  { channel: "normal", view: "inside" },
+  { channel: "normal", view: "below" },
+  { channel: "normal", view: "orthographic" },
+  { channel: "lit", view: "orthographic" }
 ];
 
 describe("vertex pulling on the GPU", { timeout: 120_000 }, () => {
@@ -40,18 +47,24 @@ describe("vertex pulling on the GPU", { timeout: 120_000 }, () => {
     await probe?.close();
   });
 
+  function renderBoth(
+    scene: Omit<ParityOptions, "forceWebGL" | "expanded">
+  ): Promise<[expanded: ParityFrame, pulled: ParityFrame]> {
+    return probe.page.evaluate(async(options) => {
+      const modulePath = "/probe.js";
+      const { renderParityScene }: typeof import("./fixtures/vertexPulling.ts") =
+        await import(modulePath);
+
+      return [
+        await renderParityScene({ ...options, expanded: true }),
+        await renderParityScene({ ...options, expanded: false })
+      ];
+    }, { ...scene, forceWebGL: FORCE_WEBGL });
+  }
+
   it("draws pulled chunks like their expanded face records", async() => {
     for (const scene of kScenes) {
-      const [expanded, pulled] = await probe.page.evaluate(async(options) => {
-        const modulePath = "/probe.js";
-        const { renderParityScene }: typeof import("./fixtures/vertexPulling.ts") =
-          await import(modulePath);
-
-        return [
-          await renderParityScene({ ...options, expanded: true }),
-          await renderParityScene({ ...options, expanded: false })
-        ];
-      }, { ...scene, forceWebGL: FORCE_WEBGL });
+      const [{ pixels: expanded }, { pixels: pulled }] = await renderBoth(scene);
 
       assert.deepEqual(probe.errors, []);
       assert.equal(pulled.length, expanded.length);
@@ -64,8 +77,23 @@ describe("vertex pulling on the GPU", { timeout: 120_000 }, () => {
     }
   });
 
+  it("skips the faces turned away from the camera when indirect draws start at any face", async(context) => {
+    const [expanded, pulled] = await renderBoth({ channel: "normal" });
+    if (!pulled.drawsIndirect) {
+      context.skip("the device lacks indirect-first-instance");
+
+      return;
+    }
+
+    assert.deepEqual(probe.errors, []);
+    assert.ok(
+      pulled.triangles < expanded.triangles * 0.75,
+      `pulled chunks drew ${pulled.triangles} of ${expanded.triangles} triangles`
+    );
+  });
+
   it("keeps the AO shade of multisampled face edges within full light", async() => {
-    const pixels = await probe.page.evaluate(async(options) => {
+    const { pixels } = await probe.page.evaluate(async(options) => {
       const modulePath = "/probe.js";
       const { renderParityScene }: typeof import("./fixtures/vertexPulling.ts") =
         await import(modulePath);

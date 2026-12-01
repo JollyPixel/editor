@@ -9,6 +9,10 @@ import {
 } from "../faceBlend.ts";
 import type { FaceTemplateTable } from "./FaceTemplateTable.ts";
 import {
+  FaceDirectionRanges,
+  FACE_DIRECTION_COUNT
+} from "./FaceDirectionRanges.ts";
+import {
   PulledChunkGeometry,
   PULLED_AO_BITS,
   PULLED_BLEND_TEXELS,
@@ -37,6 +41,8 @@ export class PulledFaceBuffer {
   #templates: FaceTemplateTable;
   #faceWords: number;
   #words: Uint32Array<ArrayBuffer>;
+  #directions: Uint8Array<ArrayBuffer>;
+  #directionCounts = new Uint32Array(FACE_DIRECTION_COUNT);
   #faceCount = 0;
   #palette = new Float32Array(kEntryFloats * 16);
   #paletteIds = new Map<string, number>();
@@ -63,6 +69,7 @@ export class PulledFaceBuffer {
     this.bytesPerVertex = this.#faceWords *
       Uint32Array.BYTES_PER_ELEMENT / kVerticesPerFace;
     this.#words = new Uint32Array(faceCapacity * this.#faceWords);
+    this.#directions = new Uint8Array(faceCapacity);
   }
 
   get faceCount(): number {
@@ -77,6 +84,7 @@ export class PulledFaceBuffer {
     this.vertexCount = 0;
     this.triangleCount = 0;
     this.#faceCount = 0;
+    this.#directionCounts.fill(0);
     this.#paletteIds.clear();
     this.#paletteEntries.clear();
     this.#paletteCount = 1;
@@ -121,6 +129,9 @@ export class PulledFaceBuffer {
       this.#words[offset + 3] = this.#packIndices(neighbours, kIndicesPerWord);
     }
 
+    const direction = this.#templates.resolveDirection(template);
+    this.#directions[this.#faceCount] = direction;
+    this.#directionCounts[direction]++;
     this.#faceCount++;
     this.vertexCount += kVerticesPerFace;
     this.triangleCount += face.vertexCount - 2;
@@ -133,13 +144,26 @@ export class PulledFaceBuffer {
   }
 
   toMeshData(): PulledMeshData {
+    const faceWords = this.#faceWords;
     const words = new Uint32Array(
-      PulledChunkGeometry.wordCapacity(this.#faceCount, this.#faceWords)
+      PulledChunkGeometry.wordCapacity(this.#faceCount, faceWords)
     );
-    words.set(this.#words.subarray(0, this.#faceCount * this.#faceWords));
+    const ranges = FaceDirectionRanges.fromCounts(this.#directionCounts);
+    const cursors = Array.from(
+      { length: FACE_DIRECTION_COUNT },
+      (_, direction) => ranges.rangeStart(direction)
+    );
+    for (let face = 0; face < this.#faceCount; face++) {
+      const source = face * faceWords;
+      const target = cursors[this.#directions[face]]++ * faceWords;
+      for (let word = 0; word < faceWords; word++) {
+        words[target + word] = this.#words[source + word];
+      }
+    }
 
     return {
       words,
+      ranges: ranges.toArray(),
       faceCount: this.#faceCount,
       vertexCount: this.vertexCount,
       triangleCount: this.triangleCount,
@@ -234,6 +258,10 @@ export class PulledFaceBuffer {
       const grown = new Uint32Array(this.#words.length * 2);
       grown.set(this.#words);
       this.#words = grown;
+
+      const directions = new Uint8Array(this.#directions.length * 2);
+      directions.set(this.#directions);
+      this.#directions = directions;
     }
 
     return offset;

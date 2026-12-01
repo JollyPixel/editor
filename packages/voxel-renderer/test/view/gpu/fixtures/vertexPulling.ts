@@ -48,10 +48,17 @@ export type ParityChannel =
   | "lit"
   | "velocity";
 
+export type ParityView =
+  | "above"
+  | "inside"
+  | "below"
+  | "orthographic";
+
 export interface ParityOptions {
   forceWebGL: boolean;
   expanded: boolean;
   channel: ParityChannel;
+  view?: ParityView;
   ambientOcclusion?: boolean;
   multisampled?: boolean;
 }
@@ -126,9 +133,39 @@ function swapProbeMeshes(
   return probes;
 }
 
+export interface ParityFrame {
+  pixels: number[];
+  triangles: number;
+  drawsIndirect: boolean;
+}
+
+function parityCamera(
+  view: ParityView
+): THREE.Camera {
+  const camera = view === "orthographic" ?
+    new THREE.OrthographicCamera(-6, 6, 6, -6, 0.1, 100) :
+    new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  if (view === "inside") {
+    camera.position.set(3, 2.5, 9);
+  }
+  else if (view === "below") {
+    camera.position.set(-3, -4, -2);
+  }
+  else if (view === "orthographic") {
+    camera.position.set(-8, 10, 12);
+  }
+  else {
+    camera.position.set(9, 7, 10);
+  }
+  camera.lookAt(2.5, 1, 2.5);
+  camera.updateMatrixWorld();
+
+  return camera;
+}
+
 export async function renderParityScene(
   options: ParityOptions
-): Promise<number[]> {
+): Promise<ParityFrame> {
   const renderer = new THREE.WebGPURenderer({
     forceWebGL: options.forceWebGL,
     antialias: false
@@ -210,13 +247,11 @@ export async function renderParityScene(
     new THREE.AmbientLight(0xffffff, 0.8),
     directional
   );
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  camera.position.set(9, 7, 10);
-  camera.lookAt(2.5, 1, 2.5);
-  camera.updateMatrixWorld();
+  const camera = parityCamera(options.view ?? "above");
 
   try {
     let frame = 0;
+    let triangles = 0;
     await renderFrames(renderer, 3, () => {
       frame++;
       if (options.channel === "velocity" && frame === 3) {
@@ -225,30 +260,14 @@ export async function renderParityScene(
         camera.updateMatrixWorld();
       }
       renderer.render(scene, camera);
+      triangles = renderer.info.render.triangles;
     });
-    if (options.multisampled) {
-      const halves = await renderer.readRenderTargetPixelsAsync(
-        target, 0, 0, kSize, kSize
-      );
 
-      return Array.from(
-        halves as Uint16Array,
-        (half) => Math.round(THREE.DataUtils.fromHalfFloat(half) * 1024)
-      );
-    }
-    if (options.channel === "velocity") {
-      const halves = await renderer.readRenderTargetPixelsAsync(
-        target, 0, 0, kSize, kSize, 1
-      );
-
-      return Array.from(
-        halves as Uint16Array,
-        (half) => Math.round(THREE.DataUtils.fromHalfFloat(half) * kSize * 2)
-      );
-    }
-    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, kSize, kSize);
-
-    return Array.from(pixels as Float32Array, (value) => Math.round(value * 1024));
+    return {
+      pixels: await readParityPixels(renderer, target, options),
+      triangles,
+      drawsIndirect: renderer.hasFeature("indirect-first-instance")
+    };
   }
   finally {
     for (const probe of probes.children as THREE.Mesh[]) {
@@ -261,6 +280,36 @@ export async function renderParityScene(
     target.dispose();
     renderer.dispose();
   }
+}
+
+async function readParityPixels(
+  renderer: THREE.WebGPURenderer,
+  target: THREE.RenderTarget,
+  options: ParityOptions
+): Promise<number[]> {
+  if (options.multisampled) {
+    const halves = await renderer.readRenderTargetPixelsAsync(
+      target, 0, 0, kSize, kSize
+    );
+
+    return Array.from(
+      halves as Uint16Array,
+      (half) => Math.round(THREE.DataUtils.fromHalfFloat(half) * 1024)
+    );
+  }
+  if (options.channel === "velocity") {
+    const halves = await renderer.readRenderTargetPixelsAsync(
+      target, 0, 0, kSize, kSize, 1
+    );
+
+    return Array.from(
+      halves as Uint16Array,
+      (half) => Math.round(THREE.DataUtils.fromHalfFloat(half) * kSize * 2)
+    );
+  }
+  const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, kSize, kSize);
+
+  return Array.from(pixels as Float32Array, (value) => Math.round(value * 1024));
 }
 
 function probeTarget(

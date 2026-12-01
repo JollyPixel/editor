@@ -38,31 +38,43 @@ What changed:
   reads the table with hardware bilinear filtering when the device supports
   `float32-filterable`: 1.8 ms down to 0.65 ms.
 
-The GPU frame now splits into the scene pass (6.0 ms, 210 draws, about 700k
-triangles), TRAA (1.8 ms) and the canvas copy (0.8 ms). A shadow redraw costs
-7.4 ms for 500 draws on the frames that need one, and is what remains in
-the p99.
-
 The scene pass is bound by vertex work: shrinking the canvas to 58% of its
 pixels only saves 18% of it. Every face runs 4 vertex invocations with about
 10 texture fetches each. The steps below cut the number of faces sent to the
 GPU before making any of them cheaper.
 
-## 4. Skip faces that cannot be seen
+## 4. Skip faces that cannot be seen (done)
 
-`PulledFaceBuffer` stores a chunk's faces in meshing order. Sorting them into
-six ranges by normal lets a draw skip the directions that face away from the
-camera: a chunk entirely on the +X side of the camera shows no +X face. The
-shadow pass gains more, because the sun direction is fixed and half of the
-side faces plus every bottom face face away from it.
+`PulledFaceBuffer` sorts a chunk's faces into ranges by the axis direction of
+their winding, with faces on no axis in a seventh range. Each chunk keeps ten
+draw records in a buffer shared by the view: one per axis for the positive
+side, the negative side and both, plus one for every face. Before each draw,
+`PulledChunkMesh` compares the camera with the chunk bounds, or with the view
+direction for an orthographic camera, and draws one to three records
+indirectly. The shadow pass picks its own records from the sun camera.
 
-- Main pass: 25 to 40% fewer vertex invocations, estimated from the face mix
-  of a heightmap terrain.
-- Shadow pass: 30 to 45% fewer, which shortens the 7.4 ms redraw spike.
-- The visible directions of a chunk are rarely contiguous in one buffer. Either
-  draw up to 3 ranges per chunk with a face offset uniform, or move straight to
-  indirect draws (step 7).
-- Breaking: the face record layout and `PulledChunkGeometry` change.
+Measured on 2026-12-01 against the commit before it, median of 4 runs:
+
+| | Before | After |
+|---|---:|---:|
+| Scene pass | 6.33 ms | 5.63 ms |
+| Shadow redraw | 6.50 ms | 5.25 ms |
+| GPU frame p50 / p90 / p99 | 9.84 / 11.20 / 18.49 ms | 8.99 / 10.12 / 15.77 ms |
+| Frame interval p50 / p95, vsync off | 11.27 / 16.02 ms | 10.39 / 15.15 ms |
+
+The scene pass gained 11%, less than the 25 to 40% estimated: ramp and stair
+slopes sit in the always-drawn range, chunks the camera stands in draw both
+sides of an axis, and the pass is not only vertex work.
+
+Traps found on the way:
+
+- It needs `indirect-first-instance`. Without it, and on WebGL, chunks draw
+  every face as before.
+- One indirect buffer per chunk added about 2 ms of CPU per frame in Chrome
+  and doubled the frame interval p95. All chunks share one buffer now.
+- A chunk writes its records when its geometry is built, never during a draw.
+- The shadow map renders between a chunk's `onBeforeRender` and its draw, so
+  `PulledChunkMesh` restores the records the nested pass replaced.
 
 ## 5. Coarser meshes for distant chunks
 
@@ -117,4 +129,6 @@ pipeline 256 times for 415 draws.
   geometry on the CPU, so they keep working from the chunk data.
 
 Do this only if steps 4 and 5 leave too little headroom at the target
-resolution.
+resolution. Step 4 already sorts faces by direction and draws chunks from
+indirect records; the compute pass would write those records instead of the
+CPU.

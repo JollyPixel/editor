@@ -11,8 +11,16 @@ import {
   aoVAxis,
   shadeFace
 } from "../ambientOcclusion.ts";
-import { FACE_AXIS } from "../../../document/geometry/faceDirection.ts";
+import {
+  FACE_AXIS,
+  FACE_POSITIVE,
+  FACES
+} from "../../../document/geometry/faceDirection.ts";
 import { FaceRegionTable } from "./FaceRegionTable.ts";
+import {
+  FACE_DIRECTION_OTHER,
+  type FaceDirection
+} from "./FaceDirectionRanges.ts";
 
 // CONSTANTS
 export const FACE_TEMPLATE_TEXELS = 8;
@@ -27,6 +35,7 @@ export const FACE_TEMPLATE_LAYOUT = {
 const kRowTexels = FACE_TEMPLATES_PER_ROW * FACE_TEMPLATE_TEXELS;
 const kTemplateFloats = FACE_TEMPLATE_TEXELS * 4;
 const kUnorm16 = 65535;
+const kTiltEpsilon = 1e-6;
 const kSnorm8 = 127;
 const kAoStates = 256;
 const kFlipUnknown = -1;
@@ -54,6 +63,7 @@ export class FaceTemplateTable {
   #texture: THREE.DataTexture;
   #count = 0;
   #flips = new Int8Array(0);
+  #directions: FaceDirection[] = [];
   #shade = new Int8Array(4);
 
   constructor(
@@ -138,6 +148,12 @@ export class FaceTemplateTable {
     });
   }
 
+  resolveDirection(
+    id: number
+  ): FaceDirection {
+    return this.#directions[id];
+  }
+
   copyVertexTo(
     id: number,
     corner: number,
@@ -182,6 +198,7 @@ export class FaceTemplateTable {
 
     this.#reserve(id + 1);
     writeTemplate(this.#data, id * kTemplateFloats, face);
+    this.#directions.push(windingDirection(face.positions, face.vertexCount));
     this.#faces.push(face);
     this.#count = id + 1;
     this.#texture.needsUpdate = true;
@@ -301,4 +318,37 @@ function contentKey(
   );
 
   return parts.join(",");
+}
+
+function windingDirection(
+  positions: ArrayLike<number>,
+  vertexCount: number
+): FaceDirection {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let i = 0; i < vertexCount; i++) {
+    const a = i * 3;
+    const b = ((i + 1) % vertexCount) * 3;
+    x += (positions[a + 1] - positions[b + 1]) * (positions[a + 2] + positions[b + 2]);
+    y += (positions[a + 2] - positions[b + 2]) * (positions[a] + positions[b]);
+    z += (positions[a] - positions[b]) * (positions[a + 1] + positions[b + 1]);
+  }
+
+  const components = [x, y, z];
+  const length = Math.hypot(x, y, z);
+  const axis = components.findIndex(
+    (value) => Math.abs(value) > length / 2
+  );
+  const tilted = components.some(
+    (value, index) => index !== axis && Math.abs(value) > length * kTiltEpsilon
+  );
+  if (length === 0 || tilted) {
+    return FACE_DIRECTION_OTHER;
+  }
+
+  return FACES.find(
+    (face) => FACE_AXIS[face] === axis &&
+      FACE_POSITIVE[face] === components[axis] > 0
+  ) ?? FACE_DIRECTION_OTHER;
 }

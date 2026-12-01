@@ -16,6 +16,11 @@ export interface PulledMeshData {
   readonly triangleCount: number;
   readonly bytesPerVertex: number;
   readonly words: Uint32Array<ArrayBuffer>;
+  /**
+   * Face index boundaries of the direction ranges, read by
+   * `FaceDirectionRanges`.
+   */
+  readonly ranges: Uint32Array<ArrayBuffer>;
   readonly faceCount: number;
   readonly bounds: PulledMeshBounds;
   /**
