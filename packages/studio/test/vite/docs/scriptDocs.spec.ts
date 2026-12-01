@@ -20,7 +20,10 @@ import {
   DOCS_MODULE,
   scriptDocs
 } from "../../../vite/docs/scriptDocs.ts";
-import type { DocsBook } from "../../../src/shell/docs/DocsLibrary.ts";
+import type {
+  DocsBook,
+  DocsPage
+} from "../../../src/shell/docs/DocsLibrary.ts";
 import {
   createTempDir,
   removeTempDir
@@ -43,18 +46,25 @@ interface LoadedPage {
   title: string;
 }
 
+function loaded(
+  pages: readonly DocsPage[]
+): LoadedPage[] {
+  return pages.map(({ id, title }): LoadedPage => {
+    return { id, title };
+  });
+}
+
 function outline(
   books: readonly DocsBook[]
 ): unknown {
   return books.map((book) => {
     return {
       label: book.label,
+      pages: loaded(book.pages),
       sections: book.sections.map((section) => {
         return {
           label: section.label,
-          pages: section.pages.map(({ id, title }): LoadedPage => {
-            return { id, title };
-          })
+          pages: loaded(section.pages)
         };
       })
     };
@@ -100,14 +110,11 @@ describe("scriptDocs", () => {
     assert.deepEqual(outline(books), [
       {
         label: "Alpha",
+        pages: [
+          { id: "alpha/README.md", title: "Introduction" },
+          { id: "alpha/docs/asset.md", title: "Asset" }
+        ],
         sections: [
-          {
-            label: undefined,
-            pages: [
-              { id: "alpha/README.md", title: "Introduction" },
-              { id: "alpha/docs/asset.md", title: "Asset" }
-            ]
-          },
           {
             label: "Guides",
             pages: [
@@ -125,13 +132,14 @@ describe("scriptDocs", () => {
       },
       {
         label: "Absent",
+        pages: [],
         sections: []
       }
     ]);
   });
 
   test("loads a page's Markdown with its images pointing at served files", async() => {
-    const [intro] = books[0].sections[0].pages;
+    const [intro] = books[0].pages;
     const markdown = await intro.load();
     const source = /src="([^"]+)"/.exec(markdown)?.[1] ?? "";
 
@@ -142,7 +150,7 @@ describe("scriptDocs", () => {
   });
 
   test("keeps an image reference whose file does not exist", async() => {
-    const guide = books[0].sections[1].pages[0];
+    const guide = books[0].sections[0].pages[0];
 
     assert.equal(await guide.load(), kFiles["alpha/docs/guides/hello-world.md"]);
   });
