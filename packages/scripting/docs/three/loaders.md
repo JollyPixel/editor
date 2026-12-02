@@ -34,10 +34,9 @@ through the import map of the page.
 
 The page must map each import a script may make:
 
-- `three`, `three/webgpu`, `three/tsl`, `@jolly-pixel/ecs` and
-  `@jolly-pixel/backend.three` to modules
-  that re-export the game's own copy, so a script extends the same
-  `Behavior` class the game runs;
+- each module [`SCRIPT_IMPORTS`](../ScriptImportPolicy.md) allows to a module
+  that re-exports the game's own copy, so a script extends the same `Behavior`
+  class the game runs and finds the same `RigidBody`;
 - each script, under every form a `./` or `../` import may name it, to the
   URL the URL modifier gives its path. For `player.ts`, the forms are
   `player`, `player.ts` and `player.js`. A script whose path is the exact

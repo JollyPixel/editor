@@ -64,6 +64,7 @@
     "@jolly-pixel/backend.three": "workspace:*",
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
+    "@jolly-pixel/physics": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@swc/wasm-typescript-esm": "1.16.22",
     "es-module-lexer": "3.0.4",

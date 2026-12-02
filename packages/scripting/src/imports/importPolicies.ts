@@ -5,7 +5,13 @@ import { ScriptImportPolicy } from "./ScriptImportPolicy.ts";
 const kThreeModules = ["three", "three/webgpu", "three/tsl"];
 
 export const SCRIPT_IMPORTS = new ScriptImportPolicy({
-  modules: ["@jolly-pixel/ecs", "@jolly-pixel/backend.three", ...kThreeModules],
+  modules: [
+    "@jolly-pixel/ecs",
+    "@jolly-pixel/backend.three",
+    "@jolly-pixel/physics",
+    "@jolly-pixel/physics/ecs",
+    ...kThreeModules
+  ],
   relative: true
 });
 

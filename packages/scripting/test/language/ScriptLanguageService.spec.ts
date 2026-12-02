@@ -10,6 +10,8 @@ import { ScriptLanguageService } from "#src/language/ScriptLanguageService.ts";
 
 // CONSTANTS
 const kScript = `import { Behavior, SceneProperty } from "@jolly-pixel/ecs";
+import type { ColliderShape } from "@jolly-pixel/physics";
+import { RigidBody } from "@jolly-pixel/physics/ecs";
 import { Vector3 } from "three";
 import { color } from "three/tsl";
 import { Enemy } from "./Enemy.ts";
@@ -21,9 +23,11 @@ export class Player extends Behavior {
   target = new Vector3();
   tint = color(1, 0, 0);
   enemy?: Enemy;
+  shape?: ColliderShape;
 
   update() {
     this.actor.node.object3D.visible = true;
+    this.actor.findComponent(RigidBody)?.body.applyImpulse({ x: 0, y: 1, z: 0 });
   }
 }
 `;
@@ -32,7 +36,7 @@ describe("ScriptLanguageService", () => {
   const service = new ScriptLanguageService(files, "scripts/Player.ts");
   after(() => service.dispose());
 
-  test("checks a behavior against the ecs, three.js backend and three types, ignoring other scripts", () => {
+  test("checks a behavior against every module a script imports, ignoring other scripts", () => {
     assert.deepEqual(service.diagnostics(kScript), []);
   });
 
