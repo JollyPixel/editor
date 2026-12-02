@@ -15,9 +15,27 @@ import {
   createDefaultHighlightOverlayRegistry
 } from "#src/mesh-highlight/overlays/builtinHighlightOverlayFactories.ts";
 import { createBoxMesh } from "../helpers.ts";
+import {
+  createLinePositions,
+  createPulledMesh,
+  outlineBounds
+} from "./helpers.ts";
 
 // CONSTANTS
 const kCamera = new THREE.Vector3(10, 10, 10);
+
+function createLineMesh(
+  y: number
+): THREE.Mesh {
+  const geometry = new THREE.BufferGeometry().setAttribute(
+    "position",
+    createLinePositions()
+  );
+  const mesh = new THREE.Mesh(geometry);
+  mesh.position.y = y;
+
+  return mesh;
+}
 
 function createMesh(): THREE.Mesh {
   return new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 8));
@@ -49,10 +67,9 @@ function findSilhouette(
 function outlineWidth(
   silhouette: HighlightSilhouette
 ): number {
-  silhouette.geometry.computeBoundingBox();
-  const bounds = silhouette.geometry.boundingBox as THREE.Box3;
+  const { min, max } = outlineBounds(silhouette);
 
-  return bounds.max.x - bounds.min.x;
+  return max.x - min.x;
 }
 
 describe("HighlightGroupSilhouette", () => {
@@ -138,6 +155,29 @@ describe("HighlightGroupSilhouette", () => {
 
     assert.strictEqual(findSilhouette(group), undefined);
     assert.ok(planes.every((plane) => findSilhouette(plane)));
+  });
+
+  test("encloses the bounds of meshes that draw their faces as instances", () => {
+    const group = new THREE.Group();
+    group.add(createPulledMesh(0), createPulledMesh(3));
+
+    const overlay = new HighlightGroupSilhouette({ target: group });
+    overlay.update(kCamera);
+
+    const width = outlineWidth(findSilhouette(group)!);
+    assert.ok(width >= 4 && width < 4.5);
+  });
+
+  test("outlines each mesh of a group whose vertices all lie on lines", () => {
+    const group = new THREE.Group();
+    const lines = [0, 2].map(createLineMesh);
+    group.add(...lines);
+
+    const overlay = new HighlightGroupSilhouette({ target: group });
+    overlay.update(kCamera);
+
+    assert.strictEqual(findSilhouette(group), undefined);
+    assert.ok(lines.every((line) => findSilhouette(line)));
   });
 
   test("leaves out the meshes of other highlight overlays on the same target", () => {
