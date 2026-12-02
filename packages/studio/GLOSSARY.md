@@ -69,12 +69,11 @@ create it when the project has none.
 ### Docs tab
 
 The `<studio-docs>` page: the README and `docs/` pages of the packages a
-script imports, `@jolly-pixel/ecs` and `@jolly-pixel/backend.three`, built
-into the studio. Each package is a book: the menu shows one book at a time,
-and its filter searches page titles across every book. A link to another of
-these pages opens it in the tab; a link to any other page does nothing. The
-last page read is kept per browser. The `docs open` console command opens it
-on a page.
+script imports, built into the studio. Each package is a book: the menu shows
+one book at a time, and its filter searches page titles across every book. A
+link to another of these pages opens it in the tab; a link to any other page
+does nothing. The last page read is kept per browser. The `docs open` console
+command opens it on a page.
 
 ### Asset browser
 

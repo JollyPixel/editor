@@ -17,7 +17,7 @@ const completions = service.completions(text, offset);
 type-checks against, keyed by their path in a virtual file system: the
 TypeScript `es2023` and `dom` libraries, and the types of every module
 [`SCRIPT_IMPORTS`](./ScriptImportPolicy.md) and `SHADER_IMPORTS` allow. The
-build collects them, about 4.5 MB of text.
+build collects them, about 4.8 MB of text.
 
 ## Constructor
 

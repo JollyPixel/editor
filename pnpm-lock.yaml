@@ -1978,6 +1978,9 @@ importers:
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
+      '@jolly-pixel/physics':
+        specifier: workspace:*
+        version: link:../physics
       '@jolly-pixel/utils':
         specifier: workspace:*
         version: link:../utils
