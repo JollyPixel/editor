@@ -12,8 +12,9 @@
   "scripts": {
     "build": "node scripts/icons.ts && vite build",
     "build:studio": "pnpm --filter @jolly-pixel/studio run build:deps && pnpm --filter @jolly-pixel/studio run build:hosted",
+    "build:golem": "pnpm --filter @jolly-pixel/golem run build",
     "dev": "pnpm run build && electron .",
-    "package": "pnpm run build:studio && pnpm run build && node scripts/package.ts",
+    "package": "pnpm run build:studio && pnpm run build:golem && pnpm run build && node scripts/package.ts",
     "test-only": "node --test \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "test:e2e": "playwright test",
@@ -50,6 +51,7 @@
     "@jolly-pixel/editor.texture": "workspace:*",
     "@jolly-pixel/editor.voxel-map": "workspace:*",
     "@jolly-pixel/editor.voxel-model": "workspace:*",
+    "@jolly-pixel/golem": "workspace:*",
     "@jolly-pixel/pixel-draw.renderer": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/server": "workspace:*",

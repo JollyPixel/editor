@@ -24,6 +24,7 @@ import {
   agentBridgeLine,
   agentSetupLine
 } from "../../golem/AgentSetupLine.ts";
+import { launcherCommandLine } from "../../golem/InstalledGolem.ts";
 import type { StudioAgentTokens } from "../../golem/StudioAgentTokens.ts";
 import { RemoteStateController } from "../RemoteStateController.ts";
 import { listRowStyles } from "../listRowStyles.ts";
@@ -225,6 +226,7 @@ export class AgentTokensPane extends LitElement {
     }
 
     const name = this._name.trim();
+    const launcher = await launcherCommandLine();
     const created = await tokens.create(name === "" ? undefined : name);
     if (created === null) {
       return;
@@ -232,6 +234,7 @@ export class AgentTokensPane extends LitElement {
     this._name = "";
     this._copied = null;
     const lineOptions = {
+      launcher,
       studioUrl: new URL(".", document.baseURI).href,
       token: created.value
     };

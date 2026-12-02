@@ -10,6 +10,8 @@ Build the package (`pnpm --filter @jolly-pixel/golem run build`), create a token
 node <checkout>/packages/golem/dist/bin/jolly-golem.js bridge --url <studio url> --token <token> --agent claude
 ```
 
+The desktop app's line runs its own launcher instead, but the agents below still need Node.js for `npx`.
+
 - `--agent claude` (the default) runs `npx -y @agentclientprotocol/claude-agent-acp@0.100.0`, which uses your Claude Code login.
 - `--agent codex` runs `npx -y @agentclientprotocol/codex-acp@2.5.0`.
 - Any other value is a command line that speaks ACP on stdio, run through the shell.
@@ -62,7 +64,7 @@ await bridge.closed;
 Joins the chat, starts the agent session and returns once the bridge listens to its owner. Takes the [`Golem.connect` options](./Golem.md#options) and:
 
 - `agent`: the ACP agent as a `Stream` from `@agentclientprotocol/sdk`, such as `ndJsonStream` over a process's stdio.
-- `mcp`: `{ command, args }` starting the golem MCP server. The bridge names it `jollypixel` and sets `JOLLY_STUDIO_URL` and `JOLLY_GOLEM_TOKEN` in its environment.
+- `mcp`: `{ command, args, env? }` starting the golem MCP server. The bridge names it `jollypixel` and sets `env`, `JOLLY_STUDIO_URL` and `JOLLY_GOLEM_TOKEN` in its environment.
 - `cwd`: the session's working directory, by default `process.cwd()`.
 
 Rejects with `GolemTokenRefusedError` for an unknown or revoked token, `AgentChatRefusedError` when the token's role may not join the chat, `NotAnAgentTokenError` when the connection's profile is not an agent's, `StudioUnreachableError` when the chat does not answer within `timeoutMs`, and with the agent's error when `initialize` or `session/new` fails.

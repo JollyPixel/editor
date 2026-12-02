@@ -92,6 +92,10 @@ describe("GolemBridge", { timeout: kTimeoutMs }, () => {
         ...BRIDGED_MCP,
         env: [
           {
+            name: "RUNTIME_SWITCH",
+            value: "1"
+          },
+          {
             name: "JOLLY_STUDIO_URL",
             value: new URL(backend.url).href
           },

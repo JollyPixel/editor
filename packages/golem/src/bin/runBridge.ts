@@ -3,13 +3,16 @@ import { once } from "node:events";
 
 // Import Internal Dependencies
 import { AgentProcess } from "../bridge/AgentProcess.ts";
-import { GolemBridge } from "../bridge/GolemBridge.ts";
+import {
+  GolemBridge,
+  type BridgedMcpCommand
+} from "../bridge/GolemBridge.ts";
 import type { GolemConnectOptions } from "../peer/GolemConnectOptions.ts";
 
 export interface RunBridgeOptions extends GolemConnectOptions {
   agent: string;
   cwd: string;
-  script: string;
+  launcher: BridgedMcpCommand;
 }
 
 export async function runBridge(
@@ -22,8 +25,8 @@ export async function runBridge(
     agent: agent.stream,
     cwd: options.cwd,
     mcp: {
-      command: process.execPath,
-      args: [options.script, "mcp", "--chat", "bridged"]
+      ...options.launcher,
+      args: [...options.launcher.args, "mcp", "--chat", "bridged"]
     }
   });
   console.error(

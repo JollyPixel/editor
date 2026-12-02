@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import path from "node:path";
 import { parseArgs } from "node:util";
 
 // Import Third-party Dependencies
@@ -10,12 +11,13 @@ import {
   GOLEM_CHAT_MODES,
   GolemMcpServer
 } from "../mcp/GolemMcpServer.ts";
+import { golemLauncher } from "./golemLauncher.ts";
 import { runBridge } from "./runBridge.ts";
 
 // CONSTANTS
 const kUsage = [
   "Usage: jolly-golem <command> [--url <studio url>] [--token <agent token>]",
-  "                   [--project <folder>]",
+  "                   [--project <folder>] [--scripts <folder>]",
   "",
   "Commands:",
   "  mcp [--chat <mode>]             run the MCP server on stdio",
@@ -26,6 +28,8 @@ const kUsage = [
   "--url defaults to JOLLY_STUDIO_URL, --token to JOLLY_GOLEM_TOKEN.",
   "--project, where the project's kind packages resolve from, defaults to",
   "JOLLY_PROJECT, then the current folder.",
+  "--scripts, the folder script_run runs scripts from, defaults to the",
+  "package's local/ folder.",
   "--agent is claude (default), codex, or a command that speaks ACP on stdio.",
   "--chat is standalone (default), channel, which also pushes the owner's",
   "chat messages to Claude Code as channel events, or bridged, for the bridge."
@@ -42,6 +46,9 @@ const { positionals, values } = parseArgs({
       type: "string"
     },
     project: {
+      type: "string"
+    },
+    scripts: {
       type: "string"
     },
     chat: {
@@ -61,10 +68,14 @@ const { positionals, values } = parseArgs({
   }
 });
 const [command] = positionals;
+const folders = {
+  projectRoot: resolved(values.project),
+  scriptsDir: resolved(values.scripts)
+};
 const options = {
   url: values.url,
   token: values.token,
-  projectRoot: values.project
+  projectRoot: folders.projectRoot
 };
 
 if (values.help || !kCommands.has(command)) {
@@ -80,7 +91,8 @@ else {
       }
       const server = new GolemMcpServer({
         ...options,
-        chat
+        chat,
+        scriptsDir: folders.scriptsDir
       });
       await server.connect(new StdioServerTransport());
     }
@@ -89,7 +101,7 @@ else {
         ...options,
         agent: values.agent ?? "claude",
         cwd: values.cwd ?? process.cwd(),
-        script: import.meta.filename
+        launcher: golemLauncher(import.meta.filename, folders, process.env)
       });
     }
     else {
@@ -101,4 +113,10 @@ else {
     console.error(String(error));
     process.exitCode = 1;
   }
+}
+
+function resolved(
+  folder: string | undefined
+): string | undefined {
+  return folder === undefined ? undefined : path.resolve(folder);
 }

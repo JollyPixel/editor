@@ -27,6 +27,8 @@
   opens a second app window instead of running a script.
 - Electron takes `app.getPath("userData")` from `--user-data-dir`, which
   `ElectronSession` sets to a fresh folder per launch.
+- The golem launcher in `userData` is rewritten at every start: on Windows
+  the app's path names its version, which an update changes.
 - The local server's port is remembered on purpose: IndexedDB, the offline
   Play worker and `localStorage` are scoped to the origin, port included.
 - `ipcRenderer.invoke` rejects with `Error invoking remote method '<channel>':`
