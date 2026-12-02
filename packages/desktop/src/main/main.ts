@@ -8,10 +8,12 @@ import {
   ipcMain,
   Menu
 } from "electron";
+import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { AppLifecycle } from "./AppLifecycle.ts";
 import { AppPages } from "./AppPages.ts";
+import { GolemLauncher } from "./golem/GolemLauncher.ts";
 import { folderPicker } from "./local/folderPicker.ts";
 import { forkServer } from "./local/fork.ts";
 import {
@@ -46,6 +48,15 @@ const kUserData = app.getPath("userData");
 const kProjectsFolder = path.join(app.getPath("documents"), "JollyPixel");
 
 const logs = new LogBuffer();
+const golemLauncher = new GolemLauncher({
+  folder: path.join(kUserData, "golem"),
+  runtime: process.execPath,
+  modules: path.join(kServerRoot, "node_modules")
+});
+const golemInstalled = golemLauncher.install();
+golemInstalled.catch((error) => {
+  logs.note(`The golem launcher could not be installed. ${errorMessage(error)}`);
+});
 const localServer = new LocalServer({
   spawn: () => forkServer(kServerEntry, {
     state: path.join(kUserData, "server"),
@@ -120,6 +131,9 @@ pages.serve("remotes", new RemotesDesk({
   forgetSession: forgetRemote
 }));
 pages.serveStudio("preferences", preferences);
+pages.serveStudio("golem", {
+  commandLine: () => golemInstalled.then(() => golemLauncher.commandLine())
+});
 pages.serveAnyPage("frame", (sender) => frameMenu.pageDesk(sender));
 
 void Promise.all([

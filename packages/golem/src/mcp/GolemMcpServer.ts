@@ -83,6 +83,11 @@ export interface GolemMcpServerOptions extends GolemConnectOptions {
    * @default "standalone"
    */
   chat?: GolemChatMode;
+  /**
+   * The folder `script_run` runs scripts from.
+   * @default the package's `local/` folder
+   */
+  scriptsDir?: string;
 }
 
 export class GolemMcpServer {
@@ -124,8 +129,7 @@ export class GolemMcpServer {
     chat.registerTools(this.mcp, this.#session);
     registerScriptTools(this.mcp, new ScriptRunner({
       target,
-      scriptsDir: path.join(PACKAGE_ROOT, "local"),
-      cwd: PACKAGE_ROOT
+      scriptsDir: options.scriptsDir ?? path.join(PACKAGE_ROOT, "local")
     }));
     registerResources(this.mcp, this.#session);
   }

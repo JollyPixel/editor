@@ -28,6 +28,10 @@ import { NotAnAgentTokenError } from "./errors/NotAnAgentTokenError.ts";
 export interface BridgedMcpCommand {
   command: string;
   args: string[];
+  /**
+   * Variables the server needs besides the studio URL and the token.
+   */
+  env?: Readonly<Record<string, string>>;
 }
 
 export interface GolemBridgeOptions extends GolemConnectOptions {
@@ -207,6 +211,12 @@ function golemMcpServer(
     command: mcp.command,
     args: mcp.args,
     env: [
+      ...Object.entries(mcp.env ?? {}).map(([name, value]) => {
+        return {
+          name,
+          value
+        };
+      }),
       {
         name: "JOLLY_STUDIO_URL",
         value: target.url.href

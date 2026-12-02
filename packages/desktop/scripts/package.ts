@@ -12,10 +12,14 @@ import {
   ProjectManifest
 } from "@jolly-pixel/server";
 
+// Import Internal Dependencies
+import { GOLEM_ENTRY } from "../src/main/golem/GolemLauncher.ts";
+
 // CONSTANTS
 const kRoot = path.join(import.meta.dirname, "..");
 const kServer = path.join("out", "resources", "server");
-const kStudio = path.join(kRoot, kServer, "node_modules", "@jolly-pixel", "studio");
+const kModules = path.join(kRoot, kServer, "node_modules");
+const kStudio = path.join(kModules, "@jolly-pixel", "studio");
 
 const { values } = parseArgs({
   options: {
@@ -29,6 +33,7 @@ await fs.rm(path.join(kRoot, kServer), {
 });
 run(`pnpm deploy --filter @jolly-pixel/desktop --prod --node-linker hoisted ${kServer}`);
 await requireShellPackages();
+await requireGolem();
 
 if (values.make) {
   await api.make({
@@ -82,5 +87,17 @@ function resolves(
   }
   catch {
     return false;
+  }
+}
+
+async function requireGolem(): Promise<void> {
+  try {
+    await fs.access(path.join(kModules, GOLEM_ENTRY));
+  }
+  catch (error) {
+    throw new Error(
+      "The deployed server has no golem launcher: build @jolly-pixel/golem first.",
+      { cause: error }
+    );
   }
 }

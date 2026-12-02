@@ -67,6 +67,9 @@ export class WorkspaceDocs {
   * #scan(): IterableIterator<[string, string]> {
     for (const folder of kWorkspaceFolders) {
       const parent = path.join(this.#root, folder);
+      if (!fs.existsSync(parent)) {
+        continue;
+      }
       for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
         const dir = path.join(parent, entry.name);
         const docsDir = path.join(dir, "docs");

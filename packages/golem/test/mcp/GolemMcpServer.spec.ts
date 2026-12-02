@@ -11,6 +11,7 @@ import path from "node:path";
 import { sceneDocumentKind } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
+import type { ScriptRun } from "#src/mcp/ScriptRunner.ts";
 import type { StudioStatus } from "#src/peer/Golem.ts";
 import { AssetPeer } from "../helpers/AssetPeer.ts";
 import { McpAgent } from "../helpers/McpAgent.ts";
@@ -18,6 +19,7 @@ import {
   actorNamed,
   createForest
 } from "../helpers/mcpScene.ts";
+import { tempDir } from "../helpers/tempDir.ts";
 import {
   createAgentToken,
   registered,
@@ -213,6 +215,23 @@ describe("GolemMcpServer", { timeout: kTimeoutMs }, () => {
     const error = await agent.error("studio_status");
 
     assert.match(error, /studio at http:\/\/127\.0\.0\.1:9\/ is not reachable/);
+  });
+
+  test("runs scripts from the folder it is given", async(t) => {
+    const scriptsDir = await tempDir(t, "golem-mcp-scripts-");
+    fs.writeFileSync(path.join(scriptsDir, "hello.mjs"), "console.log(\"hello\");");
+    await using agent = await McpAgent.connect({
+      url: kNoStudio,
+      token: "any",
+      scriptsDir
+    });
+
+    const run = await agent.call<ScriptRun>("script_run", {
+      script: "hello.mjs"
+    });
+
+    assert.equal(run.exitCode, 0);
+    assert.equal(run.stdout, "hello\n");
   });
 
   test("serves package docs without a studio, but no file outside docs/", async() => {

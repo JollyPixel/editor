@@ -47,8 +47,7 @@ describe("ScriptRunner", { timeout: 10_000 }, () => {
         timeoutMs: 1_000,
         projectRoot: root
       },
-      scriptsDir,
-      cwd: root
+      scriptsDir
     });
   });
 
@@ -61,7 +60,7 @@ describe("ScriptRunner", { timeout: 10_000 }, () => {
     await fs.rmdir(root);
   });
 
-  test("runs a script with the golem's studio and token, and answers its exit code and output", async() => {
+  test("runs a script in its folder with the golem's studio and token, and reports how it ran", async() => {
     const run = await runner.run("env.mjs", { args: ["--size", "32"] });
 
     assert.equal(run.exitCode, 3);
@@ -69,7 +68,7 @@ describe("ScriptRunner", { timeout: 10_000 }, () => {
     assert.deepEqual(JSON.parse(run.stdout), {
       url: "http://localhost:5173/",
       token: "agent-token",
-      cwd: root,
+      cwd: scriptsDir,
       args: ["--size", "32"]
     });
   });

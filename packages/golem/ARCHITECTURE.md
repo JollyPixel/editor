@@ -66,7 +66,7 @@ flowchart TB
   Agent["AI agent"] --> Tools["catalog, asset, presence, chat tools"]
   Agent --> Run["script_run"]
   Tools --> Session["GolemSession: one Golem"]
-  Run -->|"node with the token"| Child["script under local/"]
+  Run -->|"node with the token"| Child["script in the scripts folder"]
 ```
 
 - A new kind adds no tool: `asset_open` lists its intents and guide, and `asset_intent` runs one.

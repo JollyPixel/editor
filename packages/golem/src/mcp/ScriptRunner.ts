@@ -16,10 +16,6 @@ export interface ScriptRunnerOptions {
    * The folder scripts must live in.
    */
   scriptsDir: string;
-  /**
-   * The script's working directory, where `@jolly-pixel/golem` resolves.
-   */
-  cwd: string;
 }
 
 export interface ScriptRunOptions {
@@ -44,14 +40,12 @@ export class ScriptRunner {
   readonly scriptsDir: string;
 
   #target: GolemTarget;
-  #cwd: string;
 
   constructor(
     options: ScriptRunnerOptions
   ) {
     this.scriptsDir = path.resolve(options.scriptsDir);
     this.#target = options.target;
-    this.#cwd = options.cwd;
   }
 
   async run(
@@ -71,7 +65,7 @@ export class ScriptRunner {
     await fs.access(file);
 
     const child = spawn(process.execPath, [file, ...args], {
-      cwd: this.#cwd,
+      cwd: this.scriptsDir,
       env: {
         ...process.env,
         JOLLY_STUDIO_URL: this.#target.url.href,

@@ -22,7 +22,10 @@ import {
 // CONSTANTS
 export const BRIDGED_MCP = {
   command: "node",
-  args: ["jolly-golem.js", "mcp", "--chat", "bridged"]
+  args: ["jolly-golem.js", "mcp", "--chat", "bridged"],
+  env: {
+    RUNTIME_SWITCH: "1"
+  }
 };
 
 export interface PendingPermission {

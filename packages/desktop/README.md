@@ -15,6 +15,11 @@ project list under `server/`, the saved remotes (`servers.json`), the
 preferences, the local server's port and the last editor window's bounds.
 New projects go to `Documents/JollyPixel`.
 
+Each start also writes a `jolly-golem` launcher to `userData/golem/`, which
+runs the bundled `@jolly-pixel/golem` in the app's own Node.js. The Agents
+page prints it in the lines that connect an AI agent, and `script_run` runs
+scripts from `userData/golem/scripts/`.
+
 ## 💃 Getting Started
 
 This workspace-private package is never published.
@@ -26,7 +31,8 @@ $ pnpm --filter @jolly-pixel/desktop run dev
 
 The server serves the studio's `dist/`, so run `build:studio` once, then again
 after a change to the studio or to an editor or asset package. `dev` builds
-the app and starts Electron.
+the app and starts Electron. The golem launcher runs golem's `dist/`: run
+`build:golem` before connecting an agent.
 
 ```bash
 $ pnpm --filter @jolly-pixel/desktop run package

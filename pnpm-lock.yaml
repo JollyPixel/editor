@@ -941,6 +941,9 @@ importers:
       '@jolly-pixel/editor.voxel-model':
         specifier: workspace:*
         version: link:../editors/voxel-model
+      '@jolly-pixel/golem':
+        specifier: workspace:*
+        version: link:../golem
       '@jolly-pixel/pixel-draw.renderer':
         specifier: workspace:*
         version: link:../pixel-draw-renderer

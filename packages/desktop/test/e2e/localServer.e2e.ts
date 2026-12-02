@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import { spawnSync } from "node:child_process";
+
 // Import Third-party Dependencies
 import {
   expect,
@@ -7,16 +10,17 @@ import {
   ElectronSession,
   treeRow
 } from "@jolly-pixel/e2e";
+import {
+  INSTALLED_GOLEM_KEY,
+  type InstalledGolem
+} from "@jolly-pixel/studio/src/golem/InstalledGolem.ts";
 
 // Import Internal Dependencies
 import {
+  openLocalStudio,
   packagedApp,
   seedProject
 } from "./packagedApp.ts";
-
-// CONSTANTS
-const kServerStartMs = 30_000;
-const kPassword = "correct horse battery staple";
 
 test("the packaged app creates the owner and opens a listed project signed in", async() => {
   await using session = await ElectronSession.launch({
@@ -25,23 +29,30 @@ test("the packaged app creates the owner and opens a listed project signed in", 
       "hello.ts": "export const hello = 1;\n"
     })
   });
-  const connections = await session.window((page) => page.url().startsWith("file:"));
-  const localServer = connections.getByRole("region", { name: "Local server" });
+  const studio = await openLocalStudio(session);
 
-  await localServer.getByRole("button", { name: "Start" }).click();
-  await expect(localServer.getByRole("status")).toHaveText("Running", { timeout: kServerStartMs });
-  const ownerForm = connections.getByRole("form", { name: "Create the owner" });
-  await ownerForm.getByLabel("Username").fill("owner");
-  await ownerForm.getByLabel("Password", { exact: true }).fill(kPassword);
-  await ownerForm.getByLabel("Confirm password").fill(kPassword);
-  await ownerForm.getByRole("button", { name: "Create owner" }).click();
-  await expect(ownerForm).toBeHidden();
-  await localServer.getByRole("button", { name: "Open" }).click();
-
-  const studio = await session.window((page) => page.url().startsWith("http://127.0.0.1:"));
   await expect(studio).toHaveTitle("JollyPixel Projects");
   await studio.goto(new URL("/p/castle/", studio.url()).href);
 
   await expect(treeRow(studio, "hello.ts")).toBeVisible();
   await expect(studio.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the desktop gives the studio a launcher that runs the bundled golem", async() => {
+  await using session = await ElectronSession.launch({
+    executablePath: packagedApp()
+  });
+  const studio = await openLocalStudio(session);
+
+  const commandLine = await studio.evaluate(
+    (key) => (Reflect.get(window, key) as InstalledGolem).commandLine(),
+    INSTALLED_GOLEM_KEY
+  );
+  const { status, stderr } = spawnSync(`${commandLine} --help`, {
+    shell: true,
+    encoding: "utf8"
+  });
+
+  expect(status, stderr).toBe(0);
+  expect(stderr).toContain("Usage: jolly-golem <command>");
 });

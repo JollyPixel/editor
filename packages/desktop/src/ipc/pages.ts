@@ -45,6 +45,9 @@ export const STUDIO_CALLS = {
   preferences: {
     read: [],
     write: ["id", "overrides"]
+  },
+  golem: {
+    commandLine: []
   }
 } as const satisfies CallTable<StudioCalls>;
 export const ANY_PAGE_CALLS = {
@@ -124,6 +127,9 @@ export interface StudioCalls {
   preferences: {
     read(): MirroredPreferences;
     write(scope: string, overrides: PreferenceOverrides): void;
+  };
+  golem: {
+    commandLine(): string;
   };
 }
 
