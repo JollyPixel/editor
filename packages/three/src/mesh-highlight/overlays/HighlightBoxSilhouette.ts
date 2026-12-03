@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type * as THREE from "three";
+import * as THREE from "three";
 
 // Import Internal Dependencies
+import { geometryBounds } from "./geometryBounds.ts";
 import {
   HighlightSilhouette,
   type HighlightSilhouetteOptions,
@@ -10,9 +11,11 @@ import {
 } from "./HighlightSilhouette.ts";
 import {
   buildSilhouetteGeometry,
-  computeVisibleFaces,
-  measureHalfExtents
+  computeVisibleFaces
 } from "./silhouetteGeometry.ts";
+
+// CONSTANTS
+const kCameraFromCenter = new THREE.Vector3();
 
 export type HighlightBoxSilhouetteOptions = HighlightSilhouetteOptions;
 
@@ -28,12 +31,22 @@ export class BoxSilhouetteShape implements SilhouetteShape {
   viewFrom(
     localCameraPosition: THREE.Vector3
   ): SilhouetteView {
-    const halfExtents = measureHalfExtents(this.#target);
-    const faces = computeVisibleFaces(localCameraPosition, halfExtents);
+    const bounds = geometryBounds(this.#target.geometry);
+    const halfExtents = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const faces = computeVisibleFaces(
+      kCameraFromCenter.subVectors(localCameraPosition, center),
+      halfExtents
+    );
 
     return {
-      key: JSON.stringify([halfExtents.toArray(), faces]),
-      build: (rings) => buildSilhouetteGeometry({ ...rings, halfExtents, faces })
+      key: JSON.stringify([halfExtents.toArray(), center.toArray(), faces]),
+      build: (rings) => {
+        const built = buildSilhouetteGeometry({ ...rings, halfExtents, faces });
+        built.geometry.translate(center.x, center.y, center.z);
+
+        return built;
+      }
     };
   }
 }

@@ -58,11 +58,13 @@ properties. Call `dispose()` when finished.
 
 `HighlightBoxSilhouette` and `HighlightMeshSilhouette` draw thick bars around
 the outline of a mesh as seen from the camera: a thin dark inner bar against
-the surface, then the colored bar. `HighlightBoxSilhouette` fits a
-`BoxGeometry`, with square joints at its corners. `HighlightMeshSilhouette`
-fits any mesh: it draws the box bars while its target holds a `BoxGeometry`,
-and otherwise outlines the edges between a face turned to the camera and one
-turned away, and every border edge of an open mesh such as a plane.
+the surface, then the colored bar. `HighlightBoxSilhouette` fits the bounding
+box of its target's geometry, wherever it sits, with square joints at its
+corners. `HighlightMeshSilhouette` fits any mesh: it draws the box bars while
+its target holds a `BoxGeometry` or an `InstancedBufferGeometry`, whose
+positions describe one instance rather than the drawn shape, and otherwise
+outlines the edges between a face turned to the camera and one turned away,
+and every border edge of an open mesh such as a plane.
 
 ```ts
 const silhouette = new HighlightMeshSilhouette({
@@ -100,8 +102,10 @@ techniques. `"boxSilhouette"` only accepts a `BoxGeometry` mesh.
 target included. An `InstancedMesh` and the objects of other highlight overlays
 are skipped. A single mesh gets its own `HighlightMeshSilhouette`. Several
 meshes share one outline of their convex hull, attached to the target, so
-crossing or touching parts draw no inner lines. Meshes that all lie in one
-plane enclose no hull and keep one outline each.
+crossing or touching parts draw no inner lines. A mesh on an
+`InstancedBufferGeometry` adds the corners of its bounding box to the hull,
+because its positions describe one instance, not the drawn shape. Meshes that
+all lie in one plane or on one line enclose no hull and keep one outline each.
 
 ```ts
 const silhouette = new HighlightGroupSilhouette({

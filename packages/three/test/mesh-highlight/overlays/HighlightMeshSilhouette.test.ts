@@ -15,7 +15,11 @@ import {
   createDefaultHighlightOverlayRegistry
 } from "#src/mesh-highlight/overlays/builtinHighlightOverlayFactories.ts";
 import { createBoxMesh } from "../helpers.ts";
-import { findBackPass } from "./helpers.ts";
+import {
+  createPulledMesh,
+  findBackPass,
+  outlineBounds
+} from "./helpers.ts";
 
 // CONSTANTS
 const kVerticesPerContourEdge = 4 * 6;
@@ -55,13 +59,27 @@ describe("HighlightMeshSilhouette", () => {
 
     for (const y of [100, -100]) {
       overlay.update(new THREE.Vector3(1, y, 1));
-      overlay.geometry.computeBoundingBox();
-      const bounds = overlay.geometry.boundingBox as THREE.Box3;
+      const bounds = outlineBounds(overlay);
 
       assert.strictEqual(countVertices(overlay), 2 * 4 * kVerticesPerContourEdge);
       assert.ok(bounds.max.x >= 0.5 + 0.07 - 1e-6);
       assert.ok(bounds.min.z <= -0.5 - 0.07 + 1e-6);
     }
+  });
+
+  test("outlines the off-center bounds of a mesh that draws its faces as instances", () => {
+    const overlay = new HighlightMeshSilhouette({
+      target: createPulledMesh(2),
+      innerThickness: 0
+    });
+
+    overlay.update(new THREE.Vector3(100, 100, 100));
+    const { min, max } = outlineBounds(overlay);
+
+    assert.ok(min.x <= 2 && min.x > 1.9);
+    assert.ok(max.x >= 3 && max.x < 3.1);
+    assert.ok(min.y <= 0 && min.y > -0.1);
+    assert.ok(max.y >= 1 && max.y < 1.1);
   });
 
   test("keeps its geometry while the contour stays the same and rebuilds it once it changes", () => {

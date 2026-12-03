@@ -4,7 +4,47 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import type { HighlightSilhouette } from "#src/index.ts";
 
+// CONSTANTS
+const kLinePositions = [0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0];
+
 export type SilhouettePass = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+
+class PulledGeometry extends THREE.InstancedBufferGeometry {
+  #bounds: THREE.Box3;
+
+  constructor(
+    bounds: THREE.Box3
+  ) {
+    super();
+    this.#bounds = bounds;
+    this.setAttribute("position", createLinePositions());
+  }
+
+  override computeBoundingBox(): void {
+    this.boundingBox = this.#bounds.clone();
+  }
+}
+
+export function createLinePositions(): THREE.Float32BufferAttribute {
+  return new THREE.Float32BufferAttribute(kLinePositions, 3);
+}
+
+export function createPulledMesh(
+  minX: number
+): THREE.Mesh {
+  return new THREE.Mesh(new PulledGeometry(new THREE.Box3(
+    new THREE.Vector3(minX, 0, 0),
+    new THREE.Vector3(minX + 1, 1, 1)
+  )));
+}
+
+export function outlineBounds(
+  overlay: HighlightSilhouette
+): THREE.Box3 {
+  overlay.geometry.computeBoundingBox();
+
+  return overlay.geometry.boundingBox!;
+}
 
 export function findBackPass(
   overlay: HighlightSilhouette
