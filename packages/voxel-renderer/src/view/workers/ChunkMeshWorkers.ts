@@ -33,7 +33,7 @@ import {
 } from "../meshing/types.ts";
 
 // CONSTANTS
-const kJobsPerWorker = 2;
+const kJobsPerWorker = 12;
 const kTemplateMask = (1 << PULLED_TEMPLATE_BITS) - 1;
 
 export interface MeshWorkerOptions {

@@ -87,7 +87,9 @@ pnpm run bench:compare
 ```
 
 `--workers N` meshes in N `worker_threads` ticked at 60 fps; `main thread` then
-reports the event loop busy time instead of the flush duration.
+reports the event loop busy time instead of the flush duration. `--ao 0.75`
+meshes with ambient occlusion, as Noise World does; it is off by default, and
+it adds about half to the meshing time.
 
 Use the minimum of three runs when comparing numbers, since single runs can
 drift a lot on a throttled machine.

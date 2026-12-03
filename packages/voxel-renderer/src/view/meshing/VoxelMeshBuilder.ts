@@ -90,6 +90,7 @@ export class VoxelMeshBuilder {
     return window;
   };
   #occluders = new Int8Array(0);
+  #coverage = new Uint8Array(0);
 
   constructor(
     options: VoxelMeshBuilderOptions
@@ -222,6 +223,7 @@ export class VoxelMeshBuilder {
       minWz: worldOriginZ - 1,
       allocateVoxelWindow: this.#allocateVoxelWindow,
       occluders: this.ambientOcclusion ? this.#allocateOccluderWindow(chunkSize) : null,
+      coverage: this.#allocateCoverage(chunkSize),
       visibility: this.#visibility
     });
 
@@ -261,6 +263,21 @@ export class VoxelMeshBuilder {
     }
 
     return this.#occluders;
+  }
+
+  #allocateCoverage(
+    chunkSize: number
+  ): Uint8Array | null {
+    if (chunkSize > kMaxWindowChunkSize) {
+      return null;
+    }
+
+    const span = chunkSize + 2;
+    if (this.#coverage.length !== span * span * span) {
+      this.#coverage = new Uint8Array(span * span * span);
+    }
+
+    return this.#coverage;
   }
 
   #count(

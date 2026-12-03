@@ -23,6 +23,7 @@ import type {
   BlockVariantFace
 } from "../variants/types.ts";
 import { splitBoundaryFace } from "./splitBoundaryFace.ts";
+import { fillShell } from "./fillShell.ts";
 import {
   blendsFace,
   FACE_BLEND_OFFSETS,
@@ -40,6 +41,8 @@ import { isMergedVoxel } from "../../../document/world/storage/mergedVoxel.ts";
 
 // CONSTANTS
 const kOccluderUnknown = -1;
+export const COVERAGE_EMPTY = 0x40;
+const kCoverageUnknown = 0x80;
 
 export interface ChunkNeighbourhoodOptions {
   world: MeshableWorld;
@@ -58,6 +61,12 @@ export interface ChunkNeighbourhoodOptions {
    * discarded.
    */
   occluders?: Int8Array | null;
+  /**
+   * Reusable `(chunkSize + 2)³` scratch holding, for each cell inside the
+   * padded chunk box, the sides its voxel hides from every neighbour. Its
+   * previous content is discarded.
+   */
+  coverage?: Uint8Array | null;
   visibility?: MeshableLayerVisibility;
 }
 
@@ -75,6 +84,11 @@ export class ChunkNeighbourhood {
   #occluderMinX = 0;
   #occluderMinY = 0;
   #occluderMinZ = 0;
+  #coverage: Uint8Array | null = null;
+  #coverageSpan = 0;
+  #coverageMinX = 0;
+  #coverageMinY = 0;
+  #coverageMinZ = 0;
 
   constructor(
     options: ChunkNeighbourhoodOptions
@@ -113,16 +127,94 @@ export class ChunkNeighbourhood {
     this.#variants = variants;
     this.#layerCount = layers.length;
 
+    const aligned = layers.every((cache) => cache.aligned);
     const { occluders = null } = options;
     const span = chunkSize + 4;
     if (occluders !== null && occluders.length >= span * span * span) {
-      occluders.fill(kOccluderUnknown, 0, span * span * span);
+      fillShell(occluders, span, aligned ? 2 : span, {
+        inside: 0,
+        shell: kOccluderUnknown
+      });
       this.#occluders = occluders;
       this.#occluderSpan = span;
       this.#occluderMinX = minWx - 1;
       this.#occluderMinY = minWy - 1;
       this.#occluderMinZ = minWz - 1;
     }
+
+    const { coverage = null } = options;
+    if (aligned && coverage !== null && coverage.length >= (chunkSize + 2) ** 3) {
+      fillShell(coverage, chunkSize + 2, 1, {
+        inside: COVERAGE_EMPTY,
+        shell: kCoverageUnknown
+      });
+      this.#coverage = coverage;
+      this.#coverageSpan = chunkSize + 2;
+      this.#coverageMinX = minWx;
+      this.#coverageMinY = minWy;
+      this.#coverageMinZ = minWz;
+    }
+    if (aligned) {
+      this.#fillCentre();
+    }
+  }
+
+  #fillCentre(): void {
+    const coverage = this.#coverage;
+    const coverageSpan = this.#coverageSpan;
+    const occluders = this.#occluders;
+    const occluderSpan = this.#occluderSpan;
+
+    for (let i = this.#layerCount - 1; i >= 0; i--) {
+      const { layer, centreChunk: chunk } = this.layers[i];
+      if (chunk === null) {
+        continue;
+      }
+
+      const replaces = layer.compositing === "replace";
+      const { shift, mask } = chunk;
+      const shiftZ = shift * 2;
+      const { keys, values, capacity } = chunk.store;
+      for (let slot = 0; slot < capacity; slot++) {
+        const linearIdx = keys[slot];
+        if (linearIdx < 0) {
+          continue;
+        }
+
+        const x = linearIdx & mask;
+        const y = (linearIdx >> shift) & mask;
+        const z = linearIdx >> shiftZ;
+        const packed = values[slot];
+        const merged = isMergedVoxel(packed);
+        const blockId = voxelBlockId(packed);
+        const transform = voxelTransform(packed);
+        if (coverage !== null) {
+          coverage[x + 1 + (coverageSpan * (y + 1 + (coverageSpan * (z + 1))))] = merged ?
+            kCoverageUnknown :
+            this.#variants.resolveCommonOcclusionMask(blockId, transform);
+        }
+        if (occluders !== null) {
+          const index = x + 2 + (occluderSpan * (y + 2 + (occluderSpan * (z + 2))));
+          if (merged) {
+            occluders[index] = kOccluderUnknown;
+          }
+          else if (this.#variants.resolveOcclusionMask(blockId, transform) !== 0) {
+            occluders[index] = 1;
+          }
+          else if (replaces) {
+            occluders[index] = 0;
+          }
+        }
+      }
+    }
+  }
+
+  get coverage(): Uint8Array | null {
+    return this.#coverage;
+  }
+
+  get coverageSpan(): number {
+    return this.#coverageSpan;
   }
 
   get self(): MeshableLayer | null {
@@ -171,8 +263,28 @@ export class ChunkNeighbourhood {
     variant: BlockVariant,
     face: BlockVariantFace
   ): boolean {
-    const layers = this.layers;
+    const coverage = this.#coverage;
+    if (coverage !== null) {
+      const span = this.#coverageSpan;
+      const x = nx - this.#coverageMinX;
+      const y = ny - this.#coverageMinY;
+      const z = nz - this.#coverageMinZ;
+      if ((x | y | z) >= 0 && x < span && y < span && z < span) {
+        const covered = coverage[x + (span * (y + (span * z)))];
+        if (covered === COVERAGE_EMPTY) {
+          return false;
+        }
+        if (
+          covered < COVERAGE_EMPTY &&
+          !variant.keepsCoveredFaces &&
+          (covered & (1 << FACE_OPPOSITE[face.cull])) !== 0
+        ) {
+          return true;
+        }
+      }
+    }
 
+    const layers = this.layers;
     for (let i = 0; i < this.#layerCount; i++) {
       const cache = layers[i];
       const neighbour = cache.packedAt(nx, ny, nz);

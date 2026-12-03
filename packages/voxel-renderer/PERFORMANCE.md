@@ -181,3 +181,37 @@ pipeline 256 times for 415 draws.
 Do this only if coarser meshes leave too little headroom at the target
 resolution. Chunks already draw from indirect records sorted by face
 direction; the compute pass would write those records instead of the CPU.
+
+Steps 1 and 2, one `ChunkBatch` per material drawn from indirect records,
+were built on 2026-12-03 and live on the `voxel-gpu-driven-chunks` branch.
+They cut the CPU per frame from 9.66 to 2.03 ms at 1024 with `view=24`, but
+flight stalls doubled the hitches and a still camera renders slower, with GPU
+work that no timed pass covers. Explain both there before going further.
+
+## Meshing
+
+Measured on 2026-12-03 with the headless `mesh-build` bench on the 1024
+world, 32-voxel chunks, one thread, minimum of runs alternated with the
+previous mesher:
+
+| Build | Before | After |
+|---|---:|---:|
+| Ambient occlusion 0.75 | 4.60 s | 3.00 s |
+| Ambient occlusion off | 2.95 s | 2.09 s |
+
+The packed faces are byte-identical. Face culling was 2.1 s of 3.0 s: every
+face asked each layer for its neighbour, decoded it and resolved its
+occlusion. The mesher now fills a byte per cell of the padded chunk box from
+the chunk stores, with the sides that cell hides from any neighbour, and
+culls from it. The same pass fills the ambient occlusion memo, which used to
+resolve each cell on first use. Merged voxels, misaligned layers and the
+cells around the chunk keep the full check. Reading the 8 occlusion samples
+through a step table gained nothing and was dropped.
+
+In the browser the faster mesher alone did not shorten a rebuild: each
+worker held 2 jobs of about 1.4 ms and sat idle 0.8 s of 2.1 s while the main
+thread rendered a frame. Workers now hold 12 jobs, about a 60 FPS frame of
+work. Against the coarse-mesh commit, a 1024 rebuild with `view=24` and 4
+workers meshes in 1.18 to 1.26 s instead of 2.33 to 2.36 s, and the orbit
+flight holds 60 FPS with vsync on both. Noise World also generates its
+terrain on the main thread, 2.5 to 3.6 s at 1024.
