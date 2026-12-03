@@ -12,9 +12,9 @@ import {
 
 // Import Internal Dependencies
 import {
-  prepareRuntime,
+  startRuntime,
   type RuntimeCoreLoadOptions
-} from "./startup/prepareRuntime.ts";
+} from "./startup/startRuntime.ts";
 import type {
   RuntimeBackend,
   RuntimeWorld
@@ -114,23 +114,16 @@ export class RuntimeCore<
   ): Promise<void> {
     const { maxFps } = options;
     this.loop.scheduler.maxFps = maxFps ?? Infinity;
-    this.#governor = maxFps === undefined ?
-      new FrameRateGovernor(this.loop.scheduler) :
-      null;
 
-    await prepareRuntime(
+    await startRuntime(
       this,
       this.#backend,
       this.#logger,
       options
     );
-    this.start();
-
-    void this.#logger.step(
-      "first frame",
-      () => this.nextFrame(),
-      { visibility: this.canvas.ownerDocument.visibilityState }
-    );
+    this.#governor = maxFps === undefined ?
+      new FrameRateGovernor(this.loop.scheduler) :
+      null;
   }
 
   nextFrame(): Promise<void> {
@@ -148,6 +141,14 @@ export class RuntimeCore<
     count: number
   ): Promise<void> {
     for (let index = 0; index < count; index++) {
+      await this.nextFrame();
+    }
+  }
+
+  async compiledFrame(): Promise<void> {
+    await this.frames(2);
+    while (this.#backend.pendingCompiles > 0) {
+      await this.#backend.compiled();
       await this.nextFrame();
     }
   }

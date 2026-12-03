@@ -117,6 +117,14 @@ export class ThreeRuntimeBackend<
     });
   }
 
+  get pendingCompiles(): number {
+    return this.renderer.pendingCompiles;
+  }
+
+  compiled(): Promise<void> {
+    return this.renderer.compiled();
+  }
+
   adaptPixelRatio(
     ratio: number
   ): void {

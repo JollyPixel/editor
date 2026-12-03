@@ -7,6 +7,8 @@ import { Loading } from "@jolly-pixel/ui/elements/loading";
 import { delay } from "@jolly-pixel/utils";
 
 // CONSTANTS
+const kCompilingLabel = "Compiling shaders...";
+const kCompileTimeoutMs = 3000;
 const kSkippedLoadingScreen: LoadingScreen = {
   start: () => Promise.resolve(),
   progress: () => undefined,
@@ -25,7 +27,9 @@ export interface LoadingScreen {
     progress: LoadingProgress,
     asset: AssetRecord | null
   ): void;
-  complete(): Promise<void>;
+  complete(
+    firstFrame: () => Promise<void>
+  ): Promise<void>;
   error(
     error: Error
   ): void;
@@ -34,7 +38,7 @@ export interface LoadingScreen {
 export class RuntimeLoadingScreen implements LoadingScreen {
   #canvas: HTMLCanvasElement;
   #loading: Loading;
-  #minimumDelay: number;
+  #shownFor: Promise<void>;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -43,7 +47,7 @@ export class RuntimeLoadingScreen implements LoadingScreen {
   ) {
     this.#canvas = canvas;
     this.#loading = loading;
-    this.#minimumDelay = minimumDelay;
+    this.#shownFor = delay(minimumDelay);
   }
 
   static mount(
@@ -77,10 +81,7 @@ export class RuntimeLoadingScreen implements LoadingScreen {
   }
 
   async start(): Promise<void> {
-    await Promise.all([
-      this.#loading.start(),
-      delay(this.#minimumDelay)
-    ]);
+    await this.#loading.start();
   }
 
   progress(
@@ -96,7 +97,17 @@ export class RuntimeLoadingScreen implements LoadingScreen {
     );
   }
 
-  async complete(): Promise<void> {
+  async complete(
+    firstFrame: () => Promise<void>
+  ): Promise<void> {
+    if (this.#canvas.ownerDocument.visibilityState !== "hidden") {
+      this.#loading.showAsset(kCompilingLabel);
+      await Promise.race([
+        firstFrame(),
+        delay(kCompileTimeoutMs)
+      ]);
+    }
+    await this.#shownFor;
     await this.#loading.complete();
     this.#canvas.style.opacity = "1";
   }

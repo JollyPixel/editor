@@ -65,6 +65,7 @@ export interface RuntimeBackend<
   readonly world: TWorld;
   readonly frameSource: FrameSource;
   readonly metrics: TMetrics;
+  readonly pendingCompiles: number;
 
   adaptPixelRatio(
     ratio: number
@@ -73,6 +74,7 @@ export interface RuntimeBackend<
     scene: TScene,
     onProgress: (progress: RuntimeSceneProgress) => void
   ): Promise<void>;
+  compiled(): Promise<void>;
   start(): void;
   stop(): void;
   dispose(): void;

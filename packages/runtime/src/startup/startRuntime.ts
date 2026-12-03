@@ -20,6 +20,11 @@ import { runtimePixelRatio } from "./runtimePixelRatio.ts";
 export interface RuntimeStartupHost {
   readonly canvas: HTMLCanvasElement;
   readonly world: Pick<RuntimeWorld, "assetCoordinator">;
+
+  start(): void;
+  stop(): void;
+  nextFrame(): Promise<void>;
+  compiledFrame(): Promise<void>;
 }
 
 export type RuntimeStartupBackend<TScene> = Pick<
@@ -60,7 +65,7 @@ export interface RuntimeCoreLoadOptions<
   maxFps?: number;
 }
 
-export async function prepareRuntime<TScene>(
+export async function startRuntime<TScene>(
   runtime: RuntimeStartupHost,
   backend: RuntimeStartupBackend<TScene>,
   logger: RuntimeLogger,
@@ -105,10 +110,20 @@ export async function prepareRuntime<TScene>(
       );
     }
 
-    await screen.complete();
+    runtime.start();
+    void logger.step(
+      "first frame",
+      () => runtime.nextFrame(),
+      { visibility: runtime.canvas.ownerDocument.visibilityState }
+    );
+
+    await screen.complete(
+      () => logger.step("compile", () => runtime.compiledFrame())
+    );
   }
   catch (value: unknown) {
     const error = asError(value);
+    runtime.stop();
     screen.error(error);
 
     throw error;

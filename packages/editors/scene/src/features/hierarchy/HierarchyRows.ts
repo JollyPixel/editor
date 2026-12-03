@@ -276,6 +276,15 @@ export class HierarchyRows {
     sources: RowSources
   ): void {
     const node = actorNode(actor, sources);
+    const missing = actor.components.filter(
+      (component) => sources.components.missingAsset(
+        component,
+        sources.loadable
+      ) !== null
+    ).length;
+    if (missing > 0) {
+      node.warning = missingAssetsWarning(missing);
+    }
     const components = actor.components.map(
       (component) => this.#componentNode(actor.id, component, sources)
     );
@@ -322,7 +331,7 @@ export class HierarchyRows {
   ): TreeNode {
     const id = HierarchyRows.componentRowId(component.id);
     const { label, detail } = components.summary(component, naming);
-    const warning = componentWarning(component, components, loadable);
+    const warning = componentWarning(component, { components, loadable });
     const node: TreeNode = {
       id,
       label,
@@ -394,18 +403,26 @@ function numberTwins(
 
 function componentWarning(
   component: SceneComponentView,
-  components: RowComponents,
-  loadable: Systems.LoadableAssets
+  sources: Pick<RowSources, "components" | "loadable">
 ): string | null {
-  if (components.find(component.type) === undefined) {
+  if (sources.components.find(component.type) === undefined) {
     return kMissingComponent;
   }
 
-  const slot = components.missingAsset(component, loadable);
+  const slot = sources.components.missingAsset(component, sources.loadable);
 
   return slot === null ?
     null :
-    `Its "${slot}" asset is gone or of another kind. The game skips this component.`;
+    `Its "${slot}" asset is gone or of another kind. ` +
+    "Pick another one in the inspector; the game skips this component.";
+}
+
+function missingAssetsWarning(
+  count: number
+): string {
+  return count === 1 ?
+    "A component's asset is gone; the game skips it." :
+    `${count} components have assets that are gone; the game skips them.`;
 }
 
 function anchorNode(

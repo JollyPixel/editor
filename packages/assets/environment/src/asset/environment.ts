@@ -22,17 +22,12 @@ export const ENVIRONMENT_ASSET: AssetKindDescriptor = {
   extension: ENVIRONMENT_EXTENSION,
   icon: {
     svg: `
-      <rect x="5" y="5" width="54" height="54" rx="6" fill="#1b2433" />
-      <rect x="9" y="9" width="46" height="46" rx="4" fill="#9cc9f0" />
-      <circle cx="40" cy="24" r="8" fill="#ffd23f" />
-      <path
-        d="M9 44 Q22 32 34 42 T55 38 V51 Q55 55 51 55 H13 Q9 55 9 51 Z"
-        fill="#4f9a5a"
-      />
-      <path
-        d="M9 50 Q26 42 55 48 V51 Q55 55 51 55 H13 Q9 55 9 51 Z"
-        fill="#3a7646"
-      />
+      <circle cx="32" cy="32" r="24" fill="#2b1d16" stroke="#2b1d16" stroke-width="5" />
+      <path d="M8.76 26 A24 24 0 0 1 55.24 26 Z" fill="#4fa3ff" />
+      <path d="M8.76 26 H55.24 A24 24 0 0 1 55.92 34 H8.08 A24 24 0 0 1 8.76 26 Z" fill="#ffb36b" />
+      <path d="M34 34 A6 6 0 0 1 46 34 Z" fill="#ffe14d" />
+      <path d="M8.08 34 H55.92 A24 24 0 0 1 8.08 34 Z" fill="#6a4e3a" />
+      <ellipse cx="21" cy="18" rx="5" ry="2.6" transform="rotate(-35 21 18)" fill="#ffffff" opacity="0.75" />
     `,
     viewBox: "0 0 64 64"
   }

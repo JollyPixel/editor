@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type {
-  AssetReferenceData,
-  AssetType
+import {
+  AssetReference,
+  type AssetReferenceData,
+  type AssetType
 } from "@jolly-pixel/asset";
 import type {
   SceneAssetContext,
@@ -9,38 +10,121 @@ import type {
   SceneAssetUpdates
 } from "@jolly-pixel/editor.host/scene";
 import type { Systems } from "@jolly-pixel/ecs";
+import type { LogQueue } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { SceneComponents } from "../components/SceneComponents.ts";
+import type { SceneAssetSlots } from "../editing/SceneEditing.ts";
+
+export interface EditAssetsOptions {
+  components: Pick<SceneComponents, "assetSource">;
+  session: SceneAssetContext;
+  slots: Pick<SceneAssetSlots, "canLoad" | "name" | "subscribe">;
+  log: Pick<LogQueue, "push">;
+  updates: SceneAssetUpdates;
+}
+
+interface TrackedReference {
+  reference: AssetReference<unknown>;
+  loadable: boolean;
+}
 
 export class EditAssets implements Systems.ComponentAssetResolver {
   #components: Pick<SceneComponents, "assetSource">;
   #session: SceneAssetContext;
+  #slots: Pick<SceneAssetSlots, "canLoad" | "name">;
+  #log: Pick<LogQueue, "push">;
   #updates: SceneAssetUpdates;
   #resolvers = new Map<string, SceneAssetResolver>();
+  #tracked = new Map<string, TrackedReference>();
+  #failed = new Set<string>();
+  #unsubscribe: () => void;
 
   constructor(
-    components: Pick<SceneComponents, "assetSource">,
-    session: SceneAssetContext,
-    updates: SceneAssetUpdates
+    options: EditAssetsOptions
   ) {
-    this.#components = components;
-    this.#session = session;
-    this.#updates = updates;
+    this.#components = options.components;
+    this.#session = options.session;
+    this.#slots = options.slots;
+    this.#log = options.log;
+    this.#updates = options.updates;
+    this.#unsubscribe = options.slots.subscribe(() => this.#recheck());
   }
 
   resolve<TValue>(
     reference: AssetReferenceData,
     type: AssetType<TValue>
   ): TValue | null {
-    return this.#resolver(type.kind.value).resolve(reference) as TValue | null;
+    if (!this.#loadable(reference, type)) {
+      return null;
+    }
+
+    try {
+      return this.#resolver(type.kind.value).resolve(reference) as TValue | null;
+    }
+    catch (error) {
+      this.#report(reference, error);
+
+      return null;
+    }
   }
 
   dispose(): void {
+    this.#unsubscribe();
     for (const resolver of this.#resolvers.values()) {
       resolver.dispose();
     }
     this.#resolvers.clear();
+  }
+
+  #loadable(
+    data: AssetReferenceData,
+    type: AssetType<unknown>
+  ): boolean {
+    if (data.kind !== type.kind.value) {
+      return false;
+    }
+
+    const key = `${data.kind}:${data.id}`;
+    const tracked = this.#tracked.get(key) ?? {
+      reference: new AssetReference(data.id, type),
+      loadable: false
+    };
+    tracked.loadable = this.#slots.canLoad(tracked.reference);
+    this.#tracked.set(key, tracked);
+
+    return tracked.loadable;
+  }
+
+  #recheck(): void {
+    let changed = false;
+    for (const tracked of this.#tracked.values()) {
+      const loadable = this.#slots.canLoad(tracked.reference);
+      if (loadable !== tracked.loadable) {
+        tracked.loadable = loadable;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.#updates.loaded();
+    }
+  }
+
+  #report(
+    reference: AssetReferenceData,
+    error: unknown
+  ): void {
+    const key = `${reference.kind}:${reference.id}`;
+    if (this.#failed.has(key)) {
+      return;
+    }
+
+    this.#failed.add(key);
+    const reason = error instanceof Error ? error.message : String(error);
+    this.#log.push(
+      `"${this.#slots.name(reference)}" could not load: ${reason}`
+    );
   }
 
   #resolver(

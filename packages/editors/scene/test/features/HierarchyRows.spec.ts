@@ -124,7 +124,7 @@ describe("HierarchyRows", () => {
     );
   });
 
-  test("warns on a component whose asset is gone or of another kind than its slot", () => {
+  test("warns on a component whose asset is gone or of another kind than its slot, and on its actor", () => {
     const document = new SceneDocument();
     document.addActor({
       name: "Sign",
@@ -134,17 +134,36 @@ describe("HierarchyRows", () => {
         { id: "swapped", type: "Text", data: {}, assets: { font: { id: "serif", kind: "texture" } } }
       ]
     });
+    document.addActor({
+      name: "Banner",
+      components: [
+        { id: "lost", type: "Text", data: {}, assets: { font: { id: "gone", kind: "font" } } }
+      ]
+    });
+    document.addActor({
+      name: "Plaque",
+      components: [
+        { id: "serif", type: "Text", data: {}, assets: { font: { id: "serif", kind: "font" } } },
+        { id: "unknown", type: "Unknown", data: {}, assets: {} }
+      ]
+    });
 
-    const [sign] = readRows(document.tree, kNoAnchors, {
+    const [sign, banner, plaque] = readRows(document.tree, kNoAnchors, {
       loadable: { canLoad: ({ id }) => id.value === "serif" }
     }).roots;
 
+    const missing = "Its \"font\" asset is gone or of another kind. " +
+      "Pick another one in the inspector; the game skips this component.";
     assert.deepEqual(
       sign.children?.map(({ warning }) => warning),
+      [undefined, missing, missing]
+    );
+    assert.deepEqual(
+      [sign.warning, banner.warning, plaque.warning],
       [
-        undefined,
-        "Its \"font\" asset is gone or of another kind. The game skips this component.",
-        "Its \"font\" asset is gone or of another kind. The game skips this component."
+        "2 components have assets that are gone; the game skips them.",
+        "A component's asset is gone; the game skips it.",
+        undefined
       ]
     );
   });

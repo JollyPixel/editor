@@ -6,7 +6,7 @@ export type {
 } from "./contract/RuntimeLogger.ts";
 export type {
   RuntimeCoreLoadOptions
-} from "./startup/prepareRuntime.ts";
+} from "./startup/startRuntime.ts";
 export * from "./startup/resolveRuntimeAssetCatalog.ts";
 export * from "./startup/resolveRuntimeCanvas.ts";
 export * from "./overlay/OverlayLayer.ts";

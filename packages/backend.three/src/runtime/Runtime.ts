@@ -99,12 +99,4 @@ export class Runtime<
 
     return runtime;
   }
-
-  async compiledFrame(): Promise<void> {
-    await this.frames(2);
-    while (this.renderer.pendingCompiles > 0) {
-      await this.renderer.compiled();
-      await this.nextFrame();
-    }
-  }
 }

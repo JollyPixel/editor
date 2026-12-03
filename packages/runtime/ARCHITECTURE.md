@@ -28,20 +28,29 @@ flowchart TB
 flowchart TB
     Load["runtime.load(options)"] --> Rate["Set the FPS cap"]
     Rate --> Skip{"skipLoadingScreen?"}
-    Skip -->|"no"| Screen["Mount the loading screen"]
+    Skip -->|"no"| Screen["Mount the loading screen,<br/>minimum delay starts"]
     Skip -->|"yes"| Show["Show the canvas"]
     Screen --> Device["Cap the pixel ratio"]
     Show --> Device
-    Device --> Entrance["Screen entrance and minimum delay,<br/>when a screen is mounted"]
+    Device --> Entrance["Screen entrance"]
     Entrance --> Batch["Load the startup assets"]
     Batch --> Scene["backend.loadScene(scene)"]
-    Scene --> Complete["Complete the loading screen"]
-    Complete --> Start["runtime.start()"]
+    Scene --> Start["runtime.start()"]
+    Start --> Visible{"Screen mounted<br/>and page visible?"}
+    Visible -->|"yes"| Compile["compiledFrame(), at most 3 s"]
+    Visible -->|"no"| Complete["Minimum delay ends,<br/>complete the loading screen"]
+    Compile --> Complete
+    Complete --> Governor["Create the FrameRateGovernor,<br/>without maxFps"]
 ```
 
-- The FPS cap is `maxFps`, or none. `RuntimeCore.load()` sets it, and without
-  `maxFps` also creates a `FrameRateGovernor` that every frame of `start()`
-  feeds before the world ticks.
+- The FPS cap is `maxFps`, or none. Without `maxFps`, `RuntimeCore.load()`
+  creates a `FrameRateGovernor` once startup ends, and every later frame feeds
+  it before the world ticks.
+- The runtime starts behind the screen so the first visible frame has its
+  shaders compiled. The governor does not exist yet, so slow compile frames
+  never halve the rate.
+- `LoadingScreen.complete()` owns the compile wait, its 3 s cap and the hidden
+  page check; the skipped screen never waits.
 - Any failure rejects `load()`, leaves the runtime stopped, and is shown on
   the screen when one is mounted.
 
