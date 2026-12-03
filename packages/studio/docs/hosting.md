@@ -48,6 +48,8 @@ A project opens on its first request or socket and closes after 10 minutes with 
 
 `/` sends the browser to the projects page, which lists the projects of the signed-in account and the ones awaiting an admin's approval. A project that cannot open shows the reason there instead of an Open button. The server owner sees every project and manages them from that page: New project and Import… open a dialog, and each project's ⋯ menu renames or deletes it.
 
+Inside a project, the button left of the Home tab names it. Its menu goes back to the projects page or opens another project of the account.
+
 - A new project starts from the studio's project file and seed assets.
 - An imported project starts from the studio's project file and holds the assets of the archive, without the seed. The archive is the one `/api/project/archive` exports; it carries no settings.
 - Renaming a project changes its folder and its URL. Its members stay, and links to the old URL stop working.

@@ -151,16 +151,10 @@ export const projectsPageStyles = css`
   }
 
   .tile {
-    display: grid;
-    flex: none;
-    place-items: center;
     width: 34px;
     height: 34px;
     border-radius: var(--projects-radius);
-    background: oklch(52% 0.13 var(--hue));
-    color: white;
     font-size: 15px;
-    font-weight: 600;
   }
 
   .name {

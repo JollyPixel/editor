@@ -41,6 +41,7 @@ import { editorPages } from "./vite/pages/editorPages.ts";
 import { offlinePlay } from "./vite/player/offlinePlay.ts";
 import { playerModules } from "./vite/player/modules.ts";
 import { projectContributions } from "./vite/project/contributions.ts";
+import { devEnvironment } from "./vite/project/devProjects.ts";
 import { projectManifest } from "./vite/project/manifest.ts";
 
 // CONSTANTS
@@ -59,7 +60,9 @@ export default defineConfig(async(env): Promise<UserConfig> => {
     env,
     { port: PORTS.studio }
   );
-  const settings = ServerSettings.parse(process.env);
+  const settings = ServerSettings.parse(
+    await devEnvironment(process.env, mode, WORKSPACE_STUDIO.root)
+  );
   const hosting = settings.hosting(WORKSPACE_STUDIO.root);
   const project = await openWorkspaceProject(
     settings,

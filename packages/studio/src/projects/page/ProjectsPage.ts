@@ -11,10 +11,9 @@ import {
   state
 } from "lit/decorators.js";
 import type { Account } from "@jolly-pixel/accounts";
-import {
-  PROJECT_PAGES_PREFIX,
-  type ProjectSummary,
-  type ProjectsReply
+import type {
+  ProjectSummary,
+  ProjectsReply
 } from "@jolly-pixel/server";
 import type { ContextMenuEntry } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/avatar";
@@ -26,7 +25,15 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { roleLabel } from "../../accounts/roleLabel.ts";
+import {
+  projectOpens,
+  projectPage
+} from "../projectPage.ts";
 import { ProjectsClient } from "../ProjectsClient.ts";
+import {
+  projectTile,
+  projectTileStyles
+} from "../projectTile.ts";
 import "./ImportProjectDialog.ts";
 import "./ProjectNameDialog.ts";
 import { projectsPageStyles } from "./ProjectsPage.styles.ts";
@@ -49,7 +56,10 @@ const kProjectMenu: readonly ContextMenuEntry[] = [
 
 @customElement("studio-projects")
 export class ProjectsPage extends LitElement {
-  static override styles = projectsPageStyles;
+  static override styles = [
+    projectTileStyles,
+    projectsPageStyles
+  ];
 
   @state()
   declare _reply: ProjectsReply | null | undefined;
@@ -197,7 +207,7 @@ export class ProjectsPage extends LitElement {
     project: ProjectSummary,
     owner: boolean
   ): TemplateResult {
-    const closed = project.pending || project.unavailable !== null;
+    const closed = !projectOpens(project);
 
     return html`
       <section
@@ -205,11 +215,7 @@ export class ProjectsPage extends LitElement {
         data-project=${project.slug}
         ?data-closed=${closed}
       >
-        <span
-          class="tile"
-          style="--hue: ${tileHue(project.slug)}"
-          aria-hidden="true"
-        >${project.slug.charAt(0).toUpperCase()}</span>
+        ${projectTile(project.slug)}
         <span class="name">
           <span class="slug">${project.slug}</span>
           ${projectDetail(project)}
@@ -425,24 +431,10 @@ function emptyState(
   `;
 }
 
-function tileHue(
-  slug: string
-): number {
-  let hash = 0;
-  for (const char of slug) {
-    hash = ((hash * 31) + char.charCodeAt(0)) % 360;
-  }
-
-  return hash;
-}
-
 function projectUrl(
   project: ProjectSummary
 ): string {
-  return new URL(
-    `..${PROJECT_PAGES_PREFIX}${encodeURIComponent(project.slug)}/`,
-    document.baseURI
-  ).href;
+  return projectPage(document.baseURI, project.slug).href;
 }
 
 declare global {

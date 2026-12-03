@@ -158,6 +158,7 @@ packages/editors/model/assets/
 packages/editors/texture/assets/
 packages/editors/environment/assets/
 packages/studio/project/
+packages/studio/projects/
 
 # Pixel-art editor page served by the studio
 packages/editors/pixel-art/dist-page/

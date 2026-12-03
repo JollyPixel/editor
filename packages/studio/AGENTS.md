@@ -46,6 +46,10 @@
 - `project/` is gitignored. Its `.jollypixel/project.json` is written once from
   `STUDIO_PROJECT_FILE` (`node/projectTemplate.ts`); a new editor or kind
   reaches an existing local project only when added there by hand.
+- `pnpm dev` hosts the gitignored `projects/` folder unless `JOLLY_PROJECT` or
+  `JOLLY_PROJECTS` is set (`vite/project/devProjects.ts`); `dev:e2e` keeps
+  one project at `/`. Perf scripts that open the running studio at `/` need
+  `JOLLY_PROJECT=project`.
 - `test/api/` drives the server's routes through the studio's API clients; the
   server's own specs call its routes with `fetch`.
 - The `projects` Playwright project (`test/e2e/projects/`) runs against a

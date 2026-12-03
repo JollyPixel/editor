@@ -44,6 +44,27 @@ test("the first account owns the server and sees every project, marked when it c
     .toHaveCount(0);
 });
 
+test("the header names the project and switches to another one or to the projects page", async({
+  page,
+  studio
+}) => {
+  await signInAccount(page.request, kOwner);
+  await studio.goto(`${kCastle}/`);
+  const switcher = page.locator("studio-project-switcher jolly-button");
+  await expect(switcher).toContainText(SEEDED_PROJECTS.castle);
+  await expect(page).toHaveTitle(new RegExp(`^${SEEDED_PROJECTS.castle} `));
+
+  await switcher.click();
+  await expect(page.getByRole("menuitem", { name: SEEDED_PROJECTS.copy })).toBeDisabled();
+  await page.getByRole("menuitem", { name: SEEDED_PROJECTS.forest }).click();
+
+  await expect(page).toHaveURL(new RegExp(`${kForest}/$`));
+  await expect(switcher).toContainText(SEEDED_PROJECTS.forest);
+  await switcher.click();
+  await page.getByRole("menuitem", { name: "All projects" }).click();
+  await expect(page).toHaveURL(/\/projects\/$/);
+});
+
 test("an account joins another project on request, once an admin approves it", async({
   page,
   studio,

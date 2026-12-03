@@ -16,7 +16,9 @@ $ pnpm -r build
 $ pnpm --filter @jolly-pixel/studio dev
 ```
 
-The project root defaults to `project/`, seeded on first boot. A missing `.jollypixel/project.json` is written with every key at its default value. Set `JOLLY_PROJECT` to open another directory. The packages `.jollypixel/project.json` lists resolve from the project's `node_modules`, then from the studio's; an entry starting with `./` names a folder of the project. The dev server restarts when that file changes.
+The dev server hosts a folder of projects, `projects/`, at `/p/<slug>/`, with the projects page at `/`. Its first run creates the folder with one project, `playground`: register from `/p/playground/` and that account owns the server. Set `JOLLY_PROJECT` to serve a single directory at `/` instead, or `JOLLY_PROJECTS` to host another folder.
+
+Outside the dev server, the project root defaults to `project/`, seeded on first boot. A missing `.jollypixel/project.json` is written with every key at its default value. The packages `.jollypixel/project.json` lists resolve from the project's `node_modules`, then from the studio's; an entry starting with `./` names a folder of the project. The dev server restarts when that file changes.
 
 | Query parameter | Effect |
 |---|---|
