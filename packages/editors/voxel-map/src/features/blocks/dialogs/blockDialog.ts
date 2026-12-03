@@ -53,7 +53,6 @@ export const blockDialogStyles = css`
 
   jolly-fields {
     --jolly-label-width: 80px;
-    --jolly-field-inset-start: 0px;
   }
 `;
 

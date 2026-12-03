@@ -5,19 +5,18 @@ export const uvNetDialogStyles = css`
   .layout {
     display: grid;
     box-sizing: border-box;
-    width: min(528px, calc(100vw - 72px));
     grid-template-columns: 168px minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--jolly-space-3, 12px);
     height: min(480px, calc(100vh - 160px));
   }
 
   .nets {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--jolly-space-1, 4px);
     min-width: 0;
-    padding-right: 12px;
-    border-right: 1px solid var(--color-divider);
+    padding-right: var(--jolly-space-3, 12px);
+    border-right: 1px solid var(--jolly-divider);
   }
 
   .nets-header {
@@ -28,7 +27,7 @@ export const uvNetDialogStyles = css`
 
   .nets-title {
     flex: 1;
-    color: var(--color-text-muted);
+    color: var(--jolly-text-muted);
   }
 
   .nets jolly-tree {
@@ -39,7 +38,7 @@ export const uvNetDialogStyles = css`
   .editor {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--jolly-space-2, 8px);
     min-width: 0;
     overflow-y: auto;
   }
@@ -53,7 +52,7 @@ export const uvNetDialogStyles = css`
     max-width: 100%;
     padding-bottom: 2px;
     overflow-x: auto;
-    gap: 4px;
+    gap: var(--jolly-space-1, 4px);
     justify-content: start;
   }
 
@@ -63,7 +62,7 @@ export const uvNetDialogStyles = css`
     min-width: 52px;
     min-height: 40px;
     padding: 4px;
-    border: 1px solid var(--color-divider);
+    border: 1px solid var(--jolly-divider);
     border-radius: 4px;
     gap: 3px;
     flex-wrap: wrap;
@@ -76,15 +75,15 @@ export const uvNetDialogStyles = css`
   }
 
   .cell.drop-target {
-    border-color: var(--color-accent);
+    border-color: var(--jolly-accent-fill);
     opacity: 1;
   }
 
   .chip {
     padding: 1px 6px;
     border-radius: 3px;
-    background: var(--color-divider);
-    color: var(--color-text-emphasis);
+    background: var(--jolly-control-bg);
+    color: var(--jolly-text);
     font-size: 0.85em;
     line-height: 1.5;
     user-select: none;
@@ -95,7 +94,7 @@ export const uvNetDialogStyles = css`
   }
 
   .chip:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--jolly-focus-ring);
     outline-offset: 1px;
   }
 
@@ -103,7 +102,7 @@ export const uvNetDialogStyles = css`
     display: flex;
     min-height: 26px;
     padding: 4px;
-    border: 1px dashed var(--color-divider);
+    border: 1px dashed var(--jolly-divider);
     border-radius: 4px;
     gap: 3px;
     flex-wrap: wrap;
@@ -112,12 +111,12 @@ export const uvNetDialogStyles = css`
 
   .caption {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--jolly-text-muted);
     font-size: 0.85em;
   }
 
   .status {
-    color: var(--color-danger, var(--color-text-muted));
+    color: var(--jolly-danger);
   }
 
   .preview {
@@ -136,7 +135,7 @@ export const uvNetDialogStyles = css`
     overflow: hidden;
     border: 1px solid var(--preview-color);
     background: color-mix(in srgb, var(--preview-color) 30%, transparent);
-    color: var(--color-text-emphasis);
+    color: var(--jolly-text);
     font-size: 0.85em;
     line-height: 1.2;
     gap: 0 4px;

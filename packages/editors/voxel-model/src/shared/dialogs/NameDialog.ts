@@ -6,17 +6,15 @@ import {
 } from "lit";
 import { state } from "lit/decorators.js";
 import type {
+  FormDialogFrame,
   JollyChangeDetail,
   JollyOption
 } from "@jolly-pixel/ui";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/button-group";
 import "@jolly-pixel/ui/elements/text";
 
 // Import Internal Dependencies
-import {
-  EditorDialog,
-  type EditorDialogFrame
-} from "./EditorDialog.ts";
 import {
   NameDraft,
   type NameFieldOptions
@@ -45,7 +43,7 @@ export interface NameDialogResult {
   choice?: string;
 }
 
-export class NameDialog extends EditorDialog<
+export class NameDialog extends FormDialog<
   NameDialogContext,
   NameDialogResult
 > {
@@ -69,12 +67,17 @@ export class NameDialog extends EditorDialog<
     this.choice = null;
   }
 
-  protected get frame(): EditorDialogFrame {
+  protected get frame(): FormDialogFrame {
     return {
       heading: this.context.heading,
-      confirmLabel: "OK",
-      confirmVariant: "accent",
-      confirmDisabled: this.draft.error !== null
+      size: "sm",
+      actions: [
+        {
+          value: "confirm",
+          label: "OK",
+          disabled: this.draft.error !== null
+        }
+      ]
     };
   }
 
@@ -99,11 +102,11 @@ export class NameDialog extends EditorDialog<
     };
   }
 
-  protected focusTarget(): HTMLElement | null {
+  protected override focusTarget(): HTMLElement | null {
     return this.renderRoot.querySelector("jolly-text");
   }
 
-  protected renderFields(): TemplateResult {
+  protected override renderFields(): TemplateResult {
     return html`
       <jolly-text
         label=${this.context.fieldLabel}

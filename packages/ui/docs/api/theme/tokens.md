@@ -97,8 +97,7 @@ For code outside a Lit element, such as a 3D scene.
 - Axes: `--jolly-axis-<axis>` for `x`, `y`, `z`, `w` is a fill under white
   text. `--jolly-axis-<axis>-text` is the letter as ink on a surface.
 - Backdrop: `--jolly-dialog-backdrop` mixes 28% of `--jolly-dialog-header-bg`
-  into `--jolly-scrim`. A dialog redeclares it so it follows its intent or
-  tone.
+  into `--jolly-scrim`. A dialog redeclares it as `--jolly-scrim`.
 
 ## Tones
 

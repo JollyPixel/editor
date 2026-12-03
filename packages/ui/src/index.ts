@@ -182,6 +182,7 @@ export * from "./containers/context-menu/MenuSession.ts";
 export * from "./containers/context-menu/menuPointBelow.ts";
 export type * from "./containers/dialog/Dialog.ts";
 export * from "./containers/dialog/DialogRequest.ts";
+export type * from "./containers/dialog/FormDialog.ts";
 export * from "./containers/dialog/dialogHeader.ts";
 export type * from "./containers/dialog/dialogHelpers.ts";
 export * from "./containers/dialog/inlineConfirm.ts";

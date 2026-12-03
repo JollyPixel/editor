@@ -18,27 +18,48 @@ export const dialogStyles = css`
       var(--jolly-surface-raised, ${kFallback.controlBg})
     );
     --jolly-dialog-chrome-padding: calc(var(--jolly-row-height, 20px) * 0.4);
-    --jolly-dialog-backdrop: color-mix(
-      in oklab,
-      var(--jolly-dialog-header-bg, ${kFallback.paneHeaderBg}) 28%,
-      var(--jolly-scrim, ${kFallback.scrim})
-    );
+    --jolly-dialog-inset: var(--jolly-space-3, 12px);
+    --jolly-dialog-backdrop: var(--jolly-scrim, ${kFallback.scrim});
 
     font-family: var(--jolly-font-family, ui-monospace, monospace);
     font-size: var(--jolly-font-size, 11px);
   }
 
+  :host([size="sm"]) {
+    --jolly-dialog-width: 360px;
+  }
+
+  :host([size="md"]) {
+    --jolly-dialog-width: 480px;
+  }
+
+  :host([size="lg"]) {
+    --jolly-dialog-width: 640px;
+  }
+
   dialog {
     min-width: min(320px, calc(100vw - 32px));
     max-width: min(560px, calc(100vw - 32px));
+    max-height: min(calc(100dvh - 32px), 800px);
     padding: 0;
-    overflow: hidden;
+    overflow: clip;
     border: 0;
     border-radius: var(--jolly-radius-md, 6px);
     background: transparent;
     box-shadow: var(--jolly-shadow-modal, 0 12px 40px rgb(0 0 0 / 40%));
     color: var(--jolly-text, ${kFallback.text});
     font: inherit;
+  }
+
+  :host([size]:not([size=""])) dialog {
+    width: min(var(--jolly-dialog-width), calc(100vw - 32px));
+    min-width: 0;
+    max-width: none;
+  }
+
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
   }
 
   dialog:focus,
@@ -75,10 +96,11 @@ export const dialogStyles = css`
     position: relative;
     display: flex;
     align-items: center;
+    flex: none;
     gap: var(--jolly-space-2, 8px);
     min-height: var(--jolly-row-height, 20px);
     overflow: hidden;
-    padding: var(--jolly-dialog-chrome-padding);
+    padding: var(--jolly-dialog-chrome-padding) var(--jolly-dialog-inset);
     background: var(
       --jolly-dialog-header-bg,
       ${kFallback.paneHeaderBg}
@@ -147,6 +169,44 @@ export const dialogStyles = css`
     outline: none;
   }
 
+  header.closable {
+    padding-inline-end: calc(
+      var(--jolly-dialog-inset) + var(--jolly-row-height, 20px)
+    );
+  }
+
+  .close {
+    position: absolute;
+    inset-block-start: var(--jolly-dialog-chrome-padding);
+    inset-inline-end: calc(
+      var(--jolly-dialog-inset) - var(--jolly-space-1, 4px)
+    );
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--jolly-row-height, 20px);
+    height: var(--jolly-row-height, 20px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--jolly-radius-sm, 2px);
+    background: transparent;
+    color: var(--jolly-text-on-fill, white);
+    cursor: pointer;
+
+    --jolly-icon-size: 14px;
+
+    ${fillTransition}
+  }
+
+  .close:hover {
+    background: rgb(255 255 255 / 18%);
+  }
+
+  .close:focus-visible {
+    background: rgb(255 255 255 / 26%);
+    outline: none;
+  }
+
   @media (forced-colors: active) {
     :host {
       --jolly-dialog-backdrop: rgb(0 0 0 / 55%);
@@ -158,24 +218,70 @@ export const dialogStyles = css`
   }
 
   .body {
+    --jolly-field-inset-start: 0px;
+    --jolly-dialog-body-bg: var(--jolly-surface-raised, ${kFallback.controlBg});
+
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--jolly-space-2, 8px);
-    padding: var(--jolly-space-4, 16px);
-    background: var(--jolly-surface-raised, ${kFallback.controlBg});
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: var(--jolly-dialog-inset);
+    background:
+      linear-gradient(var(--jolly-dialog-body-bg) 40%, transparent)
+        top / 100% 16px no-repeat local,
+      linear-gradient(transparent, var(--jolly-dialog-body-bg) 60%)
+        bottom / 100% 16px no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 22%), transparent)
+        top / 100% 6px no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 22%), transparent)
+        bottom / 100% 6px no-repeat scroll,
+      var(--jolly-dialog-body-bg);
   }
 
-  ::slotted(:is(p, ul, ol)) {
-    margin-block: 0;
+  .body > slot::slotted(*) {
+    flex-shrink: 0;
+    margin: 0;
   }
 
   footer {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--jolly-space-2, 8px);
-    padding: var(--jolly-dialog-chrome-padding);
+    padding: var(--jolly-dialog-chrome-padding) var(--jolly-dialog-inset);
     border-top: 1px solid var(--jolly-divider);
     background: var(--jolly-dialog-chrome-bg);
+  }
+
+  .leading {
+    display: flex;
+    gap: var(--jolly-space-2, 8px);
+    margin-inline-end: auto;
+  }
+
+  footer[hidden],
+  .leading[hidden] {
+    display: none;
+  }
+
+  footer ::slotted([slot="actions"][variant="danger"]),
+  .confirmation [variant="danger"] {
+    --jolly-invalid-bg: var(--jolly-intent-danger-fill);
+    --jolly-invalid-bg-hover: color-mix(
+      in oklab,
+      var(--jolly-intent-danger-fill) 86%,
+      black
+    );
+    --jolly-invalid-bg-focus: color-mix(
+      in oklab,
+      var(--jolly-intent-danger-fill) 76%,
+      black
+    );
+    --jolly-danger: var(--jolly-text-on-fill, white);
   }
 
   .body[inert] {
@@ -205,8 +311,10 @@ export const dialogStyles = css`
   }
 
   .message {
-    flex: 1 1 24ch;
+    flex: 1 1 0;
+    min-width: min(24ch, 100%);
     margin: 0;
     line-height: 1.4;
+    contain: inline-size;
   }
 `;

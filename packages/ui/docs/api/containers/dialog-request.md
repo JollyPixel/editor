@@ -1,9 +1,10 @@
 # `DialogRequest`
 
 `DialogRequest` turns a [`jolly-dialog`](./dialog.md) that an element renders
-into a promise of its result. Use it for a dialog with its own fields; the
-[dialog helpers](./dialog-helpers.md) cover prompts, confirmations and
-choices.
+into a promise of its result. Use it for a dialog with its own fields and footer;
+[`FormDialog`](./form-dialog.md) wraps it for the common form with Cancel
+and actions, and the [dialog helpers](./dialog-helpers.md) cover prompts,
+confirmations and choices.
 
 ```ts
 import { DialogRequest, type Dialog } from "@jolly-pixel/ui";

@@ -6,17 +6,13 @@ import {
 } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type {
+  FormDialogFrame,
   JollyChangeDetail,
   JollyOption
 } from "@jolly-pixel/ui";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/select";
 import type { Vec2 } from "@jolly-pixel/pixel-draw.renderer";
-
-// Import Internal Dependencies
-import {
-  TextureDialog,
-  type TextureDialogFrame
-} from "./TextureDialog.ts";
 
 // CONSTANTS
 const kDefaultUvSize = 16;
@@ -35,10 +31,10 @@ export interface ImportTextureResult {
 }
 
 @customElement("import-texture-dialog")
-export class ImportTextureDialog extends TextureDialog<
+export class ImportTextureDialog extends FormDialog<
   ImportTextureContext,
-  ImportTextureChoice,
-  ImportTextureResult
+  ImportTextureResult,
+  ImportTextureChoice
 > {
   @state()
   declare private name: string;
@@ -56,7 +52,7 @@ export class ImportTextureDialog extends TextureDialog<
     this.uvSize = null;
   }
 
-  protected get frame(): TextureDialogFrame<ImportTextureChoice> {
+  protected get frame(): FormDialogFrame<ImportTextureChoice> {
     return {
       heading: "Import texture",
       icon: "import",
@@ -73,8 +69,7 @@ export class ImportTextureDialog extends TextureDialog<
           label: "Add as new",
           variant: "accent"
         }
-      ],
-      focus: "add"
+      ]
     };
   }
 
@@ -103,7 +98,7 @@ export class ImportTextureDialog extends TextureDialog<
     };
   }
 
-  protected renderFields(): TemplateResult | typeof nothing {
+  protected override renderFields(): TemplateResult | typeof nothing {
     if (this.uvSize === null) {
       return nothing;
     }

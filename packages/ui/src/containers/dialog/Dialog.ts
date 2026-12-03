@@ -32,9 +32,10 @@ import {
 } from "../../dom.ts";
 import "../../controls/Button.ts";
 import "../../icon/Icon.ts";
-import type {
-  IconName,
-  IconTone
+import {
+  hasIcon,
+  type IconName,
+  type IconTone
 } from "../../icon/registry.ts";
 import { applyAreaTone } from "../../theme/areaTone.ts";
 import { themeStyles } from "../../theme/styles/themeStyles.ts";
@@ -43,6 +44,8 @@ import { inputLayers } from "../../interaction/input/InputLayers.ts";
 
 // CONSTANTS
 const kDefaultVariants = new Set(["accent", "danger"]);
+
+export type DialogSize = "sm" | "md" | "lg";
 
 @customElement("jolly-dialog")
 export class Dialog extends LitElement {
@@ -66,6 +69,9 @@ export class Dialog extends LitElement {
   @property({ type: Boolean })
   declare dismissible: boolean;
 
+  @property({ type: String, reflect: true })
+  declare size: DialogSize | "";
+
   @property({
     type: Boolean,
     reflect: true,
@@ -76,8 +82,14 @@ export class Dialog extends LitElement {
   @query("dialog")
   declare _dialog: HTMLDialogElement;
 
+  @query("slot[name=leading]")
+  declare _leading: HTMLSlotElement;
+
   @query("slot[name=actions]")
   declare _actions: HTMLSlotElement;
+
+  @query(".close")
+  declare _close: HTMLButtonElement | null;
 
   @query(".confirmation [data-action=confirm]")
   declare _confirmAction: HTMLElement | null;
@@ -87,6 +99,9 @@ export class Dialog extends LitElement {
 
   @state()
   private declare _paneTone: IconTone | null;
+
+  @state()
+  private declare _hasActions: boolean;
 
   #settleConfirmation: ((confirmed: boolean) => void) | null = null;
   #header: DialogHeader = resolveDialogHeader({
@@ -108,9 +123,11 @@ export class Dialog extends LitElement {
     this.tone = "";
     this.intent = "";
     this.dismissible = true;
+    this.size = "";
     this.headingEditable = false;
     this._confirmation = null;
     this._paneTone = null;
+    this._hasActions = false;
   }
 
   override disconnectedCallback(): void {
@@ -156,7 +173,7 @@ export class Dialog extends LitElement {
         class="overlay-motion"
         role=${this.#header.alert ? "alertdialog" : nothing}
         aria-labelledby=${labelled ? "title" : nothing}
-        tabindex=${this.headingEditable ? "-1" : nothing}
+        tabindex="-1"
         @beforetoggle=${this.#onBeforeToggle}
         @cancel=${this.#onCancel}
         @click=${this.#onBackdropClick}
@@ -165,12 +182,20 @@ export class Dialog extends LitElement {
       >
         ${this.#renderHeader()}
         <div class="body" ?inert=${confirmation !== null}><slot></slot></div>
-        <footer class=${confirmation?.danger ? "danger" : ""}>
+        <footer
+          class=${confirmation?.danger ? "danger" : ""}
+          ?hidden=${confirmation === null && !this._hasActions}
+          @slotchange=${this.#onFooterSlotChange}
+        >
+          <div class="leading" ?hidden=${confirmation !== null}>
+            <slot name="leading"></slot>
+          </div>
           <slot name="actions" ?hidden=${confirmation !== null}></slot>
           ${confirmation === null ?
             nothing :
             this.#renderConfirmation(confirmation)}
         </footer>
+        ${this.#renderClose()}
       </dialog>
     `;
   }
@@ -194,16 +219,24 @@ export class Dialog extends LitElement {
     `;
   }
 
-  #renderHeader(): TemplateResult | typeof nothing {
+  get #glyphName(): IconName {
     const { icon } = this.#header;
-    if (
-      this.heading === "" &&
-      !this.headingEditable &&
-      icon === ""
-    ) {
+
+    return icon !== "" && hasIcon(icon) ? icon : "";
+  }
+
+  get #hasHeader(): boolean {
+    return this.heading !== "" ||
+      this.headingEditable ||
+      this.#glyphName !== "";
+  }
+
+  #renderHeader(): TemplateResult | typeof nothing {
+    if (!this.#hasHeader) {
       return nothing;
     }
 
+    const icon = this.#glyphName;
     const glyph = icon === ""
       ? nothing
       : html`
@@ -218,7 +251,7 @@ export class Dialog extends LitElement {
 
     if (!this.headingEditable) {
       return html`
-        <header part="header">
+        <header part="header" class=${this.dismissible ? "closable" : ""}>
           ${glyph}
           <span id="title" class="title" part="title">${this.heading}</span>
         </header>
@@ -226,7 +259,7 @@ export class Dialog extends LitElement {
     }
 
     return html`
-      <header part="header">
+      <header part="header" class=${this.dismissible ? "closable" : ""}>
         ${glyph}
         <input
           class="heading"
@@ -240,6 +273,25 @@ export class Dialog extends LitElement {
     `;
   }
 
+  #renderClose(): TemplateResult | typeof nothing {
+    if (!this.dismissible || !this.#hasHeader) {
+      return nothing;
+    }
+
+    return html`
+      <button
+        class="close"
+        part="close"
+        type="button"
+        aria-label="Close"
+        title="Close"
+        @click=${() => this.#dismiss()}
+      >
+        <jolly-icon name="close" aria-hidden="true"></jolly-icon>
+      </button>
+    `;
+  }
+
   async showModal(): Promise<void> {
     this.#theme.follow();
     this._paneTone = composedClosest(this, "jolly-pane")?.areaTone ?? null;
@@ -247,7 +299,7 @@ export class Dialog extends LitElement {
     if (!this._dialog.open) {
       this.#closing = false;
       this._dialog.showModal();
-      if (this.headingEditable) {
+      if (this.headingEditable || this._close?.matches(":focus")) {
         this._dialog.focus();
       }
       this.#releaseInputLayer ??= inputLayers.push({
@@ -460,6 +512,11 @@ export class Dialog extends LitElement {
       undefined
     );
     this.close();
+  };
+
+  #onFooterSlotChange = () => {
+    this._hasActions = [this._leading, this._actions]
+      .some((slot) => slot.assignedElements().length > 0);
   };
 
   #onBeforeToggle = (

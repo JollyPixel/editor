@@ -16,7 +16,6 @@ import type {
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/button-group";
 import "@jolly-pixel/ui/elements/dialog";
-import "@jolly-pixel/ui/elements/icon";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/fields";
 import { BlockTextures } from "@jolly-pixel/voxel.renderer";
@@ -41,34 +40,7 @@ export class BlocksetEditDialog extends EditingElement {
     }
 
     .usage {
-      margin: var(--jolly-space-2, 8px) 0 0;
       color: var(--jolly-text-muted);
-      font-size: var(--jolly-font-size-sm, 12px);
-    }
-
-    .remove {
-      margin-inline-end: auto;
-    }
-
-    .pending {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--jolly-space-2, 8px);
-      padding: var(--jolly-space-2, 8px);
-      border-radius: var(--jolly-radius-sm, 2px);
-      background: color-mix(
-        in oklab,
-        var(--jolly-intent-warning-fill) 16%,
-        transparent
-      );
-    }
-
-    .pending p {
-      flex: 1 1 24ch;
-      margin: 0;
-      line-height: 1.4;
     }
   `;
 
@@ -138,8 +110,7 @@ export class BlocksetEditDialog extends EditingElement {
         ${entry === undefined ? nothing : this.#renderContent(editing, entry)}
 
         <jolly-button
-          slot="actions"
-          class="remove"
+          slot="leading"
           variant="danger"
           icon="trash"
           ?disabled=${entry === undefined || !editing.access.current.has("blocksets")}
@@ -150,11 +121,6 @@ export class BlocksetEditDialog extends EditingElement {
           ?disabled=${(entry?.assetId ?? null) === null}
           @click=${this.#export}
         >Export…</jolly-button>
-        <jolly-button
-          slot="actions"
-          variant="accent"
-          @click=${this.#close}
-        >Close</jolly-button>
       </jolly-dialog>
     `;
   }
@@ -188,24 +154,9 @@ export class BlocksetEditDialog extends EditingElement {
           .value=${pendingTileSize ?? tileSize}
           ?disabled=${!resizable || tileSize === undefined}
           @jolly-change=${(event: CustomEvent<JollyChangeDetail<number>>) => {
-            this.#resize(entry, event.detail.value);
+            void this.#resize(entry, event.detail.value);
           }}
         ></jolly-button-group>
-        ${pendingTileSize === null ? nothing : html`
-          <div class="pending" role="alert">
-            <jolly-icon name="warning"></jolly-icon>
-            <p>${kOffGridWarning}</p>
-            <jolly-button
-              @click=${() => {
-                this._pendingTileSize = null;
-              }}
-            >Keep ${tileSize}</jolly-button>
-            <jolly-button
-              variant="accent"
-              @click=${() => this.#applyPendingTileSize(entry)}
-            >Resize to ${pendingTileSize}</jolly-button>
-          </div>
-        `}
       </jolly-fields>
       <p class="usage">${usage.summary}</p>
     `;
@@ -234,10 +185,10 @@ export class BlocksetEditDialog extends EditingElement {
     this.requestUpdate();
   }
 
-  #resize(
+  async #resize(
     entry: BlocksetEntry,
     tileSize: number
-  ): void {
+  ): Promise<void> {
     const editing = this.editing;
     const { definition } = entry;
     const from = editing?.blocksets.blocksetTileSize(definition.id);
@@ -260,22 +211,19 @@ export class BlocksetEditDialog extends EditingElement {
     );
     if (offGrid) {
       this._pendingTileSize = tileSize;
-
-      return;
+      const confirmed = await this._dialog.confirmInline({
+        message: kOffGridWarning,
+        confirmLabel: `Resize to ${tileSize}`,
+        cancelLabel: `Keep ${from}`
+      });
+      this._pendingTileSize = null;
+      if (!confirmed) {
+        return;
+      }
     }
 
     editing.blocksets.resizeTiles(definition.id, tileSize);
     this.requestUpdate();
-  }
-
-  #applyPendingTileSize(
-    entry: BlocksetEntry
-  ): void {
-    const tileSize = this._pendingTileSize;
-    this._pendingTileSize = null;
-    if (tileSize !== null) {
-      this.editing?.blocksets.resizeTiles(entry.definition.id, tileSize);
-    }
   }
 
   async #remove(): Promise<void> {

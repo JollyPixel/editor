@@ -22,7 +22,10 @@ import {
   type Member,
   type RegistrationResult
 } from "@jolly-pixel/accounts";
-import type { Dialog } from "@jolly-pixel/ui";
+import {
+  DialogRequest,
+  type Dialog
+} from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/dialog";
 
@@ -80,30 +83,38 @@ interface ModeLabels {
 export class SignInDialog<TAccount extends Account = Member> extends LitElement {
   static override styles = css`
     .sign-in-form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-3);
-      min-width: 280px;
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: var(--jolly-row-gap, 4px) var(--jolly-space-2);
     }
 
     .sign-in-form label {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-1);
+      display: contents;
+      color: var(--jolly-text-muted);
     }
 
     .sign-in-form input {
-      padding: var(--jolly-space-2);
-      border: 1px solid var(--jolly-border);
+      height: var(--jolly-control-height, 20px);
+      padding: 0 var(--jolly-space-1);
+      border: 0;
       border-radius: var(--jolly-radius-sm);
       background: var(--jolly-control-bg);
       color: var(--jolly-text);
       font: inherit;
     }
 
+    .sign-in-form input:hover:not(:disabled) {
+      background: var(--jolly-control-bg-hover);
+    }
+
     .sign-in-form input:focus-visible {
-      outline: 2px solid var(--jolly-focus-ring);
-      outline-offset: 1px;
+      background: var(--jolly-control-bg-focus);
+      outline: none;
+    }
+
+    .sign-in-form > :not(label) {
+      grid-column: 1 / -1;
     }
 
     .sign-in-error {
@@ -167,7 +178,10 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
   declare _masterPassword: HTMLInputElement | null;
 
   #accounts: AccountsRoutesClient<TAccount> | null = null;
-  #settle: ((outcome: SignInOutcome<TAccount>) => void) | null = null;
+  #request = new DialogRequest<SignInOutcome<TAccount>>(this, {
+    dialog: () => this._dialog,
+    focus: () => this._username
+  });
 
   constructor() {
     super();
@@ -182,38 +196,28 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
   async open(
     accounts: AccountsRoutesClient<TAccount>
   ): Promise<TAccount> {
-    const {
-      promise,
-      resolve
-    } = Promise.withResolvers<TAccount>();
-    await this.#show(accounts, "login", false, (outcome) => {
-      if (outcome.status === "active") {
-        resolve(outcome.account);
-      }
-    });
+    const outcome = await this.#show(accounts, "login", false);
+    if (outcome?.status !== "active") {
+      throw new Error("Another sign-in request replaced this one");
+    }
 
-    return promise;
+    return outcome.account;
   }
 
   async ask(
     accounts: AccountsRoutesClient<TAccount>,
     mode: SignInMode
   ): Promise<SignInOutcome<TAccount>> {
-    const {
-      promise,
-      resolve
-    } = Promise.withResolvers<SignInOutcome<TAccount>>();
-    await this.#show(accounts, mode, true, resolve);
-
-    return promise;
+    return await this.#show(accounts, mode, true) ?? {
+      status: "dismissed"
+    };
   }
 
   async #show(
     accounts: AccountsRoutesClient<TAccount>,
     mode: SignInMode,
-    optional: boolean,
-    settle: (outcome: SignInOutcome<TAccount>) => void
-  ): Promise<void> {
+    optional: boolean
+  ): Promise<SignInOutcome<TAccount> | null> {
     this.#accounts = accounts;
     this._mode = mode;
     this._optional = optional;
@@ -226,11 +230,7 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
       this._notice = kJoinNotice;
     }
 
-    this.#settle = settle;
-
-    await this.updateComplete;
-    await this._dialog.showModal();
-    this._username?.focus();
+    return this.#request.open();
   }
 
   override render(): TemplateResult {
@@ -241,8 +241,9 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
     return html`
       <jolly-dialog
         heading=${labels.heading}
+        icon="user"
+        size="sm"
         .dismissible=${this._optional && !this._pending}
-        @jolly-close=${this.#onClose}
       >
         <form
           id="sign-in-form"
@@ -259,7 +260,7 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
           `}
         </form>
         <jolly-button
-          slot="actions"
+          slot="leading"
           data-action="switch"
           ?disabled=${this._pending}
           @click=${this.#switchMode}
@@ -461,20 +462,11 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
     this._notice = kRequestSent;
   }
 
-  readonly #onClose = (): void => {
-    if (this.#settle !== null) {
-      this.#finish({ status: "dismissed" });
-    }
-  };
-
   #finish(
     outcome: SignInOutcome<TAccount>
   ): void {
-    const settle = this.#settle;
-    this.#settle = null;
     this.#accounts = null;
-    this._dialog.close("confirm");
-    settle?.(outcome);
+    this.#request.confirm(outcome);
   }
 }
 

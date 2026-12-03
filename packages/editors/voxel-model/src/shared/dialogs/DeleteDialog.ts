@@ -5,14 +5,12 @@ import {
   type TemplateResult
 } from "lit";
 import { state } from "lit/decorators.js";
-import type { JollyChangeDetail } from "@jolly-pixel/ui";
+import type {
+  FormDialogFrame,
+  JollyChangeDetail
+} from "@jolly-pixel/ui";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/checkbox";
-
-// Import Internal Dependencies
-import {
-  EditorDialog,
-  type EditorDialogFrame
-} from "./EditorDialog.ts";
 
 // CONSTANTS
 const kChildrenLabel = "Delete children too";
@@ -31,7 +29,7 @@ export interface DeleteResult {
   deleteChildren: boolean;
 }
 
-export class DeleteDialog extends EditorDialog<
+export class DeleteDialog extends FormDialog<
   DeleteContext,
   DeleteResult
 > {
@@ -50,13 +48,20 @@ export class DeleteDialog extends EditorDialog<
     this.deleteChildren = true;
   }
 
-  protected get frame(): EditorDialogFrame {
+  protected get frame(): FormDialogFrame {
     return {
       heading: this.context.heading,
       icon: "trash",
       intent: "danger",
-      confirmLabel: "Delete",
-      confirmVariant: "danger"
+      message: this.context.message,
+      actions: [
+        {
+          value: "confirm",
+          label: "Delete",
+          variant: "danger"
+        }
+      ],
+      focus: "cancel"
     };
   }
 
@@ -73,19 +78,13 @@ export class DeleteDialog extends EditorDialog<
     };
   }
 
-  protected focusTarget(): HTMLElement | null {
-    return this.cancelButton;
-  }
-
-  protected renderFields(): TemplateResult {
+  protected override renderFields(): TemplateResult {
     const {
       hasChildren,
-      childrenLabel = kChildrenLabel,
-      message = ""
+      childrenLabel = kChildrenLabel
     } = this.context;
 
     return html`
-      ${message === "" ? nothing : html`<p>${message}</p>`}
       ${hasChildren ?
         html`
           <jolly-checkbox

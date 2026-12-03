@@ -177,16 +177,11 @@ export class BlockEditDialog extends EditingElement {
         </div>
 
         <jolly-button
-          slot="actions"
+          slot="leading"
           variant="danger"
           icon="trash"
           @click=${this.#confirmDelete}
         >Delete</jolly-button>
-        <jolly-button
-          slot="actions"
-          variant="accent"
-          @click=${this.#close}
-        >Close</jolly-button>
       </jolly-dialog>
     `;
   }

@@ -5,14 +5,12 @@ import {
   type TemplateResult
 } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import type { JollyChangeDetail } from "@jolly-pixel/ui";
+import type {
+  FormDialogFrame,
+  JollyChangeDetail
+} from "@jolly-pixel/ui";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/checkbox";
-
-// Import Internal Dependencies
-import {
-  TextureDialog,
-  type TextureDialogFrame
-} from "./TextureDialog.ts";
 
 // CONSTANTS
 const kMessage = "Make the texture transparent? " +
@@ -28,9 +26,8 @@ export interface ClearTextureResult {
 }
 
 @customElement("clear-texture-dialog")
-export class ClearTextureDialog extends TextureDialog<
+export class ClearTextureDialog extends FormDialog<
   ClearTextureContext,
-  "confirm",
   ClearTextureResult
 > {
   @state()
@@ -45,7 +42,7 @@ export class ClearTextureDialog extends TextureDialog<
     this.includeUV = false;
   }
 
-  protected get frame(): TextureDialogFrame<"confirm"> {
+  protected get frame(): FormDialogFrame {
     return {
       heading: "Clear texture",
       icon: "clearTexture",
@@ -57,8 +54,7 @@ export class ClearTextureDialog extends TextureDialog<
           label: "Clear",
           variant: "danger"
         }
-      ],
-      focus: "confirm"
+      ]
     };
   }
 
@@ -75,7 +71,7 @@ export class ClearTextureDialog extends TextureDialog<
     };
   }
 
-  protected renderFields(): TemplateResult | typeof nothing {
+  protected override renderFields(): TemplateResult | typeof nothing {
     if (!this.hasUVRegions) {
       return nothing;
     }

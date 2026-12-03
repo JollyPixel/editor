@@ -46,8 +46,7 @@ export async function askNewTag(): Promise<NewTag | null> {
         label: "Create",
         variant: "accent"
       }
-    ],
-    focus: "create"
+    ]
   });
 
   return choice === null ?
