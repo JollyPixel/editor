@@ -151,8 +151,14 @@ export class SceneEditorScene extends Systems.Scene {
     const environment: SceneEnvironmentTarget = {
       apply: (reference) => link.link(reference?.id ?? null)
     };
-    const assets = new EditAssets(components, this.#options.session, {
-      loaded: () => binding.rebuild()
+    const assets = new EditAssets({
+      components,
+      session: this.#options.session,
+      slots: assetSlots,
+      log: this.#options.log,
+      updates: {
+        loaded: () => binding.rebuild()
+      }
     });
     teardown.defer(() => assets.dispose());
     const prefabs = new PrefabScenes(this.#options.openScene);
