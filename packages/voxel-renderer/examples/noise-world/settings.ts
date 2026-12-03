@@ -40,6 +40,7 @@ export class WorldSettings {
   readonly traa: boolean;
   readonly shadows: boolean;
   readonly nearestTiles: boolean;
+  readonly blendedWater: boolean;
 
   constructor(
     params: URLSearchParams
@@ -57,6 +58,7 @@ export class WorldSettings {
     this.traa = readFlag(params, "traa", true);
     this.shadows = readFlag(params, "shadows", true);
     this.nearestTiles = params.get("minification") === "nearest";
+    this.blendedWater = params.get("water") === "blend";
   }
 }
 

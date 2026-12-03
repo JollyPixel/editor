@@ -16,7 +16,10 @@ import {
 
 // Import Internal Dependencies
 import { createExamplePane } from "../shared/example-pane.ts";
-import { temporalAntialiasing } from "./antialiasing.ts";
+import {
+  blendedWaterPipelines,
+  opaqueWaterPipelines
+} from "./pipelines.ts";
 import { Daylight } from "./daylight.ts";
 import {
   MAX_SEED,
@@ -47,7 +50,9 @@ const kMaxDetailChunks = 40;
 const kMaxBlendWidth = 64;
 
 const settings = new WorldSettings(new URLSearchParams(window.location.search));
-const blockset = createTerrainBlockset();
+const blockset = createTerrainBlockset({
+  blendedWater: settings.blendedWater
+});
 
 const blocksets = await loadBlocksets([blockset.definition]);
 
@@ -169,8 +174,12 @@ const controls = {
   traa: settings.traa,
   flight: false
 };
-const traaPipeline = temporalAntialiasing();
-flyCamera.postProcessing = settings.traa ? traaPipeline : null;
+const pipelines = settings.blendedWater ?
+  blendedWaterPipelines() :
+  opaqueWaterPipelines();
+flyCamera.postProcessing = settings.traa ?
+  pipelines.antialiased :
+  pipelines.aliased;
 
 const worldFolder = pane.addFolder({ title: "World" });
 worldFolder.addMonitors(worldStats, {
@@ -428,7 +437,9 @@ function setTemporalAntialiasing(
   value: boolean
 ): void {
   controls.traa = value;
-  flyCamera.postProcessing = value ? traaPipeline : null;
+  flyCamera.postProcessing = value ?
+    pipelines.antialiased :
+    pipelines.aliased;
 }
 
 function applyFarDistance(): void {

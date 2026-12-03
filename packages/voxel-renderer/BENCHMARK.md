@@ -45,6 +45,7 @@ gets a GPU timestamp query, so the report splits the GPU frame by pass:
 node bench/frame.bench.ts
 node bench/frame.bench.ts --compare D:/jpb/packages/voxel-renderer
 node bench/frame.bench.ts --params "traa=0&shadows=0" --vsync
+node bench/frame.bench.ts --params "water=blend"
 ```
 
 | Option | Default | Effect |

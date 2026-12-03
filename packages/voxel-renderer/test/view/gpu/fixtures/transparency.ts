@@ -53,6 +53,7 @@ export interface ProbeOptions {
   gray?: number;
   lights?: ProbeLights;
   hideAfterFirstFrame?: boolean;
+  attachmentBlending?: boolean;
 }
 
 export interface ProbeLights {
@@ -71,6 +72,14 @@ export async function probe(options: ProbeOptions): Promise<number[]> {
     !("isWebGPUBackend" in renderer.backend)) {
     renderer.dispose();
     throw new Error("The native WebGPU probe fell back to WebGL.");
+  }
+  if (options.attachmentBlending === false) {
+    Object.assign(
+      renderer.backend,
+      "isWebGLBackend" in renderer.backend ?
+        { drawBuffersIndexedExt: null } :
+        { compatibilityMode: true }
+    );
   }
   renderer.toneMapping = THREE.NoToneMapping;
   const target = new THREE.RenderTarget(32, 32);

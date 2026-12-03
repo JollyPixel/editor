@@ -104,6 +104,19 @@ export function water(
   });
 }
 
+export function translucent(
+  painter: TilePainter,
+  alpha: number
+): TilePainter {
+  return (tile) => {
+    painter(tile);
+    tile.each((u, v) => {
+      const [r, g, b] = tile.get(u, v);
+      tile.set(u, v, [r, g, b, alpha]);
+    });
+  };
+}
+
 export function rock(
   palette: Palette
 ): TilePainter {

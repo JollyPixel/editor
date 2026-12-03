@@ -23,3 +23,9 @@ These hold for every workspace that renders with `three/webgpu`.
   per-draw geometry state, such as `indirectOffset`, in `onAfterRender`.
 - A hidden browser tab renders no frames: `requestAnimationFrame` stops, so
   matrices and render hooks go stale during browser automation.
+- `renderer.clear()` clears every MRT attachment after the first to
+  `(0, 0, 0, 1)`, ignoring `MRTNode.setClearColor`. Only a render with
+  `autoClearColor` uses the MRT clear colours.
+- The first render into a new target with `autoClearDepth` off clears its
+  depth texture, even one shared with another target. A `renderer.clear()`
+  on that target first marks its depth as initialized.

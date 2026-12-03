@@ -29,11 +29,13 @@ import {
   ripples,
   rock,
   snow,
+  translucent,
   water
 } from "./painters.ts";
 
 // CONSTANTS
 const kCols = 4;
+const kBlendedWaterAlpha = 170;
 
 const kGrass = new Palette("#3a7520", "#468a26", "#539e2c", "#62b033", "#74c03b", "#89cf45", "#a0dc55");
 const kDirt = new Palette("#5a3a22", "#6b4629", "#7d5331", "#8f613a", "#a17045", "#b38052");
@@ -115,6 +117,25 @@ const kBlockSpecs: TerrainBlockSpec[] = [
   { id: TerrainBlock.BirchLeaves, name: "Birch leaves", tile: "birchLeaves", ...kFoliage }
 ];
 
+interface TerrainVariant {
+  tiles: Readonly<Record<TileName, TilePainter>>;
+  specs: readonly TerrainBlockSpec[];
+}
+
+const kOpaqueWater: TerrainVariant = {
+  tiles: kTiles,
+  specs: kBlockSpecs
+};
+const kBlendedWater: TerrainVariant = {
+  tiles: {
+    ...kTiles,
+    water: translucent(kTiles.water, kBlendedWaterAlpha)
+  },
+  specs: kBlockSpecs.map((spec): TerrainBlockSpec => (
+    spec.id === TerrainBlock.Water ? { ...spec, alphaMode: "blend" } : spec
+  ))
+};
+
 export const TERRAIN_BLEND_GROUPS: readonly BlendGroupJSON[] = [
   { id: "grass", width: 10, priority: 2 },
   { id: "sand", width: 8, priority: 1 },
@@ -123,14 +144,21 @@ export const TERRAIN_BLEND_GROUPS: readonly BlendGroupJSON[] = [
   { id: "snow", width: 12, priority: 3 }
 ];
 
+export interface TerrainBlocksetOptions {
+  id?: string;
+  blendedWater?: boolean;
+}
+
 export interface TerrainBlockset {
   definition: BlocksetDefinition;
   blocks: BlockDefinition[];
 }
 
 export function createTerrainBlockset(
-  id = "terrain"
+  options: TerrainBlocksetOptions = {}
 ): TerrainBlockset {
+  const { id = "terrain", blendedWater = false } = options;
+  const { tiles, specs } = blendedWater ? kBlendedWater : kOpaqueWater;
   const atlas = new AtlasCanvas({
     cols: kCols,
     rows: Math.ceil(kTileNames.length / kCols),
@@ -138,7 +166,7 @@ export function createTerrainBlockset(
   });
   for (const [index, name] of kTileNames.entries()) {
     const tile = new TileCanvas(index + 1);
-    kTiles[name](tile);
+    tiles[name](tile);
     atlas.putImage(
       atlas.tileAt(index),
       new ImageData(tile.pixels, TILE_SIZE, TILE_SIZE)
@@ -147,7 +175,7 @@ export function createTerrainBlockset(
 
   return {
     definition: atlas.toBlockset(id),
-    blocks: kBlockSpecs.map((spec) => toBlockDefinition(atlas, spec))
+    blocks: specs.map((spec) => toBlockDefinition(atlas, spec))
   };
 }
 
