@@ -80,12 +80,13 @@ interface RuntimeCore<TWorld, TScene, TMetrics> {
 ```
 
 See [`OverlayLayer`](./OverlayLayer.md) and [`RuntimeMetrics`](./RuntimeMetrics.md).
+The corner HUD and the readout panel mount through `runtime.metrics`.
 
 ## Methods
 
 ### load(options?): Promise\<void\>
 
-Runs startup, then `start()`. See [loading and startup](#loading-and-startup).
+Runs startup and calls `start()`. See [loading and startup](#loading-and-startup).
 
 ### start(): void
 
@@ -110,14 +111,26 @@ Requests a frame and resolves once a frame has rendered and emitted
 
 Awaits `nextFrame()` `count` times.
 
-The corner HUD and the readout panel mount through
-[`runtime.metrics`](./RuntimeMetrics.md).
+### compiledFrame(): Promise\<void\>
+
+Awaits two frames, so that a scene `load()` just activated has awoken and
+drawn. Then, while the backend reports `pendingCompiles`, it awaits
+`compiled()` and another frame. Resolves once a frame has drawn every object.
+Never resolves while stopped.
 
 ## Loading and startup
 
 `load()` configures the device, loads startup assets and the initial scene
 behind a loading screen, then calls `start()`. The step order is in
 [ARCHITECTURE.md](../../ARCHITECTURE.md#startup).
+
+With a loading screen, the runtime starts while the screen still covers the
+canvas. The screen reads "Compiling shaders..." and stays up until
+`compiledFrame()` resolves, so the first visible frame draws every object of
+the scene. The wait lasts at most 3 s and is skipped while the page is hidden.
+The scene's `awake()`, `start()` and first updates therefore run behind the
+screen. Frames missed during that wait do not count toward halving the render
+rate.
 
 ```ts
 interface RuntimeCoreLoadOptions<TScene> {
@@ -129,7 +142,7 @@ interface RuntimeCoreLoadOptions<TScene> {
   maxFps?: number;
   /** Shows the canvas at once and ignores the two options below. @default false */
   skipLoadingScreen?: boolean;
-  /** Minimum milliseconds the screen shows before assets load. @default 850 */
+  /** Minimum milliseconds the screen shows; assets load meanwhile. @default 850 */
   loadingDelay?: number;
   /** Parent of the loading screen. @default document.body */
   loadingContainer?: HTMLElement;
@@ -170,7 +183,9 @@ shows up as an FPS drop.
 scene is given. Once started, `load()` opens a `first frame` step with
 `visibility` (`document.visibilityState`) that ends on the first rendered
 frame. A `first frame` that never ends next to `visibility: "hidden"` explains
-a scene that never woke.
+a scene that never woke. With a loading screen and a visible page, a `compile`
+step follows and ends when `compiledFrame()` resolves, even after the screen
+stopped waiting at 3 s.
 
 ## RuntimeBackend
 
@@ -179,12 +194,14 @@ interface RuntimeBackend<TWorld, TScene, TMetrics> {
   readonly world: TWorld;
   readonly frameSource: FrameSource;
   readonly metrics: TMetrics; // runtime.metrics.renderer
+  readonly pendingCompiles: number;
 
   adaptPixelRatio(ratio: number): void;
   loadScene(
     scene: TScene,
     onProgress: (progress: RuntimeSceneProgress) => void
   ): Promise<void>;
+  compiled(): Promise<void>;
   start(): void;
   stop(): void;
   dispose(): void;
@@ -198,6 +215,9 @@ interface RuntimeBackend<TWorld, TScene, TMetrics> {
   pixel ratio.
 - `load()` awaits `loadScene()` for its `scene` option and shows the reported
   `completed`, `total`, and `currentAsset` on the loading screen.
+- `pendingCompiles` counts the shader compiles in flight, and `compiled()`
+  resolves once none is left. `compiledFrame()` reads both. A backend that
+  compiles synchronously returns `0` and a resolved promise.
 - `runtime.start()` calls `start()` before starting the loop, and
   `runtime.stop()` calls `stop()` before stopping it.
 - `runtime.dispose()` calls `dispose()` last. The backend disposes its world.

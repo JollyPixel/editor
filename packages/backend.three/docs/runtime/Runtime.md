@@ -82,23 +82,17 @@ interface Runtime<TContext> {
 
 `runtime.metrics.renderer` holds the [renderer counters](./RendererMetrics.md).
 
-## Methods
-
-### compiledFrame(): Promise\<void\>
-
-Awaits two frames, so that a scene `load()` just activated has awoken and
-drawn. Then, while the renderer has
-[pipelines compiling](../systems/renderer.md#pipeline-compiles), it waits for
-them and awaits another frame. Resolves once a frame has drawn every object.
-Never resolves while stopped.
-
 ## Loading and startup
 
-`load()` comes from `RuntimeCore`. Its `scene` is a `Systems.Scene`; the
+`load()` and `compiledFrame()` come from `RuntimeCore`; the latter waits for
+the renderer's [pipeline compiles](../systems/renderer.md#pipeline-compiles).
+`load()` takes a `Systems.Scene` as its `scene`; the
 runtime awaits its `SceneLoad.done` and shows its progress on the loading
-screen. A ready scene becomes active on the next frame, so `load()` resolves
-before the scene's `awake()` runs. The screen is covered by the
-[loading screen guide](../guides/loading-screen.md).
+screen. A ready scene becomes active on the next frame. With the loading
+screen, `load()` then awaits `compiledFrame()` behind it (3 s at most), so the
+scene has awoken and drawn by the time `load()` resolves. With
+`skipLoadingScreen`, `load()` resolves before the scene's `awake()` runs. The
+screen is covered by the [loading screen guide](../guides/loading-screen.md).
 
 `start()` also mounts the view helper, then connects and starts the world;
 `stop()` reverses it.

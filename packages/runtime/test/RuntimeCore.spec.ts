@@ -3,27 +3,19 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
-// Import Third-party Dependencies
-import {
-  AssetCatalog,
-  AssetCoordinator,
-  AssetLoaderRegistry
-} from "@jolly-pixel/asset";
-import { ManualFrameSource } from "@jolly-pixel/loop";
-
 // Import Internal Dependencies
-import { RuntimeCore } from "../src/RuntimeCore.ts";
-import type {
-  RuntimeBackend,
-  RuntimeWorld
-} from "../src/contract/RuntimeBackend.ts";
 import type {
   RuntimeLogger,
   RuntimeLogMeta
 } from "../src/contract/RuntimeLogger.ts";
-
-// CONSTANTS
-const kFrame = 1000 / 60;
+import {
+  FRAME_MS,
+  createRuntime
+} from "./helpers/createRuntime.ts";
+import {
+  advanceTimers,
+  runAllTimers
+} from "./helpers/mockTimers.ts";
 
 describe("RuntimeCore", () => {
   test("load starts the runtime once the scene has loaded", async() => {
@@ -121,6 +113,27 @@ describe("RuntimeCore", () => {
     assert.equal(runtime.loop.scheduler.maxFps, 60);
     dispose();
   });
+
+  test("load keeps the full render rate after frames missed behind the loading screen", async(t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const { runtime, source, dispose } = createRuntime();
+
+    const loading = runtime.load({
+      loadingContainer: container,
+      loadingDelay: 0
+    });
+    await advanceTimers(t, 0);
+    source.run(frames(2300, 3));
+
+    await runAllTimers(t);
+    await loading;
+
+    assert.equal(runtime.loop.scheduler.maxFps, Infinity);
+    dispose();
+    container.remove();
+  });
 });
 
 function frames(
@@ -131,90 +144,10 @@ function frames(
   let elapsed = 0;
   while (elapsed < durationMs) {
     const missed = (deltas.length + 1) % missEvery === 0;
-    const delta = (missed ? 2 : 1) * kFrame;
+    const delta = (missed ? 2 : 1) * FRAME_MS;
     deltas.push(delta);
     elapsed += delta;
   }
 
   return deltas;
-}
-
-interface CreateRuntimeOptions {
-  loadScene?: () => Promise<void>;
-  logger?: RuntimeLogger;
-}
-
-function createRuntime(
-  options: CreateRuntimeOptions = {}
-) {
-  const canvas = document.createElement("canvas");
-  document.body.appendChild(canvas);
-  const source = new ManualFrameSource();
-  const backend: RuntimeBackend<RuntimeWorld, string> = {
-    world: createWorld(),
-    frameSource: source,
-    metrics: { metrics: [] },
-    adaptPixelRatio: () => undefined,
-    loadScene: options.loadScene ?? (() => Promise.resolve()),
-    start: () => undefined,
-    stop: () => undefined,
-    dispose: () => undefined
-  };
-  const runtime = new RuntimeCore(canvas, backend, {
-    logger: options.logger
-  });
-
-  return {
-    runtime,
-    source,
-    dispose(): void {
-      runtime.dispose();
-      canvas.remove();
-    }
-  };
-}
-
-function createWorld(): RuntimeWorld {
-  const invalidated = new Set<() => void>();
-  const updated = new Set<() => void>();
-
-  return {
-    animating: false,
-    input: {
-      wasActive: false,
-      keyboard: {
-        on: () => undefined,
-        off: () => undefined
-      },
-      gamepad: {
-        connectedGamepads: 0,
-        wasActive: false,
-        sample: () => undefined
-      }
-    },
-    assetCoordinator: new AssetCoordinator({
-      catalog: new AssetCatalog([]),
-      loaders: new AssetLoaderRegistry()
-    }),
-    tick() {
-      const handlers = [...updated];
-      updated.clear();
-      for (const handler of handlers) {
-        handler();
-      }
-
-      return false;
-    },
-    invalidate() {
-      for (const handler of invalidated) {
-        handler();
-      }
-    },
-    on(_type, handler) {
-      invalidated.add(handler);
-    },
-    once(_type, handler) {
-      updated.add(handler);
-    }
-  };
 }

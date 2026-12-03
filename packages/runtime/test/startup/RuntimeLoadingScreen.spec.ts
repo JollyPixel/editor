@@ -118,7 +118,7 @@ describe("RuntimeLoadingScreen", () => {
     assert.strictEqual(loading.errorStack, cause.stack);
   });
 
-  test("fills progress and reveals the canvas once an empty load completes", async(t) => {
+  test("reads compiling shaders, then fills progress and reveals the canvas", async(t) => {
     t.mock.method(window, "setTimeout", (handler: TimerHandler) => {
       if (typeof handler === "function") {
         handler();
@@ -139,15 +139,16 @@ describe("RuntimeLoadingScreen", () => {
     assert.ok(loading instanceof Loading);
 
     screen.progress({ completed: 0, total: 0 }, null);
-    const completion = screen.complete();
+    const completion = screen.complete(() => Promise.resolve());
 
-    assert.strictEqual(loading.progress, 1);
-    assert.strictEqual(loading.maxProgress, 1);
-    assert.strictEqual(loading.progressPercentage, 100);
+    assert.strictEqual(loading.assetName, "Compiling shaders...");
     assert.strictEqual(canvas.style.opacity, "0");
 
     await completion;
 
+    assert.strictEqual(loading.progress, 1);
+    assert.strictEqual(loading.maxProgress, 1);
+    assert.strictEqual(loading.progressPercentage, 100);
     assert.strictEqual(canvas.style.opacity, "1");
     assert.strictEqual(loading.isConnected, false);
   });
