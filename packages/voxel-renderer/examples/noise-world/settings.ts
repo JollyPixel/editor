@@ -27,6 +27,12 @@ const kViewBounds: IntBounds = {
   min: 0,
   max: 24
 };
+const kFarBounds: IntBounds = {
+  default: 14,
+  min: 0,
+  max: 40
+};
+export const DEFAULT_COARSE_DISTANCES: readonly number[] = [8, 16];
 const kMaxWorkers = 32;
 const kSmallWorldSize = 512;
 
@@ -36,10 +42,13 @@ export class WorldSettings {
   readonly seed: number;
   readonly workers: number;
   readonly viewDistance: number;
+  readonly farDistance: number;
+  readonly coarseDistances: readonly number[];
   readonly flight: boolean;
   readonly traa: boolean;
   readonly shadows: boolean;
   readonly nearestTiles: boolean;
+  readonly blendedWater: boolean;
 
   constructor(
     params: URLSearchParams
@@ -53,10 +62,13 @@ export class WorldSettings {
       max: kMaxWorkers
     });
     this.viewDistance = readInt(params, "view", kViewBounds);
+    this.farDistance = readInt(params, "far", kFarBounds);
+    this.coarseDistances = readDistances(params, "coarse");
     this.flight = readFlag(params, "flight", false);
     this.traa = readFlag(params, "traa", true);
     this.shadows = readFlag(params, "shadows", true);
     this.nearestTiles = params.get("minification") === "nearest";
+    this.blendedWater = params.get("water") === "blend";
   }
 }
 
@@ -71,6 +83,26 @@ function readFlag(
   }
 
   return value !== "0" && value !== "false";
+}
+
+function readDistances(
+  params: URLSearchParams,
+  key: string
+): readonly number[] {
+  const value = params.get(key);
+  if (value === null) {
+    return DEFAULT_COARSE_DISTANCES;
+  }
+
+  const distances: number[] = [];
+  for (const part of value.split(",")) {
+    const distance = Number.parseInt(part, 10);
+    if (distance > (distances.at(-1) ?? 0)) {
+      distances.push(distance);
+    }
+  }
+
+  return distances;
 }
 
 function defaultWorkerCount(

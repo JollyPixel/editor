@@ -129,7 +129,8 @@ class ChunkBlendNode extends ChunkTextureNode {
 
 export function pulledFaceNodes(
   templates: FaceTemplateTable,
-  lightSpan: FloatNode = float(1)
+  lightSpan: FloatNode = float(1),
+  tileRepeat = 1
 ): PulledFaceNodes {
   const faces = new ChunkFaceNode();
   const face = int(instanceIndex);
@@ -176,7 +177,8 @@ export function pulledFaceNodes(
       regionId.div(int(FACE_REGIONS_PER_ROW))
     )
   );
-  const tileUv = vec2(vertex.w, vs.dot(cornerMask));
+  const faceUv = vec2(vertex.w, vs.dot(cornerMask));
+  const tileUv = tileRepeat === 1 ? faceUv : faceUv.mul(tileRepeat);
   const position = cellPosition.add(local);
 
   return {
@@ -204,6 +206,7 @@ export function pulledFaceNodes(
 export interface VertexPullingOptions {
   blended?: boolean;
   lightSpan?: FloatNode;
+  tileRepeat?: number;
 }
 
 export function enableVertexPulling(
@@ -211,8 +214,8 @@ export function enableVertexPulling(
   templates: FaceTemplateTable,
   options: VertexPullingOptions = {}
 ): TileInputs {
-  const { blended = false, lightSpan } = options;
-  const nodes = pulledFaceNodes(templates, lightSpan);
+  const { blended = false, lightSpan, tileRepeat } = options;
+  const nodes = pulledFaceNodes(templates, lightSpan, tileRepeat);
 
   (material as { positionNode?: unknown; }).positionNode = Fn(() => {
     normalLocal.assign(nodes.normal);

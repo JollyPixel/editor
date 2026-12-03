@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { VoxelMeshBuilder } from "../meshing/VoxelMeshBuilder.ts";
 import type { ChunkMaterialCache } from "../shading/ChunkMaterialCache.ts";
 import type { ChunkMeshStore } from "../chunks/ChunkMeshStore.ts";
+import type { CoarseMeshStore } from "../chunks/CoarseMeshStore.ts";
 import type { BlockLight } from "../lighting/BlockLight.ts";
 import {
   LightFalloff,
@@ -62,6 +63,7 @@ export interface VoxelLightingContext {
   meshBuilder: VoxelMeshBuilder;
   materials: ChunkMaterialCache;
   meshes: ChunkMeshStore;
+  coarseMeshes: CoarseMeshStore;
   remesh: (source: string) => void;
   light: BlockLight;
 }
@@ -155,6 +157,7 @@ export class VoxelLighting {
     value: boolean
   ) {
     this.#context.meshes.castShadow = value;
+    this.#context.coarseMeshes.castShadow = value;
   }
 
   get receiveShadow(): boolean {
@@ -165,6 +168,7 @@ export class VoxelLighting {
     value: boolean
   ) {
     this.#context.meshes.receiveShadow = value;
+    this.#context.coarseMeshes.receiveShadow = value;
   }
 
   #syncStrength(): void {

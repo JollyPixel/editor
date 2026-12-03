@@ -16,7 +16,8 @@ const { values } = parseArgs({
     chunk: { type: "string", default: "256" },
     seed: { type: "string", default: "1337" },
     runs: { type: "string", default: "3" },
-    workers: { type: "string", default: "0" }
+    workers: { type: "string", default: "0" },
+    ao: { type: "string", default: "0" }
   }
 });
 
@@ -24,10 +25,10 @@ const runs = Number(values.runs);
 const workers = Number(values.workers);
 
 for (let run = 0; run < runs; run++) {
-  const view = createBenchView(
-    Number(values.chunk),
-    workers > 0 ? nodeMeshWorkers(workers) : undefined
-  );
+  const view = createBenchView(Number(values.chunk), {
+    workers: workers > 0 ? nodeMeshWorkers(workers) : undefined,
+    ambientOcclusion: Number(values.ao)
+  });
 
   const generateStart = performance.now();
   const terrain = populateTerrain(view, {

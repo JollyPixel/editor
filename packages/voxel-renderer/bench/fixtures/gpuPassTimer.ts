@@ -8,6 +8,10 @@ export interface TimedPass {
 
 export interface FrameRecording {
   intervals: number[];
+  /**
+   * Main-thread milliseconds spent in animation frame callbacks, per frame.
+   */
+  cpu: number[];
   passes: TimedPass[];
   frames: number;
   timestamps: boolean;
@@ -40,6 +44,8 @@ export function installGpuPassTimer(
     device: null as any,
     timestamps: false,
     intervals: [] as number[],
+    cpu: [] as number[],
+    frameCpu: 0,
     passes: [] as TimedPass[],
     pending: new Set<Promise<void>>()
   };
@@ -181,17 +187,22 @@ export function installGpuPassTimer(
     if (time !== state.lastFrameAt) {
       if (state.measuring && state.lastFrameAt > 0) {
         state.intervals.push(time - state.lastFrameAt);
+        state.cpu.push(state.frameCpu);
       }
       state.lastFrameAt = time;
+      state.frameCpu = 0;
       state.frame++;
       state.passIndex = 0;
     }
+    const start = performance.now();
     callback(time);
+    state.frameCpu += performance.now() - start;
   });
 
   const timer: GpuPassTimer = {
     start() {
       state.intervals = [];
+      state.cpu = [];
       state.passes = [];
       state.lastFrameAt = 0;
       state.measuring = true;
@@ -203,6 +214,7 @@ export function installGpuPassTimer(
 
       return {
         intervals: state.intervals,
+        cpu: state.cpu,
         passes: state.passes,
         frames,
         timestamps: state.timestamps

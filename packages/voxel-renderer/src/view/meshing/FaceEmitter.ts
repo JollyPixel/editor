@@ -11,6 +11,9 @@ import {
   type FaceBlendNeighbours
 } from "./faceBlend.ts";
 
+// CONSTANTS
+const kSkirtDepth = 2;
+
 export class FaceEmitter {
   #pass: ChunkMeshPass;
   // oxlint-disable-next-line unicorn/no-new-array
@@ -41,7 +44,9 @@ export class FaceEmitter {
         variant,
         face
       );
-      if (hidden) {
+      const culled = hidden &&
+        !(this.#pass.skirts && this.#closesSkirt(offset, wx, wy, wz));
+      if (culled) {
         this.#pass.stats.culledFaces++;
 
         return;
@@ -49,6 +54,39 @@ export class FaceEmitter {
     }
 
     this.emit(variant, face, wx, wy, wz);
+  }
+
+  #closesSkirt(
+    offset: readonly number[],
+    wx: number,
+    wy: number,
+    wz: number
+  ): boolean {
+    if (offset[1] !== 0) {
+      return false;
+    }
+
+    const {
+      chunk,
+      neighbourhood,
+      worldOriginX,
+      worldOriginZ
+    } = this.#pass;
+    const nx = wx + offset[0];
+    const nz = wz + offset[2];
+    const lx = nx - worldOriginX;
+    const lz = nz - worldOriginZ;
+    if (lx >= 0 && lz >= 0 && lx < chunk.size && lz < chunk.size) {
+      return false;
+    }
+
+    for (let rise = 1; rise <= kSkirtDepth; rise++) {
+      if (neighbourhood.isVacantAt(nx, wy + rise, nz)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   emit(

@@ -41,13 +41,17 @@ export interface VoxelMeshBuilderOptions {
   visibility?: MeshableLayerVisibility;
 }
 
+interface MeshSettings {
+  ambientOcclusion: boolean;
+}
+
 export class VoxelMeshBuilder {
   readonly stats = new MeshBuildStats();
-
-  ambientOcclusion: boolean;
-
   readonly faceTemplates: FaceTemplateTable;
 
+  #options: VoxelMeshBuilderOptions;
+  #settings: MeshSettings;
+  #skirts = false;
   #faceRangeRecords: FaceRangeRecords | null;
   #world: MeshableWorld;
   #visibility: MeshableLayerVisibility | undefined;
@@ -86,15 +90,19 @@ export class VoxelMeshBuilder {
     return window;
   };
   #occluders = new Int8Array(0);
+  #coverage = new Uint8Array(0);
 
   constructor(
     options: VoxelMeshBuilderOptions
   ) {
+    this.#options = options;
     this.#world = options.world;
     this.#visibility = options.visibility;
     this.faceTemplates = options.faceTemplates ?? new FaceTemplateTable();
     this.#faceRangeRecords = options.faceRangeRecords ?? null;
-    this.ambientOcclusion = options.ambientOcclusion ?? false;
+    this.#settings = {
+      ambientOcclusion: options.ambientOcclusion ?? false
+    };
     this.#variants = new BlockVariantCache({
       blockRegistry: options.blockRegistry,
       shapeRegistry: options.shapeRegistry,
@@ -105,6 +113,32 @@ export class VoxelMeshBuilder {
       regions: this.faceTemplates.regions
     });
     this.#mesher = new ChunkMesher(this.#variants);
+  }
+
+  get ambientOcclusion(): boolean {
+    return this.#settings.ambientOcclusion;
+  }
+
+  set ambientOcclusion(
+    value: boolean
+  ) {
+    this.#settings.ambientOcclusion = value;
+  }
+
+  coarsen(
+    world: MeshableWorld
+  ): VoxelMeshBuilder {
+    const builder = new VoxelMeshBuilder({
+      ...this.#options,
+      world,
+      faceTemplates: this.faceTemplates,
+      faceRangeRecords: this.#faceRanges(),
+      blendGroups: undefined
+    });
+    builder.#settings = this.#settings;
+    builder.#skirts = true;
+
+    return builder;
   }
 
   buildChunkGeometries(
@@ -150,13 +184,17 @@ export class VoxelMeshBuilder {
   createGeometry(
     data: PulledMeshData
   ): PulledChunkGeometry {
-    this.#faceRangeRecords ??= new FaceRangeRecords();
-
     return PulledChunkGeometry.fromMeshData(
       data,
       this.faceTemplates,
-      this.#faceRangeRecords
+      this.#faceRanges()
     );
+  }
+
+  #faceRanges(): FaceRangeRecords {
+    this.#faceRangeRecords ??= new FaceRangeRecords();
+
+    return this.#faceRangeRecords;
   }
 
   #mesh(
@@ -185,6 +223,7 @@ export class VoxelMeshBuilder {
       minWz: worldOriginZ - 1,
       allocateVoxelWindow: this.#allocateVoxelWindow,
       occluders: this.ambientOcclusion ? this.#allocateOccluderWindow(chunkSize) : null,
+      coverage: this.#allocateCoverage(chunkSize),
       visibility: this.#visibility
     });
 
@@ -203,7 +242,8 @@ export class VoxelMeshBuilder {
         worldOriginZ,
         stats,
         resolveFaceBuffer: this.#resolveFaceBuffer,
-        ambientOcclusion: this.ambientOcclusion
+        ambientOcclusion: this.ambientOcclusion,
+        skirts: this.#skirts
       });
     }
 
@@ -223,6 +263,21 @@ export class VoxelMeshBuilder {
     }
 
     return this.#occluders;
+  }
+
+  #allocateCoverage(
+    chunkSize: number
+  ): Uint8Array | null {
+    if (chunkSize > kMaxWindowChunkSize) {
+      return null;
+    }
+
+    const span = chunkSize + 2;
+    if (this.#coverage.length !== span * span * span) {
+      this.#coverage = new Uint8Array(span * span * span);
+    }
+
+    return this.#coverage;
   }
 
   #count(

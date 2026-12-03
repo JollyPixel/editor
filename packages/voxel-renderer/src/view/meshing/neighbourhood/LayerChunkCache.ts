@@ -7,6 +7,7 @@ import {
   VOXEL_ABSENT,
   type PackedVoxel
 } from "../../../document/world/storage/packedVoxel.ts";
+import { fillShell } from "./fillShell.ts";
 
 // CONSTANTS
 const kSpan = 3;
@@ -28,6 +29,7 @@ export interface LayerChunkCacheOptions {
 export class LayerChunkCache {
   readonly layer: MeshableLayer;
   readonly empty: boolean = true;
+  readonly aligned: boolean;
 
   #size: number;
   #shift: number;
@@ -100,11 +102,18 @@ export class LayerChunkCache {
     this.#minWx = minWx;
     this.#minWy = minWy;
     this.#minWz = minWz;
+    this.aligned = this.#centreWx === minWx + 1 &&
+      this.#centreWy === minWy + 1 &&
+      this.#centreWz === minWz + 1;
 
     const { window = null } = options;
     if (!this.empty) {
       this.#pendingWindow = window;
     }
+  }
+
+  get centreChunk(): MeshableChunk | null {
+    return this.#centreChunk;
   }
 
   packedAt(
@@ -153,18 +162,13 @@ export class LayerChunkCache {
     this.#pendingWindow = null;
 
     const chunk = this.#centreChunk;
-    if (
-      chunk === null ||
-      this.#centreWx !== this.#minWx + 1 ||
-      this.#centreWy !== this.#minWy + 1 ||
-      this.#centreWz !== this.#minWz + 1
-    ) {
+    if (chunk === null || !this.aligned) {
       window.fill(kUnresolved);
 
       return window;
     }
 
-    fillUnresolvedShell(window, span);
+    fillShell(window, span, 1, { inside: VOXEL_ABSENT, shell: kUnresolved });
     const { shift, mask } = chunk;
     const shiftZ = shift * 2;
     const { keys, values, capacity } = chunk.store;
@@ -260,27 +264,5 @@ export class LayerChunkCache {
     return (dx | dy | dz) >= 0 && dx < kSpan && dy < kSpan && dz < kSpan ?
       this.#chunks[(dx * kSpan * kSpan) + (dy * kSpan) + dz] :
       this.layer.chunkAt(cx, cy, cz) ?? null;
-  }
-}
-
-function fillUnresolvedShell(
-  window: Int32Array,
-  span: number
-): void {
-  const last = span - 1;
-  const plane = span * span;
-
-  window.fill(VOXEL_ABSENT);
-  window.fill(kUnresolved, 0, plane);
-  window.fill(kUnresolved, last * plane, plane * span);
-  for (let z = 1; z < last; z++) {
-    const base = z * plane;
-    window.fill(kUnresolved, base, base + span);
-    window.fill(kUnresolved, base + (last * span), base + plane);
-    for (let y = 1; y < last; y++) {
-      const row = base + (y * span);
-      window[row] = kUnresolved;
-      window[row + last] = kUnresolved;
-    }
   }
 }

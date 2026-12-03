@@ -61,6 +61,27 @@ The node's value is the final colour, so further nodes can use it. The
 
 Pass `{ samples: 0 }` when a later node samples the depth or MRT textures.
 
+Nodes that take a texture, such as `traa()`, turn a pass node into its
+`getTextureNode()`, the opaque image without translucent texels. Wrap the pass
+in `rtt()` to hand them the final colour:
+
+```ts
+import { traa } from "three/addons/tsl/display/TRAANode.js";
+import { mrt, output, rtt, velocity } from "three/tsl";
+
+camera.postProcessing = ({ scene, camera }) => {
+  const scenePass = voxelTransparencyPass(scene, camera, { samples: 0 });
+  scenePass.setMRT(mrt({ output, velocity }));
+
+  return traa(
+    rtt(scenePass),
+    scenePass.getTextureNode("depth"),
+    scenePass.getTextureNode("velocity"),
+    camera
+  );
+};
+```
+
 ```ts
 import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { mrt, normalView, output, vec3, vec4 } from "three/tsl";
@@ -104,7 +125,7 @@ not bloom.
 - Colour is a depth-weighted average, not exact back-to-front compositing, and
   can shift as the camera moves.
 - Double-sided transparent blocks contribute both their near and far walls.
-- Every transparent material in the scene goes through the pass, voxel or not.
-  When no visible object has one, the two transparent draws are skipped.
-  Their blend settings are replaced during the frame and restored afterwards,
-  so additive effects need a separate render pass.
+- Every transparent material in the scene goes through the pass, voxel or not,
+  and its own blend settings are ignored, so additive effects need a separate
+  render pass. When no transparent object is in view, the transparent draw is
+  skipped.

@@ -1,7 +1,10 @@
 // Import Internal Dependencies
 import type { VoxelLayer } from "../../document/world/VoxelLayer.ts";
 import type { VoxelWorld } from "../../document/world/VoxelWorld.ts";
-import type { ChunkMeshWorkers } from "../workers/ChunkMeshWorkers.ts";
+import type {
+  ChunkMeshWorkers,
+  CompletedMesh
+} from "../workers/ChunkMeshWorkers.ts";
 import type {
   ChunkMeshLayout,
   ChunkMeshTarget
@@ -10,12 +13,22 @@ import type { ChunkMeshStore } from "./ChunkMeshStore.ts";
 import { ChunkRebuildQueue } from "./ChunkRebuildQueue.ts";
 import type { ChunkViewport } from "./ChunkViewport.ts";
 import { ChunkVisibility } from "./ChunkVisibility.ts";
+import type { CoarseChunks } from "./CoarseChunks.ts";
+import {
+  chunkMeshTask,
+  coarseMeshTask,
+  type ChunkMeshTask,
+  type PipelineMeshTask
+} from "./meshTasks.ts";
+
+export type PipelineMeshWorkers = ChunkMeshWorkers<PipelineMeshTask>;
 
 export interface ChunkPipelineOptions {
   world: VoxelWorld;
   layout: ChunkMeshLayout;
   meshes: ChunkMeshStore;
-  workers: ChunkMeshWorkers | null;
+  coarse: CoarseChunks;
+  workers: PipelineMeshWorkers | null;
   budgetMs: number;
 }
 
@@ -29,7 +42,8 @@ export class ChunkPipeline {
   #world: VoxelWorld;
   #layout: ChunkMeshLayout;
   #meshes: ChunkMeshStore;
-  #workers: ChunkMeshWorkers | null;
+  #coarse: CoarseChunks;
+  #workers: PipelineMeshWorkers | null;
   #budgetMs: number;
   #queue = new ChunkRebuildQueue();
   #visibility: ChunkVisibility;
@@ -44,6 +58,7 @@ export class ChunkPipeline {
     this.#world = options.world;
     this.#layout = options.layout;
     this.#meshes = options.meshes;
+    this.#coarse = options.coarse;
     this.#workers = options.workers;
     this.#budgetMs = options.budgetMs;
     this.#visibility = new ChunkVisibility({
@@ -60,7 +75,9 @@ export class ChunkPipeline {
   }
 
   get pendingRebuilds(): number {
-    return this.#queue.size + (this.#workers?.pending ?? 0);
+    return this.#queue.size +
+      (this.#workers?.pending ?? 0) +
+      this.#coarse.pending;
   }
 
   get #offloads(): boolean {
@@ -91,7 +108,7 @@ export class ChunkPipeline {
     viewport: ChunkViewport
   ): void {
     this.#queue.clear();
-    this.#workers?.reclaim();
+    this.#reclaimWorkers();
     this.#world.markAllDirty();
     if (!this.#offloads) {
       this.flush(viewport);
@@ -108,6 +125,7 @@ export class ChunkPipeline {
       this.#budgetMs,
       (target) => this.#rebuild(target, viewport, true)
     );
+    this.#drainCoarse(this.#budgetMs, true);
   }
 
   whenIdle(
@@ -124,7 +142,8 @@ export class ChunkPipeline {
   }
 
   clear(): void {
-    this.#workers?.reclaim();
+    this.#reclaimWorkers();
+    this.#coarse.clear();
     this.#meshes.clear();
     this.#visibility.reset();
     this.#scannedViewport = null;
@@ -144,7 +163,7 @@ export class ChunkPipeline {
     this.#visibility.update(viewport);
     this.#installCompleted(viewport);
     if (step.reclaim) {
-      for (const target of this.#workers?.reclaim() ?? []) {
+      for (const target of this.#reclaimWorkers()) {
         this.#queue.push(target);
       }
     }
@@ -153,23 +172,117 @@ export class ChunkPipeline {
       step.budgetMs,
       (target) => this.#rebuild(target, viewport, step.offload)
     );
+    this.#coarse.update(viewport);
+    this.#drainCoarse(step.budgetMs, step.offload);
     this.#settleIdleWaiters(viewport);
+  }
+
+  #reclaimWorkers(): ChunkMeshTarget[] {
+    const targets: ChunkMeshTarget[] = [];
+    for (const task of this.#workers?.reclaim() ?? []) {
+      switch (task.kind) {
+        case "chunk":
+          targets.push(task.plan.target);
+          break;
+        case "coarse":
+          this.#coarse.retry(task.node);
+          break;
+        default:
+          task satisfies never;
+      }
+    }
+
+    return targets;
+  }
+
+  #drainCoarse(
+    budgetMs: number,
+    offload: boolean
+  ): void {
+    if (this.#queue.size > 0) {
+      return;
+    }
+
+    const deadline = budgetMs > 0 ? performance.now() + budgetMs : Infinity;
+    const layers = this.#world.layers();
+    for (const node of this.#coarse.nextBuilds()) {
+      if (performance.now() >= deadline || !this.#hasRoom(offload)) {
+        return;
+      }
+
+      this.#coarse.startBuild(node);
+      this.#build(coarseMeshTask(node, layers), offload);
+    }
+  }
+
+  #hasRoom(
+    offload: boolean
+  ): boolean {
+    return !offload || this.#workers === null || this.#workers.hasCapacity;
+  }
+
+  #build(
+    task: PipelineMeshTask,
+    offload: boolean
+  ): void {
+    if (offload && this.#workers?.dispatch(task)) {
+      return;
+    }
+
+    switch (task.kind) {
+      case "chunk":
+        this.#meshes.build(task.plan);
+        break;
+      case "coarse":
+        this.#coarse.build(task.node);
+        break;
+      default:
+        task satisfies never;
+    }
   }
 
   #installCompleted(
     viewport: ChunkViewport
   ): void {
     for (const completed of this.#workers?.takeCompleted() ?? []) {
-      if (completed.kind === "built") {
-        this.#meshes.install(
-          completed.plan,
-          completed.geometries,
-          completed.stats
-        );
+      const { task } = completed;
+      switch (task.kind) {
+        case "chunk":
+          this.#installChunk(task, completed, viewport);
+          break;
+        case "coarse":
+          if (completed.status === "built") {
+            this.#coarse.install(task.node, completed.geometries);
+          }
+          else {
+            this.#coarse.retry(task.node);
+          }
+          break;
+        default:
+          task satisfies never;
       }
-      else {
-        this.#meshes.rebuild(completed.target, viewport);
-      }
+    }
+  }
+
+  #installChunk(
+    task: ChunkMeshTask,
+    completed: CompletedMesh<PipelineMeshTask>,
+    viewport: ChunkViewport
+  ): void {
+    switch (completed.status) {
+      case "built":
+        this.#meshes.install(task.plan, completed.geometries, completed.stats);
+        break;
+      case "failed":
+        this.#meshes.rebuild(task.plan.target, viewport);
+        break;
+      case "stale":
+        for (const { chunk } of task.plan.members) {
+          chunk.dirty = true;
+        }
+        break;
+      default:
+        completed satisfies never;
     }
   }
 
@@ -211,6 +324,7 @@ export class ChunkPipeline {
     for (const { chunk } of this.#world.drainDetachedChunks()) {
       const placed = this.#meshes.targetContaining(chunk);
       if (placed !== undefined) {
+        this.#coarse.markChunkDirty(placed.origin);
         grew = this.#retire(placed) || grew;
       }
     }
@@ -258,6 +372,7 @@ export class ChunkPipeline {
       }
 
       chunk.dirty = false;
+      this.#coarse.markChunkDirty(origin);
       const target = this.#layout.resolveTarget(layer, chunk);
       const placed = this.#meshes.targetContaining(chunk);
       if (placed !== undefined && placed.key !== target?.key) {
@@ -293,19 +408,13 @@ export class ChunkPipeline {
       }
     }
 
-    const workers = this.#workers;
-    if (!offload || workers === null) {
-      this.#meshes.rebuild(target, viewport);
-
-      return true;
-    }
-    if (!workers.hasCapacity) {
+    if (!this.#hasRoom(offload)) {
       return false;
     }
 
     const plan = this.#meshes.plan(target, viewport);
-    if (plan !== null && !workers.dispatch(plan)) {
-      this.#meshes.build(plan);
+    if (plan !== null) {
+      this.#build(chunkMeshTask(plan, this.#world.chunkSize), offload);
     }
 
     return true;

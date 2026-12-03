@@ -103,16 +103,17 @@ export class ChunkMaterialCache {
 
   resolve(
     geometryKey: ChunkGeometryKey,
-    far = false
+    far = false,
+    tileRepeat = 1
   ): ChunkMaterial {
-    const key = `${geometryKey}:far=${far}`;
+    const key = `${geometryKey}:far=${far}:repeat=${tileRepeat}`;
 
     const cached = this.#materials.get(key);
     if (cached) {
       return cached;
     }
 
-    const entry = this.#create(key, geometryKey, far);
+    const entry = this.#create(key, geometryKey, far, tileRepeat);
     this.#materials.set(key, entry.material);
     this.#entries.set(entry.material, entry);
 
@@ -176,7 +177,8 @@ export class ChunkMaterialCache {
   #create(
     key: string,
     geometryKey: ChunkGeometryKey,
-    far: boolean
+    far: boolean,
+    tileRepeat: number
   ): ChunkMaterialEntry {
     const { blocksetId, surface } = geometryKey;
     const atlas = this.#atlases.resolveAtlas(blocksetId);
@@ -224,7 +226,8 @@ export class ChunkMaterialCache {
       this.faceTemplates,
       {
         blended: geometryKey.blended && !far,
-        lightSpan: this.blockLight.span
+        lightSpan: this.blockLight.span,
+        tileRepeat
       }
     );
     enableTileShading(material, inputs, {
@@ -234,7 +237,8 @@ export class ChunkMaterialCache {
       averages,
       normal: relief ? normal : null,
       flat,
-      alphaToCoverage
+      alphaToCoverage,
+      tileRepeat
     });
     material.map = null;
     group?.applyMaterialFinish(material);

@@ -65,6 +65,8 @@ flowchart TB
 
 - An edit dirties its chunk and the neighbours whose faces it can expose or cover.
 - Rebuilds run within a budget per tick; `flush()` drains the queue at once.
+- Past `range.coarseDistances`, `CoarseChunks` meshes cubes of chunks at a
+  lower resolution, after the chunk queue empties, and hides the chunks they cover.
 - A chunk mesh stores its faces grouped by direction. On WebGPU, each draw
   picks the groups that face its camera as indirect draws, in the shadow pass
   too (`PulledChunkMesh`).

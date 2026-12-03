@@ -20,6 +20,8 @@ It is configurable from the query string:
 | `seed` | `1337` | Terrain seed; the same seed always yields the same world |
 | `workers` | `2` up to 512, `4` above | Mesh workers, capped at `hardwareConcurrency - 1`; `0` meshes on the main thread |
 | `view` | `8` | View distance in chunks; `0` draws every chunk |
+| `far` | `14` | Distance in chunks past which tiles draw flat colours; `0` never |
+| `coarse` | `8,16` | `range.coarseDistances`, comma separated; `0` draws every chunk in full |
 | `flight` | off | `1` flies the camera around the map once meshing ends (also `[O]`) |
 | `traa` | on | `0` starts without temporal antialiasing |
 | `shadows` | on | `0` starts without sun shadows |
@@ -45,6 +47,7 @@ gets a GPU timestamp query, so the report splits the GPU frame by pass:
 node bench/frame.bench.ts
 node bench/frame.bench.ts --compare D:/jpb/packages/voxel-renderer
 node bench/frame.bench.ts --params "traa=0&shadows=0" --vsync
+node bench/frame.bench.ts --params "water=blend"
 ```
 
 | Option | Default | Effect |
@@ -65,7 +68,9 @@ For an A/B, check out the baseline in a worktree, install it, build the
 packages the examples load from `dist/`, and copy the current
 `examples/noise-world` into it so both sides fly the same path.
 
-The GPU columns sum the pass timestamps of each frame. They stay within about
+The GPU columns sum the pass timestamps of each frame. The CPU columns time
+the main thread inside animation frame callbacks; they include any wait for
+the GPU to release a canvas texture, so a GPU-bound run reads high there too. They stay within about
 2% between two runs of the same code, while frame intervals move more because
 they include shadow redraws and CPU work. Hitches count frames longer than
 1.5 times the median.
@@ -82,7 +87,9 @@ pnpm run bench:compare
 ```
 
 `--workers N` meshes in N `worker_threads` ticked at 60 fps; `main thread` then
-reports the event loop busy time instead of the flush duration.
+reports the event loop busy time instead of the flush duration. `--ao 0.75`
+meshes with ambient occlusion, as Noise World does; it is off by default, and
+it adds about half to the meshing time.
 
 Use the minimum of three runs when comparing numbers, since single runs can
 drift a lot on a throttled machine.

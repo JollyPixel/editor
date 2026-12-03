@@ -25,10 +25,16 @@ export interface PopulatedTerrain {
   voxelCount: number;
 }
 
+export interface BenchViewOptions {
+  workers?: MeshWorkerOptions;
+  ambientOcclusion?: number;
+}
+
 export function createBenchView(
   chunkSize: number,
-  workers?: MeshWorkerOptions
+  options: BenchViewOptions = {}
 ): VoxelView {
+  const { workers, ambientOcclusion = 0 } = options;
   const document = new VoxelDocument({
     chunkSize,
     layers: [
@@ -40,6 +46,9 @@ export function createBenchView(
   const view = new VoxelView(document, {
     rendering: {
       alphaTest: 0.5
+    },
+    lighting: {
+      ambientOcclusion
     },
     meshing: {
       workers

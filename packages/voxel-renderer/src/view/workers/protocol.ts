@@ -41,6 +41,7 @@ export interface MeshBuildRequest {
   type: "build";
   id: number;
   chunkSize: number;
+  level: number;
   ambientOcclusion: boolean;
   layers: MeshWorkerLayer[];
   members: MeshWorkerMember[];

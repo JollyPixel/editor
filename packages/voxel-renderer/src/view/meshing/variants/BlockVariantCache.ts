@@ -376,6 +376,15 @@ export class BlockVariantCache {
       kOcclusionFaceMask;
   }
 
+  resolveCommonOcclusionMask(
+    blockId: number,
+    transform: number
+  ): number {
+    const entry = this.#occlusionEntry(blockId, transform);
+
+    return entry & (entry >> kSelfOcclusionShift) & kOcclusionFaceMask;
+  }
+
   #occlusionEntry(
     blockId: number,
     transform: number

@@ -7,7 +7,8 @@ import type {
 } from "../meshing/types.ts";
 import type {
   MeshBuildRequest,
-  MeshWorkerLayer
+  MeshWorkerLayer,
+  MeshWorkerMember
 } from "./protocol.ts";
 import { SharedVoxelChunk } from "./SharedVoxelChunk.ts";
 
@@ -52,24 +53,30 @@ export class SharedVoxelWorld implements MeshableWorld {
 
   load(
     request: MeshBuildRequest
-  ): MeshableLayerChunk[] {
+  ): void {
     const { chunkSize } = request;
     this.chunkSize = chunkSize;
     this.#layers = request.layers.map(
       (layer) => new SharedVoxelLayer(layer, chunkSize)
     );
-
-    const members: MeshableLayerChunk[] = [];
-    for (const { layer: index, cx, cy, cz } of request.members) {
-      const layer = this.#layers[index];
-      const chunk = layer?.chunkAt(cx, cy, cz);
-      if (chunk !== undefined) {
-        members.push({ layer, chunk });
-      }
-    }
-
-    return members;
   }
+}
+
+export function membersIn(
+  world: MeshableWorld,
+  members: readonly MeshWorkerMember[]
+): MeshableLayerChunk[] {
+  const layers = world.layers();
+  const resolved: MeshableLayerChunk[] = [];
+  for (const { layer: index, cx, cy, cz } of members) {
+    const layer = layers[index];
+    const chunk = layer?.chunkAt(cx, cy, cz);
+    if (chunk !== undefined) {
+      resolved.push({ layer, chunk });
+    }
+  }
+
+  return resolved;
 }
 
 function chunkKey(
