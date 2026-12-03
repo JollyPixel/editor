@@ -23,7 +23,9 @@ const kDraft = AccessDraft.from({
       "*": "read"
     }
   },
-  join: "open"
+  join: "open",
+  listed: false,
+  description: ""
 })
   .renameRole("member", "editor")
   .addRole("reviewer");

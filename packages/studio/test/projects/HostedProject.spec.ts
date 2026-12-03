@@ -13,24 +13,39 @@ import { HostedProject } from "../../src/projects/HostedProject.ts";
 
 // CONSTANTS
 const kServer = "http://localhost/jolly/";
+const kListing = {
+  unavailable: null,
+  access: {
+    join: "request",
+    description: ""
+  }
+} as const;
 const kProjects: ProjectsReply = {
   account: {
     id: "alice",
     username: "Alice",
-    owner: true
+    owner: false
   },
   projects: [
     {
+      ...kListing,
       slug: "castle",
-      role: "admin",
-      pending: false,
-      unavailable: null
+      membership: {
+        status: "active",
+        role: "member"
+      }
     },
     {
+      ...kListing,
       slug: "forest",
-      role: "admin",
-      pending: false,
-      unavailable: null
+      membership: {
+        status: "pending"
+      }
+    },
+    {
+      ...kListing,
+      slug: "keep",
+      membership: null
     }
   ]
 };
@@ -48,7 +63,7 @@ function serverFetch(
 }
 
 describe("HostedProject", () => {
-  test("resolves the projects page and the other projects from the project's page", async() => {
+  test("resolves the projects page and the other projects the account joined", async() => {
     const fetch = serverFetch({
       [`${kServer}api/projects/`]: kProjects
     });

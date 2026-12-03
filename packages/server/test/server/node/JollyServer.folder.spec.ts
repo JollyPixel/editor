@@ -18,7 +18,10 @@ import {
 
 // Import Internal Dependencies
 import { PROJECT_MANIFEST_FILE } from "#src/project/ProjectManifest.ts";
-import { PROJECTS_URL_PATH } from "#src/projects/api.ts";
+import {
+  PROJECTS_URL_PATH,
+  projectsReplySchema
+} from "#src/projects/api.ts";
 import { browser } from "#src/testing.ts";
 import {
   PUBLIC_HOST,
@@ -117,7 +120,6 @@ describe("JollyServer over a projects folder", () => {
     const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
 
     const home = await fetch(url, { redirect: "manual" });
-    const signedOut = await fetch(projectsUrl);
     const created = await postJson(alice, projectsUrl, { slug: "moon" });
     const refused = await postJson(bob, projectsUrl, { slug: "sun" });
     const owned = await listProjects(alice, projectsUrl);
@@ -126,24 +128,98 @@ describe("JollyServer over a projects folder", () => {
 
     assert.equal(home.status, 302);
     assert.equal(home.headers.get("location"), "/projects/");
-    assert.equal(signedOut.status, 401);
     assert.deepEqual([created.status, refused.status], [201, 403]);
     assert.deepEqual(owned.map((project) => project.slug), ["castle", "forest", "moon"]);
     assert.deepEqual(listed, [
       {
         slug: "castle",
-        role: "spectator",
-        pending: false,
-        unavailable: null
+        unavailable: null,
+        membership: {
+          status: "active",
+          role: "spectator"
+        },
+        access: {
+          join: "open",
+          description: ""
+        }
       },
       {
         slug: "forest",
-        role: null,
-        pending: true,
-        unavailable: null
+        unavailable: null,
+        membership: {
+          status: "pending"
+        },
+        access: {
+          join: "request",
+          description: ""
+        }
       }
     ]);
     assert.equal(moon.status, 200);
+  });
+
+  test("shows listed projects to a visitor, then the request it registers with", async() => {
+    await using server = await servers.open({
+      castle: "open",
+      forest: "request",
+      keep: "invite",
+      cave: "request"
+    }, {
+      listed: ["forest", "keep"],
+      descriptions: {
+        forest: "A shared forest",
+        cave: "A hidden cave"
+      }
+    });
+    const url = await server.listen(0, "127.0.0.1");
+    const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
+    await browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url))
+      .client.register("Alice", FOLDER_PASSWORD);
+    const bob = browser(new URL(`p/forest${ACCOUNTS_URL_PATH}`, url));
+
+    const visitor = projectsReplySchema.parse(
+      await (await fetch(projectsUrl)).json()
+    );
+    const registration = await bob.client.register("Bob", FOLDER_PASSWORD);
+    const requested = projectsReplySchema.parse(
+      await (await bob.fetch(projectsUrl)).json()
+    );
+
+    assert.equal(visitor.account, null);
+    assert.deepEqual(visitor.projects, [
+      {
+        slug: "forest",
+        unavailable: null,
+        membership: null,
+        access: {
+          join: "request",
+          description: "A shared forest"
+        }
+      },
+      {
+        slug: "keep",
+        unavailable: null,
+        membership: null,
+        access: {
+          join: "invite",
+          description: ""
+        }
+      }
+    ]);
+    assert.deepEqual(registration, { status: "pending" });
+    assert.equal(requested.account?.username, "Bob");
+    assert.deepEqual(
+      requested.projects.map(({ slug, membership }) => [slug, membership]),
+      [
+        [
+          "forest",
+          {
+            status: "pending"
+          }
+        ],
+        ["keep", null]
+      ]
+    );
   });
 
   test("signs an account in at the root for the projects page", async() => {

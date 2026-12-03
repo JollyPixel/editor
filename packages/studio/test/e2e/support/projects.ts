@@ -9,6 +9,7 @@ import { E2E_PASSWORD } from "./account.ts";
 
 export class ProjectsPage {
   readonly root: Locator;
+  readonly header: Locator;
   readonly error: Locator;
   readonly newProjectButton: Locator;
   readonly #page: Page;
@@ -18,6 +19,7 @@ export class ProjectsPage {
   ) {
     this.#page = page;
     this.root = page.locator("studio-projects");
+    this.header = this.root.locator("main > header");
     this.error = this.root.getByRole("alert");
     this.newProjectButton = this.root.getByRole("button", {
       name: "New project"
@@ -31,6 +33,9 @@ export class ProjectsPage {
   async signIn(
     username: string
   ): Promise<void> {
+    await this.header.getByRole("button", {
+      name: "Sign in"
+    }).click();
     const form = this.root.getByRole("form", { name: "Sign in" });
     await form.getByLabel("Username").fill(username);
     await form.getByLabel("Password").fill(E2E_PASSWORD);

@@ -124,15 +124,23 @@ export const projectsPageStyles = css`
 
   .count {
     flex: 1;
+    margin: 0;
     padding-inline-start: var(--jolly-space-1);
     color: var(--jolly-text-muted);
+    font: inherit;
   }
 
   .projects {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--jolly-space-4);
     overflow: auto;
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   section {
@@ -173,6 +181,10 @@ export const projectsPageStyles = css`
 
   .detail {
     color: var(--jolly-text-muted);
+  }
+
+  .description {
+    overflow-wrap: anywhere;
   }
 
   .unavailable {
@@ -253,12 +265,12 @@ export const projectsPageStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--jolly-space-3);
-    width: min(320px, 100%);
-    padding: var(--jolly-space-4);
-    border-radius: var(--projects-radius);
-    background: var(--projects-card);
-    box-shadow: var(--projects-bevel);
-    text-align: start;
+    min-width: 280px;
+  }
+
+  .sign-in-error {
+    margin: 0;
+    color: var(--jolly-danger);
   }
 
   .sign-in label {

@@ -8,6 +8,10 @@ import { ProjectFile } from "@jolly-pixel/asset-server/node";
 
 // Import Internal Dependencies
 import { Project } from "../../project/node/Project.ts";
+import {
+  ProjectAccess,
+  type ProjectAccessData
+} from "../../project/node/ProjectAccess.ts";
 import type { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
 import { ProjectUnavailableError } from "./errors/ProjectUnavailableError.ts";
@@ -52,8 +56,14 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
   idleMs?: number | null;
 }
 
+export type ProjectListing = Pick<
+  ProjectAccessData,
+  "join" | "listed" | "description"
+>;
+
 export interface ProjectStatus extends ProjectEntry {
   id: string | null;
+  access: ProjectListing | null;
   unavailable: string | null;
 }
 
@@ -194,8 +204,20 @@ implements ProjectHost, AsyncDisposable {
     entry: ProjectEntry
   ): Promise<ProjectStatus> {
     let id: string | null = null;
+    let access: ProjectListing | null = null;
     try {
-      id = Project.findId(await ProjectFile.read(entry.root));
+      const file = await ProjectFile.read(entry.root);
+      id = Project.findId(file);
+      const {
+        join,
+        listed,
+        description
+      } = ProjectAccess.read(file.data, file.path);
+      access = {
+        join,
+        listed,
+        description
+      };
       if (id !== null) {
         await this.#openFitting(entry.root);
       }
@@ -203,6 +225,7 @@ implements ProjectHost, AsyncDisposable {
       return {
         ...entry,
         id,
+        access,
         unavailable: null
       };
     }
@@ -210,6 +233,7 @@ implements ProjectHost, AsyncDisposable {
       return {
         ...entry,
         id,
+        access,
         unavailable: reason(error)
       };
     }

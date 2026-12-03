@@ -138,6 +138,13 @@ The server's state holds the accounts. The first account to register owns the
 server: it is an admin of every project, and only it creates, imports, renames
 or deletes projects through `/api/projects/`.
 
+`GET /api/projects/` answers without a session too. A visitor sees the
+projects whose `access.listed` is `true` in their project file, with their
+`access.description` and `access.join` mode. A signed-in account also sees the
+projects it belongs to or asked to join, and the owner sees every project.
+A visitor creates an account through the `register` route of a listed
+project, under `/p/<slug>/api/accounts/`.
+
 A project opens on its first request or socket and closes after 10 minutes
 without one (`idleMs`, `null` to keep it open). `openProject` opens it: the
 caller decides where its editor and kind packages resolve from and which

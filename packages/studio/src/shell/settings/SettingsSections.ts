@@ -75,7 +75,12 @@ const kPages = {
     unsaved: (drafts) => drafts.changedIn(
       ["kindFilter", "game", "physics", "snapshot", "audit"]
     ) || drafts.section("access").differsIn(
-      (access) => [access.defaultRole, access.join]
+      (access) => [
+        access.defaultRole,
+        access.join,
+        access.listed,
+        access.description
+      ]
     )
   },
   access: {

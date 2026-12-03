@@ -40,8 +40,10 @@ export class HostedProject {
   }
 
   async others(): Promise<ProjectSummary[]> {
-    const reply = await this.#server.list();
+    const { projects } = await this.#server.list();
 
-    return reply?.projects.filter((project) => project.slug !== this.slug) ?? [];
+    return projects.filter(
+      (project) => project.slug !== this.slug && project.membership !== null
+    );
   }
 }

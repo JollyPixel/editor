@@ -53,15 +53,15 @@ describe("MemberDirectory.register", () => {
     using database = databaseWith("Alice");
     const members = createMembers(database, { join: "request" });
 
-    assert.deepEqual(
-      await members.register(registration("Bob"), ADDRESS),
-      { status: "pending" }
-    );
+    const pending = await members.register(registration("Bob"), ADDRESS);
+    const [request] = [...members.requests()];
+
     assert.deepEqual(roles(members), ["Alice:admin:owner"]);
-    assert.deepEqual(
-      [...members.requests()].map(({ username }) => username),
-      ["Bob"]
-    );
+    assert.equal(request.username, "Bob");
+    assert.deepEqual(pending, {
+      status: "pending",
+      accountId: request.id
+    });
   });
 
   test("refuses to create any account under the invite policy, but the first one", async() => {

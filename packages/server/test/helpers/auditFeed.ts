@@ -12,7 +12,10 @@ import {
   type EditVersions
 } from "#src/audit/node/AuditEntry.ts";
 import { AuditLog } from "#src/audit/node/AuditLog.ts";
-import { ProjectAccess } from "#src/project/node/ProjectAccess.ts";
+import {
+  DEFAULT_ACCESS,
+  ProjectAccess
+} from "#src/project/node/ProjectAccess.ts";
 import type { AuditRow } from "#src/audit/api.ts";
 
 // CONSTANTS
@@ -23,6 +26,7 @@ const kUsernames: Record<string, string> = {
 };
 const kAuditor = "auditor";
 const kAccess = ProjectAccess.from({
+  ...DEFAULT_ACCESS,
   defaultRole: kAuditor,
   roles: {
     [kAuditor]: {

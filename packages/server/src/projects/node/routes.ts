@@ -13,7 +13,6 @@ import {
   PROJECTS_ROUTES,
   projectRefSchema,
   type ProjectRef,
-  type ProjectSummaryReply,
   type ProjectsReply
 } from "../api.ts";
 import type { ProjectIndex } from "./ProjectIndex.ts";
@@ -62,7 +61,7 @@ export async function projectsRoutes(
     method: list.method,
     url: list.path,
     handler: async(request): Promise<ProjectsReply> => {
-      const account = sessionAccount(accounts, request);
+      const account = accounts.signedIn(request.headers);
 
       return {
         account,
@@ -76,12 +75,14 @@ export async function projectsRoutes(
     schema: {
       body: projectRefSchema
     },
-    handler: async(request, reply) => reply.code(201).send({
-      project: await index.create(
+    handler: async(request, reply) => {
+      await index.create(
         sessionAccount(accounts, request),
         request.body.slug
-      )
-    } satisfies ProjectSummaryReply)
+      );
+
+      return reply.code(201).send();
+    }
   });
   app.route<RenameProjectRoute>({
     method: rename.method,
@@ -90,14 +91,14 @@ export async function projectsRoutes(
       params: projectRefSchema,
       body: projectRefSchema
     },
-    handler: async(request): Promise<ProjectSummaryReply> => {
-      return {
-        project: await index.rename(
-          sessionAccount(accounts, request),
-          request.params.slug,
-          request.body.slug
-        )
-      };
+    handler: async(request, reply) => {
+      await index.rename(
+        sessionAccount(accounts, request),
+        request.params.slug,
+        request.body.slug
+      );
+
+      return reply.code(kNoContent).send();
     }
   });
   app.route<RemoveProjectRoute>({
@@ -129,13 +130,15 @@ export async function projectsRoutes(
 
         return payload;
       },
-      handler: async(request, reply) => reply.code(201).send({
-        project: await index.import(
+      handler: async(request, reply) => {
+        await index.import(
           sessionAccount(accounts, request),
           request.params.slug,
           request.body
-        )
-      } satisfies ProjectSummaryReply)
+        );
+
+        return reply.code(201).send();
+      }
     });
   });
 }

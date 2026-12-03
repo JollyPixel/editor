@@ -39,6 +39,8 @@ export const FOLDER_PASSWORD = "p".repeat(43);
 
 export interface FolderOptions {
   ids?: Record<string, string>;
+  listed?: readonly string[];
+  descriptions?: Record<string, string>;
   editors?: Record<string, string>;
   seed?: AssetSeedMap;
 }
@@ -74,6 +76,8 @@ export class FolderServers {
   ): Promise<JollyServer> {
     const {
       ids = {},
+      listed = [],
+      descriptions = {},
       editors = {},
       seed = await testSeed()
     } = options;
@@ -83,7 +87,12 @@ export class FolderServers {
       await fs.mkdir(path.dirname(projectFile), { recursive: true });
       await fs.writeFile(projectFile, JSON.stringify({
         version: 1,
-        id: ids[slug] ?? randomUUID()
+        id: ids[slug] ?? randomUUID(),
+        access: {
+          join: joins[slug],
+          listed: listed.includes(slug),
+          description: descriptions[slug] ?? ""
+        }
       }));
     }
 

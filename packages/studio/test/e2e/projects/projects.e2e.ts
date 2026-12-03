@@ -7,6 +7,7 @@ import {
   expect
 } from "../fixtures.ts";
 import {
+  E2E_PASSWORD,
   registerAccount,
   signInAccount,
   uniqueUsername
@@ -16,7 +17,10 @@ import {
   confirmDialog
 } from "../support/projects.ts";
 import { StudioShell } from "../support/studio.ts";
-import { SEEDED_PROJECTS } from "./seededProjects.ts";
+import {
+  FOREST_DESCRIPTION,
+  SEEDED_PROJECTS
+} from "./seededProjects.ts";
 
 // CONSTANTS
 const kOwner = uniqueUsername();
@@ -101,6 +105,26 @@ test("an account joins another project on request, once an admin approves it", a
   finally {
     await admin.close();
   }
+});
+
+test("a visitor finds a listed project and asks to join it with a new account", async({ page }) => {
+  const projects = new ProjectsPage(page);
+  const username = uniqueUsername();
+  await projects.goto();
+  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText(FOREST_DESCRIPTION);
+  await expect(projects.row(SEEDED_PROJECTS.castle)).toHaveCount(0);
+
+  await projects.row(SEEDED_PROJECTS.forest)
+    .getByRole("button", { name: "Request access" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Create an account" })).toBeVisible();
+  const dialog = page.locator("studio-sign-in");
+  await dialog.getByLabel("Username").fill(username);
+  await dialog.getByLabel("Password").fill(E2E_PASSWORD);
+  await dialog.getByRole("button", { name: "Create account", exact: true }).click();
+
+  await expect(projects.header).toContainText(username);
+  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Awaiting an admin's approval");
 });
 
 test("the owner signs in, then creates, renames, deletes and imports projects", async({ page }) => {

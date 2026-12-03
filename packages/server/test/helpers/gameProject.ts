@@ -13,7 +13,10 @@ import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import * as EventStore from "@jolly-pixel/event-store";
 
 // Import Internal Dependencies
-import { ProjectAccess } from "#src/project/node/ProjectAccess.ts";
+import {
+  DEFAULT_ACCESS,
+  ProjectAccess
+} from "#src/project/node/ProjectAccess.ts";
 
 // CONSTANTS
 const kActor: EventStore.Actor = {
@@ -22,6 +25,7 @@ const kActor: EventStore.Actor = {
 };
 
 export const GAME_ACCESS = ProjectAccess.from({
+  ...DEFAULT_ACCESS,
   defaultRole: "player",
   roles: {
     player: {

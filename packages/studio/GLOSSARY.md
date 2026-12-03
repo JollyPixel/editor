@@ -49,6 +49,14 @@ window, leaves room for the system's window buttons and starts with the
 frame menu, the button listing the app's actions. Pages without the header,
 such as the projects page, put a `<jolly-title-bar>` on top instead.
 
+### Projects page
+
+The `<studio-projects>` page at `/projects/` of a server hosting several
+projects. It shows the signed-in account's projects, and to everyone the
+listed projects: those whose admins turned on Listed under New accounts.
+Joining a listed project is how a newcomer creates an account; the project's
+join mode decides whether it opens at once or waits for an admin.
+
 ### Header actions
 
 The `<studio-header-actions>` buttons between Play and the account, on every tab:

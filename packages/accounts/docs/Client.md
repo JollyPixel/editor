@@ -19,7 +19,7 @@ Failed requests throw `AccountsRequestError`, with the HTTP `status` and the ser
 
 ### `register(username, password, options?)`
 
-Creates an account in the project the server serves, signs it in and resolves to a `RegistrationResult`: `{ status: "active", account }` with the `Member`, or `{ status: "pending" }` when the project stored an access request instead, without a session. Throws `InvalidPasswordError` without sending anything when the password is shorter than `MIN_PASSWORD_LENGTH` (8), and `InvalidUsernameError` for an invalid username.
+Creates an account in the project the server serves, signs it in and resolves to a `RegistrationResult`: `{ status: "active", account }` with the `Member`, or `{ status: "pending" }` when the project stored an access request instead. A pending account stays signed in on the server, not in the project. Throws `InvalidPasswordError` without sending anything when the password is shorter than `MIN_PASSWORD_LENGTH` (8), and `InvalidUsernameError` for an invalid username.
 
 `options` is a `RegisterOptions`. `options.masterPassword` is sent as typed. A server with a master password refuses its first registration without it with `master-password-required`, and a wrong one with `invalid-master-password`; later registrations ignore it. The project's [`JoinMode`](./Accounts.md#joinmode) decides the rest: a pending result, `access-requests-full` when too many requests already wait, or `invitation-required`.
 

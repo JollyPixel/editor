@@ -107,7 +107,7 @@ export async function accountsRoutes(
       );
 
       return registration.status === "pending" ?
-        reply.code(202).send() :
+        reply.code(202).header("set-cookie", registration.cookie).send() :
         sendSignIn(reply.code(201), registration);
     }
   });
