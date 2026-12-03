@@ -5,10 +5,15 @@ import { describe, test } from "node:test";
 // Import Third-party Dependencies
 import * as THREE from "three";
 import { Preferences } from "@jolly-pixel/preferences";
-import type { SceneTransformPatch } from "@jolly-pixel/asset.scene/client";
+import {
+  SceneDocument,
+  type SceneTransformPatch
+} from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
 import { ActorMover } from "../../src/features/viewport/ActorMover.ts";
+import { SelectionStore } from "../../src/state/SelectionStore.ts";
+import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
 
 interface Box {
   id: string;
@@ -19,6 +24,7 @@ interface Box {
 
 interface Stage {
   mover: ActorMover;
+  selection: SelectionStore;
   camera: { camera: THREE.PerspectiveCamera; enabled: boolean; };
   edits: SceneTransformPatch[];
   commits: [string, SceneTransformPatch][];
@@ -57,7 +63,10 @@ function createStage(
     camera,
     enabled: true
   };
+  const selection = new SelectionStore(new SceneDocument(), NO_EXPANDED_ACTORS);
+  selection.select(["crate"]);
   const stage: Stage = {
+    selection,
     camera: orbit,
     edits: [],
     commits: [],
@@ -101,9 +110,7 @@ function createStage(
           stage.discards.push(id);
         }
       },
-      selection: {
-        primary: "crate"
-      },
+      selection,
       preferences: new Preferences({
         overrides: [["scene", overrides]]
       }),
@@ -174,6 +181,26 @@ describe("ActorMover", () => {
     const stage = createStage([kCrate, kTable]);
 
     assert.equal(stage.mover.begin(stage.aimAt(5, 2, 0), "ground"), false);
+  });
+
+  test("hands the selection back to the actor whose body is dragged under a focused component", () => {
+    const stage = createStage([kCrate, kTable]);
+    stage.selection.focus({ ownerId: "crate", componentId: "light" });
+
+    assert.equal(stage.mover.begin(stage.aimAt(5, 2, 0), "ground"), false);
+    assert.equal(stage.selection.focused?.componentId, "light");
+
+    assert.equal(stage.mover.begin(stage.aimAt(0, 2, 0), "ground"), true);
+    assert.deepEqual([stage.selection.ids, stage.selection.focused], [["crate"], null]);
+  });
+
+  test("hands the selection back to the actor dropped to ground under a focused component", () => {
+    const stage = createStage([{ ...kCrate, position: [0, 3, 0] }, kFloor]);
+    stage.selection.focus({ ownerId: "crate", componentId: "light" });
+
+    assert.equal(stage.mover.dropToGround(), true);
+    assert.deepEqual(stage.commits.map(([id]) => id), ["crate"]);
+    assert.deepEqual([stage.selection.ids, stage.selection.focused], [["crate"], null]);
   });
 
   test("lifts the actor on the vertical plane facing the camera", () => {
