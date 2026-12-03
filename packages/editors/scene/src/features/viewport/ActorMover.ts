@@ -43,7 +43,7 @@ export interface ActorMoverOptions
     SceneBinding,
     "actor" | "actorEntry" | "findActorId" | "worldBounds"
   >;
-  selection: Pick<SelectionStore, "primary">;
+  selection: Pick<SelectionStore, "primary" | "blur">;
   access: Pick<SceneAccess, "can">;
 }
 
@@ -113,6 +113,7 @@ export class ActorMover {
       snap: actorSnap(this.#options, id),
       last: position.clone()
     };
+    selection.blur();
     this.#gesture.begin(id);
 
     return true;
@@ -172,6 +173,7 @@ export class ActorMover {
 
     const position = object.getWorldPosition(new THREE.Vector3());
     position.y += floor - bounds.min.y;
+    selection.blur();
     draft.commitTransform(id, positionPatch(object, position));
 
     return true;

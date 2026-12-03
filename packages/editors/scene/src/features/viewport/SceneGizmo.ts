@@ -38,10 +38,10 @@ const kPatchFields: Readonly<Record<GizmoMode, keyof SceneTransformPatch>> = {
 };
 
 export interface SceneGizmoOptions {
-  camera: OrbitFlyCamera;
+  camera: Pick<OrbitFlyCamera, "camera" | "enabled">;
   canvas: HTMLCanvasElement;
   scene: THREE.Scene;
-  binding: SceneBinding;
+  binding: Pick<SceneBinding, "actor" | "actorEntry">;
   document: Pick<SceneDocument, "on" | "off">;
   draft: Pick<
     SceneDraft,
@@ -63,10 +63,7 @@ export class SceneGizmo {
   #resize: ResizeObserver;
 
   #applySnap = (): void => {
-    this.#controls.snap = actorSnap(
-      this.#options,
-      this.#options.selection.primary
-    );
+    this.#controls.snap = actorSnap(this.#options, this.#target);
   };
 
   #applySize = (): void => {
@@ -83,13 +80,8 @@ export class SceneGizmo {
   };
 
   #sync = (): void => {
-    const {
-      binding,
-      selection,
-      settings,
-      access
-    } = this.#options;
-    const id = selection.primary;
+    const { binding, settings, access } = this.#options;
+    const id = this.#target;
     const actor = id === null || !access.can("transforms", id) ?
       null :
       binding.actor(id);
@@ -106,7 +98,7 @@ export class SceneGizmo {
   };
 
   #onStart = (): void => {
-    const id = this.#options.selection.primary;
+    const id = this.#target;
     if (id !== null) {
       this.#gesture.begin(id);
     }
@@ -178,6 +170,12 @@ export class SceneGizmo {
 
   get hovering(): boolean {
     return this.#controls.hoveredHandle !== null;
+  }
+
+  get #target(): string | null {
+    const { selection } = this.#options;
+
+    return selection.focused === null ? selection.primary : null;
   }
 
   dispose(): void {

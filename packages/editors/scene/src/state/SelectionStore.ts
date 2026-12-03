@@ -80,6 +80,10 @@ export class SelectionStore extends Emitter<SelectionStoreEvents> {
     });
   }
 
+  blur(): void {
+    this.#update(this.#ids, null);
+  }
+
   toggle(
     id: string
   ): void {
