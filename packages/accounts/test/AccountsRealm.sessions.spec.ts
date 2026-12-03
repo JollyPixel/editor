@@ -48,14 +48,19 @@ function credentials(
 }
 
 describe("AccountsRealm.login", () => {
-  test("opens no session for a request until an admin approves it", async() => {
+  test("signs a request in server-wide while the realm refuses it", async() => {
     using accounts = createAccounts();
     const realm = createRealm(accounts);
     await realm.register(credentials("Alice"), kRequester);
 
-    assert.deepEqual(await realm.register(credentials("Bob"), kRequester), {
-      status: "pending"
-    });
+    const registration = await realm.register(credentials("Bob"), kRequester);
+    assert.ok(registration.status === "pending");
+    const headers = {
+      cookie: registration.cookie.split(";")[0]
+    };
+
+    assert.equal(accounts.signedIn(headers)?.username, "Bob");
+    assert.equal(realm.signedIn(headers), null);
     await assert.rejects(
       realm.login(credentials("bob"), kRequester),
       AccountPendingError

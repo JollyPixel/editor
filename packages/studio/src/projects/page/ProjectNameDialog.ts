@@ -70,7 +70,7 @@ export class ProjectNameDialog extends LitElement {
       <jolly-dialog
         heading=${request?.heading ?? ""}
         icon=${request?.icon ?? ""}
-        intent="info"
+        size="sm"
         .dismissible=${!pending}
       >
         ${this.#name.field()}

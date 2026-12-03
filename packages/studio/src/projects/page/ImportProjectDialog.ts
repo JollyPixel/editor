@@ -153,7 +153,7 @@ export class ImportProjectDialog extends LitElement {
       <jolly-dialog
         heading="Import project"
         icon="import"
-        intent="info"
+        size="sm"
         .dismissible=${!pending}
       >
         ${this._archive === null ? this.#dropZone() : this.#archiveRow(this._archive)}

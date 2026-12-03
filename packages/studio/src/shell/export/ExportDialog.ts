@@ -34,10 +34,6 @@ import type { ExportTargets } from "./ExportTargets.ts";
 @customElement("studio-export-dialog")
 export class ExportDialog extends LitElement {
   static override styles = css`
-    jolly-button-group {
-      width: min(480px, calc(100vw - 80px));
-    }
-
     .status {
       display: flex;
       align-items: center;
@@ -114,7 +110,7 @@ export class ExportDialog extends LitElement {
       <jolly-dialog
         heading="Export"
         icon="export"
-        dismissible
+        size="md"
       >
         <jolly-button-group
           layout="tiles"
@@ -152,16 +148,16 @@ export class ExportDialog extends LitElement {
         ` : nothing}
         <jolly-button
           slot="actions"
+          data-action="cancel"
+          @click=${this.#close}
+        >Cancel</jolly-button>
+        <jolly-button
+          slot="actions"
           variant="accent"
           data-action="export"
           ?disabled=${!exportable}
           @click=${this.#export}
         >Export</jolly-button>
-        <jolly-button
-          slot="actions"
-          data-action="cancel"
-          @click=${this.#close}
-        >Cancel</jolly-button>
       </jolly-dialog>
     `;
   }

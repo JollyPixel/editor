@@ -18,6 +18,7 @@ interface Dialog {
   tone: IconTone | "";
   intent: DialogIntent | "";
   dismissible: boolean; // default true
+  size: DialogSize | ""; // default "", fits its content
   headingEditable: boolean; // attribute heading-editable
 
   readonly open: boolean;
@@ -25,13 +26,20 @@ interface Dialog {
 }
 
 type DialogIntent = "info" | "success" | "warning" | "danger";
+type DialogSize = "sm" | "md" | "lg";
 ```
+
+- Without `size`, the dialog is 320 to 560px wide and follows its content.
+- `sm`, `md` and `lg` fix the width at 360, 480 and 640px, capped by the
+  viewport, so the dialog does not resize as its content changes.
+- [`FormDialog`](./form-dialog.md) renders a dialog with fields and actions
+  for you.
 
 ## Events
 
 ```ts
 interface DialogEvents {
-  "jolly-cancel": undefined; // Escape or backdrop, when dismissible
+  "jolly-cancel": undefined; // Escape, close button or backdrop, when dismissible
   "jolly-close": { returnValue: string; }; // exit transition starts
   "jolly-exited": undefined; // exit transition ends
   "jolly-heading-change": { heading: string; };
@@ -60,10 +68,26 @@ one. See [Inline confirmation](#inline-confirmation).
 
 ## Slots and parts
 
-- Slots: default (body), `actions` (footer).
-- Parts: `header`, `icon`, `title`, `confirmation`.
-- Body children stack in a column with `--jolly-space-2` between them.
-  Slotted `p`, `ul` and `ol` lose their block margins.
+- Slots: default (body), `leading` (start of the footer), `actions` (end of
+  the footer).
+- Parts: `header`, `icon`, `title`, `close`, `confirmation`.
+- Body children stack in a column with `--jolly-space-2` between them and
+  lose their own margins. Give them no margin: spacing is the body's job.
+- The body sets `--jolly-field-inset-start` to `0px`, so field labels line
+  up with the heading and the text.
+- When the dialog reaches the viewport height, the body scrolls and the header
+  and footer stay in view.
+- `leading` takes destructive or secondary actions, such as Remove or
+  Export, away from the confirm action.
+- The footer is hidden while neither `leading` nor `actions` holds an
+  element.
+
+## Close button
+
+A dismissible dialog with a header draws a close button at its end. It
+cancels like Escape: it settles an inline confirmation first, emits
+`jolly-cancel` and closes. It never takes the focus on open: a dialog with
+nothing else to focus focuses itself.
 
 ## Icon, tone and intent
 
@@ -124,7 +148,8 @@ const confirmed = await dialog.confirmInline({
   `actions` slot hidden.
 - The confirm button takes focus and is the default action. Focus returns when
   the confirmation settles.
-- `danger` uses the `danger` button variant and tints the footer.
+- `danger` fills the confirm button and tints the footer.
+- The message wraps inside the dialog's width instead of widening it.
 - Escape answers `false` and keeps the dialog open. A second Escape closes it.
 - With no dialog open, use [`showConfirm()`](./dialog-helpers.md).
 
@@ -157,10 +182,13 @@ An open dialog holds an [input layer](../interaction/input-layers.md).
 - `--jolly-header-texture-opacity`: default `0.07`.
 - `--jolly-dialog-chrome-bg`: footer fill, default `--jolly-ink` at 4% over
   `--jolly-surface-raised`.
-- `--jolly-dialog-chrome-padding`: header and footer padding, default
-  `calc(var(--jolly-row-height) * 0.4)`.
-- `--jolly-dialog-backdrop`: default `--jolly-dialog-header-bg` at 28% over
-  `--jolly-scrim`, so it follows the accent, tone or intent.
+- `--jolly-dialog-inset`: inline padding of the header, body and footer, and
+  the body's block padding, default `--jolly-space-3`.
+- `--jolly-dialog-chrome-padding`: block padding of the header and footer,
+  default `calc(var(--jolly-row-height) * 0.4)`.
+- `--jolly-dialog-backdrop`: default `--jolly-scrim`, whatever the intent.
+- A `danger` button in `actions` is filled with
+  `--jolly-intent-danger-fill`. In `leading` it keeps its tint.
 - `--jolly-dialog-backdrop-filter`: default `blur(2px)`.
 - A dialog that previews edits on the page behind it can set
   `--jolly-dialog-backdrop-filter: none`.

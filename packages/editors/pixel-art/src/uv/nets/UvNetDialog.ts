@@ -114,6 +114,7 @@ export class UvNetDialog extends LitElement {
       <jolly-dialog
         heading="UV nets"
         icon="unfold"
+        size="lg"
         @jolly-close=${this.#unsubscribe}
       >
         ${context && preset ? this.#renderBody(context, preset) : nothing}
@@ -125,11 +126,6 @@ export class UvNetDialog extends LitElement {
             @click=${() => context.apply(preset)}
           >Apply to region</jolly-button>
         ` : nothing}
-        <jolly-button
-          slot="actions"
-          variant="accent"
-          @click=${() => this.dialogElement.close("close")}
-        >Close</jolly-button>
       </jolly-dialog>
     `;
   }

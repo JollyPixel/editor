@@ -1,4 +1,14 @@
+// Import Third-party Dependencies
+import {
+  html,
+  type TemplateResult
+} from "lit";
+
 // Import Internal Dependencies
+import {
+  FormDialog,
+  type FormDialogFrame
+} from "../../../../src/containers/dialog/FormDialog.ts";
 import { DIALOG_INTENTS } from "../../../../src/containers/dialog/dialogHeader.ts";
 import { readDetail } from "../../../../src/dom.ts";
 import {
@@ -80,7 +90,7 @@ function inlineConfirmDialog(
   const dialog = document.createElement("jolly-dialog");
   dialog.id = "inline-confirm-dialog";
   dialog.heading = "Blockset \"Terrain\"";
-  dialog.icon = "sliders";
+  dialog.icon = "settings";
   dialog.append(text("Used by 3 blocks, 120 voxels in the map."));
   const remove = button("Remove", "danger");
   remove.slot = "actions";
@@ -103,6 +113,107 @@ function inlineConfirmDialog(
   const trigger = button("Open inline confirm dialog");
   trigger.dataset.action = "inline-confirm";
   trigger.addEventListener("click", () => void dialog.showModal());
+
+  return [trigger, dialog];
+}
+
+function longDialog(
+  root: HTMLElement
+): HTMLElement[] {
+  const dialog = document.createElement("jolly-dialog");
+  dialog.id = "long-dialog";
+  dialog.heading = "Delete 60 items?";
+  dialog.intent = "danger";
+  dialog.size = "sm";
+  dialog.append(text("These assets still reference them:"));
+  const list = document.createElement("ul");
+  for (let index = 1; index <= 60; index++) {
+    const item = document.createElement("li");
+    item.textContent = `scenes/level-${index}.scene`;
+    list.append(item);
+  }
+  dialog.append(list);
+  const copy = button("Copy list");
+  copy.slot = "leading";
+  copy.dataset.action = "copy-list";
+  const cancel = button("Cancel");
+  cancel.slot = "actions";
+  cancel.addEventListener("click", () => dialog.close());
+  const remove = button("Delete", "danger");
+  remove.slot = "actions";
+  remove.dataset.action = "delete";
+  remove.addEventListener("click", () => {
+    root.dataset.result = "deleted";
+    dialog.close();
+  });
+  dialog.append(copy, cancel, remove);
+  const trigger = button("Open long dialog");
+  trigger.dataset.action = "long-dialog";
+  trigger.addEventListener("click", () => void dialog.showModal());
+
+  return [trigger, dialog];
+}
+
+class RenameAssetDialog extends FormDialog<string, string> {
+  #name = "";
+
+  protected get frame(): FormDialogFrame {
+    return {
+      heading: "Rename asset",
+      size: "sm",
+      message: "The new name applies to every scene using it.",
+      actions: [
+        {
+          value: "confirm",
+          label: "Rename",
+          disabled: this.#name.trim() === ""
+        }
+      ]
+    };
+  }
+
+  protected reset(
+    name: string
+  ): void {
+    this.#name = name;
+    this.requestUpdate();
+  }
+
+  protected result(): string {
+    return this.#name.trim();
+  }
+
+  protected override focusTarget(): HTMLElement | null {
+    return this.renderRoot.querySelector("jolly-text");
+  }
+
+  protected override renderFields(): TemplateResult {
+    return html`
+      <jolly-text
+        label="Name"
+        .value=${this.#name}
+        @jolly-input=${(event: CustomEvent<JollyChangeDetail<string>>) => {
+          this.#name = event.detail.value;
+          this.requestUpdate();
+        }}
+      ></jolly-text>
+    `;
+  }
+}
+
+if (customElements.get("gallery-rename-asset-dialog") === undefined) {
+  customElements.define("gallery-rename-asset-dialog", RenameAssetDialog);
+}
+
+function formDialog(
+  root: HTMLElement
+): HTMLElement[] {
+  const dialog = new RenameAssetDialog();
+  const trigger = button("Open form dialog");
+  trigger.dataset.action = "form-dialog";
+  trigger.addEventListener("click", async() => {
+    root.dataset.result = `form:${String(await dialog.open("hero.png"))}`;
+  });
 
   return [trigger, dialog];
 }
@@ -216,6 +327,8 @@ export const DIALOG_EXAMPLE: GalleryExample = {
       ...intentButtons(root),
       ...tonedDialog(),
       ...inlineConfirmDialog(root),
+      ...longDialog(root),
+      ...formDialog(root),
       dialog,
       defaultAction,
       editableHeading

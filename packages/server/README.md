@@ -136,7 +136,20 @@ state lives:
 
 The server's state holds the accounts. The first account to register owns the
 server: it is an admin of every project, and only it creates, imports, renames
-or deletes projects through `/api/projects/`.
+or deletes projects through `/api/projects/`. While the server has no owner,
+`POST /api/accounts/register` registers it outside any project, so a server
+without projects can be claimed. Once it has one, that route answers 409
+`server-claimed`. `login`, `logout` and `me` under `/api/accounts/` work
+outside any project too, and answer an `Account` without a role.
+
+`GET /api/projects/` answers without a session too. Its `claimed` field says
+whether the server has an owner. A visitor sees the
+projects whose `access.listed` is `true` in their project file and whose join
+mode is not `"invite"`, with their `access`: its `join` mode, `listed` and
+`description`. A signed-in account also sees the
+projects it belongs to or asked to join, and the owner sees every project.
+A visitor creates an account through the `register` route of a listed
+project, under `/p/<slug>/api/accounts/`.
 
 A project opens on its first request or socket and closes after 10 minutes
 without one (`idleMs`, `null` to keep it open). `openProject` opens it: the

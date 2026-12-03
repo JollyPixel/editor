@@ -52,6 +52,7 @@ export function pickAsset(
 
   const dialog = new Dialog();
   dialog.heading = options.title;
+  dialog.size = "md";
 
   const tree = new Tree<AssetReferenceData>();
   tree.activateOnDoubleClick = true;

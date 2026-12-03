@@ -1,10 +1,13 @@
 // Import Internal Dependencies
-import type { Member } from "../account/Account.ts";
+import type {
+  Account,
+  Member
+} from "../account/Account.ts";
 
-export type RegistrationResult =
+export type RegistrationResult<TAccount extends Account = Member> =
   | {
     status: "active";
-    account: Member;
+    account: TAccount;
   }
   | {
     status: "pending";

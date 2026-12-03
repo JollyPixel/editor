@@ -98,7 +98,7 @@ const roster = AccountsRoster.join(client);
 
 - [Accounts](./docs/Accounts.md): usernames, roles and the stored accounts.
 - [Server](./docs/Server.md): `Accounts`, `AccountsDatabase`, `AccountRoles`, `SessionCookie`, the HTTP routes and the `accounts` room.
-- [Client](./docs/Client.md): `AccountsClient`, `prehashPassword` and `AccountsRoster`.
+- [Client](./docs/Client.md): `AccountsClient`, `AccountsRoutesClient`, `prehashPassword` and `AccountsRoster`.
 
 > [!NOTE]
 > The package entrypoint is safe to import from browser code. Everything that

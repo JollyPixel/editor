@@ -6,17 +6,17 @@ import {
   type TemplateResult
 } from "lit";
 import { state } from "lit/decorators.js";
-import type { JollyChangeDetail } from "@jolly-pixel/ui";
+import type {
+  FormDialogFrame,
+  JollyChangeDetail
+} from "@jolly-pixel/ui";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/checkbox";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/toggle";
 import type { MirrorAxes } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
-import {
-  EditorDialog,
-  type EditorDialogFrame
-} from "../../../shared/dialogs/EditorDialog.ts";
 import {
   NameDraft,
   type NameFieldOptions
@@ -37,7 +37,7 @@ export interface HierarchyDuplicateResult {
   mirrorAxes: MirrorAxes;
 }
 
-export class HierarchyDuplicateDialog extends EditorDialog<
+export class HierarchyDuplicateDialog extends FormDialog<
   HierarchyDuplicateContext,
   HierarchyDuplicateResult
 > {
@@ -85,13 +85,17 @@ export class HierarchyDuplicateDialog extends EditorDialog<
     };
   }
 
-  protected get frame(): EditorDialogFrame {
+  protected get frame(): FormDialogFrame {
     return {
       heading: "Duplicate",
       icon: "duplicate",
-      confirmLabel: "Duplicate",
-      confirmVariant: "accent",
-      confirmDisabled: this.draft.error !== null
+      actions: [
+        {
+          value: "confirm",
+          label: "Duplicate",
+          disabled: this.draft.error !== null
+        }
+      ]
     };
   }
 
@@ -122,11 +126,11 @@ export class HierarchyDuplicateDialog extends EditorDialog<
     };
   }
 
-  protected focusTarget(): HTMLElement | null {
+  protected override focusTarget(): HTMLElement | null {
     return this.renderRoot.querySelector("jolly-text");
   }
 
-  protected renderFields(): TemplateResult {
+  protected override renderFields(): TemplateResult {
     return html`
       <jolly-text
         label="Name"

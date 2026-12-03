@@ -1,24 +1,22 @@
 // Import Third-party Dependencies
 import {
-  ACCOUNTS_ROUTES,
   ACCOUNTS_URL_PATH,
-  credentialsBody
+  AccountsClient,
+  AccountsRoutesClient,
+  accountSchema,
+  type Account
 } from "@jolly-pixel/accounts";
 import {
+  PROJECT_PAGES_PREFIX,
+  PROJECTS_PAGE_DIR,
   PROJECTS_ROUTES,
   PROJECTS_URL_PATH,
-  projectSummaryReplySchema,
   projectsReplySchema,
-  type ProjectSummary,
   type ProjectsReply
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { ApiEndpoint } from "../api/ApiEndpoint.ts";
-import { ApiRequestError } from "../api/errors/ApiRequestError.ts";
-
-// CONSTANTS
-const kUnauthorized = 401;
 
 export class ProjectsClient {
   static at(
@@ -26,93 +24,91 @@ export class ProjectsClient {
     fetch?: typeof globalThis.fetch
   ): ProjectsClient {
     return new ProjectsClient(
-      new ApiEndpoint({
-        url: new URL(`.${PROJECTS_URL_PATH}`, root),
-        fetch
-      }),
-      new ApiEndpoint({
-        url: new URL(`.${ACCOUNTS_URL_PATH}`, root),
-        fetch
-      })
+      new URL(root),
+      fetch
     );
   }
 
+  readonly projectsPage: URL;
+  readonly accounts: AccountsRoutesClient<Account>;
+
+  #root: URL;
+  #fetch: typeof globalThis.fetch | undefined;
   #projects: ApiEndpoint;
-  #accounts: ApiEndpoint;
 
   constructor(
-    projects: ApiEndpoint,
-    accounts: ApiEndpoint
+    root: URL,
+    fetch?: typeof globalThis.fetch
   ) {
-    this.#projects = projects;
-    this.#accounts = accounts;
+    this.projectsPage = new URL(`${PROJECTS_PAGE_DIR}/`, root);
+    this.accounts = new AccountsRoutesClient({
+      url: new URL(`.${ACCOUNTS_URL_PATH}`, root),
+      fetch
+    }, accountSchema);
+    this.#root = root;
+    this.#fetch = fetch;
+    this.#projects = new ApiEndpoint({
+      url: new URL(`.${PROJECTS_URL_PATH}`, root),
+      fetch
+    });
   }
 
-  async list(): Promise<ProjectsReply | null> {
-    try {
-      return await this.#projects.json(PROJECTS_ROUTES.list, projectsReplySchema);
-    }
-    catch (error) {
-      if (error instanceof ApiRequestError && error.status === kUnauthorized) {
-        return null;
-      }
+  projectPage(
+    slug: string
+  ): URL {
+    return new URL(
+      `.${PROJECT_PAGES_PREFIX}${encodeURIComponent(slug)}/`,
+      this.#root
+    );
+  }
 
-      throw error;
-    }
+  projectAccounts(
+    slug: string
+  ): AccountsClient {
+    return new AccountsClient({
+      url: new URL(`.${ACCOUNTS_URL_PATH}`, this.projectPage(slug)),
+      fetch: this.#fetch
+    });
+  }
+
+  list(): Promise<ProjectsReply> {
+    return this.#projects.json(PROJECTS_ROUTES.list, projectsReplySchema);
   }
 
   async create(
     slug: string
-  ): Promise<ProjectSummary> {
-    const { project } = await this.#projects.json(
-      PROJECTS_ROUTES.create,
-      projectSummaryReplySchema,
-      {
-        body: {
-          slug
-        }
+  ): Promise<void> {
+    await this.#projects.send(PROJECTS_ROUTES.create, {
+      body: {
+        slug
       }
-    );
-
-    return project;
+    });
   }
 
   async import(
     slug: string,
     archive: Blob
-  ): Promise<ProjectSummary> {
-    const { project } = await this.#projects.json(
-      PROJECTS_ROUTES.import,
-      projectSummaryReplySchema,
-      {
-        params: {
-          slug
-        },
-        body: archive
-      }
-    );
-
-    return project;
+  ): Promise<void> {
+    await this.#projects.send(PROJECTS_ROUTES.import, {
+      params: {
+        slug
+      },
+      body: archive
+    });
   }
 
   async rename(
     slug: string,
     to: string
-  ): Promise<ProjectSummary> {
-    const { project } = await this.#projects.json(
-      PROJECTS_ROUTES.rename,
-      projectSummaryReplySchema,
-      {
-        params: {
-          slug
-        },
-        body: {
-          slug: to
-        }
+  ): Promise<void> {
+    await this.#projects.send(PROJECTS_ROUTES.rename, {
+      params: {
+        slug
+      },
+      body: {
+        slug: to
       }
-    );
-
-    return project;
+    });
   }
 
   async remove(
@@ -123,18 +119,5 @@ export class ProjectsClient {
         slug
       }
     });
-  }
-
-  async signIn(
-    username: string,
-    password: string
-  ): Promise<void> {
-    await this.#accounts.send(ACCOUNTS_ROUTES.login, {
-      body: await credentialsBody(username, password)
-    });
-  }
-
-  async signOut(): Promise<void> {
-    await this.#accounts.send(ACCOUNTS_ROUTES.logout);
   }
 }

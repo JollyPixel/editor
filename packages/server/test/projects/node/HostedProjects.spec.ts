@@ -13,6 +13,7 @@ import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import { Project } from "#src/project/node/Project.ts";
+import { DEFAULT_ACCESS } from "#src/project/node/ProjectAccess.ts";
 import { HostedProjects } from "#src/projects/node/HostedProjects.ts";
 import { ProjectFolder } from "#src/projects/node/ProjectFolder.ts";
 import {
@@ -46,6 +47,11 @@ describe("HostedProjects", () => {
       slug: "castle",
       root: path.join(folder, "castle"),
       id: null,
+      access: {
+        join: DEFAULT_ACCESS.join,
+        listed: DEFAULT_ACCESS.listed,
+        description: DEFAULT_ACCESS.description
+      },
       unavailable: null
     }]);
     assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), {

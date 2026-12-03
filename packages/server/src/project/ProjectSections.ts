@@ -8,6 +8,7 @@ import { rightSchema } from "./ProjectRights.ts";
 
 // CONSTANTS
 export const PHYSICS_ENGINES = ["rapier"] as const;
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 280;
 
 export const accessSectionSchema = z.object({
   defaultRole: z.string().min(1),
@@ -15,7 +16,9 @@ export const accessSectionSchema = z.object({
     z.string().min(1),
     z.record(z.string().min(1), rightSchema)
   ),
-  join: z.enum(JOIN_MODES)
+  join: z.enum(JOIN_MODES),
+  listed: z.boolean(),
+  description: z.string().max(PROJECT_DESCRIPTION_MAX_LENGTH)
 });
 
 export const kindFilterSchema = z.object({

@@ -48,15 +48,10 @@ interface ShareTarget {
 @customElement("asset-share-dialog")
 export class AssetShareDialog extends LitElement {
   static override styles = css`
-    p {
-      margin: 0 0 var(--jolly-space-2, 8px);
-    }
-
     .create {
       display: flex;
       align-items: center;
       gap: var(--jolly-space-2, 8px);
-      margin-block-end: var(--jolly-space-2, 8px);
     }
   `;
 
@@ -110,6 +105,7 @@ export class AssetShareDialog extends LitElement {
       <jolly-dialog
         heading=${target === null ? "" : `Share "${target.asset.path.name}"`}
         icon="share"
+        size="md"
       >
         <p>
           Anyone with a link can view this asset and the assets it uses,
@@ -142,11 +138,6 @@ export class AssetShareDialog extends LitElement {
             .assetId=${target.asset.id}
           ></share-link-list>
         `}
-        <jolly-button
-          slot="actions"
-          data-action="close"
-          @click=${this.#close}
-        >Close</jolly-button>
       </jolly-dialog>
     `;
   }
@@ -174,10 +165,6 @@ export class AssetShareDialog extends LitElement {
     this._status = await this._list.copy(link.id) ?
       "Link created and copied to the clipboard." :
       "Link created.";
-  }
-
-  #close(): void {
-    this._dialog.close("close");
   }
 }
 

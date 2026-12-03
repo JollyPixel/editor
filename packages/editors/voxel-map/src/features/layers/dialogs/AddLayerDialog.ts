@@ -1,19 +1,17 @@
 // Import Third-party Dependencies
-import { LitElement, html, css } from "lit";
 import {
-  customElement,
-  query,
-  state
-} from "lit/decorators.js";
-import {
-  DialogRequest,
-  type Dialog,
-  type JollyChangeDetail,
-  type JollyOption
+  html,
+  css,
+  type TemplateResult
+} from "lit";
+import { customElement, state } from "lit/decorators.js";
+import type {
+  FormDialogFrame,
+  JollyChangeDetail,
+  JollyOption
 } from "@jolly-pixel/ui";
-import "@jolly-pixel/ui/elements/button";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/button-group";
-import "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/fields";
 
@@ -41,7 +39,10 @@ export interface AddLayerResult {
 }
 
 @customElement("add-layer-dialog")
-export class AddLayerDialog extends LitElement {
+export class AddLayerDialog extends FormDialog<
+  AddLayerContext,
+  AddLayerResult
+> {
   static override styles = css`
     jolly-fields {
       --jolly-label-width: 70px;
@@ -57,18 +58,12 @@ export class AddLayerDialog extends LitElement {
   @state()
   private declare _canAddObject: boolean;
 
-  @query("jolly-dialog")
-  private declare _dialog: Dialog;
-
   #defaultName: Record<AddKind, string> = {
     "voxel-layer": "Layer",
     "object-layer": "Objects",
     object: "Object"
   };
   #nameEdited = false;
-  #request = new DialogRequest<AddLayerResult>(this, {
-    dialog: () => this._dialog
-  });
 
   constructor() {
     super();
@@ -77,9 +72,23 @@ export class AddLayerDialog extends LitElement {
     this._canAddObject = false;
   }
 
-  open(
+  protected get frame(): FormDialogFrame {
+    return {
+      heading: "New",
+      icon: "layers",
+      actions: [
+        {
+          value: "confirm",
+          label: "Create",
+          disabled: this._name.trim() === ""
+        }
+      ]
+    };
+  }
+
+  protected reset(
     context: AddLayerContext
-  ): Promise<AddLayerResult | null> {
+  ): void {
     this.#defaultName = context.defaultName;
     this._canAddObject = context.canAddObject;
     this._kind = context.canAddObject || context.defaultKind !== "object"
@@ -87,40 +96,35 @@ export class AddLayerDialog extends LitElement {
       : "voxel-layer";
     this._name = this.#defaultName[this._kind];
     this.#nameEdited = false;
-
-    return this.#request.open();
   }
 
-  override render() {
-    return html`
-      <jolly-dialog
-        heading="New"
-        icon="layers"
-      >
-        <jolly-fields>
-          <jolly-button-group
-            label="Kind"
-            .options=${this.#options()}
-            .value=${this._kind}
-            @jolly-change=${this.#onKindChange}
-          ></jolly-button-group>
-          <jolly-text
-            label="Name"
-            .value=${this._name}
-            @jolly-change=${this.#onNameChange}
-          ></jolly-text>
-        </jolly-fields>
+  protected result(): AddLayerResult {
+    return {
+      kind: this._kind,
+      name: this._name.trim()
+    };
+  }
 
-        <jolly-button
-          slot="actions"
-          @click=${this.#cancel}
-        >Cancel</jolly-button>
-        <jolly-button
-          slot="actions"
-          variant="accent"
-          @click=${this.#confirm}
-        >Create</jolly-button>
-      </jolly-dialog>
+  protected override focusTarget(): HTMLElement | null {
+    return this.renderRoot.querySelector("jolly-button-group");
+  }
+
+  protected override renderFields(): TemplateResult {
+    return html`
+      <jolly-fields>
+        <jolly-button-group
+          label="Kind"
+          .options=${this.#options()}
+          .value=${this._kind}
+          @jolly-change=${this.#onKindChange}
+        ></jolly-button-group>
+        <jolly-text
+          label="Name"
+          .value=${this._name}
+          @jolly-input=${this.#onNameChange}
+          @jolly-change=${this.#onNameChange}
+        ></jolly-text>
+      </jolly-fields>
     `;
   }
 
@@ -144,24 +148,6 @@ export class AddLayerDialog extends LitElement {
   ): void {
     this.#nameEdited = true;
     this._name = event.detail.value;
-  }
-
-  #confirm(): void {
-    const name = this._name.trim();
-    if (name === "") {
-      this.#request.cancel();
-
-      return;
-    }
-
-    this.#request.confirm({
-      kind: this._kind,
-      name
-    });
-  }
-
-  #cancel(): void {
-    this.#request.cancel();
   }
 }
 

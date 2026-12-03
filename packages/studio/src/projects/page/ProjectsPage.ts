@@ -10,11 +10,14 @@ import {
   query,
   state
 } from "lit/decorators.js";
-import type { Account } from "@jolly-pixel/accounts";
-import {
-  PROJECT_PAGES_PREFIX,
-  type ProjectSummary,
-  type ProjectsReply
+import type {
+  Account,
+  AccountsRoutesClient,
+  JoinMode
+} from "@jolly-pixel/accounts";
+import type {
+  ProjectSummary,
+  ProjectsReply
 } from "@jolly-pixel/server";
 import type { ContextMenuEntry } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/avatar";
@@ -26,7 +29,17 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { roleLabel } from "../../accounts/roleLabel.ts";
+import "../../shell/account/SignInDialog.ts";
+import type {
+  SignInDialog,
+  SignInMode
+} from "../../shell/account/SignInDialog.ts";
+import { projectOpens } from "../projectOpens.ts";
 import { ProjectsClient } from "../ProjectsClient.ts";
+import {
+  projectTile,
+  projectTileStyles
+} from "../projectTile.ts";
 import "./ImportProjectDialog.ts";
 import "./ProjectNameDialog.ts";
 import { projectsPageStyles } from "./ProjectsPage.styles.ts";
@@ -46,16 +59,41 @@ const kProjectMenu: readonly ContextMenuEntry[] = [
     intent: "danger"
   }
 ];
+const kJoinLabels: Record<JoinMode, JoinLabels> = {
+  open: {
+    detail: "Open to everyone",
+    action: "Join"
+  },
+  request: {
+    detail: "Joins once an admin approves",
+    action: "Request access"
+  },
+  invite: {
+    detail: "Invitation only",
+    action: null
+  }
+};
+
+interface JoinLabels {
+  detail: string;
+  action: string | null;
+}
 
 @customElement("studio-projects")
 export class ProjectsPage extends LitElement {
-  static override styles = projectsPageStyles;
+  static override styles = [
+    projectTileStyles,
+    projectsPageStyles
+  ];
 
   @state()
-  declare _reply: ProjectsReply | null | undefined;
+  declare _reply: ProjectsReply | undefined;
 
   @state()
   declare _error: string | null;
+
+  @query("studio-sign-in")
+  declare _signIn: SignInDialog<Account>;
 
   @query("studio-project-name")
   declare _projectName: HTMLElementTagNameMap["studio-project-name"];
@@ -81,16 +119,9 @@ export class ProjectsPage extends LitElement {
   }
 
   override render(): TemplateResult {
-    const reply = this._reply;
-
     return html`
-      <main>
-        ${reply === null || reply === undefined ?
-          nothing :
-          this.#header(reply.account)}
-        ${this.#alert()}
-        ${this.#content()}
-      </main>
+      <main>${this.#page()}</main>
+      <studio-sign-in></studio-sign-in>
       <studio-project-name></studio-project-name>
       <studio-import-project></studio-import-project>
       <jolly-context-menu
@@ -102,16 +133,37 @@ export class ProjectsPage extends LitElement {
     `;
   }
 
-  #content(): TemplateResult | typeof nothing {
-    if (this._reply === undefined) {
-      return nothing;
+  #page(): TemplateResult | typeof nothing {
+    const reply = this._reply;
+    if (reply === undefined) {
+      return this.#alert();
     }
-    if (this._reply === null) {
-      return html`<div class="board">${this.#signInForm()}</div>`;
+    if (!reply.claimed) {
+      return html`
+        ${visitorHeader("Create the owner account to set up this server")}
+        ${this.#alert()}
+        <div class="board">
+          ${emptyState(
+            "settings",
+            "This server has no owner yet",
+            "Its owner creates, imports and deletes its projects.",
+            html`
+              <jolly-button
+                variant="accent"
+                @click=${() => void this.#signIn("register")}
+              >Create the owner account</jolly-button>
+            `
+          )}
+        </div>
+      `;
     }
-    const { account, projects } = this._reply;
+    const { account, projects } = reply;
 
-    return html`<div class="board">${this.#board(account, projects)}</div>`;
+    return html`
+      ${this.#header(account)}
+      ${this.#alert()}
+      <div class="board">${this.#board(account, projects)}</div>
+    `;
   }
 
   #alert(): TemplateResult | typeof nothing {
@@ -126,8 +178,20 @@ export class ProjectsPage extends LitElement {
   }
 
   #header(
-    account: Account
+    account: Account | null
   ): TemplateResult {
+    if (account === null) {
+      return visitorHeader(
+        "Sign in, or join a project to create your account",
+        html`
+          <jolly-button
+            variant="accent"
+            @click=${() => void this.#signIn("login")}
+          >Sign in</jolly-button>
+        `
+      );
+    }
+
     return html`
       <header>
         <jolly-avatar
@@ -146,11 +210,12 @@ export class ProjectsPage extends LitElement {
   }
 
   #board(
-    account: Account,
+    account: Account | null,
     projects: readonly ProjectSummary[]
   ): TemplateResult {
+    const owner = account?.owner === true;
     if (projects.length === 0) {
-      return account.owner ?
+      return owner ?
         emptyState(
           "folder",
           "No project yet",
@@ -159,22 +224,26 @@ export class ProjectsPage extends LitElement {
         ) :
         emptyState(
           "lock",
-          "You belong to no project yet",
-          "Open an invite link from a project admin to join one."
+          "No project is open to newcomers",
+          "Ask a project admin for the link to their project."
         );
     }
-
-    const count = projects.length;
+    const joined = projects.filter((project) => project.membership !== null);
+    const discovered = projects.filter(
+      (project) => project.membership === null
+    );
 
     return html`
-      <div class="toolbar">
-        <span class="count">
-          ${count} ${count === 1 ? "project" : "projects"}
-        </span>
-        ${account.owner ? this.#ownerActions() : nothing}
-      </div>
       <div class="projects">
-        ${projects.map((project) => this.#project(project, account.owner))}
+        ${owner || joined.length > 0 ? group(
+          "Your projects",
+          joined.map((project) => this.#project(project, owner)),
+          owner ? this.#ownerActions() : nothing
+        ) : nothing}
+        ${discovered.length > 0 ? group(
+          "Open to newcomers",
+          discovered.map((project) => this.#project(project, false))
+        ) : nothing}
       </div>
     `;
   }
@@ -197,7 +266,7 @@ export class ProjectsPage extends LitElement {
     project: ProjectSummary,
     owner: boolean
   ): TemplateResult {
-    const closed = project.pending || project.unavailable !== null;
+    const closed = project.membership !== null && !projectOpens(project);
 
     return html`
       <section
@@ -205,13 +274,10 @@ export class ProjectsPage extends LitElement {
         data-project=${project.slug}
         ?data-closed=${closed}
       >
-        <span
-          class="tile"
-          style="--hue: ${tileHue(project.slug)}"
-          aria-hidden="true"
-        >${project.slug.charAt(0).toUpperCase()}</span>
+        ${projectTile(project.slug)}
         <span class="name">
           <span class="slug">${project.slug}</span>
+          ${projectDescription(project)}
           ${projectDetail(project)}
         </span>
         ${owner ? html`
@@ -224,41 +290,31 @@ export class ProjectsPage extends LitElement {
             @click=${(event: MouseEvent) => this.#openMenu(event, project.slug)}
           ></jolly-button>
         ` : nothing}
-        ${closed ? nothing : html`
-          <jolly-button
-            variant="accent"
-            @click=${() => location.assign(projectUrl(project))}
-          >Open</jolly-button>
-        `}
+        ${this.#projectAction(project)}
       </section>
     `;
   }
 
-  #signInForm(): TemplateResult {
-    return html`
-      <div class="empty">
-        <form
-          class="sign-in"
-          aria-label="Sign in"
-          @submit=${this.#onSignIn}
-        >
-          <span class="title">Sign in to this server</span>
-          <label>
-            <span>Username</span>
-            <input name="username" autocomplete="username" required>
-          </label>
-          <label>
-            <span>Password</span>
-            <input
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-            >
-          </label>
-          <jolly-button variant="accent" type="submit">Sign in</jolly-button>
-        </form>
-      </div>
+  #projectAction(
+    project: ProjectSummary
+  ): TemplateResult | typeof nothing {
+    if (project.membership !== null) {
+      return projectOpens(project) ? html`
+        <jolly-button
+          variant="accent"
+          @click=${() => location.assign(this.#client.projectPage(project.slug))}
+        >Open</jolly-button>
+      ` : nothing;
+    }
+    const action = project.access === null ?
+      null :
+      kJoinLabels[project.access.join].action;
+
+    return action === null ? nothing : html`
+      <jolly-button
+        variant="accent"
+        @click=${() => void this.#join(project)}
+      >${action}</jolly-button>
     `;
   }
 
@@ -275,8 +331,8 @@ export class ProjectsPage extends LitElement {
       slug: "",
       taken: this.#taken(),
       submit: async(slug) => {
-        const project = await this.#client.create(slug);
-        location.assign(projectUrl(project));
+        await this.#client.create(slug);
+        location.assign(this.#client.projectPage(slug));
       }
     });
   };
@@ -285,8 +341,8 @@ export class ProjectsPage extends LitElement {
     void this._importProject.open({
       taken: this.#taken(),
       import: async(slug, archive) => {
-        const project = await this.#client.import(slug, archive);
-        location.assign(projectUrl(project));
+        await this.#client.import(slug, archive);
+        location.assign(this.#client.projectPage(slug));
       }
     });
   };
@@ -356,26 +412,37 @@ export class ProjectsPage extends LitElement {
     });
   }
 
-  readonly #onSignIn = async(
-    event: SubmitEvent
-  ): Promise<void> => {
-    event.preventDefault();
-    const form = event.target instanceof HTMLFormElement ?
-      new FormData(event.target) :
-      new FormData();
+  async #signIn(
+    mode: SignInMode
+  ): Promise<void> {
+    const outcome = await this._signIn.ask(this.#client.accounts, mode);
+    if (outcome.status !== "dismissed") {
+      await this.#refresh();
+    }
+  }
+
+  async #join(
+    project: ProjectSummary
+  ): Promise<void> {
     await this.#attempt(async() => {
-      await this.#client.signIn(
-        String(form.get("username") ?? ""),
-        String(form.get("password") ?? "")
-      );
+      const accounts: AccountsRoutesClient<Account> =
+        this.#client.projectAccounts(project.slug);
+      const outcome = this._reply?.account === null ?
+        await this._signIn.ask(accounts, "register") :
+        await accounts.join();
+      if (outcome.status === "active") {
+        location.assign(this.#client.projectPage(project.slug));
+
+        return;
+      }
       this._reply = await this.#client.list();
     });
-  };
+  }
 
   readonly #signOut = async(): Promise<void> => {
     await this.#attempt(async() => {
-      await this.#client.signOut();
-      this._reply = null;
+      await this.#client.accounts.logout();
+      this._reply = await this.#client.list();
     });
   };
 
@@ -392,19 +459,67 @@ export class ProjectsPage extends LitElement {
   }
 }
 
+function projectDescription(
+  project: ProjectSummary
+): TemplateResult | typeof nothing {
+  const description = project.access?.description ?? "";
+
+  return description === "" ?
+    nothing :
+    html`<span class="description">${description}</span>`;
+}
+
 function projectDetail(
   project: ProjectSummary
 ): TemplateResult | typeof nothing {
-  if (project.unavailable !== null) {
-    return html`<span class="unavailable">${project.unavailable}</span>`;
+  const { unavailable, membership, access } = project;
+  if (unavailable !== null) {
+    return html`<span class="unavailable">${unavailable}</span>`;
   }
-  if (project.pending) {
-    return html`<span class="detail">Awaiting an admin's approval</span>`;
+  if (membership === null) {
+    return access === null ? nothing : detail(kJoinLabels[access.join].detail);
   }
 
-  return project.role === null ?
-    nothing :
-    html`<span class="detail">${roleLabel(project.role)}</span>`;
+  return membership.status === "pending" ?
+    detail("Awaiting an admin's approval") :
+    detail(roleLabel(membership.role));
+}
+
+function detail(
+  text: string
+): TemplateResult {
+  return html`<span class="detail">${text}</span>`;
+}
+
+function visitorHeader(
+  standing: string,
+  action: TemplateResult | typeof nothing = nothing
+): TemplateResult {
+  return html`
+    <header>
+      <div class="who">
+        <span class="username">Projects</span>
+        <span class="standing">${standing}</span>
+      </div>
+      ${action}
+    </header>
+  `;
+}
+
+function group(
+  heading: string,
+  rows: readonly TemplateResult[],
+  actions: TemplateResult | typeof nothing = nothing
+): TemplateResult {
+  return html`
+    <div class="group" role="group" aria-label=${heading}>
+      <div class="toolbar">
+        <h2 class="count">${heading}</h2>
+        ${actions}
+      </div>
+      ${rows}
+    </div>
+  `;
 }
 
 function emptyState(
@@ -423,26 +538,6 @@ function emptyState(
       `}
     </div>
   `;
-}
-
-function tileHue(
-  slug: string
-): number {
-  let hash = 0;
-  for (const char of slug) {
-    hash = ((hash * 31) + char.charCodeAt(0)) % 360;
-  }
-
-  return hash;
-}
-
-function projectUrl(
-  project: ProjectSummary
-): string {
-  return new URL(
-    `..${PROJECT_PAGES_PREFIX}${encodeURIComponent(project.slug)}/`,
-    document.baseURI
-  ).href;
 }
 
 declare global {

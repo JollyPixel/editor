@@ -358,7 +358,10 @@ export class AssetBrowser extends LitElement {
         },
         confirmDelete: (deletion, occupancy) => this.#ask(
           "asset-delete-dialog",
-          (dialog) => dialog.open(deletion, occupancy)
+          (dialog) => dialog.open({
+            deletion,
+            occupancy
+          })
         ),
         chooseCompanions: (choice) => this.#ask(
           "asset-companions-dialog",

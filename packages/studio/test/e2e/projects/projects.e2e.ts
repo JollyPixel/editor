@@ -7,6 +7,7 @@ import {
   expect
 } from "../fixtures.ts";
 import {
+  E2E_PASSWORD,
   registerAccount,
   signInAccount,
   uniqueUsername
@@ -16,7 +17,10 @@ import {
   confirmDialog
 } from "../support/projects.ts";
 import { StudioShell } from "../support/studio.ts";
-import { SEEDED_PROJECTS } from "./seededProjects.ts";
+import {
+  FOREST_DESCRIPTION,
+  SEEDED_PROJECTS
+} from "./seededProjects.ts";
 
 // CONSTANTS
 const kOwner = uniqueUsername();
@@ -25,23 +29,43 @@ const kForest = `/p/${SEEDED_PROJECTS.forest}`;
 
 test.describe.configure({ mode: "serial" });
 
-test("the first account owns the server and sees every project, marked when it cannot open", async({
-  page,
-  studio
+test("the first account claims the server, then sees every project, marked when it cannot open", async({
+  page
 }) => {
-  await studio.goto(`${kCastle}/`);
-  await studio.signIn.register(kOwner);
-  await expect(studio.account.root).toContainText(kOwner);
   const projects = new ProjectsPage(page);
-
   await projects.goto();
 
+  await projects.claim(kOwner);
+
+  await expect(projects.header).toContainText(kOwner);
+  await expect(projects.header).toContainText("Server owner");
   await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("Admin");
   await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Admin");
   await expect(projects.row(SEEDED_PROJECTS.copy))
     .toContainText(`has the same id as the project "${SEEDED_PROJECTS.castle}"`);
   await expect(projects.row(SEEDED_PROJECTS.copy).getByRole("button", { name: "Open" }))
     .toHaveCount(0);
+});
+
+test("the header names the project and switches to another one or to the projects page", async({
+  page,
+  studio
+}) => {
+  await signInAccount(page.request, kOwner);
+  await studio.goto(`${kCastle}/`);
+  const switcher = page.locator("studio-project-switcher jolly-button");
+  await expect(switcher).toContainText(SEEDED_PROJECTS.castle);
+  await expect(page).toHaveTitle(new RegExp(`^${SEEDED_PROJECTS.castle} `));
+
+  await switcher.click();
+  await expect(page.getByRole("menuitem", { name: SEEDED_PROJECTS.copy })).toBeDisabled();
+  await page.getByRole("menuitem", { name: SEEDED_PROJECTS.forest }).click();
+
+  await expect(page).toHaveURL(new RegExp(`${kForest}/$`));
+  await expect(switcher).toContainText(SEEDED_PROJECTS.forest);
+  await switcher.click();
+  await page.getByRole("menuitem", { name: "All projects" }).click();
+  await expect(page).toHaveURL(/\/projects\/$/);
 });
 
 test("an account joins another project on request, once an admin approves it", async({
@@ -80,6 +104,26 @@ test("an account joins another project on request, once an admin approves it", a
   finally {
     await admin.close();
   }
+});
+
+test("a visitor finds a listed project and asks to join it with a new account", async({ page }) => {
+  const projects = new ProjectsPage(page);
+  const username = uniqueUsername();
+  await projects.goto();
+  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText(FOREST_DESCRIPTION);
+  await expect(projects.row(SEEDED_PROJECTS.castle)).toHaveCount(0);
+
+  await projects.row(SEEDED_PROJECTS.forest)
+    .getByRole("button", { name: "Request access" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Create an account" })).toBeVisible();
+  const dialog = page.locator("studio-sign-in");
+  await dialog.getByLabel("Username").fill(username);
+  await dialog.getByLabel("Password").fill(E2E_PASSWORD);
+  await dialog.getByRole("button", { name: "Create account", exact: true }).click();
+
+  await expect(projects.header).toContainText(username);
+  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Awaiting an admin's approval");
 });
 
 test("the owner signs in, then creates, renames, deletes and imports projects", async({ page }) => {

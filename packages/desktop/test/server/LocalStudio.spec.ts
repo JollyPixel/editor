@@ -51,6 +51,7 @@ async function fixture(
       return {
         ...entry,
         id: null,
+        access: null,
         unavailable: unavailable.get(entry.slug) ?? null
       };
     }),

@@ -4,7 +4,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Third-party Dependencies
-import type { JoinMode } from "@jolly-pixel/accounts";
+import {
+  ACCOUNTS_URL_PATH,
+  AccountsRoutesClient,
+  accountSchema,
+  type Account,
+  type JoinMode
+} from "@jolly-pixel/accounts";
 import {
   PROJECT_FILE_PATH,
   type AssetSeedMap
@@ -20,6 +26,7 @@ import {
   type ProjectSummary
 } from "#src/projects/api.ts";
 import {
+  browser,
   createDist,
   voxelMapProject,
   type Browser
@@ -37,8 +44,14 @@ import {
 // CONSTANTS
 export const FOLDER_PASSWORD = "p".repeat(43);
 
+export interface ServerBrowser extends Pick<Browser, "fetch"> {
+  client: AccountsRoutesClient<Account>;
+}
+
 export interface FolderOptions {
   ids?: Record<string, string>;
+  listed?: readonly string[];
+  descriptions?: Record<string, string>;
   editors?: Record<string, string>;
   seed?: AssetSeedMap;
 }
@@ -74,6 +87,8 @@ export class FolderServers {
   ): Promise<JollyServer> {
     const {
       ids = {},
+      listed = [],
+      descriptions = {},
       editors = {},
       seed = await testSeed()
     } = options;
@@ -83,7 +98,12 @@ export class FolderServers {
       await fs.mkdir(path.dirname(projectFile), { recursive: true });
       await fs.writeFile(projectFile, JSON.stringify({
         version: 1,
-        id: ids[slug] ?? randomUUID()
+        id: ids[slug] ?? randomUUID(),
+        access: {
+          join: joins[slug],
+          listed: listed.includes(slug),
+          description: descriptions[slug] ?? ""
+        }
       }));
     }
 
@@ -123,8 +143,23 @@ export class FolderServers {
   }
 }
 
+export function serverBrowser(
+  serverUrl: string | URL
+): ServerBrowser {
+  const url = new URL(`.${ACCOUNTS_URL_PATH}`, serverUrl);
+  const { fetch } = browser(url);
+
+  return {
+    client: new AccountsRoutesClient({
+      url,
+      fetch
+    }, accountSchema),
+    fetch
+  };
+}
+
 export function postJson(
-  account: Browser,
+  account: Pick<Browser, "fetch">,
   url: URL,
   body: unknown
 ): Promise<Response> {
@@ -138,7 +173,7 @@ export function postJson(
 }
 
 export async function listProjects(
-  account: Browser,
+  account: Pick<Browser, "fetch">,
   url: URL
 ): Promise<ProjectSummary[]> {
   const response = await account.fetch(url);

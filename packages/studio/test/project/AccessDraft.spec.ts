@@ -19,7 +19,9 @@ const kAccess = {
       "*": "read"
     }
   },
-  join: "open"
+  join: "open",
+  listed: false,
+  description: ""
 } as const;
 
 describe("AccessDraft", () => {

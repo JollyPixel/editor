@@ -81,7 +81,6 @@ export class TextureEditor extends EditingElement {
       gap: var(--jolly-space-2, 8px);
       padding: var(--jolly-space-3, 12px);
       color: var(--jolly-text-muted);
-      font-size: var(--jolly-font-size-sm, 12px);
     }
 
     .empty p {

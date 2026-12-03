@@ -92,7 +92,10 @@ async function boot(): Promise<void> {
       return {};
     }) ?? {}
   ]);
-  const { user } = connection;
+  const { user, hosted } = connection;
+  if (hosted !== null) {
+    document.title = `${hosted.slug} · ${document.title}`;
+  }
   const { preferences } = user;
   const scopes = new PreferenceScopes(
     SHELL_PREFERENCES,
@@ -113,6 +116,7 @@ async function boot(): Promise<void> {
     console: editorConsole,
     share: connection.share,
     user,
+    hosted,
     scopes,
     settings,
     docs,

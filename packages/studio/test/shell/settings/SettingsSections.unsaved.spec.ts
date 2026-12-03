@@ -60,7 +60,9 @@ function setup() {
       roles: {
         member: {}
       },
-      join: "open"
+      join: "open",
+      listed: false,
+      description: ""
     },
     ...DEFAULT_PROJECT_SECTIONS
   });
@@ -85,6 +87,12 @@ describe("SettingsSections unsaved marks", () => {
     assert.deepEqual(unsaved(), []);
 
     drafts.section("access").edit(access.withJoin("request"));
+    assert.deepEqual(unsaved(), ["project-general"]);
+
+    drafts.section("access").edit(access.withListing(true));
+    assert.deepEqual(unsaved(), ["project-general"]);
+
+    drafts.section("access").edit(access.withDescription("A castle"));
     assert.deepEqual(unsaved(), ["project-general"]);
 
     drafts.section("access").edit(access.addRole("editor"));

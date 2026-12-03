@@ -97,15 +97,23 @@ describe("JollyServer project management", () => {
 
     assert.deepEqual(
       [refused.status, renamed.status, taken.status, removed.status],
-      [403, 200, 409, 204]
+      [403, 204, 409, 204]
     );
     assert.deepEqual(
       (await listProjects(alice, projectsUrl)).map((project) => project.slug),
       ["fortress"]
     );
     assert.deepEqual(
-      (await listProjects(bob, projectsUrl)).map((project) => [project.slug, project.role]),
-      [["fortress", "spectator"]]
+      (await listProjects(bob, projectsUrl)).map(
+        (project) => [project.slug, project.membership]
+      ),
+      [[
+        "fortress",
+        {
+          status: "active",
+          role: "spectator"
+        }
+      ]]
     );
     assert.equal(oldPage.status, 404);
     assert.equal(manifest.status, 200);

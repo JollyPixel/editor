@@ -11,7 +11,10 @@ import type { PeerIdentity } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { UnknownAssetError } from "#src/project/errors/UnknownAssetError.ts";
-import { ProjectAccess } from "#src/project/node/ProjectAccess.ts";
+import {
+  DEFAULT_ACCESS,
+  ProjectAccess
+} from "#src/project/node/ProjectAccess.ts";
 import { ShareLifetime } from "#src/shares/ShareLifetime.ts";
 import type { ProjectShares } from "#src/shares/node/ProjectShares.ts";
 import {
@@ -76,6 +79,7 @@ describe("ProjectShares.create", () => {
         "map-2": ["map-2"]
       },
       ProjectAccess.from({
+        ...DEFAULT_ACCESS,
         defaultRole: "member",
         roles: {
           member: {

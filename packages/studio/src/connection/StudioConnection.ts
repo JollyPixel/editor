@@ -21,12 +21,14 @@ import { StudioSignedIn } from "../accounts/StudioSignedIn.ts";
 import type { StudioUser } from "../accounts/StudioUser.ts";
 import { StudioClients } from "../api/StudioClients.ts";
 import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
+import { HostedProject } from "../projects/HostedProject.ts";
 import "../shell/account/SignInDialog.ts";
 
 export interface StudioConnection {
   share: CatalogShare;
   editorQuery: Readonly<Record<string, string>>;
   user: StudioUser;
+  hosted: HostedProject | null;
 }
 
 export function connectStudio(
@@ -71,7 +73,8 @@ async function connectOnline(
       timeoutMs: CATALOG_TIMEOUT_MS
     }),
     editorQuery: {},
-    user
+    user,
+    hosted: HostedProject.at(document.baseURI)
   };
 }
 

@@ -124,15 +124,23 @@ export const projectsPageStyles = css`
 
   .count {
     flex: 1;
+    margin: 0;
     padding-inline-start: var(--jolly-space-1);
     color: var(--jolly-text-muted);
+    font: inherit;
   }
 
   .projects {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--jolly-space-4);
     overflow: auto;
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   section {
@@ -151,16 +159,10 @@ export const projectsPageStyles = css`
   }
 
   .tile {
-    display: grid;
-    flex: none;
-    place-items: center;
     width: 34px;
     height: 34px;
     border-radius: var(--projects-radius);
-    background: oklch(52% 0.13 var(--hue));
-    color: white;
     font-size: 15px;
-    font-weight: 600;
   }
 
   .name {
@@ -179,6 +181,10 @@ export const projectsPageStyles = css`
 
   .detail {
     color: var(--jolly-text-muted);
+  }
+
+  .description {
+    overflow-wrap: anywhere;
   }
 
   .unavailable {
@@ -253,37 +259,5 @@ export const projectsPageStyles = css`
     display: flex;
     gap: var(--projects-gutter);
     margin-top: var(--jolly-space-1);
-  }
-
-  .sign-in {
-    display: flex;
-    flex-direction: column;
-    gap: var(--jolly-space-3);
-    width: min(320px, 100%);
-    padding: var(--jolly-space-4);
-    border-radius: var(--projects-radius);
-    background: var(--projects-card);
-    box-shadow: var(--projects-bevel);
-    text-align: start;
-  }
-
-  .sign-in label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--jolly-space-1);
-  }
-
-  .sign-in input {
-    padding: var(--jolly-space-2);
-    border: 1px solid var(--jolly-border);
-    border-radius: var(--jolly-radius-sm);
-    background: var(--jolly-control-bg);
-    color: var(--jolly-text);
-    font: inherit;
-  }
-
-  .sign-in input:focus-visible {
-    outline: 2px solid var(--jolly-focus-ring);
-    outline-offset: 1px;
   }
 `;

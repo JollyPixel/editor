@@ -16,11 +16,16 @@ import {
   InvalidPasswordError,
   InvalidUsernameError,
   MIN_PASSWORD_LENGTH,
+  type Account,
+  type AccountsFailureCode,
+  type AccountsRoutesClient,
   type Member,
-  type AccountsClient,
-  type AccountsFailureCode
+  type RegistrationResult
 } from "@jolly-pixel/accounts";
-import type { Dialog } from "@jolly-pixel/ui";
+import {
+  DialogRequest,
+  type Dialog
+} from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/dialog";
 
@@ -62,6 +67,12 @@ const kModeLabels: Record<SignInMode, ModeLabels> = {
 
 export type SignInMode = "login" | "register" | "join";
 
+export type SignInOutcome<TAccount extends Account = Member> =
+  | RegistrationResult<TAccount>
+  | {
+    status: "dismissed";
+  };
+
 interface ModeLabels {
   heading: string;
   switchTo: string;
@@ -69,33 +80,41 @@ interface ModeLabels {
 }
 
 @customElement("studio-sign-in")
-export class SignInDialog extends LitElement {
+export class SignInDialog<TAccount extends Account = Member> extends LitElement {
   static override styles = css`
     .sign-in-form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-3);
-      min-width: 280px;
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: var(--jolly-row-gap, 4px) var(--jolly-space-2);
     }
 
     .sign-in-form label {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-1);
+      display: contents;
+      color: var(--jolly-text-muted);
     }
 
     .sign-in-form input {
-      padding: var(--jolly-space-2);
-      border: 1px solid var(--jolly-border);
+      height: var(--jolly-control-height, 20px);
+      padding: 0 var(--jolly-space-1);
+      border: 0;
       border-radius: var(--jolly-radius-sm);
       background: var(--jolly-control-bg);
       color: var(--jolly-text);
       font: inherit;
     }
 
+    .sign-in-form input:hover:not(:disabled) {
+      background: var(--jolly-control-bg-hover);
+    }
+
     .sign-in-form input:focus-visible {
-      outline: 2px solid var(--jolly-focus-ring);
-      outline-offset: 1px;
+      background: var(--jolly-control-bg-focus);
+      outline: none;
+    }
+
+    .sign-in-form > :not(label) {
+      grid-column: 1 / -1;
     }
 
     .sign-in-error {
@@ -143,6 +162,9 @@ export class SignInDialog extends LitElement {
   @state()
   declare _masterPasswordAsked: boolean;
 
+  @state()
+  declare _optional: boolean;
+
   @query("jolly-dialog")
   declare _dialog: Dialog;
 
@@ -155,8 +177,11 @@ export class SignInDialog extends LitElement {
   @query("input[name=master-password]")
   declare _masterPassword: HTMLInputElement | null;
 
-  #accounts: AccountsClient | null = null;
-  #settle: ((signedIn: Member) => void) | null = null;
+  #accounts: AccountsRoutesClient<TAccount> | null = null;
+  #request = new DialogRequest<SignInOutcome<TAccount>>(this, {
+    dialog: () => this._dialog,
+    focus: () => this._username
+  });
 
   constructor() {
     super();
@@ -165,12 +190,38 @@ export class SignInDialog extends LitElement {
     this._notice = null;
     this._pending = false;
     this._masterPasswordAsked = false;
+    this._optional = false;
   }
 
   async open(
-    accounts: AccountsClient
-  ): Promise<Member> {
+    accounts: AccountsRoutesClient<TAccount>
+  ): Promise<TAccount> {
+    const outcome = await this.#show(accounts, "login", false);
+    if (outcome?.status !== "active") {
+      throw new Error("Another sign-in request replaced this one");
+    }
+
+    return outcome.account;
+  }
+
+  async ask(
+    accounts: AccountsRoutesClient<TAccount>,
+    mode: SignInMode
+  ): Promise<SignInOutcome<TAccount>> {
+    return await this.#show(accounts, mode, true) ?? {
+      status: "dismissed"
+    };
+  }
+
+  async #show(
+    accounts: AccountsRoutesClient<TAccount>,
+    mode: SignInMode,
+    optional: boolean
+  ): Promise<SignInOutcome<TAccount> | null> {
     this.#accounts = accounts;
+    this._mode = mode;
+    this._optional = optional;
+    this._notice = null;
     this._error = globalThis.crypto?.subtle === undefined ?
       "Signing in needs HTTPS or localhost." :
       null;
@@ -179,17 +230,7 @@ export class SignInDialog extends LitElement {
       this._notice = kJoinNotice;
     }
 
-    const {
-      promise,
-      resolve
-    } = Promise.withResolvers<Member>();
-    this.#settle = resolve;
-
-    await this.updateComplete;
-    await this._dialog.showModal();
-    this._username?.focus();
-
-    return promise;
+    return this.#request.open();
   }
 
   override render(): TemplateResult {
@@ -200,7 +241,9 @@ export class SignInDialog extends LitElement {
     return html`
       <jolly-dialog
         heading=${labels.heading}
-        .dismissible=${false}
+        icon="user"
+        size="sm"
+        .dismissible=${this._optional && !this._pending}
       >
         <form
           id="sign-in-form"
@@ -217,7 +260,7 @@ export class SignInDialog extends LitElement {
           `}
         </form>
         <jolly-button
-          slot="actions"
+          slot="leading"
           data-action="switch"
           ?disabled=${this._pending}
           @click=${this.#switchMode}
@@ -378,50 +421,52 @@ export class SignInDialog extends LitElement {
   }
 
   async #login(
-    accounts: AccountsClient,
+    accounts: AccountsRoutesClient<TAccount>,
     username: string,
     password: string
   ): Promise<void> {
-    this.#resolve(await accounts.login(username, password));
+    this.#offer({
+      status: "active",
+      account: await accounts.login(username, password)
+    });
   }
 
   async #join(
-    accounts: AccountsClient
+    accounts: AccountsRoutesClient<TAccount>
   ): Promise<void> {
-    const joined = await accounts.join();
-    if (joined.status === "active") {
-      this.#resolve(joined.account);
-    }
-    else {
-      this._notice = kRequestSent;
-    }
+    this.#offer(await accounts.join());
   }
 
   async #register(
-    accounts: AccountsClient,
+    accounts: AccountsRoutesClient<TAccount>,
     username: string,
     password: string
   ): Promise<void> {
     const registration = await accounts.register(username, password, {
       masterPassword: this._masterPassword?.value
     });
-    if (registration.status === "active") {
-      this.#resolve(registration.account);
-    }
-    else {
-      this._mode = "login";
-      this._notice = kRequestSent;
-    }
+    this.#offer(registration);
   }
 
-  #resolve(
-    signedIn: Member
+  #offer(
+    outcome: SignInOutcome<TAccount>
   ): void {
-    const settle = this.#settle;
-    this.#settle = null;
+    if (outcome.status === "active" || this._optional) {
+      this.#finish(outcome);
+
+      return;
+    }
+    if (this._mode === "register") {
+      this._mode = "login";
+    }
+    this._notice = kRequestSent;
+  }
+
+  #finish(
+    outcome: SignInOutcome<TAccount>
+  ): void {
     this.#accounts = null;
-    this._dialog.close("confirm");
-    settle?.(signedIn);
+    this.#request.confirm(outcome);
   }
 }
 
@@ -433,7 +478,7 @@ function isOutsiderError(
 }
 
 async function isOutsider(
-  accounts: AccountsClient
+  accounts: AccountsRoutesClient<Account>
 ): Promise<boolean> {
   try {
     await accounts.me();

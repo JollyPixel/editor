@@ -171,12 +171,12 @@ describe("accountsRoutes", () => {
     assert.deepEqual(await client.register("Bob", "correct horse"), {
       status: "pending"
     });
+    assert.equal(cookies.size, 1);
     await assert.rejects(
       client.login("Bob", "correct horse"),
       (error: AccountsRequestError) => error.status === 403 &&
         error.code === "account-pending"
     );
-    assert.equal(cookies.size, 1);
     await assert.rejects(
       client.me(),
       (error: AccountsRequestError) => error.status === 403 &&

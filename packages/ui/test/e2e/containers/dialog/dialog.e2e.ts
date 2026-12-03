@@ -48,6 +48,91 @@ test.describe("Dialog", () => {
     await expect(dialog.locator("dialog")).not.toHaveAttribute("open");
   });
 
+  test("the heading, the fields and the actions share one inset", async({ page }) => {
+    const host = page.locator("#rename-dialog");
+
+    await page.locator("[data-action=default-action]").click();
+    await expect(host.locator("dialog")).toHaveAttribute("open");
+
+    const frame = (await host.locator("dialog").boundingBox())!;
+    const title = (await host.locator(".title").boundingBox())!;
+    const field = (await host.locator("jolly-text").boundingBox())!;
+    const action = (await host.getByRole("button", { name: "Rename" }).boundingBox())!;
+    const inset = field.x - frame.x;
+
+    expect(inset).toBeGreaterThan(0);
+    expect(title.x - frame.x).toBeCloseTo(inset, 0);
+    expect(frame.x + frame.width - (action.x + action.width)).toBeCloseTo(inset, 0);
+  });
+
+  test("a tall dialog scrolls its body between a fixed header and footer", async({ page }) => {
+    const host = page.locator("#long-dialog");
+
+    await page.locator("[data-action=long-dialog]").click();
+    await expect(host.locator("dialog")).toHaveAttribute("open");
+    await expect(host.locator("header")).toBeInViewport({ ratio: 1 });
+    await expect(host.locator("footer")).toBeInViewport({ ratio: 1 });
+
+    const lastItem = host.getByText("scenes/level-60.scene");
+    await expect(lastItem).not.toBeInViewport();
+    await host.locator(".body").evaluate((body) => {
+      body.scrollTop = body.scrollHeight;
+    });
+    await expect(lastItem).toBeInViewport();
+    await expect(host.locator("header")).toBeInViewport({ ratio: 1 });
+
+    const leading = (await host.locator("[data-action=copy-list]").boundingBox())!;
+    const cancel = (await host.getByRole("button", { name: "Cancel" }).boundingBox())!;
+    expect(leading.x).toBeLessThan(cancel.x);
+  });
+
+  test("a danger action in the footer is filled with the danger colour", async({ page }) => {
+    const host = page.locator("#long-dialog");
+    const remove = host.locator("[data-action=delete]");
+
+    await page.locator("[data-action=long-dialog]").click();
+    await expect(host.locator("dialog")).toHaveAttribute("open");
+
+    expect(await readPartStyle(remove, "button", "background-color"))
+      .toBe(await resolveColor(host, "var(--jolly-intent-danger-fill)"));
+  });
+
+  test("the close button cancels without taking the opening focus", async({ page }) => {
+    const result = page.locator("main > div");
+    const host = page.locator("body > jolly-dialog");
+
+    await page.locator("[data-action=prompt-helper]").click();
+    await expect(host.locator("input")).toBeFocused();
+
+    await host.getByRole("button", { name: "Close" }).click();
+    await expect(result).toHaveAttribute("data-result", "null");
+    await expect(host).toHaveCount(0);
+  });
+
+  test("a form dialog resolves its result, or null on cancel", async({ page }) => {
+    const result = page.locator("main > div");
+    const dialog = page.locator("gallery-rename-asset-dialog");
+    const name = dialog.locator("jolly-text input");
+    const rename = dialog.locator("[data-action=confirm]");
+
+    await page.locator("[data-action=form-dialog]").click();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue("hero.png");
+
+    await name.fill("  ");
+    await expect(rename).toHaveAttribute("disabled");
+    await rename.dispatchEvent("click");
+    await expect(dialog.locator("dialog")).toHaveAttribute("open");
+    await expect(result).not.toHaveAttribute("data-result", "form:");
+    await name.fill(" ogre.png ");
+    await rename.click();
+    await expect(result).toHaveAttribute("data-result", "form:ogre.png");
+
+    await page.locator("[data-action=form-dialog]").click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(result).toHaveAttribute("data-result", "form:null");
+  });
+
   test("an editable heading commits on Enter and on blur", async({ page }) => {
     const result = page.locator("main > div");
     const dialog = page.locator("#title-dialog");
@@ -143,10 +228,12 @@ test.describe("Dialog", () => {
     const confirmation = host.locator(".confirmation");
 
     await page.locator("[data-action=inline-confirm]").click();
+    const width = (await dialog.boundingBox())!.width;
     await remove.click();
     await expect(confirmation.getByRole("alert"))
       .toHaveText("3 blocks use this blockset and will lose their texture.");
     await expect(host.locator(".body")).toHaveAttribute("inert");
+    expect((await dialog.boundingBox())!.width).toBe(width);
     await expect(remove).toBeHidden();
     await expect(page.locator("body > jolly-dialog")).toHaveCount(0);
 

@@ -73,6 +73,11 @@ export type SignInRegistration =
   })
   | {
     status: "pending";
+    /**
+     * `Set-Cookie` header value of a server-wide session: the project still
+     * refuses it until an admin approves the request.
+     */
+    cookie: string;
   };
 
 export interface AccountsRealmParts {
@@ -155,7 +160,10 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
       requester.address
     );
     if (registration.status === "pending") {
-      return registration;
+      return {
+        status: "pending",
+        cookie: this.#sessions.open(registration.accountId, requester.secure)
+      };
     }
 
     return {

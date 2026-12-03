@@ -11,14 +11,15 @@ import assert from "node:assert/strict";
 import {
   ACCOUNTS_URL_PATH,
   AccountsClient,
-  Username,
-  prehashPassword,
   type AccountsRequestError
 } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
 import { PROJECT_MANIFEST_FILE } from "#src/project/ProjectManifest.ts";
-import { PROJECTS_URL_PATH } from "#src/projects/api.ts";
+import {
+  PROJECTS_URL_PATH,
+  projectsReplySchema
+} from "#src/projects/api.ts";
 import { browser } from "#src/testing.ts";
 import {
   PUBLIC_HOST,
@@ -29,7 +30,8 @@ import {
   FOLDER_PASSWORD,
   FolderServers,
   listProjects,
-  postJson
+  postJson,
+  serverBrowser
 } from "../../helpers/folderServer.ts";
 
 describe("JollyServer over a projects folder", () => {
@@ -117,7 +119,6 @@ describe("JollyServer over a projects folder", () => {
     const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
 
     const home = await fetch(url, { redirect: "manual" });
-    const signedOut = await fetch(projectsUrl);
     const created = await postJson(alice, projectsUrl, { slug: "moon" });
     const refused = await postJson(bob, projectsUrl, { slug: "sun" });
     const owned = await listProjects(alice, projectsUrl);
@@ -126,24 +127,91 @@ describe("JollyServer over a projects folder", () => {
 
     assert.equal(home.status, 302);
     assert.equal(home.headers.get("location"), "/projects/");
-    assert.equal(signedOut.status, 401);
     assert.deepEqual([created.status, refused.status], [201, 403]);
     assert.deepEqual(owned.map((project) => project.slug), ["castle", "forest", "moon"]);
     assert.deepEqual(listed, [
       {
         slug: "castle",
-        role: "spectator",
-        pending: false,
-        unavailable: null
+        unavailable: null,
+        membership: {
+          status: "active",
+          role: "spectator"
+        },
+        access: {
+          join: "open",
+          listed: false,
+          description: ""
+        }
       },
       {
         slug: "forest",
-        role: null,
-        pending: true,
-        unavailable: null
+        unavailable: null,
+        membership: {
+          status: "pending"
+        },
+        access: {
+          join: "request",
+          listed: false,
+          description: ""
+        }
       }
     ]);
     assert.equal(moon.status, 200);
+  });
+
+  test("shows a visitor the listed projects newcomers can join, then its request", async() => {
+    await using server = await servers.open({
+      castle: "open",
+      forest: "request",
+      keep: "invite",
+      cave: "request"
+    }, {
+      listed: ["forest", "keep"],
+      descriptions: {
+        forest: "A shared forest",
+        cave: "A hidden cave"
+      }
+    });
+    const url = await server.listen(0, "127.0.0.1");
+    const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
+    await browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url))
+      .client.register("Alice", FOLDER_PASSWORD);
+    const bob = browser(new URL(`p/forest${ACCOUNTS_URL_PATH}`, url));
+
+    const visitor = projectsReplySchema.parse(
+      await (await fetch(projectsUrl)).json()
+    );
+    const registration = await bob.client.register("Bob", FOLDER_PASSWORD);
+    const requested = projectsReplySchema.parse(
+      await (await bob.fetch(projectsUrl)).json()
+    );
+
+    assert.equal(visitor.account, null);
+    assert.deepEqual(visitor.projects, [
+      {
+        slug: "forest",
+        unavailable: null,
+        membership: null,
+        access: {
+          join: "request",
+          listed: true,
+          description: "A shared forest"
+        }
+      }
+    ]);
+    assert.deepEqual(registration, { status: "pending" });
+    assert.equal(requested.account?.username, "Bob");
+    assert.deepEqual(
+      requested.projects.map(({ slug, membership }) => [slug, membership]),
+      [
+        [
+          "forest",
+          {
+            status: "pending"
+          }
+        ]
+      ]
+    );
   });
 
   test("signs an account in at the root for the projects page", async() => {
@@ -153,19 +221,47 @@ describe("JollyServer over a projects folder", () => {
     const url = await server.listen(0, "127.0.0.1");
     await browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url))
       .client.register("Alice", FOLDER_PASSWORD);
-    const visitor = browser(new URL(`.${ACCOUNTS_URL_PATH}`, url));
+    const visitor = serverBrowser(url);
 
-    const signIn = await postJson(
-      visitor,
-      new URL(`.${ACCOUNTS_URL_PATH}login`, url),
-      {
-        username: "Alice",
-        password: await prehashPassword(Username.parse("Alice"), FOLDER_PASSWORD)
-      }
-    );
+    const signedOut = await visitor.client.me();
+    const account = await visitor.client.login("Alice", FOLDER_PASSWORD);
     const projects = await listProjects(visitor, new URL(`.${PROJECTS_URL_PATH}`, url));
 
-    assert.equal(signIn.status, 200);
+    assert.equal(signedOut, null);
+    assert.equal(account.username, "Alice");
+    assert.deepEqual(await visitor.client.me(), account);
     assert.deepEqual(projects.map((project) => project.slug), ["castle"]);
+  });
+
+  test("lets the first account claim a server without projects at the root", async() => {
+    await using server = await servers.open({});
+    const url = await server.listen(0, "127.0.0.1");
+    const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
+    const alice = serverBrowser(url);
+    const bob = serverBrowser(url);
+
+    const unclaimed = projectsReplySchema.parse(
+      await (await fetch(projectsUrl)).json()
+    );
+    const claim = await alice.client.register("Alice", FOLDER_PASSWORD);
+    const claimed = projectsReplySchema.parse(
+      await (await alice.fetch(projectsUrl)).json()
+    );
+    const created = await postJson(alice, projectsUrl, { slug: "moon" });
+
+    assert.deepEqual(
+      [unclaimed.account, unclaimed.claimed, unclaimed.projects],
+      [null, false, []]
+    );
+    assert.equal(claim.status, "active");
+    assert.deepEqual(
+      [claimed.account?.username, claimed.account?.owner, claimed.claimed],
+      ["Alice", true, true]
+    );
+    assert.equal(created.status, 201);
+    await assert.rejects(
+      bob.client.register("Bob", FOLDER_PASSWORD),
+      (error: AccountsRequestError) => error.code === "server-claimed"
+    );
   });
 });

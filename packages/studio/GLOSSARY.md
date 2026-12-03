@@ -18,7 +18,8 @@ An asset root on disk plus its configuration, `.jollypixel/project.json`,
 which lists its editor packages and kind packages, and its `id`. The
 `JOLLY_PROJECT` environment variable picks it, defaulting to
 `packages/studio/project/`; `JOLLY_PROJECTS` picks a folder of them instead,
-each served under `/p/<slug>/`, its folder name.
+each served under `/p/<slug>/`, its folder name. The dev server hosts
+`packages/studio/projects/` when neither is set.
 Its packages resolve from its own `node_modules` before the studio's.
 
 ### Seed
@@ -30,15 +31,33 @@ presentation.
 
 ### Shell
 
-The studio page: the header with the tab strip, Play, the header actions
-and the account, and the workbench below it
+The studio page: the header with the project switcher, the tab strip, Play,
+the header actions and the account, and the workbench below it
 that shows Home or one editor frame. It holds data only and never loads a
 kind handler or editor code.
+
+### Project switcher
+
+The `<studio-project-switcher>` button that starts the header when the server
+hosts several projects: it names the open project, and its menu goes to the
+projects page or to another project of the signed-in account. The page title
+starts with the project's slug too. On a single-project server, or offline,
+it is gone.
 
 In the desktop app the header is the window's title bar: it moves the
 window, leaves room for the system's window buttons and starts with the
 frame menu, the button listing the app's actions. Pages without the header,
 such as the projects page, put a `<jolly-title-bar>` on top instead.
+
+### Projects page
+
+The `<studio-projects>` page at `/projects/` of a server hosting several
+projects. It shows the signed-in account's projects, and to everyone the
+listed projects: those whose admins turned on Listed under New accounts.
+Joining a listed project is how a newcomer creates an account; the project's
+join mode decides whether it opens at once or waits for an admin. While the
+server has no owner, the page offers only to create the owner account, with
+the master password when the server has one.
 
 ### Header actions
 

@@ -60,11 +60,10 @@ describe("master password", () => {
       await members.register(registration("Dave", kWrongSecret), ADDRESS)
     ];
 
-    assert.deepEqual(results, [
-      { status: "pending" },
-      { status: "pending" },
-      { status: "pending" }
-    ]);
+    assert.deepEqual(
+      results.map(({ status }) => status),
+      ["pending", "pending", "pending"]
+    );
   });
 
   test("refuses an empty secret", () => {

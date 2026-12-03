@@ -30,6 +30,7 @@ import {
 } from "./avatar/AvatarImage.ts";
 import { avatarPath } from "./http/routes.ts";
 import { MasterPassword } from "./registration/MasterPassword.ts";
+import { ServerClaimedError } from "./registration/errors/ServerClaimedError.ts";
 import { Membership } from "./realm/Membership.ts";
 import type { PasswordDigest } from "./session/PasswordDigest.ts";
 import { agentTokenSubject } from "./agent/AgentToken.ts";
@@ -136,17 +137,26 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
   async createOwner(
     credentials: Credentials
   ): Promise<AccountEntity> {
+    this.#assertUnclaimed();
     const hash = await this.hash(credentials.password);
     const owner = this.database.transaction(() => {
-      if (this.claimed) {
-        throw new AccountChangeRefusedError("the server already has an owner");
-      }
+      this.#assertUnclaimed();
 
       return this.insert(credentials.username, hash);
     });
     this.emit("changed");
 
     return owner;
+  }
+
+  async claim(
+    credentials: Credentials,
+    masterPassword: string | undefined,
+    address: string
+  ): Promise<AccountEntity> {
+    await this.admitRegistration(masterPassword, address);
+
+    return this.createOwner(credentials);
   }
 
   async login(
@@ -306,6 +316,12 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     }
 
     return account;
+  }
+
+  #assertUnclaimed(): void {
+    if (this.claimed) {
+      throw new ServerClaimedError();
+    }
   }
 
   #dummy(): Promise<PasswordHash> {

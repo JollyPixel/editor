@@ -1,23 +1,17 @@
 // Import Third-party Dependencies
 import {
-  LitElement,
   html,
-  css
+  css,
+  type TemplateResult
 } from "lit";
-import {
-  customElement,
-  query,
-  state
-} from "lit/decorators.js";
-import {
-  DialogRequest,
-  type Dialog,
-  type JollyChangeDetail,
-  type JollyOption
+import { customElement, state } from "lit/decorators.js";
+import type {
+  FormDialogFrame,
+  JollyChangeDetail,
+  JollyOption
 } from "@jolly-pixel/ui";
-import "@jolly-pixel/ui/elements/button";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/button-group";
-import "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/number";
 import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/text";
@@ -70,7 +64,10 @@ export interface AddBlocksetContext {
 }
 
 @customElement("add-blockset-dialog")
-export class AddBlocksetDialog extends LitElement {
+export class AddBlocksetDialog extends FormDialog<
+  AddBlocksetContext,
+  AddBlocksetResult
+> {
   static override styles = css`
     jolly-fields {
       --jolly-label-width: 80px;
@@ -104,13 +101,6 @@ export class AddBlocksetDialog extends LitElement {
   @state()
   private declare _importable: boolean;
 
-  @query("jolly-dialog")
-  private declare _dialog: Dialog;
-
-  #request = new DialogRequest<AddBlocksetResult>(this, {
-    dialog: () => this._dialog
-  });
-
   constructor() {
     super();
     this._source = "create";
@@ -124,9 +114,23 @@ export class AddBlocksetDialog extends LitElement {
     this._importable = false;
   }
 
-  open(
+  protected get frame(): FormDialogFrame {
+    return {
+      heading: "Add blockset",
+      icon: "blockset",
+      actions: [
+        {
+          value: "confirm",
+          label: kConfirmLabels[this._source],
+          disabled: !this.#valid
+        }
+      ]
+    };
+  }
+
+  protected reset(
     context: AddBlocksetContext
-  ): Promise<AddBlocksetResult | null> {
+  ): void {
     this._source = context.creatable ? "create" : "link";
     this._name = kDefaultName;
     this._linkable = context.linkable;
@@ -136,39 +140,43 @@ export class AddBlocksetDialog extends LitElement {
     this._tileSize = context.defaultTileSize;
     this._cols = kDefaultGridSize;
     this._rows = kDefaultGridSize;
-
-    return this.#request.open();
   }
 
-  override render() {
-    const source = this._source;
+  protected result(): AddBlocksetResult {
+    switch (this._source) {
+      case "link":
+        return {
+          kind: "link",
+          assetId: this._assetId
+        };
+      case "import":
+        return { kind: "import" };
+      default:
+        return {
+          kind: "create",
+          name: this._name.trim(),
+          tileSize: this._tileSize,
+          cols: this._cols,
+          rows: this._rows
+        };
+    }
+  }
 
+  protected override focusTarget(): HTMLElement | null {
+    return this.renderRoot.querySelector("jolly-button-group");
+  }
+
+  protected override renderFields(): TemplateResult {
     return html`
-      <jolly-dialog
-        heading="Add blockset"
-        icon="blockset"
-      >
-        <jolly-fields>
-          <jolly-button-group
-            label="Source"
-            .options=${this.#sourceOptions()}
-            .value=${this._source}
-            @jolly-change=${this.#onSourceChange}
-          ></jolly-button-group>
-          ${this.#renderSourceFields(source)}
-        </jolly-fields>
-
-        <jolly-button
-          slot="actions"
-          @click=${this.#cancel}
-        >Cancel</jolly-button>
-        <jolly-button
-          slot="actions"
-          variant="accent"
-          ?disabled=${!this.#valid}
-          @click=${this.#confirm}
-        >${kConfirmLabels[source]}</jolly-button>
-      </jolly-dialog>
+      <jolly-fields>
+        <jolly-button-group
+          label="Source"
+          .options=${this.#sourceOptions()}
+          .value=${this._source}
+          @jolly-change=${this.#onSourceChange}
+        ></jolly-button-group>
+        ${this.#renderSourceFields(this._source)}
+      </jolly-fields>
     `;
   }
 
@@ -307,38 +315,6 @@ export class AddBlocksetDialog extends LitElement {
     event: CustomEvent<JollyChangeDetail<number>>
   ): void {
     this._rows = gridSize(event.detail.value);
-  }
-
-  #confirm(): void {
-    if (!this.#valid) {
-      return;
-    }
-
-    this.#request.confirm(this.#result());
-  }
-
-  #result(): AddBlocksetResult {
-    switch (this._source) {
-      case "link":
-        return {
-          kind: "link",
-          assetId: this._assetId
-        };
-      case "import":
-        return { kind: "import" };
-      default:
-        return {
-          kind: "create",
-          name: this._name.trim(),
-          tileSize: this._tileSize,
-          cols: this._cols,
-          rows: this._rows
-        };
-    }
-  }
-
-  #cancel(): void {
-    this.#request.cancel();
   }
 }
 

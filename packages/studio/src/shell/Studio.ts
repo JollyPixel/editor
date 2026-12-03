@@ -62,6 +62,8 @@ import "./home/StudioHome.ts";
 import "./account/AccountBadge.ts";
 import "./play/PlayButton.ts";
 import "./header/HeaderActions.ts";
+import "./header/ProjectSwitcher.ts";
+import type { HostedProject } from "../projects/HostedProject.ts";
 import "./golem/GolemChatPane.ts";
 
 export interface StudioOptions extends Pick<
@@ -70,6 +72,7 @@ export interface StudioOptions extends Pick<
 > {
   share: CatalogShare;
   user: StudioUser;
+  hosted: HostedProject | null;
   settings: SettingsSections;
   docs: DocsLibrary;
 }
@@ -122,7 +125,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
       app-region: drag;
     }
 
-    jolly-frame-menu {
+    jolly-frame-menu,
+    studio-project-switcher {
       margin-block-end: 2px;
     }
 
@@ -272,6 +276,9 @@ export class Studio extends LitElement implements GolemConsoleHost {
   @state()
   declare _docsLibrary: DocsLibrary;
 
+  @state()
+  declare _hosted: HostedProject | null;
+
   @query("jolly-tabs")
   declare _strip: HTMLElementTagNameMap["jolly-tabs"] | null;
 
@@ -354,6 +361,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this._agentChat = null;
     this._sections = SettingsSections.EMPTY;
     this._docsLibrary = DocsLibrary.EMPTY;
+    this._hosted = null;
   }
 
   async attach(
@@ -412,6 +420,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this.#scopes = options.scopes;
     this._sections = options.settings;
     this._docsLibrary = options.docs;
+    this._hosted = options.hosted;
     this.#user.attach(user);
     this._agentChat?.dispose();
     this.#presence?.dispose();
@@ -520,6 +529,9 @@ export class Studio extends LitElement implements GolemConsoleHost {
     return html`
       <header id="studio-header">
         <jolly-frame-menu></jolly-frame-menu>
+        <studio-project-switcher
+          .project=${this._hosted}
+        ></studio-project-switcher>
         <jolly-tabs
           id="editor-tabs"
           reorderable

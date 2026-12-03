@@ -56,7 +56,9 @@ export const DEFAULT_ACCESS = {
       "*": "read"
     }
   },
-  join: "request"
+  join: "request",
+  listed: false,
+  description: ""
 } as const satisfies ProjectAccessData;
 
 const kAccessSectionSchema = z.object({
@@ -65,7 +67,11 @@ const kAccessSectionSchema = z.object({
       DEFAULT_ACCESS.defaultRole
     ),
     roles: accessSectionSchema.shape.roles.default(DEFAULT_ACCESS.roles),
-    join: accessSectionSchema.shape.join.default(DEFAULT_ACCESS.join)
+    join: accessSectionSchema.shape.join.default(DEFAULT_ACCESS.join),
+    listed: accessSectionSchema.shape.listed.default(DEFAULT_ACCESS.listed),
+    description: accessSectionSchema.shape.description.default(
+      DEFAULT_ACCESS.description
+    )
   }).optional()
 });
 
@@ -118,6 +124,8 @@ export class ProjectAccess {
   readonly rights: RightsMap;
   readonly roles: AccountRoles;
   readonly join: JoinMode;
+  readonly listed: boolean;
+  readonly description: string;
 
   #data: ProjectAccessData;
   #table: RightsTable;
@@ -133,6 +141,8 @@ export class ProjectAccess {
     };
     this.roles = roles;
     this.join = data.join;
+    this.listed = data.listed;
+    this.description = data.description;
     this.#data = data;
     this.#table = new RightsTable(this.rights, roles.defaultRole);
   }

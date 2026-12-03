@@ -1,26 +1,18 @@
 // Import Third-party Dependencies
 import {
-  LitElement,
   css,
   html,
   nothing,
   type TemplateResult
 } from "lit";
-import {
-  customElement,
-  query,
-  state
-} from "lit/decorators.js";
-import {
-  DialogRequest,
-  type Button,
-  type Dialog,
-  type JollyChangeDetail,
-  type JollyOption
+import { customElement, state } from "lit/decorators.js";
+import type {
+  FormDialogFrame,
+  JollyChangeDetail,
+  JollyOption
 } from "@jolly-pixel/ui";
-import "@jolly-pixel/ui/elements/button";
+import { FormDialog } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/button-group";
-import "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/fields";
 import "@jolly-pixel/ui/elements/select";
 
@@ -56,12 +48,11 @@ interface CompanionPick {
 }
 
 @customElement("asset-companions-dialog")
-export class AssetCompanionsDialog extends LitElement {
+export class AssetCompanionsDialog extends FormDialog<
+  CompanionChoice,
+  CompanionLinks
+> {
   static override styles = css`
-    p {
-      margin: 0 0 var(--jolly-space-2, 8px);
-    }
-
     jolly-fields {
       --jolly-label-width: 96px;
     }
@@ -73,26 +64,31 @@ export class AssetCompanionsDialog extends LitElement {
   @state()
   declare _picks: readonly CompanionPick[];
 
-  @query("jolly-dialog")
-  declare _dialog: Dialog;
-
-  @query("jolly-button[data-action=confirm]")
-  declare _confirmButton: Button;
-
-  #request = new DialogRequest<CompanionLinks>(this, {
-    dialog: () => this._dialog,
-    focus: () => this._confirmButton
-  });
-
   constructor() {
     super();
     this._owner = null;
     this._picks = [];
   }
 
-  open(
+  protected get frame(): FormDialogFrame {
+    const owner = this._owner;
+
+    return {
+      heading: owner === null ? "" : newAssetName(owner),
+      icon: owner?.icon ?? "file",
+      message: "Create a new asset, or use an existing one of the project.",
+      actions: [
+        {
+          value: "confirm",
+          label: "Create"
+        }
+      ]
+    };
+  }
+
+  protected reset(
     choice: CompanionChoice
-  ): Promise<CompanionLinks | null> {
+  ): void {
     this._owner = choice.owner;
     this._picks = choice.slots.map((slot) => {
       return {
@@ -101,34 +97,21 @@ export class AssetCompanionsDialog extends LitElement {
         assetId: slot.candidates[0]?.id ?? ""
       };
     });
-
-    return this.#request.open();
   }
 
-  override render(): TemplateResult {
-    const owner = this._owner;
+  protected result(): CompanionLinks {
+    return Object.fromEntries(
+      this._picks
+        .filter((pick) => pick.source === "existing")
+        .map((pick) => [pick.slot.entry.kind, pick.assetId])
+    );
+  }
 
+  protected override renderFields(): TemplateResult {
     return html`
-      <jolly-dialog
-        heading=${owner === null ? "" : newAssetName(owner)}
-        icon=${owner?.icon ?? "file"}
-      >
-        <p>Create a new asset, or use an existing one of the project.</p>
-        <jolly-fields>
-          ${this._picks.map((pick) => this.#renderPick(pick))}
-        </jolly-fields>
-        <jolly-button
-          slot="actions"
-          data-action="cancel"
-          @click=${this.#cancel}
-        >Cancel</jolly-button>
-        <jolly-button
-          slot="actions"
-          variant="accent"
-          data-action="confirm"
-          @click=${this.#confirm}
-        >Create</jolly-button>
-      </jolly-dialog>
+      <jolly-fields>
+        ${this._picks.map((pick) => this.#renderPick(pick))}
+      </jolly-fields>
     `;
   }
 
@@ -172,18 +155,6 @@ export class AssetCompanionsDialog extends LitElement {
     this._picks = this._picks.map(
       (current) => (current === pick ? { ...pick, ...change } : current)
     );
-  }
-
-  #confirm(): void {
-    this.#request.confirm(Object.fromEntries(
-      this._picks
-        .filter((pick) => pick.source === "existing")
-        .map((pick) => [pick.slot.entry.kind, pick.assetId])
-    ));
-  }
-
-  #cancel(): void {
-    this.#request.cancel();
   }
 }
 

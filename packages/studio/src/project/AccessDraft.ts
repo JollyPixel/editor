@@ -58,6 +58,14 @@ export class AccessDraft {
     return this.#section.join;
   }
 
+  get listed(): boolean {
+    return this.#section.listed;
+  }
+
+  get description(): string {
+    return this.#section.description;
+  }
+
   rules(
     role: string
   ): RoleRules {
@@ -165,6 +173,18 @@ export class AccessDraft {
     join: JoinMode
   ): AccessDraft {
     return this.#with({ join });
+  }
+
+  withListing(
+    listed: boolean
+  ): AccessDraft {
+    return this.#with({ listed });
+  }
+
+  withDescription(
+    description: string
+  ): AccessDraft {
+    return this.#with({ description });
   }
 
   toJSON(): AccessSection {

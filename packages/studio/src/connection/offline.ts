@@ -53,7 +53,8 @@ export async function connect(): Promise<StudioConnection> {
   return {
     share: await CatalogShare.open(backend.connect().client),
     editorQuery: offlineQuery(kOfflineName),
-    user: new OfflineUser(new LocalPreferences().preferences, game)
+    user: new OfflineUser(new LocalPreferences().preferences, game),
+    hosted: null
   };
 }
 

@@ -44,6 +44,16 @@ export interface MemberDirectoryOptions {
   maxRequests?: number;
 }
 
+export type MemberRegistration =
+  | {
+    status: "active";
+    account: Member;
+  }
+  | {
+    status: "pending";
+    accountId: string;
+  };
+
 export type MemberDirectoryEventMap = {
   changed: () => void;
   revoked: (subject: string) => void;
@@ -143,7 +153,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
   async register(
     registration: Registration,
     address: string
-  ): Promise<RegistrationResult> {
+  ): Promise<MemberRegistration> {
     const { username, password, options } = registration;
 
     await this.#accounts.admitRegistration(options.masterPassword, address);
@@ -170,7 +180,10 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     });
 
     return pending ?
-      { status: "pending" } :
+      {
+        status: "pending",
+        accountId: account.id
+      } :
       {
         status: "active",
         account: this.#toMember(account, membership)

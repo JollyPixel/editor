@@ -16,11 +16,14 @@ import type {
   AccountsRoster,
   JoinMode
 } from "@jolly-pixel/accounts";
+import { PROJECT_DESCRIPTION_MAX_LENGTH } from "@jolly-pixel/server";
 import type { JollyOption } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
+import "@jolly-pixel/ui/elements/checkbox";
 import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/separator";
+import "@jolly-pixel/ui/elements/text";
 
 // Import Internal Dependencies
 import { roleLabel } from "../../../accounts/roleLabel.ts";
@@ -117,6 +120,28 @@ export class ProjectNewAccounts extends LitElement {
             this.#edit(value.withJoin(event.detail.value));
           }}
         ></jolly-select>
+        <jolly-checkbox
+          data-field="listed"
+          label="Listed"
+          description="Show the project to everyone on the server's projects page, so newcomers can join it"
+          description-display="tooltip"
+          .value=${value.listed}
+          @jolly-change=${(event: CustomEvent<{ value: boolean; }>) => {
+            this.#edit(value.withListing(event.detail.value));
+          }}
+        ></jolly-checkbox>
+        <jolly-text
+          data-field="description"
+          label="Description"
+          description="What newcomers read about the project on the projects page"
+          description-display="tooltip"
+          .value=${value.description}
+          @jolly-change=${(event: CustomEvent<{ value: string; }>) => {
+            this.#edit(value.withDescription(
+              event.detail.value.trim().slice(0, PROJECT_DESCRIPTION_MAX_LENGTH)
+            ));
+          }}
+        ></jolly-text>
         ${this.#requests()}
       </section>
     `;
