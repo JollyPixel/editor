@@ -13,6 +13,14 @@ import {
 import { joinedRooms } from "./support/shares.ts";
 import { registerAccount } from "./support/account.ts";
 
+interface CreatedAsset {
+  kind: string;
+  file: string;
+  companions: Record<string, string> | null;
+  companion: string | null;
+  editor: string;
+}
+
 test("editor frames read the catalog through the shell", async({ studio, page }) => {
   const rooms = joinedRooms(page);
   await registerAccount(page.request);
@@ -28,28 +36,32 @@ test("creates a map, a model, a texture and a scene from the tree and opens each
   test.slow();
   const { assets } = studio;
   await studio.openOffline();
-  const created = [
+  const created: CreatedAsset[] = [
     {
       kind: "Voxel map",
       file: "New voxel map.voxelmap.json",
-      companion: "New voxel map.blockset.json",
+      companions: { Blockset: "maps/overworld.blockset.json" },
+      companion: null,
       editor: "voxel-map"
     },
     {
       kind: "Voxel model",
       file: "New voxel model.voxelmodel.json",
+      companions: {},
       companion: "New voxel model.pixelart",
       editor: "voxel-model"
     },
     {
       kind: "Pixel art",
       file: "New pixel art.pixelart",
+      companions: null,
       companion: null,
       editor: "pixel-art"
     },
     {
       kind: "Scene",
       file: "New scene.scene.json",
+      companions: null,
       companion: null,
       editor: "scene"
     }
@@ -59,15 +71,20 @@ test("creates a map, a model, a texture and a scene from the tree and opens each
     await assets.createAsset(asset.kind);
     await expect(assets.renameField).toHaveValue(asset.file);
     await assets.renameField.press("Enter");
+    if (asset.companions !== null) {
+      await assets.confirmCompanions(`New ${asset.kind.toLowerCase()}`, asset.companions);
+    }
 
     if (asset.companion !== null) {
       await expect(assets.row(asset.companion)).toBeVisible();
     }
 
+    await assets.expectCreated(asset.file);
     await assets.open(asset.file);
     await studio.frames.expectReady(studio.frames.locate(asset.editor));
     await studio.tabs.home.click();
   }
+  await expect(assets.row("New voxel map.blockset.json")).toHaveCount(0);
 });
 
 test("an editor frame opens the shell console, which themes every frame", async({ studio, commands }) => {

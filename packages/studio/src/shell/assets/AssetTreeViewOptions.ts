@@ -7,6 +7,10 @@ import type { KindFilter } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import type { AssetDeletion } from "../../catalog/AssetDeletion.ts";
 import type {
+  CompanionChoice,
+  CompanionLinks
+} from "../../catalog/CompanionChoice.ts";
+import type {
   ConversionChoice,
   ConvertibleFiles
 } from "../../catalog/AssetDrop.ts";
@@ -70,6 +74,7 @@ export interface AssetActionPrompts {
     deletion: AssetDeletion,
     occupancy: AssetOccupancy
   ): Promise<AssetDeleteChoice | null>;
+  chooseCompanions(choice: CompanionChoice): Promise<CompanionLinks | null>;
   confirmLargeFiles(files: readonly DroppedFile[]): Promise<boolean>;
   pickFile(accept: readonly string[]): Promise<File | null>;
 }

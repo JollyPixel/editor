@@ -30,6 +30,7 @@ import {
   type AssetRelocation,
   type AssetTreeNode
 } from "../../catalog/AssetTreeModel.ts";
+import { CompanionChoice } from "../../catalog/CompanionChoice.ts";
 import { PendingAssets } from "../../catalog/PendingAssets.ts";
 import { DroppedFile } from "../../browser/DroppedFile.ts";
 import { KIND_FILTER_CHANGE } from "../../project/StudioProjectSettings.ts";
@@ -114,10 +115,7 @@ export class AssetTreeView {
     this.#onCreated = options.onCreated;
     this.#onRevealed = options.onRevealed;
     this.#notifications = options.notifications;
-    this.#commands = new AssetCommands({
-      catalog: options.catalog,
-      notifications: options.notifications
-    });
+    this.#commands = new AssetCommands(options);
     this.#kind = options.browserState.assetKind;
     this.#expanded = options.browserState.expandedFolders;
     this.#expandedIds = [...this.#expanded];
@@ -297,7 +295,10 @@ export class AssetTreeView {
         name,
         draft.entry.extension
       ));
-    if (path === null) {
+    const companions = path === null ?
+      null :
+      await new CompanionChoice(draft.entry, this.#kinds, this.#catalog).ask(this.#prompts);
+    if (path === null || companions === null) {
       this.#present();
 
       return;
@@ -306,7 +307,7 @@ export class AssetTreeView {
     await this.#write(
       path,
       "Creating",
-      () => this.#commands.create(path, draft.entry),
+      () => this.#commands.create(path, draft.entry, companions),
       (shownId) => {
         this.#selected = [shownId];
         this.#onRevealed(shownId);

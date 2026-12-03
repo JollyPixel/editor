@@ -7,6 +7,7 @@ import {
 
 // Import Internal Dependencies
 import { AssetKindSet } from "../../src/catalog/AssetKindSet.ts";
+import type { CompanionLinks } from "../../src/catalog/CompanionChoice.ts";
 import { BrowserState } from "../../src/browser/BrowserState.ts";
 import { AssetTreeView } from "../../src/shell/assets/AssetTreeView.ts";
 import type {
@@ -35,7 +36,14 @@ export const TREE_KINDS = new AssetKindSet({
       kind: "voxelmap",
       label: "Voxel map",
       extension: ".voxelmap.json",
-      extensions: [".voxelmap.json"]
+      extensions: [".voxelmap.json"],
+      companions: ["blockset"]
+    },
+    {
+      kind: "blockset",
+      label: "Blockset",
+      extension: ".blockset.json",
+      extensions: [".blockset.json"]
     },
     {
       kind: "voxelmodel",
@@ -82,6 +90,7 @@ export interface TreeViewOptions {
   kindFilter?: KindFilterSource;
   presence?: OccupancySource;
   acceptLargeFiles?: boolean;
+  companionLinks?: CompanionLinks | null;
 }
 
 export function treeView(
@@ -93,7 +102,8 @@ export function treeView(
     picks = [],
     kindFilter = null,
     presence = null,
-    acceptLargeFiles = false
+    acceptLargeFiles = false,
+    companionLinks = null
   } = options;
   const browserState = new BrowserState(new MemoryStorageAdapter());
   const notifications = new NotificationQueue();
@@ -117,6 +127,14 @@ export function treeView(
         prompted.push("confirm delete");
 
         return null;
+      },
+      chooseCompanions: async(choice) => {
+        for (const slot of choice.slots) {
+          const candidates = slot.candidates.map((record) => record.id);
+          prompted.push(`choose ${slot.entry.kind} ${candidates.join(",")}`);
+        }
+
+        return companionLinks;
       },
       confirmLargeFiles: async(files) => {
         prompted.push(`confirm large ${files.map((file) => file.name).join(",")}`);

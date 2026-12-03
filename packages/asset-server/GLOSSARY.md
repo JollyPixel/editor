@@ -29,7 +29,9 @@ state, applies the kind's domain events, and serializes that state as asset
 content. Its conversions turn other formats, such as PNG, into that content
 when an asset is created. A conversion can also return companion content, such
 as the texture inside a CraftStudio model, created next to the asset and linked
-through the kind's `rebind`.
+through the kind's `rebind`. Its `companions` are the kinds it creates beside
+a new empty asset, such as a blockset beside a voxel map. A create can name an
+existing asset of a companion kind to link instead.
 
 ### Asset File
 

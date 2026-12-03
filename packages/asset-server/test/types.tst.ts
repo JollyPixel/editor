@@ -278,6 +278,17 @@ describe("asset creation input types", () => {
       .type.toBeAssignableTo<CreateAssetInput>();
   });
 
+  test("only a create without data links existing companions", () => {
+    const companions = { counter: "shared" };
+
+    expect({ ...target, companions })
+      .type.toBeAssignableTo<CreateAssetInput>();
+    expect({ ...target, data: new Uint8Array(), companions })
+      .type.not.toBeAssignableTo<CreateAssetInput>();
+    expect({ ...target, converted, companions })
+      .type.not.toBeAssignableTo<CreateAssetInput>();
+  });
+
   test("a converted asset refuses payload fields", () => {
     expect({ ...target, converted, data: new Uint8Array() })
       .type.not.toBeAssignableTo<CreateAssetInput>();

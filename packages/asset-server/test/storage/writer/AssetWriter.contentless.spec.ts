@@ -12,6 +12,7 @@ import type * as EventStore from "@jolly-pixel/event-store";
 import {
   ASSET_CREATED,
   AssetPathConflictError,
+  UnknownAssetError,
   UnknownAssetKindError,
   binaryAssetKind,
   type AssetKindHandler,
@@ -20,6 +21,7 @@ import {
 import { syncHarness } from "../../helpers/backend.ts";
 import {
   counterHandler,
+  linkHandler,
   ownerHandler
 } from "../../helpers/kinds.ts";
 import {
@@ -81,6 +83,68 @@ describe("AssetWriter — create without content", () => {
       (owner.eventData as { dependencies: unknown; }).dependencies,
       [{ id: companion.id, kind: "binary" }]
     );
+  });
+
+  test("links an existing companion at the owner's name instead of creating one", async() => {
+    await using harness = await syncHarness({
+      handlers: [ownerHandler(), counterHandler()]
+    });
+    const shared = (await harness.writer.create({
+      path: "maps/world.counter",
+      data: bytes("7"),
+      actor: kActor
+    })).unwrap();
+
+    const owner = (await harness.writer.create({
+      path: "maps/world.owner",
+      kind: "owner",
+      companions: { counter: shared.assetId },
+      actor: kActor
+    })).unwrap();
+    await harness.projector.flush();
+
+    assert.deepEqual(await createdPaths(harness.eventStore), [
+      "maps/world.counter",
+      "maps/world.owner"
+    ]);
+    assert.strictEqual(
+      text(await harness.source.read("maps/world.owner")),
+      shared.assetId
+    );
+    assert.deepEqual(
+      (owner.eventData as { dependencies: unknown; }).dependencies,
+      [{ id: shared.assetId, kind: "binary" }]
+    );
+  });
+
+  test("refuses to link a missing, mismatched or unlisted companion", async() => {
+    await using harness = await syncHarness({
+      handlers: [ownerHandler(), counterHandler(), linkHandler()]
+    });
+    const other = (await harness.writer.create({
+      path: "shared.link",
+      kind: "link",
+      actor: kActor
+    })).unwrap();
+
+    function create(
+      companions: Record<string, string>
+    ) {
+      return harness.writer.create({
+        path: "maps/world.owner",
+        kind: "owner",
+        companions,
+        actor: kActor
+      });
+    }
+    const missing = await create({ counter: "ghost" });
+    const mismatched = await create({ counter: other.assetId });
+    const unlisted = await create({ link: other.assetId });
+
+    assert.ok(missing.val instanceof UnknownAssetError);
+    assert.match(String(mismatched.val), /not of the companion kind "counter"/);
+    assert.match(String(unlisted.val), /no companion kind "link"/);
+    assert.deepEqual(await createdPaths(harness.eventStore), ["shared.link"]);
   });
 
   test("creates no companion for an asset given content", async() => {

@@ -40,7 +40,9 @@ interface CreateAssetTarget extends WriteOptions {
   onPathConflict?: PathConflictPolicy;
 }
 
-export interface CreateAssetFromPayload
+export type CompanionLinks = Readonly<Record<string, string>>;
+
+interface CreateAssetFromData
   extends CreateAssetTarget, Omit<AssetPayload, "data"> {
   /**
    * @default the serialized `create(assetId, path)` state of the kind, at the
@@ -48,8 +50,24 @@ export interface CreateAssetFromPayload
    * a same-named asset of each of its companion kinds
    */
   data?: Uint8Array;
+  companions?: never;
   converted?: never;
 }
+
+interface CreateLinkedAsset
+  extends CreateAssetTarget, Omit<AssetPayload, "data"> {
+  data?: undefined;
+  /**
+   * Id of an existing asset to link for a companion kind, keyed by that kind,
+   * instead of creating a new companion.
+   */
+  companions: CompanionLinks;
+  converted?: never;
+}
+
+export type CreateAssetFromPayload =
+  | CreateAssetFromData
+  | CreateLinkedAsset;
 
 export interface CreateConvertedAsset extends CreateAssetTarget {
   /**
@@ -59,6 +77,7 @@ export interface CreateConvertedAsset extends CreateAssetTarget {
    */
   converted: ConvertedAsset;
   data?: never;
+  companions?: never;
   dependencies?: never;
   parts?: never;
 }

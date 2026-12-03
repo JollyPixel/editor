@@ -140,7 +140,8 @@ export const catalogCommandProtocol = new MessageProtocol(
         kind: z.optional(kString),
         onConflict: z.optional(z.enum(PATH_CONFLICT_POLICIES)),
         content: z.optional(bytesSchema),
-        from: z.optional(kString)
+        from: z.optional(kString),
+        companions: z.optional(z.record(kString, kString))
       }),
       { from: ["content"] }
     ),

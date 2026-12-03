@@ -17,7 +17,7 @@ import type { ArchiveLimits } from "../archive/ArchiveLimits.ts";
 import { readAssetArchive } from "../archive/readAssetArchive.ts";
 import type { AssetKindRegistry } from "../../model/kinds/AssetKindRegistry.ts";
 import type {
-  CreateAssetFromPayload,
+  CompanionLinks,
   CreateConvertedAsset
 } from "../../storage/writer/AssetWriteInput.ts";
 
@@ -31,7 +31,8 @@ export interface CatalogContentOptions {
 }
 
 export type CreatedContent =
-  | Pick<CreateAssetFromPayload, "data">
+  | { data?: Uint8Array; }
+  | { companions: CompanionLinks; }
   | Pick<CreateConvertedAsset, "converted">;
 
 export class CatalogContent {
@@ -51,9 +52,17 @@ export class CatalogContent {
     command: CatalogCreateCommand,
     progress: CatalogProgress
   ): Promise<Result<CreatedContent, Error>> {
-    const { content, from } = command;
+    const { content, from, companions } = command;
     if (content === undefined) {
-      return Ok({});
+      return companions === undefined ? Ok({}) : Ok({ companions });
+    }
+    if (companions !== undefined) {
+      const error = new TypeError(
+        `Asset "${command.path}" links existing companions only when ` +
+        "created without content."
+      );
+
+      return Err(error);
     }
 
     const kind = command.kind ?? this.#kinds.resolve(command.path).kind;

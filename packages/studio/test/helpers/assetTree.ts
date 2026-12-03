@@ -172,7 +172,8 @@ export function findLabel(
 }
 
 export class FakeTreeCatalog implements AssetTreeCatalog {
-  readonly dependencies = createDependencies({});
+  readonly dependencies: AssetDependencies;
+  readonly createOptions: CatalogCreateOptions[] = [];
   readonly byId = new Map<string, AssetRecordData>();
   readonly folderPaths: Set<string>;
   failure: string | null = null;
@@ -186,8 +187,10 @@ export class FakeTreeCatalog implements AssetTreeCatalog {
 
   constructor(
     records: Iterable<AssetRecordData>,
-    folders: Iterable<string> = []
+    folders: Iterable<string> = [],
+    edges: Record<string, string[]> = {}
   ) {
+    this.dependencies = createDependencies(edges);
     for (const record of records) {
       this.byId.set(record.id, record);
     }
@@ -262,6 +265,7 @@ export class FakeTreeCatalog implements AssetTreeCatalog {
     _content: Uint8Array | null,
     options: CatalogCreateOptions = {}
   ): Promise<string> {
+    this.createOptions.push(options);
     if (options.from !== undefined) {
       options.onProgress?.("converting");
     }

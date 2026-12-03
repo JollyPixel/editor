@@ -22,9 +22,12 @@ import type {
 import type { AssetKindRegistry } from "../../model/kinds/AssetKindRegistry.ts";
 import { UnknownAssetKindError } from "../../model/kinds/errors/UnknownAssetKindError.ts";
 import { serializeAsset } from "../../model/kinds/serializeAsset.ts";
+import type { AssetProjector } from "../projection/AssetProjector.ts";
 import type { AssetPathAllocator } from "./AssetPathAllocator.ts";
+import { UnknownAssetError } from "./errors/UnknownAssetError.ts";
 import type {
   AssetPayload,
+  CompanionLinks,
   CreateAssetInput
 } from "./AssetWriteInput.ts";
 
@@ -43,6 +46,7 @@ export interface AssetCreationPlannerOptions {
   source: AssetSource;
   kinds: AssetKindRegistry;
   paths: AssetPathAllocator;
+  projector: AssetProjector;
 }
 
 interface CompanionSource {
@@ -83,6 +87,7 @@ export class AssetCreationPlanner {
   #source: AssetSource;
   #kinds: AssetKindRegistry;
   #paths: AssetPathAllocator;
+  #projector: AssetProjector;
 
   constructor(
     options: AssetCreationPlannerOptions
@@ -90,6 +95,7 @@ export class AssetCreationPlanner {
     this.#source = options.source;
     this.#kinds = options.kinds;
     this.#paths = options.paths;
+    this.#projector = options.projector;
   }
 
   async plan(
@@ -119,7 +125,8 @@ export class AssetCreationPlanner {
       }
 
       const recipe = content === undefined ?
-        Ok(scaffoldRecipe(handler)) :
+        this.#linked(handler, input.companions ?? {})
+          .map((linked) => scaffoldRecipe(handler, linked)) :
         conversionRecipe(handler, this.#kinds, content, companions);
       if (!recipe.ok) {
         return recipe;
@@ -234,6 +241,46 @@ export class AssetCreationPlanner {
     });
   }
 
+  #linked(
+    owner: AnyAssetKindHandler,
+    companions: CompanionLinks
+  ): Result<ReadonlyMap<string, AssetReferenceData>, Error> {
+    const listed = new Set(
+      (owner.companions ?? []).map((companion) => companion.kind)
+    );
+    const linked = new Map<string, AssetReferenceData>();
+    for (const [kind, assetId] of Object.entries(companions)) {
+      if (!listed.has(kind)) {
+        const error = new TypeError(
+          `Asset kind "${owner.kind}" has no companion kind "${kind}".`
+        );
+
+        return Err(error);
+      }
+
+      const projection = this.#projector.desired(assetId);
+      if (projection === null) {
+        const error = new UnknownAssetError(assetId);
+
+        return Err(error);
+      }
+      if (projection.kind !== kind) {
+        const error = new TypeError(
+          `Asset "${projection.path}" is not of the companion kind "${kind}".`
+        );
+
+        return Err(error);
+      }
+
+      linked.set(kind, {
+        id: assetId,
+        kind
+      });
+    }
+
+    return Ok(linked);
+  }
+
   #planCompanions(
     owner: AnyAssetKindHandler,
     extension: string,
@@ -275,17 +322,32 @@ export class AssetCreationPlanner {
 }
 
 function scaffoldRecipe(
-  handler: AnyAssetKindHandler
+  handler: AnyAssetKindHandler,
+  linked: ReadonlyMap<string, AssetReferenceData>
 ): CreationRecipe {
+  const companions = handler.companions ?? [];
+
   return {
-    owner: (assetId, path) => Ok(handler.create(assetId, path)),
-    companions: (handler.companions ?? []).map((companion) => {
-      return {
-        kind: companion.kind,
-        state: (companionHandler, assetId) => Ok(companionHandler.create(assetId)),
-        link: (owner, reference) => companion.link(owner, reference)
-      };
-    })
+    owner: (assetId, path) => {
+      const owner = handler.create(assetId, path);
+      for (const companion of companions) {
+        const reference = linked.get(companion.kind);
+        if (reference !== undefined) {
+          companion.link(owner, reference);
+        }
+      }
+
+      return Ok(owner);
+    },
+    companions: companions
+      .filter((companion) => !linked.has(companion.kind))
+      .map((companion) => {
+        return {
+          kind: companion.kind,
+          state: (companionHandler, assetId) => Ok(companionHandler.create(assetId)),
+          link: (owner, reference) => companion.link(owner, reference)
+        };
+      })
   };
 }
 

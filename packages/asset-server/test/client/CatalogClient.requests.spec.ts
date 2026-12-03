@@ -61,7 +61,8 @@ describe("CatalogClient", () => {
       kind: "voxelmap",
       onConflict: undefined,
       content: undefined,
-      from: undefined
+      from: undefined,
+      companions: undefined
     });
   });
 

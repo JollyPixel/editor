@@ -46,6 +46,7 @@ interface CreateRequest {
   kind?: string;
   content?: Uint8Array;
   from?: string;
+  companions?: Record<string, string>;
 }
 
 interface CreateReply {
@@ -90,7 +91,8 @@ async function catalogServer(
           path,
           kind: request.kind,
           from: request.from,
-          content: request.content
+          content: request.content,
+          companions: request.companions
         })).unwrap()
       });
       const reply = author.received.at(-1) as {
@@ -170,6 +172,21 @@ describe("catalog:create without content", () => {
 
     assert.strictEqual((await catalog.create("a.png")).type, CATALOG_APPLIED);
     assert.strictEqual(catalog.sync.assetIndex.byPath("a.png")?.kind, TEXTURE_KIND);
+  });
+
+  test("links the existing companions a create names", async() => {
+    await using catalog = await catalogServer([ownerHandler(), counterHandler()]);
+    await catalog.create("shared.counter", { content: bytes("7") });
+    const sharedId = catalog.sync.assetIndex.byPath("shared.counter")?.id ?? "";
+    const companions = { counter: sharedId };
+
+    const linked = await catalog.create("duo.owner", { kind: "owner", companions });
+    const withContent = await catalog.create("trio.owner", { content: bytes(""), companions });
+    await catalog.sync.projector.flush();
+
+    assert.strictEqual(linked.type, CATALOG_APPLIED);
+    assert.strictEqual(text(await catalog.sync.source.read("duo.owner")), sharedId);
+    assert.strictEqual(withContent.type, CATALOG_REJECTED);
   });
 });
 

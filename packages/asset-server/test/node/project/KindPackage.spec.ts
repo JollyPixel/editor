@@ -43,7 +43,7 @@ describe("KindPackage", () => {
     );
   });
 
-  test("describes conversions, the accepted content and previews", async() => {
+  test("describes conversions, companions, the accepted content and previews", async() => {
     const kinds = kindPackage(["alpha", "beta"]);
     const loaded = await KindPackage.load("kind-a", {}, packageLoader({
       "kind-a": {
@@ -59,6 +59,12 @@ describe("KindPackage", () => {
                     return { content };
                   }
                 },
+                companions: [
+                  {
+                    kind: "beta",
+                    link: () => undefined
+                  }
+                ],
                 preview: () => Promise.resolve(null)
               } :
               handler
@@ -70,6 +76,7 @@ describe("KindPackage", () => {
     assert.deepEqual(loaded.descriptors, [
       {
         ...loadedKind("alpha", [".png"]),
+        companions: ["beta"],
         maxContentBytes: 2048,
         preview: "server"
       },

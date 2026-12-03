@@ -47,17 +47,23 @@ const kManifest = {
     }
   ],
   kinds: [
-    ...[BLOCKSET_ASSET, VOXEL_MAP_ASSET].map((descriptor) => {
-      return {
-        ...descriptor,
-        convertsFrom: [],
-        extensions: [descriptor.extension]
-      };
-    }),
+    {
+      ...BLOCKSET_ASSET,
+      convertsFrom: [],
+      extensions: [BLOCKSET_ASSET.extension],
+      companions: []
+    },
+    {
+      ...VOXEL_MAP_ASSET,
+      convertsFrom: [],
+      extensions: [VOXEL_MAP_ASSET.extension],
+      companions: [BLOCKSET_ASSET.kind]
+    },
     {
       ...TEXTURE_ASSET,
       convertsFrom: [],
       extensions: [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ktx2"],
+      companions: [],
       preview: "server"
     }
   ],

@@ -125,6 +125,12 @@ export interface CatalogCreateOptions {
    */
   from?: string;
   /**
+   * Id of an existing asset to link for a companion kind, keyed by that kind,
+   * instead of creating a new companion. Only a create without content takes
+   * it.
+   */
+  companions?: Readonly<Record<string, string>>;
+  /**
    * Called with each stage the server enters before it replies: `converting`
    * when `from` is set, then `writing`, which also fires without content.
    */
@@ -292,7 +298,8 @@ export class CatalogClient extends Emitter<CatalogClientEvents> {
       kind: options.kind,
       onConflict: options.onConflict,
       content: content === null ? undefined : checkedKindContent(content),
-      from: options.from
+      from: options.from,
+      companions: options.companions
     }, options.onProgress);
 
     return reply.assetId;

@@ -163,6 +163,7 @@ export class AssetBrowser extends LitElement {
         flex: 0 0 auto;
       }
 
+      asset-companions-dialog,
       asset-delete-dialog,
       asset-share-dialog {
         position: absolute;
@@ -186,6 +187,7 @@ export class AssetBrowser extends LitElement {
   declare _dropFolder: AssetPath | null;
 
   #dialogs = new LazyTemplate(this, () => Promise.all([
+    import("./dialogs/AssetCompanionsDialog.ts"),
     import("./dialogs/AssetDeleteDialog.ts"),
     import("./dialogs/AssetShareDialog.ts")
   ]));
@@ -312,6 +314,7 @@ export class AssetBrowser extends LitElement {
         @jolly-context-action=${this.#onContextAction}
       ></jolly-context-menu>
       ${this.#dialogs.render(() => html`
+        <asset-companions-dialog></asset-companions-dialog>
         <asset-delete-dialog></asset-delete-dialog>
         <asset-share-dialog></asset-share-dialog>
       `)}
@@ -353,16 +356,14 @@ export class AssetBrowser extends LitElement {
             this.#dialogFailed
           );
         },
-        confirmDelete: (deletion, occupancy) => this.#dialogs
-          .query("asset-delete-dialog")
-          .then(
-            (dialog) => dialog.open(deletion, occupancy),
-            (error: unknown) => {
-              this.#dialogFailed(error);
-
-              return null;
-            }
-          ),
+        confirmDelete: (deletion, occupancy) => this.#ask(
+          "asset-delete-dialog",
+          (dialog) => dialog.open(deletion, occupancy)
+        ),
+        chooseCompanions: (choice) => this.#ask(
+          "asset-companions-dialog",
+          (dialog) => dialog.open(choice)
+        ),
         confirmLargeFiles: askLargeFiles,
         pickFile: (accept) => this.#pickFile(accept)
       },
@@ -413,6 +414,20 @@ export class AssetBrowser extends LitElement {
     if (this._tree !== null) {
       action(this._tree);
     }
+  }
+
+  #ask<
+    TTag extends keyof HTMLElementTagNameMap,
+    TAnswer
+  >(
+    tag: TTag,
+    open: (dialog: HTMLElementTagNameMap[TTag]) => Promise<TAnswer | null>
+  ): Promise<TAnswer | null> {
+    return this.#dialogs.query(tag).then(open, (error: unknown) => {
+      this.#dialogFailed(error);
+
+      return null;
+    });
   }
 
   readonly #dialogFailed = (

@@ -39,6 +39,7 @@ const kKinds = [
     ],
     convertsFrom: [],
     extensions: [".voxelmap.json"],
+    companions: ["blockset"],
     preview: "frame" as const
   },
   {
@@ -47,6 +48,7 @@ const kKinds = [
     extension: ".blockset.json",
     convertsFrom: [".png"],
     extensions: [".blockset.json"],
+    companions: [],
     maxContentBytes: 2048,
     preview: "server" as const
   }
