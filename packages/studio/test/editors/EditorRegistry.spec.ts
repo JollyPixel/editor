@@ -18,7 +18,8 @@ const kMapKind = {
     tone: "lime"
   },
   convertsFrom: [],
-  extensions: [".voxelmap.json"]
+  extensions: [".voxelmap.json"],
+  companions: ["blockset"]
 };
 const kOptions = {
   maxContentBytes: 1024
@@ -97,6 +98,7 @@ describe("EditorRegistry", () => {
         extension: ".pixelart",
         convertsFrom: [".png"],
         extensions: [".pixelart"],
+        companions: [],
         preview: "server"
       })
       .registerKind({
@@ -106,6 +108,7 @@ describe("EditorRegistry", () => {
         creatable: false,
         convertsFrom: [".ttf"],
         extensions: [".typeface.json"],
+        companions: [],
         maxContentBytes: 2048
       });
 
@@ -119,6 +122,7 @@ describe("EditorRegistry", () => {
         creatable: undefined,
         convertsFrom: [],
         extensions: [".voxelmap.json"],
+        companions: ["blockset"],
         maxContentBytes: undefined,
         preview: undefined,
         capabilities: undefined
@@ -131,6 +135,7 @@ describe("EditorRegistry", () => {
         creatable: undefined,
         convertsFrom: [".png"],
         extensions: [".pixelart"],
+        companions: [],
         maxContentBytes: undefined,
         preview: "server",
         capabilities: undefined
@@ -143,6 +148,7 @@ describe("EditorRegistry", () => {
         creatable: false,
         convertsFrom: [".ttf"],
         extensions: [".typeface.json"],
+        companions: [],
         maxContentBytes: 2048,
         preview: undefined,
         capabilities: undefined

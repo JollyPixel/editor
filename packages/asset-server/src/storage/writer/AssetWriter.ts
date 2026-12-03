@@ -96,7 +96,8 @@ export class AssetWriter {
     this.#planner = new AssetCreationPlanner({
       source: options.source,
       kinds: options.kinds,
-      paths: this.#paths
+      paths: this.#paths,
+      projector: options.projector
     });
     this.#dependencies = new DependencyReader({
       kinds: options.kinds,

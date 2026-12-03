@@ -46,12 +46,13 @@ function createRelocation(
 }
 
 describe("AssetCommands", () => {
-  test("creates a new asset of a kind at a path, without content", async() => {
+  test("creates a new asset of a kind at a path, linking the chosen companions", async() => {
     const { commands, created, errors } = commandsFailingAt(-1);
 
     const assetId = await commands.create(
       AssetPath.parse("maps/world.voxelmap.json"),
-      kMapKind
+      kMapKind,
+      { blockset: "shared-blockset" }
     );
 
     assert.equal(assetId, "created");
@@ -60,7 +61,8 @@ describe("AssetCommands", () => {
       null,
       {
         kind: "voxelmap",
-        onConflict: "suffix"
+        onConflict: "suffix",
+        companions: { blockset: "shared-blockset" }
       }
     ]]);
     assert.deepEqual(errors, []);
@@ -71,7 +73,7 @@ describe("AssetCommands", () => {
 
     const path = AssetPath.parse("world.voxelmap.json");
 
-    assert.equal(await commands.create(path, kMapKind), null);
+    assert.equal(await commands.create(path, kMapKind, {}), null);
     assert.deepEqual(errors, ['Could not create "world": disk full']);
   });
 

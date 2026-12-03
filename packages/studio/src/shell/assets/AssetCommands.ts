@@ -14,6 +14,7 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import type { AssetKindEntry } from "../../catalog/AssetKindSet.ts";
+import type { CompanionLinks } from "../../catalog/CompanionChoice.ts";
 import type { AssetPath } from "../../catalog/AssetPath.ts";
 import type { AssetDeletion } from "../../catalog/AssetDeletion.ts";
 import type { DroppedFile } from "../../browser/DroppedFile.ts";
@@ -66,7 +67,8 @@ export class AssetCommands {
 
   async create(
     path: AssetPath,
-    kind: AssetKindEntry
+    kind: AssetKindEntry,
+    companions: CompanionLinks
   ): Promise<string | null> {
     try {
       return await this.#catalog.create(
@@ -74,7 +76,8 @@ export class AssetCommands {
         null,
         {
           kind: kind.kind,
-          onConflict: "suffix"
+          onConflict: "suffix",
+          companions
         }
       );
     }

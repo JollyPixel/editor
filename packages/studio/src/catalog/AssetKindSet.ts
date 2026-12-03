@@ -23,6 +23,7 @@ export interface AssetKindEntry {
   readonly creatable?: boolean;
   readonly convertsFrom?: readonly string[];
   readonly extensions: readonly string[];
+  readonly companions?: readonly string[];
   readonly maxContentBytes?: number;
   readonly preview?: KindPreview;
   readonly capabilities?: readonly CapabilityDeclaration[];

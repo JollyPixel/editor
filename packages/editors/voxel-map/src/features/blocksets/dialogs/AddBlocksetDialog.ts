@@ -215,7 +215,7 @@ export class AddBlocksetDialog extends LitElement {
 
     return html`
       <jolly-select
-        label="Texture"
+        label="Blockset"
         .options=${options}
         .value=${this._assetId}
         @jolly-change=${this.#onAssetChange}

@@ -35,6 +35,7 @@ const kProjectManifestSchema = z.object({
     })).optional(),
     convertsFrom: z.array(z.string()),
     extensions: z.array(z.string()),
+    companions: z.array(z.string()).default([]),
     maxContentBytes: z.number().optional(),
     preview: z.enum(["server", "frame"]).optional()
   })),

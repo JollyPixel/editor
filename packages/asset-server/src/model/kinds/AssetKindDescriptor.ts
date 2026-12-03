@@ -43,6 +43,10 @@ export interface LoadedAssetKind extends AssetKindDescriptor {
    */
   extensions: readonly string[];
   /**
+   * Kinds of the companions the handler creates beside a new asset.
+   */
+  companions: readonly string[];
+  /**
    * The handler's `maxContentBytes`, absent when the catalog's limit applies.
    */
   maxContentBytes?: number;

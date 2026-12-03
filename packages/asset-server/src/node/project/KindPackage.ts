@@ -163,12 +163,13 @@ function loadedKind(
   descriptor: AssetKindDescriptor,
   handler: AnyAssetKindHandler
 ): LoadedAssetKind {
-  const { maxContentBytes } = handler;
+  const { maxContentBytes, companions = [] } = handler;
 
   return {
     ...descriptor,
     convertsFrom: Object.keys(handler.conversions ?? {}),
     extensions: Object.keys(handler.extensions),
+    companions: companions.map((companion) => companion.kind),
     ...(maxContentBytes === undefined ? {} : { maxContentBytes }),
     ...(handler.preview === undefined ? {} : { preview: "server" })
   };

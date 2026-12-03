@@ -109,6 +109,12 @@ its companions
 along; deleting it offers to delete them too. The pairing is derived from
 paths and dependency edges, never stored.
 
+When the project already has assets of a companion kind, naming a new owner
+opens a dialog: create a new companion, the default, or pick an existing
+asset, the ones most used by owners of the same kind first. A picked asset is
+linked instead of creating a companion, and an asset shared by several owners
+is never nested under any of them.
+
 ### Kind filter
 
 The button group above the tree. A kind shows only its assets, their

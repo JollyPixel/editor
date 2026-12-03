@@ -6,9 +6,11 @@ import {
   type Page
 } from "@playwright/test";
 import {
+  buttonGroup,
   measureBox,
   measureCenter,
   dragTo,
+  selectField,
   treeRow
 } from "@jolly-pixel/e2e";
 
@@ -177,6 +179,29 @@ export class AssetBrowser {
   ): Promise<void> {
     await this.action("New asset").click();
     await this.menu.item(kind).click();
+  }
+
+  async expectCreated(
+    name: string
+  ): Promise<void> {
+    const busy = this.rows.and(this.tree.locator("[aria-busy=true]"));
+    await expect(this.row(name).and(this.tree.locator(":not([aria-busy])"))).toBeVisible();
+    await expect(busy).toHaveCount(0);
+  }
+
+  async confirmCompanions(
+    heading: string,
+    existing: Readonly<Record<string, string>> = {}
+  ): Promise<void> {
+    await expect(this.#page.getByRole("dialog", { name: heading })).toBeVisible();
+    const form = this.#page.locator("asset-companions-dialog");
+    for (const [kind, path] of Object.entries(existing)) {
+      await buttonGroup(form, kind)
+        .getByRole("radio", { name: "Existing", exact: true })
+        .click();
+      await selectField(form, "Asset").selectOption({ label: path });
+    }
+    await form.getByRole("button", { name: "Create" }).click();
   }
 
   async openMenu(

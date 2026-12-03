@@ -144,7 +144,8 @@ describe("CatalogClient", () => {
       kind: "pixelart",
       onConflict: "suffix",
       content: Uint8Array.of(1, 2),
-      from: ".png"
+      from: ".png",
+      companions: undefined
     });
   });
 

@@ -64,6 +64,7 @@ export class EditorRegistry {
       creatable: descriptor.creatable,
       convertsFrom: descriptor.convertsFrom,
       extensions: descriptor.extensions,
+      companions: descriptor.companions,
       maxContentBytes: descriptor.maxContentBytes,
       preview: descriptor.preview,
       capabilities: descriptor.capabilities
