@@ -15,6 +15,7 @@ import {
   float,
   floor,
   Fn,
+  fract,
   If,
   inverseSqrt,
   max,
@@ -89,6 +90,7 @@ export interface TileShadingOptions {
   flat?: boolean;
   alphaToCoverage?: boolean;
   blockLight?: BlockLightUniforms;
+  tileRepeat?: number;
 }
 
 interface TileColorOptions extends TileShadingOptions {
@@ -128,11 +130,16 @@ export function enableTileShading(
     undefined :
     blendedTile(map, inputs.region, blend);
   const region = tile?.region ?? inputs.region;
-  const uv = tile === undefined ?
+  const faceRect = varying(inputs.vertexFaceRect);
+  const { tileRepeat = 1 } = options;
+  let uv = tile === undefined ?
     inputs.uv :
     remapTileUv(inputs.uv, inputs.region, region);
+  if (tile === undefined && tileRepeat !== 1) {
+    uv = wrapTileUv(uv, region, faceRect, tileRepeat);
+  }
   const size = atlasSize(map);
-  const bounds = faceTexelBounds(map, region, varying(inputs.vertexFaceRect));
+  const bounds = faceTexelBounds(map, region, faceRect);
   const clamped = clamp(
     uv,
     bounds.start.add(0.5).div(size),
@@ -349,6 +356,21 @@ function applyTileNormal(
 
     return mix(relief, geometric, fade).normalize();
   })();
+}
+
+function wrapTileUv(
+  uv: Vec2Node,
+  region: Vec4Node,
+  faceRect: Vec4Node,
+  repeat: number
+): Vec2Node {
+  const repeated = uv.sub(region.xy).div(region.zw);
+  const extent = faceRect.zw.sub(faceRect.xy);
+  const turns = repeated.sub(faceRect.xy.mul(repeat))
+    .div(max(extent, vec2(kTexelEpsilon)));
+  const tileUv = faceRect.xy.add(fract(turns).mul(extent));
+
+  return region.xy.add(region.zw.mul(tileUv));
 }
 
 function faceTexelBounds(

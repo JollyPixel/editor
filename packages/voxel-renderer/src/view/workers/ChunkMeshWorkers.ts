@@ -26,8 +26,7 @@ import type { VoxelLogger } from "../../VoxelLogger.ts";
 import type { VoxelChunk } from "../../document/world/storage/VoxelChunk.ts";
 import type { VoxelLayer } from "../../document/world/VoxelLayer.ts";
 import type { VoxelWorld } from "../../document/world/VoxelWorld.ts";
-import type { ChunkMeshTarget } from "../chunks/ChunkMeshLayout.ts";
-import type { ChunkRebuildPlan } from "../chunks/ChunkMeshStore.ts";
+import type { VoxelCoord } from "../../document/world/types.ts";
 import {
   AUTHORED_LAYER_VISIBILITY,
   type MeshableLayerVisibility
@@ -35,7 +34,6 @@ import {
 
 // CONSTANTS
 const kJobsPerWorker = 2;
-const kNeighbourSpan = 3;
 const kTemplateMask = (1 << PULLED_TEMPLATE_BITS) - 1;
 
 export interface MeshWorkerOptions {
@@ -54,21 +52,41 @@ export interface ChunkMeshWorkersContext {
 
 export type ChunkMeshWorkersOptions = MeshWorkerOptions & ChunkMeshWorkersContext;
 
-export interface BuiltChunkMesh {
-  kind: "built";
-  plan: ChunkRebuildPlan;
+export interface MeshRegion {
+  origin: Readonly<VoxelCoord>;
+  extent: number;
+  border: number;
+}
+
+export interface MeshTaskMember {
+  layer: VoxelLayer;
+  cx: number;
+  cy: number;
+  cz: number;
+}
+
+export interface MeshTask {
+  key: string;
+  level: number;
+  region: MeshRegion;
+  members: readonly MeshTaskMember[];
+}
+
+export interface BuiltMesh<TTask extends MeshTask> {
+  status: "built";
+  task: TTask;
   geometries: Map<ChunkGeometryKey, PulledChunkGeometry>;
   stats: MeshBuildStats;
 }
 
-export interface RetriedChunkMesh {
-  kind: "retry";
-  target: ChunkMeshTarget;
+export interface UnbuiltMesh<TTask extends MeshTask> {
+  status: "failed" | "stale";
+  task: TTask;
 }
 
-export type CompletedChunkMesh =
-  | BuiltChunkMesh
-  | RetriedChunkMesh;
+export type CompletedMesh<TTask extends MeshTask> =
+  | BuiltMesh<TTask>
+  | UnbuiltMesh<TTask>;
 
 interface MeshWorkerSlot {
   port: MeshWorkerPort;
@@ -76,9 +94,9 @@ interface MeshWorkerSlot {
   templateIds: number[];
 }
 
-interface MeshJob {
+interface MeshJob<TTask extends MeshTask> {
   id: number;
-  plan: ChunkRebuildPlan;
+  task: TTask;
   slot: MeshWorkerSlot;
   definitionsVersion: string;
   chunks: VoxelChunk[];
@@ -91,21 +109,21 @@ export function sharedMemoryAvailable(): boolean {
     globalThis.crossOriginIsolated !== false;
 }
 
-export class ChunkMeshWorkers {
+export class ChunkMeshWorkers<TTask extends MeshTask = MeshTask> {
   #options: ChunkMeshWorkersOptions;
   #slots: MeshWorkerSlot[] = [];
-  #running = new Map<number, MeshJob>();
-  #latest = new Map<string, MeshJob>();
-  #settled: MeshJob[] = [];
+  #running = new Map<number, MeshJob<TTask>>();
+  #latest = new Map<string, MeshJob<TTask>>();
+  #settled: MeshJob<TTask>[] = [];
   #nextId = 1;
   #definitionsVersion: string | null = null;
   #broken = false;
   #reported = new Set<string>();
 
-  static create(
+  static create<TTask extends MeshTask>(
     options: MeshWorkerOptions | undefined,
     context: ChunkMeshWorkersContext
-  ): ChunkMeshWorkers | null {
+  ): ChunkMeshWorkers<TTask> | null {
     if (options === undefined) {
       return null;
     }
@@ -118,7 +136,7 @@ export class ChunkMeshWorkers {
       return null;
     }
 
-    return new ChunkMeshWorkers({
+    return new ChunkMeshWorkers<TTask>({
       ...options,
       ...context
     });
@@ -148,16 +166,16 @@ export class ChunkMeshWorkers {
   }
 
   dispatch(
-    plan: ChunkRebuildPlan
+    task: TTask
   ): boolean {
     this.#spawn();
     const slot = this.#idleSlot();
     if (slot === undefined) {
       return false;
     }
-    const job: MeshJob = {
+    const job: MeshJob<TTask> = {
       id: this.#nextId++,
-      plan,
+      task,
       slot,
       definitionsVersion: this.#syncDefinitions(),
       chunks: [],
@@ -167,7 +185,7 @@ export class ChunkMeshWorkers {
     const request = this.#request(job);
     slot.running++;
     this.#running.set(job.id, job);
-    this.#latest.set(plan.target.key, job);
+    this.#latest.set(task.key, job);
     slot.port.postMessage(request);
 
     return true;
@@ -179,31 +197,28 @@ export class ChunkMeshWorkers {
     this.#latest.delete(key);
   }
 
-  reclaim(): ChunkMeshTarget[] {
-    const targets = [...this.#latest.values()].map((job) => job.plan.target);
+  reclaim(): TTask[] {
+    const tasks = [...this.#latest.values()].map((job) => job.task);
     this.#latest.clear();
     this.#settled = [];
 
-    return targets;
+    return tasks;
   }
 
-  takeCompleted(): CompletedChunkMesh[] {
-    const completed: CompletedChunkMesh[] = [];
+  takeCompleted(): CompletedMesh<TTask>[] {
+    const completed: CompletedMesh<TTask>[] = [];
     for (const job of this.#settled.splice(0)) {
-      const { target } = job.plan;
-      if (this.#latest.get(target.key) !== job) {
+      const { task, response } = job;
+      if (this.#latest.get(task.key) !== job) {
         continue;
       }
-      this.#latest.delete(target.key);
+      this.#latest.delete(task.key);
 
-      const { response } = job;
       if (response === null || response.type === "failed") {
-        completed.push({ kind: "retry", target });
+        completed.push({ status: "failed", task });
       }
       else if (this.#isStale(job)) {
-        for (const { chunk } of job.plan.members) {
-          chunk.dirty = true;
-        }
+        completed.push({ status: "stale", task });
       }
       else {
         completed.push(this.#built(job, response));
@@ -288,21 +303,20 @@ export class ChunkMeshWorkers {
   }
 
   #request(
-    job: MeshJob
+    job: MeshJob<TTask>
   ): MeshBuildRequest {
     const {
       world,
       meshBuilder,
       visibility = AUTHORED_LAYER_VISIBILITY
     } = this.#options;
-    const { chunkSize } = world;
-    const { members } = job.plan;
+    const { task } = job;
     const layers: MeshWorkerLayer[] = [];
     const indices = new Map<VoxelLayer, number>();
 
     for (const layer of world.layers()) {
       const chunks = visibility.isVisible(layer) ?
-        this.#shareWindow(job, layer) :
+        this.#shareRegion(job, layer, task.region) :
         [];
       if (chunks.length === 0) {
         continue;
@@ -324,36 +338,45 @@ export class ChunkMeshWorkers {
     return {
       type: "build",
       id: job.id,
-      chunkSize,
+      chunkSize: world.chunkSize,
+      level: task.level,
       ambientOcclusion: meshBuilder.ambientOcclusion,
       layers,
-      members: members.map(({ layer, chunk }) => {
+      members: task.members.map(({ layer, cx, cy, cz }) => {
         return {
           layer: indices.get(layer) ?? -1,
-          cx: chunk.cx,
-          cy: chunk.cy,
-          cz: chunk.cz
+          cx,
+          cy,
+          cz
         };
       })
     };
   }
 
-  #shareWindow(
-    job: MeshJob,
-    layer: VoxelLayer
+  #shareRegion(
+    job: MeshJob<TTask>,
+    layer: VoxelLayer,
+    region: MeshRegion
   ): MeshWorkerChunk[] {
     const shift = Math.log2(this.#options.world.chunkSize);
-    const { origin } = job.plan;
+    const { origin, extent, border } = region;
     const { position } = layer;
-    const baseCx = (origin.x - 1 - position.x) >> shift;
-    const baseCy = (origin.y - 1 - position.y) >> shift;
-    const baseCz = (origin.z - 1 - position.z) >> shift;
-    const chunks: MeshWorkerChunk[] = [];
+    function chunkRange(
+      axis: "x" | "y" | "z"
+    ): [number, number] {
+      const start = origin[axis] - position[axis] - border;
 
-    for (let dx = 0; dx < kNeighbourSpan; dx++) {
-      for (let dy = 0; dy < kNeighbourSpan; dy++) {
-        for (let dz = 0; dz < kNeighbourSpan; dz++) {
-          const chunk = layer.chunkAt(baseCx + dx, baseCy + dy, baseCz + dz);
+      return [start >> shift, (start + extent + (border * 2) - 1) >> shift];
+    }
+
+    const [minCx, maxCx] = chunkRange("x");
+    const [minCy, maxCy] = chunkRange("y");
+    const [minCz, maxCz] = chunkRange("z");
+    const chunks: MeshWorkerChunk[] = [];
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cz = minCz; cz <= maxCz; cz++) {
+          const chunk = layer.chunkAt(cx, cy, cz);
           if (chunk !== undefined) {
             chunks.push(this.#share(job, chunk));
           }
@@ -365,7 +388,7 @@ export class ChunkMeshWorkers {
   }
 
   #share(
-    job: MeshJob,
+    job: MeshJob<TTask>,
     chunk: VoxelChunk
   ): MeshWorkerChunk {
     chunk.share();
@@ -419,7 +442,7 @@ export class ChunkMeshWorkers {
         slot.templateIds.push(faceTemplates.internFace(template));
       }
     }
-    if (this.#latest.get(job.plan.target.key) === job) {
+    if (this.#latest.get(job.task.key) === job) {
       this.#settled.push(job);
     }
     this.#options.onCapacity?.();
@@ -438,7 +461,7 @@ export class ChunkMeshWorkers {
     );
     for (const job of this.#running.values()) {
       job.slot.running--;
-      if (this.#latest.get(job.plan.target.key) === job) {
+      if (this.#latest.get(job.task.key) === job) {
         this.#settled.push(job);
       }
     }
@@ -449,7 +472,7 @@ export class ChunkMeshWorkers {
   }
 
   #isStale(
-    job: MeshJob
+    job: MeshJob<TTask>
   ): boolean {
     const { chunks, revisions, definitionsVersion } = job;
 
@@ -458,14 +481,13 @@ export class ChunkMeshWorkers {
   }
 
   #built(
-    job: MeshJob,
+    job: MeshJob<TTask>,
     response: MeshBuildResponse
-  ): BuiltChunkMesh {
+  ): BuiltMesh<TTask> {
     const { meshBuilder } = this.#options;
-    const { plan, slot } = job;
     const geometries = new Map<ChunkGeometryKey, PulledChunkGeometry>();
     for (const { blocksetId, surface, blended, data } of response.geometries) {
-      remapTemplates(data, slot.templateIds);
+      remapTemplates(data, job.slot.templateIds);
       geometries.set(
         new ChunkGeometryKey(blocksetId, new BlockSurface(surface), blended),
         meshBuilder.createGeometry(data)
@@ -476,8 +498,8 @@ export class ChunkMeshWorkers {
     stats.copyFrom(response.stats);
 
     return {
-      kind: "built",
-      plan,
+      status: "built",
+      task: job.task,
       geometries,
       stats
     };

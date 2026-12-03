@@ -4,6 +4,10 @@ import type * as THREE from "three";
 // Import Internal Dependencies
 import type { ViewDistance } from "../options/ViewDistance.ts";
 import type { ViewDistancePolicy } from "../options/VoxelRange.ts";
+import {
+  CoarseLevels,
+  type CoarseSelectedFn
+} from "./CoarseLevels.ts";
 
 export interface ChunkViewportOptions {
   focus: THREE.Vector3Like | null;
@@ -11,6 +15,7 @@ export interface ChunkViewportOptions {
   policy: ViewDistancePolicy;
   chunkSize: number;
   farDistance?: number;
+  coarse?: CoarseLevels;
 }
 
 export class ChunkViewport {
@@ -19,6 +24,7 @@ export class ChunkViewport {
   readonly policy: ViewDistancePolicy;
   readonly chunkSize: number;
   readonly farDistance: number;
+  readonly coarse: CoarseLevels;
 
   #offset = {
     x: 0,
@@ -34,7 +40,8 @@ export class ChunkViewport {
       viewDistance,
       policy,
       chunkSize,
-      farDistance = Infinity
+      farDistance = Infinity,
+      coarse = CoarseLevels.None
     } = options;
 
     this.focus = focus === null ? null : {
@@ -46,6 +53,7 @@ export class ChunkViewport {
     this.policy = policy;
     this.chunkSize = chunkSize;
     this.farDistance = farDistance;
+    this.coarse = focus === null ? CoarseLevels.None : coarse;
   }
 
   get unbounded(): boolean {
@@ -58,13 +66,14 @@ export class ChunkViewport {
 
   contains(
     origin: THREE.Vector3Like,
-    retain: boolean
+    retain: boolean,
+    span = this.chunkSize
   ): boolean {
     if (this.unbounded) {
       return true;
     }
 
-    const { x, y, z } = this.#centerOffset(origin);
+    const { x, y, z } = this.#centerOffset(origin, span);
     const { chunkSize } = this;
 
     return retain ?
@@ -74,24 +83,36 @@ export class ChunkViewport {
 
   isFar(
     origin: THREE.Vector3Like,
-    currentlyFar = false
+    currentlyFar = false,
+    span = this.chunkSize
   ): boolean {
     if (!this.detailed) {
       return false;
     }
 
-    const distance = Math.sqrt(this.distanceSquaredTo(origin));
+    const distance = Math.sqrt(this.distanceSquaredTo(origin, span));
     const hysteresis = currentlyFar ? this.chunkSize / 2 : 0;
 
     return distance > this.farDistance - hysteresis;
   }
 
   distanceSquaredTo(
-    origin: THREE.Vector3Like
+    origin: THREE.Vector3Like,
+    span = this.chunkSize
   ): number {
-    const { x, y, z } = this.#centerOffset(origin);
+    const { x, y, z } = this.#centerOffset(origin, span);
 
     return (x * x) + (y * y) + (z * z);
+  }
+
+  coarseLevelAt(
+    cx: number,
+    cz: number,
+    selected?: CoarseSelectedFn
+  ): number {
+    return this.focus === null ?
+      0 :
+      this.coarse.levelAt(cx, cz, this.focus, this.chunkSize, selected);
   }
 
   focusMovedFrom(
@@ -119,14 +140,16 @@ export class ChunkViewport {
       other.viewDistance !== this.viewDistance ||
       other.policy !== this.policy ||
       other.farDistance !== this.farDistance ||
+      !other.coarse.equals(this.coarse) ||
       this.focusMovedFrom(other.focus);
   }
 
   #centerOffset(
-    origin: THREE.Vector3Like
+    origin: THREE.Vector3Like,
+    span = this.chunkSize
   ): THREE.Vector3Like {
-    const { chunkSize, focus } = this;
-    const half = chunkSize / 2;
+    const { focus } = this;
+    const half = span / 2;
     const offset = this.#offset;
 
     offset.x = origin.x + half - focus!.x;

@@ -53,6 +53,7 @@ drives a view through the actor lifecycle.
 | `range` | `viewDistance` | `Infinity` | Chunks around `focus`; a number, `ViewDistanceOptions` or a [`ViewDistance`](../world/ViewDistance.md). |
 | | `policy` | `"hide"` | What happens to built chunks leaving the view distance. |
 | | `farDistance` | `Infinity` | Chunks from `focus` beyond which tiles draw as flat colours, see [far distance](#far-distance). |
+| | `coarseDistances` | `[]` | Increasing chunk distances from `focus` past which chunks draw at lower resolution, see [coarse meshes](#coarse-meshes). |
 | `meshing` | `budgetMs` | `8` | Rebuild time per `tick()`; `0` rebuilds everything at once. |
 | | `workers` | | See [mesh workers](#mesh-workers). |
 
@@ -102,7 +103,7 @@ view.range.farDistance = 10;
 | --- | --- |
 | `rendering` | `tileMinification`, `alphaToCoverage` |
 | `lighting` | `ambientOcclusion` (clamped to `0..1`), `blockLight` (`0` or more), `blockLightFalloff` (rewrites every lit chunk's light texture), `shadowFill` (`0` or more), `castShadow`, `receiveShadow` |
-| `range` | `viewDistance`, `policy`, `farDistance` |
+| `range` | `viewDistance`, `policy`, `farDistance`, `coarseDistances` |
 
 ### Layer visibility
 
@@ -355,6 +356,37 @@ turn opaque.
 - Only materials change, so crossing the threshold never remeshes.
 - A chunk switches back half a chunk inside the threshold, so chunks on the
   border do not flicker.
+
+### Coarse meshes
+
+`range.coarseDistances` draws distant terrain with fewer faces and fewer
+draws. Each distance starts one more level:
+
+```ts
+view.range.coarseDistances = [8, 16];
+```
+
+- Past 8 chunks, one mesh draws a cube of 2×2×2 chunks at half resolution,
+  each cell standing for 2×2×2 voxels. Past 16, one mesh draws 4×4×4 chunks at
+  a quarter.
+- Distances are measured horizontally from `focus` to the centre of that
+  cube, and a cube switches back half a chunk inside its distance. They are
+  ignored while `focus` is `null`.
+- Each distance must be positive, finite and larger than the one before;
+  assigning any other list throws a `RangeError`.
+- A cell is filled when more than half of its voxels are, or when a full
+  column of them stands on a filled voxel, which keeps tree trunks. It takes
+  the most common block of its highest filled voxels.
+- A layer of voxels that covers a cell's whole footprint without reaching its
+  top, such as a water surface, is drawn on top of the cell below instead, so
+  coarse water never rises above the water near the camera.
+- Tiles repeat across a coarse face, so textures keep their size on screen.
+- Coarse meshes have no block light or tile blending, and raycasts pass
+  through them. The chunk meshes they cover stay built but hidden, so
+  raycasts and the collider keep the full detail; the inspector lists them as
+  culled.
+- An edit rebuilds the coarse mesh drawn over its chunk. Coarse meshes are
+  built in the mesh workers when there are any.
 
 ### Normal maps
 

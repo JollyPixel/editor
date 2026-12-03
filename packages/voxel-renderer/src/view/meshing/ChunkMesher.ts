@@ -20,6 +20,7 @@ export interface ChunkMeshPass {
   stats: MeshBuildStats;
   resolveFaceBuffer: (slot: number, blended?: boolean) => PulledFaceBuffer;
   ambientOcclusion: boolean;
+  skirts: boolean;
 }
 
 export class ChunkMesher {

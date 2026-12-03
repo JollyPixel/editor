@@ -22,6 +22,7 @@ import {
 } from "./pipelines.ts";
 import { Daylight } from "./daylight.ts";
 import {
+  DEFAULT_COARSE_DISTANCES,
   MAX_SEED,
   WorldSettings
 } from "./settings.ts";
@@ -45,7 +46,6 @@ const kFog = {
   height: 64
 };
 const kFogDensityScale = 0.001;
-const kFarChunks = 14;
 const kMaxDetailChunks = 40;
 const kMaxBlendWidth = 64;
 
@@ -119,7 +119,10 @@ const voxelMap = world.createActor("map")
       viewDistance: settings.viewDistance === 0 ?
         undefined :
         settings.viewDistance,
-      farDistance: kFarChunks
+      farDistance: settings.farDistance === 0 ?
+        Infinity :
+        settings.farDistance,
+      coarseDistances: settings.coarseDistances
     },
     meshing: {
       workers: settings.workers > 0 ?
@@ -159,7 +162,8 @@ const viewStats = {
 const view = {
   distance: settings.viewDistance,
   policy: voxels.range.policy,
-  far: kFarChunks
+  far: settings.farDistance,
+  coarse: settings.coarseDistances.length > 0
 };
 const controls = {
   seed: settings.seed,
@@ -218,6 +222,14 @@ viewFolder
     step: 1
   })
   .on("change", () => applyFarDistance());
+viewFolder
+  .addBinding(view, "coarse", { label: "coarse meshes" })
+  .on("change", ({ value }) => {
+    const distances = settings.coarseDistances.length > 0 ?
+      settings.coarseDistances :
+      DEFAULT_COARSE_DISTANCES;
+    voxels.range.coarseDistances = value ? distances : [];
+  });
 viewFolder.addMonitor(viewStats, "drawn", { label: "drawn chunks" });
 applyViewDistance();
 

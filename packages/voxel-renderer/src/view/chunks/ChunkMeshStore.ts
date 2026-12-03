@@ -26,6 +26,11 @@ import type {
   ChunkMeshTarget
 } from "./ChunkMeshLayout.ts";
 import type { ChunkViewport } from "./ChunkViewport.ts";
+import {
+  disposeChunkMeshes,
+  placeChunkMeshes,
+  swapFarMaterials
+} from "./chunkMeshes.ts";
 
 export interface ChunkMeshEntry {
   target: ChunkMeshTarget;
@@ -34,6 +39,7 @@ export interface ChunkMeshEntry {
   meshes: THREE.Mesh[];
   geometryKeys: ChunkGeometryKey[];
   visible: boolean;
+  covered: boolean;
   far: boolean;
 }
 
@@ -206,25 +212,24 @@ export class ChunkMeshStore {
     this.#discard(key);
 
     const light = this.#light?.resolveLightTexture(target) ?? null;
-    const meshes: THREE.Mesh[] = [];
-    const geometryKeys: ChunkGeometryKey[] = [];
-    for (const [geometryKey, geometry] of geometries) {
+    for (const geometry of geometries.values()) {
       geometry.light = light;
-      const material = this.#materials.resolve(geometryKey, far);
-      const mesh = new PulledChunkMesh(geometry, material);
-      mesh.name = `voxel_chunk_${key}:${geometryKey}`;
-      mesh.position.set(origin.x, origin.y, origin.z);
-      mesh.matrixAutoUpdate = false;
-      mesh.updateMatrix();
-      mesh.castShadow = this.#castShadow;
-      mesh.receiveShadow = this.#receiveShadow;
-      this.#materials.retain(mesh.material);
-
-      this.#root.add(mesh);
-      mesh.updateWorldMatrix(true, false);
-      meshes.push(mesh);
-      geometryKeys.push(geometryKey);
     }
+    const { meshes, geometryKeys } = placeChunkMeshes(
+      this.#root,
+      this.#materials,
+      geometries,
+      {
+        name: `voxel_chunk_${key}`,
+        origin,
+        scale: 1,
+        far,
+        visible: true,
+        castShadow: this.#castShadow,
+        receiveShadow: this.#receiveShadow
+      },
+      (geometry, material) => new PulledChunkMesh(geometry, material)
+    );
     this.#version++;
 
     this.#entries.set(key, {
@@ -234,6 +239,7 @@ export class ChunkMeshStore {
       meshes,
       geometryKeys,
       visible: true,
+      covered: false,
       far
     });
     for (const { chunk } of members) {
@@ -296,20 +302,9 @@ export class ChunkMeshStore {
         continue;
       }
 
-      entry.meshes.forEach((mesh, index) => {
-        const material = this.#materials.resolve(
-          entry.geometryKeys[index],
-          far
-        );
-        if (material === mesh.material) {
-          return;
-        }
-
-        this.#materials.retain(material);
-        released.push(mesh.material as THREE.Material);
-        mesh.material = material;
+      if (swapFarMaterials(this.#materials, entry, far, 1, released)) {
         this.#version++;
-      });
+      }
       entry.far = far;
     }
 
@@ -356,10 +351,31 @@ export class ChunkMeshStore {
       this.#version++;
     }
     entry.visible = !culled;
-    for (const mesh of entry.meshes) {
-      mesh.visible = !culled;
+    this.#show(key, entry);
+  }
+
+  cover(
+    key: string,
+    covered: boolean
+  ): void {
+    const entry = this.#entries.get(key);
+    if (!entry || entry.covered === covered) {
+      return;
     }
-    this.#inspector.cullChunk(key, culled);
+
+    entry.covered = covered;
+    this.#show(key, entry);
+  }
+
+  #show(
+    key: string,
+    entry: ChunkMeshEntry
+  ): void {
+    const drawn = entry.visible && !entry.covered;
+    for (const mesh of entry.meshes) {
+      mesh.visible = drawn;
+    }
+    this.#inspector.cullChunk(key, !drawn);
   }
 
   clear(): void {
@@ -404,17 +420,7 @@ export class ChunkMeshStore {
     if (entry.meshes.length > 0) {
       this.#version++;
     }
-    for (const mesh of entry.meshes) {
-      this.#root.remove(mesh);
-      mesh.geometry.dispose();
-
-      const materials = Array.isArray(mesh.material)
-        ? mesh.material
-        : [mesh.material];
-      for (const material of materials) {
-        this.#materials.release(material);
-      }
-    }
+    disposeChunkMeshes(this.#root, this.#materials, entry.meshes);
   }
 }
 

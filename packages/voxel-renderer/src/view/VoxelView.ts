@@ -45,6 +45,9 @@ import { ChunkMeshLayout } from "./chunks/ChunkMeshLayout.ts";
 import { ChunkMeshStore } from "./chunks/ChunkMeshStore.ts";
 import { ChunkPipeline } from "./chunks/ChunkPipeline.ts";
 import { ChunkViewport } from "./chunks/ChunkViewport.ts";
+import { CoarseLevels } from "./chunks/CoarseLevels.ts";
+import { CoarseChunks } from "./chunks/CoarseChunks.ts";
+import { CoarseMeshStore } from "./chunks/CoarseMeshStore.ts";
 import { ChunkMeshWorkers } from "./workers/ChunkMeshWorkers.ts";
 import { BlockLight } from "./lighting/BlockLight.ts";
 import {
@@ -152,6 +155,7 @@ export class VoxelView {
   #materials: ChunkMaterialCache;
   #pipeline: ChunkPipeline;
   #meshes: ChunkMeshStore;
+  #coarseMeshes: CoarseMeshStore;
   #blockLight: BlockLight;
   #collider: VoxelCollider | null;
   #logger: VoxelLogger;
@@ -332,11 +336,22 @@ export class VoxelView {
     });
     this.#materials.blockLight.span.value = this.#blockLight.textures.span;
     this.#meshes = meshes;
+    this.#coarseMeshes = new CoarseMeshStore({
+      root: this.#chunkGroup,
+      materials: this.#materials
+    });
     this.#pipeline = new ChunkPipeline({
       world,
       layout,
       meshes,
       budgetMs,
+      coarse: new CoarseChunks({
+        world,
+        meshBuilder,
+        meshes,
+        store: this.#coarseMeshes,
+        visibility: this.layerVisibility
+      }),
       workers: ChunkMeshWorkers.create(workers, {
         world,
         meshBuilder,
@@ -362,6 +377,7 @@ export class VoxelView {
         meshBuilder,
         materials: this.#materials,
         meshes,
+        coarseMeshes: this.#coarseMeshes,
         remesh,
         light: this.#blockLight
       },
@@ -390,7 +406,7 @@ export class VoxelView {
   }
 
   get meshVersion(): number {
-    return this.#meshes.version;
+    return this.#meshes.version + this.#coarseMeshes.version;
   }
 
   init(): void {
@@ -528,14 +544,20 @@ export class VoxelView {
 
   #viewport(): ChunkViewport {
     const { chunkSize } = this.document.world;
-    const { viewDistance, policy, farDistance } = this.range;
+    const {
+      viewDistance,
+      policy,
+      farDistance,
+      coarseDistances
+    } = this.range;
 
     return new ChunkViewport({
       focus: this.focus,
       viewDistance,
       policy,
       chunkSize,
-      farDistance: farDistance * chunkSize
+      farDistance: farDistance * chunkSize,
+      coarse: CoarseLevels.from(coarseDistances)
     });
   }
 

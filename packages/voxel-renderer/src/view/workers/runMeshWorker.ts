@@ -14,27 +14,40 @@ import type {
   MeshWorkerGeometry,
   MeshWorkerScope
 } from "./protocol.ts";
-import { SharedVoxelWorld } from "./SharedVoxelWorld.ts";
+import {
+  membersIn,
+  SharedVoxelWorld
+} from "./SharedVoxelWorld.ts";
+import { CoarseMeshers } from "../meshing/coarse/CoarseMeshers.ts";
+
+interface WorkerMeshers {
+  builder: VoxelMeshBuilder;
+  coarse: CoarseMeshers;
+}
 
 export function runMeshWorker(
   scope: MeshWorkerScope
 ): void {
   const world = new SharedVoxelWorld();
   const logger = forwardingLogger(scope);
-  let builder: VoxelMeshBuilder | null = null;
+  let meshers: WorkerMeshers | null = null;
 
   scope.addEventListener("message", ({ data: request }) => {
     if (request.type === "definitions") {
-      builder = createBuilder(request.definitions, world, logger);
+      const builder = createBuilder(request.definitions, world, logger);
+      meshers = {
+        builder,
+        coarse: new CoarseMeshers(world, builder)
+      };
 
       return;
     }
 
     try {
-      if (builder === null) {
+      if (meshers === null) {
         throw new Error("Mesh worker received a build before its definitions.");
       }
-      build(scope, builder, world, request);
+      build(scope, meshers, world, request);
     }
     catch (error) {
       scope.postMessage({
@@ -48,17 +61,22 @@ export function runMeshWorker(
 
 function build(
   scope: MeshWorkerScope,
-  builder: VoxelMeshBuilder,
+  meshers: WorkerMeshers,
   world: SharedVoxelWorld,
   request: MeshBuildRequest
 ): void {
-  builder.ambientOcclusion = request.ambientOcclusion;
-
+  const { builder } = meshers;
   const knownTemplates = builder.faceTemplates.count;
-  const members = world.load(request);
+  builder.ambientOcclusion = request.ambientOcclusion;
+  world.load(request);
+  const mesher = request.level === 0 ?
+    { world, builder } :
+    meshers.coarse.prepare(request.level);
+  const members = membersIn(mesher.world, request.members);
+
   const geometries: MeshWorkerGeometry[] = [];
   const transfer: ArrayBuffer[] = [];
-  for (const [key, data] of builder.buildChunkMeshData(members)) {
+  for (const [key, data] of mesher.builder.buildChunkMeshData(members)) {
     const { alphaMode, side, alphaCutoff, materialGroup } = key.surface;
     geometries.push({
       blocksetId: key.blocksetId,
@@ -82,7 +100,7 @@ function build(
       type: "built",
       id: request.id,
       geometries,
-      stats: builder.stats.toJSON(),
+      stats: mesher.builder.stats.toJSON(),
       templates: builder.faceTemplates.templatesSince(knownTemplates)
     },
     { transfer }

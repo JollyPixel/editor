@@ -3,6 +3,7 @@ import {
   ViewDistance,
   type ViewDistanceOptions
 } from "./ViewDistance.ts";
+import { CoarseLevels } from "../chunks/CoarseLevels.ts";
 
 export type ViewDistancePolicy =
   | "hide"
@@ -29,6 +30,14 @@ export interface VoxelRangeOptions {
    * @default Infinity
    */
   farDistance?: number;
+
+  /**
+   * Distances in chunks from `focus`, increasing, past which chunks draw as
+   * coarse meshes: the first at half resolution, the next at a quarter, and
+   * so on. Measured on the xz plane. Ignored while `focus` is null.
+   * @default []
+   */
+  coarseDistances?: readonly number[];
 }
 
 export class VoxelRange {
@@ -36,13 +45,16 @@ export class VoxelRange {
   policy: ViewDistancePolicy;
   farDistance: number;
 
+  #coarseDistances = CoarseLevels.None.distances;
+
   constructor(
     options: VoxelRangeOptions = {}
   ) {
     const {
       viewDistance,
       policy = "hide",
-      farDistance = Infinity
+      farDistance = Infinity,
+      coarseDistances = []
     } = options;
 
     this.viewDistance = viewDistance === undefined ?
@@ -50,5 +62,16 @@ export class VoxelRange {
       ViewDistance.from(viewDistance);
     this.policy = policy;
     this.farDistance = farDistance;
+    this.coarseDistances = coarseDistances;
+  }
+
+  get coarseDistances(): readonly number[] {
+    return this.#coarseDistances;
+  }
+
+  set coarseDistances(
+    value: readonly number[]
+  ) {
+    this.#coarseDistances = CoarseLevels.from(value).distances;
   }
 }

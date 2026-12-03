@@ -62,6 +62,8 @@ interface RunSummary {
   gpuP50: number;
   gpuP90: number;
   gpuP99: number;
+  cpuP50: number;
+  cpuP95: number;
   passes: Map<string, PassSummary>;
 }
 
@@ -214,6 +216,7 @@ function summarize(
     passes.set(key, [...(passes.get(key) ?? []), pass]);
   }
   const gpu = [...frames.values()].sort((a, b) => a - b);
+  const cpu = [...recording.cpu].sort((a, b) => a - b);
   const frameCount = Math.max(frames.size, 1);
 
   return {
@@ -227,6 +230,8 @@ function summarize(
     gpuP50: percentile(gpu, 0.5),
     gpuP90: percentile(gpu, 0.9),
     gpuP99: percentile(gpu, 0.99),
+    cpuP50: percentile(cpu, 0.5),
+    cpuP95: percentile(cpu, 0.95),
     passes: new Map([...passes].map(([key, list]) => [key, {
       perFrame: list.reduce((sum, pass) => sum + pass.ms, 0) / frameCount,
       medianMs: percentile(list.map((pass) => pass.ms).sort((a, b) => a - b), 0.5),
@@ -254,7 +259,8 @@ function formatRun(
     `frame p50 ${ms(summary.frameP50)} p95 ${ms(summary.frameP95)}`,
     `p99 ${ms(summary.frameP99)} worst ${ms(summary.frameWorst)}`,
     `hitches ${(summary.hitches * 100).toFixed(1)}%`,
-    `| gpu p50 ${ms(summary.gpuP50)} p90 ${ms(summary.gpuP90)} p99 ${ms(summary.gpuP99)}`
+    `| gpu p50 ${ms(summary.gpuP50)} p90 ${ms(summary.gpuP90)} p99 ${ms(summary.gpuP99)}`,
+    `| cpu p50 ${ms(summary.cpuP50)} p95 ${ms(summary.cpuP95)}`
   ].join(" ");
 }
 
@@ -279,6 +285,8 @@ function printMedian(
     gpuP50: pick("gpuP50"),
     gpuP90: pick("gpuP90"),
     gpuP99: pick("gpuP99"),
+    cpuP50: pick("cpuP50"),
+    cpuP95: pick("cpuP95"),
     passes: new Map()
   })}`);
 
@@ -298,7 +306,16 @@ function printDelta(
   current: RunSummary[],
   compare: RunSummary[]
 ): void {
-  const fields = ["frameP50", "frameP95", "frameP99", "gpuP50", "gpuP90", "gpuP99"] as const;
+  const fields = [
+    "frameP50",
+    "frameP95",
+    "frameP99",
+    "gpuP50",
+    "gpuP90",
+    "gpuP99",
+    "cpuP50",
+    "cpuP95"
+  ] as const;
   const deltas = fields.map((field) => {
     const now = percentile(current.map((run) => run[field]).sort((a, b) => a - b), 0.5);
     const before = percentile(compare.map((run) => run[field]).sort((a, b) => a - b), 0.5);
