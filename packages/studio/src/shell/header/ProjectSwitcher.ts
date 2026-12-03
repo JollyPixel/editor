@@ -19,10 +19,8 @@ import "@jolly-pixel/ui/elements/icon";
 
 // Import Internal Dependencies
 import type { HostedProject } from "../../projects/HostedProject.ts";
-import {
-  projectOpens,
-  projectPage
-} from "../../projects/projectPage.ts";
+import { projectOpens } from "../../projects/projectOpens.ts";
+import type { ProjectsClient } from "../../projects/ProjectsClient.ts";
 import {
   projectColor,
   projectTile,
@@ -122,32 +120,41 @@ export class ProjectSwitcher extends LitElement {
       return;
     }
 
-    const others = await project.others().catch(() => []);
+    const others = await project.others().catch(() => null);
     const menu = this._menu;
     if (menu !== null) {
-      menu.items = projectMenu(project.projectsPage, others);
+      menu.items = projectMenu(project.server, others);
       menu.openBelow(trigger);
     }
   }
 }
 
 function projectMenu(
-  projectsPage: URL,
-  others: readonly ProjectSummary[]
+  server: ProjectsClient,
+  others: readonly ProjectSummary[] | null
 ): ContextMenuEntry[] {
   const menu: ContextMenuEntry[] = [
     {
-      id: projectsPage.href,
+      id: server.projectsPage.href,
       label: "All projects",
       icon: "folder"
     }
   ];
+  if (others === null) {
+    menu.push("separator", {
+      id: "unreachable",
+      label: "Could not load the other projects",
+      disabled: true
+    });
+
+    return menu;
+  }
   if (others.length > 0) {
     menu.push("separator");
   }
   for (const project of others) {
     menu.push({
-      id: projectPage(projectsPage, project.slug).href,
+      id: server.projectPage(project.slug).href,
       label: project.slug,
       swatch: {
         color: projectColor(project.slug)

@@ -65,6 +65,7 @@ export async function projectsRoutes(
 
       return {
         account,
+        claimed: accounts.claimed,
         projects: await index.list(account)
       };
     }

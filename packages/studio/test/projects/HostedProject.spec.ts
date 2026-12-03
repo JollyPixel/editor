@@ -17,6 +17,7 @@ const kListing = {
   unavailable: null,
   access: {
     join: "request",
+    listed: false,
     description: ""
   }
 } as const;
@@ -26,6 +27,7 @@ const kProjects: ProjectsReply = {
     username: "Alice",
     owner: false
   },
+  claimed: true,
   projects: [
     {
       ...kListing,
@@ -63,7 +65,7 @@ function serverFetch(
 }
 
 describe("HostedProject", () => {
-  test("resolves the projects page and the other projects the account joined", async() => {
+  test("resolves the server's pages and the other projects the account joined", async() => {
     const fetch = serverFetch({
       [`${kServer}api/projects/`]: kProjects
     });
@@ -72,7 +74,8 @@ describe("HostedProject", () => {
 
     assert.ok(hosted !== null);
     assert.equal(hosted.slug, "castle");
-    assert.equal(hosted.projectsPage.href, `${kServer}projects/`);
+    assert.equal(hosted.server.projectsPage.href, `${kServer}projects/`);
+    assert.equal(hosted.server.projectPage("forest").href, `${kServer}p/forest/`);
     assert.deepEqual(
       (await hosted.others()).map((project) => project.slug),
       ["forest"]

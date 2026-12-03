@@ -43,6 +43,18 @@ The signed-in `Member`, or `null` without a valid session. Rejects with `members
 
 Uploads a `Blob` as the signed-in account's avatar and resolves to the `Member`, with its new `avatar` path. Throws `AccountsRequestError` with `payload-too-large` without sending anything when the image is over `AVATAR_MAX_BYTES`, and with `invalid-avatar` when the server cannot decode it.
 
+## `AccountsRoutesClient`
+
+The class `AccountsClient` extends, for routes that answer with another account than a `Member`. Its second argument is the schema of the `account` they reply with: `accountSchema` for the routes a host serves outside any project.
+
+```ts
+const server = new AccountsRoutesClient({
+  url: new URL("api/accounts/", document.baseURI)
+}, accountSchema);
+```
+
+Its methods are those of `AccountsClient`, resolving to that account instead, and its `RegistrationResult<TAccount>` carries it too.
+
 ## `prehashPassword(username, password)`
 
 PBKDF2-SHA-256 with `PREHASH_ITERATIONS` (600,000) iterations, salted with `jolly-pixel:v1:` followed by the username's `key`. It resolves to 32 bytes in base64url. `AccountsClient` sends this instead of the password, so the plaintext never reaches the server or its logs.

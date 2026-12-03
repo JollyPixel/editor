@@ -44,24 +44,12 @@ export async function devEnvironment(
 async function createDevProjects(
   directory: string
 ): Promise<void> {
-  try {
-    await fs.mkdir(directory);
-  }
-  catch (error) {
-    if (isAlreadyThere(error)) {
-      return;
-    }
-
-    throw error;
+  const created = await fs.mkdir(directory, { recursive: true });
+  if (created === undefined) {
+    return;
   }
 
   const file = path.join(directory, kStarterProject, PROJECT_FILE_PATH);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, JSON.stringify(STUDIO_PROJECT_FILE, null, 2));
-}
-
-function isAlreadyThere(
-  error: unknown
-): boolean {
-  return error instanceof Error && "code" in error && error.code === "EEXIST";
 }

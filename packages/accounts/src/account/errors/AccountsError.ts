@@ -5,6 +5,7 @@ export const ACCOUNTS_ERROR_CODES = [
   "username-taken",
   "master-password-required",
   "invalid-master-password",
+  "server-claimed",
   "account-pending",
   "access-requests-full",
   "invitation-required",

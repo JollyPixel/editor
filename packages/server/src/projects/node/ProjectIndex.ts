@@ -8,14 +8,12 @@ import { readAssetArchive } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import type {
-  ProjectAccessSummary,
   ProjectMembership,
   ProjectSummary
 } from "../api.ts";
 import type {
   HostedBackend,
   HostedProjects,
-  ProjectListing,
   ProjectStatus
 } from "./HostedProjects.ts";
 import { requireServerOwner } from "./requireServerOwner.ts";
@@ -58,7 +56,7 @@ export class ProjectIndex {
         slug: status.slug,
         unavailable: status.unavailable,
         membership,
-        access: accessSummary(status.access)
+        access: status.access
       }];
     });
   }
@@ -138,16 +136,10 @@ function projectMembership(
 function discoverable(
   status: ProjectStatus
 ): boolean {
-  return status.unavailable === null && status.access?.listed === true;
-}
+  const { unavailable, access } = status;
 
-function accessSummary(
-  access: ProjectListing | null
-): ProjectAccessSummary | null {
-  return access === null ?
-    null :
-    {
-      join: access.join,
-      description: access.description
-    };
+  return unavailable === null &&
+    access !== null &&
+    access.listed &&
+    access.join !== "invite";
 }

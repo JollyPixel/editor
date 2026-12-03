@@ -17,8 +17,8 @@ import {
 import type {
   Accounts,
   AccountsRealm,
-  MemberSignIn,
   Requester,
+  SignIn,
   StoredAvatar
 } from "@jolly-pixel/accounts/node";
 
@@ -191,22 +191,42 @@ export async function serverAccountsRoutes(
   options: ServerAccountsRoutesOptions
 ): Promise<void> {
   const { accounts } = options;
-  const { login, logout } = ACCOUNTS_ROUTES;
+  const {
+    register,
+    login,
+    logout,
+    me
+  } = ACCOUNTS_ROUTES;
 
+  app.route<RegisterRoute>({
+    method: register.method,
+    url: register.path,
+    schema: {
+      body: registrationBodySchema
+    },
+    handler: async(request, reply) => sendSignIn(
+      reply.code(201),
+      await accounts.claim(request.body, requester(request))
+    )
+  });
   app.route<LoginRoute>({
     method: login.method,
     url: login.path,
     schema: {
       body: credentialsBodySchema
     },
-    handler: async(request, reply) => {
-      const signIn = await accounts.login(request.body, requester(request));
-
-      return reply
-        .header("set-cookie", signIn.cookie)
-        .send({
-          account: signIn.account
-        });
+    handler: async(request, reply) => sendSignIn(
+      reply,
+      await accounts.login(request.body, requester(request))
+    )
+  });
+  app.route({
+    method: me.method,
+    url: me.path,
+    handler: (request) => {
+      return {
+        account: sessionAccount(accounts, request)
+      };
     }
   });
   app.route({
@@ -282,11 +302,11 @@ function requester(
 
 function sendSignIn(
   reply: FastifyReply,
-  signIn: MemberSignIn
+  signIn: SignIn
 ): FastifyReply {
   return reply
     .header("set-cookie", signIn.cookie)
     .send({
       account: signIn.account
-    } satisfies AccountReply);
+    });
 }

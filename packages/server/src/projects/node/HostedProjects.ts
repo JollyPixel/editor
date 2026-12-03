@@ -7,11 +7,9 @@ import type {
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
 
 // Import Internal Dependencies
+import type { ProjectAccessSummary } from "../api.ts";
 import { Project } from "../../project/node/Project.ts";
-import {
-  ProjectAccess,
-  type ProjectAccessData
-} from "../../project/node/ProjectAccess.ts";
+import { ProjectAccess } from "../../project/node/ProjectAccess.ts";
 import type { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
 import { ProjectUnavailableError } from "./errors/ProjectUnavailableError.ts";
@@ -56,14 +54,9 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
   idleMs?: number | null;
 }
 
-export type ProjectListing = Pick<
-  ProjectAccessData,
-  "join" | "listed" | "description"
->;
-
 export interface ProjectStatus extends ProjectEntry {
   id: string | null;
-  access: ProjectListing | null;
+  access: ProjectAccessSummary | null;
   unavailable: string | null;
 }
 
@@ -204,20 +197,11 @@ implements ProjectHost, AsyncDisposable {
     entry: ProjectEntry
   ): Promise<ProjectStatus> {
     let id: string | null = null;
-    let access: ProjectListing | null = null;
+    let access: ProjectAccessSummary | null = null;
     try {
       const file = await ProjectFile.read(entry.root);
       id = Project.findId(file);
-      const {
-        join,
-        listed,
-        description
-      } = ProjectAccess.read(file.data, file.path);
-      access = {
-        join,
-        listed,
-        description
-      };
+      access = accessSummary(ProjectAccess.read(file.data, file.path));
       if (id !== null) {
         await this.#openFitting(entry.root);
       }
@@ -263,4 +247,14 @@ function reason(
   error: unknown
 ): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function accessSummary(
+  access: ProjectAccess
+): ProjectAccessSummary {
+  return {
+    join: access.join,
+    listed: access.listed,
+    description: access.description
+  };
 }

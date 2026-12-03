@@ -11,8 +11,6 @@ import assert from "node:assert/strict";
 import {
   ACCOUNTS_URL_PATH,
   AccountsClient,
-  Username,
-  prehashPassword,
   type AccountsRequestError
 } from "@jolly-pixel/accounts";
 
@@ -32,7 +30,8 @@ import {
   FOLDER_PASSWORD,
   FolderServers,
   listProjects,
-  postJson
+  postJson,
+  serverBrowser
 } from "../../helpers/folderServer.ts";
 
 describe("JollyServer over a projects folder", () => {
@@ -140,6 +139,7 @@ describe("JollyServer over a projects folder", () => {
         },
         access: {
           join: "open",
+          listed: false,
           description: ""
         }
       },
@@ -151,6 +151,7 @@ describe("JollyServer over a projects folder", () => {
         },
         access: {
           join: "request",
+          listed: false,
           description: ""
         }
       }
@@ -158,7 +159,7 @@ describe("JollyServer over a projects folder", () => {
     assert.equal(moon.status, 200);
   });
 
-  test("shows listed projects to a visitor, then the request it registers with", async() => {
+  test("shows a visitor the listed projects newcomers can join, then its request", async() => {
     await using server = await servers.open({
       castle: "open",
       forest: "request",
@@ -193,16 +194,8 @@ describe("JollyServer over a projects folder", () => {
         membership: null,
         access: {
           join: "request",
+          listed: true,
           description: "A shared forest"
-        }
-      },
-      {
-        slug: "keep",
-        unavailable: null,
-        membership: null,
-        access: {
-          join: "invite",
-          description: ""
         }
       }
     ]);
@@ -216,8 +209,7 @@ describe("JollyServer over a projects folder", () => {
           {
             status: "pending"
           }
-        ],
-        ["keep", null]
+        ]
       ]
     );
   });
@@ -229,19 +221,47 @@ describe("JollyServer over a projects folder", () => {
     const url = await server.listen(0, "127.0.0.1");
     await browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url))
       .client.register("Alice", FOLDER_PASSWORD);
-    const visitor = browser(new URL(`.${ACCOUNTS_URL_PATH}`, url));
+    const visitor = serverBrowser(url);
 
-    const signIn = await postJson(
-      visitor,
-      new URL(`.${ACCOUNTS_URL_PATH}login`, url),
-      {
-        username: "Alice",
-        password: await prehashPassword(Username.parse("Alice"), FOLDER_PASSWORD)
-      }
-    );
+    const signedOut = await visitor.client.me();
+    const account = await visitor.client.login("Alice", FOLDER_PASSWORD);
     const projects = await listProjects(visitor, new URL(`.${PROJECTS_URL_PATH}`, url));
 
-    assert.equal(signIn.status, 200);
+    assert.equal(signedOut, null);
+    assert.equal(account.username, "Alice");
+    assert.deepEqual(await visitor.client.me(), account);
     assert.deepEqual(projects.map((project) => project.slug), ["castle"]);
+  });
+
+  test("lets the first account claim a server without projects at the root", async() => {
+    await using server = await servers.open({});
+    const url = await server.listen(0, "127.0.0.1");
+    const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
+    const alice = serverBrowser(url);
+    const bob = serverBrowser(url);
+
+    const unclaimed = projectsReplySchema.parse(
+      await (await fetch(projectsUrl)).json()
+    );
+    const claim = await alice.client.register("Alice", FOLDER_PASSWORD);
+    const claimed = projectsReplySchema.parse(
+      await (await alice.fetch(projectsUrl)).json()
+    );
+    const created = await postJson(alice, projectsUrl, { slug: "moon" });
+
+    assert.deepEqual(
+      [unclaimed.account, unclaimed.claimed, unclaimed.projects],
+      [null, false, []]
+    );
+    assert.equal(claim.status, "active");
+    assert.deepEqual(
+      [claimed.account?.username, claimed.account?.owner, claimed.claimed],
+      ["Alice", true, true]
+    );
+    assert.equal(created.status, 201);
+    await assert.rejects(
+      bob.client.register("Bob", FOLDER_PASSWORD),
+      (error: AccountsRequestError) => error.code === "server-claimed"
+    );
   });
 });

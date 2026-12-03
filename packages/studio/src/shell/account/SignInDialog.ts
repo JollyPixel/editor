@@ -16,9 +16,10 @@ import {
   InvalidPasswordError,
   InvalidUsernameError,
   MIN_PASSWORD_LENGTH,
-  type Member,
-  type AccountsClient,
+  type Account,
   type AccountsFailureCode,
+  type AccountsRoutesClient,
+  type Member,
   type RegistrationResult
 } from "@jolly-pixel/accounts";
 import type { Dialog } from "@jolly-pixel/ui";
@@ -40,12 +41,6 @@ const kRequestMessages: Partial<Record<AccountsFailureCode, string>> = {
 const kMasterPasswordCodes = new Set<AccountsFailureCode>([
   "master-password-required",
   "invalid-master-password"
-]);
-const kRequiredSignIn: ReadonlySet<SignInStatus> = new Set(["active"]);
-const kOptionalSignIn: ReadonlySet<SignInStatus> = new Set([
-  "active",
-  "pending",
-  "dismissed"
 ]);
 const kRequestSent = "Request sent. Sign in once an admin approves it.";
 const kJoinNotice = "You are signed in, but not a member of this project yet.";
@@ -69,11 +64,11 @@ const kModeLabels: Record<SignInMode, ModeLabels> = {
 
 export type SignInMode = "login" | "register" | "join";
 
-export type SignInOutcome = RegistrationResult | {
-  status: "dismissed";
-};
-
-type SignInStatus = SignInOutcome["status"];
+export type SignInOutcome<TAccount extends Account = Member> =
+  | RegistrationResult<TAccount>
+  | {
+    status: "dismissed";
+  };
 
 interface ModeLabels {
   heading: string;
@@ -82,7 +77,7 @@ interface ModeLabels {
 }
 
 @customElement("studio-sign-in")
-export class SignInDialog extends LitElement {
+export class SignInDialog<TAccount extends Account = Member> extends LitElement {
   static override styles = css`
     .sign-in-form {
       display: flex;
@@ -157,7 +152,7 @@ export class SignInDialog extends LitElement {
   declare _masterPasswordAsked: boolean;
 
   @state()
-  declare _accepts: ReadonlySet<SignInStatus>;
+  declare _optional: boolean;
 
   @query("jolly-dialog")
   declare _dialog: Dialog;
@@ -171,8 +166,8 @@ export class SignInDialog extends LitElement {
   @query("input[name=master-password]")
   declare _masterPassword: HTMLInputElement | null;
 
-  #accounts: AccountsClient | null = null;
-  #settle: ((outcome: SignInOutcome) => void) | null = null;
+  #accounts: AccountsRoutesClient<TAccount> | null = null;
+  #settle: ((outcome: SignInOutcome<TAccount>) => void) | null = null;
 
   constructor() {
     super();
@@ -181,17 +176,17 @@ export class SignInDialog extends LitElement {
     this._notice = null;
     this._pending = false;
     this._masterPasswordAsked = false;
-    this._accepts = kRequiredSignIn;
+    this._optional = false;
   }
 
   async open(
-    accounts: AccountsClient
-  ): Promise<Member> {
+    accounts: AccountsRoutesClient<TAccount>
+  ): Promise<TAccount> {
     const {
       promise,
       resolve
-    } = Promise.withResolvers<Member>();
-    await this.#show(accounts, kRequiredSignIn, (outcome) => {
+    } = Promise.withResolvers<TAccount>();
+    await this.#show(accounts, "login", false, (outcome) => {
       if (outcome.status === "active") {
         resolve(outcome.account);
       }
@@ -201,25 +196,27 @@ export class SignInDialog extends LitElement {
   }
 
   async ask(
-    accounts: AccountsClient
-  ): Promise<SignInOutcome> {
-    this._mode = "register";
+    accounts: AccountsRoutesClient<TAccount>,
+    mode: SignInMode
+  ): Promise<SignInOutcome<TAccount>> {
     const {
       promise,
       resolve
-    } = Promise.withResolvers<SignInOutcome>();
-    await this.#show(accounts, kOptionalSignIn, resolve);
+    } = Promise.withResolvers<SignInOutcome<TAccount>>();
+    await this.#show(accounts, mode, true, resolve);
 
     return promise;
   }
 
   async #show(
-    accounts: AccountsClient,
-    accepts: ReadonlySet<SignInStatus>,
-    settle: (outcome: SignInOutcome) => void
+    accounts: AccountsRoutesClient<TAccount>,
+    mode: SignInMode,
+    optional: boolean,
+    settle: (outcome: SignInOutcome<TAccount>) => void
   ): Promise<void> {
     this.#accounts = accounts;
-    this._accepts = accepts;
+    this._mode = mode;
+    this._optional = optional;
     this._notice = null;
     this._error = globalThis.crypto?.subtle === undefined ?
       "Signing in needs HTTPS or localhost." :
@@ -244,7 +241,7 @@ export class SignInDialog extends LitElement {
     return html`
       <jolly-dialog
         heading=${labels.heading}
-        .dismissible=${this._accepts.has("dismissed") && !this._pending}
+        .dismissible=${this._optional && !this._pending}
         @jolly-close=${this.#onClose}
       >
         <form
@@ -423,7 +420,7 @@ export class SignInDialog extends LitElement {
   }
 
   async #login(
-    accounts: AccountsClient,
+    accounts: AccountsRoutesClient<TAccount>,
     username: string,
     password: string
   ): Promise<void> {
@@ -434,13 +431,13 @@ export class SignInDialog extends LitElement {
   }
 
   async #join(
-    accounts: AccountsClient
+    accounts: AccountsRoutesClient<TAccount>
   ): Promise<void> {
     this.#offer(await accounts.join());
   }
 
   async #register(
-    accounts: AccountsClient,
+    accounts: AccountsRoutesClient<TAccount>,
     username: string,
     password: string
   ): Promise<void> {
@@ -451,9 +448,9 @@ export class SignInDialog extends LitElement {
   }
 
   #offer(
-    outcome: SignInOutcome
+    outcome: SignInOutcome<TAccount>
   ): void {
-    if (this._accepts.has(outcome.status)) {
+    if (outcome.status === "active" || this._optional) {
       this.#finish(outcome);
 
       return;
@@ -471,7 +468,7 @@ export class SignInDialog extends LitElement {
   };
 
   #finish(
-    outcome: SignInOutcome
+    outcome: SignInOutcome<TAccount>
   ): void {
     const settle = this.#settle;
     this.#settle = null;
@@ -489,7 +486,7 @@ function isOutsiderError(
 }
 
 async function isOutsider(
-  accounts: AccountsClient
+  accounts: AccountsRoutesClient<Account>
 ): Promise<boolean> {
   try {
     await accounts.me();

@@ -4,7 +4,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Third-party Dependencies
-import type { JoinMode } from "@jolly-pixel/accounts";
+import {
+  ACCOUNTS_URL_PATH,
+  AccountsRoutesClient,
+  accountSchema,
+  type Account,
+  type JoinMode
+} from "@jolly-pixel/accounts";
 import {
   PROJECT_FILE_PATH,
   type AssetSeedMap
@@ -20,6 +26,7 @@ import {
   type ProjectSummary
 } from "#src/projects/api.ts";
 import {
+  browser,
   createDist,
   voxelMapProject,
   type Browser
@@ -36,6 +43,10 @@ import {
 
 // CONSTANTS
 export const FOLDER_PASSWORD = "p".repeat(43);
+
+export interface ServerBrowser extends Pick<Browser, "fetch"> {
+  client: AccountsRoutesClient<Account>;
+}
 
 export interface FolderOptions {
   ids?: Record<string, string>;
@@ -132,8 +143,23 @@ export class FolderServers {
   }
 }
 
+export function serverBrowser(
+  serverUrl: string | URL
+): ServerBrowser {
+  const url = new URL(`.${ACCOUNTS_URL_PATH}`, serverUrl);
+  const { fetch } = browser(url);
+
+  return {
+    client: new AccountsRoutesClient({
+      url,
+      fetch
+    }, accountSchema),
+    fetch
+  };
+}
+
 export function postJson(
-  account: Browser,
+  account: Pick<Browser, "fetch">,
   url: URL,
   body: unknown
 ): Promise<Response> {
@@ -147,7 +173,7 @@ export function postJson(
 }
 
 export async function listProjects(
-  account: Browser,
+  account: Pick<Browser, "fetch">,
   url: URL
 ): Promise<ProjectSummary[]> {
   const response = await account.fetch(url);

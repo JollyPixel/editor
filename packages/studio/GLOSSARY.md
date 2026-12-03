@@ -55,7 +55,9 @@ The `<studio-projects>` page at `/projects/` of a server hosting several
 projects. It shows the signed-in account's projects, and to everyone the
 listed projects: those whose admins turned on Listed under New accounts.
 Joining a listed project is how a newcomer creates an account; the project's
-join mode decides whether it opens at once or waits for an admin.
+join mode decides whether it opens at once or waits for an admin. While the
+server has no owner, the page offers only to create the owner account, with
+the master password when the server has one.
 
 ### Header actions
 

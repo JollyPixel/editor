@@ -58,7 +58,11 @@ The `Account` that owns the server, or `null` while the database has no account.
 
 ### `createOwner(body)`
 
-Creates the server owner from a `CredentialsBody`, such as one [`newCredentialsBody`](./Client.md#newcredentialsbodyusername-password) builds, for a host that sets up its own server instead of letting the first registration claim it. It skips the master password and the throttle, and the account belongs to no realm. Resolves to the new `Account`, or throws `AccountChangeRefusedError` when the server already has an owner.
+Creates the server owner from a `CredentialsBody`, such as one [`newCredentialsBody`](./Client.md#newcredentialsbodyusername-password) builds, for a host that sets up its own server instead of letting the first registration claim it. It skips the master password and the throttle, and the account belongs to no realm. Resolves to the new `Account`, or throws `ServerClaimedError` (`server-claimed`) when the server already has an owner.
+
+### `claim(body, requester)`
+
+Registers the server owner outside any project, for a server that has no project to register through. `body` is a `RegistrationBody` and `requester` is as in [`login`](#loginbody-requester). The registration throttle and the master password apply as in [`AccountsRealm.register`](#registerbody-requester), and the account belongs to no realm. Resolves to `{ account, cookie }` with the new `Account` and its session, or throws `ServerClaimedError` (`server-claimed`) once the server has an owner.
 
 ### `openSession(accountId, secure)`
 
@@ -103,6 +107,10 @@ Replaces the overrides of one scope. An empty object removes the scope.
 ### `cookie`
 
 The `SessionCookie` the sessions live in.
+
+### `claimed`
+
+`true` once the server has an owner, which is once the database has an account.
 
 ## `AccountsRealm`
 
@@ -396,7 +404,7 @@ Whether the request has an `Origin` that does not match its `Host`. A request wi
 
 ## HTTP routes
 
-The routes `AccountsClient` calls. The package does not serve them: the host mounts each entry of `ACCOUNTS_ROUTES` under `ACCOUNTS_URL_PATH`, checks JSON bodies against `credentialsBodySchema` or `registrationBodySchema`, and calls the `AccountsRealm` method of the same purpose for the project the request reaches, or the `Accounts` one for `logout` and the avatar routes. The studio serves them with Fastify.
+The routes `AccountsClient` calls. The package does not serve them: the host mounts each entry of `ACCOUNTS_ROUTES` under `ACCOUNTS_URL_PATH`, checks JSON bodies against `credentialsBodySchema` or `registrationBodySchema`, and calls the `AccountsRealm` method of the same purpose for the project the request reaches, or the `Accounts` one for `logout` and the avatar routes. A `register` route outside any project calls [`Accounts.claim`](#claimbody-requester), and `login` and `me` there answer the `Account` without a role: [`AccountsRoutesClient`](./Client.md#accountsroutesclient) with `accountSchema` calls them. The studio serves them with Fastify.
 
 Errors answer `{ code, message }`, where `code` is an `AccountsFailureCode`. Besides the codes of each route, a host answers 400 `invalid-request` for a body of the wrong shape or one with a `__proto__` or `constructor.prototype` key, 413 `payload-too-large` for a body over its limit, and 403 `cross-origin` for a request [`isCrossOrigin`](#iscrossoriginheaders) reports. `AVATAR_VERSION_PARAM` names the `?v=` parameter of avatar URLs.
 

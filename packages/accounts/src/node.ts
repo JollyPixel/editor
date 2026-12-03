@@ -23,6 +23,7 @@ export * from "./session/SessionCookie.ts";
 export * from "./session/origin.ts";
 export * from "./registration/errors/MasterPasswordRequiredError.ts";
 export * from "./registration/errors/InvalidMasterPasswordError.ts";
+export * from "./registration/errors/ServerClaimedError.ts";
 export * from "./registration/errors/AccountPendingError.ts";
 export * from "./registration/errors/AccessRequestsFullError.ts";
 export * from "./realm/errors/InvitationRequiredError.ts";

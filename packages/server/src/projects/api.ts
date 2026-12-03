@@ -49,6 +49,7 @@ export const projectMembershipSchema = z.discriminatedUnion("status", [
 
 export const projectAccessSummarySchema = z.object({
   join: z.enum(JOIN_MODES),
+  listed: z.boolean(),
   description: z.string()
 });
 
@@ -61,6 +62,7 @@ export const projectSummarySchema = z.object({
 
 export const projectsReplySchema = z.object({
   account: accountSchema.nullable(),
+  claimed: z.boolean(),
   projects: z.array(projectSummarySchema)
 });
 

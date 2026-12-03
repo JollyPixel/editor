@@ -29,17 +29,16 @@ const kForest = `/p/${SEEDED_PROJECTS.forest}`;
 
 test.describe.configure({ mode: "serial" });
 
-test("the first account owns the server and sees every project, marked when it cannot open", async({
-  page,
-  studio
+test("the first account claims the server, then sees every project, marked when it cannot open", async({
+  page
 }) => {
-  await studio.goto(`${kCastle}/`);
-  await studio.signIn.register(kOwner);
-  await expect(studio.account.root).toContainText(kOwner);
   const projects = new ProjectsPage(page);
-
   await projects.goto();
 
+  await projects.claim(kOwner);
+
+  await expect(projects.header).toContainText(kOwner);
+  await expect(projects.header).toContainText("Server owner");
   await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("Admin");
   await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Admin");
   await expect(projects.row(SEEDED_PROJECTS.copy))

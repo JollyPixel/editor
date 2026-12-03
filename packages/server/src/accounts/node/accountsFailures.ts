@@ -15,6 +15,7 @@ const kErrorStatuses: Record<AccountsErrorCode, number> = {
   "username-taken": 409,
   "master-password-required": 403,
   "invalid-master-password": 403,
+  "server-claimed": 409,
   "account-pending": 403,
   "access-requests-full": 429,
   "invitation-required": 403,

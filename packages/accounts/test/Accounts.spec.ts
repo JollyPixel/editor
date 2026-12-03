@@ -16,11 +16,14 @@ import {
 } from "./helpers/accounts.ts";
 import {
   AccountChangeRefusedError,
+  MasterPasswordRequiredError,
+  ServerClaimedError,
   type Accounts,
   type Requester
 } from "#src/node.ts";
 
 // CONSTANTS
+const kSecret = "open sesame";
 const kRequester: Requester = {
   address: ADDRESS,
   secure: false,
@@ -123,10 +126,51 @@ describe("Accounts.createOwner", () => {
 
       await assert.rejects(
         accounts.createOwner({ username: "Bob", password: PASSWORD.value }),
-        AccountChangeRefusedError
+        ServerClaimedError
       );
       assert.equal(accounts.owner()?.username, "Alice");
     }
+  });
+});
+
+describe("Accounts.claim", () => {
+  test("makes the first account give the master password, then signs the owner in", async() => {
+    using accounts = createAccounts(undefined, { masterPassword: kSecret });
+
+    await assert.rejects(
+      accounts.claim({ username: "Mallory", password: PASSWORD.value }, kRequester),
+      MasterPasswordRequiredError
+    );
+    const { account, cookie } = await accounts.claim(
+      {
+        username: "Alice",
+        password: PASSWORD.value,
+        masterPassword: kSecret
+      },
+      kRequester
+    );
+
+    assert.deepEqual([account.username, account.owner], ["Alice", true]);
+    assert.deepEqual(accounts.owner(), account);
+    assert.deepEqual(accounts.signedIn({ cookie: cookie.split(";")[0] }), account);
+  });
+
+  test("refuses once the server has an owner, even with the master password", async() => {
+    using accounts = createAccounts(undefined, { masterPassword: kSecret });
+    await accounts.createOwner({ username: "Alice", password: PASSWORD.value });
+
+    await assert.rejects(
+      accounts.claim(
+        {
+          username: "Bob",
+          password: PASSWORD.value,
+          masterPassword: kSecret
+        },
+        kRequester
+      ),
+      ServerClaimedError
+    );
+    assert.equal(accounts.owner()?.username, "Alice");
   });
 });
 

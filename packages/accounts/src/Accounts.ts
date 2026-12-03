@@ -12,7 +12,10 @@ import {
 import type { AccountsThrottleOptions } from "./auth/AccountsThrottle.ts";
 import { parseCredentials } from "./auth/parseCredentials.ts";
 import type { StoredAvatar } from "./avatar/AvatarImage.ts";
-import type { CredentialsBody } from "./http/routes.schema.ts";
+import type {
+  CredentialsBody,
+  RegistrationBody
+} from "./http/routes.schema.ts";
 import { MemberDirectory } from "./realm/MemberDirectory.ts";
 import { AccountsDatabase } from "./store/AccountsDatabase.ts";
 import type { PreferenceOverrides } from "./store/PreferenceRepository.ts";
@@ -114,6 +117,10 @@ export class Accounts implements Disposable {
     this.cookie = this.#sessions.cookie;
   }
 
+  get claimed(): boolean {
+    return this.#directory.claimed;
+  }
+
   realm(
     id: string,
     options: AccountsRealmOptions
@@ -165,6 +172,22 @@ export class Accounts implements Disposable {
     const owner = await this.#directory.createOwner(parseCredentials(body));
 
     return this.#directory.toAccount(owner);
+  }
+
+  async claim(
+    body: RegistrationBody,
+    requester: Requester
+  ): Promise<SignIn> {
+    const owner = await this.#directory.claim(
+      parseCredentials(body),
+      body.masterPassword,
+      requester.address
+    );
+
+    return {
+      account: this.#directory.toAccount(owner),
+      cookie: this.#sessions.open(owner.id, requester.secure)
+    };
   }
 
   openSession(

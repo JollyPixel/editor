@@ -12,16 +12,14 @@ import {
 } from "lit/decorators.js";
 import type {
   Account,
+  AccountsRoutesClient,
   JoinMode
 } from "@jolly-pixel/accounts";
 import type {
   ProjectSummary,
   ProjectsReply
 } from "@jolly-pixel/server";
-import type {
-  ContextMenuEntry,
-  Dialog
-} from "@jolly-pixel/ui";
+import type { ContextMenuEntry } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/avatar";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/context-menu";
@@ -32,10 +30,11 @@ import { errorMessage } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import { roleLabel } from "../../accounts/roleLabel.ts";
 import "../../shell/account/SignInDialog.ts";
-import {
-  projectOpens,
-  projectPage
-} from "../projectPage.ts";
+import type {
+  SignInDialog,
+  SignInMode
+} from "../../shell/account/SignInDialog.ts";
+import { projectOpens } from "../projectOpens.ts";
 import { ProjectsClient } from "../ProjectsClient.ts";
 import {
   projectTile,
@@ -93,14 +92,8 @@ export class ProjectsPage extends LitElement {
   @state()
   declare _error: string | null;
 
-  @state()
-  declare _signInError: string | null;
-
-  @query("jolly-dialog.server-sign-in")
-  declare _signIn: Dialog;
-
   @query("studio-sign-in")
-  declare _projectSignIn: HTMLElementTagNameMap["studio-sign-in"];
+  declare _signIn: SignInDialog<Account>;
 
   @query("studio-project-name")
   declare _projectName: HTMLElementTagNameMap["studio-project-name"];
@@ -118,7 +111,6 @@ export class ProjectsPage extends LitElement {
     super();
     this._reply = undefined;
     this._error = null;
-    this._signInError = null;
   }
 
   override connectedCallback(): void {
@@ -127,15 +119,8 @@ export class ProjectsPage extends LitElement {
   }
 
   override render(): TemplateResult {
-    const reply = this._reply;
-
     return html`
-      <main>
-        ${reply === undefined ? nothing : this.#header(reply.account)}
-        ${this.#alert()}
-        ${this.#content()}
-      </main>
-      ${this.#signInDialog()}
+      <main>${this.#page()}</main>
       <studio-sign-in></studio-sign-in>
       <studio-project-name></studio-project-name>
       <studio-import-project></studio-import-project>
@@ -148,13 +133,37 @@ export class ProjectsPage extends LitElement {
     `;
   }
 
-  #content(): TemplateResult | typeof nothing {
-    if (this._reply === undefined) {
-      return nothing;
+  #page(): TemplateResult | typeof nothing {
+    const reply = this._reply;
+    if (reply === undefined) {
+      return this.#alert();
     }
-    const { account, projects } = this._reply;
+    if (!reply.claimed) {
+      return html`
+        ${visitorHeader("Create the owner account to set up this server")}
+        ${this.#alert()}
+        <div class="board">
+          ${emptyState(
+            "settings",
+            "This server has no owner yet",
+            "Its owner creates, imports and deletes its projects.",
+            html`
+              <jolly-button
+                variant="accent"
+                @click=${() => void this.#signIn("register")}
+              >Create the owner account</jolly-button>
+            `
+          )}
+        </div>
+      `;
+    }
+    const { account, projects } = reply;
 
-    return html`<div class="board">${this.#board(account, projects)}</div>`;
+    return html`
+      ${this.#header(account)}
+      ${this.#alert()}
+      <div class="board">${this.#board(account, projects)}</div>
+    `;
   }
 
   #alert(): TemplateResult | typeof nothing {
@@ -172,20 +181,15 @@ export class ProjectsPage extends LitElement {
     account: Account | null
   ): TemplateResult {
     if (account === null) {
-      return html`
-        <header>
-          <div class="who">
-            <span class="username">Projects</span>
-            <span class="standing">
-              Sign in, or join a project to create your account
-            </span>
-          </div>
+      return visitorHeader(
+        "Sign in, or join a project to create your account",
+        html`
           <jolly-button
             variant="accent"
-            @click=${this.#openSignIn}
+            @click=${() => void this.#signIn("login")}
           >Sign in</jolly-button>
-        </header>
-      `;
+        `
+      );
     }
 
     return html`
@@ -298,7 +302,7 @@ export class ProjectsPage extends LitElement {
       return projectOpens(project) ? html`
         <jolly-button
           variant="accent"
-          @click=${() => location.assign(projectUrl(project.slug))}
+          @click=${() => location.assign(this.#client.projectPage(project.slug))}
         >Open</jolly-button>
       ` : nothing;
     }
@@ -311,36 +315,6 @@ export class ProjectsPage extends LitElement {
         variant="accent"
         @click=${() => void this.#join(project)}
       >${action}</jolly-button>
-    `;
-  }
-
-  #signInDialog(): TemplateResult {
-    return html`
-      <jolly-dialog class="server-sign-in" heading="Sign in">
-        <form
-          class="sign-in"
-          aria-label="Sign in"
-          @submit=${this.#onSignIn}
-        >
-          <label>
-            <span>Username</span>
-            <input name="username" autocomplete="username" required>
-          </label>
-          <label>
-            <span>Password</span>
-            <input
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-            >
-          </label>
-          ${this._signInError === null ? nothing : html`
-            <p class="sign-in-error" role="alert">${this._signInError}</p>
-          `}
-          <jolly-button variant="accent" type="submit">Sign in</jolly-button>
-        </form>
-      </jolly-dialog>
     `;
   }
 
@@ -358,7 +332,7 @@ export class ProjectsPage extends LitElement {
       taken: this.#taken(),
       submit: async(slug) => {
         await this.#client.create(slug);
-        location.assign(projectUrl(slug));
+        location.assign(this.#client.projectPage(slug));
       }
     });
   };
@@ -368,7 +342,7 @@ export class ProjectsPage extends LitElement {
       taken: this.#taken(),
       import: async(slug, archive) => {
         await this.#client.import(slug, archive);
-        location.assign(projectUrl(slug));
+        location.assign(this.#client.projectPage(slug));
       }
     });
   };
@@ -438,45 +412,26 @@ export class ProjectsPage extends LitElement {
     });
   }
 
-  readonly #openSignIn = async(): Promise<void> => {
-    this._signInError = null;
-    await this._signIn.showModal();
-    this._signIn.querySelector("input")?.focus();
-  };
-
-  readonly #onSignIn = async(
-    event: SubmitEvent
-  ): Promise<void> => {
-    event.preventDefault();
-    const form = event.target instanceof HTMLFormElement ?
-      new FormData(event.target) :
-      new FormData();
-    this._signInError = null;
-    try {
-      await this.#client.signIn(
-        String(form.get("username") ?? ""),
-        String(form.get("password") ?? "")
-      );
+  async #signIn(
+    mode: SignInMode
+  ): Promise<void> {
+    const outcome = await this._signIn.ask(this.#client.accounts, mode);
+    if (outcome.status !== "dismissed") {
+      await this.#refresh();
     }
-    catch (error) {
-      this._signInError = errorMessage(error);
-
-      return;
-    }
-    this._signIn.close();
-    await this.#refresh();
-  };
+  }
 
   async #join(
     project: ProjectSummary
   ): Promise<void> {
     await this.#attempt(async() => {
-      const accounts = this.#client.projectAccounts(project.slug);
+      const accounts: AccountsRoutesClient<Account> =
+        this.#client.projectAccounts(project.slug);
       const outcome = this._reply?.account === null ?
-        await this._projectSignIn.ask(accounts) :
+        await this._signIn.ask(accounts, "register") :
         await accounts.join();
       if (outcome.status === "active") {
-        location.assign(projectUrl(project.slug));
+        location.assign(this.#client.projectPage(project.slug));
 
         return;
       }
@@ -486,7 +441,7 @@ export class ProjectsPage extends LitElement {
 
   readonly #signOut = async(): Promise<void> => {
     await this.#attempt(async() => {
-      await this.#client.signOut();
+      await this.#client.accounts.logout();
       this._reply = await this.#client.list();
     });
   };
@@ -536,6 +491,21 @@ function detail(
   return html`<span class="detail">${text}</span>`;
 }
 
+function visitorHeader(
+  standing: string,
+  action: TemplateResult | typeof nothing = nothing
+): TemplateResult {
+  return html`
+    <header>
+      <div class="who">
+        <span class="username">Projects</span>
+        <span class="standing">${standing}</span>
+      </div>
+      ${action}
+    </header>
+  `;
+}
+
 function group(
   heading: string,
   rows: readonly TemplateResult[],
@@ -568,12 +538,6 @@ function emptyState(
       `}
     </div>
   `;
-}
-
-function projectUrl(
-  slug: string
-): string {
-  return projectPage(document.baseURI, slug).href;
 }
 
 declare global {

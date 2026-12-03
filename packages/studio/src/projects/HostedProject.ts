@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   PROJECT_PAGES_PREFIX,
-  PROJECTS_PAGE_DIR,
   type ProjectSummary
 } from "@jolly-pixel/server";
 
@@ -21,26 +20,25 @@ export class HostedProject {
 
     return match === null ?
       null :
-      new HostedProject(match[1], new URL("../../", page), fetch);
+      new HostedProject(
+        match[1],
+        ProjectsClient.at(new URL("../../", page), fetch)
+      );
   }
 
   readonly slug: string;
-  readonly projectsPage: URL;
-
-  #server: ProjectsClient;
+  readonly server: ProjectsClient;
 
   constructor(
     slug: string,
-    serverRoot: URL,
-    fetch?: typeof globalThis.fetch
+    server: ProjectsClient
   ) {
     this.slug = slug;
-    this.projectsPage = new URL(`${PROJECTS_PAGE_DIR}/`, serverRoot);
-    this.#server = ProjectsClient.at(serverRoot, fetch);
+    this.server = server;
   }
 
   async others(): Promise<ProjectSummary[]> {
-    const { projects } = await this.#server.list();
+    const { projects } = await this.server.list();
 
     return projects.filter(
       (project) => project.slug !== this.slug && project.membership !== null

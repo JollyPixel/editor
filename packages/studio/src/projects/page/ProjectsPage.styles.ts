@@ -260,36 +260,4 @@ export const projectsPageStyles = css`
     gap: var(--projects-gutter);
     margin-top: var(--jolly-space-1);
   }
-
-  .sign-in {
-    display: flex;
-    flex-direction: column;
-    gap: var(--jolly-space-3);
-    min-width: 280px;
-  }
-
-  .sign-in-error {
-    margin: 0;
-    color: var(--jolly-danger);
-  }
-
-  .sign-in label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--jolly-space-1);
-  }
-
-  .sign-in input {
-    padding: var(--jolly-space-2);
-    border: 1px solid var(--jolly-border);
-    border-radius: var(--jolly-radius-sm);
-    background: var(--jolly-control-bg);
-    color: var(--jolly-text);
-    font: inherit;
-  }
-
-  .sign-in input:focus-visible {
-    outline: 2px solid var(--jolly-focus-ring);
-    outline-offset: 1px;
-  }
 `;
