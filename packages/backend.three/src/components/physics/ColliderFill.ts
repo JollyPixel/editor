@@ -1,10 +1,10 @@
 // Import Third-party Dependencies
-import * as THREE from "three";
 import type { ColliderShape } from "@jolly-pixel/physics";
 import {
   scaleCollider,
   type SceneColliderSettings
 } from "@jolly-pixel/physics/ecs";
+import * as THREE from "three/webgpu";
 
 // CONSTANTS
 const kColor = "#4ade80";

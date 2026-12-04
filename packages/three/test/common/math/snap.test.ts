@@ -27,6 +27,13 @@ describe("snapValue", () => {
     assert.equal(snapValue(3.4, 0), 3.4);
     assert.equal(snapValue(3.4, -1), 3.4);
     assert.equal(snapValue(3.4, Number.NaN), 3.4);
+    assert.equal(snapValue(3.4, 0, 0.5), 3.4);
+  });
+
+  test("rounds to the grid shifted by the offset", () => {
+    assert.equal(snapValue(3.2, 1, 0.5), 3.5);
+    assert.equal(snapValue(-0.2, 1, 0.5), -0.5);
+    assert.equal(snapValue(4.4, 2, 1), 5);
   });
 });
 

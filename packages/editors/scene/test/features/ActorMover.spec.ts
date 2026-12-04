@@ -11,7 +11,7 @@ import {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { ActorMover } from "../../src/features/viewport/move/ActorMover.ts";
+import { ActorMover } from "../../src/features/viewport/ActorMover.ts";
 import { SelectionStore } from "../../src/state/SelectionStore.ts";
 import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
 
@@ -204,17 +204,6 @@ describe("ActorMover", () => {
     assert.deepEqual([stage.selection.ids, stage.selection.focused], [["crate"], null]);
   });
 
-  test("lifts the actor on the vertical plane facing the camera", () => {
-    const stage = createStage([kCrate]);
-
-    stage.mover.begin(stage.aimAt(0, 2, 0), "vertical");
-    stage.mover.move(stage.aimAt(0.3, 5, 0), kFree);
-
-    assert.deepEqual(stage.edits.at(-1), {
-      position: { x: 0, y: 4, z: 0 }
-    });
-  });
-
   test("rests the actor on the surface under the pointer, seen through itself", () => {
     const stage = createStage([kCrate, kFloor, kTable]);
 
@@ -236,22 +225,14 @@ describe("ActorMover", () => {
     });
   });
 
-  test("slides on from the rest position once the surface is let go", () => {
-    const stage = createStage([kCrate, kFloor, kTable]);
+  test("sends no edit while the pointer moves without moving the actor", () => {
+    const stage = createStage([kCrate]);
 
     stage.mover.begin(stage.aimAt(0, 2, 0), "ground");
-    stage.mover.move(stage.aimAt(5, 2, 0), {
-      rest: true,
-      free: true
-    });
-    const rested = stage.edits.length;
-    stage.mover.move(stage.aimAt(5, 2, 0), kFree);
-    assert.equal(stage.edits.length, rested);
+    stage.mover.move(stage.aimAt(2, 2, 0), kFree);
+    stage.mover.move(stage.aimAt(2, 2, 0), kFree);
 
-    stage.mover.move(stage.aimAt(6, 2, 0), kFree);
-    const { position } = stage.edits.at(-1)!;
-    assert.equal(position!.y, 3);
-    assert.ok(position!.x > 5);
+    assert.equal(stage.edits.length, 1);
   });
 
   test("discards the preview and frees the camera on cancel", () => {

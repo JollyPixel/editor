@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
+import { snapValue } from "@jolly-pixel/three";
 
 // CONSTANTS
 const kInverse = new THREE.Quaternion();
@@ -15,10 +16,11 @@ export function gridAnchor(
   step: number | null,
   target: GridAnchor
 ): GridAnchor {
+  const snap = step ?? 0;
   target.position.set(
-    snap(position.x, step),
-    snap(position.y, step),
-    snap(position.z, step)
+    snapValue(position.x, snap),
+    snapValue(position.y, snap),
+    snapValue(position.z, snap)
   );
   target.origin
     .copy(position)
@@ -26,11 +28,4 @@ export function gridAnchor(
     .applyQuaternion(kInverse.copy(quaternion).invert());
 
   return target;
-}
-
-function snap(
-  value: number,
-  step: number | null
-): number {
-  return step === null ? value : Math.round(value / step) * step;
 }

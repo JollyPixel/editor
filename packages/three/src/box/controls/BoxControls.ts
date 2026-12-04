@@ -12,6 +12,7 @@ import {
   PointerDrag,
   type PointerDragRelease
 } from "../../common/interaction/PointerDrag.ts";
+import { enterBox } from "../../common/math/ray.ts";
 import type { SnapStep } from "../../common/math/snap.ts";
 import type { BoxVolume } from "../BoxVolume.ts";
 import type { BoxFace } from "../faceCenter.ts";
@@ -377,8 +378,7 @@ export class BoxControls<
   ): boolean {
     box.toBox3(kBounds);
 
-    return !kBounds.containsPoint(ray.origin) &&
-      ray.intersectBox(kBounds, hit) !== null;
+    return enterBox(ray, kBounds, hit) !== null;
   }
 
   #beginHandle(

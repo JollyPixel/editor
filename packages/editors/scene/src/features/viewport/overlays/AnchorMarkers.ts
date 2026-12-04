@@ -2,9 +2,13 @@
 import * as THREE from "three";
 import {
   ActorComponent,
-  type Actor,
-  type Systems
+  Systems,
+  type Actor
 } from "@jolly-pixel/ecs";
+import {
+  AnchorGizmo,
+  pickPoint
+} from "@jolly-pixel/three";
 
 // Import Internal Dependencies
 import type { SceneBinding } from "../../../scene/SceneBinding.ts";
@@ -14,13 +18,16 @@ import {
   type ActorAnchor
 } from "../../../state/AnchorPicks.ts";
 import type { SelectionStore } from "../../../state/SelectionStore.ts";
-import { AnchorMarker } from "./markers/AnchorMarker.ts";
 
 // CONSTANTS
-const kMarkerColor = "#6bc4f5";
-const kHangingColor = "#f5c46b";
 const kPickRadius = 0.25;
+const kUnitScale = {
+  x: 1,
+  y: 1,
+  z: 1
+};
 const kOwnerWorld = new THREE.Matrix4();
+const kAnchorLocal = new THREE.Matrix4();
 
 export interface AnchorMarkersOptions {
   live: Pick<
@@ -37,7 +44,7 @@ interface ShownAnchor {
 }
 
 interface DrawnAnchor extends ShownAnchor {
-  marker: AnchorMarker;
+  gizmo: AnchorGizmo;
 }
 
 export class AnchorMarkers extends ActorComponent {
@@ -48,12 +55,14 @@ export class AnchorMarkers extends ActorComponent {
   #sync = (): void => {
     this.#clear();
     for (const shown of this.#wanted()) {
+      const gizmo = new AnchorGizmo();
+      gizmo.selected = shown.hanging;
       const drawn = {
         ...shown,
-        marker: new AnchorMarker(shown.hanging ? kHangingColor : kMarkerColor)
+        gizmo
       };
       this.#drawn.push(drawn);
-      this.#scene.add(drawn.marker.root);
+      this.#scene.add(gizmo);
       this.#place(drawn);
     }
     this.actor.world.invalidate();
@@ -94,36 +103,33 @@ export class AnchorMarkers extends ActorComponent {
   pick(
     ray: THREE.Ray
   ): ActorAnchor | null {
-    let closest: ActorAnchor | null = null;
-    let closestDistance = Infinity;
-    for (const { picked, marker } of this.#drawn) {
-      const { position } = marker.root;
-      if (
-        !marker.root.visible ||
-        ray.distanceSqToPoint(position) > kPickRadius ** 2
-      ) {
-        continue;
-      }
+    const shown = this.#drawn.filter(({ gizmo }) => gizmo.visible);
+    const index = pickPoint(
+      ray,
+      shown.map(({ gizmo }) => gizmo.position),
+      kPickRadius
+    );
 
-      const distance = ray.origin.distanceTo(position);
-      if (distance < closestDistance) {
-        closest = picked;
-        closestDistance = distance;
-      }
-    }
-
-    return closest;
+    return index === null ? null : shown[index].picked;
   }
 
   #place(
     drawn: DrawnAnchor
   ): void {
     const owner = this.#options.live.actor(drawn.picked.ownerId);
-    drawn.marker.root.visible = owner?.transform.visibleInHierarchy ?? false;
+    drawn.gizmo.visible = owner?.transform.visibleInHierarchy ?? false;
     if (owner !== null) {
-      drawn.marker.place(
-        kOwnerWorld.fromArray(owner.transform.global.matrix),
-        drawn.anchor.pose
+      Systems.composeSceneTransform(
+        {
+          ...drawn.anchor.pose,
+          scale: kUnitScale
+        },
+        kAnchorLocal.elements
+      );
+      drawn.gizmo.update(
+        kOwnerWorld
+          .fromArray(owner.transform.global.matrix)
+          .multiply(kAnchorLocal)
       );
     }
   }
@@ -167,9 +173,9 @@ export class AnchorMarkers extends ActorComponent {
   }
 
   #clear(): void {
-    for (const { marker } of this.#drawn) {
-      this.#scene.remove(marker.root);
-      marker.dispose();
+    for (const { gizmo } of this.#drawn) {
+      this.#scene.remove(gizmo);
+      gizmo.dispose();
     }
     this.#drawn = [];
   }

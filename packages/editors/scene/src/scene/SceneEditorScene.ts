@@ -48,8 +48,8 @@ import type {
   SceneEditing
 } from "../editing/SceneEditing.ts";
 import { createSceneHistory } from "../features/history/sceneHistory.ts";
-import { ActorMover } from "../features/viewport/move/ActorMover.ts";
-import { ColliderHandles } from "../features/viewport/physics/ColliderHandles.ts";
+import { ActorMover } from "../features/viewport/ActorMover.ts";
+import { ColliderHandles } from "../features/viewport/ColliderHandles.ts";
 import { AnchorMarkers } from "../features/viewport/overlays/AnchorMarkers.ts";
 import { followGridPreferences } from "../features/viewport/followGridPreferences.ts";
 import { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";

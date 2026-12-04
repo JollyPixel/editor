@@ -1,11 +1,11 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
 import { isVisibleInHierarchy } from "@jolly-pixel/backend.three";
+import { intersectGround } from "@jolly-pixel/three";
 
 // CONSTANTS
 const kPivotMaxDistance = 100;
 const kPivotFallbackDistance = 10;
-const kGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 export interface ActorResolver {
   findActorId(object: THREE.Object3D): string | null;
@@ -70,10 +70,7 @@ export function pivotPoint(
   }
 
   const { ray } = aimed;
-  const ground = ray.intersectPlane(kGroundPlane, new THREE.Vector3());
-  if (ground !== null && ground.distanceTo(ray.origin) <= kPivotMaxDistance) {
-    return ground;
-  }
 
-  return ray.at(kPivotFallbackDistance, new THREE.Vector3());
+  return intersectGround(ray, { maxDistance: kPivotMaxDistance })?.point ??
+    ray.at(kPivotFallbackDistance, new THREE.Vector3());
 }

@@ -1,6 +1,6 @@
 # Scene gizmos
 
-Markers an editor draws for objects that render nothing on their own: `CameraGizmo` for a camera, `LightGizmo` for a light and `AudioGizmo` for a sound source. Each one shows a flat icon that keeps the same size on screen whatever the distance, and is drawn over the scene. Add them to the scene root and call `update()` every frame. For other objects, such as a rigid body or a script, place a `GizmoIcon` yourself.
+Markers an editor draws for objects that render nothing on their own: `CameraGizmo` for a camera, `LightGizmo` for a light and `AudioGizmo` for a sound source. Each one shows a flat icon that keeps the same size on screen whatever the distance, and is drawn over the scene. Add them to the scene root and call `update()` every frame. For other objects, such as a rigid body or a script, place a `GizmoIcon` yourself. `AnchorGizmo` marks a point other objects can attach to.
 
 ```ts
 import { CameraGizmo, LightGizmo } from "@jolly-pixel/three";
@@ -93,6 +93,27 @@ Moves to `position` and draws a speaker icon tinted with `color`.
 ### selected: boolean
 
 Tints the icon with `selectedColor`.
+
+### dispose(): void
+
+## AnchorGizmo
+
+A wireframe octahedron with the red, green and blue axes of the point, drawn over the scene. It has no icon.
+
+```ts
+interface AnchorGizmoOptions {
+  color?: THREE.ColorRepresentation; // "#6bc4f5"
+  selectedColor?: THREE.ColorRepresentation; // "#f5c46b"
+}
+```
+
+### update(matrixWorld): void
+
+Takes the position and rotation of `matrixWorld` and ignores its scale.
+
+### selected: boolean
+
+Draws the octahedron in `selectedColor` instead of `color`.
 
 ### dispose(): void
 

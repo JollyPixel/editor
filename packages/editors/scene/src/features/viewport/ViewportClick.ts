@@ -16,7 +16,7 @@ import type {
   AnchorPicks
 } from "../../state/AnchorPicks.ts";
 import type { SelectionStore } from "../../state/SelectionStore.ts";
-import type { ActorMover } from "./move/ActorMover.ts";
+import type { ActorMover } from "./ActorMover.ts";
 import {
   castActor,
   pivotPoint,

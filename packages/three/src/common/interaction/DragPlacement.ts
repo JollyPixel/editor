@@ -2,14 +2,19 @@
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import type { GizmoSnap } from "../transform/gizmoSnap.ts";
+import type { Axis } from "../math/axes.ts";
+import {
+  resolveSnapStep,
+  snapValue
+} from "../math/snap.ts";
+import type { TransformSnapOptions } from "../../transform-controls/types.ts";
 
 // CONSTANTS
 const kUp = new THREE.Vector3(0, 1, 0);
 const kHit = new THREE.Vector3();
 
-export type DragPlane = "ground" | "vertical";
-export type DragSnap = Pick<GizmoSnap, "translate" | "grid">;
+export type DragPlacementPlane = "ground" | "vertical";
+export type DragPlacementSnap = Pick<TransformSnapOptions, "translate" | "grid">;
 
 export interface DragFootprint {
   position: THREE.Vector3Like;
@@ -17,7 +22,7 @@ export interface DragFootprint {
 }
 
 export interface DragPlacementOptions {
-  plane: DragPlane;
+  plane: DragPlacementPlane;
   grab: THREE.Vector3Like;
   eye: THREE.Vector3Like;
   footprint: DragFootprint;
@@ -57,17 +62,13 @@ export class DragPlacement {
     }
   }
 
-  get canRest(): boolean {
-    return !this.#vertical;
-  }
-
   follow(
     ray: THREE.Ray,
     surface: THREE.Vector3Like | null,
-    snap: DragSnap,
+    snap: DragPlacementSnap,
     target: THREE.Vector3
   ): boolean {
-    if (surface !== null && this.canRest) {
+    if (surface !== null && !this.#vertical) {
       this.#restOn(surface, snap, target);
 
       return true;
@@ -82,7 +83,7 @@ export class DragPlacement {
 
   #slide(
     ray: THREE.Ray,
-    snap: DragSnap,
+    snap: DragPlacementSnap,
     target: THREE.Vector3
   ): boolean {
     if (ray.intersectPlane(this.#plane, kHit) === null) {
@@ -91,11 +92,11 @@ export class DragPlacement {
 
     target.copy(this.#position);
     if (this.#vertical) {
-      target.y = snapped(target.y + kHit.y - this.#grab.y, snap);
+      target.y = snapped(target.y + kHit.y - this.#grab.y, snap, "y");
     }
     else {
-      target.x = snapped(target.x + kHit.x - this.#grab.x, snap);
-      target.z = snapped(target.z + kHit.z - this.#grab.z, snap);
+      target.x = snapped(target.x + kHit.x - this.#grab.x, snap, "x");
+      target.z = snapped(target.z + kHit.z - this.#grab.z, snap, "z");
     }
 
     return true;
@@ -103,13 +104,13 @@ export class DragPlacement {
 
   #restOn(
     surface: THREE.Vector3Like,
-    snap: DragSnap,
+    snap: DragPlacementSnap,
     target: THREE.Vector3
   ): void {
     target.set(
-      snapped(surface.x - this.#centerOffset.x, snap),
+      snapped(surface.x - this.#centerOffset.x, snap, "x"),
       surface.y + this.#lift,
-      snapped(surface.z - this.#centerOffset.z, snap)
+      snapped(surface.z - this.#centerOffset.z, snap, "z")
     );
     this.#restedAt = (this.#restedAt ?? new THREE.Vector3()).copy(target);
   }
@@ -126,12 +127,12 @@ export class DragPlacement {
 
 function snapped(
   value: number,
-  snap: DragSnap
+  snap: DragPlacementSnap,
+  axis: Axis
 ): number {
-  const { translate, grid = 0 } = snap;
-  if (translate === undefined) {
-    return value;
-  }
-
-  return (Math.round((value - grid) / translate) * translate) + grid + 0;
+  return snapValue(
+    value,
+    resolveSnapStep(snap.translate ?? null, axis),
+    resolveSnapStep(snap.grid ?? null, axis)
+  );
 }

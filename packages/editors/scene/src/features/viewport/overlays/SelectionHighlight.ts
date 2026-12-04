@@ -6,6 +6,7 @@ import {
 } from "@jolly-pixel/ecs";
 import type { Preferences } from "@jolly-pixel/preferences";
 import {
+  GIZMO_SELECTED_COLOR,
   MeshHighlight,
   ObjectOverlayRenderer,
   PeerHighlights,
@@ -21,7 +22,6 @@ import type { PresenceStore } from "../../../state/PresenceStore.ts";
 import type { SelectionStore } from "../../../state/SelectionStore.ts";
 
 // CONSTANTS
-const kSelectionColor = "#f5c46b";
 const kOutlineThickness = 0.04;
 const kOccludedOpacityScale = 0.25;
 
@@ -93,8 +93,8 @@ export class SelectionHighlight extends ActorComponent {
       appearance: {
         xray: true,
         xrayDepthWrite: true,
-        selected: { color: kSelectionColor },
-        hovered: { color: kSelectionColor },
+        selected: { color: GIZMO_SELECTED_COLOR },
+        hovered: { color: GIZMO_SELECTED_COLOR },
         outline: { linewidth: kOutlineThickness },
         occludedOpacityScale: kOccludedOpacityScale
       },

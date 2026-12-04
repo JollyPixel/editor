@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
+  AnchorGizmo,
   AudioGizmo,
   CameraGizmo,
   GizmoIcon,
@@ -208,6 +209,42 @@ describe("AudioGizmo", () => {
 
     gizmo.selected = false;
     assert.strictEqual(icon(gizmo).material.color.getHexString(), "3366ff");
+  });
+});
+
+describe("AnchorGizmo", () => {
+  test("takes the position and rotation of the matrix, never its scale", () => {
+    const gizmo = new AnchorGizmo();
+    const rotation = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      Math.PI / 2
+    );
+
+    gizmo.update(new THREE.Matrix4().compose(
+      new THREE.Vector3(1, 2, 3),
+      rotation,
+      new THREE.Vector3(4, 4, 4)
+    ));
+
+    assert.deepEqual(gizmo.position.toArray(), [1, 2, 3]);
+    assert.ok(gizmo.quaternion.angleTo(rotation) < 1e-6);
+    assert.deepEqual(gizmo.scale.toArray(), [1, 1, 1]);
+  });
+
+  test("draws its shape in the selected color while selected", () => {
+    const gizmo = new AnchorGizmo({ color: "#ffffff" });
+    const shape = gizmo.children.find(
+      (child): child is THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> => (
+        child instanceof THREE.Mesh
+      )
+    );
+    assert.ok(shape);
+
+    gizmo.selected = true;
+    assert.strictEqual(shape.material.color.getHexString(), "f5c46b");
+
+    gizmo.selected = false;
+    assert.strictEqual(shape.material.color.getHexString(), "ffffff");
   });
 });
 

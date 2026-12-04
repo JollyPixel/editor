@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
+import { intersectGround } from "@jolly-pixel/three";
 import {
   floorVoxelPosition,
   resolveSurfaceCell
@@ -8,7 +9,7 @@ import type { Vector3Like } from "three";
 
 // CONSTANTS
 const kScreenCenter = new THREE.Vector2(0, 0);
-const kGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const kUp = new THREE.Vector3(0, 1, 0);
 const kDefaultGroundPlaneSize = 4096;
 const kDefaultFallbackDistance = 12;
 const kDefaultMinDistance = 2;
@@ -74,31 +75,19 @@ export class ViewRay {
         return {
           point: hit.point.clone(),
           distance: hit.distance,
-          normal: hit.face?.normal.clone() ?? kGroundPlane.normal.clone(),
+          normal: hit.face?.normal.clone() ?? kUp.clone(),
           ground: false
         };
       }
     }
 
-    const point = ray.intersectPlane(
-      kGroundPlane,
-      new THREE.Vector3()
-    );
-    const halfSize = this.#groundPlaneSize / 2;
-    if (
-      point === null ||
-      Math.abs(point.x) > halfSize ||
-      Math.abs(point.z) > halfSize
-    ) {
-      return null;
-    }
+    const ground = intersectGround(ray, {
+      halfSize: this.#groundPlaneSize / 2
+    });
 
-    return {
-      point,
-      distance: point.distanceTo(
-        ray.origin
-      ),
-      normal: kGroundPlane.normal.clone(),
+    return ground === null ? null : {
+      ...ground,
+      normal: kUp.clone(),
       ground: true
     };
   }

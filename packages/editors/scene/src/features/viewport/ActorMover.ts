@@ -1,33 +1,33 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
 import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import {
+  DragPlacement,
+  type DragPlacementPlane,
+  type DragPlacementSnap
+} from "@jolly-pixel/three";
 import type {
   SceneDocument,
   SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import type { SceneAccess } from "../../../access/SceneAccess.ts";
-import type { SceneBinding } from "../../../scene/SceneBinding.ts";
-import { roundedVector } from "../../../scene/sceneTransform.ts";
-import type { DraftChannel } from "../../../state/DraftTrack.ts";
-import type { SelectionStore } from "../../../state/SelectionStore.ts";
-import { castActor } from "../actorHit.ts";
-import {
-  DragPlacement,
-  type DragPlane,
-  type DragSnap
-} from "./DragPlacement.ts";
-import { DraftGesture } from "../DraftGesture.ts";
+import type { SceneAccess } from "../../access/SceneAccess.ts";
+import type { SceneBinding } from "../../scene/SceneBinding.ts";
+import { roundedVector } from "../../scene/sceneTransform.ts";
+import type { DraftChannel } from "../../state/DraftTrack.ts";
+import type { SelectionStore } from "../../state/SelectionStore.ts";
+import { castActor } from "./actorHit.ts";
+import { DraftGesture } from "./DraftGesture.ts";
 import {
   actorSnap,
   type ActorSnapSource
-} from "../transform/gizmoSnap.ts";
+} from "./transform/gizmoSnap.ts";
 
 // CONSTANTS
 const kDown = new THREE.Vector3(0, -1, 0);
 const kGroundHeight = 0;
-const kNoSnap: DragSnap = {};
+const kNoSnap: DragPlacementSnap = {};
 const kTarget = new THREE.Vector3();
 const kEye = new THREE.Vector3();
 
@@ -51,8 +51,9 @@ export interface ActorMoverOptions extends ActorSnapSource {
 
 interface MoveSession {
   object: THREE.Object3D;
+  plane: DragPlacementPlane;
   placement: DragPlacement;
-  snap: DragSnap;
+  snap: DragPlacementSnap;
   last: THREE.Vector3;
 }
 
@@ -85,7 +86,7 @@ export class ActorMover {
 
   begin(
     aimed: THREE.Raycaster,
-    plane: DragPlane
+    plane: DragPlacementPlane
   ): boolean {
     const { selection, scene, binding, camera } = this.#options;
     const id = selection.primary;
@@ -103,6 +104,7 @@ export class ActorMover {
     const position = object.getWorldPosition(new THREE.Vector3());
     this.#session = {
       object,
+      plane,
       placement: new DragPlacement({
         plane,
         grab: hit.point,
@@ -132,7 +134,7 @@ export class ActorMover {
 
     const { scene, binding } = this.#options;
     const { placement, object } = session;
-    const surface = modifiers.rest && placement.canRest ?
+    const surface = modifiers.rest && session.plane === "ground" ?
       castActor(aimed, scene, binding, object)?.point ?? null :
       null;
     const snap = modifiers.free ? kNoSnap : session.snap;

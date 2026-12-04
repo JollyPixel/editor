@@ -128,6 +128,8 @@ the build setup differs.
 - [Collider Outline](./docs/components/collider-outline.md): the
   `@jolly-pixel/physics` colliders as lines, from
   `@jolly-pixel/backend.three/physics`.
+- [Collider Fill](./docs/components/collider-fill.md): a translucent mesh
+  that shades one collider being edited.
 - [Scene file definitions](./docs/components/definitions.md) — how a
   `FileScene` builds these components.
 

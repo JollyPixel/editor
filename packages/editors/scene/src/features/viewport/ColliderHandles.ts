@@ -5,7 +5,10 @@ import {
   type Actor
 } from "@jolly-pixel/ecs";
 import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
-import { ColliderOutline } from "@jolly-pixel/backend.three/physics";
+import {
+  ColliderFill,
+  ColliderOutline
+} from "@jolly-pixel/backend.three/physics";
 import {
   ComponentChange,
   type SceneDocument
@@ -21,27 +24,27 @@ import {
   BoxControls,
   MarqueeBox,
   clientToNdc,
+  pickBox,
   type BoxDragEvent,
   type BoxEndEvent
 } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
-import type { SceneAccess } from "../../../access/SceneAccess.ts";
+import type { SceneAccess } from "../../access/SceneAccess.ts";
 import {
   colliderBounds,
   fitCollider,
   moveCollider
-} from "../../../components/builtIn/colliderFit.ts";
-import { SCENE_PREFERENCES } from "../../../preferences.ts";
-import type { SceneBinding } from "../../../scene/SceneBinding.ts";
-import type { SceneDraft } from "../../../state/SceneDraft.ts";
-import type { SelectionStore } from "../../../state/SelectionStore.ts";
-import { ColliderFill } from "./ColliderFill.ts";
-import { DraftGesture } from "../DraftGesture.ts";
+} from "../../components/builtIn/colliderFit.ts";
+import { SCENE_PREFERENCES } from "../../preferences.ts";
+import type { SceneBinding } from "../../scene/SceneBinding.ts";
+import type { SceneDraft } from "../../state/SceneDraft.ts";
+import type { SelectionStore } from "../../state/SelectionStore.ts";
+import { DraftGesture } from "./DraftGesture.ts";
 import {
   gridAnchor,
   type GridAnchor
-} from "../gridAnchor.ts";
+} from "./gridAnchor.ts";
 
 // CONSTANTS
 const kMinSize = {
@@ -57,7 +60,6 @@ const kScale = new THREE.Vector3();
 const kBox = new THREE.Box3();
 const kShown = new THREE.Box3();
 const kPoint = new THREE.Vector3();
-const kHit = new THREE.Vector3();
 const kRay = new THREE.Ray();
 const kNdc = new THREE.Vector2();
 
@@ -398,24 +400,8 @@ export class ColliderHandles extends ActorComponent {
       .copy(this.#raycaster.ray)
       .applyMatrix4(kInverse.copy(this.#group.matrixWorld).invert());
 
-    let nearest: number | null = null;
-    let nearestDistance = Infinity;
-    for (const [index, collider] of colliders.entries()) {
-      this.#toBoxSpace(colliderBounds(collider), kBox);
-      if (
-        kBox.containsPoint(kRay.origin) ||
-        kRay.intersectBox(kBox, kHit) === null
-      ) {
-        continue;
-      }
-
-      const distance = kHit.distanceTo(kRay.origin);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearest = index;
-      }
-    }
-
-    return nearest;
+    return pickBox(kRay, colliders.map(
+      (collider) => this.#toBoxSpace(colliderBounds(collider), new THREE.Box3())
+    ));
   }
 }
