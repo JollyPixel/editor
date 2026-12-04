@@ -5,12 +5,16 @@ import {
   type JSONValue,
   type SceneComponentJSON
 } from "@jolly-pixel/asset.scene/client";
-import type {
-  AssetRow,
-  FieldRow,
-  FormRow,
-  ListRow,
-  SceneComponentKind
+import {
+  fitContent,
+  jsonCopy,
+  type AssetRow,
+  type ContentBounds,
+  type FieldRow,
+  type FormRow,
+  type ListItemAction,
+  type ListRow,
+  type SceneComponentKind
 } from "@jolly-pixel/editor.host/scene";
 import { Systems } from "@jolly-pixel/ecs";
 
@@ -104,12 +108,26 @@ export class ComponentInspection {
   }
 
   addItem(
-    list: InspectedList
+    list: InspectedList,
+    bounds: Readonly<ContentBounds> | null
   ): ComponentChange {
     return this.#writeItems(
       list,
-      (items) => [...items, structuredClone(list.row.seed)]
+      (items) => [...items, fitContent(list.row.seed, bounds)]
     );
+  }
+
+  applyAction(
+    list: InspectedList,
+    index: number,
+    action: ListItemAction,
+    bounds: Readonly<ContentBounds>
+  ): ComponentChange {
+    return this.#writeItems(list, (items) => items.map(
+      (item, position) => (position === index ?
+        jsonCopy(action.apply(item, bounds)) :
+        item)
+    ));
   }
 
   removeItem(

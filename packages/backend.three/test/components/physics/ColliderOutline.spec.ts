@@ -65,15 +65,25 @@ function outlineActor(
     ]
   });
 
-  return { actor, outline };
+  return {
+    actor,
+    outline,
+    scene: world.sceneManager.graph.scene
+  };
 }
 
-function worldBounds(
-  object: THREE.Object3D
+function drawnBounds(
+  scene: THREE.Object3D
 ): THREE.Box3 {
-  object.updateWorldMatrix(true, true);
+  scene.updateMatrixWorld(true);
+  const bounds = new THREE.Box3();
+  scene.traverseVisible((object) => {
+    if (object instanceof THREE.Mesh) {
+      bounds.expandByObject(object);
+    }
+  });
 
-  return new THREE.Box3().setFromObject(object);
+  return bounds;
 }
 
 function assertBounds(
@@ -92,26 +102,44 @@ function assertBounds(
 describe("ColliderOutline", () => {
   for (const [name, { shape, halfSize }] of Object.entries(kShapeCases)) {
     it(`outlines a ${name} at the size the body gets on a stretched actor`, () => {
-      const { actor } = outlineActor(shape, kStretchedY);
+      const { scene } = outlineActor(shape, kStretchedY);
 
-      assertBounds(worldBounds(actor.node.object3D), [3, 2, 0], halfSize);
+      assertBounds(drawnBounds(scene), [3, 2, 0], halfSize);
     });
   }
 
   it("redraws when the actor scale changes", () => {
-    const { actor, outline } = outlineActor(kShapeCases.sphere.shape, [1, 1, 1]);
+    const { actor, outline, scene } = outlineActor(kShapeCases.sphere.shape, [1, 1, 1]);
 
     actor.transform.local.scale = new THREE.Vector3(3, 1, 1);
     outline.update();
 
-    assertBounds(worldBounds(actor.node.object3D), [3, 1, 0], [1.5, 1.5, 1.5]);
+    assertBounds(drawnBounds(scene), [3, 1, 0], [1.5, 1.5, 1.5]);
   });
 
-  it("removes its lines from the actor when destroyed", () => {
-    const { actor, outline } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
+  it("follows the actor when it moves", () => {
+    const { actor, outline, scene } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
+
+    actor.transform.local.position = new THREE.Vector3(-2, 0, 4);
+    outline.update();
+
+    assertBounds(drawnBounds(scene), [-2, 1, 4], [0.5, 0.5, 0.5]);
+  });
+
+  it("hides with the actor", () => {
+    const { actor, outline, scene } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
+
+    actor.transform.visible = false;
+    outline.update();
+
+    assert.equal(drawnBounds(scene).isEmpty(), true);
+  });
+
+  it("removes its lines from the scene when destroyed", () => {
+    const { outline, scene } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
 
     outline.destroy();
 
-    assert.equal(worldBounds(actor.node.object3D).isEmpty(), true);
+    assert.equal(drawnBounds(scene).isEmpty(), true);
   });
 });

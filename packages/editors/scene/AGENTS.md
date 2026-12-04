@@ -14,3 +14,12 @@
   presets: actors start empty.
 - New viewport click behavior goes in `ViewportClick`, not in another component
   gated on modifiers.
+
+## Gotchas
+
+- An actor's `node.object3D` also holds the selection highlight's box and
+  outline. Measure what an actor draws with `SceneBinding.contentBounds()`,
+  not `Box3.setFromObject`.
+- Never parent fat lines (`LineSegments2`) under an actor's node: they are
+  meshes, so highlights and `contentBounds()` would treat them as content.
+  `ColliderOutline` keeps its lines under the scene root for that reason.

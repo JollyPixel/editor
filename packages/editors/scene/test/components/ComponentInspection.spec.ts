@@ -3,30 +3,25 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
   LIGHT_DEFAULTS,
   MESH_GEOMETRY_DEFAULTS,
   type Shader
 } from "@jolly-pixel/backend.three";
 import * as THREE from "three/webgpu";
-import {
-  ComponentChange,
-  type JSONObject,
-  type SceneComponentJSON
-} from "@jolly-pixel/asset.scene/client";
+import { ComponentChange } from "@jolly-pixel/asset.scene/client";
+import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
 import {
-  ComponentInspection,
-  type InspectedField,
-  type InspectedList,
-  type InspectedRow
-} from "../../src/components/ComponentInspection.ts";
-import { createSceneComponents } from "../helpers/sceneComponents.ts";
+  inspect,
+  itemRow,
+  listAt,
+  paths,
+  rowAt
+} from "../helpers/components/componentInspection.ts";
 
 // CONSTANTS
-const kComponents = createSceneComponents();
 const kUnitBoxCollider = {
   shape: {
     type: "box",
@@ -39,84 +34,10 @@ const kUnitBoxCollider = {
   sensor: false
 };
 
-function inspect(
-  type: string,
-  data: JSONObject,
-  shader: Pick<Shader, "uniforms"> | null = null
-): ComponentInspection {
-  const kind = kComponents.find(type);
-  assert.ok(kind, `no component kind ${type}`);
-  const shaderReference: AssetReferenceData = { kind: "shader", id: "shader" };
-  const entry: SceneComponentJSON = {
-    id: "component",
-    type,
-    data,
-    assets: shader === null ? {} : { shader: shaderReference }
-  };
-
-  return new ComponentInspection(entry, kind, {
-    resolve: <TValue>(): TValue | null => shader as TValue | null
-  });
-}
-
-function find(
-  inspection: ComponentInspection,
-  path: string[]
-): InspectedRow {
-  const inspected = inspection.rows.find(
-    (candidate) => rowKey(candidate) === path.join(".")
-  );
-  assert.ok(inspected, `no row for ${path.join(".")}`);
-
-  return inspected;
-}
-
-function rowAt(
-  inspection: ComponentInspection,
-  ...path: string[]
-): InspectedField {
-  const inspected = find(inspection, path);
-  assert.ok(inspected.kind === "field", `${path.join(".")} is a list`);
-
-  return inspected;
-}
-
-function listAt(
-  inspection: ComponentInspection,
-  key: string
-): InspectedList {
-  const inspected = find(inspection, [key]);
-  assert.ok(inspected.kind === "list", `${key} is not a list`);
-
-  return inspected;
-}
-
-function itemRow(
-  list: InspectedList,
-  index: number,
-  ...path: string[]
-): InspectedField {
-  const inspected = list.items[index]?.find(
-    (candidate) => candidate.row.path.join(".") === path.join(".")
-  );
-  assert.ok(inspected, `no item row for ${path.join(".")}`);
-
-  return inspected;
-}
-
-function paths(
-  inspection: ComponentInspection
-): string[] {
-  return inspection.rows.map(rowKey);
-}
-
-function rowKey(
-  inspected: InspectedRow
-): string {
-  return inspected.kind === "asset" ?
-    inspected.row.slot :
-    inspected.row.path.join(".");
-}
+const kWideSlab: ContentBounds = {
+  min: { x: -1, y: 0, z: -3 },
+  max: { x: 1, y: 0.5, z: 1 }
+};
 
 describe("ComponentInspection", () => {
   test("shows the light fields of the light's kind", () => {
@@ -246,10 +167,38 @@ describe("ComponentInspection", () => {
     const colliders = listAt(inspection, "colliders");
 
     assert.deepEqual(
-      inspection.addItem(colliders).data.colliders,
+      inspection.addItem(colliders, null).data.colliders,
       [kUnitBoxCollider, sensor, kUnitBoxCollider]
     );
     assert.deepEqual(inspection.removeItem(colliders, 0).data.colliders, [sensor]);
+  });
+
+  test("fits an added collider and the Fit to mesh action to the content bounds", () => {
+    const sensor = {
+      ...kUnitBoxCollider,
+      sensor: true
+    };
+    const inspection = inspect("RigidBody", { colliders: [kUnitBoxCollider, sensor] });
+    const colliders = listAt(inspection, "colliders");
+    const [fit] = colliders.row.actions ?? [];
+    assert.ok(fit, "the colliders list has no item action");
+    const fitted = {
+      ...kUnitBoxCollider,
+      shape: {
+        type: "box",
+        halfExtents: { x: 1, y: 0.25, z: 2 }
+      },
+      offset: { x: 0, y: 0.25, z: -1 }
+    };
+
+    assert.deepEqual(
+      inspection.addItem(colliders, kWideSlab).data.colliders,
+      [kUnitBoxCollider, sensor, fitted]
+    );
+    assert.deepEqual(
+      inspection.applyAction(colliders, 1, fit, kWideSlab).data.colliders,
+      [kUnitBoxCollider, { ...fitted, sensor: true }]
+    );
   });
 });
 

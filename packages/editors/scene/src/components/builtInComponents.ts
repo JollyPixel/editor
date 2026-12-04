@@ -40,7 +40,10 @@ import {
   describeRigidBody,
   describeText
 } from "./componentSummaries.ts";
-import { rigidBodyForm } from "./rigidBodyForm.ts";
+import {
+  rigidBodyForm,
+  rigidBodyInitialData
+} from "./rigidBodyForm.ts";
 import {
   FONT_DOCUMENT_KIND,
   SceneFonts
@@ -103,6 +106,7 @@ const kRigidBody: SceneComponentKind<SceneRigidBodySettings> = {
   definition: RIGID_BODY_DEFINITION,
   label: "Rigid body",
   category: "physics",
+  initialData: rigidBodyInitialData,
   icon: "actor-rigid-body",
   form: rigidBodyForm,
   describe: describeRigidBody,

@@ -11,6 +11,7 @@ import {
   type SceneEnvironmentJSON
 } from "@jolly-pixel/asset.scene/client";
 import type { Systems } from "@jolly-pixel/ecs";
+import { fitContent } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../access/SceneAccess.ts";
@@ -24,7 +25,10 @@ import type {
   ComponentFocus,
   SelectionStore
 } from "../state/SelectionStore.ts";
-import type { SceneAssetSlots } from "./SceneEditing.ts";
+import type {
+  SceneAssetSlots,
+  SceneLiveView
+} from "./SceneEditing.ts";
 
 // CONSTANTS
 const kActorName = "Actor";
@@ -43,6 +47,7 @@ export interface SceneActionsOptions {
   components: Pick<SceneComponents, "requiredAssetSlots" | "find">;
   assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
   anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
+  content: Pick<SceneLiveView, "contentBounds">;
   access: Pick<SceneAccess, "can" | "readOnly">;
 }
 
@@ -54,6 +59,7 @@ export class SceneActions {
   #components: Pick<SceneComponents, "requiredAssetSlots" | "find">;
   #assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
   #anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
+  #content: Pick<SceneLiveView, "contentBounds">;
 
   constructor(
     options: SceneActionsOptions
@@ -64,6 +70,7 @@ export class SceneActions {
     this.#components = options.components;
     this.#assetSlots = options.assetSlots;
     this.#anchors = options.anchors;
+    this.#content = options.content;
     this.#access = options.access;
   }
 
@@ -126,7 +133,10 @@ export class SceneActions {
 
     const id = this.#document.addComponent(actorId, {
       type,
-      data: structuredClone(this.#components.find(type)?.initialData ?? {}),
+      data: fitContent(
+        this.#components.find(type)?.initialData ?? {},
+        this.#content.contentBounds(actorId)
+      ),
       assets
     });
     if (id !== null) {

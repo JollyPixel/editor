@@ -10,7 +10,11 @@ import type {
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import { DraftGesture } from "../../src/features/viewport/DraftGesture.ts";
+import {
+  DraftGesture,
+  componentDrafts,
+  transformDrafts
+} from "../../src/features/viewport/DraftGesture.ts";
 
 type DocumentEvents = {
   change: (change: SceneChange) => void;
@@ -18,7 +22,7 @@ type DocumentEvents = {
 };
 
 interface Stage {
-  gesture: DraftGesture;
+  gesture: DraftGesture<SceneTransformPatch>;
   document: Emitter<DocumentEvents>;
   camera: { enabled: boolean; };
   calls: [string, ...unknown[]][];
@@ -36,11 +40,11 @@ function createStage(): Stage {
     gesture: new DraftGesture({
       camera,
       document: document as never,
-      draft: {
+      channel: transformDrafts({
         editTransform: (id, patch) => stage.calls.push(["edit", id, patch]),
         commitTransform: (id, patch) => stage.calls.push(["commit", id, patch]),
         discardTransform: (id) => stage.calls.push(["discard", id])
-      },
+      }),
       onInterrupt: () => {
         stage.interrupts++;
       }
@@ -144,4 +148,34 @@ describe("DraftGesture", () => {
       assert.equal(stage.interrupts, interrupts);
     });
   }
+
+  test("interrupts a component gesture only when a peer changes that component", () => {
+    const document = new Emitter<DocumentEvents>();
+    let interrupts = 0;
+    const gesture = new DraftGesture({
+      camera: { enabled: true },
+      document: document as never,
+      channel: componentDrafts({
+        editComponent: () => undefined,
+        commitComponent: () => undefined,
+        discardComponent: () => undefined
+      }),
+      onInterrupt: () => {
+        interrupts++;
+      }
+    });
+
+    gesture.begin("body");
+    for (const id of ["other", "body"]) {
+      document.emit("change", {
+        origin: "remote",
+        command: {
+          action: "component-changed",
+          id
+        }
+      } as never);
+    }
+
+    assert.equal(interrupts, 1);
+  });
 });

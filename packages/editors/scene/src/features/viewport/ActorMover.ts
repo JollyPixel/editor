@@ -1,7 +1,10 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
 import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
-import type { SceneTransformPatch } from "@jolly-pixel/asset.scene/client";
+import type {
+  SceneDocument,
+  SceneTransformPatch
+} from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../../access/SceneAccess.ts";
@@ -16,7 +19,8 @@ import {
 } from "./DragPlacement.ts";
 import {
   DraftGesture,
-  type DraftGestureOptions
+  transformDrafts,
+  type TransformDraft
 } from "./DraftGesture.ts";
 import {
   actorSnap,
@@ -35,9 +39,10 @@ export interface ActorMoveModifiers {
   free: boolean;
 }
 
-export interface ActorMoverOptions
-  extends Omit<DraftGestureOptions, "onInterrupt">, ActorSnapSource {
+export interface ActorMoverOptions extends ActorSnapSource {
   camera: Pick<OrbitFlyCamera, "camera" | "enabled">;
+  document: Pick<SceneDocument, "on" | "off">;
+  draft: TransformDraft;
   scene: THREE.Object3D;
   binding: Pick<
     SceneBinding,
@@ -56,7 +61,7 @@ interface MoveSession {
 
 export class ActorMover {
   #options: ActorMoverOptions;
-  #gesture: DraftGesture;
+  #gesture: DraftGesture<SceneTransformPatch>;
   #session: MoveSession | null = null;
   #raycaster = new THREE.Raycaster();
 
@@ -72,7 +77,7 @@ export class ActorMover {
     this.#gesture = new DraftGesture({
       camera: options.camera,
       document: options.document,
-      draft: options.draft,
+      channel: transformDrafts(options.draft),
       onInterrupt: this.cancel
     });
   }

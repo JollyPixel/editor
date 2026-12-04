@@ -122,6 +122,15 @@ export class SceneDraft extends Emitter<SceneDraftEvents> {
     this.emit("change");
   }
 
+  discardComponent(
+    id: string
+  ): void {
+    if (this.#components.delete(id)) {
+      this.#view.previewComponent(id, ComponentChange.NONE);
+      this.emit("change");
+    }
+  }
+
   dispose(): void {
     for (const unsubscribe of this.#unsubscribe) {
       unsubscribe();

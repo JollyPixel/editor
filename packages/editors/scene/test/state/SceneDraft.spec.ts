@@ -113,4 +113,26 @@ describe("SceneDraft", () => {
     assert.deepEqual(stored().data, { label: "c" });
     assert.deepEqual(draft.component(stored()).data, { label: "c" });
   });
+
+  test("restores the stored component on discard", () => {
+    const document = new SceneDocument();
+    document.addActor({
+      name: "Actor",
+      components: [{ id: "probe", type: "Patched", data: { label: "a" }, assets: {} }]
+    });
+    const { binding, draft } = createDraft(document);
+    const probe = binding.component("probe") as Probe;
+    let changes = 0;
+    draft.subscribe("change", () => {
+      changes++;
+    });
+
+    draft.editComponent("probe", new ComponentChange({ data: { label: "b" } }));
+    draft.discardComponent("probe");
+    draft.discardComponent("probe");
+
+    assert.strictEqual(changes, 2);
+    assert.strictEqual(probe.label, "a");
+    assert.deepEqual(draft.component(document.tree.component("probe")!).data, { label: "a" });
+  });
 });

@@ -9,6 +9,7 @@ import type {
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 import type { ShortcutLabels } from "@jolly-pixel/controls";
+import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
 import type { Systems } from "@jolly-pixel/ecs";
 import type { Preferences } from "@jolly-pixel/preferences";
 
@@ -56,6 +57,9 @@ export interface SceneLiveView extends Systems.SceneAnchorsReader {
   componentEntry(
     id: string
   ): SceneComponentView | null;
+  contentBounds(
+    actorId: string
+  ): ContentBounds | null;
   subscribe(
     event: "anchorsChange" | "actorsChange",
     listener: () => void

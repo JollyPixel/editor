@@ -40,11 +40,14 @@ Replaces the settings and redraws.
 
 ## Behaviour
 
-- The lines follow the actor's world position and rotation. Shapes are scaled
-  the way `RigidBody` scales them, so a sphere on a stretched actor stays a
-  sphere.
+- The lines are added to the scene root, not under the actor's node, so code
+  that walks an actor's meshes never meets them. Each `update()` moves them to
+  the actor's world position and rotation and hides them while the actor is
+  hidden. Shapes are scaled the way `RigidBody` scales them, so a sphere on a
+  stretched actor stays a sphere.
 - The outline is redrawn when the actor's world scale changes. Nothing is
   drawn while one axis of the scale is zero.
-- Lines draw on top of the scene, without depth test: green for solid
-  colliders, amber for sensors.
+- Lines are 2 pixels wide with a dark halo: green for solid colliders, amber
+  for sensors. Where scene geometry hides them, they are drawn thinner and
+  dimmer.
 - Destroying the component removes the lines.

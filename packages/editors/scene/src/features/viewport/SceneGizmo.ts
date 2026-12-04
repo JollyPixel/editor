@@ -20,9 +20,12 @@ import type { SceneComponents } from "../../components/SceneComponents.ts";
 import { SCENE_PREFERENCES } from "../../preferences.ts";
 import type { SceneBinding } from "../../scene/SceneBinding.ts";
 import { decomposePose } from "../../scene/sceneTransform.ts";
-import type { SceneDraft } from "../../state/SceneDraft.ts";
 import type { SelectionStore } from "../../state/SelectionStore.ts";
-import { DraftGesture } from "./DraftGesture.ts";
+import {
+  DraftGesture,
+  transformDrafts,
+  type TransformDraft
+} from "./DraftGesture.ts";
 import { actorSnap } from "./gizmoSnap.ts";
 import type {
   GizmoMode,
@@ -43,10 +46,7 @@ export interface SceneGizmoOptions {
   scene: THREE.Scene;
   binding: Pick<SceneBinding, "actor" | "actorEntry">;
   document: Pick<SceneDocument, "on" | "off">;
-  draft: Pick<
-    SceneDraft,
-    "editTransform" | "commitTransform" | "discardTransform"
-  >;
+  draft: TransformDraft;
   selection: SelectionStore;
   settings: GizmoSettings;
   preferences: Pick<Preferences, "values" | "watch">;
@@ -57,7 +57,7 @@ export interface SceneGizmoOptions {
 export class SceneGizmo {
   #options: SceneGizmoOptions;
   #controls: TransformControls;
-  #gesture: DraftGesture;
+  #gesture: DraftGesture<SceneTransformPatch>;
   #stopPreferences: () => void;
   #stopAccess: () => void;
   #resize: ResizeObserver;
@@ -141,7 +141,7 @@ export class SceneGizmo {
     this.#gesture = new DraftGesture({
       camera: options.camera,
       document: options.document,
-      draft: options.draft,
+      channel: transformDrafts(options.draft),
       onInterrupt: () => this.#controls.cancel()
     });
     options.scene.add(this.#controls.helper);

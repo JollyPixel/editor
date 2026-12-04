@@ -198,6 +198,25 @@ registerIcon("action-rename", svg`
   />
 `, { tone: "teal" });
 
+registerIcon("action-fit", svg`
+  <rect
+    class="tone-fill"
+    x="8"
+    y="8"
+    width="8"
+    height="8"
+    rx="1"
+  />
+  <path
+    d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+`, { tone: "teal" });
+
 registerIcon("gizmo-translate", svg`
   <path
     d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"

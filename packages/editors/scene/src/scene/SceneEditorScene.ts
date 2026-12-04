@@ -49,6 +49,7 @@ import type {
 } from "../editing/SceneEditing.ts";
 import { createSceneHistory } from "../features/history/sceneHistory.ts";
 import { ActorMover } from "../features/viewport/ActorMover.ts";
+import { ColliderHandles } from "../features/viewport/ColliderHandles.ts";
 import { AnchorMarkers } from "../features/viewport/AnchorMarkers.ts";
 import { followGridPreferences } from "../features/viewport/followGridPreferences.ts";
 import { GizmoSettings } from "../features/viewport/GizmoSettings.ts";
@@ -193,6 +194,7 @@ export class SceneEditorScene extends Systems.Scene {
       components,
       assetSlots,
       anchors: binding,
+      content: binding,
       access
     });
     const gizmo = new GizmoSettings();
@@ -239,6 +241,17 @@ export class SceneEditorScene extends Systems.Scene {
       access
     });
     teardown.defer(() => mover.dispose());
+    const colliderHandles = world
+      .createActor("collider-handles")
+      .addComponentAndGet(ColliderHandles, {
+        camera,
+        binding,
+        document,
+        draft,
+        selection,
+        preferences: this.#options.preferences,
+        access
+      });
     const anchorMarkers = world
       .createActor("anchor-markers")
       .addComponentAndGet(AnchorMarkers, {
@@ -255,7 +268,9 @@ export class SceneEditorScene extends Systems.Scene {
         anchorPicks,
         selection,
         mover,
-        busy: () => sceneGizmo.hovering || sceneGizmo.dragging
+        busy: () => sceneGizmo.hovering ||
+          sceneGizmo.dragging ||
+          colliderHandles.dragging
       });
     const collaboration = new SceneCollaboration({
       room,

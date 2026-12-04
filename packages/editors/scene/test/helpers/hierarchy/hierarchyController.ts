@@ -110,6 +110,7 @@ export function createHierarchy(
       components,
       assetSlots,
       anchors: binding,
+      content: binding,
       access
     }),
     assetSlots

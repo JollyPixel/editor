@@ -2,8 +2,10 @@
 import {
   FormRows,
   type ChoiceOption,
+  type ContentBounds,
   type FieldRow,
-  type FormRow
+  type FormRow,
+  type ListItemAction
 } from "@jolly-pixel/editor.host/scene";
 import type { BodyKind } from "@jolly-pixel/physics";
 import {
@@ -13,11 +15,19 @@ import {
   type SceneRigidBodySettings
 } from "@jolly-pixel/physics/ecs";
 
+// Import Internal Dependencies
+import { fitCollider } from "./colliderFit.ts";
+
 // CONSTANTS
 const kBody = new FormRows<SceneRigidBodySettings>();
 const kCollider = new FormRows<SceneColliderSettings>();
 const kSize = { min: 0, step: 0.05 } as const;
 const kUnit = { min: 0, max: 1, step: 0.01 } as const;
+const kFitToContent: ListItemAction<Readonly<SceneColliderSettings>> = {
+  icon: "action-fit",
+  label: "Fit to mesh",
+  apply: fitCollider
+};
 
 const kBodyKinds: readonly ChoiceOption[] = [
   {
@@ -70,8 +80,11 @@ export function rigidBodyForm(
     kBody.choice(["kind"], "Kind", kBodyKinds),
     kBody.list("colliders", "Colliders", {
       itemLabel: "Collider",
-      seed: COLLIDER_SETTINGS_DEFAULTS,
-      rows: colliderRows
+      seed: (bounds) => (bounds === null ?
+        COLLIDER_SETTINGS_DEFAULTS :
+        fittedCollider(bounds)),
+      rows: colliderRows,
+      actions: [kFitToContent]
     }),
     ...data.kind === "dynamic" ?
       [
@@ -83,6 +96,20 @@ export function rigidBodyForm(
       ] :
       []
   ];
+}
+
+export function rigidBodyInitialData(
+  bounds: Readonly<ContentBounds> | null
+): Partial<SceneRigidBodySettings> {
+  return bounds === null ? {} : {
+    colliders: [fittedCollider(bounds)]
+  };
+}
+
+function fittedCollider(
+  bounds: Readonly<ContentBounds>
+): Readonly<SceneColliderSettings> {
+  return fitCollider(COLLIDER_SETTINGS_DEFAULTS, bounds);
 }
 
 function colliderRows(

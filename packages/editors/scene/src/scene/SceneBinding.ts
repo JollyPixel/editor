@@ -20,6 +20,8 @@ import {
   type SceneEnvironmentJSON,
   type SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
+import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
+import { computeLocalBoundingBox } from "@jolly-pixel/three";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
@@ -184,6 +186,24 @@ export class SceneBinding
     }
 
     return bounds;
+  }
+
+  contentBounds(
+    actorId: string
+  ): ContentBounds | null {
+    const actor = this.#instance.actor(actorId);
+    if (actor === null) {
+      return null;
+    }
+
+    const bounds = computeLocalBoundingBox(actor.node.object3D, {
+      include: (object) => object.visible && findActor(object) === actor
+    });
+
+    return bounds.isEmpty() ? null : {
+      min: bounds.min,
+      max: bounds.max
+    };
   }
 
   findActorId(

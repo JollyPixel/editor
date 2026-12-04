@@ -13,7 +13,9 @@ import type {
   JSONValue
 } from "@jolly-pixel/asset.scene/client";
 import type {
+  ContentBounds,
   DeclaredProperty,
+  ListItemAction,
   VectorRow
 } from "@jolly-pixel/editor.host/scene";
 import { Systems } from "@jolly-pixel/ecs";
@@ -45,7 +47,7 @@ import type { ScriptPropertiesChangeDetail } from "./ScriptPropertiesEditor.ts";
 
 export type ComponentBodyContext = Pick<
   SceneEditing,
-  "access" | "writes" | "components" | "assetSlots" | "draft" | "assets"
+  "access" | "writes" | "components" | "assetSlots" | "draft" | "assets" | "live"
 >;
 
 interface RowEdit {
@@ -58,6 +60,7 @@ interface ListEdit {
   readOnly: boolean;
   add: () => void;
   remove: (index: number) => void;
+  apply: (index: number, action: ListItemAction) => void;
   item: (index: number, field: InspectedField) => RowEdit;
 }
 
@@ -65,6 +68,7 @@ type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
 
 export function renderComponentBody(
   stored: ComponentEntry,
+  ownerId: string,
   context: ComponentBodyContext
 ): TemplateResult {
   const { draft, components } = context;
@@ -87,6 +91,9 @@ export function renderComponentBody(
   function commit(change: ComponentChange): void {
     draft.commitComponent(entry.id, change);
   }
+  function bounds(): ContentBounds | null {
+    return context.live.contentBounds(ownerId);
+  }
 
   return html`
     ${renderAssetSlots(entry, components.assetSlots(entry.type), context)}
@@ -100,8 +107,14 @@ export function renderComponentBody(
       if (inspected.kind === "list") {
         return renderList(inspected, {
           readOnly,
-          add: () => commit(inspection.addItem(inspected)),
+          add: () => commit(inspection.addItem(inspected, bounds())),
           remove: (index) => commit(inspection.removeItem(inspected, index)),
+          apply: (index, action) => {
+            const content = bounds();
+            if (content !== null) {
+              commit(inspection.applyAction(inspected, index, action, content));
+            }
+          },
           item: (index, field) => {
             return {
               readOnly,
@@ -145,6 +158,17 @@ function renderList(
         open
         flush
       >
+        ${row.actions?.map((action) => html`
+          <jolly-button
+            slot="actions"
+            icon=${action.icon}
+            icon-only
+            label=${`${action.label} (${row.itemLabel.toLowerCase()} ${index + 1})`}
+            title=${action.label}
+            ?disabled=${edit.readOnly}
+            @click=${() => edit.apply(index, action)}
+          ></jolly-button>
+        `)}
         <jolly-button
           slot="actions"
           icon="trash"

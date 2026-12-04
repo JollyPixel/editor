@@ -108,7 +108,7 @@ export class InspectorPanel extends LitElement {
       null :
       editing.live.componentEntry(focused.componentId);
     if (entry !== null) {
-      return keyed(entry.id, this.#renderComponent(editing, entry));
+      return keyed(entry.id, this.#renderComponent(editing, actor.id, entry));
     }
 
     const role = editing.overrides.role(actor.id);
@@ -245,6 +245,7 @@ export class InspectorPanel extends LitElement {
 
   #renderComponent(
     editing: SceneEditing,
+    ownerId: string,
     component: SceneComponentView
   ): TemplateResult {
     return html`
@@ -256,7 +257,7 @@ export class InspectorPanel extends LitElement {
       >
         ${this.#renderComponentAction(editing, component.id)}
         <jolly-show-more storage-key=${`scene-inspector:more:${component.type}`}>
-          ${renderComponentBody(component, editing)}
+          ${renderComponentBody(component, ownerId, editing)}
         </jolly-show-more>
       </jolly-folder>
     `;

@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import type {
+  ComponentChange,
   SceneChange,
   SceneDocument,
   SceneTransformPatch
@@ -9,20 +10,34 @@ import type {
 // Import Internal Dependencies
 import type { SceneDraft } from "../../state/SceneDraft.ts";
 
-export interface DraftGestureOptions {
+export type TransformDraft = Pick<
+  SceneDraft,
+  "editTransform" | "commitTransform" | "discardTransform"
+>;
+
+export type ComponentDraft = Pick<
+  SceneDraft,
+  "editComponent" | "commitComponent" | "discardComponent"
+>;
+
+export interface DraftChannel<TEdit> {
+  edit(id: string, value: TEdit): void;
+  commit(id: string, value: TEdit): void;
+  discard(id: string): void;
+  touches(change: SceneChange, id: string): boolean;
+}
+
+export interface DraftGestureOptions<TEdit> {
   camera: Pick<OrbitFlyCamera, "enabled">;
   document: Pick<SceneDocument, "on" | "off">;
-  draft: Pick<
-    SceneDraft,
-    "editTransform" | "commitTransform" | "discardTransform"
-  >;
+  channel: DraftChannel<TEdit>;
   onInterrupt: () => void;
 }
 
-export class DraftGesture {
-  #options: DraftGestureOptions;
+export class DraftGesture<TEdit> {
+  #options: DraftGestureOptions<TEdit>;
   #id: string | null = null;
-  #patch: SceneTransformPatch | null = null;
+  #value: TEdit | null = null;
 
   #onDocumentChange = (
     change: SceneChange
@@ -30,7 +45,7 @@ export class DraftGesture {
     if (
       this.#id !== null &&
       change.origin !== "local" &&
-      touchesActor(change, this.#id)
+      this.#options.channel.touches(change, this.#id)
     ) {
       this.#options.onInterrupt();
     }
@@ -43,7 +58,7 @@ export class DraftGesture {
   };
 
   constructor(
-    options: DraftGestureOptions
+    options: DraftGestureOptions<TEdit>
   ) {
     this.#options = options;
     options.document.on("change", this.#onDocumentChange);
@@ -58,38 +73,38 @@ export class DraftGesture {
     id: string
   ): void {
     this.#id = id;
-    this.#patch = null;
+    this.#value = null;
     this.#options.camera.enabled = false;
   }
 
   edit(
-    patch: SceneTransformPatch
+    value: TEdit
   ): void {
     if (this.#id !== null) {
-      this.#patch = patch;
-      this.#options.draft.editTransform(this.#id, patch);
+      this.#value = value;
+      this.#options.channel.edit(this.#id, value);
     }
   }
 
   end(): void {
-    const patch = this.#patch;
+    const value = this.#value;
     const id = this.#release();
     if (id === null) {
       return;
     }
 
-    if (patch === null) {
-      this.#options.draft.discardTransform(id);
+    if (value === null) {
+      this.#options.channel.discard(id);
     }
     else {
-      this.#options.draft.commitTransform(id, patch);
+      this.#options.channel.commit(id, value);
     }
   }
 
   cancel(): void {
     const id = this.#release();
     if (id !== null) {
-      this.#options.draft.discardTransform(id);
+      this.#options.channel.discard(id);
     }
   }
 
@@ -101,7 +116,7 @@ export class DraftGesture {
   #release(): string | null {
     const id = this.#id;
     this.#id = null;
-    this.#patch = null;
+    this.#value = null;
     if (id !== null) {
       this.#options.camera.enabled = true;
     }
@@ -110,17 +125,43 @@ export class DraftGesture {
   }
 }
 
-function touchesActor(
-  change: SceneChange,
-  id: string
-): boolean {
-  const { command } = change;
-  switch (command.action) {
-    case "actor-transformed":
-    case "actor-moved":
-    case "actor-removed":
-      return command.id === id;
-    default:
-      return false;
-  }
+export function transformDrafts(
+  draft: TransformDraft
+): DraftChannel<SceneTransformPatch> {
+  return {
+    edit: (id, patch) => draft.editTransform(id, patch),
+    commit: (id, patch) => draft.commitTransform(id, patch),
+    discard: (id) => draft.discardTransform(id),
+    touches: (change, id) => {
+      const { command } = change;
+      switch (command.action) {
+        case "actor-transformed":
+        case "actor-moved":
+        case "actor-removed":
+          return command.id === id;
+        default:
+          return false;
+      }
+    }
+  };
+}
+
+export function componentDrafts(
+  draft: ComponentDraft
+): DraftChannel<ComponentChange> {
+  return {
+    edit: (id, change) => draft.editComponent(id, change),
+    commit: (id, change) => draft.commitComponent(id, change),
+    discard: (id) => draft.discardComponent(id),
+    touches: (change, id) => {
+      const { command } = change;
+      switch (command.action) {
+        case "component-changed":
+        case "component-removed":
+          return command.id === id;
+        default:
+          return false;
+      }
+    }
+  };
 }
