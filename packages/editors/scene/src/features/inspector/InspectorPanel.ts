@@ -96,6 +96,11 @@ export class InspectorPanel extends LitElement {
   override render(): TemplateResult | DirectiveResult {
     const editing = this.#editing.current;
     const id = editing?.selection.primary ?? null;
+    if (id !== null && editing?.document.tree.folder(id) !== undefined) {
+      return html`
+        <jolly-message>Folders group actors in the editor only; the game does not see them.</jolly-message>
+      `;
+    }
     const actor = id === null || editing === null ?
       null :
       editing.live.actorEntry(id);
@@ -108,7 +113,7 @@ export class InspectorPanel extends LitElement {
       null :
       editing.live.componentEntry(focused.componentId);
     if (entry !== null) {
-      return keyed(entry.id, this.#renderComponent(editing, entry));
+      return keyed(entry.id, this.#renderComponent(editing, actor.id, entry));
     }
 
     const role = editing.overrides.role(actor.id);
@@ -158,7 +163,7 @@ export class InspectorPanel extends LitElement {
     actor: SceneActorView,
     role: ActorRole
   ): TemplateResult {
-    const { access, writes } = editing;
+    const { access, actions } = editing;
     const readOnly = !access.can("hierarchy", actor.id);
 
     return html`
@@ -173,7 +178,7 @@ export class InspectorPanel extends LitElement {
           label="Name"
           .value=${actor.name}
           ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<string>) => writes.rename(
+          @jolly-change=${(event: ChangeEvent<string>) => actions.rename(
             actor.id,
             event.detail.value
           )}
@@ -182,7 +187,7 @@ export class InspectorPanel extends LitElement {
           label="Visible"
           .value=${actor.visible}
           ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<boolean>) => writes.changeVisibility(
+          @jolly-change=${(event: ChangeEvent<boolean>) => actions.changeVisibility(
             actor.id,
             event.detail.value
           )}
@@ -230,11 +235,11 @@ export class InspectorPanel extends LitElement {
           label-position="top"
           .value=${transform}
           .state=${state}
-          @jolly-input=${(event: TransformEvent) => draft.editTransform(
+          @jolly-input=${(event: TransformEvent) => draft.transforms.edit(
             actor.id,
             transformPatch(event.detail, transform)
           )}
-          @jolly-change=${(event: TransformEvent) => draft.commitTransform(
+          @jolly-change=${(event: TransformEvent) => draft.transforms.commit(
             actor.id,
             transformPatch(event.detail, transform)
           )}
@@ -245,6 +250,7 @@ export class InspectorPanel extends LitElement {
 
   #renderComponent(
     editing: SceneEditing,
+    ownerId: string,
     component: SceneComponentView
   ): TemplateResult {
     return html`
@@ -256,7 +262,7 @@ export class InspectorPanel extends LitElement {
       >
         ${this.#renderComponentAction(editing, component.id)}
         <jolly-show-more storage-key=${`scene-inspector:more:${component.type}`}>
-          ${renderComponentBody(component, editing)}
+          ${renderComponentBody(component, ownerId, editing)}
         </jolly-show-more>
       </jolly-folder>
     `;

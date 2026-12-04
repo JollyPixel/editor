@@ -14,11 +14,11 @@ The asset for `scene`. Commands are the scene's `SceneCommand`.
 
 ### `tree: SceneTreeReader`
 
-The live scene tree: actors, transforms and components. Read actor ids here before editing.
+The live scene tree: actors and folders, transforms and components. Read actor ids here before editing.
 
 ### `read(): SceneSnapshot`
 
-The environment and actors as a scene file stores them.
+The environment and nodes (actors and folders) as a scene file stores them.
 
 ### `addActors({ parentId?, actors }): Promise<AddedActor[]>`
 
@@ -58,8 +58,8 @@ type AssetRef = string | { id: string; kind: string; } | null;
 ```
 
 - Actors and components get ids from `crypto.randomUUID()`.
-- `parentId` names the actor the specs go under, by name or id; `null`, the default, is the scene root.
-- Each top-level spec becomes one `actor-added` command, sent through `apply` in batches of `MAX_BATCH_COMMANDS`.
+- `parentId` names the actor or folder the specs go under, by name or id; `null`, the default, is the scene root.
+- Each top-level spec becomes one `node-added` command, sent through `apply` in batches of `MAX_BATCH_COMMANDS`.
 - Throws `TypeError` and sends nothing when `parentId` is a prefab instance, which cannot hold children.
 
 ### `transformActors({ changes }): Promise<void>`
@@ -68,7 +68,7 @@ Sends one `actor-transformed` per `{ actor, transform }` in `changes`. `transfor
 
 ### `moveActors({ actors, parent, before? }): Promise<void>`
 
-Moves `actors` under `parent`, `null` for the root, in the given order: before the child `before` names, or after the last child. Each actor keeps its transform, which is relative to its parent, so a moved actor shifts in the world when its new parent is placed elsewhere.
+Moves `actors` under `parent`, an actor or a folder, `null` for the root, in the given order: before the child `before` names, or after the last child. Each actor keeps its transform, which is relative to its parent, so a moved actor shifts in the world when its new parent is placed elsewhere.
 
 ### `removeActors({ actors }): Promise<void>`
 

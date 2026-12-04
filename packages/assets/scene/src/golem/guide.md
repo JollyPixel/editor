@@ -1,4 +1,4 @@
-A scene is a tree of actors. Each actor has an `id`, a `name`, a `parentId` (`null` at the root), `visible`, a `transform` and `components`.
+A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`, a `name`, a `parentId` (`null` at the root), `visible`, a `transform` and `components`. A folder is `{ "kind": "folder", id, name, parentId, visible }`: it groups actors in the editor and the game never sees it, so an actor in a folder is placed relative to its nearest actor ancestor. A hidden folder hides its actors in the editor only.
 
 - y is up, rotations are Euler angles in degrees, scale is a factor.
 - Add actors with the `addActors` intent, or `scene.addActors({ parentId, actors })` in a script, which takes the intent's input. A spec needs only a `name`; `transform` fields, `visible`, `components` (`{ type, data?, assets? }`) and nested `children` are optional. It answers the new ids, parents before children:
@@ -19,12 +19,12 @@ A scene is a tree of actors. Each actor has an `id`, a `name`, a `parentId` (`nu
 - `useEnvironment` points the scene at an `environment` asset, by id or path; `null` goes back to the default environment.
 
 - With raw commands you choose the ids of new actors and components: use `crypto.randomUUID()`.
-- `actor-added` adds one actor with its descendants. The first actor in `actors` goes under an existing `parentId` (or the root); each later one must name a parent listed before it. Add several root actors with one command each. Every transform field is required:
+- `node-added` adds one actor or folder with its descendants. The first node in `nodes` goes under an existing `parentId` (or the root); each later one must name a parent listed before it. Add several root nodes with one command each. Every transform field of an actor is required:
 
 ```json
 {
-  "action": "actor-added",
-  "actors": [{
+  "action": "node-added",
+  "nodes": [{
     "id": "4b1c…",
     "name": "Tree",
     "parentId": null,
@@ -39,6 +39,7 @@ A scene is a tree of actors. Each actor has an `id`, a `name`, a `parentId` (`nu
 }
 ```
 
+- `node-moved` needs an actor's `transform` relative to its new parent and refuses one for a folder. `node-renamed`, `node-visibility` and `node-removed` take actors and folders alike.
 - `actor-transformed` takes only the transform fields that change: `{ "action": "actor-transformed", "id": "…", "transform": { "position": { "x": 0, "y": 1, "z": 0 } } }`.
 - A component has an `id`, a `type`, `data` and `assets`, which maps a slot to `{ "id": <asset id>, "kind": <kind> }`.
 - A new scene starts empty. Play shows it only through a `Camera` component, and the `default` environment has no light, so add a camera and at least one `Light`. Its sky, fog and overall light come from its environment, an `environment` asset: `asset_open` on one gives its guide.

@@ -63,10 +63,10 @@ async function createScene(
 ): Promise<SceneAsset> {
   const assetId = await golem.catalog.create("scenes/level.scene.json", null);
   const scene = await golem.open(assetId, "scene");
-  await scene.apply(createStarterSceneFile().actors.map((actor) => {
+  await scene.apply(createStarterSceneFile().nodes.map((actor) => {
     return {
-      action: "actor-added",
-      actors: [actor]
+      action: "node-added",
+      nodes: [actor]
     };
   }));
   await scene.settled();
@@ -95,7 +95,7 @@ describe("Golem", { timeout: kTimeoutMs }, () => {
     const sunId = actorNamed(scene, "Sun");
     await scene.apply([
       {
-        action: "actor-renamed",
+        action: "node-renamed",
         id: sunId,
         name: "Moon"
       }
@@ -228,7 +228,7 @@ describe("Golem", { timeout: kTimeoutMs }, () => {
     await assert.rejects(
       scene.apply([
         {
-          action: "actor-renamed",
+          action: "node-renamed",
           id: actorNamed(scene, "Sun"),
           name: "Moon"
         }
@@ -236,7 +236,7 @@ describe("Golem", { timeout: kTimeoutMs }, () => {
       CommandDeniedError
     );
     assert.equal(scene.unanswered, 0);
-    assert.ok(scene.read().actors.some((actor) => actor.name === "Sun"));
+    assert.ok(scene.read().nodes.some((actor) => actor.name === "Sun"));
   });
 
   test("fails edits and a later open once its token is revoked", async() => {
@@ -257,7 +257,7 @@ describe("Golem", { timeout: kTimeoutMs }, () => {
       async() => {
         await scene.apply([
           {
-            action: "actor-renamed",
+            action: "node-renamed",
             id: sunId,
             name: "Moon"
           }

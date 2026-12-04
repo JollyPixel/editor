@@ -122,7 +122,7 @@ interface SceneComponentKind<TData extends object = any, TAssets = any> {
   definition: Systems.ComponentDefinition<TData, any, TAssets>;
   label: string;
   category: SceneComponentCategory;
-  initialData?: Systems.JSONObject;
+  initialData?: Systems.JSONObject | ContentFit<Partial<TData>>;
   icon?: string;
   form: ComponentForm<TData, TAssets>;
   optionalAssets?: readonly (keyof TAssets & string)[];
@@ -207,7 +207,32 @@ that `definition.assets` does not declare, such as the texture slots a shader
 adds to the form. The built-in `Mesh` declares its `shader` slot this way.
 
 `initialData` is the data a component starts with when the scene editor adds
-it, for example `{ castShadow: true }`. It defaults to `{}`.
+it, for example `{ castShadow: true }`. It defaults to `{}`. As a function, it
+receives the bounds of what the actor draws, so the data can fit the actor's
+meshes: `Rigid body` sizes its first collider this way. The function receives
+`null` when the actor draws nothing.
+
+```ts
+interface ContentBounds {
+  min: THREE.Vector3Like;
+  max: THREE.Vector3Like;
+}
+
+type ContentFit<TValue> = (bounds: Readonly<ContentBounds> | null) => TValue;
+
+function fitContent(
+  fit: Systems.JSONObject | ContentFit<unknown>,
+  bounds: Readonly<ContentBounds> | null
+): Systems.JSONObject;
+
+function jsonCopy(value: unknown): Systems.JSONObject;
+```
+
+`ContentBounds` is an axis-aligned box around the visible meshes of the actor,
+in its local space before its scale. Meshes of child actors do not count.
+`fitContent()` resolves an `initialData` or a list `seed` for the given
+bounds and returns `jsonCopy()` of the result. `jsonCopy()` returns a deep
+copy of an object, or `{}` for any other value, arrays included.
 
 `form` receives the data parsed by `definition.parse()` and the component
 assets, and returns the inspector rows. `assets.resolve(slot)` returns the
@@ -269,8 +294,15 @@ class FormRows<TData> {
 
 interface ListItems<TItem> {
   itemLabel: string;
-  seed: Systems.JSONObject;
+  seed: Systems.JSONObject | ContentFit<TItem>;
   rows(item: TItem): readonly FieldRow<TItem>[];
+  actions?: readonly ListItemAction<TItem>[];
+}
+
+interface ListItemAction<TItem> {
+  icon: string;
+  label: string;
+  apply(item: TItem, bounds: Readonly<ContentBounds>): TItem;
 }
 ```
 
@@ -291,8 +323,15 @@ interface ListItems<TItem> {
 - A `list` row edits an array field of objects. `rows` returns the rows of
   one parsed item; their paths start at the item. Each item shows as a folder
   titled `itemLabel` and its number,
-  with a remove button, and the add button appends `seed`. The parsed items
-  must keep the stored layout, because an edit writes them back.
+  with a remove button, and the add button appends `seed`. A `seed` function
+  receives the actor's [content bounds](#scenecomponentkind) when the item is
+  added. The parsed items must keep the stored layout, because an edit writes
+  them back.
+- Each `actions` entry adds a button, showing the registered `icon`, to the
+  header of every item. A click replaces the item with what `apply` returns
+  for it and the actor's content bounds, as one edit. A click on an actor that
+  draws nothing changes nothing. `Rigid body` offers "Fit to mesh" on each
+  collider.
 - A `properties` row edits a JSON object of named values. Its optional
   `declared` list (`key`, `type`, `label`, `description`, `default`) shows
   those properties first with a fixed key and type; a declared property

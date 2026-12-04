@@ -5,6 +5,12 @@ import type {
   Systems
 } from "@jolly-pixel/ecs";
 
+// Import Internal Dependencies
+import type {
+  ContentBounds,
+  ContentFit
+} from "./ContentFit.ts";
+
 type DataKey<TData> = TData extends object ? keyof TData & string : never;
 type DataField<TData, TKey extends string> = TData extends object ?
   TKey extends keyof TData ? NonNullable<TData[TKey]> : never :
@@ -103,6 +109,18 @@ export type FieldRow<TData = unknown> =
   | VectorRow<TData>
   | PropertiesRow<TData>;
 
+export interface ListItemAction<TItem = unknown> {
+  /**
+   * Name of a registered `@jolly-pixel/ui` icon.
+   */
+  icon: string;
+  label: string;
+  apply(
+    item: TItem,
+    bounds: Readonly<ContentBounds>
+  ): TItem;
+}
+
 export interface ListItems<TItem = unknown> {
   /**
    * Title of each item, numbered from 1.
@@ -111,8 +129,12 @@ export interface ListItems<TItem = unknown> {
   /**
    * Data of an added item.
    */
-  seed: Systems.JSONObject;
+  seed: Systems.JSONObject | ContentFit<TItem>;
   rows(item: TItem): readonly FieldRow<TItem>[];
+  /**
+   * Buttons in the header of each item.
+   */
+  actions?: readonly ListItemAction<TItem>[];
 }
 
 export interface ListRow extends ListItems {

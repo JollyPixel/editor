@@ -19,13 +19,14 @@ export function resolveSnapStep(
 
 export function snapValue(
   value: number,
-  step: number
+  step: number,
+  offset = 0
 ): number {
   if (!Number.isFinite(step) || step <= 0) {
     return value;
   }
 
-  const snapped = Math.round(value / step) * step;
+  const snapped = (Math.round((value - offset) / step) * step) + offset;
 
   return snapped === 0 ? 0 : snapped;
 }

@@ -3,7 +3,7 @@ import type {
   AssetReferenceJSON,
   SceneActorView,
   SceneOverridesView
-} from "../../network/types.ts";
+} from "../types.ts";
 
 type AssetSlotsView = SceneActorView["components"][number]["assets"];
 

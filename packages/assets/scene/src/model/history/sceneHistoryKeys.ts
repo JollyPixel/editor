@@ -6,10 +6,10 @@ import {
 } from "@jolly-pixel/history";
 
 // Import Internal Dependencies
-import { SceneFootprint } from "../footprint/SceneFootprint.ts";
+import { SceneFootprint } from "../command/SceneFootprint.ts";
 import type { SceneTreeReader } from "../tree/SceneTree.ts";
 import type { SceneImage } from "./sceneImages.ts";
-import type { SceneCommand } from "../../network/types.ts";
+import type { SceneCommand } from "../types.ts";
 
 export function sceneHistoryKeys(
   tree: SceneTreeReader

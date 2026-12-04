@@ -11,6 +11,7 @@ import type {
 } from "@jolly-pixel/editor.host/scene";
 import type { Systems } from "@jolly-pixel/ecs";
 import type { LogQueue } from "@jolly-pixel/ui";
+import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { SceneComponents } from "../components/SceneComponents.ts";
@@ -21,20 +22,25 @@ export interface EditAssetsOptions {
   session: SceneAssetContext;
   slots: Pick<SceneAssetSlots, "canLoad" | "name" | "subscribe">;
   log: Pick<LogQueue, "push">;
-  updates: SceneAssetUpdates;
 }
+
+export type EditAssetsEvents = {
+  loaded: () => void;
+};
 
 interface TrackedReference {
   reference: AssetReference<unknown>;
   loadable: boolean;
 }
 
-export class EditAssets implements Systems.ComponentAssetResolver {
+export class EditAssets extends Emitter<EditAssetsEvents> implements Systems.ComponentAssetResolver {
   #components: Pick<SceneComponents, "assetSource">;
   #session: SceneAssetContext;
   #slots: Pick<SceneAssetSlots, "canLoad" | "name">;
   #log: Pick<LogQueue, "push">;
-  #updates: SceneAssetUpdates;
+  #updates: SceneAssetUpdates = {
+    loaded: () => this.emit("loaded")
+  };
   #resolvers = new Map<string, SceneAssetResolver>();
   #tracked = new Map<string, TrackedReference>();
   #failed = new Set<string>();
@@ -43,11 +49,11 @@ export class EditAssets implements Systems.ComponentAssetResolver {
   constructor(
     options: EditAssetsOptions
   ) {
+    super();
     this.#components = options.components;
     this.#session = options.session;
     this.#slots = options.slots;
     this.#log = options.log;
-    this.#updates = options.updates;
     this.#unsubscribe = options.slots.subscribe(() => this.#recheck());
   }
 

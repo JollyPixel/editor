@@ -49,7 +49,6 @@ async function inspectOverriddenInstance() {
     live: binding,
     selection,
     access,
-    writes,
     overrides: new InstanceOverrides({
       document: level,
       history: createSceneHistory(level),

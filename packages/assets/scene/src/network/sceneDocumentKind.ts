@@ -7,9 +7,9 @@ import {
 import type { AssetRoomNotice } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { SCENE_KIND } from "../asset/scene.ts";
+import { SCENE_KIND } from "../model/kinds.ts";
 import { SceneDocument } from "../model/SceneDocument.ts";
-import { sceneWriteKeys } from "../model/footprint/SceneCommandKeys.ts";
+import { sceneWriteKeys } from "../model/command/sceneCommands.ts";
 
 export type SyncedSceneDocument = SyncedCommandDocument<
   SceneDocument,

@@ -9,6 +9,7 @@ import type {
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 import type { ShortcutLabels } from "@jolly-pixel/controls";
+import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
 import type { Systems } from "@jolly-pixel/ecs";
 import type { Preferences } from "@jolly-pixel/preferences";
 
@@ -18,11 +19,10 @@ import type {
   AssetNaming,
   SceneComponents
 } from "../components/SceneComponents.ts";
-import type { ActorWrites } from "./ActorWrites.ts";
 import type { InstanceOverrides } from "./InstanceOverrides.ts";
 import type { SceneActions } from "./SceneActions.ts";
 import type { SceneHistory } from "../features/history/sceneHistory.ts";
-import type { GizmoSettings } from "../features/viewport/GizmoSettings.ts";
+import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
 import type { AnchorPicks } from "../state/AnchorPicks.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
@@ -56,6 +56,9 @@ export interface SceneLiveView extends Systems.SceneAnchorsReader {
   componentEntry(
     id: string
   ): SceneComponentView | null;
+  contentBounds(
+    actorId: string
+  ): ContentBounds | null;
   subscribe(
     event: "anchorsChange" | "actorsChange",
     listener: () => void
@@ -66,7 +69,6 @@ export interface SceneEditing {
   document: SceneDocument;
   access: SceneAccess;
   live: SceneLiveView;
-  writes: ActorWrites;
   overrides: InstanceOverrides;
   components: SceneComponents;
   history: SceneHistory;

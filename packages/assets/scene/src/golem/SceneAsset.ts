@@ -4,8 +4,9 @@ import type { PeerMetadata } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
 import {
+  isSceneActor,
   SCENE_SELECTION_PRESENCE_KEY,
-  sceneCommandActor,
+  sceneCommandTarget,
   type SceneCommand,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
@@ -58,8 +59,8 @@ export class SceneAsset extends GolemAsset<
     );
     await this.applyInBatches(lists.map((actors): SceneCommand => {
       return {
-        action: "actor-added",
-        actors
+        action: "node-added",
+        nodes: actors
       };
     }));
 
@@ -94,7 +95,7 @@ export class SceneAsset extends GolemAsset<
       const id = this.#refs.actor(actor);
 
       return {
-        action: "actor-moved",
+        action: "node-moved",
         id,
         parentId,
         transform: this.tree.actor(id)!.transform,
@@ -110,7 +111,7 @@ export class SceneAsset extends GolemAsset<
     await this.applyInBatches(
       this.tree.topmostIds(ids).map((id): SceneCommand => {
         return {
-          action: "actor-removed",
+          action: "node-removed",
           id
         };
       })
@@ -170,8 +171,10 @@ export class SceneAsset extends GolemAsset<
     };
     for (const command of commands) {
       switch (command.action) {
-        case "actor-added":
-          command.actors.forEach(({ components }) => components.forEach(check));
+        case "node-added":
+          command.nodes
+            .filter(isSceneActor)
+            .forEach(({ components }) => components.forEach(check));
           break;
         case "component-added":
           check(command.component);
@@ -194,9 +197,9 @@ export class SceneAsset extends GolemAsset<
     commands: readonly SceneCommand[]
   ): PeerMetadata | null {
     for (const command of commands.toReversed()) {
-      const actorId = sceneCommandActor(this.tree, command);
-      if (actorId !== null && this.tree.has(actorId)) {
-        return { [SCENE_SELECTION_PRESENCE_KEY]: actorId };
+      const nodeId = sceneCommandTarget(this.tree, command)?.nodeId ?? null;
+      if (nodeId !== null && this.tree.has(nodeId)) {
+        return { [SCENE_SELECTION_PRESENCE_KEY]: nodeId };
       }
     }
 
@@ -206,7 +209,7 @@ export class SceneAsset extends GolemAsset<
   #parent(
     nameOrId: string | null
   ): string | null {
-    const parentId = nameOrId === null ? null : this.#refs.actor(nameOrId);
+    const parentId = nameOrId === null ? null : this.#refs.node(nameOrId);
     if (!this.tree.canContain(parentId)) {
       throw new TypeError(
         `Actor ${JSON.stringify(nameOrId)} is a prefab instance: it cannot ` +

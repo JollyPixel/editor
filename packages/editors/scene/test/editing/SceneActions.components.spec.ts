@@ -57,6 +57,33 @@ describe("SceneActions on a focused component", () => {
     );
   });
 
+  test("fits a new rigid body's collider to the content of the actor it joins", async() => {
+    const { document, actions } = createActions(null, undefined, undefined, {
+      contentBounds: (id) => (id === crateId ?
+        { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1, z: 1 } } :
+        null)
+    });
+    const crateId = document.addActor({ name: "Crate" })!;
+    const emptyId = document.addActor({ name: "Empty" })!;
+
+    await actions.addComponent(crateId, "RigidBody");
+    await actions.addComponent(emptyId, "RigidBody");
+
+    assert.deepEqual(document.tree.actor(crateId)!.components[0].data, {
+      colliders: [
+        {
+          shape: { type: "box", halfExtents: { x: 1, y: 0.5, z: 1 } },
+          offset: { x: 0, y: 0.5, z: 0 },
+          friction: 0.5,
+          restitution: 0,
+          density: 1,
+          sensor: false
+        }
+      ]
+    });
+    assert.deepEqual(document.tree.actor(emptyId)!.components[0].data, {});
+  });
+
   test("duplicates the focused component right after it, leaving the actors alone", () => {
     const { document, selection, actions } = createActions();
     const actorId = document.addActor({

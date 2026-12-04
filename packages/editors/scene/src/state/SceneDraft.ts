@@ -1,19 +1,33 @@
 // Import Third-party Dependencies
 import {
   ComponentChange,
+  sceneCommandTarget,
   type SceneActorView,
-  type SceneChange,
+  type SceneCommandAction,
   type SceneDocument,
   type SceneTransformJSON,
   type SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
-import { Systems } from "@jolly-pixel/ecs";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { ComponentEntry } from "../components/ComponentInspection.ts";
 import type { ActorWrites } from "../editing/ActorWrites.ts";
 import type { SceneBinding } from "../scene/SceneBinding.ts";
+import { DraftTrack } from "./DraftTrack.ts";
+
+// CONSTANTS
+const kTransformSettlers: ReadonlySet<SceneCommandAction> = new Set([
+  "actor-transformed",
+  "node-moved",
+  "node-removed",
+  "actor-overridden"
+]);
+const kComponentSettlers: ReadonlySet<SceneCommandAction> = new Set([
+  "component-changed",
+  "component-removed",
+  "component-overridden"
+]);
 
 export type SceneDraftView = Pick<
   SceneBinding,
@@ -31,21 +45,51 @@ export type SceneDraftEvents = {
 };
 
 export class SceneDraft extends Emitter<SceneDraftEvents> {
-  #view: SceneDraftView;
-  #writes: SceneDraftOptions["writes"];
-  #transforms = new Map<string, SceneTransformPatch>();
-  #components = new Map<string, ComponentChange>();
+  readonly transforms: DraftTrack<SceneTransformPatch>;
+  readonly components: DraftTrack<ComponentChange>;
+
   #unsubscribe: (() => void)[];
 
   constructor(
     options: SceneDraftOptions
   ) {
     super();
-    this.#view = options.view;
-    this.#writes = options.writes;
+    const { document, view, writes } = options;
+    const changed = (): void => {
+      this.emit("change");
+    };
+    this.transforms = new DraftTrack({
+      merge: (pending, patch) => {
+        return {
+          ...pending,
+          ...patch
+        };
+      },
+      preview: (id, patch) => view.previewTransform(id, patch ?? {}),
+      write: (id, patch) => writes.transform(id, patch),
+      settled: (command) => (kTransformSettlers.has(command.action) ?
+        sceneCommandTarget(document.tree, command)?.nodeId ?? null :
+        null),
+      changed
+    });
+    this.components = new DraftTrack({
+      merge: (_pending, change) => change,
+      preview: (id, change) => view.previewComponent(id, change ?? ComponentChange.NONE),
+      write: (id, change) => writes.changeComponent(id, change),
+      settled: (command) => (kComponentSettlers.has(command.action) ?
+        sceneCommandTarget(document.tree, command)?.componentId ?? null :
+        null),
+      changed
+    });
     this.#unsubscribe = [
-      options.document.subscribe("change", (change) => this.#settle(change)),
-      options.document.subscribe("reset", () => this.#discard())
+      document.subscribe("change", (change) => {
+        this.transforms.settle(change);
+        this.components.settle(change);
+      }),
+      document.subscribe("reset", () => {
+        this.transforms.clear();
+        this.components.clear();
+      })
     ];
   }
 
@@ -54,14 +98,14 @@ export class SceneDraft extends Emitter<SceneDraftEvents> {
   ): SceneTransformJSON {
     return {
       ...actor.transform,
-      ...this.#transforms.get(actor.id)
+      ...this.transforms.pending(actor.id)
     };
   }
 
   component(
     entry: ComponentEntry
   ): ComponentEntry {
-    const change = this.#components.get(entry.id);
+    const change = this.components.pending(entry.id);
 
     return change === undefined ? entry : {
       ...entry,
@@ -69,86 +113,9 @@ export class SceneDraft extends Emitter<SceneDraftEvents> {
     };
   }
 
-  editTransform(
-    id: string,
-    patch: SceneTransformPatch
-  ): void {
-    const transform = {
-      ...this.#transforms.get(id),
-      ...patch
-    };
-    this.#transforms.set(id, transform);
-    this.#view.previewTransform(id, transform);
-    this.emit("change");
-  }
-
-  editComponent(
-    id: string,
-    change: ComponentChange
-  ): void {
-    this.#components.set(id, change);
-    this.#view.previewComponent(id, change);
-    this.emit("change");
-  }
-
-  commitTransform(
-    id: string,
-    patch: SceneTransformPatch
-  ): void {
-    this.#transforms.delete(id);
-    if (!this.#writes.transform(id, patch)) {
-      this.#view.previewTransform(id, {});
-    }
-    this.emit("change");
-  }
-
-  discardTransform(
-    id: string
-  ): void {
-    if (this.#transforms.delete(id)) {
-      this.#view.previewTransform(id, {});
-      this.emit("change");
-    }
-  }
-
-  commitComponent(
-    id: string,
-    change: ComponentChange
-  ): void {
-    this.#components.delete(id);
-    if (!this.#writes.changeComponent(id, change)) {
-      this.#view.previewComponent(id, ComponentChange.NONE);
-    }
-    this.emit("change");
-  }
-
   dispose(): void {
     for (const unsubscribe of this.#unsubscribe) {
       unsubscribe();
     }
-  }
-
-  #settle(
-    { command }: SceneChange
-  ): void {
-    switch (command.action) {
-      case "actor-transformed":
-        this.#transforms.delete(command.id);
-        break;
-      case "component-changed":
-        this.#components.delete(command.id);
-        break;
-      case "actor-overridden":
-        this.#transforms.delete(Systems.InstancePath.join(command.id, command.path));
-        break;
-      case "component-overridden":
-        this.#components.delete(Systems.InstancePath.join(command.id, command.path));
-        break;
-    }
-  }
-
-  #discard(): void {
-    this.#transforms.clear();
-    this.#components.clear();
   }
 }

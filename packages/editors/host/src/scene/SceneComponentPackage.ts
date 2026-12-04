@@ -9,6 +9,7 @@ import type {
 // Import Internal Dependencies
 import type { AssetDocumentKind } from "../lease/AssetLease.ts";
 import type { EditorSession } from "../session/EditorSession.ts";
+import type { ContentFit } from "./ContentFit.ts";
 import type { ComponentForm } from "./FormRows.ts";
 import type { SceneComponentCategory } from "./SceneComponentCategory.ts";
 
@@ -25,7 +26,7 @@ export interface SceneComponentKind<
   /**
    * Data a component of this kind starts with when the scene editor adds it.
    */
-  initialData?: Systems.JSONObject;
+  initialData?: Systems.JSONObject | ContentFit<Partial<TData>>;
   /**
    * Name of a registered `@jolly-pixel/ui` icon. Without it, the kind shows
    * the icon of its first asset kind that has one.

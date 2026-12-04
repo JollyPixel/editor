@@ -4,7 +4,10 @@ import {
   EditorRuntime,
   type SessionConnection
 } from "@jolly-pixel/editor.host";
-import type { SceneAssetResolver } from "@jolly-pixel/editor.host/scene";
+import {
+  fitContent,
+  type SceneAssetResolver
+} from "@jolly-pixel/editor.host/scene";
 import { Systems } from "@jolly-pixel/ecs";
 import { BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import { withTimeout } from "@jolly-pixel/utils";
@@ -116,7 +119,7 @@ export class AssetRenderer {
       const { definition, initialData = {} } = kind.component;
       const component = definition.create(
         actor,
-        definition.parse(initialData),
+        definition.parse(fitContent(initialData, null)),
         {
           mode: "edit",
           assets: new Systems.ComponentAssets(

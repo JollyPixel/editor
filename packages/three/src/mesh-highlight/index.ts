@@ -41,6 +41,10 @@ export {
   type HighlightPassTarget
 } from "./renderers/HighlightPassRenderer.ts";
 export type { HighlightOverlay } from "./overlays/HighlightOverlay.ts";
+export {
+  computeLocalBoundingBox,
+  type LocalBoundingBoxOptions
+} from "./overlays/computeLocalBoundingBox.ts";
 export type {
   HighlightOverlayCreateOptions,
   HighlightOverlayFactory

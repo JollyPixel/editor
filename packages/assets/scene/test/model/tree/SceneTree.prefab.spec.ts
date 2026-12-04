@@ -10,7 +10,7 @@ import {
   COMPONENT_DATA_MAX_LENGTH,
   SceneTransform
 } from "#src/index.ts";
-import type { SceneCommand } from "#src/network/types.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
   component,
@@ -25,17 +25,17 @@ const kOtherScene = { id: "scene-2", kind: "scene" };
 describe("SceneTree.accepts around a prefab instance", () => {
   const cases: [string, SceneCommand, boolean][] = [
     ["an actor added under the instance", {
-      action: "actor-added",
-      actors: [actor("D", { parentId: "P" })]
+      action: "node-added",
+      nodes: [actor("D", { parentId: "P" })]
     }, false],
     ["a move under the instance", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "C",
       parentId: "P",
       transform: kTransform
     }, false],
     ["a move of the instance under an actor", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "P",
       parentId: "A",
       transform: kTransform

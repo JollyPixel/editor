@@ -3,6 +3,7 @@ import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
   ownedCopy,
   type AddActorOptions,
+  type AssetReferenceJSON,
   type ConnectOptions,
   type SceneActorPlacement,
   type SceneAnchorJSON,
@@ -11,6 +12,7 @@ import {
   type SceneEnvironmentJSON
 } from "@jolly-pixel/asset.scene/client";
 import type { Systems } from "@jolly-pixel/ecs";
+import { fitContent } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../access/SceneAccess.ts";
@@ -24,10 +26,15 @@ import type {
   ComponentFocus,
   SelectionStore
 } from "../state/SelectionStore.ts";
-import type { SceneAssetSlots } from "./SceneEditing.ts";
+import { ActorWrites } from "./ActorWrites.ts";
+import type {
+  SceneAssetSlots,
+  SceneLiveView
+} from "./SceneEditing.ts";
 
 // CONSTANTS
 const kActorName = "Actor";
+const kFolderName = "Folder";
 
 type PickedAssets = Record<string, AssetReferenceData>;
 
@@ -43,6 +50,7 @@ export interface SceneActionsOptions {
   components: Pick<SceneComponents, "requiredAssetSlots" | "find">;
   assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
   anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
+  content: Pick<SceneLiveView, "contentBounds">;
   access: Pick<SceneAccess, "can" | "readOnly">;
 }
 
@@ -54,6 +62,8 @@ export class SceneActions {
   #components: Pick<SceneComponents, "requiredAssetSlots" | "find">;
   #assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
   #anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
+  #content: Pick<SceneLiveView, "contentBounds">;
+  #writes: ActorWrites;
 
   constructor(
     options: SceneActionsOptions
@@ -64,7 +74,9 @@ export class SceneActions {
     this.#components = options.components;
     this.#assetSlots = options.assetSlots;
     this.#anchors = options.anchors;
+    this.#content = options.content;
     this.#access = options.access;
+    this.#writes = new ActorWrites(options.document, options.access);
   }
 
   undo(): boolean {
@@ -84,6 +96,25 @@ export class SceneActions {
       parentId,
       anchor
     });
+  }
+
+  addFolder(
+    parentId: string | null
+  ): string | null {
+    if (!this.#access.can("hierarchy")) {
+      return null;
+    }
+
+    const placed = parentId !== null && this.#document.tree.canContain(parentId);
+    const id = this.#document.addFolder({
+      name: kFolderName,
+      parentId: placed ? parentId : null
+    });
+    if (id !== null) {
+      this.#selection.select([id]);
+    }
+
+    return id;
   }
 
   async addInstance(
@@ -126,7 +157,10 @@ export class SceneActions {
 
     const id = this.#document.addComponent(actorId, {
       type,
-      data: structuredClone(this.#components.find(type)?.initialData ?? {}),
+      data: fitContent(
+        this.#components.find(type)?.initialData ?? {},
+        this.#content.contentBounds(actorId)
+      ),
       assets
     });
     if (id !== null) {
@@ -211,27 +245,53 @@ export class SceneActions {
       return;
     }
 
-    this.#history.record(SCENE_HISTORY_SCOPE, "Move actor", () => {
+    this.#history.record(SCENE_HISTORY_SCOPE, "Move", () => {
       for (const { id, beforeId, ...placement } of moves) {
-        this.#document.move(id, placement, {
-          transform: rebaseTransform(this.#document.tree, this.#anchors, id, placement),
-          ...beforeId === undefined ? {} : { beforeId }
-        });
+        if (this.#document.tree.folder(id) === undefined) {
+          this.#document.move(id, placement, {
+            transform: rebaseTransform(this.#document.tree, this.#anchors, id, placement),
+            ...beforeId === undefined ? {} : { beforeId }
+          });
+        }
+        else {
+          this.#moveFolder(id, placement.parentId, beforeId);
+        }
       }
     });
+  }
+
+  rename(
+    id: string,
+    name: string
+  ): boolean {
+    return this.#writes.rename(id, name);
+  }
+
+  changeVisibility(
+    id: string,
+    visible: boolean
+  ): boolean {
+    return this.#writes.changeVisibility(id, visible);
+  }
+
+  changeComponentAssets(
+    id: string,
+    assets: Record<string, AssetReferenceJSON | null>
+  ): boolean {
+    return this.#writes.changeComponentAssets(id, assets);
   }
 
   removeComponent(
     id: string
   ): boolean {
-    return this.#access.can("components") && this.#document.removeComponent(id);
+    return this.#access.can("components", id) && this.#document.removeComponent(id);
   }
 
   moveComponent(
     id: string,
     beforeId?: string
   ): boolean {
-    return this.#access.can("components") && this.#document.moveComponent(id, beforeId);
+    return this.#access.can("components", id) && this.#document.moveComponent(id, beforeId);
   }
 
   connect(
@@ -280,6 +340,26 @@ export class SceneActions {
     }
 
     return id;
+  }
+
+  #moveFolder(
+    id: string,
+    parentId: string | null,
+    beforeId: string | undefined
+  ): void {
+    const { tree } = this.#document;
+    const keepsActorParent = tree.actorParentId(id) === tree.nearestActor(parentId);
+    const transforms = keepsActorParent ? [] : Array.from(tree.childActors(id), (actor) => {
+      return {
+        id: actor.id,
+        transform: rebaseTransform(tree, this.#anchors, actor.id, { parentId })
+      };
+    });
+
+    this.#document.moveFolder(id, parentId, {
+      ...beforeId === undefined ? {} : { beforeId },
+      transforms
+    });
   }
 
   #duplicateComponent(

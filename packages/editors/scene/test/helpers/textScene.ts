@@ -15,7 +15,7 @@ import type { TextRenderer } from "@jolly-pixel/backend.three";
 import {
   BUILT_IN_COMPONENTS,
   BUILT_IN_PACKAGE
-} from "../../src/components/builtInComponents.ts";
+} from "../../src/components/builtIn/package.ts";
 import { SceneComponents } from "../../src/components/SceneComponents.ts";
 import { EditAssets } from "../../src/scene/EditAssets.ts";
 import { SceneBinding } from "../../src/scene/SceneBinding.ts";
@@ -123,9 +123,6 @@ export function createTextScene(
     },
     log: {
       push: (content) => String(log.push(content))
-    },
-    updates: {
-      loaded: () => binding.rebuild()
     }
   });
   const binding = new SceneBinding({
@@ -139,6 +136,7 @@ export function createTextScene(
     prefabs: createPrefabScenes().scenes,
     sceneId: "level"
   });
+  assets.subscribe("loaded", () => binding.rebuild());
 
   function changeCatalog(
     change: () => void

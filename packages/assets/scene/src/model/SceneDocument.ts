@@ -8,13 +8,17 @@ import {
   randomId,
   withBefore
 } from "@jolly-pixel/asset.common";
+import { InstancePath } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import type { ComponentChange } from "./changes/ComponentChange.ts";
-import type { OverrideChange } from "./changes/OverrideChange.ts";
+import { ComponentChange } from "./changes/ComponentChange.ts";
+import {
+  OverrideChange,
+  type OverrideEntry
+} from "./changes/OverrideChange.ts";
 import { SceneTree, type SceneTreeReader } from "./tree/SceneTree.ts";
-import { SceneTransform } from "./changes/SceneTransform.ts";
-import { invert } from "./history/sceneInverse.ts";
+import { SceneTransform } from "./SceneTransform.ts";
+import { invertSceneCommand } from "./command/sceneCommands.ts";
 import {
   captureSceneImage,
   restoreSceneImages,
@@ -23,16 +27,21 @@ import {
 import type {
   AssetReferenceJSON,
   JSONObject,
-  SceneActorJSON,
+  SceneActorOverrideJSON,
   SceneActorPlacement,
+  SceneActorTransformJSON,
   SceneAnchorJSON,
   SceneCommand,
   SceneComponentJSON,
+  SceneComponentOverrideJSON,
   SceneEnvironmentJSON,
+  SceneNodeJSON,
   SceneSnapshot,
   SceneTransformJSON,
   SceneTransformPatch
-} from "../network/types.ts";
+} from "./types.ts";
+
+type ComponentAssets = Record<string, AssetReferenceJSON | null>;
 
 export type { SceneImage };
 
@@ -56,6 +65,16 @@ export interface AddActorOptions {
   anchor?: SceneAnchorJSON;
 }
 
+export interface AddFolderOptions {
+  id?: string;
+  name: string;
+  parentId?: string | null;
+  /**
+   * The sibling to land before; last when omitted.
+   */
+  beforeId?: string;
+}
+
 export interface MoveActorOptions {
   /**
    * The transform relative to the new parent, or to its anchor.
@@ -67,11 +86,23 @@ export interface MoveActorOptions {
   beforeId?: string;
 }
 
+export interface MoveFolderOptions {
+  /**
+   * The sibling to land before; last when omitted.
+   */
+  beforeId?: string;
+  /**
+   * New transforms of the actors the folder holds, relative to their new
+   * parent actor.
+   */
+  transforms?: readonly SceneActorTransformJSON[];
+}
+
 export interface AddComponentOptions {
   id?: string;
   type: string;
   data?: JSONObject;
-  assets?: Record<string, AssetReferenceJSON | null>;
+  assets?: ComponentAssets;
   /**
    * The component to land before; last when omitted.
    */
@@ -136,13 +167,33 @@ export class SceneDocument extends CommandDocument<
     return added ? id : null;
   }
 
+  addFolder(
+    options: AddFolderOptions
+  ): string | null {
+    const {
+      id = randomId(),
+      name,
+      parentId = null,
+      beforeId
+    } = options;
+    const added = this.addSubtree([{
+      kind: "folder",
+      id,
+      name,
+      parentId,
+      visible: true
+    }], beforeId);
+
+    return added ? id : null;
+  }
+
   addSubtree(
-    actors: readonly SceneActorJSON[],
+    nodes: readonly SceneNodeJSON[],
     beforeId?: string
   ): boolean {
     return this.commit({
-      action: "actor-added",
-      actors: [...actors],
+      action: "node-added",
+      nodes: [...nodes],
       ...withBefore(beforeId)
     });
   }
@@ -151,7 +202,7 @@ export class SceneDocument extends CommandDocument<
     id: string
   ): boolean {
     return this.commit({
-      action: "actor-removed",
+      action: "node-removed",
       id
     });
   }
@@ -160,22 +211,14 @@ export class SceneDocument extends CommandDocument<
     id: string,
     name: string
   ): boolean {
-    return this.commit({
-      action: "actor-renamed",
-      id,
-      name
-    });
+    return this.writeActor(id, { name });
   }
 
   changeVisibility(
     id: string,
     visible: boolean
   ): boolean {
-    return this.commit({
-      action: "actor-visibility",
-      id,
-      visible
-    });
+    return this.writeActor(id, { visible });
   }
 
   move(
@@ -186,7 +229,7 @@ export class SceneDocument extends CommandDocument<
     const { parentId, anchor } = placement;
 
     return this.commit({
-      action: "actor-moved",
+      action: "node-moved",
       id,
       parentId,
       transform: options.transform,
@@ -195,15 +238,96 @@ export class SceneDocument extends CommandDocument<
     });
   }
 
+  moveFolder(
+    id: string,
+    parentId: string | null,
+    options: MoveFolderOptions = {}
+  ): boolean {
+    const { beforeId, transforms = [] } = options;
+
+    return this.commit({
+      action: "node-moved",
+      id,
+      parentId,
+      ...transforms.length === 0 ? {} : { transforms: structuredClone([...transforms]) },
+      ...withBefore(beforeId)
+    });
+  }
+
   transform(
     id: string,
     transform: SceneTransformPatch
   ): boolean {
-    return this.commit({
-      action: "actor-transformed",
-      id,
-      transform
-    });
+    return this.writeActor(id, { transform });
+  }
+
+  writeActor(
+    id: string,
+    entry: SceneActorOverrideJSON
+  ): boolean {
+    const inner = InstancePath.parse(id);
+    if (inner !== null) {
+      return this.override(OverrideChange.actor({
+        id: inner.instanceId,
+        path: inner.path,
+        set: entry
+      }));
+    }
+
+    const { name, visible, transform = {} } = entry;
+
+    return allCommitted([
+      name === undefined ? null : this.commit({
+        action: "node-renamed",
+        id,
+        name
+      }),
+      visible === undefined ? null : this.commit({
+        action: "node-visibility",
+        id,
+        visible
+      }),
+      Object.keys(transform).length === 0 ? null : this.commit({
+        action: "actor-transformed",
+        id,
+        transform
+      })
+    ]);
+  }
+
+  writeComponent(
+    id: string,
+    entry: SceneComponentOverrideJSON
+  ): boolean {
+    const inner = InstancePath.parse(id);
+    if (inner !== null) {
+      return this.override(OverrideChange.component({
+        id: inner.instanceId,
+        path: inner.path,
+        set: entry
+      }));
+    }
+
+    const { data = {}, assets = {} } = entry;
+
+    return allCommitted([
+      Object.keys(data).length === 0 ?
+        null :
+        this.commit(new ComponentChange({ data }).toCommand(id)),
+      Object.keys(assets).length === 0 ? null : this.commit({
+        action: "component-assets-changed",
+        id,
+        assets
+      })
+    ]);
+  }
+
+  applyOverrideEntry(
+    override: OverrideEntry
+  ): boolean {
+    return override.group === "actors" ?
+      this.writeActor(override.path, override.entry) :
+      this.writeComponent(override.path, override.entry);
   }
 
   addComponent(
@@ -262,18 +386,18 @@ export class SceneDocument extends CommandDocument<
     id: string,
     change: ComponentChange
   ): boolean {
-    return this.commit(change.toCommand(id));
+    const inner = InstancePath.parse(id);
+
+    return inner === null ?
+      this.commit(change.toCommand(id)) :
+      this.override(change.toOverride(inner.instanceId, inner.path));
   }
 
   changeComponentAssets(
     id: string,
-    assets: Record<string, AssetReferenceJSON | null>
+    assets: ComponentAssets
   ): boolean {
-    return this.commit({
-      action: "component-assets-changed",
-      id,
-      assets
-    });
+    return this.writeComponent(id, { assets });
   }
 
   connect(
@@ -329,6 +453,14 @@ export class SceneDocument extends CommandDocument<
   }
 }
 
+function allCommitted(
+  commits: readonly (boolean | null)[]
+): boolean {
+  const made = commits.filter((committed) => committed !== null);
+
+  return made.length > 0 && made.every(Boolean);
+}
+
 function sceneState(
   tree: SceneTree
 ): CommandState<SceneCommand, SceneSnapshot, SceneImage> {
@@ -338,7 +470,7 @@ function sceneState(
     apply: (command) => tree.apply(command),
     load: (snapshot) => tree.load(snapshot),
     captureImage: (command) => captureSceneImage(tree, command),
-    invert: (command) => invert(tree, command),
+    invert: (command) => invertSceneCommand(tree, command),
     restored: (images) => restoreSceneImages(tree, images)
   };
 }

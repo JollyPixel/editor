@@ -34,13 +34,13 @@ scene.add(grid); // self-updating: no manual .update() call needed
 - [Grid](docs/Grid.md): Ground-plane grid mesh. (TSL, `THREE.WebGPURenderer`).
 - [MarqueeBox](docs/MarqueeBox.md): Empty axis-aligned box with animated two-color dashed edges, for 3D selections, moved and resized by [BoxControls](docs/BoxControls.md). (TSL, `THREE.WebGPURenderer`).
 - [MeshHighlight](docs/mesh-highlight/index.md): Draws local and peer selection, with outline and postprocess rendering techniques.
-- [Scene gizmos](docs/SceneGizmos.md): Wireframe camera frustum and light markers for an editor viewport.
+- [Scene gizmos](docs/SceneGizmos.md): Wireframe camera frustum, light, audio and anchor markers for an editor viewport.
 - [Skies](docs/Skies.md): Studio, day and night background nodes for an editor viewport. (TSL, `THREE.WebGPURenderer`).
 - [TransformControls](docs/TransformControls.md): Customizable translate, rotate and scale gizmo for one `THREE.Object3D`, with a configurable orientation and pivot.
 
 ### Utilities
 
-- [Utilities](docs/utilities.md): Coordinate conversions between world, client and normalized device space (`projectToClient`, `clientToNdc`), and `createCanvas2D` for canvas-backed textures.
+- [Utilities](docs/utilities.md): Coordinate conversions between world, client and normalized device space (`projectToClient`, `clientToNdc`), ray picking (`intersectGround`, `pickBox`, `pickPoint`), `snapValue`, `DragPlacement` for dragging objects with the pointer, and `createCanvas2D` for canvas-backed textures.
 
 ### Network
 

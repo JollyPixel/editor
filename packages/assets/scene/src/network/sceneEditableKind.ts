@@ -6,17 +6,15 @@ import type {
 import type { AssetRoomNotice } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { SCENE_KIND } from "../asset/scene.ts";
+import { SCENE_KIND } from "../model/kinds.ts";
 import type { SceneDocument } from "../model/SceneDocument.ts";
-import {
-  sceneCommandProtocol,
-  sceneCommandSchema
-} from "./SceneCommand.schema.ts";
+import { sceneCommandSchema } from "../model/SceneCommand.schema.ts";
+import { sceneCommandProtocol } from "./sceneCommandProtocol.ts";
 import {
   sceneDocumentKind,
   type SyncedSceneDocument
 } from "./sceneDocumentKind.ts";
-import type { SceneCommand } from "./types.ts";
+import type { SceneCommand } from "../model/types.ts";
 
 export type SceneEditableKind = EditableDocumentKind<
   typeof SCENE_KIND,

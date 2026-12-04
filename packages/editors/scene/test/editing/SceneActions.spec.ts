@@ -72,6 +72,35 @@ describe("SceneActions", () => {
     close(transform.rotation.y, 90);
   });
 
+  test("moves a folder out of an actor keeping the world pose of its actors, as one step", () => {
+    const { document, history, actions } = createActions();
+    const parentId = document.addActor({
+      name: "Parent",
+      transform: {
+        position: { x: 10, y: 0, z: 0 },
+        rotation: { x: 0, y: 90, z: 0 }
+      }
+    })!;
+    const folderId = document.addFolder({ name: "Props", parentId })!;
+    const rockId = document.addActor({
+      name: "Rock",
+      parentId: folderId,
+      transform: { position: { x: 1, y: 0, z: 0 } }
+    })!;
+
+    actions.move([{ id: folderId, parentId: null }]);
+
+    const { transform } = document.tree.actor(rockId)!;
+    assert.strictEqual(document.tree.folder(folderId)!.parentId, null);
+    close(transform.position.x, 10);
+    close(transform.position.z, -1);
+    close(transform.rotation.y, 90);
+
+    history.undo(SCENE_HISTORY_SCOPE);
+    assert.strictEqual(document.tree.folder(folderId)!.parentId, parentId);
+    assert.deepEqual(document.tree.actor(rockId)!.transform.position, { x: 1, y: 0, z: 0 });
+  });
+
   test("moves an actor onto an anchor keeping its world pose", () => {
     const spawn = { component: "map", key: "object:spawn" };
     const { document, actions } = createActions(null, {

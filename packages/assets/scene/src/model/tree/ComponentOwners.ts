@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { SceneActorView } from "../../network/types.ts";
+import type { SceneActorView } from "../types.ts";
 
 export class ComponentOwners {
   readonly #owners = new Map<string, string>();

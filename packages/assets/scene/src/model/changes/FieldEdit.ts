@@ -16,6 +16,10 @@ export class FieldEdit<TFields extends object> {
     return this.unset.some((key) => Object.hasOwn(this.set, key));
   }
 
+  get touchesNothing(): boolean {
+    return this.fields().length === 0;
+  }
+
   fields(): FieldKey<TFields>[] {
     return [...keysIn(this.set), ...this.unset];
   }
@@ -50,6 +54,19 @@ export class FieldEdit<TFields extends object> {
 
     return new FieldEdit(set, unset);
   }
+}
+
+export function definedValues<TValue>(
+  record: Partial<Record<string, TValue>>
+): Record<string, TValue> {
+  const defined: Record<string, TValue> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (value !== undefined) {
+      defined[key] = value;
+    }
+  }
+
+  return defined;
 }
 
 export function keysIn<TFields extends object>(

@@ -5,7 +5,7 @@ import type { NamedSceneComponentPackage } from "@jolly-pixel/editor.host/scene"
 import {
   BUILT_IN_COMPONENTS,
   BUILT_IN_PACKAGE
-} from "../../src/components/builtInComponents.ts";
+} from "../../src/components/builtIn/package.ts";
 import { SceneComponents } from "../../src/components/SceneComponents.ts";
 
 export function createSceneComponents(

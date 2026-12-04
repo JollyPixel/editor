@@ -5,20 +5,22 @@ import {
   type JSONValue,
   type SceneComponentJSON
 } from "@jolly-pixel/asset.scene/client";
-import type {
-  AssetRow,
-  FieldRow,
-  FormRow,
-  ListRow,
-  SceneComponentKind
+import {
+  fitContent,
+  jsonCopy,
+  type AssetRow,
+  type ContentBounds,
+  type FieldPath,
+  type FieldRow,
+  type FormRow,
+  type ListItemAction,
+  type ListRow,
+  type SceneComponentKind
 } from "@jolly-pixel/editor.host/scene";
 import { Systems } from "@jolly-pixel/ecs";
+import { is } from "@jolly-pixel/utils";
 
-// Import Internal Dependencies
-import {
-  readField,
-  type ParsedData
-} from "./componentForms.ts";
+type ParsedData = object;
 
 export interface InspectedField {
   kind: "field";
@@ -104,12 +106,26 @@ export class ComponentInspection {
   }
 
   addItem(
-    list: InspectedList
+    list: InspectedList,
+    bounds: Readonly<ContentBounds> | null
   ): ComponentChange {
     return this.#writeItems(
       list,
-      (items) => [...items, structuredClone(list.row.seed)]
+      (items) => [...items, fitContent(list.row.seed, bounds)]
     );
+  }
+
+  applyAction(
+    list: InspectedList,
+    index: number,
+    action: ListItemAction,
+    bounds: Readonly<ContentBounds>
+  ): ComponentChange {
+    return this.#writeItems(list, (items) => items.map(
+      (item, position) => (position === index ?
+        jsonCopy(action.apply(item, bounds)) :
+        item)
+    ));
   }
 
   removeItem(
@@ -261,4 +277,24 @@ function variantsSource(
   }
 
   return source;
+}
+
+function readField(
+  data: ParsedData,
+  path: FieldPath
+): unknown {
+  const [key, nested] = path;
+  const value = ownField(data, key);
+  if (nested === undefined) {
+    return value;
+  }
+
+  return is.object(value) ? ownField(value, nested) : undefined;
+}
+
+function ownField(
+  data: object,
+  key: string
+): unknown {
+  return Object.hasOwn(data, key) ? Reflect.get(data, key) : undefined;
 }

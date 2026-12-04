@@ -1,5 +1,6 @@
 // Import Internal Dependencies
 import {
+  definedValues,
   FieldEdit,
   keysIn
 } from "./FieldEdit.ts";
@@ -15,7 +16,7 @@ import type {
   SceneComponentOverrideJSON,
   SceneOverridesJSON,
   SceneOverridesView
-} from "../../network/types.ts";
+} from "../types.ts";
 
 type ComponentAssets = NonNullable<SceneComponentOverrideJSON["assets"]>;
 type ActorOverrideView = NonNullable<SceneOverridesView["actors"]>[string];
@@ -257,19 +258,6 @@ function withEntry<TEntry>(
   }
 
   return hasKeys(next) ? next : undefined;
-}
-
-function definedValues<TValue>(
-  record: Partial<Record<string, TValue>>
-): Record<string, TValue> {
-  const defined: Record<string, TValue> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (value !== undefined) {
-      defined[key] = value;
-    }
-  }
-
-  return defined;
 }
 
 function hasKeys(

@@ -14,15 +14,12 @@ import {
 // Import Internal Dependencies
 import {
   sceneAssetKind,
-  type SceneState
+  type SceneTree
 } from "#src/index.ts";
-import type { SceneTree } from "#src/model/tree/SceneTree.ts";
-import { SceneTransform } from "#src/model/changes/SceneTransform.ts";
+import { SceneTransform } from "#src/model/SceneTransform.ts";
 import { sceneDocumentKind } from "#src/network/sceneDocumentKind.ts";
-import type {
-  SceneNetworkCommand,
-  SceneSnapshot
-} from "#src/network/types.ts";
+import type { SceneSnapshot } from "#src/model/types.ts";
+import type { SceneNetworkCommand } from "#src/network/types.ts";
 import {
   actor,
   loadedTree,
@@ -32,12 +29,12 @@ import {
 } from "../helpers/scene.ts";
 
 function serverTree(
-  server: LiveAssetRoom<SceneState, SceneNetworkCommand>
+  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>
 ): SceneTree {
-  return loadedTree(server.state.snapshot().actors);
+  return loadedTree(server.state.toJSON().nodes);
 }
 
-async function createRoom(): Promise<LiveAssetRoom<SceneState, SceneNetworkCommand>> {
+async function createRoom(): Promise<LiveAssetRoom<SceneTree, SceneNetworkCommand>> {
   const server = new LiveAssetRoom(sceneAssetKind());
   server.state.load(sceneFile(sampleActors()));
   await server.connect("A");
@@ -47,7 +44,7 @@ async function createRoom(): Promise<LiveAssetRoom<SceneState, SceneNetworkComma
 }
 
 async function connectClient(
-  server: LiveAssetRoom<SceneState, SceneNetworkCommand>,
+  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>,
   clientId: string
 ) {
   const room = mockAssetRoom<SceneNetworkCommand, SceneSnapshot>(clientId);
@@ -94,12 +91,12 @@ describe("scene room", () => {
     const server = await createRoom();
 
     await server.receive("A", networkCommand({
-      action: "actor-renamed",
+      action: "node-renamed",
       id: "B",
       name: "Renamed"
     }, { clientId: "A" }));
     await server.receive("B", networkCommand({
-      action: "actor-removed",
+      action: "node-removed",
       id: "A"
     }, { clientId: "B", basis: 0 }));
 
@@ -110,12 +107,12 @@ describe("scene room", () => {
     const server = await createRoom();
 
     await server.receive("A", networkCommand({
-      action: "actor-renamed",
+      action: "node-renamed",
       id: "B",
       name: "Renamed"
     }, { clientId: "A" }));
     await server.receive("B", networkCommand({
-      action: "actor-removed",
+      action: "node-removed",
       id: "A"
     }, { clientId: "B" }));
 
@@ -137,12 +134,12 @@ describe("scene room", () => {
     client.deliver();
 
     client.document.addActor({ id: "D", name: "D", parentId: "A" });
-    await server.receive("A", networkCommand({ action: "actor-removed", id: "A" }, { clientId: "A" }));
+    await server.receive("A", networkCommand({ action: "node-removed", id: "A" }, { clientId: "A" }));
     client.deliver();
     await client.flush();
     client.deliver();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.snapshot());
+    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
     assert.equal(serverTree(server).has("D"), false);
   });
 
@@ -156,15 +153,15 @@ describe("scene room", () => {
       beforeId: "A"
     });
     await server.receive("A", networkCommand({
-      action: "actor-added",
-      actors: [actor("Z")],
+      action: "node-added",
+      nodes: [actor("Z")],
       beforeId: "A"
     }, { clientId: "A" }));
     client.deliver();
     await client.flush();
     client.deliver();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.snapshot());
-    assert.deepEqual([...serverTree(server).actorIds()], ["Z", "C", "A", "B"]);
+    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
+    assert.deepEqual([...serverTree(server).nodeIds()], ["Z", "C", "A", "B"]);
   });
 });

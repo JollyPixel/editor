@@ -13,7 +13,8 @@ import {
   COMPONENT_DATA_MAX_LENGTH,
   SCENE_FILE,
   sceneAssetKind,
-  SceneState
+  SceneTree,
+  SceneTransform
 } from "#src/index.ts";
 import {
   actor,
@@ -36,8 +37,8 @@ function encodeJSON(
 
 function loadInto(
   content: Uint8Array
-): SceneState {
-  const state = new SceneState();
+): SceneTree {
+  const state = new SceneTree();
   sceneAssetKind().load(state, content);
 
   return state;
@@ -46,7 +47,7 @@ function loadInto(
 describe("scene kind load", () => {
   const cases: [string, Uint8Array][] = [
     ["content that is not JSON", new TextEncoder().encode("{")],
-    ["an unknown file version", encodeJSON({ ...sceneFile([]), version: 2 })],
+    ["an unknown file version", encodeJSON({ ...sceneFile([]), version: 3 })],
     ["an actor listed before its parent", encodeJSON(sceneFile([
       actor("child", { parentId: "parent" }),
       actor("parent")
@@ -98,7 +99,7 @@ describe("scene kind load", () => {
 });
 
 describe("scene kind assets", () => {
-  function referencingState(): SceneState {
+  function referencingState(): SceneTree {
     return loadInto(encodeJSON(sceneFile([
       actor("A", {
         components: [
@@ -129,7 +130,7 @@ describe("scene kind assets", () => {
       ["texture-2", "texture-3"]
     ]));
 
-    assert.deepEqual(state.dependencies(), [
+    assert.deepEqual(state.references(), [
       { id: "dusk-2", kind: "environment" },
       { id: "map-2", kind: "voxelmap" },
       kTexture,
@@ -151,17 +152,41 @@ describe("scene kind commands", () => {
 
     commands.apply(state, stored as never);
 
-    assert.equal(state.snapshot().environment, null);
+    assert.equal(state.toJSON().environment, null);
+  });
+
+  test("replays the stored actor commands of earlier scenes as node commands", () => {
+    const state = loadInto(encodeJSON(sceneFile([actor("A")])));
+    const { commands } = sceneAssetKind();
+    assert.ok(commands?.upcast);
+    const stored = [
+      { action: "actor-added", actors: [actor("B", { parentId: "A" })] },
+      { action: "actor-renamed", id: "B", name: "Bee" },
+      { action: "actor-moved", id: "B", parentId: null, transform: SceneTransform.create() },
+      { action: "actor-visibility", id: "A", visible: false },
+      { action: "actor-removed", id: "A" }
+    ];
+
+    for (const command of stored) {
+      commands.apply(state, commands.upcast(command) as never);
+    }
+
+    assert.deepEqual(state.toJSON().nodes, [actor("B", { name: "Bee" })]);
   });
 });
 
 describe("scene kind build", () => {
-  test("expands the compact file into the scene file a game reads", async() => {
+  test("expands the compact file into the scene file a game reads, without its folders", async() => {
     const { environment } = sceneFile([]);
     const stored = encodeJSON({
-      version: 1,
+      version: 2,
       environment,
-      actors: [{ id: "A", name: "A", parentId: null, components: [] }]
+      nodes: [
+        { kind: "folder", id: "F", name: "F", parentId: null },
+        { id: "A", name: "A", parentId: "F", components: [] },
+        { kind: "folder", id: "G", name: "G", parentId: "A", visible: false },
+        { id: "B", name: "B", parentId: "G", components: [] }
+      ]
     });
     const handler = sceneAssetKind();
 
@@ -181,6 +206,17 @@ describe("scene kind build", () => {
           scale: { x: 1, y: 1, z: 1 }
         },
         components: []
+      }, {
+        id: "B",
+        name: "B",
+        parentId: "A",
+        visible: true,
+        transform: {
+          position: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0 },
+          scale: { x: 1, y: 1, z: 1 }
+        },
+        components: []
       }]
     });
   });
@@ -193,7 +229,7 @@ describe("scene kind create", () => {
 
     const decoded = SCENE_FILE.decode(await handler.serialize(state));
 
-    assert.deepEqual(decoded.actors, []);
+    assert.deepEqual(decoded.nodes, []);
     assert.equal(decoded.environment, null);
   });
 
@@ -201,12 +237,12 @@ describe("scene kind create", () => {
     const state = sceneAssetKind().create("scene-1");
 
     assert.equal(state.accepts({
-      action: "actor-added",
-      actors: [actor("P", { prefab: { id: "scene-1", kind: "scene" } })]
+      action: "node-added",
+      nodes: [actor("P", { prefab: { id: "scene-1", kind: "scene" } })]
     }), false);
     assert.equal(state.accepts({
-      action: "actor-added",
-      actors: [actor("P", { prefab: kScene })]
+      action: "node-added",
+      nodes: [actor("P", { prefab: kScene })]
     }), true);
   });
 });

@@ -14,7 +14,7 @@ import {
   assetReferenceSchema,
   componentDataSchema,
   sceneTransformSchema
-} from "../network/SceneCommand.schema.ts";
+} from "../model/SceneCommand.schema.ts";
 import type { SceneRefs } from "./SceneRefs.ts";
 
 export const transformPatchSchema = z.partial(sceneTransformSchema).check(

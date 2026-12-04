@@ -12,7 +12,6 @@ import type {
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import { ActorWrites } from "../../../src/editing/ActorWrites.ts";
 import { InstanceOverrides } from "../../../src/editing/InstanceOverrides.ts";
 import { SceneActions } from "../../../src/editing/SceneActions.ts";
 import type {
@@ -40,7 +39,6 @@ type HierarchyEditing = Pick<
   SceneEditing,
   | "document"
   | "access"
-  | "writes"
   | "live"
   | "selection"
   | "anchorPicks"
@@ -95,7 +93,6 @@ export function createHierarchy(
     presence: new PresenceStore(),
     components,
     access,
-    writes: new ActorWrites(document, access),
     overrides: new InstanceOverrides({
       document,
       history,
@@ -110,6 +107,7 @@ export function createHierarchy(
       components,
       assetSlots,
       anchors: binding,
+      content: binding,
       access
     }),
     assetSlots

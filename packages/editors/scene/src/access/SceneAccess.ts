@@ -31,10 +31,10 @@ export class SceneAccess {
 
   can(
     capability: SceneCapability,
-    actorId?: string
+    targetId?: string
   ): boolean {
-    const inner = actorId !== undefined &&
-      Systems.InstancePath.parse(actorId) !== null;
+    const inner = targetId !== undefined &&
+      Systems.InstancePath.parse(targetId) !== null;
 
     return this.#grants.current.has(inner ? "instances" : capability);
   }

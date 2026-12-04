@@ -11,7 +11,7 @@ You join the studio the way a person does. People with the asset open see your n
 
 - The **catalog** lists every asset: an id, a kind (`scene`, `script`, …) and a path such as `levels/forest.scene.json`. Tools and scripts always name assets by id.
 - Each asset has a **room**. Opening an asset joins it. A person in the same editor sees you there.
-- An asset changes only through **commands** of its kind. A scene command looks like `{ "action": "actor-renamed", "id": "<actor id>", "name": "Player" }`. The JSON Schema of every command is in `jollypixel://schemas/<kind>`.
+- An asset changes only through **commands** of its kind. A scene command looks like `{ "action": "node-renamed", "id": "<actor id>", "name": "Player" }`. The JSON Schema of every command is in `jollypixel://schemas/<kind>`.
 - The studio checks each command against the asset as it is now. It **refuses** a command that conflicts with a change a person just made, and **denies** one your role may not send. Either way the edit is not there: never report it as done.
 - There is no undo for your edits. Tag the asset first and restore the tag if the run goes wrong.
 

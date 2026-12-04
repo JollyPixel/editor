@@ -15,7 +15,7 @@ import type {
 import type { MenuEntry } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { addComponentEntries } from "../../src/components/addComponentEntries.ts";
+import { addComponentEntries } from "../../src/features/hierarchy/addComponentEntries.ts";
 import type { DescribedComponent } from "../../src/components/SceneComponents.ts";
 import { createSceneComponents } from "../helpers/sceneComponents.ts";
 

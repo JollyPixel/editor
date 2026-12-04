@@ -2,7 +2,7 @@
 import { defineCapabilities } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
-import type { SceneCommandAction } from "../network/types.ts";
+import type { SceneCommandAction } from "../model/types.ts";
 
 // CONSTANTS
 export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
@@ -10,11 +10,11 @@ export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
     name: "hierarchy",
     label: "Hierarchy",
     events: [
-      "actor-added",
-      "actor-removed",
-      "actor-moved",
-      "actor-renamed",
-      "actor-visibility"
+      "node-added",
+      "node-removed",
+      "node-moved",
+      "node-renamed",
+      "node-visibility"
     ]
   },
   {

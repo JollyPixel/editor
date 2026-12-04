@@ -8,9 +8,10 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   COMPONENT_DATA_MAX_LENGTH,
+  isSceneActor,
   SceneTransform
 } from "#src/index.ts";
-import type { SceneCommand } from "#src/network/types.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
   component,
@@ -27,41 +28,41 @@ const kOtherScene = { id: "scene-2", kind: "scene" };
 describe("SceneTree.accepts", () => {
   const cases: [string, SceneCommand, boolean][] = [
     ["a subtree under an actor before its child", {
-      action: "actor-added",
-      actors: [actor("D", { parentId: "A" }), actor("E", { parentId: "D" })],
+      action: "node-added",
+      nodes: [actor("D", { parentId: "A" }), actor("E", { parentId: "D" })],
       beforeId: "B"
     }, true],
     ["an actor whose id exists", {
-      action: "actor-added",
-      actors: [actor("B")]
+      action: "node-added",
+      nodes: [actor("B")]
     }, false],
     ["a subtree whose descendant hangs outside it", {
-      action: "actor-added",
-      actors: [actor("D"), actor("E", { parentId: "C" })]
+      action: "node-added",
+      nodes: [actor("D"), actor("E", { parentId: "C" })]
     }, false],
     ["an instance of another scene", {
-      action: "actor-added",
-      actors: [actor("D", { prefab: kOtherScene })]
+      action: "node-added",
+      nodes: [actor("D", { prefab: kOtherScene })]
     }, true],
     ["an instance of the scene itself", {
-      action: "actor-added",
-      actors: [actor("D", { prefab: { id: "scene-1", kind: "scene" } })]
+      action: "node-added",
+      nodes: [actor("D", { prefab: { id: "scene-1", kind: "scene" } })]
     }, false],
     ["a prefab that is not a scene", {
-      action: "actor-added",
-      actors: [actor("D", { prefab: { id: "map-1", kind: "voxelmap" } })]
+      action: "node-added",
+      nodes: [actor("D", { prefab: { id: "map-1", kind: "voxelmap" } })]
     }, false],
     ["an instance with components", {
-      action: "actor-added",
-      actors: [actor("D", { prefab: kOtherScene, components: [component("c")] })]
+      action: "node-added",
+      nodes: [actor("D", { prefab: kOtherScene, components: [component("c")] })]
     }, false],
     ["a subtree with a child under its instance", {
-      action: "actor-added",
-      actors: [actor("D", { prefab: kOtherScene }), actor("E", { parentId: "D" })]
+      action: "node-added",
+      nodes: [actor("D", { prefab: kOtherScene }), actor("E", { parentId: "D" })]
     }, false],
     ["an actor placed before an actor of another parent", {
-      action: "actor-added",
-      actors: [actor("D")],
+      action: "node-added",
+      nodes: [actor("D")],
       beforeId: "B"
     }, false],
     ["a component with data over the size limit", {
@@ -70,26 +71,26 @@ describe("SceneTree.accepts", () => {
       component: component("big", kOversized)
     }, false],
     ["a move under its own descendant", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "A",
       parentId: "B",
       transform: kTransform
     }, false],
     ["a move under an unknown actor", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "C",
       parentId: "missing",
       transform: kTransform
     }, false],
     ["a move to the root before a root actor", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "B",
       parentId: null,
       transform: kTransform,
       beforeId: "C"
     }, true],
     ["a move before an actor of another parent", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "C",
       parentId: null,
       transform: kTransform,
@@ -135,19 +136,19 @@ describe("SceneTree.apply", () => {
     const tree = loadedTree(sampleActors());
 
     tree.apply({
-      action: "actor-added",
-      actors: [actor("D", { parentId: "A" }), actor("E", { parentId: "D" })],
+      action: "node-added",
+      nodes: [actor("D", { parentId: "A" }), actor("E", { parentId: "D" })],
       beforeId: "B"
     });
 
     assert.deepEqual(treeIds(tree), ["A", "D", "E", "B", "C"]);
-    assert.deepEqual(tree.toJSON().actors.map(({ id }) => id), ["A", "D", "E", "B", "C"]);
+    assert.deepEqual(tree.toJSON().nodes.map(({ id }) => id), ["A", "D", "E", "B", "C"]);
   });
 
   test("removes an actor with its subtree and frees its component ids", () => {
     const tree = loadedTree(sampleActors());
 
-    tree.apply({ action: "actor-removed", id: "A" });
+    tree.apply({ action: "node-removed", id: "A" });
 
     assert.deepEqual(treeIds(tree), ["C"]);
     assert.equal(tree.accepts({
@@ -161,7 +162,7 @@ describe("SceneTree.apply", () => {
     const tree = loadedTree(sampleActors());
     const transform = SceneTransform.create({ position: { x: 3, y: 0, z: 0 } });
 
-    tree.apply({ action: "actor-moved", id: "C", parentId: "A", transform, beforeId: "B" });
+    tree.apply({ action: "node-moved", id: "C", parentId: "A", transform, beforeId: "B" });
 
     assert.deepEqual(treeIds(tree), ["A", "C", "B"]);
     assert.deepEqual(tree.actor("C")?.transform, transform);
@@ -232,8 +233,8 @@ describe("SceneTree.placeable", () => {
     const tree = loadedTree(sampleActors());
 
     assert.deepEqual(
-      tree.placeable({ action: "actor-added", actors: [actor("D")], beforeId: "B" }),
-      { action: "actor-added", actors: [actor("D")] }
+      tree.placeable({ action: "node-added", nodes: [actor("D")], beforeId: "B" }),
+      { action: "node-added", nodes: [actor("D")] }
     );
   });
 });
@@ -252,7 +253,7 @@ describe("SceneTree.copySubtree", () => {
   test("gives every actor and component a new id and keeps the copy's parent links", () => {
     const tree = loadedTree([...sampleActors(), actor("D", { parentId: "B" })]);
 
-    const [root, child, grandChild] = tree.copySubtree("A");
+    const [root, child, grandChild] = tree.copySubtree("A").filter(isSceneActor);
 
     assert.deepEqual(
       [root.name, child.name, grandChild.name],

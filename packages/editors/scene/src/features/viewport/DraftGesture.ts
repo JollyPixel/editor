@@ -2,27 +2,23 @@
 import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import type {
   SceneChange,
-  SceneDocument,
-  SceneTransformPatch
+  SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import type { SceneDraft } from "../../state/SceneDraft.ts";
+import type { DraftChannel } from "../../state/DraftTrack.ts";
 
-export interface DraftGestureOptions {
+export interface DraftGestureOptions<TEdit> {
   camera: Pick<OrbitFlyCamera, "enabled">;
   document: Pick<SceneDocument, "on" | "off">;
-  draft: Pick<
-    SceneDraft,
-    "editTransform" | "commitTransform" | "discardTransform"
-  >;
+  channel: DraftChannel<TEdit>;
   onInterrupt: () => void;
 }
 
-export class DraftGesture {
-  #options: DraftGestureOptions;
+export class DraftGesture<TEdit> {
+  #options: DraftGestureOptions<TEdit>;
   #id: string | null = null;
-  #patch: SceneTransformPatch | null = null;
+  #value: TEdit | null = null;
 
   #onDocumentChange = (
     change: SceneChange
@@ -30,7 +26,7 @@ export class DraftGesture {
     if (
       this.#id !== null &&
       change.origin !== "local" &&
-      touchesActor(change, this.#id)
+      this.#options.channel.settles(change, this.#id)
     ) {
       this.#options.onInterrupt();
     }
@@ -43,7 +39,7 @@ export class DraftGesture {
   };
 
   constructor(
-    options: DraftGestureOptions
+    options: DraftGestureOptions<TEdit>
   ) {
     this.#options = options;
     options.document.on("change", this.#onDocumentChange);
@@ -58,38 +54,38 @@ export class DraftGesture {
     id: string
   ): void {
     this.#id = id;
-    this.#patch = null;
+    this.#value = null;
     this.#options.camera.enabled = false;
   }
 
   edit(
-    patch: SceneTransformPatch
+    value: TEdit
   ): void {
     if (this.#id !== null) {
-      this.#patch = patch;
-      this.#options.draft.editTransform(this.#id, patch);
+      this.#value = value;
+      this.#options.channel.edit(this.#id, value);
     }
   }
 
   end(): void {
-    const patch = this.#patch;
+    const value = this.#value;
     const id = this.#release();
     if (id === null) {
       return;
     }
 
-    if (patch === null) {
-      this.#options.draft.discardTransform(id);
+    if (value === null) {
+      this.#options.channel.discard(id);
     }
     else {
-      this.#options.draft.commitTransform(id, patch);
+      this.#options.channel.commit(id, value);
     }
   }
 
   cancel(): void {
     const id = this.#release();
     if (id !== null) {
-      this.#options.draft.discardTransform(id);
+      this.#options.channel.discard(id);
     }
   }
 
@@ -101,26 +97,11 @@ export class DraftGesture {
   #release(): string | null {
     const id = this.#id;
     this.#id = null;
-    this.#patch = null;
+    this.#value = null;
     if (id !== null) {
       this.#options.camera.enabled = true;
     }
 
     return id;
-  }
-}
-
-function touchesActor(
-  change: SceneChange,
-  id: string
-): boolean {
-  const { command } = change;
-  switch (command.action) {
-    case "actor-transformed":
-    case "actor-moved":
-    case "actor-removed":
-      return command.id === id;
-    default:
-      return false;
   }
 }

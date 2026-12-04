@@ -144,7 +144,7 @@ export class SignalsPanel extends LitElement {
   override render(): TemplateResult {
     const editing = this.#editing.current;
     const id = editing?.selection.primary ?? null;
-    if (editing === null || id === null) {
+    if (editing === null || id === null || editing.document.tree.folder(id) !== undefined) {
       return html`<jolly-message>Select an actor to connect its signals.</jolly-message>`;
     }
 

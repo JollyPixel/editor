@@ -54,6 +54,23 @@ Options are `target`, `color` (`"#ffffff"`), `opacity` (`1`), `xray`
 or geometry changes. `color`, `opacity`, `fillOpacity`, and `xray` are writable
 properties. Call `dispose()` when finished.
 
+### computeLocalBoundingBox
+
+Returns the box that `HighlightBoundingBox` draws: the bounds of a target's
+mesh descendants in the target's local space.
+
+```ts
+const box = computeLocalBoundingBox(group, {
+  include: (object) => object.visible
+});
+```
+
+The box covers every instance of an `InstancedMesh` or `BatchedMesh` and
+leaves out the highlight overlays attached under the target. `include` filters
+the descendants: an object for which it returns `false` is left out with its
+children. The target itself is always measured. The returned `Box3` is a new
+object, empty when the target draws nothing.
+
 ### Silhouettes
 
 `HighlightBoxSilhouette` and `HighlightMeshSilhouette` draw thick bars around
@@ -279,6 +296,7 @@ the overlay.
 | Renderer strategies | `MeshHighlightRenderer`, `MeshHighlightRendererFactory`, `MeshHighlightRendererContext`, `HighlightPassTarget` |
 | Overlay contract | `HighlightOverlay`, `HighlightOverlayFactory`, `HighlightOverlayCreateOptions` |
 | Overlay registry | `HighlightOverlayRegistryOptions`, `CreateHighlightOverlayOptions` |
+| Measuring | `LocalBoundingBoxOptions` |
 | Built-in overlays | `HighlightOutlineOptions`, `HighlightBoundingBoxOptions`, `HighlightSilhouetteOptions`, `HighlightBoxSilhouetteOptions`, `HighlightMeshSilhouetteOptions`, `MergedHighlightOverlayOptions` |
 | Postprocess | `HighlightEntry`, `HighlightPassOptions`, `HighlightPassJfaOptions` |
 | Peers | `PeerHighlightsOptions`, `PeerHighlightChangeEventDetail`, `PeerHighlightsEventMap`, `PeerColorAllocator` |

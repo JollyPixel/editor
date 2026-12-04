@@ -15,7 +15,7 @@ import {
 } from "@jolly-pixel/golem.kit";
 
 // Import Internal Dependencies
-import type { SceneCommand } from "#src/network/types.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actorNamed,
   openScene,
@@ -28,7 +28,7 @@ function renames(
 ): SceneCommand[] {
   return Array.from({ length: count }, (_, index) => {
     return {
-      action: "actor-renamed",
+      action: "node-renamed",
       id,
       name: `Sun ${index}`
     };
@@ -40,7 +40,7 @@ describe("SceneAsset", () => {
     const { scene, hosted } = await openScene();
     const sunId = actorNamed(scene, "Sun");
     await hosted.room.receive({
-      action: "actor-removed",
+      action: "node-removed",
       id: sunId
     });
 
@@ -61,7 +61,7 @@ describe("SceneAsset", () => {
     const [rename] = renames(sunId, 1);
 
     await assert.rejects(
-      scene.apply([rename, { action: "actor-renamed", id: "" }]),
+      scene.apply([rename, { action: "node-renamed", id: "" }]),
       (error: unknown) => error instanceof CommandInvalidError && error.index === 1
     );
     await assert.rejects(
@@ -77,7 +77,7 @@ describe("SceneAsset", () => {
     hosted.room.holdAnswers();
     await scene.apply(renames(sunId, 1));
 
-    hosted.room.deny("actor-renamed", "role spectator may only read");
+    hosted.room.deny("node-renamed", "role spectator may only read");
 
     await assert.rejects(scene.settled(), CommandDeniedError);
     await assert.rejects(

@@ -11,6 +11,7 @@ import {
   SCENE_ENVIRONMENT_KIND,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
+  type SceneNodeView,
   type SceneTreeReader
 } from "../network/client.ts";
 
@@ -33,15 +34,25 @@ export class SceneRefs {
   actor(
     nameOrId: string
   ): string {
-    return resolveEntry("actor", nameOrId, this.#tree.actors(), (actor) => {
-      const parent = actor.parentId === null ?
-        undefined :
-        this.#tree.actor(actor.parentId);
+    return resolveEntry("actor", nameOrId, this.#tree.actors(), (actor) => this.#where(actor)).id;
+  }
 
-      return parent === undefined ?
-        `${actor.id} at the root` :
-        `${actor.id} under ${JSON.stringify(parent.name)}`;
-    }).id;
+  node(
+    nameOrId: string
+  ): string {
+    return resolveEntry("actor or folder", nameOrId, this.#tree.nodes(), (node) => this.#where(node)).id;
+  }
+
+  #where(
+    node: SceneNodeView
+  ): string {
+    const parent = node.parentId === null ?
+      undefined :
+      this.#tree.node(node.parentId);
+
+    return parent === undefined ?
+      `${node.id} at the root` :
+      `${node.id} under ${JSON.stringify(parent.name)}`;
   }
 
   asset(

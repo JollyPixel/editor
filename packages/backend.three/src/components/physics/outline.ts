@@ -21,21 +21,20 @@ interface Arc {
   to: number;
 }
 
-export function outlineGeometry(
+export function outlinePoints(
   collider: Readonly<ColliderSettings>
-): THREE.BufferGeometry {
+): number[] {
   const points: number[] = [];
   outlineShape(points, collider.shape);
 
   const { x, y, z } = collider.offset;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(points, 3)
-  );
-  geometry.translate(x, y, z);
+  for (let index = 0; index < points.length; index += 3) {
+    points[index] += x;
+    points[index + 1] += y;
+    points[index + 2] += z;
+  }
 
-  return geometry;
+  return points;
 }
 
 function outlineShape(

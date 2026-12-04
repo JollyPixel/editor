@@ -10,9 +10,15 @@ const kInverseTargetWorld = new THREE.Matrix4();
 const kRelativeMatrix = new THREE.Matrix4();
 const kMeshLocalBox = new THREE.Box3();
 
+export interface LocalBoundingBoxOptions {
+  include?: (object: THREE.Object3D) => boolean;
+}
+
 export function computeLocalBoundingBox(
-  target: THREE.Object3D
+  target: THREE.Object3D,
+  options: LocalBoundingBoxOptions = {}
 ): THREE.Box3 {
+  const { include } = options;
   target.updateWorldMatrix(true, true);
   kInverseTargetWorld.copy(target.matrixWorld).invert();
   const box = new THREE.Box3();
@@ -20,7 +26,10 @@ export function computeLocalBoundingBox(
   const pending = [target];
   while (pending.length > 0) {
     const object = pending.pop()!;
-    if (object !== target && isHighlightOverlay(object)) {
+    if (
+      object !== target &&
+      (isHighlightOverlay(object) || include?.(object) === false)
+    ) {
       continue;
     }
     if (object instanceof THREE.Mesh) {
@@ -30,7 +39,7 @@ export function computeLocalBoundingBox(
       );
       box.union(
         kMeshLocalBox
-          .copy(geometryBounds(object.geometry))
+          .copy(meshBounds(object))
           .applyMatrix4(kRelativeMatrix)
       );
     }
@@ -40,4 +49,21 @@ export function computeLocalBoundingBox(
   }
 
   return box;
+}
+
+function meshBounds(
+  mesh: THREE.Mesh
+): THREE.Box3 {
+  if (
+    mesh instanceof THREE.InstancedMesh ||
+    mesh instanceof THREE.BatchedMesh
+  ) {
+    if (mesh.boundingBox === null) {
+      mesh.computeBoundingBox();
+    }
+
+    return mesh.boundingBox!;
+  }
+
+  return geometryBounds(mesh.geometry);
 }

@@ -8,6 +8,7 @@ import type { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { SceneActions } from "../../../src/editing/SceneActions.ts";
+import type { SceneLiveView } from "../../../src/editing/SceneEditing.ts";
 import { createSceneHistory } from "../../../src/features/history/sceneHistory.ts";
 import type { PrefabScenes } from "../../../src/scene/PrefabScenes.ts";
 import { SelectionStore } from "../../../src/state/SelectionStore.ts";
@@ -17,6 +18,9 @@ import { sceneAccess } from "../sceneAccess.ts";
 import { createSceneComponents } from "../sceneComponents.ts";
 
 // CONSTANTS
+const kNoContent: Pick<SceneLiveView, "contentBounds"> = {
+  contentBounds: () => null
+};
 const kComponents = createSceneComponents([
   "maps",
   {
@@ -46,7 +50,8 @@ const kComponents = createSceneComponents([
 export function createActions(
   picked: AssetReferenceData | null = null,
   anchors: Pick<Systems.SceneAnchorsReader, "findAnchor"> = { findAnchor: () => null },
-  prefabs?: PrefabScenes
+  prefabs?: PrefabScenes,
+  content: Pick<SceneLiveView, "contentBounds"> = kNoContent
 ) {
   const document = new SceneDocument();
   const history = createSceneHistory(document);
@@ -75,6 +80,7 @@ export function createActions(
       }
     },
     anchors,
+    content,
     access
   });
 

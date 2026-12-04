@@ -7,11 +7,13 @@ import {
 import { ownedCopy } from "../ownedCopy.ts";
 import type {
   SceneActorJSON,
+  SceneActorOverrideJSON,
   SceneCommand,
+  SceneComponentOverrideJSON,
   SceneOverridesJSON,
   SceneOverridesView,
   SceneTransformJSON
-} from "../../network/types.ts";
+} from "../types.ts";
 
 export type ActorOverriddenCommand = Extract<SceneCommand, { action: "actor-overridden"; }>;
 export type ComponentOverriddenCommand = Extract<SceneCommand, { action: "component-overridden"; }>;
@@ -23,6 +25,15 @@ export interface OverrideField {
   group: OverrideGroup;
   path: string;
   field: string;
+}
+
+export type OverrideEntry =
+  | { group: "actors"; path: string; entry: SceneActorOverrideJSON; }
+  | { group: "components"; path: string; entry: SceneComponentOverrideJSON; };
+
+export interface OverriddenInstance {
+  id: string;
+  overrides?: SceneOverridesView;
 }
 
 export interface OverrideEdit {
@@ -53,8 +64,16 @@ export class OverrideChange {
     });
   }
 
+  static clearAll(
+    instance: OverriddenInstance
+  ): OverrideChange[] {
+    return overrideEntries(instance.overrides).flatMap(
+      ({ group, path }) => OverrideChange.clear(instance, group, path) ?? []
+    );
+  }
+
   static clear(
-    instance: { id: string; overrides?: SceneOverridesView; },
+    instance: OverriddenInstance,
     group: OverrideGroup,
     path: string
   ): OverrideChange | null {
@@ -173,6 +192,29 @@ export function overrideFields(
       field
     };
   }));
+}
+
+export function overrideEntries(
+  overrides: SceneOverridesView | undefined
+): OverrideEntry[] {
+  const { actors = {}, components = {} } = ownedOverrides(overrides);
+
+  return [
+    ...Object.entries(actors).map(([path, entry]): OverrideEntry => {
+      return {
+        group: "actors",
+        path,
+        entry
+      };
+    }),
+    ...Object.entries(components).map(([path, entry]): OverrideEntry => {
+      return {
+        group: "components",
+        path,
+        entry
+      };
+    })
+  ];
 }
 
 function ownedOverrides(

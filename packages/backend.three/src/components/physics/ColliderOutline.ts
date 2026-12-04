@@ -11,26 +11,23 @@ import {
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { outlineGeometry } from "./outline.ts";
+import { ColliderLines } from "./ColliderLines.ts";
+import { outlinePoints } from "./outline.ts";
 
 // CONSTANTS
 const kWorldMatrix = new THREE.Matrix4();
-const kWorldPosition = new THREE.Vector3();
-const kWorldRotation = new THREE.Quaternion();
 const kWorldScale = new THREE.Vector3();
-const kOutlineRenderOrder = 999;
 const kSolidColor = 0x4ade80;
 const kSensorColor = 0xfbbf24;
 
 export class ColliderOutline extends ActorComponent
   implements RigidBodyEditView {
   readonly #root = new THREE.Group();
-  readonly #materials = {
-    solid: outlineMaterial(kSolidColor),
-    sensor: outlineMaterial(kSensorColor)
-  };
+  readonly #solid = new ColliderLines(kSolidColor);
+  readonly #sensor = new ColliderLines(kSensorColor);
   readonly #drawnScale = new THREE.Vector3();
   #settings: Readonly<RigidBodySettings>;
+  #shown = true;
 
   constructor(
     actor: Actor<any>,
@@ -42,8 +39,9 @@ export class ColliderOutline extends ActorComponent
     });
     this.#settings = settings;
     this.#root.name = "ColliderOutline";
-    actor.node.object3D.add(this.#root);
-    this.#rebuild(worldScale(actor));
+    this.#root.add(this.#solid, this.#sensor);
+    actor.world.sceneManager.graph.scene.add(this.#root);
+    this.#rebuild(this.#follow());
   }
 
   get settings(): Readonly<RigidBodySettings> {
@@ -51,24 +49,25 @@ export class ColliderOutline extends ActorComponent
   }
 
   get shown(): boolean {
-    return this.#root.visible;
+    return this.#shown;
   }
 
   set shown(
     value: boolean
   ) {
-    this.#root.visible = value;
+    this.#shown = value;
+    this.#follow();
   }
 
   draw(
     settings: Readonly<RigidBodySettings>
   ): void {
     this.#settings = settings;
-    this.#rebuild(worldScale(this.actor));
+    this.#rebuild(this.#follow());
   }
 
   update(): void {
-    const scale = worldScale(this.actor);
+    const scale = this.#follow();
     if (!scale.equals(this.#drawnScale)) {
       this.#rebuild(scale);
     }
@@ -76,58 +75,43 @@ export class ColliderOutline extends ActorComponent
 
   protected override onDestroy(): void {
     this.#root.removeFromParent();
-    this.#clear();
-    this.#materials.solid.dispose();
-    this.#materials.sensor.dispose();
+    this.#solid.dispose();
+    this.#sensor.dispose();
+  }
+
+  #follow(): THREE.Vector3 {
+    kWorldMatrix
+      .fromArray(this.actor.transform.global.matrix)
+      .decompose(this.#root.position, this.#root.quaternion, kWorldScale);
+    this.#root.visible = this.#shown &&
+      this.actor.transform.visibleInHierarchy;
+
+    return kWorldScale;
   }
 
   #rebuild(
     scale: THREE.Vector3
   ): void {
     this.#drawnScale.copy(scale);
-    this.#clear();
-    if (scale.x === 0 || scale.y === 0 || scale.z === 0) {
-      return;
-    }
+    const drawn = scale.x !== 0 && scale.y !== 0 && scale.z !== 0;
+    const colliders = drawn ? this.#settings.colliders : [];
 
-    this.#root.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z);
-    for (const collider of this.#settings.colliders) {
-      const lines = new THREE.LineSegments(
-        outlineGeometry(scaleCollider(collider, scale)),
-        collider.sensor ? this.#materials.sensor : this.#materials.solid
-      );
-      lines.renderOrder = kOutlineRenderOrder;
-      this.#root.add(lines);
-    }
-  }
-
-  #clear(): void {
-    for (const child of this.#root.children) {
-      if (child instanceof THREE.LineSegments) {
-        child.geometry.dispose();
-      }
-    }
-    this.#root.clear();
+    this.#solid.redraw(outlines(
+      colliders.filter((collider) => !collider.sensor),
+      scale
+    ));
+    this.#sensor.redraw(outlines(
+      colliders.filter((collider) => collider.sensor),
+      scale
+    ));
   }
 }
 
-function worldScale(
-  actor: Actor<any>
-): THREE.Vector3 {
-  kWorldMatrix
-    .fromArray(actor.transform.global.matrix)
-    .decompose(kWorldPosition, kWorldRotation, kWorldScale);
-
-  return kWorldScale;
-}
-
-function outlineMaterial(
-  color: number
-): THREE.LineBasicMaterial {
-  return new THREE.LineBasicMaterial({
-    color,
-    depthTest: false,
-    transparent: true,
-    toneMapped: false
-  });
+function outlines(
+  colliders: RigidBodySettings["colliders"],
+  scale: THREE.Vector3
+): number[] {
+  return colliders.flatMap(
+    (collider) => outlinePoints(scaleCollider(collider, scale))
+  );
 }

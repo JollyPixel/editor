@@ -100,6 +100,21 @@ registerIcon("actor-prefab", svg`
   />
 `, { tone: "coral" });
 
+registerIcon("actor-folder", svg`
+  <path
+    class="tone-fill"
+    d="M3 9h18v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"
+  />
+  <path
+    d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.5l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5ZM3 10h18"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+`, { tone: "amber" });
+
 registerIcon("actor-anchor", svg`
   <path
     class="tone-fill"
@@ -194,6 +209,25 @@ registerIcon("action-rename", svg`
     d="M15 5l4 4L9 19H5v-4L15 5Z"
     stroke="currentColor"
     stroke-width="1.5"
+    stroke-linejoin="round"
+  />
+`, { tone: "teal" });
+
+registerIcon("action-fit", svg`
+  <rect
+    class="tone-fill"
+    x="8"
+    y="8"
+    width="8"
+    height="8"
+    rx="1"
+  />
+  <path
+    d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
     stroke-linejoin="round"
   />
 `, { tone: "teal" });
