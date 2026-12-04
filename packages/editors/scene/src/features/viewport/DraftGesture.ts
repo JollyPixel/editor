@@ -136,8 +136,8 @@ export function transformDrafts(
       const { command } = change;
       switch (command.action) {
         case "actor-transformed":
-        case "actor-moved":
-        case "actor-removed":
+        case "node-moved":
+        case "node-removed":
           return command.id === id;
         default:
           return false;

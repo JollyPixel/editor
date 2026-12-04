@@ -17,8 +17,10 @@ import {
   SCENE_COMMAND,
   SCENE_EXTENSION,
   SCENE_FILE_VERSION,
+  SCENE_GAME_FILE_VERSION,
   SCENE_KIND,
-  type SceneFile
+  type SceneFile,
+  type SceneGameFile
 } from "./scene.ts";
 import {
   compactSceneFile,
@@ -107,6 +109,14 @@ export class SceneState {
       ...this.snapshot()
     };
   }
+
+  toGameJSON(): SceneGameFile {
+    return {
+      version: SCENE_GAME_FILE_VERSION,
+      environment: this.#tree.environment,
+      actors: this.#tree.gameActors()
+    };
+  }
 }
 
 export function sceneAssetKind(): AssetKindHandler<
@@ -120,7 +130,7 @@ export function sceneAssetKind(): AssetKindHandler<
     },
     build: {
       build: (state) => Promise.resolve(
-        new TextEncoder().encode(JSON.stringify(state.toJSON()))
+        new TextEncoder().encode(JSON.stringify(state.toGameJSON()))
       )
     },
 

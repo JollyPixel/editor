@@ -8,7 +8,8 @@ import {
   type SceneAnchorJSON,
   type SceneComponentJSON,
   type SceneDocument,
-  type SceneEnvironmentJSON
+  type SceneEnvironmentJSON,
+  type SceneTreeReader
 } from "@jolly-pixel/asset.scene/client";
 import type { Systems } from "@jolly-pixel/ecs";
 import { fitContent } from "@jolly-pixel/editor.host/scene";
@@ -32,6 +33,7 @@ import type {
 
 // CONSTANTS
 const kActorName = "Actor";
+const kFolderName = "Folder";
 
 type PickedAssets = Record<string, AssetReferenceData>;
 
@@ -91,6 +93,25 @@ export class SceneActions {
       parentId,
       anchor
     });
+  }
+
+  addFolder(
+    parentId: string | null
+  ): string | null {
+    if (!this.#access.can("hierarchy")) {
+      return null;
+    }
+
+    const placed = parentId !== null && this.#document.tree.canContain(parentId);
+    const id = this.#document.addFolder({
+      name: kFolderName,
+      parentId: placed ? parentId : null
+    });
+    if (id !== null) {
+      this.#selection.select([id]);
+    }
+
+    return id;
   }
 
   async addInstance(
@@ -221,12 +242,17 @@ export class SceneActions {
       return;
     }
 
-    this.#history.record(SCENE_HISTORY_SCOPE, "Move actor", () => {
+    this.#history.record(SCENE_HISTORY_SCOPE, "Move", () => {
       for (const { id, beforeId, ...placement } of moves) {
-        this.#document.move(id, placement, {
-          transform: rebaseTransform(this.#document.tree, this.#anchors, id, placement),
-          ...beforeId === undefined ? {} : { beforeId }
-        });
+        if (this.#document.tree.folder(id) === undefined) {
+          this.#document.move(id, placement, {
+            transform: rebaseTransform(this.#document.tree, this.#anchors, id, placement),
+            ...beforeId === undefined ? {} : { beforeId }
+          });
+        }
+        else {
+          this.#moveFolder(id, placement.parentId, beforeId);
+        }
       }
     });
   }
@@ -292,6 +318,26 @@ export class SceneActions {
     return id;
   }
 
+  #moveFolder(
+    id: string,
+    parentId: string | null,
+    beforeId: string | undefined
+  ): void {
+    const { tree } = this.#document;
+    const keepsActorParent = tree.actorParentId(id) === actorAt(tree, parentId);
+    const transforms = keepsActorParent ? [] : Array.from(
+      tree.childActors(id),
+      (actor) => [actor.id, rebaseTransform(tree, this.#anchors, actor.id, { parentId })] as const
+    );
+    if (!this.#document.moveFolder(id, parentId, beforeId)) {
+      return;
+    }
+
+    for (const [actorId, transform] of transforms) {
+      this.#document.transform(actorId, transform);
+    }
+  }
+
   #duplicateComponent(
     { ownerId, componentId }: ComponentFocus
   ): string[] {
@@ -334,4 +380,15 @@ export class SceneActions {
 
     return assets;
   }
+}
+
+function actorAt(
+  tree: SceneTreeReader,
+  id: string | null
+): string | null {
+  if (id === null || tree.actor(id) !== undefined) {
+    return id;
+  }
+
+  return tree.actorParentId(id);
 }

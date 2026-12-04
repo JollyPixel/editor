@@ -1,25 +1,57 @@
+// CONSTANTS
+const kNodeActions: Readonly<Record<string, string>> = {
+  "actor-added": "node-added",
+  "actor-removed": "node-removed",
+  "actor-moved": "node-moved",
+  "actor-renamed": "node-renamed",
+  "actor-visibility": "node-visibility"
+};
+
+type StoredCommand = Record<string, unknown> & { action: string; };
+
 export function upcastSceneCommand(
   stored: unknown
 ): unknown {
-  if (!isInlineEnvironmentChange(stored)) {
+  if (!isStoredCommand(stored)) {
+    return stored;
+  }
+  if (isInlineEnvironmentChange(stored)) {
+    return {
+      ...stored,
+      environment: null
+    };
+  }
+
+  const action = kNodeActions[stored.action];
+  if (action === undefined) {
     return stored;
   }
 
+  const { actors, ...rest } = stored;
+
   return {
-    ...stored,
-    environment: null
+    ...rest,
+    action,
+    ...actors === undefined ? {} : { nodes: actors }
   };
 }
 
-function isInlineEnvironmentChange(
+function isStoredCommand(
   stored: unknown
-): stored is { action: string; environment: object; } {
+): stored is StoredCommand {
   return typeof stored === "object" &&
     stored !== null &&
     "action" in stored &&
-    stored.action === "environment-changed" &&
-    "environment" in stored &&
-    typeof stored.environment === "object" &&
-    stored.environment !== null &&
-    !("id" in stored.environment);
+    typeof stored.action === "string";
+}
+
+function isInlineEnvironmentChange(
+  stored: StoredCommand
+): boolean {
+  const { environment } = stored;
+
+  return stored.action === "environment-changed" &&
+    typeof environment === "object" &&
+    environment !== null &&
+    !("id" in environment);
 }

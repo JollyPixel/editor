@@ -1,8 +1,10 @@
 // Import Third-party Dependencies
-import type {
-  SceneActorView,
-  SceneComponentView,
-  SceneTreeReader
+import {
+  isSceneFolder,
+  type SceneActorView,
+  type SceneComponentView,
+  type SceneFolderView,
+  type SceneTreeReader
 } from "@jolly-pixel/asset.scene/client";
 import { Systems } from "@jolly-pixel/ecs";
 import {
@@ -30,6 +32,7 @@ import type { ComponentFocus } from "../../state/SelectionStore.ts";
 
 // CONSTANTS
 export const PREFAB_ICON = "actor-prefab";
+export const FOLDER_ICON = "actor-folder";
 const kAnchorIcon = "actor-anchor";
 const kMissingAnchor = "The anchor is gone from the asset; its actors sit at the parent's origin";
 const kMissingComponent = "No package of this project provides this component. Its data is kept.";
@@ -82,19 +85,19 @@ export class HierarchyRows {
   }
 
   static read(
-    tree: Pick<SceneTreeReader, "actorIds" | "actor" | "canContain">,
+    tree: Pick<SceneTreeReader, "nodes" | "canContain">,
     sources: RowSources
   ): HierarchyRows {
     const rows = new HierarchyRows();
-    for (const id of tree.actorIds()) {
-      const actor = tree.actor(id);
-      if (actor === undefined) {
+    for (const node of tree.nodes()) {
+      if (isSceneFolder(node)) {
+        rows.#addFolder(node, sources);
         continue;
       }
 
-      rows.#add(actor, !tree.canContain(id), sources);
-      if (actor.prefab !== undefined) {
-        for (const inner of sources.live.expandedActors(id)) {
+      rows.#add(node, !tree.canContain(node.id), sources);
+      if (node.prefab !== undefined) {
+        for (const inner of sources.live.expandedActors(node.id)) {
           rows.#add(inner, true, sources);
         }
       }
@@ -124,7 +127,7 @@ export class HierarchyRows {
     return this.#componentRows.get(id) ?? null;
   }
 
-  isActor(
+  isNode(
     id: string
   ): boolean {
     return this.#sections.has(id);
@@ -217,7 +220,7 @@ export class HierarchyRows {
     if (
       this.isInner(detail.targetId) ||
       this.componentRow(detail.targetId) !== null ||
-      detail.movedIds.some((id) => !this.isActor(id) || this.isInner(id))
+      detail.movedIds.some((id) => !this.isNode(id) || this.isInner(id))
     ) {
       return false;
     }
@@ -301,18 +304,8 @@ export class HierarchyRows {
       this.#anchorNode(actorAnchor(actor.id, { component, key: anchor.key }), anchor);
     }
 
-    const parent = actor.parentId === null ?
-      undefined :
-      this.#sections.get(actor.parentId);
-    if (actor.parentId === null || parent === undefined) {
-      this.roots.push(node);
-
-      return;
-    }
-
-    if (actor.anchor === undefined) {
-      this.#parents.set(actor.id, actor.parentId);
-      parent.actors.push(node);
+    if (actor.anchor === undefined || actor.parentId === null) {
+      this.#attach(node, actor.parentId);
 
       return;
     }
@@ -322,6 +315,44 @@ export class HierarchyRows {
     const rowNode = this.#nodes.get(rowId) ?? this.#anchorNode(row, null);
     this.#parents.set(actor.id, rowId);
     (rowNode.children ??= []).push(node);
+  }
+
+  #addFolder(
+    folder: SceneFolderView,
+    { marks, access }: Pick<RowSources, "marks" | "access">
+  ): void {
+    const badges = marks.badges(folder.id);
+    const node: TreeNode = {
+      id: folder.id,
+      label: folder.name,
+      icon: FOLDER_ICON,
+      visible: folder.visible,
+      renamable: access.can("hierarchy", folder.id),
+      ...badges.length > 0 ? { badges } : {}
+    };
+    this.#nodes.set(folder.id, node);
+    this.#sections.set(folder.id, {
+      components: [],
+      loose: [],
+      actors: [],
+      closed: false
+    });
+    this.#attach(node, folder.parentId);
+  }
+
+  #attach(
+    node: TreeNode,
+    parentId: string | null
+  ): void {
+    const parent = parentId === null ? undefined : this.#sections.get(parentId);
+    if (parentId === null || parent === undefined) {
+      this.roots.push(node);
+
+      return;
+    }
+
+    this.#parents.set(node.id, parentId);
+    parent.actors.push(node);
   }
 
   #componentNode(

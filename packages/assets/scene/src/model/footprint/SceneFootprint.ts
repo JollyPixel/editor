@@ -2,18 +2,22 @@
 import { overrideFields } from "../changes/OverrideChange.ts";
 import { sceneWriteRefs } from "./SceneCommandKeys.ts";
 import type { SceneTreeReader } from "../tree/SceneTree.ts";
+import {
+  isSceneFolder,
+  nodeComponents
+} from "../tree/sceneNodes.ts";
 import { SceneTransform } from "../changes/SceneTransform.ts";
 import { SceneValueRef } from "./SceneValueRef.ts";
 import type {
-  SceneActorView,
   SceneCommand,
   SceneComponentView,
-  SceneEnvironmentView
+  SceneEnvironmentView,
+  SceneNodeView
 } from "../../network/types.ts";
 
 type FootprintTree = Pick<
   SceneTreeReader,
-  "actor" | "subtree" | "componentOwner" | "environment"
+  "node" | "subtree" | "componentOwner" | "environment"
 >;
 
 export class SceneFootprint {
@@ -22,33 +26,33 @@ export class SceneFootprint {
     command: SceneCommand
   ): SceneFootprint {
     switch (command.action) {
-      case "actor-added":
+      case "node-added":
         return new SceneFootprint(
           command,
           [],
-          command.actors.slice(0, 1).map(({ parentId }) => parentId)
+          command.nodes.slice(0, 1).map(({ parentId }) => parentId)
         );
-      case "actor-removed":
+      case "node-removed":
         return new SceneFootprint(command, tree.subtree(command.id));
-      case "actor-moved":
-        return SceneFootprint.#actor(command, tree.actor(command.id), [command.parentId]);
-      case "actor-renamed":
-      case "actor-visibility":
+      case "node-moved":
+        return SceneFootprint.#node(command, tree.node(command.id), [command.parentId]);
+      case "node-renamed":
+      case "node-visibility":
       case "actor-transformed":
       case "actor-overridden":
       case "component-overridden":
-        return SceneFootprint.#actor(command, tree.actor(command.id));
+        return SceneFootprint.#node(command, tree.node(command.id));
       case "component-added":
       case "component-removed":
       case "component-moved":
-        return SceneFootprint.#actor(command, tree.actor(command.actorId), [command.actorId]);
+        return SceneFootprint.#node(command, tree.node(command.actorId), [command.actorId]);
       case "connection-added":
       case "connection-removed": {
         const ownerId = tree.componentOwner(command.componentId);
 
         return ownerId === undefined ?
           SceneFootprint.unknown(command) :
-          SceneFootprint.#actor(command, tree.actor(ownerId), [ownerId]);
+          SceneFootprint.#node(command, tree.node(ownerId), [ownerId]);
       }
       case "component-changed":
       case "component-assets-changed": {
@@ -56,7 +60,7 @@ export class SceneFootprint {
 
         return ownerId === undefined ?
           SceneFootprint.unknown(command) :
-          SceneFootprint.#actor(command, tree.actor(ownerId), [ownerId]);
+          SceneFootprint.#node(command, tree.node(ownerId), [ownerId]);
       }
       case "environment-changed":
         return new SceneFootprint(command, [], [], tree.environment);
@@ -69,30 +73,30 @@ export class SceneFootprint {
     return new SceneFootprint(command);
   }
 
-  static #actor(
+  static #node(
     command: SceneCommand,
-    actor: SceneActorView | undefined,
+    node: SceneNodeView | undefined,
     touched: readonly (string | null)[] = []
   ): SceneFootprint {
-    return new SceneFootprint(command, actor === undefined ? [] : [actor], touched);
+    return new SceneFootprint(command, node === undefined ? [] : [node], touched);
   }
 
-  readonly actors: readonly SceneActorView[];
+  readonly nodes: readonly SceneNodeView[];
   readonly environment: SceneEnvironmentView | undefined;
   readonly #command: SceneCommand;
   readonly #containers: readonly (string | null)[];
 
   constructor(
     command: SceneCommand,
-    actors: readonly SceneActorView[] = [],
+    nodes: readonly SceneNodeView[] = [],
     touched: readonly (string | null)[] = [],
     environment?: SceneEnvironmentView
   ) {
-    this.actors = actors;
+    this.nodes = nodes;
     this.environment = environment;
     this.#command = command;
     this.#containers = [
-      ...actors.map(({ parentId }) => parentId),
+      ...nodes.map(({ parentId }) => parentId),
       ...touched
     ];
   }
@@ -100,14 +104,14 @@ export class SceneFootprint {
   conflictRefs(): SceneValueRef[] {
     const command = this.#command;
     switch (command.action) {
-      case "actor-removed":
-        return this.actors.length === 0 ?
-          actorRefs(command.id) :
-          this.actors.flatMap(wholeActorRefs);
-      case "actor-moved":
+      case "node-removed":
+        return this.nodes.length === 0 ?
+          nodeRefs(command.id) :
+          this.nodes.flatMap(wholeNodeRefs);
+      case "node-moved":
         return [
-          SceneValueRef.actorParent(command.id),
-          ...transformRefs(command.id)
+          SceneValueRef.nodeParent(command.id),
+          ...command.transform === undefined ? [] : transformRefs(command.id)
         ];
       case "component-added":
       case "component-moved":
@@ -115,15 +119,15 @@ export class SceneFootprint {
       case "component-removed":
         return [
           SceneValueRef.actorComponents(command.actorId),
-          ...this.actors
-            .flatMap(({ components }) => components)
+          ...this.nodes
+            .flatMap(nodeComponents)
             .filter(({ id }) => id === command.id)
             .flatMap(componentRefs)
         ];
-      case "actor-added":
+      case "node-added":
         return [];
-      case "actor-renamed":
-      case "actor-visibility":
+      case "node-renamed":
+      case "node-visibility":
       case "actor-transformed":
       case "component-changed":
       case "component-assets-changed":
@@ -153,7 +157,7 @@ export class SceneFootprint {
   guardRefs(): SceneValueRef[] {
     const command = this.#command;
 
-    return command.action === "actor-removed" ?
+    return command.action === "node-removed" ?
       [...this.conflictRefs(), SceneValueRef.subtree(command.id)] :
       this.conflictRefs();
   }
@@ -163,8 +167,8 @@ function createdRefs(
   command: SceneCommand
 ): SceneValueRef[] {
   switch (command.action) {
-    case "actor-added":
-      return command.actors.flatMap(wholeActorRefs);
+    case "node-added":
+      return command.nodes.flatMap(wholeNodeRefs);
     case "component-added":
       return componentRefs(command.component);
     default:
@@ -172,25 +176,33 @@ function createdRefs(
   }
 }
 
-function wholeActorRefs(
-  actor: SceneActorView
+function wholeNodeRefs(
+  node: SceneNodeView
 ): SceneValueRef[] {
+  if (isSceneFolder(node)) {
+    return [
+      SceneValueRef.nodeName(node.id),
+      SceneValueRef.nodeVisibility(node.id),
+      SceneValueRef.nodeParent(node.id)
+    ];
+  }
+
   return [
-    ...actorRefs(actor.id),
-    ...actor.components.flatMap(componentRefs),
-    ...overrideFields(actor.overrides).map(
-      ({ group, path, field }) => SceneValueRef.override(actor.id, group, path, field)
+    ...nodeRefs(node.id),
+    ...node.components.flatMap(componentRefs),
+    ...overrideFields(node.overrides).map(
+      ({ group, path, field }) => SceneValueRef.override(node.id, group, path, field)
     )
   ];
 }
 
-function actorRefs(
+function nodeRefs(
   id: string
 ): SceneValueRef[] {
   return [
-    SceneValueRef.actorName(id),
-    SceneValueRef.actorVisibility(id),
-    SceneValueRef.actorParent(id),
+    SceneValueRef.nodeName(id),
+    SceneValueRef.nodeVisibility(id),
+    SceneValueRef.nodeParent(id),
     ...transformRefs(id),
     SceneValueRef.actorComponents(id)
   ];

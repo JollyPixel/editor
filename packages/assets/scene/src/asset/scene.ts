@@ -7,6 +7,7 @@ import { SceneTransform } from "../model/changes/SceneTransform.ts";
 import type {
   JSONObject,
   SceneActorJSON,
+  SceneEnvironmentJSON,
   SceneSnapshot,
   SceneTransformJSON
 } from "../network/types.ts";
@@ -17,7 +18,8 @@ import { SCENE_CAPABILITIES } from "./capabilities.ts";
 export const SCENE_KIND = "scene";
 export const SCENE_COMMAND = "scene.command";
 export const SCENE_EXTENSION = ".scene.json";
-export const SCENE_FILE_VERSION = 1;
+export const SCENE_FILE_VERSION = 2;
+export const SCENE_GAME_FILE_VERSION = 1;
 export const SCENE_SELECTION_PRESENCE_KEY = "actor";
 export const SCENE_ENVIRONMENT_KIND = "environment";
 const kCameraPosition = { x: 0, y: 2, z: 6 };
@@ -35,11 +37,17 @@ export type SceneFile = SceneSnapshot & {
   version: typeof SCENE_FILE_VERSION;
 };
 
+export interface SceneGameFile {
+  version: typeof SCENE_GAME_FILE_VERSION;
+  environment: SceneEnvironmentJSON;
+  actors: SceneActorJSON[];
+}
+
 export function createSceneFile(): SceneFile {
   return {
     version: SCENE_FILE_VERSION,
     environment: null,
-    actors: []
+    nodes: []
   };
 }
 
@@ -47,7 +55,7 @@ export function createStarterSceneFile(): SceneFile {
   return {
     version: SCENE_FILE_VERSION,
     environment: null,
-    actors: [
+    nodes: [
       seedActor("Main Camera", "Camera", { projectionMode: "perspective" }, {
         position: kCameraPosition,
         rotation: { x: kCameraPitch, y: 0, z: 0 }

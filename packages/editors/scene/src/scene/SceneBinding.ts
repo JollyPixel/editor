@@ -177,7 +177,7 @@ export class SceneBinding
     ids: Iterable<string>
   ): THREE.Box3 {
     const bounds = new THREE.Box3();
-    for (const id of ids) {
+    for (const id of [...ids].flatMap((nodeId) => this.#liveActorIds(nodeId))) {
       const actor = this.#instance.actor(id);
       if (actor !== null) {
         bounds.expandByObject(actor.node.object3D);
@@ -295,21 +295,27 @@ export class SceneBinding
     const { tree } = this.#document;
 
     switch (command.action) {
-      case "actor-added":
-        this.#buildActors(command.actors.map((actor) => actor.id));
+      case "node-added":
+        this.#buildActors(command.nodes.map((node) => node.id));
         break;
-      case "actor-removed":
-        this.#instance.remove(command.id);
+      case "node-removed":
+        for (const node of change.image.before.nodes) {
+          this.#instance.remove(node.id);
+        }
         this.#forgetPickTargets();
         this.#actorsChanged();
         break;
-      case "actor-moved":
-        this.#reparent(command.id);
+      case "node-moved":
+        this.#placeNode(command.id);
         break;
-      case "actor-renamed":
-      case "actor-visibility":
+      case "node-renamed":
       case "actor-transformed":
         this.#syncActor(command.id);
+        break;
+      case "node-visibility":
+        for (const id of this.#liveActorIds(command.id)) {
+          this.#syncActor(id);
+        }
         break;
       case "component-added":
       case "component-assets-changed":
@@ -350,7 +356,7 @@ export class SceneBinding
 
   #rebuild(): void {
     this.#clear();
-    this.#buildActors(this.#document.tree.actorIds());
+    this.#buildActors(this.#document.tree.nodeIds());
     this.#environment.apply(this.#document.tree.environment);
   }
 
@@ -362,12 +368,14 @@ export class SceneBinding
   #buildActors(
     ids: Iterable<string>
   ): void {
-    const { tree } = this.#document;
     const files: SceneActorJSON[] = [];
     for (const id of ids) {
-      const file = tree.actor(id);
+      const file = this.#document.tree.gameActor(id);
       if (file !== undefined) {
-        files.push(ownedCopy(file));
+        files.push({
+          ...file,
+          visible: this.#shown(file)
+        });
       }
     }
 
@@ -383,14 +391,30 @@ export class SceneBinding
     }
   }
 
-  #reparent(
+  #placeNode(
     id: string
   ): void {
-    const file = this.#document.tree.actor(id);
-    if (file !== undefined) {
-      this.#instance.reparent(id, file.parentId, file.anchor);
-      this.#syncActor(id);
+    const { tree } = this.#document;
+    for (const actorId of this.#liveActorIds(id)) {
+      this.#instance.reparent(actorId, tree.actorParentId(actorId), tree.actor(actorId)?.anchor);
+      this.#syncActor(actorId);
     }
+  }
+
+  #liveActorIds(
+    id: string
+  ): string[] {
+    const { tree } = this.#document;
+
+    return tree.folder(id) === undefined ?
+      [id] :
+      Array.from(tree.childActors(id), (actor) => actor.id);
+  }
+
+  #shown(
+    file: SceneActorView
+  ): boolean {
+    return file.visible && !this.#document.tree.hiddenByFolder(file.id);
   }
 
   #syncActor(
@@ -404,6 +428,7 @@ export class SceneBinding
 
     this.#instance.write(id, {
       ...file,
+      visible: this.#shown(file),
       transform: {
         ...file.transform,
         ...patch

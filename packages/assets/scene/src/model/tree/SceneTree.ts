@@ -2,21 +2,21 @@
 import {
   findNextId,
   insertedBefore,
-  InvalidEntryError,
   OrderedTree
 } from "@jolly-pixel/asset.common";
 
 // Import Internal Dependencies
-import { SCENE_KIND } from "../../asset/scene.ts";
 import type {
   AssetReferenceJSON,
   SceneActorJSON,
-  SceneActorPlacement,
   SceneActorView,
   SceneCommand,
   SceneComponentView,
   SceneConnectionView,
   SceneEnvironmentView,
+  SceneFolderView,
+  SceneNodeJSON,
+  SceneNodeView,
   SceneSnapshot
 } from "../../network/types.ts";
 import { ComponentChange } from "../changes/ComponentChange.ts";
@@ -31,10 +31,19 @@ import {
   actorReferences,
   rebindActor
 } from "./sceneReferences.ts";
+import {
+  isPrefabInstance,
+  isSceneActor,
+  isSceneFolder
+} from "./sceneNodes.ts";
 import { copySubtree } from "./subtreeCopy.ts";
+import {
+  findNodeListProblem,
+  fitsDataLimit,
+  isPlainId
+} from "./nodeListProblems.ts";
 
-// CONSTANTS
-export const COMPONENT_DATA_MAX_LENGTH = 65_536;
+export { COMPONENT_DATA_MAX_LENGTH } from "./nodeListProblems.ts";
 
 export type SceneTreeReader = Pick<
   SceneTree,
@@ -43,9 +52,17 @@ export type SceneTreeReader = Pick<
   | "has"
   | "canContain"
   | "canHoldComponents"
+  | "node"
+  | "nodes"
+  | "nodeIds"
   | "actor"
   | "actors"
-  | "actorIds"
+  | "folder"
+  | "actorParentId"
+  | "childActors"
+  | "hiddenByFolder"
+  | "gameActor"
+  | "gameActors"
   | "ancestorIds"
   | "findNextSibling"
   | "subtree"
@@ -59,21 +76,16 @@ export type SceneTreeReader = Pick<
   | "toJSON"
 >;
 
-interface ActorListContext {
-  hasActor(id: string): boolean;
-  hasComponent(id: string): boolean;
-  isOuterParent(actor: SceneActorView, index: number): boolean;
-  isOwnScene(sceneId: string): boolean;
-}
+type NodeMovedCommand = Extract<SceneCommand, { action: "node-moved"; }>;
 
 export interface SceneTreeOptions {
   sceneId?: string;
 }
 
 export class SceneTree {
-  #actors = new OrderedTree<SceneActorView>({
-    entry: "actor",
-    canContain: (actor) => !isPrefabInstance(actor)
+  #nodes = new OrderedTree<SceneNodeView>({
+    entry: "node",
+    canContain: (node) => isSceneFolder(node) || !isPrefabInstance(node)
   });
   #owners = new ComponentOwners();
   #environment: SceneEnvironmentView = null;
@@ -86,7 +98,7 @@ export class SceneTree {
   }
 
   get size(): number {
-    return this.#actors.size;
+    return this.#nodes.size;
   }
 
   get environment(): SceneEnvironmentView {
@@ -96,67 +108,140 @@ export class SceneTree {
   has(
     id: string
   ): boolean {
-    return this.#actors.has(id);
+    return this.#nodes.has(id);
   }
 
   canContain(
     id: string | null
   ): boolean {
-    return this.#actors.isParent(id);
+    return this.#nodes.isParent(id);
   }
 
   canHoldComponents(
     id: string
   ): boolean {
-    const actor = this.#actors.peek(id);
+    const actor = this.actor(id);
 
     return actor !== undefined && !isPrefabInstance(actor);
+  }
+
+  node(
+    id: string
+  ): SceneNodeView | undefined {
+    return this.#nodes.peek(id);
+  }
+
+  nodes(): IterableIterator<SceneNodeView> {
+    return this.#nodes.scan();
+  }
+
+  * nodeIds(): IterableIterator<string> {
+    for (const node of this.#nodes.scan()) {
+      yield node.id;
+    }
   }
 
   actor(
     id: string
   ): SceneActorView | undefined {
-    return this.#actors.peek(id);
+    const node = this.#nodes.peek(id);
+
+    return node !== undefined && isSceneActor(node) ? node : undefined;
   }
 
-  actors(): IterableIterator<SceneActorView> {
-    return this.#actors.scan();
-  }
-
-  * actorIds(): IterableIterator<string> {
-    for (const actor of this.#actors.scan()) {
-      yield actor.id;
+  * actors(): IterableIterator<SceneActorView> {
+    for (const node of this.#nodes.scan()) {
+      if (isSceneActor(node)) {
+        yield node;
+      }
     }
+  }
+
+  folder(
+    id: string
+  ): SceneFolderView | undefined {
+    const node = this.#nodes.peek(id);
+
+    return node !== undefined && isSceneFolder(node) ? node : undefined;
+  }
+
+  actorParentId(
+    id: string
+  ): string | null {
+    for (const ancestorId of this.#nodes.ancestorIds(id)) {
+      if (this.actor(ancestorId) !== undefined) {
+        return ancestorId;
+      }
+    }
+
+    return null;
+  }
+
+  * childActors(
+    id: string | null
+  ): IterableIterator<SceneActorView> {
+    for (const child of this.#nodes.peekChildren(id)) {
+      if (isSceneFolder(child)) {
+        yield* this.childActors(child.id);
+      }
+      else {
+        yield child;
+      }
+    }
+  }
+
+  hiddenByFolder(
+    id: string
+  ): boolean {
+    for (const ancestorId of this.#nodes.ancestorIds(id)) {
+      if (this.folder(ancestorId)?.visible === false) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  gameActor(
+    id: string
+  ): SceneActorJSON | undefined {
+    const actor = this.actor(id);
+
+    return actor === undefined ? undefined : this.#gameActor(actor);
+  }
+
+  gameActors(): SceneActorJSON[] {
+    return Array.from(this.actors(), (actor) => this.#gameActor(actor));
   }
 
   ancestorIds(
     id: string
   ): IterableIterator<string> {
-    return this.#actors.ancestorIds(id);
+    return this.#nodes.ancestorIds(id);
   }
 
   findNextSibling(
     id: string
   ): string | undefined {
-    return this.#actors.findNextSibling(id);
+    return this.#nodes.findNextSibling(id);
   }
 
   subtree(
     id: string
-  ): SceneActorView[] {
-    return this.#actors.peekSubtree(id);
+  ): SceneNodeView[] {
+    return this.#nodes.peekSubtree(id);
   }
 
   copySubtree(
     id: string
-  ): SceneActorJSON[] {
-    const source = this.#actors.peekSubtree(id);
+  ): SceneNodeJSON[] {
+    const source = this.#nodes.peekSubtree(id);
     const [root] = source;
     if (root === undefined) {
       return [];
     }
     const siblingNames = new Set(
-      this.#actors.peekChildren(root.parentId).map(({ name }) => name)
+      this.#nodes.peekChildren(root.parentId).map(({ name }) => name)
     );
 
     return copySubtree(source, siblingNames);
@@ -167,10 +252,9 @@ export class SceneTree {
   ): string[] {
     const wanted = new Set(ids);
 
-    return [...this.#actors.scan()]
-      .map((actor) => actor.id)
+    return [...this.nodeIds()]
       .filter((id) => wanted.has(id) &&
-        ![...this.#actors.ancestorIds(id)].some((parentId) => wanted.has(parentId)));
+        ![...this.#nodes.ancestorIds(id)].some((parentId) => wanted.has(parentId)));
   }
 
   component(
@@ -225,7 +309,7 @@ export class SceneTree {
         kind
       });
     }
-    for (const actor of this.#actors.scan()) {
+    for (const actor of this.actors()) {
       for (const { id, kind } of actorReferences(actor)) {
         references.set(`${kind}:${id}`, {
           id,
@@ -240,8 +324,8 @@ export class SceneTree {
   rebind(
     idMap: ReadonlyMap<string, string>
   ): void {
-    for (const id of this.actorIds()) {
-      this.#actors.update(id, (actor) => rebindActor(actor, idMap));
+    for (const actor of [...this.actors()]) {
+      this.#updateActor(actor.id, (current) => rebindActor(current, idMap));
     }
     if (this.#environment !== null) {
       this.#environment = {
@@ -271,16 +355,16 @@ export class SceneTree {
     }
 
     switch (command.action) {
-      case "actor-added":
-        return this.#canAdd(command.actors);
-      case "actor-removed":
-      case "actor-renamed":
-      case "actor-visibility":
+      case "node-added":
+        return this.#canAdd(command.nodes);
+      case "node-removed":
+      case "node-renamed":
+      case "node-visibility":
+        return this.#nodes.has(command.id);
+      case "node-moved":
+        return this.#canMove(command);
       case "actor-transformed":
-        return this.#actors.has(command.id);
-      case "actor-moved":
-        return !isAnchorWithoutParent(command) &&
-          this.#actors.canMove(command.id, command.parentId, command.beforeId);
+        return this.actor(command.id) !== undefined;
       case "component-added":
         return this.canHoldComponents(command.actorId) &&
           !this.#owners.has(command.component.id) &&
@@ -311,51 +395,56 @@ export class SceneTree {
     command: SceneCommand
   ): void {
     switch (command.action) {
-      case "actor-added":
-        this.#insert(command.actors, command.beforeId);
+      case "node-added":
+        this.#insert(command.nodes, command.beforeId);
         break;
 
-      case "actor-removed":
-        for (const actor of this.#actors.remove(command.id)) {
-          this.#owners.forget(actor);
+      case "node-removed":
+        for (const node of this.#nodes.remove(command.id)) {
+          if (isSceneActor(node)) {
+            this.#owners.forget(node);
+          }
         }
         break;
 
-      case "actor-moved":
-        this.#actors.move(command.id, command.parentId, command.beforeId);
-        this.#actors.update(command.id, (actor) => {
-          const { anchor: _anchor, ...unanchored } = actor;
+      case "node-moved":
+        this.#nodes.move(command.id, command.parentId, command.beforeId);
+        if (command.transform !== undefined) {
+          const { transform } = command;
+          this.#updateActor(command.id, (actor) => {
+            const { anchor: _anchor, ...unanchored } = actor;
 
-          return {
-            ...unanchored,
-            transform: structuredClone(command.transform),
-            ...command.anchor === undefined ?
-              {} :
-              { anchor: structuredClone(command.anchor) }
-          };
-        });
+            return {
+              ...unanchored,
+              transform: structuredClone(transform),
+              ...command.anchor === undefined ?
+                {} :
+                { anchor: structuredClone(command.anchor) }
+            };
+          });
+        }
         break;
 
-      case "actor-renamed":
-        this.#actors.update(command.id, (actor) => {
+      case "node-renamed":
+        this.#nodes.update(command.id, (node) => {
           return {
-            ...actor,
+            ...node,
             name: command.name
           };
         });
         break;
 
-      case "actor-visibility":
-        this.#actors.update(command.id, (actor) => {
+      case "node-visibility":
+        this.#nodes.update(command.id, (node) => {
           return {
-            ...actor,
+            ...node,
             visible: command.visible
           };
         });
         break;
 
       case "actor-transformed":
-        this.#actors.update(command.id, (actor) => {
+        this.#updateActor(command.id, (actor) => {
           return {
             ...actor,
             transform: SceneTransform.patch(command.transform).applyTo(actor.transform)
@@ -364,7 +453,7 @@ export class SceneTree {
         break;
 
       case "component-added":
-        this.#actors.update(command.actorId, (actor) => {
+        this.#updateActor(command.actorId, (actor) => {
           return {
             ...actor,
             components: insertedBefore(
@@ -378,7 +467,7 @@ export class SceneTree {
         break;
 
       case "component-removed":
-        this.#actors.update(command.actorId, (actor) => {
+        this.#updateActor(command.actorId, (actor) => {
           return {
             ...actor,
             components: actor.components.filter(({ id }) => id !== command.id)
@@ -388,7 +477,7 @@ export class SceneTree {
         break;
 
       case "component-moved":
-        this.#actors.update(command.actorId, (actor) => {
+        this.#updateActor(command.actorId, (actor) => {
           const moved = actor.components.find(({ id }) => id === command.id);
 
           return moved === undefined ? actor : {
@@ -450,7 +539,7 @@ export class SceneTree {
 
       case "actor-overridden":
       case "component-overridden":
-        this.#actors.update(command.id, (actor) => {
+        this.#updateActor(command.id, (actor) => {
           const { overrides: _overrides, ...rest } = actor;
           const overrides = OverrideChange.from(command).applyTo(actor.overrides);
 
@@ -470,10 +559,10 @@ export class SceneTree {
   load(
     snapshot: SceneSnapshot
   ): void {
-    const problem = findActorListProblem(snapshot.actors, {
-      hasActor: () => false,
+    const problem = findNodeListProblem(snapshot.nodes, {
+      node: () => undefined,
       hasComponent: () => false,
-      isOuterParent: (actor) => actor.parentId === null,
+      isOuterParent: (node) => node.parentId === null,
       isOwnScene: () => false
     });
     if (problem !== null) {
@@ -482,11 +571,11 @@ export class SceneTree {
 
     this.clear();
     this.#environment = snapshot.environment;
-    this.#insert(snapshot.actors, undefined);
+    this.#insert(snapshot.nodes, undefined);
   }
 
   clear(): void {
-    this.#actors.clear();
+    this.#nodes.clear();
     this.#owners.clear();
     this.#environment = null;
   }
@@ -494,7 +583,7 @@ export class SceneTree {
   toJSON(): SceneSnapshot {
     return ownedCopy({
       environment: this.#environment,
-      actors: [...this.#actors.scan()]
+      nodes: [...this.#nodes.scan()]
     });
   }
 
@@ -503,21 +592,21 @@ export class SceneTree {
   ): SceneActorView | undefined {
     const ownerId = this.#owners.owner(componentId);
 
-    return ownerId === undefined ? undefined : this.#actors.peek(ownerId);
+    return ownerId === undefined ? undefined : this.actor(ownerId);
   }
 
   #hasSlot(
     command: SceneCommand
   ): boolean {
     switch (command.action) {
-      case "actor-added": {
-        const [root] = command.actors;
+      case "node-added": {
+        const [root] = command.nodes;
 
         return root !== undefined &&
-          this.#actors.isSiblingSlot(command.beforeId, root.parentId, root.id);
+          this.#nodes.isSiblingSlot(command.beforeId, root.parentId, root.id);
       }
-      case "actor-moved":
-        return this.#actors.isSiblingSlot(command.beforeId, command.parentId, command.id);
+      case "node-moved":
+        return this.#nodes.isSiblingSlot(command.beforeId, command.parentId, command.id);
       case "component-added":
         return this.#isComponentSlot(command.beforeId, command.actorId, command.component.id);
       case "component-moved":
@@ -544,14 +633,36 @@ export class SceneTree {
   }
 
   #canAdd(
-    actors: readonly SceneActorView[]
+    nodes: readonly SceneNodeView[]
   ): boolean {
-    return actors.length > 0 && findActorListProblem(actors, {
-      hasActor: (id) => this.#actors.has(id),
+    return nodes.length > 0 && findNodeListProblem(nodes, {
+      node: (id) => this.node(id),
       hasComponent: (id) => this.#owners.has(id),
-      isOuterParent: (actor, index) => index === 0 && this.canContain(actor.parentId),
+      isOuterParent: (node, index) => index === 0 && this.canContain(node.parentId),
       isOwnScene: (sceneId) => sceneId === this.#sceneId
     }) === null;
+  }
+
+  #canMove(
+    command: NodeMovedCommand
+  ): boolean {
+    const node = this.#nodes.peek(command.id);
+    if (
+      node === undefined ||
+      !this.#nodes.canMove(command.id, command.parentId, command.beforeId)
+    ) {
+      return false;
+    }
+    if (isSceneFolder(node)) {
+      return command.transform === undefined && command.anchor === undefined;
+    }
+
+    return command.transform !== undefined && (
+      command.anchor === undefined || (
+        command.parentId !== null &&
+        this.actor(command.parentId) !== undefined
+      )
+    );
   }
 
   #canChangeComponent(
@@ -568,7 +679,7 @@ export class SceneTree {
   #canOverride(
     command: OverrideCommand
   ): boolean {
-    const actor = this.#actors.peek(command.id);
+    const actor = this.actor(command.id);
     const change = OverrideChange.from(command);
 
     return actor !== undefined &&
@@ -579,13 +690,33 @@ export class SceneTree {
   }
 
   #insert(
-    actors: readonly SceneActorView[],
+    nodes: readonly SceneNodeView[],
     beforeId: string | undefined
   ): void {
-    for (const [index, actor] of actors.entries()) {
-      this.#actors.add(actor, index === 0 ? beforeId : undefined);
-      this.#owners.register(actor);
+    for (const [index, node] of nodes.entries()) {
+      this.#nodes.add(node, index === 0 ? beforeId : undefined);
+      if (isSceneActor(node)) {
+        this.#owners.register(node);
+      }
     }
+  }
+
+  #gameActor(
+    actor: SceneActorView
+  ): SceneActorJSON {
+    const { kind: _kind, ...rest } = ownedCopy<SceneActorJSON>(actor);
+
+    return {
+      ...rest,
+      parentId: this.actorParentId(actor.id)
+    };
+  }
+
+  #updateActor(
+    id: string,
+    change: (actor: SceneActorView) => SceneActorView
+  ): void {
+    this.#nodes.update(id, (node) => (isSceneActor(node) ? change(node) : node));
   }
 
   #updateComponent(
@@ -597,7 +728,7 @@ export class SceneTree {
       return;
     }
 
-    this.#actors.update(ownerId, (actor) => {
+    this.#updateActor(ownerId, (actor) => {
       return {
         ...actor,
         components: actor.components.map(
@@ -606,88 +737,4 @@ export class SceneTree {
       };
     });
   }
-}
-
-function isPrefabInstance(
-  actor: SceneActorView
-): boolean {
-  return actor.prefab !== undefined;
-}
-
-function isAnchorWithoutParent(
-  placement: Readonly<SceneActorPlacement>
-): boolean {
-  return placement.anchor !== undefined && placement.parentId === null;
-}
-
-function fitsDataLimit(
-  data: unknown
-): boolean {
-  return JSON.stringify(data).length <= COMPONENT_DATA_MAX_LENGTH;
-}
-
-function isPlainId(
-  id: string
-): boolean {
-  return !id.includes("/");
-}
-
-function findActorListProblem(
-  actors: readonly SceneActorView[],
-  context: ActorListContext
-): InvalidEntryError | null {
-  const listed = new Map<string, SceneActorView>();
-  const componentIds = new Set<string>();
-  for (const [index, actor] of actors.entries()) {
-    if (context.hasActor(actor.id) || listed.has(actor.id)) {
-      return new InvalidEntryError("actor", actor.id, "is listed twice");
-    }
-    if (!isPlainId(actor.id)) {
-      return new InvalidEntryError("actor", actor.id, "has a / in its id");
-    }
-    if (actor.overrides !== undefined && actor.prefab === undefined) {
-      return new InvalidEntryError("actor", actor.id, "has overrides but no prefab");
-    }
-    const parent = actor.parentId === null ? undefined : listed.get(actor.parentId);
-    if (parent === undefined && !context.isOuterParent(actor, index)) {
-      return new InvalidEntryError("actor", actor.id, `has no parent ${actor.parentId} before it`);
-    }
-    if (isAnchorWithoutParent(actor)) {
-      return new InvalidEntryError("actor", actor.id, "has an anchor but no parent");
-    }
-    if (parent !== undefined && isPrefabInstance(parent)) {
-      return new InvalidEntryError("actor", actor.id, "is a child of a prefab instance");
-    }
-    if (actor.prefab !== undefined) {
-      if (actor.prefab.kind !== SCENE_KIND) {
-        return new InvalidEntryError("actor", actor.id, "has a prefab that is not a scene");
-      }
-      if (actor.components.length > 0) {
-        return new InvalidEntryError("actor", actor.id, "is a prefab instance with components");
-      }
-      if (context.isOwnScene(actor.prefab.id)) {
-        return new InvalidEntryError("actor", actor.id, "is an instance of its own scene");
-      }
-    }
-    listed.set(actor.id, actor);
-
-    for (const component of actor.components) {
-      if (context.hasComponent(component.id) || componentIds.has(component.id)) {
-        return new InvalidEntryError("component", component.id, "is listed twice");
-      }
-      if (!isPlainId(component.id)) {
-        return new InvalidEntryError("component", component.id, "has a / in its id");
-      }
-      if (!fitsDataLimit(component.data)) {
-        return new InvalidEntryError(
-          "component",
-          component.id,
-          `has data over ${COMPONENT_DATA_MAX_LENGTH} characters`
-        );
-      }
-      componentIds.add(component.id);
-    }
-  }
-
-  return null;
 }

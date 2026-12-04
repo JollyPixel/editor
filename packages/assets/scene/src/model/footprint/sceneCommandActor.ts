@@ -7,12 +7,12 @@ export function sceneCommandActor(
   command: SceneCommand
 ): string | null {
   switch (command.action) {
-    case "actor-added":
-      return command.actors[0].id;
-    case "actor-removed":
-    case "actor-moved":
-    case "actor-renamed":
-    case "actor-visibility":
+    case "node-added":
+      return command.nodes[0].id;
+    case "node-removed":
+    case "node-moved":
+    case "node-renamed":
+    case "node-visibility":
     case "actor-transformed":
     case "actor-overridden":
     case "component-overridden":

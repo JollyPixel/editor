@@ -141,7 +141,7 @@ describe("SceneBinding", () => {
 
     document.load({
       environment: foggy,
-      actors: [
+      nodes: [
         {
           id: "fresh",
           name: "Fresh",

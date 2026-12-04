@@ -101,6 +101,7 @@ export const sceneOverridesSchema = z.strictObject({
 });
 
 export const sceneActorSchema = z.object({
+  kind: z.optional(z.literal("actor")),
   id: kIdSchema,
   name: z.string(),
   parentId: kNullableIdSchema,
@@ -112,6 +113,19 @@ export const sceneActorSchema = z.object({
   anchor: z.optional(sceneAnchorSchema)
 });
 
+export const sceneFolderSchema = z.object({
+  kind: z.literal("folder"),
+  id: kIdSchema,
+  name: z.string(),
+  parentId: kNullableIdSchema,
+  visible: z.boolean()
+});
+
+export const sceneNodeSchema = z.union([
+  sceneFolderSchema,
+  sceneActorSchema
+]);
+
 export const sceneEnvironmentSchema = z.nullable(z.object({
   id: kIdSchema,
   kind: z.literal(SCENE_ENVIRONMENT_KIND)
@@ -119,29 +133,29 @@ export const sceneEnvironmentSchema = z.nullable(z.object({
 
 export const sceneSnapshotSchema = z.object({
   environment: sceneEnvironmentSchema,
-  actors: z.array(sceneActorSchema)
+  nodes: z.array(sceneNodeSchema)
 });
 
 export const sceneCommandSchema = z.discriminatedUnion("action", [
-  commandVariant("actor-added", {
-    actors: z.array(sceneActorSchema).check(z.minLength(1)),
+  commandVariant("node-added", {
+    nodes: z.array(sceneNodeSchema).check(z.minLength(1)),
     beforeId: kBeforeIdSchema
   }),
-  commandVariant("actor-removed", {
+  commandVariant("node-removed", {
     id: kIdSchema
   }),
-  commandVariant("actor-moved", {
+  commandVariant("node-moved", {
     id: kIdSchema,
     parentId: kNullableIdSchema,
-    transform: sceneTransformSchema,
+    transform: z.optional(sceneTransformSchema),
     anchor: z.optional(sceneAnchorSchema),
     beforeId: kBeforeIdSchema
   }),
-  commandVariant("actor-renamed", {
+  commandVariant("node-renamed", {
     id: kIdSchema,
     name: z.string()
   }),
-  commandVariant("actor-visibility", {
+  commandVariant("node-visibility", {
     id: kIdSchema,
     visible: z.boolean()
   }),

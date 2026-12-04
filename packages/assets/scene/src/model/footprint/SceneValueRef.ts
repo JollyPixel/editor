@@ -11,22 +11,22 @@ import type {
 type ValueReader = (tree: SceneTreeReader) => unknown;
 
 export class SceneValueRef {
-  static actorName(
+  static nodeName(
     id: string
   ): SceneValueRef {
-    return new SceneValueRef(`name:${id}`, (tree) => tree.actor(id)?.name);
+    return new SceneValueRef(`name:${id}`, (tree) => tree.node(id)?.name);
   }
 
-  static actorVisibility(
+  static nodeVisibility(
     id: string
   ): SceneValueRef {
-    return new SceneValueRef(`visible:${id}`, (tree) => tree.actor(id)?.visible);
+    return new SceneValueRef(`visible:${id}`, (tree) => tree.node(id)?.visible);
   }
 
-  static actorParent(
+  static nodeParent(
     id: string
   ): SceneValueRef {
-    return new SceneValueRef(`parent:${id}`, (tree) => tree.actor(id)?.parentId);
+    return new SceneValueRef(`parent:${id}`, (tree) => tree.node(id)?.parentId);
   }
 
   static actorComponents(

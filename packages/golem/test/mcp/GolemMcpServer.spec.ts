@@ -50,7 +50,7 @@ function renamed(
   name: string
 ): object {
   return {
-    action: "actor-renamed",
+    action: "node-renamed",
     id,
     name
   };
@@ -106,7 +106,7 @@ describe("GolemMcpServer", { timeout: kTimeoutMs }, () => {
     assert.ok(opened.intents.some(({ name }) => name === "addActors"));
     const schema = JSON.parse(await agent.read(opened.schema));
     assert.ok(schema.oneOf.some(
-      (command: SchemaVariant) => command.properties.action.const === "actor-renamed"
+      (command: SchemaVariant) => command.properties.action.const === "node-renamed"
     ));
     using peer = await AssetPeer.join({
       socketUrl: backend.socketUrl,
@@ -193,8 +193,8 @@ describe("GolemMcpServer", { timeout: kTimeoutMs }, () => {
       assetId,
       commands: Array.from({ length: 300 }, (_, index) => {
         return {
-          action: "actor-added",
-          actors: [pillar(index)]
+          action: "node-added",
+          nodes: [pillar(index)]
         };
       })
     });

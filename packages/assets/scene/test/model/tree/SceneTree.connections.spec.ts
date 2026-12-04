@@ -6,6 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { isSceneActor } from "#src/index.ts";
 import type { SceneCommand } from "#src/network/types.ts";
 import {
   component,
@@ -82,7 +83,7 @@ describe("SceneTree.copySubtree with connections", () => {
       connection: { ...kConnection, id: "outer", target: "lamp" }
     });
 
-    const [root, child] = tree.copySubtree("A");
+    const [root, child] = tree.copySubtree("A").filter(isSceneActor);
 
     assert.deepEqual(
       child.components[0].connections?.map(({ id, target }) => [id, target]),

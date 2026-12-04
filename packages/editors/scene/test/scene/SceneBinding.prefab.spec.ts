@@ -137,7 +137,7 @@ describe("SceneBinding prefab instances", () => {
     writes.changeComponentAssets(`${instanceId}/knob`, { map: null });
 
     assert.deepEqual(commands, [
-      { action: "actor-renamed", id: instanceId, name: "Mansion" },
+      { action: "node-renamed", id: instanceId, name: "Mansion" },
       { action: "actor-overridden", id: instanceId, path: doorId, set: { visible: false } },
       { action: "component-overridden", id: instanceId, path: "knob", unset: { data: ["label"] } },
       { action: "component-overridden", id: instanceId, path: "knob", set: { assets: { map: null } } }

@@ -10,11 +10,11 @@ export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
     name: "hierarchy",
     label: "Hierarchy",
     events: [
-      "actor-added",
-      "actor-removed",
-      "actor-moved",
-      "actor-renamed",
-      "actor-visibility"
+      "node-added",
+      "node-removed",
+      "node-moved",
+      "node-renamed",
+      "node-visibility"
     ]
   },
   {

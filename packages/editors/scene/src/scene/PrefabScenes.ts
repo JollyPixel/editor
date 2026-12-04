@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import {
-  ownedCopy,
-  type SceneDocument
-} from "@jolly-pixel/asset.scene/client";
+import type { SceneDocument } from "@jolly-pixel/asset.scene/client";
 import type { AssetLease } from "@jolly-pixel/editor.host";
 import type { Systems } from "@jolly-pixel/ecs";
 import { Emitter } from "@openally/emitt";
@@ -53,7 +50,7 @@ export class PrefabScenes
 
     return scene === null ?
       null :
-      { actors: ownedCopy([...scene.lease.document.tree.actors()]) };
+      { actors: scene.lease.document.tree.gameActors() };
   }
 
   prefab(

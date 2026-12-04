@@ -23,12 +23,12 @@ import {
 import type {
   AssetReferenceJSON,
   JSONObject,
-  SceneActorJSON,
   SceneActorPlacement,
   SceneAnchorJSON,
   SceneCommand,
   SceneComponentJSON,
   SceneEnvironmentJSON,
+  SceneNodeJSON,
   SceneSnapshot,
   SceneTransformJSON,
   SceneTransformPatch
@@ -54,6 +54,16 @@ export interface AddActorOptions {
    * An anchor of a component of the parent.
    */
   anchor?: SceneAnchorJSON;
+}
+
+export interface AddFolderOptions {
+  id?: string;
+  name: string;
+  parentId?: string | null;
+  /**
+   * The sibling to land before; last when omitted.
+   */
+  beforeId?: string;
 }
 
 export interface MoveActorOptions {
@@ -136,13 +146,33 @@ export class SceneDocument extends CommandDocument<
     return added ? id : null;
   }
 
+  addFolder(
+    options: AddFolderOptions
+  ): string | null {
+    const {
+      id = randomId(),
+      name,
+      parentId = null,
+      beforeId
+    } = options;
+    const added = this.addSubtree([{
+      kind: "folder",
+      id,
+      name,
+      parentId,
+      visible: true
+    }], beforeId);
+
+    return added ? id : null;
+  }
+
   addSubtree(
-    actors: readonly SceneActorJSON[],
+    nodes: readonly SceneNodeJSON[],
     beforeId?: string
   ): boolean {
     return this.commit({
-      action: "actor-added",
-      actors: [...actors],
+      action: "node-added",
+      nodes: [...nodes],
       ...withBefore(beforeId)
     });
   }
@@ -151,7 +181,7 @@ export class SceneDocument extends CommandDocument<
     id: string
   ): boolean {
     return this.commit({
-      action: "actor-removed",
+      action: "node-removed",
       id
     });
   }
@@ -161,7 +191,7 @@ export class SceneDocument extends CommandDocument<
     name: string
   ): boolean {
     return this.commit({
-      action: "actor-renamed",
+      action: "node-renamed",
       id,
       name
     });
@@ -172,7 +202,7 @@ export class SceneDocument extends CommandDocument<
     visible: boolean
   ): boolean {
     return this.commit({
-      action: "actor-visibility",
+      action: "node-visibility",
       id,
       visible
     });
@@ -186,12 +216,25 @@ export class SceneDocument extends CommandDocument<
     const { parentId, anchor } = placement;
 
     return this.commit({
-      action: "actor-moved",
+      action: "node-moved",
       id,
       parentId,
       transform: options.transform,
       ...anchor === undefined ? {} : { anchor: { ...anchor } },
       ...withBefore(options.beforeId)
+    });
+  }
+
+  moveFolder(
+    id: string,
+    parentId: string | null,
+    beforeId?: string
+  ): boolean {
+    return this.commit({
+      action: "node-moved",
+      id,
+      parentId,
+      ...withBefore(beforeId)
     });
   }
 

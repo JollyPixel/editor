@@ -22,7 +22,7 @@ describe("SelectionStore", () => {
 
     document.load({
       environment: null,
-      actors: []
+      nodes: []
     });
     assert.deepEqual(selection.ids, []);
   });

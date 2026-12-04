@@ -15,7 +15,9 @@ import type {
   SceneActorJSON,
   SceneCommand,
   SceneComponentJSON,
+  SceneFolderJSON,
   SceneNetworkCommand,
+  SceneNodeJSON,
   SceneSnapshot
 } from "#src/network/types.ts";
 
@@ -36,6 +38,20 @@ export function actor(
   };
 }
 
+export function folder(
+  id: string,
+  overrides: Partial<Omit<SceneFolderJSON, "kind">> = {}
+): SceneFolderJSON {
+  return {
+    kind: "folder",
+    id,
+    name: id,
+    parentId: null,
+    visible: true,
+    ...overrides
+  };
+}
+
 export function component(
   id: string,
   data: JSONObject = {},
@@ -50,39 +66,39 @@ export function component(
 }
 
 export function snapshot(
-  actors: SceneActorJSON[],
+  nodes: SceneNodeJSON[],
   environment: SceneEnvironmentJSON = null
 ): SceneSnapshot {
   return {
     environment,
-    actors
+    nodes
   };
 }
 
 export function sceneFile(
-  actors: SceneActorJSON[],
+  nodes: SceneNodeJSON[],
   environment: SceneEnvironmentJSON = null
 ): SceneFile {
   return {
-    version: 1,
-    ...snapshot(actors, environment)
+    version: 2,
+    ...snapshot(nodes, environment)
   };
 }
 
 export function loadedTree(
-  actors: SceneActorJSON[],
+  nodes: SceneNodeJSON[],
   options: SceneTreeOptions = {}
 ): SceneTree {
   const tree = new SceneTree(options);
-  tree.load(snapshot(actors));
+  tree.load(snapshot(nodes));
 
   return tree;
 }
 
 export function treeIds(
-  tree: { actorIds(): Iterable<string>; }
+  tree: { nodeIds(): Iterable<string>; }
 ): string[] {
-  return [...tree.actorIds()];
+  return [...tree.nodeIds()];
 }
 
 export function networkCommand<T extends SceneCommand>(

@@ -47,7 +47,7 @@ describe("scene intents", { timeout: 15_000 }, () => {
     );
 
     const scene = await agent.call<SceneRead>("asset_read", { assetId });
-    const parents = new Map(scene.actors.map((actor) => [actor.id, actor.parentId]));
+    const parents = new Map(scene.nodes.map((actor) => [actor.id, actor.parentId]));
     assert.deepEqual(
       actors.map(({ id, name }) => [name, parents.get(id)]),
       [["Halo", sunId], ["Ray", actors[0].id]]
@@ -80,7 +80,7 @@ describe("scene intents", { timeout: 15_000 }, () => {
       parent: "Sky"
     });
     const moved = await agent.call<SceneRead>("asset_read", { assetId });
-    const sun = moved.actors.find(({ name }) => name === "Sun");
+    const sun = moved.nodes.find(({ name }) => name === "Sun");
     assert.equal(sun?.parentId, await actorNamed(agent, assetId, "Sky"));
     assert.deepEqual(
       sun?.components.find(({ id }) => id === components[0].id)?.assets,
@@ -89,6 +89,6 @@ describe("scene intents", { timeout: 15_000 }, () => {
 
     await agent.intent(assetId, "removeActors", { actors: ["Sky"] });
     const removed = await agent.call<SceneRead>("asset_read", { assetId });
-    assert.deepEqual(removed.actors.map(({ name }) => name), ["Main Camera"]);
+    assert.deepEqual(removed.nodes.map(({ name }) => name), ["Main Camera"]);
   });
 });

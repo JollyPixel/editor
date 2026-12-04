@@ -20,6 +20,9 @@
 - An actor's `node.object3D` also holds the selection highlight's box and
   outline. Measure what an actor draws with `SceneBinding.contentBounds()`,
   not `Box3.setFromObject`.
+- A folder has no live actor: `SceneBinding` builds each actor under
+  `tree.actorParentId()`, its nearest actor ancestor, so find an actor's live
+  parent there, not in `parentId`.
 - Never parent fat lines (`LineSegments2`) under an actor's node: they are
   meshes, so highlights and `contentBounds()` would treat them as content.
   `ColliderOutline` keeps its lines under the scene root for that reason.

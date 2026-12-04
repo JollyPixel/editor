@@ -79,7 +79,7 @@ describe("SceneAsset intents", () => {
       }),
       {
         name: "UnknownEntryError",
-        message: /no actor "nowhere"/
+        message: /no actor or folder "nowhere"/
       }
     );
     assert.deepEqual(hosted.room.sent, []);

@@ -12,10 +12,10 @@ export function sceneWriteRefs(
   command: SceneCommand | SceneNetworkCommand
 ): SceneValueRef[] | null {
   switch (command.action) {
-    case "actor-renamed":
-      return [SceneValueRef.actorName(command.id)];
-    case "actor-visibility":
-      return [SceneValueRef.actorVisibility(command.id)];
+    case "node-renamed":
+      return [SceneValueRef.nodeName(command.id)];
+    case "node-visibility":
+      return [SceneValueRef.nodeVisibility(command.id)];
     case "actor-transformed":
       return SceneTransform.patch(command.transform).fields().map(
         (field) => SceneValueRef.transform(command.id, field)
@@ -47,9 +47,9 @@ export function sceneWriteRefs(
       return [SceneValueRef.connection(command.componentId, command.id)];
     case "environment-changed":
       return [SceneValueRef.environment()];
-    case "actor-added":
-    case "actor-removed":
-    case "actor-moved":
+    case "node-added":
+    case "node-removed":
+    case "node-moved":
     case "component-added":
     case "component-removed":
     case "component-moved":

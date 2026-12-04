@@ -4,6 +4,8 @@
 
 Private asset workspace for `.scene.json` scenes (kind `scene`): a tree of actors whose components can reference other assets. Scenes are edited in `@jolly-pixel/editor.scene`.
 
+Folders group actors in that tree. Only the editor sees them: the build a game loads leaves them out and parents each actor to its nearest actor ancestor, and hiding a folder hides its actors in the editor only. Files of version 1, which list `actors` instead of `nodes`, still load.
+
 Browser code imports `@jolly-pixel/asset.scene/client`; the package root and `@jolly-pixel/asset.scene/server` pull in server dependencies. The golem entry (`@jolly-pixel/asset.scene/golem`, `src/golem/`) is what gives agents this kind: see [Golem](./docs/Golem.md).
 
 The runtime entry (`@jolly-pixel/asset.scene/runtime`) registers the built-in components: `Camera`, `Light`, `Mesh`, `Text` and `RigidBody`.

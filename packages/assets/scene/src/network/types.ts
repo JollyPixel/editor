@@ -13,6 +13,8 @@ import type {
   sceneComponentSchema,
   sceneConnectionSchema,
   sceneEnvironmentSchema,
+  sceneFolderSchema,
+  sceneNodeSchema,
   sceneOverridesSchema,
   sceneSnapshotSchema,
   sceneTransformPatchSchema,
@@ -47,6 +49,8 @@ export type SceneAnchorJSON = network.Infer<typeof sceneAnchorSchema>;
 export type SceneComponentJSON = network.Infer<typeof sceneComponentSchema>;
 export type SceneConnectionJSON = network.Infer<typeof sceneConnectionSchema>;
 export type SceneActorJSON = network.Infer<typeof sceneActorSchema>;
+export type SceneFolderJSON = network.Infer<typeof sceneFolderSchema>;
+export type SceneNodeJSON = network.Infer<typeof sceneNodeSchema>;
 export type SceneActorPlacement = Pick<SceneActorJSON, "parentId" | "anchor">;
 export type SceneActorOverrideJSON = network.Infer<typeof sceneActorOverrideSchema>;
 export type SceneComponentOverrideJSON = network.Infer<typeof sceneComponentOverrideSchema>;
@@ -55,6 +59,8 @@ export type SceneEnvironmentJSON = network.Infer<typeof sceneEnvironmentSchema>;
 
 export type SceneTransformView = DeepReadonly<SceneTransformJSON>;
 export type SceneActorView = DeepReadonly<SceneActorJSON>;
+export type SceneFolderView = DeepReadonly<SceneFolderJSON>;
+export type SceneNodeView = DeepReadonly<SceneNodeJSON>;
 export type SceneComponentView = DeepReadonly<SceneComponentJSON>;
 export type SceneConnectionView = DeepReadonly<SceneConnectionJSON>;
 export type SceneEnvironmentView = DeepReadonly<SceneEnvironmentJSON>;

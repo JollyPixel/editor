@@ -4,37 +4,52 @@ import { randomId } from "@jolly-pixel/asset.common";
 // Import Internal Dependencies
 import type {
   SceneActorJSON,
-  SceneActorView,
-  SceneComponentJSON
+  SceneComponentJSON,
+  SceneNodeJSON,
+  SceneNodeView
 } from "../../network/types.ts";
 import { ownedCopy } from "../ownedCopy.ts";
+import {
+  isSceneFolder,
+  nodeComponents
+} from "./sceneNodes.ts";
 
 // CONSTANTS
 const kCopySuffix = /^(?<base>.*) \((?<count>\d+)\)$/;
 
 export function copySubtree(
-  source: readonly SceneActorView[],
+  source: readonly SceneNodeView[],
   siblingNames: ReadonlySet<string>
-): SceneActorJSON[] {
+): SceneNodeJSON[] {
   const ids = new Map<string, string>();
   const componentIds = new Map<string, string>();
-  for (const actor of source) {
-    ids.set(actor.id, randomId());
-    for (const component of actor.components) {
+  for (const node of source) {
+    ids.set(node.id, randomId());
+    for (const component of nodeComponents(node)) {
       componentIds.set(component.id, randomId());
     }
   }
 
-  return source.map((actor, index) => {
-    const copy = ownedCopy<SceneActorJSON>(actor);
+  return source.map((node, index) => {
+    const placed = {
+      id: ids.get(node.id)!,
+      name: index === 0 ? copyName(node.name, siblingNames) : node.name,
+      parentId: node.parentId === null ?
+        null :
+        ids.get(node.parentId) ?? node.parentId
+    };
+    if (isSceneFolder(node)) {
+      return {
+        ...node,
+        ...placed
+      };
+    }
+
+    const copy = ownedCopy<SceneActorJSON>(node);
 
     return {
       ...copy,
-      id: ids.get(actor.id)!,
-      name: index === 0 ? copyName(actor.name, siblingNames) : actor.name,
-      parentId: actor.parentId === null ?
-        null :
-        ids.get(actor.parentId) ?? actor.parentId,
+      ...placed,
       components: copy.components.map(
         (component) => copyComponent(component, componentIds)
       ),

@@ -20,6 +20,7 @@ import {
 import {
   actor,
   component,
+  folder,
   sampleActors,
   snapshot
 } from "../helpers/scene.ts";
@@ -34,7 +35,9 @@ function setup() {
     actor("P", {
       prefab: { id: "house", kind: "scene" },
       overrides: { actors: { door: { name: "Old door" } } }
-    })
+    }),
+    folder("F"),
+    actor("G", { parentId: "F" })
   ]));
   const history = new CommandHistory<typeof kScope>();
   history.register(sceneHistoryRegistration(document, { scope: kScope }));
@@ -114,7 +117,11 @@ describe("scene history", () => {
         }
       })
     )],
-    ["removing a prefab instance with overrides", (document) => document.remove("P")]
+    ["removing a prefab instance with overrides", (document) => document.remove("P")],
+    ["adding a folder", (document) => document.addFolder({ id: "N", name: "N", parentId: "A" })],
+    ["moving a folder with its actors", (document) => document.moveFolder("F", "A")],
+    ["hiding a folder", (document) => document.changeVisibility("F", false)],
+    ["removing a folder with its actors", (document) => document.remove("F")]
   ];
 
   for (const [name, edit] of edits) {
@@ -189,7 +196,7 @@ describe("scene history", () => {
     const { document, history } = setup();
     history.record(kScope, null, () => document.addActor({ id: "D", name: "D" }));
 
-    document.applyRemote({ action: "actor-added", actors: [actor("E", { parentId: "D" })] }, "peer");
+    document.applyRemote({ action: "node-added", nodes: [actor("E", { parentId: "D" })] }, "peer");
 
     assert.equal(history.undo(kScope), false);
     assert.equal(document.tree.has("D"), true);

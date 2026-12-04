@@ -6,7 +6,10 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { SceneTransform } from "#src/index.ts";
+import {
+  isSceneActor,
+  SceneTransform
+} from "#src/index.ts";
 import type { SceneCommand } from "#src/network/types.ts";
 import {
   actor,
@@ -21,22 +24,22 @@ const kAnchor = { component: "mesh", key: "object:spawn" };
 describe("SceneTree.accepts an anchor", () => {
   const cases: [string, SceneCommand, boolean][] = [
     ["an anchored actor under a parent", {
-      action: "actor-added",
-      actors: [actor("D", { parentId: "A", anchor: kAnchor })]
+      action: "node-added",
+      nodes: [actor("D", { parentId: "A", anchor: kAnchor })]
     }, true],
     ["an anchored actor at the root", {
-      action: "actor-added",
-      actors: [actor("D", { anchor: kAnchor })]
+      action: "node-added",
+      nodes: [actor("D", { anchor: kAnchor })]
     }, false],
     ["a move onto an anchor of the new parent", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "C",
       parentId: "A",
       transform: kTransform,
       anchor: kAnchor
     }, true],
     ["a move onto an anchor at the root", {
-      action: "actor-moved",
+      action: "node-moved",
       id: "B",
       parentId: null,
       transform: kTransform,
@@ -55,10 +58,10 @@ describe("SceneTree anchors", () => {
   test("sets the anchor a move names and drops it when a move names none", () => {
     const tree = loadedTree(sampleActors());
 
-    tree.apply({ action: "actor-moved", id: "B", parentId: "A", transform: kTransform, anchor: kAnchor });
+    tree.apply({ action: "node-moved", id: "B", parentId: "A", transform: kTransform, anchor: kAnchor });
     assert.deepEqual(tree.actor("B")?.anchor, kAnchor);
 
-    tree.apply({ action: "actor-moved", id: "B", parentId: "A", transform: kTransform });
+    tree.apply({ action: "node-moved", id: "B", parentId: "A", transform: kTransform });
     assert.strictEqual(tree.actor("B")?.anchor, undefined);
   });
 
@@ -69,7 +72,7 @@ describe("SceneTree anchors", () => {
       actor("E", { parentId: "D", anchor: { component: "elsewhere", key: "layer:1" } })
     ]);
 
-    const [root, , anchored, outside] = tree.copySubtree("A");
+    const [root, , anchored, outside] = tree.copySubtree("A").filter(isSceneActor);
 
     assert.deepEqual(anchored.anchor, {
       component: root.components[1].id,

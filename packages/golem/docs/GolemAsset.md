@@ -5,7 +5,7 @@ An open asset. It sends raw kind commands and tells whether the studio accepted 
 ```ts
 const scene = await golem.open(assetId, "scene");
 await scene.apply([
-  { action: "actor-renamed", id: actorId, name: "Player" },
+  { action: "node-renamed", id: actorId, name: "Player" },
   { action: "actor-transformed", id: actorId, transform: { position: { x: 0, y: 1, z: 0 } } }
 ]);
 await scene.settled();

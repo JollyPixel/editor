@@ -41,7 +41,7 @@ const [first] = scene.tree.actors();
 
 await golem.catalog.tag(scene.id, "before-rename");
 await scene.apply([
-  { action: "actor-renamed", id: first.id, name: "Player" }
+  { action: "node-renamed", id: first.id, name: "Player" }
 ]);
 await scene.settled();
 ```

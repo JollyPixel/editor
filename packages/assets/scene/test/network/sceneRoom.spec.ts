@@ -34,7 +34,7 @@ import {
 function serverTree(
   server: LiveAssetRoom<SceneState, SceneNetworkCommand>
 ): SceneTree {
-  return loadedTree(server.state.snapshot().actors);
+  return loadedTree(server.state.snapshot().nodes);
 }
 
 async function createRoom(): Promise<LiveAssetRoom<SceneState, SceneNetworkCommand>> {
@@ -94,12 +94,12 @@ describe("scene room", () => {
     const server = await createRoom();
 
     await server.receive("A", networkCommand({
-      action: "actor-renamed",
+      action: "node-renamed",
       id: "B",
       name: "Renamed"
     }, { clientId: "A" }));
     await server.receive("B", networkCommand({
-      action: "actor-removed",
+      action: "node-removed",
       id: "A"
     }, { clientId: "B", basis: 0 }));
 
@@ -110,12 +110,12 @@ describe("scene room", () => {
     const server = await createRoom();
 
     await server.receive("A", networkCommand({
-      action: "actor-renamed",
+      action: "node-renamed",
       id: "B",
       name: "Renamed"
     }, { clientId: "A" }));
     await server.receive("B", networkCommand({
-      action: "actor-removed",
+      action: "node-removed",
       id: "A"
     }, { clientId: "B" }));
 
@@ -137,7 +137,7 @@ describe("scene room", () => {
     client.deliver();
 
     client.document.addActor({ id: "D", name: "D", parentId: "A" });
-    await server.receive("A", networkCommand({ action: "actor-removed", id: "A" }, { clientId: "A" }));
+    await server.receive("A", networkCommand({ action: "node-removed", id: "A" }, { clientId: "A" }));
     client.deliver();
     await client.flush();
     client.deliver();
@@ -156,8 +156,8 @@ describe("scene room", () => {
       beforeId: "A"
     });
     await server.receive("A", networkCommand({
-      action: "actor-added",
-      actors: [actor("Z")],
+      action: "node-added",
+      nodes: [actor("Z")],
       beforeId: "A"
     }, { clientId: "A" }));
     client.deliver();
@@ -165,6 +165,6 @@ describe("scene room", () => {
     client.deliver();
 
     assert.deepEqual(client.document.tree.toJSON(), server.state.snapshot());
-    assert.deepEqual([...serverTree(server).actorIds()], ["Z", "C", "A", "B"]);
+    assert.deepEqual([...serverTree(server).nodeIds()], ["Z", "C", "A", "B"]);
   });
 });

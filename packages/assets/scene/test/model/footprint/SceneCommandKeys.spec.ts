@@ -17,9 +17,9 @@ import {
 
 describe("sceneWriteKeys", () => {
   const structural: SceneCommand[] = [
-    { action: "actor-added", actors: [actor("D")] },
-    { action: "actor-removed", id: "A" },
-    { action: "actor-moved", id: "A", parentId: null, transform: SceneTransform.create() },
+    { action: "node-added", nodes: [actor("D")] },
+    { action: "node-removed", id: "A" },
+    { action: "node-moved", id: "A", parentId: null, transform: SceneTransform.create() },
     { action: "component-added", actorId: "A", component: component("c") },
     { action: "component-removed", actorId: "A", id: "c" },
     { action: "component-moved", actorId: "A", id: "c" }

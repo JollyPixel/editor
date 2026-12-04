@@ -96,6 +96,11 @@ export class InspectorPanel extends LitElement {
   override render(): TemplateResult | DirectiveResult {
     const editing = this.#editing.current;
     const id = editing?.selection.primary ?? null;
+    if (id !== null && editing?.document.tree.folder(id) !== undefined) {
+      return html`
+        <jolly-message>Folders group actors in the editor only; the game does not see them.</jolly-message>
+      `;
+    }
     const actor = id === null || editing === null ?
       null :
       editing.live.actorEntry(id);

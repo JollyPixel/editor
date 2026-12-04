@@ -46,15 +46,15 @@ function actorKeys(
 
 describe("SceneFootprint.conflictRefs", () => {
   const cases: [SceneCommand, string[]][] = [
-    [{ action: "actor-added", actors: [actor("D")] }, []],
-    [{ action: "actor-renamed", id: "A", name: "X" }, ["name:A"]],
-    [{ action: "actor-visibility", id: "A", visible: false }, ["visible:A"]],
+    [{ action: "node-added", nodes: [actor("D")] }, []],
+    [{ action: "node-renamed", id: "A", name: "X" }, ["name:A"]],
+    [{ action: "node-visibility", id: "A", visible: false }, ["visible:A"]],
     [
       { action: "actor-transformed", id: "A", transform: { scale: { x: 2, y: 2, z: 2 } } },
       ["transform:A:scale"]
     ],
     [
-      { action: "actor-moved", id: "A", parentId: "C", transform: SceneTransform.create() },
+      { action: "node-moved", id: "A", parentId: "C", transform: SceneTransform.create() },
       ["parent:A", ...transformKeys("A")]
     ],
     [{ action: "component-added", actorId: "A", component: component("c") }, ["components:A"]],
@@ -71,7 +71,7 @@ describe("SceneFootprint.conflictRefs", () => {
       { action: "environment-changed", environment: { id: "dusk", kind: "environment" } },
       ["environment"]
     ],
-    [{ action: "actor-removed", id: "A" }, actorKeys("A")]
+    [{ action: "node-removed", id: "A" }, actorKeys("A")]
   ];
 
   for (const [command, expected] of cases) {
@@ -81,7 +81,7 @@ describe("SceneFootprint.conflictRefs", () => {
   }
 
   test("keys an actor removal by every value of the subtree it erases", () => {
-    const command: SceneCommand = { action: "actor-removed", id: "A" };
+    const command: SceneCommand = { action: "node-removed", id: "A" };
     const keys = conflictKeys(SceneFootprint.capture(loadedTree(sampleActors()), command));
 
     assert.deepEqual(keys, [

@@ -32,6 +32,7 @@ import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import type { ActorAnchor } from "../../state/AnchorPicks.ts";
 import type { ComponentFocus } from "../../state/SelectionStore.ts";
 import {
+  FOLDER_ICON,
   HierarchyRows,
   PREFAB_ICON
 } from "./HierarchyRows.ts";
@@ -55,7 +56,7 @@ const kOverrideActions: Readonly<Record<ActorRole, readonly OverrideAction[]>> =
   instance: ["revert-overrides", "apply-to-prefab"],
   inner: ["revert-overrides"]
 };
-const kAddEntries: readonly MenuItem<AddAction>[] = [
+const kActorAddEntries: readonly MenuItem<ActorAddAction>[] = [
   {
     id: "add-actor",
     label: "Actor",
@@ -65,6 +66,14 @@ const kAddEntries: readonly MenuItem<AddAction>[] = [
     id: "add-instance",
     label: "Scene instance…",
     icon: PREFAB_ICON
+  }
+];
+const kAddEntries: readonly MenuItem<AddAction>[] = [
+  ...kActorAddEntries,
+  {
+    id: "add-folder",
+    label: "Folder",
+    icon: FOLDER_ICON
   }
 ];
 const kTreeEntries: readonly MenuEntry<TreeAction>[] = [
@@ -83,7 +92,8 @@ export interface HierarchyView {
   reveal(id: string): void;
 }
 
-type AddAction = "add-actor" | "add-instance";
+type ActorAddAction = "add-actor" | "add-instance";
+type AddAction = ActorAddAction | "add-folder";
 type OverrideAction = "revert-overrides" | "apply-to-prefab";
 type RowAction =
   | "rename"
@@ -93,16 +103,17 @@ type RowAction =
   | AddAction
   | AddComponentAction;
 type ComponentAction = "duplicate" | "delete" | "revert-overrides";
-type AnchorAction = AddAction | "show-in-asset";
+type AnchorAction = ActorAddAction | "show-in-asset";
 type TreeAction = "expand-all" | "collapse-all";
 
 export class HierarchyController {
-  static #addEntries(
-    editing: SceneEditing
-  ): MenuItem<AddAction>[] {
+  static #addEntries<TAction extends AddAction>(
+    editing: SceneEditing,
+    entries: readonly MenuItem<TAction>[]
+  ): MenuItem<TAction>[] {
     const disabled = !editing.access.can("hierarchy");
 
-    return kAddEntries.map((entry) => {
+    return entries.map((entry) => {
       return {
         ...entry,
         disabled
@@ -149,6 +160,13 @@ export class HierarchyController {
 
     const { tree } = editing.document;
     const hierarchy = access.can("hierarchy");
+    const addComponent: MenuEntry<RowAction>[] = tree.folder(id) === undefined ? [{
+      id: "group:add-component",
+      label: "Add component",
+      icon: "plus",
+      disabled: !access.can("components") || !tree.canHoldComponents(id),
+      items: addComponentEntries(editing.components)
+    }] : [];
 
     return [
       {
@@ -156,15 +174,9 @@ export class HierarchyController {
         label: "Add child",
         icon: "plus",
         disabled: !hierarchy || !tree.canContain(id),
-        items: HierarchyController.#addEntries(editing)
+        items: HierarchyController.#addEntries(editing, kAddEntries)
       },
-      {
-        id: "group:add-component",
-        label: "Add component",
-        icon: "plus",
-        disabled: !access.can("components") || !tree.canHoldComponents(id),
-        items: addComponentEntries(editing.components)
-      },
+      ...addComponent,
       "separator",
       rename,
       {
@@ -221,9 +233,9 @@ export class HierarchyController {
     command: SceneCommand
   ): string | null {
     switch (command.action) {
-      case "actor-added":
-        return command.actors[0]?.id ?? null;
-      case "actor-moved":
+      case "node-added":
+        return command.nodes[0]?.id ?? null;
+      case "node-moved":
         return command.id;
       case "component-added":
         return HierarchyRows.componentRowId(command.component.id);
@@ -368,7 +380,7 @@ export class HierarchyController {
       null :
       this.#rows.componentRow(id);
     if (component === null) {
-      selection.select(selected.filter((row) => this.#rows.isActor(row)));
+      selection.select(selected.filter((row) => this.#rows.isNode(row)));
     }
     else {
       selection.focus(component);
@@ -451,7 +463,7 @@ export class HierarchyController {
     }
 
     return MenuSession.from(
-      HierarchyController.#addEntries(editing),
+      HierarchyController.#addEntries(editing, kAddEntries),
       (action) => this.#add(action, null)
     );
   }
@@ -564,9 +576,9 @@ export class HierarchyController {
     function exists(): boolean {
       return editing.overrides.exists(row.ownerId);
     }
-    const add = inner ? [] : HierarchyController.#addEntries(editing);
+    const add = inner ? [] : HierarchyController.#addEntries(editing, kActorAddEntries);
     const addTo = (
-      action: AddAction
+      action: ActorAddAction
     ): Promise<void> => this.#add(action, row.ownerId, row.anchor);
     const reference = anchorAsset(editing, row);
     const { open } = editing.assetSlots;
@@ -605,9 +617,7 @@ export class HierarchyController {
       return;
     }
 
-    const id = action === "add-instance" ?
-      await actions.addInstance(parentId, anchor) :
-      actions.addActor(parentId, anchor);
+    const id = await addedNode(actions, action, parentId, anchor);
     if (id !== null) {
       this.#view.beginRename(id);
     }
@@ -626,4 +636,20 @@ function anchorAsset(
   const slot = editing.components.find(entry.type)?.anchorAsset;
 
   return slot === undefined ? null : entry.assets?.[slot] ?? null;
+}
+
+function addedNode(
+  actions: SceneEditing["actions"],
+  action: AddAction,
+  parentId: string | null,
+  anchor: SceneAnchorJSON | undefined
+): Promise<string | null> | string | null {
+  switch (action) {
+    case "add-instance":
+      return actions.addInstance(parentId, anchor);
+    case "add-folder":
+      return actions.addFolder(parentId);
+    case "add-actor":
+      return actions.addActor(parentId, anchor);
+  }
 }

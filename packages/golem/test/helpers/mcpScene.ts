@@ -8,7 +8,7 @@ import { createStarterSceneFile } from "@jolly-pixel/asset.scene";
 import type { McpAgent } from "./McpAgent.ts";
 
 export interface SceneRead {
-  actors: {
+  nodes: {
     id: string;
     name: string;
     parentId: string | null;
@@ -28,10 +28,10 @@ export async function createForest(
   );
   await agent.call("asset_apply", {
     assetId,
-    commands: createStarterSceneFile().actors.map((actor) => {
+    commands: createStarterSceneFile().nodes.map((actor) => {
       return {
-        action: "actor-added",
-        actors: [actor]
+        action: "node-added",
+        nodes: [actor]
       };
     })
   });
@@ -45,7 +45,7 @@ export async function actorNamed(
   name: string
 ): Promise<string> {
   const scene = await agent.call<SceneRead>("asset_read", { assetId });
-  const actor = scene.actors.find((actor) => actor.name === name);
+  const actor = scene.nodes.find((actor) => actor.name === name);
   assert.ok(actor, `the scene has no "${name}" actor`);
 
   return actor.id;

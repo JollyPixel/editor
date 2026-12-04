@@ -10,6 +10,7 @@ import { OverrideChange } from "../changes/OverrideChange.ts";
 import { ownedCopy } from "../ownedCopy.ts";
 import { SceneTransform } from "../changes/SceneTransform.ts";
 import type { SceneTreeReader } from "../tree/SceneTree.ts";
+import { isSceneFolder } from "../tree/sceneNodes.ts";
 import type { SceneCommand } from "../../network/types.ts";
 
 export function invert(
@@ -17,42 +18,45 @@ export function invert(
   command: SceneCommand
 ): SceneCommand[] {
   switch (command.action) {
-    case "actor-added": {
-      const [root] = command.actors;
+    case "node-added": {
+      const [root] = command.nodes;
 
-      return root === undefined ? [] : [{ action: "actor-removed", id: root.id }];
+      return root === undefined ? [] : [{ action: "node-removed", id: root.id }];
     }
 
-    case "actor-removed":
+    case "node-removed":
       return [{
-        action: "actor-added",
-        actors: ownedCopy(tree.subtree(command.id)),
+        action: "node-added",
+        nodes: ownedCopy(tree.subtree(command.id)),
         ...withBefore(tree.findNextSibling(command.id))
       }];
 
-    case "actor-moved": {
-      const actor = existing(tree.actor(command.id), "actor", command.id);
+    case "node-moved": {
+      const node = existing(tree.node(command.id), "node", command.id);
+      const placement = isSceneFolder(node) ? {} : {
+        transform: node.transform,
+        ...node.anchor === undefined ? {} : { anchor: node.anchor }
+      };
 
       return [{
-        action: "actor-moved",
-        id: actor.id,
-        parentId: actor.parentId,
-        transform: actor.transform,
-        ...actor.anchor === undefined ? {} : { anchor: actor.anchor },
-        ...withBefore(tree.findNextSibling(actor.id))
+        action: "node-moved",
+        id: node.id,
+        parentId: node.parentId,
+        ...placement,
+        ...withBefore(tree.findNextSibling(node.id))
       }];
     }
 
-    case "actor-renamed": {
-      const actor = existing(tree.actor(command.id), "actor", command.id);
+    case "node-renamed": {
+      const node = existing(tree.node(command.id), "node", command.id);
 
-      return [{ action: "actor-renamed", id: actor.id, name: actor.name }];
+      return [{ action: "node-renamed", id: node.id, name: node.name }];
     }
 
-    case "actor-visibility": {
-      const actor = existing(tree.actor(command.id), "actor", command.id);
+    case "node-visibility": {
+      const node = existing(tree.node(command.id), "node", command.id);
 
-      return [{ action: "actor-visibility", id: actor.id, visible: actor.visible }];
+      return [{ action: "node-visibility", id: node.id, visible: node.visible }];
     }
 
     case "actor-transformed": {

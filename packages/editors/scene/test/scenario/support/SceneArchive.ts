@@ -5,6 +5,7 @@ import type {
   AssetArchiveAsset
 } from "@jolly-pixel/asset-server";
 import {
+  isSceneActor,
   SCENE_FILE,
   SCENE_KIND,
   type JSONObject,
@@ -90,13 +91,15 @@ export class SceneArchive {
   ): SceneActorRow[] {
     const paths = new Map<string, string>();
     const rows: SceneActorRow[] = [];
-    for (const actor of file.actors) {
-      const parent = actor.parentId === null ?
+    for (const node of file.nodes) {
+      const parent = node.parentId === null ?
         undefined :
-        paths.get(actor.parentId);
-      const path = parent === undefined ? actor.name : `${parent}/${actor.name}`;
-      paths.set(actor.id, path);
-      rows.push(this.#row(path, actor));
+        paths.get(node.parentId);
+      const path = parent === undefined ? node.name : `${parent}/${node.name}`;
+      paths.set(node.id, path);
+      if (node.kind !== "folder") {
+        rows.push(this.#row(path, node));
+      }
     }
 
     return rows;
@@ -139,7 +142,8 @@ export class SceneArchive {
     const names: string[] = [];
     let sceneId = prefabId;
     for (const id of key.split("/")) {
-      const actors = (sceneId === undefined ? undefined : this.#files.get(sceneId))?.actors ?? [];
+      const file = sceneId === undefined ? undefined : this.#files.get(sceneId);
+      const actors = file?.nodes.filter(isSceneActor) ?? [];
       const actor = actors.find((candidate) => candidate.id === id);
       const component = actors
         .flatMap((candidate) => candidate.components)
