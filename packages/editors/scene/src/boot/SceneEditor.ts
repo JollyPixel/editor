@@ -16,27 +16,37 @@ import {
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
+import { contributedScenePackages } from "@jolly-pixel/editor.host/scene";
 import { type Runtime, BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import { Teardown } from "@jolly-pixel/utils";
+import contributions from "virtual:jolly-pixel/contributions/scene";
 
 // Import Internal Dependencies
 import {
   SCENE_CAPABILITY_TABLE,
   SceneAccess
 } from "../access/SceneAccess.ts";
+import {
+  BUILT_IN_COMPONENTS,
+  BUILT_IN_PACKAGE
+} from "../components/builtIn/package.ts";
+import { SceneComponents } from "../components/SceneComponents.ts";
 import type { SceneEditing } from "../editing/SceneEditing.ts";
 import { SessionAssetSlots } from "../editing/SessionAssetSlots.ts";
 import { SCENE_KEYBINDINGS } from "../preferences.ts";
+import type { SceneLease } from "../scene/PrefabScenes.ts";
 import { SceneEditorScene } from "../scene/SceneEditorScene.ts";
 import { PresenceStore } from "../state/PresenceStore.ts";
 import { EditorShell } from "./EditorShell.ts";
-import { PROJECT_COMPONENTS } from "./projectComponents.ts";
-import { sessionScenes } from "./sessionScenes.ts";
 
 // CONSTANTS
 const kCanvas = "#scene-viewport canvas";
 const kSceneKind = sceneDocumentKind();
 const kPerformanceStorageKey = "scene:performance-hud";
+const kProjectComponents = new SceneComponents([
+  [BUILT_IN_PACKAGE, BUILT_IN_COMPONENTS],
+  ...contributedScenePackages(contributions)
+]);
 
 export interface SceneEditorParts {
   runtime: Runtime;
@@ -52,7 +62,7 @@ export class SceneEditor {
   static readonly identity = {
     title: "Join scene"
   };
-  static readonly kinds = [kSceneKind, ...PROJECT_COMPONENTS.documentKinds];
+  static readonly kinds = [kSceneKind, ...kProjectComponents.documentKinds];
   static readonly archive = {
     fallbackName: "scene",
     resetWarning: "Every scene and asset stored in this browser is " +
@@ -100,7 +110,7 @@ export class SceneEditor {
       const assetSlots = new SessionAssetSlots({
         session,
         sceneId,
-        descriptors: [...PROJECT_COMPONENTS.descriptors, ENVIRONMENT_ASSET],
+        descriptors: [...kProjectComponents.descriptors, ENVIRONMENT_ASSET],
         open: context.shell === null ?
           null :
           (assetId, reveal) => context.shell?.openAsset(assetId, reveal)
@@ -110,10 +120,10 @@ export class SceneEditor {
         document: target.document,
         room: target.room,
         access: new SceneAccess(context.access.target(SCENE_CAPABILITY_TABLE)),
-        openScene: sessionScenes(session, kSceneKind, context.access),
+        openScene: (sceneId) => leaseScene(context, sceneId),
         openEnvironment: environmentOpener(session),
         session,
-        components: PROJECT_COMPONENTS,
+        components: kProjectComponents,
         assetSlots,
         presence: new PresenceStore(),
         preferences: context.preferences,
@@ -176,4 +186,22 @@ export class SceneEditor {
   dispose(): void {
     this.#teardown.run();
   }
+}
+
+function leaseScene(
+  context: RuntimeEditorContext,
+  sceneId: string
+): SceneLease {
+  const lease = context.session.assets.open(kSceneKind, sceneId);
+  const grants = context.access.follow(lease.room, SCENE_CAPABILITY_TABLE);
+
+  return {
+    document: lease.document,
+    ready: lease.ready,
+    access: new SceneAccess(grants),
+    release: () => {
+      grants.dispose();
+      lease.release();
+    }
+  };
 }

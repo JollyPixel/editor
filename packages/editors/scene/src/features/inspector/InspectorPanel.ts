@@ -163,7 +163,7 @@ export class InspectorPanel extends LitElement {
     actor: SceneActorView,
     role: ActorRole
   ): TemplateResult {
-    const { access, writes } = editing;
+    const { access, actions } = editing;
     const readOnly = !access.can("hierarchy", actor.id);
 
     return html`
@@ -178,7 +178,7 @@ export class InspectorPanel extends LitElement {
           label="Name"
           .value=${actor.name}
           ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<string>) => writes.rename(
+          @jolly-change=${(event: ChangeEvent<string>) => actions.rename(
             actor.id,
             event.detail.value
           )}
@@ -187,7 +187,7 @@ export class InspectorPanel extends LitElement {
           label="Visible"
           .value=${actor.visible}
           ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<boolean>) => writes.changeVisibility(
+          @jolly-change=${(event: ChangeEvent<boolean>) => actions.changeVisibility(
             actor.id,
             event.detail.value
           )}
@@ -235,11 +235,11 @@ export class InspectorPanel extends LitElement {
           label-position="top"
           .value=${transform}
           .state=${state}
-          @jolly-input=${(event: TransformEvent) => draft.editTransform(
+          @jolly-input=${(event: TransformEvent) => draft.transforms.edit(
             actor.id,
             transformPatch(event.detail, transform)
           )}
-          @jolly-change=${(event: TransformEvent) => draft.commitTransform(
+          @jolly-change=${(event: TransformEvent) => draft.transforms.commit(
             actor.id,
             transformPatch(event.detail, transform)
           )}

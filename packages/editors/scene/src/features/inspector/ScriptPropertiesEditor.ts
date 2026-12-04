@@ -15,6 +15,7 @@ import type {
 import type { DeclaredProperty } from "@jolly-pixel/editor.host/scene";
 import {
   SCENE_PROPERTY_TYPES,
+  Systems,
   type ScenePropertyType
 } from "@jolly-pixel/ecs";
 import type {
@@ -22,14 +23,8 @@ import type {
   JollyOption
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
-import "@jolly-pixel/ui/elements/checkbox";
-import "@jolly-pixel/ui/elements/color";
-import "@jolly-pixel/ui/elements/number";
 import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/text";
-import "@jolly-pixel/ui/elements/vector2";
-import "@jolly-pixel/ui/elements/vector3";
-import "@jolly-pixel/ui/elements/vector4";
 
 // Import Internal Dependencies
 import {
@@ -41,10 +36,17 @@ import {
   renameProperty,
   scriptProperties,
   type ListedProperty,
-  type PropertyEntry,
-  type ScriptListType
-} from "../../components/scriptProperties.ts";
-import { axisValues } from "./axisValues.ts";
+  type PropertyEntry
+} from "./scriptProperties.ts";
+import {
+  checkboxField,
+  colorField,
+  numberField,
+  textField,
+  vectorField,
+  type FieldEdit,
+  type VectorSize
+} from "./valueControls.ts";
 
 export interface ScriptPropertiesChangeDetail {
   properties: JSONObject;
@@ -61,12 +63,6 @@ interface KeyEdit {
   retype: (type: ScenePropertyType) => void;
 }
 
-interface ValueEdit {
-  readOnly: boolean;
-  preview: (value: JSONValue) => void;
-  commit: (value: JSONValue) => void;
-}
-
 interface RowParts {
   kind: ListedProperty["kind"] | "draft";
   head: TemplateResult;
@@ -78,6 +74,11 @@ type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
 // CONSTANTS
 const kChangeEvent = "script-properties-change";
 const kVectorAxes = ["x", "y", "z", "w"] as const;
+const kVectorSizes: Readonly<Record<"Vector2" | "Vector3" | "Vector4", VectorSize>> = {
+  Vector2: 2,
+  Vector3: 3,
+  Vector4: 4
+};
 const kWideTypes: ReadonlySet<ScenePropertyType> = new Set([
   "Vector2",
   "Vector3",
@@ -183,7 +184,7 @@ export class ScriptPropertiesEditor extends LitElement {
   ): TemplateResult {
     const { key } = property;
     const readOnly = this.#readOnly;
-    const edit: ValueEdit = {
+    const edit: FieldEdit = {
       readOnly,
       preview: (value) => {
         this.#preview = {
@@ -359,7 +360,7 @@ function emptyDraft(): PropertyEntry {
 
 function renderRow(
   entry: PropertyEntry,
-  edit: ValueEdit,
+  edit: FieldEdit,
   parts: RowParts
 ): TemplateResult {
   const wide = kWideTypes.has(entry.type);
@@ -395,126 +396,59 @@ function renderAction(
 
 function renderValue(
   property: PropertyEntry,
-  edit: ValueEdit
+  edit: FieldEdit
 ): TemplateResult {
   const { type, value } = property;
-  const { readOnly, preview, commit } = edit;
   switch (type) {
     case "number":
-      return html`
-        <jolly-number
-          label=""
-          .value=${Number(value)}
-          step="0.1"
-          ?readonly=${readOnly}
-          @jolly-input=${(event: ChangeEvent<number>) => preview(event.detail.value)}
-          @jolly-change=${(event: ChangeEvent<number>) => commit(event.detail.value)}
-        ></jolly-number>
-      `;
+      return numberField("", Number(value), edit, { step: 0.1 });
     case "boolean":
-      return html`
-        <jolly-checkbox
-          label=""
-          .value=${value === true}
-          ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<boolean>) => commit(event.detail.value)}
-        ></jolly-checkbox>
-      `;
+      return checkboxField("", value === true, edit);
     case "Color":
-      return html`
-        <jolly-color
-          label=""
-          .value=${String(value)}
-          ?readonly=${readOnly}
-          @jolly-input=${(event: ChangeEvent<string>) => preview(event.detail.value)}
-          @jolly-change=${(event: ChangeEvent<string>) => commit(event.detail.value)}
-        ></jolly-color>
-      `;
+      return colorField("", String(value), edit);
     case "string":
-      return html`
-        <jolly-text
-          label=""
-          placeholder="value"
-          .value=${String(value)}
-          ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<string>) => commit(event.detail.value)}
-        ></jolly-text>
-      `;
+      return textField("", String(value), edit, { placeholder: "value" });
     case "Vector2":
     case "Vector3":
     case "Vector4":
-      return renderVector(type, value, edit);
+      return renderVector(kVectorSizes[type], value, edit);
     case "number[]":
     case "string[]":
     case "boolean[]":
-      return renderList(type, value, edit);
+      return textField("", listText(value), edit, {
+        placeholder: "a, b, c",
+        parse: (text) => parseList(text, type)
+      });
   }
-}
-
-function renderList(
-  type: ScriptListType,
-  value: JSONValue,
-  { readOnly, commit }: ValueEdit
-): TemplateResult {
-  return html`
-    <jolly-text
-      label=""
-      placeholder="a, b, c"
-      .value=${listText(value)}
-      ?readonly=${readOnly}
-      @jolly-change=${(event: ChangeEvent<string>) => commit(parseList(event.detail.value, type))}
-    ></jolly-text>
-  `;
 }
 
 function renderVector(
-  type: "Vector2" | "Vector3" | "Vector4",
+  size: VectorSize,
   value: JSONValue,
-  edit: ValueEdit
+  edit: FieldEdit
 ): TemplateResult {
   const numbers = (Array.isArray(value) ? value : []).map(Number);
-  const axes = kVectorAxes.slice(0, Number(type.at(-1)));
+  const axes = kVectorAxes.slice(0, size);
   const vector = Object.fromEntries(
     axes.map((axis, index) => [axis, numbers[index] ?? 0])
   );
-  function preview(event: ChangeEvent<Record<string, unknown>>): void {
-    edit.preview(axisValues(event.detail.value, axes, numbers));
-  }
-  function commit(event: ChangeEvent<Record<string, unknown>>): void {
-    edit.commit(axisValues(event.detail.value, axes, numbers));
+  function toList(
+    next: JSONValue
+  ): number[] {
+    const axisValues = Systems.isJSONObject(next) ? next : {};
+
+    return axes.map((axis, index) => {
+      const item = axisValues[axis];
+
+      return typeof item === "number" ? item : numbers[index] ?? 0;
+    });
   }
 
-  const { readOnly } = edit;
-
-  switch (type) {
-    case "Vector2":
-      return html`
-        <jolly-vector2
-          .value=${vector}
-          ?readonly=${readOnly}
-          @jolly-input=${preview}
-          @jolly-change=${commit}
-        ></jolly-vector2>
-      `;
-    case "Vector3":
-      return html`
-        <jolly-vector3
-          .value=${vector}
-          ?readonly=${readOnly}
-          @jolly-input=${preview}
-          @jolly-change=${commit}
-        ></jolly-vector3>
-      `;
-    case "Vector4":
-      return html`
-        <jolly-vector4
-          .value=${vector}
-          ?readonly=${readOnly}
-          @jolly-input=${preview}
-          @jolly-change=${commit}
-        ></jolly-vector4>
-      `;
-  }
+  return vectorField("", size, vector, {
+    readOnly: edit.readOnly,
+    preview: (next) => edit.preview(toList(next)),
+    commit: (next) => edit.commit(toList(next))
+  });
 }
 
 customElements.define("jolly-scene-script-properties", ScriptPropertiesEditor);

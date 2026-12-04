@@ -3,25 +3,24 @@ import type { AssetKindDescriptor } from "@jolly-pixel/asset-server";
 import { randomId } from "@jolly-pixel/asset.common";
 
 // Import Internal Dependencies
-import { SceneTransform } from "../model/changes/SceneTransform.ts";
+import { SCENE_KIND } from "../model/kinds.ts";
+import { SceneTransform } from "../model/SceneTransform.ts";
 import type {
   JSONObject,
   SceneActorJSON,
   SceneEnvironmentJSON,
   SceneSnapshot,
   SceneTransformJSON
-} from "../network/types.ts";
+} from "../model/types.ts";
 import { SCENE_ICON } from "./icons.ts";
 import { SCENE_CAPABILITIES } from "./capabilities.ts";
 
 // CONSTANTS
-export const SCENE_KIND = "scene";
 export const SCENE_COMMAND = "scene.command";
 export const SCENE_EXTENSION = ".scene.json";
 export const SCENE_FILE_VERSION = 2;
 export const SCENE_GAME_FILE_VERSION = 1;
 export const SCENE_SELECTION_PRESENCE_KEY = "actor";
-export const SCENE_ENVIRONMENT_KIND = "environment";
 const kCameraPosition = { x: 0, y: 2, z: 6 };
 const kCameraPitch = -Math.atan2(kCameraPosition.y, kCameraPosition.z) * 180 / Math.PI;
 

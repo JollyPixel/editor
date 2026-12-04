@@ -114,7 +114,9 @@ included, with path ids and overrides applied. `sceneId` names the scene of
 `actors`, so an instance of it is never expanded. `NO_SCENE_PREFABS` finds no
 scene.
 
-`InstancePath` reads and builds path ids.
+`InstancePath` reads and builds path ids. Import it from the package root as
+well as from `Systems`: the named import keeps the rest of the package out of a
+bundle that needs only path ids.
 
 ```ts
 class InstancePath {

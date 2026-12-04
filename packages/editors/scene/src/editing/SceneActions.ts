@@ -3,13 +3,13 @@ import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
   ownedCopy,
   type AddActorOptions,
+  type AssetReferenceJSON,
   type ConnectOptions,
   type SceneActorPlacement,
   type SceneAnchorJSON,
   type SceneComponentJSON,
   type SceneDocument,
-  type SceneEnvironmentJSON,
-  type SceneTreeReader
+  type SceneEnvironmentJSON
 } from "@jolly-pixel/asset.scene/client";
 import type { Systems } from "@jolly-pixel/ecs";
 import { fitContent } from "@jolly-pixel/editor.host/scene";
@@ -26,6 +26,7 @@ import type {
   ComponentFocus,
   SelectionStore
 } from "../state/SelectionStore.ts";
+import { ActorWrites } from "./ActorWrites.ts";
 import type {
   SceneAssetSlots,
   SceneLiveView
@@ -62,6 +63,7 @@ export class SceneActions {
   #assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
   #anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
   #content: Pick<SceneLiveView, "contentBounds">;
+  #writes: ActorWrites;
 
   constructor(
     options: SceneActionsOptions
@@ -74,6 +76,7 @@ export class SceneActions {
     this.#anchors = options.anchors;
     this.#content = options.content;
     this.#access = options.access;
+    this.#writes = new ActorWrites(options.document, options.access);
   }
 
   undo(): boolean {
@@ -257,17 +260,38 @@ export class SceneActions {
     });
   }
 
+  rename(
+    id: string,
+    name: string
+  ): boolean {
+    return this.#writes.rename(id, name);
+  }
+
+  changeVisibility(
+    id: string,
+    visible: boolean
+  ): boolean {
+    return this.#writes.changeVisibility(id, visible);
+  }
+
+  changeComponentAssets(
+    id: string,
+    assets: Record<string, AssetReferenceJSON | null>
+  ): boolean {
+    return this.#writes.changeComponentAssets(id, assets);
+  }
+
   removeComponent(
     id: string
   ): boolean {
-    return this.#access.can("components") && this.#document.removeComponent(id);
+    return this.#access.can("components", id) && this.#document.removeComponent(id);
   }
 
   moveComponent(
     id: string,
     beforeId?: string
   ): boolean {
-    return this.#access.can("components") && this.#document.moveComponent(id, beforeId);
+    return this.#access.can("components", id) && this.#document.moveComponent(id, beforeId);
   }
 
   connect(
@@ -324,18 +348,18 @@ export class SceneActions {
     beforeId: string | undefined
   ): void {
     const { tree } = this.#document;
-    const keepsActorParent = tree.actorParentId(id) === actorAt(tree, parentId);
-    const transforms = keepsActorParent ? [] : Array.from(
-      tree.childActors(id),
-      (actor) => [actor.id, rebaseTransform(tree, this.#anchors, actor.id, { parentId })] as const
-    );
-    if (!this.#document.moveFolder(id, parentId, beforeId)) {
-      return;
-    }
+    const keepsActorParent = tree.actorParentId(id) === tree.nearestActor(parentId);
+    const transforms = keepsActorParent ? [] : Array.from(tree.childActors(id), (actor) => {
+      return {
+        id: actor.id,
+        transform: rebaseTransform(tree, this.#anchors, actor.id, { parentId })
+      };
+    });
 
-    for (const [actorId, transform] of transforms) {
-      this.#document.transform(actorId, transform);
-    }
+    this.#document.moveFolder(id, parentId, {
+      ...beforeId === undefined ? {} : { beforeId },
+      transforms
+    });
   }
 
   #duplicateComponent(
@@ -380,15 +404,4 @@ export class SceneActions {
 
     return assets;
   }
-}
-
-function actorAt(
-  tree: SceneTreeReader,
-  id: string | null
-): string | null {
-  if (id === null || tree.actor(id) !== undefined) {
-    return id;
-  }
-
-  return tree.actorParentId(id);
 }

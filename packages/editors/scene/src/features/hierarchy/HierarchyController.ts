@@ -9,7 +9,6 @@ import {
   type JollySelectDetail,
   type JollyToggleExpandDetail,
   type JollyToggleVisibleDetail,
-  type MenuEntry,
   type MenuItem,
   type TreeNode
 } from "@jolly-pixel/ui";
@@ -20,215 +19,34 @@ import type {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import {
-  addComponentEntries,
-  addedComponentType,
-  isAddComponentAction,
-  type AddComponentAction
-} from "../../components/addComponentEntries.ts";
-import { EMPTY_ACTOR_ICON } from "../../components/SceneComponents.ts";
-import type { ActorRole } from "../../editing/InstanceOverrides.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import type { ActorAnchor } from "../../state/AnchorPicks.ts";
 import type { ComponentFocus } from "../../state/SelectionStore.ts";
 import {
-  FOLDER_ICON,
-  HierarchyRows,
-  PREFAB_ICON
-} from "./HierarchyRows.ts";
+  addedComponentType,
+  isAddComponentAction
+} from "./addComponentEntries.ts";
+import {
+  ACTOR_ADD_ENTRIES,
+  ADD_ENTRIES,
+  TREE_ENTRIES,
+  addEntries,
+  componentEntries,
+  rowEntries,
+  type ActorAddAction,
+  type AddAction,
+  type AnchorAction,
+  type RowAction
+} from "./HierarchyMenus.ts";
+import { HierarchyRows } from "./HierarchyRows.ts";
 import { TreeExpansion } from "./TreeExpansion.ts";
-
-// CONSTANTS
-const kOverrideItems = {
-  "revert-overrides": {
-    id: "revert-overrides",
-    label: "Revert overrides",
-    icon: "revert"
-  },
-  "apply-to-prefab": {
-    id: "apply-to-prefab",
-    label: "Apply overrides to prefab",
-    icon: "asset-export"
-  }
-} satisfies { [TAction in OverrideAction]: MenuItem<TAction>; };
-const kOverrideActions: Readonly<Record<ActorRole, readonly OverrideAction[]>> = {
-  own: [],
-  instance: ["revert-overrides", "apply-to-prefab"],
-  inner: ["revert-overrides"]
-};
-const kActorAddEntries: readonly MenuItem<ActorAddAction>[] = [
-  {
-    id: "add-actor",
-    label: "Actor",
-    icon: EMPTY_ACTOR_ICON
-  },
-  {
-    id: "add-instance",
-    label: "Scene instance…",
-    icon: PREFAB_ICON
-  }
-];
-const kAddEntries: readonly MenuItem<AddAction>[] = [
-  ...kActorAddEntries,
-  {
-    id: "add-folder",
-    label: "Folder",
-    icon: FOLDER_ICON
-  }
-];
-const kTreeEntries: readonly MenuEntry<TreeAction>[] = [
-  {
-    id: "expand-all",
-    label: "Expand all"
-  },
-  {
-    id: "collapse-all",
-    label: "Collapse all"
-  }
-];
 
 export interface HierarchyView {
   beginRename(id: string): void;
   reveal(id: string): void;
 }
 
-type ActorAddAction = "add-actor" | "add-instance";
-type AddAction = ActorAddAction | "add-folder";
-type OverrideAction = "revert-overrides" | "apply-to-prefab";
-type RowAction =
-  | "rename"
-  | "duplicate"
-  | "delete"
-  | OverrideAction
-  | AddAction
-  | AddComponentAction;
-type ComponentAction = "duplicate" | "delete" | "revert-overrides";
-type AnchorAction = ActorAddAction | "show-in-asset";
-type TreeAction = "expand-all" | "collapse-all";
-
 export class HierarchyController {
-  static #addEntries<TAction extends AddAction>(
-    editing: SceneEditing,
-    entries: readonly MenuItem<TAction>[]
-  ): MenuItem<TAction>[] {
-    const disabled = !editing.access.can("hierarchy");
-
-    return entries.map((entry) => {
-      return {
-        ...entry,
-        disabled
-      };
-    });
-  }
-
-  static #overrideEntries(
-    editing: SceneEditing,
-    id: string,
-    role: ActorRole
-  ): MenuEntry<OverrideAction>[] {
-    const { overrides } = editing;
-    const overridden = overrides.actorOverridden(id);
-
-    return kOverrideActions[role].map((action) => {
-      const allowed = action === "apply-to-prefab" ?
-        overrides.canApplyToPrefab(id) :
-        editing.access.can("instances");
-
-      return {
-        ...kOverrideItems[action],
-        disabled: !overridden || !allowed
-      };
-    });
-  }
-
-  static #rowEntries(
-    editing: SceneEditing,
-    id: string,
-    role: ActorRole
-  ): MenuEntry<RowAction>[] {
-    const { access } = editing;
-    const rename: MenuItem<RowAction> = {
-      id: "rename",
-      label: "Rename",
-      icon: "action-rename",
-      disabled: !access.can("hierarchy", id)
-    };
-    const overrides = HierarchyController.#overrideEntries(editing, id, role);
-    if (role === "inner") {
-      return [rename, "separator", ...overrides];
-    }
-
-    const { tree } = editing.document;
-    const hierarchy = access.can("hierarchy");
-    const addComponent: MenuEntry<RowAction>[] = tree.folder(id) === undefined ? [{
-      id: "group:add-component",
-      label: "Add component",
-      icon: "plus",
-      disabled: !access.can("components") || !tree.canHoldComponents(id),
-      items: addComponentEntries(editing.components)
-    }] : [];
-
-    return [
-      {
-        id: "group:add-child",
-        label: "Add child",
-        icon: "plus",
-        disabled: !hierarchy || !tree.canContain(id),
-        items: HierarchyController.#addEntries(editing, kAddEntries)
-      },
-      ...addComponent,
-      "separator",
-      rename,
-      {
-        id: "duplicate",
-        label: "Duplicate",
-        icon: "duplicate",
-        disabled: !hierarchy
-      },
-      ...overrides.length === 0 ? [] : ["separator" as const, ...overrides],
-      "separator",
-      {
-        id: "delete",
-        label: "Delete",
-        icon: "trash",
-        intent: "danger",
-        disabled: !hierarchy
-      }
-    ];
-  }
-
-  static #componentEntries(
-    editing: SceneEditing,
-    componentId: string
-  ): MenuEntry<ComponentAction>[] {
-    const { access, overrides } = editing;
-    if (overrides.role(componentId) === "inner") {
-      return [{
-        ...kOverrideItems["revert-overrides"],
-        disabled: !access.can("instances") || !overrides.componentOverridden(componentId)
-      }];
-    }
-
-    const disabled = !access.can("components");
-
-    return [
-      {
-        id: "duplicate",
-        label: "Duplicate",
-        icon: "duplicate",
-        disabled
-      },
-      "separator",
-      {
-        id: "delete",
-        label: "Remove",
-        icon: "trash",
-        intent: "danger",
-        disabled
-      }
-    ];
-  }
-
   static #placedRow(
     command: SceneCommand
   ): string | null {
@@ -376,14 +194,16 @@ export class HierarchyController {
     }
 
     const { selected, id } = event.detail;
-    const component = id === null || !selected.includes(id) ?
+    const row = id === null || !selected.includes(id) ?
       null :
-      this.#rows.componentRow(id);
-    if (component === null) {
-      selection.select(selected.filter((row) => this.#rows.isNode(row)));
+      this.#rows.row(id);
+    if (row?.kind === "component") {
+      selection.focus(row.focus);
     }
     else {
-      selection.focus(component);
+      selection.select(selected.filter(
+        (rowId) => this.#rows.row(rowId)?.kind === "node"
+      ));
     }
   };
 
@@ -403,7 +223,7 @@ export class HierarchyController {
   readonly handleRename = (
     event: CustomEvent<JollyRenameDetail>
   ): void => {
-    this.#connection.current?.writes.rename(
+    this.#connection.current?.actions.rename(
       event.detail.id,
       event.detail.name
     );
@@ -412,7 +232,7 @@ export class HierarchyController {
   readonly handleToggleVisible = (
     event: CustomEvent<JollyToggleVisibleDetail>
   ): void => {
-    this.#connection.current?.writes.changeVisibility(
+    this.#connection.current?.actions.changeVisibility(
       event.detail.id,
       event.detail.visible
     );
@@ -423,7 +243,7 @@ export class HierarchyController {
   ): boolean => {
     const access = this.#connection.current?.access;
     const dragsComponent = detail.movedIds.some(
-      (id) => this.#rows.componentRow(id) !== null
+      (id) => this.#rows.row(id)?.kind === "component"
     );
 
     return access !== undefined &&
@@ -463,13 +283,13 @@ export class HierarchyController {
     }
 
     return MenuSession.from(
-      HierarchyController.#addEntries(editing, kAddEntries),
+      addEntries(editing, ADD_ENTRIES),
       (action) => this.#add(action, null)
     );
   }
 
   treeMenu(): MenuSession {
-    return MenuSession.from(kTreeEntries, (action) => {
+    return MenuSession.from(TREE_ENTRIES, (action) => {
       switch (action) {
         case "expand-all":
           this.#expansion.reveal(this.#rows.branchIds());
@@ -489,20 +309,19 @@ export class HierarchyController {
     if (id === null || editing === null) {
       return this.addMenu();
     }
-    const anchor = this.#rows.anchorRow(id);
-    if (anchor !== null) {
-      return this.#anchorMenu(editing, anchor, this.#rows.isInner(id));
+    const row = this.#rows.row(id);
+    if (row?.kind === "anchor") {
+      return this.#anchorMenu(editing, row.anchor, row.inner);
     }
-    const component = this.#rows.componentRow(id);
-    if (component !== null) {
-      return this.#componentMenu(editing, component);
+    if (row?.kind === "component") {
+      return this.#componentMenu(editing, row.focus);
     }
     if (editing.selection.focused !== null || !editing.selection.has(id)) {
       editing.selection.select([id]);
     }
 
     return MenuSession.forRow(
-      HierarchyController.#rowEntries(editing, id, editing.overrides.role(id)),
+      rowEntries(editing, id, row?.folder === true),
       () => editing.overrides.exists(id),
       (action) => this.#runRow(action, id)
     );
@@ -516,7 +335,7 @@ export class HierarchyController {
     editing.selection.focus(focus);
 
     return MenuSession.forRow(
-      HierarchyController.#componentEntries(editing, componentId),
+      componentEntries(editing, componentId),
       () => editing.live.componentEntry(componentId) !== null,
       (action) => {
         switch (action) {
@@ -576,7 +395,7 @@ export class HierarchyController {
     function exists(): boolean {
       return editing.overrides.exists(row.ownerId);
     }
-    const add = inner ? [] : HierarchyController.#addEntries(editing, kActorAddEntries);
+    const add = inner ? [] : addEntries(editing, ACTOR_ADD_ENTRIES);
     const addTo = (
       action: ActorAddAction
     ): Promise<void> => this.#add(action, row.ownerId, row.anchor);

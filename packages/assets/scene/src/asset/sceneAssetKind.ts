@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
   arbitrated,
   JSON_CONTENT_TYPE,
@@ -15,33 +14,22 @@ import {
   createSceneFile,
   SCENE_ASSET,
   SCENE_COMMAND,
-  SCENE_EXTENSION,
-  SCENE_FILE_VERSION,
-  SCENE_GAME_FILE_VERSION,
-  SCENE_KIND,
-  type SceneFile,
-  type SceneGameFile
+  SCENE_EXTENSION
 } from "./scene.ts";
 import {
   compactSceneFile,
   compactSceneFileSchema,
-  expandSceneFile
+  expandSceneFile,
+  sceneFile,
+  sceneGameFile
 } from "./sceneFile.ts";
-import { SceneFootprint } from "../model/footprint/SceneFootprint.ts";
-import {
-  SceneTree,
-  type SceneTreeOptions
-} from "../model/tree/SceneTree.ts";
-import {
-  sceneCommandProtocol,
-  sceneSnapshotSchema
-} from "../network/SceneCommand.schema.ts";
+import { SCENE_KIND } from "../model/kinds.ts";
+import { SceneFootprint } from "../model/command/SceneFootprint.ts";
+import { SceneTree } from "../model/tree/SceneTree.ts";
+import { sceneSnapshotSchema } from "../model/SceneCommand.schema.ts";
+import { sceneCommandProtocol } from "../network/sceneCommandProtocol.ts";
 import { upcastSceneCommand } from "../network/upcastSceneCommand.ts";
-import type {
-  SceneCommand,
-  SceneNetworkCommand,
-  SceneSnapshot
-} from "../network/types.ts";
+import type { SceneNetworkCommand } from "../network/types.ts";
 
 // CONSTANTS
 export const SCENE_FILE = new JsonAssetFile({
@@ -52,75 +40,8 @@ export const SCENE_FILE = new JsonAssetFile({
   isInvalid: (error) => error instanceof InvalidEntryError
 });
 
-export class SceneState {
-  #tree: SceneTree;
-
-  constructor(
-    options: SceneTreeOptions = {}
-  ) {
-    this.#tree = new SceneTree(options);
-  }
-
-  load(
-    file: SceneFile
-  ): void {
-    this.#tree.load(file);
-  }
-
-  clear(): void {
-    this.#tree.clear();
-  }
-
-  accepts(
-    command: SceneCommand
-  ): boolean {
-    return this.#tree.accepts(command);
-  }
-
-  footprint(
-    command: SceneCommand
-  ): SceneFootprint {
-    return SceneFootprint.capture(this.#tree, command);
-  }
-
-  applyCommand(
-    command: SceneCommand
-  ): void {
-    this.#tree.apply(command);
-  }
-
-  dependencies(): AssetReferenceData[] {
-    return this.#tree.references();
-  }
-
-  rebind(
-    idMap: ReadonlyMap<string, string>
-  ): void {
-    this.#tree.rebind(idMap);
-  }
-
-  snapshot(): SceneSnapshot {
-    return this.#tree.toJSON();
-  }
-
-  toJSON(): SceneFile {
-    return {
-      version: SCENE_FILE_VERSION,
-      ...this.snapshot()
-    };
-  }
-
-  toGameJSON(): SceneGameFile {
-    return {
-      version: SCENE_GAME_FILE_VERSION,
-      environment: this.#tree.environment,
-      actors: this.#tree.gameActors()
-    };
-  }
-}
-
 export function sceneAssetKind(): AssetKindHandler<
-  SceneState,
+  SceneTree,
   SceneNetworkCommand
 > {
   return {
@@ -129,52 +50,52 @@ export function sceneAssetKind(): AssetKindHandler<
       [SCENE_EXTENSION]: JSON_CONTENT_TYPE
     },
     build: {
-      build: (state) => Promise.resolve(
-        new TextEncoder().encode(JSON.stringify(state.toGameJSON()))
+      build: (tree) => Promise.resolve(
+        new TextEncoder().encode(JSON.stringify(sceneGameFile(tree)))
       )
     },
 
     create(
       assetId: string
-    ): SceneState {
-      const state = new SceneState({ sceneId: assetId });
-      state.load(createSceneFile());
+    ): SceneTree {
+      const tree = new SceneTree({ sceneId: assetId });
+      tree.load(createSceneFile());
 
-      return state;
+      return tree;
     },
 
     load(
-      state: SceneState,
+      tree: SceneTree,
       content: Uint8Array
     ): void {
-      SCENE_FILE.load(content, (file) => state.load(file));
+      SCENE_FILE.load(content, (file) => tree.load(file));
     },
 
     clear(
-      state: SceneState
+      tree: SceneTree
     ): void {
-      state.clear();
+      tree.clear();
     },
 
     serialize(
-      state: SceneState
+      tree: SceneTree
     ): Promise<Uint8Array> {
       return Promise.resolve(
-        SCENE_FILE.encode(state.toJSON())
+        SCENE_FILE.encode(sceneFile(tree))
       );
     },
 
     dependencies(
-      state: SceneState
+      tree: SceneTree
     ) {
-      return state.dependencies();
+      return tree.references();
     },
 
     rebind(
-      state: SceneState,
+      tree: SceneTree,
       idMap: ReadonlyMap<string, string>
     ): void {
-      state.rebind(idMap);
+      tree.rebind(idMap);
     },
 
     commands: {
@@ -182,18 +103,20 @@ export function sceneAssetKind(): AssetKindHandler<
       protocol: sceneCommandProtocol,
       upcast: upcastSceneCommand,
 
-      apply(state, command) {
-        state.applyCommand(command);
+      apply(tree, command) {
+        tree.apply(command);
       },
 
       live({ state }) {
         return {
           snapshotSchema: sceneSnapshotSchema,
-          snapshot: () => state.snapshot(),
+          snapshot: () => state.toJSON(),
           ...arbitrated(state, {
-            accepts: (scene, command) => scene.accepts(command),
-            writes: (command, scene) => {
-              const footprint = scene?.footprint(command) ?? SceneFootprint.unknown(command);
+            accepts: (tree, command) => tree.accepts(command),
+            writes: (command, tree) => {
+              const footprint = tree === undefined ?
+                SceneFootprint.unknown(command) :
+                SceneFootprint.capture(tree, command);
 
               return { keys: footprint.conflictRefs().map((ref) => ref.key) };
             }

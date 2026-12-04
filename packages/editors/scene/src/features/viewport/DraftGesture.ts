@@ -1,31 +1,12 @@
 // Import Third-party Dependencies
 import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import type {
-  ComponentChange,
   SceneChange,
-  SceneDocument,
-  SceneTransformPatch
+  SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import type { SceneDraft } from "../../state/SceneDraft.ts";
-
-export type TransformDraft = Pick<
-  SceneDraft,
-  "editTransform" | "commitTransform" | "discardTransform"
->;
-
-export type ComponentDraft = Pick<
-  SceneDraft,
-  "editComponent" | "commitComponent" | "discardComponent"
->;
-
-export interface DraftChannel<TEdit> {
-  edit(id: string, value: TEdit): void;
-  commit(id: string, value: TEdit): void;
-  discard(id: string): void;
-  touches(change: SceneChange, id: string): boolean;
-}
+import type { DraftChannel } from "../../state/DraftTrack.ts";
 
 export interface DraftGestureOptions<TEdit> {
   camera: Pick<OrbitFlyCamera, "enabled">;
@@ -45,7 +26,7 @@ export class DraftGesture<TEdit> {
     if (
       this.#id !== null &&
       change.origin !== "local" &&
-      this.#options.channel.touches(change, this.#id)
+      this.#options.channel.settles(change, this.#id)
     ) {
       this.#options.onInterrupt();
     }
@@ -123,45 +104,4 @@ export class DraftGesture<TEdit> {
 
     return id;
   }
-}
-
-export function transformDrafts(
-  draft: TransformDraft
-): DraftChannel<SceneTransformPatch> {
-  return {
-    edit: (id, patch) => draft.editTransform(id, patch),
-    commit: (id, patch) => draft.commitTransform(id, patch),
-    discard: (id) => draft.discardTransform(id),
-    touches: (change, id) => {
-      const { command } = change;
-      switch (command.action) {
-        case "actor-transformed":
-        case "node-moved":
-        case "node-removed":
-          return command.id === id;
-        default:
-          return false;
-      }
-    }
-  };
-}
-
-export function componentDrafts(
-  draft: ComponentDraft
-): DraftChannel<ComponentChange> {
-  return {
-    edit: (id, change) => draft.editComponent(id, change),
-    commit: (id, change) => draft.commitComponent(id, change),
-    discard: (id) => draft.discardComponent(id),
-    touches: (change, id) => {
-      const { command } = change;
-      switch (command.action) {
-        case "component-changed":
-        case "component-removed":
-          return command.id === id;
-        default:
-          return false;
-      }
-    }
-  };
 }

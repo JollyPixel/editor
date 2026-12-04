@@ -4,8 +4,8 @@ import type { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
 import type { SceneActions } from "../editing/SceneActions.ts";
-import type { ActorMover } from "../features/viewport/ActorMover.ts";
-import type { GizmoSettings } from "../features/viewport/GizmoSettings.ts";
+import type { ActorMover } from "../features/viewport/move/ActorMover.ts";
+import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import { SCENE_PREFERENCES } from "../preferences.ts";
 import type { SceneAction } from "./sceneActions.ts";
 

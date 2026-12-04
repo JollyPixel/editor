@@ -1,14 +1,12 @@
 // Import Third-party Dependencies
-import {
+import type {
+  AssetReferenceJSON,
   ComponentChange,
-  OverrideChange,
-  type AssetReferenceJSON,
-  type SceneActorOverrideJSON,
-  type SceneComponentOverrideJSON,
-  type SceneDocument,
-  type SceneTransformPatch
+  OverrideEntry,
+  SceneActorOverrideJSON,
+  SceneDocument,
+  SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
-import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../access/SceneAccess.ts";
@@ -42,115 +40,52 @@ export class ActorWrites {
     return this.#access.can("components", id);
   }
 
+  canApply(
+    override: OverrideEntry
+  ): boolean {
+    return override.group === "actors" ?
+      this.canWriteActor(override.path, override.entry) :
+      this.canWriteComponent(override.path);
+  }
+
   rename(
     id: string,
     name: string
   ): boolean {
-    return this.writeActor(id, { name });
+    return this.canWriteActor(id, { name }) && this.#document.rename(id, name);
   }
 
   changeVisibility(
     id: string,
     visible: boolean
   ): boolean {
-    return this.writeActor(id, { visible });
+    return this.canWriteActor(id, { visible }) && this.#document.changeVisibility(id, visible);
   }
 
   transform(
     id: string,
     transform: SceneTransformPatch
   ): boolean {
-    return this.writeActor(id, { transform });
+    return this.canWriteActor(id, { transform }) && this.#document.transform(id, transform);
   }
 
   changeComponent(
     id: string,
     change: ComponentChange
   ): boolean {
-    if (!this.canWriteComponent(id)) {
-      return false;
-    }
-
-    const target = Systems.InstancePath.parse(id);
-    if (target === null) {
-      return this.#document.changeComponent(id, change);
-    }
-
-    return this.#document.override(OverrideChange.component({
-      id: target.instanceId,
-      path: target.path,
-      ...Object.keys(change.data).length === 0 ? {} : { set: { data: change.data } },
-      ...change.unset.length === 0 ? {} : { unset: { data: [...change.unset] } }
-    }));
+    return this.canWriteComponent(id) && this.#document.changeComponent(id, change);
   }
 
   changeComponentAssets(
     id: string,
     assets: Record<string, AssetReferenceJSON | null>
   ): boolean {
-    return this.writeComponent(id, { assets });
+    return this.canWriteComponent(id) && this.#document.changeComponentAssets(id, assets);
   }
 
-  writeActor(
-    id: string,
-    entry: SceneActorOverrideJSON
+  apply(
+    override: OverrideEntry
   ): boolean {
-    if (!this.canWriteActor(id, entry)) {
-      return false;
-    }
-
-    const target = Systems.InstancePath.parse(id);
-    if (target !== null) {
-      return this.#document.override(OverrideChange.actor({
-        id: target.instanceId,
-        path: target.path,
-        set: entry
-      }));
-    }
-
-    const { name, visible, transform = {} } = entry;
-
-    return allCommitted([
-      name === undefined ? null : this.#document.rename(id, name),
-      visible === undefined ? null : this.#document.changeVisibility(id, visible),
-      Object.keys(transform).length === 0 ? null : this.#document.transform(id, transform)
-    ]);
+    return this.canApply(override) && this.#document.applyOverrideEntry(override);
   }
-
-  writeComponent(
-    id: string,
-    entry: SceneComponentOverrideJSON
-  ): boolean {
-    if (!this.canWriteComponent(id)) {
-      return false;
-    }
-
-    const target = Systems.InstancePath.parse(id);
-    if (target !== null) {
-      return this.#document.override(OverrideChange.component({
-        id: target.instanceId,
-        path: target.path,
-        set: entry
-      }));
-    }
-
-    const { data = {}, assets = {} } = entry;
-
-    return allCommitted([
-      Object.keys(data).length === 0 ?
-        null :
-        this.#document.changeComponent(id, new ComponentChange({ data })),
-      Object.keys(assets).length === 0 ?
-        null :
-        this.#document.changeComponentAssets(id, assets)
-    ]);
-  }
-}
-
-function allCommitted(
-  commits: readonly (boolean | null)[]
-): boolean {
-  const made = commits.filter((committed) => committed !== null);
-
-  return made.length > 0 && made.every(Boolean);
 }

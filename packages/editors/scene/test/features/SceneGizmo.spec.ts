@@ -8,8 +8,8 @@ import { Preferences } from "@jolly-pixel/preferences";
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { GizmoSettings } from "../../src/features/viewport/GizmoSettings.ts";
-import { SceneGizmo } from "../../src/features/viewport/SceneGizmo.ts";
+import { GizmoSettings } from "../../src/features/viewport/transform/GizmoSettings.ts";
+import { SceneGizmo } from "../../src/features/viewport/transform/SceneGizmo.ts";
 import { SelectionStore } from "../../src/state/SelectionStore.ts";
 import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
 
@@ -33,9 +33,10 @@ describe("SceneGizmo", () => {
       },
       document: sceneDocument,
       draft: {
-        editTransform: () => undefined,
-        commitTransform: () => undefined,
-        discardTransform: () => undefined
+        edit: () => undefined,
+        commit: () => undefined,
+        discard: () => undefined,
+        settles: () => false
       },
       selection,
       settings: new GizmoSettings(),

@@ -105,12 +105,26 @@ describe("HierarchyRows anchors", () => {
     const rows = readRows(document.tree, mapAnchors(mapId, ["object:spawn"]));
     const spawnRowId = HierarchyRows.anchorRowId({ ownerId: mapId, anchor: kSpawn });
 
-    assert.deepEqual(rows.anchorRow(spawnRowId), { ownerId: mapId, anchor: kSpawn });
+    assert.deepEqual(rows.row(spawnRowId), {
+      kind: "anchor",
+      anchor: { ownerId: mapId, anchor: kSpawn },
+      inner: false
+    });
     assert.deepEqual(rows.drop({ movedIds: [crateId], targetId: spawnRowId, where: "inside" }), {
       kind: "actors",
       moves: [{ id: crateId, parentId: mapId, anchor: kSpawn }]
     });
     assert.deepEqual([...rows.ancestorIds(heroId)], [spawnRowId, kMapRowId, mapId]);
+  });
+
+  test("refuses a folder dropped onto an anchor, which cannot hold one", () => {
+    const { document, mapId } = anchoredScene();
+    const folderId = document.addFolder({ name: "Props" })!;
+    const rows = readRows(document.tree, mapAnchors(mapId, ["object:spawn"]));
+    const spawnRowId = HierarchyRows.anchorRowId({ ownerId: mapId, anchor: kSpawn });
+
+    assert.strictEqual(rows.accepts({ movedIds: [folderId], targetId: spawnRowId, where: "inside" }), false);
+    assert.strictEqual(rows.drop({ movedIds: [folderId], targetId: spawnRowId, where: "inside" }), null);
   });
 
   test("refuses to drag an anchor row or to drop beside one", () => {

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { SceneTransform } from "#src/index.ts";
-import type { SceneCommand } from "#src/network/types.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
   component,
@@ -68,6 +68,25 @@ describe("SceneTree.accepts a folder", () => {
       parentId: "A",
       transform: kTransform
     }, false],
+    ["a folder move rebasing the actors it holds", {
+      action: "node-moved",
+      id: "F",
+      parentId: "A",
+      transforms: [{ id: "D", transform: kTransform }]
+    }, true],
+    ["a folder move rebasing an actor it does not hold", {
+      action: "node-moved",
+      id: "F",
+      parentId: "A",
+      transforms: [{ id: "C", transform: kTransform }]
+    }, false],
+    ["an actor move rebasing other actors", {
+      action: "node-moved",
+      id: "C",
+      parentId: "A",
+      transform: kTransform,
+      transforms: [{ id: "B", transform: kTransform }]
+    }, false],
     ["an actor move without a transform", {
       action: "node-moved",
       id: "C",
@@ -110,6 +129,21 @@ describe("SceneTree folders", () => {
     assert.deepEqual(childIds("F"), ["D"]);
     assert.deepEqual(childIds("A"), ["B", "E"]);
     assert.deepEqual(childIds(null), ["A", "C", "D", "P"]);
+  });
+
+  test("rebases the actors of a moved folder in the same command", () => {
+    const tree = loadedTree(foldedActors());
+    const transform = SceneTransform.create({ position: { x: 4, y: 0, z: 0 } });
+
+    tree.apply({
+      action: "node-moved",
+      id: "F",
+      parentId: "A",
+      transforms: [{ id: "D", transform }]
+    });
+
+    assert.equal(tree.node("F")?.parentId, "A");
+    assert.deepEqual(tree.actor("D")?.transform, transform);
   });
 
   test("hides the nodes below a hidden folder, at any depth", () => {

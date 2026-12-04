@@ -11,7 +11,7 @@ import {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { ActorMover } from "../../src/features/viewport/ActorMover.ts";
+import { ActorMover } from "../../src/features/viewport/move/ActorMover.ts";
 import { SelectionStore } from "../../src/state/SelectionStore.ts";
 import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
 
@@ -98,17 +98,18 @@ function createStage(
         off: () => undefined
       } as never,
       draft: {
-        editTransform: (id, patch) => {
+        edit: (id, patch) => {
           stage.edits.push(patch);
           objects.get(id)!.position.copy(patch.position!);
           scene.updateMatrixWorld(true);
         },
-        commitTransform: (id, patch) => {
+        commit: (id, patch) => {
           stage.commits.push([id, patch]);
         },
-        discardTransform: (id) => {
+        discard: (id) => {
           stage.discards.push(id);
-        }
+        },
+        settles: () => false
       },
       selection,
       preferences: new Preferences({

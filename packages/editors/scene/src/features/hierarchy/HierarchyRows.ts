@@ -18,6 +18,7 @@ import {
 import type { SceneAccess } from "../../access/SceneAccess.ts";
 import {
   EMPTY_ACTOR_ICON,
+  UNKNOWN_COMPONENT_MESSAGE,
   type AssetNaming,
   type SceneComponents
 } from "../../components/SceneComponents.ts";
@@ -35,7 +36,6 @@ export const PREFAB_ICON = "actor-prefab";
 export const FOLDER_ICON = "actor-folder";
 const kAnchorIcon = "actor-anchor";
 const kMissingAnchor = "The anchor is gone from the asset; its actors sit at the parent's origin";
-const kMissingComponent = "No package of this project provides this component. Its data is kept.";
 
 type ActorAnchors = Pick<Systems.SceneAnchorsReader, "anchors">;
 type LiveActors = ActorAnchors & Pick<SceneLiveView, "expandedActors">;
@@ -62,7 +62,12 @@ export type HierarchyDrop =
   | { kind: "actors"; moves: ActorMove[]; }
   | { kind: "component"; move: ComponentMove; };
 
-interface ActorSection {
+export type HierarchyRow =
+  | { kind: "node"; id: string; folder: boolean; inner: boolean; }
+  | { kind: "component"; focus: ComponentFocus; inner: boolean; }
+  | { kind: "anchor"; anchor: ActorAnchor; inner: boolean; };
+
+interface NodeSection {
   components: TreeNode[];
   loose: TreeNode[];
   actors: TreeNode[];
@@ -111,36 +116,13 @@ export class HierarchyRows {
 
   #nodes = new Map<string, TreeNode>();
   #parents = new Map<string, string>();
-  #sections = new Map<string, ActorSection>();
-  #anchorRows = new Map<string, ActorAnchor>();
-  #componentRows = new Map<string, ComponentFocus>();
+  #sections = new Map<string, NodeSection>();
+  #rows = new Map<string, HierarchyRow>();
 
-  anchorRow(
+  row(
     id: string
-  ): ActorAnchor | null {
-    return this.#anchorRows.get(id) ?? null;
-  }
-
-  componentRow(
-    id: string
-  ): ComponentFocus | null {
-    return this.#componentRows.get(id) ?? null;
-  }
-
-  isNode(
-    id: string
-  ): boolean {
-    return this.#sections.has(id);
-  }
-
-  isInner(
-    id: string
-  ): boolean {
-    const ownerId = this.anchorRow(id)?.ownerId ??
-      this.componentRow(id)?.ownerId ??
-      id;
-
-    return Systems.InstancePath.parse(ownerId) !== null;
+  ): HierarchyRow | null {
+    return this.#rows.get(id) ?? null;
   }
 
   ids(): IterableIterator<string> {
@@ -192,7 +174,7 @@ export class HierarchyRows {
       ...detail,
       accept: (candidate) => this.#acceptsActors(candidate)
     }).map(({ id, parentId, beforeId }): ActorMove => {
-      const row = parentId === null ? null : this.anchorRow(parentId);
+      const row = parentId === null ? null : this.#anchor(parentId);
 
       return {
         id,
@@ -211,31 +193,36 @@ export class HierarchyRows {
   #dragsComponent(
     detail: JollyReparentDetail
   ): boolean {
-    return detail.movedIds.some((id) => this.componentRow(id) !== null);
+    return detail.movedIds.some((id) => this.#rows.get(id)?.kind === "component");
   }
 
   #acceptsActors(
     detail: JollyReparentDetail
   ): boolean {
+    const target = this.#rows.get(detail.targetId);
+    const moved = detail.movedIds.map((id) => this.#rows.get(id));
     if (
-      this.isInner(detail.targetId) ||
-      this.componentRow(detail.targetId) !== null ||
-      detail.movedIds.some((id) => !this.isNode(id) || this.isInner(id))
+      target?.inner === true ||
+      target?.kind === "component" ||
+      moved.some((row) => row?.kind !== "node" || row.inner)
     ) {
       return false;
     }
+    if (target?.kind === "anchor") {
+      return detail.where === "inside" &&
+        moved.every((row) => row?.kind === "node" && !row.folder);
+    }
 
-    return detail.where === "inside" ?
-      this.#sections.get(detail.targetId)?.closed !== true :
-      this.anchorRow(detail.targetId) === null;
+    return detail.where !== "inside" ||
+      this.#sections.get(detail.targetId)?.closed !== true;
   }
 
   #componentMove(
     detail: JollyReparentDetail
   ): ComponentMove | null {
     const { movedIds: [movedId, ...others], targetId, where } = detail;
-    const moved = movedId === undefined ? null : this.componentRow(movedId);
-    const target = this.componentRow(targetId);
+    const moved = movedId === undefined ? null : this.#component(movedId);
+    const target = this.#component(targetId);
     if (
       moved === null ||
       others.length > 0 ||
@@ -243,7 +230,7 @@ export class HierarchyRows {
       where === "inside" ||
       moved.ownerId !== target.ownerId ||
       moved.componentId === target.componentId ||
-      this.isInner(targetId)
+      this.#rows.get(targetId)?.inner === true
     ) {
       return null;
     }
@@ -270,7 +257,23 @@ export class HierarchyRows {
   ): string[] {
     const nodes = this.#sections.get(ownerId)?.components ?? [];
 
-    return nodes.flatMap(({ id }) => this.componentRow(id)?.componentId ?? []);
+    return nodes.flatMap(({ id }) => this.#component(id)?.componentId ?? []);
+  }
+
+  #component(
+    id: string
+  ): ComponentFocus | null {
+    const row = this.#rows.get(id);
+
+    return row?.kind === "component" ? row.focus : null;
+  }
+
+  #anchor(
+    id: string
+  ): ActorAnchor | null {
+    const row = this.#rows.get(id);
+
+    return row?.kind === "anchor" ? row.anchor : null;
   }
 
   #add(
@@ -292,7 +295,7 @@ export class HierarchyRows {
       (component) => this.#componentNode(actor.id, component, sources)
     );
     numberTwins(components);
-    const section: ActorSection = {
+    const section: NodeSection = {
       components,
       loose: [],
       actors: [],
@@ -300,6 +303,12 @@ export class HierarchyRows {
     };
     this.#nodes.set(actor.id, node);
     this.#sections.set(actor.id, section);
+    this.#rows.set(actor.id, {
+      kind: "node",
+      id: actor.id,
+      folder: false,
+      inner: isInner(actor.id)
+    });
     for (const { component, anchor } of sources.live.anchors(actor.id)) {
       this.#anchorNode(actorAnchor(actor.id, { component, key: anchor.key }), anchor);
     }
@@ -331,6 +340,12 @@ export class HierarchyRows {
       ...badges.length > 0 ? { badges } : {}
     };
     this.#nodes.set(folder.id, node);
+    this.#rows.set(folder.id, {
+      kind: "node",
+      id: folder.id,
+      folder: true,
+      inner: false
+    });
     this.#sections.set(folder.id, {
       components: [],
       loose: [],
@@ -373,9 +388,13 @@ export class HierarchyRows {
     };
     this.#nodes.set(id, node);
     this.#parents.set(id, ownerId);
-    this.#componentRows.set(id, {
-      ownerId,
-      componentId: component.id
+    this.#rows.set(id, {
+      kind: "component",
+      focus: {
+        ownerId,
+        componentId: component.id
+      },
+      inner: isInner(ownerId)
     });
 
     return node;
@@ -389,7 +408,11 @@ export class HierarchyRows {
     const componentRowId = HierarchyRows.componentRowId(row.anchor.component);
     const component = this.#nodes.get(componentRowId);
     this.#nodes.set(node.id, node);
-    this.#anchorRows.set(node.id, row);
+    this.#rows.set(node.id, {
+      kind: "anchor",
+      anchor: row,
+      inner: isInner(row.ownerId)
+    });
     if (component === undefined) {
       this.#parents.set(node.id, row.ownerId);
       this.#sections.get(row.ownerId)?.loose.push(node);
@@ -437,7 +460,7 @@ function componentWarning(
   sources: Pick<RowSources, "components" | "loadable">
 ): string | null {
   if (sources.components.find(component.type) === undefined) {
-    return kMissingComponent;
+    return UNKNOWN_COMPONENT_MESSAGE;
   }
 
   const slot = sources.components.missingAsset(component, sources.loadable);
@@ -493,4 +516,10 @@ function actorNode(
     renamable: access.can("hierarchy", actor.id),
     ...badges.length > 0 ? { badges } : {}
   };
+}
+
+function isInner(
+  ownerId: string
+): boolean {
+  return Systems.InstancePath.parse(ownerId) !== null;
 }

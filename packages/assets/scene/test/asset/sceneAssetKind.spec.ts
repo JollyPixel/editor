@@ -13,7 +13,7 @@ import {
   COMPONENT_DATA_MAX_LENGTH,
   SCENE_FILE,
   sceneAssetKind,
-  SceneState,
+  SceneTree,
   SceneTransform
 } from "#src/index.ts";
 import {
@@ -37,8 +37,8 @@ function encodeJSON(
 
 function loadInto(
   content: Uint8Array
-): SceneState {
-  const state = new SceneState();
+): SceneTree {
+  const state = new SceneTree();
   sceneAssetKind().load(state, content);
 
   return state;
@@ -99,7 +99,7 @@ describe("scene kind load", () => {
 });
 
 describe("scene kind assets", () => {
-  function referencingState(): SceneState {
+  function referencingState(): SceneTree {
     return loadInto(encodeJSON(sceneFile([
       actor("A", {
         components: [
@@ -130,7 +130,7 @@ describe("scene kind assets", () => {
       ["texture-2", "texture-3"]
     ]));
 
-    assert.deepEqual(state.dependencies(), [
+    assert.deepEqual(state.references(), [
       { id: "dusk-2", kind: "environment" },
       { id: "map-2", kind: "voxelmap" },
       kTexture,
@@ -152,7 +152,7 @@ describe("scene kind commands", () => {
 
     commands.apply(state, stored as never);
 
-    assert.equal(state.snapshot().environment, null);
+    assert.equal(state.toJSON().environment, null);
   });
 
   test("replays the stored actor commands of earlier scenes as node commands", () => {
@@ -171,7 +171,7 @@ describe("scene kind commands", () => {
       commands.apply(state, commands.upcast(command) as never);
     }
 
-    assert.deepEqual(state.snapshot().nodes, [actor("B", { name: "Bee" })]);
+    assert.deepEqual(state.toJSON().nodes, [actor("B", { name: "Bee" })]);
   });
 });
 

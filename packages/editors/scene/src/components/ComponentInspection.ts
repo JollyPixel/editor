@@ -10,6 +10,7 @@ import {
   jsonCopy,
   type AssetRow,
   type ContentBounds,
+  type FieldPath,
   type FieldRow,
   type FormRow,
   type ListItemAction,
@@ -17,12 +18,9 @@ import {
   type SceneComponentKind
 } from "@jolly-pixel/editor.host/scene";
 import { Systems } from "@jolly-pixel/ecs";
+import { is } from "@jolly-pixel/utils";
 
-// Import Internal Dependencies
-import {
-  readField,
-  type ParsedData
-} from "./componentForms.ts";
+type ParsedData = object;
 
 export interface InspectedField {
   kind: "field";
@@ -279,4 +277,24 @@ function variantsSource(
   }
 
   return source;
+}
+
+function readField(
+  data: ParsedData,
+  path: FieldPath
+): unknown {
+  const [key, nested] = path;
+  const value = ownField(data, key);
+  if (nested === undefined) {
+    return value;
+  }
+
+  return is.object(value) ? ownField(value, nested) : undefined;
+}
+
+function ownField(
+  data: object,
+  key: string
+): unknown {
+  return Object.hasOwn(data, key) ? Reflect.get(data, key) : undefined;
 }

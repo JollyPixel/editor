@@ -2,7 +2,7 @@
 import { defineCapabilities } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
-import type { SceneCommandAction } from "../network/types.ts";
+import type { SceneCommandAction } from "../model/types.ts";
 
 // CONSTANTS
 export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([

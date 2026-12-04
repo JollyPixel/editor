@@ -7,7 +7,7 @@ import type {
   SceneComponentJSON,
   SceneNodeJSON,
   SceneNodeView
-} from "../../network/types.ts";
+} from "../types.ts";
 import { ownedCopy } from "../ownedCopy.ts";
 import {
   isSceneFolder,

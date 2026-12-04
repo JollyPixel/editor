@@ -1,12 +1,12 @@
 // Import Internal Dependencies
 import { ownedCopy } from "../ownedCopy.ts";
-import { SceneFootprint } from "../footprint/SceneFootprint.ts";
+import { SceneFootprint } from "../command/SceneFootprint.ts";
 import type { SceneTreeReader } from "../tree/SceneTree.ts";
 import type {
   SceneCommand,
   SceneNodeView,
   SceneSnapshot
-} from "../../network/types.ts";
+} from "../types.ts";
 
 export interface SceneImage {
   readonly before: SceneFootprint;

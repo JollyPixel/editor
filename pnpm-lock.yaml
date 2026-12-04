@@ -505,6 +505,9 @@ importers:
       '@jolly-pixel/backend.three':
         specifier: workspace:*
         version: link:../../backend.three
+      '@jolly-pixel/ecs':
+        specifier: workspace:*
+        version: link:../../ecs
       '@jolly-pixel/golem.kit':
         specifier: workspace:*
         version: link:../../golem-kit
@@ -520,10 +523,6 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
-    devDependencies:
-      '@jolly-pixel/ecs':
-        specifier: workspace:*
-        version: link:../../ecs
 
   packages/assets/script:
     dependencies:

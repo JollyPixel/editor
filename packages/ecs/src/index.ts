@@ -10,6 +10,7 @@ import {
 } from "@jolly-pixel/controls";
 
 export * as Systems from "./systems/index.ts";
+export { InstancePath } from "./systems/scene/file/InstancePath.ts";
 export type { SceneBackend } from "./systems/SceneBackend.ts";
 export * from "./components/index.ts";
 export * from "./actor/index.ts";

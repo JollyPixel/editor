@@ -15,7 +15,7 @@ import {
 } from "@jolly-pixel/golem.kit";
 
 // Import Internal Dependencies
-import type { SceneCommand } from "#src/network/types.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actorNamed,
   openScene,

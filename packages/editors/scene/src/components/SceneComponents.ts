@@ -18,6 +18,8 @@ import { Systems } from "@jolly-pixel/ecs";
 
 // CONSTANTS
 export const EMPTY_ACTOR_ICON = "actor-empty";
+export const UNKNOWN_COMPONENT_MESSAGE =
+  "No package of this project provides this component. Its data is kept.";
 const kNoSlots: KindSlots = {
   optional: new Set(),
   required: {},

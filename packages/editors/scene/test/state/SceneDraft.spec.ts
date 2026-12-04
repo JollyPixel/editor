@@ -45,7 +45,7 @@ describe("SceneDraft", () => {
       changes++;
     });
 
-    draft.editTransform(actorId, { position: { x: 5, y: 0, z: 0 } });
+    draft.transforms.edit(actorId, { position: { x: 5, y: 0, z: 0 } });
     document.transform(otherId, { position: { x: 1, y: 1, z: 1 } });
     assert.strictEqual(changes, 1);
     assert.deepEqual(draft.transform(document.tree.actor(actorId)!).position, { x: 5, y: 0, z: 0 });
@@ -67,12 +67,12 @@ describe("SceneDraft", () => {
       changes++;
     });
 
-    draft.editTransform(actorId, { position: { x: 5, y: 0, z: 0 } });
+    draft.transforms.edit(actorId, { position: { x: 5, y: 0, z: 0 } });
     assert.deepEqual(transform.local.position, { x: 5, y: 0, z: 0 });
     assert.deepEqual(transform.local.scale, { x: 2, y: 2, z: 2 });
 
-    draft.discardTransform(actorId);
-    draft.discardTransform(actorId);
+    draft.transforms.discard(actorId);
+    draft.transforms.discard(actorId);
 
     assert.strictEqual(changes, 2);
     assert.deepEqual(draft.transform(document.tree.actor(actorId)!).position, { x: 0, y: 0, z: 0 });
@@ -96,20 +96,20 @@ describe("SceneDraft", () => {
       return document.tree.component("probe")!;
     }
 
-    draft.editComponent("probe", new ComponentChange({ data: { label: "b" } }));
-    draft.editComponent("rebuilt", new ComponentChange({ data: { label: "b" } }));
+    draft.components.edit("probe", new ComponentChange({ data: { label: "b" } }));
+    draft.components.edit("rebuilt", new ComponentChange({ data: { label: "b" } }));
     assert.strictEqual(probe.label, "b");
     assert.strictEqual(binding.component("rebuilt"), rebuilt);
     assert.strictEqual(rebuilt.label, "a");
     assert.deepEqual(stored().data, { label: "a" });
     assert.deepEqual(draft.component(stored()).data, { label: "b" });
 
-    draft.commitComponent("probe", ComponentChange.NONE);
+    draft.components.commit("probe", ComponentChange.NONE);
     assert.strictEqual(probe.label, "a");
     assert.deepEqual(draft.component(stored()).data, { label: "a" });
 
-    draft.editComponent("probe", new ComponentChange({ data: { label: "c" } }));
-    draft.commitComponent("probe", new ComponentChange({ data: { label: "c" } }));
+    draft.components.edit("probe", new ComponentChange({ data: { label: "c" } }));
+    draft.components.commit("probe", new ComponentChange({ data: { label: "c" } }));
     assert.deepEqual(stored().data, { label: "c" });
     assert.deepEqual(draft.component(stored()).data, { label: "c" });
   });
@@ -127,9 +127,9 @@ describe("SceneDraft", () => {
       changes++;
     });
 
-    draft.editComponent("probe", new ComponentChange({ data: { label: "b" } }));
-    draft.discardComponent("probe");
-    draft.discardComponent("probe");
+    draft.components.edit("probe", new ComponentChange({ data: { label: "b" } }));
+    draft.components.discard("probe");
+    draft.components.discard("probe");
 
     assert.strictEqual(changes, 2);
     assert.strictEqual(probe.label, "a");

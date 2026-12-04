@@ -19,11 +19,10 @@ import type {
   AssetNaming,
   SceneComponents
 } from "../components/SceneComponents.ts";
-import type { ActorWrites } from "./ActorWrites.ts";
 import type { InstanceOverrides } from "./InstanceOverrides.ts";
 import type { SceneActions } from "./SceneActions.ts";
 import type { SceneHistory } from "../features/history/sceneHistory.ts";
-import type { GizmoSettings } from "../features/viewport/GizmoSettings.ts";
+import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
 import type { AnchorPicks } from "../state/AnchorPicks.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
@@ -70,7 +69,6 @@ export interface SceneEditing {
   document: SceneDocument;
   access: SceneAccess;
   live: SceneLiveView;
-  writes: ActorWrites;
   overrides: InstanceOverrides;
   components: SceneComponents;
   history: SceneHistory;

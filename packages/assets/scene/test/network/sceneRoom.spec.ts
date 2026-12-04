@@ -14,15 +14,12 @@ import {
 // Import Internal Dependencies
 import {
   sceneAssetKind,
-  type SceneState
+  type SceneTree
 } from "#src/index.ts";
-import type { SceneTree } from "#src/model/tree/SceneTree.ts";
-import { SceneTransform } from "#src/model/changes/SceneTransform.ts";
+import { SceneTransform } from "#src/model/SceneTransform.ts";
 import { sceneDocumentKind } from "#src/network/sceneDocumentKind.ts";
-import type {
-  SceneNetworkCommand,
-  SceneSnapshot
-} from "#src/network/types.ts";
+import type { SceneSnapshot } from "#src/model/types.ts";
+import type { SceneNetworkCommand } from "#src/network/types.ts";
 import {
   actor,
   loadedTree,
@@ -32,12 +29,12 @@ import {
 } from "../helpers/scene.ts";
 
 function serverTree(
-  server: LiveAssetRoom<SceneState, SceneNetworkCommand>
+  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>
 ): SceneTree {
-  return loadedTree(server.state.snapshot().nodes);
+  return loadedTree(server.state.toJSON().nodes);
 }
 
-async function createRoom(): Promise<LiveAssetRoom<SceneState, SceneNetworkCommand>> {
+async function createRoom(): Promise<LiveAssetRoom<SceneTree, SceneNetworkCommand>> {
   const server = new LiveAssetRoom(sceneAssetKind());
   server.state.load(sceneFile(sampleActors()));
   await server.connect("A");
@@ -47,7 +44,7 @@ async function createRoom(): Promise<LiveAssetRoom<SceneState, SceneNetworkComma
 }
 
 async function connectClient(
-  server: LiveAssetRoom<SceneState, SceneNetworkCommand>,
+  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>,
   clientId: string
 ) {
   const room = mockAssetRoom<SceneNetworkCommand, SceneSnapshot>(clientId);
@@ -142,7 +139,7 @@ describe("scene room", () => {
     await client.flush();
     client.deliver();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.snapshot());
+    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
     assert.equal(serverTree(server).has("D"), false);
   });
 
@@ -164,7 +161,7 @@ describe("scene room", () => {
     await client.flush();
     client.deliver();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.snapshot());
+    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
     assert.deepEqual([...serverTree(server).nodeIds()], ["Z", "C", "A", "B"]);
   });
 });

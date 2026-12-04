@@ -10,7 +10,7 @@ import {
   COMPONENT_DATA_MAX_LENGTH,
   SceneTransform
 } from "#src/index.ts";
-import type { SceneCommand } from "#src/network/types.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
   component,

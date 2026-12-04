@@ -97,9 +97,13 @@ describe("ActorWrites", () => {
     const { access, actions, writes, ids } = createScene();
     access.grant("hierarchy");
 
-    assert.strictEqual(writes.writeActor(ids.actorId, {
-      name: "Gate",
-      transform: { position: { x: 2, y: 0, z: 0 } }
+    assert.strictEqual(writes.apply({
+      group: "actors",
+      path: ids.actorId,
+      entry: {
+        name: "Gate",
+        transform: { position: { x: 2, y: 0, z: 0 } }
+      }
     }), false);
     assert.deepEqual(actions, []);
   });

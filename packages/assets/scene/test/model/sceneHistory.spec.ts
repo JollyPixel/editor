@@ -5,48 +5,19 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { CommandHistory } from "@jolly-pixel/history";
-
 // Import Internal Dependencies
 import {
   ComponentChange,
   OverrideChange,
   SceneDocument,
-  sceneHistoryRegistration,
   SceneTransform,
   type SceneImage
 } from "#src/index.ts";
+import { component } from "../helpers/scene.ts";
 import {
-  actor,
-  component,
-  folder,
-  sampleActors,
-  snapshot
-} from "../helpers/scene.ts";
-
-// CONSTANTS
-const kScope = "scene";
-
-function setup() {
-  const document = new SceneDocument();
-  document.load(snapshot([
-    ...sampleActors(),
-    actor("P", {
-      prefab: { id: "house", kind: "scene" },
-      overrides: { actors: { door: { name: "Old door" } } }
-    }),
-    folder("F"),
-    actor("G", { parentId: "F" })
-  ]));
-  const history = new CommandHistory<typeof kScope>();
-  history.register(sceneHistoryRegistration(document, { scope: kScope }));
-
-  return {
-    document,
-    history
-  };
-}
+  HISTORY_SCOPE,
+  historyScene
+} from "../helpers/sceneHistory.ts";
 
 describe("scene history", () => {
   const edits: [string, (document: SceneDocument) => unknown][] = [
@@ -120,40 +91,46 @@ describe("scene history", () => {
     ["removing a prefab instance with overrides", (document) => document.remove("P")],
     ["adding a folder", (document) => document.addFolder({ id: "N", name: "N", parentId: "A" })],
     ["moving a folder with its actors", (document) => document.moveFolder("F", "A")],
+    ["moving a folder and rebasing its actors", (document) => document.moveFolder("F", "A", {
+      transforms: [{
+        id: "G",
+        transform: SceneTransform.create({ position: { x: 4, y: 0, z: 0 } })
+      }]
+    })],
     ["hiding a folder", (document) => document.changeVisibility("F", false)],
     ["removing a folder with its actors", (document) => document.remove("F")]
   ];
 
   for (const [name, edit] of edits) {
     test(`undo and redo of ${name} restore each side`, () => {
-      const { document, history } = setup();
+      const { document, history } = historyScene();
       const before = document.tree.toJSON();
 
-      history.record(kScope, null, () => assert.ok(edit(document)));
+      history.record(HISTORY_SCOPE, null, () => assert.ok(edit(document)));
       const after = document.tree.toJSON();
 
-      assert.ok(history.undo(kScope));
+      assert.ok(history.undo(HISTORY_SCOPE));
       assert.deepEqual(document.tree.toJSON(), before);
-      assert.ok(history.redo(kScope));
+      assert.ok(history.redo(HISTORY_SCOPE));
       assert.deepEqual(document.tree.toJSON(), after);
     });
   }
 
   test("undo of a disconnect puts the connection back in its place, even with its target removed", () => {
-    const { document, history } = setup();
+    const { document, history } = historyScene();
     document.connect("light", { id: "c1", signal: "toggled", target: "mesh", method: "show" });
     document.connect("light", { id: "c2", signal: "toggled", target: "mesh", method: "hide" });
     document.removeComponent("mesh");
     const before = document.tree.toJSON();
 
-    history.record(kScope, null, () => assert.ok(document.disconnect("light", "c1")));
+    history.record(HISTORY_SCOPE, null, () => assert.ok(document.disconnect("light", "c1")));
 
-    assert.ok(history.undo(kScope));
+    assert.ok(history.undo(HISTORY_SCOPE));
     assert.deepEqual(document.tree.toJSON(), before);
   });
 
   test("rewinds pending edits to the actors they found", () => {
-    const { document } = setup();
+    const { document } = historyScene();
     const before = document.tree.toJSON();
     const images: SceneImage[] = [];
     document.on("change", (change) => images.push(change.image));
@@ -166,40 +143,16 @@ describe("scene history", () => {
   });
 
   test("undo of a move off an anchor puts the actor back on it", () => {
-    const { document, history } = setup();
+    const { document, history } = historyScene();
     const anchor = { component: "mesh", key: "object:spawn" };
     document.move("B", { parentId: "A", anchor }, { transform: SceneTransform.create() });
 
-    history.record(kScope, null, () => document.move("B", { parentId: "A" }, {
+    history.record(HISTORY_SCOPE, null, () => document.move("B", { parentId: "A" }, {
       transform: SceneTransform.create()
     }));
-    assert.ok(history.undo(kScope));
+    assert.ok(history.undo(HISTORY_SCOPE));
 
     assert.deepEqual(document.tree.actor("B")?.anchor, anchor);
-  });
-
-  test("refuses to undo an actor added before a peer edited its component", () => {
-    const { document, history } = setup();
-    history.record(kScope, null, () => document.addActor({
-      id: "D",
-      name: "D",
-      components: [component("d1", { intensity: 1 })]
-    }));
-
-    document.applyRemote({ action: "component-changed", id: "d1", data: { intensity: 4 } }, "peer");
-
-    assert.equal(history.undo(kScope), false);
-    assert.equal(document.tree.has("D"), true);
-  });
-
-  test("refuses to undo an actor added before a peer put a child under it", () => {
-    const { document, history } = setup();
-    history.record(kScope, null, () => document.addActor({ id: "D", name: "D" }));
-
-    document.applyRemote({ action: "node-added", nodes: [actor("E", { parentId: "D" })] }, "peer");
-
-    assert.equal(history.undo(kScope), false);
-    assert.equal(document.tree.has("D"), true);
   });
 
   const creations: [string, ((document: SceneDocument) => unknown)[]][] = [
@@ -228,73 +181,20 @@ describe("scene history", () => {
 
   for (const [name, steps] of creations) {
     test(`redoes edits of ${name} after redoing its creation`, () => {
-      const { document, history } = setup();
+      const { document, history } = historyScene();
       for (const step of steps) {
-        history.record(kScope, null, () => assert.ok(step(document)));
+        history.record(HISTORY_SCOPE, null, () => assert.ok(step(document)));
       }
       const after = document.tree.toJSON();
 
       for (const _ of steps) {
-        assert.ok(history.undo(kScope));
+        assert.ok(history.undo(HISTORY_SCOPE));
       }
       for (const _ of steps) {
-        assert.ok(history.redo(kScope));
+        assert.ok(history.redo(HISTORY_SCOPE));
       }
 
       assert.deepEqual(document.tree.toJSON(), after);
     });
   }
-
-  test("undoes one component field while keeping a peer's edit of another", () => {
-    const { document, history } = setup();
-    history.record(kScope, null, () => document.changeComponent("light", new ComponentChange({
-      data: { intensity: 3 }
-    })));
-
-    document.applyRemote({ action: "component-changed", id: "light", data: { color: "#ff0000" } }, "peer");
-
-    assert.ok(history.undo(kScope));
-    assert.deepEqual(document.tree.component("light")?.data, {
-      intensity: 1,
-      color: "#ff0000"
-    });
-  });
-
-  test("undoes one override field while keeping a peer's override of another", () => {
-    const { document, history } = setup();
-    history.record(kScope, null, () => document.override(OverrideChange.actor({
-      id: "P",
-      path: "door",
-      set: { visible: false }
-    })));
-
-    document.applyRemote({
-      action: "actor-overridden",
-      id: "P",
-      path: "door",
-      set: { name: "Peer door" }
-    }, "peer");
-
-    assert.ok(history.undo(kScope));
-    assert.deepEqual(document.tree.actor("P")?.overrides?.actors?.door, { name: "Peer door" });
-  });
-
-  test("refuses to undo an override a peer rewrote", () => {
-    const { document, history } = setup();
-    history.record(kScope, null, () => document.override(OverrideChange.actor({
-      id: "P",
-      path: "window",
-      set: { name: "Mine" }
-    })));
-
-    document.applyRemote({
-      action: "actor-overridden",
-      id: "P",
-      path: "window",
-      set: { name: "Theirs" }
-    }, "peer");
-
-    assert.equal(history.undo(kScope), false);
-    assert.deepEqual(document.tree.actor("P")?.overrides?.actors?.window, { name: "Theirs" });
-  });
 });

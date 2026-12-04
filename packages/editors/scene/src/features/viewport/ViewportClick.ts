@@ -16,7 +16,7 @@ import type {
   AnchorPicks
 } from "../../state/AnchorPicks.ts";
 import type { SelectionStore } from "../../state/SelectionStore.ts";
-import type { ActorMover } from "./ActorMover.ts";
+import type { ActorMover } from "./move/ActorMover.ts";
 import {
   castActor,
   pivotPoint,
@@ -25,6 +25,10 @@ import {
 
 // CONSTANTS
 const kClickTravel = 4;
+
+export interface ViewportTool {
+  readonly busy: boolean;
+}
 
 export interface AnchorResolver {
   pick(ray: THREE.Ray): ActorAnchor | null;
@@ -37,7 +41,7 @@ export interface ViewportClickOptions {
   anchorPicks: AnchorPicks;
   selection: SelectionStore;
   mover: Pick<ActorMover, "dragging" | "begin" | "move" | "end" | "cancel">;
-  busy: () => boolean;
+  tools: readonly ViewportTool[];
 }
 
 interface Press {
@@ -71,7 +75,8 @@ export class ViewportClick extends ActorComponent {
       return;
     }
     if (mouse.wasJustPressed("left")) {
-      this.#press = this.#options.busy() ? null : this.#pressed();
+      const busy = this.#options.tools.some((tool) => tool.busy);
+      this.#press = busy ? null : this.#pressed();
     }
 
     const press = this.#press;

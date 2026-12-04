@@ -48,14 +48,14 @@ import type {
   SceneEditing
 } from "../editing/SceneEditing.ts";
 import { createSceneHistory } from "../features/history/sceneHistory.ts";
-import { ActorMover } from "../features/viewport/ActorMover.ts";
-import { ColliderHandles } from "../features/viewport/ColliderHandles.ts";
-import { AnchorMarkers } from "../features/viewport/AnchorMarkers.ts";
+import { ActorMover } from "../features/viewport/move/ActorMover.ts";
+import { ColliderHandles } from "../features/viewport/physics/ColliderHandles.ts";
+import { AnchorMarkers } from "../features/viewport/overlays/AnchorMarkers.ts";
 import { followGridPreferences } from "../features/viewport/followGridPreferences.ts";
-import { GizmoSettings } from "../features/viewport/GizmoSettings.ts";
-import { SceneGizmo } from "../features/viewport/SceneGizmo.ts";
-import { SceneHelpers } from "../features/viewport/SceneHelpers.ts";
-import { SelectionHighlight } from "../features/viewport/SelectionHighlight.ts";
+import { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
+import { SceneGizmo } from "../features/viewport/transform/SceneGizmo.ts";
+import { SceneHelpers } from "../features/viewport/overlays/SceneHelpers.ts";
+import { SelectionHighlight } from "../features/viewport/overlays/SelectionHighlight.ts";
 import { ViewportClick } from "../features/viewport/ViewportClick.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
 import { sceneShortcuts } from "../keybindings/sceneShortcuts.ts";
@@ -156,10 +156,7 @@ export class SceneEditorScene extends Systems.Scene {
       components,
       session: this.#options.session,
       slots: assetSlots,
-      log: this.#options.log,
-      updates: {
-        loaded: () => binding.rebuild()
-      }
+      log: this.#options.log
     });
     teardown.defer(() => assets.dispose());
     const prefabs = new PrefabScenes(this.#options.openScene);
@@ -174,6 +171,7 @@ export class SceneEditorScene extends Systems.Scene {
       sceneId: this.#options.sceneId
     });
     teardown.defer(() => binding.dispose());
+    teardown.defer(assets.subscribe("loaded", () => binding.rebuild()));
     teardown.defer(bindOrbitFocus(camera, world.input.keyboard));
     teardown.defer(camera.subscribe("orbit", (orbiting) => {
       this.#options.log.push(orbiting ? kPivotMessage : kFreeFlyMessage);
@@ -221,7 +219,7 @@ export class SceneEditorScene extends Systems.Scene {
       scene,
       binding,
       document,
-      draft,
+      draft: draft.transforms,
       selection,
       settings: gizmo,
       preferences: this.#options.preferences,
@@ -234,7 +232,7 @@ export class SceneEditorScene extends Systems.Scene {
       scene,
       binding,
       document,
-      draft,
+      draft: draft.transforms,
       selection,
       preferences: this.#options.preferences,
       components,
@@ -268,9 +266,7 @@ export class SceneEditorScene extends Systems.Scene {
         anchorPicks,
         selection,
         mover,
-        busy: () => sceneGizmo.hovering ||
-          sceneGizmo.dragging ||
-          colliderHandles.dragging
+        tools: [sceneGizmo, colliderHandles]
       });
     const collaboration = new SceneCollaboration({
       room,
@@ -312,7 +308,6 @@ export class SceneEditorScene extends Systems.Scene {
       document,
       access,
       live: binding,
-      writes,
       overrides: new InstanceOverrides({
         document,
         history,

@@ -10,7 +10,7 @@ import {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { AnchorMarkers } from "../../src/features/viewport/AnchorMarkers.ts";
+import { AnchorMarkers } from "../../src/features/viewport/overlays/AnchorMarkers.ts";
 import { SelectionStore } from "../../src/state/SelectionStore.ts";
 import { createProbeBinding } from "../helpers/probeComponents.ts";
 

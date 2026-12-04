@@ -11,17 +11,17 @@ import type {
   SceneActorJSON,
   SceneActorView,
   SceneCommand,
-  SceneFile,
+  SceneGameFile,
   SceneTreeReader
 } from "../src/index.ts";
 
-describe("SceneFile", () => {
+describe("SceneGameFile", () => {
   test("is a file the engine reads", () => {
-    expect<SceneFile>().type.toBeAssignableTo<Systems.SceneFile>();
+    expect<SceneGameFile>().type.toBeAssignableTo<Systems.SceneFile>();
   });
 
   test("holds every file the engine describes", () => {
-    expect<Systems.SceneFile>().type.toBeAssignableTo<SceneFile>();
+    expect<Systems.SceneFile>().type.toBeAssignableTo<SceneGameFile>();
   });
 
   test("leaves component data free of a schema", () => {

@@ -2,7 +2,7 @@
 import type { NetworkCommandHeader } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
-import { SceneTransform } from "#src/model/changes/SceneTransform.ts";
+import { SceneTransform } from "#src/model/SceneTransform.ts";
 import {
   SceneTree,
   type SceneTreeOptions
@@ -16,10 +16,10 @@ import type {
   SceneCommand,
   SceneComponentJSON,
   SceneFolderJSON,
-  SceneNetworkCommand,
   SceneNodeJSON,
   SceneSnapshot
-} from "#src/network/types.ts";
+} from "#src/model/types.ts";
+import type { SceneNetworkCommand } from "#src/network/types.ts";
 
 let seq = 0;
 

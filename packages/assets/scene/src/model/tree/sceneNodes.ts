@@ -3,7 +3,7 @@ import type {
   SceneActorView,
   SceneComponentView,
   SceneNodeView
-} from "../../network/types.ts";
+} from "../types.ts";
 
 type FolderNode = { readonly kind: "folder"; };
 type KindedNode = { readonly kind?: SceneNodeView["kind"]; };

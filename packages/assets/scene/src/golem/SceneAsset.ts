@@ -6,7 +6,7 @@ import type { PeerMetadata } from "@jolly-pixel/network/client";
 import {
   isSceneActor,
   SCENE_SELECTION_PRESENCE_KEY,
-  sceneCommandActor,
+  sceneCommandTarget,
   type SceneCommand,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
@@ -197,9 +197,9 @@ export class SceneAsset extends GolemAsset<
     commands: readonly SceneCommand[]
   ): PeerMetadata | null {
     for (const command of commands.toReversed()) {
-      const actorId = sceneCommandActor(this.tree, command);
-      if (actorId !== null && this.tree.has(actorId)) {
-        return { [SCENE_SELECTION_PRESENCE_KEY]: actorId };
+      const nodeId = sceneCommandTarget(this.tree, command)?.nodeId ?? null;
+      if (nodeId !== null && this.tree.has(nodeId)) {
+        return { [SCENE_SELECTION_PRESENCE_KEY]: nodeId };
       }
     }
 

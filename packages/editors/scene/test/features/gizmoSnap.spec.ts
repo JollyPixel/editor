@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
-import { gizmoSnap } from "../../src/features/viewport/gizmoSnap.ts";
+import { gizmoSnap } from "../../src/features/viewport/transform/gizmoSnap.ts";
 import {
   SCENE_PREFERENCES,
   type ScenePreferences

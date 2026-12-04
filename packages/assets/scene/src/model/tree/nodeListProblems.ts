@@ -2,12 +2,12 @@
 import { InvalidEntryError } from "@jolly-pixel/asset.common";
 
 // Import Internal Dependencies
-import { SCENE_KIND } from "../../asset/scene.ts";
+import { SCENE_KIND } from "../kinds.ts";
 import type {
   SceneActorPlacement,
   SceneActorView,
   SceneNodeView
-} from "../../network/types.ts";
+} from "../types.ts";
 import {
   isPrefabInstance,
   isSceneActor,

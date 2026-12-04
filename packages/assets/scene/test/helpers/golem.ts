@@ -12,7 +12,7 @@ import {
 import {
   createStarterSceneFile,
   sceneAssetKind,
-  type SceneState
+  type SceneTree
 } from "#src/index.ts";
 import {
   GOLEM_KINDS,
@@ -36,7 +36,7 @@ const kSceneComponents: readonly SceneComponentDeclaration[] = [
 
 export interface OpenedScene {
   scene: SceneAsset;
-  hosted: HostedAsset<SceneState>;
+  hosted: HostedAsset<SceneTree>;
 }
 
 export async function openScene(

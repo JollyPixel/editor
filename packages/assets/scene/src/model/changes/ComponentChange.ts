@@ -1,9 +1,14 @@
 // Import Internal Dependencies
+import {
+  definedValues,
+  FieldEdit
+} from "./FieldEdit.ts";
+import { OverrideChange } from "./OverrideChange.ts";
 import type {
   JSONObject,
   SceneCommand,
   SceneComponentView
-} from "../../network/types.ts";
+} from "../types.ts";
 
 type ComponentChangedCommand = Extract<SceneCommand, { action: "component-changed"; }>;
 
@@ -22,35 +27,37 @@ export class ComponentChange {
     init: ComponentChangeInit
   ): ComponentChange | null {
     const change = new ComponentChange(init);
-    const touchesNothing = change.fields().length === 0;
-    const contradicts = change.unset.some((key) => Object.hasOwn(change.data, key));
 
-    return touchesNothing || contradicts ? null : change;
+    return change.#edit.touchesNothing || change.#edit.contradicts ? null : change;
   }
 
-  readonly data: JSONObject;
-  readonly unset: readonly string[];
+  readonly #data: JSONObject;
+  readonly #edit: FieldEdit<JSONObject>;
 
   constructor(
     init: ComponentChangeInit
   ) {
-    this.data = init.data ?? {};
-    this.unset = [...init.unset ?? []];
+    this.#data = init.data ?? {};
+    this.#edit = new FieldEdit<JSONObject>(this.#data, init.unset);
+  }
+
+  get data(): JSONObject {
+    return this.#data;
   }
 
   fields(): string[] {
-    return [...Object.keys(this.data), ...this.unset];
+    return this.#edit.fields();
   }
 
   applyTo(
     data: SceneComponentView["data"]
   ): SceneComponentView["data"] {
-    const unset = new Set(this.unset);
+    const unset = new Set(this.#edit.unset);
 
     return Object.fromEntries(
       Object.entries({
         ...data,
-        ...structuredClone(this.data)
+        ...structuredClone(this.#data)
       }).filter(([key]) => !unset.has(key))
     );
   }
@@ -58,19 +65,10 @@ export class ComponentChange {
   revert(
     data: SceneComponentView["data"]
   ): ComponentChange {
-    const previous: JSONObject = {};
-    const unset: string[] = [];
-    for (const key of this.fields()) {
-      if (Object.hasOwn(data, key)) {
-        previous[key] = data[key];
-      }
-      else {
-        unset.push(key);
-      }
-    }
+    const { set, unset } = this.#edit.revert(data);
 
     return new ComponentChange({
-      data: previous,
+      data: definedValues(set),
       unset
     });
   }
@@ -78,11 +76,29 @@ export class ComponentChange {
   toCommand(
     id: string
   ): ComponentChangedCommand {
+    const { unset } = this.#edit;
+
     return {
       action: "component-changed",
       id,
-      data: this.data,
-      ...this.unset.length === 0 ? {} : { unset: [...this.unset] }
+      data: this.#data,
+      ...unset.length === 0 ? {} : { unset: [...unset] }
     };
+  }
+
+  toOverride(
+    instanceId: string,
+    path: string
+  ): OverrideChange {
+    const { unset } = this.#edit;
+
+    return OverrideChange.component({
+      id: instanceId,
+      path,
+      ...Object.keys(this.#data).length === 0 ?
+        {} :
+        { set: { data: this.#data } },
+      ...unset.length === 0 ? {} : { unset: { data: [...unset] } }
+    });
   }
 }

@@ -3,23 +3,26 @@ import type { Infer } from "@jolly-pixel/network";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import { SceneTransform } from "../model/changes/SceneTransform.ts";
+import { SceneTransform } from "../model/SceneTransform.ts";
+import type { SceneTreeReader } from "../model/tree/SceneTree.ts";
 import { isSceneFolder } from "../model/tree/sceneNodes.ts";
 import {
   sceneActorSchema,
   sceneEnvironmentSchema,
   sceneFolderSchema,
   sceneTransformSchema
-} from "../network/SceneCommand.schema.ts";
+} from "../model/SceneCommand.schema.ts";
 import type {
   SceneActorJSON,
   SceneEnvironmentJSON,
   SceneFolderJSON,
   SceneNodeJSON
-} from "../network/types.ts";
+} from "../model/types.ts";
 import {
   SCENE_FILE_VERSION,
-  type SceneFile
+  SCENE_GAME_FILE_VERSION,
+  type SceneFile,
+  type SceneGameFile
 } from "./scene.ts";
 
 // CONSTANTS
@@ -61,6 +64,25 @@ export type CompactSceneFile = Infer<typeof kCompactSceneFileSchema>;
 type StoredSceneFile = Infer<typeof compactSceneFileSchema>;
 type CompactSceneActor = Infer<typeof kCompactActorSchema>;
 type CompactSceneNode = CompactSceneFile["nodes"][number];
+
+export function sceneFile(
+  tree: Pick<SceneTreeReader, "toJSON">
+): SceneFile {
+  return {
+    version: SCENE_FILE_VERSION,
+    ...tree.toJSON()
+  };
+}
+
+export function sceneGameFile(
+  tree: Pick<SceneTreeReader, "environment" | "gameActors">
+): SceneGameFile {
+  return {
+    version: SCENE_GAME_FILE_VERSION,
+    environment: structuredClone(tree.environment),
+    actors: tree.gameActors()
+  };
+}
 
 export function compactSceneFile(
   file: SceneFile

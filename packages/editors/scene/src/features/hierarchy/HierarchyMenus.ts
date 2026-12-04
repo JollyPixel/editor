@@ -1,0 +1,209 @@
+// Import Third-party Dependencies
+import type {
+  MenuEntry,
+  MenuItem
+} from "@jolly-pixel/ui";
+
+// Import Internal Dependencies
+import { EMPTY_ACTOR_ICON } from "../../components/SceneComponents.ts";
+import type { ActorRole } from "../../editing/InstanceOverrides.ts";
+import type { SceneEditing } from "../../editing/SceneEditing.ts";
+import {
+  addComponentEntries,
+  type AddComponentAction
+} from "./addComponentEntries.ts";
+import {
+  FOLDER_ICON,
+  PREFAB_ICON
+} from "./HierarchyRows.ts";
+
+export type ActorAddAction = "add-actor" | "add-instance";
+export type AddAction = ActorAddAction | "add-folder";
+export type OverrideAction = "revert-overrides" | "apply-to-prefab";
+export type RowAction =
+  | "rename"
+  | "duplicate"
+  | "delete"
+  | OverrideAction
+  | AddAction
+  | AddComponentAction;
+export type ComponentAction = "duplicate" | "delete" | "revert-overrides";
+export type AnchorAction = ActorAddAction | "show-in-asset";
+export type TreeAction = "expand-all" | "collapse-all";
+
+type MenuEditing = Pick<
+  SceneEditing,
+  "access" | "overrides" | "document" | "components"
+>;
+
+// CONSTANTS
+const kOverrideItems = {
+  "revert-overrides": {
+    id: "revert-overrides",
+    label: "Revert overrides",
+    icon: "revert"
+  },
+  "apply-to-prefab": {
+    id: "apply-to-prefab",
+    label: "Apply overrides to prefab",
+    icon: "asset-export"
+  }
+} satisfies { [TAction in OverrideAction]: MenuItem<TAction>; };
+const kOverrideActions: Readonly<Record<ActorRole, readonly OverrideAction[]>> = {
+  own: [],
+  instance: ["revert-overrides", "apply-to-prefab"],
+  inner: ["revert-overrides"]
+};
+export const ACTOR_ADD_ENTRIES: readonly MenuItem<ActorAddAction>[] = [
+  {
+    id: "add-actor",
+    label: "Actor",
+    icon: EMPTY_ACTOR_ICON
+  },
+  {
+    id: "add-instance",
+    label: "Scene instance…",
+    icon: PREFAB_ICON
+  }
+];
+export const ADD_ENTRIES: readonly MenuItem<AddAction>[] = [
+  ...ACTOR_ADD_ENTRIES,
+  {
+    id: "add-folder",
+    label: "Folder",
+    icon: FOLDER_ICON
+  }
+];
+export const TREE_ENTRIES: readonly MenuEntry<TreeAction>[] = [
+  {
+    id: "expand-all",
+    label: "Expand all"
+  },
+  {
+    id: "collapse-all",
+    label: "Collapse all"
+  }
+];
+
+export function addEntries<TAction extends AddAction>(
+  editing: Pick<SceneEditing, "access">,
+  entries: readonly MenuItem<TAction>[]
+): MenuItem<TAction>[] {
+  const disabled = !editing.access.can("hierarchy");
+
+  return entries.map((entry) => {
+    return {
+      ...entry,
+      disabled
+    };
+  });
+}
+
+export function rowEntries(
+  editing: MenuEditing,
+  id: string,
+  folder: boolean
+): MenuEntry<RowAction>[] {
+  const { access } = editing;
+  const role = editing.overrides.role(id);
+  const rename: MenuItem<RowAction> = {
+    id: "rename",
+    label: "Rename",
+    icon: "action-rename",
+    disabled: !access.can("hierarchy", id)
+  };
+  const overrides = overrideEntries(editing, id, role);
+  if (role === "inner") {
+    return [rename, "separator", ...overrides];
+  }
+
+  const { tree } = editing.document;
+  const hierarchy = access.can("hierarchy");
+  const addComponent: MenuEntry<RowAction>[] = folder ? [] : [{
+    id: "group:add-component",
+    label: "Add component",
+    icon: "plus",
+    disabled: !access.can("components") || !tree.canHoldComponents(id),
+    items: addComponentEntries(editing.components)
+  }];
+
+  return [
+    {
+      id: "group:add-child",
+      label: "Add child",
+      icon: "plus",
+      disabled: !hierarchy || !tree.canContain(id),
+      items: addEntries(editing, ADD_ENTRIES)
+    },
+    ...addComponent,
+    "separator",
+    rename,
+    {
+      id: "duplicate",
+      label: "Duplicate",
+      icon: "duplicate",
+      disabled: !hierarchy
+    },
+    ...overrides.length === 0 ? [] : ["separator" as const, ...overrides],
+    "separator",
+    {
+      id: "delete",
+      label: "Delete",
+      icon: "trash",
+      intent: "danger",
+      disabled: !hierarchy
+    }
+  ];
+}
+
+export function componentEntries(
+  editing: Pick<SceneEditing, "access" | "overrides">,
+  componentId: string
+): MenuEntry<ComponentAction>[] {
+  const { access, overrides } = editing;
+  if (overrides.role(componentId) === "inner") {
+    return [{
+      ...kOverrideItems["revert-overrides"],
+      disabled: !access.can("instances") || !overrides.componentOverridden(componentId)
+    }];
+  }
+
+  const disabled = !access.can("components");
+
+  return [
+    {
+      id: "duplicate",
+      label: "Duplicate",
+      icon: "duplicate",
+      disabled
+    },
+    "separator",
+    {
+      id: "delete",
+      label: "Remove",
+      icon: "trash",
+      intent: "danger",
+      disabled
+    }
+  ];
+}
+
+function overrideEntries(
+  editing: Pick<SceneEditing, "access" | "overrides">,
+  id: string,
+  role: ActorRole
+): MenuEntry<OverrideAction>[] {
+  const { overrides } = editing;
+  const overridden = overrides.actorOverridden(id);
+
+  return kOverrideActions[role].map((action) => {
+    const allowed = action === "apply-to-prefab" ?
+      overrides.canApplyToPrefab(id) :
+      editing.access.can("instances");
+
+    return {
+      ...kOverrideItems[action],
+      disabled: !overridden || !allowed
+    };
+  });
+}

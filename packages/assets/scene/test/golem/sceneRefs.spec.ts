@@ -159,7 +159,7 @@ describe("SceneAsset asset references", () => {
       id: "dusk-environment",
       kind: "environment"
     });
-    assert.deepEqual(hosted.state.snapshot().environment, environment);
+    assert.deepEqual(hosted.state.toJSON().environment, environment);
     await assert.rejects(
       scene.useEnvironment({ environment: "scripts/spin.ts" }),
       KindMismatchError
@@ -169,6 +169,6 @@ describe("SceneAsset asset references", () => {
     await scene.useEnvironment({ environment: null });
     await scene.settled();
 
-    assert.equal(hosted.state.snapshot().environment, null);
+    assert.equal(hosted.state.toJSON().environment, null);
   });
 });

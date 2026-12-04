@@ -83,8 +83,8 @@ describe("HierarchyRows", () => {
     );
     assert.ok(child.children![1].warning);
     assert.deepEqual(
-      rows.componentRow(HierarchyRows.componentRowId("light")),
-      { ownerId: childId, componentId: "light" }
+      rows.row(HierarchyRows.componentRowId("light")),
+      { kind: "component", focus: { ownerId: childId, componentId: "light" }, inner: false }
     );
   });
 
@@ -211,8 +211,8 @@ describe("HierarchyRows", () => {
       [doorId, "Front door", PREFAB_ICON, true]
     );
     assert.deepEqual(door.children?.map(({ id }) => id), [knobId]);
-    assert.strictEqual(rows.isInner(knobId), true);
-    assert.strictEqual(rows.isInner(houseId), false);
+    assert.strictEqual(rows.row(knobId)?.inner, true);
+    assert.strictEqual(rows.row(houseId)?.inner, false);
     assert.strictEqual(rows.accepts({ movedIds: [crateId], targetId: doorId, where: "above" }), false);
     assert.strictEqual(rows.accepts({ movedIds: [knobId], targetId: crateId, where: "inside" }), false);
     assert.deepEqual([...rows.ancestorIds(knobId)], [doorId, houseId]);

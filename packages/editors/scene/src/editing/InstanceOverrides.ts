@@ -1,10 +1,8 @@
 // Import Third-party Dependencies
 import {
   OverrideChange,
-  ownedCopy,
-  type OverrideGroup,
-  type SceneDocument,
-  type SceneOverridesJSON
+  overrideEntries,
+  type SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 import { Systems } from "@jolly-pixel/ecs";
 
@@ -123,30 +121,19 @@ export class InstanceOverrides {
       return null;
     }
 
-    const { document } = prefab;
-    const writes = new ActorWrites(document, prefab.access);
-    const { actors = {}, components = {} } = ownedCopy<SceneOverridesJSON>(instance.overrides ?? {});
-    const writable = Object.entries(actors).every(([path, entry]) => (
-      !reaches(document, "actors", path) || writes.canWriteActor(path, entry)
-    )) && Object.keys(components).every((path) => (
-      !reaches(document, "components", path) || writes.canWriteComponent(path)
-    ));
-    if (!writable) {
+    const { tree } = prefab.document;
+    const writes = new ActorWrites(prefab.document, prefab.access);
+    const overrides = overrideEntries(instance.overrides);
+    if (!overrides.every((override) => !tree.reaches(override.group, override.path) ||
+      writes.canApply(override))) {
       return null;
     }
 
-    return () => [
-      ...Object.entries(actors).map(([path, entry]) => (
-        !reaches(document, "actors", path) || writes.writeActor(path, entry) ?
-          OverrideChange.clear(instance, "actors", path) :
-          null
-      )),
-      ...Object.entries(components).map(([path, entry]) => (
-        !reaches(document, "components", path) || writes.writeComponent(path, entry) ?
-          OverrideChange.clear(instance, "components", path) :
-          null
-      ))
-    ];
+    return () => overrides.map((override) => (
+      !tree.reaches(override.group, override.path) || writes.apply(override) ?
+        OverrideChange.clear(instance, override.group, override.path) :
+        null
+    ));
   }
 
   #actorClears(
@@ -158,14 +145,7 @@ export class InstanceOverrides {
       return [];
     }
     if (target === null) {
-      return [
-        ...Object.keys(instance.overrides?.actors ?? {}).map(
-          (path) => OverrideChange.clear(instance, "actors", path)
-        ),
-        ...Object.keys(instance.overrides?.components ?? {}).map(
-          (path) => OverrideChange.clear(instance, "components", path)
-        )
-      ].filter((clear) => clear !== null);
+      return OverrideChange.clearAll(instance);
     }
 
     const actor = this.#live.expandedActor(id);
@@ -202,19 +182,4 @@ export class InstanceOverrides {
       }
     });
   }
-}
-
-function reaches(
-  prefab: SceneDocument,
-  group: OverrideGroup,
-  path: string
-): boolean {
-  const nested = Systems.InstancePath.parse(path);
-  if (nested !== null) {
-    return prefab.tree.actor(nested.instanceId)?.prefab !== undefined;
-  }
-
-  return group === "actors" ?
-    prefab.tree.has(path) :
-    prefab.tree.component(path) !== undefined;
 }

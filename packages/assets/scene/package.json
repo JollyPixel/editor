@@ -78,6 +78,7 @@
     "@jolly-pixel/asset-server": "workspace:*",
     "@jolly-pixel/asset.common": "workspace:*",
     "@jolly-pixel/backend.three": "workspace:*",
+    "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/golem.kit": "workspace:*",
     "@jolly-pixel/history": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
@@ -85,7 +86,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@jolly-pixel/backend.three": "workspace:*",
-    "@jolly-pixel/ecs": "workspace:*"
+    "@jolly-pixel/backend.three": "workspace:*"
   }
 }
