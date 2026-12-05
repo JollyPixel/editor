@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import * as esbuild from "esbuild";
+import { build } from "rolldown";
 
 // CONSTANTS
 export const KIND_HANDLER_INPUT =
@@ -9,20 +9,25 @@ export async function browserBundleInputs(
   entryPoint: string,
   ...patterns: RegExp[]
 ): Promise<string[]> {
-  const result = await esbuild.build({
-    entryPoints: [entryPoint],
-    bundle: true,
-    write: false,
+  const { output } = await build({
+    input: entryPoint,
     platform: "browser",
-    format: "esm",
-    metafile: true,
-    logLevel: "silent"
+    write: false,
+    onLog(
+      _level,
+      log,
+      handler
+    ) {
+      if (log.code === "UNRESOLVED_IMPORT") {
+        handler("error", log);
+      }
+    }
   });
-  const [output] = Object.values(result.metafile.outputs);
 
-  return Object.entries(output.inputs)
-    .filter(([inputPath, { bytesInOutput }]) => (
-      bytesInOutput > 0 && patterns.some((pattern) => pattern.test(inputPath))
+  return output
+    .flatMap((file) => (file.type === "chunk" ? Object.entries(file.modules) : []))
+    .filter(([moduleId, { renderedLength }]) => (
+      renderedLength > 0 && patterns.some((pattern) => pattern.test(moduleId))
     ))
-    .map(([inputPath]) => inputPath);
+    .map(([moduleId]) => moduleId);
 }

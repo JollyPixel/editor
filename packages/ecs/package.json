@@ -47,6 +47,7 @@
     "@openally/emitt": "1.1.0"
   },
   "devDependencies": {
-    "@jolly-pixel/bench": "workspace:*"
+    "@jolly-pixel/bench": "workspace:*",
+    "esbuild": "0.28.2"
   }
 }

@@ -38,8 +38,5 @@
     "test": "test"
   },
   "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
-  "license": "MIT",
-  "devDependencies": {
-    "esbuild": "0.28.2"
-  }
+  "license": "MIT"
 }

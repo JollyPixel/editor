@@ -199,9 +199,6 @@ importers:
       c8:
         specifier: ^12.0.0
         version: 12.0.0
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
       happy-dom:
         specifier: ^21.0.3
         version: 21.0.4
@@ -211,6 +208,9 @@ importers:
       rimraf:
         specifier: ^6.0.1
         version: 6.1.4
+      rolldown:
+        specifier: 1.2.18
+        version: 1.2.18
       stylelint:
         specifier: 18.0.0
         version: 18.0.0
@@ -340,11 +340,7 @@ importers:
         specifier: 6.2.8
         version: 6.2.8
 
-  packages/assets/common:
-    devDependencies:
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
+  packages/assets/common: {}
 
   packages/assets/environment:
     dependencies:
@@ -1017,6 +1013,9 @@ importers:
       '@jolly-pixel/bench':
         specifier: workspace:*
         version: link:../bench
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   packages/editors/environment:
     dependencies:

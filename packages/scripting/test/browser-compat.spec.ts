@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 // Import Third-party Dependencies
-import * as esbuild from "esbuild";
+import { build } from "rolldown";
 
 // CONSTANTS
 const kSrcDir = path.join(import.meta.dirname, "..", "src");
@@ -13,18 +13,25 @@ const kEntryPoints = ["index.ts", "three.ts"];
 describe("scripting browser compatibility", () => {
   for (const entryPoint of kEntryPoints) {
     test(`bundles '${entryPoint}' for a browser without Node.js builtins or ts-morph`, async() => {
-      const result = await esbuild.build({
-        entryPoints: [path.join(kSrcDir, entryPoint)],
-        bundle: true,
-        write: false,
+      const { output } = await build({
+        input: path.join(kSrcDir, entryPoint),
         platform: "browser",
-        format: "esm",
-        metafile: true,
-        logLevel: "silent"
+        write: false,
+        onLog(
+          _level,
+          log,
+          handler
+        ) {
+          if (log.code === "UNRESOLVED_IMPORT") {
+            handler("error", log);
+          }
+        }
       });
 
       assert.deepEqual(
-        Object.keys(result.metafile.inputs).filter((input) => input.includes("ts-morph")),
+        output
+          .flatMap((file) => (file.type === "chunk" ? file.moduleIds : []))
+          .filter((moduleId) => moduleId.includes("ts-morph")),
         []
       );
     });
