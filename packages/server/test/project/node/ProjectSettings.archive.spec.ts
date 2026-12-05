@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   DEFAULT_PHYSICS,
-  DEFAULT_PROJECT_SECTIONS
+  DEFAULT_PROJECT_SECTIONS,
+  type LoopSection
 } from "#src/project/ProjectSections.ts";
 import { InvalidSettingsError } from "#src/project/node/errors/InvalidSettingsError.ts";
 import { settingsHarness } from "../../helpers/settingsHarness.ts";
@@ -22,6 +23,12 @@ const kPhysics = {
     y: -1.62,
     z: 0
   }
+};
+const kLoop: LoopSection = {
+  fixedFps: 30,
+  frameRate: "capped",
+  maxFps: 30,
+  smoothPacing: true
 };
 
 describe("ProjectSettings archive", () => {
@@ -54,6 +61,7 @@ describe("ProjectSettings archive", () => {
         start: "scene-castle"
       },
       physics: kPhysics,
+      loop: kLoop,
       snapshot: {
         delay: 500,
         maxDelay: 10_000
@@ -74,6 +82,7 @@ describe("ProjectSettings archive", () => {
     assert.deepEqual(restored.kindFilter, { hidden: ["voxelmodel"] });
     assert.deepEqual(restored.game, { start: "scene-castle" });
     assert.deepEqual(restored.physics, kPhysics);
+    assert.deepEqual(restored.loop, kLoop);
     assert.deepEqual(restored.snapshot, DEFAULT_PROJECT_SECTIONS.snapshot);
     assert.deepEqual(restored.audit, DEFAULT_PROJECT_SECTIONS.audit);
     const actor = {
@@ -87,7 +96,8 @@ describe("ProjectSettings archive", () => {
         [actor, "access"],
         [actor, "kindFilter"],
         [actor, "game"],
-        [actor, "physics"]
+        [actor, "physics"],
+        [actor, "loop"]
       ]
     );
   });

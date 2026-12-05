@@ -13,6 +13,11 @@ import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import * as EventStore from "@jolly-pixel/event-store";
 
 // Import Internal Dependencies
+import type { GameSettings } from "#src/game/GameManifest.ts";
+import {
+  DEFAULT_LOOP,
+  DEFAULT_PHYSICS
+} from "#src/project/ProjectSections.ts";
 import {
   DEFAULT_ACCESS,
   ProjectAccess
@@ -22,6 +27,28 @@ import {
 const kActor: EventStore.Actor = {
   type: "user",
   id: "alice"
+};
+
+export const DEFAULT_GAME_SETTINGS: GameSettings = {
+  physics: DEFAULT_PHYSICS,
+  loop: DEFAULT_LOOP
+};
+
+export const MOON_SETTINGS: GameSettings = {
+  physics: {
+    engine: "rapier",
+    gravity: {
+      x: 0,
+      y: -1.62,
+      z: 0
+    }
+  },
+  loop: {
+    fixedFps: 120,
+    frameRate: "display",
+    maxFps: 60,
+    smoothPacing: true
+  }
 };
 
 export const GAME_ACCESS = ProjectAccess.from({

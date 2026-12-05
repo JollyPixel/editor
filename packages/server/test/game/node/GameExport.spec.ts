@@ -19,10 +19,10 @@ import { GamePlayerError } from "#src/game/errors/GamePlayerError.ts";
 import { GameExport } from "#src/game/node/GameExport.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
-import type { PhysicsSection } from "#src/project/ProjectSections.ts";
 import { ProjectRightRefusedError } from "#src/project/errors/ProjectRightRefusedError.ts";
 import {
   GAME_ACCESS,
+  MOON_SETTINGS,
   gameAccount,
   gameProject,
   uses,
@@ -37,14 +37,6 @@ const kBuiltPage = [
   "<link rel=\"stylesheet\" href=\"../assets/play.css\">",
   "</head><body></body></html>"
 ].join("\n");
-const kMoonPhysics: PhysicsSection = {
-  engine: "rapier",
-  gravity: {
-    x: 0,
-    y: -1.62,
-    z: 0
-  }
-};
 
 function gameExport(
   project: GameProject,
@@ -56,7 +48,7 @@ function gameExport(
       access: GAME_ACCESS,
       game: { start },
       name: "Quest",
-      physics: kMoonPhysics
+      ...MOON_SETTINGS
     },
     backend: project.backend,
     player: {
@@ -105,7 +97,7 @@ describe("GameExport", () => {
     const played = new ProjectGame({
       project: {
         access: GAME_ACCESS,
-        physics: kMoonPhysics
+        ...MOON_SETTINGS
       },
       backend: project.backend
     }).playable(gameAccount("publisher")).manifest(scene);
@@ -123,8 +115,10 @@ describe("GameExport", () => {
       "textures/my grass.png"
     ]);
     assert.equal(grass, played.artifacts[texture]);
-    assert.deepEqual(manifest.physics, kMoonPhysics);
-    assert.deepEqual(played.physics, kMoonPhysics);
+    assert.deepEqual(manifest.physics, MOON_SETTINGS.physics);
+    assert.deepEqual(manifest.loop, MOON_SETTINGS.loop);
+    assert.deepEqual(played.physics, MOON_SETTINGS.physics);
+    assert.deepEqual(played.loop, MOON_SETTINGS.loop);
     assert.equal(text(files[decodeURIComponent(grass)]), "png");
     assert.equal(text(files["index.html"]), [
       "<html><head><script type=\"importmap\">" +

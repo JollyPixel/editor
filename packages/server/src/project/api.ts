@@ -12,6 +12,7 @@ import {
   auditSectionSchema,
   gameSectionSchema,
   kindFilterSchema,
+  loopSectionSchema,
   physicsSectionSchema,
   projectSectionsSchema,
   snapshotSectionSchema
@@ -74,6 +75,7 @@ export const SETTINGS_SECTIONS = {
   kindFilter: kindFilterSchema,
   game: gameSectionSchema,
   physics: physicsSectionSchema,
+  loop: loopSectionSchema,
   snapshot: snapshotSectionSchema,
   audit: auditSectionSchema
 } as const;

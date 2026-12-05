@@ -25,6 +25,7 @@ import {
   projectSectionsSchema,
   type AuditSection,
   type GameSection,
+  type LoopSection,
   type PhysicsSection,
   type ProjectSections,
   type SnapshotSection
@@ -57,7 +58,12 @@ export interface ProjectOpenOptions extends ProjectFileOpenOptions {
   template?: ProjectFileData;
 }
 
-export type ProjectValueSection = "game" | "physics" | "snapshot" | "audit";
+export type ProjectValueSection =
+  | "game"
+  | "physics"
+  | "loop"
+  | "snapshot"
+  | "audit";
 
 interface ParsedSections extends Pick<ProjectSections, ProjectValueSection> {
   access: ProjectAccess;
@@ -165,6 +171,10 @@ export class Project {
     return structuredClone(this.#parsed().physics);
   }
 
+  get loop(): LoopSection {
+    return structuredClone(this.#parsed().loop);
+  }
+
   get snapshot(): SnapshotSection {
     return structuredClone(this.#parsed().snapshot);
   }
@@ -196,6 +206,7 @@ export class Project {
       ),
       game: sections.game,
       physics: sections.physics,
+      loop: sections.loop,
       snapshot: sections.snapshot,
       audit: sections.audit
     };

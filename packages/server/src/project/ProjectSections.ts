@@ -8,6 +8,8 @@ import { rightSchema } from "./ProjectRights.ts";
 
 // CONSTANTS
 export const PHYSICS_ENGINES = ["rapier"] as const;
+export const FRAME_RATE_MODES = ["adaptive", "display", "capped"] as const;
+export const MAX_FIXED_FPS = 240;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 280;
 
 export const accessSectionSchema = z.object({
@@ -47,6 +49,20 @@ export const DEFAULT_PHYSICS: Readonly<PhysicsSection> = Object.freeze({
   })
 });
 
+export const loopSectionSchema = z.object({
+  fixedFps: z.int().min(1).max(MAX_FIXED_FPS),
+  frameRate: z.enum(FRAME_RATE_MODES),
+  maxFps: z.int().positive(),
+  smoothPacing: z.boolean()
+});
+
+export const DEFAULT_LOOP: Readonly<LoopSection> = Object.freeze({
+  fixedFps: 60,
+  frameRate: "adaptive",
+  maxFps: 60,
+  smoothPacing: false
+});
+
 export const snapshotSectionSchema = z.object({
   delay: z.int().nonnegative(),
   maxDelay: z.int().nonnegative()
@@ -66,6 +82,7 @@ export const projectSectionsSchema = z.object({
   kindFilter: kindFilterSchema,
   game: gameSectionSchema,
   physics: physicsSectionSchema,
+  loop: loopSectionSchema,
   snapshot: snapshotSectionSchema,
   audit: auditSectionSchema
 });
@@ -78,6 +95,7 @@ export const DEFAULT_PROJECT_SECTIONS: Readonly<ProjectSections> = Object.freeze
     start: null
   }),
   physics: DEFAULT_PHYSICS,
+  loop: DEFAULT_LOOP,
   snapshot: DEFAULT_SNAPSHOT_POLICY,
   audit: DEFAULT_AUDIT_SECTION
 });
@@ -87,6 +105,8 @@ export type KindFilterSection = z.infer<typeof kindFilterSchema>;
 export type GameSection = z.infer<typeof gameSectionSchema>;
 export type PhysicsEngine = typeof PHYSICS_ENGINES[number];
 export type PhysicsSection = z.infer<typeof physicsSectionSchema>;
+export type FrameRateMode = typeof FRAME_RATE_MODES[number];
+export type LoopSection = z.infer<typeof loopSectionSchema>;
 export type SnapshotSection = z.infer<typeof snapshotSectionSchema>;
 export type AuditSection = z.infer<typeof auditSectionSchema>;
 export type ProjectSections = z.infer<typeof projectSectionsSchema>;

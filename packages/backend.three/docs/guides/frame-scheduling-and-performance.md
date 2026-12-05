@@ -9,22 +9,23 @@ Pass initial scheduler options to `Runtime.create()` or configure the scheduler
 before startup:
 
 ```ts
+import { FrameRate, Runtime } from "@jolly-pixel/backend.three";
+
 const runtime = await Runtime.create("canvas", {
   loop: {
-    fixedFps: 60,
-    maxFps: 144
-  }
+    fixedFps: 60
+  },
+  frameRate: FrameRate.capped(144)
 });
 ```
 
 ```ts
 runtime.loop.scheduler.fixedFps = 60;
-runtime.loop.scheduler.maxFps = 144;
 runtime.loop.timeScale = 0.5;
 ```
 
-`fixedFps` controls the simulation rate. `maxFps` caps rendering independently
-of that rate. Set `timeScale` to `0` to pause simulation time without stopping
+`fixedFps` controls the simulation rate. `frameRate` caps rendering
+independently of that rate. Set `timeScale` to `0` to pause simulation time without stopping
 the runtime. While paused, `runtime.loop.step()` advances the game by one fixed
 step and draws it. Components read wall-clock time from
 `world.time.unscaledDelta` when
@@ -38,23 +39,30 @@ in between with `renderOnDemand: true`. See
 [rendering on demand](../runtime/Runtime.md#rendering-on-demand) for what wakes it
 and how a component asks for frames.
 
-## Control startup device settings
+## Choose a frame rate
 
-By default `runtime.load()` renders at the display rate and halves that rate
-while frames keep missing their refresh, trying the full rate again a few
-seconds later. Pass `maxFps` when the application has its own cap:
+`frameRate` takes one of three modes:
+
+- `FrameRate.adaptive()`, the default: renders at the display rate. Once
+  `runtime.load()` resolves, `runtime.governor` halves that rate while frames
+  keep missing their refresh, and tries the full rate again a few seconds
+  later.
+- `FrameRate.display()`: renders at the display rate and never halves. Use it
+  for benchmarks and demos.
+- `FrameRate.capped(maxFps)`: renders at most `maxFps` frames per second and
+  never halves.
+
+Listen to the governor to learn when it changes the rate:
 
 ```ts
-await runtime.load({
-  scene: new GameScene(),
-  maxFps: 144
+runtime.governor?.on("change", ({ halved, maxFps }) => {
+  console.info(`rendering at ${maxFps} fps, halved: ${halved}`);
 });
 ```
 
-`maxFps` overrides `runtime.loop.scheduler.maxFps` during startup and keeps
-the rate fixed. `Infinity` renders uncapped and never halves.
+## Control startup device settings
 
-`runtime.load()` also caps the pixel ratio at 2, or 1.5 on mobile. That cap
+`runtime.load()` caps the pixel ratio at 2, or 1.5 on mobile. That cap
 is skipped when `Runtime.create()` received
 `renderer.output.pixelRatio` or `renderer.output.maxPixelRatio`.
 

@@ -3,8 +3,11 @@ import * as z from "zod";
 import {
   DEFAULT_PROJECT_SECTIONS,
   gameSectionSchema,
+  loopSectionSchema,
   physicsSectionSchema,
   type GameSection,
+  type GameSettings,
+  type LoopSection,
   type PhysicsSection
 } from "@jolly-pixel/server";
 
@@ -16,12 +19,12 @@ export const OFFLINE_GAME_CHANGE = "offline-game-change";
 const kStoragePrefix = "jolly-pixel:offline-game:";
 const kSectionsSchema = z.object({
   game: gameSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.game),
-  physics: physicsSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.physics)
+  physics: physicsSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.physics),
+  loop: loopSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.loop)
 });
 
-export interface OfflineGameSections {
+export interface OfflineGameSections extends GameSettings {
   readonly game: GameSection;
-  readonly physics: PhysicsSection;
 }
 
 export class OfflineGameSettings extends EventTarget {
@@ -50,6 +53,10 @@ export class OfflineGameSettings extends EventTarget {
 
   get physics(): PhysicsSection {
     return this.#sections.physics;
+  }
+
+  get loop(): LoopSection {
+    return this.#sections.loop;
   }
 
   update(

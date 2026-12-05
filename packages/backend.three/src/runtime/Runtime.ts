@@ -2,6 +2,7 @@
 import type * as THREE from "three/webgpu";
 import { Systems } from "@jolly-pixel/ecs";
 import {
+  FrameRate,
   type RuntimeCanvasTarget,
   type RuntimeCoreLoadOptions,
   RuntimeCore,
@@ -20,6 +21,7 @@ import {
 } from "./ThreeRuntimeBackend.ts";
 import type { ViewHelperSettings } from "./viewHelper/ViewHelperSettings.ts";
 
+export { FrameRate };
 export type { RuntimeCanvasTarget };
 
 export type RuntimeLoadOptions<

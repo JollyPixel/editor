@@ -30,8 +30,13 @@ interface RuntimeCoreOptions {
   focusHint?: boolean | FocusHintOptions;
   /** Element or selector hosting `runtime.overlay`. @default tracks the canvas */
   overlay?: { container?: HTMLElement | string; };
-  /** Scheduler options of `runtime.loop`, plus its `idleDelay` (2000 by default). */
-  loop?: FrameSchedulerOptions & { idleDelay?: number; };
+  /**
+   * Scheduler options of `runtime.loop` except `maxFps`, plus its `idleDelay`
+   * (2000 by default).
+   */
+  loop?: Omit<FrameSchedulerOptions, "maxFps"> & { idleDelay?: number; };
+  /** Render cap and governor, see FrameRate. @default FrameRate.adaptive() */
+  frameRate?: FrameRate;
   /** Stops rendering while nothing changes. @default false */
   renderOnDemand?: boolean;
   /** Stops the loop while the canvas is off screen or inside a hidden frame. @default false */
@@ -66,6 +71,8 @@ interface RuntimeCore<TWorld, TScene, TMetrics> {
   readonly world: TWorld;
   /** Configure its scheduler before `start()` or `load()`. */
   readonly loop: GameLoop;
+  /** Halves the render rate of an adaptive runtime; `null` otherwise. */
+  readonly governor: FrameRateGovernor | null;
   readonly canvas: HTMLCanvasElement;
   /** HTML layer above the canvas. */
   readonly overlay: OverlayLayer;
@@ -79,7 +86,8 @@ interface RuntimeCore<TWorld, TScene, TMetrics> {
 }
 ```
 
-See [`OverlayLayer`](./OverlayLayer.md) and [`RuntimeMetrics`](./RuntimeMetrics.md).
+See [`FrameRate`](./FrameRate.md), [`OverlayLayer`](./OverlayLayer.md) and
+[`RuntimeMetrics`](./RuntimeMetrics.md).
 The corner HUD and the readout panel mount through `runtime.metrics`.
 
 ## Methods
@@ -138,8 +146,6 @@ interface RuntimeCoreLoadOptions<TScene> {
   scene?: TScene;
   /** Extra asset references, loaded before the scene. */
   assets?: Iterable<AssetReference<unknown>>;
-  /** Fixed render cap; `Infinity` renders uncapped. @default none, see below */
-  maxFps?: number;
   /** Shows the canvas at once and ignores the two options below. @default false */
   skipLoadingScreen?: boolean;
   /** Minimum milliseconds the screen shows; assets load meanwhile. @default 850 */
@@ -152,11 +158,9 @@ interface RuntimeCoreLoadOptions<TScene> {
 A failing step rejects with its `Error`, which the loading screen also
 displays. The runtime stays stopped.
 
-Without `maxFps`, the runtime renders at the display rate and hands every
-frame to a `FrameRateGovernor` from `@jolly-pixel/loop`. While a quarter of
-the frames rendered in 2 s miss their refresh, it halves
-`loop.scheduler.maxFps`, then tries the full rate again after 5 s. With
-`maxFps`, including `Infinity`, the rate stays where you set it.
+With the default `FrameRate.adaptive()`, frames rendered once `load()`
+resolves feed `runtime.governor`, which halves the render rate while frames
+keep missing their refresh. See [`FrameRate`](./FrameRate.md).
 
 ## Rendering on demand
 

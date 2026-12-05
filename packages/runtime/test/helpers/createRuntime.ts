@@ -8,6 +8,7 @@ import { ManualFrameSource } from "@jolly-pixel/loop";
 
 // Import Internal Dependencies
 import { RuntimeCore } from "../../src/RuntimeCore.ts";
+import type { FrameRate } from "../../src/loop/FrameRate.ts";
 import type {
   RuntimeBackend,
   RuntimeWorld
@@ -20,6 +21,7 @@ export const FRAME_MS = 1000 / 60;
 export interface CreateRuntimeOptions {
   loadScene?: () => Promise<void>;
   logger?: RuntimeLogger;
+  frameRate?: FrameRate;
   compiles?: FakeCompiles;
 }
 
@@ -64,7 +66,8 @@ export function createRuntime(
     dispose: () => undefined
   };
   const runtime = new RuntimeCore(canvas, backend, {
-    logger: options.logger
+    logger: options.logger,
+    frameRate: options.frameRate
   });
 
   return {

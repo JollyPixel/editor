@@ -10,6 +10,10 @@ import {
   GameManifestClient,
   type Game
 } from "./GameManifestClient.ts";
+import {
+  gameLoopOptions,
+  warnOnceHalved
+} from "./gameLoop.ts";
 import { attachPhysics } from "./gamePhysics.ts";
 import { awaitPlayWorker } from "./offline/registerPlayWorker.ts";
 import { PlayerScenes } from "./PlayerScenes.ts";
@@ -106,8 +110,10 @@ async function play(): Promise<void> {
       catalog: game.catalog,
       loaders
     },
+    ...gameLoopOptions(game.loop),
     logger
   });
+  warnOnceHalved(runtime.governor, (message) => logger.warn(message));
   runtime.manager.setURLModifier(game.resolveURL);
   const scenes = new PlayerScenes({
     files: runtime.world.assetCoordinator,

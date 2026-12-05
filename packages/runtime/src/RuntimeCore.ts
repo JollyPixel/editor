@@ -23,6 +23,7 @@ import {
   SilentLogger,
   type RuntimeLogger
 } from "./contract/RuntimeLogger.ts";
+import { FrameRate } from "./loop/FrameRate.ts";
 import { RuntimeMetrics } from "./metrics/RuntimeMetrics.ts";
 import { attachRuntimeSession } from "./session/attachRuntimeSession.ts";
 import {
@@ -37,12 +38,16 @@ import {
 // CONSTANTS
 const kRenderOnDemandIdleDelay = 2000;
 
-export type RuntimeLoopOptions = FrameSchedulerOptions &
+export type RuntimeLoopOptions = Omit<FrameSchedulerOptions, "maxFps"> &
   Pick<GameLoopOptions, "idleDelay">;
 
 export interface RuntimeCoreOptions extends RuntimeSessionOptions {
   overlay?: OverlayLayerOptions;
   loop?: RuntimeLoopOptions;
+  /**
+   * @default FrameRate.adaptive()
+   */
+  frameRate?: FrameRate;
   /**
    * @default a logger that records nothing
    */
@@ -56,6 +61,7 @@ export class RuntimeCore<
 > {
   readonly world: TWorld;
   readonly loop: GameLoop;
+  readonly governor: FrameRateGovernor | null;
 
   readonly canvas: HTMLCanvasElement;
   readonly overlay: OverlayLayer;
@@ -66,7 +72,7 @@ export class RuntimeCore<
   #sessionSettings: RuntimeSessionSettings;
   #logger: RuntimeLogger;
   #session: AbortController | null = null;
-  #governor: FrameRateGovernor | null = null;
+  #governing = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -80,15 +86,20 @@ export class RuntimeCore<
     this.#logger = options.logger ?? new SilentLogger();
     this.#sessionSettings = new RuntimeSessionSettings(options);
     this.overlay = new OverlayLayer(canvas, options.overlay);
+    const { frameRate = FrameRate.adaptive() } = options;
 
     this.loop = new GameLoop({
       source: backend.frameSource,
       idleDelay: kRenderOnDemandIdleDelay,
       ...options.loop,
+      maxFps: frameRate.maxFps,
       keepAlive: this.renderOnDemand ?
         () => this.world.animating || this.world.input.wasActive :
         undefined
     });
+    this.governor = frameRate.mode === "adaptive" ?
+      new FrameRateGovernor(this.loop.scheduler) :
+      null;
     this.loop.on("start", () => this.stats.skipGap());
     this.loop.on("wake", () => this.stats.skipGap());
     this.world.on("invalidate", () => this.loop.invalidate());
@@ -112,18 +123,13 @@ export class RuntimeCore<
   async load(
     options: RuntimeCoreLoadOptions<TScene> = {}
   ): Promise<void> {
-    const { maxFps } = options;
-    this.loop.scheduler.maxFps = maxFps ?? Infinity;
-
     await startRuntime(
       this,
       this.#backend,
       this.#logger,
       options
     );
-    this.#governor = maxFps === undefined ?
-      new FrameRateGovernor(this.loop.scheduler) :
-      null;
+    this.#governing = true;
   }
 
   nextFrame(): Promise<void> {
@@ -167,7 +173,9 @@ export class RuntimeCore<
     this.#backend.start();
     this.loop.start({
       frame: (schedule) => {
-        this.#governor?.observe(schedule);
+        if (this.#governing) {
+          this.governor?.observe(schedule);
+        }
         this.stats.begin();
         const exit = this.world.tick(schedule);
         this.stats.end();

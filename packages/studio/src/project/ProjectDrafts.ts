@@ -3,6 +3,7 @@ import {
   KindFilter,
   type AuditSection,
   type GameSection,
+  type LoopSection,
   type PhysicsSection,
   type ProjectSettingsReply,
   type SnapshotSection,
@@ -21,6 +22,7 @@ interface DraftValues {
   kindFilter: KindFilter;
   game: GameSection;
   physics: PhysicsSection;
+  loop: LoopSection;
   snapshot: SnapshotSection;
   audit: AuditSection;
 }
@@ -65,6 +67,10 @@ export class ProjectDrafts {
       physics: new SectionDraft({
         saved: (reply) => reply.physics,
         body: (physics) => physics
+      }, changed),
+      loop: new SectionDraft({
+        saved: (reply) => reply.loop,
+        body: (loop) => loop
       }, changed),
       snapshot: new SectionDraft({
         saved: (reply) => reply.snapshot,
@@ -117,6 +123,7 @@ export class ProjectDrafts {
       kindFilter: drafts.kindFilter.body(),
       game: drafts.game.body(),
       physics: drafts.physics.body(),
+      loop: drafts.loop.body(),
       snapshot: drafts.snapshot.body(),
       audit: drafts.audit.body()
     };

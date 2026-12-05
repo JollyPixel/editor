@@ -10,7 +10,7 @@ import { Preferences } from "@jolly-pixel/preferences";
 import {
   PlayerPage,
   type GameSection,
-  type PhysicsSection,
+  type GameSettings,
   type PlayerBundle
 } from "@jolly-pixel/server";
 
@@ -24,6 +24,7 @@ import {
   playChannelName
 } from "../../../src/play/offline/protocol.ts";
 import { OfflineGameSettings } from "../../../src/project/OfflineGameSettings.ts";
+import { MOON_SETTINGS } from "../../helpers/gameSettings.ts";
 import {
   offlineGame,
   type OfflineGame
@@ -31,24 +32,17 @@ import {
 
 // CONSTANTS
 const kPage = "<html><head></head><body></body></html>";
-const kMoonPhysics: PhysicsSection = {
-  engine: "rapier",
-  gravity: {
-    x: 0,
-    y: -1.62,
-    z: 0
-  }
-};
+
+interface PlaySettings extends GameSettings {
+  game: GameSection;
+}
 
 interface PlaySession extends AsyncDisposable {
   readonly offline: string;
   readonly game: OfflineGame;
   readonly client: OfflinePlayClient;
   readonly stop: () => void;
-  readonly settings: {
-    game: GameSection;
-    physics: PhysicsSection;
-  };
+  readonly settings: PlaySettings;
 }
 
 let sessions = 0;
@@ -69,7 +63,7 @@ async function playSession(
   const game = await offlineGame();
   const settings: PlaySession["settings"] = {
     game: { start: null },
-    physics: kMoonPhysics
+    ...MOON_SETTINGS
   };
   const stop = new OfflinePlayHost({
     backend: game.backend,
@@ -107,7 +101,7 @@ describe("offline Play", () => {
     );
   });
 
-  test("serves the played scene's manifest with the offline physics, and each build at its URL", async() => {
+  test("serves the played scene's manifest with the offline settings, and each build at its URL", async() => {
     await using session = await playSession();
     const scene = await session.game.create("levels/arena.scene.json", "{}");
     const texture = await session.game.create("textures/grass.png", "png");
@@ -120,7 +114,8 @@ describe("offline Play", () => {
     );
 
     assert.equal(manifest.start, scene);
-    assert.deepEqual(manifest.physics, kMoonPhysics);
+    assert.deepEqual(manifest.physics, MOON_SETTINGS.physics);
+    assert.deepEqual(manifest.loop, MOON_SETTINGS.loop);
     assert.equal(build.status, 200);
     assert.equal(build.headers.get("content-type"), "image/png");
     assert.equal(

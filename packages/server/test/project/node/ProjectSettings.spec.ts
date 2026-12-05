@@ -10,6 +10,7 @@ import type { AccountRoles } from "@jolly-pixel/accounts/node";
 
 // Import Internal Dependencies
 import {
+  DEFAULT_LOOP,
   DEFAULT_PHYSICS,
   DEFAULT_PROJECT_SECTIONS
 } from "#src/project/ProjectSections.ts";
@@ -96,6 +97,27 @@ describe("ProjectSettings", () => {
     assert.deepEqual(event.change, {
       section: "physics",
       before: DEFAULT_PHYSICS,
+      after
+    });
+  });
+
+  test("new loop settings replace the default in the project file and the audit log", async() => {
+    await using harness = await settingsHarness();
+    const admin = await harness.register("Alice");
+    const after = {
+      ...DEFAULT_LOOP,
+      frameRate: "display" as const,
+      smoothPacing: true
+    };
+
+    await harness.update(admin, "loop", after);
+
+    assert.deepEqual(harness.project.file.data.loop, after);
+    assert.deepEqual(harness.project.loop, after);
+    const [event] = harness.auditedSettings();
+    assert.deepEqual(event.change, {
+      section: "loop",
+      before: DEFAULT_LOOP,
       after
     });
   });

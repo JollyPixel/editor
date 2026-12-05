@@ -13,6 +13,7 @@ import {
   type MetricsPanelOptions
 } from "@jolly-pixel/runtime";
 import {
+  FrameRate,
   Runtime,
   type RuntimeLoadOptions,
   type RuntimeOptions
@@ -126,20 +127,30 @@ describe("EditorRuntime", () => {
     );
   });
 
-  test("caps the frame rate at the max-fps param", async() => {
-    const loads: Array<RuntimeLoadOptions> = [];
-    const editorRuntime = new EditorRuntime(
-      recordingRuntime(loads),
-      HOST_PARAMS.read("?max-fps=10&samples=0")
+  test("renders at the display rate, the frameRate option, or the max-fps param over both", async(t) => {
+    const created = recordCreates(t);
+
+    const capped = await EditorRuntime.create("canvas", {
+      params: HOST_PARAMS.read("?max-fps=10&samples=0"),
+      frameRate: FrameRate.adaptive()
+    });
+    const uncapped = await EditorRuntime.create("canvas", {
+      params: HOST_PARAMS.read("")
+    });
+    await EditorRuntime.create("canvas", {
+      params: HOST_PARAMS.read(""),
+      frameRate: FrameRate.adaptive()
+    });
+
+    assert.deepEqual(
+      created.map((options) => options?.frameRate),
+      [FrameRate.capped(10), FrameRate.display(), FrameRate.adaptive()]
     );
-
-    await editorRuntime.load(scene);
-
-    assert.equal(loads[0].maxFps, 10);
-    assert.equal(editorRuntime.samples, 0);
+    assert.equal(capped.samples, 0);
+    assert.equal(uncapped.samples, undefined);
   });
 
-  test("renders uncapped without the max-fps param", async() => {
+  test("loads the scene behind no loading screen", async() => {
     const loads: Array<RuntimeLoadOptions> = [];
     const editorRuntime = new EditorRuntime(
       recordingRuntime(loads),
@@ -148,8 +159,10 @@ describe("EditorRuntime", () => {
 
     await editorRuntime.load(scene);
 
-    assert.equal(loads[0].maxFps, Infinity);
-    assert.equal(editorRuntime.samples, undefined);
+    assert.deepEqual(loads, [{
+      scene,
+      skipLoadingScreen: true
+    }]);
   });
 
   test("mounts a hidden floating performance pane until disposed", () => {

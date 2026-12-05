@@ -49,6 +49,7 @@ import "./access/AccessSettings.ts";
 import "./audit/AuditView.ts";
 import "./project/ProjectGame.ts";
 import "./project/ProjectPhysics.ts";
+import "./project/ProjectLoop.ts";
 import "./project/ProjectGeneral.ts";
 import "./project/ProjectKindPackage.ts";
 import "./project/ProjectNewAccounts.ts";
@@ -419,6 +420,10 @@ export class StudioSettings extends LitElement {
             .value=${drafts.section("physics").current}
             ?disabled=${disabled}
           ></studio-project-physics>
+          <studio-project-loop
+            .value=${drafts.section("loop").current}
+            ?disabled=${disabled}
+          ></studio-project-loop>
           <studio-project-snapshot
             .value=${drafts.section("snapshot").current}
             ?disabled=${disabled}

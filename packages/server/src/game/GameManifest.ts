@@ -16,8 +16,8 @@ import {
   moduleUrl
 } from "./GameModule.ts";
 import {
-  physicsSectionSchema,
-  type PhysicsSection
+  loopSectionSchema,
+  physicsSectionSchema
 } from "../project/ProjectSections.ts";
 
 // CONSTANTS
@@ -39,7 +39,14 @@ export interface ArtifactPath {
   readonly url: string;
 }
 
-export interface GameManifestData {
+export const gameSettingsSchema = z.object({
+  physics: physicsSectionSchema,
+  loop: loopSectionSchema
+});
+
+export type GameSettings = Readonly<z.infer<typeof gameSettingsSchema>>;
+
+export interface GameManifestData extends GameSettings {
   readonly version: typeof GAME_MANIFEST_VERSION;
   readonly start: string;
   /**
@@ -50,21 +57,19 @@ export interface GameManifestData {
    * URL of each asset's build, relative to `game.json`, by asset ID.
    */
   readonly artifacts: Readonly<Record<string, string>>;
-  readonly physics: PhysicsSection;
 }
 
-export const gameManifestSchema = z.object({
+export const gameManifestSchema = gameSettingsSchema.extend({
   version: z.literal(GAME_MANIFEST_VERSION),
   start: z.string().min(1),
   assets: z.unknown().transform((assets) => AssetCatalog.parse(assets)),
-  artifacts: z.record(z.string(), z.string()),
-  physics: physicsSectionSchema
+  artifacts: z.record(z.string(), z.string())
 });
 
 export function gameManifest(
   start: string,
   records: Iterable<AssetRecord>,
-  physics: PhysicsSection
+  settings: GameSettings
 ): GameManifestData {
   const catalog = new AssetCatalog(records);
 
@@ -76,7 +81,8 @@ export function gameManifest(
       catalog,
       (record) => [record.id.value, artifactPath(record).url]
     )),
-    physics
+    physics: settings.physics,
+    loop: settings.loop
   };
 }
 

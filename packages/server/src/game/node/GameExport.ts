@@ -8,6 +8,7 @@ import type { Member } from "@jolly-pixel/accounts";
 import { GameArchive } from "../GameArchive.ts";
 import type { GamePlayer } from "../GamePlayer.ts";
 import type { GameBackend } from "../PlayableGame.ts";
+import type { GameSettings } from "../GameManifest.ts";
 import type { Project } from "../../project/node/Project.ts";
 import type { GameExportAssets } from "../api.ts";
 
@@ -15,15 +16,17 @@ import type { GameExportAssets } from "../api.ts";
 const kFileNameSuffix = "-game.zip";
 
 export interface GameExportOptions {
-  project: Pick<Project, "access" | "game" | "name" | "physics">;
+  project: ExportedProject;
   backend: GameBackend;
   player: GamePlayer;
 }
 
+type ExportedProject = Pick<Project, "access" | "game" | "name"> & GameSettings;
+
 export class GameExport {
   readonly fileName: string;
 
-  #project: Pick<Project, "access" | "game" | "name" | "physics">;
+  #project: ExportedProject;
   #backend: GameBackend;
   #player: GamePlayer;
 
@@ -44,7 +47,7 @@ export class GameExport {
     const archive = new GameArchive({
       backend: this.#backend,
       start: this.#project.game.start,
-      physics: this.#project.physics
+      settings: this.#project
     });
     const player = await this.#player.bundle();
 
