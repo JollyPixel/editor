@@ -1,5 +1,13 @@
 # @jolly-pixel/console
 
+## 1.3.2
+
+### Patch Changes
+
+- [#1314](https://github.com/JollyPixel/editor/pull/1314) [`556a2d8`](https://github.com/JollyPixel/editor/commit/556a2d8d0e0bcfdb4516cfb57db5b49f46341a50) Thanks [@fraxken](https://github.com/fraxken)! - Dialogs, menus, popovers, notifications and the console stay clickable where they cover a window drag region (`app-region: drag`), such as a desktop app's custom title bar.
+- Updated dependencies [[`402009d`](https://github.com/JollyPixel/editor/commit/402009dec659fd48f592b211d947902761075b52), [`c8f48d9`](https://github.com/JollyPixel/editor/commit/c8f48d9dca675cd65c6b27d4e5d8603a70c60e77), [`101e915`](https://github.com/JollyPixel/editor/commit/101e915a7adbf128f48dcfaa9929a6780f4f9e45), [`556a2d8`](https://github.com/JollyPixel/editor/commit/556a2d8d0e0bcfdb4516cfb57db5b49f46341a50), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6), [`ee8314e`](https://github.com/JollyPixel/editor/commit/ee8314eee39c30b91baf601a669774a35570c309), [`27e1985`](https://github.com/JollyPixel/editor/commit/27e19856458bcd56c03646f245c33dd83ee762be), [`9a1240d`](https://github.com/JollyPixel/editor/commit/9a1240d9bff05cd84e04149d1d24d886182603e5)]:
+  - @jolly-pixel/ui@5.1.0
+
 ## 1.3.1
 
 ### Patch Changes
