@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { FrameRate } from "@jolly-pixel/runtime";
+
 // Import Internal Dependencies
 import { QueryParams } from "./QueryParams.ts";
 
@@ -12,7 +15,7 @@ export interface OfflineParam {
 }
 
 export interface HostParams {
-  maxFps: number | undefined;
+  frameRate: FrameRate | undefined;
   samples: number | undefined;
   gpuTime: boolean;
   username: string | undefined;
@@ -28,7 +31,9 @@ export const HOST_PARAMS = new QueryParams<HostParams>((query) => {
   const render = query.string("render")?.trim();
 
   return {
-    maxFps: maxFps !== undefined && maxFps > 0 ? maxFps : undefined,
+    frameRate: maxFps !== undefined && maxFps > 0 && Number.isFinite(maxFps) ?
+      FrameRate.capped(maxFps) :
+      undefined,
     samples: samples !== undefined && Number.isInteger(samples) && samples >= 0 ?
       samples :
       undefined,

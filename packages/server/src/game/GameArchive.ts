@@ -19,11 +19,11 @@ import {
   SCENE_KIND,
   artifactPath,
   gameManifest,
-  scriptImports
+  scriptImports,
+  type GameSettings
 } from "./GameManifest.ts";
 import { PlayerPage } from "./PlayerPage.ts";
 import { insertInHead } from "../http/insertInHead.ts";
-import type { PhysicsSection } from "../project/ProjectSections.ts";
 
 // CONSTANTS
 const kExportBase = "./";
@@ -37,13 +37,13 @@ export interface GameArchiveOptions {
    * The default scene.
    */
   start: string | null;
-  physics: PhysicsSection;
+  settings: GameSettings;
 }
 
 export class GameArchive {
   #backend: GameBackend;
   #start: string;
-  #physics: PhysicsSection;
+  #settings: GameSettings;
 
   constructor(
     options: GameArchiveOptions
@@ -58,7 +58,7 @@ export class GameArchive {
 
     this.#backend = backend;
     this.#start = record.id.value;
-    this.#physics = options.physics;
+    this.#settings = options.settings;
   }
 
   zip(
@@ -101,7 +101,7 @@ export class GameArchive {
     yield* archive.add(
       GAME_MANIFEST_FILE,
       new TextEncoder().encode(
-        JSON.stringify(gameManifest(this.#start, records, this.#physics))
+        JSON.stringify(gameManifest(this.#start, records, this.#settings))
       )
     );
     yield* archive.end();

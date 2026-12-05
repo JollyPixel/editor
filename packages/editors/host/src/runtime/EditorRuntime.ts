@@ -2,6 +2,7 @@
 import type { Systems } from "@jolly-pixel/ecs";
 import {
   type ThreeRendererOptions,
+  FrameRate,
   Runtime,
   type RuntimeCanvasTarget,
   type RuntimeOptions
@@ -49,6 +50,7 @@ export class EditorRuntime {
       renderOnDemand = true,
       inShell = shellWindow() !== null,
       renderer = {},
+      frameRate = FrameRate.display(),
       ...runtimeOptions
     } = options;
     const render = params.render ?? (inShell ? "on-demand" : "continuous");
@@ -57,6 +59,7 @@ export class EditorRuntime {
       {
         suspendWhenHidden: true,
         ...runtimeOptions,
+        frameRate: params.frameRate ?? frameRate,
         renderer: params.gpuTime ? trackTimestamps(renderer) : renderer,
         renderOnDemand: renderOnDemand && render === "on-demand"
       }
@@ -97,8 +100,7 @@ export class EditorRuntime {
 
     await this.runtime.load({
       scene,
-      skipLoadingScreen: true,
-      maxFps: this.params.maxFps ?? Infinity
+      skipLoadingScreen: true
     });
   }
 

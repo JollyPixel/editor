@@ -9,13 +9,13 @@ import assert from "node:assert/strict";
 import { PlayPage } from "#src/game/node/PlayPage.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
-import { DEFAULT_PHYSICS } from "#src/project/ProjectSections.ts";
 import {
   PASSED_ON_STATUS,
   listen,
   type PagesServer
 } from "#src/testing.ts";
 import {
+  DEFAULT_GAME_SETTINGS,
   GAME_ACCESS,
   gameAccount,
   gameProject
@@ -53,7 +53,7 @@ describe("PlayPage", () => {
     const game = new ProjectGame({
       project: {
         access: GAME_ACCESS,
-        physics: DEFAULT_PHYSICS
+        ...DEFAULT_GAME_SETTINGS
       },
       backend: project.backend
     });
@@ -79,7 +79,7 @@ describe("PlayPage", () => {
     await using server = await servePlayPage(new ProjectGame({
       project: {
         access: GAME_ACCESS,
-        physics: DEFAULT_PHYSICS
+        ...DEFAULT_GAME_SETTINGS
       },
       backend: project.backend
     }));
@@ -97,7 +97,7 @@ describe("PlayPage", () => {
       new ProjectGame({
         project: {
           access: GAME_ACCESS,
-          physics: DEFAULT_PHYSICS
+          ...DEFAULT_GAME_SETTINGS
         },
         backend: project.backend
       }),

@@ -9,7 +9,7 @@ import {
   GAME_ROUTES,
   GAME_MANIFEST_FILE,
   gameManifestSchema,
-  type PhysicsSection
+  type GameSettings
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -27,13 +27,12 @@ const kExportedManifest = {
 
 type GameManifest = z.output<typeof gameManifestSchema>;
 
-export interface Game {
+export interface Game extends GameSettings {
   readonly start: string;
   /**
    * Records at their project paths.
    */
   readonly catalog: AssetCatalog;
-  readonly physics: PhysicsSection;
 
   resolveURL(
     url: string
@@ -85,6 +84,7 @@ export class GameManifestClient {
       start: manifest.start,
       catalog: manifest.assets,
       physics: manifest.physics,
+      loop: manifest.loop,
       resolveURL: (url) => urls.get(projectPath(url)) ?? url
     };
   }

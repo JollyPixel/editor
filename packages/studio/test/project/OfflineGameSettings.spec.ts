@@ -6,36 +6,34 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { DEFAULT_PHYSICS } from "@jolly-pixel/server";
+import {
+  DEFAULT_LOOP,
+  DEFAULT_PHYSICS
+} from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { OfflineGameSettings } from "../../src/project/OfflineGameSettings.ts";
 import { GAME_CHANGE } from "../../src/project/StudioProjectSettings.ts";
+import { MOON_SETTINGS } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
-const kMoonPhysics = {
-  engine: "rapier",
-  gravity: {
-    x: 0,
-    y: -1.62,
-    z: 0
-  }
-} as const;
 
 describe("OfflineGameSettings", () => {
-  test("keeps the default scene and the physics for the next page of the same project", () => {
+  test("keeps the default scene, the physics and the loop for the next page of the same project", () => {
     const first = new OfflineGameSettings("offline-kept");
     const changes: string[] = [];
     first.addEventListener(GAME_CHANGE, () => changes.push(first.game.start ?? "none"));
 
     first.update({ game: { start: "arena" } });
-    first.update({ physics: kMoonPhysics });
+    first.update({ physics: MOON_SETTINGS.physics });
+    first.update({ loop: MOON_SETTINGS.loop });
     const next = new OfflineGameSettings("offline-kept");
     const other = new OfflineGameSettings("offline-other");
 
     assert.deepEqual(changes, ["arena"]);
     assert.equal(next.game.start, "arena");
-    assert.deepEqual(next.physics, kMoonPhysics);
+    assert.deepEqual(next.physics, MOON_SETTINGS.physics);
+    assert.deepEqual(next.loop, MOON_SETTINGS.loop);
     assert.equal(other.game.start, null);
   });
 
@@ -44,7 +42,11 @@ describe("OfflineGameSettings", () => {
     const broken = new OfflineGameSettings("offline-broken");
     window.localStorage.setItem(
       "jolly-pixel:offline-game:offline-partial",
-      JSON.stringify({ game: { start: "menu" }, physics: { engine: "box2d" } })
+      JSON.stringify({
+        game: { start: "menu" },
+        physics: { engine: "box2d" },
+        loop: { fixedFps: 0 }
+      })
     );
     const partial = new OfflineGameSettings("offline-partial");
 
@@ -52,5 +54,7 @@ describe("OfflineGameSettings", () => {
     assert.deepEqual(broken.physics, DEFAULT_PHYSICS);
     assert.equal(partial.game.start, "menu");
     assert.deepEqual(partial.physics, DEFAULT_PHYSICS);
+    assert.deepEqual(broken.loop, DEFAULT_LOOP);
+    assert.deepEqual(partial.loop, DEFAULT_LOOP);
   });
 });

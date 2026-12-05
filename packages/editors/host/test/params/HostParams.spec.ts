@@ -5,6 +5,9 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { FrameRate } from "@jolly-pixel/runtime";
+
 // Import Internal Dependencies
 import {
   HOST_PARAMS,
@@ -18,7 +21,7 @@ describe("HOST_PARAMS", () => {
         "?max-fps=10&samples=0&gpu-time&username=Ada&offline=%20demo%20"
       ),
       {
-        maxFps: 10,
+        frameRate: FrameRate.capped(10),
         samples: 0,
         gpuTime: true,
         username: "Ada",
@@ -32,7 +35,7 @@ describe("HOST_PARAMS", () => {
 
   test("absent parameters are undefined or false", () => {
     assert.deepEqual(HOST_PARAMS.read(""), {
-      maxFps: undefined,
+      frameRate: undefined,
       samples: undefined,
       gpuTime: false,
       username: undefined,
@@ -45,7 +48,7 @@ describe("HOST_PARAMS", () => {
     assert.deepEqual(
       HOST_PARAMS.read("?max-fps=0&samples=1.5&username=%20&offline=%20"),
       {
-        maxFps: undefined,
+        frameRate: undefined,
         samples: undefined,
         gpuTime: false,
         username: undefined,
@@ -55,7 +58,8 @@ describe("HOST_PARAMS", () => {
         render: undefined
       }
     );
-    assert.equal(HOST_PARAMS.read("?max-fps=-5").maxFps, undefined);
+    assert.equal(HOST_PARAMS.read("?max-fps=-5").frameRate, undefined);
+    assert.equal(HOST_PARAMS.read("?max-fps=Infinity").frameRate, undefined);
     assert.equal(HOST_PARAMS.read("?samples=-1").samples, undefined);
   });
 

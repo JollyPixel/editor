@@ -39,11 +39,12 @@ Takes the arguments of `Runtime.create`.
 - A hidden studio tab stops rendering until its canvas shows again.
 - Open dialogs and popovers keep their keys: the runtime keyboard ignores them
   until the layer closes.
+- The view renders at `FrameRate.display()`, so the rate never halves. A
+  `frameRate` option replaces it, and `?max-fps=` replaces both.
 
 ### load(scene): Promise<void>
 
-Loads the scene without a loading screen, capped at `?max-fps=`. Without it,
-the editor renders uncapped and the runtime never halves its rate.
+Loads the scene without a loading screen.
 
 - `load` resolves before the scene awakes, so a scene with async setup needs
   its own readiness promise.

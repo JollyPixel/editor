@@ -52,6 +52,20 @@ describe("readArchivedSettings", () => {
     );
     assert.throws(
       () => readArchivedSettings({
+        version: 1,
+        sections: {
+          loop: {
+            fixedFps: 0,
+            frameRate: "adaptive",
+            maxFps: 60,
+            smoothPacing: false
+          }
+        }
+      }),
+      InvalidSettingsError
+    );
+    assert.throws(
+      () => readArchivedSettings({
         version: 2,
         sections: {}
       }),

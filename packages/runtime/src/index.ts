@@ -1,4 +1,5 @@
 export * from "./RuntimeCore.ts";
+export * from "./loop/FrameRate.ts";
 export type * from "./contract/RuntimeBackend.ts";
 export type {
   RuntimeLogger,

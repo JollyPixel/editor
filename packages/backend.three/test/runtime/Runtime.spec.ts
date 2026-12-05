@@ -102,8 +102,7 @@ describe("Runtime pixel ratio", () => {
     const { runtime, renderer, dispose } = createRuntime();
 
     await runtime.load({
-      skipLoadingScreen: true,
-      maxFps: 60
+      skipLoadingScreen: true
     });
 
     assert.equal(renderer.source.pixelRatios.length, 1);

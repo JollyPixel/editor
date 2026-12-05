@@ -9,13 +9,13 @@ import { SCRIPT_KIND } from "@jolly-pixel/scripting";
 // Import Internal Dependencies
 import { GameBuildError } from "./errors/GameBuildError.ts";
 import { UnknownAssetError } from "../project/errors/UnknownAssetError.ts";
-import type { PhysicsSection } from "../project/ProjectSections.ts";
 import { GAME_URL_PATH } from "./api.ts";
 import {
   SCENE_KIND,
   gameManifest,
   scriptImports,
-  type GameManifestData
+  type GameManifestData,
+  type GameSettings
 } from "./GameManifest.ts";
 import { GameModule } from "./GameModule.ts";
 import { PlayerPage } from "./PlayerPage.ts";
@@ -38,7 +38,7 @@ export interface GameArtifact {
 
 export interface PlayableGameOptions {
   backend: GameBackend;
-  physics: PhysicsSection;
+  settings: GameSettings;
   /**
    * Whether the player may load the asset.
    */
@@ -47,14 +47,14 @@ export interface PlayableGameOptions {
 
 export class PlayableGame {
   #backend: GameBackend;
-  #physics: PhysicsSection;
+  #settings: GameSettings;
   #opens: (record: AssetRecord) => boolean;
 
   constructor(
     options: PlayableGameOptions
   ) {
     this.#backend = options.backend;
-    this.#physics = options.physics;
+    this.#settings = options.settings;
     this.#opens = options.opens;
   }
 
@@ -66,7 +66,7 @@ export class PlayableGame {
       throw new UnknownAssetError(start);
     }
 
-    return gameManifest(start, this.#records(), this.#physics);
+    return gameManifest(start, this.#records(), this.#settings);
   }
 
   scriptImports(

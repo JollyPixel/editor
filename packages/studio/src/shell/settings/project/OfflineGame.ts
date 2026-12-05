@@ -21,6 +21,7 @@ import {
 import { ChangeController } from "../../ChangeController.ts";
 import type { SettingsEditEvent } from "../SettingsEditEvent.ts";
 import "./ProjectGame.ts";
+import "./ProjectLoop.ts";
 import "./ProjectPhysics.ts";
 
 @customElement("studio-offline-game")
@@ -72,6 +73,10 @@ export class OfflineGame extends LitElement {
         .value=${settings.physics}
         @settings-edit=${this.#onEdit}
       ></studio-project-physics>
+      <studio-project-loop
+        .value=${settings.loop}
+        @settings-edit=${this.#onEdit}
+      ></studio-project-loop>
     `;
   }
 
@@ -84,6 +89,9 @@ export class OfflineGame extends LitElement {
     }
     else if (event.edits("physics")) {
       settings?.update({ physics: event.value });
+    }
+    else if (event.edits("loop")) {
+      settings?.update({ loop: event.value });
     }
   };
 }

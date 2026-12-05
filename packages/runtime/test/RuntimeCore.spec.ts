@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
+import { FrameRate } from "../src/loop/FrameRate.ts";
 import type {
   RuntimeLogger,
   RuntimeLogMeta
@@ -31,7 +32,6 @@ describe("RuntimeCore", () => {
 
     const loading = runtime.load({
       skipLoadingScreen: true,
-      maxFps: 60,
       scene: "level"
     });
     await requested.promise;
@@ -64,8 +64,7 @@ describe("RuntimeCore", () => {
     const { runtime, source, dispose } = createRuntime({ logger });
 
     await runtime.load({
-      skipLoadingScreen: true,
-      maxFps: 60
+      skipLoadingScreen: true
     });
 
     assert.deepEqual(steps.at(-1), [
@@ -90,27 +89,54 @@ describe("RuntimeCore", () => {
     assert.equal(Reflect.has(globalThis, "game"), false);
   });
 
-  test("load without maxFps halves the render rate while frames keep missing", async() => {
+  test("the adaptive frame rate halves the render rate while frames keep missing", async() => {
     const { runtime, source, dispose } = createRuntime();
+    const changes: number[] = [];
+    runtime.governor?.on("change", ({ maxFps }) => changes.push(Math.round(maxFps)));
     await runtime.load({ skipLoadingScreen: true });
     assert.equal(runtime.loop.scheduler.maxFps, Infinity);
 
     source.run(frames(2300, 3));
 
     assert.equal(Math.round(runtime.loop.scheduler.maxFps), 30);
+    assert.deepEqual(changes, [30]);
     dispose();
   });
 
-  test("load with maxFps keeps that cap while frames keep missing", async() => {
-    const { runtime, source, dispose } = createRuntime();
-    await runtime.load({
-      skipLoadingScreen: true,
-      maxFps: 60
+  test("a capped frame rate keeps its cap while frames keep missing", async() => {
+    const { runtime, source, dispose } = createRuntime({
+      frameRate: FrameRate.capped(60)
     });
+    assert.equal(runtime.loop.scheduler.maxFps, 60);
+    await runtime.load({ skipLoadingScreen: true });
 
     source.run(frames(2300, 3));
 
     assert.equal(runtime.loop.scheduler.maxFps, 60);
+    assert.equal(runtime.governor, null);
+    dispose();
+  });
+
+  test("the display frame rate renders uncapped while frames keep missing", async() => {
+    const { runtime, source, dispose } = createRuntime({
+      frameRate: FrameRate.display()
+    });
+    await runtime.load({ skipLoadingScreen: true });
+
+    source.run(frames(2300, 3));
+
+    assert.equal(runtime.loop.scheduler.maxFps, Infinity);
+    assert.equal(runtime.governor, null);
+    dispose();
+  });
+
+  test("the adaptive frame rate ignores missed frames when started without load", () => {
+    const { runtime, source, dispose } = createRuntime();
+    runtime.start();
+
+    source.run(frames(2300, 3));
+
+    assert.equal(runtime.loop.scheduler.maxFps, Infinity);
     dispose();
   });
 

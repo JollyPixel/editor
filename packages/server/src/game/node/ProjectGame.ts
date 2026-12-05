@@ -4,18 +4,21 @@ import { AssetRoom } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
 import type { Project } from "../../project/node/Project.ts";
+import type { GameSettings } from "../GameManifest.ts";
 import {
   PlayableGame,
   type GameBackend
 } from "../PlayableGame.ts";
 
 export interface ProjectGameOptions {
-  project: Pick<Project, "access" | "physics">;
+  project: PlayedProject;
   backend: GameBackend;
 }
 
+type PlayedProject = Pick<Project, "access"> & GameSettings;
+
 export class ProjectGame {
-  #project: Pick<Project, "access" | "physics">;
+  #project: PlayedProject;
   #backend: GameBackend;
 
   constructor(
@@ -28,11 +31,11 @@ export class ProjectGame {
   playable(
     account: Member
   ): PlayableGame {
-    const { access, physics } = this.#project;
+    const { access } = this.#project;
 
     return new PlayableGame({
       backend: this.#backend,
-      physics,
+      settings: this.#project,
       opens: (record) => access.opens(
         account.role,
         new AssetRoom(record.kind, record.id).toString()

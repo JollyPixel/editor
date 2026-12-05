@@ -8,9 +8,9 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { GameBuildError } from "#src/game/errors/GameBuildError.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
-import { DEFAULT_PHYSICS } from "#src/project/ProjectSections.ts";
 import { UnknownAssetError } from "#src/project/errors/UnknownAssetError.ts";
 import {
+  DEFAULT_GAME_SETTINGS,
   GAME_ACCESS,
   gameAccount as account,
   gameProject as openGameProject,
@@ -28,7 +28,7 @@ async function gameProject(): Promise<GameProject> {
     game: new ProjectGame({
       project: {
         access: GAME_ACCESS,
-        physics: DEFAULT_PHYSICS
+        ...DEFAULT_GAME_SETTINGS
       },
       backend: project.backend
     })

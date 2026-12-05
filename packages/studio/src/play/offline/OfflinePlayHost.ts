@@ -161,7 +161,7 @@ export class OfflinePlayHost {
     const archive = new GameArchive({
       backend,
       start: settings.game.start,
-      physics: settings.physics
+      settings
     });
     const chunks: Uint8Array[] = [];
     for await (const chunk of archive.zip(await this.#options.player(), assets)) {
@@ -176,7 +176,7 @@ export class OfflinePlayHost {
 
     return new PlayableGame({
       backend,
-      physics: settings.physics,
+      settings,
       opens: () => true
     });
   }

@@ -52,6 +52,8 @@ await runtime.load({
 
 - [`RuntimeCore`](./docs/api/RuntimeCore.md): options, loading, rendering on
   demand, and the `RuntimeBackend` and `RuntimeWorld` contracts.
+- [`FrameRate`](./docs/api/FrameRate.md): render cap and the frame rate
+  governor.
 - [`RuntimeMetrics`](./docs/api/RuntimeMetrics.md): metrics and the readout
   panel.
 - [`OverlayLayer`](./docs/api/OverlayLayer.md): HTML mounted over the canvas.

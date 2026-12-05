@@ -328,7 +328,7 @@ layouts, expanded folders, the kind filter, the export target and asset choice.
 `game.json`, served by `GET /api/game?start=<scene id>`: the start scene, a
 catalog of every asset the account opens at its project path, and
 `artifacts`, the URL of each asset's build relative to `game.json`, and the
-project's physics settings. The player
+project's physics and game loop settings. The player
 turns every fetch of a project path into its build URL, so a loader that
 resolves a path uses project paths. A script's build sits under `modules/` at
 its project path plus `.js`, so its relative imports resolve on their own and
@@ -345,6 +345,19 @@ prefabs included, that holds a component that uses physics: a RigidBody, or a
 voxel map with Collision on. A RigidBody a script adds while no loaded scene
 uses physics throws.
 
+### Game loop settings
+
+The `loop` section of the project file, set in Settings › Project › General:
+
+- Simulation rate: fixed updates per second, 60 by default. Physics steps at
+  this rate.
+- Frame rate: Adaptive (default) renders at the display rate and halves it
+  while frames keep missing the refresh. Display rate never halves. Capped
+  renders at most Max FPS.
+- Smooth pacing: snaps frame times to the display refresh, off by default.
+
+When Adaptive halves the rate during Play, the studio shows a warning once.
+
 ### Snapshot settings
 
 The `snapshot` section of the project file, set in Settings › Project ›
@@ -356,8 +369,8 @@ while the asset keeps changing (30 s). One policy covers every asset kind.
 
 The scene the game starts from, the `game.start` asset ID of the project file,
 set in Settings › Project › General. Play and F5 run it; without one, they run
-the scene of the active tab. Offline, the default scene and the physics
-settings are kept per browser, in `localStorage`, and every tab of the
+the scene of the active tab. Offline, the default scene, the physics and the
+game loop settings are kept per browser, in `localStorage`, and every tab of the
 offline data sees them.
 
 ### Player

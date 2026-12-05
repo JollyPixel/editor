@@ -40,15 +40,15 @@ flowchart TB
     Visible -->|"yes"| Compile["compiledFrame(), at most 3 s"]
     Visible -->|"no"| Complete["Minimum delay ends,<br/>complete the loading screen"]
     Compile --> Complete
-    Complete --> Governor["Create the FrameRateGovernor,<br/>without maxFps"]
+    Complete --> Governor["Feed the FrameRateGovernor,<br/>when adaptive"]
 ```
 
-- The FPS cap is `maxFps`, or none. Without `maxFps`, `RuntimeCore.load()`
-  creates a `FrameRateGovernor` once startup ends, and every later frame feeds
-  it before the world ticks.
+- The FPS cap comes from the `FrameRate` option alone, set on the scheduler at
+  construction. An adaptive runtime creates its `FrameRateGovernor` with the
+  loop; once `load()` ends, every frame feeds it before the world ticks.
 - The runtime starts behind the screen so the first visible frame has its
-  shaders compiled. The governor does not exist yet, so slow compile frames
-  never halve the rate.
+  shaders compiled. The governor is not fed yet, so slow compile frames never
+  halve the rate.
 - `LoadingScreen.complete()` owns the compile wait, its 3 s cap and the hidden
   page check; the skipped screen never waits.
 - Any failure rejects `load()`, leaves the runtime stopped, and is shown on

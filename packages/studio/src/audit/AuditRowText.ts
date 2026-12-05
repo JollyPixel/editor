@@ -13,6 +13,7 @@ const kSectionLabels: Readonly<Record<SettingsSectionName, string>> = {
   kindFilter: "the kind filter",
   game: "the default scene",
   physics: "the physics settings",
+  loop: "the game loop settings",
   snapshot: "the snapshot settings",
   audit: "the audit retention"
 };

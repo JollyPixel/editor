@@ -8,6 +8,7 @@ import {
   accessSectionSchema,
   gameSectionSchema,
   kindFilterSchema,
+  loopSectionSchema,
   physicsSectionSchema
 } from "../ProjectSections.ts";
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
@@ -21,7 +22,8 @@ const kArchivedSections = {
   }),
   kindFilter: kindFilterSchema,
   game: gameSectionSchema,
-  physics: physicsSectionSchema
+  physics: physicsSectionSchema,
+  loop: loopSectionSchema
 } satisfies Record<Exclude<SettingsSectionName, ServerSection>, z.ZodType>;
 const kArchivedSettingsSchema = z.object({
   version: z.literal(kVersion),

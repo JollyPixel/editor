@@ -118,6 +118,7 @@ export class ProjectSettings {
     },
     game: this.#valueSection("game"),
     physics: this.#valueSection("physics"),
+    loop: this.#valueSection("loop"),
     snapshot: this.#valueSection(
       "snapshot",
       (snapshot) => this.#backend.replaceSnapshotPolicy(snapshot)
@@ -180,6 +181,7 @@ export class ProjectSettings {
       kindFilter: this.#project.kindFilter.toJSON(),
       game: this.#project.game,
       physics: this.#project.physics,
+      loop: this.#project.loop,
       snapshot: this.#project.snapshot,
       audit: this.#project.audit
     };
@@ -208,7 +210,7 @@ export class ProjectSettings {
   }
 
   archived(): ArchivedSettings {
-    const { kindFilter, game, physics } = this.sections();
+    const { kindFilter, game, physics, loop } = this.sections();
 
     return archivedSettings({
       kinds: this.#kindOptions(),
@@ -217,7 +219,8 @@ export class ProjectSettings {
       },
       kindFilter,
       game,
-      physics
+      physics,
+      loop
     });
   }
 

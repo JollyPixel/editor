@@ -58,11 +58,6 @@ export interface RuntimeCoreLoadOptions<
    * @default false
    */
   skipLoadingScreen?: boolean;
-  /**
-   * Fixed render cap in frames per second. Without it the runtime renders at
-   * the display rate and halves that rate while frames keep missing.
-   */
-  maxFps?: number;
 }
 
 export async function startRuntime<TScene>(
