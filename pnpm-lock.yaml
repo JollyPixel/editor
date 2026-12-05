@@ -2184,6 +2184,9 @@ importers:
       '@jolly-pixel/color':
         specifier: workspace:*
         version: link:../color
+      '@jolly-pixel/math':
+        specifier: workspace:*
+        version: link:../math
       '@jolly-pixel/resize-handle':
         specifier: workspace:*
         version: link:../resize-handle

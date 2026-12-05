@@ -73,6 +73,16 @@ export const CONTROLS_EXAMPLES: readonly GalleryEntry[] = [
     load: async() => (await import("./colorPicker.ts")).COLOR_PICKER_EXAMPLE
   },
   {
+    id: "controls/easing",
+    title: "Easing",
+    load: async() => (await import("./easing.ts")).EASING_EXAMPLE
+  },
+  {
+    id: "controls/easing-editor",
+    title: "Easing editor",
+    load: async() => (await import("./easingEditor.ts")).EASING_EDITOR_EXAMPLE
+  },
+  {
     id: "controls/button-group",
     title: "Button group",
     load: async() => (await import("./buttonGroup.ts")).BUTTON_GROUP_EXAMPLE

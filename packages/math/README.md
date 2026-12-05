@@ -1,6 +1,6 @@
 # @jolly-pixel/math
 
-Vector, quaternion and matrix math on plain number tuples
+Vector, quaternion and matrix math on plain number tuples, and easing curves
 
 ## 💃 Getting Started
 
@@ -49,6 +49,7 @@ and returns `out`, so hot paths reuse scratch tuples instead of allocating.
 - [quat](./docs/quat.md): rotations, Euler angles, `slerp`, `lookAt`
 - [mat4](./docs/mat4.md): `compose`, `decompose`, `multiply`, `invert`
 - [Scalars](./docs/scalar.md): `clamp`, `DEGREES_TO_RADIANS`, `RADIANS_TO_DEGREES`
+- [Easing](./docs/easing.md): easing curves evaluated from plain JSON
 
 ## ✨ Contributors guide
 

@@ -2,6 +2,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { Easing } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
 import { Actor } from "../../../src/actor/Actor.ts";
 import {
@@ -26,7 +29,8 @@ describe("inferScenePropertyType", () => {
       [[1, 2, 3, 4, 5], "number[]"],
       [[], "number[]"],
       [["a", "b"], "string[]"],
-      [[true, false], "boolean[]"]
+      [[true, false], "boolean[]"],
+      [{ type: "quad", direction: "out" }, "Easing"]
     ];
 
     for (const [value, expected] of values) {
@@ -56,7 +60,8 @@ describe("serializeScenePropertyValue", () => {
       ["Color", "#ff8800"],
       ["number[]", [1, 2]],
       ["string[]", ["a"]],
-      ["boolean[]", [false]]
+      ["boolean[]", [false]],
+      ["Easing", { type: "steps", count: 4, fromStart: true }]
     ];
 
     for (const [type, value] of values) {
@@ -81,6 +86,25 @@ describe("serializeScenePropertyValue", () => {
       serializeScenePropertyValue("Vector3", new Point()),
       [1, 2, 3]
     );
+  });
+
+  test("reads an easing as an Easing a script can evaluate", () => {
+    const parsed = parseScenePropertyValue("Easing", { type: "quad", direction: "in" });
+
+    assert.ok(parsed instanceof Easing);
+    assert.strictEqual(parsed.evaluate(0.5), 0.25);
+    assert.strictEqual(parseScenePropertyValue("Easing", { type: "wobble" }), undefined);
+    assert.strictEqual(serializeScenePropertyValue("Easing", { type: "linear" }), undefined);
+  });
+
+  test("fills a partial easing from its type defaults", () => {
+    const partial = parseScenePropertyValue("Easing", { type: "quad" });
+
+    assert.ok(partial instanceof Easing);
+    assert.deepEqual(partial.toJSON(), {
+      type: "quad",
+      direction: "out"
+    });
   });
 
   test("writes nothing for a value of another type", () => {

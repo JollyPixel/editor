@@ -12,9 +12,11 @@ import type {
   JSONObject,
   JSONValue
 } from "@jolly-pixel/asset.scene/client";
+import type { EasingJSON } from "@jolly-pixel/ecs";
 import type { JollyChangeDetail } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/checkbox";
 import "@jolly-pixel/ui/elements/color";
+import "@jolly-pixel/ui/elements/easing";
 import "@jolly-pixel/ui/elements/number";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/vector2";
@@ -105,6 +107,22 @@ export function colorField(
       @jolly-input=${(event: ChangeEvent<string>) => edit.preview(event.detail.value)}
       @jolly-change=${(event: ChangeEvent<string>) => edit.commit(event.detail.value)}
     ></jolly-color>
+  `;
+}
+
+export function easingField(
+  label: string,
+  value: EasingJSON,
+  edit: FieldEdit
+): TemplateResult {
+  return html`
+    <jolly-easing
+      label=${label}
+      .value=${value}
+      ?readonly=${edit.readOnly}
+      @jolly-input=${(event: ChangeEvent<EasingJSON>) => edit.preview(event.detail.value)}
+      @jolly-change=${(event: ChangeEvent<EasingJSON>) => edit.commit(event.detail.value)}
+    ></jolly-easing>
   `;
 }
 

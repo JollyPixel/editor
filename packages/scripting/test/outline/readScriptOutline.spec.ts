@@ -7,7 +7,7 @@ import { readScriptOutline } from "#src/outline/outliner/node.ts";
 
 // CONSTANTS
 const kScript = `
-import { Behavior, SceneProperty } from "@jolly-pixel/ecs";
+import { Behavior, Easing, SceneProperty } from "@jolly-pixel/ecs";
 import * as THREE from "three";
 
 export class PlayerBehavior extends Behavior {
@@ -25,6 +25,15 @@ export class PlayerBehavior extends Behavior {
 
   @SceneProperty({ type: "Actor" })
   target = null;
+
+  @SceneProperty({ type: "Easing" })
+  ease = Easing.create("quad");
+
+  @SceneProperty({ type: "Easing" })
+  bounce = Easing.from({ type: "back", direction: "out", "overshoot": 2 });
+
+  @SceneProperty({ type: "Easing" })
+  computed = Easing.from(makeEase());
 
   hidden = 3;
 }
@@ -77,6 +86,31 @@ describe("readScriptOutline", () => {
               key: "target",
               type: "Actor",
               label: "target",
+              description: "",
+              default: null
+            },
+            {
+              key: "ease",
+              type: "Easing",
+              label: "ease",
+              description: "",
+              default: "quad"
+            },
+            {
+              key: "bounce",
+              type: "Easing",
+              label: "bounce",
+              description: "",
+              default: {
+                type: "back",
+                direction: "out",
+                overshoot: 2
+              }
+            },
+            {
+              key: "computed",
+              type: "Easing",
+              label: "computed",
               description: "",
               default: null
             }

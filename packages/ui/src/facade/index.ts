@@ -2,6 +2,7 @@
 import "../controls/ButtonGroup.ts";
 import "../controls/Checkbox.ts";
 import "../controls/Color.ts";
+import "../controls/Easing.ts";
 import "../controls/Flags.ts";
 import "../controls/LayerGrid.ts";
 import "../controls/Number.ts";

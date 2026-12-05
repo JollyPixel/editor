@@ -277,6 +277,7 @@ function buildElement<TValue>(
       return element;
     }
     case "jolly-checkbox":
+    case "jolly-easing":
     case "jolly-text":
     case "jolly-toggle":
       return document.createElement(tag);

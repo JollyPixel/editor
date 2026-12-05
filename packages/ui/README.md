@@ -92,6 +92,8 @@ Field controls share the [field API](./docs/api/field/shared-field-api.md).
 - [`jolly-checkbox`](./docs/api/controls/checkbox.md) (`Checkbox`)
 - [`jolly-color`](./docs/api/controls/color.md) (`Color`)
 - [`jolly-color-picker`](./docs/api/controls/color-picker.md) (`ColorPicker`)
+- [`jolly-easing`](./docs/api/controls/easing.md) (`Easing`)
+- [`jolly-easing-editor`](./docs/api/controls/easing-editor.md) (`EasingEditor`)
 - [`jolly-control`](./docs/api/controls/control.md) (`Control`)
 - [`jolly-controls`](./docs/api/controls/controls.md) (`Controls`)
 - [`jolly-flags`](./docs/api/controls/flags.md) (`Flags`)

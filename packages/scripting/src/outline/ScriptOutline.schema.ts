@@ -7,7 +7,8 @@ const kScalarSchema = z.union([z.number(), z.string(), z.boolean()]);
 
 export const scriptPropertyValueSchema = z.union([
   kScalarSchema,
-  z.array(kScalarSchema)
+  z.array(kScalarSchema),
+  z.record(z.string(), kScalarSchema)
 ]);
 
 export const scriptPropertySchema = z.object({

@@ -24,6 +24,13 @@ export type {
   Vec3,
   Vector3Like
 } from "@jolly-pixel/math";
+export {
+  Easing,
+  EASING_TYPES,
+  type EasingDirection,
+  type EasingJSON,
+  type EasingType
+} from "@jolly-pixel/math";
 
 export {
   Input,

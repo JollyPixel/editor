@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { Easing } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
 import { Actor } from "../../actor/Actor.ts";
 import type { JSONValue } from "../../systems/scene/file/SceneFile.ts";
@@ -29,6 +32,11 @@ const kScenePropertyKinds = {
     parse: (value) => (isHexColor(value) ? value : undefined),
     createDefault: () => kBlackColor,
     serialize: (value) => (isHexColor(value) ? value : undefined)
+  },
+  Easing: {
+    parse: (value) => Easing.parse(value) ?? undefined,
+    createDefault: () => Easing.linear,
+    serialize: (value) => (value instanceof Easing ? value.toJSON() : undefined)
   },
   "number[]": {
     parse: (value) => parseArray(value, isNumber),
@@ -123,7 +131,7 @@ export function inferScenePropertyType(
     return isHexColor(value) ? "Color" : "string";
   }
   if (!Array.isArray(value)) {
-    return null;
+    return Easing.parse(value) === null ? null : "Easing";
   }
   if (value.every(isNumber)) {
     return kVectorTypes[value.length] ?? "number[]";

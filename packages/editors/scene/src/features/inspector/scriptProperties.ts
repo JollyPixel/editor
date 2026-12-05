@@ -5,8 +5,10 @@ import type {
 } from "@jolly-pixel/asset.scene/client";
 import type { DeclaredProperty } from "@jolly-pixel/editor.host/scene";
 import {
+  Easing,
   inferScenePropertyType,
   Systems,
+  type EasingJSON,
   type ScenePropertyType
 } from "@jolly-pixel/ecs";
 
@@ -83,6 +85,8 @@ export function convertProperty(
       return typeof value === "boolean" ? value : first !== 0;
     case "Color":
       return Systems.isHexColor(value) ? value : kDefaultColor;
+    case "Easing":
+      return easingProperty(value);
     case "Vector2":
       return vector(numbers, 2);
     case "Vector3":
@@ -170,6 +174,14 @@ export function removeProperty(
   const { [key]: _removed, ...rest } = properties;
 
   return rest;
+}
+
+export function easingProperty(
+  value: JSONValue
+): EasingJSON {
+  const easing = Easing.parse(typeof value === "string" ? { type: value } : value);
+
+  return (easing ?? Easing.linear).toJSON();
 }
 
 function vector(

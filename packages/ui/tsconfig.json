@@ -11,6 +11,9 @@
       "path": "../color"
     },
     {
+      "path": "../math"
+    },
+    {
       "path": "../utils"
     }
   ]

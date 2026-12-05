@@ -63,6 +63,38 @@ describe("scriptProperties", () => {
     assert.deepEqual(convertProperty(true, "boolean[]"), [true]);
   });
 
+  test("lists a stored easing as an Easing property", () => {
+    const properties = scriptProperties({
+      ease: { type: "sine", direction: "in" }
+    });
+
+    assert.deepEqual(
+      properties.map(({ key, type }) => [key, type]),
+      [["ease", "Easing"]]
+    );
+  });
+
+  test("converts to an easing from a full value, a partial default or a type name", () => {
+    assert.deepEqual(convertProperty({ type: "sine", direction: "in" }, "Easing"), {
+      type: "sine",
+      direction: "in"
+    });
+    assert.deepEqual(convertProperty({ type: "back", overshoot: 3 }, "Easing"), {
+      type: "back",
+      direction: "out",
+      overshoot: 3
+    });
+    assert.deepEqual(convertProperty("quad", "Easing"), {
+      type: "quad",
+      direction: "out"
+    });
+    assert.deepEqual(convertProperty(4, "Easing"), { type: "linear" });
+    assert.deepEqual(convertProperty({ type: "quad", direction: "sideways" }, "Easing"), {
+      type: "quad",
+      direction: "out"
+    });
+  });
+
   test("edits a list as comma-separated text", () => {
     assert.strictEqual(listText(["a", "b"]), "a, b");
     assert.deepEqual(parseList("1, x, 2.5,", "number[]"), [1, 2.5]);

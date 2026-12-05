@@ -39,7 +39,15 @@ tags = ["hero", "blue"]; // ["hero", "blue"]
 spawn = new THREE.Vector3(1, -2, 3); // [1, -2, 3]
 tint = new THREE.Color("#ff8800"); // "#ff8800"
 target = null; // null
+ease = Easing.create("quad"); // "quad"
+bounce = Easing.from({ type: "back", direction: "out", overshoot: 2 });
+// { type: "back", direction: "out", overshoot: 2 }
 ```
+
+A `new` expression or a call is read from its arguments: a single object
+literal of literal values gives that object, a single string gives that
+string, and other literal arguments give an array. Any other argument makes
+the default `null`.
 
 A signal is an instance field typed or initialized as `SignalEvent`. Its
 parameters come from the tuple type argument; an unlabeled element is named
@@ -66,7 +74,8 @@ received over the network.
 ```ts
 type ScriptPropertyValue =
   | number | string | boolean
-  | (number | string | boolean)[];
+  | (number | string | boolean)[]
+  | Record<string, number | string | boolean>;
 
 interface ScriptProperty {
   key: string;
