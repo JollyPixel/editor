@@ -81,6 +81,11 @@ export interface ServerBackendOptions extends Omit<
    */
   trustProxy?: TrustProxy;
   /**
+   * Secret of the trusted sign-in route, closed without it.
+   * @see ServerApiOptions.trustedSignInSecret
+   */
+  trustedSignInSecret?: string;
+  /**
    * Milliseconds a project stays open with no socket and no request, or
    * `null` to keep it open. In memory, projects stay open.
    * @default DEFAULT_PROJECT_IDLE_MS
@@ -118,6 +123,7 @@ export class ServerBackend implements AsyncDisposable {
       accounts: accountsOptions,
       requestsPerMinute,
       trustProxy,
+      trustedSignInSecret,
       idleMs,
       ...projectOptions
     } = options;
@@ -149,7 +155,8 @@ export class ServerBackend implements AsyncDisposable {
           memberships: (accountId) => accounts.memberships(accountId)
         }),
       requestsPerMinute,
-      trustProxy
+      trustProxy,
+      trustedSignInSecret
     }));
 
     return new ServerBackend({

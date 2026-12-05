@@ -22,7 +22,9 @@ import {
 import { accountsFailures } from "../../accounts/node/accountsFailures.ts";
 import {
   accountsRoutes,
-  serverAccountsRoutes
+  projectTrustedSignInRoutes,
+  serverAccountsRoutes,
+  trustedSignInRoutes
 } from "../../accounts/node/routes.ts";
 import { auditRoutes } from "../../audit/node/routes.ts";
 import {
@@ -97,6 +99,13 @@ export interface ServerApiOptions {
   index?: ProjectIndex;
   requestsPerMinute?: number;
   trustProxy?: TrustProxy;
+  /**
+   * Opens `POST /api/accounts/trusted`, server-wide and in each project:
+   * a trusted host (an identity portal) that gives this secret as a bearer
+   * token signs its users in without a password. Without it, the route does
+   * not exist.
+   */
+  trustedSignInSecret?: string;
 }
 
 export class ServerApi implements AsyncDisposable {
@@ -165,6 +174,13 @@ export class ServerApi implements AsyncDisposable {
         prefix: ACCOUNTS_URL_PATH,
         accounts: options.accounts
       });
+      if (options.trustedSignInSecret !== undefined) {
+        await app.register(trustedSignInRoutes, {
+          prefix: ACCOUNTS_URL_PATH,
+          accounts: options.accounts,
+          secret: options.trustedSignInSecret
+        });
+      }
       await app.register(projectsRoutes, {
         prefix: PROJECTS_URL_PATH,
         accounts: options.accounts,
@@ -192,6 +208,14 @@ export class ServerApi implements AsyncDisposable {
         accounts: options.accounts,
         realm: fromProject("realm")
       });
+      if (options.trustedSignInSecret !== undefined) {
+        await project.register(projectTrustedSignInRoutes, {
+          prefix: ACCOUNTS_URL_PATH,
+          accounts: options.accounts,
+          realm: fromProject("realm"),
+          secret: options.trustedSignInSecret
+        });
+      }
       await project.register(async(signedIn) => {
         signedIn.addHook(
           "preParsing",

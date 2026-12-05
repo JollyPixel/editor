@@ -5,6 +5,7 @@ import path from "node:path";
 import * as z from "zod";
 
 // Import Internal Dependencies
+import { TRUSTED_SIGN_IN_SECRET_MIN_LENGTH } from "../../accounts/api.ts";
 import { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
 import type { TrustProxy } from "./ServerApi.ts";
 
@@ -15,6 +16,7 @@ export const DEFAULT_PROJECT_DIR = "project";
 export const PROJECT_ROOT_ENV = "JOLLY_PROJECT";
 export const PROJECTS_FOLDER_ENV = "JOLLY_PROJECTS";
 export const MASTER_PASSWORD_ENV = "JOLLY_MASTER_PASSWORD";
+export const TRUSTED_SIGN_IN_SECRET_ENV = "JOLLY_TRUSTED_SIGN_IN_SECRET";
 const kCommaList = z.string().transform(
   (value) => value
     .split(",")
@@ -40,7 +42,13 @@ const kEnvironmentSchema = z.object({
   JOLLY_SOCKET_COMPRESSION: kBoolean.default(true),
   [PROJECT_ROOT_ENV]: z.string().trim().optional(),
   [PROJECTS_FOLDER_ENV]: z.string().trim().optional(),
-  [MASTER_PASSWORD_ENV]: z.string().optional()
+  [MASTER_PASSWORD_ENV]: z.string().optional(),
+  [TRUSTED_SIGN_IN_SECRET_ENV]: z.string()
+    .min(
+      TRUSTED_SIGN_IN_SECRET_MIN_LENGTH,
+      `the trusted sign-in secret needs ${TRUSTED_SIGN_IN_SECRET_MIN_LENGTH} characters or more`
+    )
+    .optional()
 }).refine(
   (env) => env[PROJECT_ROOT_ENV] === undefined ||
     env[PROJECTS_FOLDER_ENV] === undefined,
@@ -56,6 +64,7 @@ export interface ServerSettingsData {
   project: string;
   projects?: string;
   masterPassword?: string;
+  trustedSignInSecret?: string;
 }
 
 export class ServerSettings {
@@ -65,6 +74,7 @@ export class ServerSettings {
   readonly trustProxy: TrustProxy;
   readonly compression: boolean;
   readonly masterPassword: string | undefined;
+  readonly trustedSignInSecret: string | undefined;
 
   #project: string;
   #projects: string | null;
@@ -92,7 +102,8 @@ export class ServerSettings {
       compression: data.JOLLY_SOCKET_COMPRESSION,
       project: data[PROJECT_ROOT_ENV] ?? DEFAULT_PROJECT_DIR,
       projects: data[PROJECTS_FOLDER_ENV],
-      masterPassword: data[MASTER_PASSWORD_ENV]
+      masterPassword: data[MASTER_PASSWORD_ENV],
+      trustedSignInSecret: data[TRUSTED_SIGN_IN_SECRET_ENV]
     });
   }
 
@@ -107,6 +118,7 @@ export class ServerSettings {
       : data.trustProxy;
     this.compression = data.compression;
     this.masterPassword = data.masterPassword;
+    this.trustedSignInSecret = data.trustedSignInSecret;
     this.#project = data.project;
     this.#projects = data.projects ?? null;
   }

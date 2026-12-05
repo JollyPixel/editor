@@ -22,6 +22,7 @@ import {
   GUEST_ROLE,
   type Member
 } from "./account/Account.ts";
+import { Username } from "./account/Username.ts";
 import {
   AGENT_TOKEN_VIA,
   agentTokenSubject,
@@ -194,6 +195,14 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     accountId: string
   ): RegistrationResult {
     return this.#members.join(accountId);
+  }
+
+  invite(
+    actorId: string,
+    username: string,
+    role: string
+  ): Member {
+    return this.#members.invite(actorId, Username.parse(username), role);
   }
 
   signedIn(

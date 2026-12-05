@@ -193,6 +193,8 @@ const hosting = settings.hosting(process.cwd());
   (`trustProxy`).
 - `JOLLY_SOCKET_COMPRESSION`: `false` to send socket messages uncompressed
   (`compression`).
+- `JOLLY_TRUSTED_SIGN_IN_SECRET`: at least 32 characters, to open the
+  [trusted sign-in](#trusted-sign-in) route (`trustedSignInSecret`).
 
 ## 🌐 Routes
 
@@ -217,6 +219,42 @@ Each project answers these paths at `/`, or under `/p/<slug>/` with
 With `ProjectHosting.folder` and `ProjectHosting.list`, `/` redirects to the
 `/projects/` page, and `/api/projects/` lists, creates, imports, renames and
 deletes the hosted projects.
+
+### Trusted sign-in
+
+With `trustedSignInSecret` set, `POST /api/accounts/trusted` lets a trusted
+host, such as an identity portal that signs users in with an external
+provider, open sessions without a password. Without the secret, the route
+does not exist. The host sends the secret as `Authorization: Bearer <secret>`
+and a JSON body:
+
+- `username`: the account to sign in, case ignored.
+- `create`: `true` to create the account when no account has that name. The
+  new account has no usable password. Defaults to `false`, which answers 404
+  for an unknown name.
+- `invitation`: `{ invitedBy, role }`, in a project's route only. The account
+  joins with `role` if it is not a member yet, whatever the join mode, or its
+  waiting request is approved with that role. `invitedBy` must name an admin
+  of the project. A member keeps its role.
+
+The server-wide route, at `/api/accounts/trusted` with `ProjectHosting.folder`
+and `ProjectHosting.list`, signs the account in with no project. A project's
+route, under `/p/<slug>/` or at `/` for a single project, also brings the
+account into the project: by the invitation when there is one, otherwise by
+the project's join mode, refusing to create an account for an invite-only
+project.
+
+The reply sets the session cookie and carries
+`{ status, created, account }`: 201 when the account was created, 200
+otherwise, and 202 with `status: "pending"` while the access request waits.
+The route never signs the owner in (403), and refuses to create an account
+before the server has its owner (409). The host forwards the `Set-Cookie`
+header to the browser; it sends `X-Forwarded-Proto: https` from an address in
+`trustProxy` for the cookie to be `Secure`.
+
+Keep the route out of public reach: the reverse proxy in front of the server
+should refuse `/api/accounts/trusted` and `/p/*/api/accounts/trusted` from
+outside, and only the trusted host should know the secret.
 
 ## 🧪 Testing helpers
 

@@ -60,6 +60,14 @@ The `Account` that owns the server, or `null` while the database has no account.
 
 Creates the server owner from a `CredentialsBody`, such as one [`newCredentialsBody`](./Client.md#newcredentialsbodyusername-password) builds, for a host that sets up its own server instead of letting the first registration claim it. It skips the master password and the throttle, and the account belongs to no realm. Resolves to the new `Account`, or throws `ServerClaimedError` (`server-claimed`) when the server already has an owner.
 
+### `named(username)`
+
+The `Account` with that username, case ignored, or `null`. Throws `InvalidUsernameError` for a string that is not a valid username.
+
+### `provision(username)`
+
+Creates an account that no password opens, for a host that signs its users in by other means (an identity provider, for example) and then opens their sessions with [`openSession`](#opensessionaccountid-secure). The account belongs to no realm: [`AccountsRealm.join`](#joinaccountid) or [`AccountsRealm.invite`](#inviteactorid-username-role) brings it into a project. Resolves to the new `Account`, or throws `UsernameTakenError`, `InvalidUsernameError`, or `AccountChangeRefusedError` while the server has no owner, since the first account must claim the server with a password.
+
 ### `claim(body, requester)`
 
 Registers the server owner outside any project, for a server that has no project to register through. `body` is a `RegistrationBody` and `requester` is as in [`login`](#loginbody-requester). The registration throttle and the master password apply as in [`AccountsRealm.register`](#registerbody-requester), and the account belongs to no realm. Resolves to `{ account, cookie }` with the new `Account` and its session, or throws `ServerClaimedError` (`server-claimed`) once the server has an owner.
@@ -129,6 +137,10 @@ Signs a member in. Resolves to `{ account, cookie }` with the `Member`, or throw
 ### `join(accountId)`
 
 Enters a signed-in account into the realm for [`POST join`](#post-join), following the `join` mode as [`register`](#registerbody-requester) does: `{ status: "active", account }` under `"open"`, `{ status: "pending" }` under `"request"`, and `InvitationRequiredError` under `"invite"`. A member, the owner, or an account whose request already waits gets its current standing back, and nothing changes.
+
+### `invite(actorId, username, role)`
+
+Makes an account a member of the realm with `role`, or approves its waiting request with that role, whatever the `join` mode. `actorId` must be an admin of the realm and `role` one of its roles. Returns the `Member`, or throws `AccountChangeRefusedError` when the actor is not an admin, the role is unknown, no account has that username, the account is the owner, or it is already a member.
 
 ### `admit(accountId)`
 
