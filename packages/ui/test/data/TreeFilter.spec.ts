@@ -113,4 +113,19 @@ describe("TreeFilter", () => {
   test("no match leaves no rows", () => {
     assert.deepEqual(visibleIds("zebra"), []);
   });
+
+  test("hides the rows that are neither a match, its ancestor nor its descendant", () => {
+    const filter = new TreeFilter(kScene, new SearchQuery("lights"));
+
+    assert.deepEqual(
+      ["scene", "props", "crate", "lights", "sun", "camera"].filter((id) => filter.hides(id)),
+      ["props", "crate", "camera"]
+    );
+  });
+
+  test("an empty query hides no row", () => {
+    const filter = new TreeFilter(kScene, SearchQuery.EMPTY);
+
+    assert.equal(filter.hides("crate"), false);
+  });
 });

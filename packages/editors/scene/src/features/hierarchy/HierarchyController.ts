@@ -44,6 +44,7 @@ import { TreeExpansion } from "./TreeExpansion.ts";
 export interface HierarchyView {
   beginRename(id: string): void;
   reveal(id: string): void;
+  show(ids: Iterable<string>): void;
 }
 
 export class HierarchyController {
@@ -94,10 +95,12 @@ export class HierarchyController {
   };
 
   #onSelection = (): void => {
-    for (const id of this.selected) {
+    const { selected } = this;
+    for (const id of selected) {
       this.#expansion.reveal(this.#rows.ancestorIds(id));
     }
     this.#host.requestUpdate();
+    this.#view.show(selected);
   };
 
   #onAnchorPick = (

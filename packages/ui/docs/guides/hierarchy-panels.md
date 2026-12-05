@@ -247,6 +247,9 @@ this.tree.dragOut = {
   }
   ```
 
+  Before you reveal or rename a row the search hides, such as one picked in a
+  viewport, empty the search with `pane.clearSearch()` when
+  `tree.filtersOut(id)`.
 - `badges` show which peers have a row selected. See
   [Collaboration](./collaboration.md).
 - `virtual` renders only the rows near the viewport, for long trees.

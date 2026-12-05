@@ -327,6 +327,12 @@ export class Tree<TData = unknown> extends LitElement
     return this.#filtered.matches.size;
   }
 
+  filtersOut(
+    id: string
+  ): boolean {
+    return this.#filtered.hides(id);
+  }
+
   get #reorderable(): boolean {
     return this.reorderable && this.#filtered.query.isEmpty;
   }

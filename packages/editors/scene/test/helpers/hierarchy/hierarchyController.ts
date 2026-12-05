@@ -121,9 +121,11 @@ export function createHierarchy(
   };
   const revealed: string[] = [];
   const renamed: string[] = [];
+  const shown: string[][] = [];
   const hierarchy = new HierarchyController(host, {
     beginRename: (id) => renamed.push(id),
-    reveal: (id) => revealed.push(id)
+    reveal: (id) => revealed.push(id),
+    show: (ids) => shown.push([...ids])
   });
   hierarchy.attach(editing as SceneEditing);
   for (const controller of controllers) {
@@ -132,6 +134,7 @@ export function createHierarchy(
 
   return {
     document,
+    editing: editing as SceneEditing,
     access,
     mapId,
     selection,
@@ -139,6 +142,7 @@ export function createHierarchy(
     hierarchy,
     revealed,
     renamed,
+    shown,
     renameAsset
   };
 }

@@ -9,6 +9,8 @@ import {
   ContextMenuController,
   menuPointBelow,
   type ContextMenu,
+  type SearchQuery,
+  type Searchable,
   type Tree
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
@@ -20,13 +22,16 @@ import "../../app/sceneIcons.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import { HierarchyController } from "./HierarchyController.ts";
 
-export class HierarchyPanel extends LitElement {
+export class HierarchyPanel extends LitElement implements Searchable {
   #tree = new HierarchyController(this, {
     beginRename: (id) => {
-      void this.#afterTreeRender((tree) => tree.beginRename(id));
+      void this.#showRows([id], (tree) => tree.beginRename(id));
     },
     reveal: (id) => {
-      void this.#afterTreeRender((tree) => tree.reveal(id));
+      void this.#showRows([id], (tree) => tree.reveal(id));
+    },
+    show: (ids) => {
+      void this.#showRows(ids);
     }
   });
 
@@ -67,6 +72,12 @@ export class HierarchyPanel extends LitElement {
     editing: SceneEditing
   ): void {
     this.#tree.attach(editing);
+  }
+
+  applySearch(
+    query: SearchQuery
+  ): number {
+    return this.#treeElement()?.applySearch(query) ?? 0;
   }
 
   readonly #openAddMenu = (
@@ -152,15 +163,22 @@ export class HierarchyPanel extends LitElement {
     return this.renderRoot.querySelector("jolly-tree");
   }
 
-  async #afterTreeRender(
-    action: (tree: Tree) => void
+  async #showRows(
+    ids: Iterable<string>,
+    action: (tree: Tree) => void = () => undefined
   ): Promise<void> {
     await this.updateComplete;
     const tree = this.#treeElement();
-    if (tree !== null) {
-      await tree.updateComplete;
-      action(tree);
+    if (tree === null) {
+      return;
     }
+
+    await tree.updateComplete;
+    if (filtersOutAny(tree, ids)) {
+      this.closest("jolly-pane")?.clearSearch();
+      await tree.updateComplete;
+    }
+    action(tree);
   }
 
   #contextMenu(): ContextMenu {
@@ -171,6 +189,19 @@ export class HierarchyPanel extends LitElement {
 
     return menu;
   }
+}
+
+function filtersOutAny(
+  tree: Tree,
+  ids: Iterable<string>
+): boolean {
+  for (const id of ids) {
+    if (tree.filtersOut(id)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 customElements.define("jolly-scene-hierarchy", HierarchyPanel);

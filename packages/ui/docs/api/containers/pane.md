@@ -69,6 +69,11 @@ interface PaneEvents {
 
 Opens the header search of a `searchable` pane.
 
+### `clearSearch(): void`
+
+Empties the header search, so its content shows every element again. The box
+stays open.
+
 ## Slots and parts
 
 - Slots: `actions` (header), default (content).
