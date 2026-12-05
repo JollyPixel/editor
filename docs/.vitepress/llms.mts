@@ -7,7 +7,7 @@ import { PACKAGE_GROUPS } from "./packages.mts";
 import { sidebarForPackage } from "./sidebar.mts";
 
 // CONSTANTS
-const kSiteOrigin = "https://jollypixel.github.io";
+const kSiteOrigin = "https://jollypixel.fr";
 
 export interface LlmsSite {
   title: string;
