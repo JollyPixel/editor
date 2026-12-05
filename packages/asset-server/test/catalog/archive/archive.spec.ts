@@ -129,6 +129,26 @@ describe("exportAssetArchive", () => {
     );
   });
 
+  test("carries the caller's project block untouched, and none when it gives none", async() => {
+    await using project = await archiveProject();
+    await project.link("a.link");
+    const block = {
+      version: 1,
+      sections: {
+        game: {
+          start: "scene"
+        }
+      }
+    };
+
+    const withBlock = readAssetArchive(
+      (await exportAssetArchive(project.backend, { project: block })).unwrap()
+    ).unwrap();
+
+    assert.deepEqual(withBlock.project, block);
+    assert.strictEqual(Object.hasOwn(await exported(project), "project"), false);
+  });
+
   test("returns an unknown root as an error", async() => {
     await using project = await archiveProject();
 

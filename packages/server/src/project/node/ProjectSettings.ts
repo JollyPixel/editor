@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 // Import Third-party Dependencies
-import type { Member } from "@jolly-pixel/accounts";
+import type {
+  Account,
+  Member
+} from "@jolly-pixel/accounts";
 import type { AccountsRealm } from "@jolly-pixel/accounts/node";
 import type { AssetBackend } from "@jolly-pixel/asset-server";
 import type { KindPackage } from "@jolly-pixel/asset-server/node";
@@ -33,7 +36,8 @@ import {
   type ProjectSettingsReply,
   type SettingsSectionBody,
   type SettingsSectionName,
-  type SettingsUpdate
+  type SettingsUpdate,
+  type SettingsUpdateSections
 } from "../api.ts";
 import { KindFilter } from "../KindFilter.ts";
 import type { KindOptions } from "../KindOptions.ts";
@@ -43,8 +47,14 @@ import type {
 } from "../ProjectRights.ts";
 import type {
   AccessSection,
+  KindFilterSection,
   ProjectSections
 } from "../ProjectSections.ts";
+import {
+  archivedSettings,
+  type ArchivedSections,
+  type ArchivedSettings
+} from "./SettingsArchive.ts";
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
 import { RoleInUseError } from "./errors/RoleInUseError.ts";
 import { StaleSettingsError } from "./errors/StaleSettingsError.ts";
@@ -175,11 +185,11 @@ export class ProjectSettings {
     };
   }
 
-  replace(
+  async replace(
     account: Member,
     update: SettingsUpdate
   ): Promise<ProjectSettingsReply> {
-    return this.#serialize(account, async() => {
+    await this.#serialize(async() => {
       const rights = this.rights(account);
       const names = settingsSectionSchema.options.filter(
         (name) => update.sections[name] !== undefined
@@ -191,26 +201,53 @@ export class ProjectSettings {
         throw new StaleSettingsError();
       }
 
-      const plans = names.flatMap(
-        (name) => this.#plan(name, update.sections[name]) ?? []
-      );
-      if (plans.length === 0) {
-        return;
-      }
-
-      await this.#project.file.replace(Object.fromEntries(
-        plans.map(({ change }) => [change.section, change.after])
-      ));
-      for (const plan of plans) {
-        plan.apply?.();
-      }
-      for (const { change } of plans) {
-        this.#audit.record(settingsEntry({
-          type: "user",
-          id: account.id
-        }, change));
-      }
+      await this.#write(account, this.#plans(update.sections));
     });
+
+    return this.read(account);
+  }
+
+  archived(): ArchivedSettings {
+    const { kindFilter, game, physics } = this.sections();
+
+    return archivedSettings({
+      kinds: this.#kindOptions(),
+      access: {
+        description: this.#project.access.toJSON().description
+      },
+      kindFilter,
+      game,
+      physics
+    });
+  }
+
+  async restore(
+    account: Pick<Account, "id">,
+    sections: ArchivedSections
+  ): Promise<void> {
+    const { kinds, access, kindFilter, ...values } = sections;
+    const update: SettingsUpdateSections = {
+      ...values,
+      kinds: kinds && this.#kindOptionsWith(kinds),
+      access: access && {
+        access: {
+          ...this.#project.access.toJSON(),
+          ...access
+        },
+        renamedRoles: {}
+      },
+      kindFilter: kindFilter && this.#knownKindsOnly(kindFilter)
+    };
+
+    await this.#serialize(() => this.#write(account, this.#plans(update)));
+  }
+
+  #plans(
+    sections: SettingsUpdateSections
+  ): SettingsPlan[] {
+    return settingsSectionSchema.options.flatMap(
+      (name) => this.#plan(name, sections[name]) ?? []
+    );
   }
 
   #plan<TName extends SettingsSectionName>(
@@ -220,6 +257,28 @@ export class ProjectSettings {
     const handler: SectionHandler<TName> = this.#sections[name];
 
     return body === undefined ? null : handler.plan(body);
+  }
+
+  async #write(
+    account: Pick<Account, "id">,
+    plans: SettingsPlan[]
+  ): Promise<void> {
+    if (plans.length === 0) {
+      return;
+    }
+
+    await this.#project.file.replace(Object.fromEntries(
+      plans.map(({ change }) => [change.section, change.after])
+    ));
+    for (const plan of plans) {
+      plan.apply?.();
+    }
+    for (const { change } of plans) {
+      this.#audit.record(settingsEntry({
+        type: "user",
+        id: account.id
+      }, change));
+    }
   }
 
   #valueSection<TName extends ProjectValueSection>(
@@ -248,9 +307,7 @@ export class ProjectSettings {
   #planKindFilter(
     next: KindFilter
   ): SettingsPlan | null {
-    const known = new Set(
-      this.#project.kinds.descriptors().map((descriptor) => descriptor.kind)
-    );
+    const known = this.#knownKinds();
     const unknown = next.hidden.find((kind) => !known.has(kind));
     if (unknown !== undefined) {
       throw new InvalidSettingsError(
@@ -382,15 +439,40 @@ export class ProjectSettings {
     );
   }
 
-  async #serialize(
-    account: Member,
+  #kindOptionsWith(
+    archived: KindOptions
+  ): KindOptions {
+    return Object.fromEntries(
+      Object.entries(this.#kindOptions()).map(([name, options]) => [
+        name,
+        Object.hasOwn(archived, name) ? archived[name] : options
+      ])
+    );
+  }
+
+  #knownKindsOnly(
+    kindFilter: KindFilterSection
+  ): KindFilterSection {
+    const known = this.#knownKinds();
+
+    return {
+      hidden: kindFilter.hidden.filter((kind) => known.has(kind))
+    };
+  }
+
+  #knownKinds(): Set<string> {
+    return new Set(
+      this.#project.kinds.descriptors().map((descriptor) => descriptor.kind)
+    );
+  }
+
+  #serialize(
     task: () => Promise<void>
-  ): Promise<ProjectSettingsReply> {
+  ): Promise<void> {
     const run = this.#writes.then(task);
     this.#writes = run.catch(() => undefined);
-    await run;
 
-    return this.read(account);
+    return run;
   }
 
   #kindPackage(

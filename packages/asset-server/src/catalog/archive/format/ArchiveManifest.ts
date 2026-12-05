@@ -78,7 +78,7 @@ export function parseArchiveManifest(
     return Err(error);
   }
 
-  const { root, assets, missing = [] } = result.val;
+  const { root, assets, missing = [], project } = result.val;
   const ids = new Set<string>();
   for (const entry of assets) {
     const checked = checkEntry(entry, ids);
@@ -101,7 +101,8 @@ export function parseArchiveManifest(
     version: ASSET_ARCHIVE_VERSION,
     root,
     assets,
-    missing
+    missing,
+    ...(project === undefined ? {} : { project })
   });
 }
 

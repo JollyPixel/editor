@@ -24,7 +24,8 @@ export const assetArchiveManifestSchema = z.object({
   version: z.int(),
   root: z.optional(assetReferenceSchema),
   assets: z.array(assetArchiveEntrySchema),
-  missing: z.optional(z.array(assetReferenceSchema))
+  missing: z.optional(z.array(assetReferenceSchema)),
+  project: z.optional(z.unknown())
 });
 
 export type AssetArchiveEntry = Readonly<
@@ -36,6 +37,7 @@ export interface AssetArchiveManifest {
   readonly root?: AssetReferenceData;
   readonly assets: readonly AssetArchiveEntry[];
   readonly missing: readonly AssetReferenceData[];
+  readonly project?: unknown;
 }
 
 export interface AssetArchiveAsset extends AssetArchiveEntry {
@@ -50,4 +52,5 @@ export interface AssetArchive {
   readonly root?: AssetReferenceData;
   readonly assets: readonly AssetArchiveAsset[];
   readonly missing: readonly AssetReferenceData[];
+  readonly project?: unknown;
 }

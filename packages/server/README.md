@@ -220,6 +220,13 @@ With `ProjectHosting.folder` and `ProjectHosting.list`, `/` redirects to the
 `/projects/` page, and `/api/projects/` lists, creates, imports, renames and
 deletes the hosted projects.
 
+The archive download holds every asset plus the settings that move with the
+project: the start scene, physics, the hidden asset kinds, the kind options
+and the lobby description. Roles, join mode, listing, snapshot delays and
+audit retention stay with the server. Importing an archive restores those
+settings, leaving out kinds and kind packages the server lacks, and refuses
+an archive whose settings are invalid with 400 `invalid-settings`.
+
 ### Trusted sign-in
 
 With `trustedSignInSecret` set, `POST /api/accounts/trusted` lets a trusted
