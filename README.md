@@ -110,7 +110,7 @@ Generic packages used by more than one sub-domain.
 - [three](./packages/three) - Three.js components shared by the editors
 - [color](./packages/color) - Color parsing, palettes, color spaces and conversions
 - [image](./packages/image) - PNG codecs and browser raster decoding
-- [math](./packages/math) - Vector, quaternion and matrix math on plain number tuples
+- [math](./packages/math) - Vector, quaternion and matrix math on plain number tuples, and easing curves
 - [utils](./packages/utils) - Small standalone helpers
 
 ## 🛠️ Tooling

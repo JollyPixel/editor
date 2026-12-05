@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { Easing } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
 import type {
   ButtonGroupDefaults
@@ -34,6 +37,7 @@ export type DispatchTag =
   | "jolly-button-group"
   | "jolly-checkbox"
   | "jolly-color"
+  | "jolly-easing"
   | "jolly-flags"
   | "jolly-layer-grid"
   | "jolly-number"
@@ -113,6 +117,9 @@ export function dispatchTag<TValue>(
   }
   if (typeof value === "string") {
     return kHexColor.test(value) ? "jolly-color" : "jolly-text";
+  }
+  if (Easing.parse(value) !== null) {
+    return "jolly-easing";
   }
   if (isInterval(value)) {
     return "jolly-range";

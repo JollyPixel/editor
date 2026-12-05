@@ -10,3 +10,25 @@ export type {
   Vec3,
   Vector3Like
 } from "./types.ts";
+export {
+  Easing,
+  EASING_BOUNDS,
+  EASING_DIRECTIONS,
+  EASING_TYPES,
+  type EasingBound,
+  type EasingBoundName
+} from "./easing/Easing.ts";
+export type {
+  BackEasingJSON,
+  CubicBezierEasingJSON,
+  CurveEasingJSON,
+  EasingCurveType,
+  EasingDirection,
+  EasingJSON,
+  EasingNumberParameterName,
+  EasingType,
+  ElasticEasingJSON,
+  LinearEasingJSON,
+  PowerEasingJSON,
+  StepsEasingJSON
+} from "./easing/types.ts";

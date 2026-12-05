@@ -30,6 +30,7 @@ import "@jolly-pixel/ui/elements/text";
 import {
   addProperty,
   convertProperty,
+  easingProperty,
   listText,
   parseList,
   removeProperty,
@@ -41,6 +42,7 @@ import {
 import {
   checkboxField,
   colorField,
+  easingField,
   numberField,
   textField,
   vectorField,
@@ -406,6 +408,8 @@ function renderValue(
       return checkboxField("", value === true, edit);
     case "Color":
       return colorField("", String(value), edit);
+    case "Easing":
+      return easingField("", easingProperty(value), edit);
     case "string":
       return textField("", String(value), edit, { placeholder: "value" });
     case "Vector2":

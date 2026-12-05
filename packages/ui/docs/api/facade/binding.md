@@ -68,13 +68,15 @@ The first matching rule picks the element:
 9. Other number: `jolly-number`.
 10. Six- or eight-digit hex string: `jolly-color`.
 11. Other string: `jolly-text`.
-12. Object with numeric `from` and `to`: `jolly-range`.
-13. Object with `x`, `y`, `z` and `w`: `jolly-vector4`, or `jolly-quaternion`
+12. Object that `Easing.parse` from `@jolly-pixel/math` accepts:
+    `jolly-easing`.
+13. Object with numeric `from` and `to`: `jolly-range`.
+14. Object with `x`, `y`, `z` and `w`: `jolly-vector4`, or `jolly-quaternion`
     with `view: "quaternion"`.
-14. Object with `x`, `y` and `z`: `jolly-vector3`.
-15. Object with `x` and `y`: `jolly-vector2`, or `jolly-point2d` with
+15. Object with `x`, `y` and `z`: `jolly-vector3`.
+16. Object with `x` and `y`: `jolly-vector2`, or `jolly-point2d` with
     `view: "point2d"`.
-16. Object with `x` and `z`, or `y` and `z`: `jolly-vector2` on that plane.
+17. Object with `x` and `z`, or `y` and `z`: `jolly-vector2` on that plane.
 
 - A `view` the value does not match is ignored. `view: "flags"` on a value
   that is not a number falls back to `jolly-select`, and drops option values

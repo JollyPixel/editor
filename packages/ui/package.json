@@ -76,6 +76,7 @@
   },
   "dependencies": {
     "@jolly-pixel/color": "workspace:*",
+    "@jolly-pixel/math": "workspace:*",
     "@jolly-pixel/resize-handle": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@lit-labs/virtualizer": "2.1.1"

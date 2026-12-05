@@ -105,6 +105,14 @@ export {
   type ColorPickerOption,
   type ColorPickerOptions
 } from "./color/index.ts";
+export type {
+  Easing,
+  EasingDefaults
+} from "./controls/Easing.ts";
+export type {
+  EasingEditor,
+  EasingEditorDefaults
+} from "./controls/EasingEditor.ts";
 export type * from "./controls/Control.ts";
 export type {
   Controls,

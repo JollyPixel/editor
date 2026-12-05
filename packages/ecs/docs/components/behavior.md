@@ -70,18 +70,34 @@ when the runtime lacks it.
 
 Exposes a field as a configurable property in the scene editor.
 Supported types: `string`, `number`, `boolean` (and their array
-variants), `Vector2`, `Vector3`, `Vector4`, `Color`. A vector field holds a
-plain object (`{ x, y }`, `{ x, y, z }`, `{ x, y, z, w }`) and a color field a
-`"#rrggbb"` string. Any object with those numeric keys, such as a three.js
-`Vector3`, is saved by its components.
+variants), `Vector2`, `Vector3`, `Vector4`, `Color`, `Easing`. A vector field
+holds a plain object (`{ x, y }`, `{ x, y, z }`, `{ x, y, z, w }`) and a color
+field a `"#rrggbb"` string. Any object with those numeric keys, such as a
+three.js `Vector3`, is saved by its components.
 
 ```ts
 @SceneProperty({ type: "number", label: "Speed", description: "Movement speed" })
 speed = 0.05;
 ```
 
+An `Easing` field holds an `Easing`, exported by this package from
+`@jolly-pixel/math`. A scene file stores its `toJSON()` object, such as
+`{ "type": "quad", "direction": "out" }`.
+
+```ts
+@SceneProperty({ type: "Easing", label: "Ease" })
+ease = Easing.create("cubic");
+
+@SceneProperty({ type: "number", label: "Height" })
+height = 2;
+
+heightAt(progress: number): number {
+  return this.height * this.ease.evaluate(progress);
+}
+```
+
 A field left `undefined` gets the type default: `""`, `0`, `false`, an empty
-array, a zero vector, or `"#000000"`.
+array, a zero vector, `"#000000"` or `Easing.linear`.
 
 The `Actor` type references another actor, stored by `persistentId` in a
 scene file. An id no live actor holds logs a warning and leaves `null`. The

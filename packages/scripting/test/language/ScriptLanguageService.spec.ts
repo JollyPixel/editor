@@ -44,6 +44,23 @@ describe("ScriptLanguageService", () => {
     assert.deepEqual(service.diagnostics(kScript), []);
   });
 
+  test("types an easing property a behavior evaluates", () => {
+    const text = kScript
+      .replace("import { Behavior, SceneProperty }", "import { Behavior, Easing, SceneProperty }")
+      .replace("speed = 1;", [
+        "speed = 1;",
+        "",
+        "  @SceneProperty({ type: \"Easing\" })",
+        "  ease = Easing.create(\"quad\");",
+        "",
+        "  height(): number {",
+        "    return this.ease.evaluate(0.5);",
+        "  }"
+      ].join("\n"));
+
+    assert.deepEqual(service.diagnostics(text), []);
+  });
+
   test("reports a type error at its offset", () => {
     const text = kScript.replace("speed = 1;", "speed = 1;\n  slow: number = \"no\";");
 

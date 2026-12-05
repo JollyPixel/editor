@@ -239,14 +239,8 @@ function readValue(
 
     return items.every((item) => item !== null) ? items : null;
   }
-  if (is.isNewExpression(expression)) {
-    const items = expression.getArguments().map((argument) => readScalar(morph, argument));
-    if (!items.every((item) => item !== null)) {
-      return null;
-    }
-    const [first] = items;
-
-    return items.length === 1 && typeof first === "string" ? first : items;
+  if (is.isNewExpression(expression) || is.isCallExpression(expression)) {
+    return readArguments(morph, expression.getArguments());
   }
   if (is.isParenthesizedExpression(expression)) {
     return readValue(morph, expression.getExpression());
@@ -256,6 +250,52 @@ function readValue(
   }
 
   return readScalar(morph, expression);
+}
+
+function readArguments(
+  morph: TsMorph,
+  args: Node[]
+): ScriptPropertyValue | null {
+  const [first, ...rest] = args;
+  if (first !== undefined && rest.length === 0 && morph.Node.isObjectLiteralExpression(first)) {
+    return readRecord(morph, first);
+  }
+
+  const items = args.map((argument) => readScalar(morph, argument));
+  if (!items.every((item) => item !== null)) {
+    return null;
+  }
+  const [single] = items;
+
+  return items.length === 1 && typeof single === "string" ? single : items;
+}
+
+function readRecord(
+  morph: TsMorph,
+  literal: ObjectLiteralExpression
+): Record<string, string | number | boolean> | null {
+  const record: Record<string, string | number | boolean> = {};
+  for (const property of literal.getProperties()) {
+    if (!morph.Node.isPropertyAssignment(property)) {
+      return null;
+    }
+    const name = property.getNameNode();
+    const value = readScalar(morph, property.getInitializerOrThrow());
+    if (value === null) {
+      return null;
+    }
+    if (morph.Node.isIdentifier(name)) {
+      record[name.getText()] = value;
+    }
+    else if (morph.Node.isStringLiteral(name)) {
+      record[name.getLiteralValue()] = value;
+    }
+    else {
+      return null;
+    }
+  }
+
+  return record;
 }
 
 function readScalar(
