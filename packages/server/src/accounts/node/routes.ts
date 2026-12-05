@@ -12,19 +12,18 @@ import type {
 } from "fastify";
 import {
   ACCOUNTS_ROUTES,
-  ADMIN_ROLE,
   AVATAR_MAX_BYTES,
   AVATAR_VERSION_PARAM,
   credentialsBodySchema,
+  joinBodySchema,
   registrationBodySchema,
   type Account,
   type AccountReply,
   type CredentialsBody,
-  type Member,
+  type JoinBody,
   type RegistrationBody
 } from "@jolly-pixel/accounts";
 import {
-  AccountChangeRefusedError,
   InvitationRequiredError,
   UsernameTakenError,
   type Accounts,
@@ -86,6 +85,10 @@ interface RegisterRoute {
 
 interface LoginRoute {
   Body: CredentialsBody;
+}
+
+interface JoinRoute {
+  Body: JoinBody | null | undefined;
 }
 
 interface TrustedSignInRoute {
@@ -167,19 +170,30 @@ export async function accountsRoutes(
         requester(request)
       );
       reply.header("set-cookie", cookie);
+      const { invitation } = request.body;
 
       return {
-        account: realm(request).admit(account.id)
+        account: invitation === undefined ?
+          realm(request).admit(account.id) :
+          realm(request).redeem(invitation, account.id)
       };
     }
   });
-  app.route({
+  app.route<JoinRoute>({
     method: join.method,
     url: join.path,
+    schema: {
+      body: joinBodySchema.nullish()
+    },
     handler: (request, reply) => {
-      const joined = realm(request).join(
-        sessionAccount(accounts, request).id
-      );
+      const accountId = sessionAccount(accounts, request).id;
+      const invitation = request.body?.invitation;
+      if (invitation !== undefined) {
+        return reply.code(201).send({
+          account: realm(request).redeem(invitation, accountId)
+        } satisfies AccountReply);
+      }
+      const joined = realm(request).join(accountId);
 
       return joined.status === "pending" ?
         reply.code(202).send() :
@@ -328,12 +342,7 @@ export async function projectTrustedSignInRoutes(
         if (body.create && projectRealm.joinMode === "invite") {
           throw new InvitationRequiredError();
         }
-      }
-      else {
-        assertInvitation(accounts, projectRealm, invitation);
-      }
-      const resolved = await resolveAccount(accounts, body);
-      if (invitation === undefined) {
+        const resolved = await resolveAccount(accounts, body);
         const joined = projectRealm.join(resolved.account.id);
 
         return sendTrustedSignIn(reply, request, accounts, joined.status === "pending" ?
@@ -347,11 +356,17 @@ export async function projectTrustedSignInRoutes(
             account: joined.account
           });
       }
+      projectRealm.invitation(invitation.token, invitation.emails);
+      const resolved = await resolveAccount(accounts, body);
 
       return sendTrustedSignIn(reply, request, accounts, {
         status: "active",
         created: resolved.created,
-        account: acceptInvitation(accounts, projectRealm, resolved.account, invitation)
+        account: projectRealm.redeem(
+          invitation.token,
+          resolved.account.id,
+          invitation.emails
+        )
       });
     }
   });
@@ -427,50 +442,6 @@ async function resolveAccount(
     account: existing,
     created: false
   };
-}
-
-function assertInvitation(
-  accounts: Accounts,
-  realm: AccountsRealm,
-  invitation: NonNullable<ProjectTrustedSignInRoute["Body"]["invitation"]>
-): void {
-  const inviter = accounts.named(invitation.invitedBy);
-  if (inviter === null || realm.member(inviter.id)?.role !== ADMIN_ROLE) {
-    throw new ApiError(
-      403,
-      "refused",
-      `"${invitation.invitedBy}" is not an admin of the project`
-    );
-  }
-  if (!realm.roles.has(invitation.role)) {
-    throw new ApiError(
-      403,
-      "refused",
-      `"${invitation.role}" is not a role of the project`
-    );
-  }
-}
-
-function acceptInvitation(
-  accounts: Accounts,
-  realm: AccountsRealm,
-  account: Account,
-  invitation: NonNullable<ProjectTrustedSignInRoute["Body"]["invitation"]>
-): Member {
-  const member = realm.member(account.id);
-  if (member !== null) {
-    return member;
-  }
-  const inviter = accounts.named(invitation.invitedBy);
-  try {
-    return realm.invite(inviter?.id ?? "", account.username, invitation.role);
-  }
-  catch (error) {
-    if (error instanceof AccountChangeRefusedError) {
-      throw new ApiError(403, "refused", error.message);
-    }
-    throw error;
-  }
 }
 
 function sendTrustedSignIn(

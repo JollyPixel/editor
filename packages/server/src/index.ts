@@ -18,6 +18,7 @@ export * from "./golem/chat.ts";
 export * from "./golem/chat.schema.ts";
 export * from "./http/AttachmentDisposition.ts";
 export * from "./http/api.ts";
+export * from "./invitations/api.ts";
 export * from "./preferences/PreferenceScopes.ts";
 export * from "./preferences/api.ts";
 export * from "./presence/openAssets.ts";

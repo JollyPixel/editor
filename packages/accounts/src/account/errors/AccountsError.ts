@@ -16,7 +16,9 @@ export const ACCOUNTS_ERROR_CODES = [
   "share-link-not-found",
   "share-link-refused",
   "agent-token-not-found",
-  "agent-token-refused"
+  "agent-token-refused",
+  "invitation-not-found",
+  "invitation-refused"
 ] as const;
 
 export type AccountsErrorCode = typeof ACCOUNTS_ERROR_CODES[number];

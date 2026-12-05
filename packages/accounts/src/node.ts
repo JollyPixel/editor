@@ -19,6 +19,11 @@ export type {
   AgentTokens,
   CreatedAgentToken
 } from "./agent/AgentTokens.ts";
+export type {
+  CreatedInvitation,
+  InvitationCreation,
+  Invitations
+} from "./invitation/Invitations.ts";
 export * from "./session/SessionCookie.ts";
 export * from "./session/origin.ts";
 export * from "./registration/errors/MasterPasswordRequiredError.ts";
