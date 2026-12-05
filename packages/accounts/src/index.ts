@@ -10,10 +10,12 @@ export {
 } from "./http/routes.ts";
 export {
   credentialsBodySchema,
+  joinBodySchema,
   registrationBodySchema,
   type AccountReply,
   type CredentialsBody,
   type FailureReply,
+  type JoinBody,
   type RegistrationBody
 } from "./http/routes.schema.ts";
 export * from "./account/Username.ts";
@@ -38,3 +40,6 @@ export * from "./share/errors/ShareLinkRefusedError.ts";
 export * from "./agent/AgentToken.ts";
 export * from "./agent/errors/AgentTokenNotFoundError.ts";
 export * from "./agent/errors/AgentTokenRefusedError.ts";
+export * from "./invitation/Invitation.ts";
+export * from "./invitation/errors/InvitationNotFoundError.ts";
+export * from "./invitation/errors/InvitationRefusedError.ts";

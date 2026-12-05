@@ -26,7 +26,9 @@ const kErrorStatuses: Record<AccountsErrorCode, number> = {
   "share-link-not-found": 404,
   "share-link-refused": 403,
   "agent-token-not-found": 404,
-  "agent-token-refused": 403
+  "agent-token-refused": 403,
+  "invitation-not-found": 404,
+  "invitation-refused": 403
 };
 
 export function accountsFailures(

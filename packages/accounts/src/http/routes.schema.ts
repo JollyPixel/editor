@@ -6,13 +6,20 @@ import { memberSchema } from "../account/Account.ts";
 import { ACCOUNTS_ERROR_CODES } from "../account/errors/AccountsError.ts";
 import { ACCOUNTS_REQUEST_ERROR_CODES } from "./routes.ts";
 
+const kInvitation = z.string().max(64).optional();
+
 export const credentialsBodySchema = z.object({
   username: z.string(),
-  password: z.string()
+  password: z.string(),
+  invitation: kInvitation
 });
 
 export const registrationBodySchema = credentialsBodySchema.extend({
   masterPassword: z.string().optional()
+});
+
+export const joinBodySchema = z.object({
+  invitation: kInvitation
 });
 
 export const accountReplySchema = z.object({
@@ -29,5 +36,6 @@ export const failureReplySchema = z.object({
 
 export type CredentialsBody = z.input<typeof credentialsBodySchema>;
 export type RegistrationBody = z.input<typeof registrationBodySchema>;
+export type JoinBody = z.input<typeof joinBodySchema>;
 export type AccountReply = z.input<typeof accountReplySchema>;
 export type FailureReply = z.input<typeof failureReplySchema>;

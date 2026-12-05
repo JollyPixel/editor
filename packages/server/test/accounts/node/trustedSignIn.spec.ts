@@ -14,6 +14,10 @@ import {
 // Import Internal Dependencies
 import type { ServedBackend } from "#src/testing.ts";
 import type { TrustedSignInReply } from "#src/accounts/api.ts";
+import {
+  INVITATIONS_URL_PATH,
+  createdInvitationReplySchema
+} from "#src/invitations/api.ts";
 import { serveBackend } from "../../helpers/serverBackend.ts";
 
 // CONSTANTS
@@ -22,6 +26,7 @@ const kOwner = "Alice";
 
 interface TrustedServer extends ServedBackend {
   signIn(body: unknown, headers?: Record<string, string>): Promise<Response>;
+  invite(role: string, email?: string): Promise<string>;
 }
 
 async function trustedServer(
@@ -33,8 +38,9 @@ async function trustedServer(
     trustedSignInSecret: kSecret,
     trustProxy: options.trustProxy
   });
+  const owner = server.browser();
   if (options.claimed ?? true) {
-    await server.browser().client.register(kOwner, "correct horse");
+    await owner.client.register(kOwner, "correct horse");
   }
 
   return Object.assign(server, {
@@ -49,7 +55,19 @@ async function trustedServer(
         },
         body: JSON.stringify(body)
       }
-    )
+    ),
+    invite: async(role: string, email?: string) => {
+      const response = await owner.fetch(new URL(INVITATIONS_URL_PATH, server.url), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ role, email })
+      });
+      assert.equal(response.status, 201);
+
+      return createdInvitationReplySchema.parse(await response.json()).token;
+    }
   });
 }
 
@@ -171,13 +189,14 @@ describe("trusted sign-in", () => {
     assert.equal((await server.signIn({ username: "Bob" })).status, 404);
   });
 
-  test("applies an admin's invitation with its role, even in an invite-only project", async() => {
+  test("applies an invitation's role in an invite-only project, once", async() => {
     await using server = await trustedServer("invite");
+    const token = await server.invite("spectator");
 
     const response = await server.signIn({
       username: "Bob",
       create: true,
-      invitation: { invitedBy: kOwner, role: "spectator" }
+      invitation: { token }
     });
     const reply = await response.json() as TrustedSignInReply;
 
@@ -187,6 +206,10 @@ describe("trusted sign-in", () => {
       ["active", "spectator"]
     );
     assert.equal((await me(server, response)).status, 200);
+    const spent = await server.signIn({ username: "Carol", create: true, invitation: { token } });
+    assert.equal(spent.status, 404);
+    assert.equal((await spent.json()).code, "invitation-not-found");
+    assert.equal((await server.signIn({ username: "Carol" })).status, 404);
   });
 
   test("approves a pending request with the invitation's role", async() => {
@@ -195,7 +218,7 @@ describe("trusted sign-in", () => {
 
     const response = await server.signIn({
       username: "Bob",
-      invitation: { invitedBy: kOwner, role: "member" }
+      invitation: { token: await server.invite("member") }
     });
     const reply = await response.json() as TrustedSignInReply;
 
@@ -206,38 +229,24 @@ describe("trusted sign-in", () => {
     );
   });
 
-  test("keeps the role of an account already a member", async() => {
-    await using server = await trustedServer("open");
-    await server.signIn({
-      username: "Bob",
-      create: true,
-      invitation: { invitedBy: kOwner, role: ADMIN_ROLE }
-    });
+  test("lets an email-bound invitation through only with its verified address", async() => {
+    await using server = await trustedServer("invite");
+    const token = await server.invite("member", "carol@example.org");
 
-    const response = await server.signIn({
-      username: "Bob",
-      invitation: { invitedBy: kOwner, role: "spectator" }
-    });
-    const reply = await response.json() as TrustedSignInReply;
+    for (const emails of [undefined, ["dave@example.org"]]) {
+      const refused = await server.signIn({ username: "Carol", create: true, invitation: { token, emails } });
 
-    assert.equal("role" in reply.account && reply.account.role, ADMIN_ROLE);
-  });
-
-  test("refuses an invitation from a non-admin or with an undeclared role, creating nothing", async() => {
-    await using server = await trustedServer("open");
-    await server.signIn({ username: "Bob", create: true });
-
-    for (const invitation of [
-      { invitedBy: "Bob", role: "member" },
-      { invitedBy: "Nobody", role: "member" },
-      { invitedBy: kOwner, role: "wizard" }
-    ]) {
-      const response = await server.signIn({ username: "Carol", create: true, invitation });
-
-      assert.equal(response.status, 403);
-      assert.equal((await response.json()).code, "refused");
+      assert.equal(refused.status, 403);
+      assert.equal((await refused.json()).code, "invitation-refused");
     }
     assert.equal((await server.signIn({ username: "Carol" })).status, 404);
+
+    const response = await server.signIn({
+      username: "Carol",
+      create: true,
+      invitation: { token, emails: ["Carol@Example.org"] }
+    });
+    assert.equal(response.status, 201);
   });
 
   test("never signs the owner in", async() => {

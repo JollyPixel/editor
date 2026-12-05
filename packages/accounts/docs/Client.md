@@ -14,6 +14,7 @@ const accounts = new AccountsClient({
 
 - `url`: absolute URL of the routes, with a trailing slash.
 - `fetch`: defaults to `globalThis.fetch`. Outside a browser, pass one that keeps cookies.
+- `invitation`: the token of an [invitation](./Accounts.md#invitation) link, read from the `invitation` query parameter (`INVITATION_PARAM`). `register`, `login` and `join` send it, so the account becomes a member with the invitation's role. A spent, revoked or expired link rejects with `invitation-not-found`, and one bound to an email with `invitation-refused`.
 
 Failed requests throw `AccountsRequestError`, with the HTTP `status` and the server's `code`, an `AccountsFailureCode`: an `AccountsErrorCode` or an `AccountsRequestErrorCode` (`ACCOUNTS_ERROR_CODES` and `ACCOUNTS_REQUEST_ERROR_CODES` list them). A code the client does not know reads as `"unknown"`.
 
@@ -21,7 +22,7 @@ Failed requests throw `AccountsRequestError`, with the HTTP `status` and the ser
 
 Creates an account in the project the server serves, signs it in and resolves to a `RegistrationResult`: `{ status: "active", account }` with the `Member`, or `{ status: "pending" }` when the project stored an access request instead. A pending account stays signed in on the server, not in the project. Throws `InvalidPasswordError` without sending anything when the password is shorter than `MIN_PASSWORD_LENGTH` (8), and `InvalidUsernameError` for an invalid username.
 
-`options` is a `RegisterOptions`. `options.masterPassword` is sent as typed. A server with a master password refuses its first registration without it with `master-password-required`, and a wrong one with `invalid-master-password`; later registrations ignore it. The project's [`JoinMode`](./Accounts.md#joinmode) decides the rest: a pending result, `access-requests-full` when too many requests already wait, or `invitation-required`.
+`options` is a `RegisterOptions`. `options.invitation` replaces the client's `invitation` for this call. `options.masterPassword` is sent as typed. A server with a master password refuses its first registration without it with `master-password-required`, and a wrong one with `invalid-master-password`; later registrations ignore it. The project's [`JoinMode`](./Accounts.md#joinmode) decides the rest: a pending result, `access-requests-full` when too many requests already wait, or `invitation-required`.
 
 ### `login(username, password)`
 
