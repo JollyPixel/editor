@@ -67,8 +67,8 @@ export default withMermaid(defineConfig({
       { icon: "github", link: "https://github.com/JollyPixel/editor" }
     ],
     footer: {
-      message: `<a href="${kBase}legal/cgu.pdf">Terms of use</a> · ` +
-        `<a href="${kBase}legal/rgpd.html">Privacy policy</a>`
+      message: `<a href="${kBase}legal/cgu.html" target="_self">Terms of use</a> · ` +
+        `<a href="${kBase}legal/rgpd.html" target="_self">Privacy policy</a>`
     }
   },
   ignoreDeadLinks: [
