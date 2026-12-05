@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
 import {
   PresenceOnlyExtension,
   Server
@@ -11,9 +10,6 @@ import {
   prebundleWorkspace
 } from "@jolly-pixel/e2e";
 
-// CONSTANTS
-const kE2EMode = "e2e";
-
 const network = new Server();
 network.useRoomResolver((roomName) => {
   return {
@@ -21,36 +17,25 @@ network.useRoomResolver((roomName) => {
   };
 });
 
-export default defineConfig(({ mode }) => {
-  const e2e = mode === kE2EMode;
-
-  return {
-    root: "examples",
-    server: {
-      port: PORTS.ui,
-      strictPort: true
-    },
-    preview: {
-      port: PORTS.ui,
-      strictPort: true
-    },
-    build: {
-      rolldownOptions: {
-        output: {
-          inlineDynamicImports: true
-        }
+export default defineConfig({
+  root: "examples",
+  server: {
+    port: PORTS.ui,
+    strictPort: true
+  },
+  preview: {
+    port: PORTS.ui,
+    strictPort: true
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        inlineDynamicImports: true
       }
-    },
-    plugins: [
-      prebundleWorkspace(),
-      createWebSocketNetworkPlugin({ server: network }),
-      e2e ?
-        null :
-        checker({
-          typescript: {
-            tsconfigPath: "examples/tsconfig.json"
-          }
-        })
-    ]
-  };
+    }
+  },
+  plugins: [
+    prebundleWorkspace(),
+    createWebSocketNetworkPlugin({ server: network })
+  ]
 });

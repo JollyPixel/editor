@@ -2,9 +2,5 @@
   "extends": [
     "../tsconfig.json",
     "../../../tsconfig/test.json"
-  ],
-  "include": [
-    ".",
-    "../src"
   ]
 }

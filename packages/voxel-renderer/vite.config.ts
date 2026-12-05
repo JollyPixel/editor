@@ -4,8 +4,6 @@ import { globSync } from "node:fs";
 
 // Import Third-party Dependencies
 import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
-import glsl from "vite-plugin-glsl";
 
 // CONSTANTS
 const kExamplesRoot = fileURLToPath(
@@ -53,11 +51,5 @@ export default defineConfig({
   },
   worker: {
     format: "es"
-  },
-  plugins: [
-    checker({
-      typescript: true
-    }),
-    glsl()
-  ]
+  }
 });

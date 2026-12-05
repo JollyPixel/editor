@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 
 // Import Third-party Dependencies
 import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
 
 // CONSTANTS
 const kExamplesRoot = fileURLToPath(new URL("./examples", import.meta.url));
@@ -27,10 +26,5 @@ export default defineConfig({
         interpolation: examplePage("interpolation.html")
       }
     }
-  },
-  plugins: [
-    checker({
-      typescript: true
-    })
-  ]
+  }
 });
