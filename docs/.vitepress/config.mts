@@ -68,7 +68,7 @@ export default withMermaid(defineConfig({
     ],
     footer: {
       message: `<a href="${kBase}legal/cgu.pdf">Terms of use</a> · ` +
-        `<a href="${kBase}legal/rgpd.pdf">Privacy policy</a>`
+        `<a href="${kBase}legal/rgpd.html">Privacy policy</a>`
     }
   },
   ignoreDeadLinks: [
