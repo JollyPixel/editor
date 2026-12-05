@@ -5,6 +5,8 @@ import * as z from "zod/mini";
 import {
   actorSpecSchema,
   componentSpecSchema,
+  instanceSpecSchema,
+  templateSpecSchema,
   transformPatchSchema
 } from "./ActorSpec.ts";
 
@@ -45,6 +47,21 @@ export const addComponentsInputSchema = z.object({
   components: z.array(componentSpecSchema)
 });
 
+export const addTemplatesInputSchema = z.object({
+  templates: z.array(templateSpecSchema)
+});
+
+export const placeInstancesInputSchema = z.object({
+  template: z.string().check(z.describe("A template name or id in this scene. " +
+    "With scene, the id of a template that scene shares.")),
+  scene: z.optional(z.string().check(z.describe("The scene asset, by id or " +
+    "catalog path, that shares the template. Default: this scene."))),
+  parentId: z.optional(z.nullable(kActorRef).check(
+    z.describe("The actor name or id to place under. Default: the scene root.")
+  )),
+  instances: z.array(instanceSpecSchema)
+});
+
 export const useEnvironmentInputSchema = z.object({
   environment: z.nullable(z.string()).check(z.describe(
     "An environment asset id or catalog path; null for the default environment."
@@ -62,3 +79,7 @@ export type RemoveActorsInput = z.output<typeof removeActorsInputSchema>;
 export type AddComponentsInput = z.output<typeof addComponentsInputSchema>;
 
 export type UseEnvironmentInput = z.output<typeof useEnvironmentInputSchema>;
+
+export type AddTemplatesInput = z.output<typeof addTemplatesInputSchema>;
+
+export type PlaceInstancesInput = z.output<typeof placeInstancesInputSchema>;

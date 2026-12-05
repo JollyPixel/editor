@@ -1,14 +1,14 @@
-// Import Node.js Dependencies
-import { randomUUID } from "node:crypto";
-
 // Import Third-party Dependencies
+import { randomId } from "@jolly-pixel/asset.common";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import type {
-  SceneActorJSON,
-  SceneComponentJSON,
-  SceneTransformJSON
+import {
+  SceneTransform,
+  type SceneActorJSON,
+  type SceneComponentJSON,
+  type ScenePlainActorJSON,
+  type SceneTemplateReferenceJSON
 } from "../network/client.ts";
 import {
   assetReferenceSchema,
@@ -49,9 +49,34 @@ export const actorSpecSchema = z.object({
   }
 });
 
+export const templateSpecSchema = z.object({
+  name: z.string(),
+  exported: z.optional(z.boolean().check(
+    z.describe("Other scenes can place instances of it. Default false.")
+  )),
+  components: z.optional(z.array(componentSpecSchema).check(
+    z.describe("Every instance gets these components.")
+  )),
+  children: z.optional(z.array(actorSpecSchema).check(
+    z.describe("Every instance gets these actors as its children.")
+  ))
+});
+
+export const instanceSpecSchema = z.object({
+  name: z.optional(z.string().check(z.describe("Default: the template's name."))),
+  visible: z.optional(z.boolean().check(z.describe("Default true."))),
+  transform: z.optional(transformPatchSchema.check(
+    z.describe("y is up. Missing fields: position and rotation 0, scale 1.")
+  ))
+});
+
 export type ComponentSpec = z.output<typeof componentSpecSchema>;
 
 export type ActorSpec = z.output<typeof actorSpecSchema>;
+
+export type TemplateSpec = z.output<typeof templateSpecSchema>;
+
+export type InstanceSpec = z.output<typeof instanceSpecSchema>;
 
 export interface AddedActor {
   id: string;
@@ -62,18 +87,14 @@ export function actorList(
   spec: ActorSpec,
   parentId: string | null,
   refs: SceneRefs
-): SceneActorJSON[] {
-  const id = randomUUID();
-  const actor: SceneActorJSON = {
+): ScenePlainActorJSON[] {
+  const id = randomId();
+  const actor: ScenePlainActorJSON = {
     id,
     name: spec.name,
     parentId,
     visible: spec.visible ?? true,
-    transform: {
-      position: spec.transform?.position ?? vector(0),
-      rotation: spec.transform?.rotation ?? vector(0),
-      scale: spec.transform?.scale ?? vector(1)
-    },
+    transform: SceneTransform.create(spec.transform),
     components: (spec.components ?? []).map(
       (component) => componentJSON(component, refs)
     )
@@ -87,12 +108,56 @@ export function actorList(
   ];
 }
 
+export function templateList(
+  spec: TemplateSpec,
+  refs: SceneRefs
+): SceneActorJSON[] {
+  const [root, ...content] = actorList({
+    name: spec.name,
+    components: spec.components,
+    children: spec.children
+  }, null, refs);
+
+  return [
+    {
+      kind: "template",
+      id: root.id,
+      name: root.name,
+      parentId: null,
+      visible: true,
+      transform: root.transform,
+      components: root.components,
+      ...spec.exported === true ? { exported: true } : {}
+    },
+    ...content
+  ];
+}
+
+export function instanceActor(
+  spec: InstanceSpec,
+  template: SceneTemplateReferenceJSON,
+  name: string,
+  parentId: string | null,
+  refs: SceneRefs
+): ScenePlainActorJSON {
+  const [actor] = actorList({
+    name: spec.name ?? name,
+    visible: spec.visible,
+    transform: spec.transform
+  }, parentId, refs);
+
+  return {
+    ...actor,
+    template: structuredClone(template)
+  };
+}
+
 export function componentJSON(
   spec: ComponentSpec,
   refs: SceneRefs
 ): SceneComponentJSON {
   return {
-    id: randomUUID(),
+    id: randomId(),
     type: spec.type,
     data: spec.data ?? {},
     assets: Object.fromEntries(
@@ -100,15 +165,5 @@ export function componentJSON(
         ([slot, ref]) => [slot, refs.asset(ref)]
       )
     )
-  };
-}
-
-function vector(
-  value: number
-): SceneTransformJSON["position"] {
-  return {
-    x: value,
-    y: value,
-    z: value
   };
 }

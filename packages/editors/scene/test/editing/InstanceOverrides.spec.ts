@@ -98,7 +98,7 @@ describe("InstanceOverrides", () => {
   test("applies overrides to the prefab, nested ones as overrides there, and undo restores them here", () => {
     const { level, house, room, doorId, roomId, lampId, instanceId, history, overrides } = overriddenHouse();
 
-    overrides.applyToPrefab(instanceId);
+    overrides.applyToSource(instanceId);
 
     assert.strictEqual(house.tree.actor(doorId)?.name, "Front door");
     assert.deepEqual(house.tree.component("knob")?.data, { label: "steel" });
@@ -119,7 +119,7 @@ describe("InstanceOverrides", () => {
     access.withhold("instances");
 
     overrides.revertActor(instanceId);
-    overrides.applyToPrefab(instanceId);
+    overrides.applyToSource(instanceId);
 
     assert.deepEqual(level.tree.actor(instanceId)?.overrides, before);
     assert.strictEqual(house.tree.actor(doorId)?.name, "Door");
@@ -133,8 +133,8 @@ describe("InstanceOverrides", () => {
     houseAccess.withhold("components");
 
     assert.strictEqual(changes, 1);
-    assert.strictEqual(overrides.canApplyToPrefab(instanceId), false);
-    overrides.applyToPrefab(instanceId);
+    assert.strictEqual(overrides.canApplyToSource(instanceId), false);
+    overrides.applyToSource(instanceId);
 
     assert.strictEqual(house.tree.actor(doorId)?.name, "Door");
     assert.deepEqual(level.tree.actor(instanceId)?.overrides, before);

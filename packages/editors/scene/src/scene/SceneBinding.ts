@@ -11,12 +11,14 @@ import {
 import {
   ComponentChange,
   ownedCopy,
+  SceneGameExport,
   type SceneActorJSON,
   type SceneActorView,
   type SceneAnchorJSON,
   type SceneChange,
   type SceneComponentView,
   type SceneDocument,
+  type SceneTemplateGameJSON,
   type SceneEnvironmentJSON,
   type SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
@@ -26,6 +28,7 @@ import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { PrefabScenes } from "./PrefabScenes.ts";
+import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
 
 export interface SceneEnvironmentTarget {
   apply(environment: SceneEnvironmentJSON): void;
@@ -38,6 +41,7 @@ export interface SceneBindingOptions {
   assets: Systems.ComponentAssetResolver;
   environment: SceneEnvironmentTarget;
   prefabs: Pick<PrefabScenes, "find" | "subscribe" | "retain">;
+  isolation: Pick<TemplateIsolation, "templateId" | "subscribe">;
   sceneId: string;
 }
 
@@ -58,20 +62,29 @@ export class SceneBinding
   implements Systems.SceneAnchorsReader {
   #world: Systems.World;
   #document: SceneDocument;
+  #game: SceneGameExport;
   #instance: Systems.SceneInstance;
   #environment: SceneEnvironmentTarget;
   #prefabs: Pick<PrefabScenes, "retain">;
+  #isolation: Pick<TemplateIsolation, "templateId">;
+  #templateFiles = new Map<string, SceneTemplateGameJSON | null>();
   #pickTargets = new Map<THREE.Object3D, string>();
-  #unsubscribePrefabs: () => void;
+  #unsubscribe: (() => void)[];
 
   #onChange = (
     change: SceneChange
   ): void => {
+    this.#templateFiles.clear();
     this.#applyChange(change);
+    this.#refreshTemplates(change.image.footprint.templateIds(this.#document.tree));
     this.#world.invalidate();
   };
 
   #onReset = (): void => {
+    this.rebuild();
+  };
+
+  #onIsolationChange = (): void => {
     this.rebuild();
   };
 
@@ -90,14 +103,19 @@ export class SceneBinding
     super();
     this.#world = options.world;
     this.#document = options.document;
+    this.#game = new SceneGameExport(options.document.tree);
     this.#environment = options.environment;
     this.#prefabs = options.prefabs;
+    this.#isolation = options.isolation;
     this.#instance = new Systems.SceneInstance({
       world: options.world,
       mode: "edit",
       components: options.components,
       assets: options.assets,
       prefabs: options.prefabs,
+      templates: {
+        find: (templateId) => this.#templateFile(templateId)
+      },
       sceneId: options.sceneId
     });
     this.#instance.on("componentBuilt", (built) => {
@@ -114,10 +132,10 @@ export class SceneBinding
     this.#rebuild();
     this.#document.on("change", this.#onChange);
     this.#document.on("reset", this.#onReset);
-    this.#unsubscribePrefabs = options.prefabs.subscribe(
-      "change",
-      this.#onPrefabChange
-    );
+    this.#unsubscribe = [
+      options.prefabs.subscribe("change", this.#onPrefabChange),
+      options.isolation.subscribe("change", this.#onIsolationChange)
+    ];
   }
 
   actor(
@@ -159,6 +177,18 @@ export class SceneBinding
     id: string
   ): SceneActorView | null {
     return this.#instance.expandedActor(id);
+  }
+
+  instanceComponents(
+    instanceId: string
+  ): IterableIterator<SceneComponentView> {
+    return this.#instance.instanceComponents(instanceId);
+  }
+
+  instanceActors(
+    instanceId: string
+  ): IterableIterator<SceneActorView> {
+    return this.#instance.instanceActors(instanceId);
   }
 
   actorEntry(
@@ -254,6 +284,7 @@ export class SceneBinding
   }
 
   rebuild(): void {
+    this.#templateFiles.clear();
     this.#rebuild();
     this.#world.invalidate();
   }
@@ -261,7 +292,9 @@ export class SceneBinding
   dispose(): void {
     this.#document.off("change", this.#onChange);
     this.#document.off("reset", this.#onReset);
-    this.#unsubscribePrefabs();
+    for (const unsubscribe of this.#unsubscribe) {
+      unsubscribe();
+    }
     this.#clear();
   }
 
@@ -299,7 +332,7 @@ export class SceneBinding
         this.#buildActors(command.nodes.map((node) => node.id));
         break;
       case "node-removed":
-        for (const node of change.image.before.nodes) {
+        for (const node of change.image.footprint.nodes) {
           this.#instance.remove(node.id);
         }
         this.#forgetPickTargets();
@@ -349,6 +382,32 @@ export class SceneBinding
     }
   }
 
+  #templateFile(
+    templateId: string
+  ): SceneTemplateGameJSON | null {
+    let file = this.#templateFiles.get(templateId);
+    if (file === undefined) {
+      file = this.#game.template(templateId) ?? null;
+      this.#templateFiles.set(templateId, file);
+    }
+
+    return file;
+  }
+
+  #refreshTemplates(
+    templateIds: ReadonlySet<string>
+  ): void {
+    if (templateIds.size === 0) {
+      return;
+    }
+
+    for (const templateId of templateIds) {
+      this.#instance.refreshTemplate(templateId);
+    }
+    this.#forgetPickTargets();
+    this.#actorsChanged();
+  }
+
   #actorsChanged(): void {
     this.#prefabs.retain(this.#instance.prefabSceneIds());
     this.emit("actorsChange");
@@ -370,7 +429,7 @@ export class SceneBinding
   ): void {
     const files: SceneActorJSON[] = [];
     for (const id of ids) {
-      const file = this.#document.tree.gameActor(id);
+      const file = this.#projected(id);
       if (file !== undefined) {
         files.push({
           ...file,
@@ -381,6 +440,18 @@ export class SceneBinding
 
     this.#instance.add(files);
     this.#actorsChanged();
+  }
+
+  #projected(
+    id: string
+  ): SceneActorJSON | undefined {
+    const { tree } = this.#document;
+    const templateId = this.#isolation.templateId;
+    if (templateId === null) {
+      return this.#game.actor(id);
+    }
+
+    return tree.findTemplateId(id) === templateId ? this.#game.templateActor(id) : undefined;
   }
 
   #forgetPickTargets(): void {

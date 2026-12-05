@@ -158,7 +158,7 @@ describe("SceneBinding prefab instances", () => {
     const { scenes, released } = createPrefabScenes({ house: new SceneDocument() });
 
     assert.strictEqual(scenes.find("gone"), null);
-    assert.deepEqual(scenes.find("house"), { actors: [] });
+    assert.deepEqual(scenes.find("house"), { actors: [], templates: [] });
 
     scenes.dispose();
     assert.deepEqual(released, ["house"]);

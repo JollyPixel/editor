@@ -6,7 +6,7 @@ An agent reaches the same edits through the MCP server: `asset_open` answers the
 
 ## Intents
 
-Each intent runs the method of the same name with its input and answers what the method returns: `addActors`, `transformActors`, `moveActors`, `removeActors`, `addComponents` and `useEnvironment`.
+Each intent runs the method of the same name with its input and answers what the method returns: `addActors`, `addTemplates`, `placeInstances`, `transformActors`, `moveActors`, `removeActors`, `addComponents` and `useEnvironment`.
 
 ## `SceneAsset`
 
@@ -61,6 +61,47 @@ type AssetRef = string | { id: string; kind: string; } | null;
 - `parentId` names the actor or folder the specs go under, by name or id; `null`, the default, is the scene root.
 - Each top-level spec becomes one `node-added` command, sent through `apply` in batches of `MAX_BATCH_COMMANDS`.
 - Throws `TypeError` and sends nothing when `parentId` is a prefab instance, which cannot hold children.
+
+### `addTemplates({ templates }): Promise<AddedActor[]>`
+
+Adds actor templates and returns `{ id, name }` for each new node, each template before its children. A template holds the components and children its instances share; the game never shows it.
+
+```ts
+interface TemplateSpec {
+  name: string;
+  exported?: boolean; // other scenes can place instances of it; default false
+  components?: ComponentSpec[];
+  children?: ActorSpec[];
+}
+```
+
+Each template becomes one `node-added` command.
+
+### `placeInstances({ template, scene?, parentId?, instances }): Promise<AddedActor[]>`
+
+Adds one instance of `template` per entry of `instances` and returns `{ id, name }` for each. An instance follows every later change to its template.
+
+```ts
+const crates = await scene.placeInstances({
+  template: "Crate",
+  instances: [
+    { transform: { position: { x: 2, y: 0, z: 0 } } },
+    { name: "Big crate", transform: { scale: { x: 2, y: 2, z: 2 } } }
+  ]
+});
+```
+
+```ts
+interface InstanceSpec {
+  name?: string; // default: the template's name, or its id with scene
+  visible?: boolean; // default true
+  transform?: Partial<SceneTransformJSON>;
+}
+```
+
+- Without `scene`, `template` names a template of this scene by name or id, and a name no template has throws `UnknownEntryError`.
+- With `scene`, an asset id or catalog path, `template` is the id of a template that scene shares. A non-scene asset throws `KindMismatchError` and an unknown one `UnknownAssetError`.
+- `parentId` works as for `addActors`.
 
 ### `transformActors({ changes }): Promise<void>`
 

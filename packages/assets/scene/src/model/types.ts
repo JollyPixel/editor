@@ -17,6 +17,8 @@ import type {
   sceneNodeSchema,
   sceneOverridesSchema,
   sceneSnapshotSchema,
+  sceneTemplateReferenceSchema,
+  sceneTemplateSchema,
   sceneTransformPatchSchema,
   sceneTransformSchema,
   vector3Schema
@@ -47,9 +49,12 @@ export type SceneTransformField = keyof SceneTransformJSON;
 export type SceneActorTransformJSON = Infer<typeof sceneActorTransformSchema>;
 export type AssetReferenceJSON = Infer<typeof assetReferenceSchema>;
 export type SceneAnchorJSON = Infer<typeof sceneAnchorSchema>;
+export type SceneTemplateReferenceJSON = Infer<typeof sceneTemplateReferenceSchema>;
 export type SceneComponentJSON = Infer<typeof sceneComponentSchema>;
 export type SceneConnectionJSON = Infer<typeof sceneConnectionSchema>;
-export type SceneActorJSON = Infer<typeof sceneActorSchema>;
+export type SceneTemplateJSON = Infer<typeof sceneTemplateSchema>;
+export type ScenePlainActorJSON = Infer<typeof sceneActorSchema>;
+export type SceneActorJSON = ScenePlainActorJSON | SceneTemplateJSON;
 export type SceneFolderJSON = Infer<typeof sceneFolderSchema>;
 export type SceneNodeJSON = Infer<typeof sceneNodeSchema>;
 export type SceneActorPlacement = Pick<SceneActorJSON, "parentId" | "anchor">;
@@ -58,8 +63,17 @@ export type SceneComponentOverrideJSON = Infer<typeof sceneComponentOverrideSche
 export type SceneOverridesJSON = Infer<typeof sceneOverridesSchema>;
 export type SceneEnvironmentJSON = Infer<typeof sceneEnvironmentSchema>;
 
+export interface SceneTemplateGameJSON {
+  id: string;
+  name: string;
+  components: SceneComponentJSON[];
+  actors: SceneActorJSON[];
+}
+
 export type SceneTransformView = DeepReadonly<SceneTransformJSON>;
 export type SceneActorView = DeepReadonly<SceneActorJSON>;
+export type ScenePlainActorView = DeepReadonly<ScenePlainActorJSON>;
+export type SceneTemplateView = DeepReadonly<SceneTemplateJSON>;
 export type SceneFolderView = DeepReadonly<SceneFolderJSON>;
 export type SceneNodeView = DeepReadonly<SceneNodeJSON>;
 export type SceneComponentView = DeepReadonly<SceneComponentJSON>;

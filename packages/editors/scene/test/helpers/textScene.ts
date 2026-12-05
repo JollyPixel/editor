@@ -19,6 +19,7 @@ import {
 import { SceneComponents } from "../../src/components/SceneComponents.ts";
 import { EditAssets } from "../../src/scene/EditAssets.ts";
 import { SceneBinding } from "../../src/scene/SceneBinding.ts";
+import { TemplateIsolation } from "../../src/state/TemplateIsolation.ts";
 import { createEditWorld } from "./editWorld.ts";
 import { createPrefabScenes } from "./prefabScenes.ts";
 
@@ -134,6 +135,7 @@ export function createTextScene(
       apply: () => undefined
     },
     prefabs: createPrefabScenes().scenes,
+    isolation: new TemplateIsolation(document),
     sceneId: "level"
   });
   assets.subscribe("loaded", () => binding.rebuild());

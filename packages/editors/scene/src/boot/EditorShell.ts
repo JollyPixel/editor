@@ -18,6 +18,7 @@ import { SCENE_REFUSAL_WORDING } from "../features/history/sceneHistory.ts";
 // CONSTANTS
 const kAttachedTags = [
   "jolly-scene-hierarchy",
+  "jolly-scene-templates",
   "jolly-scene-inspector",
   "jolly-scene-signals",
   "jolly-scene-environment",

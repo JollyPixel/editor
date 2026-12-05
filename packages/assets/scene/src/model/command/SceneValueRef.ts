@@ -83,6 +83,12 @@ export class SceneValueRef {
     );
   }
 
+  static templateExported(
+    id: string
+  ): SceneValueRef {
+    return new SceneValueRef(`exported:${id}`, (tree) => tree.template(id)?.exported);
+  }
+
   static environment(): SceneValueRef {
     return new SceneValueRef("environment", (tree) => tree.environment);
   }

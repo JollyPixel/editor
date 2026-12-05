@@ -11,7 +11,8 @@ import { keyed } from "lit/directives/keyed.js";
 import type {
   AssetReferenceJSON,
   SceneActorView,
-  SceneComponentView
+  SceneComponentView,
+  SceneTemplateReferenceJSON
 } from "@jolly-pixel/asset.scene/client";
 import {
   SubscriptionController,
@@ -59,6 +60,7 @@ export class InspectorPanel extends LitElement {
       editing.selection.subscribe("change", repaint),
       editing.draft.subscribe("change", repaint),
       editing.live.subscribe("actorsChange", repaint),
+      editing.libraries.subscribe("change", repaint),
       editing.assetSlots.subscribe(repaint)
     ];
   });
@@ -116,11 +118,56 @@ export class InspectorPanel extends LitElement {
       return keyed(entry.id, this.#renderComponent(editing, actor.id, entry));
     }
 
+    if (editing.document.tree.template(actor.id) !== undefined) {
+      return this.#renderTemplateRoot(editing, actor);
+    }
+
     const role = editing.overrides.role(actor.id);
 
     return html`
       ${this.#renderActor(editing, actor, role)}
       ${this.#renderTransform(editing, actor)}
+    `;
+  }
+
+  #renderTemplateRoot(
+    editing: SceneEditing,
+    template: SceneActorView
+  ): TemplateResult {
+    const { access, actions, templates } = editing;
+    const readOnly = !access.can("hierarchy", template.id);
+
+    return html`
+      <jolly-folder
+        key="template"
+        label=${template.name}
+        storage-key="scene-inspector:template"
+        flush
+      >
+        <jolly-text
+          label="Name"
+          .value=${template.name}
+          ?readonly=${readOnly}
+          @jolly-change=${(event: ChangeEvent<string>) => actions.rename(
+            template.id,
+            event.detail.value
+          )}
+        ></jolly-text>
+        <jolly-checkbox
+          label="Shared"
+          title="Other scenes can place instances of this template"
+          .value=${template.exported === true}
+          ?readonly=${readOnly}
+          @jolly-change=${(event: ChangeEvent<boolean>) => templates.changeExported(
+            template.id,
+            event.detail.value
+          )}
+        ></jolly-checkbox>
+      </jolly-folder>
+      <jolly-message>
+        Every instance takes this template's components and children.
+        Each instance has its own name and transform.
+      </jolly-message>
     `;
   }
 
@@ -140,10 +187,10 @@ export class InspectorPanel extends LitElement {
           slot="actions"
           icon="asset-export"
           icon-only
-          label="Apply overrides to prefab"
-          title="Apply overrides to prefab"
-          ?disabled=${!overrides.canApplyToPrefab(id)}
-          @click=${() => overrides.applyToPrefab(id)}
+          label=${overrides.applyLabel(id)}
+          title=${overrides.applyLabel(id)}
+          ?disabled=${!overrides.canApplyToSource(id)}
+          @click=${() => overrides.applyToSource(id)}
         ></jolly-button>
       ` : nothing}
       <jolly-button
@@ -193,6 +240,7 @@ export class InspectorPanel extends LitElement {
           )}
         ></jolly-checkbox>
         ${actor.prefab === undefined ? nothing : this.#renderPrefab(editing, actor.prefab)}
+        ${actor.template === undefined ? nothing : this.#renderTemplate(editing, actor.template)}
       </jolly-folder>
     `;
   }
@@ -210,6 +258,26 @@ export class InspectorPanel extends LitElement {
         .value=${prefab.id}
         .text=${assetSlots.name(prefab)}
         @jolly-open=${() => assetSlots.open?.(prefab)}
+      ></jolly-reference>
+    `;
+  }
+
+  #renderTemplate(
+    editing: SceneEditing,
+    reference: SceneTemplateReferenceJSON
+  ): TemplateResult {
+    const { assetSlots, libraries, templates } = editing;
+    const found = libraries.find(reference);
+    const { scene } = reference;
+    const source = scene === undefined ? "" : ` (${assetSlots.name(scene)})`;
+
+    return html`
+      <jolly-reference
+        label="Template"
+        readonly
+        .value=${reference.id}
+        .text=${found === null ? "Missing template" : `${found.name}${source}`}
+        @jolly-open=${() => templates.open(reference)}
       ></jolly-reference>
     `;
   }

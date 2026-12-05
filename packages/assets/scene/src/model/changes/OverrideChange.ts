@@ -2,24 +2,29 @@
 import {
   ActorEdit,
   ComponentEdit,
-  entryIn
+  type ActorOverriddenCommand,
+  type ComponentOverriddenCommand,
+  type OverrideCommand,
+  type OverrideEdit,
+  type OverrideGroup,
+  type OverrideGroupEdits
 } from "./OverrideEdits.ts";
 import { ownedCopy } from "../ownedCopy.ts";
 import type {
-  SceneActorJSON,
   SceneActorOverrideJSON,
-  SceneCommand,
   SceneComponentOverrideJSON,
   SceneOverridesJSON,
-  SceneOverridesView,
-  SceneTransformJSON
+  SceneOverridesView
 } from "../types.ts";
 
-export type ActorOverriddenCommand = Extract<SceneCommand, { action: "actor-overridden"; }>;
-export type ComponentOverriddenCommand = Extract<SceneCommand, { action: "component-overridden"; }>;
-export type OverrideCommand = ActorOverriddenCommand | ComponentOverriddenCommand;
-export type OverrideGroup = keyof SceneOverridesJSON;
-export type ActorOverrideFields = Pick<SceneActorJSON, "name" | "visible"> & SceneTransformJSON;
+export type {
+  ActorOverriddenCommand,
+  ActorOverrideFields,
+  ComponentOverriddenCommand,
+  OverrideCommand,
+  OverrideEdit,
+  OverrideGroup
+} from "./OverrideEdits.ts";
 
 export interface OverrideField {
   group: OverrideGroup;
@@ -36,14 +41,18 @@ export interface OverriddenInstance {
   overrides?: SceneOverridesView;
 }
 
-export interface OverrideEdit {
-  readonly group: OverrideGroup;
-  readonly contradicts: boolean;
-  fields(): string[];
-  applyTo(overrides: SceneOverridesJSON, path: string): SceneOverridesJSON;
-  revert(overrides: SceneOverridesJSON, path: string): OverrideEdit;
-  toCommand(id: string, path: string): OverrideCommand;
+interface ClearingEdit {
+  group: OverrideGroup;
+  path: string;
+  edit: OverrideEdit;
 }
+
+// CONSTANTS
+const kGroups: Readonly<Record<OverrideGroup, OverrideGroupEdits>> = {
+  actors: ActorEdit,
+  components: ComponentEdit
+};
+const kGroupOrder: readonly OverrideGroup[] = ["actors", "components"];
 
 export class OverrideChange {
   static actor(
@@ -67,9 +76,9 @@ export class OverrideChange {
   static clearAll(
     instance: OverriddenInstance
   ): OverrideChange[] {
-    return overrideEntries(instance.overrides).flatMap(
-      ({ group, path }) => OverrideChange.clear(instance, group, path) ?? []
-    );
+    return clearingEdits(instance.overrides)
+      .filter(({ edit }) => edit.fields().length > 0)
+      .map(({ path, edit }) => new OverrideChange(instance.id, path, edit));
   }
 
   static clear(
@@ -77,9 +86,7 @@ export class OverrideChange {
     group: OverrideGroup,
     path: string
   ): OverrideChange | null {
-    const edit = group === "actors" ?
-      ActorEdit.clearing(entryIn(instance.overrides?.actors, path)) :
-      ComponentEdit.clearing(entryIn(instance.overrides?.components, path));
+    const edit = kGroups[group].clearing(instance.overrides, path);
 
     return edit.fields().length === 0
       ? null
@@ -168,26 +175,15 @@ export function overrideFieldValue(
   path: string,
   field: string
 ): unknown {
-  return group === "actors" ?
-    ActorEdit.value(entryIn(overrides?.actors, path), field) :
-    ComponentEdit.value(entryIn(overrides?.components, path), field);
+  return kGroups[group].value(overrides, path, field);
 }
 
 export function overrideFields(
   overrides: SceneOverridesView | undefined
 ): OverrideField[] {
-  const edits = [
-    ...Object.entries(overrides?.actors ?? {}).map(
-      ([path, entry]) => [path, ActorEdit.clearing(entry)] as const
-    ),
-    ...Object.entries(overrides?.components ?? {}).map(
-      ([path, entry]) => [path, ComponentEdit.clearing(entry)] as const
-    )
-  ];
-
-  return edits.flatMap(([path, edit]) => edit.fields().map((field) => {
+  return clearingEdits(overrides).flatMap(({ group, path, edit }) => edit.fields().map((field) => {
     return {
-      group: edit.group,
+      group,
       path,
       field
     };
@@ -215,6 +211,18 @@ export function overrideEntries(
       };
     })
   ];
+}
+
+function clearingEdits(
+  overrides: SceneOverridesView | undefined
+): ClearingEdit[] {
+  return kGroupOrder.flatMap((group) => kGroups[group].paths(overrides).map((path) => {
+    return {
+      group,
+      path,
+      edit: kGroups[group].clearing(overrides, path)
+    };
+  }));
 }
 
 function ownedOverrides(

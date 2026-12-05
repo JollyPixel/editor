@@ -118,8 +118,8 @@ function createStage(
       components: {
         actorOrigin: () => "center"
       },
-      access: {
-        can: () => true
+      writes: {
+        canTransform: () => true
       }
     }),
     aimAt(

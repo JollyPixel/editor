@@ -16,7 +16,7 @@ export function sceneHistoryKeys(
 ): HistoryKeys<SceneCommand, SceneImage> {
   return {
     written: ({ image }) => [...new Set(
-      image.before.writtenRefs(tree).map((ref) => ref.key)
+      image.footprint.writtenRefs(tree).map((ref) => ref.key)
     )],
     guard: (commands) => new KeyedGuard(commands.flatMap(
       (command) => SceneFootprint.capture(tree, command).guardRefs().map(

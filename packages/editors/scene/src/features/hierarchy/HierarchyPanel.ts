@@ -3,16 +3,21 @@ import {
   LitElement,
   css,
   html,
+  nothing,
   type TemplateResult
 } from "lit";
 import {
   ContextMenuController,
   menuPointBelow,
   type ContextMenu,
+  type JollyChangeDetail,
+  type Search,
   type Tree
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/context-menu";
+import "@jolly-pixel/ui/elements/icon";
+import "@jolly-pixel/ui/elements/search";
 import "@jolly-pixel/ui/elements/tree";
 
 // Import Internal Dependencies
@@ -23,10 +28,19 @@ import { HierarchyController } from "./HierarchyController.ts";
 export class HierarchyPanel extends LitElement {
   #tree = new HierarchyController(this, {
     beginRename: (id) => {
-      void this.#afterTreeRender((tree) => tree.beginRename(id));
+      void this.#showRows([id], (tree) => tree.beginRename(id));
     },
     reveal: (id) => {
-      void this.#afterTreeRender((tree) => tree.reveal(id));
+      void this.#showRows([id], (tree) => tree.reveal(id));
+    },
+    show: (ids) => {
+      void this.#showRows(ids);
+    },
+    showPane: () => {
+      const pane = this.closest("jolly-pane");
+      if (pane !== null) {
+        this.closest("jolly-dock-layout")?.showPane(pane.layoutKey);
+      }
     }
   });
 
@@ -34,6 +48,8 @@ export class HierarchyPanel extends LitElement {
     () => this.#contextMenu(),
     (id) => this.#tree.openMenu(id)
   );
+
+  #filter = "";
 
   static override styles = css`
     :host {
@@ -53,6 +69,27 @@ export class HierarchyPanel extends LitElement {
       margin-inline-start: auto;
     }
 
+    jolly-search {
+      margin: 0 var(--jolly-space-1, 4px) var(--jolly-space-1, 4px);
+    }
+
+    .isolation {
+      display: flex;
+      align-items: center;
+      gap: var(--jolly-space-1, 4px);
+      padding: var(--jolly-space-1, 4px) var(--jolly-space-2, 8px);
+      background: var(--jolly-surface-raised);
+      border-block-end: 1px solid var(--jolly-border);
+    }
+
+    .isolation .name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     jolly-tree {
       --jolly-tree-icon-size: 16px;
       --jolly-icon-ink-strength: 100%;
@@ -68,6 +105,32 @@ export class HierarchyPanel extends LitElement {
   ): void {
     this.#tree.attach(editing);
   }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener("keydown", this.#onKeyDown);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.removeEventListener("keydown", this.#onKeyDown);
+  }
+
+  readonly #onKeyDown = (
+    event: KeyboardEvent
+  ): void => {
+    if (!event.defaultPrevented && isFindChord(event)) {
+      event.preventDefault();
+      void this.#searchElement()?.open();
+    }
+  };
+
+  readonly #onSearchInput = (
+    event: CustomEvent<JollyChangeDetail<string>>
+  ): void => {
+    this.#filter = event.detail.value;
+    this.requestUpdate();
+  };
 
   readonly #openAddMenu = (
     event: MouseEvent
@@ -89,6 +152,7 @@ export class HierarchyPanel extends LitElement {
     } = this.#tree;
 
     return html`
+      ${this.#renderIsolation()}
       <div class="actions">
         <jolly-button
           icon="plus"
@@ -122,6 +186,11 @@ export class HierarchyPanel extends LitElement {
           @click=${this.#openTreeMenu}
         ></jolly-button>
       </div>
+      <jolly-search
+        label="Search hierarchy"
+        placeholder="Search actors"
+        @jolly-input=${this.#onSearchInput}
+      ></jolly-search>
       <jolly-tree
         multiple
         ?reorderable=${reorderable}
@@ -130,6 +199,7 @@ export class HierarchyPanel extends LitElement {
         toggle-style="box"
         reserve-toggle="tree"
         renamable
+        .filter=${this.#filter}
         .nodes=${this.#tree.nodes}
         .selected=${this.#tree.selected}
         .expanded=${this.#tree.expanded}
@@ -148,19 +218,46 @@ export class HierarchyPanel extends LitElement {
     `;
   }
 
+  #renderIsolation(): TemplateResult | typeof nothing {
+    const name = this.#tree.isolatedTemplate;
+    if (name === null) {
+      return nothing;
+    }
+
+    return html`
+      <div class="isolation" role="status">
+        <jolly-icon name="actor-template"></jolly-icon>
+        <span class="name" title=${name}>Editing template ${name}</span>
+        <jolly-button @click=${this.#tree.leaveTemplate}>Done</jolly-button>
+      </div>
+    `;
+  }
+
   #treeElement(): Tree | null {
     return this.renderRoot.querySelector("jolly-tree");
   }
 
-  async #afterTreeRender(
-    action: (tree: Tree) => void
+  #searchElement(): Search | null {
+    return this.renderRoot.querySelector("jolly-search");
+  }
+
+  async #showRows(
+    ids: Iterable<string>,
+    action: (tree: Tree) => void = () => undefined
   ): Promise<void> {
     await this.updateComplete;
     const tree = this.#treeElement();
-    if (tree !== null) {
-      await tree.updateComplete;
-      action(tree);
+    if (tree === null) {
+      return;
     }
+
+    await tree.updateComplete;
+    if (filtersOutAny(tree, ids)) {
+      this.#searchElement()?.clear();
+      await this.updateComplete;
+      await tree.updateComplete;
+    }
+    action(tree);
   }
 
   #contextMenu(): ContextMenu {
@@ -171,6 +268,28 @@ export class HierarchyPanel extends LitElement {
 
     return menu;
   }
+}
+
+function isFindChord(
+  event: KeyboardEvent
+): boolean {
+  return (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "f";
+}
+
+function filtersOutAny(
+  tree: Tree,
+  ids: Iterable<string>
+): boolean {
+  for (const id of ids) {
+    if (tree.filtersOut(id)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 customElements.define("jolly-scene-hierarchy", HierarchyPanel);

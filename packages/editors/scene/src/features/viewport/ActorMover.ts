@@ -12,7 +12,7 @@ import type {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import type { SceneAccess } from "../../access/SceneAccess.ts";
+import type { ActorWrites } from "../../editing/ActorWrites.ts";
 import type { SceneBinding } from "../../scene/SceneBinding.ts";
 import { roundedVector } from "../../scene/sceneTransform.ts";
 import type { DraftChannel } from "../../state/DraftTrack.ts";
@@ -46,7 +46,7 @@ export interface ActorMoverOptions extends ActorSnapSource {
     "actor" | "actorEntry" | "findActorId" | "worldBounds"
   >;
   selection: Pick<SelectionStore, "primary" | "blur">;
-  access: Pick<SceneAccess, "can">;
+  writes: Pick<ActorWrites, "canTransform">;
 }
 
 interface MoveSession {
@@ -191,7 +191,7 @@ export class ActorMover {
   #movable(
     id: string
   ): boolean {
-    return this.#options.access.can("transforms", id);
+    return this.#options.writes.canTransform(id);
   }
 }
 

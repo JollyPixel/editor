@@ -9,7 +9,7 @@ import type {
 } from "../types.ts";
 
 export interface SceneImage {
-  readonly before: SceneFootprint;
+  readonly footprint: SceneFootprint;
   readonly order: readonly string[];
 }
 
@@ -18,7 +18,7 @@ export function captureSceneImage(
   command: SceneCommand
 ): SceneImage {
   return {
-    before: SceneFootprint.capture(tree, command),
+    footprint: SceneFootprint.capture(tree, command),
     order: [...tree.nodeIds()]
   };
 }
@@ -31,12 +31,12 @@ export function restoreSceneImages(
     Array.from(tree.nodes(), (node) => [node.id, node])
   );
   let environment = tree.environment;
-  for (const { before } of [...images].reverse()) {
-    for (const node of before.nodes) {
+  for (const { footprint } of [...images].reverse()) {
+    for (const node of footprint.nodes) {
       entries.set(node.id, node);
     }
-    if (before.environment !== undefined) {
-      environment = before.environment;
+    if (footprint.environment !== undefined) {
+      environment = footprint.environment;
     }
   }
   const order = images.at(0)?.order ?? [...entries.keys()];

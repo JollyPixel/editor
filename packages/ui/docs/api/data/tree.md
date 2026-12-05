@@ -110,6 +110,11 @@ Sets `filter` from a [`SearchQuery`](../search.md#searchquery) and returns the
 number of matching rows right away. It makes the tree
 [`Searchable`](../search.md#searchable).
 
+### `filtersOut(id: string): boolean`
+
+Returns `true` when [`filter`](#filtering-rows) hides the row, as of the last
+render. Returns `false` with no filter, or for an id not in `nodes`.
+
 ## Selection and keyboard
 
 - Arrow keys move between visible rows and select them. Enter activates.

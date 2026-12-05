@@ -15,35 +15,51 @@ interface KeptList<TData> {
   hit: boolean;
 }
 
+interface FilterOutcome {
+  matches: Map<string, Readonly<SearchMatch>>;
+  hidden: Set<string>;
+}
+
 export class TreeFilter<TData = unknown> {
   readonly query: SearchQuery;
   readonly nodes: readonly TreeNode<TData>[];
   readonly matches: ReadonlyMap<string, Readonly<SearchMatch>>;
+  readonly #hidden: ReadonlySet<string>;
 
   constructor(
     nodes: readonly TreeNode<TData>[],
     query: SearchQuery
   ) {
-    const matches = new Map<string, Readonly<SearchMatch>>();
+    const outcome: FilterOutcome = {
+      matches: new Map(),
+      hidden: new Set()
+    };
     this.query = query;
-    this.matches = matches;
+    this.matches = outcome.matches;
+    this.#hidden = outcome.hidden;
     this.nodes = query.isEmpty ?
       nodes :
-      keepMatching(nodes, query, matches, false).nodes;
+      keepMatching(nodes, query, outcome, false).nodes;
     Object.freeze(this);
+  }
+
+  hides(
+    id: string
+  ): boolean {
+    return this.#hidden.has(id);
   }
 }
 
 function keepMatching<TData>(
   list: readonly TreeNode<TData>[],
   query: SearchQuery,
-  matches: Map<string, Readonly<SearchMatch>>,
+  outcome: FilterOutcome,
   keepAll: boolean
 ): KeptList<TData> {
   const nodes: TreeNode<TData>[] = [];
   let hit = false;
   for (const node of list) {
-    const kept = keepNode(node, query, matches, keepAll);
+    const kept = keepNode(node, query, outcome, keepAll);
     if (kept !== null) {
       nodes.push(kept.node);
       hit ||= kept.hit;
@@ -59,18 +75,18 @@ function keepMatching<TData>(
 function keepNode<TData>(
   node: TreeNode<TData>,
   query: SearchQuery,
-  matches: Map<string, Readonly<SearchMatch>>,
+  outcome: FilterOutcome,
   keepAll: boolean
 ): KeptNode<TData> | null {
   const match = query.rangeIn(node.label);
   if (match !== null) {
-    matches.set(node.id, Object.freeze(match));
+    outcome.matches.set(node.id, Object.freeze(match));
   }
 
   const children = keepMatching(
     node.children ?? [],
     query,
-    matches,
+    outcome,
     keepAll || match !== null
   );
   if (children.hit) {
@@ -84,10 +100,14 @@ function keepNode<TData>(
     };
   }
 
-  return match !== null || keepAll ?
-    {
-      node,
-      hit: match !== null
-    } :
-    null;
+  if (match === null && !keepAll) {
+    outcome.hidden.add(node.id);
+
+    return null;
+  }
+
+  return {
+    node,
+    hit: match !== null
+  };
 }

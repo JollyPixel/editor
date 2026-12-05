@@ -115,3 +115,13 @@ describe("HierarchyController add menus", () => {
     );
   });
 });
+
+describe("HierarchyController selection", () => {
+  test("asks the view to show the rows selected elsewhere, such as in the viewport", () => {
+    const { mapId, selection, shown } = createHierarchy();
+
+    selection.select([mapId]);
+
+    assert.deepEqual(shown, [[mapId]]);
+  });
+});

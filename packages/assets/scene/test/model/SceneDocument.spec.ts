@@ -14,7 +14,8 @@ import {
 import {
   actor,
   component,
-  snapshot
+  snapshot,
+  template
 } from "../helpers/scene.ts";
 
 // CONSTANTS
@@ -82,4 +83,22 @@ describe("SceneDocument writes", () => {
       assert.deepEqual(commands, expected);
     });
   }
+});
+
+describe("SceneDocument.writeActor", () => {
+  test("writes nothing when one of the fields cannot be written", () => {
+    const document = new SceneDocument();
+    document.load(snapshot([template("T")]));
+    const commands: SceneCommand[] = [];
+    document.on("change", ({ command }) => commands.push(command));
+
+    const written = document.writeActor("T", {
+      name: "Tree",
+      transform: { position: { x: 1, y: 0, z: 0 } }
+    });
+
+    assert.equal(written, false);
+    assert.deepEqual(commands, []);
+    assert.equal(document.tree.node("T")?.name, "T");
+  });
 });

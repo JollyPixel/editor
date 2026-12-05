@@ -1,7 +1,9 @@
 // Import Third-party Dependencies
 import {
+  isSceneInstance,
   OverrideChange,
   overrideEntries,
+  type SceneActorView,
   type SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 import { Systems } from "@jolly-pixel/ecs";
@@ -26,7 +28,12 @@ export interface InstanceOverridesOptions {
   access: Pick<SceneAccess, "can">;
 }
 
-type PrefabApply = () => (OverrideChange | null)[];
+type OverrideChanges = () => readonly (OverrideChange | null)[];
+
+interface SourceDocument {
+  document: SceneDocument;
+  access: Pick<SceneAccess, "can">;
+}
 
 export class InstanceOverrides {
   #document: SceneDocument;
@@ -45,10 +52,16 @@ export class InstanceOverrides {
     this.#access = options.access;
   }
 
-  canApplyToPrefab(
+  canApplyToSource(
     instanceId: string
   ): boolean {
-    return this.#prefabApply(instanceId) !== null;
+    return this.#sourceApply(instanceId) !== null;
+  }
+
+  applyLabel(
+    instanceId: string
+  ): string {
+    return `Apply overrides to ${this.#sourceKind(instanceId)}`;
   }
 
   subscribe(
@@ -64,7 +77,9 @@ export class InstanceOverrides {
       return "inner";
     }
 
-    return this.#document.tree.actor(id)?.prefab === undefined ? "own" : "instance";
+    const actor = this.#document.tree.actor(id);
+
+    return actor !== undefined && isSceneInstance(actor) ? "instance" : "own";
   }
 
   exists(
@@ -88,41 +103,45 @@ export class InstanceOverrides {
   revertActor(
     id: string
   ): void {
-    this.#commit("Revert overrides", this.#actorClears(id));
+    this.#commit("Revert overrides", () => this.#actorClears(id));
   }
 
   revertComponent(
     id: string
   ): void {
-    this.#commit("Revert overrides", [this.#componentClear(id)]);
+    this.#commit("Revert overrides", () => [this.#componentClear(id)]);
   }
 
-  applyToPrefab(
+  applyToSource(
     instanceId: string
   ): void {
-    const apply = this.#prefabApply(instanceId);
+    const apply = this.#sourceApply(instanceId);
     if (apply !== null) {
-      this.#commit("Apply to prefab", apply());
+      this.#commit(`Apply to ${this.#sourceKind(instanceId)}`, apply);
     }
   }
 
-  #prefabApply(
+  #sourceKind(
     instanceId: string
-  ): PrefabApply | null {
+  ): "prefab" | "template" {
+    return this.#document.tree.actor(instanceId)?.template === undefined ? "prefab" : "template";
+  }
+
+  #sourceApply(
+    instanceId: string
+  ): OverrideChanges | null {
     const instance = this.#document.tree.actor(instanceId);
-    const prefab = instance?.prefab === undefined ?
-      null :
-      this.#prefabs.prefab(instance.prefab.id);
+    const source = instance === undefined ? null : this.#sourceDocument(instance);
     if (
       !this.#access.can("instances") ||
       instance === undefined ||
-      prefab === null
+      source === null
     ) {
       return null;
     }
 
-    const { tree } = prefab.document;
-    const writes = new ActorWrites(prefab.document, prefab.access);
+    const { tree } = source.document;
+    const writes = new ActorWrites(source.document, source.access);
     const overrides = overrideEntries(instance.overrides);
     if (!overrides.every((override) => !tree.reaches(override.group, override.path) ||
       writes.canApply(override))) {
@@ -134,6 +153,24 @@ export class InstanceOverrides {
         OverrideChange.clear(instance, override.group, override.path) :
         null
     ));
+  }
+
+  #sourceDocument(
+    instance: SceneActorView
+  ): SourceDocument | null {
+    if (instance.prefab !== undefined) {
+      return this.#prefabs.prefab(instance.prefab.id);
+    }
+
+    const scene = instance.template?.scene;
+    if (scene === undefined) {
+      return instance.template === undefined ? null : {
+        document: this.#document,
+        access: this.#access
+      };
+    }
+
+    return this.#prefabs.prefab(scene.id);
   }
 
   #actorClears(
@@ -169,16 +206,17 @@ export class InstanceOverrides {
 
   #commit(
     label: string,
-    changes: readonly (OverrideChange | null)[]
+    changes: OverrideChanges
   ): void {
-    const committed = changes.filter((change) => change !== null);
-    if (!this.#access.can("instances") || committed.length === 0) {
+    if (!this.#access.can("instances")) {
       return;
     }
 
     this.#history.record(SCENE_HISTORY_SCOPE, label, () => {
-      for (const change of committed) {
-        this.#document.override(change);
+      for (const change of changes()) {
+        if (change !== null) {
+          this.#document.override(change);
+        }
       }
     });
   }

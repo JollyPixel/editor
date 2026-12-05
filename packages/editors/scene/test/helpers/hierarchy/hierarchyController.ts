@@ -23,6 +23,7 @@ import { createSceneHistory } from "../../../src/features/history/sceneHistory.t
 import type { AnchorPicksEvents } from "../../../src/state/AnchorPicks.ts";
 import { PresenceStore } from "../../../src/state/PresenceStore.ts";
 import { SelectionStore } from "../../../src/state/SelectionStore.ts";
+import { createTemplateEditing } from "../editing/templateEditing.ts";
 import { createPrefabScenes } from "../prefabScenes.ts";
 import {
   ANCHORED_COMPONENTS,
@@ -47,6 +48,9 @@ type HierarchyEditing = Pick<
   | "overrides"
   | "actions"
   | "assetSlots"
+  | "isolation"
+  | "libraries"
+  | "templates"
 >;
 
 export function createHierarchy(
@@ -58,7 +62,8 @@ export function createHierarchy(
     name: "Map",
     components: [{ id: "map", type: "Anchored", data: {}, assets: { map: MAP_ASSET } }]
   })!;
-  const { binding } = createProbeBinding(document);
+  const prefabs = createPrefabScenes().scenes;
+  const { binding, isolation } = createProbeBinding(document, prefabs);
   const anchorPicks = new Emitter<AnchorPicksEvents>();
   const history = createSceneHistory(document);
   const selection = new SelectionStore(document, binding);
@@ -97,7 +102,7 @@ export function createHierarchy(
       document,
       history,
       live: binding,
-      prefabs: createPrefabScenes().scenes,
+      prefabs,
       access
     }),
     actions: new SceneActions({
@@ -110,7 +115,17 @@ export function createHierarchy(
       content: binding,
       access
     }),
-    assetSlots
+    assetSlots,
+    ...createTemplateEditing({
+      document,
+      history,
+      selection,
+      isolation,
+      prefabs,
+      live: binding,
+      assetSlots,
+      access
+    })
   };
   const controllers: ReactiveController[] = [];
   const host: ReactiveControllerHost = {
@@ -121,9 +136,15 @@ export function createHierarchy(
   };
   const revealed: string[] = [];
   const renamed: string[] = [];
+  const shown: string[][] = [];
+  const pane = { shows: 0 };
   const hierarchy = new HierarchyController(host, {
     beginRename: (id) => renamed.push(id),
-    reveal: (id) => revealed.push(id)
+    reveal: (id) => revealed.push(id),
+    show: (ids) => shown.push([...ids]),
+    showPane: () => {
+      pane.shows++;
+    }
   });
   hierarchy.attach(editing as SceneEditing);
   for (const controller of controllers) {
@@ -132,6 +153,7 @@ export function createHierarchy(
 
   return {
     document,
+    editing: editing as SceneEditing,
     access,
     mapId,
     selection,
@@ -139,6 +161,8 @@ export function createHierarchy(
     hierarchy,
     revealed,
     renamed,
+    shown,
+    pane,
     renameAsset
   };
 }

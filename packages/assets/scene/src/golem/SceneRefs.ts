@@ -9,15 +9,23 @@ import {
 // Import Internal Dependencies
 import {
   SCENE_ENVIRONMENT_KIND,
+  SCENE_KIND,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
   type SceneNodeView,
+  TemplateReference,
+  type SceneTemplateReferenceJSON,
   type SceneTreeReader
 } from "../network/client.ts";
 
 export type AssetReference = NonNullable<SceneComponentJSON["assets"][string]>;
 
 export type AssetRef = string | AssetReference | null;
+
+export interface TemplateRef {
+  reference: SceneTemplateReferenceJSON;
+  name: string;
+}
 
 export class SceneRefs {
   #tree: SceneTreeReader;
@@ -41,6 +49,35 @@ export class SceneRefs {
     nameOrId: string
   ): string {
     return resolveEntry("actor or folder", nameOrId, this.#tree.nodes(), (node) => this.#where(node)).id;
+  }
+
+  template(
+    nameOrId: string,
+    sceneRef?: string
+  ): TemplateRef {
+    if (sceneRef === undefined) {
+      const template = resolveEntry(
+        "template",
+        nameOrId,
+        this.#tree.templates(),
+        (node) => this.#where(node)
+      );
+
+      return {
+        reference: { id: template.id },
+        name: template.name
+      };
+    }
+
+    const { id, kind } = this.#record(sceneRef);
+    if (kind !== SCENE_KIND) {
+      throw new KindMismatchError(id, kind, [SCENE_KIND]);
+    }
+
+    return {
+      reference: new TemplateReference(nameOrId, id).toJSON(),
+      name: nameOrId
+    };
   }
 
   #where(

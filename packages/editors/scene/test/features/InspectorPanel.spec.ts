@@ -21,6 +21,7 @@ import type { SceneEditing } from "../../src/editing/SceneEditing.ts";
 import { createSceneHistory } from "../../src/features/history/sceneHistory.ts";
 import { SceneDraft } from "../../src/state/SceneDraft.ts";
 import { SelectionStore } from "../../src/state/SelectionStore.ts";
+import { createTemplateEditing } from "../helpers/editing/templateEditing.ts";
 import { createPrefabScenes } from "../helpers/prefabScenes.ts";
 import { createProbeBinding } from "../helpers/probeComponents.ts";
 import { sceneAccess } from "../helpers/sceneAccess.ts";
@@ -38,12 +39,13 @@ async function inspectOverriddenInstance() {
   })!;
   const houseAccess = sceneAccess();
   const { scenes } = createPrefabScenes({ house }, { house: houseAccess });
-  const { binding } = createProbeBinding(level, scenes);
+  const { binding, isolation } = createProbeBinding(level, scenes);
   const access = sceneAccess();
   const writes = new ActorWrites(level, access);
   writes.rename(`${instanceId}/${doorId}`, "Front door");
   const selection = new SelectionStore(level, binding);
   selection.select([instanceId]);
+  const history = createSceneHistory(level);
   const editing = {
     document: level,
     live: binding,
@@ -51,7 +53,7 @@ async function inspectOverriddenInstance() {
     access,
     overrides: new InstanceOverrides({
       document: level,
-      history: createSceneHistory(level),
+      history,
       live: binding,
       prefabs: scenes,
       access
@@ -64,7 +66,16 @@ async function inspectOverriddenInstance() {
     assetSlots: {
       name: () => "House",
       subscribe: () => () => undefined
-    }
+    },
+    ...createTemplateEditing({
+      document: level,
+      history,
+      selection,
+      isolation,
+      prefabs: scenes,
+      live: binding,
+      access
+    })
   };
   const inspector = document.createElement("jolly-scene-inspector");
   document.body.append(inspector);

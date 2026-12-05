@@ -6,10 +6,12 @@ export * from "./changes/OverrideChange.ts";
 export * from "./ownedCopy.ts";
 export * from "./SceneDocument.ts";
 export * from "./SceneTransform.ts";
+export * from "./TemplateReference.ts";
 export * from "./tree/SceneTree.ts";
 export * from "./tree/sceneNodes.ts";
-export { COMPONENT_DATA_MAX_LENGTH } from "./tree/nodeListProblems.ts";
-export {
-  sceneCommandTarget,
-  type SceneCommandTarget
-} from "./command/sceneCommands.ts";
+export { SceneIdRemap } from "./tree/subtreeCopy.ts";
+export { COMPONENT_DATA_MAX_LENGTH } from "./sceneLimits.ts";
+export { sceneCommandTarget } from "./command/sceneCommands.ts";
+export { SceneCommandTarget } from "./command/SceneCommandTarget.ts";
+export { SceneGameExport } from "./tree/SceneGameExport.ts";
+export { sceneAssetReferences } from "./tree/sceneReferences.ts";

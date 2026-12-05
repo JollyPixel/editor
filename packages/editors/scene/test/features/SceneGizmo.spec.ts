@@ -45,8 +45,10 @@ describe("SceneGizmo", () => {
         actorOrigin: () => "center"
       },
       access: {
-        can: () => true,
         subscribe: () => () => undefined
+      },
+      writes: {
+        canTransform: () => true
       }
     });
     const helper = scene.children.find((child) => child !== crate)!;

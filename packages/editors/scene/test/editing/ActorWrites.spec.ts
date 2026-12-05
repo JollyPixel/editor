@@ -68,6 +68,7 @@ function createScene() {
   document.on("change", ({ command }) => actions.push(command.action));
 
   return {
+    document,
     access,
     actions,
     writes: new ActorWrites(document, access),
@@ -106,5 +107,16 @@ describe("ActorWrites", () => {
       }
     }), false);
     assert.deepEqual(actions, []);
+  });
+
+  test("transforms an actor and an actor of an instance, never a template", () => {
+    const { access, writes, ids, document } = createScene();
+    access.grant("transforms", "instances");
+    const templateId = document.addTemplate({ name: "Pine" })!;
+
+    assert.strictEqual(writes.canTransform(ids.actorId), true);
+    assert.strictEqual(writes.canTransform(ids.innerId), true);
+    assert.strictEqual(writes.canTransform(templateId), false);
+    assert.strictEqual(writes.transform(templateId, { position: { x: 1, y: 0, z: 0 } }), false);
   });
 });

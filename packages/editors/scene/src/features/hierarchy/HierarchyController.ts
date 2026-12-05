@@ -30,20 +30,30 @@ import {
   ACTOR_ADD_ENTRIES,
   ADD_ENTRIES,
   TREE_ENTRIES,
-  addEntries,
   componentEntries,
+  placeEntries,
   rowEntries,
-  type ActorAddAction,
   type AddAction,
   type AnchorAction,
+  type PlaceAction,
   type RowAction
 } from "./HierarchyMenus.ts";
+import {
+  isPlaceTemplateAction,
+  placedTemplate
+} from "./placeTemplateEntries.ts";
 import { HierarchyRows } from "./HierarchyRows.ts";
+import {
+  runTemplateMenuAction,
+  type TemplateMenuAction
+} from "../templates/templateMenuItems.ts";
 import { TreeExpansion } from "./TreeExpansion.ts";
 
 export interface HierarchyView {
   beginRename(id: string): void;
   reveal(id: string): void;
+  show(ids: Iterable<string>): void;
+  showPane(): void;
 }
 
 export class HierarchyController {
@@ -77,7 +87,9 @@ export class HierarchyController {
         naming: editing.assetSlots,
         loadable: editing.assetSlots,
         live: editing.live,
-        access: editing.access
+        access: editing.access,
+        templates: editing.libraries,
+        scope: editing.isolation.templateId
       });
     }
     this.#host.requestUpdate();
@@ -94,10 +106,22 @@ export class HierarchyController {
   };
 
   #onSelection = (): void => {
-    for (const id of this.selected) {
+    const { selected } = this;
+    for (const id of selected) {
       this.#expansion.reveal(this.#rows.ancestorIds(id));
     }
     this.#host.requestUpdate();
+    this.#view.show(selected);
+  };
+
+  #onIsolation = (): void => {
+    this.#expansion.clear();
+    this.#rebuild();
+    const scope = this.#connection.current?.isolation.templateId ?? null;
+    if (scope !== null) {
+      this.#expansion.expand(scope);
+      this.#view.showPane();
+    }
   };
 
   #onAnchorPick = (
@@ -137,7 +161,9 @@ export class HierarchyController {
         presence.subscribe("selectionsChange", this.#rebuild),
         live.subscribe("anchorsChange", this.#rebuild),
         live.subscribe("actorsChange", this.#rebuild),
-        assetSlots.subscribe(this.#rebuild)
+        assetSlots.subscribe(this.#rebuild),
+        editing.isolation.subscribe("change", this.#onIsolation),
+        editing.libraries.subscribe("change", this.#rebuild)
       ];
     });
   }
@@ -170,6 +196,17 @@ export class HierarchyController {
   get canAdd(): boolean {
     return this.#connection.current?.access.can("hierarchy") ?? false;
   }
+
+  get isolatedTemplate(): string | null {
+    const editing = this.#connection.current;
+    const id = editing?.isolation.templateId ?? null;
+
+    return id === null ? null : editing?.document.tree.template(id)?.name ?? null;
+  }
+
+  readonly leaveTemplate = (): void => {
+    this.#connection.current?.templates.done();
+  };
 
   get reorderable(): boolean {
     const access = this.#connection.current?.access;
@@ -283,7 +320,7 @@ export class HierarchyController {
     }
 
     return MenuSession.from(
-      addEntries(editing, ADD_ENTRIES),
+      placeEntries(editing, ADD_ENTRIES),
       (action) => this.#add(action, null)
     );
   }
@@ -379,11 +416,35 @@ export class HierarchyController {
       case "revert-overrides":
         this.#connection.current?.overrides.revertActor(id);
         break;
-      case "apply-to-prefab":
-        this.#connection.current?.overrides.applyToPrefab(id);
+      case "apply-to-source":
+        this.#connection.current?.overrides.applyToSource(id);
+        break;
+      case "create-template":
+        this.#connection.current?.templates.createFrom(id);
+        break;
+      case "unpack":
+        this.#connection.current?.templates.unpack(id);
+        break;
+      case "open-template":
+      case "select-instances":
+      case "share-template":
+      case "unshare-template":
+        this.#runTemplate(action, id);
         break;
       default:
         await this.#add(action, id);
+    }
+  }
+
+  #runTemplate(
+    action: TemplateMenuAction,
+    id: string
+  ): void {
+    const editing = this.#connection.current;
+    const tree = editing?.document.tree;
+    const reference = tree?.template(id) === undefined ? tree?.actor(id)?.template : { id };
+    if (editing !== null && reference !== undefined) {
+      runTemplateMenuAction(editing.templates, action, reference);
     }
   }
 
@@ -395,9 +456,9 @@ export class HierarchyController {
     function exists(): boolean {
       return editing.overrides.exists(row.ownerId);
     }
-    const add = inner ? [] : addEntries(editing, ACTOR_ADD_ENTRIES);
+    const add = inner ? [] : placeEntries(editing, ACTOR_ADD_ENTRIES);
     const addTo = (
-      action: ActorAddAction
+      action: Exclude<AnchorAction, "show-in-asset">
     ): Promise<void> => this.#add(action, row.ownerId, row.anchor);
     const reference = anchorAsset(editing, row);
     const { open } = editing.assetSlots;
@@ -427,16 +488,28 @@ export class HierarchyController {
   }
 
   async #add(
-    action: AddAction,
+    action: PlaceAction,
     parentId: string | null,
     anchor?: SceneAnchorJSON
   ): Promise<void> {
-    const actions = this.#connection.current?.actions;
-    if (actions === undefined) {
+    const editing = this.#connection.current;
+    if (editing === null) {
       return;
     }
 
-    const id = await addedNode(actions, action, parentId, anchor);
+    const parent = parentId ?? editing.isolation.templateId;
+    if (isPlaceTemplateAction(action)) {
+      const reference = placedTemplate(editing.libraries, action);
+      if (reference !== null) {
+        editing.templates.place(reference, parent, anchor);
+      }
+
+      return;
+    }
+
+    const { actions } = editing;
+
+    const id = await addedNode(actions, action, parent, anchor);
     if (id !== null) {
       this.#view.beginRename(id);
     }

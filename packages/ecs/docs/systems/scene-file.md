@@ -40,6 +40,7 @@ interface SceneFile {
   version: 1;
   environment: { id: string; kind: "environment"; } | null;
   actors: SceneActorFile[];
+  templates?: SceneTemplateFile[]; // see Template instances
 }
 
 interface SceneActorFile {
@@ -54,7 +55,8 @@ interface SceneActorFile {
   };
   components: SceneComponentFile[];
   prefab?: AssetReferenceData; // a scene expanded under this actor
-  overrides?: SceneOverridesFile; // changes to the actors `prefab` expands
+  template?: SceneTemplateReference; // a template expanded on this actor
+  overrides?: SceneOverridesFile; // changes to what `prefab` or `template` expands
   anchor?: SceneAnchorFile; // a place on a component of the parent
 }
 
@@ -114,6 +116,11 @@ included, with path ids and overrides applied. `sceneId` names the scene of
 `actors`, so an instance of it is never expanded. `NO_SCENE_PREFABS` finds no
 scene.
 
+`expandedSceneFile(file, prefabs, sceneId?)` does the same for the actors of
+a `ScenePrefabFile`, and also expands the instances of the file's own
+`templates`. A [template instance](#template-instances) comes with its
+template's components ahead of its own.
+
 `InstancePath` reads and builds path ids. Import it from the package root as
 well as from `Systems`: the named import keeps the rest of the package out of a
 bundle that needs only path ids.
@@ -162,6 +169,44 @@ interface SceneComponentOverrideFile {
   field by field, over the overrides the referenced scene gives that
   instance.
 - A path the referenced scene does not have is ignored.
+
+## Template instances
+
+A template holds the components and children that many actors share. An
+actor with `template` is an instance of it: the actor keeps its own name,
+visibility, transform, components and children, and takes the template's
+components and children as well.
+
+```ts
+interface SceneTemplateReference {
+  id: string;
+  scene?: AssetReferenceData; // the scene that holds it; default: this file
+}
+
+interface SceneTemplateFile {
+  id: string;
+  name: string;
+  components: SceneComponentFile[];
+  actors: SceneActorFile[]; // parentId null: under the instance
+}
+
+interface SceneTemplates {
+  find(templateId: string): Readonly<SceneTemplateFile> | null;
+}
+```
+
+- `sceneTemplates(file)` finds the templates of a file's `templates`.
+  `NO_SCENE_TEMPLATES` finds none.
+- A template of another scene comes from the `templates` of the file that
+  `ScenePrefabs` finds for it: `ScenePrefabFile` is
+  `Pick<SceneFile, "actors" | "templates">`.
+- The template's components and actors get path ids under the instance, as
+  for a prefab instance, and the same [overrides](#overrides) apply. A
+  template component's path is its id.
+- A template instance inside a template is expanded too. A template already
+  being expanded on the way down is skipped with a warning.
+- A template that is not found leaves the instance with only its own
+  components and children.
 
 ## Anchors
 
@@ -387,7 +432,8 @@ class FileScene<TContext> extends Scene<TContext> {
 - Its `assetsToLoad` returns the definitions' assets that the world's
   `assetCoordinator` can load. With `prefabs`, they include the assets of
   every actor its instances expand, overridden slots included, so `prefabs`
-  must find each of those scenes when the scene loads. A component whose
+  must find each of those scenes when the scene loads. Template instances
+  expand from the file's own `templates`. A component whose
   asset is missing from the catalog, of another kind than its slot, or
   without a loader is skipped with a warning instead of failing the load.
   Its `assets` stay empty.
@@ -453,6 +499,7 @@ interface SceneInstanceOptions<TContext> {
   components: ComponentDefinitions;
   assets: ComponentAssetResolver;
   prefabs?: ScenePrefabs;
+  templates?: SceneTemplates;
   sceneId?: string;
 }
 
@@ -471,8 +518,9 @@ type SceneInstanceEvents = {
 ```
 
 `prefabs` finds the scenes [prefab instances](#prefab-instances) expand.
-`sceneId` names the scene this instance builds, so an instance of it is
-skipped at once.
+`templates` finds the templates of the scene this instance builds, and
+`sceneId` names that scene: an instance of it is skipped at once, and a
+template reference to it is found in `templates`.
 
 `actor(id)` and `component(id)` return the built actor or component, or
 `null`. An expanded actor or component goes by its path id.
@@ -517,13 +565,22 @@ root. The parent may come from the same call or an earlier one.
   ID. Edit mode builds it anyway.
 - Transforms are written to `actor.transform`.
 - An actor with `prefab` gets its scene's actors built under it.
+- An actor with `template` gets its template's components, then its own,
+  and its template's actors built under it.
 - An actor with `anchor` is placed on that anchor of its parent.
 
 ### refresh(sceneId): void
 
-Destroys what every instance of `sceneId` expanded, nested instances
-included, and expands them again from `prefabs`. Call it when that scene
-changes.
+Updates what every instance of `sceneId` expanded, nested instances
+included, along with every instance of a template that scene shares. Call it
+when that scene changes. When the expanded actors and components keep their
+ids, they take the new names, transforms and data in place, as
+`override` does. Otherwise they are destroyed and expanded again.
+
+### refreshTemplate(templateId): void
+
+Does the same for every instance of one of the scene's own templates. Call it
+when that template or one of its descendants changes.
 
 ### override(instanceId, overrides): void
 
@@ -538,6 +595,17 @@ The other components are kept.
 Yields the files of the actors built under an instance, nested instances
 included, in tree order, with path ids and overrides applied.
 
+### instanceComponents(instanceId): IterableIterator\<SceneComponentFile\>
+
+Yields the files of the template components built on a template instance,
+with path ids and overrides applied. It yields nothing for another actor.
+
+### instanceActors(instanceId): IterableIterator\<SceneActorFile\>
+
+Yields the files of the actors an instance expands itself, with path ids and
+overrides applied, without the actors of nested instances. It yields nothing
+for an actor that is not an instance.
+
 ### expandedActor(id): SceneActorFile | null
 
 ### expandedComponent(id): SceneComponentFile | null
@@ -549,7 +617,7 @@ no instance expanded.
 ### prefabSceneIds(): IterableIterator\<string\>
 
 Yields the scene id of every instance built, nested ones included, once
-each. An editor releases the scenes this no longer yields.
+each, and of every scene whose shared template an instance uses. An editor releases the scenes this no longer yields.
 
 ### remove(id): void
 

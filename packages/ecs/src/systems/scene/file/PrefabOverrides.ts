@@ -51,7 +51,7 @@ export class PrefabOverrides {
       ...rest
     } = file;
     const actor = this.actor(file.id) ?? {};
-    const nested = file.prefab === undefined ?
+    const nested = file.prefab === undefined && file.template === undefined ?
       undefined :
       this.handedDown(file.id).over(PrefabOverrides.from(file.overrides)).toFile();
 
@@ -68,7 +68,7 @@ export class PrefabOverrides {
         ...actor.transform
       },
       components: file.components.map(
-        (component) => this.#scopeComponent(component, instanceId)
+        (component) => this.scopeComponent(component, instanceId)
       ),
       ...anchor === undefined ? {} : {
         anchor: {
@@ -147,7 +147,7 @@ export class PrefabOverrides {
     };
   }
 
-  #scopeComponent(
+  scopeComponent(
     component: Readonly<SceneComponentFile>,
     instanceId: string
   ): SceneComponentFile {

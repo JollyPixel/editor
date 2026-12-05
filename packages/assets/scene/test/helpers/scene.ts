@@ -12,12 +12,13 @@ import type {
   AssetReferenceJSON,
   JSONObject,
   SceneEnvironmentJSON,
-  SceneActorJSON,
   SceneCommand,
   SceneComponentJSON,
   SceneFolderJSON,
   SceneNodeJSON,
-  SceneSnapshot
+  ScenePlainActorJSON,
+  SceneSnapshot,
+  SceneTemplateJSON
 } from "#src/model/types.ts";
 import type { SceneNetworkCommand } from "#src/network/types.ts";
 
@@ -25,9 +26,25 @@ let seq = 0;
 
 export function actor(
   id: string,
-  overrides: Partial<SceneActorJSON> = {}
-): SceneActorJSON {
+  overrides: Partial<ScenePlainActorJSON> = {}
+): ScenePlainActorJSON {
   return {
+    id,
+    name: id,
+    parentId: null,
+    visible: true,
+    transform: SceneTransform.create(),
+    components: [],
+    ...overrides
+  };
+}
+
+export function template(
+  id: string,
+  overrides: Partial<Omit<SceneTemplateJSON, "kind">> = {}
+): SceneTemplateJSON {
+  return {
+    kind: "template",
     id,
     name: id,
     parentId: null,
@@ -80,7 +97,7 @@ export function sceneFile(
   environment: SceneEnvironmentJSON = null
 ): SceneFile {
   return {
-    version: 2,
+    version: 3,
     ...snapshot(nodes, environment)
   };
 }
@@ -116,7 +133,7 @@ export function networkCommand<T extends SceneCommand>(
   } as T & SceneNetworkCommand;
 }
 
-export function sampleActors(): SceneActorJSON[] {
+export function sampleActors(): ScenePlainActorJSON[] {
   return [
     actor("A", {
       components: [

@@ -448,6 +448,10 @@ export class PaneElement extends LitElement {
     return this.#search.open();
   }
 
+  clearSearch(): void {
+    this._search?.clear();
+  }
+
   #onContentChange = () => {
     this.#folders.onContentChange();
     this.#search.onContentChange();

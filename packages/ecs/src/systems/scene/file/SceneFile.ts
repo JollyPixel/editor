@@ -93,6 +93,18 @@ export interface SceneOverridesFile {
   components?: Record<string, SceneComponentOverrideFile>;
 }
 
+export interface SceneTemplateReference {
+  id: string;
+  scene?: AssetReferenceData;
+}
+
+export interface SceneTemplateFile {
+  id: string;
+  name: string;
+  components: SceneComponentFile[];
+  actors: SceneActorFile[];
+}
+
 export interface SceneActorFile {
   id: string;
   name: string;
@@ -107,8 +119,9 @@ export interface SceneActorFile {
    * A scene expanded under this actor.
    */
   prefab?: AssetReferenceData;
+  template?: SceneTemplateReference;
   /**
-   * Changes to the actors `prefab` expands.
+   * Changes to the actors and components `prefab` or `template` expands.
    */
   overrides?: SceneOverridesFile;
   anchor?: SceneAnchorFile;
@@ -129,4 +142,5 @@ export interface SceneFile {
    * follow their display order.
    */
   actors: SceneActorFile[];
+  templates?: SceneTemplateFile[];
 }

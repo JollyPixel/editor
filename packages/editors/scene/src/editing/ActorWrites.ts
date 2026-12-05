@@ -31,7 +31,13 @@ export class ActorWrites {
     const touchesTransform = Object.keys(transform).length > 0;
 
     return (!touchesHierarchy || this.#access.can("hierarchy", id)) &&
-      (!touchesTransform || this.#access.can("transforms", id));
+      (!touchesTransform || this.canTransform(id));
+  }
+
+  canTransform(
+    id: string
+  ): boolean {
+    return this.#access.can("transforms", id) && this.#document.tree.template(id) === undefined;
   }
 
   canWriteComponent(

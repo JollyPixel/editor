@@ -53,6 +53,11 @@ export const assetReferenceSchema = z.object({
   kind: z.string()
 });
 
+export const sceneTemplateReferenceSchema = z.object({
+  id: kIdSchema,
+  scene: z.optional(assetReferenceSchema)
+});
+
 export const sceneAnchorSchema = z.object({
   component: kIdSchema,
   key: kIdSchema
@@ -112,8 +117,25 @@ export const sceneActorSchema = z.object({
   transform: sceneTransformSchema,
   components: z.array(sceneComponentSchema),
   prefab: z.optional(assetReferenceSchema),
+  template: z.optional(sceneTemplateReferenceSchema),
+  exported: z.optional(z.never()),
   overrides: z.optional(sceneOverridesSchema),
   anchor: z.optional(sceneAnchorSchema)
+});
+
+export const sceneTemplateSchema = z.object({
+  kind: z.literal("template"),
+  id: kIdSchema,
+  name: z.string(),
+  parentId: z.null(),
+  visible: z.boolean(),
+  transform: sceneTransformSchema,
+  components: z.array(sceneComponentSchema),
+  exported: z.optional(z.boolean()),
+  prefab: z.optional(z.never()),
+  template: z.optional(z.never()),
+  overrides: z.optional(z.never()),
+  anchor: z.optional(z.never())
 });
 
 export const sceneFolderSchema = z.object({
@@ -126,6 +148,7 @@ export const sceneFolderSchema = z.object({
 
 export const sceneNodeSchema = z.union([
   sceneFolderSchema,
+  sceneTemplateSchema,
   sceneActorSchema
 ]);
 
@@ -213,6 +236,10 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
       data: z.optional(z.array(z.string())),
       assets: z.optional(z.array(z.string()))
     }))
+  }),
+  commandVariant("template-exported", {
+    id: kIdSchema,
+    exported: z.boolean()
   }),
   commandVariant("environment-changed", {
     environment: sceneEnvironmentSchema

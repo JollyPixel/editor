@@ -10,6 +10,7 @@ import {
   type SceneCommand,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
+  type SceneNodeJSON,
   type SceneSnapshot,
   type SceneTreeReader,
   type SyncedSceneDocument
@@ -18,12 +19,16 @@ import { SceneComponentTypes } from "./SceneComponentTypes.ts";
 import {
   actorList,
   componentJSON,
+  instanceActor,
+  templateList,
   type AddedActor
 } from "./ActorSpec.ts";
 import type {
   AddActorsInput,
   AddComponentsInput,
+  AddTemplatesInput,
   MoveActorsInput,
+  PlaceInstancesInput,
   RemoveActorsInput,
   TransformActorsInput,
   UseEnvironmentInput
@@ -54,22 +59,27 @@ export class SceneAsset extends GolemAsset<
     input: AddActorsInput
   ): Promise<AddedActor[]> {
     const parentId = this.#parent(input.parentId ?? null);
-    const lists = input.actors.map(
-      (spec) => actorList(spec, parentId, this.#refs)
-    );
-    await this.applyInBatches(lists.map((actors): SceneCommand => {
-      return {
-        action: "node-added",
-        nodes: actors
-      };
-    }));
 
-    return lists.flat().map(({ id, name }) => {
-      return {
-        id,
-        name
-      };
-    });
+    return this.#addNodes(input.actors.map(
+      (spec) => actorList(spec, parentId, this.#refs)
+    ));
+  }
+
+  async addTemplates(
+    input: AddTemplatesInput
+  ): Promise<AddedActor[]> {
+    return this.#addNodes(input.templates.map((spec) => templateList(spec, this.#refs)));
+  }
+
+  async placeInstances(
+    input: PlaceInstancesInput
+  ): Promise<AddedActor[]> {
+    const parentId = this.#parent(input.parentId ?? null);
+    const { reference, name } = this.#refs.template(input.template, input.scene);
+
+    return this.#addNodes(input.instances.map(
+      (spec) => [instanceActor(spec, reference, name, parentId, this.#refs)]
+    ));
   }
 
   async transformActors(
@@ -204,6 +214,24 @@ export class SceneAsset extends GolemAsset<
     }
 
     return null;
+  }
+
+  async #addNodes(
+    lists: readonly SceneNodeJSON[][]
+  ): Promise<AddedActor[]> {
+    await this.applyInBatches(lists.map((nodes): SceneCommand => {
+      return {
+        action: "node-added",
+        nodes
+      };
+    }));
+
+    return lists.flat().map(({ id, name }) => {
+      return {
+        id,
+        name
+      };
+    });
   }
 
   #parent(
