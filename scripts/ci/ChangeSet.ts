@@ -20,6 +20,11 @@ const kSharedPaths = [
   "scripts/ci/",
   "scripts/workspace/"
 ];
+const kDocsSite = "docs/";
+const kDocsPatterns = [
+  "packages/**/*.md",
+  "packages/**/docs/**"
+];
 
 export class ChangeSet {
   static readonly workspaceLocalPatterns: readonly string[] = [
@@ -99,6 +104,14 @@ export class ChangeSet {
     this.base = base;
     this.files = files;
     this.lockfileImporters = lockfileImporters;
+  }
+
+  touchesDocs(): boolean {
+    return this.files.some(
+      (file) => file.startsWith(kDocsSite) ||
+        ChangeSet.#isShared(file) ||
+        kDocsPatterns.some((pattern) => path.posix.matchesGlob(file, pattern))
+    );
   }
 
   selectors(): string[] | null {

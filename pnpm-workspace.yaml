@@ -31,9 +31,6 @@ minimumReleaseAgeExclude:
   - '@typescript/typescript-win32-x64@7.1.1-rc'
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
-trustPolicyExclude:
-  # Transitive through vitepress 1.6.4 only; the vite 5.x maintenance line
-  - vite@5.4.21
 trustPolicyExcludePrune: true
 trustLockfile: false
 

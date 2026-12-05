@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
+import { parseArgs } from "node:util";
 
 // Import Third-party Dependencies
 import { Mutex } from "@openally/mutex";
@@ -16,6 +17,7 @@ import { ROOT_DIR } from "../workspace/root.ts";
 // CONSTANTS
 const kCheckConfig = path.join(ROOT_DIR, "tsconfig", "check.json");
 const kSkippedDirectories = new Set(["node_modules", "dist", "coverage", "public"]);
+const kSeparateProjects = new Set(["docs"]);
 
 function extendsCheckConfig(
   configPath: string
@@ -32,16 +34,22 @@ function extendsCheckConfig(
   });
 }
 
-function checkConfigs(): string[] {
+function checkConfigs(
+  scope: string | undefined
+): string[] {
+  const cwd = scope === undefined ? ROOT_DIR : path.join(ROOT_DIR, scope);
+
   return fs.globSync("**/tsconfig.json", {
-    cwd: ROOT_DIR,
+    cwd,
     exclude: (entry) => {
       const name = path.basename(entry);
 
-      return kSkippedDirectories.has(name) || name.startsWith(".");
+      return kSkippedDirectories.has(name) ||
+        name.startsWith(".") ||
+        (scope === undefined && kSeparateProjects.has(entry));
     }
   })
-    .map((config) => path.join(ROOT_DIR, config))
+    .map((config) => path.join(cwd, config))
     .filter(extendsCheckConfig);
 }
 
@@ -80,7 +88,10 @@ async function typecheck(
 const mutex = new Mutex({
   concurrency: os.availableParallelism()
 });
-const configs = checkConfigs();
+const { positionals: [scope] } = parseArgs({
+  allowPositionals: true
+});
+const configs = checkConfigs(scope);
 const results = await Promise.all(
   configs.map((configPath) => typecheck(configPath, mutex))
 );

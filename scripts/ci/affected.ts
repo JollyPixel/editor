@@ -29,7 +29,8 @@ const { values } = parseArgs({
 });
 
 const skipped = new Set(values["skip-e2e"]);
-const selectors = ChangeSet.since(values.base)?.selectors() ?? null;
+const changes = ChangeSet.since(values.base);
+const selectors = changes?.selectors() ?? null;
 const projects = selectors === null ?
   WorkspaceProject.all() :
   WorkspaceProject.selected(selectors, ChangeSet.workspaceLocalPatterns);
@@ -41,3 +42,4 @@ const suites = projects
 console.log(`e2e=${JSON.stringify(suites)}`);
 console.log(`test=${pnpmFilters(projects, "")}`);
 console.log(`build=${pnpmFilters(projects, "...")}`);
+console.log(`docs=${changes?.touchesDocs() ?? true}`);
