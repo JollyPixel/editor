@@ -180,9 +180,14 @@ export class MarkdownView extends HTMLElement {
 function sanitize(
   html: string
 ): DocumentFragment {
-  return DOMPurify.sanitize(html, {
+  const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true
   });
+  if (fragment === null) {
+    throw new Error("DOMPurify did not return a document fragment");
+  }
+
+  return fragment;
 }
 
 customElements.define("jolly-markdown", MarkdownView);

@@ -56,6 +56,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high --registry https://registry.npmjs.org/
+      - name: Verify registry signatures
+        run: pnpm audit signatures --registry https://registry.npmjs.org/
       - name: Run lint
         run: pnpm run lint
       - name: Run script tests
