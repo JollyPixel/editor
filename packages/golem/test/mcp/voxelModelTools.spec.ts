@@ -11,12 +11,13 @@ import type { VoxelModelSnapshot } from "@jolly-pixel/asset.voxel-model/client";
 // Import Internal Dependencies
 import { McpAgent } from "../helpers/McpAgent.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
 } from "../helpers/studio.ts";
 
-describe("voxel model intents", { timeout: 15_000 }, () => {
+describe("voxel model intents", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("adds a material, then shaped blocks that use it by name", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

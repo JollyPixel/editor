@@ -22,6 +22,8 @@ const kAssetsDir = path.join(import.meta.dirname, "..", "..", "..", "assets");
 const kEditorsDir = path.join(import.meta.dirname, "..", "..", "..", "editors");
 const kPassword = "p".repeat(43);
 
+export const STUDIO_SUITE_TIMEOUT_MS = 30_000;
+
 export interface StudioOptions {
   /**
    * @default "member"

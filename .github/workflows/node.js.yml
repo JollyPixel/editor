@@ -18,7 +18,6 @@ jobs:
     outputs:
       e2e: ${{ steps.affected.outputs.e2e }}
       test: ${{ steps.affected.outputs.test }}
-      build: ${{ steps.affected.outputs.build }}
       docs: ${{ steps.affected.outputs.docs }}
     steps:
       - name: Harden Runner
@@ -102,6 +101,8 @@ jobs:
         run: pnpm run build:libraries
       - name: Run typecheck
         run: pnpm run typecheck
+      - name: Run type tests
+        run: pnpm -r --no-sort --if-present run test-types
 
   test:
     needs: changes
@@ -109,7 +110,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TEST_FILTERS: ${{ needs.changes.outputs.test }}
-      BUILD_FILTERS: ${{ needs.changes.outputs.build }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -120,14 +120,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Build tested workspaces and their dependencies
-        run: pnpm $BUILD_FILTERS --if-present run build
-      - name: Build packages tested workspaces resolve at runtime
-        run: pnpm $TEST_FILTERS --if-present run build:deps
+      - name: Build libraries
+        run: pnpm run build:libraries
+      - name: Write the editors' preferences
+        run: node scripts/build/editorPreferences.ts
       - name: Run unit tests
-        run: pnpm $TEST_FILTERS --if-present run test-only
-      - name: Run type tests
-        run: pnpm $TEST_FILTERS --if-present run test-types
+        run: pnpm --no-sort $TEST_FILTERS --if-present run test-only
 
   e2e:
     needs: changes

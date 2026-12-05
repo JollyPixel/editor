@@ -11,6 +11,7 @@ import type { MapSummary } from "@jolly-pixel/asset.voxel-map/golem";
 // Import Internal Dependencies
 import { McpAgent } from "../helpers/McpAgent.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
@@ -30,7 +31,7 @@ const kBox = {
   }
 };
 
-describe("voxel map intents", { timeout: 15_000 }, () => {
+describe("voxel map intents", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("fills a box with a named block, reads it from above, then clears it", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

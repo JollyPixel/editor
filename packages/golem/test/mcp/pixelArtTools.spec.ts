@@ -11,12 +11,13 @@ import type { PixelRead } from "@jolly-pixel/asset.pixel-art/golem";
 // Import Internal Dependencies
 import { McpAgent } from "../helpers/McpAgent.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
 } from "../helpers/studio.ts";
 
-describe("pixel art intents", { timeout: 15_000 }, () => {
+describe("pixel art intents", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("fills a rect, paints over it and reads the pixels back", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");
