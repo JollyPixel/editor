@@ -16,12 +16,13 @@ import {
   type SceneRead
 } from "../helpers/mcpScene.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
 } from "../helpers/studio.ts";
 
-describe("scene intents", { timeout: 15_000 }, () => {
+describe("scene intents", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("adds nested actors under an existing one", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

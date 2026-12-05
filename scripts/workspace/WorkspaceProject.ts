@@ -6,6 +6,14 @@ import path from "node:path";
 // Import Internal Dependencies
 import { ROOT_DIR } from "./root.ts";
 
+export interface EditorManifest {
+  preferences?: string;
+}
+
+export interface JollyPixelManifest {
+  editor?: EditorManifest;
+}
+
 export interface PackageManifest {
   name: string;
   description?: string;
@@ -16,6 +24,7 @@ export interface PackageManifest {
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  jollypixel?: JollyPixelManifest;
 }
 
 interface ListedProject {

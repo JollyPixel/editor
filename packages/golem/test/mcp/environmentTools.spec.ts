@@ -15,12 +15,13 @@ import {
 import { McpAgent } from "../helpers/McpAgent.ts";
 import { createForest } from "../helpers/mcpScene.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
 } from "../helpers/studio.ts";
 
-describe("environment tools", { timeout: 15_000 }, () => {
+describe("environment tools", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("changes an environment from a preset and points a scene at it", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

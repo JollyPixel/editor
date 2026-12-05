@@ -8,12 +8,13 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { McpAgent } from "../helpers/McpAgent.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
 } from "../helpers/studio.ts";
 
-describe("text intents", { timeout: 15_000 }, () => {
+describe("text intents", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("writes, replaces and reads back a range of lines", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

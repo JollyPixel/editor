@@ -21,13 +21,13 @@ import {
 } from "../helpers/mcpScene.ts";
 import { tempDir } from "../helpers/tempDir.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
 } from "../helpers/studio.ts";
 
 // CONSTANTS
-const kTimeoutMs = 15_000;
 const kGolemDocs = path.join(import.meta.dirname, "..", "..", "docs");
 const kNoStudio = "http://127.0.0.1:9";
 
@@ -85,7 +85,7 @@ function pillar(
   };
 }
 
-describe("GolemMcpServer", { timeout: kTimeoutMs }, () => {
+describe("GolemMcpServer", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("creates and edits a scene a peer watches, then reports it open", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

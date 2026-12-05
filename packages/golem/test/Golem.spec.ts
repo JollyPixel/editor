@@ -26,15 +26,13 @@ import { ChatPeer } from "./helpers/ChatPeer.ts";
 import { AssetPeer } from "./helpers/AssetPeer.ts";
 import { CatalogPeer } from "./helpers/CatalogPeer.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   disconnectAgentToken,
   registered,
   revokeAgentToken,
   serveStudio
 } from "./helpers/studio.ts";
-
-// CONSTANTS
-const kTimeoutMs = 10_000;
 
 function actorNamed(
   scene: SceneAsset,
@@ -74,7 +72,7 @@ async function createScene(
   return scene;
 }
 
-describe("Golem", { timeout: kTimeoutMs }, () => {
+describe("Golem", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("edits a scene a peer watches, showing the golem's focus and activity", async() => {
     await using backend = await serveStudio();
     const bob = await registered(backend, "Bob");

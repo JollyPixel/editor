@@ -22,10 +22,12 @@ import {
   optionNamed
 } from "../helpers/BridgeStudio.ts";
 import { FakeAgent } from "../helpers/FakeAgent.ts";
-import { serveStudio } from "../helpers/studio.ts";
+import {
+  STUDIO_SUITE_TIMEOUT_MS,
+  serveStudio
+} from "../helpers/studio.ts";
 
 // CONSTANTS
-const kTimeoutMs = 15_000;
 const kEchoAgent = path.join(import.meta.dirname, "..", "fixtures", "echoAgent.ts");
 const kOptions: PermissionOption[] = [
   {
@@ -58,7 +60,7 @@ function mcpCall(
   };
 }
 
-describe("GolemBridge", { timeout: kTimeoutMs }, () => {
+describe("GolemBridge", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("prompts the agent with its owner's messages and posts the replies in the chat", async() => {
     await using backend = await serveStudio();
     using studio = await BridgeStudio.open(backend);

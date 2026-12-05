@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { ChatPeer } from "../helpers/ChatPeer.ts";
 import { McpAgent } from "../helpers/McpAgent.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
@@ -34,7 +35,7 @@ async function chatTools(
     .sort();
 }
 
-describe("GolemMcpServer chat tools", { timeout: kTimeoutMs }, () => {
+describe("GolemMcpServer chat tools", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("hears what a person wrote before its first tool call, and answers them", async() => {
     await using backend = await serveStudio();
     const alice = await registered(backend, "Alice");

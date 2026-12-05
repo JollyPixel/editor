@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { Golem } from "#src/peer/Golem.ts";
 import { ChatPeer } from "../helpers/ChatPeer.ts";
 import {
+  STUDIO_SUITE_TIMEOUT_MS,
   createAgentToken,
   registered,
   serveStudio
@@ -17,7 +18,7 @@ import {
 // CONSTANTS
 const kTimeoutMs = 10_000;
 
-describe("ChatChannel", { timeout: kTimeoutMs }, () => {
+describe("ChatChannel", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("hands over what people said since the last call, and nothing from agents", async() => {
     await using backend = await serveStudio();
     const alice = await registered(backend, "Alice");

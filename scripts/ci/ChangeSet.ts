@@ -17,6 +17,7 @@ const kSharedPaths = [
   "tsconfig/",
   ".github/actions/",
   ".github/workflows/node.js.yml",
+  "scripts/build/",
   "scripts/ci/",
   "scripts/workspace/"
 ];
