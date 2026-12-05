@@ -17,7 +17,7 @@ import { sidebarForPackage } from "./sidebar.mts";
 import { writeLlmsFiles } from "./llms.mts";
 
 // CONSTANTS
-const kBase = "/editor/";
+const kBase = "/";
 const kLegalDir = new URL("../legal/", import.meta.url);
 const kFavicon = new URL("../favicon.svg", import.meta.url);
 const kDocumentedDirs = new Set(DOCUMENTED_PACKAGES.map(({ dir }) => dir));
