@@ -1,5 +1,16 @@
 # @jolly-pixel/ecs
 
+## 1.1.0
+
+### Minor Changes
+
+- [#1363](https://github.com/JollyPixel/editor/pull/1363) [`77cd509`](https://github.com/JollyPixel/editor/commit/77cd5098a278562aa5c195d67ba2cd55518dd8e9) Thanks [@fraxken](https://github.com/fraxken)! - Export `InstancePath` from the package root, so code that only reads or builds prefab instance ids can import it without bundling the rest of `Systems`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jolly-pixel/loop@2.0.0
+
 ## 1.0.1
 
 ### Patch Changes

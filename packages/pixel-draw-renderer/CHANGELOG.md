@@ -1,5 +1,11 @@
 # @jolly-pixel/pixel-draw.renderer
 
+## 9.1.0
+
+### Minor Changes
+
+- [#1319](https://github.com/JollyPixel/editor/pull/1319) [`f1b5ddc`](https://github.com/JollyPixel/editor/commit/f1b5ddc90bf70d57ab0d69ef883c9c7688d500f3) Thanks [@fraxken](https://github.com/fraxken)! - Add `PixelDocument.transparency(geometry)`, classifying pixels as opaque, cutout or translucent. Through `VoxelTransparencyPassNode`, full-alpha texels of blended blocks now hide what lies behind, so a window frame stays solid while its glass blends.
+
 ## 9.0.0
 
 ### Major Changes

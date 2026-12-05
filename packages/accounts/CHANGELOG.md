@@ -1,5 +1,24 @@
 # @jolly-pixel/accounts
 
+## 2.1.0
+
+### Minor Changes
+
+- [#1313](https://github.com/JollyPixel/editor/pull/1313) [`a2ee3ac`](https://github.com/JollyPixel/editor/commit/a2ee3ac239bc1d8f6b42ba73efc420848e3a6c52) Thanks [@fraxken](https://github.com/fraxken)! - Add `Accounts.owner()`, `createOwner(body)` and `openSession(accountId, secure)` so an app hosting its own server can create the owner and sign it in without HTTP registration, plus `newCredentialsBody` for a new account's credentials.
+
+- [#1366](https://github.com/JollyPixel/editor/pull/1366) [`d999cdc`](https://github.com/JollyPixel/editor/commit/d999cdc87f2d0fb5c43c389af4c210de7f4e6590) Thanks [@guismojames](https://github.com/guismojames)! - Add `Accounts.provision(username)` and `Accounts.named(username)` so a host signing users in through an identity provider can create passwordless accounts, and `AccountsRealm.invite` to add a member with a role.
+
+- [#1309](https://github.com/JollyPixel/editor/pull/1309) [`c3ed6b1`](https://github.com/JollyPixel/editor/commit/c3ed6b194b65a4df11bfc419d48a37fff9db9aab) Thanks [@fraxken](https://github.com/fraxken)! - Agent tokens can carry an avatar: `AgentTokens.replaceAvatar` stores one and `AgentToken.avatar` points at it. `watchProfiles` now reports `{ avatar }` patches, for agents as for members.
+
+- [#1342](https://github.com/JollyPixel/editor/pull/1342) [`379b183`](https://github.com/JollyPixel/editor/commit/379b183fe3f93d50f8003992436b9dd5373071a7) Thanks [@fraxken](https://github.com/fraxken)! - A registration that waits for an admin's approval now signs the account in server-wide: `AccountsRealm.register` returns its session `cookie`, while the project still refuses the account until approved.
+
+- [#1342](https://github.com/JollyPixel/editor/pull/1342) [`9e97b36`](https://github.com/JollyPixel/editor/commit/9e97b36b2d4453b67328fe656e429f9c65a8651a) Thanks [@fraxken](https://github.com/fraxken)! - Add `Accounts.claim` and `Accounts.claimed` to register the server owner outside any project, refused with `ServerClaimedError` once it has one, and `AccountsRoutesClient` to call account routes that reply without a role.
+
+### Patch Changes
+
+- Updated dependencies [[`07fc4f6`](https://github.com/JollyPixel/editor/commit/07fc4f6e8b72cb30cdd8cef5dd24223a96b3d64f), [`7aeedb0`](https://github.com/JollyPixel/editor/commit/7aeedb025f78af4aeee84c8bd461df6348aab0c0), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6)]:
+  - @jolly-pixel/network@8.0.0
+
 ## 2.0.1
 
 ### Patch Changes

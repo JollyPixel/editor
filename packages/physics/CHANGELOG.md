@@ -1,5 +1,12 @@
 # @jolly-pixel/physics
 
+## 2.0.1
+
+### Patch Changes
+
+- Updated dependencies [[`77cd509`](https://github.com/JollyPixel/editor/commit/77cd5098a278562aa5c195d67ba2cd55518dd8e9)]:
+  - @jolly-pixel/ecs@1.1.0
+
 ## 2.0.0
 
 ### Major Changes

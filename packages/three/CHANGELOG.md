@@ -1,5 +1,21 @@
 # @jolly-pixel/three
 
+## 6.1.0
+
+### Minor Changes
+
+- [#1363](https://github.com/JollyPixel/editor/pull/1363) [`f938cc3`](https://github.com/JollyPixel/editor/commit/f938cc326bbc254236a48be616a003f4a38c8f31) Thanks [@fraxken](https://github.com/fraxken)! - Export `computeLocalBoundingBox(target, { include })` to measure what a target draws in its local space, without highlight overlays. `HighlightBoundingBox` now covers every instance of an `InstancedMesh` or `BatchedMesh`.
+
+- [#1290](https://github.com/JollyPixel/editor/pull/1290) [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6) Thanks [@fraxken](https://github.com/fraxken)! - Add `RoomClaim` and ui's `DriveSession` so one peer can drive playback while others follow, `PeerFrustumSync.worldScale` to size peer frustums, and `FakeNetwork` from `@jolly-pixel/network/testing` for unit tests.
+
+- [#1363](https://github.com/JollyPixel/editor/pull/1363) [`0da9d8c`](https://github.com/JollyPixel/editor/commit/0da9d8cc8696c136c5c3cdad0e12fe325fa1ecb9) Thanks [@fraxken](https://github.com/fraxken)! - Add `AnchorGizmo`, `DragPlacement`, ray picking helpers (`intersectGround`, `enterBox`, `pickBox`, `pickPoint`) and `snapValue` with a grid offset to `@jolly-pixel/three`, and `ColliderFill` to `@jolly-pixel/backend.three/physics`.
+
+### Patch Changes
+
+- [#1338](https://github.com/JollyPixel/editor/pull/1338) [`a40dd56`](https://github.com/JollyPixel/editor/commit/a40dd56294229116be0cb66d11d9f03b3afa0f3f) Thanks [@fraxken](https://github.com/fraxken)! - Box silhouettes follow off-center bounds, and `"silhouette"` draws them around `InstancedBufferGeometry` meshes such as voxel map chunks. `HighlightGroupSilhouette` no longer throws on meshes whose vertices all lie on one line.
+- Updated dependencies [[`07fc4f6`](https://github.com/JollyPixel/editor/commit/07fc4f6e8b72cb30cdd8cef5dd24223a96b3d64f), [`7aeedb0`](https://github.com/JollyPixel/editor/commit/7aeedb025f78af4aeee84c8bd461df6348aab0c0), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6)]:
+  - @jolly-pixel/network@8.0.0
+
 ## 6.0.0
 
 ### Major Changes

@@ -1,5 +1,29 @@
 # @jolly-pixel/ui
 
+## 5.1.0
+
+### Minor Changes
+
+- [#1315](https://github.com/JollyPixel/editor/pull/1315) [`402009d`](https://github.com/JollyPixel/editor/commit/402009dec659fd48f592b211d947902761075b52) Thanks [@fraxken](https://github.com/fraxken)! - `jolly-button-group` takes `layout="strip"`: options with no background, the selected one underlined, wrapping when the row is full.
+
+- [#1288](https://github.com/JollyPixel/editor/pull/1288) [`c8f48d9`](https://github.com/JollyPixel/editor/commit/c8f48d9dca675cd65c6b27d4e5d8603a70c60e77) Thanks [@fraxken](https://github.com/fraxken)! - `jolly-button` takes `type="submit"` to submit the form it sits in.
+
+- [#1342](https://github.com/JollyPixel/editor/pull/1342) [`101e915`](https://github.com/JollyPixel/editor/commit/101e915a7adbf128f48dcfaa9929a6780f4f9e45) Thanks [@fraxken](https://github.com/fraxken)! - Dialogs share one inset, scroll a tall body under a fixed header and footer, show a close button when dismissible and fill a danger action. Add a `size` property, a `leading` footer slot and a `FormDialog` base class.
+
+- [#1290](https://github.com/JollyPixel/editor/pull/1290) [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6) Thanks [@fraxken](https://github.com/fraxken)! - Add `RoomClaim` and ui's `DriveSession` so one peer can drive playback while others follow, `PeerFrustumSync.worldScale` to size peer frustums, and `FakeNetwork` from `@jolly-pixel/network/testing` for unit tests.
+
+- [#1313](https://github.com/JollyPixel/editor/pull/1313) [`ee8314e`](https://github.com/JollyPixel/editor/commit/ee8314eee39c30b91baf601a669774a35570c309) Thanks [@fraxken](https://github.com/fraxken)! - `jolly-tabs` emits `jolly-tab-context-request` with the tab's value and a menu position on a right click, the context menu key or Shift+F10.
+
+- [#1322](https://github.com/JollyPixel/editor/pull/1322) [`9a1240d`](https://github.com/JollyPixel/editor/commit/9a1240d9bff05cd84e04149d1d24d886182603e5) Thanks [@fraxken](https://github.com/fraxken)! - Add a built-in `more` icon (three horizontal dots) for overflow-menu buttons.
+
+### Patch Changes
+
+- [#1314](https://github.com/JollyPixel/editor/pull/1314) [`556a2d8`](https://github.com/JollyPixel/editor/commit/556a2d8d0e0bcfdb4516cfb57db5b49f46341a50) Thanks [@fraxken](https://github.com/fraxken)! - Dialogs, menus, popovers, notifications and the console stay clickable where they cover a window drag region (`app-region: drag`), such as a desktop app's custom title bar.
+
+- [#1311](https://github.com/JollyPixel/editor/pull/1311) [`27e1985`](https://github.com/JollyPixel/editor/commit/27e19856458bcd56c03646f245c33dd83ee762be) Thanks [@fraxken](https://github.com/fraxken)! - `jolly-tree` indent guides under a `collapsible: false` row now drop from the row's icon instead of its empty toggle slot.
+- Updated dependencies [[`07fc4f6`](https://github.com/JollyPixel/editor/commit/07fc4f6e8b72cb30cdd8cef5dd24223a96b3d64f), [`7aeedb0`](https://github.com/JollyPixel/editor/commit/7aeedb025f78af4aeee84c8bd461df6348aab0c0), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6)]:
+  - @jolly-pixel/network@8.0.0
+
 ## 5.0.1
 
 ### Patch Changes
