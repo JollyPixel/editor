@@ -48,6 +48,7 @@ export interface ExportAssetArchiveOptions {
    * @default no cap
    */
   limits?: Required<ArchiveLimits>;
+  project?: unknown;
 }
 
 interface PartFile {
@@ -128,7 +129,8 @@ export async function exportAssetArchive(
     version: ASSET_ARCHIVE_VERSION,
     root: root.val,
     assets,
-    missing
+    missing,
+    project: options.project
   });
 
   return add(ASSET_ARCHIVE_MANIFEST_PATH, manifest)

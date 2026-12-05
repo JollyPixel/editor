@@ -210,6 +210,16 @@ export class ProjectBackend implements AsyncDisposable {
       realm
     });
 
+    const settings = new ProjectSettings({
+      project,
+      realm,
+      server: network,
+      backend,
+      audit,
+      retention: recorder,
+      accountsPolicy: options.accountsPolicy
+    });
+
     return new ProjectBackend({
       project,
       realm,
@@ -217,15 +227,7 @@ export class ProjectBackend implements AsyncDisposable {
       transport,
       shares,
       game,
-      settings: new ProjectSettings({
-        project,
-        realm,
-        server: network,
-        backend,
-        audit,
-        retention: recorder,
-        accountsPolicy: options.accountsPolicy
-      }),
+      settings,
       audit: new AuditFeed({
         project,
         audit,
@@ -235,7 +237,8 @@ export class ProjectBackend implements AsyncDisposable {
       }),
       archive: new ProjectArchive({
         project,
-        backend
+        backend,
+        settings
       }),
       gameExport: new GameExport({
         project,

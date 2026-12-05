@@ -13,8 +13,13 @@ import { ACCOUNTS_URL_PATH } from "@jolly-pixel/accounts";
 import { readAssetArchive } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { PROJECT_URL_PATH } from "#src/project/api.ts";
+import {
+  PROJECT_URL_PATH,
+  projectSettingsReplySchema,
+  type ProjectSettingsReply
+} from "#src/project/api.ts";
 import { PROJECT_MANIFEST_FILE } from "#src/project/ProjectManifest.ts";
+import { DEFAULT_PHYSICS } from "#src/project/ProjectSections.ts";
 import { PROJECTS_URL_PATH } from "#src/projects/api.ts";
 import { browser } from "#src/testing.ts";
 import { testSeed } from "../../helpers/testProject.ts";
@@ -22,8 +27,19 @@ import {
   FOLDER_PASSWORD,
   FolderServers,
   listProjects,
-  postJson
+  postJson,
+  type ServerBrowser
 } from "../../helpers/folderServer.ts";
+
+// CONSTANTS
+const kMoonPhysics = {
+  ...DEFAULT_PHYSICS,
+  gravity: {
+    x: 0,
+    y: -1.62,
+    z: 0
+  }
+};
 
 describe("JollyServer project management", () => {
   let servers: FolderServers;
@@ -119,7 +135,7 @@ describe("JollyServer project management", () => {
     assert.equal(manifest.status, 200);
   });
 
-  test("imports an archive as a new project holding only the archive's assets", async() => {
+  test("imports an archive as a new project holding only the archive's assets and settings", async() => {
     const seed = await testSeed();
     let archive: Uint8Array<ArrayBuffer>;
     {
@@ -127,6 +143,21 @@ describe("JollyServer project management", () => {
       const url = await source.listen(0, "127.0.0.1");
       const owner = browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url));
       await owner.client.register("Alice", FOLDER_PASSWORD);
+      const settingsUrl = new URL(`p/castle${PROJECT_URL_PATH}settings`, url);
+      const { revision } = await readSettings(owner, settingsUrl);
+      const replaced = await owner.fetch(settingsUrl, {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          revision,
+          sections: {
+            physics: kMoonPhysics
+          }
+        })
+      });
+      assert.equal(replaced.status, 200);
       const exported = await owner.fetch(new URL(`p/castle${PROJECT_URL_PATH}archive`, url));
       archive = new Uint8Array(await exported.arrayBuffer());
     }
@@ -161,17 +192,33 @@ describe("JollyServer project management", () => {
     });
     const restored = await alice.fetch(new URL(`p/restored${PROJECT_URL_PATH}archive`, url));
 
+    const settings = await readSettings(
+      alice,
+      new URL(`p/restored${PROJECT_URL_PATH}settings`, url)
+    );
+
     assert.deepEqual([imported.status, invalid.status], [201, 400]);
     assert.deepEqual(
       archiveAssetIds(new Uint8Array(await restored.arrayBuffer())),
       archiveAssetIds(archive)
     );
+    assert.deepEqual(settings.physics, kMoonPhysics);
     assert.deepEqual(
       (await listProjects(alice, new URL(`.${PROJECTS_URL_PATH}`, url))).map((project) => project.slug),
       ["castle", "restored"]
     );
   });
 });
+
+async function readSettings(
+  account: ServerBrowser,
+  url: URL
+): Promise<ProjectSettingsReply> {
+  const response = await account.fetch(url);
+  assert.equal(response.status, 200);
+
+  return projectSettingsReplySchema.parse(await response.json());
+}
 
 function archiveAssetIds(
   bytes: Uint8Array

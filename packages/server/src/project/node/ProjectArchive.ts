@@ -13,13 +13,18 @@ import {
 
 // Import Internal Dependencies
 import type { Project } from "./Project.ts";
+import type { ProjectSettings } from "./ProjectSettings.ts";
+import { readArchivedSettings } from "./SettingsArchive.ts";
 
 // CONSTANTS
 const kArchiveExtension = ".zip";
 
+type ArchivedProjectSettings = Pick<ProjectSettings, "archived" | "restore">;
+
 export interface ProjectArchiveOptions {
   project: Pick<Project, "access" | "name">;
   backend: ArchiveBackend;
+  settings: ArchivedProjectSettings;
 }
 
 export class ProjectArchive {
@@ -27,12 +32,14 @@ export class ProjectArchive {
 
   #project: Pick<Project, "access">;
   #backend: ArchiveBackend;
+  #settings: ArchivedProjectSettings;
 
   constructor(
     options: ProjectArchiveOptions
   ) {
     this.#project = options.project;
     this.#backend = options.backend;
+    this.#settings = options.settings;
     this.fileName = `${options.project.name}${kArchiveExtension}`;
   }
 
@@ -41,7 +48,9 @@ export class ProjectArchive {
   ): Promise<Uint8Array> {
     this.#project.access.projectRights(account.role).require("export");
 
-    const archive = await exportAssetArchive(this.#backend);
+    const archive = await exportAssetArchive(this.#backend, {
+      project: this.#settings.archived()
+    });
     if (!archive.ok) {
       throw archive.val;
     }
@@ -53,6 +62,7 @@ export class ProjectArchive {
     account: Account,
     archive: AssetArchive
   ): Promise<ImportReport> {
+    await this.#settings.restore(account, readArchivedSettings(archive.project));
     const report = await importAssetArchive(this.#backend, archive, {
       onConflict: "replace",
       actor: {

@@ -91,9 +91,12 @@ export function readAssetArchive(
     return Err(error);
   }
 
+  const { root, missing, project } = manifest.val;
+
   return Ok({
-    root: manifest.val.root,
+    root,
     assets,
-    missing: manifest.val.missing
+    missing,
+    ...(project === undefined ? {} : { project })
   });
 }
