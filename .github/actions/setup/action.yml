@@ -11,6 +11,9 @@ inputs:
   install:
     description: Run pnpm install
     default: 'true'
+  cache:
+    description: Restore and save the pnpm store with the Actions cache
+    default: 'true'
   cache-dependency-path:
     description: Lockfiles whose contents key the pnpm store cache
     default: pnpm-lock.yaml
@@ -25,8 +28,9 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
         registry-url: ${{ inputs.registry-url }}
-        cache: ${{ inputs.install == 'true' && 'pnpm' || '' }}
+        cache: ${{ inputs.install == 'true' && inputs.cache == 'true' && 'pnpm' || '' }}
         cache-dependency-path: ${{ inputs.cache-dependency-path }}
+        package-manager-cache: false
     - name: Install dependencies
       if: inputs.install == 'true'
       shell: bash
