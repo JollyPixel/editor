@@ -4,6 +4,7 @@
     "../tsconfig/check.json"
   ],
   "include": [
-    ".vitepress/**/*.mts"
+    ".vitepress/**/*.mts",
+    "scripts/**/*.ts"
   ]
 }

@@ -63,3 +63,31 @@ describe("ChangeSet.selectors", () => {
     }
   });
 });
+
+describe("ChangeSet.touchesDocs", () => {
+  it("is true when the site, a package's Markdown or a shared file changes", () => {
+    const files = [
+      "docs/.vitepress/config.mts",
+      "docs/pnpm-lock.yaml",
+      "packages/ui/README.md",
+      "packages/ecs/docs/components/orbit-fly-camera.md",
+      "packages/asset/docs/images/flow.png",
+      "pnpm-workspace.yaml",
+      ".github/workflows/node.js.yml"
+    ];
+
+    for (const file of files) {
+      assert.ok(new ChangeSet("HEAD~1", [file], new Set()).touchesDocs(), file);
+    }
+  });
+
+  it("is false when only package code or tests change", () => {
+    const changes = new ChangeSet(
+      "HEAD~1",
+      ["packages/ui/src/index.ts", "packages/ui/test/button.spec.ts"],
+      new Set()
+    );
+
+    assert.equal(changes.touchesDocs(), false);
+  });
+});

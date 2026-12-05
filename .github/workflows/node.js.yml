@@ -19,6 +19,7 @@ jobs:
       e2e: ${{ steps.affected.outputs.e2e }}
       test: ${{ steps.affected.outputs.test }}
       build: ${{ steps.affected.outputs.build }}
+      docs: ${{ steps.affected.outputs.docs }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -59,8 +60,31 @@ jobs:
         run: pnpm run lint
       - name: Run script tests
         run: pnpm run test:scripts
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit # TODO: change to 'egress-policy: block' after couple of runs
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            docs/pnpm-lock.yaml
+      - name: Install docs dependencies
+        run: pnpm --dir docs install --frozen-lockfile
+      - name: Type-check docs
+        run: node scripts/typecheck/run.ts docs
       - name: Build docs
-        run: pnpm run docs:build
+        run: pnpm --dir docs run build
 
   typecheck:
     runs-on: ubuntu-latest

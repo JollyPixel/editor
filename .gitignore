@@ -107,6 +107,9 @@ dist
 # vitepress cache directory
 **/.vitepress/cache
 
+# docs site source, linked to packages/ by docs/scripts/link-content.ts
+docs/content
+
 # Docusaurus cache and generated files
 .docusaurus
 

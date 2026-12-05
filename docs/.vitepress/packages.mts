@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import { fileURLToPath } from "node:url";
+
 export interface DocumentedPackage {
   dir: string;
   text: string;
@@ -5,10 +8,20 @@ export interface DocumentedPackage {
 
 export interface PackageGroup {
   text: string;
-  packages: DocumentedPackage[];
+  packages: readonly DocumentedPackage[];
 }
 
-export const packageGroups: PackageGroup[] = [
+export const CONTENT_DIR = fileURLToPath(new URL("../content", import.meta.url));
+
+export const IGNORED_FILES: readonly string[] = [
+  "CHANGELOG.md",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "SPEC.md",
+  "PLAN.md"
+];
+
+export const PACKAGE_GROUPS: readonly PackageGroup[] = [
   {
     text: "Engine",
     packages: [
@@ -67,5 +80,5 @@ export const packageGroups: PackageGroup[] = [
   }
 ];
 
-export const documentedPackages: DocumentedPackage[] = packageGroups
+export const DOCUMENTED_PACKAGES: readonly DocumentedPackage[] = PACKAGE_GROUPS
   .flatMap((group) => group.packages);

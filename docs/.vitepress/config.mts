@@ -1,20 +1,30 @@
+// Import Node.js Dependencies
+import fs from "node:fs";
+
 // Import Third-party Dependencies
 import { defineConfig } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
 
 // Import Internal Dependencies
 import {
-  packageGroups,
-  documentedPackages
+  CONTENT_DIR,
+  DOCUMENTED_PACKAGES,
+  IGNORED_FILES,
+  PACKAGE_GROUPS
 } from "./packages.mts";
-import { sidebarForPackages } from "./sidebar.mts";
-import { ignoredDeadLinks } from "./deadlinks.mts";
+import { sidebarForPackage } from "./sidebar.mts";
 import { writeLlmsFiles } from "./llms.mts";
+
+// CONSTANTS
+const kDocumentedDirs = new Set(DOCUMENTED_PACKAGES.map(({ dir }) => dir));
+const kUndocumentedDirs = fs.readdirSync(CONTENT_DIR, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && !kDocumentedDirs.has(entry.name))
+  .map((entry) => entry.name);
 
 export default withMermaid(defineConfig({
   title: "JollyPixel",
   description: "The collaborative 3D HTML5 game maker",
-  srcDir: "../packages",
+  srcDir: CONTENT_DIR,
   buildEnd(siteConfig) {
     writeLlmsFiles(siteConfig.outDir, siteConfig.site);
   },
@@ -22,38 +32,42 @@ export default withMermaid(defineConfig({
   srcExclude: [
     "**/public/**",
     "**/node_modules/**",
-    "**/CHANGELOG.md",
-    "**/AGENTS.md",
-    "**/CLAUDE.md",
-    "**/SPEC.md",
-    "**/PLAN.md",
     "**/examples/**",
-    "bench/**",
-    "assets/**",
-    "editors/**",
-    "studio/**"
+    ...IGNORED_FILES.map((name) => `**/${name}`),
+    ...kUndocumentedDirs.map((dir) => `${dir}/**`)
   ],
   themeConfig: {
-    nav: [
-      ...packageGroups.map((group) => ({
-        text: group.text,
-        items: group.packages.map(({ dir, text }) => ({
-          text,
-          link: `/${dir}/README`,
-          activeMatch: `^/${dir}/`
-        }))
+    nav: PACKAGE_GROUPS.map((group) => ({
+      text: group.text,
+      items: group.packages.map(({ dir, text }) => ({
+        text,
+        link: `/${dir}/README`,
+        activeMatch: `^/${dir}/`
       }))
-    ],
+    })),
     search: {
       provider: "local"
     },
-    sidebar: sidebarForPackages(documentedPackages.map(({ dir }) => dir)),
+    sidebar: Object.fromEntries(
+      DOCUMENTED_PACKAGES.map(({ dir }) => [
+        `/${dir}/`,
+        [{ items: sidebarForPackage(dir).items }]
+      ])
+    ),
     socialLinks: [
       { icon: "github", link: "https://github.com/JollyPixel/editor" }
     ]
   },
-  ignoreDeadLinks: ignoredDeadLinks,
+  ignoreDeadLinks: [
+    /(CONTRIBUTING|LICENSE|NOTICE)$/,
+    /^http:\/\/localhost/,
+    /(^|\/)bench(\/|$)/,
+    /(^|\/)editors\//
+  ],
   vite: {
+    resolve: {
+      preserveSymlinks: true
+    },
     optimizeDeps: {
       entries: [],
       include: ["mermaid", "fastdom"]
