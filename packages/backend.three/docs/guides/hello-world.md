@@ -4,8 +4,7 @@
 ## Prerequisites
 
 - Node.js v24 or higher
-- [Vite](https://vite.dev/) with `vite-plugin-checker` (TypeScript checks)
-  and `vite-plugin-glsl` (shader imports)
+- [Vite](https://vite.dev/)
 
 ## 1. Project Setup
 
@@ -16,30 +15,16 @@ mkdir my-jolly-game
 cd my-jolly-game
 npm init -y
 npm i @jolly-pixel/ecs @jolly-pixel/backend.three three
-npm i -D @types/three typescript vite vite-plugin-checker vite-plugin-glsl
+npm i -D @types/three typescript vite
 ```
 
 Set `"type": "module"` in `package.json` and add a `"dev": "vite"` script.
 
 ## 2. Vite Configuration
 
-Create a minimal `vite.config.ts`:
-
-```js
-import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
-import glsl from "vite-plugin-glsl";
-
-// https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [
-    checker({
-      typescript: true
-    }),
-    glsl()
-  ]
-});
-```
+The runtime needs no Vite plugin, so the project needs no `vite.config.ts`.
+The [web platform guide](./platforms/web.md#optional-source-plugins) lists the
+plugins to add for GLSL, WebAssembly or type checks in the dev server.
 
 ## 3. HTML Entry Point
 

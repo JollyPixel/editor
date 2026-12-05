@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 
 // Import Third-party Dependencies
 import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
 import { PORTS } from "@jolly-pixel/e2e";
 
 export default defineConfig({
@@ -24,12 +23,5 @@ export default defineConfig({
     port: PORTS.console,
     strictPort: true,
     allowedHosts: true
-  },
-  plugins: [
-    checker({
-      typescript: {
-        tsconfigPath: "examples/tsconfig.json"
-      }
-    })
-  ]
+  }
 });

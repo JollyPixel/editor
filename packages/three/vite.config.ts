@@ -4,7 +4,6 @@ import { globSync } from "node:fs";
 
 // Import Third-party Dependencies
 import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
 import {
   PresenceOnlyExtension
 } from "@jolly-pixel/network";
@@ -43,11 +42,6 @@ export default defineConfig({
     allowedHosts: true
   },
   plugins: [
-    checker({
-      typescript: {
-        tsconfigPath: "examples/tsconfig.json"
-      }
-    }),
     createWebSocketNetworkPlugin({
       extensions: [
         new PresenceOnlyExtension(PEER_FRUSTUM_ROOM),

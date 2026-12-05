@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import { defineConfig } from "vite";
-import checker from "vite-plugin-checker";
 import {
   createAssetServerPlugin,
   createProjectKindsPlugin,
@@ -56,7 +55,6 @@ export default defineConfig((env) => {
     },
     plugins: [
       mode.plugins(),
-      mode.serve && !mode.e2e && checker({ typescript: true }),
       createProjectKindsPlugin(kinds),
       createAssetServerPlugin({
         root: import.meta.dirname,
