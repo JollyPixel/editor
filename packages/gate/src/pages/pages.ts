@@ -2,6 +2,7 @@
 import { Username } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
+import { invitationToken } from "../signin/nextPath.ts";
 import {
   SafeHtml,
   html
@@ -70,9 +71,13 @@ export function landingPage(
       Continue with ${provider.label}
     </a>`);
 
-  return page("Sign in", html`
-    <h1>Sign in</h1>
-    <p>Choose how to enter the studio.</p>
+  const invited = invitationToken(nextPath) !== null;
+
+  return page(invited ? "You are invited" : "Sign in", html`
+    <h1>${invited ? "You are invited" : "Sign in"}</h1>
+    <p>${invited ?
+      "Sign in or create your account to join the project." :
+      "Choose how to enter the studio."}</p>
     <div class="actions">${links}
       <a class="button secondary" href="${GATE_URL_PATH}local?next=${next}">
         Sign in with a JollyPixel account

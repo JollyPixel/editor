@@ -36,6 +36,7 @@ import {
   type PageContent
 } from "./pages/pages.ts";
 import {
+  invitationToken,
   parseNextPath,
   projectPrefix
 } from "./signin/nextPath.ts";
@@ -313,7 +314,7 @@ export class GateServer implements AsyncDisposable {
     this.#identities.link(identity, account);
     const joined = projectPrefix(nextPath) === null ?
       signedIn :
-      await this.#signIn(body, nextPath);
+      await this.#signIn(body, nextPath, identity.verifiedEmails);
 
     return this.#page(
       reply.header("set-cookie", [
@@ -363,8 +364,8 @@ export class GateServer implements AsyncDisposable {
       username,
       create: true
     };
-    let result = await this.#signIn(body, choice.nextPath);
-    if (!result.ok && result.status === 404) {
+    let result = await this.#signIn(body, choice.nextPath, choice.identity.verifiedEmails);
+    if (!result.ok && result.code === "not-found") {
       result = await this.#signIn(body, "/");
     }
     if (result.ok) {
@@ -394,10 +395,18 @@ export class GateServer implements AsyncDisposable {
 
   async #signIn(
     body: { username: string; create?: boolean; },
-    nextPath: string
+    nextPath: string,
+    verifiedEmails: readonly string[] = []
   ): Promise<StudioSignInResult> {
+    const token = invitationToken(nextPath);
     try {
-      return await this.#studio.signIn(body, nextPath);
+      return await this.#studio.signIn(token === null ? body : {
+        ...body,
+        invitation: {
+          token,
+          emails: [...verifiedEmails]
+        }
+      }, nextPath);
     }
     catch (error) {
       if (error instanceof StudioSignInError) {
@@ -421,6 +430,18 @@ export class GateServer implements AsyncDisposable {
         return this.#page(reply, 403, messagePage(
           "Invitation required",
           "This project accepts new people by invitation only. Ask one of its admins for an invitation."
+        ));
+      case "invitation-not-found":
+        return this.#page(reply, 404, messagePage(
+          "Invitation unavailable",
+          "This invitation has expired, was already used or was revoked. " +
+          "Ask the project's admins for a new one."
+        ));
+      case "invitation-refused":
+        return this.#page(reply, 403, messagePage(
+          "Invitation refused",
+          "This invitation is for another email address. " +
+          "Sign in with the GitHub or Google account it was sent to."
         ));
       case "refused":
         return this.#page(reply, 403, messagePage(

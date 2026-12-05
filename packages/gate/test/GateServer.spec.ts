@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import type { GitHubAccount } from "./helpers/FakeProviders.ts";
 import {
+  INVITED_PROJECT,
   OWNER,
   serveGate
 } from "./helpers/gate.ts";
@@ -198,6 +199,40 @@ describe("GateServer", () => {
 
     assert.equal(refused.status, 403);
     assert.match(await refused.text(), /Invitation required/);
+    assert.equal((await gate.trustedSignIn("Octo")).status, 404);
+  });
+
+  test("lets a new person into an invite-only project through an invitation link, once", async() => {
+    await using gate = await serveGate("invite");
+    const next = `${INVITED_PROJECT}?invitation=${await gate.invite("spectator")}`;
+    const visitor = gate.visitor();
+
+    const landing = await visitor.get(`/_gate/?next=${encodeURIComponent(next)}`);
+    assert.match(await landing.text(), /You are invited/);
+    await gate.signIn(visitor, "github", kOctocat, next);
+    const created = await visitor.postUsername("Octo");
+
+    assert.equal(created.status, 303);
+    assert.equal(created.headers.get("location"), next);
+    assert.equal((await (await gate.me(visitor)).json()).account.role, "spectator");
+
+    const late = gate.visitor();
+    await gate.signIn(late, "github", { id: 1, login: "late", emails: [] }, next);
+    const refused = await late.postUsername("Late");
+    assert.equal(refused.status, 404);
+    assert.match(await refused.text(), /Invitation unavailable/);
+  });
+
+  test("keeps an email-bound invitation for the person whose provider vouches for that address", async() => {
+    await using gate = await serveGate("invite");
+    const next = `${INVITED_PROJECT}?invitation=${await gate.invite("member", "someone@example.org")}`;
+    const visitor = gate.visitor();
+    await gate.signIn(visitor, "github", kOctocat, next);
+
+    const refused = await visitor.postUsername("Octo");
+
+    assert.equal(refused.status, 403);
+    assert.match(await refused.text(), /Invitation refused/);
     assert.equal((await gate.trustedSignIn("Octo")).status, 404);
   });
 

@@ -126,9 +126,9 @@ The members of one project, from [`Accounts.realm`](#realmid-options): who belon
 
 ### `register(body, requester)`
 
-Registers an account for [`POST register`](#post-register) and gives it a membership in the realm, in one transaction: no account is created when the realm refuses it. `body` is a `RegistrationBody`, `{ username, password, masterPassword? }`, and `requester` is as in [`Accounts.login`](#loginbody-requester).
+Registers an account for [`POST register`](#post-register) and gives it a membership in the realm, in one transaction: no account is created when the realm refuses it. `body` is a `RegistrationBody`, `{ username, password, masterPassword?, invitation? }`, and `requester` is as in [`Accounts.login`](#loginbody-requester).
 
-The first account of the server becomes its owner. Later ones follow the realm's `join` mode: `"open"` resolves to `{ status: "active", account, cookie }` with the new `Member` and its session, `"request"` to `{ status: "pending", cookie }`, an access request with a server-wide session the realm refuses until an admin approves it, and `"invite"` throws `InvitationRequiredError`. Every refusal listed under `POST register` throws an `AccountsError` with the code named there.
+The first account of the server becomes its owner. Later ones follow the realm's `join` mode: `"open"` resolves to `{ status: "active", account, cookie }` with the new `Member` and its session, `"request"` to `{ status: "pending", cookie }`, an access request with a server-wide session the realm refuses until an admin approves it, and `"invite"` throws `InvitationRequiredError`. With an `invitation` token, the account becomes an active member with the invitation's role whatever the mode, and the invitation is spent; an unknown, spent or expired token throws `InvitationNotFoundError` and an invitation bound to an email `InvitationRefusedError`, before anything is created. Every refusal listed under `POST register` throws an `AccountsError` with the code named there.
 
 ### `login(body, requester)`
 
@@ -141,6 +141,14 @@ Enters a signed-in account into the realm for [`POST join`](#post-join), followi
 ### `invite(actorId, username, role)`
 
 Makes an account a member of the realm with `role`, or approves its waiting request with that role, whatever the `join` mode. `actorId` must be an admin of the realm and `role` one of its roles. Returns the `Member`, or throws `AccountChangeRefusedError` when the actor is not an admin, the role is unknown, no account has that username, the account is the owner, or it is already a member.
+
+### `invitation(token, verifiedEmails?)`
+
+The live [`Invitation`](./Accounts.md#invitation) of a link's token, checked without spending it. `verifiedEmails` are the addresses an identity provider vouches for, compared without case. Throws `InvitationNotFoundError` for a token that is unknown, spent, revoked or expired, and `InvitationRefusedError` when the invitation is bound to an address not in `verifiedEmails` or its role is no longer declared.
+
+### `redeem(token, accountId, verifiedEmails?)`
+
+Uses an invitation for an existing account and returns its `Member`. An account outside the realm becomes an active member with the invitation's role, and a waiting request is approved with it; either way the invitation is spent and an `"invited"` activity names its creator as the actor. The owner and an active member get their current standing back, and the invitation stays. Throws as [`invitation`](#invitationtoken-verifiedemails) does, and `AccountChangeRefusedError` for an unknown account.
 
 ### `admit(accountId)`
 
@@ -230,7 +238,8 @@ type AccountActivity =
   | { type: "denied" | "owner-transferred" | "removed" | "deleted"; actorId; accountId; username }
   | { type: "role-changed"; actorId; accountId; username; from; to }
   | { type: "share-link-created" | "share-link-revoked"; actorId; linkId; assetId }
-  | { type: "agent-token-created" | "agent-token-revoked"; actorId; tokenId; name };
+  | { type: "agent-token-created" | "agent-token-revoked"; actorId; tokenId; name }
+  | { type: "invitation-created" | "invitation-revoked"; actorId; invitationId; role };
 ```
 
 A registration and a join are their own actor. A share link that expires reports nothing.
@@ -246,6 +255,10 @@ The realm's [`ShareLinks`](#sharelinks).
 ### `agentTokens`
 
 The realm's [`AgentTokens`](#agenttokens).
+
+### `invitations`
+
+The realm's [`Invitations`](#invitations-1).
 
 ### `extension`
 
@@ -337,9 +350,25 @@ Closes the connections of a live token of `ownerId` and returns the token. They 
 
 Encodes `image` with [`AvatarImage.encode`](#avatarimageencodeinput), stores it as the avatar of a live token of `ownerId` and resolves to the token with its new `avatar` path. The agent's open connections get the new avatar through [`watchProfiles`](#watchprofileslistener) without reconnecting. Throws `AgentTokenNotFoundError` like `revoke`, and `InvalidAvatarError` for bytes that are not an image.
 
+## `Invitations`
+
+The invitation links of one realm. Only an admin of the realm manages them; a link is used through [`AccountsRealm.register`](#registerbody-requester), [`redeem`](#redeemtoken-accountid-verifiedemails) or the `invitation` field of the [HTTP routes](#http-routes).
+
+### `create(actorId, { role, email? })`
+
+Creates an invitation for `role` and returns `{ invitation, token }`: the [`Invitation`](./Accounts.md#invitation) and the credential of its link, 256 random bits. The database keeps only a SHA-256 digest of `token`, so it cannot be shown again. An empty `email` means anyone with the link. Throws `InvitationRefusedError` when `actorId` is not an admin, `role` is not a role of the realm, or `email` is not an address.
+
+### `pending(actorId)`
+
+The live invitations of the realm, oldest first. Throws `InvitationRefusedError` when `actorId` is not an admin.
+
+### `revoke(actorId, invitationId)`
+
+Deletes a live invitation and returns it; its link stops working. Throws `InvitationRefusedError` when `actorId` is not an admin, and `InvitationNotFoundError` for an unknown, spent or expired invitation.
+
 ## `AccountsDatabase`
 
-The SQLite database (`node:sqlite`) that holds the accounts, their sessions, avatars and preferences, the server owner, and the memberships, share links and agent tokens of every realm. `Accounts` reads and writes it: a host only opens it.
+The SQLite database (`node:sqlite`) that holds the accounts, their sessions, avatars and preferences, the server owner, and the memberships, share links, agent tokens and invitations of every realm. `Accounts` reads and writes it: a host only opens it.
 
 ### `AccountsDatabase.open(location?)`
 
@@ -422,17 +451,19 @@ Errors answer `{ code, message }`, where `code` is an `AccountsFailureCode`. Bes
 
 ### `POST register`
 
-`{ username, password, masterPassword? }` creates an account with a membership in the project, sets the session cookie and answers 201 with `{ account }`, a `Member`. `password` must be a pre-hash from `prehashPassword` (43 base64url characters); anything else is refused with 400 `invalid-password`, so a plaintext password is never stored by mistake. A taken name answers 409 `username-taken`. A missing master password answers 403 `master-password-required` for the first account, and a wrong one 403 `invalid-master-password`. Later registrations ignore the master password and follow the project's join mode: under `"request"` the route stores an access request and answers 202 with no body and the server-wide session cookie, as `POST login` does for a pending account, or 429 `access-requests-full` past `maxRequests`, and under `"invite"` it answers 403 `invitation-required` before creating anything. The master password is sent as typed: the server holds it in plain form already. Every registration counts against the client address, whatever its outcome; past `throttle.registrations`, the route answers 429 `throttled` with `Retry-After`.
+`{ username, password, masterPassword? }` creates an account with a membership in the project, sets the session cookie and answers 201 with `{ account }`, a `Member`. `password` must be a pre-hash from `prehashPassword` (43 base64url characters); anything else is refused with 400 `invalid-password`, so a plaintext password is never stored by mistake. A taken name answers 409 `username-taken`. A missing master password answers 403 `master-password-required` for the first account, and a wrong one 403 `invalid-master-password`. Later registrations ignore the master password and follow the project's join mode: under `"request"` the route stores an access request and answers 202 with no body and the server-wide session cookie, as `POST login` does for a pending account, or 429 `access-requests-full` past `maxRequests`, and under `"invite"` it answers 403 `invitation-required` before creating anything. An `invitation` token makes the account an active member with the invitation's role whatever the mode, or answers 404 `invitation-not-found` or 403 `invitation-refused` before creating anything. The master password is sent as typed: the server holds it in plain form already. Every registration counts against the client address, whatever its outcome; past `throttle.registrations`, the route answers 429 `throttled` with `Retry-After`.
 
 ### `POST login`
 
 `{ username, password }` sets a new session cookie and answers 200 with `{ account }`, or 401 `invalid-credentials`. With the right password, an account whose request waits answers 403 `account-pending` and an account outside the project 403 `membership-required`, both with the server-wide session cookie, so the account can [join](#post-join) without signing in again. An attempt counts against both the username and the client address before its password is checked, so parallel requests cannot exceed `throttle.attempts`. Past the limit, the route answers 429 `throttled` with `Retry-After`, and the refused attempt counts for nothing. A success clears the username's count and gives the address its attempt back.
 
+An `invitation` token makes an account outside the project, or one whose request waits, an active member with the invitation's role, as [`redeem`](#redeemtoken-accountid-verifiedemails) does, instead of answering 403.
+
 Anyone can lock a username out for `throttle.windowMs` by failing its login `throttle.attempts` times.
 
 ### `POST join`
 
-Enters the session's account into the project, following its join mode: 201 with `{ account }` under `"open"`, 202 with no body under `"request"`, 403 `invitation-required` under `"invite"`, and 429 `access-requests-full` past `maxRequests`. Without a session it answers 401 `unauthenticated`.
+Enters the session's account into the project, following its join mode: 201 with `{ account }` under `"open"`, 202 with no body under `"request"`, 403 `invitation-required` under `"invite"`, and 429 `access-requests-full` past `maxRequests`. A body `{ invitation }` uses an invitation instead and answers 201 with `{ account }`. Without a session it answers 401 `unauthenticated`.
 
 ### `POST logout`
 

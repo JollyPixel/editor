@@ -27,8 +27,8 @@ export const trustedSignInBodySchema = z.strictObject({
 export const projectTrustedSignInBodySchema = z.strictObject({
   ...trustedSignInBodySchema.shape,
   invitation: z.strictObject({
-    invitedBy: kName,
-    role: kName
+    token: z.string().min(1).max(64),
+    emails: z.array(z.string().max(254)).max(20).default([])
   }).optional()
 });
 

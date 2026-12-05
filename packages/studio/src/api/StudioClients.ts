@@ -3,6 +3,7 @@ import {
   AUDIT_URL_PATH,
   GAME_URL_PATH,
   GOLEM_TOKENS_URL_PATH,
+  INVITATIONS_URL_PATH,
   PREFERENCES_URL_PATH,
   PROJECT_URL_PATH,
   SHARES_URL_PATH
@@ -11,6 +12,7 @@ import {
 // Import Internal Dependencies
 import { AuditClient } from "../audit/AuditClient.ts";
 import { AgentTokensClient } from "../golem/AgentTokensClient.ts";
+import { InvitationsClient } from "../invitations/InvitationsClient.ts";
 import { PreferencesClient } from "../preferences/PreferencesClient.ts";
 import { ProjectArchiveClient } from "../project/ProjectArchiveClient.ts";
 import { ProjectSettingsClient } from "../project/ProjectSettingsClient.ts";
@@ -35,7 +37,8 @@ export class StudioClients {
       project: new ProjectSettingsClient(project),
       audit: new AuditClient(endpoint(AUDIT_URL_PATH)),
       preferences: new PreferencesClient(endpoint(PREFERENCES_URL_PATH)),
-      agentTokens: new AgentTokensClient(endpoint(GOLEM_TOKENS_URL_PATH))
+      agentTokens: new AgentTokensClient(endpoint(GOLEM_TOKENS_URL_PATH)),
+      invitations: new InvitationsClient(endpoint(INVITATIONS_URL_PATH))
     });
   }
 
@@ -45,6 +48,7 @@ export class StudioClients {
   readonly audit: AuditClient;
   readonly preferences: PreferencesClient;
   readonly agentTokens: AgentTokensClient;
+  readonly invitations: InvitationsClient;
 
   private constructor(
     clients: StudioClientSet
@@ -55,6 +59,7 @@ export class StudioClients {
     this.audit = clients.audit;
     this.preferences = clients.preferences;
     this.agentTokens = clients.agentTokens;
+    this.invitations = clients.invitations;
   }
 }
 
@@ -65,4 +70,5 @@ interface StudioClientSet {
   audit: AuditClient;
   preferences: PreferencesClient;
   agentTokens: AgentTokensClient;
+  invitations: InvitationsClient;
 }

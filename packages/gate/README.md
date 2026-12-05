@@ -93,6 +93,12 @@ which checks sessions and tokens itself. The proxy must also refuse
   join mode decides: open projects let them in, projects that take requests
   leave them waiting for an admin, and invite-only projects refuse them
   without creating anything.
+- **Someone with an invitation link** (`/p/<slug>/?invitation=<token>`,
+  created by a project admin in the studio) gets in whatever the join mode,
+  with the invitation's role, by any of the paths above. The gate reads the
+  token from `next` and passes it to the project with the verified emails of
+  the provider. A link bound to an email works only for a GitHub or Google
+  account that vouches for that address.
 - **The server owner** never signs in through the gate.
 
 If an account linked in the gate no longer exists in the studio, the gate

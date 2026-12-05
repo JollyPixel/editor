@@ -3,7 +3,7 @@ import { ACCOUNTS_URL_PATH } from "@jolly-pixel/accounts";
 import {
   TRUSTED_SIGN_IN_ROUTES,
   trustedSignInReplySchema,
-  type TrustedSignInBody,
+  type ProjectTrustedSignInBody,
   type TrustedSignInReply
 } from "@jolly-pixel/server";
 import * as z from "zod";
@@ -61,10 +61,13 @@ export class StudioSignIn {
   }
 
   async signIn(
-    body: TrustedSignInBody,
+    body: ProjectTrustedSignInBody,
     nextPath = "/"
   ): Promise<StudioSignInResult> {
-    const route = `${projectPrefix(nextPath) ?? "/"}${ACCOUNTS_URL_PATH.slice(1)}`;
+    const prefix = projectPrefix(nextPath);
+    const { invitation, ...serverWide } = body;
+    const sent = prefix === null || invitation === undefined ? serverWide : body;
+    const route = `${prefix ?? "/"}${ACCOUNTS_URL_PATH.slice(1)}`;
     const url = new URL(`.${route}${TRUSTED_SIGN_IN_ROUTES.signIn.path}`, this.#studioUrl);
     let response: Response;
     try {
@@ -75,7 +78,7 @@ export class StudioSignIn {
           "content-type": "application/json",
           "x-forwarded-proto": this.#secure ? "https" : "http"
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(sent),
         redirect: "error",
         signal: AbortSignal.timeout(kRequestTimeoutMs)
       });

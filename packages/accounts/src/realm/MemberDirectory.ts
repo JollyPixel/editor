@@ -18,10 +18,14 @@ import type { Username } from "../account/Username.ts";
 import { AccountChangeRefusedError } from "../account/errors/AccountChangeRefusedError.ts";
 import { agentTokenSubject } from "../agent/AgentToken.ts";
 import type { AccountRoles } from "../auth/AccountRoles.ts";
+import type { Invitation } from "../invitation/Invitation.ts";
+import { InvitationNotFoundError } from "../invitation/errors/InvitationNotFoundError.ts";
+import { InvitationRefusedError } from "../invitation/errors/InvitationRefusedError.ts";
 import { AccessRequestsFullError } from "../registration/errors/AccessRequestsFullError.ts";
 import { AccountPendingError } from "../registration/errors/AccountPendingError.ts";
 import type { RegisterOptions } from "../registration/RegisterOptions.ts";
 import type { RegistrationResult } from "../registration/RegistrationResult.ts";
+import { SessionToken } from "../session/SessionToken.ts";
 import { shareLinkSubject } from "../share/ShareLinks.ts";
 import type { AccountsDatabase } from "../store/AccountsDatabase.ts";
 import type { JoinMode } from "./JoinMode.ts";
@@ -155,18 +159,35 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     address: string
   ): Promise<MemberRegistration> {
     const { username, password, options } = registration;
+    const token = options.invitation;
 
     await this.#accounts.admitRegistration(options.masterPassword, address);
     if (this.#accounts.claimed) {
-      this.#assertJoinable();
+      if (token === undefined) {
+        this.#assertJoinable();
+      }
+      else {
+        this.invitation(token);
+      }
     }
     const hash = await this.#accounts.hash(password);
-    const { account, membership } = this.#database.transaction(() => {
+    const { account, membership, invitation } = this.#database.transaction(() => {
       const inserted = this.#accounts.insert(username, hash);
+      if (inserted.owner || token === undefined) {
+        return {
+          account: inserted,
+          membership: inserted.owner ? null : this.#enroll(inserted.id),
+          invitation: null
+        };
+      }
+      const claimed = this.#claimInvitation(token, []);
+      const invited = Membership.active(this.realmId, inserted.id, claimed.role);
+      this.#database.memberships.save(invited);
 
       return {
         account: inserted,
-        membership: inserted.owner ? null : this.#enroll(inserted.id)
+        membership: invited,
+        invitation: claimed
       };
     });
     const pending = membership?.pending === true;
@@ -178,6 +199,9 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
       username: account.username,
       pending
     });
+    if (invitation !== null) {
+      this.#recordInvited(invitation, account);
+    }
 
     return pending ?
       {
@@ -188,6 +212,76 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
         status: "active",
         account: this.#toMember(account, membership)
       };
+  }
+
+  invitation(
+    token: string,
+    verifiedEmails: readonly string[] = []
+  ): Invitation {
+    const parsed = SessionToken.parse(token);
+    const invitation = parsed === null ?
+      null :
+      this.#database.invitations.byToken(this.realmId, parsed, Date.now());
+    if (invitation === null) {
+      throw new InvitationNotFoundError();
+    }
+    if (
+      invitation.email !== null &&
+      !verifiedEmails.some((email) => email.toLowerCase() === invitation.email)
+    ) {
+      throw new InvitationRefusedError(
+        "the invitation is for another email address, vouched for by GitHub or Google"
+      );
+    }
+    if (!this.#roles.has(invitation.role)) {
+      throw new InvitationRefusedError(
+        `the invited role "${invitation.role}" is no longer a role of the project`
+      );
+    }
+
+    return invitation;
+  }
+
+  redeem(
+    token: string,
+    accountId: string,
+    verifiedEmails: readonly string[] = []
+  ): Member {
+    const { account, membership, invitation } = this.#database.transaction(() => {
+      const redeeming = this.#database.accounts.byId(accountId);
+      if (redeeming === null) {
+        throw new AccountChangeRefusedError(
+          `no account has the id "${accountId}"`
+        );
+      }
+      const existing = redeeming.owner ?
+        null :
+        this.#database.memberships.find(this.realmId, accountId);
+      if (redeeming.owner || existing?.pending === false) {
+        return {
+          account: redeeming,
+          membership: existing,
+          invitation: null
+        };
+      }
+      const claimed = this.#claimInvitation(token, verifiedEmails);
+      const invited = existing === null ?
+        Membership.active(this.realmId, accountId, claimed.role) :
+        existing.approved(claimed.role);
+      this.#database.memberships.save(invited);
+
+      return {
+        account: redeeming,
+        membership: invited,
+        invitation: claimed
+      };
+    });
+    if (invitation !== null) {
+      this.emit("changed");
+      this.#recordInvited(invitation, account);
+    }
+
+    return this.#toMember(account, membership);
   }
 
   async login(
@@ -561,6 +655,29 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     this.#database.memberships.save(membership);
 
     return membership;
+  }
+
+  #claimInvitation(
+    token: string,
+    verifiedEmails: readonly string[]
+  ): Invitation {
+    const invitation = this.invitation(token, verifiedEmails);
+    this.#database.invitations.delete(invitation.id);
+
+    return invitation;
+  }
+
+  #recordInvited(
+    invitation: Invitation,
+    account: AccountEntity
+  ): void {
+    this.record({
+      type: "invited",
+      actorId: invitation.createdBy,
+      accountId: account.id,
+      username: account.username,
+      role: invitation.role
+    });
   }
 
   #assertJoinable(): void {

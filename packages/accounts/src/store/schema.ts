@@ -48,6 +48,19 @@ CREATE TABLE IF NOT EXISTS share_links (
 CREATE INDEX IF NOT EXISTS share_links_by_realm ON share_links (realm_id);
 CREATE INDEX IF NOT EXISTS share_links_by_creator ON share_links (created_by);
 
+CREATE TABLE IF NOT EXISTS invitations (
+  id TEXT PRIMARY KEY,
+  realm_id TEXT NOT NULL,
+  token_hash BLOB NOT NULL UNIQUE,
+  role TEXT NOT NULL,
+  email TEXT,
+  created_by TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS invitations_by_realm ON invitations (realm_id);
+
 CREATE TABLE IF NOT EXISTS agent_tokens (
   id TEXT PRIMARY KEY,
   realm_id TEXT NOT NULL,

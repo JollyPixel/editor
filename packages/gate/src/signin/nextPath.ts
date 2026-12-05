@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { INVITATION_PARAM } from "@jolly-pixel/accounts";
+
 // CONSTANTS
 const kLocalPath = /^\/(?:[^/\\].*)?$/u;
 const kFirstPrintable = 0x20;
@@ -22,6 +25,16 @@ export function projectPrefix(
   nextPath: string
 ): string | null {
   return kProjectPrefix.exec(nextPath)?.[0] ?? null;
+}
+
+export function invitationToken(
+  nextPath: string
+): string | null {
+  if (projectPrefix(nextPath) === null) {
+    return null;
+  }
+
+  return new URL(nextPath, "http://gate.invalid").searchParams.get(INVITATION_PARAM) || null;
 }
 
 function hasControlCharacter(
