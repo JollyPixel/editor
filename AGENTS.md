@@ -11,6 +11,21 @@ they cannot check.
 - Do not create commits unless explicitly requested. When committing, use
   `--no-gpg-sign` and add no `Co-Authored-By`, AI attribution, or similar
   trailers.
+- Before every push to a pull request, including amends, fixes and
+  force-pushes, review the final diff in two passes, after the tests pass:
+  1. Code quality, following
+     https://github.com/cursor/plugins/blob/main/cursor-team-kit/skills/thermo-nuclear-code-quality-review/SKILL.md:
+     look first for a restructuring that deletes branches, layers or wrappers
+     without changing behavior; refuse ad-hoc conditionals in existing flows,
+     a file pushed past 1,000 lines, needless casts or optionality, logic in
+     the wrong package, and near-duplicates of an existing helper. Prefer a
+     few structural findings to many cosmetic ones.
+  2. Security, with the `security-review` skill and the method of
+     https://github.com/cloudflare/security-audit-skill (principal, input,
+     check, boundary crossed, resource; verify each candidate on its own).
+
+  Fix real findings in the same change before pushing, and say which ones
+  were dismissed and why.
 
 ## Code
 
