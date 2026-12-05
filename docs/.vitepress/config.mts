@@ -65,7 +65,11 @@ export default withMermaid(defineConfig({
     ),
     socialLinks: [
       { icon: "github", link: "https://github.com/JollyPixel/editor" }
-    ]
+    ],
+    footer: {
+      message: `<a href="${kBase}legal/cgu.pdf">Terms of use</a> · ` +
+        `<a href="${kBase}legal/rgpd.pdf">Privacy policy</a>`
+    }
   },
   ignoreDeadLinks: [
     /(CONTRIBUTING|LICENSE|NOTICE)$/,
