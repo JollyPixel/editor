@@ -30,6 +30,7 @@ Workspaces are grouped by sub-domain. Each arrow shows what one sub-domain provi
 - [studio](./packages/studio) - One project, its assets and one editor per tab
 - [server](./packages/server) - HTTP and WebSocket server for projects and accounts
 - [desktop](./packages/desktop) - Electron app that runs a local studio server and opens studio windows
+- [gate](./packages/gate) - Sign-in portal that lets people into a studio with their GitHub or Google account
 - [editor.host](./packages/editors/host) - Shared launch, session and runtime boot for the editors
 - [preferences](./packages/preferences) - Preference scopes, validation and overrides for the studio and the editors
 
