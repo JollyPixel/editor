@@ -11,7 +11,7 @@ import {
 import { fileURLToPath } from "node:url";
 
 // Import Third-party Dependencies
-import { build } from "esbuild";
+import { build } from "rolldown";
 import {
   chromium,
   type Browser,
@@ -53,16 +53,17 @@ describe("camera post-processing on the GPU", { timeout: 120_000 }, () => {
 
   before(async() => {
     const bundle = await build({
-      entryPoints: [fileURLToPath(new URL("./fixtures/postProcessing.ts", import.meta.url))],
-      bundle: true,
+      input: fileURLToPath(new URL("./fixtures/postProcessing.ts", import.meta.url)),
+      platform: "browser",
       write: false,
-      format: "esm",
-      platform: "browser"
+      output: {
+        codeSplitting: false
+      }
     });
     server.on("request", (request, response) => {
       response.setHeader("Content-Type", request.url === "/probe.js" ?
         "text/javascript" : "text/html");
-      response.end(request.url === "/probe.js" ? bundle.outputFiles[0].text :
+      response.end(request.url === "/probe.js" ? bundle.output[0].code :
         "<!doctype html><title>Post-processing regression</title>");
     });
     server.listen(0, "127.0.0.1");

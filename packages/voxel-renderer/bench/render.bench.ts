@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 // Import Third-party Dependencies
-import { build } from "esbuild";
+import { build } from "rolldown";
 import { chromium } from "@playwright/test";
 
 // Import Internal Dependencies
@@ -36,16 +36,17 @@ const kScenarios: Scenario[] = [
 ];
 
 const bundle = await build({
-  entryPoints: [fileURLToPath(new URL("./fixtures/renderScene.ts", import.meta.url))],
-  bundle: true,
+  input: fileURLToPath(new URL("./fixtures/renderScene.ts", import.meta.url)),
+  platform: "browser",
   write: false,
-  format: "esm",
-  platform: "browser"
+  output: {
+    codeSplitting: false
+  }
 });
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", request.url === "/bench.js" ?
     "text/javascript" : "text/html");
-  response.end(request.url === "/bench.js" ? bundle.outputFiles[0].text :
+  response.end(request.url === "/bench.js" ? bundle.output[0].code :
     "<!doctype html><title>Render bench</title>");
 });
 server.listen(0, "127.0.0.1");

@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
 // Import Third-party Dependencies
-import { build } from "esbuild";
+import { build } from "rolldown";
 import {
   chromium,
   type Browser,
@@ -39,13 +39,14 @@ export async function openProbePage(
 ): Promise<ProbePage> {
   const { reportsConsole = reportsErrorsAndWarnings } = options;
   const bundle = await build({
-    entryPoints: [fileURLToPath(fixture)],
-    bundle: true,
+    input: fileURLToPath(fixture),
+    platform: "browser",
     write: false,
-    format: "esm",
-    platform: "browser"
+    output: {
+      codeSplitting: false
+    }
   });
-  const script = bundle.outputFiles[0].text;
+  const script = bundle.output[0].code;
   const server = createServer((request, response) => {
     const isScript = request.url === kProbeScript;
     response.setHeader("Content-Type", isScript ? "text/javascript" : "text/html");
