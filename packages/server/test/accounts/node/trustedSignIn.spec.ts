@@ -126,6 +126,19 @@ describe("trusted sign-in", () => {
     assert.deepEqual([reply.created, reply.account.username], [false, "Bob"]);
   });
 
+  test("refuses to create an account whose name is taken, in any case", async() => {
+    await using server = await trustedServer("open");
+    await server.signIn({ username: "Bob", create: true });
+
+    for (const username of ["bob", kOwner]) {
+      const response = await server.signIn({ username, create: true });
+
+      assert.equal(response.status, 409);
+      assert.equal((await response.json()).code, "username-taken");
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+  });
+
   test("answers 404 for an unknown account unless asked to create it", async() => {
     await using server = await trustedServer("open");
 

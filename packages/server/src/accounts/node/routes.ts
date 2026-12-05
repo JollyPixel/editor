@@ -324,9 +324,8 @@ export async function projectTrustedSignInRoutes(
     handler: async(request, reply) => {
       const { invitation, ...body } = request.body;
       const projectRealm = realm(request);
-      const creates = body.create && accounts.named(body.username) === null;
       if (invitation === undefined) {
-        if (creates && projectRealm.joinMode === "invite") {
+        if (body.create && projectRealm.joinMode === "invite") {
           throw new InvitationRequiredError();
         }
       }
@@ -399,10 +398,24 @@ async function resolveAccount(
     );
   }
   const existing = accounts.named(body.username);
-  const resolved = existing === null ?
-    await provision(accounts, body) :
-    { account: existing, created: false };
-  if (resolved.account.owner) {
+  if (body.create) {
+    if (existing !== null) {
+      throw new UsernameTakenError(body.username);
+    }
+
+    return {
+      account: await accounts.provision(body.username),
+      created: true
+    };
+  }
+  if (existing === null) {
+    throw new ApiError(
+      404,
+      "not-found",
+      `no account is named "${body.username}"`
+    );
+  }
+  if (existing.owner) {
     throw new ApiError(
       403,
       "refused",
@@ -410,39 +423,10 @@ async function resolveAccount(
     );
   }
 
-  return resolved;
-}
-
-async function provision(
-  accounts: Accounts,
-  body: TrustedSignInRoute["Body"]
-): Promise<ResolvedAccount> {
-  if (!body.create) {
-    throw new ApiError(
-      404,
-      "not-found",
-      `no account is named "${body.username}"`
-    );
-  }
-  try {
-    return {
-      account: await accounts.provision(body.username),
-      created: true
-    };
-  }
-  catch (error) {
-    const raced = error instanceof UsernameTakenError ?
-      accounts.named(body.username) :
-      null;
-    if (raced === null) {
-      throw error;
-    }
-
-    return {
-      account: raced,
-      created: false
-    };
-  }
+  return {
+    account: existing,
+    created: false
+  };
 }
 
 function assertInvitation(

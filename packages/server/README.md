@@ -229,9 +229,11 @@ does not exist. The host sends the secret as `Authorization: Bearer <secret>`
 and a JSON body:
 
 - `username`: the account to sign in, case ignored.
-- `create`: `true` to create the account when no account has that name. The
-  new account has no usable password. Defaults to `false`, which answers 404
-  for an unknown name.
+- `create`: `true` to create a new account with that name, which has no
+  usable password; a taken name answers 409 `username-taken`, so the host
+  never signs someone into an account it did not create for them. Defaults
+  to `false`, which signs an existing account in and answers 404 for an
+  unknown name.
 - `invitation`: `{ invitedBy, role }`, in a project's route only. The account
   joins with `role` if it is not a member yet, whatever the join mode, or its
   waiting request is approved with that role. `invitedBy` must name an admin
