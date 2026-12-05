@@ -19,6 +19,7 @@ import {
   GoogleProvider,
   IdentityStore,
   StudioSignIn,
+  type FooterLink,
   type OAuthClient
 } from "../../src/index.ts";
 import {
@@ -50,7 +51,8 @@ export interface ServedGate extends AsyncDisposable {
 }
 
 export async function serveGate(
-  join: JoinMode = "open"
+  join: JoinMode = "open",
+  footerLinks: readonly FooterLink[] = []
 ): Promise<ServedGate> {
   const project = await Project.open(
     path.join(import.meta.dirname, "..", "project"),
@@ -90,7 +92,8 @@ export async function serveGate(
         ...client("google"),
         endpoints: providers.google
       })
-    ]
+    ],
+    footerLinks
   });
   const url = await gate.listen(0, "127.0.0.1");
 

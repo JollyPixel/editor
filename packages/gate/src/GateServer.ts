@@ -25,13 +25,15 @@ import {
   type AuthorizationRequest,
   type OAuthProvider
 } from "./providers/OAuthProvider.ts";
-import type { SafeHtml } from "./pages/html.ts";
 import {
   GATE_URL_PATH,
   landingPage,
   messagePage,
   relayPage,
-  usernamePage
+  renderPage,
+  usernamePage,
+  type FooterLink,
+  type PageContent
 } from "./pages/pages.ts";
 import {
   parseNextPath,
@@ -103,6 +105,12 @@ export interface GateServerOptions {
    * @default 600_000
    */
   flowTimeout?: number;
+  /**
+   * Links shown at the bottom of every page, such as the terms of use and
+   * the privacy policy.
+   * @default []
+   */
+  footerLinks?: readonly FooterLink[];
 }
 
 export class GateServer implements AsyncDisposable {
@@ -114,6 +122,7 @@ export class GateServer implements AsyncDisposable {
   #identities: IdentityStore;
   #providers: Map<string, OAuthProvider>;
   #flows: SignInFlows<Flow>;
+  #footerLinks: FooterLink[];
   #choices: SignInFlows<Choice>;
 
   constructor(
@@ -128,6 +137,9 @@ export class GateServer implements AsyncDisposable {
       [...options.providers].map((provider) => [provider.id, provider])
     );
     this.#flows = new SignInFlows({ timeout });
+    this.#footerLinks = (options.footerLinks ?? []).map((link) => {
+      return { ...link };
+    });
     this.#choices = new SignInFlows({ timeout });
     this.app = Fastify();
     this.#routes(timeout);
@@ -428,7 +440,7 @@ export class GateServer implements AsyncDisposable {
   #page(
     reply: FastifyReply,
     status: number,
-    page: SafeHtml
+    page: PageContent
   ): FastifyReply {
     return reply
       .code(status)
@@ -436,7 +448,7 @@ export class GateServer implements AsyncDisposable {
       .header("content-security-policy", kContentSecurityPolicy)
       .header("referrer-policy", "same-origin")
       .header("cache-control", "no-store")
-      .send(page.value);
+      .send(renderPage(page, this.#footerLinks).value);
   }
 
   #cookie(

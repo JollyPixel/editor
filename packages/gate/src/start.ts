@@ -17,7 +17,8 @@ const gate = new GateServer({
     secure: settings.secure
   }),
   identities: await IdentityStore.open(settings.database(process.cwd())),
-  providers
+  providers,
+  footerLinks: settings.footerLinks
 });
 const url = await gate.listen(settings.port, settings.host);
 const offered = providers.map((provider) => provider.label).join(", ") || "no provider";

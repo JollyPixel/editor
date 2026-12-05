@@ -24,7 +24,10 @@ const kOctocat: GitHubAccount = {
 
 describe("GateServer", () => {
   test("offers each provider and the local account, keeping the page asked for", async() => {
-    await using gate = await serveGate();
+    await using gate = await serveGate("open", [
+      { label: "Terms of use", href: "/legal/terms.pdf" },
+      { label: "Privacy & data", href: "https://example.com/privacy.pdf" }
+    ]);
 
     const response = await gate.visitor().get("/_gate/?next=%2Fp%2Fdemo%2F");
     const page = await response.text();
@@ -38,6 +41,10 @@ describe("GateServer", () => {
     ]) {
       assert.ok(page.includes(`href="${href}"`), href);
     }
+    assert.ok(page.includes(
+      '<footer><a href="/legal/terms.pdf">Terms of use</a>' +
+      '<a href="https://example.com/privacy.pdf">Privacy &amp; data</a></footer>'
+    ));
   });
 
   test("lets a local account through to a local page only", async() => {

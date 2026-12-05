@@ -6,7 +6,10 @@ import { TRUSTED_SIGN_IN_SECRET_MIN_LENGTH } from "@jolly-pixel/server";
 import * as z from "zod";
 
 // Import Internal Dependencies
-import { GATE_URL_PATH } from "./pages/pages.ts";
+import {
+  GATE_URL_PATH,
+  type FooterLink
+} from "./pages/pages.ts";
 import { GitHubProvider } from "./providers/GitHubProvider.ts";
 import { GoogleProvider } from "./providers/GoogleProvider.ts";
 import type { OAuthProvider } from "./providers/OAuthProvider.ts";
@@ -19,6 +22,10 @@ export const DEFAULT_IDENTITY_DATABASE = "gate/identities.db";
 const kHttpUrl = z.url({
   protocol: /^https?$/u
 });
+const kLinkTarget = z.string().refine(
+  (value) => /^\/(?!\/)/u.test(value) || kHttpUrl.safeParse(value).success,
+  "expected a path on the public origin or an http(s) URL"
+);
 const kEnvironmentSchema = z.object({
   JOLLY_GATE_PORT: z.coerce
     .number()
@@ -37,7 +44,9 @@ const kEnvironmentSchema = z.object({
   JOLLY_GATE_GITHUB_CLIENT_ID: z.string().optional(),
   JOLLY_GATE_GITHUB_CLIENT_SECRET: z.string().optional(),
   JOLLY_GATE_GOOGLE_CLIENT_ID: z.string().optional(),
-  JOLLY_GATE_GOOGLE_CLIENT_SECRET: z.string().optional()
+  JOLLY_GATE_GOOGLE_CLIENT_SECRET: z.string().optional(),
+  JOLLY_GATE_TERMS_URL: kLinkTarget.optional(),
+  JOLLY_GATE_PRIVACY_URL: kLinkTarget.optional()
 })
   .refine(
     (env) => (env.JOLLY_GATE_GITHUB_CLIENT_ID === undefined) ===
@@ -64,6 +73,7 @@ export interface GateSettingsData {
   trustedSignInSecret: string;
   github?: ProviderCredentials;
   google?: ProviderCredentials;
+  footerLinks?: readonly FooterLink[];
 }
 
 export class GateSettings {
@@ -72,6 +82,7 @@ export class GateSettings {
   readonly publicUrl: URL;
   readonly studioUrl: URL;
   readonly trustedSignInSecret: string;
+  readonly footerLinks: readonly FooterLink[];
 
   #database: string;
   #github: ProviderCredentials | null;
@@ -100,7 +111,11 @@ export class GateSettings {
       database: data.JOLLY_GATE_DATABASE,
       trustedSignInSecret: data.JOLLY_TRUSTED_SIGN_IN_SECRET,
       github: credentials(data.JOLLY_GATE_GITHUB_CLIENT_ID, data.JOLLY_GATE_GITHUB_CLIENT_SECRET),
-      google: credentials(data.JOLLY_GATE_GOOGLE_CLIENT_ID, data.JOLLY_GATE_GOOGLE_CLIENT_SECRET)
+      google: credentials(data.JOLLY_GATE_GOOGLE_CLIENT_ID, data.JOLLY_GATE_GOOGLE_CLIENT_SECRET),
+      footerLinks: [
+        { label: "Terms of use", href: data.JOLLY_GATE_TERMS_URL },
+        { label: "Privacy policy", href: data.JOLLY_GATE_PRIVACY_URL }
+      ].filter((link): link is FooterLink => link.href !== undefined)
     });
   }
 
@@ -112,6 +127,9 @@ export class GateSettings {
     this.publicUrl = new URL(data.publicUrl.origin);
     this.studioUrl = new URL(data.studioUrl);
     this.trustedSignInSecret = data.trustedSignInSecret;
+    this.footerLinks = (data.footerLinks ?? []).map((link) => {
+      return { ...link };
+    });
     this.#database = data.database;
     this.#github = data.github === undefined ? null : { ...data.github };
     this.#google = data.google === undefined ? null : { ...data.google };

@@ -35,7 +35,25 @@ input{width:100%;padding:12px;border:1px solid #3a3c47;border-radius:8px;
 background:#101115;color:#e8e8ec;font:inherit}
 input:focus{border-color:#8b8cf0;outline:none}
 .error{margin:0;color:#ff8a8a;font-size:.9rem}
+footer{margin-top:32px;font-size:.8rem;color:#6f707b}
+footer a{color:#a8a9b4;text-decoration:none}
+footer a:hover,footer a:focus-visible{color:#e8e8ec;text-decoration:underline}
+footer a+a::before{content:"·";display:inline-block;margin:0 10px;color:#6f707b}
 `);
+
+export interface PageContent {
+  title: string;
+  body: SafeHtml;
+  head?: SafeHtml;
+}
+
+export interface FooterLink {
+  label: string;
+  /**
+   * Absolute URL, or path on the public origin such as `/legal/terms.pdf`.
+   */
+  href: string;
+}
 
 export interface ProviderLink {
   id: string;
@@ -45,14 +63,14 @@ export interface ProviderLink {
 export function landingPage(
   providers: readonly ProviderLink[],
   nextPath: string
-): SafeHtml {
+): PageContent {
   const next = encodeURIComponent(nextPath);
   const links = providers.map((provider) => html`
     <a class="button" href="${GATE_URL_PATH}${provider.id}/start?next=${next}">
       Continue with ${provider.label}
     </a>`);
 
-  return layout("Sign in", html`
+  return page("Sign in", html`
     <h1>Sign in</h1>
     <p>Choose how to enter the studio.</p>
     <div class="actions">${links}
@@ -70,12 +88,12 @@ export interface UsernamePageOptions {
 
 export function usernamePage(
   options: UsernamePageOptions
-): SafeHtml {
+): PageContent {
   const error = options.error === undefined ?
     html`` :
     html`<p class="error" role="alert">${options.error}</p>`;
 
-  return layout("Choose your username", html`
+  return page("Choose your username", html`
     <h1>Choose your username</h1>
     <p>${options.provider} confirmed who you are. Pick the name other people will see in the studio.</p>
     <form method="post" action="${GATE_URL_PATH}username">
@@ -92,8 +110,8 @@ export function messagePage(
   title: string,
   message: string,
   nextPath = "/"
-): SafeHtml {
-  return layout(title, html`
+): PageContent {
+  return page(title, html`
     <h1>${title}</h1>
     <p>${message}</p>
     <div class="actions">
@@ -103,32 +121,46 @@ export function messagePage(
 
 export function relayPage(
   nextPath: string
-): SafeHtml {
-  return layout("Signing you in", html`
+): PageContent {
+  return page("Signing you in", html`
     <h1>Signing you in</h1>
     <p><a class="button" href="${nextPath}">Continue</a></p>`, html`
   <meta http-equiv="refresh" content="0;url=${nextPath}">`);
 }
 
-function layout(
-  title: string,
-  body: SafeHtml,
-  head: SafeHtml = html``
+export function renderPage(
+  content: PageContent,
+  footerLinks: readonly FooterLink[] = []
 ): SafeHtml {
+  const footer = footerLinks.length === 0 ?
+    html`` :
+    html`
+    <footer>${footerLinks.map((link) => html`<a href="${link.href}">${link.label}</a>`)}</footer>`;
+
   return html`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>${title} - JollyPixel</title>${head}
+  <title>${content.title} - JollyPixel</title>${content.head ?? html``}
   <style>${kStyle}</style>
 </head>
 <body>
   <main>
-    <div class="brand">JollyPixel</div>${body}
+    <div class="brand">JollyPixel</div>${content.body}${footer}
   </main>
 </body>
 </html>
 `;
+}
+
+function page(
+  title: string,
+  body: SafeHtml,
+  head?: SafeHtml
+): PageContent {
+  return head === undefined ?
+    { title, body } :
+    { title, body, head };
 }

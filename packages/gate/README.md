@@ -41,6 +41,7 @@ one.
 | `JOLLY_GATE_DATABASE` | `gate/identities.db` | identity database, relative to the working folder |
 | `JOLLY_GATE_GITHUB_CLIENT_ID`, `JOLLY_GATE_GITHUB_CLIENT_SECRET` | none | GitHub OAuth app; both or neither |
 | `JOLLY_GATE_GOOGLE_CLIENT_ID`, `JOLLY_GATE_GOOGLE_CLIENT_SECRET` | none | Google OAuth client; both or neither |
+| `JOLLY_GATE_TERMS_URL`, `JOLLY_GATE_PRIVACY_URL` | none | terms of use and privacy policy, linked at the bottom of every page; a path on the public origin (`/legal/terms.pdf`) or an http(s) URL |
 
 A provider appears on the sign-in page only when both of its variables are
 set.
