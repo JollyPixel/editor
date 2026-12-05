@@ -1,6 +1,11 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import { Fn, If, Discard, vec4 } from "three/tsl";
+import {
+  Fn,
+  If,
+  Discard,
+  vec4
+} from "three/tsl";
 
 // Import Internal Dependencies
 import {

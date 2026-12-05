@@ -17,7 +17,6 @@
   be safe to run twice on one page.
 - Per-mount resources go through `request.own`; page-lifetime ones go into
   `Placement`.
-- Never top-level-await in an editor entry or anything bundled into it. The
-  built page deadlocks while dev works. Debug a silent boot hang with `?debug=*`
+- Debug a silent boot hang with `?debug=*`
   (`localStorage["jolly-pixel:debug"] = "*"` inside the studio): the last
   started step is the one that hangs.

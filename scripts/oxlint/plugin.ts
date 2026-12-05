@@ -5,6 +5,8 @@ import { errorsInErrorsFolder } from "./rules/errorsInErrorsFolder.ts";
 import { importRenderedElements } from "./rules/importRenderedElements.ts";
 import { noComments } from "./rules/noComments.ts";
 import { noOfNames } from "./rules/noOfNames.ts";
+import { noTopLevelAwait } from "./rules/noTopLevelAwait.ts";
+import { specifierPerLine } from "./rules/specifierPerLine.ts";
 
 export default {
   meta: {
@@ -16,6 +18,8 @@ export default {
     "errors-in-errors-folder": errorsInErrorsFolder,
     "import-rendered-elements": importRenderedElements,
     "no-comments": noComments,
-    "no-of-names": noOfNames
+    "no-of-names": noOfNames,
+    "no-top-level-await": noTopLevelAwait,
+    "specifier-per-line": specifierPerLine
   }
 };

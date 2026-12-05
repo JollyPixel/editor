@@ -1,4 +1,4 @@
-# @jolly-pixel/golem — ROADMAP
+# @jolly-pixel/golem: ROADMAP
 
 ## Bridge trial
 

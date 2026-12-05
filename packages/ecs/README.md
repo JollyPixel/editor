@@ -30,17 +30,17 @@ The public API takes plain `Vector3Like`, `QuaternionLike` and `EulerLike` objec
 
 Systems drive the game loop and manage shared resources such as assets. They operate on actors and their components each frame.
 
-- [World](./docs/systems/world.md) — top-level orchestrator that ties the renderer, scene,
+- [World](./docs/systems/world.md): top-level orchestrator that ties the renderer, scene,
   input, and audio into a unified game loop.
-  - [Renderer](./docs/systems/renderer.md) — the drawing port and the `HeadlessRenderer`.
-  - [SceneManager](./docs/systems/scene-manager.md) — owns the actor tree and drives
+  - [Renderer](./docs/systems/renderer.md): the drawing port and the `HeadlessRenderer`.
+  - [SceneManager](./docs/systems/scene-manager.md): owns the actor tree and drives
     per-frame lifecycle (awake → start → update → destroy).
-    - [Scene graph](./docs/systems/scene-graph.md) — the backend port that mirrors actors into a renderer scene.
-    - [Scene files](./docs/systems/scene-file.md) — scenes, prefabs and anchors as JSON, built by `FileScene`.
-    - [Environment](./docs/systems/environment.md) — the sky, lights, fog and tone mapping a scene renders in, with built-in presets.
-    - [Component packages](./docs/systems/component-package.md) — the component definitions and asset loaders a package gives a game.
+    - [Scene graph](./docs/systems/scene-graph.md): the backend port that mirrors actors into a renderer scene.
+    - [Scene files](./docs/systems/scene-file.md): scenes, prefabs and anchors as JSON, built by `FileScene`.
+    - [Environment](./docs/systems/environment.md): the sky, lights, fog and tone mapping a scene renders in, with built-in presets.
+    - [Component packages](./docs/systems/component-package.md): the component definitions and asset loaders a package gives a game.
   - [Logger](./docs/systems/logger.md): leveled, namespaced logging and timed steps.
-- [Assets](./docs/asset.md) — scene asset declarations and synchronous reads.
+- [Assets](./docs/asset.md): scene asset declarations and synchronous reads.
 
 <details>
 <summary>Code Example</summary>
@@ -64,12 +64,12 @@ game.connect();
 An Actor is a named node in the scene tree that holds a Transform, a list of Components, and a
 dictionary of Behaviors. ECS uses the name *Actor* (inspired by [Superpowers][superpowers]) instead of the traditional *Entity* term.
 
-- [Actor](./docs/actor/actor.md) — the entity itself, holding its
+- [Actor](./docs/actor/actor.md): the entity itself, holding its
   transform, components, and behaviors.
-  - [Transform](./docs/actor/actor-transform.md) — the actor's pose, pushed to
+  - [Transform](./docs/actor/actor-transform.md): the actor's pose, pushed to
     its scene graph node, with a complete local/global transform API
     (position, orientation, scale, movement).
-  - [ActorTree](./docs/actor/actor-tree.md) — tree structure that
+  - [ActorTree](./docs/actor/actor-tree.md): tree structure that
   manages parent-child actor relationships and provides pattern-based
   lookups.
 
@@ -93,9 +93,9 @@ player.destroy();
 
 Components are data and logic units attached to an Actor.
 
-- [ActorComponent](./docs/actor/actor-component.md) — the base class all components extend.
-  - [Signals](./docs/components/signal.md) — lightweight pub/sub event emitter for actor-level communication (Godot-inspired signals).
-- [Behavior](./docs/components/behavior.md) — script components with a property system and decorator-driven initialization.
+- [ActorComponent](./docs/actor/actor-component.md): the base class all components extend.
+  - [Signals](./docs/components/signal.md): lightweight pub/sub event emitter for actor-level communication (Godot-inspired signals).
+- [Behavior](./docs/components/behavior.md): script components with a property system and decorator-driven initialization.
 
 <details>
 <summary>Code Example</summary>

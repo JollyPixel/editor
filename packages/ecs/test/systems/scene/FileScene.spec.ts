@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { describe, test, beforeEach } from "node:test";
+import {
+  describe,
+  test,
+  beforeEach
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -125,9 +129,7 @@ function declaredAssets(
 }
 
 describe("Systems.FileScene", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
+  beforeEach(() => Scene.Id.clear());
 
   test("declares the assets of its components and its environment", () => {
     const { assets, components, file } = createModelSetup();

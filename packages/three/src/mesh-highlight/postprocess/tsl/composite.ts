@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
-import { Fn, max, oneMinus } from "three/tsl";
+import {
+  Fn,
+  max,
+  oneMinus
+} from "three/tsl";
 
 // Import Internal Dependencies
 import { maskGate } from "./maskWeight.ts";

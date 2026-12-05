@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
-import { html, css, nothing } from "lit";
+import {
+  html,
+  css,
+  nothing
+} from "lit";
 import {
   customElement,
   property,

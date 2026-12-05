@@ -98,7 +98,7 @@ Each pointer interaction is a `SignalEvent`:
 | `pointerExited` | Pointer leaves the sprite bounds |
 | `pointerPressed` | Left mouse button pressed over the sprite |
 | `pointerReleased` | Left mouse button released (was pressed over sprite) |
-| `clicked` | Full click — down and up while still over the sprite |
+| `clicked` | Full click: down and up while still over the sprite |
 | `doubleClicked` | Two clicks within 0.3 s of unscaled world time |
 | `rightClicked` | Right mouse button released over the sprite |
 
@@ -140,7 +140,7 @@ interface UISpriteOptions extends UINodeOptions {
 | ------ | ------- | ----------- |
 | `style` | `{}` | Default material style |
 | `styleOnHover` | `null` | Style applied on pointer hover |
-| `text` | — | Optional text label overlay |
+| `text` | none | Optional text label overlay |
 
 All [UINode options](./ui-node.md) (`anchor`, `offset`, `size`,
 `pivot`) are also accepted.
@@ -166,6 +166,6 @@ class UISprite extends UINode {
 
 ## See also
 
-- [UINode](./ui-node.md) — base positioning component
-- [UIRenderer](./ui-renderer.md) — the orthographic overlay system
-- [Renderers](../components/renderers.md) — 3D renderer components
+- [UINode](./ui-node.md): base positioning component
+- [UIRenderer](./ui-renderer.md): the orthographic overlay system
+- [Renderers](../components/renderers.md): 3D renderer components

@@ -313,4 +313,4 @@ interface CameraFramingOptions {
 ## See also
 
 - [Camera](camera.md)
-- [Camera3DControls](camera-3d-controls.md) — simpler always-free-fly alternative
+- [Camera3DControls](camera-3d-controls.md): simpler always-free-fly alternative

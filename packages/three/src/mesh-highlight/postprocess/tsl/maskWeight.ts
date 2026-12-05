@@ -1,5 +1,10 @@
 // Import Third-party Dependencies
-import { select, greaterThan, float, saturate } from "three/tsl";
+import {
+  select,
+  greaterThan,
+  float,
+  saturate
+} from "three/tsl";
 
 export function maskWeight(c) {
   return saturate(c.rgb.length());

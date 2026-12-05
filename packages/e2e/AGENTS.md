@@ -1,11 +1,5 @@
 # AGENTS.md
 
-## Boundaries
-
-Never import `@jolly-pixel/ui` or an editor, even transitively: `@jolly-pixel/ui`
-devDepends on this package. Locators match `jolly-*` tags and ARIA roles;
-`nextFrames` types `window.jollyEditor` structurally.
-
 ## New suite
 
 1. Add a port to `PORTS` and pass it to `RunMode` in the suite's `vite.config.ts`.

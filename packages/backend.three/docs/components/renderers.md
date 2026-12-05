@@ -25,11 +25,11 @@ actor.addComponent(ModelRenderer, {
 
 | Option | Default | Description |
 | ------ | ------- | ----------- |
-| `asset` | — | Typed model reference declared by the owning scene |
-| `model` | — | An already loaded model, used instead of `asset` |
+| `asset` | none | Typed model reference declared by the owning scene |
+| `model` | none | An already loaded model, used instead of `asset` |
 | `castShadow` | as loaded | Set on every mesh of the clone |
 | `receiveShadow` | as loaded | Set on every mesh of the clone |
-| `animations.default` | — | Name of the animation clip to play on start |
+| `animations.default` | none | Name of the animation clip to play on start |
 | `animations.clipNameRewriter` | identity | Transforms clip names before storing them |
 
 `animation` plays clips with crossfades:
@@ -93,9 +93,9 @@ actor.addComponent(SpriteRenderer, {
 
 | Option | Default | Description |
 | ------ | ------- | ----------- |
-| `texture` | — | `AssetReference<THREE.Texture>` declared by the owning scene (for example with `TEXTURE_ASSET`). Each sprite renders a clone, so frames and flips never leak between sprites |
-| `tileHorizontal` | — | Number of columns in the spritesheet, a positive integer |
-| `tileVertical` | — | Number of rows in the spritesheet, a positive integer |
+| `texture` | none | `AssetReference<THREE.Texture>` declared by the owning scene (for example with `TEXTURE_ASSET`). Each sprite renders a clone, so frames and flips never leak between sprites |
+| `tileHorizontal` | none | Number of columns in the spritesheet, a positive integer |
+| `tileVertical` | none | Number of rows in the spritesheet, a positive integer |
 | `animations` | `{}` | Named animation definitions (frame arrays or ranges) |
 | `flip.horizontal` | `false` | Mirror the sprite horizontally |
 | `flip.vertical` | `false` | Mirror the sprite vertically |

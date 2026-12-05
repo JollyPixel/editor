@@ -33,7 +33,7 @@ interface UIRendererOptions {
 | ------ | ------- | ----------- |
 | `near` | `0.1` | Near clipping plane |
 | `far` | `2000` | Far clipping plane |
-| `zIndex` | `10` | Camera Z position — controls draw order |
+| `zIndex` | `10` | Camera Z position: controls draw order |
 
 ## Creating a HUD element
 
@@ -81,6 +81,6 @@ class UIRenderer extends ActorComponent {
 
 ## See also
 
-- [UINode](./ui-node.md) — base positioning component
-- [UISprite](./ui-sprite.md) — interactive sprite with events
-- [Renderers](../components/renderers.md) — 3D renderer components
+- [UINode](./ui-node.md): base positioning component
+- [UISprite](./ui-sprite.md): interactive sprite with events
+- [Renderers](../components/renderers.md): 3D renderer components

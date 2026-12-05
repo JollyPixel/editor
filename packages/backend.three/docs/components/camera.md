@@ -55,7 +55,7 @@ interface CameraOptions {
 | `far` | `10000` | Far clipping plane |
 | `orthographicScale` | `1` | Ortho half-height in world units |
 | `viewport` | `null` | Normalized rect, each value clamped to `[0, 1]`; `null` is the full canvas |
-| `depth` | `0` | Render order — lower first |
+| `depth` | `0` | Render order, lower first |
 | `addAudioListener` | `false` | Attaches the world's `THREE.AudioListener` |
 | `postProcessing` | `null` | Builds the camera's output node; see [post-processing](#post-processing) |
 | `render` | `true` | Registers the camera with the renderer; `false` keeps the settings without drawing |
@@ -133,6 +133,6 @@ and throws for an orthographic projection.
 
 ## See also
 
-- [Camera3DControls](camera-3d-controls.md) — first-person controller
-- [OrbitFlyCamera](orbit-fly-camera.md) — fly camera with an optional orbit/elastic pivot
-- [Renderer](../systems/renderer.md) — how cameras are drawn
+- [Camera3DControls](camera-3d-controls.md): first-person controller
+- [OrbitFlyCamera](orbit-fly-camera.md): fly camera with an optional orbit/elastic pivot
+- [Renderer](../systems/renderer.md): how cameras are drawn

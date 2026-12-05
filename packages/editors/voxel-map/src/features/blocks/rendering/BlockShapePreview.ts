@@ -1,6 +1,14 @@
 // Import Third-party Dependencies
-import { LitElement, html, css } from "lit";
-import { customElement, property, query } from "lit/decorators.js";
+import {
+  LitElement,
+  html,
+  css
+} from "lit";
+import {
+  customElement,
+  property,
+  query
+} from "lit/decorators.js";
 import type { ResolvedBlockDefinition } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies

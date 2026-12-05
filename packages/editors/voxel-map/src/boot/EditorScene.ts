@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { KeyBindingHandlers } from "@jolly-pixel/controls";
 import { PeerFrustums } from "@jolly-pixel/editor.host/viewport";
 import { Systems } from "@jolly-pixel/ecs";
 import { type BakedRoomEnvironment } from "@jolly-pixel/backend.three";
@@ -62,8 +63,10 @@ import {
 import { PeerBrushes } from "../features/painting/collaboration/PeerBrushes.ts";
 import {
   brushResizeShortcuts,
-  brushShortcuts
+  brushShortcuts,
+  type BrushResizeAction
 } from "../features/painting/interaction/brushShortcuts.ts";
+import type { MapAction } from "../keybindings/mapActions.ts";
 import { MarqueeTool } from "../features/marquee/MarqueeTool.ts";
 import { marqueeShortcuts } from "../features/marquee/marqueeShortcuts.ts";
 import { MapHistory } from "../features/placement/MapHistory.ts";
@@ -496,7 +499,9 @@ export class EditorScene extends Systems.Scene {
           layers,
           selection: state.selection
         })
-      }),
+      } satisfies KeyBindingHandlers<
+        Exclude<MapAction, BrushResizeAction | "orient.mirrorHorizontal">
+      >),
       state.mapKeyBindings.bind(keyboard, brushResizeShortcuts({
         brush,
         selection: state.selection

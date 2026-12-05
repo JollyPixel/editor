@@ -38,7 +38,11 @@ import type {
   VoxelModelSnapshot
 } from "./types.ts";
 
-export type { EntryOrder, ModelImage, ModelImages };
+export type {
+  EntryOrder,
+  ModelImage,
+  ModelImages
+};
 
 export type ModelChange = CommandChange<VoxelModelCommand, ModelImage>;
 

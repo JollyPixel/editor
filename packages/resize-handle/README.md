@@ -58,7 +58,7 @@ Then style the handle and the global drag-cursor helpers in your CSS:
   cursor: ns-resize;
 }
 
-/* Applied to <html> while dragging — lock the cursor globally */
+/* Applied to <html> while dragging: lock the cursor globally */
 html.handle-dragging.vertical  * { cursor: ew-resize !important; }
 html.handle-dragging.horizontal * { cursor: ns-resize !important; }
 ```

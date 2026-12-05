@@ -25,7 +25,7 @@ for (const enemy of tree.findActors("Enemy_*")) {
   console.log(enemy.name);
 }
 
-// Deep glob — all descendants matching the pattern
+// Deep glob: all descendants matching the pattern
 for (const mesh of tree.findActors("Player/**/Mesh_*")) {
   console.log(mesh.name);
 }
@@ -63,11 +63,11 @@ Returns an iterator of all actors matching a glob `pattern`. `*`
 matches any run of characters within a name and `?` one character;
 every other character, `.` included, matches itself. Supports:
 
-- Simple globs — `"Enemy_*"`, `"Mesh_??"`. A pattern without `/`
+- Simple globs: `"Enemy_*"`, `"Mesh_??"`. A pattern without `/`
   matches names at any depth.
-- Path globs — `"Player/*/Mesh"`, `"**/Light_*"`. Paths are anchored
+- Path globs: `"Player/*/Mesh"`, `"**/Light_*"`. Paths are anchored
   at the root actors.
-- Double-star `**` — matches zero or more levels, and can be followed
+- Double-star `**`: matches zero or more levels, and can be followed
   by further segments (`"**/RightHand/Weapon"`).
 
 Actors pending for destruction are excluded.

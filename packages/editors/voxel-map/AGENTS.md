@@ -12,9 +12,6 @@
 
 ## Adding behavior
 
-- A shortcut is an action in `MAP_KEY_BINDINGS` plus a handler in the owning
-  feature's factory, spread in `EditorScene`. Nothing type-checks that every
-  action has a handler.
 - A Lit child never reads an injected property in its constructor, only from
   `connectedCallback` on.
 - Bloom comes from the View panel's Glow toggle (`EditorCamera.glow`). The
