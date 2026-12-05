@@ -62,6 +62,8 @@ import { GAME_URL_PATH } from "../../game/api.ts";
 import { GOLEM_TOKENS_URL_PATH } from "../../golem/api.ts";
 import { PROJECT_URL_PATH } from "../../project/api.ts";
 import { SHARES_URL_PATH } from "../../shares/api.ts";
+import { INVITATIONS_URL_PATH } from "../../invitations/api.ts";
+import { invitationsRoutes } from "../../invitations/node/routes.ts";
 import type { ProjectBackend } from "./ProjectBackend.ts";
 
 // CONSTANTS
@@ -225,6 +227,10 @@ export class ServerApi implements AsyncDisposable {
         await signedIn.register(sharesRoutes, {
           prefix: SHARES_URL_PATH,
           shares: fromProject("shares")
+        });
+        await signedIn.register(invitationsRoutes, {
+          prefix: INVITATIONS_URL_PATH,
+          realm: fromProject("realm")
         });
         await signedIn.register(golemRoutes, {
           prefix: GOLEM_TOKENS_URL_PATH,

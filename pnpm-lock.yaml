@@ -1683,6 +1683,27 @@ importers:
         specifier: 6.2.8
         version: 6.2.8
 
+  packages/gate:
+    dependencies:
+      '@fastify/rate-limit':
+        specifier: 11.2.2
+        version: 11.2.2
+      '@jolly-pixel/accounts':
+        specifier: workspace:*
+        version: link:../accounts
+      '@jolly-pixel/server':
+        specifier: workspace:*
+        version: link:../server
+      cookie:
+        specifier: 2.0.2
+        version: 2.0.2
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/golem:
     dependencies:
       '@agentclientprotocol/sdk':

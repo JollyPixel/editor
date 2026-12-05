@@ -36,6 +36,8 @@ import type {
   CredentialsBody,
   RegistrationBody
 } from "./http/routes.schema.ts";
+import type { Invitation } from "./invitation/Invitation.ts";
+import { Invitations } from "./invitation/Invitations.ts";
 import type { JoinMode } from "./realm/JoinMode.ts";
 import type { MemberDirectory } from "./realm/MemberDirectory.ts";
 import type { RegistrationResult } from "./registration/RegistrationResult.ts";
@@ -93,6 +95,7 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
   readonly extension: AccountsExtension;
   readonly shareLinks: ShareLinks;
   readonly agentTokens: AgentTokens;
+  readonly invitations: Invitations;
 
   #members: MemberDirectory;
   #sessions: CookieSessions;
@@ -112,6 +115,7 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
       parts.database.agentAvatars,
       parts.members
     );
+    this.invitations = new Invitations(parts.database.invitations, parts.members);
   }
 
   get roles(): AccountRoles {
@@ -155,7 +159,8 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
       {
         ...parseCredentials(body),
         options: {
-          masterPassword: body.masterPassword
+          masterPassword: body.masterPassword,
+          invitation: body.invitation
         }
       },
       requester.address
@@ -203,6 +208,21 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     role: string
   ): Member {
     return this.#members.invite(actorId, Username.parse(username), role);
+  }
+
+  invitation(
+    token: string,
+    verifiedEmails?: readonly string[]
+  ): Invitation {
+    return this.#members.invitation(token, verifiedEmails);
+  }
+
+  redeem(
+    token: string,
+    accountId: string,
+    verifiedEmails?: readonly string[]
+  ): Member {
+    return this.#members.redeem(token, accountId, verifiedEmails);
   }
 
   signedIn(

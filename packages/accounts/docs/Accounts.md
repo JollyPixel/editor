@@ -107,6 +107,21 @@ interface AgentProfile {
 
 The profile of a connected agent: the name and id of its token, `via: "golem"` (`AGENT_TOKEN_VIA`) and the `ownerId` of the token. `parseAgentProfile(metadata)` reads it from a peer's metadata, or returns `null` for any other peer. `isAgentProfile(profile)` only checks `via`, which a chat entry also carries.
 
+## `Invitation`
+
+```ts
+interface Invitation {
+  id: string;
+  role: string;
+  email: string | null;
+  createdBy: string;
+  createdAt: number;
+  expiresAt: number;
+}
+```
+
+A link that lets one person join a project with `role`, whatever its [`JoinMode`](#joinmode). It works once and lasts 7 days (`INVITATION_LIFETIME_MS`). With an `email`, stored in lower case, only an account whose identity provider vouches for that address may use it; without one, whoever holds the link may. `createdBy` is the account id of the admin who created it, and both times are epoch milliseconds. The credential of the link is not part of it. A client reads it from the `invitation` query parameter (`INVITATION_PARAM`) of the project's URL. `invitationSchema` parses one and `invitationEmailSchema` an address (at most 254 characters, `INVITATION_EMAIL_MAX_LENGTH`).
+
 ## `AccountsError`
 
-The base of every error an account rule throws. It carries a `code`, an `AccountsErrorCode`, and no HTTP status: the host picks one when it answers. `InvalidUsernameError`, `InvalidPasswordError`, `InvalidAvatarError`, `UsernameTakenError`, `MasterPasswordRequiredError`, `InvalidMasterPasswordError`, `ServerClaimedError`, `AccountPendingError`, `AccessRequestsFullError`, `InvitationRequiredError`, `MembershipRequiredError`, `ShareLinkNotFoundError`, `ShareLinkRefusedError`, `AgentTokenNotFoundError` and `AgentTokenRefusedError` extend it, and so do `InvalidCredentialsError` and `AccountsThrottledError`, exported from `@jolly-pixel/accounts/node`. `ACCOUNTS_ERROR_CODES` lists the codes.
+The base of every error an account rule throws. It carries a `code`, an `AccountsErrorCode`, and no HTTP status: the host picks one when it answers. `InvalidUsernameError`, `InvalidPasswordError`, `InvalidAvatarError`, `UsernameTakenError`, `MasterPasswordRequiredError`, `InvalidMasterPasswordError`, `ServerClaimedError`, `AccountPendingError`, `AccessRequestsFullError`, `InvitationRequiredError`, `MembershipRequiredError`, `ShareLinkNotFoundError`, `ShareLinkRefusedError`, `AgentTokenNotFoundError`, `AgentTokenRefusedError`, `InvitationNotFoundError` and `InvitationRefusedError` extend it, and so do `InvalidCredentialsError` and `AccountsThrottledError`, exported from `@jolly-pixel/accounts/node`. `ACCOUNTS_ERROR_CODES` lists the codes.

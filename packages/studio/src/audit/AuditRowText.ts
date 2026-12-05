@@ -109,6 +109,10 @@ function accountAction(
       return `created the agent token "${activity.name}"`;
     case "agent-token-revoked":
       return `revoked the agent token "${activity.name}"`;
+    case "invitation-created":
+      return `created an invitation link with the role ${activity.role}`;
+    case "invitation-revoked":
+      return `revoked an invitation link with the role ${activity.role}`;
     default:
       return activity satisfies never;
   }

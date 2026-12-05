@@ -90,6 +90,10 @@ export const auditAccountActivitySchema = z.discriminatedUnion("type", [
   z.object({
     type: z.enum(["agent-token-created", "agent-token-revoked"]),
     name: z.string()
+  }),
+  z.object({
+    type: z.enum(["invitation-created", "invitation-revoked"]),
+    role: z.string()
   })
 ]);
 
