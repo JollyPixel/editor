@@ -76,7 +76,7 @@ interface Camera3DControlsOptions extends CameraOptions {
 ```ts
 interface Camera3DControls {
   // The underlying Three.js camera. Read-only as far as the transform
-  // goes — see CameraComponent. Throws while the projectionMode is
+  // goes: see CameraComponent. Throws while the projectionMode is
   // "orthographic": read threeCamera instead.
   camera: THREE.PerspectiveCamera;
 
@@ -91,4 +91,4 @@ interface Camera3DControls {
 ## See also
 
 - [Camera](camera.md)
-- [OrbitFlyCamera](orbit-fly-camera.md) — alternative with an optional orbit/elastic pivot
+- [OrbitFlyCamera](orbit-fly-camera.md): alternative with an optional orbit/elastic pivot

@@ -1,5 +1,12 @@
 {
-  "files": [],
+  "extends": [
+    "./tsconfig/base.json",
+    "./tsconfig/check.json"
+  ],
+  "files": [
+    "oxlint.config.ts"
+  ],
+  "include": [],
   "references": [
     {
       "path": "./packages/utils"

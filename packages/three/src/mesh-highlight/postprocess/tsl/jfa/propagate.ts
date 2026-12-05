@@ -1,5 +1,12 @@
 // Import Third-party Dependencies
-import { select, float, vec2, vec4, uv, lessThan } from "three/tsl";
+import {
+  select,
+  float,
+  vec2,
+  vec4,
+  uv,
+  lessThan
+} from "three/tsl";
 
 // Import Internal Dependencies
 import type { TslNode, TslTextureNode } from "../tslNode.ts";

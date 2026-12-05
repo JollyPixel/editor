@@ -1,7 +1,7 @@
 # @jolly-pixel oxlint plugin
 
-Local JS plugin loaded by the root `oxlint.config.ts`. Each rule enforces a line
-of `.github/CODE_STYLE.md`. Tests live in `scripts/test/oxlint/rules/` and use
+Local JS plugin loaded by the root `oxlint.config.ts`. Each rule replaces a line
+of prose style guidance. Tests live in `scripts/test/oxlint/rules/` and use
 oxlint's `RuleTester`.
 
 ## Rules enabled everywhere
@@ -17,8 +17,15 @@ oxlint's `RuleTester`.
   files, `@ts-expect-error` keeps the error fragment tstyche requires.
 - `no-of-names`: no function or method named `of` or ending with `Of` or
   `For`. Name what it does instead.
+- `specifier-per-line`: an import or export with more than two named
+  specifiers puts each on its own line (autofixable).
 
 `no-of-names` accepts `{ allow: string[] }`.
+
+## Scoped rules
+
+- `no-top-level-await` (editor, asset and ui `src/`): a top-level `await`
+  deadlocks a built editor page while dev works.
 
 Empty `catch` blocks are allowed, since a comment can no longer explain them.
 Empty functions are allowed in `test/` and `bench/` for fakes.

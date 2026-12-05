@@ -233,8 +233,8 @@ if (player.pendingForDestruction) {
 
 ## See also
 
-- [ActorComponent](actor-component.md) — the component base type
-- [ActorTree](actor-tree.md) — tree traversal and lookups
-- [Transform](actor-transform.md) — position, rotation, and scale
-- [Behavior](../components/behavior.md) — scripting with
+- [ActorComponent](actor-component.md): the component base type
+- [ActorTree](actor-tree.md): tree traversal and lookups
+- [Transform](actor-transform.md): position, rotation, and scale
+- [Behavior](../components/behavior.md): scripting with
   decorators and properties

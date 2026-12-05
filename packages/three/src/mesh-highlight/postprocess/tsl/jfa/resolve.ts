@@ -1,5 +1,15 @@
 // Import Third-party Dependencies
-import { Fn, float, max, mix, oneMinus, smoothstep, uv, vec3, vec4 } from "three/tsl";
+import {
+  Fn,
+  float,
+  max,
+  mix,
+  oneMinus,
+  smoothstep,
+  uv,
+  vec3,
+  vec4
+} from "three/tsl";
 
 // Import Internal Dependencies
 import { maskGate } from "../maskWeight.ts";

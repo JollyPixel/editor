@@ -14,6 +14,8 @@ export interface PackageManifest {
   types?: string;
   exports?: Record<string, unknown>;
   scripts?: Record<string, string>;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
 }
 
 interface ListedProject {

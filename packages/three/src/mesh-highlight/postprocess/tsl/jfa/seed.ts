@@ -1,5 +1,12 @@
 // Import Third-party Dependencies
-import { select, float, vec2, vec4, uv, greaterThan } from "three/tsl";
+import {
+  select,
+  float,
+  vec2,
+  vec4,
+  uv,
+  greaterThan
+} from "three/tsl";
 
 // Import Internal Dependencies
 import { maskGate } from "../maskWeight.ts";

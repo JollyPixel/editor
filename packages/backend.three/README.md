@@ -99,38 +99,38 @@ the build setup differs.
 
 ### 🚀 Runtime
 
-- [Runtime](./docs/runtime/Runtime.md) — construction, renderer, view helper
+- [Runtime](./docs/runtime/Runtime.md): construction, renderer, view helper
   and what the three.js runtime adds to `RuntimeCore`.
-  - [Runtime asset options](./docs/runtime/runtime-assets.md) — catalogs,
+  - [Runtime asset options](./docs/runtime/runtime-assets.md): catalogs,
     platform loaders and `ThreeComponentPackage`.
-  - [RendererMetrics](./docs/runtime/RendererMetrics.md) — renderer counters
+  - [RendererMetrics](./docs/runtime/RendererMetrics.md): renderer counters
     and GPU time.
 
 ### ⚙️ Systems
 
-- [ThreeRenderer](./docs/systems/renderer.md) — the `Renderer` port on a
+- [ThreeRenderer](./docs/systems/renderer.md): the `Renderer` port on a
   `THREE.WebGPURenderer`: configuration, post-processing, cameras, compiles.
-  - [BakedRoomEnvironment](./docs/systems/baked-room-environment.md) — prefiltered `RoomEnvironment` reflection map, loaded instead of generated at runtime.
-- [ThreeSceneGraph](./docs/systems/scene-graph.md) — the scene graph port on a
+  - [BakedRoomEnvironment](./docs/systems/baked-room-environment.md): prefiltered `RoomEnvironment` reflection map, loaded instead of generated at runtime.
+- [ThreeSceneGraph](./docs/systems/scene-graph.md): the scene graph port on a
   `THREE.Scene`, and `ThreeSceneEnvironment`.
-- [Assets](./docs/assets.md) — built-in asset types and loaders: models,
+- [Assets](./docs/assets.md): built-in asset types and loaders: models,
   fonts, sounds, textures, scene and environment files, shaders.
 
 ### 🧩 Components
 
-- [Renderers](./docs/components/renderers.md) — sprites, models, text and meshes.
+- [Renderers](./docs/components/renderers.md): sprites, models, text and meshes.
 - [Camera](./docs/components/camera.md)
   - [Camera Controls](./docs/components/camera-3d-controls.md)
   - [Orbit Fly Camera](./docs/components/orbit-fly-camera.md)
 - [Light](./docs/components/light.md)
-- [Audio components](./docs/components/audio.md) — `AudioSource`,
+- [Audio components](./docs/components/audio.md): `AudioSource`,
   `AudioListener` and `AudioZone`.
 - [Collider Outline](./docs/components/collider-outline.md): the
   `@jolly-pixel/physics` colliders as lines, from
   `@jolly-pixel/backend.three/physics`.
 - [Collider Fill](./docs/components/collider-fill.md): a translucent mesh
   that shades one collider being edited.
-- [Scene file definitions](./docs/components/definitions.md) — how a
+- [Scene file definitions](./docs/components/definitions.md): how a
   `FileScene` builds these components.
 
 <details>
@@ -151,9 +151,9 @@ new Actor(world, { name: "player" })
 
 Manages sound playback. It provides a global volume controller, a factory for creating audio sources, and a playlist-based background music manager.
 
-- [Audio](./docs/audio/audio.md) — plays sounds through a mixer of
+- [Audio](./docs/audio/audio.md): plays sounds through a mixer of
   categories, with voice limits, fades and positional sound.
-  - [AudioBackground](./docs/audio/audio-background.md) —
+  - [AudioBackground](./docs/audio/audio-background.md):
     playlist-based background music with sequential track playback,
     pause/resume/stop, and playlist chaining.
 
@@ -186,16 +186,16 @@ world.audio.mixer.category("sfx").muted = true;
 An orthographic 2D overlay drawn on top of the 3D scene.
 UI elements are anchored to screen edges and support pointer interaction through signals.
 
-- [UIRenderer](./docs/ui/ui-renderer.md) — orthographic camera and
+- [UIRenderer](./docs/ui/ui-renderer.md): orthographic camera and
   CSS2D overlay that drives the UI layer.
-  - [UINode](./docs/ui/ui-node.md) — base positioning component with
+  - [UINode](./docs/ui/ui-node.md): base positioning component with
     anchor, offset, and pivot.
-  - [UISprite](./docs/ui/ui-sprite.md) — interactive sprite with
+  - [UISprite](./docs/ui/ui-sprite.md): interactive sprite with
     style, hover states, text labels, and pointer signals.
 
 ### 🧰 Utils
 
-- [disposeObject3D](./docs/utils/dispose-object-3d.md) — releases the GPU
+- [disposeObject3D](./docs/utils/dispose-object-3d.md): releases the GPU
   resources owned by an Object3D subtree.
 
 ## 🧪 Benchmarks

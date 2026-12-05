@@ -99,7 +99,7 @@ interface UINodeOptions {
 **Centered element:**
 
 ```ts
-// Defaults — centered on screen
+// Defaults: centered on screen
 { anchor: { x: "center", y: "center" } }
 ```
 
@@ -163,5 +163,5 @@ layout.position({ left: -10, right: 10, top: 5, bottom: -5 });
 
 ## See also
 
-- [UIRenderer](./ui-renderer.md) — the orthographic overlay system
-- [UISprite](./ui-sprite.md) — visual + interactive UI element
+- [UIRenderer](./ui-renderer.md): the orthographic overlay system
+- [UISprite](./ui-sprite.md): visual + interactive UI element

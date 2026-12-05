@@ -27,7 +27,7 @@
   stored format, or when `./client` needs the module's constants without
   building its schemas.
 - `DeepReadonly` from `@jolly-pixel/utils` leaves `Uint8Array` mutable, like
-  `Infer` in network. Byte payload rules are in `packages/network/AGENTS.md`.
+  `Infer` in network.
 
 ## State directory
 

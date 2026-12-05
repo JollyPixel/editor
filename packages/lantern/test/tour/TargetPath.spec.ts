@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { beforeEach, describe, test } from "node:test";
+import {
+  beforeEach,
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies

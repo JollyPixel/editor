@@ -78,6 +78,7 @@ export default defineConfig(typescriptConfig({
     ],
     "@jolly-pixel/no-comments": "error",
     "@jolly-pixel/no-of-names": "error",
+    "@jolly-pixel/specifier-per-line": "error",
     "@openally/no-enum": "error",
     "@openally/no-ts-private": "error",
     "@openally/params-per-line": "error",
@@ -235,6 +236,69 @@ export default defineConfig(typescriptConfig({
             ]
           }
         ]
+      }
+    },
+    {
+      files: ["packages/ecs/src/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error", {
+            patterns: [
+              {
+                group: [
+                  "three",
+                  "three/*",
+                  "@jolly-pixel/backend.three",
+                  "@jolly-pixel/backend.three/*",
+                  "@jolly-pixel/runtime",
+                  "@jolly-pixel/runtime/*"
+                ],
+                message: "The ECS stays renderer-agnostic."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      files: ["packages/e2e/src/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error", {
+            patterns: [
+              {
+                group: ["@jolly-pixel/ui", "@jolly-pixel/ui/*", "@jolly-pixel/editor.*"],
+                message: "@jolly-pixel/ui devDepends on e2e: match jolly-* tags and ARIA roles instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      files: ["packages/cdp/src/page/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error", {
+            patterns: [
+              {
+                regex: ".",
+                allowTypeImports: true,
+                message: "Page functions run in the browser as source text: pass data as the argument."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      files: [
+        "packages/editors/*/src/**",
+        "packages/assets/*/src/**",
+        "packages/ui/src/**"
+      ],
+      rules: {
+        "@jolly-pixel/no-top-level-await": "error"
       }
     }
   ]

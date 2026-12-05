@@ -33,7 +33,7 @@ context is created:
 await ThreeRenderer.create(canvas, {
   webgpu: {
     // MSAA shades partially covered pixels at the pixel centre, which
-    // extrapolates UVs past the triangle edge — turn it off for pixel-art
+    // extrapolates UVs past the triangle edge: turn it off for pixel-art
     // and voxel projects that sample tight atlas regions.
     antialias: false,
     alpha: false,
@@ -295,5 +295,5 @@ renderer.on("deviceLost", ({ api, message }) => {
 
 ## See also
 
-- [Camera](../components/camera.md) — how a camera's transform is driven
-- [Scene graph](scene-graph.md) — the `THREE.Scene` that is rendered
+- [Camera](../components/camera.md): how a camera's transform is driven
+- [Scene graph](scene-graph.md): the `THREE.Scene` that is rendered

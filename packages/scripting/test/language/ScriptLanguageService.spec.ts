@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { after, describe, test } from "node:test";
+import {
+  after,
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
