@@ -1,5 +1,6 @@
 // Import Node.js Dependencies
 import fs from "node:fs";
+import path from "node:path";
 
 // Import Third-party Dependencies
 import { defineConfig } from "vitepress";
@@ -16,6 +17,9 @@ import { sidebarForPackage } from "./sidebar.mts";
 import { writeLlmsFiles } from "./llms.mts";
 
 // CONSTANTS
+const kBase = "/editor/";
+const kLegalDir = new URL("../legal/", import.meta.url);
+const kFavicon = new URL("../favicon.svg", import.meta.url);
 const kDocumentedDirs = new Set(DOCUMENTED_PACKAGES.map(({ dir }) => dir));
 const kUndocumentedDirs = fs.readdirSync(CONTENT_DIR, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && !kDocumentedDirs.has(entry.name))
@@ -27,8 +31,13 @@ export default withMermaid(defineConfig({
   srcDir: CONTENT_DIR,
   buildEnd(siteConfig) {
     writeLlmsFiles(siteConfig.outDir, siteConfig.site);
+    fs.cpSync(kLegalDir, path.join(siteConfig.outDir, "legal"), { recursive: true });
+    fs.cpSync(kFavicon, path.join(siteConfig.outDir, "favicon.svg"));
   },
-  base: "/editor/",
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: `${kBase}favicon.svg` }]
+  ],
+  base: kBase,
   srcExclude: [
     "**/public/**",
     "**/node_modules/**",
