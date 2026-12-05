@@ -1,3 +1,9 @@
+// Import Node.js Dependencies
+import {
+  createHash,
+  timingSafeEqual
+} from "node:crypto";
+
 // Import Third-party Dependencies
 import type {
   FastifyInstance,
@@ -6,23 +12,37 @@ import type {
 } from "fastify";
 import {
   ACCOUNTS_ROUTES,
+  ADMIN_ROLE,
   AVATAR_MAX_BYTES,
   AVATAR_VERSION_PARAM,
   credentialsBodySchema,
   registrationBodySchema,
+  type Account,
   type AccountReply,
   type CredentialsBody,
+  type Member,
   type RegistrationBody
 } from "@jolly-pixel/accounts";
-import type {
-  Accounts,
-  AccountsRealm,
-  Requester,
-  SignIn,
-  StoredAvatar
+import {
+  AccountChangeRefusedError,
+  InvitationRequiredError,
+  UsernameTakenError,
+  type Accounts,
+  type AccountsRealm,
+  type Requester,
+  type SignIn,
+  type StoredAvatar
 } from "@jolly-pixel/accounts/node";
+import type * as z from "zod";
 
 // Import Internal Dependencies
+import {
+  TRUSTED_SIGN_IN_ROUTES,
+  TRUSTED_SIGN_IN_SECRET_MIN_LENGTH,
+  projectTrustedSignInBodySchema,
+  trustedSignInBodySchema,
+  type TrustedSignInReply
+} from "../api.ts";
 import {
   authenticate,
   sessionAccount,
@@ -39,6 +59,7 @@ import type { RequestScoped } from "../../http/node/RequestScoped.ts";
 const kAvatarContentType = "image/webp";
 const kImmutable = "public, max-age=31536000, immutable";
 const kRevalidate = "no-cache";
+const kBearer = "Bearer ";
 
 export interface AccountsRoutesOptions {
   accounts: Accounts;
@@ -49,12 +70,35 @@ export interface ServerAccountsRoutesOptions {
   accounts: Accounts;
 }
 
+export interface TrustedSignInRoutesOptions {
+  accounts: Accounts;
+  secret: string;
+}
+
+export interface ProjectTrustedSignInRoutesOptions
+  extends TrustedSignInRoutesOptions {
+  realm: RequestScoped<AccountsRealm>;
+}
+
 interface RegisterRoute {
   Body: RegistrationBody;
 }
 
 interface LoginRoute {
   Body: CredentialsBody;
+}
+
+interface TrustedSignInRoute {
+  Body: z.output<typeof trustedSignInBodySchema>;
+}
+
+interface ProjectTrustedSignInRoute {
+  Body: z.output<typeof projectTrustedSignInBodySchema>;
+}
+
+interface ResolvedAccount {
+  account: Account;
+  created: boolean;
 }
 
 interface ReplaceAvatarRoute {
@@ -238,6 +282,216 @@ export async function serverAccountsRoutes(
       .send()
   });
   avatarRoute(app, accounts);
+}
+
+export async function trustedSignInRoutes(
+  app: FastifyInstance,
+  options: TrustedSignInRoutesOptions
+): Promise<void> {
+  const { accounts } = options;
+  app.addHook("onRequest", verifySecret(options.secret));
+
+  app.route<TrustedSignInRoute>({
+    method: TRUSTED_SIGN_IN_ROUTES.signIn.method,
+    url: TRUSTED_SIGN_IN_ROUTES.signIn.path,
+    schema: {
+      body: trustedSignInBodySchema
+    },
+    handler: async(request, reply) => {
+      const resolved = await resolveAccount(accounts, request.body);
+
+      return sendTrustedSignIn(reply, request, accounts, {
+        status: "active",
+        ...resolved
+      });
+    }
+  });
+}
+
+export async function projectTrustedSignInRoutes(
+  app: FastifyInstance,
+  options: ProjectTrustedSignInRoutesOptions
+): Promise<void> {
+  const { accounts, realm } = options;
+  app.addHook("onRequest", verifySecret(options.secret));
+
+  app.route<ProjectTrustedSignInRoute>({
+    method: TRUSTED_SIGN_IN_ROUTES.signIn.method,
+    url: TRUSTED_SIGN_IN_ROUTES.signIn.path,
+    schema: {
+      body: projectTrustedSignInBodySchema
+    },
+    handler: async(request, reply) => {
+      const { invitation, ...body } = request.body;
+      const projectRealm = realm(request);
+      if (invitation === undefined) {
+        if (body.create && projectRealm.joinMode === "invite") {
+          throw new InvitationRequiredError();
+        }
+      }
+      else {
+        assertInvitation(accounts, projectRealm, invitation);
+      }
+      const resolved = await resolveAccount(accounts, body);
+      if (invitation === undefined) {
+        const joined = projectRealm.join(resolved.account.id);
+
+        return sendTrustedSignIn(reply, request, accounts, joined.status === "pending" ?
+          {
+            status: "pending",
+            ...resolved
+          } :
+          {
+            status: "active",
+            created: resolved.created,
+            account: joined.account
+          });
+      }
+
+      return sendTrustedSignIn(reply, request, accounts, {
+        status: "active",
+        created: resolved.created,
+        account: acceptInvitation(accounts, projectRealm, resolved.account, invitation)
+      });
+    }
+  });
+}
+
+function verifySecret(
+  secret: string
+): (request: FastifyRequest) => Promise<void> {
+  if (secret.length < TRUSTED_SIGN_IN_SECRET_MIN_LENGTH) {
+    throw new TypeError(
+      `the trusted sign-in secret needs ${TRUSTED_SIGN_IN_SECRET_MIN_LENGTH} characters or more`
+    );
+  }
+  const expected = digest(secret);
+
+  return async(request) => {
+    const header = request.headers.authorization ?? "";
+    const given = header.startsWith(kBearer) ? header.slice(kBearer.length) : "";
+    if (!timingSafeEqual(digest(given), expected)) {
+      throw new ApiError(
+        401,
+        "unauthenticated",
+        "the trusted sign-in secret is missing or wrong"
+      );
+    }
+  };
+}
+
+function digest(
+  value: string
+): Buffer {
+  return createHash("sha256").update(value).digest();
+}
+
+async function resolveAccount(
+  accounts: Accounts,
+  body: TrustedSignInRoute["Body"]
+): Promise<ResolvedAccount> {
+  if (!accounts.claimed) {
+    throw new ApiError(
+      409,
+      "refused",
+      "the server has no owner: its first account registers with a password"
+    );
+  }
+  const existing = accounts.named(body.username);
+  if (body.create) {
+    if (existing !== null) {
+      throw new UsernameTakenError(body.username);
+    }
+
+    return {
+      account: await accounts.provision(body.username),
+      created: true
+    };
+  }
+  if (existing === null) {
+    throw new ApiError(
+      404,
+      "not-found",
+      `no account is named "${body.username}"`
+    );
+  }
+  if (existing.owner) {
+    throw new ApiError(
+      403,
+      "refused",
+      "the owner signs in with its password"
+    );
+  }
+
+  return {
+    account: existing,
+    created: false
+  };
+}
+
+function assertInvitation(
+  accounts: Accounts,
+  realm: AccountsRealm,
+  invitation: NonNullable<ProjectTrustedSignInRoute["Body"]["invitation"]>
+): void {
+  const inviter = accounts.named(invitation.invitedBy);
+  if (inviter === null || realm.member(inviter.id)?.role !== ADMIN_ROLE) {
+    throw new ApiError(
+      403,
+      "refused",
+      `"${invitation.invitedBy}" is not an admin of the project`
+    );
+  }
+  if (!realm.roles.has(invitation.role)) {
+    throw new ApiError(
+      403,
+      "refused",
+      `"${invitation.role}" is not a role of the project`
+    );
+  }
+}
+
+function acceptInvitation(
+  accounts: Accounts,
+  realm: AccountsRealm,
+  account: Account,
+  invitation: NonNullable<ProjectTrustedSignInRoute["Body"]["invitation"]>
+): Member {
+  const member = realm.member(account.id);
+  if (member !== null) {
+    return member;
+  }
+  const inviter = accounts.named(invitation.invitedBy);
+  try {
+    return realm.invite(inviter?.id ?? "", account.username, invitation.role);
+  }
+  catch (error) {
+    if (error instanceof AccountChangeRefusedError) {
+      throw new ApiError(403, "refused", error.message);
+    }
+    throw error;
+  }
+}
+
+function sendTrustedSignIn(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  accounts: Accounts,
+  signIn: TrustedSignInReply
+): FastifyReply {
+  const { cookie } = accounts.openSession(
+    signIn.account.id,
+    request.protocol === "https"
+  );
+  let status = signIn.created ? 201 : 200;
+  if (signIn.status === "pending") {
+    status = 202;
+  }
+
+  return reply
+    .code(status)
+    .header("set-cookie", cookie)
+    .send(signIn satisfies TrustedSignInReply);
 }
 
 function avatarRoute(

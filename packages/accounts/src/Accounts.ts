@@ -4,6 +4,7 @@ import type { IncomingHttpHeaders } from "node:http";
 // Import Internal Dependencies
 import type { Account } from "./account/Account.ts";
 import { AccountChangeRefusedError } from "./account/errors/AccountChangeRefusedError.ts";
+import { Username } from "./account/Username.ts";
 import { AccountDirectory } from "./AccountDirectory.ts";
 import {
   AccountsRealm,
@@ -205,6 +206,20 @@ export class Accounts implements Disposable {
       account,
       cookie: this.#sessions.open(accountId, secure)
     };
+  }
+
+  named(
+    username: string
+  ): Account | null {
+    return this.#directory.named(Username.parse(username));
+  }
+
+  async provision(
+    username: string
+  ): Promise<Account> {
+    const account = await this.#directory.provision(Username.parse(username));
+
+    return this.#directory.toAccount(account);
   }
 
   async login(

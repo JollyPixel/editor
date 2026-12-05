@@ -136,6 +136,22 @@ describe("ServerSettings", () => {
     );
   });
 
+  test("reads the trusted sign-in secret and refuses a short one", () => {
+    assert.equal(ServerSettings.parse({}).trustedSignInSecret, undefined);
+    assert.equal(
+      ServerSettings.parse({
+        JOLLY_TRUSTED_SIGN_IN_SECRET: "s".repeat(32)
+      }).trustedSignInSecret,
+      "s".repeat(32)
+    );
+    assert.throws(
+      () => ServerSettings.parse({
+        JOLLY_TRUSTED_SIGN_IN_SECRET: "s".repeat(31)
+      }),
+      /JOLLY_TRUSTED_SIGN_IN_SECRET/
+    );
+  });
+
   test("rejects a port that is not a TCP port", () => {
     assert.throws(
       () => ServerSettings.parse({ PORT: "70000" }),

@@ -21,6 +21,7 @@ const server = await JollyServer.open({
   backend: {
     ...await WORKSPACE_STUDIO.backendFiles(),
     trustProxy: settings.trustProxy,
+    trustedSignInSecret: settings.trustedSignInSecret,
     accounts: {
       masterPassword: settings.masterPassword,
       logger: console

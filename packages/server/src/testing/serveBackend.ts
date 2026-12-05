@@ -41,7 +41,8 @@ export interface ServedBackend extends AsyncDisposable {
 }
 
 export interface ServeBackendOptions extends Pick<
-  ServerBackendOptions, "requestsPerMinute" | "trustProxy" | "compression"
+  ServerBackendOptions,
+  "requestsPerMinute" | "trustProxy" | "compression" | "trustedSignInSecret"
 > {
   /**
    * @default "member"
@@ -87,6 +88,7 @@ export async function listenBackend(
     preferences: options.preferences ?? NO_SHELL_PREFERENCES,
     requestsPerMinute: options.requestsPerMinute,
     trustProxy: options.trustProxy,
+    trustedSignInSecret: options.trustedSignInSecret,
     compression: options.compression,
     accountsPolicy: {
       defaultRole: options.defaultRole ?? "member"

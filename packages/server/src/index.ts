@@ -1,3 +1,4 @@
+export * from "./accounts/api.ts";
 export * from "./audit/api.ts";
 export * from "./editors/EditorDescriptor.ts";
 export * from "./game/GameArchive.ts";

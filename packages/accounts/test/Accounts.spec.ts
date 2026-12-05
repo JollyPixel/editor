@@ -16,6 +16,7 @@ import {
 } from "./helpers/accounts.ts";
 import {
   AccountChangeRefusedError,
+  InvalidCredentialsError,
   MasterPasswordRequiredError,
   ServerClaimedError,
   type Accounts,
@@ -53,6 +54,28 @@ describe("Accounts.login", () => {
       accounts.signedIn({ cookie: cookie.split(";")[0] }),
       account
     );
+  });
+});
+
+describe("Accounts.provision", () => {
+  test("creates an account that no password opens, found by its username", async() => {
+    using accounts = createAccounts();
+    await accounts.createOwner({ username: "Alice", password: PASSWORD.value });
+
+    const bob = await accounts.provision("Bob");
+
+    assert.deepEqual(accounts.named("BOB"), bob);
+    await assert.rejects(
+      accounts.login({ username: "Bob", password: PASSWORD.value }, kRequester),
+      InvalidCredentialsError
+    );
+  });
+
+  test("refuses to create the first account, which claims the server", async() => {
+    using accounts = createAccounts();
+
+    await assert.rejects(accounts.provision("Bob"), AccountChangeRefusedError);
+    assert.equal(accounts.named("Bob"), null);
   });
 });
 

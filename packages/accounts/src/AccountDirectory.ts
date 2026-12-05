@@ -1,5 +1,8 @@
 // Import Node.js Dependencies
-import { randomUUID } from "node:crypto";
+import {
+  randomBytes,
+  randomUUID
+} from "node:crypto";
 
 // Import Third-party Dependencies
 import { Emitter } from "@openally/emitt";
@@ -32,7 +35,7 @@ import { avatarPath } from "./http/routes.ts";
 import { MasterPassword } from "./registration/MasterPassword.ts";
 import { ServerClaimedError } from "./registration/errors/ServerClaimedError.ts";
 import { Membership } from "./realm/Membership.ts";
-import type { PasswordDigest } from "./session/PasswordDigest.ts";
+import { PasswordDigest } from "./session/PasswordDigest.ts";
 import { agentTokenSubject } from "./agent/AgentToken.ts";
 import { shareLinkSubject } from "./share/ShareLinks.ts";
 import type { AccountsDatabase } from "./store/AccountsDatabase.ts";
@@ -147,6 +150,31 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     this.emit("changed");
 
     return owner;
+  }
+
+  async provision(
+    username: Username
+  ): Promise<AccountEntity> {
+    if (!this.claimed) {
+      throw new AccountChangeRefusedError(
+        "the server has no owner: its first account registers with a password"
+      );
+    }
+    const hash = await this.hash(
+      PasswordDigest.parse(randomBytes(32).toString("base64url"))
+    );
+    const account = this.database.transaction(() => this.insert(username, hash));
+    this.emit("changed");
+
+    return account;
+  }
+
+  named(
+    username: Username
+  ): Account | null {
+    const account = this.database.accounts.named(username);
+
+    return account === null ? null : this.toAccount(account);
   }
 
   async claim(
