@@ -3,6 +3,11 @@ import { InvalidEntryError } from "@jolly-pixel/asset.common";
 
 // Import Internal Dependencies
 import { SCENE_KIND } from "../kinds.ts";
+import {
+  COMPONENT_DATA_MAX_LENGTH,
+  fitsDataLimit,
+  isPlainId
+} from "../sceneLimits.ts";
 import type {
   SceneActorPlacement,
   SceneActorView,
@@ -11,11 +16,9 @@ import type {
 import {
   isPrefabInstance,
   isSceneActor,
-  isSceneFolder
+  isSceneFolder,
+  isSceneTemplate
 } from "./sceneNodes.ts";
-
-// CONSTANTS
-export const COMPONENT_DATA_MAX_LENGTH = 65_536;
 
 export interface NodeListContext {
   node(id: string): SceneNodeView | undefined;
@@ -30,18 +33,6 @@ function isAnchorWithoutParent(
   return placement.anchor !== undefined && placement.parentId === null;
 }
 
-export function fitsDataLimit(
-  data: unknown
-): boolean {
-  return JSON.stringify(data).length <= COMPONENT_DATA_MAX_LENGTH;
-}
-
-export function isPlainId(
-  id: string
-): boolean {
-  return !id.includes("/");
-}
-
 export function findNodeListProblem(
   nodes: readonly SceneNodeView[],
   context: NodeListContext
@@ -49,7 +40,7 @@ export function findNodeListProblem(
   const listed = new Map<string, SceneNodeView>();
   const componentIds = new Set<string>();
   for (const [index, node] of nodes.entries()) {
-    const entry = isSceneFolder(node) ? "folder" : "actor";
+    const entry = nodeEntry(node);
     if (context.node(node.id) !== undefined || listed.has(node.id)) {
       return new InvalidEntryError(entry, node.id, "is listed twice");
     }
@@ -70,7 +61,8 @@ export function findNodeListProblem(
       continue;
     }
 
-    const problem = findActorProblem(node, parent, context) ??
+    const problem = findTemplateProblem(node, (id) => listed.get(id) ?? context.node(id), context) ??
+      findActorProblem(node, parent, context) ??
       findComponentProblem(node, componentIds, context);
     if (problem !== null) {
       return problem;
@@ -80,13 +72,66 @@ export function findNodeListProblem(
   return null;
 }
 
+function nodeEntry(
+  node: SceneNodeView
+): string {
+  if (isSceneFolder(node)) {
+    return "folder";
+  }
+
+  return isSceneTemplate(node) ? "template" : "actor";
+}
+
+function findTemplateProblem(
+  actor: SceneActorView,
+  find: (id: string) => SceneNodeView | undefined,
+  context: NodeListContext
+): InvalidEntryError | null {
+  const { template } = actor;
+  if (template === undefined) {
+    return null;
+  }
+  if (actor.prefab !== undefined) {
+    return new InvalidEntryError("actor", actor.id, "has both a prefab and a template");
+  }
+  if (template.scene !== undefined) {
+    if (template.scene.kind !== SCENE_KIND) {
+      return new InvalidEntryError("actor", actor.id, "has a template whose scene is not a scene");
+    }
+
+    return context.isOwnScene(template.scene.id) ?
+      new InvalidEntryError("actor", actor.id, "names its own scene for a template") :
+      null;
+  }
+
+  return findRootId(actor, find) === template.id ?
+    new InvalidEntryError("actor", actor.id, "is an instance of the template that holds it") :
+    null;
+}
+
+function findRootId(
+  node: SceneNodeView,
+  find: (id: string) => SceneNodeView | undefined
+): string {
+  let current = node;
+  while (current.parentId !== null) {
+    const parent = find(current.parentId);
+    if (parent === undefined) {
+      break;
+    }
+    current = parent;
+  }
+
+  return current.id;
+}
+
 function findActorProblem(
   actor: SceneActorView,
   parent: SceneNodeView | undefined,
   context: NodeListContext
 ): InvalidEntryError | null {
-  if (actor.overrides !== undefined && actor.prefab === undefined) {
-    return new InvalidEntryError("actor", actor.id, "has overrides but no prefab");
+  if (actor.overrides !== undefined && actor.prefab === undefined && actor.template === undefined) {
+    return new InvalidEntryError("actor", actor.id, "has overrides but no prefab or template");
   }
   if (isAnchorWithoutParent(actor)) {
     return new InvalidEntryError("actor", actor.id, "has an anchor but no parent");

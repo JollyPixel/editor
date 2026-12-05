@@ -5,82 +5,135 @@ import { randomId } from "@jolly-pixel/asset.common";
 import type {
   SceneActorJSON,
   SceneComponentJSON,
+  SceneComponentView,
   SceneNodeJSON,
   SceneNodeView
 } from "../types.ts";
 import { ownedCopy } from "../ownedCopy.ts";
 import {
   isSceneFolder,
+  isSceneTemplate,
   nodeComponents
 } from "./sceneNodes.ts";
 
 // CONSTANTS
 const kCopySuffix = /^(?<base>.*) \((?<count>\d+)\)$/;
 
-export function copySubtree(
-  source: readonly SceneNodeView[],
-  siblingNames: ReadonlySet<string>
-): SceneNodeJSON[] {
-  const ids = new Map<string, string>();
-  const componentIds = new Map<string, string>();
-  for (const node of source) {
-    ids.set(node.id, randomId());
-    for (const component of nodeComponents(node)) {
-      componentIds.set(component.id, randomId());
+export class SceneIdRemap {
+  #nodes = new Map<string, string>();
+  #components = new Map<string, string>();
+
+  renew(
+    id: string,
+    components: Iterable<{ readonly id: string; }> = []
+  ): this {
+    this.#nodes.set(id, randomId());
+    for (const component of components) {
+      this.renewComponent(component.id);
     }
+
+    return this;
   }
 
-  return source.map((node, index) => {
-    const placed = {
-      id: ids.get(node.id)!,
-      name: index === 0 ? copyName(node.name, siblingNames) : node.name,
-      parentId: node.parentId === null ?
-        null :
-        ids.get(node.parentId) ?? node.parentId
-    };
+  renewComponent(
+    id: string
+  ): this {
+    this.#components.set(id, randomId());
+
+    return this;
+  }
+
+  node(
+    node: SceneNodeView
+  ): SceneNodeJSON {
     if (isSceneFolder(node)) {
       return {
         ...node,
-        ...placed
+        id: this.#nodeId(node.id),
+        parentId: this.#parentId(node.parentId)
       };
     }
 
     const copy = ownedCopy<SceneActorJSON>(node);
+    const components = copy.components.map((component) => this.component(component));
+    if (isSceneTemplate(copy)) {
+      return {
+        ...copy,
+        id: this.#nodeId(copy.id),
+        components
+      };
+    }
 
     return {
       ...copy,
-      ...placed,
-      components: copy.components.map(
-        (component) => copyComponent(component, componentIds)
-      ),
+      id: this.#nodeId(copy.id),
+      parentId: this.#parentId(copy.parentId),
+      components,
       ...copy.anchor === undefined ? {} : {
         anchor: {
           ...copy.anchor,
-          component: componentIds.get(copy.anchor.component) ?? copy.anchor.component
+          component: this.#componentId(copy.anchor.component)
         }
       }
     };
-  });
+  }
+
+  component(
+    component: SceneComponentView
+  ): SceneComponentJSON {
+    const copy = ownedCopy<SceneComponentJSON>(component);
+    const { connections } = copy;
+
+    return {
+      ...copy,
+      id: this.#componentId(copy.id),
+      ...connections === undefined ? {} : {
+        connections: connections.map((connection) => {
+          return {
+            ...connection,
+            target: this.#componentId(connection.target)
+          };
+        })
+      }
+    };
+  }
+
+  #nodeId(
+    id: string
+  ): string {
+    return this.#nodes.get(id) ?? id;
+  }
+
+  #parentId(
+    id: string | null
+  ): string | null {
+    return id === null ? null : this.#nodeId(id);
+  }
+
+  #componentId(
+    id: string
+  ): string {
+    return this.#components.get(id) ?? id;
+  }
 }
 
-function copyComponent(
-  component: SceneComponentJSON,
-  componentIds: ReadonlyMap<string, string>
-): SceneComponentJSON {
-  const { connections } = component;
+export function copySubtree(
+  source: readonly SceneNodeView[],
+  siblingNames: ReadonlySet<string>
+): SceneNodeJSON[] {
+  const remap = new SceneIdRemap();
+  for (const node of source) {
+    remap.renew(node.id, nodeComponents(node));
+  }
 
-  return {
-    ...component,
-    id: componentIds.get(component.id)!,
-    ...connections === undefined ? {} : {
-      connections: connections.map((connection) => {
-        return {
-          ...connection,
-          target: componentIds.get(connection.target) ?? connection.target
-        };
-      })
-    }
-  };
+  return source.map((node, index) => {
+    const copy = remap.node(node);
+
+    return index === 0 ? {
+      ...copy,
+      name: copyName(node.name, siblingNames)
+    } : copy;
+  });
 }
 
 function copyName(

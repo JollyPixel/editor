@@ -40,8 +40,14 @@ export class GameScenes implements Systems.ScenePrefabs {
         new AssetReference(id, SceneFileAssetType)
       );
       this.#files.set(id, file);
-      await Promise.all(file.actors.flatMap(
-        ({ prefab }) => (prefab?.kind === kSceneKind ? [visit(prefab.id)] : [])
+      const actors = [
+        ...file.actors,
+        ...(file.templates ?? []).flatMap((template) => template.actors)
+      ];
+      await Promise.all(actors.flatMap(
+        ({ prefab, template }) => [prefab, template?.scene].flatMap(
+          (reference) => (reference?.kind === kSceneKind ? [visit(reference.id)] : [])
+        )
       ));
     };
 
@@ -60,11 +66,7 @@ export class GameScenes implements Systems.ScenePrefabs {
     sceneId: string,
     predicate: (component: Readonly<Systems.SceneComponentFile>) => boolean
   ): boolean {
-    const actors = Systems.expandedSceneActors(
-      this.#loaded(sceneId).actors,
-      this,
-      sceneId
-    );
+    const actors = Systems.expandedSceneFile(this.#loaded(sceneId), this, sceneId);
     for (const actor of actors) {
       if (actor.components.some(predicate)) {
         return true;

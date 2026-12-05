@@ -19,9 +19,14 @@
         min-size="200"
         max-size="600"
       >
-        <jolly-pane key="hierarchy" heading="Hierarchy" icon="scene-hierarchy" locked searchable>
-          <jolly-scene-hierarchy></jolly-scene-hierarchy>
-        </jolly-pane>
+        <jolly-pane-group active="hierarchy">
+          <jolly-pane key="hierarchy" heading="Hierarchy" icon="scene-hierarchy" locked>
+            <jolly-scene-hierarchy></jolly-scene-hierarchy>
+          </jolly-pane>
+          <jolly-pane key="templates" heading="Templates" icon="actor-template" locked>
+            <jolly-scene-templates></jolly-scene-templates>
+          </jolly-pane>
+        </jolly-pane-group>
       </jolly-dock>
       <div class="viewport-column">
         <jolly-editor-toolbar></jolly-editor-toolbar>

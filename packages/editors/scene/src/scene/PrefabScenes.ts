@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { SceneDocument } from "@jolly-pixel/asset.scene/client";
+import {
+  SceneGameExport,
+  type SceneDocument
+} from "@jolly-pixel/asset.scene/client";
 import type { AssetLease } from "@jolly-pixel/editor.host";
 import type { Systems } from "@jolly-pixel/ecs";
 import { Emitter } from "@openally/emitt";
@@ -25,6 +28,7 @@ export type PrefabScenesEvents = {
 
 interface LeasedScene {
   lease: SceneLease;
+  loaded: boolean;
   unsubscribe: () => void;
 }
 
@@ -34,6 +38,7 @@ export class PrefabScenes
   #open: SceneLeaser;
   #scenes = new Map<string, LeasedScene>();
   #retained = new Set<string>();
+  #pinned = new Set<string>();
   #releasing = false;
 
   constructor(
@@ -48,9 +53,16 @@ export class PrefabScenes
   ): Systems.ScenePrefabFile | null {
     const scene = this.#scenes.get(sceneId) ?? this.#lease(sceneId);
 
-    return scene === null ?
-      null :
-      { actors: scene.lease.document.tree.gameActors() };
+    if (scene === null) {
+      return null;
+    }
+
+    const game = new SceneGameExport(scene.lease.document.tree);
+
+    return {
+      actors: game.actors(),
+      templates: game.templates()
+    };
   }
 
   prefab(
@@ -59,25 +71,29 @@ export class PrefabScenes
     return this.#scenes.get(sceneId)?.lease ?? null;
   }
 
+  loaded(
+    sceneId: string
+  ): boolean {
+    return this.#scenes.get(sceneId)?.loaded === true;
+  }
+
+  pin(
+    sceneIds: Iterable<string>
+  ): void {
+    this.#pinned = new Set(sceneIds);
+    for (const sceneId of this.#pinned) {
+      if (!this.#scenes.has(sceneId)) {
+        this.#lease(sceneId);
+      }
+    }
+    this.#scheduleRelease();
+  }
+
   retain(
     sceneIds: Iterable<string>
   ): void {
     this.#retained = new Set(sceneIds);
-    if (this.#releasing) {
-      return;
-    }
-
-    this.#releasing = true;
-    queueMicrotask(() => {
-      this.#releasing = false;
-      for (const [sceneId, { lease, unsubscribe }] of this.#scenes) {
-        if (!this.#retained.has(sceneId)) {
-          this.#scenes.delete(sceneId);
-          unsubscribe();
-          lease.release();
-        }
-      }
-    });
+    this.#scheduleRelease();
   }
 
   dispose(): void {
@@ -86,6 +102,24 @@ export class PrefabScenes
       lease.release();
     }
     this.#scenes.clear();
+  }
+
+  #scheduleRelease(): void {
+    if (this.#releasing) {
+      return;
+    }
+
+    this.#releasing = true;
+    queueMicrotask(() => {
+      this.#releasing = false;
+      for (const [sceneId, { lease, unsubscribe }] of this.#scenes) {
+        if (!this.#retained.has(sceneId) && !this.#pinned.has(sceneId)) {
+          this.#scenes.delete(sceneId);
+          unsubscribe();
+          lease.release();
+        }
+      }
+    });
   }
 
   #lease(
@@ -113,10 +147,9 @@ export class PrefabScenes
         }
       })
     ];
-    lease.ready.then(changed, () => undefined);
-
-    const scene = {
+    const scene: LeasedScene = {
       lease,
+      loaded: false,
       unsubscribe: () => {
         for (const unsubscribe of unsubscribers) {
           unsubscribe();
@@ -124,6 +157,10 @@ export class PrefabScenes
       }
     };
     this.#scenes.set(sceneId, scene);
+    lease.ready.then(() => {
+      scene.loaded = true;
+      changed();
+    }, () => undefined);
 
     return scene;
   }

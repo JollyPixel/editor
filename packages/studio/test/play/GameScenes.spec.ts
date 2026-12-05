@@ -95,4 +95,32 @@ describe("GameScenes", () => {
 
     await assert.rejects(scenes.load("arena"), /house is missing/);
   });
+
+  test("loads the scene of a shared template and the scenes its template actors expand", async() => {
+    const light: Systems.SceneComponentFile = {
+      id: "light",
+      type: "Light",
+      data: {},
+      assets: {}
+    };
+    const files = new SceneFiles([
+      ["arena", sceneWithActors([actor("oak", { template: { id: "tree", scene: scenePrefab("forest") } })])],
+      ["forest", {
+        ...sceneWithActors([]),
+        templates: [{
+          id: "tree",
+          name: "Tree",
+          components: [light],
+          actors: [actor("rock", { prefab: scenePrefab("rock") })]
+        }]
+      }],
+      ["rock", sceneWithActors([])]
+    ]);
+    const scenes = new GameScenes(files);
+
+    await scenes.load("arena");
+
+    assert.deepStrictEqual(files.loaded.sort(), ["arena", "forest", "rock"]);
+    assert.strictEqual(scenes.uses("arena", ({ type }) => type === "Light"), true);
+  });
 });

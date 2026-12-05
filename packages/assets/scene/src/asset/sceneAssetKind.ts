@@ -26,6 +26,7 @@ import {
 import { SCENE_KIND } from "../model/kinds.ts";
 import { SceneFootprint } from "../model/command/SceneFootprint.ts";
 import { SceneTree } from "../model/tree/SceneTree.ts";
+import { sceneAssetReferences } from "../model/tree/sceneReferences.ts";
 import { sceneSnapshotSchema } from "../model/SceneCommand.schema.ts";
 import { sceneCommandProtocol } from "../network/sceneCommandProtocol.ts";
 import { upcastSceneCommand } from "../network/upcastSceneCommand.ts";
@@ -88,7 +89,7 @@ export function sceneAssetKind(): AssetKindHandler<
     dependencies(
       tree: SceneTree
     ) {
-      return tree.references();
+      return sceneAssetReferences(tree);
     },
 
     rebind(

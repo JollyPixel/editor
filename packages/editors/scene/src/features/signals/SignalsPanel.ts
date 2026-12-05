@@ -190,7 +190,7 @@ export class SignalsPanel extends LitElement {
   * #componentIds(
     editing: SceneEditing
   ): IterableIterator<string> {
-    for (const actor of editing.document.tree.actors()) {
+    for (const actor of editing.document.tree.scopedActors(editing.isolation.templateId)) {
       for (const { id } of actor.components) {
         yield id;
       }

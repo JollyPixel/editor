@@ -13,6 +13,7 @@ import {
   COMPONENT_DATA_MAX_LENGTH,
   SCENE_FILE,
   sceneAssetKind,
+  sceneAssetReferences,
   SceneTree,
   SceneTransform
 } from "#src/index.ts";
@@ -47,7 +48,7 @@ function loadInto(
 describe("scene kind load", () => {
   const cases: [string, Uint8Array][] = [
     ["content that is not JSON", new TextEncoder().encode("{")],
-    ["an unknown file version", encodeJSON({ ...sceneFile([]), version: 3 })],
+    ["an unknown file version", encodeJSON({ ...sceneFile([]), version: 4 })],
     ["an actor listed before its parent", encodeJSON(sceneFile([
       actor("child", { parentId: "parent" }),
       actor("parent")
@@ -130,7 +131,7 @@ describe("scene kind assets", () => {
       ["texture-2", "texture-3"]
     ]));
 
-    assert.deepEqual(state.references(), [
+    assert.deepEqual(sceneAssetReferences(state), [
       { id: "dusk-2", kind: "environment" },
       { id: "map-2", kind: "voxelmap" },
       kTexture,

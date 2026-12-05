@@ -10,7 +10,9 @@ import { SceneAsset } from "./SceneAsset.ts";
 import {
   addActorsInputSchema,
   addComponentsInputSchema,
+  addTemplatesInputSchema,
   moveActorsInputSchema,
+  placeInstancesInputSchema,
   removeActorsInputSchema,
   transformActorsInputSchema,
   useEnvironmentInputSchema
@@ -28,6 +30,21 @@ export const SCENE_GOLEM_KIND = golemKind(sceneEditableKind(), SceneAsset, {
         "parents before their children.",
       input: addActorsInputSchema,
       run: (scene: SceneAsset, input) => scene.addActors(input)
+    }),
+    addTemplates: golemIntent({
+      description: "Add actor templates: a template holds the components " +
+        "and children that its instances share, and the game never shows " +
+        "it. The result lists every new node as { id, name }, each template " +
+        "before its children.",
+      input: addTemplatesInputSchema,
+      run: (scene: SceneAsset, input) => scene.addTemplates(input)
+    }),
+    placeInstances: golemIntent({
+      description: "Place instances of a template, each with its own name " +
+        "and transform. An instance follows every later change to its " +
+        "template. The result lists the instances as { id, name }.",
+      input: placeInstancesInputSchema,
+      run: (scene: SceneAsset, input) => scene.placeInstances(input)
     }),
     transformActors: golemIntent({
       description: "Change the position, rotation or scale of actors, " +

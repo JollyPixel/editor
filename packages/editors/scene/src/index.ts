@@ -11,6 +11,7 @@ import "@jolly-pixel/ui/elements/scope";
 // Import Internal Dependencies
 import "./app/sceneIcons.ts";
 import "./features/hierarchy/HierarchyPanel.ts";
+import "./features/templates/TemplatesPanel.ts";
 import "./features/inspector/InspectorPanel.ts";
 import "./features/signals/SignalsPanel.ts";
 import "./features/environment/ScenePanel.ts";

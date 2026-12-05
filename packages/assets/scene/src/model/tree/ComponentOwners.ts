@@ -10,13 +10,6 @@ export class ComponentOwners {
     return this.#owners.get(componentId);
   }
 
-  owns(
-    actorId: string,
-    componentId: string
-  ): boolean {
-    return this.#owners.get(componentId) === actorId;
-  }
-
   has(
     componentId: string
   ): boolean {

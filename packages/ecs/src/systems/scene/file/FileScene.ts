@@ -20,8 +20,9 @@ import {
 } from "../../environment/EnvironmentFile.ts";
 import { ENVIRONMENT_PRESETS } from "../../environment/EnvironmentPresets.ts";
 import {
-  expandedSceneActors,
+  expandedSceneFile,
   NO_SCENE_PREFABS,
+  sceneTemplates,
   type ScenePrefabs
 } from "./ScenePrefabs.ts";
 
@@ -83,7 +84,7 @@ export class FileScene<
     loadable: LoadableAssets
   ): Iterable<AssetReference<unknown>> {
     const actors = [
-      ...expandedSceneActors(this.file.actors, this.#prefabs, this.#sceneId)
+      ...expandedSceneFile(this.file, this.#prefabs, this.#sceneId)
     ];
 
     const references: AssetReference<unknown>[] = [
@@ -108,6 +109,7 @@ export class FileScene<
         this.world.assetCoordinator
       ),
       prefabs: this.#prefabs,
+      templates: sceneTemplates(this.file),
       sceneId: this.#sceneId
     });
     instance.add(this.file.actors);

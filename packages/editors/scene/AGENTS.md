@@ -23,6 +23,9 @@
 - A folder has no live actor: `SceneBinding` builds each actor under
   `tree.actorParentId()`, its nearest actor ancestor, so find an actor's live
   parent there, not in `parentId`.
+- A template and its descendants have no live actor: their instances build
+  them under path ids. Only while `TemplateIsolation` holds a template is it
+  built, under its document ids.
 - Never parent fat lines (`LineSegments2`) under an actor's node: they are
   meshes, so highlights and `contentBounds()` would treat them as content.
   `ColliderOutline` keeps its lines under the scene root for that reason.

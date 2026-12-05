@@ -43,6 +43,7 @@ import { SceneCollaboration } from "../collaboration/SceneCollaboration.ts";
 import { ActorWrites } from "../editing/ActorWrites.ts";
 import { InstanceOverrides } from "../editing/InstanceOverrides.ts";
 import { SceneActions } from "../editing/SceneActions.ts";
+import { TemplateActions } from "../editing/TemplateActions.ts";
 import type {
   SceneAssetSlots,
   SceneEditing
@@ -63,6 +64,8 @@ import type { AnchorPicksEvents } from "../state/AnchorPicks.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
 import { SceneDraft } from "../state/SceneDraft.ts";
 import { SelectionStore } from "../state/SelectionStore.ts";
+import { TemplateIsolation } from "../state/TemplateIsolation.ts";
+import { TemplateLibraries } from "./TemplateLibraries.ts";
 
 // CONSTANTS
 const kPivotMessage = "Camera switched to pivot";
@@ -161,6 +164,10 @@ export class SceneEditorScene extends Systems.Scene {
     teardown.defer(() => assets.dispose());
     const prefabs = new PrefabScenes(this.#options.openScene);
     teardown.defer(() => prefabs.dispose());
+    const isolation = new TemplateIsolation(document);
+    teardown.defer(() => isolation.dispose());
+    const libraries = new TemplateLibraries({ document, prefabs });
+    teardown.defer(() => libraries.dispose());
     const binding = new SceneBinding({
       world,
       document,
@@ -168,6 +175,7 @@ export class SceneEditorScene extends Systems.Scene {
       assets,
       environment,
       prefabs,
+      isolation,
       sceneId: this.#options.sceneId
     });
     teardown.defer(() => binding.dispose());
@@ -193,6 +201,16 @@ export class SceneEditorScene extends Systems.Scene {
       assetSlots,
       anchors: binding,
       content: binding,
+      access
+    });
+    const templates = new TemplateActions({
+      document,
+      history,
+      selection,
+      isolation,
+      libraries,
+      live: binding,
+      assetSlots,
       access
     });
     const gizmo = new GizmoSettings();
@@ -224,7 +242,8 @@ export class SceneEditorScene extends Systems.Scene {
       settings: gizmo,
       preferences: this.#options.preferences,
       components,
-      access
+      access,
+      writes
     });
     teardown.defer(() => sceneGizmo.dispose());
     const mover = new ActorMover({
@@ -236,7 +255,7 @@ export class SceneEditorScene extends Systems.Scene {
       selection,
       preferences: this.#options.preferences,
       components,
-      access
+      writes
     });
     teardown.defer(() => mover.dispose());
     const colliderHandles = world
@@ -318,6 +337,9 @@ export class SceneEditorScene extends Systems.Scene {
       components,
       history,
       actions,
+      templates,
+      isolation,
+      libraries,
       selection,
       anchorPicks,
       presence,

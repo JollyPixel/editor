@@ -44,6 +44,15 @@ A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`
 - A component has an `id`, a `type`, `data` and `assets`, which maps a slot to `{ "id": <asset id>, "kind": <kind> }`.
 - A new scene starts empty. Play shows it only through a `Camera` component, and the `default` environment has no light, so add a camera and at least one `Light`. Its sky, fog and overall light come from its environment, an `environment` asset: `asset_open` on one gives its guide.
 
+## Templates
+
+Many actors that differ only by their transform, such as trees, crates or lamps, share one template. A template is a root node `{ "kind": "template", … }` with components and children; the game never shows it. An instance is an actor with `"template": { "id": … }`: it takes the template's components and children, and follows every later change to it.
+
+- `addTemplates` adds templates, with `components` and `children` like an actor spec. `"exported": true` lets other scenes place instances of it.
+- `placeInstances` places instances of a template, named by name or id, each with an optional `name` and `transform`. A template that another scene shares takes its id and `scene`, the scene asset's id or catalog path.
+- An instance's own `components` and children add to the template's. Its template's content shows in `nodes` under the template, not under each instance.
+- Edit a template with the usual intents and commands on its node and its children; it has no transform. `template-exported` (`{ "action": "template-exported", "id": "…", "exported": true }`) shares it or stops sharing it.
+
 ## Scene components
 
 The golem refuses a type, a slot or an asset kind that the studio's kind packages do not declare, and the error lists the types the studio has. These are the first-party ones:

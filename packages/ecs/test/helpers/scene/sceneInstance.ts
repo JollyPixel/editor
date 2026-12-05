@@ -47,7 +47,7 @@ export const TAG_DEFINITION: ComponentDefinition<string, TagComponent> = {
 
 export function createInstance(
   mode: SceneMode,
-  options: Pick<SceneInstanceOptions, "prefabs" | "sceneId"> & { graph?: SceneGraph; } = {}
+  options: Pick<SceneInstanceOptions, "prefabs" | "templates" | "sceneId"> & { graph?: SceneGraph; } = {}
 ) {
   const { graph, ...instanceOptions } = options;
   const { logger, warnings } = createWarningLogger();

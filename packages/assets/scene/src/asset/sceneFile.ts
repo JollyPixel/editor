@@ -4,12 +4,14 @@ import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import { SceneTransform } from "../model/SceneTransform.ts";
+import { SceneGameExport } from "../model/tree/SceneGameExport.ts";
 import type { SceneTreeReader } from "../model/tree/SceneTree.ts";
 import { isSceneFolder } from "../model/tree/sceneNodes.ts";
 import {
   sceneActorSchema,
   sceneEnvironmentSchema,
   sceneFolderSchema,
+  sceneTemplateSchema,
   sceneTransformSchema
 } from "../model/SceneCommand.schema.ts";
 import type {
@@ -26,10 +28,14 @@ import {
 } from "./scene.ts";
 
 // CONSTANTS
-const kCompactActorSchema = z.extend(sceneActorSchema, {
+const kCompactPlacement = {
   visible: z.optional(z.boolean()),
   transform: z.optional(z.partial(sceneTransformSchema))
-});
+};
+
+const kCompactActorSchema = z.extend(sceneActorSchema, kCompactPlacement);
+
+const kCompactTemplateSchema = z.extend(sceneTemplateSchema, kCompactPlacement);
 
 const kCompactFolderSchema = z.extend(sceneFolderSchema, {
   visible: z.optional(z.boolean())
@@ -44,9 +50,9 @@ const kCompactEnvironmentSchema = z.optional(
 );
 
 const kCompactSceneFileSchema = z.object({
-  version: z.literal(SCENE_FILE_VERSION),
+  version: z.union([z.literal(2), z.literal(SCENE_FILE_VERSION)]),
   environment: kCompactEnvironmentSchema,
-  nodes: z.array(z.union([kCompactFolderSchema, kCompactActorSchema]))
+  nodes: z.array(z.union([kCompactFolderSchema, kCompactTemplateSchema, kCompactActorSchema]))
 });
 
 const kActorsSceneFileSchema = z.object({
@@ -62,7 +68,7 @@ export const compactSceneFileSchema = z.union([
 
 export type CompactSceneFile = Infer<typeof kCompactSceneFileSchema>;
 type StoredSceneFile = Infer<typeof compactSceneFileSchema>;
-type CompactSceneActor = Infer<typeof kCompactActorSchema>;
+type CompactSceneActor = Infer<typeof kCompactActorSchema> | Infer<typeof kCompactTemplateSchema>;
 type CompactSceneNode = CompactSceneFile["nodes"][number];
 
 export function sceneFile(
@@ -75,12 +81,16 @@ export function sceneFile(
 }
 
 export function sceneGameFile(
-  tree: Pick<SceneTreeReader, "environment" | "gameActors">
+  tree: SceneTreeReader
 ): SceneGameFile {
+  const game = new SceneGameExport(tree);
+  const templates = game.templates();
+
   return {
     version: SCENE_GAME_FILE_VERSION,
     environment: structuredClone(tree.environment),
-    actors: tree.gameActors()
+    actors: game.actors(),
+    ...templates.length === 0 ? {} : { templates }
   };
 }
 
@@ -110,6 +120,7 @@ export function expandSceneFile(
 
   return {
     ...stored,
+    version: SCENE_FILE_VERSION,
     environment,
     nodes: stored.nodes.map(expandNode)
   };

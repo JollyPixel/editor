@@ -14,27 +14,42 @@ import {
 } from "./addComponentEntries.ts";
 import {
   FOLDER_ICON,
-  PREFAB_ICON
+  PREFAB_ICON,
+  TEMPLATE_ICON
 } from "./HierarchyRows.ts";
+import {
+  placeTemplateBranch,
+  type PlaceTemplateAction
+} from "./placeTemplateEntries.ts";
+import {
+  openTemplateItem,
+  SELECT_INSTANCES_ITEM,
+  shareTemplateItem,
+  type TemplateMenuAction
+} from "../templates/templateMenuItems.ts";
 
 export type ActorAddAction = "add-actor" | "add-instance";
 export type AddAction = ActorAddAction | "add-folder";
-export type OverrideAction = "revert-overrides" | "apply-to-prefab";
+export type OverrideAction = "revert-overrides" | "apply-to-source";
+export type PlaceAction = AddAction | PlaceTemplateAction;
+export type TemplateAction = TemplateMenuAction | "create-template" | "unpack";
 export type RowAction =
   | "rename"
   | "duplicate"
   | "delete"
   | OverrideAction
-  | AddAction
+  | TemplateAction
+  | PlaceAction
   | AddComponentAction;
 export type ComponentAction = "duplicate" | "delete" | "revert-overrides";
-export type AnchorAction = ActorAddAction | "show-in-asset";
+export type AnchorAction = ActorAddAction | PlaceTemplateAction | "show-in-asset";
 export type TreeAction = "expand-all" | "collapse-all";
 
 type MenuEditing = Pick<
   SceneEditing,
-  "access" | "overrides" | "document" | "components"
+  "access" | "overrides" | "document" | "components" | "libraries" | "assetSlots" | "templates"
 >;
+type PlaceEditing = Pick<SceneEditing, "access" | "libraries" | "assetSlots">;
 
 // CONSTANTS
 const kOverrideItems = {
@@ -43,15 +58,15 @@ const kOverrideItems = {
     label: "Revert overrides",
     icon: "revert"
   },
-  "apply-to-prefab": {
-    id: "apply-to-prefab",
+  "apply-to-source": {
+    id: "apply-to-source",
     label: "Apply overrides to prefab",
     icon: "asset-export"
   }
 } satisfies { [TAction in OverrideAction]: MenuItem<TAction>; };
 const kOverrideActions: Readonly<Record<ActorRole, readonly OverrideAction[]>> = {
   own: [],
-  instance: ["revert-overrides", "apply-to-prefab"],
+  instance: ["revert-overrides", "apply-to-source"],
   inner: ["revert-overrides"]
 };
 export const ACTOR_ADD_ENTRIES: readonly MenuItem<ActorAddAction>[] = [
@@ -99,6 +114,20 @@ export function addEntries<TAction extends AddAction>(
   });
 }
 
+export function placeEntries<TAction extends AddAction>(
+  editing: PlaceEditing,
+  entries: readonly MenuItem<TAction>[]
+): MenuEntry<TAction | PlaceTemplateAction>[] {
+  return [
+    ...addEntries(editing, entries),
+    placeTemplateBranch(
+      editing.libraries,
+      editing.assetSlots,
+      !editing.access.can("hierarchy")
+    )
+  ];
+}
+
 export function rowEntries(
   editing: MenuEditing,
   id: string,
@@ -119,6 +148,7 @@ export function rowEntries(
 
   const { tree } = editing.document;
   const hierarchy = access.can("hierarchy");
+  const template = templateEntries(editing, id);
   const addComponent: MenuEntry<RowAction>[] = folder ? [] : [{
     id: "group:add-component",
     label: "Add component",
@@ -133,7 +163,7 @@ export function rowEntries(
       label: "Add child",
       icon: "plus",
       disabled: !hierarchy || !tree.canContain(id),
-      items: addEntries(editing, ADD_ENTRIES)
+      items: placeEntries(editing, ADD_ENTRIES)
     },
     ...addComponent,
     "separator",
@@ -144,6 +174,7 @@ export function rowEntries(
       icon: "duplicate",
       disabled: !hierarchy
     },
+    ...template.length === 0 ? [] : ["separator" as const, ...template],
     ...overrides.length === 0 ? [] : ["separator" as const, ...overrides],
     "separator",
     {
@@ -188,6 +219,38 @@ export function componentEntries(
   ];
 }
 
+function templateEntries(
+  editing: MenuEditing,
+  id: string
+): MenuEntry<TemplateAction>[] {
+  const { document: { tree }, access, templates } = editing;
+  const node = tree.template(id);
+  if (node !== undefined) {
+    return [shareTemplateItem(node.exported === true, !access.can("hierarchy"))];
+  }
+
+  const reference = tree.actor(id)?.template;
+  if (reference === undefined) {
+    return tree.folder(id) === undefined ? [{
+      id: "create-template",
+      label: "Create template",
+      icon: TEMPLATE_ICON,
+      disabled: !templates.canCreateFrom(id)
+    }] : [];
+  }
+
+  return [
+    openTemplateItem(templates, editing.assetSlots, reference),
+    SELECT_INSTANCES_ITEM,
+    {
+      id: "unpack",
+      label: "Unpack",
+      icon: "duplicate",
+      disabled: !templates.canUnpack(id)
+    }
+  ];
+}
+
 function overrideEntries(
   editing: Pick<SceneEditing, "access" | "overrides">,
   id: string,
@@ -197,12 +260,13 @@ function overrideEntries(
   const overridden = overrides.actorOverridden(id);
 
   return kOverrideActions[role].map((action) => {
-    const allowed = action === "apply-to-prefab" ?
-      overrides.canApplyToPrefab(id) :
+    const allowed = action === "apply-to-source" ?
+      overrides.canApplyToSource(id) :
       editing.access.can("instances");
 
     return {
       ...kOverrideItems[action],
+      ...action === "apply-to-source" ? { label: overrides.applyLabel(id) } : {},
       disabled: !overridden || !allowed
     };
   });

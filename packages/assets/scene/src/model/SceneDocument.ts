@@ -37,6 +37,7 @@ import type {
   SceneEnvironmentJSON,
   SceneNodeJSON,
   SceneSnapshot,
+  SceneTemplateReferenceJSON,
   SceneTransformJSON,
   SceneTransformPatch
 } from "./types.ts";
@@ -59,10 +60,17 @@ export interface AddActorOptions {
   transform?: Partial<SceneTransformJSON>;
   components?: readonly SceneComponentJSON[];
   prefab?: AssetReferenceJSON;
+  template?: SceneTemplateReferenceJSON;
   /**
    * An anchor of a component of the parent.
    */
   anchor?: SceneAnchorJSON;
+}
+
+export interface AddTemplateOptions {
+  id?: string;
+  name: string;
+  components?: readonly SceneComponentJSON[];
 }
 
 export interface AddFolderOptions {
@@ -151,6 +159,7 @@ export class SceneDocument extends CommandDocument<
       transform,
       components = [],
       prefab,
+      template,
       anchor
     } = options;
     const added = this.addSubtree([{
@@ -161,10 +170,43 @@ export class SceneDocument extends CommandDocument<
       transform: SceneTransform.create(transform),
       components: [...components],
       ...prefab === undefined ? {} : { prefab: { ...prefab } },
+      ...template === undefined ? {} : { template: structuredClone(template) },
       ...anchor === undefined ? {} : { anchor: { ...anchor } }
     }], beforeId);
 
     return added ? id : null;
+  }
+
+  addTemplate(
+    options: AddTemplateOptions
+  ): string | null {
+    const {
+      id = randomId(),
+      name,
+      components = []
+    } = options;
+    const added = this.addSubtree([{
+      kind: "template",
+      id,
+      name,
+      parentId: null,
+      visible: true,
+      transform: SceneTransform.create(),
+      components: [...components]
+    }]);
+
+    return added ? id : null;
+  }
+
+  changeExported(
+    id: string,
+    exported: boolean
+  ): boolean {
+    return this.commit({
+      action: "template-exported",
+      id,
+      exported
+    });
   }
 
   addFolder(
@@ -265,61 +307,71 @@ export class SceneDocument extends CommandDocument<
     id: string,
     entry: SceneActorOverrideJSON
   ): boolean {
-    const inner = InstancePath.parse(id);
-    if (inner !== null) {
-      return this.override(OverrideChange.actor({
-        id: inner.instanceId,
-        path: inner.path,
+    return this.#write(
+      id,
+      (instanceId, path) => OverrideChange.actor({
+        id: instanceId,
+        path,
         set: entry
-      }));
-    }
-
-    const { name, visible, transform = {} } = entry;
-
-    return allCommitted([
-      name === undefined ? null : this.commit({
-        action: "node-renamed",
-        id,
-        name
       }),
-      visible === undefined ? null : this.commit({
-        action: "node-visibility",
-        id,
-        visible
-      }),
-      Object.keys(transform).length === 0 ? null : this.commit({
-        action: "actor-transformed",
-        id,
-        transform
-      })
-    ]);
+      () => {
+        const { name, visible, transform = {} } = entry;
+        const commands: SceneCommand[] = [];
+        if (name !== undefined) {
+          commands.push({
+            action: "node-renamed",
+            id,
+            name
+          });
+        }
+        if (visible !== undefined) {
+          commands.push({
+            action: "node-visibility",
+            id,
+            visible
+          });
+        }
+        if (Object.keys(transform).length > 0) {
+          commands.push({
+            action: "actor-transformed",
+            id,
+            transform
+          });
+        }
+
+        return commands;
+      }
+    );
   }
 
   writeComponent(
     id: string,
     entry: SceneComponentOverrideJSON
   ): boolean {
-    const inner = InstancePath.parse(id);
-    if (inner !== null) {
-      return this.override(OverrideChange.component({
-        id: inner.instanceId,
-        path: inner.path,
+    return this.#write(
+      id,
+      (instanceId, path) => OverrideChange.component({
+        id: instanceId,
+        path,
         set: entry
-      }));
-    }
+      }),
+      () => {
+        const { data = {}, assets = {} } = entry;
+        const commands: SceneCommand[] = [];
+        if (Object.keys(data).length > 0) {
+          commands.push(new ComponentChange({ data }).toCommand(id));
+        }
+        if (Object.keys(assets).length > 0) {
+          commands.push({
+            action: "component-assets-changed",
+            id,
+            assets
+          });
+        }
 
-    const { data = {}, assets = {} } = entry;
-
-    return allCommitted([
-      Object.keys(data).length === 0 ?
-        null :
-        this.commit(new ComponentChange({ data }).toCommand(id)),
-      Object.keys(assets).length === 0 ? null : this.commit({
-        action: "component-assets-changed",
-        id,
-        assets
-      })
-    ]);
+        return commands;
+      }
+    );
   }
 
   applyOverrideEntry(
@@ -386,11 +438,11 @@ export class SceneDocument extends CommandDocument<
     id: string,
     change: ComponentChange
   ): boolean {
-    const inner = InstancePath.parse(id);
-
-    return inner === null ?
-      this.commit(change.toCommand(id)) :
-      this.override(change.toOverride(inner.instanceId, inner.path));
+    return this.#write(
+      id,
+      (instanceId, path) => change.toOverride(instanceId, path),
+      () => [change.toCommand(id)]
+    );
   }
 
   changeComponentAssets(
@@ -451,14 +503,24 @@ export class SceneDocument extends CommandDocument<
       environment
     });
   }
-}
 
-function allCommitted(
-  commits: readonly (boolean | null)[]
-): boolean {
-  const made = commits.filter((committed) => committed !== null);
+  #write(
+    id: string,
+    override: (instanceId: string, path: string) => OverrideChange,
+    commands: () => SceneCommand[]
+  ): boolean {
+    const inner = InstancePath.parse(id);
+    if (inner !== null) {
+      return this.override(override(inner.instanceId, inner.path));
+    }
 
-  return made.length > 0 && made.every(Boolean);
+    const writes = commands();
+    if (writes.length === 0 || !writes.every((command) => this.tree.accepts(command))) {
+      return false;
+    }
+
+    return writes.map((command) => this.commit(command)).every(Boolean);
+  }
 }
 
 function sceneState(

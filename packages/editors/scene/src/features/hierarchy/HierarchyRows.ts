@@ -1,6 +1,8 @@
 // Import Third-party Dependencies
 import {
   isSceneFolder,
+  isSceneInstance,
+  isSceneTemplate,
   type SceneActorView,
   type SceneComponentView,
   type SceneFolderView,
@@ -24,6 +26,7 @@ import {
 } from "../../components/SceneComponents.ts";
 import type { ActorMove } from "../../editing/SceneActions.ts";
 import type { SceneLiveView } from "../../editing/SceneEditing.ts";
+import type { TemplateLibraries } from "../../scene/TemplateLibraries.ts";
 import {
   actorAnchor,
   actorAnchorKey,
@@ -34,11 +37,13 @@ import type { ComponentFocus } from "../../state/SelectionStore.ts";
 // CONSTANTS
 export const PREFAB_ICON = "actor-prefab";
 export const FOLDER_ICON = "actor-folder";
+export const TEMPLATE_ICON = "actor-template";
 const kAnchorIcon = "actor-anchor";
 const kMissingAnchor = "The anchor is gone from the asset; its actors sit at the parent's origin";
+const kMissingTemplate = "The template is gone; the actor keeps only its own components and children";
 
 type ActorAnchors = Pick<Systems.SceneAnchorsReader, "anchors">;
-type LiveActors = ActorAnchors & Pick<SceneLiveView, "expandedActors">;
+type LiveActors = ActorAnchors & Pick<SceneLiveView, "expandedActors" | "instanceComponents">;
 type RowComponents = Pick<
   SceneComponents,
   "find" | "icon" | "summary" | "missingAsset"
@@ -51,6 +56,8 @@ export interface RowSources {
   loadable: Systems.LoadableAssets;
   live: LiveActors;
   access: Pick<SceneAccess, "can">;
+  templates: Pick<TemplateLibraries, "status">;
+  scope: string | null;
 }
 
 export interface ComponentMove {
@@ -63,7 +70,7 @@ export type HierarchyDrop =
   | { kind: "component"; move: ComponentMove; };
 
 export type HierarchyRow =
-  | { kind: "node"; id: string; folder: boolean; inner: boolean; }
+  | { kind: "node"; id: string; folder: boolean; template: boolean; inner: boolean; }
   | { kind: "component"; focus: ComponentFocus; inner: boolean; }
   | { kind: "anchor"; anchor: ActorAnchor; inner: boolean; };
 
@@ -90,18 +97,18 @@ export class HierarchyRows {
   }
 
   static read(
-    tree: Pick<SceneTreeReader, "nodes" | "canContain">,
+    tree: Pick<SceneTreeReader, "scopedNodes" | "canContain">,
     sources: RowSources
   ): HierarchyRows {
     const rows = new HierarchyRows();
-    for (const node of tree.nodes()) {
+    for (const node of tree.scopedNodes(sources.scope)) {
       if (isSceneFolder(node)) {
         rows.#addFolder(node, sources);
         continue;
       }
 
-      rows.#add(node, !tree.canContain(node.id), sources);
-      if (node.prefab !== undefined) {
+      rows.#add(withInstanceComponents(node, sources), !tree.canContain(node.id), sources);
+      if (isSceneInstance(node)) {
         for (const inner of sources.live.expandedActors(node.id)) {
           rows.#add(inner, true, sources);
         }
@@ -212,6 +219,9 @@ export class HierarchyRows {
       return detail.where === "inside" &&
         moved.every((row) => row?.kind === "node" && !row.folder);
     }
+    if (target?.kind === "node" && target.template && detail.where !== "inside") {
+      return false;
+    }
 
     return detail.where !== "inside" ||
       this.#sections.get(detail.targetId)?.closed !== true;
@@ -282,6 +292,9 @@ export class HierarchyRows {
     sources: RowSources
   ): void {
     const node = actorNode(actor, sources);
+    if (actor.template !== undefined && sources.templates.status(actor.template) === "missing") {
+      node.warning = kMissingTemplate;
+    }
     const missing = actor.components.filter(
       (component) => sources.components.missingAsset(
         component,
@@ -289,7 +302,7 @@ export class HierarchyRows {
       ) !== null
     ).length;
     if (missing > 0) {
-      node.warning = missingAssetsWarning(missing);
+      node.warning ??= missingAssetsWarning(missing);
     }
     const components = actor.components.map(
       (component) => this.#componentNode(actor.id, component, sources)
@@ -307,6 +320,7 @@ export class HierarchyRows {
       kind: "node",
       id: actor.id,
       folder: false,
+      template: isSceneTemplate(actor),
       inner: isInner(actor.id)
     });
     for (const { component, anchor } of sources.live.anchors(actor.id)) {
@@ -344,6 +358,7 @@ export class HierarchyRows {
       kind: "node",
       id: folder.id,
       folder: true,
+      template: false,
       inner: false
     });
     this.#sections.set(folder.id, {
@@ -394,7 +409,7 @@ export class HierarchyRows {
         ownerId,
         componentId: component.id
       },
-      inner: isInner(ownerId)
+      inner: isInner(component.id)
     });
 
     return node;
@@ -502,6 +517,30 @@ function anchorNode(
     };
 }
 
+function withInstanceComponents(
+  actor: SceneActorView,
+  { live }: Pick<RowSources, "live">
+): SceneActorView {
+  if (actor.template === undefined) {
+    return actor;
+  }
+
+  return {
+    ...actor,
+    components: [...live.instanceComponents(actor.id), ...actor.components]
+  };
+}
+
+function actorIcon(
+  actor: SceneActorView
+): string {
+  if (actor.prefab !== undefined) {
+    return PREFAB_ICON;
+  }
+
+  return actor.template !== undefined || isSceneTemplate(actor) ? TEMPLATE_ICON : EMPTY_ACTOR_ICON;
+}
+
 function actorNode(
   actor: SceneActorView,
   { marks, access }: Pick<RowSources, "marks" | "access">
@@ -511,7 +550,7 @@ function actorNode(
   return {
     id: actor.id,
     label: actor.name,
-    icon: actor.prefab === undefined ? EMPTY_ACTOR_ICON : PREFAB_ICON,
+    icon: actorIcon(actor),
     visible: actor.visible,
     renamable: access.can("hierarchy", actor.id),
     ...badges.length > 0 ? { badges } : {}

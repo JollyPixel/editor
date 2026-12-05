@@ -17,6 +17,7 @@ import {
 // Import Internal Dependencies
 import type { SceneAccess } from "../../../access/SceneAccess.ts";
 import type { SceneComponents } from "../../../components/SceneComponents.ts";
+import type { ActorWrites } from "../../../editing/ActorWrites.ts";
 import { SCENE_PREFERENCES } from "../../../preferences.ts";
 import type { SceneBinding } from "../../../scene/SceneBinding.ts";
 import { decomposePose } from "../../../scene/sceneTransform.ts";
@@ -48,7 +49,8 @@ export interface SceneGizmoOptions {
   settings: GizmoSettings;
   preferences: Pick<Preferences, "values" | "watch">;
   components: Pick<SceneComponents, "actorOrigin">;
-  access: Pick<SceneAccess, "can" | "subscribe">;
+  access: Pick<SceneAccess, "subscribe">;
+  writes: Pick<ActorWrites, "canTransform">;
 }
 
 export class SceneGizmo {
@@ -77,9 +79,10 @@ export class SceneGizmo {
   };
 
   #sync = (): void => {
-    const { binding, settings, access } = this.#options;
+    const { binding, settings, writes } = this.#options;
     const id = this.#target;
-    const actor = id === null || !access.can("transforms", id) ?
+    const actor = id === null ||
+      !writes.canTransform(id) ?
       null :
       binding.actor(id);
 

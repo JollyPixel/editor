@@ -100,6 +100,29 @@ registerIcon("actor-prefab", svg`
   />
 `, { tone: "coral" });
 
+registerIcon("actor-template", svg`
+  <rect
+    x="4"
+    y="4"
+    width="16"
+    height="16"
+    rx="4"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-dasharray="2.5 1.5"
+    pathLength="48"
+  />
+  <circle
+    class="tone-fill"
+    cx="12"
+    cy="12"
+    r="2.5"
+    stroke="currentColor"
+    stroke-width="1.75"
+  />
+`, { tone: "sky" });
+
 registerIcon("actor-folder", svg`
   <path
     class="tone-fill"

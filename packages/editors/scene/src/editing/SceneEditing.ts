@@ -21,6 +21,7 @@ import type {
 } from "../components/SceneComponents.ts";
 import type { InstanceOverrides } from "./InstanceOverrides.ts";
 import type { SceneActions } from "./SceneActions.ts";
+import type { TemplateActions } from "./TemplateActions.ts";
 import type { SceneHistory } from "../features/history/sceneHistory.ts";
 import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
@@ -28,6 +29,8 @@ import type { AnchorPicks } from "../state/AnchorPicks.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
 import type { SceneDraft } from "../state/SceneDraft.ts";
 import type { SelectionStore } from "../state/SelectionStore.ts";
+import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
+import type { TemplateLibraries } from "../scene/TemplateLibraries.ts";
 
 export interface SceneAssetSlots extends AssetNaming, Systems.LoadableAssets {
   pick(
@@ -50,6 +53,12 @@ export interface SceneLiveView extends Systems.SceneAnchorsReader {
   expandedActor(
     id: string
   ): SceneActorView | null;
+  instanceComponents(
+    instanceId: string
+  ): IterableIterator<SceneComponentView>;
+  instanceActors(
+    instanceId: string
+  ): IterableIterator<SceneActorView>;
   actorEntry(
     id: string
   ): SceneActorView | null;
@@ -73,6 +82,9 @@ export interface SceneEditing {
   components: SceneComponents;
   history: SceneHistory;
   actions: SceneActions;
+  templates: TemplateActions;
+  isolation: TemplateIsolation;
+  libraries: TemplateLibraries;
   selection: SelectionStore;
   anchorPicks: AnchorPicks;
   presence: PresenceStore;
