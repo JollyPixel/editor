@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import type { ScriptDiagnostic } from "@jolly-pixel/scripting";
+import {
+  OXLINT_CONFIG_FILE,
+  type LintScriptOptions,
+  type ScriptDiagnostic
+} from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import { ScriptLintFeed } from "#src/network/ScriptLintFeed.ts";
@@ -71,6 +75,66 @@ describe("script lint relay", () => {
     session.deliver(alice);
 
     assert.deepEqual(reports, []);
+  });
+
+  test("lints with the asset path and the project's .oxlintrc.json, again when it changes", async() => {
+    const calls: Array<LintScriptOptions & { text: string; }> = [];
+    const files: Record<string, string> = {
+      [OXLINT_CONFIG_FILE]: "{ \"rules\": { \"eqeqeq\": \"error\" } }"
+    };
+    const session = new ScriptSession("let a = 1;", {
+      path: "scripts/Player.ts",
+      files,
+      lint: (text, options) => {
+        calls.push({ text, ...options });
+
+        return Promise.resolve([]);
+      }
+    });
+    const alice = await session.join("A");
+    const feed = new ScriptLintFeed(alice.room, () => alice.script.document.text);
+
+    feed.request();
+    await session.upload(alice);
+    await setImmediate();
+    feed.request();
+    await session.upload(alice);
+    await setImmediate();
+    files[OXLINT_CONFIG_FILE] = "{}";
+    feed.request();
+    await session.upload(alice);
+    await setImmediate();
+
+    assert.deepEqual(calls, [
+      {
+        text: "let a = 1;",
+        path: "scripts/Player.ts",
+        config: "{ \"rules\": { \"eqeqeq\": \"error\" } }"
+      },
+      {
+        text: "let a = 1;",
+        path: "scripts/Player.ts",
+        config: "{}"
+      }
+    ]);
+  });
+
+  test("lints with no config when the project has none", async() => {
+    const configs: Array<string | null | undefined> = [];
+    const session = new ScriptSession("let a = 1;", {
+      lint: (_text, { config }) => {
+        configs.push(config);
+
+        return Promise.resolve([]);
+      }
+    });
+    const alice = await session.join("A");
+
+    new ScriptLintFeed(alice.room, () => alice.script.document.text).request();
+    await session.upload(alice);
+    await setImmediate();
+
+    assert.deepEqual(configs, [null]);
   });
 
   test("runs one lint at a time and lints the newest text once the running one ends", async() => {

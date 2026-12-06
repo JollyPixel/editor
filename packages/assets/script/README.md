@@ -18,7 +18,7 @@ When a room opens, it reads the `.editorconfig` files from the file's folder up 
 
 Scripts have an outline: each `Behavior` class with its `@SceneProperty` fields. Request it with `ScriptOutlineFeed.request()`; only a Node server answers.
 
-Scripts and shaders can be linted with oxlint. `ScriptLintFeed.request()` asks the server to lint the room's current text, and `change` fires only when the diagnostics are for the text the peer holds. The server runs one lint at a time per room and answers everyone who asked while it ran.
+Scripts and shaders can be linted with oxlint. `ScriptLintFeed.request()` asks the server to lint the room's current text, and `change` fires only when the diagnostics are for the text the peer holds. The server runs one lint at a time per room and answers everyone who asked while it ran. It lints with the asset's path and the rules of the project's root `.oxlintrc.json`, read again at each lint, so a config change applies from the next request.
 
 Scripts and shaders build to `text/javascript` with `buildScript` or `buildShader` from `@jolly-pixel/scripting`. A refused import, a dynamic import or a syntax error fails the build. Scripts build in Node only.
 

@@ -43,6 +43,7 @@ Two hooks are optional:
 ## What a subclass reads
 
 - `synced`: the kind's `SyncedDocument` for the asset's room.
+- `room`: the asset's `Room`, for relay messages such as a lint request.
 - `studio`: an `AssetStudio`, which holds:
   - `catalog`, the studio catalog's `record`, `records` and `dependencies`;
   - `kindPackages`, the kind packages in the project manifest as `unknown[]`, so a kind parses the fields it reads;

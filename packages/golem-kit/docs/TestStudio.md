@@ -23,7 +23,7 @@ hosted.state; // the studio's state of the asset
 
 ## TestRoom
 
-The `room` of a hosted asset. It answers each command the golem sends right away.
+The `room` of a hosted asset. It answers each command the golem sends right away. Replies the server sends after async work count too when that work ends within the same turn of the event loop, such as a lint relay running a test linter.
 
 - `holdAnswers()` keeps the answers until `answer()`.
 - `receive(command)` applies a person's command in the studio. The golem sees it with the answer to its next command, so a test can make that command conflict with it.

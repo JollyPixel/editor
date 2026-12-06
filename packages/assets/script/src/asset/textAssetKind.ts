@@ -5,7 +5,8 @@ import {
   type AssetBuild,
   type AssetKindHandler,
   type AssetRelay,
-  type AssetRelaySchemas
+  type AssetRelaySchemas,
+  type AssetRoomBinding
 } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
@@ -26,7 +27,7 @@ const kEncoder = new TextEncoder();
 
 export interface TextKindRelay<TRelay extends object> {
   schemas: AssetRelaySchemas<TRelay>;
-  open(state: ScriptText): AssetRelay<TRelay>;
+  open(binding: AssetRoomBinding<ScriptText>): AssetRelay<TRelay>;
 }
 
 export interface TextKindOptions<TRelay extends object> {
@@ -117,7 +118,7 @@ export function textKindHandler<TRelay extends object = never>(
 
       live(binding) {
         return new ScriptLive(binding, {
-          relay: relay?.open(binding.state)
+          relay: relay?.open(binding)
         });
       }
     }

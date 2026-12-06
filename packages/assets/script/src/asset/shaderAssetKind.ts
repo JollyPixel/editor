@@ -30,7 +30,7 @@ export function shaderAssetKind(): AssetKindHandler<ScriptText, ScriptNetworkCom
     compile: buildShader,
     relay: {
       schemas: SHADER_RELAY_SCHEMAS,
-      open: (state) => new ScriptLintRelay(state, lintScript)
+      open: (binding) => new ScriptLintRelay(binding, lintScript)
     }
   });
 }

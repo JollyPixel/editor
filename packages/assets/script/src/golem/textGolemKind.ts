@@ -19,8 +19,8 @@ import {
 } from "./TextInputs.ts";
 
 // CONSTANTS
-const kGuide = new URL("./guide.md", import.meta.url);
-const kTextIntents: GolemIntents<TextAsset> = {
+export const TEXT_GUIDE = new URL("./guide.md", import.meta.url);
+export const TEXT_INTENTS: GolemIntents<TextAsset> = {
   lines: golemIntent({
     description: "Read the text, whole or a range of lines. Answers the " +
       "text, the lines it covers and the line count.",
@@ -47,7 +47,7 @@ export function textGolemKind<TKind extends TextKind>(
   kind: TKind
 ): GolemKindContribution<TextAsset<TKind>> {
   return golemKind(textEditableKind(kind), TextAsset<TKind>, {
-    guide: kGuide,
-    intents: kTextIntents
+    guide: TEXT_GUIDE,
+    intents: TEXT_INTENTS
   });
 }

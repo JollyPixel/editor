@@ -56,7 +56,7 @@ Tools answer with compact JSON. A result over 32,000 characters becomes `{ trunc
 
 ## Resources
 
-- `jollypixel://guide`: the skill, `skill/SKILL.md`.
+- `jollypixel://guide`: the skill, `skill/SKILL.md`, then the project's root `AGENTS.md` under `## This project`, read from the catalog each time, cut at 32,000 characters. Without that file the guide is the skill alone; when the studio or the file cannot be read, a line saying so takes its place.
 - `jollypixel://schemas/<kind>`: the JSON Schema of a kind's commands. Listing and reading them connect to the studio first.
 - `jollypixel://docs/<package>/<file>`: a package's `docs/` page from the checkout or the installed packages, named without the `@jolly-pixel/` scope, such as `jollypixel://docs/golem/Golem.md`.
 

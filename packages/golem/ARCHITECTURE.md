@@ -43,7 +43,7 @@ flowchart TB
   Answer -->|"denied or token revoked"| Failed["every unanswered command fails"]
 ```
 
-- The golem never sends on a room itself: it edits the document, as an editor does.
+- The golem never sends commands on a room itself: it edits the document, as an editor does. A kind may send relay requests, as a script asks the studio to lint it.
 - Code: `GolemAsset` and `SentCommands` in `@jolly-pixel/golem.kit`.
 
 ## Kinds come from asset packages

@@ -10,12 +10,21 @@ import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import type { ScriptDiagnostic } from "../../diagnostics/ScriptDiagnostic.schema.ts";
+import {
+  OXLINT_CONFIG_FILE,
+  type LintScriptOptions
+} from "../LintScriptOptions.ts";
+import { OxlintConfig } from "./OxlintConfig.ts";
+import { OxlintConfigError } from "./errors/OxlintConfigError.ts";
 
 // CONSTANTS
 const kOxlint = fileURLToPath(
   new URL("bin/oxlint", import.meta.resolve("oxlint/package.json"))
 );
-const kFileName = "script.ts";
+const kDefaultPath = "script.ts";
+const kConfigFile = "jolly-pixel.oxlint.json";
+const kDefaultRules = ["--allow", "all", "--warn", "correctness"];
+const kConfigFailure = /^Failed to parse oxlint configuration file\.\s*/;
 const kReportSchema = z.object({
   diagnostics: z.array(z.object({
     message: z.string(),
@@ -30,61 +39,173 @@ const kReportSchema = z.object({
   }))
 });
 
+type OxlintReport = z.output<typeof kReportSchema>;
+
 export async function lintScript(
-  text: string
+  text: string,
+  options: LintScriptOptions = {}
 ): Promise<ScriptDiagnostic[] | null> {
+  const { path: assetPath = kDefaultPath, config = null } = options;
+  const file = relativeFile(assetPath);
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jolly-pixel-lint-"));
-  const file = path.join(dir, kFileName);
+  const written: string[] = [];
 
   try {
-    await fs.writeFile(file, text);
-    const report = kReportSchema.parse(JSON.parse(await oxlint(dir)));
-    const bytes = Buffer.from(text);
+    await fs.mkdir(path.join(dir, path.dirname(file)), { recursive: true });
+    await fs.writeFile(path.join(dir, file), text);
+    written.push(file);
 
-    return report.diagnostics.map((diagnostic) => {
-      const span = diagnostic.labels[0]?.span ?? { offset: 0, length: 0 };
-      const start = utf16Offset(bytes, span.offset);
+    let ignored: string | null = null;
+    let configured = false;
+    if (config !== null) {
+      try {
+        const parsed = OxlintConfig.parse(config);
+        await fs.writeFile(
+          path.join(dir, kConfigFile),
+          JSON.stringify(parsed)
+        );
+        written.push(kConfigFile);
+        configured = true;
+      }
+      catch (error) {
+        ignored = configErrorReason(error);
+      }
+    }
 
-      return {
-        start,
-        length: utf16Offset(bytes, span.offset + span.length) - start,
-        severity: diagnostic.severity === "error" ? "error" : "warning",
-        message: diagnostic.message,
-        code: diagnostic.code ?? null
-      };
-    });
+    let report: OxlintReport;
+    try {
+      report = await oxlint(dir, file, configured);
+    }
+    catch (error) {
+      if (!configured) {
+        throw error;
+      }
+      ignored = configErrorReason(error);
+      report = await oxlint(dir, file, false);
+    }
+
+    const diagnostics = toDiagnostics(report, text);
+
+    return ignored === null ?
+      diagnostics :
+      [ignoredConfigDiagnostic(ignored), ...diagnostics];
   }
   finally {
-    await fs.rm(file, { force: true });
-    await fs.rmdir(dir);
+    await removeWritten(dir, written);
   }
 }
 
+function relativeFile(
+  assetPath: string
+): string {
+  const file = path.posix.normalize(assetPath.replaceAll("\\", "/"));
+  if (
+    file === "." ||
+    file.startsWith("../") ||
+    file === ".." ||
+    path.posix.isAbsolute(file) ||
+    path.win32.isAbsolute(file)
+  ) {
+    throw new TypeError(`"${assetPath}" is not a relative asset path.`);
+  }
+
+  return file;
+}
+
+function configErrorReason(
+  error: unknown
+): string {
+  if (error instanceof OxlintConfigError) {
+    return error.message;
+  }
+
+  throw error;
+}
+
+function ignoredConfigDiagnostic(
+  reason: string
+): ScriptDiagnostic {
+  return {
+    start: 0,
+    length: 0,
+    severity: "warning",
+    message: `The project's ${OXLINT_CONFIG_FILE} is ignored: ${reason}`,
+    code: OXLINT_CONFIG_FILE
+  };
+}
+
+function toDiagnostics(
+  report: OxlintReport,
+  text: string
+): ScriptDiagnostic[] {
+  const bytes = Buffer.from(text);
+
+  return report.diagnostics.map((diagnostic) => {
+    const span = diagnostic.labels[0]?.span ?? { offset: 0, length: 0 };
+    const start = utf16Offset(bytes, span.offset);
+
+    return {
+      start,
+      length: utf16Offset(bytes, span.offset + span.length) - start,
+      severity: diagnostic.severity === "error" ? "error" : "warning",
+      message: diagnostic.message,
+      code: diagnostic.code ?? null
+    };
+  });
+}
+
 function oxlint(
-  dir: string
-): Promise<string> {
+  dir: string,
+  file: string,
+  configured: boolean
+): Promise<OxlintReport> {
   const args = [
     kOxlint,
-    "--allow",
-    "all",
-    "--warn",
-    "correctness",
+    ...(configured ? ["--config", kConfigFile] : kDefaultRules),
     "--disable-nested-config",
     "--format",
     "json",
-    kFileName
+    file
   ];
 
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, args, { cwd: dir }, (error, stdout) => {
+    execFile(process.execPath, args, { cwd: dir }, (error, stdout, stderr) => {
       if (stdout.trimStart().startsWith("{")) {
-        resolve(stdout);
+        resolve(kReportSchema.parse(JSON.parse(stdout)));
+      }
+      else if (configured && kConfigFailure.test(stdout + stderr)) {
+        reject(new OxlintConfigError(oxlintReason(stdout + stderr)));
       }
       else {
         reject(error ?? new Error(`oxlint printed no report: ${stdout}`));
       }
     });
   });
+}
+
+function oxlintReason(
+  output: string
+): string {
+  return output
+    .trim()
+    .replace(kConfigFailure, "")
+    .replace(/^x\s+/, "");
+}
+
+async function removeWritten(
+  dir: string,
+  written: readonly string[]
+): Promise<void> {
+  for (const file of written) {
+    await fs.rm(path.join(dir, file), { force: true });
+  }
+  const [file] = written;
+  if (file !== undefined) {
+    for (let parent = path.dirname(file); parent !== "."; parent = path.dirname(parent)) {
+      await fs.rmdir(path.join(dir, parent));
+    }
+  }
+  await fs.rmdir(dir);
 }
 
 function utf16Offset(

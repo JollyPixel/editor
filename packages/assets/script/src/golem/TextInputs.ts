@@ -32,3 +32,5 @@ export type LinesInput = z.output<typeof linesInputSchema>;
 export type ReplaceInput = z.output<typeof replaceInputSchema>;
 
 export type WriteInput = z.output<typeof writeInputSchema>;
+
+export const checkInputSchema = z.object({});
