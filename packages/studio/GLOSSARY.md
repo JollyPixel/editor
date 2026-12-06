@@ -283,6 +283,15 @@ create one.
 Whoever opens a share link: the built-in `guest` role, read-only, shown as
 "Guest" with a "via link" badge. A project cannot declare that role.
 
+### Invitation
+
+A link that lets one person join the project with a role, even an
+invite-only one: the project's URL with an `invitation` query parameter. An
+admin creates it in Settings › Project › General, optionally bound to an
+email that only a GitHub or Google account vouching for it may use. Shown
+once, stored as a digest, it works once and lasts 7 days; an admin revokes it
+before then.
+
 ### Agent token
 
 A credential an account creates in Settings › You › Access keys for an AI agent on

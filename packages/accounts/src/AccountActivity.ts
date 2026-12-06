@@ -34,6 +34,12 @@ export type AccountActivity =
     assetId: string;
   }
   | {
+    type: "invitation-created" | "invitation-revoked";
+    actorId: string;
+    invitationId: string;
+    role: string;
+  }
+  | {
     type: "agent-token-created" | "agent-token-revoked";
     actorId: string;
     tokenId: string;

@@ -296,6 +296,12 @@ export class AuditFeed {
           type: activity.type,
           name: activity.name
         };
+      case "invitation-created":
+      case "invitation-revoked":
+        return {
+          type: activity.type,
+          role: activity.role
+        };
       case "registered":
       case "joined":
         return {

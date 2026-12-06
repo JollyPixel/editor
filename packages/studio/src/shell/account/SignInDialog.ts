@@ -38,6 +38,8 @@ const kRequestMessages: Partial<Record<AccountsFailureCode, string>> = {
   "account-pending": "Your access request awaits an admin's approval.",
   "access-requests-full": "Too many access requests await approval. Try again later.",
   "invitation-required": "This project takes new members on invitation only.",
+  "invitation-not-found": "This invitation has expired, was already used or was revoked.",
+  "invitation-refused": "This invitation cannot be used by this account.",
   "membership-required": "This account is not a member of this project.",
   throttled: "Too many failed attempts. Try again later."
 };
@@ -47,6 +49,8 @@ const kMasterPasswordCodes = new Set<AccountsFailureCode>([
 ]);
 const kRequestSent = "Request sent. Sign in once an admin approves it.";
 const kJoinNotice = "You are signed in, but not a member of this project yet.";
+const kInvitedNotice = "You are invited: sign in or create an account to join this project.";
+const kInvitedJoinNotice = "You are invited: join to become a member of this project.";
 const kModeLabels: Record<SignInMode, ModeLabels> = {
   login: {
     heading: "Sign in",
@@ -221,13 +225,13 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
     this.#accounts = accounts;
     this._mode = mode;
     this._optional = optional;
-    this._notice = null;
+    this._notice = accounts.invitation === undefined ? null : kInvitedNotice;
     this._error = globalThis.crypto?.subtle === undefined ?
       "Signing in needs HTTPS or localhost." :
       null;
     if (await isOutsider(accounts)) {
       this._mode = "join";
-      this._notice = kJoinNotice;
+      this._notice = accounts.invitation === undefined ? kJoinNotice : kInvitedJoinNotice;
     }
 
     return this.#request.open();

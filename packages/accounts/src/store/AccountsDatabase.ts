@@ -2,6 +2,7 @@
 import { AccountRepository } from "./AccountRepository.ts";
 import { AgentTokenRepository } from "./AgentTokenRepository.ts";
 import { AvatarRepository } from "./AvatarRepository.ts";
+import { InvitationRepository } from "./InvitationRepository.ts";
 import { MembershipRepository } from "./MembershipRepository.ts";
 import { PreferenceRepository } from "./PreferenceRepository.ts";
 import {
@@ -38,6 +39,7 @@ export class AccountsDatabase implements Disposable {
   readonly agentAvatars: AvatarRepository;
   readonly shareLinks: ShareLinkRepository;
   readonly agentTokens: AgentTokenRepository;
+  readonly invitations: InvitationRepository;
   readonly preferences: PreferenceRepository;
 
   #db: SqliteDatabase;
@@ -55,6 +57,7 @@ export class AccountsDatabase implements Disposable {
     this.agentAvatars = new AvatarRepository(db, "agent");
     this.shareLinks = new ShareLinkRepository(db);
     this.agentTokens = new AgentTokenRepository(db);
+    this.invitations = new InvitationRepository(db);
     this.preferences = new PreferenceRepository(db);
   }
 

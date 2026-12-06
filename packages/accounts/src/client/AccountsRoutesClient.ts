@@ -13,6 +13,7 @@ import {
 import {
   failureReplySchema,
   type CredentialsBody,
+  type JoinBody,
   type RegistrationBody
 } from "../http/routes.schema.ts";
 import { AccountsRequestError } from "./errors/AccountsRequestError.ts";
@@ -37,12 +38,18 @@ export interface AccountsClientOptions {
    * @default globalThis.fetch
    */
   fetch?: typeof fetch;
+  /**
+   * Token of an invitation link, sent with every registration, sign-in and
+   * join so the account becomes a member with the invitation's role.
+   */
+  invitation?: string;
 }
 
-type RequestBody = Blob | CredentialsBody | RegistrationBody;
+type RequestBody = Blob | CredentialsBody | JoinBody | RegistrationBody;
 
 export class AccountsRoutesClient<TAccount extends Account> {
   readonly url: URL;
+  readonly invitation: string | undefined;
 
   #fetch: typeof fetch;
   #parse: (reply: unknown) => TAccount;
@@ -55,6 +62,7 @@ export class AccountsRoutesClient<TAccount extends Account> {
       account
     });
     this.url = new URL(options.url);
+    this.invitation = options.invitation;
     this.#fetch = options.fetch ?? globalThis.fetch.bind(
       globalThis
     );
@@ -69,7 +77,8 @@ export class AccountsRoutesClient<TAccount extends Account> {
     const credentials = await newCredentialsBody(username, password);
     const response = await this.#request("register", {
       ...credentials,
-      masterPassword: options.masterPassword
+      masterPassword: options.masterPassword,
+      invitation: options.invitation ?? this.invitation
     });
     if (response.status === kAccepted) {
       return {
@@ -89,12 +98,18 @@ export class AccountsRoutesClient<TAccount extends Account> {
   ): Promise<TAccount> {
     return this.#account(
       "login",
-      await credentialsBody(username, password)
+      {
+        ...await credentialsBody(username, password),
+        invitation: this.invitation
+      }
     );
   }
 
   async join(): Promise<RegistrationResult<TAccount>> {
-    const response = await this.#request("join");
+    const response = await this.#request(
+      "join",
+      this.invitation === undefined ? undefined : { invitation: this.invitation }
+    );
     if (response.status === kAccepted) {
       return {
         status: "pending"

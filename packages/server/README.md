@@ -213,6 +213,10 @@ Each project answers these paths at `/`, or under `/p/<slug>/` with
   one scope at a time.
 - `/api/golem/tokens/`: tokens that let an AI agent join the project, and
   their avatars.
+- `/api/invitations/`: the project's invitation links, which only its admins
+  list, create and revoke. A link is the project's URL with an `invitation`
+  query parameter; `POST register`, `POST login` and `POST join` under
+  `/api/accounts/` take its token as `invitation`.
 - `/project-manifest.json`, `/editors/<name>/` and `/play/`: the project's
   manifest and pages.
 
@@ -241,10 +245,14 @@ and a JSON body:
   never signs someone into an account it did not create for them. Defaults
   to `false`, which signs an existing account in and answers 404 for an
   unknown name.
-- `invitation`: `{ invitedBy, role }`, in a project's route only. The account
-  joins with `role` if it is not a member yet, whatever the join mode, or its
-  waiting request is approved with that role. `invitedBy` must name an admin
-  of the project. A member keeps its role.
+- `invitation`: `{ token, emails? }`, in a project's route only. `token` is
+  the credential of an invitation link, and `emails` the addresses the
+  host's provider vouches for. The account joins with the invitation's role
+  if it is not a member yet, whatever the join mode, or its waiting request
+  is approved with that role, and the link is spent. A member keeps its role
+  and the link stays. An unknown, spent or expired link answers 404
+  `invitation-not-found`, and a link bound to an address not in `emails` 403
+  `invitation-refused`, both before creating anything.
 
 The server-wide route, at `/api/accounts/trusted` with `ProjectHosting.folder`
 and `ProjectHosting.list`, signs the account in with no project. A project's

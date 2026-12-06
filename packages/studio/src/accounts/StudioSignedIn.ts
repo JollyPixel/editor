@@ -28,6 +28,7 @@ import type { StudioClients } from "../api/StudioClients.ts";
 import { AuditPages } from "../audit/AuditPages.ts";
 import type { FileDownload } from "../browser/FileDownload.ts";
 import { StudioAgentTokens } from "../golem/StudioAgentTokens.ts";
+import { StudioInvitations } from "../invitations/StudioInvitations.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
 import { AccountPreferences } from "../preferences/AccountPreferences.ts";
 import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
@@ -101,6 +102,7 @@ export class StudioSignedIn extends EventTarget {
   readonly roster: AccountsRoster;
   readonly shares: StudioShareLinks;
   readonly agentTokens: StudioAgentTokens;
+  readonly invitations: StudioInvitations;
   readonly renewal: SessionRenewal;
   readonly project: StudioProjectSettings;
 
@@ -128,6 +130,7 @@ export class StudioSignedIn extends EventTarget {
       options.rights.allows("share")
     );
     this.agentTokens = new StudioAgentTokens(options.api.agentTokens);
+    this.invitations = new StudioInvitations(options.api.invitations);
     this.project = new StudioProjectSettings(
       options.api.project,
       options.rights,

@@ -52,6 +52,7 @@ import "./project/ProjectPhysics.ts";
 import "./project/ProjectLoop.ts";
 import "./project/ProjectGeneral.ts";
 import "./project/ProjectKindPackage.ts";
+import "./project/ProjectInvitations.ts";
 import "./project/ProjectNewAccounts.ts";
 import "./project/ProjectSnapshot.ts";
 import "./project/ProjectAuditRetention.ts";
@@ -410,6 +411,10 @@ export class StudioSettings extends LitElement {
               .saved=${drafts.section("access").saved}
               .roster=${user.roster}
             ></studio-project-new-accounts>
+            <studio-project-invitations
+              .roles=${drafts.section("access").saved?.roles ?? []}
+              .invitations=${user.invitations}
+            ></studio-project-invitations>
           ` : nothing}
           <studio-project-game
             .value=${drafts.section("game").current}
