@@ -1,5 +1,23 @@
 # @jolly-pixel/ecs
 
+## 1.1.0
+
+### Minor Changes
+
+- [#1381](https://github.com/JollyPixel/editor/pull/1381) [`0fcff1c`](https://github.com/JollyPixel/editor/commit/0fcff1cfa1e4b55bd854152c272bdbf492ebeb98) Thanks [@fraxken](https://github.com/fraxken)! - Add `Easing` (math, re-exported by ecs) to evaluate and edit easing curves stored as JSON, `@SceneProperty({ type: "Easing" })` behavior fields, and the `jolly-easing` field with its `jolly-easing-editor` curve editor in ui.
+
+- [#1363](https://github.com/JollyPixel/editor/pull/1363) [`77cd509`](https://github.com/JollyPixel/editor/commit/77cd5098a278562aa5c195d67ba2cd55518dd8e9) Thanks [@fraxken](https://github.com/fraxken)! - Export `InstancePath` from the package root, so code that only reads or builds prefab instance ids can import it without bundling the rest of `Systems`.
+
+- [#1384](https://github.com/JollyPixel/editor/pull/1384) [`49ce971`](https://github.com/JollyPixel/editor/commit/49ce971e19567af68ed544c31bbf2dac0735d7e8) Thanks [@fraxken](https://github.com/fraxken)! - Add actor templates to scene files: an actor with `template` takes the components and children of a template from the file's `templates` or another scene. `expandedSceneFile` expands a whole file, and `SceneInstance` can refresh and list template instances.
+
+- [#1387](https://github.com/JollyPixel/editor/pull/1387) [`5e9d6c6`](https://github.com/JollyPixel/editor/commit/5e9d6c6f7b6dc71ecb682a54e3d330757b6e6e68) Thanks [@fraxken](https://github.com/fraxken)! - Add `SceneInstance.refreshAsset(assetId)` to build again every component whose slots reference an asset, including those whose definition built nothing while it loaded. `expandedComponent(id)` now also returns those waiting components.
+
+### Patch Changes
+
+- Updated dependencies [[`0fcff1c`](https://github.com/JollyPixel/editor/commit/0fcff1cfa1e4b55bd854152c272bdbf492ebeb98), [`962efa3`](https://github.com/JollyPixel/editor/commit/962efa3af28c9266817c202552d0fb86efaa9c58)]:
+  - @jolly-pixel/math@1.1.0
+  - @jolly-pixel/loop@2.0.1
+
 ## 1.0.1
 
 ### Patch Changes

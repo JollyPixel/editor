@@ -1,5 +1,11 @@
 # @jolly-pixel/loop
 
+## 2.0.1
+
+### Patch Changes
+
+- [#1387](https://github.com/JollyPixel/editor/pull/1387) [`962efa3`](https://github.com/JollyPixel/editor/commit/962efa3af28c9266817c202552d0fb86efaa9c58) Thanks [@fraxken](https://github.com/fraxken)! - `suspendWhenHidden` now also stops the loop while its target has no size, such as a canvas in a `display: none` frame, which an `IntersectionObserver` still reports as visible.
+
 ## 2.0.0
 
 ### Major Changes
