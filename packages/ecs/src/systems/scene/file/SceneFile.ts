@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 
+// Import Internal Dependencies
+import type { RenderHintsJSON } from "../../../actor/RenderHints.ts";
+
 export type JSONValue =
   | string
   | number
@@ -103,6 +106,10 @@ export interface SceneTemplateFile {
   name: string;
   components: SceneComponentFile[];
   actors: SceneActorFile[];
+  /**
+   * Hints for every instance, over the hints of the instance itself.
+   */
+  render?: RenderHintsJSON;
 }
 
 export interface SceneActorFile {
@@ -125,6 +132,10 @@ export interface SceneActorFile {
    */
   overrides?: SceneOverridesFile;
   anchor?: SceneAnchorFile;
+  /**
+   * Over the hints inherited from the parent actor. Play mode only.
+   */
+  render?: RenderHintsJSON;
 }
 
 export interface EnvironmentReferenceData extends AssetReferenceData {

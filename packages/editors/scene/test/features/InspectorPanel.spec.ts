@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
 import type {
   Button,
+  Select,
   Text
 } from "@jolly-pixel/ui";
 
@@ -63,6 +64,9 @@ async function inspectOverriddenInstance() {
       view: binding,
       writes
     }),
+    actions: {
+      changeRender: writes.changeRender.bind(writes)
+    },
     assetSlots: {
       name: () => "House",
       subscribe: () => () => undefined
@@ -86,6 +90,8 @@ async function inspectOverriddenInstance() {
     access,
     houseAccess,
     inspector,
+    level,
+    instanceId,
     query<TElement extends Element>(
       selector: string
     ): TElement {
@@ -108,6 +114,18 @@ describe("InspectorPanel", () => {
     await inspector.updateComplete;
 
     assert.deepEqual([before, name.readonly], [false, true]);
+  });
+
+  test("writes the rendering hint picked for the selected actor", async() => {
+    const { inspector, level, instanceId, query } = await inspectOverriddenInstance();
+    const isStatic = query<Select<string>>("jolly-select[label=\"Static\"]");
+    assert.equal(isStatic.value, "inherit");
+
+    isStatic.dispatchEvent(new CustomEvent("jolly-change", { detail: { value: "on" } }));
+    await inspector.updateComplete;
+
+    assert.deepEqual(level.tree.node(instanceId)?.render, { static: true });
+    assert.equal(isStatic.value, "on");
   });
 
   test("Apply to prefab turns off as soon as the prefab scene refuses an override", async() => {

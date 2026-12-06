@@ -5,6 +5,7 @@ import type {
   OverrideEntry,
   SceneActorOverrideJSON,
   SceneDocument,
+  SceneRenderHintsJSON,
   SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
 
@@ -66,6 +67,13 @@ export class ActorWrites {
     visible: boolean
   ): boolean {
     return this.canWriteActor(id, { visible }) && this.#document.changeVisibility(id, visible);
+  }
+
+  changeRender(
+    id: string,
+    render: SceneRenderHintsJSON
+  ): boolean {
+    return this.#access.can("hierarchy", id) && this.#document.changeRender(id, render);
   }
 
   transform(

@@ -36,6 +36,7 @@ import type {
   SceneComponentOverrideJSON,
   SceneEnvironmentJSON,
   SceneNodeJSON,
+  SceneRenderHintsJSON,
   SceneSnapshot,
   SceneTemplateReferenceJSON,
   SceneTransformJSON,
@@ -206,6 +207,17 @@ export class SceneDocument extends CommandDocument<
       action: "template-exported",
       id,
       exported
+    });
+  }
+
+  changeRender(
+    id: string,
+    render: SceneRenderHintsJSON
+  ): boolean {
+    return this.commit({
+      action: "node-render-changed",
+      id,
+      render
     });
   }
 

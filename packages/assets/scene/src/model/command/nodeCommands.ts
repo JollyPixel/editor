@@ -13,7 +13,8 @@ import {
 } from "../tree/sceneNodes.ts";
 import type {
   SceneCommand,
-  SceneNodeView
+  SceneNodeView,
+  SceneRenderHintsJSON
 } from "../types.ts";
 import { SceneBefore } from "./SceneBefore.ts";
 import {
@@ -37,7 +38,8 @@ type NodeAction =
   | "node-renamed"
   | "node-visibility"
   | "actor-transformed"
-  | "template-exported";
+  | "template-exported"
+  | "node-render-changed";
 
 export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
   "node-added": {
@@ -221,8 +223,40 @@ export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
       exported: existing(tree.template(id), "template", id).exported === true
     }],
     label: ({ exported }) => (exported ? "Share template" : "Stop sharing template")
+  },
+  "node-render-changed": {
+    accepts: (tree, { id }) => tree.has(id),
+    apply: (store, { id, render }) => store.updateNode(id, (node) => {
+      const { render: _render, ...rest } = node;
+
+      return hasRenderHints(render) ?
+        {
+          ...rest,
+          render: structuredClone(render)
+        } :
+        rest;
+    }),
+    before: (tree, { id }) => SceneBefore.node(tree, id),
+    writes: ({ id }) => [SceneValueRef.nodeRender(id)],
+    target: (_tree, { id }) => SceneCommandTarget.node(id),
+    invert: (tree, { id }) => {
+      const node = existing(tree.node(id), "node", id);
+
+      return [{
+        action: "node-render-changed",
+        id,
+        render: structuredClone(node.render ?? {})
+      }];
+    },
+    label: () => "Change render hints"
   }
 };
+
+function hasRenderHints(
+  render: Readonly<SceneRenderHintsJSON>
+): boolean {
+  return render.static !== undefined || render.batch !== undefined;
+}
 
 function canMove(
   tree: SceneTreeReader,

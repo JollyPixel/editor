@@ -5,6 +5,7 @@ import type {
   SceneActorJSON,
   SceneActorView,
   SceneComponentJSON,
+  SceneRenderHintsJSON,
   SceneTemplateGameJSON,
   SceneTemplateView
 } from "../types.ts";
@@ -81,7 +82,8 @@ export class SceneGameExport {
       id: template.id,
       name: template.name,
       components: ownedCopy<SceneComponentJSON[]>(template.components),
-      actors
+      actors,
+      ...template.render === undefined ? {} : { render: ownedCopy<SceneRenderHintsJSON>(template.render) }
     };
   }
 
@@ -91,12 +93,15 @@ export class SceneGameExport {
     const {
       kind: _kind,
       exported: _exported,
+      render: _render,
       ...rest
     } = ownedCopy<SceneActorJSON>(actor);
+    const render = isSceneTemplate(actor) ? undefined : this.#tree.localRenderHints(actor.id);
 
     return {
       ...rest,
-      parentId: this.#tree.actorParentId(actor.id)
+      parentId: this.#tree.actorParentId(actor.id),
+      ...render === undefined ? {} : { render }
     };
   }
 }

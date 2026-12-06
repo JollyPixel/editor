@@ -21,6 +21,8 @@ the scene by hand. `createEnvironment` returns a
 `GlobalAudio`. `postProcessing` (`null` by default) is the
 [post-processing](renderer.md#post-processing) of every camera that has none
 of its own; the scene environment sets it from the file's `glow`.
+`meshResources` holds the [shared materials](../components/renderers.md#shared-materials)
+and geometries of the graph's mesh and text renderers.
 
 A seated actor's group sits in a socket group under its parent's group, so
 the actor's group always holds its local pose and a `TransformControls`
@@ -39,6 +41,33 @@ const picked = findActor(hit.object);
 Move an actor through `actor.transform`, not through its group.
 `isVisibleInHierarchy(object)` is the walk of `transform.visibleInHierarchy`
 over any `THREE.Object3D`.
+
+### Render hints
+
+The graph reads an actor's render hints, `actor.render` from
+`@jolly-pixel/ecs`, when it creates the actor's group:
+
+- `static`: the group's `matrixAutoUpdate` is off. Its matrix is recomputed
+  only when `actor.transform` is written or the actor is re-parented.
+- `batch`: `graph.batches`, a `RenderBatches`, draws the actor's meshes.
+  `ThreeRenderer.draw` syncs it once per frame: it gathers the meshes of
+  every batched actor, stopping at nested actors, and draws the meshes that
+  share a material, shadow flags, layers, render order and vertex attributes
+  as one `THREE.BatchedMesh` under `batches.root`. A group needs two meshes
+  or more; the source meshes stay in place, hidden. Moving or hiding a
+  batched actor, or adding and removing objects anywhere under it, updates
+  its batch on the next frame. Adding a mesh to a batch keeps the other
+  meshes in place while the batch has room left.
+
+A mesh is never batched when it has children, is instanced, skinned, morphed,
+has several materials or a partial draw range. Changing a batched mesh's material,
+geometry, shadows, layers or render order moves it to another batch;
+editing the vertices of its geometry in place is not followed. The batch owns
+the `visible` flag of a batched mesh: it keeps the value the mesh had when
+it joined and ignores later writes, so hide a batched mesh through its actor
+or a parent object.
+
+`graph.dispose()` restores every batched mesh and frees the batches.
 
 ## ThreeSceneEnvironment
 

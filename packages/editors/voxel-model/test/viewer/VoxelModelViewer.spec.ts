@@ -11,7 +11,7 @@ import type {
   AssetLeases
 } from "@jolly-pixel/editor.host";
 import { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
-import { ModelView, type BlockMesh } from "@jolly-pixel/asset.voxel-model/runtime";
+import type { BlockMesh, ModelView } from "@jolly-pixel/asset.voxel-model/runtime";
 
 // Import Internal Dependencies
 import {
@@ -77,12 +77,17 @@ function setup() {
     },
     modelId: "model-1"
   });
-  const frames = { requested: 0 };
-  const view = new ModelView({
-    document: viewer.document,
-    texture: viewer.texture,
-    requestFrame: () => frames.requested++
-  });
+  const frames = { requested: 0, disposed: 0 };
+  const view = viewer.createView(
+    {
+      requestFrame: () => frames.requested++,
+      baked: false
+    },
+    (detach) => () => {
+      detach();
+      frames.disposed++;
+    }
+  );
   leases.model.addBlock({ name: "Body" });
 
   return { ...leases, viewer, view, frames };
@@ -136,22 +141,21 @@ describe("VoxelModelViewer", () => {
     assert.deepEqual(opened, []);
   });
 
-  it("asks attached views for a frame when the texture is painted", () => {
-    const { pixels, viewer, view, frames } = setup();
-    const detach = viewer.attach(view);
+  it("asks its live views for a frame when the texture is painted", () => {
+    const { pixels, view, frames } = setup();
     frames.requested = 0;
 
     pixels.paintPixels([{ x: 1, y: 1 }], kRed);
     assert.equal(frames.requested, 1);
 
-    detach();
+    view.dispose();
     pixels.paintPixels([{ x: 2, y: 2 }], kRed);
     assert.equal(frames.requested, 1);
+    assert.equal(frames.disposed, 1);
   });
 
-  it("remaps attached views when the texture is resized", () => {
-    const { pixels, viewer, view } = setup();
-    viewer.attach(view);
+  it("remaps its live views when the texture is resized", () => {
+    const { pixels, view } = setup();
     const uv = blockMesh(view).geometry.getAttribute("uv");
     const before = uv.getX(0);
 
@@ -162,8 +166,7 @@ describe("VoxelModelViewer", () => {
   });
 
   it("releases the texture lease, then the model lease", () => {
-    const { pixels, viewer, view, frames, released } = setup();
-    viewer.attach(view);
+    const { pixels, viewer, frames, released } = setup();
 
     viewer.release();
     frames.requested = 0;

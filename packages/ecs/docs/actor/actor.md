@@ -42,6 +42,8 @@ interface ActorOptions {
   persistentId?: string;
   /** Survives scene changes, see below. @default false */
   persistent?: boolean;
+  /** Hints for the backend, see Render hints. @default the parent's hints */
+  render?: RenderHints;
 }
 ```
 
@@ -56,6 +58,23 @@ const hand = new Actor(world, {
 // Nested actors can be found by path through ActorTree
 const found = world.sceneManager.tree.findActor("Player/RightHand");
 ```
+
+## Render hints
+
+`actor.render` is a `RenderHints` value the backend reads when it builds the
+actor's node. It never changes for the life of the actor.
+
+```ts
+const hints = RenderHints.NONE.inherit({ static: true });
+const rock = new Actor(world, { name: "Rock", render: hints });
+```
+
+- `static`: the backend may stop recomputing the actor's transform each frame.
+  Writing the transform still moves it.
+- `batch`: the backend may draw the actor's meshes together with other
+  batched meshes that share their material.
+- `inherit(json)` returns hints with the fields `json` sets and keeps the
+  others. `RenderHints.NONE` sets neither.
 
 ## Adding components
 

@@ -23,6 +23,7 @@ import { attachPhysics } from "./gamePhysics.ts";
 import { awaitPlayWorker } from "./offline/registerPlayWorker.ts";
 import { PlayerScenes } from "./PlayerScenes.ts";
 import { playLogger } from "./playLogger.ts";
+import { PLAY_STATS_PARAM } from "./protocol.ts";
 import {
   captureConsole,
   type CapturedConsole
@@ -37,7 +38,8 @@ const kCanvas = "#game-canvas";
 const kStartParam = "start";
 const kLoggedErrors = new WeakSet<object>();
 const kStudioRoot = new URL("../", document.baseURI);
-const kStart = new URLSearchParams(location.search).get(kStartParam) ?? "";
+const kParams = new URLSearchParams(location.search);
+const kStart = kParams.get(kStartParam) ?? "";
 
 let catalog: AssetCatalog | null = null;
 
@@ -135,6 +137,7 @@ async function play(): Promise<void> {
       loaders
     },
     ...gameLoopOptions(game.loop),
+    includePerformanceStats: kParams.has(PLAY_STATS_PARAM),
     logger
   });
   warnOnceHalved(runtime.governor, (message) => logger.warn(message));

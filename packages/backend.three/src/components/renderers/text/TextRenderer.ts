@@ -20,6 +20,10 @@ import {
   type MeshSurfaceSettings
 } from "../mesh/MeshSurface.ts";
 import { SurfaceMesh } from "../mesh/SurfaceMesh.ts";
+import {
+  ownedResource,
+  type ResourceLease
+} from "../../../rendering/resources/SharedResources.ts";
 
 export type TextAlign = "left" | "center" | "right";
 
@@ -132,7 +136,8 @@ export class TextRenderer<
     this.#surface = SurfaceMesh.standard(
       actor.node.object3D,
       this.#createGeometry(),
-      this.#settings
+      this.#settings,
+      actor.world.sceneManager.graph.meshResources
     );
     this.addTeardown(() => this.#surface.dispose());
   }
@@ -178,10 +183,10 @@ export class TextRenderer<
     return this;
   }
 
-  #createGeometry(): THREE.BufferGeometry {
+  #createGeometry(): ResourceLease<THREE.BufferGeometry> {
     const settings = this.#settings;
     if (this.#font === null || settings.text.trim() === "") {
-      return new THREE.BufferGeometry();
+      return ownedResource(new THREE.BufferGeometry());
     }
 
     const geometry = new TextGeometry(settings.text, {
@@ -201,7 +206,7 @@ export class TextRenderer<
       -(min.z + max.z) / 2
     );
 
-    return geometry;
+    return ownedResource(geometry);
   }
 }
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import { Actor } from "@jolly-pixel/ecs";
+import { Actor, RenderHints } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { fakeWorld } from "../../helpers/world/fakeWorld.ts";
@@ -142,5 +142,54 @@ describe("Systems.ThreeSceneGraph", () => {
     world.sceneManager.actors.clear();
 
     assert.deepEqual(world.sceneManager.graph.scene.children, [kept.node.object3D]);
+  });
+});
+
+describe("Systems.ThreeSceneGraph render hints", () => {
+  test("keeps a static actor matrix until its transform is written", () => {
+    const { world } = createWorld();
+    const actor = new Actor(world, {
+      name: "wall",
+      render: new RenderHints(true, false)
+    });
+    const { object3D } = actor.node;
+
+    object3D.position.x = 4;
+    world.sceneManager.graph.scene.updateMatrixWorld();
+    assert.equal(object3D.matrixAutoUpdate, false);
+    assert.deepEqual(worldPosition(object3D), [0, 0, 0]);
+
+    actor.transform.local.position = { x: 2, y: 0, z: 0 };
+    world.sceneManager.graph.scene.updateMatrixWorld();
+    assert.deepEqual(worldPosition(object3D), [2, 0, 0]);
+  });
+
+  test("batches the meshes of batch-hinted actors only, until it is disposed", () => {
+    const { world } = createWorld();
+    const graph = world.sceneManager.graph as ThreeSceneGraph;
+    const material = new THREE.MeshStandardMaterial();
+    const geometry = new THREE.BoxGeometry();
+    const batched = new RenderHints(false, true);
+    const meshes = ["a", "b"].map((name) => {
+      const actor = new Actor(world, { name, render: batched });
+      const mesh = new THREE.Mesh(geometry, material);
+      actor.node.object3D.add(mesh);
+
+      return mesh;
+    });
+    const plain = new Actor(world, { name: "plain" });
+    const unbatched = new THREE.Mesh(geometry, material);
+    plain.node.object3D.add(unbatched);
+
+    graph.batches.sync();
+
+    assert.equal(graph.batches.batchedCount, 2);
+    assert.equal(unbatched.visible, true);
+    assert.deepEqual(meshes.map(({ visible }) => visible), [false, false]);
+
+    graph.dispose();
+
+    assert.equal(graph.batches.batchedCount, 0);
+    assert.deepEqual(meshes.map(({ visible }) => visible), [true, true]);
   });
 });

@@ -3,6 +3,7 @@ import * as THREE from "three/webgpu";
 import {
   Transform,
   ActorComponents,
+  RenderHints,
   type Actor,
   Systems
 } from "@jolly-pixel/ecs";
@@ -56,7 +57,7 @@ export function createHarness(
 ): CameraHarness {
   const held = new Set<string>();
   const graph = new ThreeSceneGraph();
-  const node = graph.createNode({} as Actor);
+  const node = graph.createNode({ render: RenderHints.NONE } as Actor);
   const transform = new Transform(node);
   const body = node.object3D;
   const keepAlives: Array<() => boolean> = [];

@@ -24,6 +24,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { createVoxelModelFile } from "#src/asset/voxelModel.ts";
+import { GameVoxelModel } from "#src/runtime/GameVoxelModel.ts";
 import { RUNTIME_COMPONENTS } from "#src/runtime/index.ts";
 import { VOXEL_MODEL_SOURCE } from "#src/runtime/VoxelModelSource.ts";
 
@@ -87,6 +88,7 @@ describe("VoxelModelLoader", () => {
     const assets = coordinator();
 
     const model = await assets.load(new AssetReference("truck", VOXEL_MODEL_SOURCE));
+    assert.ok(model instanceof GameVoxelModel);
 
     assert.deepEqual(
       Array.from(model.document.tree.nodes.blocks(), (block) => block.name),

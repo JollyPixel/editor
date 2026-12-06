@@ -59,6 +59,7 @@ export class Runtime<
     this.renderer = backend.renderer;
     this.manager = backend.manager;
     this.viewHelper = backend.viewHelper;
+    this.stats.addSource(backend.world.sceneManager.graph.batches);
   }
 
   static async create<

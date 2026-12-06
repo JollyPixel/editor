@@ -5,19 +5,14 @@ import {
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import type { ModelDocument } from "../model/index.ts";
-import {
-  ModelView,
-  type ModelViewTexture
-} from "./ModelView.ts";
+import type { VoxelModelView } from "./VoxelModelSource.ts";
 
 export interface VoxelModelRendererOptions {
-  document: ModelDocument;
-  texture: ModelViewTexture;
+  view: VoxelModelView;
 }
 
 export class VoxelModelRenderer extends ActorComponent {
-  readonly view: ModelView;
+  readonly view: VoxelModelView;
 
   constructor(
     actor: Actor<any>,
@@ -28,11 +23,7 @@ export class VoxelModelRenderer extends ActorComponent {
       typeName: "VoxelModelRenderer"
     });
 
-    this.view = new ModelView({
-      document: options.document,
-      texture: options.texture,
-      requestFrame: () => actor.world.invalidate()
-    });
+    this.view = options.view;
     this.addTeardown(() => this.view.dispose());
   }
 

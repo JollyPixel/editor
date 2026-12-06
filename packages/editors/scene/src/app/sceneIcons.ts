@@ -64,6 +64,21 @@ registerIcon("scene-environment", svg`
   />
 `, { tone: "teal" });
 
+registerIcon("scene-rendering", svg`
+  <path
+    class="tone-fill"
+    d="M4 17a8 8 0 0 1 16 0Z"
+  />
+  <path
+    d="M4 17a8 8 0 0 1 16 0M12 17l4-5M3 20h18"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+`, { tone: "lime" });
+
 registerIcon("actor-empty", svg`
   <rect
     x="4"

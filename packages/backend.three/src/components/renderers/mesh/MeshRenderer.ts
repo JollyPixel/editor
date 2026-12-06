@@ -18,9 +18,9 @@ import {
 } from "../../../utils/mergeDefined.ts";
 import {
   type MeshGeometry,
-  MESH_GEOMETRY_DEFAULTS,
-  createMeshGeometry
+  MESH_GEOMETRY_DEFAULTS
 } from "./MeshGeometry.ts";
+import type { MeshResources } from "./MeshResources.ts";
 import {
   MESH_SURFACE_DEFAULTS,
   type MeshSurfaceOptions,
@@ -63,6 +63,7 @@ export class MeshRenderer<
   TContext = Systems.WorldDefaultContext
 > extends ActorComponent<TContext> {
   #settings: MeshSettings;
+  #resources: MeshResources;
   #surface: SurfaceMesh;
   #shader: Shader | null;
   #shading: ShadedMaterial | null;
@@ -77,12 +78,13 @@ export class MeshRenderer<
     });
 
     this.#settings = mergeSettings(MESH_RENDERER_DEFAULTS, options);
-    const geometry = createMeshGeometry(this.#settings.geometry);
+    this.#resources = actor.world.sceneManager.graph.meshResources;
+    const geometry = this.#resources.geometry(this.#settings.geometry);
     const { shader = null, uniforms = {} } = options;
     this.#shader = shader;
     this.#shading = shader?.createMaterial(uniforms) ?? null;
     this.#surface = this.#shading === null ?
-      SurfaceMesh.standard(actor.node.object3D, geometry, this.#settings) :
+      SurfaceMesh.standard(actor.node.object3D, geometry, this.#settings, this.#resources) :
       SurfaceMesh.shaded(
         actor.node.object3D,
         geometry,
@@ -118,7 +120,7 @@ export class MeshRenderer<
     this.#settings = mergeSettings(previous, options);
 
     if (!sameFields(this.#settings.geometry, previous.geometry)) {
-      this.#surface.replaceGeometry(createMeshGeometry(this.#settings.geometry));
+      this.#surface.replaceGeometry(this.#resources.geometry(this.#settings.geometry));
     }
     this.#surface.configure(this.#settings);
 

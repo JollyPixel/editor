@@ -5,6 +5,7 @@ import { mock } from "node:test";
 import {
   Transform,
   ActorComponents,
+  RenderHints,
   type Actor,
   Systems
 } from "@jolly-pixel/ecs";
@@ -24,7 +25,7 @@ function createRendererMock() {
 export function createActorMock() {
   installFakeAudioContext();
   const graph = new ThreeSceneGraph();
-  const node = graph.createNode({} as Actor);
+  const node = graph.createNode({ render: RenderHints.NONE } as Actor);
   const transform = new Transform(node).attach(null);
 
   return {

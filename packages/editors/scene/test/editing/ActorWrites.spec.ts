@@ -47,6 +47,11 @@ const kCases: WriteCase[] = [
     )
   },
   {
+    capability: "hierarchy",
+    edit: "changing the rendering hints of an actor",
+    write: (writes, { actorId }) => writes.changeRender(actorId, { static: true })
+  },
+  {
     capability: "instances",
     edit: "renaming an actor of an instance",
     write: (writes, { innerId }) => writes.rename(innerId, "Front door")

@@ -22,6 +22,7 @@ const kAttachedTags = [
   "jolly-scene-inspector",
   "jolly-scene-signals",
   "jolly-scene-environment",
+  "jolly-scene-rendering",
   "jolly-scene-toolbar",
   "jolly-scene-top-bar"
 ] as const satisfies readonly (keyof HTMLElementTagNameMap)[];

@@ -188,6 +188,7 @@ export class StudioSession {
         ...options.play,
         catalog: this.#catalog,
         activeAsset: () => this.tabs.active,
+        stats: () => user.preferences.values(STUDIO_PREFERENCES).playStats,
         log: new PlayLog({
           clearsOnStart: () => user.preferences.values(STUDIO_PREFERENCES).clearDebugOnPlay
         })

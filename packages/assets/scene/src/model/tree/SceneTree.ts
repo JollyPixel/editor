@@ -4,7 +4,10 @@ import {
   insertedBefore,
   OrderedTree
 } from "@jolly-pixel/asset.common";
-import { InstancePath } from "@jolly-pixel/ecs";
+import {
+  InstancePath,
+  RenderHints
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type {
@@ -16,6 +19,7 @@ import type {
   SceneFolderView,
   SceneNodeJSON,
   SceneNodeView,
+  SceneRenderHintsJSON,
   SceneSnapshot,
   SceneTemplateView
 } from "../types.ts";
@@ -274,6 +278,37 @@ export class SceneTree {
     }
 
     return false;
+  }
+
+  renderHints(
+    id: string
+  ): RenderHints {
+    const parentId = this.actorParentId(id);
+    const inherited = parentId === null ? RenderHints.NONE : this.renderHints(parentId);
+    const reference = this.actor(id)?.template;
+    const template = reference === undefined || reference.scene !== undefined ?
+      undefined :
+      this.template(reference.id);
+
+    return inherited
+      .inherit(this.localRenderHints(id))
+      .inherit(template?.render);
+  }
+
+  localRenderHints(
+    id: string
+  ): SceneRenderHintsJSON | undefined {
+    const layers = [this.node(id)?.render];
+    for (const ancestorId of this.#nodes.ancestorIds(id)) {
+      const folder = this.folder(ancestorId);
+      if (folder === undefined) {
+        break;
+      }
+      layers.push(folder.render);
+    }
+    const hints: SceneRenderHintsJSON = Object.assign({}, ...layers.reverse());
+
+    return Object.keys(hints).length === 0 ? undefined : hints;
   }
 
   ancestorIds(

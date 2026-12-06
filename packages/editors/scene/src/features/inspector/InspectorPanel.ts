@@ -34,6 +34,10 @@ import "../../app/sceneIcons.ts";
 import type { ActorRole } from "../../editing/InstanceOverrides.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import { renderComponentBody } from "./componentBody.ts";
+import {
+  renderHintsFolder,
+  type RenderHintsTarget
+} from "./renderHints.ts";
 import { transformPatch } from "./transformPatch.ts";
 
 type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
@@ -98,9 +102,14 @@ export class InspectorPanel extends LitElement {
   override render(): TemplateResult | DirectiveResult {
     const editing = this.#editing.current;
     const id = editing?.selection.primary ?? null;
-    if (id !== null && editing?.document.tree.folder(id) !== undefined) {
+    const folder = id === null ? undefined : editing?.document.tree.folder(id);
+    if (editing !== null && folder !== undefined) {
       return html`
-        <jolly-message>Folders group actors in the editor only; the game does not see them.</jolly-message>
+        <jolly-message>
+          Folders group actors in the editor only; the game sees only their rendering hints,
+          which every actor inside inherits.
+        </jolly-message>
+        ${this.#renderHints(editing, folder)}
       `;
     }
     const actor = id === null || editing === null ?
@@ -127,7 +136,18 @@ export class InspectorPanel extends LitElement {
     return html`
       ${this.#renderActor(editing, actor, role)}
       ${this.#renderTransform(editing, actor)}
+      ${editing.document.tree.has(actor.id) ? this.#renderHints(editing, actor) : nothing}
     `;
+  }
+
+  #renderHints(
+    editing: SceneEditing,
+    target: RenderHintsTarget
+  ): TemplateResult {
+    return renderHintsFolder(target, {
+      readOnly: !editing.access.can("hierarchy", target.id),
+      commit: (render) => editing.actions.changeRender(target.id, render)
+    });
   }
 
   #renderTemplateRoot(
@@ -168,6 +188,7 @@ export class InspectorPanel extends LitElement {
         Every instance takes this template's components and children.
         Each instance has its own name and transform.
       </jolly-message>
+      ${this.#renderHints(editing, template)}
     `;
   }
 

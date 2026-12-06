@@ -10,6 +10,7 @@ import {
   type ModelDocument
 } from "../model/index.ts";
 import { ViewBlock } from "./ViewBlock.ts";
+import type { VoxelModelView } from "./VoxelModelSource.ts";
 
 export interface ModelViewTexture {
   readonly map: THREE.Texture;
@@ -20,14 +21,19 @@ export interface ModelViewOptions {
   document: ModelDocument;
   texture: ModelViewTexture;
   requestFrame?: () => void;
+  /**
+   * Called once by `dispose()`.
+   */
+  onDispose?: () => void;
 }
 
-export class ModelView {
+export class ModelView implements VoxelModelView {
   readonly root = new THREE.Group();
 
   readonly #document: ModelDocument;
   readonly #texture: ModelViewTexture;
   readonly #requestFrame: () => void;
+  readonly #onDispose: () => void;
   readonly #blocks = new Map<string, ViewBlock>();
   readonly #subscriptions: Array<() => void>;
   #castShadow = false;
@@ -118,6 +124,7 @@ export class ModelView {
     this.#document = options.document;
     this.#texture = options.texture;
     this.#requestFrame = options.requestFrame ?? (() => undefined);
+    this.#onDispose = options.onDispose ?? (() => undefined);
     this.#subscriptions = [
       this.#document.subscribe("change", this.#onChange),
       this.#document.subscribe("reset", this.#onReset)
@@ -162,10 +169,15 @@ export class ModelView {
     this.#requestFrame();
   }
 
-  dispose(): void {
-    for (const unsubscribe of this.#subscriptions) {
+  freeze(): void {
+    for (const unsubscribe of this.#subscriptions.splice(0)) {
       unsubscribe();
     }
+  }
+
+  dispose(): void {
+    this.#onDispose();
+    this.freeze();
     for (const id of [...this.#blocks.keys()]) {
       this.#discard(id);
     }

@@ -60,6 +60,13 @@ export const STUDIO_PREFERENCES = definePreferences({
       group: "Play",
       description: "Empties the Debug tab each time a game starts, instead of keeping earlier runs",
       default: false
+    },
+    playStats: {
+      type: "boolean",
+      label: "Performance HUD in Play",
+      group: "Play",
+      description: "Frame rate and draw calls in a corner of the game window",
+      default: false
     }
   }
 });

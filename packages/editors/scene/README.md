@@ -6,6 +6,8 @@ Private editor workspace for `@jolly-pixel/asset.scene` scenes, booted through `
 
 The Scene pane picks the scene's environment and edits it with the environment editor's form. Dragging a value previews it in the viewport; releasing it stores it in the environment asset, which every scene using it shares. Undo and redo cover these changes with the scene's own.
 
+The Inspector sets the Static and Batch rendering hints of an actor, a folder or a template; every actor inside inherits a folder's or a template's hints in Play. The Rendering pane counts the meshes and materials the viewport draws per folder and template, and offers to batch a group when batching would save draws.
+
 The [ROADMAP](./ROADMAP.md) lists what comes after v1.
 
 ## 🚀 Running the editor
