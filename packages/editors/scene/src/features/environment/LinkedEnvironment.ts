@@ -4,6 +4,7 @@ import {
   type EnvironmentFile,
   type EnvironmentOpener
 } from "@jolly-pixel/asset.environment/client";
+import type { SceneEnvironmentJSON } from "@jolly-pixel/asset.scene/client";
 import type {
   EnvironmentEdits,
   EnvironmentEditsLease
@@ -30,6 +31,7 @@ export type LinkedEnvironmentEvents = {
 export class LinkedEnvironment extends Emitter<LinkedEnvironmentEvents> {
   #link: EnvironmentLink<EnvironmentEditsLease>;
   #edits: EnvironmentEdits | null = null;
+  #ready = Promise.resolve();
 
   constructor(
     options: LinkedEnvironmentOptions
@@ -38,6 +40,9 @@ export class LinkedEnvironment extends Emitter<LinkedEnvironmentEvents> {
     const { history } = options;
     this.#link = new EnvironmentLink(options.open, (lease) => {
       this.#edits = lease?.edits ?? null;
+      this.#ready = lease === null ?
+        Promise.resolve() :
+        lease.ready.catch(() => undefined);
       this.emit("change");
       if (lease === null) {
         return null;
@@ -58,14 +63,18 @@ export class LinkedEnvironment extends Emitter<LinkedEnvironmentEvents> {
     return this.#edits;
   }
 
+  get ready(): Promise<void> {
+    return this.#ready;
+  }
+
   get file(): Readonly<EnvironmentFile> {
     return this.#edits?.file ?? Systems.ENVIRONMENT_PRESETS.default;
   }
 
   link(
-    assetId: string | null
+    environment: SceneEnvironmentJSON
   ): void {
-    this.#link.link(assetId);
+    this.#link.link(environment?.id ?? null);
   }
 
   dispose(): void {

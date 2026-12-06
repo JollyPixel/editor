@@ -7,6 +7,7 @@ import {
   EnvironmentDocument,
   type EnvironmentCommand
 } from "@jolly-pixel/asset.environment/client";
+import type { SceneEnvironmentJSON } from "@jolly-pixel/asset.scene/client";
 import {
   ENVIRONMENT_CAPABILITY_TABLE,
   EnvironmentEdits,
@@ -37,6 +38,7 @@ class FullAccess extends Emitter<
 class Environments {
   readonly documents = new Map<string, EnvironmentDocument>();
   readonly released: string[] = [];
+  readonly synced = Promise.withResolvers<void>();
 
   constructor(
     ...assetIds: string[]
@@ -57,6 +59,7 @@ class Environments {
     return {
       document,
       edits,
+      ready: this.synced.promise,
       release: () => {
         edits.dispose();
         this.released.push(assetId);
@@ -80,6 +83,15 @@ function createLinked(
   return { linked, history };
 }
 
+function environmentReference(
+  id: string
+): SceneEnvironmentJSON {
+  return {
+    id,
+    kind: "environment"
+  };
+}
+
 describe("LinkedEnvironment", () => {
   test("shows the default preset until an environment is linked", () => {
     const { linked } = createLinked(new Environments("dusk"));
@@ -94,7 +106,7 @@ describe("LinkedEnvironment", () => {
     let changes = 0;
     linked.subscribe("change", () => changes++);
 
-    linked.link("dusk");
+    linked.link(environmentReference("dusk"));
     assert.notEqual(linked.edits, null);
     assert.equal(changes, 1);
 
@@ -104,12 +116,39 @@ describe("LinkedEnvironment", () => {
     assert.equal(changes, 2);
   });
 
+  test("is ready once the linked environment's document is", async() => {
+    const environments = new Environments("dusk");
+    const { linked } = createLinked(environments);
+    let ready = false;
+
+    linked.link(environmentReference("dusk"));
+    const waiting = linked.ready.then(() => {
+      ready = true;
+    });
+    await Promise.resolve();
+    assert.equal(ready, false);
+
+    environments.synced.resolve();
+    await waiting;
+    assert.equal(ready, true);
+  });
+
+  test("is ready at once without a linked environment, or when it fails to load", async() => {
+    const environments = new Environments("dusk");
+    const { linked } = createLinked(environments);
+    await linked.ready;
+
+    linked.link(environmentReference("dusk"));
+    environments.synced.reject(new Error("offline"));
+    await linked.ready;
+  });
+
   test("releases the previous environment when the link changes or clears", () => {
     const environments = new Environments("dusk", "noon");
     const { linked } = createLinked(environments);
 
-    linked.link("dusk");
-    linked.link("noon");
+    linked.link(environmentReference("dusk"));
+    linked.link(environmentReference("noon"));
     assert.deepEqual(environments.released, ["dusk"]);
 
     linked.link(null);
@@ -122,11 +161,11 @@ describe("LinkedEnvironment", () => {
     const environments = new Environments();
     const { linked } = createLinked(environments);
 
-    linked.link("dusk");
+    linked.link(environmentReference("dusk"));
     assert.equal(linked.edits, null);
 
     environments.documents.set("dusk", new EnvironmentDocument());
-    linked.link("dusk");
+    linked.link(environmentReference("dusk"));
     assert.notEqual(linked.edits, null);
   });
 
@@ -135,7 +174,7 @@ describe("LinkedEnvironment", () => {
     const { linked, history } = createLinked(environments);
     const document = environments.documents.get("dusk")!;
 
-    linked.link("dusk");
+    linked.link(environmentReference("dusk"));
     linked.edits!.commit({ fog: kDusk });
     assert.deepEqual(document.file.fog, kDusk);
 
@@ -148,7 +187,7 @@ describe("LinkedEnvironment", () => {
     const { linked, history } = createLinked(environments);
     const document = environments.documents.get("dusk")!;
 
-    linked.link("dusk");
+    linked.link(environmentReference("dusk"));
     linked.dispose();
     document.change({ fog: kDusk });
 

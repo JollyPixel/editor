@@ -76,7 +76,7 @@ export class SceneShaders implements SceneAssetResolver<Shader> {
             name: path,
             compiled: (shader) => {
               entry.shader = shader;
-              this.#updates.loaded();
+              this.#updates.loaded(assetId);
             },
             failed: (error) => {
               console.warn(`Shader "${path()}" kept its last working version`, error);

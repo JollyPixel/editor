@@ -132,13 +132,13 @@ export function createTextScene(
     components: components.createDefinitions(),
     assets,
     environment: {
-      apply: () => undefined
+      link: () => undefined
     },
     prefabs: createPrefabScenes().scenes,
     isolation: new TemplateIsolation(document),
     sceneId: "level"
   });
-  assets.subscribe("loaded", () => binding.rebuild());
+  assets.subscribe("loaded", (assetId) => binding.refreshAsset(assetId));
 
   function changeCatalog(
     change: () => void

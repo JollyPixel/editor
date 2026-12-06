@@ -243,6 +243,26 @@ describe("Systems.SceneInstance prefabs", () => {
     assert.strictEqual(instance.expandedComponent("g/t/leaf"), null);
   });
 
+  test("finds an expanded component whose definition built nothing", () => {
+    const scenes = new Map([
+      ["tree", [createActorFile("trunk", {
+        components: [createComponentFile("seed", "Dormant", { label: "oak" })]
+      })]]
+    ]);
+    const { instance } = createInstance("edit", {
+      prefabs: prefabs(scenes),
+      definitions: [{
+        type: "Dormant",
+        parse: (data) => data,
+        create: () => null
+      }]
+    });
+    instance.add([prefabInstance("t", "tree")]);
+
+    assert.strictEqual(instance.component("t/seed"), null);
+    assert.deepEqual(instance.expandedComponent("t/seed")?.data, { label: "oak" });
+  });
+
   test("lists each scene its instances expand once, and forgets the scenes of removed instances", () => {
     const scenes = new Map([
       ["tree", [createActorFile("trunk")]],

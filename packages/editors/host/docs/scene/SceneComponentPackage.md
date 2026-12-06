@@ -360,7 +360,7 @@ interface SceneAssetSource<TValue = unknown> {
 type SceneAssetContext = Pick<EditorSession, "assets" | "catalog">;
 
 interface SceneAssetUpdates {
-  loaded(): void;
+  loaded(assetId: string): void;
 }
 
 interface SceneAssetResolver<TValue = unknown> {
@@ -381,8 +381,9 @@ opens.
 - `resolve()` returns `null` while an asset loads, such as a font read once
   from its room snapshot. The definition then builds its component without
   the asset.
-- `updates.loaded()` tells the editor an asset arrived; the editor
-  rebuilds the scene, and `resolve()` must then return the value.
+- `updates.loaded(assetId)` tells the editor that asset arrived or changed;
+  the editor rebuilds the components whose slots reference it, and
+  `resolve()` must then return the value.
 - `ready()` settles once the value for that reference is complete: its leases
   are ready and its images decoded. It rejects when the asset fails to load.
   The studio's asset preview waits on it before it reads the pixels back, and

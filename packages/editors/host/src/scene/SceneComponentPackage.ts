@@ -129,7 +129,7 @@ export interface SceneAssetResolver<TValue = unknown> {
 }
 
 export interface SceneAssetUpdates {
-  loaded(): void;
+  loaded(assetId: string): void;
 }
 
 export type SceneAssetContext = Pick<EditorSession, "assets" | "catalog">;

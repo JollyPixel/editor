@@ -107,7 +107,7 @@ export class SceneModels implements SceneAssetResolver<Model> {
     const unsubscribe = preview.subscribe("change", () => {
       if (preview.model !== model) {
         model = preview.model;
-        this.#updates.loaded();
+        this.#updates.loaded(assetId);
       }
     });
     const unfollow = preview.follow();

@@ -68,6 +68,11 @@ export interface SceneInstanceComponent {
   connections: readonly SceneConnectionFile[];
 }
 
+interface HeldComponent {
+  actorId: string;
+  entry: SceneComponentFile;
+}
+
 export type SceneInstanceEvents = {
   componentBuilt: (built: SceneInstanceComponent) => void;
   componentDropped: (component: ActorComponent<any>) => void;
@@ -87,6 +92,7 @@ export class SceneInstance<
   #actors = new Map<string, Actor<TContext>>();
   #ids = new Map<Actor<TContext>, string>();
   #components = new Map<string, SceneInstanceComponent>();
+  #held = new Map<string, HeldComponent>();
   #instances = new Map<string, ActorInstance>();
   #anchors = new SceneAnchors(
     () => this.emit("anchorsChange")
@@ -172,17 +178,17 @@ export class SceneInstance<
   expandedComponent(
     id: string
   ): SceneComponentFile | null {
-    const built = this.#components.get(id);
-    if (built === undefined) {
+    const held = this.#held.get(id);
+    if (held === undefined) {
       return null;
     }
 
-    const root = this.#instances.get(built.actorId)?.components.get(id);
+    const root = this.#instances.get(held.actorId)?.components.get(id);
     if (root !== undefined) {
       return root;
     }
 
-    const actor = this.expandedActor(built.actorId);
+    const actor = this.expandedActor(held.actorId);
 
     return actor?.components.find((component) => component.id === id) ?? null;
   }
@@ -269,6 +275,11 @@ export class SceneInstance<
         this.#forgetComponent(componentId);
       }
     }
+    for (const [componentId, { actorId }] of this.#held) {
+      if (!this.#actors.has(actorId)) {
+        this.#held.delete(componentId);
+      }
+    }
   }
 
   reparent(
@@ -305,6 +316,7 @@ export class SceneInstance<
   removeComponent(
     id: string
   ): void {
+    this.#held.delete(id);
     const built = this.#components.get(id);
     if (built !== undefined) {
       built.component.destroy();
@@ -324,15 +336,43 @@ export class SceneInstance<
     }
   }
 
+  refreshAsset(
+    assetId: string
+  ): boolean {
+    const users = [...this.#held.values()].filter(
+      ({ entry }) => referencesAsset(entry, assetId)
+    );
+    for (const { actorId, entry } of users) {
+      this.rebuildComponent(actorId, entry);
+    }
+
+    return users.length > 0;
+  }
+
   applyComponent(
     id: string,
     type: string,
     data: Readonly<JSONObject>
   ): boolean {
     const component = this.#components.get(id)?.component;
+    const held = this.#held.get(id);
+    if (
+      component === undefined ||
+      held === undefined ||
+      !this.#definitions.apply(component, type, data)
+    ) {
+      return false;
+    }
 
-    return component !== undefined &&
-      this.#definitions.apply(component, type, data);
+    this.#held.set(id, {
+      actorId: held.actorId,
+      entry: {
+        ...held.entry,
+        data
+      }
+    });
+
+    return true;
   }
 
   clear(): void {
@@ -344,6 +384,7 @@ export class SceneInstance<
     for (const id of [...this.#components.keys()]) {
       this.#forgetComponent(id);
     }
+    this.#held.clear();
     this.#anchors.clear();
     this.#actors.clear();
     this.#ids.clear();
@@ -526,6 +567,10 @@ export class SceneInstance<
     actor: Actor<TContext>,
     entry: SceneComponentFile
   ): void {
+    this.#held.set(entry.id, {
+      actorId,
+      entry
+    });
     if (this.#definitions.find(entry.type) === null) {
       if (this.#mode === "play") {
         this.#logger.warn("Unknown component type skipped", {
@@ -590,6 +635,15 @@ export class SceneInstance<
       this.emit("componentDropped", built.component);
     }
   }
+}
+
+function referencesAsset(
+  entry: Readonly<SceneComponentFile>,
+  assetId: string
+): boolean {
+  return Object.values(entry.assets).some(
+    (reference) => reference?.id === assetId
+  );
 }
 
 function sameJSON(

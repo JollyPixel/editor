@@ -229,6 +229,7 @@ function environmentEditsOpener(
     return {
       document: lease.document,
       edits,
+      ready: lease.ready,
       release: () => {
         edits.dispose();
         grants.dispose();

@@ -31,7 +31,7 @@ import type { PrefabScenes } from "./PrefabScenes.ts";
 import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
 
 export interface SceneEnvironmentTarget {
-  apply(environment: SceneEnvironmentJSON): void;
+  link(environment: SceneEnvironmentJSON): void;
 }
 
 export interface SceneBindingOptions {
@@ -80,12 +80,12 @@ export class SceneBinding
     this.#world.invalidate();
   };
 
-  #onReset = (): void => {
-    this.rebuild();
-  };
-
-  #onIsolationChange = (): void => {
-    this.rebuild();
+  #rebuild = (): void => {
+    this.#templateFiles.clear();
+    this.#clear();
+    this.#buildActors(this.#document.tree.nodeIds());
+    this.#environment.link(this.#document.tree.environment);
+    this.#world.invalidate();
   };
 
   #onPrefabChange = (
@@ -131,10 +131,10 @@ export class SceneBinding
 
     this.#rebuild();
     this.#document.on("change", this.#onChange);
-    this.#document.on("reset", this.#onReset);
+    this.#document.on("reset", this.#rebuild);
     this.#unsubscribe = [
       options.prefabs.subscribe("change", this.#onPrefabChange),
-      options.isolation.subscribe("change", this.#onIsolationChange)
+      options.isolation.subscribe("change", this.#rebuild)
     ];
   }
 
@@ -283,15 +283,18 @@ export class SceneBinding
     }
   }
 
-  rebuild(): void {
-    this.#templateFiles.clear();
-    this.#rebuild();
-    this.#world.invalidate();
+  refreshAsset(
+    assetId: string
+  ): void {
+    if (this.#instance.refreshAsset(assetId)) {
+      this.#actorsChanged();
+      this.#world.invalidate();
+    }
   }
 
   dispose(): void {
     this.#document.off("change", this.#onChange);
-    this.#document.off("reset", this.#onReset);
+    this.#document.off("reset", this.#rebuild);
     for (const unsubscribe of this.#unsubscribe) {
       unsubscribe();
     }
@@ -377,7 +380,7 @@ export class SceneBinding
         break;
       }
       case "environment-changed":
-        this.#environment.apply(tree.environment);
+        this.#environment.link(tree.environment);
         break;
     }
   }
@@ -411,12 +414,6 @@ export class SceneBinding
   #actorsChanged(): void {
     this.#prefabs.retain(this.#instance.prefabSceneIds());
     this.emit("actorsChange");
-  }
-
-  #rebuild(): void {
-    this.#clear();
-    this.#buildActors(this.#document.tree.nodeIds());
-    this.#environment.apply(this.#document.tree.environment);
   }
 
   #clear(): void {

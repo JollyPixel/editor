@@ -86,8 +86,8 @@ export class LeasedAssets<
     lease.ready.then(
       () => {
         if (!this.#disposed) {
-          asset.unsubscribe = lease.document.subscribe("reset", () => this.#load(asset));
-          this.#load(asset);
+          asset.unsubscribe = lease.document.subscribe("reset", () => this.#load(assetId, asset));
+          this.#load(assetId, asset);
         }
       },
       () => undefined
@@ -97,6 +97,7 @@ export class LeasedAssets<
   }
 
   #load(
+    assetId: string,
     asset: LeasedAsset<TDocument, TValue>
   ): void {
     const content = asset.lease.document.value;
@@ -114,7 +115,7 @@ export class LeasedAssets<
 
       const previous = asset.value;
       asset.value = value;
-      this.#updates.loaded();
+      this.#updates.loaded(assetId);
       this.#drop(previous);
     };
     const decoded = this.#options.decode(content);

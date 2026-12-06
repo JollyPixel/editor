@@ -43,7 +43,7 @@ describe("EditAssets", () => {
       fontOpenError: new Error("The font file is corrupt.")
     });
 
-    binding.rebuild();
+    binding.refreshAsset(FONT_ID);
 
     assert.equal(text(binding, "title").font, null);
     assert.deepEqual(log, [

@@ -25,7 +25,7 @@ export interface EditAssetsOptions {
 }
 
 export type EditAssetsEvents = {
-  loaded: () => void;
+  loaded: (assetId: string) => void;
 };
 
 interface TrackedReference {
@@ -39,7 +39,7 @@ export class EditAssets extends Emitter<EditAssetsEvents> implements Systems.Com
   #slots: Pick<SceneAssetSlots, "canLoad" | "name">;
   #log: Pick<LogQueue, "push">;
   #updates: SceneAssetUpdates = {
-    loaded: () => this.emit("loaded")
+    loaded: (assetId) => this.emit("loaded", assetId)
   };
   #resolvers = new Map<string, SceneAssetResolver>();
   #tracked = new Map<string, TrackedReference>();
@@ -103,17 +103,12 @@ export class EditAssets extends Emitter<EditAssetsEvents> implements Systems.Com
   }
 
   #recheck(): void {
-    let changed = false;
     for (const tracked of this.#tracked.values()) {
       const loadable = this.#slots.canLoad(tracked.reference);
       if (loadable !== tracked.loadable) {
         tracked.loadable = loadable;
-        changed = true;
+        this.#updates.loaded(tracked.reference.id.value);
       }
-    }
-
-    if (changed) {
-      this.#updates.loaded();
     }
   }
 

@@ -25,10 +25,7 @@ import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../access/SceneAccess.ts";
-import {
-  SceneBinding,
-  type SceneEnvironmentTarget
-} from "./SceneBinding.ts";
+import { SceneBinding } from "./SceneBinding.ts";
 import { EditAssets } from "./EditAssets.ts";
 import {
   PrefabScenes,
@@ -48,7 +45,10 @@ import {
   LinkedEnvironment,
   type LinkedEnvironmentOptions
 } from "../features/environment/LinkedEnvironment.ts";
-import { createSceneHistory } from "../features/history/sceneHistory.ts";
+import {
+  createSceneHistory,
+  type SceneHistory
+} from "../features/history/sceneHistory.ts";
 import { ActorMover } from "../features/viewport/ActorMover.ts";
 import { ColliderHandles } from "../features/viewport/ColliderHandles.ts";
 import { AnchorMarkers } from "../features/viewport/overlays/AnchorMarkers.ts";
@@ -106,16 +106,32 @@ export class SceneEditorScene extends Systems.Scene {
   #options: SceneEditorSceneOptions;
   #editing = Promise.withResolvers<SceneEditing>();
   #teardown = new Teardown();
+  #history: SceneHistory;
+  #environment: LinkedEnvironment;
 
   constructor(
     options: SceneEditorSceneOptions
   ) {
     super("scene-editor");
     this.#options = options;
+    this.#history = createSceneHistory(options.document);
+    this.#environment = new LinkedEnvironment({
+      open: options.openEnvironment,
+      history: this.#history
+    });
+    this.#teardown.defer(() => {
+      this.#environment.dispose();
+      this.#history.dispose();
+    });
   }
 
   get ready(): Promise<SceneEditing> {
     return this.#editing.promise;
+  }
+
+  override async prepare(): Promise<void> {
+    this.#environment.link(this.#options.document.tree.environment);
+    await this.#environment.ready;
   }
 
   override awake(): void {
@@ -143,24 +159,14 @@ export class SceneEditorScene extends Systems.Scene {
     const camera = world
       .createActor("editor-camera")
       .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
-    const history = createSceneHistory(document);
-    teardown.defer(() => history.dispose());
     const shown = world.sceneManager.graph.createEnvironment(world);
     teardown.defer(() => shown.dispose());
-    const linkedEnvironment = new LinkedEnvironment({
-      open: this.#options.openEnvironment,
-      history
-    });
-    teardown.defer(() => linkedEnvironment.dispose());
-    function showEnvironment(): void {
-      shown.apply(linkedEnvironment.file);
+    const showEnvironment = (): void => {
+      shown.apply(this.#environment.file);
       world.invalidate();
-    }
-    showEnvironment();
-    teardown.defer(linkedEnvironment.subscribe("change", showEnvironment));
-    const environment: SceneEnvironmentTarget = {
-      apply: (reference) => linkedEnvironment.link(reference?.id ?? null)
     };
+    showEnvironment();
+    teardown.defer(this.#environment.subscribe("change", showEnvironment));
     const assets = new EditAssets({
       components,
       session: this.#options.session,
@@ -179,13 +185,13 @@ export class SceneEditorScene extends Systems.Scene {
       document,
       components: components.createDefinitions(),
       assets,
-      environment,
+      environment: this.#environment,
       prefabs,
       isolation,
       sceneId: this.#options.sceneId
     });
     teardown.defer(() => binding.dispose());
-    teardown.defer(assets.subscribe("loaded", () => binding.rebuild()));
+    teardown.defer(assets.subscribe("loaded", (assetId) => binding.refreshAsset(assetId)));
     teardown.defer(bindOrbitFocus(camera, world.input.keyboard));
     teardown.defer(camera.subscribe("orbit", (orbiting) => {
       this.#options.log.push(orbiting ? kPivotMessage : kFreeFlyMessage);
@@ -201,7 +207,7 @@ export class SceneEditorScene extends Systems.Scene {
     teardown.defer(() => selection.dispose());
     const actions = new SceneActions({
       document,
-      history,
+      history: this.#history,
       selection,
       components,
       assetSlots,
@@ -211,7 +217,7 @@ export class SceneEditorScene extends Systems.Scene {
     });
     const templates = new TemplateActions({
       document,
-      history,
+      history: this.#history,
       selection,
       isolation,
       libraries,
@@ -335,13 +341,13 @@ export class SceneEditorScene extends Systems.Scene {
       live: binding,
       overrides: new InstanceOverrides({
         document,
-        history,
+        history: this.#history,
         live: binding,
         prefabs,
         access
       }),
       components,
-      history,
+      history: this.#history,
       actions,
       templates,
       isolation,
@@ -352,7 +358,7 @@ export class SceneEditorScene extends Systems.Scene {
       gizmo,
       assetSlots,
       assets,
-      environment: linkedEnvironment,
+      environment: this.#environment,
       preferences: this.#options.preferences,
       shortcuts: new ShortcutLabels(
         this.#options.keyboardLayout,

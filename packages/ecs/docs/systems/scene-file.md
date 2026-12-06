@@ -610,9 +610,10 @@ for an actor that is not an instance.
 
 ### expandedComponent(id): SceneComponentFile | null
 
-Return the file of the expanded actor, or of the built component, with that
-path id, as the latest overrides leave it. Both return `null` for an id that
-no instance expanded.
+Return the file of the expanded actor, or of the component, with that path
+id, as the latest overrides leave it. A component counts even when its
+definition's `create` returned `null`. Both return `null` for an id that no
+instance expanded.
 
 ### prefabSceneIds(): IterableIterator\<string\>
 
@@ -639,6 +640,19 @@ Writes the name, visibility and transform of an actor file to a built actor.
 Destroys the component with the id of `entry`, if any, and creates it again
 on the actor of `actorId`.
 
+### refreshAsset(assetId): boolean
+
+Creates again every component whose asset slots reference `assetId`, from the
+file it was last built or applied with. This includes components whose
+definition's `create` returned `null`, such as those waiting for that asset to
+load. Returns `false` when no component references the asset.
+
+```ts
+if (instance.refreshAsset(assetId)) {
+  world.invalidate();
+}
+```
+
 ### removeComponent(id): void
 
 Destroys the component and forgets it.
@@ -648,6 +662,8 @@ Destroys the component and forgets it.
 Parses `data` with the definition of `type` and passes it to the definition's
 `apply`. Returns `false` when the component is not built, the definition has
 no `apply`, or its `apply` returns `false`; rebuild the component in that case.
+When it returns `true`, `refreshAsset` later rebuilds the component with
+`data`.
 
 ### clear(): void
 

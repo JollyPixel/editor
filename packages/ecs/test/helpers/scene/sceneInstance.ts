@@ -47,9 +47,12 @@ export const TAG_DEFINITION: ComponentDefinition<string, TagComponent> = {
 
 export function createInstance(
   mode: SceneMode,
-  options: Pick<SceneInstanceOptions, "prefabs" | "templates" | "sceneId"> & { graph?: SceneGraph; } = {}
+  options: Pick<SceneInstanceOptions, "prefabs" | "templates" | "sceneId"> & {
+    graph?: SceneGraph;
+    definitions?: ComponentDefinition<any, any>[];
+  } = {}
 ) {
-  const { graph, ...instanceOptions } = options;
+  const { graph, definitions = [], ...instanceOptions } = options;
   const { logger, warnings } = createWarningLogger();
   const { sm, world } = createSceneSetup({ logger, graph });
   const resolved: AssetReferenceData[] = [];
@@ -58,7 +61,8 @@ export function createInstance(
     mode,
     components: new ComponentDefinitions().register(
       TAG_DEFINITION,
-      MARKERS_DEFINITION
+      MARKERS_DEFINITION,
+      ...definitions
     ),
     assets: {
       resolve: (reference, _type) => {
