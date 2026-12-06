@@ -205,7 +205,8 @@ renderer.on("resize", ({ width, height }) => {
    and renders every camera into it after calling its `prepareRender`.
 4. Emits the `"draw"` event while the frame target is still bound.
 5. Copies the frame target to the canvas once, applying tone mapping and the
-   output color space.
+   output color space, unless the frame is held (see
+   [Pipeline compiles](#pipeline-compiles)).
 
 A `"draw"` handler that renders draws over the finished cameras, before the
 frame reaches the canvas. `setViewport()`, `setScissor()` and
@@ -237,6 +238,14 @@ read `runtime.metrics.renderer` instead.
 presenting while shaders compile. An object whose pipeline is still compiling
 is drawn by a later frame. When the last pending compile settles, the
 renderer emits `"compiled"`.
+
+A change that recompiles every material, such as switching the fog kind,
+the scene environment, the sky node or the scene post-processing, holds the
+canvas on the last presented frame until those pipelines compile, for at most
+one second. Fog, sky color and other value changes keep presenting.
+Switching tone mapping or the output color space keeps the previous output
+until the new one compiles, then emits `"compiled"`. A canvas resize always
+presents.
 
 ```ts
 interface ThreeRenderer {

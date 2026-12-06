@@ -57,6 +57,7 @@ export function createFrameSpy(
   return {
     begin: mock.fn((_samples: number) => void 0),
     present: mock.fn(onPresent),
+    discard: mock.fn(),
     dispose: mock.fn()
   };
 }

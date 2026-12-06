@@ -1,9 +1,8 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import {
-  renderOutput,
-  texture
-} from "three/tsl";
+
+// Import Internal Dependencies
+import { FrameOutput } from "./FrameOutput.ts";
 
 // CONSTANTS
 const kFollowedMethods = [
@@ -15,28 +14,22 @@ const kFollowedMethods = [
 export interface FrameSurface {
   begin(samples: number): void;
   present(): void;
+  discard(): void;
   dispose(): void;
 }
 
 export class FrameTarget implements FrameSurface {
   #renderer: THREE.WebGPURenderer;
   #target = createTarget(0);
-  #material = new THREE.NodeMaterial();
-  #quad = new THREE.QuadMesh(this.#material);
+  #output: FrameOutput;
   #size = new THREE.Vector2();
-  #output: {
-    toneMapping: THREE.ToneMapping;
-    colorSpace: string;
-    texture: THREE.Texture;
-  } | null = null;
 
   constructor(
-    renderer: THREE.WebGPURenderer
+    renderer: THREE.WebGPURenderer,
+    onOutputReady: () => void = () => void 0
   ) {
     this.#renderer = renderer;
-    this.#material.name = "FrameTarget";
-    this.#material.depthTest = false;
-    this.#material.depthWrite = false;
+    this.#output = new FrameOutput(renderer, this.#target.texture, onOutputReady);
   }
 
   begin(
@@ -46,6 +39,7 @@ export class FrameTarget implements FrameSurface {
     if (this.#target.samples !== samples) {
       this.#target.dispose();
       this.#target = createTarget(samples);
+      this.#output.retarget(this.#target.texture);
     }
     renderer.getDrawingBufferSize(this.#size);
     this.#target.setSize(this.#size.x, this.#size.y);
@@ -64,18 +58,14 @@ export class FrameTarget implements FrameSurface {
   }
 
   present(): void {
-    const renderer = this.#renderer;
-    for (const method of kFollowedMethods) {
-      Reflect.deleteProperty(renderer, method);
-    }
-    renderer.setRenderTarget(null);
+    this.discard();
 
+    const renderer = this.#renderer;
     const { toneMapping, outputColorSpace } = renderer;
-    this.#updateOutput(toneMapping, outputColorSpace);
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
     try {
-      this.#quad.render(renderer);
+      this.#output.draw(toneMapping, outputColorSpace);
     }
     finally {
       renderer.toneMapping = toneMapping;
@@ -83,9 +73,17 @@ export class FrameTarget implements FrameSurface {
     }
   }
 
+  discard(): void {
+    const renderer = this.#renderer;
+    for (const method of kFollowedMethods) {
+      Reflect.deleteProperty(renderer, method);
+    }
+    renderer.setRenderTarget(null);
+  }
+
   dispose(): void {
     this.#target.dispose();
-    this.#material.dispose();
+    this.#output.dispose();
   }
 
   #follow(): void {
@@ -96,33 +94,6 @@ export class FrameTarget implements FrameSurface {
     renderer.getViewport(target.viewport).multiplyScalar(ratio);
     renderer.getScissor(target.scissor).multiplyScalar(ratio);
     target.scissorTest = renderer.getScissorTest();
-  }
-
-  #updateOutput(
-    toneMapping: THREE.ToneMapping,
-    colorSpace: string
-  ): void {
-    const output = this.#output;
-    const frame = this.#target.texture;
-    if (
-      output?.toneMapping === toneMapping &&
-      output.colorSpace === colorSpace &&
-      output.texture === frame
-    ) {
-      return;
-    }
-
-    this.#output = {
-      toneMapping,
-      colorSpace,
-      texture: frame
-    };
-    this.#material.fragmentNode = renderOutput(
-      texture(frame),
-      toneMapping,
-      colorSpace
-    );
-    this.#material.needsUpdate = true;
   }
 }
 
