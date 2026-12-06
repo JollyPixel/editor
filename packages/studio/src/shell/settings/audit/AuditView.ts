@@ -325,11 +325,11 @@ export class AuditView extends LitElement {
       <div class="versions">
         <jolly-button
           data-action="open-before"
-          @click=${() => this.dispatchEvent(assetOpenEvent(assetId, versions.from))}
+          @click=${() => this.dispatchEvent(assetOpenEvent(assetId, { tag: versions.from }))}
         >Open before</jolly-button>
         <jolly-button
           data-action="open-after"
-          @click=${() => this.dispatchEvent(assetOpenEvent(assetId, versions.to))}
+          @click=${() => this.dispatchEvent(assetOpenEvent(assetId, { tag: versions.to }))}
         >Open after</jolly-button>
       </div>
     `;

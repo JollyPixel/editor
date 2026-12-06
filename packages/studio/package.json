@@ -71,6 +71,7 @@
     "@jolly-pixel/ui": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@jolly-pixel/voxel.renderer": "workspace:*",
+    "@jridgewell/trace-mapping": "0.3.31",
     "lit": "3.3.3",
     "three": "0.187.0",
     "zod": "4.6.7"

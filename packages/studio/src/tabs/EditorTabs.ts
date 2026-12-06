@@ -38,6 +38,12 @@ export interface ShellPage {
   label: string;
   icon: IconName;
   element: HTMLElement;
+  /**
+   * When false, `restorablePages` leaves the page out, so a reload does not
+   * reopen it.
+   * @default true
+   */
+  restored?: boolean;
 }
 
 export interface TabStrip extends HTMLElement {
@@ -109,6 +115,7 @@ interface OpenTab {
 interface PageEntry {
   element: HTMLElement;
   item: TabItem;
+  restored: boolean;
 }
 
 export class EditorTabs {
@@ -138,7 +145,8 @@ export class EditorTabs {
 
     const home: PageEntry = {
       element: options.home,
-      item: options.homeTab
+      item: options.homeTab,
+      restored: true
     };
     this.#pages.set(HOME_TAB_ID, home);
     for (const page of options.pages ?? []) {
@@ -148,7 +156,8 @@ export class EditorTabs {
           label: page.label,
           icon: page.icon,
           closable: true
-        })
+        }),
+        restored: page.restored ?? true
       });
     }
     this.#strip.prepend(home.item);
@@ -199,6 +208,10 @@ export class EditorTabs {
     return [...this.#pages.keys()].filter(
       (id) => id !== HOME_TAB_ID && this.#findItem(id) !== null
     );
+  }
+
+  restorablePages(): string[] {
+    return this.openPages().filter((id) => this.#pages.get(id)?.restored === true);
   }
 
   list(): EditorTab[] {
@@ -253,8 +266,10 @@ export class EditorTabs {
   }
 
   openPage(
-    id: string
+    id: string,
+    options: EditorTabOpenOptions = {}
   ): boolean {
+    const { focus = true } = options;
     const page = this.#pages.get(id);
     if (page === undefined) {
       return false;
@@ -263,8 +278,12 @@ export class EditorTabs {
     if (page.item.parentNode !== this.#strip) {
       this.#strip.append(page.item);
     }
+    if (focus) {
+      return this.focus(id);
+    }
+    this.#onChange?.();
 
-    return this.focus(id);
+    return true;
   }
 
   focus(
@@ -373,6 +392,20 @@ export class EditorTabs {
     }
 
     item.modified = unsaved;
+
+    return true;
+  }
+
+  markPageFailed(
+    id: string,
+    failed: boolean
+  ): boolean {
+    const item = this.#pages.get(id)?.item;
+    if (item === undefined || id === HOME_TAB_ID) {
+      return false;
+    }
+
+    item.status = failed ? "failed" : "idle";
 
     return true;
   }

@@ -53,6 +53,13 @@ export const STUDIO_PREFERENCES = definePreferences({
       group: "Loading",
       description: "Downloads every editor while the studio is idle, so the first tab of each opens faster",
       default: true
+    },
+    clearDebugOnPlay: {
+      type: "boolean",
+      label: "Clear the debug log on Play",
+      group: "Play",
+      description: "Empties the Debug tab each time a game starts, instead of keeping earlier runs",
+      default: false
     }
   }
 });

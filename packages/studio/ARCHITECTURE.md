@@ -31,6 +31,7 @@ flowchart TB
 - The shell never loads kind handler or editor code, and shares no objects with the frames.
 - `@jolly-pixel/server` exports the API contract from its root. `shared/` holds the seed, the shell's preference scopes and the editor page rebuild event: the only studio code that runs in both the browser and Node.js. `node/` and `vite/` never import `src/`.
 - The Docs tab reads `virtual:jolly-pixel/docs` (`vite/docs/scriptDocs.ts`): the page titles at boot, each page's Markdown as its own chunk when opened. Add a package to its list to document it. Each `docs/` subfolder is a section, `guides` first, led by the page named after the folder.
+- The shell pages (Settings, Docs, Debug) are listed once in `src/shell/studioPages.ts`: `Studio` renders a lazily loaded slot for each, and `EditorTabs` opens them behind closable tabs.
 - Code: `src/shell/`, `shared/`.
 
 ## Opening an asset
@@ -94,6 +95,19 @@ flowchart TB
 - The owner answers the routes the server answers online, so the player has one code path. It reads them with `parseGameRequest` and maps their errors with `GAME_FAILURES`, both from `@jolly-pixel/server`. `OfflinePlayHost` runs from the `serve` hook of the offline back-end, only in the tab that holds its lock.
 - The worker is built on its own as one classic script: in the main build, the `ui` chunk group takes zod, and a worker sharing that graph would load lit.
 - Code: `src/play/offline/`, `vite/player/offlinePlay.ts`.
+
+## Play reports
+
+```mermaid
+flowchart LR
+    Game["play window<br/>console, logger, errors"] -->|"PlayReporter, every 100 ms"| Studio["StudioPlay"]
+    Studio --> Log["PlayLog"] --> Tab["Debug tab"]
+```
+
+- The play window maps stack frames to project scripts itself: only there do module URLs resolve, online and offline. It reads each script's inline source map, loading `@jridgewell/trace-mapping` on first use.
+- The engine logger writes to the console methods `captureConsole` hands back, so a logger entry is reported once.
+- A flood past 500 reports per batch is cut and reported as one warning.
+- Code: `src/play/report/`, `src/play/PlayLog.ts`, `src/shell/debug/`.
 
 ## Editor pages
 

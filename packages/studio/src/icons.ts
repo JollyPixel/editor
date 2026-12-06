@@ -411,3 +411,19 @@ registerIcon("archive", `
     fill="none"
   />
 `, { tone: "amber" });
+
+registerIcon("bug", `
+  <path
+    class="tone-wash"
+    d="M12 7a5 5 0 0 1 5 5v3a5 5 0 0 1-10 0v-3a5 5 0 0 1 5-5Z"
+  />
+  <path
+    class="tone-ink"
+    d="M12 7a5 5 0 0 1 5 5v3a5 5 0 0 1-10 0v-3a5 5 0 0 1 5-5ZM9 7.5a3 3 0 0 1 6 0M12 11v9M7 13H3M17 13h4M7.5 9.5L4.5 7M16.5 9.5l3-2.5M7.5 17.5L4.5 20M16.5 17.5l3 2.5"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
+`);

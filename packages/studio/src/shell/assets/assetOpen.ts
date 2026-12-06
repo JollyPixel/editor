@@ -1,16 +1,23 @@
 export interface AssetOpenDetail {
   assetId: string;
   tag?: string;
+  /**
+   * Handed to the asset's editor, which shows what it names.
+   */
+  reveal?: string;
 }
 
 export function assetOpenEvent(
   assetId: string,
-  tag?: string
+  options: Omit<AssetOpenDetail, "assetId"> = {}
 ): CustomEvent<AssetOpenDetail> {
   return new CustomEvent<AssetOpenDetail>("asset-open", {
     bubbles: true,
     composed: true,
-    detail: tag === undefined ? { assetId } : { assetId, tag }
+    detail: {
+      assetId,
+      ...options
+    }
   });
 }
 

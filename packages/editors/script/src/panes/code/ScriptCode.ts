@@ -50,7 +50,10 @@ import {
 import { LineRange } from "../../text/LineRange.ts";
 import { changedSpan } from "../../text/changedSpan.ts";
 import { ScriptCaret } from "../../text/ScriptCaret.ts";
-import { TextLines } from "../../text/TextLines.ts";
+import {
+  TextLines,
+  type LinePosition
+} from "../../text/TextLines.ts";
 import {
   CODE_TOKEN_COLORS,
   tokenSpan
@@ -273,6 +276,14 @@ export class ScriptCode extends LitElement {
 
   focusEditor(): void {
     this.#textarea?.focus();
+  }
+
+  revealPosition(
+    position: LinePosition
+  ): void {
+    this.#syncTextarea(ScriptCaret.collapsed(this.#lines.clampedOffset(position)));
+    this.focusEditor();
+    this.#revealCaret();
   }
 
   assist(

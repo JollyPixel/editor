@@ -20,6 +20,7 @@ import { ScriptCollaboration } from "./collaboration/ScriptCollaboration.ts";
 import { CodeAssist } from "./language/CodeAssist.ts";
 import { LanguageClient } from "./language/LanguageClient.ts";
 import { fileLanguage } from "./syntax/highlight.ts";
+import { revealedPosition } from "./text/revealKey.ts";
 
 // CONSTANTS
 const kScriptKind = textDocumentKind(SCRIPT_KIND);
@@ -112,6 +113,14 @@ export class ScriptEditor {
           language,
           access
         }));
+        const revealing = new AbortController();
+        teardown.defer(() => revealing.abort());
+        context.shell?.onReveal((key) => {
+          const position = revealedPosition(key);
+          if (position !== null) {
+            code.revealPosition(position);
+          }
+        }, revealing.signal);
         if (languageClient !== null) {
           const assist = new CodeAssist({
             questions: languageClient,
