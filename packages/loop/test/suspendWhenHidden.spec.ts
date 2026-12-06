@@ -16,44 +16,70 @@ import {
 // CONSTANTS
 const kTarget = Object.create(null) as Element;
 
-type VisibilityCallback = (
-  entries: Array<{ isIntersecting: boolean; }>
-) => void;
+interface IntersectionEntry {
+  isIntersecting: boolean;
+}
+
+interface ResizeEntry {
+  contentRect: {
+    width: number;
+    height: number;
+  };
+}
+
+interface ObserverSlot<TEntry> {
+  notify: (entries: TEntry[]) => void;
+  disconnected: boolean;
+}
+
+function observerSlot<TEntry>(): ObserverSlot<TEntry> {
+  return {
+    notify: () => undefined,
+    disconnected: false
+  };
+}
+
+function fakeObserver<TEntry>(
+  slot: ObserverSlot<TEntry>
+) {
+  return class {
+    readonly observe = () => undefined;
+
+    constructor(
+      callback: (entries: TEntry[]) => void
+    ) {
+      slot.notify = callback;
+    }
+
+    disconnect(): void {
+      slot.disconnected = true;
+    }
+  };
+}
 
 function stubVisibility(
   context: TestContext
 ) {
-  let notify: VisibilityCallback | null = null;
-  let disconnected = false;
+  const intersection = observerSlot<IntersectionEntry>();
+  const size = observerSlot<ResizeEntry>();
 
-  class FakeIntersectionObserver {
-    readonly observe = () => undefined;
-
-    constructor(
-      callback: VisibilityCallback
-    ) {
-      notify = callback;
-    }
-
-    disconnect(): void {
-      disconnected = true;
-    }
-  }
-
-  const original = globalThis.IntersectionObserver;
+  const original = {
+    IntersectionObserver: globalThis.IntersectionObserver,
+    ResizeObserver: globalThis.ResizeObserver
+  };
   Object.assign(globalThis, {
-    IntersectionObserver: FakeIntersectionObserver
+    IntersectionObserver: fakeObserver(intersection),
+    ResizeObserver: fakeObserver(size)
   });
   context.after(() => {
-    Object.assign(globalThis, {
-      IntersectionObserver: original
-    });
+    Object.assign(globalThis, original);
   });
 
   return {
-    show: (visible: boolean) => notify?.([{ isIntersecting: visible }]),
+    show: (visible: boolean) => intersection.notify([{ isIntersecting: visible }]),
+    resize: (width: number, height: number) => size.notify([{ contentRect: { width, height } }]),
     get disconnected() {
-      return disconnected;
+      return intersection.disconnected && size.disconnected;
     }
   };
 }
@@ -77,6 +103,20 @@ describe("Loop.suspendWhenHidden", () => {
 
     session.abort();
     assert.equal(visibility.disconnected, true);
+  });
+
+  test("stops the loop while the target has no size, as in a hidden frame", (context) => {
+    const loop = new GameLoop({ source: new ManualFrameSource() });
+    const visibility = stubVisibility(context);
+    loop.start({});
+
+    suspendWhenHidden(loop, kTarget, new AbortController().signal);
+    visibility.show(true);
+    visibility.resize(0, 0);
+    assert.equal(loop.running, false);
+
+    visibility.resize(640, 480);
+    assert.equal(loop.running, true);
   });
 
   test("never starts a loop that was stopped by its owner", (context) => {
