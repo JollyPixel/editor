@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/math",
   "description": "Vector, quaternion and matrix math on plain number tuples, and easing curves",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "sideEffects": false,
   "exports": {

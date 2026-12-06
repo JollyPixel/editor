@@ -1,5 +1,23 @@
 # @jolly-pixel/runtime
 
+## 8.0.0
+
+### Major Changes
+
+- [#1350](https://github.com/JollyPixel/editor/pull/1350) [`3d9e27f`](https://github.com/JollyPixel/editor/commit/3d9e27f43586c667f8429f9b135e4e80c12d2917) Thanks [@fraxken](https://github.com/fraxken)! - `load()` keeps the loading screen up until the first frame's shaders have compiled (3 s at most) and loads assets during `loadingDelay`. Custom `RuntimeBackend`s must add `pendingCompiles` and `compiled()`.
+
+- [#1382](https://github.com/JollyPixel/editor/pull/1382) [`45a0c1c`](https://github.com/JollyPixel/editor/commit/45a0c1c8dcbcfd87cf13f3ea4c079988396f28e6) Thanks [@fraxken](https://github.com/fraxken)! - Add a `frameRate` option (`FrameRate.adaptive()`, `display()` or `capped(fps)`) and `runtime.governor`, so a game can turn off halving. Replace `load({ maxFps })` with `frameRate: FrameRate.capped(maxFps)`, or `FrameRate.display()` for `Infinity`.
+
+### Minor Changes
+
+- [#1297](https://github.com/JollyPixel/editor/pull/1297) [`0164169`](https://github.com/JollyPixel/editor/commit/016416984dbc4246fa20cc6cdeb8f21bffbccad0) Thanks [@fraxken](https://github.com/fraxken)! - `load()` without `maxFps` no longer benchmarks the GPU or requests unpkg.com: it renders at the display rate and halves it while frames keep missing. Pass `maxFps` to keep a fixed cap.
+
+### Patch Changes
+
+- Updated dependencies [[`402009d`](https://github.com/JollyPixel/editor/commit/402009dec659fd48f592b211d947902761075b52), [`c8f48d9`](https://github.com/JollyPixel/editor/commit/c8f48d9dca675cd65c6b27d4e5d8603a70c60e77), [`101e915`](https://github.com/JollyPixel/editor/commit/101e915a7adbf128f48dcfaa9929a6780f4f9e45), [`0fcff1c`](https://github.com/JollyPixel/editor/commit/0fcff1cfa1e4b55bd854152c272bdbf492ebeb98), [`556a2d8`](https://github.com/JollyPixel/editor/commit/556a2d8d0e0bcfdb4516cfb57db5b49f46341a50), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6), [`962efa3`](https://github.com/JollyPixel/editor/commit/962efa3af28c9266817c202552d0fb86efaa9c58), [`ee8314e`](https://github.com/JollyPixel/editor/commit/ee8314eee39c30b91baf601a669774a35570c309), [`9c4a434`](https://github.com/JollyPixel/editor/commit/9c4a4346ad1ca0a1e899a45ec23d3ce84a8422cd), [`27e1985`](https://github.com/JollyPixel/editor/commit/27e19856458bcd56c03646f245c33dd83ee762be), [`9a1240d`](https://github.com/JollyPixel/editor/commit/9a1240d9bff05cd84e04149d1d24d886182603e5)]:
+  - @jolly-pixel/ui@5.1.0
+  - @jolly-pixel/loop@2.0.1
+
 ## 7.0.1
 
 ### Patch Changes
