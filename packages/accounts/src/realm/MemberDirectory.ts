@@ -16,18 +16,21 @@ import {
 import type { AccountEntity } from "../account/AccountEntity.ts";
 import type { Username } from "../account/Username.ts";
 import { AccountChangeRefusedError } from "../account/errors/AccountChangeRefusedError.ts";
-import { agentTokenSubject } from "../agent/AgentToken.ts";
 import type { AccountRoles } from "../auth/AccountRoles.ts";
+import {
+  accountSubjects,
+  roleSubjects
+} from "../auth/IssuedCredentials.ts";
+import { SecretToken } from "../auth/SecretToken.ts";
 import type { Invitation } from "../invitation/Invitation.ts";
+import { assertRedeemable } from "../invitation/Invitations.ts";
 import { InvitationNotFoundError } from "../invitation/errors/InvitationNotFoundError.ts";
-import { InvitationRefusedError } from "../invitation/errors/InvitationRefusedError.ts";
 import { AccessRequestsFullError } from "../registration/errors/AccessRequestsFullError.ts";
 import { AccountPendingError } from "../registration/errors/AccountPendingError.ts";
 import type { RegisterOptions } from "../registration/RegisterOptions.ts";
 import type { RegistrationResult } from "../registration/RegistrationResult.ts";
-import { SessionToken } from "../session/SessionToken.ts";
-import { shareLinkSubject } from "../share/ShareLinks.ts";
-import type { AccountsDatabase } from "../store/AccountsDatabase.ts";
+import type { RealmDatabase } from "../store/RealmDatabase.ts";
+import { Enrollment } from "./Enrollment.ts";
 import type { JoinMode } from "./JoinMode.ts";
 import { Membership } from "./Membership.ts";
 import { InvitationRequiredError } from "./errors/InvitationRequiredError.ts";
@@ -58,13 +61,15 @@ export type MemberRegistration =
     accountId: string;
   };
 
-export type MemberDirectoryEventMap = {
+export type RealmEventMap = {
   changed: () => void;
   revoked: (subject: string) => void;
   disconnected: (subject: string) => void;
   avatar: (subject: string, avatar: string | null) => void;
   activity: (activity: AccountActivity) => void;
 };
+
+export type RealmEvents = Emitter<RealmEventMap>;
 
 interface ExistingMember {
   account: AccountEntity;
@@ -76,12 +81,12 @@ interface InvitedMembership {
   invitation: Invitation;
 }
 
-export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
-  implements Iterable<Member>, Disposable {
+export class MemberDirectory implements Iterable<Member>, Disposable {
   readonly realmId: string;
+  readonly events: RealmEvents = new Emitter<RealmEventMap>();
 
   #accounts: AccountDirectory;
-  #database: AccountsDatabase;
+  #store: RealmDatabase;
   #roles: AccountRoles;
   #join: JoinMode;
   #maxRequests: number;
@@ -90,24 +95,21 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
   constructor(
     options: MemberDirectoryOptions
   ) {
-    super();
-
-    options.accounts.openRealm(options.realmId);
     this.realmId = options.realmId;
     this.#accounts = options.accounts;
-    this.#database = options.accounts.database;
+    this.#store = options.accounts.database.realm(options.realmId);
     this.#roles = options.roles;
     this.#join = options.join ?? "request";
     this.#maxRequests = options.maxRequests ?? kDefaultMaxRequests;
     this.#unsubscribe = [
-      this.#accounts.subscribe("changed", () => this.emit("changed")),
+      this.#accounts.subscribe("changed", () => this.events.emit("changed")),
       this.#accounts.subscribe(
         "revoked",
-        (subject) => this.emit("revoked", subject)
+        (subject) => this.events.emit("revoked", subject)
       ),
       this.#accounts.subscribe("profile", (account) => {
         if (this.member(account.id) !== null) {
-          this.reprofile(account.id, account.avatar ?? null);
+          this.events.emit("avatar", account.id, account.avatar ?? null);
         }
       })
     ];
@@ -132,24 +134,13 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
         );
       }
     }
-    const moved = this.#database.transaction(() => {
-      const memberships = this.#database.memberships
-        .inRealm(this.realmId)
-        .flatMap((membership) => {
-          const role = renamed.get(membership.role);
-
-          return role === undefined ? [] : [membership.withRole(role)];
-        });
-      for (const membership of memberships) {
-        this.#database.memberships.save(membership);
-      }
-
-      return memberships;
-    });
+    const moved = this.#store.transaction(
+      () => [...renamed].flatMap(([from, to]) => this.#store.members.renameRole(from, to))
+    );
     this.#roles = roles;
-    this.emit("changed");
-    for (const membership of moved) {
-      this.#revokeAccount(membership.accountId);
+    this.events.emit("changed");
+    for (const accountId of moved) {
+      this.#revokeRole(accountId);
     }
   }
 
@@ -176,42 +167,45 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
       }
     }
     const hash = await this.#accounts.hash(password);
-    const { account, membership, invitation } = this.#database.transaction(() => {
+    const { enrollment, invitation } = this.#store.transaction(() => {
       const inserted = this.#accounts.insert(username, hash);
       if (inserted.owner || token === undefined) {
         return {
-          account: inserted,
-          membership: inserted.owner ? null : this.#enroll(inserted.id),
+          enrollment: new Enrollment(
+            inserted,
+            inserted.owner ? null : this.#enroll(inserted.id)
+          ),
           invitation: null
         };
       }
+      const invited = this.#enrollInvited(inserted.id, null, token, []);
 
       return {
-        account: inserted,
-        ...this.#enrollInvited(inserted.id, null, token, [])
+        enrollment: new Enrollment(inserted, invited.membership),
+        invitation: invited.invitation
       };
     });
-    const pending = membership?.pending === true;
-    this.emit("changed");
-    this.record({
+    const { account } = enrollment;
+    this.events.emit("changed");
+    this.#record({
       type: "registered",
       actorId: account.id,
       accountId: account.id,
       username: account.username,
-      pending
+      pending: enrollment.pending
     });
     if (invitation !== null) {
       this.#recordInvited(invitation, account);
     }
 
-    return pending ?
+    return enrollment.pending ?
       {
         status: "pending",
         accountId: account.id
       } :
       {
         status: "active",
-        account: this.#toMember(account, membership)
+        account: this.#toMember(enrollment)
       };
   }
 
@@ -219,26 +213,14 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     token: string,
     verifiedEmails: readonly string[] = []
   ): Invitation {
-    const parsed = SessionToken.parse(token);
+    const parsed = SecretToken.parse(token);
     const invitation = parsed === null ?
       null :
-      this.#database.invitations.byToken(this.realmId, parsed, Date.now());
+      this.#store.invitations.byToken(parsed, Date.now());
     if (invitation === null || !this.isAdmin(invitation.createdBy)) {
       throw new InvitationNotFoundError();
     }
-    if (
-      invitation.email !== null &&
-      !verifiedEmails.some((email) => email.toLowerCase() === invitation.email)
-    ) {
-      throw new InvitationRefusedError(
-        "the invitation is for another email address"
-      );
-    }
-    if (!this.#roles.has(invitation.role)) {
-      throw new InvitationRefusedError(
-        `the invited role "${invitation.role}" is no longer a role of the project`
-      );
-    }
+    assertRedeemable(invitation, verifiedEmails, this.#roles);
 
     return invitation;
   }
@@ -248,35 +230,32 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     accountId: string,
     verifiedEmails: readonly string[] = []
   ): Member {
-    const { account, membership, invitation } = this.#database.transaction(() => {
-      const redeeming = this.#database.accounts.byId(accountId);
-      if (redeeming === null) {
-        throw new AccountChangeRefusedError(
-          `no account has the id "${accountId}"`
-        );
-      }
-      const existing = redeeming.owner ?
-        null :
-        this.#database.memberships.find(this.realmId, accountId);
-      if (redeeming.owner || existing?.pending === false) {
+    const { enrollment, invitation } = this.#store.transaction(() => {
+      const redeeming = this.#enrollment(accountId);
+      if (redeeming.admitted) {
         return {
-          account: redeeming,
-          membership: existing,
+          enrollment: redeeming,
           invitation: null
         };
       }
+      const invited = this.#enrollInvited(
+        accountId,
+        redeeming.membership,
+        token,
+        verifiedEmails
+      );
 
       return {
-        account: redeeming,
-        ...this.#enrollInvited(accountId, existing, token, verifiedEmails)
+        enrollment: new Enrollment(redeeming.account, invited.membership),
+        invitation: invited.invitation
       };
     });
     if (invitation !== null) {
-      this.emit("changed");
-      this.#recordInvited(invitation, account);
+      this.events.emit("changed");
+      this.#recordInvited(invitation, enrollment.account);
     }
 
-    return this.#toMember(account, membership);
+    return this.#toMember(enrollment);
   }
 
   async login(
@@ -291,16 +270,12 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
   admit(
     accountId: string
   ): Member {
-    const member = this.member(accountId);
-    if (member !== null) {
-      return member;
+    const enrollment = this.#store.members.byId(accountId);
+    if (enrollment?.admitted) {
+      return this.#toMember(enrollment);
     }
-    const membership = this.#database.memberships.find(
-      this.realmId,
-      accountId
-    );
 
-    throw membership?.pending === true ?
+    throw enrollment?.pending ?
       new AccountPendingError() :
       new MembershipRequiredError();
   }
@@ -308,65 +283,45 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
   join(
     accountId: string
   ): RegistrationResult {
-    const { account, membership, joined } = this.#database.transaction(() => {
-      const joining = this.#database.accounts.byId(accountId);
-      if (joining === null) {
-        throw new AccountChangeRefusedError(
-          `no account has the id "${accountId}"`
-        );
-      }
-      const existing = joining.owner ?
-        null :
-        this.#database.memberships.find(this.realmId, accountId);
-      if (joining.owner || existing !== null) {
+    const { enrollment, joined } = this.#store.transaction(() => {
+      const joining = this.#enrollment(accountId);
+      if (joining.account.owner || joining.membership !== null) {
         return {
-          account: joining,
-          membership: existing,
+          enrollment: joining,
           joined: false
         };
       }
 
       return {
-        account: joining,
-        membership: this.#enroll(accountId),
+        enrollment: new Enrollment(joining.account, this.#enroll(accountId)),
         joined: true
       };
     });
-    const pending = membership?.pending === true;
+    const { account } = enrollment;
     if (joined) {
       this.#changed({
         type: "joined",
         actorId: account.id,
         accountId: account.id,
         username: account.username,
-        pending
+        pending: enrollment.pending
       });
     }
 
-    return pending ?
+    return enrollment.pending ?
       { status: "pending" } :
       {
         status: "active",
-        account: this.#toMember(account, membership)
+        account: this.#toMember(enrollment)
       };
   }
 
   member(
     accountId: string
   ): Member | null {
-    const account = this.#database.accounts.byId(accountId);
-    if (account === null) {
-      return null;
-    }
-    const membership = this.#database.memberships.find(
-      this.realmId,
-      accountId
-    );
-    if (!account.owner && (membership === null || membership.pending)) {
-      return null;
-    }
+    const enrollment = this.#store.members.byId(accountId);
 
-    return this.#toMember(account, membership);
+    return enrollment?.admitted ? this.#toMember(enrollment) : null;
   }
 
   isAdmin(
@@ -378,10 +333,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
   holders(
     role: string
   ): string[] {
-    return this.#database.memberships
-      .inRealm(this.realmId)
-      .filter((membership) => membership.role === role)
-      .map((membership) => membership.accountId);
+    return this.#store.members.holders(role);
   }
 
   assignRole(
@@ -389,12 +341,12 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     username: Username,
     role: string
   ): Member {
-    const { account, membership, from } = this.#database.transaction(() => {
+    const { account, membership, from } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       this.#assertDeclared(role);
       const target = this.#existingMember(username);
       const changed = target.membership.withRole(role);
-      this.#database.memberships.save(changed);
+      this.#store.members.save(changed);
 
       return {
         account: target.account,
@@ -410,9 +362,9 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
       from,
       to: role
     });
-    this.#revokeAccount(account.id);
+    this.#revokeRole(account.id);
 
-    return this.#toMember(account, membership);
+    return this.#toMember(new Enrollment(account, membership));
   }
 
   approve(
@@ -420,12 +372,12 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     username: Username,
     role: string
   ): Member {
-    const { account, membership } = this.#database.transaction(() => {
+    const { account, membership } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       this.#assertDeclared(role);
       const request = this.#existingRequest(username);
       const approved = request.membership.approved(role);
-      this.#database.memberships.save(approved);
+      this.#store.members.save(approved);
 
       return {
         account: request.account,
@@ -440,17 +392,17 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
       role
     });
 
-    return this.#toMember(account, membership);
+    return this.#toMember(new Enrollment(account, membership));
   }
 
   deny(
     actorId: string,
     username: Username
   ): void {
-    const { account } = this.#database.transaction(() => {
+    const { account } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       const request = this.#existingRequest(username);
-      this.#database.memberships.delete(this.realmId, request.account.id);
+      this.#store.members.delete(request.account.id);
 
       return request;
     });
@@ -466,27 +418,17 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     actorId: string,
     username: Username
   ): Account {
-    const { account, subjects } = this.#database.transaction(() => {
+    const { account, subjects } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       const target = this.#existingMember(username).account;
-      this.#database.memberships.delete(this.realmId, target.id);
-      const links = this.#database.shareLinks.deleteCreatedBy(
-        this.realmId,
-        target.id
-      );
-      const tokens = this.#database.agentTokens.revokeOwnedBy(
-        this.realmId,
-        target.id,
-        Date.now()
-      );
+      const issued = this.#store.issuedBy(target.id);
+      this.#store.members.delete(target.id);
+      this.#store.shareLinks.deleteCreatedBy(target.id);
+      this.#store.agentTokens.revokeOwnedBy(target.id, Date.now());
 
       return {
         account: target,
-        subjects: [
-          target.id,
-          ...links.map((link) => shareLinkSubject(link.id)),
-          ...tokens.map((token) => agentTokenSubject(token.id))
-        ]
+        subjects: accountSubjects(target.id, issued)
       };
     });
     this.#changed({
@@ -496,7 +438,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
       username: account.username
     });
     for (const subject of subjects) {
-      this.revoke(subject);
+      this.events.emit("revoked", subject);
     }
 
     return this.#accounts.toAccount(account);
@@ -507,32 +449,28 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     username: Username,
     role: string
   ): Member {
-    const { account, membership } = this.#database.transaction(() => {
+    const { account, membership } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       this.#assertDeclared(role);
-      const target = this.#database.accounts.named(username);
+      const target = this.#store.members.named(username);
       if (target === null) {
         throw new AccountChangeRefusedError(
           `no account is named "${username.value}"`
         );
       }
-      target.assertNotOwner();
-      const existing = this.#database.memberships.find(
-        this.realmId,
-        target.id
-      );
-      if (existing !== null && !existing.pending) {
+      target.account.assertNotOwner();
+      if (target.membership !== null && !target.membership.pending) {
         throw new AccountChangeRefusedError(
           `"${username.value}" is already a member`
         );
       }
-      const invited = existing === null ?
-        Membership.active(this.realmId, target.id, role) :
-        existing.approved(role);
-      this.#database.memberships.save(invited);
+      const invited = target.membership === null ?
+        Membership.active(this.realmId, target.account.id, role) :
+        target.membership.approved(role);
+      this.#store.members.save(invited);
 
       return {
-        account: target,
+        account: target.account,
         membership: invited
       };
     });
@@ -544,7 +482,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
       role
     });
 
-    return this.#toMember(account, membership);
+    return this.#toMember(new Enrollment(account, membership));
   }
 
   deleteAccount(
@@ -552,7 +490,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     username: Username
   ): Account {
     const account = this.#accounts.deleteAccount(actorId, username);
-    this.record({
+    this.#record({
       type: "deleted",
       actorId,
       accountId: account.id,
@@ -566,11 +504,11 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     actorId: string,
     username: Username
   ): Account {
-    if (this.#database.accounts.byId(actorId)?.owner === true) {
+    if (this.#store.members.byId(actorId)?.account.owner === true) {
       this.#existingMember(username);
     }
     const owner = this.#accounts.transferOwnership(actorId, username);
-    this.record({
+    this.#record({
       type: "owner-transferred",
       actorId,
       accountId: owner.id,
@@ -580,56 +518,18 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     return this.#accounts.toAccount(owner);
   }
 
-  revoke(
-    subject: string
-  ): void {
-    this.emit("revoked", subject);
-  }
-
-  disconnect(
-    subject: string
-  ): void {
-    this.emit("disconnected", subject);
-  }
-
-  record(
-    activity: AccountActivity
-  ): void {
-    this.emit("activity", activity);
-  }
-
-  reprofile(
-    subject: string,
-    avatar: string | null
-  ): void {
-    this.emit("avatar", subject, avatar);
-  }
-
   * [Symbol.iterator](): IterableIterator<Member> {
-    const memberships = new Map(
-      this.#database.memberships
-        .inRealm(this.realmId)
-        .map((membership) => [membership.accountId, membership])
-    );
-    for (const account of this.#database.accounts) {
-      const membership = memberships.get(account.id) ?? null;
-      if (account.owner || membership?.pending === false) {
-        yield this.#toMember(account, membership);
-      }
+    for (const enrollment of this.#store.members.admitted()) {
+      yield this.#toMember(enrollment);
     }
   }
 
   * requests(): IterableIterator<AccessRequest> {
-    for (const membership of this.#database.memberships.inRealm(this.realmId)) {
-      const account = membership.pending ?
-        this.#database.accounts.byId(membership.accountId) :
-        null;
-      if (account !== null) {
-        yield {
-          id: account.id,
-          username: account.username
-        };
-      }
+    for (const { account } of this.#store.members.requests()) {
+      yield {
+        id: account.id,
+        username: account.username
+      };
     }
   }
 
@@ -637,7 +537,6 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     for (const unsubscribe of this.#unsubscribe) {
       unsubscribe();
     }
-    this.#accounts.closeRealm(this.realmId);
   }
 
   #enroll(
@@ -647,7 +546,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     const membership = this.#join === "open" ?
       Membership.active(this.realmId, accountId, this.#roles.defaultRole) :
       Membership.request(this.realmId, accountId, this.#roles.defaultRole);
-    this.#database.memberships.save(membership);
+    this.#store.members.save(membership);
 
     return membership;
   }
@@ -659,11 +558,11 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     verifiedEmails: readonly string[]
   ): InvitedMembership {
     const invitation = this.invitation(token, verifiedEmails);
-    this.#database.invitations.delete(invitation.id);
+    this.#store.invitations.delete(invitation.id);
     const membership = existing === null ?
       Membership.active(this.realmId, accountId, invitation.role) :
       existing.approved(invitation.role);
-    this.#database.memberships.save(membership);
+    this.#store.members.save(membership);
 
     return {
       membership,
@@ -675,7 +574,7 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     invitation: Invitation,
     account: AccountEntity
   ): void {
-    this.record({
+    this.#record({
       type: "invited",
       actorId: invitation.createdBy,
       accountId: account.id,
@@ -690,26 +589,31 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     }
     if (
       this.#join === "request" &&
-      this.#database.memberships.pendingSize(this.realmId) >= this.#maxRequests
+      this.#store.members.pendingSize() >= this.#maxRequests
     ) {
       throw new AccessRequestsFullError(this.#maxRequests);
     }
   }
 
-  #revokeAccount(
+  #revokeRole(
     accountId: string
   ): void {
-    this.revoke(accountId);
-    for (const token of this.#database.agentTokens.ownedBy(this.realmId, accountId)) {
-      this.revoke(agentTokenSubject(token.id));
+    for (const subject of roleSubjects(accountId, this.#store.issuedBy(accountId))) {
+      this.events.emit("revoked", subject);
     }
+  }
+
+  #record(
+    activity: AccountActivity
+  ): void {
+    this.events.emit("activity", activity);
   }
 
   #changed(
     activity: AccountActivity
   ): void {
-    this.emit("changed");
-    this.record(activity);
+    this.events.emit("changed");
+    this.#record(activity);
   }
 
   #assertAdmin(
@@ -728,49 +632,65 @@ export class MemberDirectory extends Emitter<MemberDirectoryEventMap>
     }
   }
 
+  #enrollment(
+    accountId: string
+  ): Enrollment {
+    const enrollment = this.#store.members.byId(accountId);
+    if (enrollment === null) {
+      throw new AccountChangeRefusedError(
+        `no account has the id "${accountId}"`
+      );
+    }
+
+    return enrollment;
+  }
+
   #existingMember(
     username: Username
   ): ExistingMember {
-    const account = this.#database.accounts.named(username);
-    account?.assertNotOwner();
-    const membership = account === null ?
-      null :
-      this.#database.memberships.find(this.realmId, account.id);
-    if (account === null || membership === null || membership.pending) {
+    const enrollment = this.#store.members.named(username);
+    enrollment?.account.assertNotOwner();
+    if (
+      enrollment === null ||
+      enrollment.membership === null ||
+      enrollment.membership.pending
+    ) {
       throw new AccountChangeRefusedError(
         `no member is named "${username.value}"`
       );
     }
 
     return {
-      account,
-      membership
+      account: enrollment.account,
+      membership: enrollment.membership
     };
   }
 
   #existingRequest(
     username: Username
   ): ExistingMember {
-    const account = this.#database.accounts.named(username);
-    const membership = account === null ?
-      null :
-      this.#database.memberships.find(this.realmId, account.id);
-    if (account === null || membership === null || !membership.pending) {
+    const enrollment = this.#store.members.named(username);
+    if (
+      enrollment === null ||
+      enrollment.membership === null ||
+      !enrollment.membership.pending
+    ) {
       throw new AccountChangeRefusedError(
         `no access request is named "${username.value}"`
       );
     }
 
     return {
-      account,
-      membership
+      account: enrollment.account,
+      membership: enrollment.membership
     };
   }
 
   #toMember(
-    account: AccountEntity,
-    membership: Membership | null
+    enrollment: Enrollment
   ): Member {
+    const { account, membership } = enrollment;
+
     return {
       ...this.#accounts.toAccount(account),
       role: account.owner || membership === null ?

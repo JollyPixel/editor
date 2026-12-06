@@ -19,7 +19,7 @@ import type {
 } from "./http/routes.schema.ts";
 import { MemberDirectory } from "./realm/MemberDirectory.ts";
 import { AccountsDatabase } from "./store/AccountsDatabase.ts";
-import type { PreferenceOverrides } from "./store/PreferenceRepository.ts";
+import type { PreferenceOverrides } from "./account/PreferenceRepository.ts";
 import { SessionCookie } from "./session/SessionCookie.ts";
 import { CookieSessions } from "./session/CookieSessions.ts";
 
@@ -98,7 +98,7 @@ export class Accounts implements Disposable {
   #database: AccountsDatabase;
   #directory: AccountDirectory;
   #sessions: CookieSessions;
-  #realms = new Set<AccountsRealm>();
+  #realms = new Map<string, AccountsRealm>();
 
   constructor(
     options: AccountsOptions
@@ -108,7 +108,8 @@ export class Accounts implements Disposable {
       database: options.database,
       throttle: options.throttle,
       maxConcurrentHashes: options.maxConcurrentHashes,
-      masterPassword: options.masterPassword
+      masterPassword: options.masterPassword,
+      openRealmIds: () => this.#realms.keys()
     });
     this.#sessions = new CookieSessions(
       options.database.sessions,
@@ -126,6 +127,9 @@ export class Accounts implements Disposable {
     id: string,
     options: AccountsRealmOptions
   ): AccountsRealm {
+    if (this.#realms.has(id)) {
+      throw new Error(`the realm "${id}" is already open`);
+    }
     const realm = new AccountsRealm({
       members: new MemberDirectory({
         ...options,
@@ -134,9 +138,9 @@ export class Accounts implements Disposable {
       }),
       sessions: this.#sessions,
       database: this.#database,
-      closed: () => this.#realms.delete(realm)
+      closed: () => this.#realms.delete(id)
     });
-    this.#realms.add(realm);
+    this.#realms.set(id, realm);
 
     return realm;
   }
@@ -217,9 +221,15 @@ export class Accounts implements Disposable {
   async provision(
     username: string
   ): Promise<Account> {
-    const account = await this.#directory.provision(Username.parse(username));
+    const account = this.#directory.provision(Username.parse(username));
 
     return this.#directory.toAccount(account);
+  }
+
+  hasPassword(
+    accountId: string
+  ): boolean {
+    return this.#database.accounts.hasPassword(accountId);
   }
 
   async login(
@@ -261,7 +271,7 @@ export class Accounts implements Disposable {
   avatar(
     accountId: string
   ): StoredAvatar | null {
-    return this.#directory.avatar(accountId);
+    return this.#database.avatars.find(accountId);
   }
 
   agentAvatar(
@@ -285,7 +295,7 @@ export class Accounts implements Disposable {
   }
 
   [Symbol.dispose](): void {
-    for (const realm of this.#realms) {
+    for (const realm of this.#realms.values()) {
       realm[Symbol.dispose]();
     }
     this.#database.close();

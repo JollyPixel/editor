@@ -15,12 +15,13 @@ import {
   databaseWith,
   insertAgentToken,
   insertShareLink,
+  findMembership,
   name,
   registration
 } from "../helpers/accounts.ts";
 import { agentTokenSubject } from "#src/agent/AgentToken.ts";
 import { Membership } from "#src/realm/Membership.ts";
-import { shareLinkSubject } from "#src/share/ShareLinks.ts";
+import { shareLinkSubject } from "#src/share/ShareLink.ts";
 import { AccountChangeRefusedError } from "#src/node.ts";
 
 describe("MemberDirectory.remove", () => {
@@ -34,7 +35,7 @@ describe("MemberDirectory.remove", () => {
 
     assert.equal(members.member(bob.id), null);
     assert.equal(database.accounts.size, 2);
-    assert.equal(database.memberships.find(OTHER_REALM, bob.id)?.role, "member");
+    assert.equal(findMembership(database, OTHER_REALM, bob.id)?.role, "member");
   });
 
   test("deletes the realm's share links and agent tokens of the removed member", () => {
@@ -48,10 +49,13 @@ describe("MemberDirectory.remove", () => {
 
     members.remove(alice.id, name("bob"));
 
-    assert.deepEqual(database.agentTokens.ownedBy(REALM, bob.id), []);
-    assert.deepEqual(database.agentTokens.ownedBy(OTHER_REALM, bob.id), [otherAgent]);
-    assert.deepEqual(database.shareLinks.live(REALM, Date.now()), []);
-    assert.deepEqual(database.shareLinks.live(OTHER_REALM, Date.now()), [otherLink]);
+    assert.deepEqual(database.realm(REALM).agentTokens.ownedBy(bob.id), []);
+    assert.deepEqual(
+      database.realm(OTHER_REALM).agentTokens.ownedBy(bob.id).map(({ id }) => id),
+      [otherAgent.id]
+    );
+    assert.deepEqual(database.realm(REALM).shareLinks.live(Date.now()), []);
+    assert.deepEqual(database.realm(OTHER_REALM).shareLinks.live(Date.now()), [otherLink]);
   });
 
   test("refuses an actor that is not an admin, and the owner", () => {
@@ -77,7 +81,7 @@ describe("MemberDirectory changes", () => {
     const [alice] = database.accounts;
     const members = createMembers(database, { join: "open" });
     let changes = 0;
-    members.on("changed", () => {
+    members.events.on("changed", () => {
       changes++;
     });
 
@@ -93,7 +97,7 @@ describe("MemberDirectory changes", () => {
     const [alice] = database.accounts;
     const members = createMembers(database);
     let changes = 0;
-    members.on("changed", () => {
+    members.events.on("changed", () => {
       changes++;
     });
 
@@ -112,7 +116,7 @@ describe("MemberDirectory changes", () => {
     const daveAgent = insertAgentToken(database, dave.id);
     const members = createMembers(database);
     const revoked: string[] = [];
-    const stop = members.subscribe("revoked", (subject) => revoked.push(subject));
+    const stop = members.events.subscribe("revoked", (subject) => revoked.push(subject));
 
     members.assignRole(alice.id, name("bob"), "member");
     members.remove(alice.id, name("bob"));
@@ -176,12 +180,12 @@ describe("MemberDirectory.deleteAccount", () => {
     const link = insertShareLink(database, REALM, bob.id);
     const members = createMembers(database);
     const revoked: string[] = [];
-    members.on("revoked", (subject) => revoked.push(subject));
+    members.events.on("revoked", (subject) => revoked.push(subject));
 
     members.deleteAccount(alice.id, name("bob"));
 
     assert.equal(database.accounts.size, 1);
-    assert.equal(database.memberships.find(OTHER_REALM, bob.id), null);
+    assert.equal(findMembership(database, OTHER_REALM, bob.id), null);
     assert.deepEqual(revoked.sort(), [
       agentTokenSubject(token.id),
       bob.id,

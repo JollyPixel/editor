@@ -11,6 +11,7 @@ import {
   databaseWith,
   name
 } from "../helpers/accounts.ts";
+import { AccountEntity } from "#src/account/AccountEntity.ts";
 
 // CONSTANTS
 const kAvatar = {
@@ -32,6 +33,20 @@ describe("AccountRepository reads", () => {
     assert.equal(database.accounts.byId("nobody"), null);
     assert.equal(database.accounts.named(name("carol")), null);
     assert.equal(database.accounts.credentials(name("carol")), null);
+  });
+
+  test("reads an account inserted without a password with no hash", () => {
+    using database = databaseWith("Alice");
+    const [alice] = database.accounts;
+    const bob = AccountEntity.register(name("Bob"));
+    database.accounts.insert(bob, name("Bob"), null);
+
+    assert.deepEqual(database.accounts.credentials(name("bob")), {
+      account: bob,
+      hash: null
+    });
+    assert.equal(database.accounts.hasPassword(bob.id), false);
+    assert.equal(database.accounts.hasPassword(alice.id), true);
   });
 
   test("lists accounts oldest first with the owner", () => {
@@ -58,11 +73,11 @@ describe("AccountRepository reads", () => {
 });
 
 describe("AccountRepository writes", () => {
-  test("moves the single ownership to the account saved as owner", () => {
+  test("moves the single ownership to the account assigned as owner", () => {
     using database = databaseWith("Alice", "Bob");
     const [, bob] = database.accounts;
 
-    database.accounts.save(bob.withOwnership(true));
+    database.accounts.assignOwner(bob.id);
 
     assert.deepEqual(
       [...database.accounts].map(({ owner }) => owner),

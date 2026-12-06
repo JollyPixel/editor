@@ -30,7 +30,8 @@ Opens an `AccountsDatabase` at `location` (in memory by default, see [`AccountsD
 
 - `database`: an open `AccountsDatabase`. Disposing the accounts closes it, after disposing every open realm.
 - `cookie`: a `SessionCookie`. Defaults to `new SessionCookie()`.
-- `throttle.attempts`: failed logins allowed per username and per client address within `throttle.windowMs`. Defaults to 10.
+- `throttle.attempts`: failed logins allowed per client address within `throttle.windowMs`. Defaults to 10.
+- `throttle.usernameAttempts`: failed logins allowed per username, from every address together, within `throttle.windowMs`. Defaults to 100.
 - `throttle.registrations`: registrations allowed per client address within `throttle.windowMs`. Defaults to 10.
 - `throttle.windowMs`: defaults to 15 minutes.
 - `maxConcurrentHashes`: `scrypt` hashes and checks running at once. Further ones wait their turn, which keeps libuv threads free for file I/O. Defaults to 2.
@@ -66,7 +67,11 @@ The `Account` with that username, case ignored, or `null`. Throws `InvalidUserna
 
 ### `provision(username)`
 
-Creates an account that no password opens, for a host that signs its users in by other means (an identity provider, for example) and then opens their sessions with [`openSession`](#opensessionaccountid-secure). The account belongs to no realm: [`AccountsRealm.join`](#joinaccountid) or [`AccountsRealm.invite`](#inviteactorid-username-role) brings it into a project. Resolves to the new `Account`, or throws `UsernameTakenError`, `InvalidUsernameError`, or `AccountChangeRefusedError` while the server has no owner, since the first account must claim the server with a password.
+Creates an account without a password, which [`login`](#loginbody-requester) always refuses, for a host that signs its users in by other means (an identity provider, for example) and then opens their sessions with [`openSession`](#opensessionaccountid-secure). The account belongs to no realm: [`AccountsRealm.join`](#joinaccountid) or [`AccountsRealm.invite`](#inviteactorid-username-role) brings it into a project. Resolves to the new `Account`, or throws `UsernameTakenError`, `InvalidUsernameError`, or `AccountChangeRefusedError` while the server has no owner, since the first account must claim the server with a password.
+
+### `hasPassword(accountId)`
+
+`true` for an account that signs in with a password, `false` for one [`provision`](#provisionusername) created, or for an unknown id. A host that opens sessions by other means checks it, so it never opens an account its owner protects with a password.
 
 ### `claim(body, requester)`
 
@@ -388,7 +393,7 @@ An uploaded avatar, encoded for storage. Only `@jolly-pixel/accounts/node` loads
 
 ### `AvatarImage.encode(input)`
 
-Decodes `input` with `sharp` and resolves to a 128px square (`AVATAR_SIZE_PX`) WebP: oriented from its EXIF tag, cropped to its center, with every metadata block dropped. An image smaller than 128px is scaled up with nearest-neighbour, so pixel art stays sharp. Only the first frame of an animation is kept. It throws `InvalidAvatarError` for bytes `sharp` cannot decode, or past 4096 by 4096 pixels.
+Decodes `input` with `sharp` and resolves to a 128px square (`AVATAR_SIZE_PX`) WebP: oriented from its EXIF tag, cropped to its center, with every metadata block dropped. An image smaller than 128px is scaled up with nearest-neighbour, so pixel art stays sharp. Only the first frame of an animation is kept. It accepts PNG, JPEG, WebP, GIF and AVIF only, and throws `InvalidAvatarError` for any other format, such as SVG or TIFF, before decoding its pixels, for bytes `sharp` cannot decode, or past 4096 by 4096 pixels.
 
 ### `hash`
 
@@ -445,7 +450,7 @@ Whether the request has an `Origin` that does not match its `Host`. A request wi
 
 ## HTTP routes
 
-The routes `AccountsClient` calls. The package does not serve them: the host mounts each entry of `ACCOUNTS_ROUTES` under `ACCOUNTS_URL_PATH`, checks JSON bodies against `credentialsBodySchema` or `registrationBodySchema`, and calls the `AccountsRealm` method of the same purpose for the project the request reaches, or the `Accounts` one for `logout` and the avatar routes. A `register` route outside any project calls [`Accounts.claim`](#claimbody-requester), and `login` and `me` there answer the `Account` without a role: [`AccountsRoutesClient`](./Client.md#accountsroutesclient) with `accountSchema` calls them. The studio serves them with Fastify.
+The routes `AccountsClient` calls. The package does not serve them: the host mounts each entry of `ACCOUNTS_ROUTES` under `ACCOUNTS_URL_PATH`, checks JSON bodies against `credentialsBodySchema` or `registrationBodySchema`, and calls the `AccountsRealm` method of the same purpose for the project the request reaches, or the `Accounts` one for `logout` and the avatar routes. `login` calls [`Accounts.login`](#loginbody-requester) and then [`AccountsRealm.admit`](#admitaccountid), so a pending account or one outside the project still gets its session cookie. A `register` route outside any project calls [`Accounts.claim`](#claimbody-requester), and `login` and `me` there answer the `Account` without a role: [`AccountsRoutesClient`](./Client.md#accountsroutesclient) with `accountSchema` calls them. The studio serves them with Fastify.
 
 Errors answer `{ code, message }`, where `code` is an `AccountsFailureCode`. Besides the codes of each route, a host answers 400 `invalid-request` for a body of the wrong shape or one with a `__proto__` or `constructor.prototype` key, 413 `payload-too-large` for a body over its limit, and 403 `cross-origin` for a request [`isCrossOrigin`](#iscrossoriginheaders) reports. `AVATAR_VERSION_PARAM` names the `?v=` parameter of avatar URLs.
 
@@ -455,11 +460,11 @@ Errors answer `{ code, message }`, where `code` is an `AccountsFailureCode`. Bes
 
 ### `POST login`
 
-`{ username, password }` sets a new session cookie and answers 200 with `{ account }`, or 401 `invalid-credentials`. With the right password, an account whose request waits answers 403 `account-pending` and an account outside the project 403 `membership-required`, both with the server-wide session cookie, so the account can [join](#post-join) without signing in again. An attempt counts against both the username and the client address before its password is checked, so parallel requests cannot exceed `throttle.attempts`. Past the limit, the route answers 429 `throttled` with `Retry-After`, and the refused attempt counts for nothing. A success clears the username's count and gives the address its attempt back.
+`{ username, password }` sets a new session cookie and answers 200 with `{ account }`, or 401 `invalid-credentials`. With the right password, an account whose request waits answers 403 `account-pending` and an account outside the project 403 `membership-required`, both with the server-wide session cookie, so the account can [join](#post-join) without signing in again. An attempt counts against the client address and the username before its password is checked, so parallel requests cannot exceed `throttle.attempts` per address or `throttle.usernameAttempts` per username. Past either limit, the route answers 429 `throttled` with `Retry-After`, and the refused attempt counts for nothing. A success clears the username's count and gives the address its attempt back. An account created by [`provision`](#provisionusername) has no password and always answers 401.
 
 An `invitation` token makes an account outside the project, or one whose request waits, an active member with the invitation's role, as [`redeem`](#redeemtoken-accountid-verifiedemails) does, instead of answering 403.
 
-Anyone can lock a username out for `throttle.windowMs` by failing its login `throttle.attempts` times.
+One address cannot lock a username out: it runs out of `throttle.attempts` long before the username reaches `throttle.usernameAttempts`. Failures from that many addresses together still lock the username out for `throttle.windowMs`.
 
 ### `POST join`
 

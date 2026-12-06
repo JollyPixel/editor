@@ -12,7 +12,7 @@ $ pnpm add @jolly-pixel/accounts
 
 ## 👀 Usage example
 
-On the server, one SQLite file holds the users and their sessions. Your HTTP server serves the [HTTP routes](./docs/Server.md#http-routes) by calling `Accounts`, which mints the HttpOnly session cookie, and the network server reads that cookie on every WebSocket upgrade.
+On the server, one SQLite file holds the accounts, their sessions and the members of every project. Each project opens a realm, which reads the HttpOnly session cookie on every WebSocket upgrade. Your HTTP server serves the [HTTP routes](./docs/Server.md#http-routes) by calling `Accounts` and the realm.
 
 ```ts
 import { Server } from "@jolly-pixel/network";
@@ -27,7 +27,9 @@ import {
 } from "@jolly-pixel/accounts/node";
 
 const accounts = await Accounts.open({
-  location: ".jollypixel/accounts.db",
+  location: ".jollypixel/accounts.db"
+});
+const realm = accounts.realm("my-project", {
   roles: new AccountRoles({
     roles: [
       "member",
@@ -49,12 +51,12 @@ const server = new Server({
       "*": "read"
     }
   },
-  defaultRole: accounts.roles.defaultRole,
-  auth: accounts
+  defaultRole: realm.roles.defaultRole,
+  auth: realm
 });
-server.register(accounts.extension);
+server.register(realm.extension);
 
-// With Fastify, one route of six
+// With Fastify, one route of eight
 app.post(`${ACCOUNTS_URL_PATH}${ACCOUNTS_ROUTES.login.path}`, async(request, reply) => {
   const { account, cookie } = await accounts.login(
     credentialsBodySchema.parse(request.body),
@@ -64,8 +66,11 @@ app.post(`${ACCOUNTS_URL_PATH}${ACCOUNTS_ROUTES.login.path}`, async(request, rep
       headers: request.headers
     }
   );
+  reply.header("set-cookie", cookie);
 
-  return reply.header("set-cookie", cookie).send({ account });
+  return {
+    account: realm.admit(account.id)
+  };
 });
 ```
 
@@ -96,9 +101,9 @@ const roster = AccountsRoster.join(client);
 
 ## 📚 API
 
-- [Accounts](./docs/Accounts.md): usernames, roles and the stored accounts.
-- [Server](./docs/Server.md): `Accounts`, `AccountsDatabase`, `AccountRoles`, `SessionCookie`, the HTTP routes and the `accounts` room.
-- [Client](./docs/Client.md): `AccountsClient`, `AccountsRoutesClient`, `prehashPassword` and `AccountsRoster`.
+- [Accounts](./docs/Accounts.md): usernames, accounts, members, join modes, share links, agent tokens, invitations and errors.
+- [Server](./docs/Server.md): `Accounts`, `AccountsRealm`, `ShareLinks`, `AgentTokens`, `Invitations`, `AccountsDatabase`, `AvatarImage`, `AccountRoles`, `SessionCookie`, the HTTP routes and the `accounts` room.
+- [Client](./docs/Client.md): `AccountsClient`, `AccountsRoutesClient`, `prehashPassword`, `credentialsBody` and `AccountsRoster`.
 
 > [!NOTE]
 > The package entrypoint is safe to import from browser code. Everything that

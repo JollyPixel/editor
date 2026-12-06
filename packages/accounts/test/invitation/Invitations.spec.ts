@@ -15,10 +15,11 @@ import { InvitationNotFoundError } from "#src/invitation/errors/InvitationNotFou
 import { InvitationRefusedError } from "#src/invitation/errors/InvitationRefusedError.ts";
 import type { MemberDirectory } from "#src/realm/MemberDirectory.ts";
 import { InvitationRequiredError } from "#src/realm/errors/InvitationRequiredError.ts";
-import { SessionToken } from "#src/session/SessionToken.ts";
+import { SecretToken } from "#src/auth/SecretToken.ts";
 import type { AccountsDatabase } from "#src/store/AccountsDatabase.ts";
 import {
   ADDRESS,
+  REALM,
   activeAccount,
   createMembers,
   databaseWith,
@@ -41,9 +42,9 @@ function harness(
 ): Harness {
   const database = databaseWith("Alice", "Bob");
   const members = createMembers(database, { join });
-  const invitations = new Invitations(database.invitations, members);
+  const invitations = new Invitations(database.realm(REALM).invitations, members);
   const activity: AccountActivity[] = [];
-  members.on("activity", (entry) => activity.push(entry));
+  members.events.on("activity", (entry) => activity.push(entry));
   const [owner, bob] = [...database.accounts].map((account) => account.id);
 
   return {
@@ -85,7 +86,7 @@ describe("Invitations", () => {
 
     assert.equal(invitation.email, "carol@example.org");
     assert.equal(invitation.expiresAt - invitation.createdAt, INVITATION_LIFETIME_MS);
-    assert.ok(SessionToken.parse(token) !== null);
+    assert.ok(SecretToken.parse(token) !== null);
     assert.deepEqual(h.invitations.pending(h.owner), [invitation]);
     assert.throws(() => h.invitations.create(h.bob, { role: "member" }), InvitationRefusedError);
     assert.throws(() => h.invitations.pending(h.bob), InvitationRefusedError);

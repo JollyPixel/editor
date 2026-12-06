@@ -2,32 +2,33 @@
 import type { PasswordHash } from "@jolly-pixel/network/node";
 
 // Import Internal Dependencies
+import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 import {
   AccountEntity,
   type AccountEntityFields
-} from "../account/AccountEntity.ts";
-import type { Username } from "../account/Username.ts";
-import type { SqliteDatabase } from "./SqliteDatabase.ts";
+} from "./AccountEntity.ts";
+import type { Username } from "./Username.ts";
 
 // CONSTANTS
-const kAccountColumns = [
+export const ACCOUNT_COLUMNS = [
   "users.id",
   "users.username",
   "avatars.hash AS avatarHash",
   "ownership.user_id IS NOT NULL AS owner"
 ].join(", ");
-const kAccountTables = [
+export const ACCOUNT_TABLES = [
   "users",
   "LEFT JOIN avatars ON avatars.user_id = users.id",
   "LEFT JOIN ownership ON ownership.user_id = users.id"
 ].join(" ");
+const kNoPassword = new Uint8Array(0);
 
 export interface AccountCredentials {
   account: AccountEntity;
-  hash: PasswordHash;
+  hash: PasswordHash | null;
 }
 
-interface AccountRow extends Omit<AccountEntityFields, "owner"> {
+export interface AccountRow extends Omit<AccountEntityFields, "owner"> {
   owner: number;
 }
 
@@ -38,6 +39,10 @@ interface CredentialsRow extends AccountRow {
 
 interface CountRow {
   count: number;
+}
+
+interface PasswordRow {
+  hasPassword: number;
 }
 
 export class AccountRepository implements Iterable<AccountEntity> {
@@ -59,20 +64,20 @@ export class AccountRepository implements Iterable<AccountEntity> {
     id: string
   ): AccountEntity | null {
     const row = this.#db.get<AccountRow>(
-      `SELECT ${kAccountColumns} FROM ${kAccountTables} WHERE users.id = ?`,
+      `SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_TABLES} WHERE users.id = ?`,
       id
     );
 
-    return row === undefined ? null : rehydrate(row);
+    return row === undefined ? null : toAccountEntity(row);
   }
 
   owner(): AccountEntity | null {
     const row = this.#db.get<AccountRow>(
-      `SELECT ${kAccountColumns} FROM ${kAccountTables}
+      `SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_TABLES}
        WHERE ownership.user_id IS NOT NULL`
     );
 
-    return row === undefined ? null : rehydrate(row);
+    return row === undefined ? null : toAccountEntity(row);
   }
 
   named(
@@ -85,8 +90,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
     username: Username
   ): AccountCredentials | null {
     const row = this.#db.get<CredentialsRow>(
-      `SELECT ${kAccountColumns}, users.digest, users.salt
-       FROM ${kAccountTables} WHERE users.username_key = ?`,
+      `SELECT ${ACCOUNT_COLUMNS}, users.digest, users.salt
+       FROM ${ACCOUNT_TABLES} WHERE users.username_key = ?`,
       username.key
     );
     if (row === undefined) {
@@ -94,18 +99,29 @@ export class AccountRepository implements Iterable<AccountEntity> {
     }
 
     return {
-      account: rehydrate(row),
-      hash: {
-        digest: Buffer.from(row.digest),
-        salt: Buffer.from(row.salt)
-      }
+      account: toAccountEntity(row),
+      hash: row.digest.byteLength === 0 ?
+        null :
+        {
+          digest: Buffer.from(row.digest),
+          salt: Buffer.from(row.salt)
+        }
     };
+  }
+
+  hasPassword(
+    id: string
+  ): boolean {
+    return this.#db.get<PasswordRow>(
+      "SELECT length(digest) > 0 AS hasPassword FROM users WHERE id = ?",
+      id
+    )?.hasPassword === 1;
   }
 
   insert(
     account: AccountEntity,
     username: Username,
-    hash: PasswordHash
+    hash: PasswordHash | null
   ): void {
     this.#db.run(
       `INSERT INTO users (id, username, username_key, digest, salt, created_at)
@@ -113,23 +129,23 @@ export class AccountRepository implements Iterable<AccountEntity> {
       account.id,
       account.username,
       username.key,
-      hash.digest,
-      hash.salt,
+      hash?.digest ?? kNoPassword,
+      hash?.salt ?? kNoPassword,
       Date.now()
     );
-    this.save(account);
+    if (account.owner) {
+      this.assignOwner(account.id);
+    }
   }
 
-  save(
-    account: AccountEntity
+  assignOwner(
+    id: string
   ): void {
-    if (account.owner) {
-      this.#db.run(
-        `INSERT INTO ownership (singleton, user_id) VALUES (1, ?)
-         ON CONFLICT (singleton) DO UPDATE SET user_id = excluded.user_id`,
-        account.id
-      );
-    }
+    this.#db.run(
+      `INSERT INTO ownership (singleton, user_id) VALUES (1, ?)
+       ON CONFLICT (singleton) DO UPDATE SET user_id = excluded.user_id`,
+      id
+    );
   }
 
   delete(
@@ -140,19 +156,21 @@ export class AccountRepository implements Iterable<AccountEntity> {
 
   * [Symbol.iterator](): IterableIterator<AccountEntity> {
     const rows = this.#db.all<AccountRow>(
-      `SELECT ${kAccountColumns} FROM ${kAccountTables} ORDER BY users.created_at, users.rowid`
+      `SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_TABLES} ORDER BY users.created_at, users.rowid`
     );
     for (const row of rows) {
-      yield rehydrate(row);
+      yield toAccountEntity(row);
     }
   }
 }
 
-function rehydrate(
+export function toAccountEntity(
   row: AccountRow
 ): AccountEntity {
   return new AccountEntity({
-    ...row,
+    id: row.id,
+    username: row.username,
+    avatarHash: row.avatarHash,
     owner: row.owner === 1
   });
 }

@@ -1,6 +1,3 @@
-// Import Internal Dependencies
-import { ADMIN_ROLE } from "../account/Account.ts";
-
 export type MembershipStatus = "active" | "pending";
 
 export interface MembershipFields {
@@ -53,10 +50,6 @@ export class Membership implements MembershipFields {
 
   get pending(): boolean {
     return this.status === "pending";
-  }
-
-  get isAdmin(): boolean {
-    return this.role === ADMIN_ROLE && !this.pending;
   }
 
   approved(

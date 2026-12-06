@@ -69,4 +69,27 @@ describe("AvatarImage.encode", () => {
       InvalidAvatarError
     );
   });
+
+  test("accepts an AVIF image", async() => {
+    const avif = await sharp(await solidPng(64, 64)).avif().toBuffer();
+
+    const avatar = await AvatarImage.encode(avif);
+
+    assert.equal((await sharp(avatar.bytes).metadata()).format, "webp");
+  });
+
+  test("refuses image formats outside PNG, JPEG, WebP, GIF and AVIF", async() => {
+    const svg = new TextEncoder().encode(
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\"/>"
+    );
+    const tiff = await sharp(await solidPng(64, 64)).tiff().toBuffer();
+
+    for (const image of [svg, tiff]) {
+      await assert.rejects(
+        AvatarImage.encode(image),
+        (error) => error instanceof InvalidAvatarError &&
+          error.message === "the avatar is not a PNG, JPEG, WebP, GIF or AVIF image"
+      );
+    }
+  });
 });

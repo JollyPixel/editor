@@ -3,6 +3,7 @@ import * as z from "zod";
 
 // CONSTANTS
 export const SHARE_LINK_VIA = "link";
+const kSubjectPrefix = "share:";
 
 export const shareLinkSchema = z.object({
   id: z.string(),
@@ -14,3 +15,17 @@ export const shareLinkSchema = z.object({
 });
 
 export type ShareLink = z.infer<typeof shareLinkSchema>;
+
+export function shareLinkSubject(
+  linkId: string
+): string {
+  return kSubjectPrefix + linkId;
+}
+
+export function shareLinkId(
+  subject: string
+): string | null {
+  return subject.startsWith(kSubjectPrefix) ?
+    subject.slice(kSubjectPrefix.length) :
+    null;
+}

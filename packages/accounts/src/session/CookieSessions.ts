@@ -3,9 +3,9 @@ import type { IncomingHttpHeaders } from "node:http";
 
 // Import Internal Dependencies
 import type { AccountDirectory } from "../AccountDirectory.ts";
-import type { SessionRepository } from "../store/SessionRepository.ts";
+import type { SessionRepository } from "./SessionRepository.ts";
 import type { SessionCookie } from "./SessionCookie.ts";
-import { SessionToken } from "./SessionToken.ts";
+import { SecretToken } from "../auth/SecretToken.ts";
 
 export class CookieSessions {
   readonly cookie: SessionCookie;
@@ -27,7 +27,7 @@ export class CookieSessions {
     accountId: string,
     secure: boolean
   ): string {
-    const token = SessionToken.mint();
+    const token = SecretToken.mint();
     this.#sessions.open(
       token,
       accountId,

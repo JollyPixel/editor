@@ -9,7 +9,7 @@ import {
 
 // Import Internal Dependencies
 import { isCrossOrigin } from "./origin.ts";
-import { SessionToken } from "./SessionToken.ts";
+import { SecretToken } from "../auth/SecretToken.ts";
 
 // CONSTANTS
 export const DEFAULT_SESSION_COOKIE = "jolly_session";
@@ -40,7 +40,7 @@ export class SessionCookie {
 
   read(
     headers: IncomingHttpHeaders
-  ): SessionToken | null {
+  ): SecretToken | null {
     const header = headers.cookie;
     if (
       header === undefined ||
@@ -53,11 +53,11 @@ export class SessionCookie {
 
     return value === undefined
       ? null
-      : SessionToken.parse(value);
+      : SecretToken.parse(value);
   }
 
   issue(
-    token: SessionToken,
+    token: SecretToken,
     secure: boolean
   ): string {
     return stringifySetCookie({

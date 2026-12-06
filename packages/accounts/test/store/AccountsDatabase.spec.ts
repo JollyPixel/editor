@@ -15,7 +15,7 @@ import {
   name
 } from "../helpers/accounts.ts";
 import { AccountEntity } from "#src/account/AccountEntity.ts";
-import { SessionToken } from "#src/session/SessionToken.ts";
+import { SecretToken } from "#src/auth/SecretToken.ts";
 import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
 import { AccountsDatabase } from "#src/node.ts";
 
@@ -24,7 +24,7 @@ describe("AccountsDatabase.open", () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "accounts-"));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
     const location = path.join(directory, "state", "accounts.db");
-    const token = SessionToken.mint();
+    const token = SecretToken.mint();
 
     const written = await AccountsDatabase.open(location);
     const alice = insertAccount(written, AccountEntity.claim(name("Alice")));

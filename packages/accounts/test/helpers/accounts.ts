@@ -23,7 +23,7 @@ import {
 import { Membership } from "#src/realm/Membership.ts";
 import type { RegistrationResult } from "#src/registration/RegistrationResult.ts";
 import { PasswordDigest } from "#src/session/PasswordDigest.ts";
-import { SessionToken } from "#src/session/SessionToken.ts";
+import { SecretToken } from "#src/auth/SecretToken.ts";
 import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
 import {
   Accounts,
@@ -111,9 +111,17 @@ export function addMembership(
   database: AccountsDatabase,
   membership: Membership
 ): Membership {
-  database.memberships.save(membership);
+  database.realm(membership.realmId).members.save(membership);
 
   return membership;
+}
+
+export function findMembership(
+  database: AccountsDatabase,
+  realmId: string,
+  accountId: string
+): Membership | null {
+  return database.realm(realmId).members.byId(accountId)?.membership ?? null;
 }
 
 export function databaseWith(
@@ -227,7 +235,7 @@ export function insertAgentToken(
     name: "Golem",
     createdAt: 0
   };
-  database.agentTokens.insert(realmId, token, SessionToken.mint());
+  database.realm(realmId).agentTokens.insert(token, SecretToken.mint());
 
   return token;
 }
@@ -239,13 +247,13 @@ export function insertShareLink(
 ): ShareLink {
   const link: ShareLink = {
     id: `link-of-${createdBy}-in-${realmId}`,
-    token: SessionToken.mint().value,
+    token: SecretToken.mint().value,
     assetId: "asset-a",
     createdBy,
     createdAt: 0,
     expiresAt: null
   };
-  database.shareLinks.insert(realmId, link);
+  database.realm(realmId).shareLinks.insert(link);
 
   return link;
 }
@@ -254,7 +262,7 @@ export function openSession(
   database: AccountsDatabase,
   accountId: string
 ): string {
-  const token = SessionToken.mint();
+  const token = SecretToken.mint();
   database.sessions.open(token, accountId, Date.now() + DEFAULT_SESSION_TTL_MS);
 
   return token.value;

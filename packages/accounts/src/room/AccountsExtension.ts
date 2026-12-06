@@ -44,7 +44,7 @@ export class AccountsExtension extends Extension<AccountsCommand> {
   ) {
     super();
     this.#directory = directory;
-    this.#directory.on("changed", this.#broadcastRoster);
+    this.#directory.events.on("changed", this.#broadcastRoster);
   }
 
   override onClientConnect(
@@ -82,7 +82,7 @@ export class AccountsExtension extends Extension<AccountsCommand> {
   }
 
   override dispose(): void {
-    this.#directory.off("changed", this.#broadcastRoster);
+    this.#directory.events.off("changed", this.#broadcastRoster);
     this.#members.clear();
     this.#room = null;
   }

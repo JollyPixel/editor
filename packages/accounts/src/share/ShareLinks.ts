@@ -2,15 +2,18 @@
 import { randomUUID } from "node:crypto";
 
 // Import Internal Dependencies
+import { SecretToken } from "../auth/SecretToken.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
-import { SessionToken } from "../session/SessionToken.ts";
-import type { ShareLinkRepository } from "../store/ShareLinkRepository.ts";
-import type { ShareLink } from "./ShareLink.ts";
+import {
+  shareLinkId,
+  shareLinkSubject,
+  type ShareLink
+} from "./ShareLink.ts";
+import type { ShareLinkRepository } from "./ShareLinkRepository.ts";
 import { ShareLinkNotFoundError } from "./errors/ShareLinkNotFoundError.ts";
 import { ShareLinkRefusedError } from "./errors/ShareLinkRefusedError.ts";
 
 // CONSTANTS
-const kSubjectPrefix = "share:";
 const kMaxTimerDelayMs = 2 ** 31 - 1;
 
 export interface ShareLinkCreation {
@@ -20,12 +23,6 @@ export interface ShareLinkCreation {
    * Epoch milliseconds, or `null` for a link that never expires.
    */
   expiresAt: number | null;
-}
-
-export function shareLinkSubject(
-  linkId: string
-): string {
-  return kSubjectPrefix + linkId;
 }
 
 export class ShareLinks implements Disposable {
@@ -55,15 +52,15 @@ export class ShareLinks implements Disposable {
 
     const link: ShareLink = {
       id: randomUUID(),
-      token: SessionToken.mint().value,
+      token: SecretToken.mint().value,
       assetId: creation.assetId,
       createdBy: creation.createdBy,
       createdAt: now,
       expiresAt: creation.expiresAt
     };
-    this.#repository.insert(this.#members.realmId, link);
+    this.#repository.insert(link);
     this.#scheduleExpiry();
-    this.#members.record({
+    this.#members.events.emit("activity", {
       type: "share-link-created",
       actorId: link.createdBy,
       linkId: link.id,
@@ -76,29 +73,23 @@ export class ShareLinks implements Disposable {
   find(
     token: string
   ): ShareLink | null {
-    return SessionToken.parse(token) === null ?
+    return SecretToken.parse(token) === null ?
       null :
-      this.#repository.byToken(this.#members.realmId, token, Date.now());
+      this.#repository.byToken(token, Date.now());
   }
 
   bySubject(
     subject: string
   ): ShareLink | null {
-    if (!subject.startsWith(kSubjectPrefix)) {
-      return null;
-    }
+    const linkId = shareLinkId(subject);
 
-    return this.#repository.byId(
-      this.#members.realmId,
-      subject.slice(kSubjectPrefix.length),
-      Date.now()
-    );
+    return linkId === null ? null : this.#repository.byId(linkId, Date.now());
   }
 
   visibleTo(
     actorId: string
   ): ShareLink[] {
-    const links = this.#repository.live(this.#members.realmId, Date.now());
+    const links = this.#repository.live(Date.now());
 
     return this.#members.isAdmin(actorId) ?
       links :
@@ -109,11 +100,7 @@ export class ShareLinks implements Disposable {
     actorId: string,
     linkId: string
   ): ShareLink {
-    const link = this.#repository.byId(
-      this.#members.realmId,
-      linkId,
-      Date.now()
-    );
+    const link = this.#repository.byId(linkId, Date.now());
     if (link === null) {
       throw new ShareLinkNotFoundError();
     }
@@ -124,8 +111,8 @@ export class ShareLinks implements Disposable {
     }
 
     this.#repository.delete(linkId);
-    this.#members.revoke(shareLinkSubject(linkId));
-    this.#members.record({
+    this.#members.events.emit("revoked", shareLinkSubject(linkId));
+    this.#members.events.emit("activity", {
       type: "share-link-revoked",
       actorId,
       linkId,
@@ -144,7 +131,7 @@ export class ShareLinks implements Disposable {
 
   #scheduleExpiry(): void {
     this[Symbol.dispose]();
-    const next = this.#repository.nextExpiry(this.#members.realmId);
+    const next = this.#repository.nextExpiry();
     if (next === null) {
       return;
     }
@@ -158,12 +145,8 @@ export class ShareLinks implements Disposable {
   }
 
   #expire(): void {
-    const expired = this.#repository.deleteExpired(
-      this.#members.realmId,
-      Date.now()
-    );
-    for (const link of expired) {
-      this.#members.revoke(shareLinkSubject(link.id));
+    for (const link of this.#repository.deleteExpired(Date.now())) {
+      this.#members.events.emit("revoked", shareLinkSubject(link.id));
     }
     this.#scheduleExpiry();
   }

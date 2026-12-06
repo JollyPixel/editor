@@ -28,7 +28,7 @@ describe("MemberDirectory activity", () => {
   test("reports each account change with the account that made it", async() => {
     const members = createMembers();
     const activities: AccountActivity[] = [];
-    members.subscribe("activity", (activity) => activities.push(activity));
+    members.events.subscribe("activity", (activity) => activities.push(activity));
 
     await members.register(registration("Alice"), ADDRESS);
     await members.register(registration("Bob"), ADDRESS);
@@ -141,7 +141,7 @@ describe("MemberDirectory.replaceRoles", () => {
     const [alice, bob] = database.accounts;
     const members = createMembers(database);
     let changes = 0;
-    members.subscribe("changed", () => changes++);
+    members.events.subscribe("changed", () => changes++);
 
     members.replaceRoles(new AccountRoles({
       roles: ["editor", "viewer"],
@@ -162,8 +162,8 @@ describe("MemberDirectory.replaceRoles", () => {
     const members = createMembers(database);
     const revoked: string[] = [];
     let changes = 0;
-    members.subscribe("revoked", (subject) => revoked.push(subject));
-    members.subscribe("changed", () => changes++);
+    members.events.subscribe("revoked", (subject) => revoked.push(subject));
+    members.events.subscribe("changed", () => changes++);
 
     members.replaceRoles(
       new AccountRoles({

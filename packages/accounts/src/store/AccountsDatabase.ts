@@ -1,16 +1,16 @@
 // Import Internal Dependencies
-import { AccountRepository } from "./AccountRepository.ts";
-import { AgentTokenRepository } from "./AgentTokenRepository.ts";
-import { AvatarRepository } from "./AvatarRepository.ts";
-import { InvitationRepository } from "./InvitationRepository.ts";
-import { MembershipRepository } from "./MembershipRepository.ts";
-import { PreferenceRepository } from "./PreferenceRepository.ts";
+import { AccountRepository } from "../account/AccountRepository.ts";
+import { PreferenceRepository } from "../account/PreferenceRepository.ts";
+import type { IssuedCredentials } from "../auth/IssuedCredentials.ts";
+import { AvatarRepository } from "../avatar/AvatarRepository.ts";
+import { MembershipRepository } from "../realm/MembershipRepository.ts";
+import { SessionRepository } from "../session/SessionRepository.ts";
+import { selectIssuedCredentials } from "./issuedCredentials.ts";
+import { RealmDatabase } from "./RealmDatabase.ts";
 import {
   SCHEMA_VERSION,
   SQL_SCHEMA
 } from "./schema.ts";
-import { SessionRepository } from "./SessionRepository.ts";
-import { ShareLinkRepository } from "./ShareLinkRepository.ts";
 import {
   IN_MEMORY_LOCATION,
   SqliteDatabase
@@ -37,9 +37,6 @@ export class AccountsDatabase implements Disposable {
   readonly sessions: SessionRepository;
   readonly avatars: AvatarRepository;
   readonly agentAvatars: AvatarRepository;
-  readonly shareLinks: ShareLinkRepository;
-  readonly agentTokens: AgentTokenRepository;
-  readonly invitations: InvitationRepository;
   readonly preferences: PreferenceRepository;
 
   #db: SqliteDatabase;
@@ -55,10 +52,19 @@ export class AccountsDatabase implements Disposable {
     this.sessions = new SessionRepository(db);
     this.avatars = new AvatarRepository(db, "account");
     this.agentAvatars = new AvatarRepository(db, "agent");
-    this.shareLinks = new ShareLinkRepository(db);
-    this.agentTokens = new AgentTokenRepository(db);
-    this.invitations = new InvitationRepository(db);
     this.preferences = new PreferenceRepository(db);
+  }
+
+  realm(
+    realmId: string
+  ): RealmDatabase {
+    return new RealmDatabase(this.#db, realmId);
+  }
+
+  issuedBy(
+    accountId: string
+  ): IssuedCredentials {
+    return selectIssuedCredentials(this.#db, accountId, null);
   }
 
   transaction<TResult>(

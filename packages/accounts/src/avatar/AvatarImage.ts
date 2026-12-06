@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 
 // Import Third-party Dependencies
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 
 // Import Internal Dependencies
 import { InvalidAvatarError } from "./errors/InvalidAvatarError.ts";
@@ -12,6 +12,7 @@ export const AVATAR_SIZE_PX = 128;
 const kMaxInputPixels = 4_096 * 4_096;
 const kWebpQuality = 85;
 const kHashLength = 16;
+const kAcceptedFormats = new Set(["jpeg", "png", "webp", "gif"]);
 
 export interface StoredAvatar {
   hash: string;
@@ -27,8 +28,13 @@ export class AvatarImage implements StoredAvatar {
         failOn: "error",
         limitInputPixels: kMaxInputPixels
       }).autoOrient();
-      const { width, height } = await image.metadata();
-      const upscaled = Math.min(width, height) < AVATAR_SIZE_PX;
+      const metadata = await image.metadata();
+      if (!isAccepted(metadata)) {
+        throw new InvalidAvatarError(
+          "the avatar is not a PNG, JPEG, WebP, GIF or AVIF image"
+        );
+      }
+      const upscaled = Math.min(metadata.width, metadata.height) < AVATAR_SIZE_PX;
 
       return new AvatarImage(
         await image
@@ -41,6 +47,9 @@ export class AvatarImage implements StoredAvatar {
       );
     }
     catch (cause) {
+      if (cause instanceof InvalidAvatarError) {
+        throw cause;
+      }
       throw new InvalidAvatarError(
         "the avatar is not a readable image",
         { cause }
@@ -60,4 +69,11 @@ export class AvatarImage implements StoredAvatar {
       .digest("hex")
       .slice(0, kHashLength);
   }
+}
+
+function isAccepted(
+  metadata: Metadata
+): boolean {
+  return kAcceptedFormats.has(metadata.format) ||
+    (metadata.format === "heif" && metadata.compression === "av1");
 }

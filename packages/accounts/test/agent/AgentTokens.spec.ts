@@ -22,7 +22,7 @@ import { InvalidAvatarError } from "#src/avatar/errors/InvalidAvatarError.ts";
 import { Membership } from "#src/realm/Membership.ts";
 import { AgentTokenNotFoundError } from "#src/agent/errors/AgentTokenNotFoundError.ts";
 import { AgentTokenRefusedError } from "#src/agent/errors/AgentTokenRefusedError.ts";
-import { SessionToken } from "#src/session/SessionToken.ts";
+import { SecretToken } from "#src/auth/SecretToken.ts";
 import { AccountsDatabase } from "#src/store/AccountsDatabase.ts";
 import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
 
@@ -48,11 +48,11 @@ function harness(): Harness {
   addMembership(database, Membership.active(REALM, bob.id, "member"));
   const members = createMembers(database);
   const revoked: string[] = [];
-  members.on("revoked", (subject) => revoked.push(subject));
+  members.events.on("revoked", (subject) => revoked.push(subject));
   const disconnected: string[] = [];
-  members.on("disconnected", (subject) => disconnected.push(subject));
+  members.events.on("disconnected", (subject) => disconnected.push(subject));
   const reprofiled: [string, string | null][] = [];
-  members.on(
+  members.events.on(
     "avatar",
     (subject, avatar) => reprofiled.push([subject, avatar])
   );
@@ -61,7 +61,7 @@ function harness(): Harness {
     sqlite,
     database,
     tokens: new AgentTokens(
-      database.agentTokens,
+      database.realm(REALM).agentTokens,
       database.agentAvatars,
       members
     ),
@@ -86,7 +86,7 @@ describe("AgentTokens", () => {
 
     assert.equal(token.name, "Golem");
     assert.deepEqual(h.tokens.find(value), token);
-    assert.equal(h.tokens.find(SessionToken.mint().value), null);
+    assert.equal(h.tokens.find(SecretToken.mint().value), null);
     assert.equal(h.tokens.find("not a token"), null);
 
     h.tokens.revoke(h.alice, token.id);
