@@ -172,6 +172,12 @@ Each public package has its own `prepublishOnly` script that builds the TypeScri
 $ pnpm publish --filter <workspace>
 ```
 
+## 🤖 AI Usage
+
+We use LLMs and coding agents to help write code and contributors are welcome to use them too. Maintainers reads and reviews every change before it is merged, and stays responsible for it. We care about the design, the code quality and how the editor feels to use. When you open a pull request, make sure you understand and can explain the goal and intent, whoever or whatever wrote it.
+
+[AGENTS.md](./AGENTS.md) holds the instructions we give agents working in this repository.
+
 ## Contributors ✨
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
