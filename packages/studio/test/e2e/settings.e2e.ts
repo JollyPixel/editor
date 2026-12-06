@@ -23,6 +23,21 @@ test("keeps the theme on the account, not in the browser", async({ studio, accou
   await expect(studio.theme).toHaveAttribute("theme", "dark");
 });
 
+test("Show help folds every caption into its information icon", async({ studio, account }) => {
+  await studio.goto();
+  await studio.account.openSettings(account);
+  await studio.settings.section("Appearance").click();
+  const field = studio.settings.field("fieldHelp");
+
+  await expect(field.locator(".label-caption")).toBeVisible();
+  await expect(field.locator(".hint")).toBeHidden();
+
+  await studio.settings.help.click();
+
+  await expect(field.locator(".label-caption")).toBeHidden();
+  await expect(field.locator(".hint")).toBeVisible();
+});
+
 test("reopens Settings on its last section after a reload", async({ studio, account, page }) => {
   await studio.goto();
   await studio.account.openSettings(account);

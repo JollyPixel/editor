@@ -61,6 +61,20 @@ export const toggleStyles = css`
     cursor: default;
   }
 
+  .lead {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: var(--jolly-space-1, 4px);
+    min-width: 0;
+  }
+
+  .lead > jolly-icon {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+  }
+
   .text {
     flex: 1 1 auto;
     min-width: 0;

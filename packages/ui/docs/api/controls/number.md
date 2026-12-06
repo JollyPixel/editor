@@ -16,8 +16,15 @@ interface NumberField {
   max: number; // default Infinity
   value: number | typeof Mixed; // default 0
   noSteppers: boolean; // default false, attribute no-steppers
+  unit: string; // default "", attribute unit
 }
 ```
+
+## Unit
+
+`unit` shows a muted suffix, such as `ms` or `days`, at the end of the box.
+It is not part of the typed text or the value, and the control reads it as
+part of its accessible description.
 
 ## Typed input
 

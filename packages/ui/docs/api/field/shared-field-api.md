@@ -21,7 +21,7 @@ interface JollyField<T> {
   align: "start" | "end"; // default "start"
   labelPosition: "inline" | "top" | "auto"; // attribute label-position
   stackBelow: number; // attribute stack-below, default 200
-  descriptionDisplay: "block" | "tooltip"; // attribute description-display
+  descriptionDisplay: "block" | "tooltip" | "caption"; // attribute description-display
 }
 ```
 
@@ -72,7 +72,29 @@ commits a concrete value.
 - `"tooltip"` keeps the row one line tall: an information button shows the
   description on hover, focus or tap. Escape hides it. It does not close other
   popovers or claim the keyboard.
+- `"caption"` shows the description under the label, inside the label column,
+  without an icon. The value aligns with the label line. A field without a
+  label falls back to `"block"`.
+- `foldedFieldCaptions` folds every caption below an element into the
+  information button, and hides `jolly-separator` descriptions. Put it in the
+  rule of that element; remove the rule to unfold. The folded button follows
+  the label, so labels keep a common start edge.
+
+  ```ts
+  import { foldedFieldCaptions } from "@jolly-pixel/ui";
+
+  const styles = css`
+    .body.folded {
+      ${foldedFieldCaptions}
+    }
+  `;
+  ```
+- The control reads the description as its accessible description, after
+  the name of a peer holding the field.
 - An error always shows below the row.
+- `--jolly-field-label-color` sets the label color of fields and property
+  rows, default `--jolly-text-muted`. Set it to `--jolly-text` so labels stand
+  out from their captions.
 
 ## Insets
 
@@ -86,6 +108,9 @@ commits a concrete value.
   so they stay aligned with the labels.
 - Set the start inset to `0px` inside a padded container, such as a dialog
   body.
+- `fieldTextIndent` sets `margin-inline-start` to the distance from a field's
+  start edge to its label text, from the gutter width and start inset where it
+  is used. Put it in a rule to line other text up with the labels.
 
 ## Lead space
 

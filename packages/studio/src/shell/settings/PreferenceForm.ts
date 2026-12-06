@@ -111,7 +111,7 @@ export class PreferenceForm extends LitElement {
             data-preference=${key}
             label=${field.label}
             description=${field.description ?? ""}
-            description-display="tooltip"
+            description-display="caption"
             .value=${value}
             .default=${field.default}
             @jolly-change=${onChange}
@@ -123,7 +123,7 @@ export class PreferenceForm extends LitElement {
             data-preference=${key}
             label=${field.label}
             description=${field.description ?? ""}
-            description-display="tooltip"
+            description-display="caption"
             .options=${field.options}
             .value=${value}
             .default=${field.default}
@@ -136,7 +136,7 @@ export class PreferenceForm extends LitElement {
             data-preference=${key}
             label=${field.label}
             description=${field.description ?? ""}
-            description-display="tooltip"
+            description-display="caption"
             .min=${field.min}
             .max=${field.max}
             .step=${field.step ?? 1}
@@ -151,7 +151,7 @@ export class PreferenceForm extends LitElement {
             data-preference=${key}
             label=${field.label}
             description=${field.description ?? ""}
-            description-display="tooltip"
+            description-display="caption"
             .value=${value ?? ""}
             .default=${field.default ?? ""}
             @jolly-change=${(event: CustomEvent<{ value: string; }>) => {
@@ -164,7 +164,7 @@ export class PreferenceForm extends LitElement {
           <jolly-property-row
             label=${field.label}
             description=${field.description ?? ""}
-            description-display="tooltip"
+            description-display="caption"
           >
             <jolly-button
               data-preference=${key}

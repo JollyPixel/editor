@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { AccountsRoster } from "@jolly-pixel/accounts";
 import type { PreferenceScope } from "@jolly-pixel/preferences";
 import type {
   IconName,
@@ -27,7 +28,10 @@ export const ACCOUNT_SECTION = "account";
 export const APPEARANCE_SECTION = "appearance";
 export const ACCESS_KEYS_SECTION = "access-keys";
 export const GENERAL_SECTION = "project-general";
+export const GAME_SECTION = "project-game";
+export const STORAGE_SECTION = "project-storage";
 export const ACCESS_SETTINGS_SECTION = "project-access";
+export const INVITATIONS_SECTION = "project-invitations";
 export const AUDIT_SECTION = "project-audit";
 export const YOU_TAB = "you";
 export const PROJECT_TAB = "project";
@@ -72,16 +76,34 @@ const kPages = {
     icon: "settings",
     tone: "coral",
     kind: "general",
-    unsaved: (drafts) => drafts.changedIn(
-      ["kindFilter", "game", "physics", "loop", "snapshot", "audit"]
-    ) || drafts.section("access").differsIn(
-      (access) => [
-        access.defaultRole,
-        access.join,
-        access.listed,
-        access.description
-      ]
-    )
+    wide: true,
+    unsaved: (drafts) => drafts.changedIn(["kindFilter"]) ||
+      drafts.section("access").differsIn(
+        (access) => [
+          access.defaultRole,
+          access.join,
+          access.listed,
+          access.description
+        ]
+      )
+  },
+  game: {
+    id: GAME_SECTION,
+    label: "Game",
+    icon: "play",
+    tone: "teal",
+    kind: "game",
+    wide: true,
+    unsaved: (drafts) => drafts.changedIn(["game", "physics", "loop"])
+  },
+  storage: {
+    id: STORAGE_SECTION,
+    label: "Storage",
+    icon: "archive",
+    tone: "amber",
+    kind: "storage",
+    wide: true,
+    unsaved: (drafts) => drafts.changedIn(["snapshot", "audit"])
   },
   access: {
     id: ACCESS_SETTINGS_SECTION,
@@ -89,9 +111,19 @@ const kPages = {
     icon: "shield",
     tone: "lime",
     kind: "access",
+    wide: true,
     unsaved: (drafts) => drafts.section("access").differsIn(
       (access) => access.toJSON().roles
     )
+  },
+  invitations: {
+    id: INVITATIONS_SECTION,
+    label: "Invitations",
+    icon: "send",
+    tone: "sky",
+    kind: "invitations",
+    wide: true,
+    pending: (roster) => roster.requests.length
   },
   audit: {
     id: AUDIT_SECTION,
@@ -101,11 +133,12 @@ const kPages = {
     kind: "audit"
   },
   offlineGame: {
-    id: GENERAL_SECTION,
-    label: "General",
-    icon: "settings",
-    tone: "coral",
-    kind: "offline-game"
+    id: GAME_SECTION,
+    label: "Game",
+    icon: "play",
+    tone: "teal",
+    kind: "offline-game",
+    wide: true
   }
 } satisfies Record<string, PageSection>;
 
@@ -117,14 +150,19 @@ interface SectionPresentation {
 
 interface SectionBase extends SectionPresentation {
   id: string;
+  wide?: boolean;
   unsaved?(drafts: ProjectDrafts): boolean;
+  pending?(roster: Pick<AccountsRoster, "requests">): number;
 }
 
 type PageKind =
   | "account"
   | "access-keys"
   | "general"
+  | "game"
+  | "storage"
   | "access"
+  | "invitations"
   | "audit"
   | "offline-game";
 
@@ -296,9 +334,10 @@ function projectGroups(
   kinds: AssetKindSet
 ): (SettingsGroup | null)[] {
   const pages: SettingsSection[] = [];
+  const members: SettingsSection[] = [];
   const kindPackagePages: SettingsSection[] = [];
   if (project.allows("readSettings")) {
-    pages.push(kPages.general);
+    pages.push(kPages.general, kPages.game, kPages.storage);
     for (const kindPackage of kindPackages) {
       if (!kindPackage.configurable) {
         continue;
@@ -315,14 +354,15 @@ function projectGroups(
     }
   }
   if (project.allows("manageAccess")) {
-    pages.push(kPages.access);
+    members.push(kPages.access, kPages.invitations);
   }
   if (project.allows("audit")) {
-    pages.push(kPages.audit);
+    members.push(kPages.audit);
   }
 
   return [
     group("project", undefined, pages),
+    group("members", "Members", members),
     group("assets", "Assets", kindPackagePages)
   ];
 }
@@ -403,6 +443,7 @@ function preferencesPage(
     icon: presentation.icon,
     tone: presentation.tone,
     kind: "preferences",
+    wide: true,
     scopes,
     forms: scopes.filter((scope) => scope.form.length > 0),
     keyBindings: scopes.filter((scope) => scope.keyBindings.length > 0)

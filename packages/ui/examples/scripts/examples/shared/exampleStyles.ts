@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import { css } from "lit";
 
+// Import Internal Dependencies
+import { foldedFieldCaptions } from "../../../../src/field/fieldMixins.ts";
+
 export const exampleStyles = css`
   main:has(.editor-shell) {
     overflow: hidden;
@@ -190,8 +193,12 @@ export const exampleStyles = css`
 
   .field-layout-pair {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: var(--jolly-space-3);
+  }
+
+  .field-layout-folded {
+    ${foldedFieldCaptions}
   }
 
   .field-layout-resizable {

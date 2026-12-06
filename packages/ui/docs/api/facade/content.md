@@ -8,7 +8,7 @@ Creates a `jolly-property-row`: field-aligned text with no bound value.
 interface NoteOptions extends FieldLayoutOptions {
   label?: string;
   description?: string;
-  descriptionDisplay?: "block" | "tooltip";
+  descriptionDisplay?: "block" | "tooltip" | "caption";
   align?: "start" | "end";
 }
 

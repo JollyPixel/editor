@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { Preferences } from "@jolly-pixel/preferences";
 import {
   LitElement,
   css,
@@ -13,15 +14,20 @@ import {
 import { keyed } from "lit/directives/keyed.js";
 import type { CatalogClient } from "@jolly-pixel/asset-server/client";
 import {
+  SubscriptionController,
+  foldedFieldCaptions,
   iconTone,
-  type IconTone
+  type IconTone,
+  type JollyChangeDetail
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/icon";
 import "@jolly-pixel/ui/elements/tab";
 import "@jolly-pixel/ui/elements/tabs";
+import "@jolly-pixel/ui/elements/toggle";
 import type { PreferenceScopes } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
+import { STUDIO_PREFERENCES } from "../../../shared/preferences.ts";
 import type { StudioSignedIn } from "../../accounts/StudioSignedIn.ts";
 import {
   STUDIO_USER_CHANGE,
@@ -31,6 +37,7 @@ import { BrowserState } from "../../browser/BrowserState.ts";
 import { AssetKindSet } from "../../catalog/AssetKindSet.ts";
 import type { ProjectDrafts } from "../../project/ProjectDrafts.ts";
 import { ChangeController } from "../ChangeController.ts";
+import { RosterController } from "../RosterController.ts";
 import { cardStyles } from "../cardStyles.ts";
 import { navMenuStyles } from "../navMenuStyles.ts";
 import { navRowStyles } from "../navRowStyles.ts";
@@ -44,25 +51,19 @@ import "./AccessKeys.ts";
 import "./AccountSettings.ts";
 import "./PageReset.ts";
 import "./PreferencesPage.ts";
+import "./SettingsColumns.ts";
 import "./SettingsSaveBar.ts";
 import "./access/AccessSettings.ts";
 import "./audit/AuditView.ts";
-import "./project/ProjectGame.ts";
-import "./project/ProjectPhysics.ts";
-import "./project/ProjectLoop.ts";
+import { renderGamePage } from "./project/gamePage.ts";
 import "./project/ProjectGeneral.ts";
+import "./project/ProjectKindFilter.ts";
 import "./project/ProjectKindPackage.ts";
 import "./project/ProjectInvitations.ts";
-import "./project/ProjectNewAccounts.ts";
+import "./project/ProjectAccessRequests.ts";
 import "./project/ProjectSnapshot.ts";
 import "./project/ProjectAuditRetention.ts";
 import "./project/OfflineGame.ts";
-
-// CONSTANTS
-const kWideKinds: ReadonlySet<SettingsSection["kind"]> = new Set([
-  "preferences",
-  "access"
-]);
 
 type ProjectSection = Exclude<
   SettingsSection,
@@ -101,6 +102,19 @@ export class StudioSettings extends LitElement {
       height: 16px;
     }
 
+    nav button .pending {
+      flex: 0 0 auto;
+      margin-inline-start: auto;
+      padding: 0 4px;
+      border-radius: var(--jolly-radius-sm);
+      background: var(--jolly-tab-badge-bg);
+      color: var(--jolly-tab-badge-fg);
+      font-size: 0.85em;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
+    }
+
     nav button .unsaved {
       flex: 0 0 auto;
       width: 8px;
@@ -136,8 +150,19 @@ export class StudioSettings extends LitElement {
       max-width: var(--studio-settings-column);
 
       --studio-settings-column: 640px;
-      --jolly-label-width: 22ch;
+      --jolly-label-width: 45%;
+      --jolly-field-label-color: var(--jolly-text);
       --jolly-field-inset-start: 0px;
+    }
+
+    .card-head jolly-toggle {
+      flex: 0 0 auto;
+      width: 12rem;
+      color: var(--jolly-accent-text);
+    }
+
+    .card-body.folded {
+      ${foldedFieldCaptions}
     }
 
     .card-body.wide {
@@ -162,6 +187,13 @@ export class StudioSettings extends LitElement {
 
   #user = new ChangeController<StudioUser>(this, STUDIO_USER_CHANGE);
   #project = new ProjectSettingsController(this);
+  #roster = new RosterController(this);
+  #preferences = new SubscriptionController<Preferences>(
+    this,
+    (preferences) => [
+      preferences.watch(STUDIO_PREFERENCES, () => this.requestUpdate())
+    ]
+  );
   #visited = new Map<string, string>();
 
   constructor() {
@@ -178,9 +210,13 @@ export class StudioSettings extends LitElement {
   ) {
     if (user !== null) {
       this.#user.attach(user);
+      this.#preferences.attach(user.preferences);
     }
     if (user?.project) {
       this.#project.attach(user.project);
+    }
+    if (user?.online) {
+      this.#roster.attach(user.roster);
     }
   }
 
@@ -200,9 +236,10 @@ export class StudioSettings extends LitElement {
     const tab = current === undefined ?
       undefined :
       this.sections.tabHolding(current.id);
-    const wide = current !== undefined && kWideKinds.has(current.kind);
+    const wide = current?.wide === true;
     const project = this.#project.current;
     const drafts = project?.drafts ?? null;
+    const help = this.#fieldHelp;
 
     return html`
       <div class="card menu">
@@ -246,9 +283,19 @@ export class StudioSettings extends LitElement {
               .preferences=${this.#user.current?.preferences ?? null}
             ></studio-page-reset>
           ` : nothing}
+          ${this.#preferences.current === null ? nothing : html`
+            <jolly-toggle
+              data-action="field-help"
+              label="Show help"
+              icon="info"
+              colored
+              .value=${help}
+              @jolly-change=${this.#onFieldHelp}
+            ></jolly-toggle>
+          `}
         </header>
         <div
-          class="card-body ${wide ? "wide" : ""}"
+          class="card-body ${wide ? "wide" : ""} ${help ? "" : "folded"}"
           @settings-edit=${this.#onEdit}
         >
           ${current === undefined ? nothing : this.#content(current)}
@@ -259,6 +306,23 @@ export class StudioSettings extends LitElement {
       </section>
     `;
   }
+
+  get #fieldHelp(): boolean {
+    const preferences = this.#preferences.current;
+
+    return (preferences?.values(STUDIO_PREFERENCES) ?? STUDIO_PREFERENCES.defaults)
+      .fieldHelp;
+  }
+
+  readonly #onFieldHelp = (
+    event: CustomEvent<JollyChangeDetail<boolean>>
+  ): void => {
+    this.#preferences.current?.assign(
+      STUDIO_PREFERENCES,
+      "fieldHelp",
+      event.detail.value
+    );
+  };
 
   readonly #onTabChange = (
     event: CustomEvent<{ value: string; }>
@@ -315,6 +379,8 @@ export class StudioSettings extends LitElement {
     drafts: ProjectDrafts | null
   ): TemplateResult {
     const tone = sectionTone(section);
+    const roster = this.#roster.current;
+    const pending = roster === null ? 0 : section.pending?.(roster) ?? 0;
 
     return html`
       <button
@@ -329,6 +395,13 @@ export class StudioSettings extends LitElement {
           nothing :
           html`<jolly-icon name=${section.icon} tone=${tone ?? ""}></jolly-icon>`}
         <span>${section.label}</span>
+        ${pending > 0 ?
+          html`<span
+            class="pending"
+            role="img"
+            aria-label="${pending} pending"
+          >${pending}</span>` :
+          nothing}
         ${drafts !== null && section.unsaved?.(drafts) ?
           html`<span
             class="unsaved"
@@ -399,44 +472,63 @@ export class StudioSettings extends LitElement {
         `;
       case "general":
         return html`
-          <studio-project-general
-            name=${project.data?.name ?? ""}
-            .kinds=${this.kinds}
-            .value=${drafts.section("kindFilter").current}
-            ?disabled=${disabled}
-          ></studio-project-general>
-          ${user.rights.allows("manageAccess") ? html`
-            <studio-project-new-accounts
-              .value=${drafts.section("access").current}
-              .saved=${drafts.section("access").saved}
-              .roster=${user.roster}
-            ></studio-project-new-accounts>
+          <studio-settings-columns>
+            <studio-project-general
+              slot="start"
+              name=${project.data?.name ?? ""}
+              .access=${user.rights.allows("manageAccess") ?
+                drafts.section("access").current :
+                null}
+            ></studio-project-general>
+            <studio-project-kind-filter
+              slot="end"
+              .kinds=${this.kinds}
+              .value=${drafts.section("kindFilter").current}
+              ?disabled=${disabled}
+            ></studio-project-kind-filter>
+          </studio-settings-columns>
+        `;
+      case "game":
+        return renderGamePage(
+          {
+            game: drafts.section("game").current,
+            physics: drafts.section("physics").current,
+            loop: drafts.section("loop").current
+          },
+          {
+            catalog: this.catalog,
+            disabled
+          }
+        );
+      case "storage":
+        return html`
+          <studio-settings-columns>
+            <studio-project-snapshot
+              slot="start"
+              .value=${drafts.section("snapshot").current}
+              ?disabled=${disabled}
+            ></studio-project-snapshot>
+            <studio-project-audit-retention
+              slot="end"
+              .value=${drafts.section("audit").current}
+              ?disabled=${disabled}
+            ></studio-project-audit-retention>
+          </studio-settings-columns>
+        `;
+      case "invitations":
+        return html`
+          <studio-settings-columns>
             <studio-project-invitations
+              slot="start"
               .roles=${drafts.section("access").saved?.roles ?? []}
               .invitations=${user.invitations}
             ></studio-project-invitations>
-          ` : nothing}
-          <studio-project-game
-            .value=${drafts.section("game").current}
-            .catalog=${this.catalog}
-            ?disabled=${disabled}
-          ></studio-project-game>
-          <studio-project-physics
-            .value=${drafts.section("physics").current}
-            ?disabled=${disabled}
-          ></studio-project-physics>
-          <studio-project-loop
-            .value=${drafts.section("loop").current}
-            ?disabled=${disabled}
-          ></studio-project-loop>
-          <studio-project-snapshot
-            .value=${drafts.section("snapshot").current}
-            ?disabled=${disabled}
-          ></studio-project-snapshot>
-          <studio-project-audit-retention
-            .value=${drafts.section("audit").current}
-            ?disabled=${disabled}
-          ></studio-project-audit-retention>
+            <studio-project-access-requests
+              slot="end"
+              .defaultRole=${drafts.section("access").saved?.defaultRole ?? null}
+              .roster=${user.roster}
+            ></studio-project-access-requests>
+          </studio-settings-columns>
         `;
       case "kind-package":
         return html`${keyed(section.id, html`

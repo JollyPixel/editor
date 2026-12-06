@@ -10,11 +10,11 @@ import { property } from "lit/decorators.js";
 
 // Import Internal Dependencies
 import { fieldStyles } from "./JollyField.styles.ts";
-import { descriptionHintStyles } from "./DescriptionHint.styles.ts";
 import {
-  DescriptionHint,
-  type FieldDescriptionDisplay
-} from "./DescriptionHint.ts";
+  FieldDescription,
+  fieldDescriptionStyles
+} from "./FieldDescription.ts";
+import type { FieldDescriptionDisplay } from "./descriptionPlacement.ts";
 import {
   DEFAULT_STACK_BELOW,
   LabelStackController,
@@ -40,7 +40,6 @@ import type { SearchQuery } from "../search/SearchQuery.ts";
 import type { Searchable } from "../search/Searchable.ts";
 import { LockController } from "../peer/lock/LockController.ts";
 import { resolveThemeToken } from "../theme/resolveThemeToken.ts";
-import { revealOverflowTitle } from "../interaction/overflowTitle.ts";
 
 import "../icon/Icon.ts";
 
@@ -51,7 +50,7 @@ const kWarned = new Set<string>();
 export type FieldAlign = "start" | "end";
 
 export type { FieldLabelPosition } from "./LabelStackController.ts";
-export type { FieldDescriptionDisplay } from "./DescriptionHint.ts";
+export type { FieldDescriptionDisplay } from "./descriptionPlacement.ts";
 
 export type { DraftResult } from "./DraftController.ts";
 
@@ -59,7 +58,7 @@ export abstract class JollyField<TValue> extends LitElement
   implements Searchable {
   static override styles = [
     fieldStyles,
-    descriptionHintStyles,
+    fieldDescriptionStyles,
     hiddenStyles
   ];
 
@@ -118,7 +117,7 @@ export abstract class JollyField<TValue> extends LitElement
 
   #draft = new DraftController<TValue>(this);
   #lock = new LockController(this);
-  #hint = new DescriptionHint(this);
+  #description = new FieldDescription(this);
 
   constructor() {
     super();
@@ -235,10 +234,16 @@ export abstract class JollyField<TValue> extends LitElement
     return this.lockedBy === null ? nothing : "true";
   }
 
-  protected get lockDescription(): string | typeof nothing {
-    return this.lockedBy === null
-      ? nothing
-      : `Held by ${this.lockedBy.displayName}`;
+  protected get controlDescription(): string | typeof nothing {
+    const parts: string[] = [];
+    if (this.lockedBy !== null) {
+      parts.push(`Held by ${this.lockedBy.displayName}`);
+    }
+    if (this.description !== "") {
+      parts.push(this.description);
+    }
+
+    return parts.length === 0 ? nothing : parts.join(". ");
   }
 
   override connectedCallback(): void {
@@ -295,6 +300,14 @@ export abstract class JollyField<TValue> extends LitElement
 
   override render(): TemplateResult {
     const holder = this.lockedBy;
+    const description = this.#description.render(
+      {
+        label: this.label,
+        description: this.description,
+        display: this.descriptionDisplay
+      },
+      this.hasLabelColumn
+    );
 
     return html`
       <div
@@ -303,7 +316,7 @@ export abstract class JollyField<TValue> extends LitElement
       >
         <div class="leading">
           <span class="gutter"></span>
-          <div class="label-cell">${this.#renderHint()}${this.#renderLabel()}${
+          <div class="label-cell">${description.hint}${description.label}${
             holder === null ? this.#renderPeers() : nothing
           }${this.#renderRevert()}</div>
         </div>
@@ -311,30 +324,9 @@ export abstract class JollyField<TValue> extends LitElement
           <div class="value">${this.renderValue()}</div>
         </div>
       </div>
-      ${this.#hintsDescription ? nothing : this.#renderDescription()}
+      ${description.block}
       ${this.#renderError()}
     `;
-  }
-
-  get #hintsDescription(): boolean {
-    return this.descriptionDisplay === "tooltip" && this.description !== "";
-  }
-
-  #renderLabel(): TemplateResult | typeof nothing {
-    if (!this.hasLabelColumn) {
-      return nothing;
-    }
-
-    return html`<span
-      class="label"
-      @pointerenter=${revealOverflowTitle}
-    >${this.label}</span>`;
-  }
-
-  #renderHint(): TemplateResult | typeof nothing {
-    return this.#hintsDescription ?
-      this.#hint.render(this.label, this.description) :
-      nothing;
   }
 
   #renderRevert(): TemplateResult | typeof nothing {
@@ -384,17 +376,6 @@ export abstract class JollyField<TValue> extends LitElement
         ${overflow === 0 ? nothing : html`<span class="overflow">+${overflow}</span>`}
       </span>
     `;
-  }
-
-  #renderDescription(): TemplateResult | typeof nothing {
-    return this.description === ""
-      ? nothing
-      : html`
-        <p class="description">
-          <jolly-icon name="info"></jolly-icon>
-          <span>${this.description}</span>
-        </p>
-      `;
   }
 
   #renderError(): TemplateResult | typeof nothing {

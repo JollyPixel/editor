@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import { css } from "lit";
 
+// Import Internal Dependencies
+import { fieldTextIndent } from "../field/fieldMixins.ts";
+
 export const separatorStyles = css`
   :host {
     display: block;
@@ -61,5 +64,16 @@ export const separatorStyles = css`
     text-transform: uppercase;
     letter-spacing: 0.06em;
     user-select: none;
+  }
+
+  .description {
+    display: var(--jolly-field-caption-display, block);
+    margin: 0 0 var(--jolly-space-1, 4px);
+    color: var(--jolly-text-muted);
+    font-size: 0.9em;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+
+    ${fieldTextIndent}
   }
 `;

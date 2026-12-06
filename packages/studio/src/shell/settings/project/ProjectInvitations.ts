@@ -31,6 +31,9 @@ import { RemoteStateController } from "../../RemoteStateController.ts";
 import { settingsStyles } from "../settingsStyles.ts";
 
 // CONSTANTS
+const kInvitationsDescription = "A link that lets one person join the " +
+  "project with a role, even when it takes new members by invitation only. " +
+  "It works once, for 7 days.";
 const kDate = new Intl.DateTimeFormat("en", {
   dateStyle: "medium"
 });
@@ -38,11 +41,6 @@ const kDate = new Intl.DateTimeFormat("en", {
 @customElement("studio-project-invitations")
 export class ProjectInvitations extends LitElement {
   static override styles = [settingsStyles, listRowStyles, css`
-    p {
-      margin: 0;
-      color: var(--jolly-text-muted);
-    }
-
     .revealed {
       display: grid;
       gap: var(--jolly-space-2);
@@ -52,7 +50,7 @@ export class ProjectInvitations extends LitElement {
     }
 
     .revealed p {
-      color: inherit;
+      margin: 0;
     }
 
     code {
@@ -98,12 +96,11 @@ export class ProjectInvitations extends LitElement {
     const invitations = this.#invitations.current?.invitations ?? [];
 
     return html`
-      <section aria-label="Invitations">
-        <jolly-separator label="Invitations"></jolly-separator>
-        <p>
-          A link that lets one person join the project with a role, even when
-          it takes new members by invitation only. It works once, for 7 days.
-        </p>
+      <section aria-label="Invitation links">
+        <jolly-separator
+          label="Invitation links"
+          description=${kInvitationsDescription}
+        ></jolly-separator>
         <jolly-select
           data-field="invitation-role"
           label="Role"
@@ -122,7 +119,7 @@ export class ProjectInvitations extends LitElement {
           data-field="invitation-email"
           label="Email"
           description="Optional: only a GitHub or Google account with this verified address can use it"
-          description-display="tooltip"
+          description-display="caption"
           placeholder="Anyone with the link"
           .value=${this._email}
           @jolly-input=${(event: CustomEvent<{ value: string; }>) => {

@@ -2,6 +2,7 @@
 import {
   LitElement,
   html,
+  nothing,
   type TemplateResult
 } from "lit";
 import {
@@ -23,10 +24,14 @@ export class Separator extends LitElement {
   @property({ type: String })
   declare label: string;
 
+  @property({ type: String })
+  declare description: string;
+
   constructor() {
     super();
 
     this.label = "";
+    this.description = "";
   }
 
   override render(): TemplateResult {
@@ -35,6 +40,9 @@ export class Separator extends LitElement {
         ${this.#renderRule()}
         <slot name="actions"></slot>
       </div>
+      ${this.description === "" ?
+        nothing :
+        html`<p class="description">${this.description}</p>`}
     `;
   }
 

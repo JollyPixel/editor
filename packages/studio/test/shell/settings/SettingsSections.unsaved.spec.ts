@@ -79,7 +79,7 @@ function setup() {
 }
 
 describe("SettingsSections unsaved marks", () => {
-  test("marks General for new account changes and Access for role changes only", () => {
+  test("marks General for new account and listing changes and Access for role changes only", () => {
     const { drafts, unsaved } = setup();
     const access = drafts.section("access").current;
     assert.ok(access !== null);
@@ -97,13 +97,19 @@ describe("SettingsSections unsaved marks", () => {
 
     drafts.section("access").edit(access.addRole("editor"));
     assert.deepEqual(unsaved(), ["project-access"]);
+
+    drafts.section("access").edit(access.addRole("editor").withDefaultRole("editor"));
+    assert.deepEqual(unsaved(), ["project-general", "project-access"]);
   });
 
   test("marks the page that holds each other unsaved section", () => {
     const { drafts, unsaved } = setup();
     const kinds = drafts.section("kinds").current;
+    const kindFilter = drafts.section("kindFilter").current;
     assert.ok(kinds !== null);
+    assert.ok(kindFilter !== null);
 
+    drafts.section("kindFilter").edit(kindFilter.with("voxelmap", false));
     drafts.section("game").edit({ start: "arena" });
     drafts.section("kinds").edit(kinds.with(kKindPackage, {
       type: "number",
@@ -113,6 +119,7 @@ describe("SettingsSections unsaved marks", () => {
 
     assert.deepEqual(unsaved(), [
       "project-general",
+      "project-game",
       `kind-package:${kKindPackage}`
     ]);
   });
@@ -133,7 +140,7 @@ describe("SettingsSections unsaved marks", () => {
     assert.deepEqual(unsavedTabs(), ["project"]);
   });
 
-  test("marks General for an unsaved snapshot policy", () => {
+  test("marks Storage for an unsaved snapshot policy", () => {
     const { drafts, unsaved } = setup();
 
     drafts.section("snapshot").edit({
@@ -141,6 +148,30 @@ describe("SettingsSections unsaved marks", () => {
       maxDelay: 30_000
     });
 
-    assert.deepEqual(unsaved(), ["project-general"]);
+    assert.deepEqual(unsaved(), ["project-storage"]);
+  });
+
+  test("marks Storage for an unsaved audit retention", () => {
+    const { drafts, unsaved } = setup();
+
+    drafts.section("audit").edit({
+      keepRowsDays: 365,
+      keepVersionsDays: null
+    });
+
+    assert.deepEqual(unsaved(), ["project-storage"]);
+  });
+
+  test("marks Game for unsaved physics or loop changes", () => {
+    const { drafts, unsaved } = setup();
+    const loop = drafts.section("loop").current;
+    assert.ok(loop !== null);
+
+    drafts.section("loop").edit({
+      ...loop,
+      fixedFps: loop.fixedFps + 1
+    });
+
+    assert.deepEqual(unsaved(), ["project-game"]);
   });
 });

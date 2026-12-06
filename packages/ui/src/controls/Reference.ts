@@ -54,7 +54,7 @@ export class Reference extends JollyField<string | null> {
           aria-readonly="true"
           aria-keyshortcuts=${this.#keyShortcuts}
           aria-disabled=${this.disabled ? "true" : this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           aria-invalid=${this.displayError === null ? nothing : "true"}
           ?data-pointer-focus=${this.#pointerFocus.active}
           @focus=${this.#pointerFocus.onFocus}

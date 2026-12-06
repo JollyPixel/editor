@@ -51,6 +51,9 @@ export class NumberField extends JollyField<number> {
   })
   declare noSteppers: boolean;
 
+  @property({ type: String })
+  declare unit: string;
+
   #input = new NumericInputController(this, {
     draft: this.draftController,
     step: () => this.step,
@@ -73,10 +76,27 @@ export class NumberField extends JollyField<number> {
     this.max = NumberField.Defaults.max;
     this.value = NumberField.Defaults.value;
     this.noSteppers = false;
+    this.unit = "";
   }
 
   protected override get scrubbable(): boolean {
     return this.editable && !this.mixed;
+  }
+
+  protected override get controlDescription(): string | typeof nothing {
+    const described = super.controlDescription;
+    if (this.unit === "") {
+      return described;
+    }
+    const unit = `Unit: ${this.unit}`;
+
+    return described === nothing ? unit : `${described}. ${unit}`;
+  }
+
+  #renderUnit(): TemplateResult | typeof nothing {
+    return this.unit === "" ?
+      nothing :
+      html`<span class="unit" aria-hidden="true">${this.unit}</span>`;
   }
 
   #renderSteppers(): TemplateResult | typeof nothing {
@@ -105,8 +125,12 @@ export class NumberField extends JollyField<number> {
 
   protected renderValue(): TemplateResult {
     return html`
-      <div class="wrap">
+      <div
+        class="wrap"
+        style=${this.unit === "" ? nothing : `--jolly-number-unit: ${this.unit.length + 1}ch`}
+      >
         <span class="scrub-handle" aria-hidden="true"></span>
+        ${this.#renderUnit()}
         ${this.#renderSteppers()}
         <input
           type="text"
@@ -118,7 +142,7 @@ export class NumberField extends JollyField<number> {
           ?data-pointer-focus=${this.#input.pointerFocused}
           aria-readonly=${this.readonlyAria}
           aria-disabled=${this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           aria-invalid=${this.displayError === null ? nothing : "true"}
           @input=${this.#input.onInput}
           @focus=${this.#input.onFocus}

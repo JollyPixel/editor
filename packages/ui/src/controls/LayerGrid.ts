@@ -130,7 +130,7 @@ export class LayerGrid extends JollyField<number> {
         aria-label=${this.label || this.getAttribute("aria-label") || nothing}
         aria-readonly=${this.readonlyAria}
         aria-disabled=${this.disabled ? "true" : this.lockedAria}
-        aria-description=${this.lockDescription}
+        aria-description=${this.controlDescription}
         style="--jolly-layer-grid-columns: ${this.#layout.columns}"
         @pointerdown=${this.#onPointerDown}
         @keydown=${this.#onKeyDown}

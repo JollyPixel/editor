@@ -20,6 +20,7 @@ import {
 // Import Internal Dependencies
 import { settingsStyles } from "../settingsStyles.ts";
 import { SettingsEditEvent } from "../SettingsEditEvent.ts";
+import { sceneCaption } from "./projectFields.ts";
 
 // CONSTANTS
 const kNoScene = "";
@@ -56,8 +57,8 @@ export class ProjectGame extends LitElement {
         <jolly-select
           data-field="default-scene"
           label="Default scene"
-          description="The scene Play (F5) starts the game from"
-          description-display="tooltip"
+          description=${sceneCaption(value.start)}
+          description-display="caption"
           ?disabled=${this.disabled}
           .options=${this.#sceneOptions()}
           .value=${value.start ?? kNoScene}

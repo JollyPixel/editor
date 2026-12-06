@@ -18,7 +18,7 @@ interface PropertyRow {
   align: "start" | "end"; // default "start"
   labelPosition: "inline" | "top" | "auto"; // attribute label-position
   stackBelow: number; // attribute stack-below, default 200
-  descriptionDisplay: "block" | "tooltip"; // attribute description-display
+  descriptionDisplay: "block" | "tooltip" | "caption"; // attribute description-display
 }
 ```
 

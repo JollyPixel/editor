@@ -117,6 +117,63 @@ test.describe("field layout", () => {
     });
   });
 
+  test("a caption sits under its label and folds into the hint", async({ page }) => {
+    const field = page.locator("[data-display=\"caption\"] jolly-number");
+    const folded = page.locator("[data-display=\"caption-folded\"] jolly-number");
+    const caption = field.locator(".label-cell .label-caption");
+    const input = field.locator("input");
+
+    await test.step("the caption replaces the line under the row", async() => {
+      await expect(caption).toHaveText(
+        "Units per second, before the sprint multiplier"
+      );
+      await expect(field.locator(".description")).toHaveCount(0);
+      await expect(field.locator(".hint")).toBeHidden();
+
+      const [label, text, value] = await Promise.all([
+        measureBox(field.locator(".label")),
+        measureBox(caption),
+        measureBox(input)
+      ]);
+      expect(text.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
+      expect(Math.round(value.y)).toBe(Math.round(label.y));
+    });
+
+    await test.step("the unit sits inside the box and stays out of the value", async() => {
+      const unit = field.locator(".unit");
+      await expect(unit).toHaveText("u/s");
+      const [box, suffix] = await Promise.all([
+        measureBox(input),
+        measureBox(unit)
+      ]);
+      expect(suffix.x + suffix.width).toBeLessThanOrEqual(box.x + box.width);
+      await expect(input).toHaveValue("2");
+      await expect(input).toHaveAttribute("aria-description", /Unit: u\/s/);
+    });
+
+    await test.step("the caption properties fold it into the hint", async() => {
+      await expect(folded.locator(".label-caption")).toBeHidden();
+      await expect(folded.locator(".hint")).toBeVisible();
+      const [label, hint] = await Promise.all([
+        measureBox(folded.locator(".label")),
+        measureBox(folded.locator(".hint"))
+      ]);
+      expect(hint.x).toBeGreaterThanOrEqual(label.x + label.width);
+      expect((await measureBox(folded)).height)
+        .toBeLessThan((await measureBox(field)).height);
+    });
+
+    await test.step("a select caption wraps from the label edge", async() => {
+      const select = page.locator("[data-display=\"caption\"] jolly-select");
+      const [label, text] = await Promise.all([
+        measureBox(select.locator(".label")),
+        measureBox(select.locator(".label-caption"))
+      ]);
+      expect(Math.round(text.x)).toBe(Math.round(label.x));
+      expect(text.height).toBeGreaterThan(label.height);
+    });
+  });
+
   test("auto labels stack while the row is narrower than stack-below", async({ page }) => {
     const box = page.locator("[data-role=\"auto-stack\"]");
     const rows = box.locator(
@@ -148,6 +205,16 @@ test.describe("field layout", () => {
     expect(await labelAboveValue()).toBe(true);
 
     await box.evaluate((element) => {
+      element.style.setProperty("--jolly-field-inset-start", "0px");
+    });
+    const [label, value] = await Promise.all([
+      measureBox(text.locator(".label")),
+      measureBox(text.locator("input"))
+    ]);
+    expect(Math.round(value.x)).toBe(Math.round(label.x));
+
+    await box.evaluate((element) => {
+      element.style.removeProperty("--jolly-field-inset-start");
       element.style.width = "420px";
     });
     await expect(text).not.toHaveAttribute("stacked");

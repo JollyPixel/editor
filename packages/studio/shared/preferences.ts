@@ -47,6 +47,13 @@ export const STUDIO_PREFERENCES = definePreferences({
       ],
       default: "default"
     },
+    fieldHelp: {
+      type: "boolean",
+      label: "Show help in Settings",
+      group: "Theme",
+      description: "Captions under each setting; off folds them into an information icon",
+      default: true
+    },
     prefetchEditors: {
       type: "boolean",
       label: "Prefetch editors",

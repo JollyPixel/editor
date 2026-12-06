@@ -108,7 +108,7 @@ export class Select<TValue> extends JollyField<TValue> {
           ?data-pointer-focus=${this.#pointerFocus.active}
           aria-readonly=${this.readonlyAria}
           aria-disabled=${this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           aria-invalid=${this.displayError === null ? nothing : "true"}
           @focus=${this.#pointerFocus.onFocus}
           @blur=${this.#pointerFocus.onBlur}
@@ -156,7 +156,7 @@ export class Select<TValue> extends JollyField<TValue> {
           ?data-pointer-focus=${this.#pointerFocus.active}
           aria-readonly=${this.readonlyAria}
           aria-disabled=${this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           aria-invalid=${this.displayError === null ? nothing : "true"}
           @focus=${this.#pointerFocus.onFocus}
           @blur=${this.#pointerFocus.onBlur}

@@ -53,7 +53,7 @@ such as the projects page, put a `<jolly-title-bar>` on top instead.
 
 The `<studio-projects>` page at `/projects/` of a server hosting several
 projects. It shows the signed-in account's projects, and to everyone the
-listed projects: those whose admins turned on Listed under New accounts.
+listed projects: those whose admins turned on Listed in Settings › Project › General.
 Joining a listed project is how a newcomer creates an account; the project's
 join mode decides whether it opens at once or waits for an admin. While the
 server has no owner, the page offers only to create the owner account, with
@@ -298,7 +298,7 @@ Whoever opens a share link: the built-in `guest` role, read-only, shown as
 
 A link that lets one person join the project with a role, even an
 invite-only one: the project's URL with an `invitation` query parameter. An
-admin creates it in Settings › Project › General, optionally bound to an
+admin creates it in Settings › Project › Invitations, optionally bound to an
 email that only a GitHub or Google account vouching for it may use. Shown
 once, stored as a digest, it works once and lasts 7 days; an admin revokes it
 before then.
@@ -359,7 +359,7 @@ revision is current.
 ### Physics settings
 
 The `physics` section of the project file, set in Settings › Project ›
-General: the physics engine (Rapier, the only one for now) and the gravity,
+Game: the physics engine (Rapier, the only one for now) and the gravity,
 `y = -9.81` by default. The player loads the engine before the first scene,
 prefabs included, that holds a component that uses physics: a RigidBody, or a
 voxel map with Collision on. A RigidBody a script adds while no loaded scene
@@ -367,7 +367,7 @@ uses physics throws.
 
 ### Game loop settings
 
-The `loop` section of the project file, set in Settings › Project › General:
+The `loop` section of the project file, set in Settings › Project › Game:
 
 - Simulation rate: fixed updates per second, 60 by default. Physics steps at
   this rate.
@@ -381,14 +381,14 @@ When Adaptive halves the rate during Play, the Debug tab shows a warning once.
 ### Snapshot settings
 
 The `snapshot` section of the project file, set in Settings › Project ›
-General: how long the server waits after the last edit
+Storage: how long the server waits after the last edit
 before writing an asset to disk (2 s by default), and the longest it waits
 while the asset keeps changing (30 s). One policy covers every asset kind.
 
 ### Default scene
 
 The scene the game starts from, the `game.start` asset ID of the project file,
-set in Settings › Project › General. Play and F5 run it; without one, they run
+set in Settings › Project › Game. Play and F5 run it; without one, they run
 the scene of the active tab. Offline, the default scene, the physics and the
 game loop settings are kept per browser, in `localStorage`, and every tab of the
 offline data sees them.

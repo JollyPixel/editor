@@ -21,8 +21,6 @@ import "../icon/Icon.ts";
 // CONSTANTS
 let nextHintId = 0;
 
-export type FieldDescriptionDisplay = "block" | "tooltip";
-
 export class DescriptionHint {
   #id: string;
   #button = createRef<HTMLButtonElement>();
