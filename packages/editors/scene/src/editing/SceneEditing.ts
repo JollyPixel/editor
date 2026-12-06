@@ -31,6 +31,7 @@ import type { PresenceStore } from "../state/PresenceStore.ts";
 import type { SceneDraft } from "../state/SceneDraft.ts";
 import type { SelectionStore } from "../state/SelectionStore.ts";
 import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
+import type { DrawnMesh } from "../scene/drawnMeshes.ts";
 import type { TemplateLibraries } from "../scene/TemplateLibraries.ts";
 
 export interface SceneAssetSlots extends AssetNaming, Systems.LoadableAssets {
@@ -69,6 +70,7 @@ export interface SceneLiveView extends Systems.SceneAnchorsReader {
   contentBounds(
     actorId: string
   ): ContentBounds | null;
+  drawnMeshes(): IterableIterator<DrawnMesh>;
   subscribe(
     event: "anchorsChange" | "actorsChange",
     listener: () => void

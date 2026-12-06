@@ -27,6 +27,10 @@ import { computeLocalBoundingBox } from "@jolly-pixel/three";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
+import {
+  drawnMeshes,
+  type DrawnMesh
+} from "./drawnMeshes.ts";
 import type { PrefabScenes } from "./PrefabScenes.ts";
 import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
 
@@ -236,6 +240,16 @@ export class SceneBinding
     };
   }
 
+  * drawnMeshes(): IterableIterator<DrawnMesh> {
+    const { tree } = this.#document;
+    for (const { id } of tree.actors()) {
+      const actor = tree.actorParentId(id) === null ? this.#instance.actor(id) : null;
+      if (actor !== null) {
+        yield* drawnMeshes(actor.node.object3D, (object) => this.#meshOwner(object));
+      }
+    }
+  }
+
   findActorId(
     object: THREE.Object3D
   ): string | null {
@@ -314,6 +328,15 @@ export class SceneBinding
     }
 
     return null;
+  }
+
+  #meshOwner(
+    object: THREE.Object3D
+  ): string | null {
+    const actor = findActor(object);
+    const id = actor === null ? null : this.#instance.actorId(actor);
+
+    return id === null ? null : this.#documentActorId(id);
   }
 
   #nodeActorId(

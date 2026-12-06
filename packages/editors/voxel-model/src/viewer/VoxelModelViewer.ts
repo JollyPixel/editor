@@ -10,13 +10,15 @@ import type {
   AssetLease,
   AssetLeases
 } from "@jolly-pixel/editor.host";
+import type { SceneViewerHold } from "@jolly-pixel/editor.host/scene";
 import type { PixelCanvasTexture } from "@jolly-pixel/asset.pixel-art/runtime";
 import type { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import {
+  ModelView,
   pixelModelTexture,
-  type ModelView,
   type ModelViewTexture,
-  type VoxelModelSource
+  type VoxelModelSource,
+  type VoxelModelViewOptions
 } from "@jolly-pixel/asset.voxel-model/runtime";
 
 // CONSTANTS
@@ -76,14 +78,19 @@ export class VoxelModelViewer implements VoxelModelSource {
     pixels.on("changed", this.#onPixelsChanged);
   }
 
-  attach(
-    view: ModelView
-  ): () => void {
+  createView(
+    options: VoxelModelViewOptions,
+    hold: SceneViewerHold = (detach) => detach
+  ): ModelView {
+    const view: ModelView = new ModelView({
+      document: this.document,
+      texture: this.texture,
+      requestFrame: options.requestFrame,
+      onDispose: hold(() => this.#views.delete(view))
+    });
     this.#views.add(view);
 
-    return () => {
-      this.#views.delete(view);
-    };
+    return view;
   }
 
   release(): void {

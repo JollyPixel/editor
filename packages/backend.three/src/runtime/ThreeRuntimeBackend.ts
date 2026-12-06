@@ -162,6 +162,7 @@ export class ThreeRuntimeBackend<
   dispose(): void {
     this.renderer.off("draw", this.#captureFrame);
     this.world.dispose();
+    this.world.sceneManager.graph.dispose();
     this.#ktx2?.dispose();
     this.#ktx2 = undefined;
   }

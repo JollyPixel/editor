@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import { Systems } from "@jolly-pixel/ecs";
+import { RenderHints, Systems } from "@jolly-pixel/ecs";
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
@@ -13,7 +13,7 @@ import {
   VOXEL_MODEL_KIND
 } from "#src/network/client.ts";
 import { VoxelModelDefinition } from "#src/runtime/VoxelModelDefinition.ts";
-import type { ModelView } from "#src/runtime/ModelView.ts";
+import { ModelView } from "#src/runtime/ModelView.ts";
 import {
   VOXEL_MODEL_SOURCE,
   type VoxelModelSource
@@ -31,19 +31,28 @@ const kModelReference: AssetReferenceData = {
 const kTextureSize = { x: 64, y: 64 };
 
 function makeModelSource() {
+  const document = new ModelDocument();
+  const texture = {
+    map: new THREE.Texture(),
+    size: () => kTextureSize
+  };
   const probe = {
-    attached: [] as ModelView[],
-    detached: [] as ModelView[],
+    document,
+    created: [] as ModelView[],
+    disposed: [] as ModelView[],
+    baked: [] as boolean[],
     source: {
-      document: new ModelDocument(),
-      texture: {
-        map: new THREE.Texture(),
-        size: () => kTextureSize
-      },
-      attach: (view: ModelView) => {
-        probe.attached.push(view);
+      createView: (options) => {
+        probe.baked.push(options.baked);
+        const view: ModelView = new ModelView({
+          document,
+          texture,
+          requestFrame: options.requestFrame,
+          onDispose: () => void probe.disposed.push(view)
+        });
+        probe.created.push(view);
 
-        return () => void probe.detached.push(view);
+        return view;
       }
     } satisfies VoxelModelSource
   };
@@ -54,10 +63,11 @@ function makeModelSource() {
 function createModel(
   source: VoxelModelSource | null,
   data: Systems.JSONObject = {},
-  frames?: FrameRequests
+  frames?: FrameRequests,
+  render: RenderHints = RenderHints.NONE
 ) {
   const definition = new VoxelModelDefinition();
-  const actor = makeActor(frames);
+  const actor = Object.assign(makeActor(frames), { render });
   const renderer = definition.create(
     actor,
     definition.parse(data),
@@ -104,16 +114,25 @@ describe("VoxelModelDefinition", () => {
 
     renderer.awake();
     frames.invalidations = 0;
-    probe.source.document.addBlock({ name: "Body" });
+    probe.document.addBlock({ name: "Body" });
 
-    assert.deepEqual(probe.attached, [renderer.view]);
+    assert.deepEqual(probe.created, [renderer.view]);
+    assert.deepEqual(probe.baked, [false]);
     assert.equal(renderer.view.root.parent, actor.node.object3D);
     assert.equal(frames.invalidations, 1);
 
     renderer.destroy();
 
-    assert.deepEqual(probe.detached, [renderer.view]);
+    assert.deepEqual(probe.disposed, [renderer.view]);
     assert.equal(renderer.view.root.parent, null);
+  });
+
+  it("asks for a baked view on a static actor", () => {
+    const probe = makeModelSource();
+
+    createModel(probe.source, {}, undefined, new RenderHints(true, false));
+
+    assert.deepEqual(probe.baked, [true]);
   });
 
   it("captures the settings it was given and applies edits", () => {

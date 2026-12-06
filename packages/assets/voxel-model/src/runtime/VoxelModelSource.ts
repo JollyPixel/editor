@@ -1,19 +1,26 @@
 // Import Third-party Dependencies
+import type * as THREE from "three";
 import { AssetType } from "@jolly-pixel/asset";
 
-// Import Internal Dependencies
-import type { ModelDocument } from "../model/index.ts";
-import type {
-  ModelView,
-  ModelViewTexture
-} from "./ModelView.ts";
+export interface VoxelModelView {
+  readonly root: THREE.Object3D;
+  castShadow: boolean;
+  receiveShadow: boolean;
+  dispose(): void;
+}
+
+export interface VoxelModelViewOptions {
+  requestFrame: () => void;
+  /**
+   * Merges the blocks into one mesh per material when the source allows it.
+   */
+  baked: boolean;
+}
 
 export interface VoxelModelSource {
-  readonly document: ModelDocument;
-  readonly texture: ModelViewTexture;
-  attach(
-    view: ModelView
-  ): () => void;
+  createView(
+    options: VoxelModelViewOptions
+  ): VoxelModelView;
 }
 
 // CONSTANTS

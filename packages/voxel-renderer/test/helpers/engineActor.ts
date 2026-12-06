@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   ActorComponents,
+  RenderHints,
   Systems,
   type Actor
 } from "@jolly-pixel/ecs";
@@ -22,6 +23,7 @@ export function makeActor(
   const graph = new ThreeSceneGraph();
   const actor: Record<string, unknown> = {
     components: new ActorComponents(),
+    render: RenderHints.NONE,
     addComponentAndGet: (
       Component: new(actor: Actor, options: unknown) => unknown,
       options: unknown

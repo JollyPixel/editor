@@ -108,6 +108,11 @@ export const sceneOverridesSchema = z.strictObject({
   components: z.optional(z.record(kPathSchema, sceneComponentOverrideSchema))
 });
 
+export const sceneRenderHintsSchema = z.strictObject({
+  static: z.optional(z.boolean()),
+  batch: z.optional(z.boolean())
+});
+
 export const sceneActorSchema = z.object({
   kind: z.optional(z.literal("actor")),
   id: kIdSchema,
@@ -119,6 +124,7 @@ export const sceneActorSchema = z.object({
   prefab: z.optional(assetReferenceSchema),
   template: z.optional(sceneTemplateReferenceSchema),
   exported: z.optional(z.never()),
+  render: z.optional(sceneRenderHintsSchema),
   overrides: z.optional(sceneOverridesSchema),
   anchor: z.optional(sceneAnchorSchema)
 });
@@ -132,6 +138,7 @@ export const sceneTemplateSchema = z.object({
   transform: sceneTransformSchema,
   components: z.array(sceneComponentSchema),
   exported: z.optional(z.boolean()),
+  render: z.optional(sceneRenderHintsSchema),
   prefab: z.optional(z.never()),
   template: z.optional(z.never()),
   overrides: z.optional(z.never()),
@@ -143,7 +150,8 @@ export const sceneFolderSchema = z.object({
   id: kIdSchema,
   name: z.string(),
   parentId: kNullableIdSchema,
-  visible: z.boolean()
+  visible: z.boolean(),
+  render: z.optional(sceneRenderHintsSchema)
 });
 
 export const sceneNodeSchema = z.union([
@@ -240,6 +248,10 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
   commandVariant("template-exported", {
     id: kIdSchema,
     exported: z.boolean()
+  }),
+  commandVariant("node-render-changed", {
+    id: kIdSchema,
+    render: sceneRenderHintsSchema
   }),
   commandVariant("environment-changed", {
     environment: sceneEnvironmentSchema

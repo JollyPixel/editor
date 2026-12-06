@@ -15,8 +15,8 @@ export interface RendererMetricsOptions {
    */
   group?: string;
   /**
-   * Includes the metrics in the cycling `jolly-stats` tile.
-   * @default false
+   * `true` adds every metric to the cycling `jolly-stats` tile, `false` none.
+   * @default only `calls`
    */
   tile?: boolean;
 }
@@ -73,6 +73,7 @@ export class RendererMetrics implements MetricSource {
         ...traits,
         id: "calls",
         label: "draw calls",
+        tile: options.tile ?? true,
         sample: () => this.#drawCalls
       },
       {
@@ -92,6 +93,12 @@ export class RendererMetrics implements MetricSource {
         id: "textures",
         label: "textures",
         sample: () => renderer.info.memory.textures
+      },
+      {
+        ...traits,
+        id: "programs",
+        label: "shader programs",
+        sample: () => renderer.info.memory.programs
       },
       {
         ...traits,

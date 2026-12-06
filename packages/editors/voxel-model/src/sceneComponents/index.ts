@@ -42,9 +42,7 @@ export const SCENE_COMPONENTS: SceneComponentPackage = {
         }),
         source: (viewer, hold): VoxelModelSource => {
           return {
-            document: viewer.document,
-            texture: viewer.texture,
-            attach: (view) => hold(viewer.attach(view))
+            createView: (options) => viewer.createView(options, hold)
           };
         }
       })

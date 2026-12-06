@@ -17,6 +17,7 @@ interface FakeRenderer {
     memory: {
       geometries: number;
       textures: number;
+      programs: number;
       attributesSize: number;
       indexAttributesSize: number;
       texturesSize: number;
@@ -36,6 +37,7 @@ function makeRenderer(): FakeRenderer {
       memory: {
         geometries: 4,
         textures: 2,
+        programs: 3,
         attributesSize: 4096,
         indexAttributesSize: 1024,
         texturesSize: 2048
@@ -143,12 +145,20 @@ describe("RendererMetrics", () => {
     assert.deepEqual(resolved, ["render", "render"]);
   });
 
-  it("files every metric under one group, outside the tile", () => {
+  it("reads the shader programs the renderer keeps", () => {
+    const renderer = makeRenderer();
+    const metrics = createMetrics(renderer);
+
+    renderer.info.memory.programs = 7;
+    assert.equal(readSample(metrics, "programs"), 7);
+  });
+
+  it("files every metric under one group, only draw calls in the tile", () => {
     const metrics = createMetrics(makeRenderer());
 
     for (const metric of metrics.metrics) {
       assert.equal(metric.group, "renderer");
-      assert.equal(metric.tile, false);
+      assert.equal(metric.tile, metric.id === "calls");
       assert.equal(
         metric.unit,
         metric.id.endsWith("Memory") ? "bytes" : "count"
@@ -169,5 +179,14 @@ describe("RendererMetrics", () => {
       assert.equal(metric.group, "gpu");
       assert.equal(metric.tile, true);
     }
+  });
+
+  it("keeps draw calls out of the tile when told so", () => {
+    const metrics = new RendererMetrics(
+      makeRenderer() as unknown as THREE.WebGPURenderer,
+      { tile: false }
+    );
+
+    assert.ok(metrics.metrics.every((metric) => metric.tile === false));
   });
 });

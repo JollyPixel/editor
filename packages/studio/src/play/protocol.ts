@@ -5,6 +5,7 @@ import * as z from "zod/mini";
 export const PLAY_WINDOW = "jolly-play";
 export const PLAY_START = "jolly-play-start";
 export const PLAY_LOGS = "jolly-play-logs";
+export const PLAY_STATS_PARAM = "stats";
 export const PLAY_LOG_LEVELS = ["debug", "log", "info", "warn", "error"] as const;
 export const PLAY_LOG_SOURCES = ["console", "logger", "uncaught"] as const;
 

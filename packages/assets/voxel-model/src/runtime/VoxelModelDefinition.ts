@@ -64,12 +64,11 @@ export class VoxelModelDefinition implements Systems.ComponentDefinition<
     }
 
     const renderer = actor.addComponentAndGet(VoxelModelRenderer, {
-      document: source.document,
-      texture: source.texture
+      view: source.createView({
+        requestFrame: () => actor.world.invalidate(),
+        baked: actor.render.static
+      })
     });
-    renderer.addTeardown(
-      source.attach(renderer.view)
-    );
     this.apply(renderer, data);
 
     return renderer;

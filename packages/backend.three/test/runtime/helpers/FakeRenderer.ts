@@ -8,6 +8,7 @@ export class FakeAnimationRenderer {
     memory: {
       geometries: 0,
       textures: 0,
+      programs: 0,
       attributesSize: 0,
       indexAttributesSize: 0,
       texturesSize: 0

@@ -15,7 +15,8 @@ export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
       "node-moved",
       "node-renamed",
       "node-visibility",
-      "template-exported"
+      "template-exported",
+      "node-render-changed"
     ]
   },
   {

@@ -3,6 +3,7 @@ import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import { Actor } from "../../../../actor/Actor.ts";
+import { RenderHints } from "../../../../actor/RenderHints.ts";
 import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
 import type { World, WorldDefaultContext } from "../../../World.ts";
 import type { Logger } from "../../../Logger.ts";
@@ -540,11 +541,13 @@ export class SceneInstance<
     restoreId: boolean,
     chain: readonly string[]
   ): void {
+    const instance = ActorInstance.parse(file, chain);
     const actor = new Actor<TContext>(this.#world, {
       name: file.name,
       parent,
       visible: file.visible,
-      persistentId: restoreId ? file.id : undefined
+      persistentId: restoreId ? file.id : undefined,
+      render: this.#renderHints(file, parent, instance)
     });
     this.#seat(actor, parent, file.anchor);
     writeSceneTransform(actor.transform, file.transform);
@@ -555,11 +558,24 @@ export class SceneInstance<
       this.#buildComponent(file.id, actor, entry);
     }
 
-    const instance = ActorInstance.parse(file, chain);
     if (instance !== null) {
       this.#instances.set(file.id, instance);
       this.#expand(file.id);
     }
+  }
+
+  #renderHints(
+    file: SceneActorFile,
+    parent: Actor<TContext> | null,
+    instance: ActorInstance | null
+  ): RenderHints | undefined {
+    if (this.#mode !== "play") {
+      return undefined;
+    }
+
+    return (parent?.render ?? RenderHints.NONE)
+      .inherit(file.render)
+      .inherit(instance?.renderHints(this.#sources));
   }
 
   #buildComponent(

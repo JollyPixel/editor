@@ -58,6 +58,12 @@ interface SceneActorFile {
   template?: SceneTemplateReference; // a template expanded on this actor
   overrides?: SceneOverridesFile; // changes to what `prefab` or `template` expands
   anchor?: SceneAnchorFile; // a place on a component of the parent
+  render?: RenderHintsJSON; // see Render hints
+}
+
+interface RenderHintsJSON {
+  static?: boolean;
+  batch?: boolean;
 }
 
 interface SceneAnchorFile {
@@ -85,6 +91,13 @@ type ColorJSON = string; // "#rrggbb"
   it then gets a new random one.
 - ECS reads the decoded form. A file with an identity transform or
   `visible: true` left out must be decoded before it reaches ECS.
+
+## Render hints
+
+In `"play"` mode a `SceneInstance` gives each actor [render hints](../actor/actor.md#render-hints):
+the hints of its parent actor, then the actor's own `render`, then the
+`render` of the template it is an instance of. A template's hints reach its
+actors through the instance. The `"edit"` mode ignores every `render`.
 
 ## Prefab instances
 
@@ -188,6 +201,7 @@ interface SceneTemplateFile {
   name: string;
   components: SceneComponentFile[];
   actors: SceneActorFile[]; // parentId null: under the instance
+  render?: RenderHintsJSON; // for every instance and its actors
 }
 
 interface SceneTemplates {

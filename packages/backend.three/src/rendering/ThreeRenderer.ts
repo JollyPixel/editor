@@ -294,6 +294,7 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       return;
     }
 
+    graph.batches.sync();
     const layout = new SceneLayout(graph.scene, graph.postProcessing);
     this.#compositor.render(
       graph.scene,

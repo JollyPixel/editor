@@ -9,7 +9,8 @@ import {
   type SceneAnchorJSON,
   type SceneComponentJSON,
   type SceneDocument,
-  type SceneEnvironmentJSON
+  type SceneEnvironmentJSON,
+  type SceneRenderHintsJSON
 } from "@jolly-pixel/asset.scene/client";
 import type { Systems } from "@jolly-pixel/ecs";
 import { fitContent } from "@jolly-pixel/editor.host/scene";
@@ -279,6 +280,13 @@ export class SceneActions {
     assets: Record<string, AssetReferenceJSON | null>
   ): boolean {
     return this.#writes.changeComponentAssets(id, assets);
+  }
+
+  changeRender(
+    id: string,
+    render: SceneRenderHintsJSON
+  ): boolean {
+    return this.#writes.changeRender(id, render);
   }
 
   removeComponent(

@@ -11,6 +11,7 @@ import type { PlayLog } from "./PlayLog.ts";
 import {
   PLAY_LOGS,
   PLAY_START,
+  PLAY_STATS_PARAM,
   PLAY_WINDOW,
   parsePlayMessage
 } from "./protocol.ts";
@@ -46,6 +47,11 @@ export interface StudioPlayOptions {
    * Parameters added to the play page URL.
    */
   query?: Readonly<Record<string, string>>;
+  /**
+   * Read on each Play: `true` shows the performance HUD in the game window.
+   * @default never
+   */
+  stats?: () => boolean;
   /**
    * @default document.baseURI
    */
@@ -113,6 +119,9 @@ export class StudioPlay extends EventTarget {
     url.searchParams.set("start", scene.id);
     for (const [name, value] of Object.entries(this.#options.query ?? {})) {
       url.searchParams.set(name, value);
+    }
+    if (this.#options.stats?.() === true) {
+      url.searchParams.set(PLAY_STATS_PARAM, "");
     }
     const open = this.#options.open ?? ((target, name) => window.open(target, name));
     this.#window = open(url, PLAY_WINDOW);

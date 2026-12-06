@@ -12,6 +12,8 @@ import type {
 import { GlobalAudio } from "../audio/GlobalAudio.ts";
 import type { ThreeRenderComponent } from "../rendering/ThreeRenderComponent.ts";
 import type { PostProcessing } from "../rendering/compositing/PostProcessing.ts";
+import { RenderBatches } from "../rendering/batching/RenderBatches.ts";
+import { MeshResources } from "../components/renderers/mesh/MeshResources.ts";
 import { disposeObject3D } from "../utils/disposeObject3D.ts";
 import { ThreeSceneEnvironment } from "./ThreeSceneEnvironment.ts";
 
@@ -33,13 +35,18 @@ export class ThreeActorNode implements Systems.ActorNode {
 
   #scene: THREE.Scene;
   #socket: THREE.Group | null = null;
+  #batches: RenderBatches | null;
 
   constructor(
     actor: Actor<any>,
-    scene: THREE.Scene
+    scene: THREE.Scene,
+    batches: RenderBatches
   ) {
     this.#scene = scene;
     kActors.set(this.object3D, actor);
+    this.object3D.matrixAutoUpdate = !actor.render.static;
+    this.#batches = actor.render.batch ? batches : null;
+    this.#batches?.track(this.object3D);
   }
 
   get root(): THREE.Object3D {
@@ -53,6 +60,7 @@ export class ThreeActorNode implements Systems.ActorNode {
       this.#scene :
       requireThreeNode(parent).object3D;
     target.add(this.root);
+    this.root.matrixWorldNeedsUpdate = true;
   }
 
   seat(
@@ -112,10 +120,14 @@ export class ThreeActorNode implements Systems.ActorNode {
       current.fromArray(quaternion);
     }
     this.object3D.scale.fromArray(scale);
+    if (!this.object3D.matrixAutoUpdate) {
+      this.object3D.updateMatrix();
+    }
     this.object3D.updateMatrixWorld(false);
   }
 
   dispose(): void {
+    this.#batches?.untrack(this.object3D);
     disposeObject3D(
       this.object3D,
       { stopAt: isActorObject }
@@ -143,6 +155,8 @@ export class ThreeActorNode implements Systems.ActorNode {
 
 export class ThreeSceneGraph implements Systems.SceneGraph {
   readonly scene: THREE.Scene;
+  readonly batches: RenderBatches;
+  readonly meshResources = new MeshResources();
   postProcessing: PostProcessing | null = null;
   environment: Readonly<Systems.EnvironmentFile> | null = null;
 
@@ -150,12 +164,13 @@ export class ThreeSceneGraph implements Systems.SceneGraph {
     scene: THREE.Scene = new THREE.Scene()
   ) {
     this.scene = scene;
+    this.batches = new RenderBatches(scene, { stopAt: isActorObject });
   }
 
   createNode(
     actor: Actor<any>
   ): ThreeActorNode {
-    return new ThreeActorNode(actor, this.scene);
+    return new ThreeActorNode(actor, this.scene, this.batches);
   }
 
   createEnvironment(
@@ -171,7 +186,7 @@ export class ThreeSceneGraph implements Systems.SceneGraph {
   prune(
     survivors: Iterable<Systems.ActorNode>
   ): void {
-    const kept = new Set<THREE.Object3D>();
+    const kept = new Set<THREE.Object3D>([this.batches.root]);
     for (const node of survivors) {
       kept.add(requireThreeNode(node).root);
     }
@@ -180,6 +195,10 @@ export class ThreeSceneGraph implements Systems.SceneGraph {
         this.scene.remove(object);
       }
     }
+  }
+
+  dispose(): void {
+    this.batches.dispose();
   }
 }
 

@@ -71,6 +71,12 @@ the descendants: an object for which it returns `false` is left out with its
 children. The target itself is always measured. The returned `Box3` is a new
 object, empty when the target draws nothing.
 
+### isHighlightOverlay
+
+`isHighlightOverlay(object)` is `true` for an object a highlight attached
+under its target, such as a box, an outline or a silhouette. Use it to skip
+overlays when walking what a target draws.
+
 ### Silhouettes
 
 `HighlightBoxSilhouette` and `HighlightMeshSilhouette` draw thick bars around

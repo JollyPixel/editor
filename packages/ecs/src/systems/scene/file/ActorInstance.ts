@@ -1,4 +1,5 @@
 // Import Internal Dependencies
+import type { RenderHintsJSON } from "../../../actor/RenderHints.ts";
 import { PrefabOverrides } from "./PrefabOverrides.ts";
 import type {
   SceneActorFile,
@@ -48,14 +49,17 @@ class InstanceSource {
 
   readonly components: readonly SceneComponentFile[];
   readonly actors: readonly SceneActorFile[];
+  readonly render: RenderHintsJSON | undefined;
   #shape: string | null = null;
 
   constructor(
     components: readonly SceneComponentFile[],
-    actors: readonly SceneActorFile[]
+    actors: readonly SceneActorFile[],
+    render?: RenderHintsJSON
   ) {
     this.components = components;
     this.actors = actors;
+    this.render = render;
   }
 
   sameShape(
@@ -137,6 +141,12 @@ export class ActorInstance {
 
   get components(): ReadonlyMap<string, SceneComponentFile> {
     return this.#components;
+  }
+
+  renderHints(
+    sources: InstanceSources
+  ): RenderHintsJSON | undefined {
+    return this.cyclic ? undefined : this.#find(sources)?.render;
   }
 
   expand(
@@ -224,7 +234,9 @@ export class ActorInstance {
       sources.templates.find(templateId) :
       sources.prefabs.find(sceneId)?.templates?.find(({ id }) => id === templateId) ?? null;
 
-    return template === null ? null : new InstanceSource(template.components, template.actors);
+    return template === null ?
+      null :
+      new InstanceSource(template.components, template.actors, template.render);
   }
 
   #scopedComponents(): SceneComponentFile[] {

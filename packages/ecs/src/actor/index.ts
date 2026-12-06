@@ -2,6 +2,10 @@ export * from "./Actor.ts";
 export * from "./ActorComponent.ts";
 export * from "./ActorComponents.ts";
 export {
+  RenderHints,
+  type RenderHintsJSON
+} from "./RenderHints.ts";
+export {
   ActorTree,
   type ActorTreeNode
 } from "./ActorTree.ts";

@@ -15,6 +15,7 @@ import "./features/templates/TemplatesPanel.ts";
 import "./features/inspector/InspectorPanel.ts";
 import "./features/signals/SignalsPanel.ts";
 import "./features/environment/ScenePanel.ts";
+import "./features/rendering/RenderingPanel.ts";
 import "./features/viewport/chrome/SceneToolbar.ts";
 import "./features/viewport/chrome/SceneTopBar.ts";
 import { SceneEditor } from "./boot/SceneEditor.ts";

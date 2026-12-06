@@ -16,6 +16,7 @@ import type {
   sceneFolderSchema,
   sceneNodeSchema,
   sceneOverridesSchema,
+  sceneRenderHintsSchema,
   sceneSnapshotSchema,
   sceneTemplateReferenceSchema,
   sceneTemplateSchema,
@@ -62,12 +63,14 @@ export type SceneActorOverrideJSON = Infer<typeof sceneActorOverrideSchema>;
 export type SceneComponentOverrideJSON = Infer<typeof sceneComponentOverrideSchema>;
 export type SceneOverridesJSON = Infer<typeof sceneOverridesSchema>;
 export type SceneEnvironmentJSON = Infer<typeof sceneEnvironmentSchema>;
+export type SceneRenderHintsJSON = Infer<typeof sceneRenderHintsSchema>;
 
 export interface SceneTemplateGameJSON {
   id: string;
   name: string;
   components: SceneComponentJSON[];
   actors: SceneActorJSON[];
+  render?: SceneRenderHintsJSON;
 }
 
 export type SceneTransformView = DeepReadonly<SceneTransformJSON>;

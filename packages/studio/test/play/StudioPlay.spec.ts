@@ -62,6 +62,7 @@ function studioPlay(
     activeAsset: () => options.active ?? null,
     log: options.log ?? new PlayLog(),
     query: options.query,
+    stats: options.stats,
     baseUrl: "http://localhost/studio/",
     open: (url, target) => {
       opened.push(`${target} ${url.href}`);
@@ -149,6 +150,21 @@ describe("StudioPlay", () => {
       "jolly-play http://localhost/studio/play/?start=arena&offline=studio"
     ]);
     offline.play.dispose();
+  });
+
+  test("asks the game window for the performance HUD while the setting is on", () => {
+    let stats = true;
+    const probe = studioPlay({ start: "arena", stats: () => stats });
+
+    probe.play.play("game");
+    stats = false;
+    probe.play.play("game");
+
+    assert.deepStrictEqual(probe.opened, [
+      "jolly-play http://localhost/studio/play/?start=arena&stats=",
+      "jolly-play http://localhost/studio/play/?start=arena"
+    ]);
+    probe.play.dispose();
   });
 
   test("plays the current scene only from a scene tab", () => {

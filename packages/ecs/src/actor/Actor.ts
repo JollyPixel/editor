@@ -6,6 +6,7 @@ import {
 } from "./ActorTree.ts";
 import { Transform } from "./transform/Transform.ts";
 import { ActorComponents } from "./ActorComponents.ts";
+import { RenderHints } from "./RenderHints.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
 import type {
@@ -37,6 +38,10 @@ export interface ActorOptions<
   layer?: number | number[];
   persistentId?: string;
   persistent?: boolean;
+  /**
+   * @default the hints of the parent
+   */
+  render?: RenderHints;
 }
 
 export class Actor<
@@ -49,6 +54,7 @@ export class Actor<
   persistent: boolean;
 
   readonly components = new ActorComponents();
+  readonly render: RenderHints;
   readonly node: BackendActorNode;
   readonly transform: Transform;
 
@@ -69,7 +75,8 @@ export class Actor<
       visible = true,
       layer,
       persistentId,
-      persistent = false
+      persistent = false,
+      render = parent?.render ?? RenderHints.NONE
     } = options;
 
     if (
@@ -86,6 +93,7 @@ export class Actor<
     this.#parent = parent;
     this.persistentId = persistentId ?? actors.newPersistentId();
     this.persistent = persistent;
+    this.render = render;
 
     this.node = graph.createNode(this);
     this.node.rename(name);

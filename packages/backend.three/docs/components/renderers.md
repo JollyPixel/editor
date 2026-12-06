@@ -183,7 +183,8 @@ Setting another font rebuilds the geometry.
 
 Merges `options` into the current settings, field by field for `material`.
 The geometry is rebuilt only when a shape field (`text` to `align`)
-changes; the material is updated in place.
+changes; other `material` settings switch to the
+[shared material](#shared-materials) that matches them.
 
 ### TextDefinition
 
@@ -250,8 +251,18 @@ parameters.
 
 Merges `options` into the current settings, field by field for `material`,
 and writes them to the live mesh. A geometry with different parameters
-replaces the current one, which is disposed; the material is updated in
-place. A shader material is never replaced by `configure`.
+replaces the current one; other `material` settings switch to the
+[shared material](#shared-materials) that matches them. A shader material is
+never replaced by `configure`.
+
+### Shared materials
+
+Within one scene graph, `MeshRenderer` and `TextRenderer` components with equal
+`material` settings draw with one `MeshStandardMaterial`, and mesh renderers
+with equal `geometry` share one geometry. A shared resource is disposed with
+the last component using it. Change a mesh through `configure`: writing to
+`threeMesh.material` changes every mesh that shares it. A shader material
+belongs to its renderer and is never shared.
 
 ### assignUniforms(values): this
 

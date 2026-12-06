@@ -8,6 +8,7 @@ import {
 // Import Third-party Dependencies
 import {
   Transform,
+  RenderHints,
   type Actor,
   Systems
 } from "@jolly-pixel/ecs";
@@ -209,7 +210,7 @@ describe("OrbitFlyCamera options", () => {
 describe("OrbitFlyCamera under a parent actor", () => {
   test("holds its local pose while idle", () => {
     const harness = createHarness();
-    const parent = new Transform(harness.graph.createNode({} as Actor));
+    const parent = new Transform(harness.graph.createNode({ render: RenderHints.NONE } as Actor));
     parent.local.position = { x: 10, y: 0, z: 0 };
     harness.transform.attach(parent);
 
