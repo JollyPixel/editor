@@ -2142,6 +2142,9 @@ importers:
       '@jolly-pixel/voxel.renderer':
         specifier: workspace:*
         version: link:../voxel-renderer
+      '@jridgewell/trace-mapping':
+        specifier: 0.3.31
+        version: 0.3.31
       lit:
         specifier: 3.3.3
         version: 3.3.3

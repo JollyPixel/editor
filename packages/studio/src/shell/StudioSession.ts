@@ -28,6 +28,7 @@ import {
   type EditorTabOpenOptions,
   type EditorTabsOptions,
   type EditorTabTitle,
+  type ShellPage,
   type TabItem,
   type TabStrip
 } from "../tabs/EditorTabs.ts";
@@ -36,13 +37,19 @@ import { REMOTE_STATE_CHANGE } from "../api/RemoteState.ts";
 import type { StudioProjectSettings } from "../project/StudioProjectSettings.ts";
 import { PreviewFrame } from "../preview/PreviewFrame.ts";
 import {
+  PLAY_LAUNCH,
   StudioPlay,
   type StudioPlayOptions
 } from "../play/StudioPlay.ts";
-
-// CONSTANTS
-export const SETTINGS_TAB_ID = "studio:settings";
-export const DOCS_TAB_ID = "studio:docs";
+import {
+  PLAY_LOG_CHANGE,
+  PlayLog
+} from "../play/PlayLog.ts";
+import { STUDIO_PREFERENCES } from "../../shared/preferences.ts";
+import {
+  DEBUG_TAB_ID,
+  SETTINGS_TAB_ID
+} from "./studioPages.ts";
 
 export interface AssetOpenOptions extends EditorTabOpenOptions {
   /**
@@ -85,7 +92,7 @@ export interface StudioSessionConsole {
 
 export type StudioSessionPlay = Pick<
   StudioPlayOptions,
-  "project" | "failed" | "warned" | "query"
+  "project" | "query"
 >;
 
 export interface StudioSessionSlots {
@@ -93,8 +100,7 @@ export interface StudioSessionSlots {
   frames: HTMLElement;
   home: HTMLElement;
   homeTab: TabItem;
-  settings: HTMLElement;
-  docs: HTMLElement;
+  pages: readonly ShellPage[];
 }
 
 export interface StudioSessionOptions extends Pick<
@@ -169,20 +175,7 @@ export class StudioSession {
       strip: slots.strip,
       home: slots.home,
       homeTab: slots.homeTab,
-      pages: [
-        {
-          id: SETTINGS_TAB_ID,
-          label: "Settings",
-          icon: "settings",
-          element: slots.settings
-        },
-        {
-          id: DOCS_TAB_ID,
-          label: "Docs",
-          icon: "book",
-          element: slots.docs
-        }
-      ],
+      pages: slots.pages,
       cap: options.cap,
       confirmEvict: options.confirmEvict,
       confirmClose: options.confirmClose,
@@ -194,8 +187,14 @@ export class StudioSession {
       new StudioPlay({
         ...options.play,
         catalog: this.#catalog,
-        activeAsset: () => this.tabs.active
+        activeAsset: () => this.tabs.active,
+        log: new PlayLog({
+          clearsOnStart: () => user.preferences.values(STUDIO_PREFERENCES).clearDebugOnPlay
+        })
       });
+    if (this.play !== null) {
+      this.#bindDebugTab(this.play);
+    }
     this.#catalog.on("change", this.#syncTabs);
     this.previews = new PreviewFrame({
       url: options.editors.previewUrl(),
@@ -315,6 +314,18 @@ export class StudioSession {
     this.#onTabsChange?.();
   }
 
+  #bindDebugTab(
+    play: StudioPlay
+  ): void {
+    const { signal } = this.#listening;
+    play.addEventListener(PLAY_LAUNCH, () => {
+      this.tabs.openPage(DEBUG_TAB_ID, { focus: false });
+    }, { signal });
+    play.log.addEventListener(PLAY_LOG_CHANGE, () => {
+      this.tabs.markPageFailed(DEBUG_TAB_ID, play.log.failed);
+    }, { signal });
+  }
+
   #tabTitle(
     record: AssetRecordData
   ): EditorTabTitle {
@@ -405,7 +416,7 @@ export class StudioSession {
     this.#browserState.tabs = new SavedTabs(
       this.tabs.ids(),
       this.tabs.active,
-      this.tabs.openPages()
+      this.tabs.restorablePages()
     );
   };
 

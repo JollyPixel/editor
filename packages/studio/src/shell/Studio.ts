@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   LitElement,
-  css,
   html,
   nothing,
   type TemplateResult
@@ -17,7 +16,6 @@ import {
 } from "lit/directives/ref.js";
 import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 import type { CatalogShare } from "@jolly-pixel/editor.host";
-import { titleBarInsets } from "@jolly-pixel/editor.host/frame";
 import {
   LazyTemplate,
   NotificationQueue
@@ -34,17 +32,24 @@ import type { PreferenceScopes } from "@jolly-pixel/server";
 import type { AssetBrowserOptions } from "./assets/AssetBrowser.ts";
 import { AssetKindSet } from "../catalog/AssetKindSet.ts";
 import { ChangeController } from "./ChangeController.ts";
+import { studioStyles } from "./studioStyles.ts";
 import {
   STUDIO_USER_CHANGE,
   type StudioUser
 } from "../accounts/StudioUser.ts";
 import {
-  DOCS_TAB_ID,
-  SETTINGS_TAB_ID,
   StudioSession,
   type AssetOpenOptions,
   type StudioSessionOptions
 } from "./StudioSession.ts";
+import {
+  DEBUG_TAB_ID,
+  DOCS_TAB_ID,
+  SETTINGS_TAB_ID,
+  STUDIO_PAGES,
+  type StudioPage,
+  type StudioPageId
+} from "./studioPages.ts";
 import { SettingsSections } from "./settings/SettingsSections.ts";
 import type { SettingsOpenEvent } from "./settings/SettingsOpenEvent.ts";
 import { DocsLibrary } from "./docs/DocsLibrary.ts";
@@ -52,7 +57,10 @@ import type { StudioDocs } from "./docs/StudioDocs.ts";
 import type { StudioPlay } from "../play/StudioPlay.ts";
 import { BrowserState } from "../browser/BrowserState.ts";
 import type { StudioErrorEvent } from "./StudioErrorEvent.ts";
-import { HOME_TAB_ID } from "../tabs/EditorTabs.ts";
+import {
+  HOME_TAB_ID,
+  type ShellPage
+} from "../tabs/EditorTabs.ts";
 import { TabMenu } from "../tabs/TabMenu.ts";
 import type { StudioSettings } from "./settings/StudioSettings.ts";
 import { StudioAgentChat } from "../golem/StudioAgentChat.ts";
@@ -65,6 +73,11 @@ import "./header/HeaderActions.ts";
 import "./header/ProjectSwitcher.ts";
 import type { HostedProject } from "../projects/HostedProject.ts";
 import "./golem/GolemChatPane.ts";
+
+interface LazyPage {
+  readonly page: StudioPage;
+  readonly template: LazyTemplate;
+}
 
 export interface StudioOptions extends Pick<
   StudioSessionOptions,
@@ -79,193 +92,7 @@ export interface StudioOptions extends Pick<
 
 @customElement("jolly-studio")
 export class Studio extends LitElement implements GolemConsoleHost {
-  static override styles = css`
-    :host {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-height: 0;
-      background: var(--studio-window);
-      color: var(--jolly-text);
-      font-family: var(--jolly-font-family);
-      font-size: var(--jolly-font-size);
-
-      --studio-gutter: var(--jolly-space-2);
-      --studio-gutter-tight: var(--jolly-space-1);
-      --studio-radius: var(--jolly-radius-md);
-      --studio-window: light-dark(
-        var(--jolly-surface-sunken),
-        color-mix(in oklab, var(--jolly-surface-sunken), black 12%)
-      );
-      --studio-board: var(--jolly-surface);
-      --studio-card: color-mix(
-        in oklab,
-        var(--jolly-surface),
-        var(--jolly-surface-raised)
-      );
-      --studio-card-head-height: 36px;
-      --studio-light: light-dark(
-        rgb(255 255 255 / 70%),
-        rgb(255 255 255 / 5%)
-      );
-      --studio-shade: light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 30%));
-      --studio-bevel:
-        inset 0 1px 0 var(--studio-light),
-        inset 0 -1px 0 var(--studio-shade);
-    }
-
-    #studio-header {
-      display: flex;
-      flex: 0 0 auto;
-      align-items: flex-end;
-      gap: var(--studio-gutter);
-      min-height: env(titlebar-area-height, 0px);
-      padding-block: var(--studio-gutter) 0;
-      ${titleBarInsets(css`var(--studio-gutter)`)}
-      app-region: drag;
-    }
-
-    jolly-frame-menu,
-    studio-project-switcher {
-      margin-block-end: 2px;
-    }
-
-    #editor-tabs::part(tab) {
-      app-region: no-drag;
-    }
-
-    #editor-tabs {
-      flex: 1 1 auto;
-      min-width: 0;
-
-      --jolly-control-height: 34px;
-      --jolly-tab-icon-size: 20px;
-      --jolly-tab-close-size: 20px;
-      --jolly-tab-close-icon-size: 12px;
-      --jolly-tab-text-max-width: 24ch;
-    }
-
-    #editor-tabs::part(list) {
-      gap: 2px;
-    }
-
-    #editor-tabs::part(tab) {
-      border-radius: var(--studio-radius) var(--studio-radius) 0 0;
-      background: color-mix(in oklab, var(--studio-board) 50%, transparent);
-      color: var(--jolly-text-muted);
-    }
-
-    #editor-tabs::part(tab):hover {
-      background: color-mix(in oklab, var(--studio-board) 80%, transparent);
-      color: var(--jolly-text);
-    }
-
-    #editor-tabs::part(tab-selected),
-    #editor-tabs::part(tab-selected):hover {
-      background: var(--studio-board);
-      color: var(--jolly-text);
-      box-shadow: inset 0 1px 0 var(--studio-light);
-    }
-
-    #editor-tabs::part(tab-selected)::after {
-      background: transparent;
-    }
-
-    #editor-tabs::part(tab-dragging),
-    #editor-tabs::part(tab-dragging):hover {
-      background: var(--studio-board);
-      color: var(--jolly-text);
-      box-shadow:
-        inset 0 1px 0 var(--studio-light),
-        var(--jolly-shadow-floating);
-    }
-
-    #editor-tabs::part(close) {
-      margin-inline: 4px;
-    }
-
-    #studio-actions {
-      flex: 0 0 auto;
-      gap: var(--studio-gutter);
-      margin-block-end: 2px;
-      app-region: no-drag;
-    }
-
-    #studio-actions .divider {
-      align-self: stretch;
-      width: 1px;
-      margin-block: 6px;
-      background: var(--jolly-border);
-    }
-
-    studio-play-button[hidden] + .divider {
-      display: none;
-    }
-
-    #studio-body {
-      display: flex;
-      flex: 1;
-      min-height: 0;
-    }
-
-    #workbench {
-      position: relative;
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-height: 0;
-      margin: 0 var(--studio-gutter) var(--studio-gutter);
-      padding: var(--studio-gutter);
-      overflow: hidden;
-      border-radius: 0 var(--studio-radius) var(--studio-radius);
-      background: var(--studio-board);
-      box-shadow: inset 0 -1px 0 var(--studio-shade);
-    }
-
-    #workbench:has(#editor-frames > iframe:not([hidden])) {
-      margin: 0 var(--studio-gutter-tight) var(--studio-gutter-tight);
-      padding: var(--studio-gutter-tight);
-      border-radius: var(--studio-radius);
-    }
-
-    #editor-frames {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-    }
-
-    #editor-frames:has(> iframe:not([hidden]))::after {
-      position: absolute;
-      inset: 0;
-      border-radius: var(--studio-radius);
-      box-shadow: 0 0 0 calc(var(--studio-radius) / 2) var(--studio-board);
-      content: "";
-      pointer-events: none;
-    }
-
-    #editor-frames iframe {
-      display: block;
-      width: 100%;
-      height: 100%;
-      border: 0;
-    }
-
-    #editor-frames iframe[hidden] {
-      display: none;
-    }
-
-    .studio-page {
-      height: 100%;
-    }
-
-    .studio-page[hidden] {
-      display: none;
-    }
-
-    jolly-notifications {
-      --jolly-notifications-inset: calc(var(--studio-gutter) * 3);
-    }
-  `;
+  static override styles = studioStyles;
 
   @state()
   declare _assets: AssetBrowserOptions | null;
@@ -288,14 +115,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
   @query("#studio-home")
   declare _home: HTMLElement | null;
 
-  @query("#studio-settings")
-  declare _settings: HTMLElement | null;
-
   @query("studio-settings")
   declare _settingsPage: StudioSettings | null;
-
-  @query("#studio-docs")
-  declare _docs: HTMLElement | null;
 
   @query("studio-docs")
   declare _docsPage: StudioDocs | null;
@@ -321,30 +142,13 @@ export class Studio extends LitElement implements GolemConsoleHost {
   #scopes: PreferenceScopes | null = null;
   #browserState = new BrowserState();
   #homeTab = createRef<HTMLElementTagNameMap["jolly-tab"]>();
-  #settingsPage = new LazyTemplate(
-    this,
-    () => import("./settings/StudioSettings.ts")
-  );
-  #docsPage = new LazyTemplate(
-    this,
-    () => import("./docs/StudioDocs.ts")
-  );
-  #lazyPages = new Map([
-    [
-      SETTINGS_TAB_ID,
-      {
-        label: "Settings",
-        template: this.#settingsPage
-      }
-    ],
-    [
-      DOCS_TAB_ID,
-      {
-        label: "Docs",
-        template: this.#docsPage
-      }
-    ]
-  ]);
+  #pages = new Map<string, LazyPage>(STUDIO_PAGES.map((page) => [
+    page.id,
+    {
+      page,
+      template: new LazyTemplate(this, page.load)
+    }
+  ]));
   #notifications = new NotificationQueue();
   #user = new ChangeController<StudioUser>(
     this,
@@ -369,13 +173,13 @@ export class Studio extends LitElement implements GolemConsoleHost {
   ): Promise<void> {
     await this.updateComplete;
     const homeTab = this.#homeTab.value;
+    const pages = this.#shellPages();
     if (
       this._strip === null ||
       homeTab === undefined ||
       this._frames === null ||
       this._home === null ||
-      this._settings === null ||
-      this._docs === null
+      pages === null
     ) {
       throw new Error("The studio must be connected before it is attached.");
     }
@@ -397,23 +201,12 @@ export class Studio extends LitElement implements GolemConsoleHost {
         homeTab,
         frames: this._frames,
         home: this._home,
-        settings: this._settings,
-        docs: this._docs
+        pages
       },
       browserState: this.#browserState,
       notifications: this.#notifications,
       onTabsChange: this.#onTabsChange,
-      play: user.playTarget === null ?
-        undefined :
-        {
-          ...user.playTarget,
-          failed: (message) => this.#fail(`Game error: ${message}`),
-          warned: (message) => this.#notifications.notify({
-            tone: "warning",
-            source: "Game",
-            title: message
-          })
-        }
+      play: user.playTarget ?? undefined
     });
     this.#session = session;
     this._play = session.play;
@@ -499,7 +292,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
   openAsset(
     assetId: string,
-    options: Pick<AssetOpenOptions, "tag"> = {}
+    options: Pick<AssetOpenOptions, "tag" | "reveal"> = {}
   ): Promise<boolean> {
     return this.#session?.openAsset(
       assetId,
@@ -595,36 +388,15 @@ export class Studio extends LitElement implements GolemConsoleHost {
               .browserState=${this.#browserState}
               @studio-error=${this.#logError}
             ></studio-home>
-            <div
-              id="studio-settings"
-              class="studio-page"
-              role="region"
-              aria-label="Settings"
-              hidden
-            >${this.#settingsPage.render(() => html`
-              <studio-settings
-                .sections=${this._sections}
-                .scopes=${this.#scopes}
-                .user=${user}
-                .catalog=${this._assets?.catalog ?? null}
-                .kinds=${this._assets?.kinds ?? AssetKindSet.EMPTY}
-                .browserState=${this.#browserState}
-                @avatar-change=${this.#replaceAvatar}
-                @asset-open=${this.#onAssetOpen}
-              ></studio-settings>
-            `)}</div>
-            <div
-              id="studio-docs"
-              class="studio-page"
-              role="region"
-              aria-label="Docs"
-              hidden
-            >${this.#docsPage.render(() => html`
-              <studio-docs
-                .library=${this._docsLibrary}
-                .browserState=${this.#browserState}
-              ></studio-docs>
-            `)}</div>
+            ${[...this.#pages.values()].map(({ page, template }) => html`
+              <div
+                class="studio-page"
+                data-page=${page.id}
+                role="region"
+                aria-label=${page.label}
+                hidden
+              >${template.render(() => this.#pageContent(page.id, user))}</div>
+            `)}
           </div>
           <jolly-notifications></jolly-notifications>
         </section>
@@ -640,6 +412,66 @@ export class Studio extends LitElement implements GolemConsoleHost {
         `}
       </div>
     `;
+  }
+
+  #pageContent(
+    id: StudioPageId,
+    user: StudioUser | null
+  ): TemplateResult | typeof nothing {
+    switch (id) {
+      case SETTINGS_TAB_ID:
+        return html`
+          <studio-settings
+            .sections=${this._sections}
+            .scopes=${this.#scopes}
+            .user=${user}
+            .catalog=${this._assets?.catalog ?? null}
+            .kinds=${this._assets?.kinds ?? AssetKindSet.EMPTY}
+            .browserState=${this.#browserState}
+            @avatar-change=${this.#replaceAvatar}
+            @asset-open=${this.#onAssetOpen}
+          ></studio-settings>
+        `;
+      case DOCS_TAB_ID:
+        return html`
+          <studio-docs
+            .library=${this._docsLibrary}
+            .browserState=${this.#browserState}
+          ></studio-docs>
+        `;
+      case DEBUG_TAB_ID:
+        return this._play === null ?
+          nothing :
+          html`
+            <studio-debug
+              .log=${this._play.log}
+              @asset-open=${this.#onAssetOpen}
+            ></studio-debug>
+          `;
+      default:
+        return id satisfies never;
+    }
+  }
+
+  #shellPages(): ShellPage[] | null {
+    const pages: ShellPage[] = [];
+    for (const { page } of this.#pages.values()) {
+      const element = this.renderRoot.querySelector<HTMLElement>(
+        `.studio-page[data-page="${page.id}"]`
+      );
+      if (element === null) {
+        return null;
+      }
+      pages.push({
+        id: page.id,
+        label: page.label,
+        icon: page.icon,
+        restored: page.restored,
+        element
+      });
+    }
+
+    return pages;
   }
 
   readonly #signOut = (): void => {
@@ -674,11 +506,11 @@ export class Studio extends LitElement implements GolemConsoleHost {
     }
 
     this.#presence?.showTabs(tabs.ids(), tabs.active);
-    const page = this.#lazyPages.get(tabs.active);
-    if (page !== undefined) {
-      void page.template.ready().catch((error: unknown) => {
+    const lazy = this.#pages.get(tabs.active);
+    if (lazy !== undefined) {
+      void lazy.template.ready().catch((error: unknown) => {
         this.#fail(
-          `${page.label} failed to load: ${errorMessage(error)}`
+          `${lazy.page.label} failed to load: ${errorMessage(error)}`
         );
       });
     }
@@ -736,8 +568,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
   readonly #onAssetOpen = (
     event: HTMLElementEventMap["asset-open"]
   ): void => {
-    const { assetId, tag } = event.detail;
-    void this.openAsset(assetId, tag === undefined ? {} : { tag });
+    const { assetId, ...options } = event.detail;
+    void this.openAsset(assetId, options);
   };
 
   readonly #logError = (

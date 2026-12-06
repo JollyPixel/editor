@@ -77,4 +77,13 @@ describe("ScriptCode", () => {
     assert.deepEqual(asReader, [kSource, kSource, true]);
     assert.deepEqual([script.text, textarea.readOnly], [`x${kSource}`, false]);
   });
+
+  test("revealPosition puts the caret at a line and column", async() => {
+    const room = new FakeScriptRoom("read");
+    const { code, textarea } = await mountCode(room);
+
+    code.revealPosition({ line: 0, column: 4 });
+
+    assert.deepEqual([textarea.selectionStart, textarea.selectionEnd], [4, 4]);
+  });
 });

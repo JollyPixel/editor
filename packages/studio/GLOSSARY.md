@@ -94,6 +94,17 @@ link to another of these pages opens it in the tab; a link to any other page
 does nothing. The last page read is kept per browser. The `docs open` console
 command opens it on a page.
 
+### Debug tab
+
+The `<studio-debug>` page, which Play adds to the tab strip without leaving
+the active tab once the game window opens. It lists what the game window
+reports: console calls, engine log entries and uncaught errors, each run
+starting with the scene it played. Identical messages in a row merge into one
+counted row; past 1,000 rows, the oldest are dropped. A frame in a project script links to that script at its source
+line. The log stays in memory, keeps earlier runs unless the "Clear the debug
+log on Play" preference is on, and the tab is not restored after a reload. The
+tab shows a failed marker while its log holds an error.
+
 ### Asset browser
 
 The `<asset-browser>` element in the asset dock on Home: the kind filter, the
@@ -365,7 +376,7 @@ The `loop` section of the project file, set in Settings › Project › General:
   renders at most Max FPS.
 - Smooth pacing: snaps frame times to the display refresh, off by default.
 
-When Adaptive halves the rate during Play, the studio shows a warning once.
+When Adaptive halves the rate during Play, the Debug tab shows a warning once.
 
 ### Snapshot settings
 
@@ -385,8 +396,8 @@ offline data sees them.
 ### Player
 
 The `play/` page (`pages/play.html`) that runs a game from its game manifest, in its own
-`jolly-play` window. The shell opens it, reuses it on the next Play, and shows
-its errors as notifications. The server writes its import map before its
+`jolly-play` window. The shell opens it, reuses it on the next Play, and lists
+what it reports in the Debug tab. The server writes its import map before its
 first module: three.js and the engine resolve to the player's own copy, and
 each script the account opens, under every form a relative import may name
 it, to its build. A script added after the page loaded is missing from the

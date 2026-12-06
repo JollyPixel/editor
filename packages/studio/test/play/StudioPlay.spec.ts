@@ -12,10 +12,15 @@ import type { GameSection } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import {
   PLAY_CHANGE,
+  PLAY_LAUNCH,
   StudioPlay,
   type StudioPlayOptions
 } from "../../src/play/StudioPlay.ts";
 import { GAME_CHANGE } from "../../src/project/StudioProjectSettings.ts";
+import {
+  PlayLog,
+  type PlayLogRow
+} from "../../src/play/PlayLog.ts";
 
 // CONSTANTS
 const kRecords = new Map<string, AssetRecordData>([
@@ -39,8 +44,6 @@ interface PlayProbe {
   readonly play: StudioPlay;
   readonly project: FakeProject;
   readonly opened: string[];
-  readonly failures: string[];
-  readonly warnings: string[];
 }
 
 function studioPlay(
@@ -50,8 +53,6 @@ function studioPlay(
   } = {}
 ): PlayProbe {
   const opened: string[] = [];
-  const failures: string[] = [];
-  const warnings: string[] = [];
   const project = new FakeProject(options.start ?? null);
   const play = new StudioPlay({
     catalog: {
@@ -59,8 +60,7 @@ function studioPlay(
     },
     project,
     activeAsset: () => options.active ?? null,
-    failed: (message) => failures.push(message),
-    warned: (message) => warnings.push(message),
+    log: options.log ?? new PlayLog(),
     query: options.query,
     baseUrl: "http://localhost/studio/",
     open: (url, target) => {
@@ -73,10 +73,53 @@ function studioPlay(
   return {
     play,
     project,
-    opened,
-    failures,
-    warnings
+    opened
   };
+}
+
+function start(
+  scene: string
+) {
+  return {
+    type: "jolly-play-start",
+    scene,
+    time: 0
+  };
+}
+
+function logs(
+  message: string
+) {
+  return {
+    type: "jolly-play-logs",
+    entries: [
+      {
+        level: "error",
+        source: "uncaught",
+        namespace: "",
+        message,
+        time: 0,
+        frames: []
+      }
+    ]
+  };
+}
+
+function postFromGame(
+  data: unknown
+): void {
+  window.dispatchEvent(new MessageEvent("message", {
+    data,
+    source: window
+  }));
+}
+
+function describeRow(
+  row: PlayLogRow
+): string {
+  return row.kind === "run" ?
+    `run ${row.scene}` :
+    `${row.entry.level} ${row.entry.message}`;
 }
 
 describe("StudioPlay", () => {
@@ -146,33 +189,46 @@ describe("StudioPlay", () => {
     assert.strictEqual(play.defaultScene?.id, "arena");
   });
 
-  test("reports the errors of the game window it opened, and no other", () => {
-    const { play, failures } = studioPlay({
+  test("announces a launch each time the game window opens", () => {
+    let blocked = false;
+    const { play, opened } = studioPlay({
+      start: "arena",
+      open: () => (blocked ? null : window)
+    });
+    const launches: number[] = [];
+    play.addEventListener(PLAY_LAUNCH, () => launches.push(opened.length));
+
+    play.play("game");
+    play.play("scene");
+    play.play("game");
+    blocked = true;
+    play.play("game");
+
+    assert.deepStrictEqual(launches, [1, 2]);
+    play.dispose();
+  });
+
+  test("logs the runs and messages of the game window it opened, and no other", () => {
+    const { play } = studioPlay({
       start: "arena",
       open: () => window
     });
-    const error = {
-      type: "jolly-play-error",
-      message: "boom"
-    };
 
-    window.dispatchEvent(new MessageEvent("message", { data: error }));
+    window.dispatchEvent(new MessageEvent("message", { data: logs("stray") }));
     play.play("game");
-    window.dispatchEvent(new MessageEvent("message", {
-      data: error,
-      source: window
-    }));
+    postFromGame(start("arena"));
+    postFromGame(logs("boom"));
     play.dispose();
-    window.dispatchEvent(new MessageEvent("message", {
-      data: error,
-      source: window
-    }));
+    postFromGame(logs("after dispose"));
 
-    assert.deepStrictEqual(failures, ["boom"]);
+    assert.deepStrictEqual(play.log.rows.map(describeRow), [
+      "run levels/arena.scene.json",
+      "error boom"
+    ]);
   });
 
-  test("reports the errors of a game window opened before the studio reloaded", (t) => {
-    const { play, failures } = studioPlay({ start: "arena" });
+  test("logs the messages of a game window opened before the studio reloaded", (t) => {
+    const { play } = studioPlay({ start: "arena" });
     t.after(() => {
       window.name = "";
       play.dispose();
@@ -180,39 +236,38 @@ describe("StudioPlay", () => {
     window.name = "jolly-play";
 
     window.dispatchEvent(new MessageEvent("message", {
-      data: {
-        type: "jolly-play-error",
-        message: "boom"
-      },
+      data: logs("boom"),
       origin: location.origin,
       source: window
     }));
 
-    assert.deepStrictEqual(failures, ["boom"]);
+    assert.deepStrictEqual(play.log.rows.map(describeRow), ["error boom"]);
   });
 
-  test("reports the warnings of its game window apart from its errors", (t) => {
-    const { play, failures, warnings } = studioPlay({
+  test("starts a run in its log each time a game starts, which may clear the runs before", (t) => {
+    let clears = false;
+    const { play } = studioPlay({
       start: "arena",
-      open: () => window
+      open: () => window,
+      log: new PlayLog({ clearsOnStart: () => clears })
     });
     t.after(() => play.dispose());
     play.play("game");
 
-    for (const [type, message] of [
-      ["jolly-play-warning", "Missing asset skipped"],
-      ["jolly-play-error", "boom"]
-    ]) {
-      window.dispatchEvent(new MessageEvent("message", {
-        data: {
-          type,
-          message
-        },
-        source: window
-      }));
-    }
+    postFromGame(start("arena"));
+    postFromGame(logs("first"));
+    postFromGame(start("gone"));
+    const kept = play.log.rows.map(describeRow);
+    clears = true;
+    postFromGame(start("arena"));
 
-    assert.deepStrictEqual(warnings, ["Missing asset skipped"]);
-    assert.deepStrictEqual(failures, ["boom"]);
+    assert.deepStrictEqual(kept, [
+      "run levels/arena.scene.json",
+      "error first",
+      "run gone"
+    ]);
+    assert.deepStrictEqual(play.log.rows.map(describeRow), [
+      "run levels/arena.scene.json"
+    ]);
   });
 });

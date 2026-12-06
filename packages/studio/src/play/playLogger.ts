@@ -2,32 +2,54 @@
 import { Systems } from "@jolly-pixel/ecs";
 import { errorMessage } from "@jolly-pixel/utils";
 
+// Import Internal Dependencies
+import type { PlayLogLevel } from "./protocol.ts";
+import type { PlayReport } from "./report/PlayReporter.ts";
+import { errorTrace } from "./report/PlayTrace.ts";
+
 // CONSTANTS
 const kDebugParam = "debug";
 const kAllNamespaces = "*";
+const kPlayLevels: Record<Exclude<Systems.Logger["level"], "void">, PlayLogLevel> = {
+  trace: "debug",
+  debug: "debug",
+  info: "info",
+  warn: "warn",
+  error: "error",
+  fatal: "error"
+};
 
 export interface PlayLoggerOptions {
   search: string;
-  warned: (message: string) => void;
-  failed: (message: string, cause: unknown) => void;
+  /**
+   * @default console
+   */
+  adapter?: Systems.LoggerOptions["adapter"];
+  logged: (report: PlayReport, cause: unknown) => void;
 }
 
 export function playLogger(
   options: PlayLoggerOptions
 ): Systems.Logger {
-  const { search, warned, failed } = options;
+  const { search, adapter, logged } = options;
   const patterns = new URLSearchParams(search).get(kDebugParam);
 
   return new Systems.Logger({
     level: patterns === null ? "warn" : "trace",
     namespaces: patterns === null ? [] : debugPatterns(patterns),
-    listener: ({ level, message, meta }) => {
-      if (level === "warn") {
-        warned(reportLine(message, meta));
-      }
-      else if (level === "error" || level === "fatal") {
-        failed(reportLine(message, meta), meta?.error);
-      }
+    adapter,
+    listener: ({ level, namespace, message, meta }) => {
+      const cause = meta?.error;
+      logged(
+        {
+          level: kPlayLevels[level],
+          source: "logger",
+          namespace,
+          message: reportLine(message, meta),
+          trace: errorTrace(cause)
+        },
+        cause
+      );
     }
   });
 }

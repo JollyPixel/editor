@@ -17,6 +17,7 @@ import {
   StudioSession,
   type StudioSessionOptions
 } from "../../src/shell/StudioSession.ts";
+import { STUDIO_PAGES } from "../../src/shell/studioPages.ts";
 import { idleShare } from "./catalogShare.ts";
 import { createHomeTab } from "./editorTabs.ts";
 
@@ -98,9 +99,16 @@ export function session(
   });
   const frames = document.createElement("div");
   const home = document.createElement("section");
-  const settings = document.createElement("section");
-  const docs = document.createElement("section");
-  document.body.append(strip, frames, home, settings, docs);
+  const pages = STUDIO_PAGES.map((page) => {
+    return {
+      id: page.id,
+      label: page.label,
+      icon: page.icon,
+      restored: page.restored,
+      element: document.createElement("section")
+    };
+  });
+  document.body.append(strip, frames, home, ...pages.map((page) => page.element));
   current = new StudioSession({
     catalog,
     share: idleShare(),
@@ -118,8 +126,7 @@ export function session(
       frames,
       home,
       homeTab: createHomeTab(),
-      settings,
-      docs
+      pages
     },
     cap,
     browserState: new BrowserState(storage),

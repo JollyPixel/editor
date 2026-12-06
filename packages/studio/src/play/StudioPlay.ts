@@ -7,11 +7,12 @@ import {
 import { PLAY_PAGE_DIR, SCENE_KIND } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
+import type { PlayLog } from "./PlayLog.ts";
 import {
-  PLAY_ERROR,
-  PLAY_WARNING,
+  PLAY_LOGS,
+  PLAY_START,
   PLAY_WINDOW,
-  parsePlayReport
+  parsePlayMessage
 } from "./protocol.ts";
 import {
   GAME_CHANGE,
@@ -21,6 +22,7 @@ import type { StudioCatalog } from "../catalog/StudioCatalog.ts";
 
 // CONSTANTS
 export const PLAY_CHANGE = "play-change";
+export const PLAY_LAUNCH = "play-launch";
 
 export type PlayProject = Pick<
   StudioProjectSettings,
@@ -36,8 +38,10 @@ export interface StudioPlayOptions {
    * The asset of the active tab.
    */
   activeAsset: () => string | null;
-  failed: (message: string) => void;
-  warned: (message: string) => void;
+  /**
+   * Where the runs and messages of the game window go.
+   */
+  log: PlayLog;
   /**
    * Parameters added to the play page URL.
    */
@@ -53,6 +57,8 @@ export interface StudioPlayOptions {
 }
 
 export class StudioPlay extends EventTarget {
+  readonly log: PlayLog;
+
   #options: StudioPlayOptions;
   #window: Window | null = null;
   #listening = new AbortController();
@@ -63,6 +69,7 @@ export class StudioPlay extends EventTarget {
   ) {
     super();
     this.#options = options;
+    this.log = options.log;
     const { signal } = this.#listening;
     options.project.addEventListener(GAME_CHANGE, this.changed, { signal });
     this.#stopShortcut = forwardPlayShortcut((scope) => this.play(scope));
@@ -71,12 +78,12 @@ export class StudioPlay extends EventTarget {
         return;
       }
 
-      const report = parsePlayReport(event.data);
-      if (report?.type === PLAY_ERROR) {
-        this.#options.failed(report.message);
+      const message = parsePlayMessage(event.data);
+      if (message?.type === PLAY_START) {
+        this.log.start(this.#sceneLabel(message.scene), message.time);
       }
-      else if (report?.type === PLAY_WARNING) {
-        this.#options.warned(report.message);
+      else if (message?.type === PLAY_LOGS) {
+        this.log.append(message.entries);
       }
     }, { signal });
   }
@@ -109,7 +116,10 @@ export class StudioPlay extends EventTarget {
     }
     const open = this.#options.open ?? ((target, name) => window.open(target, name));
     this.#window = open(url, PLAY_WINDOW);
-    this.#window?.focus();
+    if (this.#window !== null) {
+      this.#window.focus();
+      this.dispatchEvent(new Event(PLAY_LAUNCH));
+    }
 
     return true;
   }
@@ -137,6 +147,12 @@ export class StudioPlay extends EventTarget {
     return event.origin === location.origin &&
       "name" in source &&
       source.name === PLAY_WINDOW;
+  }
+
+  #sceneLabel(
+    assetId: string
+  ): string {
+    return this.#options.catalog.record(assetId)?.path ?? assetId;
   }
 
   #scene(

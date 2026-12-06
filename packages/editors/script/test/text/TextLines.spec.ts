@@ -32,4 +32,14 @@ describe("TextLines", () => {
     assert.equal(lines.offsetAt(0, 6), null);
     assert.equal(lines.offsetAt(2, 0), null);
   });
+
+  test("clampedOffset finds a line and column, clamped inside the text", () => {
+    const lines = new TextLines("let a;\nx = 1;");
+    const secondLine = "let a;\n".length;
+
+    assert.equal(lines.clampedOffset({ line: 1, column: 2 }), secondLine + 2);
+    assert.equal(lines.clampedOffset({ line: 0, column: 40 }), "let a;".length);
+    assert.equal(lines.clampedOffset({ line: 9, column: 0 }), secondLine);
+    assert.equal(lines.clampedOffset({ line: -1, column: -1 }), 0);
+  });
 });

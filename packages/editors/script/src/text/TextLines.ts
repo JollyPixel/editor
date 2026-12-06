@@ -78,6 +78,15 @@ export class TextLines {
     };
   }
 
+  clampedOffset(
+    position: LinePosition
+  ): number {
+    const line = Math.min(Math.max(position.line, 0), this.lines.length - 1);
+    const column = Math.min(Math.max(position.column, 0), this.lines[line].length);
+
+    return this.#starts[line] + column;
+  }
+
   lineStart(
     line: number
   ): number {
