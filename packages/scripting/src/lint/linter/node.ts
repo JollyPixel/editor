@@ -23,7 +23,18 @@ const kOxlint = fileURLToPath(
 );
 const kDefaultPath = "script.ts";
 const kConfigFile = "jolly-pixel.oxlint.json";
-const kDefaultRules = ["--allow", "all", "--warn", "correctness"];
+const kDefaultConfig = "{}";
+const kTimeoutMs = 30_000;
+const kMaxOutputBytes = 32 * 1024 * 1024;
+const kInheritedVariables = [
+  "PATH",
+  "SYSTEMROOT",
+  "WINDIR",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "ELECTRON_RUN_AS_NODE"
+];
 const kConfigFailure = /^Failed to parse oxlint configuration file\.\s*/;
 const kReportSchema = z.object({
   diagnostics: z.array(z.object({
@@ -56,32 +67,27 @@ export async function lintScript(
     written.push(file);
 
     let ignored: string | null = null;
-    let configured = false;
+    let projectConfig: string | null = null;
     if (config !== null) {
       try {
-        const parsed = OxlintConfig.parse(config);
-        await fs.writeFile(
-          path.join(dir, kConfigFile),
-          JSON.stringify(parsed)
-        );
-        written.push(kConfigFile);
-        configured = true;
+        projectConfig = JSON.stringify(OxlintConfig.parse(config));
       }
       catch (error) {
         ignored = configErrorReason(error);
       }
     }
 
+    written.push(kConfigFile);
     let report: OxlintReport;
     try {
-      report = await oxlint(dir, file, configured);
+      report = await oxlint(dir, file, projectConfig ?? kDefaultConfig);
     }
     catch (error) {
-      if (!configured) {
+      if (projectConfig === null) {
         throw error;
       }
       ignored = configErrorReason(error);
-      report = await oxlint(dir, file, false);
+      report = await oxlint(dir, file, kDefaultConfig);
     }
 
     const diagnostics = toDiagnostics(report, text);
@@ -101,6 +107,7 @@ function relativeFile(
   const file = path.posix.normalize(assetPath.replaceAll("\\", "/"));
   if (
     file === "." ||
+    file === kConfigFile ||
     file.startsWith("../") ||
     file === ".." ||
     path.posix.isAbsolute(file) ||
@@ -154,26 +161,34 @@ function toDiagnostics(
   });
 }
 
-function oxlint(
+async function oxlint(
   dir: string,
   file: string,
-  configured: boolean
+  config: string
 ): Promise<OxlintReport> {
+  await fs.writeFile(path.join(dir, kConfigFile), config);
   const args = [
     kOxlint,
-    ...(configured ? ["--config", kConfigFile] : kDefaultRules),
+    "--config",
+    kConfigFile,
     "--disable-nested-config",
     "--format",
     "json",
     file
   ];
+  const options = {
+    cwd: dir,
+    env: lintEnvironment(),
+    timeout: kTimeoutMs,
+    maxBuffer: kMaxOutputBytes
+  };
 
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, args, { cwd: dir }, (error, stdout, stderr) => {
+    execFile(process.execPath, args, options, (error, stdout, stderr) => {
       if (stdout.trimStart().startsWith("{")) {
         resolve(kReportSchema.parse(JSON.parse(stdout)));
       }
-      else if (configured && kConfigFailure.test(stdout + stderr)) {
+      else if (kConfigFailure.test(stdout + stderr)) {
         reject(new OxlintConfigError(oxlintReason(stdout + stderr)));
       }
       else {
@@ -181,6 +196,18 @@ function oxlint(
       }
     });
   });
+}
+
+function lintEnvironment(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const name of kInheritedVariables) {
+    const value = process.env[name];
+    if (value !== undefined) {
+      env[name] = value;
+    }
+  }
+
+  return env;
 }
 
 function oxlintReason(

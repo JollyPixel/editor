@@ -10,6 +10,15 @@ import type { GolemTarget } from "../peer/GolemConnectOptions.ts";
 export const SCRIPT_OUTPUT_MAX_LENGTH = 8_000;
 export const SCRIPT_TIMEOUT_MS = 120_000;
 
+const kScriptExtensions: ReadonlySet<string> = new Set([
+  ".ts",
+  ".mts",
+  ".cts",
+  ".js",
+  ".mjs",
+  ".cjs"
+]);
+
 export interface ScriptRunnerOptions {
   target: GolemTarget;
   /**
@@ -56,13 +65,7 @@ export class ScriptRunner {
       args = [],
       timeoutMs = SCRIPT_TIMEOUT_MS
     } = options;
-    const file = path.resolve(this.scriptsDir, script);
-    if (!file.startsWith(this.scriptsDir + path.sep)) {
-      throw new TypeError(
-        `Scripts run from ${this.scriptsDir}; ${JSON.stringify(script)} is outside it.`
-      );
-    }
-    await fs.access(file);
+    const file = await this.#scriptFile(script);
 
     const child = spawn(process.execPath, [file, ...args], {
       cwd: this.scriptsDir,
@@ -92,6 +95,39 @@ export class ScriptRunner {
       stderr: stderr.text()
     };
   }
+
+  async #scriptFile(
+    script: string
+  ): Promise<string> {
+    const refuse = (reason: string): TypeError => new TypeError(
+      `Scripts run from ${this.scriptsDir}; ${JSON.stringify(script)} ${reason}.`
+    );
+    if (!isInside(this.scriptsDir, path.resolve(this.scriptsDir, script))) {
+      throw refuse("is outside it");
+    }
+
+    const root = await fs.realpath(this.scriptsDir);
+    const file = await fs.realpath(path.resolve(root, script));
+    if (!isInside(root, file)) {
+      throw refuse("is outside it");
+    }
+    if (!kScriptExtensions.has(path.extname(file)) || !(await fs.stat(file)).isFile()) {
+      throw refuse(`is no ${[...kScriptExtensions].join(", ")} file`);
+    }
+
+    return file;
+  }
+}
+
+function isInside(
+  dir: string,
+  file: string
+): boolean {
+  const relative = path.relative(dir, file);
+
+  return relative !== "" &&
+    relative.split(path.sep)[0] !== ".." &&
+    !path.isAbsolute(relative);
 }
 
 class OutputTail {

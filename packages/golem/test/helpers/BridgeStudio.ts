@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { Stream } from "@agentclientprotocol/sdk";
+import type {
+  PermissionOption,
+  Stream
+} from "@agentclientprotocol/sdk";
 import {
   parseAgentBridgeState,
   type AgentBridgePermission,
@@ -20,6 +23,18 @@ import {
 } from "./studio.ts";
 
 // CONSTANTS
+export const PERMISSION_OPTIONS: PermissionOption[] = [
+  {
+    optionId: "allow",
+    name: "Allow",
+    kind: "allow_once"
+  },
+  {
+    optionId: "reject",
+    name: "Reject",
+    kind: "reject_once"
+  }
+];
 export const BRIDGED_MCP = {
   command: "node",
   args: ["jolly-golem.js", "mcp", "--chat", "bridged"],
@@ -76,8 +91,14 @@ export class BridgeStudio implements Disposable {
     });
   }
 
-  async pendingPermission(): Promise<PendingPermission> {
-    await this.owner.until(() => this.#state()?.permissions.length === 1);
+  async pendingPermission(
+    answered: ReadonlySet<string> = new Set()
+  ): Promise<PendingPermission> {
+    await this.owner.until(() => {
+      const permissions = this.#state()?.permissions ?? [];
+
+      return permissions.length === 1 && !answered.has(permissions[0].id);
+    });
     const bridge = this.#bridgePeer() ?? assert.fail("no bridge peer");
 
     return {

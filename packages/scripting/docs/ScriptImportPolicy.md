@@ -17,6 +17,10 @@ await SCRIPT_IMPORTS.check(code); // throws ScriptImportError
 
 A dynamic `import()` is always refused. `import.meta` is allowed.
 
+A policy shapes the module graph the game links; it is no sandbox. A script
+or shader still reaches the page's globals, such as `fetch`, and runs with the
+rights of whoever plays the game or opens the shader in the studio.
+
 ## Constructor
 
 ```ts

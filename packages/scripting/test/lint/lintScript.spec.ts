@@ -118,7 +118,24 @@ describe("lintScript", () => {
     assert.match(diagnostics?.[0].message ?? "", /Rule 'no-such-rule' not found/);
   });
 
+  test("lints a script named like oxlint's own config without loading it", async() => {
+    const text = "throw new Error(\"loaded\");\nexport default {};\n";
+
+    for (const config of [null, JSON.stringify({ rules: { "no-such-rule": "error" } })]) {
+      const diagnostics = await lintScript(text, {
+        path: "oxlint.config.ts",
+        config
+      });
+
+      assert.ok(Array.isArray(diagnostics));
+    }
+  });
+
   test("refuses a path outside the project", async() => {
     await assert.rejects(lintScript("", { path: "../escape.ts" }), TypeError);
+  });
+
+  test("refuses the path of the config file it writes", async() => {
+    await assert.rejects(lintScript("", { path: "jolly-pixel.oxlint.json" }), TypeError);
   });
 });

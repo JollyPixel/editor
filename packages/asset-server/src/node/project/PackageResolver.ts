@@ -15,6 +15,7 @@ import * as z from "zod/mini";
 
 // CONSTANTS
 const kLocalSpecifier = /^\.\.?[\\/]/;
+const kPackageName = /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/;
 const kManifestFile = "package.json";
 const kManifestSchema = z.object({
   name: z.optional(z.string()),
@@ -63,6 +64,7 @@ export class PackageResolver {
   locate(
     specifier: string
   ): string {
+    assertSpecifier(specifier);
     if (PackageResolver.isLocal(specifier)) {
       const directory = path.resolve(this.root, specifier);
       if (!fs.existsSync(path.join(directory, kManifestFile))) {
@@ -92,6 +94,7 @@ export class PackageResolver {
   resolve(
     specifier: string
   ): string {
+    assertSpecifier(specifier);
     if (PackageResolver.isLocal(specifier)) {
       return resolveFolder(this.locate(specifier));
     }
@@ -175,6 +178,16 @@ export class PackageResolver {
     this.#searched ??= indexFolders(this.searchFolders);
 
     return this.#searched.get(packageName);
+  }
+}
+
+function assertSpecifier(
+  specifier: string
+): void {
+  if (!PackageResolver.isLocal(specifier) && !kPackageName.test(specifier)) {
+    throw new TypeError(
+      `"${specifier}" is neither a package name nor a path relative to the project.`
+    );
   }
 }
 

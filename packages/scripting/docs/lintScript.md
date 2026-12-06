@@ -17,6 +17,12 @@ Writes the text to a temporary file at `options.path` and runs the `oxlint`
 CLI on it, so each call costs about 100 ms. Without a config, only the
 `correctness` rules run, as warnings.
 
+oxlint always gets the config file `lintScript` writes, so a script named
+`oxlint.config.ts` is linted, never loaded as a config. The CLI only inherits
+`PATH`, `SYSTEMROOT`, `WINDIR`, the temporary folder variables and
+`ELECTRON_RUN_AS_NODE`, and it is
+stopped after 30 seconds, which rejects the call.
+
 - A syntax error comes back as an `error`, and oxlint then reports nothing
   else for that text.
 - `start` and `length` count UTF-16 code units, like a JavaScript string.
@@ -36,7 +42,8 @@ interface LintScriptOptions {
 
 - `path`: the asset path, such as `scripts/Player.ts`. The config's
   `overrides[].files` and `ignorePatterns` match it. Throws a `TypeError` for
-  an absolute path or one that leaves the project.
+  an absolute path, one that leaves the project, or `jolly-pixel.oxlint.json`,
+  the config file it writes next to the script.
 - `config`: the text of the project's `.oxlintrc.json`
   (`OXLINT_CONFIG_FILE`), JSON with comments and trailing commas.
 

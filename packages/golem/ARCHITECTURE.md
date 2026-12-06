@@ -81,7 +81,7 @@ flowchart TB
   Bridge -->|"session/prompt"| Agent["ACP agent"]
   Agent -->|"permission request"| Bridge
   Bridge -->|"golem tool"| Allowed["allowed"]
-  Bridge -->|"other tool"| Pane["owner answers in the pane"]
+  Bridge -->|"script_run, catalog_restore, other tool"| Pane["owner answers in the pane"]
 ```
 
 - A second peer on the token, next to the MCP server's golem. It runs one turn at a time.
