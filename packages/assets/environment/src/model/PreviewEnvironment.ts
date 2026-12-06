@@ -6,6 +6,7 @@ import {
   ENVIRONMENT_EXTENSION,
   ENVIRONMENT_KIND
 } from "../asset/environment.ts";
+import type { EnvironmentDocument } from "./EnvironmentDocument.ts";
 import {
   EnvironmentLink,
   type EnvironmentOpener
@@ -54,7 +55,7 @@ export type PreviewEnvironmentEvents = {
 export class PreviewEnvironment extends Emitter<PreviewEnvironmentEvents> {
   #catalog: EnvironmentCatalog;
   #link: EnvironmentLink;
-  #file: Readonly<EnvironmentFile> | null = null;
+  #document: EnvironmentDocument | null = null;
   #unsubscribe: () => void;
 
   constructor(
@@ -62,9 +63,26 @@ export class PreviewEnvironment extends Emitter<PreviewEnvironmentEvents> {
   ) {
     super();
     this.#catalog = options.catalog;
-    this.#link = new EnvironmentLink(options.open, (file) => {
-      this.#file = file;
+    this.#link = new EnvironmentLink(options.open, (lease) => {
+      this.#document = lease?.document ?? null;
       this.emit("change");
+      if (lease === null) {
+        return null;
+      }
+
+      const show = (): void => {
+        this.emit("change");
+      };
+      const unsubscribe = [
+        lease.document.subscribe("change", show),
+        lease.document.subscribe("reset", show)
+      ];
+
+      return () => {
+        for (const stop of unsubscribe) {
+          stop();
+        }
+      };
     });
     this.#unsubscribe = options.catalog.subscribe(
       "change",
@@ -73,7 +91,7 @@ export class PreviewEnvironment extends Emitter<PreviewEnvironmentEvents> {
   }
 
   get linked(): boolean {
-    return this.#file !== null;
+    return this.#document !== null;
   }
 
   get value(): string {
@@ -104,7 +122,7 @@ export class PreviewEnvironment extends Emitter<PreviewEnvironmentEvents> {
     preset: Readonly<EnvironmentFile>,
     view: PreviewView
   ): Readonly<EnvironmentFile> {
-    const file = this.#file ?? preset;
+    const file = this.#document?.file ?? preset;
     if (view.reflections) {
       return file;
     }

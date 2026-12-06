@@ -4,6 +4,8 @@ Scene editor for actors and their components
 
 Private editor workspace for `@jolly-pixel/asset.scene` scenes, booted through `@jolly-pixel/editor.host`.
 
+The Scene pane picks the scene's environment and edits it with the environment editor's form. Dragging a value previews it in the viewport; releasing it stores it in the environment asset, which every scene using it shares. Undo and redo cover these changes with the scene's own.
+
 The [ROADMAP](./ROADMAP.md) lists what comes after v1.
 
 ## 🚀 Running the editor

@@ -16,10 +16,6 @@ import type {
   SceneDocument,
   SceneRoom
 } from "@jolly-pixel/asset.scene/client";
-import {
-  EnvironmentLink,
-  type EnvironmentOpener
-} from "@jolly-pixel/asset.environment/client";
 import { Teardown } from "@jolly-pixel/utils";
 import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
 import type { Preferences } from "@jolly-pixel/preferences";
@@ -48,6 +44,10 @@ import type {
   SceneAssetSlots,
   SceneEditing
 } from "../editing/SceneEditing.ts";
+import {
+  LinkedEnvironment,
+  type LinkedEnvironmentOptions
+} from "../features/environment/LinkedEnvironment.ts";
 import { createSceneHistory } from "../features/history/sceneHistory.ts";
 import { ActorMover } from "../features/viewport/ActorMover.ts";
 import { ColliderHandles } from "../features/viewport/ColliderHandles.ts";
@@ -91,7 +91,7 @@ export interface SceneEditorSceneOptions {
   room: SceneRoom;
   access: SceneAccess;
   openScene: SceneLeaser;
-  openEnvironment: EnvironmentOpener;
+  openEnvironment: LinkedEnvironmentOptions["open"];
   session: SceneAssetContext;
   components: SceneComponents;
   assetSlots: SceneAssetSlots;
@@ -147,13 +147,19 @@ export class SceneEditorScene extends Systems.Scene {
     teardown.defer(() => history.dispose());
     const shown = world.sceneManager.graph.createEnvironment(world);
     teardown.defer(() => shown.dispose());
-    const link = new EnvironmentLink(this.#options.openEnvironment, (file) => {
-      shown.apply(file ?? Systems.ENVIRONMENT_PRESETS.default);
-      world.invalidate();
+    const linkedEnvironment = new LinkedEnvironment({
+      open: this.#options.openEnvironment,
+      history
     });
-    teardown.defer(() => link.dispose());
+    teardown.defer(() => linkedEnvironment.dispose());
+    function showEnvironment(): void {
+      shown.apply(linkedEnvironment.file);
+      world.invalidate();
+    }
+    showEnvironment();
+    teardown.defer(linkedEnvironment.subscribe("change", showEnvironment));
     const environment: SceneEnvironmentTarget = {
-      apply: (reference) => link.link(reference?.id ?? null)
+      apply: (reference) => linkedEnvironment.link(reference?.id ?? null)
     };
     const assets = new EditAssets({
       components,
@@ -346,6 +352,7 @@ export class SceneEditorScene extends Systems.Scene {
       gizmo,
       assetSlots,
       assets,
+      environment: linkedEnvironment,
       preferences: this.#options.preferences,
       shortcuts: new ShortcutLabels(
         this.#options.keyboardLayout,

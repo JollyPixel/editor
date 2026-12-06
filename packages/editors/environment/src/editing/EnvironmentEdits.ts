@@ -2,12 +2,17 @@
 import type {
   EnvironmentChange,
   EnvironmentDocument,
-  EnvironmentFile
+  EnvironmentFile,
+  EnvironmentLease
 } from "@jolly-pixel/asset.environment/client";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { EnvironmentAccessSource } from "../access/EnvironmentAccess.ts";
+
+export interface EnvironmentEditsLease extends EnvironmentLease {
+  readonly edits: EnvironmentEdits;
+}
 
 export type EnvironmentEditsEvents = {
   change: () => void;

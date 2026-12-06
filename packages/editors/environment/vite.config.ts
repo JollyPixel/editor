@@ -8,7 +8,6 @@ import {
 } from "vite";
 import {
   createAssetServerPlugin,
-  createEditorPreferencesPlugin,
   createProjectFileWatchPlugin,
   createProjectKindsPlugin,
   ProjectFile,
@@ -22,7 +21,7 @@ import {
 } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
-import { createEnvironmentProject } from "./src/seed/environmentProject.ts";
+import { createEnvironmentProject } from "./page/src/seed/environmentProject.ts";
 
 // CONSTANTS
 const kAssetsRoot = path.join(import.meta.dirname, "assets");
@@ -46,11 +45,15 @@ export default defineConfig(async(env): Promise<UserConfig> => {
   const kinds = await ProjectKinds.load(projectFile);
 
   return {
+    root: "page",
     base: "./",
+    build: {
+      outDir: "../dist-page",
+      emptyOutDir: true
+    },
     server: mode.server,
     plugins: [
       mode.plugins(),
-      createEditorPreferencesPlugin(),
       createProjectKindsPlugin(kinds),
       createProjectFileWatchPlugin(projectFile),
       createAssetServerPlugin({
