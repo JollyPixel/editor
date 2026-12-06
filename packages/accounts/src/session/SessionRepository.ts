@@ -1,6 +1,6 @@
 // Import Internal Dependencies
-import type { SessionToken } from "../session/SessionToken.ts";
-import type { SqliteDatabase } from "./SqliteDatabase.ts";
+import type { SecretToken } from "../auth/SecretToken.ts";
+import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 
 interface SessionRow {
   user_id: string;
@@ -16,7 +16,7 @@ export class SessionRepository {
   }
 
   open(
-    token: SessionToken,
+    token: SecretToken,
     accountId: string,
     expiresAt: number
   ): void {
@@ -33,7 +33,7 @@ export class SessionRepository {
   }
 
   owner(
-    token: SessionToken
+    token: SecretToken
   ): string | null {
     const row = this.#db.get<SessionRow>(
       "SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
@@ -45,7 +45,7 @@ export class SessionRepository {
   }
 
   close(
-    token: SessionToken
+    token: SecretToken
   ): string | null {
     const row = this.#db.get<SessionRow>(
       "DELETE FROM sessions WHERE token_hash = ? RETURNING user_id",

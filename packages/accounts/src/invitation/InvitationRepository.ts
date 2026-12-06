@@ -1,39 +1,39 @@
 // Import Internal Dependencies
-import type { Invitation } from "../invitation/Invitation.ts";
-import type { SessionToken } from "../session/SessionToken.ts";
-import type { SqliteDatabase } from "./SqliteDatabase.ts";
+import type { SecretToken } from "../auth/SecretToken.ts";
+import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
+import type { Invitation } from "./Invitation.ts";
 
 // CONSTANTS
-const kColumns = "id, role, email, created_by, created_at, expires_at";
-
-interface InvitationRow {
-  id: string;
-  role: string;
-  email: string | null;
-  created_by: string;
-  created_at: number;
-  expires_at: number;
-}
+const kColumns = [
+  "id",
+  "role",
+  "email",
+  "created_by AS createdBy",
+  "created_at AS createdAt",
+  "expires_at AS expiresAt"
+].join(", ");
 
 export class InvitationRepository {
   #db: SqliteDatabase;
+  #realmId: string;
 
   constructor(
-    db: SqliteDatabase
+    db: SqliteDatabase,
+    realmId: string
   ) {
     this.#db = db;
+    this.#realmId = realmId;
   }
 
   insert(
-    realmId: string,
     invitation: Invitation,
-    token: SessionToken
+    token: SecretToken
   ): void {
     this.#db.run(
       `INSERT INTO invitations (id, realm_id, token_hash, role, email, created_by, created_at, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       invitation.id,
-      realmId,
+      this.#realmId,
       token.digest,
       invitation.role,
       invitation.email,
@@ -44,76 +44,59 @@ export class InvitationRepository {
   }
 
   byToken(
-    realmId: string,
-    token: SessionToken,
+    token: SecretToken,
     now: number
   ): Invitation | null {
-    const row = this.#db.get<InvitationRow>(
+    return this.#db.get<Invitation>(
       `SELECT ${kColumns} FROM invitations
        WHERE realm_id = ? AND token_hash = ? AND expires_at > ?`,
-      realmId,
+      this.#realmId,
       token.digest,
       now
-    );
-
-    return row === undefined ? null : toInvitation(row);
+    ) ?? null;
   }
 
   byId(
-    realmId: string,
     id: string,
     now: number
   ): Invitation | null {
-    const row = this.#db.get<InvitationRow>(
+    return this.#db.get<Invitation>(
       `SELECT ${kColumns} FROM invitations
        WHERE realm_id = ? AND id = ? AND expires_at > ?`,
-      realmId,
+      this.#realmId,
       id,
       now
-    );
-
-    return row === undefined ? null : toInvitation(row);
+    ) ?? null;
   }
 
   live(
-    realmId: string,
     now: number
   ): Invitation[] {
-    return this.#db.all<InvitationRow>(
+    return this.#db.all<Invitation>(
       `SELECT ${kColumns} FROM invitations WHERE realm_id = ? AND expires_at > ?
        ORDER BY created_at, rowid`,
-      realmId,
+      this.#realmId,
       now
-    ).map(toInvitation);
+    );
   }
 
   delete(
     id: string
   ): void {
-    this.#db.run("DELETE FROM invitations WHERE id = ?", id);
+    this.#db.run(
+      "DELETE FROM invitations WHERE realm_id = ? AND id = ?",
+      this.#realmId,
+      id
+    );
   }
 
   deleteExpired(
-    realmId: string,
     now: number
   ): void {
     this.#db.run(
       "DELETE FROM invitations WHERE realm_id = ? AND expires_at <= ?",
-      realmId,
+      this.#realmId,
       now
     );
   }
-}
-
-function toInvitation(
-  row: InvitationRow
-): Invitation {
-  return {
-    id: row.id,
-    role: row.role,
-    email: row.email,
-    createdBy: row.created_by,
-    createdAt: row.created_at,
-    expiresAt: row.expires_at
-  };
 }

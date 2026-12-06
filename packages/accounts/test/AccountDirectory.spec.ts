@@ -17,6 +17,7 @@ import {
   databaseWith,
   insertAccount,
   insertAgentToken,
+  findMembership,
   name
 } from "./helpers/accounts.ts";
 import { solidPng } from "./helpers/avatar/images.ts";
@@ -100,8 +101,9 @@ describe("AccountDirectory.transferOwnership", () => {
     const [alice, bob] = database.accounts;
     const carol = insertAccount(database, AccountEntity.register(name("Carol")));
     addMembership(database, Membership.active("third", carol.id, "member"));
-    const directory = createDirectory(database);
-    directory.openRealm(OTHER_REALM);
+    const directory = createDirectory(database, {
+      openRealmIds: () => [OTHER_REALM]
+    });
 
     const owner = directory.transferOwnership(alice.id, name("bob"));
 
@@ -110,7 +112,7 @@ describe("AccountDirectory.transferOwnership", () => {
     assert.equal(directory.account(alice.id)?.owner, false);
     for (const realmId of [REALM, OTHER_REALM, "third"]) {
       assert.deepEqual(
-        database.memberships.find(realmId, alice.id),
+        findMembership(database, realmId, alice.id),
         Membership.active(realmId, alice.id, "admin")
       );
     }
@@ -155,18 +157,6 @@ describe("AccountDirectory.transferOwnership", () => {
   });
 });
 
-describe("AccountDirectory.openRealm", () => {
-  test("refuses a realm that is already open until it closes", () => {
-    const directory = createDirectory();
-
-    directory.openRealm(REALM);
-
-    assert.throws(() => directory.openRealm(REALM), Error);
-    directory.closeRealm(REALM);
-    directory.openRealm(REALM);
-  });
-});
-
 describe("AccountDirectory.replaceAvatar", () => {
   test("encodes the image, stores it and emits changed and the new profile", async() => {
     using database = databaseWith("Alice");
@@ -184,7 +174,7 @@ describe("AccountDirectory.replaceAvatar", () => {
     assert.equal(changes, 1);
     assert.equal(
       account.avatar,
-      `/api/accounts/${alice.id}/avatar?v=${directory.avatar(alice.id)?.hash}`
+      `/api/accounts/${alice.id}/avatar?v=${database.avatars.find(alice.id)?.hash}`
     );
     assert.deepEqual(profiles, [account]);
     assert.deepEqual(directory.account(alice.id), account);
@@ -204,7 +194,7 @@ describe("AccountDirectory.replaceAvatar", () => {
       InvalidAvatarError
     );
     assert.equal(changes, 0);
-    assert.equal(directory.avatar(alice.id), null);
+    assert.equal(database.avatars.find(alice.id), null);
   });
 
   test("refuses an unknown account", async() => {

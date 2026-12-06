@@ -9,10 +9,10 @@ export * from "./auth/errors/InvalidCredentialsError.ts";
 export type { AccountsExtension } from "./room/AccountsExtension.ts";
 export * from "./account/errors/AccountChangeRefusedError.ts";
 export * from "./account/errors/UsernameTakenError.ts";
-export {
-  shareLinkSubject,
-  type ShareLinkCreation,
-  type ShareLinks
+export { shareLinkSubject } from "./share/ShareLink.ts";
+export type {
+  ShareLinkCreation,
+  ShareLinks
 } from "./share/ShareLinks.ts";
 export type {
   AgentTokenCreation,
@@ -33,4 +33,4 @@ export * from "./registration/errors/AccountPendingError.ts";
 export * from "./registration/errors/AccessRequestsFullError.ts";
 export * from "./realm/errors/InvitationRequiredError.ts";
 export * from "./realm/errors/MembershipRequiredError.ts";
-export type { PreferenceOverrides } from "./store/PreferenceRepository.ts";
+export type { PreferenceOverrides } from "./account/PreferenceRepository.ts";

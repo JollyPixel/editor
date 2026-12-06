@@ -2,14 +2,15 @@
 import { randomUUID } from "node:crypto";
 
 // Import Internal Dependencies
+import type { AccountRoles } from "../auth/AccountRoles.ts";
+import { SecretToken } from "../auth/SecretToken.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
-import { SessionToken } from "../session/SessionToken.ts";
-import type { InvitationRepository } from "../store/InvitationRepository.ts";
 import {
   INVITATION_LIFETIME_MS,
   invitationEmailSchema,
   type Invitation
 } from "./Invitation.ts";
+import type { InvitationRepository } from "./InvitationRepository.ts";
 import { InvitationNotFoundError } from "./errors/InvitationNotFoundError.ts";
 import { InvitationRefusedError } from "./errors/InvitationRefusedError.ts";
 
@@ -53,7 +54,7 @@ export class Invitations {
     }
     const email = parseEmail(creation.email);
     const now = Date.now();
-    const token = SessionToken.mint();
+    const token = SecretToken.mint();
     const invitation: Invitation = {
       id: randomUUID(),
       role: creation.role,
@@ -62,9 +63,9 @@ export class Invitations {
       createdAt: now,
       expiresAt: now + INVITATION_LIFETIME_MS
     };
-    this.#repository.deleteExpired(this.#members.realmId, now);
-    this.#repository.insert(this.#members.realmId, invitation, token);
-    this.#members.record({
+    this.#repository.deleteExpired(now);
+    this.#repository.insert(invitation, token);
+    this.#members.events.emit("activity", {
       type: "invitation-created",
       actorId,
       invitationId: invitation.id,
@@ -83,7 +84,7 @@ export class Invitations {
     this.#assertAdmin(actorId);
 
     return this.#repository
-      .live(this.#members.realmId, Date.now())
+      .live(Date.now())
       .filter((invitation) => this.#members.isAdmin(invitation.createdBy));
   }
 
@@ -92,16 +93,12 @@ export class Invitations {
     invitationId: string
   ): Invitation {
     this.#assertAdmin(actorId);
-    const invitation = this.#repository.byId(
-      this.#members.realmId,
-      invitationId,
-      Date.now()
-    );
+    const invitation = this.#repository.byId(invitationId, Date.now());
     if (invitation === null) {
       throw new InvitationNotFoundError();
     }
     this.#repository.delete(invitation.id);
-    this.#members.record({
+    this.#members.events.emit("activity", {
       type: "invitation-revoked",
       actorId,
       invitationId: invitation.id,
@@ -117,6 +114,26 @@ export class Invitations {
     if (!this.#members.isAdmin(actorId)) {
       throw new InvitationRefusedError("only an admin manages invitations");
     }
+  }
+}
+
+export function assertRedeemable(
+  invitation: Invitation,
+  verifiedEmails: readonly string[],
+  roles: AccountRoles
+): void {
+  if (
+    invitation.email !== null &&
+    !verifiedEmails.some((email) => email.toLowerCase() === invitation.email)
+  ) {
+    throw new InvitationRefusedError(
+      "the invitation is for another email address"
+    );
+  }
+  if (!roles.has(invitation.role)) {
+    throw new InvitationRefusedError(
+      `the invited role "${invitation.role}" is no longer a role of the project`
+    );
   }
 }
 

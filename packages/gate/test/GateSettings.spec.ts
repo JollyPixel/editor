@@ -20,8 +20,8 @@ describe("GateSettings", () => {
     const settings = GateSettings.parse(kRequired);
 
     assert.deepEqual(
-      [settings.host, settings.port, settings.studioUrl.href, settings.publicUrl.href, settings.secure],
-      ["127.0.0.1", 3100, "http://127.0.0.1:3000/", "https://studio.example.com/", true]
+      [settings.host, settings.port, settings.studioUrl.href, settings.publicUrl.href],
+      ["127.0.0.1", 3100, "http://127.0.0.1:3000/", "https://studio.example.com/"]
     );
     assert.equal(settings.database("/srv"), path.resolve("/srv", "gate/identities.db"));
     assert.deepEqual([...settings.providers()], []);

@@ -15,6 +15,7 @@ import {
   createMembers,
   databaseWith,
   databaseWithRetiredRole,
+  findMembership,
   name,
   registration
 } from "../helpers/accounts.ts";
@@ -46,7 +47,7 @@ describe("MemberDirectory.register", () => {
     await activeAccount(members.register(registration("Bob"), ADDRESS));
 
     assert.deepEqual(roles(members), ["Alice:admin:owner", "Bob:spectator"]);
-    assert.equal(database.memberships.find(REALM, alice.id), null);
+    assert.equal(findMembership(database, REALM, alice.id), null);
   });
 
   test("keeps a registration pending under the request policy", async() => {
@@ -139,7 +140,7 @@ describe("MemberDirectory.assignRole", () => {
     members.assignRole(alice.id, name("bob"), "member");
 
     assert.equal(members.member(bob.id)?.role, "member");
-    assert.equal(database.memberships.find(OTHER_REALM, bob.id)?.role, "spectator");
+    assert.equal(findMembership(database, OTHER_REALM, bob.id)?.role, "spectator");
   });
 
   test("refuses a role that is not declared", () => {

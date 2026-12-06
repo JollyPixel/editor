@@ -6,14 +6,12 @@ import { TRUSTED_SIGN_IN_SECRET_MIN_LENGTH } from "@jolly-pixel/server";
 import * as z from "zod";
 
 // Import Internal Dependencies
-import {
-  GATE_URL_PATH,
-  type FooterLink
-} from "./pages/pages.ts";
+import { providerCallbackUrl } from "./GateRoutes.ts";
+import type { TrustProxy } from "./GateServer.ts";
+import type { FooterLink } from "./pages/PageContent.ts";
 import { GitHubProvider } from "./providers/GitHubProvider.ts";
 import { GoogleProvider } from "./providers/GoogleProvider.ts";
 import type { OAuthProvider } from "./providers/OAuthProvider.ts";
-import type { TrustProxy } from "./GateServer.ts";
 
 // CONSTANTS
 export const DEFAULT_GATE_PORT = 3100;
@@ -153,33 +151,23 @@ export class GateSettings {
     this.#google = data.google === undefined ? null : { ...data.google };
   }
 
-  get secure(): boolean {
-    return this.publicUrl.protocol === "https:";
-  }
-
   database(
     base: string
   ): string {
     return path.resolve(base, this.#database);
   }
 
-  callbackUrl(
-    providerId: string
-  ): string {
-    return new URL(`.${GATE_URL_PATH}${providerId}/callback`, this.publicUrl).href;
-  }
-
   * providers(): IterableIterator<OAuthProvider> {
     if (this.#github !== null) {
       yield new GitHubProvider({
         ...this.#github,
-        redirectUri: this.callbackUrl("github")
+        redirectUri: providerCallbackUrl(this.publicUrl, "github")
       });
     }
     if (this.#google !== null) {
       yield new GoogleProvider({
         ...this.#google,
-        redirectUri: this.callbackUrl("google")
+        redirectUri: providerCallbackUrl(this.publicUrl, "google")
       });
     }
   }

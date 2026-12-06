@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  randomBytes,
-  randomUUID
-} from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 // Import Third-party Dependencies
 import { Emitter } from "@openally/emitt";
@@ -28,16 +25,15 @@ import {
 } from "./auth/AccountsThrottle.ts";
 import { InvalidCredentialsError } from "./auth/errors/InvalidCredentialsError.ts";
 import {
-  AvatarImage,
-  type StoredAvatar
-} from "./avatar/AvatarImage.ts";
+  accountSubjects,
+  roleSubjects
+} from "./auth/IssuedCredentials.ts";
+import { AvatarImage } from "./avatar/AvatarImage.ts";
 import { avatarPath } from "./http/routes.ts";
 import { MasterPassword } from "./registration/MasterPassword.ts";
 import { ServerClaimedError } from "./registration/errors/ServerClaimedError.ts";
 import { Membership } from "./realm/Membership.ts";
-import { PasswordDigest } from "./session/PasswordDigest.ts";
-import { agentTokenSubject } from "./agent/AgentToken.ts";
-import { shareLinkSubject } from "./share/ShareLinks.ts";
+import type { PasswordDigest } from "./session/PasswordDigest.ts";
 import type { AccountsDatabase } from "./store/AccountsDatabase.ts";
 
 // CONSTANTS
@@ -53,6 +49,11 @@ export interface AccountDirectoryOptions {
   throttle?: AccountsThrottleOptions;
   maxConcurrentHashes?: number;
   masterPassword?: string;
+  /**
+   * Realms open in this process, which the former owner keeps as an admin
+   * after a transfer even when they hold no membership yet.
+   */
+  openRealmIds?: () => Iterable<string>;
 }
 
 export type AccountDirectoryEventMap = {
@@ -67,7 +68,7 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
   #throttle: AccountsThrottle;
   #hashes: Mutex;
   #masterPassword: MasterPassword | null;
-  #realms = new Set<string>();
+  #openRealmIds: () => Iterable<string>;
   #dummyHash: Promise<PasswordHash> | null = null;
 
   constructor(
@@ -83,25 +84,11 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     this.#masterPassword = options.masterPassword === undefined ?
       null :
       new MasterPassword(options.masterPassword);
+    this.#openRealmIds = options.openRealmIds ?? (() => []);
   }
 
   get claimed(): boolean {
     return this.database.accounts.size > 0;
-  }
-
-  openRealm(
-    realmId: string
-  ): void {
-    if (this.#realms.has(realmId)) {
-      throw new Error(`the realm "${realmId}" is already open`);
-    }
-    this.#realms.add(realmId);
-  }
-
-  closeRealm(
-    realmId: string
-  ): void {
-    this.#realms.delete(realmId);
   }
 
   async admitRegistration(
@@ -124,7 +111,7 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
 
   insert(
     username: Username,
-    hash: PasswordHash
+    hash: PasswordHash | null
   ): AccountEntity {
     if (this.database.accounts.named(username) !== null) {
       throw new UsernameTakenError(username.value);
@@ -152,18 +139,15 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     return owner;
   }
 
-  async provision(
+  provision(
     username: Username
-  ): Promise<AccountEntity> {
+  ): AccountEntity {
     if (!this.claimed) {
       throw new AccountChangeRefusedError(
         "the server has no owner: its first account registers with a password"
       );
     }
-    const hash = await this.hash(
-      PasswordDigest.parse(randomBytes(32).toString("base64url"))
-    );
-    const account = this.database.transaction(() => this.insert(username, hash));
+    const account = this.database.transaction(() => this.insert(username, null));
     this.emit("changed");
 
     return account;
@@ -199,7 +183,7 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     const valid = await this.#hashing(
       () => verifyPassword(password.value, hash)
     );
-    if (stored === null || !valid) {
+    if (stored === null || stored.hash === null || !valid) {
       throw new InvalidCredentialsError();
     }
     await this.#throttle.forgiveLogin(
@@ -234,22 +218,20 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
       target.assertNotOwner();
       const realms = new Set([
         ...this.database.memberships.realmIds(),
-        ...this.#realms
+        ...this.#openRealmIds()
       ]);
       for (const realmId of realms) {
-        this.database.memberships.save(
+        this.database.realm(realmId).members.save(
           Membership.active(realmId, actor.id, ADMIN_ROLE)
         );
       }
-      const transferred = target.withOwnership(true);
-      this.database.accounts.save(transferred);
+      this.database.accounts.assignOwner(target.id);
 
-      return transferred;
+      return target.withOwnership(true);
     });
     this.emit("changed");
-    this.revoke(owner.id);
-    for (const tokenId of this.database.agentTokens.liveIdsOwnedBy(owner.id)) {
-      this.revoke(agentTokenSubject(tokenId));
+    for (const subject of roleSubjects(owner.id, this.database.issuedBy(owner.id))) {
+      this.revoke(subject);
     }
 
     return owner;
@@ -268,20 +250,15 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
         );
       }
       target.assertNotOwner();
-      const revoked = [
+      const subjects = accountSubjects(
         target.id,
-        ...this.database.shareLinks
-          .idsCreatedBy(target.id)
-          .map((linkId) => shareLinkSubject(linkId)),
-        ...this.database.agentTokens
-          .liveIdsOwnedBy(target.id)
-          .map((tokenId) => agentTokenSubject(tokenId))
-      ];
+        this.database.issuedBy(target.id)
+      );
       this.database.accounts.delete(target.id);
 
       return {
         account: target,
-        subjects: revoked
+        subjects
       };
     });
     this.emit("changed");
@@ -308,12 +285,6 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     this.emit("profile", replaced);
 
     return replaced;
-  }
-
-  avatar(
-    accountId: string
-  ): StoredAvatar | null {
-    return this.database.avatars.find(accountId);
   }
 
   revoke(

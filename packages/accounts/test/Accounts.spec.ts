@@ -79,6 +79,18 @@ describe("Accounts.provision", () => {
   });
 });
 
+describe("Accounts.hasPassword", () => {
+  test("tells an account registered with a password from a provisioned one", async() => {
+    using accounts = createAccounts();
+    const alice = await accounts.createOwner({ username: "Alice", password: PASSWORD.value });
+    const bob = await accounts.provision("Bob");
+
+    assert.equal(accounts.hasPassword(alice.id), true);
+    assert.equal(accounts.hasPassword(bob.id), false);
+    assert.equal(accounts.hasPassword("nobody"), false);
+  });
+});
+
 describe("Accounts.realm", () => {
   test("opens each realm once until it is disposed", () => {
     using accounts = createAccounts();

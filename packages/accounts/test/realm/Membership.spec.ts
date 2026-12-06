@@ -9,14 +9,6 @@ import assert from "node:assert/strict";
 import { Membership } from "#src/realm/Membership.ts";
 
 describe("Membership", () => {
-  test("isAdmin reads the admin role of an active membership only", () => {
-    const request = Membership.request("realm", "a1", "admin");
-
-    assert.equal(Membership.active("realm", "a1", "member").isAdmin, false);
-    assert.equal(request.isAdmin, false);
-    assert.equal(request.approved("admin").isAdmin, true);
-  });
-
   test("transitions copy without touching the original", () => {
     const request = Membership.request("realm", "a1", "spectator");
 

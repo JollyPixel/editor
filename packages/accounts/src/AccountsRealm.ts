@@ -45,12 +45,10 @@ import { AccountsExtension } from "./room/AccountsExtension.ts";
 import type { CookieSessions } from "./session/CookieSessions.ts";
 import {
   SHARE_LINK_VIA,
+  shareLinkSubject,
   type ShareLink
 } from "./share/ShareLink.ts";
-import {
-  ShareLinks,
-  shareLinkSubject
-} from "./share/ShareLinks.ts";
+import { ShareLinks } from "./share/ShareLinks.ts";
 import type { AccountsDatabase } from "./store/AccountsDatabase.ts";
 
 export interface AccountsRealmOptions {
@@ -108,14 +106,15 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     this.#members = parts.members;
     this.#sessions = parts.sessions;
     this.#closed = parts.closed;
+    const store = parts.database.realm(this.id);
     this.extension = new AccountsExtension(parts.members);
-    this.shareLinks = new ShareLinks(parts.database.shareLinks, parts.members);
+    this.shareLinks = new ShareLinks(store.shareLinks, parts.members);
     this.agentTokens = new AgentTokens(
-      parts.database.agentTokens,
+      store.agentTokens,
       parts.database.agentAvatars,
       parts.members
     );
-    this.invitations = new Invitations(parts.database.invitations, parts.members);
+    this.invitations = new Invitations(store.invitations, parts.members);
   }
 
   get roles(): AccountRoles {
@@ -261,25 +260,25 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
   watchRevocations(
     listener: (subject: string) => void
   ): () => void {
-    return this.#members.subscribe("revoked", listener);
+    return this.#members.events.subscribe("revoked", listener);
   }
 
   watchDisconnections(
     listener: (subject: string) => void
   ): () => void {
-    return this.#members.subscribe("disconnected", listener);
+    return this.#members.events.subscribe("disconnected", listener);
   }
 
   watchActivity(
     listener: (activity: AccountActivity) => void
   ): () => void {
-    return this.#members.subscribe("activity", listener);
+    return this.#members.events.subscribe("activity", listener);
   }
 
   watchProfiles(
     listener: (subject: string, profile: PeerMetadata) => void
   ): () => void {
-    return this.#members.subscribe(
+    return this.#members.events.subscribe(
       "avatar",
       (subject, avatar) => listener(subject, {
         avatar

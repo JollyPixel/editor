@@ -8,12 +8,13 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   OTHER_REALM,
+  REALM,
   createMembers,
   databaseWith,
   name
 } from "../helpers/accounts.ts";
 import type { MemberDirectory } from "#src/realm/MemberDirectory.ts";
-import { SessionToken } from "#src/session/SessionToken.ts";
+import { SecretToken } from "#src/auth/SecretToken.ts";
 import { ShareLinks } from "#src/share/ShareLinks.ts";
 import { ShareLinkNotFoundError } from "#src/share/errors/ShareLinkNotFoundError.ts";
 import { ShareLinkRefusedError } from "#src/share/errors/ShareLinkRefusedError.ts";
@@ -30,9 +31,9 @@ interface Harness extends Disposable {
 function harness(): Harness {
   const database = databaseWith("Alice", "Bob", "Carol");
   const members = createMembers(database);
-  const links = new ShareLinks(database.shareLinks, members);
+  const links = new ShareLinks(database.realm(REALM).shareLinks, members);
   const revoked: string[] = [];
-  members.on("revoked", (subject) => revoked.push(subject));
+  members.events.on("revoked", (subject) => revoked.push(subject));
 
   return {
     database,
@@ -60,7 +61,7 @@ describe("ShareLinks", () => {
 
     assert.deepEqual(h.links.find(link.token), link);
     assert.deepEqual(h.links.bySubject(`share:${link.id}`), link);
-    assert.equal(h.links.find(SessionToken.mint().value), null);
+    assert.equal(h.links.find(SecretToken.mint().value), null);
     assert.equal(h.links.find("not a token"), null);
     assert.equal(h.links.bySubject(alice), null);
   });
@@ -177,7 +178,7 @@ describe("ShareLinks", () => {
     using h = harness();
     const [alice] = h.ids;
     const other = createMembers(h.database, { realmId: OTHER_REALM });
-    using otherLinks = new ShareLinks(h.database.shareLinks, other);
+    using otherLinks = new ShareLinks(h.database.realm(OTHER_REALM).shareLinks, other);
     const link = otherLinks.create({
       assetId: "map-1",
       createdBy: alice,

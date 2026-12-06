@@ -430,11 +430,11 @@ async function resolveAccount(
       `no account is named "${body.username}"`
     );
   }
-  if (existing.owner) {
+  if (existing.owner || accounts.hasPassword(existing.id)) {
     throw new ApiError(
       403,
       "refused",
-      "the owner signs in with its password"
+      "this account signs in with its password"
     );
   }
 

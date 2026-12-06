@@ -2,7 +2,7 @@
 import * as z from "zod";
 
 // Import Internal Dependencies
-import type { SqliteDatabase } from "./SqliteDatabase.ts";
+import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 
 // CONSTANTS
 const kOverridesSchema = z.record(z.string(), z.unknown());

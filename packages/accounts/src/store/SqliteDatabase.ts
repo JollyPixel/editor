@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type {
   DatabaseSync,
-  SQLInputValue
+  SQLInputValue,
+  SQLOutputValue
 } from "node:sqlite";
 
 // CONSTANTS
@@ -59,14 +60,19 @@ export class SqliteDatabase implements Disposable {
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow | undefined {
-    return this.#db.prepare(sql).get(...parameters) as TRow | undefined;
+    const row = this.#db.prepare(sql).get(...parameters);
+
+    return row === undefined ? undefined : toPlainRow<TRow>(row);
   }
 
   all<TRow>(
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow[] {
-    return this.#db.prepare(sql).all(...parameters) as unknown as TRow[];
+    return this.#db
+      .prepare(sql)
+      .all(...parameters)
+      .map((row) => toPlainRow<TRow>(row));
   }
 
   run(
@@ -102,4 +108,10 @@ export class SqliteDatabase implements Disposable {
   [Symbol.dispose](): void {
     this.close();
   }
+}
+
+function toPlainRow<TRow>(
+  row: Record<string, SQLOutputValue>
+): TRow {
+  return { ...row } as TRow;
 }

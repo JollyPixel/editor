@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { databaseWith } from "../helpers/accounts.ts";
-import { SessionToken } from "#src/session/SessionToken.ts";
+import { SecretToken } from "#src/auth/SecretToken.ts";
 
 // CONSTANTS
 const kNever = Number.MAX_SAFE_INTEGER;
@@ -16,7 +16,7 @@ describe("SessionRepository", () => {
   test("resolves an open session to its account until it is closed", () => {
     using database = databaseWith("Alice");
     const [alice] = database.accounts;
-    const token = SessionToken.mint();
+    const token = SecretToken.mint();
 
     database.sessions.open(token, alice.id, kNever);
     assert.equal(database.sessions.owner(token), alice.id);
@@ -30,7 +30,7 @@ describe("SessionRepository", () => {
     t.mock.timers.enable({ apis: ["Date"] });
     using database = databaseWith("Alice");
     const [alice] = database.accounts;
-    const token = SessionToken.mint();
+    const token = SecretToken.mint();
     database.sessions.open(token, alice.id, 1_000);
 
     t.mock.timers.tick(999);
@@ -43,8 +43,8 @@ describe("SessionRepository", () => {
   test("rejects a token it never minted while another session is open", () => {
     using database = databaseWith("Alice");
     const [alice] = database.accounts;
-    database.sessions.open(SessionToken.mint(), alice.id, kNever);
+    database.sessions.open(SecretToken.mint(), alice.id, kNever);
 
-    assert.equal(database.sessions.owner(SessionToken.mint()), null);
+    assert.equal(database.sessions.owner(SecretToken.mint()), null);
   });
 });

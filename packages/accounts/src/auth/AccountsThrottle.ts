@@ -10,16 +10,22 @@ import { AccountsThrottledError } from "./errors/AccountsThrottledError.ts";
 
 // CONSTANTS
 const kDefaultAttempts = 10;
+const kDefaultUsernameAttempts = 100;
 const kDefaultRegistrations = 10;
 const kDefaultWindowMs = 15 * 60 * 1_000;
 
 export interface AccountsThrottleOptions {
   /**
-   * Failed logins allowed per username, and per client address, within
-   * `windowMs`.
+   * Failed logins allowed per client address within `windowMs`.
    * @default 10
    */
   attempts?: number;
+  /**
+   * Failed logins allowed per username, from every address together, within
+   * `windowMs`.
+   * @default 100
+   */
+  usernameAttempts?: number;
   /**
    * Registrations allowed per client address within `windowMs`.
    * @default 10
@@ -31,8 +37,14 @@ export interface AccountsThrottleOptions {
   windowMs?: number;
 }
 
+interface Reservation {
+  limiter: RateLimiterMemory;
+  key: string;
+}
+
 export class AccountsThrottle {
-  #logins: RateLimiterMemory;
+  #addressLogins: RateLimiterMemory;
+  #usernameLogins: RateLimiterMemory;
   #registrations: RateLimiterMemory;
 
   constructor(
@@ -40,12 +52,17 @@ export class AccountsThrottle {
   ) {
     const {
       attempts = kDefaultAttempts,
+      usernameAttempts = kDefaultUsernameAttempts,
       registrations = kDefaultRegistrations,
       windowMs = kDefaultWindowMs
     } = options;
     const duration = Math.ceil(windowMs / 1_000);
-    this.#logins = new RateLimiterMemory({
+    this.#addressLogins = new RateLimiterMemory({
       points: attempts,
+      duration
+    });
+    this.#usernameLogins = new RateLimiterMemory({
+      points: usernameAttempts,
       duration
     });
     this.#registrations = new RateLimiterMemory({
@@ -58,9 +75,15 @@ export class AccountsThrottle {
     username: Username,
     address: string
   ): Promise<void> {
-    const retryAfterMs = await reserve(this.#logins, [
-      userKey(username),
-      addressKey(address)
+    const retryAfterMs = await reserve([
+      {
+        limiter: this.#usernameLogins,
+        key: userKey(username)
+      },
+      {
+        limiter: this.#addressLogins,
+        key: addressKey(address)
+      }
     ]);
     if (retryAfterMs > 0) {
       throw new AccountsThrottledError(
@@ -75,16 +98,19 @@ export class AccountsThrottle {
     address: string
   ): Promise<void> {
     await Promise.all([
-      this.#logins.delete(userKey(username)),
-      this.#logins.reward(addressKey(address), 1)
+      this.#usernameLogins.delete(userKey(username)),
+      this.#addressLogins.reward(addressKey(address), 1)
     ]);
   }
 
   async reserveRegistration(
     address: string
   ): Promise<void> {
-    const retryAfterMs = await reserve(this.#registrations, [
-      addressKey(address)
+    const retryAfterMs = await reserve([
+      {
+        limiter: this.#registrations,
+        key: addressKey(address)
+      }
     ]);
     if (retryAfterMs > 0) {
       throw new AccountsThrottledError(
@@ -96,11 +122,10 @@ export class AccountsThrottle {
 }
 
 async function reserve(
-  limiter: RateLimiterMemory,
-  keys: string[]
+  reservations: Reservation[]
 ): Promise<number> {
   const outcomes = await Promise.allSettled(
-    keys.map((key) => limiter.consume(key))
+    reservations.map(({ limiter, key }) => limiter.consume(key))
   );
   const waits = outcomes.flatMap((outcome) => (
     outcome.status === "rejected" ? [retryAfterMs(outcome.reason)] : []
@@ -110,9 +135,9 @@ async function reserve(
   }
 
   await Promise.all(
-    keys
-      .filter((_key, index) => outcomes[index].status === "fulfilled")
-      .map((key) => limiter.reward(key, 1))
+    reservations
+      .filter((_reservation, index) => outcomes[index].status === "fulfilled")
+      .map(({ limiter, key }) => limiter.reward(key, 1))
   );
 
   return Math.max(1, ...waits);

@@ -2,12 +2,11 @@
 import { randomUUID } from "node:crypto";
 
 // Import Internal Dependencies
+import { SecretToken } from "../auth/SecretToken.ts";
 import { AvatarImage } from "../avatar/AvatarImage.ts";
+import type { AvatarRepository } from "../avatar/AvatarRepository.ts";
 import { agentAvatarPath } from "../http/routes.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
-import { SessionToken } from "../session/SessionToken.ts";
-import type { AgentTokenRepository } from "../store/AgentTokenRepository.ts";
-import type { AvatarRepository } from "../store/AvatarRepository.ts";
 import {
   AGENT_TOKEN_DEFAULT_NAME,
   AGENT_TOKEN_NAME_MAX_LENGTH,
@@ -16,6 +15,10 @@ import {
   agentTokenSubject,
   type AgentToken
 } from "./AgentToken.ts";
+import type {
+  AgentTokenRepository,
+  StoredAgentToken
+} from "./AgentTokenRepository.ts";
 import { AgentTokenNotFoundError } from "./errors/AgentTokenNotFoundError.ts";
 import { AgentTokenRefusedError } from "./errors/AgentTokenRefusedError.ts";
 
@@ -65,15 +68,15 @@ export class AgentTokens {
       throw new AgentTokenRefusedError("the owner is not a member");
     }
 
-    const value = SessionToken.mint();
+    const value = SecretToken.mint();
     const token: AgentToken = {
       id: randomUUID(),
       ownerId: creation.ownerId,
       name: name.data,
       createdAt: Date.now()
     };
-    this.#repository.insert(this.#members.realmId, token, value);
-    this.#members.record({
+    this.#repository.insert(token, value);
+    this.#members.events.emit("activity", {
       type: "agent-token-created",
       actorId: token.ownerId,
       tokenId: token.id,
@@ -89,52 +92,45 @@ export class AgentTokens {
   find(
     value: string
   ): AgentToken | null {
-    const token = SessionToken.parse(value);
+    const token = SecretToken.parse(value);
+    const stored = token === null ? null : this.#repository.live(token);
 
-    return token === null ?
-      null :
-      this.#repository.live(this.#members.realmId, token);
+    return stored === null ? null : toAgentToken(stored);
   }
 
   bySubject(
     subject: string
   ): AgentToken | null {
     const tokenId = agentTokenId(subject);
+    const stored = tokenId === null ? null : this.#repository.byId(tokenId);
 
-    return tokenId === null ?
-      null :
-      this.#repository.byId(this.#members.realmId, tokenId);
+    return stored === null ? null : toAgentToken(stored);
   }
 
   ownedBy(
     ownerId: string
   ): AgentToken[] {
-    return this.#repository.ownedBy(this.#members.realmId, ownerId);
+    return this.#repository.ownedBy(ownerId).map(toAgentToken);
   }
 
   revoke(
     ownerId: string,
     tokenId: string
   ): AgentToken {
-    const token = this.#repository.revoke(
-      this.#members.realmId,
-      tokenId,
-      ownerId,
-      Date.now()
-    );
+    const token = this.#repository.revoke(tokenId, ownerId, Date.now());
     if (token === null) {
       throw new AgentTokenNotFoundError();
     }
 
-    this.#members.revoke(agentTokenSubject(token.id));
-    this.#members.record({
+    this.#members.events.emit("revoked", agentTokenSubject(token.id));
+    this.#members.events.emit("activity", {
       type: "agent-token-revoked",
       actorId: ownerId,
       tokenId: token.id,
       name: token.name
     });
 
-    return token;
+    return toAgentToken(token);
   }
 
   disconnect(
@@ -142,9 +138,9 @@ export class AgentTokens {
     tokenId: string
   ): AgentToken {
     const token = this.#owned(ownerId, tokenId);
-    this.#members.disconnect(agentTokenSubject(token.id));
+    this.#members.events.emit("disconnected", agentTokenSubject(token.id));
 
-    return token;
+    return toAgentToken(token);
   }
 
   async replaceAvatar(
@@ -155,11 +151,15 @@ export class AgentTokens {
     const avatar = await AvatarImage.encode(image);
     const token = this.#owned(ownerId, tokenId);
     this.#avatars.replace(token.id, avatar);
-    const replaced = {
+    const replaced = toAgentToken({
       ...token,
-      avatar: agentAvatarPath(token.id, avatar.hash)
-    };
-    this.#members.reprofile(agentTokenSubject(token.id), replaced.avatar);
+      avatarHash: avatar.hash
+    });
+    this.#members.events.emit(
+      "avatar",
+      agentTokenSubject(token.id),
+      replaced.avatar ?? null
+    );
 
     return replaced;
   }
@@ -167,12 +167,27 @@ export class AgentTokens {
   #owned(
     ownerId: string,
     tokenId: string
-  ): AgentToken {
-    const token = this.ownedBy(ownerId).find((owned) => owned.id === tokenId);
+  ): StoredAgentToken {
+    const token = this.#repository
+      .ownedBy(ownerId)
+      .find((owned) => owned.id === tokenId);
     if (token === undefined) {
       throw new AgentTokenNotFoundError();
     }
 
     return token;
   }
+}
+
+function toAgentToken(
+  stored: StoredAgentToken
+): AgentToken {
+  const { avatarHash, ...token } = stored;
+
+  return avatarHash === null ?
+    token :
+    {
+      ...token,
+      avatar: agentAvatarPath(token.id, avatarHash)
+    };
 }

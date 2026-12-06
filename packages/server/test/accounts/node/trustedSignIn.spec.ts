@@ -249,14 +249,17 @@ describe("trusted sign-in", () => {
     assert.equal(response.status, 201);
   });
 
-  test("never signs the owner in", async() => {
+  test("never signs in an account that has a password, the owner's included", async() => {
     await using server = await trustedServer("open");
+    await server.browser().client.register("Bob", "correct horse");
 
-    const response = await server.signIn({ username: kOwner.toUpperCase() });
+    for (const username of [kOwner.toUpperCase(), "Bob"]) {
+      const response = await server.signIn({ username });
 
-    assert.equal(response.status, 403);
-    assert.equal((await response.json()).code, "refused");
-    assert.equal(response.headers.get("set-cookie"), null);
+      assert.equal(response.status, 403, username);
+      assert.equal((await response.json()).code, "refused");
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
   });
 
   test("refuses to create the first account of an unclaimed server", async() => {

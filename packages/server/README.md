@@ -190,7 +190,9 @@ const hosting = settings.hosting(process.cwd());
   upgrade, besides localhost and IP addresses (`allowedHosts`).
 - `JOLLY_TRUST_PROXY`: `true`, or comma-separated proxy addresses and CIDR
   ranges whose `X-Forwarded-For` and `X-Forwarded-Proto` the API believes
-  (`trustProxy`).
+  (`trustProxy`). Prefer the addresses: with `true`, a client that sends its
+  own `X-Forwarded-For` picks the address the login and registration
+  throttles count against.
 - `JOLLY_SOCKET_COMPRESSION`: `false` to send socket messages uncompressed
   (`compression`).
 - `JOLLY_TRUSTED_SIGN_IN_SECRET`: at least 32 characters, to open the
@@ -241,10 +243,10 @@ and a JSON body:
 
 - `username`: the account to sign in, case ignored.
 - `create`: `true` to create a new account with that name, which has no
-  usable password; a taken name answers 409 `username-taken`, so the host
-  never signs someone into an account it did not create for them. Defaults
-  to `false`, which signs an existing account in and answers 404 for an
-  unknown name.
+  password; a taken name answers 409 `username-taken`, so the host never
+  signs someone into an account it did not create for them. Defaults to
+  `false`, which signs an existing account without a password in and
+  answers 404 for an unknown name.
 - `invitation`: `{ token, emails? }`, in a project's route only. `token` is
   the credential of an invitation link, and `emails` the addresses the
   host's provider vouches for. The account joins with the invitation's role
@@ -264,8 +266,10 @@ project.
 The reply sets the session cookie and carries
 `{ status, created, account }`: 201 when the account was created, 200
 otherwise, and 202 with `status: "pending"` while the access request waits.
-The route never signs the owner in (403), and refuses to create an account
-before the server has its owner (409). The host forwards the `Set-Cookie`
+The route never signs in an account that has a password, the owner included
+(403 `refused`), so neither the secret nor the host's own records open an
+account someone protects with a password. It also refuses to create an
+account before the server has its owner (409). The host forwards the `Set-Cookie`
 header to the browser; it sends `X-Forwarded-Proto: https` from an address in
 `trustProxy` for the cookie to be `Secure`.
 

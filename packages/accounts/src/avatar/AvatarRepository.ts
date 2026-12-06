@@ -1,6 +1,6 @@
 // Import Internal Dependencies
-import type { StoredAvatar } from "../avatar/AvatarImage.ts";
-import type { SqliteDatabase } from "./SqliteDatabase.ts";
+import type { StoredAvatar } from "./AvatarImage.ts";
+import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 
 // CONSTANTS
 const kTables = {

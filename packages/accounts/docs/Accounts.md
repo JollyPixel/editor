@@ -78,7 +78,7 @@ interface ShareLink {
 }
 ```
 
-A link that lets people without an account open one asset. `token` is the credential the link carries, so anyone who reads it can open the asset. `createdBy` is the account id of its creator. Both times are epoch milliseconds; `expiresAt` is `null` for a link that never expires. `shareLinkSchema` parses one. A guest connected through it carries `via: "link"` (`SHARE_LINK_VIA`) in its profile.
+A link that lets people without an account open one asset. `token` is the credential the link carries, so anyone who reads it can open the asset. `createdBy` is the account id of its creator. Both times are epoch milliseconds; `expiresAt` is `null` for a link that never expires. `shareLinkSchema` parses one. A guest connected through it carries `via: "link"` (`SHARE_LINK_VIA`) in its profile. Its peer subject is `share:<link id>`: `shareLinkSubject(linkId)` builds it, and `shareLinkId(subject)` reads the id back, or returns `null` for any other subject.
 
 ## `AgentToken`
 
