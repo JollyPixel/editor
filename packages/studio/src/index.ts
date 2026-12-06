@@ -22,7 +22,7 @@ import {
 } from "../shared/editorPageRebuilt.ts";
 import {
   SHELL_PREFERENCES,
-  STUDIO_PREFERENCES
+  STUDIO_GENERAL_PREFERENCES
 } from "../shared/preferences.ts";
 import { EditorRegistry } from "./editors/EditorRegistry.ts";
 import { EditorPrefetch } from "./editors/EditorPrefetch.ts";
@@ -147,7 +147,7 @@ async function boot(): Promise<void> {
   }
 
   if (
-    preferences.values(STUDIO_PREFERENCES).prefetchEditors &&
+    preferences.values(STUDIO_GENERAL_PREFERENCES).prefetchEditors &&
     navigator.connection?.saveData !== true
   ) {
     whenIdle(

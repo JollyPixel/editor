@@ -125,7 +125,7 @@ describe("StudioSession debug tab", () => {
     disposeSession();
 
     const cleared = playSession(new Preferences({
-      overrides: [["studio", { clearDebugOnPlay: true }]]
+      overrides: [["studio-general", { clearDebugOnPlay: true }]]
     }));
     cleared.play.log.append([kError]);
     postFromGame({ type: "jolly-play-start", scene: "scene-1", time: 0 });

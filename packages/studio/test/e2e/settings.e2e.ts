@@ -120,7 +120,7 @@ test("rebinds a shortcut and refuses a chord another action holds", async({ stud
 test("binds a camera move to a modifier pressed alone", async({ studio, account, page }) => {
   await studio.goto();
   await studio.account.openSettings(account);
-  await studio.settings.section("Camera").click();
+  await studio.settings.section("Viewport").click();
   const down = studio.settings.shortcut("camera", "down");
 
   await down.getByRole("button", { name: "Change" }).click();
@@ -141,7 +141,7 @@ test("binds a camera move to a modifier pressed alone", async({ studio, account,
 test("warns when a camera key also triggers an editor shortcut", async({ studio, account, page }) => {
   await studio.goto();
   await studio.account.openSettings(account);
-  await studio.settings.section("Camera").click();
+  await studio.settings.section("Viewport").click();
   const forward = studio.settings.shortcut("camera", "forward");
 
   await forward.getByRole("button", { name: "Change" }).click();

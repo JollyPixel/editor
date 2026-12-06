@@ -17,8 +17,8 @@ import { registerAccount } from "../../test/e2e/support/account.ts";
 import { installProbe } from "./pageProbe.ts";
 import {
   StudioPage,
-  STUDIO_PREFERENCES_PATH,
-  STUDIO_PREFERENCES_STORAGE_KEY,
+  STUDIO_GENERAL_PATH,
+  STUDIO_GENERAL_STORAGE_KEY,
   TABS_STORAGE_KEY,
   type StudioMode
 } from "./StudioPage.ts";
@@ -114,7 +114,7 @@ export class BenchBrowser {
       seedLocalStorage,
       {
         ...(options.prefetch ? {} : {
-          [STUDIO_PREFERENCES_STORAGE_KEY]: JSON.stringify(kNoPrefetch)
+          [STUDIO_GENERAL_STORAGE_KEY]: JSON.stringify(kNoPrefetch)
         }),
         ...options.storage
       }
@@ -129,7 +129,7 @@ export class BenchBrowser {
     if (options.mode === "online") {
       await registerAccount(context.request);
       if (!options.prefetch) {
-        await context.request.put(STUDIO_PREFERENCES_PATH, {
+        await context.request.put(STUDIO_GENERAL_PATH, {
           data: kNoPrefetch
         });
       }

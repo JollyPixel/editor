@@ -150,9 +150,10 @@ describe("SettingsSections", () => {
         you: [
           "account",
           "appearance",
-          "camera",
+          "studio",
           "access-keys"
         ],
+        "all-editors": ["viewport", "color-picker"],
         editors: ["editor:voxel-map", "editor:pixel-art"]
       }
     });
@@ -176,16 +177,6 @@ describe("SettingsSections", () => {
     assert.deepEqual(voxelMap.keyBindings, [kPixelArtKeys]);
   });
 
-  test("gives the studio scope and the host scopes but Camera to Appearance", () => {
-    const appearance = sections().find("appearance");
-
-    assert.ok(appearance?.kind === "preferences");
-    assert.deepEqual(
-      appearance.forms.map((scope) => scope.name),
-      ["studio", "runtime", "lantern", "color-picker"]
-    );
-  });
-
   test("gives every page an icon", () => {
     const missing = [...sections(kEveryRight)]
       .filter((section) => section.icon === undefined)
@@ -202,9 +193,10 @@ describe("SettingsSections", () => {
         you: [
           "account",
           "appearance",
-          "camera",
+          "studio",
           "access-keys"
-        ]
+        ],
+        "all-editors": ["viewport", "color-picker"]
       }
     });
   });
@@ -281,8 +273,10 @@ describe("SettingsSections", () => {
     assert.deepEqual(reader.ids, [
       "account",
       "appearance",
-      "camera",
+      "studio",
       "access-keys",
+      "viewport",
+      "color-picker",
       "editor:voxel-map",
       "editor:pixel-art"
     ]);

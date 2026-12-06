@@ -53,7 +53,14 @@ export const STUDIO_PREFERENCES = definePreferences({
       group: "Theme",
       description: "Captions under each setting; off folds them into an information icon",
       default: true
-    },
+    }
+  }
+});
+
+export const STUDIO_GENERAL_PREFERENCES = definePreferences({
+  name: "studio-general",
+  label: "Studio",
+  fields: {
     prefetchEditors: {
       type: "boolean",
       label: "Prefetch editors",
@@ -63,14 +70,14 @@ export const STUDIO_PREFERENCES = definePreferences({
     },
     clearDebugOnPlay: {
       type: "boolean",
-      label: "Clear the debug log on Play",
+      label: "Clear the debug log",
       group: "Play",
       description: "Empties the Debug tab each time a game starts, instead of keeping earlier runs",
       default: false
     },
     playStats: {
       type: "boolean",
-      label: "Performance HUD in Play",
+      label: "Performance HUD",
       group: "Play",
       description: "Frame rate and draw calls in a corner of the game window",
       default: false
@@ -79,6 +86,6 @@ export const STUDIO_PREFERENCES = definePreferences({
 });
 
 export const SHELL_PREFERENCES: ShellPreferences = {
-  scopes: [STUDIO_PREFERENCES],
+  scopes: [STUDIO_PREFERENCES, STUDIO_GENERAL_PREFERENCES],
   common: HOST_PREFERENCES
 };

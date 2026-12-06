@@ -7,25 +7,25 @@ import { definePreferences } from "@jolly-pixel/preferences";
 
 export const RUNTIME_PREFERENCES = definePreferences({
   name: "runtime",
-  label: "Viewport overlays",
+  label: "Overlays",
   fields: {
     stats: {
       type: "boolean",
       label: "Performance HUD",
-      group: "Viewport overlays",
+      group: "Overlays",
       description: "Frame rate and draw calls in a corner of 3D viewports",
       default: true
     },
     viewHelper: {
       type: "boolean",
       label: "Axis gizmo",
-      group: "Viewport overlays",
+      group: "Overlays",
       default: true
     },
     metrics: {
       type: "boolean",
       label: "Performance pane",
-      group: "Viewport overlays",
+      group: "Overlays",
       description: "The floating pane with frame time graphs",
       default: false
     }

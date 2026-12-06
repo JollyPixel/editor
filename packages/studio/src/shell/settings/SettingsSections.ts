@@ -18,7 +18,10 @@ import {
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import { STUDIO_PREFERENCES } from "../../../shared/preferences.ts";
+import {
+  STUDIO_GENERAL_PREFERENCES,
+  STUDIO_PREFERENCES
+} from "../../../shared/preferences.ts";
 import { AssetKindSet } from "../../catalog/AssetKindSet.ts";
 import type { StudioUser } from "../../accounts/StudioUser.ts";
 import type { ProjectDrafts } from "../../project/ProjectDrafts.ts";
@@ -26,6 +29,9 @@ import type { ProjectDrafts } from "../../project/ProjectDrafts.ts";
 // CONSTANTS
 export const ACCOUNT_SECTION = "account";
 export const APPEARANCE_SECTION = "appearance";
+export const STUDIO_SECTION = "studio";
+export const VIEWPORT_SECTION = "viewport";
+export const COLOR_PICKER_SECTION = "color-picker";
 export const ACCESS_KEYS_SECTION = "access-keys";
 export const GENERAL_SECTION = "project-general";
 export const GAME_SECTION = "project-game";
@@ -37,24 +43,41 @@ export const YOU_TAB = "you";
 export const PROJECT_TAB = "project";
 const kEditorPrefix = "editor:";
 const kKindPackagePrefix = "kind-package:";
-const kAppearanceScopes = new Set(
-  [
-    STUDIO_PREFERENCES,
-    RUNTIME_PREFERENCES,
-    LANTERN_PREFERENCES,
-    COLOR_PICKER_PREFERENCES
-  ].map((scope) => scope.name)
+const kYouScopePages: readonly ScopePage[] = [
+  {
+    id: APPEARANCE_SECTION,
+    label: "Appearance",
+    icon: "palette",
+    tone: "pink",
+    scopes: [STUDIO_PREFERENCES.name]
+  },
+  {
+    id: STUDIO_SECTION,
+    label: "Studio",
+    icon: "desktop",
+    tone: "violet",
+    scopes: [STUDIO_GENERAL_PREFERENCES.name, LANTERN_PREFERENCES.name]
+  }
+];
+const kAllEditorsScopePages: readonly ScopePage[] = [
+  {
+    id: VIEWPORT_SECTION,
+    label: "Viewport",
+    icon: "camera",
+    tone: "teal",
+    scopes: [RUNTIME_PREFERENCES.name, CAMERA_PREFERENCES.name]
+  },
+  {
+    id: COLOR_PICKER_SECTION,
+    label: "Color picker",
+    icon: "eyedropper",
+    tone: "lime",
+    scopes: [COLOR_PICKER_PREFERENCES.name]
+  }
+];
+const kPagedScopes = new Set(
+  [...kYouScopePages, ...kAllEditorsScopePages].flatMap((page) => page.scopes)
 );
-const kScopePresentations: ReadonlyMap<string, SectionPresentation> = new Map([
-  [
-    CAMERA_PREFERENCES.name,
-    {
-      label: CAMERA_PREFERENCES.label,
-      icon: "camera",
-      tone: "teal"
-    }
-  ]
-]);
 const kPages = {
   account: {
     id: ACCOUNT_SECTION,
@@ -146,6 +169,11 @@ interface SectionPresentation {
   label: string;
   icon?: IconName;
   tone?: IconTone;
+}
+
+interface ScopePage extends SectionPresentation {
+  id: string;
+  scopes: readonly string[];
 }
 
 interface SectionBase extends SectionPresentation {
@@ -244,23 +272,11 @@ export class SettingsSections implements Iterable<SettingsSection> {
 
     const you: SettingsSection[] = [
       kPages.account,
-      preferencesPage(
-        APPEARANCE_SECTION,
-        {
-          label: "Appearance",
-          icon: "palette",
-          tone: "pink"
-        },
-        shellScopes.filter((scope) => kAppearanceScopes.has(scope.name))
-      )
+      ...scopePages(kYouScopePages, shellScopes)
     ];
     for (const scope of shellScopes) {
-      if (!kAppearanceScopes.has(scope.name)) {
-        you.push(preferencesPage(
-          scope.name,
-          kScopePresentations.get(scope.name) ?? { label: scope.label },
-          [scope]
-        ));
+      if (!kPagedScopes.has(scope.name)) {
+        you.push(preferencesPage(scope.name, { label: scope.label }, [scope]));
       }
     }
     if (user.online) {
@@ -276,6 +292,11 @@ export class SettingsSections implements Iterable<SettingsSection> {
         },
         [
           group("you", undefined, you),
+          group(
+            "all-editors",
+            "All editors",
+            scopePages(kAllEditorsScopePages, shellScopes)
+          ),
           group("editors", "Editors", editorPages([...editors], kinds))
         ]
       ),
@@ -430,6 +451,19 @@ function hasPage(
   scope: PreferenceScope
 ): boolean {
   return scope.form.length > 0 || scope.keyBindings.length > 0;
+}
+
+function scopePages(
+  pages: readonly ScopePage[],
+  shellScopes: readonly PreferenceScope[]
+): SettingsSection[] {
+  return pages.flatMap(({ id, scopes: names, ...presentation }) => {
+    const scopes = names.flatMap(
+      (name) => shellScopes.filter((scope) => scope.name === name)
+    );
+
+    return scopes.length === 0 ? [] : [preferencesPage(id, presentation, scopes)];
+  });
 }
 
 function preferencesPage(

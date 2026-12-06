@@ -20,8 +20,8 @@ import type {
 export const STUDIO_URL = `${baseUrl(PORTS.studio)}/`;
 export const STUDIO_MODES = ["online", "offline"] as const;
 export const TABS_STORAGE_KEY = "studio:tabs";
-export const STUDIO_PREFERENCES_STORAGE_KEY = "jolly-pixel:preferences:studio";
-export const STUDIO_PREFERENCES_PATH = "/api/preferences/studio";
+export const STUDIO_GENERAL_STORAGE_KEY = "jolly-pixel:preferences:studio-general";
+export const STUDIO_GENERAL_PATH = "/api/preferences/studio-general";
 const kShellTimeoutMs = 30_000;
 const kIdleBeforeOpenMs = 500;
 
