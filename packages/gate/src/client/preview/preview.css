@@ -1,0 +1,22 @@
+.preview-views {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font: 12px system-ui, sans-serif;
+}
+
+.preview-views a {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 8%);
+  color: #c9c6bb;
+  text-decoration: none;
+}
+
+.preview-views a[aria-current="page"] {
+  background: #e0461f;
+  color: #fff;
+}

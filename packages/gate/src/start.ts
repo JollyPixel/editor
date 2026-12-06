@@ -2,6 +2,7 @@
 import { GateServer } from "./GateServer.ts";
 import { GateSettings } from "./GateSettings.ts";
 import { IdentityStore } from "./identity/IdentityStore.ts";
+import { PageBundle } from "./pages/PageBundle.ts";
 import { StudioSignIn } from "./signin/StudioSignIn.ts";
 
 // CONSTANTS
@@ -14,10 +15,11 @@ const gate = new GateServer({
   studio: new StudioSignIn({
     studioUrl: settings.studioUrl,
     secret: settings.trustedSignInSecret,
-    secure: settings.secure
+    publicUrl: settings.publicUrl
   }),
   identities: await IdentityStore.open(settings.database(process.cwd())),
   providers,
+  pages: await PageBundle.read(),
   footerLinks: settings.footerLinks,
   trustProxy: settings.trustProxy
 });

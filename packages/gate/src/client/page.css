@@ -1,0 +1,13 @@
+html {
+  min-height: 100%;
+  background: #17181c;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+}
+
+jolly-scope {
+  display: contents;
+}

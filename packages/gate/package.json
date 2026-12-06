@@ -8,10 +8,13 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "build": "vite build",
+    "dev": "vite",
     "start": "node --env-file-if-exists=.env src/start.ts",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
-    "lint": "oxlint src test",
+    "lint": "oxlint src test vite.config.ts && pnpm run lint:css",
+    "lint:css": "stylelint \"src/client/**/*.{ts,css}\" --cache",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "repository": {
@@ -29,8 +32,10 @@
     "@fastify/rate-limit": "11.2.2",
     "@jolly-pixel/accounts": "workspace:*",
     "@jolly-pixel/server": "workspace:*",
+    "@jolly-pixel/ui": "workspace:*",
     "cookie": "2.0.2",
     "fastify": "5.12.8",
+    "lit": "3.3.3",
     "zod": "4.6.7"
   }
 }

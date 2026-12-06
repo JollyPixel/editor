@@ -2,10 +2,6 @@
 import type { AddressInfo } from "node:net";
 
 // Import Third-party Dependencies
-import {
-  InvalidUsernameError,
-  Username
-} from "@jolly-pixel/accounts";
 import rateLimit from "@fastify/rate-limit";
 import {
   parseCookie,
@@ -17,83 +13,83 @@ import Fastify, {
   type FastifyReply,
   type FastifyRequest
 } from "fastify";
-import type { TrustedSignInBody } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import type {
-  ExternalIdentity,
-  LinkedAccount
-} from "./identity/ExternalIdentity.ts";
+import {
+  GATE_ROUTES,
+  GATE_URL_PATH
+} from "./GateRoutes.ts";
+import type { ExternalIdentity } from "./identity/ExternalIdentity.ts";
 import type { IdentityStore } from "./identity/IdentityStore.ts";
-import { suggestUsername } from "./identity/suggestUsername.ts";
 import { ProviderError } from "./providers/errors/ProviderError.ts";
 import {
   createAuthorizationRequest,
-  type AuthorizationRequest,
   type OAuthProvider
 } from "./providers/OAuthProvider.ts";
-import {
-  GATE_URL_PATH,
-  landingPage,
-  messagePage,
-  relayPage,
-  renderPage,
-  usernamePage,
-  type FooterLink,
-  type PageContent
-} from "./pages/pages.ts";
-import {
-  parseNextPath,
-  projectTarget,
-  type ProjectTarget
-} from "./signin/nextPath.ts";
-import { SignInFlows } from "./signin/SignInFlows.ts";
-import { StudioSignInError } from "./signin/errors/StudioSignInError.ts";
+import type { PageBundle } from "./pages/PageBundle.ts";
 import type {
-  StudioSignIn,
-  StudioSignInResult
-} from "./signin/StudioSignIn.ts";
+  FooterLink,
+  PageView
+} from "./pages/PageContent.ts";
+import {
+  failurePage,
+  landingPage,
+  relayPage,
+  usernamePage,
+  type Failure
+} from "./pages/pages.ts";
+import { Admissions } from "./signin/Admissions.ts";
+import { NextPath } from "./signin/NextPath.ts";
+import {
+  PendingSignIns,
+  type PendingSignIn,
+  type PendingSignInAt,
+  type PendingStage
+} from "./signin/PendingSignIns.ts";
+import type { StudioSignIn } from "./signin/StudioSignIn.ts";
 
 // CONSTANTS
 export const GATE_PASS_COOKIE = "jolly_gate";
-const kFlowCookie = "jolly_gate_flow";
-const kChoiceCookie = "jolly_gate_choice";
+const kPendingCookie = "jolly_gate_flow";
 const kDefaultFlowTimeoutMs = 10 * 60_000;
 const kPassMaxAgeSeconds = 15 * 60;
 const kFormBodyLimit = 4096;
 const kDefaultRequestsPerMinute = 60;
 const kTooManyRequests = 429;
+const kServerError = 500;
+const kRateLimited = {
+  config: {
+    rateLimit: {}
+  }
+};
+const kAssetCacheControl = "public, max-age=31536000, immutable";
 const kContentSecurityPolicy = [
   "default-src 'none'",
-  "style-src 'unsafe-inline'",
-  "img-src data:",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "font-src data:",
   "form-action 'self'",
   "frame-ancestors 'none'",
   "base-uri 'none'"
 ].join("; ");
 
-interface Flow {
-  provider: string;
-  request: AuthorizationRequest;
-  nextPath: string;
-}
-
-interface Choice {
-  identity: ExternalIdentity;
-  providerLabel: string;
-  nextPath: string;
-}
-
 interface ProviderRoute {
   Params: {
     provider: string;
   };
-  Querystring: Record<string, string | undefined>;
+  Querystring: Record<string, string | string[] | undefined>;
 }
 
 interface NextRoute {
   Querystring: {
     next?: string;
+  };
+}
+
+interface AssetRoute {
+  Params: {
+    name: string;
   };
 }
 
@@ -112,6 +108,10 @@ export interface GateServerOptions {
   studio: StudioSignIn;
   identities: IdentityStore;
   providers: Iterable<OAuthProvider>;
+  /**
+   * The built sign-in page, from `PageBundle.read()`.
+   */
+  pages: PageBundle;
   /**
    * How long someone has to come back from a provider and to pick a username,
    * in milliseconds.
@@ -141,49 +141,53 @@ export class GateServer implements AsyncDisposable {
   readonly app: FastifyInstance;
 
   #publicUrl: URL;
-  #secure: boolean;
-  #studio: StudioSignIn;
   #identities: IdentityStore;
+  #admissions: Admissions;
   #providers: Map<string, OAuthProvider>;
-  #flows: SignInFlows<Flow>;
+  #pages: PageBundle;
+  #pending: PendingSignIns;
+  #pendingMaxAge: number;
   #footerLinks: FooterLink[];
-  #choices: SignInFlows<Choice>;
 
   constructor(
     options: GateServerOptions
   ) {
     const timeout = options.flowTimeout ?? kDefaultFlowTimeoutMs;
     this.#publicUrl = new URL(options.publicUrl.origin);
-    this.#secure = this.#publicUrl.protocol === "https:";
-    this.#studio = options.studio;
     this.#identities = options.identities;
+    this.#admissions = new Admissions({
+      studio: options.studio,
+      identities: options.identities
+    });
     this.#providers = new Map(
       [...options.providers].map((provider) => [provider.id, provider])
     );
-    this.#flows = new SignInFlows({ timeout });
+    this.#pages = options.pages;
+    this.#pending = new PendingSignIns({ timeout });
+    this.#pendingMaxAge = Math.floor(timeout / 1000);
     this.#footerLinks = (options.footerLinks ?? []).map((link) => {
       return { ...link };
     });
-    this.#choices = new SignInFlows({ timeout });
     const app = Fastify({
       trustProxy: options.trustProxy ?? false
     });
     app.setErrorHandler((error: FastifyError, _request, reply) => {
-      if (error.statusCode !== kTooManyRequests) {
+      if (error.statusCode === kTooManyRequests) {
+        return this.#fail(reply, { reason: "too-many-requests" });
+      }
+      if (error.statusCode !== undefined && error.statusCode < kServerError) {
         throw error;
       }
 
-      return this.#page(reply, kTooManyRequests, messagePage(
-        "Too many requests",
-        "Wait a minute, then try again."
-      ));
+      return this.#fail(reply, { reason: "unavailable" });
     });
-    void app.register(rateLimit, { global: false });
+    void app.register(rateLimit, {
+      global: false,
+      max: options.requestsPerMinute ?? kDefaultRequestsPerMinute,
+      timeWindow: 60_000
+    });
     this.app = app;
-    this.app.after(() => this.#routes(
-      timeout,
-      options.requestsPerMinute ?? kDefaultRequestsPerMinute
-    ));
+    this.app.after(() => this.#routes());
   }
 
   async listen(
@@ -204,19 +208,7 @@ export class GateServer implements AsyncDisposable {
     this.#identities.close();
   }
 
-  #routes(
-    timeout: number,
-    requestsPerMinute: number
-  ): void {
-    const flowMaxAge = Math.floor(timeout / 1000);
-    const limited = {
-      config: {
-        rateLimit: {
-          max: requestsPerMinute,
-          timeWindow: 60_000
-        }
-      }
-    };
+  #routes(): void {
     this.app.addContentTypeParser(
       "application/x-www-form-urlencoded",
       {
@@ -228,80 +220,87 @@ export class GateServer implements AsyncDisposable {
       }
     );
 
-    this.app.get<NextRoute>(GATE_URL_PATH, limited, async(request, reply) => this.#page(
+    this.app.get<NextRoute>(GATE_ROUTES.landing, kRateLimited, async(request, reply) => this.#page(
       reply,
       200,
-      landingPage([...this.#providers.values()], parseNextPath(request.query.next))
+      landingPage(this.#providers.values(), NextPath.parse(request.query.next))
     ));
 
-    this.app.get<NextRoute>(`${GATE_URL_PATH}local`, limited, async(request, reply) => reply
-      .header("set-cookie", this.#cookie(GATE_PASS_COOKIE, "local", kPassMaxAgeSeconds, "/"))
-      .header("cache-control", "no-store")
-      .redirect(parseNextPath(request.query.next), 303));
-
-    this.app.get<ProviderRoute>(`${GATE_URL_PATH}:provider/start`, limited, async(request, reply) => {
-      const provider = this.#providers.get(request.params.provider);
-      const nextPath = parseNextPath(request.query.next);
-      if (provider === undefined) {
-        return this.#page(reply, 404, messagePage(
-          "Unknown sign-in",
-          "This studio does not offer that way to sign in.",
-          nextPath
-        ));
+    this.app.get<AssetRoute>(GATE_ROUTES.asset, async(request, reply) => {
+      const asset = this.#pages.asset(request.params.name);
+      if (asset === undefined) {
+        return reply.code(404).send();
       }
-      const authorization = createAuthorizationRequest();
-      const flowId = this.#flows.open({
-        provider: provider.id,
-        request: authorization,
-        nextPath
-      });
 
       return reply
-        .header("set-cookie", this.#cookie(kFlowCookie, flowId, flowMaxAge))
-        .header("cache-control", "no-store")
-        .redirect(provider.authorizationUrl(authorization).href, 303);
+        .header("content-type", asset.contentType)
+        .header("cache-control", kAssetCacheControl)
+        .header("x-content-type-options", "nosniff")
+        .send(asset.bytes);
     });
 
+    this.app.get<NextRoute>(GATE_ROUTES.local, kRateLimited, async(request, reply) => reply
+      .header("set-cookie", this.#cookie(GATE_PASS_COOKIE, "local", kPassMaxAgeSeconds, "/"))
+      .header("cache-control", "no-store")
+      .redirect(NextPath.parse(request.query.next).value, 303));
+
     this.app.get<ProviderRoute>(
-      `${GATE_URL_PATH}:provider/callback`,
-      limited,
-      async(request, reply) => this.#callback(request, reply, flowMaxAge)
+      GATE_ROUTES.start,
+      kRateLimited,
+      async(request, reply) => this.#start(request, reply)
+    );
+
+    this.app.get<ProviderRoute>(
+      GATE_ROUTES.callback,
+      kRateLimited,
+      async(request, reply) => this.#callback(request, reply)
     );
 
     this.app.post<UsernameRoute>(
-      `${GATE_URL_PATH}username`,
-      limited,
+      GATE_ROUTES.username,
+      kRateLimited,
       async(request, reply) => this.#chooseUsername(request, reply)
     );
   }
 
+  #start(
+    request: FastifyRequest<ProviderRoute>,
+    reply: FastifyReply
+  ): FastifyReply {
+    const provider = this.#providers.get(request.params.provider);
+    const destination = NextPath.parse(request.query.next);
+    if (provider === undefined) {
+      return this.#fail(reply, { reason: "unknown-provider" }, destination);
+    }
+    const authorization = createAuthorizationRequest();
+
+    return this.#openPending(reply, {
+      stage: "provider",
+      provider,
+      request: authorization,
+      destination
+    })
+      .header("cache-control", "no-store")
+      .redirect(provider.authorizationUrl(authorization).href, 303);
+  }
+
   async #callback(
     request: FastifyRequest<ProviderRoute>,
-    reply: FastifyReply,
-    flowMaxAge: number
+    reply: FastifyReply
   ): Promise<FastifyReply> {
-    const flow = this.#flows.take(readCookie(request, kFlowCookie));
-    reply.header("set-cookie", this.#cookie(kFlowCookie, "", 0));
-    const provider = this.#providers.get(request.params.provider);
+    const flow = this.#pendingAt(request, "provider");
+    this.#endPending(request, reply);
     const { code, state } = request.query;
     if (
       flow === null ||
-      provider === undefined ||
-      flow.provider !== provider.id ||
-      typeof state !== "string" ||
+      flow.provider.id !== request.params.provider ||
       state !== flow.request.state
     ) {
-      return this.#page(reply, 400, messagePage(
-        "Sign-in expired",
-        "This sign-in is no longer valid. Start again from the sign-in page."
-      ));
+      return this.#fail(reply, { reason: "sign-in-expired" });
     }
+    const { provider, destination } = flow;
     if (typeof code !== "string" || code === "") {
-      return this.#page(reply, 400, messagePage(
-        "Sign-in cancelled",
-        `${provider.label} did not confirm who you are.`,
-        flow.nextPath
-      ));
+      return this.#fail(reply, { reason: "sign-in-cancelled", provider: provider.label }, destination);
     }
 
     let identity: ExternalIdentity;
@@ -310,66 +309,34 @@ export class GateServer implements AsyncDisposable {
     }
     catch (error) {
       if (error instanceof ProviderError) {
-        return this.#page(reply, 502, messagePage(
-          "Sign-in failed",
-          `${provider.label} did not confirm who you are. Try again in a moment.`,
-          flow.nextPath
-        ));
+        return this.#fail(reply, { reason: "provider-failed", provider: provider.label }, destination);
       }
       throw error;
     }
 
-    const account = this.#identities.find(identity) ??
-      this.#identities.findByEmail(identity.verifiedEmails);
-    if (account !== null) {
-      const signedIn = await this.#signInLinked(reply, identity, account, flow.nextPath);
-      if (signedIn !== null) {
-        return signedIn;
-      }
+    const admission = await this.#admissions.admit(identity, destination);
+    switch (admission.kind) {
+      case "signed-in":
+        return this.#page(reply.header("set-cookie", admission.cookies), 200, relayPage(destination));
+      case "username-needed":
+        return this.#page(
+          this.#openPending(reply, {
+            stage: "username",
+            provider,
+            identity,
+            destination
+          }),
+          200,
+          usernamePage({
+            provider: provider.label,
+            username: admission.suggestion
+          })
+        );
+      case "refused":
+        return this.#fail(reply, { reason: admission.refusal }, destination);
+      default:
+        return admission satisfies never;
     }
-
-    const choiceId = this.#choices.open({
-      identity,
-      providerLabel: provider.label,
-      nextPath: flow.nextPath
-    });
-    reply.header("set-cookie", this.#cookie(kChoiceCookie, choiceId, flowMaxAge));
-
-    return this.#page(reply, 200, usernamePage({
-      provider: provider.label,
-      username: suggestUsername(identity.suggestedUsername)
-    }));
-  }
-
-  async #signInLinked(
-    reply: FastifyReply,
-    identity: ExternalIdentity,
-    account: LinkedAccount,
-    nextPath: string
-  ): Promise<FastifyReply | null> {
-    const body = {
-      username: account.username
-    };
-    const signedIn = await this.#signIn(body, null);
-    if (signedIn.ok ? signedIn.reply.account.id !== account.id : signedIn.status === 404) {
-      this.#identities.forget(account.id);
-
-      return null;
-    }
-    if (!signedIn.ok) {
-      return this.#refusal(reply, signedIn, nextPath);
-    }
-    this.#identities.link(identity, account);
-    const project = projectTarget(nextPath);
-    const joined = project === null ?
-      signedIn :
-      await this.#signIn(body, project, identity.verifiedEmails);
-
-    return this.#page(
-      reply.header("set-cookie", joined.ok ? joined.cookie : signedIn.cookie),
-      200,
-      relayPage(nextPath)
-    );
   }
 
   async #chooseUsername(
@@ -377,136 +344,54 @@ export class GateServer implements AsyncDisposable {
     reply: FastifyReply
   ): Promise<FastifyReply> {
     if (request.headers.origin !== this.#publicUrl.origin) {
-      return this.#page(reply, 403, messagePage(
-        "Sign-in refused",
-        "This form was sent from another site."
-      ));
+      return this.#fail(reply, { reason: "foreign-form" });
     }
-    const choiceId = readCookie(request, kChoiceCookie);
-    const choice = this.#choices.peek(choiceId);
+    const choice = this.#pendingAt(request, "username");
     if (choice === null) {
-      return this.#page(reply, 400, messagePage(
-        "Sign-in expired",
-        "This sign-in is no longer valid. Start again from the sign-in page."
-      ));
+      return this.#fail(this.#endPending(request, reply), { reason: "sign-in-expired" });
     }
+    const { provider, identity, destination } = choice;
     const typed = request.body?.username ?? "";
-    let username: string;
-    try {
-      username = Username.parse(typed).value;
-    }
-    catch (error) {
-      if (error instanceof InvalidUsernameError) {
+    const admission = await this.#admissions.choose(identity, typed, destination);
+    switch (admission.kind) {
+      case "username-invalid":
         return this.#page(reply, 400, usernamePage({
-          provider: choice.providerLabel,
+          provider: provider.label,
           username: typed,
-          error: `Choose another username: ${error.message}.`
+          rejection: admission
         }));
-      }
-      throw error;
-    }
-
-    const body = {
-      username,
-      create: true
-    };
-    const result = await this.#signIn(
-      body,
-      projectTarget(choice.nextPath),
-      choice.identity.verifiedEmails
-    );
-    if (result.ok) {
-      this.#choices.take(choiceId);
-      this.#identities.link(choice.identity, {
-        id: result.reply.account.id,
-        username: result.reply.account.username
-      });
-
-      return reply
-        .header("set-cookie", [this.#cookie(kChoiceCookie, "", 0), result.cookie])
-        .header("cache-control", "no-store")
-        .redirect(choice.nextPath, 303);
-    }
-    if (result.code === "username-taken") {
-      return this.#page(reply, 409, usernamePage({
-        provider: choice.providerLabel,
-        username: typed,
-        error: `"${username}" is taken. Choose another username.`
-      }));
-    }
-    this.#choices.take(choiceId);
-    reply.header("set-cookie", this.#cookie(kChoiceCookie, "", 0));
-
-    return this.#refusal(reply, result, choice.nextPath);
-  }
-
-  async #signIn(
-    body: TrustedSignInBody,
-    project: ProjectTarget | null,
-    verifiedEmails: readonly string[] = []
-  ): Promise<StudioSignInResult> {
-    try {
-      return await this.#studio.signIn(body, project, verifiedEmails);
-    }
-    catch (error) {
-      if (error instanceof StudioSignInError) {
-        return {
-          ok: false,
-          status: 502,
-          code: "studio-unreachable"
-        };
-      }
-      throw error;
-    }
-  }
-
-  #refusal(
-    reply: FastifyReply,
-    result: Extract<StudioSignInResult, { ok: false; }>,
-    nextPath: string
-  ): FastifyReply {
-    switch (result.code) {
-      case "invitation-required":
-        return this.#page(reply, 403, messagePage(
-          "Invitation required",
-          "This project accepts new people by invitation only. Ask one of its admins for an invitation."
-        ));
-      case "invitation-not-found":
-        return this.#page(reply, 404, messagePage(
-          "Invitation unavailable",
-          "This invitation has expired, was already used or was revoked. " +
-          "Ask the project's admins for a new one."
-        ));
-      case "invitation-refused":
-        return this.#page(reply, 403, messagePage(
-          "Invitation refused",
-          "This invitation is for another email address. " +
-          "Sign in with the GitHub or Google account it was sent to."
-        ));
-      case "not-found":
-        return this.#page(reply, 404, messagePage(
-          "Project not found",
-          "This project does not exist, or its address changed. Check the link you were given."
-        ));
+      case "username-taken":
+        return this.#page(reply, 409, usernamePage({
+          provider: provider.label,
+          username: typed,
+          rejection: admission
+        }));
+      case "signed-in":
+        return this.#endPending(request, reply)
+          .header("set-cookie", admission.cookies)
+          .header("cache-control", "no-store")
+          .redirect(destination.value, 303);
       case "refused":
-        return this.#page(reply, 403, messagePage(
-          "Sign-in refused",
-          "This account cannot sign in this way. Use its JollyPixel password.",
-          nextPath
-        ));
+        return this.#fail(this.#endPending(request, reply), { reason: admission.refusal }, destination);
       default:
-        return this.#page(reply, 502, messagePage(
-          "Sign-in failed",
-          "The studio could not sign you in. Try again in a moment.",
-          nextPath
-        ));
+        return admission satisfies never;
     }
+  }
+
+  #fail(
+    reply: FastifyReply,
+    failure: Failure,
+    destination?: NextPath
+  ): FastifyReply {
+    const { status, view } = failurePage(failure, destination);
+
+    return this.#page(reply, status, view);
   }
 
   #page(
     reply: FastifyReply,
     status: number,
-    page: PageContent
+    view: PageView
   ): FastifyReply {
     return reply
       .code(status)
@@ -514,7 +399,35 @@ export class GateServer implements AsyncDisposable {
       .header("content-security-policy", kContentSecurityPolicy)
       .header("referrer-policy", "same-origin")
       .header("cache-control", "no-store")
-      .send(renderPage(page, this.#footerLinks).value);
+      .send(this.#pages.document({
+        view,
+        footerLinks: this.#footerLinks
+      }));
+  }
+
+  #pendingAt<TStage extends PendingStage>(
+    request: FastifyRequest,
+    stage: TStage
+  ): PendingSignInAt<TStage> | null {
+    return this.#pending.peek(readCookie(request, kPendingCookie), stage);
+  }
+
+  #openPending(
+    reply: FastifyReply,
+    pending: PendingSignIn
+  ): FastifyReply {
+    const ticket = this.#pending.open(pending);
+
+    return reply.header("set-cookie", this.#cookie(kPendingCookie, ticket, this.#pendingMaxAge));
+  }
+
+  #endPending(
+    request: FastifyRequest,
+    reply: FastifyReply
+  ): FastifyReply {
+    this.#pending.close(readCookie(request, kPendingCookie));
+
+    return reply.header("set-cookie", this.#cookie(kPendingCookie, "", 0));
   }
 
   #cookie(
@@ -530,7 +443,7 @@ export class GateServer implements AsyncDisposable {
       path: cookiePath,
       httpOnly: true,
       sameSite: "lax",
-      secure: this.#secure
+      secure: this.#publicUrl.protocol === "https:"
     });
   }
 }
