@@ -10,6 +10,9 @@ import {
 } from "./results.ts";
 import { ASSET_ID_FIELD } from "./asset.ts";
 
+// CONSTANTS
+export const CATALOG_RESTORE_TOOL = "catalog_restore";
+
 export function registerCatalogTools(
   server: McpServer,
   session: GolemSession
@@ -143,7 +146,7 @@ export function registerCatalogTools(
   );
 
   server.registerTool(
-    "catalog_restore",
+    CATALOG_RESTORE_TOOL,
     {
       description: "Put an asset back to a tag made with catalog_tag. " +
         "Every later edit, yours or a person's, is replaced.",

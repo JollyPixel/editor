@@ -10,6 +10,7 @@ import {
 import { jsonResult } from "./results.ts";
 
 // CONSTANTS
+export const SCRIPT_RUN_TOOL = "script_run";
 const kMaxTimeoutMs = 600_000;
 
 export function registerScriptTools(
@@ -17,7 +18,7 @@ export function registerScriptTools(
   scripts: ScriptRunner
 ): void {
   server.registerTool(
-    "script_run",
+    SCRIPT_RUN_TOOL,
     {
       description: "Run a Node script written against the @jolly-pixel/golem " +
         `SDK. Write it in ${scripts.scriptsDir} first. It runs with ` +

@@ -107,6 +107,10 @@ export abstract class GolemAsset<
     return this.#room.peers.values();
   }
 
+  protected get room(): Room {
+    return this.#room;
+  }
+
   abstract read(): unknown;
 
   protected abstract focus(

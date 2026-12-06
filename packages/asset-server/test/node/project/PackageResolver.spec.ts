@@ -241,4 +241,20 @@ describe("PackageResolver", () => {
     assert.ok(!PackageResolver.isLocal("@scope/kind-a"));
     assert.ok(!PackageResolver.isLocal(".hidden"));
   });
+
+  test("refuses a specifier that is neither a package name nor a local path", async() => {
+    await using temporary = await tempDirectory();
+    const directory = await writeKindPackage(
+      path.join(temporary.root, "elsewhere"),
+      "elsewhere"
+    );
+    const resolver = new PackageResolver(temporary.root);
+    const error = {
+      name: "TypeError",
+      message: `"${directory}" is neither a package name nor a path relative to the project.`
+    };
+
+    assert.throws(() => resolver.locate(directory), error);
+    assert.throws(() => resolver.resolve(directory), error);
+  });
 });

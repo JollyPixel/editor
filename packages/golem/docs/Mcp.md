@@ -50,13 +50,13 @@ Tools answer with compact JSON. A result over 32,000 characters becomes `{ trunc
 - `presence_clear()`: clears it.
 - `chat_say({ text, assetId? })`: writes in the golem chat and returns the message's `id` and `at`.
 - `chat_next({ timeoutMs? })`: what people wrote since the last call, as `{ username, text, assetId?, at }`. Waits up to `timeoutMs` (default 30,000, at most 120,000) when nothing is unread, then returns `[]`. Under `--chat channel`, the owner's messages arrive as channel events instead.
-- `script_run({ script, args?, timeoutMs? })`: runs `node <script>` in the scripts folder, which is also its working directory, with `JOLLY_STUDIO_URL`, `JOLLY_GOLEM_TOKEN` and `JOLLY_PROJECT` set to the server's, so a script connects under the golem's name without the token reaching the agent. Answers `{ exitCode, timedOut, stdout, stderr }`, each output cut to its last 8,000 characters. A path outside that folder fails. Stops the script after `timeoutMs` (default 120,000, at most 600,000).
+- `script_run({ script, args?, timeoutMs? })`: runs `node <script>` in the scripts folder, which is also its working directory, with `JOLLY_STUDIO_URL`, `JOLLY_GOLEM_TOKEN` and `JOLLY_PROJECT` set to the server's, so a script connects under the golem's name without the token reaching the agent. Answers `{ exitCode, timedOut, stdout, stderr }`, each output cut to its last 8,000 characters. A path outside that folder, links followed, fails, as does a file that is not `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`. Stops the script after `timeoutMs` (default 120,000, at most 600,000).
 
 `asset_read`, `asset_apply`, `asset_intent` and `presence_activity` open the asset when it is not open yet.
 
 ## Resources
 
-- `jollypixel://guide`: the skill, `skill/SKILL.md`.
+- `jollypixel://guide`: the skill, `skill/SKILL.md`, then the project's root `AGENTS.md` under `## This project`, read from the catalog each time, cut at 32,000 characters. Without that file the guide is the skill alone; when the studio or the file cannot be read, a line saying so takes its place.
 - `jollypixel://schemas/<kind>`: the JSON Schema of a kind's commands. Listing and reading them connect to the studio first.
 - `jollypixel://docs/<package>/<file>`: a package's `docs/` page from the checkout or the installed packages, named without the `@jolly-pixel/` scope, such as `jollypixel://docs/golem/Golem.md`.
 

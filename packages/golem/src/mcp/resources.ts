@@ -14,6 +14,7 @@ import * as z from "zod/mini";
 // Import Internal Dependencies
 import { PACKAGE_ROOT } from "../packageRoot.ts";
 import type { GolemSession } from "./GolemSession.ts";
+import { projectInstructions } from "./projectInstructions.ts";
 import { WorkspaceDocs } from "./WorkspaceDocs.ts";
 
 // CONSTANTS
@@ -37,10 +38,18 @@ export function registerResources(
     "guide",
     kGuideUri,
     {
-      description: "How to work in a JollyPixel studio: read first.",
+      description: "How to work in a JollyPixel studio, then this " +
+        "project's own instructions: read first.",
       mimeType: "text/markdown"
     },
-    (uri) => markdown(uri, fs.readFileSync(kGuideFile, "utf-8"))
+    async(uri) => {
+      const skill = fs.readFileSync(kGuideFile, "utf-8");
+      const project = await projectInstructions(
+        async() => (await session.golem()).catalog
+      );
+
+      return markdown(uri, project === null ? skill : `${skill}\n${project}\n`);
+    }
   );
 
   server.registerResource(

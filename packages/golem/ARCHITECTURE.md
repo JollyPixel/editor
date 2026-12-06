@@ -43,7 +43,7 @@ flowchart TB
   Answer -->|"denied or token revoked"| Failed["every unanswered command fails"]
 ```
 
-- The golem never sends on a room itself: it edits the document, as an editor does.
+- The golem never sends commands on a room itself: it edits the document, as an editor does. A kind may send relay requests, as a script asks the studio to lint it.
 - Code: `GolemAsset` and `SentCommands` in `@jolly-pixel/golem.kit`.
 
 ## Kinds come from asset packages
@@ -81,7 +81,7 @@ flowchart TB
   Bridge -->|"session/prompt"| Agent["ACP agent"]
   Agent -->|"permission request"| Bridge
   Bridge -->|"golem tool"| Allowed["allowed"]
-  Bridge -->|"other tool"| Pane["owner answers in the pane"]
+  Bridge -->|"script_run, catalog_restore, other tool"| Pane["owner answers in the pane"]
 ```
 
 - A second peer on the token, next to the MCP server's golem. It runs one turn at a time.

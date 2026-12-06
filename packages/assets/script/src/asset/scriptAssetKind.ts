@@ -62,9 +62,9 @@ export function scriptAssetKind(
     compile: buildScript,
     relay: {
       schemas: SCRIPT_RELAY_SCHEMAS,
-      open: (state) => new ScriptRelay(
-        new ScriptOutlineRelay(state, readOutline),
-        new ScriptLintRelay(state, lint)
+      open: (binding) => new ScriptRelay(
+        new ScriptOutlineRelay(binding.state, readOutline),
+        new ScriptLintRelay(binding, lint)
       )
     }
   });

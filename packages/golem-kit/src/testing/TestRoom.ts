@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import { setImmediate } from "node:timers/promises";
+
 // Import Third-party Dependencies
 import type {
   Peer,
@@ -170,6 +173,7 @@ export class TestRoom implements Room {
   ): void {
     this.#exchanges = this.#exchanges
       .then(step)
+      .then(() => setImmediate())
       .then(() => {
         for (const message of this.#server.take(kGolem)) {
           this.#emit("message", message);

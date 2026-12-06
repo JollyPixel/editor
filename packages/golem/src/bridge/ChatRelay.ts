@@ -95,7 +95,7 @@ export class ChatRelay implements AgentSessionHandler {
     request: RequestPermissionRequest,
     signal: AbortSignal
   ): Promise<RequestPermissionResponse> {
-    const allow = this.#toolCalls.isGolem(request) ?
+    const allow = this.#toolCalls.runsUnasked(request) ?
       request.options.find((option) => option.kind === "allow_once") :
       undefined;
     if (allow !== undefined) {

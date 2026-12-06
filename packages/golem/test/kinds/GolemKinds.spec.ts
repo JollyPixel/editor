@@ -46,4 +46,21 @@ describe("GolemKinds.load", () => {
     });
     assert.ok(kinds.has("local"));
   });
+
+  test("refuses a kind package the studio names by absolute path", async() => {
+    const absolute: KindPackageDescriptor = {
+      ...kLocalKind,
+      name: path.join(kProjectRoot, "localKind")
+    };
+
+    const kinds = await GolemKinds.load([absolute], kProjectRoot);
+
+    assert.deepEqual(kinds.names(), []);
+    assert.throws(() => kinds.contribution("local"), (error: unknown) => {
+      assert.ok(error instanceof UnsupportedKindError);
+      assert.match(String(error.cause), /neither a package name nor a path relative/);
+
+      return true;
+    });
+  });
 });

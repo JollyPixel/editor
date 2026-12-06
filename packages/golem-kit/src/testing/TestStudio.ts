@@ -77,7 +77,7 @@ export class TestStudio {
     path: string,
     handler: AssetKindHandler<TState, TCommand, TRelay>
   ): HostedAsset<TState> {
-    const server = new LiveAssetRoom(handler);
+    const server = new LiveAssetRoom(handler, { path });
     const id = `${handler.kind}-${this.#records.size + 1}`;
     const room = new TestRoom(`${handler.kind}:${id}`, server);
     this.record({

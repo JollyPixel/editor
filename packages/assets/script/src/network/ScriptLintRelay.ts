@@ -1,7 +1,14 @@
 // Import Third-party Dependencies
-import type { AssetRelay } from "@jolly-pixel/asset-server";
+import type {
+  AssetRelay,
+  AssetRoomBinding
+} from "@jolly-pixel/asset-server";
 import type { RoomBroadcast } from "@jolly-pixel/network";
-import type { ScriptDiagnostic } from "@jolly-pixel/scripting";
+import {
+  OXLINT_CONFIG_FILE,
+  type LintScriptOptions,
+  type ScriptDiagnostic
+} from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import type { ScriptText } from "../model/ScriptText.ts";
@@ -13,26 +20,32 @@ import {
 import { textFingerprint } from "./textFingerprint.ts";
 
 export type ScriptLinter = (
-  text: string
+  text: string,
+  options: LintScriptOptions
 ) => Promise<ScriptDiagnostic[] | null>;
 
 interface LintedText {
   readonly text: string;
+  readonly path: string | undefined;
+  readonly config: string | null;
   readonly diagnostics: ScriptDiagnostic[] | null;
 }
 
+// CONSTANTS
+const kDecoder = new TextDecoder();
+
 export class ScriptLintRelay implements AssetRelay<ScriptLintRequest> {
-  #state: ScriptText;
+  #binding: AssetRoomBinding<ScriptText>;
   #lint: ScriptLinter;
   #last: LintedText | null = null;
   #waiting = new Set<string>();
   #draining = false;
 
   constructor(
-    state: ScriptText,
+    binding: AssetRoomBinding<ScriptText>,
     lint: ScriptLinter
   ) {
-    this.#state = state;
+    this.#binding = binding;
     this.#lint = lint;
   }
 
@@ -81,14 +94,29 @@ export class ScriptLintRelay implements AssetRelay<ScriptLintRequest> {
   }
 
   async #lintCurrent(): Promise<LintedText> {
-    const { text } = this.#state;
-    if (this.#last?.text !== text) {
-      this.#last = {
-        text,
-        diagnostics: await this.#lint(text)
-      };
+    const { state, path: assetPath, readFile } = this.#binding;
+    const path = assetPath();
+    const configFile = await readFile(OXLINT_CONFIG_FILE);
+    const config = configFile === null ? null : kDecoder.decode(configFile);
+    const { text } = state;
+    const last = this.#last;
+    if (
+      last !== null &&
+      last.text === text &&
+      last.path === path &&
+      last.config === config
+    ) {
+      return last;
     }
 
-    return this.#last;
+    const linted: LintedText = {
+      text,
+      path,
+      config,
+      diagnostics: await this.#lint(text, { path, config })
+    };
+    this.#last = linted;
+
+    return linted;
   }
 }

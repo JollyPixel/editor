@@ -46,6 +46,10 @@ Write the script in the folder `script_run` names (`packages/golem/local/` of th
 - `golem.chat.say(text)` and `await golem.chat.next({ timeoutMs })` to talk with people.
 - `using golem = …` disconnects when the script ends.
 
+## Scripts and shaders stay clean
+
+`replace` and `write` on a `script` or `shader` answer the file's lint diagnostics, from the project's `.oxlintrc.json` rules, and its TypeScript errors, each with a line and column. The `check` intent, or `await script.check()` in a Node script, answers the same without editing. Never say a change is done while `errors` is above 0 or a warning comes from code you wrote: fix the file and look at the next answer. Do not edit `.oxlintrc.json` or add disable comments to hide a rule unless a person asks.
+
 ## Kinds
 
 Each kind brings its own guide, which `asset_open` answers. The first-party kinds are `scene`, `script`, `shader`, `text`, `voxelmap`, `blockset`, `voxelmodel`, `pixelart` and `environment`; a project can add more. A kind's classes for scripts are documented in `jollypixel://docs/<package>/Golem.md`, such as `jollypixel://docs/asset.scene/Golem.md`.
@@ -58,3 +62,4 @@ Each kind brings its own guide, which `asset_open` answers. The first-party kind
 - Work in batches a person can follow; do not rewrite a whole scene when three actors change.
 - When a command is refused, read the asset again: a person probably changed the same thing. Adapt instead of sending it again unchanged.
 - Package documentation is in `jollypixel://docs/<package>/<file>`, for example `jollypixel://docs/golem/Golem.md`.
+- A project can write instructions for agents in an `AGENTS.md` at its root. Read through `jollypixel://guide`, this guide then ends with them under **This project**: they take precedence over it.

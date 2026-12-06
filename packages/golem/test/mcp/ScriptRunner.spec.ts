@@ -24,7 +24,8 @@ const kScripts = {
     "}));",
     "process.exitCode = 3;"
   ].join("\n"),
-  "forever.mjs": "setInterval(() => undefined, 1_000);"
+  "forever.mjs": "setInterval(() => undefined, 1_000);",
+  "notes.txt": "console.log(\"ran\");"
 };
 
 describe("ScriptRunner", { timeout: 10_000 }, () => {
@@ -39,7 +40,9 @@ describe("ScriptRunner", { timeout: 10_000 }, () => {
     for (const [name, source] of Object.entries(kScripts)) {
       await fs.writeFile(path.join(scriptsDir, name), source);
     }
-    await fs.writeFile(path.join(root, "outside.mjs"), "console.log(\"ran\");");
+    await fs.mkdir(path.join(root, "outside"));
+    await fs.writeFile(path.join(root, "outside", "script.mjs"), "console.log(\"ran\");");
+    await fs.symlink(path.join(root, "outside"), path.join(scriptsDir, "linked"), "junction");
     runner = new ScriptRunner({
       target: {
         url: new URL("http://localhost:5173/"),
@@ -55,7 +58,9 @@ describe("ScriptRunner", { timeout: 10_000 }, () => {
     for (const name of Object.keys(kScripts)) {
       await fs.unlink(path.join(scriptsDir, name));
     }
-    await fs.unlink(path.join(root, "outside.mjs"));
+    await fs.unlink(path.join(scriptsDir, "linked"));
+    await fs.unlink(path.join(root, "outside", "script.mjs"));
+    await fs.rmdir(path.join(root, "outside"));
     await fs.rmdir(scriptsDir);
     await fs.rmdir(root);
   });
@@ -75,8 +80,22 @@ describe("ScriptRunner", { timeout: 10_000 }, () => {
 
   test("refuses a script outside its folder without running it", async() => {
     await assert.rejects(
-      runner.run("../outside.mjs"),
+      runner.run("../outside/script.mjs"),
       /is outside it/
+    );
+  });
+
+  test("refuses a script reached through a link out of its folder", async() => {
+    await assert.rejects(
+      runner.run(path.join("linked", "script.mjs")),
+      /is outside it/
+    );
+  });
+
+  test("refuses a file that is no script", async() => {
+    await assert.rejects(
+      runner.run("notes.txt"),
+      /is no \.ts, .* file/
     );
   });
 

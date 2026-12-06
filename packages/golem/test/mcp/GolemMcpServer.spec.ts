@@ -29,6 +29,7 @@ import {
 
 // CONSTANTS
 const kGolemDocs = path.join(import.meta.dirname, "..", "..", "docs");
+const kSkillFile = path.join(import.meta.dirname, "..", "..", "skill", "SKILL.md");
 const kNoStudio = "http://127.0.0.1:9";
 
 interface SchemaVariant {
@@ -232,6 +233,30 @@ describe("GolemMcpServer", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
 
     assert.equal(run.exitCode, 0);
     assert.equal(run.stdout, "hello\n");
+  });
+
+  test("ends the guide with the project's AGENTS.md", async() => {
+    await using backend = await serveStudio();
+    const bob = await registered(backend, "Bob");
+    await using agent = await McpAgent.connect({
+      url: backend.url,
+      token: (await createAgentToken(backend, bob, "Builder")).value
+    });
+    const skill = fs.readFileSync(kSkillFile, "utf-8");
+    assert.equal(await agent.read("jollypixel://guide"), skill);
+
+    const { assetId } = await agent.call<{ assetId: string; }>(
+      "catalog_create",
+      { path: "AGENTS.md" }
+    );
+    await agent.intent(assetId, "write", {
+      text: "Name every actor in French.\n"
+    });
+    const guide = await agent.read("jollypixel://guide");
+
+    assert.ok(guide.startsWith(skill));
+    assert.match(guide, /\n## This project\n/);
+    assert.ok(guide.endsWith("\n\nName every actor in French.\n\n"));
   });
 
   test("serves package docs without a studio, but no file outside docs/", async() => {

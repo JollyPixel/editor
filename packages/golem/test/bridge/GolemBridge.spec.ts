@@ -7,11 +7,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 
 // Import Third-party Dependencies
-import type {
-  PermissionOption,
-  RequestPermissionResponse,
-  ToolCallUpdate
-} from "@agentclientprotocol/sdk";
+import type { RequestPermissionResponse } from "@agentclientprotocol/sdk";
 import { AGENT_BRIDGE_OPTIONS_MAX_LENGTH } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -19,6 +15,7 @@ import { AgentProcess } from "#src/bridge/AgentProcess.ts";
 import {
   BRIDGED_MCP,
   BridgeStudio,
+  PERMISSION_OPTIONS,
   optionNamed
 } from "../helpers/BridgeStudio.ts";
 import { FakeAgent } from "../helpers/FakeAgent.ts";
@@ -29,36 +26,6 @@ import {
 
 // CONSTANTS
 const kEchoAgent = path.join(import.meta.dirname, "..", "fixtures", "echoAgent.ts");
-const kOptions: PermissionOption[] = [
-  {
-    optionId: "allow",
-    name: "Allow",
-    kind: "allow_once"
-  },
-  {
-    optionId: "reject",
-    name: "Reject",
-    kind: "reject_once"
-  }
-];
-
-function mcpCall(
-  toolCallId: string,
-  server: string
-): ToolCallUpdate {
-  return {
-    toolCallId,
-    title: `mcp__${server}__call`,
-    _meta: {
-      claudeCode: {
-        mcpServer: {
-          name: server,
-          source: "config"
-        }
-      }
-    }
-  };
-}
 
 describe("GolemBridge", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
   test("prompts the agent with its owner's messages and posts the replies in the chat", async() => {
@@ -120,7 +87,7 @@ describe("GolemBridge", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
           toolCallId: "tool-1",
           title: "Run pnpm install"
         },
-        options: kOptions
+        options: PERMISSION_OPTIONS
       }));
 
       return "end_turn";
@@ -144,55 +111,6 @@ describe("GolemBridge", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
       }
     });
     await studio.untilIdle();
-  });
-
-  test("allows calls to the golem's own MCP server without asking its owner", async() => {
-    await using backend = await serveStudio();
-    using studio = await BridgeStudio.open(backend);
-    const responses: RequestPermissionResponse[] = [];
-    await using _bridge = await studio.bridge(new FakeAgent(async(turn) => {
-      responses.push(await turn.ask({
-        toolCall: mcpCall("claude-1", "jollypixel"),
-        options: kOptions
-      }));
-      await turn.startTool({
-        toolCallId: "codex-1",
-        title: "MCP asset_apply on jollypixel",
-        rawInput: {
-          server: "jollypixel",
-          tool: "asset_apply",
-          arguments: {}
-        }
-      });
-      responses.push(await turn.ask({
-        _meta: {
-          is_mcp_tool_approval: true
-        },
-        toolCall: {
-          toolCallId: "codex-1"
-        },
-        options: kOptions
-      }));
-      responses.push(await turn.ask({
-        toolCall: mcpCall("claude-2", "github"),
-        options: kOptions
-      }));
-
-      return "end_turn";
-    }).stream());
-
-    await studio.owner.chat.say("Edit the map");
-    const { bridgeClientId, request } = await studio.pendingPermission();
-    studio.owner.chat.answer(bridgeClientId, request.id, optionNamed(request, "Reject"));
-    await studio.untilIdle();
-
-    assert.equal(request.title, "mcp__github__call");
-    assert.deepEqual(
-      responses.map(({ outcome }) => (
-        outcome.outcome === "selected" ? outcome.optionId : outcome.outcome
-      )),
-      ["allow", "allow", "reject"]
-    );
   });
 
   test("cancels a permission request with more options than the pane can show", async() => {
@@ -237,7 +155,7 @@ describe("GolemBridge", { timeout: STUDIO_SUITE_TIMEOUT_MS }, () => {
           toolCallId: "tool-1",
           title: "Delete the build folder"
         },
-        options: kOptions
+        options: PERMISSION_OPTIONS
       }));
       await turn.cancelled;
 
