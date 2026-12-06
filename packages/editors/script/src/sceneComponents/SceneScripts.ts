@@ -58,7 +58,7 @@ export class SceneScripts implements SceneAssetResolver<ScriptOutline> {
     if (script === undefined) {
       const lease = this.#session.assets.open(SCRIPT_DOCUMENT_KIND, assetId);
       const feed = new ScriptOutlineFeed(lease.room);
-      feed.on("change", () => this.#updates.loaded());
+      feed.on("change", () => this.#updates.loaded(assetId));
       lease.ready.then(
         () => {
           if (!this.#disposed) {

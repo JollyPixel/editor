@@ -14,12 +14,12 @@ import { Teardown } from "@jolly-pixel/utils";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import type { EnvironmentEdits } from "../editing/EnvironmentEdits.ts";
 import {
   ENVIRONMENT_HISTORY_SCOPE,
+  type EnvironmentEdits,
   type EnvironmentHistory
-} from "../editing/environmentHistory.ts";
-import type { ENVIRONMENT_KEY_BINDINGS } from "../preferences.ts";
+} from "#src/index.ts";
+import type { ENVIRONMENT_KEY_BINDINGS } from "#src/preferences.ts";
 
 // CONSTANTS
 const kCameraPreset = {

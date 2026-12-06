@@ -15,13 +15,13 @@ import { type Runtime, BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import { Teardown } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import { ENVIRONMENT_CAPABILITY_TABLE } from "./access/EnvironmentAccess.ts";
-import { EnvironmentEdits } from "./editing/EnvironmentEdits.ts";
 import {
   createEnvironmentHistory,
+  ENVIRONMENT_CAPABILITY_TABLE,
+  EnvironmentEdits,
   type EnvironmentHistory
-} from "./editing/environmentHistory.ts";
-import { ENVIRONMENT_KEYBINDINGS } from "./preferences.ts";
+} from "#src/index.ts";
+import { ENVIRONMENT_KEYBINDINGS } from "#src/preferences.ts";
 import { EnvironmentPreviewScene } from "./scene/EnvironmentPreviewScene.ts";
 
 // CONSTANTS
@@ -93,7 +93,7 @@ export class EnvironmentEditor {
       teardown.defer(() => edits.dispose());
       const history = createEnvironmentHistory(target.document);
       teardown.defer(() => history.dispose());
-      panel.attach(edits);
+      panel.edits = edits;
 
       const scene = new EnvironmentPreviewScene({
         edits,

@@ -1,30 +1,33 @@
 // Import Internal Dependencies
 import type { EnvironmentDocument } from "./EnvironmentDocument.ts";
-import type { EnvironmentFile } from "../network/types.ts";
 
 export interface EnvironmentLease {
   readonly document: EnvironmentDocument;
   release(): void;
 }
 
-export type EnvironmentOpener = (assetId: string) => EnvironmentLease | null;
+export type EnvironmentOpener<
+  TLease extends EnvironmentLease = EnvironmentLease
+> = (assetId: string) => TLease | null;
 
-export type EnvironmentListener = (
-  file: Readonly<EnvironmentFile> | null
-) => void;
+export type EnvironmentFollower<
+  TLease extends EnvironmentLease = EnvironmentLease
+> = (lease: TLease | null) => (() => void) | null;
 
-export class EnvironmentLink {
-  #open: EnvironmentOpener;
-  #listener: EnvironmentListener;
+export class EnvironmentLink<
+  TLease extends EnvironmentLease = EnvironmentLease
+> {
+  #open: EnvironmentOpener<TLease>;
+  #follow: EnvironmentFollower<TLease>;
   #assetId: string | null | undefined;
   #release: (() => void) | null = null;
 
   constructor(
-    open: EnvironmentOpener,
-    listener: EnvironmentListener
+    open: EnvironmentOpener<TLease>,
+    follow: EnvironmentFollower<TLease>
   ) {
     this.#open = open;
-    this.#listener = listener;
+    this.#follow = follow;
   }
 
   get assetId(): string | null {
@@ -41,25 +44,13 @@ export class EnvironmentLink {
     this.#unlink();
     const lease = assetId === null ? null : this.#open(assetId);
     this.#assetId = lease === null ? null : assetId;
-    if (lease === null) {
-      this.#listener(null);
-
-      return;
+    const stop = this.#follow(lease);
+    if (lease !== null) {
+      this.#release = () => {
+        stop?.();
+        lease.release();
+      };
     }
-
-    const { document } = lease;
-    const show = (): void => this.#listener(document.file);
-    const unsubscribe = [
-      document.subscribe("change", show),
-      document.subscribe("reset", show)
-    ];
-    this.#release = () => {
-      for (const stop of unsubscribe) {
-        stop();
-      }
-      lease.release();
-    };
-    show();
   }
 
   dispose(): void {

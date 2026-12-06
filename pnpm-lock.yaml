@@ -1281,6 +1281,9 @@ importers:
       '@jolly-pixel/ecs':
         specifier: workspace:*
         version: link:../../ecs
+      '@jolly-pixel/editor.environment':
+        specifier: workspace:*
+        version: link:../environment
       '@jolly-pixel/editor.host':
         specifier: workspace:*
         version: link:../host

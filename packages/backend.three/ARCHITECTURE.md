@@ -42,6 +42,10 @@ flowchart TB
 - Three.js copies its own framebuffer to the canvas after every screen
   render, so cameras and overlays draw into `FrameTarget` and it presents once.
 - Pipelines compile asynchronously; `compiled` fires when the last settles.
+- `FrameHold` keeps a frame off the canvas while its `SceneLayout` (fog kind,
+  environment, sky, post-processing) differs from the last presented one and
+  pipelines compile, capped at one second. `FrameOutput` compiles a new
+  tone-mapping output before swapping it in.
 - The scene graph's `postProcessing` applies to cameras that have none.
 
 Code: `src/rendering/compositing/`.

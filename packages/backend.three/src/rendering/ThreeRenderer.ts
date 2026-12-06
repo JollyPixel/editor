@@ -7,6 +7,9 @@ import { Systems } from "@jolly-pixel/ecs";
 import type { ThreeSceneGraph } from "../scene/ThreeSceneGraph.ts";
 import type { ThreeRenderComponent } from "./ThreeRenderComponent.ts";
 import { CameraCompositor } from "./compositing/CameraCompositor.ts";
+import { FrameHold } from "./compositing/FrameHold.ts";
+import { FrameTarget } from "./compositing/FrameTarget.ts";
+import { SceneLayout } from "./compositing/SceneLayout.ts";
 import { PipelineCompiles } from "./PipelineCompiles.ts";
 
 // CONSTANTS
@@ -136,6 +139,7 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
   #size = new Systems.CanvasSize();
   #resizeObserver: ResizeObserver | null = null;
   #compiles: PipelineCompiles | null = null;
+  #hold = new FrameHold();
   #adaptivePixelRatio: boolean;
 
   constructor(
@@ -145,7 +149,9 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
     super();
     this.#source = webGPURenderer;
     this.#adaptivePixelRatio = options.adaptivePixelRatio ?? false;
-    this.#compositor = new CameraCompositor(webGPURenderer);
+    this.#compositor = new CameraCompositor(webGPURenderer, {
+      frame: new FrameTarget(webGPURenderer, () => this.emit("compiled"))
+    });
 
     const { backend } = webGPURenderer;
     if (PipelineCompiles.isBackend(backend)) {
@@ -274,6 +280,7 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
     }
 
     this.#source.setSize(size.width, size.height, false);
+    this.#hold.release();
     this.emit("resize", size);
   }
 
@@ -287,11 +294,13 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       return;
     }
 
+    const layout = new SceneLayout(graph.scene, graph.postProcessing);
     this.#compositor.render(
       graph.scene,
       canvas,
       graph.postProcessing,
-      () => this.emit("draw", { source: this.#source })
+      () => this.emit("draw", { source: this.#source }),
+      () => this.#hold.presents(layout, this.pendingCompiles)
     );
   }
 

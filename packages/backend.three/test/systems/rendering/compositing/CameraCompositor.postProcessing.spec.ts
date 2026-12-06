@@ -131,6 +131,28 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
     assert.deepStrictEqual(order, ["overlays", "present"]);
   });
 
+  test("should keep the frame off the canvas when it must not be presented", () => {
+    const { frame, compositor } = setup();
+    const order: string[] = [];
+    compositor.add(createRenderComponent());
+
+    compositor.render(
+      scene,
+      new Systems.CanvasDimensions(800, 600),
+      null,
+      () => order.push("overlays"),
+      () => {
+        order.push("presents");
+
+        return false;
+      }
+    );
+
+    assert.deepStrictEqual(order, ["overlays", "presents"]);
+    assert.strictEqual(frame.present.mock.callCount(), 0);
+    assert.strictEqual(frame.discard.mock.callCount(), 1);
+  });
+
   test("should render cameras without post-processing directly", () => {
     const { renderer, pipelines, render } = setup();
     const direct = createRenderComponent();

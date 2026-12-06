@@ -35,7 +35,7 @@ function createPreview() {
     open: (assetId) => (assetId === "night" ? { document: night, release: () => undefined } : null)
   });
 
-  return { preview };
+  return { preview, night };
 }
 
 describe("PreviewEnvironment", () => {
@@ -62,6 +62,22 @@ describe("PreviewEnvironment", () => {
     assert.equal(preview.value, "");
     assert.equal(preview.linked, false);
     assert.equal(preview.resolve(preset, kReflections), preset);
+  });
+
+  test("follows the chosen environment's changes until another is chosen", () => {
+    const { preview, night } = createPreview();
+    const preset = Systems.ENVIRONMENT_PRESETS.studio;
+    let changes = 0;
+    preview.subscribe("change", () => changes++);
+
+    preview.choose("night");
+    night.change({ sky: { kind: "day" } });
+    assert.deepEqual(preview.resolve(preset, kReflections).sky, { kind: "day" });
+    assert.equal(changes, 2);
+
+    preview.choose("");
+    night.change({ sky: { kind: "night" } });
+    assert.equal(changes, 3);
   });
 
   test("turns reflections off without changing their intensity", () => {

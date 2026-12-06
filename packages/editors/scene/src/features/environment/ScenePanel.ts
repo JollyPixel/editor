@@ -8,6 +8,7 @@ import {
 } from "lit";
 import { Systems } from "@jolly-pixel/ecs";
 import { SCENE_ENVIRONMENT_KIND } from "@jolly-pixel/asset.scene/client";
+import "@jolly-pixel/editor.environment";
 import {
   SubscriptionController,
   type JollyChangeDetail
@@ -30,7 +31,8 @@ export class ScenePanel extends LitElement {
       editing.document.subscribe("change", repaint),
       editing.document.subscribe("reset", repaint),
       editing.access.subscribe(repaint),
-      editing.assetSlots.subscribe(repaint)
+      editing.assetSlots.subscribe(repaint),
+      editing.environment.subscribe("change", repaint)
     ];
   });
 
@@ -58,7 +60,7 @@ export class ScenePanel extends LitElement {
       return nothing;
     }
 
-    const { document, actions, assetSlots } = editing;
+    const { document, actions, assetSlots, environment } = editing;
     const reference = document.tree.environment;
     async function pick(): Promise<void> {
       const picked = await assetSlots.pick(Systems.ENVIRONMENT_ASSET, reference);
@@ -91,6 +93,9 @@ export class ScenePanel extends LitElement {
         @jolly-change=${clear}
         @jolly-open=${open}
       ></jolly-reference>
+      ${environment.edits === null ? nothing : html`
+        <jolly-environment-panel .edits=${environment.edits}></jolly-environment-panel>
+      `}
     `;
   }
 }

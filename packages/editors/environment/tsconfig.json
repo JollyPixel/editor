@@ -1,23 +1,8 @@
 {
   "extends": "../../../tsconfig/lib.json",
-  "compilerOptions": {
-    "types": [
-      "node",
-      "vite/client"
-    ]
-  },
   "references": [
     {
-      "path": "../host"
-    },
-    {
       "path": "../../assets/environment"
-    },
-    {
-      "path": "../../asset-server"
-    },
-    {
-      "path": "../../controls"
     },
     {
       "path": "../../history"
@@ -30,15 +15,6 @@
     },
     {
       "path": "../../ui"
-    },
-    {
-      "path": "../../utils"
-    },
-    {
-      "path": "../../ecs"
-    },
-    {
-      "path": "../../backend.three"
     }
   ]
 }

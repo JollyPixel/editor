@@ -8,13 +8,25 @@ Private editor workspace for `@jolly-pixel/asset.environment` environments, boot
 - The viewport lights three spheres (rough, glossy and metal), a crate and a glowing block above a ground plane with the engine's `ThreeSceneEnvironment`, the one a game uses.
 - Undo and redo (Ctrl+Z, Ctrl+Y) revert section changes.
 
-Scenes pick their environment in the scene editor's Scene pane. The voxel map and voxel model editors preview a map or a model in any project environment from their view settings.
+Scenes pick their environment in the scene editor's Scene pane, which also shows this form for the picked environment, so it can be tuned while looking at the scene. The voxel map and voxel model editors preview a map or a model in any project environment from their view settings.
+
+## 📦 Library
+
+The package root exports what another editor needs to edit an environment it opened:
+
+- `EnvironmentEdits` wraps an `EnvironmentDocument` and the room's grants. `preview(change)` shows a change without storing it, `commit(change)` stores it, and `file` is the document with the pending preview applied.
+- `EnvironmentEditsLease` is an `EnvironmentLease` that carries the `EnvironmentEdits` of its document, and `ready`, which settles once the document has synced, for `EnvironmentLink<EnvironmentEditsLease>`.
+- `<jolly-environment-panel>` (`EnvironmentPanel`) is the section form; setting its `edits` property binds it. It sets no padding or scrolling, so its host decides both.
+- `ENVIRONMENT_CAPABILITY_TABLE` turns the room's grants into the `settings` capability `EnvironmentEdits` checks.
 
 ## 🚀 Running the editor
+
+`page/` is the editor the studio opens for `environment` assets.
 
 ```bash
 $ pnpm install
 $ pnpm --filter @jolly-pixel/editor.environment dev
+$ pnpm --filter @jolly-pixel/editor.environment build:page
 ```
 
 The dev server seeds `environments/default.environment.json` under `assets/`; delete that directory to seed it again.

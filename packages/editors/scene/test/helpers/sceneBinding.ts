@@ -33,7 +33,7 @@ export function createSceneBinding(
       }
     },
     environment: {
-      apply: (environment) => environments.push(environment)
+      link: (environment) => environments.push(environment)
     },
     prefabs,
     isolation,

@@ -8,12 +8,12 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   EnvironmentDocument,
-  EnvironmentLink,
-  type EnvironmentFile
+  EnvironmentLink
 } from "#src/index.ts";
 
 function createLink() {
-  const shown: Array<Readonly<EnvironmentFile> | null> = [];
+  const followed: Array<string | null> = [];
+  const stopped: string[] = [];
   const documents = new Map<string, EnvironmentDocument>();
   const released: string[] = [];
   const link = new EnvironmentLink(
@@ -25,48 +25,56 @@ function createLink() {
         release: () => released.push(assetId)
       };
     },
-    (file) => shown.push(file)
+    (lease) => {
+      const assetId = lease === null ? null : link.assetId;
+      followed.push(assetId);
+
+      return assetId === null ? null : () => stopped.push(assetId);
+    }
   );
 
-  return { link, shown, documents, released };
+  return { link, followed, stopped, documents, released };
 }
 
 describe("EnvironmentLink", () => {
-  test("shows no environment without an asset or for one that does not open", () => {
-    const { link, shown } = createLink();
+  test("follows no environment without an asset or for one that does not open", () => {
+    const { link, followed } = createLink();
 
     link.link(null);
     link.link("gone");
 
-    assert.deepEqual(shown, [null, null]);
+    assert.deepEqual(followed, [null, null]);
+    assert.equal(link.assetId, null);
   });
 
   test("opens an environment again once it can, after a failed open of the same id", () => {
-    const { link, shown, documents } = createLink();
+    const { link, followed, documents } = createLink();
 
     link.link("late");
     documents.set("late", new EnvironmentDocument());
     link.link("late");
 
     assert.equal(link.assetId, "late");
-    assert.notEqual(shown.at(-1), null);
+    assert.deepEqual(followed, [null, "late"]);
   });
 
-  test("follows the linked environment as it changes and releases it when relinked", () => {
-    const { link, shown, documents, released } = createLink();
-    const dusk = new EnvironmentDocument();
-    documents.set("dusk", dusk);
+  test("follows an id once and stops following it when relinked or cleared", () => {
+    const { link, followed, stopped, documents, released } = createLink();
+    documents.set("dusk", new EnvironmentDocument());
+    documents.set("noon", new EnvironmentDocument());
 
     link.link("dusk");
     link.link("dusk");
-    dusk.change({ sky: { kind: "night" } });
-    assert.deepEqual(shown.at(-1)?.sky, { kind: "night" });
+    link.link("noon");
+    assert.deepEqual(followed, ["dusk", "noon"]);
+    assert.deepEqual(stopped, ["dusk"]);
+    assert.deepEqual(released, ["dusk"]);
 
     link.link(null);
-    dusk.change({ sky: { kind: "day" } });
+    link.dispose();
 
-    assert.deepEqual(released, ["dusk"]);
-    assert.equal(shown.at(-1), null);
-    assert.equal(shown.length, 3);
+    assert.deepEqual(followed, ["dusk", "noon", null]);
+    assert.deepEqual(stopped, ["dusk", "noon"]);
+    assert.deepEqual(released, ["dusk", "noon"]);
   });
 });

@@ -100,6 +100,39 @@ describe("Systems.ThreeSceneEnvironment", () => {
     assert.strictEqual(graph.scene.backgroundNode, fallback);
   });
 
+  test("updates the scene fog in place until its kind changes", () => {
+    const { graph, apply } = createEnvironment();
+
+    apply({ fog: { kind: "linear", color: "#ffffff", near: 2, far: 40 } });
+    const linear = graph.scene.fog;
+    apply({ fog: { kind: "linear", color: "#102030", near: 4, far: 80 } });
+
+    assert.ok(linear instanceof THREE.Fog);
+    assert.strictEqual(graph.scene.fog, linear);
+    assert.deepEqual(
+      [linear.color.getHexString(), linear.near, linear.far],
+      ["102030", 4, 80]
+    );
+
+    apply({ fog: { kind: "exp2", color: "#ffffff", density: 0.05 } });
+    assert.ok(graph.scene.fog instanceof THREE.FogExp2);
+
+    apply({ fog: { kind: "linear", color: "#ffffff", near: 2, far: 40 } });
+    assert.strictEqual(graph.scene.fog, linear);
+  });
+
+  test("keeps one sky color while it changes", () => {
+    const { graph, apply } = createEnvironment();
+
+    apply({ sky: { kind: "color", color: "#102030" } });
+    const background = graph.scene.background;
+    apply({ sky: { kind: "color", color: "#405060" } });
+
+    assert.ok(background instanceof THREE.Color);
+    assert.strictEqual(graph.scene.background, background);
+    assert.strictEqual(background.getHexString(), "405060");
+  });
+
   test("turns the sun off when the file has none", () => {
     const { environment, apply } = createEnvironment();
 

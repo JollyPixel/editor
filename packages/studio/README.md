@@ -24,7 +24,7 @@ Outside the dev server, the project root defaults to `project/`, seeded on first
 |---|---|
 | `?offline` | Run the asset back-end in the browser (IndexedDB) |
 
-The dev server compiles each editor page from source and bundles the workspace packages they import, such as `@jolly-pixel/ui` and `editor.host`, from `dist/` when it starts. A rebuilt package reaches the studio only after a dev server restart. The watch builds of ui, `editor.host` and the pixel-art library keep their `dist/` current:
+The dev server compiles each editor page from source and bundles the workspace packages they import, such as `@jolly-pixel/ui` and `editor.host`, from `dist/` when it starts. A rebuilt package reaches the studio only after a dev server restart. The watch builds of ui, `editor.host` and the pixel-art and environment libraries keep their `dist/` current:
 
 ```bash
 $ pnpm --filter @jolly-pixel/studio dev:editors

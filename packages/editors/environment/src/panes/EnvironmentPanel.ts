@@ -81,16 +81,18 @@ export class EnvironmentPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-row-gap, 4px);
-      padding: var(--jolly-space-2, 8px);
-      overflow: auto;
 
       --jolly-label-width: 12ch;
     }
   `;
 
-  attach(
+  get edits(): EnvironmentEdits | null {
+    return this.#edits.current;
+  }
+
+  set edits(
     edits: EnvironmentEdits
-  ): void {
+  ) {
     this.#edits.attach(edits);
   }
 

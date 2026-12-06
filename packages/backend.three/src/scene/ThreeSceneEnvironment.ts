@@ -57,6 +57,9 @@ export class ThreeSceneEnvironment implements Systems.SceneEnvironment {
   #sunDirection = new THREE.Vector3(0, 1, 0);
   #sunCenter = new THREE.Vector3();
   #sunDistance = kSunDistance;
+  #skyColor = new THREE.Color();
+  #linearFog = new THREE.Fog(0xffffff);
+  #densityFog = new THREE.FogExp2(0xffffff);
   #initialOutput: RendererOutput | null;
 
   constructor(
@@ -91,7 +94,7 @@ export class ThreeSceneEnvironment implements Systems.SceneEnvironment {
     this.#applySun(file.sun);
     this.#applyAmbient(file.ambient);
     this.#applySky(file.sky);
-    this.#graph.scene.fog = createFog(file.fog);
+    this.#applyFog(file.fog);
     this.#applyToneMapping(file.toneMapping);
     this.#applyReflections(file.reflections);
     this.#graph.postProcessing = file.glow ?
@@ -193,7 +196,7 @@ export class ThreeSceneEnvironment implements Systems.SceneEnvironment {
 
     switch (sky.kind) {
       case "color":
-        scene.background = new THREE.Color(sky.color);
+        scene.background = this.#skyColor.set(sky.color);
         scene.backgroundNode = null;
         break;
       case "day":
@@ -204,6 +207,27 @@ export class ThreeSceneEnvironment implements Systems.SceneEnvironment {
       default:
         scene.background = null;
         scene.backgroundNode = this.#fallbackSky;
+    }
+  }
+
+  #applyFog(
+    fog: Readonly<Systems.EnvironmentFogFile>
+  ): void {
+    const { scene } = this.#graph;
+    switch (fog.kind) {
+      case "linear":
+        this.#linearFog.color.set(fog.color);
+        this.#linearFog.near = fog.near;
+        this.#linearFog.far = fog.far;
+        scene.fog = this.#linearFog;
+        break;
+      case "exp2":
+        this.#densityFog.color.set(fog.color);
+        this.#densityFog.density = fog.density;
+        scene.fog = this.#densityFog;
+        break;
+      default:
+        scene.fog = null;
     }
   }
 
@@ -279,17 +303,4 @@ function sunDirection(
     Math.sin(elevation),
     horizontal * Math.cos(azimuth)
   );
-}
-
-function createFog(
-  fog: Readonly<Systems.EnvironmentFogFile>
-): THREE.Fog | THREE.FogExp2 | null {
-  switch (fog.kind) {
-    case "linear":
-      return new THREE.Fog(fog.color, fog.near, fog.far);
-    case "exp2":
-      return new THREE.FogExp2(fog.color, fog.density);
-    default:
-      return null;
-  }
 }

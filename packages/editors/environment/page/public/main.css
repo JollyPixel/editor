@@ -34,6 +34,11 @@ jolly-pane::part(content) {
   padding: 0;
 }
 
+jolly-environment-panel {
+  padding: var(--jolly-space-2, 8px);
+  overflow: auto;
+}
+
 jolly-dock {
   --jolly-dock-handle-size: 8px;
   --jolly-dock-resize-bg: transparent;

@@ -12,7 +12,9 @@ import {
 // CONSTANTS
 const kEnvironmentKind = environmentDocumentKind();
 
-export interface EnvironmentSession {
+export interface EnvironmentSession<
+  TLease extends EnvironmentLease = EnvironmentLease
+> {
   readonly catalog: {
     record(
       assetId: string
@@ -22,13 +24,13 @@ export interface EnvironmentSession {
     open(
       kind: EnvironmentDocumentKind,
       assetId: string
-    ): EnvironmentLease;
+    ): TLease;
   };
 }
 
-export function environmentOpener(
-  session: EnvironmentSession
-): EnvironmentOpener {
+export function environmentOpener<TLease extends EnvironmentLease>(
+  session: EnvironmentSession<TLease>
+): EnvironmentOpener<TLease> {
   return (assetId) => (
     session.catalog.record(assetId)?.kind === ENVIRONMENT_KIND ?
       session.assets.open(kEnvironmentKind, assetId) :

@@ -66,7 +66,7 @@ class ThreeSceneEnvironment implements SceneEnvironment {
 `graph.createEnvironment(world)` returns one without a loaded room map.
 
 - The constructor adds `sun`, its target and `ambient` to the graph's scene, both at intensity 0. They stay in the scene for the environment's lifetime, so applying a file never adds or removes a light.
-- `apply(file)` sets the sky, lights, fog, reflections, the renderer's tone mapping and exposure, and the graph's `postProcessing` for `glow`. It also stores the file in `graph.environment`.
+- `apply(file)` sets the sky, lights, fog, reflections, the renderer's tone mapping and exposure, and the graph's `postProcessing` for `glow`. It also stores the file in `graph.environment`. It keeps one `scene.fog` per fog kind and one sky `THREE.Color`, and updates them in place, so applying new values recompiles no material.
 - `fallbackSky` is the background node drawn while the applied sky is `none`, and `null` (the default) clears to the renderer's clear color. Setting it takes effect at once. Editors use it for a backdrop that follows their theme.
 - The `day` and `night` skies read the sun direction through a uniform: moving the sun keeps the same sky node and shader.
 - The `room` reflections use [BakedRoomEnvironment](baked-room-environment.md). Given `options.room`, the map is set during the first `apply`. Otherwise it loads in the background, is set once it arrives and the world is invalidated. A failed load logs a warning. Without a renderer `source`, no map is loaded.

@@ -10,20 +10,30 @@
       "kinds": [
         "environment"
       ],
-      "page": "index.html",
+      "dist": "dist-page",
+      "page": "page/index.html",
       "preferences": "dist/preferences.json"
     }
   },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
+    "build": "tsc -b && node scripts/writePreferences.ts",
+    "build:page": "vite build",
+    "build:watch": "pnpm run \"/^build:watch:/\"",
+    "build:watch:page": "vite build --watch",
+    "build:watch:lib": "tsc -b --watch",
     "dev": "vite",
-    "build": "vite build",
-    "build:watch": "vite build --watch",
     "preview": "vite preview",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json",
-    "lint": "oxlint src test vite.config.ts && pnpm run lint:css",
-    "lint:css": "stylelint \"src/**/*.ts\" \"public/**/*.css\" --cache"
+    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p page/tsconfig.json",
+    "lint": "oxlint src test page vite.config.ts && pnpm run lint:css",
+    "lint:css": "stylelint \"src/**/*.ts\" \"page/src/**/*.ts\" \"page/public/**/*.css\" --cache"
   },
   "repository": {
     "type": "git",
@@ -32,7 +42,8 @@
   },
   "keywords": [],
   "files": [
-    "dist"
+    "dist",
+    "dist-page"
   ],
   "imports": {
     "#src/*": "./src/*"

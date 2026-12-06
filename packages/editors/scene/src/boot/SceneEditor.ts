@@ -1,8 +1,13 @@
 // Import Third-party Dependencies
 import {
   ENVIRONMENT_ASSET,
-  environmentOpener
+  environmentOpener,
+  type EnvironmentDocument
 } from "@jolly-pixel/asset.environment/client";
+import {
+  ENVIRONMENT_CAPABILITY_TABLE,
+  EnvironmentEdits
+} from "@jolly-pixel/editor.environment";
 import {
   SCENE_KIND,
   sceneDocumentKind,
@@ -33,6 +38,7 @@ import {
 import { SceneComponents } from "../components/SceneComponents.ts";
 import type { SceneEditing } from "../editing/SceneEditing.ts";
 import { SessionAssetSlots } from "../editing/SessionAssetSlots.ts";
+import type { LinkedEnvironmentOptions } from "../features/environment/LinkedEnvironment.ts";
 import { SCENE_KEYBINDINGS } from "../preferences.ts";
 import type { SceneLease } from "../scene/PrefabScenes.ts";
 import { SceneEditorScene } from "../scene/SceneEditorScene.ts";
@@ -121,7 +127,7 @@ export class SceneEditor {
         room: target.room,
         access: new SceneAccess(context.access.target(SCENE_CAPABILITY_TABLE)),
         openScene: (sceneId) => leaseScene(context, sceneId),
-        openEnvironment: environmentOpener(session),
+        openEnvironment: environmentEditsOpener(context),
         session,
         components: kProjectComponents,
         assetSlots,
@@ -203,5 +209,32 @@ function leaseScene(
       grants.dispose();
       lease.release();
     }
+  };
+}
+
+function environmentEditsOpener(
+  context: RuntimeEditorContext
+): LinkedEnvironmentOptions["open"] {
+  const open = environmentOpener<AssetLease<EnvironmentDocument>>(context.session);
+
+  return (assetId) => {
+    const lease = open(assetId);
+    if (lease === null) {
+      return null;
+    }
+
+    const grants = context.access.follow(lease.room, ENVIRONMENT_CAPABILITY_TABLE);
+    const edits = new EnvironmentEdits(lease.document, grants);
+
+    return {
+      document: lease.document,
+      edits,
+      ready: lease.ready,
+      release: () => {
+        edits.dispose();
+        grants.dispose();
+        lease.release();
+      }
+    };
   };
 }

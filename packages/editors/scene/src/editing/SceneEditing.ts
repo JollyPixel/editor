@@ -22,6 +22,7 @@ import type {
 import type { InstanceOverrides } from "./InstanceOverrides.ts";
 import type { SceneActions } from "./SceneActions.ts";
 import type { TemplateActions } from "./TemplateActions.ts";
+import type { LinkedEnvironment } from "../features/environment/LinkedEnvironment.ts";
 import type { SceneHistory } from "../features/history/sceneHistory.ts";
 import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
@@ -91,6 +92,7 @@ export interface SceneEditing {
   gizmo: GizmoSettings;
   assetSlots: SceneAssetSlots;
   assets: Systems.ComponentAssetResolver;
+  environment: LinkedEnvironment;
   preferences: Preferences;
   shortcuts: ShortcutLabels<SceneAction>;
   draft: SceneDraft;

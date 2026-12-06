@@ -59,7 +59,8 @@ export class CameraCompositor {
     scene: THREE.Scene,
     canvas: Systems.CanvasDimensions,
     scenePostProcessing: PostProcessing | null,
-    overlays: () => void = () => void 0
+    overlays: () => void = () => void 0,
+    presents: () => boolean = () => true
   ): void {
     const components = this.#components.sort(byDepth);
     const hasViewports = components.some(hasViewport);
@@ -110,7 +111,12 @@ export class CameraCompositor {
       overlays();
     }
     finally {
-      this.#frame.present();
+      if (presents()) {
+        this.#frame.present();
+      }
+      else {
+        this.#frame.discard();
+      }
     }
   }
 

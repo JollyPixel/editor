@@ -8,6 +8,9 @@
   },
   "references": [
     {
+      "path": "../environment"
+    },
+    {
       "path": "../host"
     },
     {
