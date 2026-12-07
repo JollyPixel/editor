@@ -11,7 +11,7 @@ Private editor for `@jolly-pixel/asset.script` scripts, shaders and text files, 
 - **Collaboration**: peers see each other's carets and selections. Tab / Shift+Tab indent with the file's `.editorconfig` style and size (two spaces without one), Enter keeps the indentation, Ctrl+Z / Ctrl+Y undo and redo local edits only. Tabs are drawn `tab_width` columns wide.
 - **Reveal**: opened with a `line:column` reveal (one-based, such as `12:5`), the editor puts the caret there and scrolls to it. Other reveals are ignored.
 - **Markdown**: a rendered preview beside the code, refreshed 150 ms after the last edit. A member who cannot edit sees the preview only.
-- **Shader** (`.tsl.ts`): a WebGPU preview beside the code on a sphere, box, plane, torus, cylinder or capsule, rebuilt 300 ms after the last edit. Fragment and Vertex tabs show the generated WGSL, or the error with its line and column. A broken edit keeps the last working material.
+- **Shader** (`.tsl.ts`): a WebGPU preview beside the code on a sphere, box, plane, torus, cylinder or capsule, rebuilt 300 ms after the last edit. Fragment and Vertex tabs show the generated WGSL, or the error with its line and column. A broken edit keeps the last working material. The geometry and size picked for each shader are saved in the user's `shader-preview` preferences, keyed by asset id, for the 128 shaders changed last; a shader left on a sphere at ×1 takes no entry.
 
 ### Shader modules
 

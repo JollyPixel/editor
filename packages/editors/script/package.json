@@ -12,7 +12,8 @@
         "text",
         "shader"
       ],
-      "page": "index.html"
+      "page": "index.html",
+      "preferences": "dist/preferences.json"
     },
     "scene": "./scene"
   },
@@ -61,6 +62,7 @@
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/editor.host": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
+    "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/scripting": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",

@@ -1345,6 +1345,9 @@ importers:
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../../network
+      '@jolly-pixel/preferences':
+        specifier: workspace:*
+        version: link:../../preferences
       '@jolly-pixel/scripting':
         specifier: workspace:*
         version: link:../../scripting

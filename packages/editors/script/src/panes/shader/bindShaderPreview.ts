@@ -4,7 +4,6 @@ import {
   EditorRuntime,
   type EditorContext
 } from "@jolly-pixel/editor.host";
-import type { MeshGeometryKind } from "@jolly-pixel/backend.three";
 import {
   readDetail,
   type JollyChangeDetail,
@@ -19,42 +18,39 @@ import {
 // Import Internal Dependencies
 import { ShaderCompilation } from "../../shader/ShaderCompilation.ts";
 import "./ShaderOutput.ts";
+import { ShaderPreviewMemory } from "./ShaderPreviewMemory.ts";
 import { ShaderPreviewScene } from "./ShaderPreviewScene.ts";
+import {
+  PREVIEW_GEOMETRIES,
+  PREVIEW_SIZES,
+  type PreviewGeometry,
+  type PreviewSize,
+  type ShaderPreviewSetup
+} from "./ShaderPreviewSetup.ts";
 
 export interface ShaderPreviewOptions {
   document: ScriptDocument;
   name: string;
+  assetId: string;
   context: Pick<EditorContext, "logger" | "preferences">;
 }
 
 // CONSTANTS
-const kGeometries: JollyOption<MeshGeometryKind>[] = [
-  {
-    value: "sphere",
-    label: "Sphere"
-  },
-  {
-    value: "box",
-    label: "Box"
-  },
-  {
-    value: "plane",
-    label: "Plane"
-  },
-  {
-    value: "torus",
-    label: "Torus"
-  },
-  {
-    value: "cylinder",
-    label: "Cylinder"
-  },
-  {
-    value: "capsule",
-    label: "Capsule"
-  }
-];
-const kSizes: JollyOption<number>[] = [1, 2, 4, 8, 16].map((size) => {
+const kGeometryLabels = {
+  sphere: "Sphere",
+  box: "Box",
+  plane: "Plane",
+  torus: "Torus",
+  cylinder: "Cylinder",
+  capsule: "Capsule"
+} satisfies Record<PreviewGeometry, string>;
+const kGeometries: JollyOption<PreviewGeometry>[] = PREVIEW_GEOMETRIES.map((geometry) => {
+  return {
+    value: geometry,
+    label: kGeometryLabels[geometry]
+  };
+});
+const kSizes: JollyOption<PreviewSize>[] = PREVIEW_SIZES.map((size) => {
   return {
     value: size,
     label: `×${size}`
@@ -66,7 +62,7 @@ type PreviewSelect = HTMLElementTagNameMap["jolly-select"];
 export async function bindShaderPreview(
   options: ShaderPreviewOptions
 ): Promise<() => void> {
-  const { document, name, context } = options;
+  const { document, name, assetId, context } = options;
   const view = window.document.querySelector<HTMLElement>("#shader-preview");
   const canvas = view?.querySelector("canvas") ?? null;
   const output = view?.querySelector("jolly-shader-output") ?? null;
@@ -94,17 +90,25 @@ export async function bindShaderPreview(
       logger: context.logger
     });
     teardown.defer(() => editorRuntime.dispose());
+    const memory = new ShaderPreviewMemory({
+      preferences: context.preferences,
+      assetId
+    });
     const scene = new ShaderPreviewScene({
       preferences: context.preferences,
-      geometry: "sphere"
+      setup: memory.recall()
     });
     await editorRuntime.load(scene);
 
     teardown.defer(
-      bindSelect(geometry, kGeometries, "sphere", (kind) => scene.reshape(kind))
+      bindSelect(geometry, kGeometries, scene.setup.geometry, (kind) => {
+        present(scene, memory, scene.setup.reshape(kind));
+      })
     );
     teardown.defer(
-      bindSelect(size, kSizes, 1, (scale) => scene.rescale(scale))
+      bindSelect(size, kSizes, scene.setup.size, (scale) => {
+        present(scene, memory, scene.setup.rescale(scale));
+      })
     );
 
     const compilation = new ShaderCompilation({
@@ -134,6 +138,15 @@ export async function bindShaderPreview(
   catch (error) {
     throw teardown.unwind(error);
   }
+}
+
+function present(
+  scene: ShaderPreviewScene,
+  memory: ShaderPreviewMemory,
+  setup: ShaderPreviewSetup
+): void {
+  scene.setup = setup;
+  memory.remember(setup);
 }
 
 function bindSelect<TValue>(

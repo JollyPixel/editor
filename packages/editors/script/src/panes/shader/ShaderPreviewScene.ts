@@ -9,16 +9,21 @@ import {
   MeshRenderer,
   OrbitFlyCamera,
   type MeshGeometry,
-  type MeshGeometryKind,
   type Shader
 } from "@jolly-pixel/backend.three";
 import type { EditorContext } from "@jolly-pixel/editor.host";
 import { Teardown } from "@jolly-pixel/utils";
 import * as THREE from "three/webgpu";
 
+// Import Internal Dependencies
+import type {
+  PreviewGeometry,
+  ShaderPreviewSetup
+} from "./ShaderPreviewSetup.ts";
+
 export interface ShaderPreviewSceneOptions {
   preferences: EditorContext["preferences"];
-  geometry: MeshGeometryKind;
+  setup: ShaderPreviewSetup;
 }
 
 export interface ShaderBuild {
@@ -59,8 +64,7 @@ export class ShaderPreviewScene extends Systems.Scene {
   #preferences: EditorContext["preferences"];
   #teardown = new Teardown();
   #actor: Actor | null = null;
-  #shape: PreviewShape;
-  #size = 1;
+  #setup: ShaderPreviewSetup;
   #camera: OrbitFlyCamera | null = null;
   #renderer: MeshRenderer<unknown> | null = null;
   #shader: Shader | null = null;
@@ -70,7 +74,7 @@ export class ShaderPreviewScene extends Systems.Scene {
   ) {
     super("shader-preview");
     this.#preferences = options.preferences;
-    this.#shape = previewShape(options.geometry);
+    this.#setup = options.setup;
   }
 
   override awake(): void {
@@ -82,6 +86,7 @@ export class ShaderPreviewScene extends Systems.Scene {
     this.#camera = world
       .createActor("preview-camera")
       .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
+    this.#scaleCamera(1);
     this.#actor = world.createActor("preview-mesh");
     this.#present();
 
@@ -125,30 +130,40 @@ export class ShaderPreviewScene extends Systems.Scene {
     this.#present();
   }
 
-  reshape(
-    geometry: MeshGeometryKind
-  ): void {
-    this.#shape = previewShape(geometry);
-    this.#renderer?.configure({
-      geometry: this.#shape.geometry
-    });
+  get setup(): ShaderPreviewSetup {
+    return this.#setup;
+  }
+
+  set setup(
+    setup: ShaderPreviewSetup
+  ) {
+    const previous = this.#setup;
+    this.#setup = setup;
+    if (setup.geometry !== previous.geometry) {
+      this.#renderer?.configure({
+        geometry: previewShape(setup.geometry).geometry
+      });
+    }
+    if (setup.size !== previous.size) {
+      this.#scaleCamera(previous.size);
+    }
     this.#place();
   }
 
-  rescale(
-    size: number
+  #scaleCamera(
+    from: number
   ): void {
     const camera = this.#camera;
-    if (camera !== null) {
-      const ratio = size / this.#size;
-      camera.worldScale = size;
-      camera.teleport({
-        position: camera.camera.getWorldPosition(new THREE.Vector3()).multiplyScalar(ratio),
-        quaternion: camera.camera.getWorldQuaternion(new THREE.Quaternion())
-      });
+    if (camera === null) {
+      return;
     }
-    this.#size = size;
-    this.#place();
+
+    const { size } = this.#setup;
+    camera.worldScale = size;
+    camera.teleport({
+      position: camera.camera.getWorldPosition(new THREE.Vector3()).multiplyScalar(size / from),
+      quaternion: camera.camera.getWorldQuaternion(new THREE.Quaternion())
+    });
   }
 
   #present(): void {
@@ -158,7 +173,7 @@ export class ShaderPreviewScene extends Systems.Scene {
 
     this.#renderer?.destroy();
     this.#renderer = this.#actor.addComponentAndGet(MeshRenderer, {
-      geometry: this.#shape.geometry,
+      geometry: previewShape(this.#setup.geometry).geometry,
       shader: this.#shader
     });
     this.#place();
@@ -169,12 +184,13 @@ export class ShaderPreviewScene extends Systems.Scene {
       return;
     }
 
+    const { geometry, size } = this.#setup;
     const { local } = this.#actor.transform;
-    local.eulerAngles = this.#shape.rotation;
+    local.eulerAngles = previewShape(geometry).rotation;
     local.scale = {
-      x: this.#size,
-      y: this.#size,
-      z: this.#size
+      x: size,
+      y: size,
+      z: size
     };
     this.world.invalidate();
   }
@@ -187,7 +203,7 @@ export class ShaderPreviewScene extends Systems.Scene {
 }
 
 function previewShape(
-  kind: MeshGeometryKind
+  kind: PreviewGeometry
 ): PreviewShape {
   if (kind === "plane") {
     return kPlaneShape;

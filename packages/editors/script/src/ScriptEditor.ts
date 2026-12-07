@@ -141,6 +141,7 @@ export class ScriptEditor {
           keepPreview(shaderPreview.then(({ bindShaderPreview }) => bindShaderPreview({
             document: target.document,
             name: path,
+            assetId: session.targetRecord.id,
             context
           })));
         }
