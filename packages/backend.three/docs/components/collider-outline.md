@@ -29,8 +29,13 @@ Only `settings.colliders` is drawn.
 class ColliderOutline {
   readonly settings: Readonly<RigidBodySettings>;
   shown: boolean; // default true
+  seeThrough: boolean; // default false
 }
 ```
+
+`seeThrough` also draws the edges that scene geometry hides, on top of what
+hides them. Turn it on only for the collider being edited: on every outline,
+far edges would cut through the whole scene.
 
 ## Methods
 
@@ -48,6 +53,7 @@ Replaces the settings and redraws.
 - The outline is redrawn when the actor's world scale changes. Nothing is
   drawn while one axis of the scale is zero.
 - Lines are 2 pixels wide with a dark halo: green for solid colliders, amber
-  for sensors. Where scene geometry hides them, they are drawn thinner and
-  dimmer.
+  for sensors. Edges hidden by scene geometry are not drawn, unless
+  `seeThrough` is on: then they are drawn thinner and dimmer. Scene fog does
+  not tint the lines.
 - Destroying the component removes the lines.

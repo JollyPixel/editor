@@ -80,7 +80,7 @@ export interface ColliderHandlesOptions {
 
 interface ColliderTarget {
   componentId: string;
-  actor: Actor<any>;
+  outline: ColliderOutline;
   colliders: Colliders;
 }
 
@@ -106,6 +106,7 @@ export class ColliderHandles extends ActorComponent {
     origin: new THREE.Vector3()
   };
   #target: ColliderTarget | null = null;
+  #seeThrough: ColliderOutline | null = null;
   #index = 0;
   #drag: ColliderDrag | null = null;
 
@@ -239,6 +240,7 @@ export class ColliderHandles extends ActorComponent {
       this.#controls.removeEventListener("end", this.#onEnd);
       this.#controls.dispose();
       this.#gesture.dispose();
+      this.#seeThroughOnly(null);
       this.#group.removeFromParent();
       this.#marquee.dispose();
       this.#fill.dispose();
@@ -253,7 +255,8 @@ export class ColliderHandles extends ActorComponent {
     const values = this.#options.preferences.values(SCENE_PREFERENCES);
     const step = values.snap ? values.snapMove : null;
     const target = this.#resolveTarget();
-    if (target === null || !this.#followActor(target.actor, step)) {
+    this.#seeThroughOnly(target?.outline ?? null);
+    if (target === null || !this.#followActor(target.outline.actor, step)) {
       this.#hide();
 
       return;
@@ -320,9 +323,24 @@ export class ColliderHandles extends ActorComponent {
 
     return {
       componentId,
-      actor: outline.actor,
+      outline,
       colliders: RIGID_BODY_DEFINITION.parse(data).colliders
     };
+  }
+
+  #seeThroughOnly(
+    outline: ColliderOutline | null
+  ): void {
+    if (outline === this.#seeThrough) {
+      return;
+    }
+    if (this.#seeThrough !== null) {
+      this.#seeThrough.seeThrough = false;
+    }
+    if (outline !== null) {
+      outline.seeThrough = true;
+    }
+    this.#seeThrough = outline;
   }
 
   #followActor(

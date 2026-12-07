@@ -86,6 +86,23 @@ function drawnBounds(
   return bounds;
 }
 
+function drawsHiddenEdges(
+  scene: THREE.Object3D
+): boolean {
+  let found = false;
+  scene.traverseVisible((object) => {
+    if (
+      object instanceof THREE.Mesh &&
+      object.material instanceof THREE.Material &&
+      object.material.depthFunc === THREE.GreaterDepth
+    ) {
+      found = true;
+    }
+  });
+
+  return found;
+}
+
 function assertBounds(
   bounds: THREE.Box3,
   center: THREE.Vector3Tuple,
@@ -133,6 +150,39 @@ describe("ColliderOutline", () => {
     outline.update();
 
     assert.equal(drawnBounds(scene).isEmpty(), true);
+  });
+
+  it("draws no hidden edges by default", () => {
+    const { outline, scene } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
+
+    assert.equal(outline.seeThrough, false);
+    assert.equal(drawsHiddenEdges(scene), false);
+  });
+
+  it("draws hidden edges while see-through, across redraws", () => {
+    const { actor, outline, scene } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
+
+    outline.seeThrough = true;
+    assert.equal(drawsHiddenEdges(scene), true);
+
+    actor.transform.local.scale = new THREE.Vector3(2, 1, 1);
+    outline.update();
+    assert.equal(drawsHiddenEdges(scene), true);
+
+    outline.seeThrough = false;
+    assert.equal(drawsHiddenEdges(scene), false);
+  });
+
+  it("draws nothing see-through when it has no colliders", () => {
+    const { outline, scene } = outlineActor(kShapeCases.box.shape, [1, 1, 1]);
+
+    outline.draw({
+      ...RIGID_BODY_DEFAULTS,
+      colliders: []
+    });
+    outline.seeThrough = true;
+
+    assert.equal(drawsHiddenEdges(scene), false);
   });
 
   it("removes its lines from the scene when destroyed", () => {

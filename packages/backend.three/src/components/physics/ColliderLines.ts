@@ -13,6 +13,7 @@ const kHiddenWidth = 1.5;
 const kHiddenDimming = 0.6;
 const kDepthBias = 2;
 const kFirstRenderOrder = 1;
+const kHiddenStroke = 0;
 const kMaterials = new Map<number, StrokeMaterials>();
 
 interface StrokeOptions {
@@ -27,6 +28,8 @@ type StrokeMaterials = readonly THREE.Line2NodeMaterial[];
 export class ColliderLines extends THREE.Group {
   #geometry = new LineSegmentsGeometry();
   readonly #strokes: readonly LineSegments2[];
+  #drawn = false;
+  #seeThrough = false;
 
   constructor(
     color: number
@@ -43,6 +46,17 @@ export class ColliderLines extends THREE.Group {
     this.add(...this.#strokes);
   }
 
+  get seeThrough(): boolean {
+    return this.#seeThrough;
+  }
+
+  set seeThrough(
+    value: boolean
+  ) {
+    this.#seeThrough = value;
+    this.#showStrokes();
+  }
+
   redraw(
     points: readonly number[]
   ): void {
@@ -50,12 +64,20 @@ export class ColliderLines extends THREE.Group {
     this.#geometry = new LineSegmentsGeometry().setPositions([...points]);
     for (const stroke of this.#strokes) {
       stroke.geometry = this.#geometry;
-      stroke.visible = points.length > 0;
     }
+    this.#drawn = points.length > 0;
+    this.#showStrokes();
   }
 
   override dispose(): void {
     this.#geometry.dispose();
+  }
+
+  #showStrokes(): void {
+    for (const [index, stroke] of this.#strokes.entries()) {
+      stroke.visible = this.#drawn &&
+        (index !== kHiddenStroke || this.#seeThrough);
+    }
   }
 }
 
@@ -112,6 +134,7 @@ function strokeMaterial(
     colorWrite: options.writes === "color",
     depthWrite: options.writes === "depth",
     alphaToCoverage: false,
+    fog: false,
     polygonOffset: true,
     polygonOffsetFactor: -kDepthBias,
     polygonOffsetUnits: -kDepthBias
