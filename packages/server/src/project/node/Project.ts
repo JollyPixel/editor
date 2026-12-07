@@ -58,16 +58,14 @@ export interface ProjectOpenOptions extends ProjectFileOpenOptions {
   template?: ProjectFileData;
 }
 
-export type ProjectValueSection =
-  | "game"
-  | "physics"
-  | "loop"
-  | "snapshot"
-  | "audit";
+export type ProjectValueSection = Exclude<keyof ProjectSections, "kindFilter">;
 
-interface ParsedSections extends Pick<ProjectSections, ProjectValueSection> {
+type ProjectValueSections = Pick<ProjectSections, ProjectValueSection>;
+
+interface ParsedSections {
   access: ProjectAccess;
   kindFilter: KindFilter;
+  values: ProjectValueSections;
 }
 
 export class Project {
@@ -164,23 +162,38 @@ export class Project {
   }
 
   get game(): GameSection {
-    return structuredClone(this.#parsed().game);
+    return this.section("game");
   }
 
   get physics(): PhysicsSection {
-    return structuredClone(this.#parsed().physics);
+    return this.section("physics");
   }
 
   get loop(): LoopSection {
-    return structuredClone(this.#parsed().loop);
+    return this.section("loop");
   }
 
   get snapshot(): SnapshotSection {
-    return structuredClone(this.#parsed().snapshot);
+    return this.section("snapshot");
   }
 
   get audit(): AuditSection {
-    return structuredClone(this.#parsed().audit);
+    return this.section("audit");
+  }
+
+  section<TName extends ProjectValueSection>(
+    name: TName
+  ): ProjectValueSections[TName] {
+    return structuredClone(this.#parsed().values[name]);
+  }
+
+  sections(): ProjectSections {
+    const { kindFilter, values } = this.#parsed();
+
+    return {
+      kindFilter: kindFilter.toJSON(),
+      ...structuredClone(values)
+    };
   }
 
   #parsed(): ParsedSections {
@@ -194,7 +207,7 @@ export class Project {
   }
 
   #parse(): ParsedSections {
-    const sections = parseFile(projectSectionsSchema, this.file);
+    const { kindFilter, ...values } = parseFile(projectSectionsSchema, this.file);
     const known = new Set(
       this.kinds.descriptors().map((descriptor) => descriptor.kind)
     );
@@ -202,13 +215,9 @@ export class Project {
     return {
       access: ProjectAccess.read(this.file.data, this.file.path),
       kindFilter: new KindFilter(
-        sections.kindFilter.hidden.filter((kind) => known.has(kind))
+        kindFilter.hidden.filter((kind) => known.has(kind))
       ),
-      game: sections.game,
-      physics: sections.physics,
-      loop: sections.loop,
-      snapshot: sections.snapshot,
-      audit: sections.audit
+      values
     };
   }
 }

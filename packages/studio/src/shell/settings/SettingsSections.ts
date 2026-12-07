@@ -100,7 +100,7 @@ const kPages = {
     tone: "coral",
     kind: "general",
     wide: true,
-    unsaved: (drafts) => drafts.changedIn(["kindFilter"]) ||
+    unsaved: (drafts) => drafts.changedIn(["kindFilter", "links"]) ||
       drafts.section("access").differsIn(
         (access) => [
           access.defaultRole,

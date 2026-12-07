@@ -38,6 +38,7 @@ export const dialogStyles = css`
   }
 
   dialog {
+    flex-direction: column;
     min-width: min(320px, calc(100vw - 32px));
     max-width: min(560px, calc(100vw - 32px));
     max-height: min(calc(100dvh - 32px), 800px);
@@ -59,7 +60,6 @@ export const dialogStyles = css`
 
   dialog[open] {
     display: flex;
-    flex-direction: column;
   }
 
   dialog:focus,

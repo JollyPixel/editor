@@ -99,6 +99,6 @@ test("home presents the seeded README, and creates one once it is deleted", asyn
 
   await tabs.home.click();
   await expect(home.readme.getByRole("heading", { name: "Project" })).toBeVisible();
-  await home.readmeButton("Edit").click();
+  await home.readmeButton("Edit README.md").click();
   await expect(tabs.tab(README_TAB)).toHaveAttribute("aria-selected", "true");
 });

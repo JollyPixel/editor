@@ -32,5 +32,13 @@ export const STUDIO_PROJECT_FILE: ProjectFileData = {
     "@jolly-pixel/asset.voxel-model": {},
     "@jolly-pixel/asset.voxel-animation": {}
   },
+  kindFilter: {
+    hidden: [
+      "blockset",
+      "pixelart",
+      "text",
+      "voxelanimation"
+    ]
+  },
   access: DEFAULT_ACCESS
 };

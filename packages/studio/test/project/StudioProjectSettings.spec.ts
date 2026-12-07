@@ -20,6 +20,7 @@ import { ApiRequestError } from "../../src/api/errors/ApiRequestError.ts";
 import {
   GAME_CHANGE,
   KIND_FILTER_CHANGE,
+  LINKS_CHANGE,
   StudioProjectSettings
 } from "../../src/project/StudioProjectSettings.ts";
 
@@ -104,6 +105,21 @@ describe("StudioProjectSettings", () => {
 
     assert.strictEqual(changes, 1);
     assert.deepEqual(project.game, { start: "arena" });
+  });
+
+  test("announces the links only when a reply changes them", async() => {
+    const project = await settings();
+    let changes = 0;
+    project.addEventListener(LINKS_CHANGE, () => changes++);
+
+    project.drafts.section("links").edit(
+      project.links.with("https://www.youtube.com/@castle")
+    );
+    await project.save();
+    await project.load();
+
+    assert.strictEqual(changes, 1);
+    assert.deepEqual(project.links.toJSON(), ["https://www.youtube.com/@castle"]);
   });
 
   test("counts an edit as unsaved only when it differs from the saved section", async() => {

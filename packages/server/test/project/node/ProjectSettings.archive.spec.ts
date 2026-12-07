@@ -24,6 +24,7 @@ const kPhysics = {
     z: 0
   }
 };
+const kLinks = ["https://x.com/castle"];
 const kLoop: LoopSection = {
   fixedFps: 30,
   frameRate: "capped",
@@ -62,6 +63,7 @@ describe("ProjectSettings archive", () => {
       },
       physics: kPhysics,
       loop: kLoop,
+      links: kLinks,
       snapshot: {
         delay: 500,
         maxDelay: 10_000
@@ -83,6 +85,7 @@ describe("ProjectSettings archive", () => {
     assert.deepEqual(restored.game, { start: "scene-castle" });
     assert.deepEqual(restored.physics, kPhysics);
     assert.deepEqual(restored.loop, kLoop);
+    assert.deepEqual(restored.links, kLinks);
     assert.deepEqual(restored.snapshot, DEFAULT_PROJECT_SECTIONS.snapshot);
     assert.deepEqual(restored.audit, DEFAULT_PROJECT_SECTIONS.audit);
     const actor = {
@@ -97,7 +100,8 @@ describe("ProjectSettings archive", () => {
         [actor, "kindFilter"],
         [actor, "game"],
         [actor, "physics"],
-        [actor, "loop"]
+        [actor, "loop"],
+        [actor, "links"]
       ]
     );
   });

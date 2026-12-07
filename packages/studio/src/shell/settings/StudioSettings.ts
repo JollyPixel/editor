@@ -58,6 +58,7 @@ import "./audit/AuditView.ts";
 import { renderGamePage } from "./project/gamePage.ts";
 import "./project/ProjectGeneral.ts";
 import "./project/ProjectKindFilter.ts";
+import "./project/ProjectLinks.ts";
 import "./project/ProjectKindPackage.ts";
 import "./project/ProjectInvitations.ts";
 import "./project/ProjectAccessRequests.ts";
@@ -480,6 +481,11 @@ export class StudioSettings extends LitElement {
                 drafts.section("access").current :
                 null}
             ></studio-project-general>
+            <studio-project-links
+              slot="start"
+              .value=${drafts.section("links").current}
+              ?disabled=${disabled}
+            ></studio-project-links>
             <studio-project-kind-filter
               slot="end"
               .kinds=${this.kinds}

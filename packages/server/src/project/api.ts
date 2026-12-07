@@ -9,13 +9,7 @@ import {
 } from "./KindOptions.ts";
 import {
   accessSectionSchema,
-  auditSectionSchema,
-  gameSectionSchema,
-  kindFilterSchema,
-  loopSectionSchema,
-  physicsSectionSchema,
-  projectSectionsSchema,
-  snapshotSectionSchema
+  projectSectionsSchema
 } from "./ProjectSections.ts";
 import { PROJECT_RIGHTS } from "./ProjectRights.ts";
 
@@ -72,12 +66,7 @@ export const projectSettingsReplySchema = z.object({
 export const SETTINGS_SECTIONS = {
   kinds: kindOptionsSchema,
   access: accessChangeSchema,
-  kindFilter: kindFilterSchema,
-  game: gameSectionSchema,
-  physics: physicsSectionSchema,
-  loop: loopSectionSchema,
-  snapshot: snapshotSectionSchema,
-  audit: auditSectionSchema
+  ...projectSectionsSchema.shape
 } as const;
 
 export const settingsSectionSchema = z.keyof(z.object(SETTINGS_SECTIONS));

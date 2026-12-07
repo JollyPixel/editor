@@ -25,6 +25,7 @@ import type { StudioAgentChat } from "../../golem/StudioAgentChat.ts";
 import { ChangeController } from "../ChangeController.ts";
 import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
 import "../assets/AssetBrowser.ts";
+import "./ProjectLinkBar.ts";
 import "./ProjectReadme.ts";
 import "../users/UsersPane.ts";
 
@@ -161,7 +162,12 @@ export class StudioHome extends LitElement {
             <asset-browser .options=${this.assets}></asset-browser>
           </jolly-pane>
         </jolly-dock>
-        <project-readme .options=${this.assets}></project-readme>
+        <project-readme .options=${this.assets}>
+          <project-link-bar
+            slot="links"
+            .project=${user?.online ? user.project : null}
+          ></project-link-bar>
+        </project-readme>
         ${user?.online && this.agentChat !== null ?
           this.#usersDock(user, this.agentChat) :
           nothing}
