@@ -103,15 +103,27 @@ describe("BlockAlphaModes.resolve", () => {
     );
   });
 
-  it("never changes a blended block", () => {
+  it("keeps a blend chosen for a tile with fully transparent pixels", () => {
     const { alphaModes } = setup({ 1: "cutout" });
 
-    for (const col of [0, 1]) {
-      assert.equal(
-        alphaModes.resolve(makeBlock(1, col, { alphaMode: "blend" })).alphaMode,
-        "blend"
-      );
-    }
+    assert.equal(
+      alphaModes.resolve(makeBlock(1, 1, { alphaMode: "blend" })).alphaMode,
+      "blend"
+    );
+  });
+
+  it("turns a blended block opaque again once its tile is opaque", () => {
+    const { alphaModes } = setup();
+    const block = makeBlock(1, 0, {
+      alphaMode: "blend",
+      side: "double",
+      cullCoveredFaces: false
+    });
+
+    const resolved = alphaModes.resolve(block);
+    assert.equal(resolved.alphaMode, "opaque");
+    assert.equal("side" in resolved, false);
+    assert.equal("cullCoveredFaces" in resolved, false);
   });
 
   it("returns an opaque block as it is", () => {
@@ -169,6 +181,19 @@ describe("BlockAlphaModes.staleIn", () => {
     assert.deepEqual(
       alphaModes.staleIn("atlas", bounds).map(({ id }) => id),
       [2]
+    );
+  });
+
+  it("lists the blocks blended by pixels that were later made opaque", () => {
+    const tiles: TileTransparencies = { 1: "translucent" };
+    const { blocks, alphaModes } = setup(tiles);
+    blocks.register(alphaModes.resolve(makeBlock(1, 1)));
+    assert.equal(blocks.get(1)?.alphaMode, "blend");
+
+    tiles[1] = "opaque";
+    assert.deepEqual(
+      alphaModes.staleIn("atlas").map(({ id, alphaMode }) => [id, alphaMode]),
+      [[1, "opaque"]]
     );
   });
 

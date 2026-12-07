@@ -36,7 +36,7 @@ function resolveAlphaMode(
 ): BlockAlphaMode {
   switch (transparency) {
     case "opaque":
-      return current === "blend" ? "blend" : "opaque";
+      return "opaque";
     case "cutout":
       return current === "blend" ? "blend" : "mask";
     case "translucent":
@@ -44,6 +44,19 @@ function resolveAlphaMode(
     default:
       return transparency satisfies never;
   }
+}
+
+function toOpaque(
+  block: ResolvedBlockDefinition
+): ResolvedBlockDefinition {
+  const opaque: ResolvedBlockDefinition = {
+    ...block,
+    alphaMode: "opaque"
+  };
+  delete opaque.side;
+  delete opaque.cullCoveredFaces;
+
+  return opaque;
 }
 
 export class BlockAlphaModes {
@@ -78,8 +91,12 @@ export class BlockAlphaModes {
       transparency
     );
 
-    return alphaMode === (resolved.alphaMode ?? "opaque") ?
-      resolved :
+    if (alphaMode === (resolved.alphaMode ?? "opaque")) {
+      return resolved;
+    }
+
+    return alphaMode === "opaque" ?
+      toOpaque(resolved) :
       {
         ...resolved,
         alphaMode
