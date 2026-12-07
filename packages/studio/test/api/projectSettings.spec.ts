@@ -137,6 +137,18 @@ describe("/api/project/settings", () => {
     });
   });
 
+  test("hides the companion kinds from the kind filter of a new project", async() => {
+    await using backend = await serveBackend();
+    const admin = await settingsClient(backend, "Alice");
+
+    assert.deepEqual((await admin.sections()).kindFilter.hidden, [
+      "blockset",
+      "pixelart",
+      "text",
+      "voxelanimation"
+    ]);
+  });
+
   test("shows the kind filter to every account but lets only studio.$settings edit it", async() => {
     await using backend = await serveBackend();
     const admin = await settingsClient(backend, "Alice");
