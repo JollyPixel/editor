@@ -69,7 +69,7 @@ export class Flags extends JollyField<number> {
           ?disabled=${this.disabled || option.disabled === true}
           aria-readonly=${this.readonlyAria}
           aria-disabled=${this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           @click=${(event: MouseEvent) => this.#onToggle(option, event)}
         >
         <span>${option.label}</span>

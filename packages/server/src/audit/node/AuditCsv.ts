@@ -1,8 +1,8 @@
 // Import Internal Dependencies
 import {
-  ENTRY_CATEGORIES,
-  entrySpan
-} from "./AuditEntry.ts";
+  AUDIT_ROW_CATEGORIES,
+  auditSpan
+} from "../auditRows.ts";
 import type {
   AuditAsset,
   AuditRow
@@ -27,13 +27,13 @@ export function* auditCsv(
 ): IterableIterator<string> {
   yield csvLine(kHeader);
   for (const row of rows) {
-    const { start, end } = entrySpan(row);
+    const { start, end } = auditSpan(row);
     yield csvLine([
       new Date(start).toISOString(),
       new Date(end).toISOString(),
       row.actor.name,
       row.actor.kind,
-      ENTRY_CATEGORIES[row.type],
+      AUDIT_ROW_CATEGORIES[row.type],
       ...csvEvent(row)
     ]);
   }

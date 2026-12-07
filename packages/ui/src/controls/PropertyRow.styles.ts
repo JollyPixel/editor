@@ -79,7 +79,7 @@ export const propertyRowStyles = css`
   .label {
     flex: 0 1 auto;
     min-width: 0;
-    color: var(--jolly-text-muted);
+    color: var(--jolly-field-label-color, var(--jolly-text-muted));
     text-align: start;
 
     ${truncate}

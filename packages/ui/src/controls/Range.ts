@@ -105,7 +105,7 @@ export class Range extends JollyField<Interval> {
         ?data-pointer-focus=${input.pointerFocused}
         aria-readonly=${this.readonlyAria}
         aria-disabled=${this.lockedAria}
-        aria-description=${this.lockDescription}
+        aria-description=${this.controlDescription}
         @input=${input.onInput}
         @focus=${input.onFocus}
         @blur=${input.onBlur}

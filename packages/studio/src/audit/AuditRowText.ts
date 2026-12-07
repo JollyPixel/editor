@@ -6,31 +6,36 @@ import type {
   SettingsSectionName
 } from "@jolly-pixel/server";
 
+export interface AuditFact {
+  label: string;
+  value: string;
+}
+
 // CONSTANTS
-const kSectionLabels: Readonly<Record<SettingsSectionName, string>> = {
-  kinds: "the editor settings",
-  access: "the access settings",
-  kindFilter: "the kind filter",
-  game: "the default scene",
-  physics: "the physics settings",
-  loop: "the game loop settings",
-  snapshot: "the snapshot settings",
-  audit: "the audit retention"
+const kSectionNames: Readonly<Record<SettingsSectionName, string>> = {
+  kinds: "editor settings",
+  access: "access settings",
+  kindFilter: "kind filter",
+  game: "default scene",
+  physics: "physics settings",
+  loop: "game loop settings",
+  snapshot: "snapshot settings",
+  audit: "audit retention"
 };
 
 export class AuditRowText {
   readonly actor: string;
   readonly action: string;
-  readonly at: number;
   readonly detail: string | null;
+  readonly facts: readonly AuditFact[];
 
   constructor(
     row: AuditRow
   ) {
     this.actor = row.actor.name;
-    this.at = row.type === "edits" ? row.to : row.at;
     this.action = action(row);
     this.detail = detail(row);
+    this.facts = facts(row).filter((fact) => fact !== null);
   }
 }
 
@@ -53,7 +58,7 @@ function action(
         `moved the folder ${row.previousPath} to ${row.path}` :
         `${row.action} the folder ${row.path}`;
     case "settings":
-      return `changed ${kSectionLabels[row.section]}`;
+      return `changed the ${kSectionNames[row.section]}`;
     case "account":
       return accountAction(row.activity);
     default:
@@ -66,8 +71,7 @@ function detail(
 ): string | null {
   switch (row.type) {
     case "edits": {
-      const count = `${row.count} ${row.count === 1 ? "change" : "changes"}`;
-      const changes = `${count} over ${duration(row.to - row.from)}`;
+      const changes = editChanges(row);
 
       return row.summary === null ? changes : `${changes}: ${row.summary}`;
     }
@@ -78,6 +82,121 @@ function detail(
     default:
       return null;
   }
+}
+
+function facts(
+  row: AuditRow
+): (AuditFact | null)[] {
+  switch (row.type) {
+    case "edits":
+      return [
+        fact("Asset", assetLabel(row.asset)),
+        fact("Changes", editChanges(row)),
+        fact("Summary", row.summary),
+        fact("Versions", row.versions === null ? "No longer kept" : "Kept")
+      ];
+    case "asset":
+      return [
+        fact("Asset", assetLabel(row.asset)),
+        fact("Previous path", row.previousPath),
+        fact("Restored from", row.tag)
+      ];
+    case "tag":
+      return [
+        fact("Asset", assetLabel(row.asset)),
+        fact("Tag", row.name),
+        fact("Message", row.message)
+      ];
+    case "folder":
+      return [
+        fact("Folder", row.path),
+        fact("Previous path", row.previousPath)
+      ];
+    case "settings":
+      return [
+        fact("Section", sectionTitle(row.section))
+      ];
+    case "account":
+      return accountFacts(row.activity);
+    default:
+      return row satisfies never;
+  }
+}
+
+function accountFacts(
+  activity: AuditAccountActivity
+): (AuditFact | null)[] {
+  switch (activity.type) {
+    case "registered":
+    case "joined":
+      return [
+        fact("Person", activity.username),
+        fact("Status", activity.pending ? "Waiting for approval" : null)
+      ];
+    case "approved":
+    case "invited":
+      return [
+        fact("Person", activity.username),
+        fact("Role", activity.role)
+      ];
+    case "role-changed":
+      return [
+        fact("Person", activity.username),
+        fact("Role", `${activity.from} → ${activity.to}`)
+      ];
+    case "denied":
+    case "owner-transferred":
+    case "removed":
+    case "deleted":
+      return [
+        fact("Person", activity.username)
+      ];
+    case "share-link-created":
+    case "share-link-revoked":
+      return [
+        fact("Asset", assetLabel(activity.asset))
+      ];
+    case "agent-token-created":
+    case "agent-token-revoked":
+      return [
+        fact("Token", activity.name)
+      ];
+    case "invitation-created":
+    case "invitation-revoked":
+      return [
+        fact("Role", activity.role)
+      ];
+    default:
+      return activity satisfies never;
+  }
+}
+
+function fact(
+  label: string,
+  value: string | null | undefined
+): AuditFact | null {
+  return value === null || value === undefined ?
+    null :
+    {
+      label,
+      value
+    };
+}
+
+function editChanges(
+  row: Extract<AuditRow, { type: "edits"; }>
+): string {
+  const count = `${row.count} ${row.count === 1 ? "change" : "changes"}`;
+
+  return `${count} over ${duration(row.to - row.from)}`;
+}
+
+function sectionTitle(
+  section: SettingsSectionName
+): string {
+  const name = kSectionNames[section];
+
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 function accountAction(

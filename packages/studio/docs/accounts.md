@@ -41,7 +41,7 @@ An account signed in on one project of the server that opens another one it does
 
 The Users pane on Home lists every account under its role and shows who is online. An admin manages them from the same pane: a role change or a removal from the project from an account's context menu, or with the `/users` console commands. A removed account keeps its other projects. Only the owner deletes an account, with "Delete account" or `/users delete`, which removes it from every project with its sessions, share links and agent tokens. Admins also see pending access requests in their own group, and approve one with a role or deny it, which frees the username. A role change reconnects the user's open tabs under the new role.
 
-Settings › Project › Access edits the roles themselves, and Settings › Project › General the default role and the joining mode; both save to `project.json` without a restart. General also lists the pending requests: approving or denying one there acts at once, outside the save bar.
+Settings › Project › Access edits the roles themselves, and Settings › Project › General the default role, the joining mode, whether the project is listed on the projects page and the description newcomers read there; both save to `project.json` without a restart. Settings › Project › Invitations creates single-use invitation links and lists the pending access requests; creating, revoking, approving or denying acts at once, outside the save bar. The page's menu entry shows how many requests are pending.
 
 A crown marks the server's owner. No admin can change the owner's role or remove it. The owner can make another account the owner from its context menu or with `/users transfer`; that account owns the server and every project, and the previous owner stays an admin of every project.
 
@@ -61,6 +61,8 @@ When an agent writes while the pane is closed, a notification shows its message.
 
 Settings › Audit lists what happened in the project, newest first: edits, created, renamed, restored and deleted assets, folders, tags, settings changes, and, for admins, account activity. The server writes each row as it happens, so the audit starts the day the project runs this version; earlier edits are not listed.
 
+Rows are grouped by day. Selecting one, by click or with the arrow keys, shows it in the side panel: its facts, the changed values of a settings change by key, and buttons to open the asset, a version or a tag while the asset still exists.
+
 One person's edits to one asset less than 5 minutes apart make one row. The row keeps the asset's version before the first edit and after the last one, opened read-only with Open before and Open after, and says what changed for kinds that describe it, such as "12 pixels changed" or "blocks 4 placed, 1 removed". Edits by two people at the same time share these versions.
 
-Export CSV downloads every row the filters match. Settings › General › Audit retention deletes rows, and separately the versions they open, past an age in days; 0 keeps them forever. By default rows stay and versions go after 30 days. Tags people named are never deleted.
+Export CSV downloads every row the filters match. Settings › Project › Storage › Audit retention deletes rows, and separately the versions they open, past an age in days; 0 keeps them forever. By default rows stay and versions go after 30 days. Tags people named are never deleted.

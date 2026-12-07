@@ -12,11 +12,15 @@
 ```ts
 interface Separator {
   label: string; // visible caption and accessible name
+  description: string; // default "", a muted line under the rule
 }
 ```
 
 The caption lines up with field labels: it follows
 [`--jolly-field-inset-start`](../field/shared-field-api.md#insets).
+The description starts at the same edge as field label text and wraps. It
+hides with field captions under
+[`foldedFieldCaptions`](../field/shared-field-api.md#descriptions).
 
 ## Trailing actions
 

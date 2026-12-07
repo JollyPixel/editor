@@ -150,9 +150,10 @@ describe("SettingsSections", () => {
         you: [
           "account",
           "appearance",
-          "camera",
+          "studio",
           "access-keys"
         ],
+        "all-editors": ["viewport", "color-picker"],
         editors: ["editor:voxel-map", "editor:pixel-art"]
       }
     });
@@ -176,16 +177,6 @@ describe("SettingsSections", () => {
     assert.deepEqual(voxelMap.keyBindings, [kPixelArtKeys]);
   });
 
-  test("gives the studio scope and the host scopes but Camera to Appearance", () => {
-    const appearance = sections().find("appearance");
-
-    assert.ok(appearance?.kind === "preferences");
-    assert.deepEqual(
-      appearance.forms.map((scope) => scope.name),
-      ["studio", "runtime", "lantern", "color-picker"]
-    );
-  });
-
   test("gives every page an icon", () => {
     const missing = [...sections(kEveryRight)]
       .filter((section) => section.icon === undefined)
@@ -202,9 +193,10 @@ describe("SettingsSections", () => {
         you: [
           "account",
           "appearance",
-          "camera",
+          "studio",
           "access-keys"
-        ]
+        ],
+        "all-editors": ["viewport", "color-picker"]
       }
     });
   });
@@ -222,15 +214,47 @@ describe("SettingsSections", () => {
     assert.equal(settings.find("access-keys"), undefined);
   });
 
+  test("gives an offline project the Game page under the id Play links to", () => {
+    const settings = new SettingsSections({
+      user: {
+        online: false,
+        rights: ProjectRights.NONE
+      },
+      shellScopes: [STUDIO_PREFERENCES]
+    });
+
+    assert.deepEqual(outline(settings).project, {
+      project: ["project-game"]
+    });
+    assert.equal(settings.find("project-game")?.kind, "offline-game");
+  });
+
+  test("shows only the settings pages to a role that reads settings without managing access", () => {
+    const settings = sections(new ProjectRights({
+      ...kEveryRight.toJSON(),
+      audit: false,
+      manageAccess: false
+    }));
+
+    const { project } = outline(settings);
+    assert.deepEqual(Object.keys(project), ["project", "assets"]);
+    assert.equal(settings.find("project-invitations"), undefined);
+  });
+
   test("puts Access keys under You, the sections the role reads and kind packages under Project", () => {
     const settings = sections(kEveryRight);
-    const { you: { you }, project: { project, assets } } = outline(settings);
+    const { you: { you }, project: { project, members, assets } } = outline(settings);
     assert.deepEqual(you.slice(-1), ["access-keys"]);
     assert.equal(settings.tabHolding("editor:pixel-art")?.id, "you");
     assert.equal(settings.tabHolding("project-audit")?.id, "project");
     assert.deepEqual(project, [
       "project-general",
+      "project-game",
+      "project-storage"
+    ]);
+    assert.deepEqual(members, [
       "project-access",
+      "project-invitations",
       "project-audit"
     ]);
     assert.deepEqual(assets, ["kind-package:@jolly-pixel/asset.voxel-map"]);
@@ -249,8 +273,10 @@ describe("SettingsSections", () => {
     assert.deepEqual(reader.ids, [
       "account",
       "appearance",
-      "camera",
+      "studio",
       "access-keys",
+      "viewport",
+      "color-picker",
       "editor:voxel-map",
       "editor:pixel-art"
     ]);

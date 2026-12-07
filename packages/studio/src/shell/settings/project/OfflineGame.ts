@@ -20,14 +20,13 @@ import {
 } from "../../../project/OfflineGameSettings.ts";
 import { ChangeController } from "../../ChangeController.ts";
 import type { SettingsEditEvent } from "../SettingsEditEvent.ts";
-import "./ProjectGame.ts";
-import "./ProjectLoop.ts";
-import "./ProjectPhysics.ts";
+import { renderGamePage } from "./gamePage.ts";
 
 @customElement("studio-offline-game")
 export class OfflineGame extends LitElement {
   static override styles = css`
-    :host {
+    :host,
+    .page {
       display: contents;
     }
   `;
@@ -64,19 +63,12 @@ export class OfflineGame extends LitElement {
     }
 
     return html`
-      <studio-project-game
-        .value=${settings.game}
-        .catalog=${this.catalog}
-        @settings-edit=${this.#onEdit}
-      ></studio-project-game>
-      <studio-project-physics
-        .value=${settings.physics}
-        @settings-edit=${this.#onEdit}
-      ></studio-project-physics>
-      <studio-project-loop
-        .value=${settings.loop}
-        @settings-edit=${this.#onEdit}
-      ></studio-project-loop>
+      <div class="page" @settings-edit=${this.#onEdit}>
+        ${renderGamePage(settings, {
+          catalog: this.catalog,
+          disabled: false
+        })}
+      </div>
     `;
   }
 

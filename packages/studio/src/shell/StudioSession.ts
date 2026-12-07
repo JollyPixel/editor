@@ -45,7 +45,7 @@ import {
   PLAY_LOG_CHANGE,
   PlayLog
 } from "../play/PlayLog.ts";
-import { STUDIO_PREFERENCES } from "../../shared/preferences.ts";
+import { STUDIO_GENERAL_PREFERENCES } from "../../shared/preferences.ts";
 import {
   DEBUG_TAB_ID,
   SETTINGS_TAB_ID
@@ -188,9 +188,9 @@ export class StudioSession {
         ...options.play,
         catalog: this.#catalog,
         activeAsset: () => this.tabs.active,
-        stats: () => user.preferences.values(STUDIO_PREFERENCES).playStats,
+        stats: () => user.preferences.values(STUDIO_GENERAL_PREFERENCES).playStats,
         log: new PlayLog({
-          clearsOnStart: () => user.preferences.values(STUDIO_PREFERENCES).clearDebugOnPlay
+          clearsOnStart: () => user.preferences.values(STUDIO_GENERAL_PREFERENCES).clearDebugOnPlay
         })
       });
     if (this.play !== null) {

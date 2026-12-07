@@ -35,6 +35,10 @@ export class SettingsPage {
     return this.root.locator(`[data-preference="${key}"]`);
   }
 
+  get help(): Locator {
+    return this.root.locator("[data-action=\"field-help\"]");
+  }
+
   column(
     name: "preferences" | "shortcuts"
   ): Locator {

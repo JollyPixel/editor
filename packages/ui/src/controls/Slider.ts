@@ -91,7 +91,7 @@ export class Slider extends JollyField<number> {
           aria-label=${this.label === "" ? nothing : this.label}
           aria-readonly=${this.readonlyAria}
           aria-disabled=${this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           aria-valuetext=${this.mixed ? "Mixed" : nothing}
           @input=${this.#onInput}
           @change=${this.#onChange}

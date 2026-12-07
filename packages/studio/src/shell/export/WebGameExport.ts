@@ -4,7 +4,7 @@ import type { AssetRecordData } from "@jolly-pixel/asset";
 // Import Internal Dependencies
 import type { StudioUser } from "../../accounts/StudioUser.ts";
 import type { FileDownload } from "../../browser/FileDownload.ts";
-import { GENERAL_SECTION } from "../settings/SettingsSections.ts";
+import { GAME_SECTION } from "../settings/SettingsSections.ts";
 import type {
   ExportBlocker,
   ExportRequest,
@@ -14,7 +14,7 @@ import type {
 // CONSTANTS
 const kNoDefaultScene: ExportBlocker = {
   reason: "Set a default scene to export the game.",
-  settingsSection: GENERAL_SECTION
+  settingsSection: GAME_SECTION
 };
 
 export class WebGameExport implements ExportTarget {

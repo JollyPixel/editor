@@ -40,6 +40,25 @@ test.describe("toggle", () => {
     expect(knob.x).toBeGreaterThan(text.x);
   });
 
+  test("an icon sits inside the box before the label", async({ page }) => {
+    const field = row(page, "jolly-toggle", "default");
+    await field.evaluate((element) => {
+      element.setAttribute("icon", "info");
+    });
+    const icon = field.locator(".lead > jolly-icon");
+    await expect(icon).toHaveAttribute("name", "info");
+
+    const [box, glyph, text] = await Promise.all([
+      measureBox(field.locator(".toggle")),
+      measureBox(icon),
+      measureBox(field.locator(".text"))
+    ]);
+    expect(glyph.x).toBeGreaterThan(box.x);
+    expect(glyph.x + glyph.width).toBeLessThanOrEqual(text.x);
+    await expect(field.getByRole("checkbox", { name: "Cast shadows" }))
+      .toHaveCount(1);
+  });
+
   test("clicking the label or the switch toggles the value", async({ page }) => {
     const field = row(page, "jolly-toggle", "default");
     const input = field.getByRole("checkbox");

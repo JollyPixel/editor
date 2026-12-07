@@ -147,6 +147,11 @@ export class AssetBrowser extends LitElement {
         --jolly-control-height: 26px;
       }
 
+      .pending .card-head > *,
+      .pending jolly-toolbar > * {
+        visibility: hidden;
+      }
+
       jolly-toolbar [data-action="rename"] {
         margin-inline-start: auto;
       }
@@ -229,7 +234,7 @@ export class AssetBrowser extends LitElement {
 
     return html`
       <div
-        class="card browser ${dropFolder === null ? "" : "dropping"}"
+        class="card browser ${view === null ? "pending" : ""} ${dropFolder === null ? "" : "dropping"}"
         @dragover=${this.#onDragOver}
         @dragleave=${this.#onDragLeave}
         @drop=${this.#onDrop}
@@ -299,6 +304,7 @@ export class AssetBrowser extends LitElement {
       </div>
       <asset-details
         class="card"
+        ?pending=${view === null}
         .summary=${summarizeSelection(
           selection,
           this.#kinds,

@@ -25,7 +25,7 @@ import {
   PLAY_CHANGE,
   type StudioPlay
 } from "../../play/StudioPlay.ts";
-import { GENERAL_SECTION } from "../settings/SettingsSections.ts";
+import { GAME_SECTION } from "../settings/SettingsSections.ts";
 import { SettingsOpenEvent } from "../settings/SettingsOpenEvent.ts";
 
 @customElement("studio-play-button")
@@ -183,7 +183,7 @@ export class PlayButton extends LitElement {
         this.play?.play(event.detail.id);
         break;
       case "settings":
-        this.dispatchEvent(new SettingsOpenEvent(GENERAL_SECTION));
+        this.dispatchEvent(new SettingsOpenEvent(GAME_SECTION));
         break;
     }
   };

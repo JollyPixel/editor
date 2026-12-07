@@ -82,7 +82,7 @@ export class ButtonGroup<TValue> extends JollyField<TValue> {
         aria-label=${this.label || this.getAttribute("aria-label") || nothing}
         aria-readonly=${this.readonlyAria}
         aria-disabled=${this.lockedAria}
-        aria-description=${this.lockDescription}
+        aria-description=${this.controlDescription}
         style=${columns}
         @keydown=${this.#onKeyDown}
       >

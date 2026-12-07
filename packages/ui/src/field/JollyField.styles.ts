@@ -72,8 +72,7 @@ export const fieldStyles = css`
 
   :host([stacked]) .content {
     padding-inline-start: calc(
-      var(--jolly-gutter-width, 0px) +
-        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+      var(--jolly-gutter-width, 0px) + var(--jolly-space-1, 4px)
     );
   }
 
@@ -135,7 +134,7 @@ export const fieldStyles = css`
   .label {
     flex: 0 1 auto;
     min-width: 0;
-    color: var(--jolly-text-muted);
+    color: var(--jolly-field-label-color, var(--jolly-text-muted));
     text-align: start;
 
     ${truncate}

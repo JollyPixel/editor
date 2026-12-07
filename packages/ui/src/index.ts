@@ -44,6 +44,7 @@ export type {
   FieldDescriptionDisplay,
   FieldLabelPosition
 } from "./field/JollyField.ts";
+export * from "./field/fieldMixins.ts";
 export {
   onFieldChange,
   type JollyChangeDetail,

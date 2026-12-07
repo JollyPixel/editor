@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   LitElement,
-  css,
   html,
   nothing,
   type TemplateResult
@@ -10,118 +9,126 @@ import {
   customElement,
   property
 } from "lit/decorators.js";
-import "@jolly-pixel/ui/elements/button";
+import type { JoinMode } from "@jolly-pixel/accounts";
+import { PROJECT_DESCRIPTION_MAX_LENGTH } from "@jolly-pixel/server";
+import type { JollyChangeDetail } from "@jolly-pixel/ui";
+import "@jolly-pixel/ui/elements/checkbox";
+import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/separator";
 import "@jolly-pixel/ui/elements/text";
-import type { KindFilter } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import {
-  AssetKindSet,
-  type AssetKindEntry
-} from "../../../catalog/AssetKindSet.ts";
+import type { AccessDraft } from "../../../project/AccessDraft.ts";
 import { settingsStyles } from "../settingsStyles.ts";
 import { SettingsEditEvent } from "../SettingsEditEvent.ts";
+import {
+  JOIN_OPTIONS,
+  optionCaption
+} from "./projectFields.ts";
 
 // CONSTANTS
-const kEditorsLabel = "Editors & kinds";
-const kNoEditorLabel = "No editor";
+const kProjectLabel = "Project";
+const kNewAccountsLabel = "New accounts";
 
 @customElement("studio-project-general")
 export class ProjectGeneral extends LitElement {
-  static override styles = [settingsStyles, css`
-    dl {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      gap: var(--jolly-space-2) var(--jolly-space-3);
-      align-items: start;
-      margin: 0;
-    }
-
-    dt {
-      padding-block: var(--jolly-space-1);
-      color: var(--jolly-text-muted);
-      overflow-wrap: anywhere;
-    }
-
-    dd {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--jolly-space-1);
-      margin: 0;
-    }
-  `];
+  static override styles = [settingsStyles];
 
   @property()
   declare name: string;
 
   @property({ attribute: false })
-  declare kinds: AssetKindSet;
-
-  @property({ attribute: false })
-  declare value: KindFilter | null;
-
-  @property({ type: Boolean })
-  declare disabled: boolean;
+  declare access: AccessDraft | null;
 
   constructor() {
     super();
     this.name = "";
-    this.kinds = AssetKindSet.EMPTY;
-    this.value = null;
-    this.disabled = false;
+    this.access = null;
   }
 
   override render(): TemplateResult {
+    const { access } = this;
+
     return html`
-      <jolly-text
-        label="Name"
-        description="The name of the project folder"
-        readonly
-        .value=${this.name}
-      ></jolly-text>
-      ${this.value === null ? nothing : this.#editors(this.value)}
+      <section aria-label=${kProjectLabel}>
+        <jolly-separator label=${kProjectLabel}></jolly-separator>
+        <jolly-text
+          label="Name"
+          readonly
+          .value=${this.name}
+        ></jolly-text>
+        ${access === null ? nothing : this.#listing(access)}
+      </section>
+      ${access === null ? nothing : this.#newAccounts(access)}
     `;
   }
 
-  #editors(
-    filter: KindFilter
+  #listing(
+    access: AccessDraft
   ): TemplateResult {
     return html`
-      <section aria-label=${kEditorsLabel}>
-        <jolly-separator label=${kEditorsLabel}></jolly-separator>
-        <dl>
-          ${this.kinds.byEditor().map((row) => html`
-            <dt>${row.package ?? kNoEditorLabel}</dt>
-            <dd>${row.kinds.map((entry) => this.#chip(filter, entry))}</dd>
-          `)}
-        </dl>
+      <jolly-text
+        data-field="description"
+        label="Description"
+        .value=${access.description}
+        @jolly-change=${(event: CustomEvent<JollyChangeDetail<string>>) => {
+          this.#edit(access.withDescription(
+            event.detail.value.trim().slice(0, PROJECT_DESCRIPTION_MAX_LENGTH)
+          ));
+        }}
+      ></jolly-text>
+      <jolly-checkbox
+        data-field="listed"
+        label="Listed"
+        description="Show the project to everyone on the server's projects page, so newcomers can join it"
+        description-display="caption"
+        .value=${access.listed}
+        @jolly-change=${(event: CustomEvent<JollyChangeDetail<boolean>>) => {
+          this.#edit(access.withListing(event.detail.value));
+        }}
+      ></jolly-checkbox>
+    `;
+  }
+
+  #newAccounts(
+    access: AccessDraft
+  ): TemplateResult {
+    return html`
+      <section aria-label=${kNewAccountsLabel}>
+        <jolly-separator label=${kNewAccountsLabel}></jolly-separator>
+        <jolly-select
+          data-field="default-role"
+          label="Default role"
+          .options=${access.roles.map((role) => {
+            return {
+              value: role,
+              label: role
+            };
+          })}
+          .value=${access.defaultRole}
+          @jolly-change=${(event: CustomEvent<JollyChangeDetail<string>>) => {
+            this.#edit(access.withDefaultRole(event.detail.value));
+          }}
+        ></jolly-select>
+        <jolly-select
+          data-field="join"
+          label="Joining"
+          description=${optionCaption(JOIN_OPTIONS, access.join)}
+          description-display="caption"
+          .options=${JOIN_OPTIONS}
+          .value=${access.join}
+          @jolly-change=${(event: CustomEvent<JollyChangeDetail<JoinMode>>) => {
+            this.#edit(access.withJoin(event.detail.value));
+          }}
+        ></jolly-select>
       </section>
     `;
   }
 
-  #chip(
-    filter: KindFilter,
-    entry: AssetKindEntry
-  ): TemplateResult {
-    const shown = filter.shows(entry.kind);
-
-    return html`
-      <jolly-button
-        data-kind=${entry.kind}
-        icon=${this.kinds.kindIcon(entry.kind)}
-        variant=${shown ? "accent" : "default"}
-        title=${shown ? "Offered in the kind filter" : "Hidden from the kind filter"}
-        .pressed=${shown}
-        ?disabled=${this.disabled}
-        @click=${() => {
-          this.dispatchEvent(new SettingsEditEvent(
-            "kindFilter",
-            filter.with(entry.kind, !shown)
-          ));
-        }}
-      >${entry.label}</jolly-button>
-    `;
+  #edit(
+    access: AccessDraft
+  ): void {
+    this.dispatchEvent(new SettingsEditEvent("access", access));
   }
 }
 

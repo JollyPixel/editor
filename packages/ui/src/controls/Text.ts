@@ -61,7 +61,7 @@ export class Text extends JollyField<string> {
         ?data-pointer-focus=${this.#pointerFocus.active}
         aria-readonly=${this.readonlyAria}
         aria-disabled=${this.lockedAria}
-        aria-description=${this.lockDescription}
+        aria-description=${this.controlDescription}
         aria-invalid=${this.displayError === null ? nothing : "true"}
         @input=${this.#onType}
         @focus=${this.#pointerFocus.onFocus}

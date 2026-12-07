@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   LitElement,
-  css,
   html,
   nothing,
   type TemplateResult
@@ -19,39 +18,17 @@ import type { SnapshotSection } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import { settingsStyles } from "../settingsStyles.ts";
 import { SettingsEditEvent } from "../SettingsEditEvent.ts";
+import {
+  SNAPSHOT_FIELDS,
+  type NumberSetting
+} from "./projectFields.ts";
 
 // CONSTANTS
 const kSnapshotLabel = "Snapshots";
-const kSnapshotFields: readonly SnapshotField[] = [
-  {
-    key: "delay",
-    label: "Delay (ms)",
-    description: "Quiet time after the last edit before an asset is " +
-      "written to disk."
-  },
-  {
-    key: "maxDelay",
-    label: "Max delay (ms)",
-    description: "Longest wait before an asset edited without pause is " +
-      "written to disk."
-  }
-];
-
-interface SnapshotField {
-  key: keyof SnapshotSection;
-  label: string;
-  description: string;
-}
 
 @customElement("studio-project-snapshot")
 export class ProjectSnapshot extends LitElement {
-  static override styles = [settingsStyles, css`
-    .fields {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--jolly-space-3);
-    }
-  `];
+  static override styles = [settingsStyles];
 
   @property({ attribute: false })
   declare value: SnapshotSection | null;
@@ -73,17 +50,18 @@ export class ProjectSnapshot extends LitElement {
 
     return html`
       <section aria-label=${kSnapshotLabel}>
-        <jolly-separator label=${kSnapshotLabel}></jolly-separator>
-        <div class="fields">
-          ${kSnapshotFields.map((field) => this.#field(value, field))}
-        </div>
+        <jolly-separator
+          label=${kSnapshotLabel}
+          description="When the server writes edited assets to disk."
+        ></jolly-separator>
+        ${SNAPSHOT_FIELDS.map((field) => this.#field(value, field))}
       </section>
     `;
   }
 
   #field(
     value: SnapshotSection,
-    field: SnapshotField
+    field: NumberSetting<keyof SnapshotSection, number>
   ): TemplateResult {
     const { key } = field;
 
@@ -91,9 +69,9 @@ export class ProjectSnapshot extends LitElement {
       <jolly-number
         data-field=${`snapshot-${key}`}
         label=${field.label}
-        label-position="top"
-        description=${field.description}
-        description-display="tooltip"
+        description=${field.caption(value[key])}
+        description-display="caption"
+        unit="ms"
         .min=${0}
         .step=${100}
         .value=${value[key]}

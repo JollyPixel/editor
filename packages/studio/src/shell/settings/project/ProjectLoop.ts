@@ -9,10 +9,7 @@ import {
   customElement,
   property
 } from "lit/decorators.js";
-import type {
-  JollyChangeDetail,
-  JollyOption
-} from "@jolly-pixel/ui";
+import type { JollyChangeDetail } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/checkbox";
 import "@jolly-pixel/ui/elements/number";
 import "@jolly-pixel/ui/elements/select";
@@ -27,32 +24,15 @@ import {
 // Import Internal Dependencies
 import { settingsStyles } from "../settingsStyles.ts";
 import { SettingsEditEvent } from "../SettingsEditEvent.ts";
+import {
+  FRAME_RATE_OPTIONS,
+  optionCaption,
+  smoothPacingCaption,
+  stepCaption
+} from "./projectFields.ts";
 
 // CONSTANTS
 const kLoopLabel = "Game loop";
-const kFrameRateOptions: JollyOption<FrameRateMode>[] = [
-  {
-    value: "adaptive",
-    label: "Adaptive"
-  },
-  {
-    value: "display",
-    label: "Display rate"
-  },
-  {
-    value: "capped",
-    label: "Capped"
-  }
-];
-const kFixedFpsDescription = "Fixed updates per second. Physics steps at " +
-  "this rate, whatever the frame rate.";
-const kFrameRateDescription = "Adaptive renders at the display rate and " +
-  "halves it while frames keep missing the refresh. Display rate never " +
-  "halves, for benchmarks and demos. Capped renders at most Max FPS.";
-const kMaxFpsDescription = "Most frames rendered per second.";
-const kSmoothPacingDescription = "Snaps frame times to the display refresh, " +
-  "so each frame runs the same number of fixed updates. Removes the stutter " +
-  "of pixel-snapped motion.";
 
 @customElement("studio-project-loop")
 export class ProjectLoop extends LitElement {
@@ -82,8 +62,9 @@ export class ProjectLoop extends LitElement {
         <jolly-number
           data-field="loop-fixed-fps"
           label="Simulation rate"
-          description=${kFixedFpsDescription}
-          description-display="tooltip"
+          description=${stepCaption(value.fixedFps)}
+          description-display="caption"
+          unit="/ s"
           .min=${1}
           .max=${MAX_FIXED_FPS}
           .step=${1}
@@ -100,10 +81,10 @@ export class ProjectLoop extends LitElement {
         <jolly-select
           data-field="loop-frame-rate"
           label="Frame rate"
-          description=${kFrameRateDescription}
-          description-display="tooltip"
+          description=${optionCaption(FRAME_RATE_OPTIONS, value.frameRate)}
+          description-display="caption"
           ?disabled=${this.disabled}
-          .options=${kFrameRateOptions}
+          .options=${FRAME_RATE_OPTIONS}
           .value=${value.frameRate}
           @jolly-change=${(event: CustomEvent<JollyChangeDetail<FrameRateMode>>) => {
             this.#edit({
@@ -116,8 +97,7 @@ export class ProjectLoop extends LitElement {
           <jolly-number
             data-field="loop-max-fps"
             label="Max FPS"
-            description=${kMaxFpsDescription}
-            description-display="tooltip"
+            unit="fps"
             .min=${1}
             .step=${1}
             .value=${value.maxFps}
@@ -134,8 +114,8 @@ export class ProjectLoop extends LitElement {
         <jolly-checkbox
           data-field="loop-smooth-pacing"
           label="Smooth pacing"
-          description=${kSmoothPacingDescription}
-          description-display="tooltip"
+          description=${smoothPacingCaption(value.smoothPacing)}
+          description-display="caption"
           ?disabled=${this.disabled}
           .value=${value.smoothPacing}
           .default=${DEFAULT_LOOP.smoothPacing}

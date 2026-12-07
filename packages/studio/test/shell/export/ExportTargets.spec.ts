@@ -13,7 +13,7 @@ import {
   ExportTargets,
   type ExportUser
 } from "../../../src/shell/export/ExportTargets.ts";
-import { GENERAL_SECTION } from "../../../src/shell/settings/SettingsSections.ts";
+import { GAME_SECTION } from "../../../src/shell/settings/SettingsSections.ts";
 
 // CONSTANTS
 const kScene: AssetRecordData = {
@@ -56,7 +56,7 @@ describe("ExportTargets", () => {
     const web = kTargets.find("web");
     assert.ok(web);
 
-    assert.equal(web.blocker(null)?.settingsSection, GENERAL_SECTION);
+    assert.equal(web.blocker(null)?.settingsSection, GAME_SECTION);
     assert.equal(web.blocker(kScene), null);
   });
 

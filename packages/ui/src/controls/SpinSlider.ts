@@ -103,7 +103,7 @@ export class SpinSlider extends JollyField<number> {
           aria-valuetext=${this.mixed ? "Mixed" : nothing}
           aria-readonly=${this.readonlyAria}
           aria-disabled=${this.lockedAria}
-          aria-description=${this.lockDescription}
+          aria-description=${this.controlDescription}
           aria-invalid=${this.displayError === null ? nothing : "true"}
           @input=${this.#input.onInput}
           @focus=${this.#input.onFocus}

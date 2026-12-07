@@ -16,6 +16,7 @@ looks out of place, such as several toggles on one line.
 ```ts
 interface Toggle {
   value: boolean | typeof Mixed; // default false, Mixed centres the knob
+  icon?: IconName; // attribute icon, drawn before the label
 }
 ```
 

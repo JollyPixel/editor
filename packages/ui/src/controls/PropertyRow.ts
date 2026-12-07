@@ -2,7 +2,6 @@
 import {
   LitElement,
   html,
-  nothing,
   type TemplateResult
 } from "lit";
 import {
@@ -13,12 +12,11 @@ import {
 // Import Internal Dependencies
 import { propertyRowStyles } from "./PropertyRow.styles.ts";
 import { hiddenStyles } from "../theme/styles/hiddenStyles.ts";
-import { revealOverflowTitle } from "../interaction/overflowTitle.ts";
-import { descriptionHintStyles } from "../field/DescriptionHint.styles.ts";
 import {
-  DescriptionHint,
-  type FieldDescriptionDisplay
-} from "../field/DescriptionHint.ts";
+  FieldDescription,
+  fieldDescriptionStyles
+} from "../field/FieldDescription.ts";
+import type { FieldDescriptionDisplay } from "../field/descriptionPlacement.ts";
 import {
   DEFAULT_STACK_BELOW,
   LabelStackController,
@@ -28,13 +26,11 @@ import type { FieldAlign } from "../field/JollyField.ts";
 import type { SearchQuery } from "../search/SearchQuery.ts";
 import type { Searchable } from "../search/Searchable.ts";
 
-import "../icon/Icon.ts";
-
 @customElement("jolly-property-row")
 export class PropertyRow extends LitElement implements Searchable {
   static override styles = [
     propertyRowStyles,
-    descriptionHintStyles,
+    fieldDescriptionStyles,
     hiddenStyles
   ];
 
@@ -67,7 +63,7 @@ export class PropertyRow extends LitElement implements Searchable {
   })
   declare descriptionDisplay: FieldDescriptionDisplay;
 
-  #hint = new DescriptionHint(this);
+  #description = new FieldDescription(this);
 
   constructor() {
     super();
@@ -88,39 +84,24 @@ export class PropertyRow extends LitElement implements Searchable {
   }
 
   override render(): TemplateResult {
+    const description = this.#description.render(
+      {
+        label: this.label,
+        description: this.description,
+        display: this.descriptionDisplay
+      },
+      this.label !== ""
+    );
+
     return html`
       <div class="row">
         <div class="leading">
-          <div class="label-cell">${this.#renderHint()}${this.#renderLabel()}</div>
+          <div class="label-cell">${description.hint}${description.label}</div>
         </div>
         <div class="value"><slot></slot></div>
       </div>
-      ${this.description === "" || this.#hintsDescription
-        ? nothing
-        : html`
-          <p class="description">
-            <jolly-icon name="info"></jolly-icon>
-            <span>${this.description}</span>
-          </p>
-        `}
+      ${description.block}
     `;
-  }
-
-  get #hintsDescription(): boolean {
-    return this.descriptionDisplay === "tooltip" && this.description !== "";
-  }
-
-  #renderLabel(): TemplateResult | typeof nothing {
-    return this.label === "" ? nothing : html`<span
-      class="label"
-      @pointerenter=${revealOverflowTitle}
-    >${this.label}</span>`;
-  }
-
-  #renderHint(): TemplateResult | typeof nothing {
-    return this.#hintsDescription ?
-      this.#hint.render(this.label, this.description) :
-      nothing;
   }
 }
 

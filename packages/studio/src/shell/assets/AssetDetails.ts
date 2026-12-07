@@ -64,6 +64,10 @@ export class AssetDetails extends LitElement {
         padding-block-start: 0;
       }
 
+      :host([pending]) .card-body {
+        visibility: hidden;
+      }
+
       asset-preview {
         flex: 0 0 auto;
       }
@@ -107,11 +111,15 @@ export class AssetDetails extends LitElement {
   @property({ attribute: false })
   declare occupants: readonly AssetOccupant[];
 
+  @property({ type: Boolean, reflect: true })
+  declare pending: boolean;
+
   constructor() {
     super();
     this.summary = NO_ASSET_SUMMARY;
     this.previews = null;
     this.occupants = kNoOccupants;
+    this.pending = false;
   }
 
   override render(): TemplateResult {

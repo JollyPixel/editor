@@ -24,6 +24,27 @@ export const numberStyles = css`
     padding-right: 14px;
   }
 
+  .wrap:has(.steppers) {
+    --jolly-number-unit-end: 16px;
+  }
+
+  .value .wrap:has(.unit) input {
+    padding-right: calc(
+      var(--jolly-number-unit, 0px) + var(--jolly-number-unit-end, 4px)
+    );
+  }
+
+  .unit {
+    position: absolute;
+    z-index: 1;
+    inset-block: 0;
+    right: var(--jolly-number-unit-end, 4px);
+    display: flex;
+    align-items: center;
+    color: var(--jolly-text-muted);
+    pointer-events: none;
+  }
+
   .steppers {
     position: absolute;
     z-index: 1;

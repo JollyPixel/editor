@@ -62,7 +62,7 @@ export class ProjectPhysics extends LitElement {
           data-field="physics-engine"
           label="Engine"
           description=${kEngineDescription}
-          description-display="tooltip"
+          description-display="caption"
           ?disabled=${this.disabled}
           .options=${PHYSICS_ENGINES.map((engine) => {
             return {
@@ -81,6 +81,7 @@ export class ProjectPhysics extends LitElement {
         <jolly-vector3
           data-field="gravity"
           label="Gravity"
+          label-position="top"
           step="0.01"
           ?disabled=${this.disabled}
           .value=${value.gravity}

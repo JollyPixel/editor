@@ -8,7 +8,7 @@ import "../../../../src/controls/Text.ts";
 import "../../../../src/math/Transform.ts";
 import type { GalleryExample } from "../../types.ts";
 import { readDetail } from "../../../../src/dom.ts";
-import type { FieldDescriptionDisplay } from "../../../../src/field/DescriptionHint.ts";
+import type { FieldDescriptionDisplay } from "../../../../src/field/descriptionPlacement.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
 
 // CONSTANTS
@@ -27,7 +27,7 @@ export const FIELD_LAYOUT_EXAMPLE: GalleryExample = {
       ),
       section(
         "descriptions",
-        "The tooltip display keeps a described row one row tall; hover or focus the icon.",
+        "Block, tooltip, caption, and a caption folded into its icon by the caption custom properties.",
         descriptionDisplays()
       ),
       section(
@@ -101,12 +101,39 @@ function revertColumn(): HTMLElement {
 function descriptionDisplays(): HTMLElement {
   const grid = document.createElement("div");
   grid.className = "field-layout-pair";
+  const folded = captionColumn();
+  folded.dataset.display = "caption-folded";
+  folded.classList.add("field-layout-folded");
+
   grid.append(
     describedColumn("block"),
-    describedColumn("tooltip")
+    describedColumn("tooltip"),
+    captionColumn(),
+    folded
   );
 
   return grid;
+}
+
+function captionColumn(): HTMLElement {
+  const column = describedColumn("caption");
+  const easing = controlled(document.createElement("jolly-select"), "linear");
+  easing.label = "Easing";
+  easing.description = "How the clip eases between keys, from the first to the last one";
+  easing.descriptionDisplay = "caption";
+  easing.options = [
+    {
+      value: "linear",
+      label: "Linear"
+    },
+    {
+      value: "smooth",
+      label: "Smooth"
+    }
+  ];
+  column.append(easing);
+
+  return column;
 }
 
 function describedColumn(
@@ -120,6 +147,7 @@ function describedColumn(
   speed.label = "Speed";
   speed.description = "Units per second, before the sprint multiplier";
   speed.descriptionDisplay = display;
+  speed.unit = "u/s";
 
   const loop = controlled(document.createElement("jolly-checkbox"), true);
   loop.label = "Loop";

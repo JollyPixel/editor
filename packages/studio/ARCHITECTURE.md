@@ -16,6 +16,7 @@ flowchart TB
 
 - The project file lists the editors and kinds. Only the server writes it.
 - `vite/backend` mounts the back-end in dev, `JollyServer` when hosted. The static build has none and starts offline.
+- `vite/bootPreloads.ts` makes the shell page request the manifest and `/me` before its script runs, and the offline back-end's chunks when the page opens with `?offline` (always in the static build). Until `Studio.attach`, the Home cards keep their size and show no controls.
 - The back-end lives in `@jolly-pixel/server`. The studio passes it the shell, the project template, the seed and the package folders from a `StudioFiles` (`node/StudioFiles.ts`), built from the studio root.
 - Code: `node/`, `vite/`.
 

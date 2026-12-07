@@ -11,15 +11,17 @@ import type * as EventStore from "@jolly-pixel/event-store";
 
 // Import Internal Dependencies
 import {
-  ENTRY_CATEGORIES,
   actorKey,
   entryAssetId,
-  entrySpan,
   entryVersions,
   type AuditEntry,
   type AuditRecord
 } from "./AuditEntry.ts";
 import { migrateLegacyEvents } from "./legacyAuditEvents.ts";
+import {
+  AUDIT_ROW_CATEGORIES,
+  auditSpan
+} from "../auditRows.ts";
 import {
   ACCOUNTS_CATEGORY,
   type AuditFilter
@@ -122,7 +124,7 @@ export class AuditLog implements Disposable {
   record(
     entry: AuditEntry
   ): number {
-    const { start, end } = entrySpan(entry);
+    const { start, end } = auditSpan(entry);
     const versions = entryVersions(entry);
     const { lastInsertRowid } = this.#db.prepare(`
       INSERT INTO audit_rows (
@@ -133,7 +135,7 @@ export class AuditLog implements Disposable {
     `).run(
       end,
       start,
-      ENTRY_CATEGORIES[entry.type],
+      AUDIT_ROW_CATEGORIES[entry.type],
       actorKey(entry.actor),
       entryAssetId(entry),
       versions.from,
@@ -147,7 +149,7 @@ export class AuditLog implements Disposable {
   revise(
     record: AuditRecord
   ): void {
-    const { start, end } = entrySpan(record.entry);
+    const { start, end } = auditSpan(record.entry);
     const versions = entryVersions(record.entry);
     this.#db.prepare(`
       UPDATE audit_rows

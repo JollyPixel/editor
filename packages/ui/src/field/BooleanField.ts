@@ -24,7 +24,7 @@ export abstract class BooleanField extends JollyField<boolean> {
       ?disabled=${this.disabled}
       aria-readonly=${this.readonlyAria}
       aria-disabled=${this.lockedAria}
-      aria-description=${this.lockDescription}
+      aria-description=${this.controlDescription}
       aria-invalid=${this.displayError === null ? nothing : "true"}
       @click=${this.#onClick}
     >`;

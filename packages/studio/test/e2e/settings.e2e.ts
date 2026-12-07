@@ -23,6 +23,21 @@ test("keeps the theme on the account, not in the browser", async({ studio, accou
   await expect(studio.theme).toHaveAttribute("theme", "dark");
 });
 
+test("Show help folds every caption into its information icon", async({ studio, account }) => {
+  await studio.goto();
+  await studio.account.openSettings(account);
+  await studio.settings.section("Appearance").click();
+  const field = studio.settings.field("fieldHelp");
+
+  await expect(field.locator(".label-caption")).toBeVisible();
+  await expect(field.locator(".hint")).toBeHidden();
+
+  await studio.settings.help.click();
+
+  await expect(field.locator(".label-caption")).toBeHidden();
+  await expect(field.locator(".hint")).toBeVisible();
+});
+
 test("reopens Settings on its last section after a reload", async({ studio, account, page }) => {
   await studio.goto();
   await studio.account.openSettings(account);
@@ -105,7 +120,7 @@ test("rebinds a shortcut and refuses a chord another action holds", async({ stud
 test("binds a camera move to a modifier pressed alone", async({ studio, account, page }) => {
   await studio.goto();
   await studio.account.openSettings(account);
-  await studio.settings.section("Camera").click();
+  await studio.settings.section("Viewport").click();
   const down = studio.settings.shortcut("camera", "down");
 
   await down.getByRole("button", { name: "Change" }).click();
@@ -126,7 +141,7 @@ test("binds a camera move to a modifier pressed alone", async({ studio, account,
 test("warns when a camera key also triggers an editor shortcut", async({ studio, account, page }) => {
   await studio.goto();
   await studio.account.openSettings(account);
-  await studio.settings.section("Camera").click();
+  await studio.settings.section("Viewport").click();
   const forward = studio.settings.shortcut("camera", "forward");
 
   await forward.getByRole("button", { name: "Change" }).click();

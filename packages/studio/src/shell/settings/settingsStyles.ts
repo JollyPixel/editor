@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { css } from "lit";
+import { fieldTextIndent } from "@jolly-pixel/ui";
 
 export const settingsStyles = css`
   :host {
@@ -12,6 +13,10 @@ export const settingsStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--jolly-space-1);
+  }
+
+  jolly-message[flush] {
+    ${fieldTextIndent}
   }
 `;
 

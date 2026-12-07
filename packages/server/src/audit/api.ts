@@ -99,6 +99,7 @@ export const auditAccountActivitySchema = z.discriminatedUnion("type", [
 
 export const auditRowSchema = z.discriminatedUnion("type", [
   z.object({
+    id: z.number(),
     type: z.literal("edits"),
     actor: auditActorSchema,
     asset: auditAssetSchema,
@@ -109,6 +110,7 @@ export const auditRowSchema = z.discriminatedUnion("type", [
     summary: z.string().nullable()
   }),
   z.object({
+    id: z.number(),
     type: z.literal("asset"),
     action: z.enum(["created", "renamed", "replaced", "restored", "deleted"]),
     actor: auditActorSchema,
@@ -118,6 +120,7 @@ export const auditRowSchema = z.discriminatedUnion("type", [
     tag: z.string().optional()
   }),
   z.object({
+    id: z.number(),
     type: z.literal("tag"),
     action: z.enum(["created", "deleted"]),
     actor: auditActorSchema,
@@ -127,6 +130,7 @@ export const auditRowSchema = z.discriminatedUnion("type", [
     message: z.string().optional()
   }),
   z.object({
+    id: z.number(),
     type: z.literal("folder"),
     action: z.enum(["created", "moved", "deleted"]),
     actor: auditActorSchema,
@@ -135,12 +139,14 @@ export const auditRowSchema = z.discriminatedUnion("type", [
     previousPath: z.string().optional()
   }),
   z.object({
+    id: z.number(),
     type: z.literal("account"),
     actor: auditActorSchema,
     at: z.number(),
     activity: auditAccountActivitySchema
   }),
   z.object({
+    id: z.number(),
     type: z.literal("settings"),
     actor: auditActorSchema,
     at: z.number(),
