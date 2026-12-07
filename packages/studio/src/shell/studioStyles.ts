@@ -53,6 +53,10 @@ export const studioStyles = css`
     margin-block-end: 2px;
   }
 
+  studio-project-switcher {
+    margin-inline-end: calc(-1 * var(--studio-gutter-tight));
+  }
+
   #editor-tabs::part(tab) {
     app-region: no-drag;
   }
