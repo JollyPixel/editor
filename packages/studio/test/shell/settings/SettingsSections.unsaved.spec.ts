@@ -106,9 +106,15 @@ describe("SettingsSections unsaved marks", () => {
     const { drafts, unsaved } = setup();
     const kinds = drafts.section("kinds").current;
     const kindFilter = drafts.section("kindFilter").current;
+    const links = drafts.section("links").current;
     assert.ok(kinds !== null);
     assert.ok(kindFilter !== null);
+    assert.ok(links !== null);
 
+    drafts.section("links").edit(links.with("https://castle.dev"));
+    assert.deepEqual(unsaved(), ["project-general"]);
+
+    drafts.section("links").discard();
     drafts.section("kindFilter").edit(kindFilter.with("voxelmap", false));
     drafts.section("game").edit({ start: "arena" });
     drafts.section("kinds").edit(kinds.with(kKindPackage, {

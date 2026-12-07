@@ -6,31 +6,29 @@ import type { SettingsSectionName } from "../api.ts";
 import { kindOptionsSchema } from "../KindOptions.ts";
 import {
   accessSectionSchema,
-  gameSectionSchema,
-  kindFilterSchema,
-  loopSectionSchema,
-  physicsSectionSchema
+  projectSectionsSchema
 } from "../ProjectSections.ts";
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
 
 // CONSTANTS
 const kVersion = 1;
+const kServerSections = {
+  snapshot: true,
+  audit: true
+} as const;
 const kArchivedSections = {
   kinds: kindOptionsSchema,
   access: accessSectionSchema.pick({
     description: true
   }),
-  kindFilter: kindFilterSchema,
-  game: gameSectionSchema,
-  physics: physicsSectionSchema,
-  loop: loopSectionSchema
+  ...projectSectionsSchema.omit(kServerSections).shape
 } satisfies Record<Exclude<SettingsSectionName, ServerSection>, z.ZodType>;
 const kArchivedSettingsSchema = z.object({
   version: z.literal(kVersion),
   sections: z.object(kArchivedSections).partial()
 });
 
-type ServerSection = "snapshot" | "audit";
+type ServerSection = keyof typeof kServerSections;
 
 export type ArchivedSections = z.infer<typeof kArchivedSettingsSchema>["sections"];
 

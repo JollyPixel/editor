@@ -83,7 +83,9 @@ starts or fails.
 
 The fixed first tab and the `<studio-home>` page it shows: the asset browser
 in the asset dock, and the root `README.md` rendered as Markdown, or a button to
-create it when the project has none.
+create it when the project has none. Icons above it open the website and
+social links set in Settings › Project › General; links to well-known
+platforms show their logo.
 
 ### Docs tab
 

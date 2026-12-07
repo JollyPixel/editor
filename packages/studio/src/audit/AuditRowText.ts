@@ -20,7 +20,8 @@ const kSectionNames: Readonly<Record<SettingsSectionName, string>> = {
   physics: "physics settings",
   loop: "game loop settings",
   snapshot: "snapshot settings",
-  audit: "audit retention"
+  audit: "audit retention",
+  links: "project links"
 };
 
 export class AuditRowText {

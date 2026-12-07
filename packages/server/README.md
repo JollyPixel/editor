@@ -206,7 +206,9 @@ Each project answers these paths at `/`, or under `/p/<slug>/` with
 - `/ws-sync`: the WebSocket of the asset server and presence.
 - `/api/accounts/`: registration, sign-in and sessions.
 - `/api/project/`: the signed-in account's rights, the project's settings and
-  sections, and the archive download.
+  sections, and the archive download. Every member reads the sections, among
+  them `links`: at most 8 distinct `http` or `https` addresses, stored in
+  their normalized form and edited with `studio.$settings`.
 - `/api/shares/`: share links, opened under `/view/`.
 - `/api/audit/`: the audit log, the actors it names, and a CSV export of
   the rows a filter matches.
@@ -227,11 +229,12 @@ With `ProjectHosting.folder` and `ProjectHosting.list`, `/` redirects to the
 deletes the hosted projects.
 
 The archive download holds every asset plus the settings that move with the
-project: the start scene, physics, the hidden asset kinds, the kind options
-and the lobby description. Roles, join mode, listing, snapshot delays and
-audit retention stay with the server. Importing an archive restores those
-settings, leaving out kinds and kind packages the server lacks, and refuses
-an archive whose settings are invalid with 400 `invalid-settings`.
+project: the start scene, physics, the hidden asset kinds, the kind options,
+the lobby description and the project links. Roles, join mode, listing,
+snapshot delays and audit retention stay with the server. Importing an
+archive restores those settings, leaving out kinds and kind packages the
+server lacks, and refuses an archive whose settings are invalid with 400
+`invalid-settings`.
 
 ### Trusted sign-in
 

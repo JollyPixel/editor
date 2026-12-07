@@ -28,6 +28,7 @@ import { assetOpenEvent } from "../assets/assetOpen.ts";
 
 // CONSTANTS
 const kReadmePath = "README.md";
+const kEditLabel = `Edit ${kReadmePath}`;
 const kDecoder = new TextDecoder();
 const kStarter = "# Project\n\nPresent the project to the people who join it.\n";
 const kAbsoluteUrl = /^[a-z][a-z\d+.-]*:/i;
@@ -53,13 +54,27 @@ export class ProjectReadme extends LitElement {
       }
 
       .card {
+        display: grid;
         flex: 1 1 auto;
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-columns: var(--readme-rail) minmax(0, 1fr) var(--readme-rail);
+
+        --readme-rail: calc(30px + 2 * var(--jolly-space-2));
       }
 
-      .edit {
-        float: inline-end;
-        margin-inline-start: var(--jolly-space-3);
-        margin-block-end: var(--jolly-space-2);
+      .rail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 0;
+        padding-block: var(--jolly-space-2);
+      }
+
+      .rail jolly-button {
+        --jolly-control-height: 30px;
+        --jolly-icon-button-size: 30px;
+        --jolly-control-bg: transparent;
+        --jolly-icon-size: 20px;
       }
 
       jolly-markdown::part(article) {
@@ -118,17 +133,24 @@ export class ProjectReadme extends LitElement {
 
     return html`
       <section class="card" aria-label=${kReadmePath}>
-        <div class="card-body">
+        <div class="rail">
           ${view.state === "pending" || view.state === "missing" || !this.#editable(view.record) ?
             nothing :
             html`
               <jolly-button
-                class="edit"
                 icon="pencil"
+                icon-only
+                label=${kEditLabel}
+                title=${kEditLabel}
                 @click=${() => this.dispatchEvent(assetOpenEvent(view.record.id))}
-              >Edit</jolly-button>
+              ></jolly-button>
             `}
+        </div>
+        <div class="card-body">
           ${this.#body(view)}
+        </div>
+        <div class="rail">
+          <slot name="links"></slot>
         </div>
       </section>
     `;

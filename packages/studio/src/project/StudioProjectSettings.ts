@@ -13,12 +13,15 @@ import {
   REMOTE_STATE_CHANGE,
   RemoteState
 } from "../api/RemoteState.ts";
+import { LiveSection } from "./LiveSection.ts";
 import { ProjectDrafts } from "./ProjectDrafts.ts";
+import { ProjectLinkList } from "./ProjectLinkList.ts";
 import type { ProjectSettingsClient } from "./ProjectSettingsClient.ts";
 
 // CONSTANTS
 export const KIND_FILTER_CHANGE = "kind-filter-change";
 export const GAME_CHANGE = "game-change";
+export const LINKS_CHANGE = "links-change";
 const kStaleSettings: ApiFailureCode = "stale-settings";
 
 export type ProjectSettingsSource = Pick<
@@ -32,8 +35,9 @@ export class StudioProjectSettings extends RemoteState {
 
   #client: ProjectSettingsSource;
   #data: ProjectSettingsReply | null = null;
-  #kindFilter: KindFilter;
-  #game: GameSection;
+  #kindFilter: LiveSection<KindFilter>;
+  #game: LiveSection<GameSection>;
+  #links: LiveSection<ProjectLinkList>;
   #reading: Promise<boolean> | null = null;
 
   constructor(
@@ -44,8 +48,17 @@ export class StudioProjectSettings extends RemoteState {
     super();
     this.#client = client;
     this.rights = rights;
-    this.#kindFilter = KindFilter.from(sections.kindFilter);
-    this.#game = sections.game;
+    this.#kindFilter = new LiveSection(
+      this,
+      KIND_FILTER_CHANGE,
+      KindFilter.from(sections.kindFilter)
+    );
+    this.#game = new LiveSection(this, GAME_CHANGE, sections.game);
+    this.#links = new LiveSection(
+      this,
+      LINKS_CHANGE,
+      ProjectLinkList.from(sections.links)
+    );
     this.drafts = new ProjectDrafts(
       () => this.dispatchEvent(new Event(REMOTE_STATE_CHANGE))
     );
@@ -56,11 +69,15 @@ export class StudioProjectSettings extends RemoteState {
   }
 
   get kindFilter(): KindFilter {
-    return this.#kindFilter;
+    return this.#kindFilter.value;
   }
 
   get game(): GameSection {
-    return this.#game;
+    return this.#game.value;
+  }
+
+  get links(): ProjectLinkList {
+    return this.#links.value;
   }
 
   get canEdit(): boolean {
@@ -116,15 +133,9 @@ export class StudioProjectSettings extends RemoteState {
     const data = await this.run(request, (reply) => {
       this.#data = reply;
       this.drafts.rebase(reply);
-      const kindFilter = KindFilter.from(reply.kindFilter);
-      if (!kindFilter.equals(this.#kindFilter)) {
-        this.#kindFilter = kindFilter;
-        this.dispatchEvent(new Event(KIND_FILTER_CHANGE));
-      }
-      if (reply.game.start !== this.#game.start) {
-        this.#game = reply.game;
-        this.dispatchEvent(new Event(GAME_CHANGE));
-      }
+      this.#kindFilter.replace(KindFilter.from(reply.kindFilter));
+      this.#game.replace(reply.game);
+      this.#links.replace(ProjectLinkList.from(reply.links));
     });
 
     return data !== null;

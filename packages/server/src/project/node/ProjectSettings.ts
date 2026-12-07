@@ -126,7 +126,8 @@ export class ProjectSettings {
     audit: this.#valueSection(
       "audit",
       (audit) => this.#retention.replaceRetention(audit)
-    )
+    ),
+    links: this.#valueSection("links")
   };
 
   constructor(
@@ -177,14 +178,7 @@ export class ProjectSettings {
   }
 
   sections(): ProjectSections {
-    return {
-      kindFilter: this.#project.kindFilter.toJSON(),
-      game: this.#project.game,
-      physics: this.#project.physics,
-      loop: this.#project.loop,
-      snapshot: this.#project.snapshot,
-      audit: this.#project.audit
-    };
+    return this.#project.sections();
   }
 
   async replace(
@@ -210,7 +204,7 @@ export class ProjectSettings {
   }
 
   archived(): ArchivedSettings {
-    const { kindFilter, game, physics, loop } = this.sections();
+    const { kindFilter, game, physics, loop, links } = this.sections();
 
     return archivedSettings({
       kinds: this.#kindOptions(),
@@ -220,7 +214,8 @@ export class ProjectSettings {
       kindFilter,
       game,
       physics,
-      loop
+      loop,
+      links
     });
   }
 
@@ -291,7 +286,7 @@ export class ProjectSettings {
     return {
       right: "editSettings",
       plan: (after) => {
-        const before = this.#project[section];
+        const before = this.#project.section(section);
 
         return isDeepStrictEqual(before, after) ?
           null :

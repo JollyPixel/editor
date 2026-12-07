@@ -189,6 +189,27 @@ describe("/api/project/settings", () => {
     });
   });
 
+  test("shows the links to every account but lets only studio.$settings edit them", async() => {
+    await using backend = await serveBackend();
+    const admin = await settingsClient(backend, "Alice");
+    const member = await settingsClient(backend, "Bob");
+    const links = ["https://x.com/castle"];
+
+    assert.deepEqual((await member.sections()).links, []);
+    const reply = await update(admin, "links", links);
+
+    assert.deepEqual((await member.sections()).links, links);
+    await assert.rejects(update(member, "links", [], reply.revision), {
+      name: "ApiRequestError",
+      status: 403
+    });
+    await assert.rejects(update(admin, "links", ["data:text/html,castle"]), {
+      name: "ApiRequestError",
+      status: 400
+    });
+    assert.deepEqual((await admin.sections()).links, links);
+  });
+
   test("answers 409 with the stale code to a batch read before another save", async() => {
     await using backend = await serveBackend();
     const admin = await settingsClient(backend, "Alice");

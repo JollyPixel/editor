@@ -161,6 +161,25 @@ describe("ProjectSettings", () => {
     }]);
   });
 
+  test("new links reach the project file, the sections every member reads and the audit log", async() => {
+    await using harness = await settingsHarness();
+    const admin = await harness.register("Alice");
+    const after = [
+      "https://www.youtube.com/@jollypixel",
+      "https://jollypixel.dev/"
+    ];
+
+    await harness.update(admin, "links", after);
+
+    assert.deepEqual(harness.project.file.data.links, after);
+    assert.deepEqual(harness.settings.sections().links, after);
+    assert.deepEqual(harness.auditedSettings().map(({ change }) => change), [{
+      section: "links",
+      before: DEFAULT_PROJECT_SECTIONS.links,
+      after
+    }]);
+  });
+
   test("new access rules apply at once and reconnect only the holders of a changed role", async() => {
     await using harness = await settingsHarness();
     const admin = await harness.register("Alice");

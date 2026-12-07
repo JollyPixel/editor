@@ -11,6 +11,8 @@ export const PHYSICS_ENGINES = ["rapier"] as const;
 export const FRAME_RATE_MODES = ["adaptive", "display", "capped"] as const;
 export const MAX_FIXED_FPS = 240;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 280;
+export const PROJECT_LINKS_MAX = 8;
+export const PROJECT_LINK_MAX_LENGTH = 2_048;
 
 export const accessSectionSchema = z.object({
   defaultRole: z.string().min(1),
@@ -68,6 +70,19 @@ export const snapshotSectionSchema = z.object({
   maxDelay: z.int().nonnegative()
 });
 
+export const projectLinkSchema = z.url({
+  protocol: /^https?$/u
+})
+  .transform((value) => new URL(value).href)
+  .pipe(z.string().max(PROJECT_LINK_MAX_LENGTH));
+
+export const linksSectionSchema = z.array(projectLinkSchema)
+  .max(PROJECT_LINKS_MAX)
+  .refine(
+    (links) => new Set(links).size === links.length,
+    "a project lists each link once"
+  );
+
 export const auditSectionSchema = z.object({
   keepRowsDays: z.int().positive().nullable(),
   keepVersionsDays: z.int().positive().nullable()
@@ -84,7 +99,8 @@ export const projectSectionsSchema = z.object({
   physics: physicsSectionSchema,
   loop: loopSectionSchema,
   snapshot: snapshotSectionSchema,
-  audit: auditSectionSchema
+  audit: auditSectionSchema,
+  links: linksSectionSchema
 });
 
 export const DEFAULT_PROJECT_SECTIONS: Readonly<ProjectSections> = Object.freeze({
@@ -97,7 +113,8 @@ export const DEFAULT_PROJECT_SECTIONS: Readonly<ProjectSections> = Object.freeze
   physics: DEFAULT_PHYSICS,
   loop: DEFAULT_LOOP,
   snapshot: DEFAULT_SNAPSHOT_POLICY,
-  audit: DEFAULT_AUDIT_SECTION
+  audit: DEFAULT_AUDIT_SECTION,
+  links: []
 });
 
 export type AccessSection = z.infer<typeof accessSectionSchema>;
@@ -109,4 +126,5 @@ export type FrameRateMode = typeof FRAME_RATE_MODES[number];
 export type LoopSection = z.infer<typeof loopSectionSchema>;
 export type SnapshotSection = z.infer<typeof snapshotSectionSchema>;
 export type AuditSection = z.infer<typeof auditSectionSchema>;
+export type LinksSection = z.infer<typeof linksSectionSchema>;
 export type ProjectSections = z.infer<typeof projectSectionsSchema>;

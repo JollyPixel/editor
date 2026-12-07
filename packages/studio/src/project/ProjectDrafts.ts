@@ -14,6 +14,7 @@ import {
 // Import Internal Dependencies
 import { AccessDraft } from "./AccessDraft.ts";
 import { KindOptionsDraft } from "./KindOptionsDraft.ts";
+import { ProjectLinkList } from "./ProjectLinkList.ts";
 import { SectionDraft } from "./SectionDraft.ts";
 
 interface DraftValues {
@@ -25,6 +26,7 @@ interface DraftValues {
   loop: LoopSection;
   snapshot: SnapshotSection;
   audit: AuditSection;
+  links: ProjectLinkList;
 }
 
 export type DraftValue<
@@ -79,6 +81,10 @@ export class ProjectDrafts {
       audit: new SectionDraft({
         saved: (reply) => reply.audit,
         body: (audit) => audit
+      }, changed),
+      links: new SectionDraft({
+        saved: (reply) => ProjectLinkList.from(reply.links),
+        body: (links) => links.toJSON()
       }, changed)
     };
   }
@@ -125,7 +131,8 @@ export class ProjectDrafts {
       physics: drafts.physics.body(),
       loop: drafts.loop.body(),
       snapshot: drafts.snapshot.body(),
-      audit: drafts.audit.body()
+      audit: drafts.audit.body(),
+      links: drafts.links.body()
     };
   }
 
