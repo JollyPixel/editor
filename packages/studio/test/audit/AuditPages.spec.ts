@@ -23,6 +23,7 @@ function settingsRow(
   at: number
 ): AuditRow {
   return {
+    id: at,
     type: "settings",
     actor: {
       key: "user:alice-id",

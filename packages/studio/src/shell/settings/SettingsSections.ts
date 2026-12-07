@@ -153,7 +153,8 @@ const kPages = {
     label: "Audit",
     icon: "history",
     tone: "violet",
-    kind: "audit"
+    kind: "audit",
+    wide: true
   },
   offlineGame: {
     id: GAME_SECTION,

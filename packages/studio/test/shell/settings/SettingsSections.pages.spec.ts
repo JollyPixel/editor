@@ -54,6 +54,6 @@ describe("SettingsSections pages", () => {
       .filter((section) => section.wide !== true)
       .map((section) => section.id);
 
-    assert.deepEqual(narrow, ["account", "access-keys", "project-audit"]);
+    assert.deepEqual(narrow, ["account", "access-keys"]);
   });
 });

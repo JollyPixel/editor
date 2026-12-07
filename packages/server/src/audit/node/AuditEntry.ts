@@ -16,21 +16,10 @@ import {
 } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import type {
-  AuditCategory,
-  AuditRow
-} from "../api.ts";
+import type { AuditRow } from "../api.ts";
 import type { SettingsSectionName } from "../../project/api.ts";
 
 // CONSTANTS
-export const ENTRY_CATEGORIES = {
-  edits: "edits",
-  asset: "structure",
-  tag: "structure",
-  folder: "structure",
-  account: "accounts",
-  settings: "settings"
-} as const satisfies Record<AuditEntry["type"], AuditCategory>;
 const kNoVersions: EditVersions = {
   from: null,
   to: null
@@ -132,14 +121,6 @@ export function entryAssetId(
   entry: AuditEntry
 ): string | null {
   return "assetId" in entry ? entry.assetId : null;
-}
-
-export function entrySpan(
-  entry: AuditEntry | AuditRow
-): { start: number; end: number; } {
-  return entry.type === "edits" ?
-    { start: entry.from, end: entry.to } :
-    { start: entry.at, end: entry.at };
 }
 
 export function entryVersions(

@@ -61,6 +61,8 @@ When an agent writes while the pane is closed, a notification shows its message.
 
 Settings › Audit lists what happened in the project, newest first: edits, created, renamed, restored and deleted assets, folders, tags, settings changes, and, for admins, account activity. The server writes each row as it happens, so the audit starts the day the project runs this version; earlier edits are not listed.
 
+Rows are grouped by day. Selecting one, by click or with the arrow keys, shows it in the side panel: its facts, the changed values of a settings change by key, and buttons to open the asset, a version or a tag while the asset still exists.
+
 One person's edits to one asset less than 5 minutes apart make one row. The row keeps the asset's version before the first edit and after the last one, opened read-only with Open before and Open after, and says what changed for kinds that describe it, such as "12 pixels changed" or "blocks 4 placed, 1 removed". Edits by two people at the same time share these versions.
 
 Export CSV downloads every row the filters match. Settings › Project › Storage › Audit retention deletes rows, and separately the versions they open, past an age in days; 0 keeps them forever. By default rows stay and versions go after 30 days. Tags people named are never deleted.

@@ -11,7 +11,7 @@ import {
 // Import Internal Dependencies
 import {
   actorKey,
-  type AuditEntry,
+  type AuditRecord,
   type EditVersions
 } from "./AuditEntry.ts";
 import { auditCsv } from "./AuditCsv.ts";
@@ -91,7 +91,7 @@ export class AuditFeed {
     const last = rows.at(-1);
 
     return {
-      rows: rows.map(({ entry }) => this.#resolve(entry)),
+      rows: rows.map((record) => this.#resolve(record)),
       next: records.length > limit && last !== undefined ?
         encodeCursor(last) :
         null
@@ -119,8 +119,8 @@ export class AuditFeed {
     let after: AuditPosition | undefined;
     do {
       const records = this.#audit.page(selection, kExportBatch, after);
-      for (const { entry } of records) {
-        yield this.#resolve(entry);
+      for (const record of records) {
+        yield this.#resolve(record);
       }
       after = records.length === kExportBatch ? records.at(-1) : undefined;
     }
@@ -147,14 +147,16 @@ export class AuditFeed {
   }
 
   #resolve(
-    entry: AuditEntry
+    record: AuditRecord
   ): AuditRow {
+    const { id, entry } = record;
     const actor = this.#actor(entry.actor);
     switch (entry.type) {
       case "edits": {
         const { assetId, versions, ...run } = entry;
 
         return {
+          id,
           ...run,
           actor,
           asset: this.#asset(assetId, null),
@@ -165,6 +167,7 @@ export class AuditFeed {
         const { assetId, path, ...change } = entry;
 
         return {
+          id,
           ...change,
           actor,
           asset: this.#asset(assetId, path)
@@ -174,6 +177,7 @@ export class AuditFeed {
         const { assetId, ...tag } = entry;
 
         return {
+          id,
           ...tag,
           actor,
           asset: this.#asset(assetId, null)
@@ -181,11 +185,13 @@ export class AuditFeed {
       }
       case "folder":
         return {
+          id,
           ...entry,
           actor
         };
       case "account":
         return {
+          id,
           ...entry,
           actor,
           activity: this.#activity(entry.activity)
@@ -194,6 +200,7 @@ export class AuditFeed {
         const { change, ...settings } = entry;
 
         return {
+          id,
           ...settings,
           ...change,
           actor
