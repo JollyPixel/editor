@@ -46,6 +46,10 @@ import { projectManifest } from "./vite/project/manifest.ts";
 
 // CONSTANTS
 const kLazyKindDependencies = ["opentype.js"];
+const kShellModules = [
+  "./src/index.ts",
+  "./src/connection/offline.ts"
+];
 const kViteDefaultDeny = [
   ".env",
   ".env.*",
@@ -91,6 +95,9 @@ export default defineConfig(async(env): Promise<UserConfig> => {
     },
     server: {
       ...mode.server,
+      warmup: {
+        clientFiles: kShellModules
+      },
       fs: {
         allow: [
           searchForWorkspaceRoot(import.meta.dirname),
@@ -108,7 +115,9 @@ export default defineConfig(async(env): Promise<UserConfig> => {
       createProjectKindsPlugin(project.kinds),
       projectContributions(project),
       projectManifest(project),
-      bootPreloads(),
+      bootPreloads({
+        offlineModule: path.join(import.meta.dirname, "src/connection/offline.ts")
+      }),
       scriptDocs(path.join(WORKSPACE_STUDIO.root, "..")),
       createProjectFileWatchPlugin(project.file),
       playerModules(),

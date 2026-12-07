@@ -33,6 +33,7 @@ const kStarter = "# Project\n\nPresent the project to the people who join it.\n"
 const kAbsoluteUrl = /^[a-z][a-z\d+.-]*:/i;
 
 type ReadmeView =
+  | { readonly state: "pending"; }
   | { readonly state: "missing"; }
   | { readonly state: "loading"; readonly record: AssetRecordData; }
   | { readonly state: "failed"; readonly record: AssetRecordData; readonly reason: string; }
@@ -100,7 +101,7 @@ export class ProjectReadme extends LitElement {
   constructor() {
     super();
     this.options = null;
-    this._view = { state: "missing" };
+    this._view = { state: "pending" };
     this._creating = false;
   }
 
@@ -118,7 +119,7 @@ export class ProjectReadme extends LitElement {
     return html`
       <section class="card" aria-label=${kReadmePath}>
         <div class="card-body">
-          ${view.state === "missing" || !this.#editable(view.record) ?
+          ${view.state === "pending" || view.state === "missing" || !this.#editable(view.record) ?
             nothing :
             html`
               <jolly-button
@@ -139,6 +140,7 @@ export class ProjectReadme extends LitElement {
     switch (view.state) {
       case "missing":
         return this.#missing();
+      case "pending":
       case "loading":
         return nothing;
       case "failed":
@@ -194,7 +196,7 @@ export class ProjectReadme extends LitElement {
       return;
     }
     this.#shown = version;
-    if (this._view.state === "missing") {
+    if (this._view.state === "pending" || this._view.state === "missing") {
       this._view = { state: "loading", record };
     }
     void this.#load(catalog, record, version);

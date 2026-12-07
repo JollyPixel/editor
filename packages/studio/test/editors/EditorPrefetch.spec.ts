@@ -21,6 +21,14 @@ const kVoxelMapPage = `<!doctype html>
 <body><canvas></canvas></body>
 </html>`;
 
+const kSharedChunkPage = `<!doctype html>
+<html>
+<head>
+  <script type="module" crossorigin src="./assets/index-a1.js"></script>
+  <link rel="modulepreload" crossorigin href="../../assets/ui-d4.js">
+</head>
+</html>`;
+
 function editor(
   name: string
 ) {
@@ -34,7 +42,8 @@ function editor(
 describe("EditorPrefetch", () => {
   test("downloads each editor page and its eager files", async(t) => {
     const requested: string[] = [];
-    t.mock.method(globalThis, "fetch", async(input: URL) => {
+    t.mock.method(globalThis, "fetch", async(request: string | URL) => {
+      const input = new URL(request);
       requested.push(input.href);
 
       return new Response(
@@ -52,9 +61,32 @@ describe("EditorPrefetch", () => {
     ]);
   });
 
+  test("downloads a file that several editors share only once", async(t) => {
+    const requested: string[] = [];
+    t.mock.method(globalThis, "fetch", async(request: string | URL) => {
+      const input = new URL(request);
+      requested.push(input.href);
+
+      return new Response(
+        input.pathname.endsWith("/") ? kSharedChunkPage : "export {};"
+      );
+    });
+
+    await new EditorPrefetch(
+      [editor("voxel-map"), editor("voxel-model")],
+      kBase
+    ).run();
+
+    assert.equal(
+      requested.filter((url) => url === "http://localhost/studio/assets/ui-d4.js").length,
+      1
+    );
+  });
+
   test("keeps prefetching the other editors when one page fails", async(t) => {
     const requested: string[] = [];
-    t.mock.method(globalThis, "fetch", async(input: URL) => {
+    t.mock.method(globalThis, "fetch", async(request: string | URL) => {
+      const input = new URL(request);
       requested.push(input.href);
       if (input.pathname.startsWith("/studio/editors/pixel-art/")) {
         throw new TypeError("Failed to fetch");

@@ -34,7 +34,18 @@ describe("bootPreloads", () => {
       "./main.ts",
       "../../main.ts"
     ));
-    await fs.writeFile(path.join(root, "main.ts"), "export {};\n");
+    await fs.writeFile(
+      path.join(root, "main.ts"),
+      "if (location.search) { void import(\"./offline.ts\"); }\nexport {};\n"
+    );
+    await fs.writeFile(
+      path.join(root, "offline.ts"),
+      "import { kinds } from \"./kinds.ts\";\nexport const connect = () => kinds;\n"
+    );
+    await fs.writeFile(
+      path.join(root, "kinds.ts"),
+      "export const kinds = [\"scene\"];\n"
+    );
   });
 
   after(async() => {
@@ -60,7 +71,11 @@ describe("bootPreloads", () => {
           ]
         }
       },
-      plugins: [bootPreloads()]
+      plugins: [
+        bootPreloads({
+          offlineModule: path.join(root, "offline.ts")
+        })
+      ]
     });
 
     return {
@@ -77,6 +92,38 @@ describe("bootPreloads", () => {
       ([, href]) => href
     );
   }
+
+  function modulePreloads(
+    html: string
+  ): string[] {
+    return Array.from(
+      html.matchAll(/<link rel="modulepreload" href="\.\/assets\/(\w+)-[^"]+" crossorigin/g),
+      ([, name]) => name
+    );
+  }
+
+  function offlineScript(
+    html: string
+  ): string | undefined {
+    return /<script>(if \(new URLSearchParams[^<]+)<\/script>/.exec(html)?.[1];
+  }
+
+  test("preloads the offline modules when the shell opens with ?offline", async() => {
+    const { shell, editor } = await buildPages("production");
+    const script = offlineScript(shell);
+
+    assert.ok(script !== undefined);
+    assert.match(script, /"\.\/assets\/offline-[\w-]+\.js"/);
+    assert.doesNotMatch(script, /main-/);
+    assert.equal(offlineScript(editor), undefined);
+  });
+
+  test("preloads the offline modules in the static build, which is always offline", async() => {
+    const { shell } = await buildPages("static");
+
+    assert.deepEqual(modulePreloads(shell), ["offline"]);
+    assert.equal(offlineScript(shell), undefined);
+  });
 
   test("preloads the manifest and the session on the shell page only", async() => {
     const { shell, editor } = await buildPages("production");

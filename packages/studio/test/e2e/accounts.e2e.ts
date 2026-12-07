@@ -25,6 +25,15 @@ test("creates an account from the dialog, then signs out", async({ studio }) => 
   await expect(studio.signIn.root).toBeVisible();
 });
 
+test("keeps the home empty behind the sign-in dialog", async({ studio }) => {
+  await studio.goto();
+
+  await expect(studio.signIn.root).toBeVisible();
+  await expect(studio.assets.action("New asset")).toBeHidden();
+  await expect(studio.assets.preview).toBeHidden();
+  await expect(studio.home.readme).not.toContainText("README.md");
+});
+
 test("uploads an avatar from Settings, opened from the account menu", async({ studio, account }) => {
   await studio.goto();
 

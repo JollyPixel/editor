@@ -22,33 +22,42 @@ export class EditorPrefetch {
   }
 
   async run(): Promise<void> {
-    await Promise.allSettled(
-      this.#pages.map((page) => this.#prefetchPage(page))
+    const pages = await Promise.allSettled(
+      this.#pages.map((page) => this.#eagerFiles(page))
     );
+    const files = new Set<string>();
+    for (const page of pages) {
+      if (page.status === "fulfilled") {
+        for (const file of page.value) {
+          files.add(file);
+        }
+      }
+    }
+    await Promise.allSettled(Array.from(files, async(file) => {
+      const response = await fetch(file, { priority: "low" });
+      await response.arrayBuffer();
+    }));
   }
 
-  async #prefetchPage(
+  async #eagerFiles(
     page: URL
-  ): Promise<void> {
+  ): Promise<string[]> {
     const response = await fetch(page, { priority: "low" });
     if (!response.ok) {
-      return;
+      return [];
     }
 
     const html = new DOMParser().parseFromString(
       await response.text(),
       "text/html"
     );
-    const files = Array.from(
+
+    return Array.from(
       html.querySelectorAll(kEagerFiles),
       (element) => new URL(
         element.getAttribute("src") ?? element.getAttribute("href")!,
         page
-      )
+      ).href
     );
-    await Promise.allSettled(files.map(async(file) => {
-      const fileResponse = await fetch(file, { priority: "low" });
-      await fileResponse.arrayBuffer();
-    }));
   }
 }

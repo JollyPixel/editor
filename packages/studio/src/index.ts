@@ -76,7 +76,6 @@ function prewarmWebGPU(): void {
 }
 
 async function boot(): Promise<void> {
-  prewarmWebGPU();
   const appearance = new StudioAppearance({
     page: new PageAppearance(document),
     hint: new LocalStorageAdapter()
@@ -137,6 +136,7 @@ async function boot(): Promise<void> {
     })
   });
 
+  whenIdle(prewarmWebGPU);
   settingsConsole(editorConsole.commands, studio, settings);
   docsConsole(editorConsole.commands, studio, docs);
   if (user.online) {
