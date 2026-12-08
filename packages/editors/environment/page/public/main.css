@@ -35,13 +35,13 @@ jolly-pane::part(content) {
 }
 
 jolly-environment-panel {
-  padding: var(--jolly-space-2, 8px);
   overflow: auto;
 }
 
 jolly-dock {
   --jolly-dock-handle-size: 8px;
   --jolly-dock-resize-bg: transparent;
+  --jolly-folder-indent: 0;
 }
 
 .viewport-column {

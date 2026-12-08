@@ -6,11 +6,13 @@ import {
   nothing,
   type TemplateResult
 } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import {
   EnvironmentSwitch,
   type EnvironmentChange,
   type EnvironmentFile,
   type EnvironmentFogKind,
+  type EnvironmentSection,
   type EnvironmentSkyKind
 } from "@jolly-pixel/asset.environment/client";
 import {
@@ -28,7 +30,6 @@ import "@jolly-pixel/ui/elements/select";
 import type { EnvironmentEdits } from "../editing/EnvironmentEdits.ts";
 
 type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
-type Section = keyof EnvironmentChange;
 
 interface FieldEdits<TValue> {
   readOnly: boolean;
@@ -44,7 +45,33 @@ interface NumberRange {
   step: number;
 }
 
+interface SectionForm {
+  key: string;
+  label: string;
+  render(edits: EnvironmentEdits): TemplateResult;
+}
+
 // CONSTANTS
+const kSections: readonly EnvironmentSection[] = [
+  "sky",
+  "sun",
+  "ambient",
+  "reflections",
+  "fog",
+  "toneMapping",
+  "glow",
+  "voxel"
+];
+const kSectionForms = {
+  sky: { key: "sky", label: "Sky", render: renderSky },
+  sun: { key: "sun", label: "Sun", render: renderSun },
+  ambient: { key: "ambient", label: "Ambient", render: renderAmbient },
+  reflections: { key: "reflections", label: "Reflections", render: renderReflections },
+  fog: { key: "fog", label: "Fog", render: renderFog },
+  toneMapping: { key: "tone-mapping", label: "Tone mapping", render: renderToneMapping },
+  glow: { key: "glow", label: "Glow", render: renderGlow },
+  voxel: { key: "voxel", label: "Voxel lighting", render: renderVoxel }
+} satisfies Record<EnvironmentSection, SectionForm>;
 const kSkyKinds: JollyOption<EnvironmentSkyKind>[] = [
   { value: "none", label: "None" },
   { value: "color", label: "Color" },
@@ -86,6 +113,20 @@ export class EnvironmentPanel extends LitElement {
     }
   `;
 
+  static override properties = {
+    sections: {
+      converter: (value: string | null) => (value === null ? kSections : parseSections(value))
+    }
+  };
+
+  declare sections: readonly EnvironmentSection[];
+
+  constructor() {
+    super();
+
+    this.sections = kSections;
+  }
+
   get edits(): EnvironmentEdits | null {
     return this.#edits.current;
   }
@@ -102,135 +143,166 @@ export class EnvironmentPanel extends LitElement {
       return nothing;
     }
 
-    return this.#renderSections(edits);
-  }
+    const shown = new Set(this.sections);
 
-  #renderSections(
-    edits: EnvironmentEdits
-  ): TemplateResult {
-    const { file } = edits;
-    const readOnly = !edits.editable;
-    function section<TSection extends Section>(
-      key: TSection
-    ): FieldEdits<NonNullable<EnvironmentChange[TSection]>> {
-      return sectionEdits(edits, key);
-    }
-    function choice<TValue>(
-      commit: (value: TValue) => void
-    ): ChoiceEdits<TValue> {
-      return {
-        readOnly,
-        commit
-      };
-    }
-
-    return html`
-      ${folder("sky", "Sky", html`
-        ${select("Sky", kSkyKinds, file.sky.kind, choice((kind) => edits.commit({
-          sky: EnvironmentSwitch.sky(file.sky, kind)
-        })))}
-        ${file.sky.kind === "color" ?
-          colorField("Color", file.sky.color, editField(section("sky"), file.sky, "color")) :
-          nothing}
-      `)}
-      ${folder("sun", "Sun", html`
-        <jolly-checkbox
-          label="Sun"
-          .value=${file.sun !== null}
-          ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<boolean>) => edits.commit({
-            sun: EnvironmentSwitch.sun(file.sun, event.detail.value)
-          })}
-        ></jolly-checkbox>
-        ${file.sun === null ? nothing : renderSun(file.sun, section("sun"))}
-      `)}
-      ${folder("ambient", "Ambient", html`
-        ${colorField("Sky", file.ambient.skyColor, editField(section("ambient"), file.ambient, "skyColor"))}
-        ${colorField(
-          "Ground",
-          file.ambient.groundColor,
-          editField(section("ambient"), file.ambient, "groundColor")
-        )}
-        ${numberField(
-          "Intensity",
-          file.ambient.intensity,
-          { min: 0, step: 0.05 },
-          editField(section("ambient"), file.ambient, "intensity")
-        )}
-      `)}
-      ${folder("reflections", "Reflections", html`
-        ${select("Map", kReflectionKinds, file.reflections.kind, choice((kind) => edits.commit({
-          reflections: { ...file.reflections, kind }
-        })))}
-        ${numberField(
-          "Intensity",
-          file.reflections.intensity,
-          { min: 0, step: 0.05 },
-          editField(section("reflections"), file.reflections, "intensity")
-        )}
-      `)}
-      ${folder("fog", "Fog", html`
-        ${select("Fog", kFogKinds, file.fog.kind, choice((kind) => edits.commit({
-          fog: EnvironmentSwitch.fog(file.fog, kind)
-        })))}
-        ${renderFog(file.fog, section("fog"))}
-      `)}
-      ${folder("tone-mapping", "Tone mapping", html`
-        ${select("Curve", kToneMappings, file.toneMapping.kind, choice((kind) => edits.commit({
-          toneMapping: { ...file.toneMapping, kind }
-        })))}
-        ${numberField(
-          "Exposure",
-          file.toneMapping.exposure,
-          { min: 0, step: 0.05 },
-          editField(section("toneMapping"), file.toneMapping, "exposure")
-        )}
-      `)}
-      ${folder("glow", "Glow", html`
-        <jolly-checkbox
-          label="Bloom"
-          .value=${file.glow !== null}
-          ?readonly=${readOnly}
-          @jolly-change=${(event: ChangeEvent<boolean>) => edits.commit({
-            glow: EnvironmentSwitch.glow(file.glow, event.detail.value)
-          })}
-        ></jolly-checkbox>
-        ${file.glow === null ? nothing : html`
-          ${numberField(
-            "Strength",
-            file.glow.strength,
-            { min: 0, step: 0.05 },
-            editField(section("glow"), file.glow, "strength")
-          )}
-          ${numberField(
-            "Radius",
-            file.glow.radius,
-            { min: 0, max: 1, step: 0.05 },
-            editField(section("glow"), file.glow, "radius")
-          )}
-        `}
-      `)}
-      ${folder("voxel", "Voxel lighting", html`
-        ${select(
-          "Block light",
-          kFalloffs,
-          file.voxel.blockLightFalloff,
-          choice((blockLightFalloff) => edits.commit({
-            voxel: { ...file.voxel, blockLightFalloff }
-          }))
-        )}
-        ${numberField(
-          "Shadow fill",
-          file.voxel.shadowFill,
-          { min: 0, step: 0.05 },
-          editField(section("voxel"), file.voxel, "shadowFill")
-        )}
-      `)}
-    `;
+    return html`${repeat(
+      kSections.filter((section) => shown.has(section)),
+      (section) => section,
+      (section) => folder(kSectionForms[section], edits)
+    )}`;
   }
 }
 
-function sectionEdits<TSection extends Section>(
+function parseSections(
+  value: string
+): EnvironmentSection[] {
+  const tokens = new Set(value.split(/\s+/u));
+
+  return kSections.filter((section) => tokens.has(section));
+}
+
+function renderSky(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { sky } = edits.file;
+
+  return html`
+    ${select("Sky", kSkyKinds, sky.kind, choiceEdits(edits, (kind) => edits.commit({
+      sky: EnvironmentSwitch.sky(sky, kind)
+    })))}
+    ${sky.kind === "color" ?
+      colorField("Color", sky.color, editField(sectionEdits(edits, "sky"), sky, "color")) :
+      nothing}
+  `;
+}
+
+function renderSun(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { sun } = edits.file;
+
+  return html`
+    <jolly-checkbox
+      label="Sun"
+      .value=${sun !== null}
+      ?readonly=${!edits.editable}
+      @jolly-change=${(event: ChangeEvent<boolean>) => edits.commit({
+        sun: EnvironmentSwitch.sun(sun, event.detail.value)
+      })}
+    ></jolly-checkbox>
+    ${sun === null ? nothing : sunFields(sun, sectionEdits(edits, "sun"))}
+  `;
+}
+
+function renderAmbient(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { ambient } = edits.file;
+  const ambientEdits = sectionEdits(edits, "ambient");
+
+  return html`
+    ${colorField("Sky", ambient.skyColor, editField(ambientEdits, ambient, "skyColor"))}
+    ${colorField("Ground", ambient.groundColor, editField(ambientEdits, ambient, "groundColor"))}
+    ${numberField(
+      "Intensity",
+      ambient.intensity,
+      { min: 0, step: 0.05 },
+      editField(ambientEdits, ambient, "intensity")
+    )}
+  `;
+}
+
+function renderReflections(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { reflections } = edits.file;
+
+  return html`
+    ${select("Map", kReflectionKinds, reflections.kind, choiceEdits(edits, (kind) => edits.commit({
+      reflections: { ...reflections, kind }
+    })))}
+    ${numberField(
+      "Intensity",
+      reflections.intensity,
+      { min: 0, step: 0.05 },
+      editField(sectionEdits(edits, "reflections"), reflections, "intensity")
+    )}
+  `;
+}
+
+function renderFog(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { fog } = edits.file;
+
+  return html`
+    ${select("Fog", kFogKinds, fog.kind, choiceEdits(edits, (kind) => edits.commit({
+      fog: EnvironmentSwitch.fog(fog, kind)
+    })))}
+    ${fogFields(fog, sectionEdits(edits, "fog"))}
+  `;
+}
+
+function renderToneMapping(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { toneMapping } = edits.file;
+
+  return html`
+    ${select("Curve", kToneMappings, toneMapping.kind, choiceEdits(edits, (kind) => edits.commit({
+      toneMapping: { ...toneMapping, kind }
+    })))}
+    ${numberField(
+      "Exposure",
+      toneMapping.exposure,
+      { min: 0, step: 0.05 },
+      editField(sectionEdits(edits, "toneMapping"), toneMapping, "exposure")
+    )}
+  `;
+}
+
+function renderGlow(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { glow } = edits.file;
+
+  return html`
+    <jolly-checkbox
+      label="Bloom"
+      .value=${glow !== null}
+      ?readonly=${!edits.editable}
+      @jolly-change=${(event: ChangeEvent<boolean>) => edits.commit({
+        glow: EnvironmentSwitch.glow(glow, event.detail.value)
+      })}
+    ></jolly-checkbox>
+    ${glow === null ? nothing : glowFields(glow, sectionEdits(edits, "glow"))}
+  `;
+}
+
+function renderVoxel(
+  edits: EnvironmentEdits
+): TemplateResult {
+  const { voxel } = edits.file;
+
+  return html`
+    ${select(
+      "Block light",
+      kFalloffs,
+      voxel.blockLightFalloff,
+      choiceEdits(edits, (blockLightFalloff) => edits.commit({
+        voxel: { ...voxel, blockLightFalloff }
+      }))
+    )}
+    ${numberField(
+      "Shadow fill",
+      voxel.shadowFill,
+      { min: 0, step: 0.05 },
+      editField(sectionEdits(edits, "voxel"), voxel, "shadowFill")
+    )}
+  `;
+}
+
+function sectionEdits<TSection extends EnvironmentSection>(
   edits: EnvironmentEdits,
   key: TSection
 ): FieldEdits<NonNullable<EnvironmentChange[TSection]>> {
@@ -241,7 +313,17 @@ function sectionEdits<TSection extends Section>(
   };
 }
 
-function renderSun(
+function choiceEdits<TValue>(
+  edits: EnvironmentEdits,
+  commit: (value: TValue) => void
+): ChoiceEdits<TValue> {
+  return {
+    readOnly: !edits.editable,
+    commit
+  };
+}
+
+function sunFields(
   sun: NonNullable<EnvironmentFile["sun"]>,
   edits: FieldEdits<NonNullable<EnvironmentFile["sun"]>>
 ): TemplateResult {
@@ -268,7 +350,7 @@ function renderSun(
   `;
 }
 
-function renderFog(
+function fogFields(
   fog: EnvironmentFile["fog"],
   edits: FieldEdits<EnvironmentFile["fog"]>
 ): TemplateResult | typeof nothing {
@@ -296,19 +378,38 @@ function renderFog(
   `;
 }
 
+function glowFields(
+  glow: NonNullable<EnvironmentFile["glow"]>,
+  edits: FieldEdits<NonNullable<EnvironmentFile["glow"]>>
+): TemplateResult {
+  return html`
+    ${numberField(
+      "Strength",
+      glow.strength,
+      { min: 0, step: 0.05 },
+      editField(edits, glow, "strength")
+    )}
+    ${numberField(
+      "Radius",
+      glow.radius,
+      { min: 0, max: 1, step: 0.05 },
+      editField(edits, glow, "radius")
+    )}
+  `;
+}
+
 function folder(
-  key: string,
-  label: string,
-  content: TemplateResult
+  form: SectionForm,
+  edits: EnvironmentEdits
 ): TemplateResult {
   return html`
     <jolly-folder
-      key=${key}
-      label=${label}
-      storage-key=${`environment:folder:${key}`}
+      key=${form.key}
+      label=${form.label}
+      storage-key=${`environment:folder:${form.key}`}
       flush
     >
-      ${content}
+      ${form.render(edits)}
     </jolly-folder>
   `;
 }

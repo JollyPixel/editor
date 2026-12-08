@@ -81,9 +81,9 @@ export class EnvironmentEditor {
         editorToolbar.sources = context.toolbar;
       }
       const layout = document.querySelector("jolly-dock-layout");
-      const panel = document.querySelector("jolly-environment-panel");
-      if (layout === null || panel === null) {
-        throw new Error("EnvironmentEditor: the page is missing its panel.");
+      const panels = document.querySelectorAll("jolly-environment-panel");
+      if (layout === null || panels.length === 0) {
+        throw new Error("EnvironmentEditor: the page is missing its panels.");
       }
 
       const edits = new EnvironmentEdits(
@@ -93,7 +93,9 @@ export class EnvironmentEditor {
       teardown.defer(() => edits.dispose());
       const history = createEnvironmentHistory(target.document);
       teardown.defer(() => history.dispose());
-      panel.edits = edits;
+      for (const panel of panels) {
+        panel.edits = edits;
+      }
 
       const scene = new EnvironmentPreviewScene({
         edits,
