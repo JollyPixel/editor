@@ -59,6 +59,17 @@ export class ColliderOutline extends ActorComponent
     this.#follow();
   }
 
+  get seeThrough(): boolean {
+    return this.#solid.seeThrough;
+  }
+
+  set seeThrough(
+    value: boolean
+  ) {
+    this.#solid.seeThrough = value;
+    this.#sensor.seeThrough = value;
+  }
+
   draw(
     settings: Readonly<RigidBodySettings>
   ): void {

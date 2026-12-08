@@ -343,7 +343,7 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
     const erased = state.content.erased(
       this.#eraseColor.resolve(this.#canvasBuffer, state.content.rect)
     );
-    this.#commit(state.content, erased, false);
+    this.#commit(state.content, erased);
     this.#state = { ...state, content: erased };
     this.#publishPresence();
 
@@ -413,8 +413,15 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
   }
 
   syncSelectionAfterHistory(
-    footprint: SelectionFootprint
+    footprint: SelectionFootprint | null
   ): void {
+    if (footprint === null) {
+      this.discard();
+
+      return;
+    }
+
+    this.#floatingSelection.clear();
     const content = SelectionContent.capture(
       this.#canvasBuffer,
       footprint.rect,
@@ -505,7 +512,7 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
     this.#state = { kind: "selected", content: live, floating: false };
 
     if (moved || floating) {
-      this.#commit(content, live, !floating);
+      this.#commit(floating ? null : content, live);
       this.emit("selection-committed");
     }
     else {
@@ -550,7 +557,7 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
       this.#showFloatingSelection(content);
     }
     else {
-      this.#commit(state.content, content, true);
+      this.#commit(state.content, content);
     }
     this.#state = { ...state, content };
     this.refreshOverlay();
@@ -565,7 +572,7 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
     }
 
     this.#state = { ...state, floating: false };
-    this.#commit(state.content, state.content, false);
+    this.#commit(null, state.content);
     this.emit("selection-committed");
   }
 
@@ -582,21 +589,22 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
   }
 
   #commit(
-    before: SelectionContent,
-    after: SelectionContent,
-    vacate: boolean
+    before: SelectionContent | null,
+    after: SelectionContent
   ): void {
-    const positions = this.#footprintPositions(before, after);
+    const positions = this.#footprintPositions(
+      before === null ? [after] : [before, after]
+    );
     const beforeColors = this.#canvasBuffer.samplePixels(positions);
-    const eraseColor: RGBA8 | null = vacate ?
-      this.#eraseColor.resolve(this.#canvasBuffer, before.rect) :
-      null;
+    const eraseColor: RGBA8 | null = before === null ?
+      null :
+      this.#eraseColor.resolve(this.#canvasBuffer, before.rect);
     const afterColors = positions.map((position, index) => {
       if (after.hitTest(position)) {
         return after.colorAt(position);
       }
 
-      return eraseColor !== null && before.hitTest(position) ?
+      return eraseColor !== null && before?.hitTest(position) ?
         eraseColor :
         beforeColors[index];
     });
@@ -605,26 +613,19 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
       positions,
       beforeColors,
       afterColors,
-      before: {
-        rect: { ...before.rect },
-        mask: [...before.mask]
-      },
-      after: {
-        rect: { ...after.rect },
-        mask: [...after.mask]
-      }
+      before: before === null ? null : SelectEngine.#footprint(before),
+      after: SelectEngine.#footprint(after)
     });
   }
 
   #footprintPositions(
-    before: SelectionContent,
-    after: SelectionContent
+    contents: Iterable<SelectionContent>
   ): Vec2[] {
     const size = this.#canvasBuffer.size();
     const seen = new Set<string>();
     const positions: Vec2[] = [];
 
-    for (const content of [before, after]) {
+    for (const content of contents) {
       for (const position of content.positions()) {
         const key = positionKey(position);
         if (
@@ -702,6 +703,15 @@ export class SelectEngine extends Emitter<SelectEngineEvent> implements SelectTo
       y: Math.min(a.y, b.y),
       width: Math.abs(b.x - a.x) + 1,
       height: Math.abs(b.y - a.y) + 1
+    };
+  }
+
+  static #footprint(
+    content: SelectionContent
+  ): SelectionFootprint {
+    return {
+      rect: { ...content.rect },
+      mask: [...content.mask]
     };
   }
 }

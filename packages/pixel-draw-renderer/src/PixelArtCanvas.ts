@@ -455,7 +455,7 @@ export class PixelArtCanvas {
   }
 
   #restoreSelection(
-    footprint: SelectionFootprint
+    footprint: SelectionFootprint | null
   ): void {
     if (this.#router.mode === "select") {
       this.#tools.select.syncSelectionAfterHistory(footprint);
