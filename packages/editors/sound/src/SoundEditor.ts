@@ -89,11 +89,16 @@ export class SoundEditor {
       teardown.defer(() => collaboration.dispose());
       track.attach(player, collaboration, liveSettings);
       wave.attach(player, collaboration);
-      fileFolder.attach(new SoundFile({
-        catalog: session.catalog,
-        assetId: session.targetRecord.id,
-        document: target.document
-      }), context.notifications);
+      if (context.shell === null) {
+        fileFolder.attach(new SoundFile({
+          catalog: session.catalog,
+          assetId: session.targetRecord.id,
+          document: target.document
+        }), context.notifications);
+      }
+      else {
+        fileFolder.remove();
+      }
       details.attach(player);
       settings.attach(liveSettings, player, collaboration);
       spatial.attach(player, collaboration, liveSettings);

@@ -6,9 +6,9 @@ Private editor workspace for the `texture` asset kind that `@jolly-pixel/asset-s
 
 - The view fits the image when it loads, enlarging small sprites by a whole factor. The wheel or a pinch zooms around the pointer, a drag pans, and a double-click fits again. The toolbar holds Fit, Actual size, the zoom steps and Sharp pixels, which switches between nearest and smooth sampling.
 - A checkerboard shows through transparent pixels. Animated GIF and WebP files play.
-- The Texture pane holds the file actions and the format, dimensions and file size.
+- The Texture pane holds the format, dimensions and file size.
 - A `.ktx2` texture has no browser decoder, so the view shows nothing and Details lists the size, mip levels and supercompression read from its header.
-- Replace… takes a file of the same format, so the asset path keeps matching its content. Export downloads the stored file.
+- Run on its own, the Texture pane starts with a File folder: Replace… takes a file of the same format, so the asset path keeps matching its content, and Export downloads the stored file. Inside the studio the folder is left out; the asset tree replaces and exports the texture.
 
 ## 🚀 Running the editor
 

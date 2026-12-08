@@ -59,7 +59,12 @@ export class TextureEditor {
 
       const file = new TextureFile(session, target.document);
       const preview = new TexturePreview(file);
-      fileFolder.attach(file, context.notifications);
+      if (context.shell === null) {
+        fileFolder.attach(file, context.notifications);
+      }
+      else {
+        fileFolder.remove();
+      }
       details.attach(preview);
       stage.attach(preview);
 

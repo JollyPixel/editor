@@ -38,7 +38,6 @@ export class TextureFileFolder extends LitElement {
     .actions {
       display: flex;
       gap: var(--jolly-space-2);
-      padding: var(--jolly-space-1) var(--jolly-space-2);
     }
   `;
 
