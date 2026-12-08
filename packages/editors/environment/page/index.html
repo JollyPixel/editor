@@ -19,9 +19,12 @@
         min-size="220"
         max-size="480"
       >
-        <jolly-pane-group active="environment">
-          <jolly-pane key="environment" heading="Environment" icon="environment-sun" locked>
-            <jolly-environment-panel></jolly-environment-panel>
+        <jolly-pane-group active="lighting">
+          <jolly-pane key="lighting" heading="Lighting" icon="environment-sun" locked>
+            <jolly-environment-panel sections="sky sun ambient reflections voxel"></jolly-environment-panel>
+          </jolly-pane>
+          <jolly-pane key="effects" heading="Effects" icon="environment-effects" locked>
+            <jolly-environment-panel sections="fog toneMapping glow"></jolly-environment-panel>
           </jolly-pane>
         </jolly-pane-group>
       </jolly-dock>

@@ -20,3 +20,17 @@ registerIcon("environment-sun", svg`
     stroke-linecap="round"
   />
 `, { tone: "amber" });
+
+registerIcon("environment-effects", svg`
+  <path
+    class="tone-fill"
+    d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"
+  />
+  <path
+    d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+`, { tone: "violet" });

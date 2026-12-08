@@ -276,6 +276,7 @@ export class ScriptCode extends LitElement {
 
   focusEditor(): void {
     this.#textarea?.focus();
+    this.#revealCaret();
   }
 
   revealPosition(
@@ -283,7 +284,6 @@ export class ScriptCode extends LitElement {
   ): void {
     this.#syncTextarea(ScriptCaret.collapsed(this.#lines.clampedOffset(position)));
     this.focusEditor();
-    this.#revealCaret();
   }
 
   assist(
@@ -356,7 +356,6 @@ export class ScriptCode extends LitElement {
               @input=${(event: InputEvent) => this.#onInput(event)}
               @keydown=${(event: KeyboardEvent) => this.#onKeyDown(event)}
               @beforeinput=${(event: InputEvent) => this.#onBeforeInput(event)}
-              @focus=${() => this.#revealCaret()}
               @blur=${() => this.#completions.close()}
               @pointerdown=${() => this.#completions.close()}
               @pointermove=${(event: PointerEvent) => this.#trackHover(event)}

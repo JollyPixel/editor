@@ -90,7 +90,6 @@ export class ModelAnimate extends LitElement {
       display: flex;
       gap: var(--jolly-space-1);
       align-items: center;
-      padding: var(--jolly-space-1) var(--jolly-space-2);
     }
 
     .clip jolly-select {
@@ -107,7 +106,6 @@ export class ModelAnimate extends LitElement {
       display: flex;
       gap: var(--jolly-space-2);
       align-items: center;
-      padding: 0 var(--jolly-space-2) var(--jolly-space-1);
     }
 
     jolly-slider {

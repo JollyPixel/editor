@@ -111,7 +111,7 @@ test("the Details card shows a render of the selected voxel model", async({ stud
   await assets.select(MODEL);
 
   await expect(assets.preview.locator("img")).toBeVisible({ timeout: 20_000 });
-  await expect(assets.preview).toContainText("256 × 256");
+  await expect(assets.preview).toContainText(/\b256 × \d+|\d+ × 256\b/);
 });
 
 test("the menu below the rows adds a folder at the root", async({ studio }) => {

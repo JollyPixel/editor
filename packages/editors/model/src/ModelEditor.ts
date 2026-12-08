@@ -101,7 +101,12 @@ export class ModelEditor {
       teardown.defer(() => collaboration.dispose());
       const file = new ModelFile(session, target.document);
       const preview = new ModelPreview(file, session.catalog);
-      fileFolder.attach(file, context.notifications);
+      if (context.shell === null) {
+        fileFolder.attach(file, context.notifications);
+      }
+      else {
+        fileFolder.remove();
+      }
       animate.attach(player, collaboration);
       details.attach(preview);
       status.attach(preview);

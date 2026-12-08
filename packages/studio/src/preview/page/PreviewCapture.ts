@@ -6,14 +6,26 @@ import {
 } from "@jolly-pixel/three";
 import * as THREE from "three/webgpu";
 
+// Import Internal Dependencies
+import {
+  PreviewFraming,
+  boundsCorners
+} from "./PreviewFraming.ts";
+
 // CONSTANTS
 const kFov = 35;
 const kYaw = Math.PI / 4;
 const kPitch = 0.5;
-const kMargin = 1.1;
+const kViewDirection = new THREE.Vector3().setFromSphericalCoords(
+  1,
+  (Math.PI / 2) - kPitch,
+  kYaw
+);
 const kSamples = 4;
 const kMinSize = 16;
 const kMaxSize = 1024;
+const kMinAspect = 0.5;
+const kMaxAspect = 2;
 const kMaxCompileRounds = 8;
 
 export interface PreviewCaptureOptions {
@@ -37,12 +49,15 @@ export class PreviewCapture {
     object: THREE.Object3D,
     size: number
   ): Promise<Uint8Array<ArrayBuffer>> {
-    this.#frame(object);
-    const edge = Math.min(Math.max(Math.round(size), kMinSize), kMaxSize);
-    const target = new THREE.RenderTarget(edge, edge, {
+    const framing = new PreviewFraming(boundsCorners(object), kViewDirection);
+    const camera = this.#camera;
+    const [width, height] = frameSize(size, framing.aspect(camera.fov));
+    const target = new THREE.RenderTarget(width, height, {
       samples: kSamples
     });
     target.texture.colorSpace = THREE.SRGBColorSpace;
+    camera.aspect = width / height;
+    framing.frame(camera);
     try {
       this.#render(target);
       for (
@@ -65,29 +80,6 @@ export class PreviewCapture {
     }
   }
 
-  #frame(
-    object: THREE.Object3D
-  ): void {
-    const box = new THREE.Box3().setFromObject(object);
-    if (box.isEmpty()) {
-      throw new Error("The asset shows nothing to preview.");
-    }
-
-    const { center, radius } = box.getBoundingSphere(new THREE.Sphere());
-    const distance = Math.max(radius, 0.01) * kMargin /
-      Math.sin(THREE.MathUtils.degToRad(kFov) / 2);
-    const camera = this.#camera;
-    camera.position.set(
-      Math.cos(kPitch) * Math.sin(kYaw),
-      Math.sin(kPitch),
-      Math.cos(kPitch) * Math.cos(kYaw)
-    ).multiplyScalar(distance).add(center);
-    camera.near = Math.max(distance - (radius * 2), distance / 1000);
-    camera.far = distance + (radius * 2);
-    camera.updateProjectionMatrix();
-    camera.lookAt(center);
-  }
-
   #render(
     target: THREE.RenderTarget
   ): void {
@@ -98,6 +90,18 @@ export class PreviewCapture {
       target
     );
   }
+}
+
+function frameSize(
+  size: number,
+  aspect: number
+): [number, number] {
+  const edge = THREE.MathUtils.clamp(Math.round(size), kMinSize, kMaxSize);
+  const shape = THREE.MathUtils.clamp(aspect, kMinAspect, kMaxAspect);
+
+  return shape >= 1 ?
+    [edge, Math.round(edge / shape)] :
+    [Math.round(edge * shape), edge];
 }
 
 async function encodePng(
