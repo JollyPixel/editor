@@ -20,12 +20,14 @@ import {
 
 // CONSTANTS
 const kSource = "let a = 1;\n";
+const kLongSource = "let a = 1;\n".repeat(200);
 
 async function mountCode(
-  room: FakeScriptRoom
+  room: FakeScriptRoom,
+  source = kSource
 ) {
   const script = new ScriptDocument();
-  script.load(kSource);
+  script.load(source);
   const code = document.createElement("jolly-script-code");
   document.body.append(code);
   await code.updateComplete;
@@ -85,5 +87,30 @@ describe("ScriptCode", () => {
     code.revealPosition({ line: 0, column: 4 });
 
     assert.deepEqual([textarea.selectionStart, textarea.selectionEnd], [4, 4]);
+  });
+
+  test("focusing the source after scrolling keeps the scroll position", async() => {
+    const room = new FakeScriptRoom("write");
+    const { code, textarea } = await mountCode(room, kLongSource);
+    const scroller = code.shadowRoot!.querySelector<HTMLElement>(".scroller")!;
+
+    scroller.scrollTop = 1000;
+    textarea.focus();
+    await code.updateComplete;
+
+    assert.equal(scroller.scrollTop, 1000);
+  });
+
+  test("focusEditor scrolls the caret into view", async() => {
+    const room = new FakeScriptRoom("write");
+    const { code, textarea } = await mountCode(room, kLongSource);
+    const scroller = code.shadowRoot!.querySelector<HTMLElement>(".scroller")!;
+    const offset = "let a = 1;\n".length * 150;
+
+    textarea.setSelectionRange(offset, offset);
+    code.focusEditor();
+    await code.updateComplete;
+
+    assert.ok(scroller.scrollTop > 0);
   });
 });
