@@ -20,7 +20,7 @@ export type SelectionEditsEvents = {
 
 export class SelectionEdits extends Emitter<SelectionEditsEvents>
   implements EditSource<SelectionChange> {
-  #restored: SelectionFootprint | null = null;
+  #restored: SelectionFootprint | null | undefined = undefined;
 
   record(
     change: SelectionChange
@@ -36,9 +36,9 @@ export class SelectionEdits extends Emitter<SelectionEditsEvents>
     return this.#emitLocal(command);
   }
 
-  takeRestored(): SelectionFootprint | null {
+  takeRestored(): SelectionFootprint | null | undefined {
     const restored = this.#restored;
-    this.#restored = null;
+    this.#restored = undefined;
 
     return restored;
   }

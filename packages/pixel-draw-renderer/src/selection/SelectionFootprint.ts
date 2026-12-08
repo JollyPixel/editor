@@ -7,6 +7,6 @@ export interface SelectionFootprint {
 }
 
 export interface SelectionChange {
-  before: SelectionFootprint;
-  after: SelectionFootprint;
+  before: SelectionFootprint | null;
+  after: SelectionFootprint | null;
 }

@@ -60,7 +60,7 @@ export interface PixelArtCanvasHistory {
 export interface CanvasHistoryOptions {
   document: PixelDocument;
   history?: PixelArtCanvasHistory;
-  restoreSelection: (footprint: SelectionFootprint) => void;
+  restoreSelection: (footprint: SelectionFootprint | null) => void;
   onChange?: (state: PixelHistoryState) => void;
 }
 
@@ -77,7 +77,7 @@ export class CanvasHistory {
     };
     this.#binding = options.history?.bind(target, (state) => {
       const restored = this.#selection.takeRestored();
-      if (restored !== null) {
+      if (restored !== undefined) {
         options.restoreSelection(restored);
       }
       options.onChange?.(state);

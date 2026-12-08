@@ -127,12 +127,12 @@ interface SelectionEdit {
   positions: Vec2[];
   beforeColors: RGBA8[];
   afterColors: RGBA8[];
-  before: SelectionFootprint;
-  after: SelectionFootprint;
+  before: SelectionFootprint | null;
+  after: SelectionFootprint | null;
 }
 ```
 
-`paint*` methods write the pixels, then record them. `recordStroke` records pixels the brush already wrote to the buffer. `paint` samples the pixels and runs each through `painter`, usually [`brush.painter()`](./tools/Brush.md); `paint` and `recordStroke` then hold one color per pixel and emit a `stroke` command when every color is the same and a `select-edit` command otherwise, as a translucent brush blending with varied pixels produces. `paintSelectionEdit` writes `afterColors` at `positions`; the canvas records the footprints in the same history step. Each edit emits one `change`, carrying the commands that undo it, and one command. `paintPixels` ignores an empty list; pass `beforeColor` when every pixel had that color, which skips sampling them. `paintGlobalFill` paints `positions` and emits one `global-fill` command, every receiver recoloring the pixels of `fromColor` itself; its change carries the equivalent `stroke`.
+`paint*` methods write the pixels, then record them. `recordStroke` records pixels the brush already wrote to the buffer. `paint` samples the pixels and runs each through `painter`, usually [`brush.painter()`](./tools/Brush.md); `paint` and `recordStroke` then hold one color per pixel and emit a `stroke` command when every color is the same and a `select-edit` command otherwise, as a translucent brush blending with varied pixels produces. `paintSelectionEdit` writes `afterColors` at `positions`; the canvas records the footprints in the same history step. A `null` footprint means no selection: a paste has no `before`, so undoing it clears the selection. Each edit emits one `change`, carrying the commands that undo it, and one command. `paintPixels` ignores an empty list; pass `beforeColor` when every pixel had that color, which skips sampling them. `paintGlobalFill` paints `positions` and emits one `global-fill` command, every receiver recoloring the pixels of `fromColor` itself; its change carries the equivalent `stroke`.
 
 `resize` emits `resized`. Its change holds the texture before it, so undo and redo restore the exact pixels and emit `texture-replaced`.
 
