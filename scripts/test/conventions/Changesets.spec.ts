@@ -16,7 +16,8 @@ import { Changesets } from "../../conventions/Changesets.ts";
 const kRoots: string[] = [];
 const kWorkspaces = [
   { manifest: { name: "@jolly-pixel/ui" } },
-  { manifest: { name: "@jolly-pixel/studio", private: true } }
+  { manifest: { name: "@jolly-pixel/studio", private: true } },
+  { manifest: { name: "@jolly-pixel/desktop", private: true } }
 ];
 
 function collectProblems(
@@ -43,6 +44,12 @@ describe("Changesets", () => {
   it("accepts a short summary releasing published packages", () => {
     assert.deepEqual(collectProblems({
       "dialog.md": "---\r\n\"@jolly-pixel/ui\": minor\r\n---\r\n\r\nAdd a `size` to `jolly-dialog`.\r\n"
+    }), []);
+  });
+
+  it("accepts the desktop app, released though private", () => {
+    assert.deepEqual(collectProblems({
+      "updates.md": "---\n\"@jolly-pixel/desktop\": minor\n---\n\nThe app updates itself.\n"
     }), []);
   });
 

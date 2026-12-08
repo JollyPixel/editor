@@ -22,7 +22,7 @@ scripts from `userData/golem/scripts/`.
 
 ## 💃 Getting Started
 
-This workspace-private package is never published.
+This workspace-private package is never published to npm.
 
 ```bash
 $ pnpm --filter @jolly-pixel/desktop run build:studio
@@ -42,6 +42,30 @@ $ pnpm --filter @jolly-pixel/desktop run package --make
 `package` builds the studio and the app, then writes the app to
 `out/JollyPixel-<platform>-<arch>/`. `--make` also writes the installers to
 `out/make/`: a Squirrel setup on Windows, a zip on macOS and Linux.
+
+## 🚀 Releases
+
+This package is versioned by Changesets like the published ones, but it is
+released as installers in [JollyPixel/desktop](https://github.com/JollyPixel/desktop/releases),
+with `v<version>` tags. When a push to `main` changes `package.json` to a
+version that has a CHANGELOG section and that repository has not released
+yet, the Desktop release workflow
+packages the app on Windows, macOS and Linux, attests the installers and
+publishes them with the version's CHANGELOG section. Run it by hand to retry a
+failed release; to redo a published one, delete it first.
+
+The workflow needs a `DESKTOP_RELEASES_TOKEN` secret: a fine-grained token with
+read and write access to the contents of `JollyPixel/desktop`. Without it, the
+workflow releases nothing.
+
+A packaged app checks [update.electronjs.org](https://update.electronjs.org)
+at start and then every hour. It downloads a newer release in the background,
+offers to restart into it, and otherwise installs it at the next start.
+Windows updates through Squirrel. macOS refuses updates to an unsigned app,
+and Linux has no updater: download the new zip instead.
+
+The builds are not signed yet. Windows SmartScreen warns before the first run.
+macOS blocks a downloaded app: run `xattr -dr com.apple.quarantine JollyPixel.app`.
 
 ## ✨ Contributors guide
 

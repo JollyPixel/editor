@@ -98,7 +98,8 @@ function nodeEnvironment(
           target.external(id),
         output: {
           format: target.format,
-          entryFileNames: target.fileName
+          entryFileNames: target.fileName,
+          codeSplitting: false
         }
       }
     }

@@ -20,6 +20,7 @@ export default {
   },
   makers: [
     new MakerSquirrel({
+      name: "JollyPixel",
       setupIcon: `${kIcon}.ico`
     }),
     new MakerZIP({}, ["darwin", "linux"])

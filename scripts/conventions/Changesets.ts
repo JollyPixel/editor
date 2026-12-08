@@ -7,6 +7,7 @@ const kChangesetDirectory = ".changeset";
 const kMaxSummaryLength = 300;
 const kFrontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 const kRelease = /^\s*["']?([^"':]+)["']?\s*:\s*(major|minor|patch)\s*$/;
+const kReleasedPrivatePackages = new Set(["@jolly-pixel/desktop"]);
 
 export interface ChangesetWorkspace {
   manifest: {
@@ -17,7 +18,7 @@ export interface ChangesetWorkspace {
 
 export class Changesets {
   readonly #root: string;
-  readonly #published = new Set<string>();
+  readonly #released = new Set<string>();
   readonly #private = new Set<string>();
 
   constructor(
@@ -27,7 +28,9 @@ export class Changesets {
     this.#root = root;
     for (const { manifest } of workspaces) {
       if (manifest.name !== undefined) {
-        (manifest.private ? this.#private : this.#published).add(manifest.name);
+        const released = !manifest.private ||
+          kReleasedPrivatePackages.has(manifest.name);
+        (released ? this.#released : this.#private).add(manifest.name);
       }
     }
   }
@@ -69,7 +72,7 @@ export class Changesets {
       else if (this.#private.has(name)) {
         yield `${file}: ${name} is private and never released: remove it from the changeset`;
       }
-      else if (!this.#published.has(name)) {
+      else if (!this.#released.has(name)) {
         yield `${file}: ${name} is not a workspace package`;
       }
     }
