@@ -5,7 +5,8 @@
 - `vite build` writes five targets to `dist/`: `main/main.js` (ESM),
   `preload/app/app.cjs`, `preload/studio/studio.cjs`, `server/main.mjs` and
   `renderer/`. Sandboxed preloads cannot be ES modules nor `require` a
-  local file, so each preload is one bundle in its own folder.
+  local file, so each preload is one bundle in its own folder. Node targets
+  never split: `BUILD_FOLDER` is resolved from `import.meta.dirname`.
 - The server entry inlines `@jolly-pixel/studio` (it exports raw `.ts`, which
   Node does not strip under `node_modules`) and imports every other package.
   The build fails on a package missing from `dependencies`: add it there, so
@@ -18,6 +19,12 @@
 
 ## Gotchas
 
+- `main.ts` only lets `electron-squirrel-startup` handle the Windows
+  installer's `--squirrel-*` runs, which must quit before any window or
+  server, then imports `desktop.ts`. Start-up code goes in `desktop.ts`.
+- The Squirrel maker's `name` is the Windows install folder and the update
+  feed's package id: renaming it strands installed apps on their version.
+  Without it, Forge derives an invalid id from the npm scope.
 - Electron reads no SVG icon. `build` first renders `assets/*.svg` to the
   gitignored `icon.png`, `.ico` and `.icns`; a bare `vite build` does not.
 - `ready` fires only after the ESM main entry finishes evaluating. A top-level

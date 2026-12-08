@@ -68,9 +68,12 @@
     "@jolly-pixel/asset-server": "workspace:*",
     "@jolly-pixel/e2e": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
+    "@types/electron-squirrel-startup": "1.0.2",
     "cookie": "2.0.2",
     "electron": "45.3.1",
+    "electron-squirrel-startup": "1.0.1",
     "lit": "3.3.3",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "update-electron-app": "3.3.0"
   }
 }

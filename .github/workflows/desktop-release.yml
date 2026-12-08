@@ -1,0 +1,147 @@
+name: Desktop release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - packages/desktop/package.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  RELEASES_REPOSITORY: JollyPixel/desktop
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      releasable: ${{ steps.release.outputs.releasable }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packages/desktop/package.json
+            packages/desktop/CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Decide whether the current version is releasable
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOKEN_SET: ${{ secrets.DESKTOP_RELEASES_TOKEN != '' }}
+        run: |
+          version="$(jq -r .version packages/desktop/package.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          releasable=false
+          if [ "$TOKEN_SET" != "true" ]; then
+            echo "::notice::DESKTOP_RELEASES_TOKEN is not set: no desktop release."
+          elif ! grep -qsxF "## $version" packages/desktop/CHANGELOG.md; then
+            echo "::notice::The CHANGELOG has no $version section: no desktop release."
+          elif gh release view "v$version" --repo "$RELEASES_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::v$version is already released."
+          else
+            releasable=true
+          fi
+          echo "releasable=$releasable" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    if: needs.version.outputs.releasable == 'true'
+    strategy:
+      matrix:
+        os:
+          - windows-latest
+          - macos-latest
+          - ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Harden Runner
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit # TODO: change to 'egress-policy: block' after couple of runs
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Package the app and its installers
+        run: pnpm --filter @jolly-pixel/desktop run package --make
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          path: packages/desktop/out/make/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs:
+      - version
+      - build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit # TODO: change to 'egress-policy: block' after couple of runs
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packages/desktop
+          sparse-checkout-cone-mode: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: installers
+          merge-multiple: true
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: installers/**/*
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.DESKTOP_RELEASES_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          awk -v heading="## $VERSION" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found
+          ' packages/desktop/CHANGELOG.md > notes.md
+          printf '\nBuilt from %s@%s.\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
+
+          mapfile -d '' installers < <(find installers -type f -print0)
+          gh release create "v$VERSION" "${installers[@]}" \
+            --repo "$RELEASES_REPOSITORY" \
+            --title "JollyPixel $VERSION" \
+            --notes-file notes.md

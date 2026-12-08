@@ -37,10 +37,11 @@ they cannot check.
 
 - Update the Markdown API documentation under the package's `docs/`.
 - Write one changeset per piece of work, listing every published package it
-  changes. Write it for someone upgrading: what they can now do, what behaves
-  differently, or what they must change, in one or two sentences. Leave out
-  internal classes, files, algorithms, refactors, performance numbers and
-  tests. For a breaking change, add one sentence saying what to change.
+  changes, and `@jolly-pixel/desktop` when it changes the desktop app. Write
+  it for someone upgrading: what they can now do, what behaves differently,
+  or what they must change, in one or two sentences. Leave out internal
+  classes, files, algorithms, refactors, performance numbers and tests. For a
+  breaking change, add one sentence saying what to change.
   Right size: "Add a `"uv"` mode to `PixelArtCanvas` for placing, moving and
   deleting UV regions, with undo/redo."
 
