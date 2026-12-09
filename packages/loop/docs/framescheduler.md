@@ -155,7 +155,8 @@ motion stutters even though the frame rate is steady.
 - A locked 59.94 Hz display runs game time 0.1% slower than the clock.
 
 [`FrameRateGovernor`](./framerategovernor.md) halves the render rate when
-frames keep missing their refresh.
+frames keep missing their refresh. [`FrameCadence`](./framecadence.md) tells
+a throttled frame rate from an overloaded one.
 
 ## Gotchas
 

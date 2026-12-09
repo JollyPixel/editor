@@ -150,6 +150,26 @@ describe("Loop.FrameRateGovernor", () => {
     assert.strictEqual(scheduler.maxFps, 30);
   });
 
+  test("never halves below minFps when frames are throttled to 30 Hz", () => {
+    const { scheduler, changes, play } = harness();
+
+    play(frames(3000));
+    play(frames(20_000, 3).map((delta) => 2 * delta));
+
+    assert.deepStrictEqual(changes, []);
+    assert.strictEqual(scheduler.maxFps, Infinity);
+  });
+
+  test("halves a 30 Hz frame rate when minFps allows it", () => {
+    const { changes, play } = harness({ minFps: 15 });
+
+    play(frames(3000));
+    play(frames(6000, 3).map((delta) => 2 * delta));
+
+    assert.ok(changes.length > 0);
+    assert.ok(Math.abs(changes[0].maxFps - 15) < 0.1);
+  });
+
   test("reset() restores the cap it replaced", () => {
     const { scheduler, governor, play } = harness({}, { maxFps: 144 });
     play(frames(2300, 3));
@@ -167,6 +187,7 @@ describe("Loop.FrameRateGovernor", () => {
     assert.throws(() => new FrameRateGovernor(scheduler, { missRatio: 1.5 }), RangeError);
     assert.throws(() => new FrameRateGovernor(scheduler, { window: 0 }), RangeError);
     assert.throws(() => new FrameRateGovernor(scheduler, { retryDelay: Infinity }), RangeError);
+    assert.throws(() => new FrameRateGovernor(scheduler, { minFps: 0 }), RangeError);
     assert.throws(
       () => new FrameRateGovernor(scheduler, {
         retryDelay: 5000,

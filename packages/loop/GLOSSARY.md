@@ -177,6 +177,15 @@ advances by the same number of steps.
 
 *In code:* [`FrameRateGovernor`](./docs/framerategovernor.md).
 
+### Throttle
+
+Frames arriving slower than the display while the game has time to spare.
+Something outside the game caps them: a browser energy saver, a power mode, a
+display that lowers its refresh rate on battery. The refresh period then
+measures the capped rate, not the display.
+
+*In code:* [`FrameCadence`](./docs/framecadence.md) reports `"throttled"`.
+
 ## Overload
 
 ### Hitch

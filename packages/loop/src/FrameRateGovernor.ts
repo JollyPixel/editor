@@ -4,6 +4,7 @@ import { Emitter } from "@openally/emitt";
 // Import Internal Dependencies
 import type { FrameSchedule } from "./FrameSchedule.ts";
 import type { FrameScheduler } from "./FrameScheduler.ts";
+import { RenderWindow } from "./RenderWindow.ts";
 
 export interface FrameRateGovernorOptions {
   /**
@@ -24,6 +25,10 @@ export interface FrameRateGovernorOptions {
    * Upper bound of the doubled `retryDelay`, in ms. Defaults to 120000.
    */
   maxRetryDelay?: number;
+  /**
+   * Lowest render rate halving may reach, in frames per second. Defaults to 30.
+   */
+  minFps?: number;
 }
 
 export type FrameRateGovernorEvents = {
@@ -31,23 +36,20 @@ export type FrameRateGovernorEvents = {
 };
 
 // CONSTANTS
-const kMissFactor = 1.5;
 const kHalfRateMargin = 0.99;
 
 export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
   #scheduler: FrameScheduler;
   #missRatio: number;
-  #window: number;
+  #window: RenderWindow;
   #initialRetryDelay: number;
   #maxRetryDelay: number;
+  #minFps: number;
 
   #retryDelay: number;
   #halved = false;
   #probation = false;
   #restoredFps = Infinity;
-  #windowTime = 0;
-  #rendered = 0;
-  #missed = 0;
   #halvedTime = 0;
 
   constructor(
@@ -59,7 +61,8 @@ export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
       missRatio = 0.25,
       window = 2000,
       retryDelay = 5000,
-      maxRetryDelay = 120_000
+      maxRetryDelay = 120_000,
+      minFps = 30
     } = options;
 
     if (!(missRatio > 0 && missRatio <= 1)) {
@@ -68,7 +71,8 @@ export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
     for (const [name, value] of [
       ["window", window],
       ["retryDelay", retryDelay],
-      ["maxRetryDelay", maxRetryDelay]
+      ["maxRetryDelay", maxRetryDelay],
+      ["minFps", minFps]
     ] as const) {
       if (!(value > 0 && Number.isFinite(value))) {
         throw new RangeError(`${name} must be a finite number > 0, got ${value}`);
@@ -82,9 +86,10 @@ export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
 
     this.#scheduler = scheduler;
     this.#missRatio = missRatio;
-    this.#window = window;
+    this.#window = new RenderWindow(scheduler, window);
     this.#initialRetryDelay = retryDelay;
     this.#maxRetryDelay = maxRetryDelay;
+    this.#minFps = minFps;
     this.#retryDelay = retryDelay;
   }
 
@@ -109,28 +114,18 @@ export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
       return;
     }
 
-    this.#windowTime += schedule.unscaledDelta;
-    if (schedule.render) {
-      this.#rendered++;
-      const interval = Math.max(period, 1000 / this.#scheduler.maxFps);
-      if (schedule.unscaledRenderDelta > interval * kMissFactor) {
-        this.#missed++;
-      }
-    }
-    if (this.#windowTime < this.#window) {
+    if (!this.#window.add(schedule, period)) {
       return;
     }
 
-    const overloaded = this.#missed > 0 &&
-      this.#missed >= this.#rendered * this.#missRatio;
-    if (overloaded) {
+    if (this.#window.misses(this.#missRatio)) {
       this.#halve(period);
     }
     else if (this.#probation) {
       this.#probation = false;
       this.#retryDelay = this.#initialRetryDelay;
     }
-    this.#clearWindow();
+    this.#window.clear();
   }
 
   reset(): void {
@@ -140,14 +135,17 @@ export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
     }
     this.#probation = false;
     this.#retryDelay = this.#initialRetryDelay;
-    this.#clearWindow();
+    this.#window.clear();
   }
 
   #halve(
     period: number
   ): void {
     const halfRate = 1000 / (2 * period);
-    if (this.#scheduler.maxFps * kHalfRateMargin <= halfRate) {
+    if (
+      this.#scheduler.maxFps * kHalfRateMargin <= halfRate ||
+      halfRate < this.#minFps * kHalfRateMargin
+    ) {
       return;
     }
 
@@ -169,16 +167,10 @@ export class FrameRateGovernor extends Emitter<FrameRateGovernorEvents> {
     this.#scheduler.maxFps = this.#restoredFps;
     this.#halved = false;
     this.#probation = true;
-    this.#clearWindow();
+    this.#window.clear();
     this.emit("change", {
       halved: false,
       maxFps: this.#restoredFps
     });
-  }
-
-  #clearWindow(): void {
-    this.#windowTime = 0;
-    this.#rendered = 0;
-    this.#missed = 0;
   }
 }

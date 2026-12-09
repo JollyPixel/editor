@@ -107,10 +107,12 @@ Optional helpers. Use them only when you need them.
 - [Interpolated](./docs/interpolated.md): smooth rendering between two fixed steps.
 - [FrameBudget](./docs/framebudget.md): a time limit for optional work inside a frame.
 - [FrameRateGovernor](./docs/framerategovernor.md): render at half rate while frames keep missing their refresh.
+- [FrameCadence](./docs/framecadence.md): tell a throttled frame rate from an overloaded one.
 - [suspendWhenHidden](./docs/suspendwhenhidden.md): stop a loop while its canvas is off screen.
 - [Clock](./docs/clock.md): `PerformanceClock` and `ManualClock`, for `FrameBudget` and tests.
 
-See [GLOSSARY.md](./GLOSSARY.md) for the timing terms used by the package.
+See [GLOSSARY.md](./GLOSSARY.md) for the timing terms used by the package and
+[ROADMAP.md](./ROADMAP.md) for what is left to do.
 
 ## 🐌 Lag policy
 
