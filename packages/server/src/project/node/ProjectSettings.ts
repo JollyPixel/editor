@@ -1,5 +1,4 @@
 // Import Node.js Dependencies
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 // Import Third-party Dependencies
@@ -23,7 +22,7 @@ import {
 } from "../../audit/node/AuditEntry.ts";
 import type { AuditLog } from "../../audit/node/AuditLog.ts";
 import type { AuditRecorder } from "../../audit/node/AuditRecorder.ts";
-import { kindOptionSections } from "./kindOptionSections.ts";
+import { kindPackageSections } from "./kindOptionSections.ts";
 import { ProjectAccess } from "./ProjectAccess.ts";
 import type {
   ProjectValueSection,
@@ -58,9 +57,6 @@ import {
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
 import { RoleInUseError } from "./errors/RoleInUseError.ts";
 import { StaleSettingsError } from "./errors/StaleSettingsError.ts";
-
-// CONSTANTS
-const kRevisionLength = 16;
 
 interface SettingsPlan {
   change: SettingsChange;
@@ -143,10 +139,7 @@ export class ProjectSettings {
   }
 
   get revision(): string {
-    return createHash("sha256")
-      .update(JSON.stringify(this.#project.file.data))
-      .digest("hex")
-      .slice(0, kRevisionLength);
+    return this.#project.file.revision;
   }
 
   rights(
@@ -479,10 +472,8 @@ export class ProjectSettings {
     return {
       name: kindPackage.name,
       options: structuredClone(kindPackage.options),
-      sections: kindOptionSections(
-        kindPackage.optionsSchema,
-        kindPackage.descriptors
-      )
+      sections: kindPackageSections(kindPackage)
+        .map((section) => structuredClone(section))
     };
   }
 }

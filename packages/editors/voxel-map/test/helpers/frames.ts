@@ -27,11 +27,13 @@ export class FakeFrames {
     return this.#pending.size;
   }
 
-  run(): void {
+  run(
+    time = 0
+  ): void {
     const callbacks = [...this.#pending.values()];
     this.#pending.clear();
     for (const callback of callbacks) {
-      callback(0);
+      callback(time);
     }
   }
 }

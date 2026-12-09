@@ -11,7 +11,6 @@ import {
 
 // Import Internal Dependencies
 import { BlockRenderSources } from "../../src/features/blocks/rendering/BlockRenderSources.ts";
-import { TileOpacityProbe } from "../../src/features/blocks/rendering/tileOpacity.ts";
 
 export function createSources(
   atlases: BlocksetAtlases
@@ -19,7 +18,7 @@ export function createSources(
   return new BlockRenderSources({
     shapes: BlockShapeRegistry.createDefault(),
     atlases,
-    tileOpacity: new TileOpacityProbe(atlases, () => {
+    readPixels: () => {
       const data = new Uint8ClampedArray(4 * 2 * 4);
       for (let index = 0; index < data.length; index += 4) {
         data[index + 3] = (index / 4) % 4 < 2 ? 255 : 0;
@@ -30,7 +29,7 @@ export function createSources(
         height: 2,
         data
       };
-    })
+    }
   });
 }
 

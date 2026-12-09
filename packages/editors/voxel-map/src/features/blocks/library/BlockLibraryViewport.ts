@@ -22,7 +22,7 @@ import "@jolly-pixel/ui/elements/icon";
 // Import Internal Dependencies
 import { blockLibraryViewportStyles } from "./BlockLibraryViewport.styles.ts";
 import { BlockLibraryRenderer } from "./BlockLibraryRenderer.ts";
-import type { BlockRenderSources } from "../rendering/BlockRenderSources.ts";
+import type { BlockLibraryPreviews } from "./BlockLibraryPreviews.ts";
 import type { PreviewStage } from "../../preview/PreviewStage.ts";
 import type {
   BlockGrid,
@@ -67,7 +67,7 @@ export class BlockLibraryViewport extends LitElement {
   declare stage: PreviewStage;
 
   @property({ attribute: false })
-  declare sources: BlockRenderSources;
+  declare previews: BlockLibraryPreviews;
 
   @property({ attribute: false })
   declare blocks: ResolvedBlockDefinition[];
@@ -200,7 +200,7 @@ export class BlockLibraryViewport extends LitElement {
     }
     if (
       changed.has("stage") ||
-      changed.has("sources") ||
+      changed.has("previews") ||
       this.#renderer === null
     ) {
       this.#build();
@@ -545,7 +545,7 @@ export class BlockLibraryViewport extends LitElement {
     this.#renderer = new BlockLibraryRenderer(
       this._scroller,
       this.stage,
-      this.sources
+      this.previews
     );
     this.#renderer.selectedId = this.selectedId;
     this.#renderer.showBlocks(this._laidOut);

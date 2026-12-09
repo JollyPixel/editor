@@ -1,12 +1,15 @@
 // Import Third-party Dependencies
 import type {
   FastifyInstance,
-  FastifyReply
+  FastifyReply,
+  FastifyRequest
 } from "fastify";
+import { contentEtag } from "@openally/servo";
 
 // Import Internal Dependencies
 import { signedInAccount } from "../../http/node/authentication.ts";
 import type { RequestScoped } from "../../http/node/RequestScoped.ts";
+import { sendUnlessFresh } from "../../http/node/sendUnlessFresh.ts";
 import { domainFailures } from "../../http/node/apiFailure.ts";
 import { downloadRoute } from "../../http/node/downloadRoute.ts";
 import {
@@ -78,6 +81,7 @@ export async function gameRoutes(
       params: artifactParamsSchema
     },
     handler: async(request, reply) => sendArtifact(
+      request,
       reply,
       await options.game(request)
         .playable(signedInAccount(request))
@@ -95,6 +99,7 @@ export async function gameRoutes(
       querystring: moduleQuerySchema
     },
     handler: async(request, reply) => sendArtifact(
+      request,
       reply,
       await options.game(request)
         .playable(signedInAccount(request))
@@ -115,16 +120,23 @@ export async function gameRoutes(
 }
 
 function sendArtifact(
+  request: FastifyRequest,
   reply: FastifyReply,
   built: GameArtifact
 ): FastifyReply {
-  return reply
+  reply
     .type(built.type)
     .header("cache-control", built.cacheControl)
-    .header("x-content-type-options", "nosniff")
-    .send(Buffer.from(
+    .header("x-content-type-options", "nosniff");
+
+  return sendUnlessFresh(
+    request,
+    reply,
+    contentEtag(built.bytes),
+    Buffer.from(
       built.bytes.buffer,
       built.bytes.byteOffset,
       built.bytes.byteLength
-    ));
+    )
+  );
 }

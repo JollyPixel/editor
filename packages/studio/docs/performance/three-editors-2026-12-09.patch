@@ -1,0 +1,23 @@
+diff --git a/packages/runtime/src/session/watchPageActivity.ts b/packages/runtime/src/session/watchPageActivity.ts
+index b849b4d75..ddee7770e 100644
+--- a/packages/runtime/src/session/watchPageActivity.ts
++++ b/packages/runtime/src/session/watchPageActivity.ts
+@@ -30,10 +30,17 @@ export function watchPageActivity(
+     signal
+   };
+ 
++  const canvasPointerOnly = globalThis.localStorage?.getItem("bench:canvas-pointermove") === "1";
+   for (const type of kDocumentEvents) {
+     document.addEventListener(
+       type,
+-      onActivity,
++      type === "pointermove" && canvasPointerOnly ?
++        (event: Event) => {
++          if (event.target === canvas) {
++            onActivity();
++          }
++        } :
++        onActivity,
+       options
+     );
+   }

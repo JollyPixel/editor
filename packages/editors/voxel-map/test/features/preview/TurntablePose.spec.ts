@@ -109,6 +109,34 @@ describe("TurntablePose", () => {
     assert.equal(pose.pitch, PREVIEW_REST_ANGLE.pitch + 0.2);
   });
 
+  it("keeps moving while it spins or settles, then rests", () => {
+    const pose = new TurntablePose();
+    assert.equal(pose.moving, true);
+
+    pose.pause();
+    assert.equal(pose.moving, false);
+
+    pose.stepYaw(1);
+    assert.equal(pose.moving, true);
+    settle(pose);
+    assert.equal(pose.moving, false);
+  });
+
+  it("reports every change made from outside, but not its own motion", () => {
+    let changes = 0;
+    const pose = new TurntablePose(() => changes++);
+
+    pose.advance(kFrameMs);
+    assert.equal(changes, 0);
+
+    pose.toggle();
+    pose.toggle();
+    pose.stepYaw(1);
+    pose.stepPitch(-1);
+    pose.reset();
+    assert.equal(changes, 5);
+  });
+
   it("resets to the spinning corner view", () => {
     const pose = new TurntablePose();
     pose.turn(1, 1);

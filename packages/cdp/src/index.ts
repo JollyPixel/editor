@@ -15,4 +15,6 @@ export * from "./page/storage.ts";
 export * from "./session/emulation.ts";
 export * from "./session/launchArgs.ts";
 export * from "./session/MetricsDelta.ts";
+export * from "./session/GpuEngineSamples.ts";
 export * from "./session/PageRecorder.ts";
+export * from "./session/ProcessUsage.ts";

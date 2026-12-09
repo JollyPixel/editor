@@ -29,7 +29,7 @@ export class StudioSession {
     const studio = await bench.newStudioPage(options);
     const recorder = await PageRecorder.attach(studio.page, {
       cpuThrottle: options.cpuThrottle,
-      tracer: bench.tracer
+      browser: bench.handle
     });
     const session = new StudioSession(studio, recorder);
     await studio.open();

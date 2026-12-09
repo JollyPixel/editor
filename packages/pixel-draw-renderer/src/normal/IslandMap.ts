@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { coveredPixels } from "../uv/geometry/geometry.ts";
+import { visitCoveredPixels } from "../uv/geometry/geometry.ts";
 import type { UVRegion } from "../uv/region/UVRegion.ts";
 import type {
   SelectionRect,
@@ -64,7 +64,7 @@ export class IslandMap {
       const faceIndex = covered.length;
       let covers = false;
 
-      for (const index of coveredPixels(face.geometry, size)) {
+      visitCoveredPixels(face.geometry, size, (index) => {
         if (!covers) {
           covers = true;
           parents.push(faceIndex);
@@ -74,7 +74,8 @@ export class IslandMap {
         const owner = owners[index];
         if (owner === -1) {
           owners[index] = faceIndex;
-          continue;
+
+          return true;
         }
 
         const a = find(owner);
@@ -82,7 +83,9 @@ export class IslandMap {
         if (a !== b) {
           parents[Math.max(a, b)] = Math.min(a, b);
         }
-      }
+
+        return true;
+      });
     }
 
     const drafts: IslandDraft[] = [];

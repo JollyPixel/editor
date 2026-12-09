@@ -13,7 +13,7 @@ import { SpinToggle } from "./SpinToggle.ts";
 
 export interface TurntableSubject {
   readonly mesh: THREE.Mesh | null;
-  refresh(time: number): void;
+  refresh(): boolean;
   dispose(): void;
 }
 
@@ -25,18 +25,15 @@ interface TurntableFrame extends PreviewAngle {
 export class SquareTurntable<
   TSubject extends TurntableSubject
 > extends Turntable {
-  readonly subject: TSubject;
-
+  readonly #subject: TSubject;
   readonly #target: THREE.RenderTarget;
-  readonly #pose = new TurntablePose();
+  readonly #pose = new TurntablePose(() => this.wake());
   readonly #orbit: TurntableOrbit;
   readonly #spinToggle: SpinToggle;
-  readonly #stopWatchingCompiles: () => void;
   #size = 0;
   #sizeDirty = true;
   #capturing = false;
   #drawn: TurntableFrame | null = null;
-  #time: number | null = null;
 
   constructor(
     container: HTMLElement,
@@ -44,50 +41,56 @@ export class SquareTurntable<
     subject: TSubject
   ) {
     super(container, stage);
-    this.subject = subject;
+    this.#subject = subject;
     this.#target = stage.createTarget();
     this.#orbit = new TurntableOrbit(this.canvas, this.#pose);
     this.#spinToggle = new SpinToggle(container, this.#pose);
-    this.#stopWatchingCompiles = stage.watchCompiles(() => {
-      this.#drawn = null;
-    });
+  }
+
+  update(
+    change: (subject: TSubject) => void
+  ): void {
+    change(this.#subject);
+    this.wake();
   }
 
   override dispose(): void {
-    this.#stopWatchingCompiles();
     this.#orbit.dispose();
     this.#spinToggle.dispose();
-    this.subject.dispose();
+    this.#subject.dispose();
     this.#target.dispose();
     super.dispose();
   }
 
+  protected override poll(): boolean {
+    return this.#subject.refresh();
+  }
+
   protected override refresh(
-    time: number
+    elapsedMs: number
   ): void {
-    this.subject.refresh(time);
-    this.#pose.advance(this.#time === null ? 0 : time - this.#time);
-    this.#time = time;
+    this.#pose.advance(elapsedMs);
   }
 
   protected override resized(): void {
     this.#sizeDirty = true;
   }
 
-  protected override draw(): void {
+  protected override draw(): boolean {
     if (this.#sizeDirty) {
       this.#fit();
     }
     this.#spinToggle.sync();
 
-    const { mesh } = this.subject;
-    if (
-      this.#size === 0 ||
-      mesh === null ||
-      this.#capturing ||
-      this.#isDrawn(mesh)
-    ) {
-      return;
+    const mesh = this.#subject.mesh;
+    if (this.#size === 0 || mesh === null) {
+      return false;
+    }
+    if (this.#capturing || !this.stage.prepare([mesh])) {
+      return true;
+    }
+    if (this.#isDrawn(mesh)) {
+      return this.#pose.moving;
     }
 
     const frame: TurntableFrame = {
@@ -107,6 +110,8 @@ export class SquareTurntable<
       .finally(() => {
         this.#capturing = false;
       });
+
+    return true;
   }
 
   #isDrawn(

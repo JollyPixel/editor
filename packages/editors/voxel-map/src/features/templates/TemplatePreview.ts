@@ -85,7 +85,7 @@ export class TemplatePreview extends EditingElement {
       state.templatePreview.subscribe("change", sync),
       editorMap.subscribe(
         "blockRegistryChanged",
-        () => this.#renderer?.subject.invalidate()
+        () => this.#renderer?.update((subject) => subject.invalidate())
       ),
       () => this.#disposeRenderer()
     ];
@@ -142,7 +142,9 @@ export class TemplatePreview extends EditingElement {
     }
 
     this.#renderer ??= this.#createRenderer(this._well);
-    this.#renderer.subject.template = view.template;
+    this.#renderer.update((subject) => {
+      subject.template = view.template;
+    });
   }
 
   #createRenderer(

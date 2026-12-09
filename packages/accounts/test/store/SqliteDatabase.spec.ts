@@ -79,6 +79,40 @@ describe("SqliteDatabase", () => {
     );
   });
 
+  test("binds fresh parameters each time a query repeats", async() => {
+    using db = await openWithSchema();
+    db.run("INSERT INTO parents (id) VALUES (?)", 1);
+    db.run("INSERT INTO parents (id) VALUES (?)", 2);
+
+    const ids = [2, 1, 3].map(
+      (id) => db.get<IdRow>("SELECT id FROM parents WHERE id = ?", id)?.id
+    );
+
+    assert.deepEqual(ids, [2, 1, undefined]);
+  });
+
+  test("answers the changes and the inserted row id of a run", async() => {
+    using db = await openWithSchema();
+
+    const { changes, lastInsertRowid } = db.run(
+      "INSERT INTO parents (id) VALUES (?)",
+      7
+    );
+
+    assert.equal(changes, 1);
+    assert.equal(lastInsertRowid, 7);
+  });
+
+  test("answers a repeated query after the schema changes", async() => {
+    using db = await openWithSchema();
+    db.run("INSERT INTO parents (id) VALUES (?)", 1);
+    assert.deepEqual(db.all("SELECT * FROM parents"), [{ id: 1 }]);
+
+    db.exec("ALTER TABLE parents ADD COLUMN name TEXT DEFAULT 'root'");
+
+    assert.deepEqual(db.all("SELECT * FROM parents"), [{ id: 1, name: "root" }]);
+  });
+
   test("closes once even when disposed after close", async() => {
     using db = await SqliteDatabase.open();
 

@@ -43,6 +43,9 @@ export class PreviewStage {
   readonly #environmentMap: () => THREE.Texture | null;
   readonly #scene = new THREE.Scene();
   readonly #camera = new THREE.PerspectiveCamera(kCameraFov, 1, 0.1, 20);
+  #compileTarget: THREE.RenderTarget | null = null;
+  #compiled = new WeakMap<THREE.Mesh, string>();
+  #compiling = false;
 
   constructor(
     options: PreviewStageOptions
@@ -76,12 +79,23 @@ export class PreviewStage {
     return target;
   }
 
-  watchCompiles(
-    listener: () => void
-  ): () => void {
-    this.#renderer.on("compiled", listener);
+  prepare(
+    meshes: Iterable<THREE.Mesh>
+  ): boolean {
+    const pending: THREE.Mesh[] = [];
+    for (const mesh of meshes) {
+      if (this.#compiled.get(mesh) !== materialStamp(mesh)) {
+        pending.push(mesh);
+      }
+    }
+    if (pending.length === 0) {
+      return true;
+    }
+    if (!this.#compiling) {
+      void this.#compile(pending);
+    }
 
-    return () => this.#renderer.off("compiled", listener);
+    return false;
   }
 
   async capture(
@@ -89,11 +103,7 @@ export class PreviewStage {
     mesh: THREE.Mesh,
     angle: PreviewAngle
   ): Promise<ImageData> {
-    if (this.#scene.environment === null && needsEnvironment(mesh)) {
-      this.#scene.environment = this.#environmentMap();
-      this.#scene.environmentIntensity = kEnvironmentIntensity;
-    }
-
+    this.#adoptEnvironment([mesh]);
     mesh.rotation.set(angle.pitch, angle.yaw, 0);
     this.#scene.add(mesh);
     const renderer = this.#renderer.source;
@@ -108,16 +118,86 @@ export class PreviewStage {
 
     return pixels.toImageData();
   }
+
+  dispose(): void {
+    this.#compileTarget?.dispose();
+    this.#compileTarget = null;
+  }
+
+  async #compile(
+    meshes: THREE.Mesh[]
+  ): Promise<void> {
+    this.#compiling = true;
+    this.#adoptEnvironment(meshes);
+    const stamps = meshes.map(materialStamp);
+    try {
+      await this.#renderOffscreen(meshes);
+    }
+    catch (error: unknown) {
+      console.warn("[voxel-map] Block previews failed to compile ahead; they compile on capture.", error);
+    }
+    finally {
+      meshes.forEach((mesh, index) => this.#compiled.set(mesh, stamps[index]));
+      this.#compiling = false;
+    }
+  }
+
+  #renderOffscreen(
+    meshes: THREE.Mesh[]
+  ): Promise<void> {
+    this.#compileTarget ??= this.createTarget();
+    this.#scene.add(...meshes);
+    try {
+      renderToTarget(
+        this.#renderer.source,
+        this.#scene,
+        this.#camera,
+        this.#compileTarget
+      );
+
+      return this.#renderer.compiled();
+    }
+    finally {
+      this.#scene.remove(...meshes);
+    }
+  }
+
+  #adoptEnvironment(
+    meshes: readonly THREE.Mesh[]
+  ): void {
+    if (this.#scene.environment !== null || !meshes.some(needsEnvironment)) {
+      return;
+    }
+
+    const environment = this.#environmentMap();
+    if (environment !== null) {
+      this.#scene.environment = environment;
+      this.#scene.environmentIntensity = kEnvironmentIntensity;
+      this.#compiled = new WeakMap();
+    }
+  }
+}
+
+function meshMaterials(
+  mesh: THREE.Mesh
+): THREE.Material[] {
+  return Array.isArray(mesh.material) ?
+    mesh.material :
+    [mesh.material];
+}
+
+function materialStamp(
+  mesh: THREE.Mesh
+): string {
+  return meshMaterials(mesh)
+    .map((material) => `${material.uuid}@${material.version}`)
+    .join(",");
 }
 
 function needsEnvironment(
   mesh: THREE.Mesh
 ): boolean {
-  const materials = Array.isArray(mesh.material) ?
-    mesh.material :
-    [mesh.material];
-
-  return materials.some(
+  return meshMaterials(mesh).some(
     (material) => material instanceof THREE.MeshStandardMaterial
   );
 }

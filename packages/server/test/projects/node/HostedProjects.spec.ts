@@ -5,6 +5,7 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -58,4 +59,79 @@ describe("HostedProjects", () => {
       version: 1
     });
   });
+
+  test("opens an unchanged project once across listings", async() => {
+    const { projects, opened } = await idProjectHost();
+
+    await projects.statuses();
+    const statuses = await projects.statuses();
+
+    assert.equal(opened.length, 1);
+    assert.equal(statuses[0].unavailable, null);
+  });
+
+  test("checks a project again once its file changes", async() => {
+    const { projects, opened, file } = await idProjectHost();
+    await projects.statuses();
+
+    const data = JSON.parse(await fs.readFile(file, "utf8"));
+    await fs.writeFile(file, JSON.stringify({ ...data, description: "Castle" }));
+    await projects.statuses();
+
+    assert.equal(opened.length, 2);
+  });
+
+  test("checks a renamed project again under its new name", async() => {
+    const { projects, opened } = await idProjectHost();
+    await projects.statuses();
+
+    await projects.rename("castle", "keep");
+    const statuses = await projects.statuses();
+
+    assert.equal(opened.length, 2);
+    assert.deepEqual(statuses.map(({ slug }) => slug), ["keep"]);
+  });
+
+  test("checks a project that fails to open on every listing", async() => {
+    const { projects, opened } = await idProjectHost(
+      () => Promise.reject(new Error("missing editor"))
+    );
+
+    await projects.statuses();
+    const statuses = await projects.statuses();
+
+    assert.equal(opened.length, 2);
+    assert.equal(statuses[0].unavailable, "missing editor");
+  });
 });
+
+interface IdProjectHost {
+  projects: HostedProjects<never>;
+  opened: string[];
+  file: string;
+}
+
+async function idProjectHost(
+  open: (root: string) => Promise<Project> = (root) => Project.open(root)
+): Promise<IdProjectHost> {
+  const folder = await createTempDir("hosted-projects-");
+  kRoots.push(folder);
+  const file = path.join(folder, "castle", PROJECT_FILE_PATH);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, JSON.stringify({ version: 1, id: randomUUID() }));
+  const opened: string[] = [];
+
+  return {
+    projects: new HostedProjects({
+      registry: new ProjectFolder(folder),
+      openProject: (root) => {
+        opened.push(root);
+
+        return open(root);
+      },
+      start: () => Promise.reject(new Error("listing starts no project"))
+    }),
+    opened,
+    file
+  };
+}

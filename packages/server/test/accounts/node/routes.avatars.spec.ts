@@ -60,6 +60,26 @@ describe("accountsRoutes avatars", () => {
 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-cache");
+    assert.match(response.headers.get("etag") ?? "", /^"[0-9a-f]{16}"$/);
+  });
+
+  test("answers 304 to an avatar the browser already holds", async() => {
+    await using server = await serveBackend();
+    const { client } = server.browser();
+    await client.register("Alice", "correct horse");
+    const account = await client.replaceAvatar(new Blob([kPng]));
+    const url = new URL(`${account.id}/avatar`, server.accountsUrl);
+    const etag = (await fetch(url)).headers.get("etag") ?? "";
+
+    const response = await fetch(url, {
+      headers: {
+        "if-none-match": etag
+      }
+    });
+
+    assert.equal(response.status, 304);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
+    assert.equal(await response.text(), "");
   });
 
   test("answers not-found for an account without an avatar", async() => {

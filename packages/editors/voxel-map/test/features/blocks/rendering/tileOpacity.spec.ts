@@ -11,11 +11,11 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
+import { TileOpacityProbe } from "../../../../src/features/blocks/rendering/tileOpacity.ts";
 import {
-  readImagePixels,
-  TileOpacityProbe,
+  AtlasPixels,
   type PixelBuffer
-} from "../../../../src/features/blocks/rendering/tileOpacity.ts";
+} from "../../../../src/features/blocks/rendering/AtlasPixels.ts";
 
 // CONSTANTS
 const kTileSize = 2;
@@ -39,19 +39,8 @@ function createBuffer(
   };
 }
 
-function createCanvas(
-  width: number,
-  height: number
-): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-
-  return canvas;
-}
-
 function setup(
-  pixels: PixelBuffer | null
+  initial: PixelBuffer | null
 ) {
   const atlases = new BlocksetAtlases({
     blocksets: new BlocksetList([
@@ -62,32 +51,22 @@ function setup(
       }
     ])
   });
-  const texture = new THREE.Texture<AtlasImage>(createCanvas(4, 2));
+  const canvas = document.createElement("canvas");
+  canvas.width = 4;
+  canvas.height = 2;
+  const texture = new THREE.Texture<AtlasImage>(canvas);
   atlases.registerTexture("atlas", texture);
-
-  let reads = 0;
-  const probe = new TileOpacityProbe(atlases, () => {
-    reads++;
-
-    return pixels;
-  });
+  const state = { pixels: initial };
 
   return {
     texture,
-    probe,
-    reads: () => reads
+    state,
+    probe: new TileOpacityProbe(
+      atlases,
+      new AtlasPixels(atlases, () => state.pixels)
+    )
   };
 }
-
-describe("readImagePixels", () => {
-  it("returns null for an empty image", () => {
-    assert.equal(readImagePixels(createCanvas(0, 0)), null);
-  });
-
-  it("returns null for an image without a decoded size", () => {
-    assert.equal(readImagePixels(document.createElement("img")), null);
-  });
-});
 
 describe("TileOpacityProbe", () => {
   const pixels = createBuffer(4, 2, (x) => (x < 2 ? 255 : 0));
@@ -136,17 +115,15 @@ describe("TileOpacityProbe", () => {
     assert.equal(probe.isEmpty({ col: 1, row: 0 }, 0), true);
   });
 
-  it("reads the image once per texture version", () => {
-    const { probe, texture, reads } = setup(pixels);
+  it("probes the new pixels once the texture changes", () => {
+    const { probe, texture, state } = setup(pixels);
+    const tile = { blocksetId: "atlas", col: 1, row: 0 };
+    assert.equal(probe.isEmpty(tile, 0), true);
 
-    probe.isEmpty({ blocksetId: "atlas", col: 0, row: 0 }, 0);
-    probe.isEmpty({ blocksetId: "atlas", col: 1, row: 0 }, 0);
-    probe.isEmpty({ blocksetId: "atlas", col: 1, row: 0 }, 0);
-    assert.equal(reads(), 1);
-
+    state.pixels = createBuffer(4, 2, () => 255);
     texture.needsUpdate = true;
-    probe.isEmpty({ blocksetId: "atlas", col: 1, row: 0 }, 0);
-    assert.equal(reads(), 2);
+
+    assert.equal(probe.isEmpty(tile, 0), false);
   });
 
   it("treats an unreadable image as not empty", () => {

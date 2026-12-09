@@ -98,3 +98,17 @@ describe("ProjectSettings.replace with several sections", () => {
     assert.deepEqual(harness.settings.sections().game, { start: "arena" });
   });
 });
+
+describe("ProjectSettings.read", () => {
+  test("hands each read its own kind option sections", async() => {
+    await using harness = await settingsHarness();
+    const admin = await harness.register("Alice");
+    const first = harness.settings.read(admin);
+    const expected = structuredClone(first.kinds);
+    assert.notEqual(expected[0].sections.length, 0);
+
+    first.kinds[0].sections.length = 0;
+
+    assert.deepEqual(harness.settings.read(admin).kinds, expected);
+  });
+});

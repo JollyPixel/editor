@@ -75,6 +75,7 @@ implements ProjectHost, AsyncDisposable {
   #ids: ProjectIds;
   #opened: OpenProjects<TBackend>;
   #unseeded = new Set<string>();
+  #fitted = new Map<string, string>();
 
   constructor(
     options: HostedProjectsOptions<TBackend>
@@ -134,12 +135,14 @@ implements ProjectHost, AsyncDisposable {
     slug: string,
     to: string
   ): Promise<void> {
+    this.#fitted.delete(slug);
     await this.#opened.retire(slug, () => this.#registry.rename(slug, to));
   }
 
   async remove(
     slug: string
   ): Promise<void> {
+    this.#fitted.delete(slug);
     await this.#opened.retire(slug, () => this.#registry.remove(slug));
   }
 
@@ -177,6 +180,19 @@ implements ProjectHost, AsyncDisposable {
     return project;
   }
 
+  async #requireFitting(
+    slug: string,
+    file: ProjectFile
+  ): Promise<void> {
+    if (this.#fitted.get(slug) === file.revision) {
+      return;
+    }
+
+    this.#fitted.delete(slug);
+    await this.#openFitting(file.root);
+    this.#fitted.set(slug, file.revision);
+  }
+
   async #restore(
     slug: string,
     account: Account,
@@ -203,7 +219,7 @@ implements ProjectHost, AsyncDisposable {
       id = Project.findId(file);
       access = accessSummary(ProjectAccess.read(file.data, file.path));
       if (id !== null) {
-        await this.#openFitting(entry.root);
+        await this.#requireFitting(entry.slug, file);
       }
 
       return {

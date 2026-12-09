@@ -7,6 +7,10 @@ import type {
 } from "@jolly-pixel/cdp";
 
 // Import Internal Dependencies
+import {
+  processLoad,
+  type ProcessLoad
+} from "../common/processLoad.ts";
 import type { ViewportScenario } from "./Viewport.ts";
 import {
   longFramesWithin,
@@ -15,19 +19,24 @@ import {
 import { round1 } from "../report/round1.ts";
 import type { StudioMode } from "../studio/StudioPage.ts";
 
+export interface SteadyMemory {
+  allocatedMBPerSecond: number;
+  allocatedKBPerFrame: number;
+  minorGc: GcPauses;
+  majorGc: GcPauses;
+  heapProfileFile: string;
+}
+
 export interface SteadyMeasurement {
   round: number;
   editor: string;
   mode: StudioMode;
   scenario: ViewportScenario;
+  scale: number;
   elapsedMs: number;
-  allocatedMBPerSecond: number;
-  allocatedKBPerFrame: number;
   heapGrowthMB: number;
   taskMsPerSecond: number;
   scriptMsPerSecond: number;
-  minorGc: GcPauses;
-  majorGc: GcPauses;
   frames: number;
   worstFrameMs: number;
   longFrames: number;
@@ -35,12 +44,13 @@ export interface SteadyMeasurement {
   renders: number;
   wakes: number;
   idleMs: number;
-  heapProfileFile: string;
+  memory?: SteadyMemory;
+  processes?: ProcessLoad;
 }
 
 export type SteadyContext = Pick<
   SteadyMeasurement,
-  "round" | "editor" | "mode" | "scenario"
+  "round" | "editor" | "mode" | "scenario" | "scale"
 >;
 
 export interface SteadySampleData {
@@ -51,38 +61,26 @@ export interface SteadySampleData {
 
 export class SteadySample {
   readonly #data: SteadySampleData;
-  readonly #memory: MemoryRecording;
 
   constructor(
     data: SteadySampleData
   ) {
-    const { memory } = data.recording;
-    if (memory === undefined) {
-      throw new Error("A steady sample needs a heap profile recording");
-    }
-
     this.#data = data;
-    this.#memory = memory;
   }
 
   toMeasurement(
     context: SteadyContext
   ): SteadyMeasurement {
-    const { recording: { metrics }, pacing, probes } = this.#data;
-    const { allocatedBytes, gc, heapProfileFile } = this.#memory;
+    const { recording: { metrics, memory, processes }, pacing, probes } = this.#data;
     const seconds = pacing.elapsedMs / 1000;
     const longFrames = longFramesWithin(probes, pacing.startedAt, pacing.endedAt);
 
     return {
       ...context,
       elapsedMs: pacing.elapsedMs,
-      allocatedMBPerSecond: round1(allocatedBytes / 1e6 / seconds),
-      allocatedKBPerFrame: round1(allocatedBytes / 1024 / Math.max(1, pacing.frames)),
       heapGrowthMB: round1(metrics.change("JSHeapUsedSize") / 1e6),
       taskMsPerSecond: Math.round(metrics.change("TaskDuration") * 1000 / seconds),
       scriptMsPerSecond: Math.round(metrics.change("ScriptDuration") * 1000 / seconds),
-      minorGc: gc.minor,
-      majorGc: gc.major,
       frames: pacing.frames,
       worstFrameMs: pacing.worstMs,
       longFrames: longFrames.length,
@@ -90,7 +88,23 @@ export class SteadySample {
       renders: pacing.renders,
       wakes: pacing.wakes,
       idleMs: pacing.idleMs,
-      heapProfileFile
+      memory: memory === undefined ? undefined : steadyMemory(memory, pacing),
+      processes: processLoad(processes)
     };
   }
+}
+
+function steadyMemory(
+  memory: MemoryRecording,
+  pacing: FramePacing
+): SteadyMemory {
+  const { allocatedBytes, gc, heapProfileFile } = memory;
+
+  return {
+    allocatedMBPerSecond: round1(allocatedBytes / 1e6 / (pacing.elapsedMs / 1000)),
+    allocatedKBPerFrame: round1(allocatedBytes / 1024 / Math.max(1, pacing.frames)),
+    minorGc: gc.minor,
+    majorGc: gc.major,
+    heapProfileFile
+  };
 }

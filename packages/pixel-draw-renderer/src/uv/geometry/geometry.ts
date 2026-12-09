@@ -293,10 +293,11 @@ export function outlinePoints(
   }
 }
 
-export function* coveredPixels(
+export function visitCoveredPixels(
   geometry: UVGeometry,
-  size: Vec2
-): IterableIterator<number> {
+  size: Vec2,
+  visit: (index: number) => boolean
+): boolean {
   const bounds = boundingRect(geometry);
   const minX = Math.max(0, Math.ceil(bounds.x - 0.5));
   const minY = Math.max(0, Math.ceil(bounds.y - 0.5));
@@ -309,11 +310,13 @@ export function* coveredPixels(
     center.y = y + 0.5;
     for (let x = minX; x < maxX; x++) {
       center.x = x + 0.5;
-      if (isRect || pointInGeometry(center, geometry)) {
-        yield (y * size.x) + x;
+      if ((isRect || pointInGeometry(center, geometry)) && !visit((y * size.x) + x)) {
+        return false;
       }
     }
   }
+
+  return true;
 }
 
 export function triangleCorner(

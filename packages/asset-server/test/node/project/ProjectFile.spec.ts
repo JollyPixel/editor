@@ -239,4 +239,36 @@ describe("ProjectFile", () => {
     assert.deepEqual(projectFile.data, { version: 1 });
     assert.strictEqual(await projectFile.isStale(), false);
   });
+
+  test("names each document with a revision that replace advances", async() => {
+    await using directory = await tempDirectory();
+    const projectFile = await ProjectFile.readOrCreate(directory.root, {
+      version: 1
+    });
+    const initial = projectFile.revision;
+
+    assert.strictEqual((await ProjectFile.read(directory.root)).revision, initial);
+
+    await projectFile.replace({ game: { start: null } });
+
+    assert.notStrictEqual(projectFile.revision, initial);
+    assert.strictEqual(
+      (await ProjectFile.read(directory.root)).revision,
+      projectFile.revision
+    );
+  });
+
+  test("keeps its revision when replace fails to write", async() => {
+    await using directory = await tempDirectory();
+    const projectFile = await ProjectFile.readOrCreate(directory.root, {
+      version: 1
+    });
+    const initial = projectFile.revision;
+    await fs.mkdir(`${projectFile.path}.tmp`);
+
+    await assert.rejects(projectFile.replace({ game: { start: null } }));
+
+    assert.strictEqual(projectFile.revision, initial);
+    assert.deepEqual(projectFile.data, { version: 1 });
+  });
 });

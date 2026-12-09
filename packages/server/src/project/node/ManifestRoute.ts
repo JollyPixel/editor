@@ -8,7 +8,7 @@ import {
   PROJECT_MANIFEST_FILE,
   ProjectManifest
 } from "../ProjectManifest.ts";
-import { kindOptionSections } from "./kindOptionSections.ts";
+import { kindPackageSections } from "./kindOptionSections.ts";
 import type { Project } from "./Project.ts";
 import {
   assertOneOwnerPerComponent,
@@ -30,10 +30,7 @@ export class ManifestRoute {
       return {
         name: kindPackage.name,
         kinds: kindPackage.descriptors.map(({ kind }) => kind),
-        configurable: kindOptionSections(
-          kindPackage.optionsSchema,
-          kindPackage.descriptors
-        ).length > 0,
+        configurable: kindPackageSections(kindPackage).length > 0,
         sceneComponents: readKindSceneComponents(
           kindPackage.name,
           project.kinds.resolver

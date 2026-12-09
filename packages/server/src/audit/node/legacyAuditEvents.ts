@@ -1,9 +1,7 @@
-// Import Node.js Dependencies
-import type { DatabaseSync } from "node:sqlite";
-
 // Import Third-party Dependencies
 import type * as EventStore from "@jolly-pixel/event-store";
 import type { AccountActivity } from "@jolly-pixel/accounts";
+import type { SqliteDatabase } from "@jolly-pixel/accounts/node";
 
 // Import Internal Dependencies
 import {
@@ -25,21 +23,21 @@ interface LegacyEvent {
 }
 
 export function migrateLegacyEvents(
-  db: DatabaseSync,
+  db: SqliteDatabase,
   record: (entry: AuditEntry) => void
 ): void {
-  const legacy = db.prepare(
+  const legacy = db.get(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'events'"
-  ).get();
+  );
   if (legacy === undefined) {
     return;
   }
 
-  const events = db.prepare(`
+  const events = db.all<LegacyEvent>(`
     SELECT event_type, event_data, actor, created_at
     FROM events
     ORDER BY event_id
-  `).all() as unknown as LegacyEvent[];
+  `);
   for (const event of events) {
     const entry = legacyEntry(event);
     if (entry !== null) {

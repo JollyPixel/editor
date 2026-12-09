@@ -1,32 +1,20 @@
 // Import Third-party Dependencies
 import type {
   ResolvedTileRef,
-  AtlasImage,
-  BlocksetAtlases,
-  AtlasTexture
+  BlocksetAtlases
 } from "@jolly-pixel/voxel.renderer";
 
-export interface PixelBuffer {
-  width: number;
-  height: number;
-  data: ArrayLike<number>;
-}
+// Import Internal Dependencies
+import type {
+  AtlasPixels,
+  AtlasSnapshot,
+  PixelBuffer
+} from "./AtlasPixels.ts";
 
 export interface TexelSquare {
   x: number;
   y: number;
   size: number;
-}
-
-export type ImagePixelReader = (
-  image: AtlasTexture["image"]
-) => PixelBuffer | null;
-
-interface ProbeCache {
-  version: number;
-  image: AtlasTexture["image"];
-  pixels: PixelBuffer | null | undefined;
-  empty: Map<string, boolean>;
 }
 
 function hasVisiblePixel(
@@ -51,63 +39,17 @@ function hasVisiblePixel(
   return false;
 }
 
-export function readImagePixels(
-  image: AtlasTexture["image"]
-): PixelBuffer | null {
-  if (!isAtlasImage(image)) {
-    return null;
-  }
-
-  const isImage = "naturalWidth" in image;
-  if (isImage && !image.complete) {
-    return null;
-  }
-
-  const width = (isImage && image.naturalWidth) || image.width;
-  const height = (isImage && image.naturalHeight) || image.height;
-  if (width === 0 || height === 0) {
-    return null;
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext(
-    "2d",
-    { willReadFrequently: true }
-  );
-  if (!context) {
-    return null;
-  }
-
-  try {
-    context.drawImage(image, 0, 0);
-
-    return context.getImageData(0, 0, width, height);
-  }
-  catch {
-    return null;
-  }
-}
-
-function isAtlasImage(
-  image: AtlasTexture["image"]
-): image is AtlasImage {
-  return image instanceof HTMLImageElement ||
-    image instanceof HTMLCanvasElement;
-}
-
 export class TileOpacityProbe {
-  #atlases: BlocksetAtlases;
-  #reader: ImagePixelReader;
-  #caches = new WeakMap<AtlasTexture, ProbeCache>();
+  readonly #atlases: BlocksetAtlases;
+  readonly #pixels: AtlasPixels;
+  readonly #empties = new WeakMap<AtlasSnapshot, Map<string, boolean>>();
 
   constructor(
     atlases: BlocksetAtlases,
-    reader: ImagePixelReader = readImagePixels
+    pixels: AtlasPixels
   ) {
     this.#atlases = atlases;
-    this.#reader = reader;
+    this.#pixels = pixels;
   }
 
   isEmpty(
@@ -123,24 +65,22 @@ export class TileOpacityProbe {
       return true;
     }
 
+    const snapshot = this.#pixels.read(ref.blocksetId);
+    if (snapshot === null) {
+      return false;
+    }
+
     const { tileSize } = atlas.def;
     const size = ref.size ?? tileSize;
     const key = `${ref.col}:${ref.row}:${size}:${alphaCutoff}`;
-    const cache = this.#resolveProbeCache(atlas.texture);
-    const cached = cache.empty.get(key);
+    const empties = this.#resolveEmpties(snapshot);
+    const cached = empties.get(key);
     if (cached !== undefined) {
       return cached;
     }
 
-    if (cache.pixels === undefined) {
-      cache.pixels = this.#reader(cache.image);
-    }
-    if (cache.pixels === null) {
-      return false;
-    }
-
     const empty = !hasVisiblePixel(
-      cache.pixels,
+      snapshot.pixels,
       {
         x: ref.col * tileSize,
         y: ref.row * tileSize,
@@ -148,31 +88,20 @@ export class TileOpacityProbe {
       },
       alphaCutoff
     );
-    cache.empty.set(key, empty);
+    empties.set(key, empty);
 
     return empty;
   }
 
-  #resolveProbeCache(
-    texture: AtlasTexture
-  ): ProbeCache {
-    const cached = this.#caches.get(texture);
-    if (
-      cached !== undefined &&
-      cached.version === texture.version &&
-      cached.image === texture.image
-    ) {
-      return cached;
+  #resolveEmpties(
+    snapshot: AtlasSnapshot
+  ): Map<string, boolean> {
+    let empties = this.#empties.get(snapshot);
+    if (empties === undefined) {
+      empties = new Map();
+      this.#empties.set(snapshot, empties);
     }
 
-    const cache: ProbeCache = {
-      version: texture.version,
-      image: texture.image,
-      pixels: undefined,
-      empty: new Map()
-    };
-    this.#caches.set(texture, cache);
-
-    return cache;
+    return empties;
   }
 }

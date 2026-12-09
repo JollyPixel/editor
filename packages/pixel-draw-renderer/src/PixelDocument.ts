@@ -42,7 +42,7 @@ import type {
 import type { EditSource } from "./sync/EditChange.ts";
 import type { UVMap } from "./uv/map/UVMap.ts";
 import {
-  coveredPixels,
+  visitCoveredPixels,
   boundingRect
 } from "./uv/geometry/geometry.ts";
 import type { UVGeometry } from "./uv/geometry/types.ts";
@@ -304,21 +304,20 @@ export class PixelDocument extends Emitter<
       return "opaque";
     }
 
-    let transparency: PixelTransparency = area.fitsWithin(size) ?
-      "opaque" :
-      "cutout";
+    let cutout = !area.fitsWithin(size);
     const pixels = this.buffer.pixels({ copy: false });
-    for (const index of coveredPixels(geometry, size)) {
+    const translucent = !visitCoveredPixels(geometry, size, (index) => {
       const alpha = pixels[(index * 4) + 3];
-      if (alpha === 0) {
-        transparency = "cutout";
-      }
-      else if (alpha < 255) {
-        return "translucent";
-      }
+      cutout ||= alpha === 0;
+
+      return alpha === 0 || alpha === 255;
+    });
+
+    if (translucent) {
+      return "translucent";
     }
 
-    return transparency;
+    return cutout ? "cutout" : "opaque";
   }
 
   paintPixels(

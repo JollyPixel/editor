@@ -9,6 +9,7 @@ import {
 } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
+import { ADMIN_ROLE } from "../account/Account.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
 import { Username } from "../account/Username.ts";
 import { AccountChangeRefusedError } from "../account/errors/AccountChangeRefusedError.ts";
@@ -26,7 +27,8 @@ import {
   ACCOUNTS_ROSTER,
   ACCOUNTS_TRANSFER_OWNERSHIP,
   type AccountsCommand,
-  type AccountsMessage
+  type AccountsMessage,
+  type AccountsRosterMessage
 } from "./protocol.ts";
 import { accountsProtocols } from "./protocol.schema.ts";
 
@@ -179,21 +181,27 @@ export class AccountsExtension extends Extension<AccountsCommand> {
     }
 
     const online = new Set(this.#members.values());
-    const roles = [...this.#directory.roles];
     const accounts = Array.from(this.#directory, (account) => {
       return {
         ...account,
         online: online.has(account.id)
       };
     });
-    const requests = [...this.#directory.requests()];
+    const admins = new Set(accounts
+      .filter((account) => account.role === ADMIN_ROLE)
+      .map((account) => account.id));
+    const forMembers: AccountsRosterMessage = {
+      type: ACCOUNTS_ROSTER,
+      roles: [...this.#directory.roles],
+      accounts,
+      requests: []
+    };
+    const forAdmins: AccountsRosterMessage = {
+      ...forMembers,
+      requests: [...this.#directory.requests()]
+    };
     for (const [clientId, accountId] of this.#members) {
-      room.sendTo(clientId, {
-        type: ACCOUNTS_ROSTER,
-        roles,
-        accounts,
-        requests: this.#directory.isAdmin(accountId) ? requests : []
-      });
+      room.sendTo(clientId, admins.has(accountId) ? forAdmins : forMembers);
     }
   };
 }

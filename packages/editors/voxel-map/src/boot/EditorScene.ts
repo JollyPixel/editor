@@ -49,6 +49,8 @@ import type {
 import type { VoxelMapEditing } from "../editing/VoxelMapEditing.ts";
 import { BlockUsageStore } from "../features/blocks/usage/BlockUsageStore.ts";
 import { BlockRenderSources } from "../features/blocks/rendering/BlockRenderSources.ts";
+import { BlockLibraryPreviews } from "../features/blocks/library/BlockLibraryPreviews.ts";
+import { IndexedThumbnails } from "../features/blocks/library/thumbnails/IndexedThumbnails.ts";
 import { PreviewStage } from "../features/preview/PreviewStage.ts";
 import { LayerVisibilityStore } from "../features/layers/LayerVisibilityStore.ts";
 import { LocalLayerVisibility } from "../features/layers/LocalLayerVisibility.ts";
@@ -317,6 +319,12 @@ export class EditorScene extends Systems.Scene {
       sources: editorMap,
       blocksets
     });
+    const blockPreviews = new BlockLibraryPreviews({
+      sources: blockSources,
+      editorMap,
+      stage: previewStage,
+      store: IndexedThumbnails.open()
+    });
 
     const roster = new PeerRoster({
       room: session.room,
@@ -534,6 +542,8 @@ export class EditorScene extends Systems.Scene {
       () => layers.dispose(),
       () => templates.dispose(),
       () => localVisibility.dispose(),
+      () => blockPreviews.dispose(),
+      () => previewStage.dispose(),
       () => editorMap.dispose()
     );
 
@@ -547,6 +557,7 @@ export class EditorScene extends Systems.Scene {
       editorMap,
       usage,
       blockSources,
+      blockPreviews,
       previewStage,
       templates,
       templateEditing,

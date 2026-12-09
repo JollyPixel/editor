@@ -56,7 +56,7 @@ describe("game routes", () => {
     assert.equal(response.status, 404);
   });
 
-  test("serves the build of an asset, never cached at a revision that is not current", async() => {
+  test("serves the build of an asset, revalidated at a revision that is not current", async() => {
     await using backend = await serveBackend();
     const fetch = await signedIn(backend);
 
@@ -66,7 +66,8 @@ describe("game routes", () => {
 
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /^application\/json/);
-    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("cache-control"), "private, no-cache");
+    assert.match(response.headers.get("etag") ?? "", /^".+"$/);
     assert.partialDeepStrictEqual(await response.json(), {
       blocksets: [{
         asset: {
@@ -75,6 +76,23 @@ describe("game routes", () => {
         }
       }]
     });
+  });
+
+  test("answers 304 to a build the player already holds", async() => {
+    await using backend = await serveBackend();
+    const fetch = await signedIn(backend);
+    const url = gameUrl(backend, `builds/${kSeededMap}/stale/overworld.voxelmap.json`);
+    const etag = (await fetch(url)).headers.get("etag") ?? "";
+
+    const response = await fetch(url, {
+      headers: {
+        "if-none-match": etag
+      }
+    });
+
+    assert.equal(response.status, 304);
+    assert.equal(response.headers.get("etag"), etag);
+    assert.equal(await response.text(), "");
   });
 
   test("never throttles artifact requests", async() => {

@@ -8,6 +8,10 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
+import {
+  AtlasPixels,
+  type ImagePixelReader
+} from "./AtlasPixels.ts";
 import { TileOpacityProbe } from "./tileOpacity.ts";
 import { BlockRenderChanges } from "./BlockRenderChanges.ts";
 
@@ -15,7 +19,7 @@ export interface BlockRenderSourcesOptions {
   shapes: BlockShapeRegistry;
   atlases: BlocksetAtlases;
   materialGroups?: MaterialGroupList;
-  tileOpacity?: TileOpacityProbe;
+  readPixels?: ImagePixelReader;
 }
 
 export class BlockRenderSources {
@@ -32,6 +36,7 @@ export class BlockRenderSources {
   readonly shapes: BlockShapeRegistry;
   readonly atlases: BlocksetAtlases;
   readonly materialGroups: MaterialGroupList | undefined;
+  readonly atlasPixels: AtlasPixels;
   readonly tileOpacity: TileOpacityProbe;
 
   constructor(
@@ -40,8 +45,8 @@ export class BlockRenderSources {
     this.shapes = options.shapes;
     this.atlases = options.atlases;
     this.materialGroups = options.materialGroups;
-    this.tileOpacity = options.tileOpacity ??
-      new TileOpacityProbe(options.atlases);
+    this.atlasPixels = new AtlasPixels(options.atlases, options.readPixels);
+    this.tileOpacity = new TileOpacityProbe(options.atlases, this.atlasPixels);
   }
 
   createPieces(): BlockPieces {

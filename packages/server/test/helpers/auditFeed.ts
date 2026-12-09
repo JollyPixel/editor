@@ -51,6 +51,7 @@ export const AUDITOR: Member = {
 export interface FeedHarness extends Disposable {
   audit: AuditLog;
   feed: AuditFeed;
+  accountLookups: string[];
   edits(
     actorId: string,
     assetId: string,
@@ -71,22 +72,28 @@ export function user(
 
 export async function feedHarness(): Promise<FeedHarness> {
   const audit = await AuditLog.open(null);
+  const accountLookups: string[] = [];
 
   return {
     audit,
+    accountLookups,
     feed: new AuditFeed({
       project: {
         access: kAccess
       },
       audit,
-      account: (id) => (Object.hasOwn(kUsernames, id) ?
-        {
-          id,
-          username: kUsernames[id],
-          role: "member",
-          owner: false
-        } :
-        null),
+      account: (id) => {
+        accountLookups.push(id);
+
+        return Object.hasOwn(kUsernames, id) ?
+          {
+            id,
+            username: kUsernames[id],
+            role: "member",
+            owner: false
+          } :
+          null;
+      },
       agentToken: (subject) => (subject === "agent:builder" ?
         {
           id: "builder",

@@ -24,6 +24,12 @@ export class CellRepaints<TMesh> {
     this.#painted = [];
   }
 
+  forget(
+    index: number
+  ): void {
+    this.#painted[index] = undefined;
+  }
+
   * due(
     cells: readonly RepaintedCell<TMesh>[],
     range: CellRange,

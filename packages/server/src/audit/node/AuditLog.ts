@@ -1,12 +1,11 @@
 // Import Node.js Dependencies
-import fs from "node:fs/promises";
-import path from "node:path";
-import type {
-  DatabaseSync,
-  SQLInputValue
-} from "node:sqlite";
+import type { SQLInputValue } from "node:sqlite";
 
 // Import Third-party Dependencies
+import {
+  IN_MEMORY_LOCATION,
+  SqliteDatabase
+} from "@jolly-pixel/accounts/node";
 import type * as EventStore from "@jolly-pixel/event-store";
 
 // Import Internal Dependencies
@@ -35,7 +34,6 @@ export const AUDIT_STATE_IGNORES = [
   `${AUDIT_DATABASE_FILE}-wal`,
   `${AUDIT_DATABASE_FILE}-shm`
 ];
-const kInMemoryLocation = ":memory:";
 const kSchema = `
 CREATE TABLE IF NOT EXISTS audit_rows (
   row_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,6 +75,10 @@ interface StoredRow {
   entry: string;
 }
 
+interface StoredActor {
+  actor: string;
+}
+
 interface StoredVersions {
   asset_id: string;
   from_version: number | null;
@@ -92,31 +94,20 @@ export class AuditLog implements Disposable {
   static async open(
     location: string | null
   ): Promise<AuditLog> {
-    const { DatabaseSync } = await import("node:sqlite");
-    if (location !== null) {
-      await fs.mkdir(
-        path.dirname(location),
-        { recursive: true }
-      );
-    }
-
-    const db = new DatabaseSync(location ?? kInMemoryLocation);
-    if (location !== null) {
-      db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
-    }
+    const db = await SqliteDatabase.open(location ?? IN_MEMORY_LOCATION);
     db.exec(kSchema);
     const log = new AuditLog(db);
-    log.#transaction(
+    db.transaction(
       () => migrateLegacyEvents(db, (entry) => log.record(entry))
     );
 
     return log;
   }
 
-  #db: DatabaseSync;
+  #db: SqliteDatabase;
 
   private constructor(
-    db: DatabaseSync
+    db: SqliteDatabase
   ) {
     this.#db = db;
   }
@@ -126,13 +117,12 @@ export class AuditLog implements Disposable {
   ): number {
     const { start, end } = auditSpan(entry);
     const versions = entryVersions(entry);
-    const { lastInsertRowid } = this.#db.prepare(`
-      INSERT INTO audit_rows (
+    const { lastInsertRowid } = this.#db.run(
+      `INSERT INTO audit_rows (
         at, started_at, category, actor_key, asset_id,
         from_version, to_version, entry
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       end,
       start,
       AUDIT_ROW_CATEGORIES[entry.type],
@@ -151,11 +141,10 @@ export class AuditLog implements Disposable {
   ): void {
     const { start, end } = auditSpan(record.entry);
     const versions = entryVersions(record.entry);
-    this.#db.prepare(`
-      UPDATE audit_rows
+    this.#db.run(
+      `UPDATE audit_rows
       SET at = ?, started_at = ?, from_version = ?, to_version = ?, entry = ?
-      WHERE row_id = ?
-    `).run(
+      WHERE row_id = ?`,
       end,
       start,
       versions.from,
@@ -171,13 +160,15 @@ export class AuditLog implements Disposable {
     after?: AuditPosition
   ): PagedRecord[] {
     const where = whereClause(selection, after);
-    const rows = this.#db.prepare(`
-      SELECT row_id, at, entry
+    const rows = this.#db.all<StoredRow>(
+      `SELECT row_id, at, entry
       FROM audit_rows
       ${where.sql}
       ORDER BY at DESC, row_id DESC
-      LIMIT ?
-    `).all(...where.parameters, limit) as unknown as StoredRow[];
+      LIMIT ?`,
+      ...where.parameters,
+      limit
+    );
 
     return rows.map((row) => {
       return {
@@ -192,12 +183,13 @@ export class AuditLog implements Disposable {
     selection: AuditSelection
   ): EventStore.Actor[] {
     const where = whereClause(selection);
-    const rows = this.#db.prepare(`
-      SELECT json_extract(entry, '$.actor') AS actor
+    const rows = this.#db.all<StoredActor>(
+      `SELECT json_extract(entry, '$.actor') AS actor
       FROM audit_rows
       ${where.sql}
-      GROUP BY actor_key
-    `).all(...where.parameters) as unknown as { actor: string; }[];
+      GROUP BY actor_key`,
+      ...where.parameters
+    );
 
     return rows.map((row) => JSON.parse(row.actor) as EventStore.Actor);
   }
@@ -205,11 +197,14 @@ export class AuditLog implements Disposable {
   references(
     kept: KeptVersion
   ): boolean {
-    const row = this.#db.prepare(`
-      SELECT 1 FROM audit_rows
+    const row = this.#db.get(
+      `SELECT 1 FROM audit_rows
       WHERE asset_id = ? AND (from_version = ? OR to_version = ?)
-      LIMIT 1
-    `).get(kept.assetId, kept.version, kept.version);
+      LIMIT 1`,
+      kept.assetId,
+      kept.version,
+      kept.version
+    );
 
     return row !== undefined;
   }
@@ -217,9 +212,9 @@ export class AuditLog implements Disposable {
   prune(
     before: number
   ): KeptVersion[] {
-    return this.#transaction(() => {
+    return this.#db.transaction(() => {
       const versions = this.#versionsBefore(before);
-      this.#db.prepare("DELETE FROM audit_rows WHERE at < ?").run(before);
+      this.#db.run("DELETE FROM audit_rows WHERE at < ?", before);
 
       return versions;
     });
@@ -228,23 +223,22 @@ export class AuditLog implements Disposable {
   forgetVersions(
     before: number
   ): KeptVersion[] {
-    return this.#transaction(() => {
+    return this.#db.transaction(() => {
       const versions = this.#versionsBefore(before);
-      this.#db.prepare(`
-        UPDATE audit_rows
+      this.#db.run(
+        `UPDATE audit_rows
         SET from_version = NULL, to_version = NULL,
           entry = json_set(entry, '$.versions.from', NULL, '$.versions.to', NULL)
-        WHERE at < ? AND ${kKeptVersions}
-      `).run(before);
+        WHERE at < ? AND ${kKeptVersions}`,
+        before
+      );
 
       return versions;
     });
   }
 
   close(): void {
-    if (this.#db.isOpen) {
-      this.#db.close();
-    }
+    this.#db.close();
   }
 
   [Symbol.dispose](): void {
@@ -254,10 +248,11 @@ export class AuditLog implements Disposable {
   #versionsBefore(
     before: number
   ): KeptVersion[] {
-    const rows = this.#db.prepare(`
-      SELECT asset_id, from_version, to_version FROM audit_rows
-      WHERE at < ? AND ${kKeptVersions}
-    `).all(before) as unknown as StoredVersions[];
+    const rows = this.#db.all<StoredVersions>(
+      `SELECT asset_id, from_version, to_version FROM audit_rows
+      WHERE at < ? AND ${kKeptVersions}`,
+      before
+    );
 
     return rows.flatMap((row) => [row.from_version, row.to_version]
       .filter((version) => version !== null)
@@ -267,23 +262,6 @@ export class AuditLog implements Disposable {
           version
         };
       }));
-  }
-
-  #transaction<TResult>(
-    body: () => TResult
-  ): TResult {
-    this.#db.exec("BEGIN IMMEDIATE");
-    try {
-      const result = body();
-      this.#db.exec("COMMIT");
-
-      return result;
-    }
-    catch (error) {
-      this.#db.exec("ROLLBACK");
-
-      throw error;
-    }
   }
 }
 

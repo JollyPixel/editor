@@ -209,7 +209,7 @@ export class BlockLibrary extends EditingElement {
       ${this.#renderNoMatches()}
       <block-library-viewport
         .stage=${editing.previewStage}
-        .sources=${editing.blockSources}
+        .previews=${editing.blockPreviews}
         .blocks=${this._shown.blocks}
         .marks=${this._marks}
         .selectedId=${this._selectedId}
