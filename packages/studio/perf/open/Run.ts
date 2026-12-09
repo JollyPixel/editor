@@ -16,6 +16,7 @@ import type {
 import {
   DEFAULT_SETTLE_MS,
   NETWORK_FLAG,
+  SCALE_FLAG,
   fileIn
 } from "../common/flags.ts";
 import type {
@@ -35,6 +36,7 @@ import { StudioSession } from "../studio/StudioSession.ts";
 // CONSTANTS
 export const OPEN_RUN_OPTIONS = {
   headless: { type: "boolean", default: false },
+  scale: { type: "string", default: "1" },
   cpu: { type: "string", default: "1" },
   network: { type: "string" },
   settle: { type: "string", default: String(DEFAULT_SETTLE_MS) },
@@ -44,6 +46,7 @@ export const OPEN_RUN_OPTIONS = {
 
 export interface OpenRunFlags {
   headless: boolean;
+  scale: string;
   cpu: string;
   network?: string;
   settle: string;
@@ -53,6 +56,7 @@ export interface OpenRunFlags {
 
 export interface OpenRunSettings {
   headless: boolean;
+  scale: number;
   cpuThrottle: number;
   network?: NetworkConditions;
   settleMs: number;
@@ -77,6 +81,7 @@ export class OpenRun {
   ): OpenRunSettings {
     return {
       headless: flags.headless,
+      scale: SCALE_FLAG.parse(flags.scale),
       cpuThrottle: Number(flags.cpu),
       network: flags.network === undefined ?
         undefined :
@@ -105,7 +110,8 @@ export class OpenRun {
       for (const mode of shuffled(this.#plan.modes)) {
         for (const editor of shuffled(this.#editors)) {
           const bench = await BenchBrowser.launch({
-            headless: this.#settings.headless
+            headless: this.#settings.headless,
+            scale: this.#settings.scale
           });
 
           try {
@@ -166,7 +172,8 @@ export class OpenRun {
         `${variant.label}-${mode}-${editor.name}`
       ),
       base: variant.base,
-      headless: this.#settings.headless
+      headless: this.#settings.headless,
+      scale: this.#settings.scale
     };
 
     const primer = await BenchBrowser.launchPersistent(profile);

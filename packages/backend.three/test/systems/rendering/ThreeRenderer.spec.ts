@@ -2,6 +2,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { Systems } from "@jolly-pixel/ecs";
+
 // Import Internal Dependencies
 import { ThreeRenderer } from "../../../src/rendering/ThreeRenderer.ts";
 import { createRendererSpy } from "./helpers.ts";
@@ -44,6 +47,31 @@ describe("Systems.Rendering.ThreeRenderer", () => {
     new ThreeRenderer(source as any, { adaptivePixelRatio: true }).adaptPixelRatio(2);
 
     assert.deepStrictEqual(ratios, [2]);
+  });
+
+  test("should size the canvas from its parent before the first resize report", () => {
+    const parent = document.createElement("div");
+    parent.getBoundingClientRect = () => new DOMRect(0, 0, 640.5, 360);
+    const domElement = document.createElement("canvas");
+    parent.append(domElement);
+    document.body.append(parent);
+    const source = {
+      ...createRendererSpy(),
+      domElement
+    };
+    const renderer = new ThreeRenderer(source as any);
+    const resized: Systems.CanvasDimensions[] = [];
+    renderer.on("resize", (size) => resized.push(size));
+
+    renderer.observeResize();
+    renderer.resize();
+    renderer.unobserveResize();
+    parent.remove();
+
+    assert.deepStrictEqual(source.setSize.mock.calls.map((call) => call.arguments), [
+      [641, 360, false]
+    ]);
+    assert.strictEqual(resized.length, 1);
   });
 
   describe("pipeline compiles", () => {

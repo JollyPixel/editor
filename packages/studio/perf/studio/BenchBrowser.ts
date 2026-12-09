@@ -27,12 +27,14 @@ const kViewport = {
   width: 1600,
   height: 900
 };
+const kDefaultScale = 1;
 const kNoPrefetch = {
   prefetchEditors: false
 };
 
 export interface BenchBrowserOptions {
   headless?: boolean;
+  scale?: number;
 }
 
 export interface PersistentProfileOptions extends BenchBrowserOptions {
@@ -56,6 +58,7 @@ export interface StudioPageOptions {
 export class BenchBrowser {
   readonly #browser: Browser | null;
   readonly #profile: BrowserContext | null;
+  readonly #scale: number;
 
   static async launch(
     options: BenchBrowserOptions = {}
@@ -65,7 +68,7 @@ export class BenchBrowser {
       args: BENCH_CHROMIUM_ARGS
     });
 
-    return new BenchBrowser(browser, null);
+    return new BenchBrowser(browser, null, options.scale);
   }
 
   static async launchPersistent(
@@ -75,19 +78,22 @@ export class BenchBrowser {
       headless: options.headless ?? false,
       args: BENCH_CHROMIUM_ARGS,
       baseURL: options.base,
-      viewport: kViewport
+      viewport: kViewport,
+      deviceScaleFactor: options.scale ?? kDefaultScale
     });
     await profile.addInitScript(forgetLocalStorage, TABS_STORAGE_KEY);
 
-    return new BenchBrowser(null, profile);
+    return new BenchBrowser(null, profile, options.scale);
   }
 
   constructor(
     browser: Browser | null,
-    profile: BrowserContext | null
+    profile: BrowserContext | null,
+    scale = kDefaultScale
   ) {
     this.#browser = browser;
     this.#profile = profile;
+    this.#scale = scale;
   }
 
   get browser(): Browser {
@@ -107,7 +113,8 @@ export class BenchBrowser {
   ): Promise<StudioPage> {
     const context = this.#profile ?? await this.browser.newContext({
       baseURL: options.base,
-      viewport: kViewport
+      viewport: kViewport,
+      deviceScaleFactor: this.#scale
     });
     await context.addInitScript(
       seedLocalStorage,

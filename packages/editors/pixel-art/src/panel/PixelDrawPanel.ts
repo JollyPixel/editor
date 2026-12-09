@@ -484,7 +484,7 @@ export class PixelDrawPanel extends LitElement {
 
     const first = this.canvasManager === null;
     const fresh = first && !this.#textures.carriesSettings;
-    const canvas = this.#createTexture(
+    const { canvas } = this.#textures.create(
       {
         ...this.#baseOptions,
         ...options
@@ -557,16 +557,6 @@ export class PixelDrawPanel extends LitElement {
 
     this.#canvasHostObserver = new ResizeObserver(() => this.onResize());
     this.#canvasHostObserver.observe(canvasHostEl);
-  }
-
-  #createTexture(
-    options: PixelDrawTextureOptions,
-    activate: boolean
-  ): PixelArtCanvas {
-    this.#syncCanvasBackground();
-    const { canvas } = this.#textures.create(options, activate);
-
-    return canvas;
   }
 
   #destroyTextures(): void {

@@ -11,6 +11,7 @@ import { FrameHold } from "./compositing/FrameHold.ts";
 import { FrameTarget } from "./compositing/FrameTarget.ts";
 import { SceneLayout } from "./compositing/SceneLayout.ts";
 import { PipelineCompiles } from "./PipelineCompiles.ts";
+import { contentBoxSize } from "./contentBoxSize.ts";
 
 // CONSTANTS
 const kDefaultMaxPixelRatio = 2;
@@ -266,6 +267,9 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       }
     });
     this.#resizeObserver.observe(target);
+
+    const { width, height } = contentBoxSize(target);
+    this.#size.fit(width, height);
   }
 
   unobserveResize() {

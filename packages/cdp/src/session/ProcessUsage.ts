@@ -37,12 +37,12 @@ export class ProcessUsage {
     source: ProcessUsageSource
   ): Promise<ProcessUsage> {
     const cdp = await source.newBrowserCDPSession();
-    const before = await readProcessTimes(cdp);
-    const gpuProcesses = Array.from(before)
+    const gpuProcesses = Array.from(await readProcessTimes(cdp))
       .filter(([, { type }]) => type === kGpuProcessType)
       .map(([id]) => id);
+    const sampler = await GpuEngineSampler.start(gpuProcesses);
 
-    return new ProcessUsage(cdp, before, await GpuEngineSampler.start(gpuProcesses));
+    return new ProcessUsage(cdp, await readProcessTimes(cdp), sampler);
   }
 
   constructor(

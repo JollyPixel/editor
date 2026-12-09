@@ -73,6 +73,8 @@ Chrome traces of each open show where that time goes:
 
 Medians of three rounds, offline, 6 s per scenario. `renders/s` counts WebGPU frames of the editor.
 
+The CPU columns of this report are too high. `ProcessUsage` counted about a second of CPU before its window started, so the CPU of a 6 s scenario is over-counted by about a sixth, and `hover` also carries the end of the render burst woken by the pointer's arrival. [Recommendation 1.3](./three-editors-2026-12-09-recommendations.md) has the fix and corrected figures. `renders/s` and `GPU 3D %` are not affected.
+
 | editor | scenario | renders/s | renderer CPU % | GPU process CPU % | GPU 3D % |
 | --- | --- | --- | --- | --- | --- |
 | voxel-map | away | 0 | 7.1 | 2.7 | 0 |
@@ -95,8 +97,8 @@ Medians of three rounds, offline, 6 s per scenario. `renders/s` counts WebGPU fr
 | pixel-art | panels | 0 | 6.5 | 2.4 | 0 |
 
 - Rendering at 60 fps costs Chrome's GPU process more CPU (28 to 38% of a core) than the editor's own renderer process (18 to 27%): Dawn validates and encodes every frame's commands there.
-- At a device pixel ratio of 1, the 3D engine is 38 to 66% busy at 60 fps. The runtime caps the pixel ratio at 2, so on a display at 2x the same view draws four times the pixels and this GPU would drop frames in model and voxel-map.
-- Hovering the canvas without moving renders nothing, but costs the GPU process about 6 points more CPU than `away`; the cause was not investigated.
+- At a device pixel ratio of 1, the 3D engine is 38 to 66% busy at 60 fps. The runtime caps the pixel ratio at 2. Measured at 2x, voxel-map, model and environment drop to 56-58 renders/s while orbiting ([recommendation 1.2](./three-editors-2026-12-09-recommendations.md)).
+- Hovering the canvas without moving renders nothing. Its 6 extra points of GPU process CPU over `away` were a measurement artifact, since fixed: at rest, `hover` costs what `away` costs.
 
 ### The pointer over the panels
 
@@ -125,7 +127,7 @@ Orbiting is unchanged in all three editors. The risk is correctness, not cost: a
 2. Shorten `compile` by starting pipeline compiles before the first frame waits for them. It is the largest step of every open and is mostly GPU-process time, so main-thread work cannot hide it. The census of 26 November found every compiled pipeline drawn, so compiling fewer pipelines is not an option. Starting them during session and mount is still unmeasured.
 3. Make voxel-map's offline blockset load as fast as online: 68 against 13 ms for `host.session:dependency`, and a longer `compile` behind it. Not yet profiled.
 4. Read theme tokens once per boot instead of once per field and panel, and cache `BlockAlphaModes` transparency per blockset image: together about 30 ms of a warm voxel-map open's main thread.
-5. Find why the GPU process spends 6 points more CPU while the pointer rests on a canvas that does not render.
+5. ~~Find why the GPU process spends 6 points more CPU while the pointer rests on a canvas that does not render.~~ A measurement artifact, fixed in the harness.
 
 ## Files
 

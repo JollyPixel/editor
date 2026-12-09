@@ -95,10 +95,11 @@ Profiles stop and are written as JSON, creating missing folders, even when
 ### ProcessUsage
 
 `ProcessUsage.start(browser)` snapshots the CPU time of every browser process
-through `SystemInfo.getProcessInfo`; `stop()` returns a
+through `SystemInfo.getProcessInfo`, once the GPU counters below have their
+first sample, so CPU and GPU cover the same window; `stop()` returns a
 `ProcessUsageRecording`:
 
-- `elapsedMs`: wall time between `start` and `stop`.
+- `elapsedMs`: wall time between the CPU snapshot of `start` and `stop`.
 - `cpuMs`: CPU milliseconds per Chrome process type (`browser`, `renderer`,
   `GPU`, `utility`), summed over the processes of that type. A process started
   during the recording counts from zero; one that exited is left out.

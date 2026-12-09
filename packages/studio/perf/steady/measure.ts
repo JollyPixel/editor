@@ -34,6 +34,7 @@ import {
 import {
   DEFAULT_SETTLE_MS,
   MODE_FLAG,
+  SCALE_FLAG,
   STORAGE_FLAG,
   splitList
 } from "../common/flags.ts";
@@ -43,7 +44,8 @@ import { STUDIO_URL } from "../studio/StudioPage.ts";
 import { StudioSession } from "../studio/StudioSession.ts";
 import {
   SteadySample,
-  type SteadyMeasurement
+  type SteadyMeasurement,
+  type SteadyMemory
 } from "./Sample.ts";
 
 // CONSTANTS
@@ -51,11 +53,11 @@ const kBetweenScenariosMs = 500;
 const kSummaryColumns: [string, MeasurementPick<SteadyMeasurement>][] = [
   ["main thread ms/s", (item) => item.taskMsPerSecond],
   ["script ms/s", (item) => item.scriptMsPerSecond],
-  ["MB/s", (item) => item.allocatedMBPerSecond],
-  ["KB/frame", (item) => item.allocatedKBPerFrame],
-  ["minor GC/s", (item) => perSecond(item, item.minorGc.count)],
-  ["GC ms/s", (item) => perSecond(item, item.minorGc.ms + item.majorGc.ms)],
-  ["major GCs", (item) => item.majorGc.count],
+  ["MB/s", (item) => item.memory?.allocatedMBPerSecond],
+  ["KB/frame", (item) => item.memory?.allocatedKBPerFrame],
+  ["minor GC/s", (item) => item.memory && perSecond(item, item.memory.minorGc.count)],
+  ["GC ms/s", (item) => item.memory && perSecond(item, item.memory.minorGc.ms + item.memory.majorGc.ms)],
+  ["major GCs", (item) => item.memory?.majorGc.count],
   ["frames/s", (item) => perSecond(item, item.frames)],
   ["renders/s", (item) => perSecond(item, item.renders)],
   ["wakes", (item) => item.wakes],
@@ -79,7 +81,9 @@ const { values: args } = parseArgs({
     storage: { type: "string", default: "{}" },
     base: { type: "string", default: STUDIO_URL },
     out: { type: "string", default: "perf-results/steady.json" },
-    profiles: { type: "string", default: "perf-results/steady" }
+    profiles: { type: "string", default: "perf-results/steady" },
+    trace: { type: "string" },
+    scale: { type: "string", default: "1" }
   }
 });
 
@@ -88,6 +92,7 @@ const mode = MODE_FLAG.parse(args.mode);
 const scenarios = z.array(z.enum(VIEWPORT_SCENARIOS)).parse(splitList(args.scenarios));
 const durationMs = Number(args.seconds) * 1000;
 const storage = STORAGE_FLAG.parse(args.storage);
+const scale = SCALE_FLAG.parse(args.scale);
 const results = new ResultsFile<SteadyMeasurement>(args.out, "steady", args);
 
 for (const { round, item: editor } of alternatingRounds(editors, Number(args.rounds))) {
@@ -106,7 +111,7 @@ async function* measureEditor(
   editor: BenchEditor,
   round: number
 ): AsyncGenerator<SteadyMeasurement> {
-  const bench = await BenchBrowser.launch();
+  const bench = await BenchBrowser.launch({ scale });
   try {
     const session = await StudioSession.start(bench, {
       base: args.base,
@@ -125,12 +130,11 @@ async function* measureEditor(
       await viewport.prepare(scenario);
       await studio.page.waitForTimeout(kBetweenScenariosMs);
 
-      const heapProfile = path.join(
-        args.profiles,
-        `${editor.name}-${mode}-${scenario}-${round}.heapprofile`
-      );
+      const fileStem = `${editor.name}-${mode}-${scenario}-${round}`;
       const { result: pacing, recording } = await session.record(
-        { heapProfile },
+        args.trace === undefined ?
+          { heapProfile: path.join(args.profiles, `${fileStem}.heapprofile`) } :
+          { trace: path.join(args.trace, `${fileStem}.json`) },
         async() => {
           await frame.evaluate(startFramePacing, FRAME_PACING_THRESHOLDS);
           await viewport.play(scenario, durationMs);
@@ -151,12 +155,12 @@ async function* measureEditor(
         round,
         editor: editor.name,
         mode,
-        scenario
+        scenario,
+        scale
       });
       console.log(
         `${round} ${editor.name.padEnd(11)} ${scenario.padEnd(5)}`,
-        `${measurement.allocatedMBPerSecond} MB/s ${measurement.allocatedKBPerFrame} KB/frame`,
-        `gc ${pauses(measurement.minorGc)}/${pauses(measurement.majorGc)}`,
+        describeMemory(measurement.memory),
         `frames ${measurement.frames} worst ${measurement.worstFrameMs}ms`,
         `renders ${measurement.renders} wakes ${measurement.wakes} idle ${measurement.idleMs}ms`,
         `main ${measurement.taskMsPerSecond}ms/s`,
@@ -199,6 +203,17 @@ function perSecond(
   count: number
 ): number {
   return count / (item.elapsedMs / 1000);
+}
+
+function describeMemory(
+  memory: SteadyMemory | undefined
+): string {
+  if (memory === undefined) {
+    return "";
+  }
+
+  return `${memory.allocatedMBPerSecond} MB/s ${memory.allocatedKBPerFrame} KB/frame ` +
+    `gc ${pauses(memory.minorGc)}/${pauses(memory.majorGc)}`;
 }
 
 function pauses(

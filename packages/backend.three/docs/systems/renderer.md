@@ -182,8 +182,10 @@ within the viewport.
 ## Resize
 
 Each draw applies the size last reported by the `ResizeObserver` that
-`observeResize()` installs (called by `World.connect()`). A zero size, as in
-a hidden iframe, is skipped.
+`observeResize()` installs (called by `World.connect()`). `observeResize()`
+also reads the observed element's content box right away, so the first frame
+draws at the canvas's size instead of waiting for the observer's first report.
+A zero size, as in a hidden iframe, is skipped.
 
 `"resize"` fires after each actual change, with the new `CanvasDimensions`
 (`width`, `height`, `aspect`, `isEmpty`, `equals()`):

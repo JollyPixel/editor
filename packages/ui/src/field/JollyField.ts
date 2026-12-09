@@ -45,7 +45,7 @@ import "../icon/Icon.ts";
 
 // CONSTANTS
 const kMaxChips = 3;
-const kWarned = new Set<string>();
+const kCheckedTags = new Set<string>();
 
 export type FieldAlign = "start" | "end";
 
@@ -397,14 +397,14 @@ export abstract class JollyField<TValue> extends LitElement
     }
 
     const tag = this.localName;
-    if (kWarned.has(tag)) {
+    if (kCheckedTags.has(tag)) {
       return;
     }
+    kCheckedTags.add(tag);
 
     const resolved = resolveThemeToken(this, "--jolly-surface");
 
     if (resolved === "") {
-      kWarned.add(tag);
       console.warn(
         `[jolly-pixel/ui] <${tag}> has no theme scope host above it, so most tokens ` +
         "resolve to nothing. Apply themeStyles to an ancestor shadow root."

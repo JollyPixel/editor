@@ -17,6 +17,7 @@ export const NETWORK_FLAG = z.enum(Object.keys(NETWORK_PRESETS) as NetworkPreset
   .transform((preset) => NETWORK_PRESETS[preset]);
 export const STORAGE_SCHEMA = z.record(z.string(), z.string());
 export const MODE_FLAG = z.enum(STUDIO_MODES);
+export const SCALE_FLAG = z.coerce.number().positive();
 export const STORAGE_FLAG = z.string()
   .transform((json): unknown => JSON.parse(json))
   .pipe(STORAGE_SCHEMA);
