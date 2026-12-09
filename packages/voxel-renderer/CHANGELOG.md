@@ -1,5 +1,29 @@
 # @jolly-pixel/voxel.renderer
 
+## 9.1.0
+
+### Minor Changes
+
+- [#1353](https://github.com/JollyPixel/editor/pull/1353) [`37d7c6a`](https://github.com/JollyPixel/editor/commit/37d7c6a79627c8a1d05f41581808bbb2a3ec6228) Thanks [@fraxken](https://github.com/fraxken)! - Add `range.coarseDistances` to `VoxelView` to draw distant chunks at half or quarter resolution, with far fewer faces and draws, while raycasts and colliders keep full detail.
+
+### Patch Changes
+
+- [#1319](https://github.com/JollyPixel/editor/pull/1319) [`f1b5ddc`](https://github.com/JollyPixel/editor/commit/f1b5ddc90bf70d57ab0d69ef883c9c7688d500f3) Thanks [@fraxken](https://github.com/fraxken)! - Add `PixelDocument.transparency(geometry)`, classifying pixels as opaque, cutout or translucent. Through `VoxelTransparencyPassNode`, full-alpha texels of blended blocks now hide what lies behind, so a window frame stays solid while its glass blends.
+
+- [#1331](https://github.com/JollyPixel/editor/pull/1331) [`b2e8099`](https://github.com/JollyPixel/editor/commit/b2e8099aee2aae5df2b91ad2b0e51f7b7b7f1751) Thanks [@fraxken](https://github.com/fraxken)! - Frames reach the canvas in one copy: `"draw"` handlers now render into the frame before it is presented. Voxel chunks and distant tile averaging cost less GPU time per frame.
+
+- [#1353](https://github.com/JollyPixel/editor/pull/1353) [`86ab7a3`](https://github.com/JollyPixel/editor/commit/86ab7a38a19ce6d1075f98bbb3fb362a3096b6ca) Thanks [@fraxken](https://github.com/fraxken)! - `VoxelTransparencyPassNode` draws blended blocks in fewer passes and skips its transparent draw when no transparent object is in view.
+
+- [#1331](https://github.com/JollyPixel/editor/pull/1331) [`0004355`](https://github.com/JollyPixel/editor/commit/00043552d23f52678f4fc0182b828f5ba52151c3) Thanks [@fraxken](https://github.com/fraxken)! - On WebGPU devices with `indirect-first-instance`, chunks skip the faces turned away from the camera and from shadow-casting lights, and `renderer.info` counts only the faces drawn.
+
+- [#1353](https://github.com/JollyPixel/editor/pull/1353) [`437bed9`](https://github.com/JollyPixel/editor/commit/437bed97e831f230791f09b7e8c6ddef088b555c) Thanks [@fraxken](https://github.com/fraxken)! - `VoxelView` meshes chunks faster and keeps its mesh workers busy through long frames, so large worlds finish streaming in sooner.
+
+- [#1320](https://github.com/JollyPixel/editor/pull/1320) [`eda9e18`](https://github.com/JollyPixel/editor/commit/eda9e1877e7b4ef8104368aaad4ee47891e04f70) Thanks [@fraxken](https://github.com/fraxken)! - Faces that show only part of their tile, such as wall corners, notched slabs and stairs, no longer pick up colours from the rest of the tile at a distance, which drew white dots and lines.
+- Updated dependencies [[`f938cc3`](https://github.com/JollyPixel/editor/commit/f938cc326bbc254236a48be616a003f4a38c8f31), [`75b52e3`](https://github.com/JollyPixel/editor/commit/75b52e318d990adfb512258321b8a3ce5b142e39), [`0164169`](https://github.com/JollyPixel/editor/commit/016416984dbc4246fa20cc6cdeb8f21bffbccad0), [`0fcff1c`](https://github.com/JollyPixel/editor/commit/0fcff1cfa1e4b55bd854152c272bdbf492ebeb98), [`77cd509`](https://github.com/JollyPixel/editor/commit/77cd5098a278562aa5c195d67ba2cd55518dd8e9), [`b92eefc`](https://github.com/JollyPixel/editor/commit/b92eefcc0f0751243e7d42691e68413ae69af8f8), [`8909066`](https://github.com/JollyPixel/editor/commit/8909066029da480c1af66d21964e495e802828ab), [`3d9e27f`](https://github.com/JollyPixel/editor/commit/3d9e27f43586c667f8429f9b135e4e80c12d2917), [`f443210`](https://github.com/JollyPixel/editor/commit/f4432103d712201a77ea839aa9a00c898f7eadb6), [`f44bee4`](https://github.com/JollyPixel/editor/commit/f44bee4bd8f0f889f1e29378bfe751ad589c4e2a), [`45a0c1c`](https://github.com/JollyPixel/editor/commit/45a0c1c8dcbcfd87cf13f3ea4c079988396f28e6), [`49ce971`](https://github.com/JollyPixel/editor/commit/49ce971e19567af68ed544c31bbf2dac0735d7e8), [`5e9d6c6`](https://github.com/JollyPixel/editor/commit/5e9d6c6f7b6dc71ecb682a54e3d330757b6e6e68), [`b2e8099`](https://github.com/JollyPixel/editor/commit/b2e8099aee2aae5df2b91ad2b0e51f7b7b7f1751), [`0da9d8c`](https://github.com/JollyPixel/editor/commit/0da9d8cc8696c136c5c3cdad0e12fe325fa1ecb9)]:
+  - @jolly-pixel/backend.three@2.0.0
+  - @jolly-pixel/ecs@1.1.0
+  - @jolly-pixel/physics@2.0.1
+
 ## 9.0.1
 
 ### Patch Changes

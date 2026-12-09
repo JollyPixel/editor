@@ -1,5 +1,12 @@
 # @jolly-pixel/physics.rapier
 
+## 1.0.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @jolly-pixel/physics@2.0.1
+
 ## 1.0.1
 
 ### Patch Changes

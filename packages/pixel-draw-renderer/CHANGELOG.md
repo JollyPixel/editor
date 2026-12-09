@@ -1,5 +1,17 @@
 # @jolly-pixel/pixel-draw.renderer
 
+## 9.1.0
+
+### Minor Changes
+
+- [#1319](https://github.com/JollyPixel/editor/pull/1319) [`f1b5ddc`](https://github.com/JollyPixel/editor/commit/f1b5ddc90bf70d57ab0d69ef883c9c7688d500f3) Thanks [@fraxken](https://github.com/fraxken)! - Add `PixelDocument.transparency(geometry)`, classifying pixels as opaque, cutout or translucent. Through `VoxelTransparencyPassNode`, full-alpha texels of blended blocks now hide what lies behind, so a window frame stays solid while its glass blends.
+
+- [#1395](https://github.com/JollyPixel/editor/pull/1395) [`a5e721a`](https://github.com/JollyPixel/editor/commit/a5e721a52e60fa2e8da20f2435199fdbfb84a386) Thanks [@fraxken](https://github.com/fraxken)! - Undoing a placed paste now removes its pixels and clears the selection instead of leaving an empty selection behind. `SelectionChange.before` and `after` (and so `SelectionEdit`) can now be `null` for "no selection": handle `null` where you read them.
+
+### Patch Changes
+
+- [#1405](https://github.com/JollyPixel/editor/pull/1405) [`b92eefc`](https://github.com/JollyPixel/editor/commit/b92eefcc0f0751243e7d42691e68413ae69af8f8) Thanks [@fraxken](https://github.com/fraxken)! - The renderer's first frame draws at the canvas's size instead of waiting for its first resize report, so 3D editors finish opening sooner. Fields check for a missing theme scope once per tag.
+
 ## 9.0.0
 
 ### Major Changes

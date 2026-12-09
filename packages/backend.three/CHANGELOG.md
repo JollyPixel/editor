@@ -1,5 +1,41 @@
 # @jolly-pixel/backend.three
 
+## 2.0.0
+
+### Major Changes
+
+- [#1382](https://github.com/JollyPixel/editor/pull/1382) [`45a0c1c`](https://github.com/JollyPixel/editor/commit/45a0c1c8dcbcfd87cf13f3ea4c079988396f28e6) Thanks [@fraxken](https://github.com/fraxken)! - Add a `frameRate` option (`FrameRate.adaptive()`, `display()` or `capped(fps)`) and `runtime.governor`, so a game can turn off halving. Replace `load({ maxFps })` with `frameRate: FrameRate.capped(maxFps)`, or `FrameRate.display()` for `Infinity`.
+
+### Minor Changes
+
+- [#1363](https://github.com/JollyPixel/editor/pull/1363) [`f938cc3`](https://github.com/JollyPixel/editor/commit/f938cc326bbc254236a48be616a003f4a38c8f31) Thanks [@fraxken](https://github.com/fraxken)! - `ColliderOutline` draws 2-pixel lines with a dark halo, dimmed where geometry hides them. The lines now live under the scene root and follow the actor on `update()`, so they no longer show up when you walk the actor's node.
+
+- [#1395](https://github.com/JollyPixel/editor/pull/1395) [`75b52e3`](https://github.com/JollyPixel/editor/commit/75b52e318d990adfb512258321b8a3ce5b142e39) Thanks [@fraxken](https://github.com/fraxken)! - `ColliderOutline` no longer draws edges hidden by scene geometry unless its new `seeThrough` is on, and scene fog no longer tints its lines. Set `seeThrough = true` to get the dimmed hidden edges back.
+
+- [#1391](https://github.com/JollyPixel/editor/pull/1391) [`f443210`](https://github.com/JollyPixel/editor/commit/f4432103d712201a77ea839aa9a00c898f7eadb6) Thanks [@fraxken](https://github.com/fraxken)! - Add `static` and `batch` render hints (`actor.render`) that skip transform updates and batch meshes sharing a material in Play. `MeshRenderer` and `TextRenderer` now share equal materials: change them through `configure`, not `threeMesh.material`.
+
+- [#1406](https://github.com/JollyPixel/editor/pull/1406) [`f44bee4`](https://github.com/JollyPixel/editor/commit/f44bee4bd8f0f889f1e29378bfe751ad589c4e2a) Thanks [@fraxken](https://github.com/fraxken)! - Add `runtime.cadence` (throttled or overloaded frames, shown in the HUD), an Energy saving setting capping 3D editors at 30 fps, and a duration returned by `StatsRecorder.end()`. A custom `RuntimeBackend` must add `gpuTime` (`null` if unmeasured).
+
+- [#1331](https://github.com/JollyPixel/editor/pull/1331) [`b2e8099`](https://github.com/JollyPixel/editor/commit/b2e8099aee2aae5df2b91ad2b0e51f7b7b7f1751) Thanks [@fraxken](https://github.com/fraxken)! - Frames reach the canvas in one copy: `"draw"` handlers now render into the frame before it is presented. Voxel chunks and distant tile averaging cost less GPU time per frame.
+
+- [#1363](https://github.com/JollyPixel/editor/pull/1363) [`0da9d8c`](https://github.com/JollyPixel/editor/commit/0da9d8cc8696c136c5c3cdad0e12fe325fa1ecb9) Thanks [@fraxken](https://github.com/fraxken)! - Add `AnchorGizmo`, `DragPlacement`, ray picking helpers (`intersectGround`, `enterBox`, `pickBox`, `pickPoint`) and `snapValue` with a grid offset to `@jolly-pixel/three`, and `ColliderFill` to `@jolly-pixel/backend.three/physics`.
+
+### Patch Changes
+
+- [#1297](https://github.com/JollyPixel/editor/pull/1297) [`0164169`](https://github.com/JollyPixel/editor/commit/016416984dbc4246fa20cc6cdeb8f21bffbccad0) Thanks [@fraxken](https://github.com/fraxken)! - `runtime.compiledFrame()` now also covers the pipelines of a scene that `load()` just activated, instead of resolving before that scene first draws.
+
+- [#1405](https://github.com/JollyPixel/editor/pull/1405) [`b92eefc`](https://github.com/JollyPixel/editor/commit/b92eefcc0f0751243e7d42691e68413ae69af8f8) Thanks [@fraxken](https://github.com/fraxken)! - The renderer's first frame draws at the canvas's size instead of waiting for its first resize report, so 3D editors finish opening sooner. Fields check for a missing theme scope once per tag.
+
+- [#1387](https://github.com/JollyPixel/editor/pull/1387) [`8909066`](https://github.com/JollyPixel/editor/commit/8909066029da480c1af66d21964e495e802828ab) Thanks [@fraxken](https://github.com/fraxken)! - Editing fog or sky color values no longer recompiles every material, and switching the fog kind, reflections, sky, glow or tone mapping keeps the last frame on the canvas until the new shaders compile instead of flashing missing objects.
+
+- [#1350](https://github.com/JollyPixel/editor/pull/1350) [`3d9e27f`](https://github.com/JollyPixel/editor/commit/3d9e27f43586c667f8429f9b135e4e80c12d2917) Thanks [@fraxken](https://github.com/fraxken)! - `load()` keeps the loading screen up until the first frame's shaders have compiled (3 s at most) and loads assets during `loadingDelay`. Custom `RuntimeBackend`s must add `pendingCompiles` and `compiled()`.
+- Updated dependencies [[`402009d`](https://github.com/JollyPixel/editor/commit/402009dec659fd48f592b211d947902761075b52), [`c8f48d9`](https://github.com/JollyPixel/editor/commit/c8f48d9dca675cd65c6b27d4e5d8603a70c60e77), [`35a8c87`](https://github.com/JollyPixel/editor/commit/35a8c871fb911559d2138ae43fc8c3fb75731694), [`101e915`](https://github.com/JollyPixel/editor/commit/101e915a7adbf128f48dcfaa9929a6780f4f9e45), [`0fcff1c`](https://github.com/JollyPixel/editor/commit/0fcff1cfa1e4b55bd854152c272bdbf492ebeb98), [`77cd509`](https://github.com/JollyPixel/editor/commit/77cd5098a278562aa5c195d67ba2cd55518dd8e9), [`b92eefc`](https://github.com/JollyPixel/editor/commit/b92eefcc0f0751243e7d42691e68413ae69af8f8), [`ef08f5c`](https://github.com/JollyPixel/editor/commit/ef08f5c83170536678f0f9c47e71be8f26ee39a5), [`3d9e27f`](https://github.com/JollyPixel/editor/commit/3d9e27f43586c667f8429f9b135e4e80c12d2917), [`8cbcd7a`](https://github.com/JollyPixel/editor/commit/8cbcd7a4008960a24c0f8200285066e90fb060f4), [`556a2d8`](https://github.com/JollyPixel/editor/commit/556a2d8d0e0bcfdb4516cfb57db5b49f46341a50), [`f443210`](https://github.com/JollyPixel/editor/commit/f4432103d712201a77ea839aa9a00c898f7eadb6), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6), [`f44bee4`](https://github.com/JollyPixel/editor/commit/f44bee4bd8f0f889f1e29378bfe751ad589c4e2a), [`0164169`](https://github.com/JollyPixel/editor/commit/016416984dbc4246fa20cc6cdeb8f21bffbccad0), [`45a0c1c`](https://github.com/JollyPixel/editor/commit/45a0c1c8dcbcfd87cf13f3ea4c079988396f28e6), [`49ce971`](https://github.com/JollyPixel/editor/commit/49ce971e19567af68ed544c31bbf2dac0735d7e8), [`5e9d6c6`](https://github.com/JollyPixel/editor/commit/5e9d6c6f7b6dc71ecb682a54e3d330757b6e6e68), [`962efa3`](https://github.com/JollyPixel/editor/commit/962efa3af28c9266817c202552d0fb86efaa9c58), [`ee8314e`](https://github.com/JollyPixel/editor/commit/ee8314eee39c30b91baf601a669774a35570c309), [`9c4a434`](https://github.com/JollyPixel/editor/commit/9c4a4346ad1ca0a1e899a45ec23d3ce84a8422cd), [`27e1985`](https://github.com/JollyPixel/editor/commit/27e19856458bcd56c03646f245c33dd83ee762be), [`9a1240d`](https://github.com/JollyPixel/editor/commit/9a1240d9bff05cd84e04149d1d24d886182603e5)]:
+  - @jolly-pixel/ui@5.1.0
+  - @jolly-pixel/ecs@1.1.0
+  - @jolly-pixel/runtime@8.0.0
+  - @jolly-pixel/loop@2.1.0
+  - @jolly-pixel/physics@2.0.1
+
 ## 1.0.2
 
 ### Patch Changes
