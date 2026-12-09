@@ -1,5 +1,15 @@
 # @jolly-pixel/loop
 
+## 2.1.0
+
+### Minor Changes
+
+- [#1406](https://github.com/JollyPixel/editor/pull/1406) [`8cbcd7a`](https://github.com/JollyPixel/editor/commit/8cbcd7a4008960a24c0f8200285066e90fb060f4) Thanks [@fraxken](https://github.com/fraxken)! - Add `FrameCadence`, which tells a frame rate capped from outside (energy saver, battery) from an overloaded one. `FrameRateGovernor` no longer halves below its new `minFps` (30 by default), so displays under 60 Hz no longer halve unless you lower it.
+
+### Patch Changes
+
+- [#1387](https://github.com/JollyPixel/editor/pull/1387) [`962efa3`](https://github.com/JollyPixel/editor/commit/962efa3af28c9266817c202552d0fb86efaa9c58) Thanks [@fraxken](https://github.com/fraxken)! - `suspendWhenHidden` now also stops the loop while its target has no size, such as a canvas in a `display: none` frame, which an `IntersectionObserver` still reports as visible.
+
 ## 2.0.0
 
 ### Major Changes

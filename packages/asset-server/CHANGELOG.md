@@ -1,5 +1,34 @@
 # @jolly-pixel/asset-server
 
+## 8.0.0
+
+### Major Changes
+
+- [#1295](https://github.com/JollyPixel/editor/pull/1295) [`7aeedb0`](https://github.com/JollyPixel/editor/commit/7aeedb025f78af4aeee84c8bd461df6348aab0c0) Thanks [@fraxken](https://github.com/fraxken)! - Readers can subscribe to parts, list tags and send relay queries; `CatalogClient.can()` tells which commands a member may send, and `CommandSync` rolls back refused ones. Replace `Room.access` with `room.can(event)` or `RoomGrants`; custom rooms must emit `rights` and echo `requestId` in refusals.
+
+### Minor Changes
+
+- [#1298](https://github.com/JollyPixel/editor/pull/1298) [`91c36aa`](https://github.com/JollyPixel/editor/commit/91c36aaa5108759232c758b402c6a025796ca3c0) Thanks [@fraxken](https://github.com/fraxken)! - Add a `summarizeChange` kind hook, `AssetTags.summarize`, reserved `history/` tags (`TagName.historyPoint`, `TagName.isReserved`) and `backend.activity`, which reports each applied catalog command with its actor. A move-folder reply now includes `from`.
+
+- [#1312](https://github.com/JollyPixel/editor/pull/1312) [`778fa2d`](https://github.com/JollyPixel/editor/commit/778fa2db1539d1c17e71a4c35857f5bf8a4f9e89) Thanks [@fraxken](https://github.com/fraxken)! - Add `createEditorPreferencesPlugin` and `writeEditorPreferences` to `@jolly-pixel/asset-server/node`. Both write the scopes an editor's `src/preferences.ts` exports to `dist/preferences.json`.
+
+- [#1341](https://github.com/JollyPixel/editor/pull/1341) [`c6cbb33`](https://github.com/JollyPixel/editor/commit/c6cbb33bd7d9f890774fd5c2f0d9d64204cfaff6) Thanks [@fraxken](https://github.com/fraxken)! - `CatalogClient.create` and `AssetWriter.create` take `companions` to link existing assets instead of creating new companions, and `LoadedAssetKind` lists its `companions` kinds.
+
+- [#1380](https://github.com/JollyPixel/editor/pull/1380) [`823e7a9`](https://github.com/JollyPixel/editor/commit/823e7a98eae470b0a04d4798a1179e2a547681a2) Thanks [@fraxken](https://github.com/fraxken)! - `exportAssetArchive` takes a `project` option, a JSON block written to the archive's manifest that `readAssetArchive` returns untouched as `project`, so a host can ship its project settings with the assets.
+
+- [#1405](https://github.com/JollyPixel/editor/pull/1405) [`83fa128`](https://github.com/JollyPixel/editor/commit/83fa12891ff34d9de3626fda1f1721f1e674cc29) Thanks [@fraxken](https://github.com/fraxken)! - Avatars and game builds a browser already holds come back as a 304. `@jolly-pixel/accounts/node` exports `SqliteDatabase`, whose `run` returns `changes` and `lastInsertRowid`, and `ProjectFile` exposes a `revision` for its current document.
+
+### Patch Changes
+
+- [#1305](https://github.com/JollyPixel/editor/pull/1305) [`07fc4f6`](https://github.com/JollyPixel/editor/commit/07fc4f6e8b72cb30cdd8cef5dd24223a96b3d64f) Thanks [@fraxken](https://github.com/fraxken)! - Drop the `ts-pattern` dependency.
+
+- [#1385](https://github.com/JollyPixel/editor/pull/1385) [`6b043ba`](https://github.com/JollyPixel/editor/commit/6b043ba856f4c945dafc79167de4240bec635c8c) Thanks [@fraxken](https://github.com/fraxken)! - `PackageResolver.locate` and `resolve` now throw a `TypeError` for a specifier that is neither a package name nor a `./` or `../` path, such as an absolute path, instead of resolving it.
+
+- [#1296](https://github.com/JollyPixel/editor/pull/1296) [`ef13b5b`](https://github.com/JollyPixel/editor/commit/ef13b5bf3f6e9c186078ca519bac386179e0d072) Thanks [@fraxken](https://github.com/fraxken)! - The content route picks brotli or gzip by q-values, and 8.3 short-name segments such as `sprite~1.png` are rejected as `reserved`. `resolveContentType` is removed: use `contentType(path, DEFAULT_CONTENT_TYPES)` from `@openally/servo`.
+- Updated dependencies [[`07fc4f6`](https://github.com/JollyPixel/editor/commit/07fc4f6e8b72cb30cdd8cef5dd24223a96b3d64f), [`7aeedb0`](https://github.com/JollyPixel/editor/commit/7aeedb025f78af4aeee84c8bd461df6348aab0c0), [`af5c3cd`](https://github.com/JollyPixel/editor/commit/af5c3cd3d03230d86050ac3aa1555feb9d6a48a6), [`ef13b5b`](https://github.com/JollyPixel/editor/commit/ef13b5bf3f6e9c186078ca519bac386179e0d072)]:
+  - @jolly-pixel/network@8.0.0
+  - @jolly-pixel/asset-source@5.0.0
+
 ## 7.0.1
 
 ### Patch Changes

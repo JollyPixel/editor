@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/loop",
   "description": "Game loop and frame scheduling",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "exports": {
     ".": {
