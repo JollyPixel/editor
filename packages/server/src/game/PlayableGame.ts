@@ -23,7 +23,7 @@ import { PlayerPage } from "./PlayerPage.ts";
 // CONSTANTS
 const kGameBase = `..${GAME_URL_PATH}`;
 const kImmutable = "private, max-age=31536000, immutable";
-const kNoStore = "no-store";
+const kRevalidate = "private, no-cache";
 
 export interface GameBackend {
   readonly catalog: CatalogProjection;
@@ -96,7 +96,7 @@ export class PlayableGame {
     return {
       type: built.val.type,
       bytes: built.val.bytes,
-      cacheControl: record.revision === revision ? kImmutable : kNoStore
+      cacheControl: record.revision === revision ? kImmutable : kRevalidate
     };
   }
 

@@ -53,6 +53,7 @@ import {
 } from "../../http/node/binaryUpload.ts";
 import { ApiError } from "../../http/node/errors/ApiError.ts";
 import type { RequestScoped } from "../../http/node/RequestScoped.ts";
+import { sendUnlessFresh } from "../../http/node/sendUnlessFresh.ts";
 
 // CONSTANTS
 const kAvatarContentType = "image/webp";
@@ -112,18 +113,20 @@ interface AvatarVersion {
   [AVATAR_VERSION_PARAM]?: string | string[];
 }
 
-interface AvatarRoute {
-  Params: {
-    accountId: string;
-  };
+interface VersionedAvatarRoute {
   Querystring: AvatarVersion;
 }
 
-interface AgentAvatarRoute {
+interface AvatarRoute extends VersionedAvatarRoute {
+  Params: {
+    accountId: string;
+  };
+}
+
+interface AgentAvatarRoute extends VersionedAvatarRoute {
   Params: {
     tokenId: string;
   };
-  Querystring: AvatarVersion;
 }
 
 export async function accountsRoutes(
@@ -480,7 +483,7 @@ function avatarRoute(
         throw new ApiError(404, "not-found", "the account has no avatar");
       }
 
-      return sendAvatar(reply, stored, request.query);
+      return sendAvatar(request, reply, stored);
     }
   });
   app.route<AgentAvatarRoute>({
@@ -492,27 +495,27 @@ function avatarRoute(
         throw new ApiError(404, "not-found", "the agent has no avatar");
       }
 
-      return sendAvatar(reply, stored, request.query);
+      return sendAvatar(request, reply, stored);
     }
   });
 }
 
 function sendAvatar(
+  request: FastifyRequest<VersionedAvatarRoute>,
   reply: FastifyReply,
-  stored: StoredAvatar,
-  query: AvatarVersion
+  stored: StoredAvatar
 ): FastifyReply {
-  const version = query[AVATAR_VERSION_PARAM];
-
-  return reply
+  const version = request.query[AVATAR_VERSION_PARAM];
+  reply
     .header("content-type", kAvatarContentType)
     .header(
       "cache-control",
       version === stored.hash ? kImmutable : kRevalidate
     )
     .header("cross-origin-resource-policy", "same-origin")
-    .header("x-content-type-options", "nosniff")
-    .send(stored.bytes);
+    .header("x-content-type-options", "nosniff");
+
+  return sendUnlessFresh(request, reply, `"${stored.hash}"`, stored.bytes);
 }
 
 function requester(

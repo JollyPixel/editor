@@ -88,7 +88,7 @@ describe("ProjectGame", () => {
     assert.equal(new TextDecoder().decode(current.bytes), "png");
     assert.equal(current.type, "image/png");
     assert.equal(current.cacheControl, "private, max-age=31536000, immutable");
-    assert.equal(stale.cacheControl, "no-store");
+    assert.equal(stale.cacheControl, "private, no-cache");
   });
 
   test("serves a script's build at its module path, for good only at the current revision", async() => {
@@ -104,7 +104,7 @@ describe("ProjectGame", () => {
     assert.equal(new TextDecoder().decode(current.bytes), "export {};");
     assert.equal(current.type, "text/javascript");
     assert.equal(current.cacheControl, "private, max-age=31536000, immutable");
-    assert.equal(unversioned.cacheControl, "no-store");
+    assert.equal(unversioned.cacheControl, "private, no-cache");
     for (const path of ["scripts/my player.ts", "scripts/my player.js"]) {
       await assert.rejects(
         player.module(path, revision),

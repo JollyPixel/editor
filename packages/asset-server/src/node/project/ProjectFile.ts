@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -17,6 +18,7 @@ import { PROJECT_FILE_PATH } from "../../storage/stateDirectory.ts";
 
 // CONSTANTS
 const kRetiredOption = "snapshot";
+const kRevisionLength = 16;
 const kProjectFileSchema = z.object({
   version: z.literal(1),
   kinds: z.optional(z.record(
@@ -43,6 +45,7 @@ export class ProjectFile {
   readonly inMemory: boolean;
 
   #data: ProjectFileData;
+  #revision: string;
 
   static async read(
     root: string
@@ -137,10 +140,15 @@ export class ProjectFile {
     this.path = path.join(root, PROJECT_FILE_PATH);
     this.inMemory = options.inMemory ?? false;
     this.#data = structuredClone(data);
+    this.#revision = documentRevision(this.#data);
   }
 
   get data(): Readonly<Record<string, unknown>> {
     return this.#data;
+  }
+
+  get revision(): string {
+    return this.#revision;
   }
 
   get kinds(): ReadonlyMap<string, Readonly<Record<string, unknown>>> {
@@ -164,8 +172,12 @@ export class ProjectFile {
       );
     }
 
-    const previous = this.#data;
+    const previous = {
+      data: this.#data,
+      revision: this.#revision
+    };
     this.#data = structuredClone(result.val);
+    this.#revision = documentRevision(this.#data);
     if (this.inMemory) {
       return;
     }
@@ -176,7 +188,8 @@ export class ProjectFile {
       await fs.rename(temporary, this.path);
     }
     catch (error) {
-      this.#data = previous;
+      this.#data = previous.data;
+      this.#revision = previous.revision;
 
       throw error;
     }
@@ -233,6 +246,15 @@ function withoutRetired(
   return Object.fromEntries(
     Object.entries(record).filter(([key]) => key !== kRetiredOption)
   );
+}
+
+function documentRevision(
+  data: ProjectFileData
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify(data))
+    .digest("hex")
+    .slice(0, kRevisionLength);
 }
 
 function serialize(

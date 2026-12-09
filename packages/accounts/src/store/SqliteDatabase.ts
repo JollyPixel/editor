@@ -4,7 +4,9 @@ import path from "node:path";
 import type {
   DatabaseSync,
   SQLInputValue,
-  SQLOutputValue
+  SQLOutputValue,
+  StatementResultingChanges,
+  StatementSync
 } from "node:sqlite";
 
 // CONSTANTS
@@ -42,6 +44,7 @@ export class SqliteDatabase implements Disposable {
   }
 
   #db: DatabaseSync;
+  #statements = new Map<string, StatementSync>();
 
   constructor(
     db: DatabaseSync
@@ -53,6 +56,7 @@ export class SqliteDatabase implements Disposable {
   exec(
     sql: string
   ): void {
+    this.#statements.clear();
     this.#db.exec(sql);
   }
 
@@ -60,7 +64,7 @@ export class SqliteDatabase implements Disposable {
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow | undefined {
-    const row = this.#db.prepare(sql).get(...parameters);
+    const row = this.#statement(sql).get(...parameters);
 
     return row === undefined ? undefined : toPlainRow<TRow>(row);
   }
@@ -69,8 +73,7 @@ export class SqliteDatabase implements Disposable {
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow[] {
-    return this.#db
-      .prepare(sql)
+    return this.#statement(sql)
       .all(...parameters)
       .map((row) => toPlainRow<TRow>(row));
   }
@@ -78,8 +81,8 @@ export class SqliteDatabase implements Disposable {
   run(
     sql: string,
     ...parameters: SQLInputValue[]
-  ): void {
-    this.#db.prepare(sql).run(...parameters);
+  ): StatementResultingChanges {
+    return this.#statement(sql).run(...parameters);
   }
 
   transaction<TResult>(
@@ -100,6 +103,7 @@ export class SqliteDatabase implements Disposable {
   }
 
   close(): void {
+    this.#statements.clear();
     if (this.#db.isOpen) {
       this.#db.close();
     }
@@ -107,6 +111,18 @@ export class SqliteDatabase implements Disposable {
 
   [Symbol.dispose](): void {
     this.close();
+  }
+
+  #statement(
+    sql: string
+  ): StatementSync {
+    let statement = this.#statements.get(sql);
+    if (statement === undefined) {
+      statement = this.#db.prepare(sql);
+      this.#statements.set(sql, statement);
+    }
+
+    return statement;
   }
 }
 

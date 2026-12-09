@@ -102,7 +102,7 @@ const roster = AccountsRoster.join(client);
 ## 📚 API
 
 - [Accounts](./docs/Accounts.md): usernames, accounts, members, join modes, share links, agent tokens, invitations and errors.
-- [Server](./docs/Server.md): `Accounts`, `AccountsRealm`, `ShareLinks`, `AgentTokens`, `Invitations`, `AccountsDatabase`, `AvatarImage`, `AccountRoles`, `SessionCookie`, the HTTP routes and the `accounts` room.
+- [Server](./docs/Server.md): `Accounts`, `AccountsRealm`, `ShareLinks`, `AgentTokens`, `Invitations`, `AccountsDatabase`, `SqliteDatabase`, `AvatarImage`, `AccountRoles`, `SessionCookie`, the HTTP routes and the `accounts` room.
 - [Client](./docs/Client.md): `AccountsClient`, `AccountsRoutesClient`, `prehashPassword`, `credentialsBody` and `AccountsRoster`.
 
 > [!NOTE]

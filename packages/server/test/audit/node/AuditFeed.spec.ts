@@ -51,6 +51,18 @@ describe("AuditFeed", () => {
     ]);
   });
 
+  test("looks up each actor's account once per page", async() => {
+    using harness = await feedHarness();
+    for (let minute = 0; minute < 3; minute++) {
+      harness.edits("alice", `map-${minute}`, [minute, minute]);
+      harness.settings("bob", minute);
+    }
+
+    harness.feed.page(ADMIN, {});
+
+    assert.deepEqual(harness.accountLookups.toSorted(), ["alice", "bob"]);
+  });
+
   test("shows account rows and their actors to admins only, and filters rows", async() => {
     using harness = await feedHarness();
     harness.audit.record(accountEntry({

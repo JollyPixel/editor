@@ -133,7 +133,7 @@ describe("offline Play", () => {
       "api/game/modules/scripts/my%20player.ts.js?revision=older"
     );
 
-    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("cache-control"), "private, no-cache");
     assert.equal(await response.text(), "export const speed = 1;");
   });
 

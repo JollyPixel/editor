@@ -1,18 +1,17 @@
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
-import {
-  agentTokenId,
-  type Account,
-  type Member,
-  type AccountActivity,
-  type AgentToken
+import type {
+  Member,
+  AccountActivity
 } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
 import {
-  actorKey,
-  type AuditRecord,
-  type EditVersions
+  AuditActors,
+  type AuditActorLookups
+} from "./AuditActors.ts";
+import type {
+  AuditRecord,
+  EditVersions
 } from "./AuditEntry.ts";
 import { auditCsv } from "./AuditCsv.ts";
 import type {
@@ -37,19 +36,11 @@ import type {
 // CONSTANTS
 const kPageRows = 50;
 const kExportBatch = 500;
-const kShareSubjectPrefix = "share:";
 const kCursorPattern = /^(\d+)\.(\d+)$/;
-const kSystemNames: Readonly<Record<string, string>> = {
-  "fs-watcher": "Files on disk",
-  restore: "Restore",
-  "dependency-backfill": "Dependency backfill"
-};
 
-export interface AuditFeedOptions {
+export interface AuditFeedOptions extends AuditActorLookups {
   project: Pick<Project, "access">;
   audit: AuditLog;
-  account: (accountId: string) => Account | null;
-  agentToken: (subject: string) => AgentToken | null;
   assetPath: (assetId: string) => string | undefined;
 }
 
@@ -63,8 +54,7 @@ export interface AuditFeedQuery extends AuditQuery {
 export class AuditFeed {
   #project: Pick<Project, "access">;
   #audit: AuditLog;
-  #account: (accountId: string) => Account | null;
-  #agentToken: (subject: string) => AgentToken | null;
+  #actorLookups: AuditActorLookups;
   #assetPath: (assetId: string) => string | undefined;
 
   constructor(
@@ -72,8 +62,10 @@ export class AuditFeed {
   ) {
     this.#project = options.project;
     this.#audit = options.audit;
-    this.#account = options.account;
-    this.#agentToken = options.agentToken;
+    this.#actorLookups = {
+      account: options.account,
+      agentToken: options.agentToken
+    };
     this.#assetPath = options.assetPath;
   }
 
@@ -89,9 +81,10 @@ export class AuditFeed {
     );
     const rows = records.slice(0, limit);
     const last = rows.at(-1);
+    const actors = new AuditActors(this.#actorLookups);
 
     return {
-      rows: rows.map((record) => this.#resolve(record)),
+      rows: rows.map((record) => this.#resolve(record, actors)),
       next: records.length > limit && last !== undefined ?
         encodeCursor(last) :
         null
@@ -101,8 +94,10 @@ export class AuditFeed {
   actors(
     viewer: Member
   ): AuditActor[] {
+    const actors = new AuditActors(this.#actorLookups);
+
     return this.#audit.actors(this.#selection(viewer, {}))
-      .map((actor) => this.#actor(actor))
+      .map((actor) => actors.resolve(actor))
       .sort((left, right) => left.name.localeCompare(right.name));
   }
 
@@ -116,11 +111,12 @@ export class AuditFeed {
   * #rows(
     selection: AuditSelection
   ): IterableIterator<AuditRow> {
+    const actors = new AuditActors(this.#actorLookups);
     let after: AuditPosition | undefined;
     do {
       const records = this.#audit.page(selection, kExportBatch, after);
       for (const record of records) {
-        yield this.#resolve(record);
+        yield this.#resolve(record, actors);
       }
       after = records.length === kExportBatch ? records.at(-1) : undefined;
     }
@@ -147,10 +143,11 @@ export class AuditFeed {
   }
 
   #resolve(
-    record: AuditRecord
+    record: AuditRecord,
+    actors: AuditActors
   ): AuditRow {
     const { id, entry } = record;
-    const actor = this.#actor(entry.actor);
+    const actor = actors.resolve(entry.actor);
     switch (entry.type) {
       case "edits": {
         const { assetId, versions, ...run } = entry;
@@ -209,72 +206,6 @@ export class AuditFeed {
       default:
         return entry satisfies never;
     }
-  }
-
-  #actor(
-    actor: EventStore.Actor
-  ): AuditActor {
-    const key = actorKey(actor);
-    if (actor.type === "system") {
-      return {
-        key,
-        id: null,
-        name: kSystemNames[actor.source] ?? actor.source,
-        kind: "system"
-      };
-    }
-    if (actor.id.startsWith(kShareSubjectPrefix)) {
-      return {
-        key,
-        id: null,
-        name: "Share link guest",
-        kind: "share"
-      };
-    }
-    if (agentTokenId(actor.id) !== null) {
-      return this.#agentActor(key, actor.id);
-    }
-
-    const account = this.#account(actor.id);
-
-    return account === null ?
-      {
-        key,
-        id: actor.id,
-        name: "Deleted user",
-        kind: "deleted"
-      } :
-      {
-        key,
-        id: actor.id,
-        name: account.username,
-        kind: "user"
-      };
-  }
-
-  #agentActor(
-    key: string,
-    subject: string
-  ): AuditActor {
-    const token = this.#agentToken(subject);
-    if (token !== null) {
-      const owner = this.#account(token.ownerId);
-      if (owner !== null) {
-        return {
-          key,
-          id: subject,
-          name: `${token.name} (${owner.username})`,
-          kind: "agent"
-        };
-      }
-    }
-
-    return {
-      key,
-      id: subject,
-      name: "Deleted golem",
-      kind: "deleted"
-    };
   }
 
   #asset(

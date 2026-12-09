@@ -387,6 +387,34 @@ The database records its schema version. Opening one written with another versio
 
 Closes the database. It is also `Disposable`.
 
+## `SqliteDatabase`
+
+The `node:sqlite` connection under `AccountsDatabase`, exported for other stores that keep their own SQLite file. Each SQL text is prepared once and reused while the connection stays open.
+
+### `SqliteDatabase.open(location?)`
+
+Opens or creates the database at `location`, with the same directory and file modes as [`AccountsDatabase.open`](#accountsdatabaseopenlocation). `":memory:"` (`IN_MEMORY_LOCATION`, the default) keeps everything in memory. File databases use WAL. Foreign keys are enforced.
+
+### `exec(sql)`
+
+Runs one or more statements without parameters, such as a schema. It drops the prepared statements, so a query prepared before a schema change sees the new columns.
+
+### `get(sql, ...parameters)` and `all(sql, ...parameters)`
+
+Answer the first row, or `undefined`, and every row, as plain objects.
+
+### `run(sql, ...parameters)`
+
+Runs a statement and answers its `changes` and `lastInsertRowid`.
+
+### `transaction(body)`
+
+Runs `body` inside `BEGIN IMMEDIATE` and answers its result. A throw rolls the transaction back and propagates.
+
+### `close()`
+
+Closes the connection; closing twice does nothing. It is also `Disposable`.
+
 ## `AvatarImage`
 
 An uploaded avatar, encoded for storage. Only `@jolly-pixel/accounts/node` loads `sharp`.
@@ -484,7 +512,7 @@ The body is an image of at most 2 MiB (`AVATAR_MAX_BYTES`). It replaces the avat
 
 ### `GET <id>/avatar`
 
-Answers the account's avatar as `image/webp`, or 404 `not-found`. No session is needed: account ids are random UUIDs. When `?v=` names the current hash, the reply is cached as `immutable` for a year; otherwise it is `no-cache`. `Cross-Origin-Resource-Policy: same-origin` keeps other sites from embedding it.
+Answers the account's avatar as `image/webp`, or 404 `not-found`. No session is needed: account ids are random UUIDs. When `?v=` names the current hash, the reply is cached as `immutable` for a year; otherwise it is `no-cache`. Every reply carries the hash as its `ETag`, and a request whose `If-None-Match` names it gets 304 with no body. `Cross-Origin-Resource-Policy: same-origin` keeps other sites from embedding it.
 
 ### `GET agents/<token id>/avatar`
 

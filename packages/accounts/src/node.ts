@@ -2,6 +2,7 @@ export * from "./Accounts.ts";
 export * from "./AccountsRealm.ts";
 export * from "./auth/AccountRoles.ts";
 export * from "./store/AccountsDatabase.ts";
+export { SqliteDatabase } from "./store/SqliteDatabase.ts";
 export * from "./avatar/AvatarImage.ts";
 export type { AccountsThrottleOptions } from "./auth/AccountsThrottle.ts";
 export * from "./auth/errors/AccountsThrottledError.ts";

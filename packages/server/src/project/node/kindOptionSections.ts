@@ -2,6 +2,7 @@
 import * as z from "zod";
 import type { Schema } from "@jolly-pixel/network";
 import type { AssetKindDescriptor } from "@jolly-pixel/asset-server";
+import type { KindPackage } from "@jolly-pixel/asset-server/node";
 
 // Import Internal Dependencies
 import {
@@ -12,12 +13,28 @@ import {
 
 // CONSTANTS
 const kLabelSeparator = " › ";
+const kPackageSections = new WeakMap<KindPackage, KindOptionSection[]>();
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
 
 interface Bounds {
   min?: number;
   max?: number;
+}
+
+export function kindPackageSections(
+  kindPackage: KindPackage
+): readonly KindOptionSection[] {
+  let sections = kPackageSections.get(kindPackage);
+  if (sections === undefined) {
+    sections = kindOptionSections(
+      kindPackage.optionsSchema,
+      kindPackage.descriptors
+    );
+    kPackageSections.set(kindPackage, sections);
+  }
+
+  return sections;
 }
 
 export function kindOptionSections(
