@@ -9,6 +9,7 @@ import { BlockPreviewMeshes } from "./BlockPreviewMeshes.ts";
 
 export class BlockPreviewSubject implements TurntableSubject {
   readonly #meshes: BlockPreviewMeshes;
+  #block: ResolvedBlockDefinition | null = null;
 
   constructor(
     sources: BlockRenderSources
@@ -17,19 +18,20 @@ export class BlockPreviewSubject implements TurntableSubject {
   }
 
   get mesh(): THREE.Mesh | null {
-    return this.#meshes.entries[0]?.mesh ?? null;
+    return this.#block === null ?
+      null :
+      this.#meshes.entry(this.#block).mesh;
   }
 
   set block(
     block: ResolvedBlockDefinition | null
   ) {
+    this.#block = block;
     this.#meshes.sync(block === null ? [] : [block]);
   }
 
-  refresh(
-    time: number
-  ): void {
-    this.#meshes.refresh(time);
+  refresh(): boolean {
+    return this.#meshes.refresh();
   }
 
   dispose(): void {

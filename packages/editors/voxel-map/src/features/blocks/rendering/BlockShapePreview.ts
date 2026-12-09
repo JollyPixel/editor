@@ -86,7 +86,9 @@ export class BlockShapePreview extends LitElement {
       this.#build();
     }
     else if (changed.has("block")) {
-      this.#renderer.subject.block = this.block;
+      this.#renderer.update((subject) => {
+        subject.block = this.block;
+      });
     }
   }
 

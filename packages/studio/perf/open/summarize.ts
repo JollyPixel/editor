@@ -9,6 +9,7 @@ import {
   type OpenMeasurement
 } from "./Sample.ts";
 import { ResultsFile } from "../report/ResultsFile.ts";
+import { PROCESS_LOAD_COLUMNS } from "../common/processLoad.ts";
 
 type OpenGroup = MeasurementGroup<OpenMeasurement>;
 
@@ -35,6 +36,12 @@ const kColumns: Column[] = [
   { title: "socket KB", cell: (group) => group.median((item) => item.socketKB) },
   { title: "script ms", cell: (group) => group.median((item) => item.cdp.scriptMs) }
 ];
+const kProcessColumns: Column[] = PROCESS_LOAD_COLUMNS.map(([title, pick]) => {
+  return {
+    title,
+    cell: (group) => group.median((item) => (item.processes === undefined ? undefined : pick(item.processes)))
+  };
+});
 const kMemoryColumns: Column[] = [
   { title: "allocated MB", cell: (group) => group.median((item) => item.memory?.allocatedMB) },
   {
@@ -62,9 +69,11 @@ const groups = MeasurementGroup.groupBy(
   measurements,
   (item) => [item.editor, item.mode, item.phase, item.label]
 ).sort(compareGroups);
-const columns = measurements.some((item) => item.memory !== undefined) ?
-  [...kColumns, ...kMemoryColumns] :
-  kColumns;
+const columns = [
+  ...kColumns,
+  ...(measurements.some((item) => item.processes !== undefined) ? kProcessColumns : []),
+  ...(measurements.some((item) => item.memory !== undefined) ? kMemoryColumns : [])
+];
 
 const summary = new MarkdownTable(
   columns.map(({ title }) => title),

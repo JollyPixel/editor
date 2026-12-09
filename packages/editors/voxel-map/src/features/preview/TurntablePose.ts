@@ -22,6 +22,13 @@ export class TurntablePose implements PreviewAngle {
   #targetYaw = PREVIEW_REST_ANGLE.yaw;
   #targetPitch = PREVIEW_REST_ANGLE.pitch;
   #spinning = true;
+  readonly #onChange: () => void;
+
+  constructor(
+    onChange: () => void = () => void 0
+  ) {
+    this.#onChange = onChange;
+  }
 
   get yaw(): number {
     return this.#yaw;
@@ -33,6 +40,12 @@ export class TurntablePose implements PreviewAngle {
 
   get spinning(): boolean {
     return this.#spinning;
+  }
+
+  get moving(): boolean {
+    return this.#spinning ||
+      this.#yaw !== this.#targetYaw ||
+      this.#pitch !== this.#targetPitch;
   }
 
   advance(
@@ -58,6 +71,7 @@ export class TurntablePose implements PreviewAngle {
     else {
       this.#spinning = true;
       this.#targetPitch = this.#pitch;
+      this.#onChange();
     }
   }
 
@@ -65,6 +79,7 @@ export class TurntablePose implements PreviewAngle {
     this.#spinning = false;
     this.#targetYaw = this.#yaw;
     this.#targetPitch = this.#pitch;
+    this.#onChange();
   }
 
   turn(
@@ -76,6 +91,7 @@ export class TurntablePose implements PreviewAngle {
     this.#pitch = clampPitch(this.#pitch + pitchRadians);
     this.#targetYaw = this.#yaw;
     this.#targetPitch = this.#pitch;
+    this.#onChange();
   }
 
   stepYaw(
@@ -83,6 +99,7 @@ export class TurntablePose implements PreviewAngle {
   ): void {
     this.#spinning = false;
     this.#targetYaw = nextQuarter(this.#targetYaw, direction);
+    this.#onChange();
   }
 
   stepPitch(
@@ -90,6 +107,7 @@ export class TurntablePose implements PreviewAngle {
   ): void {
     this.#spinning = false;
     this.#targetPitch = clampPitch(nextQuarter(this.#targetPitch, direction));
+    this.#onChange();
   }
 
   reset(): void {
@@ -98,6 +116,7 @@ export class TurntablePose implements PreviewAngle {
     this.#targetYaw = PREVIEW_REST_ANGLE.yaw;
     this.#targetPitch = PREVIEW_REST_ANGLE.pitch;
     this.#spinning = true;
+    this.#onChange();
   }
 }
 

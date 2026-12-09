@@ -6,6 +6,10 @@ import type {
 
 // Import Internal Dependencies
 import {
+  processLoad,
+  type ProcessLoad
+} from "../common/processLoad.ts";
+import {
   longFramesWithin,
   type ProbeFrame,
   type ProbeSnapshot
@@ -65,6 +69,7 @@ export interface OpenMeasurement {
   socketKB: number;
   profileFile?: string;
   memory?: OpenMemory;
+  processes?: ProcessLoad;
 }
 
 export type OpenContext = Pick<
@@ -149,7 +154,8 @@ export class OpenSample {
         minorGc: memory.gc.minor,
         majorGc: memory.gc.major,
         heapProfileFile: memory.heapProfileFile
-      }
+      },
+      processes: processLoad(recording.processes)
     };
   }
 

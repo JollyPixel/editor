@@ -39,10 +39,10 @@ function sourcesWithGroups() {
 }
 
 describe("BlockRenderSources.watchChanges", () => {
-  it("reports each change once, the atlases before the material groups", () => {
+  it("reports every change since the last poll, once", () => {
     const { atlases, materialGroups, sources } = sourcesWithGroups();
     const changes = sources.watchChanges();
-    assert.equal(changes.poll(), null);
+    assert.deepEqual(changes.poll(), new Set());
 
     atlases.registerTexture(
       "atlas",
@@ -52,14 +52,29 @@ describe("BlockRenderSources.watchChanges", () => {
       id: "gold",
       metalness: 1
     });
-    assert.equal(changes.poll(), "atlases");
-    assert.equal(changes.poll(), null);
+    assert.deepEqual(
+      changes.poll(),
+      new Set(["atlases", "materialGroups", "textures"])
+    );
+    assert.deepEqual(changes.poll(), new Set());
 
     materialGroups.define({
       id: "gold",
       metalness: 0.5
     });
-    assert.equal(changes.poll(), "materialGroups");
-    assert.equal(changes.poll(), null);
+    assert.deepEqual(changes.poll(), new Set(["materialGroups"]));
+    assert.deepEqual(changes.poll(), new Set());
+  });
+
+  it("reports an atlas texture whose pixels changed", () => {
+    const { atlases, sources } = sourcesWithGroups();
+    const texture = new THREE.Texture<AtlasImage>(document.createElement("canvas"));
+    atlases.registerTexture("atlas", texture);
+    const changes = sources.watchChanges();
+
+    texture.needsUpdate = true;
+
+    assert.deepEqual(changes.poll(), new Set(["textures"]));
+    assert.deepEqual(changes.poll(), new Set());
   });
 });

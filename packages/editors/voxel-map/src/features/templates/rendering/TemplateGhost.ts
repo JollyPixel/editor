@@ -60,7 +60,7 @@ export class TemplateGhost extends THREE.Group {
     template: VoxelTemplate,
     transform: VoxelTransform
   ): void {
-    if (this.#changes.poll() === "atlases") {
+    if (this.#changes.poll().has("atlases")) {
       this.#clearMeshes();
       this.#clearMaterials();
       this.#pieces.clear();

@@ -11,9 +11,6 @@ import type { BlockRenderSources } from "./BlockRenderSources.ts";
 import type { BlockRenderChanges } from "./BlockRenderChanges.ts";
 import { buildBlockPreviewMesh } from "./blockPreviewMesh.ts";
 
-// CONSTANTS
-const kOpacityCheckIntervalMs = 250;
-
 export interface BlockPreviewEntry {
   readonly block: ResolvedBlockDefinition;
   readonly mesh: THREE.Mesh;
@@ -24,8 +21,7 @@ export class BlockPreviewMeshes {
   readonly #sources: BlockRenderSources;
   readonly #pieces: BlockPieces;
   readonly #changes: BlockRenderChanges;
-  #entries: BlockPreviewEntry[] = [];
-  #checkedAt = 0;
+  readonly #entries = new Map<number, BlockPreviewEntry>();
 
   constructor(
     sources: BlockRenderSources
@@ -35,71 +31,75 @@ export class BlockPreviewMeshes {
     this.#changes = sources.watchChanges();
   }
 
-  get entries(): readonly BlockPreviewEntry[] {
-    return this.#entries;
+  entry(
+    block: ResolvedBlockDefinition
+  ): BlockPreviewEntry {
+    const existing = this.#entries.get(block.id);
+    if (existing?.block === block) {
+      return existing;
+    }
+    if (existing !== undefined) {
+      this.#remove(existing);
+    }
+
+    const created = this.#create(block);
+    this.#entries.set(block.id, created);
+
+    return created;
   }
 
   sync(
-    blocks: readonly ResolvedBlockDefinition[]
+    blocks: Iterable<ResolvedBlockDefinition>
   ): void {
-    const previous = new Map(
-      this.#entries.map((entry) => [entry.block.id, entry])
-    );
-    this.#entries = blocks.map((block) => {
-      const existing = previous.get(block.id);
-      previous.delete(block.id);
-      if (existing?.block === block) {
-        return existing;
+    const kept = new Set<number>();
+    for (const block of blocks) {
+      this.entry(block);
+      kept.add(block.id);
+    }
+    for (const [id, entry] of this.#entries) {
+      if (!kept.has(id)) {
+        this.#remove(entry);
+        this.#entries.delete(id);
       }
-      if (existing !== undefined) {
-        this.#remove(existing);
-      }
-
-      return this.#create(block);
-    });
-
-    for (const entry of previous.values()) {
-      this.#remove(entry);
     }
   }
 
-  refresh(
-    time: number
-  ): void {
-    const change = this.#changes.poll();
-    if (change === "atlases") {
-      this.#rebuild(() => true);
+  entries(): IterableIterator<BlockPreviewEntry> {
+    return this.#entries.values();
+  }
+
+  * meshes(): IterableIterator<THREE.Mesh> {
+    for (const entry of this.#entries.values()) {
+      yield entry.mesh;
     }
-    else if (change === "materialGroups") {
-      this.#rebuild((entry) => entry.block.materialGroup !== undefined);
+  }
+
+  refresh(): boolean {
+    const changes = this.#changes.poll();
+    if (changes.size === 0) {
+      return false;
     }
-    else if (time - this.#checkedAt >= kOpacityCheckIntervalMs) {
-      this.#checkedAt = time;
-      this.#rebuild(
-        (entry) => this.#findEmptySlots(entry.block) !== entry.emptySlots
-      );
+
+    let rebuilt = false;
+    for (const entry of this.#entries.values()) {
+      const stale = changes.has("atlases") ||
+        (changes.has("materialGroups") && entry.block.materialGroup !== undefined) ||
+        this.#findEmptySlots(entry.block) !== entry.emptySlots;
+      if (stale) {
+        this.#remove(entry);
+        this.#entries.set(entry.block.id, this.#create(entry.block));
+        rebuilt = true;
+      }
     }
+
+    return rebuilt;
   }
 
   dispose(): void {
-    for (const entry of this.#entries) {
+    for (const entry of this.#entries.values()) {
       this.#remove(entry);
     }
-    this.#entries = [];
-  }
-
-  #rebuild(
-    stale: (entry: BlockPreviewEntry) => boolean
-  ): void {
-    this.#entries = this.#entries.map((entry) => {
-      if (!stale(entry)) {
-        return entry;
-      }
-
-      this.#remove(entry);
-
-      return this.#create(entry.block);
-    });
+    this.#entries.clear();
   }
 
   #create(

@@ -1,6 +1,6 @@
 # Benchmarking editor opens
 
-How to measure what it costs to open an editor from the studio, what an open editor costs while it sits there, and how to A/B a change against either. The tools live in `packages/studio/perf/`, on top of the CDP recorder, page scripts and profile readers of `@jolly-pixel/cdp`, starting with [`perf/open/measure.ts`](../../perf/open/measure.ts); the latest results are in [Every editor, 26 November 2026](./full-run-2026-11-26.md).
+How to measure what it costs to open an editor from the studio, what an open editor costs while it sits there, and how to A/B a change against either. The tools live in `packages/studio/perf/`, on top of the CDP recorder, page scripts and profile readers of `@jolly-pixel/cdp`, starting with [`perf/open/measure.ts`](../../perf/open/measure.ts); the latest results are in [Three.js editors, 9 December 2026](./three-editors-2026-12-09.md).
 
 ## What is measured
 
@@ -11,6 +11,7 @@ One measurement is one double-click on an asset row, timed until the editor fram
 - `busy before ready` and `busy after ready`: the summed duration of long animation frames on either side of `ready`. Same-origin frames share the shell's main thread, so the shell's observer sees the frames' work too.
 - Boot steps: every `logger.step()` of `host.boot`, `host.session`, `editor.runtime` and the editor, read from the `<namespace>:<step>` User Timing measures the step records in the frame. No debug flag is needed. Steps run concurrently, so their durations overlap; read the `start` and `end` columns, not the sum.
 - Transfer: the frame's Resource Timing entries (requests, transfer and decoded bytes) and the WebSocket bytes received after the click.
+- Processes: the CPU time of Chrome's renderer, GPU and browser processes over the open and its settle time, as a percentage of one core, and on Windows how busy the GPU's 3D engine was for Chrome's GPU process (`ProcessUsage` of `@jolly-pixel/cdp`). `perf:summary` adds the `renderer CPU %`, `GPU process CPU %`, `browser CPU %`, `GPU 3D %` and `GPU all engines %` columns, the same as `perf:steady`. The shell and its same-origin editor frames share one renderer process. A `restart` open runs in a persistent context, which has no handle on its processes, and records none.
 
 The page probe ([`perf/studio/pageProbe.ts`](../../perf/studio/pageProbe.ts)) is an init script, so it runs in the shell and in every editor frame before their own code. An open whose shell recorded no `dblclick`, or whose frame never reported `ready`, fails and is left out of the results instead of counting as 0 ms.
 
@@ -82,7 +83,7 @@ Results files carry a `kind`: `open` for `perf:open` and `perf:ab`, `steady` for
 Laptop speed drifts with power and thermal state, so never compare two runs taken at different times. Compare variants inside one interleaved run:
 
 ```bash
-$ pnpm run perf:ab --plan docs/performance/full-run-2026-11-26-preview.json --rounds 4 --out perf-results/ab.json
+$ pnpm run perf:ab --plan perf-results/plan.json --rounds 4 --out perf-results/ab.json
 $ pnpm run perf:summary perf-results/ab.json --control control
 ```
 
@@ -102,7 +103,7 @@ A plan file lists the `editors`, `modes` and follow-up `phases` as arrays, plus 
 Put the change behind a `localStorage` flag that defaults to off, so control and variant run the same bundle. Apply the patch to the main checkout, rebuild the changed workspaces and the studio shell, serve it, run `perf:ab`, then `git apply -R` the patch:
 
 ```bash
-$ git apply packages/studio/docs/performance/full-run-2026-11-26.patch
+$ git apply packages/studio/docs/performance/three-editors-2026-12-09.patch
 $ pnpm run build
 $ cd packages/studio
 $ pnpm exec vite build --sourcemap
@@ -117,7 +118,7 @@ $ node perf/serve/build.ts --port 3014 --compression
 
 To compare two commits, build the other commit's shell in a worktree and serve it with `--shell`. On Windows keep the worktree path short, as deep scratch paths exceed `MAX_PATH` during the build.
 
-[`full-run-2026-11-26.patch`](./full-run-2026-11-26.patch) holds the experiments of the [26 November report](./full-run-2026-11-26.md). It is measurement scaffolding, not a fix to merge, and applies to `ef13b5bf3`.
+[`three-editors-2026-12-09.patch`](./three-editors-2026-12-09.patch) holds the experiments of the [9 December report](./three-editors-2026-12-09.md). It is measurement scaffolding, not a fix to merge, and applies to `83fa12891`.
 
 Do not build or run tests while a measurement runs.
 
@@ -202,7 +203,7 @@ $ node perf/steady/measure.ts --mode online --rounds 3 --seconds 5
 $ node perf/steady/measure.ts --editors voxel-model --storage '{"bench:no-environment":"1"}'
 ```
 
-Opens each editor in a new browser, waits as long as `perf:open` settles, then measures four scenarios of `--seconds` each: `away` (pointer off the canvas), `hover` (pointer resting at the center of the largest canvas of the frame), `orbit` (middle-button drag in circles) and `panels` (pointer nudged every 400 ms over a corner of the frame that has no canvas). Each scenario records main-thread and script time from the CDP `Performance` metrics, allocations with collected objects, garbage collection, and `requestAnimationFrame` pacing in the frame. It also counts the frame's WebGPU renders (`getCurrentTexture` calls): `wakes` is the number of renders that came more than 100 ms after the previous one, and `idle %` is the share of the scenario spent in those gaps. Without WebGPU in the browser there is nothing to count, so the scenario fails instead of reporting zero renders. It prints a table of medians and writes `--out` (default `perf-results/steady.json`) and one `.heapprofile` per scenario into `--profiles`. `--scenarios`, `--editors`, `--mode`, `--storage` and `--base` select what runs.
+Opens each editor in a new browser, waits as long as `perf:open` settles, then measures four scenarios of `--seconds` each: `away` (pointer off the canvas), `hover` (pointer resting at the center of the largest canvas of the frame), `orbit` (middle-button drag in circles) and `panels` (pointer nudged every 400 ms over a corner of the frame that has no canvas). Each scenario records main-thread and script time from the CDP `Performance` metrics, allocations with collected objects, garbage collection, and `requestAnimationFrame` pacing in the frame. It also counts the frame's WebGPU renders (`getCurrentTexture` calls): `wakes` is the number of renders that came more than 100 ms after the previous one, and `idle %` is the share of the scenario spent in those gaps. The same process columns as an open's give the CPU of the renderer, GPU and browser processes and the GPU 3D engine's busy time over the scenario, each scenario waiting about a second for the first GPU counter sample before it starts. Without WebGPU in the browser there is nothing to count, so the scenario fails instead of reporting zero renders. It prints a table of medians and writes `--out` (default `perf-results/steady.json`) and one `.heapprofile` per scenario into `--profiles`. `--scenarios`, `--editors`, `--mode`, `--storage` and `--base` select what runs.
 
 ### The server
 
@@ -231,11 +232,13 @@ Small pages that isolate one browser cost:
 $ node perf/probes/firstUse.ts
 $ node perf/probes/pipelineCompile.ts --pipelines 24 --rounds 6
 $ node perf/probes/pipelineCensus.ts --editors voxel-map,scene --out perf-results/pipelines.json
+$ node perf/probes/libraryPaint.ts --mode online --warm --rounds 3
 ```
 
 - `firstUse`: WebGPU adapter and device, `AudioContext`, WebGL and 2D canvas creation, in a fresh browser, in a new iframe, and in a new studio shell document.
 - `pipelineCompile`: N WebGPU render pipelines created with `createRenderPipeline` against `createRenderPipelineAsync`.
 - `pipelineCensus`: opens each editor (after a first open and a shell reload, unless `--cold`) with `GPUDevice` and `setPipeline` wrapped in every frame of the page. For each document that built a pipeline, it prints the pipelines and shader modules, the editor's `boot:compile` step, and the pipelines drawn by the end of that step, created by then but not drawn, and created after, grouped by the material in three.js's pipeline label. `--out` keeps every pipeline's creation, ready and first-use times next to the page's User Timing measures. `--mode`, `--settle`, `--storage` and `--base` work as for `perf:open`.
+- `libraryPaint`: opens voxel-map (after a first open and a shell reload with `--warm`) with `putImageData`, `drawImage`, `copyTextureToBuffer`, `GPUBuffer.mapAsync`, `crypto.subtle.digest`, `createImageBitmap` and `indexedDB.open` wrapped in the editor frame. It prints, from the click, when the block library's canvas was created, the frames in which its readback copies were issued, how long each readback waited, the time and drawn pixel count of every cell it painted (`cached` for a thumbnail drawn from the cache), and when each thumbnail cache step started and how long it took. A cell with 0 drawn pixels was rendered before its pipelines existed. `--warm` runs the measured open in the context of the first one, so it reads the thumbnails that open stored. `--rounds`, `--mode`, `--settle`, `--storage` and `--base` work as for `perf:open`.
 
 ### Bundles
 
@@ -245,8 +248,8 @@ $ node perf/analyze/bundle.ts --editors voxel-map,voxel-model,pixel-art,scene,so
 
 Needs the source-map build. Without `--editors`, it reads voxel-map, voxel-model and pixel-art. Prints, per editor, the eager chunks (the entry plus its `modulepreload` links) raw, gzip and brotli, and their bytes by package, then the lazy chunks. Bytes the minifier emits without a mapping show as `(unmapped)`.
 
-## Environment of the 26 November 2026 run
+## Environment of the 9 December 2026 run
 
 - Windows 11 Pro 26200, Intel Core Ultra 9 285HX laptop with 32 GB, integrated Intel Graphics (Xe-LPG) only.
 - Playwright 1.65.0 with Chromium 158.0.8127.18, headed. WebGL runs through ANGLE on Direct3D 11, WebGPU through Dawn on Direct3D 12.
-- Node.js 24.18, studio built from `ef13b5bf3` and served by `perf/serve/build.ts`.
+- Node.js 24.18, studio built from `83fa12891` and served by `perf/serve/build.ts`.

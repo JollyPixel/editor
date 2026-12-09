@@ -53,14 +53,20 @@ export class TemplatePreviewSubject implements TurntableSubject {
     this.#rebuild();
   }
 
-  refresh(): void {
-    const change = this.#changes.poll();
-    if (change === "atlases") {
+  refresh(): boolean {
+    const changes = this.#changes.poll();
+    if (changes.has("atlases")) {
       this.invalidate();
+
+      return true;
     }
-    else if (change === "materialGroups") {
+    if (changes.has("materialGroups")) {
       this.#rebuild();
+
+      return true;
     }
+
+    return false;
   }
 
   dispose(): void {

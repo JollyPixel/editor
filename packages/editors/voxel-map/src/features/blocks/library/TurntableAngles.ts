@@ -20,6 +20,12 @@ export class TurntableAngles {
     return this.#angle(this.#yawForBlock(blockId));
   }
 
+  atRest(
+    blockId: number
+  ): boolean {
+    return !this.#yaws.has(blockId);
+  }
+
   advance(
     blockId: number
   ): PreviewAngle {

@@ -3,8 +3,7 @@ import {
   BENCH_CHROMIUM_ARGS,
   forgetLocalStorage,
   prewarmGpuAdapter,
-  seedLocalStorage,
-  type Tracer
+  seedLocalStorage
 } from "@jolly-pixel/cdp";
 import {
   chromium,
@@ -99,7 +98,7 @@ export class BenchBrowser {
     return this.#browser;
   }
 
-  get tracer(): Tracer | undefined {
+  get handle(): Browser | undefined {
     return this.#browser ?? undefined;
   }
 

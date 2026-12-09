@@ -39,7 +39,7 @@ const browser = await chromium.launch({ args: BENCH_CHROMIUM_ARGS });
 const page = await browser.newPage();
 const recorder = await PageRecorder.attach(page, {
   cpuThrottle: 4,
-  tracer: browser
+  browser
 });
 await page.goto("http://localhost:3004/");
 await recorder.emulateNetwork(NETWORK_PRESETS["fast-4g"]);
@@ -58,10 +58,12 @@ console.log(recording.metrics.change("TaskDuration"), recording.memory?.gc);
 
 ### PageRecorder
 
-`PageRecorder.attach(page, { cpuThrottle?, tracer? })` opens a CDP session on
+`PageRecorder.attach(page, { cpuThrottle?, browser? })` opens a CDP session on
 a Playwright page and enables the `Performance` domain. A `cpuThrottle` above 1
-slows the CPU by that factor. `tracer` is the Playwright `Browser` that records
-GC pauses; a persistent context has none, so it cannot record memory.
+slows the CPU by that factor. `browser` is the Playwright `Browser`: it records
+traces and GC pauses, and adds a `ProcessUsage` recording to every `record`
+call. A persistent context has none, so it records no memory, trace or
+process usage.
 
 `emulateNetwork(conditions)` applies a `NetworkConditions` latency (ms) and
 throughput (bytes per second), usually one of `NETWORK_PRESETS` (`fast-4g`,
@@ -79,14 +81,39 @@ throughput (bytes per second), usually one of `NETWORK_PRESETS` (`fast-4g`,
   `CPU_SAMPLING_INTERVAL_US` (200 µs).
 - `memory`: set when `plan.heapProfile` names a file. Holds the sampled heap
   profile file, the bytes it allocated, and the main-thread GC pauses. Throws
-  before recording anything when the recorder has no `tracer`.
+  before recording anything when the recorder has no `browser`.
+- `processes`: set when the recorder has a `browser`. See
+  [ProcessUsage](#processusage).
 
 When `plan.trace` names a file, the recorder also writes a Chrome trace of
-the `TIMELINE_CATEGORIES` there. It needs the `tracer` too, so a plan cannot
-ask for both a trace and a heap profile.
+the `TIMELINE_CATEGORIES` there. It needs the `browser` too, and the browser
+has one tracer, so a plan cannot ask for both a trace and a heap profile.
 
 Profiles stop and are written as JSON, creating missing folders, even when
 `action` throws; the error is then rethrown.
+
+### ProcessUsage
+
+`ProcessUsage.start(browser)` snapshots the CPU time of every browser process
+through `SystemInfo.getProcessInfo`; `stop()` returns a
+`ProcessUsageRecording`:
+
+- `elapsedMs`: wall time between `start` and `stop`.
+- `cpuMs`: CPU milliseconds per Chrome process type (`browser`, `renderer`,
+  `GPU`, `utility`), summed over the processes of that type. A process started
+  during the recording counts from zero; one that exited is left out.
+- `gpu`: on Windows, the GPU engine time of Chrome's GPU process, read from the
+  `\GPU Engine(pid_*)\Running Time` counters that `typeperf` samples once a
+  second. `windowMs` is the time between the first and the last sample, and
+  `busyMs` the running time per engine type (`3D`, `Copy`, `Compute`, or
+  `other` for an unnamed engine) over that window. Engines run in parallel, so
+  their sum can exceed `windowMs`. `start` waits for the first sample, up to
+  5 s. `null` on other platforms, when `typeperf` took fewer than two samples,
+  or when Chrome has no GPU process. The desktop compositor's time presenting
+  the window is not included.
+
+`GpuEngineSamples.parse(csv)` reads `typeperf` output; `usage()` returns that
+`gpu` value.
 
 ### Page scripts
 

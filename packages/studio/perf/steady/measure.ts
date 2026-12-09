@@ -18,6 +18,10 @@ import {
   type MeasurementPick
 } from "../report/MeasurementGroup.ts";
 import { alternatingRounds } from "../common/alternatingRounds.ts";
+import {
+  describeProcessLoad,
+  PROCESS_LOAD_COLUMNS
+} from "../common/processLoad.ts";
 import { BenchBrowser } from "../studio/BenchBrowser.ts";
 import {
   BenchEditors,
@@ -58,7 +62,11 @@ const kSummaryColumns: [string, MeasurementPick<SteadyMeasurement>][] = [
   ["idle %", (item) => (item.idleMs * 100) / item.elapsedMs],
   ["worst frame ms", (item) => item.worstFrameMs],
   ["long frames ms", (item) => item.longFramesMs],
-  ["heap growth MB", (item) => item.heapGrowthMB]
+  ["heap growth MB", (item) => item.heapGrowthMB],
+  ...PROCESS_LOAD_COLUMNS.map(([title, pick]): [string, MeasurementPick<SteadyMeasurement>] => [
+    title,
+    (item) => (item.processes === undefined ? undefined : pick(item.processes))
+  ])
 ];
 
 const { values: args } = parseArgs({
@@ -151,7 +159,8 @@ async function* measureEditor(
         `gc ${pauses(measurement.minorGc)}/${pauses(measurement.majorGc)}`,
         `frames ${measurement.frames} worst ${measurement.worstFrameMs}ms`,
         `renders ${measurement.renders} wakes ${measurement.wakes} idle ${measurement.idleMs}ms`,
-        `main ${measurement.taskMsPerSecond}ms/s`
+        `main ${measurement.taskMsPerSecond}ms/s`,
+        describeProcessLoad(measurement.processes)
       );
 
       yield measurement;

@@ -7,6 +7,7 @@ import type { NetworkConditions } from "@jolly-pixel/cdp";
 
 // Import Internal Dependencies
 import { alternatingRounds } from "../common/alternatingRounds.ts";
+import { describeProcessLoad } from "../common/processLoad.ts";
 import { BenchBrowser } from "../studio/BenchBrowser.ts";
 import type {
   BenchEditor,
@@ -248,6 +249,7 @@ export class OpenRun {
       `ready ${measurement.clickToReady} settled ${measurement.clickToSettled}`,
       `busy ${measurement.framesBeforeReady.total}/${measurement.framesAfterReady.total}`,
       `xfer ${measurement.transferKB}KB ws ${measurement.socketKB}KB`,
+      describeProcessLoad(measurement.processes),
       memorySummary(measurement.memory)
     );
 

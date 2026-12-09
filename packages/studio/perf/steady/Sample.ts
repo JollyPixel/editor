@@ -7,6 +7,10 @@ import type {
 } from "@jolly-pixel/cdp";
 
 // Import Internal Dependencies
+import {
+  processLoad,
+  type ProcessLoad
+} from "../common/processLoad.ts";
 import type { ViewportScenario } from "./Viewport.ts";
 import {
   longFramesWithin,
@@ -36,6 +40,7 @@ export interface SteadyMeasurement {
   wakes: number;
   idleMs: number;
   heapProfileFile: string;
+  processes?: ProcessLoad;
 }
 
 export type SteadyContext = Pick<
@@ -90,7 +95,8 @@ export class SteadySample {
       renders: pacing.renders,
       wakes: pacing.wakes,
       idleMs: pacing.idleMs,
-      heapProfileFile
+      heapProfileFile,
+      processes: processLoad(this.#data.recording.processes)
     };
   }
 }

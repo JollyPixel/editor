@@ -15,6 +15,7 @@ import type { EditorMap } from "../map/EditorMap.ts";
 import type { EditorState } from "../state/index.ts";
 import type { BlockUsageStore } from "../features/blocks/usage/BlockUsageStore.ts";
 import type { BlockRenderSources } from "../features/blocks/rendering/BlockRenderSources.ts";
+import type { BlockLibraryPreviews } from "../features/blocks/library/BlockLibraryPreviews.ts";
 import type { PreviewStage } from "../features/preview/PreviewStage.ts";
 import type { LayerVisibilityStore } from "../features/layers/LayerVisibilityStore.ts";
 import type { MapLayers } from "../features/layers/MapLayers.ts";
@@ -33,6 +34,7 @@ export interface VoxelMapEditing {
   editorMap: EditorMap;
   usage: BlockUsageStore;
   blockSources: BlockRenderSources;
+  blockPreviews: BlockLibraryPreviews;
   previewStage: PreviewStage;
   templates: MapTemplates;
   templateEditing: TemplateEditing;

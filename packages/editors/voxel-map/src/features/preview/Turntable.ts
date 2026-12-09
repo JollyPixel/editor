@@ -1,6 +1,9 @@
 // Import Internal Dependencies
 import type { PreviewStage } from "./PreviewStage.ts";
 
+// CONSTANTS
+const kPollIntervalMs = 250;
+
 export class Turntable {
   readonly canvas: HTMLCanvasElement;
 
@@ -10,6 +13,8 @@ export class Turntable {
   readonly #resizeObserver: ResizeObserver;
   readonly #visibilityObserver: IntersectionObserver;
   #raf = -1;
+  #lastFrame: number | null = null;
+  #pollInterval: ReturnType<typeof setInterval> | undefined;
   #visible = false;
 
   constructor(
@@ -24,14 +29,23 @@ export class Turntable {
     this.context = this.canvas.getContext("2d");
     container.appendChild(this.canvas);
 
-    this.#resizeObserver = new ResizeObserver(() => this.resized());
+    this.#resizeObserver = new ResizeObserver(() => {
+      this.resized();
+      this.wake();
+    });
     this.#resizeObserver.observe(container);
     this.#visibilityObserver = new IntersectionObserver(this.#onVisibility);
     this.#visibilityObserver.observe(container);
   }
 
+  wake(): void {
+    if (this.#visible && this.#raf === -1) {
+      this.#raf = requestAnimationFrame(this.#loop);
+    }
+  }
+
   dispose(): void {
-    cancelAnimationFrame(this.#raf);
+    this.#hide();
     this.#resizeObserver.disconnect();
     this.#visibilityObserver.disconnect();
     this.canvas.remove();
@@ -41,14 +55,27 @@ export class Turntable {
     return void 0;
   }
 
+  protected poll(): boolean {
+    return false;
+  }
+
   protected refresh(
-    _time: number
+    _elapsedMs: number
   ): void {
     return void 0;
   }
 
-  protected draw(): void {
-    return void 0;
+  protected draw(): boolean {
+    return false;
+  }
+
+  #hide(): void {
+    this.#visible = false;
+    cancelAnimationFrame(this.#raf);
+    this.#raf = -1;
+    this.#lastFrame = null;
+    clearInterval(this.#pollInterval);
+    this.#pollInterval = undefined;
   }
 
   readonly #onVisibility = (
@@ -59,14 +86,32 @@ export class Turntable {
       return;
     }
 
-    this.#visible = visible;
-    cancelAnimationFrame(this.#raf);
-    this.#raf = visible ? requestAnimationFrame(this.#loop) : -1;
+    if (!visible) {
+      this.#hide();
+
+      return;
+    }
+
+    this.#visible = true;
+    this.#pollInterval = setInterval(this.#onPoll, kPollIntervalMs);
+    this.wake();
+  };
+
+  readonly #onPoll = (): void => {
+    if (this.poll()) {
+      this.wake();
+    }
   };
 
   readonly #loop = (time: number): void => {
-    this.#raf = requestAnimationFrame(this.#loop);
-    this.refresh(time);
-    this.draw();
+    this.#raf = -1;
+    this.refresh(this.#lastFrame === null ? 0 : time - this.#lastFrame);
+    if (this.draw()) {
+      this.#lastFrame = time;
+      this.wake();
+    }
+    else {
+      this.#lastFrame = null;
+    }
   };
 }

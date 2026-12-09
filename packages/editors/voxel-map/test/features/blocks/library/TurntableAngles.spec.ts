@@ -37,4 +37,14 @@ describe("TurntableAngles", () => {
     assert.equal(angles.angleForBlock(7).yaw, 1);
     assert.equal(angles.angleForBlock(8).yaw, 1.5);
   });
+
+  it("keeps a block at rest until it spins", () => {
+    const angles = new TurntableAngles(kRest, 0.5);
+    assert.equal(angles.atRest(7), true);
+
+    angles.advance(7);
+
+    assert.equal(angles.atRest(7), false);
+    assert.equal(angles.atRest(8), true);
+  });
 });

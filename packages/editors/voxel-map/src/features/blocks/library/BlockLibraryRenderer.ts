@@ -3,13 +3,18 @@ import type * as THREE from "three";
 import type { ResolvedBlockDefinition } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import type { BlockRenderSources } from "../rendering/BlockRenderSources.ts";
-import { BlockPreviewMeshes } from "../rendering/BlockPreviewMeshes.ts";
+import type {
+  BlockPreviewEntry,
+  BlockPreviewMeshes
+} from "../rendering/BlockPreviewMeshes.ts";
+import type { BlockLibraryPreviews } from "./BlockLibraryPreviews.ts";
+import type { BlockThumbnails } from "./thumbnails/BlockThumbnails.ts";
 import { BlockGrid } from "./BlockGrid.ts";
 import { CellCaptures } from "./CellCaptures.ts";
 import {
   CellRepaints,
-  type CellLook
+  type CellLook,
+  type CellRange
 } from "./CellRepaints.ts";
 import { TurntableAngles } from "./TurntableAngles.ts";
 import { Turntable } from "../../preview/Turntable.ts";
@@ -30,13 +35,15 @@ interface LiftedBlock {
 
 export class BlockLibraryRenderer extends Turntable {
   onLayoutChange: (() => void) | null = null;
-  selectedId: number | null = null;
-  hoveredId: number | null = null;
-  libraryHovered = false;
 
   readonly #meshes: BlockPreviewMeshes;
+  readonly #thumbnails: BlockThumbnails;
+  readonly #stopWatchingThumbnails: () => void;
   readonly #cell: THREE.RenderTarget;
-  readonly #stopWatchingCompiles: () => void;
+  #blocks: readonly ResolvedBlockDefinition[] = [];
+  #selectedId: number | null = null;
+  #hoveredId: number | null = null;
+  #libraryHovered = false;
   #repaints = new CellRepaints<THREE.Mesh>();
   #captures = new CellCaptures();
   #capturing = new Set<number>();
@@ -57,26 +64,69 @@ export class BlockLibraryRenderer extends Turntable {
   constructor(
     container: HTMLElement,
     stage: PreviewStage,
-    sources: BlockRenderSources
+    previews: BlockLibraryPreviews
   ) {
     super(container, stage);
-    this.#meshes = new BlockPreviewMeshes(sources);
-    this.#cell = stage.createTarget();
-    this.#stopWatchingCompiles = stage.watchCompiles(
-      () => this.#repaints.invalidate()
+    this.#meshes = previews.meshes;
+    this.#thumbnails = previews.thumbnails;
+    this.#stopWatchingThumbnails = this.#thumbnails.subscribe(
+      "loaded",
+      () => this.wake()
     );
+    this.#cell = stage.createTarget();
+    container.addEventListener("scroll", this.#onScroll, { passive: true });
   }
 
   get grid(): BlockGrid {
     return this.#grid;
   }
 
+  get selectedId(): number | null {
+    return this.#selectedId;
+  }
+
+  set selectedId(
+    id: number | null
+  ) {
+    if (id !== this.#selectedId) {
+      this.#selectedId = id;
+      this.wake();
+    }
+  }
+
+  get hoveredId(): number | null {
+    return this.#hoveredId;
+  }
+
+  set hoveredId(
+    id: number | null
+  ) {
+    if (id !== this.#hoveredId) {
+      this.#hoveredId = id;
+      this.wake();
+    }
+  }
+
+  get libraryHovered(): boolean {
+    return this.#libraryHovered;
+  }
+
+  set libraryHovered(
+    hovered: boolean
+  ) {
+    if (hovered !== this.#libraryHovered) {
+      this.#libraryHovered = hovered;
+      this.wake();
+    }
+  }
+
   showBlocks(
     blocks: readonly ResolvedBlockDefinition[]
   ): void {
-    this.#meshes.sync(blocks);
+    this.#blocks = blocks;
     this.#angles.keep(blocks.map((block) => block.id));
     this.#relayout();
+    this.wake();
   }
 
   blockAt(
@@ -87,7 +137,7 @@ export class BlockLibraryRenderer extends Turntable {
 
     return index === null ?
       null :
-      this.#meshes.entries[index]?.block.id ?? null;
+      this.#blocks[index]?.id ?? null;
   }
 
   lift(
@@ -109,74 +159,133 @@ export class BlockLibraryRenderer extends Turntable {
       };
     }
     this.hoveredId = null;
+    this.wake();
   }
 
   drop(): void {
-    this.#lifted = null;
+    if (this.#lifted !== null) {
+      this.#lifted = null;
+      this.wake();
+    }
   }
 
   override dispose(): void {
-    this.#stopWatchingCompiles();
-    this.drop();
-    this.#meshes.dispose();
+    this.#stopWatchingThumbnails();
+    this.container.removeEventListener("scroll", this.#onScroll);
+    this.#lifted = null;
     this.#cell.dispose();
     super.dispose();
   }
 
-  protected override refresh(
-    time: number
-  ): void {
-    this.#meshes.refresh(time);
+  protected override poll(): boolean {
+    return this.#meshes.refresh();
   }
 
   protected override resized(): void {
     this.#layoutDirty = true;
   }
 
-  protected override draw(): void {
+  protected override draw(): boolean {
     if (this.#layoutDirty) {
       this.#relayout();
     }
-    this.#syncCanvasSize();
+    const settling = this.#syncCanvasSize();
     if (this.#canvasWidth === 0 || this.#canvasHeight === 0) {
-      return;
+      return settling;
     }
 
-    const { cols, cellSize } = this.#grid;
-    const scrollTop = this.container.scrollTop;
-    const containerHeight = this.container.clientHeight;
-    const { entries } = this.#meshes;
-    const paints = this.#repaints.due(
-      entries,
-      {
-        first: Math.floor(scrollTop / cellSize) * cols,
-        last: (Math.ceil((scrollTop + containerHeight) / cellSize) * cols) - 1
-      },
-      this.#cellLook
-    );
-
-    for (const { index, mode } of paints) {
+    const entries = this.#blocks.map((block) => this.#meshes.entry(block));
+    const prepared = this.stage.prepare(entries.map((entry) => entry.mesh));
+    let busy = false;
+    for (const { index, mode } of this.#repaints.due(entries, this.#visibleCells(), this.#cellLook)) {
       if (mode === "erase") {
         this.#captures.erase(index);
         this.#clearCell(index);
-        continue;
       }
-      if (mode === "spinning" && this.#capturing.has(index)) {
-        continue;
+      else if (mode === "spinning") {
+        busy = true;
+        if (prepared && !this.#capturing.has(index)) {
+          this.#paintSpinningCell(index, entries[index]);
+        }
       }
-
-      const { block, mesh } = entries[index];
-      this.#paintCell(
-        index,
-        mesh,
-        mode === "spinning" ?
-          this.#angles.advance(block.id) :
-          this.#angles.angleForBlock(block.id)
-      );
+      else if (!this.#paintStillCell(index, entries[index], prepared)) {
+        this.#repaints.forget(index);
+        busy = true;
+      }
     }
 
-    this.#drawLifted();
+    if (prepared) {
+      this.#drawLifted();
+    }
+
+    return settling || busy || this.#lifted !== null;
   }
+
+  #visibleCells(): CellRange {
+    const { cols, cellSize } = this.#grid;
+    const scrollTop = this.container.scrollTop;
+    const containerHeight = this.container.clientHeight;
+
+    return {
+      first: Math.floor(scrollTop / cellSize) * cols,
+      last: (Math.ceil((scrollTop + containerHeight) / cellSize) * cols) - 1
+    };
+  }
+
+  #paintSpinningCell(
+    index: number,
+    entry: BlockPreviewEntry
+  ): void {
+    const angle = this.#angles.advance(entry.block.id);
+    this.#capture(index, entry.mesh, angle)
+      .catch(() => void 0);
+  }
+
+  #paintStillCell(
+    index: number,
+    entry: BlockPreviewEntry,
+    prepared: boolean
+  ): boolean {
+    const atRest = this.#angles.atRest(entry.block.id);
+    if (atRest && this.#drawThumbnail(index, entry)) {
+      return true;
+    }
+    if (!prepared) {
+      return false;
+    }
+
+    this.#capture(index, entry.mesh, this.#angles.angleForBlock(entry.block.id))
+      .then((image) => {
+        if (image !== null && atRest) {
+          this.#thumbnails.remember(entry, image);
+        }
+      })
+      .catch(() => void 0);
+
+    return true;
+  }
+
+  #drawThumbnail(
+    index: number,
+    entry: BlockPreviewEntry
+  ): boolean {
+    const thumbnail = this.#thumbnails.find(entry);
+    if (thumbnail === undefined) {
+      return false;
+    }
+
+    this.#captures.land(index, this.#captures.issue());
+    const { x, y } = this.#cellOrigin(index);
+    const pixels = this.#cellPixels;
+    this.context?.clearRect(x, y, pixels, pixels);
+    this.context?.drawImage(thumbnail, x, y, pixels, pixels);
+
+    return thumbnail.width === pixels;
+  }
+
+  readonly #onScroll = (): void => {
+    this.wake();
+  };
 
   readonly #cellLook = (
     blockId: number
@@ -185,27 +294,34 @@ export class BlockLibraryRenderer extends Turntable {
       return "hidden";
     }
 
-    const spinning = blockId === this.hoveredId ||
-      (this.libraryHovered && blockId === this.selectedId);
+    const spinning = blockId === this.#hoveredId ||
+      (this.#libraryHovered && blockId === this.#selectedId);
 
     return spinning ? "spinning" : "still";
   };
 
-  #paintCell(
+  async #capture(
     index: number,
     mesh: THREE.Mesh,
     angle: PreviewAngle
-  ): void {
+  ): Promise<ImageData | null> {
     const ticket = this.#captures.issue();
+    const pixels = this.#cellPixels;
     this.#capturing.add(index);
-    this.stage.capture(this.#cell, mesh, angle)
-      .then((image) => {
-        if (this.#captures.land(index, ticket)) {
-          const { x, y } = this.#cellOrigin(index);
-          this.context?.putImageData(image, x, y);
-        }
-      })
-      .finally(() => this.#capturing.delete(index));
+    try {
+      const image = await this.stage.capture(this.#cell, mesh, angle);
+      if (!this.#captures.land(index, ticket) || image.width !== pixels) {
+        return null;
+      }
+
+      const { x, y } = this.#cellOrigin(index);
+      this.context?.putImageData(image, x, y);
+
+      return image;
+    }
+    finally {
+      this.#capturing.delete(index);
+    }
   }
 
   #drawLifted(): void {
@@ -214,10 +330,10 @@ export class BlockLibraryRenderer extends Turntable {
       return;
     }
 
-    const entry = this.#meshes.entries.find(
-      (candidate) => candidate.block.id === lifted.blockId
+    const block = this.#blocks.find(
+      (candidate) => candidate.id === lifted.blockId
     );
-    if (entry === undefined) {
+    if (block === undefined) {
       return;
     }
 
@@ -225,8 +341,8 @@ export class BlockLibraryRenderer extends Turntable {
     this.#capturingGhost = true;
     this.stage.capture(
       this.#cell,
-      entry.mesh,
-      this.#angles.advance(entry.block.id)
+      this.#meshes.entry(block).mesh,
+      this.#angles.advance(block.id)
     )
       .then((image) => {
         if (lifted !== this.#lifted || image.width !== pixels) {
@@ -277,9 +393,9 @@ export class BlockLibraryRenderer extends Turntable {
     }
   }
 
-  #syncCanvasSize(): void {
+  #syncCanvasSize(): boolean {
     const { cols, cellSize } = this.#grid;
-    const rows = this.#grid.rows(this.#meshes.entries.length);
+    const rows = this.#grid.rows(this.#blocks.length);
     const width = cols * cellSize;
     const height = rows * cellSize;
     if (width !== this.#canvasWidth || height !== this.#canvasHeight) {
@@ -295,7 +411,7 @@ export class BlockLibraryRenderer extends Turntable {
       if (cellSize === this.#drawnCellSize) {
         this.#stableFrames = 0;
 
-        return;
+        return false;
       }
 
       if (cellSize === this.#pendingCellSize) {
@@ -306,7 +422,7 @@ export class BlockLibraryRenderer extends Turntable {
         this.#stableFrames = 0;
       }
       if (this.#stableFrames < kSettleFrames) {
-        return;
+        return true;
       }
     }
 
@@ -320,5 +436,7 @@ export class BlockLibraryRenderer extends Turntable {
     this.#cell.setSize(this.#cellPixels, this.#cellPixels);
     this.#captures.reset();
     this.#repaints.invalidate();
+
+    return false;
   }
 }
