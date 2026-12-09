@@ -19,14 +19,23 @@ const kWorkspaces = [
   { manifest: { name: "@jolly-pixel/studio", private: true } },
   { manifest: { name: "@jolly-pixel/desktop", private: true } }
 ];
+const kConfig = {
+  privatePackages: {
+    version: true,
+    tag: false
+  },
+  ignore: ["@jolly-pixel/stud*"]
+};
 
 function collectProblems(
-  changesets: Record<string, string>
+  changesets: Record<string, string>,
+  config: object = kConfig
 ): string[] {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "changesets-"));
   kRoots.push(root);
   fs.mkdirSync(path.join(root, ".changeset"));
   fs.writeFileSync(path.join(root, ".changeset", "README.md"), "Not a changeset");
+  fs.writeFileSync(path.join(root, ".changeset", "config.json"), JSON.stringify(config));
   for (const [file, content] of Object.entries(changesets)) {
     fs.writeFileSync(path.join(root, ".changeset", file), content);
   }
@@ -68,6 +77,34 @@ describe("Changesets", () => {
     });
 
     assert.match(problem, /^\.changeset\/long\.md: the summary has 304 characters/);
+  });
+
+  it("refuses a config that does not version private packages", () => {
+    assert.deepEqual(collectProblems({}, {
+      ...kConfig,
+      privatePackages: false
+    }), [
+      ".changeset/config.json: set \"privatePackages\": { \"version\": true, \"tag\": false } " +
+      "so Changesets versions @jolly-pixel/desktop"
+    ]);
+  });
+
+  it("refuses a private package missing from ignore", () => {
+    assert.deepEqual(collectProblems({}, {
+      ...kConfig,
+      ignore: []
+    }), [
+      ".changeset/config.json: @jolly-pixel/studio is private and never released: add it to \"ignore\""
+    ]);
+  });
+
+  it("refuses an ignore pattern matching the desktop app", () => {
+    assert.deepEqual(collectProblems({}, {
+      ...kConfig,
+      ignore: ["@jolly-pixel/studio", "@jolly-pixel/desk*"]
+    }), [
+      ".changeset/config.json: @jolly-pixel/desktop is released: remove it from \"ignore\""
+    ]);
   });
 
   it("refuses a changeset without frontmatter", () => {

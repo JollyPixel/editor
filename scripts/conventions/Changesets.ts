@@ -4,6 +4,7 @@ import path from "node:path";
 
 // CONSTANTS
 const kChangesetDirectory = ".changeset";
+const kConfigFile = `${kChangesetDirectory}/config.json`;
 const kMaxSummaryLength = 300;
 const kFrontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 const kRelease = /^\s*["']?([^"':]+)["']?\s*:\s*(major|minor|patch)\s*$/;
@@ -13,6 +14,13 @@ export interface ChangesetWorkspace {
   manifest: {
     name?: string;
     private?: boolean;
+  };
+}
+
+interface ChangesetConfig {
+  ignore?: string[];
+  privatePackages?: boolean | {
+    version?: boolean;
   };
 }
 
@@ -41,6 +49,8 @@ export class Changesets {
       return;
     }
 
+    yield* this.#configProblems();
+
     const files = fs.readdirSync(directory)
       .filter((file) => file.endsWith(".md") && file !== "README.md")
       .sort();
@@ -49,6 +59,36 @@ export class Changesets {
         `${kChangesetDirectory}/${file}`,
         fs.readFileSync(path.join(directory, file), "utf8")
       );
+    }
+  }
+
+  * #configProblems(): IterableIterator<string> {
+    const config: ChangesetConfig = JSON.parse(
+      fs.readFileSync(path.join(this.#root, kConfigFile), "utf8")
+    );
+    const ignore = config.ignore ?? [];
+    function isIgnored(name: string): boolean {
+      return ignore.some((pattern) => path.posix.matchesGlob(name, pattern));
+    }
+
+    const { privatePackages = false } = config;
+    const versionsPrivate = typeof privatePackages === "boolean" ?
+      privatePackages :
+      privatePackages.version === true;
+    if (!versionsPrivate) {
+      yield `${kConfigFile}: set "privatePackages": { "version": true, "tag": false } ` +
+        `so Changesets versions ${[...kReleasedPrivatePackages].join(", ")}`;
+    }
+
+    for (const name of this.#private) {
+      if (!isIgnored(name)) {
+        yield `${kConfigFile}: ${name} is private and never released: add it to "ignore"`;
+      }
+    }
+    for (const name of kReleasedPrivatePackages) {
+      if (isIgnored(name)) {
+        yield `${kConfigFile}: ${name} is released: remove it from "ignore"`;
+      }
     }
   }
 

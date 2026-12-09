@@ -13,5 +13,19 @@
     "version": true,
     "tag": false
   },
-  "ignore": []
+  "ignore": [
+    "@jolly-pixel/asset.*",
+    "@jolly-pixel/editor.*",
+    "@jolly-pixel/bench",
+    "@jolly-pixel/cdp",
+    "@jolly-pixel/e2e",
+    "@jolly-pixel/gate",
+    "@jolly-pixel/golem",
+    "@jolly-pixel/golem.kit",
+    "@jolly-pixel/preferences",
+    "@jolly-pixel/scripting",
+    "@jolly-pixel/server",
+    "@jolly-pixel/studio",
+    "@jolly-pixel/terrain.renderer"
+  ]
 }
