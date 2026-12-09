@@ -5,6 +5,7 @@ import { describe, test } from "node:test";
 // Import Third-party Dependencies
 import { StatsRecorder } from "@jolly-pixel/ui/stats";
 import {
+  FrameCadence,
   GameLoop,
   ManualFrameSource
 } from "@jolly-pixel/loop";
@@ -59,6 +60,48 @@ describe("PerformanceStatsHud", () => {
     }
   });
 
+  test("the badge names a throttled or overloaded cadence while awake", () => {
+    const { host, source, cadence, dispose } = createHost(1);
+    host.loop.start();
+    const hud = new PerformanceStatsHud(host);
+
+    try {
+      const badge = queryBadge(host);
+      cadence.emit("change", {
+        state: "throttled",
+        refreshFps: 30,
+        displayFps: 60
+      });
+      assert.equal(badge.hidden, false);
+      assert.equal(badge.textContent, "THROTTLED");
+      assert.match(badge.title, /30 of 60 fps/);
+
+      source.step(16);
+      assert.equal(badge.textContent, "IDLE");
+
+      host.loop.invalidate();
+      assert.equal(badge.textContent, "THROTTLED");
+
+      cadence.emit("change", {
+        state: "overloaded",
+        refreshFps: 60,
+        displayFps: 60
+      });
+      assert.equal(badge.textContent, "OVERLOADED");
+
+      cadence.emit("change", {
+        state: "display",
+        refreshFps: 60,
+        displayFps: 60
+      });
+      assert.equal(badge.hidden, true);
+    }
+    finally {
+      hud.dispose();
+      dispose();
+    }
+  });
+
   test("hidden hides the mounted HUD until shown again", () => {
     const { host, dispose } = createHost(0);
     const hud = new PerformanceStatsHud(host);
@@ -101,19 +144,23 @@ function createHost(
   const canvas = document.createElement("canvas");
   document.body.appendChild(canvas);
   const source = new ManualFrameSource();
+  const loop = new GameLoop({
+    source,
+    keepAlive: () => false,
+    trailingRenders
+  });
+  const cadence = new FrameCadence(loop.scheduler);
   const host: PerformanceStatsHost = {
     recorder: new StatsRecorder(),
     overlay: new OverlayLayer(canvas),
-    loop: new GameLoop({
-      source,
-      keepAlive: () => false,
-      trailingRenders
-    })
+    loop,
+    cadence
   };
 
   return {
     host,
     source,
+    cadence,
     dispose(): void {
       host.overlay.dispose();
       canvas.remove();

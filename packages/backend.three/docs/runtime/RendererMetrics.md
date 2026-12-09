@@ -26,7 +26,9 @@ const runtime = await Runtime.create(canvas, {
 ```
 
 Three.js turns tracking off on a device without the `timestamp-query`
-feature, and the metric is then absent. Every read-back copies the queries
+feature, and the metric is then absent. `runtime.metrics.renderer.gpuTime`
+reads the same value, or `null` without tracking; `runtime.cadence` uses it
+as the frame's cost. Every read-back copies the queries
 out of the GPU, so keep tracking off outside measurements. A frame drawn while
 the previous read-back is still pending is added to the next value.
 

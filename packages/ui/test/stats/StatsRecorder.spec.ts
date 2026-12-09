@@ -52,6 +52,18 @@ describe("StatsRecorder", () => {
     assert.deepEqual(recorder.history("worstMs"), [20]);
   });
 
+  it("end() returns the frame duration, and 0 without begin()", () => {
+    const clock = new FakePerformance();
+    const recorder = new StatsRecorder({
+      performance: clock
+    });
+
+    assert.equal(recorder.end(), 0);
+    recorder.begin();
+    clock.advance(12);
+    assert.equal(recorder.end(), 12);
+  });
+
   it("skipGap() keeps an idle gap out of the FPS history", () => {
     const clock = new FakePerformance();
     const recorder = new StatsRecorder({

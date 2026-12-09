@@ -21,6 +21,7 @@ import type {
 import { HOST_PARAMS } from "#src/params/HostParams.ts";
 import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
 import type { RuntimeWidgetHost } from "#src/runtime/RuntimeWidgets.ts";
+import type { RenderCap } from "#src/runtime/EnergySaving.ts";
 import { EDITOR_STATE_ATTRIBUTE } from "#src/mount/EditorState.ts";
 import { LaunchNotFoundError } from "#src/launch/errors/LaunchNotFoundError.ts";
 import type { LaunchSource } from "#src/launch/sources/LaunchSource.ts";
@@ -62,7 +63,14 @@ function definition(
 function recordingRuntimes() {
   const created: Array<EditorRuntime> = [];
   let disposed = 0;
-  const runtime: Pick<Runtime, "dispose"> & RuntimeWidgetHost = {
+  const runtime: Pick<Runtime, "dispose"> & RuntimeWidgetHost & {
+    loop: { scheduler: RenderCap; };
+  } = {
+    loop: {
+      scheduler: {
+        maxFps: Infinity
+      }
+    },
     viewHelper: null,
     metrics: {
       hud: null,

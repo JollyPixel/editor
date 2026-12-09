@@ -144,6 +144,10 @@ export class RendererMetrics implements MetricSource {
       this.#renderer.info.render.triangles;
   }
 
+  get gpuTime(): number | null {
+    return this.#tracksGpuTime ? this.#gpuTime : null;
+  }
+
   captureFrame(): void {
     const { render } = this.#renderer.info;
 

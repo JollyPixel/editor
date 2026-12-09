@@ -99,9 +99,9 @@ export class StatsRecorder {
     this.#beginTime = this.#performance.now();
   }
 
-  end(): void {
+  end(): number {
     if (this.#beginTime === null) {
-      return;
+      return 0;
     }
 
     const now = this.#performance.now();
@@ -115,7 +115,7 @@ export class StatsRecorder {
     if (this.#windowStart === null) {
       this.#windowStart = now;
 
-      return;
+      return duration;
     }
 
     this.#frames++;
@@ -123,6 +123,8 @@ export class StatsRecorder {
     if (now - this.#windowStart >= this.#refreshInterval) {
       this.#closeWindow(now);
     }
+
+    return duration;
   }
 
   skipGap(): void {

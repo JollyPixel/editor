@@ -66,6 +66,7 @@ export interface RuntimeBackend<
   readonly frameSource: FrameSource;
   readonly metrics: TMetrics;
   readonly pendingCompiles: number;
+  readonly gpuTime: number | null;
 
   adaptPixelRatio(
     ratio: number

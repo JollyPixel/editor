@@ -47,6 +47,8 @@ interface FrameRateGovernorOptions {
   retryDelay?: number; // 5000
   // Upper bound of the doubled retryDelay, in ms. >= retryDelay.
   maxRetryDelay?: number; // 120000
+  // Lowest render rate halving may reach, in frames per second.
+  minFps?: number; // 30
 }
 ```
 
@@ -88,10 +90,14 @@ type FrameRateGovernorEvents = {
 - After `retryDelay` at half rate, it restores the previous `maxFps` for one
   window. If that window misses again, it halves again and doubles
   `retryDelay`, up to `maxRetryDelay`. A window that holds resets the delay.
-- It never halves when `maxFps` is already at or below half the refresh rate.
+- It never halves when `maxFps` is already at or below half the refresh rate,
+  or when half the refresh rate is below `minFps`.
 - Windows and delays are measured in `unscaledDelta`. A clamped hitch counts as
   `maxFrameDelta`, and time keeps counting while the game is paused.
 
 ## Gotchas
 
 - Setting `scheduler.maxFps` while halved is overwritten on the next retry.
+- `refreshPeriod` measures the frame rate, not the display. When a browser
+  energy saver caps frames at 30 Hz, the refresh rate reads 30 Hz, and
+  `minFps` is what keeps a struggling game from dropping to 15 fps.

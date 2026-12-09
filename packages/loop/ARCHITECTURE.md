@@ -33,6 +33,7 @@ None of these are required by the core.
 | [Interpolated](./docs/interpolated.md) | push a sample after each `fixedUpdate`, read `at(alpha)` in `update` |
 | [FrameBudget](./docs/framebudget.md) | a deadline for optional work inside a frame, timed by a `Clock` |
 | [FrameRateGovernor](./docs/framerategovernor.md) | reads each `FrameSchedule` from `frame`, sets `scheduler.maxFps` |
+| [FrameCadence](./docs/framecadence.md) | reads each `FrameSchedule` and the host's frame cost from `frame`, emits a state |
 | [suspendWhenHidden](./docs/suspendwhenhidden.md) | stops and restarts a `GameLoop` as its element leaves and enters view |
 | [Clock](./docs/clock.md) | time for `FrameBudget` and `ManualFrameSource` |
 

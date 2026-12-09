@@ -17,11 +17,53 @@ await context.runtime.load(scene);
 
 ```ts
 readonly runtime: Runtime;
+readonly energySaving: EnergySaving;
 get samples(): number | undefined;
 ```
 
 `samples` is the `?samples=` [query parameter](../params/QueryParams.md#host-parameters),
 for an editor that builds its own multisampled render targets.
+
+## Energy saving
+
+`energySaving` caps the view at 30 fps to draw less power. The host makes it
+follow the `energySaving` field of `RUNTIME_PREFERENCES`, shown as Energy
+saving in the studio's Viewport settings.
+
+```ts
+type EnergySavingMode = "off" | "battery" | "always";
+
+class EnergySaving {
+  constructor(cap: { maxFps: number }, power?: BatteryPower);
+
+  mode: EnergySavingMode; // "off"
+  readonly active: boolean;
+
+  follow(preferences: Preferences): void;
+  dispose(): void;
+}
+
+class BatteryPower {
+  constructor(request?: (() => Promise<BatteryStatus>) | null);
+
+  readonly discharging: boolean;
+
+  watch(listener: () => void): () => void;
+  dispose(): void;
+}
+```
+
+- `"off"` leaves the cap the runtime started with. `"always"` lowers it to
+  30 fps, or keeps it when already lower, such as `?max-fps=24`. Going back to
+  `"off"` restores it.
+- `"battery"` caps only while `BatteryPower.discharging` is `true`, and
+  follows the battery as it is plugged or unplugged.
+- `BatteryPower` reads `navigator.getBattery()` on its first `watch()`. Only
+  Chromium browsers and the desktop app have it; elsewhere, or when the page
+  may not use it, `discharging` stays `false` and `"battery"` never caps.
+- `EnergySaving` writes `maxFps` only when the cap changes, and nothing else
+  should write it meanwhile.
+- `EditorRuntime.dispose()` disposes it, which restores the cap.
 
 ## Methods
 

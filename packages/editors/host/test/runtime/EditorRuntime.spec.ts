@@ -22,12 +22,24 @@ import {
 // Import Internal Dependencies
 import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
 import { HOST_PARAMS } from "#src/params/HostParams.ts";
+import type { RenderCap } from "#src/runtime/EnergySaving.ts";
 import { captureLogs } from "../helpers/logs.ts";
+
+function uncappedLoop(): { scheduler: RenderCap; } {
+  return {
+    scheduler: {
+      maxFps: Infinity
+    }
+  };
+}
 
 function recordingRuntime(
   loads: Array<RuntimeLoadOptions>
 ): Runtime {
-  const runtime: Pick<Runtime, "load"> = {
+  const runtime: Pick<Runtime, "load"> & {
+    loop: { scheduler: RenderCap; };
+  } = {
+    loop: uncappedLoop(),
     load: (options = {}) => {
       loads.push(options);
 
@@ -43,6 +55,7 @@ function recordCreates(
 ): Array<RuntimeOptions | undefined> {
   const created: Array<RuntimeOptions | undefined> = [];
   const runtime = {
+    loop: uncappedLoop(),
     world: {
       input: {
         keyboard: {
@@ -168,6 +181,7 @@ describe("EditorRuntime", () => {
   test("mounts a hidden floating performance pane until disposed", () => {
     const mounts: MetricsPanelOptions[] = [];
     const runtime = {
+      loop: uncappedLoop(),
       metrics: {
         mountPanel: (options: MetricsPanelOptions = {}) => {
           mounts.push(options);

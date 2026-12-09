@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 // Import Third-party Dependencies
 import { StatsRecorder } from "@jolly-pixel/ui/stats";
 import {
+  FrameCadence,
   GameLoop,
   ManualFrameSource
 } from "@jolly-pixel/loop";
@@ -18,6 +19,7 @@ function createMetrics() {
   document.body.appendChild(canvas);
   const recorder = new StatsRecorder();
   const overlay = new OverlayLayer(canvas);
+  const loop = new GameLoop({ source: new ManualFrameSource() });
   const metrics = new RuntimeMetrics(
     {
       metrics: [
@@ -31,7 +33,8 @@ function createMetrics() {
     {
       recorder,
       overlay,
-      loop: new GameLoop({ source: new ManualFrameSource() }),
+      loop,
+      cadence: new FrameCadence(loop.scheduler),
       keyboard: {
         on: () => undefined,
         off: () => undefined

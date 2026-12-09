@@ -4,6 +4,7 @@ import {
   type MetricSource
 } from "@jolly-pixel/ui/stats";
 import {
+  FrameCadence,
   FrameRateGovernor,
   GameLoop,
   type FrameSchedulerOptions,
@@ -62,6 +63,7 @@ export class RuntimeCore<
   readonly world: TWorld;
   readonly loop: GameLoop;
   readonly governor: FrameRateGovernor | null;
+  readonly cadence: FrameCadence;
 
   readonly canvas: HTMLCanvasElement;
   readonly overlay: OverlayLayer;
@@ -72,7 +74,7 @@ export class RuntimeCore<
   #sessionSettings: RuntimeSessionSettings;
   #logger: RuntimeLogger;
   #session: AbortController | null = null;
-  #governing = false;
+  #observing = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -100,6 +102,7 @@ export class RuntimeCore<
     this.governor = frameRate.mode === "adaptive" ?
       new FrameRateGovernor(this.loop.scheduler) :
       null;
+    this.cadence = new FrameCadence(this.loop.scheduler);
     this.loop.on("start", () => this.stats.skipGap());
     this.loop.on("wake", () => this.stats.skipGap());
     this.world.on("invalidate", () => this.loop.invalidate());
@@ -108,6 +111,7 @@ export class RuntimeCore<
       recorder: this.stats,
       overlay: this.overlay,
       loop: this.loop,
+      cadence: this.cadence,
       keyboard: this.world.input.keyboard
     });
   }
@@ -129,7 +133,7 @@ export class RuntimeCore<
       this.#logger,
       options
     );
-    this.#governing = true;
+    this.#observing = true;
   }
 
   nextFrame(): Promise<void> {
@@ -173,12 +177,18 @@ export class RuntimeCore<
     this.#backend.start();
     this.loop.start({
       frame: (schedule) => {
-        if (this.#governing) {
+        if (this.#observing) {
           this.governor?.observe(schedule);
         }
         this.stats.begin();
         const exit = this.world.tick(schedule);
-        this.stats.end();
+        const cpuTime = this.stats.end();
+        if (this.#observing) {
+          this.cadence.observe(
+            schedule,
+            Math.max(cpuTime, this.#backend.gpuTime ?? 0)
+          );
+        }
         if (exit) {
           this.stop();
         }

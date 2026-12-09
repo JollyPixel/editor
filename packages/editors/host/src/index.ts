@@ -56,6 +56,8 @@ export {
   type PerformancePaneOptions
 } from "./runtime/EditorRuntime.ts";
 export * from "./runtime/RuntimeWidgets.ts";
+export * from "./runtime/EnergySaving.ts";
+export * from "./runtime/BatteryPower.ts";
 export * from "./contract/EditorDefinition.ts";
 export * from "./boot/mountStandalone.ts";
 export { DEBUG_HANDLE } from "./boot/StandaloneEditor.ts";

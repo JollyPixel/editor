@@ -3,7 +3,11 @@ import { documentThemeMode } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/scope";
 import "@jolly-pixel/ui/elements/stats";
 import type { StatsRecorder } from "@jolly-pixel/ui/stats";
-import type { GameLoop } from "@jolly-pixel/loop";
+import type {
+  FrameCadence,
+  FrameCadenceChange,
+  GameLoop
+} from "@jolly-pixel/loop";
 
 // Import Internal Dependencies
 import type {
@@ -20,6 +24,8 @@ const kStatsWidth = 112;
 const kStatsHeight = 56;
 const kDefaultStatsPosition = "top-left";
 const kDefaultStatsInset = 8;
+const kIdleTitle = "Rendering paused until something changes";
+const kOverloadedTitle = "Frames take longer to draw than the display refresh";
 
 export type PerformanceStatsPosition = OverlayPosition;
 
@@ -27,6 +33,7 @@ export interface PerformanceStatsHost {
   readonly recorder: StatsRecorder;
   readonly overlay: OverlayLayer;
   readonly loop: GameLoop;
+  readonly cadence: Pick<FrameCadence, "state" | "subscribe">;
 }
 
 export interface PerformanceStatsPlacement {
@@ -43,6 +50,7 @@ export class PerformanceStatsHud {
   #host: PerformanceStatsHost;
   #frame: HTMLElement;
   #badge: HTMLElement;
+  #cadence: FrameCadenceChange | null = null;
   #mounted: MountedOverlay;
   #unsubscribers: Array<() => void>;
 
@@ -60,7 +68,7 @@ export class PerformanceStatsHud {
 
     this.#badge = document.createElement("span");
     this.#badge.textContent = "IDLE";
-    this.#badge.title = "Rendering paused until something changes";
+    this.#badge.title = kIdleTitle;
     Object.assign(this.#badge.style, {
       position: "absolute",
       right: "4px",
@@ -96,12 +104,16 @@ export class PerformanceStatsHud {
     }
     scope.append(frame);
 
-    this.#showIdle();
+    this.#showBadge();
     this.#unsubscribers = [
-      host.loop.subscribe("start", this.#showIdle),
-      host.loop.subscribe("stop", this.#showIdle),
-      host.loop.subscribe("sleep", this.#showIdle),
-      host.loop.subscribe("wake", this.#showIdle)
+      host.loop.subscribe("start", this.#showBadge),
+      host.loop.subscribe("stop", this.#showBadge),
+      host.loop.subscribe("sleep", this.#showBadge),
+      host.loop.subscribe("wake", this.#showBadge),
+      host.cadence.subscribe("change", (change) => {
+        this.#cadence = change;
+        this.#showBadge();
+      })
     ];
     this.#mounted = host.overlay.mount(scope, {
       position: placement.position ?? kDefaultStatsPosition,
@@ -127,7 +139,33 @@ export class PerformanceStatsHud {
     this.#mounted.dispose();
   }
 
-  readonly #showIdle = (): void => {
-    this.#badge.hidden = !this.#host.loop.sleeping;
+  readonly #showBadge = (): void => {
+    const badge = this.#badge;
+    const cadence = this.#cadence;
+    if (this.#host.loop.sleeping) {
+      badge.textContent = "IDLE";
+      badge.title = kIdleTitle;
+      badge.hidden = false;
+    }
+    else if (cadence === null || cadence.state === "display") {
+      badge.hidden = true;
+    }
+    else {
+      badge.textContent = cadence.state.toUpperCase();
+      badge.title = cadence.state === "throttled" ?
+        throttledTitle(cadence) :
+        kOverloadedTitle;
+      badge.hidden = false;
+    }
   };
+}
+
+function throttledTitle(
+  change: FrameCadenceChange
+): string {
+  const refresh = Math.round(change.refreshFps);
+  const display = Math.round(change.displayFps);
+
+  return `Frames arrive at ${refresh} of ${display} fps: something outside ` +
+    "the page slows them, such as a battery or energy saver";
 }
