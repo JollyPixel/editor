@@ -121,6 +121,10 @@ export class ThreeRuntimeBackend<
     return this.renderer.pendingCompiles;
   }
 
+  get gpuTime(): number | null {
+    return this.metrics.gpuTime;
+  }
+
   compiled(): Promise<void> {
     return this.renderer.compiled();
   }

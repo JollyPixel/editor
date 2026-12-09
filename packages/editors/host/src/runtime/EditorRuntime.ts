@@ -12,6 +12,7 @@ import { inputLayers } from "@jolly-pixel/ui";
 // Import Internal Dependencies
 import { suspendOnHover } from "./suspendOnHover.ts";
 import { RuntimeWidgets } from "./RuntimeWidgets.ts";
+import { EnergySaving } from "./EnergySaving.ts";
 import {
   HOST_PARAMS,
   type HostParams
@@ -74,6 +75,7 @@ export class EditorRuntime {
   readonly runtime: Runtime;
   readonly params: HostParams;
   readonly widgets: RuntimeWidgets;
+  readonly energySaving: EnergySaving;
 
   get samples(): number | undefined {
     return this.params.samples;
@@ -86,6 +88,7 @@ export class EditorRuntime {
     this.runtime = runtime;
     this.params = params;
     this.widgets = new RuntimeWidgets(runtime);
+    this.energySaving = new EnergySaving(runtime.loop.scheduler);
   }
 
   async load(
@@ -127,6 +130,7 @@ export class EditorRuntime {
   }
 
   dispose(): void {
+    this.energySaving.dispose();
     this.runtime.dispose();
   }
 

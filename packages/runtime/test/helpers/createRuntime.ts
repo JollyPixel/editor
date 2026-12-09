@@ -23,6 +23,7 @@ export interface CreateRuntimeOptions {
   logger?: RuntimeLogger;
   frameRate?: FrameRate;
   compiles?: FakeCompiles;
+  gpuTime?: () => number | null;
 }
 
 export class FakeCompiles {
@@ -59,6 +60,9 @@ export function createRuntime(
     loadScene: options.loadScene ?? (() => Promise.resolve()),
     get pendingCompiles() {
       return compiles.pending;
+    },
+    get gpuTime() {
+      return options.gpuTime?.() ?? null;
     },
     compiled: () => compiles.settled(),
     start: () => undefined,

@@ -28,6 +28,27 @@ export const RUNTIME_PREFERENCES = definePreferences({
       group: "Overlays",
       description: "The floating pane with frame time graphs",
       default: false
+    },
+    energySaving: {
+      type: "enum",
+      label: "Energy saving",
+      group: "Rendering",
+      description: "Caps 3D viewports at 30 fps; On battery needs Chromium or the desktop app",
+      options: [
+        {
+          value: "off",
+          label: "Off"
+        },
+        {
+          value: "battery",
+          label: "On battery"
+        },
+        {
+          value: "always",
+          label: "Always"
+        }
+      ],
+      default: "off"
     }
   }
 });

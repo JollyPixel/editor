@@ -219,6 +219,7 @@ export class StandaloneEditor<
       archives
     };
     runtime?.widgets.follow(context.preferences);
+    runtime?.energySaving.follow(context.preferences);
     StandaloneEditor.#registerConsoles(context, runtime, request);
 
     return this.#mountDefinition(context);

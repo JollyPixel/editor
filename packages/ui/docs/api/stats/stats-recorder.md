@@ -44,10 +44,10 @@ interface StatsRecorderOptions {
 
 Stores the current time.
 
-### `end(): void`
+### `end(): number`
 
-Records the elapsed duration and counts the frame. Without a matching
-`begin()`, does nothing.
+Records the elapsed duration, counts the frame and returns the duration in ms.
+Without a matching `begin()`, does nothing and returns `0`.
 
 Once `refreshInterval` has elapsed, `end()` also flushes: it aggregates pending
 values, samples pull metrics, appends to each history and notifies

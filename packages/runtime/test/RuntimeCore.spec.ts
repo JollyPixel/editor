@@ -140,6 +140,31 @@ describe("RuntimeCore", () => {
     dispose();
   });
 
+  test("the cadence reports an overload from the GPU time once loaded", async() => {
+    const { runtime, source, dispose } = createRuntime({
+      frameRate: FrameRate.display(),
+      gpuTime: () => 20
+    });
+    await runtime.load({ skipLoadingScreen: true });
+
+    source.run(frames(5000, Infinity));
+
+    assert.equal(runtime.cadence.state, "overloaded");
+    dispose();
+  });
+
+  test("the cadence ignores frames when started without load", () => {
+    const { runtime, source, dispose } = createRuntime({
+      gpuTime: () => 20
+    });
+    runtime.start();
+
+    source.run(frames(5000, Infinity));
+
+    assert.equal(runtime.cadence.state, "display");
+    dispose();
+  });
+
   test("load keeps the full render rate after frames missed behind the loading screen", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const container = document.createElement("div");

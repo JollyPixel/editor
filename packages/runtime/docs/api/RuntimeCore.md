@@ -73,6 +73,8 @@ interface RuntimeCore<TWorld, TScene, TMetrics> {
   readonly loop: GameLoop;
   /** Halves the render rate of an adaptive runtime; `null` otherwise. */
   readonly governor: FrameRateGovernor | null;
+  /** Tells a throttled or overloaded machine from one keeping up; changes nothing. */
+  readonly cadence: FrameCadence;
   readonly canvas: HTMLCanvasElement;
   /** HTML layer above the canvas. */
   readonly overlay: OverlayLayer;
@@ -162,6 +164,17 @@ With the default `FrameRate.adaptive()`, frames rendered once `load()`
 resolves feed `runtime.governor`, which halves the render rate while frames
 keep missing their refresh. See [`FrameRate`](./FrameRate.md).
 
+Whatever the frame rate, the same frames feed `runtime.cadence`, a
+`FrameCadence` from `@jolly-pixel/loop`, with the time each frame took: the
+CPU time of `world.tick()`, or the backend's `gpuTime` when it is larger.
+Without `gpuTime`, a GPU-bound machine reads as `"throttled"`.
+
+```ts
+runtime.cadence.on("change", ({ state, refreshFps, displayFps }) => {
+  console.info(`${state}: ${refreshFps.toFixed(0)} of ${displayFps.toFixed(0)} fps`);
+});
+```
+
 ## Rendering on demand
 
 With `renderOnDemand: true`, the loop sleeps once no frame is owed and
@@ -177,7 +190,9 @@ started, the runtime requests frames on:
   `true`;
 - every `invalidate` event of the world.
 
-The HUD shows an `IDLE` badge while `loop.sleeping` is `true`. The runtime calls
+The HUD shows an `IDLE` badge while `loop.sleeping` is `true`. While awake, it
+shows `THROTTLED` or `OVERLOADED` when `cadence.state` says so; hovering the
+badge gives the frame rate against the display's. The runtime calls
 `stats.skipGap()` whenever the loop starts or wakes, so the idle time never
 shows up as an FPS drop.
 
@@ -199,6 +214,7 @@ interface RuntimeBackend<TWorld, TScene, TMetrics> {
   readonly frameSource: FrameSource;
   readonly metrics: TMetrics; // runtime.metrics.renderer
   readonly pendingCompiles: number;
+  readonly gpuTime: number | null;
 
   adaptPixelRatio(ratio: number): void;
   loadScene(
@@ -222,6 +238,8 @@ interface RuntimeBackend<TWorld, TScene, TMetrics> {
 - `pendingCompiles` counts the shader compiles in flight, and `compiled()`
   resolves once none is left. `compiledFrame()` reads both. A backend that
   compiles synchronously returns `0` and a resolved promise.
+- `gpuTime` is the GPU time, in ms, of the latest frame the backend measured,
+  or `null` when it does not measure it. It may lag a frame or two behind.
 - `runtime.start()` calls `start()` before starting the loop, and
   `runtime.stop()` calls `stop()` before stopping it.
 - `runtime.dispose()` calls `dispose()` last. The backend disposes its world.
