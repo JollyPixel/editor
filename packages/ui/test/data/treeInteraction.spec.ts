@@ -72,6 +72,29 @@ describe("tree keyboard move interaction", () => {
       }
     );
   });
+
+  test("keeps the cursor out of an open branch being moved", () => {
+    const rows = flattenVisible([
+      {
+        id: "folder",
+        label: "Folder",
+        children: [
+          {
+            id: "child",
+            label: "Child"
+          }
+        ]
+      },
+      {
+        id: "after",
+        label: "After"
+      }
+    ], new Set(["folder"]));
+    const started = beginKeyboardMove(rows, [], "folder");
+
+    assert.equal(started.kind === "keyboard-move" ? started.cursorId : null, "after");
+    assert.equal(moveKeyboardCursor(started, rows, -1), started);
+  });
 });
 
 describe("tree arrow keys on a non-collapsible branch", () => {

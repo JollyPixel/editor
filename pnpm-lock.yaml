@@ -2251,6 +2251,9 @@ importers:
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
       lit:
         specifier: 3.3.3
         version: 3.3.3

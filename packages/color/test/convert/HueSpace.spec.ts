@@ -51,6 +51,23 @@ describe("HueSpace.okhsl", () => {
   });
 });
 
+describe("HueSpace.toRgb", () => {
+  test("gives white or black, never NaN, at the very ends of the level axis", () => {
+    for (const [space, level, expected] of [
+      [HueSpace.okhsl, 0.9999999999999999, "#ffffff"],
+      [HueSpace.okhsl, 1e-100, "#000000"],
+      [HueSpace.okhsv, 5e-324, "#000000"]
+    ] as const) {
+      assert.strictEqual(hex(space, {
+        h: 120,
+        s: 1,
+        v: level,
+        a: 1
+      }), expected, `${space.name} at ${level}`);
+    }
+  });
+});
+
 describe("HueSpace.read and HueSpace.write", () => {
   test("read gives the HSL coordinates of an HSV point", () => {
     assert.deepEqual(

@@ -45,11 +45,14 @@ export function quantize(
   const stepped = step > 0
     ? Math.round(value / step) * step
     : value;
-
-  return roundToPrecision(
-    clamp(stepped, min, max),
-    decimalPlaces(step)
+  const onGrid = clamp(
+    roundToPrecision(stepped, decimalPlaces(step)),
+    min,
+    max
   );
+  const bound = value - min <= max - value ? min : max;
+
+  return Math.abs(onGrid - value) <= Math.abs(bound - value) ? onGrid : bound;
 }
 
 export function parseNumericEntry(

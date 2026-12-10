@@ -289,6 +289,20 @@ export function isSelfOrDescendant<TData>(
   ).isSelfOrDescendant(ancestorId, id);
 }
 
+export function rowsInsideMoved<TData>(
+  rows: readonly FlatTreeRow<TData>[],
+  movedIds: readonly string[]
+): Set<string> {
+  const inside = new Set(movedIds);
+  for (const row of rows) {
+    if (row.parentId !== null && inside.has(row.parentId)) {
+      inside.add(row.node.id);
+    }
+  }
+
+  return inside;
+}
+
 export function resolveSelection<TData>(
   options: ResolveSelectionOptions<TData>
 ): ResolvedSelection {

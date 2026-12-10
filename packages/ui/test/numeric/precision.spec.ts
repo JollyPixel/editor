@@ -26,6 +26,11 @@ describe("Numeric.decimalPlaces", () => {
     assert.equal(decimalPlaces(1e-7), 7);
   });
 
+  test("adds the mantissa decimals of e- notation", () => {
+    assert.equal(decimalPlaces(2.5e-7), 8);
+    assert.equal(decimalPlaces(1.0000000000000002e-12), 28);
+  });
+
   test("returns zero for a non finite value", () => {
     assert.equal(decimalPlaces(Number.NaN), 0);
     assert.equal(decimalPlaces(Number.POSITIVE_INFINITY), 0);

@@ -137,7 +137,8 @@ jolly-tree::part(grip) {
 }
 ```
 
-- Keyboard: Space starts a move, Enter commits, Escape cancels.
+- Keyboard: Space starts a move, Enter commits, Escape cancels. The arrow keys
+  skip the moved rows and everything inside them.
 - Escape, pointer cancellation, lost capture and disconnection cancel without
   `jolly-reparent`.
 - Below the last row, the horizontal position picks the depth: drag left,

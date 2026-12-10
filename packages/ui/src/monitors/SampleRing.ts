@@ -30,11 +30,9 @@ export class SampleRing {
     this.#samples[(this.#head + this.#length) % capacity] = value;
     this.#length++;
 
-    if (this.#length > limit) {
-      const dropped = Math.min(
-        this.#length,
-        Math.max(0, Math.trunc(this.#length - limit))
-      );
+    const kept = Math.max(0, Math.ceil(limit));
+    if (this.#length > kept) {
+      const dropped = this.#length - kept;
       this.#head = (this.#head + dropped) % capacity;
       this.#length -= dropped;
     }

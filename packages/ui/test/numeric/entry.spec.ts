@@ -140,6 +140,28 @@ describe("Numeric.quantize", () => {
     );
   });
 
+  test("stays inside bounds finer than the step", () => {
+    assert.equal(
+      quantize(0, 1, 8.25, 8.75),
+      8.25
+    );
+  });
+
+  test("snaps to an off-grid bound when it is nearer than the grid", () => {
+    assert.equal(
+      quantize(1.06, 0.25, 0, 1.1),
+      1.1
+    );
+    assert.equal(
+      quantize(1.04, 0.25, 0, 1.1),
+      1
+    );
+    assert.equal(
+      quantize(1.1, 0.25, 0, 1.1),
+      1.1
+    );
+  });
+
   test("clears float drift left by the snap", () => {
     assert.equal(
       quantize(0.30000000000000004, 0.1, -10, 10),

@@ -24,3 +24,4 @@ interface GraphElement {
 
 - The current value is drawn over the graph.
 - `GraphDefaults` holds the `rows` and `samples` defaults.
+- The graph keeps the newest `Math.ceil(samples)` values.
