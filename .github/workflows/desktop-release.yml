@@ -73,6 +73,9 @@ jobs:
           - ubuntu-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    environment: desktop-release
+    env:
+      APPLE_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' }}
     steps:
       - name: Harden Runner
         if: runner.os == 'Linux'
@@ -86,8 +89,66 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      - name: Import the Developer ID certificate and the notary key
+        if: runner.os == 'macOS' && env.APPLE_SIGNING == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -base64 32)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          printf '%s' "$APPLE_API_KEY_CONTENT" > "$RUNNER_TEMP/notary.p8"
+          {
+            echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
+            echo "APPLE_API_KEY=$RUNNER_TEMP/notary.p8"
+            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+          } >> "$GITHUB_ENV"
+
       - name: Package the app and its installers
         run: pnpm --filter @jolly-pixel/desktop run package --make
+
+      - name: Verify the macOS signature and notarization
+        if: runner.os == 'macOS' && env.APPLE_SIGNING == 'true'
+        run: |
+          app="$(find packages/desktop/out -maxdepth 2 -name '*.app' -print -quit)"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+          xcrun stapler validate "$app"
+
+      - name: Verify the Windows signatures
+        if: >-
+          runner.os == 'Windows' && (env.WINDOWS_CERTIFICATE_FILE != '' ||
+          env.WINDOWS_SIGN_WITH_PARAMS != '' || env.WINDOWS_SIGN_HOOK_MODULE_PATH != '')
+        shell: pwsh
+        run: |
+          $binaries = Get-ChildItem packages/desktop/out -Directory |
+            Where-Object { $_.Name -like "*-win32-*" -or $_.Name -eq "make" } |
+            Get-ChildItem -Recurse -File |
+            Where-Object { $_.Extension -in ".exe", ".dll", ".node" }
+          if (-not $binaries) {
+            throw "No Windows binary was found to verify."
+          }
+          $unsigned = $binaries |
+            Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne "Valid" }
+          if ($unsigned) {
+            $unsigned.FullName
+            throw "These files are not validly signed."
+          }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,9 +185,21 @@ jobs:
           path: installers
           merge-multiple: true
 
+      - name: List the installers' checksums
+        run: |
+          find installers -type f -name '* *' -print0 | while IFS= read -r -d '' file; do
+            mv "$file" "$(dirname "$file")/$(basename "$file" | tr ' ' '.')"
+          done
+          find installers -type f -print0 | sort -z | while IFS= read -r -d '' file; do
+            (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
+          done > SHA256SUMS
+          cat SHA256SUMS
+
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: installers/**/*
+          subject-path: |
+            installers/**/*
+            SHA256SUMS
 
       - name: Publish the release
         env:
@@ -141,7 +214,7 @@ jobs:
           printf '\nBuilt from %s@%s.\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
 
           mapfile -d '' installers < <(find installers -type f -print0)
-          gh release create "v$VERSION" "${installers[@]}" \
+          gh release create "v$VERSION" "${installers[@]}" SHA256SUMS \
             --repo "$RELEASES_REPOSITORY" \
             --title "JollyPixel $VERSION" \
             --notes-file notes.md

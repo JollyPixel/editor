@@ -19,6 +19,17 @@
 
 ## Gotchas
 
+- Signing needs `windowsSign` twice: Forge's Squirrel maker does not inherit
+  `packagerConfig.windowsSign`, and without its own the installer and
+  `Update.exe` stay unsigned.
+- Windows signing uses SHA-256 only: windows-sign's default SHA-1 then
+  SHA-256 pair fails on the `.ps1` shims in the deployed `node_modules/.bin`,
+  which hold one signature.
+- The release workflow renames installers before hashing them: GitHub turns
+  spaces in asset names into dots, and `SHA256SUMS` must match the downloads.
+- Keep Electron's `RunAsNode` fuse on: the server entry and the golem launcher
+  both run the app binary with `ELECTRON_RUN_AS_NODE`.
+
 - `main.ts` only lets `electron-squirrel-startup` handle the Windows
   installer's `--squirrel-*` runs, which must quit before any window or
   server, then imports `desktop.ts`. Start-up code goes in `desktop.ts`.

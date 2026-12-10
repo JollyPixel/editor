@@ -45,27 +45,11 @@ $ pnpm --filter @jolly-pixel/desktop run package --make
 
 ## 🚀 Releases
 
-This package is versioned by Changesets like the published ones, but it is
-released as installers in [JollyPixel/desktop](https://github.com/JollyPixel/desktop/releases),
-with `v<version>` tags. When a push to `main` changes `package.json` to a
-version that has a CHANGELOG section and that repository has not released
-yet, the Desktop release workflow
-packages the app on Windows, macOS and Linux, attests the installers and
-publishes them with the version's CHANGELOG section. Run it by hand to retry a
-failed release; to redo a published one, delete it first.
-
-The workflow needs a `DESKTOP_RELEASES_TOKEN` secret: a fine-grained token with
-read and write access to the contents of `JollyPixel/desktop`. Without it, the
-workflow releases nothing.
-
-A packaged app checks [update.electronjs.org](https://update.electronjs.org)
-at start and then every hour. It downloads a newer release in the background,
-offers to restart into it, and otherwise installs it at the next start.
-Windows updates through Squirrel. macOS refuses updates to an unsigned app,
-and Linux has no updater: download the new zip instead.
-
-The builds are not signed yet. Windows SmartScreen warns before the first run.
-macOS blocks a downloaded app: run `xattr -dr com.apple.quarantine JollyPixel.app`.
+Changesets versions this private package, and its installers ship to
+[JollyPixel/desktop](https://github.com/JollyPixel/desktop/releases), where
+packaged apps look for updates. [docs/releases.md](./docs/releases.md) covers
+the release workflow, updates and checking a download;
+[docs/signing.md](./docs/signing.md) covers code signing.
 
 ## ✨ Contributors guide
 
