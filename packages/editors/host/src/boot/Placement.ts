@@ -130,6 +130,7 @@ export class Placement {
       this.#notifications = this.#openNotifications();
       const pageLantern = mountLantern({
         commands: pageConsole.commands,
+        notifications: this.#notifications,
         storage: new PreferenceStorage(
           this.#preferences,
           LANTERN_PREFERENCES,

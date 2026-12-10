@@ -73,6 +73,7 @@ not need Lit.
 - [Tour](./docs/Tour.md): `Tour`, step options, `TargetPath` and the definition errors
 - [TourRun](./docs/TourRun.md): the step machine behind a running tour
 - [Lantern](./docs/Lantern.md): registering and starting tours, `LanternSeen`
+- [Welcome](./docs/Welcome.md): the introduction dialog of an editor and its paths
 
 ### UI component
 
@@ -83,7 +84,8 @@ import "@jolly-pixel/lantern/element";
 The `jolly-lantern` Lit element that draws a `TourRun` as a spotlight and a card. It needs the
 optional `lit` and `@jolly-pixel/ui` peers.
 
-- [jolly-lantern](./docs/element.md): the overlay, keys, focus and interactive steps
+- [jolly-lantern](./docs/element.md): the overlay, keys, focus and interactive steps, and the
+  `jolly-lantern-welcome` dialog
 
 The `present` option of `Lantern` connects the two: it hands every new run to the element.
 [`LazyLanternElement`](./docs/element.md#loading-on-demand) imports the element on the first run.

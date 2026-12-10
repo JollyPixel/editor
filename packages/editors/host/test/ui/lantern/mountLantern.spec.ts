@@ -9,7 +9,10 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { CommandConsole } from "@jolly-pixel/console";
 import { Tour } from "@jolly-pixel/lantern";
-import { MemoryStorageAdapter } from "@jolly-pixel/ui";
+import {
+  MemoryStorageAdapter,
+  type NotificationInit
+} from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
@@ -33,10 +36,22 @@ const kTour = new Tour({
 });
 
 let mounted: PageLantern | undefined;
+let notices: NotificationInit[] = [];
 
 function mount(): PageLantern {
   mounted = mountLantern({
     commands: new CommandConsole(),
+    notifications: {
+      notify: (init) => {
+        notices.push(init);
+
+        return {
+          id: String(notices.length),
+          update: () => undefined,
+          dismiss: () => undefined
+        };
+      }
+    },
     logger: captureLogs().logger,
     storage: new MemoryStorageAdapter()
   });
@@ -55,6 +70,7 @@ describe("mountLantern", () => {
   afterEach(() => {
     mounted?.dispose();
     mounted = undefined;
+    notices = [];
     document.body.replaceChildren();
   });
 
@@ -73,5 +89,16 @@ describe("mountLantern", () => {
     await settle();
 
     assert.equal(document.querySelector("jolly-lantern"), null);
+  });
+
+  test("notifies each tour offered while offers are muted, once", () => {
+    const { lantern } = mount();
+    lantern.register(kTour);
+    lantern.seen.mute();
+
+    lantern.offer(kTour);
+    lantern.offer(kTour);
+
+    assert.deepEqual(notices.map((notice) => notice.title), ["Tour available: Test tour"]);
   });
 });

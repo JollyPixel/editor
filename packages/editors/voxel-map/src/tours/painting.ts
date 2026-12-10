@@ -3,7 +3,6 @@ import { REPLAY_TOUR_STEP } from "@jolly-pixel/editor.host";
 import { Tour } from "@jolly-pixel/lantern";
 
 // Import Internal Dependencies
-import { uvBlocksets } from "./uvBlocksets.ts";
 import { TourHooks } from "./support/TourHooks.ts";
 
 // CONSTANTS
@@ -100,6 +99,5 @@ export const painting = new Tour({
       enter: kPaint
     },
     REPLAY_TOUR_STEP
-  ],
-  followUp: uvBlocksets
+  ]
 });

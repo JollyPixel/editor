@@ -29,13 +29,13 @@ import {
   VOXEL_MAP_DOCUMENT_KIND
 } from "../viewer/VoxelMapViewer.ts";
 import { mapConsole } from "./mapConsole.ts";
-import { basics } from "../tours/basics.ts";
 import {
   MAP_TOURS,
   MAP_TOUR_KEYS,
   PANE_TOURS,
   PIXEL_ART_TOUR_KEYS
 } from "../tours/mapTours.ts";
+import { welcome } from "../tours/welcome.ts";
 import { VOXEL_MAP_KEYBINDINGS } from "../preferences.ts";
 
 // CONSTANTS
@@ -219,7 +219,7 @@ export class VoxelMapEditor {
 
     this.ready.then(() => {
       if (!this.#disposed) {
-        parts.lantern.offer(basics);
+        this.#lanternReleases.push(parts.lantern.greet(welcome));
         parts.shell.layout?.addEventListener("jolly-pane-visibility", this.#offerPaneTour);
         const { editing } = parts;
         parts.shellChannel?.onReveal((key) => revealAnchor({

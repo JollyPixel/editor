@@ -66,9 +66,14 @@ step starts entering.
 
 The [`lantern.keys`](Lantern.md#lanternkeys-tourkeys) of the lantern that started the run.
 
+### `run.followUp: Tour | null`
+
+The tour offered on the last step, which `lantern.start` sets to the next unseen tour of the chosen
+course. `null` outside a course.
+
 ### `run.offeredFollowUp: Tour | null`
 
-`tour.followUp` on a last step that waits for no action, `null` otherwise. The overlay shows its
+`run.followUp` on a last step that waits for no action, `null` otherwise. The overlay shows its
 button only while it is set.
 
 ### `run.index: number` and `run.step: TourStep`

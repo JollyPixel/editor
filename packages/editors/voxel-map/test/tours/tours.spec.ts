@@ -19,6 +19,7 @@ import {
   MAP_TOUR_KEYS,
   PIXEL_ART_TOUR_KEYS
 } from "../../src/tours/mapTours.ts";
+import { welcome } from "../../src/tours/welcome.ts";
 import { VOXEL_MAP_KEYBINDINGS } from "../../src/preferences.ts";
 
 // CONSTANTS
@@ -79,5 +80,11 @@ describe("voxel-map tours", () => {
         }
       }
     }
+  });
+
+  test("the welcome recommends the quick start and its full course walks every map tour", () => {
+    assert.equal(welcome.recommended.id, "quick");
+    assert.deepEqual(welcome.path("full")?.tours, MAP_TOURS);
+    assert.deepEqual(welcome.path("explore")?.tours, []);
   });
 });

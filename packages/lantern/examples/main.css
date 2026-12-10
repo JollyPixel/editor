@@ -58,6 +58,12 @@ main {
   left: 8px;
 }
 
+#welcome {
+  position: fixed;
+  bottom: 8px;
+  left: 140px;
+}
+
 #edge {
   position: fixed;
   right: calc(var(--demo-dock-width) + 8px);

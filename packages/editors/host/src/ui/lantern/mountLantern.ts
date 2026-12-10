@@ -2,10 +2,13 @@
 import type { CommandConsole } from "@jolly-pixel/console";
 import {
   Lantern,
-  LazyLanternElement
+  LazyLanternElement,
+  type Tour
 } from "@jolly-pixel/lantern";
 import {
   LocalStorageAdapter,
+  type NotificationInit,
+  type Notifier,
   type StorageAdapter
 } from "@jolly-pixel/ui";
 
@@ -23,6 +26,10 @@ export interface MountLanternOptions {
   commands: CommandConsole;
   logger: HostLogger;
   /**
+   * Receives a notice for each tour offered while offers are muted.
+   */
+  notifications: Pick<Notifier, "notify">;
+  /**
    * @default the first jolly-scope, or document.body
    */
   parent?: HTMLElement;
@@ -38,6 +45,7 @@ export function mountLantern(
   const {
     commands,
     logger,
+    notifications,
     parent = document.querySelector<HTMLElement>("jolly-scope") ?? document.body,
     storage = new LocalStorageAdapter()
   } = options;
@@ -52,7 +60,9 @@ export function mountLantern(
     page: parent.ownerDocument,
     autoStart: !navigator.webdriver,
     warn: (message) => logger.warn(message),
-    present: (run) => lazyElement.present(run)
+    present: (run) => lazyElement.present(run),
+    presentWelcome: (welcome, signal) => lazyElement.presentWelcome(welcome, signal),
+    suggest: (tour) => notifications.notify(tourNotice(tour))
   });
   const namespace = tourConsole(commands, { lantern });
 
@@ -63,5 +73,15 @@ export function mountLantern(
       namespace.unregister();
       lazyElement.dispose();
     }
+  };
+}
+
+function tourNotice(
+  tour: Tour
+): NotificationInit {
+  return {
+    tone: "info",
+    title: `Tour available: ${tour.title}`,
+    message: "Start it from the Tours button of the toolbar."
   };
 }

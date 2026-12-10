@@ -16,16 +16,14 @@ import {
   themeStyles
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
+import "@jolly-pixel/ui/elements/progress";
 
 // Import Internal Dependencies
 import type { TargetFrame } from "../tour/TargetSeek.ts";
 import type { TourRun } from "../tour/TourRun.ts";
-import {
-  parseBody,
-  type BodySpan
-} from "../tour/parseBody.ts";
 import type { TourStep } from "../tour/TourStep.ts";
 import { lanternStyles } from "./LanternElement.styles.ts";
+import { renderBody } from "./renderBody.ts";
 import {
   SpotlightPlacement,
   type SpotlightView,
@@ -103,19 +101,6 @@ export class LanternElement extends LitElement {
     `;
   }
 
-  #renderSpan(
-    span: BodySpan
-  ): TemplateResult | string {
-    switch (span.kind) {
-      case "kbd":
-        return html`<kbd>${span.text}</kbd>`;
-      case "unbound":
-        return html`<kbd class="unbound">${span.text}</kbd>`;
-      default:
-        return span.text;
-    }
-  }
-
   #renderStep(
     run: TourRun,
     step: TourStep
@@ -134,6 +119,12 @@ export class LanternElement extends LitElement {
         aria-describedby="body"
         data-seeking
       >
+        <jolly-progress
+          aria-hidden="true"
+          .value=${run.position}
+          .max=${run.count}
+          ?animated=${run.waiting}
+        ></jolly-progress>
         <header>
           <span>${title}</span>
           <span class="counter">${run.position} / ${run.count}</span>
@@ -148,9 +139,7 @@ export class LanternElement extends LitElement {
         `}
         <h2 id="title">${step.title}</h2>
         <div id="body" class="body">
-          ${parseBody(step.body, run.keys).map((paragraph) => html`<p>${paragraph.map(
-            (span) => this.#renderSpan(span)
-          )}</p>`)}
+          ${renderBody(step.body, run.keys)}
         </div>
         <footer>
           <jolly-button class="skip" @click=${() => run.skip()}>Skip</jolly-button>

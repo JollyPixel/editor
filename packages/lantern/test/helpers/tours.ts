@@ -18,13 +18,12 @@ export function step(
 
 export function tour(
   steps: readonly TourStepOptions[] = [step("one"), step("two"), step("three")],
-  options: { id?: string; version?: number; followUp?: Tour; } = {}
+  options: { id?: string; version?: number; } = {}
 ): Tour {
   return new Tour({
     id: options.id ?? "test.tour",
     version: options.version ?? 1,
     title: "Test tour",
-    steps,
-    followUp: options.followUp
+    steps
   });
 }

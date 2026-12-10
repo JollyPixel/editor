@@ -150,20 +150,6 @@ describe("Lantern", () => {
     assert.equal(disabled.lantern.offer(basics), null);
   });
 
-  test("starts the follow-up once the tour finishes into it", async() => {
-    const { lantern, presented } = page();
-    const intro = tour([step("welcome")], {
-      id: "editor.intro",
-      followUp: brushes
-    });
-    const run = lantern.start(intro);
-    await run.startFollowUp();
-
-    assert.equal(lantern.seen.has(intro), true);
-    assert.equal(lantern.current?.tour, brushes);
-    assert.equal(presented.length, 2);
-  });
-
   test("interrupts the running tour without recording it when another starts", async() => {
     const { lantern } = page();
     const first = lantern.start(basics);

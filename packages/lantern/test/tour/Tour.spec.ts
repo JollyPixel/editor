@@ -74,7 +74,6 @@ describe("Tour", () => {
     ["an empty selector list", "steps[0].target", withStep({ target: [] })],
     ["a blank selector", "steps[0].target[1]", withStep({ target: ["jolly-dock", " "] })],
     ["an unknown side", "steps[0].side", withStep({ side: "top" as "above" })],
-    ["a follow-up that is not a tour", "followUp", options({ followUp: "next" as unknown as Tour })],
     [
       "a repeated step id",
       "steps[1].id",

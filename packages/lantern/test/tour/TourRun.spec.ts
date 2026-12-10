@@ -66,7 +66,7 @@ describe("TourRun", () => {
 
   test("finishes into its follow-up only from the last step", async() => {
     const followUp = tour([step("next")], { id: "test.next" });
-    const run = new TourRun(tour([step("one"), step("two")], { followUp }));
+    const run = new TourRun(tour([step("one"), step("two")]), { followUp });
     const ends: Array<[RunOutcome, Tour | null]> = [];
     run.on("end", (outcome, chosen) => ends.push([outcome, chosen]));
     await run.startFollowUp();
@@ -84,7 +84,7 @@ describe("TourRun", () => {
     const pending = Promise.withResolvers<void>();
     const run = new TourRun(tour([
       step("place", { until: () => pending.promise })
-    ], { followUp }));
+    ]), { followUp });
     await run.startFollowUp();
 
     assert.equal(run.offeredFollowUp, null);

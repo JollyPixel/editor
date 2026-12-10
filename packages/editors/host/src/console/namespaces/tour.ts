@@ -51,8 +51,21 @@ export function tourConsole(
       lantern.start(tour);
     }
   });
+  namespace.registerCommand("welcome", {
+    description: "Show the welcome of this editor and its ways to start",
+    args: [],
+    execute: (_args, ctx) => {
+      if (lantern.greeting === null) {
+        ctx.print("This editor has no welcome");
+
+        return;
+      }
+      commands.close();
+      void lantern.showWelcome();
+    }
+  });
   namespace.registerCommand("reset", {
-    description: "Mark a tour as not taken, or every tour and resume offers without an id",
+    description: "Mark a tour as not taken, or reset every tour, offer and the welcome without an id",
     args: [
       {
         name: "id",
@@ -61,12 +74,15 @@ export function tourConsole(
       }
     ],
     execute: ({ id }, ctx) => {
-      const tours = id === undefined ? [...lantern] : [lantern.tour(id)];
-      lantern.seen.forget(...tours);
       if (id === undefined) {
-        lantern.seen.unmute();
+        lantern.reset();
+        ctx.print(`${lantern.size} tour(s) marked as not taken`);
+
+        return;
       }
-      ctx.print(`${tours.length} tour(s) marked as not taken`);
+
+      lantern.seen.forget(lantern.tour(id));
+      ctx.print("1 tour(s) marked as not taken");
     }
   });
 

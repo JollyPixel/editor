@@ -38,6 +38,30 @@ hands each run to the overlay.
 `present` option hands the run to the overlay. Inside an editor it is
 `context.lantern`.
 
+### Welcome
+
+The introduction of one editor, shown in a large dialog the first time the
+user opens it. It says what the editor makes and asks how the user wants to
+start.
+
+*In code:* [`Welcome`](./docs/Welcome.md), shown by `lantern.greet()` and
+`lantern.showWelcome()`, drawn by `jolly-lantern-welcome`.
+
+### Path
+
+One way to start offered by the welcome, such as "Explore on my own", "Quick
+start" or "Full course". The browser remembers the path the user picked.
+
+*In code:* `WelcomePath`, read back with `seen.path()`.
+
+### Course
+
+The tours of a path, in order. Picking the path starts the first one; the last
+step of each offers the next one; a course left halfway resumes on the next
+visit. A path without tours is no course: it mutes offers.
+
+*In code:* `WelcomePath.tours`, and `run.followUp` on each run of the course.
+
 ## Showing a step
 
 ### Target
@@ -119,15 +143,17 @@ that is how a reworked tour reaches people who skipped the old one. The state
 is not shared with the project or the other peers in a room.
 
 *In code:* `lantern.seen` ([`LanternSeen`](./docs/Lantern.md#lanternseen)) and
-`Tour.version`. `seen.forget()`, or `/tour.reset` in the console, makes tours
+`Tour.version`. `seen.forget()`, `lantern.reset()`, or `/tour.reset` in the console, makes tours
 unseen.
 
 ### Offer
 
-Starting a tour on its own, such as when an editor first loads or a pane
-opens, for a user who has not seen it. Skipping an offered tour stops every
-later offer in this browser: one skip means "no tours". The tours can still be
-started from the toolbar or the console.
+Starting a tour on its own, such as when a pane first opens, for a user who
+has not seen it. Nothing is offered before the user answers the welcome.
+Skipping an offered tour, or picking a path without tours, mutes offers in
+this browser: an offer then only suggests the tour, once, with a notification.
+The tours can still be started from the toolbar or the console.
 
-*In code:* `lantern.offer()`, and `seen.muted` once an offered run is skipped.
-`seen.unmute()`, or `/tour.reset` without an id, turns offers back on.
+*In code:* `lantern.offer()`, the `suggest` option, and `seen.muted`.
+`seen.unmute()`, picking a path with tours, `lantern.reset()`, or `/tour.reset` without an id
+turns offers back on.

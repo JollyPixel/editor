@@ -35,9 +35,9 @@ export const basics = new Tour({
   people who skipped the old one.
 - `title`: shown in the card header, the toolbar menu and `/tour.list`.
 - `steps`: at least one `TourStepOptions`. Step ids are unique inside the tour.
-- `followUp`: optional `Tour` to offer on the last step. It does not have to be registered.
 
-### `tour.followUp: Tour | null`
+A tour does not name the tour after it: the course of a
+[welcome path](./Welcome.md#tours-readonly-tour) orders tours.
 
 ### `tour.steps: readonly TourStep[]`
 

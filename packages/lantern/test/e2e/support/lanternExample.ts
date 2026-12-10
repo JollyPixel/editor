@@ -6,10 +6,13 @@ import type {
 
 // Import Internal Dependencies
 import { TourCard } from "./tourCard.ts";
+import { WelcomeDialog } from "./welcomeDialog.ts";
 
 export class LanternExample {
   readonly page: Page;
   readonly card: TourCard;
+  readonly welcome: WelcomeDialog;
+  readonly welcomeButton: Locator;
   readonly spotlight: Locator;
   readonly startButton: Locator;
   readonly helpButton: Locator;
@@ -23,6 +26,8 @@ export class LanternExample {
   ) {
     this.page = page;
     this.card = new TourCard(page);
+    this.welcome = new WelcomeDialog(page);
+    this.welcomeButton = page.getByRole("button", { name: "Welcome", exact: true });
     this.spotlight = page.locator("jolly-lantern .ring");
     this.startButton = page.getByRole("button", { name: "Start the tour" });
     this.helpButton = page.getByRole("button", { name: "Help" });
