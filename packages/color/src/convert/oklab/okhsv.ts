@@ -12,6 +12,7 @@ import {
 } from "./cusp.ts";
 import {
   hueDirection,
+  oklabGray,
   oklabPolar,
   oklabToLinearRgb,
   oklabToRgb,
@@ -70,10 +71,6 @@ export function okhsvToRgb(
 ): RGBA {
   const s = clampUnit(color.s);
   const v = clampUnit(color.v);
-  if (v === 0) {
-    return oklabToRgb({ l: 0, a: 0, b: 0 }, color.a);
-  }
-
   const { a, b } = hueDirection(color.h);
   const [sMax, tMax] = cuspSlopes(findCusp(a, b));
   const k = 1 - (kSaturationZero / sMax);
@@ -83,6 +80,10 @@ export function okhsvToRgb(
   const lvt = toeInverse(lv);
   const cvt = (cv * lvt) / lv;
   const lLinear = v * lv;
+  if (lLinear <= 0) {
+    return oklabGray(0, color.a);
+  }
+
   const lToe = toeInverse(lLinear);
   const scale = scaleAt(lvt, cvt, a, b);
   const l = lToe * scale;

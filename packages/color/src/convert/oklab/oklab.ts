@@ -105,6 +105,13 @@ export function oklabToRgb(
   return linearRgbToRgb(oklabToLinearRgb(lab), alpha);
 }
 
+export function oklabGray(
+  lightness: number,
+  alpha: number
+): RGBA {
+  return oklabToRgb({ l: lightness, a: 0, b: 0 }, alpha);
+}
+
 export function oklabDistance(
   first: Lab,
   second: Lab

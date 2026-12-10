@@ -14,12 +14,17 @@ export function decimalPlaces(
 
   const text = String(value);
   const exponent = text.indexOf("e-");
-  if (exponent !== -1) {
-    return Number(
-      text.slice(exponent + 2)
-    );
+  if (exponent === -1) {
+    return fractionDigits(text);
   }
 
+  return Number(text.slice(exponent + 2)) +
+    fractionDigits(text.slice(0, exponent));
+}
+
+function fractionDigits(
+  text: string
+): number {
   const dot = text.indexOf(".");
 
   return dot === -1 ? 0 : text.length - dot - 1;

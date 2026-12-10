@@ -2,6 +2,7 @@
 import type { TreeDropWhere } from "./contract.ts";
 import {
   isOpen,
+  rowsInsideMoved,
   type FlatTreeRow
 } from "./model.ts";
 
@@ -93,8 +94,9 @@ export function beginKeyboardMove<TData>(
   const movedIds = selected.includes(activeId)
     ? [...selected]
     : [activeId];
+  const inside = rowsInsideMoved(rows, movedIds);
   const cursor = rows.find(
-    (row) => !movedIds.includes(row.node.id)
+    (row) => !inside.has(row.node.id)
   );
   if (cursor === undefined) {
     return idleTreeInteraction();
@@ -120,10 +122,11 @@ export function moveKeyboardCursor<TData>(
   const cursorIndex = rows.findIndex(
     (row) => row.node.id === interaction.cursorId
   );
+  const inside = rowsInsideMoved(rows, interaction.movedIds);
   let index = cursorIndex + delta;
   while (index >= 0 && index < rows.length) {
     const row = rows[index];
-    if (!interaction.movedIds.includes(row.node.id)) {
+    if (!inside.has(row.node.id)) {
       return {
         ...interaction,
         cursorId: row.node.id

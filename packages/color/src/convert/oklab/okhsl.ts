@@ -11,6 +11,7 @@ import {
 } from "./cusp.ts";
 import {
   hueDirection,
+  oklabGray,
   oklabPolar,
   oklabToRgb,
   rgbToOklab
@@ -71,14 +72,13 @@ export function okhslToRgb(
   color: OKHSLA
 ): RGBA {
   const s = clampUnit(color.s);
-  const l = clampUnit(color.l);
-  if (l >= 1 || l <= 0) {
-    return oklabToRgb({ l, a: 0, b: 0 }, color.a);
+  const lightness = clampUnit(toeInverse(clampUnit(color.l)));
+  const { a, b } = hueDirection(color.h);
+  const { c0, cMid, cMax } = chromaStops(lightness, a, b);
+  if (!(c0 > 0 && cMid > 0 && cMax > cMid)) {
+    return oklabGray(lightness, color.a);
   }
 
-  const { a, b } = hueDirection(color.h);
-  const lightness = toeInverse(l);
-  const { c0, cMid, cMax } = chromaStops(lightness, a, b);
   let chroma: number;
   if (s < kMid) {
     const t = kMidInverse * s;

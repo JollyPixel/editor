@@ -19,8 +19,9 @@ interface Range {
 }
 ```
 
-- Endpoints cannot cross. A commit is quantized to `step`, clamped to the
-  bounds, then clamped against the other endpoint.
+- Endpoints cannot cross. A commit snaps to the nearest multiple of `step`, or
+  to `min` or `max` when that bound is nearer, so a bound off the step grid
+  stays reachable. It is then clamped against the other endpoint.
 - Enter, blur and arrow-key steps emit `jolly-change`.
 - Escape discards the focused endpoint's draft.
 - A parse error on either endpoint shows as the field error.
