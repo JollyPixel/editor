@@ -64,6 +64,20 @@ export const lanternStyles = css`
     pointer-events: auto;
   }
 
+  .card > jolly-progress {
+    --jolly-progress-height: 3px;
+
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .card > jolly-progress::part(track) {
+    border-radius: 0;
+  }
+
   .card[data-seeking] {
     opacity: 0;
     pointer-events: none;

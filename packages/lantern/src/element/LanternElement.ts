@@ -16,6 +16,7 @@ import {
   themeStyles
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
+import "@jolly-pixel/ui/elements/progress";
 
 // Import Internal Dependencies
 import type { TargetFrame } from "../tour/TargetSeek.ts";
@@ -134,6 +135,12 @@ export class LanternElement extends LitElement {
         aria-describedby="body"
         data-seeking
       >
+        <jolly-progress
+          aria-hidden="true"
+          .value=${run.position}
+          .max=${run.count}
+          ?animated=${run.waiting}
+        ></jolly-progress>
         <header>
           <span>${title}</span>
           <span class="counter">${run.position} / ${run.count}</span>

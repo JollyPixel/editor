@@ -96,8 +96,20 @@ test.describe("jolly-lantern", () => {
     const followUp = example.card.button("Next tour: More tours");
     await expect(followUp).toBeFocused();
 
-    await followUp.click();
+    await followUp.press("Enter");
 
     await expect(example.card.heading("Chained tour")).toBeVisible();
+  });
+
+  test("fills the progress bar step by step", async({ example }) => {
+    await example.startButton.click();
+    await expect(example.card.progress).toHaveJSProperty("value", 1);
+    await expect(example.card.progress).toHaveJSProperty("max", 7);
+    await expect(example.card.progress).not.toHaveAttribute("animated");
+
+    await example.card.advanceTo("Click the viewport");
+
+    await expect(example.card.progress).toHaveJSProperty("value", 6);
+    await expect(example.card.progress).toHaveAttribute("animated");
   });
 });

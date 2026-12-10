@@ -39,6 +39,11 @@ The first call imports the element entry, then appends one `jolly-lantern` to `p
 calls assign the run to that element. A run presented while the import is pending replaces the
 one before it.
 
+### `lazyElement.progress: LanternProgress`
+
+Default `"count"`. Set before the first `present`, it applies to the element once appended; set
+later, it updates that element.
+
 ### `lazyElement.dispose(): void`
 
 Removes the element. Called while the import is pending, nothing is appended.
@@ -70,6 +75,12 @@ centred when the step has no target. It shows the tour title, the step counter (
 image, the step title, the body and the buttons Skip, Back (hidden on the first step) and Next
 (Done on the last). While `run.offeredFollowUp` is set, an accent `Next tour: {title}` button
 sits under them and takes the focus instead of Done.
+
+A 3 px [`jolly-progress`](../../ui/docs/api/feedback/progress.md) runs along the card's top edge,
+clipped to its corners. It fills to the counter's ratio, so it is full on the last step. When a
+step's `when` changes its answer, the count changes, so the bar can move back. While the step
+waits for the user, the bar shimmers. The bar is hidden from screen readers; the counter carries
+the same information.
 
 A click on the dim area does nothing: one stray click should not throw a newcomer out of the tour.
 

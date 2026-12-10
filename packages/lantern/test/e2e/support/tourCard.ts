@@ -7,12 +7,14 @@ import type {
 export class TourCard {
   readonly root: Locator;
   readonly title: Locator;
+  readonly progress: Locator;
 
   constructor(
     page: Page
   ) {
     this.root = page.getByRole("dialog");
     this.title = this.root.getByRole("heading", { level: 2 });
+    this.progress = this.root.locator("jolly-progress");
   }
 
   heading(
