@@ -16,6 +16,7 @@ import {
   type ContextMenu,
   type JollyChangeDetail,
   type JollyOption,
+  type MenuEntry,
   type MenuItem
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
@@ -36,6 +37,7 @@ import "./toolbarIcons.ts";
 
 // CONSTANTS
 const kCurrentVersion = "";
+const kWelcomeAction = "lantern:welcome";
 const kDateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "short",
   timeStyle: "short"
@@ -368,13 +370,13 @@ export class EditorToolbar extends LitElement {
     event: MouseEvent
   ): void {
     const tours = [...lantern];
-    if (tours.length === 1) {
+    if (tours.length === 1 && lantern.greeting === null) {
       lantern.start(tours[0]);
 
       return;
     }
 
-    const items = tours.map((tour): MenuItem<string> => {
+    const items = tours.map((tour): MenuEntry<string> => {
       const item: MenuItem<string> = {
         id: tour.id,
         label: tour.title
@@ -382,9 +384,20 @@ export class EditorToolbar extends LitElement {
 
       return lantern.seen.has(tour) ? { ...item, icon: "check" } : item;
     });
+    if (lantern.greeting !== null) {
+      items.unshift({
+        id: kWelcomeAction,
+        label: "Welcome…"
+      }, "separator");
+    }
     this.#toursMenu.open(
       MenuSession.from(items, (id) => {
-        lantern.start(lantern.tour(id));
+        if (id === kWelcomeAction) {
+          void lantern.showWelcome();
+        }
+        else {
+          lantern.start(lantern.tour(id));
+        }
       }),
       menuPointBelow(event)
     );

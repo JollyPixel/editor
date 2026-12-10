@@ -8,7 +8,8 @@ import "@jolly-pixel/ui/elements/pane-group";
 import "@jolly-pixel/ui/elements/scope";
 import {
   Lantern,
-  Tour
+  Tour,
+  Welcome
 } from "@jolly-pixel/lantern";
 import "@jolly-pixel/lantern/element";
 
@@ -32,6 +33,7 @@ class DemoToolbar extends HTMLElement {
 customElements.define("demo-toolbar", DemoToolbar);
 
 const lanternElement = document.querySelector("jolly-lantern")!;
+const welcomeElement = document.querySelector("jolly-lantern-welcome")!;
 const viewport = document.querySelector<HTMLElement>("#viewport")!;
 const clicks = document.querySelector("#clicks")!;
 const pane = document.querySelector<HTMLElement>("#pane")!;
@@ -45,9 +47,11 @@ viewport.addEventListener("click", () => {
 
 const lantern = new Lantern({
   storage: new LocalStorageAdapter(),
+  autoStart: !navigator.webdriver,
   present: (run) => {
     lanternElement.run = run;
-  }
+  },
+  presentWelcome: (welcome, signal) => welcomeElement.ask(welcome, signal)
 });
 
 const more = new Tour({
@@ -58,7 +62,7 @@ const more = new Tour({
     {
       id: "chained",
       title: "Chained tour",
-      body: "The previous tour offered this one on its last step."
+      body: "The previous tour offered this one on its last step, because both belong to the chosen course."
     }
   ]
 });
@@ -67,7 +71,6 @@ const basics = new Tour({
   id: "example.basics",
   version: 1,
   title: "Lantern example",
-  followUp: more,
   steps: [
     {
       id: "welcome",
@@ -137,8 +140,43 @@ const basics = new Tour({
   ]
 });
 
+const welcome = new Welcome({
+  id: "example.welcome",
+  version: 1,
+  title: "Welcome to the Lantern example",
+  body: "This page is a small editor with a toolbar, a pane, a dock and a viewport.\n\n" +
+    "How do you want to start?",
+  recommended: "full",
+  paths: [
+    {
+      id: "explore",
+      title: "Explore on my own",
+      body: "No tours. Start one later with the button at the bottom.",
+      tours: []
+    },
+    {
+      id: "quick",
+      title: "Quick start",
+      effort: "1 minute",
+      body: "One tour of every kind of step.",
+      tours: [basics]
+    },
+    {
+      id: "full",
+      title: "Full course",
+      effort: "2 tours",
+      body: "Every step, then a second tour offered on the last step.",
+      tours: [basics, more]
+    }
+  ]
+});
+
 lantern.register(basics);
 lantern.register(more);
+lantern.greet(welcome);
 document.querySelector("#start")!.addEventListener("click", () => {
   lantern.start(basics);
+});
+document.querySelector("#welcome")!.addEventListener("click", () => {
+  void lantern.showWelcome();
 });

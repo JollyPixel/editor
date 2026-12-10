@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { CommandConsole } from "@jolly-pixel/console";
 import {
   Lantern,
-  Tour
+  Tour,
+  Welcome
 } from "@jolly-pixel/lantern";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 
@@ -106,5 +107,70 @@ describe("tour console", () => {
       "editor.basics  editor.basics (seen)",
       "editor.brushes  editor.brushes"
     ]);
+  });
+});
+
+describe("tour console welcome", () => {
+  function greeted() {
+    const tours = registerTours();
+    const shown: string[] = [];
+    const lantern = new Lantern({
+      storage: new MemoryStorageAdapter(),
+      autoStart: false,
+      presentWelcome: (welcome) => {
+        shown.push(welcome.id);
+
+        return Promise.resolve(null);
+      }
+    });
+    const commands = new CommandConsole();
+    tourConsole(commands, { lantern });
+    const welcome = new Welcome({
+      id: "editor.welcome",
+      version: 1,
+      title: "Welcome",
+      body: "",
+      paths: [
+        {
+          id: "quick",
+          title: "Quick",
+          body: "",
+          tours: [tours.basics]
+        }
+      ]
+    });
+    lantern.greet(welcome);
+
+    return {
+      commands,
+      lantern,
+      welcome,
+      shown
+    };
+  }
+
+  test("welcome shows the welcome of the editor", async() => {
+    const { commands, shown } = greeted();
+
+    await commands.submit("/tour.welcome");
+
+    assert.deepEqual(shown, ["editor.welcome"]);
+  });
+
+  test("welcome tells when the editor has none", async() => {
+    const { commands } = registerTours();
+
+    await commands.submit("/tour.welcome");
+
+    assert.equal(lastLine(commands), "This editor has no welcome");
+  });
+
+  test("reset without an id forgets the chosen path", async() => {
+    const { commands, lantern, welcome } = greeted();
+    lantern.seen.choose(welcome, welcome.recommended);
+
+    await commands.submit("/tour.reset");
+
+    assert.equal(lantern.seen.path(welcome), null);
   });
 });

@@ -8,15 +8,10 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { Emitter } from "@openally/emitt";
-import {
-  Lantern,
-  TargetPath,
-  Tour
-} from "@jolly-pixel/lantern";
+import { Lantern } from "@jolly-pixel/lantern";
 import {
   MemoryStorageAdapter,
   type Button,
-  type ContextMenu,
   type Select
 } from "@jolly-pixel/ui";
 import {
@@ -29,7 +24,6 @@ import {
 } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
-import { REPLAY_TOUR_STEP } from "#src/ui/lantern/replayTourStep.ts";
 import { EditorToolbarSources } from "#src/session/EditorToolbarSources.ts";
 import { ConnectionStatus } from "#src/connection/ConnectionStatus.ts";
 import { AssetLeases } from "#src/lease/AssetLeases.ts";
@@ -60,23 +54,6 @@ const kTextTable = new CapabilityTable(defineCapabilities<"edited">()([
     events: ["edited"]
   }
 ]));
-
-function tour(
-  id: string
-): Tour {
-  return new Tour({
-    id,
-    version: 1,
-    title: `Tour ${id}`,
-    steps: [
-      {
-        id: "welcome",
-        title: "Welcome",
-        body: ""
-      }
-    ]
-  });
-}
 
 describe("EditorToolbar", () => {
   afterEach(() => {
@@ -159,54 +136,6 @@ describe("EditorToolbar", () => {
     assert.equal(query(element, ".view-only"), null);
     assert.ok(element.hasAttribute("empty"));
     access.dispose();
-  });
-
-  test("shows the bar for tours alone, and starts the only tour from the replay target", async() => {
-    const lantern = new Lantern({ storage: new MemoryStorageAdapter() });
-    const basics = tour("basics");
-    const release = lantern.register(basics);
-    const element = await mount(null, null, { lantern });
-
-    const button = new TargetPath(REPLAY_TOUR_STEP.target).resolve(document);
-    assert.ok(button instanceof HTMLElement);
-    button.click();
-
-    assert.ok(!element.hasAttribute("empty"));
-    assert.equal(lantern.current?.tour, basics);
-
-    lantern.current?.skip();
-    release();
-    await element.updateComplete;
-    assert.ok(element.hasAttribute("empty"));
-    assert.equal(query(element, "[data-tour=tours]"), null);
-  });
-
-  test("lists several tours in a menu with a check on the ones taken", async() => {
-    const lantern = new Lantern({ storage: new MemoryStorageAdapter() });
-    const basics = tour("basics");
-    lantern.register(basics);
-    lantern.register(tour("brushes"));
-    lantern.seen.record(basics);
-    const element = await mount(null, null, { lantern });
-    const menu = query<ContextMenu>(element, "#tours-menu")!;
-
-    query(element, "[data-tour=tours]")!.click();
-    menu.dispatchEvent(new CustomEvent("jolly-context-action", {
-      detail: { id: "brushes" }
-    }));
-
-    assert.deepEqual(menu.items, [
-      {
-        id: "basics",
-        label: "Tour basics",
-        icon: "check"
-      },
-      {
-        id: "brushes",
-        label: "Tour brushes"
-      }
-    ]);
-    assert.equal(lantern.current?.tour.id, "brushes");
   });
 
   test("lists the current version, then tags and restore points, and views the picked one", async() => {

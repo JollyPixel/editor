@@ -3,7 +3,6 @@ import { REPLAY_TOUR_STEP } from "@jolly-pixel/editor.host";
 import { Tour } from "@jolly-pixel/lantern";
 
 // Import Internal Dependencies
-import { firstBlock } from "./firstBlock.ts";
 import { TourHooks } from "./support/TourHooks.ts";
 
 export const basics = new Tour({
@@ -11,12 +10,6 @@ export const basics = new Tour({
   version: 2,
   title: "Voxel map basics",
   steps: [
-    {
-      id: "welcome",
-      title: "Welcome",
-      body: "This editor builds maps out of blocks placed on layers.\n\n" +
-        "The tour takes about a minute. Press `Esc` to leave it."
-    },
     {
       id: "camera",
       target: ["#game-container"],
@@ -98,6 +91,5 @@ export const basics = new Tour({
       ...REPLAY_TOUR_STEP,
       body: "Every tour of this editor is listed here."
     }
-  ],
-  followUp: firstBlock
+  ]
 });

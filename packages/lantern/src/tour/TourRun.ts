@@ -41,11 +41,17 @@ export interface TourRunOptions {
    * @default new TourKeys()
    */
   keys?: TourKeys;
+  /**
+   * Offered on the last step, such as the next tour of a course.
+   * @default null
+   */
+  followUp?: Tour | null;
 }
 
 export class TourRun extends Emitter<TourRunEvents> {
   readonly tour: Tour;
   readonly keys: TourKeys;
+  readonly followUp: Tour | null;
 
   #page: Document;
   #warn: (message: string) => void;
@@ -67,7 +73,8 @@ export class TourRun extends Emitter<TourRunEvents> {
       at,
       page = document,
       warn = (message) => console.warn(message),
-      keys = new TourKeys()
+      keys = new TourKeys(),
+      followUp = null
     } = options;
     const index = at === undefined ? 0 : tour.stepIndex(at);
     if (index === -1) {
@@ -78,6 +85,7 @@ export class TourRun extends Emitter<TourRunEvents> {
 
     this.tour = tour;
     this.keys = keys;
+    this.followUp = followUp;
     this.#page = page;
     this.#warn = warn;
     this.#index = index;
@@ -124,7 +132,7 @@ export class TourRun extends Emitter<TourRunEvents> {
   }
 
   get offeredFollowUp(): Tour | null {
-    return this.last && !this.waiting ? this.tour.followUp : null;
+    return this.last && !this.waiting ? this.followUp : null;
   }
 
   next(): Promise<void> {

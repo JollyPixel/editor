@@ -167,7 +167,8 @@ The host already registers these namespaces, so an editor must not reuse them:
 - `archive`: `/archive.export`, `/archive.import` and `/archive.reset`.
 - `runtime`: `stats`, `viewHelper` and `metrics`, for an editor with
   `createRuntime`.
-- `tour`: `/tour.list`, `/tour.start <id>` and `/tour.reset [id]`.
+- `tour`: `/tour.list`, `/tour.start <id>`, `/tour.welcome` and
+  `/tour.reset [id]`.
 - `peer`: `/peer.invite` and `/peer.stop`, in the tab that owns persistent
   offline data.
 - The root variables `theme` and `density`.
@@ -175,17 +176,27 @@ The host already registers these namespaces, so an editor must not reuse them:
 ## Tours
 
 `context.lantern` is one `Lantern` per page. Register tours in `mount` and
-release them in `dispose()`. `offer(tour)` starts a tour for users who never
-saw it; offers are off while `navigator.webdriver` is set, and once the user
-skips an offered tour, until `/tour.reset` runs without an id.
+release them in `dispose()`. Once the editor is ready, `greet(welcome)` shows
+its `Welcome` to a user who never picked a path, or offers the next tour
+of the course they picked. `offer(tour)` starts a tour for users who never saw
+it, such as when a pane first opens. Nothing is offered while
+`navigator.webdriver` is set or before the welcome is answered.
+Once the user skips an offered tour or picks a path without tours, an offer
+shows a notification instead, until `/tour.reset` runs without an id.
 
 ```ts
-const release = context.lantern.register(basics);
-context.lantern.offer(basics);
+const releases = MAP_TOURS.map((tour) => context.lantern.register(tour));
+await editor.ready;
+releases.push(context.lantern.greet(welcome));
 
 // in dispose()
-release();
+for (const release of releases) {
+  release();
+}
 ```
+
+The toolbar's Tours menu lists the welcome above the tours, and
+`/tour.welcome` shows it again.
 
 `REPLAY_TOUR_STEP` is a closing step that points at the toolbar's Tours
 button:

@@ -3,7 +3,6 @@ import { REPLAY_TOUR_STEP } from "@jolly-pixel/editor.host";
 import { Tour } from "@jolly-pixel/lantern";
 
 // Import Internal Dependencies
-import { painting } from "./painting.ts";
 import { TourHooks } from "./support/TourHooks.ts";
 
 // CONSTANTS
@@ -97,6 +96,5 @@ export const firstBlock = new Tour({
       ))
     },
     REPLAY_TOUR_STEP
-  ],
-  followUp: painting
+  ]
 });

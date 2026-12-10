@@ -18,3 +18,5 @@ export type * from "./tour/TourStep.ts";
 export * from "./tour/errors/TourDefinitionError.ts";
 export * from "./tour/errors/UnknownStepError.ts";
 export * from "./tour/errors/UnknownTourError.ts";
+export * from "./welcome/Welcome.ts";
+export * from "./welcome/errors/WelcomeDefinitionError.ts";

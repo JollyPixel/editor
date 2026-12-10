@@ -44,9 +44,31 @@ one before it.
 Default `"count"`. Set before the first `present`, it applies to the element once appended; set
 later, it updates that element.
 
+### `lazyElement.presentWelcome(welcome: Welcome, signal: AbortSignal): Promise<WelcomePath | null>`
+
+Imports the element entry, appends one `jolly-lantern-welcome` to `parent` on the first call and
+asks it. It fits the `presentWelcome` option of `Lantern`. Rejects when the entry fails to load.
+
 ### `lazyElement.dispose(): void`
 
-Removes the element. Called while the import is pending, nothing is appended.
+Removes the elements. Called while the import is pending, nothing is appended.
+
+## Welcome dialog
+
+`jolly-lantern-welcome` shows a [`Welcome`](./Welcome.md) in a modal `jolly-dialog` 560 px wide,
+capped by the window, with no footer. The body text sits above one row per path, in the order of
+`welcome.paths`. A row shows the path title, a Recommended tag on the recommended path and the
+`effort` tag on one line, the path body on the next, and a chevron. The recommended row is outlined
+with the accent colour. Keep path bodies to one line, about 50 characters.
+
+- The recommended path has the focus when the dialog opens, so Enter picks it.
+- A click on a row picks its path and closes the dialog.
+- Escape, the close button and a click on the backdrop close it without an answer.
+
+### `element.ask(welcome: Welcome, signal: AbortSignal): Promise<WelcomePath | null>`
+
+Opens the dialog and resolves the picked path, or `null`. Aborting `signal` closes it with `null`.
+A second `ask` while one is pending resolves the first with `null`.
 
 ## Overlay
 

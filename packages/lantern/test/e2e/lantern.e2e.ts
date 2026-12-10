@@ -90,8 +90,29 @@ test.describe("jolly-lantern", () => {
     await expect(example.startButton).toBeFocused();
   });
 
-  test("offers the follow-up tour on the last step", async({ example }) => {
-    await example.startAt("Click the viewport");
+  test("starts the first tour of the path picked in the welcome", async({ example }) => {
+    await example.welcomeButton.click();
+    await expect(example.welcome.path("Full course")).toBeFocused();
+
+    await example.welcome.path("Quick start").click();
+
+    await expect(example.welcome.root).toBeHidden();
+    await expect(example.card.heading("Welcome")).toBeVisible();
+  });
+
+  test("closes the welcome on Escape without starting a tour", async({ example, page }) => {
+    await example.welcomeButton.click();
+    await expect(example.welcome.path("Full course")).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(example.welcome.root).toBeHidden();
+    await expect(example.card.root).toHaveCount(0);
+  });
+
+  test("offers the next tour of the chosen course on the last step", async({ example }) => {
+    await example.welcomeButton.click();
+    await example.welcome.path("Full course").press("Enter");
+    await example.card.advanceTo("Click the viewport");
     await example.viewport.click();
     const followUp = example.card.button("Next tour: More tours");
     await expect(followUp).toBeFocused();
