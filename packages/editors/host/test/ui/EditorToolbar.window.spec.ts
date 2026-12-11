@@ -6,47 +6,75 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { ContextMenu } from "@jolly-pixel/ui";
+
 // Import Internal Dependencies
 import {
   mountToolbar as mount,
   query
 } from "../helpers/ui/toolbar.ts";
 
-describe("EditorToolbar window button", () => {
+describe("EditorToolbar window action", () => {
   afterEach(() => {
     document.body.replaceChildren();
   });
 
-  test("is absent without a shell", async() => {
+  test("has no menu without a shell", async() => {
     const element = await mount(null, null);
 
-    assert.equal(query(element, ".window"), null);
+    assert.equal(query(element, "#more-actions"), null);
     assert.ok(element.hasAttribute("empty"));
   });
 
-  for (const [framed, icon, label] of [
-    [true, "pop-out", "Open in new window"],
-    [false, "pop-in", "Move back to the studio"]
-  ] as const) {
-    const where = framed ? "in a frame" : "in its own window";
-    test(`offers "${label}" ${where} and asks the shell to toggle`, async() => {
-      let toggles = 0;
-      const element = await mount(null, null, {
-        shell: {
-          framed,
-          toggleWindow: () => {
-            toggles += 1;
-          }
+  test("a shell alone shows the menu, whose window action asks the shell to toggle", async() => {
+    let toggles = 0;
+    const element = await mount(null, null, {
+      shell: {
+        framed: true,
+        toggleWindow: () => {
+          toggles += 1;
         }
-      });
-      const button = query(element, ".window")!;
-
-      assert.ok(!element.hasAttribute("empty"));
-      assert.equal(button.getAttribute("icon"), icon);
-      assert.equal(button.getAttribute("label"), label);
-      assert.match(button.title, /\(Ctrl\+Shift\+O\)$|\(⌘⇧O\)$/);
-      button.click();
-      assert.equal(toggles, 1);
+      }
     });
-  }
+    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+
+    query(element, "#more-actions")!.click();
+    menu.dispatchEvent(new CustomEvent("jolly-context-action", {
+      detail: { id: "window" }
+    }));
+    await element.updateComplete;
+
+    assert.ok(!element.hasAttribute("empty"));
+    assert.deepEqual(
+      menu.items.map((entry) => (entry === "separator" ? entry : entry.label)),
+      ["Open in new window"]
+    );
+    assert.equal(toggles, 1);
+  });
+
+  test("resting on the menu button fills the hover menu, whose picked item runs without a click", async() => {
+    let toggles = 0;
+    const element = await mount(null, null, {
+      shell: {
+        framed: false,
+        toggleWindow: () => {
+          toggles += 1;
+        }
+      }
+    });
+    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+
+    query(element, "#more-actions")!.dispatchEvent(new PointerEvent("pointerenter"));
+    menu.dispatchEvent(new CustomEvent("jolly-context-action", {
+      detail: { id: "window" }
+    }));
+
+    assert.ok(menu.hover);
+    assert.deepEqual(
+      menu.items.map((entry) => (entry === "separator" ? entry : entry.label)),
+      ["Move back to the studio"]
+    );
+    assert.equal(toggles, 1);
+  });
 });

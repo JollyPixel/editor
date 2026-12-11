@@ -16,6 +16,7 @@ export const studioStyles = css`
     --studio-gutter: var(--jolly-space-2);
     --studio-gutter-tight: var(--jolly-space-1);
     --studio-radius: var(--jolly-radius-md);
+    --studio-board-radius: 4px;
     --studio-window: light-dark(
       var(--jolly-surface-sunken),
       color-mix(in oklab, var(--jolly-surface-sunken), black 12%)
@@ -158,7 +159,7 @@ export const studioStyles = css`
     margin: 0 var(--studio-gutter) var(--studio-gutter);
     padding: var(--studio-gutter);
     overflow: hidden;
-    border-radius: 0 var(--studio-radius) var(--studio-radius);
+    border-radius: 0 var(--studio-board-radius) var(--studio-board-radius);
     background: var(--studio-board);
     box-shadow: inset 0 -1px 0 var(--studio-shade);
   }
@@ -166,7 +167,7 @@ export const studioStyles = css`
   #workbench:has(#editor-frames > iframe:not([hidden])) {
     margin: 0 var(--studio-gutter-tight) var(--studio-gutter-tight);
     padding: var(--studio-gutter-tight);
-    border-radius: var(--studio-radius);
+    border-radius: var(--studio-board-radius);
   }
 
   #editor-frames {
@@ -178,8 +179,8 @@ export const studioStyles = css`
   #editor-frames:has(> iframe:not([hidden]))::after {
     position: absolute;
     inset: 0;
-    border-radius: var(--studio-radius);
-    box-shadow: 0 0 0 calc(var(--studio-radius) / 2) var(--studio-board);
+    border-radius: var(--studio-board-radius);
+    box-shadow: 0 0 0 calc(var(--studio-board-radius) / 2) var(--studio-board);
     content: "";
     pointer-events: none;
   }

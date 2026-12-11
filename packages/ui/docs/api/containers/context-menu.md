@@ -51,6 +51,7 @@ interface ContextMenuItem {
   swatch?: ContextMenuSwatch; // drawn instead of the icon
   disabled?: boolean;
   intent?: "danger"; // drawn in the danger colour
+  shortcut?: string; // a key chord drawn muted after the label
   items?: readonly ContextMenuEntry[]; // a submenu
 }
 

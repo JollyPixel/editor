@@ -48,6 +48,7 @@ export interface ContextMenuItem {
   swatch?: ContextMenuSwatch;
   disabled?: boolean;
   intent?: "danger";
+  shortcut?: string;
   items?: readonly ContextMenuEntry[];
 }
 
@@ -359,6 +360,9 @@ export class ContextMenu extends LitElement {
         class="label"
         @pointerenter=${revealOverflowTitle}
       >${item.label}</span>
+      ${item.shortcut === undefined ?
+        nothing :
+        html`<kbd class="shortcut">${item.shortcut}</kbd>`}
     `;
   }
 

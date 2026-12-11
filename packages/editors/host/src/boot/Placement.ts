@@ -14,6 +14,7 @@ import { Teardown } from "@jolly-pixel/utils";
 import { forwardConsole } from "../console/forwardConsole.ts";
 import { forwardPlayShortcut } from "../shell/playShortcut.ts";
 import { forwardWindowShortcut } from "../shell/windowShortcut.ts";
+import { mountFrameEdges } from "../shell/frame/mountFrameEdges.ts";
 import { mountWindowFrame } from "../shell/frame/mountWindowFrame.ts";
 import {
   mountConsole,
@@ -123,9 +124,7 @@ export class Placement {
       if (shell !== null) {
         teardown.defer(forwardPlayShortcut((scope) => shell.play(scope)));
         teardown.defer(forwardWindowShortcut(() => shell.toggleWindow()));
-        if (!shell.framed) {
-          teardown.defer(mountWindowFrame());
-        }
+        teardown.defer(shell.framed ? mountFrameEdges() : mountWindowFrame());
       }
       this.#console = pageConsole;
       this.#preferences = this.#openPreferences();

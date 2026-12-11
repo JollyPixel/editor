@@ -84,6 +84,26 @@ Makes a grouped pane the active tab and saves.
 - Docks, floating windows and panes report their own changes as a
   [`LayoutChange`](./layout.md#layoutchange).
 
+## Edge insets
+
+Each child that is neither a dock nor a floating window, such as the viewport
+column, gets `--jolly-edge-start: 0px` while an expanded left dock is in the
+layout, and `--jolly-edge-end: 0px` for a right dock. A collapsed, empty or
+overlay dock leaves the property unset: the child meets the window edge there.
+Pad with a fallback:
+
+```css
+.viewport-toolbar {
+  padding-inline:
+    var(--jolly-edge-start, var(--jolly-space-2))
+    var(--jolly-edge-end, var(--jolly-space-2));
+}
+```
+
+The properties inherit, so elements inside the child and their shadow roots
+read them too. The layout reflects an expanded dock as its own `left-docked`
+and `right-docked` attributes.
+
 ## Drop rules
 
 - A pane dropped on a pane header or a tab strip joins that group as the

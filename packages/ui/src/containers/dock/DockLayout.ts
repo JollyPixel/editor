@@ -56,12 +56,21 @@ import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
 
 // CONSTANTS
 const kGrabInset = 24;
+const kDockStates = ["side", "collapsed", "empty", "overlay"];
 
 @customElement("jolly-dock-layout")
 export class DockLayout extends LitElement {
   static override styles = css`
     :host {
       display: contents;
+    }
+
+    :host([left-docked]) ::slotted(:not(jolly-dock, jolly-floating)) {
+      --jolly-edge-start: 0px;
+    }
+
+    :host([right-docked]) ::slotted(:not(jolly-dock, jolly-floating)) {
+      --jolly-edge-end: 0px;
     }
   `;
 
@@ -106,6 +115,7 @@ export class DockLayout extends LitElement {
   #saveQueued = false;
   #keyboardOrigin: LayoutSnapshot | null = null;
   #visibility = new Map<string, boolean>();
+  #dockStates = new MutationObserver(() => this.#reflectDocked());
 
   constructor() {
     super();
@@ -116,6 +126,11 @@ export class DockLayout extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#dockStates.observe(this, {
+      subtree: true,
+      attributeFilter: kDockStates
+    });
+    this.#reflectDocked();
     this.addEventListener("jolly-pane-drag", this.#onPaneDrag);
     this.addEventListener("jolly-pane-move", this.#onPaneMove);
     this.addEventListener("jolly-pane-folders", this.#onPaneFolders);
@@ -128,6 +143,7 @@ export class DockLayout extends LitElement {
     this.removeEventListener("jolly-pane-folders", this.#onPaneFolders);
     this.removeEventListener("jolly-layout-dirty", this.#onLayoutChange);
     this.#drag.cancel();
+    this.#dockStates.disconnect();
     super.disconnectedCallback();
   }
 
@@ -209,12 +225,22 @@ export class DockLayout extends LitElement {
   }
 
   #onSlotChange = () => {
+    this.#reflectDocked();
     if (this.#applying || !this.hasUpdated) {
       return;
     }
 
     this.sync();
   };
+
+  #reflectDocked(): void {
+    for (const side of ["left", "right"]) {
+      const docked = this.querySelector(
+        `:scope > jolly-dock[side="${side}"]:not([collapsed], [empty], [overlay])`
+      );
+      this.toggleAttribute(`${side}-docked`, docked !== null);
+    }
+  }
 
   #onLayoutChange = (
     event: CustomEvent<LayoutChange>

@@ -28,6 +28,25 @@ registerIcon("help", svg`
   />
 `, { tone: "sky" });
 
+registerIcon("history", svg`
+  <circle
+    cx="12"
+    cy="12"
+    r="8.5"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+  />
+  <path
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    d="M12 7.5V12l3 2"
+  />
+`);
+
 registerIcon("offline", svg`
   <path
     fill="none"
@@ -54,14 +73,6 @@ registerIcon("view-only", svg`
     d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"
   />
   <circle cx="12" cy="12" r="3" fill="currentColor" />
-`);
-
-registerIcon("asset-actions", svg`
-  <path
-    class="tone-ink"
-    fill="currentColor"
-    d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM19 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"
-  />
 `);
 
 registerIcon("asset-export", svg`

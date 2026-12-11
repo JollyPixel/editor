@@ -13,22 +13,28 @@ import {
 export class EditorToolbar {
   readonly root: Locator;
   readonly assets: Locator;
-  readonly versions: Locator;
+  readonly history: Locator;
   readonly saveButton: Locator;
   readonly readOnly: Locator;
   readonly restoreButton: Locator;
   readonly deleteButton: Locator;
+  readonly backButton: Locator;
+  readonly moreButton: Locator;
   readonly error: Locator;
   readonly #page: Page;
+  readonly #switcher: Locator;
+  readonly #versions: Locator;
 
   constructor(
     page: Page
   ) {
     this.#page = page;
     this.root = page.locator("jolly-editor-toolbar");
-    this.assets = this.root.locator(".asset jolly-select").getByRole("combobox");
-    this.versions = this.root.locator(".version jolly-select").getByRole("combobox");
-    this.saveButton = this.root.getByRole("button", { name: "Save version" });
+    this.#switcher = this.root.getByRole("dialog", { name: "Switch asset" });
+    this.#versions = this.root.getByRole("dialog", { name: "Version history" });
+    this.assets = this.root.getByTitle("Switch asset");
+    this.history = this.root.getByTitle("Version history");
+    this.saveButton = this.#versions.getByRole("button", { name: "Save version" });
     this.readOnly = this.root.getByText("Read-only", { exact: true });
     this.restoreButton = this.root.getByRole("button", {
       name: "Restore this version"
@@ -36,6 +42,10 @@ export class EditorToolbar {
     this.deleteButton = this.root.getByRole("button", {
       name: "Delete this version"
     });
+    this.backButton = this.root.getByRole("button", {
+      name: "Back to current"
+    });
+    this.moreButton = this.root.getByRole("button", { name: "More actions" });
     this.error = this.root.getByRole("alert");
   }
 
@@ -43,6 +53,7 @@ export class EditorToolbar {
     name: string,
     message = ""
   ): Promise<void> {
+    await this.history.click();
     await this.saveButton.click();
     const newTag = dialog(this.#page, "New tag");
     await textField(newTag, "Name").fill(name);
@@ -56,13 +67,30 @@ export class EditorToolbar {
   async openAsset(
     label: string | RegExp
   ): Promise<void> {
-    await pick(this.assets, label);
+    await this.assets.click();
+    await this.#switcher
+      .getByRole("button")
+      .filter({ hasText: label })
+      .first()
+      .click();
   }
 
   async viewVersion(
     label: string | RegExp
   ): Promise<void> {
-    await pick(this.versions, label);
+    await this.history.click();
+    await this.#versions
+      .getByRole("button")
+      .filter({ hasText: label })
+      .first()
+      .click();
+  }
+
+  async runAction(
+    label: string
+  ): Promise<void> {
+    await this.moreButton.click();
+    await this.#page.getByRole("menuitem", { name: label }).click();
   }
 
   async confirm(
@@ -73,16 +101,4 @@ export class EditorToolbar {
       .getByRole("button", { name: button })
       .click();
   }
-}
-
-async function pick(
-  select: Locator,
-  label: string | RegExp
-): Promise<void> {
-  const option = select
-    .locator("option")
-    .filter({ hasText: label })
-    .first();
-  const value = await option.getAttribute("value");
-  await select.selectOption(value ?? "");
 }
