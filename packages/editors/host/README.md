@@ -96,7 +96,7 @@ void bootStandalone(MyEditor, {
   offline fallback, page state, switching and debug logging.
 - [`EditorDefinition`](./docs/contract/EditorDefinition.md): what an editor
   declares, the context `mount` receives, its handle, console and tours.
-- [`QueryParams`](./docs/params/QueryParams.md): typed query-string parameters
+- [`QueryParams`](./docs/launch/QueryParams.md): typed query-string parameters
   and the host's own.
 - [Shell](./docs/shell/Shell.md): what a page framing editors, such as the
   studio, uses.

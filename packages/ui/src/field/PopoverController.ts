@@ -20,6 +20,8 @@ const kDefaultHoverCloseDelay = 200;
 
 export type PopoverSide = "above" | "below" | "left" | "right";
 
+export type PopoverOpenCause = "hover" | "invoke";
+
 export interface PopoverControllerOptions {
   /**
    * Element or viewport rectangle used for placement.
@@ -73,7 +75,11 @@ export interface PopoverControllerOptions {
   /**
    * Called when the popover opens.
    */
-  onOpen?: () => void;
+  onOpen?: (cause: PopoverOpenCause) => void;
+  /**
+   * Called when a click on the trigger pins a hover-opened popover.
+   */
+  onPin?: () => void;
   /**
    * Called when the popover closes or its element anchor is replaced.
    */
@@ -99,6 +105,8 @@ export class PopoverController implements ReactiveController {
   #restoreFocus = false;
   #pointerInteraction = false;
   #pinned = false;
+  #showingOnHover = false;
+  #openCause: PopoverOpenCause = "invoke";
   #releaseInputLayer: (() => void) | null = null;
 
   constructor(
@@ -146,7 +154,13 @@ export class PopoverController implements ReactiveController {
         this.#options.anchor() === anchor &&
         this.#options.popover() === popover &&
         !anchor.matches(":disabled")) {
-        this.show();
+        this.#showingOnHover = true;
+        try {
+          this.show();
+        }
+        finally {
+          this.#showingOnHover = false;
+        }
         if (popover.matches(":popover-open")) {
           document.addEventListener("click", this.#onTriggerClick, true);
         }
@@ -209,6 +223,7 @@ export class PopoverController implements ReactiveController {
     this.#cancelHover();
     this.#cancelHoverClose();
     if (event.newState === "open") {
+      this.#openCause = this.#showingOnHover ? "hover" : "invoke";
       this.#activePopover = this.#options.popover();
       const anchor = this.#options.anchor();
       this.#activeAnchor = anchor instanceof HTMLElement ? anchor : null;
@@ -243,7 +258,8 @@ export class PopoverController implements ReactiveController {
     if (this.#open) {
       this.reposition();
       this.#listen();
-      this.#options.onOpen?.();
+      this.#options.onOpen?.(this.#openCause);
+      this.#openCause = "invoke";
     }
     else {
       this.#activePopover = null;
@@ -395,6 +411,7 @@ export class PopoverController implements ReactiveController {
     this.#cancelHoverClose();
     document.removeEventListener("click", this.#onTriggerClick, true);
     this.#pinned = true;
+    this.#options.onPin?.();
   };
 
   readonly #onReposition = (): void => {

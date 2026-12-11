@@ -22,7 +22,7 @@ import type {
   SessionArchive,
   SessionArchiveImportOptions
 } from "#src/session/SessionArchive.ts";
-import type { EditorToolbarArchives } from "#src/session/EditorToolbarSources.ts";
+import type { EditorToolbarArchives } from "#src/ui/EditorToolbarSources.ts";
 import type { OfflineMode } from "#src/connection/OfflineMode.ts";
 import type { LaunchNavigator } from "#src/launch/LaunchNavigator.ts";
 import { FakeNavigator } from "./catalog.ts";

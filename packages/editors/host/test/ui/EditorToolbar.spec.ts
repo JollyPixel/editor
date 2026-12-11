@@ -24,10 +24,10 @@ import {
 } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
-import { EditorToolbarSources } from "#src/session/EditorToolbarSources.ts";
+import { EditorToolbarSources } from "#src/ui/EditorToolbarSources.ts";
 import { ConnectionStatus } from "#src/connection/ConnectionStatus.ts";
 import { AssetLeases } from "#src/lease/AssetLeases.ts";
-import { EditorAccess } from "#src/access/EditorAccess.ts";
+import { EditorAccess } from "#src/session/EditorAccess.ts";
 import type { VersionHistory } from "#src/ui/VersionHistory.ts";
 import {
   FakeClient,
@@ -44,7 +44,8 @@ import { createToolbarArchives } from "../helpers/session/archives.ts";
 import {
   mountToolbar as mount,
   pick,
-  query
+  query,
+  queryBanner
 } from "../helpers/ui/toolbar.ts";
 
 // CONSTANTS
@@ -65,6 +66,41 @@ describe("EditorToolbar", () => {
     const element = await mount(null, null);
 
     assert.ok(element.hasAttribute("empty"));
+  });
+
+  test("stays shown while its view slot holds the editor's controls", async() => {
+    const element = await mount(null, null);
+    const controls = document.createElement("div");
+    controls.slot = "view";
+
+    element.append(controls);
+    await setTimeout();
+    await element.updateComplete;
+
+    assert.equal(element.hasAttribute("empty"), false);
+    assert.equal(query(element, ".view")!.hidden, false);
+
+    controls.remove();
+    await setTimeout();
+    await element.updateComplete;
+
+    assert.ok(element.hasAttribute("empty"));
+    assert.ok(query(element, ".view")!.hidden);
+  });
+
+  test("shows view controls slotted before it connects", async() => {
+    const element = document.createElement("jolly-editor-toolbar");
+    const controls = document.createElement("div");
+    controls.slot = "view";
+    element.append(controls);
+    document.body.append(element);
+    await element.updateComplete;
+
+    assert.equal(element.hasAttribute("empty"), false);
+    assert.deepEqual(
+      query<HTMLSlotElement>(element, "slot[name=\"view\"]")!.assignedElements(),
+      [controls]
+    );
   });
 
   test("shows Offline while the server is unreachable, and says when changes wait", async() => {
@@ -180,12 +216,12 @@ describe("EditorToolbar", () => {
     const { navigator, tags } = fakeTags({ viewing: "v1" });
     const element = await mount(null, tags);
 
-    query(element, "#back-to-current")!.click();
+    queryBanner(element, "#back-to-current")!.click();
 
     assert.ok(element.hasAttribute("viewing"));
     assert.equal(query(element, "jolly-editor-version-history"), null);
-    assert.equal(query(element, ".read-only")?.textContent, "Read-only");
-    assert.equal(query(element, ".banner .tag")?.textContent, "v1");
+    assert.equal(queryBanner(element, ".read-only")?.textContent, "Read-only");
+    assert.equal(queryBanner(element, ".tag")?.textContent, "v1");
     assert.deepEqual(navigator.navigations, [
       {
         target: TAGGED_ASSET_ID,
@@ -200,7 +236,7 @@ describe("EditorToolbar", () => {
     function disabled(
       selector: string
     ): boolean {
-      return query<Button>(element, selector)!.disabled;
+      return queryBanner<Button>(element, selector)!.disabled;
     }
 
     catalog.refuse(CATALOG_RESTORE, CATALOG_UNTAG);

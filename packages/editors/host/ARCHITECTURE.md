@@ -85,4 +85,4 @@ API: [bootStandalone](./docs/boot/bootStandalone.md),
 [EditorSession](./docs/session/EditorSession.md),
 [AssetLeases](./docs/lease/AssetLeases.md),
 [EditorRuntime](./docs/runtime/EditorRuntime.md),
-[QueryParams](./docs/params/QueryParams.md).
+[QueryParams](./docs/launch/QueryParams.md).

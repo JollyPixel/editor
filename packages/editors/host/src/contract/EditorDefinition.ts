@@ -20,8 +20,8 @@ import type {
   EditorArchives
 } from "../session/EditorArchives.ts";
 import type { EditorIdentityOptions } from "../connection/server.ts";
-import type { EditorToolbarSources } from "../session/EditorToolbarSources.ts";
-import type { EditorAccess } from "../access/EditorAccess.ts";
+import type { EditorToolbarSources } from "../ui/EditorToolbarSources.ts";
+import type { EditorAccess } from "../session/EditorAccess.ts";
 
 export interface EditorContext {
   launch: EditorLaunch;

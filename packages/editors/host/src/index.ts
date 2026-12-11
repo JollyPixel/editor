@@ -9,7 +9,6 @@ export * from "./shell/ShellChannel.ts";
 export * from "./shell/protocol.ts";
 export * from "./shell/playShortcut.ts";
 export * from "./shell/windowShortcut.ts";
-export * from "./shell/windowToggle.ts";
 export * from "./shell/catalog/CatalogShare.ts";
 export * from "./shell/catalog/ShellCatalog.ts";
 export * from "./shell/FrameConsoles.ts";
@@ -17,7 +16,7 @@ export * from "./shell/windowName.ts";
 export {
   EDITOR_STATE_ATTRIBUTE,
   type EditorState
-} from "./mount/EditorState.ts";
+} from "./shell/EditorState.ts";
 export * from "./lease/AssetLease.ts";
 export {
   AssetLeases,
@@ -43,8 +42,8 @@ export * from "./session/SessionArchive.ts";
 export * from "./session/EditorArchives.ts";
 export * from "./session/EditorTargets.ts";
 export * from "./session/EditorTags.ts";
-export * from "./session/EditorToolbarSources.ts";
-export * from "./access/EditorAccess.ts";
+export * from "./ui/EditorToolbarSources.ts";
+export * from "./session/EditorAccess.ts";
 export type { NewTag } from "./session/dialogs/askNewTag.ts";
 export type { AssetPickOptions } from "./session/picker/pickAsset.ts";
 export * from "./session/dialogs/askImportConflictPolicy.ts";
@@ -72,8 +71,8 @@ export * from "./preferences/adapters/followKeyBindings.ts";
 export * from "./preferences/appearance/PageAppearance.ts";
 export * from "./console/mountConsole.ts";
 export * from "./debug/readDebugLogger.ts";
-export * from "./ui/registerKindIcon.ts";
+export * from "./session/picker/registerKindIcon.ts";
 export * from "./ui/lantern/replayTourStep.ts";
 export * from "./ui/lantern/provideTourKeys.ts";
-export * from "./params/QueryParams.ts";
-export * from "./params/HostParams.ts";
+export * from "./launch/QueryParams.ts";
+export * from "./launch/HostParams.ts";

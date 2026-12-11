@@ -10,6 +10,8 @@ import {
   SearchQuery,
   readDetail,
   type JollyChangeDetail,
+  type PopoverControllerOptions,
+  type PopoverOpenCause,
   type Search
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/search";
@@ -125,19 +127,27 @@ export const toolbarPickerStyles = css`
   }
 `;
 
+export type ToolbarPickerOptions = Pick<
+  PopoverControllerOptions,
+  "openOnHover" | "closeOnHoverLeave"
+>;
+
 export class ToolbarPicker {
   readonly #host: LitElement;
   readonly #popup: PopoverController;
   #query = SearchQuery.EMPTY;
 
   constructor(
-    host: LitElement
+    host: LitElement,
+    options: ToolbarPickerOptions = {}
   ) {
     this.#host = host;
     this.#popup = new PopoverController(host, {
+      ...options,
       anchor: () => host.renderRoot.querySelector<HTMLElement>(".trigger"),
       popover: () => host.renderRoot.querySelector<HTMLElement>(".popover"),
-      onOpen: () => this.#onOpen()
+      onOpen: (cause) => this.#onOpen(cause),
+      onPin: () => this.#focusContent()
     });
   }
 
@@ -159,6 +169,8 @@ export class ToolbarPicker {
         aria-haspopup="dialog"
         aria-expanded=${this.#popup.open}
         ?disabled=${disabled}
+        @pointerenter=${this.#popup.onPointerEnter}
+        @pointerleave=${this.#popup.onPointerLeave}
       >${content}</button>
     `;
   }
@@ -176,6 +188,8 @@ export class ToolbarPicker {
         aria-label=${label}
         @beforetoggle=${this.#popup.onBeforeToggle}
         @toggle=${this.#popup.onToggle}
+        @pointerenter=${this.#popup.onPointerEnter}
+        @pointerleave=${this.#popup.onPointerLeave}
         @keydown=${this.#onKeyDown}
       >${content}</div>
     `;
@@ -216,18 +230,28 @@ export class ToolbarPicker {
     return this.#host.renderRoot.querySelector<Search>("jolly-search");
   }
 
-  #onOpen(): void {
+  #onOpen(
+    cause: PopoverOpenCause
+  ): void {
+    const search = this.#search();
+    if (search !== null) {
+      this.#query = SearchQuery.EMPTY;
+      search.value = "";
+      this.#host.requestUpdate();
+    }
+    if (cause === "invoke") {
+      this.#focusContent();
+    }
+  }
+
+  #focusContent(): void {
     const search = this.#search();
     if (search === null) {
       this.#host.renderRoot.querySelector<HTMLElement>(".row[aria-current]")?.focus();
-
-      return;
     }
-
-    this.#query = SearchQuery.EMPTY;
-    search.value = "";
-    search.focus();
-    this.#host.requestUpdate();
+    else {
+      search.focus();
+    }
   }
 
   readonly #onSearchInput = (

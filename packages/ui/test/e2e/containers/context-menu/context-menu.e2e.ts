@@ -179,6 +179,21 @@ test.describe("Context menu", () => {
     await expect(page.locator("main > div")).not.toHaveAttribute("data-result");
   });
 
+  test("a checked item is a checkbox whose state the consumer flips", async({ page }) => {
+    const trigger = page.locator("button.options");
+    await trigger.click();
+
+    const grid = page.getByRole("menuitemcheckbox", { name: "Show grid" });
+    await expect(grid).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await grid.click();
+
+    await expect(page.getByRole("menu", { name: "Options" })).toBeHidden();
+    await expect(page.locator("main > div")).toHaveAttribute("data-result", "grid:Options");
+    await trigger.click();
+    await expect(grid).toHaveAttribute("aria-checked", "false");
+  });
+
   test("a click on the trigger keeps a hover-opened menu open", async({ page }) => {
     await page.clock.install();
     await page.clock.pauseAt(new Date());

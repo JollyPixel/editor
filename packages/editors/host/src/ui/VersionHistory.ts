@@ -107,7 +107,10 @@ export class VersionHistory extends LitElement {
   declare canSave: boolean;
   declare disabled: boolean;
 
-  #picker = new ToolbarPicker(this);
+  #picker = new ToolbarPicker(this, {
+    openOnHover: {},
+    closeOnHoverLeave: {}
+  });
 
   constructor() {
     super();

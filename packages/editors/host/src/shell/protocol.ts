@@ -7,10 +7,10 @@ import {
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import { EDITOR_STATES } from "../mount/EditorState.ts";
-import { PLAY_SCOPES } from "./playShortcut.ts";
+import { EDITOR_STATES } from "./EditorState.ts";
 
 // CONSTANTS
+export const PLAY_SCOPES = ["game", "scene"] as const;
 const kOverridesSchema = z.record(z.string(), z.unknown());
 const kAppearanceSchema = z.object({
   theme: z.enum(THEME_MODES),
@@ -116,6 +116,8 @@ const kShellMessageSchema = z.discriminatedUnion("type", [
     tag: z.nullable(z.string())
   })
 ]);
+
+export type PlayScope = typeof PLAY_SCOPES[number];
 
 export type FrameMessage = z.output<typeof kFrameMessageSchema>;
 export type ShellMessage = z.output<typeof kShellMessageSchema>;

@@ -6,7 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { QueryParams } from "#src/params/QueryParams.ts";
+import { QueryParams } from "#src/launch/QueryParams.ts";
 
 describe("QueryParams", () => {
   test("reads flags, numbers and strings by parameter name", () => {

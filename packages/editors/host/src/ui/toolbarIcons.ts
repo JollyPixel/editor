@@ -11,7 +11,7 @@ registerIcon("version-save", svg`
   />
 `, { tone: "sky" });
 
-registerIcon("version-delete", svg`
+registerIcon("delete", svg`
   <path
     class="tone-ink"
     fill="currentColor"
@@ -106,12 +106,3 @@ registerIcon("asset-rename", svg`
     d="M15.5 3.5a2.1 2.1 0 0 1 3 0l2 2a2.1 2.1 0 0 1 0 3L9 20l-5.5 1.5L5 16Z"
   />
 `, { tone: "amber" });
-
-registerIcon("asset-delete", svg`
-  <path
-    class="tone-ink"
-    fill="currentColor"
-    fill-rule="evenodd"
-    d="M9 2.5h6v2h5V7H4V4.5h5ZM5.5 8.5h13L17.4 21H6.6ZM9.5 11v7.5h1.8V11ZM12.7 11v7.5h1.8V11Z"
-  />
-`, { tone: "coral" });

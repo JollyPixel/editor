@@ -13,7 +13,7 @@ import {
 import type { NotificationInit } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { EditorAccess } from "#src/access/EditorAccess.ts";
+import { EditorAccess } from "#src/session/EditorAccess.ts";
 import { FakeRoom } from "../helpers/rooms.ts";
 
 // CONSTANTS

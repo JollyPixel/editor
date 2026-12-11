@@ -9,9 +9,11 @@ import type {
 import type {
   EditorToolbarShell,
   EditorToolbarSources
-} from "../session/EditorToolbarSources.ts";
-import { windowShortcutLabel } from "../shell/windowShortcut.ts";
-import { windowToggle } from "../shell/windowToggle.ts";
+} from "./EditorToolbarSources.ts";
+import {
+  windowShortcutLabel,
+  windowToggle
+} from "../shell/windowShortcut.ts";
 import {
   AssetMenu,
   type AssetAction

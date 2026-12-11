@@ -12,8 +12,8 @@ import {
   SubscriptionController,
   readDetail,
   type ContextMenu,
+  type IconName,
   type JollyChangeDetail,
-  type JollyContextActionDetail,
   type MenuPoint
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
@@ -22,13 +22,14 @@ import "@jolly-pixel/ui/elements/icon";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
 import type { EditorTags } from "../session/EditorTags.ts";
-import type { EditorToolbarSources } from "../session/EditorToolbarSources.ts";
+import type { EditorToolbarSources } from "./EditorToolbarSources.ts";
 import { assetChoices } from "./assetChoices.ts";
+import { EDITOR_TOOLBAR_VIEW_STYLES } from "./toolbarViewStyles.ts";
 import { ToolbarMenu } from "./ToolbarMenu.ts";
 import { versionEntries } from "./versionEntries.ts";
 import "./AssetSwitcher.ts";
+import "./VersionBanner.ts";
 import "./VersionHistory.ts";
 import "./toolbarIcons.ts";
 
@@ -43,214 +44,228 @@ interface ChangeSource {
   ): void;
 }
 
+interface StatusChip {
+  readonly kind: "view-only" | "offline";
+  readonly icon: IconName;
+  readonly label: string;
+  readonly title: string;
+}
+
+// CONSTANTS
+const kMenuPoint: MenuPoint = Object.freeze({
+  x: 0,
+  y: 0
+});
+const kViewOnlyChip: StatusChip = Object.freeze({
+  kind: "view-only",
+  icon: "view-only",
+  label: "View only",
+  title: "Your role can only view this asset"
+});
+const kReconnectingChip: StatusChip = Object.freeze({
+  kind: "offline",
+  icon: "offline",
+  label: "Offline",
+  title: "Reconnecting to the server"
+});
+const kUnsavedOfflineChip: StatusChip = Object.freeze({
+  ...kReconnectingChip,
+  title: "Your changes are kept in this browser and sent once the server is back"
+});
+
 export class EditorToolbar extends LitElement {
   static override properties: PropertyDeclarations = {
     busy: { state: true },
     error: { state: true }
   };
 
-  static override styles = css`
-    :host {
-      display: block;
-      position: relative;
-      z-index: 1;
-      flex: 0 0 auto;
-      min-width: 0;
-      background: var(--jolly-surface, #20242b);
-      box-shadow: var(
-        --jolly-editor-toolbar-shadow,
-        0 1px 2px -1px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 25%))
-      );
-      color: var(--jolly-text, #e6e8eb);
-      font-family: var(--jolly-font-family, ui-monospace, monospace);
-      font-size: var(--jolly-font-size, 11px);
-      container-type: inline-size;
-    }
+  static override styles = [
+    EDITOR_TOOLBAR_VIEW_STYLES,
+    css`
+      :host {
+        display: block;
+        position: relative;
+        z-index: 1;
+        flex: 0 0 auto;
+        min-width: 0;
+        background: var(--jolly-surface, #20242b);
+        box-shadow: var(
+          --jolly-editor-toolbar-shadow,
+          0 1px 2px -1px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 25%))
+        );
+        color: var(--jolly-text, #e6e8eb);
+        font-family: var(--jolly-font-family, ui-monospace, monospace);
+        font-size: var(--jolly-font-size, 11px);
+        container-type: inline-size;
+      }
 
-    :host([empty]) {
-      display: none;
-    }
-
-    :host([viewing]) {
-      background: color-mix(
-        in oklab,
-        var(--jolly-warning, #e0a43a) 14%,
-        var(--jolly-surface, #20242b)
-      );
-      box-shadow: inset 0 -1px 0 color-mix(
-        in oklab,
-        var(--jolly-warning, #e0a43a) 55%,
-        transparent
-      );
-    }
-
-    .bar {
-      --jolly-editor-toolbar-control-height: calc(
-        var(--jolly-row-height, 20px) +
-        var(--jolly-space-1, 4px) -
-        var(--jolly-edge-top, var(--jolly-space-1, 4px))
-      );
-
-      display: flex;
-      box-sizing: border-box;
-      align-items: center;
-      gap: var(--jolly-space-1, 4px);
-      min-height: calc(
-        var(--jolly-row-height, 20px) + (2 * var(--jolly-space-1, 4px))
-      );
-      padding:
-        var(--jolly-edge-top, var(--jolly-space-1, 4px))
-        var(--jolly-edge-end, var(--jolly-space-1, 4px))
-        var(--jolly-space-1, 4px)
-        var(--jolly-edge-start, var(--jolly-space-1, 4px));
-      overflow: clip;
-    }
-
-    jolly-editor-asset-switcher {
-      flex: 0 1 auto;
-      max-width: 320px;
-    }
-
-    .fill {
-      display: flex;
-      flex: 1 1 0;
-      justify-content: flex-end;
-      min-width: 0;
-    }
-
-    .banner {
-      display: flex;
-      flex: 0 1 auto;
-      align-items: center;
-      gap: var(--jolly-space-2, 8px);
-      min-width: 0;
-    }
-
-    .banner jolly-button {
-      --jolly-control-height: var(--jolly-editor-toolbar-control-height);
-
-      flex: none;
-    }
-
-    .read-only {
-      --jolly-icon-size: 12px;
-
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: var(--jolly-space-1, 4px);
-      color: var(--jolly-warning, #e0a43a);
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .tag {
-      flex: none;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .detail {
-      overflow: hidden;
-      min-width: 0;
-      color: var(--jolly-text-muted, #9aa3b0);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .status {
-      display: flex;
-      flex: none;
-      gap: var(--jolly-space-1, 4px);
-    }
-
-    .chip {
-      --jolly-icon-size: 12px;
-
-      display: inline-flex;
-      box-sizing: border-box;
-      align-items: center;
-      gap: var(--jolly-space-1, 4px);
-      height: var(--jolly-editor-toolbar-control-height);
-      padding: 0 var(--jolly-space-2, 8px);
-      border-radius: 999px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .view-only {
-      background: var(--jolly-control-bg, #2a313d);
-      color: var(--jolly-text-muted, #9aa3b0);
-    }
-
-    .offline {
-      background: color-mix(
-        in oklab,
-        var(--jolly-warning, #e0a43a) 18%,
-        transparent
-      );
-      color: var(--jolly-warning, #e0a43a);
-    }
-
-    #more-actions {
-      --jolly-control-height: var(--jolly-editor-toolbar-control-height);
-      --jolly-icon-button-size: var(--jolly-editor-toolbar-control-height);
-
-      flex: none;
-    }
-
-    .error {
-      overflow: hidden;
-      min-width: 0;
-      color: var(--jolly-danger, #e5484d);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    @container (width < 560px) {
-      .banner .detail {
+      :host([empty]) {
         display: none;
       }
-    }
 
-    @container (width < 360px) {
-      .chip .label,
-      .read-only .label {
+      :host([viewing]) {
+        background: color-mix(
+          in oklab,
+          var(--jolly-warning, #e0a43a) 14%,
+          var(--jolly-surface, #20242b)
+        );
+        box-shadow: inset 0 -1px 0 color-mix(
+          in oklab,
+          var(--jolly-warning, #e0a43a) 55%,
+          transparent
+        );
+      }
+
+      .bar {
+        --jolly-editor-toolbar-control-height: calc(
+          var(--jolly-row-height, 20px) +
+          var(--jolly-space-1, 4px) -
+          var(--jolly-edge-top, var(--jolly-space-1, 4px))
+        );
+
+        display: flex;
+        box-sizing: border-box;
+        align-items: center;
+        gap: var(--jolly-space-1, 4px);
+        min-height: calc(
+          var(--jolly-row-height, 20px) + (2 * var(--jolly-space-1, 4px))
+        );
+        padding:
+          var(--jolly-edge-top, var(--jolly-space-1, 4px))
+          var(--jolly-edge-end, var(--jolly-space-1, 4px))
+          var(--jolly-space-1, 4px)
+          var(--jolly-edge-start, var(--jolly-space-1, 4px));
+        overflow: clip;
+      }
+
+      jolly-editor-asset-switcher {
+        flex: 0 1 auto;
+        max-width: 320px;
+      }
+
+      .bar > .separator {
+        margin-inline: 0;
+      }
+
+      .view {
+        --jolly-control-height: var(--jolly-editor-toolbar-control-height);
+        --jolly-icon-button-size: var(--jolly-editor-toolbar-control-height);
+
+        display: flex;
+        flex: 0 1 auto;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .view[hidden] {
         display: none;
+      }
+
+      ::slotted([slot="view"]) {
+        min-width: 0;
+      }
+
+      .fill {
+        display: flex;
+        flex: 1 1 0;
+        justify-content: flex-end;
+        min-width: 0;
+      }
+
+      .error {
+        overflow: hidden;
+        min-width: 0;
+        color: var(--jolly-danger, #e5484d);
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .chip {
-        padding: 0 var(--jolly-space-1, 4px);
+        --jolly-icon-size: 12px;
+
+        display: inline-flex;
+        box-sizing: border-box;
+        flex: none;
+        align-items: center;
+        gap: var(--jolly-space-1, 4px);
+        height: var(--jolly-editor-toolbar-control-height);
+        padding: 0 var(--jolly-space-2, 8px);
+        border-radius: 999px;
+        font-weight: 600;
+        white-space: nowrap;
       }
-    }
-  `;
+
+      .view-only {
+        background: var(--jolly-control-bg, #2a313d);
+        color: var(--jolly-text-muted, #9aa3b0);
+      }
+
+      .offline {
+        background: color-mix(
+          in oklab,
+          var(--jolly-warning, #e0a43a) 18%,
+          transparent
+        );
+        color: var(--jolly-warning, #e0a43a);
+      }
+
+      #more-actions {
+        --jolly-control-height: var(--jolly-editor-toolbar-control-height);
+        --jolly-icon-button-size: var(--jolly-editor-toolbar-control-height);
+
+        flex: none;
+      }
+
+      @container (width < 360px) {
+        .chip .label {
+          display: none;
+        }
+
+        .chip {
+          padding: 0 var(--jolly-space-1, 4px);
+        }
+      }
+    `
+  ];
 
   declare protected busy: boolean;
   declare protected error: string | null;
 
+  readonly #contextMenu = this.#createContextMenu();
   #menu: ToolbarMenu | null = null;
   #menuSession = MenuSession.EMPTY;
-  #menuPoint: MenuPoint = {
-    x: 0,
-    y: 0
-  };
-  #offline: ConnectionStatus | null = null;
-  #viewOnly = false;
+  #chips: StatusChip[] = [];
+  #hasView = false;
 
   #sources = new SubscriptionController<EditorToolbarSources | null>(
     this,
     (sources) => {
-      void sources?.tags?.load().catch((error: unknown) => {
+      if (sources === null) {
+        return [];
+      }
+
+      void sources.tags?.load().catch((error: unknown) => {
         this.error = errorMessage(error);
       });
 
-      return [
-        ...this.#repaintOn(sources?.targets ?? null),
-        ...this.#repaintOn(sources?.tags ?? null),
-        ...this.#repaintOn(sources?.connectionStatus ?? null),
-        ...this.#repaintOn(sources?.access ?? null),
-        ...this.#repaintOn(sources?.lantern ?? null)
+      const repaint = (): void => {
+        this.requestUpdate();
+      };
+      const changing: (ChangeSource | null)[] = [
+        sources.targets,
+        sources.tags,
+        sources.connectionStatus,
+        sources.access,
+        sources.lantern
       ];
+
+      return changing
+        .filter((source) => source !== null)
+        .map((source) => {
+          source.on("change", repaint);
+
+          return () => source.off("change", repaint);
+        });
     }
   );
 
@@ -272,74 +287,71 @@ export class EditorToolbar extends LitElement {
 
   protected override willUpdate(): void {
     const sources = this.sources;
-    const {
-      targets = null,
-      tags = null,
-      connectionStatus = null,
-      access = null
-    } = sources ?? {};
-    this.#viewOnly = access?.viewOnly ?? false;
-    this.#offline = connectionStatus?.online === false ?
-      connectionStatus :
-      null;
     this.#menu = sources === null ? null : ToolbarMenu.from(sources);
-    this.toggleAttribute("viewing", (tags?.viewing ?? null) !== null);
+    this.#chips = statusChips(sources);
+    this.#hasView = [...this.children].some((child) => child.slot === "view");
+    this.toggleAttribute("viewing", (sources?.tags?.viewing ?? null) !== null);
     this.toggleAttribute(
       "empty",
-      targets === null &&
-      tags === null &&
-      !this.#viewOnly &&
-      this.#offline === null &&
+      !this.#hasLead() &&
+      !this.#hasView &&
+      this.#chips.length === 0 &&
       this.#menu === null
     );
   }
 
   override render(): TemplateResult {
-    const { tags = null } = this.sources ?? {};
-    const viewing = tags?.viewing ?? null;
-
     return html`
       <div class="bar">
-        ${tags !== null && viewing !== null ?
-          this.#renderBanner(tags, viewing) :
-          html`${this.#renderSwitcher()}${tags === null ? nothing : this.#renderHistory(tags)}`}
+        ${this.#renderLead()}
+        ${this.#hasLead() && this.#hasView ?
+          html`<span class="separator" role="separator" aria-orientation="vertical"></span>` :
+          nothing}
+        <span class="view" ?hidden=${!this.#hasView}><slot
+          name="view"
+          @slotchange=${this.#onViewChange}
+        ></slot></span>
         <span class="fill">${this.error === null ?
           nothing :
           html`<span class="error" role="alert" title=${this.error}>${this.error}</span>`}</span>
-        ${this.#renderStatus()}
-        ${this.#menu === null ? nothing : this.#renderMenu(this.#menu)}
+        ${this.#chips.map(renderChip)}
+        ${this.#menu === null ? nothing : this.#renderMenu()}
       </div>
     `;
   }
 
-  #renderSwitcher(): TemplateResult | typeof nothing {
-    const targets = this.sources?.targets ?? null;
-    if (targets === null) {
-      return nothing;
+  #hasLead(): boolean {
+    const { targets = null, tags = null } = this.sources ?? {};
+
+    return targets !== null || tags !== null;
+  }
+
+  #renderLead(): TemplateResult | typeof nothing {
+    const { targets = null, tags = null } = this.sources ?? {};
+    const viewing = tags?.viewing ?? null;
+    if (tags !== null && viewing !== null) {
+      return this.#renderBanner(tags, viewing);
     }
 
     return html`
-      <jolly-editor-asset-switcher
-        .choices=${assetChoices(targets)}
-        .current=${targets.current}
-        ?disabled=${this.busy}
-        @jolly-change=${this.#onTargetChange}
-      ></jolly-editor-asset-switcher>
-    `;
-  }
-
-  #renderHistory(
-    tags: EditorTags
-  ): TemplateResult {
-    return html`
-      <jolly-editor-version-history
-        .entries=${versionEntries(tags)}
-        .viewing=${tags.viewing}
-        ?can-save=${tags.canTag}
-        ?disabled=${this.busy}
-        @jolly-change=${this.#onVersionChange}
-        @jolly-save=${this.#onSave}
-      ></jolly-editor-version-history>
+      ${targets === null ? nothing : html`
+        <jolly-editor-asset-switcher
+          .choices=${assetChoices(targets)}
+          .current=${targets.current}
+          ?disabled=${this.busy}
+          @jolly-change=${this.#onTargetChange}
+        ></jolly-editor-asset-switcher>
+      `}
+      ${tags === null ? nothing : html`
+        <jolly-editor-version-history
+          .entries=${versionEntries(tags)}
+          .viewing=${tags.viewing}
+          ?can-save=${tags.canTag}
+          ?disabled=${this.busy}
+          @jolly-change=${this.#onVersionChange}
+          @jolly-save=${() => void this.#run(() => tags.create())}
+        ></jolly-editor-version-history>
+      `}
     `;
   }
 
@@ -350,82 +362,20 @@ export class EditorToolbar extends LitElement {
     const entry = versionEntries(tags).find((candidate) => candidate.name === viewing);
 
     return html`
-      <div class="banner">
-        <span
-          class="read-only"
-          title="A saved version cannot be edited"
-        ><jolly-icon name="lock"></jolly-icon><span class="label">Read-only</span></span>
-        <span class="tag">${entry?.label ?? viewing}</span>
-        <span class="detail">${entry?.detail ?? ""}</span>
-        <jolly-button
-          id="back-to-current"
-          icon="close"
-          ?disabled=${this.busy}
-          @click=${() => void this.#run(() => tags.view(null))}
-        >Back to current</jolly-button>
-        <jolly-button
-          id="restore-version"
-          icon="revert"
-          variant="accent"
-          ?disabled=${this.busy || !tags.canRestore}
-          @click=${() => void this.#run(() => this.#restore(tags, viewing))}
-        >Restore this version</jolly-button>
-        <jolly-button
-          id="delete-version"
-          icon="version-delete"
-          icon-only
-          variant="danger"
-          label="Delete this version"
-          title="Delete this version"
-          ?disabled=${this.busy || !tags.canUntag}
-          @click=${() => void this.#run(() => tags.delete(viewing))}
-        ></jolly-button>
-      </div>
+      <jolly-editor-version-banner
+        .label=${entry?.label ?? viewing}
+        .detail=${entry?.detail ?? ""}
+        ?can-restore=${tags.canRestore}
+        ?can-delete=${tags.canUntag}
+        ?disabled=${this.busy}
+        @jolly-change=${this.#onVersionChange}
+        @jolly-restore=${() => void this.#run(() => this.#restore(tags, viewing))}
+        @jolly-delete=${() => void this.#run(() => tags.delete(viewing))}
+      ></jolly-editor-version-banner>
     `;
   }
 
-  #renderStatus(): TemplateResult | typeof nothing {
-    if (!this.#viewOnly && this.#offline === null) {
-      return nothing;
-    }
-
-    return html`
-      <span class="status">
-        ${this.#viewOnly ? this.#renderViewOnly() : nothing}
-        ${this.#offline === null ? nothing : this.#renderOffline(this.#offline)}
-      </span>
-    `;
-  }
-
-  #renderViewOnly(): TemplateResult {
-    return html`
-      <span
-        class="chip view-only"
-        role="status"
-        title="Your role can only view this asset"
-      ><jolly-icon name="view-only"></jolly-icon><span class="label">View only</span></span>
-    `;
-  }
-
-  #renderOffline(
-    connection: ConnectionStatus
-  ): TemplateResult {
-    const title = connection.unsaved ?
-      "Your changes are kept in this browser and sent once the server is back" :
-      "Reconnecting to the server";
-
-    return html`
-      <span
-        class="chip offline"
-        role="status"
-        title=${title}
-      ><jolly-icon name="offline"></jolly-icon><span class="label">Offline</span></span>
-    `;
-  }
-
-  #renderMenu(
-    menu: ToolbarMenu
-  ): TemplateResult {
+  #renderMenu(): TemplateResult {
     return html`
       <jolly-button
         id="more-actions"
@@ -436,84 +386,53 @@ export class EditorToolbar extends LitElement {
         title="More actions"
         aria-haspopup="menu"
         ?disabled=${this.busy}
-        @click=${(event: MouseEvent) => this.#onMenuClick(menu, event)}
-        @pointerenter=${(event: PointerEvent) => this.#onMenuEnter(menu, event)}
-        @pointerleave=${this.#onMenuLeave}
+        @click=${this.#onMenuClick}
+        @pointerenter=${this.#onMenuEnter}
+        @pointerleave=${this.#contextMenu.onTriggerPointerLeave}
       ></jolly-button>
-      <jolly-context-menu
-        id="toolbar-menu"
-        label="More actions"
-        align="end"
-        hover
-        @jolly-context-action=${this.#onMenuAction}
-      ></jolly-context-menu>
+      ${this.#contextMenu}
     `;
   }
 
-  get #contextMenu(): ContextMenu {
-    return this.renderRoot.querySelector<ContextMenu>("#toolbar-menu")!;
+  #createContextMenu(): ContextMenu {
+    const menu = document.createElement("jolly-context-menu");
+    menu.id = "toolbar-menu";
+    menu.label = "More actions";
+    menu.align = "end";
+    menu.hover = true;
+    menu.addEventListener("jolly-context-action", (event) => {
+      void this.#menuSession.run(event.detail.id, kMenuPoint);
+    });
+
+    return menu;
   }
 
-  #fillMenu(
-    menu: ToolbarMenu,
-    trigger: HTMLElement
-  ): ContextMenu {
-    const anchor = trigger.getBoundingClientRect();
-    this.#menuPoint = {
-      x: anchor.right,
-      y: anchor.bottom
-    };
-    this.#menuSession = MenuSession.from(
-      menu.entries,
-      (action) => this.#run(() => menu.run(action))
-    );
-    const contextMenu = this.#contextMenu;
-    contextMenu.items = this.#menuSession.items;
-
-    return contextMenu;
+  #refillMenu(): void {
+    const menu = this.#menu;
+    this.#menuSession = menu === null ?
+      MenuSession.EMPTY :
+      MenuSession.from(menu.entries, (action) => this.#run(() => menu.run(action)));
+    this.#contextMenu.items = this.#menuSession.items;
   }
 
-  #onMenuClick(
-    menu: ToolbarMenu,
+  readonly #onMenuClick = (
     event: MouseEvent
-  ): void {
-    if (event.currentTarget instanceof HTMLElement) {
-      this.#fillMenu(menu, event.currentTarget).openBelow(event.currentTarget);
-    }
-  }
-
-  #onMenuEnter(
-    menu: ToolbarMenu,
-    event: PointerEvent
-  ): void {
-    if (this.busy || !(event.currentTarget instanceof HTMLElement)) {
-      return;
-    }
-
-    const contextMenu = this.#contextMenu;
-    if (!contextMenu.open) {
-      this.#fillMenu(menu, event.currentTarget);
-    }
-    contextMenu.onTriggerPointerEnter(event);
-  }
-
-  readonly #onMenuLeave = (
-    event: PointerEvent
   ): void => {
-    this.#contextMenu.onTriggerPointerLeave(event);
+    this.#refillMenu();
+    this.#contextMenu.onTriggerClick(event);
   };
 
-  readonly #onMenuAction = (
-    event: CustomEvent<JollyContextActionDetail>
+  readonly #onMenuEnter = (
+    event: PointerEvent
   ): void => {
-    void this.#menuSession.run(event.detail.id, this.#menuPoint);
+    if (!this.#contextMenu.open) {
+      this.#refillMenu();
+    }
+    this.#contextMenu.onTriggerPointerEnter(event);
   };
 
-  readonly #onSave = (): void => {
-    const tags = this.sources?.tags;
-    if (tags) {
-      void this.#run(() => tags.create());
-    }
+  readonly #onViewChange = (): void => {
+    this.requestUpdate();
   };
 
   readonly #onTargetChange = (
@@ -564,23 +483,34 @@ export class EditorToolbar extends LitElement {
       this.busy = false;
     }
   }
+}
 
-  #repaintOn(
-    source: ChangeSource | null
-  ): Iterable<() => void> {
-    if (source === null) {
-      return [];
-    }
-
-    const repaint = (): void => {
-      this.requestUpdate();
-    };
-    source.on("change", repaint);
-
-    return [
-      () => source.off("change", repaint)
-    ];
+function statusChips(
+  sources: EditorToolbarSources | null
+): StatusChip[] {
+  const chips: StatusChip[] = [];
+  if (sources?.access?.viewOnly) {
+    chips.push(kViewOnlyChip);
   }
+
+  const connection = sources?.connectionStatus ?? null;
+  if (connection !== null && !connection.online) {
+    chips.push(connection.unsaved ? kUnsavedOfflineChip : kReconnectingChip);
+  }
+
+  return chips;
+}
+
+function renderChip(
+  chip: StatusChip
+): TemplateResult {
+  return html`
+    <span
+      class="chip ${chip.kind}"
+      role="status"
+      title=${chip.title}
+    ><jolly-icon name=${chip.icon}></jolly-icon><span class="label">${chip.label}</span></span>
+  `;
 }
 
 customElements.define("jolly-editor-toolbar", EditorToolbar);

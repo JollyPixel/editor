@@ -11,7 +11,7 @@ import { withOfflineFallback } from "../connection/offerOffline.ts";
 import { StandaloneEditor } from "./StandaloneEditor.ts";
 import { readDebugLogger } from "../debug/readDebugLogger.ts";
 import { InjectedLaunchSource } from "../launch/index.ts";
-import { HOST_PARAMS } from "../params/HostParams.ts";
+import { HOST_PARAMS } from "../launch/HostParams.ts";
 import { PeerInvite } from "../connection/PeerInvite.ts";
 import { shareLinkConnection } from "../connection/shareLink.ts";
 import type {

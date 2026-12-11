@@ -39,6 +39,14 @@ export const buttonStyles = css`
     background: var(--jolly-control-bg-active);
   }
 
+  button[aria-pressed="true"] {
+    background: var(--jolly-button-pressed-bg, var(--jolly-control-bg, ${kFallback.controlBg}));
+  }
+
+  button[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--jolly-button-pressed-bg-hover, var(--jolly-control-bg-hover));
+  }
+
   /* Focus is a fill step, which has to beat hover because they share a channel. */
   button:focus-visible {
     background: var(--jolly-control-bg-focus);

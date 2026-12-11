@@ -18,11 +18,11 @@ import type {
   EditorHandle,
   RuntimeEditorContext
 } from "#src/contract/EditorDefinition.ts";
-import { HOST_PARAMS } from "#src/params/HostParams.ts";
+import { HOST_PARAMS } from "#src/launch/HostParams.ts";
 import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
 import type { RuntimeWidgetHost } from "#src/runtime/RuntimeWidgets.ts";
 import type { RenderCap } from "#src/runtime/EnergySaving.ts";
-import { EDITOR_STATE_ATTRIBUTE } from "#src/mount/EditorState.ts";
+import { EDITOR_STATE_ATTRIBUTE } from "#src/shell/EditorState.ts";
 import { LaunchNotFoundError } from "#src/launch/errors/LaunchNotFoundError.ts";
 import type { LaunchSource } from "#src/launch/sources/LaunchSource.ts";
 import { editorHandle } from "../helpers/editorHandle.ts";

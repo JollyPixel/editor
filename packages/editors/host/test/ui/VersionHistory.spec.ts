@@ -64,6 +64,23 @@ function rows(
   return [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".row")];
 }
 
+function parts(
+  element: VersionHistory
+) {
+  return {
+    trigger: element.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!,
+    popover: element.shadowRoot!.querySelector<HTMLElement>(".popover")!
+  };
+}
+
+function openNatively(
+  popover: HTMLElement
+): void {
+  for (const type of ["beforetoggle", "toggle"]) {
+    popover.dispatchEvent(Object.assign(new Event(type), { newState: "open" }));
+  }
+}
+
 describe("VersionHistory", () => {
   afterEach(() => {
     document.body.replaceChildren();
@@ -118,6 +135,28 @@ describe("VersionHistory", () => {
 
     assert.equal(down, second);
     assert.equal(root.activeElement, last);
+  });
+
+  test("opens its list when the pointer rests on its button, without taking focus", async(t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const element = await mount();
+    const { popover, trigger } = parts(element);
+    const show = t.mock.fn(() => openNatively(popover));
+    Object.assign(popover, { showPopover: show });
+
+    trigger.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    t.mock.timers.tick(200);
+
+    assert.equal(show.mock.callCount(), 1);
+    assert.equal(element.shadowRoot!.activeElement, null);
+  });
+
+  test("focuses the version shown when its button opens the list", async() => {
+    const element = await mount();
+
+    openNatively(parts(element).popover);
+
+    assert.equal(element.shadowRoot!.activeElement, rows(element)[0]);
   });
 
   test("Save version emits jolly-save and follows the tag right", async() => {

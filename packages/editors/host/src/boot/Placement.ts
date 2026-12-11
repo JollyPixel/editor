@@ -36,7 +36,7 @@ import { PreferenceStorage } from "../preferences/adapters/PreferenceStorage.ts"
 import { followColorPickerPreferences } from "../preferences/adapters/followColorPickerPreferences.ts";
 import { LastOpenedLaunchSource } from "../launch/sources/LastOpenedLaunchSource.ts";
 import type { AssetRoomLease } from "../lease/AssetLease.ts";
-import { EditorAccess } from "../access/EditorAccess.ts";
+import { EditorAccess } from "../session/EditorAccess.ts";
 import type { AssetLeases } from "../lease/AssetLeases.ts";
 import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
 import {
@@ -50,7 +50,7 @@ import {
 import {
   EditorToolbarSources,
   type EditorToolbarArchives
-} from "../session/EditorToolbarSources.ts";
+} from "../ui/EditorToolbarSources.ts";
 import { mountLantern } from "../ui/lantern/mountLantern.ts";
 import { provideTourKeys } from "../ui/lantern/provideTourKeys.ts";
 import type { EditorContext } from "../contract/EditorDefinition.ts";

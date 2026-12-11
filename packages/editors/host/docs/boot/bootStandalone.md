@@ -61,7 +61,7 @@ The page picks the first case that applies:
    link) opens the target read-only, with no username prompt and no offline
    fallback. Its socket goes to the launch's `socket` URL, resolved against the
    page's URL, when the launch names one.
-3. `forceOffline` or the `?offline` [query parameter](../params/QueryParams.md#host-parameters)
+3. `forceOffline` or the `?offline` [query parameter](../launch/QueryParams.md#host-parameters)
    mounts offline at once.
 4. Otherwise the page mounts online. When the catalog does not answer
    (`CatalogUnavailableError`) or no launch is found (`LaunchNotFoundError`),

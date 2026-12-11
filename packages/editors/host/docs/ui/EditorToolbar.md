@@ -45,13 +45,14 @@ shows, from start to end:
 - The asset as its folder and name. A click opens a search over the assets
   of the same kind and opens the picked one. Hidden inside a shell, which
   picks the asset itself, and on a share link.
-- A History button with the tag count. It lists the current version, the
-  tags and the restore points, newest first, and opens the picked one. Save
-  version sits at the bottom of the list. Hidden on a share link and in
-  offline mode.
+- A History button with the tag count, opened by resting on it or by a
+  click, which keeps it open. It lists the current version, the tags and the
+  restore points, newest first, and opens the picked one. Save version sits
+  at the bottom of the list. Hidden on a share link and in offline mode.
 - On a `?tag=` page, a read-only banner in place of the two above: the tag
   and its date and message, Back to current, Restore this version and Delete
   this version. The bar gets the `viewing` attribute.
+- The editor's own controls, from the `view` slot (see below).
 - A View only chip while the member's role cannot write the target, once the
   editor called
   [`context.access.target`](../contract/EditorDefinition.md#access).
@@ -67,3 +68,60 @@ shows, from start to end:
     dependency, import, then delete and reset offline data.
 
 The bar hides itself (`empty` attribute) when there is nothing to show.
+
+## The `view` slot
+
+An editor puts its view controls (grid, lighting, overlays) in the bar
+through the `view` slot. They sit at the start of the bar, after History or
+after the read-only banner of a `?tag=` page, behind a short horizontal
+dash. The bar draws the dash only while the slot holds an element and
+something comes before it.
+
+```html
+<jolly-editor-toolbar>
+  <my-editor-view-bar slot="view"></my-editor-view-bar>
+</jolly-editor-toolbar>
+```
+
+- The bar stays shown while the slot holds an element, even when `sources`
+  offers nothing else.
+- Inside the slot, `--jolly-control-height` and `--jolly-icon-button-size`
+  are the bar's control height, so a `jolly-button` lines up with the bar's
+  own buttons at every density.
+- Give each button a `title`: the bar clips what overflows it, so a tooltip
+  drawn under a button would be cut off. Menus opened with `openBelow` are
+  not clipped.
+- The slot is as wide as its content. Fold its controls with the slotted
+  element's own `@container` rules when the bar gets narrow.
+
+### Grouping controls
+
+`EDITOR_TOOLBAR_VIEW_STYLES` styles the controls the way the bar expects;
+add it to the slotted element's styles.
+
+- The buttons of a `.group` join into one segmented tile.
+- A `jolly-button` in a `.group` fills brighter while its `pressed` is
+  `true`.
+- A `.separator` between groups is the same short horizontal dash the bar
+  draws before the slot: 8px of `--jolly-border`, with `--jolly-space-1`
+  on each side.
+
+```ts
+import { EDITOR_TOOLBAR_VIEW_STYLES } from "@jolly-pixel/editor.host/ui";
+
+static override styles = [EDITOR_TOOLBAR_VIEW_STYLES];
+
+html`
+  <div class="group" role="group" aria-label="Grid">
+    <jolly-button
+      icon="view-grid"
+      icon-only
+      label="Grid"
+      title="Grid"
+      .pressed=${grid}
+    ></jolly-button>
+  </div>
+  <span class="separator" role="separator" aria-orientation="vertical"></span>
+  <div class="group" role="group" aria-label="Snapping">…</div>
+`;
+```

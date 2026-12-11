@@ -49,6 +49,7 @@ export interface ContextMenuItem {
   disabled?: boolean;
   intent?: "danger";
   shortcut?: string;
+  checked?: boolean;
   items?: readonly ContextMenuEntry[];
 }
 
@@ -169,11 +170,20 @@ export class ContextMenu extends LitElement {
     this.#openAgainst(trigger);
   }
 
+  readonly onTriggerClick = (
+    event: MouseEvent
+  ): void => {
+    const trigger = enabledTrigger(event);
+    if (trigger !== null) {
+      this.openBelow(trigger);
+    }
+  };
+
   readonly onTriggerPointerEnter = (
     event: PointerEvent
   ): void => {
-    const trigger = event.currentTarget;
-    if (!this.hover || !(trigger instanceof HTMLElement)) {
+    const trigger = enabledTrigger(event);
+    if (!this.hover || trigger === null) {
       return;
     }
     if (!this._menu.matches(":popover-open")) {
@@ -271,7 +281,11 @@ export class ContextMenu extends LitElement {
   ): TemplateResult[] {
     const withIcons = entries.some(
       (entry) => entry !== "separator" &&
-        (entry.icon !== undefined || entry.swatch !== undefined)
+        (
+          entry.icon !== undefined ||
+          entry.swatch !== undefined ||
+          entry.checked !== undefined
+        )
     );
 
     return entries.map((entry, index) => {
@@ -293,7 +307,8 @@ export class ContextMenu extends LitElement {
       <button
         class=${item.intent === "danger" ? "item danger" : "item"}
         type="button"
-        role="menuitem"
+        role=${item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+        aria-checked=${item.checked === undefined ? nothing : String(item.checked)}
         tabindex="-1"
         ?disabled=${item.disabled === true}
         @click=${() => this.#choose(item.id)}
@@ -472,10 +487,27 @@ export class ContextMenu extends LitElement {
   }
 }
 
+function enabledTrigger(
+  event: Event
+): HTMLElement | null {
+  const trigger = event.currentTarget;
+
+  return trigger instanceof HTMLElement && !trigger.matches(":disabled, [disabled]") ?
+    trigger :
+    null;
+}
+
 function renderLead(
   item: ContextMenuItem
 ): TemplateResult {
-  const { swatch } = item;
+  const { swatch, checked } = item;
+  if (checked !== undefined) {
+    return html`<jolly-icon
+      class="icon"
+      name=${checked ? "check" : ""}
+      aria-hidden="true"
+    ></jolly-icon>`;
+  }
   if (swatch === undefined) {
     return html`<jolly-icon
       class="icon"

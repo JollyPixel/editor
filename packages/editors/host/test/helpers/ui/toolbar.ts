@@ -14,7 +14,7 @@ import {
   EditorToolbarSources,
   type EditorToolbarArchives,
   type EditorToolbarShell
-} from "#src/session/EditorToolbarSources.ts";
+} from "#src/ui/EditorToolbarSources.ts";
 import { createToolbarArchives } from "../session/archives.ts";
 
 export interface MountToolbarOptions {
@@ -53,6 +53,15 @@ export function query<TElement extends Element = HTMLElement>(
   selector: string
 ): TElement | null {
   return element.shadowRoot!.querySelector<TElement>(selector);
+}
+
+export function queryBanner<TElement extends Element = HTMLElement>(
+  element: EditorToolbar,
+  selector: string
+): TElement | null {
+  const banner = query(element, "jolly-editor-version-banner");
+
+  return banner?.shadowRoot?.querySelector<TElement>(selector) ?? null;
 }
 
 export function pick(

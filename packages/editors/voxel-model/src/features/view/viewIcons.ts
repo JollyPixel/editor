@@ -127,3 +127,14 @@ registerIcon("view-flat", svg`
     stroke-width="2"
   />
 `, { tone: "sky" });
+
+registerIcon("view-effects", svg`
+  <path
+    class="tone-ink"
+    d="M12 3.5 14.2 9.8 20.5 12 14.2 14.2 12 20.5 9.8 14.2 3.5 12 9.8 9.8Z"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+`, { tone: "violet" });

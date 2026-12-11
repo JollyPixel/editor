@@ -64,6 +64,27 @@ function buildMenuEntries(
   ];
 }
 
+function buildOptionEntries(
+  grid: boolean
+): ContextMenuEntry[] {
+  return [
+    {
+      id: "export",
+      label: "Export everything"
+    },
+    {
+      id: "settings",
+      label: "Settings"
+    },
+    "separator",
+    {
+      id: "grid",
+      label: "Show grid",
+      checked: grid
+    }
+  ];
+}
+
 export const CONTEXT_MENU_EXAMPLE = createSimpleExample(
   () => {
     const root = document.createElement("div");
@@ -106,20 +127,16 @@ export const CONTEXT_MENU_EXAMPLE = createSimpleExample(
     triggerMenu.label = "Options";
     triggerMenu.align = "end";
     triggerMenu.hover = true;
-    triggerMenu.items = [
-      {
-        id: "export",
-        label: "Export everything"
-      },
-      {
-        id: "settings",
-        label: "Settings"
-      }
-    ];
-    trigger.addEventListener("click", () => triggerMenu.openBelow(trigger));
+    let grid = true;
+    triggerMenu.items = buildOptionEntries(grid);
+    trigger.addEventListener("click", triggerMenu.onTriggerClick);
     trigger.addEventListener("pointerenter", triggerMenu.onTriggerPointerEnter);
     trigger.addEventListener("pointerleave", triggerMenu.onTriggerPointerLeave);
     triggerMenu.addEventListener("jolly-context-action", (event) => {
+      if (event.detail.id === "grid") {
+        grid = !grid;
+        triggerMenu.items = buildOptionEntries(grid);
+      }
       root.dataset.result = `${event.detail.id}:Options`;
     });
 
