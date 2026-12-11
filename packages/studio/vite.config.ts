@@ -35,6 +35,7 @@ import {
 } from "./node/workspace.ts";
 import { backend } from "./vite/backend.ts";
 import { bootPreloads } from "./vite/bootPreloads.ts";
+import { compileHints } from "./vite/compileHints.ts";
 import { scriptDocs } from "./vite/docs/scriptDocs.ts";
 import { EditorPageFiles } from "./vite/pages/EditorPageFiles.ts";
 import { editorPages } from "./vite/pages/editorPages.ts";
@@ -49,6 +50,11 @@ const kLazyKindDependencies = ["opentype.js"];
 const kShellModules = [
   "./src/index.ts",
   "./src/connection/offline.ts"
+];
+const kCompileHintModules = [
+  /\/packages\/ui\/dist\//,
+  /\/three\/build\/three\.(?:webgpu|tsl)\.js$/,
+  /\/packages\/editors\/[^/]+\/(?:src|dist)\//
 ];
 const kViteDefaultDeny = [
   ".env",
@@ -121,6 +127,9 @@ export default defineConfig(async(env): Promise<UserConfig> => {
       scriptDocs(path.join(WORKSPACE_STUDIO.root, "..")),
       createProjectFileWatchPlugin(project.file),
       playerModules(),
+      compileHints({
+        modules: kCompileHintModules
+      }),
       offlinePlay(),
       mode.serve && backend({
         files: WORKSPACE_STUDIO,
