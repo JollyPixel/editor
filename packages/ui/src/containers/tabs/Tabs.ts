@@ -21,6 +21,7 @@ import type {
 } from "./Tab.ts";
 import { tabsStyles } from "./Tabs.styles.ts";
 import { TabStrip } from "./TabStrip.ts";
+import { detachesFrom } from "./detachesFrom.ts";
 import { isButtonElement } from "../../dom.ts";
 import { resolveDropIndex } from "../../interaction/drag/dropIndex.ts";
 import {
@@ -33,32 +34,25 @@ import {
   type PointerDragSessionHandle
 } from "../../interaction/pointer/PointerDragSession.ts";
 import { RovingFocus } from "../../interaction/focus/RovingFocus.ts";
-import "../../feedback/Spinner.ts";
 import "../../icon/Icon.ts";
 
 // CONSTANTS
 let kTabsId = 0;
 const kModifiedDescription = "Unsaved changes";
-const kModifiedMarker = html`<span class="marker modified" part="modified" aria-hidden="true"></span>`;
-const kStatusIndicators: Record<TabStatus, TabStatusIndicator | null> = {
+const kDetachedDescription = "In a separate window";
+const kStatusDescriptions: Record<TabStatus, string | null> = {
   idle: null,
-  busy: {
-    marker: html`<jolly-spinner class="marker busy" part="busy" aria-hidden="true"></jolly-spinner>`,
-    description: "Loading"
-  },
-  failed: {
-    marker: html`
-      <jolly-icon class="marker failed" part="failed" name="warning" aria-hidden="true"></jolly-icon>
-    `,
-    description: "Failed to load"
-  }
+  busy: "Loading",
+  failed: "Failed to load"
 };
+const kModifiedMarker = html`<span class="marker modified" part="modified" aria-hidden="true"></span>`;
+const kFailedMarker = html`
+  <jolly-icon class="marker failed" part="failed" name="warning" aria-hidden="true"></jolly-icon>
+`;
+const kFailedCorner = html`<span class="marker corner failed" part="failed" aria-hidden="true">!</span>`;
+const kDetachedCorner = html`<span class="marker corner detached" part="detached" aria-hidden="true"></span>`;
+const kLoadingLine = html`<span class="loading" part="loading" aria-hidden="true"></span>`;
 const kDragThreshold = 4;
-
-interface TabStatusIndicator {
-  marker: TemplateResult;
-  description: string;
-}
 
 export type TabsOrientation = "horizontal" | "vertical";
 
@@ -88,6 +82,9 @@ export class Tabs extends LitElement {
   @state()
   declare _dragging: Tab | null;
 
+  @state()
+  declare _detaching: boolean;
+
   @query("slot:not([name])")
   declare _slot: HTMLSlotElement;
 
@@ -104,6 +101,7 @@ export class Tabs extends LitElement {
     this.reorderable = false;
     this._tabs = [];
     this._dragging = null;
+    this._detaching = false;
     this.#generatedId = `jolly-tabs-${++kTabsId}`;
   }
 
@@ -146,19 +144,27 @@ export class Tabs extends LitElement {
     const compact = tab.iconOnly || line;
     const icon = tab.icon === "" ?
       nothing :
-      html`<jolly-icon class="icon" name=${tab.icon} aria-hidden="true"></jolly-icon>`;
+      html`
+        <span class="icon-slot"><jolly-icon class="icon" name=${tab.icon} aria-hidden="true"></jolly-icon>${
+          iconMarkers(tab)
+        }</span>
+      `;
     const text = compact ?
       nothing :
       html`<span class="text">${tab.label}</span>`;
-    const marker = tabMarker(tab);
+    const marker = tab.icon === "" ? tabMarker(tab) : nothing;
+    const dragging = tab === this._dragging;
+    const detaching = dragging && this._detaching;
 
     return html`
       <div
         class="item"
-        part=${tabParts(selected, tab === this._dragging)}
+        part=${tabParts(selected, dragging, detaching, tab.detached)}
         ?data-marked=${marker !== nothing}
         ?data-closable=${tab.closable}
         ?data-action=${tab.action !== ""}
+        ?data-detaching=${detaching}
+        ?data-detached=${tab.detached}
         ?data-disabled=${tab.disabled}
         ?data-selected=${selected}
         ?data-fixed=${tab.fixed}
@@ -188,8 +194,9 @@ export class Tabs extends LitElement {
           html`<span class="badge" part="badge">${tab.badge}</span>`
         }${tab.closable ? nothing : marker}</button>
         ${line ? lineTip(tab) : nothing}
+        ${tab.status === "busy" ? kLoadingLine : nothing}
         ${tab.action === "" ? nothing : html`
-          <button
+          <span class="action-anchor"><button
             class="action"
             part=${selected ? "action action-selected" : "action"}
             type="button"
@@ -198,7 +205,7 @@ export class Tabs extends LitElement {
             title=${tab.actionLabel || nothing}
             data-index=${index}
             @click=${this.#onActionClick}
-          ><jolly-icon name=${tab.action} aria-hidden="true"></jolly-icon></button>
+          ><jolly-icon name=${tab.action} aria-hidden="true"></jolly-icon></button></span>
         `}
         ${tab.closable ? html`
           <button
@@ -277,7 +284,6 @@ export class Tabs extends LitElement {
     event: PointerEvent
   ) => {
     if (
-      !this.reorderable ||
       event.button !== 0 ||
       this.#session !== null ||
       !isButtonElement(event.currentTarget)
@@ -292,16 +298,19 @@ export class Tabs extends LitElement {
     const items = [
       ...this.renderRoot.querySelectorAll<HTMLElement>(".item")
     ];
-    if (
-      tab === undefined ||
-      tab.disabled ||
-      segment === null ||
-      segment.end - segment.start < 2
-    ) {
+    if (tab === undefined || tab.disabled || segment === null) {
+      return;
+    }
+
+    const reorderable = this.reorderable && segment.end - segment.start >= 2;
+    const detachable = tab.detachable;
+    if (!(reorderable || detachable)) {
       return;
     }
 
     const axis = this.orientation === "horizontal" ? "x" : "y";
+    const orientation = this.orientation;
+    const list = this.renderRoot.querySelector<HTMLElement>(".list");
     let reorder: SlidingReorder | null = null;
     let current: number | null = null;
 
@@ -313,16 +322,27 @@ export class Tabs extends LitElement {
       documentClass: GRABBING_CLASS,
       suppressClick: true,
       onStart: () => {
-        reorder = new SlidingReorder({
-          items: items.slice(segment.start, segment.end),
-          from: from - segment.start,
-          axis,
-          pointer: axis === "x" ? event.clientX : event.clientY
-        });
+        if (reorderable) {
+          reorder = new SlidingReorder({
+            items: items.slice(segment.start, segment.end),
+            from: from - segment.start,
+            axis,
+            pointer: axis === "x" ? event.clientX : event.clientY
+          });
+        }
         this._dragging = tab;
       },
       onMove: (clientX, clientY) => {
+        this._detaching = detachable &&
+          list !== null &&
+          detachesFrom(list.getBoundingClientRect(), clientX, clientY, orientation);
         if (reorder === null) {
+          return;
+        }
+        if (this._detaching) {
+          reorder.rest();
+          current = null;
+
           return;
         }
 
@@ -333,9 +353,26 @@ export class Tabs extends LitElement {
         });
         reorder.preview(current, clientX, clientY);
       },
-      onFinish: (settlement) => {
+      onFinish: (settlement, started, finishEvent) => {
         this.#session = null;
+        const detached = this._detaching && settlement === "commit";
+        this._detaching = false;
+        if (detached && finishEvent !== null) {
+          emitContainerEvent(
+            this,
+            "jolly-tab-detach",
+            {
+              value: tab.value,
+              screenX: finishEvent.screenX,
+              screenY: finishEvent.screenY
+            }
+          );
+        }
         if (reorder === null) {
+          if (started) {
+            this._dragging = null;
+          }
+
           return;
         }
 
@@ -538,7 +575,9 @@ export class Tabs extends LitElement {
 
 function tabParts(
   selected: boolean,
-  dragging: boolean
+  dragging: boolean,
+  detaching: boolean,
+  detached: boolean
 ): string {
   const parts = ["tab"];
   if (selected) {
@@ -546,6 +585,12 @@ function tabParts(
   }
   if (dragging) {
     parts.push("tab-dragging");
+  }
+  if (detaching) {
+    parts.push("tab-detaching");
+  }
+  if (detached) {
+    parts.push("tab-detached");
   }
 
   return parts.join(" ");
@@ -585,17 +630,37 @@ function lineTip(
 function tabMarker(
   tab: Tab
 ): TemplateResult | typeof nothing {
-  return kStatusIndicators[tab.status]?.marker ??
-    (tab.modified ? kModifiedMarker : nothing);
+  if (tab.status === "failed") {
+    return kFailedMarker;
+  }
+
+  return tab.modified ? kModifiedMarker : nothing;
+}
+
+function iconMarkers(
+  tab: Tab
+): TemplateResult {
+  return html`${tab.modified ? kModifiedMarker : nothing}${iconCorner(tab)}`;
+}
+
+function iconCorner(
+  tab: Tab
+): TemplateResult | typeof nothing {
+  if (tab.status === "failed") {
+    return kFailedCorner;
+  }
+
+  return tab.detached ? kDetachedCorner : nothing;
 }
 
 function tabDescription(
   tab: Tab
 ): string | typeof nothing {
   const descriptions = [
-    kStatusIndicators[tab.status]?.description,
-    tab.modified ? kModifiedDescription : undefined
-  ].filter((description) => description !== undefined);
+    kStatusDescriptions[tab.status],
+    tab.modified ? kModifiedDescription : null,
+    tab.detached ? kDetachedDescription : null
+  ].filter((description) => description !== null);
 
   return descriptions.length === 0 ? nothing : descriptions.join(", ");
 }

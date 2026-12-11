@@ -31,7 +31,12 @@ import { errorMessage } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
 import type { EditorTags } from "../session/EditorTags.ts";
-import type { EditorToolbarSources } from "../session/EditorToolbarSources.ts";
+import type {
+  EditorToolbarShell,
+  EditorToolbarSources
+} from "../session/EditorToolbarSources.ts";
+import { windowShortcutLabel } from "../shell/windowShortcut.ts";
+import { windowToggle } from "../shell/windowToggle.ts";
 import { AssetMenu } from "./AssetMenu.ts";
 import "./toolbarIcons.ts";
 
@@ -193,7 +198,8 @@ export class EditorToolbar extends LitElement {
       color: var(--jolly-warning, #e0a43a);
     }
 
-    .tours {
+    .tours,
+    .window {
       --jolly-icon-button-size: var(--jolly-row-height, 20px);
 
       flex: none;
@@ -306,7 +312,8 @@ export class EditorToolbar extends LitElement {
       tags = null,
       connectionStatus = null,
       access = null,
-      lantern = null
+      lantern = null,
+      shell = null
     } = this.sources ?? {};
     this.#viewOnly = access?.viewOnly ?? false;
     if (this.#assetsStale) {
@@ -323,19 +330,20 @@ export class EditorToolbar extends LitElement {
       tags === null &&
       this.#tours === null &&
       !this.#viewOnly &&
-      this.#offline === null
+      this.#offline === null &&
+      shell === null
     );
   }
 
   override render(): TemplateResult {
-    const { tags = null } = this.sources ?? {};
+    const { tags = null, shell = null } = this.sources ?? {};
 
     return html`
       <div class="bar">
         ${this.#tours === null ? nothing : this.#renderTours(this.#tours)}
         ${this.#assets === null ? nothing : this.#renderTargets(this.#assets)}
         ${tags === null ? nothing : this.#renderVersions(tags)}
-        ${this.#renderStatus()}
+        ${this.#renderStatus(shell)}
         ${this.error === null ?
           nothing :
           html`<span class="error" role="alert" title=${this.error}>${this.error}</span>`}
@@ -501,8 +509,10 @@ export class EditorToolbar extends LitElement {
     `;
   }
 
-  #renderStatus(): TemplateResult | typeof nothing {
-    if (!this.#viewOnly && this.#offline === null) {
+  #renderStatus(
+    shell: EditorToolbarShell | null
+  ): TemplateResult | typeof nothing {
+    if (!this.#viewOnly && this.#offline === null && shell === null) {
       return nothing;
     }
 
@@ -510,7 +520,25 @@ export class EditorToolbar extends LitElement {
       <span class="status">
         ${this.#viewOnly ? this.#renderViewOnly() : nothing}
         ${this.#offline === null ? nothing : this.#renderOffline(this.#offline)}
+        ${shell === null ? nothing : this.#renderWindow(shell)}
       </span>
+    `;
+  }
+
+  #renderWindow(
+    shell: EditorToolbarShell
+  ): TemplateResult {
+    const { icon, label } = windowToggle(!shell.framed);
+
+    return html`
+      <jolly-button
+        class="window"
+        icon=${icon}
+        icon-only
+        label=${label}
+        title=${`${label} (${windowShortcutLabel()})`}
+        @click=${() => shell.toggleWindow()}
+      ></jolly-button>
     `;
   }
 

@@ -27,6 +27,13 @@ import { FrameNotifications } from "./FrameNotifications.ts";
 // CONSTANTS
 const kMinWindowWidth = 640;
 const kMinWindowHeight = 480;
+const kGripOffsetX = 120;
+const kGripOffsetY = 12;
+
+export interface ScreenPoint {
+  screenX: number;
+  screenY: number;
+}
 
 export interface EditorFramesOptions {
   container: HTMLElement;
@@ -172,7 +179,8 @@ export class EditorFrames {
 
   moveToWindow(
     tab: EditorTab,
-    onClosed: () => void
+    onClosed: () => void,
+    at: ScreenPoint | null = null
   ): boolean {
     if (this.inWindow(tab.id)) {
       return false;
@@ -181,7 +189,7 @@ export class EditorFrames {
     const popup = window.open(
       tab.url,
       `${EDITOR_WINDOW_NAME_PREFIX}${tab.id}`,
-      this.#windowFeatures()
+      this.#windowFeatures(at)
     );
     if (popup === null) {
       return false;
@@ -217,6 +225,15 @@ export class EditorFrames {
     id: string
   ): boolean {
     return this.#editorWindow(id) !== null;
+  }
+
+  focusWindow(
+    id: string
+  ): boolean {
+    const editorWindow = this.#editorWindow(id);
+    editorWindow?.focus();
+
+    return editorWindow !== null;
   }
 
   moveBack(
@@ -278,11 +295,20 @@ export class EditorFrames {
     });
   }
 
-  #windowFeatures(): string {
+  #windowFeatures(
+    at: ScreenPoint | null
+  ): string {
     const width = Math.max(this.#container.clientWidth, kMinWindowWidth);
     const height = Math.max(this.#container.clientHeight, kMinWindowHeight);
+    const features = `popup,width=${width},height=${height}`;
+    if (at === null) {
+      return features;
+    }
 
-    return `popup,width=${width},height=${height}`;
+    const left = Math.round(at.screenX - kGripOffsetX);
+    const top = Math.round(at.screenY - kGripOffsetY);
+
+    return `${features},left=${left},top=${top}`;
   }
 
   #launch(

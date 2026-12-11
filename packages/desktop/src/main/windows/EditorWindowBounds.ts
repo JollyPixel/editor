@@ -11,17 +11,32 @@ const kRectangleSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive()
 });
-const kBoundsFileSchema = z.object({
-  version: z.literal(1),
-  bounds: kRectangleSchema
-});
+const kBoundsFileSchema = z.union([
+  z.object({
+    version: z.literal(2),
+    last: kRectangleSchema,
+    windows: z.record(z.string(), kRectangleSchema)
+  }),
+  z.object({
+    version: z.literal(1),
+    bounds: kRectangleSchema
+  }).transform(({ bounds }) => {
+    return {
+      version: 2 as const,
+      last: bounds,
+      windows: {}
+    };
+  })
+]);
 const kTitleBarDepth = 8;
+const kRememberedWindows = 64;
 
 export type WindowRectangle = z.infer<typeof kRectangleSchema>;
 
 export class EditorWindowBounds {
-  #file: JsonFile<z.infer<typeof kBoundsFileSchema>>;
-  #bounds: WindowRectangle | null = null;
+  #file: JsonFile<z.output<typeof kBoundsFileSchema>>;
+  #last: WindowRectangle | null = null;
+  #windows = new Map<string, WindowRectangle>();
 
   constructor(
     path: string
@@ -31,21 +46,26 @@ export class EditorWindowBounds {
 
   async load(): Promise<void> {
     try {
-      this.#bounds = (await this.#file.read())?.bounds ?? null;
+      const saved = await this.#file.read();
+      this.#last = saved?.last ?? null;
+      this.#windows = new Map(Object.entries(saved?.windows ?? {}));
     }
     catch {
-      this.#bounds = null;
+      this.#last = null;
+      this.#windows.clear();
     }
   }
 
   placement(
-    workAreas: readonly WindowRectangle[]
+    workAreas: readonly WindowRectangle[],
+    name: string
   ): Partial<WindowRectangle> {
-    if (this.#bounds === null) {
+    const bounds = this.#windows.get(name) ?? this.#last;
+    if (bounds === null) {
       return {};
     }
 
-    const { x, y, width, height } = this.#bounds;
+    const { x, y, width, height } = bounds;
     const grip = {
       x: x + Math.floor(width / 2),
       y: y + kTitleBarDepth
@@ -69,17 +89,26 @@ export class EditorWindowBounds {
   }
 
   async remember(
-    bounds: WindowRectangle
+    bounds: WindowRectangle,
+    name: string
   ): Promise<void> {
-    this.#bounds = {
+    const last = {
       x: bounds.x,
       y: bounds.y,
       width: bounds.width,
       height: bounds.height
     };
+    this.#last = last;
+    this.#windows.delete(name);
+    this.#windows.set(name, last);
+    if (this.#windows.size > kRememberedWindows) {
+      const [oldest] = this.#windows.keys();
+      this.#windows.delete(oldest);
+    }
     await this.#file.write({
-      version: 1,
-      bounds: this.#bounds
+      version: 2,
+      last,
+      windows: Object.fromEntries(this.#windows)
     });
   }
 }

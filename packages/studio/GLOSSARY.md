@@ -223,16 +223,28 @@ when first focused, and the open tabs are saved under `studio:tabs`.
 
 ### Editor window
 
-A tab's editor page moved to a browser window of its own with the tab's
-"Move to new window" command. The tab stays in the strip and focuses the
-window; the shell launches and serves it as it would its frame. Closing the
-window gives the tab a new frame, and closing the shell closes its windows. A
-tab with unsaved changes cannot move.
+A tab's editor page in a browser window of its own. The tab stays in the
+strip with a pinned move-back button and focuses the window; the shell
+launches and serves it as it would its frame. Closing the window gives the
+tab a new frame, and closing the shell closes its windows. A tab with unsaved
+changes cannot move.
+
+An editor opens in a window from:
+
+- the tab's pop-out button, its context menu, or dragging it 40px away from
+  the strip, which opens the window where it is dropped;
+- the editor toolbar's window button, or Ctrl+Shift+O (⇧⌘O) in the editor or
+  the studio, which also moves it back;
+- the asset browser's "Open in new window" item, or Shift with a double click
+  or Enter.
+
+The saved tabs list the windows. The desktop app reopens them after a reload;
+a browser, which blocks unrequested pop-ups, docks them as tabs.
 
 ### Tab cap
 
 The most editor tabs open at once, four. Opening another asks to close the
-least recently active tab; Home and Settings do not count.
+least recently active tab; Home, Settings and editor windows do not count.
 
 ### Launch handshake
 

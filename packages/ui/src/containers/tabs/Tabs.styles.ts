@@ -155,6 +155,102 @@ export const tabsStyles = css`
     flex: 0 0 auto;
   }
 
+  .icon-slot {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .icon-slot .modified {
+    position: absolute;
+    inset-block-start: -3px;
+    inset-inline-end: -3px;
+    box-shadow: 0 0 0 2px var(--jolly-tab-marker-ring, transparent);
+  }
+
+  .icon-slot .corner {
+    position: absolute;
+    inset-block-end: -4px;
+    inset-inline-end: -5px;
+    display: grid;
+    width: var(--jolly-tab-corner-size, 13px);
+    height: var(--jolly-tab-corner-size, 13px);
+    box-sizing: border-box;
+    place-items: center;
+    box-shadow: 0 0 0 2px var(--jolly-tab-marker-ring, transparent);
+    color: var(--jolly-text-on-fill, #fff);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .icon-slot .failed {
+    border-radius: 50%;
+    background: var(--jolly-ink-danger, ${kFallback.inkDanger});
+  }
+
+  .icon-slot .detached {
+    border-radius: 3px;
+    background: var(--jolly-accent-fill, ${kFallback.focusRing});
+  }
+
+  .icon-slot .detached::before {
+    width: 7px;
+    height: 6px;
+    box-sizing: border-box;
+    border: 1.25px solid currentcolor;
+    border-top-width: 2.5px;
+    border-radius: 1px;
+    content: "";
+  }
+
+  .loading {
+    position: absolute;
+    height: 2px;
+    overflow: hidden;
+    inset-block-end: 0;
+    inset-inline: 0;
+    pointer-events: none;
+  }
+
+  .loading::before {
+    position: absolute;
+    width: 45%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--jolly-tab-loading-color, var(--jolly-accent-fill, ${kFallback.focusRing})),
+      transparent
+    );
+    animation: jolly-tab-loading 1.3s ease-in-out infinite;
+    content: "";
+    inset-block: 0;
+  }
+
+  @keyframes jolly-tab-loading {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(222%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .loading::before {
+      width: 100%;
+      animation: none;
+    }
+  }
+
+  .item[data-detached] {
+    outline:
+      1px dashed
+      var(--jolly-tab-detached-border, var(--jolly-border-strong, ${kFallback.borderStrong}));
+    outline-offset: -1px;
+  }
+
   .list > .item[data-lifted] {
     z-index: 1;
     background-color: var(--jolly-surface-raised, #fff);
@@ -180,24 +276,42 @@ export const tabsStyles = css`
     padding-inline-end: var(--jolly-space-1, 4px);
   }
 
+  .action-anchor {
+    position: relative;
+    width: 0;
+    flex: 0 0 auto;
+  }
+
   .action {
+    position: absolute;
     display: inline-grid;
     width: 20px;
     height: 20px;
-    flex: 0 0 auto;
     padding: 0;
     border-radius: var(--jolly-radius-sm, 2px);
-    margin: auto var(--jolly-space-1, 4px) auto 0;
+    margin: auto 0;
+    inset-block: 0;
+    inset-inline-end: 2px;
     place-items: center;
     color: inherit;
-    opacity: 0.9;
+    opacity: 0;
+    pointer-events: none;
     transition:
       background-color var(--jolly-duration-fast, 100ms) var(--jolly-easing, ease),
       opacity var(--jolly-duration-fast, 100ms) var(--jolly-easing, ease);
   }
 
-  .item:not([data-selected], [data-disabled]) .action {
-    display: none;
+  .item:is(:hover, :has(:focus-visible)) .action {
+    opacity: 0.9;
+    pointer-events: auto;
+  }
+
+  .item[data-action]:is(:hover, :has(:focus-visible)) .label {
+    mask-image: linear-gradient(to left, transparent 24px, #000 36px);
+  }
+
+  .item[data-detaching] {
+    opacity: 0.5;
   }
 
   .action jolly-icon {
@@ -232,6 +346,10 @@ export const tabsStyles = css`
     height: var(--jolly-tab-close-icon-size, 8px);
   }
 
+  .item:not(:hover, [data-selected], :has(:focus-visible)) .close {
+    opacity: var(--jolly-tab-close-rest-opacity, 0.6);
+  }
+
   .close:hover:not(:disabled) {
     background: var(--jolly-tab-close-bg-hover, ${kFallback.tabCloseBgHover});
     color: var(--jolly-tab-close-fg-hover, ${kFallback.inkDanger});
@@ -244,13 +362,6 @@ export const tabsStyles = css`
     flex: 0 0 auto;
     border-radius: 50%;
     background: currentcolor;
-  }
-
-  .busy {
-    --jolly-spinner-size: var(--jolly-tab-status-size, 10px);
-    --jolly-spinner-thickness: 1.5px;
-
-    flex: 0 0 auto;
   }
 
   .close .failed,

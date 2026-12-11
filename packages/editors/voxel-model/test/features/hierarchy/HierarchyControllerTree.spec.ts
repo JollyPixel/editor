@@ -115,7 +115,10 @@ describe("HierarchyController.handleActivate", () => {
 
     for (const id of [folderId, block.uuid]) {
       harness.controller.handleActivate(new CustomEvent("jolly-activate", {
-        detail: { id }
+        detail: {
+          id,
+          shiftKey: false
+        }
       }));
     }
 

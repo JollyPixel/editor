@@ -70,6 +70,8 @@ export const studioStyles = css`
     --jolly-tab-close-size: 20px;
     --jolly-tab-close-icon-size: 12px;
     --jolly-tab-text-max-width: 24ch;
+    --jolly-tab-close-rest-opacity: 0;
+    --jolly-tab-detached-border: var(--jolly-border-strong);
   }
 
   #editor-tabs::part(list) {
@@ -80,11 +82,21 @@ export const studioStyles = css`
     border-radius: var(--studio-radius) var(--studio-radius) 0 0;
     background: color-mix(in oklab, var(--studio-board) 50%, transparent);
     color: var(--jolly-text-muted);
+
+    --jolly-tab-marker-ring: color-mix(in oklab, var(--studio-board) 50%, var(--studio-window));
   }
 
   #editor-tabs::part(tab):hover {
     background: color-mix(in oklab, var(--studio-board) 80%, transparent);
     color: var(--jolly-text);
+
+    --jolly-tab-marker-ring: color-mix(in oklab, var(--studio-board) 80%, var(--studio-window));
+  }
+
+  #editor-tabs::part(tab-detached) {
+    background: transparent;
+
+    --jolly-tab-marker-ring: var(--studio-window);
   }
 
   #editor-tabs::part(tab-selected),
@@ -92,6 +104,8 @@ export const studioStyles = css`
     background: var(--studio-board);
     color: var(--jolly-text);
     box-shadow: inset 0 1px 0 var(--studio-light);
+
+    --jolly-tab-marker-ring: var(--studio-board);
   }
 
   #editor-tabs::part(tab-selected)::after {

@@ -118,6 +118,12 @@ export class ShellChannel implements Notifier {
     });
   }
 
+  toggleWindow(): void {
+    this.#post({
+      type: "jolly-toggle-window"
+    });
+  }
+
   play(
     scope: PlayScope
   ): void {

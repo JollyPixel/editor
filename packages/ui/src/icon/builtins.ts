@@ -434,3 +434,35 @@ registerBuiltin("more", svg`
   <circle cx="12" cy="12" r="2" fill="currentColor" />
   <circle cx="19" cy="12" r="2" fill="currentColor" />
 `);
+
+registerBuiltin("pop-out", svg`
+  <path
+    d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    class="tone-ink"
+    d="M14 4h6v6M20 4l-8 8"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+`, { tone: "sky" });
+
+registerBuiltin("pop-in", svg`
+  <path
+    class="tone-ink"
+    d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+`, { tone: "sky" });

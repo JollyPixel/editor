@@ -118,7 +118,9 @@ export function treeView(
     presence,
     browserState,
     prompts: {
-      open: (assetId) => prompted.push(`open ${assetId}`),
+      open: (assetId, place) => prompted.push(
+        place === "tab" ? `open ${assetId}` : `open-window ${assetId}`
+      ),
       rename: (nodeId) => prompted.push(`rename ${nodeId}`),
       share: sharing ?
         (asset) => prompted.push(`share ${asset.id}`) :

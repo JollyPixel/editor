@@ -46,6 +46,9 @@ const kFrameMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("jolly-toggle-console")
   }),
   z.object({
+    type: z.literal("jolly-toggle-window")
+  }),
+  z.object({
     type: z.literal("jolly-play"),
     scope: z.enum(PLAY_SCOPES)
   }),

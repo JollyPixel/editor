@@ -24,6 +24,7 @@ import {
 // CONSTANTS
 const kAbortedLoad = "ERR_ABORTED";
 const kExternalProtocols = new Set(["http:", "https:", "mailto:"]);
+const kPositionFeature = /(?:^|,)\s*(?:left|top)\s*=/;
 
 export interface NavigationEvent {
   readonly url: string;
@@ -37,6 +38,7 @@ export interface PreventableEvent {
 export interface OpenRequest {
   readonly url: string;
   readonly frameName: string;
+  readonly features: string;
 }
 
 export interface CreatedWindow {
@@ -180,7 +182,7 @@ function serveStudio<TFrame extends StudioFrame<TFrame>>(
       event.preventDefault();
     }
   });
-  contents.setWindowOpenHandler(({ url, frameName }) => {
+  contents.setWindowOpenHandler(({ url, frameName, features }) => {
     if (!stays(studio, url)) {
       return {
         action: "deny"
@@ -189,7 +191,7 @@ function serveStudio<TFrame extends StudioFrame<TFrame>>(
 
     const editorOptions = isEditorWindow(frameName) ?
       {
-        ...studio.editorBounds.placement(studio.desktop.workAreas()),
+        ...editorPlacement(studio, frameName, features),
         ...titleBarOptions()
       } :
       {};
@@ -206,7 +208,7 @@ function serveStudio<TFrame extends StudioFrame<TFrame>>(
     serveStudio(child, studio);
     if (isEditorWindow(frameName)) {
       paintThemeColor(child, studio.desktop);
-      followOpener(child, window, studio.editorBounds);
+      followOpener(child, window, studio.editorBounds, frameName);
     }
   });
 }
@@ -245,10 +247,30 @@ function isEditorWindow(
   return frameName.startsWith(EDITOR_WINDOW_NAME_PREFIX);
 }
 
+function editorPlacement<TFrame extends StudioFrame<TFrame>>(
+  studio: Studio<TFrame>,
+  frameName: string,
+  features: string
+): Partial<WindowRectangle> {
+  const { x, y, ...size } = studio.editorBounds.placement(
+    studio.desktop.workAreas(),
+    frameName
+  );
+
+  return kPositionFeature.test(features) || x === undefined || y === undefined ?
+    size :
+    {
+      x,
+      y,
+      ...size
+    };
+}
+
 function followOpener<TFrame extends StudioFrame<TFrame>>(
   child: TFrame,
   opener: TFrame,
-  editorBounds: EditorPlacement
+  editorBounds: EditorPlacement,
+  frameName: string
 ): void {
   function closeChild(): void {
     if (!child.isDestroyed()) {
@@ -259,7 +281,7 @@ function followOpener<TFrame extends StudioFrame<TFrame>>(
   const openerContents = opener.webContents;
   openerContents.once("destroyed", closeChild);
   child.on("close", () => {
-    void editorBounds.remember(child.getNormalBounds());
+    void editorBounds.remember(child.getNormalBounds(), frameName);
   });
   child.once("closed", () => {
     if (!openerContents.isDestroyed()) {

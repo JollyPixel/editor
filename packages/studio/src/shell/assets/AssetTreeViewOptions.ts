@@ -26,6 +26,7 @@ import type {
   AssetCommandCatalog,
   ConflictQuestion
 } from "./AssetCommands.ts";
+import type { AssetOpenPlace } from "./assetOpen.ts";
 
 export type AssetTreeCatalogEvent = "change" | "dependencies" | "rights";
 
@@ -64,7 +65,7 @@ export interface AssetDropQuestions {
 }
 
 export interface AssetActionPrompts {
-  open(assetId: string): void;
+  open(assetId: string, place: AssetOpenPlace): void;
   rename(nodeId: string): void;
   /**
    * `null` when the studio cannot open share links, which hides the action.

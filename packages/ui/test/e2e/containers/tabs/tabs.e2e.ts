@@ -117,27 +117,34 @@ test.describe("Tabs", () => {
 });
 
 test.describe("Tabs (badge, action, list-end)", () => {
-  test("the action shows on the selected and disabled tabs and never selects", async({ page }) => {
+  test("the action shows on the hovered tab without resizing it, and never selects", async({ page }) => {
     await openTabs(page, { badges: true, action: true });
 
     const host = page.locator("jolly-tabs");
     const tabs = host.locator("[role=tab]");
+    const items = host.locator("[part~=tab]");
     const actions = host.locator("[part~=action]");
 
     await expect(host.locator("[part~=badge]")).toHaveText(["12", "3", "7", "0"]);
-    await expect(actions.nth(0)).toBeVisible();
-    await expect(actions.nth(1)).toBeHidden();
-    await expect(actions.nth(3)).toBeVisible();
     await expect(actions.nth(0)).toHaveAttribute("aria-label", "Inspect grass");
+    await page.mouse.move(0, 0);
+    await expect(actions.nth(0)).toHaveCSS("opacity", "0");
+    const width = (await items.nth(1).boundingBox())?.width;
 
+    await items.nth(1).hover();
+    await expect(actions.nth(1)).toHaveCSS("opacity", "0.9");
+    await expect(actions.nth(0)).toHaveCSS("opacity", "0");
+    expect((await items.nth(1).boundingBox())?.width).toBe(width);
+
+    await items.nth(3).hover();
     await actions.nth(3).click();
     await expect(host).toHaveAttribute("data-action", "lava");
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
 
-    await tabs.nth(1).click();
-    await expect(actions.nth(0)).toBeHidden();
+    await items.nth(1).hover();
     await actions.nth(1).click();
     await expect(host).toHaveAttribute("data-action", "stone");
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   });
 
   for (const variant of ["default", "skew"]) {
@@ -215,11 +222,6 @@ test.describe("Tabs (markers)", () => {
       description: "Unsaved changes"
     },
     {
-      part: "busy",
-      index: 0,
-      description: "Loading"
-    },
-    {
       part: "failed",
       index: 1,
       description: "Failed to load"
@@ -251,12 +253,38 @@ test.describe("Tabs (markers)", () => {
     });
   }
 
-  test("a busy tab is announced as busy", async({ page }) => {
-    await openTabs(page, { status: true });
+  test("a busy tab draws a line along its bottom edge and is announced as busy", async({ page }) => {
+    await openTabs(page, { closable: true, status: true });
 
     const tabs = page.locator("jolly-tabs [role=tab]");
+    const items = page.locator("jolly-tabs [part~=tab]");
+    await expect(page.locator("jolly-tabs [part~=loading]")).toHaveCount(1);
+    await expect(items.first().locator("[part~=loading]")).toBeVisible();
+    await expect(items.first().locator("[part~=close] jolly-icon[name=close]")).toBeVisible();
     await expect(tabs.first()).toHaveAttribute("aria-busy", "true");
+    await expect(tabs.first()).toHaveAttribute("aria-description", "Loading");
     await expect(tabs.nth(1)).not.toHaveAttribute("aria-busy");
+  });
+
+  test("a tab with an icon wears its markers on the icon, still shown while hovered", async({ page }) => {
+    await openTabs(page, {
+      closable: true,
+      icons: true,
+      modified: true,
+      status: true,
+      detached: true
+    });
+
+    const tabs = page.locator("jolly-tabs [role=tab]");
+    const water = page.locator("jolly-tabs [part~=tab]").nth(2);
+    await expect(water).toHaveAttribute("part", /tab-detached/);
+    await expect(tabs.nth(2)).toHaveAttribute("aria-description", "Unsaved changes, In a separate window");
+    await expect(tabs.nth(1).locator("[part~=failed]")).toBeVisible();
+
+    await water.hover();
+    await expect(tabs.nth(2).locator("[part~=modified]")).toBeVisible();
+    await expect(tabs.nth(2).locator("[part~=detached]")).toBeVisible();
+    await expect(water.locator("[part~=close] jolly-icon[name=close]")).toBeVisible();
   });
 });
 
@@ -316,5 +344,60 @@ test.describe("Tabs (reorder)", () => {
     await page.mouse.up();
     await expect(tabs).toHaveText(["grass", "stone", "water", "lava"]);
     await expect.poll(async() => (await measureBox(stone)).x).toBeCloseTo(before.x, 0);
+  });
+});
+
+test.describe("Tabs (detach)", () => {
+  test("a tab dragged away from the strip fades, and detaches where released", async({ page }) => {
+    await openTabs(page, { reorderable: true, detachable: true });
+
+    const host = page.locator("jolly-tabs");
+    const tabs = host.locator("[role=tab]");
+    const from = await measureCenter(tabs.nth(1));
+    await hold(page, from, {
+      x: from.x,
+      y: from.y + 120
+    });
+    await expect(host.locator("[part~=tab-detaching]")).toHaveCount(1);
+
+    await page.mouse.up();
+    await expect(host).toHaveAttribute("data-detach", "stone");
+    await expect(tabs).toHaveText(["grass", "stone", "water", "lava"]);
+    await expect(host.locator("[part~=tab-detaching]")).toHaveCount(0);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("a tab that is not detachable never detaches", async({ page }) => {
+    await openTabs(page, { reorderable: true });
+
+    const host = page.locator("jolly-tabs");
+    const from = await measureCenter(host.locator("[role=tab]").nth(1));
+    await hold(page, from, {
+      x: from.x,
+      y: from.y + 120
+    });
+    await expect(host.locator("[part~=tab-detaching]")).toHaveCount(0);
+
+    await page.mouse.up();
+    await expect(host).not.toHaveAttribute("data-detach");
+  });
+
+  test("a tab brought back over the strip reorders instead", async({ page }) => {
+    await openTabs(page, { reorderable: true, detachable: true });
+
+    const host = page.locator("jolly-tabs");
+    const tabs = host.locator("[role=tab]");
+    const water = await measureBox(tabs.nth(2));
+    const from = await measureCenter(tabs.first());
+    await hold(page, from, {
+      x: from.x,
+      y: from.y + 120
+    });
+    await page.mouse.move(water.x + (water.width * 0.75), from.y, { steps: 12 });
+    await expect(host.locator("[part~=tab-detaching]")).toHaveCount(0);
+
+    await page.mouse.up();
+    await expect(tabs).toHaveText(["stone", "water", "grass", "lava"]);
+    await expect(host).not.toHaveAttribute("data-detach");
   });
 });

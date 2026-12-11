@@ -16,6 +16,7 @@ import {
 } from "lit/directives/ref.js";
 import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 import type { CatalogShare } from "@jolly-pixel/editor.host";
+import { DESKTOP_FRAME_KEY } from "@jolly-pixel/editor.host/desktop-frame";
 import {
   LazyTemplate,
   NotificationQueue
@@ -205,6 +206,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
       },
       browserState: this.#browserState,
       notifications: this.#notifications,
+      restoresWindows: window[DESKTOP_FRAME_KEY] !== undefined,
       onTabsChange: this.#onTabsChange,
       play: user.playTarget ?? undefined
     });
@@ -292,7 +294,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
   openAsset(
     assetId: string,
-    options: Pick<AssetOpenOptions, "tag" | "reveal"> = {}
+    options: Pick<AssetOpenOptions, "tag" | "reveal" | "place"> = {}
   ): Promise<boolean> {
     return this.#session?.openAsset(
       assetId,
@@ -330,6 +332,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
           reorderable
           value=${HOME_TAB_ID}
           @jolly-tab-context-request=${this.#openTabMenu}
+          @jolly-tab-action=${this.#onTabWindowAction}
+          @jolly-tab-detach=${this.#onTabDetach}
         >
           <jolly-tab
             ${ref(this.#homeTab)}
@@ -542,13 +546,16 @@ export class Studio extends LitElement implements GolemConsoleHost {
   readonly #openTabMenu = (
     event: HTMLElementEventMap["jolly-tab-context-request"]
   ): void => {
-    const tabs = this.#session?.tabs;
+    const session = this.#session;
     const { value, x, y } = event.detail;
-    if (tabs === undefined || !tabs.has(value) || this._tabMenu === null) {
+    if (session === null || !session.tabs.has(value) || this._tabMenu === null) {
       return;
     }
 
-    this.#tabActions = new TabMenu(tabs, value);
+    this.#tabActions = new TabMenu(
+      session.tabs.inWindow(value),
+      () => session.toggleWindow(value)
+    );
     this._tabMenu.items = this.#tabActions.entries;
     this._tabMenu.openAt(x, y);
   };
@@ -556,13 +563,20 @@ export class Studio extends LitElement implements GolemConsoleHost {
   readonly #onTabAction = (
     event: HTMLElementEventMap["jolly-context-action"]
   ): void => {
-    if (this.#tabActions?.run(event.detail.id) === "window-blocked") {
-      this.#notifications.notify({
-        tone: "warning",
-        title: "The editor window did not open.",
-        message: "Allow pop-ups for this site, then try again."
-      });
-    }
+    this.#tabActions?.run(event.detail.id);
+  };
+
+  readonly #onTabWindowAction = (
+    event: HTMLElementEventMap["jolly-tab-action"]
+  ): void => {
+    this.#session?.toggleWindow(event.detail.value);
+  };
+
+  readonly #onTabDetach = (
+    event: HTMLElementEventMap["jolly-tab-detach"]
+  ): void => {
+    const { value, ...at } = event.detail;
+    this.#session?.detach(value, at);
   };
 
   readonly #onAssetOpen = (

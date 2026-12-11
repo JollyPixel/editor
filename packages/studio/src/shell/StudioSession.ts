@@ -2,6 +2,7 @@
 import type { AssetRecordData } from "@jolly-pixel/asset";
 import {
   FrameConsoles,
+  forwardWindowShortcut,
   type FrameConsolesOptions,
   type LaunchIdentity,
   type ShellCommand
@@ -12,6 +13,7 @@ import {
   type Preferences
 } from "@jolly-pixel/preferences";
 import type { PreferenceScopes } from "@jolly-pixel/server";
+import type { Notifier } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { AssetKindSet } from "../catalog/AssetKindSet.ts";
@@ -21,13 +23,16 @@ import type { EditorRegistry } from "../editors/EditorRegistry.ts";
 import { BrowserState } from "../browser/BrowserState.ts";
 import {
   EditorFrames,
-  type EditorFramesOptions
+  type EditorFramesOptions,
+  type ScreenPoint
 } from "../tabs/EditorFrames.ts";
 import {
   EditorTabs,
+  type EditorTab,
   type EditorTabOpenOptions,
   type EditorTabsOptions,
   type EditorTabTitle,
+  type WindowMove,
   type ShellPage,
   type TabItem,
   type TabStrip
@@ -50,6 +55,10 @@ import {
   DEBUG_TAB_ID,
   SETTINGS_TAB_ID
 } from "./studioPages.ts";
+import type { AssetOpenPlace } from "./assets/assetOpen.ts";
+
+// CONSTANTS
+const kShownInWindow = new Set<WindowMove>(["moved", "focused"]);
 
 export interface AssetOpenOptions extends EditorTabOpenOptions {
   /**
@@ -60,6 +69,12 @@ export interface AssetOpenOptions extends EditorTabOpenOptions {
    * Opens the asset on this tagged version, read-only.
    */
   tag?: string;
+  /**
+   * A window opens without counting toward the tab cap; a blocked pop-up is
+   * reported and opens nothing.
+   * @default "tab"
+   */
+  place?: AssetOpenPlace;
 }
 
 export interface StudioSessionRenewal {
@@ -125,6 +140,11 @@ export interface StudioSessionOptions extends Pick<
    * @default location.origin
    */
   launchOrigin?: string;
+  /**
+   * Whether `restoreTabs` reopens in a window the tabs that were in one.
+   * @default false
+   */
+  restoresWindows?: boolean;
 }
 
 export class StudioSession {
@@ -135,6 +155,8 @@ export class StudioSession {
 
   #catalog: StudioCatalog;
   #frames: EditorFrames;
+  #notifications: Notifier;
+  #restoresWindows: boolean;
   #editors: EditorRegistry;
   #browserState: BrowserState;
   #onTabsChange: (() => void) | undefined;
@@ -151,6 +173,8 @@ export class StudioSession {
     const { slots, user } = options;
     this.#catalog = options.catalog;
     this.#editors = options.editors;
+    this.#notifications = options.notifications;
+    this.#restoresWindows = options.restoresWindows ?? false;
     this.#browserState = options.browserState ?? new BrowserState();
     this.#onTabsChange = options.onTabsChange;
     this.#console = options.console;
@@ -212,6 +236,11 @@ export class StudioSession {
     window.addEventListener("beforeunload", this.#onBeforeUnload, {
       signal: this.#listening.signal
     });
+    this.#listening.signal.addEventListener(
+      "abort",
+      forwardWindowShortcut(this.#toggleActiveWindow),
+      { once: true }
+    );
     const { project } = user;
     project?.addEventListener(REMOTE_STATE_CHANGE, () => {
       this.tabs.markUnsaved(SETTINGS_TAB_ID, project.drafts.changed);
@@ -228,27 +257,15 @@ export class StudioSession {
     assetId: string,
     options: AssetOpenOptions = {}
   ): Promise<boolean> {
-    const { reveal, tag, ...tabOptions } = options;
-    const record = this.#catalog.record(assetId);
-    if (record === undefined) {
+    const { reveal, tag, place = "tab", ...tabOptions } = options;
+    const tab = this.#editorTab(assetId);
+    if (tab === null) {
       return false;
     }
 
-    const editor = this.#editors.findEditor(record.kind);
-    if (editor === undefined) {
-      return false;
-    }
-
-    const opened = await this.tabs.open(
-      {
-        id: assetId,
-        editor: editor.name,
-        ...this.#tabTitle(record),
-        url: this.#editors.pageUrl(editor.name, assetId),
-        icon: this.kinds.kindIcon(record.kind)
-      },
-      tabOptions
-    );
+    const opened = place === "window" ?
+      kShownInWindow.has(this.#openInWindow(tab, null)) :
+      await this.tabs.open(tab, tabOptions);
     if (opened && reveal !== undefined) {
       this.#frames.reveal(assetId, reveal);
     }
@@ -259,14 +276,37 @@ export class StudioSession {
     return opened;
   }
 
+  detach(
+    id: string,
+    at: ScreenPoint
+  ): WindowMove {
+    const tab = this.#editorTab(id);
+
+    return tab === null ? "missing" : this.#openInWindow(tab, at);
+  }
+
+  toggleWindow(
+    id: string
+  ): WindowMove {
+    const moved = this.tabs.toggleWindow(id);
+    this.#reportWindowMove(moved);
+
+    return moved;
+  }
+
   async restoreTabs(): Promise<void> {
     const saved = this.#browserState.tabs;
+    const windows = new Set(this.#restoresWindows ? saved.windows : []);
 
     this.#restoring = true;
     try {
       for (const id of saved.ids) {
-        if (this.tabs.size >= this.tabs.cap) {
-          break;
+        const tab = windows.has(id) ? this.#editorTab(id) : null;
+        if (tab !== null && this.tabs.openInWindow(tab) === "moved") {
+          continue;
+        }
+        if (this.tabs.docked >= this.tabs.cap) {
+          continue;
         }
 
         await this.openAsset(
@@ -327,6 +367,55 @@ export class StudioSession {
     }, { signal });
   }
 
+  #editorTab(
+    assetId: string
+  ): EditorTab | null {
+    const record = this.#catalog.record(assetId);
+    const editor = record === undefined ?
+      undefined :
+      this.#editors.findEditor(record.kind);
+    if (record === undefined || editor === undefined) {
+      return null;
+    }
+
+    return {
+      id: assetId,
+      editor: editor.name,
+      ...this.#tabTitle(record),
+      url: this.#editors.pageUrl(editor.name, assetId),
+      icon: this.kinds.kindIcon(record.kind)
+    };
+  }
+
+  #openInWindow(
+    tab: EditorTab,
+    at: ScreenPoint | null
+  ): WindowMove {
+    const moved = this.tabs.openInWindow(tab, at);
+    this.#reportWindowMove(moved);
+
+    return moved;
+  }
+
+  #reportWindowMove(
+    moved: WindowMove
+  ): void {
+    if (moved === "blocked") {
+      this.#notifications.notify({
+        tone: "warning",
+        title: "The editor window did not open.",
+        message: "Allow pop-ups for this site, then try again."
+      });
+    }
+    else if (moved === "unsaved") {
+      this.#notifications.notify({
+        tone: "info",
+        title: "The editor is still saving.",
+        message: "Try again once its tab no longer shows unsaved changes."
+      });
+    }
+  }
+
   #tabTitle(
     record: AssetRecordData
   ): EditorTabTitle {
@@ -351,6 +440,9 @@ export class StudioSession {
         break;
       case "jolly-toggle-console":
         this.toggleConsole();
+        break;
+      case "jolly-toggle-window":
+        this.toggleWindow(from);
         break;
       case "jolly-play":
         this.play?.play(command.scope);
@@ -396,6 +488,12 @@ export class StudioSession {
     }
   }
 
+  readonly #toggleActiveWindow = (): void => {
+    if (this.tabs.has(this.tabs.active)) {
+      this.toggleWindow(this.tabs.active);
+    }
+  };
+
   readonly #onBeforeUnload = (
     event: BeforeUnloadEvent
   ): void => {
@@ -417,7 +515,8 @@ export class StudioSession {
     this.#browserState.tabs = new SavedTabs(
       this.tabs.ids(),
       this.tabs.active,
-      this.tabs.restorablePages()
+      this.tabs.restorablePages(),
+      this.tabs.windowIds()
     );
   };
 

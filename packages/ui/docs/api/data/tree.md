@@ -74,7 +74,7 @@ interface TreeNode<TData = unknown> {
 ```ts
 interface DataEventMap {
   "jolly-select": { selected: string[]; id: string | null; };
-  "jolly-activate": { id: string; };
+  "jolly-activate": { id: string; shiftKey: boolean; };
   "jolly-activate-swatch": { id: string; };
   "jolly-context-request": { id: string | null; x: number; y: number; };
   "jolly-toggle-expand": { id: string; expanded: boolean; };
@@ -118,6 +118,7 @@ render. Returns `false` with no filter, or for an id not in `nodes`.
 ## Selection and keyboard
 
 - Arrow keys move between visible rows and select them. Enter activates.
+  `jolly-activate` tells whether Shift was held, on Enter as on a double click.
 - `jolly-select` carries the new `selected` set and the `id` of the row the
   click or key acted on. Clicking the empty area below the rows emits `[]`
   with a `null` id.

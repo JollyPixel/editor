@@ -51,7 +51,10 @@ flowchart TB
   in the frames container. The shell polls `closed` to give the tab its
   iframe back. Its `window.open` name starts with the editor host's
   `EDITOR_WINDOW_NAME_PREFIX`, which tells the page to take its launch from
-  its opener and the desktop app to remember the window's bounds.
+  its opener and the desktop app to remember the window's bounds per name.
+- Opening an asset straight in a window calls `window.open` before any
+  `await`, so the click or key press still allows the pop-up, and adds its
+  tab only once the window opened.
 - The launch carries ports for the shell catalog and the frame's console.
 - Code: `src/tabs/`, `src/shell/`.
 

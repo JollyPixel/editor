@@ -22,11 +22,14 @@ type TabsOptionKey =
   | "closable"
   | "badges"
   | "action"
+  | "icons"
   | "addButton"
   | "preselected"
   | "modified"
   | "status"
-  | "reorderable";
+  | "reorderable"
+  | "detachable"
+  | "detached";
 
 interface SampleTab {
   value: string;
@@ -39,6 +42,7 @@ const kPreselectedTab = "stone";
 const kModifiedTab = "water";
 const kBusyTab = "grass";
 const kFailedTab = "stone";
+const kDetachedTab = "water";
 const kSampleTabs: SampleTab[] = [
   { value: "grass", badge: "12" },
   { value: "stone", badge: "3" },
@@ -120,6 +124,9 @@ function buildTabs(
     tab.badge = options.badges ? tab.dataset.badge ?? "" : "";
     tab.action = options.action ? "search" : "";
     tab.actionLabel = "Inspect";
+    tab.icon = options.icons ? "folder" : "";
+    tab.detachable = options.detachable;
+    tab.detached = options.detached && tab.value === kDetachedTab;
     tab.modified = options.modified && tab.value === kModifiedTab;
     if (options.status) {
       tab.status = tabStatus(tab.value);
@@ -148,6 +155,9 @@ function buildTabs(
       const rest = all.filter((tab) => tab !== moved);
       tabs.insertBefore(moved, rest[event.detail.index] ?? null);
     }
+  });
+  tabs.addEventListener("jolly-tab-detach", (event) => {
+    tabs.dataset.detach = event.detail.value;
   });
   tabs.addEventListener("jolly-tab-action", (event) => {
     tabs.dataset.action = event.detail.value;
@@ -189,6 +199,10 @@ export const TABS_EXAMPLE: GalleryExample<TabsOptionKey> = {
       label: "Action"
     },
     {
+      key: "icons",
+      label: "Icons"
+    },
+    {
       key: "addButton",
       label: "Add button"
     },
@@ -207,6 +221,14 @@ export const TABS_EXAMPLE: GalleryExample<TabsOptionKey> = {
     {
       key: "reorderable",
       label: "Reorderable"
+    },
+    {
+      key: "detachable",
+      label: "Detachable"
+    },
+    {
+      key: "detached",
+      label: "Detached"
     }
   ],
   render(host, options) {

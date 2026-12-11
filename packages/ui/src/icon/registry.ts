@@ -34,7 +34,9 @@ export type BuiltinIconName =
   | "loop"
   | "import"
   | "export"
-  | "more";
+  | "more"
+  | "pop-out"
+  | "pop-in";
 export type IconName = BuiltinIconName | (string & {});
 export type IconGlyph = string | SVGTemplateResult;
 

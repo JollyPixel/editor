@@ -13,6 +13,7 @@ import { Teardown } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import { forwardConsole } from "../console/forwardConsole.ts";
 import { forwardPlayShortcut } from "../shell/playShortcut.ts";
+import { forwardWindowShortcut } from "../shell/windowShortcut.ts";
 import { mountWindowFrame } from "../shell/frame/mountWindowFrame.ts";
 import {
   mountConsole,
@@ -121,6 +122,7 @@ export class Placement {
       teardown.defer(() => pageConsole.dispose());
       if (shell !== null) {
         teardown.defer(forwardPlayShortcut((scope) => shell.play(scope)));
+        teardown.defer(forwardWindowShortcut(() => shell.toggleWindow()));
         if (!shell.framed) {
           teardown.defer(mountWindowFrame());
         }
@@ -246,7 +248,8 @@ export class Placement {
         }),
       connectionStatus: session.connectionStatus,
       access,
-      lantern: this.#lantern
+      lantern: this.#lantern,
+      shell: this.#shell
     });
   }
 

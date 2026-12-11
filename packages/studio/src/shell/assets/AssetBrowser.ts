@@ -44,7 +44,10 @@ import { cardStyles } from "../cardStyles.ts";
 import { AssetActions } from "./AssetActions.ts";
 import { askConversion } from "./dialogs/askConversion.ts";
 import { askLargeFiles } from "./dialogs/askLargeFiles.ts";
-import { assetOpenEvent } from "./assetOpen.ts";
+import {
+  assetOpenEvent,
+  type AssetOpenPlace
+} from "./assetOpen.ts";
 import type { PreviewSource } from "../../preview/protocol.ts";
 import { AssetPreviewCache } from "./AssetPreviewCache.ts";
 import { previewRevision } from "../../catalog/previewRevision.ts";
@@ -354,7 +357,7 @@ export class AssetBrowser extends LitElement {
       presence: options.presence,
       browserState: options.browserState,
       prompts: {
-        open: (assetId) => this.#open(assetId),
+        open: (assetId, place) => this.#open(assetId, place),
         rename: (nodeId) => this._tree?.beginRename(nodeId),
         share: shares === null ? null : (asset) => {
           void this.#dialogs.query("asset-share-dialog").then(
@@ -410,9 +413,10 @@ export class AssetBrowser extends LitElement {
   }
 
   #open(
-    assetId: string
+    assetId: string,
+    place: AssetOpenPlace = "tab"
   ): void {
-    this.dispatchEvent(assetOpenEvent(assetId));
+    this.dispatchEvent(assetOpenEvent(assetId, { place }));
   }
 
   async #afterRender(
@@ -562,7 +566,7 @@ export class AssetBrowser extends LitElement {
       this.#view?.toggle(nodeId);
     }
     else if (data?.type === "asset") {
-      this.#open(data.id);
+      this.#open(data.id, event.detail.shiftKey ? "window" : "tab");
     }
   };
 

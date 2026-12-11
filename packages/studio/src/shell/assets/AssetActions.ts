@@ -8,6 +8,7 @@ import {
   CATALOG_REPLACE,
   type CatalogCommandType
 } from "@jolly-pixel/asset-server/client";
+import { windowToggle } from "@jolly-pixel/editor.host";
 import type {
   ContextMenuItem,
   IconName
@@ -21,6 +22,11 @@ const kActions = {
   open: {
     label: "Open",
     icon: "file",
+    target: "asset",
+    commands: []
+  },
+  "open-window": {
+    ...windowToggle(false),
     target: "asset",
     commands: []
   },

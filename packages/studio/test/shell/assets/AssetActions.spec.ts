@@ -32,6 +32,7 @@ const kHero = assetNodeId("model-hero");
 const kCave = assetNodeId("map-cave");
 const kEvery: readonly AssetAction[] = [
   "open",
+  "open-window",
   "new-folder",
   "rename",
   "delete",
@@ -95,7 +96,10 @@ describe("AssetActions", () => {
       can: (command) => !refused.has(command)
     });
 
-    assert.deepEqual(allowed([kHero], actions), ["open", "new-folder", "replace", "export", "share"]);
+    assert.deepEqual(
+      allowed([kHero], actions),
+      ["open", "open-window", "new-folder", "replace", "export", "share"]
+    );
     assert.deepEqual(
       actions.menuItems(["open", "rename", "delete"]).map(({ id, disabled }) => [id, disabled === true]),
       [["open", false], ["rename", true], ["delete", true]]

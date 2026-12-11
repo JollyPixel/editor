@@ -1,3 +1,5 @@
+export type AssetOpenPlace = "tab" | "window";
+
 export interface AssetOpenDetail {
   assetId: string;
   tag?: string;
@@ -5,6 +7,10 @@ export interface AssetOpenDetail {
    * Handed to the asset's editor, which shows what it names.
    */
   reveal?: string;
+  /**
+   * @default "tab"
+   */
+  place?: AssetOpenPlace;
 }
 
 export function assetOpenEvent(

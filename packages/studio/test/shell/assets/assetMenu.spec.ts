@@ -92,17 +92,17 @@ describe("assetMenu", () => {
     assert.deepEqual(outline(buildMenu([])), kCreation);
   });
 
-  test("an asset opens first, deletes last and creates nothing", () => {
+  test("an asset opens first, in a tab or a window, deletes last and creates nothing", () => {
     assert.deepEqual(
       outline(buildMenu([assetNodeId("model-hero")])),
-      ["open", "-", "rename", "replace", "export", "-", "delete"]
+      ["open", "open-window", "-", "rename", "replace", "export", "-", "delete"]
     );
   });
 
   test("an asset offers a share link only when the studio can share", () => {
     assert.deepEqual(
       outline(buildMenu([assetNodeId("model-hero")], true)),
-      ["open", "-", "rename", "replace", "export", "share", "-", "delete"]
+      ["open", "open-window", "-", "rename", "replace", "export", "share", "-", "delete"]
     );
     assert.deepEqual(
       outline(buildMenu([folderNodeId(AssetPath.parse("models"))], true)),

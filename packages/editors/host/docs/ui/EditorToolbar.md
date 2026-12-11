@@ -37,5 +37,8 @@ shows:
   [`context.access.target`](../contract/EditorDefinition.md#access).
 - An Offline badge while the server is unreachable.
 - A Tours button while at least one tour is registered.
+- A window button inside a shell, at the end of the bar: Open in new window
+  in a frame, Move back to the studio in a window of its own. It calls
+  [`shell.toggleWindow()`](../shell/Shell.md#moving-between-frame-and-window).
 
 The bar hides itself (`empty` attribute) when there is nothing to show.

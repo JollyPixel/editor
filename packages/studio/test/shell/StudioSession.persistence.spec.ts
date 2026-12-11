@@ -83,7 +83,8 @@ describe("StudioSession tab persistence", () => {
     assert.deepEqual(JSON.parse(storage.get(TABS_STORAGE_KEY) ?? ""), {
       ids: ["map-1", "model-1"],
       active: HOME_TAB_ID,
-      pages: []
+      pages: [],
+      windows: []
     });
   });
 
@@ -111,7 +112,8 @@ describe("StudioSession tab persistence", () => {
     assert.deepEqual(JSON.parse(storage.get(TABS_STORAGE_KEY) ?? ""), {
       ids: ["model-1"],
       active: "model-1",
-      pages: []
+      pages: [],
+      windows: []
     });
   });
 });

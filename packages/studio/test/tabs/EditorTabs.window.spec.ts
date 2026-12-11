@@ -47,7 +47,7 @@ describe("EditorTabs in their own window", () => {
     const { tabs, frames, findFrame, visibleFrames, tabStatus } = harness();
     await tabs.open(MAP_TAB);
 
-    assert.equal(tabs.moveToWindow("map-1"), true);
+    assert.equal(tabs.toggleWindow("map-1"), "moved");
     const opened = popup();
     const posted: unknown[] = [];
     Object.assign(opened, {
@@ -73,9 +73,9 @@ describe("EditorTabs in their own window", () => {
     const { tabs } = harness();
     await tabs.open(MAP_TAB);
     await tabs.open(MODEL_TAB);
-    tabs.moveToWindow("map-1");
+    tabs.toggleWindow("map-1");
     const map = popup();
-    tabs.moveToWindow("model-1");
+    tabs.toggleWindow("model-1");
     const model = popup();
 
     tabs.close("map-1");
@@ -89,7 +89,7 @@ describe("EditorTabs in their own window", () => {
     const popup = spyOpen(t);
     const { tabs, frames } = harness();
     await tabs.open(MAP_TAB);
-    tabs.moveToWindow("map-1");
+    tabs.toggleWindow("map-1");
     const replace = t.mock.method(popup().location, "replace", () => undefined);
 
     assert.equal(tabs.reload("map-1"), true);
@@ -102,19 +102,78 @@ describe("EditorTabs in their own window", () => {
     assert.equal(frames.querySelector("iframe"), null);
   });
 
+  test("marks a tab in its own window as detached with a move-back action, else pop-out", async(t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const popup = spyOpen(t);
+    const { tabs, strip } = harness();
+    await tabs.open(MAP_TAB);
+    const item = [...strip.querySelectorAll("jolly-tab")].find(
+      (tab) => tab.value === "map-1"
+    );
+    assert.ok(item);
+    function button(): [string, string, boolean] {
+      assert.ok(item);
+
+      return [item.action, item.actionLabel, item.detached];
+    }
+
+    assert.deepEqual(button(), ["pop-out", "Open in new window", false]);
+    assert.equal(tabs.toggleWindow("map-1"), "moved");
+    assert.deepEqual(button(), ["pop-in", "Move back to the studio", true]);
+
+    popup().close();
+    t.mock.timers.tick(500);
+    assert.deepEqual(button(), ["pop-out", "Open in new window", false]);
+  });
+
+  test("opens the window where a tab was dropped, and focuses it when asked again", async(t) => {
+    const open = t.mock.method(window, "open");
+    const { tabs } = harness();
+    await tabs.open(MAP_TAB);
+    const at = {
+      screenX: 900,
+      screenY: 300
+    };
+
+    assert.equal(tabs.openInWindow(MAP_TAB, at), "moved");
+    assert.equal(tabs.openInWindow(MAP_TAB, at), "focused");
+
+    assert.equal(open.mock.callCount(), 1);
+    assert.match(String(open.mock.calls[0]?.arguments[2]), /,left=780,top=288$/);
+  });
+
+  test("adds a tab opened straight in a window only once the window opened", async(t) => {
+    const open = t.mock.method(window, "open", () => null);
+    const { tabs, strip } = harness();
+
+    assert.equal(tabs.openInWindow(MAP_TAB), "blocked");
+    assert.equal(strip.querySelector("jolly-tab[value='map-1']"), null);
+    assert.deepEqual(tabs.ids(), []);
+
+    open.mock.restore();
+    spyOpen(t);
+    assert.equal(tabs.openInWindow(MAP_TAB), "moved");
+    assert.deepEqual(tabs.windowIds(), ["map-1"]);
+    const item = [...strip.querySelectorAll("jolly-tab")].find(
+      (tab) => tab.value === "map-1"
+    );
+    assert.deepEqual([item?.detachable, item?.detached], [true, true]);
+  });
+
   test("stays in its iframe while unsaved or when the browser blocks the window", async(t) => {
     const open = t.mock.method(window, "open", () => null);
     const { tabs, findFrame } = harness();
     await tabs.open(MAP_TAB);
 
     tabs.markUnsaved("map-1", true);
-    assert.equal(tabs.moveToWindow("map-1"), false);
+    assert.equal(tabs.toggleWindow("map-1"), "unsaved");
     assert.equal(open.mock.callCount(), 0);
 
     tabs.markUnsaved("map-1", false);
-    assert.equal(tabs.moveToWindow("map-1"), false);
+    assert.equal(tabs.toggleWindow("map-1"), "blocked");
     assert.equal(open.mock.callCount(), 1);
     assert.equal(findFrame("map-1").hidden, false);
     assert.equal(tabs.inWindow("map-1"), false);
+    assert.equal(tabs.toggleWindow("missing-1"), "missing");
   });
 });

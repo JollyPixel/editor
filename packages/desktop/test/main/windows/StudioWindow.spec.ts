@@ -127,6 +127,23 @@ describe("studioWindowFactory", () => {
     );
     assert.equal(editor.closed, true);
     assert.deepEqual(placement.remembered, [editor.bounds]);
+    assert.deepEqual(placement.names, [kEditorFrame, kEditorFrame]);
+  });
+
+  it("keeps the remembered size but not the position of an editor window asked for at a place", () => {
+    const { window } = openStudio();
+
+    const editor = window.webContents.openWindow(
+      `${kStudio}p/castle/`,
+      kEditorFrame,
+      "popup,width=640,height=480,left=900,top=300"
+    );
+
+    assert.ok(editor);
+    assert.equal(editor.options.x, undefined);
+    assert.equal(editor.options.y, undefined);
+    assert.equal(editor.options.width, 800);
+    assert.equal(editor.options.height, 600);
   });
 
   it("paints the studio window's title bar in the page's theme color", () => {
