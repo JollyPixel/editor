@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { windowToggle } from "@jolly-pixel/editor.host";
 import "@jolly-pixel/ui/elements/button";
 
 // Import Internal Dependencies
@@ -37,7 +38,7 @@ export class EditorWindow implements FrameTarget {
     this.#url = options.url;
     this.#notice = document.createElement("p");
     const back = document.createElement("jolly-button");
-    back.textContent = "Move back to tab";
+    back.textContent = windowToggle(true).label;
     back.addEventListener("click", () => this.close());
     this.#placeholder = document.createElement("div");
     this.#placeholder.style.cssText = kPlaceholderStyle;
@@ -58,8 +59,12 @@ export class EditorWindow implements FrameTarget {
   ): void {
     this.#placeholder.style.display = visible ? "flex" : "none";
     if (visible) {
-      this.window.focus();
+      this.focus();
     }
+  }
+
+  focus(): void {
+    this.window.focus();
   }
 
   retitle(

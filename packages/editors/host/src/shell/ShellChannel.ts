@@ -11,14 +11,14 @@ import {
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import type { EditorState } from "../mount/EditorState.ts";
+import type { EditorState } from "./EditorState.ts";
 import type { Appearance } from "../preferences/appearance/PageAppearance.ts";
 import { ShellCatalog } from "./catalog/ShellCatalog.ts";
-import type { PlayScope } from "./playShortcut.ts";
 import {
   parseShellMessage,
   type FrameMessage,
   type LaunchMessage,
+  type PlayScope,
   type ShellMessage
 } from "./protocol.ts";
 
@@ -115,6 +115,12 @@ export class ShellChannel implements Notifier {
   toggleConsole(): void {
     this.#post({
       type: "jolly-toggle-console"
+    });
+  }
+
+  toggleWindow(): void {
+    this.#post({
+      type: "jolly-toggle-window"
     });
   }
 

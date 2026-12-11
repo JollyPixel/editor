@@ -27,7 +27,7 @@ export function assetMenu(
 ): ContextMenuEntry[] {
   if (selection.asset !== null) {
     return [
-      ...actions.menuItems(["open"]),
+      ...actions.menuItems(["open", "open-window"]),
       "separator",
       ...actions.menuItems(["rename", "replace", "export", "share"]),
       "separator",

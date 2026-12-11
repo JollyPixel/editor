@@ -2,8 +2,8 @@
 import {
   EDITOR_STATE_ATTRIBUTE,
   type EditorState
-} from "./EditorState.ts";
-import { LoadingBar } from "../ui/LoadingBar.ts";
+} from "../shell/EditorState.ts";
+import { LoadingBar } from "./LoadingBar.ts";
 
 export type EditorStateListener = (state: EditorState) => void;
 

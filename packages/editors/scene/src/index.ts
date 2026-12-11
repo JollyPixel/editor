@@ -17,7 +17,7 @@ import "./features/signals/SignalsPanel.ts";
 import "./features/environment/ScenePanel.ts";
 import "./features/rendering/RenderingPanel.ts";
 import "./features/viewport/chrome/SceneToolbar.ts";
-import "./features/viewport/chrome/SceneTopBar.ts";
+import "./features/viewport/chrome/SceneViewBar.ts";
 import { SceneEditor } from "./boot/SceneEditor.ts";
 
 declare global {

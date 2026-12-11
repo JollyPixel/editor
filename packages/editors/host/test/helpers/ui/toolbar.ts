@@ -12,13 +12,15 @@ import type { EditorTargets } from "#src/session/EditorTargets.ts";
 import type { EditorTags } from "#src/session/EditorTags.ts";
 import {
   EditorToolbarSources,
-  type EditorToolbarArchives
-} from "#src/session/EditorToolbarSources.ts";
+  type EditorToolbarArchives,
+  type EditorToolbarShell
+} from "#src/ui/EditorToolbarSources.ts";
 import { createToolbarArchives } from "../session/archives.ts";
 
 export interface MountToolbarOptions {
   lantern?: Lantern;
   archives?: EditorToolbarArchives;
+  shell?: EditorToolbarShell;
 }
 
 export async function mountToolbar(
@@ -28,14 +30,16 @@ export async function mountToolbar(
 ): Promise<EditorToolbar> {
   const {
     lantern = new Lantern({ storage: new MemoryStorageAdapter() }),
-    archives = createToolbarArchives()
+    archives = createToolbarArchives(),
+    shell = null
   } = options;
   const element = document.createElement("jolly-editor-toolbar");
   element.sources = new EditorToolbarSources({
     targets,
     tags,
     archives,
-    lantern
+    lantern,
+    shell
   });
   document.body.append(element);
   await setTimeout();
@@ -49,6 +53,15 @@ export function query<TElement extends Element = HTMLElement>(
   selector: string
 ): TElement | null {
   return element.shadowRoot!.querySelector<TElement>(selector);
+}
+
+export function queryBanner<TElement extends Element = HTMLElement>(
+  element: EditorToolbar,
+  selector: string
+): TElement | null {
+  const banner = query(element, "jolly-editor-version-banner");
+
+  return banner?.shadowRoot?.querySelector<TElement>(selector) ?? null;
 }
 
 export function pick(

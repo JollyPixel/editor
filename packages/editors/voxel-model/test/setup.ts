@@ -3,10 +3,19 @@ import { Window } from "happy-dom";
 
 // CONSTANTS
 const kEmulatedBrowserWindow = new Window();
+const kDomGlobals = new Set([
+  "CSSStyleSheet",
+  "Document",
+  "DocumentFragment",
+  "MutationObserver",
+  "Node",
+  "ShadowRoot",
+  "Text"
+]);
 
 const kElementConstructors = Object.fromEntries(
   Object.keys(kEmulatedBrowserWindow)
-    .filter((key) => key.startsWith("HTML") && key.endsWith("Element"))
+    .filter((key) => kDomGlobals.has(key) || (key.startsWith("HTML") && key.endsWith("Element")))
     .map((key): [string, unknown] => [
       key,
       Reflect.get(kEmulatedBrowserWindow, key)
@@ -17,6 +26,7 @@ Object.assign(globalThis, {
   ...kElementConstructors,
   window: kEmulatedBrowserWindow,
   document: kEmulatedBrowserWindow.document,
+  customElements: kEmulatedBrowserWindow.customElements,
   Element: kEmulatedBrowserWindow.Element,
   Event: kEmulatedBrowserWindow.Event,
   CustomEvent: kEmulatedBrowserWindow.CustomEvent,

@@ -12,7 +12,8 @@ same port signs in with that password.
 
 The app keeps its state in Electron's `userData` folder: the accounts and
 project list under `server/`, the saved remotes (`servers.json`), the
-preferences, the local server's port and the last editor window's bounds.
+preferences, the local server's port and the bounds of each editor window,
+which reopens where it closed.
 New projects go to `Documents/JollyPixel`.
 
 Each start also writes a `jolly-golem` launcher to `userData/golem/`, which

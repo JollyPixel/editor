@@ -32,12 +32,13 @@
         </jolly-pane-group>
       </jolly-dock>
       <div class="viewport-column">
-        <jolly-editor-toolbar></jolly-editor-toolbar>
+        <jolly-editor-toolbar>
+          <jolly-model-editor-view-bar slot="view"></jolly-model-editor-view-bar>
+        </jolly-editor-toolbar>
         <section id="three-renderer">
           <canvas tabindex="-1"></canvas>
           <jolly-model-editor-animating-frame></jolly-model-editor-animating-frame>
           <jolly-model-editor-viewport-toolbar></jolly-model-editor-viewport-toolbar>
-          <jolly-model-editor-lighting-menu></jolly-model-editor-lighting-menu>
           <jolly-presence-stack selectable max="6" hidden></jolly-presence-stack>
         </section>
       </div>

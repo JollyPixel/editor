@@ -21,7 +21,7 @@ readonly energySaving: EnergySaving;
 get samples(): number | undefined;
 ```
 
-`samples` is the `?samples=` [query parameter](../params/QueryParams.md#host-parameters),
+`samples` is the `?samples=` [query parameter](../launch/QueryParams.md#host-parameters),
 for an editor that builds its own multisampled render targets.
 
 ## Energy saving

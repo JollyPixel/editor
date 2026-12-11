@@ -13,6 +13,8 @@ import { Teardown } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import { forwardConsole } from "../console/forwardConsole.ts";
 import { forwardPlayShortcut } from "../shell/playShortcut.ts";
+import { forwardWindowShortcut } from "../shell/windowShortcut.ts";
+import { mountFrameEdges } from "../shell/frame/mountFrameEdges.ts";
 import { mountWindowFrame } from "../shell/frame/mountWindowFrame.ts";
 import {
   mountConsole,
@@ -34,7 +36,7 @@ import { PreferenceStorage } from "../preferences/adapters/PreferenceStorage.ts"
 import { followColorPickerPreferences } from "../preferences/adapters/followColorPickerPreferences.ts";
 import { LastOpenedLaunchSource } from "../launch/sources/LastOpenedLaunchSource.ts";
 import type { AssetRoomLease } from "../lease/AssetLease.ts";
-import { EditorAccess } from "../access/EditorAccess.ts";
+import { EditorAccess } from "../session/EditorAccess.ts";
 import type { AssetLeases } from "../lease/AssetLeases.ts";
 import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
 import {
@@ -48,7 +50,7 @@ import {
 import {
   EditorToolbarSources,
   type EditorToolbarArchives
-} from "../session/EditorToolbarSources.ts";
+} from "../ui/EditorToolbarSources.ts";
 import { mountLantern } from "../ui/lantern/mountLantern.ts";
 import { provideTourKeys } from "../ui/lantern/provideTourKeys.ts";
 import type { EditorContext } from "../contract/EditorDefinition.ts";
@@ -121,9 +123,8 @@ export class Placement {
       teardown.defer(() => pageConsole.dispose());
       if (shell !== null) {
         teardown.defer(forwardPlayShortcut((scope) => shell.play(scope)));
-        if (!shell.framed) {
-          teardown.defer(mountWindowFrame());
-        }
+        teardown.defer(forwardWindowShortcut(() => shell.toggleWindow()));
+        teardown.defer(shell.framed ? mountFrameEdges() : mountWindowFrame());
       }
       this.#console = pageConsole;
       this.#preferences = this.#openPreferences();
@@ -246,7 +247,8 @@ export class Placement {
         }),
       connectionStatus: session.connectionStatus,
       access,
-      lantern: this.#lantern
+      lantern: this.#lantern,
+      shell: this.#shell
     });
   }
 

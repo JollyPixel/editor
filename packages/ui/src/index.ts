@@ -253,6 +253,7 @@ export type {
   JollySearchDetail,
   JollyTabChangeDetail,
   JollyTabContextRequestDetail,
+  JollyTabDetachDetail,
   JollyTabReorderDetail,
   JollyToggleDetail,
   PaneVisibilityDetail

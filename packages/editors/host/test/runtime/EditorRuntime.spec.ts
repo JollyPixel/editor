@@ -21,7 +21,7 @@ import {
 
 // Import Internal Dependencies
 import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
-import { HOST_PARAMS } from "#src/params/HostParams.ts";
+import { HOST_PARAMS } from "#src/launch/HostParams.ts";
 import type { RenderCap } from "#src/runtime/EnergySaving.ts";
 import { captureLogs } from "../helpers/logs.ts";
 

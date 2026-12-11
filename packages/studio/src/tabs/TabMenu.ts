@@ -1,58 +1,33 @@
 // Import Third-party Dependencies
+import { windowToggle } from "@jolly-pixel/editor.host";
 import type { ContextMenuEntry } from "@jolly-pixel/ui";
 
-// Import Internal Dependencies
-import type { EditorTabs } from "./EditorTabs.ts";
-
 // CONSTANTS
-const kMoveToWindow = "move-to-window";
-const kMoveBack = "move-back";
-
-export type TabMenuTabs = Pick<
-  EditorTabs,
-  "inWindow" | "isUnsaved" | "moveToWindow" | "moveBack"
->;
-
-export type TabActionOutcome = "done" | "window-blocked";
+const kToggleWindow = "toggle-window";
 
 export class TabMenu {
   readonly entries: readonly ContextMenuEntry[];
 
-  #tabs: TabMenuTabs;
-  #id: string;
+  #toggleWindow: () => void;
 
   constructor(
-    tabs: TabMenuTabs,
-    id: string
+    inWindow: boolean,
+    toggleWindow: () => void
   ) {
-    this.#tabs = tabs;
-    this.#id = id;
-    this.entries = tabs.inWindow(id) ?
-      [
-        {
-          id: kMoveBack,
-          label: "Move back to tab"
-        }
-      ] :
-      [
-        {
-          id: kMoveToWindow,
-          label: "Move to new window",
-          disabled: tabs.isUnsaved(id)
-        }
-      ];
+    this.#toggleWindow = toggleWindow;
+    this.entries = [
+      {
+        id: kToggleWindow,
+        ...windowToggle(inWindow)
+      }
+    ];
   }
 
   run(
     action: string
-  ): TabActionOutcome {
-    if (action === kMoveToWindow && !this.#tabs.moveToWindow(this.#id)) {
-      return "window-blocked";
+  ): void {
+    if (action === kToggleWindow) {
+      this.#toggleWindow();
     }
-    if (action === kMoveBack) {
-      this.#tabs.moveBack(this.#id);
-    }
-
-    return "done";
   }
 }

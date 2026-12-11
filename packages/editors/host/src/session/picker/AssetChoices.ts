@@ -12,7 +12,7 @@ import type {
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { registerKindIcon } from "../../ui/registerKindIcon.ts";
+import { registerKindIcon } from "./registerKindIcon.ts";
 import { PICKER_FOLDER_ICON } from "./pickerIcons.ts";
 
 // CONSTANTS

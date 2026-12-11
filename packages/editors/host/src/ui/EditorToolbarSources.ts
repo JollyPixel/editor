@@ -2,11 +2,12 @@
 import type { Lantern } from "@jolly-pixel/lantern";
 
 // Import Internal Dependencies
-import type { EditorAccess } from "../access/EditorAccess.ts";
+import type { EditorAccess } from "../session/EditorAccess.ts";
 import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
-import type { EditorArchives } from "./EditorArchives.ts";
-import type { EditorTags } from "./EditorTags.ts";
-import type { EditorTargets } from "./EditorTargets.ts";
+import type { EditorArchives } from "../session/EditorArchives.ts";
+import type { EditorTags } from "../session/EditorTags.ts";
+import type { EditorTargets } from "../session/EditorTargets.ts";
+import type { ShellChannel } from "../shell/ShellChannel.ts";
 
 export type EditorToolbarArchives = Pick<
   EditorArchives,
@@ -18,6 +19,8 @@ export type EditorToolbarArchives = Pick<
   | "pickAndImport"
   | "reset"
 >;
+
+export type EditorToolbarShell = Pick<ShellChannel, "framed" | "toggleWindow">;
 
 export interface EditorToolbarSourcesOptions {
   targets: EditorTargets | null;
@@ -32,6 +35,10 @@ export interface EditorToolbarSourcesOptions {
    */
   access?: EditorAccess | null;
   lantern: Lantern;
+  /**
+   * @default null
+   */
+  shell?: EditorToolbarShell | null;
 }
 
 export class EditorToolbarSources {
@@ -41,6 +48,7 @@ export class EditorToolbarSources {
   readonly connectionStatus: ConnectionStatus | null;
   readonly access: EditorAccess | null;
   readonly lantern: Lantern;
+  readonly shell: EditorToolbarShell | null;
 
   constructor(
     options: EditorToolbarSourcesOptions
@@ -51,6 +59,7 @@ export class EditorToolbarSources {
     this.connectionStatus = options.connectionStatus ?? null;
     this.access = options.access ?? null;
     this.lantern = options.lantern;
+    this.shell = options.shell ?? null;
   }
 
   dispose(): void {

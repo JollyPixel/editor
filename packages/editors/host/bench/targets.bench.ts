@@ -10,7 +10,7 @@ import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 import "../test/setup.ts";
 import "#src/ui/index.ts";
 import { EditorTargets } from "#src/session/EditorTargets.ts";
-import { EditorToolbarSources } from "#src/session/EditorToolbarSources.ts";
+import { EditorToolbarSources } from "#src/ui/EditorToolbarSources.ts";
 import {
   BenchProject,
   DEPENDENCY_KIND,

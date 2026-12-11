@@ -48,7 +48,7 @@ const kAttachedTags = [
   "jolly-model-editor-material-library",
   "jolly-model-editor-view",
   "jolly-model-editor-viewport-toolbar",
-  "jolly-model-editor-lighting-menu",
+  "jolly-model-editor-view-bar",
   kAnimatePanelSelector,
   "jolly-model-editor-timeline",
   "jolly-model-editor-animating-frame",

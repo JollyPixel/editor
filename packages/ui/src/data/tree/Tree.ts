@@ -677,7 +677,7 @@ export class Tree<TData = unknown> extends LitElement
       return;
     }
 
-    emitDataEvent(this, "jolly-activate", { id });
+    emitDataEvent(this, "jolly-activate", { id, shiftKey: event.shiftKey });
   }
 
   #onToggleExpand(
@@ -752,7 +752,7 @@ export class Tree<TData = unknown> extends LitElement
         emitDataEvent(this, "jolly-toggle-expand", action);
         break;
       case "activate":
-        emitDataEvent(this, "jolly-activate", { id: action.id });
+        emitDataEvent(this, "jolly-activate", { id: action.id, shiftKey: event.shiftKey });
         break;
       case "rename":
         this.#startRename(action.id);

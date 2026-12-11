@@ -14,7 +14,7 @@ import {
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { registerKindIcon } from "#src/ui/registerKindIcon.ts";
+import { registerKindIcon } from "#src/session/picker/registerKindIcon.ts";
 
 describe("registerKindIcon", () => {
   test("registers the icon of a kind under its own name", () => {

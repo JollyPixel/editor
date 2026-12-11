@@ -1,8 +1,8 @@
-// CONSTANTS
-export const PLAY_SCOPES = ["game", "scene"] as const;
-const kPlayKey = "F5";
+// Import Internal Dependencies
+import type { PlayScope } from "./protocol.ts";
 
-export type PlayScope = typeof PLAY_SCOPES[number];
+// CONSTANTS
+const kPlayKey = "F5";
 
 export function playShortcut(
   event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">

@@ -8,7 +8,8 @@ import { HOME_TAB_ID } from "./EditorTabs.ts";
 const kSavedTabsSchema = z.object({
   ids: z.array(z.string()),
   active: z.string(),
-  pages: z.array(z.string()).default([])
+  pages: z.array(z.string()).default([]),
+  windows: z.array(z.string()).default([])
 });
 
 export type SavedTabsJSON = z.infer<typeof kSavedTabsSchema>;
@@ -39,18 +40,21 @@ export class SavedTabs {
     return new SavedTabs(
       saved.data.ids,
       saved.data.active,
-      saved.data.pages
+      saved.data.pages,
+      saved.data.windows
     );
   }
 
   readonly ids: readonly string[];
   readonly active: string;
   readonly pages: readonly string[];
+  readonly windows: readonly string[];
 
   constructor(
     ids: Iterable<string>,
     active: string,
-    pages: Iterable<string> = []
+    pages: Iterable<string> = [],
+    windows: Iterable<string> = []
   ) {
     this.ids = Object.freeze([
       ...new Set(ids)
@@ -58,6 +62,9 @@ export class SavedTabs {
     this.active = active;
     this.pages = Object.freeze([
       ...new Set(pages)
+    ]);
+    this.windows = Object.freeze([
+      ...new Set(windows)
     ]);
   }
 
@@ -69,6 +76,9 @@ export class SavedTabs {
       active: this.active,
       pages: [
         ...this.pages
+      ],
+      windows: [
+        ...this.windows
       ]
     };
   }

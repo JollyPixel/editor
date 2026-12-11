@@ -3,6 +3,15 @@ import { Window } from "happy-dom";
 
 // CONSTANTS
 const kEmulatedBrowserWindow = new Window();
+const kDomGlobals = new Set([
+  "CSSStyleSheet",
+  "Document",
+  "DocumentFragment",
+  "MutationObserver",
+  "Node",
+  "ShadowRoot",
+  "Text"
+]);
 
 function createImageData(
   width: number,
@@ -44,7 +53,7 @@ const kCanvas2DStub = new Proxy<Record<string, unknown>>({
 
 const kElementConstructors = Object.fromEntries(
   Object.keys(kEmulatedBrowserWindow)
-    .filter((key) => key.startsWith("HTML") && key.endsWith("Element"))
+    .filter((key) => kDomGlobals.has(key) || (key.startsWith("HTML") && key.endsWith("Element")))
     .map((key) => [
       key,
       kEmulatedBrowserWindow[key as keyof Window]
@@ -55,6 +64,8 @@ Object.assign(globalThis, {
   ...kElementConstructors,
   window: kEmulatedBrowserWindow,
   document: kEmulatedBrowserWindow.document,
+  customElements: kEmulatedBrowserWindow.customElements,
+  CustomEvent: kEmulatedBrowserWindow.CustomEvent,
   localStorage: kEmulatedBrowserWindow.localStorage,
   PointerEvent: kEmulatedBrowserWindow.PointerEvent,
   MouseEvent: kEmulatedBrowserWindow.MouseEvent,

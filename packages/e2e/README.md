@@ -125,7 +125,7 @@ parameters, `data-editor-state` on `<html>` and `window.jollyEditor` in dev buil
 - Navigation: `openEditor`, `reloadEditor`, `followEditor`, `waitForEditor` and `editorPath`
 - Frames and input: `nextFrames`, `hoverAt` and `pressAt`, which can hold modifier keys for the whole
   press
-- Toolbar: `EditorToolbar`, the Asset and Version selects above the viewport
+- Toolbar: `EditorToolbar`, the asset switcher, the version History and the More actions menu above the viewport
 
 ### Scenario
 

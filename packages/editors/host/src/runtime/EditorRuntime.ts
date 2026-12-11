@@ -16,7 +16,7 @@ import { EnergySaving } from "./EnergySaving.ts";
 import {
   HOST_PARAMS,
   type HostParams
-} from "../params/HostParams.ts";
+} from "../launch/HostParams.ts";
 import { shellWindow } from "../shell/shellWindow.ts";
 
 // CONSTANTS

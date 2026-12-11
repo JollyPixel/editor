@@ -28,12 +28,14 @@ interface PopoverControllerOptions {
   openOnHover?: { delay?: number; }; // ms, default 200
   closeOnHoverLeave?: { delay?: number; }; // ms, default 200
   claimsInput?: boolean; // default true, holds an input layer while open
-  onOpen?: () => void;
+  onOpen?: (cause: PopoverOpenCause) => void;
+  onPin?: () => void; // a trigger click pinned a hover-opened popover
   onClose?: () => void;
   onReposition?: () => void; // after each placement, scroll and resize too
   onCancel?: (event: KeyboardEvent) => void; // Escape, before closing
 }
 
+type PopoverOpenCause = "hover" | "invoke";
 type PopoverSide = "above" | "below" | "left" | "right";
 type AnchorAlign = "center" | "start" | "end";
 ```
@@ -88,6 +90,11 @@ html`<button popovertarget="options"
 - Hover does not move focus. Keyboard focus inside the popover keeps it open
   until the pointer enters the popover.
 - The first click on the trigger of a hover-opened popover pins it open
-  instead of closing it.
+  instead of closing it, then calls `onPin`.
+- `onOpen` gets `"hover"` when the hover timer opened the popover, and
+  `"invoke"` for `show()` or a native toggle. It reads the cause on
+  `beforetoggle`, so bind `onBeforeToggle`; without it the cause is always
+  `"invoke"`. A host that moves focus on open should do it only for
+  `"invoke"`, and again from `onPin`.
 - `show()`, `hide()`, native toggles and disconnection cancel pending hover
   timers.

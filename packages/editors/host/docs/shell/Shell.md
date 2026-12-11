@@ -43,6 +43,20 @@ shell's own pages:
 `DesktopFrame` type alone, for code that cannot load the DOM. A
 `DesktopFrame` lists its menu with `menu()` and runs an item with `run(id)`.
 
+## Moving between frame and window
+
+`shell.toggleWindow()` posts `jolly-toggle-window`. The shell moves a framed
+page to a window of its own, and a page in its own window back to a frame.
+The page sends it on Ctrl+Shift+O (⇧⌘O on Apple platforms) and from the
+toolbar's window button. `isWindowShortcut(event)` tells the chord apart, and
+`windowShortcutLabel()` names it for the platform, so a shell can take the
+same chord on its own page. Both take `{ apple }` to name the platform, which
+defaults to the running one.
+
+`windowToggle(inWindow)` gives the `icon` and `label` of the control that
+moves a page: Open in new window (`pop-out`) while framed, Move back to the
+studio (`pop-in`) while in its own window.
+
 ## Reveals
 
 A reveal names something the opened editor should show, such as a voxel map
@@ -71,6 +85,7 @@ Versions menu does. `shell.onView(listener, signal)` hears each `jolly-view`.
 { type: "jolly-ready" }
 { type: "jolly-open-asset", target: string, reveal?: string }
 { type: "jolly-toggle-console" }
+{ type: "jolly-toggle-window" }
 { type: "jolly-session-refused" }
 { type: "jolly-unsaved", unsaved: boolean }
 { type: "jolly-editor-state", state: EditorState }

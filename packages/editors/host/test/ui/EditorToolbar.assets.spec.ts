@@ -14,13 +14,13 @@ import {
 } from "@jolly-pixel/asset-server/client";
 import type {
   ContextMenu,
-  ContextMenuItem,
-  Select
+  ContextMenuItem
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { LaunchNavigator } from "#src/launch/LaunchNavigator.ts";
 import { EditorTargets } from "#src/session/EditorTargets.ts";
+import type { AssetSwitcher } from "#src/ui/AssetSwitcher.ts";
 import { record } from "../helpers/rooms.ts";
 import { createToolbarArchives } from "../helpers/session/archives.ts";
 import {
@@ -68,16 +68,16 @@ describe("EditorToolbar assets", () => {
     document.body.replaceChildren();
   });
 
-  test("shows the Asset select for the only asset of its kind", async() => {
+  test("offers the switcher the assets of its own kind only", async() => {
     const element = await mount(
       voxelMaps([record("forest", "voxelmap"), record("hero", "voxelmodel")]),
       null
     );
-    const assets = query<Select<string>>(element, ".asset jolly-select")!;
+    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher")!;
 
     assert.ok(!element.hasAttribute("empty"));
     assert.deepEqual(
-      assets.options.map((option) => option.value),
+      assets.choices.map((choice) => choice.id),
       ["forest"]
     );
   });
@@ -92,13 +92,13 @@ describe("EditorToolbar assets", () => {
       voxelMaps([record("forest", "voxelmap"), cave], navigator),
       null
     );
-    const assets = query<Select<string>>(element, ".asset jolly-select")!;
+    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher")!;
 
     pick(assets, "cave");
 
     assert.ok(!element.hasAttribute("empty"));
     assert.deepEqual(
-      assets.options.map((option) => option.label),
+      assets.choices.map((choice) => choice.label),
       ["forest", "maps/cave"]
     );
     assert.deepEqual(navigator.navigations, [
@@ -109,7 +109,7 @@ describe("EditorToolbar assets", () => {
     ]);
   });
 
-  test("a renamed asset is relabelled in the Asset select", async() => {
+  test("a renamed asset is relabelled in the switcher", async() => {
     const catalog = new FakeSessionCatalog([
       record("forest", "voxelmap"),
       record("cave", "voxelmap")
@@ -124,9 +124,9 @@ describe("EditorToolbar assets", () => {
     await catalog.rename("cave", "maps/grotto.voxelmap");
     await element.updateComplete;
 
-    const assets = query<Select<string>>(element, ".asset jolly-select")!;
+    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher")!;
     assert.deepEqual(
-      assets.options.map((option) => option.label),
+      assets.choices.map((choice) => choice.label),
       ["forest", "maps/grotto"]
     );
   });
@@ -141,9 +141,9 @@ describe("EditorToolbar assets", () => {
       null,
       { archives }
     );
-    const menu = query<ContextMenu>(element, "#asset-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
 
-    query(element, "#asset-actions")!.click();
+    query(element, "#more-actions")!.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "export" }
     }));
@@ -167,9 +167,9 @@ describe("EditorToolbar assets", () => {
       null,
       { archives: createToolbarArchives({ canImport: false }) }
     );
-    const menu = query<ContextMenu>(element, "#asset-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
 
-    query(element, "#asset-actions")!.click();
+    query(element, "#more-actions")!.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "delete" }
     }));
@@ -195,9 +195,9 @@ describe("EditorToolbar assets", () => {
       }),
       null
     );
-    const menu = query<ContextMenu>(element, "#asset-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
 
-    query(element, "#asset-actions")!.click();
+    query(element, "#more-actions")!.click();
 
     assert.equal(menuItem(menu, "rename").disabled, true);
     assert.equal(menuItem(menu, "delete").disabled, true);
@@ -219,9 +219,9 @@ describe("EditorToolbar assets", () => {
       null,
       { archives }
     );
-    const menu = query<ContextMenu>(element, "#asset-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
 
-    query(element, "#asset-actions")!.click();
+    query(element, "#more-actions")!.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "dependency:stone" }
     }));

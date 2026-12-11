@@ -12,7 +12,7 @@ import { FrameRate } from "@jolly-pixel/runtime";
 import {
   HOST_PARAMS,
   offlineQuery
-} from "#src/params/HostParams.ts";
+} from "#src/launch/HostParams.ts";
 
 describe("HOST_PARAMS", () => {
   test("reads every host parameter", () => {

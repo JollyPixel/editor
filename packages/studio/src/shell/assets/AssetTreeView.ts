@@ -354,7 +354,8 @@ export class AssetTreeView {
   ): void {
     switch (action) {
       case "open":
-        this.#prompts.open(asset.id);
+      case "open-window":
+        this.#prompts.open(asset.id, action === "open" ? "tab" : "window");
         break;
       case "replace":
         void this.#replace(asset);
@@ -771,7 +772,5 @@ export class AssetTreeView {
     this.#onChange();
   };
 
-  readonly #onPresenceChange = (): void => {
-    this.#present();
-  };
+  readonly #onPresenceChange = (): void => this.#present();
 }

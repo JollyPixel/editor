@@ -8,46 +8,30 @@ import {
   type TemplateResult
 } from "lit";
 import {
-  ContextMenuController,
   MenuSession,
   SubscriptionController,
-  menuPointBelow,
   readDetail,
   type ContextMenu,
+  type IconName,
   type JollyChangeDetail,
-  type JollyOption,
-  type MenuEntry,
-  type MenuItem
+  type MenuPoint
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/context-menu";
 import "@jolly-pixel/ui/elements/icon";
-import "@jolly-pixel/ui/elements/select";
-import { AssetPath } from "@jolly-pixel/asset";
-import type { AssetTag } from "@jolly-pixel/asset-server/client";
-import type { Lantern } from "@jolly-pixel/lantern";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
 import type { EditorTags } from "../session/EditorTags.ts";
-import type { EditorToolbarSources } from "../session/EditorToolbarSources.ts";
-import { AssetMenu } from "./AssetMenu.ts";
+import type { EditorToolbarSources } from "./EditorToolbarSources.ts";
+import { assetChoices } from "./assetChoices.ts";
+import { EDITOR_TOOLBAR_VIEW_STYLES } from "./toolbarViewStyles.ts";
+import { ToolbarMenu } from "./ToolbarMenu.ts";
+import { versionEntries } from "./versionEntries.ts";
+import "./AssetSwitcher.ts";
+import "./VersionBanner.ts";
+import "./VersionHistory.ts";
 import "./toolbarIcons.ts";
-
-// CONSTANTS
-const kCurrentVersion = "";
-const kWelcomeAction = "lantern:welcome";
-const kDateFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "short",
-  timeStyle: "short"
-});
-
-interface AssetGroup {
-  options: JollyOption<string>[];
-  current: string;
-  menu: AssetMenu;
-}
 
 interface ChangeSource {
   on(
@@ -60,227 +44,228 @@ interface ChangeSource {
   ): void;
 }
 
+interface StatusChip {
+  readonly kind: "view-only" | "offline";
+  readonly icon: IconName;
+  readonly label: string;
+  readonly title: string;
+}
+
+// CONSTANTS
+const kMenuPoint: MenuPoint = Object.freeze({
+  x: 0,
+  y: 0
+});
+const kViewOnlyChip: StatusChip = Object.freeze({
+  kind: "view-only",
+  icon: "view-only",
+  label: "View only",
+  title: "Your role can only view this asset"
+});
+const kReconnectingChip: StatusChip = Object.freeze({
+  kind: "offline",
+  icon: "offline",
+  label: "Offline",
+  title: "Reconnecting to the server"
+});
+const kUnsavedOfflineChip: StatusChip = Object.freeze({
+  ...kReconnectingChip,
+  title: "Your changes are kept in this browser and sent once the server is back"
+});
+
 export class EditorToolbar extends LitElement {
   static override properties: PropertyDeclarations = {
     busy: { state: true },
     error: { state: true }
   };
 
-  static override styles = css`
-    :host {
-      display: block;
-      position: relative;
-      z-index: 1;
-      flex: 0 0 auto;
-      min-width: 0;
-      background: var(--jolly-surface, #20242b);
-      box-shadow: var(
-        --jolly-editor-toolbar-shadow,
-        0 1px 2px -1px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 25%))
-      );
-      color: var(--jolly-text, #e6e8eb);
-      font-family: var(--jolly-font-family, ui-monospace, monospace);
-      font-size: var(--jolly-font-size, 11px);
-      container-type: inline-size;
-    }
+  static override styles = [
+    EDITOR_TOOLBAR_VIEW_STYLES,
+    css`
+      :host {
+        display: block;
+        position: relative;
+        z-index: 1;
+        flex: 0 0 auto;
+        min-width: 0;
+        background: var(--jolly-surface, #20242b);
+        box-shadow: var(
+          --jolly-editor-toolbar-shadow,
+          0 1px 2px -1px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 25%))
+        );
+        color: var(--jolly-text, #e6e8eb);
+        font-family: var(--jolly-font-family, ui-monospace, monospace);
+        font-size: var(--jolly-font-size, 11px);
+        container-type: inline-size;
+      }
 
-    :host([empty]) {
-      display: none;
-    }
+      :host([empty]) {
+        display: none;
+      }
 
-    .bar {
-      display: flex;
-      box-sizing: border-box;
-      align-items: center;
-      gap: var(--jolly-space-3, 12px);
-      min-height: calc(
-        var(--jolly-row-height, 20px) + (2 * var(--jolly-space-1, 4px))
-      );
-      padding: 0 var(--jolly-space-2, 8px) 0 0;
-      overflow: clip;
+      :host([viewing]) {
+        background: color-mix(
+          in oklab,
+          var(--jolly-warning, #e0a43a) 14%,
+          var(--jolly-surface, #20242b)
+        );
+        box-shadow: inset 0 -1px 0 color-mix(
+          in oklab,
+          var(--jolly-warning, #e0a43a) 55%,
+          transparent
+        );
+      }
 
-      --jolly-field-inset-start: 0px;
-    }
-
-    .bar:has(> .group:last-child) {
-      padding-inline-end: 0;
-    }
-
-    .group {
-      display: flex;
-      align-items: center;
-      gap: var(--jolly-space-1, 4px);
-    }
-
-    .asset {
-      flex: 1 1 0;
-      max-width: 260px;
-    }
-
-    .version {
-      flex: 3 1 0;
-    }
-
-    .group > jolly-select {
-      flex: 1 1 0;
-      width: 0;
-      min-width: 100px;
-    }
-
-    .version > jolly-select {
-      min-width: 160px;
-    }
-
-    .caption {
-      flex: none;
-      color: var(--jolly-text-muted, #9aa1ab);
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .save-version {
-      flex: none;
-    }
-
-    #save-version-compact {
-      display: none;
-    }
-
-    .group > jolly-button[icon-only] {
-      --jolly-icon-button-size: var(--jolly-row-height, 20px);
-
-      flex: none;
-    }
-
-    .read-only {
-      --jolly-icon-size: 12px;
-
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: var(--jolly-space-1, 4px);
-      margin-inline-end: var(--jolly-space-2, 8px);
-      color: var(--jolly-warning, #e0a43a);
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .status {
-      display: flex;
-      flex: none;
-      gap: inherit;
-      margin-inline-start: auto;
-    }
-
-    .view-only,
-    .offline {
-      --jolly-icon-size: 12px;
-
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: var(--jolly-space-1, 4px);
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .view-only {
-      color: var(--jolly-text-muted, #9aa3b2);
-    }
-
-    .offline {
-      color: var(--jolly-warning, #e0a43a);
-    }
-
-    .tours {
-      --jolly-icon-button-size: var(--jolly-row-height, 20px);
-
-      flex: none;
-    }
-
-    .error {
-      overflow: hidden;
-      min-width: 0;
-      color: var(--jolly-danger, #e5484d);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    @container (width < 560px) {
       .bar {
-        gap: var(--jolly-space-2, 8px);
-        padding-inline-end: var(--jolly-space-1, 4px);
+        --jolly-editor-toolbar-control-height: calc(
+          var(--jolly-row-height, 20px) +
+          var(--jolly-space-1, 4px) -
+          var(--jolly-edge-top, var(--jolly-space-1, 4px))
+        );
+
+        display: flex;
+        box-sizing: border-box;
+        align-items: center;
+        gap: var(--jolly-space-1, 4px);
+        min-height: calc(
+          var(--jolly-row-height, 20px) + (2 * var(--jolly-space-1, 4px))
+        );
+        padding:
+          var(--jolly-edge-top, var(--jolly-space-1, 4px))
+          var(--jolly-edge-end, var(--jolly-space-1, 4px))
+          var(--jolly-space-1, 4px)
+          var(--jolly-edge-start, var(--jolly-space-1, 4px));
+        overflow: clip;
       }
 
-      .caption,
-      #save-version {
+      jolly-editor-asset-switcher {
+        flex: 0 1 auto;
+        max-width: 320px;
+      }
+
+      .bar > .separator {
+        margin-inline: 0;
+      }
+
+      .view {
+        --jolly-control-height: var(--jolly-editor-toolbar-control-height);
+        --jolly-icon-button-size: var(--jolly-editor-toolbar-control-height);
+
+        display: flex;
+        flex: 0 1 auto;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .view[hidden] {
         display: none;
       }
 
-      #save-version-compact {
+      ::slotted([slot="view"]) {
+        min-width: 0;
+      }
+
+      .fill {
+        display: flex;
+        flex: 1 1 0;
+        justify-content: flex-end;
+        min-width: 0;
+      }
+
+      .error {
+        overflow: hidden;
+        min-width: 0;
+        color: var(--jolly-danger, #e5484d);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .chip {
+        --jolly-icon-size: 12px;
+
         display: inline-flex;
+        box-sizing: border-box;
+        flex: none;
+        align-items: center;
+        gap: var(--jolly-space-1, 4px);
+        height: var(--jolly-editor-toolbar-control-height);
+        padding: 0 var(--jolly-space-2, 8px);
+        border-radius: 999px;
+        font-weight: 600;
+        white-space: nowrap;
       }
 
-      .group > jolly-select,
-      .version > jolly-select {
-        min-width: 64px;
-      }
-    }
-
-    @container (width < 360px) {
-      .read-only {
-        gap: 0;
-        margin-inline-end: 0;
+      .view-only {
+        background: var(--jolly-control-bg, #2a313d);
+        color: var(--jolly-text-muted, #9aa3b0);
       }
 
-      .read-only .label,
-      .view-only .label,
-      .offline .label {
-        display: none;
+      .offline {
+        background: color-mix(
+          in oklab,
+          var(--jolly-warning, #e0a43a) 18%,
+          transparent
+        );
+        color: var(--jolly-warning, #e0a43a);
       }
 
-      .group > jolly-select,
-      .version > jolly-select {
-        min-width: 48px;
+      #more-actions {
+        --jolly-control-height: var(--jolly-editor-toolbar-control-height);
+        --jolly-icon-button-size: var(--jolly-editor-toolbar-control-height);
+
+        flex: none;
       }
-    }
-  `;
+
+      @container (width < 360px) {
+        .chip .label {
+          display: none;
+        }
+
+        .chip {
+          padding: 0 var(--jolly-space-1, 4px);
+        }
+      }
+    `
+  ];
 
   declare protected busy: boolean;
   declare protected error: string | null;
 
-  #assets: AssetGroup | null = null;
-  #assetsStale = true;
-  #tours: Lantern | null = null;
-  #toursMenu = new ContextMenuController(
-    () => this.renderRoot.querySelector<ContextMenu>("#tours-menu")!,
-    () => MenuSession.EMPTY
-  );
-  #assetMenu = new ContextMenuController(
-    () => this.renderRoot.querySelector<ContextMenu>("#asset-menu")!,
-    () => MenuSession.EMPTY
-  );
-  #offline: ConnectionStatus | null = null;
-  #viewOnly = false;
+  readonly #contextMenu = this.#createContextMenu();
+  #menu: ToolbarMenu | null = null;
+  #menuSession = MenuSession.EMPTY;
+  #chips: StatusChip[] = [];
+  #hasView = false;
 
   #sources = new SubscriptionController<EditorToolbarSources | null>(
     this,
     (sources) => {
-      this.#assetsStale = true;
-      void sources?.tags?.load().catch((error: unknown) => {
+      if (sources === null) {
+        return [];
+      }
+
+      void sources.tags?.load().catch((error: unknown) => {
         this.error = errorMessage(error);
       });
 
-      return [
-        ...this.#repaintOn(sources?.targets ?? null, () => {
-          this.#assetsStale = true;
-        }),
-        ...this.#repaintOn(sources?.tags ?? null),
-        ...this.#repaintOn(sources?.connectionStatus ?? null),
-        ...this.#repaintOn(sources?.access ?? null),
-        ...this.#repaintOn(sources?.lantern ?? null)
+      const repaint = (): void => {
+        this.requestUpdate();
+      };
+      const changing: (ChangeSource | null)[] = [
+        sources.targets,
+        sources.tags,
+        sources.connectionStatus,
+        sources.access,
+        sources.lantern
       ];
+
+      return changing
+        .filter((source) => source !== null)
+        .map((source) => {
+          source.on("change", repaint);
+
+          return () => source.off("change", repaint);
+        });
     }
   );
 
@@ -297,254 +282,157 @@ export class EditorToolbar extends LitElement {
   set sources(
     sources: EditorToolbarSources | null
   ) {
-    this.#assetsStale = true;
     this.#sources.attach(sources);
   }
 
   protected override willUpdate(): void {
-    const {
-      tags = null,
-      connectionStatus = null,
-      access = null,
-      lantern = null
-    } = this.sources ?? {};
-    this.#viewOnly = access?.viewOnly ?? false;
-    if (this.#assetsStale) {
-      this.#assetsStale = false;
-      this.#assets = this.sources === null ? null : assetGroup(this.sources);
-    }
-    this.#tours = lantern !== null && lantern.size > 0 ? lantern : null;
-    this.#offline = connectionStatus?.online === false ?
-      connectionStatus :
-      null;
+    const sources = this.sources;
+    this.#menu = sources === null ? null : ToolbarMenu.from(sources);
+    this.#chips = statusChips(sources);
+    this.#hasView = [...this.children].some((child) => child.slot === "view");
+    this.toggleAttribute("viewing", (sources?.tags?.viewing ?? null) !== null);
     this.toggleAttribute(
       "empty",
-      this.#assets === null &&
-      tags === null &&
-      this.#tours === null &&
-      !this.#viewOnly &&
-      this.#offline === null
+      !this.#hasLead() &&
+      !this.#hasView &&
+      this.#chips.length === 0 &&
+      this.#menu === null
     );
   }
 
   override render(): TemplateResult {
-    const { tags = null } = this.sources ?? {};
-
     return html`
       <div class="bar">
-        ${this.#tours === null ? nothing : this.#renderTours(this.#tours)}
-        ${this.#assets === null ? nothing : this.#renderTargets(this.#assets)}
-        ${tags === null ? nothing : this.#renderVersions(tags)}
-        ${this.#renderStatus()}
-        ${this.error === null ?
+        ${this.#renderLead()}
+        ${this.#hasLead() && this.#hasView ?
+          html`<span class="separator" role="separator" aria-orientation="vertical"></span>` :
+          nothing}
+        <span class="view" ?hidden=${!this.#hasView}><slot
+          name="view"
+          @slotchange=${this.#onViewChange}
+        ></slot></span>
+        <span class="fill">${this.error === null ?
           nothing :
-          html`<span class="error" role="alert" title=${this.error}>${this.error}</span>`}
+          html`<span class="error" role="alert" title=${this.error}>${this.error}</span>`}</span>
+        ${this.#chips.map(renderChip)}
+        ${this.#menu === null ? nothing : this.#renderMenu()}
       </div>
     `;
   }
 
-  #renderTours(
-    lantern: Lantern
-  ): TemplateResult {
-    return html`
-      <jolly-button
-        id="tours"
-        class="tours"
-        data-tour="tours"
-        icon="help"
-        icon-only
-        label="Tours"
-        title="Tours"
-        @click=${(event: MouseEvent) => this.#onTours(lantern, event)}
-      ></jolly-button>
-      <jolly-context-menu
-        id="tours-menu"
-        label="Tours"
-        @jolly-context-action=${this.#toursMenu.onContextAction}
-      ></jolly-context-menu>
-    `;
+  #hasLead(): boolean {
+    const { targets = null, tags = null } = this.sources ?? {};
+
+    return targets !== null || tags !== null;
   }
 
-  #onTours(
-    lantern: Lantern,
-    event: MouseEvent
-  ): void {
-    const tours = [...lantern];
-    if (tours.length === 1 && lantern.greeting === null) {
-      lantern.start(tours[0]);
-
-      return;
+  #renderLead(): TemplateResult | typeof nothing {
+    const { targets = null, tags = null } = this.sources ?? {};
+    const viewing = tags?.viewing ?? null;
+    if (tags !== null && viewing !== null) {
+      return this.#renderBanner(tags, viewing);
     }
 
-    const items = tours.map((tour): MenuEntry<string> => {
-      const item: MenuItem<string> = {
-        id: tour.id,
-        label: tour.title
-      };
-
-      return lantern.seen.has(tour) ? { ...item, icon: "check" } : item;
-    });
-    if (lantern.greeting !== null) {
-      items.unshift({
-        id: kWelcomeAction,
-        label: "Welcome…"
-      }, "separator");
-    }
-    this.#toursMenu.open(
-      MenuSession.from(items, (id) => {
-        if (id === kWelcomeAction) {
-          void lantern.showWelcome();
-        }
-        else {
-          lantern.start(lantern.tour(id));
-        }
-      }),
-      menuPointBelow(event)
-    );
-  }
-
-  #renderTargets(
-    assets: AssetGroup
-  ): TemplateResult {
     return html`
-      <div class="group asset">
-        <span class="caption" id="asset-caption">Asset</span>
-        <jolly-select
-          aria-labelledby="asset-caption"
-          .options=${assets.options}
-          .value=${assets.current}
+      ${targets === null ? nothing : html`
+        <jolly-editor-asset-switcher
+          .choices=${assetChoices(targets)}
+          .current=${targets.current}
           ?disabled=${this.busy}
           @jolly-change=${this.#onTargetChange}
-        ></jolly-select>
-        <jolly-button
-          id="asset-actions"
-          icon="asset-actions"
-          icon-only
-          label="Asset actions"
-          title="Asset actions"
-          ?disabled=${this.busy}
-          @click=${(event: MouseEvent) => this.#onAssetActions(assets.menu, event)}
-        ></jolly-button>
-        <jolly-context-menu
-          id="asset-menu"
-          label="Asset actions"
-          @jolly-context-action=${this.#assetMenu.onContextAction}
-        ></jolly-context-menu>
-      </div>
-    `;
-  }
-
-  #renderVersions(
-    tags: EditorTags
-  ): TemplateResult {
-    const { viewing } = tags;
-
-    return html`
-      <div class="group version">
-        <span class="caption" id="version-caption">Version</span>
-        <jolly-select
-          aria-labelledby="version-caption"
-          .options=${versionOptions(tags)}
-          .value=${viewing ?? kCurrentVersion}
+        ></jolly-editor-asset-switcher>
+      `}
+      ${tags === null ? nothing : html`
+        <jolly-editor-version-history
+          .entries=${versionEntries(tags)}
+          .viewing=${tags.viewing}
+          ?can-save=${tags.canTag}
           ?disabled=${this.busy}
           @jolly-change=${this.#onVersionChange}
-        ></jolly-select>
-        ${viewing === null ?
-          html`
-            <jolly-button
-              id="save-version"
-              class="save-version"
-              icon="version-save"
-              variant="accent"
-              ?disabled=${this.busy || !tags.canTag}
-              @click=${this.#onCreate}
-            >Save version</jolly-button>
-            <jolly-button
-              id="save-version-compact"
-              class="save-version"
-              icon="version-save"
-              icon-only
-              variant="accent"
-              label="Save version"
-              title="Save version"
-              ?disabled=${this.busy || !tags.canTag}
-              @click=${this.#onCreate}
-            ></jolly-button>
-          ` :
-          html`
-            <span
-              class="read-only"
-              title="A saved version cannot be edited"
-            ><jolly-icon name="lock"></jolly-icon><span class="label">Read-only</span></span>
-            <jolly-button
-              id="restore-version"
-              icon="revert"
-              icon-only
-              variant="accent"
-              label="Restore this version"
-              title="Restore this version"
-              ?disabled=${this.busy || !tags.canRestore}
-              @click=${() => void this.#run(() => this.#restore(tags, viewing))}
-            ></jolly-button>
-            <jolly-button
-              id="delete-version"
-              icon="version-delete"
-              icon-only
-              variant="danger"
-              label="Delete this version"
-              title="Delete this version"
-              ?disabled=${this.busy || !tags.canUntag}
-              @click=${() => void this.#run(() => tags.delete(viewing))}
-            ></jolly-button>
-          `}
-      </div>
+          @jolly-save=${() => void this.#run(() => tags.create())}
+        ></jolly-editor-version-history>
+      `}
     `;
   }
 
-  #renderStatus(): TemplateResult | typeof nothing {
-    if (!this.#viewOnly && this.#offline === null) {
-      return nothing;
-    }
-
-    return html`
-      <span class="status">
-        ${this.#viewOnly ? this.#renderViewOnly() : nothing}
-        ${this.#offline === null ? nothing : this.#renderOffline(this.#offline)}
-      </span>
-    `;
-  }
-
-  #renderViewOnly(): TemplateResult {
-    return html`
-      <span
-        class="view-only"
-        role="status"
-        title="Your role can only view this asset"
-      ><jolly-icon name="view-only"></jolly-icon><span class="label">View only</span></span>
-    `;
-  }
-
-  #renderOffline(
-    connection: ConnectionStatus
+  #renderBanner(
+    tags: EditorTags,
+    viewing: string
   ): TemplateResult {
-    const title = connection.unsaved ?
-      "Your changes are kept in this browser and sent once the server is back" :
-      "Reconnecting to the server";
+    const entry = versionEntries(tags).find((candidate) => candidate.name === viewing);
 
     return html`
-      <span
-        class="offline"
-        role="status"
-        title=${title}
-      ><jolly-icon name="offline"></jolly-icon><span class="label">Offline</span></span>
+      <jolly-editor-version-banner
+        .label=${entry?.label ?? viewing}
+        .detail=${entry?.detail ?? ""}
+        ?can-restore=${tags.canRestore}
+        ?can-delete=${tags.canUntag}
+        ?disabled=${this.busy}
+        @jolly-change=${this.#onVersionChange}
+        @jolly-restore=${() => void this.#run(() => this.#restore(tags, viewing))}
+        @jolly-delete=${() => void this.#run(() => tags.delete(viewing))}
+      ></jolly-editor-version-banner>
     `;
   }
 
-  readonly #onCreate = (): void => {
-    const tags = this.sources?.tags;
-    if (tags) {
-      void this.#run(() => tags.create());
+  #renderMenu(): TemplateResult {
+    return html`
+      <jolly-button
+        id="more-actions"
+        data-tour="tours"
+        icon="more"
+        icon-only
+        label="More actions"
+        title="More actions"
+        aria-haspopup="menu"
+        ?disabled=${this.busy}
+        @click=${this.#onMenuClick}
+        @pointerenter=${this.#onMenuEnter}
+        @pointerleave=${this.#contextMenu.onTriggerPointerLeave}
+      ></jolly-button>
+      ${this.#contextMenu}
+    `;
+  }
+
+  #createContextMenu(): ContextMenu {
+    const menu = document.createElement("jolly-context-menu");
+    menu.id = "toolbar-menu";
+    menu.label = "More actions";
+    menu.align = "end";
+    menu.hover = true;
+    menu.addEventListener("jolly-context-action", (event) => {
+      void this.#menuSession.run(event.detail.id, kMenuPoint);
+    });
+
+    return menu;
+  }
+
+  #refillMenu(): void {
+    const menu = this.#menu;
+    this.#menuSession = menu === null ?
+      MenuSession.EMPTY :
+      MenuSession.from(menu.entries, (action) => this.#run(() => menu.run(action)));
+    this.#contextMenu.items = this.#menuSession.items;
+  }
+
+  readonly #onMenuClick = (
+    event: MouseEvent
+  ): void => {
+    this.#refillMenu();
+    this.#contextMenu.onTriggerClick(event);
+  };
+
+  readonly #onMenuEnter = (
+    event: PointerEvent
+  ): void => {
+    if (!this.#contextMenu.open) {
+      this.#refillMenu();
     }
+    this.#contextMenu.onTriggerPointerEnter(event);
+  };
+
+  readonly #onViewChange = (): void => {
+    this.requestUpdate();
   };
 
   readonly #onTargetChange = (
@@ -557,25 +445,13 @@ export class EditorToolbar extends LitElement {
     }
   };
 
-  #onAssetActions(
-    menu: AssetMenu,
-    event: MouseEvent
-  ): void {
-    this.#assetMenu.open(
-      MenuSession.from(menu.entries, (action) => this.#run(() => menu.run(action))),
-      menuPointBelow(event)
-    );
-  }
-
   readonly #onVersionChange = (
     event: Event
   ): void => {
-    const detail = readDetail<JollyChangeDetail<string>>(event);
+    const detail = readDetail<JollyChangeDetail<string | null>>(event);
     const tags = this.sources?.tags;
     if (detail !== null && tags) {
-      void this.#run(() => tags.view(
-        detail.value === kCurrentVersion ? null : detail.value
-      ));
+      void this.#run(() => tags.view(detail.value));
     }
   };
 
@@ -607,80 +483,34 @@ export class EditorToolbar extends LitElement {
       this.busy = false;
     }
   }
-
-  #repaintOn(
-    source: ChangeSource | null,
-    beforeRepaint?: () => void
-  ): Iterable<() => void> {
-    if (source === null) {
-      return [];
-    }
-
-    const repaint = (): void => {
-      beforeRepaint?.();
-      this.requestUpdate();
-    };
-    source.on("change", repaint);
-
-    return [
-      () => source.off("change", repaint)
-    ];
-  }
 }
 
-function assetGroup(
-  sources: EditorToolbarSources
-): AssetGroup | null {
-  const { targets, archives } = sources;
-  if (targets === null) {
-    return null;
+function statusChips(
+  sources: EditorToolbarSources | null
+): StatusChip[] {
+  const chips: StatusChip[] = [];
+  if (sources?.access?.viewOnly) {
+    chips.push(kViewOnlyChip);
   }
 
-  const options = Array.from(targets, (record) => {
-    return {
-      value: record.id,
-      label: new AssetPath(record.path).withoutExtension().toString()
-    };
-  });
+  const connection = sources?.connectionStatus ?? null;
+  if (connection !== null && !connection.online) {
+    chips.push(connection.unsaved ? kUnsavedOfflineChip : kReconnectingChip);
+  }
 
-  return {
-    options,
-    current: targets.current,
-    menu: new AssetMenu(targets, archives)
-  };
+  return chips;
 }
 
-function versionOptions(
-  tags: EditorTags
-): JollyOption<string>[] {
-  const options: JollyOption<string>[] = [
-    {
-      value: kCurrentVersion,
-      label: "Current version"
-    }
-  ];
-  for (const tag of tags) {
-    options.push({
-      value: tag.name,
-      label: [tag.name, formatCreatedAt(tag), tag.message]
-        .filter(Boolean)
-        .join(" · ")
-    });
-  }
-  for (const tag of tags.restorePoints()) {
-    options.push({
-      value: tag.name,
-      label: `Before restore · ${formatCreatedAt(tag)}`
-    });
-  }
-
-  return options;
-}
-
-function formatCreatedAt(
-  tag: AssetTag
-): string {
-  return kDateFormat.format(new Date(tag.createdAt));
+function renderChip(
+  chip: StatusChip
+): TemplateResult {
+  return html`
+    <span
+      class="chip ${chip.kind}"
+      role="status"
+      title=${chip.title}
+    ><jolly-icon name=${chip.icon}></jolly-icon><span class="label">${chip.label}</span></span>
+  `;
 }
 
 customElements.define("jolly-editor-toolbar", EditorToolbar);

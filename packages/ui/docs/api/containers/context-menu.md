@@ -51,6 +51,8 @@ interface ContextMenuItem {
   swatch?: ContextMenuSwatch; // drawn instead of the icon
   disabled?: boolean;
   intent?: "danger"; // drawn in the danger colour
+  shortcut?: string; // a key chord drawn muted after the label
+  checked?: boolean; // unset: not a checkbox
   items?: readonly ContextMenuEntry[]; // a submenu
 }
 
@@ -60,8 +62,12 @@ interface ContextMenuSwatch {
 }
 ```
 
-When one item has an icon or a swatch, every item keeps an icon column. A
-swatch shows a colour choice, such as a material or a palette entry.
+When one item has an icon, a swatch or `checked`, every item keeps an icon
+column. A swatch shows a colour choice, such as a material or a palette entry.
+
+An item with `checked` is a checkbox (`menuitemcheckbox`): a check mark takes
+its icon column while it is `true`. Choosing it emits the action like any
+item and does not flip `checked`; set the new value in the next `items`.
 
 `align` lines the menu up with the start, centre or end of its point or
 trigger, as in [`anchoredPosition`](../geometry.md#anchoredposition).
@@ -107,7 +113,7 @@ Closes the menu.
 ```ts
 html`<button
   aria-haspopup="menu"
-  @click=${(event) => menu.openBelow(event.currentTarget)}
+  @click=${menu.onTriggerClick}
   @pointerenter=${menu.onTriggerPointerEnter}
   @pointerleave=${menu.onTriggerPointerLeave}
 >Options</button>
@@ -117,8 +123,11 @@ html`<button
 - With `hover` set, resting on the trigger opens the menu below it, and
   leaving both the trigger and the menu closes it. Both delays follow
   [`PopoverController`](../interaction/popover-controller.md#hover).
-- `onTriggerPointerEnter` and `onTriggerPointerLeave` are bound handlers for
-  the trigger. They do nothing while `hover` is off.
+- `onTriggerClick`, `onTriggerPointerEnter` and `onTriggerPointerLeave` are
+  bound handlers for the trigger. `onTriggerClick` calls `openBelow` with the
+  trigger. The pointer handlers do nothing while `hover` is off.
+- A trigger with `disabled`, as an attribute or a native state, opens
+  nothing.
 - A hover-opened menu does not take focus. A click on the trigger pins it open
   and focuses the first enabled item.
 

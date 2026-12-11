@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { EditorState } from "@jolly-pixel/editor.host";
+import {
+  windowToggle,
+  type EditorState
+} from "@jolly-pixel/editor.host";
 import "@jolly-pixel/ui/elements/tab";
 import type {
   IconName,
@@ -7,7 +10,10 @@ import type {
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import type { EditorFrames } from "./EditorFrames.ts";
+import type {
+  EditorFrames,
+  ScreenPoint
+} from "./EditorFrames.ts";
 
 // CONSTANTS
 export const DEFAULT_TAB_CAP = 4;
@@ -20,6 +26,14 @@ const kTabStatus: Record<EditorState, TabStatus> = {
   ready: "idle",
   failed: "failed"
 };
+
+export type WindowMove =
+  | "moved"
+  | "returned"
+  | "focused"
+  | "unsaved"
+  | "blocked"
+  | "missing";
 
 export interface EditorTabTitle {
   label: string;
@@ -183,6 +197,10 @@ export class EditorTabs {
     return this.#open.size;
   }
 
+  get docked(): number {
+    return this.#dockedEntries().length;
+  }
+
   get unsaved(): boolean {
     return [...this.#open.values(), ...this.#pages.values()].some(
       (entry) => entry.item.modified
@@ -191,6 +209,10 @@ export class EditorTabs {
 
   ids(): string[] {
     return this.list().map((tab) => tab.id);
+  }
+
+  windowIds(): string[] {
+    return this.ids().filter((id) => this.#frames.inWindow(id));
   }
 
   untilIdle(): Promise<void> {
@@ -234,8 +256,8 @@ export class EditorTabs {
   ): Promise<boolean> {
     const { focus = true } = options;
 
-    while (!this.#open.has(tab.id) && this.#open.size >= this.cap) {
-      const [victim] = this.#open.values();
+    while (!this.#open.has(tab.id) && this.docked >= this.cap) {
+      const [victim] = this.#dockedEntries();
       if (
         victim === undefined ||
         !(await this.#confirmEvict(victim.tab, victim.item.modified))
@@ -245,17 +267,7 @@ export class EditorTabs {
       this.close(victim.tab.id);
     }
     if (!this.#open.has(tab.id)) {
-      const item = this.#createItem(tab.id, {
-        label: tab.label,
-        tooltip: tab.tooltip ?? "",
-        icon: tab.icon ?? "",
-        closable: true
-      });
-      this.#strip.append(item);
-      this.#open.set(tab.id, {
-        tab,
-        item
-      });
+      this.#attach(this.#entry(tab));
     }
     if (focus) {
       return this.focus(tab.id);
@@ -331,24 +343,23 @@ export class EditorTabs {
     return true;
   }
 
-  moveToWindow(
-    id: string
-  ): boolean {
-    const entry = this.#open.get(id);
-    const moved = entry !== undefined &&
-      !entry.item.modified &&
-      this.#frames.moveToWindow(entry.tab, () => this.#reframe(entry));
-    if (moved) {
-      this.markState(id, "booting");
-    }
-
-    return moved;
+  openInWindow(
+    tab: EditorTab,
+    at: ScreenPoint | null = null
+  ): WindowMove {
+    return this.#moveToWindow(this.#open.get(tab.id) ?? this.#entry(tab), at);
   }
 
-  isUnsaved(
+  toggleWindow(
     id: string
-  ): boolean {
-    return this.#open.get(id)?.item.modified ?? false;
+  ): WindowMove {
+    if (this.moveBack(id)) {
+      return "returned";
+    }
+
+    const entry = this.#open.get(id);
+
+    return entry === undefined ? "missing" : this.#moveToWindow(entry, null);
   }
 
   moveBack(
@@ -510,17 +521,85 @@ export class EditorTabs {
     }
   }
 
+  #entry(
+    tab: EditorTab
+  ): OpenTab {
+    const item = this.#createItem(tab.id, {
+      label: tab.label,
+      tooltip: tab.tooltip ?? "",
+      icon: tab.icon ?? "",
+      closable: true
+    });
+    item.detachable = true;
+    this.#decorate(item, false);
+
+    return {
+      tab,
+      item
+    };
+  }
+
+  #attach(
+    entry: OpenTab
+  ): void {
+    this.#strip.append(entry.item);
+    this.#open.set(entry.tab.id, entry);
+  }
+
+  #dockedEntries(): OpenTab[] {
+    return [...this.#open.values()].filter(
+      (entry) => !this.#frames.inWindow(entry.tab.id)
+    );
+  }
+
+  #moveToWindow(
+    entry: OpenTab,
+    at: ScreenPoint | null
+  ): WindowMove {
+    const { id } = entry.tab;
+    if (this.#frames.focusWindow(id)) {
+      return "focused";
+    }
+    if (entry.item.modified) {
+      return "unsaved";
+    }
+    if (!this.#frames.moveToWindow(entry.tab, () => this.#reframe(entry), at)) {
+      return "blocked";
+    }
+
+    if (!this.#open.has(id)) {
+      this.#attach(entry);
+    }
+    this.#setStatus(entry, kTabStatus.booting);
+    this.#decorate(entry.item, true);
+    this.#onChange?.();
+
+    return "moved";
+  }
+
+  #decorate(
+    item: TabItem,
+    inWindow: boolean
+  ): void {
+    const { icon, label } = windowToggle(inWindow);
+    item.action = icon;
+    item.actionLabel = label;
+    item.detached = inWindow;
+  }
+
   #reframe(
     entry: OpenTab
   ): void {
     const { id } = entry.tab;
     this.markUnsaved(id, false);
+    this.#decorate(entry.item, false);
     if (this.#active === id) {
       this.#show(id);
     }
     else {
       this.#setStatus(entry, "idle");
     }
+    this.#onChange?.();
   }
 
   async #closeAsked(

@@ -22,7 +22,7 @@ export function sceneTool(
   tool: string
 ): Locator {
   return page.locator(
-    `#scene-viewport jolly-tool-button[data-tool="${tool}"]`
+    `.viewport-column [data-tool="${tool}"]`
   );
 }
 

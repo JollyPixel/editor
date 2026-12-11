@@ -282,12 +282,12 @@ test.describe("Tree", () => {
     await tree.evaluate((element) => {
       element.addEventListener("jolly-activate", (event) => {
         if (event instanceof CustomEvent) {
-          element.setAttribute("data-activated", event.detail.id);
+          element.setAttribute("data-activated", `${event.detail.id}:${event.detail.shiftKey}`);
         }
       }, { once: true });
     });
-    await camera.press("Enter");
-    await expect(tree).toHaveAttribute("data-activated", "camera");
+    await camera.press("Shift+Enter");
+    await expect(tree).toHaveAttribute("data-activated", "camera:true");
 
     await scene.click();
     await scene.press("ArrowLeft");

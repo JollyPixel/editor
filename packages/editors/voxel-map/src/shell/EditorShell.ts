@@ -15,6 +15,7 @@ import type { EditorState } from "../state/index.ts";
 import type { VoxelMapEditing } from "../editing/VoxelMapEditing.ts";
 import { EditorPanels } from "./EditorPanels.ts";
 import "./toolbar/EditToolbar.ts";
+import "./toolbar/ViewBar.ts";
 import "./paneIcons.ts";
 
 export interface EditorShellOptions {
@@ -26,6 +27,7 @@ export interface EditorShellOptions {
 export class EditorShell {
   #panels: EditorPanels | null;
   #toolbar: HTMLElementTagNameMap["voxel-edit-toolbar"] | null;
+  #viewBar: HTMLElementTagNameMap["voxel-view-bar"] | null;
   #presenceStack: PresenceStack | null;
   #disposables: Array<() => void> = [];
 
@@ -50,6 +52,7 @@ export class EditorShell {
     }
 
     this.#toolbar = document.querySelector("voxel-edit-toolbar");
+    this.#viewBar = document.querySelector("voxel-view-bar");
     this.#presenceStack = document.querySelector("jolly-presence-stack");
 
     const panels = EditorPanels.mount(document);
@@ -80,6 +83,7 @@ export class EditorShell {
     if (this.#toolbar !== null) {
       this.#toolbar.editing = editing;
     }
+    this.#viewBar?.attach(editing);
   }
 
   dispose(): void {

@@ -37,6 +37,9 @@ type ButtonType = "button" | "submit";
 - Setting `pressed` makes the button a toggle: it sets `aria-pressed`, and
   the icon fades while `pressed` is `false`. A click does not flip it; set it
   from the `click` handler.
+- While `pressed` is `true`, the fill reads `--jolly-button-pressed-bg`, and
+  `--jolly-button-pressed-bg-hover` under the pointer. Both default to the
+  usual fills; set them on the button to make a pressed toggle stand out.
 
 ```ts
 html`<jolly-button

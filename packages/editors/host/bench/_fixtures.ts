@@ -34,7 +34,7 @@ import "../test/setup.ts";
 import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
 import type { AssetDocumentKind } from "#src/lease/AssetLease.ts";
 import type { AssetRecords } from "#src/lease/AssetLeases.ts";
-import type { EditorToolbarArchives } from "#src/session/EditorToolbarSources.ts";
+import type { EditorToolbarArchives } from "#src/ui/EditorToolbarSources.ts";
 import { SessionConnection } from "#src/session/SessionConnection.ts";
 
 // CONSTANTS

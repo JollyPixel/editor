@@ -228,7 +228,7 @@ new Scenario<ScenePage, SceneExpectation>({
       title: "pick the crate in the viewport and slide it along X on the grid",
       play: async(scene) => {
         await scene.tool("snap").click();
-        await expect(scene.tool("snap")).toHaveAttribute("active");
+        await expect(scene.tool("snap").getByRole("button")).toHaveAttribute("aria-pressed", "true");
         await scene.row("Main Camera").click();
         await scene.pick("Crate", kCrateFace);
         await expect(scene.row("Crate")).toHaveAttribute("aria-selected", "true");

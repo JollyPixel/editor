@@ -251,8 +251,7 @@ export class ScenePage {
   async renameScene(
     name: string
   ): Promise<void> {
-    await this.toolbar.root.getByRole("button", { name: "Asset actions" }).click();
-    await this.page.getByRole("menuitem", { name: "Rename…" }).click();
+    await this.toolbar.runAction("Rename…");
     const rename = dialog(this.page, "Rename asset");
     await textField(rename, "Name").fill(name);
     await rename.getByRole("button", { name: "Rename" }).click();

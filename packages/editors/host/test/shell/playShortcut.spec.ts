@@ -3,11 +3,11 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { playShortcut } from "#src/shell/playShortcut.ts";
 import {
-  playShortcut,
+  parseFrameMessage,
   type PlayScope
-} from "#src/shell/playShortcut.ts";
-import { parseFrameMessage } from "#src/shell/protocol.ts";
+} from "#src/shell/protocol.ts";
 import { shellChannel } from "../helpers/shell.ts";
 
 describe("playShortcut", () => {

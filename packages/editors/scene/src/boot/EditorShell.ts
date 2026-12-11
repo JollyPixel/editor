@@ -24,7 +24,7 @@ const kAttachedTags = [
   "jolly-scene-environment",
   "jolly-scene-rendering",
   "jolly-scene-toolbar",
-  "jolly-scene-top-bar"
+  "jolly-scene-view-bar"
 ] as const satisfies readonly (keyof HTMLElementTagNameMap)[];
 
 export interface EditorShellOptions {

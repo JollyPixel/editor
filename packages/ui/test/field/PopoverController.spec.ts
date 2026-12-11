@@ -218,6 +218,22 @@ test("a click on the trigger keeps a hover-opened popover open", (t) => {
   assert.equal(clickTrigger(f), true);
 });
 
+test("onPin runs when a click pins a hover-opened popover", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const onPin = t.mock.fn();
+  const f = popoverFixture({
+    openOnHover: {},
+    onPin
+  });
+  t.after(() => f.cleanup());
+  hoverOpen(t, f);
+
+  clickTrigger(f);
+  clickTrigger(f);
+
+  assert.equal(onPin.mock.callCount(), 1);
+});
+
 test("clicks pass through when hover did not open the popover", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   for (const scenario of ["explicit show", "disconnected host"]) {

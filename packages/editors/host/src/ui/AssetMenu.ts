@@ -8,7 +8,7 @@ import {
 
 // Import Internal Dependencies
 import type { EditorTargets } from "../session/EditorTargets.ts";
-import type { EditorToolbarArchives } from "../session/EditorToolbarSources.ts";
+import type { EditorToolbarArchives } from "./EditorToolbarSources.ts";
 
 // CONSTANTS
 const kDependencyPrefix = "dependency:";
@@ -31,7 +31,7 @@ const kItems = {
   delete: {
     id: "delete",
     label: "Delete…",
-    icon: "asset-delete",
+    icon: "delete",
     intent: "danger"
   },
   reset: {

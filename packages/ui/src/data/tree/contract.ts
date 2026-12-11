@@ -74,6 +74,7 @@ export interface JollySelectDetail {
 
 export interface JollyActivateDetail {
   id: string;
+  shiftKey: boolean;
 }
 
 export interface JollyActivateSwatchDetail {

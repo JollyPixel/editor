@@ -35,6 +35,7 @@ interface TabsEvents {
   "jolly-tab-edit": { value: string; };
   "jolly-tab-context-request": { value: string; x: number; y: number; };
   "jolly-tab-reorder": { value: string; index: number; };
+  "jolly-tab-detach": { value: string; screenX: number; screenY: number; };
 }
 ```
 
@@ -88,12 +89,30 @@ tabs.addEventListener("jolly-tab-reorder", (event) => {
 });
 ```
 
+## Detaching
+
+- The user drags a [`detachable`](./tab.md) tab more than 40px away from the
+  strip, across its orientation. The tab fades and the other tabs slide back.
+- Releasing it there emits `jolly-tab-detach` with the screen position of the
+  release. Dragging it back over the strip reorders it again.
+- A tab can be `detachable` in a strip that is not `reorderable`. A `fixed`
+  tab cannot be detached.
+
+```js
+tabs.addEventListener("jolly-tab-detach", (event) => {
+  const { value, screenX, screenY } = event.detail;
+  window.open(`/edit/${value}`, value, `popup,left=${screenX},top=${screenY}`);
+});
+```
+
 ## Tab actions
 
 - A tab with an `action` icon has a secondary button inside it.
 - Clicking it emits `jolly-tab-action` and does not select the tab.
-- It shows on the selected tab and on disabled tabs, stays enabled on a
-  disabled tab, and is skipped by keyboard focus.
+- It appears over the end of the label while the tab is hovered or its
+  button has keyboard focus, so the tab never changes width.
+- The button itself is skipped by keyboard focus and stays enabled on a
+  disabled tab.
 
 ```html
 <jolly-tab value="grass" label="grass" badge="12" action="pencil" action-label="Edit"></jolly-tab>
@@ -151,11 +170,13 @@ jolly-tabs {
 
 - `strip`: the tab list plus the `list-end` slot.
 - `list`: the scrollable tablist.
-- `tab`, `tab-selected`, `tab-dragging`: a tab item, with its buttons.
+- `tab`, `tab-selected`, `tab-dragging`, `tab-detaching`, `tab-detached`: a
+  tab item, with its buttons.
 - `badge`: the badge chip.
 - `action`, `action-selected`: the action button.
 - `close`, `close-selected`: the close button.
-- `modified`, `busy`, `failed`: the status marks.
+- `modified`, `failed`, `detached`: the status marks.
+- `loading`: the line of a busy tab.
 - `tip`: the hover label of the line variant.
 
 Tabs size to their label. Stretch them with:
@@ -179,11 +200,15 @@ jolly-tabs {
   --jolly-tab-close-icon-size: 8px;
   --jolly-tab-modified-size: 8px;
   --jolly-tab-status-size: 10px;
+  --jolly-tab-corner-size: 13px; /* failed and detached badges on the icon */
+  --jolly-tab-close-rest-opacity: 0.6; /* × on a tab neither hovered nor selected */
   --jolly-tab-text-max-width: none; /* longer labels end with an ellipsis */
 }
 ```
 
 Colour tokens: `--jolly-tab-bg-hover`, `--jolly-tab-selected-bg`,
 `--jolly-tab-selected-bg-hover`, `--jolly-tab-close-bg-hover`,
-`--jolly-tab-close-fg-hover`, `--jolly-tab-badge-bg` and
-`--jolly-tab-badge-fg`.
+`--jolly-tab-close-fg-hover`, `--jolly-tab-badge-bg`, `--jolly-tab-badge-fg`,
+`--jolly-tab-loading-color`, `--jolly-tab-detached-border` and
+`--jolly-tab-marker-ring`, the ring between an icon and its marks: set it
+to the tab's background.

@@ -137,7 +137,10 @@ describe("MaterialLibraryController block rows", () => {
     harness.actions.length = 0;
 
     harness.controller.handleActivate(new CustomEvent("jolly-activate", {
-      detail: { id: harness.glass }
+      detail: {
+        id: harness.glass,
+        shiftKey: false
+      }
     }));
 
     assert.ok(harness.controller.state.expanded.includes(harness.glass));

@@ -1,6 +1,6 @@
 // Import Internal Dependencies
 import { IDENTITY_STORAGE_KEY } from "../connection/server.ts";
-import { HOST_PARAMS } from "../params/HostParams.ts";
+import { HOST_PARAMS } from "../launch/HostParams.ts";
 
 export function rememberQueryUsername(
   search?: string

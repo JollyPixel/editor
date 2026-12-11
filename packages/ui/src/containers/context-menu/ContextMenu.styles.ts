@@ -114,6 +114,14 @@ export const contextMenuStyles = css`
     ${truncate}
   }
 
+  .shortcut {
+    flex: 0 0 auto;
+    padding-inline-start: var(--jolly-space-3, 12px);
+    color: var(--jolly-text-muted, ${kFallback.text});
+    font: inherit;
+    white-space: nowrap;
+  }
+
   .separator {
     height: 1px;
     margin: var(--jolly-space-1, 4px) 0;

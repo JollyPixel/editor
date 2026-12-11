@@ -13,7 +13,7 @@ import "./app/LeftPanel.ts";
 import "./features/hierarchy/HierarchyPanel.ts";
 import "./app/ViewportToolbar.ts";
 import "./features/view/ViewPanel.ts";
-import "./features/view/LightingMenu.ts";
+import "./features/view/ViewBar.ts";
 import "./features/animation/timeline/TimelineTransport.ts";
 import "./features/animation/AnimatingFrame.ts";
 import { VoxelModelEditor } from "./boot/VoxelModelEditor.ts";

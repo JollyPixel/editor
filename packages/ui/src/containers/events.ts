@@ -35,6 +35,15 @@ export interface JollyTabReorderDetail {
   index: number;
 }
 
+export interface JollyTabDetachDetail {
+  value: string;
+  /**
+   * Where the pointer was released, in screen pixels.
+   */
+  screenX: number;
+  screenY: number;
+}
+
 export interface JollyHeadingChangeDetail {
   heading: string;
 }
@@ -88,6 +97,7 @@ export interface ContainerEventMap {
   "jolly-tab-change": JollyTabChangeDetail;
   "jolly-tab-close": JollyTabChangeDetail;
   "jolly-tab-context-request": JollyTabContextRequestDetail;
+  "jolly-tab-detach": JollyTabDetachDetail;
   "jolly-tab-edit": JollyTabChangeDetail;
   "jolly-tab-reorder": JollyTabReorderDetail;
   "jolly-toggle": JollyToggleDetail;
@@ -126,6 +136,7 @@ declare global {
     "jolly-tab-change": CustomEvent<JollyTabChangeDetail>;
     "jolly-tab-close": CustomEvent<JollyTabChangeDetail>;
     "jolly-tab-context-request": CustomEvent<JollyTabContextRequestDetail>;
+    "jolly-tab-detach": CustomEvent<JollyTabDetachDetail>;
     "jolly-tab-edit": CustomEvent<JollyTabChangeDetail>;
     "jolly-tab-reorder": CustomEvent<JollyTabReorderDetail>;
     "jolly-toggle": CustomEvent<JollyToggleDetail>;

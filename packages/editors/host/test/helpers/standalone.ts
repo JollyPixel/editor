@@ -2,7 +2,7 @@
 import { BINARY_KIND } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { EDITOR_STATE_ATTRIBUTE } from "#src/mount/EditorState.ts";
+import { EDITOR_STATE_ATTRIBUTE } from "#src/shell/EditorState.ts";
 import type {
   EditorContext,
   EditorHandle

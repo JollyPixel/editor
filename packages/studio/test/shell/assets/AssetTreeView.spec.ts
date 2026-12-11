@@ -226,11 +226,16 @@ describe("AssetTreeView actions", () => {
     const model = assetNodeId(MODEL_RECORD.id);
 
     view.run("open", [map]);
+    view.run("open-window", [map]);
     view.run("rename", [map, model]);
     view.select([model]);
     view.run("rename");
 
-    assert.deepEqual(prompted, [`open ${MAP_RECORD.id}`, `rename ${model}`]);
+    assert.deepEqual(prompted, [
+      `open ${MAP_RECORD.id}`,
+      `open-window ${MAP_RECORD.id}`,
+      `rename ${model}`
+    ]);
   });
 
   test("replaces an asset with a file of its format or one its kind converts, refusing others", async() => {

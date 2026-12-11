@@ -86,12 +86,14 @@ export class FakeContents extends EventEmitter implements StudioContents<FakeFra
 
   openWindow(
     url: string,
-    frameName = ""
+    frameName = "",
+    features = ""
   ): FakeFrame | null {
     assert.ok(this.#openHandler);
     const answer = this.#openHandler({
       url,
-      frameName
+      frameName,
+      features
     });
     if (answer.action === "deny") {
       return null;
@@ -208,12 +210,15 @@ export class FakeDesktop implements StudioDesktop<FakeFrame> {
 
 export class FakePlacement implements EditorPlacement {
   remembered: WindowRectangle[] = [];
+  names: string[] = [];
   workAreas: (readonly WindowRectangle[])[] = [];
 
   placement(
-    workAreas: readonly WindowRectangle[]
+    workAreas: readonly WindowRectangle[],
+    name: string
   ): Partial<WindowRectangle> {
     this.workAreas.push(workAreas);
+    this.names.push(name);
 
     return {
       x: 100,
@@ -224,8 +229,10 @@ export class FakePlacement implements EditorPlacement {
   }
 
   async remember(
-    bounds: WindowRectangle
+    bounds: WindowRectangle,
+    name: string
   ): Promise<void> {
     this.remembered.push(bounds);
+    this.names.push(name);
   }
 }

@@ -27,6 +27,7 @@ const kStripProperties = [
   "iconOnly",
   "fixed",
   "modified",
+  "detached",
   "status"
 ] as const;
 
@@ -89,6 +90,12 @@ export class Tab extends LitElement {
   @property({ type: Boolean, reflect: true })
   declare modified: boolean;
 
+  @property({ type: Boolean, reflect: true })
+  declare detachable: boolean;
+
+  @property({ type: Boolean, reflect: true })
+  declare detached: boolean;
+
   @property({ type: String, reflect: true })
   declare status: TabStatus;
 
@@ -108,6 +115,8 @@ export class Tab extends LitElement {
     this.iconOnly = false;
     this.fixed = false;
     this.modified = false;
+    this.detachable = false;
+    this.detached = false;
     this.status = "idle";
   }
 

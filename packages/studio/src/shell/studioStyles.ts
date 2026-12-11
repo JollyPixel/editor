@@ -16,6 +16,7 @@ export const studioStyles = css`
     --studio-gutter: var(--jolly-space-2);
     --studio-gutter-tight: var(--jolly-space-1);
     --studio-radius: var(--jolly-radius-md);
+    --studio-board-radius: 4px;
     --studio-window: light-dark(
       var(--jolly-surface-sunken),
       color-mix(in oklab, var(--jolly-surface-sunken), black 12%)
@@ -70,6 +71,8 @@ export const studioStyles = css`
     --jolly-tab-close-size: 20px;
     --jolly-tab-close-icon-size: 12px;
     --jolly-tab-text-max-width: 24ch;
+    --jolly-tab-close-rest-opacity: 0;
+    --jolly-tab-detached-border: var(--jolly-border-strong);
   }
 
   #editor-tabs::part(list) {
@@ -80,11 +83,21 @@ export const studioStyles = css`
     border-radius: var(--studio-radius) var(--studio-radius) 0 0;
     background: color-mix(in oklab, var(--studio-board) 50%, transparent);
     color: var(--jolly-text-muted);
+
+    --jolly-tab-marker-ring: color-mix(in oklab, var(--studio-board) 50%, var(--studio-window));
   }
 
   #editor-tabs::part(tab):hover {
     background: color-mix(in oklab, var(--studio-board) 80%, transparent);
     color: var(--jolly-text);
+
+    --jolly-tab-marker-ring: color-mix(in oklab, var(--studio-board) 80%, var(--studio-window));
+  }
+
+  #editor-tabs::part(tab-detached) {
+    background: transparent;
+
+    --jolly-tab-marker-ring: var(--studio-window);
   }
 
   #editor-tabs::part(tab-selected),
@@ -92,6 +105,8 @@ export const studioStyles = css`
     background: var(--studio-board);
     color: var(--jolly-text);
     box-shadow: inset 0 1px 0 var(--studio-light);
+
+    --jolly-tab-marker-ring: var(--studio-board);
   }
 
   #editor-tabs::part(tab-selected)::after {
@@ -144,7 +159,7 @@ export const studioStyles = css`
     margin: 0 var(--studio-gutter) var(--studio-gutter);
     padding: var(--studio-gutter);
     overflow: hidden;
-    border-radius: 0 var(--studio-radius) var(--studio-radius);
+    border-radius: 0 var(--studio-board-radius) var(--studio-board-radius);
     background: var(--studio-board);
     box-shadow: inset 0 -1px 0 var(--studio-shade);
   }
@@ -152,7 +167,7 @@ export const studioStyles = css`
   #workbench:has(#editor-frames > iframe:not([hidden])) {
     margin: 0 var(--studio-gutter-tight) var(--studio-gutter-tight);
     padding: var(--studio-gutter-tight);
-    border-radius: var(--studio-radius);
+    border-radius: var(--studio-board-radius);
   }
 
   #editor-frames {
@@ -164,8 +179,8 @@ export const studioStyles = css`
   #editor-frames:has(> iframe:not([hidden]))::after {
     position: absolute;
     inset: 0;
-    border-radius: var(--studio-radius);
-    box-shadow: 0 0 0 calc(var(--studio-radius) / 2) var(--studio-board);
+    border-radius: var(--studio-board-radius);
+    box-shadow: 0 0 0 calc(var(--studio-board-radius) / 2) var(--studio-board);
     content: "";
     pointer-events: none;
   }
