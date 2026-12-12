@@ -1,6 +1,8 @@
 # Scene scenario
 
-One headed Playwright test furnishes a scene, from the blank offline scene to a
+The headless rendering scenario measures the same 64 boxes before and after batching in Chrome. It checks the renderer counter and its display because a simulated DOM cannot submit GPU draws.
+
+The headed Playwright test furnishes a scene, from the blank offline scene to a
 room holding a lamp prefab. It needs Google Chrome and does not run in CI. The
 runner and checkpoints are described in `@jolly-pixel/e2e`.
 

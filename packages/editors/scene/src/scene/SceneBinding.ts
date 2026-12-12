@@ -31,6 +31,7 @@ import {
   drawnMeshes,
   type DrawnMesh
 } from "./drawnMeshes.ts";
+import { SceneBatches } from "./SceneBatches.ts";
 import type { PrefabScenes } from "./PrefabScenes.ts";
 import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
 
@@ -44,7 +45,7 @@ export interface SceneBindingOptions {
   components: Systems.ComponentDefinitions;
   assets: Systems.ComponentAssetResolver;
   environment: SceneEnvironmentTarget;
-  prefabs: Pick<PrefabScenes, "find" | "subscribe" | "retain">;
+  prefabs: Pick<PrefabScenes, "find" | "subscribe" | "retain" | "prefab">;
   isolation: Pick<TemplateIsolation, "templateId" | "subscribe">;
   sceneId: string;
 }
@@ -56,6 +57,7 @@ export interface BoundComponent {
 
 export type SceneBindingEvents = {
   actorsChange: () => void;
+  frameChange: () => void;
   componentBuilt: (bound: BoundComponent) => void;
   componentDropped: (component: ActorComponent<any>) => void;
   anchorsChange: () => void;
@@ -64,6 +66,9 @@ export type SceneBindingEvents = {
 export class SceneBinding
   extends Emitter<SceneBindingEvents>
   implements Systems.SceneAnchorsReader {
+  readonly #batches: SceneBatches;
+  #drawCalls: number | null = null;
+  #batchCount = 0;
   #world: Systems.World;
   #document: SceneDocument;
   #game: SceneGameExport;
@@ -122,6 +127,7 @@ export class SceneBinding
       },
       sceneId: options.sceneId
     });
+    this.#batches = new SceneBatches(this.#world, this.#instance, options.prefabs);
     this.#instance.on("componentBuilt", (built) => {
       this.emit("componentBuilt", built);
     });
@@ -240,12 +246,39 @@ export class SceneBinding
     };
   }
 
+  get drawCalls(): number | null {
+    return this.#drawCalls;
+  }
+
+  get batchCount(): number {
+    return this.#batchCount;
+  }
+
+  recordFrame(
+    calls: number
+  ): void {
+    const count = this.#world.sceneManager.graph.batches.batchCount;
+    if (this.#drawCalls !== calls || this.#batchCount !== count) {
+      this.#drawCalls = calls;
+      this.#batchCount = count;
+      this.emit("frameChange");
+    }
+  }
+
   * drawnMeshes(): IterableIterator<DrawnMesh> {
     const { tree } = this.#document;
     for (const { id } of tree.actors()) {
       const actor = tree.actorParentId(id) === null ? this.#instance.actor(id) : null;
       if (actor !== null) {
-        yield* drawnMeshes(actor.node.object3D, (object) => this.#meshOwner(object));
+        yield* drawnMeshes(
+          actor.node.object3D,
+          (object) => this.#meshOwner(object),
+          (object) => {
+            const owner = findActor(object);
+
+            return owner !== null && this.#batches.has(owner.node.object3D);
+          }
+        );
       }
     }
   }
@@ -366,6 +399,10 @@ export class SceneBinding
         break;
       case "node-moved":
         this.#placeNode(command.id);
+        this.#actorsChanged();
+        break;
+      case "node-render-changed":
+        this.#actorsChanged();
         break;
       case "node-renamed":
       case "actor-layers-changed":
@@ -437,10 +474,12 @@ export class SceneBinding
 
   #actorsChanged(): void {
     this.#prefabs.retain(this.#instance.prefabSceneIds());
+    this.#batches.sync(this.#document.tree);
     this.emit("actorsChange");
   }
 
   #clear(): void {
+    this.#batches.clear();
     this.#instance.clear();
     this.#pickTargets.clear();
   }

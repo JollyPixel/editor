@@ -40,7 +40,7 @@ const kChoices: JollyOption<RenderHintChoice>[] = [
 ];
 const kTitles: Readonly<Record<RenderHintField, string>> = {
   static: "The game never recomputes the transform unless a script writes it",
-  batch: "The game draws meshes that share a material in one batch"
+  batch: "The viewport and game batch compatible meshes that share a material"
 };
 
 export function renderHintChoice(

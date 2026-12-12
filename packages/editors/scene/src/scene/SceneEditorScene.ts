@@ -193,6 +193,18 @@ export class SceneEditorScene extends Systems.Scene {
       sceneId: this.#options.sceneId
     });
     teardown.defer(() => binding.dispose());
+    function recordDraw(): void {
+      binding.recordFrame(world.renderer.source.info.render.drawCalls);
+    }
+    function showSources(): void {
+      world.sceneManager.graph.batches.showSources();
+    }
+    world.renderer.on("draw", recordDraw);
+    world.on("afterUpdate", showSources);
+    teardown.defer(() => {
+      world.renderer.off("draw", recordDraw);
+      world.off("afterUpdate", showSources);
+    });
     teardown.defer(assets.subscribe("loaded", (assetId) => binding.refreshAsset(assetId)));
     teardown.defer(bindOrbitFocus(camera, world.input.keyboard));
     teardown.defer(camera.subscribe("orbit", (orbiting) => {

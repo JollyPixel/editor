@@ -14,12 +14,15 @@ import type { SceneViewerHold } from "@jolly-pixel/editor.host/scene";
 import type { PixelCanvasTexture } from "@jolly-pixel/asset.pixel-art/runtime";
 import type { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import {
-  ModelView,
+  ModelPrototype,
   pixelModelTexture,
   type ModelViewTexture,
   type VoxelModelSource,
   type VoxelModelViewOptions
 } from "@jolly-pixel/asset.voxel-model/runtime";
+
+// Import Internal Dependencies
+import { SceneModelCopy } from "./SceneModelCopy.ts";
 
 // CONSTANTS
 export const VOXEL_MODEL_DOCUMENT_KIND = voxelModelDocumentKind();
@@ -43,7 +46,9 @@ export class VoxelModelViewer implements VoxelModelSource {
   readonly #model: AssetLease<ModelDocument>;
   readonly #pixels: AssetLease<PixelDocument>;
   readonly #canvas: PixelCanvasTexture;
-  readonly #views = new Set<ModelView>();
+  readonly #views = new Set<SceneModelCopy>();
+  readonly #prototype: ModelPrototype;
+  readonly #unsubscribe: Array<() => void>;
 
   readonly #onPixelsChanged = (): void => {
     for (const view of this.#views) {
@@ -51,9 +56,10 @@ export class VoxelModelViewer implements VoxelModelSource {
     }
   };
 
-  readonly #onTextureResized = (): void => {
+  readonly #rebuild = (): void => {
+    this.#prototype.dispose();
     for (const view of this.#views) {
-      view.remapTexture();
+      view.refresh(this.#prototype);
     }
   };
 
@@ -74,27 +80,35 @@ export class VoxelModelViewer implements VoxelModelSource {
     const { canvas, texture } = pixelModelTexture(pixels);
     this.#canvas = canvas;
     this.texture = texture;
-    this.#canvas.on("resized", this.#onTextureResized);
+    this.#prototype = new ModelPrototype(this.document, texture);
+    this.#unsubscribe = [
+      this.document.subscribe("change", this.#rebuild),
+      this.document.subscribe("reset", this.#rebuild),
+      this.#canvas.subscribe("resized", this.#rebuild)
+    ];
     pixels.on("changed", this.#onPixelsChanged);
   }
 
   createView(
     options: VoxelModelViewOptions,
     hold: SceneViewerHold = (detach) => detach
-  ): ModelView {
-    const view: ModelView = new ModelView({
-      document: this.document,
-      texture: this.texture,
-      requestFrame: options.requestFrame,
-      onDispose: hold(() => this.#views.delete(view))
-    });
+  ): SceneModelCopy {
+    const view: SceneModelCopy = new SceneModelCopy(
+      this.#prototype,
+      options,
+      hold(() => this.#views.delete(view))
+    );
     this.#views.add(view);
 
     return view;
   }
 
   release(): void {
+    for (const unsubscribe of this.#unsubscribe) {
+      unsubscribe();
+    }
     this.#views.clear();
+    this.#prototype.dispose();
     this.#pixels.document.off("changed", this.#onPixelsChanged);
     this.#canvas.dispose();
     this.#pixels.release();

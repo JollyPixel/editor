@@ -71,9 +71,11 @@ export interface SceneLiveView extends Systems.SceneAnchorsReader {
   contentBounds(
     actorId: string
   ): ContentBounds | null;
+  readonly drawCalls: number | null;
+  readonly batchCount: number;
   drawnMeshes(): IterableIterator<DrawnMesh>;
   subscribe(
-    event: "anchorsChange" | "actorsChange",
+    event: "anchorsChange" | "actorsChange" | "frameChange",
     listener: () => void
   ): () => void;
 }

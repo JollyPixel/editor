@@ -11,7 +11,7 @@ import type {
   AssetLeases
 } from "@jolly-pixel/editor.host";
 import { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
-import type { BlockMesh, ModelView } from "@jolly-pixel/asset.voxel-model/runtime";
+import type { BlockMesh, VoxelModelView } from "@jolly-pixel/asset.voxel-model/runtime";
 
 // Import Internal Dependencies
 import {
@@ -94,14 +94,42 @@ function setup() {
 }
 
 function blockMesh(
-  view: ModelView
+  view: VoxelModelView
 ): BlockMesh {
-  const [node] = view.root.children;
+  const [node] = view.root.children[0].children;
 
   return node.children[0] as BlockMesh;
 }
 
 describe("VoxelModelViewer", () => {
+  it("shares a merged surface across copies and replaces it on a live edit", () => {
+    const { viewer, model, pixels } = setup();
+    const copies = Array.from({ length: 10 }, () => viewer.createView({
+      baked: true,
+      requestFrame: () => undefined
+    }));
+    function meshes(): BlockMesh[] {
+      return copies.flatMap((copy) => copy.root.children[0].children as BlockMesh[]);
+    }
+    const first = meshes()[0];
+    copies[0].castShadow = true;
+    let disposed = 0;
+    first.geometry.addEventListener("dispose", () => disposed++);
+
+    pixels.paintPixels([{ x: 1, y: 1 }], kRed);
+    assert.strictEqual(meshes()[0], first);
+    model.addBlock({ name: "Roof" });
+    const updated = meshes();
+    assert.equal(disposed, 1);
+    assert.equal(updated.length, 10);
+    assert.equal(new Set(updated.map((mesh) => mesh.material)).size, 1);
+    assert.equal(new Set(updated.map((mesh) => mesh.geometry)).size, 1);
+    assert.notStrictEqual(updated[0].geometry, first.geometry);
+    assert.ok(updated[0].castShadow);
+    assert.ok(!updated[1].castShadow);
+    viewer.release();
+  });
+
   it("draws the leased model with the texture the model links", () => {
     const { model, opened, viewer, view } = setup();
 
@@ -162,7 +190,7 @@ describe("VoxelModelViewer", () => {
     pixels.resize({ x: 128, y: 128 });
 
     assert.ok(before > 0);
-    assert.equal(uv.getX(0), before / 2);
+    assert.equal(blockMesh(view).geometry.getAttribute("uv").getX(0), before / 2);
   });
 
   it("releases the texture lease, then the model lease", () => {

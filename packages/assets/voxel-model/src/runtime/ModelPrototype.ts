@@ -33,6 +33,24 @@ export class ModelPrototype {
     return new ModelCopy(baked ? this.#bakedRoot() : this.#blocksRoot());
   }
 
+  dispose(): void {
+    const materials = new Set<BlockMaterial>();
+    const roots = new Set([this.#blocks, this.#baked]);
+    for (const root of roots) {
+      root?.traverse((object) => {
+        if (isBlockMesh(object)) {
+          object.geometry.dispose();
+          materials.add(object.material);
+        }
+      });
+    }
+    for (const material of materials) {
+      material.dispose();
+    }
+    this.#blocks = null;
+    this.#baked = null;
+  }
+
   #blocksRoot(): THREE.Object3D {
     if (this.#blocks === null) {
       const view = new ModelView({
