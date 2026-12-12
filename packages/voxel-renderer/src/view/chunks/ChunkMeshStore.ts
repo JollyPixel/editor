@@ -264,7 +264,8 @@ export class ChunkMeshStore {
       this.#collider.rebuildChunk(key, chunkCollision(
         origin,
         members.map(({ chunk }) => chunk),
-        geometries
+        geometries,
+        () => this.#layout.collectNeighbours(target)
       ));
     }
   }
@@ -427,13 +428,20 @@ export class ChunkMeshStore {
 function chunkCollision(
   origin: VoxelCoord,
   chunks: readonly VoxelChunk[],
-  geometries: Map<ChunkGeometryKey, PulledChunkGeometry>
+  geometries: Map<ChunkGeometryKey, PulledChunkGeometry>,
+  collectNeighbours: () => VoxelChunk[][]
 ): VoxelChunkCollision {
   let indexed: Map<ChunkGeometryKey, THREE.BufferGeometry> | null = null;
+  let neighbours: VoxelChunk[][] | null = null;
 
   return {
     origin,
     chunks,
+    get neighbours() {
+      neighbours ??= collectNeighbours();
+
+      return neighbours;
+    },
     get geometries() {
       indexed ??= collisionGeometries(geometries);
 

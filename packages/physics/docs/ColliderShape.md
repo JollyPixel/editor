@@ -26,8 +26,12 @@ type ColliderShape =
 - `vertices` holds `x, y, z` triples relative to the collider; `indices` holds
   three vertex indices per triangle. Use a trimesh on fixed bodies: it has no
   volume, so it gives a dynamic body no mass.
-- A triangle collides on its front face, the side from which its vertices run
-  counter-clockwise. Whether its back face collides depends on the backend.
+- A triangle collides on its front face only, the side from which its
+  vertices run counter-clockwise.
+- Triangles that share an edge through the same two vertex indices form one
+  surface: a body rolling or sliding across that edge does not catch on it.
+  Triangles that only repeat the positions may catch, so weld the vertices.
+  Two trimeshes never share an edge, even when they touch.
 - `QueryShape` is the box, sphere or capsule a query sweeps or overlaps.
 
 ## ColliderDesc

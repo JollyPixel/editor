@@ -17,6 +17,7 @@ export interface VoxelChunkCollision {
    * Layer chunks drawn together, highest compositing priority first.
    */
   chunks: readonly VoxelChunk[];
+  readonly neighbours: readonly (readonly VoxelChunk[])[];
   /**
    * Per draw group geometry, built on first read so adapters that ignore it
    * pay nothing; empty when the chunks draw no face. Vertex positions are

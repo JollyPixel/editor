@@ -117,9 +117,11 @@ exists to avoid. An adapter may later speed up the queries behind it.
       "Fit to mesh" could build one from the actor's geometry.
 - [ ] **Heightfield** for `terrain.renderer`: both engines have one, with
       different sample layouts, so each adapter converts.
-- [ ] Decide whether trimesh back faces are part of the contract. Box3D
-      collides on front faces only and Rapier on both. Today the contract
-      only promises front faces.
+- [x] Trimeshes collide on front faces only, on both backends, and their
+      shared edges are smooth (Rapier `FIX_INTERNAL_EDGES`, Box3D welded
+      indices).
+- [ ] Smooth the edge where two Box3D trimeshes meet, such as voxel chunk
+      boundaries: Rapier already does.
 
 ## Collision groups in the editor
 

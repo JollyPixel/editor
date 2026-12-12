@@ -34,9 +34,12 @@ layers have no colliders. The `PhysicsSystem` steps the world
 on every fixed update of the engine `World`; without the engine, call
 `world.step(seconds)` from your own fixed update.
 
-Each block's collision comes from its shape's `collisionHint`: cubes and slabs
-use boxes, the other [built-in shapes](../api/blocks/BlockShape.md#built-in-shapes)
-use triangle meshes. Set `collidable: false` on a block definition, or
+Each chunk cell collides as one triangle mesh, the outer surface of its blocks,
+so bodies roll across neighbouring blocks without catching on their edges.
+Each block's part comes from its shape's `collisionHint`: cubes and slabs add
+their bounding box, the other
+[built-in shapes](../api/blocks/BlockShape.md#built-in-shapes) their own
+faces. Set `collidable: false` on a block definition, or
 `collisionHint: "none"` on a custom shape, for decoration.
 
 In a scene file, set `collision: true` on the `VoxelMap` component and give

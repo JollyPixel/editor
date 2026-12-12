@@ -3,17 +3,17 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { VoxelTransform } from "../../../src/document/geometry/index.ts";
 import { makeBlockDef } from "../../helpers/blocks.ts";
 import { writeChunkVoxel } from "../../helpers/voxelEntry.ts";
 import {
   createCollision,
   makeChunk,
-  makeCollider
+  makeCollider,
+  measureSurface
 } from "../../helpers/physicsCollider.ts";
 
 describe("PhysicsVoxelCollider.rebuildChunk", () => {
-  it("merges a filled merged cell into the cube run beside it", () => {
+  it("treats a filled merged cell as a cube beside its neighbour", () => {
     const { collider, world } = makeCollider([
       makeBlockDef(1, "cube"),
       makeBlockDef(2, "slabBottom"),
@@ -28,24 +28,28 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
 
     collider.rebuildChunk("a", createCollision(chunk));
 
-    assert.deepEqual(
-      world.colliderCalls.map(({ desc }) => [desc.hx, desc.translation]),
-      [[1, { x: 1, y: 0.5, z: 0.5 }]]
-    );
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.volume, 2);
+    assert.equal(surface.area, 10);
   });
 
-  it("keeps a box per half when a merged cell does not fill its cell", () => {
-    const { collider, world } = makeCollider([makeBlockDef(2, "slabBottom")]);
+  it("keeps only the collidable half of a merged cell", () => {
+    const { collider, world } = makeCollider([
+      makeBlockDef(2, "slabBottom"),
+      makeBlockDef(3, "slabTop", { collidable: false })
+    ]);
     const chunk = makeChunk([]);
     writeChunkVoxel(chunk, [0, 0, 0], {
       blockId: 2,
       transform: 0,
-      partner: { blockId: 2, transform: VoxelTransform.pack({ rotation: 1 }) }
+      partner: { blockId: 3, transform: 0 }
     });
 
     collider.rebuildChunk("a", createCollision(chunk));
 
-    assert.equal(world.colliderCalls.length, 2);
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.volume, 0.5);
+    assert.deepEqual(surface.max, [1, 0.5, 1]);
   });
 
   it("replaces the previous body instead of accumulating one per rebuild", () => {

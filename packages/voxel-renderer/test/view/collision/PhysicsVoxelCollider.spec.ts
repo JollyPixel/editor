@@ -13,7 +13,8 @@ import {
   type Cell,
   createCollision,
   makeChunk,
-  makeCollider
+  makeCollider,
+  measureSurface
 } from "../../helpers/physicsCollider.ts";
 
 describe("PhysicsVoxelCollider.rebuildChunk", () => {
@@ -28,45 +29,6 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     ["a chunk whose block is not registered", [], [[[0, 0, 0, 99]]]]
   ];
 
-  it("refreshes cached bounds when a registered shape is replaced", () => {
-    const { collider, world, shapeRegistry } = makeCollider([makeBlockDef(1, "cube")]);
-    const chunk = makeChunk([[0, 0, 0]]);
-    collider.rebuildChunk("a", createCollision(chunk));
-    shapeRegistry.register(new Slab("bottom", "cube"));
-    collider.rebuildChunk("a", createCollision(chunk));
-
-    const { desc } = world.colliderCalls.at(-1)!;
-    assert.equal(desc.hy, 0.25);
-    assert.deepEqual(desc.translation, { x: 0.5, y: 0.25, z: 0.5 });
-  });
-
-  it("keeps trimesh winding outward for every rotation and mirror", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "ramp")]);
-    for (let transform = 0; transform < 32; transform++) {
-      collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1, transform]])));
-      const { vertices, indices } = world.colliderCalls.at(-1)!.desc;
-      assert.ok(vertices && indices);
-      let volume = 0;
-      for (let i = 0; i < indices.length; i += 3) {
-        const a = new THREE.Vector3().fromArray(vertices, indices[i] * 3);
-        const b = new THREE.Vector3().fromArray(vertices, indices[i + 1] * 3);
-        const c = new THREE.Vector3().fromArray(vertices, indices[i + 2] * 3);
-        volume += a.dot(b.cross(c)) / 6;
-      }
-      assert.ok(Math.abs(volume - 0.5) < 1e-10, `transform ${transform}`);
-    }
-  });
-
-  it("never carries cells over from a previously built chunk", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
-
-    collider.rebuildChunk("a", createCollision(makeChunk([[1, 0, 0]], 8)));
-    collider.rebuildChunk("b", createCollision(makeChunk([[0, 0, 0]])));
-
-    assert.equal(world.colliderCalls.length, 2);
-    assert.equal(world.colliderCalls[1].desc.hx, 0.5);
-  });
-
   for (const [name, blocks, chunks] of kEmptyCases) {
     it(`creates no body for ${name}`, () => {
       const { collider, world } = makeCollider(blocks);
@@ -80,30 +42,58 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     });
   }
 
-  it("merges a run of cubes along X into one cuboid", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
-
-    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0], [1, 0, 0], [3, 0, 0]])));
-
-    assert.equal(world.rigidBodies.length, 1);
-    assert.deepEqual(
-      world.colliderCalls.map(({ desc }) => [desc.hx, desc.translation]),
-      [
-        [1, { x: 1, y: 0.5, z: 0.5 }],
-        [0.5, { x: 3.5, y: 0.5, z: 0.5 }]
-      ]
-    );
-    assert.ok(world.colliderCalls.every((call) => call.parent === world.rigidBodies[0]));
-  });
-
-  it("positions each cuboid at the voxel centre", () => {
+  it("attaches one welded trimesh enclosing the cube", () => {
     const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
 
     collider.rebuildChunk("a", createCollision(makeChunk([[2, 3, 1]])));
 
-    const [{ desc }] = world.colliderCalls;
-    assert.deepEqual(desc.translation, { x: 2.5, y: 3.5, z: 1.5 });
-    assert.deepEqual([desc.hx, desc.hy, desc.hz], [0.5, 0.5, 0.5]);
+    assert.equal(world.rigidBodies.length, 1);
+    assert.equal(world.colliderCalls.length, 1);
+    assert.equal(world.colliderCalls[0].parent, world.rigidBodies[0]);
+    assert.deepEqual(measureSurface(world.colliderCalls[0].desc), {
+      triangles: 12,
+      vertices: 8,
+      area: 6,
+      volume: 1,
+      min: [2, 3, 1],
+      max: [3, 4, 2],
+      welded: true
+    });
+  });
+
+  it("refreshes cached shapes when a registered shape is replaced", () => {
+    const { collider, world, shapeRegistry } = makeCollider([makeBlockDef(1, "cube")]);
+    const chunk = makeChunk([[0, 0, 0]]);
+    collider.rebuildChunk("a", createCollision(chunk));
+    shapeRegistry.register(new Slab("bottom", "cube"));
+    collider.rebuildChunk("a", createCollision(chunk));
+
+    const surface = measureSurface(world.colliderCalls.at(-1)!.desc);
+    assert.equal(surface.volume, 0.5);
+    assert.deepEqual(surface.max, [1, 0.5, 1]);
+  });
+
+  for (const shapeId of ["ramp", "slabBottom"] as const) {
+    it(`keeps the ${shapeId} surface outward for every rotation and mirror`, () => {
+      const { collider, world } = makeCollider([makeBlockDef(1, shapeId)]);
+      for (let transform = 0; transform < 32; transform++) {
+        collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1, transform]])));
+
+        const surface = measureSurface(world.colliderCalls.at(-1)!.desc);
+        assert.equal(surface.volume, 0.5, `transform ${transform}`);
+        assert.ok(surface.welded, `transform ${transform}`);
+      }
+    });
+  }
+
+  it("never carries cells over from a previously built chunk", () => {
+    const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
+
+    collider.rebuildChunk("a", createCollision(makeChunk([[1, 0, 0]], 8)));
+    collider.rebuildChunk("b", createCollision(makeChunk([[0, 0, 0]])));
+
+    assert.equal(world.colliderCalls.length, 2);
+    assert.equal(measureSurface(world.colliderCalls[1].desc).volume, 1);
   });
 
   it("places a fixed body at the collision origin", () => {
@@ -140,7 +130,6 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     );
 
     const [body] = world.rigidBodies;
-    const [{ desc }] = world.colliderCalls;
     assert.deepEqual(
       Object.values(body.position).map((value) => Math.round(value * 1e6) / 1e6),
       [11, 1, -35]
@@ -148,23 +137,22 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     assert.ok(
       new THREE.Quaternion().copy(body.rotation).angleTo(rotation) < 1e-6
     );
-    assert.deepEqual(desc.translation, { x: 1, y: 1, z: 1 });
-    assert.deepEqual([desc.hx, desc.hy, desc.hz], [1, 1, 1]);
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.deepEqual(surface.max, [2, 2, 2]);
+    assert.equal(surface.volume, 8);
   });
 
-  it("scales trimesh vertices with the map placement", () => {
+  it("keeps the surface outward under a mirroring placement", () => {
     const { collider, world } = makeCollider(
       [makeBlockDef(1, "ramp")],
-      new THREE.Matrix4().makeScale(3, 1, 1)
+      new THREE.Matrix4().makeScale(-3, 1, 1)
     );
 
     collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0]])));
 
-    const { vertices } = world.colliderCalls[0].desc;
-    assert.ok(vertices);
-    assert.equal(
-      Math.max(...vertices.filter((_, index) => index % 3 === 0)),
-      3
-    );
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.min[0], -3);
+    assert.equal(Math.abs(surface.max[0]), 0);
+    assert.equal(surface.volume, 1.5);
   });
 });

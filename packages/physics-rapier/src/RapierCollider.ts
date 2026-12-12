@@ -87,7 +87,8 @@ function createShapeDesc(
     case "trimesh":
       return RAPIER.ColliderDesc.trimesh(
         shape.vertices,
-        shape.indices
+        shape.indices,
+        RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES
       );
     default:
       return shape satisfies never;

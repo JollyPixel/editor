@@ -24,6 +24,7 @@ interface VoxelCollider {
 interface VoxelChunkCollision {
   origin: VoxelCoord;
   chunks: readonly VoxelChunk[];
+  readonly neighbours: readonly (readonly VoxelChunk[])[];
   readonly geometries: ReadonlyMap<ChunkGeometryKey, THREE.BufferGeometry>;
 }
 ```
@@ -40,6 +41,10 @@ The view calls the factory once, with `document.blocks` and `view.shapes`.
 - `origin` is the world-space corner of the cell.
 - `chunks` are the [layer chunks](../world/VoxelChunk.md) drawn there, highest
   layer first. Voxels covered by a higher layer are still in them.
+- `neighbours` holds, for each `FACE` in `FACES` order, the layer chunks of
+  the cell next to it on that side, in the same order as `chunks`. Use it to
+  leave out the faces a neighbouring block covers. Editing a voxel on a cell's
+  border also rebuilds the cell next to it. It is built on first read.
 - `geometries` holds the rendered geometry per draw group, with positions
   relative to `origin`. It is empty when the cell draws nothing. Read indices
   within each geometry's draw range. It is built on first read, so a

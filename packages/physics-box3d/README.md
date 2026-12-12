@@ -84,7 +84,8 @@ object behind the wrapper's back leaves the wrapper broken.
 Where the contract leaves a case open, Box3D decides:
 
 - A world steps with 4 sub-steps.
-- A trimesh collides on its front face only.
+- A body may still catch where two trimeshes meet, even when their triangles
+  line up.
 - `drainContacts()` reports no contact between two bodies that are each fixed
   or kinematic.
 

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import type { Vector3Like } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
+import type { TrimeshShape } from "../ColliderShape.ts";
 import type { PhysicsBody } from "../PhysicsBody.ts";
 import type { PhysicsCollider } from "../PhysicsCollider.ts";
 import type {
@@ -14,6 +15,7 @@ import type {
 
 // CONSTANTS
 const kStep = 1 / 60;
+const kGridCells = 24;
 const kZeroGravity = {
   x: 0,
   y: 0,
@@ -194,6 +196,57 @@ export const SIMULATION_CASES: readonly PhysicsConformanceCase[] = [
       runSteps(world, 120);
 
       assertNear(box.position.y, 0.5, 0.02);
+    }
+  },
+  {
+    name: "drops a box through the back face of a fixed trimesh",
+    run(world) {
+      const ground = world.createBody({ kind: "fixed" });
+      ground.attach({
+        shape: {
+          type: "trimesh",
+          vertices: new Float32Array([
+            -5, 0, -5,
+            5, 0, -5,
+            5, 0, 5,
+            -5, 0, 5
+          ]),
+          indices: new Uint32Array([0, 1, 2, 0, 2, 3])
+        }
+      });
+      const box = addUnitBox(world, { x: 0, y: 2, z: 0 });
+
+      runSteps(world, 120);
+
+      assert.ok(box.position.y < -1, "the box should fall through the back face");
+    }
+  },
+  {
+    name: "rolls a ball across the shared edges of a trimesh without lifting off",
+    run(world) {
+      world.createBody({ kind: "fixed" }).attach({
+        shape: gridTrimesh(kGridCells, 4)
+      });
+      const ball = world.createBody({
+        kind: "dynamic",
+        position: { x: 1, y: 0.55, z: 0 }
+      });
+      ball.attach(kSphere);
+      runSteps(world, 60);
+      const restY = ball.position.y;
+
+      let highest = restY;
+      for (let step = 0; step < 150 && ball.position.x < kGridCells - 4; step++) {
+        ball.linearVelocity = {
+          ...ball.linearVelocity,
+          x: 9
+        };
+        world.step(kStep);
+        highest = Math.max(highest, ball.position.y);
+      }
+
+      assert.ok(ball.position.x > kGridCells / 2, "the ball should roll past the middle");
+      assertNear(highest, restY, 0.01);
     }
   },
   {
@@ -603,6 +656,40 @@ function addGround(
   });
 
   return ground;
+}
+
+function gridTrimesh(
+  columns: number,
+  rows: number
+): TrimeshShape {
+  const vertices: number[] = [];
+  for (let x = 0; x <= columns; x++) {
+    for (let z = 0; z <= rows; z++) {
+      vertices.push(x, 0, z - (rows / 2));
+    }
+  }
+
+  const indices: number[] = [];
+  const stride = rows + 1;
+  for (let x = 0; x < columns; x++) {
+    for (let z = 0; z < rows; z++) {
+      const corner = (x * stride) + z;
+      indices.push(
+        corner,
+        corner + 1,
+        corner + stride + 1,
+        corner,
+        corner + stride + 1,
+        corner + stride
+      );
+    }
+  }
+
+  return {
+    type: "trimesh",
+    vertices: new Float32Array(vertices),
+    indices: new Uint32Array(indices)
+  };
 }
 
 function addUnitBox(

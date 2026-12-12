@@ -9,17 +9,12 @@ import {
   type Cell,
   createCollision,
   makeChunk,
-  makeCollider
+  makeCollider,
+  measureSurface
 } from "../../helpers/physicsCollider.ts";
 
-function readXs(
-  vertices: Float32Array
-): number[] {
-  return [...vertices.filter((_, i) => i % 3 === 0)];
-}
-
 describe("PhysicsVoxelCollider.rebuildChunk", () => {
-  it("builds one body from the solids of every layer chunk", () => {
+  it("counts a cell filled in several layer chunks once", () => {
     const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
 
     collider.rebuildChunk("a", createCollision([
@@ -28,53 +23,26 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     ]));
 
     assert.equal(world.rigidBodies.length, 1);
-    assert.deepEqual(
-      world.colliderCalls.map(({ desc }) => [desc.hx, desc.translation]),
-      [[1.5, { x: 1.5, y: 0.5, z: 0.5 }]]
-    );
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.volume, 3);
+    assert.equal(surface.area, 14);
   });
 
-  it("merges adjacent trimesh blocks into one body with one trimesh", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "ramp")]);
-
-    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0], [1, 0, 0]])));
-
-    assert.equal(world.rigidBodies.length, 1);
-    assert.equal(world.colliderCalls.length, 1);
-    const { vertices } = world.colliderCalls[0].desc;
-    assert.ok(vertices);
-    assert.equal(Math.min(...readXs(vertices)), 0);
-    assert.equal(Math.max(...readXs(vertices)), 2);
-  });
-
-  it("builds the trimesh from shape faces without render geometry", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "ramp")]);
-
-    collider.rebuildChunk("a", createCollision(makeChunk([[1, 0, 0]])));
-
-    assert.equal(world.colliderCalls.length, 1);
-    const { vertices, indices } = world.colliderCalls[0].desc;
-    assert.ok(vertices && indices);
-    assert.equal(Math.min(...readXs(vertices)), 1);
-    assert.equal(Math.max(...readXs(vertices)), 2);
-    assert.equal(Math.max(...indices), (vertices.length / 3) - 1);
-  });
-
-  it("keeps non-collidable and box blocks out of the trimesh", () => {
+  it("lets a lower layer collide under a non-collidable block", () => {
     const { collider, world } = makeCollider([
-      makeBlockDef(1, "ramp"),
-      makeBlockDef(2, "ramp", { collidable: false }),
-      makeBlockDef(3, "cube")
+      makeBlockDef(1, "cube"),
+      makeBlockDef(2, "cube", { collidable: false })
     ]);
 
-    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1], [1, 0, 0, 2], [2, 0, 0, 3]])));
+    collider.rebuildChunk("a", createCollision([
+      makeChunk([[0, 0, 0, 2]]),
+      makeChunk([[0, 0, 0, 1]])
+    ]));
 
-    const trimesh = world.colliderCalls.find(({ desc }) => desc.vertices);
-    assert.equal(Math.max(...readXs(trimesh!.desc.vertices!)), 1);
-    assert.equal(world.colliderCalls.length, 2);
+    assert.equal(measureSurface(world.colliderCalls[0].desc).volume, 1);
   });
 
-  it("merges a solid block of cubes into a single cuboid", () => {
+  it("hides the faces two solid blocks press together", () => {
     const cells: Cell[] = [];
     for (let x = 0; x < 4; x++) {
       for (let y = 0; y < 2; y++) {
@@ -88,37 +56,62 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     collider.rebuildChunk("a", createCollision(makeChunk(cells)));
 
     assert.equal(world.colliderCalls.length, 1);
-    const { desc } = world.colliderCalls[0];
-    assert.deepEqual([desc.hx, desc.hy, desc.hz], [2, 1, 1.5]);
-    assert.deepEqual(desc.translation, { x: 2, y: 1, z: 1.5 });
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.volume, 24);
+    assert.equal(surface.area, 52);
+    assert.equal(surface.triangles, 104);
+    assert.ok(surface.welded);
   });
 
-  it("covers an L-shaped floor with cuboids of the same total volume", () => {
+  it("shares the vertices of neighbouring floor cells", () => {
     const cells: Cell[] = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1], [0, 0, 2]];
     const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
 
     collider.rebuildChunk("a", createCollision(makeChunk(cells)));
 
-    const volume = world.colliderCalls.reduce(
-      (total, { desc }) => total + (8 * desc.hx! * desc.hy! * desc.hz!),
-      0
-    );
-    assert.equal(volume, cells.length);
-    assert.equal(world.colliderCalls.length, 2);
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.volume, cells.length);
+    assert.equal(surface.vertices, 24);
+    assert.ok(surface.welded);
   });
 
-  it("sizes a slab cuboid to its half block, flipped by its transform", () => {
+  it("joins ramps and cubes into one trimesh", () => {
+    const { collider, world } = makeCollider([
+      makeBlockDef(1, "ramp"),
+      makeBlockDef(2, "ramp", { collidable: false }),
+      makeBlockDef(3, "cube")
+    ]);
+
+    collider.rebuildChunk(
+      "a",
+      createCollision(makeChunk([[0, 0, 0, 1], [1, 0, 0, 2], [2, 0, 0, 3]]))
+    );
+
+    assert.equal(world.colliderCalls.length, 1);
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.equal(surface.volume, 1.5);
+    assert.deepEqual([surface.min[0], surface.max[0]], [0, 3]);
+  });
+
+  it("sizes a slab to its half block, flipped by its transform", () => {
     const { collider, world } = makeCollider([makeBlockDef(1, "slabBottom")]);
     const flipped = VoxelTransform.pack({ flipY: true });
 
-    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0], [1, 0, 0, 1, flipped]])));
+    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1, flipped]])));
 
-    const boxes = world.colliderCalls
-      .map(({ desc }) => [desc.hy, desc.translation] as const)
-      .sort((a, b) => a[1]!.x - b[1]!.x);
-    assert.deepEqual(boxes, [
-      [0.25, { x: 0.5, y: 0.25, z: 0.5 }],
-      [0.25, { x: 1.5, y: 0.75, z: 0.5 }]
+    const surface = measureSurface(world.colliderCalls[0].desc);
+    assert.deepEqual([surface.min[1], surface.max[1]], [0.5, 1]);
+    assert.equal(surface.volume, 0.5);
+  });
+
+  it("keeps the side of a cube that a slab only half covers", () => {
+    const { collider, world } = makeCollider([
+      makeBlockDef(1, "cube"),
+      makeBlockDef(2, "slabBottom")
     ]);
+
+    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1], [1, 0, 0, 2]])));
+
+    assert.equal(measureSurface(world.colliderCalls[0].desc).area, 9.5);
   });
 });

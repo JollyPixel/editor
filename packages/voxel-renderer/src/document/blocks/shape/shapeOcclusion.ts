@@ -6,7 +6,6 @@ import {
 } from "../../geometry/faceDirection.ts";
 import {
   isBoundaryFace,
-  type FaceDefinition,
   type FacePlacement
 } from "../face/index.ts";
 
@@ -33,7 +32,7 @@ export function computeSideCoverage(
 }
 
 export function computeOcclusionMask(
-  faces: readonly FaceDefinition[]
+  faces: Iterable<FacePlacement>
 ): number {
   const coverage = computeSideCoverage(faces);
 

@@ -82,7 +82,8 @@ Where the contract leaves a case open, Rapier decides:
   or kinematic.
 - `castRay()` treats shapes as solid: a ray starting inside a collider hits it
   at distance 0.
-- A trimesh collides on both faces.
+- A trimesh smooths every edge two of its triangles share, even when they
+  repeat the positions instead of sharing indices.
 
 ## 📃 License
 

@@ -7,6 +7,10 @@ import type {
 } from "../../document/world/VoxelWorld.ts";
 import type { VoxelCoord } from "../../document/world/types.ts";
 import {
+  FACE_OFFSETS,
+  type Vec3
+} from "../../document/geometry/faceDirection.ts";
+import {
   AUTHORED_LAYER_VISIBILITY,
   type MeshableLayerVisibility
 } from "../meshing/types.ts";
@@ -108,14 +112,32 @@ export class ChunkMeshLayout {
   collectMembers(
     target: ChunkMeshTarget
   ): IterableLayerChunk[] {
+    return this.#membersAt(target, [0, 0, 0]);
+  }
+
+  collectNeighbours(
+    target: ChunkMeshTarget
+  ): VoxelChunk[][] {
+    return FACE_OFFSETS.map(
+      (offset) => this.#membersAt(target, offset).map(({ chunk }) => chunk)
+    );
+  }
+
+  #membersAt(
+    target: ChunkMeshTarget,
+    offset: Readonly<Vec3>
+  ): IterableLayerChunk[] {
     const layers = this.#world.layers();
+    const cx = target.cx + offset[0];
+    const cy = target.cy + offset[1];
+    const cz = target.cz + offset[2];
 
     if (target.kind === "layer") {
       const { layer } = target;
       const chunk = layers.includes(layer) &&
         this.#visibility.isVisible(layer) &&
         !this.composites(layer) ?
-        layer.chunkAt(target.cx, target.cy, target.cz) :
+        layer.chunkAt(cx, cy, cz) :
         undefined;
 
       return chunk === undefined ? [] : [{ layer, chunk }];
@@ -130,9 +152,9 @@ export class ChunkMeshLayout {
 
       const { x, y, z } = candidate.position;
       const chunk = candidate.chunkAt(
-        target.cx - (x / size),
-        target.cy - (y / size),
-        target.cz - (z / size)
+        cx - (x / size),
+        cy - (y / size),
+        cz - (z / size)
       );
       if (chunk !== undefined) {
         members.push({ layer: candidate, chunk });

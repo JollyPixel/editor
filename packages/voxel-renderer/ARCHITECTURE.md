@@ -70,8 +70,12 @@ flowchart TB
 - A chunk mesh stores its faces grouped by direction. On WebGPU, each draw
   picks the groups that face its camera as indirect draws, in the shadow pass
   too (`PulledChunkMesh`).
+- `PhysicsVoxelCollider` turns a chunk into one welded trimesh: it records each
+  cell's collidable occlusion in a grid with a one-voxel shell read from the
+  neighbouring cells, then keeps the faces nothing covers.
 
-Code: `src/view/chunks`, `src/view/meshing`, `src/view/workers`.
+Code: `src/view/chunks`, `src/view/meshing`, `src/view/workers`,
+`src/view/collision`.
 
 ## Save and load
 
