@@ -33,6 +33,15 @@ describe("AssetPath", () => {
     assert.equal(AssetPath.parse("README").stem, "README");
   });
 
+  test("matches the longest of the given extensions its name ends in", () => {
+    const extensions = [".json", ".voxelmap.json", ".png"];
+
+    assert.equal(AssetPath.parse("maps/cave.voxelmap.json").matchExtension(extensions), ".voxelmap.json");
+    assert.equal(AssetPath.parse("config.json").matchExtension(extensions), ".json");
+    assert.equal(AssetPath.parse("png/README").matchExtension(extensions), null);
+    assert.equal(AssetPath.ROOT.matchExtension(extensions), null);
+  });
+
   test("renames within the same folder", () => {
     const path = AssetPath.parse("textures/stone");
 

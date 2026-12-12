@@ -84,7 +84,7 @@ describe("AssetTreeModel empty folders", () => {
         path: "scenes/level.v2.scene.json"
       }
     ], {
-      presenter: new AssetKindSet({
+      kindRules: new AssetKindSet({
         kinds: [
           {
             kind: "scene",
@@ -102,6 +102,31 @@ describe("AssetTreeModel empty folders", () => {
     assert.equal(model.planRename(scene, "forest")?.to.toString(), "scenes/forest.scene.json");
     assert.equal(model.planRename(scene, "forest.scene.json")?.to.toString(), "scenes/forest.scene.json");
     assert.equal(model.planRename(scene, "forest.v3")?.to.toString(), "scenes/forest.v3.scene.json");
+  });
+
+  test("renames an asset to another extension of its kind", () => {
+    const model = new AssetTreeModel([
+      {
+        id: "notes",
+        kind: "text",
+        path: "docs/notes.md"
+      }
+    ], {
+      kindRules: new AssetKindSet({
+        kinds: [
+          {
+            kind: "text",
+            label: "Text",
+            extension: ".md",
+            extensions: [".md", ".json"]
+          }
+        ],
+        editors: [],
+        maxContentBytes: 1024
+      })
+    });
+
+    assert.equal(model.planRename(assetNodeId("notes"), "config.json")?.to.toString(), "docs/config.json");
   });
 
   test("tags an asset relocation with its node type", () => {

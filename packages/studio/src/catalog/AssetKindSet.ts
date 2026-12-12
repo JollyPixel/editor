@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import { AssetPath } from "@jolly-pixel/asset";
 import type {
   IconName,
   JollyOption
@@ -8,7 +7,9 @@ import type { CapabilityDeclaration } from "@jolly-pixel/network";
 import type { KindPreview } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import type { AssetKindPresenter } from "./AssetTreeModel.ts";
+import type { AssetKindRules } from "./AssetTreeModel.ts";
+import { AssetPath } from "./AssetPath.ts";
+import { InvalidAssetNameError } from "./errors/InvalidAssetNameError.ts";
 
 // CONSTANTS
 const kFallbackIcon: IconName = "file";
@@ -43,13 +44,18 @@ export interface KindEditorRow {
   readonly kinds: readonly AssetKindEntry[];
 }
 
+interface ExtensionMatch {
+  readonly entry: AssetKindEntry;
+  readonly extension: string;
+}
+
 export interface AssetKindSetInit {
   kinds: Iterable<AssetKindEntry>;
   editors: Iterable<KindEditor>;
   maxContentBytes: number;
 }
 
-export class AssetKindSet implements AssetKindPresenter {
+export class AssetKindSet implements AssetKindRules {
   static readonly EMPTY = new AssetKindSet({
     kinds: [],
     editors: [],
@@ -134,18 +140,26 @@ export class AssetKindSet implements AssetKindPresenter {
   resolve(
     name: string
   ): AssetKindEntry | undefined {
-    const path = new AssetPath(name);
-    let resolved: AssetKindEntry | undefined;
-    let longest = 0;
-    for (const entry of this.entries) {
-      const length = path.matchExtension(entry.extensions)?.length ?? 0;
-      if (length > longest) {
-        resolved = entry;
-        longest = length;
-      }
+    return this.#match(AssetPath.parse(name))?.entry;
+  }
+
+  nameAsset(
+    kind: string,
+    path: AssetPath,
+    name: string
+  ): AssetPath {
+    const match = this.#match(path.withName(name));
+    if (match !== undefined && match.entry.kind !== kind) {
+      throw new InvalidAssetNameError(
+        name,
+        `"${match.extension}" files are ${match.entry.label} assets`
+      );
     }
 
-    return resolved;
+    return path.withNameKeepingExtension(
+      name,
+      match?.extension ?? this.#findKindExtension(kind, path) ?? path.extension
+    );
   }
 
   contentLimit(
@@ -188,26 +202,41 @@ export class AssetKindSet implements AssetKindPresenter {
       : kNoEditorDetail;
   }
 
-  kindExtension(
-    kind: string
-  ): string | undefined {
-    return this.#byKind.get(kind)?.extension;
-  }
-
   trimExtension(
     kind: string,
     name: string
   ): string {
-    const extension = this.kindExtension(kind) ?? "";
-    if (
-      extension === "" ||
-      name === extension ||
-      !name.endsWith(extension)
-    ) {
-      return name;
+    const extension = this.#findKindExtension(kind, AssetPath.parse(name));
+
+    return extension === null || name === extension ?
+      name :
+      name.slice(0, -extension.length);
+  }
+
+  #match(
+    path: AssetPath
+  ): ExtensionMatch | undefined {
+    let match: ExtensionMatch | undefined;
+    for (const entry of this.entries) {
+      const extension = path.matchExtension(entry.extensions);
+      if (extension !== null && extension.length > (match?.extension.length ?? 0)) {
+        match = {
+          entry,
+          extension
+        };
+      }
     }
 
-    return name.slice(0, -extension.length);
+    return match;
+  }
+
+  #findKindExtension(
+    kind: string,
+    path: AssetPath
+  ): string | null {
+    return path.matchExtension(
+      this.#byKind.get(kind)?.extensions ?? []
+    );
   }
 
   toOptions(): JollyOption<string>[] {

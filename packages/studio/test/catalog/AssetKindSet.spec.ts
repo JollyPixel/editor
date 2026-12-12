@@ -11,6 +11,8 @@ import {
   newAssetName,
   type AssetKindEntry
 } from "../../src/catalog/AssetKindSet.ts";
+import { AssetPath } from "../../src/catalog/AssetPath.ts";
+import { InvalidAssetNameError } from "../../src/catalog/errors/InvalidAssetNameError.ts";
 
 // CONSTANTS
 const kMap: AssetKindEntry = {
@@ -171,6 +173,89 @@ describe("AssetKindSet", () => {
       kKinds.trimExtension("voxelmap", ".voxelmap.json"),
       ".voxelmap.json"
     );
+  });
+
+  describe("nameAsset", () => {
+    const kinds = new AssetKindSet({
+      kinds: [
+        kMap,
+        kTexture,
+        {
+          kind: "text",
+          label: "Text",
+          extension: ".md",
+          extensions: [".md", ".txt", ".json"]
+        }
+      ],
+      editors: [],
+      maxContentBytes: 1024
+    });
+    const draft = AssetPath.parse("docs/New text.md");
+
+    test("keeps a name ending in an extension of the kind", () => {
+      const cases: Array<[string, string]> = [
+        ["config.json", "docs/config.json"],
+        ["notes.txt", "docs/notes.txt"],
+        ["README.md", "docs/README.md"]
+      ];
+
+      for (const [name, path] of cases) {
+        assert.equal(kinds.nameAsset("text", draft, name).toString(), path, name);
+      }
+    });
+
+    test("appends the extension the asset already has when the name has none of a kind", () => {
+      assert.equal(kinds.nameAsset("text", draft, "README").toString(), "docs/README.md");
+      assert.equal(kinds.nameAsset("text", draft, "notes.v2").toString(), "docs/notes.v2.md");
+      assert.equal(
+        kinds.nameAsset("text", AssetPath.parse("docs/config.json"), "settings").toString(),
+        "docs/settings.json"
+      );
+      assert.equal(
+        kinds.nameAsset("voxelmap", AssetPath.parse("maps/a.voxelmap.json"), "cave").toString(),
+        "maps/cave.voxelmap.json"
+      );
+      assert.equal(
+        kinds.nameAsset("binary", AssetPath.parse("data/a.bin"), "b").toString(),
+        "data/b.bin"
+      );
+    });
+
+    test("keeps a name already ending in the extension of an asset of an unlisted kind", () => {
+      assert.equal(
+        kinds.nameAsset("binary", AssetPath.parse("data/a.bin"), "b.bin").toString(),
+        "data/b.bin"
+      );
+      assert.equal(
+        AssetKindSet.EMPTY.nameAsset("text", AssetPath.parse("docs/notes.md"), "readme.md").toString(),
+        "docs/readme.md"
+      );
+    });
+
+    test("displays a name without whichever extension of its kind it ends in", () => {
+      assert.equal(kinds.trimExtension("text", "config.json"), "config");
+      assert.equal(kinds.trimExtension("text", "notes.md"), "notes");
+    });
+
+    test("refuses a name ending in the extension of another kind", () => {
+      assert.throws(
+        () => kinds.nameAsset("text", draft, "logo.png"),
+        new InvalidAssetNameError("logo.png", "\".png\" files are Texture assets")
+      );
+      assert.throws(
+        () => kinds.nameAsset("text", draft, "cave.voxelmap.json"),
+        InvalidAssetNameError
+      );
+      assert.throws(
+        () => kinds.nameAsset("voxelmap", AssetPath.parse("maps/a.voxelmap.json"), "cave.json"),
+        InvalidAssetNameError
+      );
+    });
+
+    test("refuses an empty or extension-only name", () => {
+      assert.throws(() => kinds.nameAsset("text", draft, ""), InvalidAssetNameError);
+      assert.throws(() => kinds.nameAsset("text", draft, ".json"), InvalidAssetNameError);
+    });
   });
 
   test("offers the listed kinds in order", () => {

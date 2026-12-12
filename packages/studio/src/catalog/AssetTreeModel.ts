@@ -41,10 +41,14 @@ export type AssetNodeData = AssetFolderData | AssetLeafData;
 
 export type AssetTreeNode = TreeNode<AssetNodeData>;
 
-export interface AssetKindPresenter {
+export interface AssetKindRules {
   kindIcon(kind: string): IconName | undefined;
   kindDetail(kind: string): string | undefined;
-  kindExtension(kind: string): string | undefined;
+  nameAsset(
+    kind: string,
+    path: AssetPath,
+    name: string
+  ): AssetPath;
 }
 
 export interface AssetDependencies {
@@ -53,7 +57,7 @@ export interface AssetDependencies {
 }
 
 export interface AssetTreeOptions {
-  presenter?: AssetKindPresenter;
+  kindRules?: AssetKindRules;
   /**
    * Shows only the assets of this kind, their companions, and the folders on
    * their paths. Folder relocations and deletions cover every asset under them.
@@ -110,14 +114,14 @@ export class AssetTreeModel {
   #assets = new Map<string, AssetLeafData>();
   #companions: AssetCompanions;
   #dependencies: AssetDependencies | undefined;
-  #presenter: AssetKindPresenter | undefined;
+  #kindRules: AssetKindRules | undefined;
 
   constructor(
     records: Iterable<AssetRecordData>,
     options: AssetTreeOptions = {}
   ) {
     this.nodes = [];
-    this.#presenter = options.presenter;
+    this.#kindRules = options.kindRules;
     for (const record of records) {
       this.#assets.set(record.id, {
         type: "asset",
@@ -141,7 +145,7 @@ export class AssetTreeModel {
       if (!options.kind || kinds.includes(options.kind)) {
         leaves.set(asset.id, {
           asset,
-          node: assetNode(asset, options.presenter)
+          node: assetNode(asset, options.kindRules)
         });
       }
     }
@@ -234,7 +238,7 @@ export class AssetTreeModel {
     }
 
     const to = data.type === "asset" ?
-      data.path.withNameKeepingExtension(name, this.#keptExtension(data)) :
+      this.#renamed(data, name) :
       data.path.withName(name);
     if (to.equals(data.path)) {
       return null;
@@ -371,14 +375,12 @@ export class AssetTreeModel {
     };
   }
 
-  #keptExtension(
-    asset: AssetLeafData
-  ): string {
-    const extension = this.#presenter?.kindExtension(asset.kind) ?? "";
-
-    return extension !== "" && asset.path.name.endsWith(extension) ?
-      extension :
-      asset.path.extension;
+  #renamed(
+    asset: AssetLeafData,
+    name: string
+  ): AssetPath {
+    return this.#kindRules?.nameAsset(asset.kind, asset.path, name) ??
+      asset.path.withNameKeepingExtension(name);
   }
 
   #ownerLeaf(
@@ -493,13 +495,13 @@ export class AssetTreeModel {
 
 function assetNode(
   data: AssetLeafData,
-  presenter: AssetKindPresenter | undefined
+  kindRules: AssetKindRules | undefined
 ): AssetTreeNode {
   return {
     id: assetNodeId(data.id),
     label: data.path.name,
-    icon: presenter?.kindIcon(data.kind),
-    detail: presenter?.kindDetail(data.kind),
+    icon: kindRules?.kindIcon(data.kind),
+    detail: kindRules?.kindDetail(data.kind),
     renamable: true,
     data
   };
