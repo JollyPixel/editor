@@ -37,7 +37,6 @@ export class RenderingPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-row-gap, 4px);
-      padding: var(--jolly-space-2, 8px);
       overflow: auto;
     }
 

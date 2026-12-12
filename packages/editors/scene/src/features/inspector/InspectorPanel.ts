@@ -77,11 +77,9 @@ export class InspectorPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-row-gap, 4px);
-      padding: var(--jolly-space-2, 8px);
       overflow: auto;
 
       --jolly-label-width: 12ch;
-      --jolly-field-inset-start: 0px;
     }
 
     jolly-transform {

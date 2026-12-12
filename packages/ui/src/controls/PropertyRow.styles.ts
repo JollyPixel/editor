@@ -4,6 +4,7 @@ import { css } from "lit";
 // Import Internal Dependencies
 import { kFallback } from "../theme/styles/fallbacks.ts";
 import { truncate } from "../theme/styles/mixins.ts";
+import { fieldLabelGap } from "../field/fieldMixins.ts";
 
 export const propertyRowStyles = css`
   :host {
@@ -24,16 +25,21 @@ export const propertyRowStyles = css`
      */
     padding-inline: calc(
         var(--jolly-gutter-width, 0px) +
-          var(--jolly-field-inset-end, 0px)
+          min(
+            var(--jolly-field-inset-start, var(--jolly-space-1, 4px)),
+            var(--jolly-field-inset-end, 0px)
+          )
       )
       var(--jolly-field-inset-end, 0);
   }
 
   .row:has(.label-cell > *) {
+    ${fieldLabelGap}
+
     padding-inline-start: calc(
       var(--jolly-gutter-width, 0px) +
         var(--jolly-field-inset-start, var(--jolly-space-1, 4px)) +
-        var(--jolly-space-1, 4px)
+        var(--jolly-field-label-offset)
     );
   }
 
@@ -117,6 +123,8 @@ export const propertyRowStyles = css`
    * Align descriptions with field help text.
    */
   .description {
+    ${fieldLabelGap}
+
     display: flex;
     align-items: flex-start;
     gap: var(--jolly-space-1, 4px);
@@ -124,7 +132,7 @@ export const propertyRowStyles = css`
     margin-inline: calc(
         var(--jolly-gutter-width, 0px) +
           var(--jolly-field-inset-start, var(--jolly-space-1, 4px)) +
-          var(--jolly-space-1, 4px)
+          var(--jolly-field-label-offset)
       )
       var(--jolly-field-inset-end, 0);
     color: var(--jolly-text-muted);

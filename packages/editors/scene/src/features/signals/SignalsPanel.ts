@@ -71,14 +71,15 @@ export class SignalsPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-row-gap, 4px);
-      padding: var(--jolly-space-2, 8px);
       overflow: auto;
     }
 
     .signal,
     .connection,
     .draft {
-      padding-inline: var(--jolly-space-2, 8px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .signal,
@@ -98,7 +99,9 @@ export class SignalsPanel extends LitElement {
     }
 
     .connection {
-      padding-inline-start: var(--jolly-space-3, 12px);
+      padding-inline-start: calc(
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px)) + var(--jolly-space-2, 8px)
+      );
       color: var(--jolly-text-muted);
     }
 
@@ -125,7 +128,9 @@ export class SignalsPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-row-gap, 4px);
-      padding-inline-start: var(--jolly-space-3, 12px);
+      padding-inline-start: calc(
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px)) + var(--jolly-space-2, 8px)
+      );
     }
 
     .actions {

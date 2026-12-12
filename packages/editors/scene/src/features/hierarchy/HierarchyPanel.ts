@@ -62,7 +62,10 @@ export class HierarchyPanel extends LitElement {
     .actions {
       display: flex;
       gap: var(--jolly-space-1, 4px);
-      padding: var(--jolly-space-1, 4px);
+      padding-block: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .tree-options {
@@ -70,7 +73,10 @@ export class HierarchyPanel extends LitElement {
     }
 
     jolly-search {
-      margin: 0 var(--jolly-space-1, 4px) var(--jolly-space-1, 4px);
+      margin-block-end: var(--jolly-space-1, 4px);
+      margin-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .isolation {
@@ -96,7 +102,9 @@ export class HierarchyPanel extends LitElement {
 
       flex: 1 1 auto;
       overflow: auto;
-      padding-inline: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
   `;
 

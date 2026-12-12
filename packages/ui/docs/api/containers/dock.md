@@ -84,6 +84,17 @@ Every pane of the dock, grouped ones included.
 - On an overlay dock, the handle sits just past the inner edge.
 - `--jolly-dock-handle-size` sets the thickness (`4px`).
 
+## Field inset
+
+A right dock that is not an overlay mirrors the field
+[insets](../field/shared-field-api.md#insets) of a left dock: fields start
+flush against its resize handle, with `--jolly-field-inset-start` and
+`--jolly-field-label-gap` at `0px`, and `--jolly-field-inset-end` is
+`--jolly-space-1`. In the primary column the
+end inset is `--jolly-edge-end`, falling back to `--jolly-space-1`, so fields
+stop short of the window edge and end flush on a page that sets
+`--jolly-edge-end: 0px`, such as one framed by a host.
+
 ## Second column
 
 - Only a left or right `double` dock that is not an overlay opens a second
