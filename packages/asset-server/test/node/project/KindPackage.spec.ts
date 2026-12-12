@@ -16,6 +16,7 @@ import {
   loadedKind,
   packageLoader
 } from "../../helpers/kindPackages.ts";
+import { tileHandler } from "../../helpers/kinds.ts";
 
 describe("KindPackage", () => {
   test("builds the handlers of ASSET_KINDS with its options", async() => {
@@ -81,6 +82,24 @@ describe("KindPackage", () => {
         preview: "server"
       },
       loadedKind("beta")
+    ]);
+  });
+
+  test("lists the extensions of the part files a kind stores beside its content", async() => {
+    const loaded = await KindPackage.load("kind-tiles", {}, packageLoader({
+      "kind-tiles": {
+        ASSET_KINDS: {
+          ...kindPackage(["tiles"]),
+          handlers: () => [tileHandler()]
+        }
+      }
+    }));
+
+    assert.deepEqual(loaded.descriptors, [
+      {
+        ...loadedKind("tiles"),
+        parts: [".tile"]
+      }
     ]);
   });
 

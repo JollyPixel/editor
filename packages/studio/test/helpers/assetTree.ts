@@ -361,6 +361,10 @@ export class FakeTreeCatalog implements AssetTreeCatalog {
     return new Uint8Array();
   }
 
+  async read(): Promise<Uint8Array> {
+    return new Uint8Array();
+  }
+
   async planImport(): Promise<ImportPlan> {
     throw new CatalogRejectedError("not an asset archive", CATALOG_PLAN);
   }

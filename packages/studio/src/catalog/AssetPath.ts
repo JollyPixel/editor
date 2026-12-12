@@ -53,6 +53,22 @@ export class AssetPath {
     );
   }
 
+  matchExtension(
+    extensions: Iterable<string>
+  ): string | null {
+    let matched: string | null = null;
+    for (const extension of extensions) {
+      if (
+        extension.length > (matched?.length ?? 0) &&
+        this.name.endsWith(extension)
+      ) {
+        matched = extension;
+      }
+    }
+
+    return matched;
+  }
+
   child(
     name: string
   ): AssetPath {

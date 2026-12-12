@@ -28,7 +28,8 @@ export function loadedKind(
     ...kindDescriptor(kind),
     convertsFrom,
     extensions: [`.${kind}`],
-    companions: []
+    companions: [],
+    parts: []
   };
 }
 

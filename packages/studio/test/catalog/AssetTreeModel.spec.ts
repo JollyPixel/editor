@@ -67,10 +67,10 @@ describe("AssetTreeModel", () => {
 
   test("resolves icons and details per kind", () => {
     const model = new AssetTreeModel(TREE_RECORDS, {
-      presenter: {
+      kindRules: {
         kindIcon: (kind) => (kind === "voxelmap" ? "map" : undefined),
         kindDetail: (kind) => (kind === "binary" ? "no editor" : undefined),
-        kindExtension: () => undefined
+        nameAsset: (_kind, path, name) => path.withName(name)
       }
     });
 

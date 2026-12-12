@@ -12,6 +12,7 @@ import {
   AssetTreeModel,
   assetNodeId,
   folderNodeId,
+  type AssetLeafData,
   type AssetRelocation
 } from "../../../src/catalog/AssetTreeModel.ts";
 import { commandsFailingAt } from "../../helpers/assetCommands.ts";
@@ -140,6 +141,34 @@ describe("AssetCommands", () => {
 
     assert.deepEqual(owner.errors, ["Deleted 1 of 2 assets: disk full"]);
     assert.deepEqual(folder.errors, ['Deleted 1 of 3 assets under "maps": disk full']);
+  });
+
+  test("downloads the stored file of an asset under its name, or reports the failure", async(t) => {
+    const blobs: Blob[] = [];
+    const names: string[] = [];
+    t.mock.method(URL, "createObjectURL", (blob: Blob) => {
+      blobs.push(blob);
+
+      return "blob:asset";
+    });
+    t.mock.method(URL, "revokeObjectURL", () => undefined);
+    t.mock.method(HTMLAnchorElement.prototype, "click", function click(this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    const { commands, errors } = commandsFailingAt(1);
+    const asset: AssetLeafData = {
+      type: "asset",
+      id: "readme",
+      kind: "text",
+      path: AssetPath.parse("docs/README.md")
+    };
+
+    await commands.download(asset);
+    await commands.download(asset);
+
+    assert.deepEqual(names, ["README.md"]);
+    assert.equal(await blobs[0]?.text(), "readme");
+    assert.deepEqual(errors, ['Could not download "README.md": disk full']);
   });
 
   test("creates a folder, or reports the refusal", async() => {

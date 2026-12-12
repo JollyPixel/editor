@@ -118,6 +118,11 @@ export function commandsFailingAt(
     },
     replace: async() => {
       return { replaced: true };
+    },
+    read: async(assetId) => {
+      await call("read", assetId);
+
+      return new TextEncoder().encode(assetId);
     }
   };
   const errors: string[] = [];

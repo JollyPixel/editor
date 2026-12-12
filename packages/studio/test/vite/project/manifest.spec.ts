@@ -51,19 +51,22 @@ const kManifest = {
       ...BLOCKSET_ASSET,
       convertsFrom: [],
       extensions: [BLOCKSET_ASSET.extension],
-      companions: []
+      companions: [],
+      parts: []
     },
     {
       ...VOXEL_MAP_ASSET,
       convertsFrom: [],
       extensions: [VOXEL_MAP_ASSET.extension],
-      companions: [BLOCKSET_ASSET.kind]
+      companions: [BLOCKSET_ASSET.kind],
+      parts: []
     },
     {
       ...TEXTURE_ASSET,
       convertsFrom: [],
       extensions: [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ktx2"],
       companions: [],
+      parts: [],
       preview: "server"
     }
   ],

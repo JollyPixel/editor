@@ -291,10 +291,7 @@ export class AssetTreeView {
 
     const path = name === null ?
       null :
-      this.#plan(() => draft.path.withNameKeepingExtension(
-        name,
-        draft.entry.extension
-      ));
+      this.#plan(() => this.#kinds.nameAsset(draft.entry.kind, draft.path, name));
     const companions = path === null ?
       null :
       await new CompanionChoice(draft.entry, this.#kinds, this.#catalog).ask(this.#prompts);
@@ -360,8 +357,9 @@ export class AssetTreeView {
       case "replace":
         void this.#replace(asset);
         break;
+      case "download":
       case "export":
-        void this.#commands.export(asset);
+        void this.#commands[action](asset);
         break;
       case "share":
         this.#prompts.share?.(asset);
@@ -721,7 +719,7 @@ export class AssetTreeView {
 
     const kind = this.#kinds.has(this.#kind) ? this.#kind : null;
     const model = new AssetTreeModel(records, {
-      presenter: this.#kinds,
+      kindRules: this.#kinds,
       kind,
       dependencies: this.#catalog.dependencies,
       folders: folderNames
