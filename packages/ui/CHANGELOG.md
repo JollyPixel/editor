@@ -1,5 +1,21 @@
 # @jolly-pixel/ui
 
+## 5.2.0
+
+### Minor Changes
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a) Thanks [@fraxken](https://github.com/fraxken)! - Editor toolbar: a searchable asset breadcrumb, a History list, a read-only banner and one More actions menu. `jolly-dock-layout` zeroes `--jolly-edge-start`/`--jolly-edge-end` beside an expanded dock; `ContextMenuItem` takes a `shortcut`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e) Thanks [@fraxken](https://github.com/fraxken)! - Scene, voxel-map and voxel-model view controls move to the editor toolbar. `ContextMenuItem` takes `checked`, `PopoverController` reports hover opens and calls `onPin`, and `--jolly-button-pressed-bg` styles a pressed `jolly-button`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663) Thanks [@fraxken](https://github.com/fraxken)! - Open an editor in its own window by dragging its tab out, with Ctrl+Shift+O or from the asset browser. `jolly-tab` gains `detachable` and `detached`, and a busy tab draws a line: style `::part(loading)` instead of `::part(busy)`.
+
+### Patch Changes
+
+- [#1411](https://github.com/JollyPixel/editor/pull/1411) [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379) Thanks [@fraxken](https://github.com/fraxken)! - Number fields, sliders and points keep values inside `min`/`max` and can reach a bound off the step grid. Tree keyboard moves skip the moved branch's rows. OKHSL and OKHSV no longer give NaN at the ends of lightness.
+- Updated dependencies [[`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379)]:
+  - @jolly-pixel/color@3.0.1
+
 ## 5.1.0
 
 ### Minor Changes

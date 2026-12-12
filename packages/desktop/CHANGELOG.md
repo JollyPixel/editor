@@ -1,5 +1,54 @@
 # @jolly-pixel/desktop
 
+## 0.3.0
+
+### Minor Changes
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a) Thanks [@fraxken](https://github.com/fraxken)! - Editor toolbar: a searchable asset breadcrumb, a History list, a read-only banner and one More actions menu. `jolly-dock-layout` zeroes `--jolly-edge-start`/`--jolly-edge-end` beside an expanded dock; `ContextMenuItem` takes a `shortcut`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e) Thanks [@fraxken](https://github.com/fraxken)! - Scene, voxel-map and voxel-model view controls move to the editor toolbar. `ContextMenuItem` takes `checked`, `PopoverController` reports hover opens and calls `onPin`, and `--jolly-button-pressed-bg` styles a pressed `jolly-button`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663) Thanks [@fraxken](https://github.com/fraxken)! - Open an editor in its own window by dragging its tab out, with Ctrl+Shift+O or from the asset browser. `jolly-tab` gains `detachable` and `detached`, and a busy tab draws a line: style `::part(loading)` instead of `::part(busy)`.
+
+- [#1409](https://github.com/JollyPixel/editor/pull/1409) [`7feb392`](https://github.com/JollyPixel/editor/commit/7feb3928e4c0bbf170fe09f266170474e7922fac) Thanks [@fraxken](https://github.com/fraxken)! - Add `Welcome` and `lantern.greet()`: a first-visit dialog where the user picks how to start, from exploring alone to a full course of tours, now in the voxel-map editor. `lantern.reset()` starts it all over. Replace `Tour.followUp` with a welcome path listing tours in order.
+
+- [#1418](https://github.com/JollyPixel/editor/pull/1418) [`b1e88a6`](https://github.com/JollyPixel/editor/commit/b1e88a6c699336214249faefdcafa2148155c92c) Thanks [@fraxken](https://github.com/fraxken)! - Add an experimental Box3D physics engine, plus shape casts, overlaps, collision groups and contact points; ray casts now skip sensors. Custom backends must add `castShape()`, `overlapShape()` and `ContactEvent.touch`, and code using `RayHit` or `ActorRayHit` must use `CastHit` or `ActorCastHit`.
+
+- [#1418](https://github.com/JollyPixel/editor/pull/1418) [`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581) Thanks [@fraxken](https://github.com/fraxken)! - Voxel maps now collide as one smooth trimesh per chunk, so bodies no longer bump on block edges; a body starting inside a block falls through. Rapier trimeshes now smooth shared edges and, like Box3D, collide on front faces only. `computeOcclusionMask()` now accepts any `FacePlacement` iterable.
+
+### Patch Changes
+
+- [#1412](https://github.com/JollyPixel/editor/pull/1412) [`09d67b3`](https://github.com/JollyPixel/editor/commit/09d67b3efe68c35c510fa5ffcc2e65ecc16f61af) Thanks [@fraxken](https://github.com/fraxken)! - Each release now lists its installers' SHA-256 checksums in a `SHA256SUMS` file.
+
+- [#1415](https://github.com/JollyPixel/editor/pull/1415) [`2af409e`](https://github.com/JollyPixel/editor/commit/2af409e59ad869a1b267b9090f1ae8409da31764) Thanks [@fraxken](https://github.com/fraxken)! - Editors open faster: their code is compiled in the background while it loads.
+
+- [#1416](https://github.com/JollyPixel/editor/pull/1416) [`ca3b774`](https://github.com/JollyPixel/editor/commit/ca3b774e1a475e589fad98305365a561400c251c) Thanks [@fraxken](https://github.com/fraxken)! - The texture size fields in the pixel-art bottom bar line up and sit evenly spaced from the separators.
+
+- [#1411](https://github.com/JollyPixel/editor/pull/1411) [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379) Thanks [@fraxken](https://github.com/fraxken)! - Number fields, sliders and points keep values inside `min`/`max` and can reach a bound off the step grid. Tree keyboard moves skip the moved branch's rows. OKHSL and OKHSV no longer give NaN at the ends of lightness.
+- Updated dependencies [[`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581)]:
+  - @jolly-pixel/voxel.renderer@9.2.0
+  - @jolly-pixel/editor.environment@0.1.0
+  - @jolly-pixel/editor.host@1.0.0
+  - @jolly-pixel/editor.model@0.1.0
+  - @jolly-pixel/editor.pixel-art@1.1.0
+  - @jolly-pixel/editor.scene@0.1.0
+  - @jolly-pixel/editor.script@0.1.0
+  - @jolly-pixel/editor.sound@0.1.0
+  - @jolly-pixel/editor.texture@0.1.0
+  - @jolly-pixel/editor.voxel-map@1.2.0
+  - @jolly-pixel/editor.voxel-model@1.0.3
+  - @jolly-pixel/studio@0.1.0
+  - @jolly-pixel/asset.scene@0.1.0
+  - @jolly-pixel/asset.voxel-map@1.0.0
+  - @jolly-pixel/asset.pixel-art@1.0.0
+  - @jolly-pixel/golem@0.1.0
+  - @jolly-pixel/pixel-draw.renderer@9.1.1
+  - @jolly-pixel/server@0.1.0
+  - @jolly-pixel/asset.model@0.1.0
+  - @jolly-pixel/asset.script@0.1.0
+  - @jolly-pixel/asset.sound@0.1.0
+  - @jolly-pixel/asset.voxel-model@1.0.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/runtime",
   "description": "Renderer-agnostic game runtime for browsers and Electron",
-  "version": "8.0.0",
+  "version": "8.0.1",
   "type": "module",
   "exports": {
     ".": {
