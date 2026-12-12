@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/pixel-draw.renderer",
   "description": "Pixel-art drawing canvas and renderer",
-  "version": "9.1.0",
+  "version": "9.1.1",
   "type": "module",
   "exports": {
     ".": {

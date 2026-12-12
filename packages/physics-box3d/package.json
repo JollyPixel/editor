@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/physics.box3d",
   "description": "Box3D backend for physics",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "sideEffects": false,
   "exports": {

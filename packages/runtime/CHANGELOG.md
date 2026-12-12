@@ -1,5 +1,13 @@
 # @jolly-pixel/runtime
 
+## 8.0.1
+
+### Patch Changes
+
+- Updated dependencies [[`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a), [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e), [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379)]:
+  - @jolly-pixel/ui@5.2.0
+  - @jolly-pixel/loop@2.1.0
+
 ## 8.0.0
 
 ### Major Changes

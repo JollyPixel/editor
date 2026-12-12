@@ -1,5 +1,17 @@
 # @jolly-pixel/voxel.renderer
 
+## 9.2.0
+
+### Minor Changes
+
+- [#1418](https://github.com/JollyPixel/editor/pull/1418) [`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581) Thanks [@fraxken](https://github.com/fraxken)! - Voxel maps now collide as one smooth trimesh per chunk, so bodies no longer bump on block edges; a body starting inside a block falls through. Rapier trimeshes now smooth shared edges and, like Box3D, collide on front faces only. `computeOcclusionMask()` now accepts any `FacePlacement` iterable.
+
+### Patch Changes
+
+- Updated dependencies [[`b1e88a6`](https://github.com/JollyPixel/editor/commit/b1e88a6c699336214249faefdcafa2148155c92c), [`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581)]:
+  - @jolly-pixel/physics@3.0.0
+  - @jolly-pixel/backend.three@2.0.1
+
 ## 9.1.0
 
 ### Minor Changes

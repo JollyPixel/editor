@@ -1,5 +1,12 @@
 # @jolly-pixel/pixel-draw.renderer
 
+## 9.1.1
+
+### Patch Changes
+
+- Updated dependencies [[`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379)]:
+  - @jolly-pixel/color@3.0.1
+
 ## 9.1.0
 
 ### Minor Changes

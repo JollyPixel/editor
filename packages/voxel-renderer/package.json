@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/voxel.renderer",
   "description": "Voxel engine and renderer",
-  "version": "9.1.0",
+  "version": "9.2.0",
   "type": "module",
   "sideEffects": false,
   "exports": {

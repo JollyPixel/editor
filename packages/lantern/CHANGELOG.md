@@ -1,5 +1,20 @@
 # @jolly-pixel/lantern
 
+## 2.0.0
+
+### Major Changes
+
+- [#1409](https://github.com/JollyPixel/editor/pull/1409) [`7feb392`](https://github.com/JollyPixel/editor/commit/7feb3928e4c0bbf170fe09f266170474e7922fac) Thanks [@fraxken](https://github.com/fraxken)! - Add `Welcome` and `lantern.greet()`: a first-visit dialog where the user picks how to start, from exploring alone to a full course of tours, now in the voxel-map editor. `lantern.reset()` starts it all over. Replace `Tour.followUp` with a welcome path listing tours in order.
+
+### Minor Changes
+
+- [#1409](https://github.com/JollyPixel/editor/pull/1409) [`3ecfebd`](https://github.com/JollyPixel/editor/commit/3ecfebdc5ab336473658e1e0e35b7da1594e3c85) Thanks [@fraxken](https://github.com/fraxken)! - The `jolly-lantern` tour card now shows a progress bar along its top edge, which shimmers while a step waits for the user.
+
+### Patch Changes
+
+- Updated dependencies [[`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a), [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e), [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379)]:
+  - @jolly-pixel/ui@5.2.0
+
 ## 1.2.1
 
 ### Patch Changes
