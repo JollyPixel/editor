@@ -19,7 +19,7 @@ interface ActorNode {
   seat(socket: Readonly<Mat4> | null): void;
   rename(name: string): void;
   show(visible: boolean): void;
-  enableLayer(layer: number): void;
+  applyLayers(layers: LayerMask): void;
   place(
     position: Readonly<Vec3>, // [x, y, z]
     quaternion: Readonly<Quat>, // [x, y, z, w]

@@ -12,6 +12,7 @@ import {
   RETENTION_FIELDS,
   SNAPSHOT_FIELDS,
   optionCaption,
+  renameLayer,
   sceneCaption,
   smoothPacingCaption,
   stepCaption
@@ -70,5 +71,25 @@ describe("projectFields", () => {
     assert.equal(sceneCaption(null), "Play (F5) runs the scene of the active tab.");
     assert.equal(sceneCaption("arena"), "Play (F5) starts the game from this scene.");
     assert.notEqual(smoothPacingCaption(true), smoothPacingCaption(false));
+  });
+
+  test("names a layer at its index, trimmed, keeping the other set", () => {
+    assert.deepEqual(
+      renameLayer({ render: ["World"], collision: ["Players"] }, "render", 2, "  UI "),
+      { render: ["World", "", "UI"], collision: ["Players"] }
+    );
+  });
+
+  test("drops the trailing unnamed layers of a renamed set", () => {
+    assert.deepEqual(
+      [
+        renameLayer({ render: ["World", "", "UI"], collision: [] }, "render", 2, ""),
+        renameLayer({ render: [], collision: [] }, "collision", 3, " ")
+      ],
+      [
+        { render: ["World"], collision: [] },
+        { render: [], collision: [] }
+      ]
+    );
   });
 });

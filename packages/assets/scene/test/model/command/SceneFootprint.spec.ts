@@ -38,6 +38,7 @@ function actorKeys(
   return [
     `name:${id}`,
     `visible:${id}`,
+    `layers:${id}`,
     `parent:${id}`,
     ...transformKeys(id),
     `components:${id}`
@@ -49,6 +50,7 @@ describe("SceneFootprint.conflictRefs", () => {
     [{ action: "node-added", nodes: [actor("D")] }, []],
     [{ action: "node-renamed", id: "A", name: "X" }, ["name:A"]],
     [{ action: "node-visibility", id: "A", visible: false }, ["visible:A"]],
+    [{ action: "actor-layers-changed", id: "A", layers: 0b10 }, ["layers:A"]],
     [
       { action: "actor-transformed", id: "A", transform: { scale: { x: 2, y: 2, z: 2 } } },
       ["transform:A:scale"]

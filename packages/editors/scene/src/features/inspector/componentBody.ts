@@ -11,6 +11,7 @@ import type {
   ComponentChange,
   JSONObject
 } from "@jolly-pixel/asset.scene/client";
+import type { LayerNames } from "@jolly-pixel/editor.host";
 import type {
   ContentBounds,
   DeclaredProperty,
@@ -39,6 +40,7 @@ import type { ScriptPropertiesChangeDetail } from "./ScriptPropertiesEditor.ts";
 import {
   checkboxField,
   colorField,
+  layersField,
   numberField,
   textField,
   vectorField,
@@ -47,7 +49,14 @@ import {
 
 export type ComponentBodyContext = Pick<
   SceneEditing,
-  "access" | "actions" | "components" | "assetSlots" | "draft" | "assets" | "live"
+  | "access"
+  | "actions"
+  | "components"
+  | "assetSlots"
+  | "draft"
+  | "assets"
+  | "live"
+  | "layerNames"
 >;
 
 interface ListEdit {
@@ -55,7 +64,7 @@ interface ListEdit {
   add: () => void;
   remove: (index: number) => void;
   apply: (index: number, action: ListItemAction) => void;
-  item: (index: number, field: InspectedField) => FieldEdit;
+  field: (index: number, field: InspectedField) => TemplateResult;
 }
 
 type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
@@ -66,6 +75,7 @@ export function renderComponentBody(
   context: ComponentBodyContext
 ): TemplateResult {
   const { draft, components } = context;
+  const names = context.layerNames.names;
   const entry = draft.component(stored);
   const kind = components.find(entry.type);
   if (kind === undefined) {
@@ -109,13 +119,11 @@ export function renderComponentBody(
               commit(inspection.applyAction(inspected, index, action, content));
             }
           },
-          item: (index, field) => {
-            return {
-              readOnly,
-              preview: (next) => preview(inspection.editItem(inspected, index, field, next)),
-              commit: (next) => commit(inspection.editItem(inspected, index, field, next))
-            };
-          }
+          field: (index, field) => renderRow(field, {
+            readOnly,
+            preview: (next) => preview(inspection.editItem(inspected, index, field, next)),
+            commit: (next) => commit(inspection.editItem(inspected, index, field, next))
+          }, names)
         });
       }
 
@@ -123,7 +131,7 @@ export function renderComponentBody(
         readOnly,
         preview: (next) => preview(inspection.edit(inspected, next)),
         commit: (next) => commit(inspection.edit(inspected, next))
-      });
+      }, names);
     })}
   `;
 }
@@ -172,7 +180,7 @@ function renderList(
           ?disabled=${edit.readOnly}
           @click=${() => edit.remove(index)}
         ></jolly-button>
-        ${fields.map((field) => renderRow(field, edit.item(index, field)))}
+        ${fields.map((field) => edit.field(index, field))}
       </jolly-folder>
     `)}
   `;
@@ -180,7 +188,8 @@ function renderList(
 
 function renderRow(
   inspected: InspectedField,
-  edit: FieldEdit
+  edit: FieldEdit,
+  names: LayerNames
 ): TemplateResult {
   const { row, value, fallback } = inspected;
 
@@ -191,6 +200,12 @@ function renderRow(
         max: row.max,
         step: row.step,
         fallback
+      });
+    case "layers":
+      return layersField(row.label, Number(value), edit, {
+        names: names.names(row.set ?? "render"),
+        count: row.count,
+        columns: row.columns
       });
     case "boolean":
       return checkboxField(row.label, value === true, edit);

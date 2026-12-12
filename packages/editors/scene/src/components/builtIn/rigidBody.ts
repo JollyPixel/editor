@@ -5,12 +5,16 @@ import {
   type DeclaredParameter,
   type FieldRow,
   type FormRow,
+  type LayersGrid,
   type ListItemAction,
   type SceneComponentKind,
   type SceneComponentSummary,
   type SignalKey
 } from "@jolly-pixel/editor.host/scene";
-import type { BodyKind } from "@jolly-pixel/physics";
+import {
+  COLLISION_GROUP_COUNT,
+  type BodyKind
+} from "@jolly-pixel/physics";
 import {
   COLLIDER_SETTINGS_DEFAULTS,
   type RigidBody,
@@ -33,6 +37,11 @@ type ColliderType = SceneColliderShape["type"];
 const kBody = new FormRows<SceneRigidBodySettings>();
 const kCollider = new FormRows<SceneColliderSettings>();
 const kSize = { min: 0, step: 0.05 } as const;
+const kCollisionGroups: LayersGrid = {
+  set: "collision",
+  count: COLLISION_GROUP_COUNT,
+  columns: 4
+};
 const kContactParameter: DeclaredParameter = {
   name: "contact",
   type: "ActorContact"
@@ -164,6 +173,8 @@ function colliderRows(
     kCollider.boolean(["sensor"], "Sensor"),
     kCollider.number(["friction"], "Friction", kSize),
     kCollider.number(["restitution"], "Restitution", UNIT_RANGE),
-    kCollider.number(["density"], "Density", kSize)
+    kCollider.number(["density"], "Density", kSize),
+    kCollider.layers(["groups", "memberships"], "Collision layer", kCollisionGroups),
+    kCollider.layers(["groups", "filter"], "Collision mask", kCollisionGroups)
   ];
 }

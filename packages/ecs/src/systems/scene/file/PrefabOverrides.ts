@@ -51,6 +51,7 @@ export class PrefabOverrides {
       ...rest
     } = file;
     const actor = this.actor(file.id) ?? {};
+    const layers = actor.layers ?? file.layers;
     const nested = file.prefab === undefined && file.template === undefined ?
       undefined :
       this.handedDown(file.id).over(PrefabOverrides.from(file.overrides)).toFile();
@@ -63,6 +64,7 @@ export class PrefabOverrides {
         InstancePath.join(instanceId, file.parentId),
       name: actor.name ?? file.name,
       visible: actor.visible ?? file.visible,
+      ...layers === undefined ? {} : { layers },
       transform: {
         ...file.transform,
         ...actor.transform

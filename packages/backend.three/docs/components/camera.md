@@ -41,6 +41,7 @@ interface CameraOptions {
   orthographicScale?: number;
   viewport?: RenderViewport | null;
   depth?: number;
+  cullingMask?: LayerMask | number;
   addAudioListener?: boolean;
   postProcessing?: PostProcessing | null;
   render?: boolean;
@@ -56,6 +57,7 @@ interface CameraOptions {
 | `orthographicScale` | `1` | Ortho half-height in world units |
 | `viewport` | `null` | Normalized rect, each value clamped to `[0, 1]`; `null` is the full canvas |
 | `depth` | `0` | Render order, lower first |
+| `cullingMask` | `LayerMask.ALL` | Layers the camera draws, as a `LayerMask` or its bits; see [layers](#layers) |
 | `addAudioListener` | `false` | Attaches the world's `THREE.AudioListener` |
 | `postProcessing` | `null` | Builds the camera's output node; see [post-processing](#post-processing) |
 | `render` | `true` | Registers the camera with the renderer; `false` keeps the settings without drawing |
@@ -84,6 +86,33 @@ world.createActor("p2").addComponent(CameraComponent, {
 });
 ```
 
+## Layers
+
+A camera draws the objects of an actor when its `cullingMask` shares at least
+one layer with the actor's `layers`, a `LayerMask` of `@jolly-pixel/ecs`.
+Every camera draws every layer by default, and every actor starts on layer 0.
+Lights follow the same rule: a camera lights its view only with the lights of
+the actors it draws.
+
+```ts
+import { LayerMask } from "@jolly-pixel/ecs";
+
+const kHud = 1;
+
+hud.layers = LayerMask.from([kHud]);
+world.createActor("hud-camera").addComponent(CameraComponent, {
+  cullingMask: LayerMask.from([kHud]),
+  depth: 1
+});
+mainCamera.configure({
+  cullingMask: LayerMask.ALL.without(kHud)
+});
+```
+
+`cullingMask` returns the camera's mask. In a scene file the Camera
+component stores it as `cullingMask` bits; bits that are not an integer from
+0 to `0xFFFFFFFF` read as every layer.
+
 ## Post-processing
 
 `postProcessing` returns the output node of a `THREE.RenderPipeline`
@@ -104,10 +133,10 @@ camera.postProcessing = null;
 ## Runtime changes
 
 `configure(settings)` takes any of `projectionMode`, `fov`, `near`, `far`,
-`orthographicScale`, `viewport` and `depth`, and keeps the ones it is not
-given. The projection matrix is rewritten at once; the render order applies
+`orthographicScale`, `viewport`, `depth` and `cullingMask`, and keeps the
+ones it is not given. The projection matrix is rewritten at once; the render order applies
 on the next draw. `settings` returns the current values, with `viewport` as
-a `Viewport`.
+a `Viewport` and `cullingMask` as a `LayerMask`.
 
 ```ts
 camera.configure({
@@ -120,7 +149,7 @@ camera.configure({
 ```
 
 A new `projectionMode` replaces `threeCamera` with one of the other kind,
-keeping its attached objects and layer mask:
+keeping its attached objects and culling mask:
 
 ```ts
 camera.configure({ projectionMode: "orthographic" });

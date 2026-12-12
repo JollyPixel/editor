@@ -117,7 +117,7 @@ const kPages = {
     tone: "teal",
     kind: "game",
     wide: true,
-    unsaved: (drafts) => drafts.changedIn(["game", "physics", "loop"])
+    unsaved: (drafts) => drafts.changedIn(["game", "physics", "loop", "layers"])
   },
   storage: {
     id: STORAGE_SECTION,

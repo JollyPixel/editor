@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   ComponentChange,
+  OverrideChange,
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 
@@ -142,6 +143,19 @@ describe("SceneBinding prefab instances", () => {
       { action: "component-overridden", id: instanceId, path: "knob", unset: { data: ["label"] } },
       { action: "component-overridden", id: instanceId, path: "knob", set: { assets: { map: null } } }
     ]);
+  });
+
+  test("puts an inner actor on the layers its instance overrides, until the override goes", () => {
+    const { level, doorId, instanceId, binding } = houseLevel();
+    const writes = new ActorWrites(level, sceneAccess());
+    const doorPath = `${instanceId}/${doorId}`;
+
+    writes.changeLayers(doorPath, 0b100);
+    const overridden = binding.actor(doorPath)!.layers.bits;
+    level.override(OverrideChange.actor({ id: instanceId, path: doorId, unset: ["layers"] }));
+
+    assert.strictEqual(overridden, 0b100);
+    assert.strictEqual(binding.actor(doorPath)!.layers.bits, 1);
   });
 
   test("drops an inner actor from the selection once its prefab no longer has it", () => {

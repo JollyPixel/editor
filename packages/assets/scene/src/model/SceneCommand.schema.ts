@@ -3,6 +3,7 @@ import {
   commandVariant,
   minProperties
 } from "@jolly-pixel/network";
+import { LayerMask } from "@jolly-pixel/ecs";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -14,6 +15,7 @@ const kIdSchema = z.string().check(z.minLength(1));
 const kNullableIdSchema = z.nullable(kIdSchema);
 const kBeforeIdSchema = z.optional(kIdSchema);
 const kPathSchema = z.string().check(z.regex(/^[^/]+(?:\/[^/]+)*$/));
+const kLayersSchema = z.int().check(z.gte(LayerMask.NONE.bits), z.lte(LayerMask.ALL.bits));
 
 const kJSONValueSchema: z.ZodMiniType<JSONValue> = z.lazy(() => z.union([
   z.string(),
@@ -89,12 +91,14 @@ export const sceneComponentSchema = z.object({
 const kActorOverrideFieldSchema = z.keyof(z.object({
   name: z.string(),
   visible: z.boolean(),
+  layers: kLayersSchema,
   ...kTransformShape
 }));
 
 export const sceneActorOverrideSchema = z.strictObject({
   name: z.optional(z.string()),
   visible: z.optional(z.boolean()),
+  layers: z.optional(kLayersSchema),
   transform: z.optional(z.partial(z.strictObject(kTransformShape)))
 });
 
@@ -119,6 +123,7 @@ export const sceneActorSchema = z.object({
   name: z.string(),
   parentId: kNullableIdSchema,
   visible: z.boolean(),
+  layers: z.optional(kLayersSchema),
   transform: sceneTransformSchema,
   components: z.array(sceneComponentSchema),
   prefab: z.optional(assetReferenceSchema),
@@ -135,6 +140,7 @@ export const sceneTemplateSchema = z.object({
   name: z.string(),
   parentId: z.null(),
   visible: z.boolean(),
+  layers: z.optional(kLayersSchema),
   transform: sceneTransformSchema,
   components: z.array(sceneComponentSchema),
   exported: z.optional(z.boolean()),
@@ -193,6 +199,10 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
   commandVariant("node-visibility", {
     id: kIdSchema,
     visible: z.boolean()
+  }),
+  commandVariant("actor-layers-changed", {
+    id: kIdSchema,
+    layers: kLayersSchema
   }),
   commandVariant("actor-transformed", {
     id: kIdSchema,

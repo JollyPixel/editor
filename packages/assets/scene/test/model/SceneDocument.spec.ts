@@ -41,6 +41,15 @@ describe("SceneDocument writes", () => {
     ["renames its own actor", (document) => document.rename("A", "Gate"), [
       { action: "node-renamed", id: "A", name: "Gate" }
     ]],
+    ["puts its own actor on other layers", (document) => document.changeLayers("A", 0b101), [
+      { action: "actor-layers-changed", id: "A", layers: 0b101 }
+    ]],
+    ["overrides the layers of an actor inside an instance", (document) => document.changeLayers(
+      "P/door",
+      0b10
+    ), [
+      { action: "actor-overridden", id: "P", path: "door", set: { layers: 0b10 } }
+    ]],
     ["overrides the name of an actor inside an instance", (document) => document.rename(
       "P/door",
       "Front door"
@@ -83,6 +92,26 @@ describe("SceneDocument writes", () => {
       assert.deepEqual(commands, expected);
     });
   }
+});
+
+describe("SceneDocument.changeLayers", () => {
+  test("stores the default layer as no layers field", () => {
+    const { document } = recordedDocument();
+
+    document.changeLayers("A", 0b110);
+    const moved = document.tree.actor("A")?.layers;
+    document.changeLayers("A", 1);
+
+    assert.equal(moved, 0b110);
+    assert.equal(Object.hasOwn(document.tree.actor("A")!, "layers"), false);
+  });
+
+  test("refuses a folder", () => {
+    const document = new SceneDocument();
+    document.load(snapshot([{ kind: "folder", id: "F", name: "F", parentId: null, visible: true }]));
+
+    assert.equal(document.changeLayers("F", 0b10), false);
+  });
 });
 
 describe("SceneDocument.writeActor", () => {

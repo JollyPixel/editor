@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
 import { randomId } from "@jolly-pixel/asset.common";
+import {
+  LayerMask,
+  Systems
+} from "@jolly-pixel/ecs";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -38,6 +42,9 @@ export const componentSpecSchema = z.object({
 export const actorSpecSchema = z.object({
   name: z.string(),
   visible: z.optional(z.boolean().check(z.describe("Default true."))),
+  layers: z.optional(z.array(z.int().check(z.gte(0), z.lte(LayerMask.COUNT - 1))).check(
+    z.describe("Render layers from 0 to 31, matched against each camera's cullingMask. Default [0].")
+  )),
   transform: z.optional(transformPatchSchema.check(
     z.describe("y is up. Missing fields: position and rotation 0, scale 1.")
   )),
@@ -94,6 +101,7 @@ export function actorList(
     name: spec.name,
     parentId,
     visible: spec.visible ?? true,
+    ...spec.layers === undefined ? {} : Systems.captureSceneLayers(LayerMask.from(spec.layers)),
     transform: SceneTransform.create(spec.transform),
     components: (spec.components ?? []).map(
       (component) => componentJSON(component, refs)

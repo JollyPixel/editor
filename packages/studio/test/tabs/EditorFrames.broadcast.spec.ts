@@ -7,15 +7,21 @@ import {
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
+// Import Third-party Dependencies
+import { parseLaunchMessage } from "@jolly-pixel/editor.host";
+
 // Import Internal Dependencies
+import { LAYERS_CHANGE } from "../../src/project/StudioProjectSettings.ts";
 import {
   disposeFrames,
   editorFrames,
   frame,
   FRAME_ORIGIN,
+  postFrom,
   recordPosts,
   scope
 } from "../helpers/editorFrames.ts";
+import { layerNamesSource } from "../helpers/gameSettings.ts";
 import {
   MAP_TAB,
   OTHER_TAB
@@ -40,6 +46,36 @@ describe("EditorFrames broadcast", () => {
         },
         FRAME_ORIGIN
       ]
+    ]);
+  });
+
+  test("launches with the project's layer names, then pushes each change", () => {
+    const layerNames = layerNamesSource({
+      render: ["World"],
+      collision: []
+    });
+    editorFrames({ layerNames }).show(MAP_TAB);
+    const posted = recordPosts(frame());
+
+    postFrom(frame().contentWindow, { type: "jolly-ready" });
+    Object.assign(layerNames, {
+      layers: {
+        render: ["World", "UI"],
+        collision: ["Players"]
+      }
+    });
+    layerNames.dispatchEvent(new Event(LAYERS_CHANGE));
+
+    assert.deepEqual(
+      parseLaunchMessage(posted[0]?.[0])?.layerNames,
+      { render: ["World"], collision: [] }
+    );
+    assert.deepEqual(posted[1], [
+      {
+        type: "jolly-layer-names",
+        layerNames: { render: ["World", "UI"], collision: ["Players"] }
+      },
+      FRAME_ORIGIN
     ]);
   });
 

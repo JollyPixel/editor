@@ -27,6 +27,7 @@ import type { SceneHistory } from "../features/history/sceneHistory.ts";
 import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
 import type { AnchorPicks } from "../state/AnchorPicks.ts";
+import type { LayerNamesStore } from "../state/LayerNamesStore.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
 import type { SceneDraft } from "../state/SceneDraft.ts";
 import type { SelectionStore } from "../state/SelectionStore.ts";
@@ -91,6 +92,7 @@ export interface SceneEditing {
   selection: SelectionStore;
   anchorPicks: AnchorPicks;
   presence: PresenceStore;
+  layerNames: LayerNamesStore;
   gizmo: GizmoSettings;
   assetSlots: SceneAssetSlots;
   assets: Systems.ComponentAssetResolver;

@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import { Actor, RenderHints } from "@jolly-pixel/ecs";
+import {
+  Actor,
+  LayerMask,
+  RenderHints
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { fakeWorld } from "../../helpers/world/fakeWorld.ts";
@@ -41,7 +45,7 @@ function worldPosition(
 }
 
 describe("Systems.ThreeSceneGraph", () => {
-  test("mirrors the actor hierarchy, name, visibility and layers", () => {
+  test("mirrors the actor hierarchy, name and visibility", () => {
     const { world, createActor } = createWorld();
     const parent = createActor("parent");
     const child = createActor("child", parent);
@@ -50,16 +54,71 @@ describe("Systems.ThreeSceneGraph", () => {
     child.name = "renamed";
     child.transform.visible = false;
     child.reparent(other);
-    new Actor(world, { name: "layered", layer: 3 });
 
     assert.strictEqual(child.node.object3D.parent, other.node.object3D);
     assert.strictEqual(child.node.object3D.name, "renamed");
     assert.strictEqual(child.node.object3D.visible, false);
-    assert.strictEqual(world.sceneManager.graph.scene.layers.isEnabled(3), true);
 
     child.reparent(null);
 
     assert.strictEqual(child.node.object3D.parent, world.sceneManager.graph.scene);
+  });
+
+  test("puts every object of an actor on its layers, but not nested actors", () => {
+    const { world, createActor } = createWorld();
+    const parent = new Actor(world, {
+      name: "parent",
+      layers: LayerMask.from([3])
+    });
+    const mesh = new THREE.Mesh();
+    parent.node.object3D.add(mesh);
+    const child = createActor("child", parent);
+
+    assert.strictEqual(parent.node.object3D.layers.mask, 0b1000);
+    assert.strictEqual(mesh.layers.mask, 0b1000);
+    assert.strictEqual(child.node.object3D.layers.mask, LayerMask.DEFAULT.bits);
+  });
+
+  test("puts objects added later on the actor's layers, at any depth", () => {
+    const { createActor } = createWorld();
+    const actor = createActor("actor");
+    const group = new THREE.Group();
+    actor.node.object3D.add(group);
+
+    actor.layers = LayerMask.from([1, 4]);
+    const nested = new THREE.Mesh();
+    group.add(nested);
+
+    assert.strictEqual(group.layers.mask, 0b10010);
+    assert.strictEqual(nested.layers.mask, 0b10010);
+  });
+
+  test("moves an actor's objects back to the default layer", () => {
+    const { createActor } = createWorld();
+    const actor = createActor("actor");
+    const mesh = new THREE.Mesh();
+    actor.node.object3D.add(mesh);
+    actor.layers = LayerMask.from([2]);
+
+    actor.layers = LayerMask.DEFAULT;
+    const added = new THREE.Mesh();
+    added.layers.set(5);
+    actor.node.object3D.add(added);
+
+    assert.strictEqual(mesh.layers.mask, LayerMask.DEFAULT.bits);
+    assert.strictEqual(added.layers.mask, 0b100000);
+  });
+
+  test("puts an object removed from a layered actor back on the default layer", () => {
+    const { createActor } = createWorld();
+    const actor = createActor("actor");
+    actor.layers = LayerMask.from([2]);
+    const mesh = new THREE.Mesh();
+    actor.node.object3D.add(mesh);
+
+    mesh.removeFromParent();
+
+    assert.strictEqual(mesh.layers.mask, LayerMask.DEFAULT.bits);
   });
 
   test("places a node where the engine transform puts the actor", () => {

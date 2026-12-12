@@ -28,6 +28,12 @@ export class SceneValueRef {
     return new SceneValueRef(`visible:${id}`, (tree) => tree.node(id)?.visible);
   }
 
+  static actorLayers(
+    id: string
+  ): SceneValueRef {
+    return new SceneValueRef(`layers:${id}`, (tree) => tree.actor(id)?.layers);
+  }
+
   static nodeParent(
     id: string
   ): SceneValueRef {
@@ -168,6 +174,7 @@ export function nodeRefs(
   return [
     SceneValueRef.nodeName(id),
     SceneValueRef.nodeVisibility(id),
+    SceneValueRef.actorLayers(id),
     SceneValueRef.nodeParent(id),
     ...transformRefs(id),
     SceneValueRef.actorComponents(id)

@@ -13,8 +13,10 @@ backend is in its compiler `types`.
 ## new ThreeSceneGraph(scene?)
 
 The graph renders into `scene`, a new `THREE.Scene` by default. Each actor
-gets a `THREE.Group` (`ThreeActorNode`) under its parent's group;
-`enableLayer` also enables the layer on the scene. `prune` removes every
+gets a `THREE.Group` (`ThreeActorNode`) under its parent's group.
+`applyLayers` writes the actor's layer mask on its group and every object
+under it, down to nested actors, and keeps writing it on objects added later
+at any depth. An object taken out of the group goes back to layer 0. `prune` removes every
 scene child that is not a surviving actor group, including objects added to
 the scene by hand. `createEnvironment` returns a
 [`ThreeSceneEnvironment`](#threesceneenvironment), and `createAudio` a new

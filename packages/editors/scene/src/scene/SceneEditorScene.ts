@@ -61,6 +61,7 @@ import { ViewportClick } from "../features/viewport/ViewportClick.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
 import { sceneShortcuts } from "../keybindings/sceneShortcuts.ts";
 import type { AnchorPicksEvents } from "../state/AnchorPicks.ts";
+import type { LayerNamesStore } from "../state/LayerNamesStore.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
 import { SceneDraft } from "../state/SceneDraft.ts";
 import { SelectionStore } from "../state/SelectionStore.ts";
@@ -96,6 +97,7 @@ export interface SceneEditorSceneOptions {
   components: SceneComponents;
   assetSlots: SceneAssetSlots;
   presence: PresenceStore;
+  layerNames: LayerNamesStore;
   preferences: Preferences;
   log: Pick<LogQueue, "push">;
   keyBindings: KeyBindingSettings<SceneAction>;
@@ -355,6 +357,7 @@ export class SceneEditorScene extends Systems.Scene {
       selection,
       anchorPicks,
       presence,
+      layerNames: this.#options.layerNames,
       gizmo,
       assetSlots,
       assets,

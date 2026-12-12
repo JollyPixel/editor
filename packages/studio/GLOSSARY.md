@@ -392,6 +392,15 @@ The `loop` section of the project file, set in Settings › Project › Game:
 
 When Adaptive halves the rate during Play, the Debug tab shows a warning once.
 
+### Layer names
+
+The `layers` section of the project file, set in Settings › Project › Game:
+names for render layers 1 to 20 and collision layers 1 to 16, 32 characters at
+most, stored by index with `""` for an unnamed layer. Every editor frame
+receives them at launch and on each change. The scene editor shows them on its
+layer grids. They are editor-only and stay out of the game. Offline, they are
+kept per browser like the game settings.
+
 ### Snapshot settings
 
 The `snapshot` section of the project file, set in Settings › Project ›

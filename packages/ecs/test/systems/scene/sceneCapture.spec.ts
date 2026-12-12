@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Actor } from "../../../src/actor/Actor.ts";
+import { LayerMask } from "../../../src/actor/LayerMask.ts";
 import { ActorComponent } from "../../../src/actor/ActorComponent.ts";
 import { Scene } from "../../../src/systems/scene/Scene.ts";
 import {
@@ -157,6 +158,19 @@ describe("Systems.FileScene capture", () => {
     assert.deepEqual(
       actors[2].components.map(({ type, data }) => [type, data]),
       [["Coin", { value: 3 }]]
+    );
+  });
+
+  test("writes the layers of an actor only when they are not the default", async() => {
+    const level = createLevel();
+    const { sm, scene } = await load(level.file, level);
+    sm.findActor("door")!.layers = LayerMask.from([0, 5]);
+
+    const { actors } = scene.capture();
+
+    assert.deepEqual(
+      actors.map(({ id, layers }) => [id, layers]),
+      [["hero", undefined], ["hand", undefined], ["door", 0b100001]]
     );
   });
 

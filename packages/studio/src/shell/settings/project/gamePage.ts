@@ -6,6 +6,7 @@ import {
 import type { CatalogClient } from "@jolly-pixel/asset-server/client";
 import type {
   GameSection,
+  LayersSection,
   LoopSection,
   PhysicsSection
 } from "@jolly-pixel/server";
@@ -13,6 +14,7 @@ import type {
 // Import Internal Dependencies
 import "../SettingsColumns.ts";
 import "./ProjectGame.ts";
+import "./ProjectLayers.ts";
 import "./ProjectLoop.ts";
 import "./ProjectPhysics.ts";
 
@@ -20,6 +22,7 @@ export interface GamePageSettings {
   game: GameSection | null;
   physics: PhysicsSection | null;
   loop: LoopSection | null;
+  layers: LayersSection | null;
 }
 
 export interface GamePageOptions {
@@ -49,6 +52,11 @@ export function renderGamePage(
         .value=${settings.loop}
         ?disabled=${options.disabled}
       ></studio-project-loop>
+      <studio-project-layers
+        slot="end"
+        .value=${settings.layers}
+        ?disabled=${options.disabled}
+      ></studio-project-layers>
     </studio-settings-columns>
   `;
 }

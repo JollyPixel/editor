@@ -12,6 +12,7 @@ import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { EditorState } from "./EditorState.ts";
+import { LayerNames } from "./LayerNames.ts";
 import type { Appearance } from "../preferences/appearance/PageAppearance.ts";
 import { ShellCatalog } from "./catalog/ShellCatalog.ts";
 import {
@@ -24,6 +25,7 @@ import {
 
 type ShellEvents = {
   appearance: (appearance: Appearance) => void;
+  layerNames: (names: LayerNames) => void;
   preferences: (scope: string, overrides: PreferenceOverrides) => void;
   view: (tag: string | null) => void;
 };
@@ -64,6 +66,7 @@ export class ShellChannel implements Notifier {
   #port: ShellPort;
   #appearance: Appearance | null;
   #preferences: Readonly<Record<string, PreferenceOverrides>>;
+  #layerNames: LayerNames;
   #events = new Emitter<ShellEvents>();
   #refused = new Set<RenewableClient>();
   #unreadReveal: string | null;
@@ -90,6 +93,9 @@ export class ShellChannel implements Notifier {
     this.socket = launch.socket === undefined ? null : new URL(launch.socket);
     this.#appearance = launch.appearance ?? null;
     this.#preferences = launch.preferences;
+    this.#layerNames = launch.layerNames === undefined ?
+      LayerNames.NONE :
+      new LayerNames(launch.layerNames);
     this.#unreadReveal = launch.reveal ?? null;
     window.addEventListener("message", (event) => {
       if (event.source === port && event.origin === origin) {
@@ -226,6 +232,18 @@ export class ShellChannel implements Notifier {
     this.#listen("preferences", listener, signal);
   }
 
+  onLayerNames(
+    listener: (names: LayerNames) => void,
+    signal: AbortSignal
+  ): void {
+    if (signal.aborted) {
+      return;
+    }
+
+    listener(this.#layerNames);
+    this.#listen("layerNames", listener, signal);
+  }
+
   onReveal(
     listener: (key: string) => void,
     signal: AbortSignal
@@ -278,6 +296,10 @@ export class ShellChannel implements Notifier {
         break;
       case "jolly-view":
         this.#events.emit("view", message.tag);
+        break;
+      case "jolly-layer-names":
+        this.#layerNames = new LayerNames(message.layerNames);
+        this.#events.emit("layerNames", this.#layerNames);
         break;
       default: {
         const unhandled: never = message;

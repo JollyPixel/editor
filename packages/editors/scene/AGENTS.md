@@ -26,6 +26,9 @@
 - A template and its descendants have no live actor: their instances build
   them under path ids. Only while `TemplateIsolation` holds a template is it
   built, under its document ids.
+- A plain `THREE.Raycaster` only hits layer 0. Pick actors with
+  `actorRaycaster()` from `actorHit.ts`, which hits every layer, or actors
+  moved to another layer become unclickable.
 - Never parent fat lines (`LineSegments2`) under an actor's node: they are
   meshes, so highlights and `contentBounds()` would treat them as content.
   `ColliderOutline` keeps its lines under the scene root for that reason.

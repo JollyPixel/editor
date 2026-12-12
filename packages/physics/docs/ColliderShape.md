@@ -59,6 +59,7 @@ interface CollisionGroups {
   filter: number; // the groups it collides with
 }
 
+const COLLISION_GROUP_COUNT = 16;
 const ALL_COLLISION_GROUPS = 0xFFFF;
 
 function collisionMask(mask: number): number;

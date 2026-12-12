@@ -17,6 +17,7 @@ import type { JollyChangeDetail } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/checkbox";
 import "@jolly-pixel/ui/elements/color";
 import "@jolly-pixel/ui/elements/easing";
+import { LayerGrid } from "@jolly-pixel/ui/elements/layer-grid";
 import "@jolly-pixel/ui/elements/number";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/vector2";
@@ -42,6 +43,20 @@ export interface NumberRange {
   max?: number;
   step?: number;
   fallback?: unknown;
+}
+
+export interface LayersEdit {
+  readOnly: boolean;
+  commit(
+    bits: number
+  ): void;
+}
+
+export interface LayerGridView {
+  names: Readonly<Record<number, string>>;
+  count?: number;
+  columns?: number;
+  title?: string;
 }
 
 export interface TextOptions {
@@ -89,6 +104,26 @@ export function checkboxField(
       ?readonly=${edit.readOnly}
       @jolly-change=${(event: ChangeEvent<boolean>) => edit.commit(event.detail.value)}
     ></jolly-checkbox>
+  `;
+}
+
+export function layersField(
+  label: string,
+  bits: number,
+  edit: LayersEdit,
+  view: LayerGridView
+): TemplateResult {
+  return html`
+    <jolly-layer-grid
+      label=${label}
+      title=${view.title ?? nothing}
+      .count=${view.count ?? LayerGrid.Defaults.count}
+      .columns=${view.columns ?? LayerGrid.Defaults.columns}
+      .names=${view.names}
+      .value=${bits}
+      ?readonly=${edit.readOnly}
+      @jolly-change=${(event: ChangeEvent<number>) => edit.commit(event.detail.value)}
+    ></jolly-layer-grid>
   `;
 }
 

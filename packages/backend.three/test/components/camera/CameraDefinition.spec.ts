@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import {
   Actor,
   ActorComponent,
+  LayerMask,
   Systems
 } from "@jolly-pixel/ecs";
 
@@ -82,8 +83,17 @@ describe("Components.CameraDefinition", () => {
       far: 10000,
       orthographicScale: 1,
       viewport: { x: 0.5, y: 0, width: 1, height: 1 },
-      depth: 2
+      depth: 2,
+      cullingMask: LayerMask.ALL.bits
     });
+  });
+
+  test("parses a culling mask and falls back to every layer on a bad one", () => {
+    const definition = new CameraDefinition();
+
+    assert.strictEqual(definition.parse({ cullingMask: 0b101 }).cullingMask, 0b101);
+    assert.strictEqual(definition.parse({ cullingMask: -1 }).cullingMask, LayerMask.ALL.bits);
+    assert.strictEqual(definition.parse({ cullingMask: 1.5 }).cullingMask, LayerMask.ALL.bits);
   });
 
   test("owns cameras only", () => {

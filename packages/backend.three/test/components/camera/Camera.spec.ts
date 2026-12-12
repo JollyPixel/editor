@@ -8,7 +8,11 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import { type Actor, Systems } from "@jolly-pixel/ecs";
+import {
+  LayerMask,
+  type Actor,
+  Systems
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { CameraComponent } from "../../../src/components/camera/Camera.ts";
@@ -134,14 +138,25 @@ describe("Components.Camera.CameraComponent", () => {
       assert.strictEqual(listener.parent, camera.threeCamera);
     });
 
-    test("should carry the layer mask over to the new camera", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
-      camera.threeCamera.layers.enable(3);
-      const { mask } = camera.threeCamera.layers;
+    test("should carry the culling mask over to the new camera", () => {
+      const camera = new CameraComponent(actor as unknown as Actor, {
+        cullingMask: LayerMask.from([0, 3])
+      });
 
       camera.configure({ projectionMode: "orthographic" });
 
-      assert.strictEqual(camera.threeCamera.layers.mask, mask);
+      assert.strictEqual(camera.threeCamera.layers.mask, 0b1001);
+    });
+
+    test("should draw every layer by default and take a mask as bits", () => {
+      const camera = new CameraComponent(actor as unknown as Actor);
+      const all = camera.threeCamera.layers.mask;
+
+      camera.configure({ cullingMask: 0b100 });
+
+      assert.strictEqual(all, LayerMask.ALL.bits | 0);
+      assert.deepEqual([...camera.cullingMask.layers()], [2]);
+      assert.strictEqual(camera.threeCamera.layers.mask, 0b100);
     });
 
     test("should build the new camera as actor-driven too", () => {

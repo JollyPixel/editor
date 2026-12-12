@@ -368,6 +368,7 @@ export class SceneBinding
         this.#placeNode(command.id);
         break;
       case "node-renamed":
+      case "actor-layers-changed":
       case "actor-transformed":
         this.#syncActor(command.id);
         break;

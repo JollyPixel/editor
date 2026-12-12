@@ -7,6 +7,7 @@ import type {
 
 // Import Internal Dependencies
 import type { Actor } from "../../actor/Actor.ts";
+import type { LayerMask } from "../../actor/LayerMask.ts";
 import type {
   World,
   WorldAudio
@@ -26,8 +27,8 @@ export interface ActorNode {
   show(
     visible: boolean
   ): void;
-  enableLayer(
-    layer: number
+  applyLayers(
+    layers: LayerMask
   ): void;
   place(
     position: Readonly<Vec3>,
@@ -42,7 +43,7 @@ export const DETACHED_ACTOR_NODE: ActorNode = Object.freeze({
   seat: () => undefined,
   rename: () => undefined,
   show: () => undefined,
-  enableLayer: () => undefined,
+  applyLayers: () => undefined,
   place: () => undefined,
   dispose: () => undefined
 });

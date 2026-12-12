@@ -36,8 +36,8 @@ interface ActorOptions {
   parent?: Actor | null;
   /** Initial visibility of the actor node. @default true */
   visible?: boolean;
-  /** Rendering layer(s) to enable. */
-  layer?: number | number[];
+  /** Render layers, see Layers. @default LayerMask.DEFAULT */
+  layers?: LayerMask;
   /** Restored persistent id. @default a new random id */
   persistentId?: string;
   /** Survives scene changes, see below. @default false */
@@ -75,6 +75,36 @@ const rock = new Actor(world, { name: "Rock", render: hints });
   batched meshes that share their material.
 - `inherit(json)` returns hints with the fields `json` sets and keeps the
   others. `RenderHints.NONE` sets neither.
+
+## Layers
+
+`actor.layers` is the `LayerMask` of the render layers the actor is on. A
+camera draws the actor when its culling mask shares one of these layers. An
+actor starts on layer 0 only, and its children do not take its layers.
+
+```ts
+const hud = new Actor(world, { name: "Hud", layers: LayerMask.from([1]) });
+
+hud.layers = hud.layers.with(2);
+hud.layers.has(1); // true
+```
+
+A new actor pushes its mask to its [scene graph node](#scene-graph-node), and
+so does setting `layers`; setting an equal mask does nothing. With the three.js backend, the mask covers
+every object under the actor's group, including the ones added later, and stops
+at nested actors.
+
+`LayerMask` is an immutable set of layers 0 to 31:
+
+- `LayerMask.from(layers)` builds a mask from layer numbers;
+  `new LayerMask(bits)` from its bits, an integer from 0 to `0xFFFFFFFF`.
+  Both throw a `RangeError` out of range. `LayerMask.parse(value)` returns
+  `undefined` instead, for any value that is not such bits.
+- `LayerMask.NONE`, `LayerMask.DEFAULT` (layer 0) and `LayerMask.ALL`.
+- `has(layer)`, `overlaps(mask)`, `equals(mask)` and `isDefault` read it;
+  `with(layer)` and `without(layer)` return a new mask.
+- `layers()` iterates its layers in order, `bits` holds its bits, and
+  `JSON.stringify` writes the bits.
 
 ## Adding components
 

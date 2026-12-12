@@ -42,7 +42,8 @@ export interface CollisionGroups {
   filter: number;
 }
 
-export const ALL_COLLISION_GROUPS = 0xFFFF;
+export const COLLISION_GROUP_COUNT = 16;
+export const ALL_COLLISION_GROUPS = (1 << COLLISION_GROUP_COUNT) - 1;
 
 export function collisionMask(
   mask: number

@@ -1,5 +1,12 @@
 // Import Third-party Dependencies
-import type { GameSettings } from "@jolly-pixel/server";
+import {
+  DEFAULT_LAYERS,
+  type GameSettings,
+  type LayersSection
+} from "@jolly-pixel/server";
+
+// Import Internal Dependencies
+import type { LayerNamesSource } from "../../src/project/StudioProjectSettings.ts";
 
 export const MOON_SETTINGS: GameSettings = {
   physics: {
@@ -17,3 +24,9 @@ export const MOON_SETTINGS: GameSettings = {
     smoothPacing: true
   }
 };
+
+export function layerNamesSource(
+  layers: LayersSection = DEFAULT_LAYERS
+): LayerNamesSource {
+  return Object.assign(new EventTarget(), { layers });
+}

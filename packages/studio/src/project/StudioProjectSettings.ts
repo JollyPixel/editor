@@ -2,6 +2,7 @@
 import {
   type ApiFailureCode,
   type GameSection,
+  type LayersSection,
   type ProjectSections,
   type ProjectSettingsReply,
   KindFilter,
@@ -22,7 +23,12 @@ import type { ProjectSettingsClient } from "./ProjectSettingsClient.ts";
 export const KIND_FILTER_CHANGE = "kind-filter-change";
 export const GAME_CHANGE = "game-change";
 export const LINKS_CHANGE = "links-change";
+export const LAYERS_CHANGE = "layers-change";
 const kStaleSettings: ApiFailureCode = "stale-settings";
+
+export interface LayerNamesSource extends EventTarget {
+  readonly layers: LayersSection;
+}
 
 export type ProjectSettingsSource = Pick<
   ProjectSettingsClient,
@@ -38,6 +44,7 @@ export class StudioProjectSettings extends RemoteState {
   #kindFilter: LiveSection<KindFilter>;
   #game: LiveSection<GameSection>;
   #links: LiveSection<ProjectLinkList>;
+  #layers: LiveSection<LayersSection>;
   #reading: Promise<boolean> | null = null;
 
   constructor(
@@ -59,6 +66,7 @@ export class StudioProjectSettings extends RemoteState {
       LINKS_CHANGE,
       ProjectLinkList.from(sections.links)
     );
+    this.#layers = new LiveSection(this, LAYERS_CHANGE, sections.layers);
     this.drafts = new ProjectDrafts(
       () => this.dispatchEvent(new Event(REMOTE_STATE_CHANGE))
     );
@@ -78,6 +86,10 @@ export class StudioProjectSettings extends RemoteState {
 
   get links(): ProjectLinkList {
     return this.#links.value;
+  }
+
+  get layers(): LayersSection {
+    return this.#layers.value;
   }
 
   get canEdit(): boolean {
@@ -136,6 +148,7 @@ export class StudioProjectSettings extends RemoteState {
       this.#kindFilter.replace(KindFilter.from(reply.kindFilter));
       this.#game.replace(reply.game);
       this.#links.replace(ProjectLinkList.from(reply.links));
+      this.#layers.replace(reply.layers);
     });
 
     return data !== null;
