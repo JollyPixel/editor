@@ -47,6 +47,12 @@ export interface LoadedAssetKind extends AssetKindDescriptor {
    */
   companions: readonly string[];
   /**
+   * Extensions of the part files the kind stores beside an asset's content,
+   * the keys of its handler's `parts.extension`. Empty when the kind keeps
+   * each asset in one file.
+   */
+  parts: readonly string[];
+  /**
    * The handler's `maxContentBytes`, absent when the catalog's limit applies.
    */
   maxContentBytes?: number;

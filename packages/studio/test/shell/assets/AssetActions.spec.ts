@@ -37,6 +37,7 @@ const kEvery: readonly AssetAction[] = [
   "rename",
   "delete",
   "replace",
+  "download",
   "export",
   "share"
 ];
@@ -98,7 +99,7 @@ describe("AssetActions", () => {
 
     assert.deepEqual(
       allowed([kHero], actions),
-      ["open", "open-window", "new-folder", "replace", "export", "share"]
+      ["open", "open-window", "new-folder", "replace", "download", "export", "share"]
     );
     assert.deepEqual(
       actions.menuItems(["open", "rename", "delete"]).map(({ id, disabled }) => [id, disabled === true]),

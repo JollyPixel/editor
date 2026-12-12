@@ -85,12 +85,12 @@ test("exports the selected asset as a ZIP archive", async({ studio }) => {
   await expect(assets.action("Export")).toBeDisabled();
 
   await assets.select(MAP);
-  const download = await assets.exportSelection();
+  const download = await assets.exportSelection("ZIP archive");
 
   expect(download.suggestedFilename()).toBe("overworld.zip");
 });
 
-test("the asset menu exports the right-clicked asset", async({ studio, page }) => {
+test("the asset menu downloads the file of the right-clicked asset", async({ studio, page }) => {
   const { assets } = studio;
   const { menu } = assets;
   await studio.openOffline();
@@ -98,9 +98,10 @@ test("the asset menu exports the right-clicked asset", async({ studio, page }) =
 
   await expect(menu.item("Open")).toBeFocused();
   const download = page.waitForEvent("download");
-  await menu.item("Export as ZIP").click();
+  await menu.item("Export").click();
+  await menu.item(MAP).click();
 
-  expect((await download).suggestedFilename()).toBe("overworld.zip");
+  expect((await download).suggestedFilename()).toBe(MAP);
   await expect(menu.root).toBeHidden();
 });
 

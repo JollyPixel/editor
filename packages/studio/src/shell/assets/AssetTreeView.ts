@@ -360,8 +360,9 @@ export class AssetTreeView {
       case "replace":
         void this.#replace(asset);
         break;
+      case "download":
       case "export":
-        void this.#commands.export(asset);
+        void this.#commands[action](asset);
         break;
       case "share":
         this.#prompts.share?.(asset);

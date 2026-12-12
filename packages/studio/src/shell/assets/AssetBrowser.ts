@@ -57,8 +57,10 @@ import type {
   KindFilterSource
 } from "./AssetTreeViewOptions.ts";
 import {
+  actionChoices,
   assetMenu,
   newAssetMenu,
+  offersButton,
   parseNewAssetKind
 } from "./assetMenu.ts";
 import "./AssetDetails.ts";
@@ -271,7 +273,7 @@ export class AssetBrowser extends LitElement {
               variant=${button.intent ?? nothing}
               label=${button.label}
               title=${button.title}
-              ?disabled=${!(view?.allows(button.id) ?? false)}
+              ?disabled=${view === null || !offersButton(button.id, selection, this.#kinds, view.actions)}
               @click=${this.#onActionClick}
             ></jolly-button>
           `)}
@@ -463,11 +465,24 @@ export class AssetBrowser extends LitElement {
   ): void => {
     const view = this.#view;
     const { currentTarget } = event;
-    const action = currentTarget instanceof HTMLElement ?
-      currentTarget.dataset.action :
-      undefined;
-    if (view !== null && action !== undefined && view.actions.offers(action)) {
+    if (view === null || !(currentTarget instanceof HTMLElement)) {
+      return;
+    }
+
+    const { action } = currentTarget.dataset;
+    if (action === undefined || !view.actions.offers(action)) {
+      return;
+    }
+
+    const target = this.#selection();
+    const choices = actionChoices(action, target, this.#kinds, view.actions);
+    if (choices === null) {
       view.run(action);
+    }
+    else {
+      this.#menuTarget = target;
+      this._menu.items = choices;
+      this._menu.openBelow(currentTarget);
     }
   };
 

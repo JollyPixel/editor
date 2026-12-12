@@ -74,6 +74,27 @@ describe("AssetKindSet", () => {
     assert.equal(kKinds.findEntry("binary"), undefined);
   });
 
+  test("stores an asset in one file unless its kind lists part files", () => {
+    const kinds = new AssetKindSet({
+      kinds: [
+        kMap,
+        {
+          kind: "terrain",
+          label: "Terrain",
+          extension: ".terrain.json",
+          extensions: [".terrain.json"],
+          parts: [".bin"]
+        }
+      ],
+      editors: [],
+      maxContentBytes: 1024
+    });
+
+    assert.equal(kinds.storesOneFile("voxelmap"), true);
+    assert.equal(kinds.storesOneFile("binary"), true);
+    assert.equal(kinds.storesOneFile("terrain"), false);
+  });
+
   test("names a new asset after the kind label", () => {
     assert.equal(newAssetName(kMap), "New voxel map");
     assert.equal(newAssetName(kTexture), "New texture");

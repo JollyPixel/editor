@@ -19,7 +19,8 @@ const kMapKind = {
   },
   convertsFrom: [],
   extensions: [".voxelmap.json"],
-  companions: ["blockset"]
+  companions: ["blockset"],
+  parts: []
 };
 const kOptions = {
   maxContentBytes: 1024
@@ -93,12 +94,13 @@ describe("EditorRegistry", () => {
     const registry = new EditorRegistry(kOptions)
       .registerKind(kMapKind)
       .registerKind({
-        kind: "pixelart",
-        label: "Pixel art",
-        extension: ".pixelart",
+        kind: "terrain",
+        label: "Terrain",
+        extension: ".terrain.json",
         convertsFrom: [".png"],
-        extensions: [".pixelart"],
+        extensions: [".terrain.json"],
         companions: [],
+        parts: [".bin"],
         preview: "server"
       })
       .registerKind({
@@ -109,6 +111,7 @@ describe("EditorRegistry", () => {
         convertsFrom: [".ttf"],
         extensions: [".typeface.json"],
         companions: [],
+        parts: [],
         maxContentBytes: 2048
       });
 
@@ -123,19 +126,21 @@ describe("EditorRegistry", () => {
         convertsFrom: [],
         extensions: [".voxelmap.json"],
         companions: ["blockset"],
+        parts: [],
         maxContentBytes: undefined,
         preview: undefined,
         capabilities: undefined
       },
       {
-        kind: "pixelart",
-        label: "Pixel art",
-        extension: ".pixelart",
+        kind: "terrain",
+        label: "Terrain",
+        extension: ".terrain.json",
         icon: undefined,
         creatable: undefined,
         convertsFrom: [".png"],
-        extensions: [".pixelart"],
+        extensions: [".terrain.json"],
         companions: [],
+        parts: [".bin"],
         maxContentBytes: undefined,
         preview: "server",
         capabilities: undefined
@@ -149,6 +154,7 @@ describe("EditorRegistry", () => {
         convertsFrom: [".ttf"],
         extensions: [".typeface.json"],
         companions: [],
+        parts: [],
         maxContentBytes: 2048,
         preview: undefined,
         capabilities: undefined

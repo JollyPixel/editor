@@ -4,6 +4,7 @@ import {
   CATALOG_CREATE_FOLDER,
   CATALOG_DELETE,
   CATALOG_EXPORT,
+  CATALOG_READ,
   CATALOG_RENAME,
   CATALOG_REPLACE,
   type CatalogCommandType
@@ -60,11 +61,17 @@ const kActions = {
     target: "asset",
     commands: [CATALOG_REPLACE]
   },
+  download: {
+    label: "Download",
+    icon: "file",
+    target: "asset",
+    commands: [CATALOG_READ]
+  },
   export: {
     label: "Export",
     menuLabel: "Export as ZIP",
     icon: "export",
-    title: "Export as a ZIP archive",
+    title: "Export",
     target: "asset",
     commands: [CATALOG_EXPORT]
   },

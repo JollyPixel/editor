@@ -219,9 +219,12 @@ export class AssetBrowser {
     );
   }
 
-  async exportSelection(): Promise<Download> {
+  async exportSelection(
+    choice: string
+  ): Promise<Download> {
     const download = this.#page.waitForEvent("download");
     await this.action("Export").click();
+    await this.menu.item(choice).click();
 
     return download;
   }

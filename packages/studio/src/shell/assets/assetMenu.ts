@@ -7,10 +7,17 @@ import type {
 // Import Internal Dependencies
 import type { AssetKindSet } from "../../catalog/AssetKindSet.ts";
 import type { AssetSelection } from "../../catalog/AssetSelection.ts";
-import type { AssetActions } from "./AssetActions.ts";
+import type { AssetLeafData } from "../../catalog/AssetTreeModel.ts";
+import type {
+  AssetAction,
+  AssetActions,
+  AssetMenuItem
+} from "./AssetActions.ts";
 
 // CONSTANTS
 const kNewAssetActionPrefix = "new-asset:";
+const kExportMenuId = "export-as";
+const kArchiveLabel = "ZIP archive";
 
 export function parseNewAssetKind(
   id: string
@@ -29,7 +36,9 @@ export function assetMenu(
     return [
       ...actions.menuItems(["open", "open-window"]),
       "separator",
-      ...actions.menuItems(["rename", "replace", "export", "share"]),
+      ...actions.menuItems(["rename", "replace"]),
+      ...exportEntries(selection.asset, kinds, actions),
+      ...actions.menuItems(["share"]),
       "separator",
       ...actions.menuItems(["delete"])
     ];
@@ -59,6 +68,72 @@ export function assetMenu(
   }
 
   return actions.menuItems(["delete"]);
+}
+
+export function offersButton(
+  action: AssetAction,
+  selection: AssetSelection,
+  kinds: AssetKindSet,
+  actions: AssetActions
+): boolean {
+  const choices = actionChoices(action, selection, kinds, actions);
+
+  return choices === null ?
+    actions.allows(action, selection) :
+    choices.some((choice) => choice !== "separator" && choice.disabled !== true);
+}
+
+export function actionChoices(
+  action: AssetAction,
+  selection: AssetSelection,
+  kinds: AssetKindSet,
+  actions: AssetActions
+): readonly ContextMenuEntry[] | null {
+  if (action !== "export" || selection.asset === null) {
+    return null;
+  }
+
+  const [entry] = exportEntries(selection.asset, kinds, actions);
+
+  return entry?.items ?? null;
+}
+
+function exportEntries(
+  asset: AssetLeafData,
+  kinds: AssetKindSet,
+  actions: AssetActions
+): ContextMenuItem[] {
+  const archive = actions.menuItems(["export"]);
+  if (!kinds.storesOneFile(asset.kind)) {
+    return archive;
+  }
+
+  const choices = [
+    ...actions.menuItems(["download"]).map((item): AssetMenuItem => {
+      return {
+        ...item,
+        label: asset.path.name,
+        icon: kinds.kindIcon(asset.kind)
+      };
+    }),
+    ...archive.map((item): AssetMenuItem => {
+      return {
+        ...item,
+        label: kArchiveLabel,
+        icon: "archive"
+      };
+    })
+  ];
+
+  return [
+    {
+      id: kExportMenuId,
+      label: "Export",
+      icon: "export",
+      ...(choices.every((choice) => choice.disabled === true) ? { disabled: true } : {}),
+      items: choices
+    }
+  ];
 }
 
 export function newAssetMenu(

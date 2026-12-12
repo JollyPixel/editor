@@ -24,6 +24,7 @@ export interface AssetKindEntry {
   readonly convertsFrom?: readonly string[];
   readonly extensions: readonly string[];
   readonly companions?: readonly string[];
+  readonly parts?: readonly string[];
   readonly maxContentBytes?: number;
   readonly preview?: KindPreview;
   readonly capabilities?: readonly CapabilityDeclaration[];
@@ -114,6 +115,12 @@ export class AssetKindSet implements AssetKindPresenter {
     kind: string
   ): AssetKindEntry | undefined {
     return this.#byKind.get(kind);
+  }
+
+  storesOneFile(
+    kind: string
+  ): boolean {
+    return (this.#byKind.get(kind)?.parts?.length ?? 0) === 0;
   }
 
   convertingFrom(

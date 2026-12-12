@@ -140,7 +140,8 @@ export function session(
         extension: ".voxelmap.json",
         convertsFrom: [],
         extensions: [".voxelmap.json"],
-        companions: []
+        companions: [],
+        parts: []
       })
       .registerEditor({
         name: "voxel-map",

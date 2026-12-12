@@ -6,7 +6,10 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { CATALOG_CREATE } from "@jolly-pixel/asset-server/client";
+import {
+  CATALOG_CREATE,
+  CATALOG_READ
+} from "@jolly-pixel/asset-server/client";
 import type { ContextMenuEntry } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -19,7 +22,9 @@ import {
 } from "../../../src/catalog/AssetTreeModel.ts";
 import { AssetActions } from "../../../src/shell/assets/AssetActions.ts";
 import {
+  actionChoices,
   assetMenu,
+  offersButton,
   parseNewAssetKind
 } from "../../../src/shell/assets/assetMenu.ts";
 import { createCompanionModel } from "../../helpers/assetTree.ts";
@@ -33,13 +38,15 @@ const kKinds = new AssetKindSet({
       label: "Voxel map",
       extension: ".voxelmap.json",
       extensions: [".voxelmap.json"],
+      parts: [".bin"],
       icon: "kind:voxelmap"
     },
     {
       kind: "pixelart",
       label: "Pixel art",
       extension: ".pixelart",
-      extensions: [".pixelart"]
+      extensions: [".pixelart"],
+      icon: "kind:pixelart"
     },
     {
       kind: "font",
@@ -52,6 +59,7 @@ const kKinds = new AssetKindSet({
   editors: [],
   maxContentBytes: 1024
 });
+const kExport: Outline[number] = ["export-as", ["download", "export"]];
 const kCreation: Outline = [
   "new-folder",
   ["new-asset", ["new-asset:voxelmap", "new-asset:pixelart"]]
@@ -71,6 +79,23 @@ function outline(
       entry.id :
       [entry.id, outline(entry.items)];
   });
+}
+
+function rights(
+  granted: readonly string[]
+): AssetActions {
+  return new AssetActions({
+    sharing: false,
+    can: (command) => granted.includes(command)
+  });
+}
+
+function enabledIds(
+  entries: readonly ContextMenuEntry[] | null
+): string[] {
+  return (entries ?? []).flatMap((entry) => (
+    entry === "separator" || entry.disabled === true ? [] : [entry.id]
+  ));
 }
 
 function buildMenu(
@@ -95,14 +120,65 @@ describe("assetMenu", () => {
   test("an asset opens first, in a tab or a window, deletes last and creates nothing", () => {
     assert.deepEqual(
       outline(buildMenu([assetNodeId("model-hero")])),
+      ["open", "open-window", "-", "rename", "replace", kExport, "-", "delete"]
+    );
+  });
+
+  test("exports an asset as its file, named and iconed after it, or as a ZIP archive", () => {
+    const exportMenu = buildMenu([assetNodeId("texture-hero")])
+      .find((entry) => entry !== "separator" && entry.id === "export-as");
+    assert.ok(exportMenu !== undefined && exportMenu !== "separator");
+
+    assert.deepEqual(exportMenu.items, [
+      {
+        id: "download",
+        label: "hero.pixelart",
+        icon: "kind:pixelart"
+      },
+      {
+        id: "export",
+        label: "ZIP archive",
+        icon: "archive"
+      }
+    ]);
+  });
+
+  test("an asset whose kind stores part files is only exported as a ZIP archive", () => {
+    const entries = buildMenu([assetNodeId("map-cave")]);
+
+    assert.deepEqual(
+      outline(entries),
       ["open", "open-window", "-", "rename", "replace", "export", "-", "delete"]
     );
+    assert.ok(entries.some((entry) => entry !== "separator" && entry.label === "Export as ZIP"));
+  });
+
+  test("the export button offers the file while the role may read it, even without the archive right", () => {
+    const texture = new AssetSelection(kModel, [assetNodeId("texture-hero")]);
+    const map = new AssetSelection(kModel, [assetNodeId("map-cave")]);
+    const readOnly = rights([CATALOG_READ]);
+    const none = rights([]);
+
+    assert.deepEqual(
+      enabledIds(actionChoices("export", texture, kKinds, readOnly)),
+      ["download"]
+    );
+    assert.deepEqual(
+      [texture, map].map((selection) => offersButton("export", selection, kKinds, readOnly)),
+      [true, false]
+    );
+    assert.equal(actionChoices("export", map, kKinds, readOnly), null);
+    assert.equal(actionChoices("rename", texture, kKinds, readOnly), null);
+    assert.equal(offersButton("export", texture, kKinds, none), false);
+    assert.ok(assetMenu(texture, kKinds, none).some(
+      (entry) => entry !== "separator" && entry.id === "export-as" && entry.disabled === true
+    ));
   });
 
   test("an asset offers a share link only when the studio can share", () => {
     assert.deepEqual(
       outline(buildMenu([assetNodeId("model-hero")], true)),
-      ["open", "open-window", "-", "rename", "replace", "export", "share", "-", "delete"]
+      ["open", "open-window", "-", "rename", "replace", kExport, "share", "-", "delete"]
     );
     assert.deepEqual(
       outline(buildMenu([folderNodeId(AssetPath.parse("models"))], true)),
@@ -137,7 +213,7 @@ describe("assetMenu", () => {
       {
         id: "new-asset:pixelart",
         label: "Pixel art",
-        icon: "file"
+        icon: "kind:pixelart"
       }
     ]);
     assert.deepEqual(

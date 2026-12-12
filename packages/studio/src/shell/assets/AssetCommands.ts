@@ -43,11 +43,18 @@ export type AssetCommandCatalog = Pick<
   | "planImport"
   | "importArchive"
   | "replace"
+  | "read"
 >;
 
 export type ConflictQuestion = (
   plan: ImportPlan
 ) => Promise<ImportConflictPolicy | null>;
+
+interface SavedFile {
+  bytes: () => Promise<Uint8Array>;
+  name: string;
+  type?: string;
+}
 
 export interface AssetCommandsOptions {
   catalog: AssetCommandCatalog;
@@ -246,18 +253,39 @@ export class AssetCommands {
     }
   }
 
-  async export(
+  download(
     asset: AssetLeafData
   ): Promise<void> {
+    return this.#save(asset, "download", {
+      bytes: () => this.#catalog.read(asset.id),
+      name: asset.path.name
+    });
+  }
+
+  export(
+    asset: AssetLeafData
+  ): Promise<void> {
+    return this.#save(asset, "export", {
+      bytes: () => this.#catalog.exportArchive(asset.id),
+      name: `${asset.path.stem || asset.id}${kArchiveExtension}`,
+      type: ARCHIVE_MIME_TYPE
+    });
+  }
+
+  async #save(
+    asset: AssetLeafData,
+    verb: string,
+    file: SavedFile
+  ): Promise<void> {
     try {
-      const bytes = await this.#catalog.exportArchive(asset.id);
+      const bytes = await file.bytes();
       new FileDownload(
-        new Blob([Uint8Array.from(bytes)], { type: ARCHIVE_MIME_TYPE }),
-        `${asset.path.stem || asset.id}${kArchiveExtension}`
+        new Blob([Uint8Array.from(bytes)], file.type === undefined ? {} : { type: file.type }),
+        file.name
       ).save();
     }
     catch (error) {
-      this.#fail(`Could not export "${asset.path.name}": ${errorMessage(error)}`);
+      this.#fail(`Could not ${verb} "${asset.path.name}": ${errorMessage(error)}`);
     }
   }
 
