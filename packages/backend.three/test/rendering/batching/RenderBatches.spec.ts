@@ -50,6 +50,27 @@ function setup() {
 }
 
 describe("RenderBatches", () => {
+  test("exposes the original meshes for picking between frames without rebuilding", () => {
+    const { batches, sync, owner, mesh, built } = setup();
+    const material = new THREE.MeshStandardMaterial();
+    const left = mesh(owner(), material);
+    const right = mesh(owner(), material);
+    right.visible = false;
+
+    sync();
+    const [batch] = built();
+    batches.showSources();
+    assert.equal(batches.root.parent, null);
+    assert.ok(left.visible);
+    assert.ok(!right.visible);
+    right.visible = true;
+    sync();
+    assert.strictEqual(built()[0], batch);
+    assert.ok(batch.getVisibleAt(1));
+    assert.ok(!left.visible);
+    assert.ok(!right.visible);
+  });
+
   test("draws meshes sharing a material as one batch and hides the originals", () => {
     const { scene, batches, sync, owner, mesh, built } = setup();
     const material = new THREE.MeshStandardMaterial();

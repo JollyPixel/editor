@@ -12,22 +12,22 @@ import "@jolly-pixel/ui/elements/message";
 
 // Import Internal Dependencies
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
-import type { DrawnMesh } from "../../scene/drawnMeshes.ts";
 import {
   RenderCost,
   type RenderCostSuggestion
 } from "./RenderCost.ts";
 
 export class RenderingPanel extends LitElement {
-  #meshes: DrawnMesh[] | null = null;
+  #cost: RenderCost | null = null;
   #editing = new SubscriptionController<SceneEditing>(this, (editing) => {
     const repaint = (): void => this.requestUpdate();
     this.#measureAgain();
 
     return [
-      editing.document.subscribe("change", repaint),
+      editing.document.subscribe("change", () => this.#measureAgain()),
       editing.document.subscribe("reset", () => this.#measureAgain()),
       editing.live.subscribe("actorsChange", () => this.#measureAgain()),
+      editing.live.subscribe("frameChange", repaint),
       editing.access.subscribe(repaint)
     ];
   });
@@ -86,12 +86,15 @@ export class RenderingPanel extends LitElement {
       return nothing;
     }
 
-    this.#meshes ??= [...editing.live.drawnMeshes()];
-    const cost = RenderCost.measure(editing.document.tree, this.#meshes);
+    this.#cost ??= RenderCost.measure(editing.document.tree, [...editing.live.drawnMeshes()]);
+    const cost = this.#cost;
 
     return html`
+      <div>
+        ${editing.live.drawCalls ?? "—"} viewport draw calls · ${editing.live.batchCount} batches
+      </div>
       <div class="summary">
-        <span>${cost.meshes} meshes · ${cost.materials} materials</span>
+        <span>${cost.meshes} source meshes · ${cost.materials} materials</span>
         <jolly-button
           label="Measure again"
           title="Measure again once models and textures have loaded"
@@ -99,8 +102,8 @@ export class RenderingPanel extends LitElement {
         ></jolly-button>
       </div>
       <jolly-message>
-        Each mesh is one draw call in Play. Batching a folder or template draws the meshes
-        that share a material and a geometry once. The editor never batches.
+        Viewport calls include editor overlays. Groups show visible source meshes before
+        camera culling. Batch estimates count shared geometry and material pairs.
       </jolly-message>
       ${[...cost.suggestions()].map((group) => this.#renderSuggestion(editing, group))}
       ${cost.groups.length === 0 ? nothing : this.#renderGroups(cost)}
@@ -108,7 +111,7 @@ export class RenderingPanel extends LitElement {
   }
 
   #measureAgain(): void {
-    this.#meshes = null;
+    this.#cost = null;
     this.requestUpdate();
   }
 
@@ -121,7 +124,7 @@ export class RenderingPanel extends LitElement {
 
     return html`
       <div class="suggestion">
-        <span>Batch ${group.name}: ${group.meshes} draws → ${group.batchedDraws}</span>
+        <span>Batch ${group.name}: ${group.meshes} meshes → ~${group.batchedDraws} draws</span>
         <jolly-button
           label="Batch"
           ?disabled=${!editing.access.can("hierarchy", id)}
@@ -144,7 +147,7 @@ export class RenderingPanel extends LitElement {
             <th>Group</th>
             <th>Meshes</th>
             <th>Materials</th>
-            <th>Batched</th>
+            <th>Batch estimate</th>
           </tr>
         </thead>
         <tbody>

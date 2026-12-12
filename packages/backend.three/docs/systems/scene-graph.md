@@ -69,6 +69,8 @@ the `visible` flag of a batched mesh: it keeps the value the mesh had when
 it joined and ignores later writes, so hide a batched mesh through its actor
 or a parent object.
 
+`graph.batches.showSources()` detaches the batch group and restores original mesh visibility for picking between frames. The next sync reuses the batches.
+
 `graph.dispose()` restores every batched mesh and frees the batches.
 
 ## ThreeSceneEnvironment

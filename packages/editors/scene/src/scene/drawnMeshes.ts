@@ -4,6 +4,7 @@ import { isHighlightOverlay } from "@jolly-pixel/three";
 
 export interface DrawnMesh {
   readonly actorId: string;
+  readonly batch?: boolean;
   readonly material: string;
   readonly geometry: string;
 }
@@ -12,7 +13,8 @@ export type MeshOwner = (object: THREE.Object3D) => string | null;
 
 export function* drawnMeshes(
   root: THREE.Object3D,
-  ownerOf: MeshOwner
+  ownerOf: MeshOwner,
+  batchOf?: (object: THREE.Object3D) => boolean
 ): IterableIterator<DrawnMesh> {
   if (!root.visible || isHighlightOverlay(root)) {
     return;
@@ -22,13 +24,14 @@ export function* drawnMeshes(
   if (isMesh(root) && actorId !== null) {
     yield {
       actorId,
+      ...batchOf === undefined ? {} : { batch: batchOf(root) },
       material: materialKey(root.material),
       geometry: String(root.geometry.id)
     };
   }
 
   for (const child of root.children) {
-    yield* drawnMeshes(child, ownerOf);
+    yield* drawnMeshes(child, ownerOf, batchOf);
   }
 }
 

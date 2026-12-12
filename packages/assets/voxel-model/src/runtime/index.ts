@@ -7,6 +7,7 @@ import { VOXEL_MODEL_SOURCE } from "./VoxelModelSource.ts";
 import { VoxelModelLoader } from "./VoxelModelLoader.ts";
 
 export * from "./ModelView.ts";
+export * from "./ModelPrototype.ts";
 export * from "./VoxelModelDefinition.ts";
 export * from "./VoxelModelSource.ts";
 export * from "./pixelModelTexture.ts";

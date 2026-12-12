@@ -60,7 +60,7 @@ export class RenderCost {
         meshes: 0,
         batched: true
       };
-      let batched = batching.get(mesh.actorId);
+      let batched = mesh.batch ?? batching.get(mesh.actorId);
       if (batched === undefined) {
         batched = tree.renderHints(mesh.actorId).batch;
         batching.set(mesh.actorId, batched);

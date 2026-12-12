@@ -151,6 +151,15 @@ export class RenderBatches implements MetricSource {
     }
   }
 
+  showSources(): void {
+    this.root.removeFromParent();
+    for (const batch of this.#batches.values()) {
+      for (const entry of batch.entries) {
+        entry.showSource();
+      }
+    }
+  }
+
   dispose(): void {
     for (const object of [...this.#tracked.keys()]) {
       this.untrack(object);

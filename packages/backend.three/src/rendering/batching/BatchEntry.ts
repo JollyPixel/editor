@@ -16,6 +16,7 @@ export class BatchEntry {
   readonly #renderOrder: number;
   readonly #matrix = new THREE.Matrix4();
   #ownVisible = true;
+  #hidden = false;
   #written = false;
   #shown = false;
   instanceId = -1;
@@ -60,18 +61,20 @@ export class BatchEntry {
   hide(
     instanceId: number
   ): void {
-    if (!this.batched) {
-      this.#ownVisible = this.mesh.visible;
-    }
     this.instanceId = instanceId;
     this.#written = false;
   }
 
-  restore(): void {
-    if (this.batched) {
+  showSource(): void {
+    if (this.#hidden) {
+      this.#hidden = false;
       this.mesh.visible = this.#ownVisible;
-      this.instanceId = -1;
     }
+  }
+
+  restore(): void {
+    this.showSource();
+    this.instanceId = -1;
   }
 
   write(
@@ -79,6 +82,10 @@ export class BatchEntry {
     scene: THREE.Object3D
   ): void {
     const { mesh } = this;
+    if (!this.#hidden) {
+      this.#ownVisible = mesh.visible;
+      this.#hidden = true;
+    }
     mesh.visible = false;
 
     const shown = this.#ownVisible && isShownIn(mesh.parent, scene);

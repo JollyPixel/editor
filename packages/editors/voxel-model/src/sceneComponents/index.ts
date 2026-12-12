@@ -42,7 +42,7 @@ export const SCENE_COMPONENTS: SceneComponentPackage = {
         }),
         source: (viewer, hold): VoxelModelSource => {
           return {
-            createView: (options) => viewer.createView(options, hold)
+            createView: (options) => viewer.createView({ ...options, baked: true }, hold)
           };
         }
       })
