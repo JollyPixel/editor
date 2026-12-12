@@ -1,11 +1,11 @@
 # `jolly-stats`
 
-`jolly-stats` shows one metric of a [`StatsRecorder`](./stats-recorder.md) and
-its history graph.
+`jolly-stats` shows one metric of a `StatsRecorder` from
+`@jolly-pixel/profiler` and its history graph.
 
 ```ts
 import "@jolly-pixel/ui/elements/stats";
-import { StatsRecorder } from "@jolly-pixel/ui/stats";
+import { StatsRecorder } from "@jolly-pixel/profiler";
 
 const recorder = new StatsRecorder();
 const stats = document.createElement("jolly-stats");
@@ -39,7 +39,7 @@ interface StatsElement {
 
 ## Graph
 
-- `min` and `max` of the [definition](./metric-definition.md) fix the bounds.
+- `min` and `max` of the metric definition fix the bounds.
   An omitted bound follows the history.
 - Colours come from the definition's `palette`, defaulting from `better`.
 - Built-in colours: `--jolly-stats-fps`, `--jolly-stats-ms`,

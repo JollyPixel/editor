@@ -30,6 +30,7 @@ import {
   QueryLaunchSource
 } from "../launch/index.ts";
 import type { EditorRuntime } from "../runtime/EditorRuntime.ts";
+import { listenProfilerShortcut } from "../runtime/profilerShortcut.ts";
 import { EditorArchives } from "../session/EditorArchives.ts";
 import { rememberQueryUsername } from "../session/rememberQueryUsername.ts";
 import { PageState } from "../mount/PageState.ts";
@@ -212,7 +213,10 @@ export class StandaloneEditor<
       navigator
     });
     const context: EditorContext = {
-      ...placement.context(request, archives),
+      ...placement.context(request, {
+        archives,
+        profiler: runtime?.profiler ?? null
+      }),
       launch,
       session,
       logger: this.#logger.child({ namespace: "editor" }),
@@ -220,6 +224,9 @@ export class StandaloneEditor<
     };
     runtime?.widgets.follow(context.preferences);
     runtime?.energySaving.follow(context.preferences);
+    if (runtime !== null) {
+      request.own(listenProfilerShortcut(() => runtime.profiler.toggle()));
+    }
     StandaloneEditor.#registerConsoles(context, runtime, request);
 
     return this.#mountDefinition(context);

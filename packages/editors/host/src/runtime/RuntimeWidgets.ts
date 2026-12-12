@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import type {
-  MetricsPanel,
-  PerformanceStatsHud
-} from "@jolly-pixel/runtime";
+import type { PerformanceStatsHud } from "@jolly-pixel/runtime";
 import type {
   ViewHelperSettings
 } from "@jolly-pixel/backend.three";
@@ -18,12 +15,12 @@ import { RUNTIME_PREFERENCES } from "../preferences/hostPreferences.ts";
 const kWidgets = [
   "stats",
   "viewHelper",
-  "metrics"
+  "profiler"
 ] as const;
 const kMissingMessages: Readonly<Record<RuntimeWidget, string>> = {
   stats: "No performance HUD is mounted.",
   viewHelper: "No view helper is mounted.",
-  metrics: "No performance pane is mounted."
+  profiler: "No profiler dock is attached."
 };
 
 export type RuntimeWidget = typeof kWidgets[number];
@@ -32,8 +29,8 @@ export interface RuntimeWidgetHost {
   readonly viewHelper: Pick<ViewHelperSettings, "hidden"> | null;
   readonly metrics: {
     readonly hud: Pick<PerformanceStatsHud, "hidden"> | null;
-    readonly panel: Pick<MetricsPanel, "hidden"> | null;
   };
+  readonly profiler: Visibility;
 }
 
 interface Visibility {
@@ -53,7 +50,7 @@ export class RuntimeWidgets {
     this.#targets = {
       stats: () => host.metrics.hud,
       viewHelper: () => host.viewHelper,
-      metrics: () => host.metrics.panel
+      profiler: () => host.profiler
     };
   }
 
@@ -67,12 +64,6 @@ export class RuntimeWidgets {
     widget: RuntimeWidget
   ): boolean {
     return this.#targets[widget]()?.hidden === false;
-  }
-
-  startsHidden(
-    widget: RuntimeWidget
-  ): boolean {
-    return !this.#values()[widget];
   }
 
   show(

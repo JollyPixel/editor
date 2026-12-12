@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { StatsRecorder } from "@jolly-pixel/ui/stats";
+import { StatsRecorder } from "@jolly-pixel/profiler";
 import "@jolly-pixel/ui/elements/floating";
 import "@jolly-pixel/ui/elements/stats";
 import type * as THREE from "three/webgpu";

@@ -1,14 +1,12 @@
 // Import Third-party Dependencies
-import { formatBytes } from "@jolly-pixel/utils";
-
-// Import Internal Dependencies
 import {
+  formatBytes,
   formatCount,
   formatDecimal,
   formatInteger,
   formatMilliseconds,
   formatPercent
-} from "../monitors/format.ts";
+} from "@jolly-pixel/utils";
 
 // CONSTANTS
 const kUnitFormats: Record<MetricUnit, (value: number) => string> = {

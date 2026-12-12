@@ -113,6 +113,7 @@ Generic packages used by more than one sub-domain.
 - [color](./packages/color) - Color parsing, palettes, color spaces and conversions
 - [image](./packages/image) - PNG codecs and browser raster decoding
 - [math](./packages/math) - Vector, quaternion and matrix math on plain number tuples, and easing curves
+- [profiler](./packages/profiler) - Metric recording and performance captures for JollyPixel runtimes, without the DOM
 - [utils](./packages/utils) - Small standalone helpers
 
 ## 🛠️ Tooling

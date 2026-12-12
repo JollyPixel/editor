@@ -41,6 +41,22 @@
             <jolly-scene-toolbar></jolly-scene-toolbar>
           </div>
         </section>
+        <jolly-dock
+          key="profiler"
+          side="bottom"
+          collapsible
+          size="220"
+          min-size="120"
+          max-size="560"
+          hidden
+        >
+          <jolly-pane-group active="frame">
+            <jolly-pane key="frame" heading="Frame" icon="profiler" locked></jolly-pane>
+            <jolly-pane key="draws" heading="Draws" icon="scene-rendering" locked>
+              <jolly-scene-rendering></jolly-scene-rendering>
+            </jolly-pane>
+          </jolly-pane-group>
+        </jolly-dock>
       </div>
       <jolly-dock
         key="right"
@@ -59,9 +75,6 @@
           </jolly-pane>
           <jolly-pane key="environment" heading="Scene" icon="scene-environment" locked>
             <jolly-scene-environment></jolly-scene-environment>
-          </jolly-pane>
-          <jolly-pane key="rendering" heading="Rendering" icon="scene-rendering" locked>
-            <jolly-scene-rendering></jolly-scene-rendering>
           </jolly-pane>
         </jolly-pane-group>
       </jolly-dock>

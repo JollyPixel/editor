@@ -130,3 +130,7 @@ html.template-dragging * {
 #game-container .viewport-toolbars > * {
   pointer-events: auto;
 }
+
+.viewport-column > jolly-dock {
+  flex: none;
+}

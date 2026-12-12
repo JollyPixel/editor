@@ -7,12 +7,6 @@ import {
   resolveMetricPalette,
   type StatsThemeColors
 } from "../../src/stats/metricPalette.ts";
-import {
-  FPS_METRIC,
-  MS_METRIC,
-  WORST_MS_METRIC,
-  memoryMetric
-} from "../../src/stats/builtins.ts";
 
 // CONSTANTS
 const kTheme: StatsThemeColors = {
@@ -108,27 +102,5 @@ describe("resolveMetricPalette", () => {
       ink: "accent",
       bed: "black|bed"
     });
-  });
-
-  it("gives every built-in metric a palette through the public field", () => {
-    const memory = memoryMetric({
-      now: () => 0,
-      memory: {
-        usedJSHeapSize: 0
-      }
-    });
-    if (memory === null) {
-      assert.fail("memory metric should register");
-    }
-
-    for (const definition of [
-      FPS_METRIC,
-      MS_METRIC,
-      WORST_MS_METRIC,
-      memory
-    ]) {
-      assert.equal(typeof definition.palette?.ink, "string");
-      assert.equal(typeof definition.palette?.bed, "string");
-    }
   });
 });

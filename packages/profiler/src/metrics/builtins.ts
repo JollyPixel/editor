@@ -1,9 +1,11 @@
-// Import Internal Dependencies
-import type { MetricDefinition } from "./MetricDefinition.ts";
+// Import Third-party Dependencies
 import {
   formatDecimal,
   formatInteger
-} from "../monitors/format.ts";
+} from "@jolly-pixel/utils";
+
+// Import Internal Dependencies
+import type { MetricDefinition } from "./MetricDefinition.ts";
 
 // CONSTANTS
 const kBytesPerMebibyte = 1024 * 1024;

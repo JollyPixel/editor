@@ -1,8 +1,10 @@
+// Import Third-party Dependencies
+import { StatsRecorder } from "@jolly-pixel/profiler";
+
 // Import Internal Dependencies
 import "../../../../src/stats/Stats.ts";
 import "../../../../src/theme/components/ScopeHost.ts";
 import type { GalleryExample } from "../../types.ts";
-import { StatsRecorder } from "../../../../src/stats/StatsRecorder.ts";
 
 export const STATS_CYCLE_EXAMPLE: GalleryExample = {
   render(host) {

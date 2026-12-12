@@ -6,8 +6,8 @@ export interface FakeWidgetHost {
   viewHelper: FakeWidget | null;
   metrics: {
     hud: FakeWidget | null;
-    panel: FakeWidget | null;
   };
+  profiler: FakeWidget;
 }
 
 export function createWidgetHost(
@@ -20,10 +20,10 @@ export function createWidgetHost(
     metrics: {
       hud: {
         hidden: false
-      },
-      panel: {
-        hidden: true
       }
+    },
+    profiler: {
+      hidden: true
     },
     ...overrides
   };

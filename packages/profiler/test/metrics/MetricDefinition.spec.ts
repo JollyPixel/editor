@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 // Import Internal Dependencies
 import {
   resolveMetricRange
-} from "../../src/stats/MetricDefinition.ts";
+} from "#src/metrics/MetricDefinition.ts";
 
 describe("resolveMetricRange", () => {
   it("resolves fixed and automatic graph bounds", () => {

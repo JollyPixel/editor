@@ -1,7 +1,8 @@
 # Metric definitions
 
-`MetricDefinition` describes one `StatsRecorder` value and how `jolly-stats`
-displays it. Everything below is exported from `@jolly-pixel/ui/stats`.
+`MetricDefinition` describes one `StatsRecorder` value and how a display such
+as `jolly-stats` shows it. Everything below is exported from
+`@jolly-pixel/profiler`.
 
 ```ts
 interface MetricDefinition {
@@ -45,7 +46,8 @@ recorder.addMetric({
 
 ## Units
 
-A `unit` lets a package describe a metric without importing a formatter.
+A `unit` lets a package describe a metric without importing a formatter. The
+formatters below come from `@jolly-pixel/utils`.
 
 ```ts
 type MetricUnit = "count" | "integer" | "decimal" | "ms" | "percent" | "bytes";
@@ -58,7 +60,7 @@ How `1234.5` reads:
 - `decimal` (`formatDecimal`): `1234.5`.
 - `ms` (`formatMilliseconds`): `1234.5 ms`.
 - `percent` (`formatPercent`): `1234.5 %`.
-- `bytes` (`formatBytes` from `@jolly-pixel/utils`): `1.2 KiB`.
+- `bytes` (`formatBytes`): `1.2 KiB`.
 
 ### `resolveMetricFormat(definition): (value: number) => string`
 
@@ -93,7 +95,21 @@ resolveMetricRange({ id: "frameMs", label: "MS", min: 0 }, [12, 20, 16]);
 A defined bound is kept. An omitted one takes the lowest or highest history
 value, or `0` for an empty history.
 
+## Groups
+
+### `groupMetrics(definitions): readonly MetricGroup[]`
+
+```ts
+interface MetricGroup {
+  title: string | null; // the shared `group`, null for ungrouped metrics
+  metrics: readonly MetricDefinition[];
+}
+```
+
+Groups keep the order of their first metric, and metrics keep their order
+within a group.
+
 ## Exported types
 
 `MetricDefinition`, `MetricAggregation`, `MetricDirection`, `MetricPalette`,
-`MetricRange`, `MetricSource`, `MetricUnit`.
+`MetricGroup`, `MetricRange`, `MetricSource`, `MetricUnit`.

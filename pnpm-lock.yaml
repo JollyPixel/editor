@@ -777,6 +777,9 @@ importers:
       '@jolly-pixel/loop':
         specifier: workspace:*
         version: link:../loop
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/runtime':
         specifier: workspace:*
         version: link:../runtime
@@ -1980,6 +1983,16 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/profiler:
+    dependencies:
+      '@jolly-pixel/utils':
+        specifier: workspace:*
+        version: link:../utils
+    devDependencies:
+      '@jolly-pixel/bench':
+        specifier: workspace:*
+        version: link:../bench
+
   packages/resize-handle: {}
 
   packages/runtime:
@@ -1990,6 +2003,9 @@ importers:
       '@jolly-pixel/loop':
         specifier: workspace:*
         version: link:../loop
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../ui
@@ -2235,6 +2251,9 @@ importers:
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../ui
@@ -2247,6 +2266,9 @@ importers:
       '@jolly-pixel/math':
         specifier: workspace:*
         version: link:../math
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/resize-handle':
         specifier: workspace:*
         version: link:../resize-handle
@@ -2302,6 +2324,9 @@ importers:
       '@jolly-pixel/physics.rapier':
         specifier: workspace:*
         version: link:../physics-rapier
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../ui

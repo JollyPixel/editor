@@ -5,14 +5,14 @@ import { describe, it } from "node:test";
 // Import Internal Dependencies
 import {
   StatsRecorder
-} from "../../src/stats/StatsRecorder.ts";
+} from "#src/metrics/StatsRecorder.ts";
 import {
   resolveMetricFormat
-} from "../../src/stats/MetricDefinition.ts";
+} from "#src/metrics/MetricDefinition.ts";
 import type {
   MetricDefinition,
   MetricSource
-} from "../../src/stats/index.ts";
+} from "#src/index.ts";
 
 function createSource(
   ...metrics: MetricDefinition[]

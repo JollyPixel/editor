@@ -2,7 +2,7 @@
 import { documentThemeMode } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/scope";
 import "@jolly-pixel/ui/elements/stats";
-import type { StatsRecorder } from "@jolly-pixel/ui/stats";
+import type { StatsRecorder } from "@jolly-pixel/profiler";
 import type {
   FrameCadence,
   FrameCadenceChange,
@@ -10,9 +10,7 @@ import type {
 } from "@jolly-pixel/loop";
 
 // Import Internal Dependencies
-import type {
-  MetricsPanelOptions
-} from "./MetricsPanel.ts";
+import type { ProfilerDrawerOptions } from "./ProfilerDrawer.ts";
 import type {
   MountedOverlay,
   OverlayLayer
@@ -43,7 +41,7 @@ export interface PerformanceStatsPlacement {
 
 export type PerformanceStatsOption = true | PerformanceStatsPlacement & {
   mount?: boolean;
-  panel?: boolean | MetricsPanelOptions;
+  profiler?: boolean | ProfilerDrawerOptions;
 };
 
 export class PerformanceStatsHud {

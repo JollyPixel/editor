@@ -1,10 +1,9 @@
 # `StatsRecorder`
 
-`StatsRecorder` records frame timing and application metrics. It loads no Lit
-and registers no element.
+`StatsRecorder` records frame timing and application metrics. It needs no DOM.
 
 ```ts
-import { StatsRecorder } from "@jolly-pixel/ui/stats";
+import { StatsRecorder } from "@jolly-pixel/profiler";
 
 const recorder = new StatsRecorder();
 
@@ -155,4 +154,5 @@ const unsubscribe = recorder.subscribe((snapshot) => {
 });
 ```
 
-To display the recorder, assign it to [`jolly-stats`](./stats.md).
+To display the recorder, assign it to `jolly-stats` or `jolly-stats-board` from
+`@jolly-pixel/ui`. To record it, see [captures](./capture.md).

@@ -8,9 +8,10 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type { Systems } from "@jolly-pixel/ecs";
-import {
-  type MetricsPanel,
-  type MetricsPanelOptions
+import { Preferences } from "@jolly-pixel/preferences";
+import type {
+  Profiler,
+  ProfilerOptions
 } from "@jolly-pixel/runtime";
 import {
   FrameRate,
@@ -24,6 +25,29 @@ import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
 import { HOST_PARAMS } from "#src/launch/HostParams.ts";
 import type { RenderCap } from "#src/runtime/EnergySaving.ts";
 import { captureLogs } from "../helpers/logs.ts";
+import { createProfilerPage } from "../helpers/runtime/profilerPage.ts";
+
+function profilingRuntime(
+  mounts: ProfilerOptions[]
+): EditorRuntime {
+  const runtime = {
+    loop: uncappedLoop(),
+    viewHelper: null,
+    metrics: {
+      hud: null,
+      mountProfiler: (options: ProfilerOptions) => {
+        mounts.push(options);
+
+        return Promise.withResolvers<Profiler>().promise;
+      }
+    }
+  };
+
+  return new EditorRuntime(
+    runtime as Runtime,
+    HOST_PARAMS.read("")
+  );
+}
 
 function uncappedLoop(): { scheduler: RenderCap; } {
   return {
@@ -178,43 +202,43 @@ describe("EditorRuntime", () => {
     }]);
   });
 
-  test("mounts a hidden floating performance pane until disposed", () => {
-    const mounts: MetricsPanelOptions[] = [];
-    const runtime = {
-      loop: uncappedLoop(),
-      metrics: {
-        mountPanel: (options: MetricsPanelOptions = {}) => {
-          mounts.push(options);
+  test("persists the profiler dock's toggle in the runtime preferences", () => {
+    const mounts: ProfilerOptions[] = [];
+    const editorRuntime = profilingRuntime(mounts);
+    const preferences = new Preferences();
+    editorRuntime.widgets.follow(preferences);
+    const page = createProfilerPage();
 
-          return Promise.withResolvers<MetricsPanel>().promise;
-        }
-      }
-    };
-    const target = document.createElement("div");
-
-    const editorRuntime = new EditorRuntime(
-      runtime as Runtime,
-      HOST_PARAMS.read("")
-    );
-
-    const dispose = editorRuntime.mountPerformancePane({
-      target,
-      storageKey: "test:performance",
+    const detach = editorRuntime.profiler.attach({
+      root: page.root,
       logger: captureLogs().logger
     });
-    const [{ signal, ...options }] = mounts;
+    assert.equal(page.dock.hidden, true);
 
-    assert.deepEqual(options, {
-      target,
-      floating: true,
-      key: "performance",
-      title: "Performance",
-      storageKey: "test:performance",
-      hidden: true
-    });
-    assert.equal(signal?.aborted, false);
+    editorRuntime.profiler.toggle();
+    assert.equal(page.dock.hidden, false);
+    assert.deepEqual(preferences.overrides("runtime"), { profiler: true });
+    const [{ target, signal }] = mounts;
+    assert.strictEqual(target, page.frame);
 
-    dispose();
+    detach();
     assert.equal(signal?.aborted, true);
+    assert.equal(page.dock.hidden, true);
+  });
+
+  test("shows the profiler dock on attach when the preferences ask for it", () => {
+    const mounts: ProfilerOptions[] = [];
+    const editorRuntime = profilingRuntime(mounts);
+    editorRuntime.widgets.follow(new Preferences({
+      overrides: [["runtime", { profiler: true }]]
+    }));
+
+    editorRuntime.profiler.attach({
+      root: createProfilerPage().root,
+      logger: captureLogs().logger
+    });
+
+    assert.equal(editorRuntime.profiler.state, "shown");
+    assert.equal(mounts.length, 1);
   });
 });

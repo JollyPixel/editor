@@ -49,7 +49,6 @@ import { EditorShell } from "./EditorShell.ts";
 // CONSTANTS
 const kCanvas = "#scene-viewport canvas";
 const kSceneKind = sceneDocumentKind();
-const kPerformanceStorageKey = "scene:performance-hud";
 const kProjectComponents = new SceneComponents([
   [BUILT_IN_PACKAGE, BUILT_IN_COMPONENTS],
   ...contributedScenePackages(contributions)
@@ -153,14 +152,9 @@ export class SceneEditor {
 
       const editing = await context.logger.step("scene", () => scene.ready);
       shell.adoptEditing(editing);
-      const layout = document.querySelector("jolly-dock-layout");
-      if (layout !== null) {
-        teardown.defer(editorRuntime.mountPerformancePane({
-          target: layout,
-          storageKey: kPerformanceStorageKey,
-          logger: context.logger
-        }));
-      }
+      teardown.defer(editorRuntime.profiler.attach({
+        logger: context.logger
+      }));
 
       return new SceneEditor({
         runtime: editorRuntime.runtime,

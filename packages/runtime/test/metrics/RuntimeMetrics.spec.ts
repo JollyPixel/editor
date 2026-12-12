@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
-import { StatsRecorder } from "@jolly-pixel/ui/stats";
+import { StatsRecorder } from "@jolly-pixel/profiler";
 import {
   FrameCadence,
   GameLoop,
@@ -63,21 +63,21 @@ describe("RuntimeMetrics", () => {
     dispose();
   });
 
-  it("mounts the HUD and the panel an option asks for", async() => {
+  it("mounts the HUD and the profiler drawer an option asks for", async() => {
     const { metrics, overlay, dispose } = createMetrics();
-    const host = document.createElement("div");
 
     await metrics.mount({
-      panel: {
-        target: host
+      profiler: {
+        hidden: true
       }
     });
 
     assert.ok(metrics.hud);
-    assert.ok(metrics.panel);
+    assert.ok(metrics.profiler);
     assert.equal(overlay.element.childElementCount, 1);
-    assert.equal(host.childElementCount, 1);
+    assert.ok(document.querySelector("jolly-dock")?.contains(metrics.profiler.element));
     dispose();
+    assert.equal(document.querySelector("jolly-dock"), null);
   });
 
   it("leaves the mounted HUD in place when mount is false", async() => {
@@ -103,63 +103,63 @@ describe("RuntimeMetrics", () => {
     dispose();
   });
 
-  it("unmounts the panel when its signal aborts", async() => {
+  it("unmounts the profiler when its signal aborts", async() => {
     const { metrics, dispose } = createMetrics();
     const host = document.createElement("div");
     const controller = new AbortController();
 
-    await metrics.mountPanel({
+    await metrics.mountProfiler({
       target: host,
       signal: controller.signal
     });
     controller.abort();
 
-    assert.equal(metrics.panel, null);
+    assert.equal(metrics.profiler, null);
     assert.equal(host.childElementCount, 0);
     dispose();
   });
 
-  it("skips a mount aborted before it resolves and keeps the current panel", async() => {
+  it("skips a mount aborted before it resolves and keeps the current profiler", async() => {
     const { metrics, dispose } = createMetrics();
     const host = document.createElement("div");
-    const current = await metrics.mountPanel({ target: host });
+    const current = await metrics.mountProfiler({ target: host });
     const controller = new AbortController();
 
-    const mounting = metrics.mountPanel({
+    const mounting = metrics.mountProfiler({
       target: host,
       signal: controller.signal
     });
     controller.abort();
     await mounting;
 
-    assert.strictEqual(metrics.panel, current);
-    assert.equal(host.childElementCount, 1);
+    assert.strictEqual(metrics.profiler, current);
+    assert.equal(host.childElementCount, 2);
     dispose();
   });
 
-  it("keeps one panel, replacing it on every mount", async() => {
+  it("keeps one profiler, replacing it on every mount", async() => {
     const { metrics, dispose } = createMetrics();
     const host = document.createElement("div");
 
-    const first = await metrics.mountPanel({ target: host });
-    const second = await metrics.mountPanel({ target: host });
+    const first = await metrics.mountProfiler({ target: host });
+    const second = await metrics.mountProfiler({ target: host });
 
-    assert.strictEqual(metrics.panel, second);
+    assert.strictEqual(metrics.profiler, second);
     assert.notStrictEqual(first, second);
-    assert.equal(host.childElementCount, 1);
+    assert.equal(host.childElementCount, 2);
     dispose();
   });
 
-  it("dispose removes the HUD and the panel", async() => {
+  it("dispose removes the HUD and the profiler", async() => {
     const { metrics, overlay, dispose } = createMetrics();
     const host = document.createElement("div");
     await metrics.mountHud();
-    await metrics.mountPanel({ target: host });
+    await metrics.mountProfiler({ target: host });
 
     metrics.dispose();
 
     assert.strictEqual(metrics.hud, null);
-    assert.strictEqual(metrics.panel, null);
+    assert.strictEqual(metrics.profiler, null);
     assert.equal(overlay.element.childElementCount, 0);
     assert.equal(host.childElementCount, 0);
     dispose();

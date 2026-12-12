@@ -93,14 +93,14 @@ describe("EditorFrames", () => {
     const posted = recordPosts(frame());
 
     postFrom(frame().contentWindow, { type: "jolly-ready" });
-    preferences.assign(RUNTIME_PREFERENCES, "metrics", true);
+    preferences.assign(RUNTIME_PREFERENCES, "profiler", true);
 
     assert.deepEqual(
       parseLaunchMessage(posted[0]?.[0])?.preferences,
       { runtime: { stats: false } }
     );
     assert.deepEqual(posted[1], [
-      { type: "jolly-preferences", scope: "runtime", overrides: { stats: false, metrics: true } },
+      { type: "jolly-preferences", scope: "runtime", overrides: { stats: false, profiler: true } },
       FRAME_ORIGIN
     ]);
   });

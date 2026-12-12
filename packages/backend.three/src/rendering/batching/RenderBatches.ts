@@ -3,7 +3,7 @@ import * as THREE from "three/webgpu";
 import type {
   MetricDefinition,
   MetricSource
-} from "@jolly-pixel/ui/stats";
+} from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
 import {

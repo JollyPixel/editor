@@ -5,18 +5,15 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
-import { resolveMetricRange } from "../src/stats/MetricDefinition.ts";
-import { StatsRecorder } from "../src/stats/StatsRecorder.ts";
-import {
-  BATCH,
-  createBatch
-} from "./_fixtures.ts";
+import { resolveMetricRange } from "../src/metrics/MetricDefinition.ts";
+import { StatsRecorder } from "../src/metrics/StatsRecorder.ts";
 
 // CONSTANTS
 const kHistorySize = 60;
+const kBatch = 256;
 
 const suite = defineSuite("stats", (bench) => {
-  const history = createBatch((rng) => rng() * 33).slice(0, kHistorySize);
+  const history = Array.from({ length: kHistorySize }, (_, index) => (index * 7) % 33);
   const bounded = {
     id: "ms",
     label: "MS",
@@ -44,7 +41,7 @@ const suite = defineSuite("stats", (bench) => {
   bench
     .add("resolveMetricRange bounded", () => {
       let sum = 0;
-      for (let index = 0; index < BATCH; index++) {
+      for (let index = 0; index < kBatch; index++) {
         sum += resolveMetricRange(bounded, history).max;
       }
 
@@ -52,7 +49,7 @@ const suite = defineSuite("stats", (bench) => {
     })
     .add("resolveMetricRange automatic", () => {
       let sum = 0;
-      for (let index = 0; index < BATCH; index++) {
+      for (let index = 0; index < kBatch; index++) {
         sum += resolveMetricRange(automatic, history).max;
       }
 
@@ -60,20 +57,20 @@ const suite = defineSuite("stats", (bench) => {
     })
     .add("history full window", () => {
       let sum = 0;
-      for (let index = 0; index < BATCH; index++) {
+      for (let index = 0; index < kBatch; index++) {
         sum += recorder.history("ms").length;
       }
 
       return sum;
     })
     .add("frame begin and end", () => {
-      for (let index = 0; index < BATCH; index++) {
+      for (let index = 0; index < kBatch; index++) {
         recorder.begin();
         now += 16;
         recorder.end();
       }
     });
-}, { opsPerIteration: BATCH });
+}, { opsPerIteration: kBatch });
 
 export default suite;
 

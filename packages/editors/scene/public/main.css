@@ -92,3 +92,7 @@ jolly-dock {
   inset-inline-start: 16px;
   z-index: 5;
 }
+
+.viewport-column > jolly-dock {
+  flex: none;
+}

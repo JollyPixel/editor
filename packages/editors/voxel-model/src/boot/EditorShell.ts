@@ -42,6 +42,7 @@ const kLeftPanelSelector = "jolly-model-editor-left-panel";
 const kHierarchySelector = "jolly-model-editor-hierarchy";
 const kAnimatePanelSelector = "jolly-model-editor-animate-panel";
 const kTimelineDockSelector = "jolly-dock[key=\"timeline\"]";
+const kProfilerBlockedReason = "Close the timeline to open the profiler";
 const kPresenceStackSelector = "jolly-presence-stack";
 const kAttachedTags = [
   kHierarchySelector,
@@ -75,6 +76,7 @@ export class EditorShell {
   #materialPane: PaneElement;
   #animateTabs: PaneGroup;
   #timelineDock: HTMLElement;
+  #profiler: EditorRuntime["profiler"];
   #attached: AttachedElement[];
   #presenceStack: PresenceStack;
   #logger: HostLogger;
@@ -126,6 +128,7 @@ export class EditorShell {
     this.#materialPane = materialPane;
     this.#animateTabs = animateTabs;
     this.#timelineDock = timelineDock;
+    this.#profiler = runtime.profiler;
     this.#attached = kAttachedTags.map(queryAttachedElement);
     this.#presenceStack = presenceStack;
     this.#logger = logger;
@@ -228,6 +231,7 @@ export class EditorShell {
   readonly #syncTimeline = (): void => {
     const shownKey = this.#editing?.animationSession.shownKey ?? null;
     this.#timelineDock.hidden = shownKey === null;
+    this.#profiler.block(shownKey === null ? null : kProfilerBlockedReason);
   };
 
   #syncTab(): void {

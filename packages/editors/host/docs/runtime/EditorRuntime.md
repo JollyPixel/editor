@@ -18,6 +18,7 @@ await context.runtime.load(scene);
 ```ts
 readonly runtime: Runtime;
 readonly energySaving: EnergySaving;
+readonly profiler: ProfilerDock;
 get samples(): number | undefined;
 ```
 
@@ -64,6 +65,67 @@ class BatteryPower {
 - `EnergySaving` writes `maxFps` only when the cap changes, and nothing else
   should write it meanwhile.
 - `EditorRuntime.dispose()` disposes it, which restores the cap.
+
+## Profiler
+
+A 3D editor declares a bottom `jolly-dock[key="profiler"]`, hidden, whose
+`jolly-pane-group` holds a `jolly-pane[key="frame"]` and any panes of its own,
+then attaches `editorRuntime.profiler` to the page.
+
+```html
+<jolly-dock key="profiler" side="bottom" collapsible size="220" hidden>
+  <jolly-pane-group active="frame">
+    <jolly-pane key="frame" heading="Frame" icon="profiler" locked></jolly-pane>
+    <jolly-pane key="draws" heading="Draws" locked>...</jolly-pane>
+  </jolly-pane-group>
+</jolly-dock>
+```
+
+```ts
+teardown.defer(editorRuntime.profiler.attach({
+  logger: context.logger
+}));
+```
+
+```ts
+class ProfilerDock {
+  readonly state: ProfilerDockState;
+  hidden: boolean; // what the user asked for, true until shown
+  readonly blockedBy: string | null; // why the dock cannot show
+  block(reason: string | null): void;
+  toggle(): void;
+  attach(options: ProfilerDockAttachOptions): () => void;
+  on(type: "change", listener: () => void): void;
+  off(type: "change", listener: () => void): void;
+}
+
+type ProfilerDockState = "detached" | "blocked" | "hidden" | "shown";
+
+interface ProfilerDockAttachOptions {
+  logger: Systems.Logger;
+  root?: ParentNode; // where to find the dock, default document
+}
+```
+
+- `attach()` finds the page's `jolly-dock[key="profiler"]` and its frame pane,
+  and returns the function that detaches them. It throws when either is
+  missing.
+- `state` is `"detached"` until attached, then `"blocked"` while something
+  blocks the dock, else `"hidden"` or `"shown"` as `hidden` says.
+
+- The `profiler` field of `RUNTIME_PREFERENCES` drives `hidden`, before
+  and after `attach()`. `toggle()`, used by the toolbar button and
+  `Mod+Shift+P`, and the `runtime.profiler` console variable change that
+  field. `toggle()` does nothing while detached or blocked.
+- The runtime profiler mounts into the frame pane the first time the dock
+  shows, and again on the next show if that mount failed: graphs of every `runtime.stats` metric and a Record action that
+  downloads a Chrome trace. See `runtime.metrics.mountProfiler()` in
+  `@jolly-pixel/runtime`.
+- `block(reason)` hides the dock and disables the toggle, with `reason` as
+  its title, such as an editor that needs the bottom edge for another dock.
+  `block(null)` lifts it.
+- `change` fires when `hidden`, the block or the attachment changes.
+- The graphs only redraw while the frame pane is shown.
 
 ## Methods
 

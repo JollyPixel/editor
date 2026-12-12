@@ -151,7 +151,7 @@ document.addEventListener("keydown", (event) => {
 ```ts
 import "@jolly-pixel/ui/elements/floating";
 import "@jolly-pixel/ui/elements/stats";
-import { StatsRecorder } from "@jolly-pixel/ui/stats";
+import { StatsRecorder } from "@jolly-pixel/profiler";
 
 const recorder = new StatsRecorder();
 recorder.addMetric({
@@ -184,8 +184,9 @@ function frame(): void {
 }
 ```
 
-- `@jolly-pixel/ui/stats` registers no element: `jolly-stats` and
-  `jolly-floating` come from their `elements/` entry points.
+- `StatsRecorder` comes from `@jolly-pixel/profiler`, which has no DOM.
+  `jolly-stats` and `jolly-floating` come from their `elements/` entry
+  points.
 - Clicking the overlay cycles through the built-in metrics (FPS, frame time,
   worst frame, heap when the browser reports it) and the added ones. The
   choice is stored under `storageKey`.

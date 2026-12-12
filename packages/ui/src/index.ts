@@ -287,6 +287,7 @@ export type * from "./monitors/Monitor.ts";
 export type * from "./monitors/Graph.ts";
 export * from "./monitors/format.ts";
 export type * from "./stats/Stats.ts";
+export type * from "./stats/StatsBoard.ts";
 
 export type * from "./feedback/Progress.ts";
 export type * from "./feedback/Message.ts";

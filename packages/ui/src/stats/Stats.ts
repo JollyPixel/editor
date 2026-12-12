@@ -10,18 +10,16 @@ import {
   property,
   query
 } from "lit/decorators.js";
-
-// Import Internal Dependencies
-import { statsStyles } from "./Stats.styles.ts";
 import {
   resolveMetricFormat,
   resolveMetricRange,
-  type MetricDefinition
-} from "./MetricDefinition.ts";
-import type {
-  StatsRecorder,
-  StatsSnapshot
-} from "./StatsRecorder.ts";
+  type MetricDefinition,
+  type StatsRecorder,
+  type StatsSnapshot
+} from "@jolly-pixel/profiler";
+
+// Import Internal Dependencies
+import { statsStyles } from "./Stats.styles.ts";
 import { defaultStorageAdapter } from "../storage/defaultStorage.ts";
 import { NamespacedStore } from "../storage/NamespacedStore.ts";
 import type { StorageAdapter } from "../storage/StorageAdapter.ts";

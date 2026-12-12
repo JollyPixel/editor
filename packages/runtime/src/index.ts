@@ -21,6 +21,10 @@ export type {
 export type * from "./metrics/PerformanceStatsHud.ts";
 export * from "./metrics/RuntimeMetrics.ts";
 export type {
-  MetricsPanel,
-  MetricsPanelOptions
-} from "./metrics/MetricsPanel.ts";
+  Profiler,
+  ProfilerOptions
+} from "./metrics/Profiler.ts";
+export type {
+  ProfilerDrawer,
+  ProfilerDrawerOptions
+} from "./metrics/ProfilerDrawer.ts";

@@ -2,11 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-// Import Third-party Dependencies
-import type { MetricDefinition } from "@jolly-pixel/ui/stats";
-
 // Import Internal Dependencies
-import { groupMetrics } from "../../src/metrics/groupMetrics.ts";
+import { groupMetrics } from "#src/metrics/groupMetrics.ts";
+import type { MetricDefinition } from "#src/metrics/MetricDefinition.ts";
 
 function metric(
   id: string,

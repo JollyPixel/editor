@@ -27,7 +27,6 @@ import { EnvironmentPreviewScene } from "./scene/EnvironmentPreviewScene.ts";
 // CONSTANTS
 const kCanvas = "#environment-viewport canvas";
 const kEnvironmentKind = environmentDocumentKind();
-const kPerformanceStorageKey = "environment:performance-hud";
 
 export interface EnvironmentEditorParts {
   runtime: Runtime;
@@ -80,9 +79,8 @@ export class EnvironmentEditor {
       if (editorToolbar !== null) {
         editorToolbar.sources = context.toolbar;
       }
-      const layout = document.querySelector("jolly-dock-layout");
       const panels = document.querySelectorAll("jolly-environment-panel");
-      if (layout === null || panels.length === 0) {
+      if (panels.length === 0) {
         throw new Error("EnvironmentEditor: the page is missing its panels.");
       }
 
@@ -111,9 +109,7 @@ export class EnvironmentEditor {
       const { sceneManager } = runtime.world;
       teardown.defer(() => sceneManager.unloadScene(scene));
       await editorRuntime.load(scene);
-      teardown.defer(editorRuntime.mountPerformancePane({
-        target: layout,
-        storageKey: kPerformanceStorageKey,
+      teardown.defer(editorRuntime.profiler.attach({
         logger: context.logger
       }));
 

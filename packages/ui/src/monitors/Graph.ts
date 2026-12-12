@@ -57,6 +57,9 @@ export class GraphElement extends LitElement {
   @property({ attribute: false })
   declare format: ((value: number) => string) | undefined;
 
+  @property({ attribute: false })
+  declare history: readonly number[] | undefined;
+
   @query("canvas")
   declare _canvas: HTMLCanvasElement;
 
@@ -75,11 +78,17 @@ export class GraphElement extends LitElement {
     this.rows = GraphElement.Defaults.rows;
     this.samples = GraphElement.Defaults.samples;
     this.format = undefined;
+    this.history = undefined;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#buffer.reset(this.value);
+    if (this.history === undefined) {
+      this.#buffer.reset(this.value);
+    }
+    else {
+      this.#buffer.replace(this.history, this.samples);
+    }
   }
 
   override disconnectedCallback(): void {
@@ -90,7 +99,12 @@ export class GraphElement extends LitElement {
   protected override willUpdate(
     changed: PropertyValues<this>
   ): void {
-    if (changed.has("value")) {
+    if (this.history !== undefined) {
+      if (changed.has("history")) {
+        this.#buffer.replace(this.history, this.samples);
+      }
+    }
+    else if (changed.has("value")) {
       this.#buffer.push(
         this.value,
         this.samples

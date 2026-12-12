@@ -13,14 +13,12 @@ import { inputLayers } from "@jolly-pixel/ui";
 import { suspendOnHover } from "./suspendOnHover.ts";
 import { RuntimeWidgets } from "./RuntimeWidgets.ts";
 import { EnergySaving } from "./EnergySaving.ts";
+import { ProfilerDock } from "./ProfilerDock.ts";
 import {
   HOST_PARAMS,
   type HostParams
 } from "../launch/HostParams.ts";
 import { shellWindow } from "../shell/shellWindow.ts";
-
-// CONSTANTS
-const kPerformancePaneKey = "performance";
 
 export interface EditorRuntimeCreateOptions extends RuntimeOptions {
   params?: HostParams;
@@ -30,15 +28,6 @@ export interface EditorRuntimeCreateOptions extends RuntimeOptions {
    * @default true when the page has a shell
    */
   inShell?: boolean;
-}
-
-export interface PerformancePaneOptions {
-  /**
-   * The `jolly-dock-layout` the pane floats in and can dock into.
-   */
-  target?: HTMLElement;
-  storageKey: string;
-  logger: Systems.Logger;
 }
 
 export class EditorRuntime {
@@ -76,6 +65,7 @@ export class EditorRuntime {
   readonly params: HostParams;
   readonly widgets: RuntimeWidgets;
   readonly energySaving: EnergySaving;
+  readonly profiler: ProfilerDock;
 
   get samples(): number | undefined {
     return this.params.samples;
@@ -87,7 +77,16 @@ export class EditorRuntime {
   ) {
     this.runtime = runtime;
     this.params = params;
-    this.widgets = new RuntimeWidgets(runtime);
+    this.profiler = new ProfilerDock(runtime.metrics, {
+      show: (visible) => this.widgets.show("profiler", visible)
+    });
+    this.widgets = new RuntimeWidgets({
+      get viewHelper() {
+        return runtime.viewHelper;
+      },
+      metrics: runtime.metrics,
+      profiler: this.profiler
+    });
     this.energySaving = new EnergySaving(runtime.loop.scheduler);
   }
 
@@ -105,28 +104,6 @@ export class EditorRuntime {
       scene,
       skipLoadingScreen: true
     });
-  }
-
-  mountPerformancePane(
-    options: PerformancePaneOptions
-  ): () => void {
-    const { target, storageKey, logger } = options;
-    const unmount = new AbortController();
-
-    logger.step(
-      "metrics",
-      () => this.runtime.metrics.mountPanel({
-        target,
-        floating: true,
-        key: kPerformancePaneKey,
-        title: "Performance",
-        storageKey,
-        hidden: this.widgets.startsHidden("metrics"),
-        signal: unmount.signal
-      })
-    ).catch(() => undefined);
-
-    return () => unmount.abort();
   }
 
   dispose(): void {

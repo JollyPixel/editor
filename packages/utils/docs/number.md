@@ -59,3 +59,45 @@ formatBytes(1023.4);            // "1023 B"
 formatBytes(1536);              // "1.5 KiB"
 formatBytes(12 * 1024 * 1024);  // "12 MiB"
 ```
+
+## `formatCount()`
+
+```ts
+function formatCount(value: number, singular?: string, plural?: string): string;
+```
+
+`value` rounded, with `en-US` grouping. With `singular`, followed by the unit;
+`plural` defaults to `singular` plus `s`.
+
+```ts
+import { formatCount } from "@jolly-pixel/utils";
+
+formatCount(1234.6);                  // "1,235"
+formatCount(1, "voxel");              // "1 voxel"
+formatCount(2, "person", "people");   // "2 people"
+```
+
+## `formatInteger()`
+
+```ts
+function formatInteger(value: number): string;
+```
+
+`value` rounded, without grouping: `formatInteger(1234.6)` is `"1235"`.
+
+## `formatDecimal()`
+
+```ts
+function formatDecimal(value: number, decimals?: number): string;
+```
+
+Fixed-point, one decimal by default: `formatDecimal(4)` is `"4.0"`.
+
+## `formatMilliseconds()` and `formatPercent()`
+
+```ts
+function formatMilliseconds(value: number): string;
+function formatPercent(value: number): string;
+```
+
+One decimal and the unit: `"16.7 ms"`, `"33.3 %"`.

@@ -59,6 +59,7 @@
   "devDependencies": {
     "@jolly-pixel/color": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
+    "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/ui": "workspace:*"
   }
 }

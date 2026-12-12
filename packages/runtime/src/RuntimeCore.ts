@@ -2,7 +2,7 @@
 import {
   StatsRecorder,
   type MetricSource
-} from "@jolly-pixel/ui/stats";
+} from "@jolly-pixel/profiler";
 import {
   FrameCadence,
   FrameRateGovernor,

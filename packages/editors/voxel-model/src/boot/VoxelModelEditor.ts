@@ -47,7 +47,6 @@ const kCanvas = "#three-renderer canvas";
 const kModelKind = voxelModelDocumentKind();
 const kTextureKind = pixelArtDocumentKind();
 const kAnimationKind = voxelAnimationDocumentKind();
-const kPerformanceStorageKey = "voxel-model:performance-hud";
 
 export type ModelTextureLease = AssetLease<
   PixelDocument,
@@ -63,7 +62,7 @@ export interface VoxelModelEditorParts {
   shell: EditorShell;
   target: AssetLease<ModelDocument>;
   consoleFeatures: RegistrationHandle;
-  disposePerformancePane: () => void;
+  detachProfiler: () => void;
 }
 
 export class VoxelModelEditor {
@@ -163,9 +162,7 @@ export class VoxelModelEditor {
     );
     shell.adoptEditing(editing);
 
-    const disposePerformancePane = editorRuntime.mountPerformancePane({
-      target: shell.layout,
-      storageKey: kPerformanceStorageKey,
+    const detachProfiler = editorRuntime.profiler.attach({
       logger: context.logger
     });
 
@@ -180,13 +177,13 @@ export class VoxelModelEditor {
         keyBindingSettings,
         uvNets
       }),
-      disposePerformancePane
+      detachProfiler
     });
   }
 
   #shell: EditorShell;
   #consoleFeatures: RegistrationHandle;
-  #disposePerformancePane: () => void;
+  #detachProfiler: () => void;
 
   readonly ready: Promise<void>;
   readonly runtime: Runtime;
@@ -203,7 +200,7 @@ export class VoxelModelEditor {
     this.session = parts.session;
     this.#shell = parts.shell;
     this.#consoleFeatures = parts.consoleFeatures;
-    this.#disposePerformancePane = parts.disposePerformancePane;
+    this.#detachProfiler = parts.detachProfiler;
     this.ready = Promise.all([
       parts.target.ready,
       parts.scene.ready
@@ -211,7 +208,7 @@ export class VoxelModelEditor {
   }
 
   dispose(): void {
-    this.#disposePerformancePane();
+    this.#detachProfiler();
     this.#consoleFeatures.unregister();
     this.#shell.dispose();
   }

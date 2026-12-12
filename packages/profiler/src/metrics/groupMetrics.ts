@@ -1,5 +1,5 @@
-// Import Third-party Dependencies
-import type { MetricDefinition } from "@jolly-pixel/ui/stats";
+// Import Internal Dependencies
+import type { MetricDefinition } from "./MetricDefinition.ts";
 
 export interface MetricGroup {
   /**

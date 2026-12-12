@@ -53,8 +53,7 @@ describe("runtime console", () => {
     const commands = registerRuntime(createWidgetHost({
       viewHelper: null,
       metrics: {
-        hud: null,
-        panel: null
+        hud: null
       }
     }));
 
@@ -65,29 +64,15 @@ describe("runtime console", () => {
     assert.match(lastLine(commands), /^error: "runtime\.viewHelper off" is not a variable/);
   });
 
-  test("metrics shows and hides the mounted performance pane", async() => {
+  test("profiler shows and hides the profiler dock", async() => {
     const runtime = createWidgetHost();
     const commands = registerRuntime(runtime);
 
-    await commands.submit("runtime.metrics on");
-    assert.equal(runtime.metrics.panel?.hidden, false);
+    await commands.submit("runtime.profiler on");
+    assert.equal(runtime.profiler.hidden, false);
     assert.equal(lastLine(commands), "info: true");
 
-    await commands.submit("runtime.metrics off");
-    assert.equal(runtime.metrics.panel?.hidden, true);
-  });
-
-  test("metrics reports an error until a performance pane is mounted", async() => {
-    const runtime = createWidgetHost({
-      metrics: {
-        hud: null,
-        panel: null
-      }
-    });
-    const commands = registerRuntime(runtime);
-
-    await commands.submit("runtime.metrics on");
-
-    assert.match(lastLine(commands), /^error: .*No performance pane is mounted/);
+    await commands.submit("runtime.profiler off");
+    assert.equal(runtime.profiler.hidden, true);
   });
 });

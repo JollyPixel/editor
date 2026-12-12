@@ -47,7 +47,7 @@ Every editor page reads these, so an editor's own set leaves them out.
   [`EditorRuntime.samples`](../runtime/EditorRuntime.md#properties).
 - `render`: `continuous` or `on-demand`, see
   [`EditorRuntime.create`](../runtime/EditorRuntime.md#methods).
-- `gpu-time`: shows the GPU time of each frame in the metrics panel.
+- `gpu-time`: shows the GPU time of each frame in the profiler.
 - `username`: skips the username prompt in [dev](../boot/bootStandalone.md#options).
 - `offline`: opens [offline mode](../boot/bootStandalone.md#startup); a value
   names the offline data.

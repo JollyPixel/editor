@@ -5,11 +5,11 @@ import { describe, it } from "node:test";
 // Import Internal Dependencies
 import {
   StatsRecorder
-} from "../../src/stats/StatsRecorder.ts";
+} from "#src/metrics/StatsRecorder.ts";
 import type {
   PerformanceMemory,
   StatsPerformance
-} from "../../src/stats/builtins.ts";
+} from "#src/metrics/builtins.ts";
 
 class FakePerformance implements StatsPerformance {
   memory?: PerformanceMemory;

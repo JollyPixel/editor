@@ -16,19 +16,19 @@ describe("RuntimeWidgets", () => {
   test("shows the widgets as the preferences say and follows their changes", () => {
     const host = createWidgetHost();
     const preferences = new Preferences({
-      overrides: [["runtime", { stats: false, metrics: true }]]
+      overrides: [["runtime", { stats: false, profiler: true }]]
     });
 
     new RuntimeWidgets(host).follow(preferences);
 
     assert.equal(host.metrics.hud?.hidden, true);
-    assert.equal(host.metrics.panel?.hidden, false);
+    assert.equal(host.profiler.hidden, false);
     assert.equal(host.viewHelper?.hidden, false);
 
     preferences.receive("runtime", {});
 
     assert.equal(host.metrics.hud?.hidden, false);
-    assert.equal(host.metrics.panel?.hidden, true);
+    assert.equal(host.profiler.hidden, true);
   });
 
   test("keeps a widget shown or hidden from the console in the preferences", () => {
@@ -37,23 +37,11 @@ describe("RuntimeWidgets", () => {
     widgets.follow(preferences);
 
     widgets.show("stats", false);
-    widgets.show("metrics", true);
+    widgets.show("profiler", true);
 
     assert.deepEqual(preferences.overrides("runtime"), {
       stats: false,
-      metrics: true
+      profiler: true
     });
-  });
-
-  test("starts the performance pane hidden unless a preference shows it", () => {
-    const widgets = new RuntimeWidgets(createWidgetHost());
-
-    assert.equal(widgets.startsHidden("metrics"), true);
-
-    widgets.follow(new Preferences({
-      overrides: [["runtime", { metrics: true }]]
-    }));
-
-    assert.equal(widgets.startsHidden("metrics"), false);
   });
 });

@@ -8,7 +8,7 @@ The Scene pane picks the scene's environment and edits it with the environment e
 
 The viewport follows Batch settings on actors, folders and templates, including templates from other scenes. Static transforms apply in Play. In the editor, actors remain movable and individually selectable.
 
-The Rendering pane reports draw calls from the last rendered viewport frame, including editor overlays. It also shows active batches and a separate inventory of source meshes and materials before camera culling. Group estimates count distinct geometry and material pairs. Different layers, shadow flags or vertex layouts can split a batch.
+The Draws tab of the profiler dock, opened from the toolbar Profiler button or `Ctrl+Shift+P`, reports draw calls from the last rendered viewport frame, including editor overlays. It also shows active batches and a separate inventory of source meshes and materials before camera culling. Group estimates count distinct geometry and material pairs. Different layers, shadow flags or vertex layouts can split a batch.
 
 The [ROADMAP](./ROADMAP.md) lists what comes after v1.
 

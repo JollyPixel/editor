@@ -6,8 +6,7 @@
   `src/`, run `pnpm run build` here before checking an editor. The gallery
   (`pnpm run dev`, gallery e2e) runs on `src/` and needs no rebuild.
 - Before removing a subpath export, run the unit tests of every consuming
-  workspace, not only typecheck and builds. `./stats` keeps the runtime startup
-  path off the root entry, which registers every element.
+  workspace, not only typecheck and builds.
 
 ## Gotchas
 

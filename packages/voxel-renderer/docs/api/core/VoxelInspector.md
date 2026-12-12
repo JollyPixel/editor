@@ -77,7 +77,7 @@ or unloaded by the view distance, are not counted.
 
 `metrics` lists the same counters as metric definitions for a performance
 recorder. `VoxelMetric` is compatible with `MetricDefinition` from
-`@jolly-pixel/ui/stats`.
+`@jolly-pixel/profiler`.
 
 ```ts
 runtime.stats.addSource(view.inspector);
