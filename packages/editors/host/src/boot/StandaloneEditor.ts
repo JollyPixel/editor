@@ -29,6 +29,7 @@ import {
   InjectedLaunchSource,
   QueryLaunchSource
 } from "../launch/index.ts";
+import { captureFrames } from "../runtime/captureFrames.ts";
 import type { EditorRuntime } from "../runtime/EditorRuntime.ts";
 import { listenProfilerShortcut } from "../runtime/profilerShortcut.ts";
 import { EditorArchives } from "../session/EditorArchives.ts";
@@ -264,6 +265,14 @@ export class StandaloneEditor<
     shell?.onView((tag) => {
       void mount.navigate(mount.current.launch.target.value, tag)
         .catch(() => undefined);
+    }, this.#leaving.signal);
+    shell?.onProfileCapture(async(request) => {
+      const { runtime } = mount.current.handle;
+      if (runtime === null) {
+        throw new Error("This editor has no runtime to profile.");
+      }
+
+      return captureFrames(runtime, request);
     }, this.#leaving.signal);
   }
 

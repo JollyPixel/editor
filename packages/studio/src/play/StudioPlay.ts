@@ -2,10 +2,15 @@
 import type { AssetRecordData } from "@jolly-pixel/asset";
 import {
   forwardPlayShortcut,
-  type PlayScope
+  type PlayScope,
+  type ProfileCaptureRequest
 } from "@jolly-pixel/editor.host";
-import { CaptureRecorder } from "@jolly-pixel/profiler";
+import {
+  CaptureRecorder,
+  type CaptureJSON
+} from "@jolly-pixel/profiler";
 import { PLAY_PAGE_DIR, SCENE_KIND } from "@jolly-pixel/server";
+import { withTimeout } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import type { PlayLog } from "./PlayLog.ts";
@@ -13,11 +18,13 @@ import { PlayStats } from "./PlayStats.ts";
 import {
   PLAY_LOGS,
   PLAY_PROFILE_PARAM,
+  PLAY_RECORDING,
   PLAY_START,
   PLAY_STATS,
   PLAY_STATS_PARAM,
   PLAY_WINDOW,
-  parsePlayMessage
+  parsePlayMessage,
+  type PlayControl
 } from "./protocol.ts";
 import {
   GAME_CHANGE,
@@ -93,11 +100,25 @@ export class StudioPlay extends EventTarget {
     const { signal } = this.#listening;
     options.project.addEventListener(GAME_CHANGE, this.changed, { signal });
     this.#stopShortcut = forwardPlayShortcut((scope) => this.play(scope));
+    const releaseSpans = this.stats.subscribeSpans((span) => this.captures.span(span));
+    const releaseRecording = this.captures.subscribe((recording) => this.#tellGame(recording));
+    const releaseActive = this.stats.subscribeActive((active) => {
+      if (active && this.captures.recording) {
+        this.#tellGame(true);
+      }
+    });
+    signal.addEventListener("abort", () => {
+      releaseSpans();
+      releaseRecording();
+      releaseActive();
+    }, { once: true });
     window.addEventListener("message", (event) => {
-      if (!this.#fromGame(event)) {
+      const game = this.#gameWindow(event);
+      if (game === null) {
         return;
       }
 
+      this.#window = game;
       const message = parsePlayMessage(event.data);
       if (message?.type === PLAY_START) {
         this.stats.reset();
@@ -155,6 +176,28 @@ export class StudioPlay extends EventTarget {
     return true;
   }
 
+  async capture(
+    request: ProfileCaptureRequest
+  ): Promise<CaptureJSON> {
+    if (!this.stats.active) {
+      throw new Error("No game plays with the profiler: start \"Play with profiler\".");
+    }
+
+    const stop = new AbortController();
+    try {
+      const capture = await withTimeout(
+        this.captures.record(() => this.stats.frames(request.frames), { signal: stop.signal }),
+        request.timeoutMs,
+        "The game stopped sending frames before its capture ended."
+      );
+
+      return capture.toJSON();
+    }
+    finally {
+      stop.abort();
+    }
+  }
+
   readonly changed = (): void => {
     this.dispatchEvent(new Event(PLAY_CHANGE));
   };
@@ -165,20 +208,31 @@ export class StudioPlay extends EventTarget {
     this.#listening.abort();
   }
 
-  #fromGame(
+  #tellGame(
+    recording: boolean
+  ): void {
+    this.#window?.postMessage({
+      type: PLAY_RECORDING,
+      recording
+    } satisfies PlayControl, location.origin);
+  }
+
+  #gameWindow(
     event: MessageEvent
-  ): boolean {
+  ): Window | null {
     const { source } = event;
     if (source === null) {
-      return false;
+      return null;
     }
     if (source === this.#window) {
-      return true;
+      return this.#window;
     }
 
     return event.origin === location.origin &&
       "name" in source &&
-      source.name === PLAY_WINDOW;
+      source.name === PLAY_WINDOW ?
+      source :
+      null;
   }
 
   #sceneLabel(

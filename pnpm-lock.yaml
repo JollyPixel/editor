@@ -1748,6 +1748,9 @@ importers:
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/server':
         specifier: workspace:*
         version: link:../server

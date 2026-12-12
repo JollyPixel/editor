@@ -78,6 +78,19 @@ wins over it. For a launched frame, it posts `jolly-view`, and the editor
 switches to that tag, or back to the current content for `null`, as the
 Versions menu does. `shell.onView(listener, signal)` hears each `jolly-view`.
 
+## Profile captures
+
+The shell can ask an editor for a profiler capture, as a golem does through
+the studio. It posts `jolly-profile-capture` with a frame count, a time
+budget and a `MessagePort` to answer on. The editor renders 10 warm-up
+frames, records the frames asked for on its runtime's `captures`, and posts
+one `ProfileCaptureReply` on the port: `{ error: null, capture }` with the
+capture's JSON (`Capture.toJSON()`), or `{ error, capture: null }` when the
+editor has no runtime, already records, is off screen (its loop is stopped),
+or does not finish within `timeoutMs`. `parseProfileCaptureReply(data)`
+reads a reply. `shell.onProfileCapture(handler, signal)` sets the one
+handler, which `bootStandalone` sets for every editor.
+
 ## Messages
 
 ```ts
@@ -113,6 +126,7 @@ Versions menu does. `shell.onView(listener, signal)` hears each `jolly-view`.
 { type: "jolly-reveal", key: string }
 { type: "jolly-view", tag: string | null }
 { type: "jolly-layer-names", layerNames: LayerNamesJSON }
+{ type: "jolly-profile-capture", frames: number, timeoutMs: number } // with a reply port
 ```
 
 The frame's list is the `FrameMessage` union. The shell's list is

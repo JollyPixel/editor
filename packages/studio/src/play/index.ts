@@ -152,6 +152,8 @@ async function play(): Promise<void> {
     const { PlayStatsStream } = await import("./report/PlayStatsStream.ts");
     new PlayStatsStream({
       stats: runtime.stats,
+      captures: runtime.captures,
+      studio: window.opener,
       post: postToStudio
     });
   }

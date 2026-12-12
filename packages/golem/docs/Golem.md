@@ -34,6 +34,7 @@ class Golem {
   readonly catalog: CatalogClient;
   readonly kinds: GolemKinds;
   readonly chat: ChatChannel;
+  readonly profiler: GolemProfiler;
 }
 ```
 
@@ -48,6 +49,8 @@ class Golem {
 `kinds` lists the kinds this golem can open: those the project's kind packages contribute (see `Golem.connect`). `kinds.names()` lists them and `kinds.contribution(kind)` gives a kind's command schema, intents and guide, throwing `UnsupportedKindError` for another kind.
 
 `chat` is the [`ChatChannel`](./ChatChannel.md): what people write in the studio's golem chat, and the golem's answers.
+
+`profiler` records captures in the studio, see [Profiler](#profiler).
 
 ## Methods
 
@@ -100,6 +103,41 @@ A JSON-ready snapshot: `url`, `role`, `peers` as `{ name, role, via? }`, the ope
 ### `dispose(): void`
 
 Closes every open asset, the chat and the socket. `using` calls it.
+
+## Profiler
+
+`golem.profiler` asks a studio of the token's owner to record a capture, and keeps the last 8 so they can be compared. It never reaches another person's studio.
+
+```ts
+const before = await golem.profiler.capture({ kind: "asset", assetId }, 120);
+// ... change one thing
+const after = await golem.profiler.capture({ kind: "asset", assetId }, 120);
+const { frames, metrics } = golem.profiler.compare(before.id, after.id);
+```
+
+```ts
+type StudioTarget =
+  | { kind: "asset"; assetId: string } // the asset's editor, open and on screen
+  | { kind: "play" }; // the game of a running "Play with profiler"
+
+interface GolemCapture {
+  readonly id: string; // "capture-1", "capture-2"...
+  readonly target: StudioTarget;
+  readonly capture: Capture; // from @jolly-pixel/profiler
+}
+```
+
+### `capture(target, frames, { signal? }?): Promise<GolemCapture>`
+
+Records `frames` (1 to 600) frames of the target. An editor first renders 10 warm-up frames. Throws `StudioRequestFailedError` with the studio's reason when no studio of the owner holds the target, when the editor is off screen or already records, or when the capture does not finish within its budget (`studioCaptureTimeoutMs(frames)`: 250 ms per frame plus 10 s).
+
+### `get(captureId): GolemCapture`
+
+Throws `UnknownCaptureError` for an id it does not keep.
+
+### `compare(beforeId, afterId): CaptureComparison`
+
+`compareCaptures` from `@jolly-pixel/profiler` over two kept captures.
 
 ## Revoked tokens
 

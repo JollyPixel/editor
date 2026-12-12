@@ -173,6 +173,23 @@ describe("CaptureRecorder", () => {
     ]);
   });
 
+  it("tells span listeners each span it keeps, in clock time", () => {
+    const clock = new FakeClock();
+    const capture = new CaptureRecorder(new StatsRecorder({ performance: clock }), { clock });
+    const heard: string[] = [];
+    const unsubscribe = capture.subscribeSpans((span) => heard.push(`${span.name}@${span.start}`));
+    capture.span({ name: "idle", start: 0, duration: 1 });
+
+    clock.time = 50;
+    capture.start();
+    capture.span({ name: "early", start: 40, duration: 5 });
+    capture.span({ name: "pass", start: 60, duration: 2 });
+    unsubscribe();
+    capture.span({ name: "after", start: 70, duration: 2 });
+
+    assert.deepEqual(heard, ["pass@60"]);
+  });
+
   it("starts from an earlier origin, such as page load", () => {
     const clock = new FakeClock();
     const capture = new CaptureRecorder(new StatsRecorder({ performance: clock }), { clock });
@@ -231,5 +248,44 @@ describe("CaptureRecorder", () => {
     capture.start();
 
     assert.deepEqual(events, ["acquire", "release", "acquire", "release"]);
+  });
+
+  it("records while the promise it is given runs", async() => {
+    const clock = new FakeClock();
+    const stats = new StatsRecorder({ performance: clock });
+    const capture = new CaptureRecorder(stats, { clock });
+
+    const result = await capture.record(async() => {
+      frame(stats, clock, 16);
+      frame(stats, clock, 20);
+    });
+
+    assert.equal(capture.recording, false);
+    assert.deepEqual(result.frames.map((recorded) => recorded.duration), [16, 20]);
+  });
+
+  it("refuses while a capture records, and drops its recording when it fails or aborts", async() => {
+    const capture = new CaptureRecorder(new StatsRecorder());
+    const changes: boolean[] = [];
+    capture.subscribe((recording) => changes.push(recording));
+    const aborting = new AbortController();
+
+    capture.start();
+    await assert.rejects(capture.record(() => Promise.resolve()), /already records/);
+    capture.stop();
+    await assert.rejects(capture.record(() => Promise.reject(new Error("Lost"))), /Lost/);
+    const aborted = capture.record(() => Promise.withResolvers<void>().promise, {
+      signal: aborting.signal
+    });
+    aborting.abort(new Error("Too slow"));
+    await assert.rejects(aborted, /Too slow/);
+    await assert.rejects(capture.record(() => Promise.resolve(), { signal: aborting.signal }), /Too slow/);
+    const stopped = capture.record(async() => {
+      capture.stop();
+    });
+    await assert.rejects(stopped, /stopped before its end/);
+
+    assert.equal(capture.recording, false);
+    assert.deepEqual(changes, [true, false, true, false, true, false, true, false]);
   });
 });

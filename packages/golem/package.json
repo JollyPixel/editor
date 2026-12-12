@@ -51,6 +51,7 @@
     "@jolly-pixel/asset-server": "workspace:*",
     "@jolly-pixel/golem.kit": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
+    "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/server": "workspace:*",
     "@modelcontextprotocol/server": "2.4.0",
     "zod": "4.6.7"

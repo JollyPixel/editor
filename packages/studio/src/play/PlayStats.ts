@@ -1,5 +1,7 @@
 // Import Third-party Dependencies
 import type {
+  CaptureSpanData,
+  CaptureSpanListener,
   MetricDefinition,
   StatsFeed,
   StatsFrameListener,
@@ -28,6 +30,7 @@ export class PlayStats implements StatsFeed {
   readonly #timeOrigin: number;
   readonly #listeners = new Set<StatsListener>();
   readonly #frameListeners = new Set<StatsFrameListener>();
+  readonly #spanListeners = new Set<CaptureSpanListener>();
   readonly #activeListeners = new Set<PlayStatsActiveListener>();
   #definitions: readonly MetricDefinition[] = [];
   #histories = new Map<string, number[]>();
@@ -79,12 +82,45 @@ export class PlayStats implements StatsFeed {
     return () => this.#frameListeners.delete(listener);
   }
 
+  subscribeSpans(
+    listener: CaptureSpanListener
+  ): () => void {
+    this.#spanListeners.add(listener);
+
+    return () => this.#spanListeners.delete(listener);
+  }
+
   subscribeActive(
     listener: PlayStatsActiveListener
   ): () => void {
     this.#activeListeners.add(listener);
 
     return () => this.#activeListeners.delete(listener);
+  }
+
+  frames(
+    count: number
+  ): Promise<void> {
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    let seen = 0;
+    const stopFrames = this.subscribeFrames(() => {
+      if (++seen >= count) {
+        stop();
+        resolve();
+      }
+    });
+    const stopActive = this.subscribeActive((active) => {
+      if (!active) {
+        stop();
+        reject(new Error("The game stopped before its frames arrived."));
+      }
+    });
+    function stop(): void {
+      stopFrames();
+      stopActive();
+    }
+
+    return promise;
   }
 
   reset(): void {
@@ -115,6 +151,12 @@ export class PlayStats implements StatsFeed {
     for (const frame of message.frames) {
       const mirrored = { start: frame.start + shift, duration: frame.duration };
       for (const listener of this.#frameListeners) {
+        listener(mirrored);
+      }
+    }
+    for (const span of message.spans) {
+      const mirrored: CaptureSpanData = { ...span, start: span.start + shift };
+      for (const listener of this.#spanListeners) {
         listener(mirrored);
       }
     }

@@ -19,6 +19,8 @@ export * from "./game/gameFailures.ts";
 export * from "./golem/api.ts";
 export * from "./golem/chat.ts";
 export * from "./golem/chat.schema.ts";
+export * from "./golem/studioRequest.ts";
+export * from "./golem/studioRequest.schema.ts";
 export * from "./http/AttachmentDisposition.ts";
 export * from "./http/api.ts";
 export * from "./invitations/api.ts";

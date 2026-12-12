@@ -8,6 +8,10 @@ import {
   type RenderPassKind,
   type TimestampSource
 } from "./PassInspector.ts";
+import {
+  passCost,
+  passKey
+} from "./passCost.ts";
 
 // CONSTANTS
 const kDefaultWindow = 60;
@@ -50,11 +54,16 @@ export type RenderPassListener = (
   frame: RenderPassFrame
 ) => void;
 
+export type RenderPassActiveListener = (
+  active: boolean
+) => void;
+
 export class RenderPasses {
   readonly #renderer: THREE.WebGPURenderer;
   readonly #timestamps: TimestampSource;
   readonly #window: number;
   readonly #listeners = new Set<RenderPassListener>();
+  readonly #activeListeners = new Set<RenderPassActiveListener>();
   #frames: RenderPassFrame[] = [];
   #retains = 0;
   #inspector: PassInspector | null = null;
@@ -86,6 +95,7 @@ export class RenderPasses {
         (frame) => this.#record(frame)
       );
       this.#renderer.inspector = this.#inspector;
+      this.#notifyActive(true);
     }
 
     let released = false;
@@ -106,12 +116,20 @@ export class RenderPasses {
     return () => this.#listeners.delete(listener);
   }
 
+  subscribeActive(
+    listener: RenderPassActiveListener
+  ): () => void {
+    this.#activeListeners.add(listener);
+
+    return () => this.#activeListeners.delete(listener);
+  }
+
   timings(): RenderPassTiming[] {
     const frames = this.#frames.length;
     const totals = new Map<string, PassTotal>();
     for (const frame of this.#frames) {
       for (const pass of frame.passes) {
-        const key = `${pass.kind}:${pass.name}`;
+        const key = passKey(pass);
         const total: PassTotal = totals.get(key) ?? {
           name: pass.name,
           kind: pass.kind,
@@ -138,13 +156,14 @@ export class RenderPasses {
           count: total.count / frames
         };
       })
-      .toSorted((left, right) => cost(right) - cost(left));
+      .toSorted((left, right) => passCost(right.cpu, right.gpu) - passCost(left.cpu, left.gpu));
   }
 
   dispose(): void {
     this.#retains = 0;
     this.#uninstall();
     this.#listeners.clear();
+    this.#activeListeners.clear();
   }
 
   #release(): void {
@@ -166,6 +185,15 @@ export class RenderPasses {
     this.#inspector = null;
     this.#previous = null;
     this.#frames = [];
+    this.#notifyActive(false);
+  }
+
+  #notifyActive(
+    active: boolean
+  ): void {
+    for (const listener of this.#activeListeners) {
+      listener(active);
+    }
   }
 
   #record(
@@ -179,12 +207,6 @@ export class RenderPasses {
       listener(frame);
     }
   }
-}
-
-function cost(
-  timing: RenderPassTiming
-): number {
-  return Math.max(timing.cpu, timing.gpu ?? 0);
 }
 
 export function rendererTimestamps(

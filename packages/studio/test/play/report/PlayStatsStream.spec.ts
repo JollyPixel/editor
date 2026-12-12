@@ -7,7 +7,10 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { StatsRecorder } from "@jolly-pixel/profiler";
+import {
+  CaptureRecorder,
+  StatsRecorder
+} from "@jolly-pixel/profiler";
 import { PLAYER_STATS_STREAM_SOURCE } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -34,6 +37,8 @@ describe("PlayStatsStream", () => {
     const posted: PlayStatsMessage[] = [];
     const stream = new PlayStatsStream({
       stats,
+      captures: new CaptureRecorder(stats),
+      studio: window,
       post: (message) => posted.push(message),
       timeOrigin: 42
     });
@@ -73,7 +78,12 @@ describe("PlayStatsStream", () => {
       sample: () => 0
     });
     const posted: PlayStatsMessage[] = [];
-    new PlayStatsStream({ stats, post: (message) => posted.push(message) });
+    new PlayStatsStream({
+      stats,
+      captures: new CaptureRecorder(stats),
+      studio: window,
+      post: (message) => posted.push(message)
+    });
 
     stats.begin();
     now += 1_000;
@@ -83,6 +93,54 @@ describe("PlayStatsStream", () => {
       posted[0]?.metrics?.find((metric) => metric.id === "frames"),
       { id: "frames", label: "Frames", palette: { ink: "red" } }
     );
+  });
+
+  test("records while the studio does and posts the spans it keeps", () => {
+    let now = 0;
+    const clock = { now: () => now, epoch: () => now };
+    const stats = new StatsRecorder({ refreshInterval: 250, performance: clock });
+    const captures = new CaptureRecorder(stats, { clock });
+    const posted: PlayStatsMessage[] = [];
+    const stream = new PlayStatsStream({
+      stats,
+      captures,
+      studio: window,
+      post: (message) => posted.push(message)
+    });
+    function control(
+      data: unknown,
+      source: MessageEventSource = window
+    ): void {
+      window.dispatchEvent(new MessageEvent("message", {
+        source,
+        origin: location.origin,
+        data
+      }));
+    }
+    function flush(): void {
+      stats.begin();
+      now += 300;
+      stats.end();
+    }
+
+    captures.span({ name: "Before", start: now, duration: 1 });
+    control({ type: "jolly-play-recording", recording: true });
+    captures.span({ name: "Scene", track: "Passes", start: now, duration: 2 });
+    flush();
+    control({ type: "jolly-play-recording", recording: false });
+    captures.span({ name: "After", start: now, duration: 1 });
+    control({ type: "jolly-play-recording" });
+    const stranger = new MessageChannel().port1;
+    control({ type: "jolly-play-recording", recording: true }, stranger);
+    stranger.close();
+    flush();
+    stream.dispose();
+
+    assert.deepStrictEqual(posted.map((message) => message.spans.map((span) => span.name)), [
+      ["Scene"],
+      []
+    ]);
+    assert.equal(captures.recording, false);
   });
 
   test("lives where a game export leaves it out", () => {

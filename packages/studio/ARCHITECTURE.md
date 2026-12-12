@@ -112,8 +112,24 @@ flowchart LR
 - The play window maps stack frames to project scripts itself: only there do module URLs resolve, online and offline. It reads each script's inline source map, loading `@jridgewell/trace-mapping` on first use.
 - The engine logger writes to the console methods `captureConsole` hands back, so a logger entry is reported once.
 - A flood past 500 reports per batch is cut and reported as one warning.
-- "Play with profiler" adds `?profile` to the play URL. The play window then posts each stats flush with its frames, and the metric definitions when they change. `PlayStats` mirrors them as a `StatsFeed`, so the Debug tab's board and `CaptureRecorder` read it like a local runtime. Frame starts move onto the studio's clock through each window's `timeOrigin`. Exported games leave the stream's chunk out.
+- "Play with profiler" adds `?profile` to the play URL. The play window then posts each stats flush with its frames, and the metric definitions when they change. `PlayStats` mirrors them as a `StatsFeed`, so the Debug tab's board and `CaptureRecorder` read it like a local runtime. While the studio records, it tells the play window, whose own recorder then records too; each flush carries the spans it kept (render passes, long frames, measures). Frame and span starts move onto the studio's clock through each window's `timeOrigin`. Exported games leave the stream's chunk out.
 - Code: `src/play/report/`, `src/play/PlayLog.ts`, `src/shell/debug/`.
+
+## Golem requests
+
+```mermaid
+flowchart LR
+    Golem["golem"] -->|"studio-requests room"| Server["server"]
+    Server -->|"owner's studio holding the target"| Requests["StudioRequests"]
+    Requests -->|"jolly-profile-capture"| Frame["editor frame"]
+    Requests --> Play["StudioPlay.capture"]
+```
+
+- The studio publishes its open tabs, and whether Play streams with the profiler, on every change. The server routes a golem's request only to a studio of the golem's owner.
+- A Play capture records on the studio's own recorder, so the Debug tab shows it recording.
+- One time budget, `studioCaptureTimeoutMs(frames)`, bounds a capture: the editor or Play stops at it, and the server waits a little longer.
+- An editor answers on a `MessagePort` sent with `jolly-profile-capture`. Its frame's launch ports own it, so reloading or closing the editor fails the request.
+- Code: `src/golem/StudioRequests.ts`, `src/tabs/EditorFrame.ts`, `src/play/StudioPlay.ts`.
 
 ## Editor pages
 

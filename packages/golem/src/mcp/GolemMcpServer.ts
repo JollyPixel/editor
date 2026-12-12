@@ -28,6 +28,7 @@ import { registerAssetTools } from "./tools/asset.ts";
 import { registerCatalogTools } from "./tools/catalog.ts";
 import { registerChatTools } from "./tools/chat.ts";
 import { registerPresenceTools } from "./tools/presence.ts";
+import { registerProfileTools } from "./tools/profile.ts";
 import { registerScriptTools } from "./tools/script.ts";
 import { registerStudioTools } from "./tools/studio.ts";
 
@@ -126,6 +127,7 @@ export class GolemMcpServer {
     registerCatalogTools(this.mcp, this.#session);
     registerAssetTools(this.mcp, this.#session);
     registerPresenceTools(this.mcp, this.#session);
+    registerProfileTools(this.mcp, this.#session);
     chat.registerTools(this.mcp, this.#session);
     registerScriptTools(this.mcp, new ScriptRunner({
       target,

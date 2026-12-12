@@ -49,8 +49,7 @@ it in its HUD and profiler. `jolly-stats` and `jolly-stats-board` from
 - [StatsRecorder](./docs/stats-recorder.md): frame timing and metric history
 - [Metric definitions](./docs/metric-definition.md): units, aggregation, graph ranges, groups and `MetricSource`
 - [Captures](./docs/capture.md): `CaptureRecorder`, `Capture` and the Chrome trace export
-
-See [ROADMAP.md](./ROADMAP.md) for what is left to do.
+- [Reading captures](./docs/reading-captures.md): what summaries, metrics and comparisons mean
 
 ## ✨ Contributors guide
 

@@ -37,14 +37,23 @@ export interface CaptureStartOptions {
   origin?: number;
 }
 
+export interface CaptureRecordOptions {
+  signal?: AbortSignal;
+}
+
 export type CaptureRecordingListener = (
   recording: boolean
+) => void;
+
+export type CaptureSpanListener = (
+  span: CaptureSpanData
 ) => void;
 
 export class CaptureRecorder {
   readonly #stats: StatsFeed;
   readonly #clock: CaptureClock;
   readonly #listeners = new Set<CaptureRecordingListener>();
+  readonly #spanListeners = new Set<CaptureSpanListener>();
   #recording: Recording | null = null;
 
   constructor(
@@ -70,12 +79,41 @@ export class CaptureRecorder {
   start(
     options: CaptureStartOptions = {}
   ): void {
+    if (this.#recording === null) {
+      this.#begin(options.origin);
+    }
+  }
+
+  async record(
+    during: () => Promise<void>,
+    options: CaptureRecordOptions = {}
+  ): Promise<Capture> {
+    const { signal } = options;
+    signal?.throwIfAborted();
     if (this.#recording !== null) {
-      return;
+      throw new Error("A capture already records: stop it first.");
     }
 
-    this.#recording = new Recording(this.#stats, this.#clock, options.origin);
-    this.#notify(true);
+    const recording = this.#begin();
+    const aborted = Promise.withResolvers<never>();
+    function abort(): void {
+      aborted.reject(signal?.reason);
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      await Promise.race([during(), aborted.promise]);
+      if (this.#recording !== recording) {
+        throw new Error("The capture was stopped before its end.");
+      }
+
+      return this.stop();
+    }
+    finally {
+      signal?.removeEventListener("abort", abort);
+      if (this.#recording === recording) {
+        this.dispose();
+      }
+    }
   }
 
   subscribe(
@@ -84,6 +122,14 @@ export class CaptureRecorder {
     this.#listeners.add(listener);
 
     return () => this.#listeners.delete(listener);
+  }
+
+  subscribeSpans(
+    listener: CaptureSpanListener
+  ): () => void {
+    this.#spanListeners.add(listener);
+
+    return () => this.#spanListeners.delete(listener);
   }
 
   whileRecording(
@@ -110,7 +156,13 @@ export class CaptureRecorder {
   span(
     span: CaptureSpanData
   ): void {
-    this.#recording?.addSpan(span);
+    if (this.#recording?.addSpan(span) !== true) {
+      return;
+    }
+
+    for (const listener of this.#spanListeners) {
+      listener(span);
+    }
   }
 
   stop(): Capture {
@@ -124,6 +176,16 @@ export class CaptureRecorder {
 
   dispose(): void {
     this.#end();
+  }
+
+  #begin(
+    origin?: number
+  ): Recording {
+    const recording = new Recording(this.#stats, this.#clock, origin);
+    this.#recording = recording;
+    this.#notify(true);
+
+    return recording;
   }
 
   #end(): Capture | null {
@@ -186,11 +248,15 @@ class Recording {
 
   addSpan(
     span: CaptureSpanData
-  ): void {
+  ): boolean {
     const rebased = this.#rebase(span);
-    if (rebased !== null) {
-      this.#spans.push({ ...span, ...rebased });
+    if (rebased === null) {
+      return false;
     }
+
+    this.#spans.push({ ...span, ...rebased });
+
+    return true;
   }
 
   stop(): Capture {

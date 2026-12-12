@@ -16,6 +16,7 @@ import {
 import { ThreeRenderer } from "../rendering/ThreeRenderer.ts";
 import type { RendererMetrics } from "./RendererMetrics.ts";
 import type { RenderPasses } from "./passes/RenderPasses.ts";
+import { recordPassMetrics } from "./passes/recordPassMetrics.ts";
 import { recordPassSpans } from "./passes/recordPassSpans.ts";
 import {
   ThreeRuntimeBackend,
@@ -53,6 +54,7 @@ export class Runtime<
   readonly passes: RenderPasses;
 
   #releasePassSpans: () => void;
+  #releasePassMetrics: () => void;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -67,10 +69,12 @@ export class Runtime<
     this.passes = backend.passes;
     this.stats.addSource(backend.world.sceneManager.graph.batches);
     this.#releasePassSpans = recordPassSpans(this.passes, this.captures);
+    this.#releasePassMetrics = recordPassMetrics(this.passes, this.stats);
   }
 
   override dispose(): void {
     this.#releasePassSpans();
+    this.#releasePassMetrics();
     super.dispose();
   }
 

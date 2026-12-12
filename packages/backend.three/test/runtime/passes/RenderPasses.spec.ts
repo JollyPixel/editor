@@ -161,6 +161,8 @@ describe("RenderPasses", () => {
 
   it("installs its inspector while retained and restores the previous one", () => {
     const { original, renderer, passes } = setup();
+    const changes: boolean[] = [];
+    passes.subscribeActive((active) => changes.push(active));
 
     const first = passes.retain();
     const second = passes.retain();
@@ -172,6 +174,7 @@ describe("RenderPasses", () => {
 
     assert.equal(passes.active, false);
     assert.equal(renderer.inspector, original);
+    assert.deepEqual(changes, [true, false]);
   });
 
   it("averages passes per frame over its window, costliest first", async() => {

@@ -33,8 +33,10 @@ class CaptureRecorder {
   readonly elapsed: number; // ms since the origin, 0 when idle
   readonly sampleCount: number; // samples so far, 0 when idle
   start(options?: CaptureStartOptions): void;
+  record(during: () => Promise<void>, options?: CaptureRecordOptions): Promise<Capture>;
   span(span: CaptureSpanData): void;
   subscribe(listener: (recording: boolean) => void): () => void;
+  subscribeSpans(listener: (span: CaptureSpanData) => void): () => void;
   whileRecording(acquire: () => () => void): () => void;
   stop(): Capture;
   dispose(): void;
@@ -53,6 +55,10 @@ interface CaptureClock {
 interface CaptureStartOptions {
   origin?: number; // clock time the capture counts from, default clock.now()
 }
+
+interface CaptureRecordOptions {
+  signal?: AbortSignal;
+}
 ```
 
 - A capture takes one sample each time the feed flushes, every 250 ms by
@@ -67,10 +73,24 @@ interface CaptureStartOptions {
 - `subscribe()` listeners hear `true` when a recording starts and `false`
   when it stops or is dropped.
 
+### `record(during, options?): Promise<Capture>`
+
+Records while the promise `during()` returns runs, then answers the capture,
+such as `captures.record(() => runtime.frames(60))`. Throws at once while a
+capture records. Drops its recording and rejects when `during()` rejects,
+when `signal` aborts (with its reason) or when something else stops the
+recording.
+
 ### `span(span): void`
 
 Adds a span with its `start` in clock time. Adds nothing when no capture
 records or when the span starts before the origin.
+
+### `subscribeSpans(listener): () => void`
+
+Calls `listener` with each span a recording keeps, as given to `span()`, its
+`start` still in clock time. A process that records spans for another one
+forwards them with it.
 
 ### `whileRecording(acquire): () => void`
 

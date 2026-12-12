@@ -107,7 +107,8 @@ line. The log stays in memory, keeps earlier runs unless the "Clear the debug
 log on Play" preference is on, and the tab is not restored after a reload. The
 tab shows a failed marker while its log holds an error. After "Play with
 profiler", a profiler card above the log shows the game's live metrics; Record
-captures them until Stop, then downloads a Chrome trace.
+captures them, with the game's render passes and long frames, until Stop, then
+downloads a Chrome trace.
 
 ### Asset browser
 

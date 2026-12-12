@@ -10,6 +10,7 @@ import {
   type HostLogger,
   type LaunchIdentity,
   type LaunchPorts,
+  type ProfileCaptureRequest,
   type ShellCommand
 } from "@jolly-pixel/editor.host";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
@@ -176,6 +177,18 @@ export class EditorFrames {
     tag: string
   ): void {
     this.#frames.get(id)?.frame.view(tag);
+  }
+
+  captureProfile(
+    id: string,
+    request: ProfileCaptureRequest
+  ): Promise<unknown> {
+    const frame = this.#frames.get(id)?.frame;
+    if (frame === undefined) {
+      return Promise.reject(new Error(`Asset ${id} has no editor running in the studio: show its tab.`));
+    }
+
+    return frame.captureProfile(request);
   }
 
   notifySessionRenewed(): void {
