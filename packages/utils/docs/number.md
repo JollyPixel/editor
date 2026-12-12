@@ -101,3 +101,12 @@ function formatPercent(value: number): string;
 ```
 
 One decimal and the unit: `"16.7 ms"`, `"33.3 %"`.
+
+## `formatClock()`
+
+```ts
+function formatClock(milliseconds: number): string;
+```
+
+Whole minutes and seconds, rounded down, for an elapsed time: `"0:07"`,
+`"12:30"`. Negative values read `"0:00"`; minutes do not roll over into hours.

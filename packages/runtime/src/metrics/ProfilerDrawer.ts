@@ -19,7 +19,7 @@ const kDockMinSize = 120;
 const kDockMaxSize = 560;
 const kDrawerZIndex = "1000";
 
-export interface ProfilerDrawerOptions extends Omit<ProfilerOptions, "target"> {
+export interface ProfilerDrawerOptions extends Omit<ProfilerOptions, "target" | "actions"> {
   /**
    * @default "Profiler"
    */

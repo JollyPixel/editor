@@ -133,7 +133,7 @@ describe("RuntimeMetrics", () => {
     await mounting;
 
     assert.strictEqual(metrics.profiler, current);
-    assert.equal(host.childElementCount, 2);
+    assert.equal(host.childElementCount, 3);
     dispose();
   });
 
@@ -146,7 +146,7 @@ describe("RuntimeMetrics", () => {
 
     assert.strictEqual(metrics.profiler, second);
     assert.notStrictEqual(first, second);
-    assert.equal(host.childElementCount, 2);
+    assert.equal(host.childElementCount, 3);
     dispose();
   });
 

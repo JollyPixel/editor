@@ -160,6 +160,7 @@ export const paneStyles = css`
     display: flex;
     align-items: center;
     gap: var(--jolly-space-1, 4px);
+    font-variant-numeric: var(--jolly-font-numeric, tabular-nums);
   }
 
   .fold,

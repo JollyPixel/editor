@@ -25,6 +25,11 @@ export type MetricAggregation =
 export type MetricDirection =
   | "higher"
   | "lower";
+export type MetricView =
+  | "chart"
+  | "figure"
+  | "trend"
+  | "value";
 export type MetricUnit =
   | "count"
   | "integer"
@@ -56,6 +61,15 @@ export interface MetricDefinition {
    */
   min?: number;
   max?: number;
+  /**
+   * Marked with a guide line when a full readout charts the metric.
+   */
+  budget?: number;
+  /**
+   * How a full readout shows the metric.
+   * @default "trend"
+   */
+  view?: MetricView;
   /**
    * Drives the graph colour ramp.
    */

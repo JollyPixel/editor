@@ -3,9 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 // Import Internal Dependencies
-import {
-  resolveMetricRange
-} from "#src/metrics/MetricDefinition.ts";
+import { resolveMetricRange } from "#src/metrics/MetricDefinition.ts";
 
 describe("resolveMetricRange", () => {
   it("resolves fixed and automatic graph bounds", () => {

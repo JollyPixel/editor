@@ -29,6 +29,28 @@ function frame(
 }
 
 describe("CaptureRecorder", () => {
+  it("reports the elapsed time and sample count while recording", () => {
+    const clock = new FakeClock();
+    const stats = new StatsRecorder({
+      performance: clock,
+      refreshInterval: 100
+    });
+    const capture = new CaptureRecorder(stats, { clock });
+    assert.equal(capture.elapsed, 0);
+    assert.equal(capture.sampleCount, 0);
+
+    capture.start();
+    frame(stats, clock, 50);
+    frame(stats, clock, 60);
+    frame(stats, clock, 100);
+    assert.equal(capture.elapsed, 210);
+    assert.equal(capture.sampleCount, 2);
+
+    capture.stop();
+    assert.equal(capture.elapsed, 0);
+    assert.equal(capture.sampleCount, 0);
+  });
+
   it("records one sample per refresh window until stopped", () => {
     const clock = new FakeClock();
     const stats = new StatsRecorder({

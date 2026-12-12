@@ -15,6 +15,7 @@ import { repeat } from "lit/directives/repeat.js";
 
 // Import Internal Dependencies
 import { emitContainerEvent } from "../events.ts";
+import { isSlotElement } from "../../dom.ts";
 import {
   grabbedMoveCommand,
   isPane,
@@ -64,11 +65,17 @@ export class PaneGroup extends LitElement {
   @state()
   declare _compact: boolean;
 
+  @state()
+  declare _hasActions: boolean;
+
   @query(".tabs")
   declare _tabs: HTMLElement;
 
-  @query("slot")
+  @query(".panels > slot")
   declare _slot: HTMLSlotElement;
+
+  @query(".actions")
+  declare _actions: HTMLElement;
 
   #managed = false;
   #renderedTone: IconTone | null = null;
@@ -82,6 +89,7 @@ export class PaneGroup extends LitElement {
     this._grabbed = false;
     this._dragging = "";
     this._compact = false;
+    this._hasActions = false;
   }
 
   override connectedCallback(): void {
@@ -101,41 +109,48 @@ export class PaneGroup extends LitElement {
 
     return html`
       <div
-        class=${areaTone === null ? "tabs" : "tabs toned"}
+        class=${areaTone === null ? "strip" : "strip toned"}
         part="tabs"
-        role="tablist"
         style=${areaTone === null ? nothing : toneStyle(areaTone)}
-        @keydown=${this.#onKeyDown}
       >
-        ${repeat(this._panes, (pane) => pane, (pane, index) => {
-          const selected = pane.layoutKey === this.active;
-          const heading = pane.heading || pane.layoutKey;
-          const iconOnly = this._compact && pane.icon !== "";
+        <div
+          class="tabs"
+          role="tablist"
+          @keydown=${this.#onKeyDown}
+        >
+          ${repeat(this._panes, (pane) => pane, (pane, index) => {
+            const selected = pane.layoutKey === this.active;
+            const heading = pane.heading || pane.layoutKey;
+            const iconOnly = this._compact && pane.icon !== "";
 
-          return html`
-            <button
-              class="tab"
-              part=${selected ? "tab tab-selected" : "tab"}
-              type="button"
-              role="tab"
-              data-index=${index}
-              data-key=${pane.layoutKey}
-              aria-selected=${String(selected)}
-              ?disabled=${pane.disabled}
-              tabindex=${selected ? "0" : "-1"}
-              ?data-grabbed=${selected && this._grabbed}
-              ?data-dragging=${pane.layoutKey === this._dragging}
-              ?data-icon-only=${iconOnly}
-              title=${iconOnly ? heading : nothing}
-              @click=${this.#onSelect}
-              @pointerdown=${this.#onTabPointerDown}
-            >${this.#renderTabIcon(pane)}<span
-              class="label"
-              part="tab-label"
-              @pointerenter=${iconOnly ? nothing : revealOverflowTitle}
-            >${heading}</span></button>
-          `;
-        })}
+            return html`
+              <button
+                class="tab"
+                part=${selected ? "tab tab-selected" : "tab"}
+                type="button"
+                role="tab"
+                data-index=${index}
+                data-key=${pane.layoutKey}
+                aria-selected=${String(selected)}
+                ?disabled=${pane.disabled}
+                tabindex=${selected ? "0" : "-1"}
+                ?data-grabbed=${selected && this._grabbed}
+                ?data-dragging=${pane.layoutKey === this._dragging}
+                ?data-icon-only=${iconOnly}
+                title=${iconOnly ? heading : nothing}
+                @click=${this.#onSelect}
+                @pointerdown=${this.#onTabPointerDown}
+              >${this.#renderTabIcon(pane)}<span
+                class="label"
+                part="tab-label"
+                @pointerenter=${iconOnly ? nothing : revealOverflowTitle}
+              >${heading}</span></button>
+            `;
+          })}
+        </div>
+        <div class=${this._hasActions ? "actions filled" : "actions"} part="actions">
+          <slot name="actions" @slotchange=${this.#onActionsChange}></slot>
+        </div>
       </div>
       <div class="panels" part="panels">
         <slot @slotchange=${this.#onSlotChange}></slot>
@@ -290,6 +305,9 @@ export class PaneGroup extends LitElement {
   #observeTabs(): void {
     this.#resizeObserver.disconnect();
     this.#resizeObserver.observe(this);
+    if (this._actions) {
+      this.#resizeObserver.observe(this._actions);
+    }
     for (const button of this.#tabButtons()) {
       this.#resizeObserver.observe(button);
     }
@@ -361,6 +379,14 @@ export class PaneGroup extends LitElement {
       };
     }));
   }
+
+  #onActionsChange = (
+    event: Event
+  ) => {
+    if (isSlotElement(event.currentTarget)) {
+      this._hasActions = event.currentTarget.assignedElements().length > 0;
+    }
+  };
 
   #onSlotChange = () => {
     this._panes = this.panes();

@@ -24,6 +24,8 @@ const trace = JSON.stringify(capture.toChromeTrace("My game"));
 class CaptureRecorder {
   constructor(stats: StatsRecorder, options?: CaptureRecorderOptions);
   readonly recording: boolean;
+  readonly elapsed: number; // ms since start(), 0 when idle
+  readonly sampleCount: number; // samples so far, 0 when idle
   start(): void;
   stop(): Capture;
   dispose(): void;

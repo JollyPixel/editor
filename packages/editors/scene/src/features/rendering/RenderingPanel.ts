@@ -7,8 +7,10 @@ import {
   type TemplateResult
 } from "lit";
 import { SubscriptionController } from "@jolly-pixel/ui";
+import { formatCount } from "@jolly-pixel/utils";
 import "@jolly-pixel/ui/elements/button";
-import "@jolly-pixel/ui/elements/message";
+import "@jolly-pixel/ui/elements/figure";
+import "@jolly-pixel/ui/elements/icon";
 
 // Import Internal Dependencies
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
@@ -16,6 +18,12 @@ import {
   RenderCost,
   type RenderCostSuggestion
 } from "./RenderCost.ts";
+
+// CONSTANTS
+const kDrawCallsHint = "Viewport draw calls of the last frame, editor overlays included";
+const kGroupsHint = "Visible source meshes before camera culling. Batch estimates count " +
+  "shared geometry and material pairs; different layers, shadow flags or vertex layouts " +
+  "can split a batch.";
 
 export class RenderingPanel extends LitElement {
   #cost: RenderCost | null = null;
@@ -34,42 +42,105 @@ export class RenderingPanel extends LitElement {
 
   static override styles = css`
     :host {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-row-gap, 4px);
+      display: block;
+      flex: 1 1 auto;
+      min-height: 0;
       overflow: auto;
+      font-variant-numeric: tabular-nums;
     }
 
-    .summary,
-    .suggestion {
+    .columns {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      align-items: start;
+      gap: var(--jolly-space-2, 8px) var(--jolly-space-3, 12px);
+      padding: var(--jolly-space-1, 4px) var(--jolly-space-2, 8px);
+    }
+
+    h3 {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: var(--jolly-space-2, 8px);
+      min-height: var(--jolly-row-height, 20px);
+      margin: 0 0 var(--jolly-space-1, 4px);
+      color: var(--jolly-text-muted);
+      font-size: inherit;
+      font-weight: 600;
+    }
+
+    h3 small {
+      font-size: inherit;
+      font-weight: normal;
+    }
+
+    jolly-icon {
+      --jolly-icon-size: 12px;
+
+      vertical-align: -2px;
+    }
+
+    .figures {
+      --jolly-figure-size: calc(var(--jolly-font-size, 11px) + 9px);
+
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--jolly-space-2, 8px);
+    }
+
+    .suggestion {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--jolly-space-2, 8px);
+      min-height: var(--jolly-row-height, 20px);
+      margin-block-end: var(--jolly-space-1, 4px);
+      padding-inline-start: var(--jolly-space-1, 4px);
+      border-radius: var(--jolly-radius-sm, 2px);
+      background: var(--jolly-control-bg);
+    }
+
+    .suggestion span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .saving {
+      color: var(--jolly-tone-lime-fill, inherit);
+      font-weight: 700;
+    }
+
+    .empty {
+      margin: 0;
+      color: var(--jolly-text-muted);
     }
 
     table {
+      width: 100%;
       border-collapse: collapse;
-      font-variant-numeric: tabular-nums;
     }
 
     th,
     td {
-      padding: 2px var(--jolly-space-1, 4px);
+      height: var(--jolly-row-height, 20px);
+      padding: 0 var(--jolly-space-1, 4px);
       text-align: end;
+      border-block-end: 1px solid color-mix(in oklab, var(--jolly-text) 8%, transparent);
     }
 
     th:first-child,
     td:first-child {
-      text-align: start;
+      max-width: 16ch;
       overflow: hidden;
+      padding-inline-start: 0;
+      text-align: start;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 16ch;
     }
 
     th {
-      color: var(--jolly-text-muted, inherit);
+      color: var(--jolly-text-muted);
       font-weight: normal;
     }
   `;
@@ -88,25 +159,56 @@ export class RenderingPanel extends LitElement {
 
     this.#cost ??= RenderCost.measure(editing.document.tree, [...editing.live.drawnMeshes()]);
     const cost = this.#cost;
+    const suggestions = [...cost.suggestions()];
 
     return html`
-      <div>
-        ${editing.live.drawCalls ?? "—"} viewport draw calls · ${editing.live.batchCount} batches
+      <div class="columns">
+        <section aria-label="Last viewport frame">
+          <h3>
+            Last viewport frame
+            <jolly-button
+              icon="revert"
+              title="Measure again once models and textures have loaded"
+              @click=${() => this.#measureAgain()}
+            >Measure again</jolly-button>
+          </h3>
+          <div class="figures">
+            <jolly-figure
+              data-figure="calls"
+              label="Draw calls"
+              value=${editing.live.drawCalls === null ? "—" : String(editing.live.drawCalls)}
+              hint=${kDrawCallsHint}
+            ></jolly-figure>
+            <jolly-figure
+              data-figure="batches"
+              label="Batches"
+              value=${String(editing.live.batchCount)}
+            ></jolly-figure>
+            <jolly-figure
+              data-figure="meshes"
+              label="Source meshes"
+              value=${String(cost.meshes)}
+            ></jolly-figure>
+            <jolly-figure
+              data-figure="materials"
+              label="Materials"
+              value=${String(cost.materials)}
+            ></jolly-figure>
+          </div>
+        </section>
+        <section aria-label="Batch suggestions">
+          <h3>
+            Suggestions
+            ${suggestions.length === 0 ?
+              nothing :
+              html`<small>~${formatCount(cost.savedDraws, "draw")} to save</small>`}
+          </h3>
+          ${suggestions.length === 0 ?
+            html`<p class="empty">Nothing to batch.</p>` :
+            suggestions.map((group) => this.#renderSuggestion(editing, group))}
+        </section>
+        ${cost.groups.length === 0 ? nothing : this.#renderGroups(cost)}
       </div>
-      <div class="summary">
-        <span>${cost.meshes} source meshes · ${cost.materials} materials</span>
-        <jolly-button
-          label="Measure again"
-          title="Measure again once models and textures have loaded"
-          @click=${() => this.#measureAgain()}
-        ></jolly-button>
-      </div>
-      <jolly-message>
-        Viewport calls include editor overlays. Groups show visible source meshes before
-        camera culling. Batch estimates count shared geometry and material pairs.
-      </jolly-message>
-      ${[...cost.suggestions()].map((group) => this.#renderSuggestion(editing, group))}
-      ${cost.groups.length === 0 ? nothing : this.#renderGroups(cost)}
     `;
   }
 
@@ -123,16 +225,18 @@ export class RenderingPanel extends LitElement {
     const node = editing.document.tree.node(id);
 
     return html`
-      <div class="suggestion">
-        <span>Batch ${group.name}: ${group.meshes} meshes → ~${group.batchedDraws} draws</span>
+      <div class="suggestion" data-group=${id}>
+        <span title=${group.name}>${group.name} · ${group.meshes} meshes → ~${group.batchedDraws}</span>
+        <span class="saving">−${group.savedDraws}</span>
         <jolly-button
-          label="Batch"
+          label=${`Batch ${group.name}`}
+          title=${`Batch the ${group.meshes} meshes of ${group.name}`}
           ?disabled=${!editing.access.can("hierarchy", id)}
           @click=${() => editing.actions.changeRender(id, {
             ...node?.render,
             batch: true
           })}
-        ></jolly-button>
+        >Batch</jolly-button>
       </div>
     `;
   }
@@ -141,26 +245,32 @@ export class RenderingPanel extends LitElement {
     cost: RenderCost
   ): TemplateResult {
     return html`
-      <table>
-        <thead>
-          <tr>
-            <th>Group</th>
-            <th>Meshes</th>
-            <th>Materials</th>
-            <th>Batch estimate</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${cost.groups.map((group) => html`
+      <section aria-label="Groups">
+        <h3 title=${kGroupsHint}>
+          <span>Groups <jolly-icon name="info" aria-hidden="true"></jolly-icon></span>
+          <small>before culling</small>
+        </h3>
+        <table>
+          <thead>
             <tr>
-              <td title=${group.name}>${group.name}</td>
-              <td>${group.meshes}</td>
-              <td>${group.materials}</td>
-              <td>${group.batched ? group.batchedDraws : "—"}</td>
+              <th>Group</th>
+              <th>Meshes</th>
+              <th>Materials</th>
+              <th>Batched</th>
             </tr>
-          `)}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${cost.groups.map((group) => html`
+              <tr>
+                <td title=${group.name}>${group.name}</td>
+                <td>${group.meshes}</td>
+                <td>${group.materials}</td>
+                <td>${group.batched ? group.batchedDraws : "—"}</td>
+              </tr>
+            `)}
+          </tbody>
+        </table>
+      </section>
     `;
   }
 }

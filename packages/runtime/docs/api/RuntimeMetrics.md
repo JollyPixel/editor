@@ -65,13 +65,13 @@ while the loop sleeps. Set `hidden` to hide it without unmounting it.
 
 ## Profiler
 
-The profiler graphs every metric of `runtime.stats` in a
-`jolly-stats-board`, one section per metric `group`, and records them.
+The profiler shows every metric of `runtime.stats` in a
+`jolly-stats-board`, one column per metric `group`, and records them.
 Metrics registered later join it on their own.
 
 ```ts
 interface Profiler {
-  /** The graphs. */
+  /** The readout. */
   readonly element: StatsBoardElement;
   /** Whether a capture is being recorded. */
   readonly recording: boolean;
@@ -79,25 +79,29 @@ interface Profiler {
   record(): void;
   /** Ends the capture and returns it. Throws when none records. */
   stop(): Capture;
-  /** Removes the graphs and the Record action from the target. */
+  /** Removes the readout, the Record action and its status. */
   dispose(): void;
 }
 ```
 
 The Record action calls `record()`, then `stop()` on the next click and hands
-the capture to `onCapture`. A `Capture` holds one sample per recorder flush;
-see `@jolly-pixel/profiler`. The target's owner shows and hides it; the
-graphs only redraw while they are rendered.
+the capture to `onCapture`. While recording, a status beside it shows the
+elapsed time and the samples taken (`0:07 · 28 samples`). A `Capture` holds
+one sample per recorder flush; see `@jolly-pixel/profiler`. The target's owner
+shows and hides it; the readout only redraws while it is rendered.
 
 ### ProfilerOptions
 
 ```ts
 interface ProfilerOptions {
-  /**
-   * A `jolly-pane` receiving the graphs and the Record action in its
-   * `actions` slot.
-   */
+  /** A `jolly-pane` receiving the readout. */
   target: HTMLElement;
+  /**
+   * Receives the Record action and its status in its `actions` slot, such
+   * as the `jolly-pane-group` holding `target`.
+   * @default target
+   */
+  actions?: HTMLElement;
   /** Keeps only the metrics it accepts, later ones included. */
   filter?: (metric: MetricDefinition) => boolean;
   /**
@@ -105,6 +109,8 @@ interface ProfilerOptions {
    * @default downloads `profile-<start>.json`, a Chrome trace
    */
   onCapture?: (capture: Capture) => void;
+  /** Called when a recording starts or stops. */
+  onRecordingChange?: (recording: boolean) => void;
   /**
    * Unmounts the profiler and clears `profiler`. Aborted before
    * `mountProfiler()` resolves, the mount is dropped and the current
@@ -127,7 +133,7 @@ interface ProfilerDrawer extends Profiler {
   dispose(): void;
 }
 
-interface ProfilerDrawerOptions extends Omit<ProfilerOptions, "target"> {
+interface ProfilerDrawerOptions extends Omit<ProfilerOptions, "target" | "actions"> {
   /** Heading of the dock. @default "Profiler" */
   title?: string;
   /** Namespace the dock persists its size under. */

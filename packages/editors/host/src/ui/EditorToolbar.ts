@@ -218,6 +218,22 @@ export class EditorToolbar extends LitElement {
         flex: none;
       }
 
+      #profiler-toggle {
+        position: relative;
+      }
+
+      #profiler-toggle[data-recording]::after {
+        position: absolute;
+        inset-block-start: 3px;
+        inset-inline-end: 3px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--jolly-tone-coral-fill, #e5484d);
+        content: "";
+        pointer-events: none;
+      }
+
       @container (width < 360px) {
         .chip .label {
           display: none;
@@ -386,13 +402,16 @@ export class EditorToolbar extends LitElement {
       return nothing;
     }
 
+    const status = profiler.recording ? "Profiler, recording" : "Profiler";
+
     return html`
       <jolly-button
         id="profiler-toggle"
         icon="profiler"
         icon-only
         label="Profiler"
-        title=${profiler.blockedBy ?? `Profiler (${profilerShortcutLabel()})`}
+        title=${profiler.blockedBy ?? `${status} (${profilerShortcutLabel()})`}
+        ?data-recording=${profiler.recording}
         .pressed=${profiler.state === "shown"}
         ?disabled=${profiler.state === "blocked"}
         @click=${() => profiler.toggle()}

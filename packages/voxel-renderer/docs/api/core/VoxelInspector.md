@@ -95,7 +95,7 @@ runtime.stats.addSource(view.inspector);
 | `meshMemory` | bytes | `mesh.stats.bytes` |
 | `buildTimeMs` | ms | `mesh.stats.buildTimeMs` |
 
-All metrics are in the `voxel` group with `tile: false`.
+All metrics are in the `Voxel` group with `tile: false`.
 
 ## Block statistics
 

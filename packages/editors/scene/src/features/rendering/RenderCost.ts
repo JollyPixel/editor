@@ -22,6 +22,7 @@ export interface RenderCostGroup {
 
 export interface RenderCostSuggestion extends RenderCostGroup {
   readonly id: string;
+  readonly savedDraws: number;
 }
 
 interface GroupTally {
@@ -92,16 +93,23 @@ export class RenderCost {
     return this.groups.reduce((total, group) => total + group.meshes, 0);
   }
 
+  get savedDraws(): number {
+    let saved = 0;
+    for (const suggestion of this.suggestions()) {
+      saved += suggestion.savedDraws;
+    }
+
+    return saved;
+  }
+
   * suggestions(): IterableIterator<RenderCostSuggestion> {
     for (const { id, ...group } of this.groups) {
-      if (
-        id !== null &&
-        !group.batched &&
-        group.meshes - group.batchedDraws >= kMinimumSavedDraws
-      ) {
+      const savedDraws = group.meshes - group.batchedDraws;
+      if (id !== null && !group.batched && savedDraws >= kMinimumSavedDraws) {
         yield {
           ...group,
-          id
+          id,
+          savedDraws
         };
       }
     }

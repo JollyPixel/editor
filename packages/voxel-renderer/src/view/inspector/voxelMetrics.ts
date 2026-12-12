@@ -3,7 +3,7 @@ import type { VoxelMeshInspector } from "./VoxelInspector.ts";
 import type { VoxelMetric } from "./VoxelMetric.ts";
 
 // CONSTANTS
-const kGroup = "voxel";
+const kGroup = "Voxel";
 
 export function voxelMetrics(
   inspector: VoxelMeshInspector
@@ -13,14 +13,14 @@ export function voxelMetrics(
   }
 
   return [
-    count("chunks", "chunks", () => stats().chunks),
-    count("meshes", "meshes", () => stats().meshes),
-    count("voxels", "voxels", () => stats().voxels),
-    count("faces", "faces", () => stats().faces),
-    count("meshTriangles", "mesh tris", () => stats().triangles),
+    count("chunks", "Chunks", () => stats().chunks),
+    count("meshes", "Meshes", () => stats().meshes),
+    count("voxels", "Voxels", () => stats().voxels),
+    count("faces", "Faces", () => stats().faces),
+    count("meshTriangles", "Mesh tris", () => stats().triangles),
     {
       id: "culledFaces",
-      label: "culled",
+      label: "Culled",
       unit: "percent",
       better: "higher",
       group: kGroup,
@@ -33,7 +33,7 @@ export function voxelMetrics(
     },
     {
       id: "facesPerVoxel",
-      label: "faces/voxel",
+      label: "Faces/voxel",
       unit: "decimal",
       better: "lower",
       group: kGroup,
@@ -42,7 +42,7 @@ export function voxelMetrics(
     },
     {
       id: "meshMemory",
-      label: "mesh memory",
+      label: "Mesh memory",
       unit: "bytes",
       better: "lower",
       group: kGroup,
@@ -51,7 +51,7 @@ export function voxelMetrics(
     },
     {
       id: "buildTimeMs",
-      label: "build time",
+      label: "Build time",
       unit: "ms",
       better: "lower",
       group: kGroup,

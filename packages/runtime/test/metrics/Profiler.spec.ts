@@ -44,12 +44,22 @@ function steppedRecorder(): { recorder: StatsRecorder; flush(): void; } {
   };
 }
 
-function callsHistory(
+function callsSamples(
   profiler: Profiler
-): readonly number[] | undefined {
-  const graphs = profiler.element.shadowRoot?.querySelectorAll("jolly-graph") ?? [];
+): number {
+  const line = profiler.element.shadowRoot?.querySelector("polyline[data-metric=\"calls\"]");
+  const points = line?.getAttribute("points") ?? "";
 
-  return [...graphs].find((graph) => graph.label === "CALLS")?.history;
+  return points === "" ? 0 : points.split(" ").length;
+}
+
+function recordingStatus(
+  root: ParentNode
+): HTMLElement {
+  const status = root.querySelector<HTMLElement>("[role=\"status\"]");
+  assert.ok(status);
+
+  return status;
 }
 
 describe("Profiler", () => {
@@ -62,9 +72,52 @@ describe("Profiler", () => {
     assert.strictEqual(target.querySelector("jolly-stats-board"), profiler.element);
     assert.equal(profiler.element.recorder, recorder);
     assert.equal(recordButton(target).slot, "actions");
+    assert.equal(recordingStatus(target).slot, "actions");
 
     profiler.dispose();
     assert.equal(target.childElementCount, 0);
+  });
+
+  it("puts the Record action and its status in the actions element", () => {
+    const target = document.createElement("div");
+    const actions = document.createElement("div");
+
+    const profiler = new Profiler(new StatsRecorder(), { target, actions });
+
+    assert.ok(target.querySelector("jolly-stats-board"));
+    assert.equal(target.querySelector("jolly-button"), null);
+    assert.equal(recordButton(actions).textContent, "Record");
+    assert.equal(recordButton(actions).icon, "record");
+    assert.equal(recordingStatus(actions).hidden, true);
+
+    profiler.dispose();
+    assert.equal(actions.childElementCount, 0);
+  });
+
+  it("shows the elapsed time and samples while recording", () => {
+    const { recorder, flush } = steppedRecorder();
+    const target = document.createElement("div");
+    const changes: boolean[] = [];
+    const profiler = new Profiler(recorder, {
+      target,
+      onCapture: () => undefined,
+      onRecordingChange: (recording) => changes.push(recording)
+    });
+    const button = recordButton(target);
+    const status = recordingStatus(target);
+
+    button.click();
+    flush();
+    flush();
+    assert.equal(button.textContent, "Stop");
+    assert.equal(button.icon, "stop");
+    assert.equal(status.hidden, false);
+    assert.match(status.textContent ?? "", /^0:00 · 2 samples$/);
+
+    button.click();
+    assert.equal(status.hidden, true);
+    assert.deepEqual(changes, [true, false]);
+    profiler.dispose();
   });
 
   it("hands each stopped recording to onCapture", () => {
@@ -78,16 +131,16 @@ describe("Profiler", () => {
 
     button.click();
     assert.equal(profiler.recording, true);
-    assert.equal(button.label, "Stop");
+    assert.equal(button.textContent, "Stop");
     button.click();
 
     assert.equal(profiler.recording, false);
-    assert.equal(button.label, "Record");
+    assert.equal(button.textContent, "Record");
     assert.equal(captures.length, 1);
     profiler.dispose();
   });
 
-  it("graphs the recorder history, advancing when a value repeats", async() => {
+  it("draws the recorder history, advancing when a value repeats", async() => {
     const { recorder, flush } = steppedRecorder();
     const target = document.createElement("div");
     document.body.append(target);
@@ -97,7 +150,7 @@ describe("Profiler", () => {
     flush();
     await profiler.element.updateComplete;
 
-    assert.deepEqual(callsHistory(profiler), [12, 12]);
+    assert.equal(callsSamples(profiler), 2);
     profiler.dispose();
     target.remove();
   });
@@ -112,12 +165,12 @@ describe("Profiler", () => {
     target.style.display = "none";
     flush();
     await profiler.element.updateComplete;
-    assert.deepEqual(callsHistory(profiler), []);
+    assert.equal(callsSamples(profiler), 0);
 
     target.style.display = "";
     flush();
     await profiler.element.updateComplete;
-    assert.deepEqual(callsHistory(profiler), [12, 12]);
+    assert.equal(callsSamples(profiler), 2);
     profiler.dispose();
     target.remove();
   });

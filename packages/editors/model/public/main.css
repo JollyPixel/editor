@@ -26,7 +26,7 @@ jolly-scope {
   --jolly-label-width: 12ch;
 }
 
-jolly-pane-group::part(tab) {
+jolly-dock:not([side="bottom"]) jolly-pane-group::part(tab) {
   flex: 1 1 0;
 }
 

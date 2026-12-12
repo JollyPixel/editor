@@ -357,6 +357,23 @@ registerBuiltin("pause", svg`
   />
 `, { tone: "coral" });
 
+registerBuiltin("record", svg`
+  <circle
+    class="tone-fill"
+    cx="12"
+    cy="12"
+    r="6"
+  />
+  <circle
+    cx="12"
+    cy="12"
+    r="6"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+  />
+`, { tone: "coral" });
+
 registerBuiltin("stop", svg`
   <rect
     class="tone-fill"

@@ -76,7 +76,7 @@ stays open.
 
 ## Slots and parts
 
-- Slots: `actions` (header), default (content).
+- Slots: `actions` (header, numbers in tabular figures), default (content).
 - Parts: `header`, `icon`, `title`, `actions`, `content`, `search`,
   `no-matches`.
 

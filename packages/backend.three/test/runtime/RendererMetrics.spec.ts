@@ -153,11 +153,22 @@ describe("RendererMetrics", () => {
     assert.equal(readSample(metrics, "programs"), 7);
   });
 
-  it("files every metric under one group, only draw calls in the tile", () => {
+  it("files the metrics under Draw, Memory and Resources, only draw calls in the tile", () => {
     const metrics = createMetrics(makeRenderer());
 
+    assert.deepEqual(
+      metrics.metrics.map(({ id, group }) => [id, group]),
+      [
+        ["calls", "Draw"],
+        ["renderedTriangles", "Draw"],
+        ["geometryMemory", "Memory"],
+        ["textureMemory", "Memory"],
+        ["geometries", "Resources"],
+        ["textures", "Resources"],
+        ["programs", "Resources"]
+      ]
+    );
     for (const metric of metrics.metrics) {
-      assert.equal(metric.group, "renderer");
       assert.equal(metric.tile, metric.id === "calls");
       assert.equal(
         metric.unit,
@@ -166,19 +177,13 @@ describe("RendererMetrics", () => {
     }
   });
 
-  it("takes the group and the tile from its options", () => {
+  it("puts every metric in the tile when told so", () => {
     const metrics = new RendererMetrics(
       makeRenderer() as unknown as THREE.WebGPURenderer,
-      {
-        group: "gpu",
-        tile: true
-      }
+      { tile: true }
     );
 
-    for (const metric of metrics.metrics) {
-      assert.equal(metric.group, "gpu");
-      assert.equal(metric.tile, true);
-    }
+    assert.ok(metrics.metrics.every((metric) => metric.tile === true));
   });
 
   it("keeps draw calls out of the tile when told so", () => {

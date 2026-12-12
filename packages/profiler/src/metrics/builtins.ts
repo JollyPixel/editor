@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import {
-  formatDecimal,
+  formatBytes,
   formatInteger
 } from "@jolly-pixel/utils";
 
@@ -9,6 +9,9 @@ import type { MetricDefinition } from "./MetricDefinition.ts";
 
 // CONSTANTS
 const kBytesPerMebibyte = 1024 * 1024;
+const kFrameBudgetMs = 1000 / 60;
+
+export const FRAME_METRIC_GROUP = "Frame";
 
 export interface PerformanceMemory {
   usedJSHeapSize: number;
@@ -23,6 +26,8 @@ export interface StatsPerformance {
 export const FPS_METRIC: MetricDefinition = {
   id: "fps",
   label: "FPS",
+  group: FRAME_METRIC_GROUP,
+  view: "figure",
   min: 0,
   max: 100,
   better: "higher",
@@ -36,7 +41,10 @@ export const FPS_METRIC: MetricDefinition = {
 
 export const MS_METRIC: MetricDefinition = {
   id: "ms",
-  label: "MS",
+  label: "Frame",
+  group: FRAME_METRIC_GROUP,
+  view: "chart",
+  budget: kFrameBudgetMs,
   min: 0,
   max: 200,
   better: "lower",
@@ -45,12 +53,15 @@ export const MS_METRIC: MetricDefinition = {
     ink: "var(--jolly-stats-ms, light-dark(#16733a, #00ff66))",
     bed: "var(--jolly-stats-ms-bed, light-dark(#def6e6, #00220d))"
   },
-  format: formatDecimal
+  unit: "ms"
 };
 
 export const WORST_MS_METRIC: MetricDefinition = {
   id: "worstMs",
-  label: "WORST MS",
+  label: "Worst",
+  group: FRAME_METRIC_GROUP,
+  view: "chart",
+  budget: kFrameBudgetMs,
   min: 0,
   max: 200,
   better: "lower",
@@ -59,7 +70,7 @@ export const WORST_MS_METRIC: MetricDefinition = {
     ink: "var(--jolly-stats-worst, light-dark(#a65300, #ff9d00))",
     bed: "var(--jolly-stats-worst-bed, light-dark(#fff0d6, #221100))"
   },
-  format: formatDecimal
+  unit: "ms"
 };
 
 export function memoryMetric(
@@ -78,7 +89,9 @@ export function memoryMetric(
 
   return {
     id: "mb",
-    label: "MB",
+    label: "Heap",
+    group: FRAME_METRIC_GROUP,
+    view: "figure",
     min: 0,
     max,
     better: "lower",
@@ -87,7 +100,7 @@ export function memoryMetric(
       ink: "var(--jolly-stats-mb, light-dark(#a6005a, #ff0088))",
       bed: "var(--jolly-stats-mb-bed, light-dark(#ffe0ef, #220011))"
     },
-    format: formatInteger,
+    format: (value) => formatBytes(value * kBytesPerMebibyte),
     sample: () => memory.usedJSHeapSize / kBytesPerMebibyte
   };
 }

@@ -64,10 +64,13 @@ pause never shows up as a low FPS sample.
 Registered in this order:
 
 - `fps` (`FPS`): frames over the window time. 0 to 100, higher is better.
-- `ms` (`MS`): average `begin()` to `end()` duration. 0 to 200, lower.
-- `worstMs` (`WORST MS`): longest duration. 0 to 200, lower.
-- `mb` (`MB`): used JavaScript heap in MiB, up to the reported limit. Lower.
-  Only when the performance source has `memory.usedJSHeapSize`.
+- `ms` (`Frame`): average `begin()` to `end()` duration. 0 to 200, lower.
+- `worstMs` (`Worst`): longest duration. 0 to 200, lower.
+- `mb` (`Heap`): used JavaScript heap in MiB, up to the reported limit.
+  Lower. Only when the performance source has `memory.usedJSHeapSize`.
+
+All four are in the `FRAME_METRIC_GROUP` (`"Frame"`) group. `ms` and `worstMs` are charted with a
+16.7 ms budget (60 Hz); `fps` and `mb` are figures.
 
 ## Custom metrics
 

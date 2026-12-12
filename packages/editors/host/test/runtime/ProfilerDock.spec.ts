@@ -7,14 +7,12 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import type {
-  Profiler,
-  ProfilerOptions
-} from "@jolly-pixel/runtime";
+import type { ProfilerOptions } from "@jolly-pixel/runtime";
 
 // Import Internal Dependencies
 import {
   ProfilerDock,
+  type MountedProfiler,
   type ProfilerDockOptions
 } from "#src/runtime/ProfilerDock.ts";
 import { captureLogs } from "../helpers/logs.ts";
@@ -22,7 +20,7 @@ import { createProfilerPage } from "../helpers/runtime/profilerPage.ts";
 
 function createDock(
   options: ProfilerDockOptions = {},
-  mount: () => Promise<Profiler> = () => Promise.withResolvers<Profiler>().promise
+  mount: () => Promise<MountedProfiler> = () => Promise.withResolvers<MountedProfiler>().promise
 ) {
   const mounts: ProfilerOptions[] = [];
   const profiler = new ProfilerDock({
@@ -32,17 +30,17 @@ function createDock(
       return mount();
     }
   }, options);
-  const page = createProfilerPage();
+  const profilerPage = createProfilerPage();
   let changes = 0;
   profiler.on("change", () => changes++);
 
   return {
     profiler,
-    ...page,
+    ...profilerPage,
     mounts,
     changes: () => changes,
     attach: () => profiler.attach({
-      root: page.root,
+      root: profilerPage.root,
       logger: captureLogs().logger
     })
   };
@@ -58,15 +56,19 @@ describe("ProfilerDock", () => {
     assert.equal(profiler.state, "hidden");
   });
 
-  test("refuses a page without a profiler dock and frame pane", () => {
+  test("refuses a page without a profiler dock, frame pane and pane group", () => {
     const profiler = new ProfilerDock({
-      mountProfiler: () => Promise.withResolvers<Profiler>().promise
+      mountProfiler: () => Promise.withResolvers<MountedProfiler>().promise
     });
+    const ungrouped = createProfilerPage();
+    ungrouped.dock.replaceChildren(ungrouped.frame);
 
-    assert.throws(() => profiler.attach({
-      root: document.createElement("div"),
-      logger: captureLogs().logger
-    }), /no jolly-dock\[key="profiler"\] holding a jolly-pane\[key="frame"\]/);
+    for (const root of [document.createElement("div"), ungrouped.root]) {
+      assert.throws(() => profiler.attach({
+        root,
+        logger: captureLogs().logger
+      }), /no jolly-dock\[key="profiler"\] holding a jolly-pane\[key="frame"\] in a jolly-pane-group/);
+    }
     assert.equal(profiler.state, "detached");
   });
 
@@ -85,6 +87,32 @@ describe("ProfilerDock", () => {
     assert.equal(dock.hidden, false);
     assert.equal(mounts.length, 1);
     assert.strictEqual(mounts[0].target, frame);
+  });
+
+  test("puts the Record action on the strip of the frame's pane group", () => {
+    const { profiler, group, mounts, attach } = createDock();
+    attach();
+
+    profiler.hidden = false;
+
+    assert.strictEqual(mounts[0].actions, group);
+  });
+
+  test("reports whether the mounted profiler records until detached", async() => {
+    const mounted = { recording: false };
+    const { profiler, mounts, attach, changes } = createDock({}, () => Promise.resolve(mounted));
+    const detach = attach();
+    profiler.hidden = false;
+    await setImmediate();
+    const before = changes();
+
+    mounted.recording = true;
+    mounts[0].onRecordingChange?.(true);
+    assert.equal(profiler.recording, true);
+    assert.equal(changes(), before + 1);
+
+    detach();
+    assert.equal(profiler.recording, false);
   });
 
   test("mounts again on the next show after a failed mount", async() => {

@@ -92,6 +92,7 @@ class ProfilerDock {
   readonly state: ProfilerDockState;
   hidden: boolean; // what the user asked for, true until shown
   readonly blockedBy: string | null; // why the dock cannot show
+  readonly recording: boolean; // the mounted profiler records a capture
   block(reason: string | null): void;
   toggle(): void;
   attach(options: ProfilerDockAttachOptions): () => void;
@@ -107,9 +108,9 @@ interface ProfilerDockAttachOptions {
 }
 ```
 
-- `attach()` finds the page's `jolly-dock[key="profiler"]` and its frame pane,
-  and returns the function that detaches them. It throws when either is
-  missing.
+- `attach()` finds the page's `jolly-dock[key="profiler"]`, its frame pane and
+  the `jolly-pane-group` holding it, and returns the function that detaches
+  them. It throws when any of them is missing.
 - `state` is `"detached"` until attached, then `"blocked"` while something
   blocks the dock, else `"hidden"` or `"shown"` as `hidden` says.
 
@@ -118,14 +119,17 @@ interface ProfilerDockAttachOptions {
   `Mod+Shift+P`, and the `runtime.profiler` console variable change that
   field. `toggle()` does nothing while detached or blocked.
 - The runtime profiler mounts into the frame pane the first time the dock
-  shows, and again on the next show if that mount failed: graphs of every `runtime.stats` metric and a Record action that
-  downloads a Chrome trace. See `runtime.metrics.mountProfiler()` in
+  shows, and again on the next show if that mount failed: a readout of every
+  `runtime.stats` metric, and a Record action that downloads a Chrome trace.
+  The Record action sits at the end of the pane group's tab strip, so it stays
+  in reach on every tab. See `runtime.metrics.mountProfiler()` in
   `@jolly-pixel/runtime`.
 - `block(reason)` hides the dock and disables the toggle, with `reason` as
   its title, such as an editor that needs the bottom edge for another dock.
   `block(null)` lifts it.
-- `change` fires when `hidden`, the block or the attachment changes.
-- The graphs only redraw while the frame pane is shown.
+- `change` fires when `hidden`, the block, the attachment or `recording`
+  changes.
+- The readout only redraws while the frame pane is shown.
 
 ## Methods
 

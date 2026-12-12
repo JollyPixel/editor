@@ -78,10 +78,12 @@ describe("RenderCost", () => {
       ...crates(ids.forestId, 2)
     ];
 
+    const cost = RenderCost.measure(document.tree, meshes);
     assert.deepEqual(
-      [...RenderCost.measure(document.tree, meshes).suggestions()].map(({ id }) => id),
-      [ids.propsId]
+      [...cost.suggestions()].map(({ id, savedDraws }) => [id, savedDraws]),
+      [[ids.propsId, 2]]
     );
+    assert.equal(cost.savedDraws, 2);
 
     document.changeRender(ids.propsId, { batch: true });
     const batched = RenderCost.measure(document.tree, meshes);

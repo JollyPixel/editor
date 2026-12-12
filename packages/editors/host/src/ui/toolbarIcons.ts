@@ -116,4 +116,4 @@ registerIcon("profiler", svg`
     stroke-linejoin="round"
     d="M3 13h4l2.5-6 4 11 2.5-5H21"
   />
-`);
+`, { tone: "sky" });

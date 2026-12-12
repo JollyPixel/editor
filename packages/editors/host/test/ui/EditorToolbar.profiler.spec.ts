@@ -5,12 +5,16 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import type { Profiler } from "@jolly-pixel/runtime";
+import type { ProfilerOptions } from "@jolly-pixel/runtime";
 
 // Import Internal Dependencies
-import { ProfilerDock } from "#src/runtime/ProfilerDock.ts";
+import {
+  ProfilerDock,
+  type MountedProfiler
+} from "#src/runtime/ProfilerDock.ts";
 import {
   mountToolbar as mount,
   query
@@ -18,9 +22,16 @@ import {
 import { captureLogs } from "../helpers/logs.ts";
 import { createProfilerPage } from "../helpers/runtime/profilerPage.ts";
 
-function createProfiler(): ProfilerDock {
+function createProfiler(
+  mounts: ProfilerOptions[] = [],
+  mounted: Promise<MountedProfiler> = Promise.withResolvers<MountedProfiler>().promise
+): ProfilerDock {
   return new ProfilerDock({
-    mountProfiler: () => Promise.withResolvers<Profiler>().promise
+    mountProfiler: (options) => {
+      mounts.push(options);
+
+      return mounted;
+    }
   });
 }
 
@@ -71,6 +82,23 @@ describe("EditorToolbar profiler toggle", () => {
 
     assert.equal(profiler.state, "shown");
     assert.equal(toggle(element)!.pressed, true);
+  });
+
+  test("marks the toggle while the profiler records", async() => {
+    const mounts: ProfilerOptions[] = [];
+    const mounted = { recording: false };
+    const profiler = createProfiler(mounts, Promise.resolve(mounted));
+    attach(profiler);
+    const element = await mount(null, null, { profiler });
+    toggle(element)!.click();
+    await setImmediate();
+
+    mounted.recording = true;
+    mounts[0].onRecordingChange?.(true);
+    await element.updateComplete;
+
+    assert.ok(toggle(element)!.hasAttribute("data-recording"));
+    assert.match(toggle(element)!.title, /^Profiler, recording/);
   });
 
   test("is disabled with the block reason as its title", async() => {

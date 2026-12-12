@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   clamp,
   formatBytes,
+  formatClock,
   formatCount,
   formatDecimal,
   formatInteger,
@@ -148,5 +149,13 @@ describe("formatPercent", () => {
       formatPercent(33.333),
       "33.3 %"
     );
+  });
+});
+
+describe("formatClock", () => {
+  test("shows whole minutes and padded seconds", () => {
+    assert.equal(formatClock(7_900), "0:07");
+    assert.equal(formatClock(750_000), "12:30");
+    assert.equal(formatClock(-5), "0:00");
   });
 });

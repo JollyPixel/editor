@@ -10,7 +10,9 @@ interface MetricDefinition {
   label: string; // shown beside the value
   format?: (value: number) => string; // wins over unit
   unit?: MetricUnit;
-  group?: string; // folder in a full readout, ignored by jolly-stats
+  group?: string; // column in a full readout, ignored by jolly-stats
+  view?: MetricView; // how a full readout shows it, default "trend"
+  budget?: number; // guide line on a chart
   min?: number; // fixed graph bound, else follows history
   max?: number;
   better?: "higher" | "lower"; // default ink: success, warning, else accent
@@ -41,6 +43,40 @@ recorder.addMetric({
     ink: "var(--app-tris, light-dark(#5b3cc4, #b69cff))",
     bed: "light-dark(#ece6ff, #1a1033)"
   }
+});
+```
+
+## Views
+
+A full readout such as `jolly-stats-board` lays out each group by view:
+
+```ts
+type MetricView = "chart" | "figure" | "trend" | "value";
+```
+
+- `chart`: a series of the group's shared chart, and a figure.
+- `figure`: a large value under the chart, in the palette ink.
+- `trend`: a row with a sparkline of the history.
+- `value`: a row with the value alone, for counters that rarely move.
+
+The chart shows a dashed guide at the largest `budget` of its series when the
+history reaches it. The `chart` metrics of one group must format their values
+the same way (same `format`, or same `unit`): `jolly-stats-board` throws a
+`TypeError` otherwise.
+
+`group` is the title a readout shows. The built-in metrics use
+`FRAME_METRIC_GROUP` (`"Frame"`); give it to a metric to chart it with the
+frame times:
+
+```ts
+import { FRAME_METRIC_GROUP } from "@jolly-pixel/profiler";
+
+recorder.addMetric({
+  id: "physicsMs",
+  label: "Physics",
+  unit: "ms",
+  group: FRAME_METRIC_GROUP,
+  view: "chart"
 });
 ```
 
@@ -112,4 +148,4 @@ within a group.
 ## Exported types
 
 `MetricDefinition`, `MetricAggregation`, `MetricDirection`, `MetricPalette`,
-`MetricGroup`, `MetricRange`, `MetricSource`, `MetricUnit`.
+`MetricGroup`, `MetricRange`, `MetricSource`, `MetricUnit`, `MetricView`.

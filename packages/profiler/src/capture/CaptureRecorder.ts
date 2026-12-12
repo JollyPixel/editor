@@ -54,6 +54,16 @@ export class CaptureRecorder {
     return this.#recording !== null;
   }
 
+  get elapsed(): number {
+    const recording = this.#recording;
+
+    return recording === null ? 0 : Math.max(0, this.#clock.now() - recording.origin);
+  }
+
+  get sampleCount(): number {
+    return this.#recording?.samples.length ?? 0;
+  }
+
   start(): void {
     if (this.#recording !== null) {
       return;

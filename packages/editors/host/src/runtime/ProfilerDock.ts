@@ -9,13 +9,16 @@ import { Emitter } from "@openally/emitt";
 // CONSTANTS
 const kDockSelector = "jolly-dock[key=\"profiler\"]";
 const kFrameSelector = "jolly-pane[key=\"frame\"]";
+const kGroupTag = "jolly-pane-group";
 
 export type ProfilerDockState = "detached" | "blocked" | "hidden" | "shown";
+
+export type MountedProfiler = Pick<Profiler, "recording">;
 
 export interface ProfilerMount {
   mountProfiler(
     options: ProfilerOptions
-  ): Promise<Profiler>;
+  ): Promise<MountedProfiler>;
 }
 
 export interface ProfilerDockOptions {
@@ -37,10 +40,12 @@ export interface ProfilerDockAttachOptions {
 
 interface Attachment {
   dock: HTMLElement;
+  group: HTMLElement;
   frame: HTMLElement;
   logger: Systems.Logger;
   unmount: AbortController;
   mounting: Promise<void> | null;
+  profiler: MountedProfiler | null;
 }
 
 export class ProfilerDock extends Emitter<{ change: () => void; }> {
@@ -85,6 +90,10 @@ export class ProfilerDock extends Emitter<{ change: () => void; }> {
     }
   }
 
+  get recording(): boolean {
+    return this.#attachment?.profiler?.recording ?? false;
+  }
+
   get blockedBy(): string | null {
     return this.#blockedBy;
   }
@@ -111,17 +120,22 @@ export class ProfilerDock extends Emitter<{ change: () => void; }> {
     const { logger, root = document } = options;
     const dock = root.querySelector<HTMLElement>(kDockSelector);
     const frame = dock?.querySelector<HTMLElement>(kFrameSelector) ?? null;
-    if (dock === null || frame === null) {
-      throw new Error(`The page has no ${kDockSelector} holding a ${kFrameSelector}`);
+    const group = frame?.closest<HTMLElement>(kGroupTag) ?? null;
+    if (dock === null || frame === null || group === null) {
+      throw new Error(
+        `The page has no ${kDockSelector} holding a ${kFrameSelector} in a ${kGroupTag}`
+      );
     }
 
     this.#detach();
     const attachment: Attachment = {
       dock,
+      group,
       frame,
       logger,
       unmount: new AbortController(),
-      mounting: null
+      mounting: null,
+      profiler: null
     };
     this.#attachment = attachment;
     this.#sync();
@@ -158,12 +172,14 @@ export class ProfilerDock extends Emitter<{ change: () => void; }> {
   async #mount(
     attachment: Attachment
   ): Promise<void> {
-    const { frame, logger, unmount } = attachment;
+    const { group, frame, logger, unmount } = attachment;
     try {
-      await logger.step(
+      attachment.profiler = await logger.step(
         "profiler",
         () => this.#metrics.mountProfiler({
           target: frame,
+          actions: group,
+          onRecordingChange: () => this.emit("change"),
           signal: unmount.signal
         })
       );

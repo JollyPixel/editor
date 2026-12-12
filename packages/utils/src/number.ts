@@ -3,6 +3,8 @@ const kByteStep = 1024;
 const kByteUnits: readonly string[] = ["B", "KiB", "MiB", "GiB", "TiB"];
 const kDefaultDecimals = 1;
 const kCountFormat = new Intl.NumberFormat("en-US");
+const kMillisecondsPerSecond = 1000;
+const kSecondsPerMinute = 60;
 
 export function clamp(
   value: number,
@@ -82,4 +84,13 @@ export function formatPercent(
   value: number
 ): string {
   return `${formatDecimal(value)} %`;
+}
+
+export function formatClock(
+  milliseconds: number
+): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / kMillisecondsPerSecond));
+  const minutes = Math.floor(seconds / kSecondsPerMinute);
+
+  return `${minutes}:${String(seconds % kSecondsPerMinute).padStart(2, "0")}`;
 }

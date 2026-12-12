@@ -25,7 +25,7 @@ export type EditorToolbarShell = Pick<ShellChannel, "framed" | "toggleWindow">;
 
 export type EditorToolbarProfiler = Pick<
   ProfilerDock,
-  "state" | "blockedBy" | "toggle" | "on" | "off"
+  "state" | "blockedBy" | "recording" | "toggle" | "on" | "off"
 >;
 
 export interface EditorToolbarSourcesOptions {
