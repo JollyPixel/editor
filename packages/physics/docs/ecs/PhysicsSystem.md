@@ -32,13 +32,29 @@ before loading a scene that holds physics components.
 
 Returns the system of `world`. Throws when it has none.
 
-### castRay(ray: Ray): ActorRayHit | null
+### castRay(ray: Ray): ActorCastHit | null
 
 `PhysicsWorld.castRay()`, plus the actor that owns the body that was hit.
 
 ```ts
-interface ActorRayHit extends RayHit {
+interface ActorCastHit extends CastHit {
   actor: Actor | null; // null for a body created through `physics`
+}
+```
+
+### castShape(cast: ShapeCast): ActorCastHit | null
+
+`PhysicsWorld.castShape()`, plus the actor that owns the body that was hit.
+
+### overlapShape(overlap: ShapeOverlap): ActorCollider[]
+
+`PhysicsWorld.overlapShape()`, each collider with the actor that owns its
+body.
+
+```ts
+interface ActorCollider {
+  collider: PhysicsCollider;
+  actor: Actor | null;
 }
 ```
 
@@ -62,6 +78,7 @@ interface ActorContact {
   collider: PhysicsCollider; // the owner's collider
   other: PhysicsCollider;
   actor: Actor | null; // owner of `other`, null when nobody owns its body
+  touch: ContactTouch | null; // normal points from `collider` towards `other`
 }
 
 type ActorContactListener = (contact: ActorContact) => void;

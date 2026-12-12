@@ -52,6 +52,9 @@
       "path": "../physics"
     },
     {
+      "path": "../physics-box3d"
+    },
+    {
       "path": "../physics-rapier"
     },
     {

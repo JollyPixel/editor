@@ -8,6 +8,7 @@ import type {
   Plugin
 } from "vite";
 import {
+  PHYSICS_ENGINES,
   PLAYER_ARCHIVE_PATH,
   zipPlayer,
   type GamePlayer
@@ -88,7 +89,7 @@ export function offlinePlay(): Plugin {
           return;
         }
 
-        const bundle = await new BuiltPlayer(outDir).bundle();
+        const bundle = await new BuiltPlayer(outDir).bundle(PHYSICS_ENGINES);
         await fs.writeFile(
           path.join(outDir, PLAYER_ARCHIVE_PATH),
           zipPlayer(bundle)
@@ -104,7 +105,7 @@ export function playerArchive(
   return serveBuilt(
     PLAYER_ARCHIVE_PATH,
     "application/zip",
-    async() => zipPlayer(await player.bundle())
+    async() => zipPlayer(await player.bundle(PHYSICS_ENGINES))
   );
 }
 

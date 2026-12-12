@@ -9,6 +9,7 @@ flowchart TB
     Outline["backend.three/physics<br/>ColliderOutline"]
     Contract["physics<br/>PhysicsWorld, PhysicsBody, shapes"]
     Rapier["physics.rapier"]
+    Box3D["physics.box3d"]
     Voxel["voxel.renderer<br/>PhysicsVoxelCollider"]
 
     Game --> Glue
@@ -16,11 +17,18 @@ flowchart TB
     Outline --> Glue
     Glue --> Contract
     Rapier -->|"implements"| Contract
+    Box3D -->|"implements"| Contract
     Voxel -.->|"types only"| Contract
 ```
 
 - The contract imports nothing; a new engine is a new package beside
-  `physics-rapier`.
+  `physics-rapier` and `physics-box3d`. A feature joins the contract only
+  when both engines can provide it, and the shared cases in `src/testing/`
+  pin the behaviour they must agree on.
+- Engine differences stay in the adapters. Rapier reports contacts and sensors
+  as one event stream; Box3D splits them. Box3D queries also report sensors,
+  and its kinematic targets keep their velocity after the step, so its adapter
+  filters the former and stops the latter.
 - Engine-specific features stay reachable through each adapter's `native`
   field.
 - Code: `src/` (contract), `src/ecs/` (renderer-agnostic engine

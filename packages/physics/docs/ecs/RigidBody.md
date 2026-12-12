@@ -40,6 +40,7 @@ interface ColliderSettings {
   restitution: number; // default 0
   density: number; // default 1
   sensor: boolean; // default false
+  groups: CollisionGroups; // default every group, colliding with every group
 }
 ```
 
@@ -112,7 +113,8 @@ the body gets.
 play mode it builds a `RigidBody`. In edit mode it builds the edit view passed
 to its constructor instead, and `apply` redraws it. `apply` returns `false` for a `RigidBody`, so the
 scene rebuilds it. It saves box, sphere and capsule colliders, and does not own
-a `RigidBody` with a trimesh collider.
+a `RigidBody` with a trimesh collider. A collider's `groups` is saved with
+it; each mask keeps its lowest 16 bits.
 
 ```ts
 import { RigidBodyDefinition } from "@jolly-pixel/physics/ecs";

@@ -43,6 +43,7 @@ of `PhysicsWorld` can run them too.
 
 ## SIMULATION_CASES
 
-Gravity and resting contact, kinematic targets, impulses and forces, ray casts
-with `exclude` and `maxDistance`, contact events and sensors. They need a real
-simulation.
+Gravity and resting contact, kinematic targets, impulses and forces, trimesh
+front faces, contact events with their touch, sensors, collision groups, and
+ray casts, shape casts and overlaps with `exclude`, `filter` and
+`maxDistance`. They need a real simulation.

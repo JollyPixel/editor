@@ -7,7 +7,7 @@ import { DEFAULT_SNAPSHOT_POLICY } from "@jolly-pixel/asset-server/client";
 import { rightSchema } from "./ProjectRights.ts";
 
 // CONSTANTS
-export const PHYSICS_ENGINES = ["rapier"] as const;
+export const PHYSICS_ENGINES = ["rapier", "box3d"] as const;
 export const FRAME_RATE_MODES = ["adaptive", "display", "capped"] as const;
 export const MAX_FIXED_FPS = 240;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 280;

@@ -6,6 +6,7 @@ import type { Vector3Like } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
 import type { PhysicsBody } from "../PhysicsBody.ts";
+import type { PhysicsCollider } from "../PhysicsCollider.ts";
 import type {
   ContactEvent,
   PhysicsWorld
@@ -158,6 +159,41 @@ export const SIMULATION_CASES: readonly PhysicsConformanceCase[] = [
       assertNear(platform.position.x, 1, 1e-3);
       assertNear(platform.position.y, 2, 1e-3);
       assertNear(platform.position.z, 3, 1e-3);
+    }
+  },
+  {
+    name: "holds a kinematic body at its target when no new target is given",
+    run(world) {
+      const platform = world.createBody({ kind: "kinematic" });
+
+      platform.moveTo({ x: 1, y: 0, z: 0 });
+      runSteps(world, 3);
+
+      assertNear(platform.position.x, 1, 1e-3);
+      assertNear(platform.linearVelocity.x, 0, 1e-3);
+    }
+  },
+  {
+    name: "rests a box on the counter-clockwise front face of a fixed trimesh",
+    run(world) {
+      const ground = world.createBody({ kind: "fixed" });
+      ground.attach({
+        shape: {
+          type: "trimesh",
+          vertices: new Float32Array([
+            -5, 0, -5,
+            5, 0, -5,
+            5, 0, 5,
+            -5, 0, 5
+          ]),
+          indices: new Uint32Array([0, 2, 1, 0, 3, 2])
+        }
+      });
+      const box = addUnitBox(world, { x: 0, y: 2, z: 0 });
+
+      runSteps(world, 120);
+
+      assertNear(box.position.y, 0.5, 0.02);
     }
   },
   {
@@ -330,8 +366,229 @@ export const SIMULATION_CASES: readonly PhysicsConformanceCase[] = [
       assert.deepEqual(touched, [true, false]);
       assert.ok(box.position.y < -1, `y = ${box.position.y}`);
     }
+  },
+  {
+    name: "gives a started contact a touch with a normal from first to second, and an ended one none",
+    run(world) {
+      const ground = addGround(world);
+      const box = addUnitBox(world, { x: 0, y: 1, z: 0 });
+      const events: ContactEvent[] = [];
+
+      for (let index = 0; index < 60; index++) {
+        world.step(kStep);
+        world.drainContacts((event) => events.push(event));
+      }
+      box.teleport({ x: 0, y: 20, z: 0 });
+      world.step(kStep);
+      world.drainContacts((event) => events.push(event));
+
+      assert.equal(events.length, 2);
+      const [{ first, touch }, ended] = events;
+      assert.ok(touch !== null);
+      assertNear(touch.point.y, 0, 0.05);
+      assertNear(touch.normal.y, first.body === ground ? 1 : -1, 1e-3);
+      assert.equal(ended.touch, null);
+    }
+  },
+  {
+    name: "reports sensor contacts without a touch",
+    run(world) {
+      const trigger = world.createBody({ kind: "fixed" });
+      trigger.attach({
+        shape: {
+          type: "box",
+          halfExtents: { x: 5, y: 0.1, z: 5 }
+        },
+        sensor: true
+      });
+      addUnitBox(world, { x: 0, y: 1, z: 0 });
+      const touches: unknown[] = [];
+
+      for (let index = 0; index < 60; index++) {
+        world.step(kStep);
+        world.drainContacts(({ touch }) => touches.push(touch));
+      }
+
+      assert.deepEqual(touches, [null, null]);
+    }
+  },
+  {
+    name: "reports no contact between two sensors",
+    run(world) {
+      const trigger = world.createBody({ kind: "fixed" });
+      trigger.attach({
+        ...kSphere,
+        sensor: true
+      });
+      const probe = world.createBody({
+        kind: "dynamic",
+        position: { x: 0, y: 2, z: 0 }
+      });
+      probe.attach({
+        ...kSphere,
+        sensor: true
+      });
+      const events: ContactEvent[] = [];
+
+      for (let index = 0; index < 60; index++) {
+        world.step(kStep);
+        world.drainContacts((event) => events.push(event));
+      }
+
+      assert.ok(probe.position.y < -1, `y = ${probe.position.y}`);
+      assert.deepEqual(events, []);
+    }
+  },
+  {
+    name: "lets colliders in groups that filter each other out pass through",
+    run(world) {
+      const ground = world.createBody({ kind: "fixed" });
+      ground.attach({
+        shape: {
+          type: "box",
+          halfExtents: { x: 10, y: 0.5, z: 10 }
+        },
+        offset: { x: 0, y: -0.5, z: 0 },
+        groups: { memberships: 0b01, filter: 0b11 }
+      });
+      const ghost = world.createBody({
+        kind: "dynamic",
+        position: { x: 0, y: 1, z: 0 }
+      });
+      ghost.attach({
+        ...kSphere,
+        groups: { memberships: 0b10, filter: 0b10 }
+      });
+      const events: ContactEvent[] = [];
+
+      for (let index = 0; index < 60; index++) {
+        world.step(kStep);
+        world.drainContacts((event) => events.push(event));
+      }
+
+      assert.ok(ghost.position.y < -1, `y = ${ghost.position.y}`);
+      assert.deepEqual(events, []);
+    }
+  },
+  {
+    name: "casts a ray past sensors and colliders outside its groups",
+    run(world) {
+      const ground = addGround(world);
+      const trigger = world.createBody({
+        kind: "fixed",
+        position: { x: 0, y: 5, z: 0 }
+      });
+      trigger.attach({
+        ...kSphere,
+        sensor: true
+      });
+      const shelf = world.createBody({
+        kind: "fixed",
+        position: { x: 0, y: 3, z: 0 }
+      });
+      shelf.attach({
+        ...kSphere,
+        groups: { memberships: 0b10, filter: 0b11 }
+      });
+      world.step(kStep);
+
+      assert.equal(world.castRay(kDownFromAbove)?.collider.body, shelf);
+      assert.equal(world.castRay({
+        ...kDownFromAbove,
+        filter: 0b01
+      })?.collider.body, ground);
+    }
+  },
+  {
+    name: "casts a shape to the nearest hit with its distance, point and normal",
+    run(world) {
+      world.gravity = kZeroGravity;
+      const ground = addGround(world);
+      world.step(kStep);
+
+      const hit = world.castShape({
+        shape: kSphere.shape,
+        position: { x: 0, y: 10, z: 0 },
+        direction: { x: 0, y: -3, z: 0 },
+        maxDistance: 100
+      });
+
+      assert.ok(hit !== null);
+      assert.equal(hit.collider.body, ground);
+      assertNear(hit.distance, 9.5, 0.02);
+      assertNear(hit.point.y, 0, 0.02);
+      assertNear(hit.normal.y, 1, 1e-3);
+    }
+  },
+  {
+    name: "casts a rotated box past the excluded body and within its max distance",
+    run(world) {
+      world.gravity = kZeroGravity;
+      const ground = addGround(world);
+      const box = addUnitBox(world, { x: 0, y: 3, z: 0 });
+      world.step(kStep);
+      const cast = {
+        shape: {
+          type: "box",
+          halfExtents: { x: 2, y: 0.25, z: 0.25 }
+        },
+        position: { x: 0, y: 10, z: 0 },
+        rotation: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 },
+        direction: { x: 0, y: -1, z: 0 },
+        maxDistance: 100
+      } as const;
+
+      const hit = world.castShape({
+        ...cast,
+        exclude: box
+      });
+
+      assert.ok(hit !== null);
+      assert.equal(hit.collider.body, ground);
+      assertNear(hit.distance, 8, 0.02);
+      assert.equal(world.castShape({
+        ...cast,
+        maxDistance: 4
+      }), null);
+      assert.equal(world.castShape({
+        ...cast,
+        direction: { x: 0, y: 0, z: 0 }
+      }), null);
+    }
+  },
+  {
+    name: "lists the colliders overlapping a shape, past sensors and excluded bodies",
+    run(world) {
+      world.gravity = kZeroGravity;
+      const ground = addGround(world);
+      const box = addUnitBox(world, { x: 0, y: 0.5, z: 0 });
+      const far = addUnitBox(world, { x: 6, y: 0.5, z: 0 });
+      const trigger = world.createBody({ kind: "fixed" });
+      trigger.attach({
+        ...kSphere,
+        sensor: true
+      });
+      world.step(kStep);
+      const overlap = {
+        shape: kSphere.shape,
+        position: { x: 0, y: 0.25, z: 0 }
+      };
+
+      assert.deepEqual(colliderBodies(world.overlapShape(overlap)), new Set([ground, box]));
+      assert.deepEqual(colliderBodies(world.overlapShape({
+        ...overlap,
+        exclude: ground
+      })), new Set([box]));
+      assert.ok(!colliderBodies(world.overlapShape(overlap)).has(far));
+    }
   }
 ];
+
+function colliderBodies(
+  colliders: readonly PhysicsCollider[]
+): Set<PhysicsBody> {
+  return new Set(colliders.map((collider) => collider.body));
+}
 
 function addGround(
   world: PhysicsWorld

@@ -77,7 +77,8 @@ describe("SceneActions on a focused component", () => {
           friction: 0.5,
           restitution: 0,
           density: 1,
-          sensor: false
+          sensor: false,
+          groups: { memberships: 0xFFFF, filter: 0xFFFF }
         }
       ]
     });

@@ -3,6 +3,10 @@
 The simulation a backend package provides. Code written against this contract
 runs on any backend.
 
+Two backends exist: `@jolly-pixel/physics.rapier` and the experimental
+`@jolly-pixel/physics.box3d`. Switching keeps every description and call
+valid; bodies may still move a little differently.
+
 ```ts
 import { RapierBackend } from "@jolly-pixel/physics.rapier";
 
@@ -64,29 +68,83 @@ interface ContactEvent {
   started: boolean; // false when the two colliders stopped touching
   first: PhysicsCollider;
   second: PhysicsCollider;
+  touch: ContactTouch | null;
+}
+
+interface ContactTouch {
+  point: Vector3Like; // world space, the average of the first contact manifold's points
+  normal: Vector3Like; // unit length, from `first` towards `second`
 }
 
 type ContactListener = (event: ContactEvent) => void;
+
+function reversedTouch(touch: ContactTouch): ContactTouch;
 ```
 
-### castRay(ray: Ray): RayHit | null
+`reversedTouch()` returns a new touch seen from `second`: the same point and
+the opposite normal.
+
+`touch` is set on a started contact between two solid colliders. It is
+`null` on an ended contact, on a contact with a sensor, and when the engine
+has no contact point yet. Two sensors never report a contact.
+
+### Queries
+
+Queries skip sensors and the colliders of `exclude`. A collider is tested
+when one of its `groups.memberships` bits is in the query's `filter`, and
+its `groups.filter` is not zero. See
+[`CollisionGroups`](./ColliderShape.md#collisiongroups).
+
+```ts
+interface QueryFilter {
+  exclude?: PhysicsBody;
+  filter?: number; // default ALL_COLLISION_GROUPS
+}
+
+interface CastHit {
+  collider: PhysicsCollider;
+  distance: number; // along the direction, in world units
+  point: Vector3Like; // on the hit collider
+  normal: Vector3Like; // the hit collider's surface normal
+}
+```
+
+### castRay(ray: Ray): CastHit | null
 
 Returns the nearest collider along the ray, or `null` when nothing is within
 `maxDistance` or `direction` has zero length.
 
 ```ts
-interface Ray {
+interface Ray extends QueryFilter {
   origin: Vector3Like;
   direction: Vector3Like; // need not be normalized
   maxDistance: number;
-  exclude?: PhysicsBody; // its colliders are skipped
 }
+```
 
-interface RayHit {
-  collider: PhysicsCollider;
-  distance: number; // from origin, in world units
-  point: Vector3Like;
-  normal: Vector3Like;
+### castShape(cast: ShapeCast): CastHit | null
+
+Sweeps `shape` from `position` along `direction` and returns the first
+collider it touches, or `null` when nothing is within `maxDistance` or
+`direction` has zero length. `distance` is how far the shape travelled.
+A shape that starts inside a collider hits it at distance 0.
+
+```ts
+interface ShapeCast extends ShapeOverlap {
+  direction: Vector3Like; // need not be normalized
+  maxDistance: number;
+}
+```
+
+### overlapShape(overlap: ShapeOverlap): PhysicsCollider[]
+
+Returns every collider that `shape` overlaps, in no particular order.
+
+```ts
+interface ShapeOverlap extends QueryFilter {
+  shape: QueryShape; // box, sphere or capsule
+  position: Vector3Like;
+  rotation?: QuaternionLike; // default IDENTITY_ROTATION, { x: 0, y: 0, z: 0, w: 1 }
 }
 ```
 

@@ -10,6 +10,7 @@ import {
 // Import Internal Dependencies
 import type { RapierBody } from "./RapierBody.ts";
 import type { RapierScene } from "./RapierScene.ts";
+import { interactionGroups } from "./groups.ts";
 import { copyQuaternion } from "./vectors.ts";
 
 export class RapierCollider implements PhysicsCollider {
@@ -49,7 +50,8 @@ function createColliderDesc(
     friction = COLLIDER_DEFAULTS.friction,
     restitution = COLLIDER_DEFAULTS.restitution,
     density = COLLIDER_DEFAULTS.density,
-    sensor = COLLIDER_DEFAULTS.sensor
+    sensor = COLLIDER_DEFAULTS.sensor,
+    groups = COLLIDER_DEFAULTS.groups
   } = desc;
 
   return createShapeDesc(shape)
@@ -59,6 +61,7 @@ function createColliderDesc(
     .setRestitution(restitution)
     .setDensity(density)
     .setSensor(sensor)
+    .setCollisionGroups(interactionGroups(groups))
     .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
 }
 

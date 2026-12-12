@@ -1922,6 +1922,18 @@ importers:
         specifier: workspace:*
         version: link:../loop
 
+  packages/physics-box3d:
+    dependencies:
+      '@jolly-pixel/math':
+        specifier: workspace:*
+        version: link:../math
+      '@jolly-pixel/physics':
+        specifier: workspace:*
+        version: link:../physics
+      box3d.js:
+        specifier: 0.1.1
+        version: 0.1.1
+
   packages/physics-rapier:
     dependencies:
       '@dimforge/rapier3d-compat':
@@ -2136,6 +2148,9 @@ importers:
       '@jolly-pixel/physics':
         specifier: workspace:*
         version: link:../physics
+      '@jolly-pixel/physics.box3d':
+        specifier: workspace:*
+        version: link:../physics-box3d
       '@jolly-pixel/physics.rapier':
         specifier: workspace:*
         version: link:../physics-rapier
@@ -3782,6 +3797,9 @@ packages:
 
   bluebird@3.7.2:
     resolution: {integrity: sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg==}
+
+  box3d.js@0.1.1:
+    resolution: {integrity: sha512-N3jkFuCpj5WxW3gmJDj/ai9Ticq6bIMMRk/tIJBkeOw4VZviHv6pAQEDFQczRwQQEtIo32Iy6OyhyxPxhzdF6w==}
 
   brace-expansion@1.1.22:
     resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
@@ -6575,6 +6593,8 @@ snapshots:
   base64-js@1.5.1: {}
 
   bluebird@3.7.2: {}
+
+  box3d.js@0.1.1: {}
 
   brace-expansion@1.1.22:
     dependencies:

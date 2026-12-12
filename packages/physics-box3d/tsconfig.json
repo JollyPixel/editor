@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig/lib.json",
+  "references": [
+    {
+      "path": "../math"
+    },
+    {
+      "path": "../physics"
+    }
+  ]
+}

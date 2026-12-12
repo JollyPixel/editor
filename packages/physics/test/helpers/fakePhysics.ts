@@ -2,6 +2,7 @@
 import type {
   BodyDesc,
   BodyKind,
+  CastHit,
   ColliderDesc,
   ContactEvent,
   ContactListener,
@@ -12,7 +13,8 @@ import type {
   PhysicsWorldOptions,
   QuaternionLike,
   Ray,
-  RayHit,
+  ShapeCast,
+  ShapeOverlap,
   Vector3Like
 } from "#src/index.ts";
 
@@ -163,7 +165,9 @@ export class FakePhysicsWorld implements PhysicsWorld {
   readonly bodies: FakeBody[] = [];
   readonly calls: PhysicsCall[] = [];
   pendingContacts: ContactEvent[] = [];
-  nextHit: RayHit | null = null;
+  nextHit: CastHit | null = null;
+  nextCastHit: CastHit | null = null;
+  nextOverlaps: PhysicsCollider[] = [];
   onStep: () => void = () => undefined;
   disposed = false;
 
@@ -199,8 +203,20 @@ export class FakePhysicsWorld implements PhysicsWorld {
 
   castRay(
     _ray: Ray
-  ): RayHit | null {
+  ): CastHit | null {
     return this.nextHit;
+  }
+
+  castShape(
+    _cast: ShapeCast
+  ): CastHit | null {
+    return this.nextCastHit;
+  }
+
+  overlapShape(
+    _overlap: ShapeOverlap
+  ): PhysicsCollider[] {
+    return [...this.nextOverlaps];
   }
 
   dispose(): void {

@@ -49,7 +49,7 @@ export class GameExport {
       start: this.#project.game.start,
       settings: this.#project
     });
-    const player = await this.#player.bundle();
+    const player = await this.#player.bundle([this.#project.physics.engine]);
 
     return Readable.from(archive.zip(player, assets), { objectMode: false });
   }

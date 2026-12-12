@@ -2,6 +2,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import {
   BODY_DEFAULTS,
+  IDENTITY_ROTATION,
   type BodyDesc,
   type BodyKind,
   type ColliderDesc,
@@ -162,7 +163,7 @@ function createBodyDesc(
   const {
     kind,
     position = { x: 0, y: 0, z: 0 },
-    rotation = { x: 0, y: 0, z: 0, w: 1 },
+    rotation = IDENTITY_ROTATION,
     linearDamping = BODY_DEFAULTS.linearDamping,
     angularDamping = BODY_DEFAULTS.angularDamping,
     gravityScale = BODY_DEFAULTS.gravityScale,

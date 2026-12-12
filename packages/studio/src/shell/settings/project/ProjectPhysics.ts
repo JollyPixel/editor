@@ -26,9 +26,11 @@ import { SettingsEditEvent } from "../SettingsEditEvent.ts";
 
 // CONSTANTS
 const kEngineDescription = "Simulates rigid bodies and voxel map collisions. " +
-  "A game loads it only when a scene uses one.";
+  "A game loads it only when a scene uses one. Scenes keep working after a " +
+  "switch, but bodies may move differently.";
 const kEngineLabels: Readonly<Record<PhysicsEngine, string>> = {
-  rapier: "Rapier"
+  rapier: "Rapier",
+  box3d: "Box3D (experimental)"
 };
 
 type Gravity = PhysicsSection["gravity"];
