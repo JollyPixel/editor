@@ -1,3 +1,6 @@
+// Import Internal Dependencies
+import type { PhysicsEngine } from "../project/ProjectSections.ts";
+
 export interface PlayerPageSource {
   html(): Promise<string>;
 }
@@ -14,5 +17,7 @@ export interface PlayerBundle {
 }
 
 export interface GamePlayer {
-  bundle(): Promise<PlayerBundle>;
+  bundle(
+    engines: Iterable<PhysicsEngine>
+  ): Promise<PlayerBundle>;
 }

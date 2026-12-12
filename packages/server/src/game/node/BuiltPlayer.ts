@@ -17,6 +17,11 @@ import {
   PLAY_PAGE_PATH
 } from "../../editors/EditorDescriptor.ts";
 import { PlayerPage } from "../PlayerPage.ts";
+import { playerPhysicsSource } from "../PlayerPhysics.ts";
+import {
+  PHYSICS_ENGINES,
+  type PhysicsEngine
+} from "../../project/ProjectSections.ts";
 
 // CONSTANTS
 const kBuildManifest = path.join(".vite", "manifest.json");
@@ -43,12 +48,14 @@ export class BuiltPlayer implements GamePlayer, PlayerPageSource {
     return fs.readFile(path.join(this.#directory, PLAY_PAGE_PATH), "utf8");
   }
 
-  async bundle(): Promise<PlayerBundle> {
+  async bundle(
+    engines: Iterable<PhysicsEngine>
+  ): Promise<PlayerBundle> {
     const manifest = await this.#manifest();
     const page = await this.html();
     const files = new Map<string, Uint8Array>();
     const entries = [PLAY_PAGE_PATH, ...importedEntries(manifest, page)];
-    for (const file of loadedFiles(manifest, entries)) {
+    for (const file of loadedFiles(manifest, entries, unusedPhysics(engines))) {
       files.set(file, await fs.readFile(path.join(this.#directory, file)));
     }
 
@@ -90,16 +97,29 @@ function importedEntries(
   );
 }
 
+function unusedPhysics(
+  engines: Iterable<PhysicsEngine>
+): Set<string> {
+  const used = new Set(engines);
+
+  return new Set(
+    PHYSICS_ENGINES
+      .filter((engine) => !used.has(engine))
+      .map(playerPhysicsSource)
+  );
+}
+
 function loadedFiles(
   manifest: BuildManifest,
-  entries: Iterable<string>
+  entries: Iterable<string>,
+  excluded: ReadonlySet<string>
 ): Set<string> {
   const files = new Set<string>();
   const visited = new Set<string>();
   const pending = Array.from(entries);
   for (const key of pending) {
     const chunk = manifest[key];
-    if (visited.has(key) || chunk === undefined) {
+    if (visited.has(key) || excluded.has(key) || chunk === undefined) {
       continue;
     }
 

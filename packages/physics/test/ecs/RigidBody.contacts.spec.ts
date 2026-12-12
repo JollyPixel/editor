@@ -22,7 +22,11 @@ describe("RigidBody contacts", () => {
     physics.pendingContacts.push({
       started: true,
       first: player.colliders[0],
-      second: coin.colliders[0]
+      second: coin.colliders[0],
+      touch: {
+        point: { x: 0, y: 1, z: 0 },
+        normal: { x: 0, y: 1, z: 0 }
+      }
     });
     tick();
 
@@ -33,7 +37,11 @@ describe("RigidBody contacts", () => {
           started: true,
           collider: player.colliders[0],
           other: coin.colliders[0],
-          actor: coin.actor
+          actor: coin.actor,
+          touch: {
+            point: { x: 0, y: 1, z: 0 },
+            normal: { x: 0, y: 1, z: 0 }
+          }
         }
       ],
       [
@@ -42,7 +50,11 @@ describe("RigidBody contacts", () => {
           started: true,
           collider: coin.colliders[0],
           other: player.colliders[0],
-          actor: player.actor
+          actor: player.actor,
+          touch: {
+            point: { x: 0, y: 1, z: 0 },
+            normal: { x: 0, y: -1, z: 0 }
+          }
         }
       ]
     ]);
@@ -63,7 +75,8 @@ describe("RigidBody contacts", () => {
     physics.pendingContacts.push({
       started: false,
       first: player.colliders[0],
-      second: coin.colliders[0]
+      second: coin.colliders[0],
+      touch: null
     });
     tick();
 

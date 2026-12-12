@@ -32,6 +32,24 @@ export type ColliderShape =
   | CapsuleShape
   | TrimeshShape;
 
+export type QueryShape =
+  | BoxShape
+  | SphereShape
+  | CapsuleShape;
+
+export interface CollisionGroups {
+  memberships: number;
+  filter: number;
+}
+
+export const ALL_COLLISION_GROUPS = 0xFFFF;
+
+export function collisionMask(
+  mask: number
+): number {
+  return mask & ALL_COLLISION_GROUPS;
+}
+
 export interface ColliderDesc {
   shape: ColliderShape;
   /**
@@ -61,11 +79,19 @@ export interface ColliderDesc {
    * @default false
    */
   sensor?: boolean;
+  /**
+   * @default { memberships: ALL_COLLISION_GROUPS, filter: ALL_COLLISION_GROUPS }
+   */
+  groups?: CollisionGroups;
 }
 
 export const COLLIDER_DEFAULTS = {
   friction: 0.5,
   restitution: 0,
   density: 1,
-  sensor: false
+  sensor: false,
+  groups: Object.freeze({
+    memberships: ALL_COLLISION_GROUPS,
+    filter: ALL_COLLISION_GROUPS
+  })
 } as const;

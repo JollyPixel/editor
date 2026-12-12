@@ -20,6 +20,7 @@ import { GameExport } from "#src/game/node/GameExport.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
 import { ProjectRightRefusedError } from "#src/project/errors/ProjectRightRefusedError.ts";
+import type { PhysicsEngine } from "#src/project/ProjectSections.ts";
 import {
   GAME_ACCESS,
   MOON_SETTINGS,
@@ -41,7 +42,8 @@ const kBuiltPage = [
 function gameExport(
   project: GameProject,
   start: string | null,
-  page = kBuiltPage
+  page = kBuiltPage,
+  engines: PhysicsEngine[] = []
 ): GameExport {
   return new GameExport({
     project: {
@@ -52,12 +54,16 @@ function gameExport(
     },
     backend: project.backend,
     player: {
-      bundle: () => Promise.resolve({
-        page,
-        files: new Map([
-          ["assets/play.js", new TextEncoder().encode("play()")]
-        ])
-      })
+      bundle: (kept) => {
+        engines.push(...kept);
+
+        return Promise.resolve({
+          page,
+          files: new Map([
+            ["assets/play.js", new TextEncoder().encode("play()")]
+          ])
+        });
+      }
     }
   });
 }
@@ -85,7 +91,7 @@ function exportedPaths(
 }
 
 describe("GameExport", () => {
-  test("zips the player, game.json from the default scene and each build at its Play URL", async() => {
+  test("zips the player for its physics engine, game.json and each build at its Play URL", async() => {
     await using project = await gameProject();
     const texture = await project.create("textures/my grass.png", "png");
     const map = await project.create("maps/overworld.voxelmap.json", "{}");
@@ -93,7 +99,8 @@ describe("GameExport", () => {
       "levels/arena.scene.json",
       uses({ id: texture, kind: "texture" }, { id: map, kind: "voxelmap" })
     );
-    const exporter = gameExport(project, scene);
+    const engines: PhysicsEngine[] = [];
+    const exporter = gameExport(project, scene, kBuiltPage, engines);
     const played = new ProjectGame({
       project: {
         access: GAME_ACCESS,
@@ -116,6 +123,7 @@ describe("GameExport", () => {
     ]);
     assert.equal(grass, played.artifacts[texture]);
     assert.deepEqual(manifest.physics, MOON_SETTINGS.physics);
+    assert.deepEqual(engines, [MOON_SETTINGS.physics.engine]);
     assert.deepEqual(manifest.loop, MOON_SETTINGS.loop);
     assert.deepEqual(played.physics, MOON_SETTINGS.physics);
     assert.deepEqual(played.loop, MOON_SETTINGS.loop);

@@ -24,3 +24,18 @@ export function copyQuaternion(
     w: quaternion.w
   };
 }
+
+export function unitVector(
+  vector: Vector3Like
+): Vector3Like | null {
+  const length = Math.hypot(vector.x, vector.y, vector.z);
+  if (length === 0) {
+    return null;
+  }
+
+  return {
+    x: vector.x / length,
+    y: vector.y / length,
+    z: vector.z / length
+  };
+}

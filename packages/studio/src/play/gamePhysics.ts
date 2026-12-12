@@ -9,22 +9,23 @@ import type {
   PhysicsSection
 } from "@jolly-pixel/server";
 
-// CONSTANTS
-const kBackends: Record<PhysicsEngine, () => Promise<PhysicsBackend>> = {
-  rapier: async() => {
-    const { RapierBackend } = await import("@jolly-pixel/physics.rapier");
+interface BackendModule {
+  loadBackend(): Promise<PhysicsBackend>;
+}
 
-    return RapierBackend.load();
-  }
+// CONSTANTS
+const kBackends: Record<PhysicsEngine, () => Promise<BackendModule>> = {
+  rapier: () => import("./physics/rapier.ts"),
+  box3d: () => import("./physics/box3d.ts")
 };
 
 export async function attachPhysics(
   world: EngineWorld,
   physics: PhysicsSection
 ): Promise<void> {
-  const backend = await kBackends[physics.engine]();
+  const { loadBackend } = await kBackends[physics.engine]();
 
-  PhysicsSystem.attach(world, backend, {
+  PhysicsSystem.attach(world, await loadBackend(), {
     gravity: physics.gravity
   });
 }

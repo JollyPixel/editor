@@ -7,13 +7,17 @@ import type {
 // Import Internal Dependencies
 import type { PhysicsBody } from "../PhysicsBody.ts";
 import type { PhysicsCollider } from "../PhysicsCollider.ts";
-import type {
-  ContactEvent,
-  PhysicsBackend,
-  PhysicsWorld,
-  PhysicsWorldOptions,
-  Ray,
-  RayHit
+import {
+  reversedTouch,
+  type CastHit,
+  type ContactEvent,
+  type ContactTouch,
+  type PhysicsBackend,
+  type PhysicsWorld,
+  type PhysicsWorldOptions,
+  type Ray,
+  type ShapeCast,
+  type ShapeOverlap
 } from "../PhysicsWorld.ts";
 
 // CONSTANTS
@@ -26,7 +30,12 @@ export interface PhysicsStepObserver {
   afterStep?(): void;
 }
 
-export interface ActorRayHit extends RayHit {
+export interface ActorCastHit extends CastHit {
+  actor: Actor<any> | null;
+}
+
+export interface ActorCollider {
+  collider: PhysicsCollider;
   actor: Actor<any> | null;
 }
 
@@ -35,6 +44,7 @@ export interface ActorContact {
   collider: PhysicsCollider;
   other: PhysicsCollider;
   actor: Actor<any> | null;
+  touch: ContactTouch | null;
 }
 
 export type ActorContactListener = (contact: ActorContact) => void;
@@ -116,16 +126,25 @@ export class PhysicsSystem {
 
   castRay(
     ray: Ray
-  ): ActorRayHit | null {
-    const hit = this.physics.castRay(ray);
-    if (hit === null) {
-      return null;
-    }
+  ): ActorCastHit | null {
+    return this.#withActor(this.physics.castRay(ray));
+  }
 
-    return {
-      ...hit,
-      actor: this.#owners.get(hit.collider.body)?.actor ?? null
-    };
+  castShape(
+    cast: ShapeCast
+  ): ActorCastHit | null {
+    return this.#withActor(this.physics.castShape(cast));
+  }
+
+  overlapShape(
+    overlap: ShapeOverlap
+  ): ActorCollider[] {
+    return this.physics.overlapShape(overlap).map((collider) => {
+      return {
+        collider,
+        actor: this.#actor(collider)
+      };
+    });
   }
 
   dispose(): void {
@@ -133,6 +152,21 @@ export class PhysicsSystem {
     kSystems.delete(this.#world);
     this.#observers.clear();
     this.physics.dispose();
+  }
+
+  #withActor(
+    hit: CastHit | null
+  ): ActorCastHit | null {
+    return hit === null ? null : {
+      ...hit,
+      actor: this.#actor(hit.collider)
+    };
+  }
+
+  #actor(
+    collider: PhysicsCollider
+  ): Actor<any> | null {
+    return this.#owners.get(collider.body)?.actor ?? null;
   }
 
   #step = (
@@ -154,17 +188,21 @@ export class PhysicsSystem {
     const first = this.#owners.get(event.first.body);
     const second = this.#owners.get(event.second.body);
 
+    const { started, touch } = event;
+
     first?.onContact?.({
-      started: event.started,
+      started,
       collider: event.first,
       other: event.second,
-      actor: second?.actor ?? null
+      actor: second?.actor ?? null,
+      touch
     });
     second?.onContact?.({
-      started: event.started,
+      started,
       collider: event.second,
       other: event.first,
-      actor: first?.actor ?? null
+      actor: first?.actor ?? null,
+      touch: touch === null ? null : reversedTouch(touch)
     });
   };
 }

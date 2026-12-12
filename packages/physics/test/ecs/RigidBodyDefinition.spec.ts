@@ -33,7 +33,8 @@ const kUnitBox = {
   friction: 0.5,
   restitution: 0,
   density: 1,
-  sensor: false
+  sensor: false,
+  groups: { memberships: 0xFFFF, filter: 0xFFFF }
 };
 
 function context(
@@ -135,7 +136,8 @@ describe("RigidBodyDefinition", () => {
       restitution: 0.4,
       density: 1,
       sensor: false,
-      offset: { x: 1, y: 0, z: 0 }
+      offset: { x: 1, y: 0, z: 0 },
+      groups: { memberships: 0xFFFF, filter: 0xFFFF }
     };
     const colliders: Systems.JSONObject[] = [
       {
@@ -179,6 +181,32 @@ describe("RigidBodyDefinition", () => {
       lockRotations: false,
       colliders
     });
+  });
+
+  it("round-trips collision groups, keeping 16 bits", () => {
+    const { world } = createPhysicsHarness();
+    const data = definition.parse({
+      colliders: [
+        { groups: { memberships: 0b10, filter: 0x1_0005 } },
+        { groups: { memberships: "all" } }
+      ]
+    });
+
+    const component = definition.create(world.createActor("thing"), data, context("play"));
+
+    assert.deepEqual(data.colliders.map(({ groups }) => groups), [
+      { memberships: 0b10, filter: 0b101 },
+      { memberships: 0xFFFF, filter: 0xFFFF }
+    ]);
+    assert.deepEqual(
+      (definition.capture(component).colliders as Systems.JSONObject[]).map(
+        ({ groups }) => groups
+      ),
+      [
+        { memberships: 0b10, filter: 0b101 },
+        { memberships: 0xFFFF, filter: 0xFFFF }
+      ]
+    );
   });
 
   it("does not own a RigidBody with a trimesh collider made in code", () => {

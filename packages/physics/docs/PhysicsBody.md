@@ -57,8 +57,8 @@ Sets the pose at once, without sweeping through what lies between.
 
 ### moveTo(position: Vector3Like, rotation?: QuaternionLike): void
 
-Sets the pose a kinematic body reaches at the end of the next `step()`. It has
-no effect on other kinds.
+Sets the pose a kinematic body reaches at the end of the next `step()`, where
+it then stays until the next call. It has no effect on other kinds.
 
 ### applyImpulse(impulse: Vector3Like): void
 

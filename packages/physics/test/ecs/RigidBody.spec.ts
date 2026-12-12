@@ -83,17 +83,34 @@ describe("PhysicsSystem", () => {
     physics.pendingContacts.push({
       started: true,
       first: loose,
-      second: ground
+      second: ground,
+      touch: null
     });
     tick();
 
     assert.equal(system.castRay(kDown)?.actor, terrain);
+    physics.nextCastHit = physics.nextHit;
+    physics.nextOverlaps = [ground, loose];
+    assert.equal(system.castShape({
+      shape: { type: "sphere", radius: 1 },
+      position: { x: 0, y: 5, z: 0 },
+      direction: { x: 0, y: -1, z: 0 },
+      maxDistance: 10
+    })?.actor, terrain);
+    assert.deepEqual(system.overlapShape({
+      shape: { type: "sphere", radius: 1 },
+      position: { x: 0, y: 0, z: 0 }
+    }), [
+      { collider: ground, actor: terrain },
+      { collider: loose, actor: null }
+    ]);
     assert.deepEqual(contacts, [
       {
         started: true,
         collider: ground,
         other: loose,
-        actor: null
+        actor: null,
+        touch: null
       }
     ]);
   });
@@ -188,7 +205,8 @@ describe("RigidBody", () => {
           friction: 0.5,
           restitution: 0,
           density: 1,
-          sensor: false
+          sensor: false,
+          groups: { memberships: 0xFFFF, filter: 0xFFFF }
         }
       ]
     );

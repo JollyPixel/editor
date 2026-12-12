@@ -27,9 +27,9 @@ an unregistered shape is not drawn.
 cell, which hides the neighbour's face against it. Return `false` for partial
 coverage: a wrong `true` removes visible geometry from the neighbour.
 
-`collisionHint` picks the collider a
-[`VoxelCollider`](../collision/VoxelCollider.md) builds: a box, a triangle mesh
-of the faces, or nothing.
+`collisionHint` picks what a
+[`VoxelCollider`](../collision/VoxelCollider.md) collides with: the shape's
+bounding box, its own faces, or nothing.
 
 ## Built-in shapes
 
@@ -165,7 +165,7 @@ abstract class BlockShapeBase implements BlockShape {
   occludes(face: Face): boolean;
 }
 
-function computeOcclusionMask(faces: readonly FaceDefinition[]): number;
+function computeOcclusionMask(faces: Iterable<FacePlacement>): number;
 function computeSideCoverage(faces: Iterable<FacePlacement>): Float64Array;
 ```
 

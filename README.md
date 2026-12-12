@@ -97,6 +97,7 @@ Planned. It will turn a project's assets into the catalog manifest the runtime l
 
 - [physics](./packages/physics) - Engine-neutral physics contract and ECS components
 - [physics.rapier](./packages/physics-rapier) - Rapier backend for physics
+- [physics.box3d](./packages/physics-box3d) - Box3D backend for physics
 
 #### Renderers
 

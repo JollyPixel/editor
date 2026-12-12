@@ -35,7 +35,7 @@ interface PhysicsVoxelColliderOptions {
 ```
 
 The collider only calls `createBody()` on the world, so a test double needs
-nothing else. It attaches `box` and `trimesh` shapes only.
+nothing else. It attaches one `trimesh` per body.
 
 `placement` is the world matrix of the object the chunk meshes hang from, read
 once at construction. Without it the bodies stay at the origin while the
@@ -44,14 +44,21 @@ meshes move. It defaults to the identity matrix.
 ## Behaviour
 
 - One fixed body per chunk cell, placed at the cell's `origin` transformed by
-  `placement` and turned by its rotation. Collider offsets and trimesh vertices
-  are relative to it and scaled by its scale, box sizes by its absolute scale.
+  `placement` and turned by its rotation. Its trimesh vertices are relative to
+  it and scaled by its scale; a mirroring scale keeps the faces outward.
+- The trimesh is the outer surface of the cell's collidable blocks, with
+  shared vertices, so a body rolls across neighbouring blocks without catching
+  on their edges. Faces pressed against a collidable block that covers them,
+  in this cell or a neighbouring one, are left out.
+- The surface is hollow and collides on its outer side only: a body that
+  starts inside a block falls through it.
 - Blocks with `collidable: false`, or whose shape's `collisionHint` is
-  `"none"`, get no collider.
-- Full cubes are merged into as few boxes as possible; a cell filled in
-  several layers counts once.
-- Other `"box"` shapes, such as slabs, get a box of their own bounds.
-- `"trimesh"` shapes share one triangle mesh per cell.
+  `"none"`, add nothing. `"box"` shapes, such as cubes and slabs, add their
+  bounding box; `"trimesh"` shapes add their own faces.
+- A cell filled in several layers counts once, with its highest collidable
+  block.
+- Where two chunk cells meet, the bodies are separate trimeshes: Rapier
+  smooths that edge, Box3D may not.
 - `rebuildChunk()` removes the previous body of the key before adding the new
   one; a cell with no collidable block gets no body.
 - `removeChunk()` and `dispose()` call `remove()` on the bodies.

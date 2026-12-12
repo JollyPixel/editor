@@ -11,7 +11,7 @@ import type {
   VoxelCollider,
   VoxelColliderContext
 } from "./VoxelCollider.ts";
-import { VoxelCollisionShapes } from "./VoxelCollisionShapes.ts";
+import { VoxelCollisionSurface } from "./VoxelCollisionSurface.ts";
 
 // CONSTANTS
 const kBodyPosition = new THREE.Vector3();
@@ -23,7 +23,7 @@ export interface PhysicsVoxelColliderOptions extends VoxelColliderContext {
 
 export class PhysicsVoxelCollider implements VoxelCollider {
   #world: Pick<PhysicsWorld, "createBody">;
-  #shapes: VoxelCollisionShapes;
+  #surface: VoxelCollisionSurface;
   #placement = new THREE.Matrix4();
   #rotation = new THREE.Quaternion();
   #bodies = new Map<string, PhysicsBody>();
@@ -38,7 +38,7 @@ export class PhysicsVoxelCollider implements VoxelCollider {
     this.#placement.decompose(kBodyPosition, this.#rotation, scale);
 
     this.#world = options.world;
-    this.#shapes = new VoxelCollisionShapes({
+    this.#surface = new VoxelCollisionSurface({
       ...options,
       scale
     });
@@ -50,8 +50,8 @@ export class PhysicsVoxelCollider implements VoxelCollider {
   ): void {
     this.removeChunk(key);
 
-    const colliders = this.#shapes.extract(collision);
-    if (colliders.length === 0) {
+    const surface = this.#surface.extract(collision);
+    if (surface === null) {
       return;
     }
 
@@ -74,9 +74,7 @@ export class PhysicsVoxelCollider implements VoxelCollider {
       }
     });
     this.#bodies.set(key, body);
-    for (const collider of colliders) {
-      body.attach(collider);
-    }
+    body.attach(surface);
   }
 
   removeChunk(
@@ -96,6 +94,6 @@ export class PhysicsVoxelCollider implements VoxelCollider {
       body.remove();
     }
     this.#bodies.clear();
-    this.#shapes.clear();
+    this.#surface.clear();
   }
 }

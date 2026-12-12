@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { VoxelView } from "../../src/view/VoxelView.ts";
 import type { VoxelColliderContext } from "../../src/view/collision/index.ts";
 import { PulledChunkGeometry } from "../../src/view/meshing/index.ts";
+import { FACE } from "../../src/document/geometry/faceDirection.ts";
 import {
   makeFakeCollider,
   type FakeCollider
@@ -74,6 +75,35 @@ describe("VoxelView - collider wiring", () => {
       view.document.world.findLayer("Top")!.chunkAt(0, 0, 0),
       view.document.world.findLayer("Ground")!.chunkAt(0, 0, 0)
     ]);
+  });
+
+  it("hands the chunks of the six neighbouring cells, by face", () => {
+    const { view, fake } = makeCollidingView();
+    placeCube(view, "Ground", { x: 0, y: 0, z: 0 });
+    placeCube(view, "Ground", { x: 4, y: 0, z: 0 });
+
+    view.flush();
+
+    const origin = fake.rebuilt.find(([key]) => key === "cell:0,0,0");
+    assert.ok(origin);
+    const { neighbours } = origin[1];
+    assert.deepEqual(neighbours[FACE.PosX], [
+      view.document.world.findLayer("Ground")!.chunkAt(1, 0, 0)
+    ]);
+    assert.equal(neighbours.flat().length, 1);
+  });
+
+  it("rebuilds the neighbouring collision after an edit on a chunk border", () => {
+    const { view, fake } = makeCollidingView();
+    placeCube(view, "Ground", { x: 3, y: 0, z: 0 });
+    placeCube(view, "Ground", { x: 4, y: 0, z: 0 });
+    view.flush();
+    fake.rebuilt.length = 0;
+
+    view.document.world.removeVoxel("Ground", { position: { x: 4, y: 0, z: 0 } });
+    view.flush();
+
+    assert.ok(fake.rebuilt.some(([key]) => key === "cell:0,0,0"));
   });
 
   it("rebuilds collision for a chunk that draws no face", () => {

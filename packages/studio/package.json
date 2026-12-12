@@ -63,6 +63,7 @@
     "@jolly-pixel/editor.script": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/physics": "workspace:*",
+    "@jolly-pixel/physics.box3d": "workspace:*",
     "@jolly-pixel/physics.rapier": "workspace:*",
     "@jolly-pixel/pixel-draw.renderer": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",

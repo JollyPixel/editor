@@ -9,6 +9,7 @@ export * from "./game/GameRequest.ts";
 export * from "./game/PlayableGame.ts";
 export * from "./game/PlayerArchive.ts";
 export * from "./game/PlayerPage.ts";
+export * from "./game/PlayerPhysics.ts";
 export * from "./game/api.ts";
 export * from "./game/errors/GameBuildError.ts";
 export * from "./game/errors/GameExportError.ts";

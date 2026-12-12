@@ -8,7 +8,11 @@ import type { Vector3Like } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
 import type { BodyKind } from "../PhysicsBody.ts";
-import type { ColliderShape } from "../ColliderShape.ts";
+import {
+  collisionMask,
+  type ColliderShape,
+  type CollisionGroups
+} from "../ColliderShape.ts";
 import {
   COLLIDER_SETTINGS_DEFAULTS,
   RigidBody,
@@ -154,14 +158,17 @@ function parseCollider(
     friction: fields.number("friction", defaults.friction),
     restitution: fields.number("restitution", defaults.restitution),
     density: fields.number("density", defaults.density),
-    sensor: fields.boolean("sensor", defaults.sensor)
+    sensor: fields.boolean("sensor", defaults.sensor),
+    groups: parseGroups(fields.object("groups"), defaults.groups)
   };
 }
 
 function captureCollider(
   collider: Readonly<ColliderSettings>
 ): Systems.JSONObject {
-  const { shape, offset, ...material } = collider;
+  const {
+    shape, offset, groups, ...material
+  } = collider;
   if (shape.type === "trimesh") {
     throw new TypeError("A trimesh collider cannot be saved in a scene.");
   }
@@ -169,7 +176,22 @@ function captureCollider(
   return {
     ...material,
     shape: captureShape(shape),
-    offset: { ...offset }
+    offset: { ...offset },
+    groups: { ...groups }
+  };
+}
+
+function parseGroups(
+  fields: Systems.ComponentData | null,
+  fallback: Readonly<CollisionGroups>
+): CollisionGroups {
+  if (fields === null) {
+    return { ...fallback };
+  }
+
+  return {
+    memberships: collisionMask(fields.number("memberships", fallback.memberships)),
+    filter: collisionMask(fields.number("filter", fallback.filter))
   };
 }
 

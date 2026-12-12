@@ -60,6 +60,9 @@
       "path": "./packages/physics-rapier"
     },
     {
+      "path": "./packages/physics-box3d"
+    },
+    {
       "path": "./packages/runtime"
     },
     {
