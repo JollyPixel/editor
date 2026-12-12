@@ -158,12 +158,8 @@ export class ShaderPreviewScene extends Systems.Scene {
       return;
     }
 
-    const { size } = this.#setup;
-    camera.worldScale = size;
-    camera.teleport({
-      position: camera.camera.getWorldPosition(new THREE.Vector3()).multiplyScalar(size / from),
-      quaternion: camera.camera.getWorldQuaternion(new THREE.Quaternion())
-    });
+    camera.worldScale = this.#setup.size;
+    camera.teleport(this.#setup.cameraPose(camera.actor.transform, from));
   }
 
   #present(): void {

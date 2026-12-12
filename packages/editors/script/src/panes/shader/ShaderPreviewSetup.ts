@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
-import type { MeshGeometryKind } from "@jolly-pixel/backend.three";
+import type { CameraPose, MeshGeometryKind } from "@jolly-pixel/backend.three";
+import type { Transform } from "@jolly-pixel/ecs";
 import { parseJsonObject } from "@jolly-pixel/utils";
 import { z } from "zod";
 
@@ -70,6 +71,23 @@ export class ShaderPreviewSetup {
       geometry: this.geometry,
       size
     });
+  }
+
+  cameraPose(
+    transform: Transform,
+    previousSize: number
+  ): CameraPose {
+    const { position, orientation } = transform.local;
+    const ratio = this.size / previousSize;
+
+    return {
+      position: {
+        x: position.x * ratio,
+        y: position.y * ratio,
+        z: position.z * ratio
+      },
+      quaternion: { ...orientation }
+    };
   }
 
   equals(

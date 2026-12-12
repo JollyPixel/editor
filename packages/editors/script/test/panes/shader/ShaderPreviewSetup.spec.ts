@@ -2,10 +2,28 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { Transform } from "@jolly-pixel/ecs";
+
 // Import Internal Dependencies
 import { ShaderPreviewSetup } from "#src/panes/shader/ShaderPreviewSetup.ts";
 
 describe("ShaderPreviewSetup", () => {
+  test("frames the preview from the actor before the first render and after resizing", () => {
+    const transform = new Transform();
+    transform.local.position = { x: 2, y: 1, z: 3 };
+    transform.local.orientation = { x: 0, y: 1, z: 0, w: 0 };
+    const setup = ShaderPreviewSetup.default;
+    const initial = setup.rescale(4).cameraPose(transform, 1);
+
+    assert.deepEqual(initial.position, { x: 8, y: 4, z: 12 });
+    assert.deepEqual(initial.quaternion, { x: 0, y: 1, z: 0, w: 0 });
+
+    transform.local.position = { x: -8, y: 4, z: 12 };
+    const resized = setup.cameraPose(transform, 4);
+    assert.deepEqual(resized.position, { x: -2, y: 1, z: 3 });
+  });
+
   test("parses a stored setup", () => {
     const setup = ShaderPreviewSetup.parse(JSON.stringify({
       geometry: "torus",
