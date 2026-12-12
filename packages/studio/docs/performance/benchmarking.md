@@ -251,6 +251,14 @@ $ node perf/analyze/bundle.ts --editors voxel-map,voxel-model,pixel-art,scene,so
 
 Needs the source-map build. Without `--editors`, it reads voxel-map, voxel-model and pixel-art. Prints, per editor, the eager chunks (the entry plus its `modulepreload` links) raw, gzip and brotli, and their bytes by package, then the lazy chunks. Bytes the minifier emits without a mapping show as `(unmapped)`.
 
+### Chunk coverage
+
+```bash
+$ node perf/open/coverage.ts --editors voxel-map,scene,pixel-art
+```
+
+Opens each editor in a new browser, from a shell that has not loaded it, and records which functions of each chunk run during the open and `--settle`. A chunk the shell ran before the open counts only the functions the open ran, so its share is a floor. Prints the `--top` largest chunks with the share of their bytes that ran, least and most across the editors that loaded them, and whether the build gives them V8's compile hint. A hinted chunk is compiled whole, so keep the hint on chunks most of which run. `--mode`, `--settle` and `--base` work as for `perf:open`; every chunk's numbers per editor go to `--out` (default `perf-results/coverage.json`).
+
 ## Environment of the 9 December 2026 run
 
 - Windows 11 Pro 26200, Intel Core Ultra 9 285HX laptop with 32 GB, integrated Intel Graphics (Xe-LPG) only.
