@@ -29,6 +29,7 @@ export const panelStyles = css`
     --jolly-control-bg-hover: var(--color-divider);
     --jolly-control-bg-focus: var(--color-border);
     --jolly-focus-ring: var(--color-accent);
+    --jolly-field-lead: 0px;
   }
 
   :host([theme="auto"][data-ambient-theme="light"]) {
@@ -435,6 +436,10 @@ export const panelStyles = css`
   .overlay-toolbar .rail-btn {
     width: 26px;
     height: 26px;
+  }
+
+  .overlay-toolbar [part="texture-size-picker"] {
+    margin-inline: calc((26px - var(--jolly-row-height, 20px)) / 2);
   }
 
   .overlay-toolbar .icon {
