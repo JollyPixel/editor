@@ -43,6 +43,8 @@ interface RuntimeCoreOptions {
   suspendWhenHidden?: boolean;
   /** Receives the startup steps. @default a logger that records nothing */
   logger?: RuntimeLogger;
+  /** Starts `captures` counting from page load. @default false */
+  bootCapture?: boolean;
 }
 
 interface FocusHintOptions {
@@ -80,6 +82,8 @@ interface RuntimeCore<TWorld, TScene, TMetrics> {
   readonly overlay: OverlayLayer;
   /** Times every frame, with or without a HUD. */
   readonly stats: StatsRecorder;
+  /** Records captures of `stats`; span sources add to the one recording. */
+  readonly captures: CaptureRecorder;
   /** Backend metrics, corner HUD and readout panel. */
   readonly metrics: RuntimeMetrics<TMetrics>;
   /** `true` between `start()` and `stop()`. */
@@ -91,6 +95,26 @@ interface RuntimeCore<TWorld, TScene, TMetrics> {
 See [`FrameRate`](./FrameRate.md), [`OverlayLayer`](./OverlayLayer.md) and
 [`RuntimeMetrics`](./RuntimeMetrics.md).
 The corner HUD and the readout panel mount through `runtime.metrics`.
+
+## Frame breakdown
+
+The runtime adds an `Event loop` group to `stats`:
+
+- `frameGap` (`Between frames`): average time from the end of one frame to
+  the start of the next, leaving out loop pauses.
+- `inputDelay` (`Input delay`): longest wait before an input event was
+  handled, per flush, from Event Timing entries of 16 ms or more. Only where
+  the browser reports `event` entries.
+
+While `captures` records, it also adds spans:
+
+- `Long frame` spans on the `Long frames` track (`LONG_FRAME_TRACK`), from
+  `long-animation-frame` entries, with `blocking` time in their args. Each
+  script is a span within it, named after its invoker, with `invoker` type and
+  `source` URL. Chromium only; elsewhere nothing.
+- One span per User Timing measure on the `User Timing` track
+  (`USER_TIMING_TRACK`), the `logger.step()` ones included. A capture
+  started with `bootCapture` holds the steps run before the runtime existed.
 
 ## Methods
 

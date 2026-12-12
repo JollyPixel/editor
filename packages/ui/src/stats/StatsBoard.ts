@@ -19,7 +19,7 @@ import {
   resolveMetricFormat,
   resolveMetricRange,
   type MetricDefinition,
-  type StatsRecorder,
+  type StatsFeed,
   type StatsSnapshot
 } from "@jolly-pixel/profiler";
 
@@ -169,7 +169,7 @@ export class StatsBoardElement extends LitElement {
   `;
 
   @property({ attribute: false })
-  declare recorder: StatsRecorder | null;
+  declare recorder: StatsFeed | null;
 
   @property({ attribute: false })
   declare filter: ((definition: MetricDefinition) => boolean) | undefined;
@@ -234,7 +234,7 @@ export class StatsBoardElement extends LitElement {
   }
 
   #renderGroup(
-    recorder: StatsRecorder,
+    recorder: StatsFeed,
     group: BoardGroupLayout
   ): TemplateResult {
     return html`
@@ -251,7 +251,7 @@ export class StatsBoardElement extends LitElement {
   }
 
   #renderChart(
-    recorder: StatsRecorder,
+    recorder: StatsFeed,
     chart: BoardChart
   ): TemplateResult {
     const series = chart.series.map((metric) => {
@@ -310,7 +310,7 @@ export class StatsBoardElement extends LitElement {
   }
 
   #renderRows(
-    recorder: StatsRecorder,
+    recorder: StatsFeed,
     rows: readonly BoardRow[]
   ): TemplateResult {
     return html`

@@ -8,7 +8,7 @@ as `jolly-stats` shows it. Everything below is exported from
 interface MetricDefinition {
   id: string; // unique, non-empty
   label: string; // shown beside the value
-  format?: (value: number) => string; // wins over unit
+  format?: (value: number) => string; // wins over unit, local only
   unit?: MetricUnit;
   group?: string; // column in a full readout, ignored by jolly-stats
   view?: MetricView; // how a full readout shows it, default "trend"
@@ -32,8 +32,11 @@ interface MetricPalette {
   mean, or the largest.
 - Palette colours may use `var()`, `light-dark()` or `color-mix()`, resolved
   on the `jolly-stats` element. An invalid colour uses the default.
-- The recorder stores a shallow copy. Display fields never clamp or reject
-  recorded values.
+- The recorder stores a frozen copy, palette included. Display fields never
+  clamp or reject recorded values.
+- Prefer `unit` to `format`: `describeMetric` and captures drop `format`, so
+  a metric formatted by a function reads as a bare number in Play and in a
+  capture.
 
 ```ts
 recorder.addMetric({
@@ -145,7 +148,25 @@ interface MetricGroup {
 Groups keep the order of their first metric, and metrics keep their order
 within a group.
 
+## Sending a definition
+
+### `describeMetric(definition): MetricDescription`
+
+A copy of the definition without its functions, `format` and `sample`, so it
+can cross `postMessage` or JSON. A display on the other side formats the
+value from its `unit`.
+
+```ts
+type MetricDescription = Omit<MetricDefinition, "format" | "sample">;
+```
+
+`metricDescriptionSchema` is the `zod/mini` schema of a `MetricDescription`,
+to parse one received from another page. `METRIC_UNITS`, `METRIC_VIEWS`,
+`METRIC_DIRECTIONS` and `METRIC_AGGREGATIONS` list the values of `unit`,
+`view`, `better` and `aggregate`.
+
 ## Exported types
 
-`MetricDefinition`, `MetricAggregation`, `MetricDirection`, `MetricPalette`,
-`MetricGroup`, `MetricRange`, `MetricSource`, `MetricUnit`, `MetricView`.
+`MetricDefinition`, `MetricDescription`, `MetricAggregation`,
+`MetricDirection`, `MetricPalette`, `MetricGroup`, `MetricRange`,
+`MetricSource`, `MetricUnit`, `MetricView`.

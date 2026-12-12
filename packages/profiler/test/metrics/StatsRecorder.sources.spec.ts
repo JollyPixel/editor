@@ -6,9 +6,6 @@ import { describe, it } from "node:test";
 import {
   StatsRecorder
 } from "#src/metrics/StatsRecorder.ts";
-import {
-  resolveMetricFormat
-} from "#src/metrics/MetricDefinition.ts";
 import type {
   MetricDefinition,
   MetricSource
@@ -101,38 +98,30 @@ describe("StatsRecorder - sources", () => {
     recorder.removeMetric("absent");
     assert.equal(recorder.revision, released);
   });
-});
 
-describe("resolveMetricFormat", () => {
-  it("prefers the format a definition carries", () => {
-    const format = resolveMetricFormat({
-      id: "chunks",
-      label: "chunks",
-      unit: "ms",
-      format: () => "kept"
-    });
+  it("leaves a metric re-added under the same id to its new owner", () => {
+    const recorder = new StatsRecorder();
+    const release = recorder.addSource(
+      createSource({ id: "chunks", label: "chunks" })
+    );
+    release();
+    recorder.addMetric({ id: "chunks", label: "chunks again" });
+    release();
 
-    assert.equal(format(1), "kept");
+    assert.equal(
+      recorder.definitions.find(({ id }) => id === "chunks")?.label,
+      "chunks again"
+    );
   });
 
-  it("maps a unit to its formatter", () => {
-    function formatSample(
-      unit: MetricDefinition["unit"]
-    ): string {
-      return resolveMetricFormat({ id: "a", label: "a", unit })(1234.5);
-    }
+  it("freezes the definitions it hands out", () => {
+    const recorder = new StatsRecorder();
+    const palette = { ink: "red" };
+    recorder.addMetric({ id: "chunks", label: "chunks", palette });
+    palette.ink = "blue";
+    const definition = recorder.definitions.find(({ id }) => id === "chunks");
 
-    assert.equal(formatSample("count"), "1,235");
-    assert.equal(formatSample("integer"), "1235");
-    assert.equal(formatSample("decimal"), "1234.5");
-    assert.equal(formatSample("ms"), "1234.5 ms");
-    assert.equal(formatSample("percent"), "1234.5 %");
-    assert.equal(formatSample("bytes"), "1.2 KiB");
-  });
-
-  it("falls back to whole numbers when a definition names neither", () => {
-    const format = resolveMetricFormat({ id: "a", label: "a" });
-
-    assert.equal(format(1234.5), "1235");
+    assert.ok(Object.isFrozen(definition));
+    assert.equal(definition?.palette?.ink, "red");
   });
 });

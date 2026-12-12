@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import {
+  CaptureRecorder,
   StatsRecorder,
   type MetricSource
 } from "@jolly-pixel/profiler";
@@ -26,6 +27,8 @@ import {
 } from "./contract/RuntimeLogger.ts";
 import { FrameRate } from "./loop/FrameRate.ts";
 import { RuntimeMetrics } from "./metrics/RuntimeMetrics.ts";
+import { EventLoopMetrics } from "./metrics/breakdown/EventLoopMetrics.ts";
+import { recordTimingSpans } from "./metrics/breakdown/recordTimingSpans.ts";
 import { attachRuntimeSession } from "./session/attachRuntimeSession.ts";
 import {
   RuntimeSessionSettings,
@@ -53,6 +56,11 @@ export interface RuntimeCoreOptions extends RuntimeSessionOptions {
    * @default a logger that records nothing
    */
   logger?: RuntimeLogger;
+  /**
+   * Starts `runtime.captures` counting from page load.
+   * @default false
+   */
+  bootCapture?: boolean;
 }
 
 export class RuntimeCore<
@@ -68,9 +76,12 @@ export class RuntimeCore<
   readonly canvas: HTMLCanvasElement;
   readonly overlay: OverlayLayer;
   readonly stats = new StatsRecorder();
+  readonly captures = new CaptureRecorder(this.stats);
   readonly metrics: RuntimeMetrics<TMetrics>;
 
   #backend: RuntimeBackend<TWorld, TScene, TMetrics>;
+  #eventLoop: EventLoopMetrics;
+  #releaseTimingSpans: () => void;
   #sessionSettings: RuntimeSessionSettings;
   #logger: RuntimeLogger;
   #session: AbortController | null = null;
@@ -109,11 +120,17 @@ export class RuntimeCore<
 
     this.metrics = new RuntimeMetrics(backend.metrics, {
       recorder: this.stats,
+      captures: this.captures,
       overlay: this.overlay,
       loop: this.loop,
       cadence: this.cadence,
       keyboard: this.world.input.keyboard
     });
+    this.#eventLoop = new EventLoopMetrics(this);
+    this.#releaseTimingSpans = recordTimingSpans(this.captures);
+    if (options.bootCapture) {
+      this.captures.start({ origin: 0 });
+    }
   }
 
   get running() {
@@ -211,6 +228,9 @@ export class RuntimeCore<
   dispose() {
     this.stop();
     this.metrics.dispose();
+    this.#eventLoop.dispose();
+    this.#releaseTimingSpans();
+    this.captures.dispose();
     this.overlay.dispose();
     this.#backend.dispose();
     if (Reflect.get(globalThis, "game") === this.world) {

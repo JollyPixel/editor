@@ -9,6 +9,10 @@ import {
 } from "@jolly-pixel/utils";
 
 // CONSTANTS
+export const METRIC_AGGREGATIONS = ["last", "average", "max"] as const;
+export const METRIC_DIRECTIONS = ["higher", "lower"] as const;
+export const METRIC_VIEWS = ["chart", "figure", "trend", "value"] as const;
+export const METRIC_UNITS = ["count", "integer", "decimal", "ms", "percent", "bytes"] as const;
 const kUnitFormats: Record<MetricUnit, (value: number) => string> = {
   count: formatCount,
   integer: formatInteger,
@@ -18,25 +22,10 @@ const kUnitFormats: Record<MetricUnit, (value: number) => string> = {
   bytes: formatBytes
 };
 
-export type MetricAggregation =
-  | "last"
-  | "average"
-  | "max";
-export type MetricDirection =
-  | "higher"
-  | "lower";
-export type MetricView =
-  | "chart"
-  | "figure"
-  | "trend"
-  | "value";
-export type MetricUnit =
-  | "count"
-  | "integer"
-  | "decimal"
-  | "ms"
-  | "percent"
-  | "bytes";
+export type MetricAggregation = typeof METRIC_AGGREGATIONS[number];
+export type MetricDirection = typeof METRIC_DIRECTIONS[number];
+export type MetricView = typeof METRIC_VIEWS[number];
+export type MetricUnit = typeof METRIC_UNITS[number];
 
 export interface MetricPalette {
   ink?: string;
@@ -88,6 +77,12 @@ export interface MetricDefinition {
   sample?: () => number;
 }
 
+export type MetricDescription = Omit<MetricDefinition, "format" | "sample">;
+
+export interface MetricSource {
+  readonly metrics: readonly MetricDefinition[];
+}
+
 export interface MetricRange {
   min: number;
   max: number;
@@ -97,40 +92,30 @@ export function resolveMetricRange(
   definition: MetricDefinition,
   history: readonly number[]
 ): MetricRange {
-  return {
-    min: definition.min ?? observedMin(history),
-    max: definition.max ?? observedMax(history)
-  };
-}
-
-function observedMin(
-  history: readonly number[]
-): number {
+  if (definition.min !== undefined && definition.max !== undefined) {
+    return {
+      min: definition.min,
+      max: definition.max
+    };
+  }
   if (history.length === 0) {
-    return 0;
+    return {
+      min: definition.min ?? 0,
+      max: definition.max ?? 0
+    };
   }
 
   let min = Infinity;
-  for (const value of history) {
-    min = Math.min(min, value);
-  }
-
-  return min;
-}
-
-function observedMax(
-  history: readonly number[]
-): number {
-  if (history.length === 0) {
-    return 0;
-  }
-
   let max = -Infinity;
   for (const value of history) {
+    min = Math.min(min, value);
     max = Math.max(max, value);
   }
 
-  return max;
+  return {
+    min: definition.min ?? min,
+    max: definition.max ?? max
+  };
 }
 
 export function resolveMetricFormat(
@@ -143,4 +128,15 @@ export function resolveMetricFormat(
   return definition.unit === undefined ?
     formatInteger :
     kUnitFormats[definition.unit];
+}
+
+export function describeMetric(
+  definition: MetricDefinition
+): MetricDescription {
+  const { format, sample, ...description } = definition;
+  if (description.palette !== undefined) {
+    description.palette = { ...description.palette };
+  }
+
+  return description;
 }

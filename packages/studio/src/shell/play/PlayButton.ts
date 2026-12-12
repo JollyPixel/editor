@@ -182,6 +182,9 @@ export class PlayButton extends LitElement {
       case "scene":
         this.play?.play(event.detail.id);
         break;
+      case "profile":
+        this.play?.play("game", { profile: true });
+        break;
       case "settings":
         this.dispatchEvent(new SettingsOpenEvent(GAME_SECTION));
         break;
@@ -225,6 +228,12 @@ function playMenu(
       label: "Play current scene (Ctrl+F5)",
       icon: "play",
       disabled: currentScene === null
+    },
+    {
+      id: "profile",
+      label: "Play with profiler",
+      icon: "bug",
+      disabled: defaultScene === null && currentScene === null
     },
     "separator",
     {

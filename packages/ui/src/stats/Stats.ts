@@ -14,7 +14,7 @@ import {
   resolveMetricFormat,
   resolveMetricRange,
   type MetricDefinition,
-  type StatsRecorder,
+  type StatsFeed,
   type StatsSnapshot
 } from "@jolly-pixel/profiler";
 
@@ -38,7 +38,7 @@ const kGraphTop = 18;
 const kGraphPadding = 2;
 
 interface TileDefinitions {
-  recorder: StatsRecorder | null;
+  recorder: StatsFeed | null;
   revision: number;
   definitions: readonly MetricDefinition[];
 }
@@ -48,7 +48,7 @@ export class StatsElement extends LitElement {
   static override styles = statsStyles;
 
   @property({ attribute: false })
-  declare recorder: StatsRecorder | null;
+  declare recorder: StatsFeed | null;
 
   @property({
     type: String,

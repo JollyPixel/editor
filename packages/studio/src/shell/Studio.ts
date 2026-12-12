@@ -449,6 +449,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
           html`
             <studio-debug
               .log=${this._play.log}
+              .profiler=${this._play}
               @asset-open=${this.#onAssetOpen}
             ></studio-debug>
           `;

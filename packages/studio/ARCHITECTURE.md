@@ -106,11 +106,13 @@ flowchart TB
 flowchart LR
     Game["play window<br/>console, logger, errors"] -->|"PlayReporter, every 100 ms"| Studio["StudioPlay"]
     Studio --> Log["PlayLog"] --> Tab["Debug tab"]
+    Game -->|"PlayStatsStream, every stats flush"| Stats["PlayStats"] --> Tab
 ```
 
 - The play window maps stack frames to project scripts itself: only there do module URLs resolve, online and offline. It reads each script's inline source map, loading `@jridgewell/trace-mapping` on first use.
 - The engine logger writes to the console methods `captureConsole` hands back, so a logger entry is reported once.
 - A flood past 500 reports per batch is cut and reported as one warning.
+- "Play with profiler" adds `?profile` to the play URL. The play window then posts each stats flush with its frames, and the metric definitions when they change. `PlayStats` mirrors them as a `StatsFeed`, so the Debug tab's board and `CaptureRecorder` read it like a local runtime. Frame starts move onto the studio's clock through each window's `timeOrigin`. Exported games leave the stream's chunk out.
 - Code: `src/play/report/`, `src/play/PlayLog.ts`, `src/shell/debug/`.
 
 ## Editor pages

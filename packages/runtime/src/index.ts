@@ -20,6 +20,11 @@ export type {
 } from "./session/mountFocusHint.ts";
 export type * from "./metrics/PerformanceStatsHud.ts";
 export * from "./metrics/RuntimeMetrics.ts";
+export { EVENT_LOOP_METRIC_GROUP } from "./metrics/breakdown/EventLoopMetrics.ts";
+export {
+  LONG_FRAME_TRACK,
+  USER_TIMING_TRACK
+} from "./metrics/breakdown/recordTimingSpans.ts";
 export type {
   Profiler,
   ProfilerOptions

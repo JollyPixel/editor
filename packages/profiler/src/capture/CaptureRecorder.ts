@@ -2,13 +2,14 @@
 import {
   Capture,
   type CaptureMetric,
-  type CaptureSample
+  type CaptureSample,
+  type CaptureSpanData
 } from "./Capture.ts";
-import type { MetricDefinition } from "../metrics/MetricDefinition.ts";
 import type {
-  StatsRecorder,
+  StatsFeed,
+  StatsFrame,
   StatsSnapshot
-} from "../metrics/StatsRecorder.ts";
+} from "../metrics/StatsFeed.ts";
 
 // CONSTANTS
 const kSystemClock: CaptureClock = Object.freeze({
@@ -28,22 +29,26 @@ export interface CaptureRecorderOptions {
   clock?: CaptureClock;
 }
 
-interface Recording {
-  startedAt: number;
-  origin: number;
-  revision: number;
-  metrics: Map<string, CaptureMetric>;
-  samples: CaptureSample[];
-  unsubscribe: () => void;
+export interface CaptureStartOptions {
+  /**
+   * Clock time the capture counts from. `0` starts it at page load.
+   * @default clock.now()
+   */
+  origin?: number;
 }
 
+export type CaptureRecordingListener = (
+  recording: boolean
+) => void;
+
 export class CaptureRecorder {
-  readonly #stats: StatsRecorder;
+  readonly #stats: StatsFeed;
   readonly #clock: CaptureClock;
+  readonly #listeners = new Set<CaptureRecordingListener>();
   #recording: Recording | null = null;
 
   constructor(
-    stats: StatsRecorder,
+    stats: StatsFeed,
     options: CaptureRecorderOptions = {}
   ) {
     this.#stats = stats;
@@ -55,84 +60,191 @@ export class CaptureRecorder {
   }
 
   get elapsed(): number {
-    const recording = this.#recording;
-
-    return recording === null ? 0 : Math.max(0, this.#clock.now() - recording.origin);
+    return this.#recording?.elapsed ?? 0;
   }
 
   get sampleCount(): number {
-    return this.#recording?.samples.length ?? 0;
+    return this.#recording?.sampleCount ?? 0;
   }
 
-  start(): void {
+  start(
+    options: CaptureStartOptions = {}
+  ): void {
     if (this.#recording !== null) {
       return;
     }
 
-    const recording: Recording = {
-      startedAt: this.#clock.epoch(),
-      origin: this.#clock.now(),
-      revision: -1,
-      metrics: new Map(),
-      samples: [],
-      unsubscribe: () => undefined
+    this.#recording = new Recording(this.#stats, this.#clock, options.origin);
+    this.#notify(true);
+  }
+
+  subscribe(
+    listener: CaptureRecordingListener
+  ): () => void {
+    this.#listeners.add(listener);
+
+    return () => this.#listeners.delete(listener);
+  }
+
+  whileRecording(
+    acquire: () => () => void
+  ): () => void {
+    let release: (() => void) | null = null;
+    function follow(
+      recording: boolean
+    ): void {
+      release?.();
+      release = recording ? acquire() : null;
+    }
+    const unsubscribe = this.subscribe(follow);
+    if (this.recording) {
+      follow(true);
+    }
+
+    return () => {
+      unsubscribe();
+      follow(false);
     };
-    this.#recording = recording;
-    recording.unsubscribe = this.#stats.subscribe(
-      (snapshot) => this.#record(recording, snapshot)
-    );
+  }
+
+  span(
+    span: CaptureSpanData
+  ): void {
+    this.#recording?.addSpan(span);
   }
 
   stop(): Capture {
-    const recording = this.#recording;
-    if (recording === null) {
+    const capture = this.#end();
+    if (capture === null) {
       throw new Error("No capture is recording");
     }
 
-    recording.unsubscribe();
-    this.#recording = null;
-
-    return new Capture({
-      startedAt: recording.startedAt,
-      metrics: [...recording.metrics.values()],
-      samples: recording.samples
-    });
+    return capture;
   }
 
   dispose(): void {
-    this.#recording?.unsubscribe();
-    this.#recording = null;
+    this.#end();
   }
 
-  #record(
-    recording: Recording,
+  #end(): Capture | null {
+    const recording = this.#recording;
+    if (recording === null) {
+      return null;
+    }
+
+    this.#recording = null;
+    const capture = recording.stop();
+    this.#notify(false);
+
+    return capture;
+  }
+
+  #notify(
+    recording: boolean
+  ): void {
+    for (const listener of this.#listeners) {
+      listener(recording);
+    }
+  }
+}
+
+class Recording {
+  readonly #stats: StatsFeed;
+  readonly #clock: CaptureClock;
+  readonly #origin: number;
+  readonly #startedAt: number;
+  readonly #metrics = new Map<string, CaptureMetric>();
+  readonly #samples: CaptureSample[] = [];
+  readonly #frames: StatsFrame[] = [];
+  readonly #spans: CaptureSpanData[] = [];
+  readonly #release: (() => void)[];
+  #revision = -1;
+
+  constructor(
+    stats: StatsFeed,
+    clock: CaptureClock,
+    origin: number | undefined
+  ) {
+    const now = clock.now();
+    this.#stats = stats;
+    this.#clock = clock;
+    this.#origin = Math.min(now, origin ?? now);
+    this.#startedAt = clock.epoch() - (now - this.#origin);
+    this.#release = [
+      stats.subscribe((snapshot) => this.#addSample(snapshot)),
+      stats.subscribeFrames((frame) => this.#addFrame(frame))
+    ];
+  }
+
+  get elapsed(): number {
+    return Math.max(0, this.#clock.now() - this.#origin);
+  }
+
+  get sampleCount(): number {
+    return this.#samples.length;
+  }
+
+  addSpan(
+    span: CaptureSpanData
+  ): void {
+    const rebased = this.#rebase(span);
+    if (rebased !== null) {
+      this.#spans.push({ ...span, ...rebased });
+    }
+  }
+
+  stop(): Capture {
+    for (const release of this.#release) {
+      release();
+    }
+
+    return new Capture({
+      startedAt: this.#startedAt,
+      metrics: [...this.#metrics.values()],
+      samples: this.#samples,
+      frames: this.#frames,
+      spans: this.#spans
+    });
+  }
+
+  #addFrame(
+    frame: StatsFrame
+  ): void {
+    const rebased = this.#rebase(frame);
+    if (rebased !== null) {
+      this.#frames.push(rebased);
+    }
+  }
+
+  #addSample(
     snapshot: StatsSnapshot
   ): void {
-    if (recording.revision !== this.#stats.revision) {
-      recording.revision = this.#stats.revision;
+    if (this.#revision !== this.#stats.revision) {
+      this.#revision = this.#stats.revision;
       for (const definition of this.#stats.definitions) {
-        if (!recording.metrics.has(definition.id)) {
-          recording.metrics.set(definition.id, describeMetric(definition));
+        if (!this.#metrics.has(definition.id)) {
+          this.#metrics.set(definition.id, definition);
         }
       }
     }
 
-    recording.samples.push({
-      time: Math.max(0, this.#clock.now() - recording.origin),
+    this.#samples.push({
+      time: this.elapsed,
       values: { ...snapshot }
     });
   }
-}
 
-function describeMetric(
-  definition: MetricDefinition
-): CaptureMetric {
-  const { id, label, unit, group } = definition;
+  #rebase(
+    interval: StatsFrame
+  ): StatsFrame | null {
+    const start = interval.start - this.#origin;
+    if (!Number.isFinite(start) || start < 0 || !Number.isFinite(interval.duration)) {
+      return null;
+    }
 
-  return {
-    id,
-    label,
-    ...(unit === undefined ? {} : { unit }),
-    ...(group === undefined ? {} : { group })
-  };
+    return {
+      start,
+      duration: Math.max(0, interval.duration)
+    };
+  }
 }

@@ -18,7 +18,7 @@ describe("built-in metrics", () => {
 
     assert.deepEqual(
       recorder.definitions.map((definition) => definition.id),
-      ["fps", "ms", "worstMs", "mb"]
+      ["fps", "ms", "worstMs", "heap"]
     );
     for (const definition of recorder.definitions) {
       assert.equal(typeof definition.palette?.ink, "string");
@@ -42,7 +42,7 @@ describe("built-in metrics", () => {
         ["fps", "Frame", "figure"],
         ["ms", "Frame", "chart"],
         ["worstMs", "Frame", "chart"],
-        ["mb", "Frame", "figure"]
+        ["heap", "Frame", "figure"]
       ]
     );
   });

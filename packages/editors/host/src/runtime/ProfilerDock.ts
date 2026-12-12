@@ -6,9 +6,14 @@ import type {
 } from "@jolly-pixel/runtime";
 import { Emitter } from "@openally/emitt";
 
+// Import Internal Dependencies
+import type { PassesPaneSource } from "./profilerPanes.ts";
+
 // CONSTANTS
 const kDockSelector = "jolly-dock[key=\"profiler\"]";
 const kFrameSelector = "jolly-pane[key=\"frame\"]";
+const kPassesSelector = "jolly-pane[key=\"passes\"]";
+const kCaptureSelector = "jolly-pane[key=\"capture\"]";
 const kGroupTag = "jolly-pane-group";
 
 export type ProfilerDockState = "detached" | "blocked" | "hidden" | "shown";
@@ -27,6 +32,10 @@ export interface ProfilerDockOptions {
    * @default sets `hidden`
    */
   show?: (visible: boolean) => void;
+  /**
+   * Fills a `jolly-pane[key="passes"]` of the group, refreshed on each flush.
+   */
+  passesPane?: PassesPaneSource;
 }
 
 export interface ProfilerDockAttachOptions {
@@ -51,6 +60,7 @@ interface Attachment {
 export class ProfilerDock extends Emitter<{ change: () => void; }> {
   #metrics: ProfilerMount;
   #show: (visible: boolean) => void;
+  #passesPane: PassesPaneSource | null;
   #hidden = true;
   #blockedBy: string | null = null;
   #attachment: Attachment | null = null;
@@ -64,6 +74,7 @@ export class ProfilerDock extends Emitter<{ change: () => void; }> {
     this.#show = options.show ?? ((visible) => {
       this.hidden = !visible;
     });
+    this.#passesPane = options.passesPane ?? null;
   }
 
   get state(): ProfilerDockState {
@@ -173,19 +184,47 @@ export class ProfilerDock extends Emitter<{ change: () => void; }> {
     attachment: Attachment
   ): Promise<void> {
     const { group, frame, logger, unmount } = attachment;
+    const failed = new AbortController();
+    const signal = AbortSignal.any([unmount.signal, failed.signal]);
     try {
+      const passesPane = this.#passesPane === null ?
+        null :
+        group.querySelector<HTMLElement>(kPassesSelector);
+      const capturePane = group.querySelector<HTMLElement>(kCaptureSelector);
+      const onCapture = passesPane === null && capturePane === null ?
+        null :
+        await this.#mountPanes(group, passesPane, capturePane, signal);
       attachment.profiler = await logger.step(
         "profiler",
         () => this.#metrics.mountProfiler({
           target: frame,
           actions: group,
+          ...(onCapture === null ? {} : { onCapture }),
           onRecordingChange: () => this.emit("change"),
-          signal: unmount.signal
+          signal
         })
       );
     }
     catch {
+      failed.abort();
       attachment.mounting = null;
     }
+  }
+
+  async #mountPanes(
+    group: HTMLElement,
+    passesPane: HTMLElement | null,
+    capturePane: HTMLElement | null,
+    signal: AbortSignal
+  ): Promise<ProfilerOptions["onCapture"] | null> {
+    const panes = await import("./profilerPanes.ts");
+    const source = this.#passesPane;
+    if (source !== null && passesPane !== null) {
+      panes.mountPassesPane(passesPane, group, { ...source, signal });
+    }
+
+    return capturePane === null ?
+      null :
+      panes.mountCapturePane(capturePane, group, signal);
   }
 }

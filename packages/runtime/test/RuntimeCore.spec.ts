@@ -80,6 +80,16 @@ describe("RuntimeCore", () => {
     dispose();
   });
 
+  test("bootCapture starts a capture counting from page load", () => {
+    const { runtime, dispose } = createRuntime({ bootCapture: true });
+
+    assert.equal(runtime.captures.recording, true);
+    assert.ok(runtime.captures.elapsed >= 0);
+    assert.ok(runtime.stats.definitions.some((metric) => metric.id === "frameGap"));
+    dispose();
+    assert.equal(runtime.captures.recording, false);
+  });
+
   test("dispose releases the world it assigned to globalThis.game", () => {
     const { runtime, dispose } = createRuntime();
     assert.strictEqual(Reflect.get(globalThis, "game"), runtime.world);

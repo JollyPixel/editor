@@ -4,12 +4,24 @@ import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
 import {
+  CaptureRecorder,
   StatsRecorder,
   type Capture
 } from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
-import { Profiler } from "../../src/metrics/Profiler.ts";
+import {
+  Profiler,
+  type ProfilerOptions
+} from "../../src/metrics/Profiler.ts";
+
+function standaloneProfiler(
+  options: ProfilerOptions
+): Profiler {
+  const recorder = new StatsRecorder();
+
+  return new Profiler(recorder, new CaptureRecorder(recorder), options);
+}
 
 function recordButton(
   root: ParentNode
@@ -67,7 +79,7 @@ describe("Profiler", () => {
     const recorder = new StatsRecorder();
     const target = document.createElement("div");
 
-    const profiler = new Profiler(recorder, { target });
+    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), { target });
 
     assert.strictEqual(target.querySelector("jolly-stats-board"), profiler.element);
     assert.equal(profiler.element.recorder, recorder);
@@ -82,7 +94,7 @@ describe("Profiler", () => {
     const target = document.createElement("div");
     const actions = document.createElement("div");
 
-    const profiler = new Profiler(new StatsRecorder(), { target, actions });
+    const profiler = standaloneProfiler({ target, actions });
 
     assert.ok(target.querySelector("jolly-stats-board"));
     assert.equal(target.querySelector("jolly-button"), null);
@@ -98,7 +110,7 @@ describe("Profiler", () => {
     const { recorder, flush } = steppedRecorder();
     const target = document.createElement("div");
     const changes: boolean[] = [];
-    const profiler = new Profiler(recorder, {
+    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), {
       target,
       onCapture: () => undefined,
       onRecordingChange: (recording) => changes.push(recording)
@@ -120,10 +132,30 @@ describe("Profiler", () => {
     profiler.dispose();
   });
 
+  it("follows a shared capture recorder started elsewhere, and leaves it running once disposed", () => {
+    const recorder = new StatsRecorder();
+    const captures = new CaptureRecorder(recorder);
+    const target = document.createElement("div");
+    const changes: boolean[] = [];
+    const profiler = new Profiler(recorder, captures, {
+      target,
+      onRecordingChange: (recording) => changes.push(recording)
+    });
+
+    captures.start();
+    assert.equal(profiler.recording, true);
+    assert.equal(recordButton(target).textContent, "Stop");
+
+    profiler.dispose();
+    assert.equal(captures.recording, true);
+    captures.stop();
+    assert.deepEqual(changes, [true]);
+  });
+
   it("hands each stopped recording to onCapture", () => {
     const captures: Capture[] = [];
     const target = document.createElement("div");
-    const profiler = new Profiler(new StatsRecorder(), {
+    const profiler = standaloneProfiler({
       target,
       onCapture: (capture) => captures.push(capture)
     });
@@ -144,7 +176,7 @@ describe("Profiler", () => {
     const { recorder, flush } = steppedRecorder();
     const target = document.createElement("div");
     document.body.append(target);
-    const profiler = new Profiler(recorder, { target });
+    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), { target });
 
     flush();
     flush();
@@ -159,7 +191,7 @@ describe("Profiler", () => {
     const { recorder, flush } = steppedRecorder();
     const target = document.createElement("div");
     document.body.append(target);
-    const profiler = new Profiler(recorder, { target });
+    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), { target });
     await profiler.element.updateComplete;
 
     target.style.display = "none";

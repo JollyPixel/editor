@@ -10,24 +10,15 @@ export interface MetricGroup {
 }
 
 export function groupMetrics(
-  definitions: readonly MetricDefinition[]
+  definitions: Iterable<MetricDefinition>
 ): readonly MetricGroup[] {
-  const groups = new Map<string | null, MetricDefinition[]>();
-  for (const definition of definitions) {
-    const title = definition.group ?? null;
-    const known = groups.get(title);
-    if (known === undefined) {
-      groups.set(title, [definition]);
-      continue;
+  return Array.from(
+    Map.groupBy(definitions, (definition) => definition.group ?? null),
+    ([title, metrics]) => {
+      return {
+        title,
+        metrics
+      };
     }
-
-    known.push(definition);
-  }
-
-  return [...groups].map(([title, metrics]) => {
-    return {
-      title,
-      metrics
-    };
-  });
+  );
 }

@@ -69,13 +69,16 @@ class BatteryPower {
 ## Profiler
 
 A 3D editor declares a bottom `jolly-dock[key="profiler"]`, hidden, whose
-`jolly-pane-group` holds a `jolly-pane[key="frame"]` and any panes of its own,
-then attaches `editorRuntime.profiler` to the page.
+`jolly-pane-group` holds a `jolly-pane[key="frame"]`, optionally
+`jolly-pane[key="passes"]` and `jolly-pane[key="capture"]`, and any panes of
+its own, then attaches `editorRuntime.profiler` to the page.
 
 ```html
 <jolly-dock key="profiler" side="bottom" collapsible size="220" hidden>
   <jolly-pane-group active="frame">
     <jolly-pane key="frame" heading="Frame" icon="profiler" locked></jolly-pane>
+    <jolly-pane key="passes" heading="Passes" icon="profiler-passes" tone="sky" locked></jolly-pane>
+    <jolly-pane key="capture" heading="Capture" icon="profiler-timeline" tone="sky" locked></jolly-pane>
     <jolly-pane key="draws" heading="Draws" locked>...</jolly-pane>
   </jolly-pane-group>
 </jolly-dock>
@@ -120,9 +123,16 @@ interface ProfilerDockAttachOptions {
   field. `toggle()` does nothing while detached or blocked.
 - The runtime profiler mounts into the frame pane the first time the dock
   shows, and again on the next show if that mount failed: a readout of every
-  `runtime.stats` metric, and a Record action that downloads a Chrome trace.
-  The Record action sits at the end of the pane group's tab strip, so it stays
-  in reach on every tab. See `runtime.metrics.mountProfiler()` in
+  `runtime.stats` metric, and a Record action on `runtime.captures`. The
+  Record action sits at the end of the pane group's tab strip, so it stays
+  in reach on every tab.
+- The passes pane lists `runtime.passes.timings()`, refreshed on each stats
+  flush. The pass inspector only runs while that list is on screen or a
+  capture records. Without `?gpu-time`, it says GPU times are missing.
+- The capture pane shows each stopped capture in a `jolly-capture-timeline`
+  and becomes the active tab; an Export action beside Record downloads it as
+  a Chrome trace. Without a capture pane, Stop downloads the trace at once.
+  See `runtime.metrics.mountProfiler()` in
   `@jolly-pixel/runtime`.
 - `block(reason)` hides the dock and disables the toggle, with `reason` as
   its title, such as an editor that needs the bottom edge for another dock.

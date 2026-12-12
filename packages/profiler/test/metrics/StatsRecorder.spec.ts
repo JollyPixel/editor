@@ -9,7 +9,7 @@ import {
 import type {
   PerformanceMemory,
   StatsPerformance
-} from "#src/metrics/builtins.ts";
+} from "#src/metrics/frameMetrics.ts";
 
 class FakePerformance implements StatsPerformance {
   memory?: PerformanceMemory;
@@ -195,18 +195,35 @@ describe("StatsRecorder", () => {
     assert.equal(received.length, 1);
   });
 
-  it("omits mb when performance.memory is unavailable", () => {
+  it("reports every frame's start and duration to frame subscribers", () => {
+    const clock = new FakePerformance();
+    const recorder = new StatsRecorder({ performance: clock });
+    const frames: Array<{ start: number; duration: number; }> = [];
+    const unsubscribe = recorder.subscribeFrames((frame) => frames.push(frame));
+
+    clock.advance(10);
+    recorder.begin();
+    clock.advance(4);
+    recorder.end();
+    unsubscribe();
+    recorder.begin();
+    recorder.end();
+
+    assert.deepEqual(frames, [{ start: 10, duration: 4 }]);
+  });
+
+  it("omits heap when performance.memory is unavailable", () => {
     const recorder = new StatsRecorder({
       performance: new FakePerformance()
     });
 
-    assert.equal("mb" in recorder.snapshot(), false);
-    assert.deepEqual(recorder.history("mb"), []);
+    assert.equal("heap" in recorder.snapshot(), false);
+    assert.deepEqual(recorder.history("heap"), []);
   });
 
-  it("samples mb when performance.memory is available", () => {
+  it("samples heap in bytes, reading performance.memory at each flush", () => {
     const clock = new FakePerformance();
-    clock.memory = { usedJSHeapSize: 4 * 1024 * 1024 };
+    clock.memory = { usedJSHeapSize: 4 };
     const recorder = new StatsRecorder({
       performance: clock,
       refreshInterval: 100
@@ -215,12 +232,16 @@ describe("StatsRecorder", () => {
     clock.advance(100);
     recorder.begin();
     recorder.end();
+    clock.memory = { usedJSHeapSize: 8 };
+    clock.advance(100);
+    recorder.begin();
+    recorder.end();
 
-    assert.equal(recorder.snapshot().mb, 4);
-    assert.deepEqual(recorder.history("mb"), [4]);
+    assert.equal(recorder.snapshot().heap, 8);
+    assert.deepEqual(recorder.history("heap"), [4, 8]);
   });
 
-  it("scales mb against the available heap limit", () => {
+  it("scales heap against the available heap limit", () => {
     const clock = new FakePerformance();
     clock.memory = {
       usedJSHeapSize: 4 * 1024 * 1024,
@@ -230,10 +251,10 @@ describe("StatsRecorder", () => {
       performance: clock
     });
     const memory = recorder.definitions.find(
-      ({ id }) => id === "mb"
+      ({ id }) => id === "heap"
     );
 
-    assert.equal(memory?.max, 16);
+    assert.equal(memory?.max, 16 * 1024 * 1024);
   });
 
   it("uses stable graph bounds for frame metrics", () => {

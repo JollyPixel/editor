@@ -202,4 +202,72 @@ describe("ProfilerDock", () => {
 
     assert.equal(profiler.state, "hidden");
   });
+
+  test("fills the passes and timeline panes, and shows each capture in the timeline", async() => {
+    const flushListeners = new Set<() => void>();
+    let retains = 0;
+    let releases = 0;
+    const { profiler, group, mounts, root, attach } = createDock({
+      passesPane: {
+        passes: {
+          gpuTimed: false,
+          retain: () => {
+            retains++;
+
+            return () => releases++;
+          },
+          timings: () => [{ name: "Scene", cpu: 2, gpu: null }]
+        },
+        flushes: {
+          subscribe: (listener) => {
+            flushListeners.add(listener);
+
+            return () => flushListeners.delete(listener);
+          }
+        }
+      }
+    }, () => Promise.resolve({ recording: false }));
+    const passes = document.createElement("jolly-pane");
+    passes.setAttribute("key", "passes");
+    const timeline = document.createElement("jolly-pane");
+    timeline.setAttribute("key", "capture");
+    group.append(passes, timeline);
+    document.body.append(root);
+    const detach = attach();
+
+    profiler.hidden = false;
+    await setImmediate();
+    await setImmediate();
+
+    const table = passes.querySelector("jolly-timing-table");
+    assert.ok(table);
+    for (const listener of flushListeners) {
+      listener();
+    }
+    assert.equal(retains, 1);
+    assert.deepEqual(table.rows, [{ name: "Scene", cpu: 2, gpu: null }]);
+    assert.match(table.note, /gpu-time/);
+
+    const exportButton = group.querySelector<HTMLElement>(":scope > jolly-button");
+    assert.ok(exportButton);
+    assert.equal(exportButton.hidden, true);
+    const capture = {
+      startedAt: 0,
+      metrics: [],
+      samples: [],
+      frames: [],
+      spans: []
+    } as unknown as Parameters<NonNullable<ProfilerOptions["onCapture"]>>[0];
+    mounts[0].onCapture?.(capture);
+    assert.strictEqual(timeline.querySelector("jolly-capture-timeline")?.capture, capture);
+    assert.equal(group.getAttribute("active"), "capture");
+    assert.equal(exportButton.hidden, false);
+
+    detach();
+    assert.equal(releases, 1);
+    assert.equal(flushListeners.size, 0);
+    assert.equal(passes.childElementCount, 0);
+    assert.equal(group.querySelector(":scope > jolly-button"), null);
+    root.remove();
+  });
 });

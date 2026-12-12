@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { StatsRecorder } from "@jolly-pixel/profiler";
+import type {
+  CaptureRecorder,
+  StatsRecorder
+} from "@jolly-pixel/profiler";
 import { documentThemeMode } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/dock";
 import "@jolly-pixel/ui/elements/pane";
@@ -51,11 +54,12 @@ export class ProfilerDrawer extends Profiler {
 
   constructor(
     recorder: StatsRecorder,
+    captures: CaptureRecorder,
     keyboard: RuntimeKeyboard,
     options: ProfilerDrawerOptions = {}
   ) {
     const pane = createPane(options.title ?? kDefaultTitle);
-    super(recorder, { ...options, target: pane });
+    super(recorder, captures, { ...options, target: pane });
 
     this.#dock = createDock(pane, options.storageKey ?? "");
     this.#root = createScope(this.#dock);

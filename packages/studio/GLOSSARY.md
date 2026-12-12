@@ -105,7 +105,9 @@ starting with the scene it played. Identical messages in a row merge into one
 counted row; past 1,000 rows, the oldest are dropped. A frame in a project script links to that script at its source
 line. The log stays in memory, keeps earlier runs unless the "Clear the debug
 log on Play" preference is on, and the tab is not restored after a reload. The
-tab shows a failed marker while its log holds an error.
+tab shows a failed marker while its log holds an error. After "Play with
+profiler", a profiler card above the log shows the game's live metrics; Record
+captures them until Stop, then downloads a Chrome trace.
 
 ### Asset browser
 

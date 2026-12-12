@@ -196,6 +196,12 @@ import {
   recorder metric and its history.
 - [`jolly-stats-board`](./docs/api/stats/stats-board.md) (`StatsBoardElement`): graphs every
   recorder metric, grouped.
+- [`jolly-timing-table`](./docs/api/stats/timing-table.md) (`TimingTableElement`): lists
+  CPU and GPU times, such as render passes.
+- [`jolly-capture-timeline`](./docs/api/stats/capture-timeline.md) (`CaptureTimelineElement`):
+  the frames of a capture and the spans of one.
+- [`downloadCaptureTrace`](./docs/api/stats/download-capture-trace.md): downloads a
+  capture as a Chrome trace.
 
 #### Peer presence
 

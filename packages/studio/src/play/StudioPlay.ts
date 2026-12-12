@@ -4,13 +4,17 @@ import {
   forwardPlayShortcut,
   type PlayScope
 } from "@jolly-pixel/editor.host";
+import { CaptureRecorder } from "@jolly-pixel/profiler";
 import { PLAY_PAGE_DIR, SCENE_KIND } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import type { PlayLog } from "./PlayLog.ts";
+import { PlayStats } from "./PlayStats.ts";
 import {
   PLAY_LOGS,
+  PLAY_PROFILE_PARAM,
   PLAY_START,
+  PLAY_STATS,
   PLAY_STATS_PARAM,
   PLAY_WINDOW,
   parsePlayMessage
@@ -31,6 +35,14 @@ export type PlayProject = Pick<
 >;
 
 export type PlayTarget = Pick<StudioPlayOptions, "project" | "query">;
+
+export interface PlayLaunchOptions {
+  /**
+   * Streams the metrics of the game's runtime to `stats`.
+   * @default false
+   */
+  profile?: boolean;
+}
 
 export interface StudioPlayOptions {
   catalog: Pick<StudioCatalog, "record">;
@@ -64,6 +76,8 @@ export interface StudioPlayOptions {
 
 export class StudioPlay extends EventTarget {
   readonly log: PlayLog;
+  readonly stats = new PlayStats();
+  readonly captures = new CaptureRecorder(this.stats);
 
   #options: StudioPlayOptions;
   #window: Window | null = null;
@@ -86,10 +100,14 @@ export class StudioPlay extends EventTarget {
 
       const message = parsePlayMessage(event.data);
       if (message?.type === PLAY_START) {
+        this.stats.reset();
         this.log.start(this.#sceneLabel(message.scene), message.time);
       }
       else if (message?.type === PLAY_LOGS) {
         this.log.append(message.entries);
+      }
+      else if (message?.type === PLAY_STATS) {
+        this.stats.apply(message);
       }
     }, { signal });
   }
@@ -103,7 +121,8 @@ export class StudioPlay extends EventTarget {
   }
 
   play(
-    scope: PlayScope
+    scope: PlayScope,
+    options: PlayLaunchOptions = {}
   ): boolean {
     const scene = scope === "game" ?
       this.defaultScene ?? this.currentScene :
@@ -123,6 +142,9 @@ export class StudioPlay extends EventTarget {
     if (this.#options.stats?.() === true) {
       url.searchParams.set(PLAY_STATS_PARAM, "");
     }
+    if (options.profile === true) {
+      url.searchParams.set(PLAY_PROFILE_PARAM, "");
+    }
     const open = this.#options.open ?? ((target, name) => window.open(target, name));
     this.#window = open(url, PLAY_WINDOW);
     if (this.#window !== null) {
@@ -138,6 +160,7 @@ export class StudioPlay extends EventTarget {
   };
 
   dispose(): void {
+    this.captures.dispose();
     this.#stopShortcut();
     this.#listening.abort();
   }

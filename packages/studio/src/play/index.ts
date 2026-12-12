@@ -23,7 +23,10 @@ import { attachPhysics } from "./gamePhysics.ts";
 import { awaitPlayWorker } from "./offline/registerPlayWorker.ts";
 import { PlayerScenes } from "./PlayerScenes.ts";
 import { playLogger } from "./playLogger.ts";
-import { PLAY_STATS_PARAM } from "./protocol.ts";
+import {
+  PLAY_PROFILE_PARAM,
+  PLAY_STATS_PARAM
+} from "./protocol.ts";
 import {
   captureConsole,
   type CapturedConsole
@@ -43,11 +46,15 @@ const kStart = kParams.get(kStartParam) ?? "";
 
 let catalog: AssetCatalog | null = null;
 
+function postToStudio(
+  message: unknown
+): void {
+  const opener: WindowProxy | null = window.opener;
+  opener?.postMessage(message, location.origin);
+}
+
 const reporter = new PlayReporter({
-  post: (message) => {
-    const opener: WindowProxy | null = window.opener;
-    opener?.postMessage(message, location.origin);
-  },
+  post: postToStudio,
   sources: new ScriptSources({
     modules: new URL(`.${GAME_URL_PATH}${GAME_MODULES_DIR}/`, kStudioRoot),
     scriptId: (path) => catalog?.findByPath(path)?.id.value
@@ -141,6 +148,13 @@ async function play(): Promise<void> {
     logger
   });
   warnOnceHalved(runtime.governor, (message) => logger.warn(message));
+  if (kParams.has(PLAY_PROFILE_PARAM) && window.opener !== null) {
+    const { PlayStatsStream } = await import("./report/PlayStatsStream.ts");
+    new PlayStatsStream({
+      stats: runtime.stats,
+      post: postToStudio
+    });
+  }
   runtime.manager.setURLModifier(game.resolveURL);
   const scenes = new PlayerScenes({
     files: runtime.world.assetCoordinator,

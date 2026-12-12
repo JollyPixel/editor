@@ -51,6 +51,7 @@ export class EditorRuntime {
         ...runtimeOptions,
         frameRate: params.frameRate ?? frameRate,
         renderer: params.gpuTime ? trackTimestamps(renderer) : renderer,
+        bootCapture: params.bootCapture,
         renderOnDemand: renderOnDemand && render === "on-demand"
       }
     );
@@ -78,7 +79,11 @@ export class EditorRuntime {
     this.runtime = runtime;
     this.params = params;
     this.profiler = new ProfilerDock(runtime.metrics, {
-      show: (visible) => this.widgets.show("profiler", visible)
+      show: (visible) => this.widgets.show("profiler", visible),
+      passesPane: {
+        passes: runtime.passes,
+        flushes: runtime.stats
+      }
     });
     this.widgets = new RuntimeWidgets({
       get viewHelper() {

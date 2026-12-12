@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
-import { StatsRecorder } from "@jolly-pixel/profiler";
+import {
+  CaptureRecorder,
+  StatsRecorder
+} from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
 import type {
@@ -36,7 +39,8 @@ class FakeKeyboard implements RuntimeKeyboard {
 
 describe("ProfilerDrawer", () => {
   it("opens a bottom dock of its own over the page", () => {
-    const drawer = new ProfilerDrawer(new StatsRecorder(), new FakeKeyboard(), {
+    const stats = new StatsRecorder();
+    const drawer = new ProfilerDrawer(stats, new CaptureRecorder(stats), new FakeKeyboard(), {
       title: "Game profiler",
       hidden: true
     });
@@ -54,8 +58,9 @@ describe("ProfilerDrawer", () => {
   });
 
   it("toggles with its key until disposed", () => {
+    const stats = new StatsRecorder();
     const keyboard = new FakeKeyboard();
-    const drawer = new ProfilerDrawer(new StatsRecorder(), keyboard, {
+    const drawer = new ProfilerDrawer(stats, new CaptureRecorder(stats), keyboard, {
       toggleKey: "F9"
     });
 

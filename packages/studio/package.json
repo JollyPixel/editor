@@ -67,6 +67,7 @@
     "@jolly-pixel/physics.rapier": "workspace:*",
     "@jolly-pixel/pixel-draw.renderer": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
+    "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/server": "workspace:*",
     "@jolly-pixel/three": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",

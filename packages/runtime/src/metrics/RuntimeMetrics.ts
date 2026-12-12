@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { MetricSource } from "@jolly-pixel/profiler";
+import type {
+  CaptureRecorder,
+  MetricSource
+} from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
 import type { RuntimeKeyboard } from "../contract/RuntimeBackend.ts";
@@ -20,6 +23,7 @@ import type {
 
 export interface RuntimeMetricsHost extends PerformanceStatsHost {
   readonly keyboard: RuntimeKeyboard;
+  readonly captures: CaptureRecorder;
 }
 
 export class RuntimeMetrics<
@@ -81,7 +85,7 @@ export class RuntimeMetrics<
     const { Profiler } = await import("./Profiler.ts");
 
     return this.#adopt(
-      new Profiler(this.#host.recorder, options),
+      new Profiler(this.#host.recorder, this.#host.captures, options),
       options.signal
     );
   }
@@ -92,7 +96,7 @@ export class RuntimeMetrics<
     const { ProfilerDrawer } = await import("./ProfilerDrawer.ts");
 
     return this.#adopt(
-      new ProfilerDrawer(this.#host.recorder, this.#host.keyboard, options),
+      new ProfilerDrawer(this.#host.recorder, this.#host.captures, this.#host.keyboard, options),
       options.signal
     );
   }

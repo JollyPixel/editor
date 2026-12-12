@@ -1988,6 +1988,9 @@ importers:
       '@jolly-pixel/utils':
         specifier: workspace:*
         version: link:../utils
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@jolly-pixel/bench':
         specifier: workspace:*
@@ -2176,6 +2179,9 @@ importers:
       '@jolly-pixel/preferences':
         specifier: workspace:*
         version: link:../preferences
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
       '@jolly-pixel/server':
         specifier: workspace:*
         version: link:../server

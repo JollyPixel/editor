@@ -17,7 +17,7 @@ document.body.append(board);
 
 ```ts
 interface StatsBoardElement {
-  recorder: StatsRecorder | null; // property only
+  recorder: StatsFeed | null; // property only, a StatsRecorder or any StatsFeed
   filter: ((definition: MetricDefinition) => boolean) | undefined; // property only
 }
 ```

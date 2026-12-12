@@ -1,11 +1,14 @@
 // Import Third-party Dependencies
-import {
+import type {
+  Capture,
   CaptureRecorder,
-  type Capture,
-  type MetricDefinition,
-  type StatsRecorder
+  MetricDefinition,
+  StatsRecorder
 } from "@jolly-pixel/profiler";
-import type { StatsBoardElement } from "@jolly-pixel/ui";
+import {
+  downloadCaptureTrace,
+  type StatsBoardElement
+} from "@jolly-pixel/ui";
 import {
   formatClock,
   formatCount
@@ -49,20 +52,19 @@ export class Profiler {
 
   #record: HTMLElementTagNameMap["jolly-button"];
   #status: HTMLSpanElement;
-  #recorder: StatsRecorder;
   #captures: CaptureRecorder;
   #onCapture: (capture: Capture) => void;
-  #onRecordingChange: (recording: boolean) => void;
-  #unsubscribe: (() => void) | null = null;
+  #release: (() => void)[];
 
   constructor(
     recorder: StatsRecorder,
+    captures: CaptureRecorder,
     options: ProfilerOptions
   ) {
-    this.#recorder = recorder;
-    this.#captures = new CaptureRecorder(recorder);
-    this.#onCapture = options.onCapture ?? downloadTrace;
-    this.#onRecordingChange = options.onRecordingChange ?? (() => undefined);
+    this.#captures = captures;
+    this.#onCapture = options.onCapture ??
+      ((capture) => downloadCaptureTrace(capture, { processName: document.title || undefined }));
+    const onRecordingChange = options.onRecordingChange ?? (() => undefined);
 
     const board = document.createElement("jolly-stats-board");
     board.recorder = recorder;
@@ -80,6 +82,13 @@ export class Profiler {
 
     (options.actions ?? options.target).append(this.#status, this.#record);
     options.target.append(board);
+    this.#release = [
+      captures.subscribe((recording) => {
+        this.#renderRecord();
+        onRecordingChange(recording);
+      }),
+      captures.whileRecording(() => recorder.subscribe(() => this.#renderStatus()))
+    ];
   }
 
   get recording(): boolean {
@@ -87,30 +96,18 @@ export class Profiler {
   }
 
   record(): void {
-    if (this.recording) {
-      return;
-    }
-
     this.#captures.start();
-    this.#unsubscribe = this.#recorder.subscribe(() => this.#renderStatus());
-    this.#renderRecord();
-    this.#onRecordingChange(true);
   }
 
   stop(): Capture {
-    const capture = this.#captures.stop();
-    this.#unsubscribe?.();
-    this.#unsubscribe = null;
-    this.#renderRecord();
-    this.#onRecordingChange(false);
-
-    return capture;
+    return this.#captures.stop();
   }
 
   dispose(): void {
-    this.#unsubscribe?.();
-    this.#unsubscribe = null;
-    this.#captures.dispose();
+    for (const release of this.#release) {
+      release();
+    }
+    this.#release = [];
     this.#record.remove();
     this.#status.remove();
     this.element.remove();
@@ -143,20 +140,4 @@ export class Profiler {
       `${formatClock(this.#captures.elapsed)} · ${formatCount(this.#captures.sampleCount, "sample")}` :
       "";
   }
-}
-
-function downloadTrace(
-  capture: Capture
-): void {
-  const stamp = new Date(capture.startedAt).toISOString().replaceAll(":", "-");
-  const blob = new Blob(
-    [JSON.stringify(capture.toChromeTrace(document.title || undefined))],
-    { type: "application/json" }
-  );
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `profile-${stamp}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
 }

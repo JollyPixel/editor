@@ -3,14 +3,20 @@ import {
   FPS_METRIC,
   MS_METRIC,
   WORST_MS_METRIC,
-  memoryMetric,
+  heapMetric,
   type StatsPerformance
-} from "./builtins.ts";
+} from "./frameMetrics.ts";
 import type {
-  MetricAggregation,
-  MetricDefinition
+  MetricDefinition,
+  MetricSource
 } from "./MetricDefinition.ts";
-import type { MetricSource } from "./MetricSource.ts";
+import { MetricSeries } from "./MetricSeries.ts";
+import type {
+  StatsFeed,
+  StatsFrameListener,
+  StatsListener,
+  StatsSnapshot
+} from "./StatsFeed.ts";
 
 // CONSTANTS
 const kDefaultHistorySize = 60;
@@ -31,27 +37,13 @@ export interface StatsRecorderOptions {
   performance?: StatsPerformance;
 }
 
-export type StatsSnapshot = Record<string, number>;
-
-export type StatsListener = (
-  snapshot: StatsSnapshot
-) => void;
-
-interface MetricState {
-  definition: MetricDefinition;
-  pending: PendingWindow;
-  current: number;
-  history: number[];
-  historyCount: number;
-  historyIndex: number;
-}
-
-export class StatsRecorder {
+export class StatsRecorder implements StatsFeed {
   readonly #historySize: number;
   readonly #refreshInterval: number;
   readonly #performance: StatsPerformance;
-  readonly #metrics = new Map<string, MetricState>();
+  readonly #metrics = new Map<string, MetricSeries>();
   readonly #listeners = new Set<StatsListener>();
+  readonly #frameListeners = new Set<StatsFrameListener>();
 
   #beginTime: number | null = null;
   #windowStart: number | null;
@@ -77,9 +69,9 @@ export class StatsRecorder {
     this.addMetric(MS_METRIC);
     this.addMetric(WORST_MS_METRIC);
 
-    const memory = memoryMetric(this.#performance);
-    if (memory !== null) {
-      this.addMetric(memory);
+    const heap = heapMetric(this.#performance);
+    if (heap !== null) {
+      this.addMetric(heap);
     }
   }
 
@@ -88,10 +80,9 @@ export class StatsRecorder {
   }
 
   get definitions(): readonly MetricDefinition[] {
-    return [...this.#metrics.values()].map(
-      ({ definition }) => {
-        return { ...definition };
-      }
+    return Array.from(
+      this.#metrics.values(),
+      (series) => series.definition
     );
   }
 
@@ -104,14 +95,18 @@ export class StatsRecorder {
       return 0;
     }
 
+    const start = this.#beginTime;
     const now = this.#performance.now();
     const duration = Math.max(
       0,
-      now - this.#beginTime
+      now - start
     );
     this.#beginTime = null;
-    this.#push("ms", duration);
-    this.#push("worstMs", duration);
+    this.#push(MS_METRIC.id, duration);
+    this.#push(WORST_MS_METRIC.id, duration);
+    for (const listener of this.#frameListeners) {
+      listener({ start, duration });
+    }
     if (this.#windowStart === null) {
       this.#windowStart = now;
 
@@ -158,17 +153,18 @@ export class StatsRecorder {
       throw new Error(`Stats metric already exists: ${definition.id}`);
     }
 
-    this.#metrics.set(definition.id, {
-      definition: { ...definition },
-      pending: new PendingWindow(),
-      current: 0,
-      history: Array.from({ length: this.#historySize }, () => 0),
-      historyCount: 0,
-      historyIndex: 0
-    });
+    const series = new MetricSeries(
+      freezeDefinition(definition),
+      this.#historySize
+    );
+    this.#metrics.set(definition.id, series);
     this.#revision++;
 
-    return () => this.removeMetric(definition.id);
+    return () => {
+      if (this.#metrics.get(definition.id) === series) {
+        this.removeMetric(definition.id);
+      }
+    };
   }
 
   addSource(
@@ -202,8 +198,8 @@ export class StatsRecorder {
 
   snapshot(): StatsSnapshot {
     const snapshot: StatsSnapshot = {};
-    for (const [id, state] of this.#metrics) {
-      snapshot[id] = state.current;
+    for (const [id, series] of this.#metrics) {
+      snapshot[id] = series.current;
     }
 
     return snapshot;
@@ -212,22 +208,7 @@ export class StatsRecorder {
   history(
     id: string
   ): number[] {
-    const state = this.#metrics.get(id);
-    if (state === undefined || state.historyCount === 0) {
-      return [];
-    }
-    if (state.historyCount < this.#historySize) {
-      return state.history.slice(0, state.historyCount);
-    }
-
-    const ordered: number[] = [];
-    for (let offset = 0; offset < this.#historySize; offset++) {
-      ordered.push(
-        state.history[(state.historyIndex + offset) % this.#historySize]
-      );
-    }
-
-    return ordered;
+    return this.#metrics.get(id)?.history() ?? [];
   }
 
   subscribe(
@@ -238,13 +219,21 @@ export class StatsRecorder {
     return () => this.#listeners.delete(listener);
   }
 
+  subscribeFrames(
+    listener: StatsFrameListener
+  ): () => void {
+    this.#frameListeners.add(listener);
+
+    return () => this.#frameListeners.delete(listener);
+  }
+
   #closeWindow(
     end: number
   ): void {
     const elapsed = end - (this.#windowStart ?? end);
     if (elapsed > 0) {
       this.#push(
-        "fps",
+        FPS_METRIC.id,
         (this.#frames * 1000) / elapsed
       );
     }
@@ -254,25 +243,8 @@ export class StatsRecorder {
   #flush(
     now: number
   ): void {
-    for (const state of this.#metrics.values()) {
-      const sample = state.definition.sample?.();
-      if (sample !== undefined && Number.isFinite(sample)) {
-        state.pending.add(sample);
-      }
-
-      if (state.pending.empty) {
-        continue;
-      }
-
-      state.current = state.pending.drain(
-        state.definition.aggregate ?? "last"
-      );
-      state.history[state.historyIndex] = state.current;
-      state.historyIndex = (state.historyIndex + 1) % this.#historySize;
-      state.historyCount = Math.min(
-        this.#historySize,
-        state.historyCount + 1
-      );
+    for (const series of this.#metrics.values()) {
+      series.flush();
     }
 
     this.#windowStart = now;
@@ -287,52 +259,19 @@ export class StatsRecorder {
     id: string,
     value: number
   ): void {
-    this.#metrics.get(id)?.pending.add(value);
+    this.#metrics.get(id)?.add(value);
   }
 }
 
-class PendingWindow {
-  #count = 0;
-  #sum = 0;
-  #max = -Infinity;
-  #last = 0;
-
-  get empty(): boolean {
-    return this.#count === 0;
+function freezeDefinition(
+  definition: MetricDefinition
+): MetricDefinition {
+  const frozen = { ...definition };
+  if (frozen.palette !== undefined) {
+    frozen.palette = Object.freeze({ ...frozen.palette });
   }
 
-  add(
-    value: number
-  ): void {
-    this.#count++;
-    this.#sum += value;
-    this.#max = Math.max(this.#max, value);
-    this.#last = value;
-  }
-
-  drain(
-    mode: MetricAggregation
-  ): number {
-    const value = this.#reduce(mode);
-    this.#count = 0;
-    this.#sum = 0;
-    this.#max = -Infinity;
-
-    return value;
-  }
-
-  #reduce(
-    mode: MetricAggregation
-  ): number {
-    switch (mode) {
-      case "average":
-        return this.#sum / this.#count;
-      case "max":
-        return this.#max;
-      default:
-        return this.#last;
-    }
-  }
+  return Object.freeze(frozen);
 }
 
 function release(

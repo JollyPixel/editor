@@ -66,18 +66,21 @@ Registered in this order:
 - `fps` (`FPS`): frames over the window time. 0 to 100, higher is better.
 - `ms` (`Frame`): average `begin()` to `end()` duration. 0 to 200, lower.
 - `worstMs` (`Worst`): longest duration. 0 to 200, lower.
-- `mb` (`Heap`): used JavaScript heap in MiB, up to the reported limit.
-  Lower. Only when the performance source has `memory.usedJSHeapSize`.
+- `heap` (`Heap`): used JavaScript heap in bytes (`unit: "bytes"`), up to
+  the reported limit. Lower. Only when the performance source has `memory`,
+  read again at each flush.
 
 All four are in the `FRAME_METRIC_GROUP` (`"Frame"`) group. `ms` and `worstMs` are charted with a
-16.7 ms budget (60 Hz); `fps` and `mb` are figures.
+16.7 ms budget (60 Hz); `fps` and `heap` are figures.
 
 ## Custom metrics
 
 ### `addMetric(definition: MetricDefinition): () => void`
 
 Registers a [metric](./metric-definition.md) and returns its unregister
-function. Throws an `Error` for an empty or duplicate id.
+function. Throws an `Error` for an empty or duplicate id. The unregister
+function only removes the metric it registered: once that metric is gone and
+another took its id, it does nothing.
 
 ### `track(id: string, value: number): void`
 
@@ -144,7 +147,7 @@ or before the first sample.
 
 ### `definitions: readonly MetricDefinition[]`
 
-Copies, in registration order.
+The frozen definitions, in registration order.
 
 ### `subscribe(listener: StatsListener): () => void`
 
@@ -155,6 +158,27 @@ on teardown.
 const unsubscribe = recorder.subscribe((snapshot) => {
   console.log(snapshot.fps);
 });
+```
+
+### `subscribeFrames(listener: StatsFrameListener): () => void`
+
+The listener receives `{ start, duration }` in milliseconds at every `end()`.
+Call the returned function on teardown.
+
+## `StatsFeed`
+
+`StatsRecorder` implements `StatsFeed`, the read side that captures and
+readouts use. A feed mirrored from another page can implement it too.
+
+```ts
+interface StatsFeed {
+  readonly revision: number;
+  readonly definitions: readonly MetricDefinition[];
+  snapshot(): StatsSnapshot;
+  history(id: string): number[];
+  subscribe(listener: StatsListener): () => void;
+  subscribeFrames(listener: StatsFrameListener): () => void;
+}
 ```
 
 To display the recorder, assign it to `jolly-stats` or `jolly-stats-board` from

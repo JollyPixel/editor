@@ -77,10 +77,13 @@ interface Runtime<TContext> {
    * across `stop()` and `start()`.
    */
   readonly viewHelper: ViewHelperSettings | null;
+  /** CPU and GPU time of each render and compute pass. */
+  readonly passes: RenderPasses;
 }
 ```
 
-`runtime.metrics.renderer` holds the [renderer counters](./RendererMetrics.md).
+`runtime.metrics.renderer` holds the [renderer counters](./RendererMetrics.md),
+and `runtime.passes` the [render pass timings](./RenderPasses.md).
 
 ## Loading and startup
 

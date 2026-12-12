@@ -18,7 +18,7 @@ document.body.append(stats);
 
 ```ts
 interface StatsElement {
-  recorder: StatsRecorder | null; // property only
+  recorder: StatsFeed | null; // property only, a StatsRecorder or any StatsFeed
   storageKey: string; // attribute storage-key, default "jolly-stats"
   storage: StorageAdapter; // property only, default LocalStorageAdapter
 }
@@ -43,5 +43,5 @@ interface StatsElement {
   An omitted bound follows the history.
 - Colours come from the definition's `palette`, defaulting from `better`.
 - Built-in colours: `--jolly-stats-fps`, `--jolly-stats-ms`,
-  `--jolly-stats-worst`, `--jolly-stats-mb`, and the matching `-bed`
+  `--jolly-stats-worst`, `--jolly-stats-heap`, and the matching `-bed`
   properties.

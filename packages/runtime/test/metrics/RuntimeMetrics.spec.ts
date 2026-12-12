@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
-import { StatsRecorder } from "@jolly-pixel/profiler";
+import {
+  CaptureRecorder,
+  StatsRecorder
+} from "@jolly-pixel/profiler";
 import {
   FrameCadence,
   GameLoop,
@@ -38,7 +41,8 @@ function createMetrics() {
       keyboard: {
         on: () => undefined,
         off: () => undefined
-      }
+      },
+      captures: new CaptureRecorder(recorder)
     }
   );
 

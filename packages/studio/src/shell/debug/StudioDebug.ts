@@ -24,6 +24,8 @@ import "@jolly-pixel/ui/elements/search";
 // Import Internal Dependencies
 import { cardStyles } from "../cardStyles.ts";
 import { assetOpenEvent } from "../assets/assetOpen.ts";
+import "./PlayProfiler.ts";
+import type { PlayProfilerSource } from "./PlayProfiler.ts";
 import {
   PLAY_LOG_CHANGE,
   type PlayEntryRow,
@@ -87,6 +89,8 @@ export class StudioDebug extends LitElement {
   static override styles = [cardStyles, css`
     :host {
       display: flex;
+      flex-direction: column;
+      gap: var(--jolly-space-2);
       width: 100%;
       height: 100%;
     }
@@ -97,6 +101,10 @@ export class StudioDebug extends LitElement {
 
     section.card {
       flex: 1 1 auto;
+    }
+
+    studio-play-profiler {
+      flex: 0 0 260px;
     }
 
     .card-head {
@@ -258,6 +266,9 @@ export class StudioDebug extends LitElement {
       () => log.removeEventListener(PLAY_LOG_CHANGE, changed)
     ];
   });
+  #profiler = new SubscriptionController<PlayProfilerSource>(this, ({ stats }) => [
+    stats.subscribeActive(() => this.requestUpdate())
+  ]);
   #following = true;
 
   constructor() {
@@ -276,6 +287,16 @@ export class StudioDebug extends LitElement {
     return this.#log.current;
   }
 
+  set profiler(
+    profiler: PlayProfilerSource
+  ) {
+    this.#profiler.attach(profiler);
+  }
+
+  get profiler(): PlayProfilerSource | null {
+    return this.#profiler.current;
+  }
+
   protected override willUpdate(): void {
     const body = this._body;
     this.#following = body === null ||
@@ -292,8 +313,12 @@ export class StudioDebug extends LitElement {
   override render(): TemplateResult {
     const log = this.#log.current;
     const counts = log?.counts();
+    const profiler = this.#profiler.current;
 
     return html`
+      ${profiler?.stats.active ?
+        html`<studio-play-profiler .play=${profiler}></studio-play-profiler>` :
+        nothing}
       <section class="card" aria-label="Debug">
         <div class="card-head">
           <jolly-search

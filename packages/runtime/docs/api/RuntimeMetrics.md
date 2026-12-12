@@ -86,8 +86,10 @@ interface Profiler {
 
 The Record action calls `record()`, then `stop()` on the next click and hands
 the capture to `onCapture`. While recording, a status beside it shows the
-elapsed time and the samples taken (`0:07 · 28 samples`). A `Capture` holds
-one sample per recorder flush; see `@jolly-pixel/profiler`. The target's owner
+elapsed time and the samples taken (`0:07 · 28 samples`). It records on
+`runtime.captures`: it follows recordings started elsewhere, and `dispose()`
+leaves a recording running. A `Capture` holds one sample per recorder flush,
+every frame and the spans of its sources; see `@jolly-pixel/profiler`. The target's owner
 shows and hides it; the readout only redraws while it is rendered.
 
 ### ProfilerOptions
@@ -144,3 +146,4 @@ interface ProfilerDrawerOptions extends Omit<ProfilerOptions, "target" | "action
   hidden?: boolean;
 }
 ```
+

@@ -21,8 +21,8 @@ const suite = defineSuite("stats", (bench) => {
     max: 200
   };
   const automatic = {
-    id: "mb",
-    label: "MB"
+    id: "heap",
+    label: "Heap"
   };
 
   let now = 0;

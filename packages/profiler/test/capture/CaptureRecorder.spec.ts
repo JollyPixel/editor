@@ -87,7 +87,8 @@ describe("CaptureRecorder", () => {
         id: "calls",
         label: "draw calls",
         unit: "count",
-        group: "Renderer"
+        group: "Renderer",
+        better: undefined
       }
     );
   });
@@ -131,5 +132,104 @@ describe("CaptureRecorder", () => {
     frame(stats, clock, 100);
 
     assert.equal(capture.stop().samples.length, 2);
+  });
+
+  it("records every frame", () => {
+    const clock = new FakeClock();
+    const stats = new StatsRecorder({ performance: clock });
+    const capture = new CaptureRecorder(stats, { clock });
+
+    clock.time = 100;
+    capture.start();
+    frame(stats, clock, 16);
+    frame(stats, clock, 20);
+
+    assert.deepEqual(capture.stop().frames, [
+      { start: 0, duration: 16 },
+      { start: 16, duration: 20 }
+    ]);
+  });
+
+  it("keeps spans relative to the origin and drops those before it", () => {
+    const clock = new FakeClock();
+    const capture = new CaptureRecorder(new StatsRecorder({ performance: clock }), { clock });
+    capture.span({ name: "idle", start: 0, duration: 1 });
+
+    clock.time = 50;
+    capture.start();
+    capture.span({ name: "early", start: 40, duration: 5 });
+    capture.span({ name: "task", track: "Long frames", start: 60, duration: 80 });
+    capture.span({
+      name: "script",
+      track: "Long frames",
+      start: 70,
+      duration: 30,
+      args: { source: "a.js" }
+    });
+
+    assert.deepEqual(capture.stop().spans, [
+      { name: "task", track: "Long frames", start: 10, duration: 80, args: undefined },
+      { name: "script", track: "Long frames", start: 20, duration: 30, args: { source: "a.js" } }
+    ]);
+  });
+
+  it("starts from an earlier origin, such as page load", () => {
+    const clock = new FakeClock();
+    const capture = new CaptureRecorder(new StatsRecorder({ performance: clock }), { clock });
+
+    clock.time = 300;
+    capture.start({ origin: 0 });
+    capture.span({ name: "boot:load", start: 120, duration: 100 });
+
+    assert.equal(capture.elapsed, 300);
+    const result = capture.stop();
+    assert.equal(result.startedAt, Date.UTC(2026, 11, 12));
+    assert.equal(result.spans[0].start, 120);
+  });
+
+  it("describes the direction of a metric", () => {
+    const clock = new FakeClock();
+    const stats = new StatsRecorder({ performance: clock, refreshInterval: 100 });
+    const capture = new CaptureRecorder(stats, { clock });
+
+    capture.start();
+    frame(stats, clock, 100);
+
+    assert.equal(capture.stop().metrics.find((metric) => metric.id === "fps")?.better, "higher");
+  });
+
+  it("tells subscribers when a recording starts and stops", () => {
+    const capture = new CaptureRecorder(new StatsRecorder());
+    const changes: boolean[] = [];
+    const unsubscribe = capture.subscribe((recording) => changes.push(recording));
+
+    capture.start();
+    capture.start();
+    capture.stop();
+    capture.start();
+    capture.dispose();
+    unsubscribe();
+    capture.start();
+
+    assert.deepEqual(changes, [true, false, true, false]);
+  });
+
+  it("holds what whileRecording acquires for as long as a recording runs", () => {
+    const capture = new CaptureRecorder(new StatsRecorder());
+    const events: string[] = [];
+    capture.start();
+    const release = capture.whileRecording(() => {
+      events.push("acquire");
+
+      return () => events.push("release");
+    });
+
+    capture.stop();
+    capture.start();
+    release();
+    capture.stop();
+    capture.start();
+
+    assert.deepEqual(events, ["acquire", "release", "acquire", "release"]);
   });
 });

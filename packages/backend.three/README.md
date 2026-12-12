@@ -104,6 +104,7 @@ the build setup differs.
   - [Runtime asset options](./docs/runtime/runtime-assets.md): catalogs,
     platform loaders and `ThreeComponentPackage`.
   - [RendererMetrics](./docs/runtime/RendererMetrics.md): renderer counters
+  - [RenderPasses](./docs/runtime/RenderPasses.md): CPU and GPU time per render pass
     and GPU time.
 
 ### ⚙️ Systems
