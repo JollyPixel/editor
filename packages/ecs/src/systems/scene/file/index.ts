@@ -9,5 +9,6 @@ export * from "./definitions/ComponentDefinitions.ts";
 export * from "./definitions/CoordinatorAssetResolver.ts";
 export * from "./live/SceneInstance.ts";
 export * from "./sceneTransform.ts";
+export * from "./sceneLayers.ts";
 export * from "./live/sceneCapture.ts";
 export * from "./FileScene.ts";

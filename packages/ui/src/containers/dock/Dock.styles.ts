@@ -80,6 +80,16 @@ export const dockStyles = css`
     overflow: hidden;
   }
 
+  :host([side="right"]:not([overlay])) .column {
+    --jolly-field-inset-start: 0px;
+    --jolly-field-inset-end: var(--jolly-space-1, 4px);
+    --jolly-field-label-gap: 0px;
+  }
+
+  :host([side="right"]:not([overlay])) .primary {
+    --jolly-field-inset-end: var(--jolly-edge-end, var(--jolly-space-1, 4px));
+  }
+
   .secondary {
     display: none;
   }

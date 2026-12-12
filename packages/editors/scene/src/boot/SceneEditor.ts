@@ -40,6 +40,7 @@ import type { SceneEditing } from "../editing/SceneEditing.ts";
 import { SessionAssetSlots } from "../editing/SessionAssetSlots.ts";
 import type { LinkedEnvironmentOptions } from "../features/environment/LinkedEnvironment.ts";
 import { SCENE_KEYBINDINGS } from "../preferences.ts";
+import { LayerNamesStore } from "../state/LayerNamesStore.ts";
 import type { SceneLease } from "../scene/PrefabScenes.ts";
 import { SceneEditorScene } from "../scene/SceneEditorScene.ts";
 import { PresenceStore } from "../state/PresenceStore.ts";
@@ -121,6 +122,10 @@ export class SceneEditor {
           null :
           (assetId, reveal) => context.shell?.openAsset(assetId, reveal)
       });
+      const layerNames = new LayerNamesStore();
+      context.shell?.onLayerNames((names) => {
+        layerNames.names = names;
+      }, teardown.signal);
       const scene = new SceneEditorScene({
         sceneId,
         document: target.document,
@@ -132,6 +137,7 @@ export class SceneEditor {
         components: kProjectComponents,
         assetSlots,
         presence: new PresenceStore(),
+        layerNames,
         preferences: context.preferences,
         log: shell.log,
         keyBindings: followKeyBindings(

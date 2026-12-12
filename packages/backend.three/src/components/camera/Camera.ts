@@ -2,6 +2,7 @@
 import * as THREE from "three/webgpu";
 import {
   ActorComponent,
+  LayerMask,
   type Actor,
   Systems
 } from "@jolly-pixel/ecs";
@@ -50,6 +51,11 @@ export interface CameraOptions {
    */
   depth?: number;
   /**
+   * Layers the camera draws, as a `LayerMask` or its bits.
+   * @default LayerMask.ALL
+   */
+  cullingMask?: LayerMask | number;
+  /**
    * Whether to automatically add a THREE.AudioListener to the camera for 3D audio.
    * @default false
    */
@@ -76,12 +82,14 @@ export type CameraSettings = Pick<
   | "orthographicScale"
   | "viewport"
   | "depth"
+  | "cullingMask"
 >;
 
 export type ResolvedCameraSettings = Required<
-  Omit<CameraSettings, "viewport">
+  Omit<CameraSettings, "viewport" | "cullingMask">
 > & {
   viewport: Systems.Viewport | null;
+  cullingMask: LayerMask;
 };
 
 export const CAMERA_DEFAULTS = {
@@ -92,6 +100,7 @@ export const CAMERA_DEFAULTS = {
   orthographicScale: 1,
   viewport: null,
   depth: 0,
+  cullingMask: LayerMask.ALL,
   addAudioListener: false,
   postProcessing: null,
   render: true
@@ -132,6 +141,7 @@ export class CameraComponent<
 
     this.#projection = createCameraProjection(this.#settings.projectionMode);
     this.#writeProjection();
+    this.#writeCullingMask();
     if (addAudioListener) {
       this.threeCamera.add(actor.world.audio.listener);
     }
@@ -155,6 +165,10 @@ export class CameraComponent<
 
   get viewport(): Systems.Viewport | null {
     return this.#settings.viewport;
+  }
+
+  get cullingMask(): LayerMask {
+    return this.#settings.cullingMask;
   }
 
   awake(): void {
@@ -204,6 +218,7 @@ export class CameraComponent<
       this.#switchProjection();
     }
     this.#writeProjection();
+    this.#writeCullingMask();
 
     return this;
   }
@@ -217,6 +232,10 @@ export class CameraComponent<
     this.#projection.write(this.#settings, aspect);
   }
 
+  #writeCullingMask(): void {
+    this.threeCamera.layers.mask = this.#settings.cullingMask.bits | 0;
+  }
+
   #switchProjection(): void {
     const previous = this.threeCamera;
     this.#projection = createCameraProjection(this.#settings.projectionMode);
@@ -224,7 +243,6 @@ export class CameraComponent<
     if (previous.children.length > 0) {
       this.threeCamera.add(...previous.children);
     }
-    this.threeCamera.layers.mask = previous.layers.mask;
   }
 }
 
@@ -239,7 +257,8 @@ function resolveSettings(
     far = current.far,
     orthographicScale = current.orthographicScale,
     viewport = current.viewport,
-    depth = current.depth
+    depth = current.depth,
+    cullingMask = current.cullingMask
   } = settings;
 
   return {
@@ -251,6 +270,7 @@ function resolveSettings(
     viewport: viewport === null || viewport instanceof Systems.Viewport ?
       viewport :
       new Systems.Viewport(viewport),
-    depth
+    depth,
+    cullingMask: cullingMask instanceof LayerMask ? cullingMask : new LayerMask(cullingMask)
   };
 }

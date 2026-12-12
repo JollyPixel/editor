@@ -18,6 +18,7 @@ const kSectionNames: Readonly<Record<SettingsSectionName, string>> = {
   kindFilter: "kind filter",
   game: "default scene",
   physics: "physics settings",
+  layers: "layer names",
   loop: "game loop settings",
   snapshot: "snapshot settings",
   audit: "audit retention",

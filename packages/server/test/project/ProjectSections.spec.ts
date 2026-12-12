@@ -7,8 +7,12 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  COLLISION_LAYER_COUNT,
+  LAYER_NAME_MAX_LENGTH,
   PROJECT_LINKS_MAX,
   PROJECT_LINK_MAX_LENGTH,
+  RENDER_LAYER_COUNT,
+  layersSectionSchema,
   linksSectionSchema
 } from "#src/project/ProjectSections.ts";
 
@@ -53,5 +57,42 @@ describe("linksSectionSchema", () => {
 
     assert.equal(linksSectionSchema.safeParse(tooMany).success, false);
     assert.equal(linksSectionSchema.safeParse([tooLong]).success, false);
+  });
+});
+
+describe("layersSectionSchema", () => {
+  test("keeps each layer's name at its index, trimmed", () => {
+    assert.deepEqual(
+      layersSectionSchema.parse({
+        render: [" World ", "", "UI"],
+        collision: ["Players"]
+      }),
+      {
+        render: ["World", "", "UI"],
+        collision: ["Players"]
+      }
+    );
+  });
+
+  test("refuses more names than layers and names longer than the limit", () => {
+    const name = "x".repeat(LAYER_NAME_MAX_LENGTH + 1);
+
+    assert.deepEqual(
+      [
+        layersSectionSchema.safeParse({
+          render: Array.from({ length: RENDER_LAYER_COUNT + 1 }, () => ""),
+          collision: []
+        }).success,
+        layersSectionSchema.safeParse({
+          render: [],
+          collision: Array.from({ length: COLLISION_LAYER_COUNT + 1 }, () => "")
+        }).success,
+        layersSectionSchema.safeParse({
+          render: [name],
+          collision: []
+        }).success
+      ],
+      [false, false, false]
+    );
   });
 });

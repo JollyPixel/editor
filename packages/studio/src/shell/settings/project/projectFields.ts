@@ -1,9 +1,11 @@
 // Import Third-party Dependencies
 import type { JoinMode } from "@jolly-pixel/accounts";
-import type {
-  AuditSection,
-  FrameRateMode,
-  SnapshotSection
+import {
+  LAYER_NAME_MAX_LENGTH,
+  type AuditSection,
+  type FrameRateMode,
+  type LayersSection,
+  type SnapshotSection
 } from "@jolly-pixel/server";
 import type { JollyOption } from "@jolly-pixel/ui";
 
@@ -131,6 +133,27 @@ export function smoothPacingCaption(
     "Frame times snap to the display refresh, so pixel-snapped motion " +
     "does not stutter." :
     "Frame times follow the clock; pixel-snapped motion may stutter.";
+}
+
+export function renameLayer(
+  layers: LayersSection,
+  set: keyof LayersSection,
+  layer: number,
+  name: string
+): LayersSection {
+  const names = Array.from(
+    { length: Math.max(layers[set].length, layer + 1) },
+    (_, index) => layers[set][index] ?? ""
+  );
+  names[layer] = name.trim().slice(0, LAYER_NAME_MAX_LENGTH);
+  while (names.length > 0 && names.at(-1) === "") {
+    names.pop();
+  }
+
+  return {
+    ...layers,
+    [set]: names
+  };
 }
 
 function keepsForever(

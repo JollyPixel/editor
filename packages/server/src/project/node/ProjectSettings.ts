@@ -114,6 +114,7 @@ export class ProjectSettings {
     },
     game: this.#valueSection("game"),
     physics: this.#valueSection("physics"),
+    layers: this.#valueSection("layers"),
     loop: this.#valueSection("loop"),
     snapshot: this.#valueSection(
       "snapshot",
@@ -197,7 +198,14 @@ export class ProjectSettings {
   }
 
   archived(): ArchivedSettings {
-    const { kindFilter, game, physics, loop, links } = this.sections();
+    const {
+      kindFilter,
+      game,
+      physics,
+      layers,
+      loop,
+      links
+    } = this.sections();
 
     return archivedSettings({
       kinds: this.#kindOptions(),
@@ -207,6 +215,7 @@ export class ProjectSettings {
       kindFilter,
       game,
       physics,
+      layers,
       loop,
       links
     });

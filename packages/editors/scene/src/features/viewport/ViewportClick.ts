@@ -18,6 +18,7 @@ import type {
 import type { SelectionStore } from "../../state/SelectionStore.ts";
 import type { ActorMover } from "./ActorMover.ts";
 import {
+  actorRaycaster,
   castActor,
   pivotPoint,
   type ActorResolver
@@ -51,7 +52,7 @@ interface Press {
 
 export class ViewportClick extends ActorComponent {
   #options: ViewportClickOptions;
-  #raycaster = new THREE.Raycaster();
+  #raycaster = actorRaycaster();
   #pointer = new THREE.Vector2();
   #press: Press | null = null;
 

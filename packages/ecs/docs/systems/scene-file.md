@@ -48,6 +48,7 @@ interface SceneActorFile {
   name: string;
   parentId: string | null;
   visible: boolean;
+  layers?: number; // LayerMask bits, see Layers; absent is layer 0 only
   transform: {
     position: Vector3JSON;
     rotation: Vector3JSON; // Euler angles in degrees, XYZ order
@@ -91,6 +92,17 @@ type ColorJSON = string; // "#rrggbb"
   it then gets a new random one.
 - ECS reads the decoded form. A file with an identity transform or
   `visible: true` left out must be decoded before it reaches ECS.
+
+## Layers
+
+An actor's `layers` holds the bits of its [`LayerMask`](../actor/actor.md#layers),
+in both modes. A file leaves it out for layer 0 only, and a capture writes it
+only for another mask.
+
+`readSceneLayers(file)` returns the `LayerMask` of an actor file, `LayerMask.DEFAULT`
+when `layers` is absent. `captureSceneLayers(mask)` returns `{ layers }` to
+spread into an actor file, or `{}` for `LayerMask.DEFAULT`.
+`readSceneLayers` throws a `RangeError` for bits out of range.
 
 ## Render hints
 
@@ -163,6 +175,7 @@ interface SceneOverridesFile {
 interface SceneActorOverrideFile {
   name?: string;
   visible?: boolean;
+  layers?: number;
   transform?: Partial<SceneTransformFile>;
 }
 
@@ -645,9 +658,10 @@ Moves the actor under the actor of `parentId`, or to the root for `null`,
 keeping its local transform. With `anchor`, the actor hangs from that anchor
 of the new parent; without it, from the parent's origin.
 
-### write(id, { name, visible, transform }): void
+### write(id, { name, visible, layers, transform }): void
 
-Writes the name, visibility and transform of an actor file to a built actor.
+Writes the name, visibility, layers and transform of an actor file to a built
+actor. Without `layers`, the actor goes back to layer 0 only.
 
 ### rebuildComponent(actorId, entry): void
 

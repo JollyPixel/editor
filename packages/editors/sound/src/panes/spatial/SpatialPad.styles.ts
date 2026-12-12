@@ -11,7 +11,11 @@ export const spatialPadStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--jolly-space-2);
-    padding-inline-end: var(--jolly-space-2);
+    padding-inline-end: var(--jolly-field-inset-end, 0);
+  }
+
+  .body > * {
+    --jolly-field-inset-end: 0px;
   }
 
   .pad {

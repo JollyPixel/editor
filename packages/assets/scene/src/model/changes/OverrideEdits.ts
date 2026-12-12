@@ -19,7 +19,8 @@ export type ActorOverriddenCommand = Extract<SceneCommand, { action: "actor-over
 export type ComponentOverriddenCommand = Extract<SceneCommand, { action: "component-overridden"; }>;
 export type OverrideCommand = ActorOverriddenCommand | ComponentOverriddenCommand;
 export type OverrideGroup = keyof SceneOverridesJSON;
-export type ActorOverrideFields = Pick<SceneActorJSON, "name" | "visible"> & SceneTransformJSON;
+export type ActorOverrideFields =
+  Required<Pick<SceneActorJSON, "name" | "visible" | "layers">> & SceneTransformJSON;
 
 export interface OverrideEdit {
   readonly group: OverrideGroup;
@@ -87,10 +88,16 @@ export class ActorEdit implements OverrideEdit {
   static #entry(
     fields: Partial<ActorOverrideFields>
   ): SceneActorOverrideJSON | undefined {
-    const { name, visible, ...transform } = fields;
+    const {
+      name,
+      visible,
+      layers,
+      ...transform
+    } = fields;
     const entry: SceneActorOverrideJSON = {
       ...name === undefined ? {} : { name },
       ...visible === undefined ? {} : { visible },
+      ...layers === undefined ? {} : { layers },
       ...hasKeys(transform) ? { transform } : {}
     };
 

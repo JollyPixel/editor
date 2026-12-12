@@ -22,6 +22,7 @@ import {
   MAP_RECORD,
   session
 } from "../helpers/studioSession.ts";
+import { layerNamesSource } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
 const kSceneRecord: AssetRecordData = {
@@ -57,7 +58,8 @@ function playSession(
         identity: null,
         preferences,
         renewal: null,
-        project: null
+        project: null,
+        layerNames: layerNamesSource()
       },
       play: {
         project: new FakeProject()

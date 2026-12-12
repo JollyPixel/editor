@@ -20,6 +20,7 @@ import {
 import { STUDIO_PAGES } from "../../src/shell/studioPages.ts";
 import { idleShare } from "./catalogShare.ts";
 import { createHomeTab } from "./editorTabs.ts";
+import { layerNamesSource } from "./gameSettings.ts";
 
 // CONSTANTS
 export const MAP_RECORD: AssetRecordData = {
@@ -117,7 +118,8 @@ export function session(
       identity: null,
       preferences: new Preferences(),
       renewal: null,
-      project: null
+      project: null,
+      layerNames: layerNamesSource()
     },
     scopes: new PreferenceScopes(SHELL_PREFERENCES, []),
     launchOrigin: "http://localhost",

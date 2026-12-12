@@ -64,6 +64,42 @@ test("label-less fields inset their value symmetrically", async({ page }) => {
     expect(Math.round(description.x - outer.x))
       .toBe((await insets(field)).start);
   });
+
+  await test.step("a raised end inset leaves the start at the smaller inset", async() => {
+    const field = row("unlabeled");
+    await field.evaluate((element: HTMLElement) => {
+      element.style.setProperty("--jolly-field-inset-start", "0px");
+      element.style.setProperty("--jolly-field-inset-end", "4px");
+    });
+
+    expect(await insets(field)).toEqual({ start: 0, end: 4 });
+  });
+});
+
+test("a zero label gap puts the label at the start inset unless a lock gutter shows", async({ page }) => {
+  await openExample(page, "scenarios/unlabeled-fields");
+
+  const field = fieldRow(page, "jolly-text", "labelled");
+  async function labelStart(): Promise<number> {
+    const [outer, label] = await Promise.all([
+      measureBox(field),
+      measureBox(field.locator(".label"))
+    ]);
+
+    return Math.round(label.x - outer.x);
+  }
+
+  await field.evaluate((element: HTMLElement) => {
+    element.style.setProperty("--jolly-field-inset-start", "0px");
+    element.style.setProperty("--jolly-field-label-gap", "0px");
+    element.style.setProperty("--jolly-gutter-width", "0px");
+  });
+  expect(await labelStart()).toBe(0);
+
+  await field.evaluate((element: HTMLElement) => {
+    element.style.setProperty("--jolly-gutter-width", "14px");
+  });
+  expect(await labelStart()).toBe(18);
 });
 
 test.describe("field layout", () => {

@@ -74,6 +74,7 @@ export interface SceneAnchorFile {
 export interface SceneActorOverrideFile {
   name?: string;
   visible?: boolean;
+  layers?: number;
   transform?: Partial<SceneTransformFile>;
 }
 
@@ -117,6 +118,11 @@ export interface SceneActorFile {
   name: string;
   parentId: string | null;
   visible: boolean;
+  /**
+   * The bits of a `LayerMask`.
+   * @default 1
+   */
+  layers?: number;
   /**
    * Relative to the anchor when the actor has one, else to its parent.
    */

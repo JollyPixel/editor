@@ -7,6 +7,7 @@ import {
 import { Transform } from "./transform/Transform.ts";
 import { ActorComponents } from "./ActorComponents.ts";
 import { RenderHints } from "./RenderHints.ts";
+import { LayerMask } from "./LayerMask.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
 import type {
@@ -35,7 +36,10 @@ export interface ActorOptions<
   name: string;
   parent?: Actor<TContext> | null;
   visible?: boolean;
-  layer?: number | number[];
+  /**
+   * @default LayerMask.DEFAULT
+   */
+  layers?: LayerMask;
   persistentId?: string;
   persistent?: boolean;
   /**
@@ -59,6 +63,7 @@ export class Actor<
   readonly transform: Transform;
 
   #name: string;
+  #layers: LayerMask;
   #parent: Actor<TContext> | null;
   #active = true;
   #awoken = false;
@@ -73,7 +78,7 @@ export class Actor<
       name,
       parent = null,
       visible = true,
-      layer,
+      layers = LayerMask.DEFAULT,
       persistentId,
       persistent = false,
       render = parent?.render ?? RenderHints.NONE
@@ -97,11 +102,8 @@ export class Actor<
 
     this.node = graph.createNode(this);
     this.node.rename(name);
-    if (layer !== undefined) {
-      for (const enabled of Array.isArray(layer) ? layer : [layer]) {
-        this.node.enableLayer(enabled);
-      }
-    }
+    this.#layers = layers;
+    this.node.applyLayers(layers);
 
     this.transform = new Transform(this.node);
     this.transform.visible = visible;
@@ -124,6 +126,19 @@ export class Actor<
   ) {
     this.#name = name;
     this.node.rename(name);
+  }
+
+  get layers(): LayerMask {
+    return this.#layers;
+  }
+
+  set layers(
+    layers: LayerMask
+  ) {
+    if (!this.#layers.equals(layers)) {
+      this.#layers = layers;
+      this.node.applyLayers(layers);
+    }
   }
 
   get status(): ActorStatus {

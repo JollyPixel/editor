@@ -32,7 +32,10 @@ import { StudioInvitations } from "../invitations/StudioInvitations.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
 import { AccountPreferences } from "../preferences/AccountPreferences.ts";
 import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
-import { StudioProjectSettings } from "../project/StudioProjectSettings.ts";
+import {
+  type LayerNamesSource,
+  StudioProjectSettings
+} from "../project/StudioProjectSettings.ts";
 import { StudioShareLinks } from "../shares/StudioShareLinks.ts";
 import { SessionRenewal } from "./SessionRenewal.ts";
 import { STUDIO_USER_CHANGE } from "./StudioUser.ts";
@@ -166,6 +169,10 @@ export class StudioSignedIn extends EventTarget {
     return {
       project: this.project
     };
+  }
+
+  get layerNames(): LayerNamesSource {
+    return this.project;
   }
 
   get preferences(): Preferences {

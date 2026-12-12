@@ -6,6 +6,7 @@ import type {
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
+import type { LayerSet } from "../shell/LayerNames.ts";
 import type {
   ContentBounds,
   ContentFit
@@ -100,8 +101,31 @@ export interface VectorRow<TData = unknown> extends RowBase<TData> {
   step?: number;
 }
 
+export interface LayersGrid {
+  /**
+   * Project layer names the cells show.
+   * @default "render"
+   */
+  set?: LayerSet;
+  /**
+   * Cells shown, for layers 0 to `count - 1`.
+   * @default 20
+   */
+  count?: number;
+  /**
+   * Cells on each row of a two-row block.
+   * @default 5
+   */
+  columns?: number;
+}
+
+export interface LayersRow<TData = unknown> extends RowBase<TData>, LayersGrid {
+  control: "layers";
+}
+
 export type FieldRow<TData = unknown> =
   | NumberRow<TData>
+  | LayersRow<TData>
   | BooleanRow<TData>
   | ColorRow<TData>
   | ChoiceRow<TData>
@@ -179,6 +203,19 @@ export class FormRows<TData> {
       path,
       label,
       ...bounds
+    };
+  }
+
+  layers(
+    path: FieldPath<TData>,
+    label: string,
+    grid: LayersGrid = {}
+  ): LayersRow<TData> {
+    return {
+      control: "layers",
+      path,
+      label,
+      ...grid
     };
   }
 

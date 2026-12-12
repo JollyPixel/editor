@@ -499,7 +499,8 @@ export class StudioSettings extends LitElement {
           {
             game: drafts.section("game").current,
             physics: drafts.section("physics").current,
-            loop: drafts.section("loop").current
+            loop: drafts.section("loop").current,
+            layers: drafts.section("layers").current
           },
           {
             catalog: this.catalog,

@@ -17,6 +17,13 @@ export interface ActorHit {
   distance: number;
 }
 
+export function actorRaycaster(): THREE.Raycaster {
+  const raycaster = new THREE.Raycaster();
+  raycaster.layers.enableAll();
+
+  return raycaster;
+}
+
 export function castActor(
   aimed: THREE.Raycaster,
   scene: THREE.Object3D,

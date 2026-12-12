@@ -115,6 +115,26 @@ describe("ComponentInspection", () => {
     );
   });
 
+  test("shows a camera's culling mask as a layer grid over every layer by default", () => {
+    const cullingMask = rowAt(inspect("Camera", {}), "cullingMask");
+
+    assert.equal(cullingMask.row.control, "layers");
+    assert.equal(cullingMask.value, 0xFFFFFFFF);
+  });
+
+  test("shows a collider's collision layer and mask as 16-cell layer grids", () => {
+    const colliders = listAt(inspect("RigidBody", { colliders: [kUnitBoxCollider] }), "colliders");
+    const memberships = itemRow(colliders, 0, "groups", "memberships");
+    const filter = itemRow(colliders, 0, "groups", "filter");
+
+    assert.deepEqual(
+      [memberships.row.control, memberships.row.label, filter.row.label],
+      ["layers", "Collision layer", "Collision mask"]
+    );
+    assert.equal(memberships.row.control === "layers" && memberships.row.count, 16);
+    assert.equal(filter.value, 0xFFFF);
+  });
+
   test("drops the previous shape's fields when an item's shape type changes", () => {
     const inspection = inspect("RigidBody", { colliders: [kUnitBoxCollider] });
     const colliders = listAt(inspection, "colliders");

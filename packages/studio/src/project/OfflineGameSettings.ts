@@ -3,16 +3,23 @@ import * as z from "zod";
 import {
   DEFAULT_PROJECT_SECTIONS,
   gameSectionSchema,
+  layersSectionSchema,
   loopSectionSchema,
   physicsSectionSchema,
   type GameSection,
   type GameSettings,
+  type LayersSection,
   type LoopSection,
   type PhysicsSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import { GAME_CHANGE } from "./StudioProjectSettings.ts";
+import {
+  GAME_CHANGE,
+  LAYERS_CHANGE,
+  type LayerNamesSource
+} from "./StudioProjectSettings.ts";
+import { LiveSection } from "./LiveSection.ts";
 
 // CONSTANTS
 export const OFFLINE_GAME_CHANGE = "offline-game-change";
@@ -20,18 +27,24 @@ const kStoragePrefix = "jolly-pixel:offline-game:";
 const kSectionsSchema = z.object({
   game: gameSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.game),
   physics: physicsSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.physics),
-  loop: loopSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.loop)
+  loop: loopSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.loop),
+  layers: layersSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.layers)
 });
 
 export interface OfflineGameSections extends GameSettings {
   readonly game: GameSection;
 }
 
-export class OfflineGameSettings extends EventTarget {
+interface StoredOfflineSettings extends OfflineGameSections {
+  readonly layers: LayersSection;
+}
+
+export class OfflineGameSettings extends EventTarget implements LayerNamesSource {
   readonly name: string;
 
   #key: string;
-  #sections: OfflineGameSections;
+  #sections: StoredOfflineSettings;
+  #layers: LiveSection<LayersSection>;
 
   constructor(
     name: string
@@ -40,6 +53,7 @@ export class OfflineGameSettings extends EventTarget {
     this.name = name;
     this.#key = `${kStoragePrefix}${name}`;
     this.#sections = this.#read();
+    this.#layers = new LiveSection(this, LAYERS_CHANGE, this.#sections.layers);
     globalThis.window?.addEventListener("storage", (event) => {
       if (event.key === this.#key) {
         this.#apply(this.#read());
@@ -59,8 +73,12 @@ export class OfflineGameSettings extends EventTarget {
     return this.#sections.loop;
   }
 
+  get layers(): LayersSection {
+    return this.#layers.value;
+  }
+
   update(
-    sections: Partial<OfflineGameSections>
+    sections: Partial<StoredOfflineSettings>
   ): void {
     const next = {
       ...this.#sections,
@@ -75,17 +93,18 @@ export class OfflineGameSettings extends EventTarget {
   }
 
   #apply(
-    sections: OfflineGameSections
+    sections: StoredOfflineSettings
   ): void {
     const started = sections.game.start !== this.#sections.game.start;
     this.#sections = sections;
     if (started) {
       this.dispatchEvent(new Event(GAME_CHANGE));
     }
+    this.#layers.replace(sections.layers);
     this.dispatchEvent(new Event(OFFLINE_GAME_CHANGE));
   }
 
-  #read(): OfflineGameSections {
+  #read(): StoredOfflineSettings {
     return kSectionsSchema.parse(parseJson(readStorage(this.#key)) ?? {});
   }
 }

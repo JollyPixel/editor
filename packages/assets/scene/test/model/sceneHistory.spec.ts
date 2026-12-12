@@ -41,6 +41,7 @@ describe("scene history", () => {
     })],
     ["renaming an actor", (document) => document.rename("B", "Bee")],
     ["hiding an actor", (document) => document.changeVisibility("B", false)],
+    ["putting an actor on other layers", (document) => document.changeLayers("B", 0b1010)],
     ["transforming an actor", (document) => document.transform("C", {
       rotation: { x: 0, y: 90, z: 0 }
     })],

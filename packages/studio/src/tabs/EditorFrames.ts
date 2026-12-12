@@ -23,6 +23,10 @@ import { EditorFrame } from "./EditorFrame.ts";
 import { EditorWindow } from "./EditorWindow.ts";
 import { IframeTarget } from "./IframeTarget.ts";
 import { FrameNotifications } from "./FrameNotifications.ts";
+import {
+  LAYERS_CHANGE,
+  type LayerNamesSource
+} from "../project/StudioProjectSettings.ts";
 
 // CONSTANTS
 const kMinWindowWidth = 640;
@@ -61,6 +65,10 @@ export interface EditorFramesOptions {
    */
   preferences: Preferences;
   /**
+   * Sent with each launch, and every later change pushed to every frame.
+   */
+  layerNames: LayerNamesSource;
+  /**
    * Which scopes each editor reads, and so may update.
    */
   scopes: Pick<PreferenceScopes, "readBy">;
@@ -88,6 +96,7 @@ export class EditorFrames {
   #identity: () => LaunchIdentity | null;
   #consoles: Pick<FrameConsoles, "connect" | "focus"> | undefined;
   #preferences: Preferences;
+  #layerNames: LayerNamesSource;
   #scopes: Pick<PreferenceScopes, "readBy">;
   #stopPreferences: () => void;
   #onShellCommand: ((command: ShellCommand, from: string) => void) | undefined;
@@ -107,6 +116,7 @@ export class EditorFrames {
     this.#identity = options.identity ?? (() => null);
     this.#consoles = options.consoles;
     this.#preferences = options.preferences;
+    this.#layerNames = options.layerNames;
     this.#scopes = options.scopes;
     this.#onShellCommand = options.onShellCommand;
     this.#notifications = new FrameNotifications(options.notifications);
@@ -118,6 +128,11 @@ export class EditorFrames {
     window.addEventListener("message", this.#onMessage, { signal });
     window.addEventListener("pagehide", this.#closeWindows, { signal });
     this.#appearance.watch(this.#shareAppearance, signal);
+    this.#layerNames.addEventListener(
+      LAYERS_CHANGE,
+      this.#shareLayerNames,
+      { signal }
+    );
     this.#stopPreferences = this.#preferences.subscribe(
       this.#sharePreferences
     );
@@ -335,6 +350,7 @@ export class EditorFrames {
       preferences: Object.fromEntries(
         [...this.#preferences].filter(([scope]) => frame.reads.has(scope))
       ),
+      layerNames: this.#layerNames.layers,
       ports
     }, stops);
   }
@@ -407,6 +423,16 @@ export class EditorFrames {
           overrides
         });
       }
+    }
+  };
+
+  readonly #shareLayerNames = (): void => {
+    const layerNames = this.#layerNames.layers;
+    for (const { frame } of this.#frames.values()) {
+      frame.post({
+        type: "jolly-layer-names",
+        layerNames
+      });
     }
   };
 

@@ -1,6 +1,7 @@
 export * from "./Actor.ts";
 export * from "./ActorComponent.ts";
 export * from "./ActorComponents.ts";
+export { LayerMask } from "./LayerMask.ts";
 export {
   RenderHints,
   type RenderHintsJSON

@@ -100,17 +100,20 @@ commits a concrete value.
 
 - `--jolly-field-inset-start` sets the space before the label, default
   `--jolly-space-1`. It also indents description and error lines.
+- `--jolly-field-label-gap` sets the space between the start inset and the
+  label text, default `--jolly-space-1`. It stays at least `--jolly-space-1`
+  after a lock gutter wider than `0px`.
 - `--jolly-field-inset-end` sets the space after the value, default `0px`, so
   a filled control ends flush with its container and the folder header edge.
-  An unlabeled field uses it on both sides. Raise it only when a row ends in
-  text.
-- `jolly-property-row` and a `jolly-separator` caption follow the same insets,
-  so they stay aligned with the labels.
+  An unlabeled field starts at the smaller of both insets. Raise it only when
+  a row ends in text or meets the window edge.
+- `jolly-property-row`, a `jolly-separator` caption and stacked values follow
+  the same insets and label gap, so they stay aligned with the labels.
 - Set the start inset to `0px` inside a padded container, such as a dialog
   body.
 - `fieldTextIndent` sets `margin-inline-start` to the distance from a field's
-  start edge to its label text, from the gutter width and start inset where it
-  is used. Put it in a rule to line other text up with the labels.
+  start edge to its label text, from the gutter width, start inset and label gap
+  where it is used. Put it in a rule to line other text up with the labels.
 
 ## Lead space
 

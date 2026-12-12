@@ -17,7 +17,10 @@ import type { SceneBinding } from "../../scene/SceneBinding.ts";
 import { roundedVector } from "../../scene/sceneTransform.ts";
 import type { DraftChannel } from "../../state/DraftTrack.ts";
 import type { SelectionStore } from "../../state/SelectionStore.ts";
-import { castActor } from "./actorHit.ts";
+import {
+  actorRaycaster,
+  castActor
+} from "./actorHit.ts";
 import { DraftGesture } from "./DraftGesture.ts";
 import {
   actorSnap,
@@ -61,7 +64,7 @@ export class ActorMover {
   #options: ActorMoverOptions;
   #gesture: DraftGesture<SceneTransformPatch>;
   #session: MoveSession | null = null;
-  #raycaster = new THREE.Raycaster();
+  #raycaster = actorRaycaster();
 
   cancel = (): void => {
     this.#session = null;

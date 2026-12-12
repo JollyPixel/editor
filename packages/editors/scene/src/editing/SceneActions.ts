@@ -275,6 +275,13 @@ export class SceneActions {
     return this.#writes.changeVisibility(id, visible);
   }
 
+  changeLayers(
+    id: string,
+    layers: number
+  ): boolean {
+    return this.#writes.changeLayers(id, layers);
+  }
+
   changeComponentAssets(
     id: string,
     assets: Record<string, AssetReferenceJSON | null>

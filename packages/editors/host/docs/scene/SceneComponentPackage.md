@@ -284,12 +284,19 @@ field breaks the build:
 ```ts
 class FormRows<TData> {
   number(path: FieldPath<TData>, label: string, bounds?: NumberBounds): NumberRow<TData>;
+  layers(path: FieldPath<TData>, label: string, grid?: LayersGrid): LayersRow<TData>;
   boolean(path: FieldPath<TData>, label: string): BooleanRow<TData>;
   color(path: FieldPath<TData>, label: string): ColorRow<TData>;
   choice(path: FieldPath<TData>, label: string, options: readonly ChoiceOption[]): ChoiceRow<TData>;
   vector(path: FieldPath<TData>, label: string, bounds?: NumberBounds): VectorRow<TData>;
   asset(slot: string, label: string, type: AssetType<unknown>): AssetRow;
   list(key: ListKey<TData>, label: string, list: ListItems<Item>): ListRow;
+}
+
+interface LayersGrid {
+  set?: LayerSet; // project layer names the cells show; default "render"
+  count?: number; // cells, for layers 0 to count - 1; default 20
+  columns?: number; // cells on each row of a two-row block; default 5
 }
 
 interface ListItems<TItem> {
@@ -313,6 +320,11 @@ interface ListItemAction<TItem> {
 - A `choice` row with `resets: true` replaces its parent object instead of
   merging into it. Its value also picks the defaults that the other rows of
   that object show.
+- A `layers` row edits a number as a bit mask, one cell per layer, numbered
+  from 1 for layer 0. Each cell shows the project's name for its layer, from
+  the `set` names (Settings › Project › Game in the studio). The `Camera`
+  culling mask and the collision layer and mask of each `Rigid body` collider
+  (`set: "collision"`) use it.
 - A `vector` row edits an `{ x, y, z }` object, or `{ x, y }` and
   `{ x, y, z, w }` with `size: 2` or `size: 4`.
 - Any field row takes an optional `fallback`, the value shown and used as the

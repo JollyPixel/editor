@@ -26,12 +26,17 @@ export class ActorWrites {
 
   canWriteActor(
     id: string,
-    { name, visible, transform = {} }: SceneActorOverrideJSON
+    {
+      name,
+      visible,
+      layers,
+      transform = {}
+    }: SceneActorOverrideJSON
   ): boolean {
-    const touchesHierarchy = name !== undefined || visible !== undefined;
+    const touchesNode = name !== undefined || visible !== undefined || layers !== undefined;
     const touchesTransform = Object.keys(transform).length > 0;
 
-    return (!touchesHierarchy || this.#access.can("hierarchy", id)) &&
+    return (!touchesNode || this.#access.can("hierarchy", id)) &&
       (!touchesTransform || this.canTransform(id));
   }
 
@@ -67,6 +72,13 @@ export class ActorWrites {
     visible: boolean
   ): boolean {
     return this.canWriteActor(id, { visible }) && this.#document.changeVisibility(id, visible);
+  }
+
+  changeLayers(
+    id: string,
+    layers: number
+  ): boolean {
+    return this.canWriteActor(id, { layers }) && this.#document.changeLayers(id, layers);
   }
 
   changeRender(

@@ -40,6 +40,19 @@ describe("SceneBinding", () => {
     assert.deepEqual(environments, [document.tree.environment]);
   });
 
+  test("puts an actor on the layers of the document, and back on the default one", () => {
+    const document = new SceneDocument();
+    const id = document.addActor({ name: "Hud" })!;
+    const { binding } = createProbeBinding(document);
+
+    document.changeLayers(id, 0b1010);
+    const moved = [...binding.actor(id)!.layers.layers()];
+    document.changeLayers(id, 1);
+
+    assert.deepEqual(moved, [1, 3]);
+    assert.strictEqual(binding.actor(id)!.layers.bits, 1);
+  });
+
   test("builds an added subtree under its parent and forgets a removed one", () => {
     const document = new SceneDocument();
     const rootId = document.addActor({ name: "Root" })!;

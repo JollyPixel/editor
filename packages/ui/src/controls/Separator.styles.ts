@@ -2,7 +2,7 @@
 import { css } from "lit";
 
 // Import Internal Dependencies
-import { fieldTextIndent } from "../field/fieldMixins.ts";
+import { fieldLabelGap, fieldTextIndent } from "../field/fieldMixins.ts";
 
 export const separatorStyles = css`
   :host {
@@ -41,7 +41,12 @@ export const separatorStyles = css`
       )
       auto
       minmax(0, 1fr);
-    gap: var(--jolly-space-1, 4px);
+  }
+
+  .labelled .caption {
+    ${fieldLabelGap}
+
+    margin-inline: var(--jolly-field-label-offset) var(--jolly-space-1, 4px);
   }
 
   .unlabelled {

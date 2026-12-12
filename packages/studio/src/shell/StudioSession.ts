@@ -39,7 +39,10 @@ import {
 } from "../tabs/EditorTabs.ts";
 import { SavedTabs } from "../tabs/SavedTabs.ts";
 import { REMOTE_STATE_CHANGE } from "../api/RemoteState.ts";
-import type { StudioProjectSettings } from "../project/StudioProjectSettings.ts";
+import type {
+  LayerNamesSource,
+  StudioProjectSettings
+} from "../project/StudioProjectSettings.ts";
 import { PreviewFrame } from "../preview/PreviewFrame.ts";
 import {
   PLAY_LAUNCH,
@@ -95,6 +98,10 @@ export interface StudioSessionUser {
    * Marks the Settings tab unsaved while its drafts differ from the project.
    */
   readonly project: StudioProjectSettings | null;
+  /**
+   * Sent to each frame with its launch, then on every change.
+   */
+  readonly layerNames: LayerNamesSource;
 }
 
 export interface StudioSessionConsole {
@@ -191,6 +198,7 @@ export class StudioSession {
         undefined :
         new FrameConsoles({ commands }),
       preferences: user.preferences,
+      layerNames: user.layerNames,
       scopes: options.scopes,
       notifications: options.notifications,
       onShellCommand: this.#onShellCommand

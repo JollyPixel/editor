@@ -14,6 +14,7 @@ import type {
   SceneComponentView,
   SceneTemplateReferenceJSON
 } from "@jolly-pixel/asset.scene/client";
+import { Systems } from "@jolly-pixel/ecs";
 import {
   SubscriptionController,
   type JollyChangeDetail,
@@ -39,6 +40,7 @@ import {
   type RenderHintsTarget
 } from "./renderHints.ts";
 import { transformPatch } from "./transformPatch.ts";
+import { layersField } from "./valueControls.ts";
 
 type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
 type TransformEvent = CustomEvent<TransformChangeDetail>;
@@ -65,7 +67,8 @@ export class InspectorPanel extends LitElement {
       editing.draft.subscribe("change", repaint),
       editing.live.subscribe("actorsChange", repaint),
       editing.libraries.subscribe("change", repaint),
-      editing.assetSlots.subscribe(repaint)
+      editing.assetSlots.subscribe(repaint),
+      editing.layerNames.subscribe("change", repaint)
     ];
   });
 
@@ -74,11 +77,9 @@ export class InspectorPanel extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-row-gap, 4px);
-      padding: var(--jolly-space-2, 8px);
       overflow: auto;
 
       --jolly-label-width: 12ch;
-      --jolly-field-inset-start: 0px;
     }
 
     jolly-transform {
@@ -260,6 +261,13 @@ export class InspectorPanel extends LitElement {
             event.detail.value
           )}
         ></jolly-checkbox>
+        ${layersField("Layers", Systems.readSceneLayers(actor).bits, {
+          readOnly,
+          commit: (bits) => actions.changeLayers(actor.id, bits)
+        }, {
+          names: editing.layerNames.names.names("render"),
+          title: "Cameras draw the actor when their culling mask shares one of its layers"
+        })}
         ${actor.prefab === undefined ? nothing : this.#renderPrefab(editing, actor.prefab)}
         ${actor.template === undefined ? nothing : this.#renderTemplate(editing, actor.template)}
       </jolly-folder>

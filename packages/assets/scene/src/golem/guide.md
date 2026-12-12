@@ -1,7 +1,7 @@
-A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`, a `name`, a `parentId` (`null` at the root), `visible`, a `transform` and `components`. A folder is `{ "kind": "folder", id, name, parentId, visible }`: it groups actors in the editor and the game never sees it, so an actor in a folder is placed relative to its nearest actor ancestor. A hidden folder hides its actors in the editor only.
+A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`, a `name`, a `parentId` (`null` at the root), `visible`, a `transform` and `components`, plus `layers` (a bit mask, absent for layer 0 only) when it is drawn on other render layers. A folder is `{ "kind": "folder", id, name, parentId, visible }`: it groups actors in the editor and the game never sees it, so an actor in a folder is placed relative to its nearest actor ancestor. A hidden folder hides its actors in the editor only.
 
 - y is up, rotations are Euler angles in degrees, scale is a factor.
-- Add actors with the `addActors` intent, or `scene.addActors({ parentId, actors })` in a script, which takes the intent's input. A spec needs only a `name`; `transform` fields, `visible`, `components` (`{ type, data?, assets? }`) and nested `children` are optional. It answers the new ids, parents before children:
+- Add actors with the `addActors` intent, or `scene.addActors({ parentId, actors })` in a script, which takes the intent's input. A spec needs only a `name`; `transform` fields, `visible`, `layers` (layer numbers 0 to 31), `components` (`{ type, data?, assets? }`) and nested `children` are optional. It answers the new ids, parents before children:
 
 ```json
 {

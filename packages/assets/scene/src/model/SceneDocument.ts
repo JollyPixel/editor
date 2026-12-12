@@ -275,6 +275,13 @@ export class SceneDocument extends CommandDocument<
     return this.writeActor(id, { visible });
   }
 
+  changeLayers(
+    id: string,
+    layers: number
+  ): boolean {
+    return this.writeActor(id, { layers });
+  }
+
   move(
     id: string,
     placement: SceneActorPlacement,
@@ -327,7 +334,12 @@ export class SceneDocument extends CommandDocument<
         set: entry
       }),
       () => {
-        const { name, visible, transform = {} } = entry;
+        const {
+          name,
+          visible,
+          layers,
+          transform = {}
+        } = entry;
         const commands: SceneCommand[] = [];
         if (name !== undefined) {
           commands.push({
@@ -341,6 +353,13 @@ export class SceneDocument extends CommandDocument<
             action: "node-visibility",
             id,
             visible
+          });
+        }
+        if (layers !== undefined) {
+          commands.push({
+            action: "actor-layers-changed",
+            id,
+            layers
           });
         }
         if (Object.keys(transform).length > 0) {

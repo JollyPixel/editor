@@ -9,6 +9,7 @@ import type {
   SceneComponentFile
 } from "../SceneFile.ts";
 import { localSceneTransform } from "../sceneTransform.ts";
+import { captureSceneLayers } from "../sceneLayers.ts";
 import { AnchorSocket } from "./SceneAnchors.ts";
 
 export function captureSceneActors(
@@ -28,6 +29,7 @@ export function captureSceneActors(
       name: actor.name,
       parentId: parent?.persistentId ?? null,
       visible: actor.transform.visible,
+      ...captureSceneLayers(actor.layers),
       transform: localSceneTransform(actor.transform),
       components: captureComponents(actor, components),
       ...socket instanceof AnchorSocket ? { anchor: { ...socket.anchor } } : {}

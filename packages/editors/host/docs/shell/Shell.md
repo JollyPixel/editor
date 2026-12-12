@@ -104,6 +104,7 @@ Versions menu does. `shell.onView(listener, signal)` hears each `jolly-view`.
   identity: { username: string; peerId: string; avatar?: string; } | null,
   socket?: string,
   preferences: Record<string, PreferenceOverrides>,
+  layerNames?: LayerNamesJSON,
   ports: { catalog?: MessagePort; console?: MessagePort; }
 }
 { type: "jolly-appearance", appearance: Appearance }
@@ -111,6 +112,7 @@ Versions menu does. `shell.onView(listener, signal)` hears each `jolly-view`.
 { type: "jolly-session-renewed" }
 { type: "jolly-reveal", key: string }
 { type: "jolly-view", tag: string | null }
+{ type: "jolly-layer-names", layerNames: LayerNamesJSON }
 ```
 
 The frame's list is the `FrameMessage` union. The shell's list is
@@ -122,7 +124,8 @@ notifications.
 
 - The frame posts `jolly-ready` and waits one second for `jolly-launch` from
   an allowed origin. An invalid `tag`, `reveal`, `appearance`, `identity`,
-  `socket`, `preferences` or `ports` field is dropped, not the whole launch.
+  `socket`, `preferences`, `layerNames` or `ports` field is dropped, not the
+  whole launch.
 - The frame's page stays hidden while it waits, then shows in the launch
   appearance, so it never paints its own theme or density first. It also
   shows when no launch arrives in time.
@@ -136,8 +139,10 @@ notifications.
 - `shell.onAppearance(listener, signal)` calls the listener with the latest
   appearance at once, then with each `jolly-appearance`.
   `shell.onPreferences(listener, signal)` calls it once per scope with the
-  latest overrides, then with each `jolly-preferences`. The latest values start
-  from the launch, so a listener added late misses nothing.
+  latest overrides, then with each `jolly-preferences`.
+  `shell.onLayerNames(listener, signal)` calls it with the latest
+  [layer names](#layer-names), then with each `jolly-layer-names`. The latest
+  values start from the launch, so a listener added late misses nothing.
 - `jolly-editor-state` reports the
   [page state](../boot/bootStandalone.md#page-state). `jolly-unsaved` reports
   `true` as soon as the frame has unsaved changes, and `false` once they have
@@ -207,6 +212,29 @@ consoles.focus(tabId);
 `mountConsole({ parent?, storage?, appearance?, logger? })` gives the shell
 page the same console as an editor page: a `CommandConsole` behind Ctrl+K,
 with the `theme` and `density` root variables written to `appearance`.
+
+## Layer names
+
+The project's names for its render and collision layers, as the shell sends
+them. Without names in the launch, every layer is unnamed.
+
+```ts
+type LayerSet = "render" | "collision";
+type LayerNamesJSON = Record<LayerSet, string[]>;
+
+class LayerNames {
+  static readonly NONE: LayerNames;
+  constructor(json: LayerNamesJSON);
+  names(set: LayerSet): Record<number, string>;
+  toJSON(): LayerNamesJSON;
+}
+```
+
+- Each array holds names by layer index, from 0; `""` or a missing entry is an
+  unnamed layer. Names are trimmed; the constructor copies the arrays and
+  `toJSON` returns copies.
+- `names` returns the named layers of one set by index, the shape
+  `jolly-layer-grid`'s `names` takes.
 
 ## Appearance
 

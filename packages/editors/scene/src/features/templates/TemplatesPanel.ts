@@ -44,7 +44,10 @@ export class TemplatesPanel extends LitElement {
     .actions {
       display: flex;
       gap: var(--jolly-space-1, 4px);
-      padding: var(--jolly-space-1, 4px);
+      padding-block: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     jolly-tree {
@@ -53,7 +56,9 @@ export class TemplatesPanel extends LitElement {
 
       flex: 1 1 auto;
       overflow: auto;
-      padding-inline: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
   `;
 

@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import {
+  LayerMask,
   type Actor,
   Systems
 } from "@jolly-pixel/ecs";
@@ -19,7 +20,9 @@ const kProjectionModes: Record<CameraProjectionMode, true> = {
   orthographic: true
 };
 
-export type CameraData = Required<CameraSettings>;
+export interface CameraData extends Required<Omit<CameraSettings, "cullingMask">> {
+  cullingMask: number;
+}
 
 export class CameraDefinition extends ConfigurableDefinition<
   CameraData,
@@ -47,7 +50,8 @@ export class CameraDefinition extends ConfigurableDefinition<
         CAMERA_DEFAULTS.orthographicScale
       ),
       viewport: parseViewport(fields.object("viewport")),
-      depth: fields.number("depth", CAMERA_DEFAULTS.depth)
+      depth: fields.number("depth", CAMERA_DEFAULTS.depth),
+      cullingMask: (LayerMask.parse(data.cullingMask) ?? CAMERA_DEFAULTS.cullingMask).bits
     };
   }
 
@@ -65,11 +69,12 @@ export class CameraDefinition extends ConfigurableDefinition<
   capture(
     component: CameraComponent<any>
   ): Systems.JSONObject {
-    const { viewport, ...settings } = component.settings;
+    const { viewport, cullingMask, ...settings } = component.settings;
 
     return {
       ...settings,
-      viewport: viewport === null ? null : { ...viewport }
+      viewport: viewport === null ? null : { ...viewport },
+      cullingMask: cullingMask.bits
     };
   }
 }

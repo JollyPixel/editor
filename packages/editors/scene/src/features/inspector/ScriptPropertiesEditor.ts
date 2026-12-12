@@ -113,7 +113,9 @@ export class ScriptPropertiesEditor extends LitElement {
       grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr) auto;
       align-items: center;
       gap: var(--jolly-row-gap, 4px) var(--jolly-space-1, 4px);
-      padding-inline: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .property {

@@ -52,7 +52,11 @@ describe("EditorFrames", () => {
             appearance: { theme: "dark", density: "comfortable" },
             identity: null,
             socket: `${FRAME_ORIGIN}/ws-sync`,
-            preferences: {}
+            preferences: {},
+            layerNames: {
+              render: [],
+              collision: []
+            }
           },
           ["catalog"],
           FRAME_ORIGIN

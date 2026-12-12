@@ -45,6 +45,7 @@ function cameraForm(
       kCamera.number(["fov"], "Field of view", { min: 1, max: 179, step: 1 }),
     kCamera.number(["near"], "Near", { min: 0, step: 0.01 }),
     kCamera.number(["far"], "Far", SIZE_RANGE),
-    kCamera.number(["depth"], "Depth", { step: 1 })
+    kCamera.number(["depth"], "Depth", { step: 1 }),
+    kCamera.layers(["cullingMask"], "Culling mask")
   ];
 }

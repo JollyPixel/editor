@@ -13,6 +13,9 @@ export const MAX_FIXED_FPS = 240;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 280;
 export const PROJECT_LINKS_MAX = 8;
 export const PROJECT_LINK_MAX_LENGTH = 2_048;
+export const RENDER_LAYER_COUNT = 32;
+export const COLLISION_LAYER_COUNT = 16;
+export const LAYER_NAME_MAX_LENGTH = 32;
 
 export const accessSectionSchema = z.object({
   defaultRole: z.string().min(1),
@@ -49,6 +52,18 @@ export const DEFAULT_PHYSICS: Readonly<PhysicsSection> = Object.freeze({
     y: -9.81,
     z: 0
   })
+});
+
+const kLayerNameSchema = z.string().trim().max(LAYER_NAME_MAX_LENGTH);
+
+export const layersSectionSchema = z.object({
+  render: z.array(kLayerNameSchema).max(RENDER_LAYER_COUNT),
+  collision: z.array(kLayerNameSchema).max(COLLISION_LAYER_COUNT)
+});
+
+export const DEFAULT_LAYERS: Readonly<LayersSection> = Object.freeze({
+  render: [],
+  collision: []
 });
 
 export const loopSectionSchema = z.object({
@@ -97,6 +112,7 @@ export const projectSectionsSchema = z.object({
   kindFilter: kindFilterSchema,
   game: gameSectionSchema,
   physics: physicsSectionSchema,
+  layers: layersSectionSchema,
   loop: loopSectionSchema,
   snapshot: snapshotSectionSchema,
   audit: auditSectionSchema,
@@ -111,6 +127,7 @@ export const DEFAULT_PROJECT_SECTIONS: Readonly<ProjectSections> = Object.freeze
     start: null
   }),
   physics: DEFAULT_PHYSICS,
+  layers: DEFAULT_LAYERS,
   loop: DEFAULT_LOOP,
   snapshot: DEFAULT_SNAPSHOT_POLICY,
   audit: DEFAULT_AUDIT_SECTION,
@@ -122,6 +139,7 @@ export type KindFilterSection = z.infer<typeof kindFilterSchema>;
 export type GameSection = z.infer<typeof gameSectionSchema>;
 export type PhysicsEngine = typeof PHYSICS_ENGINES[number];
 export type PhysicsSection = z.infer<typeof physicsSectionSchema>;
+export type LayersSection = z.infer<typeof layersSectionSchema>;
 export type FrameRateMode = typeof FRAME_RATE_MODES[number];
 export type LoopSection = z.infer<typeof loopSectionSchema>;
 export type SnapshotSection = z.infer<typeof snapshotSectionSchema>;

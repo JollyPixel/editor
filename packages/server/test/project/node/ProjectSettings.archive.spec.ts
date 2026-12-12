@@ -25,6 +25,10 @@ const kPhysics = {
   }
 };
 const kLinks = ["https://x.com/castle"];
+const kLayers = {
+  render: ["World", "", "UI"],
+  collision: ["Players"]
+};
 const kLoop: LoopSection = {
   fixedFps: 30,
   frameRate: "capped",
@@ -62,6 +66,7 @@ describe("ProjectSettings archive", () => {
         start: "scene-castle"
       },
       physics: kPhysics,
+      layers: kLayers,
       loop: kLoop,
       links: kLinks,
       snapshot: {
@@ -84,6 +89,7 @@ describe("ProjectSettings archive", () => {
     assert.deepEqual(restored.kindFilter, { hidden: ["voxelmodel"] });
     assert.deepEqual(restored.game, { start: "scene-castle" });
     assert.deepEqual(restored.physics, kPhysics);
+    assert.deepEqual(restored.layers, kLayers);
     assert.deepEqual(restored.loop, kLoop);
     assert.deepEqual(restored.links, kLinks);
     assert.deepEqual(restored.snapshot, DEFAULT_PROJECT_SECTIONS.snapshot);
@@ -100,6 +106,7 @@ describe("ProjectSettings archive", () => {
         [actor, "kindFilter"],
         [actor, "game"],
         [actor, "physics"],
+        [actor, "layers"],
         [actor, "loop"],
         [actor, "links"]
       ]

@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
 import { withBefore } from "@jolly-pixel/asset.common";
+import {
+  LayerMask,
+  Systems
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { ownedCopy } from "../ownedCopy.ts";
@@ -37,6 +41,7 @@ type NodeAction =
   | "node-moved"
   | "node-renamed"
   | "node-visibility"
+  | "actor-layers-changed"
   | "actor-transformed"
   | "template-exported"
   | "node-render-changed";
@@ -177,6 +182,26 @@ export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
       "Change visibility",
       "Change folder visibility"
     )
+  },
+  "actor-layers-changed": {
+    accepts: (tree, { id }) => tree.actor(id) !== undefined,
+    apply: (store, { id, layers }) => store.updateActor(id, (actor) => {
+      const { layers: _layers, ...rest } = actor;
+
+      return {
+        ...rest,
+        ...Systems.captureSceneLayers(new LayerMask(layers))
+      };
+    }),
+    before: (tree, { id }) => SceneBefore.node(tree, id),
+    writes: ({ id }) => [SceneValueRef.actorLayers(id)],
+    target: (_tree, { id }) => SceneCommandTarget.node(id),
+    invert: (tree, { id }) => [{
+      action: "actor-layers-changed",
+      id,
+      layers: Systems.readSceneLayers(existing(tree.actor(id), "actor", id)).bits
+    }],
+    label: () => "Change layers"
   },
   "actor-transformed": {
     accepts: (tree, { id }) => tree.canTransform(id),

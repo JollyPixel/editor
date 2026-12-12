@@ -13,7 +13,10 @@ import {
 
 // Import Internal Dependencies
 import { OfflineGameSettings } from "../../src/project/OfflineGameSettings.ts";
-import { GAME_CHANGE } from "../../src/project/StudioProjectSettings.ts";
+import {
+  GAME_CHANGE,
+  LAYERS_CHANGE
+} from "../../src/project/StudioProjectSettings.ts";
 import { MOON_SETTINGS } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
@@ -35,6 +38,24 @@ describe("OfflineGameSettings", () => {
     assert.deepEqual(next.physics, MOON_SETTINGS.physics);
     assert.deepEqual(next.loop, MOON_SETTINGS.loop);
     assert.equal(other.game.start, null);
+  });
+
+  test("keeps the layer names and tells listeners only when they change", () => {
+    const first = new OfflineGameSettings("offline-layers");
+    let changes = 0;
+    first.addEventListener(LAYERS_CHANGE, () => changes++);
+    const layers = {
+      render: ["World"],
+      collision: ["Players"]
+    };
+
+    first.update({ layers });
+    first.update({ layers });
+    first.update({ game: { start: "arena" } });
+    const next = new OfflineGameSettings("offline-layers");
+
+    assert.equal(changes, 1);
+    assert.deepEqual(next.layers, layers);
   });
 
   test("starts from the project defaults when the stored record is malformed", () => {

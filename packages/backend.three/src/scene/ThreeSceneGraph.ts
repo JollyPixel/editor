@@ -2,6 +2,7 @@
 import * as THREE from "three/webgpu";
 import type {
   Actor,
+  LayerMask,
   Mat4,
   Quat,
   Vec3,
@@ -16,6 +17,7 @@ import { RenderBatches } from "../rendering/batching/RenderBatches.ts";
 import { MeshResources } from "../components/renderers/mesh/MeshResources.ts";
 import { disposeObject3D } from "../utils/disposeObject3D.ts";
 import { ThreeSceneEnvironment } from "./ThreeSceneEnvironment.ts";
+import { ActorLayers } from "./ActorLayers.ts";
 
 declare module "@jolly-pixel/ecs" {
   interface SceneBackend {
@@ -36,6 +38,7 @@ export class ThreeActorNode implements Systems.ActorNode {
   #scene: THREE.Scene;
   #socket: THREE.Group | null = null;
   #batches: RenderBatches | null;
+  #layers: ActorLayers | null = null;
 
   constructor(
     actor: Actor<any>,
@@ -97,11 +100,15 @@ export class ThreeActorNode implements Systems.ActorNode {
     this.object3D.visible = visible;
   }
 
-  enableLayer(
-    layer: number
+  applyLayers(
+    layers: LayerMask
   ): void {
-    this.object3D.layers.enable(layer);
-    this.#scene.layers.enable(layer);
+    if (this.#layers === null && layers.isDefault) {
+      return;
+    }
+
+    this.#layers ??= new ActorLayers(this.object3D, isActorObject);
+    this.#layers.apply(layers);
   }
 
   place(
@@ -127,6 +134,7 @@ export class ThreeActorNode implements Systems.ActorNode {
   }
 
   dispose(): void {
+    this.#layers?.dispose();
     this.#batches?.untrack(this.object3D);
     disposeObject3D(
       this.object3D,

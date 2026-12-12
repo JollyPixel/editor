@@ -4,6 +4,7 @@ import { css } from "lit";
 // Import Internal Dependencies
 import { kFallback } from "../theme/styles/fallbacks.ts";
 import { fillTransition, truncate } from "../theme/styles/mixins.ts";
+import { fieldLabelGap } from "./fieldMixins.ts";
 
 export const fieldStyles = css`
   :host {
@@ -71,8 +72,10 @@ export const fieldStyles = css`
   }
 
   :host([stacked]) .content {
+    ${fieldLabelGap}
+
     padding-inline-start: calc(
-      var(--jolly-gutter-width, 0px) + var(--jolly-space-1, 4px)
+      var(--jolly-gutter-width, 0px) + var(--jolly-field-label-offset)
     );
   }
 
@@ -89,6 +92,8 @@ export const fieldStyles = css`
   }
 
   .gutter {
+    ${fieldLabelGap}
+
     display: flex;
     align-items: center;
     justify-content: center;
@@ -97,6 +102,7 @@ export const fieldStyles = css`
     width: var(--jolly-gutter-width, 0);
     height: 14px;
     overflow: hidden;
+    margin-inline-end: calc(var(--jolly-field-label-offset) - var(--jolly-space-1, 4px));
   }
 
   :host([unlabeled]) .gutter {
@@ -104,7 +110,10 @@ export const fieldStyles = css`
   }
 
   :host([unlabeled]) .row {
-    padding-inline-start: var(--jolly-field-inset-end, 0);
+    padding-inline-start: min(
+      var(--jolly-field-inset-start, var(--jolly-space-1, 4px)),
+      var(--jolly-field-inset-end, 0px)
+    );
   }
 
   .label-cell {
@@ -347,6 +356,8 @@ export const fieldStyles = css`
 
   .description,
   .error {
+    ${fieldLabelGap}
+
     display: flex;
     align-items: flex-start;
     gap: var(--jolly-space-1, 4px);
@@ -354,7 +365,7 @@ export const fieldStyles = css`
     margin-inline: calc(
         var(--jolly-gutter-width, 0px) +
           var(--jolly-field-inset-start, var(--jolly-space-1, 4px)) +
-          var(--jolly-space-1, 4px)
+          var(--jolly-field-label-offset)
       )
       var(--jolly-field-inset-end, 0);
     font-size: 0.9em;
@@ -367,7 +378,10 @@ export const fieldStyles = css`
   :host([unlabeled]) .error {
     margin-inline-start: calc(
       var(--jolly-gutter-width, 0px) +
-        var(--jolly-field-inset-end, 0px)
+        min(
+          var(--jolly-field-inset-start, var(--jolly-space-1, 4px)),
+          var(--jolly-field-inset-end, 0px)
+        )
     );
   }
 

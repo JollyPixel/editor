@@ -39,6 +39,7 @@ import {
   type SceneTemplates
 } from "../ScenePrefabs.ts";
 import { writeSceneTransform } from "../sceneTransform.ts";
+import { readSceneLayers } from "../sceneLayers.ts";
 import { SceneAnchors } from "./SceneAnchors.ts";
 
 export interface SceneInstanceOptions<
@@ -302,7 +303,7 @@ export class SceneInstance<
 
   write(
     id: string,
-    file: Pick<SceneActorFile, "name" | "visible" | "transform">
+    file: Pick<SceneActorFile, "name" | "visible" | "layers" | "transform">
   ): void {
     const actor = this.#actors.get(id);
     if (actor === undefined) {
@@ -311,6 +312,7 @@ export class SceneInstance<
 
     actor.name = file.name;
     actor.transform.visible = file.visible;
+    actor.layers = readSceneLayers(file);
     writeSceneTransform(actor.transform, file.transform);
   }
 
@@ -546,6 +548,7 @@ export class SceneInstance<
       name: file.name,
       parent,
       visible: file.visible,
+      layers: readSceneLayers(file),
       persistentId: restoreId ? file.id : undefined,
       render: this.#renderHints(file, parent, instance)
     });

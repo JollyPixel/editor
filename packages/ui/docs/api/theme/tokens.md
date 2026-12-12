@@ -93,7 +93,8 @@ For code outside a Lit element, such as a 3D scene.
   `--jolly-accent-fill`, `--jolly-danger`, `--jolly-divider`.
 - Layout: `--jolly-label-width`, `--jolly-label-max-width`,
   `--jolly-field-inset-start`, `--jolly-field-inset-end`,
-  `--jolly-folder-indent`, `--jolly-gutter-width`, `--jolly-dock-size`.
+  `--jolly-field-label-gap`, `--jolly-folder-indent`, `--jolly-gutter-width`,
+  `--jolly-dock-size`.
 - Axes: `--jolly-axis-<axis>` for `x`, `y`, `z`, `w` is a fill under white
   text. `--jolly-axis-<axis>-text` is the letter as ink on a surface.
 - Backdrop: `--jolly-dialog-backdrop` mixes 28% of `--jolly-dialog-header-bg`

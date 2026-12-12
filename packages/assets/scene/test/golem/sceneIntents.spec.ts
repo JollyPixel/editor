@@ -69,6 +69,21 @@ describe("SceneAsset intents", () => {
     assert.deepEqual(roof?.components.map(({ type }) => type), ["Light"]);
   });
 
+  test("puts an added actor on the layers it names, and keeps layer 0 implicit", async() => {
+    const { scene } = await openScene();
+
+    const [hud, crate] = await scene.addActors({
+      actors: [
+        { name: "Hud", layers: [1, 3] },
+        { name: "Crate", layers: [0] }
+      ]
+    });
+    await scene.settled();
+
+    assert.equal(scene.tree.actor(hud!.id)?.layers, 0b1010);
+    assert.equal(Object.hasOwn(scene.tree.actor(crate!.id)!, "layers"), false);
+  });
+
   test("sends no actor under a parent the scene does not have", async() => {
     const { scene, hosted } = await openScene();
 
