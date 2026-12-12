@@ -27,6 +27,7 @@ import {
 import type { RuntimeAssetOptions } from "./RuntimeAssetOptions.ts";
 import { loadSceneWithProgress } from "./loadSceneWithProgress.ts";
 import { RendererMetrics } from "./RendererMetrics.ts";
+import { RenderPasses } from "./passes/RenderPasses.ts";
 import {
   mountViewHelper,
   type MountedViewHelper
@@ -59,6 +60,7 @@ export class ThreeRuntimeBackend<
   readonly world: Systems.World<THREE.WebGPURenderer, TContext>;
   readonly frameSource: AnimationLoopFrameSource;
   readonly metrics: RendererMetrics;
+  readonly passes: RenderPasses;
   readonly viewHelper: ViewHelperSettings | null;
 
   #ktx2: LazyCompressedTextureLoader | undefined;
@@ -73,6 +75,7 @@ export class ThreeRuntimeBackend<
     this.renderer = renderer;
     this.frameSource = new AnimationLoopFrameSource(renderer.source);
     this.metrics = new RendererMetrics(renderer.source);
+    this.passes = new RenderPasses(renderer.source);
 
     const ktx2 = options.assets?.ktx2;
     this.#ktx2 = ktx2 === undefined ?
@@ -165,6 +168,7 @@ export class ThreeRuntimeBackend<
 
   dispose(): void {
     this.renderer.off("draw", this.#captureFrame);
+    this.passes.dispose();
     this.world.dispose();
     this.world.sceneManager.graph.dispose();
     this.#ktx2?.dispose();

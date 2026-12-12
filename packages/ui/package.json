@@ -20,10 +20,6 @@
       "types": "./dist/network/index.d.ts",
       "default": "./dist/network/index.js"
     },
-    "./stats": {
-      "types": "./dist/stats/index.d.ts",
-      "default": "./dist/stats/index.js"
-    },
     "./color-picker": {
       "types": "./dist/color/index.d.ts",
       "default": "./dist/color/index.js"
@@ -77,6 +73,7 @@
   "dependencies": {
     "@jolly-pixel/color": "workspace:*",
     "@jolly-pixel/math": "workspace:*",
+    "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/resize-handle": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@lit-labs/virtualizer": "2.1.1"

@@ -22,6 +22,7 @@ import {
 } from "@jolly-pixel/server";
 import {
   AgentChatClient,
+  StudioRequestClient,
   openAssetsChannel
 } from "@jolly-pixel/server/client";
 
@@ -31,6 +32,7 @@ import {
   type AnyGolemKind
 } from "../kinds/GolemKinds.ts";
 import { ChatChannel } from "../chat/ChatChannel.ts";
+import { GolemProfiler } from "../profiler/GolemProfiler.ts";
 import { ActivityMirror } from "./ActivityMirror.ts";
 import {
   golemTarget,
@@ -76,6 +78,7 @@ interface GolemConnection {
   manifest: ProjectManifest;
   kinds: GolemKinds;
   agentChat: AgentChatClient;
+  requests: StudioRequestClient;
   revoked: AbortSignal;
 }
 
@@ -87,6 +90,7 @@ export class Golem {
     const { url, projectRoot } = target;
     const { client, revoked } = studioClient(target);
     const agentChat = AgentChatClient.join(client);
+    const requests = StudioRequestClient.join(client);
     try {
       const [catalog, manifest] = await Promise.all([
         CatalogClient.connect(client, {
@@ -105,11 +109,13 @@ export class Golem {
         manifest,
         kinds: await GolemKinds.load(manifest.kindPackages, projectRoot),
         agentChat,
+        requests,
         revoked
       });
     }
     catch (error) {
       agentChat.dispose();
+      requests.dispose();
       client.destroy();
       if (error instanceof CatalogUnavailableError) {
         throw new StudioUnreachableError(url.href, { cause: error });
@@ -123,6 +129,7 @@ export class Golem {
   readonly catalog: CatalogClient;
   readonly kinds: GolemKinds;
   readonly chat: ChatChannel;
+  readonly profiler: GolemProfiler;
 
   #client: network.Client;
   #presence: network.PresenceChannel<OpenAssetsPresence>;
@@ -141,6 +148,7 @@ export class Golem {
     this.kinds = connection.kinds;
     this.#manifest = connection.manifest;
     this.chat = new ChatChannel(connection.agentChat);
+    this.profiler = new GolemProfiler(connection.requests);
     this.#revoked = connection.revoked;
     this.#activity = new ActivityMirror(
       connection.agentChat,
@@ -225,6 +233,7 @@ export class Golem {
     this.#presence.destroy();
     this.catalog.dispose();
     this.chat.dispose();
+    this.profiler.dispose();
     this.#client.destroy();
   }
 

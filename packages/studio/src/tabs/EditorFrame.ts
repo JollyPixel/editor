@@ -1,7 +1,9 @@
 // Import Third-party Dependencies
-import type {
-  LaunchMessage,
-  ShellMessage
+import {
+  parseProfileCaptureReply,
+  type LaunchMessage,
+  type ProfileCaptureRequest,
+  type ShellMessage
 } from "@jolly-pixel/editor.host";
 
 export interface FrameTarget {
@@ -105,6 +107,44 @@ export class EditorFrame {
     message: ShellMessage
   ): void {
     this.#send(message, []);
+  }
+
+  captureProfile(
+    request: ProfileCaptureRequest
+  ): Promise<unknown> {
+    const stops = this.#stops;
+    if (stops === null) {
+      return Promise.reject(new Error("This editor is still loading: retry once it shows."));
+    }
+
+    const { port1, port2 } = new MessageChannel();
+    const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+    function stop(): void {
+      port1.close();
+      reject(new Error("The editor closed before its capture ended."));
+    }
+    stops.push(stop);
+    port1.addEventListener("message", (event) => {
+      const index = stops.indexOf(stop);
+      if (index !== -1) {
+        stops.splice(index, 1);
+      }
+      port1.close();
+      const reply = parseProfileCaptureReply(event.data);
+      if (reply?.error === null) {
+        resolve(reply.capture);
+      }
+      else {
+        reject(new Error(reply?.error ?? "The editor answered no capture."));
+      }
+    }, { once: true });
+    port1.start();
+    this.#send({
+      type: "jolly-profile-capture",
+      ...request
+    }, [port2]);
+
+    return promise;
   }
 
   closePorts(): void {

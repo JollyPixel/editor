@@ -33,6 +33,21 @@
         <section id="environment-viewport">
           <canvas tabindex="-1"></canvas>
         </section>
+        <jolly-dock
+          key="profiler"
+          side="bottom"
+          collapsible
+          size="220"
+          min-size="120"
+          max-size="560"
+          hidden
+        >
+          <jolly-pane-group active="frame">
+            <jolly-pane key="frame" heading="Frame" icon="profiler" locked></jolly-pane>
+            <jolly-pane key="passes" heading="Passes" icon="profiler-passes" tone="sky" locked></jolly-pane>
+            <jolly-pane key="capture" heading="Capture" icon="profiler-timeline" tone="sky" locked></jolly-pane>
+          </jolly-pane-group>
+        </jolly-dock>
       </div>
     </jolly-dock-layout>
   </jolly-scope>

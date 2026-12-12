@@ -38,6 +38,8 @@ test("the viewport reports fewer draws for batched meshes", async({ page }) => {
   }, folder);
   await expect.poll(() => editor.evaluate(({ editing }) => editing.live.batchCount)).toBe(1);
   await expect.poll(calls).toBeLessThan(before - 30);
-  await page.getByRole("tab", { name: "Rendering", exact: true }).click();
-  await expect.poll(async() => page.getByText(`${await calls()} viewport draw calls`).isVisible()).toBe(true);
+  await page.getByRole("button", { name: "Profiler", exact: true }).click();
+  await page.getByRole("tab", { name: "Draws", exact: true }).click();
+  const drawCalls = page.locator("jolly-scene-rendering [data-figure=\"calls\"]");
+  await expect.poll(async() => await drawCalls.getAttribute("value") === String(await calls())).toBe(true);
 });

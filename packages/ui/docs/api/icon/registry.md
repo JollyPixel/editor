@@ -172,7 +172,8 @@ type BuiltinIconName =
   | "chevron" | "close" | "plus" | "revert" | "drag" | "lock"
   | "eye" | "search" | "folder" | "check" | "info" | "warning" | "error"
   | "trash" | "settings" | "eyedropper" | "undo" | "redo" | "duplicate"
-  | "pencil" | "play" | "pause" | "stop" | "loop" | "import" | "export"
+  | "pencil" | "play" | "pause" | "stop" | "record" | "loop" | "import"
+  | "export"
   | "more" | "pop-out" | "pop-in";
 type IconName = BuiltinIconName | (string & {}); // completion for built-ins
 type IconGlyph = string | SVGTemplateResult;

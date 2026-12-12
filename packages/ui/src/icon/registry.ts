@@ -31,6 +31,7 @@ export type BuiltinIconName =
   | "play"
   | "pause"
   | "stop"
+  | "record"
   | "loop"
   | "import"
   | "export"

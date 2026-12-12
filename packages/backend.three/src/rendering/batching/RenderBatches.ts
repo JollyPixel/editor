@@ -3,7 +3,7 @@ import * as THREE from "three/webgpu";
 import type {
   MetricDefinition,
   MetricSource
-} from "@jolly-pixel/ui/stats";
+} from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
 import {
@@ -58,17 +58,19 @@ export class RenderBatches implements MetricSource {
     this.metrics = [
       {
         id: "batches",
-        label: "batches",
+        label: "Batches",
         unit: "count",
-        group: "renderer",
+        group: "Draw",
+        view: "value",
         tile: false,
         sample: () => this.batchCount
       },
       {
         id: "batchedMeshes",
-        label: "batched meshes",
+        label: "Batched meshes",
         unit: "count",
-        group: "renderer",
+        group: "Draw",
+        view: "value",
         tile: false,
         sample: () => this.batchedCount
       }

@@ -32,6 +32,8 @@ Write a script for anything procedural or long: a level layout, scattering props
 
 `catalog_preview` returns the image the studio shows for an asset, when its kind has one. You cannot see the 3D view: check positions and sizes by reading the document back.
 
+To measure performance, `profile_capture({ assetId })` records frames of the asset's editor in your owner's studio (it must be open and on screen there), or of their "Play with profiler" game without `assetId`. For a before and after, capture, make one change, capture again, then `profile_compare({ before, after })`; trust only what it lists under `changed`. Read `jollypixel://docs/profiler/reading-captures.md` first.
+
 ### Scripts
 
 Write the script in the folder `script_run` names (`packages/golem/local/` of the JollyPixel checkout, ignored by git), then run it with `script_run({ script: "forest.ts", args? })`. It runs with Node 24, which runs TypeScript directly, and with `JOLLY_STUDIO_URL` and `JOLLY_GOLEM_TOKEN` set to the MCP server's own, so the script shows up under your name. Your shell does not have the token: run scripts through `script_run`. It answers the exit code and the end of stdout and stderr; print what you want to read back. Scripts stop after 2 minutes unless you pass a longer `timeoutMs`.

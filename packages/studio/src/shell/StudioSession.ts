@@ -5,6 +5,7 @@ import {
   forwardWindowShortcut,
   type FrameConsolesOptions,
   type LaunchIdentity,
+  type ProfileCaptureRequest,
   type ShellCommand
 } from "@jolly-pixel/editor.host";
 import {
@@ -259,6 +260,13 @@ export class StudioSession {
 
   toggleConsole(): void {
     this.#console?.toggle();
+  }
+
+  captureProfile(
+    assetId: string,
+    request: ProfileCaptureRequest
+  ): Promise<unknown> {
+    return this.#frames.captureProfile(assetId, request);
   }
 
   async openAsset(

@@ -22,11 +22,11 @@ export const RUNTIME_PREFERENCES = definePreferences({
       group: "Overlays",
       default: true
     },
-    metrics: {
+    profiler: {
       type: "boolean",
-      label: "Performance pane",
+      label: "Profiler",
       group: "Overlays",
-      description: "The floating pane with frame time graphs",
+      description: "The bottom dock with metric graphs and render costs",
       default: false
     },
     energySaving: {

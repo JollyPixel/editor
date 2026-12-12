@@ -24,7 +24,7 @@ jolly-scope {
   display: contents;
 }
 
-jolly-pane-group::part(tab) {
+jolly-dock:not([side="bottom"]) jolly-pane-group::part(tab) {
   flex: 1 1 0;
 }
 
@@ -91,4 +91,8 @@ jolly-dock {
   inset-block-end: 16px;
   inset-inline-start: 16px;
   z-index: 5;
+}
+
+.viewport-column > jolly-dock {
+  flex: none;
 }

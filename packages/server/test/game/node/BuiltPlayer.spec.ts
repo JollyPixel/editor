@@ -30,7 +30,11 @@ const kBuild = {
   "play/index.html": {
     file: "assets/play-a1.js",
     imports: ["_three-b2.js"],
-    dynamicImports: ["src/play/physics/rapier.ts", "src/play/physics/box3d.ts"],
+    dynamicImports: [
+      "src/play/physics/rapier.ts",
+      "src/play/physics/box3d.ts",
+      "src/play/report/PlayStatsStream.ts"
+    ],
     css: ["assets/play-a1.css"]
   },
   "_three-b2.js": {
@@ -44,6 +48,9 @@ const kBuild = {
   "src/play/physics/box3d.ts": {
     file: "assets/box3d-g7.js",
     imports: ["_three-b2.js"]
+  },
+  "src/play/report/PlayStatsStream.ts": {
+    file: "assets/PlayStatsStream-h8.js"
   },
   "src/play/modules/three.ts": {
     file: "assets/player-three-f6.js",
@@ -70,6 +77,7 @@ describe("BuiltPlayer", () => {
       "assets/rapier-d4.wasm": "wasm",
       "assets/box3d-g7.js": "box3d",
       "assets/shell-e5.js": "shell",
+      "assets/PlayStatsStream-h8.js": "stream",
       "assets/player-three-f6.js": "export * from \"./three-b2.js\";"
     });
   });
@@ -101,6 +109,12 @@ describe("BuiltPlayer", () => {
       "assets/player-three-f6.js",
       "assets/three-b2.js"
     ]);
+  });
+
+  test("leaves out the stream that sends the game's profiler to the studio", async() => {
+    const { files } = await new BuiltPlayer(shell).bundle(PHYSICS_ENGINES);
+
+    assert.equal(files.has("assets/PlayStatsStream-h8.js"), false);
   });
 
   test("asks to build the studio when the build is missing", async() => {

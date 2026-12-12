@@ -1,5 +1,5 @@
-// Import Internal Dependencies
-import type { MetricDefinition } from "./MetricDefinition.ts";
+// Import Third-party Dependencies
+import type { MetricDefinition } from "@jolly-pixel/profiler";
 
 export interface StatsThemeColors {
   accent: string;

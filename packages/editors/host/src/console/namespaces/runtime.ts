@@ -37,11 +37,11 @@ export function runtimeConsole(
       set: (visible) => widgets.show("viewHelper", visible)
     });
   }
-  namespace.registerVariable("metrics", {
+  namespace.registerVariable("profiler", {
     type: "boolean",
-    description: "Performance pane with the metric readouts",
-    get: () => widgets.visible("metrics"),
-    set: (visible) => widgets.show("metrics", visible)
+    description: "Bottom dock with the metric graphs",
+    get: () => widgets.visible("profiler"),
+    set: (visible) => widgets.show("profiler", visible)
   });
 
   return namespace;

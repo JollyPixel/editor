@@ -7,7 +7,7 @@ import type {
   FrameSchedule,
   FrameSource
 } from "@jolly-pixel/loop";
-import type { MetricSource } from "@jolly-pixel/ui/stats";
+import type { MetricSource } from "@jolly-pixel/profiler";
 
 export interface RuntimeKeyboard {
   on(

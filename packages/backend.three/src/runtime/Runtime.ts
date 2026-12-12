@@ -15,6 +15,9 @@ import {
 // Import Internal Dependencies
 import { ThreeRenderer } from "../rendering/ThreeRenderer.ts";
 import type { RendererMetrics } from "./RendererMetrics.ts";
+import type { RenderPasses } from "./passes/RenderPasses.ts";
+import { recordPassMetrics } from "./passes/recordPassMetrics.ts";
+import { recordPassSpans } from "./passes/recordPassSpans.ts";
 import {
   ThreeRuntimeBackend,
   type ThreeRuntimeBackendOptions
@@ -48,6 +51,10 @@ export class Runtime<
   readonly renderer: ThreeRenderer;
   readonly manager: THREE.LoadingManager;
   readonly viewHelper: ViewHelperSettings | null;
+  readonly passes: RenderPasses;
+
+  #releasePassSpans: () => void;
+  #releasePassMetrics: () => void;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -59,7 +66,16 @@ export class Runtime<
     this.renderer = backend.renderer;
     this.manager = backend.manager;
     this.viewHelper = backend.viewHelper;
+    this.passes = backend.passes;
     this.stats.addSource(backend.world.sceneManager.graph.batches);
+    this.#releasePassSpans = recordPassSpans(this.passes, this.captures);
+    this.#releasePassMetrics = recordPassMetrics(this.passes, this.stats);
+  }
+
+  override dispose(): void {
+    this.#releasePassSpans();
+    this.#releasePassMetrics();
+    super.dispose();
   }
 
   static async create<

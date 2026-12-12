@@ -45,7 +45,7 @@ Returns a `KeyBindingSettings` that follows a `defineKeyBindings` scope:
 
 `HOST_PREFERENCES` lists the scopes the host declares for every editor:
 
-- `RUNTIME_PREFERENCES` (`runtime`): `stats`, `viewHelper` and `metrics`
+- `RUNTIME_PREFERENCES` (`runtime`): `stats`, `viewHelper` and `profiler`
   widget visibility, and `energySaving` (`off`, `battery` or `always`, see
   [EditorRuntime](../runtime/EditorRuntime.md#energy-saving)).
 - `LANTERN_PREFERENCES` (`lantern`): `seen`, the finished tours.

@@ -8,6 +8,7 @@ import {
   type Notifier,
   type PeerIdentity
 } from "@jolly-pixel/ui";
+import { errorMessage } from "@jolly-pixel/utils";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
@@ -20,8 +21,14 @@ import {
   type FrameMessage,
   type LaunchMessage,
   type PlayScope,
+  type ProfileCaptureReply,
+  type ProfileCaptureRequest,
   type ShellMessage
 } from "./protocol.ts";
+
+export type ProfileCaptureHandler = (
+  request: ProfileCaptureRequest
+) => Promise<unknown>;
 
 type ShellEvents = {
   appearance: (appearance: Appearance) => void;
@@ -71,6 +78,7 @@ export class ShellChannel implements Notifier {
   #refused = new Set<RenewableClient>();
   #unreadReveal: string | null;
   #revealListener: ((key: string) => void) | null = null;
+  #profileCapture: ProfileCaptureHandler | null = null;
   #notifications = 0;
 
   constructor(
@@ -101,7 +109,7 @@ export class ShellChannel implements Notifier {
       if (event.source === port && event.origin === origin) {
         const message = parseShellMessage(event.data);
         if (message !== undefined) {
-          this.#receive(message);
+          this.#receive(message, event.ports);
         }
       }
     });
@@ -273,8 +281,25 @@ export class ShellChannel implements Notifier {
     this.#listen("view", listener, signal);
   }
 
+  onProfileCapture(
+    handler: ProfileCaptureHandler,
+    signal: AbortSignal
+  ): void {
+    if (signal.aborted) {
+      return;
+    }
+
+    this.#profileCapture = handler;
+    signal.addEventListener("abort", () => {
+      if (this.#profileCapture === handler) {
+        this.#profileCapture = null;
+      }
+    }, { once: true });
+  }
+
   #receive(
-    message: ShellMessage
+    message: ShellMessage,
+    ports: readonly MessagePort[]
   ): void {
     switch (message.type) {
       case "jolly-appearance":
@@ -301,6 +326,14 @@ export class ShellChannel implements Notifier {
         this.#layerNames = new LayerNames(message.layerNames);
         this.#events.emit("layerNames", this.#layerNames);
         break;
+      case "jolly-profile-capture":
+        if (ports[0] !== undefined) {
+          void this.#captureProfile({
+            frames: message.frames,
+            timeoutMs: message.timeoutMs
+          }, ports[0]);
+        }
+        break;
       default: {
         const unhandled: never = message;
         throw new Error(
@@ -308,6 +341,32 @@ export class ShellChannel implements Notifier {
         );
       }
     }
+  }
+
+  async #captureProfile(
+    request: ProfileCaptureRequest,
+    port: MessagePort
+  ): Promise<void> {
+    const handler = this.#profileCapture;
+    let reply: ProfileCaptureReply;
+    try {
+      if (handler === null) {
+        throw new Error("This editor is not ready to profile yet.");
+      }
+
+      reply = {
+        error: null,
+        capture: await handler(request)
+      };
+    }
+    catch (error) {
+      reply = {
+        error: errorMessage(error),
+        capture: null
+      };
+    }
+    port.postMessage(reply);
+    port.close();
   }
 
   #renew(): void {

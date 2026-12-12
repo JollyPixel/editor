@@ -18,12 +18,13 @@ describe("HOST_PARAMS", () => {
   test("reads every host parameter", () => {
     assert.deepEqual(
       HOST_PARAMS.read(
-        "?max-fps=10&samples=0&gpu-time&username=Ada&offline=%20demo%20"
+        "?max-fps=10&samples=0&gpu-time&boot-capture&username=Ada&offline=%20demo%20"
       ),
       {
         frameRate: FrameRate.capped(10),
         samples: 0,
         gpuTime: true,
+        bootCapture: true,
         username: "Ada",
         offline: {
           name: "demo"
@@ -38,6 +39,7 @@ describe("HOST_PARAMS", () => {
       frameRate: undefined,
       samples: undefined,
       gpuTime: false,
+      bootCapture: false,
       username: undefined,
       offline: undefined,
       render: undefined
@@ -51,6 +53,7 @@ describe("HOST_PARAMS", () => {
         frameRate: undefined,
         samples: undefined,
         gpuTime: false,
+        bootCapture: false,
         username: undefined,
         offline: {
           name: undefined

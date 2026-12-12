@@ -18,6 +18,7 @@ export interface HostParams {
   frameRate: FrameRate | undefined;
   samples: number | undefined;
   gpuTime: boolean;
+  bootCapture: boolean;
   username: string | undefined;
   offline: OfflineParam | undefined;
   render: RenderMode | undefined;
@@ -38,6 +39,7 @@ export const HOST_PARAMS = new QueryParams<HostParams>((query) => {
       samples :
       undefined,
     gpuTime: query.flag("gpu-time"),
+    bootCapture: query.flag("boot-capture"),
     username: username === "" ? undefined : username,
     offline: offline === undefined ? undefined : {
       name: offline === "" ? undefined : offline

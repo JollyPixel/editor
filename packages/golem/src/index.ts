@@ -4,6 +4,12 @@ export * from "./peer/errors/GolemDisconnectedError.ts";
 export * from "./peer/errors/GolemTokenRefusedError.ts";
 export * from "./peer/errors/StudioUnreachableError.ts";
 export * from "./chat/ChatChannel.ts";
+export * from "./profiler/GolemProfiler.ts";
+export * from "./profiler/errors/UnknownCaptureError.ts";
+export {
+  StudioRequestFailedError
+} from "@jolly-pixel/server/client";
+export type { StudioTarget } from "@jolly-pixel/server";
 export {
   AssetClosedError,
   CommandDeniedError,

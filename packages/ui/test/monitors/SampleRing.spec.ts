@@ -37,6 +37,15 @@ describe("monitors.SampleRing", () => {
     assert.deepEqual(readSamples(ring), [7]);
   });
 
+  test("replaces every sample with the newest of a series", () => {
+    const ring = new SampleRing();
+    ring.push(9, 3);
+
+    ring.replace([1, 2, 3, 4], 3);
+
+    assert.deepEqual(readSamples(ring), [2, 3, 4]);
+  });
+
   test("keeps the newest samples, oldest first", () => {
     const ring = new SampleRing();
     for (let value = 1; value <= 5; value++) {

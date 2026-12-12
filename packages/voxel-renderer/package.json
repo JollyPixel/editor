@@ -82,6 +82,7 @@
     "@jolly-pixel/loop": "workspace:*",
     "@jolly-pixel/physics": "workspace:*",
     "@jolly-pixel/physics.rapier": "workspace:*",
+    "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
     "math": "0.1.0"
   }

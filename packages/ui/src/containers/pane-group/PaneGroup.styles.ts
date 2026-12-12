@@ -25,11 +25,10 @@ export const paneGroupStyles = css`
     pointer-events: auto;
   }
 
-  .tabs {
+  .strip {
     display: flex;
     flex: 0 0 auto;
     align-items: stretch;
-    gap: 1px;
     min-height: calc(
       var(--jolly-row-height, 20px) + (2 * var(--jolly-space-1, 4px))
     );
@@ -40,6 +39,35 @@ export const paneGroupStyles = css`
     );
     color: var(--jolly-text-on-fill, white);
     user-select: none;
+  }
+
+  .tabs {
+    display: flex;
+    flex: 1 1 0;
+    align-items: stretch;
+    gap: 1px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .actions {
+    --jolly-text: var(--jolly-text-on-fill, white);
+    --jolly-control-bg: rgb(255 255 255 / 14%);
+    --jolly-control-bg-hover: rgb(255 255 255 / 24%);
+    --jolly-control-bg-active: rgb(255 255 255 / 30%);
+    --jolly-control-bg-focus: rgb(255 255 255 / 24%);
+    --jolly-button-pressed-bg: rgb(255 255 255 / 30%);
+    --jolly-button-pressed-bg-hover: rgb(255 255 255 / 36%);
+
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--jolly-space-1, 4px);
+    font-variant-numeric: var(--jolly-font-numeric, tabular-nums);
+  }
+
+  .actions.filled {
+    padding-inline: var(--jolly-space-1, 4px);
   }
 
   .tab {
@@ -103,7 +131,7 @@ export const paneGroupStyles = css`
     content: "";
   }
 
-  .tabs.toned .tab[aria-selected="true"]::after {
+  .strip.toned .tab[aria-selected="true"]::after {
     background: light-dark(
       color-mix(in oklab, var(--jolly-pane-header-bg) 70%, black),
       var(--jolly-pane-tone-on-fill)

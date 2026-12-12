@@ -2,18 +2,24 @@
 
 `runtime.metrics.renderer` is the `RendererMetrics` of the three.js backend.
 
-The runtime registers the `WebGPURenderer` counters under the `renderer` group:
-`calls`, `renderedTriangles`, `geometries`, `textures`, `programs` (compiled
-shader programs), and the byte counts `geometryMemory` and `textureMemory`.
+The runtime registers the `WebGPURenderer` counters in three groups:
+
+- `Draw`: `calls` and `renderedTriangles`, with a sparkline.
+- `Memory`: the byte counts `geometryMemory` and `textureMemory`.
+- `Resources`: `geometries`, `textures` and `programs` (compiled shader
+  programs).
+
 Only `calls` joins the HUD cycle. `new RendererMetrics(renderer, { tile })`
 puts every metric in it with `true`, none with `false`.
 
 The runtime also registers `batches`, the number of `BatchedMesh` the scene
 graph draws for [batched actors](../systems/scene-graph.md#render-hints), and
-`batchedMeshes`, the meshes they replace, under the same group.
+`batchedMeshes`, the meshes they replace, in the `Draw` group.
 
 A renderer created with timestamp tracking also gets `gpuTime`, the GPU
-milliseconds of the last drawn frame, read back after every `"draw"`:
+milliseconds of the last drawn frame, read back after every `"draw"`. It is
+charted with the frame times in the `FRAME_METRIC_GROUP` group of
+`@jolly-pixel/profiler`:
 
 ```ts
 const runtime = await Runtime.create(canvas, {

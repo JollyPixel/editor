@@ -10,8 +10,8 @@ routes. Accounts belong to the server, not to a project.
 - `@jolly-pixel/server`: what the browser and the server share. Route tables,
   request and reply schemas, the project and editor manifests and the registry
   of preference scopes. It imports no Node.js builtin.
-- `@jolly-pixel/server/client`: browser clients for the golem chat and the
-  open-assets channel.
+- `@jolly-pixel/server/client`: browser clients for the golem chat, the
+  studio requests and the open-assets channel.
 - `@jolly-pixel/server/node`: the server itself.
 - `@jolly-pixel/server/testing`: helpers for the server's specs and the
   studio's.
@@ -203,7 +203,15 @@ const hosting = settings.hosting(process.cwd());
 Each project answers these paths at `/`, or under `/p/<slug>/` with
 `ProjectHosting.folder` and `ProjectHosting.list`:
 
-- `/ws-sync`: the WebSocket of the asset server and presence.
+- `/ws-sync`: the WebSocket of the asset server and presence. Its
+  `studio-requests` room carries a golem's request, such as a profiler
+  capture, to a studio of the golem's owner: the one that most recently
+  reported holding the target (an open asset, or Play with profiler). The
+  golem gets the studio's answer, or an error when no such studio is open,
+  when it leaves, or when it does not answer in time:
+  `studioRequestTimeoutMs(body)`, a little more than the
+  `studioCaptureTimeoutMs(frames)` the studio gives its own capture. No
+  other account's studio, and no guest, takes part.
 - `/api/accounts/`: registration, sign-in and sessions.
 - `/api/project/`: the signed-in account's rights, the project's settings and
   sections, and the archive download. Every member reads the sections, among

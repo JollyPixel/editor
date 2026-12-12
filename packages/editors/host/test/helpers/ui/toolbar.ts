@@ -13,6 +13,7 @@ import type { EditorTags } from "#src/session/EditorTags.ts";
 import {
   EditorToolbarSources,
   type EditorToolbarArchives,
+  type EditorToolbarProfiler,
   type EditorToolbarShell
 } from "#src/ui/EditorToolbarSources.ts";
 import { createToolbarArchives } from "../session/archives.ts";
@@ -21,6 +22,7 @@ export interface MountToolbarOptions {
   lantern?: Lantern;
   archives?: EditorToolbarArchives;
   shell?: EditorToolbarShell;
+  profiler?: EditorToolbarProfiler;
 }
 
 export async function mountToolbar(
@@ -31,7 +33,8 @@ export async function mountToolbar(
   const {
     lantern = new Lantern({ storage: new MemoryStorageAdapter() }),
     archives = createToolbarArchives(),
-    shell = null
+    shell = null,
+    profiler = null
   } = options;
   const element = document.createElement("jolly-editor-toolbar");
   element.sources = new EditorToolbarSources({
@@ -39,7 +42,8 @@ export async function mountToolbar(
     tags,
     archives,
     lantern,
-    shell
+    shell,
+    profiler
   });
   document.body.append(element);
   await setTimeout();

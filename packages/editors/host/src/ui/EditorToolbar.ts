@@ -27,6 +27,7 @@ import type { EditorToolbarSources } from "./EditorToolbarSources.ts";
 import { assetChoices } from "./assetChoices.ts";
 import { EDITOR_TOOLBAR_VIEW_STYLES } from "./toolbarViewStyles.ts";
 import { ToolbarMenu } from "./ToolbarMenu.ts";
+import { profilerShortcutLabel } from "../runtime/profilerShortcut.ts";
 import { versionEntries } from "./versionEntries.ts";
 import "./AssetSwitcher.ts";
 import "./VersionBanner.ts";
@@ -209,11 +210,28 @@ export class EditorToolbar extends LitElement {
         color: var(--jolly-warning, #e0a43a);
       }
 
-      #more-actions {
+      #more-actions,
+      #profiler-toggle {
         --jolly-control-height: var(--jolly-editor-toolbar-control-height);
         --jolly-icon-button-size: var(--jolly-editor-toolbar-control-height);
 
         flex: none;
+      }
+
+      #profiler-toggle {
+        position: relative;
+      }
+
+      #profiler-toggle[data-recording]::after {
+        position: absolute;
+        inset-block-start: 3px;
+        inset-inline-end: 3px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--jolly-tone-coral-fill, #e5484d);
+        content: "";
+        pointer-events: none;
       }
 
       @container (width < 360px) {
@@ -256,7 +274,8 @@ export class EditorToolbar extends LitElement {
         sources.tags,
         sources.connectionStatus,
         sources.access,
-        sources.lantern
+        sources.lantern,
+        sources.profiler
       ];
 
       return changing
@@ -296,6 +315,7 @@ export class EditorToolbar extends LitElement {
       !this.#hasLead() &&
       !this.#hasView &&
       this.#chips.length === 0 &&
+      (this.sources?.profiler?.state ?? "detached") === "detached" &&
       this.#menu === null
     );
   }
@@ -315,6 +335,7 @@ export class EditorToolbar extends LitElement {
           nothing :
           html`<span class="error" role="alert" title=${this.error}>${this.error}</span>`}</span>
         ${this.#chips.map(renderChip)}
+        ${this.#renderProfilerToggle()}
         ${this.#menu === null ? nothing : this.#renderMenu()}
       </div>
     `;
@@ -372,6 +393,29 @@ export class EditorToolbar extends LitElement {
         @jolly-restore=${() => void this.#run(() => this.#restore(tags, viewing))}
         @jolly-delete=${() => void this.#run(() => tags.delete(viewing))}
       ></jolly-editor-version-banner>
+    `;
+  }
+
+  #renderProfilerToggle(): TemplateResult | typeof nothing {
+    const profiler = this.sources?.profiler ?? null;
+    if (profiler === null || profiler.state === "detached") {
+      return nothing;
+    }
+
+    const status = profiler.recording ? "Profiler, recording" : "Profiler";
+
+    return html`
+      <jolly-button
+        id="profiler-toggle"
+        icon="profiler"
+        icon-only
+        label="Profiler"
+        title=${profiler.blockedBy ?? `${status} (${profilerShortcutLabel()})`}
+        ?data-recording=${profiler.recording}
+        .pressed=${profiler.state === "shown"}
+        ?disabled=${profiler.state === "blocked"}
+        @click=${() => profiler.toggle()}
+      ></jolly-button>
     `;
   }
 

@@ -123,8 +123,17 @@ const kShellMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("jolly-layer-names"),
     layerNames: kLayerNamesSchema
+  }),
+  z.object({
+    type: z.literal("jolly-profile-capture"),
+    frames: z.int().check(z.positive()),
+    timeoutMs: z.int().check(z.positive())
   })
 ]);
+const kProfileCaptureReplySchema = z.object({
+  error: z.nullable(z.string()),
+  capture: z.unknown()
+});
 
 export type PlayScope = typeof PLAY_SCOPES[number];
 
@@ -141,6 +150,11 @@ export type ShellCommand = Exclude<
   FrameMessage,
   NotificationMessage | { type: "jolly-ready"; }
 >;
+export type ProfileCaptureRequest = Omit<
+  Extract<ShellMessage, { type: "jolly-profile-capture"; }>,
+  "type"
+>;
+export type ProfileCaptureReply = z.output<typeof kProfileCaptureReplySchema>;
 
 export type LaunchMessage = z.output<typeof kLaunchMessageSchema>;
 export type LaunchIdentity = z.output<typeof kLaunchIdentitySchema>;
@@ -158,6 +172,14 @@ export function parseLaunchMessage(
   data: unknown
 ): LaunchMessage | undefined {
   const parsed = kLaunchMessageSchema.safeParse(data);
+
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function parseProfileCaptureReply(
+  data: unknown
+): ProfileCaptureReply | undefined {
+  const parsed = kProfileCaptureReplySchema.safeParse(data);
 
   return parsed.success ? parsed.data : undefined;
 }

@@ -44,6 +44,7 @@ import { GameExport } from "../../game/node/GameExport.ts";
 import { PlayPage } from "../../game/node/PlayPage.ts";
 import { ProjectGame } from "../../game/node/ProjectGame.ts";
 import { AgentChatExtension } from "../../golem/node/AgentChatExtension.ts";
+import { StudioRequestExtension } from "../../golem/node/StudioRequestExtension.ts";
 import {
   chainMiddleware,
   type Middleware
@@ -147,7 +148,8 @@ export class ProjectBackend implements AsyncDisposable {
       auth: realm,
       extensions: [
         realm.extension,
-        new AgentChatExtension()
+        new AgentChatExtension(),
+        new StudioRequestExtension()
       ],
       backend: {
         snapshot: project.snapshot,

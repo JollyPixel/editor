@@ -63,7 +63,7 @@ function definition(
 function recordingRuntimes() {
   const created: Array<EditorRuntime> = [];
   let disposed = 0;
-  const runtime: Pick<Runtime, "dispose"> & RuntimeWidgetHost & {
+  const runtime: Pick<Runtime, "dispose"> & Pick<RuntimeWidgetHost, "viewHelper" | "metrics"> & {
     loop: { scheduler: RenderCap; };
   } = {
     loop: {
@@ -73,8 +73,7 @@ function recordingRuntimes() {
     },
     viewHelper: null,
     metrics: {
-      hud: null,
-      panel: null
+      hud: null
     },
     dispose: () => {
       disposed++;

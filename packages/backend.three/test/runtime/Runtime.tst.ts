@@ -102,21 +102,21 @@ test("performance stats accept every overlay position and an inset", () => {
   >();
 });
 
-test("performance stats accept a readout panel", () => {
+test("performance stats accept a profiler", () => {
   expect<{
-    panel: true;
+    profiler: true;
   }>().type.toBeAssignableTo<
     RuntimePackage.RuntimeOptions<TestContext>["includePerformanceStats"]
   >();
   expect<{
-    panel: {
+    profiler: {
       target: HTMLElement;
       toggleKey: string;
     };
   }>().type.toBeAssignableTo<
     RuntimePackage.RuntimeOptions<TestContext>["includePerformanceStats"]
   >();
-  expect<"MetricsPanel">().type.not.toBeAssignableTo<
+  expect<"Profiler">().type.not.toBeAssignableTo<
     keyof typeof RuntimePackage
   >();
 });

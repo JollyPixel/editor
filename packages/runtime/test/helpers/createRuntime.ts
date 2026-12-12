@@ -24,6 +24,7 @@ export interface CreateRuntimeOptions {
   frameRate?: FrameRate;
   compiles?: FakeCompiles;
   gpuTime?: () => number | null;
+  bootCapture?: boolean;
 }
 
 export class FakeCompiles {
@@ -71,7 +72,8 @@ export function createRuntime(
   };
   const runtime = new RuntimeCore(canvas, backend, {
     logger: options.logger,
-    frameRate: options.frameRate
+    frameRate: options.frameRate,
+    bootCapture: options.bootCapture
   });
 
   return {

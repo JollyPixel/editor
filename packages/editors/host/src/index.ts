@@ -54,9 +54,13 @@ export * from "./session/errors/TargetInUseError.ts";
 export * from "./session/rememberQueryUsername.ts";
 export {
   EditorRuntime,
-  type EditorRuntimeCreateOptions,
-  type PerformancePaneOptions
+  type EditorRuntimeCreateOptions
 } from "./runtime/EditorRuntime.ts";
+export type {
+  ProfilerDock,
+  ProfilerDockAttachOptions,
+  ProfilerDockState
+} from "./runtime/ProfilerDock.ts";
 export * from "./runtime/RuntimeWidgets.ts";
 export * from "./runtime/EnergySaving.ts";
 export * from "./runtime/BatteryPower.ts";

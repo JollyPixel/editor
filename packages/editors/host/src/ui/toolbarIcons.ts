@@ -106,3 +106,35 @@ registerIcon("asset-rename", svg`
     d="M15.5 3.5a2.1 2.1 0 0 1 3 0l2 2a2.1 2.1 0 0 1 0 3L9 20l-5.5 1.5L5 16Z"
   />
 `, { tone: "amber" });
+
+registerIcon("profiler", svg`
+  <path
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    d="M3 13h4l2.5-6 4 11 2.5-5H21"
+  />
+`, { tone: "sky" });
+
+registerIcon("profiler-passes", svg`
+  <path
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    d="M12 3 3 8l9 5 9-5ZM3 12.5l9 5 9-5M3 17l9 5 9-5"
+  />
+`, { tone: "sky" });
+
+registerIcon("profiler-timeline", svg`
+  <path
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    d="M4 6h9M8 12h12M4 18h6"
+  />
+`, { tone: "sky" });

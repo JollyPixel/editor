@@ -33,6 +33,7 @@ class OutputQuad {
     material.vertexNode = vec4(positionGeometry.xy, 0, 1);
     material.fragmentNode = renderOutput(frame, toneMapping, colorSpace);
     this.quad = new THREE.QuadMesh(material);
+    this.quad.name = "Output";
   }
 
   outputs(

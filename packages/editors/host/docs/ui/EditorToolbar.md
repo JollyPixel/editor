@@ -57,6 +57,10 @@ shows, from start to end:
   editor called
   [`context.access.target`](../contract/EditorDefinition.md#access).
 - An Offline chip while the server is unreachable.
+- A Profiler toggle once the editor attached its
+  [profiler dock](../runtime/EditorRuntime.md#profiler), pressed while the
+  dock shows, with a dot while a capture records. It is disabled, with the
+  reason as its title, while the editor blocks the dock.
 - A More actions menu, opened under its button by resting on it or by a
   click, which also focuses its first item. It holds:
   - Inside a shell, Open in new window in a frame, or Move back to the studio

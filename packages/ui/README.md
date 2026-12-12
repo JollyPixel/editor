@@ -193,7 +193,15 @@ import {
 #### Stats
 
 - [`jolly-stats`](./docs/api/stats/stats.md) (`StatsElement`): renders one
-  [recorder](#stats-recording) metric and its history.
+  recorder metric and its history.
+- [`jolly-stats-board`](./docs/api/stats/stats-board.md) (`StatsBoardElement`): graphs every
+  recorder metric, grouped.
+- [`jolly-timing-table`](./docs/api/stats/timing-table.md) (`TimingTableElement`): lists
+  CPU and GPU times, such as render passes.
+- [`jolly-capture-timeline`](./docs/api/stats/capture-timeline.md) (`CaptureTimelineElement`):
+  the frames of a capture and the spans of one.
+- [`downloadCaptureTrace`](./docs/api/stats/download-capture-trace.md): downloads a
+  capture as a Chrome trace.
 
 #### Peer presence
 
@@ -256,24 +264,6 @@ Classes, ports and functions that register no element.
 - [Input layers](./docs/api/interaction/input-layers.md): `inputLayers`, the keyboard events that
   belong to the UI.
 - [Drag sessions](./docs/api/interaction/drag-sessions.md): `startPointerDragSession`.
-
-#### Stats recording
-
-Recording is separate from rendering, and `@jolly-pixel/ui/stats` loads no element:
-
-```ts
-import {
-  StatsRecorder,
-  resolveMetricFormat,
-  resolveMetricRange,
-  type MetricDefinition,
-  type MetricSource
-} from "@jolly-pixel/ui/stats";
-```
-
-- [`StatsRecorder`](./docs/api/stats/stats-recorder.md): a DOM-free frame and metric recorder.
-- [Metric definitions](./docs/api/stats/metric-definition.md): aggregation, formatting and graph
-  bounds. `MetricSource` lets another package describe metrics without depending on this one.
 
 #### Color picker preferences
 

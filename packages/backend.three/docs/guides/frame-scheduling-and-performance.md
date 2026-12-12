@@ -108,8 +108,8 @@ const runtime = await Runtime.create("canvas", {
 const recorder = runtime.stats;
 ```
 
-See the [`StatsRecorder` reference](../../../ui/docs/api/stats/stats-recorder.md)
-for the recorder API.
+`runtime.stats` is a `StatsRecorder` from `@jolly-pixel/profiler`, whose
+documentation covers the recorder API.
 
 ## Record what a subsystem counts
 
@@ -123,8 +123,8 @@ const release = runtime.stats.addSource(engine.inspector);
 Hold `release` whenever the subsystem is torn down before the runtime is,
 because a metric left behind keeps sampling it.
 
-A source is anything carrying a `metrics` array of
-[metric definitions](../../../ui/docs/api/stats/metric-definition.md). Each
+A source is anything carrying a `metrics` array of metric definitions
+(`MetricDefinition` from `@jolly-pixel/profiler`). Each
 definition names its own `label`, the `unit` a display formats it with, and the
 `group` a readout files it under, so nothing downstream repeats them.
 
@@ -144,16 +144,16 @@ const { drawCalls, triangles } = runtime.metrics.renderer.frame;
 
 See [renderer counters](../runtime/RendererMetrics.md).
 
-## Show a full readout
+## Show the profiler
 
-A HUD showing one metric at a time is not a readout. Add a panel listing every
-registered metric, grouped as the definitions describe:
+A HUD showing one metric at a time is not a readout. The profiler graphs every
+registered metric, grouped as the definitions describe, and records them:
 
 ```ts
 const runtime = await Runtime.create("canvas", {
   includePerformanceStats: {
-    panel: {
-      title: "Performance [F3]",
+    profiler: {
+      title: "Profiler [F3]",
       toggleKey: "F3",
       hidden: true
     }
@@ -161,45 +161,23 @@ const runtime = await Runtime.create("canvas", {
 });
 ```
 
-The panel floats by default. To put it in a dock, or to merge it into a pane
-the application already owns, mount it once the pane exists and give it a
-target:
+This option opens the profiler drawer, a bottom dock over the page. To put the
+profiler in a pane the application owns, mount it once the pane exists:
 
 ```ts
-const panel = await runtime.metrics.mountPanel({
-  target: inspectorPane,
-  toggleKey: "F3"
+const profiler = await runtime.metrics.mountProfiler({
+  target: framePane
 });
 ```
 
-An `HTMLElement` target receives a pane of its own; a facade container takes
-the folders directly. Metrics registered after the panel is mounted join it on
-their own, so the order between mounting and `addSource()` does not matter.
+The target receives the graphs and a Record action in its `actions` slot, and
+the application shows and hides the pane.
+Metrics registered after mounting join it on their own, so the order between
+mounting and `addSource()` does not matter.
 
-A readout that should stay a window, yet be dockable, targets the
-`jolly-dock-layout` with `floating`:
+Record collects one sample per recorder flush until stopped, then downloads
+the capture as a Chrome trace that Perfetto and the DevTools Performance panel
+open. Pass `onCapture` to handle the `Capture` yourself.
 
-```ts
-const panel = await runtime.metrics.mountPanel({
-  target: document.querySelector("jolly-dock-layout"),
-  floating: true,
-  key: "performance",
-  toggleKey: "F3",
-  hidden: true
-});
-```
-
-The layout then owns the window, so it can be dragged into any of its docks or
-merged into a pane group as a tab. Without a layout target the pane floats
-under `document.body`, where no layout can accept it.
-
-Add controls of your own beside the rows through `panel.container`:
-
-```ts
-panel.container
-  .addFolder({ title: "inspector" })
-  .addBinding(inspector, "chunkBounds", { label: "chunk bounds" });
-```
-
-A metric belonging in the readout but not in the corner HUD sets `tile: false`
+A metric belonging in the profiler but not in the corner HUD sets `tile: false`
 on its definition, which keeps the HUD cycle short.

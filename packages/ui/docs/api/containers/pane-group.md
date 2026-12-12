@@ -57,6 +57,23 @@ The shown pane.
 - When the shown pane has a [tone](../theme/tokens.md#toned-areas), the strip
   takes its fill and the selected tab is underlined in a shade of it.
 
+## Actions
+
+Children with `slot="actions"` sit at the end of the tab strip, whichever pane
+is shown. Use them for controls that act on the whole group; a pane's own
+`actions` still show in a header row under the strip.
+
+```html
+<jolly-pane-group>
+  <jolly-pane key="frame" heading="Frame"></jolly-pane>
+  <jolly-pane key="draws" heading="Draws"></jolly-pane>
+  <jolly-button slot="actions" icon="stop">Stop</jolly-button>
+</jolly-pane-group>
+```
+
+The tabs compact to icons before they reach the actions. Numbers in the
+actions use tabular figures, so a running counter keeps its width.
+
 ## Grouped panes
 
 - Grouped panes get `grouped`, which hides their title, fold and grip.
@@ -74,4 +91,5 @@ The shown pane.
 
 ## Parts
 
-`tabs`, `tab`, `tab-selected`, `tab-icon`, `tab-label`, `panels`.
+`tabs` (the strip), `tab`, `tab-selected`, `tab-icon`, `tab-label`, `actions`,
+`panels`.

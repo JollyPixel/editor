@@ -1,19 +1,17 @@
 // Import Third-party Dependencies
 import type * as THREE from "three/webgpu";
-import type {
-  MetricDefinition,
-  MetricSource
-} from "@jolly-pixel/ui/stats";
+import {
+  FRAME_METRIC_GROUP,
+  type MetricDefinition,
+  type MetricSource
+} from "@jolly-pixel/profiler";
 
 // CONSTANTS
-const kDefaultGroup = "renderer";
+const kDrawGroup = "Draw";
+const kMemoryGroup = "Memory";
+const kResourcesGroup = "Resources";
 
 export interface RendererMetricsOptions {
-  /**
-   * Folder a full readout files these metrics under.
-   * @default "renderer"
-   */
-  group?: string;
   /**
    * `true` adds every metric to the cycling `jolly-stats` tile, `false` none.
    * @default only `calls`
@@ -30,7 +28,7 @@ export interface RendererFrameStats {
 
 type MetricTraits = Pick<
   MetricDefinition,
-  "unit" | "better" | "group" | "tile"
+  "unit" | "better" | "tile"
 >;
 
 export class RendererMetrics implements MetricSource {
@@ -53,7 +51,6 @@ export class RendererMetrics implements MetricSource {
     const traits: MetricTraits = {
       unit: "count",
       better: "lower",
-      group: options.group ?? kDefaultGroup,
       tile: options.tile ?? false
     };
     const gpuTime: MetricDefinition[] = this.#tracksGpuTime ?
@@ -61,8 +58,13 @@ export class RendererMetrics implements MetricSource {
         {
           ...traits,
           id: "gpuTime",
-          label: "GPU time",
+          label: "GPU",
           unit: "ms",
+          group: FRAME_METRIC_GROUP,
+          view: "chart",
+          palette: {
+            ink: "var(--jolly-stats-gpu, light-dark(#5b3fc4, #a48cff))"
+          },
           sample: () => this.#gpuTime
         }
       ] :
@@ -72,39 +74,25 @@ export class RendererMetrics implements MetricSource {
       {
         ...traits,
         id: "calls",
-        label: "draw calls",
+        label: "Draw calls",
+        group: kDrawGroup,
         tile: options.tile ?? true,
         sample: () => this.#drawCalls
       },
       {
         ...traits,
         id: "renderedTriangles",
-        label: "rendered tris",
+        label: "Triangles",
+        group: kDrawGroup,
         sample: () => this.#triangles
       },
       {
         ...traits,
-        id: "geometries",
-        label: "geometries",
-        sample: () => renderer.info.memory.geometries
-      },
-      {
-        ...traits,
-        id: "textures",
-        label: "textures",
-        sample: () => renderer.info.memory.textures
-      },
-      {
-        ...traits,
-        id: "programs",
-        label: "shader programs",
-        sample: () => renderer.info.memory.programs
-      },
-      {
-        ...traits,
         id: "geometryMemory",
-        label: "geometry memory",
+        label: "Geometry",
         unit: "bytes",
+        group: kMemoryGroup,
+        view: "value",
         sample: () => {
           const { attributesSize, indexAttributesSize } = renderer.info.memory;
 
@@ -114,9 +102,35 @@ export class RendererMetrics implements MetricSource {
       {
         ...traits,
         id: "textureMemory",
-        label: "texture memory",
+        label: "Textures",
         unit: "bytes",
+        group: kMemoryGroup,
+        view: "value",
         sample: () => renderer.info.memory.texturesSize
+      },
+      {
+        ...traits,
+        id: "geometries",
+        label: "Geometries",
+        group: kResourcesGroup,
+        view: "value",
+        sample: () => renderer.info.memory.geometries
+      },
+      {
+        ...traits,
+        id: "textures",
+        label: "Textures",
+        group: kResourcesGroup,
+        view: "value",
+        sample: () => renderer.info.memory.textures
+      },
+      {
+        ...traits,
+        id: "programs",
+        label: "Shader programs",
+        group: kResourcesGroup,
+        view: "value",
+        sample: () => renderer.info.memory.programs
       }
     ];
   }

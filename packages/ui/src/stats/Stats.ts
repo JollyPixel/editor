@@ -10,18 +10,16 @@ import {
   property,
   query
 } from "lit/decorators.js";
-
-// Import Internal Dependencies
-import { statsStyles } from "./Stats.styles.ts";
 import {
   resolveMetricFormat,
   resolveMetricRange,
-  type MetricDefinition
-} from "./MetricDefinition.ts";
-import type {
-  StatsRecorder,
-  StatsSnapshot
-} from "./StatsRecorder.ts";
+  type MetricDefinition,
+  type StatsFeed,
+  type StatsSnapshot
+} from "@jolly-pixel/profiler";
+
+// Import Internal Dependencies
+import { statsStyles } from "./Stats.styles.ts";
 import { defaultStorageAdapter } from "../storage/defaultStorage.ts";
 import { NamespacedStore } from "../storage/NamespacedStore.ts";
 import type { StorageAdapter } from "../storage/StorageAdapter.ts";
@@ -40,7 +38,7 @@ const kGraphTop = 18;
 const kGraphPadding = 2;
 
 interface TileDefinitions {
-  recorder: StatsRecorder | null;
+  recorder: StatsFeed | null;
   revision: number;
   definitions: readonly MetricDefinition[];
 }
@@ -50,7 +48,7 @@ export class StatsElement extends LitElement {
   static override styles = statsStyles;
 
   @property({ attribute: false })
-  declare recorder: StatsRecorder | null;
+  declare recorder: StatsFeed | null;
 
   @property({
     type: String,

@@ -40,7 +40,6 @@ import { VOXEL_MAP_KEYBINDINGS } from "../preferences.ts";
 
 // CONSTANTS
 const kCanvas = "#game-container > canvas";
-const kPerformanceStorageKey = "voxel-map:performance-hud";
 
 export interface VoxelMapEditorParts {
   runtime: Runtime;
@@ -50,7 +49,7 @@ export interface VoxelMapEditorParts {
   session: EditorSession;
   target: AssetLease<SyncedVoxelMap>;
   consoleFeatures: RegistrationHandle;
-  disposePerformancePane: () => void;
+  detachProfiler: () => void;
   removeInspectorMetrics: () => void;
   lantern: Lantern;
   shellChannel: ShellChannel | null;
@@ -145,11 +144,7 @@ export class VoxelMapEditor {
       editing.view.inspector
     );
 
-    const disposePerformancePane = editorRuntime.mountPerformancePane({
-      target: shell.layout ?? undefined,
-      storageKey: kPerformanceStorageKey,
-      logger
-    });
+    const detachProfiler = editorRuntime.profiler.attach({ logger });
 
     return new VoxelMapEditor({
       runtime,
@@ -161,7 +156,7 @@ export class VoxelMapEditor {
       consoleFeatures: mapConsole(commands, {
         state: editing.state
       }),
-      disposePerformancePane,
+      detachProfiler,
       removeInspectorMetrics,
       lantern: context.lantern,
       shellChannel: context.shell
@@ -170,7 +165,7 @@ export class VoxelMapEditor {
 
   #shell: EditorShell;
   #consoleFeatures: RegistrationHandle;
-  #disposePerformancePane: () => void;
+  #detachProfiler: () => void;
   #removeInspectorMetrics: () => void;
   #lantern: Lantern;
   #lanternReleases: Array<() => void>;
@@ -193,7 +188,7 @@ export class VoxelMapEditor {
     this.#shell = parts.shell;
     this.#consoleFeatures = parts.consoleFeatures;
     this.#removeInspectorMetrics = parts.removeInspectorMetrics;
-    this.#disposePerformancePane = parts.disposePerformancePane;
+    this.#detachProfiler = parts.detachProfiler;
     this.#lantern = parts.lantern;
     this.#lanternReleases = [
       ...MAP_TOURS.map((tour) => parts.lantern.register(tour)),
@@ -245,7 +240,7 @@ export class VoxelMapEditor {
     this.#disposed = true;
     this.#revealing.abort();
     this.#shell.layout?.removeEventListener("jolly-pane-visibility", this.#offerPaneTour);
-    this.#disposePerformancePane();
+    this.#detachProfiler();
     this.#removeInspectorMetrics();
     this.#consoleFeatures.unregister();
     for (const release of this.#lanternReleases) {

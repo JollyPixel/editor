@@ -49,7 +49,8 @@ import {
 } from "../session/EditorTargets.ts";
 import {
   EditorToolbarSources,
-  type EditorToolbarArchives
+  type EditorToolbarArchives,
+  type EditorToolbarProfiler
 } from "../ui/EditorToolbarSources.ts";
 import { mountLantern } from "../ui/lantern/mountLantern.ts";
 import { provideTourKeys } from "../ui/lantern/provideTourKeys.ts";
@@ -73,6 +74,14 @@ export interface PlacedSession {
 
 export interface PlacedRequest extends Omit<MountRequest, "session"> {
   readonly session: PlacedSession;
+}
+
+export interface PlacedToolbarSources {
+  archives: EditorToolbarArchives;
+  /**
+   * @default null
+   */
+  profiler?: EditorToolbarProfiler | null;
 }
 
 export type PlacedContext = Pick<
@@ -162,14 +171,14 @@ export class Placement {
 
   context(
     request: PlacedRequest,
-    archives: EditorToolbarArchives
+    sources: PlacedToolbarSources
   ): PlacedContext {
     const access = new EditorAccess({
       target: request.session.target.room,
       notifications: this.#notifications
     });
     request.own(() => access.dispose());
-    const toolbar = this.#toolbar(request, archives, access);
+    const toolbar = this.#toolbar(request, sources, access);
     request.own(() => toolbar.dispose());
     const preferences = this.#preferences.view();
     request.own(() => preferences.dispose());
@@ -219,7 +228,7 @@ export class Placement {
 
   #toolbar(
     request: PlacedRequest,
-    archives: EditorToolbarArchives,
+    sources: PlacedToolbarSources,
     access: EditorAccess
   ): EditorToolbarSources {
     const { launch, session, navigator } = request;
@@ -235,7 +244,7 @@ export class Placement {
           current: id,
           navigator
         }),
-      archives,
+      archives: sources.archives,
       tags: this.#shared || session.offline !== null ?
         null :
         new EditorTags({
@@ -248,7 +257,8 @@ export class Placement {
       connectionStatus: session.connectionStatus,
       access,
       lantern: this.#lantern,
-      shell: this.#shell
+      shell: this.#shell,
+      profiler: sources.profiler ?? null
     });
   }
 

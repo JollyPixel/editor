@@ -18,6 +18,7 @@ import {
 } from "../../editors/EditorDescriptor.ts";
 import { PlayerPage } from "../PlayerPage.ts";
 import { playerPhysicsSource } from "../PlayerPhysics.ts";
+import { PLAYER_STATS_STREAM_SOURCE } from "../PlayerStatsStream.ts";
 import {
   PHYSICS_ENGINES,
   type PhysicsEngine
@@ -55,7 +56,8 @@ export class BuiltPlayer implements GamePlayer, PlayerPageSource {
     const page = await this.html();
     const files = new Map<string, Uint8Array>();
     const entries = [PLAY_PAGE_PATH, ...importedEntries(manifest, page)];
-    for (const file of loadedFiles(manifest, entries, unusedPhysics(engines))) {
+    const excluded = new Set([PLAYER_STATS_STREAM_SOURCE, ...unusedPhysics(engines)]);
+    for (const file of loadedFiles(manifest, entries, excluded)) {
       files.set(file, await fs.readFile(path.join(this.#directory, file)));
     }
 
@@ -99,14 +101,12 @@ function importedEntries(
 
 function unusedPhysics(
   engines: Iterable<PhysicsEngine>
-): Set<string> {
+): string[] {
   const used = new Set(engines);
 
-  return new Set(
-    PHYSICS_ENGINES
-      .filter((engine) => !used.has(engine))
-      .map(playerPhysicsSource)
-  );
+  return PHYSICS_ENGINES
+    .filter((engine) => !used.has(engine))
+    .map(playerPhysicsSource);
 }
 
 function loadedFiles(

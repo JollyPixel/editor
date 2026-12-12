@@ -42,6 +42,7 @@
   "dependencies": {
     "@jolly-pixel/asset": "workspace:*",
     "@jolly-pixel/loop": "workspace:*",
+    "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
     "@jolly-pixel/utils": "workspace:*"
   },

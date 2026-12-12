@@ -334,10 +334,16 @@ controlsFolder
   .on("change", () => setTileBlending(controls.blending));
 
 runtime.stats.addSource(voxels.inspector);
-await runtime.metrics.mountPanel({
-  target: pane,
-  filter: (metric) => metric.tile === false
+const profiler = await runtime.metrics.mountProfilerDrawer({
+  title: "Profiler [P]",
+  toggleKey: "KeyP",
+  storageKey: "noise-world:profiler"
 });
+controlsFolder
+  .addButton({ title: "Profiler [P]" })
+  .on("click", () => {
+    profiler.hidden = !profiler.hidden;
+  });
 runtime.stats.subscribe(() => syncViewStats());
 
 await runtime.load({

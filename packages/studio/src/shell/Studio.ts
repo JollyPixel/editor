@@ -65,6 +65,7 @@ import {
 import { TabMenu } from "../tabs/TabMenu.ts";
 import type { StudioSettings } from "./settings/StudioSettings.ts";
 import { StudioAgentChat } from "../golem/StudioAgentChat.ts";
+import { StudioRequests } from "../golem/StudioRequests.ts";
 import { CatalogPresence } from "../catalog/CatalogPresence.ts";
 import type { GolemConsoleHost } from "./golem/golemConsole.ts";
 import "./home/StudioHome.ts";
@@ -138,6 +139,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
   declare _play: StudioPlay | null;
 
   #session: StudioSession | null = null;
+  #requests: StudioRequests | null = null;
   #tabActions: TabMenu | null = null;
   #presence: CatalogPresence | null = null;
   #scopes: PreferenceScopes | null = null;
@@ -218,6 +220,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this._hosted = options.hosted;
     this.#user.attach(user);
     this._agentChat?.dispose();
+    this.#requests?.dispose();
     this.#presence?.dispose();
     if (user.online) {
       this._agentChat = StudioAgentChat.join(
@@ -225,10 +228,12 @@ export class Studio extends LitElement implements GolemConsoleHost {
         this.#notifications,
         user.agentTokens
       );
+      this.#requests = StudioRequests.join(user.client, session, session.play);
       this.#presence = new CatalogPresence(user.client.room(CATALOG_ROOM));
     }
     else {
       this._agentChat = null;
+      this.#requests = null;
       this.#presence = null;
     }
     this._assets = {
@@ -312,6 +317,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this.#session = null;
     this._agentChat?.dispose();
     this._agentChat = null;
+    this.#requests?.dispose();
+    this.#requests = null;
     this.#presence?.dispose();
     this.#presence = null;
     this.#notifications.dispose();
@@ -449,6 +456,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
           html`
             <studio-debug
               .log=${this._play.log}
+              .profiler=${this._play}
               @asset-open=${this.#onAssetOpen}
             ></studio-debug>
           `;
@@ -510,6 +518,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
     }
 
     this.#presence?.showTabs(tabs.ids(), tabs.active);
+    this.#requests?.publish();
     const lazy = this.#pages.get(tabs.active);
     if (lazy !== undefined) {
       void lazy.template.ready().catch((error: unknown) => {

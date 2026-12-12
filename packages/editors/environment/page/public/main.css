@@ -64,3 +64,7 @@ jolly-dock {
   height: 100%;
   outline: none;
 }
+
+.viewport-column > jolly-dock {
+  flex: none;
+}

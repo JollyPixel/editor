@@ -18,6 +18,17 @@ export class SampleRing {
     this.#samples[0] = value;
   }
 
+  replace(
+    values: Iterable<number>,
+    limit: number
+  ): void {
+    this.#head = 0;
+    this.#length = 0;
+    for (const value of values) {
+      this.push(value, limit);
+    }
+  }
+
   push(
     value: number,
     limit: number

@@ -8,6 +8,7 @@ import type { EditorArchives } from "../session/EditorArchives.ts";
 import type { EditorTags } from "../session/EditorTags.ts";
 import type { EditorTargets } from "../session/EditorTargets.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
+import type { ProfilerDock } from "../runtime/ProfilerDock.ts";
 
 export type EditorToolbarArchives = Pick<
   EditorArchives,
@@ -21,6 +22,11 @@ export type EditorToolbarArchives = Pick<
 >;
 
 export type EditorToolbarShell = Pick<ShellChannel, "framed" | "toggleWindow">;
+
+export type EditorToolbarProfiler = Pick<
+  ProfilerDock,
+  "state" | "blockedBy" | "recording" | "toggle" | "on" | "off"
+>;
 
 export interface EditorToolbarSourcesOptions {
   targets: EditorTargets | null;
@@ -39,6 +45,10 @@ export interface EditorToolbarSourcesOptions {
    * @default null
    */
   shell?: EditorToolbarShell | null;
+  /**
+   * @default null
+   */
+  profiler?: EditorToolbarProfiler | null;
 }
 
 export class EditorToolbarSources {
@@ -49,6 +59,7 @@ export class EditorToolbarSources {
   readonly access: EditorAccess | null;
   readonly lantern: Lantern;
   readonly shell: EditorToolbarShell | null;
+  readonly profiler: EditorToolbarProfiler | null;
 
   constructor(
     options: EditorToolbarSourcesOptions
@@ -60,6 +71,7 @@ export class EditorToolbarSources {
     this.access = options.access ?? null;
     this.lantern = options.lantern;
     this.shell = options.shell ?? null;
+    this.profiler = options.profiler ?? null;
   }
 
   dispose(): void {

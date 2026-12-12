@@ -24,4 +24,12 @@ export * from "./scene/ThreeSceneEnvironment.ts";
 export * from "./runtime/Runtime.ts";
 export type * from "./runtime/viewHelper/ViewHelperSettings.ts";
 export * from "./runtime/RendererMetrics.ts";
+export * from "./runtime/passes/RenderPasses.ts";
+export type {
+  RenderPass,
+  RenderPassFrame,
+  RenderPassKind,
+  TimestampSource
+} from "./runtime/passes/PassInspector.ts";
+export { PASS_TRACK } from "./runtime/passes/recordPassSpans.ts";
 export * from "./runtime/RuntimeAssetOptions.ts";

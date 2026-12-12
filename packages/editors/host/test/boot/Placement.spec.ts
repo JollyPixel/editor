@@ -88,7 +88,7 @@ function toolbar(
     session: placedSession(offline),
     navigator: new FakeNavigator(),
     own: (release) => kReleases.push(release)
-  }, createToolbarArchives()).toolbar;
+  }, { archives: createToolbarArchives() }).toolbar;
 }
 
 function unload(): boolean {

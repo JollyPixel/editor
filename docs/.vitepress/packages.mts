@@ -28,6 +28,7 @@ export const PACKAGE_GROUPS: readonly PackageGroup[] = [
       { dir: "ecs", text: "ECS" },
       { dir: "backend.three", text: "Backend Three" },
       { dir: "runtime", text: "Runtime" },
+      { dir: "profiler", text: "Profiler" },
       { dir: "loop", text: "Loop" },
       { dir: "controls", text: "Controls" },
       { dir: "physics", text: "Physics" },

@@ -24,7 +24,6 @@ import { ModelViewerScene } from "./scene/ModelViewerScene.ts";
 // CONSTANTS
 const kCanvas = "#model-viewport canvas";
 const kModelKind = modelFileDocumentKind();
-const kPerformanceStorageKey = "model:performance-hud";
 
 export interface ModelEditorParts {
   runtime: Runtime;
@@ -77,13 +76,11 @@ export class ModelEditor {
       if (editorToolbar !== null) {
         editorToolbar.sources = context.toolbar;
       }
-      const layout = document.querySelector("jolly-dock-layout");
       const fileFolder = document.querySelector("jolly-model-file");
       const animate = document.querySelector("jolly-model-animate");
       const details = document.querySelector("jolly-model-details");
       const status = document.querySelector("jolly-model-status");
       if (
-        layout === null ||
         fileFolder === null ||
         animate === null ||
         details === null ||
@@ -128,9 +125,7 @@ export class ModelEditor {
           (clientId) => scene.teleportToPeer(clientId)
         ));
       }
-      teardown.defer(editorRuntime.mountPerformancePane({
-        target: layout,
-        storageKey: kPerformanceStorageKey,
+      teardown.defer(editorRuntime.profiler.attach({
         logger: context.logger
       }));
 

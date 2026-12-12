@@ -287,6 +287,15 @@ export type * from "./monitors/Monitor.ts";
 export type * from "./monitors/Graph.ts";
 export * from "./monitors/format.ts";
 export type * from "./stats/Stats.ts";
+export type * from "./stats/StatsBoard.ts";
+export type * from "./stats/Figure.ts";
+export type * from "./stats/TimingTable.ts";
+export type * from "./stats/CaptureTimeline.ts";
+export * from "./stats/downloadCaptureTrace.ts";
+export type {
+  TimelineBox,
+  TimelineLane
+} from "./stats/timelineLayout.ts";
 
 export type * from "./feedback/Progress.ts";
 export type * from "./feedback/Message.ts";

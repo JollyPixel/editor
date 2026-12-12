@@ -1,6 +1,10 @@
 // CONSTANTS
 const kByteStep = 1024;
 const kByteUnits: readonly string[] = ["B", "KiB", "MiB", "GiB", "TiB"];
+const kDefaultDecimals = 1;
+const kCountFormat = new Intl.NumberFormat("en-US");
+const kMillisecondsPerSecond = 1000;
+const kSecondsPerMinute = 60;
 
 export function clamp(
   value: number,
@@ -41,4 +45,52 @@ export function formatBytes(
   return unit === 0 ?
     `${Math.round(scaled)} B` :
     `${Number(scaled.toFixed(1))} ${kByteUnits[unit]}`;
+}
+
+export function formatCount(
+  value: number,
+  singular?: string,
+  plural = `${singular}s`
+): string {
+  const count = Math.round(value);
+  const text = kCountFormat.format(count);
+  if (singular === undefined) {
+    return text;
+  }
+
+  return `${text} ${count === 1 ? singular : plural}`;
+}
+
+export function formatInteger(
+  value: number
+): string {
+  return String(Math.round(value));
+}
+
+export function formatDecimal(
+  value: number,
+  decimals = kDefaultDecimals
+): string {
+  return value.toFixed(decimals);
+}
+
+export function formatMilliseconds(
+  value: number
+): string {
+  return `${formatDecimal(value)} ms`;
+}
+
+export function formatPercent(
+  value: number
+): string {
+  return `${formatDecimal(value)} %`;
+}
+
+export function formatClock(
+  milliseconds: number
+): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / kMillisecondsPerSecond));
+  const minutes = Math.floor(seconds / kSecondsPerMinute);
+
+  return `${minutes}:${String(seconds % kSecondsPerMinute).padStart(2, "0")}`;
 }

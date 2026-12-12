@@ -46,6 +46,8 @@ Tools answer with compact JSON. A result over 32,000 characters becomes `{ trunc
 - `asset_close({ assetId })`
 - `asset_read({ assetId })`: the document as JSON.
 - `asset_apply({ assetId, commands })`: applies up to 500 commands and answers once the studio accepted them all.
+- `profile_capture({ assetId?, frames? })`: records `frames` (default 120, at most 600) of the asset's editor, or without `assetId` of the game in "Play with profiler", in a studio of the golem's owner, through [`golem.profiler`](./Golem.md#profiler). Answers `{ captureId, target, duration, frameCount, frames, metrics, slowestSpans }`: the frame time summary, each metric's description and summary, and the 10 slowest spans, numbers rounded to 3 decimals. `jollypixel://docs/profiler/reading-captures.md` explains them.
+- `profile_compare({ before, after })`: compares two captures by id and answers `{ frames, changed, withinNoise }`: the frame time change, the metrics that changed beyond noise, and the ids of those within noise.
 - `presence_activity({ assetId, label, progress? })`: publishes the golem's activity on the asset.
 - `presence_clear()`: clears it.
 - `chat_say({ text, assetId? })`: writes in the golem chat and returns the message's `id` and `at`.

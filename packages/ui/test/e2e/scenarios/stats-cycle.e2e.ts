@@ -28,7 +28,7 @@ test.describe("stats cycle", () => {
   test("cycles with pointer and keyboard input", async({ page }) => {
     const stats = page.locator("jolly-stats");
     const steps: Array<[() => Promise<void>, RegExp]> = [
-      [() => stats.click(), /^MS:/],
+      [() => stats.click(), /^Frame:/],
       [() => stats.click({ button: "right" }), /^FPS:/],
       [() => stats.click({ button: "right" }), /^ENTITIES:/],
       [() => stats.press("ArrowRight"), /^FPS:/],
@@ -47,10 +47,10 @@ test.describe("stats cycle", () => {
     const stats = page.locator("jolly-stats");
     await stats.click();
     await stats.click();
-    await expect(stats).toHaveAttribute("aria-label", /^WORST MS:/);
+    await expect(stats).toHaveAttribute("aria-label", /^Worst:/);
 
     await reloadGallery(page);
-    await expect(stats).toHaveAttribute("aria-label", /^WORST MS:/);
+    await expect(stats).toHaveAttribute("aria-label", /^Worst:/);
   });
 
   test("repaints from the definition palette when its scope theme changes", async({ page }) => {

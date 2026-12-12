@@ -27,7 +27,7 @@ jolly-scope {
   --jolly-label-width: 15ch;
 }
 
-jolly-pane-group::part(tab) {
+jolly-dock:not([side="bottom"]) jolly-pane-group::part(tab) {
   flex: 1 1 0;
 }
 
@@ -129,4 +129,8 @@ html.template-dragging * {
 
 #game-container .viewport-toolbars > * {
   pointer-events: auto;
+}
+
+.viewport-column > jolly-dock {
+  flex: none;
 }

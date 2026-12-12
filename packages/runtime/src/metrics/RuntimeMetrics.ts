@@ -1,12 +1,19 @@
 // Import Third-party Dependencies
-import type { MetricSource } from "@jolly-pixel/ui/stats";
+import type {
+  CaptureRecorder,
+  MetricSource
+} from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
 import type { RuntimeKeyboard } from "../contract/RuntimeBackend.ts";
 import type {
-  MetricsPanel,
-  MetricsPanelOptions
-} from "./MetricsPanel.ts";
+  Profiler,
+  ProfilerOptions
+} from "./Profiler.ts";
+import type {
+  ProfilerDrawer,
+  ProfilerDrawerOptions
+} from "./ProfilerDrawer.ts";
 import type {
   PerformanceStatsHost,
   PerformanceStatsHud,
@@ -16,6 +23,7 @@ import type {
 
 export interface RuntimeMetricsHost extends PerformanceStatsHost {
   readonly keyboard: RuntimeKeyboard;
+  readonly captures: CaptureRecorder;
 }
 
 export class RuntimeMetrics<
@@ -25,7 +33,7 @@ export class RuntimeMetrics<
 
   #host: RuntimeMetricsHost;
   #hud: PerformanceStatsHud | null = null;
-  #panel: MetricsPanel | null = null;
+  #profiler: Profiler | null = null;
 
   constructor(
     renderer: TMetrics,
@@ -40,8 +48,8 @@ export class RuntimeMetrics<
     return this.#hud;
   }
 
-  get panel(): MetricsPanel | null {
-    return this.#panel;
+  get profiler(): Profiler | null {
+    return this.#profiler;
   }
 
   async mount(
@@ -49,13 +57,13 @@ export class RuntimeMetrics<
   ): Promise<void> {
     const {
       mount = true,
-      panel = false,
+      profiler = false,
       ...placement
     } = option === true ? {} : option;
 
     await Promise.all([
       mount ? this.mountHud(placement) : null,
-      panel ? this.mountPanel(panel === true ? {} : panel) : null
+      profiler ? this.mountProfilerDrawer(profiler === true ? {} : profiler) : null
     ]);
   }
 
@@ -71,47 +79,62 @@ export class RuntimeMetrics<
     return hud;
   }
 
-  async mountPanel(
-    options: MetricsPanelOptions = {}
-  ): Promise<MetricsPanel> {
-    const { MetricsPanel } = await import("./MetricsPanel.ts");
+  async mountProfiler(
+    options: ProfilerOptions
+  ): Promise<Profiler> {
+    const { Profiler } = await import("./Profiler.ts");
 
-    const panel = new MetricsPanel(
-      this.#host.recorder,
-      this.#host.keyboard,
-      options
+    return this.#adopt(
+      new Profiler(this.#host.recorder, this.#host.captures, options),
+      options.signal
     );
-    const { signal } = options;
-    if (signal?.aborted) {
-      panel.dispose();
+  }
 
-      return panel;
-    }
+  async mountProfilerDrawer(
+    options: ProfilerDrawerOptions = {}
+  ): Promise<ProfilerDrawer> {
+    const { ProfilerDrawer } = await import("./ProfilerDrawer.ts");
 
-    this.#panel?.dispose();
-    this.#panel = panel;
-    signal?.addEventListener(
-      "abort",
-      () => this.#unmount(panel),
-      { once: true }
+    return this.#adopt(
+      new ProfilerDrawer(this.#host.recorder, this.#host.captures, this.#host.keyboard, options),
+      options.signal
     );
-
-    return panel;
   }
 
   dispose(): void {
     this.#hud?.dispose();
     this.#hud = null;
-    this.#panel?.dispose();
-    this.#panel = null;
+    this.#profiler?.dispose();
+    this.#profiler = null;
+  }
+
+  #adopt<TProfiler extends Profiler>(
+    profiler: TProfiler,
+    signal: AbortSignal | undefined
+  ): TProfiler {
+    if (signal?.aborted) {
+      profiler.dispose();
+
+      return profiler;
+    }
+
+    this.#profiler?.dispose();
+    this.#profiler = profiler;
+    signal?.addEventListener(
+      "abort",
+      () => this.#unmount(profiler),
+      { once: true }
+    );
+
+    return profiler;
   }
 
   #unmount(
-    panel: MetricsPanel
+    profiler: Profiler
   ): void {
-    panel.dispose();
-    if (this.#panel === panel) {
-      this.#panel = null;
+    profiler.dispose();
+    if (this.#profiler === profiler) {
+      this.#profiler = null;
     }
   }
 }

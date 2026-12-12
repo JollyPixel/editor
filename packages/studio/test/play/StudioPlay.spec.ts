@@ -5,123 +5,20 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { AssetRecordData } from "@jolly-pixel/asset";
-import type { GameSection } from "@jolly-pixel/server";
-
 // Import Internal Dependencies
 import {
   PLAY_CHANGE,
-  PLAY_LAUNCH,
-  StudioPlay,
-  type StudioPlayOptions
+  PLAY_LAUNCH
 } from "../../src/play/StudioPlay.ts";
 import { GAME_CHANGE } from "../../src/project/StudioProjectSettings.ts";
+import { PlayLog } from "../../src/play/PlayLog.ts";
 import {
-  PlayLog,
-  type PlayLogRow
-} from "../../src/play/PlayLog.ts";
-
-// CONSTANTS
-const kRecords = new Map<string, AssetRecordData>([
-  ["arena", { id: "arena", kind: "scene", path: "levels/arena.scene.json" }],
-  ["menu", { id: "menu", kind: "scene", path: "menu.scene.json" }],
-  ["grass", { id: "grass", kind: "texture", path: "grass.png" }]
-]);
-
-class FakeProject extends EventTarget {
-  game: GameSection;
-
-  constructor(
-    start: string | null
-  ) {
-    super();
-    this.game = { start };
-  }
-}
-
-interface PlayProbe {
-  readonly play: StudioPlay;
-  readonly project: FakeProject;
-  readonly opened: string[];
-}
-
-function studioPlay(
-  options: Partial<StudioPlayOptions> & {
-    start?: string | null;
-    active?: string | null;
-  } = {}
-): PlayProbe {
-  const opened: string[] = [];
-  const project = new FakeProject(options.start ?? null);
-  const play = new StudioPlay({
-    catalog: {
-      record: (id) => kRecords.get(id)
-    },
-    project,
-    activeAsset: () => options.active ?? null,
-    log: options.log ?? new PlayLog(),
-    query: options.query,
-    stats: options.stats,
-    baseUrl: "http://localhost/studio/",
-    open: (url, target) => {
-      opened.push(`${target} ${url.href}`);
-
-      return options.open?.(url, target) ?? null;
-    }
-  });
-
-  return {
-    play,
-    project,
-    opened
-  };
-}
-
-function start(
-  scene: string
-) {
-  return {
-    type: "jolly-play-start",
-    scene,
-    time: 0
-  };
-}
-
-function logs(
-  message: string
-) {
-  return {
-    type: "jolly-play-logs",
-    entries: [
-      {
-        level: "error",
-        source: "uncaught",
-        namespace: "",
-        message,
-        time: 0,
-        frames: []
-      }
-    ]
-  };
-}
-
-function postFromGame(
-  data: unknown
-): void {
-  window.dispatchEvent(new MessageEvent("message", {
-    data,
-    source: window
-  }));
-}
-
-function describeRow(
-  row: PlayLogRow
-): string {
-  return row.kind === "run" ?
-    `run ${row.scene}` :
-    `${row.entry.level} ${row.entry.message}`;
-}
+  describeRow,
+  logs,
+  postFromGame,
+  start,
+  studioPlay
+} from "../helpers/studioPlay.ts";
 
 describe("StudioPlay", () => {
   test("plays the default scene, else the scene of the active tab", () => {
