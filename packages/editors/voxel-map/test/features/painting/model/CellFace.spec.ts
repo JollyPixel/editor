@@ -31,8 +31,10 @@ describe("CellFace.fromDirection", () => {
 
 describe("CellFace.corners", () => {
   test("covers the top face of the aimed cell", () => {
+    const yFace = CellFace.parse("+y");
+    assert.ok(yFace);
     assert.deepStrictEqual(
-      CellFace.parse("+y")!.corners({ x: 2, y: 0, z: -3 }),
+      yFace.corners({ x: 2, y: 0, z: -3 }),
       [
         { x: 2, y: 1, z: -3 },
         { x: 3, y: 1, z: -3 },
@@ -43,8 +45,10 @@ describe("CellFace.corners", () => {
   });
 
   test("covers the bottom face of the aimed cell", () => {
+    const yFace = CellFace.parse("-y");
+    assert.ok(yFace);
     assert.deepStrictEqual(
-      CellFace.parse("-y")!.corners({ x: 2, y: 4, z: -3 }),
+      yFace.corners({ x: 2, y: 4, z: -3 }),
       [
         { x: 2, y: 4, z: -3 },
         { x: 3, y: 4, z: -3 },
@@ -55,8 +59,10 @@ describe("CellFace.corners", () => {
   });
 
   test("covers a side face of the aimed cell", () => {
+    const xFace = CellFace.parse("+x");
+    assert.ok(xFace);
     assert.deepStrictEqual(
-      CellFace.parse("+x")!.corners({ x: 2, y: 0, z: -3 }),
+      xFace.corners({ x: 2, y: 0, z: -3 }),
       [
         { x: 3, y: 0, z: -3 },
         { x: 3, y: 1, z: -3 },
@@ -64,8 +70,10 @@ describe("CellFace.corners", () => {
         { x: 3, y: 0, z: -2 }
       ]
     );
+    const zFace = CellFace.parse("-z");
+    assert.ok(zFace);
     assert.deepStrictEqual(
-      CellFace.parse("-z")!.corners({ x: 2, y: 0, z: -3 }),
+      zFace.corners({ x: 2, y: 0, z: -3 }),
       [
         { x: 2, y: 0, z: -3 },
         { x: 3, y: 0, z: -3 },
@@ -76,8 +84,10 @@ describe("CellFace.corners", () => {
   });
 
   test("grows and lifts the rectangle by the margin", () => {
+    const zFace = CellFace.parse("-z");
+    assert.ok(zFace);
     assert.deepStrictEqual(
-      CellFace.parse("-z")!.corners({ x: 0, y: 0, z: 0 }, 0.25),
+      zFace.corners({ x: 0, y: 0, z: 0 }, 0.25),
       [
         { x: -0.25, y: -0.25, z: -0.25 },
         { x: 1.25, y: -0.25, z: -0.25 },

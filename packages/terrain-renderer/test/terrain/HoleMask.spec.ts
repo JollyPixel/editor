@@ -52,7 +52,9 @@ describe("Terrain holes", () => {
 
     assert.deepEqual(previous, new Uint8Array(HOLE_TILE_BYTES));
     assert.deepEqual(terrain.writeHoleTile(tile, new Uint8Array(HOLE_TILE_BYTES)), tileWithHole(0, 0));
-    assert.equal(terrain.chunk(tile.chunk)!.holes.empty, true);
+    const chunk = terrain.chunk(tile.chunk);
+    assert.ok(chunk);
+    assert.equal(chunk.holes.empty, true);
   });
 
   test("a chunk whose holes loaded first keeps them when its heights load after", () => {
@@ -65,7 +67,9 @@ describe("Terrain holes", () => {
 
     terrain.loadChunk(coord, new Float32Array(64 * 64).fill(7));
 
-    assert.equal(terrain.chunk(coord)!.holes.isHole(63, 63), true);
+    const chunk = terrain.chunk(coord);
+    assert.ok(chunk);
+    assert.equal(chunk.holes.isHole(63, 63), true);
     assert.equal(terrain.sampleAt(10, 10), 7);
   });
 });

@@ -64,8 +64,10 @@ describe("BlockVariantCache - missing blockset", () => {
       defaultTexture: { col: 3, row: 2, rotation: 1, blocksetId: "gone" }
     });
 
-    const variant = cache.get(kLeavesId, 0)!;
-    const plain = cache.get(kCubeId, 0)!;
+    const variant = cache.get(kLeavesId, 0);
+    assert.ok(variant);
+    const plain = cache.get(kCubeId, 0);
+    assert.ok(plain);
 
     assert.equal(variant.faces.length, 6);
     assert.equal(variant.occlusionMask, kAllFaces);
@@ -107,8 +109,10 @@ describe("BlockVariantCache - tile rotation", () => {
     const { cache } = makeCache({
       defaultTexture: { col: 0, row: 0, rotation: 1 }
     });
-    const plain = cache.get(kCubeId, 0)!;
-    const rotated = cache.get(kLeavesId, 0)!;
+    const plain = cache.get(kCubeId, 0);
+    assert.ok(plain);
+    const rotated = cache.get(kLeavesId, 0);
+    assert.ok(rotated);
 
     assert.equal(rotated.faces.length, plain.faces.length);
     rotated.faces.forEach((face, index) => {

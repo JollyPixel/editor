@@ -79,9 +79,12 @@ function readU(
 describe("ModelView", () => {
   test("draws each block under the nearest enclosing block, through folders", () => {
     const { document, view } = createView();
-    const body = document.addBlock({ name: "Body" })!;
-    const limbs = document.addFolder({ name: "Limbs", parentId: body })!;
-    const arm = document.addBlock({ name: "Arm", parentId: limbs })!;
+    const body = document.addBlock({ name: "Body" });
+    assert.ok(body !== null);
+    const limbs = document.addFolder({ name: "Limbs", parentId: body });
+    assert.ok(limbs !== null);
+    const arm = document.addBlock({ name: "Arm", parentId: limbs });
+    assert.ok(arm !== null);
 
     assert.equal(blockNode(view, body)?.parent, view.root);
     assert.equal(blockNode(view, arm)?.parent, blockNode(view, body));
@@ -90,7 +93,8 @@ describe("ModelView", () => {
 
   test("follows transforms, shapes and removals from either origin", () => {
     const { document, view, frames } = createView();
-    const id = document.addBlock({ name: "Arm" })!;
+    const id = document.addBlock({ name: "Arm" });
+    assert.ok(id !== null);
     const geometry = blockMesh(view, id).geometry;
     frames.requested = 0;
 
@@ -119,8 +123,10 @@ describe("ModelView", () => {
     const glass = document.addMaterial({
       name: "Glass",
       surface: MaterialSurface.create({ opacity: 0.5 })
-    })!;
-    const id = document.addBlock({ name: "Pane", materialId: glass })!;
+    });
+    assert.ok(glass !== null);
+    const id = document.addBlock({ name: "Pane", materialId: glass });
+    assert.ok(id !== null);
     const { material } = blockMesh(view, id);
 
     assert.equal(material.opacity, 0.5);
@@ -136,7 +142,8 @@ describe("ModelView", () => {
 
   test("maps block UVs into the texture, through UV edits and shape changes", () => {
     const { document, view, texture } = createView();
-    const id = document.addBlock({ name: "Torso", uv: stackedAt(16) })!;
+    const id = document.addBlock({ name: "Torso", uv: stackedAt(16) });
+    assert.ok(id !== null);
     const mesh = blockMesh(view, id);
 
     assert.equal(mesh.material.map, texture.map);
@@ -151,7 +158,8 @@ describe("ModelView", () => {
 
   test("rebuilds every block on a reset, parenting nodes in any order", () => {
     const { document, view } = createView();
-    const stale = document.addBlock({ name: "Stale" })!;
+    const stale = document.addBlock({ name: "Stale" });
+    assert.ok(stale !== null);
 
     document.load({
       nodes: [
@@ -186,11 +194,13 @@ describe("ModelView", () => {
 
   test("applies its shadow settings to current and later blocks", () => {
     const { document, view } = createView();
-    const before = document.addBlock({ name: "Before" })!;
+    const before = document.addBlock({ name: "Before" });
+    assert.ok(before !== null);
 
     view.castShadow = true;
     view.receiveShadow = true;
-    const after = document.addBlock({ name: "After" })!;
+    const after = document.addBlock({ name: "After" });
+    assert.ok(after !== null);
 
     for (const id of [before, after]) {
       assert.equal(blockMesh(view, id).castShadow, true);

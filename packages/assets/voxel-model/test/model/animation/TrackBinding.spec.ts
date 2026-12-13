@@ -12,12 +12,18 @@ import type { AnimationSetLinkJSON } from "#src/model/types.ts";
 
 function createModel() {
   const document = new ModelDocument();
-  const body = document.addBlock({ name: "Body" })!;
-  const limbs = document.addFolder({ name: "Limbs", parentId: body })!;
-  const arm = document.addBlock({ name: "Arm.L", parentId: limbs })!;
-  const hand = document.addBlock({ name: "Hand", parentId: arm })!;
-  const first = document.addBlock({ name: "Leg", parentId: body })!;
-  const second = document.addBlock({ name: "Leg", parentId: limbs })!;
+  const body = document.addBlock({ name: "Body" });
+  assert.ok(body !== null);
+  const limbs = document.addFolder({ name: "Limbs", parentId: body });
+  assert.ok(limbs !== null);
+  const arm = document.addBlock({ name: "Arm.L", parentId: limbs });
+  assert.ok(arm !== null);
+  const hand = document.addBlock({ name: "Hand", parentId: arm });
+  assert.ok(hand !== null);
+  const first = document.addBlock({ name: "Leg", parentId: body });
+  assert.ok(first !== null);
+  const second = document.addBlock({ name: "Leg", parentId: limbs });
+  assert.ok(second !== null);
 
   return {
     tree: document.tree,
@@ -92,12 +98,16 @@ describe("TrackBinding", () => {
 
   test("a remap reconnects to a block deleted and made again under the same name", () => {
     const document = new ModelDocument();
-    const body = document.addBlock({ name: "Body" })!;
-    document.remove(document.addBlock({ name: "Paw", parentId: body })!);
+    const body = document.addBlock({ name: "Body" });
+    assert.ok(body !== null);
+    const pawId = document.addBlock({ name: "Paw", parentId: body });
+    assert.ok(pawId !== null);
+    document.remove(pawId);
     const remapped = link([{ path: "Rig/Foot", target: "Body/Paw" }]);
     assert.equal(new TrackBinding(["Rig/Foot"], remapped, document.tree).get("Rig/Foot")?.state, "missing");
 
-    const paw = document.addBlock({ name: "Paw", parentId: body })!;
+    const paw = document.addBlock({ name: "Paw", parentId: body });
+    assert.ok(paw !== null);
 
     assert.equal(new TrackBinding(["Rig/Foot"], remapped, document.tree).get("Rig/Foot")?.blockId, paw);
   });

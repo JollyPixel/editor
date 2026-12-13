@@ -33,8 +33,11 @@ function holeCells(
   coord: ChunkCoord,
   level: number
 ): string[] {
-  const data = store.holes.image.data as Uint8Array;
-  const layer = store.layer(coord)! * kPyramidTexels;
+  const data = store.holes.image.data;
+  assert.ok(data instanceof Uint8Array);
+  const index = store.layer(coord);
+  assert.ok(index !== undefined);
+  const layer = index * kPyramidTexels;
   const size = 64 >> level;
   const cells: string[] = [];
   for (let cellZ = 0; cellZ < size; cellZ++) {

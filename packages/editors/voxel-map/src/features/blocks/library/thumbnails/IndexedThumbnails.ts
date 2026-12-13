@@ -44,8 +44,13 @@ export class IndexedThumbnails implements ThumbnailStore {
     for (const key of keys) {
       const request = store.get(key);
       request.onsuccess = () => {
-        const stored = request.result as StoredThumbnail | undefined;
-        if (stored !== undefined) {
+        const stored: unknown = request.result;
+        if (
+          typeof stored === "object" &&
+          stored !== null &&
+          "image" in stored &&
+          stored.image instanceof Blob
+        ) {
           images.set(key, stored.image);
         }
       };

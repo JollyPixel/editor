@@ -36,7 +36,8 @@ describe("Track properties", () => {
   test("every pointer position maps to a value inside the bounds", () => {
     fc.assert(
       fc.property(kTrack, kClientX, (track, clientX) => {
-        const value = track.valueAt(clientX)!;
+        const value = track.valueAt(clientX);
+        assert.ok(value !== undefined);
 
         assert.ok(value >= track.bounds.min && value <= track.bounds.max);
       })
@@ -46,7 +47,10 @@ describe("Track properties", () => {
   test("moving the pointer right never lowers the value", () => {
     fc.assert(
       fc.property(kTrack, kClientX, kClientX, (track, a, b) => {
-        assert.ok(track.valueAt(Math.min(a, b))! <= track.valueAt(Math.max(a, b))!);
+        const low = track.valueAt(Math.min(a, b));
+        const high = track.valueAt(Math.max(a, b));
+        assert.ok(low !== undefined && high !== undefined);
+        assert.ok(low <= high);
       })
     );
   });
@@ -64,7 +68,8 @@ describe("Track properties", () => {
     fc.assert(
       fc.property(kTrack, kClientX, (track, clientX) => {
         const { step, min, max } = track.bounds;
-        const value = track.valueAt(clientX)!;
+        const value = track.valueAt(clientX);
+        assert.ok(value !== undefined);
 
         assert.strictEqual(quantize(value, step, min, max), value);
       })

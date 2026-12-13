@@ -50,7 +50,8 @@ function createScene() {
   const actorId = scene.document.addActor({
     name: "Door",
     components: [{ id: "lever", type: "Lever", data: {}, assets: {} }]
-  })!;
+  });
+  assert.ok(actorId !== null);
   const committed: string[] = [];
   scene.document.on("change", ({ command }) => committed.push(command.action));
 
@@ -78,7 +79,8 @@ describe("SceneActions with a capability withheld", () => {
 
   test("does not open the asset picker to add a component without \"components\"", async() => {
     const { document, access, actions, picks } = createActions();
-    const actorId = document.addActor({ name: "Ground" })!;
+    const actorId = document.addActor({ name: "Ground" });
+    assert.ok(actorId !== null);
     access.withhold("components");
 
     assert.strictEqual(await actions.addComponent(actorId, "VoxelMap"), null);

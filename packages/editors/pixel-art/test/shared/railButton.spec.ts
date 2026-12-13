@@ -20,7 +20,10 @@ function renderButton(
   const container = document.createElement("div");
   render(renderRailButton(...args), container);
 
-  return container.querySelector("button")!;
+  const button = container.querySelector("button");
+  assert.ok(button);
+
+  return button;
 }
 
 describe("renderRailButton", () => {

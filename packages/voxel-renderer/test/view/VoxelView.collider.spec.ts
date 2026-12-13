@@ -71,9 +71,13 @@ describe("VoxelView - collider wiring", () => {
     assert.equal(fake.rebuilt.length, 1);
     const [[key, collision]] = fake.rebuilt;
     assert.equal(key, "cell:0,0,0");
+    const topLayer = view.document.world.findLayer("Top");
+    assert.ok(topLayer);
+    const ground = view.document.world.findLayer("Ground");
+    assert.ok(ground);
     assert.deepEqual(collision.chunks, [
-      view.document.world.findLayer("Top")!.chunkAt(0, 0, 0),
-      view.document.world.findLayer("Ground")!.chunkAt(0, 0, 0)
+      topLayer.chunkAt(0, 0, 0),
+      ground.chunkAt(0, 0, 0)
     ]);
   });
 
@@ -87,8 +91,10 @@ describe("VoxelView - collider wiring", () => {
     const origin = fake.rebuilt.find(([key]) => key === "cell:0,0,0");
     assert.ok(origin);
     const { neighbours } = origin[1];
+    const groundLayer = view.document.world.findLayer("Ground");
+    assert.ok(groundLayer);
     assert.deepEqual(neighbours[FACE.PosX], [
-      view.document.world.findLayer("Ground")!.chunkAt(1, 0, 0)
+      groundLayer.chunkAt(1, 0, 0)
     ]);
     assert.equal(neighbours.flat().length, 1);
   });
@@ -115,7 +121,9 @@ describe("VoxelView - collider wiring", () => {
 
     view.flush();
 
-    const groundId = view.document.world.findLayer("Ground")!.id;
+    const groundLayer = view.document.world.findLayer("Ground");
+    assert.ok(groundLayer);
+    const groundId = groundLayer.id;
     const ground = fake.rebuilt.find(([key]) => key === `layer:${groundId}:0,0,0`);
     assert.ok(ground);
     assert.equal(ground[1].geometries.size, 0);
@@ -124,7 +132,9 @@ describe("VoxelView - collider wiring", () => {
 
   it("hands colliders indexed vertices relative to the chunk origin", () => {
     const { view, fake } = makeCollidingView();
-    view.document.world.findLayer("Ground")!.position = { x: 1, y: 2, z: 3 };
+    const groundLayer = view.document.world.findLayer("Ground");
+    assert.ok(groundLayer);
+    groundLayer.position = { x: 1, y: 2, z: 3 };
     placeCube(view, "Ground", { x: 10, y: 2, z: 3 });
 
     view.flush();
@@ -137,7 +147,9 @@ describe("VoxelView - collider wiring", () => {
     const [{ cx, cy, cz }] = collision.chunks;
     assert.deepEqual([cx, cy, cz], [2, 0, 0]);
     assert.deepEqual(collision.origin, { x: 9, y: 2, z: 3 });
-    assert.equal(geometry.getIndex()!.count, 6 * 6);
+    const index = geometry.getIndex();
+    assert.ok(index);
+    assert.equal(index.count, 6 * 6);
     assert.equal(bounds.min.x, 1);
     assert.equal(bounds.max.x, 2);
   });

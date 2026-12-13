@@ -87,7 +87,10 @@ export async function probe(options: ProbeOptions): Promise<number[]> {
   const canvas = document.createElement("canvas");
   canvas.width = 1;
   canvas.height = 1;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("The fixture canvas has no 2D context.");
+  }
   const gray = options.gray ?? 255;
   context.fillStyle = `rgba(${gray}, ${gray}, ${gray}, ${options.alpha})`;
   context.fillRect(0, 0, 1, 1);
@@ -147,7 +150,10 @@ export async function probe(options: ProbeOptions): Promise<number[]> {
       });
     }
     if (options.hole) {
-      const block = view.document.blocks.get(1)!;
+      const block = view.document.blocks.get(1);
+      if (block === undefined) {
+        throw new Error("The transparency fixture has no block 1.");
+      }
       view.document.blocks.register({
         ...block,
         faceTextures: {

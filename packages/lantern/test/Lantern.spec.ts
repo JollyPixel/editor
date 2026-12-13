@@ -112,7 +112,8 @@ describe("Lantern", () => {
     const { lantern } = page();
     lantern.register(basics);
     lantern.register(brushes);
-    const run = lantern.offer(basics)!;
+    const run = lantern.offer(basics);
+    assert.ok(run);
     run.skip();
     await once(run, "end");
 
@@ -129,7 +130,8 @@ describe("Lantern", () => {
     started.skip();
     await once(started, "end");
 
-    const offered = lantern.offer(brushes)!;
+    const offered = lantern.offer(brushes);
+    assert.ok(offered);
     await offered.next();
 
     assert.equal(lantern.seen.muted, false);

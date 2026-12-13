@@ -66,7 +66,8 @@ describe("AtlasAverages", () => {
     const table = AtlasAverages.fromTexture(textureFromRows([
       [kRed, kRed, kBlue],
       [kRed, kRed, kBlue]
-    ]))!;
+    ]));
+    assert.ok(table);
 
     assert.equal(table.texture.image.width, 4);
     assert.equal(table.texture.image.height, 3);
@@ -78,7 +79,8 @@ describe("AtlasAverages", () => {
     const table = AtlasAverages.fromTexture(textureFromRows([
       [kRed, kBlue],
       [kRed, kBlue]
-    ]))!;
+    ]));
+    assert.ok(table);
 
     assertAverage(table.average(0, 0, 1, 2), [1, 0, 0, 1]);
     assertAverage(table.average(1, 0, 2, 2), [0, 0, 1, 1]);
@@ -92,7 +94,8 @@ describe("AtlasAverages", () => {
     ];
 
     for (const flipY of [true, false]) {
-      const table = AtlasAverages.fromTexture(textureFromRows(rows, flipY))!;
+      const table = AtlasAverages.fromTexture(textureFromRows(rows, flipY));
+      assert.ok(table);
 
       assertAverage(table.average(0, 0, 1, 1), [0, 0, 1, 1]);
       assertAverage(table.average(0, 1, 1, 2), [1, 0, 0, 1]);
@@ -102,7 +105,8 @@ describe("AtlasAverages", () => {
   it("weights colour by alpha and reports coverage", () => {
     const table = AtlasAverages.fromTexture(textureFromRows([
       [kRed, kClear]
-    ]))!;
+    ]));
+    assert.ok(table);
 
     assertAverage(table.average(0, 0, 2, 1), [1, 0, 0, 0.5]);
   });
@@ -112,18 +116,22 @@ describe("AtlasAverages", () => {
     const texture = textureFromRows([[grey]]);
     texture.colorSpace = THREE.SRGBColorSpace;
 
-    const [r] = AtlasAverages.fromTexture(texture)!.average(0, 0, 1, 1);
+    const averages = AtlasAverages.fromTexture(texture);
+    assert.ok(averages);
+    const [r] = averages.average(0, 0, 1, 1);
     const expected = ((128 / 255) + 0.055) / 1.055;
     assert.ok(Math.abs(r - (expected ** 2.4)) < kTolerance);
   });
 
   it("rebuilds only after the source texture changes", () => {
     const texture = textureFromRows([[kRed]]);
-    const table = AtlasAverages.fromTexture(texture)!;
+    const table = AtlasAverages.fromTexture(texture);
+    assert.ok(table);
 
     assert.equal(table.refresh(), false);
 
-    texture.image.data!.set(kBlue);
+    assert.ok(texture.image.data);
+    texture.image.data.set(kBlue);
     texture.needsUpdate = true;
 
     assert.equal(table.refresh(), true);
@@ -132,7 +140,8 @@ describe("AtlasAverages", () => {
 
   it("reallocates the table when the source is resized", () => {
     const texture = textureFromRows([[kRed]]);
-    const table = AtlasAverages.fromTexture(texture)!;
+    const table = AtlasAverages.fromTexture(texture);
+    assert.ok(table);
     let disposed = 0;
     table.texture.addEventListener("dispose", () => disposed++);
 
@@ -151,7 +160,8 @@ describe("AtlasAverages", () => {
 
   it("is released with its source texture", () => {
     const texture = textureFromRows([[kRed]]);
-    const table = AtlasAverages.fromTexture(texture)!;
+    const table = AtlasAverages.fromTexture(texture);
+    assert.ok(table);
     let disposed = false;
     table.texture.addEventListener("dispose", () => {
       disposed = true;

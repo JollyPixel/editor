@@ -147,7 +147,8 @@ describe("applyPixelCommand", () => {
       rect: { x: 4, y: 4, width: 2, height: 2 }
     }));
 
-    const region = state.uv.get("r1")!;
+    const region = state.uv.get("r1");
+    assert.ok(region);
     assert.deepStrictEqual(region.slotRect("top"), { x: 4, y: 4, width: 2, height: 2 });
     assert.deepStrictEqual(region.slotRect("front"), { x: 0, y: 0, width: 2, height: 2 });
   });
@@ -186,8 +187,10 @@ describe("applyPixelCommand — uv rotation", () => {
       rect: { x: 4, y: 4, width: 6, height: 1 }
     }));
 
+    const r1Region = state.uv.get("r1");
+    assert.ok(r1Region);
     assert.deepStrictEqual(
-      state.uv.get("r1")!.slotGeometry("front"),
+      r1Region.slotGeometry("front"),
       { x: 4, y: 4, width: 2, height: 2, rotation: 1 }
     );
   });
@@ -203,7 +206,8 @@ describe("applyPixelCommand — uv rotation", () => {
       geometry
     }));
 
-    const region = state.uv.get("r1")!;
+    const region = state.uv.get("r1");
+    assert.ok(region);
     assert.deepStrictEqual(region.slotGeometry("top"), geometry);
     assert.strictEqual(region.slotGeometry("front").rotation, undefined);
   });
@@ -219,7 +223,9 @@ describe("applyPixelCommand — uv rotation", () => {
       region: rotated
     }));
 
-    assert.deepStrictEqual(state.uv.get("r1")!.toJSON(), rotated);
+    const r1Region = state.uv.get("r1");
+    assert.ok(r1Region);
+    assert.deepStrictEqual(r1Region.toJSON(), rotated);
   });
 
   test("a slot rotation of an unknown region is a no-op", () => {

@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import { test, expect } from "./fixtures.ts";
 import type { PixelDrawPanel } from "../../src/index.ts";
@@ -61,7 +64,10 @@ test.describe("texture API", () => {
     await expect(panel.root).toHaveAttribute("data-created", "yes");
 
     await panel.textures.tabs.dblclick();
-    await expect(panel.root).toHaveAttribute("data-edited", before.activeTextureId!);
+    if (before.activeTextureId === null) {
+      throw new Error("The panel has no active texture.");
+    }
+    await expect(panel.root).toHaveAttribute("data-edited", before.activeTextureId);
     expect(await panel.textures.activeState()).toMatchObject({
       activeTextureId: before.activeTextureId,
       textureIds: before.textureIds
@@ -119,7 +125,7 @@ test.describe("texture API", () => {
     await expect(panel.root.getByRole("button", { name: "Add texture" })).toHaveCount(0);
 
     const trim = panel.root.getByRole("tab", { name: "Trim" });
-    expect((await trim.boundingBox())!.height).toBeLessThanOrEqual(8);
+    expect((await measureBox(trim)).height).toBeLessThanOrEqual(8);
     await trim.hover();
     await expect(panel.textures.strip.locator("[part=tip]").nth(1)).toBeVisible();
 

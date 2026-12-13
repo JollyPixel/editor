@@ -19,8 +19,10 @@ describe("UVController — drag to move", () => {
     controller.handleMove({ x: 6, y: 6 });
     controller.handleEnd();
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       { x: 4, y: 4, width: 8, height: 8 }
     );
   });
@@ -37,8 +39,10 @@ describe("UVController — drag to move", () => {
     controller.handleStart({ x: 2, y: 2 });
     controller.handleEnd();
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       region.slotRect("front")
     );
     assert.deepStrictEqual(moved, []);
@@ -86,8 +90,10 @@ describe("UVController — drag to move", () => {
     controller.cancelDrag();
     controller.handleEnd();
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       region.slotRect("front")
     );
     assert.strictEqual(overlay.previews.at(-1), null);
@@ -126,8 +132,10 @@ describe("UVController — drag to move", () => {
         { x: 4, y: 4, width: 8, height: 8 },
         { x: 5, y: 5, width: 8, height: 8 }
       ]);
+      const uvRegion = map.get(region.id);
+      assert.ok(uvRegion);
       assert.deepStrictEqual(
-        map.get(region.id)!.slotRect("front"),
+        uvRegion.slotRect("front"),
         region.slotRect("front"),
         "not committed yet"
       );
@@ -144,10 +152,9 @@ describe("UVController — drag to move", () => {
       controller.handleMove({ x: 6, y: 6 });
       controller.cancelDrag();
 
-      assert.deepStrictEqual(
-        events.at(-1)!.region.bounds,
-        region.slotRect("front")
-      );
+      const last = events.at(-1);
+      assert.ok(last);
+      assert.deepStrictEqual(last.region.bounds, region.slotRect("front"));
     });
   });
 });

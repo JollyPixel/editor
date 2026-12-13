@@ -160,7 +160,8 @@ describe("NormalMap", () => {
       doc.paintPixels([{ x: 1, y: 1 }], kRed);
       events.length = 0;
       doc.normals.retain();
-      const preview = doc.normalMap!.withDefaults({ strength: 8 });
+      assert.ok(doc.normalMap);
+      const preview = doc.normalMap.withDefaults({ strength: 8 });
 
       doc.normals.preview(preview);
       doc.normals.flush();
@@ -182,7 +183,8 @@ describe("NormalMap", () => {
         rect: { x: 0, y: 0, width: 4, height: 4 }
       });
       doc.normals.retain();
-      doc.normals.preview(doc.normalMap!.withDefaults({ strength: 8 }));
+      assert.ok(doc.normalMap);
+      doc.normals.preview(doc.normalMap.withDefaults({ strength: 8 }));
       doc.normals.flush();
 
       doc.assignNormalMapZone({ regionId: "tile", settings: { invert: true } });
@@ -196,7 +198,8 @@ describe("NormalMap", () => {
       new FakeFrames(t);
       const doc = createDocument();
       doc.normals.retain();
-      doc.normals.preview(doc.normalMap!.withDefaults({ strength: 8 }));
+      assert.ok(doc.normalMap);
+      doc.normals.preview(doc.normalMap.withDefaults({ strength: 8 }));
 
       doc.normals.preview(null);
       doc.normals.flush();

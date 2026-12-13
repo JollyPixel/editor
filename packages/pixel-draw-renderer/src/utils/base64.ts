@@ -1,20 +1,11 @@
 // CONSTANTS
 const kBinaryChunkLength = 0x8000;
 
-interface NativeBase64Decoder {
-  fromBase64?: (text: string) => Uint8Array<ArrayBuffer>;
-}
-
-interface NativeBase64Encoder {
-  toBase64?: () => string;
-}
-
 export function encodeBase64(
   bytes: Uint8Array
 ): string {
-  const { toBase64 } = bytes as NativeBase64Encoder;
-  if (typeof toBase64 === "function") {
-    return toBase64.call(bytes);
+  if (typeof bytes.toBase64 === "function") {
+    return bytes.toBase64();
   }
 
   if (typeof globalThis.Buffer === "function") {
@@ -36,9 +27,8 @@ export function encodeBase64(
 export function decodeBase64(
   text: string
 ): Uint8Array<ArrayBuffer> {
-  const { fromBase64 } = Uint8Array as NativeBase64Decoder;
-  if (typeof fromBase64 === "function") {
-    return fromBase64(text);
+  if (typeof Uint8Array.fromBase64 === "function") {
+    return Uint8Array.fromBase64(text);
   }
 
   if (typeof globalThis.Buffer === "function") {

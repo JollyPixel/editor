@@ -103,12 +103,16 @@ export class SceneAsset extends GolemAsset<
       this.#refs.actor(input.before);
     await this.applyInBatches(input.actors.map((actor): SceneCommand => {
       const id = this.#refs.actor(actor);
+      const moved = this.tree.actor(id);
+      if (moved === undefined) {
+        throw new Error(`SceneAsset: actor "${id}" does not exist.`);
+      }
 
       return {
         action: "node-moved",
         id,
         parentId,
-        transform: this.tree.actor(id)!.transform,
+        transform: moved.transform,
         ...beforeId === undefined ? {} : { beforeId }
       };
     }));

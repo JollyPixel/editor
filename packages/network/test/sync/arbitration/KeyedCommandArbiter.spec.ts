@@ -87,7 +87,9 @@ describe("KeyedCommandArbiter", () => {
 
   test("protects a committed write from an older peer write at the same key", () => {
     const conflicts = arbiter();
-    conflicts.admit(board(), command({ timestamp: 900 }))!.commit();
+    const admission = conflicts.admit(board(), command({ timestamp: 900 }));
+    assert.ok(admission);
+    admission.commit();
 
     assert.equal(conflicts.admit(board(), command({ clientId: "B", timestamp: 500 })), null);
     assert.notEqual(
@@ -98,14 +100,18 @@ describe("KeyedCommandArbiter", () => {
 
   test("admits a command that writes no keys", () => {
     const conflicts = arbiter();
-    conflicts.admit(board(), command({ timestamp: 900 }))!.commit();
+    const admission = conflicts.admit(board(), command({ timestamp: 900 }));
+    assert.ok(admission);
+    admission.commit();
 
     assert.notEqual(conflicts.admit(board(), command({ clientId: "B", timestamp: 100, keys: [] })), null);
   });
 
   test("refuses the whole command when one key loses and the command cannot narrow", () => {
     const conflicts = arbiter();
-    conflicts.admit(board(), command({ timestamp: 900, keys: ["b"] }))!.commit();
+    const admission = conflicts.admit(board(), command({ timestamp: 900, keys: ["b"] }));
+    assert.ok(admission);
+    admission.commit();
 
     assert.equal(
       conflicts.admit(board(), command({ clientId: "B", timestamp: 500, keys: ["a", "b"] })),
@@ -115,7 +121,9 @@ describe("KeyedCommandArbiter", () => {
 
   test("narrows a command to the keys it wins and records only those", () => {
     const conflicts = arbiter();
-    conflicts.admit(board(), command({ timestamp: 900, keys: ["b"] }))!.commit();
+    const earlier = conflicts.admit(board(), command({ timestamp: 900, keys: ["b"] }));
+    assert.ok(earlier);
+    earlier.commit();
 
     const admission = conflicts.admit(
       board(),
@@ -127,7 +135,7 @@ describe("KeyedCommandArbiter", () => {
       timestamp: 500,
       keys: ["a", "c"]
     }));
-    admission!.commit();
+    admission.commit();
 
     assert.equal(conflicts.admit(board(), command({ clientId: "C", timestamp: 400, keys: ["a"] })), null);
     assert.equal(conflicts.admit(board(), command({ clientId: "C", timestamp: 700, keys: ["b"] })), null);
@@ -135,7 +143,9 @@ describe("KeyedCommandArbiter", () => {
 
   test("refuses a narrowable command that wins none of its keys", () => {
     const conflicts = arbiter();
-    conflicts.admit(board(), command({ timestamp: 900, keys: ["a"] }))!.commit();
+    const admission = conflicts.admit(board(), command({ timestamp: 900, keys: ["a"] }));
+    assert.ok(admission);
+    admission.commit();
 
     assert.equal(
       conflicts.admit(board(), command({ action: "paint", clientId: "B", timestamp: 500, keys: ["a"] })),
@@ -145,7 +155,9 @@ describe("KeyedCommandArbiter", () => {
 
   test("a reset floors only the keys of its own scope", () => {
     const conflicts = arbiter();
-    conflicts.admit(board(), command({ action: "clear", scope: "notes", timestamp: 900 }))!.commit();
+    const admission = conflicts.admit(board(), command({ action: "clear", scope: "notes", timestamp: 900 }));
+    assert.ok(admission);
+    admission.commit();
 
     assert.equal(
       conflicts.admit(board(), note({ clientId: "B", timestamp: 500 })),

@@ -23,10 +23,9 @@ export function formatVector(
   value: Vec2Like | Vec3Like | Vec4Like,
   precision = kDefaultPrecision
 ): string {
-  const record = value as unknown as Record<string, unknown>;
   const parts: string[] = [];
   for (const axis of kAxes) {
-    const component = record[axis];
+    const component: unknown = Reflect.get(value, axis);
     if (typeof component === "number") {
       parts.push(
         String(roundToPrecision(component, precision))

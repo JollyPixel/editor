@@ -65,7 +65,7 @@ function stringify(
   placeBytes: (bytes: Uint8Array) => unknown
 ): string {
   const json = JSON.stringify(value, function replaceBytes(key, replaced) {
-    const original: unknown = (this as Record<string, unknown>)[key];
+    const original: unknown = Reflect.get(this, key);
     if (original instanceof Uint8Array) {
       return {
         [kBytesKey]: placeBytes(original)

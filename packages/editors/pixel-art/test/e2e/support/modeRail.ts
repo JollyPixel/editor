@@ -81,8 +81,13 @@ export class ModeRail {
   }
 
   active(): Promise<Mode> {
-    return this.#panel.evaluate(
-      (element: PixelDrawPanel) => element.canvasManager!.mode
-    );
+    return this.#panel.evaluate((element: PixelDrawPanel) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return canvasManager.mode;
+    });
   }
 }

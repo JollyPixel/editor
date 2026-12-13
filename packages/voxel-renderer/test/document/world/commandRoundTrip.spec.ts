@@ -48,7 +48,9 @@ describe("command round-trip", () => {
       world.addLayer("Source");
     });
 
-    const sourceId = local.findLayer("Source")!.id;
+    const sourceLayer = local.findLayer("Source");
+    assert.ok(sourceLayer);
+    const sourceId = sourceLayer.id;
     local.mergeLayer("Source", "Target");
     for (const command of commands) {
       remote.applyCommand(command);

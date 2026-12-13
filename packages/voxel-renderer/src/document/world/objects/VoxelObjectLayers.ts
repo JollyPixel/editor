@@ -56,7 +56,12 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
       metadata: {}
     });
 
-    return this.#layers.get(name)!;
+    const layer = this.#layers.get(name);
+    if (layer === undefined) {
+      throw new Error(`VoxelObjectLayers: the object layer '${name}' was not added.`);
+    }
+
+    return layer;
   }
 
   remove(
@@ -159,7 +164,8 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
   ): boolean {
     const { layerName } = command;
 
-    switch (command.action) {
+    const { action } = command;
+    switch (action) {
       case "object-layer-added":
         this.#layers.set(layerName, {
           id: this.#nextId(),
@@ -212,9 +218,9 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
         return object !== undefined;
       }
       default: {
-        const unhandled: never = command;
+        const unhandled: never = action;
         throw new Error(
-          `VoxelObjectLayers: unhandled action '${(unhandled as VoxelObjectLayerCommand).action}'.`
+          `VoxelObjectLayers: unhandled action '${unhandled}'.`
         );
       }
     }

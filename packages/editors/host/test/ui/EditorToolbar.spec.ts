@@ -78,14 +78,16 @@ describe("EditorToolbar", () => {
     await element.updateComplete;
 
     assert.equal(element.hasAttribute("empty"), false);
-    assert.equal(query(element, ".view")!.hidden, false);
+    const view = query(element, ".view");
+    assert.ok(view);
+    assert.equal(view.hidden, false);
 
     controls.remove();
     await setTimeout();
     await element.updateComplete;
 
     assert.ok(element.hasAttribute("empty"));
-    assert.ok(query(element, ".view")!.hidden);
+    assert.ok(view.hidden);
   });
 
   test("shows view controls slotted before it connects", async() => {
@@ -97,8 +99,10 @@ describe("EditorToolbar", () => {
     await element.updateComplete;
 
     assert.equal(element.hasAttribute("empty"), false);
+    const slot = query<HTMLSlotElement>(element, "slot[name=\"view\"]");
+    assert.ok(slot);
     assert.deepEqual(
-      query<HTMLSlotElement>(element, "slot[name=\"view\"]")!.assignedElements(),
+      slot.assignedElements(),
       [controls]
     );
   });
@@ -179,7 +183,8 @@ describe("EditorToolbar", () => {
     const { catalog, navigator, tags } = fakeTags();
     catalog.stored = [assetTag("v1", 2), assetTag("restore/4", 4)];
     const element = await mount(null, tags);
-    const history = query<VersionHistory>(element, "jolly-editor-version-history")!;
+    const history = query<VersionHistory>(element, "jolly-editor-version-history");
+    assert.ok(history);
 
     pick(history, "v1");
 
@@ -205,8 +210,9 @@ describe("EditorToolbar", () => {
     });
     const element = await mount(null, tags);
 
-    query(element, "jolly-editor-version-history")!
-      .dispatchEvent(new CustomEvent("jolly-save"));
+    const history = query(element, "jolly-editor-version-history");
+    assert.ok(history);
+    history.dispatchEvent(new CustomEvent("jolly-save"));
     await setTimeout();
 
     assert.deepEqual(catalog.calls, [`tag ${TAGGED_ASSET_ID} v2 -`]);
@@ -216,7 +222,9 @@ describe("EditorToolbar", () => {
     const { navigator, tags } = fakeTags({ viewing: "v1" });
     const element = await mount(null, tags);
 
-    queryBanner(element, "#back-to-current")!.click();
+    const banner = queryBanner(element, "#back-to-current");
+    assert.ok(banner);
+    banner.click();
 
     assert.ok(element.hasAttribute("viewing"));
     assert.equal(query(element, "jolly-editor-version-history"), null);
@@ -236,7 +244,10 @@ describe("EditorToolbar", () => {
     function disabled(
       selector: string
     ): boolean {
-      return queryBanner<Button>(element, selector)!.disabled;
+      const banner = queryBanner<Button>(element, selector);
+      assert.ok(banner);
+
+      return banner.disabled;
     }
 
     catalog.refuse(CATALOG_RESTORE, CATALOG_UNTAG);

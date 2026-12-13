@@ -80,7 +80,8 @@ describe("AnimationSession playback", () => {
   test("switching clips rewinds and keeps playing; refocusing or reloading keeps the playhead", () => {
     const model = createAnimatedModel();
     const session = model.animationSession;
-    const runId = model.set.addClip({ id: "run", name: "Run", length: 24000 })!;
+    const runId = model.set.addClip({ id: "run", name: "Run", length: 24000 });
+    assert.ok(runId !== null);
     session.seek(6000);
     session.togglePlay();
 

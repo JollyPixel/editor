@@ -44,7 +44,9 @@ function commit(
   arbiter: ConflictArbiter,
   command: VoxelModelNetworkCommand
 ): void {
-  arbiter.admit(kAcceptAll, command)!.commit();
+  const admission = arbiter.admit(kAcceptAll, command);
+  assert.ok(admission);
+  admission.commit();
 }
 
 function transformed(
@@ -101,11 +103,13 @@ describe("voxel-model conflict keys, admit / commit", () => {
 
   it("refuses a removal based on a version older than a peer's edit of the node, as an undo is", () => {
     const arbiter = conflictArbiter();
-    arbiter.admit(kAcceptAll, networkCommand({
+    const rename = arbiter.admit(kAcceptAll, networkCommand({
       action: "node-renamed",
       id: "x",
       name: "X"
-    }, { clientId: "A" }))!.commit(5);
+    }, { clientId: "A" }));
+    assert.ok(rename);
+    rename.commit(5);
     const removal = { action: "node-removed", id: "x" } as const;
 
     assert.equal(admitted(arbiter, networkCommand(removal, { clientId: "B", basis: 3 })), null);

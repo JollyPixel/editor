@@ -121,7 +121,9 @@ describe("SnapshotScheduler — concurrent commands", () => {
     gate.release();
 
     assert.strictEqual(await snapshot, false);
-    const live = harness.states.get(assetId)!.state as CounterState;
+    const state = harness.states.get(assetId);
+    assert.ok(state);
+    const live = state.state as CounterState;
     assert.strictEqual(live.value, 3);
     assert.strictEqual(harness.scheduler.pending, 1);
 

@@ -55,11 +55,15 @@ describe("registerAssetRooms — readers", () => {
     await harness.send("A", { action: "nudge", to: "B" });
     await harness.send("A", { action: "poke", to: "B" });
 
-    const nudges = harness.clients.get("B")!.received
+    const clientB = harness.clients.get("B");
+    assert.ok(clientB);
+    const nudges = clientB.received
       .map((envelope) => (envelope as { payload?: { type?: string; }; }).payload)
       .filter((payload) => payload?.type === "nudged");
     assert.deepEqual(nudges, [{ type: "nudged", from: "A" }]);
-    assert.deepEqual(deniedEvents(harness.clients.get("A")!), ["poke"]);
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
+    assert.deepEqual(deniedEvents(clientA), ["poke"]);
   });
 
   test("a relay query naming no relay message fails registration", async() => {
@@ -98,7 +102,8 @@ describe("registerAssetRooms — readers", () => {
       payload: { action: "subscribe-parts", parts: ["a"] }
     });
 
-    const client = harness.clients.get("A")!;
+    const client = harness.clients.get("A");
+    assert.ok(client);
     assert.deepEqual(deniedEvents(client), []);
     assert.ok(client.received.some(
       (envelope) => (envelope as { payload?: { type?: string; }; }).payload?.type === "parts"

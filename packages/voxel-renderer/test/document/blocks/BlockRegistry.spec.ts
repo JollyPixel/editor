@@ -96,7 +96,9 @@ describe("BlockRegistry — registration resolves the authored definition", () =
 
     registry.register({ id: 1, name: "A", shapeId: "cube", collidable: false });
 
-    assert.equal(registry.get(1)!.collidable, false);
+    const definition = registry.get(1);
+    assert.ok(definition);
+    assert.equal(definition.collidable, false);
   });
 
   it("keeps an explicit cullCoveredFaces of false", () => {
@@ -110,7 +112,9 @@ describe("BlockRegistry — registration resolves the authored definition", () =
       cullCoveredFaces: false
     });
 
-    assert.equal(registry.get(1)!.cullCoveredFaces, false);
+    const definition = registry.get(1);
+    assert.ok(definition);
+    assert.equal(definition.cullCoveredFaces, false);
   });
 
   it("expands every tile ref tuple against defaultBlocksetId", () => {
@@ -128,13 +132,15 @@ describe("BlockRegistry — registration resolves the authored definition", () =
       }
     });
 
-    assert.deepEqual(registry.get(5)!.defaultTexture, {
+    const definition = registry.get(5);
+    assert.ok(definition);
+    assert.deepEqual(definition.defaultTexture, {
       col: 5,
       row: 6,
       blocksetId: "terrain"
     });
     assert.deepEqual(
-      registry.get(5)!.faceTextures,
+      definition.faceTextures,
       {
         bottom: { col: 1, row: 2, blocksetId: "terrain" },
         top: { col: 5, row: 6, blocksetId: "terrain" }

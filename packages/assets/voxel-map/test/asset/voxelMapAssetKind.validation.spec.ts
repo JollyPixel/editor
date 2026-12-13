@@ -38,9 +38,13 @@ function live(): LiveHarness {
   const state = handler.create("asset-1");
   state.world.restoreLayer({ id: "Ground", name: "Ground" });
 
+  assert.ok(handler.commands);
+
+  assert.ok(handler.commands.live);
+
   return {
     state,
-    protocol: handler.commands!.live!(roomBinding({
+    protocol: handler.commands.live(roomBinding({
       kind: VOXEL_MAP_KIND,
       state
     }))
@@ -205,8 +209,9 @@ describe("voxelMapAssetKind", () => {
   test("declares the voxel command stream", () => {
     const { commands } = voxelMapAssetKind();
 
-    assert.strictEqual(commands!.eventType, VOXEL_MAP_COMMAND);
-    assert.deepEqual(commands!.protocol.events.toSorted(), [
+    assert.ok(commands);
+    assert.strictEqual(commands.eventType, VOXEL_MAP_COMMAND);
+    assert.deepEqual(commands.protocol.events.toSorted(), [
       ...VOXEL_WORLD_COMMAND_ACTIONS,
       "world-replace"
     ].toSorted());

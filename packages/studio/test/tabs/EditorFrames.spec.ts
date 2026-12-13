@@ -40,7 +40,9 @@ describe("EditorFrames", () => {
 
     assert.deepEqual(
       posted.map(([message, origin]) => {
-        const { ports, ...launch } = parseLaunchMessage(message)!;
+        const launchMessage = parseLaunchMessage(message);
+        assert.ok(launchMessage);
+        const { ports, ...launch } = launchMessage;
 
         return [launch, Object.keys(ports), origin];
       }),
@@ -147,7 +149,9 @@ describe("EditorFrames", () => {
     });
     frames.show(MAP_TAB);
     const transferred: unknown[] = [];
-    Object.assign(frame().contentWindow!, {
+    const { contentWindow } = frame();
+    assert.ok(contentWindow);
+    Object.assign(contentWindow, {
       postMessage: (_message: unknown, _origin: string, transfer: unknown[]) => {
         transferred.push(...transfer);
       }
@@ -177,7 +181,9 @@ describe("EditorFrames", () => {
     });
     frames.show(MAP_TAB);
     const launches: Array<[unknown, unknown[]]> = [];
-    Object.assign(frame().contentWindow!, {
+    const { contentWindow } = frame();
+    assert.ok(contentWindow);
+    Object.assign(contentWindow, {
       postMessage: (message: unknown, _origin: string, transfer: unknown[]) => {
         launches.push([message, transfer]);
       }

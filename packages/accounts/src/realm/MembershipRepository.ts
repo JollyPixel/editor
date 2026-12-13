@@ -1,13 +1,20 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
-import {
-  Membership,
-  type MembershipFields
-} from "./Membership.ts";
+import { Membership } from "./Membership.ts";
 
-interface RealmRow {
-  realmId: string;
-}
+// CONSTANTS
+const kMembershipRowSchema = z.object({
+  realmId: z.string(),
+  accountId: z.string(),
+  role: z.string(),
+  status: z.enum(["active", "pending"])
+});
+const kRealmRowSchema = z.object({
+  realmId: z.string()
+});
 
 export class MembershipRepository {
   #db: SqliteDatabase;
@@ -21,7 +28,8 @@ export class MembershipRepository {
   ofAccount(
     accountId: string
   ): Membership[] {
-    return this.#db.all<MembershipFields>(
+    return this.#db.all(
+      kMembershipRowSchema,
       `SELECT realm_id AS realmId, user_id AS accountId, role, status
        FROM memberships WHERE user_id = ? ORDER BY created_at, rowid`,
       accountId
@@ -29,7 +37,8 @@ export class MembershipRepository {
   }
 
   realmIds(): string[] {
-    return this.#db.all<RealmRow>(
+    return this.#db.all(
+      kRealmRowSchema,
       "SELECT DISTINCT realm_id AS realmId FROM memberships"
     ).map((row) => row.realmId);
   }

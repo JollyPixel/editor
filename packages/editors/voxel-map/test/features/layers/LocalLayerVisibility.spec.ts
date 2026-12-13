@@ -60,7 +60,10 @@ function groundShown(
   world: VoxelWorld,
   layers: VoxelLayerVisibility
 ): boolean {
-  return layers.isVisible(world.findLayer("Ground")!);
+  const groundLayer = world.findLayer("Ground");
+  assert.ok(groundLayer);
+
+  return layers.isVisible(groundLayer);
 }
 
 describe("LocalLayerVisibility", () => {
@@ -199,7 +202,10 @@ describe("LocalLayerVisibility", () => {
     function shown(
       name: string
     ): boolean {
-      return layers.isVisible(world.findLayer(name)!);
+      const layer = world.findLayer(name);
+      assert.ok(layer);
+
+      return layers.isVisible(layer);
     }
 
     const release = local.isolate("Draft");

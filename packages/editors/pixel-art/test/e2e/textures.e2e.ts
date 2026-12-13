@@ -35,7 +35,10 @@ async function importPng(
 async function waitForTextureSync(
   panel: PixelArtPanel
 ): Promise<string> {
-  const id = (await panel.textures.activeState()).activeTextureId!;
+  const id = (await panel.textures.activeState()).activeTextureId;
+  if (id === null) {
+    throw new Error("The panel has no active texture.");
+  }
   await panel.page.waitForFunction(
     (textureId) => window.pixelArtEditor?.tabs.isSynced(textureId) === true,
     id
@@ -159,7 +162,10 @@ test.describe("import policy ask", () => {
   test("the canvas stays fitted to its host as the tab strip appears and hides", async({ panel }) => {
     function fitMismatches() {
       return panel.root.evaluate((element: PixelDrawPanel) => {
-        const canvas = element.canvasManager!;
+        const canvas = element.canvasManager;
+        if (canvas === null) {
+          throw new Error("The pixel-art panel has no canvas.");
+        }
         const host = canvas.canvas();
         const box = host.getBoundingClientRect();
         const expected = `${Math.round(box.width)}x${Math.round(box.height)}`;

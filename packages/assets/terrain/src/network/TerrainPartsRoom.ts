@@ -39,6 +39,8 @@ import type {
 
 type SnapshotMessage = Extract<TerrainServerMessage, { type: "snapshot"; }>;
 
+export type TerrainAssetRoom = Room<TerrainNetworkCommand | AssetPartsRequest, unknown>;
+
 interface PendingSnapshot {
   readonly message: SnapshotMessage;
   readonly manifest: TerrainManifest;
@@ -59,7 +61,7 @@ export class TerrainPartsRoom implements Room<
   TerrainNetworkCommand,
   TerrainServerMessage
 > {
-  #room: Room<TerrainNetworkCommand, unknown>;
+  #room: TerrainAssetRoom;
   #stream: TerrainStream;
   #listeners = new Set<(message: TerrainServerMessage) => void>();
   #clientId: string | null;
@@ -98,7 +100,7 @@ export class TerrainPartsRoom implements Room<
   };
 
   constructor(
-    room: Room<TerrainNetworkCommand, unknown>,
+    room: TerrainAssetRoom,
     stream: TerrainStream
   ) {
     this.#room = room;
@@ -249,7 +251,7 @@ export class TerrainPartsRoom implements Room<
   #receiveSnapshot(
     message: SnapshotMessage
   ): void {
-    const manifest = message.data as TerrainManifest;
+    const manifest = message.data;
     const heights = new Map<string, Uint8Array>();
     const waiting = new Set<string>();
     for (const chunk of manifest.chunks) {
@@ -336,7 +338,7 @@ export class TerrainPartsRoom implements Room<
     coords: readonly ChunkCoord[]
   ): void {
     for (const request of partRequests(action, coords.flatMap(chunkPartIds))) {
-      this.#room.send(request as unknown as TerrainNetworkCommand);
+      this.#room.send(request);
     }
   }
 

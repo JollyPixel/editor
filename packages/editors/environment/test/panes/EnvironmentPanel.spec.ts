@@ -31,7 +31,10 @@ async function mountPanel(
 function folderKeys(
   panel: HTMLElement
 ): (string | null)[] {
-  return [...panel.shadowRoot!.querySelectorAll("jolly-folder")].map(
+  const shadow = panel.shadowRoot;
+  assert.ok(shadow);
+
+  return [...shadow.querySelectorAll("jolly-folder")].map(
     (folder) => folder.getAttribute("key")
   );
 }
@@ -74,11 +77,11 @@ describe("EnvironmentPanel", () => {
 
   test("keeps each section's folder when other sections are hidden", async() => {
     const panel = await mountPanel();
-    const voxel = panel.shadowRoot!.querySelector("jolly-folder[key='voxel']");
+    const voxel = panel.renderRoot.querySelector("jolly-folder[key='voxel']");
 
     panel.sections = ["voxel"];
     await panel.updateComplete;
 
-    assert.equal(panel.shadowRoot!.querySelector("jolly-folder"), voxel);
+    assert.equal(panel.renderRoot.querySelector("jolly-folder"), voxel);
   });
 });

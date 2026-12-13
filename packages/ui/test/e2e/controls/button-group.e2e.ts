@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import {
   test,
@@ -123,9 +126,9 @@ test.describe("controls: button group", () => {
 
     await expect(paint.locator(".segment-caption")).toHaveText("Paint caption");
     await expect(paint).toHaveCSS("flex-direction", "column");
-    const icon = await paint.locator("jolly-icon").boundingBox();
-    const label = await paint.locator(".segment-label").boundingBox();
-    expect(icon!.y + icon!.height).toBeLessThanOrEqual(label!.y);
+    const icon = await measureBox(paint.locator("jolly-icon"));
+    const label = await measureBox(paint.locator(".segment-label"));
+    expect(icon.y + icon.height).toBeLessThanOrEqual(label.y);
   });
 
   test("underlines the selected option of a strip without filling any", async({ page }) => {
@@ -143,9 +146,16 @@ test.describe("controls: button group", () => {
     await expect(move).toHaveCSS("opacity", "1");
     await expect(paint).not.toHaveCSS("opacity", "1");
 
-    const [selected, ...others] = await group.evaluate((node) => [
-      ...node.shadowRoot!.querySelectorAll(".segment")
-    ].map((segment) => getComputedStyle(segment, "::after").backgroundColor));
+    const [selected, ...others] = await group.evaluate((node) => {
+      if (node.shadowRoot === null) {
+        throw new Error("The button group has no shadow root.");
+      }
+
+      return Array.from(
+        node.shadowRoot.querySelectorAll(".segment"),
+        (segment) => getComputedStyle(segment, "::after").backgroundColor
+      );
+    });
     expect(selected).not.toBe("rgba(0, 0, 0, 0)");
     expect(others.every((color) => color === "rgba(0, 0, 0, 0)")).toBe(true);
   });

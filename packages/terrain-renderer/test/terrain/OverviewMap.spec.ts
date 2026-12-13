@@ -36,6 +36,21 @@ describe("OverviewMap", () => {
     assert.equal(terrain.overview.heightAt(0, 0), undefined);
   });
 
+  test("lists each known chunk with copies of its samples and materials", () => {
+    const terrain = new Terrain();
+    terrain.addChunk(kChunk, rampHeights());
+
+    const [entry, ...rest] = terrain.overview.entries();
+    assert.equal(rest.length, 0);
+    assert.ok(entry);
+    assert.equal(entry.coord.key, kChunk.key);
+    assert.deepEqual(entry.samples, Float32Array.of(0, 32, 1600, 1632));
+    assert.deepEqual(entry.materials, terrain.overview.materials(kChunk));
+
+    entry.samples.fill(9);
+    assert.deepEqual(terrain.overview.samples(kChunk), Float32Array.of(0, 32, 1600, 1632));
+  });
+
   test("follows the tile writes and the removal of its chunk", () => {
     const terrain = new Terrain();
     terrain.addChunk(kChunk, rampHeights());

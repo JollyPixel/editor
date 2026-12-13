@@ -1,0 +1,56 @@
+diff --git a/src/materials/nodes/NodeMaterial.d.ts b/src/materials/nodes/NodeMaterial.d.ts
+index 034dd8984a04fd9d30cfa1eb513cab272f183ef5..f12fe6225e9d11c40070d2897f9c5a81db70ce2e 100644
+--- a/src/materials/nodes/NodeMaterial.d.ts
++++ b/src/materials/nodes/NodeMaterial.d.ts
+@@ -216,7 +216,7 @@ export interface NodeMaterialNodeProperties {
+      *
+      * @default null
+      */
+-    receivedShadowNode: (() => Node) | null;
++    receivedShadowNode: ((shadow: Node<"vec3">) => Node<"vec3">) | null;
+     /**
+      * This node can be used to influence how an object using this node material
+      * casts shadows. To apply a color to shadows, you can simply do:
+diff --git a/src/nodes/accessors/MaterialReferenceNode.d.ts b/src/nodes/accessors/MaterialReferenceNode.d.ts
+index 507309c8fb5e85a4555788befd0724cec0bc74a6..28e05bc37c9d2afcb2ed38e66fa10e9f376bd03e 100644
+--- a/src/nodes/accessors/MaterialReferenceNode.d.ts
++++ b/src/nodes/accessors/MaterialReferenceNode.d.ts
+@@ -1,4 +1,5 @@
+ import { Material } from "../../materials/Material.js";
++import Node from "../core/Node.js";
+ import { NodeOrType } from "../tsl/TSLCore.js";
+ import ReferenceNode from "./ReferenceNode.js";
+ 
+@@ -8,8 +9,15 @@ export default class MaterialReferenceNode extends ReferenceNode<unknown, Materi
+     constructor(property: string, inputType: string, material?: Material | null);
+ }
+ 
+-export const materialReference: (
+-    name: string,
+-    nodeOrType?: NodeOrType,
+-    material?: Material | null,
+-) => MaterialReferenceNode;
++export const materialReference: {
++    <const TNodeType extends string>(
++        name: string,
++        type: TNodeType,
++        material?: Material | null,
++    ): MaterialReferenceNode & Node<TNodeType>;
++    (
++        name: string,
++        nodeOrType?: NodeOrType,
++        material?: Material | null,
++    ): MaterialReferenceNode;
++};
+diff --git a/src/nodes/accessors/TextureSizeNode.d.ts b/src/nodes/accessors/TextureSizeNode.d.ts
+index 62d8a820228e2f838211d0f009e1a8f59960e35f..493fad9edc6f53d62ff9493abd51ac1b7e0d2807 100644
+--- a/src/nodes/accessors/TextureSizeNode.d.ts
++++ b/src/nodes/accessors/TextureSizeNode.d.ts
+@@ -1,6 +1,6 @@
+ import Node from "../core/Node.js";
+ 
+-declare class TextureSizeNode extends Node {
++declare class TextureSizeNode extends Node<"uvec2"> {
+     readonly isTextureSizeNode: true;
+ 
+     textureNode: Node;

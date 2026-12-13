@@ -208,10 +208,12 @@ describe("VoxelMapDefinition", () => {
     });
     const { definition, renderer } = createMap(probe.source);
     assert.ok(renderer);
+    const ground = world.findLayer("Ground");
+    assert.ok(ground);
 
     assert.deepStrictEqual([...definition.anchors(renderer).list()], [
       {
-        key: `layer:${world.findLayer("Ground")!.id}`,
+        key: `layer:${ground.id}`,
         label: "Ground",
         kind: "layer",
         pose: {

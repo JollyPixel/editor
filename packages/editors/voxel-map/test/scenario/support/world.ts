@@ -11,8 +11,13 @@ export class MapWorld {
   }
 
   voxelCount(): Promise<number> {
-    return this.#page.evaluate(
-      () => window.voxelMapEditor!.editing.view.document.world.voxelCount
-    );
+    return this.#page.evaluate(() => {
+      const editor = window.voxelMapEditor;
+      if (editor === undefined) {
+        throw new Error("The voxel-map editor is not mounted.");
+      }
+
+      return editor.editing.view.document.world.voxelCount;
+    });
   }
 }

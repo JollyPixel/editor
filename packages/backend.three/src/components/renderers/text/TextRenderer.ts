@@ -199,7 +199,11 @@ export class TextRenderer<
       bevelSize: settings.bevelSize
     });
     geometry.computeBoundingBox();
-    const { min, max } = geometry.boundingBox!;
+    const box = geometry.boundingBox;
+    if (box === null) {
+      throw new Error("TextRenderer: the text geometry has no bounding box.");
+    }
+    const { min, max } = box;
     geometry.translate(
       alignOffset(settings.align, min.x, max.x),
       0,

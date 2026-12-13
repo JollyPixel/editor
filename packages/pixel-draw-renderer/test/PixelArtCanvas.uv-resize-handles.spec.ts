@@ -21,7 +21,8 @@ describe("PixelArtCanvas — uv resize handles", () => {
       const region = manager.uv.create({ width: 4, height: 4 });
       manager.uv.applyState(region.id, state);
       manager.uv.select(region.id, "front");
-      const before = manager.uv.get(region.id)!;
+      const before = manager.uv.get(region.id);
+      assert.ok(before);
       const preview = {
         region: before.resized({ ...before.bounds, width: 6 }, "front"),
         face: state === "free" ? "front" : null,
@@ -39,7 +40,9 @@ describe("PixelArtCanvas — uv resize handles", () => {
       assert.equal(canvas.style.cursor, "grab");
       drag(manager, { x: 100, y: 100 }, { x: 108, y: 104 });
       drag(manager, { x: 90, y: 90 }, { x: 94, y: 94 });
-      assert.deepEqual(manager.uv.get(region.id)!.toJSON(), before.toJSON());
+      const uvRegion = manager.uv.get(region.id);
+      assert.ok(uvRegion);
+      assert.deepEqual(uvRegion.toJSON(), before.toJSON());
 
       const other = manager.uv.create({ width: 2, height: 2 });
       manager.uv.select(other.id);
@@ -50,7 +53,9 @@ describe("PixelArtCanvas — uv resize handles", () => {
       manager.peerPresence.uv.clearAll();
       assert.equal(handles().length, 4);
       drag(manager, { x: 100, y: 100 }, { x: 108, y: 104 });
-      assert.equal(manager.uv.get(region.id)!.slotRect("front").width, 6);
+      const stored = manager.uv.get(region.id);
+      assert.ok(stored);
+      assert.equal(stored.slotRect("front").width, 6);
       manager.destroy();
     });
   }

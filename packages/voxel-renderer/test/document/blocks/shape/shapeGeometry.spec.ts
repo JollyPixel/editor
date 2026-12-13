@@ -63,7 +63,8 @@ describe("buildShapeGeometry", () => {
   it("exposes the polygons a slot was built from", () => {
     const shape = new Stair();
     const geometry = buildShapeGeometry(shape);
-    const range = findSlot(geometry, "right")!;
+    const range = findSlot(geometry, "right");
+    assert.ok(range);
 
     assert.equal(range.definitions.length, 2);
     assert.deepEqual(
@@ -93,7 +94,8 @@ describe("buildShapeGeometry", () => {
 
   it("copies the face normal onto every vertex of that polygon", () => {
     const geometry = buildShapeGeometry(new Cube());
-    const range = faceRange(geometry, FACE.PosX)!;
+    const range = faceRange(geometry, FACE.PosX);
+    assert.ok(range);
 
     for (let index = range.start; index < range.start + range.count; index++) {
       assert.deepEqual(

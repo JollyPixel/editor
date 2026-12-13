@@ -107,13 +107,21 @@ export class ColorControls {
     hex: string
   ): Promise<void> {
     await this.#panel.evaluate((element: PixelDrawPanel, args) => {
-      element.canvasManager!.brush[args.slot].set(args.hex, 1);
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+      canvasManager.brush[args.slot].set(args.hex, 1);
     }, { slot, hex });
   }
 
   brush(): Promise<BrushColors> {
     return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const { brush } = element.canvasManager!;
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+      const { brush } = canvasManager;
 
       return {
         primary: brush.primary.asString("hex").toLowerCase(),
@@ -125,8 +133,13 @@ export class ColorControls {
   paletteColor(
     index: number
   ): Promise<PaletteColor> {
-    return this.#panel.evaluate((element: PixelDrawPanel, slot) => (
-      element.canvasManager!.document.palette.colorAt(slot)
-    ), index);
+    return this.#panel.evaluate((element: PixelDrawPanel, slot) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return canvasManager.document.palette.colorAt(slot);
+    }, index);
   }
 }

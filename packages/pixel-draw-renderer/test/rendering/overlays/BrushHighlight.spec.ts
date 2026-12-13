@@ -42,12 +42,12 @@ describe("BrushHighlightView", () => {
 
       assert.ok(group, "highlight group should exist");
       assert.strictEqual(
-        group!.getAttribute("visibility"),
+        group.getAttribute("visibility"),
         "visible",
         "highlight group should be visible"
       );
       assert.strictEqual(
-        group!.getAttribute("transform"),
+        group.getAttribute("transform"),
         transform
       );
     });
@@ -65,8 +65,9 @@ describe("BrushHighlightView", () => {
     overlay.update(null, null, () => 1);
 
     const group = svg.querySelector("g");
+    assert.ok(group);
     assert.strictEqual(
-      group!.getAttribute("visibility"),
+      group.getAttribute("visibility"),
       "hidden",
       "highlight group should be hidden"
     );
@@ -104,8 +105,9 @@ describe("BrushHighlightView", () => {
     overlay.hide();
 
     const group = svg.querySelector("g");
+    assert.ok(group);
     assert.strictEqual(
-      group!.getAttribute("visibility"),
+      group.getAttribute("visibility"),
       "hidden",
       "highlight group should be hidden"
     );

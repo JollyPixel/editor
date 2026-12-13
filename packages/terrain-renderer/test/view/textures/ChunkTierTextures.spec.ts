@@ -73,8 +73,11 @@ describe("ChunkTextureStore tiers", () => {
       gridZ: number
     ): number {
       const size = apronSize(2);
-      const data = store.refinedArrays(2).heights.image.data as Float32Array;
-      const layer = store.tierLayer(fine)!.layer;
+      const data = store.refinedArrays(2).heights.image.data;
+      assert.ok(data instanceof Float32Array);
+      const tierLayer = store.tierLayer(fine);
+      assert.ok(tierLayer);
+      const layer = tierLayer.layer;
 
       return data[layer * size * size + (gridZ + APRON_MARGIN) * size + gridX + APRON_MARGIN];
     }
@@ -85,11 +88,17 @@ describe("ChunkTextureStore tiers", () => {
     assert.deepEqual(replaced, [2]);
     assert.notEqual(store.refinedArrays(2).heights, placeholder);
     assert.deepEqual(store.tierLayer(fine), { tier: 2, layer: 0 });
-    assert.deepEqual([...(store.lookup.image.data as Float32Array).subarray(slot, slot + 4)], [
-      store.layer(fine)! + 1, 1, 0, 2
+    const fineLayer = store.layer(fine);
+    assert.ok(fineLayer !== undefined);
+    const lookup = store.lookup.image.data;
+    assert.ok(lookup instanceof Float32Array);
+    assert.deepEqual([...lookup.subarray(slot, slot + 4)], [
+      fineLayer + 1, 1, 0, 2
     ]);
     assert.deepEqual([fineTexel(1, 0), fineTexel(-1, 0)], [100.5, (kLast + 100) / 2]);
-    assert.equal(store.tierLayer(coarse)!.tier, 1);
+    const tierLayer = store.tierLayer(coarse);
+    assert.ok(tierLayer);
+    assert.equal(tierLayer.tier, 1);
 
     retier(fine, 1);
     retier(other, 2);

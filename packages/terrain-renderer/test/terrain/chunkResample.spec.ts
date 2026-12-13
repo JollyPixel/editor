@@ -73,7 +73,8 @@ describe("resampleHeights", () => {
       const resolution = CHUNK_SAMPLES * tier;
       for (let gridZ = 0; gridZ < resolution - tier; gridZ++) {
         for (let gridX = 0; gridX < resolution - tier; gridX++) {
-          const expected = surfaceHeight(terrain, gridX / tier, gridZ / tier)!;
+          const expected = surfaceHeight(terrain, gridX / tier, gridZ / tier);
+          assert.ok(expected !== null);
           assert.ok(
             Math.abs(heights[gridZ * resolution + gridX] - expected) < kTolerance,
             `x${tier} sample ${gridX},${gridZ}`
@@ -85,7 +86,9 @@ describe("resampleHeights", () => {
 
   test("coarsening a refined chunk gives back its original heights exactly", () => {
     const terrain = bumpyTerrain();
-    const original = terrain.chunk(kChunk)!.copyHeights();
+    const chunk = terrain.chunk(kChunk);
+    assert.ok(chunk);
+    const original = chunk.copyHeights();
     terrain.changeTier(kChunk, resampleHeights(terrain, kChunk, 4));
 
     assert.deepEqual(resampleHeights(terrain, kChunk, 1), original);
@@ -113,7 +116,9 @@ describe("Terrain tiers", () => {
     const heights = new Float32Array(TILE_SAMPLE_COUNT).fill(7);
     terrain.writeTile(new TileCoord(kChunk, 4, 4, 2), heights);
 
-    assert.equal(terrain.overview.samples(kChunk)![3], 7);
+    const samples = terrain.overview.samples(kChunk);
+    assert.ok(samples);
+    assert.equal(samples[3], 7);
     assert.equal(terrain.sampleAt(32, 32), 7);
     assert.throws(() => terrain.writeTile(new TileCoord(kChunk, 1, 1), heights), /x1, its chunk at x2/);
   });

@@ -647,8 +647,12 @@ export class VoxelLayer {
   }
 
   * drainPendingRemovals(): IterableIterator<VoxelChunk> {
-    while (this.#pendingRemoval.length > 0) {
-      yield this.#pendingRemoval.pop()!;
+    for (
+      let chunk = this.#pendingRemoval.pop();
+      chunk !== undefined;
+      chunk = this.#pendingRemoval.pop()
+    ) {
+      yield chunk;
     }
   }
 

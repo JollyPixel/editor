@@ -44,13 +44,12 @@ export function parseVec2Pair(
   if (typeof value !== "object" || value === null) {
     return null;
   }
-  const record = value as Record<string, unknown>;
-  if (typeof record.w === "number") {
+  if (typeof Reflect.get(value, "w") === "number") {
     return null;
   }
 
   const axes = kPairAxes.filter(
-    (axis) => typeof record[axis] === "number"
+    (axis) => typeof Reflect.get(value, axis) === "number"
   );
 
   return axes.length === 2
@@ -64,11 +63,10 @@ export function isTransformLike(
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const record = value as Record<string, unknown>;
 
-  return isVec3Like(record.position) &&
-    isQuatLike(record.rotation) &&
-    isVec3Like(record.scale);
+  return isVec3Like(Reflect.get(value, "position")) &&
+    isQuatLike(Reflect.get(value, "rotation")) &&
+    isVec3Like(Reflect.get(value, "scale"));
 }
 
 function hasAxes(
@@ -78,7 +76,6 @@ function hasAxes(
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const record = value as Record<string, unknown>;
 
-  return axes.every((axis) => typeof record[axis] === "number");
+  return axes.every((axis) => typeof Reflect.get(value, axis) === "number");
 }

@@ -109,7 +109,8 @@ describe("textureAssetKind", () => {
       const state = handler.create("a1");
       handler.load(state, new Uint8Array(content));
 
-      const preview = await handler.preview!(state);
+      assert.ok(handler.preview);
+      const preview = await handler.preview(state);
 
       assert.strictEqual(preview?.type, type);
       assert.deepStrictEqual(preview.bytes, state.bytes);
@@ -125,7 +126,8 @@ describe("textureAssetKind", () => {
     png.set([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
     handler.load(large, png);
 
-    assert.strictEqual(await handler.preview!(ktx2), null);
-    assert.strictEqual(await handler.preview!(large), null);
+    assert.ok(handler.preview);
+    assert.strictEqual(await handler.preview(ktx2), null);
+    assert.strictEqual(await handler.preview(large), null);
   });
 });

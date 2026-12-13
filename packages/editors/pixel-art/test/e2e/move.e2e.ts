@@ -7,7 +7,11 @@ function readViewport(
   panel: PixelArtPanel
 ) {
   return panel.root.evaluate((element: PixelDrawPanel) => {
-    const { viewport } = element.canvasManager!;
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+    const { viewport } = canvasManager;
 
     return {
       camera: { ...viewport.camera },

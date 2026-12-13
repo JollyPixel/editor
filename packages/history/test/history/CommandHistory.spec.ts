@@ -78,7 +78,8 @@ describe("CommandHistory", () => {
 
   test("a server refusal of a removed scope's step is ignored", () => {
     const { history, document, refused } = setup({ synced: true });
-    const change = history.record("paint", null, () => document.set("a", 1)!);
+    const change = history.record("paint", null, () => document.set("a", 1));
+    assert.ok(change);
 
     history.removeScope("paint");
     document.receipts.refuse(change);

@@ -34,7 +34,8 @@ function layerNames(
 function readWorld(
   target: { save?: () => VoxelWorldJSON; toJSON?: () => VoxelWorldJSON; }
 ): unknown {
-  const json = target.save?.() ?? target.toJSON!();
+  const json = target.save?.() ?? target.toJSON?.();
+  assert.ok(json);
 
   return json.layers;
 }
@@ -56,9 +57,12 @@ function peerPatch(
   layerName: string,
   blockId: number
 ): VoxelMapNetworkCommand {
+  const layer = state.world.findLayer(layerName);
+  assert.ok(layer);
+
   return {
     action: "voxels-patched",
-    layerId: state.world.findLayer(layerName)!.id,
+    layerId: layer.id,
     metadata: { cells: [kOrigin.x, kOrigin.y, kOrigin.z, blockId, 0] },
     ...header("A", 4)
   };

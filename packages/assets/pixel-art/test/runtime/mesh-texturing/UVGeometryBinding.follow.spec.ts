@@ -110,12 +110,16 @@ describe("UVGeometryBinding", () => {
       });
       binding.follow(uv);
 
-      uv.move("net", { ...uv.get("net")!.bounds, x: 0, y: 0 });
+      const netRegion = uv.get("net");
+      assert.ok(netRegion);
+      uv.move("net", { ...netRegion.bounds, x: 0, y: 0 });
 
+      const moved = uv.get("net");
+      assert.ok(moved);
       const expected = makeGeometry();
       new UVGeometryBinding({
         geometry: expected,
-        region: uv.get("net")!,
+        region: moved,
         textureSize: kTextureSize,
         faceRanges: boxFaceRanges()
       });
@@ -154,7 +158,8 @@ describe("UVGeometryBinding", () => {
 
     test("preview projects a drag that did not come from the followed map", () => {
       const binding = bindCreated();
-      const region = uv.get("tracked")!;
+      const region = uv.get("tracked");
+      assert.ok(region);
 
       binding.preview(region.movedTo({ x: 32, y: 0 }));
 

@@ -117,8 +117,9 @@ export function pixelCommandKeys(
 ): string[] | null {
   switch (command.action) {
     case "stroke":
+      return strokePositions(command.metadata).map(pixelKey);
     case "select-edit":
-      return paintedPositions(command)!.map(pixelKey);
+      return selectEditPixels(command.metadata).positions.map(pixelKey);
     case "uv-region-moved":
     case "uv-region-rotated":
     case "uv-region-mirrored":

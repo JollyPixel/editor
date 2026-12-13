@@ -19,7 +19,7 @@ import { bootstrapRuntime } from "./utils/bootstrapRuntime.ts";
 const kHelvetikerRegularFont = new AssetReference("helvetiker_regular", FontAssetType);
 
 class RenderersScene extends Systems.Scene {
-  audioBackground!: AudioBackground;
+  audioBackground: AudioBackground;
 
   constructor() {
     super("renderers", {

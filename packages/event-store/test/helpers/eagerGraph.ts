@@ -11,8 +11,7 @@ export function eagerGraph(
   const graph = new Map<string, string[]>();
   const queue = [entryPoint];
 
-  while (queue.length > 0) {
-    const file = queue.pop()!;
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
     if (graph.has(file)) {
       continue;
     }

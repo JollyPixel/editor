@@ -18,8 +18,11 @@ describe("timelineRows", () => {
       interpolation: "step"
     });
     const { tree } = model.document;
-    const clip = model.set.set.clip(model.clipId)!.toJSON();
-    const link = tree.animationSets.get("walk")!;
+    const animationClip = model.set.set.clip(model.clipId);
+    assert.ok(animationClip);
+    const clip = animationClip.toJSON();
+    const link = tree.animationSets.get("walk");
+    assert.ok(link);
 
     assert.deepEqual(timelineRows(tree, clip, link, model.ids.body), [
       { blockId: model.ids.body, name: "Body", path: "Body", keys: [], selected: true },
@@ -47,9 +50,14 @@ describe("timelineRows", () => {
     });
     document.remapAnimationTrack("walk", "Body/Arm", null);
     function unbound() {
-      const clip = model.set.set.clip(model.clipId)!.toJSON();
+      const animationClip = model.set.set.clip(model.clipId);
+      assert.ok(animationClip);
+      const clip = animationClip.toJSON();
 
-      return unboundTimelineRows(document.tree, clip, document.tree.animationSets.get("walk")!);
+      const walkAnimationSet = document.tree.animationSets.get("walk");
+      assert.ok(walkAnimationSet);
+
+      return unboundTimelineRows(document.tree, clip, walkAnimationSet);
     }
 
     assert.deepEqual(unbound(), [

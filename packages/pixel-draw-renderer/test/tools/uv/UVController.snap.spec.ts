@@ -26,8 +26,10 @@ describe("UVController — snapping to the texture grid", () => {
     controller.handleMove({ x: 9, y: 13 });
     controller.handleEnd();
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 0, y: 16, width: 8, height: 8 }
     );
   });
@@ -41,8 +43,10 @@ describe("UVController — snapping to the texture grid", () => {
     controller.handleMove({ x: 5, y: 2 });
     controller.handleEnd();
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 0, y: 0, width: 8, height: 8 }
     );
   });
@@ -57,8 +61,10 @@ describe("UVController — snapping to the texture grid", () => {
     controller.handleMove({ x: 19, y: 30 });
     controller.handleEnd();
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 0, y: 0, width: 16, height: 32 }
     );
   });
@@ -78,6 +84,8 @@ describe("UVController — snapping to the texture grid", () => {
     controller.snapBypassed = false;
     controller.handleEnd();
 
-    assert.deepEqual(map.get(region.id)!.bounds, region.bounds);
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepEqual(uvRegion.bounds, region.bounds);
   });
 });

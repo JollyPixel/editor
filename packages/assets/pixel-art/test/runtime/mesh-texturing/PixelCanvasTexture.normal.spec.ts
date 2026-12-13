@@ -58,7 +58,8 @@ describe("PixelCanvasTexture.normalTexture", () => {
     const source = new FakeTextureSource();
     enableNormalMap(source);
     const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-    const texture = bridge.normalTexture()!;
+    const texture = bridge.normalTexture();
+    assert.ok(texture);
     const { version } = texture;
 
     source.normals.invalidateAll();
@@ -72,7 +73,8 @@ describe("PixelCanvasTexture.normalTexture", () => {
     const source = new FakeTextureSource();
     enableNormalMap(source);
     const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-    const texture = bridge.normalTexture()!;
+    const texture = bridge.normalTexture();
+    assert.ok(texture);
     let released = 0;
     texture.addEventListener("dispose", () => {
       released++;
@@ -99,12 +101,14 @@ describe("PixelCanvasTexture.normalTexture", () => {
     bridge.on("normal-map-toggled", ({ enabled }) => events.push(enabled));
 
     enableNormalMap(source);
-    const texture = bridge.normalTexture()!;
+    const texture = bridge.normalTexture();
+    assert.ok(texture);
     let released = 0;
     texture.addEventListener("dispose", () => {
       released++;
     });
-    source.toggleNormalMap(source.normalMap!.withDefaults({ strength: 4 }));
+    assert.ok(source.normalMap);
+    source.toggleNormalMap(source.normalMap.withDefaults({ strength: 4 }));
     source.toggleNormalMap(null);
 
     assert.deepEqual(events, [true, false]);

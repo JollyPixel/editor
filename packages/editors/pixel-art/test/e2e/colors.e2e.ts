@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import { test, expect } from "./fixtures.ts";
 import type { PixelDrawPanel } from "../../src/index.ts";
@@ -79,7 +82,7 @@ test("docking shrinks the stage, folds the swatches and shares one color", async
   const { colors } = panel;
   await colors.assign("primary", "#123456");
   await colors.assign("secondary", "#abcdef");
-  const undocked = await panel.canvas.stage.boundingBox();
+  const undocked = await measureBox(panel.canvas.stage);
 
   await colors.toggleDock();
 
@@ -97,8 +100,8 @@ test("docking shrinks the stage, folds the swatches and shares one color", async
     primary: "#123456",
     secondary: "#123456"
   });
-  await expect.poll(async() => (await panel.canvas.stage.boundingBox())!.height)
-    .toBeLessThanOrEqual(undocked!.height - 140);
+  await expect.poll(async() => (await measureBox(panel.canvas.stage)).height)
+    .toBeLessThanOrEqual(undocked.height - 140);
 });
 
 test("the docked picker color paints with the right mouse button", async({ panel }) => {
@@ -123,15 +126,15 @@ test("undocking restores the background color and reports each toggle", async({ 
 
     return collected;
   });
-  const undocked = await panel.canvas.stage.boundingBox();
+  const undocked = await measureBox(panel.canvas.stage);
 
   await colors.toggleDock();
   await colors.toggleDock();
 
   await expect(colors.dock).toBeHidden();
   await expect(colors.dock).toHaveJSProperty("inert", true);
-  await expect.poll(async() => (await panel.canvas.stage.boundingBox())!.height)
-    .toBe(undocked!.height);
+  await expect.poll(async() => (await measureBox(panel.canvas.stage)).height)
+    .toBe(undocked.height);
   await expect(colors.background).toBeEnabled();
   expect(await events.jsonValue()).toEqual([true, false]);
   expect((await colors.brush()).secondary).toBe("#222222");

@@ -36,21 +36,21 @@ import {
 import type { OpenedBlockset } from "../../src/viewer/openBlockset.ts";
 
 // CONSTANTS
-export const TERRAIN_BLOCKSET: BlocksetDefinition = {
+export const TERRAIN_BLOCKSET = {
   id: "terrain",
   slot: 1,
   asset: { id: "asset-terrain", kind: "blockset" }
-};
-export const ROCK_BLOCKSET: BlocksetDefinition = {
+} satisfies BlocksetDefinition;
+export const ROCK_BLOCKSET = {
   id: "rock",
   slot: 2,
   asset: { id: "asset-rock", kind: "blockset" }
-};
-export const MOSS_BLOCKSET: BlocksetDefinition = {
+} satisfies BlocksetDefinition;
+export const MOSS_BLOCKSET = {
   id: "moss",
   slot: 1,
   asset: { id: "asset-moss", kind: "blockset" }
-};
+} satisfies BlocksetDefinition;
 
 if (typeof globalThis.requestAnimationFrame !== "function") {
   globalThis.requestAnimationFrame = () => 0;
@@ -271,7 +271,7 @@ function blocksetRecord(
 export function makeCatalog(): FakeCatalog {
   const catalog = new FakeCatalog();
   catalog.list = [TERRAIN_BLOCKSET, ROCK_BLOCKSET, MOSS_BLOCKSET].map(
-    (definition) => blocksetRecord(definition.asset!.id)
+    (definition) => blocksetRecord(definition.asset.id)
   );
 
   return catalog;

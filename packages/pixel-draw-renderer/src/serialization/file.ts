@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
 import {
   InvalidPixelArtFileError
@@ -13,6 +16,17 @@ import { NormalMapConfig } from "../normal/NormalMapConfig.ts";
 import { ColorPalette } from "../palette/ColorPalette.ts";
 import { UVNetSet } from "../uv/region/UVNetSet.ts";
 import type { Vec2 } from "../types.ts";
+
+// CONSTANTS
+const kFileFieldsSchema = z.looseObject({
+  version: z.optional(z.unknown()),
+  size: z.optional(z.unknown()),
+  pixels: z.optional(z.unknown()),
+  uvRegions: z.optional(z.unknown()),
+  normalMap: z.optional(z.unknown()),
+  palette: z.optional(z.unknown()),
+  uvNets: z.optional(z.unknown())
+});
 
 export function createPixelArtFile(
   size: Vec2,
@@ -44,11 +58,12 @@ export function createPixelArtFile(
 export function parsePixelArtFile(
   value: unknown
 ): PixelArtFile {
-  if (typeof value !== "object" || value === null) {
+  const fields = kFileFieldsSchema.safeParse(value);
+  if (!fields.success) {
     throw new InvalidPixelArtFileError("payload is not an object");
   }
 
-  const file = value as Partial<PixelArtFile>;
+  const file = fields.data;
   if (file.version !== PIXEL_ART_FILE_VERSION) {
     throw new InvalidPixelArtFileError(
       `unsupported version ${String(file.version)}`

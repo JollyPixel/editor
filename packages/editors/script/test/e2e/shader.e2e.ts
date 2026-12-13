@@ -32,7 +32,10 @@ test("the shader preview frames the mesh on first load", async({ page }) => {
 
     return page.evaluate(async(data) => {
       const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]));
-      const sample = new OffscreenCanvas(1, 1).getContext("2d")!;
+      const sample = new OffscreenCanvas(1, 1).getContext("2d");
+      if (sample === null) {
+        throw new Error("The sampling canvas has no 2D context.");
+      }
       sample.drawImage(bitmap, bitmap.width / 2, bitmap.height / 2, 1, 1, 0, 0, 1, 1);
       bitmap.close();
       const [red, green, blue] = sample.getImageData(0, 0, 1, 1).data;

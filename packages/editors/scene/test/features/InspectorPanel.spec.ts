@@ -32,7 +32,8 @@ import { sceneAccess } from "../helpers/sceneAccess.ts";
 
 async function inspectOverriddenInstance() {
   const house = new SceneDocument();
-  const doorId = house.addActor({ name: "Door" })!;
+  const doorId = house.addActor({ name: "Door" });
+  assert.ok(doorId !== null);
   const level = new SceneDocument();
   const instanceId = level.addActor({
     name: "House",
@@ -40,7 +41,8 @@ async function inspectOverriddenInstance() {
       id: "house",
       kind: "scene"
     }
-  })!;
+  });
+  assert.ok(instanceId !== null);
   const houseAccess = sceneAccess();
   const { scenes } = createPrefabScenes({ house }, { house: houseAccess });
   const { binding, isolation } = createProbeBinding(level, scenes);
@@ -102,7 +104,10 @@ async function inspectOverriddenInstance() {
     query<TElement extends Element>(
       selector: string
     ): TElement {
-      return inspector.shadowRoot!.querySelector<TElement>(selector)!;
+      const element = inspector.renderRoot.querySelector<TElement>(selector);
+      assert.ok(element);
+
+      return element;
     }
   };
 }

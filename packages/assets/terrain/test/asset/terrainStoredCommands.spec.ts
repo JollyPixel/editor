@@ -53,7 +53,8 @@ describe("terrain stored commands", () => {
       foldAssetEvent(handler, model, legacyStoredCommand(command));
     }
 
-    const chunk = model.terrain.chunk(new ChunkCoord(1, 0))!;
+    const chunk = model.terrain.chunk(new ChunkCoord(1, 0));
+    assert.ok(chunk);
     assert.deepEqual([chunk.sample(0, 0), chunk.sample(32, 32)], [7, 3]);
   });
 });

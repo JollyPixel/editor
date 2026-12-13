@@ -32,8 +32,8 @@ export class UVResizeHandles {
       [] :
       this.#projectCorners(region, selectedSlot, view);
 
-    while (this.#squares.length > corners.length) {
-      this.#squares.pop()!.remove();
+    for (const square of this.#squares.splice(corners.length)) {
+      square.remove();
     }
     if (region === null) {
       return;

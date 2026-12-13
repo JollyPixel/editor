@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import type { Locator } from "@playwright/test";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import type { PngFile } from "./files.ts";
@@ -48,7 +49,10 @@ export class TextureCanvas {
     point: TexturePoint
   ): Promise<TexturePoint> {
     return this.#panel.evaluate((element: PixelDrawPanel, target) => {
-      const canvasManager = element.canvasManager!;
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
 
       return canvasManager.viewport.textureClientPosition(
         target,
@@ -102,11 +106,17 @@ export class TextureCanvas {
     rects: PixelRect[]
   ): Promise<void> {
     await this.#panel.evaluate((element: PixelDrawPanel, args) => {
-      const canvas = element.canvasManager!;
+      const canvas = element.canvasManager;
+      if (canvas === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
       const source = document.createElement("canvas");
       source.width = args.size.x;
       source.height = args.size.y;
-      const context = source.getContext("2d")!;
+      const context = source.getContext("2d");
+      if (context === null) {
+        throw new Error("The seed canvas has no 2D context.");
+      }
       for (const rect of args.rects) {
         context.fillStyle = rect.color;
         context.fillRect(
@@ -129,7 +139,11 @@ export class TextureCanvas {
     points: TexturePoint[]
   ): Promise<string[]> {
     return this.#panel.evaluate((element: PixelDrawPanel, targets) => {
-      const { buffer } = element.canvasManager!.document;
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+      const { buffer } = canvasManager.document;
 
       return buffer.samplePixels(targets).map(({ r, g, b, a }) => {
         const bytes = [r, g, b, a];
@@ -143,10 +157,16 @@ export class TextureCanvas {
     points: TexturePoint[]
   ): Promise<string[]> {
     return this.#panel.evaluate((element: PixelDrawPanel, targets) => {
-      const canvasManager = element.canvasManager!;
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
       const canvas = canvasManager.canvas();
       const bounds = canvas.getBoundingClientRect();
-      const context = canvas.getContext("2d")!;
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("The pixel-art canvas has no 2D context.");
+      }
 
       return targets.map((target) => {
         const client = canvasManager.viewport.textureClientPosition(target, bounds);
@@ -163,9 +183,14 @@ export class TextureCanvas {
   }
 
   size(): Promise<TexturePoint> {
-    return this.#panel.evaluate(
-      (element: PixelDrawPanel) => element.canvasManager!.textureSize
-    );
+    return this.#panel.evaluate((element: PixelDrawPanel) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return canvasManager.textureSize;
+    });
   }
 
   async dragFileOver(
@@ -175,7 +200,11 @@ export class TextureCanvas {
     await this.#panel.evaluate((element: PixelDrawPanel, { x, y }) => {
       const transfer = new DataTransfer();
       transfer.items.add(new File([], "over.png", { type: "image/png" }));
-      element.shadowRoot!.querySelector(".stage")!.dispatchEvent(
+      const stage = element.shadowRoot?.querySelector(".stage") ?? null;
+      if (stage === null) {
+        throw new Error("The pixel-art panel has no stage.");
+      }
+      stage.dispatchEvent(
         new DragEvent("dragover", {
           bubbles: true,
           cancelable: true,
@@ -193,12 +222,12 @@ export class TextureCanvas {
   ): Promise<void> {
     const [screen, box] = await Promise.all([
       this.screenPoint(point),
-      this.stage.boundingBox()
+      measureBox(this.stage)
     ]);
     await this.stage.drop({ files: file }, {
       position: {
-        x: screen.x - box!.x,
-        y: screen.y - box!.y
+        x: screen.x - box.x,
+        y: screen.y - box.y
       }
     });
   }

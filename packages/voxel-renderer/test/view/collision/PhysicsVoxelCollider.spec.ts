@@ -68,7 +68,9 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
     shapeRegistry.register(new Slab("bottom", "cube"));
     collider.rebuildChunk("a", createCollision(chunk));
 
-    const surface = measureSurface(world.colliderCalls.at(-1)!.desc);
+    const colliderCall = world.colliderCalls.at(-1);
+    assert.ok(colliderCall);
+    const surface = measureSurface(colliderCall.desc);
     assert.equal(surface.volume, 0.5);
     assert.deepEqual(surface.max, [1, 0.5, 1]);
   });
@@ -79,7 +81,9 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
       for (let transform = 0; transform < 32; transform++) {
         collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1, transform]])));
 
-        const surface = measureSurface(world.colliderCalls.at(-1)!.desc);
+        const colliderCall = world.colliderCalls.at(-1);
+        assert.ok(colliderCall);
+        const surface = measureSurface(colliderCall.desc);
         assert.equal(surface.volume, 0.5, `transform ${transform}`);
         assert.ok(surface.welded, `transform ${transform}`);
       }

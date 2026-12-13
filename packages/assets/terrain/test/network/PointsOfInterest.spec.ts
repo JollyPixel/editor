@@ -19,7 +19,8 @@ describe("terrain points of interest", () => {
   test("a point of interest reaches the room, is saved with the terrain, and undoes by field", async() => {
     const { history, document, server, route } = await historySetup();
     const points = server.state.pointsOfInterest;
-    const id = document.addPointOfInterest(kMountain)!;
+    const id = document.addPointOfInterest(kMountain);
+    assert.ok(id !== null);
     history.record("terrain", null, () => document.updatePointOfInterest(id, { lodBias: 4, chunks: [] }));
     await route();
 
@@ -38,7 +39,8 @@ describe("terrain points of interest", () => {
 
   test("peers editing different fields both land, and a removal wins over a concurrent edit", async() => {
     const { server, document, route } = await edgePeerSetup();
-    const id = document.addPointOfInterest(kMountain)!;
+    const id = document.addPointOfInterest(kMountain);
+    assert.ok(id !== null);
     await route();
 
     document.updatePointOfInterest(id, { name: "Peak" });

@@ -7,6 +7,9 @@ import type {
   StatementSync
 } from "node:sqlite";
 
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
 import { EventLogClosedError } from "../errors/EventLogClosedError.ts";
 import { SQL_SCHEMA } from "./schema.ts";
@@ -54,17 +57,23 @@ export class SqliteDatabase {
   }
 
   all<TRow>(
+    schema: z.ZodMiniType<TRow>,
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow[] {
-    return this.#prepare(sql).all(...parameters) as unknown as TRow[];
+    return this.#prepare(sql)
+      .all(...parameters)
+      .map((row) => z.parse(schema, row));
   }
 
   get<TRow>(
+    schema: z.ZodMiniType<TRow>,
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow | undefined {
-    return this.#prepare(sql).get(...parameters) as TRow | undefined;
+    const row = this.#prepare(sql).get(...parameters);
+
+    return row === undefined ? undefined : z.parse(schema, row);
   }
 
   run(

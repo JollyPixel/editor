@@ -61,7 +61,9 @@ describe("AnimationLibrary", () => {
     await assert.rejects(library.create("Run"), /only view/);
     await assert.rejects(library.ensureOwnSet(), /only view/);
     const linked = [...document.tree.animationSets.values()].map(({ id }) => id);
-    assert.deepEqual([linked, source.documents.get("shared")!.set.size], [["shared"], 0]);
+    const sharedDocument = source.documents.get("shared");
+    assert.ok(sharedDocument);
+    assert.deepEqual([linked, sharedDocument.set.size], [["shared"], 0]);
   });
 
   test("a linked set the member may only read takes no clip, though the model allows animations", async() => {
@@ -72,13 +74,17 @@ describe("AnimationLibrary", () => {
     let changes = 0;
     library.on("change", () => changes++);
 
-    source.rooms.get("shared")!.restrict();
+    const sharedRoom = source.rooms.get("shared");
+    assert.ok(sharedRoom);
+    sharedRoom.restrict();
 
     assert.equal(changes, 1);
     assert.equal(library.editable, true);
     assert.equal(library.editableSet("shared"), false);
     assert.equal(await library.addClip("shared", "Wave"), null);
-    assert.equal(source.documents.get("shared")!.set.size, 0);
+    const sharedDocument = source.documents.get("shared");
+    assert.ok(sharedDocument);
+    assert.equal(sharedDocument.set.size, 0);
   });
 
   test("creates a set asset and links it", async() => {
@@ -166,7 +172,9 @@ describe("AnimationLibrary", () => {
     let changes = 0;
     library.on("change", () => changes++);
 
-    source.documents.get("shared")!.addClip({ name: "Idle" });
+    const sharedDocument = source.documents.get("shared");
+    assert.ok(sharedDocument);
+    sharedDocument.addClip({ name: "Idle" });
     source.notify();
     assert.equal(changes, 2);
 

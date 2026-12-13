@@ -15,7 +15,7 @@ type Vec4Node = Node<"vec4">;
 export function atlasSize(
   map: THREE.Texture
 ): Vec2Node {
-  const size = textureSize(texture(map, vec2(0)), int(0)) as unknown as Node<"ivec2">;
+  const size = textureSize(texture(map, vec2(0)), int(0));
 
   return vec2(size);
 }

@@ -102,7 +102,8 @@ describe("BlockUvBridge / shape footprint", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.deepEqual(region.slotRect("top"), {
         x: 32 + 6,
         y: 16,
@@ -131,7 +132,8 @@ describe("BlockUvBridge / shape footprint", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.deepEqual(region.slotRect("front"), {
         x: 32,
         y: 16 + 8,
@@ -161,7 +163,9 @@ describe("BlockUvBridge / shape footprint", () => {
         bridge.activateBlockset(blocksetSlot("atlas"), 16);
         uv.applyState("block-1", "free");
 
-        const { faceTextures } = view.document.blocks.get(1)!;
+        const block = view.document.blocks.get(1);
+        assert.ok(block);
+        const { faceTextures } = block;
         assert.ok(
           Object.keys(faceTextures).length > 0,
           `${shape.id} wrote no face texture`
@@ -191,8 +195,11 @@ describe("BlockUvBridge / shape footprint", () => {
         bridge.activateBlockset(blocksetSlot("atlas"), 16);
         uv.applyState("block-1", "free");
 
-        const region = uv.get("block-1")!;
-        const { faceTextures } = view.document.blocks.get(1)!;
+        const region = uv.get("block-1");
+        assert.ok(region);
+        const block = view.document.blocks.get(1);
+        assert.ok(block);
+        const { faceTextures } = block;
         for (const slot of shapeSlots(shape)) {
           const sampled = slot.definitions.map(
             (definition) => resolveTileRect(
@@ -224,12 +231,14 @@ describe("BlockUvBridge / shape footprint", () => {
     const bridge = new BlockUvBridge(uv, view, bridgeOptions);
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      assert.equal(uv.get("block-1")!.slotRect("front").width, 16);
+      const block1Region = uv.get("block-1");
+      assert.ok(block1Region);
+      assert.equal(block1Region.slotRect("front").width, 16);
 
       view.document.defineBlock(shapedBlock("pole"));
       uv.applyState("block-1", "free");
 
-      assert.deepEqual(uv.get("block-1")!.slotRect("front"), {
+      assert.deepEqual(uv.get("block-1")?.slotRect("front"), {
         x: 32 + 6,
         y: 16 + 6,
         width: 4,
@@ -249,11 +258,14 @@ describe("BlockUvBridge / shape footprint", () => {
     const bridge = new BlockUvBridge(uv, view, bridgeOptions);
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      assert.equal(uv.get("block-1")!.state, "stacked");
+      const block1Region = uv.get("block-1");
+      assert.ok(block1Region);
+      assert.equal(block1Region.state, "stacked");
 
       view.document.defineBlock(shapedBlock("stair"));
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(
         region.state,
         "stacked",

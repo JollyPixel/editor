@@ -82,7 +82,11 @@ export class PixelArtEditor {
     const { features, loadPreview } = options;
     const { session, commands } = context;
 
-    const panel = document.querySelector("pixel-draw-panel")!;
+    const panel = document.querySelector("pixel-draw-panel");
+    const scopeElement = document.querySelector("jolly-scope");
+    if (panel === null || scopeElement === null) {
+      throw new Error("PixelArtEditor: the page needs a <pixel-draw-panel> and a <jolly-scope>.");
+    }
     panel.colorDocked = kStorage.get(kColorDockedStorageKey) === "true";
     panel.allowUvCreateDelete = features.uvCreateDelete;
     panel.uvResize = features.uvResize;
@@ -96,10 +100,7 @@ export class PixelArtEditor {
       ? null
       : await loadPreview();
     previewType?.layout(panel);
-    const scope = new PanelScope(
-      panel,
-      document.querySelector("jolly-scope")!
-    );
+    const scope = new PanelScope(panel, scopeElement);
     await panel.updateComplete;
 
     const keyBindingSettings = followKeyBindings(

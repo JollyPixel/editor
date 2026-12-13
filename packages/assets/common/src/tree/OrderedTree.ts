@@ -71,7 +71,15 @@ export class OrderedTree<T extends OrderedTreeEntry> {
   peekChildren(
     parentId: string | null
   ): Readonly<T>[] {
-    return this.#childIds(parentId).map((id) => this.#entries.get(id)!);
+    const children: Readonly<T>[] = [];
+    for (const id of this.#childIds(parentId)) {
+      const entry = this.#entries.get(id);
+      if (entry !== undefined) {
+        children.push(entry);
+      }
+    }
+
+    return children;
   }
 
   findNextSibling(
@@ -269,8 +277,11 @@ export class OrderedTree<T extends OrderedTreeEntry> {
     parentId: string | null
   ): IterableIterator<Readonly<T>> {
     for (const id of this.#childIds(parentId)) {
-      yield this.#entries.get(id)!;
-      yield* this.#walk(id);
+      const entry = this.#entries.get(id);
+      if (entry !== undefined) {
+        yield entry;
+        yield* this.#walk(id);
+      }
     }
   }
 

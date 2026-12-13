@@ -51,7 +51,8 @@ describe("EditorToolbar tours", () => {
     const basics = tour("basics");
     const release = lantern.register(basics);
     const element = await mount(null, null, { lantern });
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
     const button = new TargetPath(REPLAY_TOUR_STEP.target).resolve(document);
     assert.ok(button instanceof HTMLElement);

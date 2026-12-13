@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import * as THREE from "three";
 
@@ -42,9 +45,12 @@ interface PulledFace {
 function pulledFaces(
   geometry: PulledChunkGeometry
 ): PulledFace[] {
-  const words = geometry.faces.image.data as Uint32Array;
-  const templates = geometry.templates.texture.image.data as Float32Array;
-  const regions = geometry.templates.regions.texture.image.data as Float32Array;
+  const words = geometry.faces.image.data;
+  assert.ok(words instanceof Uint32Array);
+  const templates = geometry.templates.texture.image.data;
+  assert.ok(templates instanceof Float32Array);
+  const regions = geometry.templates.regions.texture.image.data;
+  assert.ok(regions instanceof Float32Array);
   const faces: PulledFace[] = [];
 
   for (let face = 0; face < geometry.faceCount; face++) {
@@ -76,7 +82,8 @@ export function expandPulled(
   geometry: THREE.BufferGeometry
 ): THREE.BufferGeometry {
   const pulled = geometry as PulledChunkGeometry;
-  const templates = pulled.templates.texture.image.data as Float32Array;
+  const templates = pulled.templates.texture.image.data;
+  assert.ok(templates instanceof Float32Array);
   const faces = pulledFaces(pulled);
   const positions = new Float32Array(faces.length * 4 * 3);
   const normals = new Int8Array(faces.length * 4 * 4);
@@ -158,9 +165,12 @@ export interface PulledBlendedFace {
 export function blendedFaces(
   geometry: PulledChunkGeometry
 ): PulledBlendedFace[] {
-  const words = geometry.faces.image.data as Uint32Array;
-  const templates = geometry.templates.texture.image.data as Float32Array;
-  const palette = geometry.blends?.image.data as Float32Array;
+  const words = geometry.faces.image.data;
+  assert.ok(words instanceof Uint32Array);
+  const templates = geometry.templates.texture.image.data;
+  assert.ok(templates instanceof Float32Array);
+  const palette = geometry.blends?.image.data;
+  assert.ok(palette instanceof Float32Array);
   const faces: PulledBlendedFace[] = [];
 
   for (let face = 0; face < geometry.faceCount; face++) {

@@ -154,8 +154,10 @@ describe("VoxelSyncClient — remote commands", () => {
       clientId: "client-B"
     }));
 
+    const groundLayer = document.world.findLayer("Ground");
+    assert.ok(groundLayer);
     assert.equal(
-      document.world.findLayer("Ground")!.voxelAt({ x: 5, y: 0, z: 5 })?.blockId,
+      groundLayer.voxelAt({ x: 5, y: 0, z: 5 })?.blockId,
       2
     );
     assert.equal(room.sentCommands.length, 0);
@@ -173,7 +175,8 @@ describe("VoxelSyncClient — remote commands", () => {
       metadata: { cells: [1, 0, 0, 2, 0, 3, 0, 0, 4, 0] }
     });
 
-    const ground = document.world.findLayer("Ground")!;
+    const ground = document.world.findLayer("Ground");
+    assert.ok(ground);
     assert.equal(ground.voxelAt({ x: 1, y: 0, z: 0 })?.blockId, 2);
     assert.equal(ground.voxelAt({ x: 3, y: 0, z: 0 })?.blockId, 4);
     assert.equal(room.sentCommands.length, 0);
@@ -201,8 +204,10 @@ describe("VoxelSyncClient — remote commands", () => {
 
     room.simulateCommand(voxelSetCmd({ clientId: "client-A" }));
 
+    const groundLayer = document.world.findLayer("Ground");
+    assert.ok(groundLayer);
     assert.equal(
-      document.world.findLayer("Ground")!.voxelAt({ x: 0, y: 0, z: 0 }),
+      groundLayer.voxelAt({ x: 0, y: 0, z: 0 }),
       undefined
     );
     assert.equal(received.length, 0);

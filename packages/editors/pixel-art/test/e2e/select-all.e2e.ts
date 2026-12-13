@@ -8,9 +8,14 @@ test("Ctrl+A selects the full texture only when the canvas owns the key", async(
   commands
 }) => {
   function selection() {
-    return panel.root.evaluate(
-      (element: PixelDrawPanel) => element.canvasManager!.selectionPresence?.toJSON() ?? null
-    );
+    return panel.root.evaluate((element: PixelDrawPanel) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return canvasManager.selectionPresence?.toJSON() ?? null;
+    });
   }
 
   await panel.modes.select("paint");

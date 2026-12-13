@@ -17,10 +17,13 @@ describe("TargetPath", () => {
       <jolly-editor-toolbar></jolly-editor-toolbar>
       <jolly-pane key="blocks"><div class="list"><span>Stone</span></div></jolly-pane>
     `;
-    const toolbar = document.querySelector("jolly-editor-toolbar")!;
+    const toolbar = document.querySelector("jolly-editor-toolbar");
+    assert.ok(toolbar);
     const shadow = toolbar.attachShadow({ mode: "open" });
     shadow.innerHTML = "<div class=\"group\"><button data-tour=\"save\"></button></div>";
-    save = shadow.querySelector("button")!;
+    const button = shadow.querySelector("button");
+    assert.ok(button);
+    save = button;
   });
 
   test("runs each selector inside the shadow root of the previous match", () => {

@@ -247,7 +247,10 @@ function placed(
   geometry.applyMatrix4(new THREE.Matrix4().makeScale(scale.x, scale.y, scale.z));
 
   if (scale.x * scale.y * scale.z < 0) {
-    const index = geometry.getIndex()!;
+    const index = geometry.getIndex();
+    if (index === null) {
+      throw new Error("blockGeometry: a mirrored block needs an indexed geometry.");
+    }
     for (let triangle = 0; triangle < index.count; triangle += 3) {
       const second = index.getX(triangle + 1);
       index.setX(triangle + 1, index.getX(triangle + 2));

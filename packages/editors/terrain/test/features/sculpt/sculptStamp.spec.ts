@@ -109,7 +109,8 @@ describe("sculptStamp", () => {
       terrain.writeTile(tile, heights);
     }
 
-    const chunk = terrain.chunk(fine)!;
+    const chunk = terrain.chunk(fine);
+    assert.ok(chunk);
     assert.deepEqual(patches.map(({ tile }) => `${tile.key}@${tile.tier}`), ["1,0:0@2"]);
     assert.deepEqual(
       [chunk.sample(1, 1), chunk.sample(2, 0), terrain.sampleAt(CHUNK_SAMPLES - 1, 0)],
@@ -160,7 +161,9 @@ describe("sculptStamp", () => {
     terrain.addChunk(coord, heights);
     stamp(terrain, { tool: "smooth", x: 5, z: 5, radius: 0.1, strength: 1, falloff: "constant" });
 
-    assert.equal(terrain.chunk(coord)!.sample(10, 10), 3);
+    const chunk = terrain.chunk(coord);
+    assert.ok(chunk);
+    assert.equal(chunk.sample(10, 10), 3);
   });
 
   test("lowering stops at the height range", () => {

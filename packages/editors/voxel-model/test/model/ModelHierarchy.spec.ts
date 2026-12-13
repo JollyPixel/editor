@@ -44,7 +44,8 @@ describe("ModelHierarchy.nodes", () => {
 
   test("carries a block's material, and none for a folder", () => {
     const { document, addBlock, hierarchy } = createHierarchyFixture();
-    const metalId = document.addMaterial({ name: "Metal" })!;
+    const metalId = document.addMaterial({ name: "Metal" });
+    assert.ok(metalId !== null);
     addBlock({ name: "Plain" });
     addBlock({ name: "Metal", materialId: metalId });
     document.addFolder({ name: "Limbs" });
@@ -130,10 +131,11 @@ describe("ModelHierarchy.rename", () => {
     const folderId = hierarchy.createFolder("Folder", null);
 
     hierarchy.rename(block.uuid, "Torso");
-    hierarchy.rename(folderId!, "Limbs");
+    assert.ok(folderId !== null);
+    hierarchy.rename(folderId, "Limbs");
 
     assert.equal(block.name, "Torso");
-    assert.equal(document.tree.nodes.get(folderId!)?.name, "Limbs");
+    assert.equal(document.tree.nodes.get(folderId)?.name, "Limbs");
   });
 });
 
@@ -150,7 +152,8 @@ describe("ModelHierarchy block names", () => {
       "\"Body\" already has a block named \"leg\""
     );
     assert.equal(hierarchy.renameError(arm.uuid, "ARM"), null);
-    assert.equal(hierarchy.renameError(folderId!, "Arm"), null);
+    assert.ok(folderId !== null);
+    assert.equal(hierarchy.renameError(folderId, "Arm"), null);
     assert.equal(
       hierarchy.blockNameError("Body", null),
       "A root block is already named \"Body\""
@@ -188,7 +191,8 @@ describe("ModelHierarchy.reshape", () => {
   test("swaps the shape and its UV net in one command, keeping the net where it was", () => {
     const { document, hierarchy, commands } = createHierarchyFixture();
     hierarchy.createBlock("Head", null);
-    const body = hierarchy.createBlock("Body", null)!;
+    const body = hierarchy.createBlock("Body", null);
+    assert.ok(body !== null);
     const origin = { x: new BlockUvLayouts([BlockUvLayouts.net()]).extent.x, y: 0 };
     commands.length = 0;
 
@@ -202,9 +206,13 @@ describe("ModelHierarchy.reshape", () => {
 
   test("moves the net to free texture space when the new shape would overlap another block", () => {
     const { document, hierarchy } = createHierarchyFixture();
-    const floor = hierarchy.createBlock("Floor", null, kPlane)!;
-    const wall = hierarchy.createBlock("Wall", null, kPlane)!;
-    const others = new BlockUvLayouts([document.tree.nodes.block(wall)!.uv]);
+    const floor = hierarchy.createBlock("Floor", null, kPlane);
+    assert.ok(floor !== null);
+    const wall = hierarchy.createBlock("Wall", null, kPlane);
+    assert.ok(wall !== null);
+    const block = document.tree.nodes.block(wall);
+    assert.ok(block);
+    const others = new BlockUvLayouts([block.uv]);
 
     assert.equal(hierarchy.reshape(floor, { type: "box" }), true);
 
@@ -217,7 +225,8 @@ describe("ModelHierarchy.reshape", () => {
 
   test("needs transform rights rather than hierarchy rights", () => {
     const { access, hierarchy, commands } = createHierarchyFixture();
-    const head = hierarchy.createBlock("Head", null)!;
+    const head = hierarchy.createBlock("Head", null);
+    assert.ok(head !== null);
     commands.length = 0;
 
     access.grant("hierarchy");
@@ -233,7 +242,8 @@ describe("ModelHierarchy.reshape", () => {
     const { hierarchy, commands } = createHierarchyFixture({
       lockedBy: (uuid) => (uuid === dragged ? { clientId: "bob" } : null)
     });
-    const head = hierarchy.createBlock("Head", null)!;
+    const head = hierarchy.createBlock("Head", null);
+    assert.ok(head !== null);
     commands.length = 0;
     dragged = head;
 
@@ -252,7 +262,8 @@ describe("ModelHierarchy access", () => {
   test("sends no node command without hierarchy rights, and mirrors only with transform rights", () => {
     const { access, addBlock, commands, hierarchy } = createHierarchyFixture();
     const arm = addBlock({ name: "Arm" });
-    const legId = hierarchy.createFolder("Legs", null)!;
+    const legId = hierarchy.createFolder("Legs", null);
+    assert.ok(legId !== null);
     commands.length = 0;
     access.grant("transforms");
 

@@ -96,7 +96,8 @@ export function createMaterialHarness(
 
   const actions: string[] = [];
   fixture.document.on("change", (change) => actions.push(change.command.action));
-  const glass = fixture.document.addMaterial({ name: "Glass", surface: GLASS_SURFACE })!;
+  const glass = fixture.document.addMaterial({ name: "Glass", surface: GLASS_SURFACE });
+  assert.ok(glass !== null);
   actions.length = 0;
 
   return {

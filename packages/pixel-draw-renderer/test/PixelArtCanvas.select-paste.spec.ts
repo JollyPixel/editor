@@ -23,12 +23,14 @@ describe("PixelArtCanvas — select mode external paste", () => {
     const source = document.createElement("canvas");
     source.width = 2;
     source.height = 1;
-    const imageData = source.getContext("2d")!.createImageData(2, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    const imageData = context.createImageData(2, 1);
     imageData.data.set([
       10, 20, 30, 0,
       40, 50, 60, 128
     ]);
-    source.getContext("2d")!.putImageData(imageData, 0, 0);
+    context2d(source).putImageData(imageData, 0, 0);
     const modeChanges: string[] = [];
     const results: string[] = [];
     const manager = createSelectCanvas({
@@ -73,7 +75,9 @@ describe("PixelArtCanvas — select mode external paste", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    context.fillRect(0, 0, 1, 1);
     const manager = createSelectCanvas({
       clipboard: makeRasterClipboard()
     });
@@ -137,7 +141,9 @@ describe("PixelArtCanvas — select mode external paste", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    context.fillRect(0, 0, 1, 1);
     const manager = createSelectCanvas({
       clipboard: makeRasterClipboard()
     });
@@ -156,7 +162,9 @@ describe("PixelArtCanvas — select mode external paste", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    context.fillRect(0, 0, 1, 1);
     const manager = createSelectCanvas({
       clipboard: makeRasterClipboard()
     });
@@ -180,7 +188,9 @@ describe("PixelArtCanvas — select mode external paste", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    context.fillRect(0, 0, 1, 1);
     const manager = createSelectCanvas({
       clipboard: makeRasterClipboard()
     });
@@ -201,7 +211,9 @@ describe("PixelArtCanvas — select mode external paste", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    context.fillRect(0, 0, 1, 1);
     const manager = createSelectCanvas({
       clipboard: makeRasterClipboard()
     });
@@ -230,7 +242,9 @@ describe("PixelArtCanvas — select mode external paste", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const context = source.getContext("2d");
+    assert.ok(context);
+    context.fillRect(0, 0, 1, 1);
     const manager = createSelectCanvas({
       clipboard: makeRasterClipboard()
     });

@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import { test, expect } from "./fixtures.ts";
 import type { PixelDrawPanel } from "../../src/index.ts";
@@ -13,8 +16,12 @@ test("top and bottom toolbars stay reachable as the panel narrows", async({ pane
       element.style.flex = "none";
     }, width);
     await expect.poll(() => panel.root.evaluate((element) => {
-      const root = element.shadowRoot!;
-      const stage = root.querySelector(".stage")!.getBoundingClientRect();
+      const root = element.shadowRoot;
+      const stageElement = root?.querySelector(".stage") ?? null;
+      if (root === null || stageElement === null) {
+        throw new Error("The pixel-art panel has no stage.");
+      }
+      const stage = stageElement.getBoundingClientRect();
       const buttons = root.querySelectorAll(
         ":is([part=history-file-toolbar], [part=top-row]) button:not([role^=menuitem])"
       );
@@ -32,9 +39,9 @@ test("top and bottom toolbars stay reachable as the panel narrows", async({ pane
     await viewOptions.open();
     await expect(viewOptions.menu.getByRole("checkbox", { name: "Show region labels" }))
       .toBeVisible();
-    const menuBox = await viewOptions.menu.boundingBox();
-    const triggerBox = await viewOptions.trigger.boundingBox();
-    expect(menuBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height);
+    const menuBox = await measureBox(viewOptions.menu);
+    const triggerBox = await measureBox(viewOptions.trigger);
+    expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
     await viewOptions.menu.getByRole("checkbox", { name: "Show region labels" })
       .press("Escape");
   }

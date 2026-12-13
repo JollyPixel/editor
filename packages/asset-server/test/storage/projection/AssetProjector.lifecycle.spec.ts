@@ -90,10 +90,9 @@ describe("AssetProjector — lifecycle events land on the source", () => {
     await harness.projector.flush();
     await harness.source.write("a.png", bytes("on disk"));
 
-    assert.strictEqual(
-      text((await harness.projector.read(created.assetId))!),
-      "on disk"
-    );
+    const projected = await harness.projector.read(created.assetId);
+    assert.ok(projected);
+    assert.strictEqual(text(projected), "on disk");
   });
 
   test("an asset waiting for its write is read from the event", async() => {
@@ -108,10 +107,9 @@ describe("AssetProjector — lifecycle events land on the source", () => {
     await harness.projector.flush();
 
     assert.strictEqual(harness.projector.pending, 1);
-    assert.strictEqual(
-      text((await harness.projector.read(created.assetId))!),
-      "hello"
-    );
+    const projected = await harness.projector.read(created.assetId);
+    assert.ok(projected);
+    assert.strictEqual(text(projected), "hello");
   });
 
   test("a rename before the first write never touches the old path", async() => {

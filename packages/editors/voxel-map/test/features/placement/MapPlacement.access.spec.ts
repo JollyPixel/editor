@@ -54,7 +54,9 @@ function setup() {
     }
   ]);
   selection.selectVoxelLayer("Ground");
-  const templateId = world.templates.createFromLayer("Draft", { name: "Draft" })!.id;
+  const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
+  assert.ok(draftTemplate);
+  const templateId = draftTemplate.id;
 
   return {
     world,
@@ -73,7 +75,9 @@ describe("MapPlacement access", () => {
     assert.equal(placement.transformLayer("Draft"), false);
     assert.equal(placement.liftRegion("Draft", kDraftRegion), false);
     assert.equal(placement.placing, false);
-    assert.equal(world.findLayer("Draft")!.voxelCount, 2);
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    assert.equal(draftLayer.voxelCount, 2);
   });
 
   test("keeps an open placement uncommitted once the role loses voxel writes", () => {
@@ -84,7 +88,9 @@ describe("MapPlacement access", () => {
 
     assert.equal(placement.commit(), false);
     assert.equal(placement.placing, true);
-    assert.equal(world.findLayer("Ground")!.voxelCount, 0);
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    assert.equal(groundLayer.voxelCount, 0);
     assert.equal(placement.transformLayer("Draft"), true);
   });
 });

@@ -56,9 +56,11 @@ function setup() {
       blockId: 1
     }
   ]);
-  const templateId = world.templates.createFromLayer("Draft", {
+  const template = world.templates.createFromLayer("Draft", {
     name: "House"
-  })!.id;
+  });
+  assert.ok(template);
+  const templateId = template.id;
   const selection = new SelectionStore();
   selection.selectVoxelLayer("Draft");
   const tool = new ToolStore();
@@ -104,7 +106,8 @@ function setup() {
 describe("MarqueeShortcuts", () => {
   test("Delete and Backspace delete a lifted region only", () => {
     const { world, templateId, placement, press } = setup();
-    const draft = world.findLayer("Draft")!;
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
 
     placement.placeTemplate(templateId, { x: 9, y: 0, z: 9 });
     press("Delete", { key: "Delete" });
@@ -146,12 +149,15 @@ describe("MarqueeShortcuts", () => {
     press("KeyA", kSelectAll);
 
     assert.equal(placement.current?.template.voxelCount, 2);
-    assert.equal(world.findLayer("Draft")!.voxelCount, 0);
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    assert.equal(draftLayer.voxelCount, 0);
   });
 
   test("Mod+X copies a lifted region, then deletes it", () => {
     const { world, templateId, placement, press } = setup();
-    const draft = world.findLayer("Draft")!;
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
 
     placement.placeTemplate(templateId, { x: 9, y: 0, z: 9 });
     press("KeyX", { key: "x", ...kMod });

@@ -28,7 +28,11 @@ export class Viewport {
     pose: CameraPose
   ): Promise<void> {
     await this.#page.evaluate(({ position, pitch, yaw = 0 }) => {
-      const orbit = window.terrainEditor!.scene.camera;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const orbit = editor.scene.camera;
       const { camera } = orbit;
       const rotation = camera.rotation.clone().set(pitch, yaw, 0, "YXZ");
       orbit.teleport({
@@ -43,7 +47,11 @@ export class Viewport {
     point: Vector3Like
   ): Promise<Point> {
     const client = await this.#page.evaluate((target) => {
-      const { scene } = window.terrainEditor!;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const { scene } = editor;
       const { camera } = scene.camera;
       const bounds = scene.world.renderer.canvas.getBoundingClientRect();
       camera.updateMatrixWorld(true);

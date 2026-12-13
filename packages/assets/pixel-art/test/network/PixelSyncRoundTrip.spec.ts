@@ -77,11 +77,13 @@ function setup() {
     state,
     assetId: kAssetId
   });
-  const commands = handler.commands!;
+  const commands = handler.commands;
+  assert.ok(commands);
+  assert.ok(commands.live);
   const extension = new AssetRoomExtension(
     binding,
     commands,
-    commands.live!(binding),
+    commands.live(binding),
     eventStore.writer
   );
   const { context, broadcasts } = createRoomContext();
@@ -233,14 +235,16 @@ describe("PixelSyncClient and the pixel-art asset room, undo", () => {
 
     t.mock.timers.tick(1000);
     manager.document.changePaletteColor(3, { r: 255, g: 0, b: 0, a: 128 });
-    const first = room.sent.at(-1)!;
+    const first = room.sent.at(-1);
+    assert.ok(first);
     room.deliverCommand(first);
     peerRoom.deliverCommand(first);
     assert.deepEqual(peer.palette.colorAt(3), { r: 255, g: 0, b: 0, a: 128 });
 
     t.mock.timers.tick(1000);
     peer.changePaletteColor(3, { r: 0, g: 0, b: 255, a: 255 });
-    const newer = peerRoom.sent.at(-1)!;
+    const newer = peerRoom.sent.at(-1);
+    assert.ok(newer);
     peerRoom.deliverCommand(newer);
     room.deliverCommand(newer);
     t.mock.timers.tick(1000);

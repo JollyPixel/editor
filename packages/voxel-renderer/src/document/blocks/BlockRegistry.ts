@@ -126,7 +126,8 @@ export class BlockRegistry implements Iterable<ResolvedBlockDefinition> {
     command: VoxelBlockCommand,
     defaultBlocksetId: string | null = null
   ): VoxelBlockCommand | null {
-    switch (command.action) {
+    const { action } = command;
+    switch (action) {
       case "block-defined": {
         const resolved = resolveBlockDefinition(command.block);
         const block = BlockTextures.fromBlock(resolved)
@@ -149,9 +150,9 @@ export class BlockRegistry implements Iterable<ResolvedBlockDefinition> {
           } :
           null;
       default: {
-        const unhandled: never = command;
+        const unhandled: never = action;
         throw new Error(
-          `BlockRegistry: unhandled action '${(unhandled as VoxelBlockCommand).action}'.`
+          `BlockRegistry: unhandled action '${unhandled}'.`
         );
       }
     }

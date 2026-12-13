@@ -35,7 +35,8 @@ describe("BlockUvBridge / shape footprint", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "unfolded");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(region.state, "unfolded");
       assert.deepEqual(region.slotGeometry("top"), {
         x: 32,
@@ -44,7 +45,8 @@ describe("BlockUvBridge / shape footprint", () => {
         height: 23
       });
 
-      const block = view.document.blocks.get(1)!;
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
       assert.deepEqual(
         block.faceTextures.top,
         { col: 2, row: 1, blocksetId: "atlas" }
@@ -68,7 +70,8 @@ describe("BlockUvBridge / shape footprint", () => {
         new UVNet([["top", "front", "left", "right", "bottom"]])
       );
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.deepEqual(region.slotGeometry("left"), {
         shape: "triangle",
         corner: "bottom-right",

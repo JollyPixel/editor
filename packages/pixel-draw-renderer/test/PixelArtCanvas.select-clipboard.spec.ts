@@ -211,7 +211,7 @@ describe("PixelArtCanvas — select mode clipboard", () => {
     source.width = 1;
     source.height = 1;
     context2d(source).fillStyle = "rgba(12, 34, 56, 1)";
-    source.getContext("2d")!.fillRect(0, 0, 1, 1);
+    context2d(source).fillRect(0, 0, 1, 1);
 
     context.mock.method(
       SelectEngine.prototype,

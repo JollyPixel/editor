@@ -49,7 +49,9 @@ describe("Registry", () => {
     const scope = commands.registry.namespace("brush");
     assert.ok(scope);
     function addresses(): string[] {
-      return [...scope!].map((entry) => entry.address);
+      assert.ok(scope);
+
+      return [...scope].map((entry) => entry.address);
     }
 
     assert.deepEqual(addresses(), []);

@@ -42,14 +42,18 @@ describe("PixelArtCanvas — uv mirror", () => {
     const region = selectedRegion(manager);
 
     manager.shortcuts.flipHorizontal();
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("front"),
+      uvRegion.slotGeometry("front"),
       { x: 0, y: 0, width: 4, height: 2, mirrored: true }
     );
 
     manager.shortcuts.flipVertical();
+    const stored = manager.uv.get(region.id);
+    assert.ok(stored);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("front"),
+      stored.slotGeometry("front"),
       { x: 0, y: 0, width: 4, height: 2, rotation: 2 }
     );
     manager.destroy();
@@ -62,7 +66,9 @@ describe("PixelArtCanvas — uv mirror", () => {
     const region = selectedRegion(manager);
 
     assert.ok(!manager.shortcuts.flipHorizontal());
-    assert.deepStrictEqual(manager.uv.get(region.id)!.toJSON(), region.toJSON());
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepStrictEqual(uvRegion.toJSON(), region.toJSON());
     manager.destroy();
   });
 
@@ -93,11 +99,15 @@ describe("PixelArtCanvas — uv mirror", () => {
     ]);
 
     manager.undo();
-    assert.deepStrictEqual(manager.uv.get(region.id)!.toJSON(), region.toJSON());
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepStrictEqual(uvRegion.toJSON(), region.toJSON());
 
     manager.redo();
+    const stored = manager.uv.get(region.id);
+    assert.ok(stored);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("front"),
+      stored.slotGeometry("front"),
       { x: 0, y: 0, width: 4, height: 2, mirrored: true }
     );
     manager.destroy();
@@ -131,8 +141,10 @@ describe("PixelArtCanvas — uv mirror", () => {
       }
     });
 
+    const uvRegion = manager.uv.get("remote");
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get("remote")!.slotGeometry("top"),
+      uvRegion.slotGeometry("top"),
       { x: 0, y: 0, width: 4, height: 2, mirrored: true }
     );
     assert.strictEqual(events.length, 0);

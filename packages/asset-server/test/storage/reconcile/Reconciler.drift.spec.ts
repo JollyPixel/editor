@@ -68,7 +68,8 @@ describe("Reconciler — external drift", () => {
 
     assert.strictEqual(report.updated, 1);
     const events = await lifecycleEvents(harness.eventStore);
-    const last = events.at(-1)!;
+    const last = events.at(-1);
+    assert.ok(last);
     assert.strictEqual(last.eventType, ASSET_UPDATED);
     assert.deepEqual(last.actor, {
       type: "system",
@@ -90,7 +91,8 @@ describe("Reconciler — external drift", () => {
     const report = (await harness.reconciler.reconcile()).unwrap();
 
     assert.strictEqual(report.renamed, 1);
-    const last = (await lifecycleEvents(harness.eventStore)).at(-1)!;
+    const last = (await lifecycleEvents(harness.eventStore)).at(-1);
+    assert.ok(last);
     assert.strictEqual(last.eventType, ASSET_RENAMED);
     assert.strictEqual(last.assetId, created.assetId);
     assert.deepEqual(

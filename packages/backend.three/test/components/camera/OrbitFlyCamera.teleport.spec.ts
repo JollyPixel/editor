@@ -101,7 +101,8 @@ describe("OrbitFlyCamera teleport", () => {
 
     const ahead = new THREE.Vector3(0, 0, -12).applyQuaternion(quaternion).add({ x: 4, y: 5, z: 6 });
     assert.ok(harness.position.distanceTo({ x: 4, y: 5, z: 6 }) < 1e-6, "the camera went back to its pivot");
-    assert.ok(ahead.distanceTo(harness.camera.orbitPivot!) < 1e-6, "the pivot did not follow the pose");
+    assert.ok(harness.camera.orbitPivot);
+    assert.ok(ahead.distanceTo(harness.camera.orbitPivot) < 1e-6, "the pivot did not follow the pose");
   });
 
   test("a locked orbit is released", () => {

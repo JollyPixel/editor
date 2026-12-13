@@ -154,16 +154,20 @@ describe("Systems.ThreeSceneGraph", () => {
         anchor: { component: "markers", key: "spawn" }
       })
     ]);
-    const hero = instance.actor("hero")!;
-    const socket = hero.node.object3D.parent!;
+    const hero = instance.actor("hero");
+    assert.ok(hero);
+    const socket = hero.node.object3D.parent;
+    assert.ok(socket);
 
-    assert.strictEqual(socket.parent, instance.actor("map")!.node.object3D);
+    const mapActor = instance.actor("map");
+    assert.ok(mapActor);
+    assert.strictEqual(socket.parent, mapActor.node.object3D);
     assert.deepEqual(hero.node.object3D.position.toArray(), [0, 0, 0]);
     assert.deepEqual(worldPosition(hero.node.object3D), [105, 0, 0]);
 
     hero.reparent(null);
 
-    assert.strictEqual(hero.node.object3D.parent, instance.actor("map")!.world.sceneManager.graph.scene);
+    assert.strictEqual(hero.node.object3D.parent, mapActor.world.sceneManager.graph.scene);
     assert.strictEqual(socket.parent, null);
   });
 

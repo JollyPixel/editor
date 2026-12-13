@@ -138,7 +138,8 @@ describe("Loop.GameLoop", () => {
       loop.step(2);
       source.step(16);
 
-      const frame = recorder.frames.at(-1)!;
+      const frame = recorder.frames.at(-1);
+      assert.ok(frame);
       assert.strictEqual(frame.steps, 2);
       assert.strictEqual(frame.render, true);
       assert.strictEqual(frame.frameDelta, 2 * frame.fixedDelta);

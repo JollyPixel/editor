@@ -17,9 +17,12 @@ function lampLevel() {
   const templateId = level.addTemplate({
     name: "Lamp",
     components: [{ id: "glow", type: "Patched", data: { label: "warm" }, assets: {} }]
-  })!;
-  const bulbId = level.addActor({ name: "Bulb", parentId: templateId })!;
-  const instanceId = level.addActor({ name: "Lamp 1", template: { id: templateId } })!;
+  });
+  assert.ok(templateId !== null);
+  const bulbId = level.addActor({ name: "Bulb", parentId: templateId });
+  assert.ok(bulbId !== null);
+  const instanceId = level.addActor({ name: "Lamp 1", template: { id: templateId } });
+  assert.ok(instanceId !== null);
   const { binding, isolation } = createProbeBinding(level);
 
   return { level, templateId, bulbId, instanceId, binding, isolation };
@@ -31,7 +34,9 @@ describe("SceneBinding template instances", () => {
 
     assert.strictEqual(binding.actor(templateId), null);
     assert.strictEqual(binding.actor(bulbId), null);
-    assert.strictEqual(binding.actor(`${instanceId}/${bulbId}`)!.parent, binding.actor(instanceId));
+    const actor = binding.actor(`${instanceId}/${bulbId}`);
+    assert.ok(actor);
+    assert.strictEqual(actor.parent, binding.actor(instanceId));
     assert.ok(binding.component(`${instanceId}/glow`) !== null);
     assert.deepEqual(
       Array.from(binding.instanceComponents(instanceId), ({ id }) => id),
@@ -41,14 +46,20 @@ describe("SceneBinding template instances", () => {
 
   test("brings a template edit to every instance", () => {
     const { level, templateId, instanceId, binding } = lampLevel();
-    const otherId = level.addActor({ name: "Lamp 2", template: { id: templateId } })!;
+    const otherId = level.addActor({ name: "Lamp 2", template: { id: templateId } });
+    assert.ok(otherId !== null);
 
-    const shadeId = level.addActor({ name: "Shade", parentId: templateId })!;
+    const shadeId = level.addActor({ name: "Shade", parentId: templateId });
+    assert.ok(shadeId !== null);
     level.changeComponent("glow", new ComponentChange({ data: { label: "cold" } }));
 
     for (const id of [instanceId, otherId]) {
-      assert.strictEqual(binding.actor(`${id}/${shadeId}`)!.parent, binding.actor(id));
-      assert.deepEqual(binding.componentEntry(`${id}/glow`)!.data, { label: "cold" });
+      const actor = binding.actor(`${id}/${shadeId}`);
+      assert.ok(actor);
+      assert.strictEqual(actor.parent, binding.actor(id));
+      const componentEntry = binding.componentEntry(`${id}/glow`);
+      assert.ok(componentEntry);
+      assert.deepEqual(componentEntry.data, { label: "cold" });
     }
   });
 
@@ -58,7 +69,9 @@ describe("SceneBinding template instances", () => {
     isolation.enter(templateId);
 
     assert.strictEqual(binding.actor(instanceId), null);
-    assert.strictEqual(binding.actor(bulbId)!.parent, binding.actor(templateId));
+    const actor = binding.actor(bulbId);
+    assert.ok(actor);
+    assert.strictEqual(actor.parent, binding.actor(templateId));
     assert.ok(binding.component("glow") !== null);
 
     isolation.exit();
@@ -69,20 +82,26 @@ describe("SceneBinding template instances", () => {
 
   test("expands a template shared by another scene and follows its changes", () => {
     const library = new SceneDocument();
-    const templateId = library.addTemplate({ name: "Tree" })!;
+    const templateId = library.addTemplate({ name: "Tree" });
+    assert.ok(templateId !== null);
     library.changeExported(templateId, true);
-    const trunkId = library.addActor({ name: "Trunk", parentId: templateId })!;
+    const trunkId = library.addActor({ name: "Trunk", parentId: templateId });
+    assert.ok(trunkId !== null);
     const level = new SceneDocument();
     const instanceId = level.addActor({
       name: "Tree",
       template: { id: templateId, scene: { id: "library", kind: "scene" } }
-    })!;
+    });
+    assert.ok(instanceId !== null);
     const { scenes } = createPrefabScenes({ library });
     const { binding } = createProbeBinding(level, scenes);
 
-    assert.strictEqual(binding.actor(`${instanceId}/${trunkId}`)!.parent, binding.actor(instanceId));
+    const actor = binding.actor(`${instanceId}/${trunkId}`);
+    assert.ok(actor);
+    assert.strictEqual(actor.parent, binding.actor(instanceId));
 
-    const leavesId = library.addActor({ name: "Leaves", parentId: templateId })!;
+    const leavesId = library.addActor({ name: "Leaves", parentId: templateId });
+    assert.ok(leavesId !== null);
 
     assert.ok(binding.actor(`${instanceId}/${leavesId}`) !== null);
   });

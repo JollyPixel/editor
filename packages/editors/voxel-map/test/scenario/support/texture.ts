@@ -64,7 +64,10 @@ export class TextureEditor {
     point: TexturePoint
   ): Promise<void> {
     const screen = await this.#panel.evaluate((element: PixelDrawPanel, target) => {
-      const canvasManager = element.canvasManager!;
+      const { canvasManager } = element;
+      if (canvasManager === null) {
+        throw new Error("The texture panel has no canvas.");
+      }
 
       return canvasManager.viewport.textureClientPosition(
         target,
@@ -84,7 +87,11 @@ export class TextureEditor {
     blockName: string
   ): Promise<TexturePoint> {
     return this.#page.evaluate((name) => {
-      const { view, blocksets } = window.voxelMapEditor!.editing;
+      const editor = window.voxelMapEditor;
+      if (editor === undefined) {
+        throw new Error("The voxel-map editor is not mounted.");
+      }
+      const { view, blocksets } = editor.editing;
       const block = [...view.document.blocks]
         .find((candidate) => candidate.name === name);
       const texture = block?.defaultTexture;
@@ -104,7 +111,11 @@ export class TextureEditor {
     point: TexturePoint
   ): Promise<number> {
     return this.#panel.evaluate((element: PixelDrawPanel, target) => {
-      const { buffer } = element.canvasManager!.document;
+      const { canvasManager } = element;
+      if (canvasManager === null) {
+        throw new Error("The texture panel has no canvas.");
+      }
+      const { buffer } = canvasManager.document;
 
       return buffer.samplePixel(target.x, target.y)[3];
     }, point);

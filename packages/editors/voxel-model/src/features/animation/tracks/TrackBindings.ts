@@ -6,6 +6,7 @@ import {
   nothing,
   type TemplateResult
 } from "lit";
+import { query } from "lit/decorators.js";
 import {
   type ContextMenu,
   ContextMenuController,
@@ -69,8 +70,12 @@ export class TrackBindings extends LitElement {
   #controller = new TrackBindingsController(this, {
     openMenu: (session, point) => this.#menu.open(session, point)
   });
+
+  @query("jolly-context-menu")
+  declare private menu: ContextMenu;
+
   #menu = new ContextMenuController(
-    () => this.renderRoot.querySelector<ContextMenu>("jolly-context-menu")!,
+    () => this.menu,
     () => MenuSession.EMPTY
   );
 

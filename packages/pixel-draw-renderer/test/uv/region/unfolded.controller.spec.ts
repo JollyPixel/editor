@@ -26,8 +26,10 @@ describe("UVController — dragging an unfolded region", () => {
     controller.handleMove({ x: 8, y: 13 });
     controller.handleEnd();
 
+    const uvRegion = map.get(id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(id)!.bounds,
+      uvRegion.bounds,
       { x: 2, y: 3, width: 8, height: 12 }
     );
   });

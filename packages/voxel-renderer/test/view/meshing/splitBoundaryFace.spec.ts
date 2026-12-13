@@ -35,8 +35,14 @@ for (const remove of [false, true]) {
       atlases: fixture.atlases,
       shapeRegistry: BlockShapeRegistry.createDefault()
     });
-    const face = variants.get(1, 0)!.faces.find((face) => face.cull === FACE.PosX)!;
-    const neighbour = variants.get(4, 0)!.faces.find((face) => face.cull === FACE.NegX)!;
+    const variant = variants.get(1, 0);
+    assert.ok(variant);
+    const face = variant.faces.find((face) => face.cull === FACE.PosX);
+    assert.ok(face);
+    const blockVariant = variants.get(4, 0);
+    assert.ok(blockVariant);
+    const neighbour = blockVariant.faces.find((face) => face.cull === FACE.NegX);
+    assert.ok(neighbour);
     const originalPositions = face.positions.slice();
     const frontSlot = 100;
     const pieces = splitBoundaryFace({ face, neighbour, frontSlot, remove });

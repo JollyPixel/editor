@@ -252,7 +252,8 @@ describe("Components.MeshDefinition shader slot", () => {
         mode: "play",
         resolver: { resolve: () => null as never }
       }
-    )!;
+    );
+    assert.ok(mesh);
 
     components.apply(mesh, "Mesh", { uniforms: { speed: 5 } });
 

@@ -162,7 +162,8 @@ export class BlocksetDocument extends BlockDocument<BlocksetDocumentCommand> {
   protected applyCommandToState(
     command: BlocksetDocumentCommand | BlockCatalogCommand
   ): BlocksetDocumentCommand | null {
-    switch (command.action) {
+    const { action } = command;
+    switch (action) {
       case "block-defined":
         return this.blocks.applyCommand({
           ...command,
@@ -184,9 +185,9 @@ export class BlocksetDocument extends BlockDocument<BlocksetDocumentCommand> {
           command :
           null;
       default: {
-        const unhandled: never = command;
+        const unhandled: never = action;
         throw new Error(
-          `BlocksetDocument: unhandled action '${(unhandled as BlocksetDocumentCommand).action}'.`
+          `BlocksetDocument: unhandled action '${unhandled}'.`
         );
       }
     }

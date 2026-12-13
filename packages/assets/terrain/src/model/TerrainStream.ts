@@ -208,7 +208,8 @@ export class TerrainStream extends Emitter<TerrainStreamEvents> {
     const holes = this.#earlyHoles.get(coord.key);
     this.#earlySplat.delete(coord.key);
     this.#earlyHoles.delete(coord.key);
-    const fits = holes !== undefined && holeBytes(tierOfSampleCount(heights.length)!) === holes.length;
+    const tier = tierOfSampleCount(heights.length);
+    const fits = holes !== undefined && tier !== null && holeBytes(tier) === holes.length;
     this.#terrain.loadChunk(coord, heights, splat, fits ? holes : undefined);
     this.emit("loaded", coord);
   }
@@ -243,7 +244,8 @@ export class TerrainStream extends Emitter<TerrainStreamEvents> {
       return;
     }
 
-    if (holeBytes(this.#terrain.chunk(coord)!.tier) !== holes.length) {
+    const chunk = this.#terrain.chunk(coord);
+    if (chunk === undefined || holeBytes(chunk.tier) !== holes.length) {
       return;
     }
 

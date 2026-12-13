@@ -28,7 +28,9 @@ describe("KeyCurve", () => {
     assert.equal(sampleAt([[0, 0, "linear"], [100, 10]], 25), 2.5);
     assert.equal(sampleAt([[0, 0, "step"], [100, 10]], 99), 0);
     assert.equal(sampleAt([[0, 0, "smooth"], [100, 10]], 50), 5);
-    assert.ok(sampleAt([[0, 0, "smooth"], [100, 10]], 25)! < 2.5);
+    const sample = sampleAt([[0, 0, "smooth"], [100, 10]], 25);
+    assert.ok(sample !== undefined);
+    assert.ok(sample < 2.5);
   });
 
   test("finds the segment around a tick, and lands on a key at its tick", () => {

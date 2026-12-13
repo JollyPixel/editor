@@ -61,10 +61,12 @@ describe("AreaBoxEdges", () => {
 
       edges.resize({ x: 6, y: 3, z: 4 });
 
-      const box = edges.geometry.boundingBox!;
+      const box = edges.geometry.boundingBox;
+      assert.ok(box);
       assert.deepEqual(box.min.toArray(), [0, 0, 0]);
       assert.deepEqual(box.max.toArray(), [6, 3, 4]);
-      assert.ok(edges.geometry.boundingSphere!.radius > 0);
+      assert.ok(edges.geometry.boundingSphere);
+      assert.ok(edges.geometry.boundingSphere.radius > 0);
       assert.deepEqual(edges.scale.toArray(), [1, 1, 1]);
     });
 
@@ -77,7 +79,8 @@ describe("AreaBoxEdges", () => {
       edges.resize({ x: 6, y: 3, z: 5 });
 
       assert.equal(edges.geometry.getAttribute("instanceStart"), positions);
-      assert.deepEqual(edges.geometry.boundingBox!.max.toArray(), [6, 3, 5]);
+      assert.ok(edges.geometry.boundingBox);
+      assert.deepEqual(edges.geometry.boundingBox.max.toArray(), [6, 3, 5]);
     });
 
     test("shrinks the bounds back down on a smaller size", () => {
@@ -86,7 +89,8 @@ describe("AreaBoxEdges", () => {
       edges.resize({ x: 6, y: 3, z: 4 });
       edges.resize({ x: 1, y: 1, z: 1 });
 
-      assert.deepEqual(edges.geometry.boundingBox!.max.toArray(), [1, 1, 1]);
+      assert.ok(edges.geometry.boundingBox);
+      assert.deepEqual(edges.geometry.boundingBox.max.toArray(), [1, 1, 1]);
     });
   });
 

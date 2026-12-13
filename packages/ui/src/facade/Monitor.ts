@@ -87,25 +87,26 @@ export class FacadeMonitor<
       return displayMonitorValue(value, this.#options);
     }
 
-    const vector = value as unknown as Record<string, unknown>;
+    const z: unknown = Reflect.get(value, "z");
+    const w: unknown = Reflect.get(value, "w");
     const cached = this.#vectorText;
     if (
       cached !== null &&
       Object.is(cached.precision, precision) &&
-      Object.is(cached.x, vector.x) &&
-      Object.is(cached.y, vector.y) &&
-      Object.is(cached.z, vector.z) &&
-      Object.is(cached.w, vector.w)
+      Object.is(cached.x, value.x) &&
+      Object.is(cached.y, value.y) &&
+      Object.is(cached.z, z) &&
+      Object.is(cached.w, w)
     ) {
       return cached.text;
     }
 
     const text = formatVector(value, precision);
     this.#vectorText = {
-      x: vector.x,
-      y: vector.y,
-      z: vector.z,
-      w: vector.w,
+      x: value.x,
+      y: value.y,
+      z,
+      w,
       precision,
       text
     };

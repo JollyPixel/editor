@@ -17,11 +17,13 @@ const kLibraryScene = { id: "library", kind: "scene" };
 
 function libraryScenes() {
   const library = new SceneDocument();
-  const treeId = library.addTemplate({ name: "Tree" })!;
+  const treeId = library.addTemplate({ name: "Tree" });
+  assert.ok(treeId !== null);
   library.changeExported(treeId, true);
   library.addTemplate({ name: "Private" });
   const level = new SceneDocument();
-  const crateId = level.addTemplate({ name: "Crate" })!;
+  const crateId = level.addTemplate({ name: "Crate" });
+  assert.ok(crateId !== null);
   const prefabs = createPrefabScenes({ library });
   const libraries = new TemplateLibraries({ document: level, prefabs: prefabs.scenes });
 

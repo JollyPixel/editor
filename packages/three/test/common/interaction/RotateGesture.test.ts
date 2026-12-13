@@ -37,8 +37,8 @@ describe("RotateGesture", () => {
     assert.ok(gesture);
 
     assert.equal(gesture.angular, true);
-    assertClose(gesture.update(rayAt(0, 1), null)!, Math.PI / 2);
-    assertClose(gesture.update(rayAt(0, -3), null)!, -Math.PI / 2);
+    assertClose(gesture.update(rayAt(0, 1), null), Math.PI / 2);
+    assertClose(gesture.update(rayAt(0, -3), null), -Math.PI / 2);
   });
 
   test("falls back to a screen tangent scaled by the radius when the ring is edge-on", () => {
@@ -46,15 +46,15 @@ describe("RotateGesture", () => {
     assert.ok(gesture);
 
     assert.equal(gesture.angular, false);
-    assertClose(gesture.update(rayAt(1, 0.7), null)!, 0.5);
-    assertClose(gesture.update(rayAt(-3, 0), null)!, -1.5);
+    assertClose(gesture.update(rayAt(1, 0.7), null), 0.5);
+    assertClose(gesture.update(rayAt(-3, 0), null), -1.5);
   });
 
   test("snaps the measured angle", () => {
     const gesture = begin([0, 0, 1], rayAt(1, 0));
     assert.ok(gesture);
 
-    assertClose(gesture.update(rayAt(1, 1.2), Math.PI / 2)!, Math.PI / 2);
+    assertClose(gesture.update(rayAt(1, 1.2), Math.PI / 2), Math.PI / 2);
   });
 
   test("refuses a press on the rotation center", () => {

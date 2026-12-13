@@ -72,7 +72,7 @@ export class Client extends Emitter<ClientEventMap> {
   #profile: PeerMetadata;
   #logger: Logger;
   #connect: () => ClientSocket;
-  #socket!: ClientSocket;
+  #socket: ClientSocket;
   #state: ConnectionState = "connecting";
   #queue: Frame[] = [];
   #rooms = new Map<string, ClientRoom>();

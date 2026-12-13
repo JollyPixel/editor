@@ -36,10 +36,14 @@ function createDraft(
 describe("SceneDraft", () => {
   test("keeps a transform edit while other actors change and drops it when its own actor changes", () => {
     const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Actor" })!;
-    const otherId = document.addActor({ name: "Other" })!;
+    const actorId = document.addActor({ name: "Actor" });
+    assert.ok(actorId !== null);
+    const otherId = document.addActor({ name: "Other" });
+    assert.ok(otherId !== null);
     const { binding, draft } = createDraft(document);
-    const { transform } = binding.actor(actorId)!;
+    const actor = binding.actor(actorId);
+    assert.ok(actor);
+    const { transform } = actor;
     let changes = 0;
     draft.subscribe("change", () => {
       changes++;
@@ -48,20 +52,27 @@ describe("SceneDraft", () => {
     draft.transforms.edit(actorId, { position: { x: 5, y: 0, z: 0 } });
     document.transform(otherId, { position: { x: 1, y: 1, z: 1 } });
     assert.strictEqual(changes, 1);
-    assert.deepEqual(draft.transform(document.tree.actor(actorId)!).position, { x: 5, y: 0, z: 0 });
+    const actorView = document.tree.actor(actorId);
+    assert.ok(actorView);
+    assert.deepEqual(draft.transform(actorView).position, { x: 5, y: 0, z: 0 });
     assert.deepEqual(transform.local.position, { x: 5, y: 0, z: 0 });
-    assert.deepEqual(document.tree.actor(actorId)!.transform.position, { x: 0, y: 0, z: 0 });
+    assert.deepEqual(actorView.transform.position, { x: 0, y: 0, z: 0 });
 
     document.transform(actorId, { position: { x: 2, y: 0, z: 0 } });
-    assert.deepEqual(draft.transform(document.tree.actor(actorId)!).position, { x: 2, y: 0, z: 0 });
+    const moved = document.tree.actor(actorId);
+    assert.ok(moved);
+    assert.deepEqual(draft.transform(moved).position, { x: 2, y: 0, z: 0 });
     assert.deepEqual(transform.local.position, { x: 2, y: 0, z: 0 });
   });
 
   test("previews a transform edit over the stored transform and restores it on discard", () => {
     const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Actor", transform: { scale: { x: 2, y: 2, z: 2 } } })!;
+    const actorId = document.addActor({ name: "Actor", transform: { scale: { x: 2, y: 2, z: 2 } } });
+    assert.ok(actorId !== null);
     const { binding, draft } = createDraft(document);
-    const { transform } = binding.actor(actorId)!;
+    const actor = binding.actor(actorId);
+    assert.ok(actor);
+    const { transform } = actor;
     let changes = 0;
     draft.subscribe("change", () => {
       changes++;
@@ -75,9 +86,11 @@ describe("SceneDraft", () => {
     draft.transforms.discard(actorId);
 
     assert.strictEqual(changes, 2);
-    assert.deepEqual(draft.transform(document.tree.actor(actorId)!).position, { x: 0, y: 0, z: 0 });
+    const actorView = document.tree.actor(actorId);
+    assert.ok(actorView);
+    assert.deepEqual(draft.transform(actorView).position, { x: 0, y: 0, z: 0 });
     assert.deepEqual(transform.local.position, { x: 0, y: 0, z: 0 });
-    assert.deepEqual(document.tree.actor(actorId)!.transform.position, { x: 0, y: 0, z: 0 });
+    assert.deepEqual(actorView.transform.position, { x: 0, y: 0, z: 0 });
   });
 
   test("previews a component edit only through apply and restores the viewport on a refused commit", () => {
@@ -93,7 +106,10 @@ describe("SceneDraft", () => {
     const probe = binding.component("probe") as Probe;
     const rebuilt = binding.component("rebuilt") as Probe;
     function stored() {
-      return document.tree.component("probe")!;
+      const probeComponent = document.tree.component("probe");
+      assert.ok(probeComponent);
+
+      return probeComponent;
     }
 
     draft.components.edit("probe", new ComponentChange({ data: { label: "b" } }));
@@ -133,6 +149,8 @@ describe("SceneDraft", () => {
 
     assert.strictEqual(changes, 2);
     assert.strictEqual(probe.label, "a");
-    assert.deepEqual(draft.component(document.tree.component("probe")!).data, { label: "a" });
+    const probeComponent = document.tree.component("probe");
+    assert.ok(probeComponent);
+    assert.deepEqual(draft.component(probeComponent).data, { label: "a" });
   });
 });

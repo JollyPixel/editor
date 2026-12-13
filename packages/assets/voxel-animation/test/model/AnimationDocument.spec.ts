@@ -50,10 +50,13 @@ describe("AnimationDocument", () => {
 
   test("adds a clip with a copy of the given tracks", () => {
     const source = createDocument();
-    const { tracks } = source.set.clip("walk")!.toJSON();
+    const walkClip = source.set.clip("walk");
+    assert.ok(walkClip);
+    const { tracks } = walkClip.toJSON();
     const document = new AnimationDocument();
 
-    const id = document.addClip({ name: "Walk", tracks })!;
+    const id = document.addClip({ name: "Walk", tracks });
+    assert.ok(id !== null);
     source.writeKey("walk", "body/arm", "rotation", key(0, 45));
 
     assert.deepEqual(
@@ -74,7 +77,8 @@ describe("AnimationDocument", () => {
       value: { x: 0.0064, y: 0, z: 0 }
     };
 
-    const id = document.addClip({ name: "Spin", tracks: [{ path: "ring", rotation: [noisy] }] })!;
+    const id = document.addClip({ name: "Spin", tracks: [{ path: "ring", rotation: [noisy] }] });
+    assert.ok(id !== null);
     document.writeKey(id, "ring", "position", noisy);
 
     assert.deepStrictEqual(document.set.clip(id)?.keyAt("ring", "rotation", 0), rounded);
@@ -102,7 +106,9 @@ describe("AnimationDocument", () => {
 
       assert.equal(edit(document), true);
       assert.notDeepEqual(document.set.toJSON(), before);
-      for (const command of changes.at(-1)!.inverse) {
+      const animationChange = changes.at(-1);
+      assert.ok(animationChange);
+      for (const command of animationChange.inverse) {
         assert.notEqual(document.applyStep(command, undefined), null, command.action);
       }
 

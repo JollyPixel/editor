@@ -181,7 +181,8 @@ describe("BlocksetAtlases.resolveAtlas", () => {
   it("paints the missing texture red with a white cross", () => {
     const { texture } = createMissingBlocksetAtlas();
     const { data, width } = texture.image;
-    const pixels = Array.from(data!);
+    assert.ok(data);
+    const pixels = Array.from(data);
 
     assert.deepEqual(pixels.slice(0, 4), [255, 255, 255, 255]);
     assert.deepEqual(
@@ -280,7 +281,8 @@ describe("BlocksetAtlases.refreshAverages", () => {
     const data = new Uint8Array(4);
     const texture = readableTexture(1, 1, data);
     registerAtlas(manager, makeAtlasDef(), texture);
-    const table = AtlasAverages.fromTexture(texture)!;
+    const table = AtlasAverages.fromTexture(texture);
+    assert.ok(table);
 
     data.set([255, 255, 255, 255]);
     texture.needsUpdate = true;

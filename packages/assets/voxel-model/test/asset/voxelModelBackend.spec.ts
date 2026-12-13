@@ -93,7 +93,8 @@ async function withBackend(
       }
     });
     const record = backend.catalog.snapshot().assets
-      .find((entry) => entry.path === kFilePath)!;
+      .find((entry) => entry.path === kFilePath);
+    assert.ok(record);
 
     await run({
       root,

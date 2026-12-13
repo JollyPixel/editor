@@ -18,11 +18,11 @@ export function withNested(): NestedSetup {
   const keybinds = commands.registerNamespace("pixelart.keybinds", {
     description: "Pixel-art keyboard shortcuts"
   });
-  for (const action of bindings.keys()) {
+  for (const [action, defaultBinding] of bindings) {
     keybinds.registerVariable(action, {
       type: "string",
       description: `Shortcut for ${action}`,
-      get: () => bindings.get(action)!,
+      get: () => bindings.get(action) ?? defaultBinding,
       set: (value) => {
         bindings.set(action, value);
       }

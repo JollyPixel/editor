@@ -103,8 +103,13 @@ export class NetLayout extends SpreadLayout {
     const slid = slidNeighbors(this.faces, leads, slot, previous, rect)
       .set(slot, geometryAt(this.faces.get(slot), rect));
     const moved = new Map<UVSlot, UVGeometry>();
-    for (const [lead, geometry] of slid) {
-      for (const member of cells.get(lead)!) {
+    for (const [lead, members] of cells) {
+      const geometry = slid.get(lead);
+      if (geometry === undefined) {
+        continue;
+      }
+
+      for (const member of members) {
         moved.set(
           member,
           geometryAt(this.faces.get(member), boundingRect(geometry))

@@ -86,7 +86,8 @@ describe("VoxelLayer and VoxelWorld block counts", () => {
 
   it("counts voxels across chunks and layers", () => {
     const world = makeWorld();
-    const ground = world.findLayer("Ground")!;
+    const ground = world.findLayer("Ground");
+    assert.ok(ground);
 
     assert.equal(ground.chunkCount, 2);
     assert.equal(ground.voxelCount, 6);
@@ -117,7 +118,9 @@ describe("VoxelLayer and VoxelWorld block counts", () => {
     world.removeVoxel("Ground", { position: { x: 4, y: 0, z: 0 } });
     world.removeVoxel("Ground", { position: { x: 5, y: 0, z: 0 } });
 
-    assert.equal(world.findLayer("Ground")!.chunkCount, 1);
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    assert.equal(groundLayer.chunkCount, 1);
     assert.equal(world.countBlock(2), 1);
     assert.equal(world.voxelCount, 5);
   });
@@ -133,13 +136,17 @@ describe("VoxelLayer and VoxelWorld block counts", () => {
   it("keeps the counts through rebase, clone and merge", () => {
     const world = makeWorld();
     world.rebaseLayer("Ground", { x: 3, y: 1, z: 0 });
-    assert.equal(world.findLayer("Ground")!.countBlock(1), 4);
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    assert.equal(groundLayer.countBlock(1), 4);
 
     world.cloneLayer("Ground", { name: "Copy" });
     assert.equal(world.countBlock(1), 8);
 
     world.mergeLayer("Top", "Copy");
-    assert.equal(world.findLayer("Copy")!.countBlock(2), 3);
+    const copyLayer = world.findLayer("Copy");
+    assert.ok(copyLayer);
+    assert.equal(copyLayer.countBlock(2), 3);
     assert.equal(world.voxelCount, 12);
   });
 
@@ -157,8 +164,10 @@ describe("VoxelLayer and VoxelWorld block counts", () => {
     assert.deepEqual(removed, [1, 2]);
     assert.equal(world.countBlock(2), 0);
     assert.equal(world.countBlock(1), 4);
+    const topLayer = world.findLayer("Top");
+    assert.ok(topLayer);
     assert.deepEqual(
-      [...world.findLayer("Top")!.positionsUsingBlocks(new Set([2]))],
+      [...topLayer.positionsUsingBlocks(new Set([2]))],
       []
     );
   });
@@ -167,12 +176,16 @@ describe("VoxelLayer and VoxelWorld block counts", () => {
     const world = makeWorld();
     world.placeLayer("Top", { x: 10, y: 2, z: 0 });
 
+    const topLayer = world.findLayer("Top");
+    assert.ok(topLayer);
     assert.deepEqual(
-      [...world.findLayer("Top")!.positionsUsingBlocks(new Set([2]))],
+      [...topLayer.positionsUsingBlocks(new Set([2]))],
       [{ x: 10, y: 2, z: 0 }]
     );
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
     assert.deepEqual(
-      [...world.findLayer("Ground")!.positionsUsingBlocks(new Set([2]))]
+      [...groundLayer.positionsUsingBlocks(new Set([2]))]
         .map(({ x }) => x)
         .sort(),
       [4, 5]

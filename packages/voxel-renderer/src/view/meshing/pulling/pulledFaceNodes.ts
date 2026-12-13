@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
-import type { Node } from "three/webgpu";
+import type {
+  Node,
+  NodeMaterial
+} from "three/webgpu";
 import {
   float,
   floor,
@@ -134,7 +137,7 @@ export function pulledFaceNodes(
 ): PulledFaceNodes {
   const faces = new ChunkFaceNode();
   const face = int(instanceIndex);
-  const size = textureSize(faces, int(0)) as unknown as Node<"ivec2">;
+  const size = textureSize(faces, int(0));
   const width = int(size.x);
   const data = texelLoad(faces, ivec2(face.mod(width), face.div(width)));
   const cell = uint(data.x);
@@ -217,14 +220,16 @@ export function enableVertexPulling(
   const { blended = false, lightSpan, tileRepeat } = options;
   const nodes = pulledFaceNodes(templates, lightSpan, tileRepeat);
 
-  (material as { positionNode?: unknown; }).positionNode = Fn(() => {
-    normalLocal.assign(nodes.normal);
-    positionPrevious.assign(nodes.position);
+  const positioning: Partial<Pick<NodeMaterial, "positionNode" | "castShadowPositionNode">> = {
+    positionNode: Fn(() => {
+      normalLocal.assign(nodes.normal);
+      positionPrevious.assign(nodes.position);
 
-    return nodes.position;
-  })();
-  (material as { castShadowPositionNode?: unknown; })
-    .castShadowPositionNode = nodes.position;
+      return nodes.position;
+    })(),
+    castShadowPositionNode: nodes.position
+  };
+  Object.assign(material, positioning);
 
   const inputs: TileInputs = {
     uv: varying(nodes.uv),

@@ -32,12 +32,26 @@ class DemoToolbar extends HTMLElement {
 }
 customElements.define("demo-toolbar", DemoToolbar);
 
-const lanternElement = document.querySelector("jolly-lantern")!;
-const welcomeElement = document.querySelector("jolly-lantern-welcome")!;
-const viewport = document.querySelector<HTMLElement>("#viewport")!;
-const clicks = document.querySelector("#clicks")!;
-const pane = document.querySelector<HTMLElement>("#pane")!;
-const dock = document.querySelector("jolly-pane-group")!;
+const lanternElement = document.querySelector("jolly-lantern");
+const welcomeElement = document.querySelector("jolly-lantern-welcome");
+const viewport = document.querySelector<HTMLElement>("#viewport");
+const clicks = document.querySelector("#clicks");
+const pane = document.querySelector<HTMLElement>("#pane");
+const dock = document.querySelector("jolly-pane-group");
+const startButton = document.querySelector("#start");
+const welcomeButton = document.querySelector("#welcome");
+if (
+  lanternElement === null ||
+  welcomeElement === null ||
+  viewport === null ||
+  clicks === null ||
+  pane === null ||
+  dock === null ||
+  startButton === null ||
+  welcomeButton === null
+) {
+  throw new Error("The lantern example page is missing one of its elements.");
+}
 
 let clickCount = 0;
 viewport.addEventListener("click", () => {
@@ -174,9 +188,9 @@ const welcome = new Welcome({
 lantern.register(basics);
 lantern.register(more);
 lantern.greet(welcome);
-document.querySelector("#start")!.addEventListener("click", () => {
+startButton.addEventListener("click", () => {
   lantern.start(basics);
 });
-document.querySelector("#welcome")!.addEventListener("click", () => {
+welcomeButton.addEventListener("click", () => {
   void lantern.showWelcome();
 });

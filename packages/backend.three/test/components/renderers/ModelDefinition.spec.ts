@@ -102,7 +102,8 @@ describe("Components.ModelDefinition shader slot", () => {
           assign: () => undefined
         };
       }
-    })!;
+    });
+    assert.ok(renderer);
 
     const materials = new Set<THREE.Material | THREE.Material[]>();
     renderer.group.traverse((child) => {
@@ -126,7 +127,8 @@ describe("Components.ModelDefinition shader slot", () => {
           assign: () => undefined
         };
       }
-    })!;
+    });
+    assert.ok(renderer);
     const { keepAlives } = renderer.actor.world as unknown as {
       keepAlives: ReadonlySet<() => boolean>;
     };

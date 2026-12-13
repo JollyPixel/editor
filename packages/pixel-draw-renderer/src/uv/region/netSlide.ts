@@ -16,6 +16,11 @@ interface Frame {
   inverse: (rect: SelectionRect) => SelectionRect;
 }
 
+interface SettledRect {
+  readonly was: SelectionRect;
+  readonly moved: SelectionRect;
+}
+
 function identity(
   rect: SelectionRect
 ): SelectionRect {
@@ -77,19 +82,15 @@ function settleEast(
   before: SelectionRect,
   after: SelectionRect
 ): void {
-  const original = new Map(rects);
-  original.set(slot, before);
-  const placed = new Map<UVSlot, SelectionRect>([[slot, after]]);
-  const others = [...original.keys()]
-    .filter((other) => other !== slot)
-    .sort((a, b) => original.get(a)!.x - original.get(b)!.x);
+  const placed = new Map<UVSlot, SettledRect>([[slot, { was: before, moved: after }]]);
+  const others = [...rects]
+    .filter(([other]) => other !== slot)
+    .sort(([, a], [, b]) => a.x - b.x);
 
-  for (const other of others) {
-    const rect = original.get(other)!;
+  for (const [other, rect] of others) {
     let floor = -Infinity;
     let pull = 0;
-    for (const [neighbor, moved] of placed) {
-      const was = original.get(neighbor)!;
+    for (const { was, moved } of placed.values()) {
       const wasRight = was.x + was.width;
       if (wasRight > rect.x || !rowsOverlap(was, rect)) {
         continue;
@@ -102,13 +103,16 @@ function settleEast(
     }
 
     placed.set(other, {
-      ...rect,
-      x: Math.max(rect.x + pull, floor)
+      was: rect,
+      moved: {
+        ...rect,
+        x: Math.max(rect.x + pull, floor)
+      }
     });
   }
 
-  for (const [other, rect] of placed) {
-    rects.set(other, rect);
+  for (const [other, { moved }] of placed) {
+    rects.set(other, moved);
   }
 }
 
@@ -242,8 +246,7 @@ export function slidNeighbors(
   }
 
   const slid = new Map<UVSlot, UVGeometry>();
-  for (const other of slots) {
-    const rect = rects.get(other)!;
+  for (const [other, rect] of rects) {
     if (other !== slot && !sameRect(rect, boundingRect(faces.get(other)))) {
       slid.set(other, geometryAt(faces.get(other), rect));
     }

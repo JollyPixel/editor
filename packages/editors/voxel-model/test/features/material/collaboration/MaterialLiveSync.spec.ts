@@ -17,7 +17,8 @@ function createHarness() {
   const room = createRoomHarness();
   room.addPeer("bob");
   const fixture = createModelFixture();
-  const glass = fixture.document.addMaterial({ name: "Glass" })!;
+  const glass = fixture.document.addMaterial({ name: "Glass" });
+  assert.ok(glass !== null);
   const block = fixture.addBlock({ materialId: glass });
   const sync = new MaterialLiveSync({
     room: room.room,

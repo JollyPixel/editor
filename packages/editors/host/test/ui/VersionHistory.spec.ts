@@ -61,15 +61,21 @@ async function mount(
 function rows(
   element: VersionHistory
 ): HTMLButtonElement[] {
-  return [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".row")];
+  return [...element.renderRoot.querySelectorAll<HTMLButtonElement>(".row")];
 }
 
 function parts(
   element: VersionHistory
 ) {
+  const triggerButton = element.renderRoot.querySelector<HTMLButtonElement>(".trigger");
+  assert.ok(triggerButton);
+
+  const popoverElement = element.renderRoot.querySelector<HTMLElement>(".popover");
+  assert.ok(popoverElement);
+
   return {
-    trigger: element.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!,
-    popover: element.shadowRoot!.querySelector<HTMLElement>(".popover")!
+    trigger: triggerButton,
+    popover: popoverElement
   };
 }
 
@@ -89,7 +95,7 @@ describe("VersionHistory", () => {
   test("counts the tags on its button, leaving out the current version and restore points", async() => {
     const element = await mount();
 
-    assert.equal(element.shadowRoot!.querySelector(".count")?.textContent, "2");
+    assert.equal(element.renderRoot.querySelector(".count")?.textContent, "2");
   });
 
   test("lists every version and marks the one shown", async() => {
@@ -115,7 +121,9 @@ describe("VersionHistory", () => {
     const element = await mount();
     const picked: Array<string | null> = [];
     element.addEventListener("jolly-change", (event) => {
-      picked.push(readDetail<JollyChangeDetail<string | null>>(event)!.value);
+      const detail = readDetail<JollyChangeDetail<string | null>>(event);
+      assert.ok(detail);
+      picked.push(detail.value);
     });
 
     rows(element)[0].click();
@@ -126,7 +134,8 @@ describe("VersionHistory", () => {
 
   test("arrows move between the versions and stop at the ends", async() => {
     const element = await mount();
-    const root = element.shadowRoot!;
+    const root = element.shadowRoot;
+    assert.ok(root);
     const [first, second, , last] = rows(element);
 
     first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
@@ -148,7 +157,9 @@ describe("VersionHistory", () => {
     t.mock.timers.tick(200);
 
     assert.equal(show.mock.callCount(), 1);
-    assert.equal(element.shadowRoot!.activeElement, null);
+    const root = element.shadowRoot;
+    assert.ok(root);
+    assert.equal(root.activeElement, null);
   });
 
   test("focuses the version shown when its button opens the list", async() => {
@@ -156,7 +167,7 @@ describe("VersionHistory", () => {
 
     openNatively(parts(element).popover);
 
-    assert.equal(element.shadowRoot!.activeElement, rows(element)[0]);
+    assert.equal(element.shadowRoot?.activeElement, rows(element)[0]);
   });
 
   test("Save version emits jolly-save and follows the tag right", async() => {
@@ -165,7 +176,8 @@ describe("VersionHistory", () => {
     element.addEventListener("jolly-save", () => {
       saves += 1;
     });
-    const save = element.shadowRoot!.querySelector<Button>("#save-version")!;
+    const save = element.renderRoot.querySelector<Button>("#save-version");
+    assert.ok(save);
 
     save.click();
     element.canSave = false;

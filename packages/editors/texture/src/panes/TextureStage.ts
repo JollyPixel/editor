@@ -353,12 +353,13 @@ export class TextureStage extends LitElement {
   #onPointerDown = (
     event: PointerEvent
   ): void => {
-    if (this.#viewport === null || event.button > 1) {
+    const stage = this.renderRoot.querySelector(".stage");
+    if (this.#viewport === null || stage === null || event.button > 1) {
       return;
     }
 
     event.preventDefault();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    stage.setPointerCapture(event.pointerId);
     this.#drag = {
       pointerId: event.pointerId,
       x: event.clientX,

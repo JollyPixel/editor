@@ -319,14 +319,10 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
   ): void {
     const confirmed = this.#document.terrain;
     terrain.clear();
-    for (const coord of confirmed.overview.coords()) {
+    for (const { coord, samples, materials } of confirmed.overview.entries()) {
       const chunk = confirmed.chunk(coord);
       if (chunk === undefined) {
-        terrain.addUnloadedChunk(
-          coord,
-          confirmed.overview.samples(coord)!,
-          confirmed.overview.materials(coord)
-        );
+        terrain.addUnloadedChunk(coord, samples, materials);
       }
       else {
         terrain.addChunk(coord, chunk.copyHeights(), chunk.splat.copy(), chunk.holes.copy());
@@ -376,7 +372,11 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
 
     const { overview } = this.#document.terrain;
     for (const coord of coords) {
-      const samples = overview.samples(coord)!;
+      const samples = overview.samples(coord);
+      if (samples === undefined) {
+        continue;
+      }
+
       for (const terrain of this.#terrains()) {
         terrain.removeChunk(coord);
         terrain.addUnloadedChunk(coord, samples, overview.materials(coord));

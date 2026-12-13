@@ -67,7 +67,8 @@ describe("MaterialLibraryController block rows", () => {
 
   test("selects the block of a clicked row, and the row of a block selected elsewhere", () => {
     const harness = createHarness();
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     const arm = harness.addBlock({ name: "Arm", materialId: harness.glass });
     const leg = harness.addBlock({ name: "Leg", materialId: metal });
 
@@ -91,7 +92,8 @@ describe("MaterialLibraryController block rows", () => {
 
   test("highlights the selected block's row whenever its material is edited", () => {
     const harness = createHarness();
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     const arm = harness.addBlock({ name: "Arm", materialId: harness.glass });
     harness.selection.select(arm.uuid);
 
@@ -116,7 +118,8 @@ describe("MaterialLibraryController block rows", () => {
   test("refuses to drag a block row or drop next to one", () => {
     const harness = createHarness();
     const arm = harness.addBlock({ materialId: harness.glass });
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     const row = usageRowId(arm.uuid);
 
     assert.equal(
@@ -151,8 +154,10 @@ describe("MaterialLibraryController block rows", () => {
 describe("MaterialLibraryController order", () => {
   test("lists materials an asset keeps in folders in one flat list", () => {
     const harness = createHarness();
-    const metals = harness.document.addMaterialFolder({ name: "Metals" })!;
-    const steel = harness.document.addMaterial({ name: "Steel", parentId: metals })!;
+    const metals = harness.document.addMaterialFolder({ name: "Metals" });
+    assert.ok(metals !== null);
+    const steel = harness.document.addMaterial({ name: "Steel", parentId: metals });
+    assert.ok(steel !== null);
     const bolt = harness.addBlock({ materialId: steel });
 
     harness.selection.select(bolt.uuid);
@@ -167,7 +172,8 @@ describe("MaterialLibraryController order", () => {
 
   test("reorders a dropped material among the others and refuses drops inside a row", () => {
     const harness = createHarness();
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
 
     drop(harness, [metal], harness.glass, "above");
 
@@ -184,8 +190,10 @@ describe("MaterialLibraryController order", () => {
 
   test("moves a material next to one an asset keeps in a folder", () => {
     const harness = createHarness();
-    const metals = harness.document.addMaterialFolder({ name: "Metals" })!;
-    const steel = harness.document.addMaterial({ name: "Steel", parentId: metals })!;
+    const metals = harness.document.addMaterialFolder({ name: "Metals" });
+    assert.ok(metals !== null);
+    const steel = harness.document.addMaterial({ name: "Steel", parentId: metals });
+    assert.ok(steel !== null);
 
     drop(harness, [harness.glass], steel, "below");
 

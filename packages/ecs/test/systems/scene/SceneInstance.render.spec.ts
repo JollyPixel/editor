@@ -50,10 +50,18 @@ describe("Systems.SceneInstance render hints", () => {
       createActorFile("free")
     ]);
 
-    assert.deepEqual(hints(instance.actor("level")!.render), [true, false]);
-    assert.deepEqual(hints(instance.actor("crate")!.render), [true, true]);
-    assert.deepEqual(hints(instance.actor("door")!.render), [false, false]);
-    assert.strictEqual(instance.actor("free")!.render, RenderHints.NONE);
+    const levelActor = instance.actor("level");
+    assert.ok(levelActor);
+    assert.deepEqual(hints(levelActor.render), [true, false]);
+    const crateActor = instance.actor("crate");
+    assert.ok(crateActor);
+    assert.deepEqual(hints(crateActor.render), [true, true]);
+    const doorActor = instance.actor("door");
+    assert.ok(doorActor);
+    assert.deepEqual(hints(doorActor.render), [false, false]);
+    const freeActor = instance.actor("free");
+    assert.ok(freeActor);
+    assert.strictEqual(freeActor.render, RenderHints.NONE);
   });
 
   test("puts the template hints over those of the instance, down to its actors", () => {
@@ -72,8 +80,12 @@ describe("Systems.SceneInstance render hints", () => {
       templateInstance("tree", "pine", { render: { static: true } })
     ]);
 
-    assert.deepEqual(hints(instance.actor("tree")!.render), [false, true]);
-    assert.deepEqual(hints(instance.actor("tree/trunk")!.render), [false, true]);
+    const treeActor = instance.actor("tree");
+    assert.ok(treeActor);
+    assert.deepEqual(hints(treeActor.render), [false, true]);
+    const trunkActor = instance.actor("tree/trunk");
+    assert.ok(trunkActor);
+    assert.deepEqual(hints(trunkActor.render), [false, true]);
   });
 
   test("ignores hints while editing", () => {
@@ -83,6 +95,8 @@ describe("Systems.SceneInstance render hints", () => {
       createActorFile("level", { render: { static: true, batch: true } })
     ]);
 
-    assert.strictEqual(instance.actor("level")!.render, RenderHints.NONE);
+    const levelActor = instance.actor("level");
+    assert.ok(levelActor);
+    assert.strictEqual(levelActor.render, RenderHints.NONE);
   });
 });

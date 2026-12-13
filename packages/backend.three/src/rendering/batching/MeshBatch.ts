@@ -122,7 +122,7 @@ export class MeshBatch {
     const entries = [...this.entries];
     const { vertexCount, indexCount } = measureGeometries(newGeometries(entries, this.#geometries));
     const [first] = entries;
-    const { material, mesh: source } = first!;
+    const { material, mesh: source } = first;
     const mesh = new THREE.BatchedMesh(
       Math.ceil(entries.length * kHeadroom),
       Math.ceil(vertexCount * kHeadroom),
@@ -142,7 +142,7 @@ export class MeshBatch {
     for (const { geometry } of entries) {
       this.#geometryId(mesh, geometry);
     }
-    const geometryId = (entry: BatchEntry): number => this.#geometries.get(entry.geometry)!;
+    const geometryId = (entry: BatchEntry): number => this.#geometryId(mesh, entry.geometry);
     entries.sort((left, right) => geometryId(left) - geometryId(right));
     for (const entry of entries) {
       entry.hide(mesh.addInstance(geometryId(entry)));

@@ -58,7 +58,7 @@ export class UvNetLibrary
   extends Emitter<UvNetLibraryEvents>
   implements Iterable<UvNetPreset> {
   readonly #locked: readonly UvNetPreset[];
-  readonly #fallbackDefaultId: string;
+  readonly #fallbackDefault: UvNetPreset;
   #document: UvNetDocument | null = null;
   #release: (() => void) | null = null;
   #custom: readonly UvNetPreset[] = [];
@@ -75,9 +75,8 @@ export class UvNetLibrary
     this.#locked = [...UV_NET_PRESETS, ...presets].map(
       (init) => UvNetPreset.locked(init)
     );
-    this.#fallbackDefaultId = this.#isLocked(defaultId) ?
-      defaultId :
-      UV_NET_PRESETS[0].id;
+    this.#fallbackDefault = this.#locked.find((preset) => preset.id === defaultId) ??
+      this.#locked[0];
   }
 
   * [Symbol.iterator](): IterableIterator<UvNetPreset> {
@@ -103,13 +102,13 @@ export class UvNetLibrary
   }
 
   get default(): UvNetPreset {
-    return this.get(this.defaultId)!;
+    const id = this.#document?.uvNets.defaultId ?? null;
+
+    return (id === null ? undefined : this.get(id)) ?? this.#fallbackDefault;
   }
 
   get defaultId(): string {
-    const id = this.#document?.uvNets.defaultId ?? null;
-
-    return id !== null && this.get(id) !== undefined ? id : this.#fallbackDefaultId;
+    return this.default.id;
   }
 
   changeDefault(

@@ -208,7 +208,8 @@ describe("Components.ScriptDefinition", () => {
       tint: "#ffffff"
     };
 
-    assert.deepEqual(new ScriptDefinition({ Mover }).capture(component!), {
+    assert.ok(component);
+    assert.deepEqual(new ScriptDefinition({ Mover }).capture(component), {
       behavior: "Mover",
       properties
     });
@@ -228,8 +229,9 @@ describe("Components.ScriptDefinition", () => {
     });
     const definition = new ScriptDefinition({ Mover });
 
-    assert.strictEqual(definition.owns(component!), true);
-    assert.strictEqual(new ScriptDefinition({}).owns(component!), false);
+    assert.ok(component);
+    assert.strictEqual(definition.owns(component), true);
+    assert.strictEqual(new ScriptDefinition({}).owns(component), false);
     assert.strictEqual(definition.owns(actor.addComponentAndGet(Follower)), false);
     assert.strictEqual(definition.owns(actor.addComponentAndGet(FastMover)), false);
   });

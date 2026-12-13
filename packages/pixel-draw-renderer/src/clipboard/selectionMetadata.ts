@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
 import {
   imageDataToPixels,
@@ -14,13 +17,30 @@ import type {
   SelectionMaskMetadata,
   SelectionSnapshot
 } from "./types.ts";
-import type {
-  RGBA8,
-  SelectionRect
-} from "../types.ts";
+import type { RGBA8 } from "../types.ts";
 
 // CONSTANTS
 const kBase64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const kSideSchema = z.int().check(z.gt(0));
+const kMetadataSchema = z.object({
+  version: z.literal(1),
+  rect: z.object({
+    x: z.int(),
+    y: z.int(),
+    width: kSideSchema,
+    height: kSideSchema
+  }),
+  mask: z.discriminatedUnion("encoding", [
+    z.object({
+      encoding: z.literal("full")
+    }),
+    z.object({
+      encoding: z.literal("bitset"),
+      data: z.string()
+    })
+  ]),
+  pixels: z.catch(z.optional(z.string()), undefined)
+});
 
 export interface SelectionMetadata {
   mask: boolean[];
@@ -64,13 +84,10 @@ function encodePixels(
 }
 
 function decodeBytes(
-  value: unknown,
+  value: string,
   expectedLength: number
 ): Uint8Array | null {
-  if (
-    typeof value !== "string" ||
-    !kBase64.test(value)
-  ) {
+  if (!kBase64.test(value)) {
     return null;
   }
 
@@ -85,43 +102,12 @@ function decodeBytes(
   return bytes.length === expectedLength ? bytes : null;
 }
 
-function isSafeRect(
-  value: unknown
-): value is SelectionRect {
-  if (
-    !value ||
-    typeof value !== "object"
-  ) {
-    return false;
-  }
-
-  const rect = value as Record<string, unknown>;
-
-  return Number.isSafeInteger(rect.x) &&
-    Number.isSafeInteger(rect.y) &&
-    Number.isSafeInteger(rect.width) &&
-    Number.isSafeInteger(rect.height) &&
-    Number(rect.width) > 0 &&
-    Number(rect.height) > 0;
-}
-
 function decodeMask(
-  value: unknown,
+  mask: SelectionMaskMetadata,
   length: number
 ): boolean[] | null {
-  if (
-    !value ||
-    typeof value !== "object"
-  ) {
-    return null;
-  }
-
-  const mask = value as Record<string, unknown>;
   if (mask.encoding === "full") {
     return filledArray(length, true);
-  }
-  if (mask.encoding !== "bitset") {
-    return null;
   }
 
   const bytes = decodeBytes(
@@ -141,7 +127,7 @@ function decodeMask(
 }
 
 function decodePixels(
-  value: unknown,
+  value: string | undefined,
   length: number
 ): RGBA8[] | null {
   if (value === undefined) {
@@ -185,17 +171,13 @@ export function decodeSelectionMetadata(
   catch {
     return null;
   }
-  if (
-    !value ||
-    typeof value !== "object"
-  ) {
+  const parsed = kMetadataSchema.safeParse(value);
+  if (!parsed.success) {
     return null;
   }
 
-  const metadata = value as Record<string, unknown>;
+  const metadata = parsed.data;
   if (
-    metadata.version !== 1 ||
-    !isSafeRect(metadata.rect) ||
     metadata.rect.width !== image.width ||
     metadata.rect.height !== image.height
   ) {

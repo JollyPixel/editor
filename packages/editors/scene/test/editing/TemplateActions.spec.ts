@@ -39,14 +39,17 @@ function templateScene(
 
 function lampScene() {
   const document = new SceneDocument();
-  const roomId = document.addActor({ name: "Room" })!;
+  const roomId = document.addActor({ name: "Room" });
+  assert.ok(roomId !== null);
   const lampId = document.addActor({
     name: "Lamp",
     parentId: roomId,
     transform: { position: { x: 4, y: 0, z: 2 } },
     components: [{ id: "glow", type: "Patched", data: { label: "warm" }, assets: {} }]
-  })!;
-  const bulbId = document.addActor({ name: "Bulb", parentId: lampId })!;
+  });
+  assert.ok(lampId !== null);
+  const bulbId = document.addActor({ name: "Bulb", parentId: lampId });
+  assert.ok(bulbId !== null);
 
   return { ...templateScene(document), roomId, lampId, bulbId };
 }
@@ -55,10 +58,12 @@ describe("TemplateActions", () => {
   test("turns an actor into a template and an instance in its place, in one undo step", () => {
     const { document, history, templates, selection, roomId, lampId } = lampScene();
 
-    const instanceId = templates.createFrom(lampId)!;
+    const instanceId = templates.createFrom(lampId);
+    assert.ok(instanceId !== null);
 
     const { tree } = document;
-    const instance = tree.actor(instanceId)!;
+    const instance = tree.actor(instanceId);
+    assert.ok(instance);
     const [template] = Array.from(tree.templates());
     assert.strictEqual(tree.has(lampId), false);
     assert.deepEqual(instance.template, { id: template.id });
@@ -76,7 +81,8 @@ describe("TemplateActions", () => {
 
   test("refuses to make a template from an instance", () => {
     const { templates, lampId } = lampScene();
-    const instanceId = templates.createFrom(lampId)!;
+    const instanceId = templates.createFrom(lampId);
+    assert.ok(instanceId !== null);
 
     assert.strictEqual(templates.canCreateFrom(instanceId), false);
     assert.strictEqual(templates.createFrom(instanceId), null);
@@ -84,11 +90,14 @@ describe("TemplateActions", () => {
 
   test("places a selected instance named after its template", () => {
     const { document, templates, selection, roomId } = lampScene();
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
 
-    const instanceId = templates.place({ id: templateId }, roomId)!;
+    const instanceId = templates.place({ id: templateId }, roomId);
+    assert.ok(instanceId !== null);
 
-    const instance = document.tree.actor(instanceId)!;
+    const instance = document.tree.actor(instanceId);
+    assert.ok(instance);
     assert.strictEqual(instance.name, "Crate");
     assert.strictEqual(instance.parentId, roomId);
     assert.deepEqual(selection.ids, [instanceId]);
@@ -96,13 +105,15 @@ describe("TemplateActions", () => {
 
   test("unpacks an instance into plain actors with fresh ids, keeping its own components", () => {
     const { document, templates, lampId, bulbId } = lampScene();
-    const instanceId = templates.createFrom(lampId)!;
+    const instanceId = templates.createFrom(lampId);
+    assert.ok(instanceId !== null);
     document.addComponent(instanceId, { id: "extra", type: "Patched", data: {}, assets: {} });
 
     assert.strictEqual(templates.unpack(instanceId), true);
 
     const { tree } = document;
-    const actor = tree.actor(instanceId)!;
+    const actor = tree.actor(instanceId);
+    assert.ok(actor);
     const [child] = tree.subtree(instanceId).slice(1);
     assert.strictEqual(actor.template, undefined);
     assert.deepEqual(actor.components.map(({ id }) => id).slice(1), ["extra"]);
@@ -113,7 +124,8 @@ describe("TemplateActions", () => {
 
   test("restores the selection from outside the template when editing is done", () => {
     const { document, templates, selection, isolation, roomId } = lampScene();
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
     selection.select([roomId]);
 
     assert.strictEqual(templates.edit(templateId), true);
@@ -128,9 +140,12 @@ describe("TemplateActions", () => {
 
   test("selects every instance of a template and leaves the template being edited", () => {
     const { document, templates, selection, isolation } = lampScene();
-    const templateId = document.addTemplate({ name: "Crate" })!;
-    const first = templates.place({ id: templateId })!;
-    const second = templates.place({ id: templateId })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
+    const first = templates.place({ id: templateId });
+    assert.ok(first !== null);
+    const second = templates.place({ id: templateId });
+    assert.ok(second !== null);
     templates.edit(templateId);
 
     assert.deepEqual(templates.selectInstances({ id: templateId }), [first, second]);
@@ -140,18 +155,23 @@ describe("TemplateActions", () => {
 
   test("duplicates and removes templates", () => {
     const { document, templates } = lampScene();
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
 
-    const copyId = templates.duplicate(templateId)!;
+    const copyId = templates.duplicate(templateId);
+    assert.ok(copyId !== null);
 
-    assert.strictEqual(document.tree.template(copyId)!.name, "Crate (1)");
+    const template = document.tree.template(copyId);
+    assert.ok(template);
+    assert.strictEqual(template.name, "Crate (1)");
     assert.strictEqual(templates.remove(templateId), true);
     assert.strictEqual(document.tree.template(templateId), undefined);
   });
 
   test("changes nothing without the hierarchy capability", () => {
     const { document, templates, access, lampId } = lampScene();
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
     access.withhold("hierarchy");
 
     assert.strictEqual(templates.create(), null);

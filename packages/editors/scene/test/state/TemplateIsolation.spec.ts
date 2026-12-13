@@ -11,8 +11,10 @@ import { TemplateIsolation } from "../../src/state/TemplateIsolation.ts";
 describe("TemplateIsolation", () => {
   test("enters a template only, and reports each change once", () => {
     const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Rock" })!;
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const actorId = document.addActor({ name: "Rock" });
+    assert.ok(actorId !== null);
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
     const isolation = new TemplateIsolation(document);
     const changes: (string | null)[] = [];
     isolation.subscribe("change", (id) => changes.push(id));
@@ -28,7 +30,8 @@ describe("TemplateIsolation", () => {
 
   test("leaves a template that is removed", () => {
     const document = new SceneDocument();
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
     const isolation = new TemplateIsolation(document);
     isolation.enter(templateId);
 

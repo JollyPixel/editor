@@ -30,7 +30,12 @@ describe("TreeFilter properties", () => {
         fc.pre(!query.isEmpty);
         const filter = new TreeFilter(nodes, query);
         const snapshot = new TreeSnapshot(nodes);
-        const hits = new Set(ids.filter((id) => query.matches(snapshot.node(id)!.label)));
+        const hits = new Set(ids.filter((id) => {
+          const node = snapshot.node(id);
+          assert.ok(node);
+
+          return query.matches(node.label);
+        }));
         const kept = new Set(idsInOrder(filter.nodes));
         for (const id of ids) {
           const related = snapshot.ancestorChain(id).some((ancestor) => hits.has(ancestor)) ||

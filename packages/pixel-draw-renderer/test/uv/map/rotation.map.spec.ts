@@ -37,8 +37,10 @@ describe("UVMap.rotate", () => {
 
     map.rotate(region.id, "cw");
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 16, y: 0, width: 16, height: 4 }
     );
   });
@@ -54,7 +56,8 @@ describe("UVMap.rotate", () => {
     assert.ok(!map.rotate(region.id, "cw"));
     assert.ok(map.rotate(region.id, "cw", "top"));
 
-    const stored = map.get(region.id)!;
+    const stored = map.get(region.id);
+    assert.ok(stored);
     assert.deepStrictEqual(
       stored.slotGeometry("top"),
       { x: 16, y: 0, width: 16, height: 4, rotation: 1 }
@@ -75,7 +78,9 @@ describe("UVMap.rotate", () => {
 
     assert.ok(map.restoreOrientation(region.rotated("cw").toJSON(), "rotate"));
 
-    assert.strictEqual(map.get(region.id)!.slotGeometry("front").rotation, 1);
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.strictEqual(uvRegion.slotGeometry("front").rotation, 1);
     assert.strictEqual(events[0].face, null);
     assert.strictEqual(events[0].operation, "rotate");
   });
@@ -94,8 +99,10 @@ describe("UVMap.rotate", () => {
       dragged[0].region.slotGeometry("front"),
       { x: 2, y: 2, width: 8, height: 16, rotation: 1 }
     );
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotGeometry("front"),
+      uvRegion.slotGeometry("front"),
       { x: 4, y: 4, width: 8, height: 16, rotation: 1 }
     );
   });

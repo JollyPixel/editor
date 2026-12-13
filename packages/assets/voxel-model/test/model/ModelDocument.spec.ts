@@ -38,7 +38,8 @@ describe("ModelDocument", () => {
 
     const folderId = document.addFolder({ name: "Limbs" });
     const blockId = document.addBlock({ name: "Arm", parentId: folderId });
-    document.rename(blockId!, "Leg");
+    assert.ok(blockId !== null);
+    document.rename(blockId, "Leg");
 
     assert.deepEqual(
       changes.map((change) => [change.command.action, change.origin]),
@@ -48,7 +49,7 @@ describe("ModelDocument", () => {
         ["node-renamed", "local"]
       ]
     );
-    assert.deepEqual(document.tree.nodes.get(blockId!), {
+    assert.deepEqual(document.tree.nodes.get(blockId), {
       kind: "block",
       id: blockId,
       parentId: folderId,
@@ -95,7 +96,8 @@ describe("ModelDocument", () => {
     const document = new ModelDocument();
     const a = document.addFolder({ id: "a", name: "A" });
     const b = document.addFolder({ id: "b", name: "B" });
-    document.move(b!, a);
+    assert.ok(b !== null);
+    document.move(b, a);
     const changes = recordChanges(document);
 
     const applied = document.applyRemote({
@@ -116,8 +118,10 @@ describe("ModelDocument", () => {
     const blockId = document.addBlock({ name: "Arm", parentId: folderId });
     const changes = recordChanges(document);
 
-    document.rename(blockId!, "Leg");
-    document.remove(folderId!);
+    assert.ok(blockId !== null);
+    document.rename(blockId, "Leg");
+    assert.ok(folderId !== null);
+    document.remove(folderId);
 
     assert.deepEqual(
       changes.map((change) => removedModelNodes(change).map((node) => node.id)),
@@ -128,8 +132,10 @@ describe("ModelDocument", () => {
 
   test("names a change after the node or material it touched", () => {
     const document = new ModelDocument();
-    const iron = document.addMaterial({ name: "Iron" })!;
-    const arm = document.addBlock({ name: "Arm" })!;
+    const iron = document.addMaterial({ name: "Iron" });
+    assert.ok(iron !== null);
+    const arm = document.addBlock({ name: "Arm" });
+    assert.ok(arm !== null);
     const changes = recordChanges(document);
 
     document.addBlock({ name: "Leg" });
@@ -184,14 +190,17 @@ describe("ModelDocument", () => {
     const id = document.addBlock({ name: "Arm", uv: kUv });
 
     assert.equal(changes.length, 1);
-    assert.deepEqual(document.tree.nodes.block(id!)?.uv, kUv);
+    assert.ok(id !== null);
+    assert.deepEqual(document.tree.nodes.block(id)?.uv, kUv);
   });
 
   test("changes the UV layout of a block only", () => {
     const document = new ModelDocument();
     const changes = recordChanges(document);
-    const blockId = document.addBlock({ name: "Arm" })!;
-    const folderId = document.addFolder({ name: "Limbs" })!;
+    const blockId = document.addBlock({ name: "Arm" });
+    assert.ok(blockId !== null);
+    const folderId = document.addFolder({ name: "Limbs" });
+    assert.ok(folderId !== null);
 
     assert.equal(document.updateUv(blockId, kUv), true);
     assert.equal(document.updateUv(folderId, kUv), false);
@@ -205,8 +214,10 @@ describe("ModelDocument", () => {
 
   test("reshapes a block with its UV layout in one command", () => {
     const document = new ModelDocument();
-    const blockId = document.addBlock({ name: "Floor", shape: { type: "plane" } })!;
-    const folderId = document.addFolder({ name: "Limbs" })!;
+    const blockId = document.addBlock({ name: "Floor", shape: { type: "plane" } });
+    assert.ok(blockId !== null);
+    const folderId = document.addFolder({ name: "Limbs" });
+    assert.ok(folderId !== null);
     const planeUv = BlockUvLayouts.net(undefined, { type: "plane" });
     const changes = recordChanges(document);
 
@@ -216,7 +227,8 @@ describe("ModelDocument", () => {
     assert.equal(document.updateShape(blockId, { type: "box" }, kUv), true);
     assert.equal(document.updateShape(folderId, { type: "plane" }, planeUv), false);
 
-    const block = document.tree.nodes.block(blockId)!;
+    const block = document.tree.nodes.block(blockId);
+    assert.ok(block);
     assert.deepEqual(block.shape, { type: "box" });
     assert.deepEqual(block.uv, kUv);
     assert.deepEqual(changes.map((change) => change.command.action), ["node-shape-changed"]);
@@ -225,9 +237,12 @@ describe("ModelDocument", () => {
   test("adds a material with the default surface and blocks pointing to it", () => {
     const document = new ModelDocument();
 
-    const glass = document.addMaterial({ name: "Glass" })!;
-    const plain = document.addBlock({ name: "Plain" })!;
-    const window = document.addBlock({ name: "Window", materialId: glass })!;
+    const glass = document.addMaterial({ name: "Glass" });
+    assert.ok(glass !== null);
+    const plain = document.addBlock({ name: "Plain" });
+    assert.ok(plain !== null);
+    const window = document.addBlock({ name: "Window", materialId: glass });
+    assert.ok(window !== null);
 
     assert.deepEqual(document.tree.materials.material(glass)?.surface, MaterialSurface.create());
     assert.equal(document.tree.nodes.block(plain)?.materialId, undefined);
@@ -237,11 +252,13 @@ describe("ModelDocument", () => {
 
   test("keeps a name another material already has, told apart by its id", () => {
     const document = new ModelDocument();
-    const first = document.addMaterial({ name: "Glow" })!;
+    const first = document.addMaterial({ name: "Glow" });
+    assert.ok(first !== null);
     const second = document.addMaterial({
       name: "Glow",
       surface: MaterialSurface.create({ emissive: "#ff0000" })
-    })!;
+    });
+    assert.ok(second !== null);
 
     assert.notEqual(first, second);
     assert.deepEqual(
@@ -252,11 +269,16 @@ describe("ModelDocument", () => {
 
   test("sorts materials into folders, moves them and deletes a folder with its content", () => {
     const document = new ModelDocument();
-    const metals = document.addMaterialFolder({ name: "Metals" })!;
-    const glass = document.addMaterial({ name: "Glass" })!;
-    const steel = document.addMaterial({ name: "Steel", parentId: metals })!;
-    const gold = document.addMaterial({ name: "Gold", parentId: metals, beforeId: steel })!;
-    const bolt = document.addBlock({ name: "Bolt", materialId: steel })!;
+    const metals = document.addMaterialFolder({ name: "Metals" });
+    assert.ok(metals !== null);
+    const glass = document.addMaterial({ name: "Glass" });
+    assert.ok(glass !== null);
+    const steel = document.addMaterial({ name: "Steel", parentId: metals });
+    assert.ok(steel !== null);
+    const gold = document.addMaterial({ name: "Gold", parentId: metals, beforeId: steel });
+    assert.ok(gold !== null);
+    const bolt = document.addBlock({ name: "Bolt", materialId: steel });
+    assert.ok(bolt !== null);
 
     assert.equal(document.moveMaterial(glass, null, metals), true);
     assert.equal(document.moveMaterial(metals, metals), false);

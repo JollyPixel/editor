@@ -21,7 +21,11 @@ function activeRegions(
   panel: PixelArtPanel
 ) {
   return panel.root.evaluate((element: PixelDrawPanel) => {
-    const { uv } = element.canvasManager!;
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+    const { uv } = canvasManager;
 
     return {
       selected: uv.selectedRegionId,

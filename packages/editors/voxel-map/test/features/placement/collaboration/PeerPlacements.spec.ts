@@ -131,7 +131,9 @@ describe("PeerPlacements", () => {
     relay(placer, observer);
 
     const preview = readPreview(observer);
-    const { min } = placement.boundsIn(placer.world.templates.get("wall")!);
+    const wallTemplate = placer.world.templates.get("wall");
+    assert.ok(wallTemplate);
+    const { min } = placement.boundsIn(wallTemplate);
     assert.ok(preview?.visible);
     assert.deepEqual(preview.marquee.position.toArray(), [min.x, min.y, min.z]);
     assert.deepEqual(preview.marquee.copySizeTo().toArray(), [1, 1, 3]);
@@ -238,7 +240,8 @@ describe("PeerPlacements", () => {
 
   test("draws a peer's pasted copy from the voxels it sent once, then swaps them for the next copy", () => {
     const [placer, observer] = connected();
-    const wall = placer.world.templates.get("wall")!;
+    const wall = placer.world.templates.get("wall");
+    assert.ok(wall);
     const first = Placement.at(CopySource.fromSnapshot(wall), { x: 5, y: 0, z: 5 });
 
     placer.placements.publishLocal(first);

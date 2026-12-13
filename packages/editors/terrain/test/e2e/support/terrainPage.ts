@@ -37,20 +37,28 @@ export class TerrainPage {
     sampleX: number,
     sampleZ: number
   ): Promise<number> {
-    return this.page.evaluate(
-      ([x, z]) => window.terrainEditor!.scene.terrain.sampleAt(x, z),
-      [sampleX, sampleZ]
-    );
+    return this.page.evaluate(([x, z]) => {
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+
+      return editor.scene.terrain.sampleAt(x, z);
+    }, [sampleX, sampleZ]);
   }
 
   confirmedHeightAt(
     sampleX: number,
     sampleZ: number
   ): Promise<number> {
-    return this.page.evaluate(
-      ([x, z]) => window.terrainEditor!.document.terrain.sampleAt(x, z),
-      [sampleX, sampleZ]
-    );
+    return this.page.evaluate(([x, z]) => {
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+
+      return editor.document.terrain.sampleAt(x, z);
+    }, [sampleX, sampleZ]);
   }
 
   materialAt(
@@ -59,7 +67,10 @@ export class TerrainPage {
     options: { confirmed?: boolean; } = {}
   ): Promise<number | null> {
     return this.page.evaluate(([x, z, confirmed, chunkSamples, splatTexels]) => {
-      const editor = window.terrainEditor!;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
       const terrain = confirmed ? editor.document.terrain : editor.scene.terrain;
       const chunkX = Math.floor(x / chunkSamples);
       const chunkZ = Math.floor(z / chunkSamples);
@@ -78,7 +89,11 @@ export class TerrainPage {
     sampleZ: number
   ): Promise<boolean | null> {
     return this.page.evaluate(([x, z, chunkSamples]) => {
-      const { terrain } = window.terrainEditor!.document;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const { terrain } = editor.document;
       const chunkX = Math.floor(x / chunkSamples);
       const chunkZ = Math.floor(z / chunkSamples);
       const chunk = [...terrain.chunks()].find(({ coord }) => coord.x === chunkX && coord.z === chunkZ);
@@ -115,7 +130,10 @@ export class TerrainPage {
   ): Promise<void> {
     const dataTransfer = await this.page.evaluateHandle(async([fileName, fill]) => {
       const canvas = new OffscreenCanvas(4, 4);
-      const context = canvas.getContext("2d")!;
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("The drop canvas has no 2D context.");
+      }
       context.fillStyle = fill;
       context.fillRect(0, 0, 4, 4);
       const transfer = new DataTransfer();
@@ -135,7 +153,11 @@ export class TerrainPage {
 
   pointOfInterestChunks(): Promise<string[]> {
     return this.page.evaluate(() => {
-      const [point] = window.terrainEditor!.document.pointsOfInterest.pointsOfInterest();
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const [point] = editor.document.pointsOfInterest.pointsOfInterest();
 
       return point === undefined ? [] : point.chunks.map(({ x, z }) => `${x},${z}`);
     });
@@ -146,7 +168,11 @@ export class TerrainPage {
     chunkZ: number
   ): Promise<number | null> {
     return this.page.evaluate(([x, z]) => {
-      const { terrain } = window.terrainEditor!.document;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const { terrain } = editor.document;
       const chunk = [...terrain.chunks()].find(({ coord }) => coord.x === x && coord.z === z);
 
       return chunk?.tier ?? null;
@@ -160,7 +186,11 @@ export class TerrainPage {
     gridZ: number
   ): Promise<number | null> {
     return this.page.evaluate(([x, z, sampleX, sampleZ]) => {
-      const { terrain } = window.terrainEditor!.document;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const { terrain } = editor.document;
       const chunk = [...terrain.chunks()].find(({ coord }) => coord.x === x && coord.z === z);
 
       return chunk?.sample(sampleX, sampleZ) ?? null;
@@ -172,7 +202,11 @@ export class TerrainPage {
     chunkZ: number
   ): Promise<boolean | null> {
     return this.page.evaluate(([x, z]) => {
-      const { terrain } = window.terrainEditor!.document;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const { terrain } = editor.document;
       const coord = [...terrain.overview.coords()].find((known) => known.x === x && known.z === z);
 
       return coord === undefined ? null : terrain.has(coord);
@@ -235,7 +269,11 @@ export class TerrainPage {
 
   selectedLodLevels(): Promise<number[]> {
     return this.page.evaluate(() => {
-      const { view, scene } = window.terrainEditor!;
+      const editor = window.terrainEditor;
+      if (editor === undefined) {
+        throw new Error("The terrain editor is not mounted.");
+      }
+      const { view, scene } = editor;
       const levels = new Set(view.update(scene.camera.camera).map((node) => node.level));
 
       return [...levels].sort();

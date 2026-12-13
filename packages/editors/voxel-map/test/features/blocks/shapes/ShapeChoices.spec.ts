@@ -19,7 +19,7 @@ describe("ShapeChoices", () => {
     assert.equal(options.length, 34);
     assert.ok(options.every((option) => option.group !== "Custom"));
     assert.ok(options.every((option) => option.label !== option.value));
-    assert.ok(options.every((option) => hasIcon(option.icon!)));
+    assert.ok(options.every((option) => option.icon !== undefined && hasIcon(option.icon)));
     assert.deepEqual(
       options.find((option) => option.value === "poleCornerUp"),
       {

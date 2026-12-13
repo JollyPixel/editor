@@ -38,8 +38,10 @@ describe("AnimationSet", () => {
       { action: "clip-added", clip: clip("run", { tracks: [{ path: "BODY/arm" }, { path: "Leg" }] }) }
     );
 
+    const walkClip = set.clip("walk");
+    assert.ok(walkClip);
     assert.deepEqual(
-      set.clip("walk")!.toJSON().tracks
+      walkClip.toJSON().tracks
         .map(({ path, position }) => [path, position?.map(({ tick }) => tick)]),
       [["Body/Arm", [0, 12]]]
     );

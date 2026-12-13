@@ -74,8 +74,10 @@ describe("voxel world round-trip", () => {
     assert.deepEqual(serializeVoxelWorld(restored), json);
     assert.deepEqual(restored.voxelAt({ x: 37, y: 3, z: 2 }), makeVoxelEntry(2, 1));
     assert.deepEqual(restored.voxelAt(kMergedCell), kMergedEntry);
+    const houseTemplate = restored.templates.get("house");
+    assert.ok(houseTemplate);
     assert.ok(
-      [...restored.templates.get("house")!.localVoxels()]
+      [...houseTemplate.localVoxels()]
         .some(([, , , , partner]) => partner !== -1)
     );
     assert.equal(restored.findLayer("Glass")?.compositing, "replace");

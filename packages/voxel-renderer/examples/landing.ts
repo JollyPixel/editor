@@ -4,7 +4,10 @@ import {
   type ExampleGroup
 } from "./shared/manifest.ts";
 
-const container = document.querySelector("#examples") as HTMLElement;
+const container = document.querySelector("#examples");
+if (!(container instanceof HTMLElement)) {
+  throw new Error("The examples landing page has no #examples container.");
+}
 
 container.append(
   ...EXAMPLE_GROUPS.map(createSection)

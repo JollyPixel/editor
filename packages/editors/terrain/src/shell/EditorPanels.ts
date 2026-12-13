@@ -90,7 +90,8 @@ function mountExchangePanel(
     return;
   }
 
-  const baseName = session.target.record.path.split("/").at(-1)!.split(".")[0];
+  const { path } = session.target.record;
+  const baseName = path.slice(path.lastIndexOf("/") + 1).split(".")[0];
   element.context = {
     document: terrain,
     exchange: new TerrainExchange({ document: terrain, history, baseName }),

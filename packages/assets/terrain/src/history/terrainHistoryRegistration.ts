@@ -26,12 +26,15 @@ import {
 } from "../network/TerrainCommandKeys.ts";
 import {
   channelOfAction,
+  hasTilePatchAction,
   isTilePatchCommand,
+  tilePatch,
   TILE_PATCH_ACTIONS,
   type ChunkChannel,
   type PatchTile,
   type TilePatchAction,
-  type TilePatchCommand
+  type TilePatchTiles,
+  type TilePatchVariant
 } from "../network/tilePatchCommands.ts";
 import type { TerrainCommand } from "../network/types.ts";
 
@@ -165,24 +168,25 @@ function compactTilePatches(
   ];
 }
 
-function latestTileBatches(
+function latestTileBatches<TAction extends TilePatchAction>(
   commands: readonly TerrainCommand[],
-  action: TilePatchAction
-): TilePatchCommand[] {
-  const latest = new Map<string, PatchTile>();
+  action: TAction
+): TilePatchVariant<TAction>[] {
+  const latest = new Map<string, TilePatchTiles[TAction]>();
   for (const command of commands) {
-    if (isTilePatchCommand(command) && command.action === action) {
-      const tiles: readonly PatchTile[] = command.tiles;
-      for (const tile of tiles) {
-        latest.set(terrainTileKey(channelOfAction(action), tile.x, tile.z, tile.tile, tile.tier), tile);
+    if (hasTilePatchAction(command, action)) {
+      for (const tile of command.tiles) {
+        latest.set(patchedTileKey(action, tile), tile);
       }
     }
   }
 
-  const batches: TilePatchCommand[] = [];
-  for (const tiles of patchBatches([...latest.values()])) {
-    batches.push({ action, tiles } as TilePatchCommand);
-  }
+  return Array.from(patchBatches([...latest.values()]), (tiles) => tilePatch(action, tiles));
+}
 
-  return batches;
+function patchedTileKey(
+  action: TilePatchAction,
+  tile: PatchTile
+): string {
+  return terrainTileKey(channelOfAction(action), tile.x, tile.z, tile.tile, tile.tier);
 }

@@ -87,7 +87,9 @@ function createStage(
         worldBounds: (actorIds) => {
           const bounds = new THREE.Box3();
           for (const id of actorIds) {
-            bounds.expandByObject(objects.get(id)!);
+            const object3D = objects.get(id);
+            assert.ok(object3D);
+            bounds.expandByObject(object3D);
           }
 
           return bounds;
@@ -100,7 +102,10 @@ function createStage(
       draft: {
         edit: (id, patch) => {
           stage.edits.push(patch);
-          objects.get(id)!.position.copy(patch.position!);
+          const object3D = objects.get(id);
+          assert.ok(object3D);
+          assert.ok(patch.position);
+          object3D.position.copy(patch.position);
           scene.updateMatrixWorld(true);
         },
         commit: (id, patch) => {

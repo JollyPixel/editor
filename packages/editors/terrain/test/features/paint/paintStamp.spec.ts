@@ -85,9 +85,11 @@ describe("paintStamp", () => {
     });
 
     assert.deepEqual(touched.map(({ chunk }) => chunk.key), ["0,0"]);
-    const tile = tiles.get(touched[0].key)!;
+    const tile = tiles.get(touched[0].key);
+    assert.ok(tile);
+    const { weights } = tile.splat;
     function at(localX: number, localZ: number): number {
-      return tile.splat.weights[((localZ % 32) * 32 + localX % 32) * SPLAT_CHANNELS + 1];
+      return weights[((localZ % 32) * 32 + localX % 32) * SPLAT_CHANNELS + 1];
     }
     assert.ok(at(125, 20) > at(119, 20));
     assert.equal(at(100, 20), 0);
@@ -109,7 +111,9 @@ describe("paintStamp", () => {
     });
 
     assert.deepEqual(touched.map(({ key }) => key).sort(), ["0,0:3", "1,0:0"]);
-    const left = tiles.get("0,0:3")!.splat;
+    const tile = tiles.get("0,0:3");
+    assert.ok(tile);
+    const left = tile.splat;
     assert.deepEqual([left.indices[0], left.weights[0]], [3, 255]);
   });
 });

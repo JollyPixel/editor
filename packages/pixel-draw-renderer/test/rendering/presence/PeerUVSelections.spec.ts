@@ -63,7 +63,8 @@ describe("PeerUVSelections", () => {
       color: kPeerColor
     });
 
-    const peerBorder = uvBorderRects(svg).at(-1)!;
+    const peerBorder = uvBorderRects(svg).at(-1);
+    assert.ok(peerBorder);
     assert.deepStrictEqual(strokes(svg), [kRegionColor, kPeerColor]);
     assert.strictEqual(peerBorder.style.strokeWidth, "2");
     assert.strictEqual(peerBorder.style.fill, "none");
@@ -79,7 +80,9 @@ describe("PeerUVSelections", () => {
     });
 
     assert.deepStrictEqual(strokes(svg), [kPeerColor, kRegionColor]);
-    assert.strictEqual(uvBorderRects(svg).at(-1)!.style.fill, kRegionColor);
+    const uvBorderView = uvBorderRects(svg).at(-1);
+    assert.ok(uvBorderView);
+    assert.strictEqual(uvBorderView.style.fill, kRegionColor);
   });
 
   test("keeps the local highlight when a peer selects the same region", () => {
@@ -92,7 +95,9 @@ describe("PeerUVSelections", () => {
     });
 
     assert.deepStrictEqual(strokes(svg), [kRegionColor, kRegionColor]);
-    assert.strictEqual(uvBorderRects(svg).at(-1)!.style.fill, kRegionColor);
+    const uvBorderView = uvBorderRects(svg).at(-1);
+    assert.ok(uvBorderView);
+    assert.strictEqual(uvBorderView.style.fill, kRegionColor);
   });
 
   test("shows the peer color again once the local selection moves away", () => {

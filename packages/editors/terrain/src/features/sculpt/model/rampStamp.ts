@@ -45,8 +45,8 @@ export function rampStamp(
     maxX: Math.max(from.x, to.x) + radius,
     maxZ: Math.max(from.z, to.z) + radius
   };
-  for (const tile of tilesInRect(terrain, rect)) {
-    const heights = terrain.chunk(tile.chunk)!.tileHeights(tile.x, tile.z);
+  for (const { chunk, tile } of tilesInRect(terrain, rect)) {
+    const heights = chunk.tileHeights(tile.x, tile.z);
     const corner = tileCorner(tile);
     const spacing = 1 / tile.tier;
     let changed = false;

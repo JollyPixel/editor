@@ -200,7 +200,9 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
   test("should set the camera viewport before the pipeline draws", () => {
     let viewportAtDraw: unknown[] | undefined;
     const { renderer, render } = setup(() => {
-      viewportAtDraw = renderer.setViewport.mock.calls.at(-1)!.arguments;
+      const call = renderer.setViewport.mock.calls.at(-1);
+      assert.ok(call);
+      viewportAtDraw = call.arguments;
     });
 
     render([

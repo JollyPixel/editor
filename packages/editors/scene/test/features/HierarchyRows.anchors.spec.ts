@@ -49,9 +49,12 @@ function anchoredScene() {
   const mapId = document.addActor({
     name: "Map",
     components: [{ id: "map", type: "VoxelMap", data: {}, assets: {} }]
-  })!;
-  const heroId = document.addActor({ name: "Hero", parentId: mapId, anchor: kSpawn })!;
-  const crateId = document.addActor({ name: "Crate", parentId: mapId })!;
+  });
+  assert.ok(mapId !== null);
+  const heroId = document.addActor({ name: "Hero", parentId: mapId, anchor: kSpawn });
+  assert.ok(heroId !== null);
+  const crateId = document.addActor({ name: "Crate", parentId: mapId });
+  assert.ok(crateId !== null);
 
   return { document, mapId, heroId, crateId };
 }
@@ -62,11 +65,12 @@ describe("HierarchyRows anchors", () => {
 
     const [map] = readRows(document.tree, mapAnchors(mapId, ["layer:ground", "object:spawn"])).roots;
 
+    assert.ok(map.children);
     assert.deepEqual(map.children?.map(({ id, label }) => [id, label]), [
       [kMapRowId, "VoxelMap"],
-      [map.children![1].id, "Crate"]
+      [map.children[1].id, "Crate"]
     ]);
-    const [component] = map.children!;
+    const [component] = map.children;
     assert.deepEqual(
       component.children?.map(({ label, icon, detail, renamable }) => [label, icon, detail, renamable]),
       [
@@ -82,7 +86,9 @@ describe("HierarchyRows anchors", () => {
 
     const [map] = readRows(document.tree, mapAnchors(mapId, [])).roots;
 
-    const [missing] = map.children![0].children!;
+    assert.ok(map.children);
+    assert.ok(map.children[0].children);
+    const [missing] = map.children[0].children;
     assert.strictEqual(missing.label, "Missing anchor");
     assert.ok(missing.warning);
     assert.deepEqual(missing.children?.map(({ label }) => label), ["Hero"]);
@@ -90,12 +96,14 @@ describe("HierarchyRows anchors", () => {
 
   test("keeps the actors of an anchor whose component is gone under a warning row on the owner", () => {
     const document = new SceneDocument();
-    const mapId = document.addActor({ name: "Map" })!;
+    const mapId = document.addActor({ name: "Map" });
+    assert.ok(mapId !== null);
     document.addActor({ name: "Hero", parentId: mapId, anchor: kSpawn });
 
     const [map] = readRows(document.tree, kNoAnchors).roots;
 
-    const [missing] = map.children!;
+    assert.ok(map.children);
+    const [missing] = map.children;
     assert.strictEqual(missing.label, "Missing anchor");
     assert.deepEqual(missing.children?.map(({ label }) => label), ["Hero"]);
   });
@@ -119,7 +127,8 @@ describe("HierarchyRows anchors", () => {
 
   test("refuses a folder dropped onto an anchor, which cannot hold one", () => {
     const { document, mapId } = anchoredScene();
-    const folderId = document.addFolder({ name: "Props" })!;
+    const folderId = document.addFolder({ name: "Props" });
+    assert.ok(folderId !== null);
     const rows = readRows(document.tree, mapAnchors(mapId, ["object:spawn"]));
     const spawnRowId = HierarchyRows.anchorRowId({ ownerId: mapId, anchor: kSpawn });
 

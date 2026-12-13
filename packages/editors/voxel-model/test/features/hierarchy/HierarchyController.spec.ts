@@ -120,7 +120,8 @@ describe("HierarchyController.validateRename", () => {
     const harness = createHierarchyHarness();
     const arm = harness.addBlock({ name: "Arm" });
     harness.addBlock({ name: "Leg" });
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
 
     assert.equal(
       harness.controller.validateRename({ id: arm.uuid, name: "LEG" }),

@@ -57,7 +57,8 @@ describe("scopeOfAnimationChange", () => {
   for (const own of [false, true]) {
     test(`files an unrecorded key edit under the focused clip's key, ${own ? "own" : "shared"} set`, () => {
       const model = createHistoryModel({ own });
-      const focused = model.animationSession.focused!;
+      const focused = model.animationSession.focused;
+      assert.ok(focused);
 
       model.set.writeKey(model.clipId, "Body/Arm", "position", HISTORY_KEY);
 

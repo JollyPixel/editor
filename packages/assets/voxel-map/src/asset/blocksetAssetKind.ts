@@ -25,9 +25,9 @@ import {
 } from "@jolly-pixel/pixel-draw.renderer";
 import {
   DEFAULT_TILE_SIZE,
-  BlocksetDocument,
-  type BlockDefinition
+  BlocksetDocument
 } from "@jolly-pixel/voxel.renderer";
+import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import {
@@ -39,6 +39,7 @@ import {
 } from "./blockset.ts";
 import { blocksetFileSchema } from "./blocksetFile.schema.ts";
 import {
+  BLOCK_DEFINITION_SCHEMA,
   blocksetCommandProtocol,
   blocksetSnapshotSchema
 } from "../network/blockset/BlocksetCommand.schema.ts";
@@ -50,6 +51,7 @@ import type {
 
 // CONSTANTS
 const kDefaultGridSize = 8;
+const kStoredBlocksSchema = z.array(BLOCK_DEFINITION_SCHEMA);
 
 export const BLOCKSET_FILE = new JsonAssetFile({
   kind: BLOCKSET_KIND,
@@ -82,7 +84,7 @@ function expandBlocksetFile(
   try {
     document = new BlocksetDocument({
       tileSize: stored.tileSize,
-      blocks: stored.blocks as BlockDefinition[],
+      blocks: z.parse(kStoredBlocksSchema, stored.blocks),
       materialGroups: stored.materialGroups
     });
   }

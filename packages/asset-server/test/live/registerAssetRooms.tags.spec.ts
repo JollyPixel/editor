@@ -21,15 +21,18 @@ function restoringCounterHandler(
   restored: Array<[unknown, number]>
 ): AssetKindHandler<CounterState> {
   const inner = liveCounterHandler();
-  const commands = inner.commands!;
+  const commands = inner.commands;
+  assert.ok(commands);
 
   return {
     ...inner,
     commands: {
       ...commands,
       live: (binding) => {
+        assert.ok(commands.live);
+
         return {
-          ...commands.live!(binding),
+          ...commands.live(binding),
           restore: (command, version) => restored.push([command, version])
         };
       }
@@ -57,7 +60,9 @@ describe("registerAssetRooms — tag rooms", () => {
       payload: { action: "increment" }
     });
 
-    const [sync, snapshot, denied] = harness.clients.get("B")!.received;
+    const clientB = harness.clients.get("B");
+    assert.ok(clientB);
+    const [sync, snapshot, denied] = clientB.received;
     assert.deepEqual(
       (sync as { rights: Record<string, string>; }).rights.increment,
       "read"

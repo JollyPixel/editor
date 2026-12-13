@@ -63,7 +63,8 @@ function facesPointOutward(
   geometry: THREE.BufferGeometry,
   measureCenter: (point: THREE.Vector3) => THREE.Vector3 = () => new THREE.Vector3()
 ): boolean {
-  const index = geometry.getIndex()!;
+  const index = geometry.getIndex();
+  assert.ok(index);
   for (let triangle = 0; triangle < index.count; triangle += 3) {
     const [a, b, c] = [0, 1, 2].map((corner) => vertex(geometry, "position", index.getX(triangle + corner)));
     const wound = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a));
@@ -109,7 +110,8 @@ describe("blockGeometry", () => {
   test("keeps a hole in a torus at its thickest, so its front segment never crosses the centre", () => {
     const thickest = { type: "torus", sides: 8, ringSides: 6, thickness: 0.95 } as const;
     const { geometry, faces } = blockGeometry(thickest, kUnit);
-    const { start, count } = faces["side-0"]![0];
+    assert.ok(faces["side-0"]);
+    const { start, count } = faces["side-0"][0];
 
     for (let index = start; index < start + count; index++) {
       assert.ok(vertex(geometry, "position", index).z > 0);
@@ -120,7 +122,9 @@ describe("blockGeometry", () => {
     const { faces } = blockGeometry({ type: "torus", sides: 5, ringSides: 7, thickness: 0.3 }, kUnit);
 
     for (const slot of BlockShape.sideSlots(5)) {
-      assert.equal(faces[slot]![0].count, 7 * kFaceVertexCount);
+      const face = faces[slot];
+      assert.ok(face);
+      assert.equal(face[0].count, 7 * kFaceVertexCount);
     }
   });
 
@@ -133,7 +137,8 @@ describe("blockGeometry", () => {
         { type: "torus", sides, ringSides: 5, thickness: 0.4 }
       ];
       for (const shape of shapes) {
-        const box = blockGeometry(shape, size).geometry.boundingBox!;
+        const box = blockGeometry(shape, size).geometry.boundingBox;
+        assert.ok(box);
 
         assert.deepEqual(
           [box.min, box.max].map((corner) => corner.toArray().map((value) => Number(value.toFixed(6)))),
@@ -146,7 +151,8 @@ describe("blockGeometry", () => {
 
   test("gives a 4-sided cone a square base and a point at the top centre: a pyramid", () => {
     const { geometry, faces } = blockGeometry({ type: "cone", sides: 4 }, kUnit);
-    const base = faces.bottom![0];
+    assert.ok(faces.bottom);
+    const base = faces.bottom[0];
     const corners = Array.from({ length: base.count }, (_, index) => {
       const point = vertex(geometry, "position", base.start + index);
 
@@ -154,12 +160,14 @@ describe("blockGeometry", () => {
     });
 
     assert.deepEqual(corners, Array.from({ length: 4 }, () => [0.5, -0.5, 0.5]));
-    assert.deepEqual(vertex(geometry, "position", faces["side-0"]![0].start).toArray(), [0, 0.5, 0]);
+    assert.ok(faces["side-0"]);
+    assert.deepEqual(vertex(geometry, "position", faces["side-0"][0].start).toArray(), [0, 0.5, 0]);
   });
 
   test("faces its first side to the front", () => {
     const { geometry, faces } = blockGeometry({ type: "cylinder", sides: 6 }, kUnit);
-    const normal = vertex(geometry, "normal", faces["side-0"]![0].start);
+    assert.ok(faces["side-0"]);
+    const normal = vertex(geometry, "normal", faces["side-0"][0].start);
 
     assert.deepEqual(normal.toArray().map((value) => Number(value.toFixed(6))), [0, 0, 1]);
   });

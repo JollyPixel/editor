@@ -52,7 +52,8 @@ describe("voxel-map asset kind over a real back-end", () => {
         }
       });
       const blockset = backend.catalog.snapshot().assets
-        .find((entry) => entry.kind === BLOCKSET_KIND)!;
+        .find((entry) => entry.kind === BLOCKSET_KIND);
+      assert.ok(blockset);
 
       const linked = new VoxelMapState(kChunkSize);
       linked.blocksets.add({

@@ -36,6 +36,9 @@ export function geometryBounds(
       version
     });
   }
+  if (geometry.boundingBox === null) {
+    throw new Error("geometryBounds: the geometry has no bounding box.");
+  }
 
-  return geometry.boundingBox!;
+  return geometry.boundingBox;
 }

@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -34,7 +35,7 @@ const kTopDownPose = {
 async function probeAtPoint(
   terrain: TerrainPage
 ): Promise<CanvasPixels> {
-  const box = await terrain.viewport.canvas.boundingBox();
+  const box = await measureBox(terrain.viewport.canvas);
   const screen = await terrain.viewport.screenPoint({
     x: kPoint.x,
     y: await terrain.heightAt(kPoint.x, kPoint.z),
@@ -43,7 +44,7 @@ async function probeAtPoint(
 
   return pixelsAround(
     await terrain.capture(),
-    { x: screen.x - box!.x, y: screen.y - box!.y },
+    { x: screen.x - box.x, y: screen.y - box.y },
     kProbeRadius
   );
 }

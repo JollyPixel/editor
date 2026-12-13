@@ -49,7 +49,7 @@ describe("PixelArtCanvas — paint mode", () => {
         })
       );
       assert.ok(
-        group!.getAttribute("transform")?.includes("scale(20)"),
+        group.getAttribute("transform")?.includes("scale(20)"),
         "paint mode: brush size 5 * zoom 4"
       );
 
@@ -62,7 +62,7 @@ describe("PixelArtCanvas — paint mode", () => {
         })
       );
       assert.ok(
-        group!.getAttribute("transform")?.includes("scale(4)"),
+        group.getAttribute("transform")?.includes("scale(4)"),
         "fill mode: size forced to 1, ignoring brush.size=5 -> 1 * zoom 4"
       );
 
@@ -76,7 +76,7 @@ describe("PixelArtCanvas — paint mode", () => {
         })
       );
       assert.ok(
-        group!.getAttribute("transform")?.includes("scale(4)"),
+        group.getAttribute("transform")?.includes("scale(4)"),
         "armed pick: size forced to 1, ignoring brush.size=5 -> 1 * zoom 4"
       );
 

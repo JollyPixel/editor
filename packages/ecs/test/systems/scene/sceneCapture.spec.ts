@@ -130,9 +130,12 @@ describe("Systems.FileScene capture", () => {
   test("writes every live actor back with file ids, data and asset slots", async() => {
     const level = createLevel();
     const { sm, world, scene } = await load(level.file, level);
-    const hero = sm.findActor("hero")!;
+    const hero = sm.findActor("hero");
+    assert.ok(hero);
     hero.transform.local.position = { x: 4, y: 0, z: 0 };
-    hero.findComponent(Patrol)!.speed = 7;
+    const component = hero.findComponent(Patrol);
+    assert.ok(component);
+    component.speed = 7;
     const coin = new Actor(world as any, { name: "coin", parent: hero });
     coin.addComponentAndGet(CoinComponent).value = 3;
 
@@ -164,7 +167,9 @@ describe("Systems.FileScene capture", () => {
   test("writes the layers of an actor only when they are not the default", async() => {
     const level = createLevel();
     const { sm, scene } = await load(level.file, level);
-    sm.findActor("door")!.layers = LayerMask.from([0, 5]);
+    const doorActor = sm.findActor("door");
+    assert.ok(doorActor);
+    doorActor.layers = LayerMask.from([0, 5]);
 
     const { actors } = scene.capture();
 
@@ -187,7 +192,8 @@ describe("Systems.FileScene capture", () => {
     const label = components.create(sign, entry, {
       mode: "edit",
       resolver: { resolve: () => null as never }
-    })!;
+    });
+    assert.ok(label);
 
     components.apply(label, "Label", { text: "new" });
 
@@ -210,7 +216,8 @@ describe("Systems.FileScene capture", () => {
     const label = components.create(sign, entry, {
       mode: "edit",
       resolver: { resolve: () => null as never }
-    })!;
+    });
+    assert.ok(label);
 
     assert.strictEqual(components.apply(label, "Label", { text: "new" }), false);
     assert.deepEqual(components.capture(label), entry);
@@ -219,21 +226,32 @@ describe("Systems.FileScene capture", () => {
   test("reloads a capture into the state it was taken from", async() => {
     const level = createLevel();
     const first = await load(level.file, level);
-    const hero = first.sm.findActor("hero")!;
+    const hero = first.sm.findActor("hero");
+    assert.ok(hero);
     hero.transform.local.position = { x: 4, y: 0, z: 0 };
-    hero.findComponent(Patrol)!.speed = 7;
+    const component = hero.findComponent(Patrol);
+    assert.ok(component);
+    component.speed = 7;
     first.world.createActor("coin").addComponentAndGet(CoinComponent).value = 3;
     const capture = first.scene.capture();
 
     const { sm } = await load(capture, level);
 
-    const reloaded = sm.findActor("hero")!;
-    const patrol = reloaded.findComponent(Patrol)!;
+    const reloaded = sm.findActor("hero");
+    assert.ok(reloaded);
+    const patrol = reloaded.findComponent(Patrol);
+    assert.ok(patrol);
     assert.strictEqual(reloaded.transform.local.position.x, 4);
     assert.strictEqual(patrol.speed, 7);
     assert.strictEqual(patrol.target, sm.findActor("door"));
-    assert.strictEqual(reloaded.findComponent(ModelComponent)!.model, "knight");
-    assert.strictEqual(sm.findActor("coin")!.findComponent(CoinComponent)!.value, 3);
+    const modelComponent = reloaded.findComponent(ModelComponent);
+    assert.ok(modelComponent);
+    assert.strictEqual(modelComponent.model, "knight");
+    const coinActor = sm.findActor("coin");
+    assert.ok(coinActor);
+    const coinComponent = coinActor.findComponent(CoinComponent);
+    assert.ok(coinComponent);
+    assert.strictEqual(coinComponent.value, 3);
   });
 
   test("keeps the anchor an actor sits on", async() => {

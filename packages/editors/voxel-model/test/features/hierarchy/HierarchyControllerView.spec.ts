@@ -24,7 +24,8 @@ describe("HierarchyController view actions", () => {
 
   test("frames a folder's blocks", async() => {
     const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
     const arm = harness.addBlock({ name: "Arm", parentId: folderId });
     harness.addBlock({ name: "Body" });
 
@@ -35,7 +36,8 @@ describe("HierarchyController view actions", () => {
 
   test("collapses and expands a folder's whole subtree", async() => {
     const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
     const arm = harness.addBlock({ name: "Arm", parentId: folderId });
     harness.addBlock({ name: "Hand", parentId: arm.uuid });
 

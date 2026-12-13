@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
 import type {
   EventTag,
@@ -19,15 +22,16 @@ const kTagColumns = [
   "actor",
   "created_at"
 ].join(", ");
+const kTagRowSchema = z.object({
+  asset_id: z.string(),
+  name: z.string(),
+  event_version: z.number(),
+  message: z.nullable(z.string()),
+  actor: z.string(),
+  created_at: z.string()
+});
 
-interface TagRow {
-  asset_id: string;
-  name: string;
-  event_version: number;
-  message: string | null;
-  actor: string;
-  created_at: string;
-}
+type TagRow = z.infer<typeof kTagRowSchema>;
 
 export class SqliteTagTable implements TagLog {
   #database: SqliteDatabase;
@@ -58,7 +62,8 @@ export class SqliteTagTable implements TagLog {
     assetId: string,
     name: string
   ): Promise<EventTag | undefined> {
-    const row = this.#database.get<TagRow>(
+    const row = this.#database.get(
+      kTagRowSchema,
       `SELECT ${kTagColumns}
        FROM tags
        WHERE asset_id = ? AND name = ?`,
@@ -73,7 +78,8 @@ export class SqliteTagTable implements TagLog {
     assetId?: string
   ): Promise<EventTag[]> {
     return this.#database
-      .all<TagRow>(
+      .all(
+        kTagRowSchema,
         `SELECT ${kTagColumns}
          FROM tags
          WHERE ? IS NULL OR asset_id = ?

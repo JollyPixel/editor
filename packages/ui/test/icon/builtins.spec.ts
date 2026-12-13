@@ -17,8 +17,8 @@ describe("Icon built-ins", () => {
   test("a built-in never replaces a glyph registered under its name first", async(t) => {
     const builtin = getIcon("loop");
     const builtinTone = iconTone("loop");
-    assert.notEqual(builtin, null);
-    t.after(() => registerIcon("loop", builtin!, {
+    assert.ok(builtin !== null);
+    t.after(() => registerIcon("loop", builtin, {
       tone: builtinTone ?? undefined
     }));
 

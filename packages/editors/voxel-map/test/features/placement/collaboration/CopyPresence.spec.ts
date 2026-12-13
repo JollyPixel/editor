@@ -29,7 +29,8 @@ describe("CopyPresence", () => {
       partners: [-1, 768, -1]
     }));
 
-    const received = overTheWire(new CopyPresence(source))!;
+    const received = overTheWire(new CopyPresence(source));
+    assert.ok(received);
 
     assert.equal(received.source.id, source.id);
     assert.deepEqual(received.source.snapshot.pivot, { x: 1, y: 0, z: 0 });

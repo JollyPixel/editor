@@ -128,16 +128,20 @@ describe("VoxelWorld — layer identity", () => {
   it("applies concurrent moves of different layers in either order to the same stack", () => {
     const seed = new VoxelWorld(4);
     ["A", "B", "C"].forEach((name) => seed.addLayer(name));
+    const layerA = seed.findLayer("A");
+    assert.ok(layerA);
+    const layerC = seed.findLayer("C");
+    assert.ok(layerC);
     const moves = [
       {
         action: "layer-moved",
-        layerId: seed.findLayer("A")!.id,
-        metadata: { rank: rankBetween(seed.findLayer("C")!.rank, null) }
+        layerId: layerA.id,
+        metadata: { rank: rankBetween(layerC.rank, null) }
       },
       {
         action: "layer-moved",
-        layerId: seed.findLayer("C")!.id,
-        metadata: { rank: rankBetween(null, seed.findLayer("A")!.rank) }
+        layerId: layerC.id,
+        metadata: { rank: rankBetween(null, layerA.rank) }
       }
     ] as const;
     const first = new VoxelWorld(4);

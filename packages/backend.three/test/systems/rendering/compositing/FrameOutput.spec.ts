@@ -28,7 +28,10 @@ describe("Systems.Rendering.FrameOutput", () => {
     const output = new FrameOutput(renderer, new THREE.Texture(), revealed);
 
     function drawn(): THREE.Object3D {
-      return renderer.render.mock.calls.at(-1)!.arguments[0];
+      const call = renderer.render.mock.calls.at(-1);
+      assert.ok(call);
+
+      return call.arguments[0];
     }
 
     return { renderer, compiles, revealed, output, drawn };

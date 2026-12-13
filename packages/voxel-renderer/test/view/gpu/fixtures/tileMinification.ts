@@ -30,7 +30,10 @@ async function poleTopTile(): Promise<HTMLImageElement> {
   const canvas = document.createElement("canvas");
   canvas.width = kTileTexels;
   canvas.height = kTileTexels;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("The fixture canvas has no 2D context.");
+  }
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, kTileTexels, kTileTexels);
   context.fillStyle = "#ff0000";

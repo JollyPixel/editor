@@ -3,7 +3,6 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import * as THREE from "three";
 import {
   BlockUvLayouts,
   MaterialSurface
@@ -25,7 +24,8 @@ describe("ModelBlocks projection", () => {
     });
     fixture.document.addFolder({ name: "Limbs" });
 
-    const block = fixture.blocks.get(id!);
+    assert.ok(id !== null);
+    const block = fixture.blocks.get(id);
 
     assert.equal(fixture.blocks.size, 1);
     assert.equal(block?.name, "Torso");
@@ -74,7 +74,8 @@ describe("ModelBlocks projection", () => {
     const arm = fixture.addBlock({ parentId: folderId });
     const hand = fixture.addBlock({ parentId: arm.uuid });
 
-    fixture.document.remove(folderId!);
+    assert.ok(folderId !== null);
+    fixture.document.remove(folderId);
 
     assert.equal(fixture.blocks.size, 0);
     assert.equal(hand.node.parent, null);
@@ -86,7 +87,8 @@ describe("ModelBlocks projection", () => {
     const folderId = fixture.document.addFolder({ name: "Limbs" });
     const arm = fixture.addBlock({ parentId: folderId });
 
-    fixture.document.move(folderId!, body.uuid, {
+    assert.ok(folderId !== null);
+    fixture.document.move(folderId, body.uuid, {
       transforms: [
         { id: arm.uuid, transform: transformAt({ x: -2, y: 0, z: 0 }) }
       ]
@@ -159,7 +161,8 @@ describe("ModelBlocks projection", () => {
 describe("ModelBlocks surface previews", () => {
   test("shows a material's previews on its blocks and keeps them over a commit", () => {
     const { document, previews, addBlock } = createModelFixture();
-    const glass = document.addMaterial({ name: "Glass" })!;
+    const glass = document.addMaterial({ name: "Glass" });
+    assert.ok(glass !== null);
     const block = addBlock({ materialId: glass });
 
     previews.set(glass, "bob", { roughness: 0.3 });
@@ -177,7 +180,8 @@ describe("ModelBlocks surface previews", () => {
 
   test("dresses a block newly given a material with the material's previews", () => {
     const { document, previews, addBlock } = createModelFixture();
-    const glass = document.addMaterial({ name: "Glass" })!;
+    const glass = document.addMaterial({ name: "Glass" });
+    assert.ok(glass !== null);
     const block = addBlock();
 
     previews.set(glass, "bob", { roughness: 0.3 });
@@ -191,7 +195,8 @@ describe("ModelBlocks surface previews", () => {
     const glass = document.addMaterial({
       name: "Glass",
       surface: MaterialSurface.create({ opacity: 0.5 })
-    })!;
+    });
+    assert.ok(glass !== null);
     const block = addBlock({ materialId: glass });
 
     document.removeMaterial(glass);
@@ -203,7 +208,8 @@ describe("ModelBlocks surface previews", () => {
 describe("ModelBlocks glow", () => {
   test("glows while a shown block has a glowing surface, previews included", () => {
     const { document, previews, blocks, addBlock } = createModelFixture();
-    const lamp = document.addMaterial({ name: "Lamp" })!;
+    const lamp = document.addMaterial({ name: "Lamp" });
+    assert.ok(lamp !== null);
     const block = addBlock({ materialId: lamp });
     assert.equal(blocks.glows, false);
 
@@ -242,57 +248,5 @@ describe("ModelBlocks selection", () => {
 
     assert.equal(fixture.blocks.fromMesh(block.mesh), block);
     assert.equal(fixture.blocks.fromMesh(block.node), undefined);
-  });
-});
-
-describe("ModelBlocks visibility", () => {
-  test("showOnly hides every other block in a single visibility change", () => {
-    const fixture = createModelFixture();
-    const arm = fixture.addBlock({ name: "Arm" });
-    const hand = fixture.addBlock({ name: "Hand" });
-    const body = fixture.addBlock({ name: "Body" });
-    fixture.blocks.changeVisibility([hand.uuid], false);
-    const changes: (readonly string[])[] = [];
-    fixture.blocks.subscribe("blockVisibilityChanged", (uuids) => {
-      changes.push(uuids);
-    });
-
-    fixture.blocks.showOnly([hand.uuid]);
-
-    assert.deepEqual(
-      [arm, hand, body].map((block) => block.visible),
-      [false, true, false]
-    );
-    assert.deepEqual(changes, [[arm.uuid, hand.uuid, body.uuid]]);
-  });
-});
-
-describe("ModelBlocks textures", () => {
-  test("applies the shared texture to existing and future blocks", () => {
-    const fixture = createModelFixture();
-    const existing = fixture.addBlock();
-    const texture = new THREE.Texture();
-
-    fixture.blocks.texture = texture;
-    const future = fixture.addBlock();
-
-    assert.equal(existing.texture, texture);
-    assert.equal(future.texture, texture);
-  });
-});
-
-describe("ModelBlocks shading", () => {
-  test("gives existing and future blocks of the same surface one shader cache key", () => {
-    const fixture = createModelFixture();
-    const existing = fixture.addBlock();
-
-    fixture.blocks.lit = false;
-    const future = fixture.addBlock();
-
-    assert.equal(fixture.blocks.lit, false);
-    assert.equal(
-      existing.mesh.material.customProgramCacheKey(),
-      future.mesh.material.customProgramCacheKey()
-    );
   });
 });

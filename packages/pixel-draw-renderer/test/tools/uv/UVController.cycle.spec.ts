@@ -138,7 +138,8 @@ describe("UVController — cycling through an overlapping stack", () => {
     controller.handleMove({ x: 6, y: 6 });
     controller.handleEnd();
 
-    const stored = map.get(region.id)!;
+    const stored = map.get(region.id);
+    assert.ok(stored);
     assert.deepStrictEqual(
       stored.slotRect("back"),
       { x: 4, y: 4, width: 8, height: 8 },

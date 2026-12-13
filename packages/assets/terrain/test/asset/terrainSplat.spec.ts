@@ -30,7 +30,9 @@ describe("terrain splat", () => {
 
     await room.receive("A", networkCommand({ action: "splat-patched", tiles: [...valid.tiles, invalid] }));
 
-    const { splat } = room.state.terrain.chunk(new ChunkCoord(0, 0))!;
+    const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0));
+    assert.ok(chunk);
+    const { splat } = chunk;
     assert.deepEqual([splat.dominantSlot(64, 0), splat.dominantSlot(32, 0)], [4, 0]);
     const [correction] = room.take("A").filter((message) => message.type === "correction");
     assert.ok(correction !== undefined && correction.data.action === "splat-patched");

@@ -239,14 +239,17 @@ describe("blocksetAssetKind", () => {
       action: "normal-map-toggled",
       metadata: { config: NormalMapConfig.create().toJSON() }
     });
-    const protocol = handler.commands!.live!(roomBinding({
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(roomBinding({
       kind: BLOCKSET_KIND,
       state
     }));
     const expected = NormalMapConfig.create().toJSON();
 
     const snapshot = protocol.snapshot() as BlocksetSnapshot;
-    const encoded = await protocol.encodeSnapshot!() as BlocksetSnapshot;
+    assert.ok(protocol.encodeSnapshot);
+    const encoded = await protocol.encodeSnapshot() as BlocksetSnapshot;
 
     assert.deepEqual(snapshot.pixels.normalMap, expected);
     assert.deepEqual(encoded.pixels.normalMap, expected);

@@ -20,7 +20,11 @@ export function placeShapes(
   const counts = new Map<string, number>();
 
   return Array.from(shapes, (shape) => {
-    const family = /^[a-z]+/u.exec(shape.id)![0];
+    const match = /^[a-z]+/u.exec(shape.id);
+    if (match === null) {
+      throw new Error(`layout example: shape "${shape.id}" has no family prefix.`);
+    }
+    const family = match[0];
     const group = family === "cube" ? "slab" : family;
     const index = counts.get(group) ?? 0;
     counts.set(group, index + 1);

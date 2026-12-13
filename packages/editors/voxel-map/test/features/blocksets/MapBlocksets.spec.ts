@@ -85,8 +85,10 @@ describe("MapBlocksets", () => {
     const engineIds = [...view.document.blocks].map((block) => block.id);
     assert.equal(blocksets.moveBlock(composeBlockId(2, 3), engineIds.indexOf(composeBlockId(2, 1))), true);
 
+    const rockBlockset = sources.opened.get("rock");
+    assert.ok(rockBlockset);
     assert.deepEqual(
-      [...sources.opened.get("rock")!.blockset.blocks].map((block) => block.id),
+      [...rockBlockset.blockset.blocks].map((block) => block.id),
       [3, 1, 2]
     );
   });
@@ -97,8 +99,10 @@ describe("MapBlocksets", () => {
     blocksets.defineBlock({ id: composeBlockId(2, 3), name: "c", shapeId: "cube" });
 
     assert.equal(blocksets.moveBlock(composeBlockId(2, 1), 2), true);
+    const rockBlockset = sources.opened.get("rock");
+    assert.ok(rockBlockset);
     assert.deepEqual(
-      [...sources.opened.get("rock")!.blockset.blocks].map((block) => block.id),
+      [...rockBlockset.blockset.blocks].map((block) => block.id),
       [2, 3, 1]
     );
     assert.equal(blocksets.moveBlock(composeBlockId(2, 2), 1), true);
@@ -124,14 +128,17 @@ describe("MapBlocksets", () => {
     const id = blocksets.duplicateBlock(source);
 
     assert.equal(id, composeBlockId(2, 4));
-    const copy = view.document.blocks.get(id!);
-    const original = view.document.blocks.get(source)!;
+    const copy = view.document.blocks.get(id);
+    const original = view.document.blocks.get(source);
+    assert.ok(original);
     assert.equal(copy?.name, "b copy");
     assert.equal(copy?.materialGroup, "rock/wet");
     assert.deepEqual(copy?.defaultTexture, original.defaultTexture);
     assert.deepEqual(copy?.faceTextures, original.faceTextures);
+    const rockBlockset = sources.opened.get("rock");
+    assert.ok(rockBlockset);
     assert.deepEqual(
-      [...sources.opened.get("rock")!.blockset.blocks].map((block) => block.id),
+      [...rockBlockset.blockset.blocks].map((block) => block.id),
       [1, 2, 4, 3]
     );
   });
@@ -185,7 +192,8 @@ describe("MapBlocksets", () => {
 
   it("builds the pixel islands of a linked blockset until it is unlinked", () => {
     const { sources, relink } = setupMapBlocksets([TERRAIN_BLOCKSET]);
-    const pixels = sources.pixels.get("terrain")!;
+    const pixels = sources.pixels.get("terrain");
+    assert.ok(pixels);
 
     assert.ok(pixels.islandFaces);
     assert.deepEqual(

@@ -60,7 +60,8 @@ describe("ModelHierarchy.move", () => {
     const nested = addBlock({ parentId: block.uuid });
     commands.length = 0;
 
-    hierarchy.move(outer!, anchor.uuid);
+    assert.ok(outer !== null);
+    hierarchy.move(outer, anchor.uuid);
     scene.updateMatrixWorld(true);
 
     assert.equal(document.tree.nodes.findTransformParent(block.uuid), anchor.uuid);
@@ -105,9 +106,10 @@ describe("ModelHierarchy.move", () => {
     const outer = hierarchy.createFolder("Outer", null);
     const inner = hierarchy.createFolder("Inner", outer);
 
-    hierarchy.move(outer!, inner);
+    assert.ok(outer !== null);
+    hierarchy.move(outer, inner);
 
-    assert.equal(document.tree.nodes.get(outer!)?.parentId, null);
+    assert.equal(document.tree.nodes.get(outer)?.parentId, null);
   });
 });
 
@@ -118,7 +120,8 @@ describe("ModelHierarchy.remove", () => {
     addBlock({ name: "Arm", parentId: folderId });
     commands.length = 0;
 
-    hierarchy.remove(folderId!, { withChildren: true });
+    assert.ok(folderId !== null);
+    hierarchy.remove(folderId, { withChildren: true });
 
     assert.deepEqual(hierarchy.nodes(), []);
     assert.equal(blocks.size, 0);
@@ -147,7 +150,8 @@ describe("ModelHierarchy.remove", () => {
     addBlock({ name: "A", parentId: group });
     addBlock({ name: "B", parentId: group });
 
-    hierarchy.remove(group!, { withChildren: false });
+    assert.ok(group !== null);
+    hierarchy.remove(group, { withChildren: false });
 
     assert.deepEqual(readShape(hierarchy.nodes()), ["First", "A", "B", "Last"]);
   });
@@ -170,7 +174,8 @@ describe("ModelHierarchy.remove", () => {
     const folderId = hierarchy.createFolder("Limbs", null);
     addBlock({ name: "Arm", parentId: folderId });
 
-    hierarchy.remove(folderId!, { withChildren: false });
+    assert.ok(folderId !== null);
+    hierarchy.remove(folderId, { withChildren: false });
 
     assert.deepEqual(readShape(hierarchy.nodes()), ["Arm"]);
   });

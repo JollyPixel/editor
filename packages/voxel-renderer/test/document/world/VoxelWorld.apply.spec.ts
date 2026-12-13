@@ -131,9 +131,11 @@ describe("VoxelWorld.applyCommand - applied command", () => {
   it("refuses a layer whose id already exists, and renames a clashing name", () => {
     const { world } = makeWorld("Ground");
 
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
     assert.equal(world.applyCommand({
       action: "added",
-      layerId: world.findLayer("Ground")!.id,
+      layerId: groundLayer.id,
       metadata: { name: "Other", rank: "a", options: {} }
     }), null);
     assert.deepEqual(world.applyCommand({
@@ -149,7 +151,8 @@ describe("VoxelWorld.applyCommand - applied command", () => {
 
   it("renames a layer, keeping names unique", () => {
     const { world } = makeWorld("Bottom", "Top");
-    const top = world.findLayer("Top")!;
+    const top = world.findLayer("Top");
+    assert.ok(top);
 
     const applied = world.applyCommand({
       action: "updated",
@@ -167,7 +170,8 @@ describe("VoxelWorld.applyCommand - applied command", () => {
   it("returns null for a layer command that changes nothing", () => {
     const { world } = makeWorld("Bottom", "Top");
 
-    const bottom = world.findLayer("Bottom")!;
+    const bottom = world.findLayer("Bottom");
+    assert.ok(bottom);
     assert.equal(world.applyCommand({
       action: "layer-moved",
       layerId: bottom.id,
@@ -187,7 +191,8 @@ describe("VoxelWorld.applyCommand - applied command", () => {
 
   it("moves a layer to its rank", () => {
     const { world } = makeWorld("Bottom", "Top");
-    const top = world.findLayer("Top")!;
+    const top = world.findLayer("Top");
+    assert.ok(top);
 
     world.applyCommand({
       action: "layer-moved",
@@ -200,7 +205,8 @@ describe("VoxelWorld.applyCommand - applied command", () => {
 
   it("returns the clone name the world resolved", () => {
     const { world } = makeWorld("Ground");
-    const ground = world.findLayer("Ground")!;
+    const ground = world.findLayer("Ground");
+    assert.ok(ground);
 
     assert.deepEqual(world.applyCommand({
       action: "cloned",
@@ -219,7 +225,9 @@ describe("VoxelWorld.applyCommand - applied command", () => {
     world.placeVoxel("Ground", { position: kOrigin, blockId: 2 });
     emitted.length = 0;
 
-    const layerId = world.findLayer("Ground")!.id;
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    const layerId = groundLayer.id;
     const applied = world.applyCommand({
       action: "voxels-patched",
       layerId,
@@ -244,9 +252,11 @@ describe("VoxelWorld.applyCommand - applied command", () => {
 
     world.transaction(() => {
       world.placeVoxel("Ground", { position: kOrigin, blockId: 2 });
+      const groundLayer = world.findLayer("Ground");
+      assert.ok(groundLayer);
       world.applyCommand({
         action: "voxels-patched",
-        layerId: world.findLayer("Ground")!.id,
+        layerId: groundLayer.id,
         metadata: { cells: [0, 0, 0, 3, 0] }
       });
       world.placeVoxel("Ground", { position: { x: 1, y: 0, z: 0 }, blockId: 4 });

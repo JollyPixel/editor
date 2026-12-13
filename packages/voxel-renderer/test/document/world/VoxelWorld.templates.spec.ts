@@ -117,7 +117,9 @@ describe("VoxelWorld.templates.createFromLayer", () => {
 describe("VoxelWorld.templates.createFromSnapshot", () => {
   it("stores the snapshot voxels and pivot under a fresh id and the given name", () => {
     const world = makeWorld();
-    const snapshot = VoxelTemplate.fromLayer(world.findLayer("Source")!, {
+    const sourceLayer = world.findLayer("Source");
+    assert.ok(sourceLayer);
+    const snapshot = VoxelTemplate.fromLayer(sourceLayer, {
       id: "selection",
       name: "Selection"
     }).transformed(VoxelTransform.fromPacked(kQuarterTurn));
@@ -148,7 +150,9 @@ describe("VoxelWorld.templates.createFromSnapshot", () => {
 describe("VoxelWorld.templates.update", () => {
   it("renames and moves the pivot without touching the voxels", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
 
     assert.equal(world.templates.update(id, {
       name: "Stairs",
@@ -174,7 +178,9 @@ describe("VoxelWorld.templates.update", () => {
 describe("VoxelWorld.templates.place", () => {
   it("puts the pivot on the position", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
 
     assert.equal(world.templates.place(id, {
       layerName: "Target",
@@ -188,7 +194,9 @@ describe("VoxelWorld.templates.place", () => {
 
   it("turns the voxels around the pivot and composes their transforms", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
 
     world.templates.place(id, {
       layerName: "Target",
@@ -203,7 +211,9 @@ describe("VoxelWorld.templates.place", () => {
 
   it("fills only empty cells when overwrite is off", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
     writeVoxel(world, "Target", { x: 0, y: 0, z: 0 }, makeVoxelEntry(9));
 
     world.templates.place(id, {
@@ -218,7 +228,9 @@ describe("VoxelWorld.templates.place", () => {
 
   it("writes nothing for an unknown template or layer, or when every cell is taken", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
     const commands = recordCommands(world);
     const position = { x: 11, y: 2, z: 5 };
 
@@ -231,7 +243,9 @@ describe("VoxelWorld.templates.place", () => {
   it("is undone as one history step", () => {
     const world = makeWorld();
     const history = worldHistory(world);
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
 
     world.templates.place(id, {
       layerName: "Target",
@@ -248,7 +262,9 @@ describe("VoxelWorld.templates.place", () => {
 describe("VoxelWorld.templates.transform", () => {
   it("turns the stored voxels around the pivot", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
 
     assert.equal(world.templates.transform(id, { rotation: 1 }), true);
 
@@ -267,7 +283,9 @@ describe("VoxelWorld.templates.transform", () => {
 
   it("changes nothing for the identity or an unknown template", () => {
     const world = makeWorld();
-    const { id } = world.templates.createFromLayer("Source", { name: "Steps" })!;
+    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
+    assert.ok(sourceTemplate);
+    const { id } = sourceTemplate;
     const commands = recordCommands(world);
 
     assert.equal(world.templates.transform(id, {}), false);

@@ -47,8 +47,11 @@ export class FakeDataChannel implements DataChannelLike {
   deliver(
     count = Number.POSITIVE_INFINITY
   ): void {
-    for (let index = 0; index < count && this.inFlight.length > 0; index++) {
-      const data = this.inFlight.shift()!;
+    for (let index = 0; index < count; index++) {
+      const data = this.inFlight.shift();
+      if (data === undefined) {
+        break;
+      }
       const before = this.bufferedAmount;
       this.bufferedAmount -= data.byteLength;
       this.peer?.receive(this.peer.binaryType === "arraybuffer" ? data.buffer : data);

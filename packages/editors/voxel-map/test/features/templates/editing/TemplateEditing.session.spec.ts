@@ -25,7 +25,9 @@ import {
 describe("TemplateEditing.close", () => {
   test("removes an applied draft and restores the map view, selection and camera", () => {
     const { world, view, selection, context, camera, editing } = templateEditingFixture();
-    const ground = world.findLayer("Ground")!.id;
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    const ground = groundLayer.id;
     editing.open("house");
     paintDraft(world, 2);
     editing.apply();
@@ -59,8 +61,10 @@ describe("TemplateEditing.close", () => {
   test("keeps the draft for a peer still editing it", () => {
     const { world, presence, editing } = templateEditingFixture();
     editing.open("house");
+    const draft = world.findLayerById(DRAFT_LAYER);
+    assert.ok(draft);
     presence.layerSelections = new PeerMarks([
-      [presencePeer("bob"), new VoxelLayerRef(world.findLayerById(DRAFT_LAYER)!.name).key]
+      [presencePeer("bob"), new VoxelLayerRef(draft.name).key]
     ]);
 
     editing.close();
@@ -113,7 +117,9 @@ describe("TemplateEditing with peers", () => {
     const { world, context, log, editing } = templateEditingFixture();
     editing.open("house");
 
-    world.removeLayer(world.findLayerById(DRAFT_LAYER)!.name);
+    const layer = world.findLayerById(DRAFT_LAYER);
+    assert.ok(layer);
+    world.removeLayer(layer.name);
 
     assert.equal(context.draft, null);
     assert.equal(editing.current, null);

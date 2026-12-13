@@ -114,7 +114,9 @@ describe("BlocksetCommandRules", () => {
   test("an older edit of the same block loses, another block passes", () => {
     const { arbiter, state } = harness();
 
-    arbiter.admit(state, blockDefined(4, { timestamp: 2000 }))!.commit();
+    const admission = arbiter.admit(state, blockDefined(4, { timestamp: 2000 }));
+    assert.ok(admission);
+    admission.commit();
 
     assert.strictEqual(
       arbiter.admit(state, blockDefined(4, { clientId: "late", timestamp: 1000 })),
@@ -146,8 +148,12 @@ describe("BlocksetCommandRules", () => {
   test("a stroke is narrowed to the pixels that win, apart from block edits", () => {
     const { arbiter, state } = harness();
 
-    arbiter.admit(state, stroke([{ x: 1, y: 0 }], { timestamp: 2000 }))!.commit();
-    arbiter.admit(state, blockDefined(4, { timestamp: 2000 }))!.commit();
+    const admission = arbiter.admit(state, stroke([{ x: 1, y: 0 }], { timestamp: 2000 }));
+    assert.ok(admission);
+    admission.commit();
+    const definition = arbiter.admit(state, blockDefined(4, { timestamp: 2000 }));
+    assert.ok(definition);
+    definition.commit();
 
     const contested = arbiter.admit(state, stroke(
       [{ x: 0, y: 0 }, { x: 1, y: 0 }],

@@ -18,13 +18,16 @@ import { createHierarchy } from "../helpers/hierarchy/hierarchyController.ts";
 
 async function mountHierarchy() {
   const fixture = createHierarchy();
-  const coinId = fixture.document.addActor({ name: "Coin" })!;
+  const coinId = fixture.document.addActor({ name: "Coin" });
+  assert.ok(coinId !== null);
   const panel = document.createElement("jolly-scene-hierarchy");
   document.body.append(panel);
   panel.attach(fixture.editing);
   await panel.updateComplete;
-  const search = panel.shadowRoot!.querySelector<Search>("jolly-search")!;
-  const tree = panel.shadowRoot!.querySelector<Tree>("jolly-tree")!;
+  const search = panel.renderRoot.querySelector<Search>("jolly-search");
+  assert.ok(search);
+  const tree = panel.renderRoot.querySelector<Tree>("jolly-tree");
+  assert.ok(tree);
   await tree.updateComplete;
 
   return {
@@ -37,7 +40,8 @@ async function mountHierarchy() {
       text: string
     ): Promise<void> {
       await search.open();
-      const input = search.shadowRoot!.querySelector("input")!;
+      const input = search.renderRoot.querySelector("input");
+      assert.ok(input);
       input.value = text;
       input.dispatchEvent(new Event("input", { bubbles: true }));
       await panel.updateComplete;
@@ -106,6 +110,6 @@ describe("HierarchyPanel search", () => {
     await search.updateComplete;
 
     assert.strictEqual(event.defaultPrevented, true);
-    assert.strictEqual(search.shadowRoot!.activeElement?.tagName, "INPUT");
+    assert.strictEqual(search.shadowRoot?.activeElement?.tagName, "INPUT");
   });
 });

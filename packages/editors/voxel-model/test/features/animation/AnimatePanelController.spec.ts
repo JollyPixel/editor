@@ -20,7 +20,10 @@ describe("AnimatePanelController", () => {
   test("badges a clip row with the peers who have it open", () => {
     const { controller, animations, presence } = createPanelHarness();
     animations.link("shared");
-    const clipId = animations.set("shared")!.document.addClip({ name: "Wave" })!;
+    const sharedSet = animations.set("shared");
+    assert.ok(sharedSet);
+    const clipId = sharedSet.document.addClip({ name: "Wave" });
+    assert.ok(clipId !== null);
     const peer = { clientId: "bob", displayName: "Bob", color: "#ff0000" };
     const clip = animationKey("shared", clipId);
     function badges() {
@@ -41,8 +44,11 @@ describe("AnimatePanelController", () => {
   test("falls back to the set and names the peer who deleted the open clip", () => {
     const { controller, animations, animationFocus, presence } = createPanelHarness();
     animations.link("shared");
-    const { document } = animations.set("shared")!;
-    const clipId = document.addClip({ name: "Wave" })!;
+    const sharedSet = animations.set("shared");
+    assert.ok(sharedSet);
+    const { document } = sharedSet;
+    const clipId = document.addClip({ name: "Wave" });
+    assert.ok(clipId !== null);
     animationFocus.focusClip("shared", clipId);
     presence.peers = [{ clientId: "bob", displayName: "Bob", color: "#ff0000" }];
 
@@ -72,8 +78,11 @@ describe("AnimatePanelController", () => {
   test("names the peer who deleted the open clip once the roster knows them", () => {
     const { controller, animations, animationFocus, presence } = createPanelHarness();
     animations.link("shared");
-    const { document } = animations.set("shared")!;
-    const clipId = document.addClip({ name: "Wave" })!;
+    const sharedSet = animations.set("shared");
+    assert.ok(sharedSet);
+    const { document } = sharedSet;
+    const clipId = document.addClip({ name: "Wave" });
+    assert.ok(clipId !== null);
     animationFocus.focusClip("shared", clipId);
 
     document.applyRemote({ action: "clip-removed", id: clipId }, "bob");
@@ -85,11 +94,12 @@ describe("AnimatePanelController", () => {
 
   test("a new clip of the model goes to its own set, even with a shared set focused", async() => {
     const { controller, animations, pick, names } = createPanelHarness();
-    controller.actions!.linkSet(MENU_POINT);
+    assert.ok(controller.actions);
+    controller.actions.linkSet(MENU_POINT);
     await pick("Humanoid");
     names.push("Idle");
 
-    await controller.actions!.newClip(null);
+    await controller.actions.newClip(null);
 
     const { set, clip, ownClips, sharedSets, canShare } = controller.state;
     assert.equal(set?.id, animations.ownSet()?.id);
@@ -101,10 +111,11 @@ describe("AnimatePanelController", () => {
 
   test("a new clip in a shared set goes there, picked from the set menu", async() => {
     const { controller, animationFocus, pick, prompts } = createPanelHarness();
-    controller.actions!.linkSet(MENU_POINT);
+    assert.ok(controller.actions);
+    controller.actions.linkSet(MENU_POINT);
     await pick("Humanoid");
 
-    controller.actions!.newSharedClip(MENU_POINT);
+    controller.actions.newSharedClip(MENU_POINT);
     await pick("In Humanoid");
 
     const { set, clip, sharedSets, ownClips } = controller.state;
@@ -121,9 +132,10 @@ describe("AnimatePanelController", () => {
   test("refuses a clip name its target already has, ignoring case and spaces", async() => {
     const { controller, prompts, names } = createPanelHarness();
     names.push("Walk");
-    await controller.actions!.newClip(null);
+    assert.ok(controller.actions);
+    await controller.actions.newClip(null);
 
-    await controller.actions!.newClip(null);
+    await controller.actions.newClip(null);
     const [, second] = prompts;
 
     assert.equal(second.defaultName, "Clip 1");
@@ -134,8 +146,9 @@ describe("AnimatePanelController", () => {
   test("an inline rename refuses a name another clip of its set has", async() => {
     const { controller, names } = createPanelHarness();
     names.push("Walk", "Run");
-    await controller.actions!.newClip(null);
-    await controller.actions!.newClip(null);
+    assert.ok(controller.actions);
+    await controller.actions.newClip(null);
+    await controller.actions.newClip(null);
     const [walk, run] = controller.state.ownClips;
 
     assert.match(controller.validateRename({ id: run.id, name: "WALK" }) ?? "", /already exists/);
@@ -144,7 +157,8 @@ describe("AnimatePanelController", () => {
 
   test("deleting the focused clip asks first and keeps the model's own set", async() => {
     const { controller, deletes, animations } = createPanelHarness();
-    await controller.actions!.newClip(null);
+    assert.ok(controller.actions);
+    await controller.actions.newClip(null);
 
     await controller.deleteFocused();
 
@@ -156,7 +170,8 @@ describe("AnimatePanelController", () => {
 
   test("unlinks a shared set from its row menu", async() => {
     const { controller, animations, pick, rowAction } = createPanelHarness();
-    controller.actions!.linkSet(MENU_POINT);
+    assert.ok(controller.actions);
+    controller.actions.linkSet(MENU_POINT);
     await pick("Humanoid");
 
     await rowAction("Humanoid", "Unlink from this model");
@@ -167,7 +182,8 @@ describe("AnimatePanelController", () => {
 
   test("exports a shared set from its row menu and imports one from the shared section", async() => {
     const { controller, archiveCalls, pick, rowAction, sectionAction } = createPanelHarness();
-    controller.actions!.linkSet(MENU_POINT);
+    assert.ok(controller.actions);
+    controller.actions.linkSet(MENU_POINT);
     await pick("Humanoid");
 
     await rowAction("Humanoid", "Export…");
@@ -178,10 +194,11 @@ describe("AnimatePanelController", () => {
 
   test("shares the own clips as a named set", async() => {
     const { controller, names } = createPanelHarness();
-    await controller.actions!.newClip(null);
+    assert.ok(controller.actions);
+    await controller.actions.newClip(null);
     names.push("Run");
 
-    await controller.actions!.shareOwnSet();
+    await controller.actions.shareOwnSet();
 
     const { ownClips, sharedSets, canShare } = controller.state;
     assert.deepEqual(ownClips, []);
@@ -191,7 +208,8 @@ describe("AnimatePanelController", () => {
 
   test("changes the length in frames and keeps the duration when the fps changes", async() => {
     const { controller } = createPanelHarness();
-    await controller.actions!.newClip(null);
+    assert.ok(controller.actions);
+    await controller.actions.newClip(null);
 
     controller.changeFrames(48);
     assert.equal(controller.state.clip?.frames, 48);
@@ -202,8 +220,10 @@ describe("AnimatePanelController", () => {
 
   test("files clip settings in the clip's history, not its set's", async() => {
     const { controller, history } = createPanelHarness();
-    await controller.actions!.newClip(null);
-    const { setId, clip } = controller.state.clip!;
+    assert.ok(controller.actions);
+    await controller.actions.newClip(null);
+    assert.ok(controller.state.clip);
+    const { setId, clip } = controller.state.clip;
     const clipScope = animationKey(setId, clip.id);
     const setSteps = history.state(ANIMATION_LIBRARY).undoCount;
 
@@ -218,9 +238,10 @@ describe("AnimatePanelController", () => {
   test("greys out New set, set Rename and Share once the role loses the catalog rights", async() => {
     const source = createSharedSetSource();
     const { controller, pick } = createPanelHarness(source);
-    controller.actions!.linkSet(MENU_POINT);
+    assert.ok(controller.actions);
+    controller.actions.linkSet(MENU_POINT);
     await pick("Humanoid");
-    await controller.actions!.newClip(null);
+    await controller.actions.newClip(null);
 
     source.rights = { create: false, rename: false };
     source.notify();
@@ -243,7 +264,8 @@ describe("AnimatePanelController", () => {
     const { controller, names } = createPanelHarness();
     names.push("Run");
 
-    await controller.actions!.newSet();
+    assert.ok(controller.actions);
+    await controller.actions.newSet();
 
     assert.equal(controller.state.set?.name, "Run");
   });
@@ -255,12 +277,13 @@ describe("AnimatePanelController", () => {
     const { controller, names } = createPanelHarness(source);
     names.push("Run", "Run");
 
-    await controller.actions!.newSet();
+    assert.ok(controller.actions);
+    await controller.actions.newSet();
     assert.equal(controller.state.error, "Could not create \"Run\": disk full");
     assert.equal(controller.state.set, null);
 
     source.create = create;
-    await controller.actions!.newSet();
+    await controller.actions.newSet();
     assert.equal(controller.state.error, null);
   });
 });

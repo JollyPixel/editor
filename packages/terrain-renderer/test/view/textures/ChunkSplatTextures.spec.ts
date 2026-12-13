@@ -22,11 +22,17 @@ function splatLayer(
   coord: ChunkCoord
 ): { indices: Uint8Array; weights: Uint8Array; } {
   const size = SPLAT_TEXEL_COUNT * SPLAT_CHANNELS;
-  const offset = store.layer(coord)! * size;
+  const layer = store.layer(coord);
+  assert.ok(layer !== undefined);
+  const offset = layer * size;
+  const indices = store.splatIndices.image.data;
+  const weights = store.splatWeights.image.data;
+  assert.ok(indices instanceof Uint8Array);
+  assert.ok(weights instanceof Uint8Array);
 
   return {
-    indices: (store.splatIndices.image.data as Uint8Array).subarray(offset, offset + size),
-    weights: (store.splatWeights.image.data as Uint8Array).subarray(offset, offset + size)
+    indices: indices.subarray(offset, offset + size),
+    weights: weights.subarray(offset, offset + size)
   };
 }
 
@@ -35,7 +41,10 @@ function overviewSlot(
   gridX: number,
   gridZ: number
 ): number {
-  return (store.overviewMaterials.image.data as Uint8Array)[gridZ * OVERVIEW_TEXTURE_SIZE + gridX];
+  const data = store.overviewMaterials.image.data;
+  assert.ok(data instanceof Uint8Array);
+
+  return data[gridZ * OVERVIEW_TEXTURE_SIZE + gridX];
 }
 
 describe("ChunkTextureStore splat", () => {

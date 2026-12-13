@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import { GROUND_MATERIAL } from "@jolly-pixel/asset.terrain";
 import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -50,7 +51,7 @@ async function colorAt(
   terrain: TerrainPage,
   point: { x: number; z: number; }
 ): Promise<Rgb> {
-  const box = await terrain.viewport.canvas.boundingBox();
+  const box = await measureBox(terrain.viewport.canvas);
   const screen = await terrain.viewport.screenPoint({
     x: point.x,
     y: await terrain.heightAt(point.x, point.z),
@@ -59,7 +60,7 @@ async function colorAt(
 
   return averageColor(pixelsAround(
     await terrain.capture(),
-    { x: screen.x - box!.x, y: screen.y - box!.y },
+    { x: screen.x - box.x, y: screen.y - box.y },
     kProbeRadius
   ));
 }

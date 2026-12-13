@@ -10,6 +10,7 @@ import {
 import {
   customElement,
   property,
+  query,
   state
 } from "lit/decorators.js";
 import { ref } from "lit/directives/ref.js";
@@ -283,6 +284,12 @@ export class AuditView extends LitElement {
   @state()
   declare _selectedId: number | null;
 
+  @query("input[data-filter=from]")
+  declare private fromInput: HTMLInputElement;
+
+  @query("input[data-filter=to]")
+  declare private toInput: HTMLInputElement;
+
   #pages = new RemoteStateController<AuditPages>(this);
   #toolbarSize = new ResizeObserver(([entry]) => {
     this.style.setProperty(
@@ -467,8 +474,8 @@ export class AuditView extends LitElement {
               type="date"
               data-filter="from"
               .value=${data.from ?? ""}
-              @change=${(event: Event) => {
-                void pages.filter({ from: (event.target as HTMLInputElement).value });
+              @change=${() => {
+                void pages.filter({ from: this.fromInput.value });
               }}
             >
           </label>
@@ -477,8 +484,8 @@ export class AuditView extends LitElement {
               type="date"
               data-filter="to"
               .value=${data.to ?? ""}
-              @change=${(event: Event) => {
-                void pages.filter({ to: (event.target as HTMLInputElement).value });
+              @change=${() => {
+                void pages.filter({ to: this.toInput.value });
               }}
             >
           </label>

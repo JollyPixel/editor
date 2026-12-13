@@ -92,7 +92,9 @@ describe("TerrainPartsRoom", () => {
     assert.equal(document.terrain.size, 0);
 
     deliver(parts(1, 4));
-    assert.equal(document.terrain.chunk(kNear)!.height(0, 0), 4);
+    const chunk = document.terrain.chunk(kNear);
+    assert.ok(chunk);
+    assert.equal(chunk.height(0, 0), 4);
     assert.equal(document.terrain.has(kFar), false);
   });
 
@@ -103,10 +105,13 @@ describe("TerrainPartsRoom", () => {
 
     deliver(manifest(3));
     deliver(sculpt(4, 9));
-    assert.equal(document.terrain.chunk(kNear)!.height(0, 0), 4);
+    const terrainChunk = document.terrain.chunk(kNear);
+    assert.ok(terrainChunk);
+    assert.equal(terrainChunk.height(0, 0), 4);
     deliver(parts(3, 7));
 
-    const chunk = document.terrain.chunk(kNear)!;
+    const chunk = document.terrain.chunk(kNear);
+    assert.ok(chunk);
     assert.equal(chunk.height(0, 0), 7);
     assert.deepEqual(chunk.tileHeights(kTile.x, kTile.z), tileHeights(9));
     assert.equal(room.sent.length, 1);
@@ -136,9 +141,13 @@ describe("TerrainPartsRoom", () => {
     assert.equal(document.terrain.has(kNear), false);
     deliver(parts(1, 4));
 
-    assert.equal(document.terrain.chunk(kNear)!.holes.isHole(10, 10), true);
-    assert.equal(document.terrain.chunk(kNear)!.splat.dominantSlot(10, 10), 5);
-    assert.deepEqual([...document.terrain.overview.materials(kNear)!], [5, 5, 5, 5]);
+    const chunk = document.terrain.chunk(kNear);
+    assert.ok(chunk);
+    assert.equal(chunk.holes.isHole(10, 10), true);
+    assert.equal(chunk.splat.dominantSlot(10, 10), 5);
+    const materials = document.terrain.overview.materials(kNear);
+    assert.ok(materials);
+    assert.deepEqual([...materials], [5, 5, 5, 5]);
   });
 
   test("a new connection subscribes again to the chunks the stream follows", () => {

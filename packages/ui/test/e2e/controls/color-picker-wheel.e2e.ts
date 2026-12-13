@@ -43,7 +43,11 @@ test.describe("color picker: wheel", () => {
     const area = picker.locator(".area.wheel");
     await area.scrollIntoViewIfNeeded();
     const painted = await area.locator("canvas.surface").evaluate((canvas: HTMLCanvasElement) => {
-      const pixel = canvas.getContext("2d")!.getImageData(canvas.width - 2, canvas.height / 2, 1, 1).data;
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("The wheel canvas has no 2D context.");
+      }
+      const pixel = context.getImageData(canvas.width - 2, canvas.height / 2, 1, 1).data;
 
       return pixel[3];
     });
@@ -67,7 +71,11 @@ test.describe("color picker: wheel", () => {
     await page.keyboard.press("Home");
 
     const rim = await area.locator("canvas.surface").evaluate((canvas: HTMLCanvasElement) => {
-      const pixel = canvas.getContext("2d")!.getImageData(canvas.width - 2, canvas.height / 2, 1, 1).data;
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("The wheel canvas has no 2D context.");
+      }
+      const pixel = context.getImageData(canvas.width - 2, canvas.height / 2, 1, 1).data;
 
       return pixel[0] + pixel[1] + pixel[2];
     });
@@ -133,12 +141,15 @@ test.describe("color picker: wheel", () => {
     await expect(readout).toHaveText("#c3567f");
 
     const first = await swatches.first().getAttribute("aria-label");
+    if (first === null || second === null) {
+      throw new Error("A harmony swatch has no label.");
+    }
     await swatches.first().click();
-    await expect(readout).toHaveText(first!.replace("Harmony color ", ""));
+    await expect(readout).toHaveText(first.replace("Harmony color ", ""));
 
     expect(await page.evaluate(() => window.harmonyPicks)).toEqual([
       {
-        value: second!.replace("Harmony color ", "")
+        value: second.replace("Harmony color ", "")
       }
     ]);
   });

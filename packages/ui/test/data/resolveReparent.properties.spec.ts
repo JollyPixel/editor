@@ -73,7 +73,8 @@ function applyMoves(
 ): TreeNode[] {
   let result = structuredClone(nodes) as TreeNode[];
   for (const move of moves) {
-    const node = new TreeSnapshot(result).node(move.id)!;
+    const node = new TreeSnapshot(result).node(move.id);
+    assert.ok(node);
     result = attach(detach(result, move.id), null, move, node);
   }
 
@@ -166,15 +167,17 @@ describe("resolveReparent properties", () => {
         fc.pre(canDrop(drop));
         const next = resolveReparent(drop);
         const snapshot = new TreeSnapshot(next);
-        const target = snapshot.node(drop.targetId)!;
+        const target = snapshot.node(drop.targetId);
+        assert.ok(target);
         const parentId = drop.where === "inside" ? drop.targetId : snapshot.parentId(drop.targetId) ?? null;
-        const level = parentId === null ? next : snapshot.node(parentId)!.children!;
+        const level = parentId === null ? next : snapshot.node(parentId)?.children;
+        assert.ok(level);
         const siblings = level.map((node) => node.id);
         const first = siblings.indexOf(drop.movedIds[0]);
 
         assert.deepEqual(siblings.slice(first, first + drop.movedIds.length), drop.movedIds);
         if (drop.where === "inside") {
-          assert.strictEqual(first + drop.movedIds.length, target.children!.length);
+          assert.strictEqual(first + drop.movedIds.length, target.children?.length);
         }
         else if (drop.where === "above") {
           assert.strictEqual(siblings[first + drop.movedIds.length], drop.targetId);

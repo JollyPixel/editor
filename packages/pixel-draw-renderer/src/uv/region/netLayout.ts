@@ -101,7 +101,11 @@ function bestLayout(
     }
   }
 
-  return best!;
+  if (best === null) {
+    throw new Error("packNet: no candidate width fits the faces.");
+  }
+
+  return best;
 }
 
 function isBetterLayout(

@@ -114,10 +114,11 @@ describe("AssetRoomExtension — deletion", () => {
   test("adds the deleted notice to the outbound protocol", () => {
     const { extension } = harness();
 
+    assert.ok(extension.protocols.outbound);
     assert.ok(
-      extension.protocols.outbound!.events.includes(ASSET_ROOM_DELETED)
+      extension.protocols.outbound.events.includes(ASSET_ROOM_DELETED)
     );
-    const parser = new MessageParser(extension.protocols.outbound!);
+    const parser = new MessageParser(extension.protocols.outbound);
     assert.strictEqual(parser.parse({ type: ASSET_ROOM_DELETED }).ok, true);
   });
 

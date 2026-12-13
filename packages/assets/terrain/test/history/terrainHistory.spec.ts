@@ -39,7 +39,10 @@ import {
 function edgeHeight(
   { document }: Awaited<ReturnType<typeof edgePeerSetup>>
 ): number {
-  return document.terrain.chunk(EDGE_TILE.chunk)!.tileHeights(EDGE_TILE.x, EDGE_TILE.z)[0];
+  const chunk = document.terrain.chunk(EDGE_TILE.chunk);
+  assert.ok(chunk);
+
+  return chunk.tileHeights(EDGE_TILE.x, EDGE_TILE.z)[0];
 }
 
 function heightAt(
@@ -187,7 +190,8 @@ describe("terrain history", () => {
       const tiles = Array.from({ length: MAX_PATCH_TILES + 10 }, (_, index) => {
         return { x: index, z: 0, tile: 0, heights: new Uint8Array([1]) };
       });
-      const merged = compact!([
+      assert.ok(compact);
+      const merged = compact([
         { action: "heights-patched", tiles },
         { action: "heights-patched", tiles: [{ x: 3, z: 0, tile: 0, heights: firstHeights }] }
       ]);
@@ -198,7 +202,7 @@ describe("terrain history", () => {
         (command: TerrainCommand) => (command.action === "heights-patched" ? command.tiles : [])
       );
       assert.equal(written.length, MAX_PATCH_TILES + 10);
-      assert.equal(written.find(({ x }) => x === 3)!.heights, firstHeights);
+      assert.equal(written.find(({ x }) => x === 3)?.heights, firstHeights);
     }
   );
 

@@ -15,7 +15,11 @@ function surfaceBrightness(
 ): Promise<number> {
   return panel.root.evaluate((element: PixelDrawPanel) => {
     element.style.setProperty("color", "var(--color-bg-surface)");
-    const [r, g, b] = getComputedStyle(element).color.match(/\d+/g)!.map(Number);
+    const channels = getComputedStyle(element).color.match(/\d+/g);
+    if (channels === null) {
+      throw new Error("The surface color has no channels.");
+    }
+    const [r, g, b] = channels.map(Number);
     element.style.removeProperty("color");
 
     return r + g + b;

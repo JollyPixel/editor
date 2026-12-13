@@ -49,10 +49,11 @@ describe("foldAssetEvent", () => {
 
   test("upcasts a stored command before the protocol parses it", () => {
     const counter = counterHandler();
+    assert.ok(counter.commands);
     const handler = {
       ...counter,
       commands: {
-        ...counter.commands!,
+        ...counter.commands,
         upcast: upcastLegacyIncrement
       }
     };

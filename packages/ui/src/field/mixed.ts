@@ -1,8 +1,6 @@
-declare const _mixedSymbol: unique symbol;
+export const Mixed = Symbol.for("jolly-pixel.ui.mixed");
 
-export type MixedSymbol = typeof _mixedSymbol;
-
-export const Mixed: MixedSymbol = Symbol.for("jolly-pixel.ui.mixed") as MixedSymbol;
+export type MixedSymbol = typeof Mixed;
 
 export type FieldValue<TValue> = TValue | MixedSymbol;
 

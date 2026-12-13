@@ -51,8 +51,10 @@ describe("UVRegionLayer — free regions", () => {
     map.applyState(region.id, "free");
     map.select("r1", "front");
 
+    const uvBorderView = uvBorderRects(svg).at(-1);
+    assert.ok(uvBorderView);
     assert.strictEqual(
-      uvBorderRects(svg).at(-1)!.style.strokeWidth,
+      uvBorderView.style.strokeWidth,
       "3",
       "selected face border should be thicker"
     );

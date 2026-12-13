@@ -45,7 +45,7 @@ export class PaintStroke {
   #cadence = new CommitCadence();
   #slot: number;
   #tiles: PaintTiles = new Map();
-  #pending = new Map<TileKey, TileCoord>();
+  #pending = new Set<TileKey>();
   #ended = false;
 
   constructor(
@@ -105,17 +105,17 @@ export class PaintStroke {
       });
       for (const tile of tiles) {
         touched.set(tile.key, tile);
-        this.#pending.set(tile.key, tile);
+        this.#pending.add(tile.key);
       }
     }
     if (touched.size > 0) {
-      preview.writeSplat([...touched.keys()].map((key) => this.#tiles.get(key)!));
+      preview.writeSplat([...this.#tiles].flatMap(([key, patch]) => (touched.has(key) ? [patch] : [])));
       this.#cadence.touch(touched.values());
     }
   }
 
   #commit(): void {
-    const patches = [...this.#pending.keys()].map((key) => this.#tiles.get(key)!);
+    const patches = [...this.#tiles].flatMap(([key, patch]) => (this.#pending.has(key) ? [patch] : []));
     this.#pending.clear();
     this.#cadence.reset();
     if (patches.length > 0) {

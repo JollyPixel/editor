@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -53,11 +54,11 @@ test("a hole on a refined chunk opens on its own grid", async({ terrain }) => {
     position: { x: centre.x, y: height + 15, z: centre.z },
     pitch: -Math.PI / 2
   });
-  const box = await terrain.viewport.canvas.boundingBox();
+  const box = await measureBox(terrain.viewport.canvas);
   const screen = await terrain.viewport.screenPoint({ x: centre.x, y: height, z: centre.z });
   const probe = pixelsAround(
     await terrain.capture(),
-    { x: screen.x - box!.x, y: screen.y - box!.y },
+    { x: screen.x - box.x, y: screen.y - box.y },
     kProbeRadius
   );
 

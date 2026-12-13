@@ -1,6 +1,7 @@
 // Import Internal Dependencies
 import { ChunkCoord } from "./ChunkCoord.ts";
 import type { TerrainReader } from "./Terrain.ts";
+import type { TerrainChunk } from "./TerrainChunk.ts";
 
 export function pointHeight(
   terrain: TerrainReader,
@@ -15,6 +16,16 @@ export function pointHeight(
       terrain.sampleAt(Math.round(x), Math.round(z));
   }
 
+  return chunkPointHeight(terrain, coord, chunk, x, z);
+}
+
+function chunkPointHeight(
+  terrain: TerrainReader,
+  coord: ChunkCoord,
+  chunk: TerrainChunk,
+  x: number,
+  z: number
+): number {
   const { tier, resolution } = chunk;
   const origin = coord.originSample;
   const gridX = (x - origin.x) * tier;
@@ -28,7 +39,7 @@ export function pointHeight(
     sampleZ: number
   ): number {
     return sampleX < resolution && sampleZ < resolution ?
-      chunk!.sample(sampleX, sampleZ) :
+      chunk.sample(sampleX, sampleZ) :
       pointHeight(terrain, origin.x + sampleX / tier, origin.z + sampleZ / tier);
   }
   if (fx === 0 && fz === 0) {

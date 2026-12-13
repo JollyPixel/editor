@@ -212,7 +212,8 @@ function pushOperator(
     ) {
       break;
     }
-    output.push(operators.pop()!);
+    operators.pop();
+    output.push(top);
   }
 
   operators.push({
@@ -246,7 +247,8 @@ function drainTo(
       throw new ExpressionError("Unbalanced parenthesis");
     }
 
-    output.push(operators.pop()!);
+    operators.pop();
+    output.push(top);
   }
 
   if (stopAt === "(") {

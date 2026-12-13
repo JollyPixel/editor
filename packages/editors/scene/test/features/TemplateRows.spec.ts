@@ -16,10 +16,12 @@ const kLibraryScene = { id: "library", kind: "scene" };
 describe("TemplateRows", () => {
   test("lists local templates with their instance count, then each library's shared templates", async() => {
     const library = new SceneDocument();
-    const treeId = library.addTemplate({ name: "Tree" })!;
+    const treeId = library.addTemplate({ name: "Tree" });
+    assert.ok(treeId !== null);
     library.changeExported(treeId, true);
     const level = new SceneDocument();
-    const crateId = level.addTemplate({ name: "Crate" })!;
+    const crateId = level.addTemplate({ name: "Crate" });
+    assert.ok(crateId !== null);
     level.changeExported(crateId, true);
     level.addActor({ name: "Crate 1", template: { id: crateId } });
     level.addActor({ name: "Tree 1", template: { id: treeId, scene: kLibraryScene } });

@@ -81,14 +81,14 @@ describe("RenderBatches", () => {
 
     assert.equal(built().length, 1);
     assert.strictEqual(batches.root.parent, scene);
-    assert.strictEqual(built()[0]!.material, material);
+    assert.strictEqual(built()[0].material, material);
     assert.equal(left.visible, false);
     assert.equal(right.visible, false);
     assert.equal(batches.batchCount, 1);
     assert.equal(batches.batchedCount, 2);
 
     const placed = new THREE.Matrix4();
-    built()[0]!.getMatrixAt(1, placed);
+    built()[0].getMatrixAt(1, placed);
     assert.equal(new THREE.Vector3().setFromMatrixPosition(placed).x, 5);
   });
 
@@ -114,7 +114,7 @@ describe("RenderBatches", () => {
     sync();
 
     assert.equal(built().length, 1);
-    assert.equal(built()[0]!.instanceCount, 2);
+    assert.equal(built()[0].instanceCount, 2);
   });
 
   test("follows moved and hidden owners on the next sync", () => {
@@ -130,7 +130,7 @@ describe("RenderBatches", () => {
     hidden.visible = false;
     sync();
 
-    const batch = built()[0]!;
+    const batch = built()[0];
     const placed = new THREE.Matrix4();
     batch.getMatrixAt(0, placed);
     assert.equal(new THREE.Vector3().setFromMatrixPosition(placed).x, 7);
@@ -217,8 +217,8 @@ describe("RenderBatches", () => {
     sync();
 
     assert.equal(hidden.visible, false);
-    assert.equal(built()[0]!.getVisibleAt(0), false);
-    assert.equal(built()[0]!.getVisibleAt(1), true);
+    assert.equal(built()[0].getVisibleAt(0), false);
+    assert.equal(built()[0].getVisibleAt(1), true);
     assert.equal(shown.visible, false);
   });
 

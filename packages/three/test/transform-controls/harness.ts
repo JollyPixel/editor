@@ -97,7 +97,8 @@ export function createHarness(
       ) as THREE.Mesh<THREE.BufferGeometry> | undefined;
       assert.ok(picker, `missing ${key} picker`);
       picker.geometry.computeBoundingBox();
-      const center = picker.geometry.boundingBox!.getCenter(
+      assert.ok(picker.geometry.boundingBox);
+      const center = picker.geometry.boundingBox.getCenter(
         new THREE.Vector3()
       );
 
@@ -179,10 +180,11 @@ export function rotatedAround(
 }
 
 export function assertClose(
-  actual: number,
+  actual: number | null,
   expected: number,
   message = "value"
 ): void {
+  assert.ok(actual !== null, `${message}: expected ${expected}, received null`);
   assert.ok(
     Math.abs(actual - expected) < 1e-6,
     `${message}: expected ${expected}, received ${actual}`

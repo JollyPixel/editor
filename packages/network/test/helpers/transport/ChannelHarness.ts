@@ -157,7 +157,8 @@ export class ChannelHarness {
       port: this.shared.port1,
       open: () => {
         const socket = new RelayedSocket();
-        this.servers.set(this.#connecting!, socket);
+        assert.ok(this.#connecting !== null);
+        this.servers.set(this.#connecting, socket);
 
         return socket;
       },

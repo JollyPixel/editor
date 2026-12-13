@@ -49,6 +49,8 @@ export type RefinedTier = Exclude<ChunkTier, 1>;
 export interface TierArrays {
   readonly heights: THREE.DataArrayTexture;
   readonly holes: THREE.DataArrayTexture;
+  readonly heightData: Float32Array;
+  readonly holeData: Uint8Array;
 }
 
 export interface ChunkTextureStoreOptions {
@@ -81,6 +83,12 @@ export class ChunkTextureStore {
 
   #terrain: TerrainReader;
   #replaced: NonNullable<ChunkTextureStoreOptions["replaced"]>;
+  #base: TierArrays;
+  #lookupData = new Float32Array(LOOKUP_SIZE * LOOKUP_SIZE * kLookupComponents);
+  #overviewData = new Float32Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE);
+  #overviewMaterialData = new Uint8Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE);
+  #splatIndexData = new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS);
+  #splatWeightData = new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS);
   #layers = new Map<ChunkKey, ChunkLayer>();
   #highlighted = new Map<ChunkKey, ChunkCoord>();
   #freeLayers: number[] = [];
@@ -92,17 +100,18 @@ export class ChunkTextureStore {
   ) {
     this.#terrain = terrain;
     this.#replaced = options.replaced ?? (() => undefined);
-    this.heights = createHeightArray(1, MAX_CHUNK_LAYERS);
-    this.splatIndices = createSplatArray();
-    this.splatWeights = createSplatArray();
-    this.holes = createHoleArray(1, MAX_CHUNK_LAYERS);
+    this.#base = createTierArrays(1, MAX_CHUNK_LAYERS);
+    this.heights = this.#base.heights;
+    this.holes = this.#base.holes;
+    this.splatIndices = createSplatArray(this.#splatIndexData);
+    this.splatWeights = createSplatArray(this.#splatWeightData);
     this.#refined = {
       2: new RefinedPool(2),
       4: new RefinedPool(4)
     };
 
     this.lookup = new THREE.DataTexture(
-      new Float32Array(LOOKUP_SIZE * LOOKUP_SIZE * kLookupComponents),
+      this.#lookupData,
       LOOKUP_SIZE,
       LOOKUP_SIZE,
       THREE.RGBAFormat,
@@ -111,7 +120,7 @@ export class ChunkTextureStore {
     configureNearest(this.lookup);
 
     this.overview = new THREE.DataTexture(
-      new Float32Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE),
+      this.#overviewData,
       OVERVIEW_TEXTURE_SIZE,
       OVERVIEW_TEXTURE_SIZE,
       THREE.RedFormat,
@@ -120,7 +129,7 @@ export class ChunkTextureStore {
     configureNearest(this.overview);
 
     this.overviewMaterials = new THREE.DataTexture(
-      new Uint8Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE),
+      this.#overviewMaterialData,
       OVERVIEW_TEXTURE_SIZE,
       OVERVIEW_TEXTURE_SIZE,
       THREE.RedFormat,
@@ -160,11 +169,11 @@ export class ChunkTextureStore {
     for (const key of [...this.#layers.keys()]) {
       this.#release(key);
     }
-    (this.lookup.image.data as Float32Array).fill(0);
+    this.#lookupData.fill(0);
     this.lookup.needsUpdate = true;
-    (this.overview.image.data as Float32Array).fill(0);
+    this.#overviewData.fill(0);
     this.overview.needsUpdate = true;
-    (this.overviewMaterials.image.data as Uint8Array).fill(0);
+    this.#overviewMaterialData.fill(0);
     this.overviewMaterials.needsUpdate = true;
   }
 
@@ -252,7 +261,7 @@ export class ChunkTextureStore {
   ): void {
     const previous = this.#highlighted;
     this.#highlighted = new Map([...coords].map((coord) => [coord.key, coord]));
-    const lookup = this.lookup.image.data as Float32Array;
+    const lookup = this.#lookupData;
     for (const coord of new Map([...previous, ...this.#highlighted]).values()) {
       const slot = lookupSlot(coord) * kLookupComponents;
       const known = lookup[slot + kKnownComponent] % HIGHLIGHT_FLAG;
@@ -353,7 +362,7 @@ export class ChunkTextureStore {
     coord: ChunkCoord
   ): void {
     const slot = lookupSlot(coord) * kLookupComponents;
-    const lookup = this.lookup.image.data as Float32Array;
+    const lookup = this.#lookupData;
     const taken = lookup[slot + kKnownComponent] !== 0 &&
       (lookup[slot + 1] !== coord.x || lookup[slot + 2] !== coord.z);
     if (taken) {
@@ -369,7 +378,7 @@ export class ChunkTextureStore {
     layer: number,
     known: number
   ): void {
-    const lookup = this.lookup.image.data as Float32Array;
+    const lookup = this.#lookupData;
     const flag = this.#highlighted.has(coord.key) ? HIGHLIGHT_FLAG : 0;
     lookup.set([layer, coord.x, coord.z, known + flag], lookupSlot(coord) * kLookupComponents);
     this.lookup.needsUpdate = true;
@@ -379,7 +388,7 @@ export class ChunkTextureStore {
     coord: ChunkCoord
   ): void {
     const slot = lookupSlot(coord) * kLookupComponents;
-    const lookup = this.lookup.image.data as Float32Array;
+    const lookup = this.#lookupData;
     if (lookup[slot + 1] !== coord.x || lookup[slot + 2] !== coord.z) {
       return;
     }
@@ -408,8 +417,8 @@ export class ChunkTextureStore {
       return;
     }
 
-    const data = this.overview.image.data as Float32Array;
-    const slots = this.overviewMaterials.image.data as Uint8Array;
+    const data = this.#overviewData;
+    const slots = this.#overviewMaterialData;
     const originX = overviewTexel(coord.x);
     const originZ = overviewTexel(coord.z);
     for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
@@ -434,8 +443,8 @@ export class ChunkTextureStore {
 
     const { indices, weights } = chunk.splat.copy();
     const offset = entry.layer * kSplatLayerBytes;
-    (this.splatIndices.image.data as Uint8Array).set(indices, offset);
-    (this.splatWeights.image.data as Uint8Array).set(weights, offset);
+    this.#splatIndexData.set(indices, offset);
+    this.#splatWeightData.set(weights, offset);
     for (const array of [this.splatIndices, this.splatWeights]) {
       array.addLayerUpdate(entry.layer);
       array.needsUpdate = true;
@@ -451,9 +460,8 @@ export class ChunkTextureStore {
       return;
     }
 
-    const holes = this.#tierArrays(entry.tier).holes;
+    const { holes, holeData: data } = this.#tierArrays(entry.tier);
     const { texels } = holePyramidSize(entry.tier);
-    const data = holes.image.data as Uint8Array;
     writeHolePyramid(
       chunk.holes,
       data.subarray(entry.tierLayer * texels, (entry.tierLayer + 1) * texels),
@@ -473,10 +481,9 @@ export class ChunkTextureStore {
         continue;
       }
 
-      const heights = this.#tierArrays(entry.tier).heights;
+      const { heights, heightData } = this.#tierArrays(entry.tier);
       const size = apronSize(entry.tier) ** 2;
-      const apron = (heights.image.data as Float32Array)
-        .subarray(entry.tierLayer * size, (entry.tierLayer + 1) * size);
+      const apron = heightData.subarray(entry.tierLayer * size, (entry.tierLayer + 1) * size);
       if (entry.tier === 1) {
         writeApron(this.#terrain, coord, apron, samples);
       }
@@ -491,7 +498,7 @@ export class ChunkTextureStore {
   #tierArrays(
     tier: ChunkTier
   ): TierArrays {
-    return tier === 1 ? this : this.#refined[tier].arrays;
+    return tier === 1 ? this.#base : this.#refined[tier].arrays;
   }
 }
 
@@ -507,10 +514,7 @@ class RefinedPool {
     tier: RefinedTier
   ) {
     this.#tier = tier;
-    this.arrays = {
-      heights: createHeightArray(tier, 1),
-      holes: createHoleArray(tier, 1)
-    };
+    this.arrays = createTierArrays(tier, 1);
   }
 
   claim(): { layer: number; grown: boolean; } {
@@ -542,11 +546,11 @@ class RefinedPool {
   #grow(
     capacity: number
   ): void {
-    const heights = createHeightArray(this.#tier, capacity);
-    const holes = createHoleArray(this.#tier, capacity);
+    const arrays = createTierArrays(this.#tier, capacity);
+    const { heights, holes } = arrays;
     if (this.#capacity > 0) {
-      (heights.image.data as Float32Array).set(this.arrays.heights.image.data as Float32Array);
-      (holes.image.data as Uint8Array).set(this.arrays.holes.image.data as Uint8Array);
+      arrays.heightData.set(this.arrays.heightData);
+      arrays.holeData.set(this.arrays.holeData);
       for (let layer = 0; layer < this.#capacity; layer++) {
         heights.addLayerUpdate(layer);
         holes.addLayerUpdate(layer);
@@ -555,7 +559,7 @@ class RefinedPool {
       holes.needsUpdate = true;
     }
     this.dispose();
-    this.arrays = { heights, holes };
+    this.arrays = arrays;
     this.#capacity = capacity;
   }
 }
@@ -577,35 +581,37 @@ function overviewTexel(
   return (((chunk % LOOKUP_SIZE) + LOOKUP_SIZE) % LOOKUP_SIZE) * OVERVIEW_SAMPLES;
 }
 
-function createHeightArray(
+function createTierArrays(
   tier: ChunkTier,
   layers: number
-): THREE.DataArrayTexture {
+): TierArrays {
   const size = apronSize(tier);
-  const array = new THREE.DataArrayTexture(new Float32Array(size * size * layers), size, size, layers);
-  array.format = THREE.RedFormat;
-  array.type = THREE.FloatType;
-  configureNearest(array);
+  const heightData = new Float32Array(size * size * layers);
+  const heights = new THREE.DataArrayTexture(heightData, size, size, layers);
+  heights.format = THREE.RedFormat;
+  heights.type = THREE.FloatType;
+  configureNearest(heights);
 
-  return array;
-}
-
-function createHoleArray(
-  tier: ChunkTier,
-  layers: number
-): THREE.DataArrayTexture {
   const { width, height, texels } = holePyramidSize(tier);
-  const array = new THREE.DataArrayTexture(new Uint8Array(texels * layers), width, height, layers);
-  array.format = THREE.RedFormat;
-  array.type = THREE.UnsignedByteType;
-  configureNearest(array);
+  const holeData = new Uint8Array(texels * layers);
+  const holes = new THREE.DataArrayTexture(holeData, width, height, layers);
+  holes.format = THREE.RedFormat;
+  holes.type = THREE.UnsignedByteType;
+  configureNearest(holes);
 
-  return array;
+  return {
+    heights,
+    holes,
+    heightData,
+    holeData
+  };
 }
 
-function createSplatArray(): THREE.DataArrayTexture {
+function createSplatArray(
+  data: Uint8Array
+): THREE.DataArrayTexture {
   const array = new THREE.DataArrayTexture(
-    new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS),
+    data,
     SPLAT_TEXELS,
     SPLAT_TEXELS,
     MAX_CHUNK_LAYERS

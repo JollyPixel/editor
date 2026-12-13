@@ -51,7 +51,8 @@ describe("SceneGizmo", () => {
         canTransform: () => true
       }
     });
-    const helper = scene.children.find((child) => child !== crate)!;
+    const helper = scene.children.find((child) => child !== crate);
+    assert.ok(helper);
 
     selection.select(["crate"]);
     assert.equal(helper.visible, true);

@@ -21,7 +21,10 @@ describe("terrain paint history", () => {
     async() => {
       const { history, document, server, route, skipped } = await historySetup();
       function edgeSplat() {
-        return document.terrain.chunk(EDGE_TILE.chunk)!.splat.tile(EDGE_TILE.x, EDGE_TILE.z);
+        const chunk = document.terrain.chunk(EDGE_TILE.chunk);
+        assert.ok(chunk);
+
+        return chunk.splat.tile(EDGE_TILE.x, EDGE_TILE.z);
       }
       history.record("terrain", null, () => document.patchSplat([{ tile: EDGE_TILE, splat: splatTile(3) }]));
       await route();
@@ -34,7 +37,9 @@ describe("terrain paint history", () => {
       assert.equal(history.undo("terrain"), true);
       await route();
       assert.deepEqual(edgeSplat(), splatTile(0));
-      assert.equal(document.terrain.chunk(EDGE_TILE.chunk)!.tileHeights(EDGE_TILE.x, EDGE_TILE.z)[0], 6);
+      const chunk = document.terrain.chunk(EDGE_TILE.chunk);
+      assert.ok(chunk);
+      assert.equal(chunk.tileHeights(EDGE_TILE.x, EDGE_TILE.z)[0], 6);
       assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
 
       history.record("terrain", null, () => document.patchSplat([{ tile: EDGE_TILE, splat: splatTile(3) }]));
@@ -60,7 +65,9 @@ describe("terrain paint history", () => {
     assert.equal(history.undo("terrain"), true);
     await route();
 
-    const { splat } = server.state.terrain.chunk(EDGE_TILE.chunk)!;
+    const chunk = server.state.terrain.chunk(EDGE_TILE.chunk);
+    assert.ok(chunk);
+    const { splat } = chunk;
     assert.deepEqual(splat.tile(EDGE_TILE.x, EDGE_TILE.z), splatTile(5));
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });

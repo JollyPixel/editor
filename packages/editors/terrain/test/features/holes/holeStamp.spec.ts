@@ -39,8 +39,11 @@ function holesAround(
   for (let quadZ = z - 4; quadZ <= z + 4; quadZ++) {
     for (let quadX = x - 4; quadX <= x + 4; quadX++) {
       const chunk = terrain.chunk(ChunkCoord.containing(quadX, quadZ));
-      const origin = chunk?.coord.originSample;
-      if (chunk !== undefined && chunk.holes.isHole(quadX - origin!.x, quadZ - origin!.z)) {
+      if (chunk === undefined) {
+        continue;
+      }
+      const origin = chunk.coord.originSample;
+      if (chunk.holes.isHole(quadX - origin.x, quadZ - origin.z)) {
         found.push(`${quadX},${quadZ}`);
       }
     }
@@ -73,8 +76,10 @@ describe("holeStamp", () => {
 
     stampAndWrite(terrain, { x: 10.125, z: 10.125, radius: 0.1, mode: "cut" });
 
-    const { holes } = terrain.chunk(coord)!;
-    assert.deepEqual([holes.isHole(40, 40), holes.isHole(41, 40), terrain.chunk(coord)!.holeAt(10, 10)], [
+    const chunk = terrain.chunk(coord);
+    assert.ok(chunk);
+    const { holes } = chunk;
+    assert.deepEqual([holes.isHole(40, 40), holes.isHole(41, 40), chunk.holeAt(10, 10)], [
       true,
       false,
       true

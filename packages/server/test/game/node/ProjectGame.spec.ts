@@ -55,9 +55,10 @@ describe("ProjectGame", () => {
         revision
       }
     );
+    assert.ok(revision !== undefined);
     assert.equal(
       player.artifacts[texture],
-      `builds/${texture}/${encodeURIComponent(revision!)}/grass.png`
+      `builds/${texture}/${encodeURIComponent(revision)}/grass.png`
     );
     assert.deepEqual(tester.assets.assets.map(({ id }) => id), [scene]);
     assert.deepEqual(Object.keys(tester.artifacts), [scene]);
@@ -80,7 +81,10 @@ describe("ProjectGame", () => {
   test("serves an artifact for good only at the current revision", async() => {
     await using project = await gameProject();
     const texture = await project.create("textures/grass.png", "png");
-    const revision = project.backend.catalog.record(texture)!.revision!;
+    const record = project.backend.catalog.record(texture);
+    assert.ok(record);
+    const revision = record.revision;
+    assert.ok(revision !== undefined);
 
     const current = await project.game.playable(account("player")).artifact(texture, revision);
     const stale = await project.game.playable(account("player")).artifact(texture, "older");
@@ -94,7 +98,10 @@ describe("ProjectGame", () => {
   test("serves a script's build at its module path, for good only at the current revision", async() => {
     await using project = await gameProject();
     const script = await project.create("scripts/my player.ts", "export {};");
-    const revision = project.backend.catalog.record(script)!.revision!;
+    const record = project.backend.catalog.record(script);
+    assert.ok(record);
+    const revision = record.revision;
+    assert.ok(revision !== undefined);
 
     const player = project.game.playable(account("player"));
 

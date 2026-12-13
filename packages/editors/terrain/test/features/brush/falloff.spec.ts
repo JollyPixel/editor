@@ -29,9 +29,12 @@ describe("falloff", () => {
         assert.equal(distance, null);
       }
       else {
-        assert.ok(Math.abs(falloffWeight(curve, distance!) - 0.5) < 1e-5, curve);
+        assert.ok(distance !== null);
+        assert.ok(Math.abs(falloffWeight(curve, distance) - 0.5) < 1e-5, curve);
       }
     }
-    assert.ok(Math.abs(halfWeightDistance("linear")! - 0.5) < 1e-6);
+    const linearHalfWeightDistance = halfWeightDistance("linear");
+    assert.ok(linearHalfWeightDistance !== null);
+    assert.ok(Math.abs(linearHalfWeightDistance - 0.5) < 1e-6);
   });
 });

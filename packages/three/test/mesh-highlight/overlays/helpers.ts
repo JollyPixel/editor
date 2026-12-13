@@ -42,8 +42,11 @@ export function outlineBounds(
   overlay: HighlightSilhouette
 ): THREE.Box3 {
   overlay.geometry.computeBoundingBox();
+  if (overlay.geometry.boundingBox === null) {
+    throw new Error("outlineBounds: the outline geometry has no bounding box.");
+  }
 
-  return overlay.geometry.boundingBox!;
+  return overlay.geometry.boundingBox;
 }
 
 export function findBackPass(

@@ -24,7 +24,12 @@ function createFollowing(
       return { x: 256, y: 256 };
     },
     poses: {
-      under: (uuid) => document.tree.nodes.block(uuid)!.transform,
+      under: (uuid) => {
+        const block = document.tree.nodes.block(uuid);
+        assert.ok(block);
+
+        return block.transform;
+      },
       mirror: () => []
     },
     access: model.access,
@@ -34,7 +39,12 @@ function createFollowing(
   return {
     ...model,
     hierarchy,
-    trackPaths: () => model.set.set.clip(model.clipId)!.toJSON().tracks.map(({ path }) => path),
+    trackPaths: () => {
+      const clip = model.set.set.clip(model.clipId);
+      assert.ok(clip);
+
+      return clip.toJSON().tracks.map(({ path }) => path);
+    },
     bindings: () => document.tree.animationSets.get("walk")?.bindings ?? []
   };
 }
@@ -85,7 +95,9 @@ describe("AnimationFollow", () => {
 
   test("a reparent remaps, moving back clears the remap, and a folder-only move writes nothing", () => {
     const { document, hierarchy, ids, bindings } = createFollowing();
-    const limbs = document.tree.nodes.get(ids.arm)!.parentId;
+    const node = document.tree.nodes.get(ids.arm);
+    assert.ok(node);
+    const limbs = node.parentId;
 
     hierarchy.move(ids.arm, null);
     assert.deepEqual(bindings(), [{ path: "Body/Arm", target: "Arm" }]);
@@ -93,7 +105,8 @@ describe("AnimationFollow", () => {
     hierarchy.move(ids.arm, limbs);
     assert.deepEqual(bindings(), []);
 
-    const group = document.addFolder({ name: "Group", parentId: ids.body })!;
+    const group = document.addFolder({ name: "Group", parentId: ids.body });
+    assert.ok(group !== null);
     hierarchy.move(ids.arm, group);
     assert.deepEqual(bindings(), []);
   });

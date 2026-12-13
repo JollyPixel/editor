@@ -57,7 +57,9 @@ describe("slotCells properties", () => {
 
         assert.strictEqual(cells.length, candidates.length);
         assert.strictEqual(cells[0][start], bounds[start]);
-        assert.strictEqual(cells.at(-1)![start] + cells.at(-1)![size], bounds[start] + bounds[size]);
+        const rect = cells.at(-1);
+        assert.ok(rect);
+        assert.strictEqual(rect[start] + rect[size], bounds[start] + bounds[size]);
         cells.forEach((cell, index) => {
           assert.strictEqual(cell[crossStart], bounds[crossStart]);
           assert.strictEqual(cell[crossSize], bounds[crossSize]);

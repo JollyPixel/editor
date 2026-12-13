@@ -16,7 +16,10 @@ describe("terrain hole history", () => {
   test("a cut undoes to the filled tile, skipped once a peer has cut that tile again", async() => {
     const { history, document, server, route, skipped } = await historySetup();
     function edgeHoles() {
-      return server.state.terrain.chunk(EDGE_TILE.chunk)!.holes.tile(EDGE_TILE.x, EDGE_TILE.z);
+      const chunk = server.state.terrain.chunk(EDGE_TILE.chunk);
+      assert.ok(chunk);
+
+      return chunk.holes.tile(EDGE_TILE.x, EDGE_TILE.z);
     }
     history.record("terrain", null, () => document.patchHoles([{ tile: EDGE_TILE, holes: holeTile(true) }]));
     await route();
@@ -47,7 +50,9 @@ describe("terrain hole history", () => {
     assert.equal(history.undo("terrain"), true);
     await route();
 
-    const { holes } = server.state.terrain.chunk(EDGE_TILE.chunk)!;
+    const chunk = server.state.terrain.chunk(EDGE_TILE.chunk);
+    assert.ok(chunk);
+    const { holes } = chunk;
     assert.deepEqual(holes.tile(EDGE_TILE.x, EDGE_TILE.z), holeTile(true));
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });

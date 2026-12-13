@@ -136,7 +136,8 @@ describe("transport parity properties", () => {
 
   for (const name of ["loopback", "channel", "websocket", "deflate websocket"]) {
     test(`${name} delivers each room's payloads in order, both ways`, async() => {
-      const stack = stacks.find((candidate) => candidate.name === name)!;
+      const stack = stacks.find((candidate) => candidate.name === name);
+      assert.ok(stack);
 
       await fc.assert(
         fc.asyncProperty(
@@ -169,7 +170,8 @@ describe("transport parity properties", () => {
                 await waitFor(() => payloadsFrom(extension, clientId).length === expected.length);
                 assert.deepStrictEqual(payloadsFrom(extension, clientId), expected);
 
-                const handle = extension.clients.find((candidate) => candidate.id === clientId)!;
+                const handle = extension.clients.find((candidate) => candidate.id === clientId);
+                assert.ok(handle);
                 for (const [room, payload] of deliveries) {
                   if (room === index) {
                     handle.send(payload);

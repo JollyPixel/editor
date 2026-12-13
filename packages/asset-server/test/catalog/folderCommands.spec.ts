@@ -147,8 +147,10 @@ describe("catalog folder commands", () => {
       path: "../outside"
     });
 
+    const lastDirect = commands.lastDirect();
+    assert.ok(lastDirect);
     assert.strictEqual(
-      (commands.lastDirect()!.payload as { type: string; }).type,
+      (lastDirect.payload as { type: string; }).type,
       CATALOG_REJECTED
     );
     assert.deepEqual(await commands.sync.source.folders(), []);
@@ -184,8 +186,10 @@ describe("catalog folder commands", () => {
     ] as const) {
       await commands.send(command);
 
+      const lastDirect = commands.lastDirect();
+      assert.ok(lastDirect);
       assert.strictEqual(
-        (commands.lastDirect()!.payload as { type: string; }).type,
+        (lastDirect.payload as { type: string; }).type,
         CATALOG_REJECTED,
         command.type
       );

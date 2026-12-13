@@ -43,7 +43,10 @@ function layerId(
   view: VoxelView,
   name: string
 ): string {
-  return view.document.world.findLayer(name)!.id;
+  const layer = view.document.world.findLayer(name);
+  assert.ok(layer);
+
+  return layer.id;
 }
 
 describe("VoxelView - composite layers", () => {

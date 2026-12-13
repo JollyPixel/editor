@@ -55,8 +55,10 @@ describe("registerAssetRooms — admission", () => {
     await harness.join("A");
 
     assert.strictEqual(harness.sync.states.has(harness.assetId), true);
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
     assert.deepEqual(
-      harness.clients.get("A")!.received.at(-1),
+      clientA.received.at(-1),
       {
         room: new AssetRoom("counter", harness.assetId).toString(),
         kind: "message",
@@ -92,7 +94,9 @@ describe("registerAssetRooms — admission", () => {
 
     const appended = (await harness.sync.eventStore.reader.list(harness.assetId))
       .filter((event) => event.eventType === COUNTER_INCREMENTED);
-    const errors = harness.clients.get("A")!.received
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
+    const errors = clientA.received
       .filter((envelope) => (envelope as { kind: string; }).kind === "error");
 
     assert.strictEqual(appended.length, 0);
@@ -123,22 +127,29 @@ describe("registerAssetRooms — live room opening", () => {
 
     await harness.join("A");
 
-    assert.deepEqual(harness.clients.get("A")!.received, []);
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
+    assert.deepEqual(clientA.received, []);
     assert.strictEqual(harness.sync.states.has(harness.assetId), false);
   });
 
   test("a live protocol sees the asset path and reads project files outside reserved paths", async() => {
     const bindings: AssetRoomBinding<CounterState>[] = [];
     const inner = liveCounterHandler();
+    assert.ok(inner.commands);
     await using harness = await roomHarness({
       handler: {
         ...inner,
         commands: {
-          ...inner.commands!,
+          ...inner.commands,
           live: (binding) => {
             bindings.push(binding);
 
-            return inner.commands!.live!(binding);
+            assert.ok(inner.commands);
+
+            assert.ok(inner.commands.live);
+
+            return inner.commands.live(binding);
           }
         }
       }
@@ -211,13 +222,17 @@ describe("registerAssetRooms — relay", () => {
     await harness.send("A", { action: "nudge", to: "B" });
     await harness.send("A", { action: "nudge" });
 
-    assert.deepEqual(payloads(harness.clients.get("B")!).at(-1), {
+    const clientB = harness.clients.get("B");
+    assert.ok(clientB);
+    assert.deepEqual(payloads(clientB).at(-1), {
       type: "nudged",
       from: "A"
     });
     assert.strictEqual((await harness.sync.eventStore.reader.list(harness.assetId)).length, before);
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
     assert.strictEqual(
-      harness.clients.get("A")!.received
+      clientA.received
         .filter((envelope) => (envelope as { kind: string; }).kind === "error").length,
       1
     );

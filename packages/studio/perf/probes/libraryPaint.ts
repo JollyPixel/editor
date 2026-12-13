@@ -86,7 +86,10 @@ for (let round = 0; round < Number(args.rounds); round++) {
 
       return record;
     }, kPaintKey);
-    const click = shell.clicks.at(-1)!;
+    const click = shell.clicks.at(-1);
+    if (click === undefined) {
+      throw new Error("libraryPaint: no click was recorded.");
+    }
     const ready = probe.states.find(({ state }) => state === "ready")?.t ?? Number.NaN;
     report(round, click, ready, paint);
   }
@@ -111,7 +114,8 @@ function report(
   const waves: PaintCall[][] = [];
   for (const put of library) {
     const wave = waves.at(-1);
-    if (wave === undefined || put.t - wave.at(-1)!.t > kWaveGapMs) {
+    const previous = wave?.at(-1);
+    if (wave === undefined || previous === undefined || put.t - previous.t > kWaveGapMs) {
       waves.push([put]);
     }
     else {
@@ -129,7 +133,7 @@ function report(
   console.log(
     `round ${round}: ready ${since(ready)} ms,`,
     `library puts ${library.length} in ${waves.length} waves:`,
-    waves.map((wave) => `${since(wave[0].t)}-${since(wave.at(-1)!.t)} (${wave.length})`).join(", ")
+    waves.map((wave) => `${since(wave[0].t)}-${since(wave[wave.length - 1].t)} (${wave.length})`).join(", ")
   );
   console.log(`  puts (ms:drawn px) ${library.map(
     ({ t, drawn, cached }) => `${since(t)}:${cached === true ? "cached" : drawn}`

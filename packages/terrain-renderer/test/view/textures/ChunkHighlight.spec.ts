@@ -16,7 +16,10 @@ function knownComponent(
   store: ChunkTextureStore,
   coord: ChunkCoord
 ): number {
-  return (store.lookup.image.data as Float32Array)[lookupSlot(coord) * 4 + 3];
+  const data = store.lookup.image.data;
+  assert.ok(data instanceof Float32Array);
+
+  return data[lookupSlot(coord) * 4 + 3];
 }
 
 describe("ChunkTextureStore highlight", () => {

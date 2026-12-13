@@ -71,9 +71,13 @@ describe("PixelDocument", () => {
         ["uv-region-state-changed"]
       );
       doc.undo();
-      assert.deepEqual(doc.uv.get(region.id)!.toJSON(), region.toJSON());
+      const uvRegion = doc.uv.get(region.id);
+      assert.ok(uvRegion);
+      assert.deepEqual(uvRegion.toJSON(), region.toJSON());
       doc.redo();
-      assert.equal(doc.uv.get(region.id)!.bounds.width, 3);
+      const stored = doc.uv.get(region.id);
+      assert.ok(stored);
+      assert.equal(stored.bounds.width, 3);
     });
 
     test("emits a command for local edits and none for remote commands", () => {

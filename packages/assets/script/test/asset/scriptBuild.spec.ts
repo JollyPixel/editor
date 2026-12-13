@@ -36,7 +36,8 @@ async function build(
 ): Promise<string> {
   const state = handler.create("asset");
   handler.load(state, kEncoder.encode(source));
-  const bytes = await handler.build!.build(state, kEncoder.encode(source));
+  assert.ok(handler.build);
+  const bytes = await handler.build.build(state, kEncoder.encode(source));
 
   return kDecoder.decode(bytes);
 }

@@ -229,7 +229,8 @@ export class VoxelTemplates implements Iterable<VoxelTemplate> {
   applyCommand(
     command: VoxelTemplateCommand
   ): VoxelTemplateCommand | null {
-    switch (command.action) {
+    const { action } = command;
+    switch (action) {
       case "template-defined": {
         const template = deserializeVoxelTemplate(command.template);
         this.#templates.set(template.id, template);
@@ -248,9 +249,9 @@ export class VoxelTemplates implements Iterable<VoxelTemplate> {
       case "template-removed":
         return this.#templates.delete(command.templateId) ? command : null;
       default: {
-        const unhandled: never = command;
+        const unhandled: never = action;
         throw new Error(
-          `VoxelTemplates: unhandled action '${(unhandled as VoxelTemplateCommand).action}'.`
+          `VoxelTemplates: unhandled action '${unhandled}'.`
         );
       }
     }

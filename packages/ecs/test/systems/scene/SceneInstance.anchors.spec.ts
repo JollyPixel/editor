@@ -50,7 +50,8 @@ describe("Systems.SceneInstance anchors", () => {
   test("places an anchored child relative to the anchor of its parent's component", () => {
     const { instance } = createAnchoredScene();
 
-    const hero = instance.actor("hero")!;
+    const hero = instance.actor("hero");
+    assert.ok(hero);
     assert.strictEqual(hero.parent, instance.actor("map"));
     assert.deepEqual(worldPosition(hero), [105, 1, 0]);
   });
@@ -62,7 +63,8 @@ describe("Systems.SceneInstance anchors", () => {
 
     markers.anchors.place("spawn", { x: 0, y: 0, z: 8 }, 90);
 
-    const hero = instance.actor("hero")!;
+    const hero = instance.actor("hero");
+    assert.ok(hero);
     assert.deepEqual(worldPosition(hero), [100, 1, 8]);
     assertQuaternionClose(hero.transform.global.orientation, {
       x: 0,
@@ -75,7 +77,8 @@ describe("Systems.SceneInstance anchors", () => {
 
   test("keeps a child whose anchor is gone at its parent's origin until it returns", () => {
     const { instance, markers } = createAnchoredScene();
-    const hero = instance.actor("hero")!;
+    const hero = instance.actor("hero");
+    assert.ok(hero);
 
     markers.anchors.remove("spawn");
     assert.deepEqual(worldPosition(hero), [100, 1, 0]);
@@ -98,7 +101,9 @@ describe("Systems.SceneInstance anchors", () => {
       })
     ]);
 
-    assert.deepEqual(worldPosition(instance.actor("hero")!), [0, 0, 0]);
+    const heroActor = instance.actor("hero");
+    assert.ok(heroActor);
+    assert.deepEqual(worldPosition(heroActor), [0, 0, 0]);
     assert.strictEqual(
       instance.findAnchor("crate", { component: "markers", key: "spawn" }),
       null
@@ -108,7 +113,8 @@ describe("Systems.SceneInstance anchors", () => {
   test("moves a child onto an anchor and off it again", () => {
     const { instance } = createAnchoredScene();
     instance.add([createActorFile("coin", { parentId: "map" })]);
-    const coin = instance.actor("coin")!;
+    const coin = instance.actor("coin");
+    assert.ok(coin);
 
     instance.reparent("coin", "map", { component: "markers", key: "spawn" });
     assert.deepEqual(worldPosition(coin), [105, 0, 0]);
@@ -152,6 +158,8 @@ describe("Systems.SceneInstance anchors", () => {
       createActorFile("level", { prefab: { id: "dungeon", kind: "scene" } })
     ]);
 
-    assert.deepEqual(worldPosition(instance.actor("level/hero")!), [3, 0, 0]);
+    const heroActor = instance.actor("level/hero");
+    assert.ok(heroActor);
+    assert.deepEqual(worldPosition(heroActor), [3, 0, 0]);
   });
 });

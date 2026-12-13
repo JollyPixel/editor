@@ -38,8 +38,10 @@ describe("UvNetLibrary", () => {
   test("saves nets and the default net in the open texture and follows a texture switch", () => {
     const first = new UvNetTestDocument();
     const library = openLibrary(first);
-    const strip = library.create("Strip", [["front", "back", "left", "right", "top", "bottom"]])!;
-    const copy = library.duplicate("cross")!;
+    const strip = library.create("Strip", [["front", "back", "left", "right", "top", "bottom"]]);
+    assert.ok(strip);
+    const copy = library.duplicate("cross");
+    assert.ok(copy);
     library.update(copy.id, { name: "My cross" });
     library.changeDefault(strip.id);
 
@@ -50,15 +52,23 @@ describe("UvNetLibrary", () => {
     library.document = first;
     assert.deepStrictEqual(ids(library), ["packed", "cross", kCapsAndSides.id, strip.id, copy.id]);
     assert.strictEqual(library.default.name, "Strip");
-    assert.deepStrictEqual(library.get(copy.id)!.rows, library.get("cross")!.rows);
-    assert.strictEqual(first.uvNets.get(copy.id)!.name, "My cross");
+    const preset = library.get(copy.id);
+    assert.ok(preset);
+    const crossPreset = library.get("cross");
+    assert.ok(crossPreset);
+    assert.deepStrictEqual(preset.rows, crossPreset.rows);
+    const uvNet = first.uvNets.get(copy.id);
+    assert.ok(uvNet);
+    assert.strictEqual(uvNet.name, "My cross");
   });
 
   test("lists host presets after the built-in nets, locked, and starts from the suggested default", () => {
     const library = openLibrary();
 
     assert.strictEqual(library.defaultId, kCapsAndSides.id);
-    assert.ok(library.get(kCapsAndSides.id)!.locked);
+    const preset = library.get(kCapsAndSides.id);
+    assert.ok(preset);
+    assert.ok(preset.locked);
     assert.strictEqual(library.update(kCapsAndSides.id, { name: "Renamed" }), false);
     assert.strictEqual(library.delete("cross"), false);
     assert.strictEqual(new UvNetLibrary({ defaultId: "unknown" }).defaultId, "packed");
@@ -67,7 +77,8 @@ describe("UvNetLibrary", () => {
   test("falls back to the suggested default while the default net is deleted", () => {
     const document = new UvNetTestDocument();
     const library = openLibrary(document);
-    const mine = library.create("Mine")!;
+    const mine = library.create("Mine");
+    assert.ok(mine);
     library.changeDefault(mine.id);
 
     assert.ok(library.delete(mine.id));
@@ -88,19 +99,24 @@ describe("UvNetLibrary", () => {
     document.saveUvNet({ id: "cross", name: "Shadow", rows: [[["top"]]] });
 
     assert.deepStrictEqual(ids(library), ["packed", "cross", kCapsAndSides.id, "peer"]);
-    assert.strictEqual(library.get("cross")!.name, "Cross");
+    const crossPreset = library.get("cross");
+    assert.ok(crossPreset);
+    assert.strictEqual(crossPreset.name, "Cross");
     assert.strictEqual(changes, 2);
   });
 
   test("refuses a grid without slots and keeps the previous one", () => {
     const library = openLibrary();
-    const mine = library.create("Mine", [["top"]])!;
+    const mine = library.create("Mine", [["top"]]);
+    assert.ok(mine);
     let changes = 0;
     library.on("change", () => changes++);
 
     assert.strictEqual(library.update(mine.id, { rows: [[null]] }), false);
 
-    assert.deepStrictEqual(library.get(mine.id)!.rows, [[["top"]]]);
+    const preset = library.get(mine.id);
+    assert.ok(preset);
+    assert.deepStrictEqual(preset.rows, [[["top"]]]);
     assert.strictEqual(changes, 0);
   });
 

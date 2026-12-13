@@ -191,16 +191,15 @@ describe("Systems.Scene.ActorRegistry", () => {
   test("should destroy the actors created for an owner and skip the ones already gone", () => {
     const { registry, createActor } = createRegistry();
     const kept = createActor("kept");
-    let parent: Actor | null = null;
-    let gone: Actor | null = null;
     const owner = {};
-    registry.ownedBy(owner, () => {
-      parent = createActor("parent");
+    const gone = registry.ownedBy(owner, () => {
+      const parent = createActor("parent");
       createActor("child", parent);
-      gone = createActor("gone");
+
+      return createActor("gone");
     });
-    const destroyGone = mock.method(gone!, "destroy");
-    gone!.destroy();
+    const destroyGone = mock.method(gone, "destroy");
+    gone.destroy();
 
     registry.destroyOwned(owner);
 

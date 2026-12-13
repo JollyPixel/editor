@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import {
   expect,
@@ -45,9 +48,9 @@ test.describe("Presence stack", () => {
     await expect(stack.getByRole("img", { name: "Sam (you)" })).toBeVisible();
     await expect(stack.locator("[part=overflow]")).toHaveText(/\+1/);
 
-    const first = await peers.nth(0).boundingBox();
-    const second = await peers.nth(1).boundingBox();
-    expect(second!.x).toBeLessThan(first!.x + first!.width);
+    const first = await measureBox(peers.nth(0));
+    const second = await measureBox(peers.nth(1));
+    expect(second.x).toBeLessThan(first.x + first.width);
 
     const lin = stack.getByRole("button", { name: "Select Lin" });
     const tooltip = peers.nth(2).locator("[part=tooltip]");

@@ -298,24 +298,22 @@ function matchesComponents(
     return false;
   }
 
-  const record = current as Record<string, unknown>;
-  const source = live as Record<string, unknown>;
   let count = 0;
   for (const axis of kAxes) {
-    const component = source[axis];
+    const component: unknown = Reflect.get(live, axis);
     if (typeof component === "number") {
-      if (!Object.is(record[axis], component)) {
+      if (!Object.is(Reflect.get(current, axis), component)) {
         return false;
       }
       count++;
     }
   }
 
-  return ownKeyCount(record) === count;
+  return ownKeyCount(current) === count;
 }
 
 function ownKeyCount(
-  record: Record<string, unknown>
+  record: object
 ): number {
   let count = 0;
   for (const key in record) {

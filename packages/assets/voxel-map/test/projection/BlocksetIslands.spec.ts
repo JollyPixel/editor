@@ -101,9 +101,13 @@ describe("BlocksetIslands", () => {
   it("builds one island per block tile, keyed by region id", () => {
     const islands = toIslandMap(setup().islands);
 
-    assert.deepEqual([...islands.islandAt(0, 0)!.regionIds], ["block-1"]);
-    assert.deepEqual([...islands.islandAt(8, 0)!.regionIds], ["block-2"]);
-    assert.equal(islands.islandAt(0, 8)!.isRemainder, true);
+    const island = islands.islandAt(0, 0);
+    assert.ok(island);
+    assert.deepEqual([...island.regionIds], ["block-1"]);
+    const second = islands.islandAt(8, 0);
+    assert.ok(second);
+    assert.deepEqual([...second.regionIds], ["block-2"]);
+    assert.equal(islands.islandAt(0, 8)?.isRemainder, true);
   });
 
   it("never lets the normal map sample across two block tiles", () => {

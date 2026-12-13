@@ -82,7 +82,8 @@ describe("shapeSlots — shapes with one polygon per face", () => {
 
   it("leaves a pole's sub-tile face on its authored projection", () => {
     const right = shapeSlots(new Pole())
-      .find((slot) => slot.id === "right")!;
+      .find((slot) => slot.id === "right");
+    assert.ok(right);
 
     assert.deepEqual(
       computeBounds(right),
@@ -93,7 +94,8 @@ describe("shapeSlots — shapes with one polygon per face", () => {
 
   it("leaves a slab's half-height side on its authored projection", () => {
     const right = shapeSlots(new Slab("bottom"))
-      .find((slot) => slot.id === "right")!;
+      .find((slot) => slot.id === "right");
+    assert.ok(right);
     const [, v0, , v1] = computeBounds(right);
 
     assert.equal(
@@ -131,7 +133,8 @@ describe("shapeSlots — stairs", () => {
 
   it("shares a slot between coplanar quads, so a side stays one surface", () => {
     const right = shapeSlots(new Stair())
-      .find((slot) => slot.id === "right")!;
+      .find((slot) => slot.id === "right");
+    assert.ok(right);
 
     assert.equal(right.definitions.length, 2);
     assert.deepEqual(
@@ -145,7 +148,8 @@ describe("shapeSlots — stairs", () => {
     const slots = shapeSlots(new Stair());
 
     for (const id of ["top", "top.1", "back", "back.1"]) {
-      const slot = slots.find((candidate) => candidate.id === id)!;
+      const slot = slots.find((candidate) => candidate.id === id);
+      assert.ok(slot);
 
       assert.equal(slot.definitions.length, 1, id);
     }
@@ -153,8 +157,10 @@ describe("shapeSlots — stairs", () => {
 
   it("keeps a split slot on its own half of the tile", () => {
     const slots = shapeSlots(new Stair());
-    const top = slots.find((slot) => slot.id === "top")!;
-    const tread = slots.find((slot) => slot.id === "top.1")!;
+    const top = slots.find((slot) => slot.id === "top");
+    assert.ok(top);
+    const tread = slots.find((slot) => slot.id === "top.1");
+    assert.ok(tread);
 
     assert.deepEqual(
       computeBounds(top),
@@ -166,8 +172,12 @@ describe("shapeSlots — stairs", () => {
 
   it("leaves the two halves of a face abutting, never overlapping", () => {
     const slots = shapeSlots(new Stair());
-    const back = computeBounds(slots.find((slot) => slot.id === "back")!);
-    const riser = computeBounds(slots.find((slot) => slot.id === "back.1")!);
+    const shapeSlot = slots.find((slot) => slot.id === "back");
+    assert.ok(shapeSlot);
+    const back = computeBounds(shapeSlot);
+    const riserSlot = slots.find((slot) => slot.id === "back.1");
+    assert.ok(riserSlot);
+    const riser = computeBounds(riserSlot);
 
     assert.equal(
       back[3],
@@ -236,14 +246,16 @@ describe("shapeSlots — stairs", () => {
 
   it("groups the two inner sides a tee joint shows on its arm side", () => {
     const right = shapeSlots(new Wall("tee"))
-      .find((slot) => slot.id === "right.1")!;
+      .find((slot) => slot.id === "right.1");
+    assert.ok(right);
 
     assert.equal(right.definitions.length, 2);
   });
 
   it("groups a corner's non-adjacent coplanar quads into one slot", () => {
     const left = shapeSlots(new StairCornerInner())
-      .find((slot) => slot.id === "left")!;
+      .find((slot) => slot.id === "left");
+    assert.ok(left);
 
     assert.equal(left.definitions.length, 2);
   });
@@ -252,7 +264,8 @@ describe("shapeSlots — stairs", () => {
 describe("shapeSlots — an explicit slot overrides the plane rule", () => {
   it("keeps a ramp corner's slope and its flat top on one tile", () => {
     const top = shapeSlots(new RampCornerInner())
-      .find((slot) => slot.id === "top")!;
+      .find((slot) => slot.id === "top");
+    assert.ok(top);
 
     assert.equal(top.definitions.length, 2);
     assert.equal(
@@ -264,7 +277,8 @@ describe("shapeSlots — an explicit slot overrides the plane rule", () => {
 
   it("leaves a pinned slot unscaled, since its face carries no other slot", () => {
     const top = shapeSlots(new RampCornerInner())
-      .find((slot) => slot.id === "top")!;
+      .find((slot) => slot.id === "top");
+    assert.ok(top);
 
     assert.deepEqual(computeBounds(top), [0, 0, 1, 1]);
   });

@@ -33,7 +33,10 @@ async function mountViewBar() {
     button(
       tool: string
     ): Button {
-      return bar.shadowRoot!.querySelector<Button>(`jolly-button[data-tool="${tool}"]`)!;
+      const button = bar.renderRoot.querySelector<Button>(`jolly-button[data-tool="${tool}"]`);
+      assert.ok(button);
+
+      return button;
     }
   };
 }
@@ -67,7 +70,7 @@ describe("SceneViewBar", () => {
     const { bar } = await mountViewBar();
 
     assert.deepEqual(
-      [...bar.shadowRoot!.children].map((child) => child.getAttribute("aria-label") ?? child.className),
+      [...bar.renderRoot.children].map((child) => child.getAttribute("aria-label") ?? child.className),
       ["Grid", "separator", "Physics", "separator", "Snapping"]
     );
   });

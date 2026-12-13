@@ -46,4 +46,5 @@ linkWorkspacePackages: false
 saveExact: true
 savePrefix: ""
 patchedDependencies:
+  '@types/three@0.187.0': patches/@types__three@0.187.0.patch
   three@0.187.0: patches/three@0.187.0.patch

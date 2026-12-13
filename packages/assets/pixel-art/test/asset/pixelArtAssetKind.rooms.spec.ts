@@ -80,7 +80,11 @@ function liveProtocol(
 ): AssetLiveProtocol<PixelWireCommand> {
   const handler = pixelArtAssetKind();
 
-  return handler.commands!.live!(
+  assert.ok(handler.commands);
+
+  assert.ok(handler.commands.live);
+
+  return handler.commands.live(
     binding(state ?? handler.create("asset-1"))
   );
 }
@@ -132,8 +136,9 @@ describe("pixelArtAssetKind", () => {
   test("declares the pixel command stream", () => {
     const { commands } = pixelArtAssetKind();
 
-    assert.strictEqual(commands!.eventType, PIXEL_ART_COMMAND);
-    assert.deepEqual(commands!.protocol.events, [
+    assert.ok(commands);
+    assert.strictEqual(commands.eventType, PIXEL_ART_COMMAND);
+    assert.deepEqual(commands.protocol.events, [
       "stroke",
       "resized",
       "texture-replaced",
@@ -201,7 +206,10 @@ describe("pixelArtAssetKind", () => {
     const first = liveProtocol();
     const second = liveProtocol();
 
-    first.arbitrate(stroke([{ x: 0, y: 0 }], 2_000, "alice"))!.commit!();
+    const arbitration = first.arbitrate(stroke([{ x: 0, y: 0 }], 2_000, "alice"));
+    assert.ok(arbitration);
+    assert.ok(arbitration.commit);
+    arbitration.commit();
 
     assert.notStrictEqual(
       second.arbitrate(stroke([{ x: 0, y: 0 }], 1_000, "bob")),
@@ -223,7 +231,10 @@ describe("pixelArtAssetKind", () => {
   test("a committed arbitration rejects the older write", () => {
     const protocol = liveProtocol();
 
-    protocol.arbitrate(stroke([{ x: 0, y: 0 }], 2_000, "alice"))!.commit!();
+    const arbitration = protocol.arbitrate(stroke([{ x: 0, y: 0 }], 2_000, "alice"));
+    assert.ok(arbitration);
+    assert.ok(arbitration.commit);
+    arbitration.commit();
 
     assert.strictEqual(
       protocol.arbitrate(stroke([{ x: 0, y: 0 }], 1_000, "bob")),
@@ -238,7 +249,8 @@ describe("pixelArtAssetKind", () => {
     const protocol = liveProtocol(state);
     const rejected = stroke([{ x: 0, y: 0 }, { x: 1, y: 0 }], 1_000, "bob");
 
-    assert.deepEqual(protocol.correct!(rejected, null), {
+    assert.ok(protocol.correct);
+    assert.deepEqual(protocol.correct(rejected, null), {
       clientId: "bob",
       seq: 1,
       timestamp: 1_000,
@@ -255,7 +267,8 @@ describe("pixelArtAssetKind", () => {
     const sent = stroke([{ x: 0, y: 0 }, { x: 1, y: 0 }], 1_000, "bob");
     const admitted = stroke([{ x: 1, y: 0 }], 1_000, "bob");
 
-    const correction = protocol.correct!(sent, packed(admitted));
+    assert.ok(protocol.correct);
+    const correction = protocol.correct(sent, packed(admitted));
 
     assert.deepEqual(correction?.metadata, {
       xy: [0, 0],

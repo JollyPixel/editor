@@ -68,14 +68,18 @@ describe("PixelArtCanvas — uv mode", () => {
       );
 
       manager.undo();
+      const uvRegion = manager.uv.get(region.id);
+      assert.ok(uvRegion);
       assert.deepStrictEqual(
-        manager.uv.get(region.id)!.slotRect("front"),
+        uvRegion.slotRect("front"),
         region.slotRect("front")
       );
 
       manager.redo();
+      const stored = manager.uv.get(region.id);
+      assert.ok(stored);
       assert.deepStrictEqual(
-        manager.uv.get(region.id)!.slotRect("front"),
+        stored.slotRect("front"),
         { x: 3, y: 3, width: 4, height: 4 }
       );
     });
@@ -103,7 +107,12 @@ describe("PixelArtCanvas — uv mode", () => {
         }
       }
       function bounds(canvas: typeof manager): unknown[] {
-        return ["outer", "inner"].map((id) => canvas.uv.get(id)!.bounds);
+        return ["outer", "inner"].map((id) => {
+          const region = canvas.uv.get(id);
+          assert.ok(region, id);
+
+          return region.bounds;
+        });
       }
 
       const canvas = manager.canvas();
@@ -141,10 +150,14 @@ describe("PixelArtCanvas — uv mode", () => {
       manager.uv.applyState(region.id, "free");
 
       manager.undo();
-      assert.strictEqual(manager.uv.get(region.id)!.state, "stacked");
+      const uvRegion = manager.uv.get(region.id);
+      assert.ok(uvRegion);
+      assert.strictEqual(uvRegion.state, "stacked");
 
       manager.redo();
-      assert.strictEqual(manager.uv.get(region.id)!.state, "free");
+      const stored = manager.uv.get(region.id);
+      assert.ok(stored);
+      assert.strictEqual(stored.state, "free");
     });
 
     test("undoing a stack restores the previous face layout", () => {
@@ -153,11 +166,14 @@ describe("PixelArtCanvas — uv mode", () => {
       manager.uv.applyState(region.id, "free");
       manager.uv.move(region.id, { x: 3, y: 3, width: 4, height: 4 }, "top");
       manager.uv.applyState(region.id, "stacked");
-      assert.strictEqual(manager.uv.get(region.id)!.state, "stacked");
+      const uvRegion = manager.uv.get(region.id);
+      assert.ok(uvRegion);
+      assert.strictEqual(uvRegion.state, "stacked");
 
       manager.undo();
 
-      const restored = manager.uv.get(region.id)!;
+      const restored = manager.uv.get(region.id);
+      assert.ok(restored);
       assert.strictEqual(restored.state, "free");
       assert.deepStrictEqual(
         restored.slotRect("top"),

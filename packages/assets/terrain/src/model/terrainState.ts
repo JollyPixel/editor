@@ -8,6 +8,7 @@ import {
   SplatMap,
   tierOfSampleCount,
   type ChunkTier,
+  type OverviewChunk,
   type SplatTexels,
   type TerrainChunk,
   type TerrainReader,
@@ -303,10 +304,10 @@ export function terrainSnapshot(
   { terrain, materials, pointsOfInterest }: TerrainModelReader
 ): TerrainSnapshot {
   return {
-    chunks: Array.from(terrain.overview.coords(), (coord) => {
-      const chunk = terrain.chunk(coord);
+    chunks: Array.from(terrain.overview.entries(), (overview) => {
+      const chunk = terrain.chunk(overview.coord);
 
-      return chunk === undefined ? overviewEntry(terrain, coord) : loadedChunkEntry(chunk);
+      return chunk === undefined ? overviewEntry(terrain, overview) : loadedChunkEntry(chunk);
     }),
     materials: materials.materials(),
     textureSize: materials.textureSize,
@@ -318,7 +319,7 @@ export function terrainManifest(
   { terrain, materials, pointsOfInterest }: TerrainModelReader
 ): TerrainManifest {
   return {
-    chunks: Array.from(terrain.overview.coords(), (coord) => overviewEntry(terrain, coord)),
+    chunks: Array.from(terrain.overview.entries(), (overview) => overviewEntry(terrain, overview)),
     materials: materials.materials(),
     textureSize: materials.textureSize,
     ...listedPointsOfInterest(pointsOfInterest)
@@ -440,7 +441,7 @@ export function loadedChunkEntry(
 
 function overviewEntry(
   terrain: TerrainReader,
-  coord: ChunkCoord
+  { coord, samples, materials }: OverviewChunk
 ): ChunkEntry {
   const chunk = terrain.chunk(coord);
   const tier = chunk?.tier ?? 1;
@@ -448,8 +449,8 @@ function overviewEntry(
   return {
     x: coord.x,
     z: coord.z,
-    overview: encodeHeightBytes(terrain.overview.samples(coord)!),
-    materials: terrain.overview.materials(coord)!.slice(),
+    overview: encodeHeightBytes(samples),
+    materials,
     ...(chunk === undefined || chunk.holes.empty ? {} : { hasHoles: true }),
     ...(tier === 1 ? {} : { tier })
   };
@@ -472,7 +473,8 @@ function holesOrThrow(
   coord: ChunkCoord,
   heights: Float32Array
 ): Uint8Array {
-  const holes = decodeHoles(encoded, holeBytes(tierOfSampleCount(heights.length)!));
+  const tier = tierOfSampleCount(heights.length);
+  const holes = tier === null ? null : decodeHoles(encoded, holeBytes(tier));
   if (holes === null) {
     throw new InvalidEntryError("chunk", coord.key, "has an invalid hole mask");
   }

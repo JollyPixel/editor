@@ -131,7 +131,8 @@ describe("pixelArtAssetKind", () => {
     source.drawPixels([{ x: 3, y: 1 }], kRed);
     foldAssetEvent(handler, state, fileEvent(source));
 
-    const preview = await handler.preview!(state);
+    assert.ok(handler.preview);
+    const preview = await handler.preview(state);
     assert.strictEqual(preview?.type, "image/png");
 
     const pixels = await decodePngPixels(

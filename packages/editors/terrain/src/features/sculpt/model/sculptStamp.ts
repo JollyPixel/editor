@@ -76,8 +76,7 @@ export function sculptStamp(
   stamp: SculptStamp
 ): TilePatch[] {
   const patches: TilePatch[] = [];
-  for (const tile of tilesInRect(terrain, squareAround(stamp))) {
-    const chunk = terrain.chunk(tile.chunk)!;
+  for (const { chunk, tile } of tilesInRect(terrain, squareAround(stamp))) {
     const heights = chunk.tileHeights(tile.x, tile.z);
     const corner = tileCorner(tile);
     const spacing = 1 / tile.tier;

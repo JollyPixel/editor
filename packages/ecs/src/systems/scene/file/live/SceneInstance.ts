@@ -511,7 +511,7 @@ export class SceneInstance<
     for (const { previous, scoped } of rescope.actors) {
       this.write(scoped.id, scoped);
       for (const [index, entry] of scoped.components.entries()) {
-        this.#overrideComponent(scoped.id, previous.components[index]!, entry);
+        this.#overrideComponent(scoped.id, previous.components[index], entry);
       }
 
       const nested = this.#instances.get(scoped.id);

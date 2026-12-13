@@ -58,7 +58,10 @@ test.describe("editor scenario", () => {
         .resolves.toEqual(["inspector", "brush"]);
 
       const content = await dock.evaluate((element) => {
-        const surface = element.shadowRoot!.querySelector(".content")!;
+        const surface = element.shadowRoot?.querySelector(".content") ?? null;
+        if (surface === null) {
+          throw new Error("The dock has no content surface.");
+        }
 
         return {
           overflowY: getComputedStyle(surface).overflowY,
@@ -80,8 +83,14 @@ test.describe("editor scenario", () => {
       expect(reached.y + reached.height).toBeLessThanOrEqual(521);
 
       const end = await dock.evaluate((element) => {
-        const surface = element.shadowRoot!.querySelector(".content")!;
-        const last = element.querySelector("jolly-pane[key='brush']")!;
+        const surface = element.shadowRoot?.querySelector(".content") ?? null;
+        if (surface === null) {
+          throw new Error("The dock has no content surface.");
+        }
+        const last = element.querySelector("jolly-pane[key='brush']");
+        if (last === null) {
+          throw new Error("The dock has no brush pane.");
+        }
         surface.scrollTop = surface.scrollHeight;
 
         return {

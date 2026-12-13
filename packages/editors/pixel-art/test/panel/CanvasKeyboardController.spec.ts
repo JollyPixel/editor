@@ -59,7 +59,8 @@ describe("CanvasKeyboardController", () => {
   });
 
   test("routes the default chords to the canvas shortcuts and the palette", () => {
-    const shortcuts = active!;
+    const shortcuts = active;
+    assert.ok(shortcuts);
 
     press("keydown", { key: "z", code: "KeyZ", ...kMod });
     press("keydown", { key: "Z", code: "KeyZ", shiftKey: true, ...kMod });
@@ -80,7 +81,8 @@ describe("CanvasKeyboardController", () => {
   });
 
   test("a letter chord follows the printed letter, not the key position", () => {
-    const shortcuts = active!;
+    const shortcuts = active;
+    assert.ok(shortcuts);
 
     press("keydown", { key: "z", code: "KeyW", ...kMod });
 
@@ -88,7 +90,8 @@ describe("CanvasKeyboardController", () => {
   });
 
   test("an unhandled shortcut keeps the browser default", () => {
-    active!.handles = false;
+    assert.ok(active);
+    active.handles = false;
 
     const handled = press("keydown", { key: "c", code: "KeyC", ...kMod });
     const ignored = press("keydown", { key: "F5", code: "F5" });
@@ -118,8 +121,9 @@ describe("CanvasKeyboardController", () => {
     press("keydown", { key: "z", code: "KeyZ", ...kMod });
     press("keydown", { key: " ", code: "Space" });
 
-    assert.deepEqual(active!.calls, []);
-    assert.equal(active!.panHeld, false);
+    assert.ok(active);
+    assert.deepEqual(active.calls, []);
+    assert.equal(active.panHeld, false);
   });
 
   test("ignores keys claimed by an input layer", () => {
@@ -127,7 +131,8 @@ describe("CanvasKeyboardController", () => {
 
     press("keydown", { key: "z", code: "KeyZ", ...kMod });
 
-    assert.deepEqual(active!.calls, []);
+    assert.ok(active);
+    assert.deepEqual(active.calls, []);
   });
 
   test("ignores keys typed in a text field but not on a slider", () => {
@@ -139,11 +144,13 @@ describe("CanvasKeyboardController", () => {
     press("keydown", { key: "z", code: "KeyZ", ...kMod }, text);
     press("keydown", { key: "z", code: "KeyZ", ...kMod }, range);
 
-    assert.deepEqual(active!.calls, ["undo"]);
+    assert.ok(active);
+    assert.deepEqual(active.calls, ["undo"]);
   });
 
   test("Space holds the pan modifier and suppresses page scrolling", () => {
-    const shortcuts = active!;
+    const shortcuts = active;
+    assert.ok(shortcuts);
 
     const keydown = press("keydown", { key: " ", code: "Space" });
     assert.equal(keydown.defaultPrevented, true);
@@ -155,7 +162,8 @@ describe("CanvasKeyboardController", () => {
   });
 
   test("Shift holds the line modifier on the canvas that saw it pressed", () => {
-    const first = active!;
+    const first = active;
+    assert.ok(first);
 
     press("keydown", { key: "Shift", code: "ShiftLeft", shiftKey: true });
     active = new FakeShortcuts();
@@ -166,7 +174,8 @@ describe("CanvasKeyboardController", () => {
   });
 
   test("Alt holds the snap bypass without reaching the browser menu", () => {
-    const shortcuts = active!;
+    const shortcuts = active;
+    assert.ok(shortcuts);
 
     const keydown = press("keydown", { key: "Alt", code: "AltLeft", altKey: true });
     assert.equal(keydown.defaultPrevented, true);
@@ -191,7 +200,8 @@ describe("CanvasKeyboardController", () => {
     press("keydown", { key: "u", code: "KeyU", ...kMod });
     press("keydown", { key: "j", code: "KeyJ", ...kMod });
 
-    assert.deepEqual(active!.calls, ["undo", "undo"]);
+    assert.ok(active);
+    assert.deepEqual(active.calls, ["undo", "undo"]);
   });
 
   test("does nothing without an active canvas", () => {
@@ -203,7 +213,8 @@ describe("CanvasKeyboardController", () => {
   });
 
   test("stops listening and releases held modifiers on disconnect", () => {
-    const shortcuts = active!;
+    const shortcuts = active;
+    assert.ok(shortcuts);
     press("keydown", { key: " ", code: "Space" });
 
     controller.hostDisconnected();

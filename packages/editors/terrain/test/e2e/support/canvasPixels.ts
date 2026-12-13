@@ -25,7 +25,10 @@ export async function captureCanvas(
     image.src = `data:image/png;base64,${base64}`;
     await image.decode();
     const surface = new OffscreenCanvas(image.width, image.height);
-    const context = surface.getContext("2d")!;
+    const context = surface.getContext("2d");
+    if (context === null) {
+      throw new Error("The decoding canvas has no 2D context.");
+    }
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, image.width, image.height);
 

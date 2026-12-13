@@ -23,7 +23,9 @@ describe("UVMap — applyState unfolded", () => {
     });
 
     assert.ok(map.applyState(region.id, "unfolded"));
-    assert.strictEqual(map.get(region.id)!.state, "unfolded");
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.strictEqual(uvRegion.state, "unfolded");
     assert.deepStrictEqual(events, [{ state: "unfolded", previous: "stacked" }]);
   });
 
@@ -34,8 +36,10 @@ describe("UVMap — applyState unfolded", () => {
 
     map.applyState(region.id, "unfolded");
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 0, y: 0, width: 16, height: 24 }
     );
   });
@@ -56,7 +60,9 @@ describe("UVMap — applyState unfolded", () => {
     map.applyState(stacked.id, "unfolded");
     const created = map.create({ width: 4, height: 4, state: "unfolded" });
 
-    assert.deepStrictEqual(map.get(stacked.id)!.bounds, { x: 0, y: 0, width: 24, height: 4 });
+    const uvRegion = map.get(stacked.id);
+    assert.ok(uvRegion);
+    assert.deepStrictEqual(uvRegion.bounds, { x: 0, y: 0, width: 24, height: 4 });
     assert.deepStrictEqual(created.bounds, { x: 16, y: 0, width: 24, height: 4 });
   });
 
@@ -72,7 +78,9 @@ describe("UVMap — applyState unfolded", () => {
     assert.ok(map.unfold(region.id));
     assert.strictEqual(map.unfold(region.id, strip), false);
 
-    assert.deepStrictEqual(map.get(region.id)!.bounds, { x: 0, y: 0, width: 24, height: 4 });
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepStrictEqual(uvRegion.bounds, { x: 0, y: 0, width: 24, height: 4 });
     assert.deepStrictEqual(events, [["unfolded", strip]]);
   });
 
@@ -99,8 +107,10 @@ describe("UVMap — applyState unfolded", () => {
     assert.deepStrictEqual(events, [
       { face: null, previousRect: { x: 0, y: 0, width: 8, height: 12 } }
     ]);
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 4, y: 4, width: 8, height: 12 }
     );
   });

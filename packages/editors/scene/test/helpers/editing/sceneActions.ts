@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import {
   AssetType,
@@ -91,7 +94,10 @@ export function componentTypes(
   document: SceneDocument,
   actorId: string
 ): string[] {
-  return document.tree.actor(actorId)!.components.map(({ type }) => type);
+  const actor = document.tree.actor(actorId);
+  assert.ok(actor);
+
+  return actor.components.map(({ type }) => type);
 }
 
 export function actorNames(

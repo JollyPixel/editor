@@ -22,7 +22,9 @@ function outerHalfHeight(
   overlay.update(kSideCamera);
   overlay.geometry.computeBoundingBox();
 
-  return overlay.geometry.boundingBox!.max.y;
+  assert.ok(overlay.geometry.boundingBox);
+
+  return overlay.geometry.boundingBox.max.y;
 }
 
 function unscaledHalfHeight(

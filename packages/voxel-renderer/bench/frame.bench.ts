@@ -67,6 +67,11 @@ interface RunSummary {
   passes: Map<string, PassSummary>;
 }
 
+interface TargetRuns {
+  readonly target: Target;
+  readonly runs: RunSummary[];
+}
+
 interface PassSummary {
   perFrame: number;
   medianMs: number;
@@ -81,14 +86,17 @@ if (values.compare) {
   );
 }
 
-const results = new Map<string, RunSummary[]>(
-  targets.map((target) => [target.name, []])
-);
+const results = targets.map((target): TargetRuns => {
+  return {
+    target,
+    runs: []
+  };
+});
 try {
   for (let run = 1; run <= Number(values.runs); run++) {
-    for (const target of targets) {
+    for (const { target, runs } of results) {
       const summary = summarize(await record(target));
-      results.get(target.name)!.push(summary);
+      runs.push(summary);
       console.log(`run ${run}/${values.runs} ${target.name.padEnd(8)} ${formatRun(summary)}`);
     }
   }
@@ -100,11 +108,12 @@ finally {
 }
 
 console.log("");
-for (const [name, runs] of results) {
-  printMedian(name, runs);
+for (const { target, runs } of results) {
+  printMedian(target.name, runs);
 }
-if (targets.length === 2) {
-  printDelta(results.get("current")!, results.get("compare")!);
+if (results.length === 2) {
+  const [current, compare] = results;
+  printDelta(current.runs, compare.runs);
 }
 
 async function startTarget(
@@ -121,7 +130,7 @@ async function startTarget(
     }
   );
   const listening = new Promise<boolean>((resolve) => {
-    server.stdout!.on("data", (chunk: Buffer) => {
+    server.stdout.on("data", (chunk: Buffer) => {
       if (stripVTControlCharacters(chunk.toString()).includes(`localhost:${port}`)) {
         resolve(true);
       }
@@ -290,7 +299,10 @@ function printMedian(
     passes: new Map()
   })}`);
 
-  const last = runs.at(-1)!;
+  const last = runs.at(-1);
+  if (last === undefined) {
+    return;
+  }
   const top = [...last.passes]
     .sort((a, b) => b[1].perFrame - a[1].perFrame)
     .slice(0, Number(values.passes));

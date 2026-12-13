@@ -63,11 +63,11 @@ function buildBoxGeometry(
   const box = new THREE.BoxGeometry(...size);
   box.deleteAttribute("normal");
   box.deleteAttribute("uv");
-  if (excludeFaces.size === 0) {
+  const sourceIndex = box.getIndex();
+  if (excludeFaces.size === 0 || sourceIndex === null) {
     return box;
   }
 
-  const sourceIndex = box.getIndex() as THREE.BufferAttribute;
   const keptIndices: number[] = [];
   for (const group of box.groups) {
     if (excludeFaces.has(kBoxFaceOrder[group.materialIndex ?? 0])) {
@@ -276,7 +276,7 @@ export function writeOuterColor(
   outerColorStart: number,
   color: THREE.Color
 ): void {
-  const attribute = geometry.getAttribute("color") as THREE.BufferAttribute;
+  const attribute = geometry.getAttribute("color");
   for (let index = outerColorStart; index < attribute.count; index++) {
     attribute.setXYZ(index, color.r, color.g, color.b);
   }

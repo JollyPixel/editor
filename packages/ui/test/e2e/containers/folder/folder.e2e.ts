@@ -29,7 +29,10 @@ function channelSpread(
   color: string
 ): Promise<number> {
   return page.evaluate((value) => {
-    const context = document.createElement("canvas").getContext("2d")!;
+    const context = document.createElement("canvas").getContext("2d");
+    if (context === null) {
+      throw new Error("The probe canvas has no 2D context.");
+    }
     context.fillStyle = "#000";
     context.fillRect(0, 0, 1, 1);
     context.fillStyle = value;

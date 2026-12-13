@@ -26,7 +26,8 @@ function createMarkers(
     name: "Map",
     components: [{ id: "map", type: "Anchored", data: {}, assets: {} }],
     ...map
-  })!;
+  });
+  assert.ok(mapId !== null);
   const { world, binding } = createProbeBinding(document);
   const selection = new SelectionStore(document, binding);
   const markers = world
@@ -71,7 +72,8 @@ describe("AnchorMarkers", () => {
 
   test("marks the anchor a selected child hangs from while its owner stays unselected", () => {
     const { document, mapId, selection, pickAbove } = createMarkers();
-    const coinId = document.addActor({ name: "Coin", parentId: mapId, anchor: kSpawn })!;
+    const coinId = document.addActor({ name: "Coin", parentId: mapId, anchor: kSpawn });
+    assert.ok(coinId !== null);
 
     selection.select([coinId]);
 

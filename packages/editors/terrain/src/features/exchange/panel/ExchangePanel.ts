@@ -149,21 +149,24 @@ export class ExchangePanel extends LitElement {
   }
 
   override render(): TemplateResult | typeof nothing {
-    if (this.context === null) {
+    const context = this.context;
+    if (context === null) {
       return nothing;
     }
 
     return html`
-      ${this.#renderRect()}
-      ${this.#renderHeightmap()}
-      ${this.#renderSplat()}
+      ${this.#renderRect(context)}
+      ${this.#renderHeightmap(context)}
+      ${this.#renderSplat(context)}
       ${this.status === null ?
         nothing :
         html`<p class="status" role="status" ?data-failed=${this.status.failed}>${this.status.text}</p>`}
     `;
   }
 
-  #renderRect(): TemplateResult {
+  #renderRect(
+    context: ExchangePanelContext
+  ): TemplateResult {
     const { x, z, columns, rows } = this.rect;
 
     return html`
@@ -179,7 +182,7 @@ export class ExchangePanel extends LitElement {
           label="Whole terrain"
           data-action="whole-terrain"
           @click=${() => {
-            this.rect = this.context!.exchange.wholeRect();
+            this.rect = context.exchange.wholeRect();
           }}
         ></jolly-button>
       </section>
@@ -208,9 +211,10 @@ export class ExchangePanel extends LitElement {
     `;
   }
 
-  #renderHeightmap(): TemplateResult {
+  #renderHeightmap(
+    context: ExchangePanelContext
+  ): TemplateResult {
     const { heightmap, range, busy } = this;
-    const size = heightmap?.image;
 
     return html`
       <section>
@@ -249,27 +253,34 @@ export class ExchangePanel extends LitElement {
           label="Export heightmap"
           data-action="export-heightmap"
           ?disabled=${busy}
-          @click=${this.#exportHeightmap}
+          @click=${() => this.#exportHeightmap(context)}
         ></jolly-button>
         <jolly-button
           label="Choose heightmap"
           data-action="choose-heightmap"
           ?disabled=${busy || !canImportHeights(this.access)}
-          @click=${this.#chooseHeightmap}
+          @click=${() => this.#chooseHeightmap(context)}
         ></jolly-button>
-        ${size === undefined ?
-          nothing :
-          html`
-            <p class="status">${size.width}×${size.height} px, ${size.depth}-bit</p>
-            <jolly-button
-              label="Import heightmap"
-              data-action="import-heightmap"
-              variant="accent"
-              ?disabled=${busy || !canImportHeights(this.access)}
-              @click=${this.#importHeightmap}
-            ></jolly-button>
-          `}
+        ${heightmap === null ? nothing : this.#renderImport(context, heightmap)}
       </section>
+    `;
+  }
+
+  #renderImport(
+    context: ExchangePanelContext,
+    heightmap: ChosenHeightmap
+  ): TemplateResult {
+    const { width, height, depth } = heightmap.image;
+
+    return html`
+      <p class="status">${width}×${height} px, ${depth}-bit</p>
+      <jolly-button
+        label="Import heightmap"
+        data-action="import-heightmap"
+        variant="accent"
+        ?disabled=${this.busy || !canImportHeights(this.access)}
+        @click=${() => this.#importHeightmap(context, heightmap)}
+      ></jolly-button>
     `;
   }
 
@@ -296,9 +307,11 @@ export class ExchangePanel extends LitElement {
     `;
   }
 
-  #renderSplat(): TemplateResult {
+  #renderSplat(
+    context: ExchangePanelContext
+  ): TemplateResult {
     const { masks, busy } = this;
-    const materials = this.context!.document.materials.materials().map(({ slot, name }) => {
+    const materials = context.document.materials.materials().map(({ slot, name }) => {
       return { value: slot, label: name };
     });
     const unmatched = masks.some(({ slot }) => slot === null);
@@ -310,13 +323,13 @@ export class ExchangePanel extends LitElement {
           label="Export splat map"
           data-action="export-splat"
           ?disabled=${busy}
-          @click=${this.#exportSplat}
+          @click=${() => this.#exportSplat(context)}
         ></jolly-button>
         <jolly-button
           label="Choose masks"
           data-action="choose-masks"
           ?disabled=${busy || !this.access.has("paint")}
-          @click=${this.#chooseMasks}
+          @click=${() => this.#chooseMasks(context)}
         ></jolly-button>
         ${masks.map((mask, index) => html`
           <jolly-select
@@ -340,53 +353,60 @@ export class ExchangePanel extends LitElement {
               data-action="import-splat"
               variant="accent"
               ?disabled=${busy || unmatched || !this.access.has("paint")}
-              @click=${this.#importSplat}
+              @click=${() => this.#importSplat(context)}
             ></jolly-button>
           `}
       </section>
     `;
   }
 
-  #exportHeightmap = (): Promise<void> => this.#run(async() => {
-    const { exchange, download } = this.context!;
+  #exportHeightmap = (
+    { exchange, download }: ExchangePanelContext
+  ): Promise<void> => this.#run(async() => {
     const files = await exchange.exportHeightmap(this.rect, this.tier, this.format);
     files.forEach(download);
 
     return `Saved ${files[0].name} and its sidecar.`;
   });
 
-  #exportSplat = (): Promise<void> => this.#run(async() => {
-    const { exchange, download } = this.context!;
+  #exportSplat = (
+    { exchange, download }: ExchangePanelContext
+  ): Promise<void> => this.#run(async() => {
     const files = await exchange.exportSplat(this.rect);
     files.forEach(download);
 
     return files.length === 1 ? "Saved 1 mask." : `Saved ${files.length} masks.`;
   });
 
-  #chooseHeightmap = async(): Promise<void> => {
+  #chooseHeightmap = async(
+    context: ExchangePanelContext
+  ): Promise<void> => {
     const files = await pickFiles({
       accept: kHeightmapAccept,
       multiple: true
     });
     if (files.length > 0) {
-      await this.#onHeightmapChosen(files);
+      await this.#onHeightmapChosen(context, files);
     }
   };
 
-  #chooseMasks = async(): Promise<void> => {
+  #chooseMasks = async(
+    context: ExchangePanelContext
+  ): Promise<void> => {
     const files = await pickFiles({
       accept: kMaskAccept,
       multiple: true
     });
     if (files.length > 0) {
-      await this.#onMasksChosen(files);
+      await this.#onMasksChosen(context, files);
     }
   };
 
   #onHeightmapChosen = (
+    context: ExchangePanelContext,
     files: File[]
   ): Promise<void> => this.#run(async() => {
-    const chosen = await this.context!.exchange.chooseHeightmap(await readFiles(files));
+    const chosen = await context.exchange.chooseHeightmap(await readFiles(files));
     this.heightmap = chosen;
     if (chosen.sidecar !== null) {
       const { min, max, tier, rect } = chosen.sidecar;
@@ -399,23 +419,29 @@ export class ExchangePanel extends LitElement {
   });
 
   #onMasksChosen = (
+    context: ExchangePanelContext,
     files: File[]
   ): Promise<void> => this.#run(async() => {
-    this.masks = await this.context!.exchange.chooseMasks(await readFiles(files));
+    this.masks = await context.exchange.chooseMasks(await readFiles(files));
 
     return "Pick a material for each mask, then import.";
   });
 
-  #importHeightmap = (): Promise<void> => this.#run(async() => {
-    await this.context!.exchange.importHeightmap(this.heightmap!.image, this.rect, this.tier, this.range);
+  #importHeightmap = (
+    context: ExchangePanelContext,
+    heightmap: ChosenHeightmap
+  ): Promise<void> => this.#run(async() => {
+    await context.exchange.importHeightmap(heightmap.image, this.rect, this.tier, this.range);
     this.heightmap = null;
 
     return "Heightmap imported.";
   });
 
-  #importSplat = (): Promise<void> => this.#run(async() => {
+  #importSplat = (
+    context: ExchangePanelContext
+  ): Promise<void> => this.#run(async() => {
     const masks = this.masks.flatMap(({ slot, image }) => (slot === null ? [] : [{ slot, image }]));
-    await this.context!.exchange.importSplat(this.rect, masks);
+    await context.exchange.importSplat(this.rect, masks);
     this.masks = [];
 
     return "Splat map imported.";

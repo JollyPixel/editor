@@ -97,9 +97,10 @@ describe("roles", () => {
     await using jar = await cookieJar();
 
     try {
+      assert.ok(server.resolvedUrls);
       const access = new ContextAccess({
         context: jar.context,
-        url: server.resolvedUrls!.local[0],
+        url: server.resolvedUrls.local[0],
         subject: kSubject
       });
       await access.become("spectator");

@@ -63,11 +63,13 @@ function createScene() {
   const actorId = document.addActor({
     name: "Door",
     components: [{ id: "lever", type: "Lever", data: {}, assets: {} }]
-  })!;
+  });
+  assert.ok(actorId !== null);
   const instanceId = document.addActor({
     name: "House",
     prefab: { id: "house", kind: "scene" }
-  })!;
+  });
+  assert.ok(instanceId !== null);
   const access = sceneAccess();
   const actions: string[] = [];
   document.on("change", ({ command }) => actions.push(command.action));
@@ -117,7 +119,8 @@ describe("ActorWrites", () => {
   test("transforms an actor and an actor of an instance, never a template", () => {
     const { access, writes, ids, document } = createScene();
     access.grant("transforms", "instances");
-    const templateId = document.addTemplate({ name: "Pine" })!;
+    const templateId = document.addTemplate({ name: "Pine" });
+    assert.ok(templateId !== null);
 
     assert.strictEqual(writes.canTransform(ids.actorId), true);
     assert.strictEqual(writes.canTransform(ids.innerId), true);

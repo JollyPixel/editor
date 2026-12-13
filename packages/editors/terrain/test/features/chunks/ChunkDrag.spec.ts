@@ -74,7 +74,12 @@ describe("ChunkDrag", () => {
   test("a detail drag sets the tier of each chunk it crosses, undone as one step", () => {
     const { document, history } = dragSetup([[0, 0], [1, 0], [2, 0]]);
     function tiers(): number[] {
-      return [0, 1, 2].map((x) => document.terrain.chunk(new ChunkCoord(x, 0))!.tier);
+      return [0, 1, 2].map((x) => {
+        const chunk = document.terrain.chunk(new ChunkCoord(x, 0));
+        assert.ok(chunk);
+
+        return chunk.tier;
+      });
     }
     const drag = new ChunkDrag({ document, history }, { mode: "detail", tier: 4 }, chunkCentre(0, 0));
     drag.moveTo(chunkCentre(1, 0));

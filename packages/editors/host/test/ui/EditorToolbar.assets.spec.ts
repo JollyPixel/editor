@@ -73,7 +73,8 @@ describe("EditorToolbar assets", () => {
       voxelMaps([record("forest", "voxelmap"), record("hero", "voxelmodel")]),
       null
     );
-    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher")!;
+    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher");
+    assert.ok(assets);
 
     assert.ok(!element.hasAttribute("empty"));
     assert.deepEqual(
@@ -92,7 +93,8 @@ describe("EditorToolbar assets", () => {
       voxelMaps([record("forest", "voxelmap"), cave], navigator),
       null
     );
-    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher")!;
+    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher");
+    assert.ok(assets);
 
     pick(assets, "cave");
 
@@ -124,7 +126,8 @@ describe("EditorToolbar assets", () => {
     await catalog.rename("cave", "maps/grotto.voxelmap");
     await element.updateComplete;
 
-    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher")!;
+    const assets = query<AssetSwitcher>(element, "jolly-editor-asset-switcher");
+    assert.ok(assets);
     assert.deepEqual(
       assets.choices.map((choice) => choice.label),
       ["forest", "maps/grotto"]
@@ -141,9 +144,12 @@ describe("EditorToolbar assets", () => {
       null,
       { archives }
     );
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
-    query(element, "#more-actions")!.click();
+    const more = query(element, "#more-actions");
+    assert.ok(more);
+    more.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "export" }
     }));
@@ -167,9 +173,12 @@ describe("EditorToolbar assets", () => {
       null,
       { archives: createToolbarArchives({ canImport: false }) }
     );
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
-    query(element, "#more-actions")!.click();
+    const more = query(element, "#more-actions");
+    assert.ok(more);
+    more.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "delete" }
     }));
@@ -195,9 +204,12 @@ describe("EditorToolbar assets", () => {
       }),
       null
     );
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
-    query(element, "#more-actions")!.click();
+    const more = query(element, "#more-actions");
+    assert.ok(more);
+    more.click();
 
     assert.equal(menuItem(menu, "rename").disabled, true);
     assert.equal(menuItem(menu, "delete").disabled, true);
@@ -219,9 +231,12 @@ describe("EditorToolbar assets", () => {
       null,
       { archives }
     );
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
-    query(element, "#more-actions")!.click();
+    const more = query(element, "#more-actions");
+    assert.ok(more);
+    more.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "dependency:stone" }
     }));

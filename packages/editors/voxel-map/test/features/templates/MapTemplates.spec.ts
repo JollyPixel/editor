@@ -62,7 +62,10 @@ function setup(
 function takeSnapshot(
   world: VoxelWorld
 ): VoxelTemplate {
-  return VoxelTemplate.fromLayer(world.findLayer("Draft")!, {
+  const draftLayer = world.findLayer("Draft");
+  assert.ok(draftLayer);
+
+  return VoxelTemplate.fromLayer(draftLayer, {
     id: "selection",
     name: "Selection"
   });
@@ -76,8 +79,9 @@ describe("MapTemplates.saveLayer", () => {
 
     assert.notEqual(id, null);
     assert.equal(templates.store.selected, id);
-    assert.equal(world.templates.get(id!)?.name, "Draft");
-    assert.equal(world.templates.get(id!)?.voxelCount, 2);
+    assert.ok(id !== null);
+    assert.equal(world.templates.get(id)?.name, "Draft");
+    assert.equal(world.templates.get(id)?.voxelCount, 2);
   });
 
   test("returns null and reports an empty layer", () => {
@@ -101,8 +105,9 @@ describe("MapTemplates.saveSnapshot", () => {
     assert.notEqual(id, null);
     assert.deepEqual(prompts, ["Draft selection"]);
     assert.equal(templates.store.selected, id);
-    assert.equal(world.templates.get(id!)?.name, "Wall");
-    assert.equal(world.templates.get(id!)?.voxelCount, 2);
+    assert.ok(id !== null);
+    assert.equal(world.templates.get(id)?.name, "Wall");
+    assert.equal(world.templates.get(id)?.voxelCount, 2);
   });
 
   test("saves nothing when the name prompt is cancelled", async() => {
@@ -128,7 +133,8 @@ describe("MapTemplates.saveSnapshot", () => {
 describe("MapTemplates.rename", () => {
   test("trims the name and refuses a blank one", () => {
     const { world, templates } = setup();
-    const id = templates.saveLayer("Draft")!;
+    const id = templates.saveLayer("Draft");
+    assert.ok(id !== null);
 
     assert.equal(templates.rename(id, "  "), false);
     assert.equal(templates.rename(id, " Wall "), true);
@@ -151,7 +157,8 @@ describe("MapTemplates.remove", () => {
       access: mapAccess(),
       log: new LogQueue()
     });
-    const id = templates.saveLayer("Draft")!;
+    const id = templates.saveLayer("Draft");
+    assert.ok(id !== null);
 
     assert.equal(await templates.remove("missing"), false);
     assert.equal(await templates.remove(id), true);
@@ -161,8 +168,11 @@ describe("MapTemplates.remove", () => {
 
   test("removes the draft of a template along with it", async() => {
     const { world, templates } = setup();
-    const id = templates.saveLayer("Draft")!;
-    TemplateDraft.open(world, world.templates.get(id)!);
+    const id = templates.saveLayer("Draft");
+    assert.ok(id !== null);
+    const template = world.templates.get(id);
+    assert.ok(template);
+    TemplateDraft.open(world, template);
 
     await templates.remove(id);
 
@@ -177,7 +187,9 @@ describe("MapTemplates.remove", () => {
 describe("MapTemplates access", () => {
   test("refuses every template write for a role that cannot write templates", async() => {
     const { world, templates, prompts } = setup(mapAccess(MAP_CAPABILITY_TABLE.none));
-    const id = world.templates.createFromLayer("Draft", { name: "Draft" })!.id;
+    const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
+    assert.ok(draftTemplate);
+    const id = draftTemplate.id;
 
     assert.equal(templates.editable, false);
     assert.equal(templates.saveLayer("Draft"), null);
@@ -192,8 +204,10 @@ describe("MapTemplates access", () => {
 describe("MapTemplates reconcile", () => {
   test("drops the selection of a template removed from the world", () => {
     const { world, templates } = setup();
-    const kept = templates.saveLayer("Draft")!;
-    const removed = templates.saveLayer("Draft")!;
+    const kept = templates.saveLayer("Draft");
+    assert.ok(kept !== null);
+    const removed = templates.saveLayer("Draft");
+    assert.ok(removed !== null);
     const changes: Array<string | null> = [];
     templates.store.subscribe("selectionChange", (id) => changes.push(id));
 
@@ -207,7 +221,8 @@ describe("MapTemplates reconcile", () => {
 
   test("stops reconciling once disposed", () => {
     const { world, templates } = setup();
-    const id = templates.saveLayer("Draft")!;
+    const id = templates.saveLayer("Draft");
+    assert.ok(id !== null);
 
     templates.dispose();
     world.templates.remove(id);

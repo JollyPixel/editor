@@ -82,12 +82,19 @@ export class UVNet {
     faces: readonly UVNetFace[],
     origin: Vec2
   ): Map<UVSlot, UVGeometry> {
-    if (!faces.every((face) => this.#cells.has(face.face))) {
+    const located = faces.flatMap((face) => {
+      const cell = this.#cells.get(face.face);
+
+      return cell === undefined ? [] : [{ cell, face }];
+    });
+    if (located.length < faces.length) {
       return packNet(faces, origin);
     }
 
-    const cells = [...Map.groupBy(faces, (face) => this.#cells.get(face.face)!)]
-      .map(([cell, members]) => {
+    const cells = [...Map.groupBy(located, ({ cell }) => cell)]
+      .map(([cell, entries]) => {
+        const members = entries.map(({ face }) => face);
+
         return {
           cell,
           members,

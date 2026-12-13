@@ -92,7 +92,9 @@ describe("Systems.World", () => {
 
       tick(70);
 
-      const [deltaTime, alpha = Number.NaN] = sceneManager.update.mock.calls.at(-1)!.arguments;
+      const call = sceneManager.update.mock.calls.at(-1);
+      assert.ok(call);
+      const [deltaTime, alpha = Number.NaN] = call.arguments;
       assert.strictEqual(deltaTime, 0.07);
       assert.ok(Math.abs(alpha - 0.7) < 1e-9, `alpha was ${alpha}`);
     });

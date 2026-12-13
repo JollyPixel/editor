@@ -90,7 +90,8 @@ describe("TerrainExchange", () => {
     const rect = { x: 0, z: 0, columns: 1, rows: 1 };
 
     const { image, sidecar } = await exchange.chooseHeightmap(await exchange.exportHeightmap(rect, 1, "png"));
-    await exchange.importHeightmap(image, rect, 1, sidecar!);
+    assert.ok(sidecar);
+    await exchange.importHeightmap(image, rect, 1, sidecar);
 
     assert.equal(document.terrain.chunk(new ChunkCoord(0, 0))?.height(5, 5), 0);
   });
@@ -137,7 +138,8 @@ describe("TerrainExchange", () => {
 
     await exchange.importHeightmap(image, kRect, 2, { min: 0, max: 10 });
 
-    const chunk = document.terrain.chunk(new ChunkCoord(0, 0))!;
+    const chunk = document.terrain.chunk(new ChunkCoord(0, 0));
+    assert.ok(chunk);
     assert.equal(chunk.copyHeights().length, chunkSampleCount(2));
     assert.equal(chunk.sample(127, 127), 10);
   });

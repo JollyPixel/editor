@@ -38,7 +38,8 @@ describe("ModelAnimate", () => {
     clock(t, [viewer]);
     t.after(() => viewer.collaboration.dispose());
     const pane = await mountAnimate(viewer);
-    const select = pane.shadowRoot!.querySelector("jolly-select")!;
+    const select = pane.renderRoot.querySelector("jolly-select");
+    assert.ok(select);
 
     assert.deepEqual(
       select.options.map((option) => option.label),
@@ -64,12 +65,15 @@ describe("ModelAnimate", () => {
     alice.collaboration.session.drive();
     alice.collaboration.toggle();
     const pane = await mountAnimate(bob);
-    const driver = pane.shadowRoot!.querySelector(".driver")!;
+    const driver = pane.renderRoot.querySelector(".driver");
+    assert.ok(driver);
 
-    assert.match(driver.textContent!, /alice\s+is driving/);
-    assert.equal(pane.shadowRoot!.querySelector("[data-tool=drive]"), null);
+    assert.match(driver.textContent, /alice\s+is driving/);
+    assert.equal(pane.renderRoot.querySelector("[data-tool=drive]"), null);
 
-    driver.querySelector("[data-tool=watch]")!.dispatchEvent(new Event("click"));
+    const watchElement = driver.querySelector("[data-tool=watch]");
+    assert.ok(watchElement);
+    watchElement.dispatchEvent(new Event("click"));
 
     assert.equal(bob.player.playing, true);
   });

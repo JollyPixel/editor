@@ -77,11 +77,13 @@ describe("EditorToolbar profiler toggle", () => {
     attach(profiler);
     const element = await mount(null, null, { profiler });
 
-    toggle(element)!.click();
+    const button = toggle(element);
+    assert.ok(button);
+    button.click();
     await element.updateComplete;
 
     assert.equal(profiler.state, "shown");
-    assert.equal(toggle(element)!.pressed, true);
+    assert.equal(button.pressed, true);
   });
 
   test("marks the toggle while the profiler records", async() => {
@@ -90,15 +92,17 @@ describe("EditorToolbar profiler toggle", () => {
     const profiler = createProfiler(mounts, Promise.resolve(mounted));
     attach(profiler);
     const element = await mount(null, null, { profiler });
-    toggle(element)!.click();
+    const button = toggle(element);
+    assert.ok(button);
+    button.click();
     await setImmediate();
 
     mounted.recording = true;
     mounts[0].onRecordingChange?.(true);
     await element.updateComplete;
 
-    assert.ok(toggle(element)!.hasAttribute("data-recording"));
-    assert.match(toggle(element)!.title, /^Profiler, recording/);
+    assert.ok(button.hasAttribute("data-recording"));
+    assert.match(button.title, /^Profiler, recording/);
   });
 
   test("is disabled with the block reason as its title", async() => {
@@ -109,7 +113,9 @@ describe("EditorToolbar profiler toggle", () => {
     profiler.block("Close the timeline to profile");
     await element.updateComplete;
 
-    assert.equal(toggle(element)!.disabled, true);
-    assert.equal(toggle(element)!.title, "Close the timeline to profile");
+    const button = toggle(element);
+    assert.ok(button);
+    assert.equal(button.disabled, true);
+    assert.equal(button.title, "Close the timeline to profile");
   });
 });

@@ -139,7 +139,8 @@ describe("remote peers", () => {
     sync.attach(new THREE.Object3D());
 
     const first = sync.peerPose("alice");
-    (first!.position as { x: number; }).x = 99;
+    assert.ok(first);
+    (first.position as { x: number; }).x = 99;
 
     assert.equal(sync.peerPose("alice")?.position.x, 1);
   });

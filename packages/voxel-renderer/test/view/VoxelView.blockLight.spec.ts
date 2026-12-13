@@ -99,13 +99,16 @@ describe("VoxelView - block light", () => {
 
   it("relights with a new falloff and keeps the strength the caller set", () => {
     const view = glowingView();
-    const wide = [...(resolveLightTexture(view, "0,0,0") as THREE.Data3DTexture).image.data!];
+    const levels = (resolveLightTexture(view, "0,0,0") as THREE.Data3DTexture).image.data;
+    assert.ok(levels);
+    const wide = [...levels];
 
     view.lighting.blockLight = 2;
     view.lighting.blockLightFalloff = "focused";
     view.tick(0);
 
-    const focused = (resolveLightTexture(view, "0,0,0") as THREE.Data3DTexture).image.data!;
+    const focused = (resolveLightTexture(view, "0,0,0") as THREE.Data3DTexture).image.data;
+    assert.ok(focused);
     assert.equal(view.lighting.blockLightFalloff, "focused");
     assert.equal(view.lighting.blockLight, 2);
     assert.notDeepEqual([...focused], wide);

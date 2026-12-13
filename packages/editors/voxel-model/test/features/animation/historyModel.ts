@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import type { AnimationKeyJSON } from "@jolly-pixel/asset.voxel-animation/client";
 
@@ -23,7 +26,8 @@ export function createHistoryModel(
   options: { own?: boolean; } = {}
 ) {
   const model = createAnimatedModel(options);
-  const run = model.set.addClip({ id: "run", name: "Run", length: 24000 })!;
+  const run = model.set.addClip({ id: "run", name: "Run", length: 24000 });
+  assert.ok(run !== null);
   function scope(
     target: HistoryTarget
   ) {

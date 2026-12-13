@@ -47,7 +47,8 @@ describe("PixelArtCanvas — select ghost events", () => {
       canvas.dispatchEvent(mouseEvent("mousemove", 96, 96));
 
       assert.ok(events.progress.length >= 1);
-      const last = events.progress.at(-1)!;
+      const last = events.progress.at(-1);
+      assert.ok(last);
       assert.strictEqual(last.phase, "creating");
       assert.deepStrictEqual(
         (last as { rect: unknown; }).rect,

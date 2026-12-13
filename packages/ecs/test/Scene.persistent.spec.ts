@@ -51,9 +51,10 @@ describe("Scene persistent actors", () => {
     const { sm, world } = createSceneSetup();
     activateScene(sm, new ConcreteScene("level"));
     const hud = new ConcreteScene("hud");
-    let overlay: Actor | null = null;
+    const overlays: Actor[] = [];
     hud.awakeSpy.mock.mockImplementation(() => {
-      overlay = new Actor(world as any, { name: "overlay", persistent: true });
+      const overlay = new Actor(world as any, { name: "overlay", persistent: true });
+      overlays.push(overlay);
       new Actor(world as any, { name: "label", parent: overlay });
       new Actor(world as any, { name: "popup" });
     });
@@ -61,8 +62,10 @@ describe("Scene persistent actors", () => {
 
     sm.removeScene(hud);
 
+    assert.equal(overlays.length, 1);
+    const [overlay] = overlays;
     assert.deepEqual(sm.tree.children, [overlay]);
-    assert.strictEqual(overlay!.children.length, 1);
+    assert.strictEqual(overlay.children.length, 1);
   });
 
   test("keeps the live persistent actor over the file actor that shares its id", () => {

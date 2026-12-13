@@ -10,6 +10,7 @@ export {
   OverviewMap,
   isOverviewTile,
   overviewSamples,
+  type OverviewChunk,
   type OverviewReader
 } from "./terrain/OverviewMap.ts";
 export type { SampleBlock } from "./terrain/SampleBlock.ts";

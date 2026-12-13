@@ -53,7 +53,10 @@ export class Viewport {
     pose: CameraPose
   ): Promise<void> {
     await this.#page.evaluate((pose) => {
-      const orbit = window.voxelMapEditor!.scene.camera!;
+      const orbit = window.voxelMapEditor?.scene.camera ?? null;
+      if (orbit === null) {
+        throw new Error("The voxel-map editor has no camera.");
+      }
       const { camera } = orbit;
       const rotation = camera.rotation.clone().set(pose.pitch, 0, 0, "YXZ");
       orbit.teleport({
@@ -108,8 +111,11 @@ export class Viewport {
 
   #view(): Promise<ViewSnapshot> {
     return this.#page.evaluate((): ViewSnapshot => {
-      const { scene } = window.voxelMapEditor!;
-      const camera = scene.camera!.camera;
+      const scene = window.voxelMapEditor?.scene;
+      if (scene?.camera === undefined || scene.camera === null) {
+        throw new Error("The voxel-map editor has no camera.");
+      }
+      const { camera } = scene.camera;
       const bounds = scene.world.renderer.canvas.getBoundingClientRect();
       camera.updateMatrixWorld(true);
 

@@ -108,7 +108,7 @@ export class Blueprint {
     const { width } = this.#frame;
     const copy: Record<number, string[]> = {};
     for (const [y, level] of this.#levels) {
-      const rows = level.match(new RegExp(`.{${width}}`, "g"))!;
+      const rows = level.match(new RegExp(`.{${width}}`, "g")) ?? [];
       copy[y] = rows.map(
         (row) => " ".repeat(columns) +
           row.slice(0, width - columns).replaceAll(kEmpty, kUnchanged)
@@ -224,11 +224,10 @@ export class Blueprint {
   ): Drawing {
     const { width } = this.#frame;
     const drawing: Drawing = {};
-    const heights = [...levels.keys()].sort((left, right) => left - right);
-    for (const y of heights) {
-      const level = levels.get(y)!;
+    const sorted = [...levels].sort(([left], [right]) => left - right);
+    for (const [y, level] of sorted) {
       if ([...level].some((symbol) => symbol !== kEmpty)) {
-        drawing[`y=${y}`] = level.match(new RegExp(`.{${width}}`, "g"))!;
+        drawing[`y=${y}`] = level.match(new RegExp(`.{${width}}`, "g")) ?? [];
       }
     }
 

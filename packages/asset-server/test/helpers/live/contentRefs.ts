@@ -6,6 +6,7 @@ import {
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { AssetRoom } from "@jolly-pixel/asset";
@@ -143,7 +144,9 @@ export function lastSnapshot(
   harness: RoomHarness,
   clientId: string
 ): unknown {
-  const snapshots = harness.clients.get(clientId)!.received
+  const client = harness.clients.get(clientId);
+  assert.ok(client);
+  const snapshots = client.received
     .map((envelope) => (envelope as { payload?: { type?: string; data?: unknown; }; }).payload)
     .filter((payload) => payload?.type === "snapshot");
 

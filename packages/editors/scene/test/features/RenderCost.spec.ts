@@ -24,11 +24,16 @@ function crates(
 
 function createScene() {
   const document = new SceneDocument();
-  const propsId = document.addFolder({ name: "Props" })!;
-  const crateId = document.addActor({ name: "Crate", parentId: propsId })!;
-  const lampId = document.addActor({ name: "Lamp" })!;
-  const treeId = document.addTemplate({ name: "Tree" })!;
-  const forestId = document.addActor({ name: "Forest", template: { id: treeId } })!;
+  const propsId = document.addFolder({ name: "Props" });
+  assert.ok(propsId !== null);
+  const crateId = document.addActor({ name: "Crate", parentId: propsId });
+  assert.ok(crateId !== null);
+  const lampId = document.addActor({ name: "Lamp" });
+  assert.ok(lampId !== null);
+  const treeId = document.addTemplate({ name: "Tree" });
+  assert.ok(treeId !== null);
+  const forestId = document.addActor({ name: "Forest", template: { id: treeId } });
+  assert.ok(forestId !== null);
 
   return {
     document,
@@ -94,10 +99,13 @@ describe("RenderCost", () => {
 
   test("inherits the batch hint of an enclosing folder", () => {
     const { document } = createScene();
-    const levelId = document.addFolder({ name: "Level" })!;
+    const levelId = document.addFolder({ name: "Level" });
+    assert.ok(levelId !== null);
     document.changeRender(levelId, { batch: true });
-    const innerId = document.addFolder({ name: "Inner", parentId: levelId })!;
-    const actorId = document.addActor({ name: "Rock", parentId: innerId })!;
+    const innerId = document.addFolder({ name: "Inner", parentId: levelId });
+    assert.ok(innerId !== null);
+    const actorId = document.addActor({ name: "Rock", parentId: innerId });
+    assert.ok(actorId !== null);
 
     const cost = RenderCost.measure(document.tree, crates(actorId, 3));
 

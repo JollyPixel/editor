@@ -52,24 +52,31 @@ function readUvs(
   pieces: BlockPieces,
   block: ReturnType<typeof createBlock>
 ): number[] {
-  return Array.from(pieces.buildGeometry(block)!.getAttribute("uv").array);
+  const geometry = pieces.buildGeometry(block);
+  assert.ok(geometry);
+
+  return Array.from(geometry.getAttribute("uv").array);
 }
 
 describe("BlockPieces", () => {
   it("keeps the geometry in block space", () => {
     const { pieces } = setup();
-    const geometry = pieces.buildGeometry(createBlock({ shapeId: "ramp" }))!;
+    const geometry = pieces.buildGeometry(createBlock({ shapeId: "ramp" }));
+    assert.ok(geometry);
     geometry.computeBoundingBox();
 
-    assert.deepEqual(geometry.boundingBox!.min.toArray(), [0, 0, 0]);
-    assert.deepEqual(geometry.boundingBox!.max.toArray(), [1, 1, 1]);
+    assert.ok(geometry.boundingBox);
+    assert.deepEqual(geometry.boundingBox.min.toArray(), [0, 0, 0]);
+    assert.deepEqual(geometry.boundingBox.max.toArray(), [1, 1, 1]);
   });
 
   it("orients the geometry with the given transform", () => {
     const { pieces } = setup();
     const block = createBlock({ shapeId: "ramp" });
-    const identity = pieces.buildGeometry(block)!;
-    const turned = pieces.buildGeometry(block, new VoxelTransform({ rotation: 1 }))!;
+    const identity = pieces.buildGeometry(block);
+    assert.ok(identity);
+    const turned = pieces.buildGeometry(block, new VoxelTransform({ rotation: 1 }));
+    assert.ok(turned);
 
     assert.notDeepEqual(
       turned.getAttribute("position").array,
@@ -94,9 +101,12 @@ describe("BlockPieces", () => {
       defaultTexture: { blocksetId: "atlas", col: 1, row: 1, rotation: 1 }
     });
     const region = atlas.computeTileUvRegion(1, 1, undefined, undefined, 1);
-    const geometry = pieces.buildGeometry(turned)!;
+    const geometry = pieces.buildGeometry(turned);
+    assert.ok(geometry);
+    const cubeShape = BlockShapeRegistry.createDefault().get("cube");
+    assert.ok(cubeShape);
     const { uvs } = buildShapeGeometry(
-      BlockShapeRegistry.createDefault().get("cube")!
+      cubeShape
     );
     const [u, v] = rotateTileUv(uvs[0], uvs[1], 1);
 
@@ -114,7 +124,8 @@ describe("BlockPieces", () => {
   it("draws a block of an undeclared blockset with the missing texture", () => {
     const { atlases, pieces } = setup();
     const block = createBlock({ defaultTexture: { blocksetId: "gone", col: 3, row: 3 } });
-    const missing = atlases.resolveAtlas("gone")!;
+    const missing = atlases.resolveAtlas("gone");
+    assert.ok(missing);
 
     assert.equal(pieces.resolveTexture(block), missing.texture);
     assert.ok(readUvs(pieces, block).every((uv) => uv >= 0 && uv <= 1));
@@ -130,7 +141,9 @@ describe("BlockPieces", () => {
         top: { blocksetId: "atlas", col: 1, row: 0 }
       }
     });
-    const groups = pieces.buildGeometry(block)!.groups;
+    const geometry = pieces.buildGeometry(block);
+    assert.ok(geometry);
+    const groups = geometry.groups;
 
     assert.deepEqual(pieces.findEmptySlots(block), ["top"]);
     assert.equal(groups[2].materialIndex, BLOCK_PIECE_EMPTY_GROUP);

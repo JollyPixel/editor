@@ -142,9 +142,11 @@ describe("VoxelDocument.apply", () => {
     const document = makeDocument();
     const events = trace(document);
 
+    const groundLayer = document.world.findLayer("Ground");
+    assert.ok(groundLayer);
     document.applyCommand({
       action: "voxel-set",
-      layerId: document.world.findLayer("Ground")!.id,
+      layerId: groundLayer.id,
       metadata: {
         position: { x: 0, y: 0, z: 0 },
         blockId: CUBE_ID,

@@ -30,7 +30,12 @@ function makeLabel(
   return {
     svg,
     label,
-    text: () => svg.querySelector("text")!
+    text: () => {
+      const text = svg.querySelector("text");
+      assert.ok(text);
+
+      return text;
+    }
   };
 }
 

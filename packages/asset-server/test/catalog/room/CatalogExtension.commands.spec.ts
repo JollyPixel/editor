@@ -56,13 +56,14 @@ describe("CatalogExtension — commands", () => {
       (commands.room.broadcasts[1] as { type: string; }).type,
       CATALOG_CHANGED
     );
+    assert.ok(record);
     assert.deepEqual(commands.lastDirect(), {
       clientId: "A",
       payload: {
         type: CATALOG_APPLIED,
         requestId: "r1",
         command: CATALOG_CREATE,
-        assetId: record!.id
+        assetId: record.id
       }
     });
   });
@@ -133,11 +134,12 @@ describe("CatalogExtension — commands", () => {
 
     const record = commands.sync.assetIndex.byPath("a-2.png");
     assert.notStrictEqual(record, undefined);
+    assert.ok(record);
     assert.deepEqual(commands.lastDirect()?.payload, {
       type: CATALOG_APPLIED,
       requestId: "r4",
       command: CATALOG_CREATE,
-      assetId: record!.id
+      assetId: record.id
     });
   });
 

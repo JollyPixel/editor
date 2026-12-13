@@ -57,7 +57,10 @@ function slotTiling(
   store: MaterialTextureStore,
   slot: number
 ): number {
-  return (store.slots.image.data as Float32Array)[slot * 4 + 1];
+  const data = store.slots.image.data;
+  assert.ok(data instanceof Float32Array);
+
+  return data[slot * 4 + 1];
 }
 
 describe("MaterialTextureStore", () => {

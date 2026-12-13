@@ -80,8 +80,10 @@ describe("SceneAsset intents", () => {
     });
     await scene.settled();
 
-    assert.equal(scene.tree.actor(hud!.id)?.layers, 0b1010);
-    assert.equal(Object.hasOwn(scene.tree.actor(crate!.id)!, "layers"), false);
+    assert.equal(scene.tree.actor(hud.id)?.layers, 0b1010);
+    const actor = scene.tree.actor(crate.id);
+    assert.ok(actor);
+    assert.equal(Object.hasOwn(actor, "layers"), false);
   });
 
   test("sends no actor under a parent the scene does not have", async() => {

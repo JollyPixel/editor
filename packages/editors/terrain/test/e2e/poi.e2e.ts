@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -20,7 +21,7 @@ const kProbeRadius = 4;
 async function warmthAtPoint(
   terrain: TerrainPage
 ): Promise<number> {
-  const box = await terrain.viewport.canvas.boundingBox();
+  const box = await measureBox(terrain.viewport.canvas);
   const screen = await terrain.viewport.screenPoint({
     x: kPoint.x,
     y: await terrain.heightAt(kPoint.x, kPoint.z),
@@ -29,7 +30,7 @@ async function warmthAtPoint(
 
   const [red, , blue] = averageColor(pixelsAround(
     await terrain.capture(),
-    { x: screen.x - box!.x, y: screen.y - box!.y },
+    { x: screen.x - box.x, y: screen.y - box.y },
     kProbeRadius
   ));
 

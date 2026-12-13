@@ -12,7 +12,10 @@ test("the viewport reports fewer draws for batched meshes", async({ page }) => {
   const editor = await resolveEditor(page);
   const folder = await editor.evaluate(({ editing }) => {
     const { document } = editing;
-    const parentId = document.addFolder({ name: "Reeds" })!;
+    const parentId = document.addFolder({ name: "Reeds" });
+    if (parentId === null) {
+      throw new Error("The scene refused the Reeds folder.");
+    }
     for (let index = 0; index < 64; index++) {
       document.addActor({
         name: `Reed ${index}`,

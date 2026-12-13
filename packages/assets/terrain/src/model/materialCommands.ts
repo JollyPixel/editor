@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import * as z from "zod/mini";
 import { MATERIAL_SLOT_COUNT } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
@@ -21,7 +22,7 @@ import type {
 
 // CONSTANTS
 export const TERRAIN_MATERIAL_FIELDS = Object.freeze(
-  Object.keys(materialPropertiesSchema.def.shape) as TerrainMaterialField[]
+  z.keyof(materialPropertiesSchema).options
 );
 const kMaterialActions = new Set<string>(TERRAIN_MATERIAL_ACTIONS);
 

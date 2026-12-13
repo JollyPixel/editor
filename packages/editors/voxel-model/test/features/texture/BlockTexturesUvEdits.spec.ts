@@ -112,7 +112,9 @@ describe("BlockTextures UV edits", () => {
 
   test("applies a peer's in-progress drag without touching the region, and asks for a frame", () => {
     const { uv, block, regionId, textures, frames } = bound();
-    const moved = uv.get(regionId)!.movedTo({ x: 64, y: 32 });
+    const region = uv.get(regionId);
+    assert.ok(region);
+    const moved = region.movedTo({ x: 64, y: 32 });
 
     textures.previewPeerDrag(moved);
 
@@ -123,7 +125,8 @@ describe("BlockTextures UV edits", () => {
 
   test("applies a peer's in-progress net resize without touching the region", () => {
     const { uv, block, regionId, textures } = bound();
-    const stored = uv.get(regionId)!;
+    const stored = uv.get(regionId);
+    assert.ok(stored);
     const resized = stored.resized({ x: 0, y: 0, width: 24, height: 16 }, "front");
 
     textures.previewPeerDrag(resized);
@@ -168,6 +171,8 @@ describe("BlockTextures UV edits", () => {
     uv.move(regionId, { x: 0, y: 0, width: 16, height: 16 }, "right");
     uv.move(regionId, { x: 100, y: 0, width: 16, height: 16 }, "left");
 
+    const source = document.tree.nodes.block(block.uuid);
+    assert.ok(source);
     document.applyRemote({
       action: "node-added",
       node: {
@@ -178,7 +183,7 @@ describe("BlockTextures UV edits", () => {
         transform: BlockTransform.create(),
         flipAxes: { x: true, y: false, z: false },
         shape: { type: "box" },
-        uv: document.tree.nodes.block(block.uuid)!.uv
+        uv: source.uv
       }
     });
 

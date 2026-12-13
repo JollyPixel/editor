@@ -35,11 +35,14 @@ describe("HierarchyController templates", () => {
     await hierarchy.openMenu(mapId).run("create-template", kPoint);
     const [template] = document.tree.templates();
 
-    await hierarchy.openMenu(document.tree.actors().next().value!.id).run("open-template", kPoint);
+    const [firstActor] = document.tree.actors();
+    assert.ok(firstActor);
+    await hierarchy.openMenu(firstActor.id).run("open-template", kPoint);
     assert.strictEqual(hierarchy.isolatedTemplate, "Map");
 
     await hierarchy.addMenu().run("add-actor", kPoint);
-    const added = [...document.tree.actors()].find(({ name }) => name === "Actor")!;
+    const added = [...document.tree.actors()].find(({ name }) => name === "Actor");
+    assert.ok(added);
     assert.strictEqual(added.parentId, template.id);
 
     hierarchy.leaveTemplate();
@@ -60,11 +63,13 @@ describe("HierarchyController templates", () => {
 
   test("places an instance of a template from the Add menu", async() => {
     const { document, hierarchy } = createHierarchy();
-    const templateId = document.addTemplate({ name: "Crate" })!;
+    const templateId = document.addTemplate({ name: "Crate" });
+    assert.ok(templateId !== null);
 
     await hierarchy.addMenu().run(`place-template:${templateId}`, kPoint);
 
-    const placed = [...document.tree.actors()].find(({ template }) => template?.id === templateId)!;
+    const placed = [...document.tree.actors()].find(({ template }) => template?.id === templateId);
+    assert.ok(placed);
     assert.deepEqual([placed.name, placed.parentId], ["Crate", null]);
   });
 });

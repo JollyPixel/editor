@@ -126,8 +126,9 @@ describe("VoxelMeshBuilder - buffers are reused between chunks", () => {
     for (const geometry of [first, second]) {
       geometry.computeBoundingBox();
       assert.equal(geometry.getAttribute("position").count, 24);
-      assert.deepEqual(geometry.boundingBox!.min.toArray(), [0, 0, 0]);
-      assert.deepEqual(geometry.boundingBox!.max.toArray(), [1, 1, 1]);
+      assert.ok(geometry.boundingBox);
+      assert.deepEqual(geometry.boundingBox.min.toArray(), [0, 0, 0]);
+      assert.deepEqual(geometry.boundingBox.max.toArray(), [1, 1, 1]);
     }
   });
 });

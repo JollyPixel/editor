@@ -131,7 +131,8 @@ export class BlocksetList implements Iterable<BlocksetDefinition> {
     command: VoxelBlocksetCommand,
     slotsInUse: () => Iterable<number> = () => []
   ): VoxelBlocksetCommand | null {
-    switch (command.action) {
+    const { action } = command;
+    switch (action) {
       case "blockset-added": {
         const slot = command.blockset.slot ?? this.findAvailableSlot(slotsInUse());
         const added = slot !== null && this.add({ ...command.blockset, slot });
@@ -145,9 +146,9 @@ export class BlocksetList implements Iterable<BlocksetDefinition> {
       case "blockset-removed":
         return this.remove(command.blocksetId) ? command : null;
       default: {
-        const unhandled: never = command;
+        const unhandled: never = action;
         throw new Error(
-          `BlocksetList: unhandled action '${(unhandled as VoxelBlocksetCommand).action}'.`
+          `BlocksetList: unhandled action '${unhandled}'.`
         );
       }
     }

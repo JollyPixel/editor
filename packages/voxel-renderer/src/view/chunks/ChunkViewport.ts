@@ -69,12 +69,12 @@ export class ChunkViewport {
     retain: boolean,
     span = this.chunkSize
   ): boolean {
-    if (this.unbounded) {
+    const { focus, chunkSize } = this;
+    if (focus === null || this.viewDistance.unlimited) {
       return true;
     }
 
-    const { x, y, z } = this.#centerOffset(origin, span);
-    const { chunkSize } = this;
+    const { x, y, z } = this.#centerOffset(focus, origin, span);
 
     return retain ?
       this.viewDistance.retains(x, y, z, chunkSize) :
@@ -100,7 +100,12 @@ export class ChunkViewport {
     origin: THREE.Vector3Like,
     span = this.chunkSize
   ): number {
-    const { x, y, z } = this.#centerOffset(origin, span);
+    const { focus } = this;
+    if (focus === null) {
+      return 0;
+    }
+
+    const { x, y, z } = this.#centerOffset(focus, origin, span);
 
     return (x * x) + (y * y) + (z * z);
   }
@@ -145,16 +150,16 @@ export class ChunkViewport {
   }
 
   #centerOffset(
+    focus: THREE.Vector3Like,
     origin: THREE.Vector3Like,
-    span = this.chunkSize
+    span: number
   ): THREE.Vector3Like {
-    const { focus } = this;
     const half = span / 2;
     const offset = this.#offset;
 
-    offset.x = origin.x + half - focus!.x;
-    offset.y = origin.y + half - focus!.y;
-    offset.z = origin.z + half - focus!.z;
+    offset.x = origin.x + half - focus.x;
+    offset.y = origin.y + half - focus.y;
+    offset.z = origin.z + half - focus.z;
 
     return offset;
   }

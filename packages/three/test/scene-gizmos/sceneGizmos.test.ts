@@ -60,7 +60,9 @@ function bounds(
 ): THREE.Box3 {
   object.geometry.computeBoundingBox();
 
-  return object.geometry.boundingBox!;
+  assert.ok(object.geometry.boundingBox);
+
+  return object.geometry.boundingBox;
 }
 
 function frustumBounds(

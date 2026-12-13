@@ -24,8 +24,10 @@ describe("PixelArtCanvas — uv mode", () => {
     canvas.dispatchEvent(mouseEvent("mousemove", 92, 92));
     canvas.dispatchEvent(mouseEvent("mouseup", 92, 92));
 
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       { x: 2, y: 2, width: 4, height: 4 }
     );
   });
@@ -90,8 +92,10 @@ describe("PixelArtCanvas — uv mode", () => {
     manager.mode = "paint";
     canvas.dispatchEvent(mouseEvent("mouseup", 92, 92));
 
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       region.slotRect("front")
     );
   });

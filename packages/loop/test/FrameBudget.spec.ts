@@ -100,8 +100,12 @@ describe("Loop.FrameBudget", () => {
     const done: number[] = [];
 
     budget.start(4);
-    while (queue.length > 0 && !budget.expired) {
-      done.push(queue.shift()!);
+    while (!budget.expired) {
+      const next = queue.shift();
+      if (next === undefined) {
+        break;
+      }
+      done.push(next);
       clock.advance(1);
     }
 

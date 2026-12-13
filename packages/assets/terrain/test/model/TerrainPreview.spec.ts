@@ -39,7 +39,10 @@ function previewSetup() {
   const preview = new TerrainPreview(document);
 
   function displayed(): number {
-    return preview.terrain.chunk(kTile.chunk)!.tileHeights(kTile.x, kTile.z)[0];
+    const chunk = preview.terrain.chunk(kTile.chunk);
+    assert.ok(chunk);
+
+    return chunk.tileHeights(kTile.x, kTile.z)[0];
   }
 
   return { document, preview, displayed };
@@ -71,7 +74,9 @@ describe("TerrainPreview", () => {
     assert.equal(stroke.commit(), true);
 
     assert.equal(displayed(), 9);
-    assert.equal(document.terrain.chunk(kTile.chunk)!.tileHeights(kTile.x, kTile.z)[0], 9);
+    const chunk = document.terrain.chunk(kTile.chunk);
+    assert.ok(chunk);
+    assert.equal(chunk.tileHeights(kTile.x, kTile.z)[0], 9);
     assert.deepEqual(changed, []);
   });
 

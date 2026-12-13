@@ -23,11 +23,18 @@ export interface OverviewReader {
 
   has(coord: ChunkCoord): boolean;
   coords(): IterableIterator<ChunkCoord>;
+  entries(): IterableIterator<OverviewChunk>;
   samples(coord: ChunkCoord): Float32Array | undefined;
   materials(coord: ChunkCoord): Uint8Array | undefined;
   heightRange(coord: ChunkCoord): HeightRange | undefined;
   heightAt(sampleX: number, sampleZ: number): number | undefined;
   interpolate(sampleX: number, sampleZ: number): number | undefined;
+}
+
+export interface OverviewChunk {
+  readonly coord: ChunkCoord;
+  readonly samples: Float32Array;
+  readonly materials: Uint8Array;
 }
 
 interface OverviewEntry {
@@ -53,6 +60,16 @@ export class OverviewMap implements OverviewReader {
   * coords(): IterableIterator<ChunkCoord> {
     for (const { coord } of this.#entries.values()) {
       yield coord;
+    }
+  }
+
+  * entries(): IterableIterator<OverviewChunk> {
+    for (const { coord, samples, materials } of this.#entries.values()) {
+      yield {
+        coord,
+        samples: samples.slice(),
+        materials: materials.slice()
+      };
     }
   }
 

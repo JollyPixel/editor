@@ -12,7 +12,8 @@ import { sceneAccess } from "../helpers/sceneAccess.ts";
 
 function houseWithDoor() {
   const document = new SceneDocument();
-  const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
+  const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+  assert.ok(houseId !== null);
   const door: Systems.SceneActorFile = {
     id: `${houseId}/door`,
     name: "Door",

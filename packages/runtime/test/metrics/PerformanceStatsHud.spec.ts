@@ -105,7 +105,8 @@ describe("PerformanceStatsHud", () => {
   test("hidden hides the mounted HUD until shown again", () => {
     const { host, dispose } = createHost(0);
     const hud = new PerformanceStatsHud(host);
-    const frame = queryBadge(host).parentElement!;
+    const frame = queryBadge(host).parentElement;
+    assert.ok(frame);
 
     try {
       assert.equal(hud.hidden, false);

@@ -38,14 +38,19 @@ function chunkKeys(
   document: TerrainDocument,
   id: string
 ): string[] {
-  return document.pointsOfInterest.pointOfInterest(id)!.chunks.map(({ x, z }) => `${x},${z}`);
+  const point = document.pointsOfInterest.pointOfInterest(id);
+  assert.ok(point);
+
+  return point.chunks.map(({ x, z }) => `${x},${z}`);
 }
 
 describe("points of interest in the editor", () => {
   test("adding names each point apart and selects it; removing it ends its selection and editing", () => {
     const { document, history, selection, editor } = poiSetup();
-    const first = editor.add()!;
-    const second = editor.add()!;
+    const first = editor.add();
+    assert.ok(first !== null);
+    const second = editor.add();
+    assert.ok(second !== null);
     selection.edit(true);
 
     assert.deepEqual(
@@ -66,7 +71,8 @@ describe("points of interest in the editor", () => {
 
   test("a chunk drag adds the known chunks it crosses, removes them in remove mode, each as one step", () => {
     const { document, history, editor } = poiSetup();
-    const id = editor.add()!;
+    const id = editor.add();
+    assert.ok(id !== null);
 
     const add = new PoiChunkDrag({ document, history }, { id, mode: "add" }, chunkCentre(0, 0));
     add.moveTo(chunkCentre(3, 0));

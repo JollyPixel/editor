@@ -40,9 +40,11 @@ function setup(
       blockId: 1
     }
   ]);
-  const templateId = world.templates.createFromLayer("Draft", {
+  const template = world.templates.createFromLayer("Draft", {
     name: "House"
-  })!.id;
+  });
+  assert.ok(template);
+  const templateId = template.id;
   const store = new MapPlacement({
     world,
     history: mapSteps(createWorldHistory(world)),

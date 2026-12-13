@@ -24,8 +24,10 @@ describe("UVMap — move", () => {
     );
 
     assert.ok(result);
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       { x: 10, y: 10, width: 4, height: 4 }
     );
     assert.strictEqual(events.length, 1);
@@ -43,8 +45,10 @@ describe("UVMap — move", () => {
       { x: 100, y: 100, width: 4, height: 4 }
     );
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       { x: 12, y: 12, width: 4, height: 4 }
     );
   });
@@ -72,7 +76,8 @@ describe("UVMap — move", () => {
     );
 
     assert.ok(result);
-    const moved = map.get(region.id)!;
+    const moved = map.get(region.id);
+    assert.ok(moved);
     assert.deepStrictEqual(moved.slotRect("left"), { x: 10, y: 10, width: 4, height: 4 });
     assert.deepStrictEqual(moved.slotRect("right"), { x: 0, y: 0, width: 4, height: 4 });
     assert.strictEqual(events[0].face, "left");
@@ -115,8 +120,10 @@ describe("UVMap — move", () => {
     const region = map.create({ width: 4, height: 4 });
 
     assert.ok(map.move(region.id, { x: 8, y: 8, width: 4, height: 4 }, "top"));
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("back"),
+      uvRegion.slotRect("back"),
       { x: 8, y: 8, width: 4, height: 4 }
     );
   });
@@ -141,8 +148,10 @@ describe("UVMap — previewMove", () => {
       preview?.bounds,
       { x: 12, y: 12, width: 4, height: 4 }
     );
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       region.slotRect("front"),
       "stored rect must be unchanged"
     );

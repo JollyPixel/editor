@@ -21,15 +21,19 @@ import { sceneAccess } from "../helpers/sceneAccess.ts";
 
 function overriddenHouse() {
   const room = new SceneDocument();
-  const lampId = room.addActor({ name: "Lamp" })!;
+  const lampId = room.addActor({ name: "Lamp" });
+  assert.ok(lampId !== null);
   const house = new SceneDocument();
   const doorId = house.addActor({
     name: "Door",
     components: [{ id: "knob", type: "Patched", data: { label: "brass" }, assets: {} }]
-  })!;
-  const roomId = house.addActor({ name: "Room", prefab: { id: "room", kind: "scene" } })!;
+  });
+  assert.ok(doorId !== null);
+  const roomId = house.addActor({ name: "Room", prefab: { id: "room", kind: "scene" } });
+  assert.ok(roomId !== null);
   const level = new SceneDocument();
-  const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
+  const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+  assert.ok(instanceId !== null);
   const houseAccess = sceneAccess();
   const { scenes } = createPrefabScenes({ house, room }, { house: houseAccess });
   const { binding } = createProbeBinding(level, scenes);
@@ -66,7 +70,8 @@ function overriddenHouse() {
 describe("InstanceOverrides", () => {
   test("tells own actors, instances and expanded actors apart, a nested instance being expanded", () => {
     const { level, roomId, instanceId, overrides } = overriddenHouse();
-    const ownId = level.addActor({ name: "Lamp post" })!;
+    const ownId = level.addActor({ name: "Lamp post" });
+    assert.ok(ownId !== null);
 
     assert.strictEqual(overrides.role(ownId), "own");
     assert.strictEqual(overrides.role(instanceId), "instance");

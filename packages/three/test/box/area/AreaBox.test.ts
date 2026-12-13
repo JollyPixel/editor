@@ -68,8 +68,11 @@ describe("size", () => {
 
     assert.deepEqual(area.fill.scale.toArray(), [6, 3, 4]);
     assert.deepEqual(area.fill.position.toArray(), [3, 1.5, 2]);
-    assert.deepEqual(area.edges!.geometry.boundingBox!.max.toArray(), [6, 3, 4]);
-    assert.deepEqual(area.label!.position.toArray(), [3, 3.4, 2]);
+    assert.ok(area.edges);
+    assert.ok(area.edges.geometry.boundingBox);
+    assert.deepEqual(area.edges.geometry.boundingBox.max.toArray(), [6, 3, 4]);
+    assert.ok(area.label);
+    assert.deepEqual(area.label.position.toArray(), [3, 3.4, 2]);
   });
 
   test("never collapses an axis to zero", () => {
@@ -130,7 +133,8 @@ describe("state", () => {
     assert.equal(area.state, "active");
     assert.ok(hovered > idle);
     assert.ok(area.fill.material.opacity > hovered);
-    assert.ok(area.edges!.material.opacity > 0.5);
+    assert.ok(area.edges);
+    assert.ok(area.edges.material.opacity > 0.5);
   });
 
   test("returns to idle", () => {
@@ -166,7 +170,8 @@ describe("label legibility", () => {
       displayName: "Patrol"
     });
 
-    assert.equal(new THREE.Color(area.label!.color).getHexString(), "ffffff");
+    assert.ok(area.label);
+    assert.equal(new THREE.Color(area.label.color).getHexString(), "ffffff");
   });
 });
 
@@ -175,7 +180,8 @@ describe("render order", () => {
     const area = new AreaBox();
 
     assert.ok(area.fill.renderOrder > 0);
-    assert.ok(area.edges!.renderOrder > area.fill.renderOrder);
+    assert.ok(area.edges);
+    assert.ok(area.edges.renderOrder > area.fill.renderOrder);
   });
 });
 
@@ -183,15 +189,17 @@ describe("color", () => {
   test("repaints the fill and the edges without reallocating them", () => {
     const area = new AreaBox({ color: "#8ecf72" });
     const { geometry, material } = area.fill;
-    const edgeMaterial = area.edges!.material;
+    assert.ok(area.edges);
+    const edgeMaterial = area.edges.material;
 
     area.color = "#ff0000";
 
     assert.equal(area.color.getHexString(), "ff0000");
-    assert.equal(area.edges!.color.getHexString(), "ff0000");
+    assert.ok(area.edges);
+    assert.equal(area.edges.color.getHexString(), "ff0000");
     assert.equal(area.fill.geometry, geometry);
     assert.equal(area.fill.material, material);
-    assert.equal(area.edges!.material, edgeMaterial);
+    assert.equal(area.edges.material, edgeMaterial);
   });
 
   test("keeps the emphasis of the current state", () => {

@@ -37,7 +37,7 @@ describe("inferScenePropertyType", () => {
       const type = inferScenePropertyType(value);
 
       assert.strictEqual(type, expected);
-      assert.notStrictEqual(parseScenePropertyValue(type!, value), undefined);
+      assert.notStrictEqual(parseScenePropertyValue(type, value), undefined);
     }
   });
 
