@@ -78,6 +78,7 @@ export class ClientRoom<
 
   #state: ClientRoomState = "idle";
   #clientId: string | null = null;
+  #previousClientId: string | null = null;
   #self: Peer | null = null;
   #rights = kNoRights;
   #peers = new Map<string, Peer>();
@@ -151,6 +152,7 @@ export class ClientRoom<
       return;
     }
 
+    this.#previousClientId = this.#clientId ?? this.#previousClientId;
     this.#clientId = null;
     const clientIds = [...this.#peers.keys()];
     this.#peers.clear();
@@ -217,6 +219,7 @@ export class ClientRoom<
     this.#onLeave();
     this.#peers.clear();
     this.#clientId = null;
+    this.#previousClientId = null;
     this.#self = null;
     this.#rights = kNoRights;
     this.emit("left");
@@ -267,13 +270,15 @@ export class ClientRoom<
 
   #sendJoin(): void {
     const resume = this.#resume?.();
+    const replaces = this.#previousClientId;
 
     this.#send({
       room: this.id,
       kind: "join",
       profile: this.#claimedProfile,
       presence: { ...this.#presence },
-      ...(resume === undefined ? {} : { resume })
+      ...(resume === undefined ? {} : { resume }),
+      ...(replaces === null ? {} : { replaces })
     });
   }
 
@@ -298,6 +303,7 @@ export class ClientRoom<
     envelope: ServerEnvelopeOf<"sync">
   ): void {
     this.#clientId = envelope.self;
+    this.#previousClientId = null;
     this.#self = null;
     this.#peers.clear();
 
@@ -350,10 +356,14 @@ export class ClientRoom<
   ): void {
     const { kind, clientId, patch } = envelope;
     const peer = this.#peers.get(clientId);
+    if (peer === undefined && clientId !== this.#clientId) {
+      return;
+    }
+
     if (peer !== undefined) {
       this.#peers.set(clientId, withPatch(peer, field, patch));
     }
-    else if (clientId === this.#clientId && this.#self !== null) {
+    else if (this.#self !== null) {
       this.#self = withPatch(this.#self, field, patch);
     }
 

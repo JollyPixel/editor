@@ -36,7 +36,8 @@ export const joinEnvelopeSchema = z.object({
   kind: z.literal("join"),
   profile: z.optional(peerMetadataSchema),
   presence: z.optional(peerMetadataSchema),
-  resume: z.optional(z.unknown())
+  resume: z.optional(z.unknown()),
+  replaces: z.optional(z.string())
 });
 
 export const leaveEnvelopeSchema = z.object({

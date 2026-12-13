@@ -86,6 +86,17 @@ follow the transport's own rule.
 Returns a session with `receive(raw)` and `close()`.
 Activity is ordered per connection and room.
 
+`close()` drops later activity, waits for the activity already queued, then
+leaves every room, so peers receive `peer-left`. It waits at most 10 seconds:
+past that, the client leaves its rooms while stuck activity keeps running,
+and a join still waiting is refused. Calling it again before it settles
+returns the same promise.
+
+A `join` carrying `replaces: clientId` closes that connection with
+`4002` and the reason `"replaced"` (`REPLACED_CLOSE_REASON`), and waits for it
+to leave its rooms before joining, when it is open and authenticated as the
+same subject. A client sends it on reconnect, naming its previous connection.
+
 ### `replaceRights(rights, defaultRole?): void`
 
 Swaps the rules of the [rights table](./Access.md#rights) for every room.

@@ -11,6 +11,9 @@ import {
 } from "@jolly-pixel/three/network";
 import { peerProfileColor } from "@jolly-pixel/ui/network";
 
+// Import Internal Dependencies
+import { EditorVisibility } from "./EditorVisibility.ts";
+
 // CONSTANTS
 const kHideWithin = 1.5;
 const kFadeWithin = 5;
@@ -18,12 +21,14 @@ const kFadeWithin = 5;
 export interface PeerFrustumsOptions {
   room: Room;
   camera: THREE.PerspectiveCamera;
+  visibility?: EditorVisibility;
 }
 
 export class PeerFrustums extends ActorComponent {
   #sync: PeerFrustumSync;
   #room: Room;
   #camera: THREE.PerspectiveCamera;
+  #visibility: EditorVisibility;
 
   constructor(
     actor: Actor,
@@ -36,6 +41,7 @@ export class PeerFrustums extends ActorComponent {
 
     this.#room = options.room;
     this.#camera = options.camera;
+    this.#visibility = options.visibility ?? EditorVisibility.page;
     this.#sync = new PeerFrustumSync({
       room: options.room,
       parent: this.actor.world.sceneManager.graph.scene,
@@ -52,9 +58,14 @@ export class PeerFrustums extends ActorComponent {
   awake(): void {
     this.#sync.attach(this.#camera);
 
+    const watching = new AbortController();
+    this.#visibility.watch((visible) => {
+      this.#sync.sharing = visible;
+    }, watching.signal);
     this.#room.on("sync", this.#onPeersChange);
     this.#room.on("peer-joined", this.#onPeersChange);
     this.addTeardown(() => {
+      watching.abort();
       this.#room.off("sync", this.#onPeersChange);
       this.#room.off("peer-joined", this.#onPeersChange);
     });

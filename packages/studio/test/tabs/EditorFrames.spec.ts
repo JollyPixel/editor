@@ -58,7 +58,8 @@ describe("EditorFrames", () => {
             layerNames: {
               render: [],
               collision: []
-            }
+            },
+            visible: true
           },
           ["catalog"],
           FRAME_ORIGIN
@@ -185,7 +186,9 @@ describe("EditorFrames", () => {
     assert.ok(contentWindow);
     Object.assign(contentWindow, {
       postMessage: (message: unknown, _origin: string, transfer: unknown[]) => {
-        launches.push([message, transfer]);
+        if (parseLaunchMessage(message) !== undefined) {
+          launches.push([message, transfer]);
+        }
       }
     });
 

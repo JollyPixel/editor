@@ -215,7 +215,8 @@ describe("Client — reconnect", () => {
         kind: "join",
         profile: {},
         presence: { cursor: 1 },
-        resume: { clientId: "A", version: 3 }
+        resume: { clientId: "A", version: 3 },
+        replaces: "A"
       }
     ]);
   });

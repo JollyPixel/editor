@@ -168,6 +168,43 @@ describe("Room — peers mirror", () => {
     assert.notStrictEqual(room.peers.get("B"), before);
   });
 
+  test("peer-presence and peer-profile for a client that is not a member are ignored", () => {
+    const { client, socket } = createOpenClient();
+    const room = client.room("pixel-draw");
+    const events: string[] = [];
+    room.on("peer-presence", (event) => events.push(`presence:${event.clientId}`));
+    room.on("peer-profile", (event) => events.push(`profile:${event.clientId}`));
+    socket.receive({
+      room: "pixel-draw",
+      kind: "sync",
+      self: "A",
+      rights: {},
+      members: [{ clientId: "A", role: "default", profile: {}, presence: {} }]
+    });
+
+    socket.receive({
+      room: "pixel-draw",
+      kind: "peer-presence",
+      clientId: "gone",
+      patch: { frustum: { x: 1 } }
+    });
+    socket.receive({
+      room: "pixel-draw",
+      kind: "peer-profile",
+      clientId: "gone",
+      patch: { username: "ghost" }
+    });
+    socket.receive({
+      room: "pixel-draw",
+      kind: "peer-profile",
+      clientId: "A",
+      patch: { username: "alice" }
+    });
+
+    assert.deepEqual(events, ["profile:A"]);
+    assert.equal(room.peers.has("gone"), false);
+  });
+
   test("sync replaces the peers cached before it", () => {
     const { client, socket } = createOpenClient();
     const room = client.room("pixel-draw");

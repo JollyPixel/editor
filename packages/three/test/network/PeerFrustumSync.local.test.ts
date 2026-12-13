@@ -94,6 +94,59 @@ describe("local reporting", () => {
   });
 });
 
+describe("sharing", () => {
+  test("withdrawing clears the published pose and stops reports", () => {
+    const { room, sync } = setup();
+    const source = new THREE.Object3D();
+    sync.attach(source);
+    sync.update();
+
+    sync.sharing = false;
+    source.position.x = 1;
+    sync.update();
+
+    assert.equal(sync.sharing, false);
+    assert.deepEqual(room.patches, [
+      { frustum: pose(0) },
+      { frustum: null }
+    ]);
+  });
+
+  test("resuming republishes the current pose at once, even when it did not move", (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    const { room, sync } = setup({ throttleMs: 50 });
+    sync.attach(new THREE.Object3D());
+    sync.update();
+    sync.sharing = false;
+
+    sync.sharing = true;
+
+    assert.deepEqual(room.patches, [
+      { frustum: pose(0) },
+      { frustum: null },
+      { frustum: pose(0) }
+    ]);
+  });
+
+  test("withdrawing drops a throttled pose", (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    const { room, sync } = setup({ throttleMs: 50 });
+    const source = new THREE.Object3D();
+    sync.attach(source);
+    sync.update();
+    source.position.x = 1;
+    sync.update();
+
+    sync.sharing = false;
+    t.mock.timers.tick(50);
+
+    assert.deepEqual(room.patches, [
+      { frustum: pose(0) },
+      { frustum: null }
+    ]);
+  });
+});
+
 describe("lifecycle", () => {
   test("throws when a source is already attached", () => {
     const { sync } = setup();

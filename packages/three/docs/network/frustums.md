@@ -122,6 +122,13 @@ models of any size. A value that is not a finite number above `0` throws a
 `undefined` for an unknown peer, one whose pose is missing or malformed, and
 one that has left. Use it to move a local camera onto a peer's viewpoint.
 
+`sharing` (default `true`) controls whether peers see this client's frustum.
+Setting it to `false` drops a pending pose, withdraws the presence key so peers
+hide the frustum, and makes `update()` report nothing; remote frustums keep updating.
+Setting it back to `true` publishes the attached source's current pose at
+once, moved or not. Turn it off while the view is hidden, so peers do not
+see a pose that no longer follows anyone.
+
 `detach()` stops local pose reports but leaves remote frustums visible.
 `refreshColors()` reruns the color callback for current peers, and does
 nothing when no callback was given. `destroy()`

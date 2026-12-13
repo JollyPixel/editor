@@ -8,6 +8,7 @@ import {
 
 export interface FrameTarget {
   readonly window: Window | null;
+  readonly contentVisible: boolean;
   show(visible: boolean): void;
   retitle(title: string): void;
   remove(): void;
@@ -22,6 +23,7 @@ export interface EditorFrameOptions {
 }
 
 type LaunchHints = Pick<LaunchMessage, "reveal" | "tag">;
+type FrameLaunch = Omit<LaunchMessage, keyof LaunchHints | "visible">;
 
 export class EditorFrame {
   readonly id: string;
@@ -59,7 +61,14 @@ export class EditorFrame {
   show(
     visible: boolean
   ): void {
+    const before = this.target.contentVisible;
     this.target.show(visible);
+    if (this.#stops !== null && this.target.contentVisible !== before) {
+      this.post({
+        type: "jolly-visibility",
+        visible: this.target.contentVisible
+      });
+    }
   }
 
   retitle(
@@ -70,7 +79,7 @@ export class EditorFrame {
   }
 
   launch(
-    message: Omit<LaunchMessage, keyof LaunchHints>,
+    message: FrameLaunch,
     stops: Array<() => void>
   ): void {
     this.#stops = stops;
@@ -79,7 +88,8 @@ export class EditorFrame {
     this.#send(
       {
         ...message,
-        ...hints
+        ...hints,
+        visible: this.target.contentVisible
       },
       Object.values(message.ports).filter((port) => port !== undefined)
     );

@@ -160,6 +160,23 @@ describe("PresenceChannel", () => {
     ]);
   });
 
+  test("withdraw clears the key and lets the same value publish again", () => {
+    const harness = new RoomHarness();
+    harness.room.join();
+    const { channel } = setup(harness);
+    channel.publish("brush");
+
+    channel.withdraw();
+
+    assert.strictEqual(channel.published, undefined);
+    assert.strictEqual(channel.publish("brush"), true);
+    assert.deepEqual(harness.patches, [
+      { tool: "brush" },
+      { tool: null },
+      { tool: "brush" }
+    ]);
+  });
+
   test("destroy removes every value and stops listening", () => {
     const { harness, channel, changes } = setup();
     harness.peerJoined("B", { tool: "brush" });

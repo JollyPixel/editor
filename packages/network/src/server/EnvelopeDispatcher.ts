@@ -52,6 +52,10 @@ const kRevokedClient: DispatchOutcome = {
   outcome: "dropped",
   reason: "revoked client"
 };
+const kDepartedClient: DispatchOutcome = {
+  outcome: "dropped",
+  reason: "departed client"
+};
 const kOutOfScopeReason = "identity does not cover this room";
 const kOutOfScope: DispatchOutcome = {
   outcome: "dropped",
@@ -72,12 +76,19 @@ export interface EnvelopeDispatcherOptions {
   rooms: RoomRegistry;
   sessions: ClientSessions;
   admits?: RoomAdmission;
+  replace: ConnectionReplacement;
 }
+
+export type ConnectionReplacement = (
+  previous: string,
+  identity: PeerIdentity
+) => Promise<void>;
 
 export class EnvelopeDispatcher {
   #rooms: RoomRegistry;
   #sessions: ClientSessions;
   #admits: RoomAdmission | undefined;
+  #replace: ConnectionReplacement;
 
   constructor(
     options: EnvelopeDispatcherOptions
@@ -85,6 +96,7 @@ export class EnvelopeDispatcher {
     this.#rooms = options.rooms;
     this.#sessions = options.sessions;
     this.#admits = options.admits;
+    this.#replace = options.replace;
   }
 
   dispatch(
@@ -136,6 +148,17 @@ export class EnvelopeDispatcher {
       return kOutOfScope;
     }
 
+    const clientId = session.handle.id;
+    if (
+      envelope.replaces !== undefined &&
+      envelope.replaces !== clientId
+    ) {
+      await this.#replace(envelope.replaces, session.identity);
+    }
+    if (session.departed) {
+      return kDepartedClient;
+    }
+
     const result = await this.#rooms.join(envelope.room, {
       handle: session.handle,
       identity: session.identity,
@@ -143,6 +166,11 @@ export class EnvelopeDispatcher {
       presence: envelope.presence ?? Object.create(null),
       resume: envelope.resume
     });
+    if (session.departed && result === "joined") {
+      await this.#rooms.leave(envelope.room, clientId);
+
+      return kDepartedClient;
+    }
 
     return kJoinOutcomes[result];
   }

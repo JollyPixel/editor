@@ -118,6 +118,7 @@ handler, which `bootStandalone` sets for every editor.
   socket?: string,
   preferences: Record<string, PreferenceOverrides>,
   layerNames?: LayerNamesJSON,
+  visible: boolean,
   ports: { catalog?: MessagePort; console?: MessagePort; }
 }
 { type: "jolly-appearance", appearance: Appearance }
@@ -126,6 +127,7 @@ handler, which `bootStandalone` sets for every editor.
 { type: "jolly-reveal", key: string }
 { type: "jolly-view", tag: string | null }
 { type: "jolly-layer-names", layerNames: LayerNamesJSON }
+{ type: "jolly-visibility", visible: boolean }
 { type: "jolly-profile-capture", frames: number, timeoutMs: number } // with a reply port
 ```
 
@@ -155,8 +157,16 @@ notifications.
   `shell.onPreferences(listener, signal)` calls it once per scope with the
   latest overrides, then with each `jolly-preferences`.
   `shell.onLayerNames(listener, signal)` calls it with the latest
-  [layer names](#layer-names), then with each `jolly-layer-names`. The latest
+  [layer names](#layer-names), then with each `jolly-layer-names`.
+  `shell.onVisibility(listener, signal)` calls it with whether the shell
+  shows the frame, then with each change `jolly-visibility` carries. The latest
   values start from the launch, so a listener added late misses nothing.
+- `visible` is `false` when the shell hides the frame, as for a tab in the
+  background, and a missing or invalid value reads as `true`. A framed editor
+  passes it to [`EditorVisibility`](../viewport/EditorVisibility.md), so peers
+  stop seeing its camera while nobody looks at it. A shell that opened the
+  editor in a window of its own sends no `jolly-visibility`: the window's own
+  page visibility applies.
 - `jolly-editor-state` reports the
   [page state](../boot/bootStandalone.md#page-state). `jolly-unsaved` reports
   `true` as soon as the frame has unsaved changes, and `false` once they have

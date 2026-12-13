@@ -14,6 +14,10 @@ export class IframeTarget implements FrameTarget {
     return this.#element.contentWindow;
   }
 
+  get contentVisible(): boolean {
+    return !this.#element.hidden;
+  }
+
   show(
     visible: boolean
   ): void {
