@@ -173,6 +173,7 @@ export class StudioSession {
   #scopes: PreferenceScopes;
   #stopRenewal: (() => void) | undefined;
   #restoring = false;
+  #playedFrom: string | null = null;
   #listening = new AbortController();
 
   constructor(
@@ -220,7 +221,7 @@ export class StudioSession {
       new StudioPlay({
         ...options.play,
         catalog: this.#catalog,
-        activeAsset: () => this.tabs.active,
+        activeAsset: () => (this.tabs.active === DEBUG_TAB_ID ? this.#playedFrom : this.tabs.active),
         stats: () => user.preferences.values(STUDIO_GENERAL_PREFERENCES).playStats,
         log: new PlayLog({
           clearsOnStart: () => user.preferences.values(STUDIO_GENERAL_PREFERENCES).clearDebugOnPlay
@@ -376,7 +377,10 @@ export class StudioSession {
   ): void {
     const { signal } = this.#listening;
     play.addEventListener(PLAY_LAUNCH, () => {
-      this.tabs.openPage(DEBUG_TAB_ID, { focus: false });
+      if (this.tabs.active !== DEBUG_TAB_ID) {
+        this.#playedFrom = this.tabs.active;
+      }
+      this.tabs.openPage(DEBUG_TAB_ID);
     }, { signal });
     play.log.addEventListener(PLAY_LOG_CHANGE, () => {
       this.tabs.markPageFailed(DEBUG_TAB_ID, play.log.failed);

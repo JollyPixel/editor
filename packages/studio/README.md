@@ -34,6 +34,10 @@ $ pnpm --filter @jolly-pixel/studio dev:editors
 
 The online studio asks everyone to sign in. [docs/accounts.md](./docs/accounts.md) covers roles, the master password and how admins manage accounts.
 
+## 📖 Using the studio
+
+[docs/shell.md](./docs/shell.md) covers the shell's pages and tabs, [docs/project.md](./docs/project.md) the project file and its game settings, and [docs/play.md](./docs/play.md) how Play and the game export serve the game.
+
 ## 🌐 Hosting
 
 The studio ships as a static build without accounts, or as one Node.js server per project behind a TLS reverse proxy. [docs/hosting.md](./docs/hosting.md) covers both builds and the server's environment variables.

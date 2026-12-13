@@ -33,6 +33,14 @@ through the kind's `rebind`. Its `companions` are the kinds it creates beside
 a new empty asset, such as a blockset beside a voxel map. A create can name an
 existing asset of a companion kind to link instead.
 
+### Asset Kind Descriptor
+
+What an asset package declares about a kind for the clients that list it:
+its label, extension, icon, and its **capabilities**, named groups of the
+kind's room events such as the voxel map's Voxels or Layers. A role can be
+granted one capability rather than the whole kind, and a kind without
+capabilities is granted only as a whole.
+
 ### Asset File
 
 An asset's content decoded into its kind's typed form, such as a

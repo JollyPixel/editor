@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe("StudioSession debug tab", () => {
-  test("Play opens the Debug tab beside the active tab, unsaved with the others", async(t) => {
+  test("Play opens and focuses the Debug tab, unsaved with the others", async(t) => {
     t.mock.method(window, "open", () => window);
     const { studio, play, storage } = playSession();
     await studio.openAsset("map-1");
@@ -102,8 +102,24 @@ describe("StudioSession debug tab", () => {
     play.play("game");
 
     assert.deepEqual(studio.tabs.openPages(), [DEBUG_TAB_ID]);
-    assert.equal(studio.tabs.active, "map-1");
+    assert.equal(studio.tabs.active, DEBUG_TAB_ID);
     assert.deepEqual(new BrowserState(storage).tabs.pages, []);
+  });
+
+  test("keeps the scene that launched Play as the current scene while the Debug tab is active", async(t) => {
+    t.mock.method(window, "open", () => window);
+    const { studio, play } = playSession();
+    await studio.openAsset("scene-1");
+
+    play.play("scene");
+    const replayed = play.play("scene");
+    studio.tabs.focus("scene-1");
+    studio.tabs.focus(DEBUG_TAB_ID);
+
+    assert.deepEqual(
+      [replayed, studio.tabs.active, play.currentScene?.id],
+      [true, DEBUG_TAB_ID, "scene-1"]
+    );
   });
 
   test("marks the Debug tab failed while its log holds an error", (t) => {
