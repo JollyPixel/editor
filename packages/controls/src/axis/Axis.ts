@@ -85,8 +85,9 @@ export class Axis {
   ): number {
     const sources = this.#sources;
     if (sources.length === 1) {
-      return clamp(
-        sources[0].sample(input)
+      return Math.min(
+        Math.max(sources[0].sample(input), -1),
+        1
       ) * this.#factor;
     }
 
@@ -94,8 +95,9 @@ export class Axis {
     let magnitude = 0;
 
     for (const source of sources) {
-      const sampled = clamp(
-        source.sample(input)
+      const sampled = Math.min(
+        Math.max(source.sample(input), -1),
+        1
       );
       const sampledMagnitude = Math.abs(sampled);
 
@@ -116,17 +118,4 @@ export class Axis {
       source.reset();
     }
   }
-}
-
-function clamp(
-  value: number
-): number {
-  if (value > 1) {
-    return 1;
-  }
-  if (value < -1) {
-    return -1;
-  }
-
-  return value;
 }

@@ -69,7 +69,11 @@ async function connectOnline(
     reload: () => location.reload(),
     preferencesMirror
   });
-  forgetInvitation();
+  const url = new URL(location.href);
+  if (url.searchParams.has(INVITATION_PARAM)) {
+    url.searchParams.delete(INVITATION_PARAM);
+    history.replaceState(history.state, "", url);
+  }
 
   return {
     share: await CatalogShare.open(user.client, {
@@ -79,14 +83,6 @@ async function connectOnline(
     user,
     hosted: HostedProject.at(document.baseURI)
   };
-}
-
-function forgetInvitation(): void {
-  const url = new URL(location.href);
-  if (url.searchParams.has(INVITATION_PARAM)) {
-    url.searchParams.delete(INVITATION_PARAM);
-    history.replaceState(history.state, "", url);
-  }
 }
 
 async function connectOffline(): Promise<StudioConnection> {

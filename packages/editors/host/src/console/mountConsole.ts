@@ -62,7 +62,24 @@ export function mountConsole(
     restoredAppearance(parent.ownerDocument, storage);
 
   const commands = new CommandConsole();
-  registerAppearanceVariables(commands, appearance);
+  commands.registerVariable("theme", {
+    type: "enum",
+    description: "Theme of the page, light, dark or auto to follow the system",
+    enumValues: THEME_MODES,
+    get: () => appearance.theme,
+    set: (theme) => {
+      appearance.theme = theme;
+    }
+  });
+  commands.registerVariable("density", {
+    type: "enum",
+    description: "Density of the page, compact, default or comfortable",
+    enumValues: DENSITIES,
+    get: () => appearance.density,
+    set: (density) => {
+      appearance.density = density;
+    }
+  });
 
   const lazyElement = new LazyConsoleElement(
     commands,
@@ -93,28 +110,4 @@ function restoredAppearance(
   appearance.restore();
 
   return appearance;
-}
-
-function registerAppearanceVariables(
-  commands: CommandConsole,
-  appearance: Appearance
-): void {
-  commands.registerVariable("theme", {
-    type: "enum",
-    description: "Theme of the page, light, dark or auto to follow the system",
-    enumValues: THEME_MODES,
-    get: () => appearance.theme,
-    set: (theme) => {
-      appearance.theme = theme;
-    }
-  });
-  commands.registerVariable("density", {
-    type: "enum",
-    description: "Density of the page, compact, default or comfortable",
-    enumValues: DENSITIES,
-    get: () => appearance.density,
-    set: (density) => {
-      appearance.density = density;
-    }
-  });
 }

@@ -17,8 +17,7 @@ import {
 } from "../tree/sceneNodes.ts";
 import type {
   SceneCommand,
-  SceneNodeView,
-  SceneRenderHintsJSON
+  SceneNodeView
 } from "../types.ts";
 import { SceneBefore } from "./SceneBefore.ts";
 import {
@@ -253,8 +252,9 @@ export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
     accepts: (tree, { id }) => tree.has(id),
     apply: (store, { id, render }) => store.updateNode(id, (node) => {
       const { render: _render, ...rest } = node;
+      const hasHints = render.static !== undefined || render.batch !== undefined;
 
-      return hasRenderHints(render) ?
+      return hasHints ?
         {
           ...rest,
           render: structuredClone(render)
@@ -276,12 +276,6 @@ export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
     label: () => "Change render hints"
   }
 };
-
-function hasRenderHints(
-  render: Readonly<SceneRenderHintsJSON>
-): boolean {
-  return render.static !== undefined || render.batch !== undefined;
-}
 
 function canMove(
   tree: SceneTreeReader,

@@ -75,7 +75,17 @@ export class RenderCost {
     }
 
     const groups = [...tallies.values()]
-      .map((tally) => toGroup(tree, tally))
+      .map((tally): RenderCostGroup => {
+        return {
+          id: tally.id,
+          kind: tally.kind,
+          name: groupName(tree, tally),
+          meshes: tally.meshes,
+          materials: tally.materials.size,
+          batchedDraws: tally.runs.size,
+          batched: tally.batched
+        };
+      })
       .sort((left, right) => right.meshes - left.meshes);
 
     return new RenderCost(groups, materials.size);
@@ -148,21 +158,6 @@ function findGroup(
   return {
     id: null,
     kind: "scene"
-  };
-}
-
-function toGroup(
-  tree: RenderCostTree,
-  tally: GroupTally
-): RenderCostGroup {
-  return {
-    id: tally.id,
-    kind: tally.kind,
-    name: groupName(tree, tally),
-    meshes: tally.meshes,
-    materials: tally.materials.size,
-    batchedDraws: tally.runs.size,
-    batched: tally.batched
   };
 }
 

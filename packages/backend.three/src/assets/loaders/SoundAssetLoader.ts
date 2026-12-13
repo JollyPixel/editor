@@ -34,14 +34,9 @@ export class SoundAssetLoader implements AssetLoader<Sound> {
     const settings = Systems.readSoundSettings(
       Systems.OggHeader.parse(new Uint8Array(content))
     );
-    const buffer = await sharedAudioContext().decodeAudioData(content);
+    const context: unknown = THREE.AudioContext.getContext();
+    const buffer = await (context as BaseAudioContext).decodeAudioData(content);
 
     return new Sound(buffer, settings);
   }
-}
-
-function sharedAudioContext(): BaseAudioContext {
-  const context: unknown = THREE.AudioContext.getContext();
-
-  return context as BaseAudioContext;
 }

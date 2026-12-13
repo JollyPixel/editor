@@ -51,7 +51,11 @@ export class PreviewCapture {
   ): Promise<Uint8Array<ArrayBuffer>> {
     const framing = new PreviewFraming(boundsCorners(object), kViewDirection);
     const camera = this.#camera;
-    const [width, height] = frameSize(size, framing.aspect(camera.fov));
+    const edge = THREE.MathUtils.clamp(Math.round(size), kMinSize, kMaxSize);
+    const shape = THREE.MathUtils.clamp(framing.aspect(camera.fov), kMinAspect, kMaxAspect);
+    const [width, height] = shape >= 1 ?
+      [edge, Math.round(edge / shape)] :
+      [Math.round(edge * shape), edge];
     const target = new THREE.RenderTarget(width, height, {
       samples: kSamples
     });
@@ -73,7 +77,16 @@ export class PreviewCapture {
         target
       );
 
-      return await encodePng(pixels.toImageData());
+      const image = pixels.toImageData();
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("No 2D context to encode the preview.");
+      }
+      context.putImageData(image, 0, 0);
+      const blob = await canvas.convertToBlob({ type: "image/png" });
+
+      return new Uint8Array(await blob.arrayBuffer());
     }
     finally {
       target.dispose();
@@ -90,30 +103,4 @@ export class PreviewCapture {
       target
     );
   }
-}
-
-function frameSize(
-  size: number,
-  aspect: number
-): [number, number] {
-  const edge = THREE.MathUtils.clamp(Math.round(size), kMinSize, kMaxSize);
-  const shape = THREE.MathUtils.clamp(aspect, kMinAspect, kMaxAspect);
-
-  return shape >= 1 ?
-    [edge, Math.round(edge / shape)] :
-    [Math.round(edge * shape), edge];
-}
-
-async function encodePng(
-  image: ImageData
-): Promise<Uint8Array<ArrayBuffer>> {
-  const canvas = new OffscreenCanvas(image.width, image.height);
-  const context = canvas.getContext("2d");
-  if (context === null) {
-    throw new Error("No 2D context to encode the preview.");
-  }
-  context.putImageData(image, 0, 0);
-  const blob = await canvas.convertToBlob({ type: "image/png" });
-
-  return new Uint8Array(await blob.arrayBuffer());
 }

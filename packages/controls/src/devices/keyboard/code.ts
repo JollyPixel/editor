@@ -51,20 +51,11 @@ export type ExtendedKeyCode =
   | Alphabet
   | Numeric;
 
-const kExtendedKeyToCode: Record<string, KeyCode> = buildLookup();
-
-function buildLookup(): Record<string, KeyCode> {
-  const lookup: Record<string, KeyCode> = Object.create(null);
-
-  for (const [letter, code] of Object.entries(ALPHABET_TO_KEY)) {
-    lookup[letter] = code;
-  }
-  for (const [digit, code] of Object.entries(NUMERIC_TO_KEY)) {
-    lookup[digit] = code;
-  }
-
-  return lookup;
-}
+const kExtendedKeyToCode: Record<string, KeyCode> = Object.assign(
+  Object.create(null),
+  ALPHABET_TO_KEY,
+  NUMERIC_TO_KEY
+);
 
 const kKeyCodes: ReadonlySet<string> = new Set(KEY_CODES);
 

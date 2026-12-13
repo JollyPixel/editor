@@ -131,7 +131,9 @@ export class MaterialTextureStore {
     slot: number,
     surface: MaterialSurface
   ): void {
-    assertSlot(slot);
+    if (!Number.isInteger(slot) || slot < 0 || slot >= MATERIAL_SLOT_COUNT) {
+      throw new RangeError(`A terrain material slot lies in [0, ${MATERIAL_SLOT_COUNT}), not ${slot}.`);
+    }
     let index = this.#indices.get(slot);
     if (index === undefined) {
       index = this.#freeIndex();
@@ -263,14 +265,6 @@ export class MaterialTextureStore {
   ): void {
     this.#slotData[slot * kSlotComponents + component] = value;
     this.slots.needsUpdate = true;
-  }
-}
-
-function assertSlot(
-  slot: number
-): void {
-  if (!Number.isInteger(slot) || slot < 0 || slot >= MATERIAL_SLOT_COUNT) {
-    throw new RangeError(`A terrain material slot lies in [0, ${MATERIAL_SLOT_COUNT}), not ${slot}.`);
   }
 }
 

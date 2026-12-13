@@ -83,10 +83,54 @@ export const RIGID_BODY_KIND: SceneComponentKind<SceneRigidBodySettings> = {
   definition: RIGID_BODY_DEFINITION,
   label: "Rigid body",
   category: "physics",
-  initialData: rigidBodyInitialData,
+  initialData(
+    bounds: Readonly<ContentBounds> | null
+  ): Partial<SceneRigidBodySettings> {
+    return bounds === null ? {} : {
+      colliders: [fittedCollider(bounds)]
+    };
+  },
   icon: "actor-rigid-body",
-  form: rigidBodyForm,
-  describe: describeRigidBody,
+  form(
+    data: SceneRigidBodySettings
+  ): FormRow<SceneRigidBodySettings>[] {
+    return [
+      kBody.choice(["kind"], "Kind", kBodyKinds),
+      kBody.list("colliders", "Colliders", {
+        itemLabel: "Collider",
+        seed: (bounds) => (bounds === null ?
+          COLLIDER_SETTINGS_DEFAULTS :
+          fittedCollider(bounds)),
+        rows: colliderRows,
+        actions: [kFitToContent]
+      }),
+      ...data.kind === "dynamic" ?
+        [
+          kBody.number(["gravityScale"], "Gravity scale", { step: 0.1 }),
+          kBody.number(["linearDamping"], "Linear damping", kSize),
+          kBody.number(["angularDamping"], "Angular damping", kSize),
+          kBody.boolean(["lockRotations"], "Lock rotations"),
+          kBody.boolean(["ccd"], "Continuous collision")
+        ] :
+        []
+    ];
+  },
+  describe(
+    data: SceneRigidBodySettings
+  ): SceneComponentSummary {
+    const label = `${kBodyLabels[data.kind]} body`;
+    const { colliders } = data;
+    if (colliders.length === 0) {
+      return { label };
+    }
+
+    return {
+      label,
+      detail: colliders.length === 1 ?
+        kShapeLabels[colliders[0].shape.type] :
+        `${colliders.length} colliders`
+    };
+  },
   signals: () => {
     return {
       signals: [
@@ -103,56 +147,6 @@ export const RIGID_BODY_KIND: SceneComponentKind<SceneRigidBodySettings> = {
     };
   }
 };
-
-function rigidBodyForm(
-  data: SceneRigidBodySettings
-): FormRow<SceneRigidBodySettings>[] {
-  return [
-    kBody.choice(["kind"], "Kind", kBodyKinds),
-    kBody.list("colliders", "Colliders", {
-      itemLabel: "Collider",
-      seed: (bounds) => (bounds === null ?
-        COLLIDER_SETTINGS_DEFAULTS :
-        fittedCollider(bounds)),
-      rows: colliderRows,
-      actions: [kFitToContent]
-    }),
-    ...data.kind === "dynamic" ?
-      [
-        kBody.number(["gravityScale"], "Gravity scale", { step: 0.1 }),
-        kBody.number(["linearDamping"], "Linear damping", kSize),
-        kBody.number(["angularDamping"], "Angular damping", kSize),
-        kBody.boolean(["lockRotations"], "Lock rotations"),
-        kBody.boolean(["ccd"], "Continuous collision")
-      ] :
-      []
-  ];
-}
-
-function rigidBodyInitialData(
-  bounds: Readonly<ContentBounds> | null
-): Partial<SceneRigidBodySettings> {
-  return bounds === null ? {} : {
-    colliders: [fittedCollider(bounds)]
-  };
-}
-
-function describeRigidBody(
-  data: SceneRigidBodySettings
-): SceneComponentSummary {
-  const label = `${kBodyLabels[data.kind]} body`;
-  const { colliders } = data;
-  if (colliders.length === 0) {
-    return { label };
-  }
-
-  return {
-    label,
-    detail: colliders.length === 1 ?
-      kShapeLabels[colliders[0].shape.type] :
-      `${colliders.length} colliders`
-  };
-}
 
 function fittedCollider(
   bounds: Readonly<ContentBounds>

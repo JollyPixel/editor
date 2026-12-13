@@ -35,7 +35,10 @@ class MeshSilhouetteShape implements SilhouetteShape {
   viewFrom(
     localCameraPosition: THREE.Vector3
   ): SilhouetteView {
-    if (drawsBox(this.#target.geometry)) {
+    const { geometry } = this.#target;
+    const drawsBox = geometry instanceof THREE.BoxGeometry ||
+      geometry instanceof THREE.InstancedBufferGeometry;
+    if (drawsBox) {
       const view = this.#box.viewFrom(localCameraPosition);
 
       return {
@@ -73,11 +76,4 @@ export class HighlightMeshSilhouette extends HighlightSilhouette {
   ) {
     super(new MeshSilhouetteShape(options.target), options);
   }
-}
-
-function drawsBox(
-  geometry: THREE.BufferGeometry
-): boolean {
-  return geometry instanceof THREE.BoxGeometry ||
-    geometry instanceof THREE.InstancedBufferGeometry;
 }

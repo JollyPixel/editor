@@ -5,7 +5,6 @@ import type {
 } from "./types.ts";
 
 // CONSTANTS
-const kTau = Math.PI * 2;
 const kBounceScale = 7.5625;
 const kBounceSpan = 2.75;
 
@@ -21,42 +20,6 @@ export const CURVES: Readonly<Record<EasingCurveType, EaseFunction>> = {
   circ: (t) => 1 - Math.sqrt(1 - (t * t)),
   bounce: (t) => 1 - bounceOut(1 - t)
 };
-
-export function powerIn(
-  power: number
-): EaseFunction {
-  return (t) => t ** power;
-}
-
-export function backIn(
-  overshoot: number
-): EaseFunction {
-  return (t) => t * t * (((overshoot + 1) * t) - overshoot);
-}
-
-export function elasticIn(
-  amplitude: number,
-  period: number
-): EaseFunction {
-  const shift = (period / kTau) * Math.asin(1 / amplitude);
-
-  return (t) => {
-    if (t === 0 || t === 1) {
-      return t;
-    }
-
-    return -(amplitude * (2 ** (10 * (t - 1))) * Math.sin(((t - 1 - shift) * kTau) / period));
-  };
-}
-
-export function stepsEase(
-  count: number,
-  fromStart: boolean
-): EaseFunction {
-  const round = fromStart ? Math.ceil : Math.floor;
-
-  return (t) => round(t * count) / count;
-}
 
 export function orient(
   easeIn: EaseFunction,

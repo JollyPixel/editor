@@ -133,11 +133,3 @@ export function formatValue(
     quote("") :
     value.map((item) => quote(String(item))).join(" ");
 }
-
-export function promptLiteral(
-  value: ConsoleValue
-): string {
-  return typeof value === "object" ?
-    formatValue(value) :
-    quote(String(value));
-}

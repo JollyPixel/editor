@@ -52,7 +52,15 @@ export function disposeObject3D(
     material.dispose();
   }
   for (const texture of textures) {
-    disposeTexture(texture);
+    texture.dispose();
+
+    const { image } = texture;
+    if (
+      typeof ImageBitmap !== "undefined" &&
+      image instanceof ImageBitmap
+    ) {
+      image.close();
+    }
   }
   for (const disposable of disposables) {
     disposable.dispose();
@@ -71,48 +79,39 @@ export function disposeObject3D(
       return;
     }
 
-    collectNode(object, geometries, materials, disposables);
+    const candidate = object as Partial<THREE.Mesh> &
+      Partial<THREE.SkinnedMesh> &
+      Partial<THREE.CubeCamera> &
+      Partial<Disposable>;
+
+    if (!ownsItsResources(candidate)) {
+      if (isBufferGeometry(candidate.geometry)) {
+        geometries.add(candidate.geometry);
+      }
+
+      const nodeMaterials = Array.isArray(candidate.material) ?
+        candidate.material :
+        [candidate.material];
+      for (const material of nodeMaterials) {
+        if (isMaterial(material)) {
+          materials.add(material);
+        }
+      }
+    }
+
+    if (isDisposable(candidate.skeleton)) {
+      disposables.add(candidate.skeleton);
+    }
+    if (isDisposable(candidate.renderTarget)) {
+      disposables.add(candidate.renderTarget);
+    }
+    if (definesItsOwnDispose(candidate)) {
+      disposables.add(candidate);
+    }
 
     for (const child of object.children) {
       collect(child, false);
     }
-  }
-}
-
-function collectNode(
-  object: THREE.Object3D,
-  geometries: Set<THREE.BufferGeometry>,
-  materials: Set<THREE.Material>,
-  disposables: Set<Disposable>
-): void {
-  const candidate = object as Partial<THREE.Mesh> &
-    Partial<THREE.SkinnedMesh> &
-    Partial<THREE.CubeCamera> &
-    Partial<Disposable>;
-
-  if (!ownsItsResources(candidate)) {
-    if (isBufferGeometry(candidate.geometry)) {
-      geometries.add(candidate.geometry);
-    }
-
-    const nodeMaterials = Array.isArray(candidate.material) ?
-      candidate.material :
-      [candidate.material];
-    for (const material of nodeMaterials) {
-      if (isMaterial(material)) {
-        materials.add(material);
-      }
-    }
-  }
-
-  if (isDisposable(candidate.skeleton)) {
-    disposables.add(candidate.skeleton);
-  }
-  if (isDisposable(candidate.renderTarget)) {
-    disposables.add(candidate.renderTarget);
-  }
-  if (definesItsOwnDispose(candidate)) {
-    disposables.add(candidate);
   }
 }
 
@@ -143,20 +142,6 @@ function collectTextures(
     if (isTexture(uniform?.value)) {
       textures.add(uniform.value);
     }
-  }
-}
-
-function disposeTexture(
-  texture: THREE.Texture
-): void {
-  texture.dispose();
-
-  const { image } = texture;
-  if (
-    typeof ImageBitmap !== "undefined" &&
-    image instanceof ImageBitmap
-  ) {
-    image.close();
   }
 }
 

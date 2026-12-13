@@ -29,7 +29,12 @@ export class KeyCurve {
       throw new RangeError("Key ticks must strictly rise");
     }
 
-    this.#keys = keys.map(roundKey);
+    this.#keys = keys.map((key) => {
+      return {
+        ...key,
+        value: roundKeyValue(key.value)
+      };
+    });
   }
 
   get isEmpty(): boolean {
@@ -110,15 +115,6 @@ export class KeyCurve {
 
     return low;
   }
-}
-
-function roundKey(
-  key: AnimationKeyJSON
-): AnimationKeyJSON {
-  return {
-    ...key,
-    value: roundKeyValue(key.value)
-  };
 }
 
 function copyKey(

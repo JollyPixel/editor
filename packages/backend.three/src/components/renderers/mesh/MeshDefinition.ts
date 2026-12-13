@@ -51,10 +51,19 @@ export class MeshDefinition extends ConfigurableDefinition<
     data: Readonly<Systems.JSONObject>
   ): MeshData {
     const fields = new Systems.ComponentData(data);
+    const geometryFields = fields.object("geometry") ?? new Systems.ComponentData({});
+    const kind = geometryFields.choice(
+      "kind",
+      MESH_GEOMETRY_DEFAULTS,
+      MESH_RENDERER_DEFAULTS.geometry.kind
+    );
+    const geometryEntries = Object.entries(MESH_GEOMETRY_DEFAULTS[kind]).map(
+      ([key, fallback]) => [key, parseField(geometryFields, key, fallback)]
+    );
 
     return {
       ...parseMeshSurface(fields),
-      geometry: parseGeometry(fields.object("geometry") ?? new Systems.ComponentData({})),
+      geometry: Object.fromEntries(geometryEntries) as MeshGeometry,
       uniforms: parseUniformData(data)
     };
   }
@@ -97,21 +106,6 @@ export class MeshDefinition extends ConfigurableDefinition<
       ...(uniforms === undefined ? {} : { uniforms })
     };
   }
-}
-
-function parseGeometry(
-  fields: Systems.ComponentData
-): MeshGeometry {
-  const kind = fields.choice(
-    "kind",
-    MESH_GEOMETRY_DEFAULTS,
-    MESH_RENDERER_DEFAULTS.geometry.kind
-  );
-  const entries = Object.entries(MESH_GEOMETRY_DEFAULTS[kind]).map(
-    ([key, fallback]) => [key, parseField(fields, key, fallback)]
-  );
-
-  return Object.fromEntries(entries) as MeshGeometry;
 }
 
 function parseField(

@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import type {
-  AtlasImage,
   AtlasTexture,
   BlocksetAtlases
 } from "@jolly-pixel/voxel.renderer";
@@ -71,7 +70,9 @@ export class AtlasPixels {
 export function readImagePixels(
   image: AtlasTexture["image"]
 ): PixelBuffer | null {
-  if (!isAtlasImage(image)) {
+  const isAtlasImage = image instanceof HTMLImageElement ||
+    image instanceof HTMLCanvasElement;
+  if (!isAtlasImage) {
     return null;
   }
 
@@ -105,11 +106,4 @@ export function readImagePixels(
   catch {
     return null;
   }
-}
-
-function isAtlasImage(
-  image: AtlasTexture["image"]
-): image is AtlasImage {
-  return image instanceof HTMLImageElement ||
-    image instanceof HTMLCanvasElement;
 }

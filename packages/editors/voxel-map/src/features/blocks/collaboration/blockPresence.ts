@@ -25,7 +25,9 @@ export function trackBlockPresence(
   const marks = new PeerMarkTracker({
     room,
     presenceKey: kPresenceKey,
-    decode: decodeBlockId,
+    decode: (value): number | undefined => (
+      typeof value === "number" && Number.isInteger(value) ? value : undefined
+    ),
     local: {
       read: () => block.id,
       subscribe: (listener) => block.subscribe("change", listener)
@@ -36,10 +38,4 @@ export function trackBlockPresence(
   });
 
   return () => marks.dispose();
-}
-
-function decodeBlockId(
-  value: unknown
-): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) ? value : undefined;
 }

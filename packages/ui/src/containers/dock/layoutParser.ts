@@ -80,7 +80,9 @@ function readGroups(
       continue;
     }
 
-    const panes = readStringArray(entry.panes);
+    const panes = Array.isArray(entry.panes) ?
+      entry.panes.filter((pane): pane is string => typeof pane === "string") :
+      [];
     if (panes.length === 0) {
       continue;
     }
@@ -175,12 +177,4 @@ function readFolders(
   }
 
   return folders;
-}
-
-function readStringArray(
-  value: unknown
-): string[] {
-  return Array.isArray(value) ?
-    value.filter((entry): entry is string => typeof entry === "string") :
-    [];
 }

@@ -114,27 +114,20 @@ export class MaterialShelves implements Iterable<MaterialShelf> {
 function materialNodes(
   shelf: MaterialShelf
 ): TreeNode[] {
-  return shelf.materials.map(
-    (material) => materialNode(material, shelf.editable)
-  );
-}
+  return shelf.materials.map((material): TreeNode => {
+    const { color, glow } = material.swatch;
+    const users = material.blockIds.length;
 
-function materialNode(
-  material: MapMaterial,
-  renamable: boolean
-): TreeNode {
-  const { color, glow } = material.swatch;
-  const users = material.blockIds.length;
-
-  return {
-    id: material.id,
-    label: material.name,
-    renamable,
-    ...(users === 0 ? {} : { detail: String(users) }),
-    swatch: {
-      title: `Swatch: ${material.name}`,
-      color,
-      ...(glow === null ? {} : { ring: glow })
-    }
-  };
+    return {
+      id: material.id,
+      label: material.name,
+      renamable: shelf.editable,
+      ...(users === 0 ? {} : { detail: String(users) }),
+      swatch: {
+        title: `Swatch: ${material.name}`,
+        color,
+        ...(glow === null ? {} : { ring: glow })
+      }
+    };
+  });
 }

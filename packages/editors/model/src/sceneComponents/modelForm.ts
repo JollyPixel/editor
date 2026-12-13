@@ -20,23 +20,11 @@ export function modelForm(
   data: ModelSettings,
   model: Model | null
 ): FormRow<ModelSettings>[] {
-  return [
-    kRows.choice(["animation"], "Animation", animationChoices(data, model)),
-    kRows.boolean(["castShadow"], "Cast shadow"),
-    kRows.boolean(["receiveShadow"], "Receive shadow")
-  ];
-}
-
-function animationChoices(
-  data: ModelSettings,
-  model: Model | null
-): ChoiceOption[] {
   const names = new Set(model?.animations.map((clip) => clip.name));
   if (data.animation !== "") {
     names.add(data.animation);
   }
-
-  return [
+  const animations: ChoiceOption[] = [
     kNoAnimation,
     ...[...names].map((name) => {
       return {
@@ -44,5 +32,11 @@ function animationChoices(
         label: name
       };
     })
+  ];
+
+  return [
+    kRows.choice(["animation"], "Animation", animations),
+    kRows.boolean(["castShadow"], "Cast shadow"),
+    kRows.boolean(["receiveShadow"], "Receive shadow")
   ];
 }

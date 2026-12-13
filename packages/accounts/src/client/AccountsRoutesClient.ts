@@ -88,7 +88,7 @@ export class AccountsRoutesClient<TAccount extends Account> {
 
     return {
       status: "active",
-      account: await this.#accountFrom(response)
+      account: this.#parse(await response.json())
     };
   }
 
@@ -118,24 +118,24 @@ export class AccountsRoutesClient<TAccount extends Account> {
 
     return {
       status: "active",
-      account: await this.#accountFrom(response)
+      account: this.#parse(await response.json())
     };
   }
 
   async logout(): Promise<void> {
-    const response = await this.#request("logout");
-    if (!response.ok) {
-      throw await requestError(response);
-    }
+    await this.#request("logout");
   }
 
   async me(): Promise<TAccount | null> {
-    const response = await this.#request("me");
-    if (response.status === kUnauthorized) {
-      return null;
+    try {
+      return await this.#account("me");
     }
-
-    return this.#accountFrom(response);
+    catch (error) {
+      if (error instanceof AccountsRequestError && error.status === kUnauthorized) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   async replaceAvatar(
@@ -154,30 +154,19 @@ export class AccountsRoutesClient<TAccount extends Account> {
 
   async #account(
     route: AccountsRouteName,
-    body: RequestBody
+    body?: RequestBody
   ): Promise<TAccount> {
-    return this.#accountFrom(
-      await this.#request(route, body)
-    );
-  }
-
-  async #accountFrom(
-    response: Response
-  ): Promise<TAccount> {
-    if (!response.ok) {
-      throw await requestError(response);
-    }
+    const response = await this.#request(route, body);
 
     return this.#parse(await response.json());
   }
 
-  #request(
+  async #request(
     route: AccountsRouteName,
     body?: RequestBody
   ): Promise<Response> {
     const { method, path } = ACCOUNTS_ROUTES[route];
-
-    return this.#fetch(
+    const response = await this.#fetch(
       new URL(path, this.url),
       {
         method,
@@ -185,6 +174,18 @@ export class AccountsRoutesClient<TAccount extends Account> {
         ...requestBody(body)
       }
     );
+    if (!response.ok) {
+      const failure = failureReplySchema.safeParse(
+        await response.json().catch(() => null)
+      );
+      throw new AccountsRequestError(
+        response.status,
+        failure.data?.code ?? "unknown",
+        failure.data?.message ?? response.statusText
+      );
+    }
+
+    return response;
   }
 }
 
@@ -209,18 +210,4 @@ function requestBody(
     },
     body: JSON.stringify(body)
   };
-}
-
-async function requestError(
-  response: Response
-): Promise<AccountsRequestError> {
-  const body = failureReplySchema.safeParse(
-    await response.json().catch(() => null)
-  );
-
-  return new AccountsRequestError(
-    response.status,
-    body.data?.code ?? "unknown",
-    body.data?.message ?? response.statusText
-  );
 }

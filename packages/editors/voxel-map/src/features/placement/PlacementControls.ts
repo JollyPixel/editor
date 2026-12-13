@@ -22,7 +22,6 @@ import { PLACEMENT_SHORTCUTS } from "./placementShortcuts.ts";
 import {
   PLACEMENT_MIRRORS,
   PLACEMENT_ROTATIONS,
-  type PlacementAxis,
   type PlacementTransform
 } from "./placementTransforms.ts";
 import "./placementIcons.ts";
@@ -43,7 +42,9 @@ export class PlacementControls extends EditingElement {
     super();
     this._current = null;
     this._canPaste = false;
-    this.addEventListener("mousedown", keepFocus);
+    this.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
   }
 
   protected override watchEditing(
@@ -92,7 +93,11 @@ export class PlacementControls extends EditingElement {
       <jolly-rail-group divided role="group" aria-label="Mirror">
         ${PLACEMENT_MIRRORS.map((mirror) => this.#renderTransform(
           mirror,
-          axisBadge(mirror.axis)
+          html`
+            <span class="axis" aria-hidden="true">
+              <span class=${mirror.axis}>${mirror.axis.toUpperCase()}</span>
+            </span>
+          `
         ))}
       </jolly-rail-group>
       <jolly-rail-group divided role="group" aria-label="Clipboard">
@@ -202,22 +207,6 @@ export class PlacementControls extends EditingElement {
   #onCancel(): void {
     this.attached.placement.cancel();
   }
-}
-
-function axisBadge(
-  axis: PlacementAxis
-): TemplateResult {
-  return html`
-    <span class="axis" aria-hidden="true">
-      <span class=${axis}>${axis.toUpperCase()}</span>
-    </span>
-  `;
-}
-
-function keepFocus(
-  event: MouseEvent
-): void {
-  event.preventDefault();
 }
 
 declare global {

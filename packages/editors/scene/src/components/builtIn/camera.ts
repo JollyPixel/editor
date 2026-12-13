@@ -29,23 +29,21 @@ export const CAMERA_KIND: SceneComponentKind<CameraData> = {
   label: "Camera",
   category: "camera",
   icon: "actor-camera",
-  form: cameraForm,
+  form(
+    data: CameraData
+  ): FormRow<CameraData>[] {
+    return [
+      kCamera.choice(["projectionMode"], "Projection", kProjectionModes),
+      data.projectionMode === "orthographic" ?
+        kCamera.number(["orthographicScale"], "Scale", SIZE_RANGE) :
+        kCamera.number(["fov"], "Field of view", { min: 1, max: 179, step: 1 }),
+      kCamera.number(["near"], "Near", { min: 0, step: 0.01 }),
+      kCamera.number(["far"], "Far", SIZE_RANGE),
+      kCamera.number(["depth"], "Depth", { step: 1 }),
+      kCamera.layers(["cullingMask"], "Culling mask")
+    ];
+  },
   describe: (data) => {
     return { label: `${kProjectionLabels[data.projectionMode]} camera` };
   }
 };
-
-function cameraForm(
-  data: CameraData
-): FormRow<CameraData>[] {
-  return [
-    kCamera.choice(["projectionMode"], "Projection", kProjectionModes),
-    data.projectionMode === "orthographic" ?
-      kCamera.number(["orthographicScale"], "Scale", SIZE_RANGE) :
-      kCamera.number(["fov"], "Field of view", { min: 1, max: 179, step: 1 }),
-    kCamera.number(["near"], "Near", { min: 0, step: 0.01 }),
-    kCamera.number(["far"], "Far", SIZE_RANGE),
-    kCamera.number(["depth"], "Depth", { step: 1 }),
-    kCamera.layers(["cullingMask"], "Culling mask")
-  ];
-}

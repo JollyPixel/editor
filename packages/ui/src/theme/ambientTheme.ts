@@ -8,7 +8,10 @@ export type ResolvedThemeMode = Exclude<ThemeMode, "auto">;
 export function ambientThemeMode(
   element: Element
 ): ResolvedThemeMode | null {
-  const parent = flatTreeParent(element);
+  const flatParent = element.parentNode instanceof ShadowRoot
+    ? element.parentNode.host
+    : element.parentElement;
+  const parent = flatParent instanceof HTMLElement ? flatParent : null;
   if (parent !== null) {
     const parentStyle = getComputedStyle(parent);
     const carriesTheme = resolveThemeToken(parent, "--jolly-surface") !== "";
@@ -79,16 +82,6 @@ export function documentThemeMode(
   }
 
   return null;
-}
-
-function flatTreeParent(
-  element: Element
-): HTMLElement | null {
-  const parent = element.parentNode instanceof ShadowRoot
-    ? element.parentNode.host
-    : element.parentElement;
-
-  return parent instanceof HTMLElement ? parent : null;
 }
 
 function readThemeMode(

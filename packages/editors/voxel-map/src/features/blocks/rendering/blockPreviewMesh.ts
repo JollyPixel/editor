@@ -60,7 +60,17 @@ export function buildBlockPreviewMesh(
 
   const mesh = new THREE.Mesh(geo, materials);
   if (emptyIndices.length > 0) {
-    mesh.add(buildOutline(geo, emptyIndices));
+    const faces = new THREE.BufferGeometry();
+    faces.setAttribute("position", geo.getAttribute("position"));
+    faces.setIndex(emptyIndices);
+    mesh.add(new THREE.LineSegments(
+      new THREE.EdgesGeometry(faces, kOutlineThresholdAngle),
+      new THREE.LineBasicMaterial({
+        color: kOutlineColor,
+        transparent: true,
+        opacity: kOutlineOpacity
+      })
+    ));
   }
 
   return mesh;
@@ -79,25 +89,6 @@ function collectEmptyIndices(
     .flatMap((group) => Array.from(
       index.array.subarray(group.start, group.start + group.count)
     ));
-}
-
-function buildOutline(
-  geometry: THREE.BufferGeometry,
-  indices: number[]
-): THREE.LineSegments {
-  const faces = new THREE.BufferGeometry();
-  faces.setAttribute("position", geometry.getAttribute("position"));
-  faces.setIndex(indices);
-  const edges = new THREE.EdgesGeometry(faces, kOutlineThresholdAngle);
-
-  return new THREE.LineSegments(
-    edges,
-    new THREE.LineBasicMaterial({
-      color: kOutlineColor,
-      transparent: true,
-      opacity: kOutlineOpacity
-    })
-  );
 }
 
 function createCheckerTexture(): THREE.DataTexture {

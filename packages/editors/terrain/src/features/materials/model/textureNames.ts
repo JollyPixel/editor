@@ -30,10 +30,14 @@ export interface MaterialFiles<TFile extends NamedFile> {
 export function parseTextureName(
   path: string
 ): TextureName {
-  const stem = fileStem(path);
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  const stem = dot <= 0 ? name : name.slice(0, dot);
   const words = stem.split(kSeparators).filter((word) => word !== "");
   const last = words.at(-1)?.toLowerCase();
-  const map = last === undefined ? null : mapOfSuffix(last);
+  const map = last === undefined ?
+    null :
+    MATERIAL_MAPS.find((candidate) => kMapSuffixes[candidate].includes(last)) ?? null;
   if (map === null || words.length < 2) {
     return { base: stem, map: null };
   }
@@ -89,19 +93,4 @@ export function parentFolder(
   const slash = path.lastIndexOf("/");
 
   return slash === -1 ? "" : path.slice(0, slash);
-}
-
-function fileStem(
-  path: string
-): string {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-
-  return dot <= 0 ? name : name.slice(0, dot);
-}
-
-function mapOfSuffix(
-  suffix: string
-): MaterialMap | null {
-  return MATERIAL_MAPS.find((map) => kMapSuffixes[map].includes(suffix)) ?? null;
 }

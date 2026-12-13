@@ -165,7 +165,10 @@ export class PreviewStage {
   #adoptEnvironment(
     meshes: readonly THREE.Mesh[]
   ): void {
-    if (this.#scene.environment !== null || !meshes.some(needsEnvironment)) {
+    const needsEnvironment = meshes.some((mesh) => meshMaterials(mesh).some(
+      (material) => material instanceof THREE.MeshStandardMaterial
+    ));
+    if (this.#scene.environment !== null || !needsEnvironment) {
       return;
     }
 
@@ -192,14 +195,6 @@ function materialStamp(
   return meshMaterials(mesh)
     .map((material) => `${material.uuid}@${material.version}`)
     .join(",");
-}
-
-function needsEnvironment(
-  mesh: THREE.Mesh
-): boolean {
-  return meshMaterials(mesh).some(
-    (material) => material instanceof THREE.MeshStandardMaterial
-  );
 }
 
 export function fitGeometry(

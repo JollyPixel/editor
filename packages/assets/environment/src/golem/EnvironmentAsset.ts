@@ -10,10 +10,7 @@ import { createEnvironmentFile } from "../asset/environment.ts";
 import { changedSections } from "../model/EnvironmentState.ts";
 import { EnvironmentSwitch } from "../model/EnvironmentSwitch.ts";
 import type { SyncedEnvironmentDocument } from "../network/environmentDocumentKind.ts";
-import type {
-  EnvironmentChange,
-  EnvironmentPatch
-} from "./EnvironmentPatch.ts";
+import type { EnvironmentChange } from "./EnvironmentPatch.ts";
 import type {
   EnvironmentCommand,
   EnvironmentFile,
@@ -33,10 +30,37 @@ export class EnvironmentAsset extends GolemAsset<
   ): Promise<EnvironmentSection[]> {
     const { preset, ...patch } = input;
     const current = this.synced.document.file;
-    const next = patchedSections(
-      preset === undefined ? current : createEnvironmentFile(preset),
-      patch
-    );
+    const base = preset === undefined ? current : createEnvironmentFile(preset);
+    const next: Pick<EnvironmentFile, EnvironmentSection> = {
+      sky: merged(
+        "sky",
+        base.sky,
+        patch.sky,
+        (sky, { kind = sky.kind }) => EnvironmentSwitch.sky(sky, kind)
+      ),
+      sun: patch.sun === null ? null : merged(
+        "sun",
+        base.sun,
+        patch.sun,
+        (sun) => EnvironmentSwitch.sun(sun, true)
+      ),
+      ambient: merged("ambient", base.ambient, patch.ambient),
+      reflections: merged("reflections", base.reflections, patch.reflections),
+      fog: merged(
+        "fog",
+        base.fog,
+        patch.fog,
+        (fog, { kind = fog.kind }) => EnvironmentSwitch.fog(fog, kind)
+      ),
+      toneMapping: merged("toneMapping", base.toneMapping, patch.toneMapping),
+      glow: patch.glow === null ? null : merged(
+        "glow",
+        base.glow,
+        patch.glow,
+        (glow) => EnvironmentSwitch.glow(glow, true)
+      ),
+      voxel: merged("voxel", base.voxel, patch.voxel)
+    };
 
     const changed = changedSections(next).filter(
       (section) => !isDeepStrictEqual(next[section], current[section])
@@ -56,42 +80,6 @@ export class EnvironmentAsset extends GolemAsset<
   protected focus(): PeerMetadata | null {
     return null;
   }
-}
-
-function patchedSections(
-  base: Readonly<EnvironmentFile>,
-  patch: EnvironmentPatch
-): Pick<EnvironmentFile, EnvironmentSection> {
-  return {
-    sky: merged(
-      "sky",
-      base.sky,
-      patch.sky,
-      (sky, { kind = sky.kind }) => EnvironmentSwitch.sky(sky, kind)
-    ),
-    sun: patch.sun === null ? null : merged(
-      "sun",
-      base.sun,
-      patch.sun,
-      (sun) => EnvironmentSwitch.sun(sun, true)
-    ),
-    ambient: merged("ambient", base.ambient, patch.ambient),
-    reflections: merged("reflections", base.reflections, patch.reflections),
-    fog: merged(
-      "fog",
-      base.fog,
-      patch.fog,
-      (fog, { kind = fog.kind }) => EnvironmentSwitch.fog(fog, kind)
-    ),
-    toneMapping: merged("toneMapping", base.toneMapping, patch.toneMapping),
-    glow: patch.glow === null ? null : merged(
-      "glow",
-      base.glow,
-      patch.glow,
-      (glow) => EnvironmentSwitch.glow(glow, true)
-    ),
-    voxel: merged("voxel", base.voxel, patch.voxel)
-  };
 }
 
 function merged<TValue, TFields extends object>(

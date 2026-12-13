@@ -10,10 +10,10 @@ export class SocketTraffic {
   ) {
     page.on("websocket", (socket) => {
       socket.on("framereceived", ({ payload }) => {
-        this.#received += byteLength(payload);
+        this.#received += Buffer.byteLength(payload);
       });
       socket.on("framesent", ({ payload }) => {
-        this.#sent += byteLength(payload);
+        this.#sent += Buffer.byteLength(payload);
       });
     });
   }
@@ -25,12 +25,4 @@ export class SocketTraffic {
   get sent(): number {
     return this.#sent;
   }
-}
-
-function byteLength(
-  payload: string | Buffer
-): number {
-  return typeof payload === "string" ?
-    Buffer.byteLength(payload) :
-    payload.length;
 }

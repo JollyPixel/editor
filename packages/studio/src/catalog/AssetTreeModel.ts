@@ -145,7 +145,14 @@ export class AssetTreeModel {
       if (!options.kind || kinds.includes(options.kind)) {
         leaves.set(asset.id, {
           asset,
-          node: assetNode(asset, options.kindRules)
+          node: {
+            id: assetNodeId(asset.id),
+            label: asset.path.name,
+            icon: options.kindRules?.kindIcon(asset.kind),
+            detail: options.kindRules?.kindDetail(asset.kind),
+            renamable: true,
+            data: asset
+          }
         });
       }
     }
@@ -491,20 +498,6 @@ export class AssetTreeModel {
     siblings.push(node);
     this.#index.set(node.id, node);
   }
-}
-
-function assetNode(
-  data: AssetLeafData,
-  kindRules: AssetKindRules | undefined
-): AssetTreeNode {
-  return {
-    id: assetNodeId(data.id),
-    label: data.path.name,
-    icon: kindRules?.kindIcon(data.kind),
-    detail: kindRules?.kindDetail(data.kind),
-    renamable: true,
-    data
-  };
 }
 
 function decorate(

@@ -62,7 +62,11 @@ export class ArchiveFiles {
 
         return Err(error);
       }
-      if (!isOperatingSystemEntry(name)) {
+      const operatingSystemEntry = name.endsWith("/") ||
+        name.startsWith(kResourceForkDirectory) ||
+        name === kFinderMetadataName ||
+        name.endsWith(`/${kFinderMetadataName}`);
+      if (!operatingSystemEntry) {
         files.#add(name, data);
       }
     }
@@ -100,27 +104,15 @@ export class ArchiveFiles {
   ): void {
     this.#files.set(path, data);
 
-    const key = partKey(path);
-    if (key !== null && !this.#parts.has(key)) {
+    const leaf = path.lastIndexOf("/") + 1;
+    const dot = path.indexOf(".", leaf);
+    if (leaf === 0 || dot === -1) {
+      return;
+    }
+
+    const key = path.slice(0, dot);
+    if (!this.#parts.has(key)) {
       this.#parts.set(key, path);
     }
   }
-}
-
-function partKey(
-  path: string
-): string | null {
-  const leaf = path.lastIndexOf("/") + 1;
-  const dot = path.indexOf(".", leaf);
-
-  return leaf === 0 || dot === -1 ? null : path.slice(0, dot);
-}
-
-function isOperatingSystemEntry(
-  name: string
-): boolean {
-  return name.endsWith("/") ||
-    name.startsWith(kResourceForkDirectory) ||
-    name === kFinderMetadataName ||
-    name.endsWith(`/${kFinderMetadataName}`);
 }

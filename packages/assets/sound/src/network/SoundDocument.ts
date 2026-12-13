@@ -4,7 +4,6 @@ import { resolveBinarySnapshot } from "@jolly-pixel/asset-server/client";
 import {
   CommandDocument,
   KeyedGuard,
-  type CommandState,
   type HistoryRegistration
 } from "@jolly-pixel/history";
 import {
@@ -55,7 +54,30 @@ export class SoundDocument extends CommandDocument<
 
   constructor() {
     const state = new SoundState();
-    super(soundCommandState(state));
+    super({
+      accepts: () => state.editable,
+      placeable: (command) => command,
+      apply: (command) => state.applyCommand(command),
+      load: (bytes) => state.load(bytes),
+      captureImage: (command) => {
+        return {
+          before: state.current(command.set)
+        };
+      },
+      invert: (command) => [{
+        action: "sound-settings-changed",
+        set: state.current(command.set)
+      }],
+      restored: (images) => state.bytesWith(images.reduceRight<SoundSettings>(
+        (settings, { before }) => {
+          return {
+            ...settings,
+            ...before
+          };
+        },
+        state.settings
+      ))
+    });
     this.#state = state;
   }
 
@@ -134,34 +156,5 @@ export function soundEditableKind(): SoundEditableKind {
     commandSchema: soundCommandSchema,
     commandProtocol: soundCommandProtocol,
     localEdits: (synced) => synced.document
-  };
-}
-
-function soundCommandState(
-  state: SoundState
-): CommandState<SoundCommand, Uint8Array, SoundImage> {
-  return {
-    accepts: () => state.editable,
-    placeable: (command) => command,
-    apply: (command) => state.applyCommand(command),
-    load: (bytes) => state.load(bytes),
-    captureImage: (command) => {
-      return {
-        before: state.current(command.set)
-      };
-    },
-    invert: (command) => [{
-      action: "sound-settings-changed",
-      set: state.current(command.set)
-    }],
-    restored: (images) => state.bytesWith(images.reduceRight<SoundSettings>(
-      (settings, { before }) => {
-        return {
-          ...settings,
-          ...before
-        };
-      },
-      state.settings
-    ))
   };
 }

@@ -26,8 +26,7 @@ import { Username } from "./account/Username.ts";
 import {
   AGENT_TOKEN_VIA,
   agentTokenSubject,
-  type AgentProfile,
-  type AgentToken
+  type AgentProfile
 } from "./agent/AgentToken.ts";
 import { AgentTokens } from "./agent/AgentTokens.ts";
 import type { AccountRoles } from "./auth/AccountRoles.ts";
@@ -45,8 +44,7 @@ import { AccountsExtension } from "./room/AccountsExtension.ts";
 import type { CookieSessions } from "./session/CookieSessions.ts";
 import {
   SHARE_LINK_VIA,
-  shareLinkSubject,
-  type ShareLink
+  shareLinkSubject
 } from "./share/ShareLink.ts";
 import { ShareLinks } from "./share/ShareLinks.ts";
 import type { AccountsDatabase } from "./store/AccountsDatabase.ts";
@@ -239,7 +237,16 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     if (credential !== undefined) {
       const link = this.shareLinks.find(credential);
       if (link !== null) {
-        return toGuestIdentity(link);
+        return {
+          subject: shareLinkSubject(link.id),
+          role: GUEST_ROLE,
+          profile: {
+            username: GUEST_USERNAME,
+            peerId: randomUUID(),
+            avatar: null,
+            via: SHARE_LINK_VIA
+          } satisfies PeerProfileMetadata
+        };
       }
 
       return this.#agentIdentity(credential);
@@ -253,7 +260,11 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     return {
       subject: member.id,
       role: member.role,
-      profile: toPeerProfile(member)
+      profile: {
+        username: member.username,
+        peerId: member.id,
+        avatar: member.avatar ?? null
+      } satisfies PeerProfileMetadata
     };
   }
 
@@ -302,7 +313,21 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     }
     const owner = this.#members.member(token.ownerId);
 
-    return owner === null ? null : toAgentIdentity(token, owner);
+    if (owner === null) {
+      return null;
+    }
+
+    return {
+      subject: agentTokenSubject(token.id),
+      role: owner.role,
+      profile: {
+        username: token.name,
+        peerId: token.id,
+        avatar: token.avatar ?? null,
+        via: AGENT_TOKEN_VIA,
+        ownerId: owner.id
+      } satisfies PeerProfileMetadata & AgentProfile
+    };
   }
 
   #signIn(
@@ -314,46 +339,4 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
       cookie: this.#sessions.open(member.id, requester.secure)
     };
   }
-}
-
-function toGuestIdentity(
-  link: ShareLink
-): PeerIdentity {
-  return {
-    subject: shareLinkSubject(link.id),
-    role: GUEST_ROLE,
-    profile: {
-      username: GUEST_USERNAME,
-      peerId: randomUUID(),
-      avatar: null,
-      via: SHARE_LINK_VIA
-    } satisfies PeerProfileMetadata
-  };
-}
-
-function toAgentIdentity(
-  token: AgentToken,
-  owner: Member
-): PeerIdentity {
-  return {
-    subject: agentTokenSubject(token.id),
-    role: owner.role,
-    profile: {
-      username: token.name,
-      peerId: token.id,
-      avatar: token.avatar ?? null,
-      via: AGENT_TOKEN_VIA,
-      ownerId: owner.id
-    } satisfies PeerProfileMetadata & AgentProfile
-  };
-}
-
-function toPeerProfile(
-  member: Member
-): PeerProfileMetadata {
-  return {
-    username: member.username,
-    peerId: member.id,
-    avatar: member.avatar ?? null
-  };
 }

@@ -406,11 +406,13 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
       return null;
     }
     catch (error) {
+      const pending = error instanceof AccountsRequestError &&
+        error.code === "account-pending";
       if (isOutsiderError(error)) {
         this._mode = "join";
         this._notice = kJoinNotice;
       }
-      else if (isPending(error)) {
+      else if (pending) {
         this._notice = describeError(error);
       }
       else {
@@ -492,13 +494,6 @@ async function isOutsider(
   catch (error) {
     return isOutsiderError(error);
   }
-}
-
-function isPending(
-  error: unknown
-): boolean {
-  return error instanceof AccountsRequestError &&
-    error.code === "account-pending";
 }
 
 function describeError(

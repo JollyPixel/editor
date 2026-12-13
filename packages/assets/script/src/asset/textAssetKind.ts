@@ -2,7 +2,6 @@
 import type { AssetPath } from "@jolly-pixel/asset";
 import {
   InvalidAssetFileError,
-  type AssetBuild,
   type AssetKindHandler,
   type AssetRelay,
   type AssetRelaySchemas,
@@ -62,7 +61,12 @@ export function textKindHandler<TRelay extends object = never>(
   return {
     kind,
     extensions: options.extensions,
-    build: compile === undefined ? undefined : compiledBuild(compile),
+    build: compile === undefined ? undefined : {
+      type: "text/javascript",
+      async build(state) {
+        return kEncoder.encode(await compile(state.text));
+      }
+    },
 
     create(
       _assetId: string,
@@ -121,17 +125,6 @@ export function textKindHandler<TRelay extends object = never>(
           relay: relay?.open(binding)
         });
       }
-    }
-  };
-}
-
-function compiledBuild(
-  compile: (source: string) => Promise<string>
-): AssetBuild<ScriptText> {
-  return {
-    type: "text/javascript",
-    async build(state) {
-      return kEncoder.encode(await compile(state.text));
     }
   };
 }

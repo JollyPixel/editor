@@ -103,7 +103,12 @@ export class BlockBody {
   resize(
     size: THREE.Vector3
   ): void {
-    if (!sameRounded(this.#shapeMesh.size, size, kTransformRoundDecimals)) {
+    const current = this.#shapeMesh.size;
+    const decimals = kTransformRoundDecimals;
+    const sameSize = roundTo(current.x, decimals) === roundTo(size.x, decimals) &&
+      roundTo(current.y, decimals) === roundTo(size.y, decimals) &&
+      roundTo(current.z, decimals) === roundTo(size.z, decimals);
+    if (!sameSize) {
       this.#shapeMesh.resize(size);
     }
   }
@@ -165,14 +170,4 @@ function roundAngle(
   return THREE.MathUtils.degToRad(
     roundTo(THREE.MathUtils.radToDeg(radians), decimals)
   );
-}
-
-function sameRounded(
-  left: THREE.Vector3,
-  right: THREE.Vector3,
-  decimals: number
-): boolean {
-  return roundTo(left.x, decimals) === roundTo(right.x, decimals) &&
-    roundTo(left.y, decimals) === roundTo(right.y, decimals) &&
-    roundTo(left.z, decimals) === roundTo(right.z, decimals);
 }

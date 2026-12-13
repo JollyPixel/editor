@@ -262,7 +262,18 @@ export class ServerBackend implements AsyncDisposable {
           splitTarget(request.url ?? "/").search;
         lease.project.middleware(request, response, next);
       },
-      (error: unknown) => sendOpenFailure(response, error)
+      (error: unknown) => {
+        if (error instanceof UnknownProjectError) {
+          sendPlainText(response, 404);
+        }
+        else if (error instanceof ProjectUnavailableError) {
+          sendPlainText(response, 503, error.message);
+        }
+        else {
+          console.error(error);
+          sendPlainText(response, 500);
+        }
+      }
     );
   }
 
@@ -308,22 +319,6 @@ function redirect(
   response.statusCode = 302;
   response.setHeader("location", location);
   response.end();
-}
-
-function sendOpenFailure(
-  response: ServerResponse,
-  error: unknown
-): void {
-  if (error instanceof UnknownProjectError) {
-    sendPlainText(response, 404);
-  }
-  else if (error instanceof ProjectUnavailableError) {
-    sendPlainText(response, 503, error.message);
-  }
-  else {
-    console.error(error);
-    sendPlainText(response, 500);
-  }
 }
 
 function sendPlainText(

@@ -64,7 +64,19 @@ export class SlidingReorder implements LiveReorder {
     }
 
     this.#layout = this.#items.map(
-      (item) => extentAlong(item.getBoundingClientRect(), axis)
+      (item): DropCandidate => {
+        const rect = item.getBoundingClientRect();
+
+        return axis === "x" ?
+          {
+            start: rect.x,
+            size: rect.width
+          } :
+          {
+            start: rect.y,
+            size: rect.height
+          };
+      }
     );
     const dragged = this.#layout[from];
     const first = this.#layout[0];
@@ -206,21 +218,6 @@ export class SlidingReorder implements LiveReorder {
 
     return this.#axis === "x" ? `${offset}px 0` : `0 ${offset}px`;
   }
-}
-
-function extentAlong(
-  rect: DOMRect,
-  axis: "x" | "y"
-): DropCandidate {
-  return axis === "x" ?
-    {
-      start: rect.x,
-      size: rect.width
-    } :
-    {
-      start: rect.y,
-      size: rect.height
-    };
 }
 
 function nextFrame(): Promise<void> {

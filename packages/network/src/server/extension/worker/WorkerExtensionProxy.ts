@@ -35,12 +35,6 @@ export interface WorkerExtensionProxyOptions {
   transportFactory?: WorkerTransportFactory;
 }
 
-function resolveHostEntryUrl(): URL {
-  return import.meta.url.endsWith(".ts") ?
-    new URL("./WorkerExtensionHost.ts", import.meta.url) :
-    new URL("./WorkerExtensionHost.js", import.meta.url);
-}
-
 export class WorkerExtensionProxy extends Extension {
   readonly id: string;
   readonly name: string;
@@ -75,7 +69,12 @@ export class WorkerExtensionProxy extends Extension {
       room: descriptor.id
     });
     this.#transportFactory = options.transportFactory ??
-      ((workerData) => new NodeWorkerTransport(resolveHostEntryUrl(), workerData));
+      ((workerData) => new NodeWorkerTransport(
+        import.meta.url.endsWith(".ts") ?
+          new URL("./WorkerExtensionHost.ts", import.meta.url) :
+          new URL("./WorkerExtensionHost.js", import.meta.url),
+        workerData
+      ));
 
     this.#spawn();
   }

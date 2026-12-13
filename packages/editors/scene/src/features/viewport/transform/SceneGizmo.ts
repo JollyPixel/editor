@@ -10,8 +10,7 @@ import {
   COMPACT_GIZMO_APPEARANCE,
   type TransformChangeEvent,
   TransformControls,
-  type TransformEndEvent,
-  type TransformGestureEvent
+  type TransformEndEvent
 } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
@@ -107,7 +106,10 @@ export class SceneGizmo {
   #onChange = (
     event: TransformChangeEvent
   ): void => {
-    this.#gesture.edit(posePatch(event));
+    const field = kPatchFields[event.mode];
+    this.#gesture.edit({
+      [field]: decomposePose(event)[field]
+    });
   };
 
   #onEnd = (
@@ -190,14 +192,4 @@ export class SceneGizmo {
     scene.remove(this.#controls.helper);
     this.#controls.dispose();
   }
-}
-
-function posePatch(
-  event: TransformGestureEvent
-): SceneTransformPatch {
-  const field = kPatchFields[event.mode];
-
-  return {
-    [field]: decomposePose(event)[field]
-  };
 }

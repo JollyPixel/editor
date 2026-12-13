@@ -278,7 +278,9 @@ export class WebsocketTransport implements Disposable {
       socket: Duplex,
       head: Buffer
     ): void => {
-      if (requestPath(req) === path) {
+      const queryIndex = (req.url ?? "").indexOf("?");
+      const requestPath = queryIndex === -1 ? req.url : req.url?.slice(0, queryIndex);
+      if (requestPath === path) {
         this.handleUpgrade(req, socket, head);
       }
     };
@@ -354,14 +356,6 @@ export class WebsocketTransport implements Disposable {
         .error("client socket error")
     );
   }
-}
-
-function requestPath(
-  req: IncomingMessage
-): string | undefined {
-  const queryIndex = (req.url ?? "").indexOf("?");
-
-  return queryIndex === -1 ? req.url : req.url?.slice(0, queryIndex);
 }
 
 function toFrame(

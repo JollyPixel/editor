@@ -338,10 +338,9 @@ function unfilterWords(
       );
       words[start] = left;
       for (let index = start + 1; index < end; index++) {
-        left = addBytes(
-          words[index],
-          averageBytes(left, words[index - strideWords])
-        );
+        const up = words[index - strideWords];
+        const average = (left & up) + (((left ^ up) >>> 1) & 0x7F7F7F7F);
+        left = addBytes(words[index], average);
         words[index] = left;
       }
       break;
@@ -355,13 +354,6 @@ function addBytes(
 ): number {
   return ((left & 0x7F7F7F7F) + (right & 0x7F7F7F7F)) ^
     ((left ^ right) & 0x80808080);
-}
-
-function averageBytes(
-  left: number,
-  right: number
-): number {
-  return (left & right) + (((left ^ right) >>> 1) & 0x7F7F7F7F);
 }
 
 function paeth(

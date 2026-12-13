@@ -40,12 +40,6 @@ function isUVGhostPayload(
     isUVLayoutData(value.layout);
 }
 
-function decodeUVGhost(
-  value: unknown
-): UVGhostPayload | undefined {
-  return isUVGhostPayload(value) ? value : undefined;
-}
-
 export class UVGhostSync {
   #canvas: PixelArtCanvas;
   #peerColor: PeerStyle;
@@ -90,7 +84,7 @@ export class UVGhostSync {
     this.#stream = new PeerGhostStream({
       room: options.room,
       key: "uvGhost",
-      decode: decodeUVGhost,
+      decode: (value) => (isUVGhostPayload(value) ? value : undefined),
       layer: {
         set: (clientId, payload) => {
           const color = this.#peerColor(clientId);

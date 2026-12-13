@@ -63,7 +63,11 @@ export class TrackBinding {
     this.#link = AnimationSetLink.parse(link);
     this.#tree = tree;
 
-    const byPath = blockPaths(tree);
+    const byPath = new Map<string, string[]>();
+    for (const block of tree.nodes.blocks()) {
+      const { key } = new TrackPath(buildBlockPath(tree, block.id));
+      byPath.set(key, [...byPath.get(key) ?? [], block.id]);
+    }
     for (const path of paths) {
       const remap = this.#link.findBinding(path) ?? null;
       const target = remap === null ? path : remap.target;
@@ -107,16 +111,4 @@ export class TrackBinding {
 
     return this.#link.pathTargeting(own) ?? own;
   }
-}
-
-function blockPaths(
-  tree: ModelTreeReader
-): Map<string, string[]> {
-  const paths = new Map<string, string[]>();
-  for (const block of tree.nodes.blocks()) {
-    const { key } = new TrackPath(buildBlockPath(tree, block.id));
-    paths.set(key, [...paths.get(key) ?? [], block.id]);
-  }
-
-  return paths;
 }

@@ -19,7 +19,6 @@ import {
   CHANNEL_SOCKET_EVENTS,
   CHANNEL_TRANSPORT_TAG,
   parseChannelMessage,
-  toWireEvent,
   type ChannelMessage
 } from "./ChannelMessage.ts";
 
@@ -187,7 +186,12 @@ export class ChannelTransportHost {
           return;
         }
 
-        this.#postEvent(relay.port, id, type, toWireEvent(event));
+        const { data, code, reason } = event;
+        this.#postEvent(relay.port, id, type, {
+          ...(data === undefined ? {} : { data }),
+          ...(code === undefined ? {} : { code }),
+          ...(reason === undefined ? {} : { reason })
+        });
         if (type === "close") {
           this.#release(relay);
         }

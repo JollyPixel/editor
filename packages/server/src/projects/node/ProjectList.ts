@@ -184,7 +184,10 @@ async function readList(
     text = await fs.readFile(file, "utf8");
   }
   catch (error) {
-    if (isMissing(error)) {
+    const isMissing = error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT";
+    if (isMissing) {
       return [];
     }
 
@@ -263,7 +266,12 @@ function freeSlug(
   entries: ProjectEntry[],
   folderName: string
 ): string {
-  const base = slugFrom(folderName);
+  const cleaned = folderName
+    .replaceAll(/[^\w.-]+/g, "-")
+    .replace(/^[^A-Za-z0-9]+/, "")
+    .replace(/-+$/, "")
+    .slice(0, kSlugMaxLength);
+  const base = cleaned === "" ? kFallbackSlug : cleaned;
   let slug = base;
   for (let suffix = 2; slugTaken(entries, slug); suffix++) {
     const tail = `-${suffix}`;
@@ -271,24 +279,4 @@ function freeSlug(
   }
 
   return slug;
-}
-
-function slugFrom(
-  folderName: string
-): string {
-  const slug = folderName
-    .replaceAll(/[^\w.-]+/g, "-")
-    .replace(/^[^A-Za-z0-9]+/, "")
-    .replace(/-+$/, "")
-    .slice(0, kSlugMaxLength);
-
-  return slug === "" ? kFallbackSlug : slug;
-}
-
-function isMissing(
-  error: unknown
-): boolean {
-  return error instanceof Error &&
-    "code" in error &&
-    error.code === "ENOENT";
 }

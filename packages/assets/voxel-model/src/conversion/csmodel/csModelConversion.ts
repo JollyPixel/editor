@@ -50,7 +50,17 @@ export async function voxelModelFromCsModel(
   content: Uint8Array
 ): Promise<ConvertedAsset> {
   const model = readCsModel(content);
-  const textureSize = pngSize(model.texture);
+  const png = model.texture;
+  const isPng = png.byteLength >= 24 &&
+    kPngSignature.every((byte, index) => png[index] === byte);
+  if (!isPng) {
+    throw new InvalidCsModelError("the texture is not a PNG image");
+  }
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const textureSize: TextureSize = {
+    width: view.getUint32(16),
+    height: view.getUint32(20)
+  };
   const nodes = new Map(model.nodes.map((node) => [node.id, node]));
   const file: VoxelModelFile = {
     version: VOXEL_MODEL_FILE_VERSION,
@@ -207,23 +217,6 @@ function eulerXyz(
       y: ry,
       z: 0
     };
-}
-
-function pngSize(
-  png: Uint8Array
-): TextureSize {
-  if (
-    png.byteLength < 24 ||
-    kPngSignature.some((byte, index) => png[index] !== byte)
-  ) {
-    throw new InvalidCsModelError("the texture is not a PNG image");
-  }
-  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-
-  return {
-    width: view.getUint32(16),
-    height: view.getUint32(20)
-  };
 }
 
 function negate(

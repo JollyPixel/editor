@@ -20,12 +20,6 @@ import "./Progress.ts";
 const kProgressAnimationDurationMs = 400;
 const kFadeOutDurationMs = 500;
 
-function isError(
-  value: unknown
-): value is Error {
-  return value instanceof Error;
-}
-
 @customElement("jolly-loading")
 export class Loading extends LitElement {
   static override styles = loadingStyles;
@@ -98,7 +92,7 @@ export class Loading extends LitElement {
   ): void {
     this.errorMessage = error.message || "An error occurred";
 
-    const causeStack = isError(error.cause)
+    const causeStack = error.cause instanceof Error
       ? (error.cause.stack ?? "")
       : "";
     this.errorStack = causeStack === ""

@@ -30,7 +30,22 @@ export function prebundleWorkspace(): Plugin {
       };
     },
     configResolved(config) {
-      pages = scannedPages(config.optimizeDeps.entries);
+      const { entries } = config.optimizeDeps;
+      if (entries === undefined) {
+        pages = [kPage];
+
+        return;
+      }
+
+      pages = [entries].flat().filter((entry) => {
+        if (kGlobPattern.test(entry)) {
+          throw new TypeError(
+            `optimizeDeps.entries "${entry}" is a glob: list each page path.`
+          );
+        }
+
+        return entry.endsWith(kPageExtension);
+      });
     },
     async configureServer(server) {
       const environment = server.environments.client;
@@ -53,22 +68,4 @@ export function prebundleWorkspace(): Plugin {
       ];
     }
   };
-}
-
-function scannedPages(
-  entries: string | string[] | undefined
-): string[] {
-  if (entries === undefined) {
-    return [kPage];
-  }
-
-  return [entries].flat().filter((entry) => {
-    if (kGlobPattern.test(entry)) {
-      throw new TypeError(
-        `optimizeDeps.entries "${entry}" is a glob: list each page path.`
-      );
-    }
-
-    return entry.endsWith(kPageExtension);
-  });
 }

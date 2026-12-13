@@ -31,7 +31,17 @@ export class DependencyReader {
     const references = payload.dependencies ??
       this.#handlerDependencies(assetId, kind, payload.data);
 
-    return uniqueDependencies(assetId, references);
+    const unique = new Map<string, AssetReferenceData>();
+    for (const reference of references) {
+      if (
+        reference.id !== assetId &&
+        !unique.has(reference.id)
+      ) {
+        unique.set(reference.id, reference);
+      }
+    }
+
+    return [...unique.values()];
   }
 
   #handlerDependencies(
@@ -72,21 +82,4 @@ export class DependencyReader {
 
     return [];
   }
-}
-
-function uniqueDependencies(
-  assetId: string,
-  references: readonly AssetReferenceData[]
-): AssetReferenceData[] {
-  const unique = new Map<string, AssetReferenceData>();
-  for (const reference of references) {
-    if (
-      reference.id !== assetId &&
-      !unique.has(reference.id)
-    ) {
-      unique.set(reference.id, reference);
-    }
-  }
-
-  return [...unique.values()];
 }

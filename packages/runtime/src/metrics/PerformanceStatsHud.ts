@@ -150,20 +150,13 @@ export class PerformanceStatsHud {
     }
     else {
       badge.textContent = cadence.state.toUpperCase();
+      const refresh = Math.round(cadence.refreshFps);
+      const display = Math.round(cadence.displayFps);
       badge.title = cadence.state === "throttled" ?
-        throttledTitle(cadence) :
+        `Frames arrive at ${refresh} of ${display} fps: something outside ` +
+        "the page slows them, such as a battery or energy saver" :
         kOverloadedTitle;
       badge.hidden = false;
     }
   };
-}
-
-function throttledTitle(
-  change: FrameCadenceChange
-): string {
-  const refresh = Math.round(change.refreshFps);
-  const display = Math.round(change.displayFps);
-
-  return `Frames arrive at ${refresh} of ${display} fps: something outside ` +
-    "the page slows them, such as a battery or energy saver";
 }

@@ -17,15 +17,8 @@ export function openAssetsChannel(
   return new PresenceChannel(room, {
     key: OPEN_ASSETS_KEY,
     decode: openAssetsSchema,
-    equals: sameOpenAssets
+    equals: (left, right) => left.focused === right.focused &&
+      left.open.length === right.open.length &&
+      left.open.every((assetId, index) => assetId === right.open[index])
   });
-}
-
-function sameOpenAssets(
-  left: OpenAssets,
-  right: OpenAssets
-): boolean {
-  return left.focused === right.focused &&
-    left.open.length === right.open.length &&
-    left.open.every((assetId, index) => assetId === right.open[index]);
 }

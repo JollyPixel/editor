@@ -10,8 +10,10 @@ export async function withCatalog<T>(
   baseURL: string,
   fn: (catalog: CatalogClient) => Promise<T>
 ): Promise<T> {
+  const url = new URL(DEFAULT_WEBSOCKET_PATH, baseURL);
+  url.protocol = "ws:";
   const client = new network.Client({
-    socket: () => network.connectWebSocket({ url: syncSocketUrl(baseURL) })
+    socket: () => network.connectWebSocket({ url: url.href })
   });
 
   try {
@@ -30,13 +32,4 @@ export async function withCatalog<T>(
 
 export function e2eFolder(): string {
   return `e2e/${crypto.randomUUID()}`;
-}
-
-function syncSocketUrl(
-  baseURL: string
-): string {
-  const url = new URL(DEFAULT_WEBSOCKET_PATH, baseURL);
-  url.protocol = "ws:";
-
-  return url.href;
 }

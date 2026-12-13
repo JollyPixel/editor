@@ -194,11 +194,17 @@ export class VoxelEdits implements HistorySource<VoxelWorldCommand, null> {
       return;
     }
 
-    const change = CommandChange.local(
-      command,
-      null,
-      revertingCommands(recorded)
+    const reverting = Array.from(
+      voxelPatchesRestoring(recorded, "before"),
+      ([layerId, metadata]): VoxelWorldCommand => {
+        return {
+          action: "voxels-patched",
+          layerId,
+          metadata
+        };
+      }
     );
+    const change = CommandChange.local(command, null, reverting);
     this.#changes.set(command, change);
     this.#captured?.push(change);
     this.#events.emit("change", change);
@@ -219,18 +225,4 @@ export class VoxelEdits implements HistorySource<VoxelWorldCommand, null> {
       this.world.removeRecorder(this.#recorder);
     }
   }
-}
-
-function revertingCommands(
-  changes: readonly VoxelCellChange[]
-): VoxelWorldCommand[] {
-  const patches = voxelPatchesRestoring(changes, "before");
-
-  return Array.from(patches, ([layerId, metadata]) => {
-    return {
-      action: "voxels-patched",
-      layerId,
-      metadata
-    };
-  });
 }

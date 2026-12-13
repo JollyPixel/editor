@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import type {
-  AccountsRoster,
-  RosterEntry
-} from "@jolly-pixel/accounts";
+import type { AccountsRoster } from "@jolly-pixel/accounts";
 import type { EditorConsole } from "@jolly-pixel/editor.host";
 
 // CONSTANTS
@@ -24,8 +21,13 @@ export function usersConsole(
     args: [],
     execute: async(_args, ctx) => {
       await roster.ready;
-      for (const line of describe(roster)) {
-        ctx.print(line);
+      for (const entry of roster) {
+        const traits = [
+          entry.role,
+          ...(entry.owner ? ["owner"] : []),
+          ...(entry.online ? ["online"] : [])
+        ];
+        ctx.print(`${entry.username} (${traits.join(", ")})`);
       }
       for (const request of roster.requests) {
         ctx.print(`${request.username} (access request)`);
@@ -154,18 +156,4 @@ export function usersConsole(
   });
 
   return namespace;
-}
-
-function describe(
-  entries: Iterable<RosterEntry>
-): string[] {
-  return Array.from(entries, (entry) => {
-    const traits = [
-      entry.role,
-      ...(entry.owner ? ["owner"] : []),
-      ...(entry.online ? ["online"] : [])
-    ];
-
-    return `${entry.username} (${traits.join(", ")})`;
-  });
 }

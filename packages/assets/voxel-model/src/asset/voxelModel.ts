@@ -148,20 +148,17 @@ function expandNode(
     return compact;
   }
 
+  const { uv } = compact;
+  const keepsFaces = uv.state === "stacked" || uv.activeFaces !== undefined;
+
   return BlockNode.upgrade({
     ...compact,
     transform: BlockTransform.create(compact.transform),
-    uv: expandUv(compact.uv)
+    uv: keepsFaces ?
+      uv :
+      {
+        ...uv,
+        activeFaces: Object.keys(uv.faces)
+      }
   });
-}
-
-function expandUv(
-  uv: UVLayoutData
-): UVLayoutData {
-  return uv.state === "stacked" || uv.activeFaces !== undefined ?
-    uv :
-    {
-      ...uv,
-      activeFaces: Object.keys(uv.faces)
-    };
 }

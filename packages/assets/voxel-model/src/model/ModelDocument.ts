@@ -7,7 +7,6 @@ import {
 import {
   CommandDocument,
   type CommandChange,
-  type CommandState,
   type HistoryKeys
 } from "@jolly-pixel/history";
 
@@ -92,7 +91,15 @@ export class ModelDocument extends CommandDocument<
 
   constructor() {
     const tree = new ModelTree();
-    super(modelState(tree));
+    super({
+      accepts: (command) => tree.accepts(command),
+      placeable: (command) => tree.placeable(command),
+      apply: (command) => tree.apply(command),
+      load: (snapshot) => tree.load(snapshot),
+      captureImage: (command) => captureModelImage(tree, command),
+      invert: (command) => invertModelCommand(tree, command),
+      restored: (images) => restoreModelImages(tree, images)
+    });
     this.tree = tree;
     this.historyKeys = modelHistoryKeys(tree);
   }
@@ -375,18 +382,4 @@ export class ModelDocument extends CommandDocument<
       path
     });
   }
-}
-
-function modelState(
-  tree: ModelTree
-): CommandState<VoxelModelCommand, VoxelModelSnapshot, ModelImage> {
-  return {
-    accepts: (command) => tree.accepts(command),
-    placeable: (command) => tree.placeable(command),
-    apply: (command) => tree.apply(command),
-    load: (snapshot) => tree.load(snapshot),
-    captureImage: (command) => captureModelImage(tree, command),
-    invert: (command) => invertModelCommand(tree, command),
-    restored: (images) => restoreModelImages(tree, images)
-  };
 }

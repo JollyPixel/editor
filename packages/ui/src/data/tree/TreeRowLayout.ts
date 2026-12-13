@@ -108,7 +108,12 @@ export class TreeRowLayout<TData = unknown> {
     const through = this.#railsThrough(id);
     const last = through.length - 1;
     const rails = through.map(
-      (rail, level) => (level === last ? endRail(rail) : rail)
+      (rail, level): TreeRail => (level === last ?
+        {
+          stroke: rail.stroke === "line" ? "tee" : "elbow",
+          anchor: rail.anchor
+        } :
+        rail)
     );
     const drawn = withStart(rails, this.#lineStart(id));
     this.#rails.set(id, drawn);
@@ -250,15 +255,6 @@ export class TreeRowLayout<TData = unknown> {
 
     return childrenHaveToggles ? "toggle" : "icon-after-spacer";
   }
-}
-
-function endRail(
-  rail: TreeRail
-): TreeRail {
-  return {
-    stroke: rail.stroke === "line" ? "tee" : "elbow",
-    anchor: rail.anchor
-  };
 }
 
 function withStart(

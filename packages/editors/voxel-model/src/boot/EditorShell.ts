@@ -29,10 +29,7 @@ import {
   SHOW_MATERIAL_EVENT,
   SHOW_TEXTURE_EVENT
 } from "../features/hierarchy/HierarchyPanel.ts";
-import {
-  EDITOR_TABS,
-  type EditorTab
-} from "../state/index.ts";
+import { EDITOR_TABS } from "../state/index.ts";
 import type { ModelEditing } from "../scene/ModelEditorScene.ts";
 
 // CONSTANTS
@@ -129,7 +126,14 @@ export class EditorShell {
     this.#animateTabs = animateTabs;
     this.#timelineDock = timelineDock;
     this.#profiler = runtime.profiler;
-    this.#attached = kAttachedTags.map(queryAttachedElement);
+    this.#attached = kAttachedTags.map((tag): AttachedElement => {
+      const element = document.querySelector(tag);
+      if (element === null) {
+        throw new Error(`EditorShell: "${tag}" is missing from the page.`);
+      }
+
+      return element;
+    });
     this.#presenceStack = presenceStack;
     this.#logger = logger;
 
@@ -237,7 +241,8 @@ export class EditorShell {
   #syncTab(): void {
     if (this.#editing !== null) {
       const { tab, gizmo } = this.#editing;
-      tab.activate(parseEditorTab(this.#animateTabs.active));
+      const active = this.#animateTabs.active;
+      tab.activate(EDITOR_TABS.find((editorTab) => editorTab === active) ?? "texture");
       gizmo.enabled = tab.transforming;
     }
     this.#syncTimeline();
@@ -253,21 +258,4 @@ export class EditorShell {
       dispose();
     }
   }
-}
-
-function queryAttachedElement(
-  tag: typeof kAttachedTags[number]
-): AttachedElement {
-  const element = document.querySelector(tag);
-  if (element === null) {
-    throw new Error(`EditorShell: "${tag}" is missing from the page.`);
-  }
-
-  return element;
-}
-
-function parseEditorTab(
-  pane: string | null
-): EditorTab {
-  return EDITOR_TABS.find((tab) => tab === pane) ?? "texture";
 }

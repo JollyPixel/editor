@@ -3,10 +3,7 @@ import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import type { Frame } from "../../protocol/frame/Frame.ts";
-import type {
-  ClientSocketEvent,
-  ClientSocketEventType
-} from "../ClientSocket.ts";
+import type { ClientSocketEventType } from "../ClientSocket.ts";
 
 // CONSTANTS
 export const CHANNEL_TRANSPORT_TAG = "jolly-pixel.channel-transport";
@@ -67,16 +64,4 @@ export function parseChannelMessage(
   const result = kChannelMessageSchema.safeParse(value);
 
   return result.success ? result.data : undefined;
-}
-
-export function toWireEvent(
-  event: ClientSocketEvent
-): ClientSocketEvent {
-  const { data, code, reason } = event;
-
-  return {
-    ...(data === undefined ? {} : { data }),
-    ...(code === undefined ? {} : { code }),
-    ...(reason === undefined ? {} : { reason })
-  };
 }

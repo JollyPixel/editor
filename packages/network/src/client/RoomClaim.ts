@@ -97,7 +97,10 @@ export class RoomClaim extends Emitter<RoomClaimEventMap> {
         clientId,
         since
       };
-      if (earliest === null || precedes(claim, earliest)) {
+      const precedesEarliest = earliest === null || (claim.since === earliest.since ?
+        claim.clientId < earliest.clientId :
+        claim.since < earliest.since);
+      if (precedesEarliest) {
         earliest = claim;
       }
     }
@@ -111,13 +114,4 @@ export class RoomClaim extends Emitter<RoomClaimEventMap> {
       this.emit("change");
     }
   }
-}
-
-function precedes(
-  claim: Claim,
-  other: Claim
-): boolean {
-  return claim.since === other.since ?
-    claim.clientId < other.clientId :
-    claim.since < other.since;
 }

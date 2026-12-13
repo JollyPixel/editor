@@ -27,7 +27,25 @@ export const VOXEL_COMMAND_RULES: network.KeyedCommandArbiterOptions<
   VoxelMapNetworkCommand,
   VoxelWorldCommandTarget
 > = {
-  accepts: acceptsVoxelCommand,
+  accepts(state, command) {
+    if (command.action === "world-replace") {
+      return loads(command.data, state.world.chunkSize);
+    }
+    if (command.action === "template-defined" && !parses(command.template)) {
+      return false;
+    }
+    if (!targetsExist(state, command)) {
+      return false;
+    }
+    if (
+      command.action === "voxels-patched" &&
+      !isWellFormedPatch(command.metadata)
+    ) {
+      return false;
+    }
+
+    return !isVoxelCellCommand(command) || voxelCellKeys(command).length > 0;
+  },
   writes: (command) => (command.action === "world-replace" ?
     { reset: true } :
     { keys: voxelCommandKeys(command) }),
@@ -35,29 +53,6 @@ export const VOXEL_COMMAND_RULES: network.KeyedCommandArbiterOptions<
     narrowVoxelCellCommand(command, keep) :
     null)
 };
-
-function acceptsVoxelCommand(
-  state: VoxelWorldCommandTarget,
-  command: VoxelMapNetworkCommand
-): boolean {
-  if (command.action === "world-replace") {
-    return loads(command.data, state.world.chunkSize);
-  }
-  if (command.action === "template-defined" && !parses(command.template)) {
-    return false;
-  }
-  if (!targetsExist(state, command)) {
-    return false;
-  }
-  if (
-    command.action === "voxels-patched" &&
-    !isWellFormedPatch(command.metadata)
-  ) {
-    return false;
-  }
-
-  return !isVoxelCellCommand(command) || voxelCellKeys(command).length > 0;
-}
 
 function targetsExist(
   state: VoxelWorldCommandTarget,

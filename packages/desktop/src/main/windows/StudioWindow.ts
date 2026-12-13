@@ -12,10 +12,7 @@ import type {
   WindowRectangle
 } from "./EditorWindowBounds.ts";
 import { studioPagePreferences } from "./isolation.ts";
-import type {
-  StudioWindow,
-  StudioWindowFactory
-} from "./StudioWindows.ts";
+import type { StudioWindowFactory } from "./StudioWindows.ts";
 import {
   titleBarOptions,
   titleBarOverlay
@@ -133,32 +130,24 @@ export function studioWindowFactory<TFrame extends StudioFrame<TFrame>>(
       editorBounds
     });
 
-    return studioWindow(window, url, partition);
-  };
-}
+    return {
+      partition,
+      get url() {
+        const current = window.isDestroyed() ? "" : window.webContents.getURL();
 
-function studioWindow<TFrame extends StudioFrame<TFrame>>(
-  window: TFrame,
-  url: URL,
-  partition: string
-): StudioWindow {
-  return {
-    partition,
-    get url() {
-      const current = window.isDestroyed() ? "" : window.webContents.getURL();
-
-      return URL.canParse(current) ? new URL(current) : url;
-    },
-    loaded: load(window, url),
-    focus() {
-      if (window.isMinimized()) {
-        window.restore();
+        return URL.canParse(current) ? new URL(current) : url;
+      },
+      loaded: load(window, url),
+      focus() {
+        if (window.isMinimized()) {
+          window.restore();
+        }
+        window.focus();
+      },
+      onClosed(listener) {
+        window.on("closed", listener);
       }
-      window.focus();
-    },
-    onClosed(listener) {
-      window.on("closed", listener);
-    }
+    };
   };
 }
 

@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import {
-  AGENT_CHAT_TEXT_MAX_LENGTH,
-  type AgentChatEntry
-} from "@jolly-pixel/server";
+import { AGENT_CHAT_TEXT_MAX_LENGTH } from "@jolly-pixel/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 
@@ -64,18 +61,14 @@ export function registerChatTools(
       const { chat } = await session.golem();
       const messages = await chat.next({ timeoutMs });
 
-      return jsonResult(messages.map(chatMessage));
+      return jsonResult(messages.map((entry) => {
+        return {
+          username: entry.username,
+          text: entry.text,
+          assetId: entry.assetId,
+          at: entry.at
+        };
+      }));
     }
   );
-}
-
-function chatMessage(
-  entry: AgentChatEntry
-): Pick<AgentChatEntry, "username" | "text" | "assetId" | "at"> {
-  return {
-    username: entry.username,
-    text: entry.text,
-    assetId: entry.assetId,
-    at: entry.at
-  };
 }

@@ -53,7 +53,13 @@ export class HostMessageLaunchSource implements LaunchSource {
       return Promise.resolve(undefined);
     }
 
-    const showPage = hidePage();
+    const { style } = document.documentElement;
+    const visibility = style.visibility;
+    style.visibility = "hidden";
+    function showPage(): void {
+      style.visibility = visibility;
+    }
+
     const {
       promise,
       resolve
@@ -121,14 +127,4 @@ export class HostMessageLaunchSource implements LaunchSource {
       showPage();
     });
   }
-}
-
-function hidePage(): () => void {
-  const { style } = document.documentElement;
-  const visibility = style.visibility;
-  style.visibility = "hidden";
-
-  return () => {
-    style.visibility = visibility;
-  };
 }

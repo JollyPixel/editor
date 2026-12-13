@@ -14,8 +14,6 @@ import {
   JsonReporter,
   TableReporter,
   createReport,
-  hasFailure,
-  hostMetadata,
   type BenchmarkReport
 } from "../src/report/index.ts";
 
@@ -23,39 +21,11 @@ function sample(
   suite: string,
   results: object[] = [{ task: "task" }]
 ): BenchmarkReport<object> {
-  return {
+  return createReport({
     suite,
-    runtime: hostMetadata(),
     results
-  };
+  });
 }
-
-describe("hasFailure", () => {
-  it("should be true when a row carries an error", () => {
-    assert.equal(
-      hasFailure({
-        suite: "unit",
-        runtime: hostMetadata(),
-        results: [
-          { task: "ok" },
-          { task: "ko", error: "boom" }
-        ]
-      }),
-      true
-    );
-  });
-
-  it("should be false when no row carries an error", () => {
-    assert.equal(
-      hasFailure({
-        suite: "unit",
-        runtime: hostMetadata(),
-        results: [{ task: "ok" }]
-      }),
-      false
-    );
-  });
-});
 
 describe("createReport", () => {
   it("should merge a foreign runtime over the host metadata", () => {

@@ -100,7 +100,13 @@ export function renderComponentBody(
   }
 
   return html`
-    ${renderAssetSlots(entry, components.assetSlots(entry.type), context)}
+    ${Object.entries(components.assetSlots(entry.type)).map(([slot, type]) => renderAssetSlot(
+      entry,
+      slot,
+      slot[0].toUpperCase() + slot.slice(1),
+      type,
+      context
+    ))}
     ${inspection.rows.map((inspected) => {
       if (inspected.kind === "asset") {
         const { slot, label, type } = inspected.row;
@@ -246,20 +252,6 @@ function renderRow(
         edit
       );
   }
-}
-
-function renderAssetSlots(
-  entry: ComponentEntry,
-  slots: Readonly<Record<string, AssetType<unknown>>>,
-  context: ComponentBodyContext
-): TemplateResult[] {
-  return Object.entries(slots).map(([slot, type]) => renderAssetSlot(
-    entry,
-    slot,
-    slot[0].toUpperCase() + slot.slice(1),
-    type,
-    context
-  ));
 }
 
 function renderAssetSlot(

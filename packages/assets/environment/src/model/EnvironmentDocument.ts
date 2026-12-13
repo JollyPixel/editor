@@ -2,7 +2,6 @@
 import {
   CommandDocument,
   KeyedGuard,
-  type CommandState,
   type HistoryRegistration
 } from "@jolly-pixel/history";
 
@@ -42,7 +41,32 @@ export class EnvironmentDocument extends CommandDocument<
 
   constructor() {
     const state = new EnvironmentState();
-    super(environmentCommandState(state));
+    super({
+      accepts: () => true,
+      placeable: (command) => command,
+      apply: (command) => state.applyCommand(command),
+      load: (file) => state.load(file),
+      captureImage: (command) => {
+        return {
+          before: state.current(command.set)
+        };
+      },
+      invert: (command) => [{
+        action: "environment-changed",
+        set: state.current(command.set)
+      }],
+      restored: (images) => {
+        let file = state.snapshot();
+        for (const { before } of [...images].reverse()) {
+          file = {
+            ...file,
+            ...structuredClone(before)
+          };
+        }
+
+        return file;
+      }
+    });
     this.#state = state;
   }
 
@@ -82,35 +106,4 @@ export class EnvironmentDocument extends CommandDocument<
       label: () => "Edit environment"
     };
   }
-}
-
-function environmentCommandState(
-  state: EnvironmentState
-): CommandState<EnvironmentCommand, EnvironmentFile, EnvironmentImage> {
-  return {
-    accepts: () => true,
-    placeable: (command) => command,
-    apply: (command) => state.applyCommand(command),
-    load: (file) => state.load(file),
-    captureImage: (command) => {
-      return {
-        before: state.current(command.set)
-      };
-    },
-    invert: (command) => [{
-      action: "environment-changed",
-      set: state.current(command.set)
-    }],
-    restored: (images) => {
-      let file = state.snapshot();
-      for (const { before } of [...images].reverse()) {
-        file = {
-          ...file,
-          ...structuredClone(before)
-        };
-      }
-
-      return file;
-    }
-  };
 }

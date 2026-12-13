@@ -47,7 +47,11 @@ export class GolemLauncher {
     await fs.chmod(this.file, 0o755);
 
     const link = path.join(this.scriptsDir, "node_modules");
-    await fs.unlink(link).catch(ignoreMissing);
+    await fs.unlink(link).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+    });
     await fs.symlink(this.#modules, link, "junction");
   }
 
@@ -60,39 +64,23 @@ export class GolemLauncher {
     ];
 
     if (kWindows) {
+      const batchArgs = argv.map((value) => `"${value.replaceAll("%", "%%")}"`);
+
       return [
         "@echo off",
         "set \"ELECTRON_RUN_AS_NODE=1\"",
-        `${argv.map(batchQuoted).join(" ")} %*`,
+        `${batchArgs.join(" ")} %*`,
         ""
       ].join("\r\n");
     }
 
+    const shellArgs = argv.map((value) => `'${value.replaceAll("'", "'\\''")}'`);
+
     return [
       "#!/bin/sh",
       "export ELECTRON_RUN_AS_NODE=1",
-      `exec ${argv.map(shellQuoted).join(" ")} "$@"`,
+      `exec ${shellArgs.join(" ")} "$@"`,
       ""
     ].join("\n");
-  }
-}
-
-function batchQuoted(
-  value: string
-): string {
-  return `"${value.replaceAll("%", "%%")}"`;
-}
-
-function shellQuoted(
-  value: string
-): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
-}
-
-function ignoreMissing(
-  error: NodeJS.ErrnoException
-): void {
-  if (error.code !== "ENOENT") {
-    throw error;
   }
 }

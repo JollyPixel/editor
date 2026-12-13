@@ -107,6 +107,9 @@ export class AssetDeleteDialog extends FormDialog<
     const companions = deletion?.companions.map(
       (companion) => companion.path.toString()
     ) ?? [];
+    const companionLabel = companions.length === 1 ?
+      "Also delete its companion" :
+      `Also delete ${companions.length} companions`;
     const occupied = this.#occupancy.removalWarning(
       deletion?.removals(this._companions).map((asset) => asset.id) ?? []
     );
@@ -117,7 +120,7 @@ export class AssetDeleteDialog extends FormDialog<
       ` : nothing}
       ${companions.length > 0 ? html`
         <jolly-checkbox
-          label=${formatCompanionLabel(companions)}
+          label=${companionLabel}
           align="end"
           clickable-background
           .value=${this._companions}
@@ -181,14 +184,6 @@ function formatMessage(
   return single ?
     `${scope} These assets still reference it:` :
     `${scope} These assets still reference them:`;
-}
-
-function formatCompanionLabel(
-  companions: readonly string[]
-): string {
-  return companions.length === 1 ?
-    "Also delete its companion" :
-    `Also delete ${companions.length} companions`;
 }
 
 declare global {

@@ -2,7 +2,6 @@
 import { randomUUID } from "node:crypto";
 
 // Import Internal Dependencies
-import type { AccountRoles } from "../auth/AccountRoles.ts";
 import { SecretToken } from "../auth/SecretToken.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
 import {
@@ -114,26 +113,6 @@ export class Invitations {
     if (!this.#members.isAdmin(actorId)) {
       throw new InvitationRefusedError("only an admin manages invitations");
     }
-  }
-}
-
-export function assertRedeemable(
-  invitation: Invitation,
-  verifiedEmails: readonly string[],
-  roles: AccountRoles
-): void {
-  if (
-    invitation.email !== null &&
-    !verifiedEmails.some((email) => email.toLowerCase() === invitation.email)
-  ) {
-    throw new InvitationRefusedError(
-      "the invitation is for another email address"
-    );
-  }
-  if (!roles.has(invitation.role)) {
-    throw new InvitationRefusedError(
-      `the invited role "${invitation.role}" is no longer a role of the project`
-    );
   }
 }
 

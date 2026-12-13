@@ -92,7 +92,10 @@ export class TreeRenameController {
       return false;
     }
 
-    const name = readDraft(target, view);
+    const name = resolveRename(
+      view.label,
+      isInputElement(target) ? target.value : ""
+    );
     const validator = this.#options.validateRename();
     const error = name === null || validator === null ?
       null :
@@ -124,14 +127,4 @@ function readName(
   const name = isInputElement(target) ? target.value.trim() : "";
 
   return name === "" ? null : name;
-}
-
-function readDraft(
-  target: EventTarget | null,
-  view: TreeRowView
-): string | null {
-  return resolveRename(
-    view.label,
-    isInputElement(target) ? target.value : ""
-  );
 }

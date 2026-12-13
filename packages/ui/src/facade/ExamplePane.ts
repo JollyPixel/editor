@@ -31,7 +31,7 @@ export function createExamplePane(
     grow: false,
     locked: true
   });
-  const current = currentExample();
+  const current = window.location.pathname.replace(/index\.html$/, "");
 
   chrome
     .addBinding({ example: current }, "example", {
@@ -107,8 +107,4 @@ function dockLayout(
   scope.append(layout);
 
   return layout;
-}
-
-function currentExample(): string {
-  return window.location.pathname.replace(/index\.html$/, "");
 }

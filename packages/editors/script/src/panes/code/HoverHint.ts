@@ -100,7 +100,12 @@ export class HoverHint {
       null :
       this.#sources.lines().offsetAt(point.line, point.visualColumn);
     clearTimeout(this.#timer);
-    if (offset !== null && this.#hover !== null && covers(this.#hover, offset)) {
+    const hover = this.#hover;
+    const covered = offset !== null && hover !== null && [
+      ...hover.diagnostics,
+      ...(hover.info === null ? [] : [hover.info])
+    ].some((span) => span.start <= offset && offset <= span.start + span.length);
+    if (covered) {
       return;
     }
 
@@ -187,16 +192,4 @@ export class HoverHint {
       }
     );
   }
-}
-
-function covers(
-  hover: CodeHover,
-  offset: number
-): boolean {
-  const spans = [
-    ...hover.diagnostics,
-    ...(hover.info === null ? [] : [hover.info])
-  ];
-
-  return spans.some((span) => span.start <= offset && offset <= span.start + span.length);
 }

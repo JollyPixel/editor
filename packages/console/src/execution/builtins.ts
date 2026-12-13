@@ -23,7 +23,16 @@ export function registerBuiltins(
       {
         name: "namespace",
         type: "string",
-        autocomplete: () => cdTargets(commands.scoped)
+        autocomplete: () => {
+          const registry = commands.scoped;
+          const addresses = Array.from(
+            registry.namespaces(),
+            (namespace) => namespace.address
+          );
+          const targets = namespaceTargets(registry, addresses);
+
+          return registry.scope.address === "" ? targets : ["..", ...targets];
+        }
       }
     ],
     execute: ({ namespace = "" }) => {
@@ -41,7 +50,17 @@ export function registerBuiltins(
       {
         name: "name",
         type: "string",
-        autocomplete: () => helpTopics(commands.registry)
+        autocomplete: () => {
+          const { registry } = commands;
+
+          return [
+            ...registry.namespaces(),
+            ...registry.root.commands(),
+            ...registry.root.variables()
+          ]
+            .map(label)
+            .sort();
+        }
       }
     ],
     execute: ({ name }, ctx) => {
@@ -70,41 +89,26 @@ export function registerBuiltins(
       {
         name: "namespace",
         type: "string",
-        autocomplete: () => scriptScopes(commands.scoped)
+        autocomplete: () => {
+          const registry = commands.scoped;
+          const addresses = new Set<string>();
+          for (const namespace of registry.namespaces()) {
+            if (!namespace.variables().next().done) {
+              addresses.add(namespace.address);
+              for (const ancestor of ancestorAddresses(namespace.address)) {
+                addresses.add(ancestor);
+              }
+            }
+          }
+
+          return namespaceTargets(registry, addresses);
+        }
       }
     ],
     execute: ({ namespace }) => {
       commands.editScript(namespace);
     }
   });
-}
-
-function cdTargets(
-  registry: ConsoleRegistry
-): string[] {
-  const addresses = Array.from(
-    registry.namespaces(),
-    (namespace) => namespace.address
-  );
-  const targets = namespaceTargets(registry, addresses);
-
-  return registry.scope.address === "" ? targets : ["..", ...targets];
-}
-
-function scriptScopes(
-  registry: ConsoleRegistry
-): string[] {
-  const addresses = new Set<string>();
-  for (const namespace of registry.namespaces()) {
-    if (!namespace.variables().next().done) {
-      addresses.add(namespace.address);
-      for (const ancestor of ancestorAddresses(namespace.address)) {
-        addresses.add(ancestor);
-      }
-    }
-  }
-
-  return namespaceTargets(registry, addresses);
 }
 
 function namespaceTargets(
@@ -127,16 +131,4 @@ function namespaceTargets(
       ...absolute.sort(compareText)
     ])
   ];
-}
-
-function helpTopics(
-  registry: ConsoleRegistry
-): string[] {
-  return [
-    ...registry.namespaces(),
-    ...registry.root.commands(),
-    ...registry.root.variables()
-  ]
-    .map(label)
-    .sort();
 }

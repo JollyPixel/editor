@@ -73,7 +73,16 @@ export class WorkspaceImportScan {
       specifier,
       importer
     );
-    if (id === null || !isScanned(id)) {
+    if (id === null) {
+      return;
+    }
+
+    const file = toFilePath(id);
+    const isScanned = isVirtual(id) || (
+      !file.includes("/node_modules/") &&
+      kScannedExtensions.has(path.extname(file))
+    );
+    if (!isScanned) {
       return;
     }
 
@@ -81,7 +90,11 @@ export class WorkspaceImportScan {
     if (code === null) {
       return;
     }
-    for (const imported of await parseImports(code)) {
+
+    const { parseAstAsync } = await import("vite");
+    const specifiers: string[] = [];
+    collectImports(await parseAstAsync(code, { lang: "ts" }), specifiers);
+    for (const imported of specifiers) {
       await this.#follow(imported, id);
     }
   }
@@ -121,19 +134,6 @@ export function containerModuleSource(
   };
 }
 
-function isScanned(
-  id: string
-): boolean {
-  if (isVirtual(id)) {
-    return true;
-  }
-
-  const file = toFilePath(id);
-
-  return !file.includes("/node_modules/") &&
-    kScannedExtensions.has(path.extname(file));
-}
-
 function isVirtual(
   id: string
 ): boolean {
@@ -144,20 +144,6 @@ function toFilePath(
   id: string
 ): string {
   return id.split("?")[0];
-}
-
-async function parseImports(
-  code: string
-): Promise<string[]> {
-  const { parseAstAsync } = await import("vite");
-  const program = await parseAstAsync(
-    code,
-    { lang: "ts" }
-  );
-  const specifiers: string[] = [];
-  collectImports(program, specifiers);
-
-  return specifiers;
 }
 
 function collectImports(
@@ -239,8 +225,17 @@ function workerModule(
   }
 
   const [specifier, base] = url.arguments as unknown[];
+  const isImportMetaUrl = typeof base === "object" &&
+    base !== null &&
+    "object" in base &&
+    typeof base.object === "object" &&
+    base.object !== null &&
+    "type" in base.object &&
+    base.object.type === "MetaProperty" &&
+    "property" in base &&
+    isIdentifier(base.property, "url");
 
-  return isImportMetaUrl(base) ? readLiteral(specifier) : null;
+  return isImportMetaUrl ? readLiteral(specifier) : null;
 }
 
 function isIdentifier(
@@ -254,20 +249,6 @@ function isIdentifier(
     "name" in node &&
     typeof node.name === "string" &&
     names.includes(node.name);
-}
-
-function isImportMetaUrl(
-  node: unknown
-): boolean {
-  return typeof node === "object" &&
-    node !== null &&
-    "object" in node &&
-    typeof node.object === "object" &&
-    node.object !== null &&
-    "type" in node.object &&
-    node.object.type === "MetaProperty" &&
-    "property" in node &&
-    isIdentifier(node.property, "url");
 }
 
 function readLiteral(

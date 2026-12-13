@@ -343,7 +343,9 @@ export class SceneInstance<
     assetId: string
   ): boolean {
     const users = [...this.#held.values()].filter(
-      ({ entry }) => referencesAsset(entry, assetId)
+      ({ entry }) => Object.values(entry.assets).some(
+        (reference) => reference?.id === assetId
+      )
     );
     for (const { actorId, entry } of users) {
       this.rebuildComponent(actorId, entry);
@@ -654,15 +656,6 @@ export class SceneInstance<
       this.emit("componentDropped", built.component);
     }
   }
-}
-
-function referencesAsset(
-  entry: Readonly<SceneComponentFile>,
-  assetId: string
-): boolean {
-  return Object.values(entry.assets).some(
-    (reference) => reference?.id === assetId
-  );
 }
 
 function sameJSON(

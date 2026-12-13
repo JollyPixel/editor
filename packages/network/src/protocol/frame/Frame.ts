@@ -48,7 +48,13 @@ export function encodeFrame(
 
         return { [kPlaceholderKey]: attachments.length - 1 };
       },
-      refusePlaceholder
+      (item) => {
+        if (isPlaceholderShaped(item)) {
+          throw new PlaceholderCollisionError(kPlaceholderKey);
+        }
+
+        return item;
+      }
     )
   );
 
@@ -102,16 +108,6 @@ function bytesReplacer(
 
     return raw instanceof Uint8Array ? replaceBytes(raw) : replaceOther(item);
   };
-}
-
-function refusePlaceholder(
-  item: unknown
-): unknown {
-  if (isPlaceholderShaped(item)) {
-    throw new PlaceholderCollisionError(kPlaceholderKey);
-  }
-
-  return item;
 }
 
 function pack(

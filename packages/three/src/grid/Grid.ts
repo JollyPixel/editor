@@ -477,7 +477,11 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
         camera.position,
         this.#uniforms.targetPosition.value
       ) :
-      createOriginVector3();
+      {
+        x: 0,
+        y: 0,
+        z: 0
+      };
     const next = this.plane.followPosition(
       source,
       this.#uniforms.offset.value
@@ -578,14 +582,6 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
       material.dispose();
     }
   }
-}
-
-function createOriginVector3(): THREE.Vector3Like {
-  return {
-    x: 0,
-    y: 0,
-    z: 0
-  };
 }
 
 export type {

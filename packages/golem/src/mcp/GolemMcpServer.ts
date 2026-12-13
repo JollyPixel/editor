@@ -110,7 +110,28 @@ export class GolemMcpServer {
         version
       },
       {
-        instructions: instructions(chat.instructions),
+        instructions: [
+          "You are a peer in a running JollyPixel studio: people see your name, " +
+          "your focus and your edits live.",
+          "Read jollypixel://guide before your first edit. It ends with this " +
+          "project's own instructions, from its AGENTS.md: follow them over the " +
+          "general advice.",
+          "Find assets with catalog_list, open one with asset_open, then read the " +
+          "command schema it names before calling asset_apply. When it lists " +
+          "intents and a guide, read the guide and prefer asset_intent.",
+          "Send related commands in one asset_apply batch. It answers once the " +
+          "studio accepted them; report success only then.",
+          "Each edit of a script or shader answers its lint and type " +
+          "diagnostics. Never say you are done while it has errors, or warnings " +
+          "from code you wrote: fix them, or run the check intent when unsure.",
+          "Call catalog_tag before a bulk edit, and catalog_restore if it goes " +
+          "wrong.",
+          "Publish what you are doing with presence_activity during longer work.",
+          chat.instructions,
+          "For procedural or repetitive work (layouts, noise, hundreds of " +
+          "commands) write a Node script with the @jolly-pixel/golem SDK and run " +
+          "it with script_run instead of calling tools in a loop."
+        ].join("\n"),
         capabilities: chat.capabilities
       }
     );
@@ -147,31 +168,4 @@ export class GolemMcpServer {
     await this.mcp.close();
     await this.#session.dispose();
   }
-}
-
-function instructions(
-  chat: string
-): string {
-  return [
-    "You are a peer in a running JollyPixel studio: people see your name, " +
-    "your focus and your edits live.",
-    "Read jollypixel://guide before your first edit. It ends with this " +
-    "project's own instructions, from its AGENTS.md: follow them over the " +
-    "general advice.",
-    "Find assets with catalog_list, open one with asset_open, then read the " +
-    "command schema it names before calling asset_apply. When it lists " +
-    "intents and a guide, read the guide and prefer asset_intent.",
-    "Send related commands in one asset_apply batch. It answers once the " +
-    "studio accepted them; report success only then.",
-    "Each edit of a script or shader answers its lint and type " +
-    "diagnostics. Never say you are done while it has errors, or warnings " +
-    "from code you wrote: fix them, or run the check intent when unsure.",
-    "Call catalog_tag before a bulk edit, and catalog_restore if it goes " +
-    "wrong.",
-    "Publish what you are doing with presence_activity during longer work.",
-    chat,
-    "For procedural or repetitive work (layouts, noise, hundreds of " +
-    "commands) write a Node script with the @jolly-pixel/golem SDK and run " +
-    "it with script_run instead of calling tools in a loop."
-  ].join("\n");
 }

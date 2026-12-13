@@ -218,6 +218,7 @@ export class SpatialPad extends LitElement {
     const point = player.spatial.sourcePoint() ?? placement;
     const source = scale.toPad(point);
     const distance = Math.hypot(point.x, point.z);
+    const gain = falloff.gain(distance);
 
     return html`
       <div class="body">
@@ -259,8 +260,8 @@ export class SpatialPad extends LitElement {
           ></circle>
         </svg>
         <div class="readout">
-          <span>Distance ${formatDistance(distance)}</span>
-          <span>${formatGain(falloff.gain(distance))}</span>
+          <span>Distance ${distance.toFixed(distance < 10 ? 2 : 1)}</span>
+          <span>${gain <= 0 ? "Silent" : formatDecibels(20 * Math.log10(gain))}</span>
         </div>
         ${this.#curve(scale, falloff, distance)}
         <jolly-message role="note">${kHeadphonesHint}</jolly-message>
@@ -333,7 +334,31 @@ export class SpatialPad extends LitElement {
     scale: PadScale,
     falloff: DistanceFalloff
   ): SVGTemplateResult[] {
-    return falloffRings(falloff)
+    const reach = falloff.reach();
+    const rings: FalloffRing[] = [
+      {
+        distance: falloff.distanceAt(1),
+        label: "Full",
+        full: true
+      },
+      {
+        distance: falloff.fadeEnd(),
+        label: "Max",
+        full: false
+      },
+      ...kLevelRings.map(({ gain, label }) => {
+        return {
+          distance: falloff.distanceAt(gain),
+          label,
+          full: false
+        };
+      })
+    ];
+
+    return rings
+      .filter(({ distance }, index) => rings
+        .slice(0, index)
+        .every((ring) => Math.abs(ring.distance - distance) > reach * kRingSpacing))
       .filter(({ distance }) => distance > 0 && distance <= scale.extent)
       .map(({ distance, label, full }) => {
         const radius = scale.radius(distance);
@@ -399,48 +424,6 @@ export class SpatialPad extends LitElement {
       </svg>
     `;
   }
-}
-
-function falloffRings(
-  falloff: DistanceFalloff
-): FalloffRing[] {
-  const reach = falloff.reach();
-  const rings: FalloffRing[] = [
-    {
-      distance: falloff.distanceAt(1),
-      label: "Full",
-      full: true
-    },
-    {
-      distance: falloff.fadeEnd(),
-      label: "Max",
-      full: false
-    },
-    ...kLevelRings.map(({ gain, label }) => {
-      return {
-        distance: falloff.distanceAt(gain),
-        label,
-        full: false
-      };
-    })
-  ];
-
-  return rings.filter(({ distance }, index) => rings
-    .slice(0, index)
-    .every((ring) => Math.abs(ring.distance - distance) > reach * kRingSpacing)
-  );
-}
-
-function formatDistance(
-  distance: number
-): string {
-  return distance.toFixed(distance < 10 ? 2 : 1);
-}
-
-function formatGain(
-  gain: number
-): string {
-  return gain <= 0 ? "Silent" : formatDecibels(20 * Math.log10(gain));
 }
 
 function formatDecibels(

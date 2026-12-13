@@ -74,9 +74,10 @@ export class ViewLighting {
   #apply = (
     settings: ViewSettings
   ): void => {
-    this.#environment.apply(
-      this.#preview.resolve(presetEnvironment(settings), settings)
-    );
+    const preset = isStudio(settings.lighting) ?
+      studioEnvironment(settings.keyLight) :
+      kOutdoor[settings.lighting];
+    this.#environment.apply(this.#preview.resolve(preset, settings));
 
     const [x, y, z] = kKeyPositions[settings.keyLight];
     this.fill.position.set(-x, y * 0.5, -z);
@@ -142,14 +143,6 @@ function isStudio(
   lighting: LightingMode
 ): lighting is Exclude<LightingMode, OutdoorLighting> {
   return lighting === "flat" || lighting === "studio";
-}
-
-function presetEnvironment(
-  settings: ViewSettings
-): Readonly<Systems.EnvironmentFile> {
-  return isStudio(settings.lighting) ?
-    studioEnvironment(settings.keyLight) :
-    kOutdoor[settings.lighting];
 }
 
 function studioEnvironment(

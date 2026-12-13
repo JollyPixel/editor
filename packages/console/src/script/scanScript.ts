@@ -50,12 +50,6 @@ export type ScriptLine =
   | EntryLine
   | InvalidLine;
 
-export function scanScript(
-  text: string
-): ScriptLine[] {
-  return text.split(/\r?\n/).map(scanLine);
-}
-
 export function scanLine(
   text: string
 ): ScriptLine {

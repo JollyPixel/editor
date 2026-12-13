@@ -111,7 +111,12 @@ function normalizeSeed(
 
   return {
     content: content === undefined ?
-      defaultContent(assetPath, value, registry) :
+      async() => {
+        const handler = registry.get(value.kind);
+        const state = handler.create(value.id, new AssetPath(assetPath));
+
+        return serializeAsset(handler, state);
+      } :
       async() => {
         return { data: await content() };
       },
@@ -119,18 +124,5 @@ function normalizeSeed(
       id: value.id,
       kind: value.kind
     }
-  };
-}
-
-function defaultContent(
-  assetPath: string,
-  entry: AssetSeedEntry,
-  registry: AssetKindRegistry
-): () => Promise<SeedContent> {
-  return async() => {
-    const handler = registry.get(entry.kind);
-    const state = handler.create(entry.id, new AssetPath(assetPath));
-
-    return serializeAsset(handler, state);
   };
 }

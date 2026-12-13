@@ -32,7 +32,7 @@ export function objectColorSource(
 
       const derived = new MapObject(object).derivedColor;
       applyPatch(port, object, {
-        color: sameColor(value, derived) ? undefined : value
+        color: value.toLowerCase() === derived.toLowerCase() ? undefined : value
       });
     }
   };
@@ -78,11 +78,4 @@ function applyPatch(
   }
 
   port.patch(patch);
-}
-
-function sameColor(
-  left: string,
-  right: string
-): boolean {
-  return left.toLowerCase() === right.toLowerCase();
 }

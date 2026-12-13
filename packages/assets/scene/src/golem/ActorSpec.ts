@@ -9,10 +9,8 @@ import * as z from "zod/mini";
 // Import Internal Dependencies
 import {
   SceneTransform,
-  type SceneActorJSON,
   type SceneComponentJSON,
-  type ScenePlainActorJSON,
-  type SceneTemplateReferenceJSON
+  type ScenePlainActorJSON
 } from "../network/client.ts";
 import {
   assetReferenceSchema,
@@ -114,50 +112,6 @@ export function actorList(
       (child) => actorList(child, id, refs)
     )
   ];
-}
-
-export function templateList(
-  spec: TemplateSpec,
-  refs: SceneRefs
-): SceneActorJSON[] {
-  const [root, ...content] = actorList({
-    name: spec.name,
-    components: spec.components,
-    children: spec.children
-  }, null, refs);
-
-  return [
-    {
-      kind: "template",
-      id: root.id,
-      name: root.name,
-      parentId: null,
-      visible: true,
-      transform: root.transform,
-      components: root.components,
-      ...spec.exported === true ? { exported: true } : {}
-    },
-    ...content
-  ];
-}
-
-export function instanceActor(
-  spec: InstanceSpec,
-  template: SceneTemplateReferenceJSON,
-  name: string,
-  parentId: string | null,
-  refs: SceneRefs
-): ScenePlainActorJSON {
-  const [actor] = actorList({
-    name: spec.name ?? name,
-    visible: spec.visible,
-    transform: spec.transform
-  }, parentId, refs);
-
-  return {
-    ...actor,
-    template: structuredClone(template)
-  };
 }
 
 export function componentJSON(

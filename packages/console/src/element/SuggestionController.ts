@@ -18,11 +18,7 @@ import {
   signature,
   variableSignature
 } from "../registry/format.ts";
-import type {
-  ConsoleRegistry,
-  RegisteredEntry,
-  RegisteredVariable
-} from "../registry/types.ts";
+import type { RegisteredEntry } from "../registry/types.ts";
 import {
   browse,
   type BrowseSectionKind,
@@ -146,7 +142,15 @@ export class SuggestionController implements ReactiveController {
       const group = option?.closest<HTMLElement>(".group");
       const leads = group?.querySelector("[role=option]") === option;
       if (option) {
-        revealWithin(listbox, leads && group ? group : option, option);
+        const box = listbox.getBoundingClientRect();
+        const top = (leads && group ? group : option).getBoundingClientRect().top;
+        const bottom = option.getBoundingClientRect().bottom;
+        if (top < box.top) {
+          listbox.scrollTop -= box.top - top;
+        }
+        else if (bottom > box.bottom) {
+          listbox.scrollTop += Math.min(bottom - box.bottom, top - box.top);
+        }
         this.#scrolled = listbox.scrollTop > 0;
       }
     }
@@ -175,9 +179,20 @@ export class SuggestionController implements ReactiveController {
     const registry = commands.scoped;
     const classified = classify(text, registry);
     if (classified.mode === "search") {
-      this.#show(classified.query === "" ?
-        browseList(registry, commands.history.entries) :
-        searchList(classified.query, registry));
+      if (classified.query === "") {
+        const groups = browse(registry, commands.history.entries);
+        this.#show({
+          kind: "browse",
+          items: groups.flatMap((group) => group.items),
+          groups
+        });
+      }
+      else {
+        this.#show({
+          kind: "search",
+          items: search(classified.query, registry, kMaxResults)
+        });
+      }
 
       return;
     }
@@ -322,29 +337,6 @@ export class SuggestionController implements ReactiveController {
   };
 }
 
-function browseList(
-  registry: ConsoleRegistry,
-  history: readonly string[]
-): BrowseSuggestions {
-  const groups = browse(registry, history);
-
-  return {
-    kind: "browse",
-    items: groups.flatMap((group) => group.items),
-    groups
-  };
-}
-
-function searchList(
-  query: string,
-  registry: ConsoleRegistry
-): SearchSuggestions {
-  return {
-    kind: "search",
-    items: search(query, registry, kMaxResults)
-  };
-}
-
 function entryUsage(
   entry: RegisteredEntry
 ): EntryUsage {
@@ -354,11 +346,15 @@ function entryUsage(
         usage: signature(entry),
         description: entry.description
       };
-    case "variable":
+    case "variable": {
+      const text = variableSignature(entry);
+      const value = peekValue(entry);
+
       return {
-        usage: variableUsage(entry),
+        usage: value === undefined ? text : `${text} = ${formatValue(value)}`,
         description: entry.description
       };
+    }
     default: {
       const counts = [
         count([...entry.commands()].length, "command"),
@@ -375,36 +371,11 @@ function entryUsage(
   }
 }
 
-function variableUsage(
-  variable: RegisteredVariable
-): string {
-  const text = variableSignature(variable);
-  const value = peekValue(variable);
-
-  return value === undefined ? text : `${text} = ${formatValue(value)}`;
-}
-
 function count(
   amount: number,
   noun: string
 ): string {
   return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
-}
-
-function revealWithin(
-  container: HTMLElement,
-  start: HTMLElement,
-  end: HTMLElement
-): void {
-  const box = container.getBoundingClientRect();
-  const top = start.getBoundingClientRect().top;
-  const bottom = end.getBoundingClientRect().bottom;
-  if (top < box.top) {
-    container.scrollTop -= box.top - top;
-  }
-  else if (bottom > box.bottom) {
-    container.scrollTop += Math.min(bottom - box.bottom, top - box.top);
-  }
 }
 
 function marked(

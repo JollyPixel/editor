@@ -1,10 +1,12 @@
 // Import Third-party Dependencies
 import {
+  chunkResolution,
   chunkSampleCount,
   ChunkCoord,
   DEFAULT_MATERIAL_TEXTURE_SIZE,
   holeBytes,
   OVERVIEW_SAMPLE_COUNT,
+  overviewSamples,
   SplatMap,
   tierOfSampleCount,
   type ChunkTier,
@@ -40,7 +42,6 @@ import {
   MAX_TERRAIN_CHUNKS
 } from "../network/TerrainCommand.schema.ts";
 import { decodeTilePatch } from "../network/tilePatches.ts";
-import { chunkOverview } from "./chunkOverview.ts";
 import {
   acceptsPoiCommand,
   applyPoiCommand,
@@ -194,9 +195,14 @@ export function applyTerrainCommand(
         terrain.addChunk(edit.coord, edit.heights, edit.splat, edit.holes);
       }
       else {
+        const { heights } = edit;
+        const tier = tierOfSampleCount(heights.length) ?? 1;
+        const resolution = chunkResolution(tier);
         terrain.addUnloadedChunk(
           edit.coord,
-          chunkOverview(edit.heights),
+          overviewSamples({
+            height: (localX, localZ) => heights[localZ * tier * resolution + localX * tier]
+          }),
           edit.splat === undefined ? undefined : new SplatMap(edit.splat).overviewMaterials()
         );
       }

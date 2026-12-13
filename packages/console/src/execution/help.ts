@@ -44,22 +44,6 @@ function describeNamespace(
   registry: ConsoleRegistry,
   namespace: RegisteredNamespace
 ): string {
-  const members = namespaceMembers(registry, namespace);
-  if (namespace.address === "") {
-    return members;
-  }
-
-  const heading = namespace.description === "" ?
-    namespace.address :
-    `${namespace.address}: ${namespace.description}`;
-
-  return members === "" ? heading : `${heading}\n${members}`;
-}
-
-function namespaceMembers(
-  registry: ConsoleRegistry,
-  namespace: RegisteredNamespace
-): string {
   const namespaces = [...registry.children(namespace)]
     .sort(byName)
     .map((child) => [child.address, child.description]);
@@ -69,12 +53,20 @@ function namespaceMembers(
   const variables = [...namespace.variables()]
     .sort(byName)
     .map((variable) => [variableSignature(variable), variable.description]);
-
-  return [
+  const members = [
     section("Namespaces", namespaces),
     section("Commands", commands),
     section("Variables", variables)
   ].filter((part) => part !== "").join("\n");
+  if (namespace.address === "") {
+    return members;
+  }
+
+  const heading = namespace.description === "" ?
+    namespace.address :
+    `${namespace.address}: ${namespace.description}`;
+
+  return members === "" ? heading : `${heading}\n${members}`;
 }
 
 function describeCommand(

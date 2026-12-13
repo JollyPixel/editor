@@ -70,12 +70,16 @@ export async function openServerAccounts(
     await fs.mkdir(state, { recursive: true });
   }
 
+  const digest = createHash("sha256")
+    .update(path.resolve(state))
+    .digest("hex");
+
   return Accounts.open({
     location: options.inMemory ?
       IN_MEMORY_LOCATION :
       path.join(state, kDatabaseFile),
     cookie: new SessionCookie({
-      name: hashCookieName(state)
+      name: kCookiePrefix + digest.slice(0, 12)
     }),
     throttle: options.throttle,
     masterPassword
@@ -90,14 +94,4 @@ export function openProjectRealm(
   return AccountsAccess
     .resolve(project.access, policy)
     .openRealm(accounts, project.id);
-}
-
-function hashCookieName(
-  state: string
-): string {
-  const digest = createHash("sha256")
-    .update(path.resolve(state))
-    .digest("hex");
-
-  return kCookiePrefix + digest.slice(0, 12);
 }

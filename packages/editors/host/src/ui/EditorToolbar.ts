@@ -307,7 +307,16 @@ export class EditorToolbar extends LitElement {
   protected override willUpdate(): void {
     const sources = this.sources;
     this.#menu = sources === null ? null : ToolbarMenu.from(sources);
-    this.#chips = statusChips(sources);
+    const chips: StatusChip[] = [];
+    if (sources?.access?.viewOnly) {
+      chips.push(kViewOnlyChip);
+    }
+
+    const connection = sources?.connectionStatus ?? null;
+    if (connection !== null && !connection.online) {
+      chips.push(connection.unsaved ? kUnsavedOfflineChip : kReconnectingChip);
+    }
+    this.#chips = chips;
     this.#hasView = [...this.children].some((child) => child.slot === "view");
     this.toggleAttribute("viewing", (sources?.tags?.viewing ?? null) !== null);
     this.toggleAttribute(
@@ -334,7 +343,13 @@ export class EditorToolbar extends LitElement {
         <span class="fill">${this.error === null ?
           nothing :
           html`<span class="error" role="alert" title=${this.error}>${this.error}</span>`}</span>
-        ${this.#chips.map(renderChip)}
+        ${this.#chips.map((chip) => html`
+          <span
+            class="chip ${chip.kind}"
+            role="status"
+            title=${chip.title}
+          ><jolly-icon name=${chip.icon}></jolly-icon><span class="label">${chip.label}</span></span>
+        `)}
         ${this.#renderProfilerToggle()}
         ${this.#menu === null ? nothing : this.#renderMenu()}
       </div>
@@ -527,34 +542,6 @@ export class EditorToolbar extends LitElement {
       this.busy = false;
     }
   }
-}
-
-function statusChips(
-  sources: EditorToolbarSources | null
-): StatusChip[] {
-  const chips: StatusChip[] = [];
-  if (sources?.access?.viewOnly) {
-    chips.push(kViewOnlyChip);
-  }
-
-  const connection = sources?.connectionStatus ?? null;
-  if (connection !== null && !connection.online) {
-    chips.push(connection.unsaved ? kUnsavedOfflineChip : kReconnectingChip);
-  }
-
-  return chips;
-}
-
-function renderChip(
-  chip: StatusChip
-): TemplateResult {
-  return html`
-    <span
-      class="chip ${chip.kind}"
-      role="status"
-      title=${chip.title}
-    ><jolly-icon name=${chip.icon}></jolly-icon><span class="label">${chip.label}</span></span>
-  `;
 }
 
 customElements.define("jolly-editor-toolbar", EditorToolbar);

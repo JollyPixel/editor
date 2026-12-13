@@ -1,9 +1,7 @@
 // Import Internal Dependencies
 import { decodePng } from "../png/decodePng.ts";
 import {
-  canvasFromRaster,
   createCanvas2D,
-  rasterFromCanvas,
   type Canvas2D
 } from "./Canvas2D.ts";
 import type { DecodedImage } from "../types.ts";
@@ -15,17 +13,36 @@ const kBytesPerPixel = 4;
 export async function decodeRaster(
   blob: Blob
 ): Promise<DecodedImage> {
-  return await decodeExact(blob) ??
-    rasterFromCanvas(await decodeWithImageBitmap(blob));
+  const decoded = await decodeExact(blob);
+  if (decoded !== null) {
+    return decoded;
+  }
+
+  const { canvas, context } = await decodeWithImageBitmap(blob);
+  const { width, height } = canvas;
+
+  return {
+    width,
+    height,
+    data: context.getImageData(0, 0, width, height).data
+  };
 }
 
 export async function decodeRasterCanvas(
   blob: Blob
 ): Promise<HTMLCanvasElement> {
   const decoded = await decodeExact(blob);
-  const { canvas } = decoded === null ?
-    await decodeWithImageBitmap(blob) :
-    canvasFromRaster(decoded);
+  if (decoded === null) {
+    const { canvas } = await decodeWithImageBitmap(blob);
+
+    return canvas;
+  }
+
+  const { width, height, data } = decoded;
+  const { canvas, context } = createCanvas2D(width, height);
+  const imageData = context.createImageData(width, height);
+  imageData.data.set(data);
+  context.putImageData(imageData, 0, 0);
 
   return canvas;
 }
@@ -34,9 +51,18 @@ async function decodeExact(
   blob: Blob
 ): Promise<DecodedImage | null> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
+  const decoded = await decodeWithImageDecoder(bytes, blob.type);
+  const fallsBackToPng = decoded === null && blob.type === kPngType;
+  if (!fallsBackToPng) {
+    return decoded;
+  }
 
-  return await decodeWithImageDecoder(bytes, blob.type) ??
-    await decodeWithPng(bytes, blob.type);
+  try {
+    return await decodePng(bytes);
+  }
+  catch {
+    return null;
+  }
 }
 
 async function decodeWithImageDecoder(
@@ -59,7 +85,25 @@ async function decodeWithImageDecoder(
     const { image } = await decoder.decode({ frameIndex: 0 });
 
     try {
-      return await copyFrameToRaster(image);
+      const width = image.codedWidth;
+      const height = image.codedHeight;
+      const size = width * height * kBytesPerPixel;
+      const options: VideoFrameCopyToOptions = {
+        format: "RGBA",
+        colorSpace: "srgb"
+      };
+      if (image.allocationSize(options) !== size) {
+        return null;
+      }
+
+      const pixels = new Uint8ClampedArray(size);
+      await image.copyTo(pixels, options);
+
+      return {
+        width,
+        height,
+        data: pixels
+      };
     }
     finally {
       image.close();
@@ -70,47 +114,6 @@ async function decodeWithImageDecoder(
   }
   finally {
     decoder?.close();
-  }
-}
-
-async function copyFrameToRaster(
-  frame: VideoFrame
-): Promise<DecodedImage | null> {
-  const width = frame.codedWidth;
-  const height = frame.codedHeight;
-  const size = width * height * kBytesPerPixel;
-  const options: VideoFrameCopyToOptions = {
-    format: "RGBA",
-    colorSpace: "srgb"
-  };
-
-  if (frame.allocationSize(options) !== size) {
-    return null;
-  }
-
-  const data = new Uint8ClampedArray(size);
-  await frame.copyTo(data, options);
-
-  return {
-    width,
-    height,
-    data
-  };
-}
-
-async function decodeWithPng(
-  data: Uint8Array,
-  type: string
-): Promise<DecodedImage | null> {
-  if (type !== kPngType) {
-    return null;
-  }
-
-  try {
-    return await decodePng(data);
-  }
-  catch {
-    return null;
   }
 }
 

@@ -1,8 +1,10 @@
 // Import Third-party Dependencies
 import {
+  fitGrid,
   HoleMask,
   isOverviewTile,
   resampleHoles,
+  SPLAT_TEXELS,
   SplatMap,
   TerrainChunk,
   TileCoord,
@@ -30,7 +32,6 @@ import {
   blendSplat,
   chunkBlock,
   chunksInRect,
-  fitSplatMasks,
   importRefusal,
   type SplatMask
 } from "./terrainExchange.ts";
@@ -75,7 +76,17 @@ export function heightImportPlan(
     }
     else {
       plan.push({
-        forward: [retieredChunk(block, chunk), overviewTiles(block)],
+        forward: [
+          {
+            action: "tier-changed",
+            x: block.coord.x,
+            z: block.coord.z,
+            tier: block.tier,
+            heights: encodeHeightBytes(block.copyHeights()),
+            ...(chunk.holes.empty ? {} : { holes: resampleHoles(chunk.holes, block.tier) })
+          },
+          overviewTiles(block)
+        ],
         backward: [currentTier(chunk), overviewTiles(chunk)]
       });
     }
@@ -97,7 +108,16 @@ export function splatImportPlan(
     return null;
   }
 
-  const fitted = fitSplatMasks(masks, rect);
+  const size = { width: rect.columns * SPLAT_TEXELS, height: rect.rows * SPLAT_TEXELS };
+  const fitted = masks.map(({ slot, image }): SplatMask => {
+    const top = image.depth === 16 ? 65535 : 255;
+    const samples = fitGrid(Float32Array.from(image.samples, (sample) => sample / top * 255), image, size);
+
+    return {
+      slot,
+      image: { ...size, depth: 8, samples: Uint16Array.from(samples, Math.round) }
+    };
+  });
   const tiles = before.flatMap((chunk) => {
     const splat = new SplatMap(blendSplat(fitted, rect, chunk));
 
@@ -148,20 +168,6 @@ function batchPairs<TTile>(
 
     return { forward: [forward], backward: [currentTiles(reader, forward)] };
   });
-}
-
-function retieredChunk(
-  block: TerrainChunk,
-  { holes }: TerrainChunk
-): TerrainCommand {
-  return {
-    action: "tier-changed",
-    x: block.coord.x,
-    z: block.coord.z,
-    tier: block.tier,
-    heights: encodeHeightBytes(block.copyHeights()),
-    ...(holes.empty ? {} : { holes: resampleHoles(holes, block.tier) })
-  };
 }
 
 function overviewTiles(

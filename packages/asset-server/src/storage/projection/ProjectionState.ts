@@ -200,17 +200,12 @@ function sortedRecord<TValue>(
   map: Map<string, TValue>
 ): Record<string, TValue> {
   return Object.fromEntries(
-    [...map.entries()].sort(byKey)
+    [...map.entries()].sort(([left], [right]) => {
+      if (left === right) {
+        return 0;
+      }
+
+      return left < right ? -1 : 1;
+    })
   );
-}
-
-function byKey(
-  [left]: [string, unknown],
-  [right]: [string, unknown]
-): number {
-  if (left === right) {
-    return 0;
-  }
-
-  return left < right ? -1 : 1;
 }

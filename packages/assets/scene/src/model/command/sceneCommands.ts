@@ -8,8 +8,7 @@ import { OVERRIDE_COMMANDS } from "./overrideCommands.ts";
 import { SceneBefore } from "./SceneBefore.ts";
 import type {
   SceneCommandSpec,
-  SceneCommandSpecs,
-  SceneStore
+  SceneCommandSpecs
 } from "./SceneCommandSpec.ts";
 import type { SceneCommandTarget } from "./SceneCommandTarget.ts";
 import { SceneValueRef } from "./SceneValueRef.ts";
@@ -38,42 +37,6 @@ export function sceneCommandSpec(
   command: SceneCommand
 ): SceneCommandSpec<SceneCommand> {
   return kSceneCommands[command.action];
-}
-
-export function acceptsSceneCommand(
-  tree: SceneTreeReader,
-  command: SceneCommand
-): boolean {
-  const spec = sceneCommandSpec(command);
-
-  return (spec.slot?.(tree, command) ?? true) && spec.accepts(tree, command);
-}
-
-export function placeSceneCommand(
-  tree: SceneTreeReader,
-  command: SceneCommand
-): SceneCommand {
-  if (!("beforeId" in command) || (sceneCommandSpec(command).slot?.(tree, command) ?? true)) {
-    return command;
-  }
-
-  const { beforeId: _beforeId, ...placed } = command;
-
-  return placed;
-}
-
-export function applySceneCommand(
-  store: SceneStore,
-  command: SceneCommand
-): void {
-  sceneCommandSpec(command).apply(store, command);
-}
-
-export function invertSceneCommand(
-  tree: SceneTreeReader,
-  command: SceneCommand
-): SceneCommand[] {
-  return sceneCommandSpec(command).invert(tree, command);
 }
 
 export function sceneCommandTarget(

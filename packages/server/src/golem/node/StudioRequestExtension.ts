@@ -143,7 +143,11 @@ export class StudioRequestExtension extends Extension<StudioRequestCommand> {
 
     const shellClientId = this.#findShell(agent.ownerId, command.body.target);
     if (shellClientId === null) {
-      replyTo(room, clientId, command.requestId, missingTarget(command.body.target));
+      const missing = command.body.target;
+      const message = missing.kind === "play" ?
+        "No studio of your owner plays with the profiler: ask them to start \"Play with profiler\"." :
+        `No studio of your owner has asset ${missing.assetId} open: ask them to open it.`;
+      replyTo(room, clientId, command.requestId, message);
 
       return;
     }
@@ -227,12 +231,4 @@ function replyTo(
     error,
     result: null
   } satisfies StudioRequestMessage);
-}
-
-function missingTarget(
-  target: StudioTarget
-): string {
-  return target.kind === "play" ?
-    "No studio of your owner plays with the profiler: ask them to start \"Play with profiler\"." :
-    `No studio of your owner has asset ${target.assetId} open: ask them to open it.`;
 }

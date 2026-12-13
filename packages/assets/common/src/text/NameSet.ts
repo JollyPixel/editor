@@ -33,7 +33,17 @@ export class NameSet {
       return name;
     }
 
-    const base = withoutTrailingNumber(name);
+    let digits = name.length;
+    while (digits > 0 && kDigit.test(name[digits - 1])) {
+      digits--;
+    }
+    let spaces = digits;
+    while (spaces > 0 && kSpace.test(name[spaces - 1])) {
+      spaces--;
+    }
+
+    const endsWithNumber = digits < name.length && spaces < digits;
+    const base = endsWithNumber ? name.slice(0, spaces) : name;
     let index = 2;
     while (this.has(`${base} ${index}`)) {
       index++;
@@ -41,19 +51,4 @@ export class NameSet {
 
     return `${base} ${index}`;
   }
-}
-
-function withoutTrailingNumber(
-  name: string
-): string {
-  let digits = name.length;
-  while (digits > 0 && kDigit.test(name[digits - 1])) {
-    digits--;
-  }
-  let spaces = digits;
-  while (spaces > 0 && kSpace.test(name[spaces - 1])) {
-    spaces--;
-  }
-
-  return digits < name.length && spaces < digits ? name.slice(0, spaces) : name;
 }

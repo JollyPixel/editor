@@ -151,7 +151,7 @@ export class ButtonGroup<TValue> extends JollyField<TValue> {
   #onKeyDown(
     event: KeyboardEvent
   ): void {
-    const step = arrowStep(event.key);
+    const step = kArrowSteps[event.key] ?? kNoStep;
     if (step === kNoStep) {
       return;
     }
@@ -186,12 +186,6 @@ export class ButtonGroup<TValue> extends JollyField<TValue> {
 
     this.emitChange(option.value);
   }
-}
-
-function arrowStep(
-  key: string
-): number {
-  return kArrowSteps[key] ?? kNoStep;
 }
 
 declare global {

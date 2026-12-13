@@ -9,6 +9,7 @@ export type StackSide = "undo" | "redo";
 
 interface StackPosition {
   readonly side: StackSide;
+  readonly opposite: StackSide;
   readonly index: number;
 }
 
@@ -72,7 +73,7 @@ export class ScopeStacks<
     }
 
     const crossed = replay(
-      (replayed) => this.#push(opposite(taken.side), replayed)
+      (replayed) => this.#push(taken.opposite, replayed)
     );
     if (!crossed) {
       this.#stacks[taken.side].splice(taken.index, 0, step);
@@ -90,7 +91,7 @@ export class ScopeStacks<
       return false;
     }
 
-    this.#push(opposite(taken.side), source);
+    this.#push(taken.opposite, source);
 
     return true;
   }
@@ -114,13 +115,14 @@ export class ScopeStacks<
   #take(
     step: HistoryStep<TScope>
   ): StackPosition | null {
-    for (const side of ["undo", "redo"] as const) {
+    for (const [side, opposite] of [["undo", "redo"], ["redo", "undo"]] as const) {
       const index = this.#stacks[side].indexOf(step);
       if (index !== -1) {
         this.#stacks[side].splice(index, 1);
 
         return {
           side,
+          opposite,
           index
         };
       }
@@ -128,10 +130,4 @@ export class ScopeStacks<
 
     return null;
   }
-}
-
-function opposite(
-  side: StackSide
-): StackSide {
-  return side === "undo" ? "redo" : "undo";
 }

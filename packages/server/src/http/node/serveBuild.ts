@@ -1,6 +1,3 @@
-// Import Node.js Dependencies
-import type { ServerResponse } from "node:http";
-
 // Import Third-party Dependencies
 import {
   servo,
@@ -22,18 +19,13 @@ export function serveBuild(
       brotli: true,
       gzip: true
     },
-    setHeaders: cacheHashedAssets
+    setHeaders: (response, filePath) => {
+      if (kHashedAsset.test(filePath)) {
+        response.setHeader(
+          "Cache-Control",
+          kImmutableCacheControl
+        );
+      }
+    }
   });
-}
-
-function cacheHashedAssets(
-  response: ServerResponse,
-  filePath: string
-): void {
-  if (kHashedAsset.test(filePath)) {
-    response.setHeader(
-      "Cache-Control",
-      kImmutableCacheControl
-    );
-  }
 }

@@ -11,19 +11,13 @@ export function overflowTitleEnabled(
     ?.getAttribute(kOverflowTitleAttribute) !== "off";
 }
 
-function isTextTruncated(
-  element: Element
-): boolean {
-  return element.scrollWidth > element.clientWidth;
-}
-
 export function syncOverflowTitle(
   element: HTMLElement
 ): void {
   const text = element.textContent?.trim() ?? "";
   if (
     text !== "" &&
-    isTextTruncated(element) &&
+    element.scrollWidth > element.clientWidth &&
     overflowTitleEnabled(element)
   ) {
     element.title = text;

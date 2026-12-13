@@ -259,7 +259,11 @@ export function startDragSession(
       index
     };
 
-    if (movesNothing(target.source, index)) {
+    const { source } = target;
+    const movesNothing = source !== undefined &&
+      source !== null &&
+      (index === source || index === source + 1);
+    if (movesNothing) {
       overlay?.hideInsertion();
     }
     else {
@@ -481,13 +485,4 @@ function overlap(
     0,
     Math.min(start + size, otherStart + otherSize) - Math.max(start, otherStart)
   );
-}
-
-function movesNothing(
-  source: number | null | undefined,
-  index: number
-): boolean {
-  return source !== undefined &&
-    source !== null &&
-    (index === source || index === source + 1);
 }

@@ -62,7 +62,16 @@ export class JollyServer implements AsyncDisposable {
     options: JollyServerOptions
   ): Promise<JollyServer> {
     const editorPages = EditorPageFolders.shell(options.shell);
-    await requireBuiltPage(path.join(options.shell, "index.html"));
+    const page = path.join(options.shell, "index.html");
+    try {
+      await fs.access(page);
+    }
+    catch (error) {
+      throw new Error(
+        `"${page}" is missing: build the studio before serving it.`,
+        { cause: error }
+      );
+    }
     const player = new BuiltPlayer(options.shell);
 
     return new JollyServer(
@@ -136,19 +145,5 @@ export class JollyServer implements AsyncDisposable {
     this.#http.closeAllConnections();
     await this.#backend[Symbol.asyncDispose]();
     await closed;
-  }
-}
-
-async function requireBuiltPage(
-  page: string
-): Promise<void> {
-  try {
-    await fs.access(page);
-  }
-  catch (error) {
-    throw new Error(
-      `"${page}" is missing: build the studio before serving it.`,
-      { cause: error }
-    );
   }
 }

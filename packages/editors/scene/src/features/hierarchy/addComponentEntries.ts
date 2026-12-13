@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import {
-  SCENE_COMPONENT_CATEGORIES,
-  type SceneComponentKind
-} from "@jolly-pixel/editor.host/scene";
+import { SCENE_COMPONENT_CATEGORIES } from "@jolly-pixel/editor.host/scene";
 import type {
   MenuEntry,
   MenuItem
@@ -25,7 +22,13 @@ export function addComponentEntries(
 
   return SCENE_COMPONENT_CATEGORIES.flatMap(({ id, label }): MenuEntry<AddComponentAction>[] => {
     const items = (byCategory.get(id) ?? []).map(
-      (kind) => componentItem(kind, components)
+      ({ definition: { type }, label: kindLabel }): MenuItem<AddComponentAction> => {
+        return {
+          id: `${kPrefix}${type}`,
+          label: components.picksAssets(type) ? `${kindLabel}…` : kindLabel,
+          icon: components.icon(type)
+        };
+      }
     );
     if (items.length < 2) {
       return items;
@@ -50,15 +53,4 @@ export function addedComponentType(
   action: AddComponentAction
 ): string {
   return action.slice(kPrefix.length);
-}
-
-function componentItem(
-  { definition: { type }, label }: SceneComponentKind,
-  components: MenuComponents
-): MenuItem<AddComponentAction> {
-  return {
-    id: `${kPrefix}${type}`,
-    label: components.picksAssets(type) ? `${label}…` : label,
-    icon: components.icon(type)
-  };
 }

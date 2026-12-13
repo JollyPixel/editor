@@ -64,9 +64,12 @@ export class TextureAssetLoader implements AssetLoader<THREE.Texture> {
       );
     }
 
+    const hasMipmaps = texture instanceof THREE.CompressedTexture ?
+      texture.mipmaps.length > 1 :
+      texture.generateMipmaps;
     texture.colorSpace = this.#colorSpace;
     texture.magFilter = this.#filter;
-    texture.minFilter = hasMipmaps(texture) ?
+    texture.minFilter = hasMipmaps ?
       THREE.LinearMipmapLinearFilter :
       this.#filter;
 
@@ -86,14 +89,4 @@ export class TextureAssetLoader implements AssetLoader<THREE.Texture> {
 
     return this.#ktx2.loadAsync(source);
   }
-}
-
-function hasMipmaps(
-  texture: THREE.Texture
-): boolean {
-  if (texture instanceof THREE.CompressedTexture) {
-    return texture.mipmaps.length > 1;
-  }
-
-  return texture.generateMipmaps;
 }

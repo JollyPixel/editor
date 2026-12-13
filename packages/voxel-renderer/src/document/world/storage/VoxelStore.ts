@@ -38,7 +38,8 @@ export class VoxelStore {
     store.#values = values;
     store.#resize(capacity);
     store.#size = size;
-    store.#shared = isSharedBuffer(keys.buffer);
+    store.#shared = typeof SharedArrayBuffer !== "undefined" &&
+      keys.buffer instanceof SharedArrayBuffer;
 
     return store;
   }
@@ -290,13 +291,6 @@ function allocateValues(
       new SharedArrayBuffer(capacity * Uint32Array.BYTES_PER_ELEMENT)
     ) :
     new Uint32Array(capacity);
-}
-
-function isSharedBuffer(
-  buffer: ArrayBufferLike
-): boolean {
-  return typeof SharedArrayBuffer !== "undefined" &&
-    buffer instanceof SharedArrayBuffer;
 }
 
 function nextPowerOfTwo(

@@ -10,7 +10,12 @@ export class SearchText {
   ) {
     this.text = text;
     this.lowered = text.toLowerCase();
-    this.letters = letterSet(this.lowered);
+
+    let letters = 0;
+    for (let index = 0; index < this.lowered.length; index++) {
+      letters |= 1 << letterBit(this.lowered.charCodeAt(index));
+    }
+    this.letters = letters;
   }
 
   get starts(): Uint8Array {
@@ -24,17 +29,6 @@ export class SearchText {
   ): number {
     return bitCount(query.letters & ~this.letters);
   }
-}
-
-function letterSet(
-  lowered: string
-): number {
-  let letters = 0;
-  for (let index = 0; index < lowered.length; index++) {
-    letters |= 1 << letterBit(lowered.charCodeAt(index));
-  }
-
-  return letters;
 }
 
 function letterBit(

@@ -89,7 +89,13 @@ export class FolderReorder implements ReactiveController {
       return;
     }
 
-    const bounds = readRect(this.#options.zone());
+    const zoneRect = this.#options.zone().getBoundingClientRect();
+    const bounds = {
+      x: zoneRect.x,
+      y: zoneRect.y,
+      width: zoneRect.width,
+      height: zoneRect.height
+    };
     const candidates = folders.map((item) => {
       const rect = item.getBoundingClientRect();
 
@@ -252,17 +258,4 @@ function sameFolders(
 ): boolean {
   return left.length === right.length &&
     left.every((folder, index) => folder === right[index]);
-}
-
-function readRect(
-  element: Element
-) {
-  const rect = element.getBoundingClientRect();
-
-  return {
-    x: rect.x,
-    y: rect.y,
-    width: rect.width,
-    height: rect.height
-  };
 }

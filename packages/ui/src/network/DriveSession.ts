@@ -150,19 +150,15 @@ export class DriveSession {
 
   #refreshPeers(): void {
     this.#peers = this.#rosterPeers.map(
-      (peer) => (this.#claim.heldBy(peer.clientId) ? withDrivingBadge(peer) : peer)
+      (peer): PresencePeer => (this.#claim.heldBy(peer.clientId) ?
+        {
+          ...peer,
+          badge: peer.badge === undefined ?
+            kDrivingBadge :
+            `${peer.badge}, ${kDrivingBadge}`
+        } :
+        peer)
     );
     this.#publish(this.#peers);
   }
-}
-
-function withDrivingBadge(
-  peer: PresencePeer
-): PresencePeer {
-  return {
-    ...peer,
-    badge: peer.badge === undefined ?
-      kDrivingBadge :
-      `${peer.badge}, ${kDrivingBadge}`
-  };
 }

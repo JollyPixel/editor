@@ -142,7 +142,13 @@ export class BlockReorderController<
       threshold: kDragThreshold,
       onMove: (clientX, clientY, moveEvent) => {
         moveEvent.preventDefault();
-        autoScroll(scroller, clientY);
+        const bounds = scroller.getBoundingClientRect();
+        if (clientY < bounds.top + kAutoScrollMargin) {
+          scroller.scrollTop -= kAutoScrollStep;
+        }
+        else if (clientY > bounds.bottom - kAutoScrollMargin) {
+          scroller.scrollTop += kAutoScrollStep;
+        }
         this.#drag = {
           ...lifted,
           pointer: {
@@ -193,18 +199,5 @@ export class BlockReorderController<
       id: drag.blockId,
       toIndex: drag.landing
     });
-  }
-}
-
-function autoScroll(
-  scroller: HTMLElement,
-  clientY: number
-): void {
-  const bounds = scroller.getBoundingClientRect();
-  if (clientY < bounds.top + kAutoScrollMargin) {
-    scroller.scrollTop -= kAutoScrollStep;
-  }
-  else if (clientY > bounds.bottom - kAutoScrollMargin) {
-    scroller.scrollTop += kAutoScrollStep;
   }
 }

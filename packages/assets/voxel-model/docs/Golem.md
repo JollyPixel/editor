@@ -55,5 +55,5 @@ After each batch, the golem's block mark (`block`) moves to the last block the b
 ## How it works
 
 - `AddBlocksInput` and `AddMaterialsInput`, with their `BlockSpec` and `MaterialSpec`, are the output types of the zod schemas the `addBlocks` and `addMaterials` intents parse, built from the model's block shape, transform and surface schemas, so the SDK and the intents take the same input.
-- A kind whose editor has locks overrides `guard(batch)`, which `apply` calls before applying the batch. `VoxelModelAsset` calls `assertModelUnlocked` with its `peers()`, which asks `holdsModelLock` from `@jolly-pixel/asset.voxel-model` whether a peer's presence locks one of the conflict refs in the batch's `modelFootprint`.
+- A kind whose editor has locks overrides `guard(batch)`, which `apply` calls before applying the batch. `VoxelModelAsset` checks its `peers()`: it asks `holdsModelLock` from `@jolly-pixel/asset.voxel-model` whether a peer's presence locks one of the conflict refs in the batch's `modelFootprint`.
 - `VoxelModelAsset.addBlocks` opens the model's texture (`linkedTextureId`) through `studio.open` and lays the nets out with `BlockUvLayouts.place`, which also returns the texture size they fit in. It runs `guard` on the new blocks before resizing the texture, so a locked model leaves the texture as it was.

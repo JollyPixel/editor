@@ -25,7 +25,9 @@ export function* drawnMeshes(
     yield {
       actorId,
       ...batchOf === undefined ? {} : { batch: batchOf(root) },
-      material: materialKey(root.material),
+      material: Array.isArray(root.material) ?
+        root.material.map(({ id }) => id).join(",") :
+        String(root.material.id),
       geometry: String(root.geometry.id)
     };
   }
@@ -39,12 +41,4 @@ function isMesh(
   object: THREE.Object3D
 ): object is THREE.Mesh {
   return (object as Partial<THREE.Mesh>).isMesh === true;
-}
-
-function materialKey(
-  material: THREE.Material | THREE.Material[]
-): string {
-  return Array.isArray(material) ?
-    material.map(({ id }) => id).join(",") :
-    String(material.id);
 }

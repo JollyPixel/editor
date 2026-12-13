@@ -5,11 +5,7 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
-import {
-  encodePng,
-  encodePngWith
-} from "../src/png/encodePng.ts";
-import { fixedFilter } from "../src/png/filters.ts";
+import { encodePng } from "../src/png/encodePng.ts";
 import {
   SIZES,
   rgbaImage
@@ -24,7 +20,7 @@ const suite = defineSuite("png / encodePng", (bench) => {
         await encodePng(image);
       })
       .add(`${size}x${size} / filter 0`, async() => {
-        await encodePngWith(image, fixedFilter(0));
+        await encodePng(image, { filter: "none" });
       });
   }
 });
@@ -33,7 +29,7 @@ async function reportSizes(): Promise<void> {
   for (const size of SIZES) {
     const image = rgbaImage(size);
     const adaptive = await encodePng(image);
-    const flat = await encodePngWith(image, fixedFilter(0));
+    const flat = await encodePng(image, { filter: "none" });
     const delta = 1 - (adaptive.length / flat.length);
 
     console.log(

@@ -76,7 +76,11 @@ export function createDragGuide(
     lastX = x;
 
     body.setAttribute("d", `M0,0 H${x}`);
-    head.setAttribute("d", headPath(x));
+    const direction = Math.sign(x);
+    const tip = x - direction;
+    const depth = Math.min(Math.abs(tip), kHeadDepth);
+    const back = tip - (direction * depth);
+    head.setAttribute("d", `M${back},${-kHeadHalfHeight} L${tip},0 L${back},${kHeadHalfHeight}`);
     tick.setAttribute("d", `M${x},${-kTickHalfHeight} V${kTickHalfHeight}`);
   }
 
@@ -88,15 +92,4 @@ export function createDragGuide(
       svg.remove();
     }
   };
-}
-
-function headPath(
-  x: number
-): string {
-  const direction = Math.sign(x);
-  const tip = x - direction;
-  const depth = Math.min(Math.abs(tip), kHeadDepth);
-  const back = tip - (direction * depth);
-
-  return `M${back},${-kHeadHalfHeight} L${tip},0 L${back},${kHeadHalfHeight}`;
 }

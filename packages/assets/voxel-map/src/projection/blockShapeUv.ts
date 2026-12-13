@@ -3,8 +3,7 @@ import {
   shapeTextureLayout,
   type BlockShape,
   type TileBounds,
-  type TileSpan,
-  type ShapeTexturePart
+  type TileSpan
 } from "@jolly-pixel/voxel.renderer";
 import type {
   SelectionRect,
@@ -52,7 +51,22 @@ export function blockShapeUv(shape: BlockShape): BlockShapeUv {
     faceRanges[slot] = [{ start: entry.start, count: entry.count }];
 
     if (entry.parts.length > 1) {
-      parts[slot] = entry.parts.map((part) => normalizedPart(part, entry.bounds));
+      parts[slot] = entry.parts.map((part): UVCompoundPart => {
+        const width = entry.bounds.u1 - entry.bounds.u0 || 1;
+        const height = entry.bounds.v1 - entry.bounds.v0 || 1;
+        const rect = {
+          x: (part.bounds.u0 - entry.bounds.u0) / width,
+          y: (entry.bounds.v1 - part.bounds.v1) / height,
+          width: (part.bounds.u1 - part.bounds.u0) / width,
+          height: (part.bounds.v1 - part.bounds.v0) / height
+        };
+
+        return part.corner === null ? rect : {
+          shape: "triangle",
+          corner: part.corner,
+          rect
+        };
+      });
     }
     else if (entry.parts[0]?.corner !== null) {
       triangles[slot] = entry.parts[0].corner;
@@ -82,24 +96,4 @@ export function uvGeometryForSlot(
   const corner = shapeUv.triangles[slot];
 
   return corner ? { shape: "triangle", corner, rect } : rect;
-}
-
-function normalizedPart(
-  part: ShapeTexturePart,
-  slot: TileBounds
-): UVCompoundPart {
-  const width = slot.u1 - slot.u0 || 1;
-  const height = slot.v1 - slot.v0 || 1;
-  const rect = {
-    x: (part.bounds.u0 - slot.u0) / width,
-    y: (slot.v1 - part.bounds.v1) / height,
-    width: (part.bounds.u1 - part.bounds.u0) / width,
-    height: (part.bounds.v1 - part.bounds.v0) / height
-  };
-
-  return part.corner === null ? rect : {
-    shape: "triangle",
-    corner: part.corner,
-    rect
-  };
 }

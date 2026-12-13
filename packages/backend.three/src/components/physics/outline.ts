@@ -1,9 +1,6 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import type {
-  ColliderShape,
-  Vector3Like
-} from "@jolly-pixel/physics";
+import type { Vector3Like } from "@jolly-pixel/physics";
 import type { ColliderSettings } from "@jolly-pixel/physics/ecs";
 
 // CONSTANTS
@@ -25,22 +22,7 @@ export function outlinePoints(
   collider: Readonly<ColliderSettings>
 ): number[] {
   const points: number[] = [];
-  outlineShape(points, collider.shape);
-
-  const { x, y, z } = collider.offset;
-  for (let index = 0; index < points.length; index += 3) {
-    points[index] += x;
-    points[index + 1] += y;
-    points[index + 2] += z;
-  }
-
-  return points;
-}
-
-function outlineShape(
-  points: number[],
-  shape: ColliderShape
-): void {
+  const { shape } = collider;
   switch (shape.type) {
     case "box":
       outlineBox(points, shape.halfExtents);
@@ -57,6 +39,15 @@ function outlineShape(
     default:
       shape satisfies never;
   }
+
+  const { x, y, z } = collider.offset;
+  for (let index = 0; index < points.length; index += 3) {
+    points[index] += x;
+    points[index + 1] += y;
+    points[index + 2] += z;
+  }
+
+  return points;
 }
 
 function outlineBox(

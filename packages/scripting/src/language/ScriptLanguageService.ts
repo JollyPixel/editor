@@ -66,7 +66,15 @@ export class ScriptLanguageService {
 
     return found
       .filter((diagnostic) => !isMissingScript(diagnostic, text))
-      .map(toScriptDiagnostic);
+      .map((diagnostic): ScriptDiagnostic => {
+        return {
+          start: diagnostic.start ?? 0,
+          length: diagnostic.length ?? 0,
+          severity: diagnostic.category === ts.DiagnosticCategory.Error ? "error" : "warning",
+          message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+          code: `ts(${diagnostic.code})`
+        };
+      });
   }
 
   completions(
@@ -217,16 +225,4 @@ function isMissingScript(
   const literal = text.slice(diagnostic.start, diagnostic.start + (diagnostic.length ?? 0));
 
   return isRelativeSpecifier(literal.slice(1, -1));
-}
-
-function toScriptDiagnostic(
-  diagnostic: ts.Diagnostic
-): ScriptDiagnostic {
-  return {
-    start: diagnostic.start ?? 0,
-    length: diagnostic.length ?? 0,
-    severity: diagnostic.category === ts.DiagnosticCategory.Error ? "error" : "warning",
-    message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
-    code: `ts(${diagnostic.code})`
-  };
 }

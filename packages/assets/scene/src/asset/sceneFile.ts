@@ -16,8 +16,6 @@ import {
 } from "../model/SceneCommand.schema.ts";
 import type {
   SceneActorJSON,
-  SceneEnvironmentJSON,
-  SceneFolderJSON,
   SceneNodeJSON
 } from "../model/types.ts";
 import {
@@ -109,7 +107,11 @@ export function compactSceneFile(
 export function expandSceneFile(
   stored: StoredSceneFile
 ): SceneFile {
-  const environment = expandEnvironment(stored.environment);
+  const environment = stored.environment !== undefined &&
+    stored.environment !== null &&
+    "id" in stored.environment ?
+    stored.environment :
+    null;
   if (stored.version === 1) {
     return {
       version: SCENE_FILE_VERSION,
@@ -122,16 +124,17 @@ export function expandSceneFile(
     ...stored,
     version: SCENE_FILE_VERSION,
     environment,
-    nodes: stored.nodes.map(expandNode)
-  };
-}
+    nodes: stored.nodes.map((node) => {
+      if (isSceneFolder(node)) {
+        return {
+          ...node,
+          visible: node.visible ?? true
+        };
+      }
 
-function expandEnvironment(
-  environment: StoredSceneFile["environment"]
-): SceneEnvironmentJSON {
-  return environment !== undefined && environment !== null && "id" in environment ?
-    environment :
-    null;
+      return expandActor(node);
+    })
+  };
 }
 
 function compactNode(
@@ -153,23 +156,6 @@ function compactNode(
     ...rest,
     ...visible ? {} : { visible },
     ...Object.keys(compactTransform).length === 0 ? {} : { transform: compactTransform }
-  };
-}
-
-function expandNode(
-  compact: CompactSceneNode
-): SceneNodeJSON {
-  return isSceneFolder(compact) ?
-    expandFolder(compact) :
-    expandActor(compact);
-}
-
-function expandFolder(
-  compact: Infer<typeof kCompactFolderSchema>
-): SceneFolderJSON {
-  return {
-    ...compact,
-    visible: compact.visible ?? true
   };
 }
 

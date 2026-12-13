@@ -86,23 +86,18 @@ export function rgbToOklab(
   });
 }
 
-export function linearRgbToRgb(
-  color: LinearRgb,
-  alpha: number
-): RGBA {
-  return {
-    r: clampUnit(linearToSrgb(Math.max(color.r, 0))),
-    g: clampUnit(linearToSrgb(Math.max(color.g, 0))),
-    b: clampUnit(linearToSrgb(Math.max(color.b, 0))),
-    a: clampUnit(alpha)
-  };
-}
-
 export function oklabToRgb(
   lab: Lab,
   alpha: number
 ): RGBA {
-  return linearRgbToRgb(oklabToLinearRgb(lab), alpha);
+  const { r, g, b } = oklabToLinearRgb(lab);
+
+  return {
+    r: clampUnit(linearToSrgb(Math.max(r, 0))),
+    g: clampUnit(linearToSrgb(Math.max(g, 0))),
+    b: clampUnit(linearToSrgb(Math.max(b, 0))),
+    a: clampUnit(alpha)
+  };
 }
 
 export function oklabGray(

@@ -40,7 +40,14 @@ export class AmbientThemeController implements ReactiveController {
     const { onChange } = options;
     this.#adoption = onChange === undefined
       ? (adopted) => adoptAmbientTheme(host, adopted)
-      : (adopted) => notifyAmbientTheme(host, adopted, onChange);
+      : (adopted) => {
+        const mode = resolveAmbientTheme(host);
+        if (mode !== adopted) {
+          onChange(mode);
+        }
+
+        return mode;
+      };
     host.addController(this);
   }
 
@@ -60,17 +67,4 @@ export class AmbientThemeController implements ReactiveController {
   #adopt(): void {
     this.#adopted = this.#adoption(this.#adopted);
   }
-}
-
-function notifyAmbientTheme(
-  host: Element,
-  notified: ResolvedThemeMode | null,
-  onChange: (mode: ResolvedThemeMode) => void
-): ResolvedThemeMode {
-  const mode = resolveAmbientTheme(host);
-  if (mode !== notified) {
-    onChange(mode);
-  }
-
-  return mode;
 }

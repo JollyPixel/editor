@@ -78,7 +78,10 @@ export function terrainHistoryRegistration<TScope extends string>(
     label: ({ command }) => kLabels[command.action],
     compact: (commands) => (commands.every((command) => document.isPaired(command)) ?
       [...commands] :
-      compactTilePatches(commands))
+      [
+        ...commands.filter((command) => !isTilePatchCommand(command)),
+        ...TILE_PATCH_ACTIONS.flatMap((action) => latestTileBatches(commands, action))
+      ])
   };
 }
 
@@ -87,22 +90,15 @@ export function terrainHistoryKeys(
 ): HistoryKeys<TerrainCommand, TerrainImage> {
   return {
     written: ({ command }) => terrainWriteKeys(command),
-    guard: (commands) => new KeyedGuard(
-      commands.flatMap((command) => guardEntries(model, command))
-    )
+    guard: (commands) => new KeyedGuard(commands.flatMap(
+      (command) => terrainWriteRefs(command).map((ref): KeyedGuardEntry => {
+        return {
+          key: terrainWriteRefKey(ref),
+          read: () => readWriteRef(model, ref)
+        };
+      })
+    ))
   };
-}
-
-function guardEntries(
-  model: TerrainModelReader,
-  command: TerrainCommand
-): KeyedGuardEntry[] {
-  return terrainWriteRefs(command).map((ref) => {
-    return {
-      key: terrainWriteRefKey(ref),
-      read: () => readWriteRef(model, ref)
-    };
-  });
 }
 
 function readWriteRef(
@@ -157,15 +153,6 @@ function readTile(
     case "holes":
       return Array.from(chunk.holes.tile(tile.x, tile.z));
   }
-}
-
-function compactTilePatches(
-  commands: readonly TerrainCommand[]
-): TerrainCommand[] {
-  return [
-    ...commands.filter((command) => !isTilePatchCommand(command)),
-    ...TILE_PATCH_ACTIONS.flatMap((action) => latestTileBatches(commands, action))
-  ];
 }
 
 function latestTileBatches<TAction extends TilePatchAction>(

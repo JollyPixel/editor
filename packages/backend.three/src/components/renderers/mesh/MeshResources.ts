@@ -29,8 +29,25 @@ export class MeshResources {
     settings: Readonly<MeshMaterialSettings>
   ): ResourceLease<THREE.MeshStandardMaterial> {
     return this.#materials.lease(
-      materialKey(settings),
-      () => createStandardMaterial(settings)
+      JSON.stringify([
+        toHexColor(settings.color),
+        settings.roughness,
+        settings.metalness,
+        toHexColor(settings.emissive),
+        settings.emissiveIntensity,
+        settings.opacity,
+        settings.flatShading
+      ]),
+      () => new THREE.MeshStandardMaterial({
+        color: settings.color,
+        roughness: settings.roughness,
+        metalness: settings.metalness,
+        emissive: settings.emissive,
+        emissiveIntensity: settings.emissiveIntensity,
+        opacity: settings.opacity,
+        transparent: settings.opacity < 1,
+        flatShading: settings.flatShading
+      })
     );
   }
 
@@ -42,33 +59,4 @@ export class MeshResources {
       () => createMeshGeometry(settings)
     );
   }
-}
-
-function materialKey(
-  settings: Readonly<MeshMaterialSettings>
-): string {
-  return JSON.stringify([
-    toHexColor(settings.color),
-    settings.roughness,
-    settings.metalness,
-    toHexColor(settings.emissive),
-    settings.emissiveIntensity,
-    settings.opacity,
-    settings.flatShading
-  ]);
-}
-
-function createStandardMaterial(
-  settings: Readonly<MeshMaterialSettings>
-): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: settings.color,
-    roughness: settings.roughness,
-    metalness: settings.metalness,
-    emissive: settings.emissive,
-    emissiveIntensity: settings.emissiveIntensity,
-    opacity: settings.opacity,
-    transparent: settings.opacity < 1,
-    flatShading: settings.flatShading
-  });
 }

@@ -3,7 +3,10 @@ import {
   oklchToRgb,
   rgbToOklch
 } from "../convert/oklab/oklch.ts";
-import { hueDelta } from "../hue.ts";
+import {
+  TURN,
+  wrapHue
+} from "../hue.ts";
 import { lerp } from "../math.ts";
 import type {
   OKLCHA,
@@ -14,6 +17,7 @@ import type {
 const kCoolHue = 265;
 const kWarmHue = 85;
 const kChromaFalloff = 0.4;
+const kHalfTurn = TURN / 2;
 
 export interface ShadeRampOptions {
   /**
@@ -42,8 +46,11 @@ export function shadeRamp(
     tints = 3,
     hueShift = 20
   } = options;
-  assertCount(shades);
-  assertCount(tints);
+  const validCounts = Number.isInteger(shades) && shades >= 0 &&
+    Number.isInteger(tints) && tints >= 0;
+  if (!validCounts) {
+    throw new RangeError("Shade and tint counts must be non-negative integers");
+  }
 
   const base = rgbToOklch(color);
   const ramp: RGBA[] = [];
@@ -79,7 +86,7 @@ function shiftColor(
   base: OKLCHA,
   step: ShadeStep
 ): RGBA {
-  const delta = hueDelta(base.h, step.hue);
+  const delta = wrapHue(step.hue - base.h + kHalfTurn) - kHalfTurn;
   const turn = Math.sign(delta) * Math.min(Math.abs(delta), Math.abs(step.turn));
 
   return oklchToRgb({
@@ -88,12 +95,4 @@ function shiftColor(
     h: base.h + turn,
     a: base.a
   });
-}
-
-function assertCount(
-  count: number
-): void {
-  if (!Number.isInteger(count) || count < 0) {
-    throw new RangeError("Shade and tint counts must be non-negative integers");
-  }
 }

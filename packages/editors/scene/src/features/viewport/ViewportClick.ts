@@ -8,7 +8,6 @@ import {
 import {
   type OrbitFlyCamera
 } from "@jolly-pixel/backend.three";
-import type { InputDevices } from "@jolly-pixel/controls";
 
 // Import Internal Dependencies
 import type {
@@ -121,7 +120,9 @@ export class ViewportClick extends ActorComponent {
     }
 
     this.#raycaster.ray.copy(grab);
-    const plane = isLifting(input) ? "vertical" : "ground";
+    const isLifting = InputCombination.Control.evaluate(input) ||
+      InputCombination.Meta.evaluate(input);
+    const plane = isLifting ? "vertical" : "ground";
     if (this.#options.mover.begin(this.#raycaster, plane)) {
       this.#press = null;
       this.#drag();
@@ -181,11 +182,4 @@ export class ViewportClick extends ActorComponent {
 
     return this.#raycaster;
   }
-}
-
-function isLifting(
-  input: InputDevices
-): boolean {
-  return InputCombination.Control.evaluate(input) ||
-    InputCombination.Meta.evaluate(input);
 }

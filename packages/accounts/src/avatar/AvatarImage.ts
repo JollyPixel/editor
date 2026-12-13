@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 
 // Import Third-party Dependencies
-import sharp, { type Metadata } from "sharp";
+import sharp from "sharp";
 
 // Import Internal Dependencies
 import { InvalidAvatarError } from "./errors/InvalidAvatarError.ts";
@@ -29,7 +29,8 @@ export class AvatarImage implements StoredAvatar {
         limitInputPixels: kMaxInputPixels
       }).autoOrient();
       const metadata = await image.metadata();
-      if (!isAccepted(metadata)) {
+      const avif = metadata.format === "heif" && metadata.compression === "av1";
+      if (!avif && !kAcceptedFormats.has(metadata.format)) {
         throw new InvalidAvatarError(
           "the avatar is not a PNG, JPEG, WebP, GIF or AVIF image"
         );
@@ -69,11 +70,4 @@ export class AvatarImage implements StoredAvatar {
       .digest("hex")
       .slice(0, kHashLength);
   }
-}
-
-function isAccepted(
-  metadata: Metadata
-): boolean {
-  return kAcceptedFormats.has(metadata.format) ||
-    (metadata.format === "heif" && metadata.compression === "av1");
 }

@@ -3,8 +3,7 @@ import type { RenderHintsJSON } from "../../../actor/RenderHints.ts";
 import { PrefabOverrides } from "./PrefabOverrides.ts";
 import type {
   SceneActorFile,
-  SceneComponentFile,
-  SceneTemplateReference
+  SceneComponentFile
 } from "./SceneFile.ts";
 import type {
   ScenePrefabs,
@@ -262,7 +261,13 @@ export class ActorInstance {
 
     return {
       ...file,
-      template: withScene(template, sceneId)
+      template: {
+        ...template,
+        scene: {
+          id: sceneId,
+          kind: kSceneKind
+        }
+      }
     };
   }
 }
@@ -300,19 +305,6 @@ function rescoped<TFile extends { id: string; }>(
       scoped
     }];
   });
-}
-
-function withScene(
-  template: SceneTemplateReference,
-  sceneId: string
-): SceneTemplateReference {
-  return {
-    ...template,
-    scene: {
-      id: sceneId,
-      kind: kSceneKind
-    }
-  };
 }
 
 function componentShape(

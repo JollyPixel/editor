@@ -1,9 +1,8 @@
 // Import Internal Dependencies
 import { ownedCopy } from "../ownedCopy.ts";
-import { SceneFootprint } from "../command/SceneFootprint.ts";
+import type { SceneFootprint } from "../command/SceneFootprint.ts";
 import type { SceneTreeReader } from "../tree/SceneTree.ts";
 import type {
-  SceneCommand,
   SceneNodeView,
   SceneSnapshot
 } from "../types.ts";
@@ -11,16 +10,6 @@ import type {
 export interface SceneImage {
   readonly footprint: SceneFootprint;
   readonly order: readonly string[];
-}
-
-export function captureSceneImage(
-  tree: SceneTreeReader,
-  command: SceneCommand
-): SceneImage {
-  return {
-    footprint: SceneFootprint.capture(tree, command),
-    order: [...tree.nodeIds()]
-  };
 }
 
 export function restoreSceneImages(

@@ -9,7 +9,6 @@ import type {
 import type { HostLogger } from "../debug/readDebugLogger.ts";
 import type { EditorLaunch } from "../launch/index.ts";
 import type { EditorSession } from "../session/EditorSession.ts";
-import type { CatalogOpener } from "../connection/openCatalog.ts";
 import { serverConnection } from "../connection/server.ts";
 import { SessionConnection } from "../session/SessionConnection.ts";
 import type { StandaloneConnection } from "../connection/StandaloneConnection.ts";
@@ -123,17 +122,11 @@ export class SessionOpener {
     return SessionConnection.connect({
       ...connection,
       logger: this.#logger,
-      openCatalog: connection.openCatalog ?? shellCatalog(launch)
+      openCatalog: connection.openCatalog ?? (async(client, options) => {
+        const { shell } = await launch;
+
+        return CatalogClient.connect(shell?.catalog ?? client, options);
+      })
     });
   }
-}
-
-function shellCatalog(
-  launch: EditorLaunch | Promise<EditorLaunch>
-): CatalogOpener {
-  return async(client, options) => {
-    const { shell } = await launch;
-
-    return CatalogClient.connect(shell?.catalog ?? client, options);
-  };
 }

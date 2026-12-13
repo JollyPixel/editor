@@ -25,7 +25,9 @@ export function trackLayerPresence(
   const marks = new PeerMarkTracker({
     room,
     presenceKey: kPresenceKey,
-    decode: decodeLayerKey,
+    decode: (value): string | undefined => (
+      typeof value === "string" && value.length > 0 ? value : undefined
+    ),
     local: {
       read: () => selection.current?.key ?? null,
       subscribe: (listener) => selection.subscribe("change", listener)
@@ -36,10 +38,4 @@ export function trackLayerPresence(
   });
 
   return () => marks.dispose();
-}
-
-function decodeLayerKey(
-  value: unknown
-): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
 }

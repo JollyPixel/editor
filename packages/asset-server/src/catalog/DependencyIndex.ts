@@ -24,10 +24,13 @@ export class DependencyIndex {
     dependencies: readonly AssetReferenceData[]
   ): boolean {
     const previous = this.#outgoing.get(assetId);
-    if (
-      previous !== undefined &&
-      sameReferences(previous, dependencies)
-    ) {
+    const unchanged = previous !== undefined &&
+      previous.length === dependencies.length &&
+      previous.every(
+        (reference, index) => reference.id === dependencies[index].id &&
+          reference.kind === dependencies[index].kind
+      );
+    if (unchanged) {
       return false;
     }
 
@@ -158,14 +161,4 @@ function copyReference(
     id: reference.id,
     kind: reference.kind
   };
-}
-
-function sameReferences(
-  left: readonly AssetReferenceData[],
-  right: readonly AssetReferenceData[]
-): boolean {
-  return left.length === right.length && left.every(
-    (reference, index) => reference.id === right[index].id &&
-      reference.kind === right[index].kind
-  );
 }

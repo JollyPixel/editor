@@ -13,15 +13,6 @@ const kCompiled = new WeakMap<Schema, Schema>();
 let compile: ((schema: Schema) => Schema) | null = null;
 let compiler: Promise<void> | null = null;
 
-function loadCompiler(): void {
-  compiler ??= import("./compiler.ts").then(
-    (module) => {
-      compile = module.compile;
-    },
-    () => undefined
-  );
-}
-
 function compileSchema(
   schema: Schema
 ): Schema | null {
@@ -46,7 +37,12 @@ export class SchemaValidator {
     schema: Schema
   ) {
     this.#schema = schema;
-    loadCompiler();
+    compiler ??= import("./compiler.ts").then(
+      (module) => {
+        compile = module.compile;
+      },
+      () => undefined
+    );
   }
 
   isValid(

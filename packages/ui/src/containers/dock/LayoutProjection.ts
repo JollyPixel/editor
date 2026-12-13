@@ -43,7 +43,12 @@ export class LayoutProjection {
       if (frame !== null) {
         floating.push({
           key: pane.layoutKey,
-          geometry: readGeometry(frame)
+          geometry: {
+            x: frame.x,
+            y: frame.y,
+            width: frame.width,
+            height: frame.height
+          }
         });
       }
       if (pane.locked) {
@@ -105,7 +110,10 @@ export class LayoutProjection {
       for (const slot of secondary) {
         slot.setAttribute("slot", "secondary");
       }
-      orderChildren(dock, dockChildren(dock), [...primary, ...secondary]);
+      const slots = [...dock.children].filter(
+        (element): element is DockSlot => isPane(element) || isPaneGroup(element)
+      );
+      orderChildren(dock, slots, [...primary, ...secondary]);
     }
 
     for (const [key, geometry] of Object.entries(snapshot.floating)) {
@@ -252,14 +260,6 @@ function declaredGroups(
   });
 }
 
-function dockChildren(
-  dock: Dock
-): DockSlot[] {
-  return [...dock.children].filter(
-    (element): element is DockSlot => isPane(element) || isPaneGroup(element)
-  );
-}
-
 function orderChildren(
   parent: HTMLElement,
   current: Element[],
@@ -277,15 +277,4 @@ function orderChildren(
     }
     position++;
   }
-}
-
-function readGeometry(
-  frame: Floating
-): FloatingState {
-  return {
-    x: frame.x,
-    y: frame.y,
-    width: frame.width,
-    height: frame.height
-  };
 }

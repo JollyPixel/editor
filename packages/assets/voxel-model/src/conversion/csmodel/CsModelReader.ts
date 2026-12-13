@@ -145,7 +145,52 @@ export function readCsModel(
 
     const nodes = Array.from(
       { length: cursor.u16() },
-      () => readNode(cursor)
+      (): CsModelNode => {
+        const id = cursor.u16();
+        const parentId = cursor.i16();
+        const name = cursor.string();
+        const position = cursor.vector3(() => cursor.f32());
+        const offset = cursor.vector3(() => cursor.f32());
+        const stretch = cursor.vector3(() => cursor.f32());
+        const orientation = {
+          w: cursor.f32(),
+          x: cursor.f32(),
+          y: cursor.f32(),
+          z: cursor.f32()
+        };
+        const size = cursor.vector3(() => cursor.u16());
+        cursor.skip(kUnwrapModeBytes);
+        const offsets = Array.from(
+          { length: kFaceCount },
+          () => [cursor.i32(), cursor.i32()]
+        );
+        const faces = offsets.map(([x, y]): CsFace => {
+          const flags = cursor.u8();
+          const turn = kQuarterTurnFlags.find(([bit]) => (flags & bit) !== 0);
+
+          return {
+            x,
+            y,
+            orientation: {
+              clockwiseTurns: turn === undefined ? 0 : turn[1],
+              mirroredHorizontally: (flags & kMirrorHorizontal) !== 0,
+              mirroredVertically: (flags & kMirrorVertical) !== 0
+            }
+          };
+        });
+
+        return {
+          id,
+          parentId: parentId === kNoParent ? null : parentId,
+          name,
+          position,
+          offset,
+          stretch,
+          orientation,
+          size,
+          faces
+        };
+      }
     );
 
     return {
@@ -162,58 +207,4 @@ export function readCsModel(
       cause: error
     });
   }
-}
-
-function readNode(
-  cursor: ByteCursor
-): CsModelNode {
-  const id = cursor.u16();
-  const parentId = cursor.i16();
-  const name = cursor.string();
-  const position = cursor.vector3(() => cursor.f32());
-  const offset = cursor.vector3(() => cursor.f32());
-  const stretch = cursor.vector3(() => cursor.f32());
-  const orientation = {
-    w: cursor.f32(),
-    x: cursor.f32(),
-    y: cursor.f32(),
-    z: cursor.f32()
-  };
-  const size = cursor.vector3(() => cursor.u16());
-  cursor.skip(kUnwrapModeBytes);
-  const offsets = Array.from(
-    { length: kFaceCount },
-    () => [cursor.i32(), cursor.i32()]
-  );
-  const faces = offsets.map(([x, y]) => {
-    return {
-      x,
-      y,
-      orientation: decodeOrientation(cursor.u8())
-    };
-  });
-
-  return {
-    id,
-    parentId: parentId === kNoParent ? null : parentId,
-    name,
-    position,
-    offset,
-    stretch,
-    orientation,
-    size,
-    faces
-  };
-}
-
-function decodeOrientation(
-  flags: number
-): CsFaceOrientation {
-  const turn = kQuarterTurnFlags.find(([bit]) => (flags & bit) !== 0);
-
-  return {
-    clockwiseTurns: turn === undefined ? 0 : turn[1],
-    mirroredHorizontally: (flags & kMirrorHorizontal) !== 0,
-    mirroredVertically: (flags & kMirrorVertical) !== 0
-  };
 }

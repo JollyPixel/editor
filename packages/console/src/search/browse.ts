@@ -14,7 +14,6 @@ import type {
 } from "../registry/types.ts";
 import {
   entrySuggestion,
-  lineSuggestion,
   type Suggestion
 } from "./suggestion.ts";
 
@@ -84,7 +83,18 @@ function recentItems(
     lines.add(history[index]);
   }
 
-  return [...lines].map(lineSuggestion);
+  return [...lines].map((line): Suggestion => {
+    return {
+      label: line,
+      detail: "",
+      entry: null,
+      match: null,
+      checked: null,
+      text: line,
+      caret: line.length,
+      run: true
+    };
+  });
 }
 
 function toggleItems(

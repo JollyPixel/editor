@@ -28,7 +28,10 @@ export class JsonFile<TDocument> {
       text = await fs.readFile(this.#path, "utf8");
     }
     catch (error) {
-      if (isMissing(error)) {
+      const isMissing = error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT";
+      if (isMissing) {
         return null;
       }
 
@@ -54,12 +57,4 @@ export class JsonFile<TDocument> {
       mkdir: true
     }));
   }
-}
-
-function isMissing(
-  error: unknown
-): boolean {
-  return error instanceof Error &&
-    "code" in error &&
-    error.code === "ENOENT";
 }

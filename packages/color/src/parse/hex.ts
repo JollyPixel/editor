@@ -22,7 +22,8 @@ export function parseHex(
   let packed = 0;
   let invalid = 0;
   for (let i = start; i < value.length; i++) {
-    const nibble = parseNibble(value.charCodeAt(i));
+    const code = value.charCodeAt(i);
+    const nibble = kNibbles[code & 0x7f] | -(code >> kAsciiBits);
     invalid |= nibble;
     packed = (packed << 4) | nibble;
   }
@@ -43,12 +44,6 @@ export function parseHex(
     default:
       return null;
   }
-}
-
-function parseNibble(
-  code: number
-): number {
-  return kNibbles[code & 0x7f] | -(code >> kAsciiBits);
 }
 
 function expandShorthand(

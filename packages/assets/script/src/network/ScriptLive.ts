@@ -9,10 +9,7 @@ import type {
 // Import Internal Dependencies
 import { resolveEditorConfig } from "../model/EditorConfig.ts";
 import type { ScriptText } from "../model/ScriptText.ts";
-import {
-  TextEdit,
-  type TextChange
-} from "../model/TextEdit.ts";
+import { TextEdit } from "../model/TextEdit.ts";
 import { TextFormat } from "../model/TextFormat.ts";
 import { EditWindow } from "./EditWindow.ts";
 import { scriptSnapshotSchema } from "./ScriptCommand.schema.ts";
@@ -68,7 +65,7 @@ export class ScriptLive<
   arbitrate(
     command: ScriptNetworkCommand
   ): AssetArbitration<ScriptNetworkCommand> | null {
-    if (command.changes.some(insertsCarriageReturn)) {
+    if (command.changes.some((change) => "insert" in change && change.insert.includes("\r"))) {
       return null;
     }
 
@@ -123,10 +120,4 @@ export class ScriptLive<
   #version(): number {
     return this.#binding.version?.() ?? 0;
   }
-}
-
-function insertsCarriageReturn(
-  change: TextChange
-): boolean {
-  return "insert" in change && change.insert.includes("\r");
 }

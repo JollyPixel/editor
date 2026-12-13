@@ -5,10 +5,7 @@ import type { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type { ThreeRenderComponent } from "../../rendering/ThreeRenderComponent.ts";
-import type {
-  ViewHelperPosition,
-  ViewHelperSettings
-} from "./ViewHelperSettings.ts";
+import type { ViewHelperSettings } from "./ViewHelperSettings.ts";
 
 export interface MountedViewHelper {
   dispose(): void;
@@ -32,10 +29,15 @@ export function mountViewHelper(
   renderer: ViewHelperHost,
   settings: Pick<ViewHelperSettings, "position" | "inset" | "hidden">
 ): MountedViewHelper {
-  const location = resolveViewHelperLocation(
-    settings.position,
-    settings.inset
-  );
+  const { position, inset } = settings;
+  const top = position.startsWith("top");
+  const left = position.endsWith("left");
+  const location: ViewHelperLocation = {
+    top: top ? inset : null,
+    bottom: top ? 0 : inset,
+    left: left ? inset : null,
+    right: left ? 0 : inset
+  };
 
   let helper: ViewHelper | null = null;
   let trackedCamera: THREE.Camera | null = null;
@@ -87,19 +89,4 @@ function findViewHelperCamera(
   }
 
   return primary?.threeCamera ?? null;
-}
-
-function resolveViewHelperLocation(
-  position: ViewHelperPosition,
-  inset: number
-): ViewHelperLocation {
-  const top = position.startsWith("top");
-  const left = position.endsWith("left");
-
-  return {
-    top: top ? inset : null,
-    bottom: top ? 0 : inset,
-    left: left ? inset : null,
-    right: left ? 0 : inset
-  };
 }

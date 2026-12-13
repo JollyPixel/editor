@@ -2,7 +2,6 @@
 import {
   PresenceChannel,
   parsePeerProfile,
-  type PeerMetadata,
   type PresenceChange
 } from "@jolly-pixel/network/client";
 import {
@@ -30,19 +29,6 @@ export interface PixelCursorSyncOptions {
 
 // CONSTANTS
 export const PIXEL_CURSOR_PRESENCE_KEY = "cursor";
-
-function decodeCursor(
-  value: unknown
-): Vec2 | null | undefined {
-  return value === null || isVec2(value) ? value : undefined;
-}
-
-function profileLabel(
-  _clientId: string,
-  profile: PeerMetadata
-): string {
-  return parsePeerProfile(profile).username;
-}
 
 export class PixelCursorSync {
   #canvas: PixelArtCanvas;
@@ -73,11 +59,14 @@ export class PixelCursorSync {
     options: PixelCursorSyncOptions
   ) {
     this.#canvas = options.canvas;
-    this.#displayLabel = peerStyle(options.room, options.label ?? profileLabel);
+    this.#displayLabel = peerStyle(
+      options.room,
+      options.label ?? ((_clientId, profile) => parsePeerProfile(profile).username)
+    );
     this.#peerColor = peerStyle(options.room, options.color);
     this.#channel = new PresenceChannel(options.room, {
       key: PIXEL_CURSOR_PRESENCE_KEY,
-      decode: decodeCursor,
+      decode: (value) => (value === null || isVec2(value) ? value : undefined),
       equals: vec2Equal
     });
 

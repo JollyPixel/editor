@@ -58,7 +58,18 @@ export function createAssetStaticHandler(
 
   return servo(
     bytesSource(
-      (assetPath) => readAsset(source, assetPath),
+      async(assetPath) => {
+        try {
+          return await source.read(assetPath);
+        }
+        catch (error) {
+          if (error instanceof AssetPathNotFoundError) {
+            return null;
+          }
+
+          throw error;
+        }
+      },
       { etag: "content" }
     ),
     {
@@ -79,38 +90,13 @@ export function createAssetStaticHandler(
         );
       },
       onNoMatch: (_request, response) => {
-        end(response, 404);
+        response.statusCode = 404;
+        response.end();
       },
       onError: (error, _request, response) => {
-        end(
-          response,
-          error instanceof AssetPathEscapeError ? 403 : 500
-        );
+        response.statusCode = error instanceof AssetPathEscapeError ? 403 : 500;
+        response.end();
       }
     }
   );
-}
-
-async function readAsset(
-  source: AssetSource,
-  assetPath: string
-): Promise<Uint8Array | null> {
-  try {
-    return await source.read(assetPath);
-  }
-  catch (error) {
-    if (error instanceof AssetPathNotFoundError) {
-      return null;
-    }
-
-    throw error;
-  }
-}
-
-function end(
-  response: ServerResponse,
-  statusCode: number
-): void {
-  response.statusCode = statusCode;
-  response.end();
 }

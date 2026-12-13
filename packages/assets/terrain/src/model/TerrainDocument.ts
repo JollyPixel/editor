@@ -1,11 +1,12 @@
 // Import Third-party Dependencies
 import {
   CommandDocument,
-  type CommandChange,
-  type CommandState
+  type CommandChange
 } from "@jolly-pixel/history";
 import {
   ChunkCoord,
+  resampleHeights,
+  resampleHoles,
   type ChunkKey,
   type ChunkRect,
   type ChunkTier,
@@ -26,10 +27,7 @@ import {
   encodeSplatTilePatch,
   type SplatTilePatch
 } from "../network/splat.ts";
-import {
-  currentTier,
-  resampledTier
-} from "../network/tierCommands.ts";
+import { currentTier } from "../network/tierCommands.ts";
 import { currentTiles } from "../network/tilePatchCommands.ts";
 import { encodeTilePatch } from "../network/tilePatches.ts";
 import type {
@@ -159,7 +157,15 @@ export class TerrainDocument extends CommandDocument<
     const model = new TerrainModel();
     const stream = new TerrainStream(model.terrain, model.pointsOfInterest);
     const paired = new WeakMap<TerrainCommand, readonly TerrainCommand[]>();
-    super(terrainState(model, stream, paired));
+    super({
+      accepts: (command) => acceptsTerrainCommand(model, command),
+      placeable: (command) => command,
+      apply: (command) => applyTerrainCommand(model, command, (coord) => stream.wants(coord)),
+      load: (snapshot) => loadTerrainSnapshot(model, snapshot),
+      captureImage: (command) => captureImage(model, command),
+      invert: (command) => [...paired.get(command) ?? invertCommand(model, command)],
+      restored: (images) => restoreImages(terrainSnapshot(model), images)
+    });
     this.#paired = paired;
     this.terrain = model.terrain;
     this.materials = model.materials;
@@ -283,13 +289,21 @@ export class TerrainDocument extends CommandDocument<
     tier: ChunkTier
   ): boolean {
     const coord = new ChunkCoord(x, z);
-    if (this.terrain.chunk(coord)?.tier !== tier) {
-      const command = resampledTier(this.terrain, coord, tier);
-
-      return command !== null && this.commit(command);
+    const chunk = this.terrain.chunk(coord);
+    if (chunk === undefined || chunk.tier === tier) {
+      return false;
     }
 
-    return false;
+    const holes = resampleHoles(chunk.holes, tier);
+
+    return this.commit({
+      action: "tier-changed",
+      x,
+      z,
+      tier,
+      heights: encodeHeightBytes(resampleHeights(this.terrain, coord, tier)),
+      ...(holes.some((byte) => byte !== 0) ? { holes } : {})
+    });
   }
 
   patchTiles(
@@ -395,22 +409,6 @@ export class TerrainDocument extends CommandDocument<
 
     return committed;
   }
-}
-
-function terrainState(
-  model: TerrainModel,
-  stream: TerrainStream,
-  paired: WeakMap<TerrainCommand, readonly TerrainCommand[]>
-): CommandState<TerrainCommand, TerrainSnapshot, TerrainImage> {
-  return {
-    accepts: (command) => acceptsTerrainCommand(model, command),
-    placeable: (command) => command,
-    apply: (command) => applyTerrainCommand(model, command, (coord) => stream.wants(coord)),
-    load: (snapshot) => loadTerrainSnapshot(model, snapshot),
-    captureImage: (command) => captureImage(model, command),
-    invert: (command) => [...paired.get(command) ?? invertCommand(model, command)],
-    restored: (images) => restoreImages(terrainSnapshot(model), images)
-  };
 }
 
 function captureImage(

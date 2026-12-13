@@ -25,7 +25,7 @@ export function rgbToHsl(
 
   return {
     h: hue,
-    s: saturationFromChroma(chroma, lightness),
+    s: chroma === 0 ? 0 : chroma / (1 - Math.abs((2 * lightness) - 1)),
     l: lightness,
     a: clampUnit(color.a)
   };
@@ -89,17 +89,6 @@ export function hslToHsv(
     v,
     a: clampUnit(color.a)
   };
-}
-
-function saturationFromChroma(
-  chroma: number,
-  lightness: number
-): number {
-  if (chroma === 0) {
-    return 0;
-  }
-
-  return chroma / (1 - Math.abs((2 * lightness) - 1));
 }
 
 function toHslSaturation(

@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   KeyedGuard,
-  type CommandChange,
   type HistoryKeys,
   type KeyedGuardEntry
 } from "@jolly-pixel/history";
@@ -33,10 +32,26 @@ export function modelHistoryKeys(
   tree: ModelCollections
 ): HistoryKeys<VoxelModelCommand, ModelImage> {
   return {
-    written: (change) => [
-      ...modelFootprint(change.command).conflicts.map(modelValueKey),
-      ...collectContainerKeys(tree, change)
-    ],
+    written: (change) => {
+      const { command, image: { before } } = change;
+      const slot = findEntrySlot(command);
+      const containerKeys = MODEL_ENTRY_TREES.flatMap((which) => {
+        const entries = entryTree(tree, which);
+        const parents = [
+          ...before[which].map(({ parentId }) => parentId),
+          ...slot?.which === which ? [slot.parentId] : []
+        ];
+
+        return parents
+          .flatMap((parentId) => (parentId === null ? [] : [parentId, ...entries.ancestorIds(parentId)]))
+          .map((id) => subtreeKey({ which, id }));
+      });
+
+      return [
+        ...modelFootprint(command).conflicts.map(modelValueKey),
+        ...new Set(containerKeys)
+      ];
+    },
     guard: (commands) => new KeyedGuard(commands.flatMap((command) => [
       ...modelFootprint(command).conflicts.map((ref): KeyedGuardEntry => {
         return {
@@ -66,27 +81,6 @@ function removedSubtreeGuards(
       return entries.get(removed.id) === undefined ? undefined : entries.subtreeFrom(removed.id);
     }
   }];
-}
-
-function collectContainerKeys(
-  tree: ModelCollections,
-  change: CommandChange<VoxelModelCommand, ModelImage>
-): string[] {
-  const { command, image: { before } } = change;
-  const slot = findEntrySlot(command);
-  const keys = MODEL_ENTRY_TREES.flatMap((which) => {
-    const entries = entryTree(tree, which);
-    const parents = [
-      ...before[which].map(({ parentId }) => parentId),
-      ...slot?.which === which ? [slot.parentId] : []
-    ];
-
-    return parents
-      .flatMap((parentId) => (parentId === null ? [] : [parentId, ...entries.ancestorIds(parentId)]))
-      .map((id) => subtreeKey({ which, id }));
-  });
-
-  return [...new Set(keys)];
 }
 
 function subtreeKey(

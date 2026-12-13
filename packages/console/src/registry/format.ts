@@ -1,6 +1,5 @@
 // Import Internal Dependencies
 import type {
-  ArgDef,
   RegisteredCommand,
   RegisteredEntry,
   RegisteredVariable,
@@ -33,7 +32,20 @@ export function compareText(
 export function signature(
   command: RegisteredCommand
 ): string {
-  const args = command.def.args.map(formatArg);
+  const args = command.def.args.map((arg) => {
+    let text = arg.name;
+    if (arg.type === "enum") {
+      text += `:${arg.enumValues.join("|")}`;
+    }
+    else if (arg.type !== "string") {
+      text += `:${arg.type}`;
+    }
+    if (arg.rest) {
+      text += "...";
+    }
+
+    return arg.required ? `<${text}>` : `[${text}]`;
+  });
 
   return [label(command), ...args].join(" ");
 }
@@ -48,21 +60,4 @@ export function typeLabel(
   def: VariableDef
 ): string {
   return def.type === "enum" ? def.enumValues.join("|") : def.type;
-}
-
-function formatArg(
-  arg: ArgDef
-): string {
-  let text = arg.name;
-  if (arg.type === "enum") {
-    text += `:${arg.enumValues.join("|")}`;
-  }
-  else if (arg.type !== "string") {
-    text += `:${arg.type}`;
-  }
-  if (arg.rest) {
-    text += "...";
-  }
-
-  return arg.required ? `<${text}>` : `[${text}]`;
 }

@@ -42,22 +42,20 @@ export const TEXTURE_ASSETS: SceneAssetSource<THREE.Texture> = {
   documentKinds: [kTextureDocumentKind],
   open: (session, updates) => new LeasedAssets(updates, {
     open: (assetId) => session.assets.open(kTextureDocumentKind, assetId),
-    decode: decodeTexture,
+    async decode(
+      bytes: Uint8Array
+    ): Promise<THREE.Texture> {
+      const url = URL.createObjectURL(new Blob([bytes.slice()]));
+      try {
+        const texture = await new THREE.TextureLoader().loadAsync(url);
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        return texture;
+      }
+      finally {
+        URL.revokeObjectURL(url);
+      }
+    },
     dispose: (texture) => texture.dispose()
   })
 };
-
-async function decodeTexture(
-  bytes: Uint8Array
-): Promise<THREE.Texture> {
-  const url = URL.createObjectURL(new Blob([bytes.slice()]));
-  try {
-    const texture = await new THREE.TextureLoader().loadAsync(url);
-    texture.colorSpace = THREE.SRGBColorSpace;
-
-    return texture;
-  }
-  finally {
-    URL.revokeObjectURL(url);
-  }
-}

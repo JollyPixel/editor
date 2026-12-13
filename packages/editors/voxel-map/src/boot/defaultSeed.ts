@@ -9,8 +9,7 @@ import {
   encodeBlocksetFile,
   blocksetAsset,
   BLOCKSET_KIND,
-  VOXEL_MAP_KIND,
-  type BlocksetFile
+  VOXEL_MAP_KIND
 } from "@jolly-pixel/asset.voxel-map";
 import { createPixelArtFile } from "@jolly-pixel/pixel-draw.renderer";
 import {
@@ -49,24 +48,6 @@ export interface DefaultSeed {
   backend: AssetBackendTuning;
 }
 
-function createDefaultBlockset(): BlocksetFile {
-  return createBlocksetFile({
-    tileSize: DEFAULT_TILE_SIZE,
-    pixels: createPixelArtFile(kDefaultBlocksetSize, paintStarterTile()),
-    blocks: blocksFromTileGrid(
-      {
-        cols: 1,
-        rows: 1
-      },
-      {
-        map: () => {
-          return { name: kStarterBlockName };
-        }
-      }
-    )
-  });
-}
-
 function paintStarterTile(): Uint8Array {
   const width = kDefaultBlocksetSize.x;
   const pixels = new Uint8Array(width * kDefaultBlocksetSize.y * 4);
@@ -92,7 +73,21 @@ export function createDefaultSeed(
       "overworld.blockset.json": {
         id: blocksetAssetId,
         kind: BLOCKSET_KIND,
-        content: () => encodeBlocksetFile(createDefaultBlockset())
+        content: () => encodeBlocksetFile(createBlocksetFile({
+          tileSize: DEFAULT_TILE_SIZE,
+          pixels: createPixelArtFile(kDefaultBlocksetSize, paintStarterTile()),
+          blocks: blocksFromTileGrid(
+            {
+              cols: 1,
+              rows: 1
+            },
+            {
+              map: () => {
+                return { name: kStarterBlockName };
+              }
+            }
+          )
+        }))
       },
       "overworld.voxelmap.json": {
         id: crypto.randomUUID(),

@@ -226,7 +226,9 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
     open: OpenAsset,
     event: EventStore.Event
   ): void {
-    const refs = holdsParts(open, event) ? heldPartRefs(event) : kNoHeldPartRefs;
+    const holdsParts = open.entry.handler.parts !== undefined &&
+      !skipsFold(open, event);
+    const refs = holdsParts ? heldPartRefs(event) : kNoHeldPartRefs;
     if (open.folds.idle && refs.size === 0) {
       this.#apply(open, event, this.#fold(open, event, kNoHeldParts));
 
@@ -244,7 +246,9 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
     command: AssetCommandHeader | null
   ): void {
     this.#follow(open, event, command);
-    if (replacesContent(event) && this.#open.get(event.assetId) === open) {
+    const replacesContent = kContentEventTypes.has(event.eventType) &&
+      !isStateNeutral(event);
+    if (replacesContent && this.#open.get(event.assetId) === open) {
       this.emit("replaced", event.assetId);
     }
   }
@@ -341,23 +345,9 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
   }
 }
 
-function holdsParts(
-  open: OpenAsset,
-  event: EventStore.Event
-): boolean {
-  return open.entry.handler.parts !== undefined && !skipsFold(open, event);
-}
-
 function skipsFold(
   open: OpenAsset,
   event: EventStore.Event
 ): boolean {
   return open.version > 0 && isStateNeutral(event);
-}
-
-function replacesContent(
-  event: EventStore.Event
-): boolean {
-  return kContentEventTypes.has(event.eventType) &&
-    !isStateNeutral(event);
 }

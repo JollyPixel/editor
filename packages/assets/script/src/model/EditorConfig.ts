@@ -43,8 +43,13 @@ export async function resolveEditorConfig(
   path: string,
   read: ProjectFileReader
 ): Promise<EditorConfigSettings> {
+  const folders = path.split("/").slice(0, -1);
+  const ancestors = Array.from(
+    { length: folders.length + 1 },
+    (_, index) => folders.slice(0, folders.length - index).join("/")
+  );
   const found: Array<[string, EditorConfig]> = [];
-  for (const directory of ancestors(path)) {
+  for (const directory of ancestors) {
     const content = await read(
       directory === "" ? kFileName : `${directory}/${kFileName}`
     );
@@ -67,7 +72,21 @@ export async function resolveEditorConfig(
     );
   }
 
-  return editorConfigSettings(properties);
+  const style = properties.get("indent_style");
+  const indentStyle = isIndentStyle(style) ? style : undefined;
+  const size = properties.get("indent_size");
+  const tabWidth = width(properties.get("tab_width")) ?? width(size);
+  const indentSize = width(size) ??
+    (size === "tab" || indentStyle === "tab" ? tabWidth : undefined);
+
+  return {
+    format: new TextFormat({
+      indentStyle,
+      indentSize,
+      tabWidth
+    }),
+    lineEnding: kLineEndings.get(properties.get("end_of_line") ?? "") ?? null
+  };
 }
 
 class EditorConfig {
@@ -86,8 +105,18 @@ class EditorConfig {
         continue;
       }
       if (line.startsWith("[") && line.endsWith("]")) {
+        const glob = line.slice(1, -1);
+        const anchored = glob.replace(kBrackets, "").includes("/");
+        const pattern = glob.replace(kNegatedBrackets, "[^");
         section = {
-          matches: sectionMatcher(line.slice(1, -1)),
+          matches: picomatch(
+            anchored ? pattern.replace(kLeadingSlash, "") : `**/${pattern}`,
+            {
+              dot: true,
+              windows: false,
+              expandRange
+            }
+          ),
           properties: []
         };
         this.#sections.push(section);
@@ -124,26 +153,6 @@ class EditorConfig {
   }
 }
 
-function editorConfigSettings(
-  properties: ReadonlyMap<string, string>
-): EditorConfigSettings {
-  const style = properties.get("indent_style");
-  const indentStyle = isIndentStyle(style) ? style : undefined;
-  const size = properties.get("indent_size");
-  const tabWidth = width(properties.get("tab_width")) ?? width(size);
-  const indentSize = width(size) ??
-    (size === "tab" || indentStyle === "tab" ? tabWidth : undefined);
-
-  return {
-    format: new TextFormat({
-      indentStyle,
-      indentSize,
-      tabWidth
-    }),
-    lineEnding: kLineEndings.get(properties.get("end_of_line") ?? "") ?? null
-  };
-}
-
 function isIndentStyle(
   value: string | undefined
 ): value is IndentStyle {
@@ -160,33 +169,6 @@ function width(
   const parsed = Number(value);
 
   return parsed >= 1 && parsed <= MAX_INDENT_WIDTH ? parsed : undefined;
-}
-
-function ancestors(
-  path: string
-): string[] {
-  const folders = path.split("/").slice(0, -1);
-
-  return Array.from(
-    { length: folders.length + 1 },
-    (_, index) => folders.slice(0, folders.length - index).join("/")
-  );
-}
-
-function sectionMatcher(
-  glob: string
-): EditorConfigSection["matches"] {
-  const anchored = glob.replace(kBrackets, "").includes("/");
-  const pattern = glob.replace(kNegatedBrackets, "[^");
-
-  return picomatch(
-    anchored ? pattern.replace(kLeadingSlash, "") : `**/${pattern}`,
-    {
-      dot: true,
-      windows: false,
-      expandRange
-    }
-  );
 }
 
 function expandRange(

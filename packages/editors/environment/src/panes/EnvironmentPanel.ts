@@ -115,7 +115,15 @@ export class EnvironmentPanel extends LitElement {
 
   static override properties = {
     sections: {
-      converter: (value: string | null) => (value === null ? kSections : parseSections(value))
+      converter: (value: string | null) => {
+        if (value === null) {
+          return kSections;
+        }
+
+        const tokens = new Set(value.split(/\s+/u));
+
+        return kSections.filter((section) => tokens.has(section));
+      }
     }
   };
 
@@ -153,14 +161,6 @@ export class EnvironmentPanel extends LitElement {
   }
 }
 
-function parseSections(
-  value: string
-): EnvironmentSection[] {
-  const tokens = new Set(value.split(/\s+/u));
-
-  return kSections.filter((section) => tokens.has(section));
-}
-
 function renderSky(
   edits: EnvironmentEdits
 ): TemplateResult {
@@ -180,6 +180,7 @@ function renderSun(
   edits: EnvironmentEdits
 ): TemplateResult {
   const { sun } = edits.file;
+  const sunEdits = sectionEdits(edits, "sun");
 
   return html`
     <jolly-checkbox
@@ -190,7 +191,27 @@ function renderSun(
         sun: EnvironmentSwitch.sun(sun, event.detail.value)
       })}
     ></jolly-checkbox>
-    ${sun === null ? nothing : sunFields(sun, sectionEdits(edits, "sun"))}
+    ${sun === null ? nothing : html`
+      ${colorField("Color", sun.color, editField(sunEdits, sun, "color"))}
+      ${numberField(
+        "Intensity",
+        sun.intensity,
+        { min: 0, step: 0.05 },
+        editField(sunEdits, sun, "intensity")
+      )}
+      ${numberField(
+        "Azimuth",
+        sun.azimuth,
+        { min: -180, max: 180, step: 1 },
+        editField(sunEdits, sun, "azimuth")
+      )}
+      ${numberField(
+        "Elevation",
+        sun.elevation,
+        { min: -90, max: 90, step: 1 },
+        editField(sunEdits, sun, "elevation")
+      )}
+    `}
   `;
 }
 
@@ -265,6 +286,7 @@ function renderGlow(
   edits: EnvironmentEdits
 ): TemplateResult {
   const { glow } = edits.file;
+  const glowEdits = sectionEdits(edits, "glow");
 
   return html`
     <jolly-checkbox
@@ -275,7 +297,20 @@ function renderGlow(
         glow: EnvironmentSwitch.glow(glow, event.detail.value)
       })}
     ></jolly-checkbox>
-    ${glow === null ? nothing : glowFields(glow, sectionEdits(edits, "glow"))}
+    ${glow === null ? nothing : html`
+      ${numberField(
+        "Strength",
+        glow.strength,
+        { min: 0, step: 0.05 },
+        editField(glowEdits, glow, "strength")
+      )}
+      ${numberField(
+        "Radius",
+        glow.radius,
+        { min: 0, max: 1, step: 0.05 },
+        editField(glowEdits, glow, "radius")
+      )}
+    `}
   `;
 }
 
@@ -323,33 +358,6 @@ function choiceEdits<TValue>(
   };
 }
 
-function sunFields(
-  sun: NonNullable<EnvironmentFile["sun"]>,
-  edits: FieldEdits<NonNullable<EnvironmentFile["sun"]>>
-): TemplateResult {
-  return html`
-    ${colorField("Color", sun.color, editField(edits, sun, "color"))}
-    ${numberField(
-      "Intensity",
-      sun.intensity,
-      { min: 0, step: 0.05 },
-      editField(edits, sun, "intensity")
-    )}
-    ${numberField(
-      "Azimuth",
-      sun.azimuth,
-      { min: -180, max: 180, step: 1 },
-      editField(edits, sun, "azimuth")
-    )}
-    ${numberField(
-      "Elevation",
-      sun.elevation,
-      { min: -90, max: 90, step: 1 },
-      editField(edits, sun, "elevation")
-    )}
-  `;
-}
-
 function fogFields(
   fog: EnvironmentFile["fog"],
   edits: FieldEdits<EnvironmentFile["fog"]>
@@ -375,26 +383,6 @@ function fogFields(
     ${color}
     ${numberField("Near", fog.near, { min: 0, step: 0.5 }, editField(edits, fog, "near"))}
     ${numberField("Far", fog.far, { min: 0, step: 0.5 }, editField(edits, fog, "far"))}
-  `;
-}
-
-function glowFields(
-  glow: NonNullable<EnvironmentFile["glow"]>,
-  edits: FieldEdits<NonNullable<EnvironmentFile["glow"]>>
-): TemplateResult {
-  return html`
-    ${numberField(
-      "Strength",
-      glow.strength,
-      { min: 0, step: 0.05 },
-      editField(edits, glow, "strength")
-    )}
-    ${numberField(
-      "Radius",
-      glow.radius,
-      { min: 0, max: 1, step: 0.05 },
-      editField(edits, glow, "radius")
-    )}
   `;
 }
 

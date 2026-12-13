@@ -63,7 +63,12 @@ function mapIntoGamut(
   let minInGamut = true;
   while (max - min > kSearchEpsilon) {
     const middle = (min + max) / 2;
-    const current = scaleChroma(origin, middle / chroma);
+    const scale = middle / chroma;
+    const current: Lab = {
+      l: origin.l,
+      a: origin.a * scale,
+      b: origin.b * scale
+    };
     if (minInGamut && isOklabInGamut(current)) {
       min = middle;
       continue;
@@ -84,15 +89,4 @@ function mapIntoGamut(
   }
 
   return clipped;
-}
-
-function scaleChroma(
-  lab: Lab,
-  scale: number
-): Lab {
-  return {
-    l: lab.l,
-    a: lab.a * scale,
-    b: lab.b * scale
-  };
 }

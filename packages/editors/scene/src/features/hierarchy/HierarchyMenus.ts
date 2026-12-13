@@ -100,31 +100,20 @@ export const TREE_ENTRIES: readonly MenuEntry<TreeAction>[] = [
   }
 ];
 
-export function addEntries<TAction extends AddAction>(
-  editing: Pick<SceneEditing, "access">,
-  entries: readonly MenuItem<TAction>[]
-): MenuItem<TAction>[] {
-  const disabled = !editing.access.can("hierarchy");
-
-  return entries.map((entry) => {
-    return {
-      ...entry,
-      disabled
-    };
-  });
-}
-
 export function placeEntries<TAction extends AddAction>(
   editing: PlaceEditing,
   entries: readonly MenuItem<TAction>[]
 ): MenuEntry<TAction | PlaceTemplateAction>[] {
+  const disabled = !editing.access.can("hierarchy");
+
   return [
-    ...addEntries(editing, entries),
-    placeTemplateBranch(
-      editing.libraries,
-      editing.assetSlots,
-      !editing.access.can("hierarchy")
-    )
+    ...entries.map((entry) => {
+      return {
+        ...entry,
+        disabled
+      };
+    }),
+    placeTemplateBranch(editing.libraries, editing.assetSlots, disabled)
   ];
 }
 

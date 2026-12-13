@@ -10,7 +10,6 @@ import {
 } from "./errors/index.ts";
 import { Flag } from "./flags/Flag.ts";
 import { FlagSet } from "./flags/FlagSet.ts";
-import { hasFailure } from "./report/index.ts";
 import {
   runSuites,
   type BenchmarkSuite
@@ -96,7 +95,10 @@ node node_modules/@jolly-pixel/bench/src/cli.ts instead.`);
   }
 
   const reports = await runSuites(suites, { config });
-  if (reports.some(hasFailure)) {
+  const failed = reports.some(
+    (report) => report.results.some((row) => row.error !== undefined)
+  );
+  if (failed) {
     process.exitCode = 1;
   }
 });

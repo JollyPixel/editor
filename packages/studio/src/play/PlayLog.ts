@@ -103,7 +103,13 @@ export class PlayLog extends EventTarget {
   ): void {
     for (const entry of entries) {
       const last = this.#rows.at(-1);
-      if (last?.kind === "entry" && sameEntry(last.entry, entry)) {
+      const repeats = last?.kind === "entry" &&
+        last.entry.level === entry.level &&
+        last.entry.source === entry.source &&
+        last.entry.namespace === entry.namespace &&
+        last.entry.message === entry.message &&
+        JSON.stringify(last.entry.frames) === JSON.stringify(entry.frames);
+      if (repeats) {
         this.#rows[this.#rows.length - 1] = {
           ...last,
           entry,
@@ -139,15 +145,4 @@ export class PlayLog extends EventTarget {
   #changed(): void {
     this.dispatchEvent(new Event(PLAY_LOG_CHANGE));
   }
-}
-
-function sameEntry(
-  left: PlayLogEntry,
-  right: PlayLogEntry
-): boolean {
-  return left.level === right.level &&
-    left.source === right.source &&
-    left.namespace === right.namespace &&
-    left.message === right.message &&
-    JSON.stringify(left.frames) === JSON.stringify(right.frames);
 }

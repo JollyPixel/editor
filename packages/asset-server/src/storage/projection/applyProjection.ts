@@ -57,14 +57,8 @@ export function applyProjection(
     case ASSET_DELETED:
       return null;
     default:
-      return unhandled(event);
+      throw new TypeError(
+        `Unhandled asset event type: ${JSON.stringify(event satisfies never)}`
+      );
   }
-}
-
-function unhandled(
-  event: never
-): never {
-  throw new TypeError(
-    `Unhandled asset event type: ${JSON.stringify(event)}`
-  );
 }

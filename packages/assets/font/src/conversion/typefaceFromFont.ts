@@ -39,14 +39,6 @@ export async function typefaceContentFromFont(
     );
   }
 
-  return encodeTypeface(
-    typefaceFromFont(font)
-  );
-}
-
-function typefaceFromFont(
-  font: Font
-): Typeface {
   const scale = 100_000 / ((font.unitsPerEm || kDefaultUnitsPerEm) * 72);
   const glyphs: Typeface["glyphs"] = {};
   for (const index of Object.values(font.encoding.cmap.glyphIndexMap)) {
@@ -64,7 +56,7 @@ function typefaceFromFont(
 
   const { head, post } = font.tables;
 
-  return {
+  return encodeTypeface({
     glyphs,
     familyName: font.getEnglishName("fullName"),
     ascender: Math.round(font.ascender * scale),
@@ -78,7 +70,7 @@ function typefaceFromFont(
       yMax: head.yMax
     },
     resolution: kResolution
-  };
+  });
 }
 
 function glyphUnicodes(

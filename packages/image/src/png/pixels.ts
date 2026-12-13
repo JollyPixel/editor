@@ -34,22 +34,71 @@ const kColorModels: readonly ColorModel[] = [
   {
     type: 0,
     channels: 1,
-    toRGBA: expandGrayscale
+    toRGBA(samples) {
+      const table = new Uint32Array(kTableSize);
+      const bytes = new Uint8Array(table.buffer);
+      for (let level = 0, to = 0; level < kTableSize; level++, to += 4) {
+        bytes[to] = level;
+        bytes[to + 1] = level;
+        bytes[to + 2] = level;
+        bytes[to + 3] = kOpaque;
+      }
+
+      return expandThrough(samples, table);
+    }
   },
   {
     type: 2,
     channels: 3,
-    toRGBA: expandTruecolor
+    toRGBA(samples) {
+      const pixels = new Uint8ClampedArray((samples.length / 3) * kRgbaChannels);
+      for (let from = 0, to = 0; to < pixels.length; from += 3, to += 4) {
+        pixels[to] = samples[from];
+        pixels[to + 1] = samples[from + 1];
+        pixels[to + 2] = samples[from + 2];
+        pixels[to + 3] = kOpaque;
+      }
+
+      return pixels;
+    }
   },
   {
     type: 3,
     channels: 1,
-    toRGBA: expandIndexed
+    toRGBA(samples, palette) {
+      const { entries, alpha } = palette;
+      if (entries === null) {
+        throw new InvalidPngError("an indexed image has no PLTE chunk.");
+      }
+
+      const table = new Uint32Array(kTableSize);
+      const bytes = new Uint8Array(table.buffer);
+      for (let index = 0, to = 0; index < kTableSize; index++, to += 4) {
+        const entry = index * 3;
+        bytes[to] = entries[entry] ?? 0;
+        bytes[to + 1] = entries[entry + 1] ?? 0;
+        bytes[to + 2] = entries[entry + 2] ?? 0;
+        bytes[to + 3] = alpha?.[index] ?? kOpaque;
+      }
+
+      return expandThrough(samples, table);
+    }
   },
   {
     type: 4,
     channels: 2,
-    toRGBA: expandGrayscaleAlpha
+    toRGBA(samples) {
+      const pixels = new Uint8ClampedArray(samples.length * 2);
+      for (let from = 0, to = 0; to < pixels.length; from += 2, to += 4) {
+        const value = samples[from];
+        pixels[to] = value;
+        pixels[to + 1] = value;
+        pixels[to + 2] = value;
+        pixels[to + 3] = samples[from + 1];
+      }
+
+      return pixels;
+    }
   },
   TRUECOLOR_ALPHA
 ];
@@ -58,80 +107,6 @@ export function findColorModel(
   type: number
 ): ColorModel | undefined {
   return kColorModels.find((model) => model.type === type);
-}
-
-export function toRGBA(
-  samples: Uint8Array,
-  color: ColorModel,
-  palette: PngPalette
-): Uint8ClampedArray {
-  return color.toRGBA(samples, palette);
-}
-
-function expandGrayscale(
-  samples: Uint8Array
-): Uint8ClampedArray {
-  const table = new Uint32Array(kTableSize);
-  const bytes = new Uint8Array(table.buffer);
-  for (let level = 0, to = 0; level < kTableSize; level++, to += 4) {
-    bytes[to] = level;
-    bytes[to + 1] = level;
-    bytes[to + 2] = level;
-    bytes[to + 3] = kOpaque;
-  }
-
-  return expandThrough(samples, table);
-}
-
-function expandGrayscaleAlpha(
-  samples: Uint8Array
-): Uint8ClampedArray {
-  const pixels = new Uint8ClampedArray(samples.length * 2);
-  for (let from = 0, to = 0; to < pixels.length; from += 2, to += 4) {
-    const value = samples[from];
-    pixels[to] = value;
-    pixels[to + 1] = value;
-    pixels[to + 2] = value;
-    pixels[to + 3] = samples[from + 1];
-  }
-
-  return pixels;
-}
-
-function expandTruecolor(
-  samples: Uint8Array
-): Uint8ClampedArray {
-  const pixels = new Uint8ClampedArray((samples.length / 3) * kRgbaChannels);
-  for (let from = 0, to = 0; to < pixels.length; from += 3, to += 4) {
-    pixels[to] = samples[from];
-    pixels[to + 1] = samples[from + 1];
-    pixels[to + 2] = samples[from + 2];
-    pixels[to + 3] = kOpaque;
-  }
-
-  return pixels;
-}
-
-function expandIndexed(
-  samples: Uint8Array,
-  palette: PngPalette
-): Uint8ClampedArray {
-  const { entries, alpha } = palette;
-  if (entries === null) {
-    throw new InvalidPngError("an indexed image has no PLTE chunk.");
-  }
-
-  const table = new Uint32Array(kTableSize);
-  const bytes = new Uint8Array(table.buffer);
-  for (let index = 0, to = 0; index < kTableSize; index++, to += 4) {
-    const entry = index * 3;
-    bytes[to] = entries[entry] ?? 0;
-    bytes[to + 1] = entries[entry + 1] ?? 0;
-    bytes[to + 2] = entries[entry + 2] ?? 0;
-    bytes[to + 3] = alpha?.[index] ?? kOpaque;
-  }
-
-  return expandThrough(samples, table);
 }
 
 function expandThrough(

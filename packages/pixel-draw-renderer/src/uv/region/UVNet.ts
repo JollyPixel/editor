@@ -94,11 +94,18 @@ export class UVNet {
     const cells = [...Map.groupBy(located, ({ cell }) => cell)]
       .map(([cell, entries]) => {
         const members = entries.map(({ face }) => face);
+        const lead = members.reduce(
+          (current, member) => (
+            cell.slots.indexOf(member.face) < cell.slots.indexOf(current.face) ?
+              member :
+              current
+          )
+        );
 
         return {
           cell,
           members,
-          rect: boundingRect(leadFace(cell, members).geometry)
+          rect: boundingRect(lead.geometry)
         };
       });
     const columns: number[] = [];
@@ -122,19 +129,6 @@ export class UVNet {
 
     return placed;
   }
-}
-
-function leadFace(
-  cell: GridCell,
-  members: readonly UVNetFace[]
-): UVNetFace {
-  return members.reduce(
-    (lead, member) => (
-      cell.slots.indexOf(member.face) < cell.slots.indexOf(lead.face) ?
-        member :
-        lead
-    )
-  );
 }
 
 export function normalizeNetRows(

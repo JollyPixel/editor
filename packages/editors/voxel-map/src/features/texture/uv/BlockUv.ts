@@ -12,7 +12,6 @@ import {
   type SelectionRect,
   type UVGeometry,
   type UVQuarterTurn,
-  type UVRect,
   type UVSlot
 } from "@jolly-pixel/pixel-draw.renderer";
 import { BlockProjection } from "@jolly-pixel/asset.voxel-map/client";
@@ -56,15 +55,20 @@ export class BlockUv extends BlockProjection {
     }
 
     if (this.isBox) {
+      const rect = resolveTileRect(block.defaultTexture, this.tileSize);
+      const rotation = block.defaultTexture.rotation ?? 0;
+
       return new UVRegion({
         id: this.regionId,
         name: block.name,
         color: kRegionColor,
         state: "stacked",
-        rect: rotatedRect(
-          resolveTileRect(block.defaultTexture, this.tileSize),
-          block.defaultTexture.rotation ?? 0
-        )
+        rect: rotation === 0 ?
+          rect :
+          {
+            ...rect,
+            rotation
+          }
       });
     }
 
@@ -157,18 +161,6 @@ function withTileRotation(
     rest :
     {
       ...rest,
-      rotation
-    };
-}
-
-function rotatedRect(
-  rect: SelectionRect,
-  rotation: UVQuarterTurn
-): UVRect {
-  return rotation === 0 ?
-    rect :
-    {
-      ...rect,
       rotation
     };
 }
