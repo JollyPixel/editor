@@ -9,7 +9,6 @@ import {
 import type { ArchiveBackend } from "../ArchiveBackend.ts";
 import type {
   AssetArchive,
-  AssetArchiveAsset,
   AssetArchiveEntry
 } from "../AssetArchive.ts";
 import type {
@@ -64,7 +63,22 @@ export async function importAssetArchive(
       continue;
     }
 
-    const written = await write(backend, asset, current, actor);
+    const written = current === undefined ?
+      await backend.writer.create({
+        path: asset.path,
+        kind: asset.kind,
+        data: asset.data,
+        parts: asset.partData,
+        assetId: asset.id,
+        onPathConflict: "suffix",
+        actor
+      }) :
+      await backend.writer.update({
+        assetId: asset.id,
+        data: asset.data,
+        parts: asset.partData,
+        actor
+      });
     const path = current?.path ?? asset.path;
     if (!written.ok) {
       failed.push({
@@ -94,31 +108,5 @@ export async function importAssetArchive(
     replaced,
     kept,
     failed
-  });
-}
-
-function write(
-  backend: ArchiveBackend,
-  asset: AssetArchiveAsset,
-  current: AssetArchiveEntry | undefined,
-  actor: EventStore.Actor
-): Promise<Result<EventStore.Event, Error>> {
-  if (current === undefined) {
-    return backend.writer.create({
-      path: asset.path,
-      kind: asset.kind,
-      data: asset.data,
-      parts: asset.partData,
-      assetId: asset.id,
-      onPathConflict: "suffix",
-      actor
-    });
-  }
-
-  return backend.writer.update({
-    assetId: asset.id,
-    data: asset.data,
-    parts: asset.partData,
-    actor
   });
 }

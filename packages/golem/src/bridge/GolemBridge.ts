@@ -16,8 +16,7 @@ import {
 import { GOLEM_MCP_SERVER_NAME } from "../mcp/GolemMcpServer.ts";
 import {
   golemTarget,
-  type GolemConnectOptions,
-  type GolemTarget
+  type GolemConnectOptions
 } from "../peer/GolemConnectOptions.ts";
 import { StudioUnreachableError } from "../peer/errors/StudioUnreachableError.ts";
 import { studioClient } from "../peer/studioClient.ts";
@@ -83,7 +82,29 @@ export class GolemBridge implements AsyncDisposable {
       const relay = new ChatRelay(chat);
       const session = await AgentSession.start(options.agent, relay, {
         cwd: options.cwd ?? process.cwd(),
-        mcpServers: [golemMcpServer(target, options.mcp)]
+        mcpServers: [
+          {
+            name: GOLEM_MCP_SERVER_NAME,
+            command: options.mcp.command,
+            args: options.mcp.args,
+            env: [
+              ...Object.entries(options.mcp.env ?? {}).map(([name, value]) => {
+                return {
+                  name,
+                  value
+                };
+              }),
+              {
+                name: "JOLLY_STUDIO_URL",
+                value: target.url.href
+              },
+              {
+                name: "JOLLY_GOLEM_TOKEN",
+                value: target.token
+              }
+            ]
+          }
+        ]
       });
 
       return new GolemBridge({
@@ -122,9 +143,19 @@ export class GolemBridge implements AsyncDisposable {
     this.#chat = parts.chat;
     this.#relay = parts.relay;
     this.#session = parts.session;
+    const { revoked } = parts;
     this.closed = Promise.race([
       parts.session.closed,
-      aborted(parts.revoked)
+      new Promise<never>((_, reject) => {
+        if (revoked.aborted) {
+          reject(revoked.reason);
+
+          return;
+        }
+        revoked.addEventListener("abort", () => reject(revoked.reason), {
+          once: true
+        });
+      })
     ]);
     this.closed.catch(() => undefined);
     this.#unsubscribe = [
@@ -200,46 +231,4 @@ export class GolemBridge implements AsyncDisposable {
       this.#cancel();
     }
   };
-}
-
-function golemMcpServer(
-  target: GolemTarget,
-  mcp: BridgedMcpCommand
-): acp.McpServer {
-  return {
-    name: GOLEM_MCP_SERVER_NAME,
-    command: mcp.command,
-    args: mcp.args,
-    env: [
-      ...Object.entries(mcp.env ?? {}).map(([name, value]) => {
-        return {
-          name,
-          value
-        };
-      }),
-      {
-        name: "JOLLY_STUDIO_URL",
-        value: target.url.href
-      },
-      {
-        name: "JOLLY_GOLEM_TOKEN",
-        value: target.token
-      }
-    ]
-  };
-}
-
-function aborted(
-  signal: AbortSignal
-): Promise<never> {
-  return new Promise((_, reject) => {
-    if (signal.aborted) {
-      reject(signal.reason);
-
-      return;
-    }
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true
-    });
-  });
 }

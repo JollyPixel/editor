@@ -24,7 +24,16 @@ export class UvNetDraft {
   constructor(
     cells: readonly (readonly UVNetCell[])[]
   ) {
-    this.cells = Object.freeze(trimmed(cells));
+    const width = Math.max(0, ...cells.map((row) => row.length));
+    const rows = cells
+      .map((row) => Array.from({ length: width }, (_, column) => row[column] ?? []))
+      .filter((row) => row.some((cell) => cell.length > 0));
+    const columns = Array.from({ length: width }, (_, column) => column)
+      .filter((column) => rows.some((row) => row[column].length > 0));
+
+    this.cells = Object.freeze(rows.map(
+      (row) => columns.map((column) => Object.freeze([...row[column]]))
+    ));
   }
 
   get rowCount(): number {
@@ -123,19 +132,4 @@ function emptyRow(
   width: number
 ): UVSlot[][] {
   return Array.from({ length: width }, () => []);
-}
-
-function trimmed(
-  cells: readonly (readonly UVNetCell[])[]
-): UVNetCell[][] {
-  const width = Math.max(0, ...cells.map((row) => row.length));
-  const rows = cells
-    .map((row) => Array.from({ length: width }, (_, column) => row[column] ?? []))
-    .filter((row) => row.some((cell) => cell.length > 0));
-  const columns = Array.from({ length: width }, (_, column) => column)
-    .filter((column) => rows.some((row) => row[column].length > 0));
-
-  return rows.map(
-    (row) => columns.map((column) => Object.freeze([...row[column]]))
-  );
 }

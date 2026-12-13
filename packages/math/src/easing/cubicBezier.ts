@@ -59,13 +59,6 @@ function sample(
   return ((((curve.a * t) + curve.b) * t) + curve.c) * t;
 }
 
-function slope(
-  curve: Polynomial,
-  t: number
-): number {
-  return (((3 * curve.a * t) + (2 * curve.b)) * t) + curve.c;
-}
-
 function solve(
   curve: Polynomial,
   x: number
@@ -77,7 +70,7 @@ function solve(
       return t;
     }
 
-    const derivative = slope(curve, t);
+    const derivative = (((3 * curve.a * t) + (2 * curve.b)) * t) + curve.c;
     if (Math.abs(derivative) < kMinSlope) {
       break;
     }

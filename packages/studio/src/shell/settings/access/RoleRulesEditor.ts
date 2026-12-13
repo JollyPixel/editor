@@ -137,7 +137,11 @@ export class RoleRulesEditor extends LitElement {
       <jolly-toolbar label="Rule actions">
         <jolly-button
           data-action="add-rule"
-          @click=${() => update(rules.withExact({ [unusedPattern(rules)]: "read" }))}
+          @click=${() => {
+            const patterns = new Set([...rules].map(({ pattern }) => pattern));
+            const pattern = unusedName(kNewPattern, (taken) => patterns.has(taken), "");
+            update(rules.withExact({ [pattern]: "read" }));
+          }}
         >Add rule</jolly-button>
       </jolly-toolbar>
       <jolly-text
@@ -228,14 +232,6 @@ export class RoleRulesEditor extends LitElement {
       </li>
     `;
   }
-}
-
-function unusedPattern(
-  rules: RoleRules
-): string {
-  const patterns = new Set([...rules].map(({ pattern }) => pattern));
-
-  return unusedName(kNewPattern, (pattern) => patterns.has(pattern), "");
 }
 
 declare global {

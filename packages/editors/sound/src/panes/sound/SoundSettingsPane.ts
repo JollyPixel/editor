@@ -233,10 +233,37 @@ export class SoundSettingsPane extends LitElement {
     function toggle(
       preview: PreviewToggle
     ): TemplateResult {
-      return previewToggle(preview, () => collaboration.retune(preview.next));
+      return html`
+        <jolly-button
+          slot="actions"
+          data-tool=${preview.tool}
+          icon=${preview.icon}
+          label=${preview.label}
+          title=${preview.hint}
+          icon-only
+          variant=${preview.on ? "accent" : "default"}
+          .pressed=${preview.on}
+          @click=${() => collaboration.retune(preview.next)}
+        ></jolly-button>
+      `;
     }
     const settings = live.current;
     const { spatial } = settings;
+    const categories: JollyOption<string>[] = Systems.SOUND_CATEGORIES.map((name) => {
+      return {
+        value: name,
+        label: kCategoryLabels[name]
+      };
+    });
+    const categoryOptions = categories.some(({ value }) => value === settings.category) ?
+      categories :
+      [
+        ...categories,
+        {
+          value: settings.category,
+          label: settings.category
+        }
+      ];
     const readOnly = !live.editable;
     function edit(
       toChange: (value: number) => Systems.SoundSettingsInput
@@ -283,7 +310,7 @@ export class SoundSettingsPane extends LitElement {
         next: mode.withApplySettings(!mode.applySettings)
       }), html`
         ${select(kCopy.category, {
-          options: categoryOptions(settings.category),
+          options: categoryOptions,
           value: settings.category,
           default: kDefaults.category,
           readOnly
@@ -345,27 +372,6 @@ export class SoundSettingsPane extends LitElement {
   }
 }
 
-function categoryOptions(
-  current: string
-): JollyOption<string>[] {
-  const options: JollyOption<string>[] = Systems.SOUND_CATEGORIES.map((name) => {
-    return {
-      value: name,
-      label: kCategoryLabels[name]
-    };
-  });
-
-  return options.some(({ value }) => value === current) ?
-    options :
-    [
-      ...options,
-      {
-        value: current,
-        label: current
-      }
-    ];
-}
-
 function folder(
   key: string,
   label: string,
@@ -382,25 +388,6 @@ function folder(
       ${action}
       ${content}
     </jolly-folder>
-  `;
-}
-
-function previewToggle(
-  preview: PreviewToggle,
-  onClick: () => void
-): TemplateResult {
-  return html`
-    <jolly-button
-      slot="actions"
-      data-tool=${preview.tool}
-      icon=${preview.icon}
-      label=${preview.label}
-      title=${preview.hint}
-      icon-only
-      variant=${preview.on ? "accent" : "default"}
-      .pressed=${preview.on}
-      @click=${onClick}
-    ></jolly-button>
   `;
 }
 

@@ -9,7 +9,11 @@ import {
   type AssetKindPackage
 } from "@jolly-pixel/asset-server";
 import { InvalidEntryError } from "@jolly-pixel/asset.common";
-import { ChunkCoord } from "@jolly-pixel/terrain.renderer";
+import {
+  ChunkCoord,
+  MATERIAL_MAPS,
+  type MaterialMap
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
@@ -33,10 +37,6 @@ import {
   loadTerrainManifest,
   terrainManifest
 } from "../model/terrainState.ts";
-import {
-  materialMaps,
-  rebindMaterialMaps
-} from "../model/materialMaps.ts";
 import { GROUND_MATERIAL } from "../model/TerrainMaterials.ts";
 import { TerrainModel } from "../model/TerrainModel.ts";
 import {
@@ -60,7 +60,10 @@ import {
 } from "../network/TerrainLive.schema.ts";
 import { TerrainLiveRelay } from "../network/TerrainLiveRelay.ts";
 import { upcastTerrainCommand } from "../network/upcastTerrainCommand.ts";
-import type { TerrainNetworkCommand } from "../network/types.ts";
+import type {
+  TerrainMaterialMap,
+  TerrainNetworkCommand
+} from "../network/types.ts";
 
 // CONSTANTS
 export const TERRAIN_PART_EXTENSION = ".bin";
@@ -108,14 +111,36 @@ export function terrainAssetKind(): AssetKindHandler<
     dependencies(
       state: TerrainModel
     ) {
-      return materialMaps(state.materials);
+      const maps = new Map<string, TerrainMaterialMap>();
+      for (const material of state.materials.materials()) {
+        for (const kind of MATERIAL_MAPS) {
+          const map = material[kind];
+          if (map !== null) {
+            maps.set(`${map.kind}:${map.id}`, map);
+          }
+        }
+      }
+
+      return [...maps.values()];
     },
 
     rebind(
       state: TerrainModel,
       idMap: ReadonlyMap<string, string>
     ): void {
-      rebindMaterialMaps(state.materials, idMap);
+      for (const material of state.materials.materials()) {
+        const changes: Partial<Record<MaterialMap, TerrainMaterialMap>> = {};
+        for (const kind of MATERIAL_MAPS) {
+          const map = material[kind];
+          const id = map === null ? undefined : idMap.get(map.id);
+          if (map !== null && id !== undefined) {
+            changes[kind] = { ...map, id };
+          }
+        }
+        if (Object.keys(changes).length > 0) {
+          state.materials.update(material.id, changes);
+        }
+      }
     },
 
     serialize(

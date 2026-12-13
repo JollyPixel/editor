@@ -19,8 +19,6 @@ import { SceneComponentTypes } from "./SceneComponentTypes.ts";
 import {
   actorList,
   componentJSON,
-  instanceActor,
-  templateList,
   type AddedActor
 } from "./ActorSpec.ts";
 import type {
@@ -68,7 +66,27 @@ export class SceneAsset extends GolemAsset<
   async addTemplates(
     input: AddTemplatesInput
   ): Promise<AddedActor[]> {
-    return this.#addNodes(input.templates.map((spec) => templateList(spec, this.#refs)));
+    return this.#addNodes(input.templates.map((spec) => {
+      const [root, ...content] = actorList({
+        name: spec.name,
+        components: spec.components,
+        children: spec.children
+      }, null, this.#refs);
+
+      return [
+        {
+          kind: "template",
+          id: root.id,
+          name: root.name,
+          parentId: null,
+          visible: true,
+          transform: root.transform,
+          components: root.components,
+          ...spec.exported === true ? { exported: true } : {}
+        },
+        ...content
+      ];
+    }));
   }
 
   async placeInstances(
@@ -77,9 +95,18 @@ export class SceneAsset extends GolemAsset<
     const parentId = this.#parent(input.parentId ?? null);
     const { reference, name } = this.#refs.template(input.template, input.scene);
 
-    return this.#addNodes(input.instances.map(
-      (spec) => [instanceActor(spec, reference, name, parentId, this.#refs)]
-    ));
+    return this.#addNodes(input.instances.map((spec) => {
+      const [actor] = actorList({
+        name: spec.name ?? name,
+        visible: spec.visible,
+        transform: spec.transform
+      }, parentId, this.#refs);
+
+      return [{
+        ...actor,
+        template: structuredClone(reference)
+      }];
+    }));
   }
 
   async transformActors(

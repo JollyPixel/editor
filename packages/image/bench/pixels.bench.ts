@@ -5,7 +5,6 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
-import { toRGBA } from "../src/png/pixels.ts";
 import {
   COLOR_TYPES,
   colorModel,
@@ -26,7 +25,7 @@ const suite = defineSuite("png / pixels", (bench) => {
     const samples = new Uint8Array(createSamples(kSize, type).buffer);
 
     bench.add(`toRGBA / ${name}`, () => {
-      toRGBA(samples, color, palette);
+      color.toRGBA(samples, palette);
     });
   }
 });

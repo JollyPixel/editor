@@ -21,33 +21,28 @@ export function parseBody(
     .split(kParagraphBreak)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "")
-    .map((paragraph) => parseSpans(paragraph, keys));
-}
+    .map((paragraph) => {
+      const spans: BodySpan[] = [];
+      let cursor = 0;
+      for (const match of paragraph.matchAll(kKeySpan)) {
+        if (match.index > cursor) {
+          spans.push({
+            kind: "text",
+            text: paragraph.slice(cursor, match.index)
+          });
+        }
+        spans.push(keySpan(match[1], keys));
+        cursor = match.index + match[0].length;
+      }
+      if (cursor < paragraph.length) {
+        spans.push({
+          kind: "text",
+          text: paragraph.slice(cursor)
+        });
+      }
 
-function parseSpans(
-  paragraph: string,
-  keys: TourKeys | null
-): BodyParagraph {
-  const spans: BodySpan[] = [];
-  let cursor = 0;
-  for (const match of paragraph.matchAll(kKeySpan)) {
-    if (match.index > cursor) {
-      spans.push({
-        kind: "text",
-        text: paragraph.slice(cursor, match.index)
-      });
-    }
-    spans.push(keySpan(match[1], keys));
-    cursor = match.index + match[0].length;
-  }
-  if (cursor < paragraph.length) {
-    spans.push({
-      kind: "text",
-      text: paragraph.slice(cursor)
+      return spans;
     });
-  }
-
-  return spans;
 }
 
 function keySpan(

@@ -114,7 +114,13 @@ export function terrainWriteRefs(
     CHUNK_CHANNELS;
   const refs: TerrainWriteRef[] = [
     { kind: "tier", chunk },
-    ...channels.flatMap((channel) => chunkTileRefs(chunk, channel))
+    ...channels.flatMap((channel) => {
+      const tiers = channel === "splat" ? [1 as const] : CHUNK_TIERS;
+
+      return tiers.flatMap((tier) => TileCoord.all(chunk, tier).map((tile): TerrainWriteRef => {
+        return { kind: "tile", channel, tile };
+      }));
+    })
   ];
 
   return command.action === "tier-changed" ? refs : [{ kind: "chunk", chunk }, ...refs];
@@ -124,15 +130,4 @@ export function terrainWriteKeys(
   command: TerrainCommand
 ): string[] {
   return terrainWriteRefs(command).map(terrainWriteRefKey);
-}
-
-function chunkTileRefs(
-  chunk: ChunkCoord,
-  channel: ChunkChannel
-): TerrainWriteRef[] {
-  const tiers = channel === "splat" ? [1 as const] : CHUNK_TIERS;
-
-  return tiers.flatMap((tier) => TileCoord.all(chunk, tier).map((tile): TerrainWriteRef => {
-    return { kind: "tile", channel, tile };
-  }));
 }

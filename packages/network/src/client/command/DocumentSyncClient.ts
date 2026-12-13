@@ -71,12 +71,16 @@ export class DocumentSyncClient<
     super(room, {
       reconciler,
       receipts: document.receipts,
-      applySnapshot: (snapshot) => loadResolved(
-        document,
-        resolveSnapshot === undefined ?
+      applySnapshot: (snapshot) => {
+        const resolved = resolveSnapshot === undefined ?
           snapshot :
-          resolveSnapshot(snapshot, room)
-      )
+          resolveSnapshot(snapshot, room);
+        if (resolved instanceof Promise) {
+          return resolved.then((resolvedSnapshot) => document.load(resolvedSnapshot));
+        }
+
+        return document.load(resolved);
+      }
     });
 
     this.on("command", (command) => document.applyRemote(command, command.clientId));
@@ -153,15 +157,4 @@ class DocumentReconciler<
 
     return replayed !== null;
   }
-}
-
-function loadResolved<TSnapshot>(
-  document: Pick<SyncableDocument<never, TSnapshot, unknown>, "load">,
-  resolved: TSnapshot | Promise<TSnapshot>
-): void | Promise<void> {
-  if (resolved instanceof Promise) {
-    return resolved.then((snapshot) => document.load(snapshot));
-  }
-
-  return document.load(resolved);
 }

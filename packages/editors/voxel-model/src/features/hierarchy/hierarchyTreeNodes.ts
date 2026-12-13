@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import type {
-  IconName,
   PeerMarks,
   TreeNode
 } from "@jolly-pixel/ui";
@@ -26,7 +25,9 @@ export function toTreeNodes(
       id: node.id,
       label: node.name,
       renamable: true,
-      icon: nodeIcon(node),
+      icon: node.shape === null ?
+        "hierarchy-folder" :
+        matchBlockShapeEntry(node.shape).icon,
       ...node.kind === "folder" ?
         folderVisibility(node, isVisible) :
         {
@@ -38,14 +39,6 @@ export function toTreeNodes(
       ...children.length > 0 ? { children } : {}
     };
   });
-}
-
-function nodeIcon(
-  node: HierarchyNode
-): IconName {
-  return node.shape === null ?
-    "hierarchy-folder" :
-    matchBlockShapeEntry(node.shape).icon;
 }
 
 function folderVisibility(

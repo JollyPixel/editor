@@ -589,7 +589,10 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
 
       const heights = previewAt(tile.key)?.patch.heights ??
         confirmed.tileHeights(tile.x, tile.z);
-      if (!sameHeights(shown.tileHeights(tile.x, tile.z), heights)) {
+      const shownHeights = shown.tileHeights(tile.x, tile.z);
+      const sameHeights = shownHeights.length === heights.length &&
+        shownHeights.every((height, index) => height === heights[index]);
+      if (!sameHeights) {
         terrain.writeTile(tile, heights);
         changed.push(tile);
       }
@@ -683,12 +686,4 @@ function unloadedChunks(
   }
 
   return [...chunks.values()];
-}
-
-function sameHeights(
-  left: Float32Array,
-  right: Float32Array
-): boolean {
-  return left.length === right.length &&
-    left.every((height, index) => height === right[index]);
 }

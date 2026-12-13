@@ -5,15 +5,13 @@ import path from "node:path";
 
 // Import Third-party Dependencies
 import { ContainedRoot } from "@openally/servo";
+import picomatch from "picomatch";
 
 // Import Internal Dependencies
 import type { AssetEntryType } from "../../AssetSource.ts";
 import { AssetPathEscapeError } from "../../errors/AssetPathEscapeError.ts";
 import { normalizeAssetPath } from "../../paths/index.ts";
-import {
-  createIgnoredPathMatcher,
-  type AssetPathMatcher
-} from "./ignoredPaths.ts";
+import { DEFAULT_IGNORED_PATHS } from "./ignoredPaths.ts";
 
 export interface FilesystemTreeOptions {
   ignore?: readonly string[];
@@ -27,7 +25,7 @@ interface TreeEntry {
 
 export class FilesystemTree {
   #contained: ContainedRoot;
-  #isIgnored: AssetPathMatcher;
+  #isIgnored: (assetPath: string) => boolean;
   #isTemporary: (name: string) => boolean;
 
   constructor(
@@ -40,7 +38,16 @@ export class FilesystemTree {
     } = options;
 
     this.#contained = new ContainedRoot(root);
-    this.#isIgnored = createIgnoredPathMatcher(ignore);
+    this.#isIgnored = picomatch(
+      [
+        ...DEFAULT_IGNORED_PATHS,
+        ...ignore
+      ],
+      {
+        dot: true,
+        nocase: true
+      }
+    );
     this.#isTemporary = isTemporary;
   }
 

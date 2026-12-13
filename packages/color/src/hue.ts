@@ -15,13 +15,6 @@ export function wrapHue(
   return ((hue % TURN) + TURN) % TURN;
 }
 
-export function hueDelta(
-  from: number,
-  to: number
-): number {
-  return wrapHue(to - from + kHalfTurn) - kHalfTurn;
-}
-
 export function hueArc(
   first: number,
   second: number,

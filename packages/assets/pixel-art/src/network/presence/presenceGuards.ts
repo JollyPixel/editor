@@ -66,10 +66,3 @@ function isStrokeGhostSpan(
     value.xy.length % 2 === 0 &&
     value.xy.every(Number.isInteger);
 }
-
-export function isBooleanArray(
-  value: unknown
-): value is boolean[] {
-  return Array.isArray(value) &&
-    value.every((item) => typeof item === "boolean");
-}

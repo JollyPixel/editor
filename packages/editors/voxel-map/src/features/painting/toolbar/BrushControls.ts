@@ -50,7 +50,12 @@ export class BrushControls extends EditingElement {
   @property({ type: Boolean, reflect: true })
   declare disabled: boolean;
 
-  @state({ hasChanged: availabilityChanged })
+  @state({
+    hasChanged: (
+      next: PaintAvailability,
+      previous: PaintAvailability | undefined
+    ) => previous === undefined || !next.equals(previous)
+  })
   declare _availability: PaintAvailability;
 
   #size = new FieldBinding<number>(this, {
@@ -200,13 +205,6 @@ export class BrushControls extends EditingElement {
   #onGhostToggle(): void {
     this.#brush.ghost = !this.#brush.ghost;
   }
-}
-
-function availabilityChanged(
-  next: PaintAvailability,
-  previous: PaintAvailability | undefined
-): boolean {
-  return previous === undefined || !next.equals(previous);
 }
 
 declare global {

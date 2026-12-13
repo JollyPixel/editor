@@ -58,9 +58,11 @@ export const COLOR_PICKER_OPTIONS: ColorPickerOptions = {
       label: "None"
     },
     ...HARMONY_KINDS.map((kind) => {
+      const words = kind.replace("-", " ");
+
       return {
         value: kind,
-        label: harmonyLabel(kind)
+        label: words.charAt(0).toUpperCase() + words.slice(1)
       };
     })
   ]
@@ -94,12 +96,4 @@ export interface ColorPickerPreferenceSource {
   values(): Readonly<ColorPickerPreferences>;
   update(patch: Partial<ColorPickerPreferences>): void;
   watch(listener: () => void): () => void;
-}
-
-function harmonyLabel(
-  kind: HarmonyKind
-): string {
-  const words = kind.replace("-", " ");
-
-  return words.charAt(0).toUpperCase() + words.slice(1);
 }

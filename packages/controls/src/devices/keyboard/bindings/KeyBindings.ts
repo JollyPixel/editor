@@ -38,8 +38,13 @@ export class KeyBindings {
       repeat = false,
       priority = 0
     } = options;
+    const list = typeof chords === "string" || chords instanceof KeyChord ?
+      [chords] :
+      chords;
     const binding: KeyBinding = {
-      chords: toKeyChords(chords),
+      chords: list.map((chord) => (
+        typeof chord === "string" ? KeyChord.parse(chord) : chord
+      )),
       handler,
       repeat,
       priority,
@@ -95,20 +100,10 @@ export class KeyBindings {
       [] :
       this.#byLetter.get(letter) ?? [];
 
-    return [...new Set([...byCode, ...byLetter])].sort(compareBindings);
+    return [...new Set([...byCode, ...byLetter])].sort(
+      (left, right) => right.priority - left.priority || left.sequence - right.sequence
+    );
   }
-}
-
-function toKeyChords(
-  chords: KeyBindingChords
-): KeyChord[] {
-  const list = typeof chords === "string" || chords instanceof KeyChord ?
-    [chords] :
-    chords;
-
-  return list.map((chord) => (
-    typeof chord === "string" ? KeyChord.parse(chord) : chord
-  ));
 }
 
 function indexBinding(
@@ -142,11 +137,4 @@ function unindexBinding(
   if (bindings.length === 0) {
     index.delete(slot);
   }
-}
-
-function compareBindings(
-  left: KeyBinding,
-  right: KeyBinding
-): number {
-  return right.priority - left.priority || left.sequence - right.sequence;
 }

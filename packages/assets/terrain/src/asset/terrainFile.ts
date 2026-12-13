@@ -24,7 +24,18 @@ export function terrainFile(
   return {
     version: TERRAIN_FILE_VERSION,
     ...manifest,
-    chunks: manifest.chunks.map(fileChunkEntry)
+    chunks: manifest.chunks.map((chunk): ChunkFileEntry => {
+      const { overview, materials, heights, splat, holes, ...entry } = chunk;
+
+      return {
+        ...entry,
+        ...(overview === undefined ? {} : { overview: encodeBase64(overview) }),
+        ...(materials === undefined ? {} : { materials: encodeBase64(materials) }),
+        ...(heights === undefined ? {} : { heights: encodeBase64(heights) }),
+        ...(splat === undefined ? {} : { splat: encodeBase64(splat) }),
+        ...(holes === undefined ? {} : { holes: encodeBase64(holes) })
+      };
+    })
   };
 }
 
@@ -33,35 +44,19 @@ export function terrainFileManifest(
 ): TerrainManifest {
   return {
     ...file,
-    chunks: file.chunks.map(manifestChunkEntry)
-  };
-}
+    chunks: file.chunks.map((chunk): ChunkEntry => {
+      const { overview, materials, heights, splat, holes, ...entry } = chunk;
+      const coord = new ChunkCoord(entry.x, entry.z);
 
-function fileChunkEntry(
-  { overview, materials, heights, splat, holes, ...entry }: ChunkEntry
-): ChunkFileEntry {
-  return {
-    ...entry,
-    ...(overview === undefined ? {} : { overview: encodeBase64(overview) }),
-    ...(materials === undefined ? {} : { materials: encodeBase64(materials) }),
-    ...(heights === undefined ? {} : { heights: encodeBase64(heights) }),
-    ...(splat === undefined ? {} : { splat: encodeBase64(splat) }),
-    ...(holes === undefined ? {} : { holes: encodeBase64(holes) })
-  };
-}
-
-function manifestChunkEntry(
-  { overview, materials, heights, splat, holes, ...entry }: ChunkFileEntry
-): ChunkEntry {
-  const coord = new ChunkCoord(entry.x, entry.z);
-
-  return {
-    ...entry,
-    ...(overview === undefined ? {} : { overview: bytesOrThrow(overview, coord) }),
-    ...(materials === undefined ? {} : { materials: bytesOrThrow(materials, coord) }),
-    ...(heights === undefined ? {} : { heights: bytesOrThrow(heights, coord) }),
-    ...(splat === undefined ? {} : { splat: bytesOrThrow(splat, coord) }),
-    ...(holes === undefined ? {} : { holes: bytesOrThrow(holes, coord) })
+      return {
+        ...entry,
+        ...(overview === undefined ? {} : { overview: bytesOrThrow(overview, coord) }),
+        ...(materials === undefined ? {} : { materials: bytesOrThrow(materials, coord) }),
+        ...(heights === undefined ? {} : { heights: bytesOrThrow(heights, coord) }),
+        ...(splat === undefined ? {} : { splat: bytesOrThrow(splat, coord) }),
+        ...(holes === undefined ? {} : { holes: bytesOrThrow(holes, coord) })
+      };
+    })
   };
 }
 

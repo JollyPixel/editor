@@ -1,12 +1,10 @@
 // Import Third-party Dependencies
-import type { CaptureComparison } from "@jolly-pixel/profiler";
 import { STUDIO_CAPTURE_MAX_FRAMES } from "@jolly-pixel/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 
 // Import Internal Dependencies
 import type { GolemSession } from "../GolemSession.ts";
-import type { GolemCapture } from "../../profiler/GolemProfiler.ts";
 import { jsonResult } from "./results.ts";
 
 // CONSTANTS
@@ -51,7 +49,29 @@ export function registerProfileTools(
         frames
       );
 
-      return jsonResult(rounded(describeCapture(captured)));
+      const { capture } = captured;
+      const summary = capture.summary();
+
+      return jsonResult(rounded({
+        captureId: captured.id,
+        target: captured.target,
+        duration: capture.duration,
+        frameCount: capture.frames.length,
+        frames: summary.frames,
+        metrics: capture.metrics
+          .filter((metric) => summary.metrics[metric.id] !== undefined)
+          .map((metric) => {
+            return {
+              id: metric.id,
+              label: metric.label,
+              group: metric.group,
+              unit: metric.unit,
+              better: metric.better,
+              ...summary.metrics[metric.id]
+            };
+          }),
+        slowestSpans: capture.slowestSpans(kSlowestSpans)
+      }));
     }
   );
 
@@ -72,50 +92,17 @@ export function registerProfileTools(
     },
     async({ before, after }) => {
       const golem = await session.golem();
+      const comparison = golem.profiler.compare(before, after);
 
-      return jsonResult(rounded(describeComparison(golem.profiler.compare(before, after))));
+      return jsonResult(rounded({
+        frames: comparison.frames,
+        changed: comparison.metrics.filter((change) => !change.withinNoise),
+        withinNoise: comparison.metrics
+          .filter((change) => change.withinNoise)
+          .map((change) => change.id)
+      }));
     }
   );
-}
-
-function describeCapture(
-  captured: GolemCapture
-): unknown {
-  const { capture } = captured;
-  const summary = capture.summary();
-
-  return {
-    captureId: captured.id,
-    target: captured.target,
-    duration: capture.duration,
-    frameCount: capture.frames.length,
-    frames: summary.frames,
-    metrics: capture.metrics
-      .filter((metric) => summary.metrics[metric.id] !== undefined)
-      .map((metric) => {
-        return {
-          id: metric.id,
-          label: metric.label,
-          group: metric.group,
-          unit: metric.unit,
-          better: metric.better,
-          ...summary.metrics[metric.id]
-        };
-      }),
-    slowestSpans: capture.slowestSpans(kSlowestSpans)
-  };
-}
-
-function describeComparison(
-  comparison: CaptureComparison
-): unknown {
-  return {
-    frames: comparison.frames,
-    changed: comparison.metrics.filter((change) => !change.withinNoise),
-    withinNoise: comparison.metrics
-      .filter((change) => change.withinNoise)
-      .map((change) => change.id)
-  };
 }
 
 function rounded(

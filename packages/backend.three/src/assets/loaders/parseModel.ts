@@ -75,7 +75,22 @@ async function parseObject(
   const object = loader.parse(text);
   object.name = name;
   if (texture !== undefined && !kMaterialUse.test(text)) {
-    paintObject(object, loadTexture(resourcePath + texture, manager));
+    const map = loadTexture(resourcePath + texture, manager);
+    object.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) {
+        return;
+      }
+
+      const meshMaterials = Array.isArray(child.material) ?
+        child.material :
+        [child.material];
+      for (const material of meshMaterials) {
+        if (material instanceof THREE.MeshPhongMaterial) {
+          material.map = map;
+          material.needsUpdate = true;
+        }
+      }
+    });
   }
 
   return {
@@ -185,7 +200,16 @@ async function loadMaterialLibraries(
     return null;
   }
 
-  const [materials, ...others] = creators.map(preloadMaterials);
+  for (const creator of creators) {
+    creator.preload();
+    for (const material of Object.values(creator.materials)) {
+      if (isMaterialWithMap(material) && material.map) {
+        material.map.magFilter = THREE.NearestFilter;
+      }
+    }
+  }
+
+  const [materials, ...others] = creators;
   for (const other of others) {
     Object.assign(materials.materials, other.materials);
   }
@@ -202,41 +226,6 @@ function loadTexture(
   texture.magFilter = THREE.NearestFilter;
 
   return texture;
-}
-
-function paintObject(
-  object: THREE.Object3D,
-  texture: THREE.Texture
-): void {
-  object.traverse((child) => {
-    if (!(child instanceof THREE.Mesh)) {
-      return;
-    }
-
-    const materials = Array.isArray(child.material) ?
-      child.material :
-      [child.material];
-    for (const material of materials) {
-      if (material instanceof THREE.MeshPhongMaterial) {
-        material.map = texture;
-        material.needsUpdate = true;
-      }
-    }
-  });
-}
-
-function preloadMaterials(
-  materials: MTLLoader.MaterialCreator
-): MTLLoader.MaterialCreator {
-  materials.preload();
-
-  for (const material of Object.values(materials.materials)) {
-    if (isMaterialWithMap(material) && material.map) {
-      material.map.magFilter = THREE.NearestFilter;
-    }
-  }
-
-  return materials;
 }
 
 function isMaterialWithMap(

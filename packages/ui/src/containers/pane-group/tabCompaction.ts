@@ -31,7 +31,10 @@ export function naturalTabsWidth(
   let total = 0;
   let count = 0;
   for (const tab of tabs) {
-    total += tab.tabWidth + missingLabelWidth(tab);
+    const missingLabelWidth = tab.labelHidden ?
+      tab.innerGap + tab.labelContentWidth :
+      Math.max(tab.labelContentWidth - tab.labelWidth, 0);
+    total += tab.tabWidth + missingLabelWidth;
     count++;
   }
 
@@ -43,12 +46,4 @@ export function tabLabelsFit(
   availableWidth: number
 ): boolean {
   return naturalWidth <= availableWidth + kSubpixelTolerance;
-}
-
-function missingLabelWidth(
-  tab: TabExtent
-): number {
-  return tab.labelHidden ?
-    tab.innerGap + tab.labelContentWidth :
-    Math.max(tab.labelContentWidth - tab.labelWidth, 0);
 }

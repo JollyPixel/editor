@@ -15,7 +15,12 @@ export function upcastSceneCommand(
   if (!isStoredCommand(stored)) {
     return stored;
   }
-  if (isInlineEnvironmentChange(stored)) {
+  const { environment } = stored;
+  const isInlineEnvironmentChange = stored.action === "environment-changed" &&
+    typeof environment === "object" &&
+    environment !== null &&
+    !("id" in environment);
+  if (isInlineEnvironmentChange) {
     return {
       ...stored,
       environment: null
@@ -43,15 +48,4 @@ function isStoredCommand(
     stored !== null &&
     "action" in stored &&
     typeof stored.action === "string";
-}
-
-function isInlineEnvironmentChange(
-  stored: StoredCommand
-): boolean {
-  const { environment } = stored;
-
-  return stored.action === "environment-changed" &&
-    typeof environment === "object" &&
-    environment !== null &&
-    !("id" in environment);
 }

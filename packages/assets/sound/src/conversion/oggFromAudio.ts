@@ -7,21 +7,10 @@ import { registerOpusEncoder } from "#opus-encoder";
 import { SOUND_KIND } from "../asset/sound.ts";
 import { OpusEncoderUnavailableError } from "./errors/OpusEncoderUnavailableError.ts";
 
-async function loadMediabunny(): Promise<typeof Mediabunny> {
-  const [mediabunny] = await Promise.all([
-    import("mediabunny"),
-    registerOpusEncoder().catch((error: unknown) => {
-      throw new OpusEncoderUnavailableError({ cause: error });
-    })
-  ]);
-
-  return mediabunny;
-}
-
 export async function oggContentFromAudio(
   content: Uint8Array
 ): Promise<Uint8Array> {
-  const {
+  const [{
     ALL_FORMATS,
     BufferSource,
     BufferTarget,
@@ -31,7 +20,12 @@ export async function oggContentFromAudio(
     Output,
     QUALITY_MEDIUM,
     UnsupportedInputFormatError
-  } = await loadMediabunny();
+  }] = await Promise.all([
+    import("mediabunny"),
+    registerOpusEncoder().catch((error: unknown) => {
+      throw new OpusEncoderUnavailableError({ cause: error });
+    })
+  ]);
 
   using input = new Input({
     source: new BufferSource(content),

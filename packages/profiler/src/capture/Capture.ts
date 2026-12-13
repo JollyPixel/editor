@@ -71,7 +71,9 @@ export class Capture {
     }
 
     this.startedAt = data.startedAt;
-    this.metrics = Object.freeze(data.metrics.map(freezeMetric));
+    this.metrics = Object.freeze(data.metrics.map(
+      ({ id, label, unit, group, better }) => Object.freeze({ id, label, unit, group, better })
+    ));
     this.samples = Object.freeze(data.samples.map((sample) => Object.freeze({
       time: sample.time,
       values: Object.freeze({ ...sample.values })
@@ -79,7 +81,16 @@ export class Capture {
     this.frames = Object.freeze(data.frames
       .map((frame, index) => freezeInterval(frame, `frame ${index}`))
       .toSorted((left, right) => left.start - right.start));
-    this.spans = Object.freeze(data.spans.map(freezeSpan));
+    this.spans = Object.freeze(data.spans.map((span, index): CaptureSpan => {
+      const { name, track, args } = span;
+
+      return Object.freeze({
+        name,
+        track: track ?? DEFAULT_SPAN_TRACK,
+        ...freezeInterval(span, `span ${index}`),
+        args: args === undefined ? undefined : Object.freeze({ ...args })
+      });
+    }));
   }
 
   get duration(): number {
@@ -135,14 +146,6 @@ export class Capture {
   }
 }
 
-function freezeMetric(
-  metric: CaptureMetric
-): CaptureMetric {
-  const { id, label, unit, group, better } = metric;
-
-  return Object.freeze({ id, label, unit, group, better });
-}
-
 function freezeInterval(
   interval: StatsFrame,
   label: string
@@ -156,18 +159,4 @@ function freezeInterval(
   }
 
   return Object.freeze({ start, duration });
-}
-
-function freezeSpan(
-  span: CaptureSpanData,
-  index: number
-): CaptureSpan {
-  const { name, track, args } = span;
-
-  return Object.freeze({
-    name,
-    track: track ?? DEFAULT_SPAN_TRACK,
-    ...freezeInterval(span, `span ${index}`),
-    args: args === undefined ? undefined : Object.freeze({ ...args })
-  });
 }

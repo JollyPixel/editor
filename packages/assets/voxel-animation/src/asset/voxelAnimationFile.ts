@@ -54,7 +54,14 @@ export function compactVoxelAnimationFile(
     clips: file.clips.map((clip) => {
       return {
         ...clip,
-        tracks: clip.tracks.map(compactTrack)
+        tracks: clip.tracks.map((track): CompactAnimationTrack => mapTrackKeys(
+          track,
+          ({ interpolation, ...key }) => (
+            interpolation === kDefaultInterpolation ?
+              key :
+              { ...key, interpolation }
+          )
+        ))
       };
     })
   };
@@ -68,26 +75,13 @@ export function expandVoxelAnimationFile(
     clips: compact.clips.map((clip) => {
       return {
         ...clip,
-        tracks: clip.tracks.map(expandTrack)
+        tracks: clip.tracks.map((track): AnimationTrackJSON => mapTrackKeys(
+          track,
+          ({ interpolation = kDefaultInterpolation, ...key }) => {
+            return { ...key, interpolation };
+          }
+        ))
       };
     })
   };
-}
-
-function compactTrack(
-  track: AnimationTrackJSON
-): CompactAnimationTrack {
-  return mapTrackKeys(track, ({ interpolation, ...key }) => (
-    interpolation === kDefaultInterpolation ?
-      key :
-      { ...key, interpolation }
-  ));
-}
-
-function expandTrack(
-  compact: CompactAnimationTrack
-): AnimationTrackJSON {
-  return mapTrackKeys(compact, ({ interpolation = kDefaultInterpolation, ...key }) => {
-    return { ...key, interpolation };
-  });
 }

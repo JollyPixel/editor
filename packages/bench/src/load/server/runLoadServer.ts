@@ -23,10 +23,10 @@ export function runLoadServer(
       probe.mark();
     }
     else {
-      reply({
+      process.send?.({
         type: "sample",
         sample: probe.sample()
-      });
+      } satisfies ServerEvent);
     }
   });
   process.on("disconnect", () => void close());
@@ -34,16 +34,10 @@ export function runLoadServer(
   httpServer.listen(0, "127.0.0.1", () => {
     const address = httpServer.address();
     if (address !== null && typeof address === "object") {
-      reply({
+      process.send?.({
         type: "listening",
         port: address.port
-      });
+      } satisfies ServerEvent);
     }
   });
-}
-
-function reply(
-  event: ServerEvent
-): void {
-  process.send?.(event);
 }

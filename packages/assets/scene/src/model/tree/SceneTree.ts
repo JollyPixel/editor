@@ -24,11 +24,7 @@ import type {
   SceneTemplateView
 } from "../types.ts";
 import type { OverrideGroup } from "../changes/OverrideChange.ts";
-import {
-  acceptsSceneCommand,
-  applySceneCommand,
-  placeSceneCommand
-} from "../command/sceneCommands.ts";
+import { sceneCommandSpec } from "../command/sceneCommands.ts";
 import type { SceneStore } from "../command/SceneCommandSpec.ts";
 import { ComponentOwners } from "./ComponentOwners.ts";
 import { ownedCopy } from "../ownedCopy.ts";
@@ -457,19 +453,27 @@ export class SceneTree {
   placeable(
     command: SceneCommand
   ): SceneCommand {
-    return placeSceneCommand(this, command);
+    if (!("beforeId" in command) || (sceneCommandSpec(command).slot?.(this, command) ?? true)) {
+      return command;
+    }
+
+    const { beforeId: _beforeId, ...placed } = command;
+
+    return placed;
   }
 
   accepts(
     command: SceneCommand
   ): boolean {
-    return acceptsSceneCommand(this, command);
+    const spec = sceneCommandSpec(command);
+
+    return (spec.slot?.(this, command) ?? true) && spec.accepts(this, command);
   }
 
   apply(
     command: SceneCommand
   ): void {
-    applySceneCommand(this.#store, command);
+    sceneCommandSpec(command).apply(this.#store, command);
   }
 
   load(

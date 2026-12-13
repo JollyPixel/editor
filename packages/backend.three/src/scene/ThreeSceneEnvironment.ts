@@ -144,7 +144,14 @@ export class ThreeSceneEnvironment implements Systems.SceneEnvironment {
 
     this.sun.color.set(sun.color);
     this.sun.intensity = sun.intensity;
-    sunDirection(sun, this.#sunDirection);
+    const azimuth = THREE.MathUtils.degToRad(sun.azimuth);
+    const elevation = THREE.MathUtils.degToRad(sun.elevation);
+    const horizontal = Math.cos(elevation);
+    this.#sunDirection.set(
+      horizontal * Math.sin(azimuth),
+      Math.sin(elevation),
+      horizontal * Math.cos(azimuth)
+    );
     this.aimSun();
   }
 
@@ -288,19 +295,4 @@ export class ThreeSceneEnvironment implements Systems.SceneEnvironment {
     this.#room?.dispose();
     this.#room = null;
   }
-}
-
-function sunDirection(
-  sun: Readonly<Systems.EnvironmentSunFile>,
-  target: THREE.Vector3
-): THREE.Vector3 {
-  const azimuth = THREE.MathUtils.degToRad(sun.azimuth);
-  const elevation = THREE.MathUtils.degToRad(sun.elevation);
-  const horizontal = Math.cos(elevation);
-
-  return target.set(
-    horizontal * Math.sin(azimuth),
-    Math.sin(elevation),
-    horizontal * Math.cos(azimuth)
-  );
 }

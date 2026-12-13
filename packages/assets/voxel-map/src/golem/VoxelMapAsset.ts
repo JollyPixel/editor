@@ -166,7 +166,11 @@ export class VoxelMapAsset extends GolemAsset<VoxelWorldCommand, SyncedVoxelMap>
     const { world } = this.synced.voxels;
     const voxelAt = layer === null ?
       (position: VoxelCoord) => world.voxelWithLayerAt(position) :
-      (position: VoxelCoord) => layerVoxel(layer, position);
+      (position: VoxelCoord) => {
+        const entry = layer.voxelAt(position);
+
+        return entry === undefined ? undefined : { entry, layer };
+      };
     const cells: MapCell[] = [];
     for (const position of new VoxelBox(input).cells()) {
       const found = voxelAt(position);
@@ -365,15 +369,6 @@ export class VoxelMapAsset extends GolemAsset<VoxelWorldCommand, SyncedVoxelMap>
 
     return layer;
   }
-}
-
-function layerVoxel(
-  layer: VoxelLayer,
-  position: VoxelCoord
-): { entry: { blockId: number; }; layer: VoxelLayer; } | undefined {
-  const entry = layer.voxelAt(position);
-
-  return entry === undefined ? undefined : { entry, layer };
 }
 
 function editedCell(

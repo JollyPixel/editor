@@ -19,7 +19,27 @@ const kCurves: Record<
   Systems.SoundDistanceModel,
   (spatial: SpatialSettings) => FalloffCurve
 > = {
-  linear: linearCurve,
+  linear: (spatial) => {
+    const near = Math.min(spatial.refDistance, spatial.maxDistance);
+    const far = Math.max(spatial.refDistance, spatial.maxDistance);
+    const rolloff = clamp(spatial.rolloffFactor, 0, 1);
+
+    return {
+      gain: (distance) => (near === far ?
+        1 - rolloff :
+        1 - rolloff * (clamp(distance, near, far) - near) / (far - near)),
+      distanceAt: (gain) => {
+        if (gain >= 1) {
+          return near;
+        }
+
+        return gain < 1 - rolloff ?
+          Number.POSITIVE_INFINITY :
+          near + (1 - gain) / rolloff * (far - near);
+      },
+      fadeEnd: () => far
+    };
+  },
   inverse: (spatial) => {
     const { rolloffFactor: rolloff } = spatial;
 
@@ -76,30 +96,6 @@ export class DistanceFalloff {
 
     return clamp(reach, kMinReach, kMaxReach);
   }
-}
-
-function linearCurve(
-  spatial: SpatialSettings
-): FalloffCurve {
-  const near = Math.min(spatial.refDistance, spatial.maxDistance);
-  const far = Math.max(spatial.refDistance, spatial.maxDistance);
-  const rolloff = clamp(spatial.rolloffFactor, 0, 1);
-
-  return {
-    gain: (distance) => (near === far ?
-      1 - rolloff :
-      1 - rolloff * (clamp(distance, near, far) - near) / (far - near)),
-    distanceAt: (gain) => {
-      if (gain >= 1) {
-        return near;
-      }
-
-      return gain < 1 - rolloff ?
-        Number.POSITIVE_INFINITY :
-        near + (1 - gain) / rolloff * (far - near);
-    },
-    fadeEnd: () => far
-  };
 }
 
 function refCurve(

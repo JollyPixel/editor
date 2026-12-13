@@ -169,7 +169,8 @@ export class TransformLiveSync {
     clientId: string
   ): void {
     const stream = this.#stop(clientId);
-    if (stream !== undefined && !commitLandsAsStreamed(stream)) {
+    const commitLandsAsStreamed = stream?.view === null;
+    if (stream !== undefined && !commitLandsAsStreamed) {
       this.#repose(stream.uuid);
     }
   }
@@ -207,12 +208,6 @@ export class TransformLiveSync {
       this.#blocks.applyTransform(uuid, transform);
     }
   }
-}
-
-function commitLandsAsStreamed(
-  stream: LiveStream
-): boolean {
-  return stream.view === null;
 }
 
 function decodeLivePayload(

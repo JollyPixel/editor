@@ -11,10 +11,6 @@ import type {
   Vec2
 } from "../../types.ts";
 
-function singlePixel(): number {
-  return 1;
-}
-
 export interface FillModeOptions {
   fill: FillEngine;
   highlight: BrushHighlightView;
@@ -58,7 +54,7 @@ export class FillMode extends InteractionMode {
     this.#highlight.update(
       position?.x ?? null,
       position?.y ?? null,
-      singlePixel
+      () => 1
     );
   }
 }

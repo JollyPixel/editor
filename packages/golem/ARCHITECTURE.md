@@ -100,6 +100,6 @@ flowchart TB
 
 - A second peer on the token, next to the MCP server's golem. It runs one turn at a time.
 - Its state lives in presence, so the server keeps nothing.
-- Code: `src/bridge/`, `src/bin/runBridge.ts`.
+- Code: `src/bridge/`, the `bridge` command of `src/bin/jolly-golem.ts`.
 
 API: [Golem](./docs/Golem.md), [GolemAsset](./docs/GolemAsset.md), [ChatChannel](./docs/ChatChannel.md), [MCP server](./docs/Mcp.md), [Bridge](./docs/Bridge.md).

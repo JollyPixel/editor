@@ -9,7 +9,6 @@ import {
   isPlainId
 } from "../sceneLimits.ts";
 import type {
-  SceneActorPlacement,
   SceneActorView,
   SceneNodeView
 } from "../types.ts";
@@ -25,12 +24,6 @@ export interface NodeListContext {
   hasComponent(id: string): boolean;
   isOuterParent(node: SceneNodeView, index: number): boolean;
   isOwnScene(sceneId: string): boolean;
-}
-
-function isAnchorWithoutParent(
-  placement: Readonly<SceneActorPlacement>
-): boolean {
-  return placement.anchor !== undefined && placement.parentId === null;
 }
 
 export function findNodeListProblem(
@@ -133,7 +126,7 @@ function findActorProblem(
   if (actor.overrides !== undefined && actor.prefab === undefined && actor.template === undefined) {
     return new InvalidEntryError("actor", actor.id, "has overrides but no prefab or template");
   }
-  if (isAnchorWithoutParent(actor)) {
+  if (actor.anchor !== undefined && actor.parentId === null) {
     return new InvalidEntryError("actor", actor.id, "has an anchor but no parent");
   }
   if (actor.anchor !== undefined && parent !== undefined && isSceneFolder(parent)) {

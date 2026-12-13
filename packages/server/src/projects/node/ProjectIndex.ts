@@ -48,7 +48,12 @@ export class ProjectIndex {
 
     return statuses.flatMap((status) => {
       const membership = membershipOf(status);
-      if (membership === null && !discoverable(status)) {
+      const { unavailable, access } = status;
+      const discoverable = unavailable === null &&
+        access !== null &&
+        access.listed &&
+        access.join !== "invite";
+      if (membership === null && !discoverable) {
         return [];
       }
 
@@ -131,15 +136,4 @@ function projectMembership(
       status: "active",
       role: membership.role
     };
-}
-
-function discoverable(
-  status: ProjectStatus
-): boolean {
-  const { unavailable, access } = status;
-
-  return unavailable === null &&
-    access !== null &&
-    access.listed &&
-    access.join !== "invite";
 }

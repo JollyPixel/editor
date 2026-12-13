@@ -115,7 +115,10 @@ class LoggerState {
       let matcher = this.#matchers.get(pattern);
 
       if (!matcher) {
-        matcher = compileNamespacePattern(pattern);
+        const parts = pattern.split(".");
+        matcher = compileSegments(
+          parts.at(-1) === "*" ? parts.with(-1, "**") : parts
+        );
         this.#matchers.set(pattern, matcher);
       }
 
@@ -319,14 +322,4 @@ export class Logger {
       );
     }
   }
-}
-
-function compileNamespacePattern(
-  pattern: string
-): PathMatcher {
-  const parts = pattern.split(".");
-
-  return compileSegments(
-    parts.at(-1) === "*" ? parts.with(-1, "**") : parts
-  );
 }

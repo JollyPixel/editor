@@ -84,7 +84,17 @@ export class BakedRoomEnvironment {
       this.#upload(renderer, target);
     }
     else {
-      generateRoomEnvironment(renderer, target);
+      const room = new RoomEnvironment();
+      const generator = new THREE.PMREMGenerator(renderer);
+      try {
+        generator.fromScene(room, 0.04, 0.1, 100, {
+          renderTarget: target
+        });
+      }
+      finally {
+        generator.dispose();
+        room.dispose();
+      }
     }
 
     return target;
@@ -126,22 +136,5 @@ export class BakedRoomEnvironment {
       }
       offset += count;
     }
-  }
-}
-
-function generateRoomEnvironment(
-  renderer: THREE.Renderer,
-  target: THREE.CubeRenderTarget
-): void {
-  const room = new RoomEnvironment();
-  const generator = new THREE.PMREMGenerator(renderer);
-  try {
-    generator.fromScene(room, 0.04, 0.1, 100, {
-      renderTarget: target
-    });
-  }
-  finally {
-    generator.dispose();
-    room.dispose();
   }
 }

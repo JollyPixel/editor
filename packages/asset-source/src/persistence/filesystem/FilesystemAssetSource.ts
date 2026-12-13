@@ -159,7 +159,14 @@ export class FilesystemAssetSource implements AssetSource {
     const folder = await this.#tree.contain(assetPath);
     const nested = await this.#tree.subdirectoriesDeepestFirst(folder);
     for (const directory of [...nested, folder]) {
-      await removeEmptyDirectory(directory);
+      try {
+        await fs.rmdir(directory);
+      }
+      catch (error: any) {
+        if (!kIgnoredRmdirCodes.has(error.code)) {
+          throw error;
+        }
+      }
     }
   }
 
@@ -177,18 +184,5 @@ export class FilesystemAssetSource implements AssetSource {
     );
 
     return () => watcher.close();
-  }
-}
-
-async function removeEmptyDirectory(
-  directory: string
-): Promise<void> {
-  try {
-    await fs.rmdir(directory);
-  }
-  catch (error: any) {
-    if (!kIgnoredRmdirCodes.has(error.code)) {
-      throw error;
-    }
   }
 }

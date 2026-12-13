@@ -55,8 +55,18 @@ export class BuiltPlayer implements GamePlayer, PlayerPageSource {
     const manifest = await this.#manifest();
     const page = await this.html();
     const files = new Map<string, Uint8Array>();
-    const entries = [PLAY_PAGE_PATH, ...importedEntries(manifest, page)];
-    const excluded = new Set([PLAYER_STATS_STREAM_SOURCE, ...unusedPhysics(engines)]);
+    const imported = new Set(Object.values(PlayerPage.parse(page).imports).map(
+      (url) => path.posix.join(PLAY_PAGE_DIR, url)
+    ));
+    const entries = [
+      PLAY_PAGE_PATH,
+      ...Object.keys(manifest).filter((key) => imported.has(manifest[key].file))
+    ];
+    const used = new Set(engines);
+    const excluded = new Set([
+      PLAYER_STATS_STREAM_SOURCE,
+      ...PHYSICS_ENGINES.filter((engine) => !used.has(engine)).map(playerPhysicsSource)
+    ]);
     for (const file of loadedFiles(manifest, entries, excluded)) {
       files.set(file, await fs.readFile(path.join(this.#directory, file)));
     }
@@ -84,29 +94,6 @@ export class BuiltPlayer implements GamePlayer, PlayerPageSource {
 
     return kBuildManifestSchema.parse(JSON.parse(text));
   }
-}
-
-function importedEntries(
-  manifest: BuildManifest,
-  page: string
-): string[] {
-  const imported = new Set(Object.values(PlayerPage.parse(page).imports).map(
-    (url) => path.posix.join(PLAY_PAGE_DIR, url)
-  ));
-
-  return Object.keys(manifest).filter(
-    (key) => imported.has(manifest[key].file)
-  );
-}
-
-function unusedPhysics(
-  engines: Iterable<PhysicsEngine>
-): string[] {
-  const used = new Set(engines);
-
-  return PHYSICS_ENGINES
-    .filter((engine) => !used.has(engine))
-    .map(playerPhysicsSource);
 }
 
 function loadedFiles(

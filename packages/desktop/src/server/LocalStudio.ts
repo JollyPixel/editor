@@ -128,7 +128,10 @@ export async function openStudioServer(
   options: ServerOptions,
   onProjectsChanged: () => void
 ): Promise<OpenedServer> {
-  const files = new StudioFiles(installedStudio());
+  const studioRoot = path.dirname(
+    fileURLToPath(import.meta.resolve("@jolly-pixel/studio/package.json"))
+  );
+  const files = new StudioFiles(studioRoot);
   const hosting = ProjectHosting.list(options.state, options.folder);
   const server = await JollyServer.open({
     hosting,
@@ -162,10 +165,4 @@ export async function openStudioServer(
 
     throw error;
   }
-}
-
-function installedStudio(): string {
-  return path.dirname(
-    fileURLToPath(import.meta.resolve("@jolly-pixel/studio/package.json"))
-  );
 }

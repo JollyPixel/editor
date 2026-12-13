@@ -69,12 +69,6 @@ function unsavedChanges(
   return `"${tab.label}" has changes the server has not received.`;
 }
 
-function prewarmWebGPU(): void {
-  if ("gpu" in navigator) {
-    void navigator.gpu.requestAdapter().catch(() => null);
-  }
-}
-
 async function boot(): Promise<void> {
   const appearance = new StudioAppearance({
     page: new PageAppearance(document),
@@ -136,7 +130,11 @@ async function boot(): Promise<void> {
     })
   });
 
-  whenIdle(prewarmWebGPU);
+  whenIdle(() => {
+    if ("gpu" in navigator) {
+      void navigator.gpu.requestAdapter().catch(() => null);
+    }
+  });
   settingsConsole(editorConsole.commands, studio, settings);
   docsConsole(editorConsole.commands, studio, docs);
   if (user.online) {

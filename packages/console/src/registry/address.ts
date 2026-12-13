@@ -1,9 +1,3 @@
-export function lastSegment(
-  address: string
-): string {
-  return address.slice(address.lastIndexOf(".") + 1);
-}
-
 export function parentAddress(
   address: string
 ): string {

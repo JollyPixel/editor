@@ -23,8 +23,8 @@ import {
 } from "../auth/IssuedCredentials.ts";
 import { SecretToken } from "../auth/SecretToken.ts";
 import type { Invitation } from "../invitation/Invitation.ts";
-import { assertRedeemable } from "../invitation/Invitations.ts";
 import { InvitationNotFoundError } from "../invitation/errors/InvitationNotFoundError.ts";
+import { InvitationRefusedError } from "../invitation/errors/InvitationRefusedError.ts";
 import { AccessRequestsFullError } from "../registration/errors/AccessRequestsFullError.ts";
 import { AccountPendingError } from "../registration/errors/AccountPendingError.ts";
 import type { RegisterOptions } from "../registration/RegisterOptions.ts";
@@ -220,7 +220,19 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
     if (invitation === null || !this.isAdmin(invitation.createdBy)) {
       throw new InvitationNotFoundError();
     }
-    assertRedeemable(invitation, verifiedEmails, this.#roles);
+    if (
+      invitation.email !== null &&
+      !verifiedEmails.some((email) => email.toLowerCase() === invitation.email)
+    ) {
+      throw new InvitationRefusedError(
+        "the invitation is for another email address"
+      );
+    }
+    if (!this.#roles.has(invitation.role)) {
+      throw new InvitationRefusedError(
+        `the invited role "${invitation.role}" is no longer a role of the project`
+      );
+    }
 
     return invitation;
   }

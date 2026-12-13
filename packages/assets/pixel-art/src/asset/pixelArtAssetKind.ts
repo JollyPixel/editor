@@ -30,7 +30,6 @@ import {
   PIXEL_ART_KIND,
   pixelArtContentFromPng
 } from "./pixelArt.ts";
-import { summarizePixelChange } from "./summarizePixelChange.ts";
 import { applyPixelCommand } from "../network/arbiter/PixelCommandApplier.ts";
 import {
   encodePixelSnapshot,
@@ -47,6 +46,7 @@ import { correctPixelCommand } from "../network/arbiter/PixelCorrection.ts";
 import type { PixelWireCommand } from "../network/protocol/types.ts";
 
 // CONSTANTS
+const kChannels = 4;
 const kDefaultSize: Vec2 = {
   x: 32,
   y: 32
@@ -179,7 +179,31 @@ export function pixelArtAssetKind(
       before: PixelArtState,
       after: PixelArtState
     ): string | null {
-      return summarizePixelChange(before.document.buffer, after.document.buffer);
+      const from = before.document.buffer.size();
+      const to = after.document.buffer.size();
+      if (from.x !== to.x || from.y !== to.y) {
+        return `resized from ${from.x}×${from.y} to ${to.x}×${to.y}`;
+      }
+
+      const left = before.document.buffer.pixels();
+      const right = after.document.buffer.pixels();
+      let changed = 0;
+      for (let offset = 0; offset < right.length; offset += kChannels) {
+        if (
+          left[offset] !== right[offset] ||
+          left[offset + 1] !== right[offset + 1] ||
+          left[offset + 2] !== right[offset + 2] ||
+          left[offset + 3] !== right[offset + 3]
+        ) {
+          changed++;
+        }
+      }
+
+      if (changed === 0) {
+        return null;
+      }
+
+      return changed === 1 ? "1 pixel changed" : `${changed} pixels changed`;
     },
 
     commands: {

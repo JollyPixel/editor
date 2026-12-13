@@ -47,8 +47,18 @@ export class AccountsDatabase implements Disposable {
   constructor(
     db: SqliteDatabase
   ) {
+    const version = db.get(kVersionRowSchema, "PRAGMA user_version")?.user_version ?? 0;
+    const written = db.get(
+      z.unknown(),
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"
+    ) !== undefined;
+    if (written && version !== SCHEMA_VERSION) {
+      throw new Error(
+        `The accounts database has schema version ${version} and this server ` +
+        `reads version ${SCHEMA_VERSION}: delete it to start over.`
+      );
+    }
     this.#db = db;
-    assertSchemaVersion(db);
     this.#db.exec(SQL_SCHEMA);
     this.accounts = new AccountRepository(db);
     this.memberships = new MembershipRepository(db);
@@ -82,21 +92,5 @@ export class AccountsDatabase implements Disposable {
 
   [Symbol.dispose](): void {
     this.close();
-  }
-}
-
-function assertSchemaVersion(
-  db: SqliteDatabase
-): void {
-  const version = db.get(kVersionRowSchema, "PRAGMA user_version")?.user_version ?? 0;
-  const written = db.get(
-    z.unknown(),
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"
-  ) !== undefined;
-  if (written && version !== SCHEMA_VERSION) {
-    throw new Error(
-      `The accounts database has schema version ${version} and this server ` +
-      `reads version ${SCHEMA_VERSION}: delete it to start over.`
-    );
   }
 }

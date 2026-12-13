@@ -332,7 +332,8 @@ export class Timeline extends LitElement {
   #renderRuler(
     view: TimelineView
   ): TemplateResult {
-    const step = rulerStep(view.frames);
+    const step = kRulerSteps.find((candidate) => view.frames / candidate <= kMaxRulerLabels) ??
+      kWidestRulerStep;
     const marks = Array.from(
       { length: Math.floor(view.frames / step) + 1 },
       (_, index) => index * step
@@ -553,12 +554,6 @@ function keyTickAt(
   return key instanceof HTMLElement && key.classList.contains("key") ?
     Number(key.dataset.tick) :
     null;
-}
-
-function rulerStep(
-  frames: number
-): number {
-  return kRulerSteps.find((step) => frames / step <= kMaxRulerLabels) ?? kWidestRulerStep;
 }
 
 function percent(

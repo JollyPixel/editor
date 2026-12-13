@@ -204,6 +204,10 @@ export function assetRoomOutboundProtocol(
   relay: readonly Schema[] = [],
   part?: Schema
 ): MessageProtocol {
+  const catchUpItems = command.variants.length === 0 ?
+    z.unknown() :
+    z.union(command.variants.map(({ schema }) => schema));
+
   return new MessageProtocol(
     z.union([
       syncVariant(SNAPSHOT_EVENT, "snapshot", snapshot),
@@ -213,7 +217,12 @@ export function assetRoomOutboundProtocol(
       ...command.variants.map(
         ({ event, schema }) => syncVariant(event, "correction", schema)
       ),
-      catchUpVariant(command),
+      withEvent(z.object({
+        type: z.literal("catch-up"),
+        data: z.array(catchUpItems),
+        version: kNonNegativeInt,
+        acks: z.optional(kAcksSchema)
+      }), CATCH_UP_EVENT),
       withEvent(z.object({
         type: z.literal(ASSET_ROOM_INLINE_SNAPSHOT),
         data: snapshot,
@@ -221,7 +230,11 @@ export function assetRoomOutboundProtocol(
       }), SNAPSHOT_EVENT),
       kAssetRoomDeletedSchema,
       kAssetRoomRejectedSchema,
-      ...part === undefined ? [] : [partsVariant(part)],
+      ...part === undefined ? [] : [z.object({
+        type: z.literal(ASSET_ROOM_PARTS),
+        version: kNonNegativeInt,
+        parts: z.record(z.string(), z.nullable(part))
+      })],
       ...relay
     ]),
     {
@@ -249,7 +262,23 @@ function compileProtocols(
   command: MessageProtocol,
   relay: AssetRelaySchemas | undefined
 ): CompiledProtocols {
-  const inbound = inboundProtocol(command, relay?.inbound ?? []);
+  const requests = kPartRequests.map((tag) => z.object({
+    [command.discriminator]: z.literal(tag),
+    parts: kPartIdsSchema
+  }));
+  const inbound = new MessageProtocol(
+    z.union([
+      ...command.variants.map(({ schema }) => schema),
+      ...relay?.inbound ?? [],
+      ...requests,
+      z.object({
+        [command.discriminator]: z.literal(ASSET_ROOM_INLINE_SNAPSHOT)
+      })
+    ]),
+    {
+      discriminator: command.discriminator
+    }
+  );
   const commandTags = new Set(command.variants.map(({ tag }) => tag));
   const relayTags = new Set<string>();
   for (const { tag } of inbound.variants.slice(command.variants.length)) {
@@ -282,40 +311,6 @@ function compileProtocols(
   };
 }
 
-function inboundProtocol(
-  command: MessageProtocol,
-  relay: readonly Schema[]
-): MessageProtocol {
-  const requests = kPartRequests.map((tag) => z.object({
-    [command.discriminator]: z.literal(tag),
-    parts: kPartIdsSchema
-  }));
-
-  return new MessageProtocol(
-    z.union([
-      ...command.variants.map(({ schema }) => schema),
-      ...relay,
-      ...requests,
-      z.object({
-        [command.discriminator]: z.literal(ASSET_ROOM_INLINE_SNAPSHOT)
-      })
-    ]),
-    {
-      discriminator: command.discriminator
-    }
-  );
-}
-
-function partsVariant(
-  part: Schema
-): Schema {
-  return z.object({
-    type: z.literal(ASSET_ROOM_PARTS),
-    version: kNonNegativeInt,
-    parts: z.record(z.string(), z.nullable(part))
-  });
-}
-
 function syncVariant(
   event: string,
   type: SyncMessageType,
@@ -326,19 +321,4 @@ function syncVariant(
     data,
     ...kSyncOptionalProperties[type]
   }), event);
-}
-
-function catchUpVariant(
-  command: MessageProtocol
-): Schema {
-  const items = command.variants.length === 0 ?
-    z.unknown() :
-    z.union(command.variants.map(({ schema }) => schema));
-
-  return withEvent(z.object({
-    type: z.literal("catch-up"),
-    data: z.array(items),
-    version: kNonNegativeInt,
-    acks: z.optional(kAcksSchema)
-  }), CATCH_UP_EVENT);
 }

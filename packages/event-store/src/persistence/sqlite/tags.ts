@@ -124,7 +124,10 @@ export class SqliteTagTable implements TagLog {
       );
     }
     catch (error) {
-      if (isUniqueViolation(error)) {
+      const isUniqueViolation = error instanceof Error &&
+        "errcode" in error &&
+        error.errcode === kUniqueConstraintFailed;
+      if (isUniqueViolation) {
         throw new EventTagConflictError(
           record.assetId,
           record.name,
@@ -149,12 +152,4 @@ function toTag(
   });
 
   return record.toEventTag();
-}
-
-function isUniqueViolation(
-  error: unknown
-): boolean {
-  return error instanceof Error &&
-    "errcode" in error &&
-    error.errcode === kUniqueConstraintFailed;
 }

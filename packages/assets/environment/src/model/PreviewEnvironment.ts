@@ -102,9 +102,13 @@ export class PreviewEnvironment extends Emitter<PreviewEnvironmentEvents> {
     const environments = Array.from(this.#catalog.records())
       .filter((record) => record.kind === ENVIRONMENT_KIND)
       .map((record) => {
+        const name = record.path.slice(record.path.lastIndexOf("/") + 1);
+
         return {
           value: record.id,
-          label: environmentName(record.path)
+          label: name.endsWith(ENVIRONMENT_EXTENSION) ?
+            name.slice(0, -ENVIRONMENT_EXTENSION.length) :
+            name
         };
       })
       .sort((left, right) => left.label.localeCompare(right.label));
@@ -140,14 +144,4 @@ export class PreviewEnvironment extends Emitter<PreviewEnvironmentEvents> {
     this.#unsubscribe();
     this.#link.dispose();
   }
-}
-
-function environmentName(
-  path: string
-): string {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-
-  return name.endsWith(ENVIRONMENT_EXTENSION) ?
-    name.slice(0, -ENVIRONMENT_EXTENSION.length) :
-    name;
 }

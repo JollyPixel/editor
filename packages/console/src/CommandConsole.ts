@@ -22,14 +22,11 @@ import {
   accessVariable,
   peekValue,
   restoreVariable,
-  restoreVariables,
   writeVariable,
   type VariableRestore
 } from "./execution/variables.ts";
-import {
-  formatValue,
-  promptLiteral
-} from "./input/coerce.ts";
+import { formatValue } from "./input/coerce.ts";
+import { quote } from "./input/tokenize.ts";
 import { parentAddress } from "./registry/address.ts";
 import { Registry } from "./registry/Registry.ts";
 import { ScopedRegistry } from "./registry/ScopedRegistry.ts";
@@ -228,7 +225,11 @@ export class CommandConsole extends Emitter<
           error: message
         };
       }
-      lines.push(`${change.address} ${promptLiteral(change.value)}`);
+      const { value } = change;
+      const literal = typeof value === "object" ?
+        formatValue(value) :
+        quote(String(value));
+      lines.push(`${change.address} ${literal}`);
     }
 
     if (lines.length > 0) {
@@ -239,7 +240,13 @@ export class CommandConsole extends Emitter<
         kind: "script",
         addresses: draft.changes.map((change) => change.address),
         line: `script (${lines.join(", ")})`,
-        revert: restoreVariables(this.#registry, restores)
+        revert: async() => {
+          for (const { address, previous } of restores.toReversed()) {
+            if (this.#registry.resolveVariable(address) !== undefined) {
+              await restoreVariable(this.#registry, address, previous)();
+            }
+          }
+        }
       });
     }
 

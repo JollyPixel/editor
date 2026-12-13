@@ -2,12 +2,7 @@
 import fs from "node:fs/promises";
 
 // Import Third-party Dependencies
-import {
-  MAX_BATCH_COMMANDS,
-  type GolemAsset,
-  type GolemIntent,
-  type GolemIntents
-} from "@jolly-pixel/golem.kit";
+import { MAX_BATCH_COMMANDS } from "@jolly-pixel/golem.kit";
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 
@@ -84,7 +79,11 @@ export function registerAssetTools(
       const golem = await session.golem();
       const asset = await golem.open(assetId);
       const { intents } = golem.kinds.contribution(asset.kind);
-      const result = await findIntent(asset.kind, intents, intent).run(asset, input);
+      if (!Object.hasOwn(intents, intent)) {
+        throw new UnknownIntentError(asset.kind, intent, Object.keys(intents));
+      }
+
+      const result = await intents[intent].run(asset, input);
       await asset.settled();
 
       return jsonResult({
@@ -155,16 +154,4 @@ export function registerAssetTools(
       });
     }
   );
-}
-
-function findIntent(
-  kind: string,
-  intents: GolemIntents<GolemAsset>,
-  name: string
-): GolemIntent<GolemAsset> {
-  if (!Object.hasOwn(intents, name)) {
-    throw new UnknownIntentError(kind, name, Object.keys(intents));
-  }
-
-  return intents[name];
 }

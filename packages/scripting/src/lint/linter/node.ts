@@ -90,11 +90,32 @@ export async function lintScript(
       report = await oxlint(dir, file, kDefaultConfig);
     }
 
-    const diagnostics = toDiagnostics(report, text);
+    const bytes = Buffer.from(text);
+    const diagnostics = report.diagnostics.map((diagnostic): ScriptDiagnostic => {
+      const span = diagnostic.labels[0]?.span ?? { offset: 0, length: 0 };
+      const start = utf16Offset(bytes, span.offset);
+
+      return {
+        start,
+        length: utf16Offset(bytes, span.offset + span.length) - start,
+        severity: diagnostic.severity === "error" ? "error" : "warning",
+        message: diagnostic.message,
+        code: diagnostic.code ?? null
+      };
+    });
 
     return ignored === null ?
       diagnostics :
-      [ignoredConfigDiagnostic(ignored), ...diagnostics];
+      [
+        {
+          start: 0,
+          length: 0,
+          severity: "warning",
+          message: `The project's ${OXLINT_CONFIG_FILE} is ignored: ${ignored}`,
+          code: OXLINT_CONFIG_FILE
+        },
+        ...diagnostics
+      ];
   }
   finally {
     await removeWritten(dir, written);
@@ -129,38 +150,6 @@ function configErrorReason(
   throw error;
 }
 
-function ignoredConfigDiagnostic(
-  reason: string
-): ScriptDiagnostic {
-  return {
-    start: 0,
-    length: 0,
-    severity: "warning",
-    message: `The project's ${OXLINT_CONFIG_FILE} is ignored: ${reason}`,
-    code: OXLINT_CONFIG_FILE
-  };
-}
-
-function toDiagnostics(
-  report: OxlintReport,
-  text: string
-): ScriptDiagnostic[] {
-  const bytes = Buffer.from(text);
-
-  return report.diagnostics.map((diagnostic) => {
-    const span = diagnostic.labels[0]?.span ?? { offset: 0, length: 0 };
-    const start = utf16Offset(bytes, span.offset);
-
-    return {
-      start,
-      length: utf16Offset(bytes, span.offset + span.length) - start,
-      severity: diagnostic.severity === "error" ? "error" : "warning",
-      message: diagnostic.message,
-      code: diagnostic.code ?? null
-    };
-  });
-}
-
 async function oxlint(
   dir: string,
   file: string,
@@ -189,7 +178,11 @@ async function oxlint(
         resolve(kReportSchema.parse(JSON.parse(stdout)));
       }
       else if (kConfigFailure.test(stdout + stderr)) {
-        reject(new OxlintConfigError(oxlintReason(stdout + stderr)));
+        const reason = (stdout + stderr)
+          .trim()
+          .replace(kConfigFailure, "")
+          .replace(/^x\s+/, "");
+        reject(new OxlintConfigError(reason));
       }
       else {
         reject(error ?? new Error(`oxlint printed no report: ${stdout}`));
@@ -208,15 +201,6 @@ function lintEnvironment(): NodeJS.ProcessEnv {
   }
 
   return env;
-}
-
-function oxlintReason(
-  output: string
-): string {
-  return output
-    .trim()
-    .replace(kConfigFailure, "")
-    .replace(/^x\s+/, "");
 }
 
 async function removeWritten(

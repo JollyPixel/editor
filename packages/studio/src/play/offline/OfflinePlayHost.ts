@@ -120,7 +120,15 @@ export class OfflinePlayHost {
         );
       }
 
-      return await this.#route(gameRequest(url));
+      const { pathname, searchParams } = url;
+      const request = pathname.startsWith(GAME_URL_PATH) ?
+        parseGameRequest(pathname.slice(GAME_URL_PATH.length), searchParams) :
+        null;
+      if (request === null) {
+        throw new UnknownAssetError(pathname);
+      }
+
+      return await this.#route(request);
     }
     catch (error) {
       return failure(error);
@@ -180,20 +188,6 @@ export class OfflinePlayHost {
       opens: () => true
     });
   }
-}
-
-function gameRequest(
-  url: URL
-): GameRequest {
-  const { pathname, searchParams } = url;
-  const request = pathname.startsWith(GAME_URL_PATH) ?
-    parseGameRequest(pathname.slice(GAME_URL_PATH.length), searchParams) :
-    null;
-  if (request === null) {
-    throw new UnknownAssetError(pathname);
-  }
-
-  return request;
 }
 
 function reply(

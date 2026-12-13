@@ -42,21 +42,6 @@ export function entrySuggestion(
   };
 }
 
-export function lineSuggestion(
-  line: string
-): Suggestion {
-  return {
-    label: line,
-    detail: "",
-    entry: null,
-    match: null,
-    checked: null,
-    text: line,
-    caret: line.length,
-    run: true
-  };
-}
-
 function insertion(
   entry: RegisteredEntry,
   shown: string

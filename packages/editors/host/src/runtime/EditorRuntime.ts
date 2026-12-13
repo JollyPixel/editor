@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import type { Systems } from "@jolly-pixel/ecs";
 import {
-  type ThreeRendererOptions,
   FrameRate,
   Runtime,
   type RuntimeCanvasTarget,
@@ -50,7 +49,15 @@ export class EditorRuntime {
         suspendWhenHidden: true,
         ...runtimeOptions,
         frameRate: params.frameRate ?? frameRate,
-        renderer: params.gpuTime ? trackTimestamps(renderer) : renderer,
+        renderer: params.gpuTime ?
+          {
+            ...renderer,
+            webgpu: {
+              ...renderer.webgpu,
+              trackTimestamp: true
+            }
+          } :
+          renderer,
         bootCapture: params.bootCapture,
         renderOnDemand: renderOnDemand && render === "on-demand"
       }
@@ -126,16 +133,4 @@ export class EditorRuntime {
       event
     );
   }
-}
-
-function trackTimestamps(
-  options: ThreeRendererOptions
-): ThreeRendererOptions {
-  return {
-    ...options,
-    webgpu: {
-      ...options.webgpu,
-      trackTimestamp: true
-    }
-  };
 }

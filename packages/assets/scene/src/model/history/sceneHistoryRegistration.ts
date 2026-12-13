@@ -1,10 +1,14 @@
 // Import Third-party Dependencies
-import type { HistoryRegistration } from "@jolly-pixel/history";
+import {
+  KeyedGuard,
+  type HistoryRegistration,
+  type KeyedGuardEntry
+} from "@jolly-pixel/history";
 
 // Import Internal Dependencies
 import type { SceneDocument } from "../SceneDocument.ts";
+import { SceneFootprint } from "../command/SceneFootprint.ts";
 import type { SceneImage } from "./sceneImages.ts";
-import { sceneHistoryKeys } from "./sceneHistoryKeys.ts";
 import type { SceneCommand } from "../types.ts";
 
 // CONSTANTS
@@ -23,11 +27,26 @@ export function sceneHistoryRegistration<TScope extends string>(
   options: SceneHistoryRegistrationOptions<TScope>
 ): HistoryRegistration<TScope, SceneCommand, SceneImage> {
   const { id = kDefaultId, scope } = options;
+  const { tree } = document;
 
   return {
     id,
     document,
-    keys: sceneHistoryKeys(document.tree),
+    keys: {
+      written: ({ image }) => [...new Set(
+        image.footprint.writtenRefs(tree).map((ref) => ref.key)
+      )],
+      guard: (commands) => new KeyedGuard(commands.flatMap(
+        (command) => SceneFootprint.capture(tree, command).guardRefs().map(
+          (ref): KeyedGuardEntry => {
+            return {
+              key: ref.key,
+              read: () => ref.read(tree)
+            };
+          }
+        )
+      ))
+    },
     resolveScope: () => scope,
     label: ({ image }) => image.footprint.label()
   };

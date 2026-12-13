@@ -24,17 +24,15 @@ export function createTextureProject(): TextureProject {
       "textures/potion.png": {
         id: crypto.randomUUID(),
         kind: TEXTURE_KIND,
-        content: potionPng
+        content(): Uint8Array {
+          const bytes = decodeBase64(kPotionPng);
+          if (bytes === null) {
+            throw new Error("The seeded potion sprite is not valid base64.");
+          }
+
+          return bytes;
+        }
       }
     }
   };
-}
-
-function potionPng(): Uint8Array {
-  const bytes = decodeBase64(kPotionPng);
-  if (bytes === null) {
-    throw new Error("The seeded potion sprite is not valid base64.");
-  }
-
-  return bytes;
 }

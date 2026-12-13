@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { AgentChatEntry } from "@jolly-pixel/server";
 import type {
   Server,
   ServerCapabilities
@@ -25,21 +24,15 @@ export function pushOwnerMessages(
       method: kChannelNotification,
       params: {
         content: entry.text,
-        meta: channelMeta(entry)
+        meta: entry.assetId === undefined ?
+          { username: entry.username } :
+          {
+            username: entry.username,
+            asset_id: entry.assetId
+          }
       }
     }).catch((error: unknown) => {
       console.error(`The chat message was not pushed: ${String(error)}`);
     });
   });
-}
-
-function channelMeta(
-  entry: AgentChatEntry
-): Record<string, string> {
-  return entry.assetId === undefined ?
-    { username: entry.username } :
-    {
-      username: entry.username,
-      asset_id: entry.assetId
-    };
 }

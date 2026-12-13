@@ -64,7 +64,12 @@ export function sessionAnimationSets(
   return {
     open,
     create,
-    createOwn: () => create(baseName(catalog.record(session.target.record.id)?.path ?? kOwnFallback)),
+    createOwn: () => {
+      const path = catalog.record(session.target.record.id)?.path ?? kOwnFallback;
+      const file = path.split(kPathSeparators).at(-1) ?? path;
+
+      return create(file.split(".")[0] || kOwnFallback);
+    },
     rename: (id, name) => catalog.rename(id, setPath(name)),
     canCreate: () => catalog.can(CATALOG_CREATE),
     canRename: () => catalog.can(CATALOG_RENAME),
@@ -111,12 +116,4 @@ function setPath(
   const file = name.trim().replace(kPathSeparators, "-") || "Animation set";
 
   return `${ANIMATION_SET_DEPENDENCY.folder}${file}${VOXEL_ANIMATION_EXTENSION}`;
-}
-
-function baseName(
-  path: string
-): string {
-  const file = path.split(kPathSeparators).at(-1) ?? path;
-
-  return file.split(".")[0] || kOwnFallback;
 }

@@ -159,7 +159,11 @@ export class BrushAimResolver {
       ),
       remove: cell,
       face,
-      probe: offsetInsideSurface(hit.point, hit.normal)
+      probe: {
+        x: hit.point.x - (hit.normal.x * kProbeStep),
+        y: hit.point.y - (hit.normal.y * kProbeStep),
+        z: hit.point.z - (hit.normal.z * kProbeStep)
+      }
     };
   }
 
@@ -239,15 +243,4 @@ export class BrushAimResolver {
       z: cell.z + step.z
     };
   }
-}
-
-function offsetInsideSurface(
-  point: THREE.Vector3,
-  normal: THREE.Vector3
-): VoxelCoord {
-  return {
-    x: point.x - (normal.x * kProbeStep),
-    y: point.y - (normal.y * kProbeStep),
-    z: point.z - (normal.z * kProbeStep)
-  };
 }

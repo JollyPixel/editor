@@ -64,7 +64,8 @@ export function soundAssetKind(): AssetKindHandler<SoundState, SoundNetworkComma
       state: SoundState,
       content: Uint8Array
     ): void {
-      if (content.byteLength > 0 && !isOggFile(content)) {
+      const isOgg = kOggCapturePattern.every((byte, index) => content[index] === byte);
+      if (content.byteLength > 0 && !isOgg) {
         throw new InvalidAssetFileError(
           SOUND_KIND,
           "content is not an Ogg file"
@@ -115,12 +116,6 @@ export function soundAssetKind(): AssetKindHandler<SoundState, SoundNetworkComma
       }
     }
   };
-}
-
-function isOggFile(
-  content: Uint8Array
-): boolean {
-  return kOggCapturePattern.every((byte, index) => content[index] === byte);
 }
 
 export const ASSET_KINDS: AssetKindPackage = {

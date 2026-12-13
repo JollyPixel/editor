@@ -187,9 +187,31 @@ export function voxelMapAssetKind(
       state: VoxelMapState,
       content: Uint8Array
     ): void {
-      state.load(
-        decodeVoxelMapFile(content)
-      );
+      let file: VoxelWorldJSON;
+      try {
+        file = decodeVoxelWorld(content);
+      }
+      catch (error) {
+        if (!(error instanceof InvalidVoxelWorldError)) {
+          throw error;
+        }
+
+        throw new InvalidAssetFileError(
+          VOXEL_MAP_KIND,
+          error.message,
+          { cause: error }
+        );
+      }
+
+      const result = kWorldParser.parse(file);
+      if (result.err) {
+        throw new InvalidAssetFileError(
+          VOXEL_MAP_KIND,
+          describeErrors(result.val)
+        );
+      }
+
+      state.load(file);
     },
 
     clear(
@@ -261,10 +283,9 @@ export function voxelMapAssetKind(
             admitted
           ),
           broadcast(command) {
-            if (
-              command.action === "world-replace" ||
-              !landedAsSent(state, command)
-            ) {
+            const landedAsSent = command.action !== "blockset-added" ||
+              state.blocksets.get(command.blockset.id)?.slot === command.blockset.slot;
+            if (command.action === "world-replace" || !landedAsSent) {
               return {
                 type: "snapshot",
                 data: state.toJSON()
@@ -280,48 +301,6 @@ export function voxelMapAssetKind(
       }
     }
   };
-}
-
-function decodeVoxelMapFile(
-  content: Uint8Array
-): VoxelWorldJSON {
-  let file: VoxelWorldJSON;
-  try {
-    file = decodeVoxelWorld(content);
-  }
-  catch (error) {
-    if (!(error instanceof InvalidVoxelWorldError)) {
-      throw error;
-    }
-
-    throw new InvalidAssetFileError(
-      VOXEL_MAP_KIND,
-      error.message,
-      { cause: error }
-    );
-  }
-
-  const result = kWorldParser.parse(file);
-  if (result.err) {
-    throw new InvalidAssetFileError(
-      VOXEL_MAP_KIND,
-      describeErrors(result.val)
-    );
-  }
-
-  return file;
-}
-
-function landedAsSent(
-  state: VoxelMapState,
-  command: VoxelMapNetworkCommand
-): boolean {
-  if (command.action !== "blockset-added") {
-    return true;
-  }
-  const { id, slot } = command.blockset;
-
-  return state.blocksets.get(id)?.slot === slot;
 }
 
 export interface VoxelMapAssetKindsOptions {

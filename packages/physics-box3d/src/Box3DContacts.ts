@@ -134,7 +134,8 @@ export class Box3DContacts {
     first: b3ShapeId
   ): ContactTouch | null {
     const module = this.#module;
-    const flipped = !sameShape(contact.shapeIdA, first);
+    const { shapeIdA } = contact;
+    const flipped = shapeIdA.index1 !== first.index1 || shapeIdA.generation !== first.generation;
     const center = module.b3Body_GetWorldCenterOfMass(
       [0, 0, 0],
       module.b3Shape_GetBody(first)
@@ -162,11 +163,4 @@ export class Box3DContacts {
 
     return null;
   }
-}
-
-function sameShape(
-  first: b3ShapeId,
-  second: b3ShapeId
-): boolean {
-  return first.index1 === second.index1 && first.generation === second.generation;
 }

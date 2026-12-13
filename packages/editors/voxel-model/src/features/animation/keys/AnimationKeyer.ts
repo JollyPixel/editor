@@ -4,8 +4,7 @@ import {
   ClipSampler,
   FrameRate,
   roundKeyValue,
-  type AnimationSample,
-  type Vector3JSON
+  type AnimationSample
 } from "@jolly-pixel/asset.voxel-animation/client";
 import {
   BlockTransform,
@@ -119,7 +118,9 @@ export class AnimationKeyer implements TransformTarget {
       let keyed = false;
       for (const channel of ANIMATION_CHANNELS) {
         const value = roundKeyValue(delta[channel]);
-        if (channels === "all" || !sameVector(value, roundKeyValue(shown[channel]))) {
+        const was = roundKeyValue(shown[channel]);
+        const unchanged = value.x === was.x && value.y === was.y && value.z === was.z;
+        if (channels === "all" || !unchanged) {
           const current = set.document.set.clip(clip.id)?.keyAt(path, channel, frameTick);
           const key = {
             tick: frameTick,
@@ -133,11 +134,4 @@ export class AnimationKeyer implements TransformTarget {
       return keyed;
     });
   }
-}
-
-function sameVector(
-  a: Vector3JSON,
-  b: Vector3JSON
-): boolean {
-  return a.x === b.x && a.y === b.y && a.z === b.z;
 }

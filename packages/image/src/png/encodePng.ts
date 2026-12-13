@@ -29,19 +29,11 @@ export interface EncodePngOptions {
   filter?: PngFilter;
 }
 
-export function encodePng(
+export async function encodePng(
   image: DecodedImage,
   options: EncodePngOptions = {}
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { filter = "adaptive" } = options;
-
-  return encodePngWith(image, kFilterStrategies[filter]);
-}
-
-export async function encodePngWith(
-  image: DecodedImage,
-  strategy: FilterStrategy
-): Promise<Uint8Array<ArrayBuffer>> {
   const { width, height, data } = image;
 
   if (
@@ -72,7 +64,7 @@ export async function encodePngWith(
       width,
       height,
       TRUECOLOR_ALPHA.channels,
-      strategy
+      kFilterStrategies[filter]
     )
   );
 

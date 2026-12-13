@@ -161,9 +161,12 @@ export class TransformController {
 
   #syncAxisValues(): void {
     if (this.#selected !== null) {
-      this.#axisValues = roundVector3(
-        TRANSFORM_MODES[this.mode].read(this.#selected, this.space === "world")
-      );
+      const value = TRANSFORM_MODES[this.mode].read(this.#selected, this.space === "world");
+      this.#axisValues = {
+        x: roundTo(value.x, kDisplayDecimals),
+        y: roundTo(value.y, kDisplayDecimals),
+        z: roundTo(value.z, kDisplayDecimals)
+      };
     }
   }
 
@@ -188,14 +191,4 @@ export class TransformController {
 
     editing.tool.target.commit(block);
   }
-}
-
-function roundVector3(
-  value: THREE.Vector3Like
-): THREE.Vector3Like {
-  return {
-    x: roundTo(value.x, kDisplayDecimals),
-    y: roundTo(value.y, kDisplayDecimals),
-    z: roundTo(value.z, kDisplayDecimals)
-  };
 }

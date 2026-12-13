@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { SceneGameExport } from "#src/index.ts";
-import { invertSceneCommand } from "#src/model/command/sceneCommands.ts";
+import { sceneCommandSpec } from "#src/model/command/sceneCommands.ts";
 import {
   actor,
   folder,
@@ -36,7 +36,7 @@ describe("SceneTree render hints", () => {
       render: { static: true }
     } as const;
 
-    const [inverse] = invertSceneCommand(tree, command);
+    const [inverse] = sceneCommandSpec(command).invert(tree, command);
     tree.apply(command);
     tree.apply(inverse);
 

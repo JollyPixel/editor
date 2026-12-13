@@ -72,7 +72,10 @@ export class PageAppearance implements Appearance {
     }
 
     const observer = new MutationObserver((records) => {
-      if (records.some((record) => isScope(record.target))) {
+      const scopeChanged = records.some(
+        ({ target }) => target instanceof Element && target.matches(kScopeSelector)
+      );
+      if (scopeChanged) {
         listener(this.toJSON());
       }
     });
@@ -104,12 +107,6 @@ export class PageAppearance implements Appearance {
 
     return scopes;
   }
-}
-
-function isScope(
-  node: Node
-): boolean {
-  return node instanceof Element && node.matches(kScopeSelector);
 }
 
 function writeTheme(

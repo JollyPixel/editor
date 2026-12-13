@@ -27,7 +27,9 @@ export class ServerAddress {
     if (url.search !== "" || url.hash !== "") {
       throw new ServerAddressError("A server URL holds no query or fragment.");
     }
-    if (url.protocol === "http:" && !isLoopback(url.hostname)) {
+    const isLoopback = kLoopbackNames.has(url.hostname) ||
+      (net.isIPv4(url.hostname) && url.hostname.startsWith("127."));
+    if (url.protocol === "http:" && !isLoopback) {
       throw new ServerAddressError(
         "Only a server on this machine may use http://: use https://."
       );
@@ -52,11 +54,4 @@ export class ServerAddress {
   toURL(): URL {
     return new URL(this.href);
   }
-}
-
-function isLoopback(
-  hostname: string
-): boolean {
-  return kLoopbackNames.has(hostname) ||
-    (net.isIPv4(hostname) && hostname.startsWith("127."));
 }

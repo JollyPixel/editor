@@ -50,14 +50,19 @@ export class HighlightPassRenderer implements MeshHighlightRenderer {
     appearance: MeshHighlightAppearance
   ): void {
     this.#configure?.(appearance);
-    const highlighted = indicators.filter(isHighlightIndicator);
+    const highlighted = indicators.filter(
+      (indicator) => indicator.target instanceof THREE.Mesh &&
+        isScenePipelineTechnique(indicator.technique)
+    );
     const entries = highlighted.map((indicator): HighlightEntry => {
       const peerHover = indicator.role === "hover" &&
         indicator.source === "peer";
 
       return {
         target: indicator.target,
-        color: peerHover ? darken(indicator.color) : indicator.color,
+        color: peerHover ?
+          new THREE.Color(indicator.color).lerp(new THREE.Color(0x000000), kPeerHoverDarkenFactor) :
+          indicator.color,
         priority: indicator.role === "selection" &&
           indicator.source === "local",
         isolated: indicator.role === "hover"
@@ -83,20 +88,4 @@ export class HighlightPassRenderer implements MeshHighlightRenderer {
     this.#highlight.entries = [];
     this.#highlight.dispose();
   }
-}
-
-function isHighlightIndicator(
-  indicator: ResolvedHighlightIndicator
-): boolean {
-  return indicator.target instanceof THREE.Mesh &&
-    isScenePipelineTechnique(indicator.technique);
-}
-
-function darken(
-  color: THREE.ColorRepresentation
-): THREE.Color {
-  return new THREE.Color(color).lerp(
-    new THREE.Color(0x000000),
-    kPeerHoverDarkenFactor
-  );
 }

@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import { once } from "node:events";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -6,13 +7,14 @@ import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 // Import Internal Dependencies
+import { AgentProcess } from "../bridge/AgentProcess.ts";
+import { GolemBridge } from "../bridge/GolemBridge.ts";
 import { Golem } from "../peer/Golem.ts";
 import {
   GOLEM_CHAT_MODES,
   GolemMcpServer
 } from "../mcp/GolemMcpServer.ts";
 import { golemLauncher } from "./golemLauncher.ts";
-import { runBridge } from "./runBridge.ts";
 
 // CONSTANTS
 const kUsage = [
@@ -97,12 +99,31 @@ else {
       await server.connect(new StdioServerTransport());
     }
     else if (command === "bridge") {
-      await runBridge({
-        ...options,
-        agent: values.agent ?? "claude",
-        cwd: values.cwd ?? process.cwd(),
-        launcher: golemLauncher(import.meta.filename, folders, process.env)
+      const agentName = values.agent ?? "claude";
+      const cwd = values.cwd ?? process.cwd();
+      const launcher = golemLauncher(import.meta.filename, folders, process.env);
+      await using agent = AgentProcess.spawn(agentName, cwd);
+      await using bridge = await GolemBridge.open({
+        url: options.url,
+        token: options.token,
+        agent: agent.stream,
+        cwd,
+        mcp: {
+          ...launcher,
+          args: [...launcher.args, "mcp", "--chat", "bridged"]
+        }
       });
+      console.error(
+        `The bridge runs ${agentName} for its owner: ` +
+        "write in the studio's golem chat. Ctrl+C stops it."
+      );
+
+      const interrupted = new AbortController();
+      await Promise.race([
+        bridge.closed,
+        agent.exited,
+        once(process, "SIGINT", { signal: interrupted.signal })
+      ]).finally(() => interrupted.abort());
     }
     else {
       using golem = await Golem.connect(options);

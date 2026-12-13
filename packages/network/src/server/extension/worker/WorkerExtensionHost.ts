@@ -62,18 +62,6 @@ function createContext(
   };
 }
 
-function createClientHandle(
-  clientId: string
-): ClientHandle {
-  return {
-    id: clientId,
-    send: (data, options = {}) => postContextCall(
-      "client.send",
-      [clientId, data, options]
-    )
-  };
-}
-
 async function dispatch(
   extension: Extension,
   message: WorkerDispatch
@@ -83,7 +71,13 @@ async function dispatch(
       const [clientId, peer] = message.args;
 
       return extension.onClientConnect?.(
-        createClientHandle(clientId),
+        {
+          id: clientId,
+          send: (data, options = {}) => postContextCall(
+            "client.send",
+            [clientId, data, options]
+          )
+        } satisfies ClientHandle,
         peer,
         createContext(message.identity)
       );

@@ -22,7 +22,11 @@ export class TrackMap<T extends TrackEntry> implements Iterable<T> {
   ) {
     const keyed = new Map<string, T>();
     for (const entry of entries) {
-      keyed.set(uniqueKey(keyed, entry.path), entry);
+      const { key } = new TrackPath(entry.path);
+      if (keyed.has(key)) {
+        throw new RangeError(`Track path ${entry.path} repeats`);
+      }
+      keyed.set(key, entry);
     }
     this.#entries = keyed;
   }
@@ -90,16 +94,4 @@ export class TrackMap<T extends TrackEntry> implements Iterable<T> {
 
     return TrackMap.#keyed(entries);
   }
-}
-
-function uniqueKey(
-  entries: ReadonlyMap<string, unknown>,
-  path: string
-): string {
-  const { key } = new TrackPath(path);
-  if (entries.has(key)) {
-    throw new RangeError(`Track path ${path} repeats`);
-  }
-
-  return key;
 }

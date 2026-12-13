@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import type {
-  AssetCoordinator,
-  AssetReference
-} from "@jolly-pixel/asset";
+import type { AssetReference } from "@jolly-pixel/asset";
 import { asError } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -11,10 +8,7 @@ import type {
   RuntimeWorld
 } from "../contract/RuntimeBackend.ts";
 import type { RuntimeLogger } from "../contract/RuntimeLogger.ts";
-import {
-  RuntimeLoadingScreen,
-  type LoadingScreen
-} from "./RuntimeLoadingScreen.ts";
+import { RuntimeLoadingScreen } from "./RuntimeLoadingScreen.ts";
 import { runtimePixelRatio } from "./runtimePixelRatio.ts";
 
 export interface RuntimeStartupHost {
@@ -88,11 +82,14 @@ export async function startRuntime<TScene>(
 
     await logger.step(
       "assets",
-      () => loadInitialAssets(
-        runtime.world.assetCoordinator,
-        screen,
-        assets
-      )
+      async() => {
+        const batch = runtime.world.assetCoordinator.loadBatch(assets, {
+          onProgress: (progress) => screen.progress(progress, progress.record)
+        });
+        screen.progress(batch, null);
+
+        await batch.done;
+      }
     );
 
     if (scene !== undefined) {
@@ -123,17 +120,4 @@ export async function startRuntime<TScene>(
 
     throw error;
   }
-}
-
-async function loadInitialAssets(
-  coordinator: AssetCoordinator,
-  screen: LoadingScreen,
-  assets: Iterable<AssetReference<unknown>>
-): Promise<void> {
-  const batch = coordinator.loadBatch(assets, {
-    onProgress: (progress) => screen.progress(progress, progress.record)
-  });
-  screen.progress(batch, null);
-
-  await batch.done;
 }

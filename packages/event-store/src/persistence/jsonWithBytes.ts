@@ -20,10 +20,23 @@ export function encodeJsonWithBytes(
 
     return range;
   });
+  if (attached.length === 0) {
+    return {
+      json,
+      bytes: null
+    };
+  }
+
+  const packed = new Uint8Array(length);
+  let offset = 0;
+  for (const bytes of attached) {
+    packed.set(bytes, offset);
+    offset += bytes.byteLength;
+  }
 
   return {
     json,
-    bytes: packBytes(attached, length)
+    bytes: packed
   };
 }
 
@@ -55,7 +68,25 @@ export function decodeJsonWithBytes(
       return value;
     }
 
-    return sliceBytes(value[kBytesKey], bytes);
+    const range = value[kBytesKey];
+    const [start, length]: unknown[] = Array.isArray(range) &&
+      range.length === 2 ? range : [];
+    if (
+      bytes === null ||
+      typeof start !== "number" ||
+      typeof length !== "number" ||
+      !Number.isInteger(start) ||
+      !Number.isInteger(length) ||
+      start < 0 ||
+      length < 0 ||
+      start + length > bytes.byteLength
+    ) {
+      throw new RangeError(
+        `${kBytesKey} ${JSON.stringify(range)} is outside the stored event bytes`
+      );
+    }
+
+    return bytes.slice(start, start + length);
   });
 }
 
@@ -86,48 +117,6 @@ function stringify(
   }
 
   return json;
-}
-
-function packBytes(
-  attached: readonly Uint8Array[],
-  length: number
-): Uint8Array | null {
-  if (attached.length === 0) {
-    return null;
-  }
-
-  const packed = new Uint8Array(length);
-  let offset = 0;
-  for (const bytes of attached) {
-    packed.set(bytes, offset);
-    offset += bytes.byteLength;
-  }
-
-  return packed;
-}
-
-function sliceBytes(
-  range: unknown,
-  bytes: Uint8Array | null
-): Uint8Array {
-  const [start, length]: unknown[] = Array.isArray(range) &&
-    range.length === 2 ? range : [];
-  if (
-    bytes === null ||
-    typeof start !== "number" ||
-    typeof length !== "number" ||
-    !Number.isInteger(start) ||
-    !Number.isInteger(length) ||
-    start < 0 ||
-    length < 0 ||
-    start + length > bytes.byteLength
-  ) {
-    throw new RangeError(
-      `${kBytesKey} ${JSON.stringify(range)} is outside the stored event bytes`
-    );
-  }
-
-  return bytes.slice(start, start + length);
 }
 
 function isObject(

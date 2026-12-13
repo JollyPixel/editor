@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   KeyedGuard,
-  type CommandChange,
   type CommandHistory,
   type HistoryGuard,
   type HistoryKeys,
@@ -14,7 +13,6 @@ import {
   uvTargetKey,
   type PixelDocumentCommand,
   type PixelDocument,
-  type UVNetCommand,
   type UVRegionData,
   type UVSlot,
   type Vec2
@@ -96,7 +94,10 @@ export function pixelHistoryKeys(
   document: PixelDocument
 ): HistoryKeys<PixelDocumentCommand, null, PixelKeySet, PixelCapture> {
   return {
-    written: (change) => writtenKeys(document, change),
+    written: (change) => new PixelKeySet(
+      affectedArea(change.command),
+      namedEntries(document, change.command).map(({ key }) => key)
+    ),
     guard: (commands) => new PixelGuard(document, commands)
   };
 }
@@ -184,16 +185,6 @@ class PixelGuard implements HistoryGuard<PixelKeySet, PixelCapture> {
   }
 }
 
-function writtenKeys(
-  document: PixelDocument,
-  change: CommandChange<PixelDocumentCommand, null>
-): PixelKeySet {
-  return new PixelKeySet(
-    affectedArea(change.command),
-    namedEntries(document, change.command).map(({ key }) => key)
-  );
-}
-
 function affectedArea(
   command: PixelDocumentCommand
 ): PixelArea | null {
@@ -247,8 +238,19 @@ function namedEntries(
     }
     case "uv-net-saved":
     case "uv-net-deleted":
-    case "uv-net-default-changed":
-      return [uvNetEntry(document, command)];
+    case "uv-net-default-changed": {
+      const id = uvNetId(command);
+
+      return [id === null ?
+        {
+          key: "uv-net-default",
+          read: () => document.uvNets.defaultId
+        } :
+        {
+          key: `uv-net:${id}`,
+          read: () => document.uvNets.get(id)
+        }];
+    }
     case "normal-map-toggled":
       return [{ key: kNormalMapKey, read: () => document.normalMap?.toJSON() ?? null }];
     case "normal-map-defaults-patched":
@@ -277,24 +279,6 @@ function regionEntries(
     slotEntry(document, region.id, null),
     ...slots.map((slot) => slotEntry(document, region.id, slot))
   ];
-}
-
-function uvNetEntry(
-  document: PixelDocument,
-  command: UVNetCommand
-): KeyedGuardEntry {
-  const id = uvNetId(command);
-  if (id === null) {
-    return {
-      key: "uv-net-default",
-      read: () => document.uvNets.defaultId
-    };
-  }
-
-  return {
-    key: `uv-net:${id}`,
-    read: () => document.uvNets.get(id)
-  };
 }
 
 function slotEntry(

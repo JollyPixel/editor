@@ -57,7 +57,11 @@ export class TraceThread {
   * gcPauses(): IterableIterator<Span> {
     let end = -Infinity;
     for (const span of this.spans) {
-      if (span.start >= end && isForegroundGc(span)) {
+      const isGc = span.name === "MinorGC" ||
+        span.name === "MajorGC" ||
+        (span.category.includes("v8.gc") && span.name.startsWith("V8.GC_"));
+      const isForegroundGc = isGc && !span.name.includes("BACKGROUND");
+      if (span.start >= end && isForegroundGc) {
         end = span.end;
         yield span;
       }
@@ -77,14 +81,4 @@ export class TraceThread {
       open.push(span);
     }
   }
-}
-
-function isForegroundGc(
-  span: Span
-): boolean {
-  const isGc = span.name === "MinorGC" ||
-    span.name === "MajorGC" ||
-    (span.category.includes("v8.gc") && span.name.startsWith("V8.GC_"));
-
-  return isGc && !span.name.includes("BACKGROUND");
 }

@@ -41,7 +41,20 @@ export class GolemKinds {
     });
     const loads = await Promise.all(Array.from(
       kindPackages,
-      (kindPackage) => loadKindPackage(kindPackage, resolver)
+      async(kindPackage): Promise<KindPackageLoad> => {
+        try {
+          return {
+            contributions: await importContributions(kindPackage.name, resolver),
+            failures: []
+          };
+        }
+        catch (error) {
+          return {
+            contributions: [],
+            failures: kindPackage.kinds.map((kind) => [kind, error])
+          };
+        }
+      }
     ));
 
     return new GolemKinds(
@@ -88,24 +101,6 @@ export class GolemKinds {
     }
 
     return contribution;
-  }
-}
-
-async function loadKindPackage(
-  kindPackage: KindPackageDescriptor,
-  resolver: PackageResolver
-): Promise<KindPackageLoad> {
-  try {
-    return {
-      contributions: await importContributions(kindPackage.name, resolver),
-      failures: []
-    };
-  }
-  catch (error) {
-    return {
-      contributions: [],
-      failures: kindPackage.kinds.map((kind) => [kind, error])
-    };
   }
 }
 

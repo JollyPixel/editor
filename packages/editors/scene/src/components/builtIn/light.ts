@@ -36,43 +36,41 @@ export const LIGHT_KIND: SceneComponentKind<LightSettings> = {
     castShadow: true
   },
   icon: "actor-light",
-  form: lightForm,
+  form(
+    data: LightSettings
+  ): FormRow<LightSettings>[] {
+    const { kind } = data;
+    const rows: FormRow<LightSettings>[] = [
+      kLight.choice(["kind"], "Kind", kLightKinds),
+      kLight.color(["color"], kind === "hemisphere" ? "Sky color" : "Color")
+    ];
+    if (kind === "hemisphere") {
+      rows.push(kLight.color(["groundColor"], "Ground color"));
+    }
+    rows.push(kLight.number(["intensity"], "Intensity", SIZE_RANGE));
+    if (kind === "point" || kind === "spot") {
+      rows.push(
+        kLight.number(["distance"], "Distance", SIZE_RANGE),
+        kLight.number(["decay"], "Decay", SIZE_RANGE)
+      );
+    }
+    if (kind === "spot") {
+      rows.push(
+        kLight.number(["angle"], "Angle", { min: 0, max: 90, step: 1 }),
+        kLight.number(["penumbra"], "Penumbra", UNIT_RANGE)
+      );
+    }
+    if (kind === "directional" || kind === "point" || kind === "spot") {
+      rows.push(
+        kLight.boolean(["castShadow"], "Cast shadow"),
+        kLight.number(["shadowMapSize"], "Shadow map size", { min: 16, max: 8192, step: 16 }),
+        kLight.number(["shadowBias"], "Shadow bias", { step: 0.0001 })
+      );
+    }
+
+    return rows;
+  },
   describe: (data) => {
     return { label: `${kLightLabels[data.kind]} light` };
   }
 };
-
-function lightForm(
-  data: LightSettings
-): FormRow<LightSettings>[] {
-  const { kind } = data;
-  const rows: FormRow<LightSettings>[] = [
-    kLight.choice(["kind"], "Kind", kLightKinds),
-    kLight.color(["color"], kind === "hemisphere" ? "Sky color" : "Color")
-  ];
-  if (kind === "hemisphere") {
-    rows.push(kLight.color(["groundColor"], "Ground color"));
-  }
-  rows.push(kLight.number(["intensity"], "Intensity", SIZE_RANGE));
-  if (kind === "point" || kind === "spot") {
-    rows.push(
-      kLight.number(["distance"], "Distance", SIZE_RANGE),
-      kLight.number(["decay"], "Decay", SIZE_RANGE)
-    );
-  }
-  if (kind === "spot") {
-    rows.push(
-      kLight.number(["angle"], "Angle", { min: 0, max: 90, step: 1 }),
-      kLight.number(["penumbra"], "Penumbra", UNIT_RANGE)
-    );
-  }
-  if (kind === "directional" || kind === "point" || kind === "spot") {
-    rows.push(
-      kLight.boolean(["castShadow"], "Cast shadow"),
-      kLight.number(["shadowMapSize"], "Shadow map size", { min: 16, max: 8192, step: 16 }),
-      kLight.number(["shadowBias"], "Shadow bias", { step: 0.0001 })
-    );
-  }
-
-  return rows;
-}

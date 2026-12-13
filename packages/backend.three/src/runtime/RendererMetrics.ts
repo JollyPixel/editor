@@ -46,7 +46,8 @@ export class RendererMetrics implements MetricSource {
     options: RendererMetricsOptions = {}
   ) {
     this.#renderer = renderer;
-    this.#tracksGpuTime = tracksTimestamps(renderer);
+    const { backend } = renderer;
+    this.#tracksGpuTime = "trackTimestamp" in backend && backend.trackTimestamp === true;
 
     const traits: MetricTraits = {
       unit: "count",
@@ -179,12 +180,4 @@ export class RendererMetrics implements MetricSource {
       this.#gpuTime = duration;
     }
   }
-}
-
-function tracksTimestamps(
-  renderer: THREE.WebGPURenderer
-): boolean {
-  const { backend } = renderer;
-
-  return "trackTimestamp" in backend && backend.trackTimestamp === true;
 }

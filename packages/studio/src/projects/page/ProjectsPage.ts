@@ -267,6 +267,7 @@ export class ProjectsPage extends LitElement {
     owner: boolean
   ): TemplateResult {
     const closed = project.membership !== null && !projectOpens(project);
+    const description = project.access?.description ?? "";
 
     return html`
       <section
@@ -277,7 +278,7 @@ export class ProjectsPage extends LitElement {
         ${projectTile(project.slug)}
         <span class="name">
           <span class="slug">${project.slug}</span>
-          ${projectDescription(project)}
+          ${description === "" ? nothing : html`<span class="description">${description}</span>`}
           ${projectDetail(project)}
         </span>
         ${owner ? html`
@@ -457,16 +458,6 @@ export class ProjectsPage extends LitElement {
       this._error = errorMessage(error);
     }
   }
-}
-
-function projectDescription(
-  project: ProjectSummary
-): TemplateResult | typeof nothing {
-  const description = project.access?.description ?? "";
-
-  return description === "" ?
-    nothing :
-    html`<span class="description">${description}</span>`;
 }
 
 function projectDetail(

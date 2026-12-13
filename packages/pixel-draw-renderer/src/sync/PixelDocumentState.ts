@@ -181,7 +181,7 @@ export class PixelDocumentState<
         this.#applyNormalMap(command);
         break;
       default:
-        assertNever(command);
+        throw new TypeError(`Unknown pixel command: ${JSON.stringify(command satisfies never)}`);
     }
   }
 
@@ -444,10 +444,4 @@ export class PixelDocumentState<
     this.#normalMap = config;
     this.#onNormalMapChanged?.(regionIds);
   }
-}
-
-function assertNever(
-  command: never
-): never {
-  throw new TypeError(`Unknown pixel command: ${JSON.stringify(command)}`);
 }

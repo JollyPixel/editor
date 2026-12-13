@@ -10,7 +10,6 @@ import type {
   CompactOptions,
   CompactReport,
   Event,
-  EventPosition,
   ListAllOptions,
   ListFromCheckpointsOptions
 } from "../../EventStore.ts";
@@ -19,10 +18,7 @@ import { EventRecord } from "../EventRecord.ts";
 import { EventVersionConflictError } from "../errors/EventVersionConflictError.ts";
 import type { SqliteDatabase } from "./database.ts";
 import { SqliteTagTable } from "./tags.ts";
-import {
-  escapeGlob,
-  sqlPlaceholders
-} from "./sql.ts";
+import { escapeGlob } from "./sql.ts";
 
 // CONSTANTS
 const kEventColumnNames = [
@@ -61,8 +57,6 @@ const kAssetCountSchema = z.object({
 const kVersionSchema = z.object({
   version: z.number()
 });
-
-type EventRow = z.infer<typeof kEventRowSchema>;
 
 interface SqlFragment {
   sql: string;
@@ -274,7 +268,15 @@ export class SqliteEventLog implements EventLog {
            )
        )`,
       ...heads.parameters,
-      JSON.stringify(keptPositions(options.keep))
+      JSON.stringify(Array.from(
+        options.keep ?? [],
+        ({ assetId, eventVersion }) => {
+          return {
+            assetId,
+            eventVersion
+          };
+        }
+      ))
     );
 
     if (reclaim && removed > 0) {
@@ -320,7 +322,7 @@ export class SqliteEventLog implements EventLog {
       sql: `WITH heads AS (
          SELECT asset_id, MAX(event_version) AS head
          FROM events
-         WHERE event_type IN (${sqlPlaceholders(eventTypes)}) ${assetCondition}
+         WHERE event_type IN (${eventTypes.map(() => "?").join(", ")}) ${assetCondition}
          GROUP BY asset_id
        )`,
       parameters
@@ -333,36 +335,17 @@ export class SqliteEventLog implements EventLog {
   ): Event[] {
     return this.#database
       .all(kEventRowSchema, sql, ...parameters)
-      .map((row) => toEvent(row));
+      .map((row) => new EventRecord({
+        assetType: row.asset_type,
+        assetId: row.asset_id,
+        eventType: row.event_type,
+        eventDataJson: row.event_data,
+        eventBytes: row.event_bytes,
+        actorJson: row.actor,
+        createdAt: row.created_at
+      }).toEvent({
+        eventId: row.event_id,
+        eventVersion: row.event_version
+      }));
   }
-}
-
-function toEvent(
-  row: EventRow
-): Event {
-  const record = new EventRecord({
-    assetType: row.asset_type,
-    assetId: row.asset_id,
-    eventType: row.event_type,
-    eventDataJson: row.event_data,
-    eventBytes: row.event_bytes,
-    actorJson: row.actor,
-    createdAt: row.created_at
-  });
-
-  return record.toEvent({
-    eventId: row.event_id,
-    eventVersion: row.event_version
-  });
-}
-
-function keptPositions(
-  keep: Iterable<EventPosition> = []
-): EventPosition[] {
-  return Array.from(keep, ({ assetId, eventVersion }) => {
-    return {
-      assetId,
-      eventVersion
-    };
-  });
 }

@@ -18,7 +18,7 @@ export type CatalogOpener = (
 export async function openCatalog(
   client: EditorSessionClient,
   timeoutMs?: number,
-  open: CatalogOpener = connectCatalog
+  open: CatalogOpener = (client, options) => CatalogClient.connect(client, options)
 ): Promise<CatalogClient> {
   try {
     return await open(client, { timeoutMs });
@@ -28,11 +28,4 @@ export async function openCatalog(
 
     throw error;
   }
-}
-
-function connectCatalog(
-  client: EditorSessionClient,
-  options: CatalogConnectOptions
-): Promise<CatalogClient> {
-  return CatalogClient.connect(client, options);
 }

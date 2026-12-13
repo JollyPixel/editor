@@ -44,10 +44,20 @@ export class AssetOccupancy {
       }
     }
     for (const [assetId, occupants] of this.#byAsset) {
-      this.#byAsset.set(
-        assetId,
-        onePerPerson(occupants.sort(compareOccupants))
+      const seen = new Set<string>();
+      occupants.sort(
+        (left, right) => Number(right.focused) - Number(left.focused) ||
+          left.peer.displayName.localeCompare(right.peer.displayName)
       );
+      this.#byAsset.set(assetId, occupants.filter(({ peer }) => {
+        const key = personKey(peer);
+        if (seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+
+        return true;
+      }));
     }
   }
 
@@ -106,28 +116,4 @@ export function occupantState(
   focused: boolean
 ): string {
   return focused ? "Editing" : "Open";
-}
-
-function compareOccupants(
-  left: AssetOccupant,
-  right: AssetOccupant
-): number {
-  return Number(right.focused) - Number(left.focused) ||
-    left.peer.displayName.localeCompare(right.peer.displayName);
-}
-
-function onePerPerson(
-  occupants: AssetOccupant[]
-): AssetOccupant[] {
-  const seen = new Set<string>();
-
-  return occupants.filter(({ peer }) => {
-    const key = personKey(peer);
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-
-    return true;
-  });
 }

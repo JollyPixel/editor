@@ -291,7 +291,15 @@ export class HierarchyRows {
     closed: boolean,
     sources: RowSources
   ): void {
-    const node = actorNode(actor, sources);
+    const badges = sources.marks.badges(actor.id);
+    const node: TreeNode = {
+      id: actor.id,
+      label: actor.name,
+      icon: actorIcon(actor),
+      visible: actor.visible,
+      renamable: sources.access.can("hierarchy", actor.id),
+      ...badges.length > 0 ? { badges } : {}
+    };
     if (actor.template !== undefined && sources.templates.status(actor.template) === "missing") {
       node.warning = kMissingTemplate;
     }
@@ -302,7 +310,9 @@ export class HierarchyRows {
       ) !== null
     ).length;
     if (missing > 0) {
-      node.warning ??= missingAssetsWarning(missing);
+      node.warning ??= missing === 1 ?
+        "A component's asset is gone; the game skips it." :
+        `${missing} components have assets that are gone; the game skips them.`;
     }
     const components = actor.components.map(
       (component) => this.#componentNode(actor.id, component, sources)
@@ -486,14 +496,6 @@ function componentWarning(
     "Pick another one in the inspector; the game skips this component.";
 }
 
-function missingAssetsWarning(
-  count: number
-): string {
-  return count === 1 ?
-    "A component's asset is gone; the game skips it." :
-    `${count} components have assets that are gone; the game skips them.`;
-}
-
 function anchorNode(
   row: ActorAnchor,
   found: Systems.ComponentAnchor | null
@@ -539,22 +541,6 @@ function actorIcon(
   }
 
   return actor.template !== undefined || isSceneTemplate(actor) ? TEMPLATE_ICON : EMPTY_ACTOR_ICON;
-}
-
-function actorNode(
-  actor: SceneActorView,
-  { marks, access }: Pick<RowSources, "marks" | "access">
-): TreeNode {
-  const badges = marks.badges(actor.id);
-
-  return {
-    id: actor.id,
-    label: actor.name,
-    icon: actorIcon(actor),
-    visible: actor.visible,
-    renamable: access.can("hierarchy", actor.id),
-    ...badges.length > 0 ? { badges } : {}
-  };
 }
 
 function isInner(

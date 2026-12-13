@@ -247,29 +247,19 @@ export function blocksetAssetKind(
           snapshot: () => state.snapshot(),
           encodeSnapshot: () => state.encodeSnapshot(),
           ...arbitrated(state, BLOCKSET_COMMAND_RULES),
-          correct: (command, admitted) => correctBlocksetCommand(
-            state,
-            command,
-            admitted
-          )
+          correct: (command, admitted) => {
+            if (!isPixelCommand(command)) {
+              return null;
+            }
+
+            return correctPixelCommand(
+              state.pixels.buffer,
+              command,
+              admitted !== null && isPixelCommand(admitted) ? admitted : null
+            );
+          }
         };
       }
     }
   };
-}
-
-function correctBlocksetCommand(
-  state: BlocksetState,
-  command: BlocksetNetworkCommand,
-  admitted: BlocksetNetworkCommand | null
-): BlocksetNetworkCommand | null {
-  if (!isPixelCommand(command)) {
-    return null;
-  }
-
-  return correctPixelCommand(
-    state.pixels.buffer,
-    command,
-    admitted !== null && isPixelCommand(admitted) ? admitted : null
-  );
 }

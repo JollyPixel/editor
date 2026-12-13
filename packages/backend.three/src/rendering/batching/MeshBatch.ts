@@ -92,9 +92,7 @@ export class MeshBatch {
   #fits(
     mesh: THREE.BatchedMesh
   ): boolean {
-    const { vertexCount, indexCount } = measureGeometries(
-      newGeometries(this.#pending, this.#geometries)
-    );
+    const { vertexCount, indexCount } = measureNewGeometries(this.#pending, this.#geometries);
 
     return mesh.instanceCount + this.#pending.size <= mesh.maxInstanceCount &&
       vertexCount <= mesh.unusedVertexCount &&
@@ -120,7 +118,7 @@ export class MeshBatch {
     this.#release();
 
     const entries = [...this.entries];
-    const { vertexCount, indexCount } = measureGeometries(newGeometries(entries, this.#geometries));
+    const { vertexCount, indexCount } = measureNewGeometries(entries, this.#geometries);
     const [first] = entries;
     const { material, mesh: source } = first;
     const mesh = new THREE.BatchedMesh(
@@ -168,10 +166,10 @@ export class MeshBatch {
   }
 }
 
-function newGeometries(
+function measureNewGeometries(
   entries: Iterable<BatchEntry>,
   known: ReadonlyMap<THREE.BufferGeometry, number>
-): Set<THREE.BufferGeometry> {
+): GeometrySize {
   const geometries = new Set<THREE.BufferGeometry>();
   for (const { geometry } of entries) {
     if (!known.has(geometry)) {
@@ -179,12 +177,6 @@ function newGeometries(
     }
   }
 
-  return geometries;
-}
-
-function measureGeometries(
-  geometries: Iterable<THREE.BufferGeometry>
-): GeometrySize {
   let vertexCount = 0;
   let indexCount = 0;
   for (const geometry of geometries) {

@@ -36,7 +36,8 @@ export function insertIndent(
   caret: ScriptCaret
 ): KeyEdit {
   const { indent } = lines.format;
-  if (!spansLines(lines, caret)) {
+  const spansLines = lines.text.slice(caret.start, caret.end).includes("\n");
+  if (!spansLines) {
     return replaceRange(lines, caret.start, caret.end, indent);
   }
 
@@ -126,13 +127,6 @@ function matchingCloser(
   return kQuotes.has(opener) ? opener : kBrackets.get(opener);
 }
 
-function spansLines(
-  lines: TextLines,
-  caret: ScriptCaret
-): boolean {
-  return lines.text.slice(caret.start, caret.end).includes("\n");
-}
-
 function replaceRange(
   lines: TextLines,
   from: number,
@@ -156,7 +150,11 @@ function shiftLines(
 ): KeyEdit {
   const changes: TextChange[] = [];
   let shift = 0;
-  for (const line of shiftedLines(lines, caret)) {
+  const range = new LineRange(
+    lines.position(caret.start).line,
+    lines.position(Math.max(caret.start, caret.end - 1)).line
+  );
+  for (const line of range) {
     for (const lineChange of change(lines.line(line), lines.lineStart(line) + shift)) {
       changes.push(lineChange);
       shift += "insert" in lineChange ?
@@ -173,14 +171,4 @@ function shiftLines(
       edit.mapPosition(caret.end)
     )
   };
-}
-
-function shiftedLines(
-  lines: TextLines,
-  caret: ScriptCaret
-): LineRange {
-  return new LineRange(
-    lines.position(caret.start).line,
-    lines.position(Math.max(caret.start, caret.end - 1)).line
-  );
 }

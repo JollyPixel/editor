@@ -79,7 +79,11 @@ export class TemplateLibraries extends Emitter<TemplateLibrariesEvents> {
         scene,
         loaded: this.#prefabs.loaded(sceneId),
         pinned: this.#pinned.has(sceneId),
-        templates: tree === undefined ? [] : sharedTemplates(tree, sceneId)
+        templates: tree === undefined ?
+          [] :
+          Array.from(tree.templates())
+            .filter((template) => template.exported === true)
+            .map((template) => templateEntry(new TemplateReference(template.id, sceneId), template))
       };
     });
   }
@@ -163,15 +167,6 @@ export class TemplateLibraries extends Emitter<TemplateLibrariesEvents> {
 
     return sceneIds;
   }
-}
-
-function sharedTemplates(
-  tree: Pick<SceneTreeReader, "templates">,
-  sceneId: string
-): TemplateEntry[] {
-  return Array.from(tree.templates())
-    .filter((template) => template.exported === true)
-    .map((template) => templateEntry(new TemplateReference(template.id, sceneId), template));
 }
 
 function templateEntry(

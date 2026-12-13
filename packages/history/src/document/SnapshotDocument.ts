@@ -1,8 +1,5 @@
 // Import Internal Dependencies
-import {
-  CommandDocument,
-  type CommandState
-} from "./CommandDocument.ts";
+import { CommandDocument } from "./CommandDocument.ts";
 
 interface SnapshotContent<TValue> {
   value: TValue;
@@ -21,30 +18,23 @@ export class SnapshotDocument<
     const content: SnapshotContent<TValue> = {
       value: empty
     };
-    super(snapshotState(content, decode));
+    super({
+      accepts: () => false,
+      placeable: (command) => command,
+      apply: () => undefined,
+      load: (snapshot) => {
+        content.value = decode(snapshot);
+      },
+      captureImage: () => null,
+      invert: () => [],
+      restored: () => {
+        throw new Error("A snapshot document has no command to rewind.");
+      }
+    });
     this.#content = content;
   }
 
   get value(): TValue {
     return this.#content.value;
   }
-}
-
-function snapshotState<TSnapshot, TValue>(
-  content: SnapshotContent<TValue>,
-  decode: (snapshot: TSnapshot) => TValue
-): CommandState<never, TSnapshot, null> {
-  return {
-    accepts: () => false,
-    placeable: (command) => command,
-    apply: () => undefined,
-    load: (snapshot) => {
-      content.value = decode(snapshot);
-    },
-    captureImage: () => null,
-    invert: () => [],
-    restored: () => {
-      throw new Error("A snapshot document has no command to rewind.");
-    }
-  };
 }

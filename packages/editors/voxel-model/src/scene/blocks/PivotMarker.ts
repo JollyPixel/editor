@@ -19,8 +19,14 @@ export class PivotMarker {
   #owners = new Map<string, THREE.ColorRepresentation>();
 
   constructor() {
+    const size = kPivotMarkerTextureSize;
+    const { canvas, context } = createCanvas2D(size, size);
+    context.beginPath();
+    context.arc(size / 2, size / 2, (size / 2) - 1, 0, Math.PI * 2);
+    context.fillStyle = "white";
+    context.fill();
     const material = new THREE.SpriteMaterial({
-      map: circleTexture(kPivotMarkerTextureSize),
+      map: new THREE.CanvasTexture(canvas),
       color: NEUTRAL_HIGHLIGHT_COLOR,
       depthTest: false,
       depthWrite: false,
@@ -74,17 +80,4 @@ export class PivotMarker {
       [...this.#owners.values()].at(-1) ?? NEUTRAL_HIGHLIGHT_COLOR
     );
   }
-}
-
-function circleTexture(
-  size: number
-): THREE.Texture {
-  const { canvas, context } = createCanvas2D(size, size);
-
-  context.beginPath();
-  context.arc(size / 2, size / 2, (size / 2) - 1, 0, Math.PI * 2);
-  context.fillStyle = "white";
-  context.fill();
-
-  return new THREE.CanvasTexture(canvas);
 }

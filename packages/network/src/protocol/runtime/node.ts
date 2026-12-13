@@ -24,14 +24,6 @@ const kValidatorOptions = {
 };
 const kValidators = new WeakMap<Schema, Validator>();
 
-function representBytes(
-  context: { zodSchema: unknown; }
-): Record<string, unknown> | "throw" {
-  return context.zodSchema === bytesSchema ?
-    { [kBytesKeyword]: true } :
-    "throw";
-}
-
 function compileValidator(
   schema: Schema
 ): Validator {
@@ -39,7 +31,9 @@ function compileValidator(
   if (validator === undefined) {
     const jsonSchema = z.toJSONSchema(schema, {
       io: "input",
-      unrepresentable: representBytes
+      unrepresentable: (context) => (context.zodSchema === bytesSchema ?
+        { [kBytesKeyword]: true } :
+        "throw")
     }) as JSONSchema;
     validator = new Validator(jsonSchema, kValidatorOptions);
     kValidators.set(schema, validator);

@@ -175,7 +175,9 @@ export class PoiPanel extends LitElement {
                 @click=${() => selection.select(point.id === selected?.id ? null : point.id)}
               >
                 <span>${point.name || "Unnamed"}</span>
-                <span class="count">${formatChunks(point.chunks.length)}</span>
+                <span class="count">${point.chunks.length === 1 ?
+                  "1 chunk" :
+                  `${point.chunks.length} chunks`}</span>
               </button>
             `)}
           </div>
@@ -277,12 +279,6 @@ export class PoiPanel extends LitElement {
       this.requestUpdate();
     }
   }
-}
-
-function formatChunks(
-  count: number
-): string {
-  return count === 1 ? "1 chunk" : `${count} chunks`;
 }
 
 declare global {

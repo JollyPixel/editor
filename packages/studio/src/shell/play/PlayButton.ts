@@ -108,7 +108,21 @@ export class PlayButton extends LitElement {
 
   override render(): TemplateResult | typeof nothing {
     if (this.pending) {
-      return pendingButtons();
+      return html`
+        <jolly-button data-action="play" variant="success" disabled>
+          <jolly-icon name="play"></jolly-icon>
+          <span>Play</span>
+        </jolly-button>
+        <jolly-button
+          data-action="play-menu"
+          variant="success"
+          icon-only
+          label="Play options"
+          disabled
+        >
+          <jolly-icon name="chevron"></jolly-icon>
+        </jolly-button>
+      `;
     }
 
     const play = this.play;
@@ -190,24 +204,6 @@ export class PlayButton extends LitElement {
         break;
     }
   };
-}
-
-function pendingButtons(): TemplateResult {
-  return html`
-    <jolly-button data-action="play" variant="success" disabled>
-      <jolly-icon name="play"></jolly-icon>
-      <span>Play</span>
-    </jolly-button>
-    <jolly-button
-      data-action="play-menu"
-      variant="success"
-      icon-only
-      label="Play options"
-      disabled
-    >
-      <jolly-icon name="chevron"></jolly-icon>
-    </jolly-button>
-  `;
 }
 
 function playMenu(

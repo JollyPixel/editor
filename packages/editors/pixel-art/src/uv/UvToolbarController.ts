@@ -60,15 +60,6 @@ interface UVSelection {
   region: UVRegion;
 }
 
-function selectedRegion(
-  uv: UVMap
-): UVSelection | null {
-  const id = uv.selectedRegionId;
-  const region = id ? uv.get(id) : undefined;
-
-  return id && region ? { id, region } : null;
-}
-
 function renderBadgedIcon(
   badge: IconName
 ) {
@@ -277,7 +268,9 @@ export class UvToolbarController {
       return nothing;
     }
 
-    const selection = selectedRegion(uv);
+    const id = uv.selectedRegionId;
+    const region = id ? uv.get(id) : undefined;
+    const selection: UVSelection | null = id && region ? { id, region } : null;
     if (!allowCreateDelete && selection === null && extra === nothing) {
       return nothing;
     }

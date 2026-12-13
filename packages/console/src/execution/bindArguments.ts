@@ -1,7 +1,6 @@
 // Import Internal Dependencies
 import { coerce } from "../input/coerce.ts";
 import type { CommandInput } from "../input/classify.ts";
-import type { Token } from "../input/tokenize.ts";
 import { label } from "../registry/format.ts";
 import type {
   ArgDef,
@@ -48,24 +47,15 @@ export function bindArguments(
     }
   }
   else if (remaining.length > 0) {
-    values[rest.name] = restValue(line, remaining);
+    values[rest.name] = remaining.length === 1 ?
+      remaining[0].value :
+      line.slice(remaining[0].start, remaining[remaining.length - 1].end);
   }
   else if (rest.required) {
     throw missingArgument(rest);
   }
 
   return values;
-}
-
-function restValue(
-  line: string,
-  tokens: Token[]
-): string {
-  if (tokens.length === 1) {
-    return tokens[0].value;
-  }
-
-  return line.slice(tokens[0].start, tokens[tokens.length - 1].end);
 }
 
 function missingArgument(

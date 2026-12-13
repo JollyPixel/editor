@@ -7,7 +7,8 @@ import { format } from "node:util";
 import {
   app,
   ipcMain,
-  Menu
+  Menu,
+  session
 } from "electron";
 import { errorMessage } from "@jolly-pixel/utils";
 import {
@@ -30,11 +31,11 @@ import { ProjectsDesk } from "./local/ProjectsDesk.ts";
 import { PreferencesStore } from "./PreferencesStore.ts";
 import { RemoteServers } from "./remotes/RemoteServers.ts";
 import { RemotesDesk } from "./remotes/RemotesDesk.ts";
-import { LOCAL_PARTITION } from "./sessions/partitions.ts";
+import { cookieDetails } from "./sessions/cookieDetails.ts";
 import {
-  forgetRemote,
-  signInLocally
-} from "./sessions/sessions.ts";
+  LOCAL_PARTITION,
+  remotePartition
+} from "./sessions/partitions.ts";
 import { showAppIcon } from "./windows/appIcon.ts";
 import { AppWindow } from "./windows/AppWindow.ts";
 import { EditorWindowBounds } from "./windows/EditorWindowBounds.ts";
@@ -82,7 +83,8 @@ const localServer = new LocalServer({
     folder: kProjectsFolder,
     portFile: path.join(kUserData, "local-server.json")
   }, (stream, chunk) => logs.write(stream, chunk)),
-  signIn: signInLocally
+  signIn: (url, setCookie) => session.fromPartition(LOCAL_PARTITION)
+    .cookies.set(cookieDetails(url, setCookie))
 });
 const remoteServers = new RemoteServers(path.join(kUserData, "servers.json"));
 const preferences = new PreferencesStore(
@@ -147,7 +149,11 @@ pages.serve("projects", new ProjectsDesk({
 pages.serve("remotes", new RemotesDesk({
   servers: remoteServers,
   windows: studioWindows,
-  forgetSession: forgetRemote
+  forgetSession: async(origin) => {
+    const remote = session.fromPartition(remotePartition(origin));
+    await remote.clearStorageData();
+    await remote.clearCache();
+  }
 }));
 pages.serveStudio("preferences", preferences);
 pages.serveStudio("golem", {

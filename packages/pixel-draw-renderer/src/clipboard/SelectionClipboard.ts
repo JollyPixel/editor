@@ -33,41 +33,12 @@ export interface ClipboardSelectionResult {
   selection?: DecodedSelection;
 }
 
-function cloneSnapshot(
-  snapshot: SelectionSnapshot
-): SelectionSnapshot {
-  return {
-    rect: { ...snapshot.rect },
-    pixels: snapshot.pixels.map((pixel) => {
-      return { ...pixel };
-    }),
-    mask: [...snapshot.mask]
-  };
-}
-
 function clonePixels(
   pixels: RGBA8[]
 ): RGBA8[] {
   return pixels.map((pixel) => {
     return { ...pixel };
   });
-}
-
-function defaultSupportsType(
-  type: string
-): boolean {
-  return typeof ClipboardItem !== "undefined" &&
-    typeof ClipboardItem.supports === "function" &&
-    ClipboardItem.supports(type);
-}
-
-function hasValidDecodedDimensions(
-  image: DecodedRasterImage
-): boolean {
-  return Number.isSafeInteger(image.width) &&
-    Number.isSafeInteger(image.height) &&
-    image.width > 0 &&
-    image.height > 0;
 }
 
 function pasteResult(
@@ -94,13 +65,21 @@ export class SelectionClipboard {
   ) {
     this.#adapter = options.adapter;
     this.#decodeRaster = options.decodeRaster ?? decodeRasterBlob;
-    this.#supportsType = options.supportsType ?? defaultSupportsType;
+    this.#supportsType = options.supportsType ?? (
+      (type) => typeof ClipboardItem !== "undefined" &&
+        typeof ClipboardItem.supports === "function" &&
+        ClipboardItem.supports(type)
+    );
   }
 
   async copy(
     snapshot: SelectionSnapshot
   ): Promise<ClipboardOperationResult> {
-    this.#internal = cloneSnapshot(snapshot);
+    this.#internal = {
+      rect: { ...snapshot.rect },
+      pixels: clonePixels(snapshot.pixels),
+      mask: [...snapshot.mask]
+    };
     if (!this.#adapter) {
       return {
         operation: "copy",
@@ -194,7 +173,11 @@ export class SelectionClipboard {
       return pasteResult({ code: "decode-failed", source: "system" });
     }
 
-    if (!hasValidDecodedDimensions(image)) {
+    const hasValidDimensions = Number.isSafeInteger(image.width) &&
+      Number.isSafeInteger(image.height) &&
+      image.width > 0 &&
+      image.height > 0;
+    if (!hasValidDimensions) {
       return pasteResult({ code: "decode-failed", source: "system" });
     }
     if (

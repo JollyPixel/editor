@@ -15,7 +15,6 @@ import type {
   ConsoleValue,
   ConsoleValueType,
   RegisteredNamespace,
-  RegisteredVariable,
   VariableDef
 } from "../registry/types.ts";
 import {
@@ -26,7 +25,7 @@ import {
 import {
   formatScriptValue,
   parseScriptValue,
-  scanScript,
+  scanLine,
   type EntryLine,
   type ScriptSpan
 } from "./scanScript.ts";
@@ -57,9 +56,11 @@ export class VariableScript {
   ) {
     this.#registry = registry;
     this.scope = scope;
-    this.text = this.#write(
-      scope === null ? [...registry] : [...subtree(registry, scope)]
-    );
+    this.text = this.#write(scope === null ?
+      [...registry] :
+      [...registry.namespaces()].filter(
+        ({ address }) => address.toLowerCase() === scope.toLowerCase() || isWithin(address, scope)
+      ));
   }
 
   get empty(): boolean {
@@ -69,7 +70,7 @@ export class VariableScript {
   parse(
     text: string
   ): ScriptDraft {
-    const lines = scanScript(text);
+    const lines = text.split(/\r?\n/).map(scanLine);
     const state: ParseState = {
       section: "",
       seen: new Map(),
@@ -94,9 +95,20 @@ export class VariableScript {
             this.#readEntry(line, number, state);
           }
           break;
-        case "invalid":
-          report(state, number, wholeLine(line.text), "Expected name = value");
+        case "invalid": {
+          const { text: invalid } = line;
+          const start = invalid.length - invalid.trimStart().length;
+          report(
+            state,
+            number,
+            {
+              start,
+              end: invalid.trimEnd().length
+            },
+            "Expected name = value"
+          );
           break;
+        }
         default:
           break;
       }
@@ -126,9 +138,16 @@ export class VariableScript {
           continue;
         }
         this.#snapshot.set(variable.address.toLowerCase(), value);
+        const type = typeLabel(variable.def);
+        const description = variable.description === "" ?
+          `<${type}>` :
+          `${variable.description} <${type}>`;
+        const literal = typeof value === "object" ?
+          formatValue(value) :
+          formatScriptValue(String(value));
         block.push(
-          `; ${describe(variable)}`,
-          `${variable.name} = ${scriptValue(value)}`
+          `; ${description}`,
+          `${variable.name} = ${literal}`
         );
       }
       if (block.length === 0) {
@@ -244,16 +263,6 @@ export class VariableScript {
   }
 }
 
-function describe(
-  variable: RegisteredVariable
-): string {
-  const type = typeLabel(variable.def);
-
-  return variable.description === "" ?
-    `<${type}>` :
-    `${variable.description} <${type}>`;
-}
-
 function highlightType(
   def: VariableDef
 ): ConsoleValueType {
@@ -266,26 +275,6 @@ function highlightType(
       return "boolean";
     default:
       return def.type;
-  }
-}
-
-function scriptValue(
-  value: ConsoleValue
-): string {
-  return typeof value === "object" ?
-    formatValue(value) :
-    formatScriptValue(String(value));
-}
-
-function* subtree(
-  registry: ConsoleRegistry,
-  scope: string
-): IterableIterator<RegisteredNamespace> {
-  for (const namespace of registry.namespaces()) {
-    const { address } = namespace;
-    if (address.toLowerCase() === scope.toLowerCase() || isWithin(address, scope)) {
-      yield namespace;
-    }
   }
 }
 
@@ -309,16 +298,5 @@ function operatorSpan(
   return {
     start: line.operator,
     end: line.operator + 1
-  };
-}
-
-function wholeLine(
-  text: string
-): Pick<ScriptSpan, "start" | "end"> {
-  const start = text.length - text.trimStart().length;
-
-  return {
-    start,
-    end: text.trimEnd().length
   };
 }

@@ -291,7 +291,7 @@ export class UVController implements UVTool {
 
     return grid.snap && !this.#snapBypassed ?
       (value) => grid.nearestLine(value) :
-      unsnapped;
+      (value) => value;
   }
 
   #refreshDrag(): void {
@@ -333,10 +333,4 @@ export class UVController implements UVTool {
       this.#viewport
     );
   }
-}
-
-function unsnapped(
-  value: number
-): number {
-  return value;
 }

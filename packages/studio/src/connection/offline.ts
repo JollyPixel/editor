@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { AssetSeedMap } from "@jolly-pixel/asset-server";
 import {
   CatalogShare,
   LocalPreferences,
@@ -33,7 +32,14 @@ export async function connect(): Promise<StudioConnection> {
     project: async() => {
       return {
         handlers: createHandlers(),
-        seed: loadSeed,
+        seed: async() => {
+          const [{ createStudioSeed }, blockset] = await Promise.all([
+            import("../../shared/seed.ts"),
+            load(kBlocksetUrl)
+          ]);
+
+          return createStudioSeed(blockset);
+        },
         serve: (assets) => new OfflinePlayHost({
           backend: assets,
           settings: game,
@@ -67,13 +73,4 @@ async function load(
   }
 
   return new Uint8Array(await response.arrayBuffer());
-}
-
-async function loadSeed(): Promise<AssetSeedMap> {
-  const [{ createStudioSeed }, blockset] = await Promise.all([
-    import("../../shared/seed.ts"),
-    load(kBlocksetUrl)
-  ]);
-
-  return createStudioSeed(blockset);
 }

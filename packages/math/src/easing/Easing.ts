@@ -3,11 +3,7 @@ import { clamp } from "../scalar.ts";
 import { cubicBezier } from "./cubicBezier.ts";
 import {
   CURVES,
-  backIn,
-  elasticIn,
   orient,
-  powerIn,
-  stepsEase,
   type EaseFunction
 } from "./curves.ts";
 import type {
@@ -35,6 +31,7 @@ type EasingDefaults = {
 };
 
 // CONSTANTS
+const kTau = Math.PI * 2;
 const kDefaults = {
   linear: {
     type: "linear"
@@ -242,8 +239,11 @@ function easeFunction(
   switch (json.type) {
     case "linear":
       return (t) => t;
-    case "power":
-      return orient(powerIn(json.power), json.direction);
+    case "power": {
+      const { power } = json;
+
+      return orient((t) => t ** power, json.direction);
+    }
     case "sine":
     case "quad":
     case "cubic":
@@ -253,14 +253,31 @@ function easeFunction(
     case "circ":
     case "bounce":
       return orient(CURVES[json.type], json.direction);
-    case "back":
-      return orient(backIn(json.overshoot), json.direction);
-    case "elastic":
-      return orient(elasticIn(json.amplitude, json.period), json.direction);
+    case "back": {
+      const { overshoot } = json;
+
+      return orient((t) => t * t * (((overshoot + 1) * t) - overshoot), json.direction);
+    }
+    case "elastic": {
+      const { amplitude, period } = json;
+      const shift = (period / kTau) * Math.asin(1 / amplitude);
+
+      return orient((t) => {
+        if (t === 0 || t === 1) {
+          return t;
+        }
+
+        return -(amplitude * (2 ** (10 * (t - 1))) * Math.sin(((t - 1 - shift) * kTau) / period));
+      }, json.direction);
+    }
     case "cubicBezier":
       return cubicBezier(json.x1, json.y1, json.x2, json.y2);
-    case "steps":
-      return stepsEase(json.count, json.fromStart);
+    case "steps": {
+      const { count } = json;
+      const round = json.fromStart ? Math.ceil : Math.floor;
+
+      return (t) => round(t * count) / count;
+    }
     default:
       return json satisfies never;
   }

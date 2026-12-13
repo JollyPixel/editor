@@ -192,7 +192,12 @@ export class AssetDetails extends LitElement {
       <jolly-presence-stack
         aria-label="Open by"
         max=${kMaxOccupants}
-        .peers=${this.occupants.map(occupantPeer)}
+        .peers=${this.occupants.map(({ peer, focused }): PresencePeer => {
+          return {
+            ...peer,
+            activity: occupantState(focused)
+          };
+        })}
       ></jolly-presence-stack>
     `;
   }
@@ -202,15 +207,6 @@ export class AssetDetails extends LitElement {
   ): void {
     this.dispatchEvent(assetOpenEvent(assetId));
   }
-}
-
-function occupantPeer(
-  { peer, focused }: AssetOccupant
-): PresencePeer {
-  return {
-    ...peer,
-    activity: occupantState(focused)
-  };
 }
 
 function cardHeading(

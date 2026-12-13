@@ -69,7 +69,10 @@ export function bindPlacementShortcuts(
   const releases = [
     keyBindings.bind(keyboard, orient, { priority: 1 }),
     keyboard.bind(PLACEMENT_SHORTCUTS.commit, (event) => {
-      if (!placement.placing || pressesButton(event)) {
+      const pressesButton = event.composedPath().some(
+        (target) => target instanceof HTMLButtonElement
+      );
+      if (!placement.placing || pressesButton) {
         return false;
       }
       placement.commit();
@@ -88,12 +91,4 @@ export function bindPlacementShortcuts(
       release();
     }
   };
-}
-
-function pressesButton(
-  event: KeyboardEvent
-): boolean {
-  return event.composedPath().some(
-    (target) => target instanceof HTMLButtonElement
-  );
 }

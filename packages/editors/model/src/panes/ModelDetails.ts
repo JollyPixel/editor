@@ -56,9 +56,10 @@ export class ModelDetails extends LitElement {
     const stats = view?.status === "ready" ? view.stats : null;
     const missing = view !== null && "missing" in view ? view.missing : [];
     const file = preview?.file ?? null;
+    const bytes = file?.byteLength ?? 0;
     const rows: Array<[string, string]> = [
-      ["Format", file === null ? kUnknown : formatLabel(file.extension)],
-      ["File size", fileSize(file?.byteLength ?? 0)],
+      ["Format", file === null || file.extension === "" ? kUnknown : file.extension.slice(1).toUpperCase()],
+      ["File size", bytes === 0 ? kUnknown : formatBytes(bytes)],
       ...kStatRows.map(([label, key]): [string, string] => [
         label,
         stats === null ? kUnknown : kNumber.format(stats[key])
@@ -85,22 +86,6 @@ export class ModelDetails extends LitElement {
       </jolly-folder>
     `;
   }
-}
-
-function formatLabel(
-  extension: string
-): string {
-  return extension === "" ? kUnknown : extension.slice(1).toUpperCase();
-}
-
-function fileSize(
-  bytes: number
-): string {
-  if (bytes === 0) {
-    return kUnknown;
-  }
-
-  return formatBytes(bytes);
 }
 
 customElements.define("jolly-model-details", ModelDetails);

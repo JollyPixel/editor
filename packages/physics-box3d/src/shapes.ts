@@ -7,7 +7,6 @@ import {
   collisionMask,
   type BoxShape,
   type ColliderDesc,
-  type CollisionGroups,
   type QuaternionLike,
   type QueryShape,
   type Vector3Like
@@ -15,7 +14,6 @@ import {
 import type {
   Box3DModule,
   b3BodyId,
-  b3Filter,
   b3MeshData,
   b3QueryFilter,
   b3ShapeDef,
@@ -169,19 +167,13 @@ function shapeDefinition(
   definition.isSensor = sensor;
   definition.enableSensorEvents = true;
   definition.enableContactEvents = true;
-  definition.filter = shapeFilter(groups);
-
-  return definition;
-}
-
-function shapeFilter(
-  groups: CollisionGroups
-): b3Filter {
-  return {
+  definition.filter = {
     categoryBits: BigInt(collisionMask(groups.memberships)),
     maskBits: BigInt(collisionMask(groups.filter)),
     groupIndex: 0
   };
+
+  return definition;
 }
 
 function boxCorners(

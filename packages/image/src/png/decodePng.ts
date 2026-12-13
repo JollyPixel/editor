@@ -9,7 +9,6 @@ import {
   type PngHeader
 } from "./header.ts";
 import { unfilterScanlines } from "./filters.ts";
-import { toRGBA } from "./pixels.ts";
 import { inflate } from "./zlib.ts";
 import { InvalidPngError } from "./errors/InvalidPngError.ts";
 import type { DecodedImage } from "../types.ts";
@@ -59,7 +58,7 @@ export async function decodePng(
   return {
     width,
     height,
-    data: toRGBA(samples, color, {
+    data: color.toRGBA(samples, {
       entries,
       alpha
     })

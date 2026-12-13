@@ -58,17 +58,6 @@ export function createBlocksetReconciler(
   };
 }
 
-function loadBlocksetSnapshot(
-  blockset: BlocksetDocument,
-  pixels: PixelSyncTarget,
-  snapshot: BlocksetSnapshot
-): void | Promise<void> {
-  const { pixels: pixelSnapshot, ...document } = snapshot;
-  blockset.load(document);
-
-  return loadPixelSnapshot(pixels, pixelSnapshot);
-}
-
 export class BlocksetSyncClient extends CommandSync<
   BlocksetNetworkCommand,
   BlocksetSnapshot,
@@ -102,11 +91,12 @@ export class BlocksetSyncClient extends CommandSync<
         options.pixels,
         options.blockset
       ),
-      applySnapshot: (snapshot) => loadBlocksetSnapshot(
-        options.blockset,
-        options.pixels,
-        snapshot
-      ),
+      applySnapshot: (snapshot) => {
+        const { pixels: pixelSnapshot, ...document } = snapshot;
+        options.blockset.load(document);
+
+        return loadPixelSnapshot(options.pixels, pixelSnapshot);
+      },
       receipts: edits.receipts
     });
 

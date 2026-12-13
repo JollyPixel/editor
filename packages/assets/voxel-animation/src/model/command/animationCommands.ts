@@ -6,7 +6,6 @@ import {
 
 // Import Internal Dependencies
 import type {
-  AnimationClipPatchJSON,
   AnimationCommand,
   AnimationCommandAction
 } from "../../network/types.ts";
@@ -95,7 +94,7 @@ const kAnimationCommands: AnimationCommandSpecs = {
   "clip-changed": {
     accepts: (set, { id, patch }) => set.clip(id)?.canPatch(patch) ?? false,
     clip: ({ id }) => clipTarget(id),
-    writes: ({ id, patch }) => clipFieldRefs(id, patchedFields(patch)),
+    writes: ({ id, patch }) => clipFieldRefs(id, kClipFields.filter((field) => patch[field] !== undefined)),
     invert: (set, { id, patch }) => [{
       action: "clip-changed",
       id,
@@ -257,12 +256,6 @@ function contentTarget(
     id,
     content: true
   };
-}
-
-function patchedFields(
-  patch: AnimationClipPatchJSON
-): AnimationClipField[] {
-  return kClipFields.filter((field) => patch[field] !== undefined);
 }
 
 function clipFieldRefs(

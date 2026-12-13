@@ -127,7 +127,11 @@ export class HierarchyPanel extends LitElement {
   readonly #onKeyDown = (
     event: KeyboardEvent
   ): void => {
-    if (!event.defaultPrevented && isFindChord(event)) {
+    const isFindChord = (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "f";
+    if (!event.defaultPrevented && isFindChord) {
       event.preventDefault();
       void this.#searchElement()?.open();
     }
@@ -276,15 +280,6 @@ export class HierarchyPanel extends LitElement {
 
     return menu;
   }
-}
-
-function isFindChord(
-  event: KeyboardEvent
-): boolean {
-  return (event.ctrlKey || event.metaKey) &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === "f";
 }
 
 function filtersOutAny(

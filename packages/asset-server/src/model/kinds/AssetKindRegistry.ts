@@ -195,7 +195,7 @@ function registeredKind(
   const invalid = [
     ...extensions,
     ...Object.keys(handler.conversions ?? {})
-  ].find((extension) => !isExtension(extension));
+  ].find((extension) => !extension.startsWith(".") || extension.length < 2);
   if (invalid !== undefined) {
     throw new TypeError(
       `Asset kind "${handler.kind}" declares an invalid extension "${invalid}".`
@@ -215,10 +215,4 @@ function registeredKind(
       null :
       picomatch([...handler.match], { dot: true })
   };
-}
-
-function isExtension(
-  extension: string
-): boolean {
-  return extension.startsWith(".") && extension.length >= 2;
 }

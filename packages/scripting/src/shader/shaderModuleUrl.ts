@@ -25,7 +25,18 @@ export function shaderModuleUrl(
 
   let url = kUrls.get(namespace);
   if (url === undefined) {
-    url = shimUrl(namespace);
+    const namespaces = globalNamespaces();
+    const key = String(namespaces.size);
+    namespaces.set(key, namespace);
+
+    const names = Object.keys(namespace);
+    const bindings = names.map((name, index) => `${JSON.stringify(name)}: _${index}`);
+    const exported = names.map((name, index) => `_${index} as ${JSON.stringify(name)}`);
+    url = javascriptUrl([
+      `const module = globalThis[Symbol.for("${kNamespacesKey.description}")].get("${key}");`,
+      `const { ${bindings.join(", ")} } = module;`,
+      `export { ${exported.join(", ")} };`
+    ].join("\n"));
     kUrls.set(namespace, url);
   }
 
@@ -42,22 +53,4 @@ function globalNamespaces(): Map<string, object> {
   Reflect.set(globalThis, kNamespacesKey, namespaces);
 
   return namespaces;
-}
-
-function shimUrl(
-  namespace: object
-): string {
-  const namespaces = globalNamespaces();
-  const key = String(namespaces.size);
-  namespaces.set(key, namespace);
-
-  const names = Object.keys(namespace);
-  const bindings = names.map((name, index) => `${JSON.stringify(name)}: _${index}`);
-  const exported = names.map((name, index) => `_${index} as ${JSON.stringify(name)}`);
-
-  return javascriptUrl([
-    `const module = globalThis[Symbol.for("${kNamespacesKey.description}")].get("${key}");`,
-    `const { ${bindings.join(", ")} } = module;`,
-    `export { ${exported.join(", ")} };`
-  ].join("\n"));
 }

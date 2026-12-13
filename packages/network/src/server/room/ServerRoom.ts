@@ -570,7 +570,7 @@ export class ServerRoom {
       clientId,
       record,
       payload
-    )?.then(isMember) ?? true;
+    )?.then(() => true) ?? true;
   }
 
   #receiveMessage(
@@ -717,7 +717,9 @@ export class ServerRoom {
   #delivery(
     payload: unknown
   ): OutboundDelivery | null {
-    const frozen = isFrozenObject(payload);
+    const frozen = typeof payload === "object" &&
+      payload !== null &&
+      Object.isFrozen(payload);
     const cached = frozen ? this.#frozenDeliveries.get(payload) : undefined;
     if (cached !== undefined) {
       return cached;
@@ -772,16 +774,4 @@ function outboundEvent(
 
     return parsed.ok ? Ok(parsed.val.event) : Err(describeErrors(parsed.val));
   };
-}
-
-function isMember(): boolean {
-  return true;
-}
-
-function isFrozenObject(
-  payload: unknown
-): payload is object {
-  return typeof payload === "object" &&
-    payload !== null &&
-    Object.isFrozen(payload);
 }

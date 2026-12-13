@@ -1,7 +1,6 @@
 // Import Internal Dependencies
 import type {
   Capture,
-  CaptureMetric,
   CaptureSpanArgs
 } from "./Capture.ts";
 import type { StatsFrame } from "../metrics/StatsFeed.ts";
@@ -72,7 +71,9 @@ export function toChromeTrace(
       }
 
       traceEvents.push({
-        name: counterName(metric),
+        name: metric.group === undefined ?
+          metric.label :
+          `${metric.group} / ${metric.label}`,
         ph: "C",
         ts,
         pid: kTracePid,
@@ -144,12 +145,4 @@ function microseconds(
   milliseconds: number
 ): number {
   return Math.round(milliseconds * kMicrosecondsPerMillisecond);
-}
-
-function counterName(
-  metric: CaptureMetric
-): string {
-  return metric.group === undefined ?
-    metric.label :
-    `${metric.group} / ${metric.label}`;
 }

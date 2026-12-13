@@ -81,11 +81,20 @@ export class AssetPath {
       new URL(this.value, kRelativeBase)
     );
 
-    return new AssetPath(
-      url.href.startsWith(kRelativeBase) ?
-        decodeEscapes(url.pathname.slice(1)) :
-        url.href
-    );
+    if (!url.href.startsWith(kRelativeBase)) {
+      return new AssetPath(url.href);
+    }
+
+    const path = url.pathname.slice(1).replaceAll(kEscapes, (escapes) => {
+      try {
+        return decodeURIComponent(escapes);
+      }
+      catch {
+        return escapes;
+      }
+    });
+
+    return new AssetPath(path);
   }
 
   equals(
@@ -101,17 +110,4 @@ export class AssetPath {
   toString(): string {
     return this.value;
   }
-}
-
-function decodeEscapes(
-  path: string
-): string {
-  return path.replaceAll(kEscapes, (escapes) => {
-    try {
-      return decodeURIComponent(escapes);
-    }
-    catch {
-      return escapes;
-    }
-  });
 }

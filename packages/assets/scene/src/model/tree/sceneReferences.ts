@@ -15,7 +15,22 @@ export function sceneAssetReferences(
   const references = new Map<string, AssetReferenceJSON>();
   const sources = [
     ...tree.environment === null ? [] : [tree.environment],
-    ...Array.from(tree.actors()).flatMap(actorReferences)
+    ...Array.from(tree.actors()).flatMap((actor) => {
+      const slots: AssetSlotsView[] = [
+        ...actor.components.map(({ assets }) => assets),
+        ...Object.values(actor.overrides?.components ?? {}).flatMap(
+          ({ assets }) => (assets === undefined ? [] : [assets])
+        )
+      ];
+
+      return [
+        ...actor.prefab === undefined ? [] : [actor.prefab],
+        ...actor.template?.scene === undefined ? [] : [actor.template.scene],
+        ...slots.flatMap(
+          (assets) => Object.values(assets).filter((reference) => reference !== null)
+        )
+      ];
+    })
   ];
   for (const { id, kind } of sources) {
     references.set(`${kind}:${id}`, {
@@ -25,18 +40,6 @@ export function sceneAssetReferences(
   }
 
   return [...references.values()];
-}
-
-function actorReferences(
-  actor: SceneActorView
-): AssetReferenceJSON[] {
-  return [
-    ...actor.prefab === undefined ? [] : [actor.prefab],
-    ...actor.template?.scene === undefined ? [] : [actor.template.scene],
-    ...actorSlots(actor).flatMap(
-      (assets) => Object.values(assets).filter((reference) => reference !== null)
-    )
-  ];
 }
 
 export function rebindActor(
@@ -68,17 +71,6 @@ export function rebindActor(
     ...actor.overrides === undefined ? {} : { overrides: rebindOverrides(actor.overrides, idMap) },
     components
   };
-}
-
-function actorSlots(
-  actor: SceneActorView
-): AssetSlotsView[] {
-  return [
-    ...actor.components.map(({ assets }) => assets),
-    ...Object.values(actor.overrides?.components ?? {}).flatMap(
-      ({ assets }) => (assets === undefined ? [] : [assets])
-    )
-  ];
 }
 
 function rebindOverrides(

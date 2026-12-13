@@ -62,8 +62,8 @@ export class CameraCompositor {
     overlays: () => void = () => void 0,
     presents: () => boolean = () => true
   ): void {
-    const components = this.#components.sort(byDepth);
-    const hasViewports = components.some(hasViewport);
+    const components = this.#components.sort((left, right) => left.depth - right.depth);
+    const hasViewports = components.some((component) => component.viewport !== null);
     const rendersDirectly = components.length === 0 || components.some(
       (component) => (component.postProcessing ?? scenePostProcessing) === null
     );
@@ -125,17 +125,4 @@ export class CameraCompositor {
     this.#frame.dispose();
     this.#components.length = 0;
   }
-}
-
-function byDepth(
-  left: ThreeRenderComponent,
-  right: ThreeRenderComponent
-): number {
-  return left.depth - right.depth;
-}
-
-function hasViewport(
-  component: ThreeRenderComponent
-): boolean {
-  return component.viewport !== null;
 }

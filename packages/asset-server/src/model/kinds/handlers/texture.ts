@@ -68,28 +68,23 @@ export function textureAssetKind(
     async preview(
       state: BinaryAssetState
     ): Promise<AssetPreview | null> {
-      return texturePreview(state.bytes);
+      const { bytes } = state;
+      if (bytes.byteLength > kMaxPreviewBytes) {
+        return null;
+      }
+
+      const signature = kSignatures.find(
+        ({ prefix }) => prefix.every(
+          (byte, index) => byte === null || bytes[index] === byte
+        )
+      );
+
+      return signature === undefined ?
+        null :
+        {
+          type: signature.type,
+          bytes
+        };
     }
   };
-}
-
-function texturePreview(
-  bytes: Uint8Array
-): AssetPreview | null {
-  if (bytes.byteLength > kMaxPreviewBytes) {
-    return null;
-  }
-
-  const signature = kSignatures.find(
-    ({ prefix }) => prefix.every(
-      (byte, index) => byte === null || bytes[index] === byte
-    )
-  );
-
-  return signature === undefined ?
-    null :
-    {
-      type: signature.type,
-      bytes
-    };
 }

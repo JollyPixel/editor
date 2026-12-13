@@ -309,7 +309,7 @@ export class Client extends Emitter<ClientEventMap> {
     if (!parsed.ok) {
       this.#logger
         .withMetadata({
-          raw: loggableFrame(raw),
+          raw: isBinaryFrame(raw) ? `binary frame of ${raw.byteLength} bytes` : raw,
           error: describeEnvelopeParseError(parsed.val)
         })
         .warn("dropped malformed envelope");
@@ -343,12 +343,4 @@ function reconnectDelays(
     option.delays ?? kReconnectDelays;
 
   return delays.length === 0 ? null : delays;
-}
-
-function loggableFrame(
-  raw: unknown
-): unknown {
-  return isBinaryFrame(raw) ?
-    `binary frame of ${raw.byteLength} bytes` :
-    raw;
 }

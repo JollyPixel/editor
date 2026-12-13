@@ -87,7 +87,10 @@ export class AssetBackups {
     input: BackupInput
   ): Promise<BackupEntry> {
     const hash = await sha256Hex(data);
-    await this.#source.writeIfAbsent(objectPath(hash), data);
+    await this.#source.writeIfAbsent(
+      `${BACKUP_OBJECTS_PATH}/${hash.slice(0, 2)}/${hash.slice(2)}`,
+      data
+    );
 
     const entry: BackupEntry = {
       ...input,
@@ -135,10 +138,4 @@ export class AssetBackups {
       dropped
     };
   }
-}
-
-function objectPath(
-  hash: string
-): string {
-  return `${BACKUP_OBJECTS_PATH}/${hash.slice(0, 2)}/${hash.slice(2)}`;
 }

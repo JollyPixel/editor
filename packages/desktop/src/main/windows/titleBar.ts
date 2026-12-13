@@ -42,20 +42,14 @@ export function titleBarOverlay(
   const color = themeColor !== null && kHexColor.test(themeColor) ?
     themeColor :
     kDefaultColor;
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+  const lightness = ((0.299 * red) + (0.587 * green) + (0.114 * blue)) / 255;
 
   return {
     color,
-    symbolColor: lightness(color) > kLightBackground ? kDarkSymbol : kLightSymbol,
+    symbolColor: lightness > kLightBackground ? kDarkSymbol : kLightSymbol,
     height: kHeight
   };
-}
-
-function lightness(
-  hex: string
-): number {
-  const red = Number.parseInt(hex.slice(1, 3), 16);
-  const green = Number.parseInt(hex.slice(3, 5), 16);
-  const blue = Number.parseInt(hex.slice(5, 7), 16);
-
-  return ((0.299 * red) + (0.587 * green) + (0.114 * blue)) / 255;
 }

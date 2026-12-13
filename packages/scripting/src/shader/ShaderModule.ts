@@ -65,7 +65,14 @@ export class ShaderModule implements Shader {
     values: ShaderUniformValues = {}
   ): ShaderModuleMaterial {
     const inputs = new Map(Object.entries(this.uniforms).map(
-      ([name, fallback]) => [name, uniformInput(values[name] ?? fallback)]
+      ([name, fallback]): [string, UniformInput] => {
+        const value = values[name] ?? fallback;
+
+        return [
+          name,
+          value instanceof THREE.Texture ? TSL.texture(value) : new THREE.UniformNode(ownedValue(value))
+        ];
+      }
     ));
     let material: unknown;
     try {
@@ -198,14 +205,6 @@ function declaredUniforms(
   }
 
   return uniforms;
-}
-
-function uniformInput(
-  value: ShaderUniformValue
-): UniformInput {
-  return value instanceof THREE.Texture ?
-    TSL.texture(value) :
-    new THREE.UniformNode(ownedValue(value));
 }
 
 function ownedValue(

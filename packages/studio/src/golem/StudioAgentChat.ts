@@ -125,7 +125,15 @@ export class StudioAgentChat extends EventTarget implements Disposable {
         group.entries.push(entry);
       }
       else {
-        group = chatGroup(entry, avatars);
+        const avatar = entry.peerId === undefined ?
+          undefined :
+          avatars.get(entry.peerId);
+        group = {
+          agent: isAgentProfile(entry),
+          avatar: avatar ?? null,
+          color: peerProfileColor(entry.clientId, entry),
+          entries: [entry]
+        };
         groups.push(group);
       }
     }
@@ -250,22 +258,6 @@ export class StudioAgentChat extends EventTarget implements Disposable {
       });
     }
     this.#changed();
-  };
-}
-
-function chatGroup(
-  entry: AgentChatEntry,
-  avatars: ReadonlyMap<string, string>
-): ChatGroup {
-  const avatar = entry.peerId === undefined ?
-    undefined :
-    avatars.get(entry.peerId);
-
-  return {
-    agent: isAgentProfile(entry),
-    avatar: avatar ?? null,
-    color: peerProfileColor(entry.clientId, entry),
-    entries: [entry]
   };
 }
 

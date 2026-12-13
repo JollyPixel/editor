@@ -329,7 +329,17 @@ export class PaneGroup extends LitElement {
     let naturalWidth: number;
     try {
       naturalWidth = naturalTabsWidth(
-        buttons.map(measureTabExtent),
+        buttons.map((tab): TabExtent => {
+          const label = tab.querySelector(".label");
+
+          return {
+            tabWidth: tab.getBoundingClientRect().width,
+            labelWidth: label?.clientWidth ?? 0,
+            labelContentWidth: label?.scrollWidth ?? 0,
+            labelHidden: tab.hasAttribute("data-icon-only"),
+            innerGap: readColumnGap(tab)
+          };
+        }),
         readColumnGap(tabs)
       );
     }
@@ -504,20 +514,6 @@ export class PaneGroup extends LitElement {
       command
     });
   }
-}
-
-function measureTabExtent(
-  tab: HTMLButtonElement
-): TabExtent {
-  const label = tab.querySelector(".label");
-
-  return {
-    tabWidth: tab.getBoundingClientRect().width,
-    labelWidth: label?.clientWidth ?? 0,
-    labelContentWidth: label?.scrollWidth ?? 0,
-    labelHidden: tab.hasAttribute("data-icon-only"),
-    innerGap: readColumnGap(tab)
-  };
 }
 
 function readColumnGap(

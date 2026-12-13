@@ -102,8 +102,10 @@ export class CanvasView {
     this.viewport.on("animating", this.#onViewportAnimating);
 
     const computedBackgroundColor = getComputedStyle(parent).backgroundColor;
+    const parsedBackground = Color.parse(computedBackgroundColor);
+    const isOpaqueEnough = parsedBackground !== null && parsedBackground.a > 0;
     const backgroundColor = options.background ?? (
-      isOpaqueEnough(computedBackgroundColor)
+      isOpaqueEnough
         ? computedBackgroundColor
         : "#424242"
     );
@@ -266,12 +268,4 @@ export class CanvasView {
       Math.min(container.width / textureSize.x, container.height / textureSize.y) * kFitPadding
     );
   }
-}
-
-function isOpaqueEnough(
-  color: string
-): boolean {
-  const parsed = Color.parse(color);
-
-  return parsed !== null && parsed.a > 0;
 }

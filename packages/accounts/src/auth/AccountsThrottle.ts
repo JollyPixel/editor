@@ -127,9 +127,16 @@ async function reserve(
   const outcomes = await Promise.allSettled(
     reservations.map(({ limiter, key }) => limiter.consume(key))
   );
-  const waits = outcomes.flatMap((outcome) => (
-    outcome.status === "rejected" ? [retryAfterMs(outcome.reason)] : []
-  ));
+  const waits = outcomes.flatMap((outcome) => {
+    if (outcome.status === "fulfilled") {
+      return [];
+    }
+    if (outcome.reason instanceof RateLimiterRes) {
+      return [outcome.reason.msBeforeNext];
+    }
+
+    throw outcome.reason;
+  });
   if (waits.length === 0) {
     return 0;
   }
@@ -141,16 +148,6 @@ async function reserve(
   );
 
   return Math.max(1, ...waits);
-}
-
-function retryAfterMs(
-  reason: unknown
-): number {
-  if (reason instanceof RateLimiterRes) {
-    return reason.msBeforeNext;
-  }
-
-  throw reason;
 }
 
 function userKey(

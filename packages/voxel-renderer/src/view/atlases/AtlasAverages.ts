@@ -5,7 +5,13 @@ import * as THREE from "three";
 const kChannels = 4;
 const kSrgbToLinear = Float32Array.from(
   { length: 256 },
-  (_, value) => srgbToLinear(value / 255)
+  (_, index) => {
+    const value = index / 255;
+
+    return value < 0.04045 ?
+      value / 12.92 :
+      ((value + 0.055) / 1.055) ** 2.4;
+  }
 );
 const kTables = new WeakMap<THREE.Texture, AtlasAverages>();
 
@@ -210,14 +216,6 @@ function allocateSummedAreaTable(
   return new Float32Array(
     (pixels.width + 1) * (pixels.height + 1) * kChannels
   );
-}
-
-function srgbToLinear(
-  value: number
-): number {
-  return value < 0.04045 ?
-    value / 12.92 :
-    ((value + 0.055) / 1.055) ** 2.4;
 }
 
 function channel(

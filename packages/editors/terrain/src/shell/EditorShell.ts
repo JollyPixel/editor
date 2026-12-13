@@ -4,10 +4,7 @@ import "@jolly-pixel/editor.host/ui";
 import { bindPresenceStack } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import type {
-  TerrainAccess,
-  TerrainGrants
-} from "../access/TerrainAccess.ts";
+import type { TerrainAccess } from "../access/TerrainAccess.ts";
 import type { TerrainEditing } from "../editing/TerrainEditing.ts";
 import "../features/overlays/toolbar/OverlayToolbar.ts";
 import "../features/sculpt/toolbar/SculptToolbar.ts";
@@ -43,27 +40,13 @@ export function mountEditorShell(
     }));
   }
 
-  mountToolbars(editing, disposables);
-  mountEditorPanels(context.session, editing, disposables);
-  disposables.push(publishAccess(editing.access));
-
-  const presenceStack = document.querySelector("jolly-presence-stack");
-  if (presenceStack !== null) {
-    disposables.push(bindPresenceStack(presenceStack, editing.presence, teleportToPeer));
-  }
-}
-
-function mountToolbars(
-  { sculpt, history, shortcuts, keyBindings, overlaySettings }: TerrainEditing,
-  disposables: Array<() => void>
-): void {
   const sculptToolbar = document.querySelector("terrain-sculpt-toolbar");
   if (sculptToolbar !== null) {
-    sculptToolbar.settings = sculpt;
-    sculptToolbar.history = history;
-    sculptToolbar.shortcuts = shortcuts;
+    sculptToolbar.settings = editing.sculpt;
+    sculptToolbar.history = editing.history;
+    sculptToolbar.shortcuts = editing.shortcuts;
     disposables.push(
-      keyBindings.subscribe("change", () => sculptToolbar.requestUpdate()),
+      editing.keyBindings.subscribe("change", () => sculptToolbar.requestUpdate()),
       () => {
         sculptToolbar.settings = null;
         sculptToolbar.history = null;
@@ -74,23 +57,24 @@ function mountToolbars(
 
   const overlayToolbar = document.querySelector("terrain-overlay-toolbar");
   if (overlayToolbar !== null) {
-    overlayToolbar.settings = overlaySettings;
+    overlayToolbar.settings = editing.overlaySettings;
     disposables.push(() => {
       overlayToolbar.settings = null;
     });
   }
-}
 
-function publishAccess(
-  access: TerrainGrants
-): () => void {
-  const elements = document.querySelectorAll<HTMLElement & { access: TerrainAccess; }>(kAccessElements);
-  function publish(): void {
-    for (const element of elements) {
-      element.access = access.current;
+  mountEditorPanels(context.session, editing, disposables);
+  const accessElements = document.querySelectorAll<HTMLElement & { access: TerrainAccess; }>(kAccessElements);
+  function publishAccess(): void {
+    for (const element of accessElements) {
+      element.access = editing.access.current;
     }
   }
-  publish();
+  publishAccess();
+  disposables.push(editing.access.subscribe("change", publishAccess));
 
-  return access.subscribe("change", publish);
+  const presenceStack = document.querySelector("jolly-presence-stack");
+  if (presenceStack !== null) {
+    disposables.push(bindPresenceStack(presenceStack, editing.presence, teleportToPeer));
+  }
 }

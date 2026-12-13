@@ -15,7 +15,6 @@ import "@jolly-pixel/ui/elements/button";
 // Import Internal Dependencies
 import {
   pageTitle,
-  type FooterLink,
   type LandingView,
   type MessageView,
   type PageContent,
@@ -45,7 +44,13 @@ export class GatePage extends LitElement {
         </div>
         ${this.content === undefined ? nothing : html`
           ${renderView(this.content.view)}
-          ${renderFooter(this.content.footerLinks)}
+          ${this.content.footerLinks.length === 0 ? nothing : html`
+            <footer>
+              <span>JollyPixel</span>${this.content.footerLinks.map(
+                (link) => html`<a href=${link.href}>${link.label}</a>`
+              )}
+            </footer>
+          `}
         `}
       </main>
     `;
@@ -164,16 +169,6 @@ function renderMark(
       data-tone=${kMarkTones.has(tone) ? tone : nothing}
       aria-hidden="true"
     >${letter}</span>
-  `;
-}
-
-function renderFooter(
-  links: readonly FooterLink[]
-): TemplateResult | typeof nothing {
-  return links.length === 0 ? nothing : html`
-    <footer>
-      <span>JollyPixel</span>${links.map((link) => html`<a href=${link.href}>${link.label}</a>`)}
-    </footer>
   `;
 }
 

@@ -47,8 +47,12 @@ export class WorkspaceDocs {
     }
 
     const docFile = path.resolve(docsDir, doc.file);
+    const relative = path.relative(docsDir, docFile);
+    const insideDocs = relative !== "" &&
+      !relative.startsWith("..") &&
+      !path.isAbsolute(relative);
     if (
-      !isInside(docsDir, docFile) ||
+      !insideDocs ||
       path.extname(docFile) !== ".md" ||
       !fs.existsSync(docFile)
     ) {
@@ -89,15 +93,4 @@ export class WorkspaceDocs {
       }
     }
   }
-}
-
-function isInside(
-  dir: string,
-  file: string
-): boolean {
-  const relative = path.relative(dir, file);
-
-  return relative !== "" &&
-    !relative.startsWith("..") &&
-    !path.isAbsolute(relative);
 }

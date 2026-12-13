@@ -133,7 +133,17 @@ export class KindPackage {
         );
       }
 
-      return loadedKind(descriptor, handler);
+      const { maxContentBytes, companions = [], parts } = handler;
+
+      return {
+        ...descriptor,
+        convertsFrom: Object.keys(handler.conversions ?? {}),
+        extensions: Object.keys(handler.extensions),
+        companions: companions.map((companion) => companion.kind),
+        parts: Object.keys(parts?.extension ?? {}),
+        ...(maxContentBytes === undefined ? {} : { maxContentBytes }),
+        ...(handler.preview === undefined ? {} : { preview: "server" })
+      } satisfies LoadedAssetKind;
     });
     this.name = data.name;
     this.options = structuredClone(data.options);
@@ -157,23 +167,6 @@ export class KindPackage {
 
     return next;
   }
-}
-
-function loadedKind(
-  descriptor: AssetKindDescriptor,
-  handler: AnyAssetKindHandler
-): LoadedAssetKind {
-  const { maxContentBytes, companions = [], parts } = handler;
-
-  return {
-    ...descriptor,
-    convertsFrom: Object.keys(handler.conversions ?? {}),
-    extensions: Object.keys(handler.extensions),
-    companions: companions.map((companion) => companion.kind),
-    parts: Object.keys(parts?.extension ?? {}),
-    ...(maxContentBytes === undefined ? {} : { maxContentBytes }),
-    ...(handler.preview === undefined ? {} : { preview: "server" })
-  };
 }
 
 function handledKinds(

@@ -102,30 +102,28 @@ export const MESH_KIND: SceneComponentKind<MeshData, MeshAssets> = {
   },
   icon: "actor-mesh",
   optionalAssets: ["shader"],
-  form: meshForm,
+  form(
+    data: MeshData,
+    assets: Systems.ComponentAssets<MeshAssets>
+  ): FormRow<MeshData>[] {
+    const shader = assets.resolve("shader");
+    if (shader !== null) {
+      return [
+        kGeometryKindRow,
+        ...kGeometryRows[data.geometry.kind],
+        ...SHADOW_ROWS,
+        ...shaderUniformRows(shader)
+      ];
+    }
+
+    return [
+      kGeometryKindRow,
+      kMesh.color(["material", "color"], "Color"),
+      ...kGeometryRows[data.geometry.kind],
+      ...SURFACE_ROWS
+    ];
+  },
   describe: (data) => {
     return { label: `${kGeometryLabels[data.geometry.kind]} mesh` };
   }
 };
-
-function meshForm(
-  data: MeshData,
-  assets: Systems.ComponentAssets<MeshAssets>
-): FormRow<MeshData>[] {
-  const shader = assets.resolve("shader");
-  if (shader !== null) {
-    return [
-      kGeometryKindRow,
-      ...kGeometryRows[data.geometry.kind],
-      ...SHADOW_ROWS,
-      ...shaderUniformRows(shader)
-    ];
-  }
-
-  return [
-    kGeometryKindRow,
-    kMesh.color(["material", "color"], "Color"),
-    ...kGeometryRows[data.geometry.kind],
-    ...SURFACE_ROWS
-  ];
-}

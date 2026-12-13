@@ -16,10 +16,7 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import type {
-  VoxelChange,
-  VoxelEdits
-} from "./VoxelEdits.ts";
+import type { VoxelEdits } from "./VoxelEdits.ts";
 import {
   VoxelKeySet,
   type VoxelKeyCell
@@ -57,7 +54,29 @@ export function voxelHistoryKeys(
   world: VoxelWorld
 ): HistoryKeys<VoxelWorldCommand, null, VoxelKeySet, Int32Array> {
   return {
-    written: (change) => writtenKeys(change),
+    written(change) {
+      const { command, origin } = change;
+      switch (command.action) {
+        case "voxel-set":
+        case "voxel-removed":
+        case "voxels-set":
+        case "voxels-removed":
+        case "voxels-patched":
+          return new VoxelKeySet(affectedCells(command));
+        case "layer-transformed":
+          return new VoxelKeySet([], [command.layerId]);
+        case "removed":
+        case "position-updated":
+          return new VoxelKeySet([], origin === "remote" ? [command.layerId] : []);
+        case "merged":
+          return new VoxelKeySet(
+            [],
+            origin === "remote" ? [command.layerId, command.metadata.targetLayerId] : []
+          );
+        default:
+          return new VoxelKeySet([]);
+      }
+    },
     guard: (commands) => new VoxelGuard(world, commands)
   };
 }
@@ -100,32 +119,6 @@ class VoxelGuard implements HistoryGuard<VoxelKeySet, Int32Array> {
 
     return values.length === captured.length &&
       values.every((value, index) => value === captured[index]);
-  }
-}
-
-function writtenKeys(
-  change: VoxelChange
-): VoxelKeySet {
-  const { command, origin } = change;
-  switch (command.action) {
-    case "voxel-set":
-    case "voxel-removed":
-    case "voxels-set":
-    case "voxels-removed":
-    case "voxels-patched":
-      return new VoxelKeySet(affectedCells(command));
-    case "layer-transformed":
-      return new VoxelKeySet([], [command.layerId]);
-    case "removed":
-    case "position-updated":
-      return new VoxelKeySet([], origin === "remote" ? [command.layerId] : []);
-    case "merged":
-      return new VoxelKeySet(
-        [],
-        origin === "remote" ? [command.layerId, command.metadata.targetLayerId] : []
-      );
-    default:
-      return new VoxelKeySet([]);
   }
 }
 
@@ -190,7 +183,8 @@ function compactVoxelPatches(
       layers.set(command.layerId, cells);
     }
     for (const cell of voxelPatchWrites(command.metadata)) {
-      cells.set(cellKey(cell.position), cell);
+      const { x, y, z } = cell.position;
+      cells.set(`${x},${y},${z}`, cell);
     }
   }
 
@@ -207,10 +201,4 @@ function compactVoxelPatches(
   }
 
   return kept;
-}
-
-function cellKey(
-  position: VoxelCoord
-): string {
-  return `${position.x},${position.y},${position.z}`;
 }

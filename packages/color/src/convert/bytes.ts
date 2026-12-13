@@ -15,16 +15,14 @@ export function isRGBA8(
     return false;
   }
 
-  return kChannels.every((key) => isByte(Reflect.get(value, key)));
-}
+  return kChannels.every((key) => {
+    const channel: unknown = Reflect.get(value, key);
 
-function isByte(
-  value: unknown
-): boolean {
-  return typeof value === "number" &&
-    Number.isInteger(value) &&
-    value >= 0 &&
-    value <= BYTE_MAX;
+    return typeof channel === "number" &&
+      Number.isInteger(channel) &&
+      channel >= 0 &&
+      channel <= BYTE_MAX;
+  });
 }
 
 export function equalRGBA8(

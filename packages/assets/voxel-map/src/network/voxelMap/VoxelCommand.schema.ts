@@ -19,7 +19,6 @@ import * as z from "zod/mini";
 // Import Internal Dependencies
 import {
   anyObjectSchema,
-  networkCommand,
   tileSizeSchema
 } from "../schema.ts";
 
@@ -242,7 +241,7 @@ export const voxelCommandSchema = commandUnion<VoxelWorldCommand>(
 
 export const voxelCommandProtocol: MessageProtocol = new MessageProtocol(z.union([
   ...kVoxelCommandVariants.map(withCommandHeader),
-  networkCommand("world-replace", {
+  withCommandHeader(commandVariant("world-replace", {
     data: voxelWorldSchema
-  })
+  }))
 ]));

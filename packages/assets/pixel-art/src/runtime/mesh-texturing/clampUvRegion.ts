@@ -59,49 +59,34 @@ function clampedMapColor(
 
   let colorNode = kClampedMapColors.get(map);
   if (colorNode === undefined) {
-    colorNode = sampleClamped(map);
+    const texels = textureSize(texture(map), int(0));
+    const size = vec2(texels);
+    const region = attribute<"vec4">(UV_REGION_ATTRIBUTE, "vec4");
+    const edge = attribute<"vec3">(UV_EDGE_ATTRIBUTE, "vec3");
+
+    const inRect = clamp(uv().mul(size), region.xy, region.zw);
+    const overshoot = max(dot(edge.xy, inRect).sub(edge.z), float(0));
+    const texel = clamp(
+      inRect.sub(edge.xy.mul(overshoot)),
+      region.xy,
+      region.zw
+    );
+    const wrapped = texel.sub(floor(texel.div(size)).mul(size));
+    const texelPosition = uv().mul(size);
+    const footprint = max(
+      length(dFdx(texelPosition)),
+      length(dFdy(texelPosition))
+    );
+    const extent = region.zw.sub(region.xy).add(1);
+    const sampled = texture(map, wrapped.div(size)).level(clamp(
+      log2(footprint),
+      float(0),
+      log2(min(extent.x, extent.y))
+    ));
+
+    colorNode = vec4(kTint, float(1)).mul(sampled);
     kClampedMapColors.set(map, colorNode);
   }
 
   return colorNode;
-}
-
-function sampleClamped(
-  map: THREE.Texture
-): Node<"vec4"> {
-  const texels = textureSize(texture(map), int(0));
-  const size = vec2(texels);
-  const region = attribute<"vec4">(UV_REGION_ATTRIBUTE, "vec4");
-  const edge = attribute<"vec3">(UV_EDGE_ATTRIBUTE, "vec3");
-
-  const inRect = clamp(uv().mul(size), region.xy, region.zw);
-  const overshoot = max(dot(edge.xy, inRect).sub(edge.z), float(0));
-  const texel = clamp(
-    inRect.sub(edge.xy.mul(overshoot)),
-    region.xy,
-    region.zw
-  );
-  const wrapped = texel.sub(floor(texel.div(size)).mul(size));
-  const sampled = texture(map, wrapped.div(size)).level(
-    footprintLevel(uv().mul(size), region)
-  );
-
-  return vec4(kTint, float(1)).mul(sampled);
-}
-
-function footprintLevel(
-  texelPosition: Node<"vec2">,
-  region: Node<"vec4">
-): Node<"float"> {
-  const footprint = max(
-    length(dFdx(texelPosition)),
-    length(dFdy(texelPosition))
-  );
-  const extent = region.zw.sub(region.xy).add(1);
-
-  return clamp(
-    log2(footprint),
-    float(0),
-    log2(min(extent.x, extent.y))
-  );
 }

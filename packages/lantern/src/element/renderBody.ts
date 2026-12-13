@@ -5,30 +5,25 @@ import {
 } from "lit";
 
 // Import Internal Dependencies
-import {
-  parseBody,
-  type BodySpan
-} from "../tour/parseBody.ts";
+import { parseBody } from "../tour/parseBody.ts";
 import type { TourKeys } from "../tour/TourKeys.ts";
 
 export function renderBody(
   body: string,
   keys: TourKeys | null = null
 ): TemplateResult[] {
-  return parseBody(body, keys).map(
-    (paragraph) => html`<p>${paragraph.map(renderSpan)}</p>`
-  );
-}
+  return parseBody(body, keys).map((paragraph) => {
+    const spans = paragraph.map((span) => {
+      switch (span.kind) {
+        case "kbd":
+          return html`<kbd>${span.text}</kbd>`;
+        case "unbound":
+          return html`<kbd class="unbound">${span.text}</kbd>`;
+        default:
+          return span.text;
+      }
+    });
 
-function renderSpan(
-  span: BodySpan
-): TemplateResult | string {
-  switch (span.kind) {
-    case "kbd":
-      return html`<kbd>${span.text}</kbd>`;
-    case "unbound":
-      return html`<kbd class="unbound">${span.text}</kbd>`;
-    default:
-      return span.text;
-  }
+    return html`<p>${spans}</p>`;
+  });
 }

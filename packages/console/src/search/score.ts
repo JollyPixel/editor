@@ -94,7 +94,19 @@ export function matchText(
     );
   }
 
-  return matchSubsequence(needle, haystack);
+  const positions = reserve(needle.length);
+  let from = 0;
+  for (let offset = 0; offset < needle.length; offset++) {
+    positions[offset] = haystack.indexOf(needle[offset], from);
+    from = positions[offset] + 1;
+  }
+  const span = positions[needle.length - 1] - positions[0] + 1;
+
+  return {
+    tier: MATCH_TIERS.subsequence,
+    score: needle.length / span,
+    ranges: toRanges(positions, needle.length)
+  };
 }
 
 export function matchTypo(
@@ -155,25 +167,6 @@ function isSubsequence(
   }
 
   return true;
-}
-
-function matchSubsequence(
-  needle: string,
-  haystack: string
-): Match {
-  const positions = reserve(needle.length);
-  let from = 0;
-  for (let index = 0; index < needle.length; index++) {
-    positions[index] = haystack.indexOf(needle[index], from);
-    from = positions[index] + 1;
-  }
-  const span = positions[needle.length - 1] - positions[0] + 1;
-
-  return {
-    tier: MATCH_TIERS.subsequence,
-    score: needle.length / span,
-    ranges: toRanges(positions, needle.length)
-  };
 }
 
 function matchWordBoundaries(

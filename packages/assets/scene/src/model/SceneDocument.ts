@@ -1,8 +1,7 @@
 // Import Third-party Dependencies
 import {
   CommandDocument,
-  type CommandChange,
-  type CommandState
+  type CommandChange
 } from "@jolly-pixel/history";
 import {
   randomId,
@@ -18,9 +17,9 @@ import {
 } from "./changes/OverrideChange.ts";
 import { SceneTree, type SceneTreeReader } from "./tree/SceneTree.ts";
 import { SceneTransform } from "./SceneTransform.ts";
-import { invertSceneCommand } from "./command/sceneCommands.ts";
+import { sceneCommandSpec } from "./command/sceneCommands.ts";
+import { SceneFootprint } from "./command/SceneFootprint.ts";
 import {
-  captureSceneImage,
   restoreSceneImages,
   type SceneImage
 } from "./history/sceneImages.ts";
@@ -144,7 +143,20 @@ export class SceneDocument extends CommandDocument<
 
   constructor() {
     const tree = new SceneTree();
-    super(sceneState(tree));
+    super({
+      accepts: (command) => tree.accepts(command),
+      placeable: (command) => tree.placeable(command),
+      apply: (command) => tree.apply(command),
+      load: (snapshot) => tree.load(snapshot),
+      captureImage: (command) => {
+        return {
+          footprint: SceneFootprint.capture(tree, command),
+          order: [...tree.nodeIds()]
+        };
+      },
+      invert: (command) => sceneCommandSpec(command).invert(tree, command),
+      restored: (images) => restoreSceneImages(tree, images)
+    });
     this.tree = tree;
   }
 
@@ -552,18 +564,4 @@ export class SceneDocument extends CommandDocument<
 
     return writes.map((command) => this.commit(command)).every(Boolean);
   }
-}
-
-function sceneState(
-  tree: SceneTree
-): CommandState<SceneCommand, SceneSnapshot, SceneImage> {
-  return {
-    accepts: (command) => tree.accepts(command),
-    placeable: (command) => tree.placeable(command),
-    apply: (command) => tree.apply(command),
-    load: (snapshot) => tree.load(snapshot),
-    captureImage: (command) => captureSceneImage(tree, command),
-    invert: (command) => invertSceneCommand(tree, command),
-    restored: (images) => restoreSceneImages(tree, images)
-  };
 }

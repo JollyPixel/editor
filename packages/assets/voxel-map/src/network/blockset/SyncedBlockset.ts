@@ -56,7 +56,20 @@ export class SyncedBlockset
     this.blockset = blockset;
     this.#sync = sync;
     this.#pixelEdits = pixelEdits(pixels);
-    this.receipts = bothReceipts(sync.receipts, this.#pixelEdits.receipts);
+    this.receipts = {
+      subscribe: (event, listener) => {
+        const unsubscribers = [
+          sync.receipts.subscribe(event, listener),
+          this.#pixelEdits.receipts.subscribe(event, listener)
+        ];
+
+        return () => {
+          for (const unsubscribe of unsubscribers) {
+            unsubscribe();
+          }
+        };
+      }
+    };
   }
 
   applyStep(
@@ -71,26 +84,6 @@ export class SyncedBlockset
     super.dispose();
     this.blockset.dispose();
   }
-}
-
-function bothReceipts(
-  first: ReceiptsSource,
-  second: ReceiptsSource
-): ReceiptsSource {
-  return {
-    subscribe: (event, listener) => {
-      const unsubscribers = [
-        first.subscribe(event, listener),
-        second.subscribe(event, listener)
-      ];
-
-      return () => {
-        for (const unsubscribe of unsubscribers) {
-          unsubscribe();
-        }
-      };
-    }
-  };
 }
 
 export type BlocksetDocumentKind = DocumentKind<

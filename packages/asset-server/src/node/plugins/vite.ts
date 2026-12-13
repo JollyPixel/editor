@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import type {
   HtmlTagDescriptor,
-  IndexHtmlTransformContext,
   Plugin
 } from "vite";
 import {
@@ -180,38 +179,26 @@ export function createAssetServerPlugin(
       }
 
       const target = launch({
-        url: requestUrl(context),
+        url: new URL(context.originalUrl ?? context.path, "http://localhost"),
         catalog: assetServer.backend.catalog.catalog
       });
+      if (target === undefined) {
+        return [];
+      }
 
-      return target === undefined ? [] : [launchTag(target)];
+      return [{
+        tag: "script",
+        attrs: {
+          type: "application/json",
+          id: LAUNCH_ELEMENT_ID
+        },
+        children: serializeLaunch({ target }),
+        injectTo: "head"
+      } satisfies HtmlTagDescriptor];
     },
     async closeBundle() {
       await assetServer?.close();
       assetServer = null;
     }
-  };
-}
-
-function requestUrl(
-  context: IndexHtmlTransformContext
-): URL {
-  return new URL(
-    context.originalUrl ?? context.path,
-    "http://localhost"
-  );
-}
-
-function launchTag(
-  target: string
-): HtmlTagDescriptor {
-  return {
-    tag: "script",
-    attrs: {
-      type: "application/json",
-      id: LAUNCH_ELEMENT_ID
-    },
-    children: serializeLaunch({ target }),
-    injectTo: "head"
   };
 }

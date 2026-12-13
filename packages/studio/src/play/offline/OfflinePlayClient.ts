@@ -6,8 +6,7 @@ import {
   PLAY_TIMEOUT_MS,
   parsePlayReply,
   playChannelName,
-  type PlayRequest,
-  type PlayResponse
+  type PlayRequest
 } from "./protocol.ts";
 
 // CONSTANTS
@@ -43,7 +42,13 @@ export class OfflinePlayClient {
         pending.timer = this.#expiry(reply.id);
       }
       else {
-        this.#settle(reply.id, toResponse(reply));
+        this.#settle(reply.id, new Response(reply.body.slice(), {
+          status: reply.status,
+          headers: {
+            "content-type": reply.contentType,
+            "cache-control": reply.cacheControl
+          }
+        }));
       }
     });
   }
@@ -104,18 +109,6 @@ export class OfflinePlayClient {
       pending.resolve(response);
     }
   }
-}
-
-function toResponse(
-  reply: PlayResponse
-): Response {
-  return new Response(reply.body.slice(), {
-    status: reply.status,
-    headers: {
-      "content-type": reply.contentType,
-      "cache-control": reply.cacheControl
-    }
-  });
 }
 
 function unavailable(): Response {

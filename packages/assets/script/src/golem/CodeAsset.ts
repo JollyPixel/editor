@@ -70,7 +70,18 @@ export class CodeAsset<
     const text = lint?.text ?? this.text;
     const typeErrors = await this.#typeErrors(text);
     const diagnostics = [...lint?.diagnostics ?? [], ...typeErrors]
-      .map((diagnostic) => toCodeDiagnostic(text, diagnostic))
+      .map((diagnostic): CodeDiagnostic => {
+        const before = text.slice(0, diagnostic.start);
+        const lineStart = before.lastIndexOf("\n") + 1;
+
+        return {
+          line: before.split("\n").length,
+          column: diagnostic.start - lineStart + 1,
+          severity: diagnostic.severity,
+          message: diagnostic.message,
+          code: diagnostic.code
+        };
+      })
       .sort((left, right) => left.line - right.line || left.column - right.column);
 
     return {
@@ -134,21 +145,5 @@ async function openLanguageService(
   return {
     path,
     service: new ScriptLanguageService(files, path)
-  };
-}
-
-function toCodeDiagnostic(
-  text: string,
-  diagnostic: ScriptDiagnostic
-): CodeDiagnostic {
-  const before = text.slice(0, diagnostic.start);
-  const lineStart = before.lastIndexOf("\n") + 1;
-
-  return {
-    line: before.split("\n").length,
-    column: diagnostic.start - lineStart + 1,
-    severity: diagnostic.severity,
-    message: diagnostic.message,
-    code: diagnostic.code
   };
 }

@@ -25,16 +25,7 @@ export function assertDeclaresSceneComponents(
   const manifest = fs.readFileSync(path.join(packageDir, "package.json"), "utf8");
   const { jollypixel } = JSON.parse(manifest);
 
-  assert.deepEqual(
-    sceneComponentDeclarations(components),
-    jollypixel.sceneComponents
-  );
-}
-
-function sceneComponentDeclarations(
-  components: DeclaredComponentPackage
-): Record<string, SceneComponentManifestEntry> {
-  return Object.fromEntries(components.definitions.map((definition) => {
+  const declarations = Object.fromEntries(components.definitions.map((definition) => {
     const slots = Object.entries(definition.assets ?? {});
     const entry: SceneComponentManifestEntry = slots.length === 0 ?
       {} :
@@ -46,4 +37,6 @@ function sceneComponentDeclarations(
 
     return [definition.type, entry];
   }));
+
+  assert.deepEqual(declarations, jollypixel.sceneComponents);
 }

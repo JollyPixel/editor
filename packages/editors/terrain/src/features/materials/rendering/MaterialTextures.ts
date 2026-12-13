@@ -1,8 +1,7 @@
 // Import Third-party Dependencies
 import {
   isMaterialCommand,
-  type TerrainDocument,
-  type TerrainMaterialData
+  type TerrainDocument
 } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_MAPS,
@@ -106,7 +105,7 @@ export class MaterialTextures {
         heightBlend: material.heightBlend
       });
       for (const map of MATERIAL_MAPS) {
-        this.#assign(material.slot, map, mapAsset(material, map));
+        this.#assign(material.slot, map, material[map]?.id ?? null);
       }
     }
     if (resized) {
@@ -202,11 +201,4 @@ export function decodeMaterialImage(
     premultiplyAlpha: "none",
     colorSpaceConversion: "none"
   });
-}
-
-function mapAsset(
-  material: TerrainMaterialData,
-  map: MaterialMap
-): string | null {
-  return material[map]?.id ?? null;
 }

@@ -243,7 +243,22 @@ export class TerrainPartsRoom implements Room<
           ASSET_ROOM_UNSUBSCRIBE_PARTS,
           read.coords.filter((coord) => !this.#stream.isSubscribed(coord))
         );
-        read.resolve(read.coords.flatMap((coord) => chunkContents(coord, read.parts)));
+        read.resolve(read.coords.flatMap((coord): ChunkContents[] => {
+          const heights = decodedPart(read.parts.get(chunkPartId(coord, "heights")), decodeChunkHeightBytes);
+          const splat = decodedPart(read.parts.get(chunkPartId(coord, "splat")), decodeSplatBytes);
+
+          return heights === null || splat === null ?
+            [] :
+            [{
+              coord,
+              heights,
+              splat,
+              holes: decodedPart(
+                read.parts.get(chunkPartId(coord, "holes")),
+                decodeChunkHoleBytes
+              ) ?? undefined
+            }];
+        }));
       }
     }
   }
@@ -378,23 +393,6 @@ export class TerrainPartsRoom implements Room<
       listener(message);
     }
   }
-}
-
-function chunkContents(
-  coord: ChunkCoord,
-  parts: ReadonlyMap<string, unknown>
-): ChunkContents[] {
-  const heights = decodedPart(parts.get(chunkPartId(coord, "heights")), decodeChunkHeightBytes);
-  const splat = decodedPart(parts.get(chunkPartId(coord, "splat")), decodeSplatBytes);
-
-  return heights === null || splat === null ?
-    [] :
-    [{
-      coord,
-      heights,
-      splat,
-      holes: decodedPart(parts.get(chunkPartId(coord, "holes")), decodeChunkHoleBytes) ?? undefined
-    }];
 }
 
 function decodedPart<TPart>(

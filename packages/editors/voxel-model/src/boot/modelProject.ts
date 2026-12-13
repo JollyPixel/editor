@@ -17,19 +17,6 @@ export interface ModelProject {
   seed: AssetSeedMap;
 }
 
-export function encodeModelFile(
-  textureId: string
-): Uint8Array {
-  return VOXEL_MODEL_FILE.encode(
-    createVoxelModelFile({
-      texture: {
-        id: textureId,
-        kind: PIXEL_ART_KIND
-      }
-    })
-  );
-}
-
 export function createModelProject(
   textureAssetId: string
 ): ModelProject {
@@ -42,7 +29,14 @@ export function createModelProject(
       "models/model.voxelmodel.json": {
         id: crypto.randomUUID(),
         kind: VOXEL_MODEL_KIND,
-        content: () => encodeModelFile(textureAssetId)
+        content: () => VOXEL_MODEL_FILE.encode(
+          createVoxelModelFile({
+            texture: {
+              id: textureAssetId,
+              kind: PIXEL_ART_KIND
+            }
+          })
+        )
       }
     }
   };

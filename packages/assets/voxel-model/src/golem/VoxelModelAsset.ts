@@ -9,9 +9,13 @@ import type {
 } from "@jolly-pixel/asset.pixel-art/golem";
 import {
   GolemAsset,
+  LockedByPeerError,
   resolveEntry
 } from "@jolly-pixel/golem.kit";
-import type { PeerMetadata } from "@jolly-pixel/network/client";
+import {
+  parsePeerProfile,
+  type PeerMetadata
+} from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
 import {
@@ -19,16 +23,17 @@ import {
   BlockShape,
   BlockTransform,
   BlockUvLayouts,
+  holdsModelLock,
   linkedTextureId,
   MaterialSurface,
   modelFootprint,
   VOXEL_MODEL_PRESENCE_KEYS,
   type ModelTreeReader,
+  type ModelValueRef,
   type SyncedModelDocument,
   type VoxelModelCommand,
   type VoxelModelSnapshot
 } from "../network/client.ts";
-import { assertModelUnlocked } from "./assertModelUnlocked.ts";
 import type {
   AddBlocksInput,
   AddMaterialsInput
@@ -164,7 +169,20 @@ export class VoxelModelAsset extends GolemAsset<
   protected override guard(
     commands: readonly VoxelModelCommand[]
   ): void {
-    assertModelUnlocked(this.peers(), commands);
+    const refs = commands.flatMap((command) => modelFootprint(command).conflicts);
+    if (refs.length === 0) {
+      return;
+    }
+
+    for (const peer of this.peers()) {
+      const locked = refs.find((ref) => holdsModelLock(peer.presence, ref));
+      if (locked !== undefined) {
+        throw new LockedByPeerError(
+          parsePeerProfile(peer.profile).username,
+          lockLabel(locked)
+        );
+      }
+    }
   }
 
   #texture(): Promise<PixelArtAsset> {
@@ -181,5 +199,18 @@ export class VoxelModelAsset extends GolemAsset<
       .filter(({ kind }) => kind === "material");
 
     return resolveEntry("material", nameOrId, materials).id;
+  }
+}
+
+function lockLabel(
+  ref: ModelValueRef
+): string {
+  switch (ref.kind) {
+    case "material-name":
+      return `the name of material ${JSON.stringify(ref.id)}`;
+    case "material-surface":
+      return `the ${ref.field} of material ${JSON.stringify(ref.id)}`;
+    default:
+      return `the ${ref.kind} of block ${JSON.stringify(ref.id)}`;
   }
 }

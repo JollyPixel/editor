@@ -52,7 +52,9 @@ export function facingSides(
   }
 
   kInverse.copy(matrixWorld).invert();
-  if (isPerspective(camera)) {
+  const perspective = "isPerspectiveCamera" in camera && !("isArrayCamera" in camera);
+  const orthographic = "isOrthographicCamera" in camera;
+  if (perspective) {
     kLocal.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(kInverse);
     for (let axis = 0; axis < 3; axis++) {
       const eye = kLocal.getComponent(axis);
@@ -63,7 +65,7 @@ export function facingSides(
       );
     }
   }
-  else if (isOrthographic(camera)) {
+  else if (orthographic) {
     kLocal.setFromMatrixColumn(camera.matrixWorld, 2).transformDirection(kInverse);
     for (let axis = 0; axis < 3; axis++) {
       target[axis] = sideFromBackward(kLocal.getComponent(axis));
@@ -80,18 +82,6 @@ export function facingSides(
       target[axis] = opposite(target[axis]);
     }
   }
-}
-
-function isPerspective(
-  camera: THREE.Camera
-): boolean {
-  return "isPerspectiveCamera" in camera && !("isArrayCamera" in camera);
-}
-
-function isOrthographic(
-  camera: THREE.Camera
-): boolean {
-  return "isOrthographicCamera" in camera;
 }
 
 function sideFromEye(

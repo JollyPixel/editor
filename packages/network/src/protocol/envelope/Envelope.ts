@@ -19,8 +19,7 @@ import {
   isBinaryFrame,
   type Frame,
   type FrameDecodeError,
-  type JsonParser,
-  type ReceivedFrame
+  type JsonParser
 } from "../frame/Frame.ts";
 import {
   describeErrors,
@@ -66,7 +65,7 @@ function envelopeParser<TEnvelope extends Envelope>(
 ): (raw: unknown) => Result<TEnvelope, EnvelopeParseError> {
   return (raw) => {
     let value = raw;
-    if (isFrame(raw)) {
+    if (typeof raw === "string" || isBinaryFrame(raw)) {
       const decoded = decodeFrame(raw, parseJson);
       if (!decoded.ok) {
         return decoded;
@@ -83,12 +82,6 @@ function envelopeParser<TEnvelope extends Envelope>(
         errors: checked.val
       });
   };
-}
-
-function isFrame(
-  raw: unknown
-): raw is ReceivedFrame {
-  return typeof raw === "string" || isBinaryFrame(raw);
 }
 
 function parseSecureJson(

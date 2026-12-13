@@ -388,7 +388,10 @@ export class Dialog extends LitElement {
     ) ?? actions.findLast(
       (element) => kDefaultVariants.has(element.getAttribute("variant") ?? "")
     );
-    if (candidate === undefined || isDisabled(candidate)) {
+    const unusable = candidate === undefined ||
+      candidate.hasAttribute("disabled") ||
+      candidate.getAttribute("aria-disabled") === "true";
+    if (unusable) {
       return null;
     }
 
@@ -564,13 +567,6 @@ function consumesEnter(
     source instanceof HTMLTextAreaElement ||
     source instanceof HTMLAnchorElement ||
     source.isContentEditable;
-}
-
-function isDisabled(
-  element: HTMLElement
-): boolean {
-  return element.hasAttribute("disabled") ||
-    element.getAttribute("aria-disabled") === "true";
 }
 
 declare global {

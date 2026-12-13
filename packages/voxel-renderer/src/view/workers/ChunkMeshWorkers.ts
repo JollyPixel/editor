@@ -253,7 +253,12 @@ export class ChunkMeshWorkers<TTask extends MeshTask = MeshTask> {
           templateIds: []
         };
         port.addEventListener("message", ({ data }) => this.#receive(slot, data));
-        port.addEventListener("error", (event) => this.#fail(describeError(event)));
+        port.addEventListener("error", (event) => {
+          const message = "message" in event && typeof event.message === "string" ?
+            event.message :
+            event.type;
+          this.#fail(message);
+        });
         this.#slots.push(slot);
       }
     }
@@ -523,14 +528,6 @@ function defaultWorkerCount(): number {
   const cores = globalThis.navigator?.hardwareConcurrency ?? 2;
 
   return Math.max(1, cores - 1);
-}
-
-function describeError(
-  event: Event
-): string {
-  return "message" in event && typeof event.message === "string" ?
-    event.message :
-    event.type;
 }
 
 function remapTemplates(

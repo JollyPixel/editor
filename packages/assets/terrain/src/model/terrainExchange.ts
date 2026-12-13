@@ -42,11 +42,6 @@ export interface SplatMask {
   readonly image: GrayImage;
 }
 
-interface TexelWeight {
-  readonly slot: number;
-  readonly weight: number;
-}
-
 export function chunksInRect(
   { x, z, columns, rows }: ChunkRect
 ): ChunkCoord[] {
@@ -122,7 +117,13 @@ export async function readHeightGrid(
       range.min = Math.min(range.min, value);
       range.max = Math.max(range.max, value);
     }
-    copyBlock(fitted, resolution, heights, width, blockOrigin(chunk.coord, rect, resolution));
+    const origin = blockOrigin(chunk.coord, rect, resolution);
+    for (let row = 0; row < resolution; row++) {
+      heights.set(
+        fitted.subarray(row * resolution, (row + 1) * resolution),
+        (origin.z + row) * width + origin.x
+      );
+    }
   }
   if (range.min === Infinity) {
     return null;
@@ -171,23 +172,6 @@ export async function readSplatMasks(
     });
 }
 
-export function fitSplatMasks(
-  masks: readonly SplatMask[],
-  rect: ChunkRect
-): SplatMask[] {
-  const size = { width: rect.columns * SPLAT_TEXELS, height: rect.rows * SPLAT_TEXELS };
-
-  return masks.map(({ slot, image }) => {
-    const top = image.depth === 16 ? 65535 : 255;
-    const fitted = fitGrid(Float32Array.from(image.samples, (sample) => sample / top * 255), image, size);
-
-    return {
-      slot,
-      image: { ...size, depth: 8, samples: Uint16Array.from(fitted, Math.round) }
-    };
-  });
-}
-
 export function blendSplat(
   masks: readonly SplatMask[],
   rect: ChunkRect,
@@ -206,7 +190,17 @@ export function blendSplat(
         })
         .filter(({ weight }) => weight > 0);
       if (texel.length > 0) {
-        writeTexel(texel, (row * SPLAT_TEXELS + column) * SPLAT_CHANNELS, indices, weights);
+        const offset = (row * SPLAT_TEXELS + column) * SPLAT_CHANNELS;
+        const strongest = [...texel]
+          .sort((left, right) => right.weight - left.weight)
+          .slice(0, SPLAT_CHANNELS);
+        const total = strongest.reduce((sum, { weight }) => sum + weight, 0);
+        const scaled = strongest.map(({ weight }) => Math.floor(weight / total * SPLAT_WEIGHT_TOTAL));
+        scaled[0] += SPLAT_WEIGHT_TOTAL - scaled.reduce((sum, weight) => sum + weight, 0);
+        for (let channel = 0; channel < SPLAT_CHANNELS; channel++) {
+          indices[offset + channel] = strongest[channel]?.slot ?? 0;
+          weights[offset + channel] = scaled[channel] ?? 0;
+        }
       }
     }
   }
@@ -232,24 +226,6 @@ export function chunkBlock(
   return block;
 }
 
-function writeTexel(
-  texel: readonly TexelWeight[],
-  offset: number,
-  indices: Uint8Array,
-  weights: Uint8Array
-): void {
-  const strongest = [...texel]
-    .sort((left, right) => right.weight - left.weight)
-    .slice(0, SPLAT_CHANNELS);
-  const total = strongest.reduce((sum, { weight }) => sum + weight, 0);
-  const scaled = strongest.map(({ weight }) => Math.floor(weight / total * SPLAT_WEIGHT_TOTAL));
-  scaled[0] += SPLAT_WEIGHT_TOTAL - scaled.reduce((sum, weight) => sum + weight, 0);
-  for (let channel = 0; channel < SPLAT_CHANNELS; channel++) {
-    indices[offset + channel] = strongest[channel]?.slot ?? 0;
-    weights[offset + channel] = scaled[channel] ?? 0;
-  }
-}
-
 function blockOrigin(
   coord: ChunkCoord,
   rect: ChunkRect,
@@ -259,19 +235,4 @@ function blockOrigin(
     x: (coord.x - rect.x) * resolution,
     z: (coord.z - rect.z) * resolution
   };
-}
-
-function copyBlock(
-  block: Float32Array,
-  resolution: number,
-  target: Float32Array,
-  width: number,
-  origin: { readonly x: number; readonly z: number; }
-): void {
-  for (let row = 0; row < resolution; row++) {
-    target.set(
-      block.subarray(row * resolution, (row + 1) * resolution),
-      (origin.z + row) * width + origin.x
-    );
-  }
 }

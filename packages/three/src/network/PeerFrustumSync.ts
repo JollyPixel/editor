@@ -44,13 +44,6 @@ export interface PeerFrustumSyncOptions {
   requestFrame?: () => void;
 }
 
-function defaultLabel(
-  _clientId: string,
-  profile: PeerMetadata
-): string {
-  return parsePeerProfile(profile).username;
-}
-
 export class PeerFrustumSync {
   #room: Room;
   #channel: PresenceChannel<PeerFrustumPose>;
@@ -100,7 +93,7 @@ export class PeerFrustumSync {
     this.#throttleMs = options.throttleMs ?? kDefaultThrottleMs;
     this.#hideWithin = options.hideWithin ?? kDefaultHideWithin;
     this.#fadeWithin = options.fadeWithin ?? kDefaultFadeWithin;
-    this.#label = options.label ?? defaultLabel;
+    this.#label = options.label ?? ((_clientId, profile) => parsePeerProfile(profile).username);
     this.#color = options.color;
     this.#frustumOptions = options.frustum ?? {};
     this.#requestFrame = options.requestFrame ?? (() => undefined);

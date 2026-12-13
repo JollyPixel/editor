@@ -2,12 +2,10 @@
 import type { CommandConsole } from "@jolly-pixel/console";
 import {
   Lantern,
-  LazyLanternElement,
-  type Tour
+  LazyLanternElement
 } from "@jolly-pixel/lantern";
 import {
   LocalStorageAdapter,
-  type NotificationInit,
   type Notifier,
   type StorageAdapter
 } from "@jolly-pixel/ui";
@@ -62,7 +60,11 @@ export function mountLantern(
     warn: (message) => logger.warn(message),
     present: (run) => lazyElement.present(run),
     presentWelcome: (welcome, signal) => lazyElement.presentWelcome(welcome, signal),
-    suggest: (tour) => notifications.notify(tourNotice(tour))
+    suggest: (tour) => notifications.notify({
+      tone: "info",
+      title: `Tour available: ${tour.title}`,
+      message: "Start it from the Tours button of the toolbar."
+    })
   });
   const namespace = tourConsole(commands, { lantern });
 
@@ -73,15 +75,5 @@ export function mountLantern(
       namespace.unregister();
       lazyElement.dispose();
     }
-  };
-}
-
-function tourNotice(
-  tour: Tour
-): NotificationInit {
-  return {
-    tone: "info",
-    title: `Tour available: ${tour.title}`,
-    message: "Start it from the Tours button of the toolbar."
   };
 }

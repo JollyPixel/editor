@@ -3,8 +3,7 @@ import { oklabToGamutRgb } from "./gamut.ts";
 import {
   hueDirection,
   oklabPolar,
-  rgbToOklab,
-  type Lab
+  rgbToOklab
 } from "./oklab.ts";
 import { clampUnit } from "../../math.ts";
 import type {
@@ -29,24 +28,15 @@ export function rgbToOklch(
 export function oklchToRgb(
   color: OKLCHA
 ): RGBA {
-  return oklabToGamutRgb(
-    toLab({
-      ...color,
-      l: clampUnit(color.l)
-    }),
-    color.a
-  );
-}
-
-function toLab(
-  color: OKLCHA
-): Lab {
   const chroma = Math.max(color.c, 0);
   const { a, b } = hueDirection(color.h);
 
-  return {
-    l: color.l,
-    a: chroma * a,
-    b: chroma * b
-  };
+  return oklabToGamutRgb(
+    {
+      l: clampUnit(color.l),
+      a: chroma * a,
+      b: chroma * b
+    },
+    color.a
+  );
 }

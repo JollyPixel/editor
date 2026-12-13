@@ -271,12 +271,10 @@ export class FrameScheduler {
         null :
         this.#refreshPeriod.measured;
       if (measured !== null) {
-        const periods = wholePeriods(
-          rawDelta,
-          measured,
-          this.#snapTolerance
-        );
-        if (periods > 0) {
+        const periods = Math.round(rawDelta / measured);
+        const onBeat = periods >= 1 &&
+          Math.abs(rawDelta - (periods * measured)) <= this.#snapTolerance;
+        if (onBeat) {
           snapped = true;
           lockedPeriod = this.#refreshPeriod.lockTo(this.#fixedDelta);
           wallDelta = periods * (lockedPeriod ?? measured);
@@ -396,18 +394,6 @@ export class FrameScheduler {
 
     return true;
   }
-}
-
-function wholePeriods(
-  delta: number,
-  period: number,
-  tolerance: number
-): number {
-  const periods = Math.round(delta / period);
-
-  return periods >= 1 && Math.abs(delta - (periods * period)) <= tolerance ?
-    periods :
-    0;
 }
 
 function assertNumber(

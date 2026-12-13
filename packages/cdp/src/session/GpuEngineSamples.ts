@@ -23,7 +23,7 @@ export class GpuEngineSamples {
     const lines = csv
       .split(/\r?\n/)
       .filter((line) => line.startsWith("\""))
-      .map(splitCsvLine);
+      .map((line) => line.split("\",\"").map((cell) => cell.replaceAll("\"", "")));
     const [header, ...rows] = lines;
     if (header === undefined) {
       return new GpuEngineSamples([], []);
@@ -32,12 +32,16 @@ export class GpuEngineSamples {
     return new GpuEngineSamples(
       header.slice(1).map((counter) => counter.match(kEngineType)?.[1] || "other"),
       rows.flatMap((cells) => {
-        const at = parseTimestamp(cells[0]);
-        if (at === null) {
+        const match = cells[0].match(kTimestamp);
+        if (match === null) {
           return [];
         }
+        const [month, day, year, hours, minutes, seconds, milliseconds] = match.slice(1).map(Number);
 
-        return [{ at, values: cells.slice(1).map(Number) }];
+        return [{
+          at: Date.UTC(year, month - 1, day, hours, minutes, seconds, milliseconds),
+          values: cells.slice(1).map(Number)
+        }];
       })
     );
   }
@@ -74,22 +78,4 @@ export class GpuEngineSamples {
       busyMs
     };
   }
-}
-
-function splitCsvLine(
-  line: string
-): string[] {
-  return line.split("\",\"").map((cell) => cell.replaceAll("\"", ""));
-}
-
-function parseTimestamp(
-  cell: string
-): number | null {
-  const match = cell.match(kTimestamp);
-  if (match === null) {
-    return null;
-  }
-  const [month, day, year, hours, minutes, seconds, milliseconds] = match.slice(1).map(Number);
-
-  return Date.UTC(year, month - 1, day, hours, minutes, seconds, milliseconds);
 }

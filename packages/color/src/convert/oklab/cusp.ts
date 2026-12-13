@@ -97,7 +97,18 @@ export function chromaStops(
   );
   const [sMax, tMax] = cuspSlopes(cusp);
   const scale = cMax / Math.min(l * sMax, (1 - l) * tMax);
-  const [sMid, tMid] = midSlopes(a, b);
+  const sMid = 0.11516993 + (1 / (
+    7.44778970 + (4.15901240 * b) +
+    (a * (-2.19557347 + (1.75198401 * b) +
+      (a * (-2.13704948 - (10.02301043 * b) +
+        (a * (-4.24894561 + (5.38770819 * b) + (4.69891013 * a)))))))
+  ));
+  const tMid = 0.11239642 + (1 / (
+    1.61320320 - (0.68124379 * b) +
+    (a * (0.40370612 + (0.90148123 * b) +
+      (a * (-0.27087943 + (0.61223990 * b) +
+        (a * (0.00299215 - (0.45399568 * b) - (0.14661872 * a)))))))
+  ));
   const midA = l * sMid;
   const midB = (1 - l) * tMid;
   const zeroA = l * 0.4;
@@ -200,26 +211,6 @@ function newtonStep(
   const u = f1 / ((f1 * f1) - (0.5 * f * f2));
 
   return u >= 0 ? -f * u : Number.MAX_VALUE;
-}
-
-function midSlopes(
-  a: number,
-  b: number
-): [number, number] {
-  const s = 0.11516993 + (1 / (
-    7.44778970 + (4.15901240 * b) +
-    (a * (-2.19557347 + (1.75198401 * b) +
-      (a * (-2.13704948 - (10.02301043 * b) +
-        (a * (-4.24894561 + (5.38770819 * b) + (4.69891013 * a)))))))
-  ));
-  const t = 0.11239642 + (1 / (
-    1.61320320 - (0.68124379 * b) +
-    (a * (0.40370612 + (0.90148123 * b) +
-      (a * (-0.27087943 + (0.61223990 * b) +
-        (a * (0.00299215 - (0.45399568 * b) - (0.14661872 * a)))))))
-  ));
-
-  return [s, t];
 }
 
 function lmsSlope(

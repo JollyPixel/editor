@@ -94,13 +94,11 @@ function assetLabel(
 function csvLine(
   cells: readonly string[]
 ): string {
-  return `${cells.map(csvCell).join(",")}\r\n`;
-}
+  const escaped = cells.map((value) => {
+    const safe = kFormulaStart.test(value) ? `'${value}` : value;
 
-function csvCell(
-  value: string
-): string {
-  const safe = kFormulaStart.test(value) ? `'${value}` : value;
+    return kNeedsQuotes.test(safe) ? `"${safe.replaceAll("\"", "\"\"")}"` : safe;
+  });
 
-  return kNeedsQuotes.test(safe) ? `"${safe.replaceAll("\"", "\"\"")}"` : safe;
+  return `${escaped.join(",")}\r\n`;
 }

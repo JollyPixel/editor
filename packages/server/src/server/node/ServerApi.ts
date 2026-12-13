@@ -7,8 +7,7 @@ import type {
 // Import Third-party Dependencies
 import Fastify, {
   type FastifyError,
-  type FastifyInstance,
-  type FastifyReply
+  type FastifyInstance
 } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import type * as z from "zod";
@@ -149,7 +148,13 @@ export class ServerApi implements AsyncDisposable {
         throw error;
       }
 
-      return sendFailure(reply, failure);
+      return reply
+        .code(failure.status)
+        .headers(failure.headers)
+        .send({
+          code: failure.code,
+          message: failure.message
+        } satisfies ApiFailure);
     });
 
     app.setValidatorCompiler<z.ZodType>(({ schema }) => (data) => {
@@ -293,17 +298,4 @@ function fromProject<TKey extends keyof ProjectBackend>(
 
     return request.project[key];
   };
-}
-
-function sendFailure(
-  reply: FastifyReply,
-  failure: ApiError
-): FastifyReply {
-  return reply
-    .code(failure.status)
-    .headers(failure.headers)
-    .send({
-      code: failure.code,
-      message: failure.message
-    } satisfies ApiFailure);
 }

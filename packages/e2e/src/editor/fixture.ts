@@ -1,8 +1,7 @@
 // Import Third-party Dependencies
 import {
   test as base,
-  type Page,
-  type TestInfo
+  type Page
 } from "@playwright/test";
 import type {
   CatalogClient
@@ -53,7 +52,7 @@ export function editorFixture<TTarget extends EditorTarget>(
       const access = new ContextAccess({
         context,
         url: requireBaseURL(baseURL),
-        subject: testSubject(testInfo)
+        subject: `${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`
       });
       await access.grant(role);
       await use(access);
@@ -97,10 +96,4 @@ function requireBaseURL(
   }
 
   return baseURL;
-}
-
-function testSubject(
-  testInfo: TestInfo
-): string {
-  return `${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
 }

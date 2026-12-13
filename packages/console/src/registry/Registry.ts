@@ -3,6 +3,7 @@ import {
   ancestorAddresses,
   parentAddress
 } from "./address.ts";
+import { InvalidIdentifierError } from "./errors/InvalidIdentifierError.ts";
 import { NamespaceEntry } from "./NamespaceEntry.ts";
 import type {
   ConsoleNamespace,
@@ -12,7 +13,7 @@ import type {
   RegisteredNamespace,
   RegisteredVariable
 } from "./types.ts";
-import { assertNamespacePath } from "./validation.ts";
+import { isIdentifier } from "./validation.ts";
 
 export class Registry implements ConsoleRegistry {
   readonly root: NamespaceEntry;
@@ -81,7 +82,9 @@ export class Registry implements ConsoleRegistry {
     address: string,
     meta: NamespaceMeta = {}
   ): ConsoleNamespace {
-    assertNamespacePath(address);
+    if (!address.split(".").every(isIdentifier)) {
+      throw new InvalidIdentifierError(address);
+    }
 
     const key = address.toLowerCase();
     this.#registered.get(key)?.clear();

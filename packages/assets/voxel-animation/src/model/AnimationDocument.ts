@@ -1,8 +1,7 @@
 // Import Third-party Dependencies
 import {
   CommandDocument,
-  type CommandChange,
-  type CommandState
+  type CommandChange
 } from "@jolly-pixel/history";
 import {
   randomId,
@@ -68,7 +67,15 @@ export class AnimationDocument extends CommandDocument<
 
   constructor() {
     const set = new AnimationSet();
-    super(animationState(set));
+    super({
+      accepts: (command) => set.accepts(command),
+      placeable: (command) => set.placeable(command),
+      apply: (command) => set.apply(command),
+      load: (snapshot) => set.load(snapshot),
+      captureImage: (command) => captureImage(set, command),
+      invert: (command) => invertAnimationCommand(set, command),
+      restored: (images) => restoreImages(set.toJSON(), images)
+    });
     this.set = set;
   }
 
@@ -162,18 +169,4 @@ export class AnimationDocument extends CommandDocument<
   ): boolean {
     return this.commit({ action: "track-renamed", clipId, path, to });
   }
-}
-
-function animationState(
-  set: AnimationSet
-): CommandState<AnimationCommand, AnimationSetSnapshot, AnimationImage> {
-  return {
-    accepts: (command) => set.accepts(command),
-    placeable: (command) => set.placeable(command),
-    apply: (command) => set.apply(command),
-    load: (snapshot) => set.load(snapshot),
-    captureImage: (command) => captureImage(set, command),
-    invert: (command) => invertAnimationCommand(set, command),
-    restored: (images) => restoreImages(set.toJSON(), images)
-  };
 }

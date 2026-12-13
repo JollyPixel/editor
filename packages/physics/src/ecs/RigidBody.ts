@@ -110,7 +110,18 @@ export class RigidBody extends ActorComponent {
     actor: Actor<any>,
     options: RigidBodyOptions = {}
   ) {
-    const settings = resolveSettings(options);
+    const settings: Readonly<RigidBodySettings> = Object.freeze({
+      ...RIGID_BODY_DEFAULTS,
+      ...options,
+      colliders: options.colliders === undefined ?
+        RIGID_BODY_DEFAULTS.colliders :
+        Object.freeze(options.colliders.map(
+          (collider) => Object.freeze({
+            ...COLLIDER_SETTINGS_DEFAULTS,
+            ...collider
+          })
+        ))
+    });
     super({
       actor,
       typeName: "RigidBody",
@@ -233,23 +244,4 @@ export class RigidBody extends ActorComponent {
     transform.global.position = vec3.write(kActorPosition, position);
     transform.global.orientation = quat.write(kActorRotation, rotation);
   }
-}
-
-function resolveSettings(
-  options: RigidBodyOptions
-): Readonly<RigidBodySettings> {
-  const colliders = options.colliders?.map(
-    (collider) => Object.freeze({
-      ...COLLIDER_SETTINGS_DEFAULTS,
-      ...collider
-    })
-  );
-
-  return Object.freeze({
-    ...RIGID_BODY_DEFAULTS,
-    ...options,
-    colliders: colliders === undefined ?
-      RIGID_BODY_DEFAULTS.colliders :
-      Object.freeze(colliders)
-  });
 }

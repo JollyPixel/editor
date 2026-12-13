@@ -209,45 +209,37 @@ export class KeyChord {
     if (this.key !== null) {
       return this.key.toUpperCase();
     }
-    if (this.code === null) {
+    const code = this.code;
+    if (code === null) {
       return "";
     }
-
-    return codeLabel(this.code, layout, apple);
-  }
-}
-
-function codeLabel(
-  code: KeyCode,
-  layout: KeyboardLayout | null,
-  apple: boolean
-): string {
-  if (code.startsWith("Digit")) {
-    return code.slice(5);
-  }
-
-  for (const [modifier, labels] of kModifierLabels) {
-    if (MODIFIER_KEY_CODES[modifier].includes(code)) {
-      return labels[apple ? 1 : 0];
+    if (code.startsWith("Digit")) {
+      return code.slice(5);
     }
+
+    for (const [modifier, labels] of kModifierLabels) {
+      if (MODIFIER_KEY_CODES[modifier].includes(code)) {
+        return labels[apple ? 1 : 0];
+      }
+    }
+
+    const named = kNamedKeyLabels[code];
+    if (named !== undefined) {
+      return named;
+    }
+
+    const qwerty = kPunctuationLabels[code] ??
+      (code.startsWith("Key") ? code.slice(3) : null);
+    if (qwerty === null) {
+      return code;
+    }
+
+    const printed = layout?.get(code);
+
+    return printed !== undefined && kPrintableCharacter.test(printed) ?
+      printed.toLocaleUpperCase() :
+      qwerty;
   }
-
-  const named = kNamedKeyLabels[code];
-  if (named !== undefined) {
-    return named;
-  }
-
-  const qwerty = kPunctuationLabels[code] ??
-    (code.startsWith("Key") ? code.slice(3) : null);
-  if (qwerty === null) {
-    return code;
-  }
-
-  const printed = layout?.get(code);
-
-  return printed !== undefined && kPrintableCharacter.test(printed) ?
-    printed.toLocaleUpperCase() :
-    qwerty;
 }
 
 export type { KeyChordLetter } from "./letter.ts";

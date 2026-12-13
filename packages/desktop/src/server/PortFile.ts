@@ -40,7 +40,10 @@ export class PortFile {
       return await listen(port);
     }
     catch (error) {
-      if (port === kAnyPort || !isAddressInUse(error)) {
+      const addressInUse = error instanceof Error &&
+        "code" in error &&
+        error.code === "EADDRINUSE";
+      if (port === kAnyPort || !addressInUse) {
         throw error;
       }
 
@@ -56,12 +59,4 @@ export class PortFile {
       return kAnyPort;
     }
   }
-}
-
-function isAddressInUse(
-  error: unknown
-): boolean {
-  return error instanceof Error &&
-    "code" in error &&
-    error.code === "EADDRINUSE";
 }

@@ -1,5 +1,4 @@
 // Import Internal Dependencies
-import { lastSegment } from "./address.ts";
 import { CommandLifetime } from "./CommandLifetime.ts";
 import type {
   ArgDef,
@@ -47,7 +46,7 @@ export class NamespaceEntry implements RegisteredNamespace {
     options: NamespaceEntryOptions
   ) {
     const { address } = options;
-    this.name = lastSegment(address);
+    this.name = address.slice(address.lastIndexOf(".") + 1);
     this.address = address;
     this.description = options.description ?? "";
     this.implicit = options.implicit ?? false;

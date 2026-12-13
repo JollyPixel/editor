@@ -116,18 +116,6 @@ export interface PixelDrawTexture {
   readonly canvas: PixelArtCanvas;
 }
 
-function isBrushMode(
-  mode: Mode
-): boolean {
-  return mode === "paint" || mode === "erase";
-}
-
-function isInkMode(
-  mode: Mode
-): boolean {
-  return mode === "paint" || mode === "fill";
-}
-
 @customElement("pixel-draw-panel")
 export class PixelDrawPanel extends LitElement {
   static override styles = [
@@ -623,6 +611,8 @@ export class PixelDrawPanel extends LitElement {
   override render() {
     const canvas = this.canvasManager;
     const mode = canvas?.mode ?? "paint";
+    const isBrushMode = mode === "paint" || mode === "erase";
+    const isInkMode = mode === "paint" || mode === "fill";
     const access = this.#textures.activeAccess;
     const normalMaps = this.normalMap ? this.#normalMaps : null;
 
@@ -688,10 +678,10 @@ export class PixelDrawPanel extends LitElement {
             aria-atomic="true"
           >${this.#status.value}</div>
           <div class="top-row" part="top-row">
-            ${canvas && isBrushMode(mode) ?
+            ${canvas && isBrushMode ?
               renderBrushSizeOverlay(canvas, () => this.requestUpdate()) :
               nothing}
-            ${canvas && isInkMode(mode) ?
+            ${canvas && isInkMode ?
               this.#inkMenu.render(canvas) :
               nothing}
             ${this.#selectToolbar.render(mode === "select")}

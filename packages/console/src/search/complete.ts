@@ -24,7 +24,6 @@ import {
 import type {
   ArgDef,
   ConsoleRegistry,
-  RegisteredCommand,
   RegisteredEntry,
   RegisteredMember,
   RegisteredNamespace,
@@ -89,9 +88,22 @@ export async function complete(
   );
 
   return {
-    items: candidates.map(
-      (candidate) => suggestion(input, current, candidate)
-    ),
+    items: candidates.map((candidate): Suggestion => {
+      const text = input.slice(0, current.start) +
+        candidate.value +
+        input.slice(current.end);
+
+      return {
+        label: candidate.label,
+        detail: candidate.detail,
+        entry: candidate.entry,
+        match: null,
+        checked: null,
+        text,
+        caret: current.start + candidate.value.length,
+        run: false
+      };
+    }),
     hint
   };
 }
@@ -120,7 +132,9 @@ async function candidatesAt(
   if (command === undefined) {
     return kNoCandidates;
   }
-  const arg = argumentAt(command, current.index);
+  const { args } = command.def;
+  const last = args.at(-1);
+  const arg = args[current.index - 1] ?? (last?.rest ? last : undefined);
 
   return {
     candidates: arg === undefined ?
@@ -182,16 +196,6 @@ function tokenAt(
   };
 }
 
-function argumentAt(
-  command: RegisteredCommand,
-  index: number
-): ArgDef | undefined {
-  const { args } = command.def;
-  const last = args.at(-1);
-
-  return args[index - 1] ?? (last?.rest ? last : undefined);
-}
-
 function addressCandidates(
   registry: ConsoleRegistry,
   typed: string,
@@ -232,7 +236,17 @@ function scopedCandidates(
     candidates.push(...listing(registry, root, "", mode));
   }
 
-  return distinct(candidates);
+  const seen = new Set<string>();
+
+  return candidates.filter((candidate) => {
+    const key = candidate.value.toLowerCase();
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+
+    return true;
+  });
 }
 
 function listing(
@@ -287,22 +301,6 @@ function entryCandidate(
     detail: entry.description,
     entry
   };
-}
-
-function distinct(
-  candidates: Candidate[]
-): Candidate[] {
-  const seen = new Set<string>();
-
-  return candidates.filter((candidate) => {
-    const key = candidate.value.toLowerCase();
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-
-    return true;
-  });
 }
 
 function staticValues(
@@ -389,25 +387,4 @@ function byValue(
   right: Candidate
 ): number {
   return compareText(left.value, right.value);
-}
-
-function suggestion(
-  input: string,
-  current: CaretToken,
-  candidate: Candidate
-): Suggestion {
-  const text = input.slice(0, current.start) +
-    candidate.value +
-    input.slice(current.end);
-
-  return {
-    label: candidate.label,
-    detail: candidate.detail,
-    entry: candidate.entry,
-    match: null,
-    checked: null,
-    text,
-    caret: current.start + candidate.value.length,
-    run: false
-  };
 }

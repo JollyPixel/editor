@@ -58,7 +58,35 @@ export class ModelPrototype {
         texture: this.#texture
       });
       view.freeze();
-      shareBlockMaterials(view.root);
+      const shared = new Map<string, BlockMaterial>();
+      view.root.traverse((object) => {
+        if (!isBlockMesh(object)) {
+          return;
+        }
+
+        const { material } = object;
+        const key = JSON.stringify([
+          material.color.getHex(),
+          material.emissive.getHex(),
+          material.emissiveIntensity,
+          material.roughness,
+          material.metalness,
+          material.opacity,
+          material.transparent,
+          material.depthWrite,
+          material.alphaTest,
+          material.side,
+          material.map?.id ?? null
+        ]);
+        const existing = shared.get(key);
+        if (existing === undefined) {
+          shared.set(key, object.material);
+        }
+        else if (existing !== object.material) {
+          object.material.dispose();
+          object.material = existing;
+        }
+      });
       this.#blocks = view.root;
     }
 
@@ -70,27 +98,6 @@ export class ModelPrototype {
 
     return this.#baked;
   }
-}
-
-function shareBlockMaterials(
-  root: THREE.Object3D
-): void {
-  const shared = new Map<string, BlockMaterial>();
-  root.traverse((object) => {
-    if (!isBlockMesh(object)) {
-      return;
-    }
-
-    const key = materialKey(object.material);
-    const existing = shared.get(key);
-    if (existing === undefined) {
-      shared.set(key, object.material);
-    }
-    else if (existing !== object.material) {
-      object.material.dispose();
-      object.material = existing;
-    }
-  });
 }
 
 function bakeBlocks(
@@ -134,22 +141,4 @@ function isBlockMesh(
   const mesh = object as Partial<THREE.Mesh>;
 
   return mesh.isMesh === true && !Array.isArray(mesh.material);
-}
-
-function materialKey(
-  material: BlockMaterial
-): string {
-  return JSON.stringify([
-    material.color.getHex(),
-    material.emissive.getHex(),
-    material.emissiveIntensity,
-    material.roughness,
-    material.metalness,
-    material.opacity,
-    material.transparent,
-    material.depthWrite,
-    material.alphaTest,
-    material.side,
-    material.map?.id ?? null
-  ]);
 }

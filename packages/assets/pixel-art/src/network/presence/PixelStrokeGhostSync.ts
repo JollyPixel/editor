@@ -20,12 +20,6 @@ export interface PixelStrokeGhostSyncOptions {
   canvas: PixelArtCanvas;
 }
 
-function decodeStrokeGhost(
-  value: unknown
-): StrokeGhostFrame | undefined {
-  return isStrokeGhostFrame(value) ? value : undefined;
-}
-
 export class PixelStrokeGhostSync {
   #canvas: PixelArtCanvas;
   #stream: PeerGhostStream<StrokeGhostFrame>;
@@ -58,7 +52,7 @@ export class PixelStrokeGhostSync {
     this.#stream = new PeerGhostStream({
       room: options.room,
       key: "strokeGhost",
-      decode: decodeStrokeGhost,
+      decode: (value) => (isStrokeGhostFrame(value) ? value : undefined),
       layer: new StrokeGhostLayer(canvas.peerPresence.strokes),
       reconcile: (command) => this.#reconcile(command),
       merge: StrokeGhostEncoder.merge
