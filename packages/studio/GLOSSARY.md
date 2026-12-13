@@ -98,8 +98,9 @@ command opens it on a page.
 
 ### Debug tab
 
-The `<studio-debug>` page, which Play adds to the tab strip without leaving
-the active tab once the game window opens. It lists what the game window
+The `<studio-debug>` page, which Play adds to the tab strip and focuses once
+the game window opens. While it is active, Play's current scene stays the one
+it was launched from. It lists what the game window
 reports: console calls, engine log entries and uncaught errors, each run
 starting with the scene it played. Identical messages in a row merge into one
 counted row; past 1,000 rows, the oldest are dropped. A frame in a project script links to that script at its source

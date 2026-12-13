@@ -153,6 +153,11 @@ export function session(
         package: "@jolly-pixel/editor.voxel-model",
         kinds: ["voxelmodel"]
       })
+      .registerEditor({
+        name: "scene",
+        package: "@jolly-pixel/editor.scene",
+        kinds: ["scene"]
+      })
   });
 
   return current;
