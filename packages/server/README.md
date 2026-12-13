@@ -204,14 +204,16 @@ Each project answers these paths at `/`, or under `/p/<slug>/` with
 `ProjectHosting.folder` and `ProjectHosting.list`:
 
 - `/ws-sync`: the WebSocket of the asset server and presence. Its
-  `studio-requests` room carries a golem's request, such as a profiler
-  capture, to a studio of the golem's owner: the one that most recently
-  reported holding the target (an open asset, or Play with profiler). The
-  golem gets the studio's answer, or an error when no such studio is open,
-  when it leaves, or when it does not answer in time:
-  `studioRequestTimeoutMs(body)`, a little more than the
-  `studioCaptureTimeoutMs(frames)` the studio gives its own capture. No
-  other account's studio, and no guest, takes part.
+  `studio-requests` room carries a golem's request, a profiler capture or
+  a snapshot, to a studio of the golem's owner: the one that most recently
+  reported holding the target (an open asset, or Play with profiler). A
+  snapshot goes to the owner's most recent studio when none holds the
+  asset, since the studio's preview page can render it. The golem gets the
+  studio's answer, or an error when no such studio is open, when it leaves,
+  or when it does not answer in time: `studioRequestTimeoutMs(body)`, a
+  little more than the `studioCaptureTimeoutMs(frames)` the studio gives its
+  own capture, or than `STUDIO_SNAPSHOT_TIMEOUT_MS` (30 s) for a snapshot.
+  No other account's studio, and no guest, takes part.
 - `/api/accounts/`: registration, sign-in and sessions.
 - `/api/project/`: the signed-in account's rights, the project's settings and
   sections, and the archive download. Every member reads the sections, among

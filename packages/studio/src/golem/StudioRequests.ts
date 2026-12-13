@@ -3,7 +3,9 @@ import type { ProfileCaptureRequest } from "@jolly-pixel/editor.host";
 import {
   STUDIO_REQUEST_ROOM,
   studioCaptureTimeoutMs,
-  type StudioRequestBody
+  type StudioRequestBody,
+  type StudioSnapshot,
+  type StudioSnapshotView
 } from "@jolly-pixel/server";
 import {
   StudioRequestResponder,
@@ -15,9 +17,14 @@ import {
 import type { PlayStats } from "../play/PlayStats.ts";
 import type { EditorTabs } from "../tabs/EditorTabs.ts";
 
-export interface ProfiledAssets {
+export interface RequestedAssets {
   readonly tabs: Pick<EditorTabs, "ids">;
   captureProfile(assetId: string, request: ProfileCaptureRequest): Promise<unknown>;
+  snapshot(
+    assetId: string,
+    views: readonly StudioSnapshotView[] | undefined,
+    size: number
+  ): Promise<StudioSnapshot>;
 }
 
 export interface ProfiledPlay {
@@ -28,20 +35,20 @@ export interface ProfiledPlay {
 export class StudioRequests implements Disposable {
   static join(
     rooms: StudioRequestRoomSource,
-    assets: ProfiledAssets,
+    assets: RequestedAssets,
     play: ProfiledPlay | null
   ): StudioRequests {
     return new StudioRequests(rooms.room(STUDIO_REQUEST_ROOM), assets, play);
   }
 
   readonly #responder: StudioRequestResponder;
-  readonly #assets: ProfiledAssets;
+  readonly #assets: RequestedAssets;
   readonly #play: ProfiledPlay | null;
   readonly #stopPlay: (() => void) | null;
 
   constructor(
     room: StudioRequestRoom,
-    assets: ProfiledAssets,
+    assets: RequestedAssets,
     play: ProfiledPlay | null
   ) {
     this.#responder = new StudioRequestResponder(room, (body) => this.#answer(body));
@@ -85,8 +92,10 @@ export class StudioRequests implements Disposable {
 
         return this.#play.capture(request);
       }
+      case "snapshot":
+        return this.#assets.snapshot(body.target.assetId, body.views, body.size);
       default:
-        return body.action satisfies never;
+        return body satisfies never;
     }
   }
 }

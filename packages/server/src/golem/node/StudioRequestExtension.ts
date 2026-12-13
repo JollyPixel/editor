@@ -17,9 +17,9 @@ import {
   STUDIO_REQUEST_ROOM,
   STUDIO_REQUEST_TARGETS,
   studioRequestTimeoutMs,
+  type StudioRequestBody,
   type StudioRequestCommand,
-  type StudioRequestMessage,
-  type StudioTarget
+  type StudioRequestMessage
 } from "../studioRequest.ts";
 import { studioRequestProtocols } from "../studioRequest.schema.ts";
 
@@ -40,6 +40,11 @@ interface Shell {
   memberId: string;
   assetIds: ReadonlySet<string>;
   play: boolean;
+}
+
+interface ShellRoute {
+  preferences: ReadonlyArray<(shell: Shell) => boolean>;
+  missing: string;
 }
 
 interface PendingRequest {
@@ -141,13 +146,10 @@ export class StudioRequestExtension extends Extension<StudioRequestCommand> {
       return;
     }
 
-    const shellClientId = this.#findShell(agent.ownerId, command.body.target);
+    const route = shellRoute(command.body);
+    const shellClientId = this.#findShell(agent.ownerId, route);
     if (shellClientId === null) {
-      const missing = command.body.target;
-      const message = missing.kind === "play" ?
-        "No studio of your owner plays with the profiler: ask them to start \"Play with profiler\"." :
-        `No studio of your owner has asset ${missing.assetId} open: ask them to open it.`;
-      replyTo(room, clientId, command.requestId, message);
+      replyTo(room, clientId, command.requestId, route.missing);
 
       return;
     }
@@ -203,19 +205,54 @@ export class StudioRequestExtension extends Extension<StudioRequestCommand> {
 
   #findShell(
     memberId: string,
-    target: StudioTarget
+    route: ShellRoute
   ): string | null {
-    let latest: string | null = null;
-    for (const [clientId, shell] of this.#shells) {
-      const holds = target.kind === "play" ?
-        shell.play :
-        shell.assetIds.has(target.assetId);
-      if (shell.memberId === memberId && holds) {
-        latest = clientId;
+    for (const accepts of route.preferences) {
+      let latest: string | null = null;
+      for (const [clientId, shell] of this.#shells) {
+        if (shell.memberId === memberId && accepts(shell)) {
+          latest = clientId;
+        }
+      }
+      if (latest !== null) {
+        return latest;
       }
     }
 
-    return latest;
+    return null;
+  }
+}
+
+function shellRoute(
+  body: StudioRequestBody
+): ShellRoute {
+  const { target } = body;
+  if (target.kind === "play") {
+    return {
+      preferences: [(shell) => shell.play],
+      missing: "No studio of your owner plays with the profiler: ask them to start \"Play with profiler\"."
+    };
+  }
+
+  const { assetId } = target;
+  function holdsAsset(
+    shell: Shell
+  ): boolean {
+    return shell.assetIds.has(assetId);
+  }
+  switch (body.action) {
+    case "capture":
+      return {
+        preferences: [holdsAsset],
+        missing: `No studio of your owner has asset ${assetId} open: ask them to open it.`
+      };
+    case "snapshot":
+      return {
+        preferences: [holdsAsset, () => true],
+        missing: "No studio of your owner is open: ask them to open the studio."
+      };
+    default:
+      return body satisfies never;
   }
 }
 

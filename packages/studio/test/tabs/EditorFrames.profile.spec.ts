@@ -59,8 +59,8 @@ describe("EditorFrames profile captures", () => {
     const captured = frames.captureProfile("map-1", kRequest);
     const failed = frames.captureProfile("map-1", { ...kRequest, frames: 60 });
     const [first, second] = replyPorts;
-    first?.postMessage({ error: null, capture: { version: 1 } });
-    second?.postMessage({ error: "Off screen", capture: null });
+    first?.postMessage({ error: null, result: { version: 1 } });
+    second?.postMessage({ error: "Off screen", result: null });
 
     assert.deepEqual(requests, [
       { type: "jolly-profile-capture", frames: 30, timeoutMs: 1_000 },

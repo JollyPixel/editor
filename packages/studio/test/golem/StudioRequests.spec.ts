@@ -55,7 +55,8 @@ describe("StudioRequests", () => {
     const stats = new PlayStats();
     const requests = new StudioRequests(room, {
       tabs: { ids: () => [...open] },
-      captureProfile: () => Promise.resolve(null)
+      captureProfile: () => Promise.resolve(null),
+      snapshot: () => Promise.reject(new Error("No snapshot"))
     }, {
       stats,
       capture: () => Promise.resolve(null)
@@ -85,7 +86,8 @@ describe("StudioRequests", () => {
         asked.push({ assetId, ...request });
 
         return Promise.resolve({ assetId });
-      }
+      },
+      snapshot: () => Promise.reject(new Error("No snapshot"))
     }, null);
 
     const asset = await ask({
@@ -107,6 +109,35 @@ describe("StudioRequests", () => {
       requestId: "1",
       error: "This studio cannot play.",
       result: null
+    });
+  });
+
+  test("takes the snapshot a request names", async() => {
+    const { room, ask } = studioRoom();
+    const asked: unknown[] = [];
+    using _requests = new StudioRequests(room, {
+      tabs: { ids: () => [] },
+      captureProfile: () => Promise.resolve(null),
+      snapshot: (assetId, views, size) => {
+        asked.push({ assetId, views, size });
+
+        return Promise.resolve({ type: "image/png", data: "AA==", width: 1, height: 1, views: ["iso"] });
+      }
+    }, null);
+
+    const answer = await ask({
+      action: "snapshot",
+      target: { kind: "asset", assetId: "model-1" },
+      views: ["iso", "top"],
+      size: 512
+    });
+
+    assert.deepEqual(asked, [{ assetId: "model-1", views: ["iso", "top"], size: 512 }]);
+    assert.deepEqual(answer, {
+      type: STUDIO_REQUEST_REPLY,
+      requestId: "1",
+      error: null,
+      result: { type: "image/png", data: "AA==", width: 1, height: 1, views: ["iso"] }
     });
   });
 });

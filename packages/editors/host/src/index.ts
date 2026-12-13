@@ -62,6 +62,7 @@ export type {
   ProfilerDockState
 } from "./runtime/ProfilerDock.ts";
 export * from "./runtime/RuntimeWidgets.ts";
+export * from "./runtime/captureImage.ts";
 export * from "./runtime/EnergySaving.ts";
 export * from "./runtime/BatteryPower.ts";
 export * from "./contract/EditorDefinition.ts";

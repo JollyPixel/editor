@@ -5,23 +5,35 @@ import type { AssetPreview } from "@jolly-pixel/asset-server/client";
 import {
   PREVIEW_IMAGE_TYPE,
   parsePreviewReply,
+  type PreviewImage,
   type PreviewRequest,
-  type PreviewSource
+  type PreviewSource,
+  type PreviewView
 } from "./protocol.ts";
 
 // CONSTANTS
 const kTimeoutMs = 20_000;
+const kThumbnailViews: readonly PreviewView[] = ["iso"];
+
+export interface PreviewRenderOptions {
+  views: readonly PreviewView[];
+  /**
+   * Long edge of each image, in pixels.
+   */
+  size: number;
+}
 
 interface QueuedRender {
   readonly id: number;
   readonly assetId: string;
-  readonly done: PromiseWithResolvers<AssetPreview>;
+  readonly options: PreviewRenderOptions;
+  readonly done: PromiseWithResolvers<PreviewImage[]>;
 }
 
 export interface PreviewQueueOptions {
   port: MessagePort;
   /**
-   * Edge of the square image to ask for, in device pixels.
+   * Long edge of a thumbnail, in device pixels.
    */
   size: () => number;
   /**
@@ -50,9 +62,24 @@ export class PreviewQueue implements PreviewSource {
     this.#port.start();
   }
 
-  preview(
+  async preview(
     assetId: string
   ): Promise<AssetPreview> {
+    const [thumbnail] = await this.render(assetId, {
+      views: kThumbnailViews,
+      size: this.#size()
+    });
+
+    return {
+      type: PREVIEW_IMAGE_TYPE,
+      bytes: thumbnail.image
+    };
+  }
+
+  render(
+    assetId: string,
+    options: PreviewRenderOptions
+  ): Promise<PreviewImage[]> {
     if (this.#disposed) {
       return Promise.reject(new Error("The preview frame closed."));
     }
@@ -61,7 +88,11 @@ export class PreviewQueue implements PreviewSource {
     const render: QueuedRender = {
       id: this.#nextId,
       assetId,
-      done: Promise.withResolvers<AssetPreview>()
+      options: {
+        views: [...new Set(options.views)],
+        size: options.size
+      },
+      done: Promise.withResolvers<PreviewImage[]>()
     };
     this.#waiting.push(render);
     this.#next();
@@ -105,13 +136,14 @@ export class PreviewQueue implements PreviewSource {
     this.#post({
       id: render.id,
       assetId: render.assetId,
-      size: this.#size()
+      size: render.options.size,
+      views: [...render.options.views]
     });
   }
 
   #settle(
     id: number,
-    result: AssetPreview | Error
+    result: Uint8Array<ArrayBuffer>[] | Error
   ): void {
     const render = this.#active;
     if (render === null || render.id !== id) {
@@ -120,11 +152,22 @@ export class PreviewQueue implements PreviewSource {
 
     clearTimeout(this.#timer);
     this.#active = null;
+    const { views } = render.options;
     if (result instanceof Error) {
       render.done.reject(result);
     }
+    else if (result.length === views.length) {
+      render.done.resolve(views.map((view, index) => {
+        return {
+          view,
+          image: result[index]
+        };
+      }));
+    }
     else {
-      render.done.resolve(result);
+      render.done.reject(new Error(
+        `Rendering "${render.assetId}" answered ${result.length} images for ${views.length} views.`
+      ));
     }
     this.#next();
   }
@@ -141,10 +184,7 @@ export class PreviewQueue implements PreviewSource {
     const reply = parsePreviewReply(event.data);
     switch (reply?.type) {
       case "rendered":
-        this.#settle(reply.id, {
-          type: PREVIEW_IMAGE_TYPE,
-          bytes: reply.bytes
-        });
+        this.#settle(reply.id, reply.images);
         break;
       case "failed":
         this.#settle(reply.id, new Error(reply.reason));

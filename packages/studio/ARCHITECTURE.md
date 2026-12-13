@@ -125,13 +125,17 @@ flowchart LR
     Server -->|"owner's studio holding the target"| Requests["StudioRequests"]
     Requests -->|"jolly-profile-capture"| Frame["editor frame"]
     Requests --> Play["StudioPlay.capture"]
+    Requests --> Snapshots["AssetSnapshots"]
+    Snapshots -->|"jolly-snapshot"| Frame
+    Snapshots -->|"framed views"| Preview["preview page"]
 ```
 
 - The studio publishes its open tabs, and whether Play streams with the profiler, on every change. The server routes a golem's request only to a studio of the golem's owner.
+- A snapshot's `"editor"` view comes from the asset's editor frame. Its framed views (`"iso"`, `"front"`...) come from the hidden preview page, which loads the asset once for all of them. `SnapshotSheet` lays several views out as one labelled grid.
 - A Play capture records on the studio's own recorder, so the Debug tab shows it recording.
 - One time budget, `studioCaptureTimeoutMs(frames)`, bounds a capture: the editor or Play stops at it, and the server waits a little longer.
 - An editor answers on a `MessagePort` sent with `jolly-profile-capture`. Its frame's launch ports own it, so reloading or closing the editor fails the request.
-- Code: `src/golem/StudioRequests.ts`, `src/tabs/EditorFrame.ts`, `src/play/StudioPlay.ts`.
+- Code: `src/golem/StudioRequests.ts`, `src/golem/AssetSnapshots.ts`, `src/tabs/EditorFrame.ts`, `src/play/StudioPlay.ts`, `src/preview/`.
 
 ## Editor pages
 

@@ -30,6 +30,7 @@ import { registerChatTools } from "./tools/chat.ts";
 import { registerPresenceTools } from "./tools/presence.ts";
 import { registerProfileTools } from "./tools/profile.ts";
 import { registerScriptTools } from "./tools/script.ts";
+import { registerSnapshotTools } from "./tools/snapshot.ts";
 import { registerStudioTools } from "./tools/studio.ts";
 
 // CONSTANTS
@@ -149,6 +150,7 @@ export class GolemMcpServer {
     registerAssetTools(this.mcp, this.#session);
     registerPresenceTools(this.mcp, this.#session);
     registerProfileTools(this.mcp, this.#session);
+    registerSnapshotTools(this.mcp, this.#session);
     chat.registerTools(this.mcp, this.#session);
     registerScriptTools(this.mcp, new ScriptRunner({
       target,

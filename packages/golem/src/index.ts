@@ -9,7 +9,10 @@ export * from "./profiler/errors/UnknownCaptureError.ts";
 export {
   StudioRequestFailedError
 } from "@jolly-pixel/server/client";
-export type { StudioTarget } from "@jolly-pixel/server";
+export type {
+  StudioSnapshotView,
+  StudioTarget
+} from "@jolly-pixel/server";
 export {
   AssetClosedError,
   CommandDeniedError,

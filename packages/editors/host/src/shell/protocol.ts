@@ -133,12 +133,17 @@ const kShellMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("jolly-profile-capture"),
     frames: z.int().check(z.positive()),
     timeoutMs: z.int().check(z.positive())
+  }),
+  z.object({
+    type: z.literal("jolly-snapshot"),
+    size: z.int().check(z.positive()),
+    timeoutMs: z.int().check(z.positive())
   })
 ]);
-const kProfileCaptureReplySchema = z.object({
-  error: z.nullable(z.string()),
-  capture: z.unknown()
-});
+const kProfileCaptureReplySchema = portReplySchema(z.unknown());
+const kSnapshotReplySchema = portReplySchema(
+  z.custom<Uint8Array<ArrayBuffer>>((data) => data instanceof Uint8Array)
+);
 
 export type PlayScope = typeof PLAY_SCOPES[number];
 
@@ -159,7 +164,15 @@ export type ProfileCaptureRequest = Omit<
   Extract<ShellMessage, { type: "jolly-profile-capture"; }>,
   "type"
 >;
-export type ProfileCaptureReply = z.output<typeof kProfileCaptureReplySchema>;
+export type PortReply<TResult> =
+  | { error: null; result: TResult; }
+  | { error: string; result: null; };
+export type ProfileCaptureReply = PortReply<unknown>;
+export type SnapshotRequest = Omit<
+  Extract<ShellMessage, { type: "jolly-snapshot"; }>,
+  "type"
+>;
+export type SnapshotReply = PortReply<Uint8Array<ArrayBuffer>>;
 
 export type LaunchMessage = z.output<typeof kLaunchMessageSchema>;
 export type LaunchIdentity = z.output<typeof kLaunchIdentitySchema>;
@@ -187,6 +200,29 @@ export function parseProfileCaptureReply(
   const parsed = kProfileCaptureReplySchema.safeParse(data);
 
   return parsed.success ? parsed.data : undefined;
+}
+
+export function parseSnapshotReply(
+  data: unknown
+): SnapshotReply | undefined {
+  const parsed = kSnapshotReplySchema.safeParse(data);
+
+  return parsed.success ? parsed.data : undefined;
+}
+
+function portReplySchema<TResult extends z.ZodMiniType>(
+  result: TResult
+) {
+  return z.union([
+    z.object({
+      error: z.null(),
+      result
+    }),
+    z.object({
+      error: z.string(),
+      result: z.null()
+    })
+  ]);
 }
 
 export function parseShellMessage(

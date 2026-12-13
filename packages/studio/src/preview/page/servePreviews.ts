@@ -4,14 +4,16 @@ import { errorMessage } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import {
   parsePreviewRequest,
-  type PreviewReply
+  type PreviewReply,
+  type PreviewView
 } from "../protocol.ts";
 
 export interface PreviewRenderer {
   render(
     assetId: string,
-    size: number
-  ): Promise<Uint8Array<ArrayBuffer>>;
+    size: number,
+    views: readonly PreviewView[]
+  ): Promise<Uint8Array<ArrayBuffer>[]>;
 }
 
 export function servePreviews(
@@ -25,7 +27,7 @@ export function servePreviews(
       chain = chain.then(() => reply(
         port,
         request.id,
-        renderer.then((ready) => ready.render(request.assetId, request.size))
+        renderer.then((ready) => ready.render(request.assetId, request.size, request.views))
       ));
     }
   });
@@ -35,15 +37,18 @@ export function servePreviews(
 async function reply(
   port: MessagePort,
   id: number,
-  rendering: Promise<Uint8Array<ArrayBuffer>>
+  rendering: Promise<Uint8Array<ArrayBuffer>[]>
 ): Promise<void> {
   let message: PreviewReply;
+  let transfer: ArrayBuffer[] = [];
   try {
+    const images = await rendering;
     message = {
       type: "rendered",
       id,
-      bytes: await rendering
+      images
     };
+    transfer = images.map((image) => image.buffer);
   }
   catch (error) {
     message = {
@@ -52,8 +57,5 @@ async function reply(
       reason: errorMessage(error)
     };
   }
-  port.postMessage(
-    message,
-    message.type === "rendered" ? [message.bytes.buffer] : []
-  );
+  port.postMessage(message, transfer);
 }
