@@ -11,7 +11,8 @@ import {
   type LaunchIdentity,
   type LaunchPorts,
   type ProfileCaptureRequest,
-  type ShellCommand
+  type ShellCommand,
+  type SnapshotRequest
 } from "@jolly-pixel/editor.host";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 import type { PreferenceOverrides, Preferences } from "@jolly-pixel/preferences";
@@ -189,6 +190,24 @@ export class EditorFrames {
     }
 
     return frame.captureProfile(request);
+  }
+
+  shows(
+    id: string
+  ): boolean {
+    return this.#frames.get(id)?.frame.showing ?? false;
+  }
+
+  snapshot(
+    id: string,
+    request: SnapshotRequest
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const frame = this.#frames.get(id)?.frame;
+    if (frame === undefined) {
+      return Promise.reject(new Error(`Asset ${id} has no editor running in the studio: show its tab.`));
+    }
+
+    return frame.snapshot(request);
   }
 
   notifySessionRenewed(): void {

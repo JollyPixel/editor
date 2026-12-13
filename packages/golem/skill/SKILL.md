@@ -30,7 +30,7 @@ Write a script for anything procedural or long: a level layout, scattering props
 5. `presence_activity` with a short label while you work, and `presence_clear` when you are done.
 6. `catalog_restore` with the tag when the result is wrong.
 
-`catalog_preview` returns the image the studio shows for an asset, when its kind has one. You cannot see the 3D view: check positions and sizes by reading the document back.
+`catalog_preview` returns the image the studio shows for a 2D asset, such as a texture. To see a 3D asset, call `render_snapshot({ assetId, views? })` after an edit and look for holes, wrong colors or misplaced parts. `"editor"` shows the open editor from its camera, and only works while that editor is on screen. `"iso"`, `"front"`, `"back"`, `"left"`, `"right"` and `"top"` frame a voxel model, voxel map or model on its own and need no open editor. Ask for several views in one call: they arrive as one labelled grid. Still check exact positions and sizes by reading the document back.
 
 To measure performance, `profile_capture({ assetId })` records frames of the asset's editor in your owner's studio (it must be open and on screen there), or of their "Play with profiler" game without `assetId`. For a before and after, capture, make one change, capture again, then `profile_compare({ before, after })`; trust only what it lists under `changed`. Read `jollypixel://docs/profiler/reading-captures.md` first.
 

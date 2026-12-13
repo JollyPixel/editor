@@ -19,6 +19,7 @@ import type {
   PreviewKinds
 } from "./PreviewKinds.ts";
 import { PreviewScene } from "./PreviewScene.ts";
+import type { PreviewView } from "../protocol.ts";
 
 // CONSTANTS
 const kReadyTimeoutMs = 15_000;
@@ -66,8 +67,9 @@ export class AssetRenderer {
 
   async render(
     assetId: string,
-    size: number
-  ): Promise<Uint8Array<ArrayBuffer>> {
+    size: number,
+    views: readonly PreviewView[]
+  ): Promise<Uint8Array<ArrayBuffer>[]> {
     const session = this.#session;
     const record = session.catalog.record(assetId);
     if (record === undefined) {
@@ -101,7 +103,7 @@ export class AssetRenderer {
         `"${assetId}" did not load in time.`
       );
 
-      return await this.#show(kind, reference, resolver, size);
+      return await this.#show(kind, reference, resolver, size, views);
     }
     finally {
       resolver.dispose();
@@ -112,8 +114,9 @@ export class AssetRenderer {
     kind: PreviewKind,
     reference: AssetReferenceData,
     resolver: SceneAssetResolver,
-    size: number
-  ): Promise<Uint8Array<ArrayBuffer>> {
+    size: number,
+    views: readonly PreviewView[]
+  ): Promise<Uint8Array<ArrayBuffer>[]> {
     const actor = this.#runtime.world.createActor("asset-preview");
     try {
       const { definition, initialData = {} } = kind.component;
@@ -147,7 +150,12 @@ export class AssetRenderer {
         await this.#runtime.nextFrame();
       }
 
-      return await this.#capture.capture(actor.node.object3D, size);
+      const images: Uint8Array<ArrayBuffer>[] = [];
+      for (const view of views) {
+        images.push(await this.#capture.capture(actor.node.object3D, size, view));
+      }
+
+      return images;
     }
     finally {
       actor.destroy();

@@ -13,10 +13,14 @@ import {
 // Import Internal Dependencies
 import { EditorFrame } from "../tabs/EditorFrame.ts";
 import { IframeTarget } from "../tabs/IframeTarget.ts";
-import { PreviewQueue } from "./PreviewQueue.ts";
+import {
+  PreviewQueue,
+  type PreviewRenderOptions
+} from "./PreviewQueue.ts";
 import {
   PREVIEW_REQUESTS,
   PREVIEW_TARGET,
+  type PreviewImage,
   type PreviewRequests,
   type PreviewSource
 } from "./protocol.ts";
@@ -75,12 +79,18 @@ export class PreviewFrame implements PreviewSource {
   async preview(
     assetId: string
   ): Promise<AssetPreview> {
-    await this.#holdForEditors();
-    if (this.#frame === null && !this.#disposed) {
-      this.#frame = this.#createFrame();
-    }
+    await this.#open();
 
     return this.#queue.preview(assetId);
+  }
+
+  async render(
+    assetId: string,
+    options: PreviewRenderOptions
+  ): Promise<PreviewImage[]> {
+    await this.#open();
+
+    return this.#queue.render(assetId, options);
   }
 
   notifySessionRenewed(): void {
@@ -99,13 +109,16 @@ export class PreviewFrame implements PreviewSource {
     this.#frame = null;
   }
 
-  async #holdForEditors(): Promise<void> {
+  async #open(): Promise<void> {
     await delay(kRequestHoldMs);
     await withTimeout(
       this.#options.editorsIdle(),
       kEditorBootWaitMs,
       "An editor tab is still booting."
     ).catch(() => undefined);
+    if (this.#frame === null && !this.#disposed) {
+      this.#frame = this.#createFrame();
+    }
   }
 
   #createFrame(): EditorFrame {

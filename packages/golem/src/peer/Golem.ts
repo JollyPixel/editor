@@ -18,7 +18,10 @@ import * as network from "@jolly-pixel/network/client";
 import {
   ProjectManifest,
   openAssets,
-  type OpenAssets as OpenAssetsPresence
+  studioSnapshotSchema,
+  type OpenAssets as OpenAssetsPresence,
+  type StudioSnapshot,
+  type StudioSnapshotView
 } from "@jolly-pixel/server";
 import {
   AgentChatClient,
@@ -46,6 +49,7 @@ import {
 } from "./OpenAssets.ts";
 
 // CONSTANTS
+export const GOLEM_SNAPSHOT_SIZE = 1024;
 const kAgent = Symbol("agent");
 
 export interface StudioStatus {
@@ -70,6 +74,27 @@ export interface OpenAssetStatus {
 }
 
 export type GolemKindFilter<TKind extends string> = TKind | readonly TKind[];
+
+export interface GolemSnapshotOptions {
+  /**
+   * @default the open editor's view, else "iso"
+   */
+  views?: readonly StudioSnapshotView[];
+  /**
+   * Long edge of the whole image, in pixels.
+   * @default GOLEM_SNAPSHOT_SIZE
+   */
+  size?: number;
+  signal?: AbortSignal;
+}
+
+export interface GolemSnapshot {
+  readonly type: StudioSnapshot["type"];
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly width: number;
+  readonly height: number;
+  readonly views: readonly StudioSnapshotView[];
+}
 
 interface GolemConnection {
   url: string;
@@ -132,6 +157,7 @@ export class Golem {
   readonly profiler: GolemProfiler;
 
   #client: network.Client;
+  #requests: StudioRequestClient;
   #presence: network.PresenceChannel<OpenAssetsPresence>;
   #manifest: ProjectManifest;
   #revoked: AbortSignal;
@@ -148,6 +174,7 @@ export class Golem {
     this.kinds = connection.kinds;
     this.#manifest = connection.manifest;
     this.chat = new ChatChannel(connection.agentChat);
+    this.#requests = connection.requests;
     this.profiler = new GolemProfiler(connection.requests);
     this.#revoked = connection.revoked;
     this.#activity = new ActivityMirror(
@@ -224,6 +251,31 @@ export class Golem {
   clearActivity(): void {
     this.#activity.clear();
     this.#publishOpenAssets();
+  }
+
+  async snapshot(
+    assetId: string,
+    options: GolemSnapshotOptions = {}
+  ): Promise<GolemSnapshot> {
+    const { views, size = GOLEM_SNAPSHOT_SIZE, signal } = options;
+    const answer = await this.#requests.ask({
+      action: "snapshot",
+      target: {
+        kind: "asset",
+        assetId
+      },
+      views: views === undefined ? undefined : [...views],
+      size
+    }, { signal });
+    const snapshot = studioSnapshotSchema.parse(answer);
+
+    return Object.freeze({
+      type: snapshot.type,
+      bytes: new Uint8Array(Buffer.from(snapshot.data, "base64")),
+      width: snapshot.width,
+      height: snapshot.height,
+      views: Object.freeze(snapshot.views)
+    });
   }
 
   dispose(): void {

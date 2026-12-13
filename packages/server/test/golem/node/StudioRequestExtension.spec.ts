@@ -18,6 +18,7 @@ import {
   STUDIO_REQUEST_ASK,
   STUDIO_REQUEST_REPLY,
   STUDIO_REQUEST_TARGETS,
+  STUDIO_SNAPSHOT_TIMEOUT_MS,
   studioCaptureTimeoutMs,
   studioRequestTimeoutMs,
   type StudioRequestBody,
@@ -170,6 +171,39 @@ describe("StudioRequestExtension", () => {
       ["golem-1", "studio-requests:replied", true],
       ["golem-1", "studio-requests:replied", true]
     ]);
+  });
+
+  test("asks for a snapshot the owner's studio holding the asset, else their latest studio", () => {
+    const { room, targets, ask } = setup();
+    const snapshot: StudioRequestBody = {
+      action: "snapshot",
+      target: { kind: "asset", assetId: "map" },
+      size: 512
+    };
+    targets("alice-1", "alice", ["map"]);
+    targets("alice-2", "alice", []);
+    targets("bob-1", "bob", []);
+
+    ask("golem-1", golem("alice"), snapshot);
+    ask("golem-1", golem("alice"), { ...snapshot, target: { kind: "asset", assetId: "scene" } });
+    ask("golem-2", golem("carol"), snapshot);
+
+    assert.deepEqual(room.sent.map(([clientId, message]) => [
+      clientId,
+      "error" in message ? message.error : null
+    ]), [
+      ["alice-1", null],
+      ["alice-2", null],
+      ["golem-2", "No studio of your owner is open: ask them to open the studio."]
+    ]);
+  });
+
+  test("gives a snapshot its own time budget", () => {
+    assert.ok(studioRequestTimeoutMs({
+      action: "snapshot",
+      target: { kind: "asset", assetId: "map" },
+      size: 512
+    }) > STUDIO_SNAPSHOT_TIMEOUT_MS);
   });
 
   test("lets only golems ask, and only people publish targets", () => {

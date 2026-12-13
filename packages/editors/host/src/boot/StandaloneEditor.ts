@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { Runtime } from "@jolly-pixel/backend.three";
 import type { RegistrationHandle } from "@jolly-pixel/console";
 
 // Import Internal Dependencies
@@ -30,6 +31,7 @@ import {
   QueryLaunchSource
 } from "../launch/index.ts";
 import { captureFrames } from "../runtime/captureFrames.ts";
+import { snapshotEditor } from "../runtime/snapshotEditor.ts";
 import type { EditorRuntime } from "../runtime/EditorRuntime.ts";
 import { listenProfilerShortcut } from "../runtime/profilerShortcut.ts";
 import { EditorArchives } from "../session/EditorArchives.ts";
@@ -270,14 +272,22 @@ export class StandaloneEditor<
       void mount.navigate(mount.current.launch.target.value, tag)
         .catch(() => undefined);
     }, this.#leaving.signal);
-    shell?.onProfileCapture(async(request) => {
-      const { runtime } = mount.current.handle;
-      if (runtime === null) {
-        throw new Error("This editor has no runtime to profile.");
+    function runtime(): Runtime {
+      const current = mount.current.handle.runtime;
+      if (current === null) {
+        throw new Error("This editor has no runtime: it renders nothing.");
       }
 
-      return captureFrames(runtime, request);
-    }, this.#leaving.signal);
+      return current;
+    }
+    shell?.onProfileCapture(
+      async(request) => captureFrames(runtime(), request),
+      this.#leaving.signal
+    );
+    shell?.onSnapshot(
+      async(request) => snapshotEditor(runtime(), request),
+      this.#leaving.signal
+    );
   }
 
   async #readLaunch(

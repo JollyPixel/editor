@@ -50,7 +50,7 @@ class Golem {
 
 `chat` is the [`ChatChannel`](./ChatChannel.md): what people write in the studio's golem chat, and the golem's answers.
 
-`profiler` records captures in the studio, see [Profiler](#profiler).
+`profiler` records captures in the studio, see [Profiler](#profiler). `snapshot` renders an asset there, see [Snapshots](#snapshots).
 
 ## Methods
 
@@ -138,6 +138,40 @@ Throws `UnknownCaptureError` for an id it does not keep.
 ### `compare(beforeId, afterId): CaptureComparison`
 
 `compareCaptures` from `@jolly-pixel/profiler` over two kept captures.
+
+## Snapshots
+
+`golem.snapshot(assetId, options?)` asks a studio of the token's owner for one PNG of how the asset renders. Like the profiler, it never reaches another person's studio.
+
+```ts
+const { bytes, views } = await golem.snapshot(assetId, {
+  views: ["iso", "front", "top"],
+  size: 1024
+});
+
+interface GolemSnapshotOptions {
+  views?: readonly StudioSnapshotView[]; // default: ["editor"] when the studio shows the asset's editor on screen, else ["iso"]
+  size?: number; // long edge of the whole image, 128 to 1_536, default GOLEM_SNAPSHOT_SIZE (1_024)
+  signal?: AbortSignal;
+}
+
+interface GolemSnapshot {
+  readonly type: "image/png";
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly width: number;
+  readonly height: number;
+  readonly views: readonly StudioSnapshotView[]; // the views shown, repeats removed
+}
+```
+
+`StudioSnapshotView` is one of:
+
+- `"editor"`: the asset's open editor seen from its own camera, with the editor's lighting, grids and gizmos. Post-processing such as glow and HTML overlays such as labels are left out. The editor must be on screen.
+- `"iso"`, `"front"` (+Z), `"back"` (-Z), `"left"` (-X), `"right"` (+X) and `"top"` (+Y, with +Z at the bottom): the asset alone, framed to fit and rendered by the studio's preview page. These work for kinds the asset browser previews in 3D, and need no open editor.
+
+The request goes to the owner's studio that has the asset open, or to their most recent studio when none has it open. One view comes as a single image with that view's own aspect. Several views come as a grid: up to 3 in one row, more in a near-square grid. Each square cell is labelled and fits its view on a mid-gray background.
+
+Throws `StudioRequestFailedError` with the studio's reason in these cases: no studio of the owner is open, the editor is off screen, the kind has no 3D preview, or the studio does not render it within 30 s.
 
 ## Revoked tokens
 

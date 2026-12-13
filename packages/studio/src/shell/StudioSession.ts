@@ -13,7 +13,11 @@ import {
   type PreferenceOverrides,
   type Preferences
 } from "@jolly-pixel/preferences";
-import type { PreferenceScopes } from "@jolly-pixel/server";
+import type {
+  PreferenceScopes,
+  StudioSnapshot,
+  StudioSnapshotView
+} from "@jolly-pixel/server";
 import type { Notifier } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -45,6 +49,7 @@ import type {
   StudioProjectSettings
 } from "../project/StudioProjectSettings.ts";
 import { PreviewFrame } from "../preview/PreviewFrame.ts";
+import { AssetSnapshots } from "../golem/AssetSnapshots.ts";
 import {
   PLAY_LAUNCH,
   StudioPlay,
@@ -163,6 +168,7 @@ export class StudioSession {
 
   #catalog: StudioCatalog;
   #frames: EditorFrames;
+  #snapshots: AssetSnapshots;
   #notifications: Notifier;
   #restoresWindows: boolean;
   #editors: EditorRegistry;
@@ -239,6 +245,10 @@ export class StudioSession {
       onRefused: () => void user.renewal?.renew(),
       editorsIdle: () => this.tabs.untilIdle()
     });
+    this.#snapshots = new AssetSnapshots({
+      editors: this.#frames,
+      previews: this.previews
+    });
     this.#stopRenewal = user.renewal?.onRenewed(() => {
       this.#frames.notifySessionRenewed();
       this.previews.notifySessionRenewed();
@@ -268,6 +278,14 @@ export class StudioSession {
     request: ProfileCaptureRequest
   ): Promise<unknown> {
     return this.#frames.captureProfile(assetId, request);
+  }
+
+  snapshot(
+    assetId: string,
+    views: readonly StudioSnapshotView[] | undefined,
+    size: number
+  ): Promise<StudioSnapshot> {
+    return this.#snapshots.take(assetId, views, size);
   }
 
   async openAsset(

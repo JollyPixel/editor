@@ -84,12 +84,33 @@ The shell can ask an editor for a profiler capture, as a golem does through
 the studio. It posts `jolly-profile-capture` with a frame count, a time
 budget and a `MessagePort` to answer on. The editor renders 10 warm-up
 frames, records the frames asked for on its runtime's `captures`, and posts
-one `ProfileCaptureReply` on the port: `{ error: null, capture }` with the
-capture's JSON (`Capture.toJSON()`), or `{ error, capture: null }` when the
+one `ProfileCaptureReply` on the port: `{ error: null, result }` with the
+capture's JSON (`Capture.toJSON()`), or `{ error, result: null }` when the
 editor has no runtime, already records, is off screen (its loop is stopped),
 or does not finish within `timeoutMs`. `parseProfileCaptureReply(data)`
 reads a reply. `shell.onProfileCapture(handler, signal)` sets the one
 handler, which `bootStandalone` sets for every editor.
+
+## Snapshots
+
+The shell can ask an editor for a PNG of its view, as a golem does through
+the studio. It posts `jolly-snapshot` with `size`, the long edge in pixels,
+a time budget and a `MessagePort` to answer on. The editor renders one frame,
+then draws its scene again into an off-screen target from a copy of its
+camera. That camera is the full-canvas one drawn first, kept at its aspect.
+The target is read back and encoded as PNG. Post-processing and HTML overlays
+are left out. The editor posts one `SnapshotReply` on the port:
+`{ error: null, result }` with the PNG bytes, or `{ error, result: null }` when
+the editor has no runtime, is off screen (its loop is stopped), or does not
+finish within `timeoutMs`. `parseSnapshotReply(data)` reads a reply.
+`shell.onSnapshot(handler, signal)` sets the one handler, which
+`bootStandalone` sets for every editor.
+
+`captureImage(renderer, scene, camera, { width, height })` is that render:
+4× MSAA, re-rendered until pending shader compiles end (at most 8 rounds),
+resolving to PNG bytes. `fitImageSize(aspect, edge)` gives the long side
+`edge` and keeps `aspect`, bounded to 1:4 and 4:1; a broken aspect counts
+as 1.
 
 ## Messages
 
@@ -129,6 +150,7 @@ handler, which `bootStandalone` sets for every editor.
 { type: "jolly-layer-names", layerNames: LayerNamesJSON }
 { type: "jolly-visibility", visible: boolean }
 { type: "jolly-profile-capture", frames: number, timeoutMs: number } // with a reply port
+{ type: "jolly-snapshot", size: number, timeoutMs: number } // with a reply port
 ```
 
 The frame's list is the `FrameMessage` union. The shell's list is

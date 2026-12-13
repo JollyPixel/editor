@@ -22,14 +22,15 @@ export class PreviewFraming {
 
   constructor(
     points: Iterable<THREE.Vector3>,
-    direction: THREE.Vector3
+    direction: THREE.Vector3,
+    up: THREE.Vector3 = kWorldUp
   ) {
     const world = Array.from(points);
     if (world.length === 0) {
       throw new Error("The asset shows nothing to preview.");
     }
     this.#center = new THREE.Box3().setFromPoints(world).getCenter(new THREE.Vector3());
-    this.#rotation = new THREE.Matrix4().lookAt(direction, kOrigin, kWorldUp);
+    this.#rotation = new THREE.Matrix4().lookAt(direction, kOrigin, up);
     const toView = this.#rotation.clone().transpose();
     const view = world.map(
       (point) => point.clone().sub(this.#center).applyMatrix4(toView)

@@ -11,20 +11,24 @@ import {
   servePreviews,
   type PreviewRenderer
 } from "../../src/preview/page/servePreviews.ts";
+import type { PreviewView } from "../../src/preview/protocol.ts";
 
 // CONSTANTS
 const kSize = 512;
 
 class FakeRenderer implements PreviewRenderer {
   readonly asked: string[] = [];
-  #pending = new Map<string, PromiseWithResolvers<Uint8Array<ArrayBuffer>>>();
+  readonly views: PreviewView[][] = [];
+  #pending = new Map<string, PromiseWithResolvers<Uint8Array<ArrayBuffer>[]>>();
 
   render(
     assetId: string,
-    size: number
-  ): Promise<Uint8Array<ArrayBuffer>> {
+    size: number,
+    views: readonly PreviewView[]
+  ): Promise<Uint8Array<ArrayBuffer>[]> {
     this.asked.push(`${assetId}:${size}`);
-    const pending = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+    this.views.push([...views]);
+    const pending = Promise.withResolvers<Uint8Array<ArrayBuffer>[]>();
     this.#pending.set(assetId, pending);
 
     return pending.promise;
@@ -34,7 +38,14 @@ class FakeRenderer implements PreviewRenderer {
     assetId: string,
     ...bytes: number[]
   ): void {
-    this.#pending.get(assetId)?.resolve(Uint8Array.from(bytes));
+    this.finishViews(assetId, bytes);
+  }
+
+  finishViews(
+    assetId: string,
+    ...images: number[][]
+  ): void {
+    this.#pending.get(assetId)?.resolve(images.map((bytes) => Uint8Array.from(bytes)));
   }
 
   fail(
@@ -87,6 +98,26 @@ describe("PreviewQueue", () => {
     assert.deepStrictEqual(renderer.asked, ["model:512", "map:512"]);
     renderer.finish("map", 3);
     assert.deepStrictEqual((await second).bytes, Uint8Array.from([3]));
+    queue.dispose();
+  });
+
+  test("renders the views and size a render asks for, one image each", async() => {
+    const { queue, renderer } = connect();
+
+    const sheet = queue.render("model", { views: ["front", "top"], size: 300 });
+    const short = queue.render("map", { views: ["iso", "left"], size: 300 });
+    await deliver();
+    renderer.finishViews("model", [1], [2]);
+    assert.deepStrictEqual(await sheet, [
+      { view: "front", image: Uint8Array.from([1]) },
+      { view: "top", image: Uint8Array.from([2]) }
+    ]);
+    await deliver();
+    renderer.finishViews("map", [3]);
+
+    await assert.rejects(short, /answered 1 images for 2 views/);
+    assert.deepStrictEqual(renderer.asked, ["model:300", "map:300"]);
+    assert.deepStrictEqual(renderer.views, [["front", "top"], ["iso", "left"]]);
     queue.dispose();
   });
 

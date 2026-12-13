@@ -21,14 +21,25 @@ import {
   type FrameMessage,
   type LaunchMessage,
   type PlayScope,
-  type ProfileCaptureReply,
+  type PortReply,
   type ProfileCaptureRequest,
-  type ShellMessage
+  type ShellMessage,
+  type SnapshotRequest
 } from "./protocol.ts";
 
 export type ProfileCaptureHandler = (
   request: ProfileCaptureRequest
 ) => Promise<unknown>;
+export type SnapshotHandler = (
+  request: SnapshotRequest
+) => Promise<Uint8Array<ArrayBuffer>>;
+
+interface PortHandlers {
+  "jolly-profile-capture": ProfileCaptureHandler;
+  "jolly-snapshot": SnapshotHandler;
+}
+
+type PortRequestType = keyof PortHandlers;
 
 type ShellEvents = {
   appearance: (appearance: Appearance) => void;
@@ -80,7 +91,7 @@ export class ShellChannel implements Notifier {
   #refused = new Set<RenewableClient>();
   #unreadReveal: string | null;
   #revealListener: ((key: string) => void) | null = null;
-  #profileCapture: ProfileCaptureHandler | null = null;
+  #portHandlers: Partial<PortHandlers> = {};
   #notifications = 0;
 
   constructor(
@@ -300,16 +311,14 @@ export class ShellChannel implements Notifier {
     handler: ProfileCaptureHandler,
     signal: AbortSignal
   ): void {
-    if (signal.aborted) {
-      return;
-    }
+    this.#handle("jolly-profile-capture", handler, signal);
+  }
 
-    this.#profileCapture = handler;
-    signal.addEventListener("abort", () => {
-      if (this.#profileCapture === handler) {
-        this.#profileCapture = null;
-      }
-    }, { once: true });
+  onSnapshot(
+    handler: SnapshotHandler,
+    signal: AbortSignal
+  ): void {
+    this.#handle("jolly-snapshot", handler, signal);
   }
 
   #receive(
@@ -348,12 +357,16 @@ export class ShellChannel implements Notifier {
         }
         break;
       case "jolly-profile-capture":
-        if (ports[0] !== undefined) {
-          void this.#captureProfile({
-            frames: message.frames,
-            timeoutMs: message.timeoutMs
-          }, ports[0]);
-        }
+        void this.#answer(ports[0], "profile", this.#portHandlers[message.type], {
+          frames: message.frames,
+          timeoutMs: message.timeoutMs
+        });
+        break;
+      case "jolly-snapshot":
+        void this.#answer(ports[0], "take a snapshot", this.#portHandlers[message.type], {
+          size: message.size,
+          timeoutMs: message.timeoutMs
+        }, (image) => [image.buffer]);
         break;
       default: {
         const unhandled: never = message;
@@ -364,29 +377,52 @@ export class ShellChannel implements Notifier {
     }
   }
 
-  async #captureProfile(
-    request: ProfileCaptureRequest,
-    port: MessagePort
+  #handle<TType extends PortRequestType>(
+    type: TType,
+    handler: PortHandlers[TType],
+    signal: AbortSignal
+  ): void {
+    if (signal.aborted) {
+      return;
+    }
+
+    this.#portHandlers[type] = handler;
+    signal.addEventListener("abort", () => {
+      if (this.#portHandlers[type] === handler) {
+        delete this.#portHandlers[type];
+      }
+    }, { once: true });
+  }
+
+  async #answer<TRequest, TResult>(
+    port: MessagePort | undefined,
+    action: string,
+    handler: ((request: TRequest) => Promise<TResult>) | undefined,
+    request: TRequest,
+    transfer: (result: TResult) => Transferable[] = () => []
   ): Promise<void> {
-    const handler = this.#profileCapture;
-    let reply: ProfileCaptureReply;
+    if (port === undefined) {
+      return;
+    }
+
+    let reply: PortReply<TResult>;
     try {
-      if (handler === null) {
-        throw new Error("This editor is not ready to profile yet.");
+      if (handler === undefined) {
+        throw new Error(`This editor is not ready to ${action} yet.`);
       }
 
       reply = {
         error: null,
-        capture: await handler(request)
+        result: await handler(request)
       };
     }
     catch (error) {
       reply = {
         error: errorMessage(error),
-        capture: null
+        result: null
       };
     }
-    port.postMessage(reply);
+    port.postMessage(reply, reply.error === null ? transfer(reply.result) : []);
     port.close();
   }
 

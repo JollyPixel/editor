@@ -73,19 +73,23 @@ flowchart TB
 - The token stays in the server's process, so the agent scripts as the golem without holding it.
 - Code: `src/mcp/`, `src/bin/jolly-golem.ts`.
 
-## Captures come from the owner's studio
+## Captures and snapshots come from the owner's studio
 
 ```mermaid
 flowchart TB
   Tool["profile_capture"] --> Profiler["GolemProfiler"]
+  Snapshot["render_snapshot"] --> Golem["golem.snapshot"]
   Profiler -->|"studio-requests room"| Server["server: owner's studio holding the target"]
-  Server --> Studio["studio: editor frame or Play"]
+  Golem -->|"studio-requests room"| Server
+  Server --> Studio["studio: editor frame, preview page or Play"]
   Studio -->|"capture JSON"| Profiler
+  Studio -->|"PNG as base64"| Golem
   Profiler -->|"parseCapture, summary, compareCaptures"| Tool
 ```
 
 - Only a browser can render, so the golem asks; it summarizes and compares in Node, keeping the last 8 captures.
-- Code: `src/profiler/`, `src/mcp/tools/profile.ts`; the room in `@jolly-pixel/server`.
+- A snapshot falls back to any studio of the owner, since the preview page renders assets no tab holds.
+- Code: `src/profiler/`, `src/mcp/tools/profile.ts`, `src/mcp/tools/snapshot.ts`; the room in `@jolly-pixel/server`.
 
 ## The bridge turns the chat into prompts
 

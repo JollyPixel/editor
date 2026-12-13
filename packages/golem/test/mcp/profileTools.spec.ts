@@ -26,6 +26,8 @@ import {
   serveStudio
 } from "../helpers/studio.ts";
 
+type CaptureBody = Extract<StudioRequestBody, { action: "capture"; }>;
+
 interface CaptureAnswer {
   captureId: string;
   frameCount: number;
@@ -86,8 +88,9 @@ describe("GolemMcpServer profile tools", { timeout: STUDIO_SUITE_TIMEOUT_MS }, (
     await using backend = await serveStudio();
     const alice = await registered(backend, "Alice");
     const builder = await createAgentToken(backend, alice, "Builder");
-    const asked: StudioRequestBody[] = [];
+    const asked: CaptureBody[] = [];
     using _studio = await servingStudio(backend, alice, async(body) => {
+      assert.equal(body.action, "capture");
       asked.push(body);
 
       return capture(asked.length === 1 ? 12 : 6, body.frames);

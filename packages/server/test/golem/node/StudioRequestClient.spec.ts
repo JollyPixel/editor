@@ -83,9 +83,10 @@ describe("StudioRequestClient", { timeout: kTimeoutMs }, () => {
     const alice = await signedIn(backend, "Alice");
     const person = personClient(backend, alice);
     const agent = await golemClient(backend, alice);
-    const asked: StudioRequestBody[] = [];
+    const asked: number[] = [];
     using studio = StudioRequestResponder.join(person, async(body) => {
-      asked.push(body);
+      assert.equal(body.action, "capture");
+      asked.push(body.frames);
       if (body.frames > 100) {
         throw new Error("Too many frames for this test.");
       }
@@ -106,7 +107,7 @@ describe("StudioRequestClient", { timeout: kTimeoutMs }, () => {
       const missing = await golem.ask({ ...body, target: { kind: "play" } }).catch((error: unknown) => error);
 
       assert.deepEqual(answer, { frames: 30 });
-      assert.deepEqual(asked.map((request) => request.frames), [30, 300]);
+      assert.deepEqual(asked, [30, 300]);
       assert.ok(refused instanceof StudioRequestFailedError);
       assert.equal(refused.message, "Too many frames for this test.");
       assert.ok(missing instanceof StudioRequestFailedError);

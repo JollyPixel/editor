@@ -52,9 +52,9 @@ describe("ShellChannel profile captures", () => {
     const refused = await ask(300);
     listening.abort();
 
-    assert.deepEqual(early, { error: "This editor is not ready to profile yet.", capture: null });
-    assert.deepEqual(captured, { error: null, capture: { frames: 30 } });
-    assert.deepEqual(refused, { error: "Too many frames", capture: null });
+    assert.deepEqual(early, { error: "This editor is not ready to profile yet.", result: null });
+    assert.deepEqual(captured, { error: null, result: { frames: 30 } });
+    assert.deepEqual(refused, { error: "Too many frames", result: null });
     assert.deepEqual(asked, [{ frames: 30, timeoutMs: 1_000 }, { frames: 300, timeoutMs: 1_000 }]);
   });
 });

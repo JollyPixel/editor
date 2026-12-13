@@ -1,9 +1,9 @@
 // Import Third-party Dependencies
 import type { ThreeRenderer } from "@jolly-pixel/backend.three";
 import {
-  ReadbackPixels,
-  renderToTarget
-} from "@jolly-pixel/three";
+  captureImage,
+  fitImageSize
+} from "@jolly-pixel/editor.host";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
@@ -11,22 +11,41 @@ import {
   PreviewFraming,
   boundsCorners
 } from "./PreviewFraming.ts";
+import type { PreviewView } from "../protocol.ts";
 
 // CONSTANTS
 const kFov = 35;
 const kYaw = Math.PI / 4;
 const kPitch = 0.5;
-const kViewDirection = new THREE.Vector3().setFromSphericalCoords(
-  1,
-  (Math.PI / 2) - kPitch,
-  kYaw
-);
-const kSamples = 4;
-const kMinSize = 16;
-const kMaxSize = 1024;
 const kMinAspect = 0.5;
 const kMaxAspect = 2;
-const kMaxCompileRounds = 8;
+
+interface ViewDirection {
+  readonly direction: THREE.Vector3;
+  readonly up?: THREE.Vector3;
+}
+
+const kViews: Readonly<Record<PreviewView, ViewDirection>> = {
+  iso: {
+    direction: new THREE.Vector3().setFromSphericalCoords(1, (Math.PI / 2) - kPitch, kYaw)
+  },
+  front: {
+    direction: new THREE.Vector3(0, 0, 1)
+  },
+  back: {
+    direction: new THREE.Vector3(0, 0, -1)
+  },
+  left: {
+    direction: new THREE.Vector3(-1, 0, 0)
+  },
+  right: {
+    direction: new THREE.Vector3(1, 0, 0)
+  },
+  top: {
+    direction: new THREE.Vector3(0, 1, 0),
+    up: new THREE.Vector3(0, 0, -1)
+  }
+};
 
 export interface PreviewCaptureOptions {
   renderer: ThreeRenderer;
@@ -45,62 +64,21 @@ export class PreviewCapture {
     this.#scene = options.scene;
   }
 
-  async capture(
+  capture(
     object: THREE.Object3D,
-    size: number
+    size: number,
+    view: PreviewView
   ): Promise<Uint8Array<ArrayBuffer>> {
-    const framing = new PreviewFraming(boundsCorners(object), kViewDirection);
+    const { direction, up } = kViews[view];
+    const framing = new PreviewFraming(boundsCorners(object), direction, up);
     const camera = this.#camera;
-    const edge = THREE.MathUtils.clamp(Math.round(size), kMinSize, kMaxSize);
-    const shape = THREE.MathUtils.clamp(framing.aspect(camera.fov), kMinAspect, kMaxAspect);
-    const [width, height] = shape >= 1 ?
-      [edge, Math.round(edge / shape)] :
-      [Math.round(edge * shape), edge];
-    const target = new THREE.RenderTarget(width, height, {
-      samples: kSamples
-    });
-    target.texture.colorSpace = THREE.SRGBColorSpace;
-    camera.aspect = width / height;
-    framing.frame(camera);
-    try {
-      this.#render(target);
-      for (
-        let round = 0;
-        round < kMaxCompileRounds && this.#renderer.pendingCompiles > 0;
-        round++
-      ) {
-        await this.#renderer.compiled();
-        this.#render(target);
-      }
-      const pixels = await ReadbackPixels.fromRenderTarget(
-        this.#renderer.source,
-        target
-      );
-
-      const image = pixels.toImageData();
-      const canvas = new OffscreenCanvas(image.width, image.height);
-      const context = canvas.getContext("2d");
-      if (context === null) {
-        throw new Error("No 2D context to encode the preview.");
-      }
-      context.putImageData(image, 0, 0);
-      const blob = await canvas.convertToBlob({ type: "image/png" });
-
-      return new Uint8Array(await blob.arrayBuffer());
-    }
-    finally {
-      target.dispose();
-    }
-  }
-
-  #render(
-    target: THREE.RenderTarget
-  ): void {
-    renderToTarget(
-      this.#renderer.source,
-      this.#scene,
-      this.#camera,
-      target
+    const image = fitImageSize(
+      THREE.MathUtils.clamp(framing.aspect(camera.fov), kMinAspect, kMaxAspect),
+      size
     );
+    camera.aspect = image.width / image.height;
+    framing.frame(camera);
+
+    return captureImage(this.#renderer, this.#scene, camera, image);
   }
 }

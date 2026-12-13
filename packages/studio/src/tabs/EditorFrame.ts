@@ -1,9 +1,12 @@
 // Import Third-party Dependencies
 import {
   parseProfileCaptureReply,
+  parseSnapshotReply,
   type LaunchMessage,
+  type PortReply,
   type ProfileCaptureRequest,
-  type ShellMessage
+  type ShellMessage,
+  type SnapshotRequest
 } from "@jolly-pixel/editor.host";
 
 export interface FrameTarget {
@@ -48,6 +51,10 @@ export class EditorFrame {
 
   get title(): string {
     return this.#title;
+  }
+
+  get showing(): boolean {
+    return this.#stops !== null && this.target.contentVisible;
   }
 
   accepts(
@@ -122,39 +129,19 @@ export class EditorFrame {
   captureProfile(
     request: ProfileCaptureRequest
   ): Promise<unknown> {
-    const stops = this.#stops;
-    if (stops === null) {
-      return Promise.reject(new Error("This editor is still loading: retry once it shows."));
-    }
-
-    const { port1, port2 } = new MessageChannel();
-    const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-    function stop(): void {
-      port1.close();
-      reject(new Error("The editor closed before its capture ended."));
-    }
-    stops.push(stop);
-    port1.addEventListener("message", (event) => {
-      const index = stops.indexOf(stop);
-      if (index !== -1) {
-        stops.splice(index, 1);
-      }
-      port1.close();
-      const reply = parseProfileCaptureReply(event.data);
-      if (reply?.error === null) {
-        resolve(reply.capture);
-      }
-      else {
-        reject(new Error(reply?.error ?? "The editor answered no capture."));
-      }
-    }, { once: true });
-    port1.start();
-    this.#send({
+    return this.#ask({
       type: "jolly-profile-capture",
       ...request
-    }, [port2]);
+    }, "capture", parseProfileCaptureReply);
+  }
 
-    return promise;
+  snapshot(
+    request: SnapshotRequest
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    return this.#ask({
+      type: "jolly-snapshot",
+      ...request
+    }, "snapshot", parseSnapshotReply);
   }
 
   closePorts(): void {
@@ -167,6 +154,46 @@ export class EditorFrame {
   dispose(): void {
     this.closePorts();
     this.target.remove();
+  }
+
+  #ask<T>(
+    message: ShellMessage,
+    what: string,
+    parse: (data: unknown) => PortReply<T> | undefined
+  ): Promise<T> {
+    const stops = this.#stops;
+    if (stops === null) {
+      return Promise.reject(new Error("This editor is still loading: retry once it shows."));
+    }
+
+    const { port1, port2 } = new MessageChannel();
+    const { promise, resolve, reject } = Promise.withResolvers<T>();
+    function stop(): void {
+      port1.close();
+      reject(new Error(`The editor closed before its ${what} ended.`));
+    }
+    stops.push(stop);
+    port1.addEventListener("message", (event) => {
+      const index = stops.indexOf(stop);
+      if (index !== -1) {
+        stops.splice(index, 1);
+      }
+      port1.close();
+      const reply = parse(event.data);
+      if (reply === undefined) {
+        reject(new Error(`The editor answered no ${what}.`));
+      }
+      else if (reply.error === null) {
+        resolve(reply.result);
+      }
+      else {
+        reject(new Error(reply.error));
+      }
+    }, { once: true });
+    port1.start();
+    this.#send(message, [port2]);
+
+    return promise;
   }
 
   #direct(
