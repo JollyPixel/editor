@@ -11,3 +11,5 @@ export const UNAUTHORIZED_CLOSE_REASON = "unauthorized";
 export const DISCONNECTED_CLOSE_REASON = "disconnected";
 export const REAUTHENTICATE_CLOSE_CODE = 4001;
 export const REAUTHENTICATE_CLOSE_REASON = "reauthenticate";
+export const REPLACED_CLOSE_CODE = 4002;
+export const REPLACED_CLOSE_REASON = "replaced";

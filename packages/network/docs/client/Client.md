@@ -64,6 +64,13 @@ credential and `"disconnected"` (`DISCONNECTED_CLOSE_REASON`) after
 with their presence and resume payload, so `CommandSync` resends its pending
 changes.
 
+Each rejoin also names the client id the room was last admitted with. The
+server closes that previous connection at once when it is still open and
+belongs to the same subject, so peers see the old presence leave instead of
+waiting for the server to notice the dead socket. The client ignores
+`peer-presence` and `peer-profile` for a client id that is neither a peer nor
+itself.
+
 ## Room
 
 ### `join(): void` / `leave(): void`
@@ -150,6 +157,11 @@ keeps string values and drops the rest.
 
 `publish` skips unchanged values. `published` is the last value this client
 published, `undefined` before the first `publish`. `values` contains remote peers.
+
+### `withdraw(): void`
+
+Sets the key to `null`, so peers see a removal, and resets `published` to
+`undefined`: the next `publish` sends even a value equal to the last one.
 
 ### change
 

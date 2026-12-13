@@ -137,6 +137,13 @@ export class PresenceChannel<T> extends Emitter<PresenceChannelEventMap<T>> {
     return true;
   }
 
+  withdraw(): void {
+    this.#published = undefined;
+    this.#room.updatePresence({
+      [this.key]: null
+    });
+  }
+
   destroy(): void {
     this.#room.off("sync", this.#reconcile);
     this.#room.off("left", this.#reconcile);

@@ -47,6 +47,7 @@ export interface PeerFrustumSyncOptions {
 export class PeerFrustumSync {
   #room: Room;
   #channel: PresenceChannel<PeerFrustumPose>;
+  #sharing = true;
   #parent: THREE.Object3D;
   #throttleMs: number;
   #hideWithin: number;
@@ -109,6 +110,27 @@ export class PeerFrustumSync {
     this.#channel.on("change", this.#onPeerChange);
   }
 
+  get sharing(): boolean {
+    return this.#sharing;
+  }
+
+  set sharing(
+    value: boolean
+  ) {
+    if (value === this.#sharing) {
+      return;
+    }
+
+    this.#sharing = value;
+    if (!value) {
+      this.#cancelPending();
+      this.#channel.withdraw();
+    }
+    else if (this.#source !== undefined) {
+      this.#publish(sourcePose(this.#source));
+    }
+  }
+
   get worldScale(): number {
     return this.#worldScale;
   }
@@ -165,12 +187,9 @@ export class PeerFrustumSync {
       return;
     }
 
-    const { x, y, z } = this.#source.position;
-    const { x: qx, y: qy, z: qz, w: qw } = this.#source.quaternion;
-    this.#reportLocal({
-      position: { x, y, z },
-      quaternion: { x: qx, y: qy, z: qz, w: qw }
-    });
+    if (this.#sharing) {
+      this.#reportLocal(sourcePose(this.#source));
+    }
     this.#fadeAll();
   }
 
@@ -337,4 +356,16 @@ export class PeerFrustumSync {
     frustum.dispose();
     this.#peers.delete(clientId);
   }
+}
+
+function sourcePose(
+  source: THREE.Object3D
+): PeerFrustumPose {
+  const { x, y, z } = source.position;
+  const { x: qx, y: qy, z: qz, w: qw } = source.quaternion;
+
+  return {
+    position: { x, y, z },
+    quaternion: { x: qx, y: qy, z: qz, w: qw }
+  };
 }

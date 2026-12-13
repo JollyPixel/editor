@@ -115,7 +115,8 @@ describe("CommandSync over a reconnecting Client", () => {
       kind: "join",
       profile: {},
       presence: {},
-      resume: { clientId: "A", version: 0 }
+      resume: { clientId: "A", version: 0 },
+      replaces: "A"
     });
     admit(socket, "B");
     deliver(socket, {

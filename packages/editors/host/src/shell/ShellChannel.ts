@@ -33,6 +33,7 @@ export type ProfileCaptureHandler = (
 type ShellEvents = {
   appearance: (appearance: Appearance) => void;
   layerNames: (names: LayerNames) => void;
+  visibility: (visible: boolean) => void;
   preferences: (scope: string, overrides: PreferenceOverrides) => void;
   view: (tag: string | null) => void;
 };
@@ -74,6 +75,7 @@ export class ShellChannel implements Notifier {
   #appearance: Appearance | null;
   #preferences: Readonly<Record<string, PreferenceOverrides>>;
   #layerNames: LayerNames;
+  #visible: boolean;
   #events = new Emitter<ShellEvents>();
   #refused = new Set<RenewableClient>();
   #unreadReveal: string | null;
@@ -104,6 +106,7 @@ export class ShellChannel implements Notifier {
     this.#layerNames = launch.layerNames === undefined ?
       LayerNames.NONE :
       new LayerNames(launch.layerNames);
+    this.#visible = launch.visible;
     this.#unreadReveal = launch.reveal ?? null;
     window.addEventListener("message", (event) => {
       if (event.source === port && event.origin === origin) {
@@ -252,6 +255,18 @@ export class ShellChannel implements Notifier {
     this.#listen("layerNames", listener, signal);
   }
 
+  onVisibility(
+    listener: (visible: boolean) => void,
+    signal: AbortSignal
+  ): void {
+    if (signal.aborted) {
+      return;
+    }
+
+    listener(this.#visible);
+    this.#listen("visibility", listener, signal);
+  }
+
   onReveal(
     listener: (key: string) => void,
     signal: AbortSignal
@@ -325,6 +340,12 @@ export class ShellChannel implements Notifier {
       case "jolly-layer-names":
         this.#layerNames = new LayerNames(message.layerNames);
         this.#events.emit("layerNames", this.#layerNames);
+        break;
+      case "jolly-visibility":
+        if (message.visible !== this.#visible) {
+          this.#visible = message.visible;
+          this.#events.emit("visibility", message.visible);
+        }
         break;
       case "jolly-profile-capture":
         if (ports[0] !== undefined) {

@@ -11,6 +11,8 @@ export interface ClientSession {
   handle: ConnectedClient;
   identity: PeerIdentity;
   revoked: boolean;
+  closing: Promise<void> | null;
+  departed: boolean;
 }
 
 export class ClientSessions {
@@ -33,7 +35,9 @@ export class ClientSessions {
     this.#sessions.set(connection.id, {
       handle: new ConnectedClient(connection),
       identity,
-      revoked: false
+      revoked: false,
+      closing: null,
+      departed: false
     });
   }
 
@@ -122,6 +126,12 @@ export class ClientSessions {
     lanes.set(lane, tail);
 
     return next;
+  }
+
+  idle(
+    clientId: string
+  ): boolean {
+    return (this.#queues.get(clientId)?.size ?? 0) === 0;
   }
 
   async drain(

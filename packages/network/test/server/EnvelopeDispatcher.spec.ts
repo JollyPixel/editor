@@ -39,7 +39,11 @@ function createHarness(
   }));
 
   return {
-    dispatcher: new EnvelopeDispatcher({ rooms, sessions }),
+    dispatcher: new EnvelopeDispatcher({
+      rooms,
+      sessions,
+      replace: () => Promise.resolve()
+    }),
     sessions,
     rooms
   };

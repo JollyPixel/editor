@@ -68,12 +68,28 @@ describe("parseLaunchMessage", () => {
       identity: null,
       socket: undefined,
       preferences: {},
+      visible: true,
       ports: {}
     });
     assert.equal(parseLaunchMessage({ type: "jolly-launch" }), undefined);
     assert.equal(parseLaunchMessage({ target: "x" }), undefined);
     assert.equal(parseLaunchMessage({ type: "jolly-reveal", key: "k" }), undefined);
     assert.equal(parseShellMessage({ type: "jolly-launch", target: "x" }), undefined);
+  });
+
+  test("reads a launch without a boolean visibility as visible", () => {
+    for (const visible of [undefined, "hidden"]) {
+      assert.equal(parseLaunchMessage({
+        type: "jolly-launch",
+        target: "x",
+        visible
+      })?.visible, true);
+    }
+    assert.equal(parseLaunchMessage({
+      type: "jolly-launch",
+      target: "x",
+      visible: false
+    })?.visible, false);
   });
 
   test("parses a launch identity and nulls a blank or partial one", () => {

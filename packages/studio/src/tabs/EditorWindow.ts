@@ -24,6 +24,7 @@ export interface EditorWindowOptions {
 
 export class EditorWindow implements FrameTarget {
   readonly window: Window;
+  readonly contentVisible = true;
 
   #url: string;
   #placeholder: HTMLElement;

@@ -33,6 +33,7 @@ export class FakeRoom extends Emitter<RoomEventMap> implements Room {
   rights: RoomRights = {};
   right: Right = "write";
   readonly sent: unknown[] = [];
+  readonly presencePatches: PeerMetadata[] = [];
   joins = 0;
   leaves = 0;
 
@@ -56,9 +57,9 @@ export class FakeRoom extends Emitter<RoomEventMap> implements Room {
   }
 
   updatePresence(
-    _patch: PeerMetadata
+    patch: PeerMetadata
   ): void {
-    return void 0;
+    this.presencePatches.push(patch);
   }
 
   join(): void {

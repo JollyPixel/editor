@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { errorMessage } from "@jolly-pixel/utils";
+import { errorMessage, withTimeout } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import {
@@ -29,7 +29,10 @@ import type {
   RoomAdmission
 } from "./auth/AuthenticationProvider.ts";
 import type { RoomResolver } from "./room/RoomResolver.ts";
-import { ClientSessions } from "./ClientSessions.ts";
+import {
+  ClientSessions,
+  type ClientSession
+} from "./ClientSessions.ts";
 import {
   EnvelopeDispatcher,
   type DispatchOutcome
@@ -41,8 +44,13 @@ import {
   DISCONNECTED_CLOSE_REASON,
   REAUTHENTICATE_CLOSE_CODE,
   REAUTHENTICATE_CLOSE_REASON,
+  REPLACED_CLOSE_CODE,
+  REPLACED_CLOSE_REASON,
   UNAUTHORIZED_CLOSE_CODE
 } from "../protocol/constants.ts";
+
+// CONSTANTS
+const kDisconnectDrainMs = 10_000;
 
 export interface ServerOptions {
   logger?: Logger;
@@ -91,7 +99,8 @@ export class Server {
     this.#dispatcher = new EnvelopeDispatcher({
       rooms: this.#rooms,
       sessions: this.#sessions,
-      admits: options.admits
+      admits: options.admits,
+      replace: (previous, identity) => this.#replace(previous, identity)
     });
     this.#unwatch = [
       this.#auth.watchRevocations?.(
@@ -241,12 +250,10 @@ export class Server {
       })
       .debug("client connected");
 
-    let closing: Promise<void> | null = null;
-
     return {
       id: clientId,
       receive: (raw) => {
-        if (closing === null) {
+        if (this.#sessions.get(clientId)?.closing === null) {
           return this.#receive(clientId, raw);
         }
 
@@ -257,18 +264,65 @@ export class Server {
 
         return Promise.resolve();
       },
-      close: () => {
-        closing ??= this.#disconnect(clientId);
-
-        return closing;
-      }
+      close: () => this.#close(clientId)
     };
   }
 
-  async #disconnect(
+  #close(
     clientId: string
   ): Promise<void> {
-    await this.#sessions.drain(clientId);
+    const session = this.#sessions.get(clientId);
+    if (session === undefined) {
+      return Promise.resolve();
+    }
+
+    session.closing ??= this.#disconnect(session);
+
+    return session.closing;
+  }
+
+  async #replace(
+    previous: string,
+    identity: PeerIdentity
+  ): Promise<void> {
+    const session = this.#sessions.get(previous);
+    if (
+      session === undefined ||
+      session.identity.subject !== identity.subject
+    ) {
+      return;
+    }
+
+    this.logger
+      .withMetadata({
+        clientId: previous,
+        subject: identity.subject
+      })
+      .debug("client replaced");
+    session.handle.close(REPLACED_CLOSE_CODE, REPLACED_CLOSE_REASON);
+    await this.#close(previous);
+  }
+
+  async #disconnect(
+    session: ClientSession
+  ): Promise<void> {
+    const clientId = session.handle.id;
+    if (!this.#sessions.idle(clientId)) {
+      await withTimeout(
+        this.#sessions.drain(clientId),
+        kDisconnectDrainMs,
+        "in-flight activity outlived the disconnect"
+      ).catch(() => {
+        this.logger
+          .withMetadata({
+            clientId,
+            timeoutMs: kDisconnectDrainMs
+          })
+          .warn("disconnect stopped waiting for in-flight activity");
+      });
+    }
+
+    session.departed = true;
     const rooms = await this.#rooms.leaveAll(clientId);
     this.#sessions.close(clientId);
     this.logger

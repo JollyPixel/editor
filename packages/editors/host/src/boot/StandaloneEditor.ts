@@ -36,6 +36,7 @@ import { EditorArchives } from "../session/EditorArchives.ts";
 import { rememberQueryUsername } from "../session/rememberQueryUsername.ts";
 import { PageState } from "../mount/PageState.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
+import { EditorVisibility } from "../viewport/EditorVisibility.ts";
 
 // CONSTANTS
 export const DEBUG_HANDLE = "jollyEditor";
@@ -262,6 +263,9 @@ export class StandaloneEditor<
     shell: ShellChannel | null,
     mount: EditorMount<THandle>
   ): void {
+    shell?.onVisibility((visible) => {
+      EditorVisibility.page.shown = visible;
+    }, this.#leaving.signal);
     shell?.onView((tag) => {
       void mount.navigate(mount.current.launch.target.value, tag)
         .catch(() => undefined);

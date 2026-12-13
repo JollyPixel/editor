@@ -35,6 +35,7 @@ export function shellChannel(
       target: "launch-target",
       identity: null,
       preferences: {},
+      visible: true,
       ports: {},
       ...launch
     }

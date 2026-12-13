@@ -18,6 +18,7 @@ import {
 
 // Import Internal Dependencies
 import { PeerFrustums } from "#src/viewport/PeerFrustums.ts";
+import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
 import { FakeRoom } from "../helpers/rooms.ts";
 
 interface FrustumsHarness {
@@ -26,7 +27,15 @@ interface FrustumsHarness {
   invalidations(): number;
 }
 
-function createFrustums(): FrustumsHarness {
+function visibleEditor(): EditorVisibility {
+  return new EditorVisibility(Object.assign(new EventTarget(), {
+    visibilityState: "visible" as const
+  }));
+}
+
+function createFrustums(
+  visibility = visibleEditor()
+): FrustumsHarness {
   const room = new FakeRoom("voxel-map:test");
   let invalidations = 0;
 
@@ -45,7 +54,8 @@ function createFrustums(): FrustumsHarness {
   } as unknown as Actor;
   const frustums = new PeerFrustums(actor, {
     room,
-    camera: new THREE.PerspectiveCamera()
+    camera: new THREE.PerspectiveCamera(),
+    visibility
   });
   frustums.awake();
 
@@ -77,6 +87,19 @@ describe("PeerFrustums", () => {
     joinPeer(room, "peer-a");
 
     assert.equal(invalidations(), before + 1);
+  });
+
+  test("withdraws the local frustum while the editor is hidden", () => {
+    const visibility = visibleEditor();
+    const { room, frustums } = createFrustums(visibility);
+    frustums.update();
+
+    visibility.shown = false;
+    frustums.update();
+    visibility.shown = true;
+
+    const shared = room.presencePatches.map((patch) => patch.frustum !== null);
+    assert.deepEqual(shared, [true, false, true]);
   });
 
   test("releases its listeners once destroyed", () => {

@@ -97,6 +97,7 @@ const kLaunchMessageSchema = z.object({
   socket: z.catch(z.optional(z.url()), undefined),
   preferences: z.catch(z.record(z.string(), kOverridesSchema), {}),
   layerNames: z.catch(z.optional(kLayerNamesSchema), undefined),
+  visible: z.catch(z.boolean(), true),
   ports: z.catch(kLaunchPortsSchema, {})
 });
 const kShellMessageSchema = z.discriminatedUnion("type", [
@@ -123,6 +124,10 @@ const kShellMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("jolly-layer-names"),
     layerNames: kLayerNamesSchema
+  }),
+  z.object({
+    type: z.literal("jolly-visibility"),
+    visible: z.boolean()
   }),
   z.object({
     type: z.literal("jolly-profile-capture"),
