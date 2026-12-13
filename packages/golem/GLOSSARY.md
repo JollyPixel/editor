@@ -12,7 +12,7 @@ The package's name for an agent connected through this SDK. The protocol keeps t
 
 ### Agent token
 
-The credential a golem connects with, created on the studio's Agents page. It carries its owner's current role and gives the golem its peer name, color and "via golem" badge. `@jolly-pixel/accounts` owns it.
+The credential a golem connects with, created in the studio's Settings › You › Access keys. It carries its owner's current role and gives the golem its peer name, color and "via golem" badge. `@jolly-pixel/accounts` owns it.
 
 *In code:* `GolemConnectOptions.token`, `JOLLY_GOLEM_TOKEN`.
 

@@ -56,6 +56,7 @@ flowchart TB
   `await`, so the click or key press still allows the pop-up, and adds its
   tab only once the window opened.
 - The launch carries ports for the shell catalog and the frame's console.
+- The shell handles an editor page's `ShellCommand`s: `open-asset` like a tree activation, `toggle-console` by toggling its console, `session-refused` by renewing the session, and `unsaved` and `editor-state` by marking the tab of the frame that posted it.
 - Code: `src/tabs/`, `src/shell/`.
 
 ## Who may do what
@@ -84,6 +85,7 @@ flowchart TB
 ```
 
 - The scopes come from the shell, the host and each editor package. The server drops unknown scopes and fields.
+- Only values that differ from a field's default are stored. A `PreferencesMirror` receives every change, and at boot the shell replaces each scope it declares with the mirrored overrides.
 - Code: `src/preferences/`, and `@jolly-pixel/server` for the scopes and their storage.
 
 ## Offline Play
@@ -142,7 +144,8 @@ flowchart TB
 
 - Both paths resolve the scene's `virtual:jolly-pixel/contributions/scene` against the studio's project, read from the project template in builds and with `JOLLY_PROJECTS`. One Vite module graph holds one set of contributions, so a hosted project listing a package outside it does not open (`ShellPackages`).
 - A page without source HTML is served from its built folder; in dev, a rebuild of that folder reloads the editor's tabs.
-- The studio's other pages live in `pages/`: `pages/<route>.html` is served and built at `<route>/index.html`, like a compiled editor page. The preview frame page, `pages/preview.html` (`src/preview/`), reads the same scene contributions to render 3D asset previews.
+- An editor manifest is `{ name, kinds, dist?, page?, preferences? }`: `dist` is the folder of the built page, `page` the source HTML the studio build compiles with the shell, and `preferences` the JSON file of the scopes it declares (`preferences`) and reads from another editor (`sharedPreferences`). The editor's `build` writes that file to `dist/preferences.json` from the exports of `src/preferences.ts`.
+- The studio's other pages live in `pages/`: `pages/<route>.html` is served and built at `<route>/index.html`, like a compiled editor page. The preview frame page, `pages/preview.html` (`src/preview/`), reads the same scene contributions to render 3D asset previews. It starts a render 400 ms after the request, once no editor tab is booting, so a double-click opens the editor without a second runtime starting beside it.
 - `test/vite/studio.bundle.spec.ts` guards the shared chunks.
 - `vite/compileHints.ts` starts each chunk mostly made of `kCompileHintModules` (the UI kit, three's WebGPU renderer and TSL, the editor packages) with `//# allFunctionsCalledOnLoad`, so V8 compiles it on a background thread as it loads instead of function by function on the main thread. V8 ignores the comment below the first line, and Vite adds its preload map after every `generateBundle` hook, so the plugin rewrites the written files before `precompress` reads them. The hint is part of the file hash. Pick the modules with `perf/open/coverage.ts`.
 - Code: `vite/pages/editorPages.ts`, and `@jolly-pixel/server` for the editor packages. See [hosting](./docs/hosting.md).

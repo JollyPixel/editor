@@ -41,15 +41,21 @@ An account signed in on one project of the server that opens another one it does
 
 The Users pane on Home lists every account under its role and shows who is online. An admin manages them from the same pane: a role change or a removal from the project from an account's context menu, or with the `/users` console commands. A removed account keeps its other projects. Only the owner deletes an account, with "Delete account" or `/users delete`, which removes it from every project with its sessions, share links and agent tokens. Admins also see pending access requests in their own group, and approve one with a role or deny it, which frees the username. A role change reconnects the user's open tabs under the new role.
 
-Settings › Project › Access edits the roles themselves, and Settings › Project › General the default role, the joining mode, whether the project is listed on the projects page and the description newcomers read there; both save to `project.json` without a restart. Settings › Project › Invitations creates single-use invitation links and lists the pending access requests; creating, revoking, approving or denying acts at once, outside the save bar. The page's menu entry shows how many requests are pending.
+Settings › Project › Access edits the roles themselves, and Settings › Project › General the default role, the joining mode, whether the project is listed on the projects page and the description newcomers read there; both save to `project.json` without a restart. Settings › Project › Invitations creates invitation links and lists the pending access requests; creating, revoking, approving or denying acts at once, outside the save bar. The page's menu entry shows how many requests are pending.
+
+An invitation lets one person join the project with a role, even an invite-only one: it is the project's URL with an `invitation` query parameter, optionally bound to an email that only a GitHub or Google account vouching for it may use. It is shown once and stored as a digest, works once and lasts 7 days; an admin revokes it before then.
 
 A crown marks the server's owner. No admin can change the owner's role or remove it. The owner can make another account the owner from its context menu or with `/users transfer`; that account owns the server and every project, and the previous owner stays an admin of every project.
+
+## Share links
+
+A share link opens one asset view-only, with its dependencies, for people without an account. A role needs write on `studio.$share` to create one, from the asset's Share dialog, and picks a lifetime: 1, 7 or 30 days, or never. Its creator or an admin copies or revokes it there or in Settings › You › Access keys. Whoever opens it shows as "Guest" with a "via link" badge.
 
 ## Agent tokens
 
 An agent token lets an AI agent running on your machine (Claude Code, Codex, Cursor…) join the studio as a peer through `@jolly-pixel/golem`. Create one in Settings › You › Access keys. The page shows the token once, inside a `claude mcp add` line that points at the studio's URL; copy it before closing the panel, because only a digest is stored. In a browser, replace the line's `<checkout>` with the path of your clone of this repository. The desktop app prints a line that runs the app itself, with no Node.js needed. To swap the token of an agent you already set up, copy the token alone with "Copy the token". "Change avatar…" on a token's row gives its agent a picture; connected agents switch to it at once.
 
-An agent has your current role and never more. It shows in the peer lists under the token's name with a "via golem" badge, and the audit names its edits after the token and you, "Golem (Alice)". Revoking the token disconnects it for good. A role change or a removal of your account reconnects or refuses your agents too; signing out does not. Tokens never expire.
+An agent has your current role and never more. It shows in the peer lists under the token's name with a "via golem" badge, and the audit names its edits after the token and you, "Golem (Alice)". Revoking the token disconnects it for good. A role change or a removal of your account reconnects or refuses your agents too; signing out does not. Tokens never expire. While an agent is connected, the Users pane lists it above the roles, with its owner's name; the owner can disconnect it from its context menu, and the token keeps working.
 
 ### Golem chat
 
