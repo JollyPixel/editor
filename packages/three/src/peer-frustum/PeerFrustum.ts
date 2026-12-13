@@ -43,7 +43,7 @@ export interface PeerFrustumOptions {
    */
   displayName?: string;
   /**
-   * Draw the name on a rounded background with a `color` border.
+   * Draw the name on a chip filled with `color`.
    * @default false
    */
   showNameBox?: boolean;

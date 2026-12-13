@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import * as THREE from "three";
 
+export const MOCK_GLYPH_WIDTH = 30;
+
 export class MockCanvasRenderingContext2D {
   fillStyle: string | CanvasGradient | CanvasPattern = "#000000";
   strokeStyle: string | CanvasGradient | CanvasPattern = "#000000";
@@ -72,6 +74,14 @@ export class MockCanvasRenderingContext2D {
     text: string
   ): void {
     this.lastStrokeText = text;
+  }
+
+  measureText(
+    text: string
+  ): Pick<TextMetrics, "width"> {
+    return {
+      width: Array.from(text).length * MOCK_GLYPH_WIDTH
+    };
   }
 }
 

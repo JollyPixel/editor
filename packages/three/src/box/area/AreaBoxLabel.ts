@@ -3,12 +3,15 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { CanvasSprite } from "../../common/texture/CanvasSprite.ts";
+import { fitText } from "../../common/texture/fitText.ts";
 
 // CONSTANTS
-const kLabelCanvasWidth = 384;
+const kLabelMaxCanvasWidth = 768;
 const kLabelCanvasHeight = 96;
-const kLabelWorldWidth = 2;
+const kLabelMaxWorldWidth = 4;
 const kRenderOrder = 10;
+const kFont = "700 56px sans-serif";
+const kPaddingX = 16;
 const kDefaultColor = "#ffffff";
 const kOutlineColor = "rgba(10, 12, 16, 0.95)";
 const kOutlineWidth = 9;
@@ -21,6 +24,7 @@ export interface AreaBoxLabelOptions {
 export class AreaBoxLabel extends CanvasSprite {
   #displayName: string;
   #color: THREE.ColorRepresentation;
+  #fittedName = "";
 
   constructor(
     options: AreaBoxLabelOptions
@@ -28,9 +32,9 @@ export class AreaBoxLabel extends CanvasSprite {
     const { displayName, color = kDefaultColor } = options;
 
     super({
-      width: kLabelCanvasWidth,
+      width: kLabelMaxCanvasWidth,
       height: kLabelCanvasHeight,
-      worldWidth: kLabelWorldWidth,
+      worldWidth: kLabelMaxWorldWidth,
       renderOrder: kRenderOrder
     });
 
@@ -61,12 +65,22 @@ export class AreaBoxLabel extends CanvasSprite {
     this.redraw();
   }
 
+  protected override fitContent(
+    context: CanvasRenderingContext2D,
+    maxWidth: number
+  ): number {
+    context.font = kFont;
+    this.#fittedName = fitText(context, this.#displayName, maxWidth - (2 * kPaddingX));
+
+    return context.measureText(this.#fittedName).width + (2 * kPaddingX);
+  }
+
   protected override paint(
     context: CanvasRenderingContext2D,
     width: number,
     height: number
   ): void {
-    context.font = "700 56px sans-serif";
+    context.font = kFont;
     context.textAlign = "center";
     context.textBaseline = "middle";
 
@@ -77,10 +91,10 @@ export class AreaBoxLabel extends CanvasSprite {
     context.lineJoin = "round";
     context.lineWidth = kOutlineWidth;
     context.strokeStyle = kOutlineColor;
-    context.strokeText(this.#displayName, width / 2, height / 2);
+    context.strokeText(this.#fittedName, width / 2, height / 2);
 
     context.shadowColor = "transparent";
     context.fillStyle = new THREE.Color(this.#color).getStyle();
-    context.fillText(this.#displayName, width / 2, height / 2);
+    context.fillText(this.#fittedName, width / 2, height / 2);
   }
 }

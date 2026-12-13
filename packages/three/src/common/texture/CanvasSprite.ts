@@ -9,7 +9,7 @@ import {
 
 export interface CanvasSpriteOptions {
   /**
-   * Canvas width in pixels.
+   * Canvas width in pixels, and the widest `fitContent` can make it.
    */
   width: number;
   /**
@@ -17,7 +17,8 @@ export interface CanvasSpriteOptions {
    */
   height: number;
   /**
-   * Sprite width in world units; the height follows the canvas ratio.
+   * Sprite width in world units at the full canvas `width`; every canvas
+   * pixel keeps that world size when `fitContent` narrows the canvas.
    */
   worldWidth: number;
   renderOrder: number;
@@ -26,6 +27,8 @@ export interface CanvasSpriteOptions {
 export abstract class CanvasSprite extends THREE.Sprite {
   #canvas: Canvas2D;
   #texture: THREE.CanvasTexture;
+  #maxWidth: number;
+  #worldUnitsPerPixel: number;
   #disposed = false;
 
   constructor(
@@ -48,9 +51,11 @@ export abstract class CanvasSprite extends THREE.Sprite {
 
     this.#canvas = canvas;
     this.#texture = texture;
+    this.#maxWidth = width;
+    this.#worldUnitsPerPixel = worldWidth / width;
     this.scale.set(
       worldWidth,
-      worldWidth * (height / width),
+      height * this.#worldUnitsPerPixel,
       1
     );
     this.renderOrder = renderOrder;
@@ -68,11 +73,29 @@ export abstract class CanvasSprite extends THREE.Sprite {
 
   protected redraw(): void {
     const { context, canvas } = this.#canvas;
-    const { width, height } = canvas;
+    const width = Math.min(
+      this.#maxWidth,
+      Math.ceil(this.fitContent(context, this.#maxWidth))
+    );
 
-    context.clearRect(0, 0, width, height);
-    this.paint(context, width, height);
+    if (width === canvas.width) {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    else {
+      canvas.width = width;
+      this.#texture.dispose();
+      this.scale.x = width * this.#worldUnitsPerPixel;
+    }
+
+    this.paint(context, canvas.width, canvas.height);
     this.#texture.needsUpdate = true;
+  }
+
+  protected fitContent(
+    _context: CanvasRenderingContext2D,
+    maxWidth: number
+  ): number {
+    return maxWidth;
   }
 
   protected abstract paint(

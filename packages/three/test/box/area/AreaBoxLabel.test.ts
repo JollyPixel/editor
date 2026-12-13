@@ -51,3 +51,26 @@ describe("dispose", () => {
     assert.deepEqual(disposals, [1, 1]);
   });
 });
+
+describe("size", () => {
+  test("fits the sprite width to the name", () => {
+    const label = new AreaBoxLabel({ displayName: "Spawn" });
+    const shortWidth = label.scale.x;
+
+    label.displayName = "Northern patrol route";
+
+    assert.ok(label.scale.x > shortWidth);
+  });
+
+  test("outlines and fills a name past the width cap shortened with an ellipsis", () => {
+    const label = new AreaBoxLabel({ displayName: "a".repeat(60) });
+    const cappedWidth = label.scale.x;
+    const context = spriteContext(label);
+
+    label.displayName = "a".repeat(200);
+
+    assert.match(context.lastFillText, /^a+…$/);
+    assert.equal(context.lastStrokeText, context.lastFillText);
+    assert.equal(label.scale.x, cappedWidth);
+  });
+});

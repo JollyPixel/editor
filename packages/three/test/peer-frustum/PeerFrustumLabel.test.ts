@@ -89,3 +89,68 @@ describe("showNameBox", () => {
     assert.strictEqual(spriteContext(label).roundRectCallCount, 1);
   });
 });
+
+describe("size", () => {
+  test("fits the sprite width to the name and keeps its height", () => {
+    const label = new PeerFrustumLabel({
+      displayName: "Al",
+      color: "#43aa8b"
+    });
+    const { x: shortWidth, y: height } = label.scale;
+
+    label.displayName = "GuismoJames";
+
+    assert.ok(label.scale.x > shortWidth);
+    assert.strictEqual(label.scale.y, height);
+    assert.strictEqual(spriteContext(label).lastFillText, "GuismoJames");
+  });
+
+  test("shortens a name past the width cap with an ellipsis", () => {
+    const label = new PeerFrustumLabel({
+      displayName: "a".repeat(60),
+      color: "#43aa8b",
+      showNameBox: true
+    });
+    const cappedWidth = label.scale.x;
+
+    label.displayName = "a".repeat(200);
+
+    assert.match(spriteContext(label).lastFillText, /^a+…$/);
+    assert.strictEqual(label.scale.x, cappedWidth);
+  });
+
+  test("widens the sprite by the chip padding when showNameBox turns on", () => {
+    const label = new PeerFrustumLabel({
+      displayName: "Ivan",
+      color: "#43aa8b"
+    });
+    const textWidth = label.scale.x;
+
+    label.showNameBox = true;
+
+    assert.ok(label.scale.x > textWidth);
+    assert.strictEqual(spriteContext(label).lastFillText, "Ivan");
+  });
+});
+
+describe("name box", () => {
+  test("writes dark text on a light color", () => {
+    const label = new PeerFrustumLabel({
+      displayName: "Judy",
+      color: "#f9c74f",
+      showNameBox: true
+    });
+
+    assert.strictEqual(spriteContext(label).fillStyle, "#141414");
+  });
+
+  test("writes white text on a dark color", () => {
+    const label = new PeerFrustumLabel({
+      displayName: "Mallory",
+      color: "#277da1",
+      showNameBox: true
+    });
+
+    assert.strictEqual(spriteContext(label).fillStyle, "#ffffff");
+  });
+});
