@@ -34,10 +34,11 @@ lines only when the raycaster has a `camera`, which `setFromCamera` sets.
 | `color` | `"#43aa8b"` | Wireframe and label accent |
 | `showApex` | `false` | Connect the origin to the near rectangle |
 | `displayName` | none | Create a billboard label |
-| `showNameBox` | `false` | Draw a dark rounded label background |
+| `showNameBox` | `false` | Draw the name on a chip filled with `color`, in dark or white text, whichever reads better |
 
 `color`, `displayName`, `opacity`, and `showNameBox` can be assigned after
-construction.
+construction. The label is as wide as the name, up to 3.2 world units; a
+longer name is shortened with an ellipsis.
 The `label` property is `null` until a display name is provided. Call
 `removeFromParent()` and `dispose()` during teardown.
 

@@ -223,4 +223,4 @@ interface AreaBoxLabelOptions {
 }
 ```
 
-`AreaBoxLabel` is a canvas-textured `THREE.Sprite` requiring `displayName`. `color` defaults to `"#ffffff"` independently of the area color. Changing either property redraws the texture. `AreaBox` positions labels it creates, and `dispose()` releases the texture and material.
+`AreaBoxLabel` is a canvas-textured `THREE.Sprite` requiring `displayName`. `color` defaults to `"#ffffff"` independently of the area color. Changing either property redraws the texture. The label is as wide as the name, up to 4 world units; a longer name is shortened with an ellipsis. `AreaBox` positions labels it creates, and `dispose()` releases the texture and material.

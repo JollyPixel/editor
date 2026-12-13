@@ -3,13 +3,25 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { CanvasSprite } from "../common/texture/CanvasSprite.ts";
+import { fitText } from "../common/texture/fitText.ts";
 
 // CONSTANTS
-const kLabelCanvasWidth = 384;
+const kLabelMaxCanvasWidth = 768;
 const kLabelCanvasHeight = 96;
-const kLabelWorldWidth = 1.6;
+const kLabelMaxWorldWidth = 3.2;
 const kLabelOffsetY = 0.45;
 const kRenderOrder = 1;
+const kFont = "700 60px sans-serif";
+const kBoxPaddingX = 28;
+const kBoxRadius = 14;
+const kTextPaddingX = 12;
+const kDarkInk = "#141414";
+const kLightInk = "#ffffff";
+const kLuminanceWeights = THREE.ColorManagement.getLuminanceCoefficients(
+  new THREE.Vector3()
+);
+const kDarkInkLuminance = relativeLuminance(new THREE.Color(kDarkInk));
+const kLightInkLuminance = relativeLuminance(new THREE.Color(kLightInk));
 
 export interface PeerFrustumLabelOptions {
   /**
@@ -17,11 +29,11 @@ export interface PeerFrustumLabelOptions {
    */
   displayName: string;
   /**
-   * Text and border color.
+   * Text color, or the chip color when `showNameBox` is set.
    */
   color: THREE.ColorRepresentation;
   /**
-   * Draw the name on a rounded background with a `color` border.
+   * Draw the name on a chip filled with `color`.
    * @default false
    */
   showNameBox?: boolean;
@@ -31,6 +43,7 @@ export class PeerFrustumLabel extends CanvasSprite {
   #displayName: string;
   #color: THREE.ColorRepresentation;
   #showNameBox: boolean;
+  #fittedName = "";
 
   constructor(
     options: PeerFrustumLabelOptions
@@ -42,9 +55,9 @@ export class PeerFrustumLabel extends CanvasSprite {
     } = options;
 
     super({
-      width: kLabelCanvasWidth,
+      width: kLabelMaxCanvasWidth,
       height: kLabelCanvasHeight,
-      worldWidth: kLabelWorldWidth,
+      worldWidth: kLabelMaxWorldWidth,
       renderOrder: kRenderOrder
     });
 
@@ -103,25 +116,35 @@ export class PeerFrustumLabel extends CanvasSprite {
     this.redraw();
   }
 
+  protected override fitContent(
+    context: CanvasRenderingContext2D,
+    maxWidth: number
+  ): number {
+    const padding = 2 * (this.#showNameBox ? kBoxPaddingX : kTextPaddingX);
+
+    context.font = kFont;
+    this.#fittedName = fitText(context, this.#displayName, maxWidth - padding);
+
+    return context.measureText(this.#fittedName).width + padding;
+  }
+
   protected override paint(
     context: CanvasRenderingContext2D,
     width: number,
     height: number
   ): void {
-    const colorStyle = new THREE.Color(
-      this.#color
-    ).getStyle();
+    const color = new THREE.Color(this.#color);
 
     if (this.#showNameBox) {
-      context.fillStyle = "rgba(20, 20, 20, 0.75)";
-      context.strokeStyle = colorStyle;
-      context.lineWidth = 6;
+      context.fillStyle = color.getStyle();
       context.beginPath();
-      context.roundRect(3, 3, width - 6, height - 6, height / 2);
+      context.roundRect(0, 0, width, height, kBoxRadius);
       context.fill();
-      context.stroke();
 
-      context.fillStyle = "#ffffff";
+      const luminance = relativeLuminance(color);
+      const darkContrast = contrastRatio(luminance, kDarkInkLuminance);
+      const lightContrast = contrastRatio(luminance, kLightInkLuminance);
+      context.fillStyle = darkContrast >= lightContrast ? kDarkInk : kLightInk;
     }
     else {
       context.shadowColor = "rgba(0, 0, 0, 0.9)";
@@ -129,14 +152,28 @@ export class PeerFrustumLabel extends CanvasSprite {
       context.shadowOffsetX = 0;
       context.shadowOffsetY = 2;
 
-      context.fillStyle = colorStyle;
+      context.fillStyle = color.getStyle();
     }
 
-    context.font = "700 60px sans-serif";
+    context.font = kFont;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(this.#displayName, width / 2, height / 2);
+    context.fillText(this.#fittedName, width / 2, height / 2);
 
     context.shadowColor = "transparent";
   }
+}
+
+function relativeLuminance(
+  color: THREE.Color
+): number {
+  return new THREE.Vector3(color.r, color.g, color.b).dot(kLuminanceWeights);
+}
+
+function contrastRatio(
+  luminance: number,
+  otherLuminance: number
+): number {
+  return (Math.max(luminance, otherLuminance) + 0.05) /
+    (Math.min(luminance, otherLuminance) + 0.05);
 }
