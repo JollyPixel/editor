@@ -66,7 +66,9 @@ describe("MeshHighlight", () => {
     highlight.mode = "highlight";
 
     assert.strictEqual(highlight.mode, "highlight");
-    assert.strictEqual(contexts.at(-1)!.mode, "highlight");
+    const context = contexts.at(-1);
+    assert.ok(context);
+    assert.strictEqual(context.mode, "highlight");
     assert.strictEqual(presentations[0].disposeCount, 1);
     assert.deepStrictEqual(
       presentations[1].latest.map(({ objectId, technique }) => {

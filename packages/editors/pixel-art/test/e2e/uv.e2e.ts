@@ -22,7 +22,11 @@ function uvSnapshot(
   panel: PixelArtPanel
 ): Promise<UvSnapshot> {
   return panel.root.evaluate((element: PixelDrawPanel) => {
-    const { uv } = element.canvasManager!;
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+    const { uv } = canvasManager;
     const region = uv.selectedRegionId ? uv.get(uv.selectedRegionId) : undefined;
     const faces: Record<string, { x: number; y: number; }> = {};
     for (const entry of region?.listSlots() ?? []) {
@@ -42,11 +46,18 @@ function uvRotations(
   panel: PixelArtPanel
 ): Promise<Record<string, number>> {
   return panel.root.evaluate((element: PixelDrawPanel) => {
-    const { uv } = element.canvasManager!;
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+    const { uv } = canvasManager;
     const region = uv.selectedRegionId ? uv.get(uv.selectedRegionId) : undefined;
     const rotations: Record<string, number> = {};
-    for (const slot of region?.activeSlots ?? []) {
-      rotations[slot] = region!.slotGeometry(slot).rotation ?? 0;
+    if (region === undefined) {
+      return rotations;
+    }
+    for (const slot of region.activeSlots) {
+      rotations[slot] = region.slotGeometry(slot).rotation ?? 0;
     }
 
     return rotations;
@@ -220,7 +231,14 @@ test("Create ramp adds a region with triangular sides and a true-length slope", 
   await panel.uv.createRamp.click();
 
   const ramp = await panel.root.evaluate((element: PixelDrawPanel) => {
-    const region = Array.from(element.canvasManager!.uv.regions).at(-1)!;
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+    const region = Array.from(canvasManager.uv.regions).at(-1);
+    if (region === undefined) {
+      throw new Error("The canvas has no UV region.");
+    }
     const { activeFaces, faces } = region.toJSON();
 
     return {
@@ -264,9 +282,14 @@ test("Show all and region labels toggle independently", async({ panel }) => {
   await expect(labels).toBeChecked();
   await expect(showAll).not.toBeChecked();
   expect(await panel.root.evaluate((element: PixelDrawPanel) => {
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+
     return {
-      all: element.canvasManager!.uv.showAll,
-      labels: element.canvasManager!.uv.showRegionLabels
+      all: canvasManager.uv.showAll,
+      labels: canvasManager.uv.showRegionLabels
     };
   })).toEqual({ all: false, labels: true });
 });

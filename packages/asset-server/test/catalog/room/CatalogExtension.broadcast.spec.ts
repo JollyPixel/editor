@@ -134,8 +134,9 @@ describe("CatalogExtension — broadcast", () => {
       }))
     });
 
+    assert.ok(extension.protocols.inbound);
     assert.deepEqual(
-      extension.protocols.inbound!.events,
+      extension.protocols.inbound.events,
       [
         CATALOG_CREATE,
         CATALOG_RENAME,
@@ -155,8 +156,9 @@ describe("CatalogExtension — broadcast", () => {
         CATALOG_PREVIEW
       ]
     );
+    assert.ok(extension.protocols.outbound);
     assert.deepEqual(
-      extension.protocols.outbound!.events,
+      extension.protocols.outbound.events,
       [
         CATALOG_SNAPSHOT,
         CATALOG_CHANGED,

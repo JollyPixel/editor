@@ -93,7 +93,10 @@ function setup() {
 function readTemplate(
   world: VoxelWorld
 ): string {
-  return world.templates.createFromLayer("Draft", { name: "Draft" })!.id;
+  const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
+  assert.ok(draftTemplate);
+
+  return draftTemplate.id;
 }
 
 function scanCells(
@@ -122,14 +125,16 @@ function compareCells(
 describe("MapPlacement templates", () => {
   test("stamps a turned template into the last voxel layer as one undo step", () => {
     const { world, history, placement } = setup();
-    const template = world.templates.createFromLayer("Draft", { name: "Draft" })!;
+    const template = world.templates.createFromLayer("Draft", { name: "Draft" });
+    assert.ok(template);
     placement.placeTemplate(template.id, { x: 10, y: 3, z: 10 });
     placement.turn({ rotation: 1 });
 
     assert.equal(placement.current?.target, "Ground");
     assert.equal(placement.commit(), true);
 
-    const ground = world.findLayer("Ground")!;
+    const ground = world.findLayer("Ground");
+    assert.ok(ground);
     const expected = template.placedVoxels(
       { x: 10, y: 3, z: 10 },
       VoxelTransform.fromPacked(VoxelTransform.pack({ rotation: 1 }))
@@ -166,8 +171,12 @@ describe("MapPlacement layers", () => {
 
     assert.equal(placement.transformLayer("Draft"), true);
 
-    const current = placement.current!;
-    const bounds = world.findLayer("Draft")!.worldBounds()!;
+    const current = placement.current;
+    assert.ok(current);
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    const bounds = draftLayer.worldBounds();
+    assert.ok(bounds);
     assert.equal(current.target, "Draft");
     assert.equal(placement.transforming("Draft"), true);
     assert.equal(placement.transforming("Ground"), false);
@@ -209,13 +218,15 @@ describe("MapPlacement layers", () => {
     ]) {
       placement.transformLayer("Draft");
       placement.turn(transform);
-      const moved = placement.current!.placement.position;
+      assert.ok(placement.current);
+      const moved = placement.current.placement.position;
       placement.move({
         x: moved.x + 5,
         y: moved.y + 1,
         z: moved.z - 2
       });
-      const current = placement.current!;
+      const current = placement.current;
+      assert.ok(current);
       const expected = [
         ...current.template.placedVoxels(
           current.placement.position,
@@ -225,20 +236,26 @@ describe("MapPlacement layers", () => {
 
       assert.equal(placement.commit(), true);
       assert.equal(placement.current, null);
-      assert.deepEqual(scanCells(world.findLayer("Draft")!), expected);
+      const draftLayer = world.findLayer("Draft");
+      assert.ok(draftLayer);
+      assert.deepEqual(scanCells(draftLayer), expected);
     }
   });
 
   test("an unmoved, untransformed commit leaves the layer as it was", () => {
     const { world, placement } = setup();
-    const before = scanCells(world.findLayer("Draft")!);
-    const position = { ...world.findLayer("Draft")!.position };
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    const before = scanCells(draftLayer);
+    const position = { ...draftLayer.position };
 
     placement.transformLayer("Draft");
     placement.commit();
 
-    assert.deepEqual(scanCells(world.findLayer("Draft")!), before);
-    assert.deepEqual(world.findLayer("Draft")!.position, position);
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
+    assert.deepEqual(scanCells(draft), before);
+    assert.deepEqual(draft.position, position);
   });
 
   test("disposing releases the concealed layer and stops listening", () => {

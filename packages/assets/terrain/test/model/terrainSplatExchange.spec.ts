@@ -38,18 +38,24 @@ describe("terrain splat import", () => {
     history.record("terrain", "Import splat", () => document.importSplat(rect, masks, before));
     await route();
 
-    const { indices, weights } = server.state.terrain.chunk(kFar)!.splat.copy();
+    const chunk = server.state.terrain.chunk(kFar);
+    assert.ok(chunk);
+    const { indices, weights } = chunk.splat.copy();
     assert.deepEqual([...indices.subarray(0, SPLAT_CHANNELS)], [2, 3, 4, 5]);
     assert.equal(weights.subarray(0, SPLAT_CHANNELS).reduce((sum, weight) => sum + weight, 0), 255);
-    assert.equal(document.terrain.overview.materials(kFar)![0], 2);
+    const materials = document.terrain.overview.materials(kFar);
+    assert.ok(materials);
+    assert.equal(materials[0], 2);
 
     assert.equal(history.undo("terrain"), true);
     await route();
-    assert.equal(server.state.terrain.chunk(kFar)!.splat.dominantSlot(0, 0), 0);
+    const terrainChunk = server.state.terrain.chunk(kFar);
+    assert.ok(terrainChunk);
+    assert.equal(terrainChunk.splat.dominantSlot(0, 0), 0);
 
     assert.equal(history.redo("terrain"), true);
     await route();
-    assert.equal(server.state.terrain.chunk(kFar)!.splat.dominantSlot(0, 0), 2);
+    assert.equal(server.state.terrain.chunk(kFar)?.splat.dominantSlot(0, 0), 2);
   });
 
   test("leaves a texel with no mask as it was", async(t) => {
@@ -62,7 +68,9 @@ describe("terrain splat import", () => {
     history.record("terrain", null, () => document.importSplat(rect, masks, before));
     await route();
 
-    const { splat } = server.state.terrain.chunk(kFar)!;
+    const chunk = server.state.terrain.chunk(kFar);
+    assert.ok(chunk);
+    const { splat } = chunk;
     assert.equal(splat.dominantSlot(0, 0), 0);
     assert.equal(splat.dominantSlot(1, 0), 2);
   });

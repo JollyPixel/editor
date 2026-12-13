@@ -7,12 +7,14 @@ import {
   SqliteDatabase
 } from "@jolly-pixel/accounts/node";
 import type * as EventStore from "@jolly-pixel/event-store";
+import * as z from "zod";
 
 // Import Internal Dependencies
 import {
   actorKey,
   entryAssetId,
   entryVersions,
+  parseActor,
   type AuditEntry,
   type AuditRecord
 } from "./AuditEntry.ts";
@@ -52,6 +54,19 @@ CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_rows (actor_key, at, row_id)
 CREATE INDEX IF NOT EXISTS idx_audit_asset ON audit_rows (asset_id, at, row_id);
 `;
 const kKeptVersions = "(from_version IS NOT NULL OR to_version IS NOT NULL)";
+const kStoredRowSchema = z.object({
+  row_id: z.number(),
+  at: z.number(),
+  entry: z.string()
+});
+const kStoredActorSchema = z.object({
+  actor: z.string()
+});
+const kStoredVersionsSchema = z.object({
+  asset_id: z.string(),
+  from_version: z.number().nullable(),
+  to_version: z.number().nullable()
+});
 
 export interface AuditSelection extends AuditFilter {
   withoutAccounts: boolean;
@@ -68,22 +83,6 @@ export interface KeptVersion {
 }
 
 export type PagedRecord = AuditRecord & AuditPosition;
-
-interface StoredRow {
-  row_id: number;
-  at: number;
-  entry: string;
-}
-
-interface StoredActor {
-  actor: string;
-}
-
-interface StoredVersions {
-  asset_id: string;
-  from_version: number | null;
-  to_version: number | null;
-}
 
 interface WhereClause {
   sql: string;
@@ -160,7 +159,8 @@ export class AuditLog implements Disposable {
     after?: AuditPosition
   ): PagedRecord[] {
     const where = whereClause(selection, after);
-    const rows = this.#db.all<StoredRow>(
+    const rows = this.#db.all(
+      kStoredRowSchema,
       `SELECT row_id, at, entry
       FROM audit_rows
       ${where.sql}
@@ -183,7 +183,8 @@ export class AuditLog implements Disposable {
     selection: AuditSelection
   ): EventStore.Actor[] {
     const where = whereClause(selection);
-    const rows = this.#db.all<StoredActor>(
+    const rows = this.#db.all(
+      kStoredActorSchema,
       `SELECT json_extract(entry, '$.actor') AS actor
       FROM audit_rows
       ${where.sql}
@@ -191,13 +192,14 @@ export class AuditLog implements Disposable {
       ...where.parameters
     );
 
-    return rows.map((row) => JSON.parse(row.actor) as EventStore.Actor);
+    return rows.map((row) => parseActor(row.actor));
   }
 
   references(
     kept: KeptVersion
   ): boolean {
     const row = this.#db.get(
+      z.unknown(),
       `SELECT 1 FROM audit_rows
       WHERE asset_id = ? AND (from_version = ? OR to_version = ?)
       LIMIT 1`,
@@ -248,7 +250,8 @@ export class AuditLog implements Disposable {
   #versionsBefore(
     before: number
   ): KeptVersion[] {
-    const rows = this.#db.all<StoredVersions>(
+    const rows = this.#db.all(
+      kStoredVersionsSchema,
       `SELECT asset_id, from_version, to_version FROM audit_rows
       WHERE at < ? AND ${kKeptVersions}`,
       before

@@ -55,7 +55,8 @@ async function openPicker(
 
     return element;
   });
-  const tree = dialog.querySelector<Tree>("jolly-tree")!;
+  const tree = dialog.querySelector<Tree>("jolly-tree");
+  assert.ok(tree);
   const [cancel, pick] = dialog.querySelectorAll<Button>("jolly-button");
 
   return {

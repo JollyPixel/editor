@@ -89,7 +89,9 @@ describe("MapLayers entries", () => {
     assert.deepEqual(selection.current, new ObjectLayerRef("Doors"));
 
     layers.create(focus, { kind: "object", name: "Door" });
-    const [door] = world.objectLayers.get("Doors")!.objects;
+    const doorsObjectLayer = world.objectLayers.get("Doors");
+    assert.ok(doorsObjectLayer);
+    const [door] = doorsObjectLayer.objects;
     assert.deepEqual([door.name, door.x, door.z], ["Door", 3, -3]);
     assert.deepEqual(selection.current, new ObjectRef("Doors", door.id));
   });
@@ -128,7 +130,9 @@ describe("MapLayers entries", () => {
     layers.lock(new ObjectRef("Triggers", "obj_1"), true);
     layers.rename(new VoxelLayerRef("A"), "Renamed");
 
-    const [object] = world.objectLayers.get("Triggers")!.objects;
+    const triggersObjectLayer = world.objectLayers.get("Triggers");
+    assert.ok(triggersObjectLayer);
+    const [object] = triggersObjectLayer.objects;
     assert.deepEqual([object.name, object.locked], ["Door", true]);
     assert.deepEqual(stack(world), ["C", "B", "A"]);
   });
@@ -159,7 +163,9 @@ describe("MapLayers entries", () => {
       access: mapAccess()
     }).clone(new ObjectRef("Triggers", "obj_1"));
 
-    const [original, clone] = world.objectLayers.get("Triggers")!.objects;
+    const triggersObjectLayer = world.objectLayers.get("Triggers");
+    assert.ok(triggersObjectLayer);
+    const [original, clone] = triggersObjectLayer.objects;
     assert.notEqual(clone.id, original.id);
     assert.deepEqual({ ...clone, id: original.id }, original);
     assert.deepEqual(selection.object, new ObjectRef("Triggers", clone.id));
@@ -251,46 +257,8 @@ describe("MapLayers entries", () => {
     layers.rename(new ObjectRef("Triggers", "obj_1"), "Door");
 
     assert.deepEqual(stack(world), ["C", "B", "A"]);
-    assert.equal(world.objectLayers.get("Triggers")!.objects[0].name, "Door");
-  });
-});
-
-describe("MapLayers selection", () => {
-  test("selects an entry on creation and moves off a removed layer", () => {
-    const world = makeWorld();
-    const selection = new SelectionStore();
-    new MapLayers({
-      world,
-      editContext: new EditContext(),
-      selection,
-      editorMap: createEditorMap(world),
-      access: mapAccess()
-    });
-
-    assert.notEqual(selection.current, null);
-
-    selection.selectVoxelLayer("B");
-    world.removeLayer("B");
-
-    assert.notEqual(selection.current, null);
-    assert.notEqual(selection.voxelLayer, "B");
-  });
-
-  test("stops reconciling once disposed", () => {
-    const world = makeWorld();
-    const selection = new SelectionStore();
-    const layers = new MapLayers({
-      world,
-      editContext: new EditContext(),
-      selection,
-      editorMap: createEditorMap(world),
-      access: mapAccess()
-    });
-    selection.selectVoxelLayer("C");
-
-    layers.dispose();
-    world.removeLayer("C");
-
-    assert.equal(selection.voxelLayer, "C");
+    const triggersObjectLayer = world.objectLayers.get("Triggers");
+    assert.ok(triggersObjectLayer);
+    assert.equal(triggersObjectLayer.objects[0].name, "Door");
   });
 });

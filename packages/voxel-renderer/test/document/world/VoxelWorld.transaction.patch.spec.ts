@@ -120,7 +120,9 @@ describe("VoxelWorld.patchVoxels", () => {
     const [command] = commands;
     assert.equal(commands.length, 1);
     assert.equal(command?.action, "voxels-patched");
-    assert.equal(command.layerId, world.findLayer(kLayer)!.id);
+    const layer = world.findLayer(kLayer);
+    assert.ok(layer);
+    assert.equal(command.layerId, layer.id);
     assert.deepEqual(command.metadata.cells, cells);
     assert.notEqual(command.metadata.cells, cells);
     assert.equal(world.voxelAt(kOrigin)?.blockId, 4);

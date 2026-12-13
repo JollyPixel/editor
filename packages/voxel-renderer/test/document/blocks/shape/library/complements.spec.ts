@@ -150,5 +150,8 @@ function resolveOccupancy(
   id: BlockShapeID,
   transform: VoxelTransform = VoxelTransform.Identity
 ): ShapeOccupancy {
-  return ShapeOccupancy.fromShape(kShapes.get(id)!, transform);
+  const shape = kShapes.get(id);
+  assert.ok(shape);
+
+  return ShapeOccupancy.fromShape(shape, transform);
 }

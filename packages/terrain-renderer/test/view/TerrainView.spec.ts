@@ -77,7 +77,8 @@ describe("TerrainView", () => {
     const selected = view.update(camera({ x: 10, y: 30, z: -40 }, { x: 600, y: 0, z: 32 }));
     const [nodes] = batches(view);
     const { ranges } = view.selection;
-    const first = selected.find((node) => node.size === ranges.nodeSize(node.level))!;
+    const first = selected.find((node) => node.size === ranges.nodeSize(node.level));
+    assert.ok(first);
     const spacing = ranges.nodeSize(first.level) / NODE_RESOLUTION;
     const data = nodes.geometry.getAttribute(NODE_DATA_ATTRIBUTE);
     const morph = nodes.geometry.getAttribute(NODE_MORPH_ATTRIBUTE);

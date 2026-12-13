@@ -43,14 +43,18 @@ describe("PixelArtCanvas — uv rotation", () => {
     const region = selectedRegion(manager);
 
     manager.shortcuts.rotate("cw");
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("front"),
+      uvRegion.slotGeometry("front"),
       { x: 0, y: 0, width: 2, height: 4, rotation: 1 }
     );
 
     manager.shortcuts.rotate("ccw");
+    const regionUvRegion = manager.uv.get(region.id);
+    assert.ok(regionUvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("front"),
+      regionUvRegion.slotGeometry("front"),
       { x: 0, y: 0, width: 4, height: 2 }
     );
     manager.destroy();
@@ -64,7 +68,8 @@ describe("PixelArtCanvas — uv rotation", () => {
 
     manager.shortcuts.rotate("cw");
 
-    const stored = manager.uv.get(region.id)!;
+    const stored = manager.uv.get(region.id);
+    assert.ok(stored);
     assert.strictEqual(stored.slotGeometry("top").rotation, 1);
     assert.strictEqual(stored.slotGeometry("front").rotation, undefined);
     manager.destroy();
@@ -80,8 +85,10 @@ describe("PixelArtCanvas — uv rotation", () => {
     manager.shortcuts.rotate("cw");
     canvas.dispatchEvent(mouseEvent("mouseup", 88, 88));
 
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("front"),
+      uvRegion.slotGeometry("front"),
       { x: 1, y: 1, width: 4, height: 2 }
     );
     manager.destroy();
@@ -93,10 +100,14 @@ describe("PixelArtCanvas — uv rotation", () => {
     manager.uv.rotate(region.id, "cw");
 
     manager.undo();
-    assert.deepStrictEqual(manager.uv.get(region.id)!.toJSON(), region.toJSON());
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepStrictEqual(uvRegion.toJSON(), region.toJSON());
 
     manager.redo();
-    assert.strictEqual(manager.uv.get(region.id)!.slotGeometry("front").rotation, 1);
+    const regionUvRegion = manager.uv.get(region.id);
+    assert.ok(regionUvRegion);
+    assert.strictEqual(regionUvRegion.slotGeometry("front").rotation, 1);
     manager.destroy();
   });
 
@@ -170,7 +181,8 @@ describe("PixelArtCanvas — uv rotation", () => {
         }
       }
     });
-    const region = manager.uv.get("remote")!;
+    const region = manager.uv.get("remote");
+    assert.ok(region);
 
     manager.document.applyRemoteCommand({
       action: "uv-region-rotated",
@@ -181,8 +193,10 @@ describe("PixelArtCanvas — uv rotation", () => {
       }
     });
 
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      manager.uv.get(region.id)!.slotGeometry("top"),
+      uvRegion.slotGeometry("top"),
       { x: 3, y: 0, width: 2, height: 4, rotation: 1 }
     );
     assert.strictEqual(events.length, 0);

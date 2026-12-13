@@ -39,7 +39,10 @@ export const VECTOR2_EXAMPLE: GalleryExample<"xz" | AxisStyleOptionKey> = {
         const holder = document.createElement("div");
         holder.innerHTML = plane.markup;
 
-        const field = holder.querySelector("jolly-vector2")!;
+        const field = holder.querySelector("jolly-vector2");
+        if (field === null) {
+          throw new Error("vector2 example: the markup has no jolly-vector2.");
+        }
         field.axisStyle = pickAxisStyle(options);
         field.value = { ...plane.initial };
         field.default = { ...plane.initial };

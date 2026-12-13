@@ -4,97 +4,21 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
-import { Terrain } from "#src/terrain/Terrain.ts";
-import { surfaceHeight } from "#src/terrain/terrainSurface.ts";
-import {
-  TILE_SAMPLE_COUNT,
-  TILE_SAMPLES,
-  TileCoord
-} from "#src/terrain/TileCoord.ts";
-import {
-  ChunkTextureStore,
-  LOOKUP_SIZE,
-  lookupSlot
-} from "#src/view/textures/ChunkTextureStore.ts";
-import {
-  apronSamples,
-  apronTexel,
-  applyRandomEdit,
-  knownFlags,
-  rebuildStore,
-  sampledApron
-} from "../../helpers/apron.ts";
-import { seededRandom } from "../../helpers/random.ts";
+import { LOOKUP_SIZE } from "#src/view/textures/ChunkTextureStore.ts";
+import { textureStoreSetup as setup } from "../../helpers/textureStore.ts";
 
 // CONSTANTS
 const kLast = CHUNK_SAMPLES - 1;
-
-function rampHeights(
-  base: number
-): Float32Array {
-  const heights = new Float32Array(CHUNK_SAMPLE_COUNT);
-  for (let localZ = 0; localZ < CHUNK_SAMPLES; localZ++) {
-    for (let localX = 0; localX < CHUNK_SAMPLES; localX++) {
-      heights[localZ * CHUNK_SAMPLES + localX] = base + localX + localZ * 0.01;
-    }
-  }
-
-  return heights;
-}
-
-function setup() {
-  const terrain = new Terrain();
-  const store = new ChunkTextureStore(terrain);
-
-  return {
-    terrain,
-    store,
-    add(
-      x: number,
-      z: number,
-      base = 0
-    ) {
-      const coord = new ChunkCoord(x, z);
-      terrain.addChunk(coord, rampHeights(base));
-      store.chunkAdded(coord);
-
-      return coord;
-    },
-    remove(x: number, z: number) {
-      const coord = new ChunkCoord(x, z);
-      terrain.removeChunk(coord);
-      store.chunkRemoved(coord);
-    },
-    lookupEntry(coord: ChunkCoord) {
-      const data = store.lookup.image.data as Float32Array;
-
-      return [...data.subarray(lookupSlot(coord) * 4, lookupSlot(coord) * 4 + 3)];
-    },
-    texel(
-      x: number,
-      z: number,
-      localX: number,
-      localZ: number
-    ) {
-      return apronTexel(store, new ChunkCoord(x, z), localX, localZ);
-    },
-    updatedLayers(...coords: ChunkCoord[]) {
-      return {
-        actual: [...store.heights.layerUpdates].sort(),
-        expected: coords.map((coord) => store.layer(coord)!).sort()
-      };
-    }
-  };
-}
 
 describe("ChunkTextureStore", () => {
   test("a chunk's samples land inside the apron of its own layer, named in the lookup", () => {
     const { add, store, lookupEntry, texel } = setup();
     const coord = add(-3, 2, 100);
 
-    assert.deepEqual(lookupEntry(coord), [store.layer(coord)! + 1, -3, 2]);
-    assert.ok(store.heights.layerUpdates.has(store.layer(coord)!));
+    const layer = store.layer(coord);
+    assert.ok(layer !== undefined);
+    assert.deepEqual(lookupEntry(coord), [layer + 1, -3, 2]);
+    assert.ok(store.heights.layerUpdates.has(layer));
     assert.equal(texel(-3, 2, 0, 0), 100);
     assert.equal(texel(-3, 2, kLast, 7), Math.fround(100 + kLast + 0.07));
   });
@@ -188,7 +112,9 @@ describe("ChunkTextureStore", () => {
     const coord = add(1, 2);
 
     assert.throws(() => store.chunkRemoved(coord), /Chunk 1,2 must leave the terrain/);
-    assert.deepEqual(lookupEntry(coord), [store.layer(coord)! + 1, 1, 2]);
+    const layer = store.layer(coord);
+    assert.ok(layer !== undefined);
+    assert.deepEqual(lookupEntry(coord), [layer + 1, 1, 2]);
   });
 
   test("a chunk missing from the terrain is refused without claiming a layer or slot", () => {
@@ -207,91 +133,5 @@ describe("ChunkTextureStore", () => {
 
     assert.equal(store.size, 0);
     assert.deepEqual(lookupEntry(coord), [0, 0, 0]);
-  });
-
-  test("an edited edge tile re-uploads its own layer and the neighbour whose apron it reaches", () => {
-    const { add, terrain, store, texel, updatedLayers } = setup();
-    const edited = add(0, 0, 100);
-    const facing = add(1, 0, 200);
-    add(0, 1, 300);
-    add(-1, 0, 400);
-    store.heights.clearLayerUpdates();
-    const tile = new TileCoord(edited, 3, 1);
-    terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(-5));
-    store.tilesChanged([tile]);
-
-    const { actual, expected } = updatedLayers(edited, facing);
-    assert.deepEqual(actual, expected);
-    assert.equal(texel(0, 0, kLast, TILE_SAMPLES), -5);
-    assert.equal(texel(1, 0, -1, TILE_SAMPLES), -5);
-    assert.equal(
-      texel(1, 0, -1, TILE_SAMPLES - 1),
-      Math.fround(100 + kLast + (TILE_SAMPLES - 1) * 0.01)
-    );
-  });
-
-  test("tiles edited together on both sides of a chunk reach its own apron and both neighbours", () => {
-    const { add, terrain, store, texel } = setup();
-    const edited = add(0, 0, 100);
-    add(1, 0, 200);
-    add(-1, 0, 400);
-    const tiles = [new TileCoord(edited, 3, 1), new TileCoord(edited, 0, 2)];
-    for (const tile of tiles) {
-      terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(-5));
-    }
-    store.tilesChanged(tiles);
-
-    assert.equal(texel(1, 0, -1, TILE_SAMPLES), -5);
-    assert.equal(texel(-1, 0, CHUNK_SAMPLES, 2 * TILE_SAMPLES), -5);
-    assert.equal(texel(0, 0, kLast, TILE_SAMPLES), -5);
-    assert.equal(texel(0, 0, 0, 2 * TILE_SAMPLES), -5);
-  });
-
-  test("editing an edge tile with no neighbour refreshes the margin", () => {
-    const { add, terrain, store, texel } = setup();
-    const edited = add(0, 0, 100);
-    const tile = new TileCoord(edited, 3, 1);
-    terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(-5));
-    store.tilesChanged([tile]);
-
-    assert.equal(texel(0, 0, kLast, TILE_SAMPLES), -5);
-    assert.equal(texel(0, 0, CHUNK_SAMPLES, TILE_SAMPLES), -5);
-    assert.equal(texel(0, 0, CHUNK_SAMPLES + 1, TILE_SAMPLES), -5);
-  });
-
-  test("after any edit, load or unload every apron texel is the height picked at its sample", () => {
-    const random = seededRandom(99);
-    for (let sequence = 0; sequence < 6; sequence++) {
-      const terrain = new Terrain();
-      terrain.addChunk(new ChunkCoord(0, 0), rampHeights(10));
-      const store = rebuildStore(terrain);
-      const steps: string[] = [];
-      for (let step = 0; step < 8; step++) {
-        steps.push(applyRandomEdit(random, terrain, store));
-        const rebuilt = rebuildStore(terrain);
-        for (const { coord } of terrain.chunks()) {
-          const message = `${coord.key} after ${steps.join(", ")}`;
-          assert.deepEqual(apronSamples(store, coord), apronSamples(rebuilt, coord), message);
-          assert.deepEqual(apronSamples(store, coord), sampledApron(terrain, coord), message);
-        }
-        assert.deepEqual(store.overview.image.data, rebuilt.overview.image.data, steps.join(", "));
-        assert.deepEqual(knownFlags(store), knownFlags(rebuilt), steps.join(", "));
-        rebuilt.dispose();
-      }
-    }
-  });
-
-  test("an open corner's picked height matches the apron texel the shader reads", () => {
-    const terrain = new Terrain();
-    const store = new ChunkTextureStore(terrain);
-    const low = terrain.addChunk(new ChunkCoord(0, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(1));
-    const high = terrain.addChunk(new ChunkCoord(0, 1), new Float32Array(CHUNK_SAMPLE_COUNT).fill(9));
-    store.chunkAdded(low.coord);
-    store.chunkAdded(high.coord);
-    const shaderCorner = apronTexel(store, high.coord, CHUNK_SAMPLES, 0);
-
-    assert.equal(shaderCorner, 1);
-    assert.equal(apronTexel(store, low.coord, CHUNK_SAMPLES, CHUNK_SAMPLES), shaderCorner);
-    assert.equal(surfaceHeight(terrain, kLast + 0.5, kLast + 0.5), (1 + shaderCorner) / 2);
   });
 });

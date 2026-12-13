@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Internal Dependencies
 import {
   voxelPatchesRestoring,
@@ -41,8 +44,10 @@ export function worldHistory(
 
     world.unrecorded(() => {
       for (const [layerId, patch] of voxelPatchesRestoring(changes, side)) {
+        const layer = world.findLayerById(layerId);
+        assert.ok(layer);
         world.patchVoxels(
-          world.findLayerById(layerId)!.name,
+          layer.name,
           patch.cells,
           patch.partners
         );

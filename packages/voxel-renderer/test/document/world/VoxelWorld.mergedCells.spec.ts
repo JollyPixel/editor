@@ -54,7 +54,9 @@ describe("VoxelWorld - merged cells", () => {
         transform: VoxelTransform.pack({ flipY: true })
       }
     });
-    assert.equal(world.findLayer(kLayer)!.voxelCount, 1);
+    const layer = world.findLayer(kLayer);
+    assert.ok(layer);
+    assert.equal(layer.voxelCount, 1);
   });
 
   it("writes a merged voxel into an empty cell as a plain voxel", () => {
@@ -102,7 +104,9 @@ describe("VoxelWorld - merged cells", () => {
     mergeAt(world);
     world.transformLayer(kLayer, { rotation: 1 });
 
-    const [[, , , packed, partner]] = world.findLayer(kLayer)!.localVoxels();
+    const layer = world.findLayer(kLayer);
+    assert.ok(layer);
+    const [[, , , packed, partner]] = layer.localVoxels();
     const transforms = [packed, partner].map(voxelTransform).sort();
 
     assert.deepEqual(transforms, [

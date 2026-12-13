@@ -97,7 +97,10 @@ function textTexture(
   const canvas = document.createElement("canvas");
   canvas.width = kLabelTexels.x;
   canvas.height = kLabelTexels.y;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("ground example: the label canvas has no 2D context.");
+  }
   context.fillStyle = "#ffffff";
   context.font = "bold 38px monospace";
   context.letterSpacing = "3px";

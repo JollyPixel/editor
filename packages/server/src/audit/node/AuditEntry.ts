@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import * as z from "zod";
 import type * as EventStore from "@jolly-pixel/event-store";
 import type { AccountActivity } from "@jolly-pixel/accounts";
 import {
@@ -24,6 +25,16 @@ const kNoVersions: EditVersions = {
   from: null,
   to: null
 };
+const kActorSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("user"),
+    id: z.string()
+  }),
+  z.object({
+    type: z.literal("system"),
+    source: z.string()
+  })
+]);
 
 type RowAction<TType extends AuditRow["type"]> = Extract<
   AuditRow,
@@ -107,6 +118,12 @@ export type AuditEntry =
 export interface AuditRecord {
   id: number;
   entry: AuditEntry;
+}
+
+export function parseActor(
+  json: string
+): EventStore.Actor {
+  return kActorSchema.parse(JSON.parse(json));
 }
 
 export function actorKey(

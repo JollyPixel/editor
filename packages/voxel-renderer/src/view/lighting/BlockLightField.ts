@@ -166,7 +166,7 @@ export class BlockLightField {
       const cx = (x + written) >> shift;
       const chunk = this.#resolved(cx, y >> shift, z >> shift);
       const levels = chunk.levels;
-      const opaque = chunk.cells!.opaque;
+      const { opaque } = this.#cells(chunk);
       const end = Math.min(target.length, ((cx + 1) << shift) - x);
       for (; written < end; written++) {
         const index = rowIndex | ((x + written) & mask);
@@ -209,7 +209,7 @@ export class BlockLightField {
     const z0 = Math.max(minZ, chunk.cz << shift);
     const z1 = Math.min(minZ + span, (chunk.cz + 1) << shift);
     const levels = chunk.levels;
-    const opaque = chunk.cells!.opaque;
+    const { opaque } = this.#cells(chunk);
 
     for (let z = z0; z < z1; z++) {
       for (let y = y0; y < y1; y++) {
@@ -350,7 +350,7 @@ export class BlockLightField {
   #seedEmitters(
     chunk: LightChunk
   ): void {
-    const { emitters } = chunk.cells!;
+    const { emitters } = this.#cells(chunk);
     if (emitters.size === 0) {
       return;
     }
@@ -368,7 +368,7 @@ export class BlockLightField {
   ): void {
     const { size } = this.grid;
     const last = size - 1;
-    const opaque = chunk.cells!.opaque;
+    const { opaque } = this.#cells(chunk);
 
     for (const [dx, dy, dz] of kNeighbours) {
       const outside = this.#chunks.get(
@@ -425,12 +425,15 @@ export class BlockLightField {
 
     while (queue.next()) {
       const { x, y, z } = queue;
-      const chunk = this.#chunkAt(x >> shift, y >> shift, z >> shift)!;
+      const chunk = this.#chunkAt(x >> shift, y >> shift, z >> shift);
+      if (chunk === undefined) {
+        throw new Error("BlockLightField: a queued cell has no chunk.");
+      }
       const lx = x & mask;
       const ly = y & mask;
       const lz = z & mask;
       const index = lx | (ly << shift) | (lz << (shift * 2));
-      const light = dimLight(chunk.levels![index]);
+      const light = dimLight(this.#allocateLevels(chunk)[index]);
       if (light === 0) {
         continue;
       }
@@ -479,11 +482,11 @@ export class BlockLightField {
     index: number,
     light: number
   ): void {
-    if (chunk.cells!.opaque[index] !== 0) {
+    if (this.#cells(chunk).opaque[index] !== 0) {
       return;
     }
 
-    const levels = chunk.levels!;
+    const levels = this.#allocateLevels(chunk);
     const merged = brightestLight(levels[index], light);
     if (merged !== levels[index]) {
       levels[index] = merged;
@@ -505,7 +508,7 @@ export class BlockLightField {
     }
 
     const index = this.grid.localIndex(x & mask, y & mask, z & mask);
-    if (target.cells!.opaque[index] !== 0) {
+    if (this.#cells(target).opaque[index] !== 0) {
       return;
     }
 
@@ -536,6 +539,14 @@ export class BlockLightField {
     chunk.levels ??= new Uint16Array(this.grid.cells);
 
     return chunk.levels;
+  }
+
+  #cells(
+    chunk: LightChunk
+  ): LightCells {
+    chunk.cells ??= this.#scan.scanCells(chunk.cx, chunk.cy, chunk.cz);
+
+    return chunk.cells;
   }
 
   #chunkAt(

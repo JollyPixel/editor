@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -40,7 +41,7 @@ test("ground past the stream radius is drawn from the overview", async({ terrain
 
   const sampleX = kFarChunk * CHUNK_SAMPLES + CHUNK_SAMPLES / 2;
   const sampleZ = kRow * CHUNK_SAMPLES;
-  const box = await terrain.viewport.canvas.boundingBox();
+  const box = await measureBox(terrain.viewport.canvas);
   const point = await terrain.viewport.screenPoint({
     x: sampleX,
     y: await terrain.heightAt(sampleX, sampleZ),
@@ -48,7 +49,7 @@ test("ground past the stream radius is drawn from the overview", async({ terrain
   });
   const probe = pixelsAround(
     await terrain.capture(),
-    { x: point.x - box!.x, y: point.y - box!.y },
+    { x: point.x - box.x, y: point.y - box.y },
     kProbeRadius
   );
 

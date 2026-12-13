@@ -140,7 +140,10 @@ describe("mergeChunkGeometries draw range", () => {
 
     const merged = mergeChunkGeometries(new Map([[key("a"), a], [key("b"), b]]));
 
-    assert.deepEqual([...merged!.geometry.getIndex()!.array], [0, 1, 2, 3, 4, 5]);
+    assert.ok(merged);
+    const index = merged.geometry.getIndex();
+    assert.ok(index);
+    assert.deepEqual([...index.array], [0, 1, 2, 3, 4, 5]);
   });
 });
 
@@ -149,7 +152,9 @@ describe("drawnIndices", () => {
     const geometry = makeTriangle();
     geometry.setDrawRange(1, 10);
 
-    assert.deepEqual([...drawnIndices(geometry)!], [1, 2]);
+    const indices = drawnIndices(geometry);
+    assert.ok(indices);
+    assert.deepEqual([...indices], [1, 2]);
   });
 
   it("returns null for a non-indexed geometry", () => {

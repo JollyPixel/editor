@@ -86,7 +86,9 @@ describe("UVMap — restore", () => {
     assert.strictEqual(created.length, 1, "no duplicate creation");
     assert.strictEqual(changed.length, 1);
     assert.strictEqual(changed[0].previous.color, region.color);
-    assert.strictEqual(map.get("r1")!.color, "#123456");
+    const uvRegion = map.get("r1");
+    assert.ok(uvRegion);
+    assert.strictEqual(uvRegion.color, "#123456");
     assert.strictEqual([...map.regions].length, 1);
   });
 

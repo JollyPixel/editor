@@ -37,7 +37,8 @@ describe("OverlayLayer", () => {
         brush: makeBrush(),
         uvMap
       });
-      const svg = parent.querySelector("svg")!;
+      const svg = parent.querySelector("svg");
+      assert.ok(svg);
 
       overlays.brushHighlight.update(20, 20, () => 1);
       const region = uvMap.create({

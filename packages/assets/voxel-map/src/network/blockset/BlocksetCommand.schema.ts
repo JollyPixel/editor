@@ -40,7 +40,7 @@ const kTileRefSchema = z.union([
     size: z.optional(z.number().check(z.positive()))
   })
 ]);
-const kBlockSchema = z.looseObject({
+export const BLOCK_DEFINITION_SCHEMA = z.looseObject({
   id: z.int().check(z.minimum(1), z.maximum(MAX_LOCAL_BLOCK_ID)),
   name: z.string(),
   shapeId: z.string(),
@@ -65,7 +65,7 @@ const kBlockCommandProperties: Record<
   z.core.$ZodLooseShape
 > = {
   "block-defined": {
-    block: kBlockSchema
+    block: BLOCK_DEFINITION_SCHEMA
   },
   "block-removed": {
     blockId: z.int()

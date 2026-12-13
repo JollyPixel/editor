@@ -83,7 +83,8 @@ describe("UVRegionLayer — staying visible over the artwork", () => {
     map.select("r1", "front");
 
     const painted = uvBorderRects(svg);
-    const selected = painted.at(-1)!;
+    const selected = painted.at(-1);
+    assert.ok(selected);
     assert.strictEqual(selected.style.fill, "#123456");
     assert.strictEqual(
       selected.style.fillOpacity,
@@ -135,7 +136,8 @@ describe("UVRegionLayer — staying visible over the artwork", () => {
     map.applyState(region.id, "free");
     map.select("r1", "front");
 
-    const label = svg.querySelector("text")!;
+    const label = svg.querySelector("text");
+    assert.ok(label);
     assert.strictEqual(label.getAttribute("fill"), "#123456");
     assert.strictEqual(label.getAttribute("stroke"), "#ffffff");
     assert.strictEqual(

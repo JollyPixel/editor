@@ -68,7 +68,10 @@ export async function probe(
   const sample = document.createElement("canvas");
   sample.width = kSize;
   sample.height = kSize;
-  const context = sample.getContext("2d", { willReadFrequently: true })!;
+  const context = sample.getContext("2d", { willReadFrequently: true });
+  if (context === null) {
+    throw new Error("The sample canvas has no 2D context.");
+  }
 
   try {
     const rendered = Promise.withResolvers<void>();

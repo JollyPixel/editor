@@ -31,8 +31,12 @@ function adoptExampleCss(
   return page.locator("gallery-root").evaluate((root, text) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(text);
-    root.shadowRoot!.adoptedStyleSheets = [
-      ...root.shadowRoot!.adoptedStyleSheets,
+    const { shadowRoot } = root;
+    if (shadowRoot === null) {
+      throw new Error("The gallery root has no shadow root.");
+    }
+    shadowRoot.adoptedStyleSheets = [
+      ...shadowRoot.adoptedStyleSheets,
       sheet
     ];
   }, cssText);
@@ -44,7 +48,7 @@ function hitsInside(
   tag: string
 ): Promise<boolean> {
   return page.locator("gallery-root").evaluate((root, { x, y, selector }) => {
-    const hit = root.shadowRoot!.elementFromPoint(x, y);
+    const hit = root.shadowRoot?.elementFromPoint(x, y) ?? null;
 
     return hit !== null && hit.closest(selector) !== null;
   }, {

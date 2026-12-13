@@ -69,7 +69,7 @@ function clampedMapColor(
 function sampleClamped(
   map: THREE.Texture
 ): Node<"vec4"> {
-  const texels = textureSize(texture(map), int(0)) as unknown as Node<"ivec2">;
+  const texels = textureSize(texture(map), int(0));
   const size = vec2(texels);
   const region = attribute<"vec4">(UV_REGION_ATTRIBUTE, "vec4");
   const edge = attribute<"vec3">(UV_EDGE_ATTRIBUTE, "vec3");

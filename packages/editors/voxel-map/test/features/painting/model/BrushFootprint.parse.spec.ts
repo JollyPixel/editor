@@ -69,7 +69,9 @@ describe("BrushFootprint.parse", () => {
 
     assert.strictEqual(parsed({ ...base, face: "-z" })?.face, "-z");
     for (const face of ["up", "+w", null]) {
-      assert.ok(!("face" in parsed({ ...base, face })!));
+      const brushFootprintJSON = parsed({ ...base, face });
+      assert.ok(brushFootprintJSON);
+      assert.ok(!("face" in brushFootprintJSON));
     }
   });
 
@@ -78,7 +80,7 @@ describe("BrushFootprint.parse", () => {
       parsed({
         position: { x: 0, y: 0, z: 0 },
         size: 2.7
-      })!.size,
+      })?.size,
       2
     );
   });

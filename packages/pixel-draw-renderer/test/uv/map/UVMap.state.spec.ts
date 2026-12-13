@@ -33,7 +33,8 @@ describe("UVMap — free / stack", () => {
 
     assert.ok(map.applyState(region.id, "stacked", "top"));
 
-    const stored = map.get(region.id)!;
+    const stored = map.get(region.id);
+    assert.ok(stored);
     assert.strictEqual(stored.state, "stacked");
     assert.deepStrictEqual(stored.slotRect("front"), { x: 12, y: 12, width: 4, height: 4 });
   });
@@ -55,7 +56,9 @@ describe("UVMap — free / stack", () => {
     const region = map.create({ width: 4, height: 4 });
     map.applyState(region.id, "free");
     map.move(region.id, { x: 12, y: 12, width: 4, height: 4 }, "top");
-    const before = map.get(region.id)!.toJSON();
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    const before = uvRegion.toJSON();
 
     map.applyState(region.id, "stacked");
     const created: string[] = [];
@@ -63,7 +66,8 @@ describe("UVMap — free / stack", () => {
 
     assert.ok(map.restoreState(before));
 
-    const stored = map.get(region.id)!;
+    const stored = map.get(region.id);
+    assert.ok(stored);
     assert.strictEqual(stored.state, "free");
     assert.deepStrictEqual(
       stored.slotRect("top"),
@@ -96,7 +100,9 @@ describe("UVMap rename", () => {
 
     assert.ok(map.rename(region.id, "Chest"));
 
-    assert.strictEqual(map.get(region.id)!.name, "Chest");
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.strictEqual(uvRegion.name, "Chest");
     assert.strictEqual(events.length, 1);
     assert.strictEqual(events[0].region, map.get(region.id));
     assert.strictEqual(events[0].previous.name, "Torso");
@@ -108,12 +114,16 @@ describe("UVMap rename", () => {
     map.applyState(region.id, "free");
     map.move(region.id, { x: 24, y: 24, width: 4, height: 4 }, "top");
     map.select(region.id, "top");
-    const before = map.get(region.id)!.toJSON();
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    const before = uvRegion.toJSON();
 
     map.rename(region.id, "Chest");
 
+    const regionUvRegion = map.get(region.id);
+    assert.ok(regionUvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.toJSON(),
+      regionUvRegion.toJSON(),
       { ...before, name: "Chest" }
     );
     assert.strictEqual(map.selectedRegionId, region.id);

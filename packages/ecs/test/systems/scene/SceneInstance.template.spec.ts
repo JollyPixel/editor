@@ -83,13 +83,24 @@ describe("Systems.SceneInstance templates", () => {
       templateInstance("b", "pine")
     ]);
 
-    const a = instance.actor("a")!;
-    assert.strictEqual(instance.component("a/needles")!.actor, a);
+    const a = instance.actor("a");
+    assert.ok(a);
+    const needlesComponent = instance.component("a/needles");
+    assert.ok(needlesComponent);
+    assert.strictEqual(needlesComponent.actor, a);
     assert.strictEqual(tagLabel(instance.component("a/needles")), "green");
-    assert.strictEqual(instance.component("own")!.actor, a);
-    assert.strictEqual(instance.actor("a/trunk")!.parent, a);
-    assert.strictEqual(instance.actor("a/cone")!.parent, instance.actor("a/trunk"));
-    assert.strictEqual(instance.component("b/needles")!.actor, instance.actor("b"));
+    const ownComponent = instance.component("own");
+    assert.ok(ownComponent);
+    assert.strictEqual(ownComponent.actor, a);
+    const trunkActor = instance.actor("a/trunk");
+    assert.ok(trunkActor);
+    assert.strictEqual(trunkActor.parent, a);
+    const coneActor = instance.actor("a/cone");
+    assert.ok(coneActor);
+    assert.strictEqual(coneActor.parent, instance.actor("a/trunk"));
+    const needles = instance.component("b/needles");
+    assert.ok(needles);
+    assert.strictEqual(needles.actor, instance.actor("b"));
     assert.deepEqual(
       [...instance.instanceComponents("a")].map(({ id }) => id),
       ["a/needles"]
@@ -141,12 +152,14 @@ describe("Systems.SceneInstance templates", () => {
       }
     })]);
 
-    assert.strictEqual(instance.actor("a/trunk")!.name, "Birch");
+    const trunkActor = instance.actor("a/trunk");
+    assert.ok(trunkActor);
+    assert.strictEqual(trunkActor.name, "Birch");
     assert.strictEqual(tagLabel(instance.component("a/needles")), "red");
 
     instance.override("a", undefined);
 
-    assert.strictEqual(instance.actor("a/trunk")!.name, "trunk");
+    assert.strictEqual(instance.actor("a/trunk")?.name, "trunk");
     assert.strictEqual(tagLabel(instance.component("a/needles")), "green");
   });
 
@@ -159,7 +172,8 @@ describe("Systems.SceneInstance templates", () => {
       templates: { find: (id) => files.find((file) => file.id === id) ?? null }
     });
     instance.add([templateInstance("a", "pine")]);
-    const trunk = instance.actor("a/trunk")!;
+    const trunk = instance.actor("a/trunk");
+    assert.ok(trunk);
 
     files[0] = templateFile("pine", {
       components: [createComponentFile("needles", "Tag", { label: "blue" })],
@@ -178,7 +192,9 @@ describe("Systems.SceneInstance templates", () => {
 
     assert.strictEqual(trunk.pendingForDestruction, true);
     assert.strictEqual(instance.component("a/needles"), null);
-    assert.strictEqual(instance.actor("a/stump")!.parent, instance.actor("a"));
+    const stumpActor = instance.actor("a/stump");
+    assert.ok(stumpActor);
+    assert.strictEqual(stumpActor.parent, instance.actor("a"));
   });
 
   test("leaves an instance of a missing template as a plain actor", () => {

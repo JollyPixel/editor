@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import { AccountRepository } from "../account/AccountRepository.ts";
 import { PreferenceRepository } from "../account/PreferenceRepository.ts";
@@ -19,9 +22,9 @@ import {
 // CONSTANTS
 export { IN_MEMORY_LOCATION } from "./SqliteDatabase.ts";
 
-interface VersionRow {
-  user_version: number;
-}
+const kVersionRowSchema = z.object({
+  user_version: z.number()
+});
 
 export class AccountsDatabase implements Disposable {
   static async open(
@@ -85,8 +88,9 @@ export class AccountsDatabase implements Disposable {
 function assertSchemaVersion(
   db: SqliteDatabase
 ): void {
-  const version = db.get<VersionRow>("PRAGMA user_version")?.user_version ?? 0;
+  const version = db.get(kVersionRowSchema, "PRAGMA user_version")?.user_version ?? 0;
   const written = db.get(
+    z.unknown(),
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"
   ) !== undefined;
   if (written && version !== SCHEMA_VERSION) {

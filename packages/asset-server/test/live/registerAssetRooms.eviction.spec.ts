@@ -47,7 +47,9 @@ describe("registerAssetRooms — deletion", () => {
       actor: ROOM_ACTOR
     })).unwrap();
 
-    assert.deepEqual(harness.clients.get("A")!.received.at(-1), {
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
+    assert.deepEqual(clientA.received.at(-1), {
       room,
       kind: "message",
       payload: { type: "deleted" }
@@ -69,7 +71,9 @@ describe("registerAssetRooms — replaced content", () => {
     })).unwrap();
 
     for (const id of ["A", "B"]) {
-      assert.deepEqual(harness.clients.get(id)!.received.at(-1), {
+      const client = harness.clients.get(id);
+      assert.ok(client);
+      assert.deepEqual(client.received.at(-1), {
         room,
         kind: "message",
         payload: {
@@ -85,7 +89,9 @@ describe("registerAssetRooms — replaced content", () => {
     await using harness = await roomHarness();
     await harness.join("A");
     await harness.send("A", { action: "increment" });
-    const received = harness.clients.get("A")!.received;
+    const clientA = harness.clients.get("A");
+    assert.ok(clientA);
+    const received = clientA.received;
     const beforeSnapshot = received.length;
 
     await harness.sync.scheduler.flush();

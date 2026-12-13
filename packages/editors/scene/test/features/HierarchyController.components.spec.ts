@@ -60,11 +60,15 @@ describe("HierarchyController components", () => {
     assert.deepEqual(itemIds(componentMenu.items), ["duplicate", "-", "delete"]);
     assert.strictEqual(selection.focused?.componentId, "map");
     await componentMenu.run("delete", kPoint);
-    assert.deepEqual(document.tree.actor(mapId)!.components, []);
+    const actor = document.tree.actor(mapId);
+    assert.ok(actor);
+    assert.deepEqual(actor.components, []);
 
     await hierarchy.openMenu(mapId).run("add-component:Camera", kPoint);
 
-    const [camera] = document.tree.actor(mapId)!.components;
+    const actorView = document.tree.actor(mapId);
+    assert.ok(actorView);
+    const [camera] = actorView.components;
     assert.strictEqual(camera.type, "Camera");
     assert.strictEqual(selection.focused?.componentId, camera.id);
   });
@@ -77,7 +81,9 @@ describe("HierarchyController components", () => {
       detail: { movedIds: [HierarchyRows.componentRowId("camera")], targetId: kMapRow, where: "above" }
     }));
 
-    assert.deepEqual(document.tree.actor(mapId)!.components.map(({ id }) => id), ["camera", "map"]);
+    const actor = document.tree.actor(mapId);
+    assert.ok(actor);
+    assert.deepEqual(actor.components.map(({ id }) => id), ["camera", "map"]);
   });
 
   test("expands every branch and collapses them all back from the tree menu", async() => {

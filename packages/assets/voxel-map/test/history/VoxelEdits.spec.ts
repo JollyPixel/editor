@@ -48,11 +48,14 @@ function setup() {
   const emitted: Emitted[] = [];
   document.on("command", (command, context) => emitted.push({ command, context }));
 
+  const layer = document.world.findLayer(kLayer);
+  assert.ok(layer);
+
   return {
     document,
     edits,
     world: document.world,
-    layerId: document.world.findLayer(kLayer)!.id,
+    layerId: layer.id,
     history,
     refused,
     emitted
@@ -134,7 +137,9 @@ describe("VoxelEdits", () => {
     edits.receipts.attach();
 
     world.placeVoxel(kLayer, { position: kOrigin, blockId: 1 });
-    edits.receipts.confirm(recordedChange(edits, emitted[0].command)!, 7);
+    const change = recordedChange(edits, emitted[0].command);
+    assert.ok(change);
+    edits.receipts.confirm(change, 7);
     history.undo(kScope);
 
     const { command, context } = emitted[1];
@@ -214,7 +219,11 @@ describe("VoxelEdits", () => {
     const document = new VoxelDocument({ layers: [kLayer] });
     const edits = new VoxelEdits(document);
     const changes: VoxelChange[] = [];
-    document.on("command", (command) => changes.push(recordedChange(edits, command)!));
+    document.on("command", (command) => {
+      const change = recordedChange(edits, command);
+      assert.ok(change);
+      changes.push(change);
+    });
 
     document.world.placeVoxel(kLayer, { position: kOrigin, blockId: 1 });
     const unsubscribe = edits.subscribe("change", () => undefined);

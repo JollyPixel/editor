@@ -18,9 +18,12 @@ const kNoAnchors = {
 describe("HierarchyRows folders", () => {
   test("nests actors under their folder row and moves a folder dropped into another folder", () => {
     const document = new SceneDocument();
-    const folderId = document.addFolder({ name: "Props" })!;
-    const rockId = document.addActor({ name: "Rock", parentId: folderId })!;
-    const otherId = document.addFolder({ name: "Lights" })!;
+    const folderId = document.addFolder({ name: "Props" });
+    assert.ok(folderId !== null);
+    const rockId = document.addActor({ name: "Rock", parentId: folderId });
+    assert.ok(rockId !== null);
+    const otherId = document.addFolder({ name: "Lights" });
+    assert.ok(otherId !== null);
 
     const rows = readRows(document.tree, kNoAnchors);
 

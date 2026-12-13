@@ -71,6 +71,7 @@ export default defineConfig(typescriptConfig({
       "error", { max: 5 }
     ],
     "unicorn/no-new-array": "error",
+    "typescript/no-non-null-assertion": "error",
     "@jolly-pixel/comment-format": "error",
     "@jolly-pixel/err-declared-error": "error",
     "@jolly-pixel/import-rendered-elements": [

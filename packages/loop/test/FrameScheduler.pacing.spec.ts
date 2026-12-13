@@ -51,7 +51,8 @@ describe("Loop.FrameScheduler pacing", () => {
       .map((delta, index) => (index % 5 === 0 ? delta * 2 : delta));
     const { scheduler } = replay(deltas);
 
-    assert.ok(Math.abs(scheduler.refreshPeriod! - kFixedDelta60) < 0.2);
+    assert.ok(scheduler.refreshPeriod !== null);
+    assert.ok(Math.abs(scheduler.refreshPeriod - kFixedDelta60) < 0.2);
   });
 
   test("refreshPeriod follows the display to another refresh rate", () => {
@@ -65,7 +66,9 @@ describe("Loop.FrameScheduler pacing", () => {
         scheduler.advance(now);
       }
 
-      return scheduler.refreshPeriod!;
+      assert.ok(scheduler.refreshPeriod !== null);
+
+      return scheduler.refreshPeriod;
     });
 
     for (const [index, hz] of [120, 60, 144].entries()) {

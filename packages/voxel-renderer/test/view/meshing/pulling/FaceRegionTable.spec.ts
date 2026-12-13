@@ -18,7 +18,8 @@ function regionTexel(
   table: FaceRegionTable,
   id: number
 ): number[] {
-  const data = table.texture.image.data as Float32Array;
+  const data = table.texture.image.data;
+  assert.ok(data instanceof Float32Array);
 
   return Array.from(data.subarray(id * 4, (id * 4) + 4));
 }

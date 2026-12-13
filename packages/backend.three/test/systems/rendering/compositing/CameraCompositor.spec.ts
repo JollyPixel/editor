@@ -101,8 +101,10 @@ describe("Systems.Rendering.CameraCompositor", () => {
       renderer.setScissor.mock.calls[0].arguments,
       [0, 0, 400, 600]
     );
+    const call = renderer.setViewport.mock.calls.at(-1);
+    assert.ok(call);
     assert.deepStrictEqual(
-      renderer.setViewport.mock.calls.at(-1)!.arguments,
+      call.arguments,
       [0, 0, 800, 600],
       "the full canvas viewport must be restored at the end of the frame"
     );

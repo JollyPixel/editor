@@ -25,7 +25,10 @@ const kFrame = 0.05;
 function holeAtPoint(
   terrain: TerrainReader
 ): boolean {
-  return terrain.chunk([...terrain.chunks()][0].coord)!.holes.isHole(kPoint.x, kPoint.z);
+  const chunk = terrain.chunk([...terrain.chunks()][0].coord);
+  assert.ok(chunk);
+
+  return chunk.holes.isHole(kPoint.x, kPoint.z);
 }
 
 function strokeSetup() {

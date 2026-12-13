@@ -34,13 +34,15 @@ describe("BlockUvBridge / shape footprint", () => {
       try {
         bridge.activateBlockset(blocksetSlot("atlas"), 16);
         uv.applyState("block-1", "free");
-        const before = uv.get("block-1")!.listSlots();
+        const block1Region = uv.get("block-1");
+        assert.ok(block1Region);
+        const before = block1Region.listSlots();
 
         uv.applyState("block-1", "stacked");
         uv.applyState("block-1", "free");
 
         assert.deepEqual(
-          uv.get("block-1")!.listSlots(),
+          uv.get("block-1")?.listSlots(),
           before,
           `${shapeId} lost face geometry`
         );
@@ -61,14 +63,18 @@ describe("BlockUvBridge / shape footprint", () => {
       try {
         bridge.activateBlockset(blocksetSlot("atlas"), 16);
         uv.applyState("block-1", "free");
-        const before = uv.get("block-1")!.listSlots();
+        const block1Region = uv.get("block-1");
+        assert.ok(block1Region);
+        const before = block1Region.listSlots();
 
         uv.applyState("block-1", "stacked");
-        uv.restore(uv.get("block-1")!.toJSON());
+        const stacked = uv.get("block-1");
+        assert.ok(stacked);
+        uv.restore(stacked.toJSON());
         uv.applyState("block-1", "free");
 
         assert.deepEqual(
-          uv.get("block-1")!.listSlots(),
+          uv.get("block-1")?.listSlots(),
           before,
           `${shapeId} lost face geometry through serialization`
         );
@@ -90,7 +96,8 @@ describe("BlockUvBridge / shape footprint", () => {
 
       uv.applyState("block-1", "stacked");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(region.stackedFace, "left");
       assert.deepEqual(region.slotRect("front"), {
         x: 32,
@@ -116,9 +123,12 @@ describe("BlockUvBridge / shape footprint", () => {
 
         uv.applyState("block-1", "stacked");
 
-        const { defaultTexture } = view.document.blocks.get(1)!;
+        const block = view.document.blocks.get(1);
+        assert.ok(block);
+        const { defaultTexture } = block;
+        assert.ok(defaultTexture);
         assert.deepEqual(
-          { col: defaultTexture!.col, row: defaultTexture!.row },
+          { col: defaultTexture.col, row: defaultTexture.row },
           { col: 2, row: 1 },
           `${shapeId} moved off its tile when stacked`
         );
@@ -138,7 +148,8 @@ describe("BlockUvBridge / shape footprint", () => {
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(region.state, "stacked");
       assert.deepEqual(region.slotRect("top"), {
         x: 32,
@@ -162,7 +173,8 @@ describe("BlockUvBridge / shape footprint", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.deepEqual(region.slotRect("top"), {
         x: 32,
         y: 16,
@@ -176,7 +188,8 @@ describe("BlockUvBridge / shape footprint", () => {
         height: 16
       });
 
-      const block = view.document.blocks.get(1)!;
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
       assert.deepEqual(
         block.faceTextures.top,
         { col: 2, row: 1, blocksetId: "atlas" }

@@ -9,7 +9,7 @@ import {
 } from "three/tsl";
 
 export class MaterialTintNode extends Node<"vec3"> {
-  readonly color = materialReference("color", "color") as unknown as Node<"vec3">;
+  readonly color = materialReference("color", "color");
   readonly colorless: Node<"vec3"> = vec3(1);
 
   constructor() {
@@ -18,7 +18,7 @@ export class MaterialTintNode extends Node<"vec3"> {
 
   override setup(
     builder: NodeBuilder
-  ): Node<"vec3"> {
+  ): Node<"color"> | Node<"vec3"> {
     return "color" in builder.material ?
       this.color :
       this.colorless;

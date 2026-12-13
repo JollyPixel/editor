@@ -61,7 +61,9 @@ describe("revealAnchor", () => {
   test("selects and frames the layer or object an anchor key names", () => {
     const { world, selection, layers, framed, reveal } = createReveal();
 
-    reveal(`layer:${world.findLayer("Deco")!.id}`);
+    const decoLayer = world.findLayer("Deco");
+    assert.ok(decoLayer);
+    reveal(`layer:${decoLayer.id}`);
     const deco = new VoxelLayerRef("Deco");
     assert.ok(deco.equals(selection.current));
 

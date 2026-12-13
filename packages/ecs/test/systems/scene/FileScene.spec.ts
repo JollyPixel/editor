@@ -154,7 +154,7 @@ describe("Systems.FileScene", () => {
 
     const [hero] = sm.tree.children;
     assert.strictEqual(scene.file, file);
-    assert.strictEqual(hero.findComponent(ModelComponent)!.model, "knight");
+    assert.strictEqual(hero.findComponent(ModelComponent)?.model, "knight");
   });
 
   test("declares and builds the assets of the scenes its prefabs include", async() => {
@@ -163,7 +163,7 @@ describe("Systems.FileScene", () => {
     const [castle] = sm.tree.children;
     const [hero] = castle.children;
     assert.ok(declaredAssets(scene).some((reference) => reference.equals(assets.reference("knight"))));
-    assert.strictEqual(hero.findComponent(ModelComponent)!.model, "knight");
+    assert.strictEqual(hero.findComponent(ModelComponent)?.model, "knight");
   });
 
   test("declares and builds the asset an instance override puts in a slot", async() => {
@@ -190,7 +190,7 @@ describe("Systems.FileScene", () => {
 
     const [hero] = sm.tree.children[0].children;
     assert.ok(declaredAssets(scene).some((reference) => reference.equals(assets.reference("mage"))));
-    assert.strictEqual(hero.findComponent(ModelComponent)!.model, "mage");
+    assert.strictEqual(hero.findComponent(ModelComponent)?.model, "mage");
   });
 
   test("captures a prefab instance as the actors it expanded", async() => {
@@ -244,7 +244,8 @@ describe("Systems.FileScene", () => {
     sm.beginFrame();
 
     const [hero] = sm.tree.children;
-    const model = hero.findComponent(ModelComponent)!;
+    const model = hero.findComponent(ModelComponent);
+    assert.ok(model);
     assert.strictEqual(sm.tree.children.length, 1);
     assert.strictEqual(model.actor, hero);
     assert.strictEqual(model.model, "knight");
@@ -270,7 +271,7 @@ describe("Systems.FileScene", () => {
       sm.beginFrame();
 
       const [hero, ghost] = sm.tree.children;
-      assert.strictEqual(hero.findComponent(ModelComponent)!.model, "knight");
+      assert.strictEqual(hero.findComponent(ModelComponent)?.model, "knight");
       assert.strictEqual(ghost.findComponent(ModelComponent), null);
       assert.deepEqual(warnings().map(([, meta]) => meta), [{
         actor: "ghost",

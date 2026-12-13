@@ -63,7 +63,8 @@ describe("narrowPixelCommand", () => {
   test("keeps the painted entries at the given indices", () => {
     const narrowed = narrowPixelCommand(stroke(), [1]);
 
-    assert.deepStrictEqual(pixelCommandKeys(narrowed!), ["3,4"]);
+    assert.ok(narrowed);
+    assert.deepStrictEqual(pixelCommandKeys(narrowed), ["3,4"]);
   });
 
   test("cannot narrow a UV region write", () => {

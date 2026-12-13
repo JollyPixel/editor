@@ -34,7 +34,10 @@ function button(
   element: VersionBanner,
   id: string
 ): Button {
-  return element.shadowRoot!.querySelector<Button>(`#${id}`)!;
+  const found = element.renderRoot.querySelector<Button>(`#${id}`);
+  assert.ok(found);
+
+  return found;
 }
 
 function listen(
@@ -62,9 +65,9 @@ describe("VersionBanner", () => {
 
     button(element, "back-to-current").click();
 
-    assert.equal(element.shadowRoot!.querySelector(".tag")?.textContent, "v1");
+    assert.equal(element.renderRoot.querySelector(".tag")?.textContent, "v1");
     assert.equal(
-      element.shadowRoot!.querySelector(".detail")?.textContent,
+      element.renderRoot.querySelector(".detail")?.textContent,
       "02/12 · before lighting"
     );
     assert.deepEqual(events, ["change null"]);

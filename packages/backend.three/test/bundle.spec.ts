@@ -51,7 +51,9 @@ describe("@jolly-pixel/backend.three bundle", () => {
     );
     for (const chunk of eager) {
       for (const name of chunk.imports) {
-        eager.add(chunks.get(name)!);
+        const imported = chunks.get(name);
+        assert.ok(imported, name);
+        eager.add(imported);
       }
     }
 

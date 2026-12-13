@@ -89,6 +89,16 @@ function renderToolbar(
   return container.querySelector("[part=uv-toolbar]");
 }
 
+function netOption(
+  toolbar: Element,
+  id: string
+): HTMLButtonElement {
+  const button = toolbar.querySelector<HTMLButtonElement>(`[part=uv-net-option][data-net="${id}"]`);
+  assert.ok(button);
+
+  return button;
+}
+
 describe("UvToolbarController", () => {
   test("renders no toolbar when no region is selected and no action applies", () => {
     const controller = makeToolbar(makeCanvas(null));
@@ -108,21 +118,23 @@ describe("UvToolbarController", () => {
     const fake = makeCanvas("block", ["front", "back", "left", "right", "top", "bottom", "top.1"]);
     const library = new UvNetLibrary();
     const controller = makeToolbar(fake, library);
-    const capsOnly = library.create("Caps", [[["top", "top.1"]]])!;
-    const toolbar = renderToolbar(controller)!;
-    function option(
-      id: string
-    ): HTMLButtonElement {
-      return toolbar.querySelector<HTMLButtonElement>(`[part=uv-net-option][data-net="${id}"]`)!;
-    }
+    const capsOnly = library.create("Caps", [[["top", "top.1"]]]);
+    assert.ok(capsOnly);
+    const toolbar = renderToolbar(controller);
+    assert.ok(toolbar);
 
-    option("cross").click();
-    option(capsOnly.id).click();
-    option("packed").click();
+    netOption(toolbar, "cross").click();
+    netOption(toolbar, capsOnly.id).click();
+    netOption(toolbar, "packed").click();
 
-    assert.strictEqual(option("cross").title, "Missing slots: top.1");
-    assert.strictEqual(option("cross").getAttribute("aria-disabled"), "true");
-    assert.strictEqual(option(capsOnly.id).title, "Missing slots: front, back, left, right, bottom");
-    assert.deepStrictEqual(fake.unfolded, [["block", library.get("packed")!.net]]);
+    assert.strictEqual(netOption(toolbar, "cross").title, "Missing slots: top.1");
+    assert.strictEqual(netOption(toolbar, "cross").getAttribute("aria-disabled"), "true");
+    assert.strictEqual(
+      netOption(toolbar, capsOnly.id).title,
+      "Missing slots: front, back, left, right, bottom"
+    );
+    const packedPreset = library.get("packed");
+    assert.ok(packedPreset);
+    assert.deepStrictEqual(fake.unfolded, [["block", packedPreset.net]]);
   });
 });

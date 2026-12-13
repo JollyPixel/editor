@@ -39,7 +39,7 @@ export class HoleStroke implements BrushStroke {
   #spacer: StampSpacer;
   #cadence = new CommitCadence();
   #tiles: HoleTiles = new Map();
-  #pending = new Map<TileKey, TileCoord>();
+  #pending = new Set<TileKey>();
   #ended = false;
 
   constructor(
@@ -97,17 +97,17 @@ export class HoleStroke implements BrushStroke {
       });
       for (const tile of tiles) {
         changed.set(tile.key, tile);
-        this.#pending.set(tile.key, tile);
+        this.#pending.add(tile.key);
       }
     }
     if (changed.size > 0) {
-      preview.writeHoles([...changed.keys()].map((key) => this.#tiles.get(key)!));
+      preview.writeHoles([...this.#tiles].flatMap(([key, patch]) => (changed.has(key) ? [patch] : [])));
       this.#cadence.touch(changed.values());
     }
   }
 
   #commit(): void {
-    const patches = [...this.#pending.keys()].map((key) => this.#tiles.get(key)!);
+    const patches = [...this.#tiles].flatMap(([key, patch]) => (this.#pending.has(key) ? [patch] : []));
     this.#pending.clear();
     this.#cadence.reset();
     if (patches.length > 0) {

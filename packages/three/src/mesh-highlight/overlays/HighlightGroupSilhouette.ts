@@ -220,8 +220,7 @@ function visibleMeshes(
 ): Set<THREE.Mesh> {
   const meshes = new Set<THREE.Mesh>();
   const pending = [root];
-  while (pending.length > 0) {
-    const object = pending.pop()!;
+  for (let object = pending.pop(); object !== undefined; object = pending.pop()) {
     if (!object.visible || isHighlightOverlay(object)) {
       continue;
     }

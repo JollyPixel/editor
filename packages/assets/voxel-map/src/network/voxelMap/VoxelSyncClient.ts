@@ -49,9 +49,11 @@ export class VoxelSyncClient extends CommandSync<
     this.#reconciler = reconciler;
     this.#onCommand = (command, { origin }) => {
       if (origin === "local" && isVoxelWorldCommand(command)) {
-        reconciler.capture(
-          this.sendChange(command, edits.trackedChange(command)!)
-        );
+        const change = edits.trackedChange(command);
+        if (change === undefined) {
+          throw new Error("VoxelSyncClient: a local command has no tracked change.");
+        }
+        reconciler.capture(this.sendChange(command, change));
       }
       reconciler.observe();
     };

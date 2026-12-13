@@ -144,7 +144,9 @@ describe("dependency edges on lifecycle events", () => {
     await harness.source.write("outside.link", linkContent("a"));
 
     (await harness.reconciler.reconcile()).unwrap();
-    const assetId = harness.assetIndex.byPath("outside.link")!.id;
+    const link = harness.assetIndex.byPath("outside.link");
+    assert.ok(link);
+    const assetId = link.id;
     assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
       linkReference("a")
     ]);

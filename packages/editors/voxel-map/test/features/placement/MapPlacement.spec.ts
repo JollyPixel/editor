@@ -87,7 +87,10 @@ function setup() {
 function readTemplate(
   world: VoxelWorld
 ): string {
-  return world.templates.createFromLayer("Draft", { name: "Draft" })!.id;
+  const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
+  assert.ok(draftTemplate);
+
+  return draftTemplate.id;
 }
 
 describe("MapPlacement session", () => {
@@ -96,7 +99,8 @@ describe("MapPlacement session", () => {
 
     placement.placeTemplate(readTemplate(world), { x: 3.6, y: 0.2, z: -1.5 });
 
-    const current = placement.current!;
+    const current = placement.current;
+    assert.ok(current);
     assert.equal(placement.placing, true);
     assert.deepEqual(current.placement.position, { x: 4, y: 0, z: -1 });
     assert.equal(current.placement.transform, VoxelTransform.Identity);
@@ -131,18 +135,20 @@ describe("MapPlacement session", () => {
   test("mirrors in place and keeps turning around the pivot", () => {
     const { world, placement } = setup();
     placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
-    const before = placement.current!.bounds;
+    assert.ok(placement.current);
+    const before = placement.current.bounds;
 
     for (const transform of [{ flipX: true }, { flipY: true }, { flipZ: true }]) {
       placement.turn(transform);
 
-      assert.deepEqual(placement.current!.bounds, before);
+      assert.ok(placement.current);
+      assert.deepEqual(placement.current.bounds, before);
     }
 
-    const pivot = placement.current!.placement.position;
+    const pivot = placement.current.placement.position;
     placement.turn({ rotation: 1 });
 
-    assert.deepEqual(placement.current!.placement.position, pivot);
+    assert.deepEqual(placement.current.placement.position, pivot);
   });
 
   test("ignores identity turns and edits without a session", () => {

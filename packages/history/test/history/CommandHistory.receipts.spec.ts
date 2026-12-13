@@ -12,7 +12,8 @@ describe("CommandHistory receipts", () => {
   test("ignores peer edits ordered before the step, and undoes with the step's version", () => {
     const { history, document } = setup({ synced: true });
 
-    const change = document.set("a", 1)!;
+    const change = document.set("a", 1);
+    assert.ok(change);
     document.peer("a", 4, "alice");
     document.echo("a", 1);
     document.receipts.confirm(change, 12);
@@ -20,7 +21,9 @@ describe("CommandHistory receipts", () => {
     assert.equal(history.undo("build"), true);
     assert.deepEqual(document.bases, [12]);
 
-    document.receipts.confirm(document.set("a", 1)!, 20);
+    const changeA = document.set("a", 1);
+    assert.ok(changeA);
+    document.receipts.confirm(changeA, 20);
     document.peer("a", 6, "alice");
     assert.equal(history.state("build").canUndo, false, "after its version, the peer edit counts");
   });
@@ -37,7 +40,9 @@ describe("CommandHistory receipts", () => {
   test("a confirmation without a version still settles the step", () => {
     const { history, document } = setup({ synced: true });
 
-    document.receipts.confirm(document.set("a", 1)!, undefined);
+    const changeA = document.set("a", 1);
+    assert.ok(changeA);
+    document.receipts.confirm(changeA, undefined);
     document.peer("a", 4, "alice");
 
     assert.equal(history.state("build").canUndo, false);
@@ -46,7 +51,9 @@ describe("CommandHistory receipts", () => {
   test("an edit the server refuses refuses its step", () => {
     const { history, document } = setup({ synced: true });
 
-    document.receipts.refuse(document.set("a", 1)!);
+    const changeA = document.set("a", 1);
+    assert.ok(changeA);
+    document.receipts.refuse(changeA);
 
     assert.deepEqual(history.state("build").refused, [
       { label: "Set a", refused: { reason: "server" } }
@@ -55,11 +62,15 @@ describe("CommandHistory receipts", () => {
 
   test("an undo the server refuses puts the step back refused and drops its redo", () => {
     const { history, document } = setup({ synced: true });
-    document.receipts.confirm(document.set("a", 1)!, 3);
+    const changeA = document.set("a", 1);
+    assert.ok(changeA);
+    document.receipts.confirm(changeA, 3);
 
     history.undo("build");
     assert.equal(history.state("build").canRedo, true);
-    document.receipts.refuse(document.changes.at(-1)!);
+    const change = document.changes.at(-1);
+    assert.ok(change);
+    document.receipts.refuse(change);
 
     const state = history.state("build");
     assert.deepEqual(
@@ -74,7 +85,10 @@ describe("CommandHistory receipts", () => {
     const change = history.record("build", "Both", () => {
       document.set("cursor", 1);
 
-      return document.set("a", 1)!;
+      const changeA = document.set("a", 1);
+      assert.ok(changeA);
+
+      return changeA;
     });
     document.receipts.confirm(change, 3);
     document.peer("a", 4, "alice");
@@ -88,7 +102,8 @@ describe("CommandHistory receipts", () => {
     const { history, document, activate } = setup({ synced: true });
     activate(null);
 
-    const change = document.set("a", 1)!;
+    const change = document.set("a", 1);
+    assert.ok(change);
     document.receipts.confirm(change, 2);
     document.receipts.refuse(change);
 

@@ -34,13 +34,13 @@ export function skirtMasks(
     }
     index.set(alignedKey(node.x, node.z, node.size), node);
   }
-  const sizes = [...bySize.keys()].sort((left, right) => left - right);
+  const levels = [...bySize].sort(([left], [right]) => left - right);
   function nodeAt(
     x: number,
     z: number
   ): NodeArea | undefined {
-    for (const size of sizes) {
-      const node = bySize.get(size)!.get(alignedKey(x, z, size));
+    for (const [size, index] of levels) {
+      const node = index.get(alignedKey(x, z, size));
       if (node !== undefined) {
         return node;
       }

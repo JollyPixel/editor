@@ -50,7 +50,8 @@
   "dependencies": {
     "@openally/emitt": "1.1.0",
     "@openally/result": "3.1.0",
-    "idb": "8.0.4"
+    "idb": "8.0.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@jolly-pixel/bench": "workspace:*",

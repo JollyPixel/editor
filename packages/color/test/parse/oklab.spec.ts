@@ -42,10 +42,11 @@ describe("parseColor / oklch and oklab", () => {
   });
 
   test("treats none as zero", () => {
-    assert.equal(
-      formatHex(parseColor("oklch(0.5 none none)")!),
-      formatHex(parseColor("oklch(0.5 0 0)")!)
-    );
+    const color = parseColor("oklch(0.5 none none)");
+    assert.ok(color);
+    const zero = parseColor("oklch(0.5 0 0)");
+    assert.ok(zero);
+    assert.equal(formatHex(color), formatHex(zero));
   });
 
   test("maps out of gamut values into sRGB", () => {

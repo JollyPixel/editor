@@ -6,6 +6,7 @@ import {
   nothing,
   type TemplateResult
 } from "lit";
+import { query } from "lit/decorators.js";
 import { FrameRate } from "@jolly-pixel/asset.voxel-animation/client";
 import {
   type ContextMenu,
@@ -237,8 +238,12 @@ export class Timeline extends LitElement {
     }
   });
   #drag: KeyDrag | null = null;
+
+  @query("jolly-context-menu")
+  declare private menu: ContextMenu;
+
   #menu = new ContextMenuController(
-    () => this.renderRoot.querySelector<ContextMenu>("jolly-context-menu")!,
+    () => this.menu,
     () => MenuSession.EMPTY
   );
 

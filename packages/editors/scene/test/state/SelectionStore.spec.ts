@@ -13,8 +13,10 @@ describe("SelectionStore", () => {
   test("drops the actors the document removes or loses in a reset", () => {
     const document = new SceneDocument();
     const selection = new SelectionStore(document, NO_EXPANDED_ACTORS);
-    const first = document.addActor({ name: "First" })!;
-    const second = document.addActor({ name: "Second" })!;
+    const first = document.addActor({ name: "First" });
+    assert.ok(first !== null);
+    const second = document.addActor({ name: "Second" });
+    assert.ok(second !== null);
     selection.select([first, second]);
 
     document.remove(first);
@@ -46,7 +48,8 @@ describe("SelectionStore component focus", () => {
     const ownerId = document.addActor({
       name: "Owner",
       components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(ownerId !== null);
 
     selection.focus({ ownerId, componentId: "light" });
     assert.deepEqual(
@@ -64,7 +67,8 @@ describe("SelectionStore component focus", () => {
     const ownerId = document.addActor({
       name: "Owner",
       components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(ownerId !== null);
     selection.focus({ ownerId, componentId: "light" });
 
     document.addActor({ name: "Other" });

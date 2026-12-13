@@ -83,8 +83,8 @@ export class ShapeSelect {
       seed(width - 1, y);
     }
 
-    while (stack.length > 0) {
-      const { x, y } = stack.pop()!;
+    for (let point = stack.pop(); point !== undefined; point = stack.pop()) {
+      const { x, y } = point;
       if (x + 1 < width) {
         seed(x + 1, y);
       }

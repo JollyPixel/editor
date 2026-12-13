@@ -27,8 +27,10 @@ describe("PixelArtCanvas — uv overflow", () => {
 
       drag(manager, { x: 84, y: 84 }, { x: 44, y: 84 });
 
+      const uvRegion = manager.uv.get(region.id);
+      assert.ok(uvRegion);
       assert.deepEqual(
-        manager.uv.get(region.id)!.slotRect("front"),
+        uvRegion.slotRect("front"),
         { x: expected, y: 0, width: 4, height: 4 }
       );
       manager.destroy();
@@ -51,14 +53,17 @@ describe("PixelArtCanvas — uv overflow", () => {
 
     manager.uv.overflow = 2;
     const { x, y } = manager.camera;
-    const limit = outline()!;
+    const limit = outline();
+    assert.ok(limit);
     assert.deepEqual(
       ["x", "y", "width", "height"].map((name) => Number(limit.getAttribute(name))),
       [x - 8, y - 8, 48, 48]
     );
-    assert.equal(label()!.textContent, "UV limit");
-    assert.equal(Number(label()!.getAttribute("x")), x - 8);
-    assert.ok(Number(label()!.getAttribute("y")) < y - 8);
+    const text = label();
+    assert.ok(text);
+    assert.equal(text.textContent, "UV limit");
+    assert.equal(Number(text.getAttribute("x")), x - 8);
+    assert.ok(Number(text.getAttribute("y")) < y - 8);
 
     manager.uv.overflow = Infinity;
     assert.equal(outline(), null);

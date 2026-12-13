@@ -124,7 +124,12 @@ async function loadSignals(
       actors = actor?.children ?? [];
     }
 
-    return actor!.findComponent(type)!;
+    assert.ok(actor);
+
+    const component = actor.findComponent(type);
+    assert.ok(component);
+
+    return component;
   }
 
   return { ...setup, scene, find };

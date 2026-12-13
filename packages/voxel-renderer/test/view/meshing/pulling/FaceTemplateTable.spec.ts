@@ -43,7 +43,8 @@ function templateTexels(
   table: FaceTemplateTable,
   id: number
 ): Float32Array {
-  const data = table.texture.image.data as Float32Array;
+  const data = table.texture.image.data;
+  assert.ok(data instanceof Float32Array);
   const offset = id * FACE_TEMPLATE_TEXELS * 4;
 
   return data.subarray(offset, offset + (FACE_TEMPLATE_TEXELS * 4));

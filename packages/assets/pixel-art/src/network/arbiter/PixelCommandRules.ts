@@ -13,14 +13,16 @@ import type { PixelWireCommand } from "../protocol/types.ts";
 import {
   narrowPixelCommand,
   normalMapKeys,
-  paintedPositions,
   paletteKey,
   pixelKey,
   uvNetKey,
   uvRegionKeys,
   uvWriteKeys
 } from "../protocol/PixelCommandKeys.ts";
-import { selectEditPixels } from "../protocol/PixelWireCodec.ts";
+import {
+  selectEditPixels,
+  strokePositions
+} from "../protocol/PixelWireCodec.ts";
 
 export const PIXEL_COMMAND_RULES: network.KeyedCommandArbiterOptions<
   PixelWireCommand,
@@ -37,7 +39,7 @@ function acceptsPixelCommand(
 ): boolean {
   switch (command.action) {
     case "stroke":
-      return paintedPositions(command)!.length > 0;
+      return strokePositions(command.metadata).length > 0;
     case "select-edit": {
       const { positions, colors } = selectEditPixels(command.metadata);
 
@@ -69,10 +71,14 @@ function pixelCommandWrites(
 ): network.ConflictWrites {
   switch (command.action) {
     case "stroke":
+      return {
+        scope: "pixels",
+        keys: strokePositions(command.metadata).map(pixelKey)
+      };
     case "select-edit":
       return {
         scope: "pixels",
-        keys: paintedPositions(command)!.map(pixelKey)
+        keys: selectEditPixels(command.metadata).positions.map(pixelKey)
       };
     case "global-fill":
       return {

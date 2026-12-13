@@ -201,7 +201,8 @@ describe("Behavior bindings", () => {
     const second = actor.addComponentAndGet(Mover);
 
     actor.awake();
-    first.offset!.x = 1;
+    assert.ok(first.offset);
+    first.offset.x = 1;
 
     assert.deepEqual(second.offset, { x: 0, y: 0, z: 0 });
   });

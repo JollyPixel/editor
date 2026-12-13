@@ -208,7 +208,9 @@ describe("SceneTree templates", () => {
     assert.equal(tree.template("T")?.exported, true);
 
     tree.apply({ action: "template-exported", id: "T", exported: false });
-    assert.equal("exported" in tree.template("T")!, false);
+    const templateT = tree.template("T");
+    assert.ok(templateT);
+    assert.equal("exported" in templateT, false);
   });
 
   test("depends on the scenes its instances take templates from and rebinds them", () => {

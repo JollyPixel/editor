@@ -6,13 +6,12 @@ import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 
 // CONSTANTS
 const kOverridesSchema = z.record(z.string(), z.unknown());
+const kPreferenceRowSchema = z.object({
+  scope: z.string(),
+  overrides: z.string()
+});
 
 export type PreferenceOverrides = Readonly<Record<string, unknown>>;
-
-interface PreferenceRow {
-  scope: string;
-  overrides: string;
-}
 
 export class PreferenceRepository {
   #db: SqliteDatabase;
@@ -50,7 +49,8 @@ export class PreferenceRepository {
   findAll(
     accountId: string
   ): Map<string, PreferenceOverrides> {
-    const rows = this.#db.all<PreferenceRow>(
+    const rows = this.#db.all(
+      kPreferenceRowSchema,
       "SELECT scope, overrides FROM preferences WHERE user_id = ? ORDER BY scope",
       accountId
     );

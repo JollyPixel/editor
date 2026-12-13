@@ -112,7 +112,10 @@ export async function readHeightGrid(
   const heights = new Float32Array(width * height).fill(Infinity);
   const range = { min: Infinity, max: -Infinity };
   for await (const chunk of chunks) {
-    const source = tierOfSampleCount(chunk.heights.length)!;
+    const source = tierOfSampleCount(chunk.heights.length);
+    if (source === null) {
+      continue;
+    }
     const sourceSize = { width: chunkResolution(source), height: chunkResolution(source) };
     const fitted = fitGrid(chunk.heights, sourceSize, { width: resolution, height: resolution });
     for (const value of fitted) {

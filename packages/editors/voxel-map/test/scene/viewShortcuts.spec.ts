@@ -51,7 +51,9 @@ function setup() {
       blockId: 1
     }
   ]);
-  world.findLayer("Hidden")!.visible = false;
+  const hiddenLayer = world.findLayer("Hidden");
+  assert.ok(hiddenLayer);
+  hiddenLayer.visible = false;
   world.objectLayers.add("Triggers");
   world.objectLayers.addObject("Triggers", {
     id: "obj_1",

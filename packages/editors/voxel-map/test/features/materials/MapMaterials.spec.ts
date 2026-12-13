@@ -79,7 +79,8 @@ describe("MapMaterials", () => {
       [block(GRASS_ID, "terrain/gold")],
       [new MaterialGroup({ id: "terrain/gold", roughness: 0.4 })]
     );
-    const gold = materials.findForBlock(GRASS_ID)!;
+    const gold = materials.findForBlock(GRASS_ID);
+    assert.ok(gold);
 
     assert.equal(materials.refinish(gold, { metalness: 1 }), true);
     assert.equal(materials.refinish(gold, { metalness: 1 }), false);
@@ -104,7 +105,8 @@ describe("MapMaterials", () => {
         })
       ]
     );
-    const gold = materials.findForBlock(GRASS_ID)!;
+    const gold = materials.findForBlock(GRASS_ID);
+    assert.ok(gold);
 
     assert.equal(materials.resetFinish(gold, ["roughness", "metalness"]), true);
     const surfaceReset = document.materialGroups.get("terrain/gold");
@@ -124,7 +126,8 @@ describe("MapMaterials", () => {
       [block(GRASS_ID, "terrain/glow")],
       [new MaterialGroup({ id: "terrain/glow" })]
     );
-    const glow = materials.findForBlock(GRASS_ID)!;
+    const glow = materials.findForBlock(GRASS_ID);
+    assert.ok(glow);
 
     assert.equal(materials.refinish(glow, { lightLevel: 12 }), true);
     assert.equal(materials.refinish(glow, { lightLevel: 16 }), false);
@@ -136,7 +139,9 @@ describe("MapMaterials", () => {
   it("defines the finish of a material only its blocks named", () => {
     const { document, materials } = setupMaterials([block(GRASS_ID, "terrain/wet")]);
 
-    assert.equal(materials.refinish(materials.findForBlock(GRASS_ID)!, { roughness: 0.2 }), true);
+    const material = materials.findForBlock(GRASS_ID);
+    assert.ok(material);
+    assert.equal(materials.refinish(material, { roughness: 0.2 }), true);
 
     assert.equal(document.materialGroups.get("terrain/wet")?.roughness, 0.2);
   });

@@ -112,10 +112,10 @@ describe("appearance", () => {
     function order(
       key: string
     ): number {
-      return harness
-        .handle(key)
-        .getObjectByName("transform-handle-visual")!
-        .renderOrder;
+      const visual = harness.handle(key).getObjectByName("transform-handle-visual");
+      assert.ok(visual);
+
+      return visual.renderOrder;
     }
 
     assert.ok(order("z-positive") > order("x-positive"));
@@ -137,13 +137,11 @@ describe("appearance", () => {
 
     const center = harness.handle("center");
     const axis = harness.handle("z-positive");
-    const centerOrder = center
-      .getObjectByName("transform-handle-outline")!
-      .renderOrder;
-    const axisOrder = axis
-      .getObjectByName("transform-handle-visual")!
-      .renderOrder;
-    assert.ok(centerOrder > axisOrder);
+    const outline = center.getObjectByName("transform-handle-outline");
+    const visual = axis.getObjectByName("transform-handle-visual");
+    assert.ok(outline);
+    assert.ok(visual);
+    assert.ok(outline.renderOrder > visual.renderOrder);
 
     harness.controls.dispose();
   });

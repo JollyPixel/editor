@@ -24,7 +24,8 @@ describe("TemplateEditing.open", () => {
 
     assert.equal(editing.open("house"), true);
 
-    const draft = world.findLayerById(DRAFT_LAYER)!;
+    const draft = world.findLayerById(DRAFT_LAYER);
+    assert.ok(draft);
     assert.equal(draft.visible, false);
     assert.equal(draft.voxelCount, 2);
     assert.deepEqual(
@@ -35,13 +36,17 @@ describe("TemplateEditing.open", () => {
 
   test("shows only the draft, selects it and frames it", () => {
     const { world, view, selection, context, camera, editing } = templateEditingFixture();
-    const ground = world.findLayer("Ground")!.id;
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    const ground = groundLayer.id;
 
     editing.open("house");
 
     assert.equal(shownInView(world, view, DRAFT_LAYER), true);
     assert.equal(shownInView(world, view, ground), false);
-    assert.equal(selection.voxelLayer, world.findLayerById(DRAFT_LAYER)!.name);
+    const layer = world.findLayerById(DRAFT_LAYER);
+    assert.ok(layer);
+    assert.equal(selection.voxelLayer, layer.name);
     assert.equal(context.draft?.layerId, DRAFT_LAYER);
     assert.equal(camera.framed.length, 1);
     assert.equal(camera.framed[0]?.isEmpty(), false);
@@ -72,8 +77,12 @@ describe("TemplateEditing history", () => {
     paintDraft(world, 2);
     assert.equal(history.undo(), true);
 
-    assert.equal(world.findLayerById(DRAFT_LAYER)!.voxelCount, 2);
-    assert.equal(world.findLayer("Ground")!.voxelCount, 3);
+    const layer = world.findLayerById(DRAFT_LAYER);
+    assert.ok(layer);
+    assert.equal(layer.voxelCount, 2);
+    const groundLayer = world.findLayer("Ground");
+    assert.ok(groundLayer);
+    assert.equal(groundLayer.voxelCount, 3);
     assert.equal(history.undo(), false);
 
     editing.close();
@@ -89,7 +98,8 @@ describe("TemplateEditing.apply", () => {
 
     assert.equal(editing.apply(), true);
 
-    const house = world.templates.get("house")!;
+    const house = world.templates.get("house");
+    assert.ok(house);
     assert.equal(house.name, "House");
     assert.equal(house.voxelCount, 3);
     assert.deepEqual(house.size, { x: 3, y: 1, z: 1 });
@@ -97,13 +107,15 @@ describe("TemplateEditing.apply", () => {
 
   test("keeps the pivot on the same cell when the draft grows below its corner", () => {
     const { world, editing } = templateEditingFixture();
-    const before = world.templates.get("house")!.pivot;
+    const houseTemplate = world.templates.get("house");
+    assert.ok(houseTemplate);
+    const before = houseTemplate.pivot;
     editing.open("house");
     paintDraft(world, -2);
 
     editing.apply();
 
-    assert.deepEqual(world.templates.get("house")!.pivot, {
+    assert.deepEqual(world.templates.get("house")?.pivot, {
       x: before.x + 1,
       y: before.y,
       z: before.z
@@ -117,7 +129,9 @@ describe("TemplateEditing.apply", () => {
 
     assert.equal(editing.apply(), false);
 
-    world.removeVoxelBulk(world.findLayerById(DRAFT_LAYER)!.name, [
+    const layer = world.findLayerById(DRAFT_LAYER);
+    assert.ok(layer);
+    world.removeVoxelBulk(layer.name, [
       { position: { x: -1, y: 0, z: 0 } },
       { position: { x: 0, y: 0, z: 0 } }
     ]);

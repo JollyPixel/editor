@@ -145,13 +145,18 @@ describe("HighlightResolver", () => {
 
   test("drops peer indicators on culled objects and keeps the local hover", () => {
     const { state, peers, visibility, resolver } = createHarness({ visibility: true });
-    state.findTarget("box")!.position.set(0, 0, 10);
-    state.findTarget("sphere")!.position.set(0, 0, 10);
+    const boxTarget = state.findTarget("box");
+    assert.ok(boxTarget);
+    boxTarget.position.set(0, 0, 10);
+    const sphereTarget = state.findTarget("sphere");
+    assert.ok(sphereTarget);
+    sphereTarget.position.set(0, 0, 10);
     state.hover("box");
     peers.select("peer-a", "box");
     peers.hover("peer-b", "sphere");
 
-    visibility!.update();
+    assert.ok(visibility);
+    visibility.update();
 
     assert.deepStrictEqual(summarize(resolver), [
       { objectId: "box", role: "hover", source: "local", peerId: undefined }
@@ -160,7 +165,9 @@ describe("HighlightResolver", () => {
 
   test("uses the per-object technique over the default one", () => {
     const { state, resolver } = createHarness();
-    state.register("sphere", state.findTarget("sphere")!, { technique: "silhouette" });
+    const sphereTarget = state.findTarget("sphere");
+    assert.ok(sphereTarget);
+    state.register("sphere", sphereTarget, { technique: "silhouette" });
     state.select("box");
     state.hover("sphere");
 

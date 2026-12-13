@@ -4,6 +4,7 @@ import path from "node:path";
 
 // Import Third-party Dependencies
 import ts from "typescript";
+import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import {
@@ -20,6 +21,9 @@ import {
 const kPackageDir = path.join(import.meta.dirname, "..");
 const kOutDir = path.join(kPackageDir, "dist", "types");
 const kImporter = path.join(kPackageDir, "script.ts");
+const kManifestSchema = z.object({
+  name: z.optional(z.string())
+});
 
 const modules = new Set([
   ...SCRIPT_IMPORTS.modules,
@@ -97,7 +101,7 @@ function virtualFiles(
       continue;
     }
     const text = fs.readFileSync(manifest, "utf-8");
-    const { name } = JSON.parse(text) as { name?: string; };
+    const { name } = kManifestSchema.parse(JSON.parse(text));
     if (name === undefined) {
       continue;
     }

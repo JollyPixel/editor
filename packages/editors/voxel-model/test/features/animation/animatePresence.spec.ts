@@ -97,7 +97,8 @@ describe("AnimatePresence", () => {
   test("sends a newly shown clip without waiting for the throttle", () => {
     const { model, presence, published } = createHarness();
     model.tab.activate("animate");
-    const run = model.set.addClip({ id: "run", name: "Run", length: 24000 })!;
+    const run = model.set.addClip({ id: "run", name: "Run", length: 24000 });
+    assert.ok(run !== null);
 
     model.animationFocus.focusClip("walk", run);
     assert.deepEqual(lastPublished(published, "animateCursor"), {

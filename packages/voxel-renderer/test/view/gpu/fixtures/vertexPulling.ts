@@ -230,7 +230,10 @@ export async function renderParityScene(
   }
   view.flush();
 
-  const chunks = view.root.getObjectByName("VoxelView:chunks")!;
+  const chunks = view.root.getObjectByName("VoxelView:chunks");
+  if (chunks === undefined) {
+    throw new Error("The voxel view has no chunk group.");
+  }
   const probes = swapProbeMeshes(chunks, options);
 
   const scene = new THREE.Scene();

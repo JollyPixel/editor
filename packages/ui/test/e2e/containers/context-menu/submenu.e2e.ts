@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import {
   test,
@@ -22,7 +25,7 @@ async function settledBox(
     )
   ));
 
-  return (await locator.boundingBox())!;
+  return (await measureBox(locator));
 }
 
 async function chevronOffset(
@@ -30,8 +33,8 @@ async function chevronOffset(
   name: string
 ) {
   const item = menuItem(page, name);
-  const chevron = (await item.locator(".chevron").boundingBox())!;
-  const label = (await item.locator(".label").boundingBox())!;
+  const chevron = await measureBox(item.locator(".chevron"));
+  const label = await measureBox(item.locator(".label"));
 
   return chevron.x - label.x;
 }
@@ -123,8 +126,8 @@ test.describe("Context menu submenus", () => {
 
     expect(await chevronOffset(page, "Add")).toBeGreaterThan(0);
     expect(await chevronMirrored(page, "Add")).toBe(true);
-    const addLabel = (await menuItem(page, "Add").locator(".label").boundingBox())!;
-    const renameLabel = (await menuItem(page, "Rename").locator(".label").boundingBox())!;
+    const addLabel = await measureBox(menuItem(page, "Add").locator(".label"));
+    const renameLabel = await measureBox(menuItem(page, "Rename").locator(".label"));
     expect(Math.abs(addLabel.x - renameLabel.x)).toBeLessThanOrEqual(1);
 
     await menuItem(page, "Add").hover();
@@ -164,7 +167,7 @@ test.describe("Context menu submenus", () => {
 
     const root = page.getByRole("menu", { name: "Row actions" });
     const submenu = page.getByRole("menu", { name: "More" });
-    await expect.poll(async() => (await root.boundingBox())!.x).toBeLessThan(400);
+    await expect.poll(async() => (await measureBox(root)).x).toBeLessThan(400);
     const rootBox = await settledBox(root);
     const submenuBox = await settledBox(submenu);
     expect(submenuBox.x + submenuBox.width).toBeLessThanOrEqual(rootBox.x + 1);

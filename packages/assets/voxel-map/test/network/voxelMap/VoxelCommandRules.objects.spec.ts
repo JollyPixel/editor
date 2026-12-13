@@ -45,7 +45,9 @@ function commit(
   command: VoxelMapNetworkCommand,
   state = createState()
 ): void {
-  arbiter.admit(state, command)!.commit();
+  const admission = arbiter.admit(state, command);
+  assert.ok(admission);
+  admission.commit();
 }
 
 const kHeader = {

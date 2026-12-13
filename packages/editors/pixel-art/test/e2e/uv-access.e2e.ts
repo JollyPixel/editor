@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import { test, expect } from "./fixtures.ts";
 import type { PixelDrawPanel } from "../../src/index.ts";
@@ -28,9 +31,9 @@ test("view keeps region visibility in the view options and opens them on hover",
     await toggle.setChecked(!checked);
     await expect(toggle).toBeChecked({ checked: !checked });
   }
-  const buttonBox = await trigger.boundingBox();
-  const menuBox = await menu.boundingBox();
-  expect(menuBox!.y).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
+  const buttonBox = await measureBox(trigger);
+  const menuBox = await measureBox(menu);
+  expect(menuBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
   await page.keyboard.press("Escape");
   await expect(menu).not.toBeVisible();
   await panel.changeUvAccess("none");
@@ -53,9 +56,14 @@ test("none removes every UV control and turns the fill clip off", async({ panel 
   await panel.modes.select("fill");
   await panel.modes.pick("fill", "Clip to UV");
   function uvClip() {
-    return panel.root.evaluate(
-      (element: PixelDrawPanel) => element.canvasManager!.tools.fill.uvClip
-    );
+    return panel.root.evaluate((element: PixelDrawPanel) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return canvasManager.tools.fill.uvClip;
+    });
   }
   expect(await uvClip()).toBe(true);
 
@@ -137,7 +145,7 @@ test("visibility popovers animate quickly and respect reduced motion", async({ p
       element.showPopover();
       const opacity = Number(getComputedStyle(element).opacity);
       const durations = element.getAnimations().map(
-        (animation) => Number(animation.effect!.getTiming().duration)
+        (animation) => Number(animation.effect?.getTiming().duration)
       );
 
       return { opacity, durations };

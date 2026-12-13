@@ -37,7 +37,8 @@
   "author": "MALAJ Alexandre <alexandre.malaj@gmail.com>",
   "license": "MIT",
   "dependencies": {
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "@jolly-pixel/backend.three": "workspace:*",

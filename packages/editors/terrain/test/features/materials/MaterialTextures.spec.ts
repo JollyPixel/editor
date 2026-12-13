@@ -162,7 +162,8 @@ describe("MaterialTextures", () => {
   test("maps sharing a texture lease it once, and release it once no material uses it", async() => {
     const { document, opened, released } = materialsSetup();
     document.updateMaterial(GROUND_MATERIAL.id, { albedo: texture("rock"), height: texture("rock") });
-    const sand = document.addMaterial({ albedo: texture("rock") })!;
+    const sand = document.addMaterial({ albedo: texture("rock") });
+    assert.ok(sand !== null);
     await settle();
     document.updateMaterial(GROUND_MATERIAL.id, { albedo: null, height: null });
     assert.deepEqual(released, []);
@@ -194,7 +195,9 @@ describe("MaterialTextures", () => {
     await settle();
     view.events.length = 0;
 
-    textures.get("grass")!.load(new TextEncoder().encode("grass-v2"));
+    const grassTexture = textures.get("grass");
+    assert.ok(grassTexture);
+    grassTexture.load(new TextEncoder().encode("grass-v2"));
     await settle();
 
     assert.deepEqual(view.writes().sort(), ["albedo 0 grass-v2@1024", "normal 0 grass-v2@1024"]);
@@ -205,7 +208,8 @@ describe("MaterialTextures", () => {
     const open = holdDecodes();
     document.updateMaterial(GROUND_MATERIAL.id, { albedo: texture("grass") });
     document.updateMaterial(GROUND_MATERIAL.id, { albedo: texture("sand") });
-    const rock = document.addMaterial({ albedo: texture("rock") })!;
+    const rock = document.addMaterial({ albedo: texture("rock") });
+    assert.ok(rock !== null);
     document.removeMaterial(rock);
     open();
     await settle();

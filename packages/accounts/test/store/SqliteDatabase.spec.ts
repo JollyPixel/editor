@@ -8,6 +8,9 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
 
@@ -17,13 +20,13 @@ const kSchema = `
   CREATE TABLE children (parent_id INTEGER REFERENCES parents (id));
 `;
 
-interface IdRow {
-  id: number;
-}
-
-interface JournalRow {
-  journal_mode: string;
-}
+const kIdRowSchema = z.object({
+  id: z.number()
+});
+const kJournalRowSchema = z.object({
+  journal_mode: z.string()
+});
+const kAnyRowSchema = z.record(z.string(), z.unknown());
 
 async function openWithSchema(): Promise<SqliteDatabase> {
   const db = await SqliteDatabase.open();
@@ -36,7 +39,7 @@ function parentIds(
   db: SqliteDatabase
 ): number[] {
   return db
-    .all<IdRow>("SELECT id FROM parents")
+    .all(kIdRowSchema, "SELECT id FROM parents")
     .map((row) => row.id);
 }
 
@@ -65,7 +68,7 @@ describe("SqliteDatabase.transaction", () => {
       }),
       failure
     );
-    assert.equal(db.get<IdRow>("SELECT id FROM parents"), undefined);
+    assert.equal(db.get(kIdRowSchema, "SELECT id FROM parents"), undefined);
   });
 });
 
@@ -85,7 +88,7 @@ describe("SqliteDatabase", () => {
     db.run("INSERT INTO parents (id) VALUES (?)", 2);
 
     const ids = [2, 1, 3].map(
-      (id) => db.get<IdRow>("SELECT id FROM parents WHERE id = ?", id)?.id
+      (id) => db.get(kIdRowSchema, "SELECT id FROM parents WHERE id = ?", id)?.id
     );
 
     assert.deepEqual(ids, [2, 1, undefined]);
@@ -106,11 +109,21 @@ describe("SqliteDatabase", () => {
   test("answers a repeated query after the schema changes", async() => {
     using db = await openWithSchema();
     db.run("INSERT INTO parents (id) VALUES (?)", 1);
-    assert.deepEqual(db.all("SELECT * FROM parents"), [{ id: 1 }]);
+    assert.deepEqual(db.all(kAnyRowSchema, "SELECT * FROM parents"), [{ id: 1 }]);
 
     db.exec("ALTER TABLE parents ADD COLUMN name TEXT DEFAULT 'root'");
 
-    assert.deepEqual(db.all("SELECT * FROM parents"), [{ id: 1, name: "root" }]);
+    assert.deepEqual(db.all(kAnyRowSchema, "SELECT * FROM parents"), [{ id: 1, name: "root" }]);
+  });
+
+  test("throws when a row does not match its schema", async() => {
+    using db = await openWithSchema();
+    db.run("INSERT INTO parents (id) VALUES (?)", 1);
+
+    assert.throws(
+      () => db.get(kJournalRowSchema, "SELECT id FROM parents"),
+      z.ZodError
+    );
   });
 
   test("closes once even when disposed after close", async() => {
@@ -133,7 +146,7 @@ describe("SqliteDatabase.open", () => {
 
     using reopened = await SqliteDatabase.open(location);
     assert.equal(
-      reopened.get<JournalRow>("PRAGMA journal_mode")?.journal_mode,
+      reopened.get(kJournalRowSchema, "PRAGMA journal_mode")?.journal_mode,
       "wal"
     );
     assert.deepEqual(parentIds(reopened), [3]);

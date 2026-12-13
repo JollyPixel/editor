@@ -56,11 +56,14 @@ test("the Detail mode refines a chunk the brushes then sculpt on its finer grid,
   await terrain.clickAt(centre.x, centre.z);
   await expect.poll(() => terrain.chunkTier(refined.x, refined.z)).toBe(4);
   const before = await terrain.confirmedSample(refined.x, refined.z, between.x, between.z);
+  if (before === null) {
+    throw new Error("The refined chunk has no confirmed sample.");
+  }
 
   await terrain.selectTool("raise");
   await terrain.clickAt(centre.x, centre.z);
   await expect.poll(() => terrain.confirmedSample(refined.x, refined.z, between.x, between.z))
-    .toBeGreaterThan(before!);
+    .toBeGreaterThan(before);
 
   await terrain.undo();
   await expect.poll(() => terrain.confirmedSample(refined.x, refined.z, between.x, between.z)).toBe(before);

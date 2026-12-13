@@ -29,7 +29,8 @@ describe("SoundTrack volume", () => {
     document.body.append(track);
     player.retune(player.mode.withApplySettings(true));
     await track.updateComplete;
-    const slider = track.shadowRoot!.querySelector("jolly-slider")!;
+    const slider = track.renderRoot.querySelector("jolly-slider");
+    assert.ok(slider);
 
     assert.equal(slider.value, 100);
 

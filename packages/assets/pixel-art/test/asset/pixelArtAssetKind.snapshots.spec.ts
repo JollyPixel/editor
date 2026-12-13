@@ -29,7 +29,11 @@ function liveProtocol(
 ): AssetLiveProtocol<PixelWireCommand> {
   const handler = pixelArtAssetKind();
 
-  return handler.commands!.live!(
+  assert.ok(handler.commands);
+
+  assert.ok(handler.commands.live);
+
+  return handler.commands.live(
     binding(state ?? handler.create("asset-1"))
   );
 }
@@ -45,17 +49,21 @@ describe("pixelArtAssetKind", () => {
       metadata: { size: { x: 8, y: 8 } }
     };
 
-    assert.strictEqual(protocol.correct!(resized, null), null);
+    assert.ok(protocol.correct);
+    assert.strictEqual(protocol.correct(resized, null), null);
   });
 
   test("live() encodes the snapshot pixels as a PNG", async() => {
     const handler = pixelArtAssetKind({ defaultSize: { x: 2, y: 2 } });
     const state = handler.create("asset-1");
     state.document.buffer.pixels().set(kRedTuple, 4);
-    const protocol = handler.commands!.live!(binding(state));
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(binding(state));
     const parser = new SchemaParser(pixelSnapshotSchema);
 
-    const encoded = await protocol.encodeSnapshot!() as PixelWireSnapshot;
+    assert.ok(protocol.encodeSnapshot);
+    const encoded = await protocol.encodeSnapshot() as PixelWireSnapshot;
     const { pixels, size } = encoded;
 
     assert.strictEqual(parser.parse(encoded).ok, true);
@@ -69,7 +77,9 @@ describe("pixelArtAssetKind", () => {
   test("live() snapshots a copy of the current buffer as raw bytes", () => {
     const handler = pixelArtAssetKind({ defaultSize: { x: 1, y: 1 } });
     const state = handler.create("asset-1");
-    const protocol = handler.commands!.live!(binding(state));
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(binding(state));
     const parser = new SchemaParser(pixelSnapshotSchema);
     state.document.buffer.pixels().set(kRedTuple);
 

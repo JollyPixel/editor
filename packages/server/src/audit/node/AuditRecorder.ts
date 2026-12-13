@@ -5,7 +5,6 @@ import {
   ASSET_DELETED,
   isAssetEventType,
   parseAssetEvent,
-  type AssetEvent,
   type CatalogActivity,
   type CatalogActivityEntry
 } from "@jolly-pixel/asset-server";
@@ -300,7 +299,7 @@ export class AuditRecorder implements AsyncDisposable {
     });
     if (
       checkpoint === undefined ||
-      !ASSET_CHECKPOINT_EVENT_TYPES.includes(checkpoint.eventType as AssetEvent["eventType"])
+      !ASSET_CHECKPOINT_EVENT_TYPES.some((type) => type === checkpoint.eventType)
     ) {
       return null;
     }

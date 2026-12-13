@@ -1,13 +1,34 @@
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
-import { isChunkTier, type ChunkTier } from "../terrain/chunkTier.ts";
 import {
-  isValidHeight,
+  CHUNK_TIERS,
+  type ChunkTier
+} from "../terrain/chunkTier.ts";
+import {
+  HEIGHT_RANGE,
   type HeightRange
 } from "../terrain/TerrainChunk.ts";
 import type { GrayImage } from "./png.ts";
 
 // CONSTANTS
 const kMaxSample = 65535;
+const kHeightSchema = z.number().check(z.gte(HEIGHT_RANGE.min), z.lte(HEIGHT_RANGE.max));
+const kSideSchema = z.int().check(z.gt(0));
+const kSidecarSchema = z.object({
+  min: kHeightSchema,
+  max: kHeightSchema,
+  width: kSideSchema,
+  height: kSideSchema,
+  tier: z.literal(CHUNK_TIERS),
+  rect: z.object({
+    x: z.int(),
+    z: z.int(),
+    columns: kSideSchema,
+    rows: kSideSchema
+  })
+}).check(z.refine(({ min, max }) => min <= max));
 
 export interface GridSize {
   readonly width: number;
@@ -95,36 +116,9 @@ export function parseHeightmapSidecar(
     return null;
   }
 
-  return isHeightmapSidecar(value) ? value : null;
-}
+  const parsed = kSidecarSchema.safeParse(value);
 
-function isHeightmapSidecar(
-  value: unknown
-): value is HeightmapSidecar {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const { min, max, width, height, tier, rect } = value as Partial<Record<keyof HeightmapSidecar, unknown>>;
-
-  return isValidHeight(min as number) && isValidHeight(max as number) &&
-    (min as number) <= (max as number) &&
-    [width, height].every((side) => Number.isInteger(side) && (side as number) > 0) &&
-    isChunkTier(tier) &&
-    isChunkRect(rect);
-}
-
-function isChunkRect(
-  value: unknown
-): value is ChunkRect {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const { x, z, columns, rows } = value as Partial<Record<keyof ChunkRect, unknown>>;
-
-  return [x, z].every(Number.isInteger) &&
-    [columns, rows].every((side) => Number.isInteger(side) && (side as number) > 0);
+  return parsed.success ? parsed.data : null;
 }
 
 function ownedSamples(

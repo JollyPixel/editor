@@ -15,10 +15,13 @@ test("raw jolly-theme-preferences report a real extent to their pane", async({ p
   await test.step("the pane's occupied size reaches the nested controls", async() => {
     const measured = await chrome.evaluate((pane: HTMLElementTagNameMap["jolly-pane"]) => {
       const control = pane
-        .querySelector("jolly-theme-preferences")!
-        .shadowRoot!.querySelector("jolly-density-control")!
-        .shadowRoot!.querySelector("jolly-select")!
-        .getBoundingClientRect();
+        .querySelector("jolly-theme-preferences")
+        ?.shadowRoot?.querySelector("jolly-density-control")
+        ?.shadowRoot?.querySelector("jolly-select")
+        ?.getBoundingClientRect();
+      if (control === undefined) {
+        throw new Error("The density select is not rendered.");
+      }
 
       return {
         controlHeight: control.height,
@@ -43,10 +46,15 @@ test("raw jolly-theme-preferences report a real extent to their pane", async({ p
           control: string,
           inner: string
         ): DOMRect {
-          return element
-            .shadowRoot!.querySelector(control)!
-            .shadowRoot!.querySelector(inner)!
-            .getBoundingClientRect();
+          const rect = element.shadowRoot
+            ?.querySelector(control)
+            ?.shadowRoot?.querySelector(inner)
+            ?.getBoundingClientRect();
+          if (rect === undefined) {
+            throw new Error(`${control} has no ${inner}.`);
+          }
+
+          return rect;
         }
         const theme = box("jolly-theme-control", "jolly-button-group");
         const density = box("jolly-density-control", "jolly-select");

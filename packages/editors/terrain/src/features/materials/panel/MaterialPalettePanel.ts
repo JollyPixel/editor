@@ -332,7 +332,11 @@ export class MaterialPalettePanel extends LitElement {
         @jolly-change=${this.#onTextureSize}
       ></jolly-select>
       <div class="grid" role="listbox" aria-label="Materials">
-        ${materials.map((material) => this.#renderSwatch(material, material.id === selection.selected))}
+        ${materials.map((material) => this.#renderSwatch(
+          context,
+          material,
+          material.id === selection.selected
+        ))}
         <button
           class="swatch add"
           title="Add a material from a texture"
@@ -344,15 +348,16 @@ export class MaterialPalettePanel extends LitElement {
         </button>
       </div>
       <span class="hint">Drop images here to add materials.</span>
-      ${selected === undefined ? nothing : this.#renderDetails(selected)}
+      ${selected === undefined ? nothing : this.#renderDetails(context, selected)}
     `;
   }
 
   #renderSwatch(
+    context: MaterialPaletteContext,
     material: TerrainMaterialData,
     selected: boolean
   ): TemplateResult {
-    const { thumbnails, overlay } = this.context!;
+    const { thumbnails, overlay, selection } = context;
     const albedo = thumbnails.url(material.albedo?.id);
     const painted = overlay.options.overlay === "splat" ?
       `rgb(${splatOverlayColor(material.slot).map((channel) => Math.round(channel * 255)).join(" ")})` :
@@ -365,7 +370,7 @@ export class MaterialPalettePanel extends LitElement {
         aria-pressed=${selected ? "true" : "false"}
         aria-selected=${selected ? "true" : "false"}
         title=${material.name}
-        @click=${() => this.context!.selection.select(material.id)}
+        @click=${() => selection.select(material.id)}
       >
         <div class="tile" style=${albedo === null ? "" : `background-image: url(${albedo})`}>
           ${painted === null ? nothing : html`
@@ -387,9 +392,10 @@ export class MaterialPalettePanel extends LitElement {
   }
 
   #renderDetails(
+    context: MaterialPaletteContext,
     material: TerrainMaterialData
   ): TemplateResult {
-    const { palette, thumbnails } = this.context!;
+    const { palette, thumbnails } = context;
     const albedo = thumbnails.url(material.albedo?.id);
     const filled = MATERIAL_MAPS.filter((map) => material[map] !== null);
     const techniques = kTechniques.filter(({ technique }) => material[technique]);
@@ -402,7 +408,7 @@ export class MaterialPalettePanel extends LitElement {
             label="Name"
             label-position="top"
             .value=${material.name}
-            @jolly-change=${(event: Event) => this.#onRename(material.id, event)}
+            @jolly-change=${(event: Event) => this.#onRename(palette, material.id, event)}
           ></jolly-text>
           <jolly-button
             icon="material-remove"
@@ -420,14 +426,14 @@ export class MaterialPalettePanel extends LitElement {
           max="64"
           step="0.25"
           .value=${material.tiling}
-          @jolly-change=${(event: Event) => this.#onScale(material.id, event)}
+          @jolly-change=${(event: Event) => this.#onScale(palette, material.id, event)}
         ></jolly-spin-slider>
         <jolly-folder
           key="material-maps"
           label=${`Maps (${filled.map((map) => kMapLabels[map].badge).join(" ") || "none"})`}
           .open=${false}
         >
-          ${MATERIAL_MAPS.map((map) => this.#renderMap(material, map))}
+          ${MATERIAL_MAPS.map((map) => this.#renderMap(context, material, map))}
         </jolly-folder>
         <jolly-folder
           key="material-look"
@@ -440,7 +446,7 @@ export class MaterialPalettePanel extends LitElement {
               description=${description}
               description-display="tooltip"
               .value=${material[technique]}
-              @jolly-change=${(event: Event) => this.#onTechnique(material.id, technique, event)}
+              @jolly-change=${(event: Event) => this.#onTechnique(palette, material.id, technique, event)}
             ></jolly-toggle>
           `)}
         </jolly-folder>
@@ -449,10 +455,11 @@ export class MaterialPalettePanel extends LitElement {
   }
 
   #renderMap(
+    context: MaterialPaletteContext,
     material: TerrainMaterialData,
     map: MaterialMap
   ): TemplateResult {
-    const { palette, thumbnails } = this.context!;
+    const { palette, thumbnails } = context;
     const { label, description } = kMapLabels[map];
     const reference = material[map];
     const url = thumbnails.url(reference?.id);
@@ -470,7 +477,7 @@ export class MaterialPalettePanel extends LitElement {
             title=${hint}
             @click=${() => this.#run(() => palette.pickMap(material.id, map))}
             @dragover=${this.#onDragOver}
-            @drop=${(event: DragEvent) => this.#onDropMap(event, material.id, map)}
+            @drop=${(event: DragEvent) => this.#onDropMap(palette, event, material.id, map)}
           ></button>
           ${reference === null ? nothing : html`
             <jolly-button
@@ -496,33 +503,36 @@ export class MaterialPalettePanel extends LitElement {
   };
 
   #onRename(
+    palette: MaterialPalette,
     materialId: string,
     event: Event
   ): void {
     const detail = readDetail<JollyChangeDetail<string>>(event);
-    if (detail !== null && !this.context!.palette.rename(materialId, detail.value)) {
+    if (detail !== null && !palette.rename(materialId, detail.value)) {
       this.requestUpdate();
     }
   }
 
   #onScale(
+    palette: MaterialPalette,
     materialId: string,
     event: Event
   ): void {
     const detail = readDetail<JollyChangeDetail<number>>(event);
     if (detail !== null) {
-      this.context!.palette.scale(materialId, detail.value);
+      palette.scale(materialId, detail.value);
     }
   }
 
   #onTechnique(
+    palette: MaterialPalette,
     materialId: string,
     technique: MaterialTechnique,
     event: Event
   ): void {
     const detail = readDetail<JollyChangeDetail<boolean>>(event);
     if (detail !== null) {
-      this.context!.palette.technique(materialId, technique, detail.value);
+      palette.technique(materialId, technique, detail.value);
     }
   }
 
@@ -553,13 +563,13 @@ export class MaterialPalettePanel extends LitElement {
   };
 
   #onDropMap(
+    palette: MaterialPalette,
     event: DragEvent,
     materialId: string,
     map: MaterialMap
   ): void {
     event.preventDefault();
     this.dropping = false;
-    const { palette } = this.context!;
     void this.#run(async() => {
       const [file] = await droppedImages(event);
       if (file !== undefined) {

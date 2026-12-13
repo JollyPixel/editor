@@ -45,8 +45,10 @@ describe("BlockRenderSources.createPieces", () => {
     });
 
     assert.deepEqual(pieces.findEmptySlots(block), ["top", "bottom"]);
+    const geometry = pieces.buildGeometry(block);
+    assert.ok(geometry);
     assert.equal(
-      pieces.buildGeometry(block)!.groups[2].materialIndex,
+      geometry.groups[2].materialIndex,
       BLOCK_PIECE_EMPTY_GROUP
     );
   });

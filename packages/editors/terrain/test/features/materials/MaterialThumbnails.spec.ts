@@ -58,7 +58,9 @@ describe("MaterialThumbnails", () => {
     await settle();
     assert.equal(thumbnails.url("grass"), "blob:grass-v1");
 
-    textures.get("grass")!.load(content("grass-v2"));
+    const grassTexture = textures.get("grass");
+    assert.ok(grassTexture);
+    grassTexture.load(content("grass-v2"));
     assert.equal(thumbnails.url("grass"), "blob:grass-v2");
     assert.deepEqual([...live], ["blob:grass-v2"]);
 

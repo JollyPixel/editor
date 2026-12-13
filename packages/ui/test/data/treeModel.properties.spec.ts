@@ -44,7 +44,8 @@ describe("TreeSnapshot properties", () => {
         const snapshot = new TreeSnapshot(nodes, expanded);
         for (const { node, parentId, depth } of walk(nodes)) {
           const chain = snapshot.ancestorChain(node.id);
-          const placement = snapshot.placement(node.id)!;
+          const placement = snapshot.placement(node.id);
+          assert.ok(placement);
 
           assert.strictEqual(snapshot.parentId(node.id), parentId);
           assert.strictEqual(snapshot.row(node.id)?.depth, depth);

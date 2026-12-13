@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
@@ -111,13 +112,13 @@ export function meshSnapshot(
       (name, layer) => name.replace(layer.id, layer.name),
       mesh.name
     );
+    const blends = geometry.blends?.image.data ?? new Float32Array();
+    assert.ok(blends instanceof Float32Array);
     snapshot.set(key, {
       drawCount: geometry.drawRange.count,
       attributes,
       faces: pulledFaces(geometry),
-      blends: geometry.blends === null ?
-        [] :
-        Array.from(geometry.blends.image.data as Float32Array)
+      blends: Array.from(blends)
     });
   }
 
@@ -127,9 +128,12 @@ export function meshSnapshot(
 function pulledFaces(
   geometry: PulledChunkGeometry
 ): number[][] {
-  const words = geometry.faces.image.data as Uint32Array;
-  const templates = geometry.templates.texture.image.data as Float32Array;
-  const regions = geometry.templates.regions.texture.image.data as Float32Array;
+  const words = geometry.faces.image.data;
+  assert.ok(words instanceof Uint32Array);
+  const templates = geometry.templates.texture.image.data;
+  assert.ok(templates instanceof Float32Array);
+  const regions = geometry.templates.regions.texture.image.data;
+  assert.ok(regions instanceof Float32Array);
   const templateMask = (1 << PULLED_TEMPLATE_BITS) - 1;
   const faces: number[][] = [];
   for (let face = 0; face < geometry.faceCount; face++) {

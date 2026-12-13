@@ -41,7 +41,9 @@ describe("UvNetController", () => {
       },
       adopt: (net) => adopted.push(net)
     });
-    const cross = controller.library.get("cross")!.net.rows;
+    const crossPreset = controller.library.get("cross");
+    assert.ok(crossPreset);
+    const cross = crossPreset.net.rows;
 
     controller.hostConnected();
     controller.followActiveTexture();

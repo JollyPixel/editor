@@ -85,7 +85,10 @@ async function bundle(
         .map((id) => path.resolve(id))
         .filter((id) => id.startsWith(kSrcDir));
 
-      return [path.resolve(entry.facadeModuleId!), modules];
+      const { facadeModuleId } = entry;
+      assert.ok(facadeModuleId !== null);
+
+      return [path.resolve(facadeModuleId), modules];
     }));
 }
 
@@ -103,8 +106,8 @@ describe("element registration", () => {
   it("keeps every entry but the elements and the facade free of custom elements", () => {
     for (const entry of kPlainEntries) {
       assert.deepEqual(
-        bundled.get(entry)!
-          .filter((id) => tagsIn(id, kDefinedTag).length > 0)
+        bundled.get(entry)
+          ?.filter((id) => tagsIn(id, kDefinedTag).length > 0)
           .map((id) => path.relative(kSrcDir, id)),
         [],
         `${path.relative(kSrcDir, entry)} registers an element`
@@ -121,9 +124,9 @@ describe("element registration", () => {
   });
 
   it("registers every tag the facade names", () => {
-    const defined = new Set(
-      bundled.get(kFacadeEntry)!.flatMap((id) => tagsIn(id, kDefinedTag))
-    );
+    const facade = bundled.get(kFacadeEntry);
+    assert.ok(facade);
+    const defined = new Set(facade.flatMap((id) => tagsIn(id, kDefinedTag)));
     const unregistered = readdirSync(kFacadeDir)
       .flatMap((file) => tagsIn(path.join(kFacadeDir, file), kTagLiteral))
       .filter((tag) => kElementTags.has(tag) && !defined.has(tag));
@@ -133,7 +136,8 @@ describe("element registration", () => {
 
   it("registers every tag an element entry renders", () => {
     for (const entry of kElementEntries) {
-      const modules = bundled.get(entry)!;
+      const modules = bundled.get(entry);
+      assert.ok(modules);
       const defined = new Set(modules.flatMap((id) => tagsIn(id, kDefinedTag)));
       const unregistered = modules
         .flatMap((id) => tagsIn(id, kRenderedTag))

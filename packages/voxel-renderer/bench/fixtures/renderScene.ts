@@ -74,7 +74,10 @@ function atlasCanvas(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = kTileTexels * 3;
   canvas.height = kTileTexels;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("renderScene: the atlas canvas has no 2D context.");
+  }
   for (const [index, fill] of ["#7a9a5a", "#ffd080", "#80c0ff"].entries()) {
     context.fillStyle = fill;
     context.fillRect(index * kTileTexels, 0, kTileTexels, kTileTexels);

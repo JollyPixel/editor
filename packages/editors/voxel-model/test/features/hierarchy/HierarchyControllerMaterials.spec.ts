@@ -25,7 +25,8 @@ describe("HierarchyController Material submenu", () => {
   test("lists the library in the Material submenu, the block's own disabled", () => {
     const harness = createHierarchyHarness();
     const block = harness.addBlock();
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     harness.document.addMaterial({ name: "Glass" });
     harness.document.assignMaterial(block.uuid, metal);
 
@@ -54,7 +55,8 @@ describe("HierarchyController material actions", () => {
   test("assigns from the submenu as one Material step and opens the Material tab", async() => {
     const harness = createHierarchyHarness();
     const block = harness.addBlock();
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
 
     await chooseFromMenu(harness, block.uuid, `assign:${metal}`);
 
@@ -67,11 +69,13 @@ describe("HierarchyController material actions", () => {
 
   test("applies a material to every block under a folder in one undo step", async() => {
     const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
     const arm = harness.addBlock({ name: "Arm", parentId: folderId });
     const hand = harness.addBlock({ name: "Hand", parentId: arm.uuid });
     const body = harness.addBlock({ name: "Body" });
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
 
     await chooseFromMenu(harness, folderId, `assign:${metal}`);
 
@@ -89,7 +93,8 @@ describe("HierarchyController material actions", () => {
     const harness = createHierarchyHarness();
     const source = harness.addBlock({ name: "Source" });
     const target = harness.addBlock({ name: "Target" });
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     harness.document.assignMaterial(source.uuid, metal);
 
     await chooseFromMenu(harness, source.uuid, "copy-material");

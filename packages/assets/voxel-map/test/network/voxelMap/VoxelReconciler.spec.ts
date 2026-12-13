@@ -110,7 +110,8 @@ describe("VoxelReconciler", () => {
 
   test("reverts a rename, a visibility and an anchor change to the previous values", () => {
     const { document, reconciler, pending } = setup();
-    const layer = document.world.findLayer("L1")!;
+    const layer = document.world.findLayer("L1");
+    assert.ok(layer);
 
     document.world.updateLayer("L1", { name: "Floor", visible: false, anchor: true });
 
@@ -122,7 +123,8 @@ describe("VoxelReconciler", () => {
 
   test("reverts a layer position and a clone", () => {
     const { document, reconciler, pending } = setup();
-    const layer = document.world.findLayer("L1")!;
+    const layer = document.world.findLayer("L1");
+    assert.ok(layer);
 
     document.world.placeLayer("L1", { x: 4, y: 0, z: 0 });
     document.world.cloneLayer("L1");
@@ -144,9 +146,11 @@ describe("VoxelReconciler", () => {
   test("a replay captures the cells it overwrites", () => {
     const { document, reconciler } = setup();
     document.world.placeVoxel("L1", { position: kOrigin, blockId: 5 });
+    const l1Layer = document.world.findLayer("L1");
+    assert.ok(l1Layer);
     const replayed: VoxelMapNetworkCommand = {
       action: "voxel-set",
-      layerId: document.world.findLayer("L1")!.id,
+      layerId: l1Layer.id,
       metadata: {
         position: kOrigin,
         blockId: 7,

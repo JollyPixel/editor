@@ -98,7 +98,10 @@ export class ToyClient {
   }
 
   deliverInbound(): void {
-    const inbound = this.inbox.shift()!;
+    const inbound = this.inbox.shift();
+    if (inbound === undefined) {
+      throw new Error(`ToyClient ${this.id}: the inbox is empty.`);
+    }
     if (inbound.type === "denied") {
       this.harness.deny(inbound.event, inbound.seq);
     }
@@ -126,12 +129,16 @@ export class ToyClient {
         };
       },
       revert: (pending) => {
-        const inverses = pending.map((command) => this.#inverses.get(command));
-        if (inverses.some((inverse) => inverse === undefined)) {
+        const inverses = pending.flatMap((command) => {
+          const inverse = this.#inverses.get(command);
+
+          return inverse === undefined ? [] : [inverse];
+        });
+        if (inverses.length !== pending.length) {
           return false;
         }
         for (const inverse of inverses.reverse()) {
-          inverse!();
+          inverse();
         }
 
         return true;

@@ -180,14 +180,15 @@ export class PoiPanel extends LitElement {
             `)}
           </div>
         `}
-      ${selected === undefined ? nothing : this.#renderDetails(selected)}
+      ${selected === undefined ? nothing : this.#renderDetails(context, selected)}
     `;
   }
 
   #renderDetails(
+    context: PoiPanelContext,
     point: PointOfInterestData
   ): TemplateResult {
-    const { editor, selection } = this.context!;
+    const { editor, selection } = context;
 
     return html`
       <div class="details" ?inert=${!this.access.has("pointsOfInterest")}>
@@ -196,7 +197,7 @@ export class PoiPanel extends LitElement {
             label="Name"
             label-position="top"
             .value=${point.name}
-            @jolly-change=${(event: Event) => this.#onChange(point.id, event, (name: string) => {
+            @jolly-change=${(event: Event) => this.#onChange(editor, point.id, event, (name: string) => {
               return { name };
             })}
           ></jolly-text>
@@ -231,7 +232,7 @@ export class PoiPanel extends LitElement {
           max=${POI_LOD_BIAS.max}
           step="0.5"
           .value=${point.lodBias}
-          @jolly-change=${(event: Event) => this.#onChange(point.id, event, (lodBias: number) => {
+          @jolly-change=${(event: Event) => this.#onChange(editor, point.id, event, (lodBias: number) => {
             return { lodBias };
           })}
         ></jolly-spin-slider>
@@ -244,7 +245,7 @@ export class PoiPanel extends LitElement {
           max=${POI_MIN_LEVEL.max}
           step="1"
           .value=${point.minLevel}
-          @jolly-change=${(event: Event) => this.#onChange(point.id, event, (minLevel: number) => {
+          @jolly-change=${(event: Event) => this.#onChange(editor, point.id, event, (minLevel: number) => {
             return { minLevel };
           })}
         ></jolly-spin-slider>
@@ -257,7 +258,7 @@ export class PoiPanel extends LitElement {
           max=${POI_PRIORITY.max}
           step="1"
           .value=${point.priority}
-          @jolly-change=${(event: Event) => this.#onChange(point.id, event, (priority: number) => {
+          @jolly-change=${(event: Event) => this.#onChange(editor, point.id, event, (priority: number) => {
             return { priority };
           })}
         ></jolly-spin-slider>
@@ -266,12 +267,13 @@ export class PoiPanel extends LitElement {
   }
 
   #onChange<TValue>(
+    editor: PoiEditor,
     id: string,
     event: Event,
     changes: (value: TValue) => PointOfInterestChanges
   ): void {
     const detail = readDetail<JollyChangeDetail<TValue>>(event);
-    if (detail !== null && !this.context!.editor.update(id, changes(detail.value))) {
+    if (detail !== null && !editor.update(id, changes(detail.value))) {
       this.requestUpdate();
     }
   }

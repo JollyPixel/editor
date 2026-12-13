@@ -10,10 +10,14 @@ import { createProbeBinding } from "../helpers/probeComponents.ts";
 
 function foldedScene() {
   const document = new SceneDocument();
-  const rootId = document.addActor({ name: "Root" })!;
-  const folderId = document.addFolder({ name: "Props", parentId: rootId })!;
-  const nestedId = document.addFolder({ name: "Rocks", parentId: folderId })!;
-  const rockId = document.addActor({ name: "Rock", parentId: nestedId })!;
+  const rootId = document.addActor({ name: "Root" });
+  assert.ok(rootId !== null);
+  const folderId = document.addFolder({ name: "Props", parentId: rootId });
+  assert.ok(folderId !== null);
+  const nestedId = document.addFolder({ name: "Rocks", parentId: folderId });
+  assert.ok(nestedId !== null);
+  const rockId = document.addActor({ name: "Rock", parentId: nestedId });
+  assert.ok(rockId !== null);
 
   return {
     document,
@@ -31,7 +35,9 @@ describe("SceneBinding folders", () => {
     const { binding } = createProbeBinding(document);
 
     assert.strictEqual(binding.actor(folderId), null);
-    assert.strictEqual(binding.actor(rockId)!.parent, binding.actor(rootId));
+    const actor = binding.actor(rockId);
+    assert.ok(actor);
+    assert.strictEqual(actor.parent, binding.actor(rootId));
   });
 
   test("hides the actors of a hidden folder in the editor and keeps them visible in the document", () => {
@@ -40,22 +46,29 @@ describe("SceneBinding folders", () => {
 
     document.changeVisibility(folderId, false);
 
-    assert.equal(binding.actor(rockId)!.transform.visible, false);
-    assert.equal(document.tree.actor(rockId)!.visible, true);
+    const actor = binding.actor(rockId);
+    assert.ok(actor);
+    assert.equal(actor.transform.visible, false);
+    const actorView = document.tree.actor(rockId);
+    assert.ok(actorView);
+    assert.equal(actorView.visible, true);
 
     document.changeVisibility(folderId, true);
 
-    assert.equal(binding.actor(rockId)!.transform.visible, true);
+    assert.equal(binding.actor(rockId)?.transform.visible, true);
   });
 
   test("moves the actors of a folder with it and drops them with it", () => {
     const { document, nestedId, rockId } = foldedScene();
-    const otherId = document.addActor({ name: "Other" })!;
+    const otherId = document.addActor({ name: "Other" });
+    assert.ok(otherId !== null);
     const { binding } = createProbeBinding(document);
 
     document.moveFolder(nestedId, otherId);
 
-    assert.strictEqual(binding.actor(rockId)!.parent, binding.actor(otherId));
+    const actor = binding.actor(rockId);
+    assert.ok(actor);
+    assert.strictEqual(actor.parent, binding.actor(otherId));
 
     document.remove(nestedId);
 

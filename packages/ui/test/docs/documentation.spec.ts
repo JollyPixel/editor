@@ -95,13 +95,13 @@ test("component pages name their declared reactive properties", () => {
     const page = pages.find(
       (candidate) => candidate.includes(`# \`${tags[0]}\``)
     );
-    assert.notEqual(page, undefined, `${tags[0]} has an API page`);
+    assert.ok(page !== undefined, `${tags[0]} has an API page`);
 
     const properties = [...source.matchAll(kPropertyPattern)]
       .map((match) => match[1]);
     for (const property of properties) {
       assert.equal(
-        namesProperty(page!, property),
+        namesProperty(page, property),
         true,
         `${tags[0]} API page must name ${property}`
       );

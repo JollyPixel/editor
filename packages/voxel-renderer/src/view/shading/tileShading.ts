@@ -1,8 +1,10 @@
 // Import Third-party Dependencies
 import type * as THREE from "three";
 import type {
+  MeshLambertNodeMaterial,
   Node,
-  NodeBuilder
+  NodeBuilder,
+  NodeMaterial
 } from "three/webgpu";
 import {
   abs,
@@ -232,17 +234,20 @@ function applyTileColor(
 
     return vec4(tint, float(1)).mul(vec4(diffuse.rgb, alpha));
   })();
-  (material as { colorNode?: unknown; }).colorNode = shadowPassSwitch(
-    color,
-    casterColor(sample.sampled, surface, keepsAlpha)
-  );
-  (material as { emissiveNode?: unknown; }).emissiveNode = emissionNode(
-    diffuse.rgb
-  );
+  const nodes: Partial<Pick<MeshLambertNodeMaterial, "colorNode" | "emissiveNode">> = {
+    colorNode: shadowPassSwitch(
+      color,
+      casterColor(sample.sampled, surface, keepsAlpha)
+    ),
+    emissiveNode: emissionNode(diffuse.rgb)
+  };
+  Object.assign(material, nodes);
   if (blockLight !== null) {
-    (material as { setupLightMap?: unknown; }).setupLightMap = () => blockLight;
-    (material as { receivedShadowNode?: unknown; }).receivedShadowNode =
-      blockLight.fillShadow();
+    const lighting: Partial<Pick<NodeMaterial, "setupLightMap" | "receivedShadowNode">> = {
+      setupLightMap: () => blockLight,
+      receivedShadowNode: blockLight.fillShadow()
+    };
+    Object.assign(material, lighting);
   }
   configureClassicAlpha(material, surface, flat);
 }
@@ -334,7 +339,7 @@ function applyTileNormal(
   const scale = reference("normalScale", "vec2", material);
   const fade = minificationWeight(texelFootprint(texel));
 
-  (material as { normalNode?: unknown; }).normalNode = Fn(() => {
+  const normalNode: NodeMaterial["normalNode"] = Fn(() => {
     const geometric = normalView;
     const q0 = dFdx(positionView);
     const q1 = dFdy(positionView);
@@ -356,6 +361,7 @@ function applyTileNormal(
 
     return mix(relief, geometric, fade).normalize();
   })();
+  Object.assign(material, { normalNode });
 }
 
 function wrapTileUv(

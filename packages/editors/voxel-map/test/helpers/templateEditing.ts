@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import {
   VoxelLayerVisibility,
@@ -147,14 +150,19 @@ export function shownInView(
   view: VoxelLayerVisibility,
   layerId: string
 ): boolean {
-  return view.isVisible(world.findLayerById(layerId)!);
+  const layer = world.findLayerById(layerId);
+  assert.ok(layer);
+
+  return view.isVisible(layer);
 }
 
 export function paintDraft(
   world: VoxelWorld,
   x: number
 ): void {
-  world.placeVoxel(world.findLayerById(DRAFT_LAYER)!.name, {
+  const draft = world.findLayerById(DRAFT_LAYER);
+  assert.ok(draft);
+  world.placeVoxel(draft.name, {
     position: { x, y: 0, z: 0 },
     blockId: 3
   });

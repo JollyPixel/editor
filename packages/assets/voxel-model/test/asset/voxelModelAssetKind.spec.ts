@@ -291,7 +291,8 @@ describe("voxel model kind build", () => {
     const state = handler.create("model-1");
     handler.load(state, stored);
 
-    const built = await handler.build!.build(state, stored);
+    assert.ok(handler.build);
+    const built = await handler.build.build(state, stored);
 
     assert.notDeepEqual(JSON.parse(new TextDecoder().decode(stored)), file);
     assert.deepEqual(JSON.parse(new TextDecoder().decode(built)), file);

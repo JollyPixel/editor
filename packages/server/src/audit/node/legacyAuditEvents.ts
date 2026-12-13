@@ -1,11 +1,12 @@
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
 import type { AccountActivity } from "@jolly-pixel/accounts";
 import type { SqliteDatabase } from "@jolly-pixel/accounts/node";
+import * as z from "zod";
 
 // Import Internal Dependencies
 import {
   accountEntry,
+  parseActor,
   settingsEntry,
   type AuditEntry,
   type SettingsChange
@@ -14,26 +15,28 @@ import {
 // CONSTANTS
 const kSettingsChanged = "settings.changed";
 const kAccountEventPrefix = "account.";
+const kLegacyEventSchema = z.object({
+  event_type: z.string(),
+  event_data: z.string(),
+  actor: z.string(),
+  created_at: z.string()
+});
 
-interface LegacyEvent {
-  event_type: string;
-  event_data: string;
-  actor: string;
-  created_at: string;
-}
+type LegacyEvent = z.infer<typeof kLegacyEventSchema>;
 
 export function migrateLegacyEvents(
   db: SqliteDatabase,
   record: (entry: AuditEntry) => void
 ): void {
   const legacy = db.get(
+    z.unknown(),
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'events'"
   );
   if (legacy === undefined) {
     return;
   }
 
-  const events = db.all<LegacyEvent>(`
+  const events = db.all(kLegacyEventSchema, `
     SELECT event_type, event_data, actor, created_at
     FROM events
     ORDER BY event_id
@@ -54,7 +57,7 @@ function legacyEntry(
   const data: unknown = JSON.parse(event.event_data);
   if (event.event_type === kSettingsChanged) {
     return settingsEntry(
-      JSON.parse(event.actor) as EventStore.Actor,
+      parseActor(event.actor),
       data as SettingsChange,
       at
     );

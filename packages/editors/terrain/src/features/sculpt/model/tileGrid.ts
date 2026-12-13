@@ -23,17 +23,26 @@ export function squareAround(
   return { minX: x - radius, minZ: z - radius, maxX: x + radius, maxZ: z + radius };
 }
 
+export interface ChunkTile {
+  readonly chunk: TerrainChunk;
+  readonly tile: TileCoord;
+}
+
 export function* tilesInRect(
   terrain: TerrainReader,
   rect: GroundRect
-): IterableIterator<TileCoord> {
+): IterableIterator<ChunkTile> {
   const first = ChunkCoord.containing(rect.minX, rect.minZ);
   const last = ChunkCoord.containing(rect.maxX, rect.maxZ);
   for (let chunkZ = first.z; chunkZ <= last.z; chunkZ++) {
     for (let chunkX = first.x; chunkX <= last.x; chunkX++) {
       const chunk = terrain.chunk(new ChunkCoord(chunkX, chunkZ));
-      if (chunk !== undefined) {
-        yield* chunkTilesInRect(chunk, rect);
+      if (chunk === undefined) {
+        continue;
+      }
+
+      for (const tile of chunkTilesInRect(chunk, rect)) {
+        yield { chunk, tile };
       }
     }
   }

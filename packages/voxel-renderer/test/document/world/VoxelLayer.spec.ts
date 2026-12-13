@@ -195,7 +195,8 @@ describe("VoxelLayer coordinates and bounds", () => {
   it("changes nothing when rebased onto its own position", () => {
     const layer = makeLayer({ position: { x: 4, y: 0, z: 0 } });
     layer.writeVoxelAt({ x: 4, y: 0, z: 0 }, makeVoxelEntry());
-    const chunk = layer.chunkAt(0, 0, 0)!;
+    const chunk = layer.chunkAt(0, 0, 0);
+    assert.ok(chunk);
     chunk.dirty = false;
 
     layer.rebase({ x: 4, y: 0, z: 0 });

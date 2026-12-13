@@ -75,7 +75,9 @@ describe("parseColor / hsl", () => {
   });
 
   test("reads a none hue as 0", () => {
-    assert.equal(formatHex(parseColor("hsl(none 100% 50%)")!), "#ff0000");
+    const color = parseColor("hsl(none 100% 50%)");
+    assert.ok(color);
+    assert.equal(formatHex(color), "#ff0000");
   });
 
   test("clamps saturation and lightness", () => {
@@ -95,16 +97,24 @@ describe("parseColor / hsl", () => {
 
 describe("parseColor / hsv and hwb", () => {
   test("hsv() and hsl() disagree, as their models do", () => {
-    assert.equal(formatHex(parseColor("hsv(210, 40%, 17%)")!), "#1a232b");
-    assert.equal(formatHex(parseColor("hsl(210, 40%, 17%)")!), kHex);
+    const color = parseColor("hsv(210, 40%, 17%)");
+    assert.ok(color);
+    assert.equal(formatHex(color), "#1a232b");
+    const rgba = parseColor("hsl(210, 40%, 17%)");
+    assert.ok(rgba);
+    assert.equal(formatHex(rgba), kHex);
   });
 
   test("hwb() mixes whiteness and blackness into the hue", () => {
-    assert.equal(formatHex(parseColor("hwb(210 40% 17%)")!), "#669dd4");
+    const color = parseColor("hwb(210 40% 17%)");
+    assert.ok(color);
+    assert.equal(formatHex(color), "#669dd4");
   });
 
   test("hwb() collapses to gray once w + b reaches 1", () => {
-    assert.equal(formatHex(parseColor("hwb(210 50% 50%)")!), "#808080");
+    const color = parseColor("hwb(210 50% 50%)");
+    assert.ok(color);
+    assert.equal(formatHex(color), "#808080");
   });
 
   test("carries alpha through every notation", () => {

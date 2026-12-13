@@ -73,7 +73,8 @@ describe("AssetTags — restore", () => {
     assert.strictEqual(harness.liveValue(), 2);
     assert.strictEqual(await harness.read("a.counter"), "2");
 
-    const last = (await harness.sync.eventStore.reader.list(harness.assetId)).at(-1)!;
+    const last = (await harness.sync.eventStore.reader.list(harness.assetId)).at(-1);
+    assert.ok(last);
     assert.deepEqual(last.actor, TAG_ACTOR);
     assert.deepEqual(
       (last.eventData as { restoredFrom?: unknown; }).restoredFrom,
@@ -87,7 +88,8 @@ describe("AssetTags — restore", () => {
     await harness.increment();
     const { restorePoint } = (await restore(harness, "v1")).unwrap();
 
-    (await restore(harness, restorePoint!.name)).unwrap();
+    assert.ok(restorePoint);
+    (await restore(harness, restorePoint.name)).unwrap();
 
     assert.strictEqual(harness.liveValue(), 1);
     assert.strictEqual(await harness.read("a.counter"), "1");

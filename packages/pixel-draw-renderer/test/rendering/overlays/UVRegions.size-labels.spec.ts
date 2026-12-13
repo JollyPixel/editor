@@ -137,7 +137,9 @@ describe("UVRegionLayer — size labels", () => {
     map.select(region.id);
     map.showSizeLabels = true;
 
-    const faces = map.get(region.id)!.listSlots();
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    const faces = uvRegion.listSlots();
     const labels = sizeLabels(svg);
     assert.strictEqual(labels.length, faces.length);
     assert.deepStrictEqual(
@@ -165,7 +167,8 @@ describe("UVRegionLayer — size labels", () => {
     map.select("ramp");
     map.showSizeLabels = true;
 
-    const label = sizeLabels(svg).find((el) => el.textContent === "24×24")!;
+    const label = sizeLabels(svg).find((el) => el.textContent === "24×24");
+    assert.ok(label);
     assert.strictEqual(label.getAttribute("x"), "3");
     assert.strictEqual(label.getAttribute("y"), "23");
     assert.strictEqual(label.getAttribute("text-anchor"), "start");
@@ -181,12 +184,15 @@ describe("UVRegionLayer — size labels", () => {
     map.select(region.id);
     map.showSizeLabels = true;
 
-    const front = boundingRect(map.get(region.id)!.slotGeometry("front"));
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    const front = boundingRect(uvRegion.slotGeometry("front"));
     const preview = map.previewResize(
       region.id,
       { ...front, width: front.width + 1 },
       "front"
-    )!;
+    );
+    assert.ok(preview);
     layer.showLivePreview({ regions: [preview], slot: "front" });
 
     const resized = boundingRect(preview.slotGeometry("front"));
@@ -210,18 +216,22 @@ describe("UVRegionLayer — size labels", () => {
     map.select(region.id);
     map.showSizeLabels = true;
 
-    const front = boundingRect(map.get(region.id)!.slotGeometry("front"));
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    const front = boundingRect(uvRegion.slotGeometry("front"));
     const preview = map.previewResize(
       region.id,
       { ...front, width: front.width + 1 },
       "front"
-    )!;
+    );
+    assert.ok(preview);
     layer.showLivePreview({ regions: [preview], slot: "front" });
 
     const resized = boundingRect(preview.slotGeometry("front"));
     const label = sizeLabels(svg).find(
       (el) => el.textContent === `${resized.width}×${resized.height}`
-    )!;
+    );
+    assert.ok(label);
     assert.strictEqual(
       label.getAttribute("y"),
       String(screenBottom(resized) - kInset)

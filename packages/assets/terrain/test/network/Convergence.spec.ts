@@ -127,7 +127,9 @@ describe("terrain convergence", () => {
     assert.deepEqual(room.sent.map(({ action }) => action), ["heights-patched"]);
     await route();
 
-    assert.deepEqual(server.state.terrain.chunk(EDGE_TILE.chunk)!.tileHeights(0, 2), tileHeights(5));
+    const chunk = server.state.terrain.chunk(EDGE_TILE.chunk);
+    assert.ok(chunk);
+    assert.deepEqual(chunk.tileHeights(0, 2), tileHeights(5));
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });
 
@@ -142,7 +144,9 @@ describe("terrain convergence", () => {
       await route();
 
       assert.equal(document.terrain.has(EDGE_TILE.chunk), false);
-      assert.deepEqual(document.terrain.chunk(ORIGIN_TILE.chunk)!.tileHeights(3, 2), tileHeights(5));
+      const chunk = document.terrain.chunk(ORIGIN_TILE.chunk);
+      assert.ok(chunk);
+      assert.deepEqual(chunk.tileHeights(3, 2), tileHeights(5));
       assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
       assert.equal(resets, 0);
     }
@@ -171,7 +175,9 @@ describe("terrain convergence", () => {
     ));
     await route();
 
-    assert.deepEqual(document.terrain.chunk(EDGE_TILE.chunk)!.tileHeights(0, 2), tileHeights(5));
+    const chunk = document.terrain.chunk(EDGE_TILE.chunk);
+    assert.ok(chunk);
+    assert.deepEqual(chunk.tileHeights(0, 2), tileHeights(5));
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });
 });

@@ -57,7 +57,8 @@ function setup() {
     position: { x: 1, y: 0, z: 0 },
     blockId: 1
   });
-  const draft = world.findLayer("Draft")!;
+  const draft = world.findLayer("Draft");
+  assert.ok(draft);
 
   return {
     draft,

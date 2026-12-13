@@ -13,7 +13,8 @@ import type {
 export function blocksetCommandKey(
   command: BlocksetDocumentNetworkCommand
 ): string {
-  switch (command.action) {
+  const { action } = command;
+  switch (action) {
     case "block-defined":
       return `block:${command.block.id}`;
     case "block-removed":
@@ -31,9 +32,9 @@ export function blocksetCommandKey(
     case "tile-size-updated":
       return "tile-size";
     default: {
-      const unhandled: never = command;
+      const unhandled: never = action;
       throw new Error(
-        `blocksetCommandKey: unhandled action '${(unhandled as BlocksetDocumentNetworkCommand).action}'.`
+        `blocksetCommandKey: unhandled action '${unhandled}'.`
       );
     }
   }

@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import { test, expect } from "./fixtures.ts";
 import type { PixelArtPanel } from "./support/panel.ts";
@@ -19,31 +22,31 @@ test("the docked palette lays ten slots out in two columns beside the picker", a
   await dock(panel);
   await expect(colors.gridSlots).toHaveCount(10);
   const settings = colors.dockedPicker.root.getByRole("button", kPickerSettings);
-  const pickerWidth = (await colors.dockedPicker.root.boundingBox())!.width;
+  const pickerWidth = (await measureBox(colors.dockedPicker.root)).width;
   await settings.click();
   await expect(colors.dockedPicker.root.getByRole("dialog", kPickerSettings)).toBeVisible();
-  expect((await colors.dockedPicker.root.boundingBox())!.width).toBe(pickerWidth);
+  expect((await measureBox(colors.dockedPicker.root)).width).toBe(pickerWidth);
   await settings.press("Escape");
   await expect(colors.dockedPicker.root.getByRole("dialog", kPickerSettings)).toBeHidden();
   const slot = colors.slot(4);
   await slot.click();
   const slots = await colors.gridSlots.all();
-  const first = (await slots[0].boundingBox())!;
-  const second = (await slots[1].boundingBox())!;
-  const third = (await slots[2].boundingBox())!;
-  const last = (await slots[9].boundingBox())!;
+  const first = await measureBox(slots[0]);
+  const second = await measureBox(slots[1]);
+  const third = await measureBox(slots[2]);
+  const last = await measureBox(slots[9]);
   expect(second.y).toBe(first.y);
   expect(second.x).toBeGreaterThan(first.x);
   expect(third.x).toBe(first.x);
   expect(third.y).toBeGreaterThan(first.y);
-  const dockBox = (await colors.dock.boundingBox())!;
+  const dockBox = await measureBox(colors.dock);
   expect(last.y + last.height).toBeLessThanOrEqual(dockBox.y + dockBox.height);
-  const swatch = await slot.boundingBox();
-  const picker = await colors.dockedPicker.root.boundingBox();
-  expect(swatch!.x + swatch!.width).toBeLessThan(picker!.x);
-  const section = (await colors.dock.locator(".palette").boundingBox())!;
-  const strips = (await colors.dock.locator(".strips").boundingBox())!;
-  expect(strips.x).toBeGreaterThan(picker!.x + picker!.width);
+  const swatch = await measureBox(slot);
+  const picker = await measureBox(colors.dockedPicker.root);
+  expect(swatch.x + swatch.width).toBeLessThan(picker.x);
+  const section = await measureBox(colors.dock.locator(".palette"));
+  const strips = await measureBox(colors.dock.locator(".strips"));
+  expect(strips.x).toBeGreaterThan(picker.x + picker.width);
   const clusterCenter = (section.x + strips.x + strips.width) / 2;
   expect(Math.abs(clusterCenter - (dockBox.x + dockBox.width / 2))).toBeLessThan(1);
   const mark = await slot.evaluate((element) => {
@@ -149,8 +152,8 @@ test("F2 edits a palette slot and dismissing a picker cancels an uncommitted dra
   await slot.press("F2");
   await expect(colors.popoverDialog).toBeVisible();
   const before = await colors.paletteColor(3);
-  const box = await colors.popoverPicker.area.boundingBox();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  const box = await measureBox(colors.popoverPicker.area);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await expect.poll(() => colors.brush()).not.toMatchObject({ primary: "#e63946" });
   expect(await colors.paletteColor(3)).toEqual(before);
@@ -186,7 +189,7 @@ test("foreground, background and palette slots reuse one popover picker", async(
   await colors.slot(10).dblclick();
   await expect(colors.popover.getByRole("dialog", { name: "Edit palette color" })).toBeVisible();
   await expect(picker.root).toHaveCount(1);
-  expect(await handle!.evaluate((element) => element.isConnected)).toBe(true);
+  expect(await handle.evaluate((element) => element.isConnected)).toBe(true);
   await picker.commit("#778899");
   await expect.poll(() => colors.paletteColor(9)).toEqual({
     r: 119, g: 136, b: 153, a: 255
@@ -202,7 +205,7 @@ test("a peer edit preserves a local picker draft until it is dismissed", async({
   await dock(panel);
   await dock(peerPanel);
   await colors.slot(4).dblclick();
-  const box = (await colors.popoverPicker.area.boundingBox())!;
+  const box = await measureBox(colors.popoverPicker.area);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await expect.poll(() => colors.brush()).not.toMatchObject({ primary: "#e63946" });

@@ -1,7 +1,13 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import type { SecretToken } from "../auth/SecretToken.ts";
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
-import type { AgentToken } from "./AgentToken.ts";
+import {
+  agentTokenSchema,
+  type AgentToken
+} from "./AgentToken.ts";
 
 // CONSTANTS
 const kColumns = [
@@ -11,10 +17,11 @@ const kColumns = [
   "created_at AS createdAt",
   "(SELECT hash FROM agent_avatars WHERE token_id = agent_tokens.id) AS avatarHash"
 ].join(", ");
+const kStoredAgentTokenSchema = agentTokenSchema
+  .omit({ avatar: true })
+  .extend({ avatarHash: z.string().nullable() });
 
-export interface StoredAgentToken extends Omit<AgentToken, "avatar"> {
-  avatarHash: string | null;
-}
+export type StoredAgentToken = z.infer<typeof kStoredAgentTokenSchema>;
 
 export class AgentTokenRepository {
   #db: SqliteDatabase;
@@ -47,7 +54,8 @@ export class AgentTokenRepository {
   live(
     value: SecretToken
   ): StoredAgentToken | null {
-    return this.#db.get<StoredAgentToken>(
+    return this.#db.get(
+      kStoredAgentTokenSchema,
       `SELECT ${kColumns} FROM agent_tokens
        WHERE realm_id = ? AND token_hash = ? AND revoked_at IS NULL`,
       this.#realmId,
@@ -58,7 +66,8 @@ export class AgentTokenRepository {
   byId(
     id: string
   ): StoredAgentToken | null {
-    return this.#db.get<StoredAgentToken>(
+    return this.#db.get(
+      kStoredAgentTokenSchema,
       `SELECT ${kColumns} FROM agent_tokens WHERE realm_id = ? AND id = ?`,
       this.#realmId,
       id
@@ -68,7 +77,8 @@ export class AgentTokenRepository {
   ownedBy(
     ownerId: string
   ): StoredAgentToken[] {
-    return this.#db.all<StoredAgentToken>(
+    return this.#db.all(
+      kStoredAgentTokenSchema,
       `SELECT ${kColumns} FROM agent_tokens
        WHERE realm_id = ? AND owner_id = ? AND revoked_at IS NULL
        ORDER BY created_at, rowid`,
@@ -82,7 +92,8 @@ export class AgentTokenRepository {
     ownerId: string,
     now: number
   ): StoredAgentToken | null {
-    return this.#db.get<StoredAgentToken>(
+    return this.#db.get(
+      kStoredAgentTokenSchema,
       `UPDATE agent_tokens SET revoked_at = ?
        WHERE realm_id = ? AND id = ? AND owner_id = ? AND revoked_at IS NULL
        RETURNING ${kColumns}`,

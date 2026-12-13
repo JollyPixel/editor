@@ -52,12 +52,10 @@ export class EditorPrefetch {
       "text/html"
     );
 
-    return Array.from(
-      html.querySelectorAll(kEagerFiles),
-      (element) => new URL(
-        element.getAttribute("src") ?? element.getAttribute("href")!,
-        page
-      ).href
-    );
+    return Array.from(html.querySelectorAll(kEagerFiles)).flatMap((element) => {
+      const file = element.getAttribute("src") ?? element.getAttribute("href");
+
+      return file === null ? [] : [new URL(file, page).href];
+    });
   }
 }

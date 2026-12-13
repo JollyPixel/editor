@@ -27,7 +27,7 @@ describe("InkMenuController", () => {
 
       return [...host.renderRoot.querySelectorAll(
         "[part=ink-option][aria-checked=true] .ink-option-label"
-      )].map((label) => label.textContent!);
+      )].map((label) => label.textContent);
     }
 
     assert.deepStrictEqual(checked(), ["Blend"]);
@@ -38,8 +38,10 @@ describe("InkMenuController", () => {
 
     assert.strictEqual(canvas.brush.ink, "lock-alpha");
     assert.deepStrictEqual(checked(), ["Lock alpha"]);
+    const inkButtonElement = host.renderRoot.querySelector("[part=ink-button]");
+    assert.ok(inkButtonElement);
     assert.strictEqual(
-      host.renderRoot.querySelector("[part=ink-button]")!.getAttribute("aria-label"),
+      inkButtonElement.getAttribute("aria-label"),
       "Brush ink: Lock alpha"
     );
   });

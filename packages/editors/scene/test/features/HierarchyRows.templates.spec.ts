@@ -18,9 +18,12 @@ function lampLevel() {
   const templateId = document.addTemplate({
     name: "Lamp",
     components: [{ id: "glow", type: "Patched", data: {}, assets: {} }]
-  })!;
-  const bulbId = document.addActor({ name: "Bulb", parentId: templateId })!;
-  const instanceId = document.addActor({ name: "Lamp 1", template: { id: templateId } })!;
+  });
+  assert.ok(templateId !== null);
+  const bulbId = document.addActor({ name: "Bulb", parentId: templateId });
+  assert.ok(bulbId !== null);
+  const instanceId = document.addActor({ name: "Lamp 1", template: { id: templateId } });
+  assert.ok(instanceId !== null);
   const { binding } = createProbeBinding(document);
 
   return { document, templateId, bulbId, instanceId, binding };

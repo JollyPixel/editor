@@ -135,7 +135,8 @@ describe("BlockVariantCache - transforms", () => {
   for (const blockId of [kRampId, kSlabId]) {
     it(`keeps every face of block ${blockId} on its cull side, front out`, () => {
       for (let transform = 0; transform < 32; transform++) {
-        const variant = cache.get(blockId, transform)!;
+        const variant = cache.get(blockId, transform);
+        assert.ok(variant);
         let fullFaces = 0;
 
         for (const face of variant.faces) {
@@ -202,7 +203,9 @@ describe("BlockVariantCache - resolveFrontFace", () => {
   it("returns one cached front-sided copy of a double-sided face", () => {
     const { cache } = makeCache({ alphaMode: "blend" });
 
-    const [face] = cache.get(kLeavesId, 0)!.faces;
+    const variant = cache.get(kLeavesId, 0);
+    assert.ok(variant);
+    const [face] = variant.faces;
     const front = cache.resolveFrontFace(face);
 
     assert.equal(face.full, true);

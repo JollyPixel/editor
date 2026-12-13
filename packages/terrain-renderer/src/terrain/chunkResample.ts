@@ -1,6 +1,7 @@
 // Import Internal Dependencies
 import type { ChunkCoord } from "./ChunkCoord.ts";
 import {
+  CHUNK_TIERS,
   chunkResolution,
   type ChunkTier
 } from "./chunkTier.ts";
@@ -38,16 +39,18 @@ export function resampleHeights(
   }
 
   const origin = coord.originSample;
-  let current = chunk.tier;
   let heights = chunk.copyHeights();
-  while (current < tier) {
-    const resolution = chunkResolution(current as ChunkTier);
+  for (const current of CHUNK_TIERS) {
+    if (current < chunk.tier || current >= tier) {
+      continue;
+    }
+
+    const resolution = chunkResolution(current);
     const source = heights;
     const spacing = 1 / current;
     heights = doubleGrid(resolution, (gridX, gridZ) => (gridX < resolution && gridZ < resolution ?
       source[gridZ * resolution + gridX] :
       pointHeight(terrain, origin.x + gridX * spacing, origin.z + gridZ * spacing)));
-    current *= 2;
   }
 
   return heights;

@@ -97,8 +97,10 @@ describe("UVController — deselectOnEmptyClick: false", () => {
     controller.handleEnd();
 
     assert.strictEqual(overlay.previews.length, 0);
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepStrictEqual(
-      map.get(region.id)!.slotRect("front"),
+      uvRegion.slotRect("front"),
       { x: 0, y: 0, width: 8, height: 8 }
     );
   });

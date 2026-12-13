@@ -130,7 +130,8 @@ describe("SelectionClipboard", () => {
 
     assert.strictEqual(copyResult.code, "copied-internal-only");
     assert.strictEqual(pasteResult.result.source, "internal");
-    assert.strictEqual(pasteResult.selection!.pixels[0].r, 1);
+    assert.ok(pasteResult.selection);
+    assert.strictEqual(pasteResult.selection.pixels[0].r, 1);
   });
 
   test("does not use stale internal data after a readable system clipboard has no image", async() => {
@@ -209,6 +210,7 @@ describe("SelectionClipboard", () => {
 
     const result = await clipboard.read(8);
 
-    assert.deepStrictEqual(result.selection!.pixels, exact);
+    assert.ok(result.selection);
+    assert.deepStrictEqual(result.selection.pixels, exact);
   });
 });

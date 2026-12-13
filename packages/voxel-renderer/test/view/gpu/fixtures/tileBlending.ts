@@ -31,7 +31,10 @@ async function atlasImage(): Promise<HTMLImageElement> {
   const canvas = document.createElement("canvas");
   canvas.width = kTileTexels * 2;
   canvas.height = kTileTexels;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("The fixture canvas has no 2D context.");
+  }
   context.fillStyle = "#ff0000";
   context.fillRect(0, 0, kTileTexels, kTileTexels);
   context.fillStyle = "#0000ff";
@@ -86,7 +89,10 @@ export async function renderBlendScene(
     }
   }
   view.flush();
-  const chunks = view.root.getObjectByName("VoxelView:chunks")!;
+  const chunks = view.root.getObjectByName("VoxelView:chunks");
+  if (chunks === undefined) {
+    throw new Error("The voxel view has no chunk group.");
+  }
   if (!chunks.children.every((child) => child instanceof PulledChunkMesh)) {
     throw new Error("The chunk meshes are not vertex pulled.");
   }

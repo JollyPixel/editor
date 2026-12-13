@@ -132,9 +132,14 @@ describe("PlacementPresence", () => {
       to: number
     ): PlacementPresence {
       const region = CellRegion.spanning({ x: 0, y: 0, z: 0 }, { x: to, y: 0, z: 0 });
-      const source = RegionSource.capture(world, "Draft", region)!;
+      const source = RegionSource.capture(world, "Draft", region);
+      assert.ok(source);
 
-      return overTheWire(PlacementPresence.fromPlacement(Placement.at(source, { x: 0, y: 0, z: 0 })))!;
+      const placement = Placement.at(source, { x: 0, y: 0, z: 0 });
+      const presence = overTheWire(PlacementPresence.fromPlacement(placement));
+      assert.ok(presence);
+
+      return presence;
     }
 
     assert.ok(createPresence(1).equals(createPresence(1)));

@@ -17,7 +17,10 @@ import { UvNetDraft } from "../../../src/uv/nets/UvNetDraft.ts";
 function draft(
   rows: UVNetCellInput[][]
 ): UvNetDraft {
-  return UvNetDraft.from(new UVNet(rows).rows!);
+  const net = new UVNet(rows);
+  assert.ok(net.rows);
+
+  return UvNetDraft.from(net.rows);
 }
 
 describe("UvNetDraft", () => {

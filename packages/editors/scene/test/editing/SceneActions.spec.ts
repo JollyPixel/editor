@@ -20,8 +20,10 @@ function close(
 describe("SceneActions", () => {
   test("duplicates selected subtrees once each, after their source, as one step", () => {
     const { document, history, selection, actions } = createActions();
-    const parentId = document.addActor({ name: "Parent" })!;
-    const childId = document.addActor({ name: "Child", parentId })!;
+    const parentId = document.addActor({ name: "Parent" });
+    assert.ok(parentId !== null);
+    const childId = document.addActor({ name: "Child", parentId });
+    assert.ok(childId !== null);
     document.addActor({ name: "Last" });
     selection.select([childId, parentId]);
 
@@ -36,8 +38,10 @@ describe("SceneActions", () => {
 
   test("deletes the selected roots as one step and drops them from the selection", () => {
     const { document, history, selection, actions } = createActions();
-    const first = document.addActor({ name: "First" })!;
-    const second = document.addActor({ name: "Second" })!;
+    const first = document.addActor({ name: "First" });
+    assert.ok(first !== null);
+    const second = document.addActor({ name: "Second" });
+    assert.ok(second !== null);
     selection.select([first, second]);
 
     actions.removeSelection();
@@ -56,16 +60,20 @@ describe("SceneActions", () => {
         position: { x: 10, y: 0, z: 0 },
         rotation: { x: 0, y: 90, z: 0 }
       }
-    })!;
+    });
+    assert.ok(parentId !== null);
     const childId = document.addActor({
       name: "Child",
       parentId,
       transform: { position: { x: 1, y: 0, z: 0 } }
-    })!;
+    });
+    assert.ok(childId !== null);
 
     actions.move([{ id: childId, parentId: null }]);
 
-    const { parentId: movedParent, transform } = document.tree.actor(childId)!;
+    const actor = document.tree.actor(childId);
+    assert.ok(actor);
+    const { parentId: movedParent, transform } = actor;
     assert.strictEqual(movedParent, null);
     close(transform.position.x, 10);
     close(transform.position.z, -1);
@@ -80,25 +88,34 @@ describe("SceneActions", () => {
         position: { x: 10, y: 0, z: 0 },
         rotation: { x: 0, y: 90, z: 0 }
       }
-    })!;
-    const folderId = document.addFolder({ name: "Props", parentId })!;
+    });
+    assert.ok(parentId !== null);
+    const folderId = document.addFolder({ name: "Props", parentId });
+    assert.ok(folderId !== null);
     const rockId = document.addActor({
       name: "Rock",
       parentId: folderId,
       transform: { position: { x: 1, y: 0, z: 0 } }
-    })!;
+    });
+    assert.ok(rockId !== null);
 
     actions.move([{ id: folderId, parentId: null }]);
 
-    const { transform } = document.tree.actor(rockId)!;
-    assert.strictEqual(document.tree.folder(folderId)!.parentId, null);
+    const actor = document.tree.actor(rockId);
+    assert.ok(actor);
+    const { transform } = actor;
+    const folder = document.tree.folder(folderId);
+    assert.ok(folder);
+    assert.strictEqual(folder.parentId, null);
     close(transform.position.x, 10);
     close(transform.position.z, -1);
     close(transform.rotation.y, 90);
 
     history.undo(SCENE_HISTORY_SCOPE);
-    assert.strictEqual(document.tree.folder(folderId)!.parentId, parentId);
-    assert.deepEqual(document.tree.actor(rockId)!.transform.position, { x: 1, y: 0, z: 0 });
+    assert.strictEqual(document.tree.folder(folderId)?.parentId, parentId);
+    const actorView = document.tree.actor(rockId);
+    assert.ok(actorView);
+    assert.deepEqual(actorView.transform.position, { x: 1, y: 0, z: 0 });
   });
 
   test("moves an actor onto an anchor keeping its world pose", () => {
@@ -119,15 +136,19 @@ describe("SceneActions", () => {
     const mapId = document.addActor({
       name: "Map",
       transform: { position: { x: 10, y: 0, z: 0 } }
-    })!;
+    });
+    assert.ok(mapId !== null);
     const heroId = document.addActor({
       name: "Hero",
       transform: { position: { x: 14, y: 0, z: -2 } }
-    })!;
+    });
+    assert.ok(heroId !== null);
 
     actions.move([{ id: heroId, parentId: mapId, anchor: spawn }]);
 
-    const { parentId, anchor, transform } = document.tree.actor(heroId)!;
+    const actor = document.tree.actor(heroId);
+    assert.ok(actor);
+    const { parentId, anchor, transform } = actor;
     assert.strictEqual(parentId, mapId);
     assert.deepEqual(anchor, spawn);
     close(transform.position.x, 2);
@@ -140,7 +161,9 @@ describe("SceneActions", () => {
 
     const id = actions.addActor(null);
 
-    const actor = document.tree.actor(id!)!;
+    assert.ok(id !== null);
+    const actor = document.tree.actor(id);
+    assert.ok(actor);
     assert.deepEqual([actor.name, actor.components], ["Actor", []]);
     assert.deepEqual(selection.ids, [id]);
   });
@@ -149,14 +172,18 @@ describe("SceneActions", () => {
     const map = { id: "map-1", kind: "voxelmap" };
     const picked = createActions(map);
     const cancelled = createActions(null);
-    const pickedId = picked.document.addActor({ name: "Ground" })!;
-    const cancelledId = cancelled.document.addActor({ name: "Ground" })!;
+    const pickedId = picked.document.addActor({ name: "Ground" });
+    assert.ok(pickedId !== null);
+    const cancelledId = cancelled.document.addActor({ name: "Ground" });
+    assert.ok(cancelledId !== null);
 
     await picked.actions.addComponent(pickedId, "VoxelMap");
     assert.strictEqual(await cancelled.actions.addComponent(cancelledId, "VoxelMap"), null);
     await cancelled.actions.addComponent(cancelledId, "Mesh");
 
-    assert.deepEqual(picked.document.tree.actor(pickedId)!.components[0].assets, { map });
+    const actor = picked.document.tree.actor(pickedId);
+    assert.ok(actor);
+    assert.deepEqual(actor.components[0].assets, { map });
     assert.deepEqual(componentTypes(cancelled.document, cancelledId), ["Mesh"]);
     assert.deepEqual(cancelled.picks, ["voxelmap"]);
   });
@@ -167,7 +194,9 @@ describe("SceneActions", () => {
 
     const id = await actions.addInstance(null);
 
-    const actor = document.tree.actor(id!)!;
+    assert.ok(id !== null);
+    const actor = document.tree.actor(id);
+    assert.ok(actor);
     assert.strictEqual(actor.name, "Ground");
     assert.deepEqual(actor.prefab, house);
     assert.deepEqual(actor.components, []);

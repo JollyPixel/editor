@@ -77,7 +77,7 @@ export class ToyServer {
     payload: ToyCommand
   ): void {
     if (this.#readOnly.get(clientId)?.has(payload.action)) {
-      this.#members.get(clientId)!({
+      this.#deliverTo(clientId)({
         type: "denied",
         event: payload.action,
         seq: payload.seq
@@ -119,7 +119,7 @@ export class ToyServer {
   resync(
     clientId: string
   ): void {
-    this.#members.get(clientId)!({
+    this.#deliverTo(clientId)({
       type: "snapshot",
       data: this.state.toJSON(),
       acks: {
@@ -128,14 +128,36 @@ export class ToyServer {
     });
   }
 
+  #deliverTo(
+    clientId: string
+  ): Deliver {
+    const deliver = this.#members.get(clientId);
+    if (deliver === undefined) {
+      throw new Error(`ToyServer: ${clientId} is not a member.`);
+    }
+
+    return deliver;
+  }
+
+  #register(
+    key: string
+  ): number {
+    const value = this.state.registers.get(key);
+    if (value === undefined) {
+      throw new Error(`ToyServer: register ${key} was never written.`);
+    }
+
+    return value;
+  }
+
   #resync(
     clientId: string,
     command: ToyCommand,
     admitted: ToyCommand | null
   ): void {
-    const deliver = this.#members.get(clientId)!;
+    const deliver = this.#deliverTo(clientId);
     const acks = {
-      [clientId]: this.#processed.get(clientId)!
+      [clientId]: this.#processed.get(clientId) ?? 0
     };
     if (command.action !== "set") {
       deliver({
@@ -157,7 +179,7 @@ export class ToyServer {
         timestamp: command.timestamp,
         action: "set",
         keys: rejected,
-        values: rejected.map((key) => this.state.registers.get(key)!)
+        values: rejected.map((key) => this.#register(key))
       },
       acks
     });

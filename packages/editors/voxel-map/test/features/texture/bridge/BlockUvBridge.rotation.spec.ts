@@ -43,7 +43,8 @@ describe("BlockUvBridge / rotation", () => {
 
       uv.rotate("block-1", "cw");
 
-      const rotated = view.document.blocks.get(1)!;
+      const rotated = view.document.blocks.get(1);
+      assert.ok(rotated);
       assert.deepEqual(rotated.defaultTexture, {
         col: 1,
         row: 2,
@@ -54,7 +55,9 @@ describe("BlockUvBridge / rotation", () => {
 
       uv.rotate("block-1", "ccw");
 
-      assert.deepEqual(view.document.blocks.get(1)!.defaultTexture, {
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
+      assert.deepEqual(block.defaultTexture, {
         col: 1,
         row: 2,
         blocksetId: "atlas"
@@ -76,7 +79,9 @@ describe("BlockUvBridge / rotation", () => {
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
 
-      assert.deepEqual(uv.get("block-1")!.slotGeometry("top"), {
+      const block1Region = uv.get("block-1");
+      assert.ok(block1Region);
+      assert.deepEqual(block1Region.slotGeometry("top"), {
         x: 16,
         y: 32,
         width: 16,
@@ -100,7 +105,9 @@ describe("BlockUvBridge / rotation", () => {
 
       uv.rotate("block-1", "cw", "top");
 
-      const { faceTextures } = view.document.blocks.get(1)!;
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
+      const { faceTextures } = block;
       assert.deepEqual(faceTextures.top, {
         col: 1,
         row: 2,
@@ -122,11 +129,12 @@ describe("BlockUvBridge / rotation", () => {
 
         uv.rotate("block-1", "cw", slot);
 
-        const block = view.document.blocks.get(1)!;
+        const block = view.document.blocks.get(1);
+        assert.ok(block);
         assert.equal(block.faceTextures[slot].rotation, 1);
         assert.deepEqual(
           new BlockUv(block, view.shapes.get(block.shapeId), 16).region().slotGeometry(slot),
-          uv.get("block-1")!.slotGeometry(slot)
+          uv.get("block-1")?.slotGeometry(slot)
         );
       }
       finally {

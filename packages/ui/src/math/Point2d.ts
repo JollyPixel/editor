@@ -5,7 +5,8 @@ import {
 } from "lit";
 import {
   customElement,
-  property
+  property,
+  query
 } from "lit/decorators.js";
 
 // Import Internal Dependencies
@@ -63,6 +64,9 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
 
   @property({ type: Number })
   declare max: number;
+
+  @query(".pad")
+  declare private pad: HTMLElement;
 
   constructor() {
     super();
@@ -131,7 +135,7 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
       return;
     }
 
-    const pad = event.currentTarget as HTMLElement;
+    const { pad } = this;
 
     event.preventDefault();
     pad.setPointerCapture(event.pointerId);

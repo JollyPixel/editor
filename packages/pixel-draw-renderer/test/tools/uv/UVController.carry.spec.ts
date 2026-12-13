@@ -54,8 +54,12 @@ describe("UVController — carrying nested regions", () => {
     controller.handleMove({ x: 9, y: 7 });
     controller.handleEnd();
 
-    assert.deepStrictEqual(map.get("outer")!.bounds, { ...kOuter, x: 8, y: 6 });
-    assert.deepStrictEqual(map.get("inner")!.bounds, kInner);
+    const outerRegion = map.get("outer");
+    assert.ok(outerRegion);
+    assert.deepStrictEqual(outerRegion.bounds, { ...kOuter, x: 8, y: 6 });
+    const innerRegion = map.get("inner");
+    assert.ok(innerRegion);
+    assert.deepStrictEqual(innerRegion.bounds, kInner);
   });
 
   test("a carrying drag moves the nested region by the same delta", () => {
@@ -72,8 +76,12 @@ describe("UVController — carrying nested regions", () => {
 
     controller.handleEnd();
 
-    assert.deepStrictEqual(map.get("outer")!.bounds, { ...kOuter, x: 8, y: 6 });
-    assert.deepStrictEqual(map.get("inner")!.bounds, { ...kInner, x: 10, y: 8 });
+    const outerRegion = map.get("outer");
+    assert.ok(outerRegion);
+    assert.deepStrictEqual(outerRegion.bounds, { ...kOuter, x: 8, y: 6 });
+    const innerRegion = map.get("inner");
+    assert.ok(innerRegion);
+    assert.deepStrictEqual(innerRegion.bounds, { ...kInner, x: 10, y: 8 });
   });
 
   test("the nested region follows the dragged region's clamped delta", () => {
@@ -84,8 +92,12 @@ describe("UVController — carrying nested regions", () => {
     controller.handleMove({ x: 50, y: 5 });
     controller.handleEnd();
 
-    assert.deepStrictEqual(map.get("outer")!.bounds, { ...kOuter, x: 8 });
-    assert.deepStrictEqual(map.get("inner")!.bounds, { ...kInner, x: 10 });
+    const outerRegion = map.get("outer");
+    assert.ok(outerRegion);
+    assert.deepStrictEqual(outerRegion.bounds, { ...kOuter, x: 8 });
+    const innerRegion = map.get("inner");
+    assert.ok(innerRegion);
+    assert.deepStrictEqual(innerRegion.bounds, { ...kInner, x: 10 });
   });
 
   test("releasing carry mid-drag puts the nested region back and leaves it on commit", () => {
@@ -111,8 +123,12 @@ describe("UVController — carrying nested regions", () => {
 
     controller.handleEnd();
 
-    assert.deepStrictEqual(map.get("outer")!.bounds, { ...kOuter, x: 8, y: 6 });
-    assert.deepStrictEqual(map.get("inner")!.bounds, kInner);
+    const outerRegion = map.get("outer");
+    assert.ok(outerRegion);
+    assert.deepStrictEqual(outerRegion.bounds, { ...kOuter, x: 8, y: 6 });
+    const innerRegion = map.get("inner");
+    assert.ok(innerRegion);
+    assert.deepStrictEqual(innerRegion.bounds, kInner);
   });
 
   test("cancelDrag reverts the carried preview", () => {
@@ -129,8 +145,12 @@ describe("UVController — carrying nested regions", () => {
       dragged.at(-1)?.region.bounds,
       kInner
     );
-    assert.deepStrictEqual(map.get("inner")!.bounds, kInner);
-    assert.deepStrictEqual(map.get("outer")!.bounds, kOuter);
+    const innerRegion = map.get("inner");
+    assert.ok(innerRegion);
+    assert.deepStrictEqual(innerRegion.bounds, kInner);
+    const outerRegion = map.get("outer");
+    assert.ok(outerRegion);
+    assert.deepStrictEqual(outerRegion.bounds, kOuter);
   });
 
   test("dragging the nested region never carries the one around it", () => {
@@ -142,8 +162,12 @@ describe("UVController — carrying nested regions", () => {
     controller.handleMove({ x: 7, y: 6 });
     controller.handleEnd();
 
-    assert.deepStrictEqual(map.get("inner")!.bounds, { ...kInner, x: 7 });
-    assert.deepStrictEqual(map.get("outer")!.bounds, kOuter);
+    const innerRegion = map.get("inner");
+    assert.ok(innerRegion);
+    assert.deepStrictEqual(innerRegion.bounds, { ...kInner, x: 7 });
+    const outerRegion = map.get("outer");
+    assert.ok(outerRegion);
+    assert.deepStrictEqual(outerRegion.bounds, kOuter);
   });
 
   test("a free slot carries the sibling slots nested in it", () => {
@@ -165,7 +189,8 @@ describe("UVController — carrying nested regions", () => {
     controller.handleMove({ x: 9, y: 7 });
     controller.handleEnd();
 
-    const free = map.get("free")!;
+    const free = map.get("free");
+    assert.ok(free);
     assert.deepStrictEqual(free.slotRect("front"), { ...kOuter, x: 8, y: 6 });
     assert.deepStrictEqual(free.slotRect("top"), { ...kInner, x: 10, y: 8 });
   });

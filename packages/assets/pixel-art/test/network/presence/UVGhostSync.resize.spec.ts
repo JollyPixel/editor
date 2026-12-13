@@ -40,7 +40,8 @@ for (const ending of ["cancel", "commit", "disconnect"] as const) {
     second.manager.mode = "uv";
     const region = first.manager.uv.create({ width: 4, height: 4 });
     first.manager.uv.applyState(region.id, "free");
-    const before = first.manager.uv.get(region.id)!;
+    const before = first.manager.uv.get(region.id);
+    assert.ok(before);
     second.manager.uv.restore(before.toJSON());
     const commandsA = new PixelSyncClient({
       room: roomA,
@@ -83,7 +84,9 @@ for (const ending of ["cancel", "commit", "disconnect"] as const) {
     second.canvas.dispatchEvent(mouseEvent("mousedown", 99, 99));
     second.canvas.dispatchEvent(mouseEvent("mousemove", 104, 104));
     second.canvas.dispatchEvent(mouseEvent("mouseup", 104, 104));
-    assert.deepEqual(second.manager.uv.get(region.id)!.toJSON(), before.toJSON());
+    const uvRegion = second.manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepEqual(uvRegion.toJSON(), before.toJSON());
 
     if (ending === "disconnect") {
       roomB.emit("peer-left", { clientId: "A" });
@@ -98,12 +101,13 @@ for (const ending of ["cancel", "commit", "disconnect"] as const) {
       for (const command of roomA.sent) {
         roomB.deliverCommand(command);
       }
-      assert.deepEqual(
-        second.manager.uv.get(region.id)!.toJSON(),
-        first.manager.uv.get(region.id)!.toJSON()
-      );
+      const received = second.manager.uv.get(region.id);
+      const sent = first.manager.uv.get(region.id);
+      assert.ok(received);
+      assert.ok(sent);
+      assert.deepEqual(received.toJSON(), sent.toJSON());
       deliverPresence();
-      assert.equal(second.manager.uv.get(region.id)!.slotRect("front").width, 6);
+      assert.equal(second.manager.uv.get(region.id)?.slotRect("front").width, 6);
       assert.deepEqual(
         handles().map((handle) => handle.getAttribute("x")),
         ["80.5", "104.5", "80.5", "104.5"]

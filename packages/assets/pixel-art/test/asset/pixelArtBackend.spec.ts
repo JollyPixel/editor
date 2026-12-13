@@ -150,7 +150,8 @@ describe("pixel-art asset kind over a real back-end", () => {
       });
 
       const record = backend.catalog.snapshot().assets
-        .find((entry) => entry.path === kFilePath)!;
+        .find((entry) => entry.path === kFilePath);
+      assert.ok(record);
       assert.strictEqual(record.kind, PIXEL_ART_KIND);
 
       const server = new Server();

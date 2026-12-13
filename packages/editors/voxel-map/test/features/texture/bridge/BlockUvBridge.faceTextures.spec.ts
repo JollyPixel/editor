@@ -25,7 +25,8 @@ describe("BlockUvBridge / faceTextures round-trip", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const updated = view.document.blocks.get(1)!;
+      const updated = view.document.blocks.get(1);
+      assert.ok(updated);
       assert.equal(
         Object.keys(updated.faceTextures).length,
         6,
@@ -56,13 +57,14 @@ describe("BlockUvBridge / faceTextures round-trip", () => {
 
       uv.move("block-1", { x: 48, y: 32, width: 16, height: 16 }, "top");
 
-      const updated = view.document.blocks.get(1)!;
+      const updated = view.document.blocks.get(1);
+      assert.ok(updated);
       assert.deepEqual(
-        { col: updated.faceTextures.top!.col, row: updated.faceTextures.top!.row },
+        { col: updated.faceTextures.top.col, row: updated.faceTextures.top.row },
         { col: 3, row: 2 }
       );
       assert.deepEqual(
-        { col: updated.faceTextures.front!.col, row: updated.faceTextures.front!.row },
+        { col: updated.faceTextures.front.col, row: updated.faceTextures.front.row },
         { col: 0, row: 0 },
         "front must stay where it was"
       );
@@ -85,10 +87,12 @@ describe("BlockUvBridge / faceTextures round-trip", () => {
 
       uv.applyState("block-1", "stacked", "top");
 
-      const updated = view.document.blocks.get(1)!;
+      const updated = view.document.blocks.get(1);
+      assert.ok(updated);
       assert.deepEqual(updated.faceTextures, {});
+      assert.ok(updated.defaultTexture);
       assert.deepEqual(
-        { col: updated.defaultTexture!.col, row: updated.defaultTexture!.row },
+        { col: updated.defaultTexture.col, row: updated.defaultTexture.row },
         { col: 3, row: 2 },
         "the surviving face becomes the block's single texture"
       );
@@ -111,7 +115,8 @@ describe("BlockUvBridge / faceTextures round-trip", () => {
 
       bridgeOptions.editorMap.emit("blockRegistryChanged", "redefined");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(region.state, "free");
       assert.deepEqual(
         region.slotRect("top"),
@@ -135,7 +140,8 @@ describe("BlockUvBridge / faceTextures round-trip", () => {
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(region.state, "free");
       assert.deepEqual(region.slotRect("top"), { x: 32, y: 0, width: 16, height: 16 });
       assert.deepEqual(
@@ -182,7 +188,8 @@ describe("BlockUvBridge — unfolding a block region", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "unfolded");
 
-      const block = view.document.blocks.get(1)!;
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
       assert.deepEqual(block.faceTextures, {
         front: { col: 1, row: 1, blocksetId: "atlas" },
         back: { col: 2, row: 1, blocksetId: "atlas" },
@@ -207,7 +214,9 @@ describe("BlockUvBridge — unfolding a block region", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "unfolded");
 
-      for (const { geometry } of uv.get("block-1")!.listSlots()) {
+      const block1Region = uv.get("block-1");
+      assert.ok(block1Region);
+      for (const { geometry } of block1Region.listSlots()) {
         const rect = "shape" in geometry ? geometry.rect : geometry;
         assert.equal(rect.x % 16, 0, "x is on a tile boundary");
         assert.equal(rect.y % 16, 0, "y is on a tile boundary");
@@ -227,11 +236,15 @@ describe("BlockUvBridge — unfolding a block region", () => {
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "unfolded");
-      const unfolded = view.document.blocks.get(1)!.faceTextures;
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
+      const unfolded = block.faceTextures;
 
       uv.applyState("block-1", "free");
 
-      assert.deepEqual(view.document.blocks.get(1)!.faceTextures, unfolded);
+      const definition = view.document.blocks.get(1);
+      assert.ok(definition);
+      assert.deepEqual(definition.faceTextures, unfolded);
     }
     finally {
       bridge.dispose();

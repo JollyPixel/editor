@@ -26,9 +26,13 @@ function live(): LiveHarness {
   const state = handler.create("asset-1");
   state.world.restoreLayer({ id: "Ground", name: "Ground" });
 
+  assert.ok(handler.commands);
+
+  assert.ok(handler.commands.live);
+
   return {
     state,
-    protocol: handler.commands!.live!(roomBinding({
+    protocol: handler.commands.live(roomBinding({
       kind: VOXEL_MAP_KIND,
       state
     }))
@@ -39,9 +43,11 @@ describe("voxelMapAssetKind", () => {
   test("a committed arbitration rejects the older write", () => {
     const { protocol } = live();
 
-    protocol.arbitrate(
+    const arbitration = protocol.arbitrate(
       voxelSetCmd({ timestamp: 2_000, clientId: "alice" })
-    )!.commit!();
+    );
+    assert.ok(arbitration?.commit);
+    arbitration.commit();
 
     assert.strictEqual(
       protocol.arbitrate(
@@ -58,8 +64,10 @@ describe("voxelMapAssetKind", () => {
     const arbitration = protocol.arbitrate(command);
     assert.notStrictEqual(arbitration, null);
 
+    assert.ok(protocol.broadcast);
+    assert.ok(arbitration);
     assert.deepEqual(
-      protocol.broadcast!(arbitration!.command),
+      protocol.broadcast(arbitration.command),
       {
         type: "snapshot",
         data: state.toJSON()
@@ -71,8 +79,9 @@ describe("voxelMapAssetKind", () => {
     const { protocol } = live();
     const command = voxelSetCmd({});
 
+    assert.ok(protocol.broadcast);
     assert.deepEqual(
-      protocol.broadcast!(command),
+      protocol.broadcast(command),
       {
         type: "command",
         data: command
@@ -101,11 +110,12 @@ describe("voxelMapAssetKind", () => {
     state.applyCommand(first);
     state.applyCommand(second);
 
-    assert.deepEqual(protocol.broadcast!(first), {
+    assert.ok(protocol.broadcast);
+    assert.deepEqual(protocol.broadcast(first), {
       type: "command",
       data: first
     });
-    assert.deepEqual(protocol.broadcast!(second), {
+    assert.deepEqual(protocol.broadcast(second), {
       type: "snapshot",
       data: state.toJSON()
     });
@@ -115,9 +125,11 @@ describe("voxelMapAssetKind", () => {
     const first = live().protocol;
     const second = live().protocol;
 
-    first.arbitrate(
+    const arbitration = first.arbitrate(
       voxelSetCmd({ timestamp: 2_000, clientId: "alice" })
-    )!.commit!();
+    );
+    assert.ok(arbitration?.commit);
+    arbitration.commit();
 
     assert.notStrictEqual(
       second.arbitrate(

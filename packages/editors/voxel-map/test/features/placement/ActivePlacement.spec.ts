@@ -29,8 +29,10 @@ function setup() {
   ]);
   const template = world.templates.createFromLayer("Draft", {
     name: "House"
-  })!;
-  const layerSource = LayerSource.capture(world, "Draft")!;
+  });
+  assert.ok(template);
+  const layerSource = LayerSource.capture(world, "Draft");
+  assert.ok(layerSource);
 
   return {
     template,
@@ -101,7 +103,8 @@ describe("ActivePlacement", () => {
       world,
       "Draft",
       CellRegion.spanning({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 })
-    )!;
+    );
+    assert.ok(source);
     const placement = Placement.at(source, source.pivot).turnedBy({
       rotation: 1
     });

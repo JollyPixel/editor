@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Internal Dependencies
 import {
   CommandDocument,
@@ -64,7 +67,13 @@ export class NumbersDocument extends CommandDocument<SetCommand, Record<string, 
     key: string,
     value: number | undefined
   ): SetChange | null {
-    return this.commit({ key, value }) ? this.changes.at(-1)! : null;
+    if (!this.commit({ key, value })) {
+      return null;
+    }
+    const change = this.changes.at(-1);
+    assert.ok(change);
+
+    return change;
   }
 
   peer(

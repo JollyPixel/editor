@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import { GROUND_MATERIAL } from "@jolly-pixel/asset.terrain";
 import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -30,7 +31,7 @@ const kPose = {
 async function colorAt(
   terrain: TerrainPage
 ): Promise<Rgb> {
-  const box = await terrain.viewport.canvas.boundingBox();
+  const box = await measureBox(terrain.viewport.canvas);
   const screen = await terrain.viewport.screenPoint({
     x: kPoint.x,
     y: await terrain.heightAt(kPoint.x, kPoint.z),
@@ -39,7 +40,7 @@ async function colorAt(
 
   return averageColor(pixelsAround(
     await terrain.capture(),
-    { x: screen.x - box!.x, y: screen.y - box!.y },
+    { x: screen.x - box.x, y: screen.y - box.y },
     kProbeRadius
   ));
 }
@@ -47,16 +48,27 @@ async function colorAt(
 function groundAlbedo(
   terrain: TerrainPage
 ): Promise<string | null> {
-  return terrain.page.evaluate(
-    (id) => window.terrainEditor!.document.materials.material(id)?.albedo?.id ?? null,
-    GROUND_MATERIAL.id
-  );
+  return terrain.page.evaluate((id) => {
+    const editor = window.terrainEditor;
+    if (editor === undefined) {
+      throw new Error("The terrain editor is not mounted.");
+    }
+
+    return editor.document.materials.material(id)?.albedo?.id ?? null;
+  }, GROUND_MATERIAL.id);
 }
 
 function materialCount(
   terrain: TerrainPage
 ): Promise<number> {
-  return terrain.page.evaluate(() => window.terrainEditor!.document.materials.materials().length);
+  return terrain.page.evaluate(() => {
+    const editor = window.terrainEditor;
+    if (editor === undefined) {
+      throw new Error("The terrain editor is not mounted.");
+    }
+
+    return editor.document.materials.materials().length;
+  });
 }
 
 test.slow();
@@ -70,8 +82,14 @@ test("re-importing a texture from the palette repaints the terrain that uses it 
   await terrain.dropImage(kTextureName, "#e02020");
   await expect.poll(() => materialCount(terrain)).toBe(3);
   await terrain.page.evaluate((id) => {
-    const editor = window.terrainEditor!;
-    const imported = editor.document.materials.materials().find((material) => material.albedo !== null)!;
+    const editor = window.terrainEditor;
+    if (editor === undefined) {
+      throw new Error("The terrain editor is not mounted.");
+    }
+    const imported = editor.document.materials.materials().find((material) => material.albedo !== null);
+    if (imported === undefined) {
+      throw new Error("No material holds the imported texture.");
+    }
     editor.document.updateMaterial(id, { albedo: imported.albedo });
     editor.document.removeMaterial(imported.id);
   }, GROUND_MATERIAL.id);

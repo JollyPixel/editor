@@ -46,7 +46,8 @@ describe("MapMaterials lifecycle", () => {
         new MaterialGroup({ id: "terrain/gold copy" })
       ]
     );
-    const gold = materials.findForBlock(GRASS_ID)!;
+    const gold = materials.findForBlock(GRASS_ID);
+    assert.ok(gold);
     materials.refinish(gold, { roughness: 0.3 });
 
     assert.equal(materials.duplicate(gold), "terrain/gold copy 2");
@@ -73,7 +74,8 @@ describe("MapMaterials lifecycle", () => {
 
   it("keeps a stored swatch through a rename and recolours it", () => {
     const { document, materials } = setupMaterials([block(GRASS_ID)]);
-    const groupId = materials.create(TERRAIN_SLOT)!;
+    const groupId = materials.create(TERRAIN_SLOT);
+    assert.ok(groupId !== null);
     const swatch = document.materialGroups.get(groupId)?.swatch;
 
     assert.equal(materials.rename(materials.inSlot(TERRAIN_SLOT)[0], "gold"), "renamed");
@@ -90,7 +92,8 @@ describe("MapMaterials lifecycle", () => {
       [block(GRASS_ID, "terrain/wet"), block(DIRT_ID, "terrain/mud")],
       [new MaterialGroup({ id: "terrain/dry" }), new MaterialGroup({ id: "rock/moss" })]
     );
-    const wet = materials.findForBlock(GRASS_ID)!;
+    const wet = materials.findForBlock(GRASS_ID);
+    assert.ok(wet);
 
     assert.equal(materials.isNameTaken(wet, " dry "), true);
     assert.equal(materials.isNameTaken(wet, "mud"), true);
@@ -107,7 +110,8 @@ describe("MapMaterials lifecycle", () => {
       ],
       [new MaterialGroup({ id: "terrain/wet", roughness: 0.2 })]
     );
-    const wet = materials.findForBlock(GRASS_ID)!;
+    const wet = materials.findForBlock(GRASS_ID);
+    assert.ok(wet);
 
     assert.equal(materials.rename(wet, "dry"), "taken");
     assert.equal(materials.rename(wet, "  "), "unchanged");
@@ -130,7 +134,9 @@ describe("MapMaterials lifecycle", () => {
       [new MaterialGroup({ id: "terrain/wet" })]
     );
 
-    materials.remove(materials.findForBlock(GRASS_ID)!);
+    const material = materials.findForBlock(GRASS_ID);
+    assert.ok(material);
+    materials.remove(material);
 
     assert.equal(document.blocks.get(GRASS_ID)?.materialGroup, undefined);
     assert.equal(document.blocks.get(DIRT_ID)?.materialGroup, undefined);

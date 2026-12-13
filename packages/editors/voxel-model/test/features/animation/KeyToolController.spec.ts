@@ -21,9 +21,11 @@ import {
 function createKeyTool() {
   const model = createAnimatedModel();
   model.tab.activate("animate");
+  const block = model.document.tree.nodes.block(model.ids.arm);
+  assert.ok(block);
   const arm = {
     uuid: model.ids.arm,
-    transform: model.document.tree.nodes.block(model.ids.arm)!.transform
+    transform: block.transform
   };
   const keyBindings = new KeyBindingSettings({
     defaults: MODEL_KEY_BINDINGS

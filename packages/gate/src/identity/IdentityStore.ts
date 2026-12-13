@@ -3,6 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import type {
   ExternalIdentity,
@@ -35,14 +38,19 @@ CREATE TABLE IF NOT EXISTS identity_emails (
 CREATE INDEX IF NOT EXISTS identity_emails_email ON identity_emails (email);
 `;
 
-interface AccountRow {
-  account_id: string;
-  username: string;
-}
-
-interface VersionRow {
-  user_version: number;
-}
+const kAccountRowSchema = z.object({
+  account_id: z.string(),
+  username: z.string()
+}).transform((row): LinkedAccount => {
+  return {
+    id: row.account_id,
+    username: row.username
+  };
+});
+const kAccountRowsSchema = z.array(kAccountRowSchema);
+const kVersionRowSchema = z.object({
+  user_version: z.number()
+});
 
 export class IdentityStore implements Disposable {
   static async open(
@@ -68,9 +76,9 @@ export class IdentityStore implements Disposable {
   ) {
     this.#db = db;
     this.#db.exec("PRAGMA foreign_keys = ON;");
-    const { user_version: version } = this.#db
-      .prepare("PRAGMA user_version")
-      .get() as unknown as VersionRow;
+    const { user_version: version } = kVersionRowSchema.parse(
+      this.#db.prepare("PRAGMA user_version").get()
+    );
     if (version !== 0 && version !== kSchemaVersion) {
       throw new Error(
         `the identity database has schema version ${version}, expected ${kSchemaVersion}`
@@ -85,9 +93,9 @@ export class IdentityStore implements Disposable {
   ): LinkedAccount | null {
     const row = this.#db
       .prepare("SELECT account_id, username FROM identities WHERE provider = ? AND subject = ?")
-      .get(identity.provider, identity.subject) as AccountRow | undefined;
+      .get(identity.provider, identity.subject);
 
-    return row === undefined ? null : toLinkedAccount(row);
+    return row === undefined ? null : kAccountRowSchema.parse(row);
   }
 
   findByEmail(
@@ -101,8 +109,8 @@ export class IdentityStore implements Disposable {
     `);
     const accounts = new Map<string, LinkedAccount>();
     for (const email of new Set(emails)) {
-      for (const row of statement.all(email) as unknown as AccountRow[]) {
-        accounts.set(row.account_id, toLinkedAccount(row));
+      for (const account of kAccountRowsSchema.parse(statement.all(email))) {
+        accounts.set(account.id, account);
       }
     }
 
@@ -162,13 +170,4 @@ export class IdentityStore implements Disposable {
       throw error;
     }
   }
-}
-
-function toLinkedAccount(
-  row: AccountRow
-): LinkedAccount {
-  return {
-    id: row.account_id,
-    username: row.username
-  };
 }

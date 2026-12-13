@@ -24,9 +24,12 @@ function overriddenLamp() {
   const templateId = level.addTemplate({
     name: "Lamp",
     components: [{ id: "glow", type: "Patched", data: { label: "warm" }, assets: {} }]
-  })!;
-  const bulbId = level.addActor({ name: "Bulb", parentId: templateId })!;
-  const instanceId = level.addActor({ name: "Lamp 1", template: { id: templateId } })!;
+  });
+  assert.ok(templateId !== null);
+  const bulbId = level.addActor({ name: "Bulb", parentId: templateId });
+  assert.ok(bulbId !== null);
+  const instanceId = level.addActor({ name: "Lamp 1", template: { id: templateId } });
+  assert.ok(instanceId !== null);
   const { scenes } = createPrefabScenes();
   const { binding } = createProbeBinding(level, scenes);
   const history = createSceneHistory(level);
@@ -61,14 +64,24 @@ describe("InstanceOverrides on template instances", () => {
     overrides.applyToSource(instanceId);
 
     const { tree } = level;
-    assert.strictEqual(tree.actor(bulbId)!.name, "Warm bulb");
-    assert.deepEqual(tree.component("glow")!.data, { label: "cold" });
-    assert.strictEqual(tree.actor(instanceId)!.overrides, undefined);
+    const actor = tree.actor(bulbId);
+    assert.ok(actor);
+    assert.strictEqual(actor.name, "Warm bulb");
+    const glowComponent = tree.component("glow");
+    assert.ok(glowComponent);
+    assert.deepEqual(glowComponent.data, { label: "cold" });
+    const actorView = tree.actor(instanceId);
+    assert.ok(actorView);
+    assert.strictEqual(actorView.overrides, undefined);
 
     history.undo(SCENE_HISTORY_SCOPE);
 
-    assert.strictEqual(tree.actor(bulbId)!.name, "Bulb");
-    assert.deepEqual(tree.component("glow")!.data, { label: "warm" });
-    assert.notStrictEqual(tree.actor(instanceId)!.overrides, undefined);
+    const undone = tree.actor(bulbId);
+    assert.ok(undone);
+    assert.strictEqual(undone.name, "Bulb");
+    assert.deepEqual(tree.component("glow")?.data, { label: "warm" });
+    const instance = tree.actor(instanceId);
+    assert.ok(instance);
+    assert.notStrictEqual(instance.overrides, undefined);
   });
 });

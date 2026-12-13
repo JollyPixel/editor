@@ -33,10 +33,14 @@ test("UV regions made and rotated from the toolbar converge on a peer", async({
   function regions(
     target: PixelArtPanel
   ) {
-    return target.root.evaluate((element: PixelDrawPanel) => Array.from(
-      element.canvasManager!.uv.regions,
-      (region) => region.toJSON()
-    ));
+    return target.root.evaluate((element: PixelDrawPanel) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return Array.from(canvasManager.uv.regions, (region) => region.toJSON());
+    });
   }
 
   await panel.modes.select("uv");

@@ -10,9 +10,10 @@ import type {
   TerrainMaterialMap,
   TerrainTextureSize
 } from "@jolly-pixel/asset.terrain/client";
-import type {
-  MaterialMap,
-  MaterialTechnique
+import {
+  MATERIAL_MAPS,
+  type MaterialMap,
+  type MaterialTechnique
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
@@ -91,8 +92,11 @@ export class MaterialPalette {
     const added: string[] = [];
     for (const group of groupMaterialFiles(files)) {
       const maps: MaterialMaps = {};
-      for (const [kind, file] of Object.entries(group.maps)) {
-        maps[kind as MaterialMap] = await this.#import(file, conflict);
+      for (const kind of MATERIAL_MAPS) {
+        const file = group.maps[kind];
+        if (file !== undefined) {
+          maps[kind] = await this.#import(file, conflict);
+        }
       }
       const id = this.#select(this.#materialUsing(maps) ?? this.#add(group.name, maps));
       if (id !== null) {
@@ -229,9 +233,12 @@ export class MaterialPalette {
   #materialUsing(
     maps: MaterialMaps
   ): string | null {
-    const used = Object.entries(maps);
     const material = this.#options.document.materials.materials().find(
-      (candidate) => used.every(([kind, map]) => candidate[kind as MaterialMap]?.id === map.id)
+      (candidate) => MATERIAL_MAPS.every((kind) => {
+        const map = maps[kind];
+
+        return map === undefined || candidate[kind]?.id === map.id;
+      })
     );
 
     return material?.id ?? null;

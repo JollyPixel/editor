@@ -13,60 +13,20 @@ import {
 } from "fflate";
 
 // Import Internal Dependencies
-import { GameBuildError } from "#src/game/errors/GameBuildError.ts";
-import { GameExportError } from "#src/game/errors/GameExportError.ts";
-import { GamePlayerError } from "#src/game/errors/GamePlayerError.ts";
-import { GameExport } from "#src/game/node/GameExport.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
-import { ProjectRightRefusedError } from "#src/project/errors/ProjectRightRefusedError.ts";
 import type { PhysicsEngine } from "#src/project/ProjectSections.ts";
 import {
   GAME_ACCESS,
   MOON_SETTINGS,
   gameAccount,
   gameProject,
-  uses,
-  type GameProject
+  uses
 } from "../../helpers/gameProject.ts";
-
-// CONSTANTS
-const kBuiltPage = [
-  "<html><head>",
-  "<script type=\"importmap\">{\"imports\":{\"three\":\"../assets/three.js\"}}</script>",
-  "<script type=\"module\" crossorigin src=\"../assets/play.js\"></script>",
-  "<link rel=\"stylesheet\" href=\"../assets/play.css\">",
-  "</head><body></body></html>"
-].join("\n");
-
-function gameExport(
-  project: GameProject,
-  start: string | null,
-  page = kBuiltPage,
-  engines: PhysicsEngine[] = []
-): GameExport {
-  return new GameExport({
-    project: {
-      access: GAME_ACCESS,
-      game: { start },
-      name: "Quest",
-      ...MOON_SETTINGS
-    },
-    backend: project.backend,
-    player: {
-      bundle: (kept) => {
-        engines.push(...kept);
-
-        return Promise.resolve({
-          page,
-          files: new Map([
-            ["assets/play.js", new TextEncoder().encode("play()")]
-          ])
-        });
-      }
-    }
-  });
-}
+import {
+  BUILT_PLAY_PAGE,
+  gameExport
+} from "../../helpers/gameExport.ts";
 
 async function unzip(
   zip: Readable
@@ -80,10 +40,20 @@ function text(
   return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
 }
 
+function fileText(
+  files: Unzipped,
+  path: string
+): string {
+  const bytes = files[path];
+  assert.ok(bytes, `${path} is in the archive`);
+
+  return new TextDecoder().decode(bytes);
+}
+
 function exportedPaths(
   files: Unzipped
 ): string[] {
-  const manifest = JSON.parse(text(files["game.json"])!);
+  const manifest = JSON.parse(fileText(files, "game.json"));
 
   return manifest.assets.assets
     .map(({ path }: { path: string; }) => path)
@@ -100,7 +70,7 @@ describe("GameExport", () => {
       uses({ id: texture, kind: "texture" }, { id: map, kind: "voxelmap" })
     );
     const engines: PhysicsEngine[] = [];
-    const exporter = gameExport(project, scene, kBuiltPage, engines);
+    const exporter = gameExport(project, scene, BUILT_PLAY_PAGE, engines);
     const played = new ProjectGame({
       project: {
         access: GAME_ACCESS,
@@ -113,7 +83,7 @@ describe("GameExport", () => {
       await exporter.export(gameAccount("publisher"), "reachable")
     );
 
-    const manifest = JSON.parse(text(files["game.json"])!);
+    const manifest = JSON.parse(fileText(files, "game.json"));
     const grass = manifest.artifacts[texture];
     assert.equal(exporter.fileName, "Quest-game.zip");
     assert.equal(manifest.start, scene);
@@ -137,17 +107,6 @@ describe("GameExport", () => {
       "</head><body></body></html>"
     ].join("\n"));
     assert.equal(text(files["assets/play.js"]), "play()");
-  });
-
-  test("refuses a built play page that loads nothing from the build root", async() => {
-    await using project = await gameProject();
-    const scene = await project.create("levels/arena.scene.json", "{}");
-
-    await assert.rejects(
-      gameExport(project, scene, kBuiltPage.replaceAll("../", "./"))
-        .export(gameAccount("publisher"), "reachable"),
-      GamePlayerError
-    );
   });
 
   test("keeps every scene and what they reach, dropping the other assets unbuilt", async() => {
@@ -227,8 +186,8 @@ describe("GameExport", () => {
       "reachable"
     ));
 
-    const { artifacts } = JSON.parse(text(files["game.json"])!);
-    const { imports } = PlayerPage.parse(text(files["index.html"])!);
+    const { artifacts } = JSON.parse(fileText(files, "game.json"));
+    const { imports } = PlayerPage.parse(fileText(files, "index.html"));
     assert.equal(text(files["modules/scripts/math/vector.ts.js"]), "export const zero = 0;");
     assert.equal(text(files["modules/scripts/Player.ts.js"]), "import { zero } from \"./math/vector\";");
     assert.equal(imports["./modules/scripts/math/vector"], `./${artifacts[vector]}`);
@@ -250,50 +209,5 @@ describe("GameExport", () => {
       "levels/arena.scene.json",
       "textures/unused.png"
     ]);
-  });
-
-  test("refuses a role without write on studio.$export", async() => {
-    await using project = await gameProject();
-    const scene = await project.create("levels/arena.scene.json", "{}");
-
-    await assert.rejects(
-      gameExport(project, scene).export(gameAccount("player"), "reachable"),
-      ProjectRightRefusedError
-    );
-  });
-
-  test("refuses a project whose default scene is unset or not a scene", async() => {
-    await using project = await gameProject();
-    const texture = await project.create("textures/grass.png", "png");
-
-    for (const start of [null, texture, "missing"]) {
-      await assert.rejects(
-        gameExport(project, start).export(
-          gameAccount("publisher"),
-          "reachable"
-        ),
-        GameExportError
-      );
-    }
-  });
-
-  test("stops the zip on the first reached asset whose build fails, naming it", async() => {
-    await using project = await gameProject();
-    const script = await project.create("scripts/Player.ts", "import \"lodash\";");
-    const scene = await project.create(
-      "levels/arena.scene.json",
-      uses({ id: script, kind: "script" })
-    );
-
-    const zip = await gameExport(project, scene).export(
-      gameAccount("publisher"),
-      "reachable"
-    );
-
-    await assert.rejects(
-      zip.toArray(),
-      (error) => error instanceof GameBuildError &&
-        error.message === "\"scripts/Player.ts\" cannot be built: \"lodash\" cannot be imported"
-    );
   });
 });

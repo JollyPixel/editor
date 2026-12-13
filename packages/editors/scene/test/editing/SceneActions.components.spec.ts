@@ -20,17 +20,20 @@ describe("SceneActions on a focused component", () => {
     const doorId = house.addActor({
       name: "Door",
       components: [{ id: "knob", type: "Patched", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(doorId !== null);
     const { document, selection, actions, live } = createActions(
       null,
       undefined,
       createPrefabScenes({ house }).scenes
     );
-    const instanceId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
+    const instanceId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+    assert.ok(instanceId !== null);
     const rigId = document.addActor({
       name: "Rig",
       components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(rigId !== null);
     const knobId = `${instanceId}/knob`;
     assert.notStrictEqual(live.componentEntry(knobId), null);
 
@@ -43,12 +46,15 @@ describe("SceneActions on a focused component", () => {
 
   test("adds a component with its kind's initial data and focuses it", async() => {
     const { document, selection, actions } = createActions();
-    const actorId = document.addActor({ name: "Rig" })!;
+    const actorId = document.addActor({ name: "Rig" });
+    assert.ok(actorId !== null);
 
     const id = await actions.addComponent(actorId, "Mesh");
 
+    const actor = document.tree.actor(actorId);
+    assert.ok(actor);
     assert.deepEqual(
-      document.tree.actor(actorId)!.components.map(({ type, data }) => [type, data]),
+      actor.components.map(({ type, data }) => [type, data]),
       [["Mesh", { castShadow: true, receiveShadow: true }]]
     );
     assert.deepEqual(
@@ -63,13 +69,17 @@ describe("SceneActions on a focused component", () => {
         { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1, z: 1 } } :
         null)
     });
-    const crateId = document.addActor({ name: "Crate" })!;
-    const emptyId = document.addActor({ name: "Empty" })!;
+    const crateId = document.addActor({ name: "Crate" });
+    assert.ok(crateId !== null);
+    const emptyId = document.addActor({ name: "Empty" });
+    assert.ok(emptyId !== null);
 
     await actions.addComponent(crateId, "RigidBody");
     await actions.addComponent(emptyId, "RigidBody");
 
-    assert.deepEqual(document.tree.actor(crateId)!.components[0].data, {
+    const actor = document.tree.actor(crateId);
+    assert.ok(actor);
+    assert.deepEqual(actor.components[0].data, {
       colliders: [
         {
           shape: { type: "box", halfExtents: { x: 1, y: 0.5, z: 1 } },
@@ -82,7 +92,9 @@ describe("SceneActions on a focused component", () => {
         }
       ]
     });
-    assert.deepEqual(document.tree.actor(emptyId)!.components[0].data, {});
+    const actorView = document.tree.actor(emptyId);
+    assert.ok(actorView);
+    assert.deepEqual(actorView.components[0].data, {});
   });
 
   test("duplicates the focused component right after it, leaving the actors alone", () => {
@@ -93,13 +105,16 @@ describe("SceneActions on a focused component", () => {
         { id: "light", type: "Light", data: { intensity: 2 }, assets: {} },
         { id: "mesh", type: "Mesh", data: {}, assets: {} }
       ]
-    })!;
+    });
+    assert.ok(actorId !== null);
     selection.focus({ ownerId: actorId, componentId: "light" });
 
     const [copyId] = actions.duplicateSelection();
 
     assert.deepEqual(actorNames(document), ["Rig"]);
-    const components = document.tree.actor(actorId)!.components;
+    const actor = document.tree.actor(actorId);
+    assert.ok(actor);
+    const components = actor.components;
     assert.deepEqual(components.map(({ id }) => id), ["light", copyId, "mesh"]);
     assert.deepEqual(components[1].data, { intensity: 2 });
     assert.deepEqual(selection.focused, { ownerId: actorId, componentId: copyId });
@@ -110,7 +125,8 @@ describe("SceneActions on a focused component", () => {
     const actorId = document.addActor({
       name: "Rig",
       components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(actorId !== null);
     selection.focus({ ownerId: actorId, componentId: "light" });
 
     actions.removeSelection();

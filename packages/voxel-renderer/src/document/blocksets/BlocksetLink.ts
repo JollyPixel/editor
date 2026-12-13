@@ -189,7 +189,8 @@ export class BlocksetLink {
     command: BlocksetDocumentCommand
   ): void {
     const document = this.#document;
-    switch (command.action) {
+    const { action } = command;
+    switch (action) {
       case "block-defined":
         document.defineBlock(this.slot.projectBlock(command.block));
         break;
@@ -223,9 +224,9 @@ export class BlocksetLink {
         this.#renameMaterialGroup(command.groupId, command.to);
         break;
       default: {
-        const unhandled: never = command;
+        const unhandled: never = action;
         throw new Error(
-          `BlocksetLink: unhandled action '${(unhandled as BlocksetDocumentCommand).action}'.`
+          `BlocksetLink: unhandled action '${unhandled}'.`
         );
       }
     }

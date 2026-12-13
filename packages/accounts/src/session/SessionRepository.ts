@@ -1,10 +1,14 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import type { SecretToken } from "../auth/SecretToken.ts";
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 
-interface SessionRow {
-  user_id: string;
-}
+// CONSTANTS
+const kSessionRowSchema = z.object({
+  user_id: z.string()
+});
 
 export class SessionRepository {
   #db: SqliteDatabase;
@@ -35,7 +39,8 @@ export class SessionRepository {
   owner(
     token: SecretToken
   ): string | null {
-    const row = this.#db.get<SessionRow>(
+    const row = this.#db.get(
+      kSessionRowSchema,
       "SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
       token.digest,
       Date.now()
@@ -47,7 +52,8 @@ export class SessionRepository {
   close(
     token: SecretToken
   ): string | null {
-    const row = this.#db.get<SessionRow>(
+    const row = this.#db.get(
+      kSessionRowSchema,
       "DELETE FROM sessions WHERE token_hash = ? RETURNING user_id",
       token.digest
     );

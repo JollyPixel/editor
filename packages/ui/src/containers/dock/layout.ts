@@ -136,6 +136,7 @@ interface DeclaredSlot extends DockAddress {
 interface PaneLocation {
   dock: string;
   column: DockColumn;
+  groups: PaneGroupState[];
   slot: number;
   tab: number;
 }
@@ -358,7 +359,7 @@ export function panePlacement(
     return null;
   }
 
-  const groups = locationGroups(snapshot, location);
+  const { groups } = location;
   const group = groups[location.slot];
 
   return {
@@ -414,7 +415,10 @@ export function movePane(
   const next = detachPane(cloneLayout(snapshot), pane);
   const state = next.docks[dock];
   state.collapsed = false;
-  const groups = columnGroups(state, column)!;
+  const groups = columnGroups(state, column);
+  if (groups === undefined) {
+    return snapshot;
+  }
   groups.splice(
     clamp(position, 0, groups.length),
     0,
@@ -462,9 +466,12 @@ export function stackPane(
   const next = detachPane(cloneLayout(snapshot), pane);
   const nextState = next.docks[dock];
   nextState.collapsed = false;
-  const group = columnGroups(nextState, column)![
+  const group = columnGroups(nextState, column)?.[
     removesSlot ? slot - 1 : slot
   ];
+  if (group === undefined) {
+    return snapshot;
+  }
   group.panes.splice(
     clamp(position, 0, group.panes.length),
     0,
@@ -552,14 +559,16 @@ export function applyLayoutChange(
       const location = locatePane(snapshot, change.pane);
       if (
         location === null ||
-        locationGroups(snapshot, location)[location.slot].active ===
-        change.pane
+        location.groups[location.slot].active === change.pane
       ) {
         return snapshot;
       }
 
       const next = cloneLayout(snapshot);
-      locationGroups(next, location)[location.slot].active = change.pane;
+      const cloned = locatePane(next, change.pane);
+      if (cloned !== null) {
+        cloned.groups[cloned.slot].active = change.pane;
+      }
 
       return next;
     }
@@ -635,36 +644,27 @@ function arrangeGroups(
   }
 
   const declaredIds = new Map<DeclaredGroup, number>();
-  for (const pane of order) {
-    if (groupOf.has(pane)) {
-      continue;
-    }
-
-    const group = declared.get(pane);
-    const sibling = group?.panes.find(
-      (other) => other !== pane && groupOf.has(other)
-    );
-    let id: number;
-    if (group !== undefined && declaredIds.has(group)) {
-      id = declaredIds.get(group)!;
-    }
-    else if (sibling === undefined) {
-      id = actives.length;
-      actives.push(group?.active);
-    }
-    else {
-      id = groupOf.get(sibling)!;
-    }
-    if (group !== undefined) {
-      declaredIds.set(group, id);
-    }
-    groupOf.set(pane, id);
-  }
-
   const built = new Map<number, PaneGroupState>();
   const groups: PaneGroupState[] = [];
   for (const pane of order) {
-    const id = groupOf.get(pane)!;
+    let id = groupOf.get(pane);
+    if (id === undefined) {
+      const declaredGroup = declared.get(pane);
+      id = (declaredGroup === undefined ? undefined : declaredIds.get(declaredGroup)) ??
+        declaredGroup?.panes
+          .filter((other) => other !== pane)
+          .map((other) => groupOf.get(other))
+          .find((other) => other !== undefined);
+      if (id === undefined) {
+        id = actives.length;
+        actives.push(declaredGroup?.active);
+      }
+      if (declaredGroup !== undefined) {
+        declaredIds.set(declaredGroup, id);
+      }
+      groupOf.set(pane, id);
+    }
+
     let group = built.get(id);
     if (group === undefined) {
       group = {
@@ -699,6 +699,7 @@ function locatePane(
           return {
             dock,
             column,
+            groups,
             slot,
             tab
           };
@@ -708,13 +709,6 @@ function locatePane(
   }
 
   return null;
-}
-
-function locationGroups(
-  snapshot: LayoutSnapshot,
-  location: PaneLocation
-): PaneGroupState[] {
-  return columnGroups(snapshot.docks[location.dock], location.column)!;
 }
 
 function detachPane(

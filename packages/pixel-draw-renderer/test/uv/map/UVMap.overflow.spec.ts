@@ -28,8 +28,10 @@ describe("UVMap — overflow", () => {
 
     map.resize(region.id, { x: -100, y: -50, width: 300, height: 200 });
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: -100, y: -50, width: 300, height: 200 }
     );
   });
@@ -42,8 +44,10 @@ describe("UVMap — overflow", () => {
 
     map.resize(region.id, { x: 26, y: -10, width: 12, height: 16 });
 
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      map.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 26, y: -4, width: 10, height: 10 }
     );
   });
@@ -53,12 +57,16 @@ describe("UVMap — overflow", () => {
     map.overflow = 2;
     const region = map.create({ width: 4, height: 4 });
     map.applyState(region.id, "unfolded");
-    const { width, height } = map.get(region.id)!.bounds;
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    const { width, height } = uvRegion.bounds;
 
     map.move(region.id, { x: 100, y: -100, width, height });
 
+    const stored = map.get(region.id);
+    assert.ok(stored);
     assert.deepEqual(
-      map.get(region.id)!.bounds,
+      stored.bounds,
       { x: 34 - width, y: -2, width, height }
     );
   });

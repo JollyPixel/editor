@@ -40,7 +40,8 @@ describe("VoxelLayer dirtyChunks", () => {
   it("releases only the layer subscription when a chunk is removed", () => {
     const layer = makeLayer();
     layer.writeVoxelAt({ x: 0, y: 0, z: 0 }, makeVoxelEntry(1));
-    const chunk = layer.chunkAt(0, 0, 0)!;
+    const chunk = layer.chunkAt(0, 0, 0);
+    assert.ok(chunk);
     const changes: boolean[] = [];
     chunk.onDirtyChange((_, dirty) => {
       changes.push(dirty);
@@ -57,7 +58,8 @@ describe("VoxelLayer dirtyChunks", () => {
   it("lists a chunk from its first write until it is marked clean", () => {
     const layer = makeLayer();
     layer.writeVoxelAt({ x: 0, y: 0, z: 0 }, makeVoxelEntry(1));
-    const chunk = layer.chunkAt(0, 0, 0)!;
+    const chunk = layer.chunkAt(0, 0, 0);
+    assert.ok(chunk);
 
     assert.deepEqual([...layer.dirtyChunks()], [chunk]);
 
@@ -71,7 +73,8 @@ describe("VoxelLayer dirtyChunks", () => {
   it("forgets a chunk emptied by a removal", () => {
     const layer = makeLayer();
     layer.writeVoxelAt({ x: 0, y: 0, z: 0 }, makeVoxelEntry(1));
-    const chunk = layer.chunkAt(0, 0, 0)!;
+    const chunk = layer.chunkAt(0, 0, 0);
+    assert.ok(chunk);
 
     layer.removeVoxelAt({ x: 0, y: 0, z: 0 });
     chunk.dirty = true;

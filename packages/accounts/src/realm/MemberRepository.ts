@@ -1,36 +1,35 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import {
   ACCOUNT_COLUMNS,
   ACCOUNT_TABLES,
-  toAccountEntity,
-  type AccountRow
+  ACCOUNT_ROW_SCHEMA,
+  toAccountEntity
 } from "../account/AccountRepository.ts";
 import type { Username } from "../account/Username.ts";
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 import { Enrollment } from "./Enrollment.ts";
-import {
-  Membership,
-  type MembershipStatus
-} from "./Membership.ts";
+import { Membership } from "./Membership.ts";
 
 // CONSTANTS
 const kEnrollments = `SELECT ${ACCOUNT_COLUMNS}, memberships.role, memberships.status
   FROM ${ACCOUNT_TABLES}
   LEFT JOIN memberships
   ON memberships.user_id = users.id AND memberships.realm_id = ?`;
+const kEnrollmentRowSchema = ACCOUNT_ROW_SCHEMA.extend({
+  role: z.string().nullable(),
+  status: z.enum(["active", "pending"]).nullable()
+});
+const kAccountIdRowSchema = z.object({
+  accountId: z.string()
+});
+const kCountRowSchema = z.object({
+  count: z.number()
+});
 
-interface EnrollmentRow extends AccountRow {
-  role: string | null;
-  status: MembershipStatus | null;
-}
-
-interface AccountIdRow {
-  accountId: string;
-}
-
-interface CountRow {
-  count: number;
-}
+type EnrollmentRow = z.infer<typeof kEnrollmentRowSchema>;
 
 export class MemberRepository {
   #db: SqliteDatabase;
@@ -72,7 +71,8 @@ export class MemberRepository {
   }
 
   pendingSize(): number {
-    return this.#db.get<CountRow>(
+    return this.#db.get(
+      kCountRowSchema,
       `SELECT COUNT(*) AS count FROM memberships
        WHERE realm_id = ? AND status = 'pending'`,
       this.#realmId
@@ -82,7 +82,8 @@ export class MemberRepository {
   holders(
     role: string
   ): string[] {
-    return this.#db.all<AccountIdRow>(
+    return this.#db.all(
+      kAccountIdRowSchema,
       `SELECT user_id AS accountId FROM memberships
        WHERE realm_id = ? AND role = ? ORDER BY created_at, rowid`,
       this.#realmId,
@@ -94,7 +95,8 @@ export class MemberRepository {
     from: string,
     to: string
   ): string[] {
-    return this.#db.all<AccountIdRow>(
+    return this.#db.all(
+      kAccountIdRowSchema,
       `UPDATE memberships SET role = ? WHERE realm_id = ? AND role = ?
        RETURNING user_id AS accountId`,
       to,
@@ -133,7 +135,7 @@ export class MemberRepository {
     sql: string,
     key: string
   ): Enrollment | null {
-    const row = this.#db.get<EnrollmentRow>(sql, this.#realmId, key);
+    const row = this.#db.get(kEnrollmentRowSchema, sql, this.#realmId, key);
 
     return row === undefined ? null : this.#toEnrollment(row);
   }
@@ -142,7 +144,7 @@ export class MemberRepository {
     sql: string
   ): Enrollment[] {
     return this.#db
-      .all<EnrollmentRow>(sql, this.#realmId)
+      .all(kEnrollmentRowSchema, sql, this.#realmId)
       .map((row) => this.#toEnrollment(row));
   }
 

@@ -103,7 +103,9 @@ describe("SceneDocument.changeLayers", () => {
     document.changeLayers("A", 1);
 
     assert.equal(moved, 0b110);
-    assert.equal(Object.hasOwn(document.tree.actor("A")!, "layers"), false);
+    const actorA = document.tree.actor("A");
+    assert.ok(actorA);
+    assert.equal(Object.hasOwn(actorA, "layers"), false);
   });
 
   test("refuses a folder", () => {

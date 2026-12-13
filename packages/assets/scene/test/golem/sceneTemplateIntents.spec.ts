@@ -25,7 +25,8 @@ describe("SceneAsset template intents", () => {
     });
     await scene.settled();
 
-    const node = scene.tree.template(template.id)!;
+    const node = scene.tree.template(template.id);
+    assert.ok(node);
     assert.deepEqual(
       [node.name, node.exported, node.components.map(({ type }) => type)],
       ["Lamp", true, ["Light"]]
@@ -48,7 +49,12 @@ describe("SceneAsset template intents", () => {
     await scene.settled();
 
     assert.deepEqual(placed.map(({ name }) => name), ["Crate", "Big crate"]);
-    const [first, second] = placed.map(({ id }) => scene.tree.actor(id)!);
+    const [first, second] = placed.map(({ id }) => {
+      const actor = scene.tree.actor(id);
+      assert.ok(actor);
+
+      return actor;
+    });
     assert.deepEqual(first.template, { id: template.id });
     assert.deepEqual(first.transform.position, { x: 2, y: 0, z: 0 });
     assert.deepEqual(second.transform.scale, { x: 2, y: 2, z: 2 });

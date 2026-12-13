@@ -120,13 +120,17 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
   revert(
     pending: readonly VoxelMapNetworkCommand[]
   ): boolean {
-    const inverses = pending.map((command) => this.#inverses.get(command));
-    if (inverses.some((inverse) => inverse === undefined)) {
+    const inverses = pending.flatMap((command) => {
+      const inverse = this.#inverses.get(command);
+
+      return inverse === undefined ? [] : [inverse];
+    });
+    if (inverses.length < pending.length) {
       return false;
     }
 
     for (const inverse of inverses.reverse()) {
-      this.#undo(inverse!);
+      this.#undo(inverse);
     }
 
     return true;

@@ -51,7 +51,7 @@ export class WorkerExtensionProxy extends Extension {
   #transportFactory: WorkerTransportFactory;
   #transport: WorkerTransport | undefined;
 
-  #readyPromise!: Promise<void>;
+  #readyPromise: Promise<void>;
   #implemented: Set<DispatchMethod> | undefined;
   #resolveReady: (() => void) | undefined;
   #rejectReady: ((error: Error) => void) | undefined;

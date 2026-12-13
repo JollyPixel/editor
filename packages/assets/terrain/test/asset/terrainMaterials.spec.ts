@@ -67,12 +67,14 @@ describe("terrain materials", () => {
     model.materials.add(material("rock", 1, { albedo: kRockMap, normal: kRockNormal, height: kRockHeight }));
     model.materials.add(material("moss", 2, { albedo: kRockMap }));
 
-    assert.deepEqual(handler.dependencies!(model), [kRockMap, kRockNormal, kRockHeight]);
+    assert.ok(handler.dependencies);
+    assert.deepEqual(handler.dependencies(model), [kRockMap, kRockNormal, kRockHeight]);
 
-    handler.rebind!(model, new Map([[kRockMap.id, "rock-copy"]]));
+    assert.ok(handler.rebind);
+    handler.rebind(model, new Map([[kRockMap.id, "rock-copy"]]));
 
     assert.deepEqual(
-      handler.dependencies!(model),
+      handler.dependencies(model),
       [{ ...kRockMap, id: "rock-copy" }, kRockNormal, kRockHeight]
     );
   });

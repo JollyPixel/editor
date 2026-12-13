@@ -17,7 +17,11 @@ function liveArbiter() {
   const state = handler.create("asset");
   state.apply(networkCommand({ action: "clip-added", clip: clip("walk") }));
 
-  return handler.commands!.live!(roomBinding({
+  assert.ok(handler.commands);
+
+  assert.ok(handler.commands.live);
+
+  return handler.commands.live(roomBinding({
     kind: handler.kind,
     state
   }));
@@ -26,11 +30,13 @@ function liveArbiter() {
 describe("voxel-animation arbitration", () => {
   test("refuses a clip removal based on a version older than a peer's edit of it, as an undo", () => {
     const live = liveArbiter();
-    live.arbitrate(networkCommand({
+    const edit = live.arbitrate(networkCommand({
       action: "clip-changed",
       id: "walk",
       patch: { fps: 30 }
-    }, { clientId: "A" }))!.commit!(5);
+    }, { clientId: "A" }));
+    assert.ok(edit?.commit);
+    edit.commit(5);
     const removal = { action: "clip-removed", id: "walk" } as const;
 
     assert.equal(live.arbitrate(networkCommand(removal, { clientId: "B", basis: 3 })), null);

@@ -53,7 +53,8 @@ describe("BlockUvBridge — stairs", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
 
       assert.deepEqual(
         region.listSlots().map(({ slot }) => slot),
@@ -74,7 +75,9 @@ describe("BlockUvBridge — stairs", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const geometry = uv.get("block-1")!.slotGeometry("right") as UVCompound;
+      const block1Region = uv.get("block-1");
+      assert.ok(block1Region);
+      const geometry = block1Region.slotGeometry("right") as UVCompound;
 
       assert.equal(geometry.shape, "compound");
       assert.equal(geometry.parts.length, 2);
@@ -97,7 +100,8 @@ describe("BlockUvBridge — stairs", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
 
       assert.deepEqual(
         region.slotRect("top"),
@@ -132,7 +136,8 @@ describe("BlockUvBridge — stairs", () => {
       uv.applyState("block-1", "free");
       uv.move("block-1", { x: 48, y: 40, width: 16, height: 8 }, "top.1");
 
-      const updated = view.document.blocks.get(1)!;
+      const updated = view.document.blocks.get(1);
+      assert.ok(updated);
 
       assert.deepEqual(
         {
@@ -164,7 +169,8 @@ describe("BlockUvBridge — stairs", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "stacked", "top.1");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
 
       assert.equal(region.stackedFace, "front");
       assert.deepEqual(
@@ -173,9 +179,12 @@ describe("BlockUvBridge — stairs", () => {
         "a 16x8 tread must not become the block's shared rectangle"
       );
 
-      const { defaultTexture } = view.document.blocks.get(1)!;
+      const block = view.document.blocks.get(1);
+      assert.ok(block);
+      const { defaultTexture } = block;
+      assert.ok(defaultTexture);
       assert.deepEqual(
-        { col: defaultTexture!.col, row: defaultTexture!.row },
+        { col: defaultTexture.col, row: defaultTexture.row },
         { col: 0, row: 0 }
       );
     }
@@ -195,7 +204,8 @@ describe("BlockUvBridge — stairs", () => {
       uv.move("block-1", { x: 32, y: 16, width: 16, height: 16 });
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
 
       assert.deepEqual(
         region.slotRect("top"),
@@ -221,7 +231,8 @@ describe("BlockUvBridge — stairs", () => {
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
 
       assert.deepEqual(
         region.slotRect("top"),

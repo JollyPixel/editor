@@ -27,7 +27,8 @@ describe("axes properties", () => {
           [fromKeys[0]]: first,
           [fromKeys[1]]: second
         };
-        const moved = rekeyVectorValue(value, fromKeys, toKeys)!;
+        const moved = rekeyVectorValue(value, fromKeys, toKeys);
+        assert.ok(moved);
 
         assert.deepEqual(Object.keys(moved), [...toKeys]);
         assert.deepEqual(rekeyVectorValue(moved, toKeys, fromKeys), value);

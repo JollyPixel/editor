@@ -22,7 +22,8 @@ function worldWithTemplate() {
   ]);
   const template = world.templates.createFromLayer("Draft", {
     name: "House"
-  })!;
+  });
+  assert.ok(template);
 
   return {
     world,

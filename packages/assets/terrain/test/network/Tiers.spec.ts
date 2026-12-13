@@ -49,20 +49,23 @@ describe("terrain tiers", () => {
     sculpt(3);
     document.patchHoles([{ tile: EDGE_TILE, holes: holeTile(true) }]);
     await route();
-    const original = server.state.terrain.chunk(kChunk)!;
+    const original = server.state.terrain.chunk(kChunk);
+    assert.ok(original);
     const heights = original.copyHeights();
     const holes = original.holes.copy();
 
     history.record("terrain", null, () => document.changeTier(kChunk.x, kChunk.z, 2));
     await route();
-    const refined = server.state.terrain.chunk(kChunk)!;
+    const refined = server.state.terrain.chunk(kChunk);
+    assert.ok(refined);
     assert.equal(refined.tier, 2);
     assert.equal(refined.holes.isHole(1, 65), true);
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
 
     assert.equal(history.undo("terrain"), true);
     await route();
-    const restored = server.state.terrain.chunk(kChunk)!;
+    const restored = server.state.terrain.chunk(kChunk);
+    assert.ok(restored);
     assert.deepEqual([restored.tier, restored.copyHeights(), restored.holes.copy()], [1, heights, holes]);
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });
@@ -75,7 +78,9 @@ describe("terrain tiers", () => {
     await server.receive("A", networkCommand(refineCommand(server.state.terrain), { clientId: "A" }));
     await route();
 
-    assert.equal(document.terrain.chunk(kChunk)!.tier, 2);
+    const chunk = document.terrain.chunk(kChunk);
+    assert.ok(chunk);
+    assert.equal(chunk.tier, 2);
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
     assert.equal(resets, 0);
   });
@@ -91,7 +96,9 @@ describe("terrain tiers", () => {
     ));
     await route();
 
-    assert.equal(document.terrain.chunk(kChunk)!.tileHeights(0, 4)[0], -2);
+    const chunk = document.terrain.chunk(kChunk);
+    assert.ok(chunk);
+    assert.equal(chunk.tileHeights(0, 4)[0], -2);
     assert.equal(history.undo("terrain"), false);
     assert.deepEqual(skipped, ["peer"]);
   });
@@ -104,12 +111,14 @@ describe("terrain tiers", () => {
     await route();
 
     const manifest = await handler.serialize(server.state);
-    const partIds = [...handler.parts!.list(manifest)];
+    assert.ok(handler.parts);
+    const partIds = [...handler.parts.list(manifest)];
     for (const order of [partIds, partIds.toReversed()]) {
       const loaded = handler.create("copy");
       handler.load(loaded, manifest);
       for (const partId of order) {
-        handler.parts!.load(loaded, partId, await handler.parts!.serialize(server.state, partId));
+        assert.ok(handler.parts);
+        handler.parts.load(loaded, partId, await handler.parts.serialize(server.state, partId));
       }
 
       assert.deepEqual(terrainSnapshot(loaded), terrainSnapshot(server.state));

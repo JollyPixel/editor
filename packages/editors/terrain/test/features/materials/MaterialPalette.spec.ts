@@ -119,7 +119,9 @@ describe("MaterialPalette", () => {
 
     const id = await palette.addFromPicker();
 
-    const material = document.materials.material(id!)!;
+    assert.ok(id !== null);
+    const material = document.materials.material(id);
+    assert.ok(material);
     assert.deepEqual(
       [material.name, material.albedo?.id, material.normal?.id, material.height?.id, material.orm],
       ["Rock", "rocks/rock_albedo.png", "rocks/rock_normal.png", "rocks/rock_height.png", null]
@@ -142,7 +144,7 @@ describe("MaterialPalette", () => {
       "world/textures/grass.png"
     ]);
     assert.deepEqual(
-      added.map((id) => document.materials.material(id)!.name),
+      added.map((id) => document.materials.material(id)?.name),
       ["Rock", "Grass"]
     );
     assert.equal(history.state(TERRAIN_HISTORY_SCOPE).undoCount, 2);
@@ -168,7 +170,8 @@ describe("MaterialPalette", () => {
         name: "Rock",
         albedo: { id: existing[0], kind: "texture" },
         normal: { id: existing[1], kind: "texture" }
-      })!;
+      });
+      assert.ok(rock !== null);
       const selectedBefore = selection.selected;
 
       const added = await palette.addFromFiles(files);
@@ -202,11 +205,13 @@ describe("MaterialPalette", () => {
     const { document, palette } = paletteSetup();
 
     await palette.dropMap(GROUND_MATERIAL.id, "height", file("ground_height.png"));
-    const { height } = document.materials.material(GROUND_MATERIAL.id)!;
+    const material = document.materials.material(GROUND_MATERIAL.id);
+    assert.ok(material);
+    const { height } = material;
     assert.equal(height?.id, "world/textures/ground_height.png");
 
     palette.clearMap(GROUND_MATERIAL.id, "height");
-    assert.equal(document.materials.material(GROUND_MATERIAL.id)!.height, null);
+    assert.equal(document.materials.material(GROUND_MATERIAL.id)?.height, null);
   });
 
   test("a blank name is refused", () => {
@@ -214,7 +219,9 @@ describe("MaterialPalette", () => {
 
     assert.equal(palette.rename(GROUND_MATERIAL.id, "   "), false);
     assert.equal(palette.rename(GROUND_MATERIAL.id, " Dirt "), true);
-    assert.equal(document.materials.material(GROUND_MATERIAL.id)!.name, "Dirt");
+    const material = document.materials.material(GROUND_MATERIAL.id);
+    assert.ok(material);
+    assert.equal(material.name, "Dirt");
   });
 });
 

@@ -33,7 +33,8 @@ function createPrototype() {
   const glass = document.addMaterial({
     name: "Glass",
     surface: MaterialSurface.create({ opacity: 0.5 })
-  })!;
+  });
+  assert.ok(glass !== null);
   document.addBlock({ name: "Body" });
   document.addBlock({ name: "Roof" });
   document.addBlock({ name: "Window", materialId: glass });
@@ -69,8 +70,8 @@ describe("ModelPrototype", () => {
     assert.equal(left.length, 3);
     for (const [index, mesh] of left.entries()) {
       assert.notStrictEqual(mesh, right[index]);
-      assert.strictEqual(mesh.geometry, right[index]!.geometry);
-      assert.strictEqual(mesh.material, right[index]!.material);
+      assert.strictEqual(mesh.geometry, right[index].geometry);
+      assert.strictEqual(mesh.material, right[index].material);
     }
   });
 
@@ -94,7 +95,7 @@ describe("ModelPrototype", () => {
       baked.reduce((sum, mesh) => sum + mesh.geometry.getAttribute("position").count, 0),
       vertices
     );
-    assert.strictEqual(baked[0]!.geometry, meshes(prototype.copy(true).root)[0]!.geometry);
+    assert.strictEqual(baked[0].geometry, meshes(prototype.copy(true).root)[0].geometry);
   });
 
   test("keeps the shadow flags of each copy apart", () => {

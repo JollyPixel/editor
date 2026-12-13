@@ -1,6 +1,12 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
-import type { ShareLink } from "./ShareLink.ts";
+import {
+  shareLinkSchema,
+  type ShareLink
+} from "./ShareLink.ts";
 
 // CONSTANTS
 const kColumns = [
@@ -12,10 +18,9 @@ const kColumns = [
   "expires_at AS expiresAt"
 ].join(", ");
 const kLive = "(expires_at IS NULL OR expires_at > ?)";
-
-interface NextExpiryRow {
-  expiresAt: number | null;
-}
+const kNextExpiryRowSchema = z.object({
+  expiresAt: z.number().nullable()
+});
 
 export class ShareLinkRepository {
   #db: SqliteDatabase;
@@ -49,7 +54,8 @@ export class ShareLinkRepository {
     token: string,
     now: number
   ): ShareLink | null {
-    return this.#db.get<ShareLink>(
+    return this.#db.get(
+      shareLinkSchema,
       `SELECT ${kColumns} FROM share_links
        WHERE realm_id = ? AND token = ? AND ${kLive}`,
       this.#realmId,
@@ -62,7 +68,8 @@ export class ShareLinkRepository {
     id: string,
     now: number
   ): ShareLink | null {
-    return this.#db.get<ShareLink>(
+    return this.#db.get(
+      shareLinkSchema,
       `SELECT ${kColumns} FROM share_links
        WHERE realm_id = ? AND id = ? AND ${kLive}`,
       this.#realmId,
@@ -74,7 +81,8 @@ export class ShareLinkRepository {
   live(
     now: number
   ): ShareLink[] {
-    return this.#db.all<ShareLink>(
+    return this.#db.all(
+      shareLinkSchema,
       `SELECT ${kColumns} FROM share_links WHERE realm_id = ? AND ${kLive}
        ORDER BY created_at, rowid`,
       this.#realmId,
@@ -83,7 +91,8 @@ export class ShareLinkRepository {
   }
 
   nextExpiry(): number | null {
-    return this.#db.get<NextExpiryRow>(
+    return this.#db.get(
+      kNextExpiryRowSchema,
       "SELECT MIN(expires_at) AS expiresAt FROM share_links WHERE realm_id = ?",
       this.#realmId
     )?.expiresAt ?? null;
@@ -112,7 +121,8 @@ export class ShareLinkRepository {
   deleteExpired(
     now: number
   ): ShareLink[] {
-    return this.#db.all<ShareLink>(
+    return this.#db.all(
+      shareLinkSchema,
       `DELETE FROM share_links WHERE realm_id = ? AND expires_at <= ?
        RETURNING ${kColumns}`,
       this.#realmId,

@@ -75,9 +75,10 @@ describe("BoxEdgesGeometry", () => {
       const geometry = create();
 
       assert.deepEqual(tracedKeys(geometry), boxEdgeKeys(size));
-      assert.deepEqual(geometry.boundingBox!.min.toArray(), [0, 0, 0]);
+      assert.ok(geometry.boundingBox);
+      assert.deepEqual(geometry.boundingBox.min.toArray(), [0, 0, 0]);
       assert.deepEqual(
-        geometry.boundingBox!.max.toArray(),
+        geometry.boundingBox.max.toArray(),
         [size.x, size.y, size.z]
       );
     });

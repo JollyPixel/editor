@@ -68,7 +68,8 @@ describe("HierarchyController.handleToggleVisible", () => {
 
   test("a folder follows its blocks: showing one child turns it back on", () => {
     const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
     const arm = harness.addBlock({ name: "Arm", parentId: folderId });
     const leg = harness.addBlock({ name: "Leg", parentId: folderId });
 
@@ -88,8 +89,10 @@ describe("HierarchyController.handleToggleVisible", () => {
 
   test("a folder reaches blocks in nested folders and under other blocks", () => {
     const harness = createHierarchyHarness();
-    const outerId = harness.hierarchy.createFolder("Outer", null)!;
-    const innerId = harness.hierarchy.createFolder("Inner", outerId)!;
+    const outerId = harness.hierarchy.createFolder("Outer", null);
+    assert.ok(outerId !== null);
+    const innerId = harness.hierarchy.createFolder("Inner", outerId);
+    assert.ok(innerId !== null);
     const hand = harness.addBlock({ name: "Hand", parentId: innerId });
     const finger = harness.addBlock({ name: "Finger", parentId: hand.uuid });
 
@@ -109,7 +112,8 @@ describe("HierarchyController.handleToggleVisible", () => {
 describe("HierarchyController.handleActivate", () => {
   test("toggles a folder and leaves a block as it is", () => {
     const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
     const block = harness.addBlock({ parentId: folderId });
     const wasExpanded = harness.controller.expanded.includes(folderId);
 

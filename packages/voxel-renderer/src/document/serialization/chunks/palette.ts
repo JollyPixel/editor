@@ -40,7 +40,11 @@ export function toPaletteValues(
 ): Uint32Array {
   const values = new Uint32Array(voxels.length);
   for (let i = 0; i < voxels.length; i++) {
-    values[i] = palette.values.get(voxels[i])!;
+    const value = palette.values.get(voxels[i]);
+    if (value === undefined) {
+      throw new Error(`toPaletteValues: voxel ${voxels[i]} is missing from the palette.`);
+    }
+    values[i] = value;
   }
 
   return values;

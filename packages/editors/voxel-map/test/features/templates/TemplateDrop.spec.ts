@@ -34,7 +34,8 @@ function setup() {
       blockId: 1
     }
   ]);
-  const template = world.templates.createFromLayer("Draft", { name: "Draft" })!;
+  const template = world.templates.createFromLayer("Draft", { name: "Draft" });
+  assert.ok(template);
   const placement = new MapPlacement({
     world,
     history: mapSteps(createWorldHistory(world)),

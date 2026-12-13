@@ -135,12 +135,14 @@ describe("VoxelModelAsset", () => {
       }
     });
 
+    const block = model.tree.nodes.block(arm.id);
+    assert.ok(block);
     await assert.rejects(
       model.apply([
         {
           action: "node-transformed",
           id: arm.id,
-          transform: model.tree.nodes.block(arm.id)!.transform
+          transform: block.transform
         }
       ]),
       (error: unknown) => error instanceof LockedByPeerError && error.peer === "Watcher"

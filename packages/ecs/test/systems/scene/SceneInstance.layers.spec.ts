@@ -17,8 +17,12 @@ describe("Systems.SceneInstance layers", () => {
       createActorFile("crate")
     ]);
 
-    assert.deepEqual([...instance.actor("hud")!.layers.layers()], [1, 2]);
-    assert.strictEqual(instance.actor("crate")!.layers, LayerMask.DEFAULT);
+    const hudActor = instance.actor("hud");
+    assert.ok(hudActor);
+    assert.deepEqual([...hudActor.layers.layers()], [1, 2]);
+    const crateActor = instance.actor("crate");
+    assert.ok(crateActor);
+    assert.strictEqual(crateActor.layers, LayerMask.DEFAULT);
   });
 
   test("writes the layers of a file to a live actor", () => {
@@ -27,11 +31,13 @@ describe("Systems.SceneInstance layers", () => {
     instance.add([file]);
 
     instance.write("crate", { ...file, layers: 0b1000 });
-    const moved = instance.actor("crate")!.layers.bits;
+    const crateActor = instance.actor("crate");
+    assert.ok(crateActor);
+    const moved = crateActor.layers.bits;
     instance.write("crate", { ...file, layers: undefined });
 
     assert.strictEqual(moved, 0b1000);
-    assert.strictEqual(instance.actor("crate")!.layers, LayerMask.DEFAULT);
+    assert.strictEqual(instance.actor("crate")?.layers, LayerMask.DEFAULT);
   });
 
   test("puts a template actor on the layers its instance overrides", () => {
@@ -49,11 +55,15 @@ describe("Systems.SceneInstance layers", () => {
       overrides: { actors: { cone: { layers: 0b100 } } }
     })]);
 
-    assert.strictEqual(instance.actor("a/trunk")!.layers.bits, 0b10);
-    assert.strictEqual(instance.actor("a/cone")!.layers.bits, 0b100);
+    const trunkActor = instance.actor("a/trunk");
+    assert.ok(trunkActor);
+    assert.strictEqual(trunkActor.layers.bits, 0b10);
+    const coneActor = instance.actor("a/cone");
+    assert.ok(coneActor);
+    assert.strictEqual(coneActor.layers.bits, 0b100);
 
     instance.override("a", undefined);
 
-    assert.strictEqual(instance.actor("a/cone")!.layers, LayerMask.DEFAULT);
+    assert.strictEqual(instance.actor("a/cone")?.layers, LayerMask.DEFAULT);
   });
 });

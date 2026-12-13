@@ -46,7 +46,8 @@ describe("captureMeshDefinitions", () => {
     const { shapes } = captureMeshDefinitions(makeSources());
 
     for (const definition of shapes) {
-      const shape = shapeRegistry.get(definition.id)!;
+      const shape = shapeRegistry.get(definition.id);
+      assert.ok(shape);
       const defined = new DefinedShape(structuredClone(definition));
 
       assert.deepEqual(

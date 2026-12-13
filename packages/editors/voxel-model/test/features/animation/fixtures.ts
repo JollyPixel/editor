@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import type { ReactiveControllerHost } from "lit";
 import { Emitter } from "@openally/emitt";
@@ -92,15 +95,19 @@ export function createAnimatedModel(
   options: { own?: boolean; } = {}
 ) {
   const document = new ModelDocument();
-  const body = document.addBlock({ name: "Body" })!;
-  const limbs = document.addFolder({ name: "Limbs", parentId: body })!;
+  const body = document.addBlock({ name: "Body" });
+  assert.ok(body !== null);
+  const limbs = document.addFolder({ name: "Limbs", parentId: body });
+  assert.ok(limbs !== null);
   const arm = document.addBlock({
     name: "Arm",
     parentId: limbs,
     transform: BlockTransform.create({ position: { x: 1, y: 0, z: 0 } })
-  })!;
+  });
+  assert.ok(arm !== null);
   const set = new AnimationDocument();
-  const clipId = set.addClip({ id: "clip", name: "Wave", length: 24000 })!;
+  const clipId = set.addClip({ id: "clip", name: "Wave", length: 24000 });
+  assert.ok(clipId !== null);
   for (const [tick, x] of [[0, 0], [24000, 2]]) {
     set.writeKey(clipId, "Body/Arm", "position", { tick, value: { x, y: 0, z: 0 }, interpolation: "linear" });
   }

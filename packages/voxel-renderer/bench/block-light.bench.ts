@@ -115,7 +115,11 @@ function createScene() {
     visibility: new VoxelLayerVisibility()
   });
   const targets: LitTarget[] = [];
-  for (const chunk of document.world.findLayer(kLayer)!.chunks()) {
+  const layer = document.world.findLayer(kLayer);
+  if (layer === undefined) {
+    throw new Error(`block-light bench: layer "${kLayer}" is missing.`);
+  }
+  for (const chunk of layer.chunks()) {
     targets.push({
       key: `${chunk.cx},${chunk.cy},${chunk.cz}`,
       origin: {

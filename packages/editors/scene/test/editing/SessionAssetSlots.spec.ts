@@ -50,8 +50,9 @@ describe("SessionAssetSlots.pickScene", () => {
     const [{ kinds, accepts }] = picks;
     assert.deepEqual(picked, scene("tree"));
     assert.deepEqual([...kinds].map(({ kind }) => kind), ["scene"]);
+    assert.ok(accepts);
     assert.deepEqual(
-      ["level", "house", "room", "tree", "empty"].filter((id) => accepts!(scene(id))),
+      ["level", "house", "room", "tree", "empty"].filter((id) => accepts(scene(id))),
       ["tree", "empty"]
     );
   });

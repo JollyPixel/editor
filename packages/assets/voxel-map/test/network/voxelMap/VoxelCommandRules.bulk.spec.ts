@@ -41,7 +41,9 @@ function commit(
   command: VoxelMapNetworkCommand,
   state = createState()
 ): void {
-  arbiter.admit(state, command)!.commit();
+  const admission = arbiter.admit(state, command);
+  assert.ok(admission);
+  admission.commit();
 }
 
 describe("VoxelCommandRules — bulk commands", () => {
@@ -106,8 +108,9 @@ describe("VoxelCommandRules — bulk commands", () => {
     );
 
     assert.notStrictEqual(narrowed, null);
+    assert.ok(narrowed);
     assert.deepStrictEqual(
-      voxelCommandKeys(narrowed!),
+      voxelCommandKeys(narrowed),
       ["Ground:0,0,0", "Ground:2,0,0"]
     );
   });

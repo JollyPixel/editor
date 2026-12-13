@@ -39,18 +39,26 @@ async function mountViewBar(
     button(
       tool: string
     ): Button {
-      return bar.shadowRoot!.querySelector<Button>(`jolly-button[data-tool="${tool}"]`)!;
+      const button = bar.renderRoot.querySelector<Button>(`jolly-button[data-tool="${tool}"]`);
+      assert.ok(button);
+
+      return button;
     },
     menu(
       id: string
     ): ContextMenu {
-      return bar.shadowRoot!.querySelector<ContextMenu>(`#${id}`)!;
+      const menu = bar.renderRoot.querySelector<ContextMenu>(`#${id}`);
+      assert.ok(menu);
+
+      return menu;
     },
     async choose(
       id: string,
       action: string
     ): Promise<void> {
-      bar.shadowRoot!.querySelector(`#${id}`)!.dispatchEvent(
+      const element = bar.renderRoot.querySelector(`#${id}`);
+      assert.ok(element);
+      element.dispatchEvent(
         new CustomEvent("jolly-context-action", { detail: { id: action } })
       );
       await bar.updateComplete;
@@ -86,7 +94,7 @@ describe("ViewBar", () => {
   test("opens every menu on hover, below its button and toward the right", async() => {
     const { bar } = await mountViewBar();
 
-    for (const menu of bar.shadowRoot!.querySelectorAll<ContextMenu>("jolly-context-menu")) {
+    for (const menu of bar.renderRoot.querySelectorAll<ContextMenu>("jolly-context-menu")) {
       assert.equal(menu.hover, true, menu.id);
       assert.equal(menu.align, "start", menu.id);
     }

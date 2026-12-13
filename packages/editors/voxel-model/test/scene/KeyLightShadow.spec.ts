@@ -102,7 +102,8 @@ describe("KeyLightShadow", () => {
     caster.geometry = new THREE.BoxGeometry(1, 3, 1);
     assert.equal(redraws(light, shadow), true);
 
-    caster.material.map!.needsUpdate = true;
+    assert.ok(caster.material.map);
+    caster.material.map.needsUpdate = true;
     assert.equal(redraws(light, shadow), true);
     assert.equal(redraws(light, shadow), false);
 

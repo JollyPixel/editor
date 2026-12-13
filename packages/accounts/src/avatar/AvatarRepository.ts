@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import * as z from "zod";
+
 // Import Internal Dependencies
 import type { StoredAvatar } from "./AvatarImage.ts";
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
@@ -13,6 +16,10 @@ const kTables = {
     key: "token_id"
   }
 } as const;
+const kStoredAvatarSchema = z.object({
+  hash: z.string(),
+  bytes: z.instanceof(Uint8Array)
+});
 
 export type AvatarOwner = keyof typeof kTables;
 
@@ -47,13 +54,6 @@ export class AvatarRepository {
   find(
     ownerId: string
   ): StoredAvatar | null {
-    const row = this.#db.get<StoredAvatar>(this.#find, ownerId);
-
-    return row === undefined ?
-      null :
-      {
-        hash: row.hash,
-        bytes: row.bytes
-      };
+    return this.#db.get(kStoredAvatarSchema, this.#find, ownerId) ?? null;
   }
 }

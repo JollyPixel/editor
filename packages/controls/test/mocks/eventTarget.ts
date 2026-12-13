@@ -11,10 +11,12 @@ export class EventTargetAdapter {
     type: string,
     listener: (event: Event) => void
   ) {
-    if (!this.listeners.has(type)) {
-      this.listeners.set(type, new Set());
+    let listeners = this.listeners.get(type);
+    if (listeners === undefined) {
+      listeners = new Set();
+      this.listeners.set(type, listeners);
     }
-    this.listeners.get(type)!.add(listener);
+    listeners.add(listener);
   }
 
   removeEventListener(

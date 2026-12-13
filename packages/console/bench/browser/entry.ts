@@ -57,7 +57,7 @@ async function runConsoleBenchmarks(): Promise<BrowserBenchmarkReport> {
   element.console = commands;
   document.body.append(element);
   await element.show();
-  const input = element.shadowRoot!.querySelector("input")!;
+  const input = consoleInput(element);
 
   async function type(
     text: string
@@ -190,6 +190,17 @@ function lehmer(
 
     return state / 2147483647;
   };
+}
+
+function consoleInput(
+  element: Element
+): HTMLInputElement {
+  const input = element.shadowRoot?.querySelector("input") ?? null;
+  if (input === null) {
+    throw new Error("console bench: the console has no input.");
+  }
+
+  return input;
 }
 
 function usedHeap(): number {

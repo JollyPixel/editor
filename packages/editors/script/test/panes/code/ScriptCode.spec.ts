@@ -42,10 +42,13 @@ async function mountCode(
   });
   await code.updateComplete;
 
+  const area = code.renderRoot.querySelector("textarea");
+  assert.ok(area);
+
   return {
     script,
     code,
-    textarea: code.shadowRoot!.querySelector("textarea")!
+    textarea: area
   };
 }
 
@@ -92,7 +95,8 @@ describe("ScriptCode", () => {
   test("focusing the source after scrolling keeps the scroll position", async() => {
     const room = new FakeScriptRoom("write");
     const { code, textarea } = await mountCode(room, kLongSource);
-    const scroller = code.shadowRoot!.querySelector<HTMLElement>(".scroller")!;
+    const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
+    assert.ok(scroller);
 
     scroller.scrollTop = 1000;
     textarea.focus();
@@ -104,7 +108,8 @@ describe("ScriptCode", () => {
   test("focusEditor scrolls the caret into view", async() => {
     const room = new FakeScriptRoom("write");
     const { code, textarea } = await mountCode(room, kLongSource);
-    const scroller = code.shadowRoot!.querySelector<HTMLElement>(".scroller")!;
+    const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
+    assert.ok(scroller);
     const offset = "let a = 1;\n".length * 150;
 
     textarea.setSelectionRange(offset, offset);

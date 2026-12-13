@@ -316,7 +316,10 @@ function canvasContext(
 ): CanvasRenderingContext2D {
   const ctx = canvas.getContext("2d", {
     willReadFrequently: true
-  })!;
+  });
+  if (ctx === null) {
+    throw new Error("CanvasBuffer: the canvas has no 2D context.");
+  }
   ctx.imageSmoothingEnabled = false;
 
   return ctx;

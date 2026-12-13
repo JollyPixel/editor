@@ -20,7 +20,8 @@ describe("MaterialLibraryController", () => {
     const harness = createHarness();
     harness.addBlock({ materialId: harness.glass });
     harness.addBlock({ materialId: harness.glass });
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
 
     assert.deepEqual(
       harness.controller.state.nodes.map(({ id, detail }) => [id, detail]),
@@ -35,7 +36,8 @@ describe("MaterialLibraryController", () => {
     harness.selection.select(bare.uuid);
 
     harness.controller.create(preset("glass"));
-    const created = harness.controller.state.editedId!;
+    const created = harness.controller.state.editedId;
+    assert.ok(created !== null);
 
     assert.notEqual(created, harness.glass);
     assert.equal(harness.document.tree.materials.get(created)?.name, "Glass");
@@ -43,7 +45,8 @@ describe("MaterialLibraryController", () => {
 
     harness.selection.select(other.uuid);
     harness.controller.duplicate(harness.glass);
-    const copy = harness.controller.state.editedId!;
+    const copy = harness.controller.state.editedId;
+    assert.ok(copy !== null);
 
     assert.deepEqual(namesOf(harness), ["Glass", "Glass Copy", "Glass"]);
     assert.equal(harness.document.tree.nodes.block(other.uuid)?.materialId, copy);
@@ -87,14 +90,17 @@ describe("MaterialLibraryController", () => {
     const source = createHarness();
     const target = createHarness();
     target.document.renameMaterial(target.glass, "Window");
-    const text = source.controller.copy(source.glass)!;
+    const text = source.controller.copy(source.glass);
+    assert.ok(text !== null);
 
     assert.equal(target.controller.paste(text), true);
-    const first = target.controller.state.editedId!;
+    const first = target.controller.state.editedId;
+    assert.ok(first !== null);
     assert.equal(target.controller.paste(text), true);
     assert.equal(target.controller.paste("Glass"), false);
 
-    const second = target.controller.state.editedId!;
+    const second = target.controller.state.editedId;
+    assert.ok(second !== null);
     assert.notEqual(first, source.glass);
     assert.notEqual(second, first);
     assert.deepEqual(namesOf(target), ["Window", "Glass", "Glass"]);
@@ -128,7 +134,8 @@ describe("MaterialLibraryController selected block", () => {
 
   test("follows a material given to the selected block by any writer", () => {
     const harness = createHarness();
-    const metal = harness.document.addMaterial({ name: "Metal" })!;
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     const block = harness.addBlock();
     harness.selection.select(block.uuid);
 
@@ -169,7 +176,8 @@ describe("MaterialLibraryController delete", () => {
     const cancel = createHarness();
     cancel.addBlock({ materialId: cancel.glass });
     cancel.addBlock({ materialId: cancel.glass });
-    const unused = cancel.document.addMaterial({ name: "Wood" })!;
+    const unused = cancel.document.addMaterial({ name: "Wood" });
+    assert.ok(unused !== null);
 
     await cancel.controller.remove(cancel.glass);
     await cancel.controller.remove(unused);
@@ -224,7 +232,9 @@ describe("MaterialLibraryController without material rights", () => {
     harness.controller.rename(harness.glass, "Frosted");
     harness.controller.assign(harness.glass);
     await harness.controller.remove(harness.glass);
-    assert.equal(harness.controller.paste(harness.controller.copy(harness.glass)!), false);
+    const copied = harness.controller.copy(harness.glass);
+    assert.ok(copied);
+    assert.equal(harness.controller.paste(copied), false);
     drop(harness, [harness.glass], harness.glass, "below");
     harness.surface.commit(GLASS_SURFACE);
 

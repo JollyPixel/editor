@@ -77,7 +77,9 @@ describe("SyncedVoxelMap", () => {
     map.edits.receipts.subscribe("confirmed", (change) => confirmed.push(change.command.action));
 
     map.voxels.world.placeVoxel("Ground", { position: { x: 0, y: 0, z: 0 }, blockId: 1 });
-    room.simulateCommand(room.sentCommands.at(-1)!);
+    const sentCommand = room.sentCommands.at(-1);
+    assert.ok(sentCommand);
+    room.simulateCommand(sentCommand);
 
     assert.deepEqual(confirmed, ["added", "voxel-set"]);
     map.dispose();
@@ -89,7 +91,9 @@ describe("SyncedVoxelMap", () => {
     room.simulateSnapshot(kSnapshot);
     map.voxels.world.addLayer("Ground");
     room.simulateCommand(room.sentCommands[0]);
-    const layerId = map.voxels.world.findLayer("Ground")!.id;
+    const groundLayer = map.voxels.world.findLayer("Ground");
+    assert.ok(groundLayer);
+    const layerId = groundLayer.id;
     const confirmed: string[] = [];
     map.receipts.subscribe("confirmed", (change) => confirmed.push(change.command.action));
 
@@ -105,7 +109,9 @@ describe("SyncedVoxelMap", () => {
         flipZ: false
       }
     });
-    room.simulateCommand(room.sentCommands.at(-1)!);
+    const sentCommand = room.sentCommands.at(-1);
+    assert.ok(sentCommand);
+    room.simulateCommand(sentCommand);
 
     assert.equal(step?.command.action, "voxel-set");
     assert.equal(map.voxels.world.voxelAt({ x: 1, y: 2, z: 3 })?.blockId, 1);

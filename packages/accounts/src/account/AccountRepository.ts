@@ -1,12 +1,10 @@
 // Import Third-party Dependencies
 import type { PasswordHash } from "@jolly-pixel/network/node";
+import * as z from "zod";
 
 // Import Internal Dependencies
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
-import {
-  AccountEntity,
-  type AccountEntityFields
-} from "./AccountEntity.ts";
+import { AccountEntity } from "./AccountEntity.ts";
 import type { Username } from "./Username.ts";
 
 // CONSTANTS
@@ -22,28 +20,29 @@ export const ACCOUNT_TABLES = [
   "LEFT JOIN ownership ON ownership.user_id = users.id"
 ].join(" ");
 const kNoPassword = new Uint8Array(0);
+export const ACCOUNT_ROW_SCHEMA = z.object({
+  id: z.string(),
+  username: z.string(),
+  avatarHash: z.nullable(z.string()),
+  owner: z.number()
+});
+const kCredentialsRowSchema = ACCOUNT_ROW_SCHEMA.extend({
+  digest: z.instanceof(Uint8Array),
+  salt: z.instanceof(Uint8Array)
+});
+const kCountRowSchema = z.object({
+  count: z.number()
+});
+const kPasswordRowSchema = z.object({
+  hasPassword: z.number()
+});
 
 export interface AccountCredentials {
   account: AccountEntity;
   hash: PasswordHash | null;
 }
 
-export interface AccountRow extends Omit<AccountEntityFields, "owner"> {
-  owner: number;
-}
-
-interface CredentialsRow extends AccountRow {
-  digest: Uint8Array;
-  salt: Uint8Array;
-}
-
-interface CountRow {
-  count: number;
-}
-
-interface PasswordRow {
-  hasPassword: number;
-}
+export type AccountRow = z.infer<typeof ACCOUNT_ROW_SCHEMA>;
 
 export class AccountRepository implements Iterable<AccountEntity> {
   #db: SqliteDatabase;
@@ -55,7 +54,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
   }
 
   get size(): number {
-    return this.#db.get<CountRow>(
+    return this.#db.get(
+      kCountRowSchema,
       "SELECT COUNT(*) AS count FROM users"
     )?.count ?? 0;
   }
@@ -63,7 +63,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
   byId(
     id: string
   ): AccountEntity | null {
-    const row = this.#db.get<AccountRow>(
+    const row = this.#db.get(
+      ACCOUNT_ROW_SCHEMA,
       `SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_TABLES} WHERE users.id = ?`,
       id
     );
@@ -72,7 +73,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
   }
 
   owner(): AccountEntity | null {
-    const row = this.#db.get<AccountRow>(
+    const row = this.#db.get(
+      ACCOUNT_ROW_SCHEMA,
       `SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_TABLES}
        WHERE ownership.user_id IS NOT NULL`
     );
@@ -89,7 +91,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
   credentials(
     username: Username
   ): AccountCredentials | null {
-    const row = this.#db.get<CredentialsRow>(
+    const row = this.#db.get(
+      kCredentialsRowSchema,
       `SELECT ${ACCOUNT_COLUMNS}, users.digest, users.salt
        FROM ${ACCOUNT_TABLES} WHERE users.username_key = ?`,
       username.key
@@ -112,7 +115,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
   hasPassword(
     id: string
   ): boolean {
-    return this.#db.get<PasswordRow>(
+    return this.#db.get(
+      kPasswordRowSchema,
       "SELECT length(digest) > 0 AS hasPassword FROM users WHERE id = ?",
       id
     )?.hasPassword === 1;
@@ -155,7 +159,8 @@ export class AccountRepository implements Iterable<AccountEntity> {
   }
 
   * [Symbol.iterator](): IterableIterator<AccountEntity> {
-    const rows = this.#db.all<AccountRow>(
+    const rows = this.#db.all(
+      ACCOUNT_ROW_SCHEMA,
       `SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_TABLES} ORDER BY users.created_at, users.rowid`
     );
     for (const row of rows) {

@@ -56,7 +56,7 @@ export function query<TElement extends Element = HTMLElement>(
   element: EditorToolbar,
   selector: string
 ): TElement | null {
-  return element.shadowRoot!.querySelector<TElement>(selector);
+  return element.renderRoot.querySelector<TElement>(selector);
 }
 
 export function queryBanner<TElement extends Element = HTMLElement>(

@@ -31,10 +31,10 @@ export interface ChunkGesture {
   end(): void;
 }
 
-export interface ChunkDragStrategy {
+export interface ChunkDragStrategy<TAim extends ChunkAim = ChunkAim> {
   enabled(): boolean;
-  aim(ray: TerrainRay, inverted: boolean): ChunkAim | null;
-  begin(aim: ChunkAim): ChunkGesture;
+  aim(ray: TerrainRay, inverted: boolean): TAim | null;
+  begin(aim: TAim): ChunkGesture;
 }
 
 export interface ChunkDragToolOptions {

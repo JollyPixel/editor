@@ -1,6 +1,9 @@
 // Import Node.js Dependencies
 import type { SQLInputValue } from "node:sqlite";
 
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
 import type {
   AppendInput,
@@ -37,18 +40,29 @@ const kEventColumns = kEventColumnNames.join(", ");
 const kAliasedEventColumns = kEventColumnNames
   .map((column) => `e.${column}`)
   .join(", ");
+const kEventRowSchema = z.object({
+  event_id: z.number(),
+  asset_type: z.string(),
+  asset_id: z.string(),
+  event_type: z.string(),
+  event_data: z.string(),
+  event_bytes: z.nullable(z.instanceof(Uint8Array)),
+  event_version: z.number(),
+  actor: z.string(),
+  created_at: z.string()
+});
+const kInsertedRowSchema = z.object({
+  event_id: z.number(),
+  event_version: z.number()
+});
+const kAssetCountSchema = z.object({
+  assets: z.number()
+});
+const kVersionSchema = z.object({
+  version: z.number()
+});
 
-interface EventRow {
-  event_id: number;
-  asset_type: string;
-  asset_id: string;
-  event_type: string;
-  event_data: string;
-  event_bytes: Uint8Array | null;
-  event_version: number;
-  actor: string;
-  created_at: string;
-}
+type EventRow = z.infer<typeof kEventRowSchema>;
 
 interface SqlFragment {
   sql: string;
@@ -74,10 +88,8 @@ export class SqliteEventLog implements EventLog {
     const { assetId, expectedVersion } = input;
     const record = EventRecord.encode(input);
 
-    const row = this.#database.get<{
-      event_id: number;
-      event_version: number;
-    }>(
+    const row = this.#database.get(
+      kInsertedRowSchema,
       `INSERT INTO events (asset_type, asset_id, event_type, event_data,
            event_bytes, event_version, actor, created_at)
          SELECT ?, ?, ?, ?, ?, head.version + 1, ?, ?
@@ -235,7 +247,8 @@ export class SqliteEventLog implements EventLog {
     } = options;
 
     const heads = this.#checkpointHeads(checkpointEventTypes, assetId);
-    const counted = this.#database.get<{ assets: number; }>(
+    const counted = this.#database.get(
+      kAssetCountSchema,
       `${heads.sql}
        SELECT COUNT(*) AS assets
        FROM heads`,
@@ -281,7 +294,8 @@ export class SqliteEventLog implements EventLog {
   #head(
     assetId: string
   ): number {
-    const row = this.#database.get<{ version: number; }>(
+    const row = this.#database.get(
+      kVersionSchema,
       `SELECT COALESCE(MAX(event_version), 0) AS version
        FROM events
        WHERE asset_id = ?`,
@@ -318,7 +332,7 @@ export class SqliteEventLog implements EventLog {
     ...parameters: SQLInputValue[]
   ): Event[] {
     return this.#database
-      .all<EventRow>(sql, ...parameters)
+      .all(kEventRowSchema, sql, ...parameters)
       .map((row) => toEvent(row));
   }
 }

@@ -163,6 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@types/three@0.187.0': 05db6170743d06b1842a7aef1a7c77cfdaa6d8f24f8ed6f01591a8252932b70e
   three@0.187.0: a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b
 
 importers:
@@ -195,7 +196,7 @@ importers:
         version: 26.6.6
       '@types/three':
         specifier: ^0.187.0
-        version: 0.187.0
+        version: 0.187.0(patch_hash=05db6170743d06b1842a7aef1a7c77cfdaa6d8f24f8ed6f01591a8252932b70e)
       c8:
         specifier: ^12.0.0
         version: 12.0.0
@@ -1693,6 +1694,9 @@ importers:
       idb:
         specifier: 8.0.4
         version: 8.0.4
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@jolly-pixel/bench':
         specifier: workspace:*
@@ -1960,6 +1964,9 @@ importers:
       '@openally/emitt':
         specifier: 1.1.0
         version: 1.1.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@jolly-pixel/asset-source':
         specifier: workspace:*
@@ -2240,6 +2247,9 @@ importers:
       three:
         specifier: 0.187.0
         version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@jolly-pixel/backend.three':
         specifier: workspace:*
@@ -6420,7 +6430,7 @@ snapshots:
 
   '@types/stats.js@0.17.4': {}
 
-  '@types/three@0.187.0':
+  '@types/three@0.187.0(patch_hash=05db6170743d06b1842a7aef1a7c77cfdaa6d8f24f8ed6f01591a8252932b70e)':
     dependencies:
       '@dimforge/rapier3d-compat': 0.12.0
       '@tweenjs/tween.js': 23.1.3

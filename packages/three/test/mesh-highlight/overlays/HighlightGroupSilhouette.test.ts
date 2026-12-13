@@ -117,12 +117,16 @@ describe("HighlightGroupSilhouette", () => {
     group.add(createRod(Math.PI / 2), moving);
     const overlay = new HighlightGroupSilhouette({ target: group });
     overlay.update(kCamera);
-    const before = outlineWidth(findSilhouette(group)!);
+    const silhouette = findSilhouette(group);
+    assert.ok(silhouette);
+    const before = outlineWidth(silhouette);
 
     moving.position.x = 5;
     overlay.update(kCamera);
 
-    assert.ok(outlineWidth(findSilhouette(group)!) > before + 3);
+    const highlightSilhouette = findSilhouette(group);
+    assert.ok(highlightSilhouette);
+    assert.ok(outlineWidth(highlightSilhouette) > before + 3);
   });
 
   test("goes back to a mesh outline when a single mesh stays visible", () => {
@@ -164,7 +168,9 @@ describe("HighlightGroupSilhouette", () => {
     const overlay = new HighlightGroupSilhouette({ target: group });
     overlay.update(kCamera);
 
-    const width = outlineWidth(findSilhouette(group)!);
+    const silhouette = findSilhouette(group);
+    assert.ok(silhouette);
+    const width = outlineWidth(silhouette);
     assert.ok(width >= 4 && width < 4.5);
   });
 

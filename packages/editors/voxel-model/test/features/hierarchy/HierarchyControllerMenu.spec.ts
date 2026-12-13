@@ -100,7 +100,8 @@ describe("HierarchyController.openMenu", () => {
 
   test("offers a folder both kinds of child and a material for its blocks", () => {
     const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
 
     assert.deepEqual(listLabels(harness.controller.openMenu(folderId).items), [
       "Add Block",
@@ -166,7 +167,8 @@ describe("HierarchyController.openMenu run", () => {
     const harness = createHierarchyHarness({
       name: { name: "Arm", choice: "pyramid" }
     });
-    const folderId = harness.hierarchy.createFolder("Limbs", null)!;
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
 
     await chooseFromMenu(harness, folderId, "add-block");
     await chooseFromMenu(harness, folderId, "add-folder");

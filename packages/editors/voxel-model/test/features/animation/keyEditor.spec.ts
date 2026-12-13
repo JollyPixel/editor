@@ -20,7 +20,10 @@ function createTimeline() {
   });
   timeline.attach(model);
   function ticks(): number[] {
-    return model.set.set.clip(model.clipId)!.toJSON().tracks[0]?.position?.map(({ tick }) => tick) ?? [];
+    const clip = model.set.set.clip(model.clipId);
+    assert.ok(clip);
+
+    return clip.toJSON().tracks[0]?.position?.map(({ tick }) => tick) ?? [];
   }
 
   return { model, host, playheads, timeline, keys: model.keyEditor, ticks };
@@ -40,7 +43,9 @@ describe("KeyEditor through the timeline", () => {
     keys.applyInterpolation("step");
 
     assert.deepEqual(ticks(), before);
-    assert.equal(model.set.set.clip(model.clipId)!.toJSON().tracks[0].position![0].interpolation, "linear");
+    const clip = model.set.set.clip(model.clipId);
+    assert.ok(clip);
+    assert.equal(clip.toJSON().tracks[0].position?.[0].interpolation, "linear");
     assert.deepEqual(
       timeline.keyMenu().items.flatMap((entry) => (
         entry === "separator" || entry.disabled === true || entry.items !== undefined ? [] : [entry.label]
@@ -81,7 +86,8 @@ describe("KeyEditor through the timeline", () => {
       return { clientId, displayName: clientId, color: `#${clientId}` };
     }
 
-    const { rows } = timeline.view!;
+    assert.ok(timeline.view);
+    const { rows } = timeline.view;
 
     model.presence.animateCursors = [
       { peer: peer("bob"), cursor: { clip: wave, tick: 12000, keys } },
@@ -89,9 +95,9 @@ describe("KeyEditor through the timeline", () => {
       { peer: peer("eve"), cursor: { clip: run, tick: 6000, keys } }
     ];
 
-    assert.deepEqual(timeline.view!.peers.map(({ peer }) => peer.clientId), ["bob"]);
-    assert.deepEqual([...timeline.view!.peerKeys], [["24000:Body/Arm", "#bob"]]);
-    assert.equal(timeline.view!.rows, rows, "peer cursors leave the rows alone");
+    assert.deepEqual(timeline.view.peers.map(({ peer }) => peer.clientId), ["bob"]);
+    assert.deepEqual([...timeline.view.peerKeys], [["24000:Body/Arm", "#bob"]]);
+    assert.equal(timeline.view.rows, rows, "peer cursors leave the rows alone");
   });
 
   test("moves selected keys by frames, held inside the clip, and keeps them selected", () => {
@@ -100,7 +106,8 @@ describe("KeyEditor through the timeline", () => {
     keys.select({ path: "Body/Arm", tick: 0 }, false);
     keys.move(3);
     assert.deepEqual(ticks(), [3000, 24000]);
-    assert.deepEqual([...timeline.view!.selectedKeys], ["3000:Body/Arm"]);
+    assert.ok(timeline.view);
+    assert.deepEqual([...timeline.view.selectedKeys], ["3000:Body/Arm"]);
 
     keys.select({ path: "Body/Arm", tick: 24000 }, true);
     keys.move(5);
@@ -115,12 +122,13 @@ describe("KeyEditor through the timeline", () => {
     model.animationPlayback.seek(6100);
     keys.paste();
     assert.deepEqual(ticks(), [0, 6000, 24000]);
-    assert.deepEqual([...timeline.view!.selectedKeys], ["6000:Body/Arm"]);
+    assert.ok(timeline.view);
+    assert.deepEqual([...timeline.view.selectedKeys], ["6000:Body/Arm"]);
 
     keys.select({ path: "Body/Arm", tick: 0 }, true);
     keys.remove();
     assert.deepEqual(ticks(), [24000]);
-    assert.equal(timeline.view!.selectedKeys.size, 0);
+    assert.equal(timeline.view.selectedKeys.size, 0);
 
     model.history.undo(model.clipScope);
     assert.deepEqual(ticks(), [0, 6000, 24000], "the delete of two keys undoes as one step");
@@ -138,18 +146,21 @@ describe("KeyEditor through the timeline", () => {
     assert.equal(tick(), 0);
     keys.select({ path: "Body/Arm", tick: 24000 }, true);
     keys.select({ path: "Body/Arm", tick: 24000 }, false);
-    assert.deepEqual([timeline.view!.selectedKeys.size, tick()], [2, 0]);
+    assert.ok(timeline.view);
+    assert.deepEqual([timeline.view.selectedKeys.size, tick()], [2, 0]);
 
     keys.select({ path: "Body/Arm", tick: 0 }, true);
-    assert.deepEqual([...timeline.view!.selectedKeys], ["24000:Body/Arm"]);
+    assert.deepEqual([...timeline.view.selectedKeys], ["24000:Body/Arm"]);
 
     keys.clear();
-    assert.equal(timeline.view!.selectedKeys.size, 0);
+    assert.equal(timeline.view.selectedKeys.size, 0);
   });
 
   test("pressing a key selects its block; an additive press that drops the key leaves the block", () => {
     const { model, timeline } = createTimeline();
-    const arm = timeline.view!.rows.find((row) => row.blockId === model.ids.arm)!;
+    assert.ok(timeline.view);
+    const arm = timeline.view.rows.find((row) => row.blockId === model.ids.arm);
+    assert.ok(arm);
 
     timeline.pressKey(arm, 0, false);
     assert.equal(model.selection.selected, model.ids.arm);
@@ -157,7 +168,7 @@ describe("KeyEditor through the timeline", () => {
     model.selection.select(model.ids.body);
     timeline.pressKey(arm, 0, true);
     assert.deepEqual(
-      [model.selection.selected, timeline.view!.selectedKeys.size],
+      [model.selection.selected, timeline.view.selectedKeys.size],
       [model.ids.body, 0]
     );
 

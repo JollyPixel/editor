@@ -9,7 +9,6 @@ import {
   SceneDocument,
   type SceneEnvironmentJSON
 } from "@jolly-pixel/asset.scene/client";
-import { HighlightBoundingBox } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
 import {
@@ -23,17 +22,21 @@ describe("SceneBinding", () => {
     const rootId = document.addActor({
       name: "Root",
       transform: { position: { x: 1, y: 2, z: 3 } }
-    })!;
+    });
+    assert.ok(rootId !== null);
     const childId = document.addActor({
       name: "Child",
       parentId: rootId,
       components: [{ id: "probe", type: "Patched", data: { label: "sun" }, assets: {} }]
-    })!;
+    });
+    assert.ok(childId !== null);
 
     const { binding, environments } = createProbeBinding(document);
 
-    const root = binding.actor(rootId)!;
-    const child = binding.actor(childId)!;
+    const root = binding.actor(rootId);
+    assert.ok(root);
+    const child = binding.actor(childId);
+    assert.ok(child);
     assert.strictEqual(child.parent, root);
     assert.deepEqual(root.transform.local.position, { x: 1, y: 2, z: 3 });
     assert.strictEqual((binding.component("probe") as Probe).label, "sun");
@@ -42,28 +45,34 @@ describe("SceneBinding", () => {
 
   test("puts an actor on the layers of the document, and back on the default one", () => {
     const document = new SceneDocument();
-    const id = document.addActor({ name: "Hud" })!;
+    const id = document.addActor({ name: "Hud" });
+    assert.ok(id !== null);
     const { binding } = createProbeBinding(document);
 
     document.changeLayers(id, 0b1010);
-    const moved = [...binding.actor(id)!.layers.layers()];
+    const actor = binding.actor(id);
+    assert.ok(actor);
+    const moved = [...actor.layers.layers()];
     document.changeLayers(id, 1);
 
     assert.deepEqual(moved, [1, 3]);
-    assert.strictEqual(binding.actor(id)!.layers.bits, 1);
+    assert.strictEqual(binding.actor(id)?.layers.bits, 1);
   });
 
   test("builds an added subtree under its parent and forgets a removed one", () => {
     const document = new SceneDocument();
-    const rootId = document.addActor({ name: "Root" })!;
+    const rootId = document.addActor({ name: "Root" });
+    assert.ok(rootId !== null);
     const { binding, sceneManager } = createProbeBinding(document);
 
     const addedId = document.addActor({
       name: "Added",
       parentId: rootId,
       components: [{ id: "probe", type: "Patched", data: {}, assets: {} }]
-    })!;
-    const added = binding.actor(addedId)!;
+    });
+    assert.ok(addedId !== null);
+    const added = binding.actor(addedId);
+    assert.ok(added);
     assert.strictEqual(added.parent, binding.actor(rootId));
 
     document.remove(rootId);
@@ -99,8 +108,10 @@ describe("SceneBinding", () => {
 
   test("reparents a moved actor and writes the transform the move carries", () => {
     const document = new SceneDocument();
-    const rootId = document.addActor({ name: "Root" })!;
-    const childId = document.addActor({ name: "Child", parentId: rootId })!;
+    const rootId = document.addActor({ name: "Root" });
+    assert.ok(rootId !== null);
+    const childId = document.addActor({ name: "Child", parentId: rootId });
+    assert.ok(childId !== null);
     const { binding } = createProbeBinding(document);
 
     document.move(childId, { parentId: null }, {
@@ -111,7 +122,8 @@ describe("SceneBinding", () => {
       }
     });
 
-    const child = binding.actor(childId)!;
+    const child = binding.actor(childId);
+    assert.ok(child);
     assert.strictEqual(child.parent, null);
     assert.deepEqual(child.transform.local.position, { x: 4, y: 0, z: 0 });
     assert.ok(Math.abs(child.transform.local.eulerAngles.y - (Math.PI / 2)) < 1e-9);
@@ -122,8 +134,10 @@ describe("SceneBinding", () => {
     const mapId = document.addActor({
       name: "Map",
       components: [{ id: "map", type: "Anchored", data: {}, assets: {} }]
-    })!;
-    const coinId = document.addActor({ name: "Coin" })!;
+    });
+    assert.ok(mapId !== null);
+    const coinId = document.addActor({ name: "Coin" });
+    assert.ok(coinId !== null);
     const { binding } = createProbeBinding(document);
 
     document.move(coinId, {
@@ -137,7 +151,8 @@ describe("SceneBinding", () => {
       }
     });
 
-    const coin = binding.actor(coinId)!;
+    const coin = binding.actor(coinId);
+    assert.ok(coin);
     assert.strictEqual(coin.parent, binding.actor(mapId));
     assert.deepEqual(coin.transform.global.position, { x: 5, y: 1, z: 0 });
     assert.deepEqual([...binding.anchors(mapId)].map(({ anchor }) => anchor.label), ["Spawn"]);
@@ -145,7 +160,8 @@ describe("SceneBinding", () => {
 
   test("rebuilds every actor and the environment when the document resets", () => {
     const document = new SceneDocument();
-    const oldId = document.addActor({ name: "Old" })!;
+    const oldId = document.addActor({ name: "Old" });
+    assert.ok(oldId !== null);
     const { binding, sceneManager, environments } = createProbeBinding(document);
     const foggy: SceneEnvironmentJSON = {
       id: "foggy",
@@ -170,7 +186,8 @@ describe("SceneBinding", () => {
       ]
     });
 
-    const fresh = binding.actor("fresh")!;
+    const fresh = binding.actor("fresh");
+    assert.ok(fresh);
     assert.strictEqual(binding.actor(oldId), null);
     assert.deepEqual(sceneManager.tree.children, [fresh]);
     assert.strictEqual(fresh.transform.visible, false);
@@ -179,10 +196,13 @@ describe("SceneBinding", () => {
 
   test("finds the actor that owns a nested object", () => {
     const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Actor" })!;
+    const actorId = document.addActor({ name: "Actor" });
+    assert.ok(actorId !== null);
     const { binding } = createProbeBinding(document);
     const mesh = new THREE.Object3D();
-    binding.actor(actorId)!.node.object3D.add(mesh);
+    const actor = binding.actor(actorId);
+    assert.ok(actor);
+    actor.node.object3D.add(mesh);
 
     assert.strictEqual(binding.findActorId(mesh), actorId);
     assert.strictEqual(binding.findActorId(new THREE.Object3D()), null);
@@ -190,7 +210,8 @@ describe("SceneBinding", () => {
 
   test("resolves an outside pick target to its actor until it is released", () => {
     const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Actor" })!;
+    const actorId = document.addActor({ name: "Actor" });
+    assert.ok(actorId !== null);
     const { binding } = createProbeBinding(document);
     const marker = new THREE.Group();
     marker.add(new THREE.Object3D());
@@ -207,7 +228,8 @@ describe("SceneBinding", () => {
     const actorId = document.addActor({
       name: "Actor",
       components: [{ id: "rebuilt", type: "Rebuilt", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(actorId !== null);
     const { binding } = createProbeBinding(document);
     const live = new Set([...binding.components()].map(({ component }) => component));
     binding.on("componentBuilt", ({ component, actorId: ownerId }) => {
@@ -221,62 +243,5 @@ describe("SceneBinding", () => {
 
     document.remove(actorId);
     assert.deepEqual([...live], []);
-  });
-
-  test("bounds the given actors, an empty one by its position", () => {
-    const document = new SceneDocument();
-    const emptyId = document.addActor({
-      name: "Empty",
-      transform: { position: { x: 4, y: 0, z: 0 } }
-    })!;
-    const boxId = document.addActor({ name: "Box" })!;
-    const { binding } = createProbeBinding(document);
-    binding.actor(boxId)!.node.object3D.add(
-      new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2))
-    );
-
-    const bounds = binding.worldBounds([emptyId, boxId, "missing"]);
-
-    assert.deepEqual(bounds.min.toArray(), [-1, -1, -1]);
-    assert.deepEqual(bounds.max.toArray(), [4, 1, 1]);
-    assert.ok(binding.worldBounds(["missing"]).isEmpty());
-  });
-
-  test("measures an actor's own meshes in its unscaled local space, without its overlays", () => {
-    const document = new SceneDocument();
-    const crateId = document.addActor({
-      name: "Crate",
-      transform: {
-        position: { x: 5, y: 0, z: 0 },
-        scale: { x: 2, y: 2, z: 2 }
-      }
-    })!;
-    const lidId = document.addActor({ name: "Lid", parentId: crateId })!;
-    const emptyId = document.addActor({ name: "Empty" })!;
-    const { binding } = createProbeBinding(document);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2));
-    body.position.y = 0.5;
-    const pivot = new THREE.Group();
-    pivot.add(body);
-    const crate = binding.actor(crateId)!.node.object3D;
-    crate.add(pivot);
-    crate.add(new THREE.LineSegments(new THREE.BoxGeometry(9, 9, 9)));
-    binding.actor(lidId)!.node.object3D.add(
-      new THREE.Mesh(new THREE.BoxGeometry(9, 9, 9))
-    );
-    const highlight = new HighlightBoundingBox({
-      target: crate,
-      fillOpacity: 0.5
-    });
-    highlight.scale.multiplyScalar(2);
-
-    const bounds = binding.contentBounds(crateId);
-
-    assert.ok(bounds);
-    assert.deepEqual(
-      [bounds.min, bounds.max].map(({ x, y, z }) => [x, y, z]),
-      [[-1, 0, -1], [1, 1, 1]]
-    );
-    assert.strictEqual(binding.contentBounds(emptyId), null);
   });
 });

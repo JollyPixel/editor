@@ -37,7 +37,7 @@ export abstract class Scene<
   readonly name: string;
   readonly assets: readonly AssetReference<unknown>[];
 
-  world!: World<any, TContext>;
+  world: World<any, TContext>;
 
   #logger: Logger | undefined;
 

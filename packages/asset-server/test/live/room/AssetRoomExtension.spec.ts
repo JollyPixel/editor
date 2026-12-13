@@ -116,7 +116,8 @@ describe("AssetRoomExtension", () => {
 
     assert.strictEqual(extension.id, "counter:asset-1");
     assert.strictEqual(extension.name, "counter");
-    assert.deepEqual(extension.protocols.inbound!.events, [
+    assert.ok(extension.protocols.inbound);
+    assert.deepEqual(extension.protocols.inbound.events, [
       "increment",
       "subscribe-parts",
       "unsubscribe-parts",

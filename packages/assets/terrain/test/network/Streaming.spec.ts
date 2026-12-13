@@ -111,7 +111,9 @@ describe("terrain streaming", () => {
       await route();
 
       assert.deepEqual(loaded(document.terrain), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-      assert.equal(document.terrain.chunk(chunkAt(12))!.height(0, 0), 12);
+      const chunk = document.terrain.chunk(chunkAt(12));
+      assert.ok(chunk);
+      assert.equal(chunk.height(0, 0), 12);
       assert.equal(document.terrain.knows(chunkAt(0)), true);
     }
   );
@@ -130,7 +132,9 @@ describe("terrain streaming", () => {
       await route();
 
       assert.equal(far.document.terrain.has(chunkAt(1)), false);
-      assert.equal(far.document.terrain.overview.samples(chunkAt(1))![0], 5);
+      const samples = far.document.terrain.overview.samples(chunkAt(1));
+      assert.ok(samples);
+      assert.equal(samples[0], 5);
       const tileCounts = received.map((command) => "tiles" in command && command.tiles.length);
       assert.deepEqual(tileCounts, [1]);
 
@@ -152,13 +156,19 @@ describe("terrain streaming", () => {
       await server.receive("X", networkCommand(painted, { clientId: "X" }));
       await route();
 
-      assert.deepEqual([...far.document.terrain.overview.materials(chunkAt(1))!], [6, 0, 0, 0]);
+      const materials = far.document.terrain.overview.materials(chunkAt(1));
+      assert.ok(materials);
+      assert.deepEqual([...materials], [6, 0, 0, 0]);
       assert.deepEqual(received.map((command) => "tiles" in command && command.tiles.length), [1]);
-      assert.deepEqual([...far.preview.terrain.overview.materials(chunkAt(1))!], [6, 0, 0, 0]);
+      const previewMaterials = far.preview.terrain.overview.materials(chunkAt(1));
+      assert.ok(previewMaterials);
+      assert.deepEqual([...previewMaterials], [6, 0, 0, 0]);
 
       far.document.stream.follow(chunkAt(1));
       await route();
-      const { splat } = far.preview.terrain.chunk(chunkAt(1))!;
+      const chunk = far.preview.terrain.chunk(chunkAt(1));
+      assert.ok(chunk);
+      const { splat } = chunk;
       assert.deepEqual([splat.dominantSlot(0, 0), splat.dominantSlot(32, 32)], [6, 9]);
     }
   );
@@ -175,7 +185,9 @@ describe("terrain streaming", () => {
 
     far.document.stream.follow(chunkAt(1));
     await route();
-    const { holes } = far.preview.terrain.chunk(chunkAt(1))!;
+    const chunk = far.preview.terrain.chunk(chunkAt(1));
+    assert.ok(chunk);
+    const { holes } = chunk;
     assert.deepEqual([holes.isHole(0, 0), holes.isHole(16, 0)], [true, false]);
   });
 
@@ -198,7 +210,9 @@ describe("terrain streaming", () => {
 
       await server.receive("X", networkCommand(sculpt(0, { [kOverviewTile]: 5 }), { clientId: "X" }));
       await route();
-      assert.equal(preview.terrain.overview.samples(chunkAt(0))![0], 5);
+      const samples = preview.terrain.overview.samples(chunkAt(0));
+      assert.ok(samples);
+      assert.equal(samples[0], 5);
 
       document.stream.follow(chunkAt(0));
       await route();

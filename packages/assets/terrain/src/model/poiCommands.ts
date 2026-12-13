@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import * as z from "zod/mini";
+
 // Import Internal Dependencies
 import {
   MAX_POINTS_OF_INTEREST,
@@ -18,7 +21,7 @@ import type {
 
 // CONSTANTS
 export const POI_FIELDS = Object.freeze(
-  Object.keys(poiPropertiesSchema.def.shape) as PointOfInterestField[]
+  z.keyof(poiPropertiesSchema).options
 );
 const kPoiActions = new Set<string>(TERRAIN_POI_ACTIONS);
 

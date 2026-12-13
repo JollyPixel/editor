@@ -27,8 +27,9 @@ describe("MarqueeBox", () => {
 
       assert.equal(marquee.min, marquee.position);
       assert.deepEqual(marquee.min.toArray(), [2, 1, -3]);
+      assert.ok(marquee.edges.geometry.boundingBox);
       assert.deepEqual(
-        marquee.edges.geometry.boundingBox!.max.toArray(),
+        marquee.edges.geometry.boundingBox.max.toArray(),
         [4, 3, 2]
       );
     });

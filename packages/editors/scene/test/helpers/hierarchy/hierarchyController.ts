@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import type {
   ReactiveController,
@@ -61,7 +64,8 @@ export function createHierarchy(
   const mapId = document.addActor({
     name: "Map",
     components: [{ id: "map", type: "Anchored", data: {}, assets: { map: MAP_ASSET } }]
-  })!;
+  });
+  assert.ok(mapId !== null);
   const prefabs = createPrefabScenes().scenes;
   const { binding, isolation } = createProbeBinding(document, prefabs);
   const anchorPicks = new Emitter<AnchorPicksEvents>();

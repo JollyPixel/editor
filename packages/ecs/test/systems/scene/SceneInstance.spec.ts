@@ -37,8 +37,10 @@ describe("Systems.SceneInstance", () => {
       createActorFile("child", { name: "Child", parentId: "root", visible: false })
     ]);
 
-    const root = instance.actor("root")!;
-    const child = instance.actor("child")!;
+    const root = instance.actor("root");
+    assert.ok(root);
+    const child = instance.actor("child");
+    assert.ok(child);
     assert.deepEqual(sm.tree.children, [root]);
     assert.strictEqual(child.parent, root);
     assert.strictEqual(child.name, "Child");
@@ -58,7 +60,9 @@ describe("Systems.SceneInstance", () => {
 
     instance.add([createActorFile("late", { parentId: "parent" })]);
 
-    assert.strictEqual(instance.actor("late")!.parent, instance.actor("parent"));
+    const lateActor = instance.actor("late");
+    assert.ok(lateActor);
+    assert.strictEqual(lateActor.parent, instance.actor("parent"));
   });
 
   test("writes the name, visibility and transform of a file to a built actor", () => {
@@ -75,7 +79,9 @@ describe("Systems.SceneInstance", () => {
       }
     });
 
-    const { name, transform } = instance.actor("root")!;
+    const rootActor = instance.actor("root");
+    assert.ok(rootActor);
+    const { name, transform } = rootActor;
     assert.strictEqual(name, "Renamed");
     assert.strictEqual(transform.visible, false);
     assert.deepEqual(transform.local.position, { x: 4, y: 0, z: 0 });
@@ -110,7 +116,9 @@ describe("Systems.SceneInstance", () => {
 
     const labelled = instance.component("labelled") as TagComponent;
     const invalid = instance.component("invalid") as TagComponent;
-    assert.deepEqual([...instance.actor("actor")!.components], [labelled, invalid]);
+    const actor = instance.actor("actor");
+    assert.ok(actor);
+    assert.deepEqual([...actor.components], [labelled, invalid]);
     assert.strictEqual(labelled.label, "sun");
     assert.strictEqual(invalid.label, "default");
     assert.strictEqual(labelled.componentContext.mode, "edit");
@@ -148,7 +156,9 @@ describe("Systems.SceneInstance", () => {
 
     assert.strictEqual(play.instance.component("unknown"), null);
     assert.strictEqual(edit.instance.component("unknown"), null);
-    assert.deepEqual([...play.instance.actor("actor")!.components], []);
+    const actor = play.instance.actor("actor");
+    assert.ok(actor);
+    assert.deepEqual([...actor.components], []);
     assert.strictEqual(play.warnings().length, 1);
     assert.strictEqual(edit.warnings().length, 0);
   });
@@ -182,7 +192,8 @@ describe("Systems.SceneInstance", () => {
         components: [createComponentFile("tag", "Tag", { label: "old" })]
       })
     ]);
-    const old = instance.component("tag")!;
+    const old = instance.component("tag");
+    assert.ok(old);
 
     instance.rebuildComponent(
       "actor",
@@ -191,7 +202,9 @@ describe("Systems.SceneInstance", () => {
 
     const rebuilt = instance.component("tag") as TagComponent;
     assert.strictEqual(rebuilt.label, "new");
-    assert.deepEqual([...instance.actor("actor")!.components], [rebuilt]);
+    const actor = instance.actor("actor");
+    assert.ok(actor);
+    assert.deepEqual([...actor.components], [rebuilt]);
     assert.strictEqual(old.pendingForDestruction, true);
   });
 

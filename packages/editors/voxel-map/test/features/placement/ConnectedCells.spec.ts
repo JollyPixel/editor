@@ -28,7 +28,10 @@ function createLayer(
     };
   }));
 
-  return world.findLayer("Draft")!;
+  const draftLayer = world.findLayer("Draft");
+  assert.ok(draftLayer);
+
+  return draftLayer;
 }
 
 function sorted(
@@ -53,7 +56,8 @@ describe("ConnectedCells", () => {
       { x: 3, y: 1, z: 3 }
     ]);
 
-    const cells = ConnectedCells.flood(layer, { x: 2, y: 0, z: 1 })!;
+    const cells = ConnectedCells.flood(layer, { x: 2, y: 0, z: 1 });
+    assert.ok(cells);
 
     assert.equal(cells.size, 5);
     assert.deepEqual(sorted(cells), shape);
@@ -75,7 +79,9 @@ describe("ConnectedCells", () => {
     const partner = packVoxel(3, 1);
     layer.writePackedAt({ x: 1, y: 0, z: 0 }, packed, partner);
 
-    const template = ConnectedCells.flood(layer, { x: 0, y: 0, z: 0 })!
+    const flood = ConnectedCells.flood(layer, { x: 0, y: 0, z: 0 });
+    assert.ok(flood);
+    const template = flood
       .toTemplate({
         id: "group",
         name: "Group"

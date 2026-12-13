@@ -49,7 +49,8 @@ describe("BlockUvBridge.activateBlockset", () => {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
       uv.applyState("block-1", "free");
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.deepEqual(region.listSlots().map(({ slot }) => slot), [
         "front", "left", "right", "top", "bottom"
       ]);
@@ -105,7 +106,8 @@ describe("BlockUvBridge.activateBlockset", () => {
     try {
       bridge.activateBlockset(blocksetSlot("atlas"), 16);
 
-      const region = uv.get("block-1")!;
+      const region = uv.get("block-1");
+      assert.ok(region);
       assert.equal(region.state, "free");
       assert.deepEqual(region.slots, ["top"]);
       assert.deepEqual(region.slotRect("top"), {
@@ -231,9 +233,11 @@ describe("BlockUvBridge / region-moved", () => {
       uv.move("block-1", { x: 30, y: 50, width: 16, height: 16 });
 
       assert.deepEqual(uv.get("block-1")?.slotRect("front"), { x: 30, y: 50, width: 16, height: 16 });
-      const updated = view.document.blocks.get(1)!;
-      assert.equal(updated.defaultTexture!.col, 1.875);
-      assert.equal(updated.defaultTexture!.row, 3.125);
+      const updated = view.document.blocks.get(1);
+      assert.ok(updated);
+      assert.ok(updated.defaultTexture);
+      assert.equal(updated.defaultTexture.col, 1.875);
+      assert.equal(updated.defaultTexture.row, 3.125);
       assert.deepEqual(dirtyReasons, ["block-defined"]);
     }
     finally {

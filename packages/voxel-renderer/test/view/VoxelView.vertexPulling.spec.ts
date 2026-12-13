@@ -63,7 +63,9 @@ describe("VoxelView - pulled chunk meshes", () => {
     });
 
     assert.notEqual(overlay.geometry, mesh.geometry);
-    assert.equal(overlay.geometry.getIndex()!.count, 10 * 6);
+    const index = overlay.geometry.getIndex();
+    assert.ok(index);
+    assert.equal(index.count, 10 * 6);
 
     view.inspector.mode = "off";
     assert.equal(disposed, true);

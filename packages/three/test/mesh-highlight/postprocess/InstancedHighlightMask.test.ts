@@ -46,21 +46,25 @@ describe("sync", () => {
   test("keeps the materials while the instance count is unchanged", () => {
     const mesh = createInstancedMesh();
     const mask = createMask(mesh);
-    const before = mask.maskMaterials(mesh)!;
+    const before = mask.maskMaterials(mesh);
+    assert.ok(before);
     const counts = watchDisposal(before.material, before.priorityMaterial);
 
     mask.clear();
     mask.add(mesh, 4, new THREE.Color("#00ff00"), true);
     mask.sync();
 
-    assert.strictEqual(mask.maskMaterials(mesh)!.material, before.material);
+    const maskMaterials = mask.maskMaterials(mesh);
+    assert.ok(maskMaterials);
+    assert.strictEqual(maskMaterials.material, before.material);
     assert.deepStrictEqual(counts, [0, 0]);
   });
 
   test("replaces and releases the materials once the instance count changes", () => {
     const mesh = createInstancedMesh();
     const mask = createMask(mesh);
-    const before = mask.maskMaterials(mesh)!;
+    const before = mask.maskMaterials(mesh);
+    assert.ok(before);
     const counts = watchDisposal(before.material, before.priorityMaterial);
 
     mesh.count = 20;
@@ -68,7 +72,9 @@ describe("sync", () => {
     mask.add(mesh, 15, new THREE.Color("#00ff00"), false);
     mask.sync();
 
-    assert.notStrictEqual(mask.maskMaterials(mesh)!.material, before.material);
+    const maskMaterials = mask.maskMaterials(mesh);
+    assert.ok(maskMaterials);
+    assert.notStrictEqual(maskMaterials.material, before.material);
     assert.deepStrictEqual(counts, [1, 1]);
   });
 });
@@ -77,7 +83,9 @@ describe("dispose", () => {
   test("releases every material and forgets every mesh", () => {
     const mesh = createInstancedMesh();
     const mask = createMask(mesh);
-    const { material, priorityMaterial } = mask.maskMaterials(mesh)!;
+    const maskMaterials = mask.maskMaterials(mesh);
+    assert.ok(maskMaterials);
+    const { material, priorityMaterial } = maskMaterials;
     const counts = watchDisposal(material, priorityMaterial);
 
     mask.dispose();

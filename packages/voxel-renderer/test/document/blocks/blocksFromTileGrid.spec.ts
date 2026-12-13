@@ -32,7 +32,9 @@ describe("blocksFromTileGrid", () => {
       col: 0,
       row: 0
     });
-    assert.deepEqual(blocks.at(-1)!.defaultTexture, {
+    const definition = blocks.at(-1);
+    assert.ok(definition);
+    assert.deepEqual(definition.defaultTexture, {
       blocksetId: "terrain",
       col: 3,
       row: 1

@@ -14,9 +14,14 @@ const kRed = "#ff0000ff";
 function hasSelection(
   panel: PixelArtPanel
 ): Promise<boolean> {
-  return panel.root.evaluate(
-    (element: PixelDrawPanel) => element.canvasManager!.tools.select.hasSelection
-  );
+  return panel.root.evaluate((element: PixelDrawPanel) => {
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+
+    return canvasManager.tools.select.hasSelection;
+  });
 }
 
 async function selectRect(
@@ -153,7 +158,10 @@ test.describe("clipboard", { lock: "clipboard" }, () => {
     await panel.canvas.hover({ x: 48, y: 10 });
     await page.evaluate(async() => {
       const canvas = new OffscreenCanvas(3, 1);
-      const context = canvas.getContext("2d")!;
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("The pasted canvas has no 2D context.");
+      }
       for (const [x, color] of ["#ff0080", "#0060ff", "#00d060"].entries()) {
         context.fillStyle = color;
         context.fillRect(x, 0, 1, 1);

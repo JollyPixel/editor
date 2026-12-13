@@ -85,16 +85,22 @@ describe("VoxelDocument - command origin", () => {
   const kRemoteCommands: [string, (document: VoxelDocument) => VoxelCommand][] = [
     ["added", () => makeAddedCommand("Remote")],
     ["voxels-set", (document) => {
+      const groundLayer = document.world.findLayer("Ground");
+      assert.ok(groundLayer);
+
       return {
         action: "voxels-set",
-        layerId: document.world.findLayer("Ground")!.id,
+        layerId: groundLayer.id,
         metadata: { entries: [{ position: { x: 5, y: 0, z: 5 }, blockId: 1 }] }
       };
     }],
     ["layer-moved", (document) => {
+      const groundLayer = document.world.findLayer("Ground");
+      assert.ok(groundLayer);
+
       return {
         action: "layer-moved",
-        layerId: document.world.findLayer("Ground")!.id,
+        layerId: groundLayer.id,
         metadata: { rank: "z" }
       };
     }],
@@ -119,7 +125,8 @@ describe("VoxelDocument - command origin", () => {
     const document = makeDocument(["Ground", "Top"]);
     const events = trace(document);
 
-    const ground = document.world.findLayer("Ground")!;
+    const ground = document.world.findLayer("Ground");
+    assert.ok(ground);
     assert.equal(document.applyCommand({
       action: "layer-moved",
       layerId: ground.id,

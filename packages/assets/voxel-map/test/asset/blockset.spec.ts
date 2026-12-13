@@ -115,6 +115,7 @@ describe("blockset file codec", () => {
       ["pixels", { ...valid, pixels: { size: { x: 1, y: 1 } } }],
       ["blocks", { ...valid, blocks: {} }],
       ["block id", { ...valid, blocks: [makeBlockDef(0x10000, "cube")] }],
+      ["block shape", { ...valid, blocks: [{ ...makeBlockDef(1, "cube"), shapeId: 3 }] }],
       ["block surface", {
         ...valid,
         blocks: [makeBlockDef(1, "cube", { alphaCutoff: 2 })]

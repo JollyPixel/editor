@@ -374,8 +374,8 @@ class NodeBatch {
     }
 
     const geometry = this.mesh.geometry;
-    const data = geometry.getAttribute(NODE_DATA_ATTRIBUTE) as THREE.InstancedBufferAttribute;
-    const morph = geometry.getAttribute(NODE_MORPH_ATTRIBUTE) as THREE.InstancedBufferAttribute;
+    const data = geometry.getAttribute(NODE_DATA_ATTRIBUTE);
+    const morph = geometry.getAttribute(NODE_MORPH_ATTRIBUTE);
     nodes.forEach((node, index) => {
       const spacing = ranges.nodeSize(node.level) / NODE_RESOLUTION;
       data.setXYZW(index, node.x, node.z, spacing, spacing);

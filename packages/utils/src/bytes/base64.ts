@@ -3,27 +3,11 @@ const kBinaryChunkLength = 0x8000;
 const kBase64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const kMaxPadding = 2;
 
-interface NativeBase64Options {
-  lastChunkHandling: "strict";
-}
-
-interface NativeBase64Decoder {
-  fromBase64?: (
-    text: string,
-    options: NativeBase64Options
-  ) => Uint8Array<ArrayBuffer>;
-}
-
-interface NativeBase64Encoder {
-  toBase64?: () => string;
-}
-
 export function encodeBase64(
   bytes: Uint8Array
 ): string {
-  const { toBase64 } = bytes as NativeBase64Encoder;
-  if (typeof toBase64 === "function") {
-    return toBase64.call(bytes);
+  if (typeof bytes.toBase64 === "function") {
+    return bytes.toBase64();
   }
 
   if (typeof globalThis.Buffer === "function") {
@@ -58,9 +42,8 @@ export function decodeBase64(
     return null;
   }
 
-  const { fromBase64 } = Uint8Array as NativeBase64Decoder;
-  if (typeof fromBase64 === "function") {
-    return decodeNative(text, fromBase64);
+  if (typeof Uint8Array.fromBase64 === "function") {
+    return decodeNative(text);
   }
 
   if (!kBase64.test(text)) {
@@ -83,12 +66,11 @@ export function decodeBase64(
 }
 
 function decodeNative(
-  text: string,
-  fromBase64: NonNullable<NativeBase64Decoder["fromBase64"]>
+  text: string
 ): Uint8Array<ArrayBuffer> | null {
   let bytes: Uint8Array<ArrayBuffer>;
   try {
-    bytes = fromBase64(text, { lastChunkHandling: "strict" });
+    bytes = Uint8Array.fromBase64(text, { lastChunkHandling: "strict" });
   }
   catch {
     return null;

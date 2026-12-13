@@ -111,13 +111,17 @@ describe("PixelArtCanvas grid", () => {
     const to = manager.viewport.toScreen({ x: 3, y: 1 });
 
     drag(manager, from, to);
-    assert.deepEqual(manager.uv.get(region.id)!.bounds, region.bounds);
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepEqual(uvRegion.bounds, region.bounds);
 
     manager.shortcuts.snapBypassHeld = true;
     drag(manager, from, to);
 
+    const stored = manager.uv.get(region.id);
+    assert.ok(stored);
     assert.deepEqual(
-      manager.uv.get(region.id)!.bounds,
+      stored.bounds,
       { x: 2, y: 0, width: 2, height: 2 }
     );
     manager.destroy();

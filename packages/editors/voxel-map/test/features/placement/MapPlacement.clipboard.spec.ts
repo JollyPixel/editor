@@ -101,18 +101,23 @@ describe("MapPlacement copy and paste", () => {
 
     assert.equal(placement.copy(), true);
 
-    const content = placement.clipboard.content!;
+    const content = placement.clipboard.content;
+    assert.ok(content);
     assert.equal(changes.length, 1);
     assert.equal(placement.current?.kind, "region");
     assert.deepEqual(content.size, { x: 1, y: 1, z: 2 });
-    assert.equal(world.findLayer("Draft")!.voxelCount, 1);
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    assert.equal(draftLayer.voxelCount, 1);
   });
 
   test("cuts a lifted region into the clipboard, but not a template placement", () => {
     const { world, placement } = setup();
     const changes: unknown[] = [];
     placement.clipboard.subscribe("change", (content) => changes.push(content));
-    const templateId = world.templates.createFromLayer("Draft", { name: "Row" })!.id;
+    const draftTemplate = world.templates.createFromLayer("Draft", { name: "Row" });
+    assert.ok(draftTemplate);
+    const templateId = draftTemplate.id;
     placement.placeTemplate(templateId, { x: 0, y: 4, z: 0 });
 
     assert.equal(placement.cut(), false);
@@ -125,7 +130,9 @@ describe("MapPlacement copy and paste", () => {
     assert.equal(changes.length, 1);
     assert.deepEqual(placement.clipboard.content?.size, { x: 2, y: 1, z: 1 });
     assert.equal(placement.placing, false);
-    assert.deepEqual(readBlocks(world.findLayer("Draft")!), ["2,0,0:1"]);
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    assert.deepEqual(readBlocks(draftLayer), ["2,0,0:1"]);
   });
 
   test("refuses to copy or paste without content", () => {
@@ -138,14 +145,16 @@ describe("MapPlacement copy and paste", () => {
 
   test("pasting commits a moved lift, then floats the copy into the selected layer", () => {
     const { world, history, placement } = setup();
-    const draft = world.findLayer("Draft")!;
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
     placement.liftRegion("Draft", kLowerCorner);
     placement.copy();
     placement.moveBoundsTo({ x: 0, y: 0, z: 3 });
 
     assert.equal(placement.paste({ x: 6, y: 0, z: 0 }), true);
 
-    const current = placement.current!;
+    const current = placement.current;
+    assert.ok(current);
     assert.equal(current.kind, "copy");
     assert.equal(current.target, "Draft");
     assert.equal(current.caption, "Selection → Draft");
@@ -169,7 +178,9 @@ describe("MapPlacement copy and paste", () => {
 
   test("pasting replaces a template placement without placing it", () => {
     const { world, placement } = setup();
-    const templateId = world.templates.createFromLayer("Draft", { name: "Row" })!.id;
+    const draftTemplate = world.templates.createFromLayer("Draft", { name: "Row" });
+    assert.ok(draftTemplate);
+    const templateId = draftTemplate.id;
     placement.placeTemplate(templateId, { x: 0, y: 4, z: 0 });
     placement.copy();
     placement.placeTemplate(templateId, { x: 0, y: 8, z: 0 });
@@ -177,7 +188,9 @@ describe("MapPlacement copy and paste", () => {
     placement.paste({ x: 0, y: 2, z: 0 });
 
     assert.equal(placement.current?.kind, "copy");
-    assert.equal(world.findLayer("Draft")!.voxelCount, 3);
+    const draftLayer = world.findLayer("Draft");
+    assert.ok(draftLayer);
+    assert.equal(draftLayer.voxelCount, 3);
   });
 
   test("forgets the clipboard when the map document resets", () => {

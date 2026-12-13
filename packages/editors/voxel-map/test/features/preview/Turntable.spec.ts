@@ -96,10 +96,12 @@ function createTurntable(
   t.after(() => turntable.dispose());
   const frames = new FakeFrames(t);
 
+  assert.ok(FakeIntersectionObserver.last);
+
   return {
     frames,
     turntable,
-    visibility: FakeIntersectionObserver.last!
+    visibility: FakeIntersectionObserver.last
   };
 }
 

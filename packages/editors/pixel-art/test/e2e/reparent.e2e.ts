@@ -4,7 +4,10 @@ import type { PixelDrawPanel } from "../../src/index.ts";
 
 test("the rail, toolbars and dialogs keep working after a DOM move", async({ panel, page }) => {
   await panel.root.evaluate((element: PixelDrawPanel) => {
-    const parent = element.parentNode!;
+    const parent = element.parentNode;
+    if (parent === null) {
+      throw new Error("The pixel-art panel is not attached.");
+    }
     const next = element.nextSibling;
     parent.removeChild(element);
     parent.insertBefore(element, next);

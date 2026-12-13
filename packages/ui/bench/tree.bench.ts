@@ -139,13 +139,14 @@ function randomTree(
       Math.floor(rng() * (kMaxDepth + 1))
     );
     stack.length = depth + 1;
+    const children: TreeNode[] = [];
     const node: TreeNode = {
       id: `node-${index}`,
       label: `Node ${index}`,
-      children: []
+      children
     };
     stack[depth].push(node);
-    stack.push(node.children!);
+    stack.push(children);
     ids.push(node.id);
   }
 

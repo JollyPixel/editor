@@ -89,8 +89,8 @@ describe("Viewport coordinates", () => {
       );
 
       assert.ok(pos !== null);
-      assert.strictEqual(pos!.x, 0);
-      assert.strictEqual(pos!.y, 0);
+      assert.strictEqual(pos.x, 0);
+      assert.strictEqual(pos.y, 0);
     });
 
     test("returns null when limit=true and position is out of texture bounds", () => {

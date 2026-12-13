@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Internal Dependencies
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
@@ -32,7 +35,8 @@ export function rebuildStore(
 export function knownFlags(
   store: ChunkTextureStore
 ): number[] {
-  const data = store.lookup.image.data as Float32Array;
+  const data = store.lookup.image.data;
+  assert.ok(data instanceof Float32Array);
 
   return Array.from({ length: data.length / 4 }, (_, slot) => data[slot * 4 + 3]);
 }
@@ -41,8 +45,10 @@ export function apronSamples(
   store: ChunkTextureStore,
   coord: ChunkCoord
 ): Float32Array {
-  const data = store.heights.image.data as Float32Array;
-  const layer = store.layer(coord)!;
+  const data = store.heights.image.data;
+  assert.ok(data instanceof Float32Array);
+  const layer = store.layer(coord);
+  assert.ok(layer !== undefined);
 
   return data.slice(layer * APRON_TEXELS, (layer + 1) * APRON_TEXELS);
 }

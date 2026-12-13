@@ -75,10 +75,13 @@ describe("ModelHierarchy undo steps", () => {
   test("tree edits and transforms share Build, materials keep their own", () => {
     const { addBlock, document, history, hierarchy } = createHarness();
     const body = addBlock({ name: "Body" });
-    const rest = document.tree.nodes.block(body.uuid)!.transform;
+    const block = document.tree.nodes.block(body.uuid);
+    assert.ok(block);
+    const rest = block.transform;
 
     hierarchy.rename(body.uuid, "Torso");
-    const metal = document.addMaterial({ name: "Metal" })!;
+    const metal = document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
     document.transform(body.uuid, { ...rest, position: { x: 4, y: 0, z: 0 } });
 
     assert.equal(history.state("texture").undoLabel, "Transform Torso");
@@ -95,7 +98,9 @@ describe("ModelHierarchy undo steps", () => {
   test("a UV edit is in no history, and leaves the Build step before it undoable", () => {
     const { addBlock, document, history } = createHarness();
     const body = addBlock({ name: "Body" });
-    const rest = document.tree.nodes.block(body.uuid)!.transform;
+    const block = document.tree.nodes.block(body.uuid);
+    assert.ok(block);
+    const rest = block.transform;
     document.transform(body.uuid, { ...rest, position: { x: 4, y: 0, z: 0 } });
     const steps = kScopes.map((scope) => history.state(scope).undoCount);
 

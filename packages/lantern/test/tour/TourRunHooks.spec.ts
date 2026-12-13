@@ -96,12 +96,12 @@ describe("TourRun step hooks", () => {
 
     test("abort until when the step is left and ignore its late result", async() => {
       const pending = Promise.withResolvers<void>();
-      let signal: AbortSignal | null = null;
+      const signals: AbortSignal[] = [];
       const { run, warnings } = start(tour([
         step("intro"),
         step("place", {
           until: (context) => {
-            signal = context.signal;
+            signals.push(context.signal);
 
             return pending.promise;
           }
@@ -113,7 +113,7 @@ describe("TourRun step hooks", () => {
       pending.reject(new Error("lost"));
       await setImmediate();
 
-      assert.equal(signal!.aborted, true);
+      assert.deepEqual(signals.map(({ aborted }) => aborted), [true]);
       assert.equal(run.step.id, "intro");
       assert.equal(run.state, "running");
       assert.deepEqual(warnings, []);

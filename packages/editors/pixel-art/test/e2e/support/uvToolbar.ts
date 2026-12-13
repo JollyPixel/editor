@@ -55,7 +55,11 @@ export class UvToolbar {
     rect: RegionRect
   ): Promise<void> {
     return this.#panel.evaluate((element: PixelDrawPanel, regionRect) => {
-      element.canvasManager!.uv.restore({
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+      canvasManager.uv.restore({
         id: "e2e-region",
         color: "#00ffff",
         state: "stacked",

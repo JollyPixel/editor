@@ -62,9 +62,12 @@ function commandsSentBy(
   return sentBy(socket).flatMap((envelope) => {
     const { kind, payload } = envelope as { kind: string; payload?: TestCommand; };
 
-    return kind === "message" ?
-      [`${payload!.clientId}:${payload!.seq}:${payload!.value}`] :
-      [];
+    if (kind !== "message") {
+      return [];
+    }
+    assert.ok(payload);
+
+    return [`${payload.clientId}:${payload.seq}:${payload.value}`];
   });
 }
 
@@ -89,7 +92,8 @@ function setup(
     reconnect(): FakeSocket {
       sockets[0].serverClose({ code: 1006, reason: "gone" });
       t.mock.timers.tick(500);
-      const socket = sockets.at(-1)!;
+      const socket = sockets.at(-1);
+      assert.ok(socket);
       socket.open();
 
       return socket;

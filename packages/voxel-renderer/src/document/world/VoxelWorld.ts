@@ -173,7 +173,12 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
       }
     });
 
-    return this.#layers.byId(layerId)!;
+    const layer = this.#layers.byId(layerId);
+    if (layer === undefined) {
+      throw new Error(`VoxelWorld: the layer '${layerId}' was not added.`);
+    }
+
+    return layer;
   }
 
   restoreLayer(

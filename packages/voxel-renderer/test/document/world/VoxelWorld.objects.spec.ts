@@ -18,7 +18,9 @@ function makeWorld(): VoxelWorld {
 describe("VoxelWorld - object edits", () => {
   it("moves the object itself rather than a copy", () => {
     const world = makeWorld();
-    const before = world.objectLayers.get("From")!.objects[0];
+    const fromObjectLayer = world.objectLayers.get("From");
+    assert.ok(fromObjectLayer);
+    const before = fromObjectLayer.objects[0];
 
     assert.equal(world.objectLayers.moveObject("From", "obj1", "To"), true);
 

@@ -46,7 +46,8 @@ describe("ModelHierarchy.duplicate", () => {
 
   test("gives the copy of a block the same material and shape", () => {
     const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
-    const metalId = document.addMaterial({ name: "Metal" })!;
+    const metalId = document.addMaterial({ name: "Metal" });
+    assert.ok(metalId !== null);
     const source = addBlock({ materialId: metalId, shape: { type: "plane" } });
 
     const duplicateId = hierarchy.duplicate(source.uuid, {
@@ -55,10 +56,11 @@ describe("ModelHierarchy.duplicate", () => {
       mirrorAxes: NO_MIRROR
     });
 
-    assert.equal(document.tree.nodes.block(duplicateId!)?.materialId, metalId);
+    assert.ok(duplicateId !== null);
+    assert.equal(document.tree.nodes.block(duplicateId)?.materialId, metalId);
     assert.equal(document.tree.materials.size, 1);
-    assert.deepEqual(document.tree.nodes.block(duplicateId!)?.shape, { type: "plane" });
-    assert.deepEqual(blocks.get(duplicateId!)?.shape, { type: "plane" });
+    assert.deepEqual(document.tree.nodes.block(duplicateId)?.shape, { type: "plane" });
+    assert.deepEqual(blocks.get(duplicateId)?.shape, { type: "plane" });
   });
 
   test("copies a folder subtree, renaming the blocks that keep their block parent", () => {
@@ -67,7 +69,8 @@ describe("ModelHierarchy.duplicate", () => {
     const arm = addBlock({ name: "Arm", parentId: folderId });
     addBlock({ name: "Hand", parentId: arm.uuid });
 
-    const duplicateId = hierarchy.duplicate(folderId!, {
+    assert.ok(folderId !== null);
+    const duplicateId = hierarchy.duplicate(folderId, {
       name: "Limbs Copy",
       includeChildren: true,
       mirrorAxes: NO_MIRROR

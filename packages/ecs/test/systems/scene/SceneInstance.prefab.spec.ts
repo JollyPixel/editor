@@ -54,15 +54,24 @@ describe("Systems.SceneInstance prefabs", () => {
       prefabInstance("b", "tree")
     ]);
 
-    const a = instance.actor("a")!;
+    const a = instance.actor("a");
+    assert.ok(a);
     assert.deepEqual(sm.tree.children, [a, instance.actor("b")]);
     assert.strictEqual(a.name, "Tree A");
     assert.strictEqual(a.transform.visible, false);
-    assert.strictEqual(instance.actor("a/trunk")!.parent, a);
-    assert.strictEqual(instance.actor("a/crown")!.parent, instance.actor("a/trunk"));
-    assert.strictEqual(instance.actor("b/crown")!.parent, instance.actor("b/trunk"));
+    const trunkActor = instance.actor("a/trunk");
+    assert.ok(trunkActor);
+    assert.strictEqual(trunkActor.parent, a);
+    const crownActor = instance.actor("a/crown");
+    assert.ok(crownActor);
+    assert.strictEqual(crownActor.parent, instance.actor("a/trunk"));
+    const otherCrown = instance.actor("b/crown");
+    assert.ok(otherCrown);
+    assert.strictEqual(otherCrown.parent, instance.actor("b/trunk"));
     assert.strictEqual((instance.component("a/leaf") as TagComponent).label, "oak");
-    assert.strictEqual(instance.component("a/leaf")!.actor, instance.actor("a/trunk"));
+    const leafComponent = instance.component("a/leaf");
+    assert.ok(leafComponent);
+    assert.strictEqual(leafComponent.actor, instance.actor("a/trunk"));
   });
 
   test("expands nested instances and skips a scene already being expanded", () => {
@@ -91,15 +100,20 @@ describe("Systems.SceneInstance prefabs", () => {
     ]);
     const { instance } = createInstance("edit", { prefabs: prefabs(scenes) });
     instance.add([prefabInstance("a", "tree"), prefabInstance("g", "grove")]);
-    const trunk = instance.actor("a/trunk")!;
+    const trunk = instance.actor("a/trunk");
+    assert.ok(trunk);
 
     scenes.set("tree", [createActorFile("stump")]);
     instance.refresh("tree");
 
     assert.strictEqual(trunk.pendingForDestruction, true);
     assert.strictEqual(instance.actor("a/trunk"), null);
-    assert.strictEqual(instance.actor("a/stump")!.parent, instance.actor("a"));
-    assert.strictEqual(instance.actor("g/t/stump")!.parent, instance.actor("g/t"));
+    const stumpActor = instance.actor("a/stump");
+    assert.ok(stumpActor);
+    assert.strictEqual(stumpActor.parent, instance.actor("a"));
+    const nestedStump = instance.actor("g/t/stump");
+    assert.ok(nestedStump);
+    assert.strictEqual(nestedStump.parent, instance.actor("g/t"));
   });
 
   test("stops expanding a removed instance whose id comes back as a plain actor", () => {
@@ -135,7 +149,8 @@ describe("Systems.SceneInstance prefabs", () => {
       }
     })]);
 
-    const trunk = instance.actor("a/trunk")!;
+    const trunk = instance.actor("a/trunk");
+    assert.ok(trunk);
     assert.strictEqual(trunk.name, "Birch");
     assert.strictEqual(trunk.transform.visible, false);
     assert.strictEqual(trunk.transform.local.position.x, 2);
@@ -159,7 +174,8 @@ describe("Systems.SceneInstance prefabs", () => {
       overrides: { actors: { "t/trunk": { name: "Level trunk" } } }
     })]);
 
-    const trunk = instance.actor("g/t/trunk")!;
+    const trunk = instance.actor("g/t/trunk");
+    assert.ok(trunk);
     assert.strictEqual(trunk.name, "Level trunk");
     assert.strictEqual(trunk.transform.visible, false);
   });
@@ -178,7 +194,8 @@ describe("Systems.SceneInstance prefabs", () => {
     ]);
     const { instance } = createInstance("edit", { prefabs: prefabs(scenes) });
     instance.add([prefabInstance("a", "tree"), prefabInstance("g", "grove")]);
-    const trunk = instance.actor("a/trunk")!;
+    const trunk = instance.actor("a/trunk");
+    assert.ok(trunk);
     const bark = instance.component("a/bark");
 
     instance.override("a", {
@@ -191,7 +208,9 @@ describe("Systems.SceneInstance prefabs", () => {
     assert.strictEqual(trunk.name, "Birch");
     assert.strictEqual((instance.component("a/leaf") as TagComponent).label, "birch");
     assert.strictEqual(instance.component("a/bark"), bark);
-    assert.strictEqual(instance.actor("g/t/trunk")!.name, "Grove trunk");
+    const trunkActor = instance.actor("g/t/trunk");
+    assert.ok(trunkActor);
+    assert.strictEqual(trunkActor.name, "Grove trunk");
 
     instance.override("a", undefined);
 

@@ -25,7 +25,9 @@ describe("MapBlocksets access", () => {
     let changes = 0;
     blocksets.on("change", () => changes++);
 
-    sources.rooms.get("rock")!.sync({
+    const rockRoom = sources.rooms.get("rock");
+    assert.ok(rockRoom);
+    rockRoom.sync({
       "block-defined": "read",
       "block-removed": "read",
       "block-moved": "read"

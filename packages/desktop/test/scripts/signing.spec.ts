@@ -66,7 +66,8 @@ describe("releaseSigning", () => {
     const { packager } = releaseSigning({
       APPLE_SIGNING_IDENTITY: kIdentity
     });
-    const optionsForFile = packager.osxSign!.optionsForFile;
+    assert.ok(packager.osxSign);
+    const optionsForFile = packager.osxSign.optionsForFile;
 
     for (const file of [
       kApp,
@@ -83,7 +84,8 @@ describe("releaseSigning", () => {
     const { packager } = releaseSigning({
       APPLE_SIGNING_IDENTITY: kIdentity
     });
-    const optionsForFile = packager.osxSign!.optionsForFile;
+    assert.ok(packager.osxSign);
+    const optionsForFile = packager.osxSign.optionsForFile;
 
     for (const helper of ["GPU", "Plugin", "Renderer"]) {
       const name = `JollyPixel Helper (${helper})`;

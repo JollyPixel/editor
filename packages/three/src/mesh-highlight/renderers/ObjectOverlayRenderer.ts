@@ -110,7 +110,11 @@ export class ObjectOverlayRenderer implements MeshHighlightRenderer {
       }
     }
     for (const indicator of indicators) {
-      const overlay = next.get(indicator.objectId)!.overlay;
+      const entry = next.get(indicator.objectId);
+      if (entry === undefined) {
+        throw new Error(`ObjectOverlayRenderer: no overlay for object "${indicator.objectId}".`);
+      }
+      const { overlay } = entry;
       overlay.color = indicator.color;
       overlay.opacity = indicator.opacity;
       overlay.xray = appearance.xray;

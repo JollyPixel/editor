@@ -26,7 +26,9 @@ describe("SpatialPad", () => {
     document.body.append(pad);
     await pad.updateComplete;
 
-    pad.shadowRoot!.querySelector("svg")!.dispatchEvent(
+    const svg = pad.renderRoot.querySelector("svg");
+    assert.ok(svg);
+    svg.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight" })
     );
 
@@ -42,7 +44,9 @@ describe("SpatialPad", () => {
     document.body.append(pad);
     await pad.updateComplete;
 
-    pad.shadowRoot!.querySelector("jolly-select")!.dispatchEvent(
+    const select = pad.renderRoot.querySelector("jolly-select");
+    assert.ok(select);
+    select.dispatchEvent(
       new CustomEvent("jolly-change", {
         detail: { value: "orbit" }
       })

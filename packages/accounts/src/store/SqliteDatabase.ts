@@ -4,10 +4,12 @@ import path from "node:path";
 import type {
   DatabaseSync,
   SQLInputValue,
-  SQLOutputValue,
   StatementResultingChanges,
   StatementSync
 } from "node:sqlite";
+
+// Import Third-party Dependencies
+import * as z from "zod";
 
 // CONSTANTS
 export const IN_MEMORY_LOCATION = ":memory:";
@@ -61,21 +63,23 @@ export class SqliteDatabase implements Disposable {
   }
 
   get<TRow>(
+    schema: z.core.$ZodType<TRow>,
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow | undefined {
     const row = this.#statement(sql).get(...parameters);
 
-    return row === undefined ? undefined : toPlainRow<TRow>(row);
+    return row === undefined ? undefined : z.parse(schema, row);
   }
 
   all<TRow>(
+    schema: z.core.$ZodType<TRow>,
     sql: string,
     ...parameters: SQLInputValue[]
   ): TRow[] {
     return this.#statement(sql)
       .all(...parameters)
-      .map((row) => toPlainRow<TRow>(row));
+      .map((row) => z.parse(schema, row));
   }
 
   run(
@@ -124,10 +128,4 @@ export class SqliteDatabase implements Disposable {
 
     return statement;
   }
-}
-
-function toPlainRow<TRow>(
-  row: Record<string, SQLOutputValue>
-): TRow {
-  return { ...row } as TRow;
 }

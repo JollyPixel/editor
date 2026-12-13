@@ -167,14 +167,17 @@ describe("VoxelWorld.transaction", () => {
     ]);
 
     const remote = new VoxelWorld(4);
-    remote.restoreLayer({ id: world.findLayer(kLayer)!.id, name: kLayer });
+    const layer = world.findLayer(kLayer);
+    assert.ok(layer);
+    remote.restoreLayer({ id: layer.id, name: kLayer });
     for (const command of commands) {
       remote.applyCommand(command);
     }
-    assert.deepEqual(
-      voxelContent(remote.findLayer(kLayer)!),
-      voxelContent(world.findLayer(kLayer)!)
-    );
+    const voxelLayer = remote.findLayer(kLayer);
+    assert.ok(voxelLayer);
+    const localLayer = world.findLayer(kLayer);
+    assert.ok(localLayer);
+    assert.deepEqual(voxelContent(voxelLayer), voxelContent(localLayer));
   });
 
   it("still flushes when the callback throws", () => {

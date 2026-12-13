@@ -24,7 +24,9 @@ describe("UVMap — resize", () => {
       true
     );
 
-    assert.deepEqual(map.get(region.id)!.bounds, { x: 0, y: 0, width: 6, height: 3 });
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepEqual(uvRegion.bounds, { x: 0, y: 0, width: 6, height: 3 });
     assert.equal(events.length, 1);
     assert.deepEqual(events[0].previous, region.toJSON());
   });
@@ -36,14 +38,17 @@ describe("UVMap — resize", () => {
 
     map.resize(region.id, { x: 26, y: -5, width: 12, height: 11 });
 
-    assert.deepEqual(map.get(region.id)!.bounds, { x: 26, y: 0, width: 6, height: 6 });
+    const uvRegion = map.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepEqual(uvRegion.bounds, { x: 26, y: 0, width: 6, height: 6 });
   });
 
   test("stops an unfolded face once a sliding neighbor reaches the border", () => {
     const map = makeUvMap({ x: 32, y: 32 });
     const region = map.create({ width: 4, height: 4 });
     map.applyState(region.id, "unfolded");
-    const net = map.get(region.id)!;
+    const net = map.get(region.id);
+    assert.ok(net);
     const front = boundingRect(net.slotGeometry("front"));
 
     map.resize(
@@ -52,7 +57,8 @@ describe("UVMap — resize", () => {
       "front"
     );
 
-    const resized = map.get(region.id)!;
+    const resized = map.get(region.id);
+    assert.ok(resized);
     assert.equal(resized.bounds.x + resized.bounds.width, 32);
     assert.equal(
       boundingRect(resized.slotGeometry("front")).x,

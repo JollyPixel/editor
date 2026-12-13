@@ -188,12 +188,14 @@ describe("PixelDocument", () => {
         peer.applyRemoteCommand(command);
       }
 
+      const uvRegion = peer.uv.get(region.id);
+      assert.ok(uvRegion);
       assert.deepEqual(
-        peer.uv.get(region.id)!.toJSON(),
-        author.uv.get(region.id)!.toJSON()
+        uvRegion.toJSON(),
+        author.uv.get(region.id)?.toJSON()
       );
       assert.deepEqual(
-        peer.uv.get(region.id)!.slotRect("front"),
+        uvRegion.slotRect("front"),
         { x: -6, y: 5, width: 2, height: 2 }
       );
     });

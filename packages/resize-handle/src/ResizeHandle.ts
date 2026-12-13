@@ -159,8 +159,13 @@ export class ResizeHandle extends EventTarget implements ResizeHandleLike {
       };
     }
 
+    const parent = this.#targetElt.parentNode;
+    if (parent === null) {
+      throw new Error("ResizeHandle: the target element has no parent.");
+    }
+
     const element = document.createElement("div");
-    this.#targetElt.parentNode!.insertBefore(
+    parent.insertBefore(
       element,
       this.#definition.fromStart
         ? this.#targetElt.nextSibling

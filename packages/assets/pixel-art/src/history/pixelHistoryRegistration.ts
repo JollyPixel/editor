@@ -271,7 +271,7 @@ function regionEntries(
   document: PixelDocument,
   region: Pick<UVRegionData, "id" | "faces">
 ): KeyedGuardEntry[] {
-  const slots = region.faces ? Object.keys(region.faces) as UVSlot[] : DEFAULT_UV_SLOTS;
+  const slots = region.faces ? Object.keys(region.faces) : DEFAULT_UV_SLOTS;
 
   return [
     slotEntry(document, region.id, null),

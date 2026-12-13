@@ -67,7 +67,7 @@ describe("SqliteEventStore — bytes", () => {
       );
       INSERT INTO events (asset_type, asset_id, event_type, event_data,
         event_version, actor, created_at)
-      VALUES ('texture', 'a1', 'pixel-set', '{"x":1}', 1, '{}', 'now');
+      VALUES ('texture', 'a1', 'pixel-set', '{"x":1}', 1, '{"type":"system","source":"legacy"}', 'now');
     `);
     legacy.close();
 

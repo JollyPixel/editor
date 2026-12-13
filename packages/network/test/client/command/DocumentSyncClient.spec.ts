@@ -52,7 +52,8 @@ describe("DocumentSyncClient", () => {
     const confirmed: Array<[CommandChange<SetCommand, number>, number | undefined]> = [];
     document.receipts.subscribe("confirmed", (change, version) => confirmed.push([change, version]));
 
-    const local = document.applyStep({ action: "set", value: 1 }, 4)!;
+    const local = document.applyStep({ action: "set", value: 1 }, 4);
+    assert.ok(local);
     document.applyRemote({ action: "set", value: 2 }, "peer");
 
     const sent: TestCommand = { action: "set", value: 1, clientId: "self", seq: 1, timestamp: 100, basis: 4 };

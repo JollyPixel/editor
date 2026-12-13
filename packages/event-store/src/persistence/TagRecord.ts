@@ -1,10 +1,10 @@
 // Import Internal Dependencies
 import type {
-  Actor,
   EventTag,
   EventTagInput
 } from "../EventStore.ts";
 import { encodeJson } from "./jsonWithBytes.ts";
+import { parseActor } from "./actorJson.ts";
 
 export interface TagRecordFields {
   assetId: string;
@@ -56,7 +56,7 @@ export class TagRecord implements TagRecordFields {
       assetId: this.assetId,
       name: this.name,
       eventVersion: this.eventVersion,
-      actor: JSON.parse(this.actorJson) as Actor,
+      actor: parseActor(this.actorJson),
       createdAt: this.createdAt
     };
     if (this.message !== null) {

@@ -128,7 +128,9 @@ describe("UVMap — targetsWithin", () => {
       activeSlots: ["front", "back", "top", "bottom"],
       state: "unfolded"
     });
-    const net = map.get("net")!.bounds;
+    const uvRegion = map.get("net");
+    assert.ok(uvRegion);
+    const net = uvRegion.bounds;
 
     assert.deepStrictEqual(
       map.targetsWithin(net),
@@ -166,8 +168,12 @@ describe("UVMap — moveGroup", () => {
 
     assert.ok(moved);
     assert.deepStrictEqual(batches, [2]);
-    assert.deepStrictEqual(map.get("outer")!.bounds, { ...kOuter, x: 10 });
-    assert.deepStrictEqual(map.get("inner")!.bounds, { x: 12, y: 6, width: 2, height: 2 });
+    const uvRegion = map.get("outer");
+    assert.ok(uvRegion);
+    assert.deepStrictEqual(uvRegion.bounds, { ...kOuter, x: 10 });
+    const innerUvRegion = map.get("inner");
+    assert.ok(innerUvRegion);
+    assert.deepStrictEqual(innerUvRegion.bounds, { x: 12, y: 6, width: 2, height: 2 });
   });
 
   test("returns false when no move applies", () => {
@@ -189,7 +195,8 @@ describe("UVMap — previewMoveGroup", () => {
       activeSlots: ["front", "back"],
       state: "free"
     });
-    const stored = map.get("free")!;
+    const stored = map.get("free");
+    assert.ok(stored);
     const events: EventPayload<"region-dragging">[] = [];
     map.on("region-dragging", (event) => events.push(event));
 

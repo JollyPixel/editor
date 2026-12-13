@@ -93,7 +93,10 @@ function setup() {
 function readTemplate(
   world: VoxelWorld
 ): string {
-  return world.templates.createFromLayer("Draft", { name: "Draft" })!.id;
+  const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
+  assert.ok(draftTemplate);
+
+  return draftTemplate.id;
 }
 
 function scanCells(
@@ -135,7 +138,8 @@ describe("MapPlacement regions", () => {
 
   test("cancelling puts the lifted voxels back without writing history", () => {
     const { world, history, placement } = setup();
-    const draft = world.findLayer("Draft")!;
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
     const before = scanCells(draft);
     const depth = history.state(MAP_HISTORY_SCOPE).undoCount;
     placement.liftRegion("Draft", kLowerCorner);
@@ -149,7 +153,8 @@ describe("MapPlacement regions", () => {
 
   test("cancelLift puts a lifted region back, once", () => {
     const { world, history, placement } = setup();
-    const draft = world.findLayer("Draft")!;
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
     const before = scanCells(draft);
     const depth = history.state(MAP_HISTORY_SCOPE).undoCount;
     placement.liftRegion("Draft", kLowerCorner);
@@ -164,7 +169,8 @@ describe("MapPlacement regions", () => {
 
   test("puts the lifted voxels back when another placement starts or when disposed", () => {
     const { world, placement } = setup();
-    const draft = world.findLayer("Draft")!;
+    const draft = world.findLayer("Draft");
+    assert.ok(draft);
     const before = scanCells(draft);
     const templateId = readTemplate(world);
 

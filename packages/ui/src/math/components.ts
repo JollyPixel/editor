@@ -18,10 +18,9 @@ export function snapshotComponents(
     };
   }
 
-  const record = value as Record<string, unknown>;
   const snapshot: Record<string, number> = {};
   for (const axis of kAxes) {
-    const component = record[axis];
+    const component: unknown = Reflect.get(value, axis);
     if (typeof component === "number") {
       snapshot[axis] = component;
     }
@@ -48,12 +47,10 @@ export function copyComponents(
     return;
   }
 
-  const into = target as Record<string, unknown>;
-  const from = source as Record<string, unknown>;
   for (const axis of kAxes) {
-    const component = from[axis];
-    if (typeof component === "number" && typeof into[axis] === "number") {
-      into[axis] = component;
+    const component: unknown = Reflect.get(source, axis);
+    if (typeof component === "number" && typeof Reflect.get(target, axis) === "number") {
+      Reflect.set(target, axis, component);
     }
   }
 }

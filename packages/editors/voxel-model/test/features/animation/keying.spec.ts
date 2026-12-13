@@ -27,11 +27,17 @@ function createKeying(
   const model = createAnimatedModel();
   model.tab.activate("animate");
   model.animationPlayback.seek(tick);
-  const rest = model.document.tree.nodes.block(model.ids.arm)!.transform;
-  const clip = model.set.set.clip(model.clipId)!.toJSON();
+  const block = model.document.tree.nodes.block(model.ids.arm);
+  assert.ok(block);
+  const rest = block.transform;
+  const animationClip = model.set.set.clip(model.clipId);
+  assert.ok(animationClip);
+  const clip = animationClip.toJSON();
+  const pose = new ClipSampler(clip).sample(tick).get("Body/Arm");
+  assert.ok(pose);
   const arm = {
     uuid: model.ids.arm,
-    transform: new BlockTransform(rest).pose(new ClipSampler(clip).sample(tick).get("Body/Arm")!)
+    transform: new BlockTransform(rest).pose(pose)
   };
   const resets: string[] = [];
   const keyer = new AnimationKeyer({
@@ -45,7 +51,10 @@ function createKeying(
   function keys(
     channel: AnimationChannel
   ): AnimationKeyJSON[] {
-    return model.set.set.clip(model.clipId)!.toJSON()
+    const animationClip = model.set.set.clip(model.clipId);
+    assert.ok(animationClip);
+
+    return animationClip.toJSON()
       .tracks.find(({ path }) => path === "Body/Arm")?.[channel] ?? [];
   }
 
@@ -114,7 +123,9 @@ describe("AnimationKeyer", () => {
     keyer.commit(arm);
 
     assert.deepEqual(resets, [arm.uuid, arm.uuid]);
-    assert.equal(model.set.set.clip(model.clipId)!.toJSON().tracks[0].position?.length, 2);
+    const clip = model.set.set.clip(model.clipId);
+    assert.ok(clip);
+    assert.equal(clip.toJSON().tracks[0].position?.length, 2);
   });
 
   test("the Key action keys every channel as one undo step, and only in Animate", () => {
@@ -141,7 +152,13 @@ describe("KeyInspectorController", () => {
     const inspector = new KeyInspectorController(createHost());
     inspector.attach(model);
     function interpolations(): string[] {
-      return model.set.set.clip(model.clipId)!.toJSON().tracks[0].position!.map((key) => key.interpolation);
+      const clip = model.set.set.clip(model.clipId);
+      assert.ok(clip);
+
+      const { position } = clip.toJSON().tracks[0];
+      assert.ok(position);
+
+      return position.map((key) => key.interpolation);
     }
     function state() {
       return inspector.state;

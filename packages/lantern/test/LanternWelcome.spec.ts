@@ -80,7 +80,8 @@ async function choose(
   context: Page,
   pathId: string
 ): Promise<void> {
-  const ask = context.asks.at(-1)!;
+  const ask = context.asks.at(-1);
+  assert.ok(ask);
   ask.answer(ask.welcome.path(pathId));
   await Promise.resolve();
   await Promise.resolve();
@@ -140,7 +141,9 @@ describe("Lantern welcome", () => {
   test("offers the next unseen tour of an answered path instead of the welcome", () => {
     const storage = new MemoryStorageAdapter();
     const context = page({ storage });
-    context.lantern.seen.choose(kWelcome, kWelcome.path("full")!);
+    const fullPath = kWelcome.path("full");
+    assert.ok(fullPath);
+    context.lantern.seen.choose(kWelcome, fullPath);
     context.lantern.seen.record(kBasics);
 
     context.lantern.greet(kWelcome);
@@ -162,7 +165,8 @@ describe("Lantern welcome", () => {
     const context = page();
     context.lantern.greet(kWelcome);
     await choose(context, "full");
-    await context.lantern.current!.startFollowUp();
+    assert.ok(context.lantern.current);
+    await context.lantern.current.startFollowUp();
 
     assert.equal(context.lantern.seen.has(kBasics), true);
     assert.equal(context.lantern.current?.tour, kBrushes);

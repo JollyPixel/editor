@@ -26,8 +26,11 @@ function cellChange(
   before: number,
   after: number
 ): VoxelCellChange {
+  const layer = world.findLayer(kLayer);
+  assert.ok(layer);
+
   return {
-    layerId: world.findLayer(kLayer)!.id,
+    layerId: layer.id,
     position: kOrigin,
     before,
     after,

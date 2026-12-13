@@ -60,7 +60,8 @@ describe("asset-server — end to end", () => {
     assert.strictEqual(backend.catalog.size, 2);
     const counterRecord = backend.catalog
       .snapshot().assets
-      .find((record) => record.path === "counter.counter")!;
+      .find((record) => record.path === "counter.counter");
+    assert.ok(counterRecord);
     assert.strictEqual(counterRecord.kind, "counter");
     assert.strictEqual(
       backend.catalog.snapshot().assets
@@ -136,10 +137,11 @@ describe("asset-server — end to end", () => {
     await backend.flush();
 
     const drifted = backend.catalog.snapshot().assets
-      .find((record) => record.kind === "binary")!;
+      .find((record) => record.kind === "binary");
+    assert.ok(drifted);
     assert.strictEqual(drifted.path, "textures/dirt.png");
     assert.deepEqual(
-      (await eventStore.reader.listAll({ eventTypePrefix: "asset." })).at(-1)!.actor,
+      (await eventStore.reader.listAll({ eventTypePrefix: "asset." })).at(-1)?.actor,
       { type: "system", source: "fs-watcher" }
     );
 
@@ -248,7 +250,8 @@ describe("asset-server — end to end", () => {
     );
 
     const grass = backend.catalog.snapshot().assets
-      .find((record) => record.path === "textures/grass.png")!;
+      .find((record) => record.path === "textures/grass.png");
+    assert.ok(grass);
     const textureRoom = new AssetRoom(TEXTURE_KIND, grass.id).toString();
     await connectionB.receive({ room: textureRoom, kind: "join" });
     const snapshot = peer.received
@@ -258,7 +261,8 @@ describe("asset-server — end to end", () => {
     assert.deepEqual(snapshot.payload.data, bytes("grass"));
 
     const counter = backend.catalog.snapshot().assets
-      .find((record) => record.path === "a.counter")!;
+      .find((record) => record.path === "a.counter");
+    assert.ok(counter);
     const room = new AssetRoom("counter", counter.id).toString();
     await connectionB.receive({ room, kind: "join" });
 

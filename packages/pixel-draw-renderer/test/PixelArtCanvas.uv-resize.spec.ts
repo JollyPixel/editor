@@ -42,7 +42,9 @@ describe("PixelArtCanvas — uv resize", () => {
 
     manager.canvas().dispatchEvent(mouseEvent("mousedown", 100, 100));
     assert.deepEqual(widths, [4]);
-    assert.deepEqual(manager.uv.get(region.id)!.toJSON(), region.toJSON());
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.deepEqual(uvRegion.toJSON(), region.toJSON());
     manager.canvas().dispatchEvent(mouseEvent("mouseup", 100, 100));
     assert.deepEqual(ended, [false]);
     manager.destroy();
@@ -58,12 +60,16 @@ describe("PixelArtCanvas — uv resize", () => {
 
     drag(manager, { x: 100, y: 100 }, { x: 108, y: 104 });
 
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      manager.uv.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 0, y: 0, width: 6, height: 5 }
     );
     manager.undo();
-    assert.deepEqual(manager.uv.get(region.id)!.toJSON(), region.toJSON());
+    const stored = manager.uv.get(region.id);
+    assert.ok(stored);
+    assert.deepEqual(stored.toJSON(), region.toJSON());
     manager.destroy();
   });
 
@@ -82,7 +88,9 @@ describe("PixelArtCanvas — uv resize", () => {
 
     canvas.dispatchEvent(mouseEvent("mousemove", 106, 90));
     canvas.dispatchEvent(mouseEvent("mouseup", 106, 90));
-    assert.equal(manager.uv.get(region.id)!.bounds.width, 6);
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    assert.equal(uvRegion.bounds.width, 6);
     manager.destroy();
   });
 
@@ -96,8 +104,10 @@ describe("PixelArtCanvas — uv resize", () => {
 
     drag(manager, { x: 99, y: 99 }, { x: 107, y: 103 });
 
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
     assert.deepEqual(
-      manager.uv.get(region.id)!.bounds,
+      uvRegion.bounds,
       { x: 2, y: 1, width: 4, height: 4 }
     );
     manager.destroy();
@@ -108,7 +118,8 @@ describe("PixelArtCanvas — uv resize", () => {
     const region = manager.uv.create({ width: 2, height: 2 });
     manager.uv.applyState(region.id, "unfolded");
     manager.uv.select(region.id);
-    const before = manager.uv.get(region.id)!;
+    const before = manager.uv.get(region.id);
+    assert.ok(before);
     const front = before.slotGeometry("front");
     assert.ok(!("shape" in front));
     const edge = 84 + (front.x + front.width) * 4;
@@ -116,7 +127,8 @@ describe("PixelArtCanvas — uv resize", () => {
 
     drag(manager, { x: edge - 1, y: middle }, { x: edge + 3, y: middle });
 
-    const after = manager.uv.get(region.id)!;
+    const after = manager.uv.get(region.id);
+    assert.ok(after);
     assert.deepEqual(after.slotGeometry("front"), { ...front, width: 3 });
     assert.equal(after.bounds.width, before.bounds.width + 1);
     manager.destroy();
@@ -132,7 +144,9 @@ describe("PixelArtCanvas — uv resize", () => {
     manager.uv.applyState(region.id, "unfolded");
     manager.uv.select(region.id);
     manager.uv.showSizeLabels = true;
-    const front = manager.uv.get(region.id)!.slotGeometry("front");
+    const uvRegion = manager.uv.get(region.id);
+    assert.ok(uvRegion);
+    const front = uvRegion.slotGeometry("front");
     assert.ok(!("shape" in front));
     const edge = 84 + (front.x + front.width) * 4;
     const middle = 84 + (front.y + 1) * 4;
@@ -159,7 +173,8 @@ describe("PixelArtCanvas — uv resize", () => {
     const region = manager.uv.create({ width: 2, height: 2 });
     manager.uv.applyState(region.id, "unfolded");
     manager.uv.select(region.id);
-    const before = manager.uv.get(region.id)!;
+    const before = manager.uv.get(region.id);
+    assert.ok(before);
     const front = before.slotGeometry("front");
     assert.ok(!("shape" in front));
     const bottom = 84 + (front.y + front.height) * 4;
@@ -178,7 +193,8 @@ describe("PixelArtCanvas — uv resize", () => {
     canvas.dispatchEvent(mouseEvent("mouseup", middle, bottom + 3));
     manager.shortcuts.lineHeld = false;
 
-    const after = manager.uv.get(region.id)!;
+    const after = manager.uv.get(region.id);
+    assert.ok(after);
     assert.ok(row.length > 1);
     for (const slot of row) {
       const geometry = after.slotGeometry(slot);

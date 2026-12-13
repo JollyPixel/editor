@@ -37,7 +37,8 @@ function texelAt(
   y: number,
   z: number
 ): number[] {
-  const data = texture.image.data as Uint8Array;
+  const data = texture.image.data;
+  assert.ok(data instanceof Uint8Array);
   const offset = (x + ((y + (z * kSpan)) * kSpan)) * 4;
 
   return [...data.subarray(offset, offset + 4)];

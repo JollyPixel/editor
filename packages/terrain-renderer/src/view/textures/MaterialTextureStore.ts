@@ -73,6 +73,8 @@ export interface MaterialTextureStoreOptions {
 export class MaterialTextureStore {
   readonly slots: THREE.DataTexture;
 
+  #slotData = new Float32Array(MATERIAL_SLOT_COUNT * kSlotComponents);
+
   #arrays: MaterialArrays;
   #size = DEFAULT_MATERIAL_TEXTURE_SIZE;
   #capacity = kInitialCapacity;
@@ -86,7 +88,7 @@ export class MaterialTextureStore {
     this.#copier = options.copier;
     this.#replaced = options.replaced ?? (() => undefined);
     this.slots = new THREE.DataTexture(
-      new Float32Array(MATERIAL_SLOT_COUNT * kSlotComponents),
+      this.#slotData,
       MATERIAL_SLOT_COUNT,
       1,
       THREE.RGBAFormat,
@@ -120,7 +122,7 @@ export class MaterialTextureStore {
     slot: number,
     map: MaterialMap
   ): boolean {
-    const maps = this.#slotData()[slot * kSlotComponents + kMapsComponent];
+    const maps = this.#slotData[slot * kSlotComponents + kMapsComponent];
 
     return (maps & MATERIAL_MAP_BITS[map]) !== 0;
   }
@@ -148,7 +150,7 @@ export class MaterialTextureStore {
     slot: number
   ): void {
     if (this.#indices.delete(slot)) {
-      this.#slotData().fill(0, slot * kSlotComponents, (slot + 1) * kSlotComponents);
+      this.#slotData.fill(0, slot * kSlotComponents, (slot + 1) * kSlotComponents);
       this.slots.needsUpdate = true;
     }
   }
@@ -163,7 +165,7 @@ export class MaterialTextureStore {
       throw new RangeError(`Terrain material slot ${slot} has no material.`);
     }
 
-    const maps = this.#slotData()[slot * kSlotComponents + kMapsComponent];
+    const maps = this.#slotData[slot * kSlotComponents + kMapsComponent];
     if (image === null || this.#copier === null) {
       this.#writeSlot(slot, kMapsComponent, maps & ~MATERIAL_MAP_BITS[map]);
 
@@ -198,7 +200,7 @@ export class MaterialTextureStore {
 
     this.#size = size;
     this.#replace(createArrays(size, this.#capacity), false);
-    const data = this.#slotData();
+    const data = this.#slotData;
     for (const slot of this.#indices.keys()) {
       data[slot * kSlotComponents + kMapsComponent] = 0;
     }
@@ -207,7 +209,7 @@ export class MaterialTextureStore {
 
   clear(): void {
     this.#indices.clear();
-    this.#slotData().fill(0);
+    this.#slotData.fill(0);
     this.slots.needsUpdate = true;
   }
 
@@ -254,16 +256,12 @@ export class MaterialTextureStore {
     this.#replaced(arrays);
   }
 
-  #slotData(): Float32Array {
-    return this.slots.image.data as Float32Array;
-  }
-
   #writeSlot(
     slot: number,
     component: number,
     value: number
   ): void {
-    this.#slotData()[slot * kSlotComponents + component] = value;
+    this.#slotData[slot * kSlotComponents + component] = value;
     this.slots.needsUpdate = true;
   }
 }

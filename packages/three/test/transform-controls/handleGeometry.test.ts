@@ -17,7 +17,9 @@ function measureBounds(
 ): THREE.Box3 {
   geometry.computeBoundingBox();
 
-  return geometry.boundingBox!;
+  assert.ok(geometry.boundingBox);
+
+  return geometry.boundingBox;
 }
 
 describe("createAxisHandleGeometry", () => {

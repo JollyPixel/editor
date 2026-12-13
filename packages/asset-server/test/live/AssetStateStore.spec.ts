@@ -28,7 +28,8 @@ function recordingCounterHandler(): {
   folded: string[];
 } {
   const inner = counterHandler();
-  const commands = inner.commands!;
+  const commands = inner.commands;
+  assert.ok(commands);
   const folded: string[] = [];
 
   return {

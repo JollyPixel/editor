@@ -27,7 +27,10 @@ const kFrame = 0.05;
 function slotAt(
   terrain: TerrainReader
 ): number {
-  return terrain.chunk([...terrain.chunks()][0].coord)!.splat.dominantSlot(kPoint.x * 2, kPoint.z * 2);
+  const chunk = terrain.chunk([...terrain.chunks()][0].coord);
+  assert.ok(chunk);
+
+  return chunk.splat.dominantSlot(kPoint.x * 2, kPoint.z * 2);
 }
 
 function strokeSetup() {

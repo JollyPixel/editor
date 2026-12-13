@@ -43,7 +43,9 @@ function picks(
 ): string[] {
   const picked: string[] = [];
   element.addEventListener("jolly-change", (event) => {
-    picked.push(readDetail<JollyChangeDetail<string>>(event)!.value);
+    const detail = readDetail<JollyChangeDetail<string>>(event);
+    assert.ok(detail);
+    picked.push(detail.value);
   });
 
   return picked;
@@ -52,7 +54,7 @@ function picks(
 function rows(
   element: AssetSwitcher
 ): HTMLButtonElement[] {
-  return [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".row")];
+  return [...element.renderRoot.querySelectorAll<HTMLButtonElement>(".row")];
 }
 
 function press(
@@ -66,11 +68,20 @@ function press(
   }));
 }
 
+function searchField(
+  element: AssetSwitcher
+): HTMLElementTagNameMap["jolly-search"] {
+  const field = element.renderRoot.querySelector("jolly-search");
+  assert.ok(field);
+
+  return field;
+}
+
 async function search(
   element: AssetSwitcher,
   value: string
 ): Promise<void> {
-  element.shadowRoot!.querySelector("jolly-search")!.dispatchEvent(
+  searchField(element).dispatchEvent(
     new CustomEvent("jolly-input", { detail: { value } })
   );
   await element.updateComplete;
@@ -83,7 +94,8 @@ describe("AssetSwitcher", () => {
 
   test("shows the current asset as its folder and name, and marks it in the list", async() => {
     const element = await mount();
-    const trigger = element.shadowRoot!.querySelector(".trigger")!;
+    const trigger = element.renderRoot.querySelector(".trigger");
+    assert.ok(trigger);
 
     assert.equal(trigger.querySelector(".directory")?.textContent, "maps/");
     assert.equal(trigger.querySelector(".name")?.textContent, "cave");
@@ -108,7 +120,7 @@ describe("AssetSwitcher", () => {
     const picked = picks(element);
 
     await search(element, "grot");
-    element.shadowRoot!.querySelector("jolly-search")!.dispatchEvent(
+    searchField(element).dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Enter",
         bubbles: true,
@@ -122,8 +134,10 @@ describe("AssetSwitcher", () => {
 
   test("arrows walk from the search box down the rows and back up", async() => {
     const element = await mount();
-    const root = element.shadowRoot!;
-    const box = root.querySelector("jolly-search")!;
+    const root = element.shadowRoot;
+    assert.ok(root);
+    const box = root.querySelector("jolly-search");
+    assert.ok(box);
 
     press(box, "ArrowDown");
     const first = root.activeElement;
@@ -142,14 +156,14 @@ describe("AssetSwitcher", () => {
     await search(element, "desert");
 
     assert.equal(rows(element).length, 0);
-    assert.equal(element.shadowRoot!.querySelector(".empty")?.textContent, "No asset matches.");
+    assert.equal(element.renderRoot.querySelector(".empty")?.textContent, "No asset matches.");
   });
 
   test("keeps the search box's own change event inside", async() => {
     const element = await mount();
     const picked = picks(element);
 
-    element.shadowRoot!.querySelector("jolly-search")!.dispatchEvent(
+    searchField(element).dispatchEvent(
       new CustomEvent("jolly-change", {
         detail: { value: "cave" },
         bubbles: true,

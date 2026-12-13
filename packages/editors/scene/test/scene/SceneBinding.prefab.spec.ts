@@ -22,15 +22,19 @@ import { sceneAccess } from "../helpers/sceneAccess.ts";
 
 function houseLevel() {
   const room = new SceneDocument();
-  const lampId = room.addActor({ name: "Lamp" })!;
+  const lampId = room.addActor({ name: "Lamp" });
+  assert.ok(lampId !== null);
   const house = new SceneDocument();
   const doorId = house.addActor({
     name: "Door",
     components: [{ id: "knob", type: "Patched", data: { label: "brass" }, assets: {} }]
-  })!;
-  const roomId = house.addActor({ name: "Room", prefab: { id: "room", kind: "scene" } })!;
+  });
+  assert.ok(doorId !== null);
+  const roomId = house.addActor({ name: "Room", prefab: { id: "room", kind: "scene" } });
+  assert.ok(roomId !== null);
   const level = new SceneDocument();
-  const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
+  const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+  assert.ok(instanceId !== null);
   const prefabs = createPrefabScenes({ house, room });
   const { binding } = createProbeBinding(level, prefabs.scenes);
 
@@ -40,40 +44,50 @@ function houseLevel() {
 describe("SceneBinding prefab instances", () => {
   test("expands an instance from its scene and follows that scene's changes", () => {
     const house = new SceneDocument();
-    const doorId = house.addActor({ name: "Door" })!;
+    const doorId = house.addActor({ name: "Door" });
+    assert.ok(doorId !== null);
     const level = new SceneDocument();
-    const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
+    const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+    assert.ok(instanceId !== null);
     const { scenes } = createPrefabScenes({ house });
     const { binding } = createProbeBinding(level, scenes);
-    const door = binding.actor(`${instanceId}/${doorId}`)!;
+    const door = binding.actor(`${instanceId}/${doorId}`);
+    assert.ok(door);
     assert.strictEqual(door.parent, binding.actor(instanceId));
 
     const windowId = house.addActor({
       name: "Window",
       components: [{ id: "probe", type: "Patched", data: {}, assets: {} }]
-    })!;
+    });
+    assert.ok(windowId !== null);
 
     assert.strictEqual(door.pendingForDestruction, true);
-    assert.strictEqual(binding.actor(`${instanceId}/${windowId}`)!.parent, binding.actor(instanceId));
+    const actor = binding.actor(`${instanceId}/${windowId}`);
+    assert.ok(actor);
+    assert.strictEqual(actor.parent, binding.actor(instanceId));
     assert.ok(binding.component(`${instanceId}/probe`) !== null);
   });
 
   test("picks an actor inside an instance as the instance", () => {
     const house = new SceneDocument();
-    const doorId = house.addActor({ name: "Door" })!;
+    const doorId = house.addActor({ name: "Door" });
+    assert.ok(doorId !== null);
     const level = new SceneDocument();
-    const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
+    const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+    assert.ok(instanceId !== null);
     const { scenes } = createPrefabScenes({ house });
     const { binding } = createProbeBinding(level, scenes);
 
-    const door = binding.actor(`${instanceId}/${doorId}`)!;
+    const door = binding.actor(`${instanceId}/${doorId}`);
+    assert.ok(door);
 
     assert.strictEqual(binding.findActorId(door.node.object3D), instanceId);
   });
 
   test("releases a scene and the scenes it includes once no instance references them", async() => {
     const { level, instanceId, released } = houseLevel();
-    const otherId = level.addActor({ name: "Other house", prefab: { id: "house", kind: "scene" } })!;
+    const otherId = level.addActor({ name: "Other house", prefab: { id: "house", kind: "scene" } });
+    assert.ok(otherId !== null);
 
     level.remove(otherId);
     await Promise.resolve();
@@ -100,7 +114,8 @@ describe("SceneBinding prefab instances", () => {
     const writes = new ActorWrites(level, sceneAccess());
     const history = createSceneHistory(level);
     const doorPath = `${instanceId}/${doorId}`;
-    const door = binding.actor(doorPath)!;
+    const door = binding.actor(doorPath);
+    assert.ok(door);
 
     history.record(SCENE_HISTORY_SCOPE, null, () => {
       writes.rename(doorPath, "Front door");
@@ -151,11 +166,13 @@ describe("SceneBinding prefab instances", () => {
     const doorPath = `${instanceId}/${doorId}`;
 
     writes.changeLayers(doorPath, 0b100);
-    const overridden = binding.actor(doorPath)!.layers.bits;
+    const actor = binding.actor(doorPath);
+    assert.ok(actor);
+    const overridden = actor.layers.bits;
     level.override(OverrideChange.actor({ id: instanceId, path: doorId, unset: ["layers"] }));
 
     assert.strictEqual(overridden, 0b100);
-    assert.strictEqual(binding.actor(doorPath)!.layers.bits, 1);
+    assert.strictEqual(binding.actor(doorPath)?.layers.bits, 1);
   });
 
   test("drops an inner actor from the selection once its prefab no longer has it", () => {

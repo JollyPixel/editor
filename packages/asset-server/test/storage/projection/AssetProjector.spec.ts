@@ -44,10 +44,9 @@ describe("AssetProjector — load reads the tail of the log", () => {
     await projector.load();
 
     assert.strictEqual(counter.read, 1);
-    assert.strictEqual(
-      text((await projector.read(created.assetId))!),
-      "20"
-    );
+    const projected = await projector.read(created.assetId);
+    assert.ok(projected);
+    assert.strictEqual(text(projected), "20");
   });
 
   test("folds the renames stored after the checkpoint", async() => {
@@ -78,9 +77,12 @@ describe("AssetProjector — load reads the tail of the log", () => {
     });
     await projector.load();
 
-    const desired = projector.desired(created.assetId)!;
+    const desired = projector.desired(created.assetId);
+    assert.ok(desired);
     assert.strictEqual(desired.path, "b.png");
-    assert.strictEqual(text((await projector.read(created.assetId))!), "two");
+    const projected = await projector.read(created.assetId);
+    assert.ok(projected);
+    assert.strictEqual(text(projected), "two");
   });
 
   test("folds a deletion as the newest checkpoint", async() => {

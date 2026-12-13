@@ -1,7 +1,10 @@
 // Import Internal Dependencies
 import type { SecretToken } from "../auth/SecretToken.ts";
 import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
-import type { Invitation } from "./Invitation.ts";
+import {
+  invitationSchema,
+  type Invitation
+} from "./Invitation.ts";
 
 // CONSTANTS
 const kColumns = [
@@ -47,7 +50,8 @@ export class InvitationRepository {
     token: SecretToken,
     now: number
   ): Invitation | null {
-    return this.#db.get<Invitation>(
+    return this.#db.get(
+      invitationSchema,
       `SELECT ${kColumns} FROM invitations
        WHERE realm_id = ? AND token_hash = ? AND expires_at > ?`,
       this.#realmId,
@@ -60,7 +64,8 @@ export class InvitationRepository {
     id: string,
     now: number
   ): Invitation | null {
-    return this.#db.get<Invitation>(
+    return this.#db.get(
+      invitationSchema,
       `SELECT ${kColumns} FROM invitations
        WHERE realm_id = ? AND id = ? AND expires_at > ?`,
       this.#realmId,
@@ -72,7 +77,8 @@ export class InvitationRepository {
   live(
     now: number
   ): Invitation[] {
-    return this.#db.all<Invitation>(
+    return this.#db.all(
+      invitationSchema,
       `SELECT ${kColumns} FROM invitations WHERE realm_id = ? AND expires_at > ?
        ORDER BY created_at, rowid`,
       this.#realmId,

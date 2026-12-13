@@ -65,7 +65,8 @@ describe("point-of-interest streaming", () => {
   test("a point of interest keeps its chunks loaded at any distance until it lets them go", async(t) => {
     const { join, route } = await blockPeers(t, 30, 1);
     const { document } = await join("A");
-    const id = document.addPointOfInterest({ chunks: [{ x: 25, z: 0 }, { x: 99, z: 0 }] })!;
+    const id = document.addPointOfInterest({ chunks: [{ x: 25, z: 0 }, { x: 99, z: 0 }] });
+    assert.ok(id !== null);
     await route();
 
     assert.deepEqual([isLoaded(document.terrain, 25), isLoaded(document.terrain, 20)], [true, false]);

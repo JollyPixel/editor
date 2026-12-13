@@ -60,7 +60,8 @@ describe("CanvasBuffer", () => {
       const externalCanvas = document.createElement("canvas");
       externalCanvas.width = 10;
       externalCanvas.height = 5;
-      const ctx = externalCanvas.getContext("2d")!;
+      const ctx = externalCanvas.getContext("2d");
+      assert.ok(ctx);
       ctx.fillStyle = "#0a141e";
       ctx.fillRect(3, 2, 1, 1);
 

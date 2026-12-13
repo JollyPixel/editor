@@ -133,7 +133,9 @@ describe("VoxelWorld — cross-layer dirty propagation", () => {
     const upper = world.addLayer("Upper");
     const lower = world.addLayer("Lower");
     writeVoxel(world, "Lower", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
-    lower.chunkAt(0, 0, 0)!.dirty = false;
+    const chunk = lower.chunkAt(0, 0, 0);
+    assert.ok(chunk);
+    chunk.dirty = false;
 
     writeVoxel(world, "Upper", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
 
@@ -146,7 +148,9 @@ describe("VoxelWorld — cross-layer dirty propagation", () => {
     world.addLayer("Upper");
     const lower = world.addLayer("Lower");
     writeVoxel(world, "Lower", { x: 4, y: 0, z: 0 }, makeVoxelEntry());
-    lower.chunkAt(1, 0, 0)!.dirty = false;
+    const chunk = lower.chunkAt(1, 0, 0);
+    assert.ok(chunk);
+    chunk.dirty = false;
 
     writeVoxel(world, "Upper", { x: 3, y: 0, z: 0 }, makeVoxelEntry());
 
@@ -159,7 +163,9 @@ describe("VoxelWorld — cross-layer dirty propagation", () => {
     const lower = world.addLayer("Lower");
     writeVoxel(world, "Upper", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
     writeVoxel(world, "Lower", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
-    lower.chunkAt(0, 0, 0)!.dirty = false;
+    const chunk = lower.chunkAt(0, 0, 0);
+    assert.ok(chunk);
+    chunk.dirty = false;
 
     eraseVoxel(world, "Upper", { x: 1, y: 1, z: 1 });
 
@@ -172,7 +178,9 @@ describe("VoxelWorld — cross-layer dirty propagation", () => {
     const lower = world.addLayer("Lower");
     lower.position = { x: 4, y: 0, z: 0 };
     writeVoxel(world, "Lower", { x: 5, y: 1, z: 1 }, makeVoxelEntry());
-    lower.chunkAt(0, 0, 0)!.dirty = false;
+    const chunk = lower.chunkAt(0, 0, 0);
+    assert.ok(chunk);
+    chunk.dirty = false;
 
     writeVoxel(world, "Upper", { x: 5, y: 1, z: 1 }, makeVoxelEntry());
 

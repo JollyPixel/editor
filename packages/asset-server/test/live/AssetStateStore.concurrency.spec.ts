@@ -34,7 +34,8 @@ function recordingCounterHandler(): {
   folded: string[];
 } {
   const inner = counterHandler();
-  const commands = inner.commands!;
+  const commands = inner.commands;
+  assert.ok(commands);
   const folded: string[] = [];
 
   return {
@@ -144,10 +145,12 @@ describe("AssetStateStore — fault isolation", () => {
   ): AssetKindHandler<CounterState, CounterCommand> {
     const inner = counterHandler();
 
+    assert.ok(inner.commands);
+
     return {
       ...inner,
       commands: {
-        ...inner.commands!,
+        ...inner.commands,
         apply() {
           throw error;
         }

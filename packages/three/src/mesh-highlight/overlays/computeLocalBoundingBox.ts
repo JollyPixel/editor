@@ -24,8 +24,7 @@ export function computeLocalBoundingBox(
   const box = new THREE.Box3();
 
   const pending = [target];
-  while (pending.length > 0) {
-    const object = pending.pop()!;
+  for (let object = pending.pop(); object !== undefined; object = pending.pop()) {
     if (
       object !== target &&
       (isHighlightOverlay(object) || include?.(object) === false)
@@ -61,8 +60,11 @@ function meshBounds(
     if (mesh.boundingBox === null) {
       mesh.computeBoundingBox();
     }
+    if (mesh.boundingBox === null) {
+      throw new Error("computeLocalBoundingBox: the mesh has no bounding box.");
+    }
 
-    return mesh.boundingBox!;
+    return mesh.boundingBox;
   }
 
   return geometryBounds(mesh.geometry);

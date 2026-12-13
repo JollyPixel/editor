@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import {
   test,
@@ -19,7 +22,7 @@ test.describe("Context menu", () => {
 
   test("opens at the pointer, runs the chosen item and returns focus", async({ page }) => {
     const arm = row(page, "Arm");
-    const box = (await arm.boundingBox())!;
+    const box = await measureBox(arm);
     const pointer = {
       x: box.x + 10,
       y: box.y + 5
@@ -65,9 +68,11 @@ test.describe("Context menu", () => {
       menu.items = [{ id: "one", label: "One" }];
       window.dispatchEvent(new PointerEvent("pointerdown"));
       menu.openAt(40, 40);
-      const whilePressed = menu.shadowRoot!
-        .querySelector(".menu")!
-        .matches(":popover-open");
+      const surface = menu.shadowRoot?.querySelector(".menu") ?? null;
+      if (surface === null) {
+        throw new Error("The context menu has no surface.");
+      }
+      const whilePressed = surface.matches(":popover-open");
       window.dispatchEvent(new PointerEvent("pointerup"));
 
       return whilePressed;
@@ -110,9 +115,11 @@ test.describe("Context menu", () => {
     ) => {
       menu.items = [{ id: "one", label: "One" }];
       menu.openAt(40, 60);
-      const rect = menu.shadowRoot!
-        .querySelector(".menu")!
-        .getBoundingClientRect();
+      const surface = menu.shadowRoot?.querySelector(".menu") ?? null;
+      if (surface === null) {
+        throw new Error("The context menu has no surface.");
+      }
+      const rect = surface.getBoundingClientRect();
 
       return {
         x: rect.x,
@@ -127,7 +134,10 @@ test.describe("Context menu", () => {
   });
 
   test("stays inside the viewport near its corner", async({ page }) => {
-    const viewport = page.viewportSize()!;
+    const viewport = page.viewportSize();
+    if (viewport === null) {
+      throw new Error("The page has no fixed viewport.");
+    }
     await page.locator("#row-menu").evaluate((
       menu: HTMLElementTagNameMap["jolly-context-menu"],
       size
@@ -152,7 +162,7 @@ test.describe("Context menu", () => {
     await trigger.click();
 
     const menu = page.getByRole("menu", { name: "Options" });
-    const box = (await trigger.boundingBox())!;
+    const box = await measureBox(trigger);
     await expect(page.getByRole("menuitem", { name: "Export everything" })).toBeFocused();
     await expect.poll(async() => {
       const placed = await menu.boundingBox();

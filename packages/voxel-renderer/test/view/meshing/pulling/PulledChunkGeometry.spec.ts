@@ -59,10 +59,11 @@ function assertSameExpansion(
       `vertex component ${i}: expected ${expectedPositions[i]}, received ${actualPositions[i]}`
     );
   }
-  assert.deepEqual(
-    Array.from(actual.getIndex()!.array),
-    Array.from(expected.getIndex()!.array)
-  );
+  const index = actual.getIndex();
+  assert.ok(index);
+  const expectedIndex = expected.getIndex();
+  assert.ok(expectedIndex);
+  assert.deepEqual(Array.from(index.array), Array.from(expectedIndex.array));
 }
 
 describe("PulledChunkGeometry - faces", () => {
@@ -85,8 +86,10 @@ describe("PulledChunkGeometry - faces", () => {
       faces += geometry.faceCount;
       const corners = geometry.getAttribute("position");
       assert.equal(corners.count, 4);
+      const attribute = geometry.getIndex();
+      assert.ok(attribute);
       assert.deepEqual(
-        Array.from(geometry.getIndex()!.array, (index) => corners.getX(index)),
+        Array.from(attribute.array, (index) => corners.getX(index)),
         [0, 1, 2, 0, 2, 3]
       );
     }
@@ -111,7 +114,8 @@ describe("PulledChunkGeometry - layout", () => {
     assert.equal(geometry.faces.image.height, 3);
     assert.equal(geometry.faces.format, THREE.RGIntegerFormat);
     assert.equal(geometry.faces.type, THREE.UnsignedIntType);
-    assert.equal(geometry.faces.image.data!.length, 1536 * 3 * 2);
+    assert.ok(geometry.faces.image.data);
+    assert.equal(geometry.faces.image.data.length, 1536 * 3 * 2);
   });
 
   it("spreads faces evenly across rows instead of filling full rows", () => {
@@ -129,7 +133,8 @@ describe("PulledChunkGeometry - layout", () => {
     assert.equal(geometry.faceCount, 3078);
     assert.equal(geometry.faces.image.width, 1539);
     assert.equal(geometry.faces.image.height, 2);
-    assert.equal(geometry.faces.image.data!.length, 3078 * 2);
+    assert.ok(geometry.faces.image.data);
+    assert.equal(geometry.faces.image.data.length, 3078 * 2);
   });
 
   it("sizes the texture to the face count below one row", () => {
@@ -147,9 +152,11 @@ describe("PulledChunkGeometry - layout", () => {
     place(fixture, [4, 5, 6]);
     const [geometry] = buildGeometries(fixture).values();
 
-    assert.deepEqual(geometry.boundingBox!.min.toArray(), [1, 2, 3]);
-    assert.deepEqual(geometry.boundingBox!.max.toArray(), [5, 6, 7]);
-    assert.deepEqual(geometry.boundingSphere!.center.toArray(), [3, 4, 5]);
+    assert.ok(geometry.boundingBox);
+    assert.deepEqual(geometry.boundingBox.min.toArray(), [1, 2, 3]);
+    assert.deepEqual(geometry.boundingBox.max.toArray(), [5, 6, 7]);
+    assert.ok(geometry.boundingSphere);
+    assert.deepEqual(geometry.boundingSphere.center.toArray(), [3, 4, 5]);
   });
 
   it("keeps its cell bounds when bounding volumes are recomputed", () => {
@@ -161,9 +168,11 @@ describe("PulledChunkGeometry - layout", () => {
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
-    assert.deepEqual(geometry.boundingBox!.min.toArray(), [1, 2, 3]);
-    assert.deepEqual(geometry.boundingBox!.max.toArray(), [5, 6, 7]);
-    assert.deepEqual(geometry.boundingSphere!.center.toArray(), [3, 4, 5]);
+    assert.ok(geometry.boundingBox);
+    assert.deepEqual(geometry.boundingBox.min.toArray(), [1, 2, 3]);
+    assert.deepEqual(geometry.boundingBox.max.toArray(), [5, 6, 7]);
+    assert.ok(geometry.boundingSphere);
+    assert.deepEqual(geometry.boundingSphere.center.toArray(), [3, 4, 5]);
   });
 
   it("disposes its face texture with the geometry", () => {
@@ -255,9 +264,15 @@ describe("PulledChunkMesh - raycast", () => {
       for (const [hitIndex, hit] of expected.entries()) {
         assert.ok(Math.abs(actual[hitIndex].distance - hit.distance) < kEpsilon);
         assert.ok(actual[hitIndex].point.distanceTo(hit.point) < kEpsilon);
-        assert.ok(actual[hitIndex].normal!.distanceTo(hit.normal!) < kEpsilon);
+        const normal = actual[hitIndex].normal;
+        assert.ok(normal);
+        assert.ok(hit.normal);
+        assert.ok(normal.distanceTo(hit.normal) < kEpsilon);
         assert.equal(actual[hitIndex].faceIndex, hit.faceIndex);
-        assert.equal(actual[hitIndex].face!.a, hit.face!.a);
+        const face = actual[hitIndex].face;
+        assert.ok(face);
+        assert.ok(hit.face);
+        assert.equal(face.a, hit.face.a);
       }
     });
   }

@@ -39,7 +39,10 @@ async function tileImage(
   const canvas = document.createElement("canvas");
   canvas.width = kTileTexels * NORMAL_TILES.length;
   canvas.height = kTileTexels;
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("The fixture canvas has no 2D context.");
+  }
   for (const [index, tile] of NORMAL_TILES.entries()) {
     context.fillStyle = fill(tile);
     context.fillRect(index * kTileTexels, 0, kTileTexels, kTileTexels);

@@ -46,7 +46,10 @@ function numberField(
   pane: HTMLElement,
   label: string
 ): NumberField | undefined {
-  return [...pane.shadowRoot!.querySelectorAll("jolly-number")]
+  const shadow = pane.shadowRoot;
+  assert.ok(shadow);
+
+  return [...shadow.querySelectorAll("jolly-number")]
     .find((field) => field.label === label);
 }
 
@@ -54,9 +57,15 @@ function headerToggle(
   pane: HTMLElement,
   tool: string
 ): Button {
-  return pane.shadowRoot!.querySelector<Button>(
+  const shadow = pane.shadowRoot;
+  assert.ok(shadow);
+
+  const toggle = shadow.querySelector<Button>(
     `jolly-button[slot="actions"][data-tool="${tool}"]`
-  )!;
+  );
+  assert.ok(toggle);
+
+  return toggle;
 }
 
 describe("SoundSettingsPane", () => {
@@ -97,7 +106,8 @@ describe("SoundSettingsPane", () => {
 
   test("shows each scrub step and writes the document only on release", async() => {
     const { pane, sound } = await mountPane();
-    const volume = numberField(pane, "Volume")!;
+    const volume = numberField(pane, "Volume");
+    assert.ok(volume);
 
     volume.dispatchEvent(new CustomEvent("jolly-input", {
       detail: { value: 0.4 }
@@ -123,7 +133,7 @@ describe("SoundSettingsPane", () => {
     await pane.updateComplete;
 
     const fields = [
-      ...pane.shadowRoot!.querySelectorAll("jolly-number, jolly-select, jolly-checkbox")
+      ...pane.renderRoot.querySelectorAll("jolly-number, jolly-select, jolly-checkbox")
     ];
     assert.ok(fields.length > 0);
     assert.deepEqual(
@@ -142,10 +152,13 @@ describe("SoundSettingsPane", () => {
       }
     });
     await pane.updateComplete;
-    const rolloff = numberField(pane, "Rolloff")!;
+    const rolloff = numberField(pane, "Rolloff");
+    assert.ok(rolloff);
     await rolloff.updateComplete;
 
-    rolloff.shadowRoot!.querySelector<HTMLButtonElement>(".revert")!.click();
+    const revertButton = rolloff.renderRoot.querySelector<HTMLButtonElement>(".revert");
+    assert.ok(revertButton);
+    revertButton.click();
 
     assert.equal(
       sound.settings.spatial.rolloffFactor,

@@ -115,7 +115,10 @@ function runBenchmarks(): BrowserBenchmarkReport {
     })
   });
   renderer.resize(1024, 768);
-  const rendererContext = renderer.canvas().getContext("2d")!;
+  const rendererContext = renderer.canvas().getContext("2d");
+  if (rendererContext === null) {
+    throw new Error("pixel-draw bench: the renderer canvas has no 2D context.");
+  }
 
   let alternate = false;
   const results = [

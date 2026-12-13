@@ -110,9 +110,12 @@ describe("LinkedEnvironment", () => {
     assert.notEqual(linked.edits, null);
     assert.equal(changes, 1);
 
-    linked.edits!.preview({ fog: kDusk });
+    assert.ok(linked.edits);
+    linked.edits.preview({ fog: kDusk });
     assert.deepEqual(linked.file.fog, kDusk);
-    assert.deepEqual(environments.documents.get("dusk")!.file.fog, { kind: "none" });
+    const duskDocument = environments.documents.get("dusk");
+    assert.ok(duskDocument);
+    assert.deepEqual(duskDocument.file.fog, { kind: "none" });
     assert.equal(changes, 2);
   });
 
@@ -172,10 +175,12 @@ describe("LinkedEnvironment", () => {
   test("undoes an environment change through the scene history", () => {
     const environments = new Environments("dusk");
     const { linked, history } = createLinked(environments);
-    const document = environments.documents.get("dusk")!;
+    const document = environments.documents.get("dusk");
+    assert.ok(document);
 
     linked.link(environmentReference("dusk"));
-    linked.edits!.commit({ fog: kDusk });
+    assert.ok(linked.edits);
+    linked.edits.commit({ fog: kDusk });
     assert.deepEqual(document.file.fog, kDusk);
 
     assert.equal(history.undo(SCENE_HISTORY_SCOPE), true);
@@ -185,7 +190,8 @@ describe("LinkedEnvironment", () => {
   test("stops recording an environment once it is unlinked", () => {
     const environments = new Environments("dusk");
     const { linked, history } = createLinked(environments);
-    const document = environments.documents.get("dusk")!;
+    const document = environments.documents.get("dusk");
+    assert.ok(document);
 
     linked.link(environmentReference("dusk"));
     linked.dispose();

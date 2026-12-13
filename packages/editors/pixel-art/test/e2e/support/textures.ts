@@ -39,7 +39,10 @@ export class TextureTabs {
 
   activeState(): Promise<ActiveTextureState> {
     return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const canvas = element.canvasManager!;
+      const canvas = element.canvasManager;
+      if (canvas === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
 
       return {
         activeTextureId: element.activeTextureId,

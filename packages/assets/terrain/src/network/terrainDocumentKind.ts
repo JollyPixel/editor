@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import {
   SyncedCommandDocument,
-  type CommandDocumentKind
+  type DocumentKind
 } from "@jolly-pixel/network/client";
 import type { AssetRoomNotice } from "@jolly-pixel/asset-server";
 
@@ -9,17 +9,20 @@ import type { AssetRoomNotice } from "@jolly-pixel/asset-server";
 import { TERRAIN_KIND } from "../asset/terrain.ts";
 import { TerrainDocument } from "../model/TerrainDocument.ts";
 import { terrainWriteKeys } from "./TerrainCommandKeys.ts";
-import { TerrainPartsRoom } from "./TerrainPartsRoom.ts";
+import {
+  TerrainPartsRoom,
+  type TerrainAssetRoom
+} from "./TerrainPartsRoom.ts";
 
 export type SyncedTerrainDocument = SyncedCommandDocument<
   TerrainDocument,
   AssetRoomNotice
 >;
 
-export type TerrainDocumentKind = CommandDocumentKind<
+export type TerrainDocumentKind = DocumentKind<
   typeof TERRAIN_KIND,
-  TerrainDocument,
-  AssetRoomNotice
+  TerrainAssetRoom,
+  SyncedTerrainDocument
 >;
 
 export function terrainDocumentKind(): TerrainDocumentKind {

@@ -120,7 +120,7 @@ describe("UVNet", () => {
     const net = new UVNet([["top", ["front", "back"], [], null]]);
 
     assert.deepStrictEqual(net.rows, [[["top"], ["front", "back"], null, null]]);
-    assert.ok(Object.isFrozen(net.rows![0][1]));
+    assert.ok(Object.isFrozen(net.rows[0][1]));
   });
 
   test("lists the slots it has no cell for", () => {

@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
+
 // Import Internal Dependencies
 import {
   test,
@@ -54,10 +57,10 @@ test.describe("Dialog", () => {
     await page.locator("[data-action=default-action]").click();
     await expect(host.locator("dialog")).toHaveAttribute("open");
 
-    const frame = (await host.locator("dialog").boundingBox())!;
-    const title = (await host.locator(".title").boundingBox())!;
-    const field = (await host.locator("jolly-text").boundingBox())!;
-    const action = (await host.getByRole("button", { name: "Rename" }).boundingBox())!;
+    const frame = await measureBox(host.locator("dialog"));
+    const title = await measureBox(host.locator(".title"));
+    const field = await measureBox(host.locator("jolly-text"));
+    const action = await measureBox(host.getByRole("button", { name: "Rename" }));
     const inset = field.x - frame.x;
 
     expect(inset).toBeGreaterThan(0);
@@ -81,8 +84,8 @@ test.describe("Dialog", () => {
     await expect(lastItem).toBeInViewport();
     await expect(host.locator("header")).toBeInViewport({ ratio: 1 });
 
-    const leading = (await host.locator("[data-action=copy-list]").boundingBox())!;
-    const cancel = (await host.getByRole("button", { name: "Cancel" }).boundingBox())!;
+    const leading = await measureBox(host.locator("[data-action=copy-list]"));
+    const cancel = await measureBox(host.getByRole("button", { name: "Cancel" }));
     expect(leading.x).toBeLessThan(cancel.x);
   });
 
@@ -228,12 +231,12 @@ test.describe("Dialog", () => {
     const confirmation = host.locator(".confirmation");
 
     await page.locator("[data-action=inline-confirm]").click();
-    const width = (await dialog.boundingBox())!.width;
+    const width = (await measureBox(dialog)).width;
     await remove.click();
     await expect(confirmation.getByRole("alert"))
       .toHaveText("3 blocks use this blockset and will lose their texture.");
     await expect(host.locator(".body")).toHaveAttribute("inert");
-    expect((await dialog.boundingBox())!.width).toBe(width);
+    expect((await measureBox(dialog)).width).toBe(width);
     await expect(remove).toBeHidden();
     await expect(page.locator("body > jolly-dialog")).toHaveCount(0);
 

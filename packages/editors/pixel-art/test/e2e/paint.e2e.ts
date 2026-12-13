@@ -67,9 +67,14 @@ test("the size slider widens the brush footprint", async({ panel }) => {
 
 test("Ctrl+wheel adjusts the brush size and its overlay label", async({ panel, page }) => {
   function brushSize() {
-    return panel.root.evaluate(
-      (element: PixelDrawPanel) => element.canvasManager!.brush.size
-    );
+    return panel.root.evaluate((element: PixelDrawPanel) => {
+      const canvasManager = element.canvasManager;
+      if (canvasManager === null) {
+        throw new Error("The pixel-art panel has no canvas.");
+      }
+
+      return canvasManager.brush.size;
+    });
   }
   const before = await brushSize();
 

@@ -191,7 +191,8 @@ describe("scene kind build", () => {
     });
     const handler = sceneAssetKind();
 
-    const built = await handler.build!.build(loadInto(stored), stored);
+    assert.ok(handler.build);
+    const built = await handler.build.build(loadInto(stored), stored);
 
     assert.deepEqual(JSON.parse(new TextDecoder().decode(built)), {
       version: 1,

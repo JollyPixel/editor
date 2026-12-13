@@ -358,7 +358,8 @@ function decodeVoxelWrites(
   command: VoxelEditCommand,
   layer: VoxelLayer | undefined
 ): VoxelWrite[] {
-  switch (command.action) {
+  const { action } = command;
+  switch (action) {
     case "voxel-set":
       return [
         {
@@ -408,9 +409,9 @@ function decodeVoxelWrites(
           VoxelTransform.fromPacked(VoxelTransform.pack(command.metadata))
         );
     default: {
-      const unhandled: never = command;
+      const unhandled: never = action;
       throw new Error(
-        `VoxelWriter: unhandled action '${(unhandled as VoxelEditCommand).action}'.`
+        `VoxelWriter: unhandled action '${unhandled}'.`
       );
     }
   }

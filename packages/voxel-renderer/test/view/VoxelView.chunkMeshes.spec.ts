@@ -37,7 +37,9 @@ describe("VoxelView - chunk meshes", () => {
 
   it("places each chunk mesh at its chunk origin", () => {
     const view = makeView({ layers: ["Ground"] });
-    view.document.world.findLayer("Ground")!.position = { x: 1, y: 2, z: 3 };
+    const groundLayer = view.document.world.findLayer("Ground");
+    assert.ok(groundLayer);
+    groundLayer.position = { x: 1, y: 2, z: 3 };
     placeCube(view, "Ground", { x: 10, y: 2, z: 3 });
     view.flush();
 

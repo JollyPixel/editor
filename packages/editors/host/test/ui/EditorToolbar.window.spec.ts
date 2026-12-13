@@ -37,9 +37,12 @@ describe("EditorToolbar window action", () => {
         }
       }
     });
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
-    query(element, "#more-actions")!.click();
+    const more = query(element, "#more-actions");
+    assert.ok(more);
+    more.click();
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "window" }
     }));
@@ -63,9 +66,12 @@ describe("EditorToolbar window action", () => {
         }
       }
     });
-    const menu = query<ContextMenu>(element, "#toolbar-menu")!;
+    const menu = query<ContextMenu>(element, "#toolbar-menu");
+    assert.ok(menu);
 
-    query(element, "#more-actions")!.dispatchEvent(new PointerEvent("pointerenter"));
+    const more = query(element, "#more-actions");
+    assert.ok(more);
+    more.dispatchEvent(new PointerEvent("pointerenter"));
     menu.dispatchEvent(new CustomEvent("jolly-context-action", {
       detail: { id: "window" }
     }));

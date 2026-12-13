@@ -399,9 +399,9 @@ Opens or creates the database at `location`, with the same directory and file mo
 
 Runs one or more statements without parameters, such as a schema. It drops the prepared statements, so a query prepared before a schema change sees the new columns.
 
-### `get(sql, ...parameters)` and `all(sql, ...parameters)`
+### `get(schema, sql, ...parameters)` and `all(schema, sql, ...parameters)`
 
-Answer the first row, or `undefined`, and every row, as plain objects.
+Answer the first row, or `undefined`, and every row, each parsed with the zod `schema`. A row the schema rejects throws its `ZodError`.
 
 ### `run(sql, ...parameters)`
 

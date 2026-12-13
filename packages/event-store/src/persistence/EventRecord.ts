@@ -1,6 +1,5 @@
 // Import Internal Dependencies
 import type {
-  Actor,
   AppendInput,
   Event
 } from "../EventStore.ts";
@@ -9,6 +8,7 @@ import {
   encodeJson,
   encodeJsonWithBytes
 } from "./jsonWithBytes.ts";
+import { parseActor } from "./actorJson.ts";
 
 export interface EventPosition {
   eventId: number;
@@ -75,7 +75,7 @@ export class EventRecord implements EventRecordFields {
         bytes: this.eventBytes
       }),
       eventVersion: position.eventVersion,
-      actor: JSON.parse(this.actorJson) as Actor,
+      actor: parseActor(this.actorJson),
       createdAt: this.createdAt
     };
   }

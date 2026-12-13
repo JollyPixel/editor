@@ -40,7 +40,8 @@ describe("LoopRegion", () => {
         loop: true,
         loopStart,
         loopEnd
-      }, 2)!;
+      }, 2);
+      assert.ok(region);
 
       assert.deepEqual([region.start, region.end], expected);
     });

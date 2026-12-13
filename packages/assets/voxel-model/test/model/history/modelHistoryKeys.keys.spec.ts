@@ -41,15 +41,24 @@ function createHistory(
 
 function createFixture(): Fixture {
   const document = new ModelDocument();
-  const metal = document.addMaterialFolder({ name: "Metals" })!;
-  const iron = document.addMaterial({ name: "Iron", parentId: metal })!;
-  const glass = document.addMaterial({ name: "Glass" })!;
-  const body = document.addBlock({ name: "Body", materialId: iron })!;
-  const limbs = document.addFolder({ name: "Limbs", parentId: body })!;
-  const arm = document.addBlock({ name: "Arm", parentId: limbs, materialId: iron })!;
-  const hand = document.addBlock({ name: "Hand", parentId: arm })!;
-  const leg = document.addBlock({ name: "Leg", parentId: limbs })!;
-  const head = document.addBlock({ name: "Head", parentId: body })!;
+  const metal = document.addMaterialFolder({ name: "Metals" });
+  assert.ok(metal !== null);
+  const iron = document.addMaterial({ name: "Iron", parentId: metal });
+  assert.ok(iron !== null);
+  const glass = document.addMaterial({ name: "Glass" });
+  assert.ok(glass !== null);
+  const body = document.addBlock({ name: "Body", materialId: iron });
+  assert.ok(body !== null);
+  const limbs = document.addFolder({ name: "Limbs", parentId: body });
+  assert.ok(limbs !== null);
+  const arm = document.addBlock({ name: "Arm", parentId: limbs, materialId: iron });
+  assert.ok(arm !== null);
+  const hand = document.addBlock({ name: "Hand", parentId: arm });
+  assert.ok(hand !== null);
+  const leg = document.addBlock({ name: "Leg", parentId: limbs });
+  assert.ok(leg !== null);
+  const head = document.addBlock({ name: "Head", parentId: body });
+  assert.ok(head !== null);
   const walk = "walk-set";
   document.linkAnimationSet({ id: walk, kind: "voxelanimation" });
   document.remapAnimationTrack(walk, "Body/Tail", null);
@@ -174,7 +183,8 @@ describe("modelHistoryKeys", () => {
 
   test("refuses undoing a creation after a peer added inside it", () => {
     const { document, history } = createFixture();
-    const folder = document.addFolder({ name: "Props" })!;
+    const folder = document.addFolder({ name: "Props" });
+    assert.ok(folder !== null);
 
     document.applyRemote(networkCommand({
       action: "node-added",
@@ -245,8 +255,11 @@ describe("modelHistoryKeys", () => {
   test("undoes a material field a peer left alone, keeping the field the peer changed", () => {
     const document = new ModelDocument();
     const history = createHistory(document);
-    const id = document.addMaterial({ name: "Iron", surface: MaterialSurface.create({ opacity: 0.4 }) })!;
-    const { color } = document.tree.materials.material(id)!.surface;
+    const id = document.addMaterial({ name: "Iron", surface: MaterialSurface.create({ opacity: 0.4 }) });
+    assert.ok(id !== null);
+    const material = document.tree.materials.material(id);
+    assert.ok(material);
+    const { color } = material.surface;
 
     document.changeMaterial(id, { color: "#00ff00" });
     document.applyRemote(networkCommand({ action: "material-changed", id, surface: { opacity: 0.9 } }));

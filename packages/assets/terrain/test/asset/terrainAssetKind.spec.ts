@@ -61,7 +61,9 @@ describe("terrain asset kind", () => {
     const { terrain, materials } = terrainAssetKind().create("asset");
 
     assert.deepEqual([...terrain.chunks()].map(({ coord }) => coord.key), ["0,0"]);
-    assert.ok(terrain.chunk(new ChunkCoord(0, 0))!.copyHeights().every((height) => height === 0));
+    const chunk = terrain.chunk(new ChunkCoord(0, 0));
+    assert.ok(chunk);
+    assert.ok(chunk.copyHeights().every((height) => height === 0));
     assert.deepEqual(materials.materials(), [GROUND_MATERIAL]);
   });
 
@@ -76,13 +78,15 @@ describe("terrain asset kind", () => {
     await room.receive("A", networkCommand(cutHoles(1, 0, { 6: true })));
 
     const manifest = await handler.serialize(room.state);
-    const partIds = [...handler.parts!.list(manifest)];
+    assert.ok(handler.parts);
+    const partIds = [...handler.parts.list(manifest)];
     assert.deepEqual(partIds, ["0_0", "0_0_splat", "1_0", "1_0_splat", "1_0_holes"]);
     for (const order of [partIds, partIds.toReversed()]) {
       const loaded = handler.create("copy");
       handler.load(loaded, manifest);
       for (const partId of order) {
-        handler.parts!.load(loaded, partId, await handler.parts!.serialize(room.state, partId));
+        assert.ok(handler.parts);
+        handler.parts.load(loaded, partId, await handler.parts.serialize(room.state, partId));
       }
 
       assert.deepEqual(terrainSnapshot(loaded), terrainSnapshot(room.state));
@@ -95,7 +99,8 @@ describe("terrain asset kind", () => {
     await room.receive("A", networkCommand(cutHoles(0, 0, { 3: true })));
     await room.receive("A", networkCommand(cutHoles(0, 0, { 3: false })));
 
-    const partIds = [...handler.parts!.list(await handler.serialize(room.state))];
+    assert.ok(handler.parts);
+    const partIds = [...handler.parts.list(await handler.serialize(room.state))];
 
     assert.deepEqual(partIds, ["0_0", "0_0_splat"]);
   });
@@ -109,12 +114,20 @@ describe("terrain asset kind", () => {
     const { chunks } = TERRAIN_FILE.decode(await handler.serialize(room.state));
 
     assert.deepEqual(
-      chunks.map(({ x, z, overview, materials }) => [
-        x,
-        z,
-        [...decodeHeightBytes(decodeBase64(overview!)!, OVERVIEW_SAMPLE_COUNT)!],
-        [...decodeMaterials(decodeBase64(materials!)!)!]
-      ]),
+      chunks.map(({ x, z, overview, materials }) => {
+        assert.ok(overview !== undefined);
+        assert.ok(materials !== undefined);
+        const overviewBytes = decodeBase64(overview);
+        assert.ok(overviewBytes);
+        const samples = decodeHeightBytes(overviewBytes, OVERVIEW_SAMPLE_COUNT);
+        assert.ok(samples);
+        const materialBytes = decodeBase64(materials);
+        assert.ok(materialBytes);
+        const slots = decodeMaterials(materialBytes);
+        assert.ok(slots);
+
+        return [x, z, [...samples], [...slots]];
+      }),
       [[0, 0, [0, 0, 0, 0], [0, 0, 0, 0]], [1, 0, [12.5, 12.5, 12.5, 12.5], [0, 7, 0, 0]]]
     );
   });
@@ -140,21 +153,26 @@ describe("terrain asset kind", () => {
     const model = handler.create("asset");
     handler.load(model, content);
 
-    const refined = model.terrain.chunk(new ChunkCoord(1, 0))!;
-    assert.ok(model.terrain.chunk(new ChunkCoord(0, 0))!.copyHeights().every((height) => height === 3));
+    const refined = model.terrain.chunk(new ChunkCoord(1, 0));
+    assert.ok(refined);
+    const chunk = model.terrain.chunk(new ChunkCoord(0, 0));
+    assert.ok(chunk);
+    assert.ok(chunk.copyHeights().every((height) => height === 3));
     assert.deepEqual([refined.tier, refined.sample(127, 127), refined.holes.isHole(0, 0)], [2, 5, true]);
   });
 
   test("a part that is not a chunk of valid heights is refused", () => {
     const handler = terrainAssetKind();
     const terrain = handler.create("asset");
+    const { parts } = handler;
+    assert.ok(parts);
 
     assert.throws(
-      () => handler.parts!.load(terrain, "0_0", new Uint8Array(8)),
+      () => parts.load(terrain, "0_0", new Uint8Array(8)),
       InvalidAssetFileError
     );
     assert.throws(
-      () => handler.parts!.load(terrain, "origin", new Uint8Array(0)),
+      () => parts.load(terrain, "origin", new Uint8Array(0)),
       InvalidAssetFileError
     );
   });
@@ -252,7 +270,8 @@ describe("terrain asset kind", () => {
         }));
       }
 
-      const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0))!;
+      const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0));
+      assert.ok(chunk);
       const admitted = [chunk.tileHeights(2, 0), chunk.tileHeights(3, 0), chunk.tileHeights(0, 1)];
       assert.deepEqual(admitted.map((heights) => heights[0]), [4, 4, 4]);
       assert.deepEqual(chunk.tileHeights(1, 0), tileHeights(0));
@@ -270,6 +289,8 @@ describe("terrain asset kind", () => {
     const tile = { x: 0, z: 0, tile: 0, heights: encodeHeightBytes(tileHeights(4)) };
     await room.receive("A", networkCommand({ action: "heights-patched", tiles: [tile, tile] }));
 
-    assert.deepEqual(room.state.terrain.chunk(new ChunkCoord(0, 0))!.tileHeights(0, 0), tileHeights(0));
+    const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0));
+    assert.ok(chunk);
+    assert.deepEqual(chunk.tileHeights(0, 0), tileHeights(0));
   });
 });

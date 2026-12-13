@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { MaterialMap } from "@jolly-pixel/terrain.renderer";
+import {
+  MATERIAL_MAPS,
+  type MaterialMap
+} from "@jolly-pixel/terrain.renderer";
 
 // CONSTANTS
 const kMapSuffixes: Readonly<Record<MaterialMap, readonly string[]>> = {
@@ -100,11 +103,5 @@ function fileStem(
 function mapOfSuffix(
   suffix: string
 ): MaterialMap | null {
-  for (const [map, suffixes] of Object.entries(kMapSuffixes)) {
-    if (suffixes.includes(suffix)) {
-      return map as MaterialMap;
-    }
-  }
-
-  return null;
+  return MATERIAL_MAPS.find((map) => kMapSuffixes[map].includes(suffix)) ?? null;
 }

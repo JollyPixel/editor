@@ -89,7 +89,8 @@ describe("BlockRegistry — custom properties", () => {
       makeBlockDef(1, "cube", { properties: source })
     ]);
 
-    const first = registry.copyProperties(1)!;
+    const first = registry.copyProperties(1);
+    assert.ok(first);
     first.hardness = 99;
     source.hardness = 42;
 

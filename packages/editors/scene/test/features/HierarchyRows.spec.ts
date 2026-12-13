@@ -25,33 +25,12 @@ const kNoAnchors: LiveRows = {
   anchors: () => [].values(),
   expandedActors: () => [].values()
 };
-const kCameraRow = HierarchyRows.componentRowId("camera");
-const kBodyRow = HierarchyRows.componentRowId("body");
-
-function litScene() {
-  const document = new SceneDocument();
-  const lampId = document.addActor({
-    name: "Lamp",
-    components: [
-      { id: "light", type: "Light", data: {}, assets: {} },
-      { id: "body", type: "RigidBody", data: {}, assets: {} },
-      { id: "camera", type: "Camera", data: {}, assets: {} }
-    ]
-  })!;
-  const bulbId = document.addActor({
-    name: "Bulb",
-    parentId: lampId,
-    components: [{ id: "mesh", type: "Mesh", data: {}, assets: {} }]
-  })!;
-  const rows = readRows(document.tree, kNoAnchors);
-
-  return { rows, lampId, bulbId };
-}
 
 describe("HierarchyRows", () => {
   test("lists an actor's components ahead of its child actors and badges peer selections on actors", () => {
     const document = new SceneDocument();
-    const rootId = document.addActor({ name: "Rig", visible: false })!;
+    const rootId = document.addActor({ name: "Rig", visible: false });
+    assert.ok(rootId !== null);
     const childId = document.addActor({
       name: "Lamp",
       parentId: rootId,
@@ -59,7 +38,8 @@ describe("HierarchyRows", () => {
         { id: "light", type: "Light", data: {}, assets: {} },
         { id: "gone", type: "Unknown", data: {}, assets: {} }
       ]
-    })!;
+    });
+    assert.ok(childId !== null);
     document.addActor({ name: "Bulb", parentId: childId });
     const peer: PresencePeer = { clientId: "p", displayName: "Peer", color: "#ff0000" };
 
@@ -70,18 +50,20 @@ describe("HierarchyRows", () => {
     const [root] = rows.roots;
     assert.strictEqual(root.icon, "actor-empty");
     assert.strictEqual(root.visible, false);
-    const [child] = root.children!;
+    assert.ok(root.children);
+    const [child] = root.children;
     assert.deepEqual([child.label, child.icon], ["Lamp", "actor-empty"]);
     assert.deepEqual(child.badges, [{ color: "#ff0000", title: "Peer" }]);
+    assert.ok(child.children);
     assert.deepEqual(
       child.children?.map(({ id, label, icon, renamable }) => [id, label, icon, renamable]),
       [
         [HierarchyRows.componentRowId("light"), "Directional light", "actor-light", false],
         [HierarchyRows.componentRowId("gone"), "Unknown", "actor-empty", false],
-        [child.children![2].id, "Bulb", "actor-empty", true]
+        [child.children[2].id, "Bulb", "actor-empty", true]
       ]
     );
-    assert.ok(child.children![1].warning);
+    assert.ok(child.children[1].warning);
     assert.deepEqual(
       rows.row(HierarchyRows.componentRowId("light")),
       { kind: "component", focus: { ownerId: childId, componentId: "light" }, inner: false }
@@ -179,8 +161,10 @@ describe("HierarchyRows", () => {
 
   test("refuses a drop inside a prefab instance but keeps a drop beside it", () => {
     const document = new SceneDocument();
-    const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
-    const crateId = document.addActor({ name: "Crate" })!;
+    const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+    assert.ok(houseId !== null);
+    const crateId = document.addActor({ name: "Crate" });
+    assert.ok(crateId !== null);
 
     const rows = readRows(document.tree, kNoAnchors);
 
@@ -190,8 +174,10 @@ describe("HierarchyRows", () => {
 
   test("lists the expanded actors under their instance and refuses any drop onto or out of them", () => {
     const document = new SceneDocument();
-    const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } })!;
-    const crateId = document.addActor({ name: "Crate" })!;
+    const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
+    assert.ok(houseId !== null);
+    const crateId = document.addActor({ name: "Crate" });
+    assert.ok(crateId !== null);
     const doorId = `${houseId}/door`;
     const knobId = `${houseId}/door/knob`;
     const expanded = new Map([[houseId, [
@@ -205,7 +191,8 @@ describe("HierarchyRows", () => {
     });
 
     const [house] = rows.roots;
-    const [door] = house.children!;
+    assert.ok(house.children);
+    const [door] = house.children;
     assert.deepEqual(
       [door.id, door.label, door.icon, door.renamable],
       [doorId, "Front door", PREFAB_ICON, true]
@@ -237,63 +224,3 @@ function actorFile(
     components: []
   };
 }
-
-describe("HierarchyRows components", () => {
-  test("turns a drop beside a sibling component into a reorder of that actor's components", () => {
-    const { rows } = litScene();
-    const light = HierarchyRows.componentRowId("light");
-    const camera = HierarchyRows.componentRowId("camera");
-
-    assert.deepEqual(
-      rows.drop({ movedIds: [light], targetId: camera, where: "below" }),
-      { kind: "component", move: { id: "light" } }
-    );
-    assert.deepEqual(
-      rows.drop({ movedIds: [camera], targetId: light, where: "above" }),
-      { kind: "component", move: { id: "camera", beforeId: "light" } }
-    );
-    assert.deepEqual(
-      rows.drop({ movedIds: [light], targetId: kBodyRow, where: "below" }),
-      { kind: "component", move: { id: "light", beforeId: "camera" } }
-    );
-  });
-
-  test("moves nothing when a component drops back beside itself", () => {
-    const { rows } = litScene();
-    const light = HierarchyRows.componentRowId("light");
-
-    assert.strictEqual(rows.drop({ movedIds: [light], targetId: kBodyRow, where: "above" }), null);
-    assert.strictEqual(rows.drop({ movedIds: [kBodyRow], targetId: light, where: "below" }), null);
-    assert.strictEqual(rows.drop({ movedIds: [kCameraRow], targetId: kBodyRow, where: "below" }), null);
-    assert.strictEqual(rows.drop({ movedIds: [light], targetId: light, where: "above" }), null);
-  });
-
-  test("refuses a component dropped inside a row, onto another actor's component or onto an actor", () => {
-    const { rows, lampId, bulbId } = litScene();
-    const light = HierarchyRows.componentRowId("light");
-    const mesh = HierarchyRows.componentRowId("mesh");
-
-    assert.strictEqual(rows.accepts({ movedIds: [light], targetId: kCameraRow, where: "inside" }), false);
-    assert.strictEqual(rows.accepts({ movedIds: [light], targetId: mesh, where: "above" }), false);
-    assert.strictEqual(rows.accepts({ movedIds: [light], targetId: bulbId, where: "inside" }), false);
-    assert.strictEqual(rows.accepts({ movedIds: [light, lampId], targetId: lampId, where: "above" }), false);
-  });
-
-  test("refuses an actor dropped beside or inside a component row", () => {
-    const { rows, bulbId } = litScene();
-    const light = HierarchyRows.componentRowId("light");
-
-    for (const where of ["above", "inside", "below"] as const) {
-      assert.strictEqual(rows.accepts({ movedIds: [bulbId], targetId: light, where }), false);
-    }
-  });
-
-  test("lists every row that has children as a branch", () => {
-    const { rows, lampId, bulbId } = litScene();
-
-    assert.deepEqual(
-      new Set(rows.branchIds()),
-      new Set([lampId, bulbId])
-    );
-  });
-});

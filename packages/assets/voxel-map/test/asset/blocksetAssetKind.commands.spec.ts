@@ -134,8 +134,9 @@ describe("blocksetAssetKind", () => {
   test("declares the pixel and blockset document command stream", () => {
     const { commands } = blocksetAssetKind();
 
-    assert.strictEqual(commands!.eventType, BLOCKSET_COMMAND);
-    assert.deepEqual(commands!.protocol.events.toSorted(), [
+    assert.ok(commands);
+    assert.strictEqual(commands.eventType, BLOCKSET_COMMAND);
+    assert.deepEqual(commands.protocol.events.toSorted(), [
       ...PIXEL_COMMAND_ACTIONS,
       ...BLOCKSET_DOCUMENT_COMMAND_ACTIONS
     ].toSorted());
@@ -160,13 +161,16 @@ describe("blocksetAssetKind", () => {
     const handler = blocksetAssetKind();
     const state = handler.create("asset-1");
     foldAssetEvent(handler, state, fileEvent(seeded()));
-    const protocol = handler.commands!.live!(roomBinding({
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(roomBinding({
       kind: BLOCKSET_KIND,
       state
     }));
     const parser = new SchemaParser(blocksetSnapshotSchema);
 
-    const encoded = await protocol.encodeSnapshot!() as BlocksetSnapshot;
+    assert.ok(protocol.encodeSnapshot);
+    const encoded = await protocol.encodeSnapshot() as BlocksetSnapshot;
     const { pixels, ...encodedFields } = encoded;
     const { pixels: plainPixels, ...plainFields } =
       protocol.snapshot() as BlocksetSnapshot;
@@ -185,7 +189,9 @@ describe("blocksetAssetKind", () => {
     const handler = blocksetAssetKind();
     const state = handler.create("asset-1");
     foldAssetEvent(handler, state, fileEvent(seeded()));
-    const protocol = handler.commands!.live!(roomBinding({
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(roomBinding({
       kind: BLOCKSET_KIND,
       state
     }));
@@ -208,12 +214,17 @@ describe("blocksetAssetKind", () => {
   test("live() arbitrates a block collision by timestamp", () => {
     const handler = blocksetAssetKind();
     const state = handler.create("asset-1");
-    const protocol = handler.commands!.live!(roomBinding({
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(roomBinding({
       kind: BLOCKSET_KIND,
       state
     }));
 
-    protocol.arbitrate(blockCommand(3, { timestamp: 2_000 }))!.commit!();
+    const arbitration = protocol.arbitrate(blockCommand(3, { timestamp: 2_000 }));
+    assert.ok(arbitration);
+    assert.ok(arbitration.commit);
+    arbitration.commit();
 
     assert.strictEqual(
       protocol.arbitrate(blockCommand(3, { clientId: "late", timestamp: 1_000 })),
@@ -228,18 +239,21 @@ describe("blocksetAssetKind", () => {
   test("live() corrects a rejected stroke in place and defers block commands to a snapshot", () => {
     const handler = blocksetAssetKind();
     const state = handler.create("asset-1");
-    const protocol = handler.commands!.live!(roomBinding({
+    assert.ok(handler.commands);
+    assert.ok(handler.commands.live);
+    const protocol = handler.commands.live(roomBinding({
       kind: BLOCKSET_KIND,
       state
     }));
 
-    const correction = protocol.correct!(strokeCommand(), null);
+    assert.ok(protocol.correct);
+    const correction = protocol.correct(strokeCommand(), null);
 
     assert.strictEqual(correction?.action, "select-edit");
     assert.deepEqual(correction.metadata, {
       xy: [1, 1],
       rgba: [...state.pixels.buffer.samplePixel(1, 1)]
     });
-    assert.strictEqual(protocol.correct!(blockCommand(3), null), null);
+    assert.strictEqual(protocol.correct(blockCommand(3), null), null);
   });
 });

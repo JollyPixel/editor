@@ -175,10 +175,14 @@ describe("SelectToolbarController", () => {
 
     const container = document.createElement("div");
     render(controller.render(true), container);
-    container.querySelector<HTMLButtonElement>("[aria-label='Rotate clockwise']")!.click();
-    container.querySelector<HTMLButtonElement>("[aria-label='Flip horizontal']")!.click();
-    container.querySelector<HTMLButtonElement>("[aria-label='Flip vertical']")!.click();
-    container.querySelector<HTMLButtonElement>("[aria-label='Delete selection']")!.click();
+    const button = container.querySelector<HTMLButtonElement>("[aria-label='Rotate clockwise']");
+    assert.ok(button);
+    button.click();
+    for (const label of ["Flip horizontal", "Flip vertical", "Delete selection"]) {
+      const action = container.querySelector<HTMLButtonElement>(`[aria-label='${label}']`);
+      assert.ok(action, label);
+      action.click();
+    }
 
     assert.strictEqual(fake.calls.rotate, 1);
     assert.strictEqual(fake.calls.horizontal, 1);
@@ -193,7 +197,10 @@ describe("SelectToolbarController", () => {
     function status(): string | null {
       render(controller.render(true), container);
 
-      return container.querySelector("[aria-live='polite']")!.textContent;
+      const politeElement = container.querySelector("[aria-live='polite']");
+      assert.ok(politeElement);
+
+      return politeElement.textContent;
     }
 
     events.emit("clipboard-result", {
@@ -222,8 +229,10 @@ describe("SelectToolbarController", () => {
     events.emit("active-change");
     render(controller.render(true), container);
 
+    const politeElement = container.querySelector("[aria-live='polite']");
+    assert.ok(politeElement);
     assert.strictEqual(
-      container.querySelector("[aria-live='polite']")!.textContent,
+      politeElement.textContent,
       ""
     );
   });

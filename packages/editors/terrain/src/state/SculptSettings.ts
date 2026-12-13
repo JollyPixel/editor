@@ -68,6 +68,10 @@ export interface SculptOptions {
   chunkTier: ChunkTier;
 }
 
+type NumericOption = {
+  [TKey in keyof SculptOptions]: SculptOptions[TKey] extends number ? TKey : never;
+}[keyof SculptOptions];
+
 export type SculptSettingsEvents = {
   change: (options: Readonly<SculptOptions>) => void;
 };
@@ -94,13 +98,16 @@ export class SculptSettings extends Emitter<SculptSettingsEvents> {
   ): Readonly<SculptOptions> {
     const stored: Partial<Record<keyof SculptOptions, unknown>> =
       parseJsonObject(raw);
-    function number(key: keyof SculptOptions): number {
+    function number(key: NumericOption): number {
       const value = stored[key];
 
-      return typeof value === "number" && Number.isFinite(value) ? value : kDefaultOptions[key] as number;
+      return typeof value === "number" && Number.isFinite(value) ? value : kDefaultOptions[key];
     }
-    function choice<T>(key: keyof SculptOptions, values: readonly T[]): T {
-      return values.find((known) => known === stored[key]) ?? kDefaultOptions[key] as T;
+    function choice<TKey extends keyof SculptOptions>(
+      key: TKey,
+      values: readonly SculptOptions[TKey][]
+    ): SculptOptions[TKey] {
+      return values.find((known) => known === stored[key]) ?? kDefaultOptions[key];
     }
 
     return Object.freeze({
@@ -140,12 +147,13 @@ export class SculptSettings extends Emitter<SculptSettingsEvents> {
     changes: Partial<SculptOptions>
   ): void {
     const next = SculptSettings.parse(JSON.stringify({ ...this.#options, ...changes }));
-    if ((Object.keys(next) as (keyof SculptOptions)[]).every((key) => next[key] === this.#options[key])) {
+    const serialized = JSON.stringify(next);
+    if (serialized === JSON.stringify(this.#options)) {
       return;
     }
 
     this.#options = next;
-    this.#storage.set(kStorageKey, JSON.stringify(next));
+    this.#storage.set(kStorageKey, serialized);
     this.emit("change", next);
   }
 }

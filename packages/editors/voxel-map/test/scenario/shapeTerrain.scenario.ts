@@ -333,7 +333,12 @@ new Scenario<VoxelMapPage, TerrainExpectation>({
       title: "dig a pond with the corner select and fill it with shallow water",
       play: async(map) => {
         const { toolbar, viewport } = map;
-        const [first, last] = [kPond.cells("~").at(0)!, kPond.cells("~").at(-1)!];
+        const water = kPond.cells("~");
+        const first = water.at(0);
+        const last = water.at(-1);
+        if (first === undefined || last === undefined) {
+          throw new Error("The pond blueprint has no water.");
+        }
         await toolbar.selectToolButton.click();
         await toolbar.selectModeButton("Corner select").click();
         await viewport.click(above(first));
@@ -353,10 +358,12 @@ new Scenario<VoxelMapPage, TerrainExpectation>({
       play: async(map) => {
         const { library } = map.blocks;
         const { viewport } = map;
-        const [deck, jetty] = [
-          kBridged.cells("=").slice(0, 3),
-          kBridged.cells("=").at(3)!
-        ];
+        const planks = kBridged.cells("=");
+        const deck = planks.slice(0, 3);
+        const jetty = planks.at(3);
+        if (jetty === undefined) {
+          throw new Error("The bridge blueprint has no jetty plank.");
+        }
         await map.useBrush(kBridge, 1);
         for (const cell of deck) {
           await viewport.press([slabTop(cell)]);

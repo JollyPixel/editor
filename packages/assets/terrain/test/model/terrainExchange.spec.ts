@@ -40,7 +40,9 @@ describe("terrain heightmap import", () => {
     const { server, route, document, history, read } = await stripPeers(t);
     const rect = { x: 11, z: 0, columns: 3, rows: 1 };
     const created = new ChunkCoord(13, 0);
-    const overviewBefore = document.terrain.overview.samples(kFar)![0];
+    const samples = document.terrain.overview.samples(kFar);
+    assert.ok(samples);
+    const overviewBefore = samples[0];
 
     const before = await read(rect);
     assert.equal(before.length, 2);
@@ -51,7 +53,7 @@ describe("terrain heightmap import", () => {
     for (const coord of chunksInRect(rect)) {
       assert.equal(server.state.terrain.chunk(coord)?.height(3, 3), 50);
     }
-    assert.equal(document.terrain.overview.samples(kFar)![0], 50);
+    assert.equal(document.terrain.overview.samples(kFar)?.[0], 50);
     assert.equal(document.terrain.has(kFar), false);
 
     assert.equal(history.undo("terrain"), true);
@@ -60,7 +62,7 @@ describe("terrain heightmap import", () => {
     assert.equal(server.state.terrain.chunk(kFar)?.height(3, 3), kFar.x);
     assert.equal(server.state.terrain.chunk(new ChunkCoord(11, 0))?.height(3, 3), 11);
     assert.equal(server.state.terrain.knows(created), false);
-    assert.equal(document.terrain.overview.samples(kFar)![0], overviewBefore);
+    assert.equal(document.terrain.overview.samples(kFar)?.[0], overviewBefore);
     assert.equal(history.state("terrain").canUndo, false);
   });
 
@@ -86,20 +88,24 @@ describe("terrain heightmap import", () => {
     history.record("terrain", null, () => document.importHeights(rect, 2, flatGrid(rect, 2, 8), before));
     await route();
 
-    const refined = server.state.terrain.chunk(kFar)!;
+    const refined = server.state.terrain.chunk(kFar);
+    assert.ok(refined);
     assert.equal(refined.tier, 2);
     assert.equal(refined.sample(100, 100), 8);
     assert.equal(refined.holes.isHole(0, 0), true);
-    assert.equal(document.terrain.overview.samples(kFar)![0], 8);
+    const samples = document.terrain.overview.samples(kFar);
+    assert.ok(samples);
+    assert.equal(samples[0], 8);
 
     assert.equal(history.undo("terrain"), true);
     await route();
 
-    const restored = server.state.terrain.chunk(kFar)!;
+    const restored = server.state.terrain.chunk(kFar);
+    assert.ok(restored);
     assert.equal(restored.tier, 1);
     assert.equal(restored.height(5, 5), kFar.x);
     assert.equal(restored.holes.isHole(0, 0), true);
-    assert.equal(document.terrain.overview.samples(kFar)![0], kFar.x);
+    assert.equal(document.terrain.overview.samples(kFar)?.[0], kFar.x);
   });
 
   test("undoing a tier change on a loaded chunk restores the chunks imported beside it", async(t) => {
@@ -173,7 +179,8 @@ describe("terrain heightmap import", () => {
     async function* chunks() {
       yield* before;
     }
-    const grid = (await readHeightGrid(chunks(), rect, 1))!;
+    const grid = (await readHeightGrid(chunks(), rect, 1));
+    assert.ok(grid);
     assert.deepEqual(grid.range, { min: 11, max: 12 });
     assert.equal(grid.width, 128);
 
@@ -193,7 +200,8 @@ describe("terrain heightmap import", () => {
         holes: undefined
       };
     }
-    const grid = (await readHeightGrid(chunks(), { x: 0, z: 0, columns: 2, rows: 1 }, 1))!;
+    const grid = (await readHeightGrid(chunks(), { x: 0, z: 0, columns: 2, rows: 1 }, 1));
+    assert.ok(grid);
 
     assert.equal(grid.heights[64], 5);
   });

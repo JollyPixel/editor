@@ -23,7 +23,9 @@ describe("SceneTree render hints", () => {
     assert.deepEqual(tree.folder("F")?.render, { static: true });
 
     tree.apply({ action: "node-render-changed", id: "F", render: {} });
-    assert.equal("render" in tree.folder("F")!, false);
+    const folderF = tree.folder("F");
+    assert.ok(folderF);
+    assert.equal("render" in folderF, false);
   });
 
   test("inverts to the hints the node had before", () => {
@@ -36,7 +38,7 @@ describe("SceneTree render hints", () => {
 
     const [inverse] = invertSceneCommand(tree, command);
     tree.apply(command);
-    tree.apply(inverse!);
+    tree.apply(inverse);
 
     assert.deepEqual(tree.template("T")?.render, { batch: true });
   });
@@ -78,7 +80,9 @@ describe("SceneGameExport render hints", () => {
     assert.deepEqual(game.actor("crate")?.render, { static: true, batch: true });
     assert.equal(game.actor("lid")?.render, undefined);
     assert.deepEqual(game.actor("door")?.render, { static: false, batch: false });
-    assert.equal("render" in game.actor("free")!, false);
+    const freeActor = game.actor("free");
+    assert.ok(freeActor);
+    assert.equal("render" in freeActor, false);
   });
 
   test("writes the hints of a template on the template, not on its actor", () => {

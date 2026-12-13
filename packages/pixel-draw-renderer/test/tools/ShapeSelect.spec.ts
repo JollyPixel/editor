@@ -82,12 +82,13 @@ describe("ShapeSelect", () => {
         { x: 1, y: 2 }
       );
 
+      assert.ok(result);
       assert.deepStrictEqual(
-        result!.rect,
+        result.rect,
         { x: 1, y: 1, width: 2, height: 3 }
       );
       assert.deepStrictEqual(
-        result!.mask,
+        result.mask,
         Array.from({ length: 6 }, () => true)
       );
     });
@@ -111,12 +112,13 @@ describe("ShapeSelect", () => {
         { x: 0, y: 0 }
       );
 
+      assert.ok(result);
       assert.deepStrictEqual(
-        result!.rect,
+        result.rect,
         { x: 0, y: 0, width: 5, height: 5 }
       );
       assert.deepStrictEqual(
-        result!.mask,
+        result.mask,
         Array.from({ length: 25 }, () => true)
       );
     });
@@ -139,12 +141,13 @@ describe("ShapeSelect", () => {
 
       const result = ShapeSelect.compute(buf, { x: 0, y: 1 });
 
+      assert.ok(result);
       assert.deepStrictEqual(
-        result!.rect,
+        result.rect,
         { x: 0, y: 1, width: 3, height: 2 }
       );
       assert.deepStrictEqual(
-        result!.mask,
+        result.mask,
         [true, false, false, true, true, true]
       );
     });
@@ -198,11 +201,12 @@ describe("ShapeSelect", () => {
 
         const result = ShapeSelect.compute(buf, { x: 0, y: 0 });
 
+        assert.ok(result);
         assert.deepStrictEqual(
-          result!.rect,
+          result.rect,
           { x: 0, y: 0, width: 3, height: 3 }
         );
-        assert.deepStrictEqual(result!.mask, walls);
+        assert.deepStrictEqual(result.mask, walls);
       });
     }
   });

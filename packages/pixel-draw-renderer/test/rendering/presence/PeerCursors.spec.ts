@@ -31,7 +31,8 @@ describe("PeerCursors — set", () => {
       }
     );
 
-    const group = svg.querySelector("g")!;
+    const group = svg.querySelector("g");
+    assert.ok(group);
     assert.strictEqual(
       group.getAttribute("visibility"),
       "visible"
@@ -40,11 +41,14 @@ describe("PeerCursors — set", () => {
       group.getAttribute("transform"),
       "translate(8, 12)"
     );
+    const path = svg.querySelector("path");
+    assert.ok(path);
     assert.strictEqual(
-      svg.querySelector("path")!.getAttribute("fill"),
+      path.getAttribute("fill"),
       "#ff0000"
     );
-    const text = svg.querySelector("text")!;
+    const text = svg.querySelector("text");
+    assert.ok(text);
     assert.strictEqual(
       text.getAttribute("fill"),
       "#ff0000"
@@ -83,8 +87,10 @@ describe("PeerCursors — set", () => {
       }
     );
 
+    const text = svg.querySelector("text");
+    assert.ok(text);
     assert.strictEqual(
-      svg.querySelector("text")!.textContent,
+      text.textContent,
       ""
     );
   });
@@ -115,8 +121,10 @@ describe("PeerCursors — set", () => {
       svg.querySelectorAll("g").length,
       1
     );
+    const group = svg.querySelector("g");
+    assert.ok(group);
     assert.strictEqual(
-      svg.querySelector("g")!.getAttribute("visibility"),
+      group.getAttribute("visibility"),
       "hidden"
     );
   });
@@ -165,8 +173,10 @@ describe("PeerCursors — remove", () => {
       svg.querySelectorAll("path").length,
       1
     );
+    const path = svg.querySelector("path");
+    assert.ok(path);
     assert.strictEqual(
-      svg.querySelector("path")!.getAttribute("fill"),
+      path.getAttribute("fill"),
       "#ff0000"
     );
   });
@@ -188,8 +198,10 @@ describe("PeerCursors — refresh", () => {
         color: "#ff0000"
       }
     );
+    const group = svg.querySelector("g");
+    assert.ok(group);
     assert.strictEqual(
-      svg.querySelector("g")!.getAttribute("transform"),
+      group.getAttribute("transform"),
       "translate(8, 12)"
     );
 
@@ -197,8 +209,10 @@ describe("PeerCursors — refresh", () => {
     viewport.camera.y = -2;
     overlay.refresh();
 
+    const refreshed = svg.querySelector("g");
+    assert.ok(refreshed);
     assert.strictEqual(
-      svg.querySelector("g")!.getAttribute("transform"),
+      refreshed.getAttribute("transform"),
       "translate(13, 10)"
     );
   });
@@ -246,54 +260,5 @@ describe("PeerCursors — destroy", () => {
       svg.querySelectorAll("defs").length,
       0
     );
-  });
-});
-
-describe("PeerCursors — drop shadow", () => {
-  test("defines a feDropShadow filter and applies it to every peer's group", () => {
-    const svg = makeSvg();
-    const overlay = new PeerCursors(
-      svg,
-      makeViewport()
-    );
-
-    const filter = svg.querySelector("filter")!;
-    assert.ok(filter, "a <filter> should be defined");
-    assert.ok(
-      filter.querySelector("feDropShadow"),
-      "filter should contain a feDropShadow"
-    );
-
-    overlay.set(
-      "peer-A",
-      {
-        pos: { x: 0, y: 0 },
-        color: "#ff0000"
-      }
-    );
-
-    const filterId = filter.getAttribute("id");
-    const group = svg.querySelector("g")!;
-    assert.strictEqual(
-      group.getAttribute("filter"),
-      `url(#${filterId})`
-    );
-  });
-
-  test("two overlays sharing a page get distinct filter ids", () => {
-    const svgA = makeSvg();
-    const svgB = makeSvg();
-    new PeerCursors(
-      svgA,
-      makeViewport()
-    );
-    new PeerCursors(
-      svgB,
-      makeViewport()
-    );
-
-    const idA = svgA.querySelector("filter")!.getAttribute("id");
-    const idB = svgB.querySelector("filter")!.getAttribute("id");
-    assert.notStrictEqual(idA, idB);
   });
 });

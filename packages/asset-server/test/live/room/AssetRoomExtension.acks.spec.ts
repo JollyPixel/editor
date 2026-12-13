@@ -254,10 +254,11 @@ describe("AssetRoomExtension — rejection", () => {
   test("adds the rejected notice to the outbound protocol", () => {
     const { extension } = harness();
 
+    assert.ok(extension.protocols.outbound);
     assert.ok(
-      extension.protocols.outbound!.events.includes(ASSET_ROOM_REJECTED)
+      extension.protocols.outbound.events.includes(ASSET_ROOM_REJECTED)
     );
-    const parser = new MessageParser(extension.protocols.outbound!);
+    const parser = new MessageParser(extension.protocols.outbound);
     assert.strictEqual(
       parser.parse({ type: ASSET_ROOM_REJECTED, reason: "disk full" }).ok,
       true

@@ -93,7 +93,9 @@ describe("@jolly-pixel/studio bundle", () => {
     const closure = new Set([entry]);
     for (const chunk of closure) {
       for (const name of chunk.imports) {
-        closure.add(chunks.get(name)!);
+        const outputChunk = chunks.get(name);
+        assert.ok(outputChunk);
+        closure.add(outputChunk);
       }
     }
 
@@ -164,18 +166,24 @@ describe("@jolly-pixel/studio bundle", () => {
         `${name} loads another page's entry chunk`
       );
     }
-    assert.strictEqual(chunksWith(eager.get("voxel-map")!, kThreeCore).length, 1);
+    const voxelMap = eager.get("voxel-map");
+    assert.ok(voxelMap);
+    const voxelMapThree = chunksWith(voxelMap, kThreeCore);
+    assert.strictEqual(voxelMapThree.length, 1);
     for (const name of ["scene", "voxel-model", "preview"]) {
-      assert.deepStrictEqual(
-        chunksWith(eager.get(name)!, kThreeCore),
-        chunksWith(eager.get("voxel-map")!, kThreeCore)
-      );
+      const page = eager.get(name);
+      assert.ok(page);
+      assert.deepStrictEqual(chunksWith(page, kThreeCore), voxelMapThree);
     }
   });
 
   test("maps each module a script may import to a chunk sharing the player's three.js", () => {
-    const { imports } = PlayerPage.parse(pages.get("play")!);
-    const player = chunksWith(eager.get("play")!, kThreeCore);
+    const playPage = pages.get("play");
+    assert.ok(playPage !== undefined);
+    const { imports } = PlayerPage.parse(playPage);
+    const play = eager.get("play");
+    assert.ok(play);
+    const player = chunksWith(play, kThreeCore);
 
     assert.deepStrictEqual(
       Object.keys(imports).sort(),
@@ -198,11 +206,15 @@ describe("@jolly-pixel/studio bundle", () => {
   });
 
   test("loads the ui every page starts with from one shared chunk", () => {
-    const shell = chunksWith(eager.get("index")!, kUiModule);
+    const index = eager.get("index");
+    assert.ok(index);
+    const shell = chunksWith(index, kUiModule);
 
     assert.strictEqual(shell.length, 1);
     for (const name of editorPages) {
-      assert.deepStrictEqual(chunksWith(eager.get(name)!, kUiModule), shell);
+      const page = eager.get(name);
+      assert.ok(page);
+      assert.deepStrictEqual(chunksWith(page, kUiModule), shell);
     }
   });
 
@@ -211,7 +223,9 @@ describe("@jolly-pixel/studio bundle", () => {
 
     assert.deepStrictEqual([...pages.keys()].sort(), [...eager.keys()].sort());
     for (const [name, html] of pages) {
-      const defined = definedTags(eager.get(name)!);
+      const page = eager.get(name);
+      assert.ok(page);
+      const defined = definedTags(page);
       const rendered = new Set(
         Array.from(html.matchAll(kPageTag), (match) => match[1])
       );
