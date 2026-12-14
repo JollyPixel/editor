@@ -55,9 +55,29 @@ export class HierarchyDuplicateDialog extends FormDialog<
     }
 
     .mirror-axes {
+      --jolly-field-lead: 0px;
+
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--jolly-space-1, 4px);
+    }
+
+    .mirror-axes jolly-toggle {
+      --jolly-control-bg: color-mix(in oklab, var(--axis-fill) 30%, transparent);
+      --jolly-control-bg-hover: color-mix(in oklab, var(--axis-fill) 40%, transparent);
+      --jolly-control-bg-focus: color-mix(in oklab, var(--axis-fill) 50%, transparent);
+    }
+
+    .mirror-axes .x {
+      --axis-fill: var(--jolly-axis-x);
+    }
+
+    .mirror-axes .y {
+      --axis-fill: var(--jolly-axis-y);
+    }
+
+    .mirror-axes .z {
+      --axis-fill: var(--jolly-axis-z);
     }
   `;
 
@@ -155,6 +175,7 @@ export class HierarchyDuplicateDialog extends FormDialog<
         <div class="mirror-axes">
           ${kAxes.map((axis) => html`
             <jolly-toggle
+              class=${axis}
               label=${axis.toUpperCase()}
               .value=${this.mirrorAxes[axis]}
               @jolly-change=${(event: CustomEvent<JollyChangeDetail<boolean>>) => {
