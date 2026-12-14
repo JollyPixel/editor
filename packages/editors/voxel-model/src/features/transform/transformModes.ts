@@ -76,7 +76,7 @@ export const TRANSFORM_MODES: Readonly<Record<TransformMode, TransformModeSpec>>
     spaces: false,
     showsPivot: true,
     read: (block) => block.size,
-    write: (block, value) => block.resize(value)
+    write: (block, value) => block.resizeKeepingCentroidPivot(value)
   },
   pivot: {
     label: "Pivot",

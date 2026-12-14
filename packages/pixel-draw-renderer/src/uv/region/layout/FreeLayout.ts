@@ -123,10 +123,19 @@ export class FreeLayout extends SpreadLayout {
     ];
   }
 
-  withFaces(
-    faces: UVSlotMap
+  scaledFaces(
+    scale: (slot: UVSlot) => Vec2
   ): FreeLayout {
-    return new FreeLayout(faces, this.activeSlots);
+    const faces = this.faces.scaled(scale);
+
+    return faces.equals(this.faces) ? this : this.withFaces(faces);
+  }
+
+  withFaces(
+    faces: UVSlotMap,
+    activeSlots: readonly UVSlot[] = this.activeSlots
+  ): FreeLayout {
+    return new FreeLayout(faces, activeSlots);
   }
 
   #withSlot(

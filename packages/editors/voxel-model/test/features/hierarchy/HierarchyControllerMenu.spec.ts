@@ -71,6 +71,7 @@ describe("HierarchyController.openMenu", () => {
       "Duplicate",
       "-",
       "Shape",
+      "Center Pivot",
       "Material",
       "-",
       "Focus",
@@ -81,13 +82,26 @@ describe("HierarchyController.openMenu", () => {
     ]);
   });
 
+  test("offers Center Pivot only while the pivot is off the shape's centre of mass", () => {
+    const harness = createHierarchyHarness();
+    const box = harness.addBlock({ name: "Box" });
+    const cone = harness.addBlock({ name: "Cone", shape: { type: "cone", sides: 8 } });
+    function centerPivot(
+      uuid: string
+    ): boolean {
+      return listEnabledLabels(harness.controller.openMenu(uuid).items).includes("Center Pivot");
+    }
+
+    assert.deepEqual([centerPivot(box.uuid), centerPivot(cone.uuid)], [false, true]);
+  });
+
   test("offers every shape but the block's own, none without transform rights", () => {
     const harness = createHierarchyHarness();
     const block = harness.addBlock();
 
     assert.deepEqual(
       listEnabledLabels(shapeItems(harness.controller.openMenu(block.uuid).items)),
-      ["Plane", "Cylinder", "Cone", "Pyramid", "Torus"]
+      ["Plane", "Cylinder", "Cone", "Torus"]
     );
 
     harness.access.grant("hierarchy");
@@ -165,7 +179,7 @@ describe("HierarchyController.openMenu run", () => {
 
   test("adds a child under the row it was opened on", async() => {
     const harness = createHierarchyHarness({
-      name: { name: "Arm", choice: "pyramid" }
+      name: { name: "Arm", choice: "cone" }
     });
     const folderId = harness.hierarchy.createFolder("Limbs", null);
     assert.ok(folderId !== null);
@@ -179,7 +193,7 @@ describe("HierarchyController.openMenu run", () => {
     ]);
     assert.deepEqual(
       limbs.children.map((child) => [child.kind, child.shape]),
-      [["block", { type: "cone", sides: 4 }], ["folder", null]]
+      [["block", { type: "cone", sides: 8 }], ["folder", null]]
     );
   });
 

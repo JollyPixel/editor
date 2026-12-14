@@ -91,6 +91,11 @@ const kShape = {
   label: "Shape",
   icon: "block"
 };
+const kCenterPivot = {
+  id: "center-pivot",
+  label: "Center Pivot",
+  icon: "transform-pivot"
+};
 
 export interface HierarchyEditing {
   access: ModelAccessSignals;
@@ -365,6 +370,13 @@ export class HierarchyController {
       this.#writeItem(menu, DUPLICATE_ITEM, () => this.#duplicate(id)),
       "separator",
       this.#shapeBranch(menu, editing, id),
+      menu.item(
+        {
+          ...kCenterPivot,
+          disabled: !this.editable || !editing.hierarchy.canCenterPivot(id)
+        },
+        () => editing.hierarchy.centerPivot(id)
+      ),
       this.#materials.blockBranch(menu, editing, {
         blockIds: [id],
         reveal: () => this.editMaterial(id)
@@ -422,7 +434,7 @@ export class HierarchyController {
     editing: HierarchyEditing,
     id: string
   ): MenuBranch<string> {
-    const reshapable = this.editable && editing.hierarchy.canReshape(id);
+    const reshapable = this.editable && editing.hierarchy.canTransform(id);
     const current = this.#currentShape(id);
 
     return menu.branch(kShape, BLOCK_SHAPES.map((entry) => menu.item(

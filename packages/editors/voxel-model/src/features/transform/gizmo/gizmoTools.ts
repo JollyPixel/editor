@@ -67,7 +67,7 @@ export function resizeTool(
       handle.removeFromParent();
     },
     apply(block, start) {
-      block.resize(new THREE.Vector3(
+      block.resizeKeepingCentroidPivot(new THREE.Vector3(
         sizeFrom(start.size.x, handle.scale.x),
         sizeFrom(start.size.y, handle.scale.y),
         sizeFrom(start.size.z, handle.scale.z)

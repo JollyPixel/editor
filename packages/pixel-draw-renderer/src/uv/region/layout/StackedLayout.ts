@@ -235,6 +235,19 @@ export class StackedLayout extends UVLayout {
     );
   }
 
+  scaledFaces(): StackedLayout {
+    return this;
+  }
+
+  withFaces(
+    faces: UVSlotMap,
+    activeSlots: readonly UVSlot[] = this.activeSlots
+  ): StackedLayout {
+    const slot = this.#slot !== null && faces.has(this.#slot) ? this.#slot : null;
+
+    return new StackedLayout(faces, activeSlots, this.#rect, slot);
+  }
+
   resizeTargets(): UVLayoutResizeTarget[] {
     return [
       {

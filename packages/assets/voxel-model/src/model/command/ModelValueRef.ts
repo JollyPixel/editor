@@ -2,8 +2,9 @@
 import { TrackPath } from "@jolly-pixel/asset.voxel-animation/client";
 
 // Import Internal Dependencies
+import type { MaterialSurfaceJSON } from "../types.ts";
 import { MaterialSurface } from "../materials/MaterialSurface.ts";
-import type { ModelCollections } from "./ModelCollections.ts";
+import type { ModelTreeReader } from "../ModelTree.ts";
 
 // CONSTANTS
 const kNodeValueKinds = [
@@ -21,7 +22,7 @@ export type NodeValueKind = typeof kNodeValueKinds[number];
 export type ModelValueRef =
   | { kind: NodeValueKind; id: string; }
   | { kind: "material-name" | "material-parent"; id: string; }
-  | { kind: "material-surface"; id: string; field: string; }
+  | { kind: "material-surface"; id: string; field: keyof MaterialSurfaceJSON; }
   | { kind: "animation-own"; id: string; }
   | { kind: "animation-binding"; id: string; path: string; };
 
@@ -39,7 +40,7 @@ export function modelValueKey(
 }
 
 export function readModelValue(
-  tree: ModelCollections,
+  tree: ModelTreeReader,
   ref: ModelValueRef
 ): unknown {
   switch (ref.kind) {
@@ -62,7 +63,7 @@ export function readModelValue(
     case "material-parent":
       return tree.materials.get(ref.id)?.parentId;
     case "material-surface":
-      return Reflect.get(tree.materials.material(ref.id)?.surface ?? {}, ref.field);
+      return tree.materials.material(ref.id)?.surface[ref.field];
     case "animation-own":
       return tree.animationSets.get(ref.id)?.own === true;
     case "animation-binding":

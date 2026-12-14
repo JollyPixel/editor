@@ -45,7 +45,7 @@ export interface ShapeFieldEditing {
   access: ModelAccessSignals;
   document: ModelDocument;
   selection: BlockSelectionStore;
-  hierarchy: Pick<ModelHierarchy, "reshape" | "canReshape">;
+  hierarchy: Pick<ModelHierarchy, "reshape" | "canTransform">;
   lock: Pick<TransformLock, "subscribe">;
 }
 
@@ -87,7 +87,7 @@ export class ShapeField extends LitElement {
   get #disabled(): boolean {
     const id = this.#editing?.selection.selected ?? null;
 
-    return id === null || this.#editing?.hierarchy.canReshape(id) !== true;
+    return id === null || this.#editing?.hierarchy.canTransform(id) !== true;
   }
 
   attach(

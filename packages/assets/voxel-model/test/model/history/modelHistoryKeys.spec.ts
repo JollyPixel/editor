@@ -8,7 +8,7 @@ import { CommandHistory } from "@jolly-pixel/history";
 // Import Internal Dependencies
 import { ModelDocument, type ModelChange } from "#src/model/ModelDocument.ts";
 import { BlockTransform } from "#src/model/nodes/BlockTransform.ts";
-import { BlockUvLayouts } from "#src/model/nodes/BlockUvLayouts.ts";
+import { BlockNet } from "#src/model/uv/BlockNet.ts";
 import type { ModelTreeReader } from "#src/model/ModelTree.ts";
 
 // CONSTANTS
@@ -111,7 +111,14 @@ describe("model history round trips", () => {
       document.transform(
         ids.hand,
         BlockTransform.create({ scale: { x: 2, y: 1, z: 1 } }),
-        { x: true, y: false, z: false }
+        { flipAxes: { x: true, y: false, z: false } }
+      );
+    },
+    "resize a block with its UV layout": ({ document, ids }) => {
+      document.transform(
+        ids.leg,
+        BlockTransform.create({ size: { x: 2, y: 1, z: 1 } }),
+        { uv: { state: "stacked", rect: { x: 48, y: 0, width: 8, height: 8 } } }
       );
     },
     "change a UV layout": ({ document, ids }) => {
@@ -124,9 +131,9 @@ describe("model history round trips", () => {
       document.updateShape(
         ids.leg,
         { type: "plane" },
-        BlockUvLayouts.net({ x: 48, y: 0 }, { type: "plane" })
+        BlockNet.create({ x: 48, y: 0 }, { type: "plane" })
       );
-      document.updateShape(ids.leg, { type: "box" }, BlockUvLayouts.net({ x: 64, y: 0 }));
+      document.updateShape(ids.leg, { type: "box" }, BlockNet.create({ x: 64, y: 0 }));
     },
     "assign and clear a material": ({ document, ids }) => {
       document.assignMaterial(ids.leg, ids.glass);

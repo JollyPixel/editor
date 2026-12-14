@@ -1,29 +1,39 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { UVGeometryBinding } from "@jolly-pixel/asset.pixel-art/runtime";
+import { UVRegion } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import type { ModelDocument } from "../model/index.ts";
-import { ModelCopy } from "./ModelCopy.ts";
 import {
-  ModelView,
-  type ModelViewTexture
-} from "./ModelView.ts";
+  MaterialSurface,
+  type BlockNodeJSON,
+  type MaterialSurfaceJSON,
+  type ModelTreeReader
+} from "../model/index.ts";
+import {
+  BlockBody,
+  type BlockMaterial
+} from "./blocks/BlockBody.ts";
+import { paintBlockMaterial } from "./blocks/paintBlockSurface.ts";
+import { ModelCopy } from "./ModelCopy.ts";
+import type { ModelTexture } from "./pixelModelTexture.ts";
 import type { VoxelModelView } from "./VoxelModelSource.ts";
 
-type BlockMaterial = THREE.MeshStandardMaterial;
+// CONSTANTS
+const kRegionColor = "#ffffff";
 
 export class ModelPrototype {
-  readonly #document: ModelDocument;
-  readonly #texture: ModelViewTexture;
+  readonly #tree: ModelTreeReader;
+  readonly #texture: ModelTexture;
   #blocks: THREE.Object3D | null = null;
   #baked: THREE.Object3D | null = null;
 
   constructor(
-    document: ModelDocument,
-    texture: ModelViewTexture
+    tree: ModelTreeReader,
+    texture: ModelTexture
   ) {
-    this.#document = document;
+    this.#tree = tree;
     this.#texture = texture;
   }
 
@@ -52,43 +62,7 @@ export class ModelPrototype {
   }
 
   #blocksRoot(): THREE.Object3D {
-    if (this.#blocks === null) {
-      const view = new ModelView({
-        document: this.#document,
-        texture: this.#texture
-      });
-      view.freeze();
-      const shared = new Map<string, BlockMaterial>();
-      view.root.traverse((object) => {
-        if (!isBlockMesh(object)) {
-          return;
-        }
-
-        const { material } = object;
-        const key = JSON.stringify([
-          material.color.getHex(),
-          material.emissive.getHex(),
-          material.emissiveIntensity,
-          material.roughness,
-          material.metalness,
-          material.opacity,
-          material.transparent,
-          material.depthWrite,
-          material.alphaTest,
-          material.side,
-          material.map?.id ?? null
-        ]);
-        const existing = shared.get(key);
-        if (existing === undefined) {
-          shared.set(key, object.material);
-        }
-        else if (existing !== object.material) {
-          object.material.dispose();
-          object.material = existing;
-        }
-      });
-      this.#blocks = view.root;
-    }
+    this.#blocks ??= this.#build();
 
     return this.#blocks;
   }
@@ -97,6 +71,63 @@ export class ModelPrototype {
     this.#baked ??= bakeBlocks(this.#blocksRoot()) ?? this.#blocksRoot();
 
     return this.#baked;
+  }
+
+  #build(): THREE.Object3D {
+    const { nodes } = this.#tree;
+    const root = new THREE.Group();
+    const materials = new Map<string, BlockMaterial>();
+    const bodies = new Map<string, BlockBody>();
+    for (const block of nodes.blocks()) {
+      const surface = this.#surface(block);
+      const key = MaterialSurface.KEYS.map((field) => surface[field]).join("|");
+      let material = materials.get(key);
+      if (material === undefined) {
+        material = BlockBody.createMaterial();
+        paintBlockMaterial(material, surface);
+        materials.set(key, material);
+      }
+      bodies.set(block.id, this.#body(block, material));
+    }
+    for (const [id, body] of bodies) {
+      const parentId = nodes.findTransformParent(id);
+      const parent = parentId === null ? undefined : bodies.get(parentId)?.node;
+      (parent ?? root).add(body.node);
+    }
+
+    return root;
+  }
+
+  #body(
+    block: BlockNodeJSON,
+    material: BlockMaterial
+  ): BlockBody {
+    const body = new BlockBody({
+      shape: block.shape,
+      flip: block.flipAxes,
+      size: new THREE.Vector3().copy(block.transform.size),
+      texture: this.#texture.map,
+      material
+    });
+    body.applyTransform(block.transform);
+    new UVGeometryBinding({
+      geometry: body.mesh.geometry,
+      region: UVRegion.fromLayout(block.uv, { id: block.id, color: kRegionColor }),
+      textureSize: this.#texture.size(),
+      faceRanges: body.faces
+    });
+
+    return body;
+  }
+
+  #surface(
+    block: BlockNodeJSON
+  ): MaterialSurfaceJSON {
+    const material = block.materialId === undefined ?
+      undefined :
+      this.#tree.materials.material(block.materialId);
+
+    return material?.surface ?? MaterialSurface.create();
   }
 }
 

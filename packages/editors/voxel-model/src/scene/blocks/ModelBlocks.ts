@@ -2,8 +2,10 @@
 import * as THREE from "three";
 import { Emitter } from "@openally/emitt";
 import {
+  ShapeMesh,
   removedModelNodes,
   type BlockNodeJSON,
+  type BlockShapeJSON,
   type BlockTransformJSON,
   type MaterialSurfaceJSON,
   type MirrorAxes,
@@ -18,6 +20,7 @@ import {
 } from "@jolly-pixel/asset.voxel-model/runtime";
 
 // Import Internal Dependencies
+import { plainVector3 } from "./plainVector3.ts";
 import type { BlockPoses } from "../../model/index.ts";
 import type {
   BlockSelectionStore,
@@ -279,15 +282,6 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
     }
   }
 
-  commitTransform(
-    uuid: string
-  ): void {
-    const block = this.#blocks.get(uuid);
-    if (block) {
-      this.#document.transform(uuid, block.transform);
-    }
-  }
-
   under(
     uuid: string,
     parentUuid: string | null
@@ -312,6 +306,35 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
       position: plainVector3(parent.worldToLocal(block.worldPosition)),
       scale: plainVector3(block.effectiveScale.divide(BlockNode.inheritedScale(parent))),
       rotation: plainVector3(rotation)
+    };
+  }
+
+  centeredOn(
+    uuid: string,
+    shape: BlockShapeJSON
+  ): BlockTransformJSON {
+    const { nodes } = this.#document.tree;
+    const block = nodes.block(uuid);
+    if (block === undefined) {
+      throw new Error(`No block ${uuid} to center the pivot of.`);
+    }
+
+    const { transform } = block;
+    const { rotation } = transform;
+    const pivotOffset = ShapeMesh.unit(shape).centroid(transform.size, block.flipAxes);
+    const frame = BlockNode.frame(
+      this.#restScale(nodes.findTransformParent(uuid)),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation.x, rotation.y, rotation.z)),
+      transform.scale
+    );
+    const shift = new THREE.Vector3()
+      .subVectors(pivotOffset, transform.pivotOffset)
+      .applyMatrix4(frame);
+
+    return {
+      ...transform,
+      position: plainVector3(shift.add(transform.position)),
+      pivotOffset
     };
   }
 
@@ -450,6 +473,21 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
     this.emit("blockRemoved", uuid);
   }
 
+  #restScale(
+    parentUuid: string | null
+  ): THREE.Vector3 {
+    const { nodes } = this.#document.tree;
+    const scale = new THREE.Vector3(1, 1, 1);
+    for (let uuid = parentUuid; uuid !== null; uuid = nodes.findTransformParent(uuid)) {
+      const parent = nodes.block(uuid);
+      if (parent !== undefined) {
+        scale.multiply(parent.transform.scale);
+      }
+    }
+
+    return scale;
+  }
+
   #parentObject(
     parentUuid: string | null
   ): THREE.Object3D {
@@ -457,14 +495,4 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
       this.#scene :
       this.#blocks.get(parentUuid)?.node ?? this.#scene;
   }
-}
-
-function plainVector3(
-  value: THREE.Vector3Like
-): THREE.Vector3Like {
-  return {
-    x: value.x,
-    y: value.y,
-    z: value.z
-  };
 }

@@ -1,9 +1,14 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
+import { roundTo } from "@jolly-pixel/utils";
 import {
   BlockShape,
+  ShapeMesh,
+  BlockTransform,
   MaterialSurface,
+  TRANSFORM_DECIMALS,
   type BlockShapeJSON,
+  type BlockTransformJSON,
   type MaterialSurfaceJSON,
   type MirrorAxes
 } from "@jolly-pixel/asset.voxel-model/client";
@@ -18,6 +23,7 @@ import {
 
 // Import Internal Dependencies
 import { PivotMarker } from "./PivotMarker.ts";
+import { plainVector3 } from "./plainVector3.ts";
 import { RenderOrder } from "../renderOrder.ts";
 import type { FlatShading } from "./FlatShading.ts";
 
@@ -156,6 +162,22 @@ export class ModelBlock extends BlockBody {
     this.#paint();
   }
 
+  get transform(): BlockTransformJSON {
+    return {
+      position: plainVector3(this.node.position),
+      pivotOffset: plainVector3(this.pivotOffset),
+      size: plainVector3(this.size),
+      scale: plainVector3(this.node.scale),
+      rotation: plainVector3(this.node.rotation)
+    };
+  }
+
+  set transform(
+    transform: BlockTransformJSON
+  ) {
+    this.applyTransform(transform);
+  }
+
   get position(): THREE.Vector3 {
     return this.node.position.clone();
   }
@@ -248,6 +270,33 @@ export class ModelBlock extends BlockBody {
       .invert();
 
     this.movePivot(center.sub(world).applyMatrix4(toNodeSpace).negate());
+  }
+
+  roundTransform(
+    decimals: number = TRANSFORM_DECIMALS
+  ): void {
+    const { position, rotation, scale } = this.node;
+
+    roundVector(position, decimals);
+    rotation.set(
+      roundAngle(rotation.x, decimals),
+      roundAngle(rotation.y, decimals),
+      roundAngle(rotation.z, decimals)
+    );
+    roundVector(scale, decimals);
+    this.moveBoxAroundPivot(roundVector(this.pivotOffset, decimals));
+  }
+
+  resizeKeepingCentroidPivot(
+    size: THREE.Vector3
+  ): void {
+    const centered = BlockTransform.isCentered(this.transform, this.shape, this.flip);
+    this.resize(size);
+    if (centered) {
+      this.movePivot(new THREE.Vector3().copy(
+        ShapeMesh.unit(this.shape).centroid(this.size, this.flip)
+      ));
+    }
   }
 
   override rebuild(
@@ -346,4 +395,24 @@ export class ModelBlock extends BlockBody {
     this.mesh.remove(ghost);
     ghost.material.dispose();
   }
+}
+
+function roundVector(
+  vector: THREE.Vector3,
+  decimals: number
+): THREE.Vector3 {
+  return vector.set(
+    roundTo(vector.x, decimals),
+    roundTo(vector.y, decimals),
+    roundTo(vector.z, decimals)
+  );
+}
+
+function roundAngle(
+  radians: number,
+  decimals: number
+): number {
+  return THREE.MathUtils.degToRad(
+    roundTo(THREE.MathUtils.radToDeg(radians), decimals)
+  );
 }

@@ -16,7 +16,7 @@ import type { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import {
   ModelPrototype,
   pixelModelTexture,
-  type ModelViewTexture,
+  type ModelTexture,
   type VoxelModelSource,
   type VoxelModelViewOptions
 } from "@jolly-pixel/asset.voxel-model/runtime";
@@ -41,7 +41,7 @@ export class VoxelModelViewer implements VoxelModelSource {
   ] as const;
 
   readonly document: ModelDocument;
-  readonly texture: ModelViewTexture;
+  readonly texture: ModelTexture;
   readonly ready: Promise<void>;
   readonly #model: AssetLease<ModelDocument>;
   readonly #pixels: AssetLease<PixelDocument>;
@@ -80,7 +80,7 @@ export class VoxelModelViewer implements VoxelModelSource {
     const { canvas, texture } = pixelModelTexture(pixels);
     this.#canvas = canvas;
     this.texture = texture;
-    this.#prototype = new ModelPrototype(this.document, texture);
+    this.#prototype = new ModelPrototype(this.document.tree, texture);
     this.#unsubscribe = [
       this.document.subscribe("change", this.#rebuild),
       this.document.subscribe("reset", this.#rebuild),

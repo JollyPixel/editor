@@ -42,7 +42,8 @@ export const voxelModelCommandSchema = z.discriminatedUnion("action", [
   commandVariant("node-transformed", {
     id: z.string(),
     transform: blockTransformSchema,
-    flipAxes: z.optional(mirrorAxesSchema)
+    flipAxes: z.optional(mirrorAxesSchema),
+    uv: z.optional(uvLayoutSchema)
   }),
   commandVariant("node-uv-changed", {
     id: z.string(),

@@ -53,6 +53,12 @@ interface MenuButton {
   disabled?: boolean;
 }
 
+interface ViewToggle {
+  field: "grid" | "highlights";
+  icon: IconName;
+  label: string;
+}
+
 // CONSTANTS
 const kEffects: readonly EffectOption[] = [
   {
@@ -135,7 +141,41 @@ export class ViewBar extends LitElement {
           label: "Effects"
         })}
       </div>
+      <span class="separator" role="separator" aria-orientation="vertical"></span>
+      <div class="group" role="group" aria-label="Display">
+        ${this.#toggle(editing, {
+          field: "grid",
+          icon: "view-grid",
+          label: "Grid"
+        })}
+        ${this.#toggle(editing, {
+          field: "highlights",
+          icon: "view-highlights",
+          label: "Highlights"
+        })}
+      </div>
       ${Object.values(this.#menus)}
+    `;
+  }
+
+  #toggle(
+    editing: ViewBarEditing,
+    toggle: ViewToggle
+  ): TemplateResult {
+    const { field, icon, label } = toggle;
+    const { view } = editing;
+    const active = view.settings[field];
+
+    return html`
+      <jolly-button
+        data-tool=${field}
+        icon=${icon}
+        icon-only
+        label=${label}
+        title=${label}
+        .pressed=${active}
+        @click=${() => view.update({ [field]: !active })}
+      ></jolly-button>
     `;
   }
 

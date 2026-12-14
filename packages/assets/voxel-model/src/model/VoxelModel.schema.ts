@@ -4,7 +4,7 @@ import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import { materialSurfaceSchema } from "./materials/MaterialSurface.ts";
-import { BLOCK_SHAPE_PARAMETERS } from "./nodes/BlockShape.ts";
+import { BLOCK_SHAPE_PARAMETERS } from "./shape/BlockShape.ts";
 
 // CONSTANTS
 const kNullableIdSchema = z.nullable(z.string());

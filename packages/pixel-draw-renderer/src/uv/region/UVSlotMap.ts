@@ -9,6 +9,7 @@ import {
   geometryAt,
   geometryKey,
   isRectGeometry,
+  geometryRotation,
   mirrorRect,
   quarterTurn,
   boundingRect,
@@ -83,6 +84,33 @@ export class UVSlotMap {
     entries: ReadonlyMap<UVSlot, UVGeometry>
   ): UVSlotMap {
     return this.#mapped((geometry, slot) => entries.get(slot) ?? geometry);
+  }
+
+  reslotted(
+    slots: readonly UVSlot[],
+    added: (slot: UVSlot) => UVGeometry
+  ): UVSlotMap {
+    return new UVSlotMap(
+      Object.fromEntries(
+        slots.map((slot) => [slot, this.#slots.get(slot) ?? added(slot)])
+      )
+    );
+  }
+
+  scaled(
+    scale: (slot: UVSlot) => Vec2
+  ): UVSlotMap {
+    return this.#mapped((geometry, slot) => {
+      const rect = boundingRect(geometry);
+      const factor = scale(slot);
+      const turned = geometryRotation(geometry) % 2 === 1;
+
+      return geometryAt(geometry, {
+        ...rect,
+        width: Math.max(1, Math.round(rect.width * (turned ? factor.y : factor.x))),
+        height: Math.max(1, Math.round(rect.height * (turned ? factor.x : factor.y)))
+      });
+    });
   }
 
   stackedAt(

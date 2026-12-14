@@ -114,6 +114,21 @@ describe("voxelModelCommandProtocol", () => {
     assert.strictEqual(accepts({ ...command, shape: { type: "cylinder", sides: 8, thickness: 0.5 } }), false);
   });
 
+  test("treats uv on node-transformed as optional", () => {
+    const command = {
+      ...kHeader,
+      action: "node-transformed",
+      id: "node-1",
+      transform: TRANSFORM
+    };
+
+    assert.strictEqual(
+      accepts({ ...command, uv: { state: "stacked", rect: { x: 0, y: 0, width: 16, height: 16 } } }),
+      true
+    );
+    assert.strictEqual(accepts({ ...command, uv: { state: "stacked" } }), false);
+  });
+
   test("treats flipAxes on node-transformed as optional", () => {
     const command = {
       ...kHeader,

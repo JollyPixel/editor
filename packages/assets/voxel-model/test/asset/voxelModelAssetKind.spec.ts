@@ -16,7 +16,7 @@ import {
   voxelModelAssetKind,
   VoxelModelState
 } from "#src/asset/voxelModelAssetKind.ts";
-import { BlockUvLayouts } from "#src/model/nodes/BlockUvLayouts.ts";
+import { BlockNet } from "#src/model/uv/BlockNet.ts";
 import { voxelModelCommandSchema } from "#src/network/VoxelModelCommand.schema.ts";
 import {
   blockAdded,
@@ -91,7 +91,7 @@ describe("VoxelModelState", () => {
       action: "node-shape-changed",
       id: "floor",
       shape: { type: "plane" },
-      uv: BlockUvLayouts.net(undefined, { type: "plane" })
+      uv: BlockNet.create(undefined, { type: "plane" })
     });
 
     const reloaded = new VoxelModelState();
@@ -179,7 +179,7 @@ describe("VOXEL_MODEL_FILE.decode", () => {
           parentId: null,
           name: "Block",
           transform: { size: { x: 2 } },
-          uv: BlockUvLayouts.net()
+          uv: BlockNet.create()
         }
       ],
       materials: [],

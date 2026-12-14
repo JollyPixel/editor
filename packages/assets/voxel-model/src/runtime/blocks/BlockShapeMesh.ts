@@ -46,6 +46,10 @@ export class BlockShapeMesh {
     return { ...this.#built.shape };
   }
 
+  get flip(): MirrorAxes {
+    return { ...this.#built.flip };
+  }
+
   get size(): THREE.Vector3 {
     return this.#size.clone();
   }

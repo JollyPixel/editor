@@ -4,7 +4,7 @@ import {
   BlockFlip,
   BlockShape,
   BlockTransform,
-  BlockUvLayouts,
+  BlockNet,
   type AddFolderOptions,
   type BlockShapeJSON,
   type BlockTransformJSON,
@@ -31,6 +31,10 @@ export interface BlockPoses {
     uuids: Iterable<string>,
     axes: MirrorAxes
   ): NodeTransformJSON[];
+  centeredOn(
+    uuid: string,
+    shape: BlockShapeJSON
+  ): BlockTransformJSON;
 }
 
 export interface HierarchyRecorder {
@@ -89,7 +93,7 @@ export class ModelHierarchy {
     return this.#access.current.has("hierarchy");
   }
 
-  canReshape(
+  canTransform(
     id: string
   ): boolean {
     return this.#access.current.has("transforms") &&
@@ -138,14 +142,14 @@ export class ModelHierarchy {
     if (!this.editable) {
       return null;
     }
-    const layouts = new BlockUvLayouts([...this.#document.tree.nodes.blocks()].map((block) => block.uv));
+    const space = BlockNet.spaceAround(this.#textureSize(), this.#document.tree.nodes.blocks());
 
     return this.#document.addBlock({
       name,
       parentId,
-      transform: BlockTransform.create(),
+      transform: BlockTransform.centered(shape),
       shape,
-      uv: layouts.nextNet(this.#textureSize(), shape)
+      uv: BlockNet.next(space, shape)
     });
   }
 
@@ -156,22 +160,80 @@ export class ModelHierarchy {
     const { tree } = this.#document;
     const block = tree.nodes.block(id);
     if (
-      !this.canReshape(id) ||
+      !this.canTransform(id) ||
       block === undefined ||
       BlockShape.same(block.shape, shape)
     ) {
       return false;
     }
 
-    const others = new BlockUvLayouts(
-      [...tree.nodes.blocks()].filter((each) => each.id !== id).map((each) => each.uv)
+    const others = BlockNet.spaceAround(this.#textureSize(), tree.nodes.blocks(), id);
+    const { transform, flipAxes } = block;
+    const pivot = BlockTransform.isCentered(transform, block.shape, flipAxes) &&
+      !BlockTransform.isCentered(transform, shape, flipAxes) ?
+      this.#poses.centeredOn(id, shape) :
+      null;
+
+    return this.#edits.record(`Set shape of ${block.name}`, () => {
+      const reshaped = this.#document.updateShape(
+        id,
+        shape,
+        BlockNet.reshaped(block.uv, block.shape, shape, others)
+      );
+      if (reshaped && pivot !== null) {
+        this.#document.transform(id, pivot);
+      }
+
+      return reshaped;
+    });
+  }
+
+  transform(
+    id: string,
+    transform: BlockTransformJSON
+  ): boolean {
+    const { nodes } = this.#document.tree;
+    const block = nodes.block(id);
+    if (block === undefined || !this.canTransform(id)) {
+      return false;
+    }
+
+    const uv = BlockNet.resized(
+      block.uv,
+      block.transform.size,
+      transform.size,
+      BlockNet.spaceAround(this.#textureSize(), nodes.blocks(), id)
     );
 
-    return this.#document.updateShape(
+    return this.#edits.record(null, () => this.#document.transform(
       id,
-      shape,
-      others.reshaped(block.uv, block.shape, shape, this.#textureSize())
-    );
+      transform,
+      uv === block.uv ? {} : { uv }
+    ));
+  }
+
+  canCenterPivot(
+    id: string
+  ): boolean {
+    const block = this.#document.tree.nodes.block(id);
+
+    return this.canTransform(id) &&
+      block !== undefined &&
+      !BlockTransform.isCentered(block.transform, block.shape, block.flipAxes);
+  }
+
+  centerPivot(
+    id: string
+  ): boolean {
+    const block = this.#document.tree.nodes.block(id);
+    if (block === undefined || !this.canCenterPivot(id)) {
+      return false;
+    }
+
+    return this.#edits.record(`Center pivot of ${block.name}`, () => this.#document.transform(
+      id,
+      this.#poses.centeredOn(id, block.shape)
+    ));
   }
 
   createFolder(
@@ -269,7 +331,7 @@ export class ModelHierarchy {
           mirrorAxes
         );
         for (const { id, transform } of mirrored) {
-          this.#document.transform(id, transform, mirrorAxes);
+          this.#document.transform(id, transform, { flipAxes: mirrorAxes });
         }
       }
 

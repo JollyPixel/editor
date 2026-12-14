@@ -81,6 +81,25 @@ export abstract class UVLayout {
     return this;
   }
 
+  reslotted(
+    slots: readonly UVSlot[],
+    added: (slot: UVSlot) => UVGeometry
+  ): UVLayout {
+    return this.withFaces(
+      this.faces.reslotted(slots, added),
+      slots.filter((slot) => !this.faces.has(slot) || this.activeSlots.includes(slot))
+    );
+  }
+
+  abstract scaledFaces(
+    scale: (slot: UVSlot) => Vec2
+  ): UVLayout;
+
+  abstract withFaces(
+    faces: UVSlotMap,
+    activeSlots?: readonly UVSlot[]
+  ): UVLayout;
+
   abstract get bounds(): SelectionRect;
 
   abstract slotRect(

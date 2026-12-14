@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { BlockUvLayouts } from "@jolly-pixel/asset.voxel-model/client";
+import { BlockNet } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
 import {
@@ -59,6 +59,34 @@ describe("ModelHierarchy undo steps", () => {
     assert.equal(history.state("texture").canUndo, true);
   });
 
+  test("undoes a reshape that carried the pivot along in one step", () => {
+    const { document, history, hierarchy } = createHarness();
+    const uuid = hierarchy.createBlock("Spire", null);
+    assert.ok(uuid);
+    const before = document.tree.nodes.block(uuid);
+
+    hierarchy.reshape(uuid, { type: "cone", sides: 8 });
+
+    assert.equal(history.state("texture").undoLabel, "Set shape of Spire");
+    assert.equal(history.undo("texture"), true);
+    assert.deepEqual(document.tree.nodes.block(uuid), before);
+  });
+
+  test("undoes a resize and the UV net that followed it in one step", () => {
+    const { document, history, hierarchy } = createHarness();
+    const uuid = hierarchy.createBlock("Crate", null);
+    assert.ok(uuid);
+    const before = document.tree.nodes.block(uuid);
+    assert.ok(before);
+
+    hierarchy.transform(uuid, { ...before.transform, size: { x: 2, y: 1, z: 1 } });
+
+    assert.notDeepEqual(document.tree.nodes.block(uuid)?.uv, before.uv);
+    assert.equal(history.state("texture").undoCount, 2);
+    assert.equal(history.undo("texture"), true);
+    assert.deepEqual(document.tree.nodes.block(uuid), before);
+  });
+
   test("undoes a delete that kept its children in one step", () => {
     const { addBlock, document, history, hierarchy } = createHarness();
     const body = addBlock({ name: "Body" });
@@ -104,7 +132,7 @@ describe("ModelHierarchy undo steps", () => {
     document.transform(body.uuid, { ...rest, position: { x: 4, y: 0, z: 0 } });
     const steps = kScopes.map((scope) => history.state(scope).undoCount);
 
-    const uv = BlockUvLayouts.net({ x: 32, y: 0 });
+    const uv = BlockNet.create({ x: 32, y: 0 });
     document.updateUv(body.uuid, uv);
 
     assert.deepEqual(kScopes.map((scope) => history.state(scope).undoCount), steps);

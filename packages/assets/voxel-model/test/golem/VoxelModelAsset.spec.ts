@@ -23,7 +23,11 @@ import { PEER_FIELD_LOCK_KEY } from "@jolly-pixel/network/client";
 import { UVRegion } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import { voxelModelAssetKind } from "#src/index.ts";
+import {
+  BlockNet,
+  ShapeMesh,
+  voxelModelAssetKind
+} from "#src/index.ts";
 import {
   materialFieldLockPath,
   VOXEL_MODEL_PRESENCE_KEYS
@@ -113,6 +117,68 @@ describe("VoxelModelAsset", () => {
     assert.equal(room.presence[VOXEL_MODEL_PRESENCE_KEYS.block], arm.id);
     await assert.rejects(
       model.addBlocks({ blocks: [{ name: "Leg", material: "Gold" }] }),
+      UnknownEntryError
+    );
+  });
+
+  test("pivots a block without a pivot on its shape's centre of mass", async() => {
+    const { model } = await openWorkshop();
+
+    const [spire, pinned] = await model.addBlocks({
+      blocks: [
+        {
+          name: "Spire",
+          shape: { type: "cone", sides: 8 },
+          transform: { size: { x: 1, y: 4, z: 1 } }
+        },
+        {
+          name: "Pinned",
+          shape: { type: "cone", sides: 8 },
+          transform: { pivotOffset: { x: 0, y: 0, z: 0 } }
+        }
+      ]
+    });
+    await model.settled();
+
+    assert.deepEqual(model.tree.nodes.block(spire.id)?.transform.pivotOffset, { x: 0, y: -1, z: 0 });
+    assert.deepEqual(model.tree.nodes.block(pinned.id)?.transform.pivotOffset, { x: 0, y: 0, z: 0 });
+  });
+
+  test("resizes blocks around their centre, their UV faces keeping their pixels per voxel", async() => {
+    const { model } = await openWorkshop();
+    const [crate, pinned] = await model.addBlocks({
+      blocks: [
+        { name: "Crate" },
+        { name: "Pinned", transform: { pivotOffset: { x: 0.5, y: 0, z: 0 } } }
+      ]
+    });
+    await model.settled();
+    const before = model.tree.nodes.block(crate.id);
+    assert.ok(before);
+    const wide = { x: 2, y: 1, z: 1 };
+
+    const [resized] = await model.resizeBlocks({
+      blocks: [
+        { block: "Crate", size: wide },
+        { block: pinned.id, size: wide }
+      ]
+    });
+    await model.settled();
+
+    const after = model.tree.nodes.block(crate.id);
+    assert.ok(after);
+    const front = after.uv.faces?.front;
+    assert.ok(front !== undefined && !("shape" in front));
+    assert.deepEqual(after.transform, {
+      ...before.transform,
+      size: wide,
+      pivotOffset: ShapeMesh.unit(before.shape).centroid(wide)
+    });
+    assert.deepEqual([front.width, front.height], [32, 16]);
+    assert.deepEqual(resized, { id: crate.id, name: "Crate", uv: BlockNet.bounds(after.uv) });
+    assert.deepEqual(model.tree.nodes.block(pinned.id)?.transform.pivotOffset, { x: 0.5, y: 0, z: 0 });
+    await assert.rejects(
+      model.resizeBlocks({ blocks: [{ block: "Missing", size: wide }] }),
       UnknownEntryError
     );
   });

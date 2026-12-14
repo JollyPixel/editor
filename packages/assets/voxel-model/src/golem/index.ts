@@ -9,8 +9,10 @@ export * from "./VoxelModelAsset.ts";
 export type {
   AddBlocksInput,
   AddMaterialsInput,
+  BlockResize,
   BlockSpec,
-  MaterialSpec
+  MaterialSpec,
+  ResizeBlocksInput
 } from "./ModelSpecs.ts";
 
 declare module "@jolly-pixel/golem.kit" {

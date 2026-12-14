@@ -12,6 +12,7 @@ import {
   withEdgeMoved
 } from "../netSlide.ts";
 import type { UVSlotMap } from "../UVSlotMap.ts";
+import { FreeLayout } from "./FreeLayout.ts";
 import { SpreadLayout } from "./SpreadLayout.ts";
 import type {
   UVLayout,
@@ -162,9 +163,20 @@ export class NetLayout extends SpreadLayout {
     );
   }
 
-  withFaces(
-    faces: UVSlotMap
+  scaledFaces(
+    scale: (slot: UVSlot) => Vec2
   ): NetLayout {
-    return new NetLayout(faces, this.activeSlots);
+    const faces = this.faces.scaled(scale);
+
+    return faces.equals(this.faces) ?
+      this :
+      NetLayout.unfolding(new FreeLayout(faces, this.activeSlots));
+  }
+
+  withFaces(
+    faces: UVSlotMap,
+    activeSlots: readonly UVSlot[] = this.activeSlots
+  ): NetLayout {
+    return new NetLayout(faces, activeSlots);
   }
 }

@@ -22,7 +22,7 @@ import {
   BlockNode,
   BlockShape,
   BlockTransform,
-  BlockUvLayouts,
+  BlockNet,
   holdsModelLock,
   linkedTextureId,
   MaterialSurface,
@@ -36,7 +36,8 @@ import {
 } from "../network/client.ts";
 import type {
   AddBlocksInput,
-  AddMaterialsInput
+  AddMaterialsInput,
+  ResizeBlocksInput
 } from "./ModelSpecs.ts";
 
 export interface AddedEntry {
@@ -54,6 +55,13 @@ export interface AddedBlock extends AddedEntry {
    * another block's.
    */
   shared: boolean;
+}
+
+export interface ResizedBlock extends AddedEntry {
+  /**
+   * The bounds of the block's faces on the model's texture, in pixels.
+   */
+  uv: PixelRect;
 }
 
 export class VoxelModelAsset extends GolemAsset<
@@ -76,10 +84,12 @@ export class VoxelModelAsset extends GolemAsset<
       null :
       resolveEntry("node", parent, this.tree.nodes.values()).id;
     const blocks = input.blocks.map((spec) => {
+      const shape = spec.shape ?? BlockShape.box;
+
       return {
         name: spec.name,
-        shape: spec.shape ?? BlockShape.box,
-        transform: BlockTransform.create(spec.transform),
+        shape,
+        transform: BlockTransform.centered(shape, spec.transform),
         ...spec.material === undefined ?
           {} :
           { materialId: this.#material(spec.material) }
@@ -87,11 +97,9 @@ export class VoxelModelAsset extends GolemAsset<
     });
     const texture = await this.#texture();
     const size = texture.pixels.size;
-    const { textureSize, nets } = new BlockUvLayouts(
-      Array.from(this.tree.nodes.blocks(), (block) => block.uv)
-    ).place(
+    const { textureSize, nets } = BlockNet.place(
       blocks.map(({ shape }) => shape),
-      size,
+      BlockNet.spaceAround(size, this.tree.nodes.blocks()),
       texture.pixels.maxSize
     );
     const added: AddedBlock[] = [];
@@ -124,6 +132,42 @@ export class VoxelModelAsset extends GolemAsset<
     await this.applyInBatches(commands);
 
     return added;
+  }
+
+  async resizeBlocks(
+    input: ResizeBlocksInput
+  ): Promise<ResizedBlock[]> {
+    const textureSize = (await this.#texture()).pixels.size;
+    const pending = new Map(Array.from(this.tree.nodes.blocks(), (block) => [block.id, block]));
+    const resized: ResizedBlock[] = [];
+    const commands: VoxelModelCommand[] = [];
+    for (const { block: nameOrId, size } of input.blocks) {
+      const block = resolveEntry("block", nameOrId, pending.values());
+      const { id } = block;
+      const uv = BlockNet.resized(
+        block.uv,
+        block.transform.size,
+        size,
+        BlockNet.spaceAround(textureSize, pending.values(), id)
+      );
+      const transform = BlockTransform.resized(block.transform, block.shape, size, block.flipAxes);
+      pending.set(id, { ...block, transform, uv });
+      commands.push({
+        action: "node-transformed",
+        id,
+        transform,
+        ...uv === block.uv ? {} : { uv }
+      });
+      resized.push({
+        id,
+        name: block.name,
+        uv: BlockNet.bounds(uv)
+      });
+    }
+    this.guard(commands);
+    await this.applyInBatches(commands);
+
+    return resized;
   }
 
   async addMaterials(

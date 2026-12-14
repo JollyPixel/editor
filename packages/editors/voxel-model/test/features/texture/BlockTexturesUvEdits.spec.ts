@@ -158,7 +158,7 @@ describe("BlockTextures UV edits", () => {
     uv.move(regionId, { x: 0, y: 0, width: 16, height: 16 }, "right");
     uv.move(regionId, { x: 100, y: 0, width: 16, height: 16 }, "left");
 
-    document.transform(block.uuid, block.transform, { x: true, y: false, z: false });
+    document.transform(block.uuid, block.transform, { flipAxes: { x: true, y: false, z: false } });
 
     assert.equal(readUv(block, 0)[0], 0);
     assert.equal(readUv(block, 4)[0], 100 / TEXTURE_SIZE.x);

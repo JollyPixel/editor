@@ -20,7 +20,9 @@ describe("ViewSettingsStore", () => {
       keyLight: "front-right",
       reflections: true,
       shadows: false,
-      glow: true
+      glow: true,
+      grid: true,
+      highlights: true
     });
   });
 

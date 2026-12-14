@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   BlockTransform,
-  BlockUvLayouts,
+  BlockNet,
   createVoxelModelFile,
   VOXEL_MODEL_FILE,
   VOXEL_MODEL_FILE_VERSION
@@ -37,7 +37,7 @@ describe("createVoxelModelFile", () => {
         scale: { x: 1, y: 1, z: 1 },
         rotation: { x: 0, y: 0, z: 0 }
       },
-      uv: BlockUvLayouts.net()
+      uv: BlockNet.create()
     });
   });
 

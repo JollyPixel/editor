@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { ModelCollections } from "./ModelCollections.ts";
+import type { ModelTreeReader } from "../ModelTree.ts";
 import type {
   AnimationSetLinkJSON,
   MaterialEntryJSON,
@@ -23,7 +23,7 @@ export interface ModelImage {
 }
 
 export function entryOrder(
-  tree: ModelCollections
+  tree: ModelTreeReader
 ): EntryOrder {
   return {
     nodes: collectIds(tree.nodes.values()),
@@ -33,7 +33,7 @@ export function entryOrder(
 }
 
 export function restoreModelImages(
-  tree: ModelCollections,
+  tree: ModelTreeReader,
   images: readonly ModelImage[]
 ): VoxelModelSnapshot {
   return {

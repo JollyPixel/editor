@@ -232,6 +232,22 @@ withGeometry(slot: UVSlot, geometry: UVGeometry): UVRegion
 
 Replaces one slot's geometry of a free region, as a network peer does when it receives a slot rotation. Returns `this` for any other state or a slot that is not active.
 
+### `reslotted(slots, added)`
+
+```ts
+reslotted(slots: readonly UVSlot[], added: (slot: UVSlot) => UVGeometry): UVRegion
+```
+
+Gives the region exactly `slots`, in that order, as when a mesh gains or loses faces. A face it already has keeps its geometry, a face missing from `slots` is dropped, and `added` gives the geometry of each new one. A face that was inactive stays inactive. The state is kept, and an unfolded net is not laid out again. A stacked region forgets `stackedFace` when that face is dropped.
+
+### `scaledFaces(scale)`
+
+```ts
+scaledFaces(scale: (slot: UVSlot) => Vec2): UVRegion
+```
+
+Multiplies each face's width by `scale(slot).x` and its height by `scale(slot).y`, swapping the two for a quarter-turned face, rounded to whole pixels and never below 1px. A free region resizes each face in place from its top-left corner. An unfolded region is laid out again from the top-left corner of its `bounds`. A stacked region is returned unchanged, and so is any region whose faces keep their size.
+
 ### `movedTo(position, slot?)`
 
 ```ts

@@ -4,7 +4,7 @@ import type { NetworkCommandHeader } from "@jolly-pixel/network";
 // Import Internal Dependencies
 import { BlockFlip } from "#src/model/nodes/BlockFlip.ts";
 import { BlockTransform } from "#src/model/nodes/BlockTransform.ts";
-import { BlockShape } from "#src/model/nodes/BlockShape.ts";
+import { BlockShape } from "#src/model/shape/BlockShape.ts";
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
 import type {
   BlockNodeJSON,

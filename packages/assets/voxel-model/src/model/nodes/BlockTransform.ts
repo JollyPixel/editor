@@ -2,11 +2,20 @@
 import type { AnimationSample } from "@jolly-pixel/asset.voxel-animation/client";
 
 // Import Internal Dependencies
-import type { BlockTransformJSON } from "../types.ts";
+import type {
+  BlockShapeJSON,
+  BlockTransformJSON,
+  MirrorAxes,
+  Vector3JSON
+} from "../types.ts";
 import { blockTransformSchema } from "../VoxelModel.schema.ts";
+import { ShapeMesh } from "../shape/ShapeMesh.ts";
+import { BlockFlip } from "./BlockFlip.ts";
 import { Vector3 } from "./Vector3.ts";
 
 // CONSTANTS
+export const TRANSFORM_DECIMALS = 2;
+
 const kDegreesToRadians = Math.PI / 180;
 const kTransformKeys = [
   "position",
@@ -28,6 +37,41 @@ export class BlockTransform {
       rotation: { x: 0, y: 0, z: 0 },
       ...overrides
     });
+  }
+
+  static centered(
+    shape: BlockShapeJSON,
+    overrides: Partial<BlockTransformJSON> = {}
+  ): BlockTransformJSON {
+    const transform = BlockTransform.create(overrides);
+
+    return overrides.pivotOffset === undefined ?
+      { ...transform, pivotOffset: ShapeMesh.unit(shape).centroid(transform.size) } :
+      transform;
+  }
+
+  static resized(
+    transform: BlockTransformJSON,
+    shape: BlockShapeJSON,
+    size: Vector3JSON,
+    flip: Readonly<MirrorAxes> = BlockFlip.none
+  ): BlockTransformJSON {
+    const pivotOffset = BlockTransform.isCentered(transform, shape, flip) ?
+      ShapeMesh.unit(shape).centroid(size, flip) :
+      transform.pivotOffset;
+
+    return BlockTransform.#clone({ ...transform, size, pivotOffset });
+  }
+
+  static isCentered(
+    transform: BlockTransformJSON,
+    shape: BlockShapeJSON,
+    flip: Readonly<MirrorAxes> = BlockFlip.none
+  ): boolean {
+    return Vector3.same(
+      Vector3.round(transform.pivotOffset, TRANSFORM_DECIMALS),
+      Vector3.round(ShapeMesh.unit(shape).centroid(transform.size, flip), TRANSFORM_DECIMALS)
+    );
   }
 
   static compact(
