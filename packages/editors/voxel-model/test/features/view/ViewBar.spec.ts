@@ -117,6 +117,19 @@ describe("ViewBar", () => {
     assert.equal(effect(menu("effects-menu"), "glow").checked, !glow);
   });
 
+  test("toggles the grid and the highlights from pressed buttons", async() => {
+    const { view, bar, button } = await mountViewBar();
+
+    for (const field of ["grid", "highlights"] as const) {
+      assert.equal(button(field).pressed, true, field);
+      button(field).click();
+      await bar.updateComplete;
+
+      assert.equal(view.settings[field], false, field);
+      assert.equal(button(field).pressed, false, field);
+    }
+  });
+
   test("disables shadows and reflections under flat lighting", async() => {
     const { view, bar, menu } = await mountViewBar();
 

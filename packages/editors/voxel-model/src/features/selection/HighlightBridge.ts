@@ -6,7 +6,7 @@ import {
   PeerHighlights,
   createListedColorAllocator
 } from "@jolly-pixel/three";
-import { PeerMarkSync } from "@jolly-pixel/ui";
+import { PeerMarkSync, PeerMarks } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { ModelBlock, ModelBlocks } from "../../scene/blocks/index.ts";
@@ -42,6 +42,7 @@ export class HighlightBridge {
   #peerSelections: PeerMarkSync<string>;
   #peerHovers: PeerMarkSync<string>;
   #subscriptions: Array<() => void>;
+  #shown = true;
 
   #onBlockAdded = (
     block: ModelBlock
@@ -58,23 +59,24 @@ export class HighlightBridge {
   #onSelect = (
     uuid: string | null
   ): void => {
+    const shown = this.#shown ? uuid : null;
     this.#selectedBlock?.hideSelectionGhost();
-    this.#selectedBlock = uuid === null ? null : this.#blocks.get(uuid) ?? null;
+    this.#selectedBlock = shown === null ? null : this.#blocks.get(shown) ?? null;
     this.#selectedBlock?.showSelectionGhost();
-    this.#meshHighlight.select(uuid);
+    this.#meshHighlight.select(shown);
   };
 
   #onHover = (
     uuid: string | null
   ): void => {
-    this.#meshHighlight.hover(uuid);
+    this.#meshHighlight.hover(this.#shown ? uuid : null);
   };
 
   #onEmphasize = (
     uuids: readonly string[]
   ): void => {
     this.#meshHighlight.emphasize(
-      uuids.filter((uuid) => this.#blocks.get(uuid) !== undefined)
+      uuids.filter((uuid) => this.#shown && this.#blocks.get(uuid) !== undefined)
     );
   };
 
@@ -122,11 +124,7 @@ export class HighlightBridge {
     for (const block of this.#blocks.values()) {
       this.#onBlockAdded(block);
     }
-    this.#onSelect(this.#selection.selected);
-    this.#onHover(this.#selection.hovered);
-    this.#onEmphasize(this.#selection.emphasized);
-    this.#peerSelections.apply(this.#presence.blockSelections);
-    this.#peerHovers.apply(this.#presence.blockHovers);
+    this.#show();
 
     this.#subscriptions = [
       this.#blocks.subscribe("blockAdded", this.#onBlockAdded),
@@ -136,13 +134,26 @@ export class HighlightBridge {
       this.#selection.subscribe("emphasize", this.#onEmphasize),
       this.#presence.subscribe(
         "blockSelectionsChange",
-        (marks) => this.#peerSelections.apply(marks)
+        (marks) => this.#peerSelections.apply(this.#peerMarks(marks))
       ),
       this.#presence.subscribe(
         "blockHoversChange",
-        (marks) => this.#peerHovers.apply(marks)
+        (marks) => this.#peerHovers.apply(this.#peerMarks(marks))
       )
     ];
+  }
+
+  get shown(): boolean {
+    return this.#shown;
+  }
+
+  set shown(
+    shown: boolean
+  ) {
+    if (this.#shown !== shown) {
+      this.#shown = shown;
+      this.#show();
+    }
   }
 
   readonly update = (): void => {
@@ -155,5 +166,19 @@ export class HighlightBridge {
       unsubscribe();
     }
     this.#meshHighlight.dispose();
+  }
+
+  #show(): void {
+    this.#onSelect(this.#selection.selected);
+    this.#onHover(this.#selection.hovered);
+    this.#onEmphasize(this.#selection.emphasized);
+    this.#peerSelections.apply(this.#peerMarks(this.#presence.blockSelections));
+    this.#peerHovers.apply(this.#peerMarks(this.#presence.blockHovers));
+  }
+
+  #peerMarks(
+    marks: PeerMarks<string>
+  ): PeerMarks<string> {
+    return this.#shown ? marks : new PeerMarks();
   }
 }

@@ -156,7 +156,8 @@ export class ModelEditorScene extends Systems.Scene {
     } = this.#options;
 
     const scene = this.world.sceneManager.graph.scene;
-    scene.add(createModelGrid());
+    const grid = createModelGrid();
+    scene.add(grid);
 
     const camera = this.world
       .createActor("camera")
@@ -227,6 +228,7 @@ export class ModelEditorScene extends Systems.Scene {
     });
     const unfollowLit = view.follow((settings) => {
       blocks.lit = isLit(settings);
+      grid.visible = settings.grid;
     });
 
     const textures = new BlockTextures({
@@ -292,6 +294,9 @@ export class ModelEditorScene extends Systems.Scene {
       selection,
       presence
     });
+    const unfollowHighlights = view.follow((settings) => {
+      highlight.shown = settings.highlights;
+    });
     viewport.addPreDrawStep(highlight.update);
     viewport.addPreDrawStep(lighting.shadow.update);
     function invalidateShadow(): void {
@@ -335,6 +340,7 @@ export class ModelEditorScene extends Systems.Scene {
       () => waker.dispose(),
       () => this.world.renderer.removeRenderComponent(viewport),
       () => glow.dispose(),
+      unfollowHighlights,
       () => highlight.dispose(),
       () => gizmo.dispose(),
       () => collaboration.dispose(),

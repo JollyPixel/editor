@@ -77,6 +77,18 @@ export const VOXEL_MODEL_PREFERENCES = definePreferences({
       label: "Glow",
       group: "View",
       default: true
+    },
+    grid: {
+      type: "boolean",
+      label: "Grid",
+      group: "View",
+      default: true
+    },
+    highlights: {
+      type: "boolean",
+      label: "Highlights",
+      group: "View",
+      default: true
     }
   }
 });

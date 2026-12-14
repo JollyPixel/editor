@@ -176,6 +176,50 @@ describe("HighlightBridge block lifecycle", () => {
   });
 });
 
+describe("HighlightBridge shown", () => {
+  test("hides the local selection, its ghost and the local hover while hidden", () => {
+    const { selection, addBlock, highlight } = createHarness();
+    const selected = addBlock();
+    const hovered = addBlock();
+    selection.select(selected.uuid);
+    selection.hover(hovered.uuid);
+
+    highlight.shown = false;
+
+    assert.equal(findOverlay(selected)?.uuid, undefined);
+    assert.equal(findOverlay(hovered)?.uuid, undefined);
+    assert.ok(!selected.mesh.children.some((child) => child.name === "selection-texture-ghost"));
+  });
+
+  test("hides peer marks, including those that arrive while hidden", () => {
+    const { addBlock, presence, highlight } = createHarness();
+    const first = addBlock();
+    const second = addBlock();
+    presence.blockSelections = peerMarks(first.uuid);
+
+    highlight.shown = false;
+    presence.blockHovers = peerMarks(second.uuid);
+
+    assert.equal(findOverlay(first)?.uuid, undefined);
+    assert.equal(findOverlay(second)?.uuid, undefined);
+  });
+
+  test("brings back the current selection and peer marks once shown again", () => {
+    const { selection, addBlock, presence, highlight } = createHarness();
+    const selected = addBlock();
+    const peerSelected = addBlock();
+    highlight.shown = false;
+    selection.select(selected.uuid);
+    presence.blockSelections = peerMarks(peerSelected.uuid);
+
+    highlight.shown = true;
+
+    assert.ok(findOverlay(selected));
+    assert.ok(selected.mesh.children.some((child) => child.name === "selection-texture-ghost"));
+    assert.ok(findOverlay(peerSelected));
+  });
+});
+
 describe("HighlightBridge dispose", () => {
   test("stops forwarding further block and presence changes", () => {
     const { selection, addBlock, presence, highlight } = createHarness();

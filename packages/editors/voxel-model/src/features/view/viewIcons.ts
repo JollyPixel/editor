@@ -128,6 +128,47 @@ registerIcon("view-flat", svg`
   />
 `, { tone: "sky" });
 
+registerIcon("view-grid", svg`
+  <rect
+    class="tone-fill"
+    x="3"
+    y="3"
+    width="18"
+    height="18"
+    rx="3"
+  />
+  <path
+    d="M5 5h0M12 5h0M19 5h0M5 12h0M12 12h0M19 12h0M5 19h0M12 19h0M19 19h0"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+`, { tone: "amber" });
+
+registerIcon("view-highlights", svg`
+  <rect
+    class="tone-fill"
+    x="8"
+    y="8"
+    width="8"
+    height="8"
+    rx="1"
+  />
+  <rect
+    class="tone-ink"
+    x="3.5"
+    y="3.5"
+    width="17"
+    height="17"
+    rx="3"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-dasharray="4 3"
+  />
+`, { tone: "sky" });
+
 registerIcon("view-effects", svg`
   <path
     class="tone-ink"
