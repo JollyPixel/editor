@@ -3,28 +3,27 @@ import {
   CHUNK_SAMPLES,
   ChunkCoord,
   type ChunkKey
-} from "./ChunkCoord.ts";
-import { resampleHoles } from "./chunkResample.ts";
-import { tierOfSampleCount } from "./chunkTier.ts";
-import { HoleMask } from "./HoleMask.ts";
+} from "./grid/ChunkCoord.ts";
+import { tierOfSampleCount } from "./grid/chunkTier.ts";
+import { HoleMask } from "./chunk/HoleMask.ts";
 import {
   OverviewMap,
   overviewSamples,
   type OverviewReader
 } from "./OverviewMap.ts";
-import { SampleBlock } from "./SampleBlock.ts";
+import { SampleBlock } from "./sampling/SampleBlock.ts";
 import {
   dominantSlot,
   SPLAT_TEXEL_COUNT,
   SplatMap,
   uniformSplat,
   type SplatTexels
-} from "./SplatMap.ts";
+} from "./chunk/SplatMap.ts";
 import {
   CHUNK_SAMPLE_COUNT,
   TerrainChunk
-} from "./TerrainChunk.ts";
-import type { TileCoord } from "./TileCoord.ts";
+} from "./chunk/TerrainChunk.ts";
+import type { TileCoord } from "./grid/TileCoord.ts";
 
 export interface TerrainReader {
   readonly size: number;
@@ -87,7 +86,7 @@ export class Terrain implements TerrainReader {
       throw new Error(`Chunk ${coord.key} already exists.`);
     }
 
-    return this.#load(coord, heights, splat, holes);
+    return this.#load(coord, heights, splat, holes === undefined ? undefined : new HoleMask(holes));
   }
 
   addUnloadedChunk(
@@ -116,13 +115,13 @@ export class Terrain implements TerrainReader {
     const tier = tierOfSampleCount(heights.length);
     const kept = loaded === undefined || tier === null ?
       undefined :
-      resampleHoles(loaded.holes, tier);
+      loaded.holes.resample(tier);
 
     return this.#load(
       coord,
       heights,
       splat ?? loaded?.splat.copy(),
-      holes ?? kept
+      holes === undefined ? kept : new HoleMask(holes)
     );
   }
 
@@ -194,7 +193,7 @@ export class Terrain implements TerrainReader {
   ): Float32Array {
     const chunk = this.#chunks.get(tile.chunk.key);
     if (chunk === undefined) {
-      throw new Error(`Chunk ${tile.chunk.key} does not exist.`);
+      throw new Error(`Chunk ${tile.chunk.key} is not loaded.`);
     }
 
     assertTier(chunk, tile);
@@ -220,9 +219,10 @@ export class Terrain implements TerrainReader {
     tile: TileCoord,
     splat: SplatTexels
   ): SplatTexels {
+    assertSplatTier(tile);
     const chunk = this.#chunks.get(tile.chunk.key);
     if (chunk === undefined) {
-      throw new Error(`Chunk ${tile.chunk.key} does not exist.`);
+      throw new Error(`Chunk ${tile.chunk.key} is not loaded.`);
     }
 
     const previous = chunk.splat.tile(tile.x, tile.z);
@@ -236,6 +236,7 @@ export class Terrain implements TerrainReader {
     tile: TileCoord,
     splat: SplatTexels
   ): boolean {
+    assertSplatTier(tile);
     if (this.has(tile.chunk)) {
       throw new Error(`Chunk ${tile.chunk.key} is loaded; write its splat tile instead.`);
     }
@@ -249,7 +250,7 @@ export class Terrain implements TerrainReader {
   ): Uint8Array {
     const chunk = this.#chunks.get(tile.chunk.key);
     if (chunk === undefined) {
-      throw new Error(`Chunk ${tile.chunk.key} does not exist.`);
+      throw new Error(`Chunk ${tile.chunk.key} is not loaded.`);
     }
 
     assertTier(chunk, tile);
@@ -300,14 +301,9 @@ export class Terrain implements TerrainReader {
     coord: ChunkCoord,
     heights: Float32Array,
     splat: SplatTexels | undefined,
-    holes: Uint8Array | undefined
+    holes: HoleMask | undefined
   ): TerrainChunk {
-    const chunk = new TerrainChunk(
-      coord,
-      heights,
-      new SplatMap(splat),
-      holes === undefined ? undefined : new HoleMask(holes)
-    );
+    const chunk = new TerrainChunk(coord, heights, new SplatMap(splat), holes);
     const materials = splat === undefined ?
       this.overview.materials(coord) :
       chunk.splat.overviewMaterials();
@@ -348,5 +344,13 @@ function assertTier(
 ): void {
   if (tile.tier !== chunk.tier) {
     throw new Error(`Tile ${tile.key} is at x${tile.tier}, its chunk at x${chunk.tier}.`);
+  }
+}
+
+function assertSplatTier(
+  tile: TileCoord
+): void {
+  if (tile.tier !== 1) {
+    throw new Error(`Splat tile ${tile.key} is at x${tile.tier}; splat maps only have x1 tiles.`);
   }
 }

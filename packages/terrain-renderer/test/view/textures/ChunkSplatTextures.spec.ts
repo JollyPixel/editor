@@ -3,18 +3,20 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import {
   SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
+  SPLAT_TEXELS,
   SPLAT_TILE_TEXEL_COUNT,
   uniformSplat
-} from "#src/terrain/SplatMap.ts";
+} from "#src/terrain/chunk/SplatMap.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
-import { TileCoord } from "#src/terrain/TileCoord.ts";
+import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 import {
   ChunkTextureStore,
-  OVERVIEW_TEXTURE_SIZE
+  OVERVIEW_TEXTURE_SIZE,
+  SPLAT_WEIGHT_ROW
 } from "#src/view/textures/ChunkTextureStore.ts";
 
 function splatLayer(
@@ -22,17 +24,16 @@ function splatLayer(
   coord: ChunkCoord
 ): { indices: Uint8Array; weights: Uint8Array; } {
   const size = SPLAT_TEXEL_COUNT * SPLAT_CHANNELS;
+  const weightOffset = SPLAT_WEIGHT_ROW * SPLAT_TEXELS * SPLAT_CHANNELS;
   const layer = store.layer(coord);
   assert.ok(layer !== undefined);
-  const offset = layer * size;
-  const indices = store.splatIndices.image.data;
-  const weights = store.splatWeights.image.data;
-  assert.ok(indices instanceof Uint8Array);
-  assert.ok(weights instanceof Uint8Array);
+  const offset = layer * store.splat.image.width * store.splat.image.height * SPLAT_CHANNELS;
+  const data = store.splat.image.data;
+  assert.ok(data instanceof Uint8Array);
 
   return {
-    indices: indices.subarray(offset, offset + size),
-    weights: weights.subarray(offset, offset + size)
+    indices: data.subarray(offset, offset + size),
+    weights: data.subarray(offset + weightOffset, offset + weightOffset + size)
   };
 }
 
@@ -41,10 +42,10 @@ function overviewSlot(
   gridX: number,
   gridZ: number
 ): number {
-  const data = store.overviewMaterials.image.data;
-  assert.ok(data instanceof Uint8Array);
+  const data = store.overview.image.data;
+  assert.ok(data instanceof Float32Array);
 
-  return data[gridZ * OVERVIEW_TEXTURE_SIZE + gridX];
+  return data[(gridZ * OVERVIEW_TEXTURE_SIZE + gridX) * 2 + 1];
 }
 
 describe("ChunkTextureStore splat", () => {
@@ -56,14 +57,14 @@ describe("ChunkTextureStore splat", () => {
     store.chunkAdded(coord);
     assert.equal(splatLayer(store, coord).indices[0], 2);
 
-    store.splatIndices.clearLayerUpdates();
+    store.splat.clearLayerUpdates();
     const tile = TileCoord.fromIndex(coord, 0);
     terrain.writeSplatTile(tile, uniformSplat(SPLAT_TILE_TEXEL_COUNT, 7));
     store.splatChanged([tile]);
 
     const { indices, weights } = splatLayer(store, coord);
     assert.deepEqual([indices[0], weights[0], indices[40 * SPLAT_CHANNELS]], [7, 255, 2]);
-    assert.deepEqual([...store.splatIndices.layerUpdates], [store.layer(coord)]);
+    assert.deepEqual([...store.splat.layerUpdates], [store.layer(coord)]);
     assert.equal(overviewSlot(store, 0, 0), 7);
   });
 

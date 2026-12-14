@@ -3,7 +3,6 @@ import {
   fitGrid,
   HoleMask,
   isOverviewTile,
-  resampleHoles,
   SPLAT_TEXELS,
   SplatMap,
   TerrainChunk,
@@ -83,7 +82,7 @@ export function heightImportPlan(
             z: block.coord.z,
             tier: block.tier,
             heights: encodeHeightBytes(block.copyHeights()),
-            ...(chunk.holes.empty ? {} : { holes: resampleHoles(chunk.holes, block.tier) })
+            ...(chunk.holes.empty ? {} : { holes: chunk.holes.resample(block.tier).copy() })
           },
           overviewTiles(block)
         ],

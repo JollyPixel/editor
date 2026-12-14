@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   ChunkTextureStore,

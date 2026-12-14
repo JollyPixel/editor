@@ -3,16 +3,16 @@ import {
   CHUNK_SAMPLES,
   ChunkCoord,
   type ChunkKey
-} from "../../terrain/ChunkCoord.ts";
+} from "../../terrain/grid/ChunkCoord.ts";
 import {
   chunkResolution,
   type ChunkTier
-} from "../../terrain/chunkTier.ts";
-import { pointHeight } from "../../terrain/pointHeight.ts";
+} from "../../terrain/grid/chunkTier.ts";
+import { pointHeight } from "../../terrain/sampling/pointHeight.ts";
 import {
   BORDER_SAMPLES,
   type SampleBlock
-} from "../../terrain/SampleBlock.ts";
+} from "../../terrain/sampling/SampleBlock.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
 
 // CONSTANTS

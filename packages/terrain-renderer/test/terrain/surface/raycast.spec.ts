@@ -2,24 +2,26 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { Vector3Like } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { HOLE_BYTES } from "#src/terrain/HoleMask.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { HOLE_BYTES } from "#src/terrain/chunk/HoleMask.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   raycastTerrain,
-  surfaceHeight,
   type TerrainRay
-} from "#src/terrain/terrainSurface.ts";
-import type { Point3 } from "#src/math/point3.ts";
-import { bruteRaycastDistance } from "../helpers/bruteRaycast.ts";
+} from "#src/terrain/surface/raycast.ts";
+import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
+import { bruteRaycastDistance } from "../../helpers/bruteRaycast.ts";
 import {
   randomInteger,
   seededRandom,
   type Random
-} from "../helpers/random.ts";
-import { hills } from "../helpers/hills.ts";
+} from "../../helpers/random.ts";
+import { hills } from "../../helpers/hills.ts";
 
 // CONSTANTS
 const kMarchStep = 0.01;
@@ -47,7 +49,7 @@ function unit(
   x: number,
   y: number,
   z: number
-): Point3 {
+): Vector3Like {
   const length = Math.hypot(x, y, z);
 
   return { x: x / length, y: y / length, z: z / length };
@@ -90,8 +92,8 @@ function sampleRays(
 }
 
 function rayToward(
-  origin: Point3,
-  target: Point3
+  origin: Vector3Like,
+  target: Vector3Like
 ): TerrainRay {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;

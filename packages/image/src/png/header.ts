@@ -1,18 +1,20 @@
 // Import Internal Dependencies
-import {
-  findColorModel,
-  type ColorModel
-} from "./pixels.ts";
 import { InvalidPngError } from "./errors/InvalidPngError.ts";
 
 // CONSTANTS
 const kHeaderSize = 13;
-const kBitDepth = 8;
+const kMaxDimension = 0xFFFFFFFF;
+const kBitDepths = [1, 2, 4, 8, 16] as const;
+const kColorTypes = [0, 2, 3, 4, 6] as const;
+
+export type BitDepth = typeof kBitDepths[number];
+export type ColorType = typeof kColorTypes[number];
 
 export interface PngHeader {
   readonly width: number;
   readonly height: number;
-  readonly color: ColorModel;
+  readonly bitDepth: BitDepth;
+  readonly colorType: ColorType;
 }
 
 export function readHeader(
@@ -29,44 +31,56 @@ export function readHeader(
   );
   const width = view.getUint32(0);
   const height = view.getUint32(4);
-  const bitDepth = data[8];
-  const colorType = data[9];
-  const interlace = data[12];
+  const bitDepth = kBitDepths.find((depth) => depth === data[8]);
+  const colorType = kColorTypes.find((type) => type === data[9]);
 
   if (width === 0 || height === 0) {
     throw new InvalidPngError(
       `dimensions must be positive, got ${width}x${height}.`
     );
   }
-  if (bitDepth !== kBitDepth) {
-    throw new InvalidPngError(
-      `only 8-bit images are supported, got ${bitDepth}-bit.`
-    );
+  if (bitDepth === undefined) {
+    throw new InvalidPngError(`unknown bit depth ${data[8]}.`);
   }
-  if (interlace !== 0) {
+  if (colorType === undefined) {
+    throw new InvalidPngError(`unsupported color type ${data[9]}.`);
+  }
+  if (data[12] !== 0) {
     throw new InvalidPngError("interlaced images are not supported.");
-  }
-  const color = findColorModel(colorType);
-  if (color === undefined) {
-    throw new InvalidPngError(`unsupported color type ${colorType}.`);
   }
 
   return {
     width,
     height,
-    color
+    bitDepth,
+    colorType
   };
 }
 
 export function writeHeader(
   header: PngHeader
 ): Uint8Array {
+  const { width, height, bitDepth, colorType } = header;
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > kMaxDimension ||
+    height > kMaxDimension
+  ) {
+    throw new InvalidPngError(
+      "dimensions must be positive 32-bit integers, " +
+      `got ${width}x${height}.`
+    );
+  }
+
   const data = new Uint8Array(kHeaderSize);
   const view = new DataView(data.buffer);
-  view.setUint32(0, header.width);
-  view.setUint32(4, header.height);
-  data[8] = kBitDepth;
-  data[9] = header.color.type;
+  view.setUint32(0, width);
+  view.setUint32(4, height);
+  data[8] = bitDepth;
+  data[9] = colorType;
 
   return data;
 }

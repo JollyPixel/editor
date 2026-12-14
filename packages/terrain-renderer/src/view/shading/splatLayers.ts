@@ -26,10 +26,13 @@ import {
 } from "three/tsl";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES } from "../../terrain/ChunkCoord.ts";
+import { CHUNK_SAMPLES } from "../../terrain/grid/ChunkCoord.ts";
 import { OVERVIEW_SPACING } from "../../terrain/OverviewMap.ts";
-import { SPLAT_TEXELS } from "../../terrain/SplatMap.ts";
-import { OVERVIEW_TEXTURE_SIZE } from "../textures/ChunkTextureStore.ts";
+import { SPLAT_TEXELS } from "../../terrain/chunk/SplatMap.ts";
+import {
+  OVERVIEW_TEXTURE_SIZE,
+  SPLAT_WEIGHT_ROW
+} from "../textures/ChunkTextureStore.ts";
 import { splatColorNode } from "./splatColors.ts";
 
 // CONSTANTS
@@ -39,6 +42,7 @@ const kJitterFrequency = 8;
 const kSplatJitter = 0.9;
 const kSplatDimmed = 0.3;
 const kPureWeight = 254.5 / 255;
+const kWeightOffset = vec2(0, SPLAT_WEIGHT_ROW);
 
 type FloatNode = Node<"float">;
 type IntNode = Node<"int">;
@@ -46,9 +50,8 @@ type Vec2Node = Node<"vec2">;
 type Vec3Node = Node<"vec3">;
 
 export interface SplatTextures {
-  splatIndices: THREE.DataArrayTexture;
-  splatWeights: THREE.DataArrayTexture;
-  overviewMaterials: THREE.DataTexture;
+  splat: THREE.DataArrayTexture;
+  overview: THREE.DataTexture;
 }
 
 export interface SplatFragment {
@@ -77,8 +80,8 @@ export function splatLayers(
     vec2(0),
     vec2(SPLAT_TEXELS - 1)
   );
-  const splatIndices = textureLoad(textures.splatIndices, ivec2(splatTexel)).depth(splatLayer);
-  const splatWeights = textureLoad(textures.splatWeights, ivec2(splatTexel)).depth(splatLayer);
+  const splatIndices = textureLoad(textures.splat, ivec2(splatTexel)).depth(splatLayer);
+  const splatWeights = textureLoad(textures.splat, ivec2(splatTexel.add(kWeightOffset))).depth(splatLayer);
   const smoothWeights = Fn(() => {
     const texelSpace = local.mul(SPLAT_TEXELS / CHUNK_SAMPLES).sub(0.5).toVar();
     const cornerBase = floor(texelSpace).toVar();
@@ -90,9 +93,11 @@ export function splatLayers(
       sum.assign(vec4(0));
       Loop(4, ({ i }) => {
         const offset = vec2(float(i.mod(int(2))), float(i.div(int(2)))).toVar();
-        const texel = ivec2(clamp(cornerBase.add(offset), vec2(0), vec2(SPLAT_TEXELS - 1)));
-        const indices = round(textureLoad(textures.splatIndices, texel).depth(cornerLayer).mul(255)).toVar();
-        const weights = textureLoad(textures.splatWeights, texel).depth(cornerLayer).toVar();
+        const texel = clamp(cornerBase.add(offset), vec2(0), vec2(SPLAT_TEXELS - 1)).toVar();
+        const indices = round(textureLoad(textures.splat, ivec2(texel)).depth(cornerLayer).mul(255)).toVar();
+        const weights = textureLoad(textures.splat, ivec2(texel.add(kWeightOffset)))
+          .depth(cornerLayer)
+          .toVar();
         const share = mix(float(1).sub(cornerBlend), cornerBlend, offset).toVar();
         for (const channel of SPLAT_CHANNEL_NAMES) {
           const matches = float(1).sub(step(0.5, abs(nearestSlots.sub(indices[channel]))));
@@ -107,14 +112,14 @@ export function splatLayers(
   const overviewTexel = overviewPoint.sub(
     floor(overviewPoint.div(OVERVIEW_TEXTURE_SIZE)).mul(OVERVIEW_TEXTURE_SIZE)
   );
-  const overviewSlot = textureLoad(textures.overviewMaterials, ivec2(overviewTexel)).x;
+  const overviewSlot = textureLoad(textures.overview, ivec2(overviewTexel)).y;
   const interpolated = dot(smoothWeights, vec4(1)).greaterThan(MIN_SPLAT_WEIGHT);
 
   return SPLAT_CHANNEL_NAMES.map((channel, index) => {
-    const fallbackSlot = index === 0 ? overviewSlot : float(0);
+    const fallbackSlot = index === 0 ? round(overviewSlot) : float(0);
 
     return {
-      slot: round(select(loaded, splatIndices[channel], fallbackSlot).mul(255)),
+      slot: select(loaded, round(splatIndices[channel].mul(255)), fallbackSlot),
       weight: select(
         loaded,
         select(interpolated, smoothWeights[channel], splatWeights[channel]),

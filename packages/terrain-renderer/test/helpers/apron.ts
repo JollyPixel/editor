@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import type { Terrain } from "#src/terrain/Terrain.ts";
 import {
   TILE_SAMPLE_COUNT,
   TileCoord
-} from "#src/terrain/TileCoord.ts";
+} from "#src/terrain/grid/TileCoord.ts";
 import { ChunkTextureStore } from "#src/view/textures/ChunkTextureStore.ts";
 import {
   APRON_MARGIN,

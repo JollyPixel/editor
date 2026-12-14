@@ -2,16 +2,18 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { Vector3Like } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { chunkResolution } from "#src/terrain/chunkTier.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { chunkResolution } from "#src/terrain/grid/chunkTier.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   raycastTerrain,
-  surfaceHeight,
   type TerrainRay
-} from "#src/terrain/terrainSurface.ts";
-import type { Point3 } from "#src/math/point3.ts";
+} from "#src/terrain/surface/raycast.ts";
+import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
 
 // CONSTANTS
 const kTier = 2;
@@ -45,8 +47,8 @@ function bumpyTerrain(): Terrain {
 }
 
 function rayToward(
-  origin: Point3,
-  target: Point3
+  origin: Vector3Like,
+  target: Vector3Like
 ): TerrainRay {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;

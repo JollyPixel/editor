@@ -130,6 +130,22 @@ describe("decodePng", () => {
         message: /only 8-bit images/
       },
       {
+        name: "a bit depth PNG does not define",
+        payload: png([
+          header(1, 1, 0, { bitDepth: 3 }),
+          chunk("IDAT", deflateSync(Buffer.alloc(2)))
+        ]),
+        message: /unknown bit depth 3/
+      },
+      {
+        name: "a color type PNG does not define",
+        payload: png([
+          header(1, 1, 5),
+          chunk("IDAT", deflateSync(Buffer.alloc(2)))
+        ]),
+        message: /unsupported color type 5/
+      },
+      {
         name: "an interlaced image",
         payload: png([
           header(1, 1, 6, { interlace: 1 }),
@@ -190,5 +206,20 @@ describe("decodePng", () => {
         );
       });
     }
+
+    it("a side past maxSide, before inflating its data", async() => {
+      const payload = png([
+        header(1, 5, 6),
+        chunk("IDAT", Buffer.from("not deflate"))
+      ]);
+
+      await assert.rejects(
+        () => decodePng(payload, { maxSide: 4 }),
+        {
+          name: "InvalidPngError",
+          message: /sides stop at 4 pixels, got 1x5/
+        }
+      );
+    });
   });
 });

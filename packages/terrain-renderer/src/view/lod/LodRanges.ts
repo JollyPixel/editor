@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { ChunkTier } from "../../terrain/chunkTier.ts";
+import type { ChunkTier } from "../../terrain/grid/chunkTier.ts";
 
 // CONSTANTS
 export const LEAF_NODE_SIZE = 32;

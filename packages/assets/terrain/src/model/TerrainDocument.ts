@@ -6,7 +6,6 @@ import {
 import {
   ChunkCoord,
   resampleHeights,
-  resampleHoles,
   type ChunkKey,
   type ChunkRect,
   type ChunkTier,
@@ -294,7 +293,7 @@ export class TerrainDocument extends CommandDocument<
       return false;
     }
 
-    const holes = resampleHoles(chunk.holes, tier);
+    const holes = chunk.holes.resample(tier).copy();
 
     return this.commit({
       action: "tier-changed",

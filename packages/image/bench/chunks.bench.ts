@@ -14,13 +14,10 @@ import {
 } from "../src/png/chunks.ts";
 import {
   readHeader,
-  writeHeader
+  writeHeader,
+  type PngHeader
 } from "../src/png/header.ts";
-import { findColorModel } from "../src/png/pixels.ts";
-import {
-  colorModel,
-  createPng
-} from "./_fixtures.ts";
+import { createPng } from "./_fixtures.ts";
 
 // CONSTANTS
 const kSize = 256;
@@ -28,10 +25,11 @@ const kSize = 256;
 const suite = defineSuite("png / chunks and header", (bench) => {
   const png = createPng(kSize, 6);
   const chunks: PngChunk[] = [...readChunks(png)];
-  const header = {
+  const header: PngHeader = {
     width: kSize,
     height: kSize,
-    color: colorModel(6)
+    bitDepth: 8,
+    colorType: 6
   };
   const ihdr = writeHeader(header);
   let sink = 0;
@@ -53,9 +51,6 @@ const suite = defineSuite("png / chunks and header", (bench) => {
     }))
     .add("writeHeader", batched(() => {
       sink ^= writeHeader(header).length;
-    }))
-    .add("findColorModel", batched(() => {
-      sink ^= findColorModel(6)?.channels ?? 0;
     }));
 
   return () => {

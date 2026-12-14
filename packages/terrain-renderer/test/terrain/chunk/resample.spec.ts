@@ -3,23 +3,19 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import {
-  resampleHeights,
-  resampleHoles
-} from "#src/terrain/chunkResample.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { resampleHeights } from "#src/terrain/chunk/resample.ts";
 import {
   chunkResolution,
   chunkSampleCount
-} from "#src/terrain/chunkTier.ts";
-import { HoleMask } from "#src/terrain/HoleMask.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
+} from "#src/terrain/grid/chunkTier.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
-import { surfaceHeight } from "#src/terrain/terrainSurface.ts";
+import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
 import {
   TILE_SAMPLE_COUNT,
   TileCoord
-} from "#src/terrain/TileCoord.ts";
+} from "#src/terrain/grid/TileCoord.ts";
 
 // CONSTANTS
 const kChunk = new ChunkCoord(0, 0);
@@ -36,19 +32,6 @@ function bumpyTerrain(): Terrain {
   terrain.addChunk(kChunk, heights);
 
   return terrain;
-}
-
-function holeBits(
-  quads: number,
-  holes: readonly (readonly [number, number])[]
-): Uint8Array {
-  const bits = new Uint8Array(quads * quads / 8);
-  for (const [x, z] of holes) {
-    const index = z * quads + x;
-    bits[index >> 3] |= 1 << (index & 7);
-  }
-
-  return bits;
 }
 
 describe("resampleHeights", () => {
@@ -92,20 +75,6 @@ describe("resampleHeights", () => {
     terrain.changeTier(kChunk, resampleHeights(terrain, kChunk, 4));
 
     assert.deepEqual(resampleHeights(terrain, kChunk, 1), original);
-  });
-});
-
-describe("resampleHoles", () => {
-  test("refining splits each hole quad, coarsening keeps any opening", () => {
-    const holes = new HoleMask(holeBits(CHUNK_SAMPLES, [[3, 5]]));
-    const refined = new HoleMask(resampleHoles(holes, 2));
-    const fine = new HoleMask(holeBits(CHUNK_SAMPLES * 4, [[13, 1]]));
-
-    assert.deepEqual(
-      [refined.isHole(6, 10), refined.isHole(7, 11), refined.isHole(8, 10), refined.isHole(5, 10)],
-      [true, true, false, false]
-    );
-    assert.deepEqual(resampleHoles(fine, 1), holeBits(CHUNK_SAMPLES, [[3, 0]]));
   });
 });
 

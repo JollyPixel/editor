@@ -72,4 +72,12 @@ describe("vec3", () => {
 
     assertClose(vec3.cross(a, a, b), expected);
   });
+
+  test("should dot like three.js", () => {
+    const random = seededRandom();
+    const a = randomVec3(random);
+    const b = randomVec3(random);
+
+    assertClose([vec3.dot(a, b)], [threeVector(a).dot(threeVector(b))]);
+  });
 });

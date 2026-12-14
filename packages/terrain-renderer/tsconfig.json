@@ -6,6 +6,12 @@
     },
     {
       "path": "../backend.three"
+    },
+    {
+      "path": "../image"
+    },
+    {
+      "path": "../math"
     }
   ]
 }

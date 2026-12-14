@@ -2,7 +2,7 @@
 import {
   ChunkCoord,
   type ChunkKey
-} from "../../terrain/ChunkCoord.ts";
+} from "../../terrain/grid/ChunkCoord.ts";
 
 // CONSTANTS
 const kInset = 1e-3;

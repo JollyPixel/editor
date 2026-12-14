@@ -3,11 +3,10 @@ import {
   CHUNK_TIERS,
   chunkResolution,
   type ChunkTier
-} from "./chunkTier.ts";
-import { TILE_SAMPLES } from "./TileCoord.ts";
+} from "../grid/chunkTier.ts";
+import { TILE_SAMPLES } from "../grid/TileCoord.ts";
 
 // CONSTANTS
-export const HOLE_QUADS = chunkResolution(1);
 export const HOLE_BYTES = holeBytes(1);
 export const HOLE_TILE_QUADS = TILE_SAMPLES;
 export const HOLE_TILE_BYTES = HOLE_TILE_QUADS * HOLE_TILE_QUADS / 8;
@@ -65,6 +64,39 @@ export class HoleMask {
     return (this.#bits[index >> 3] & (1 << (index & 7))) !== 0;
   }
 
+  anyHole(
+    quadX: number,
+    quadZ: number,
+    span: number
+  ): boolean {
+    for (let dz = 0; dz < span; dz++) {
+      for (let dx = 0; dx < span; dx++) {
+        if (this.isHole(quadX + dx, quadZ + dz)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  resample(
+    tier: ChunkTier
+  ): HoleMask {
+    const resampled = HoleMask.empty(tier);
+    const ratio = this.tier / tier;
+    const span = Math.max(ratio, 1);
+    for (let quadZ = 0; quadZ < resampled.quads; quadZ++) {
+      for (let quadX = 0; quadX < resampled.quads; quadX++) {
+        if (this.anyHole(Math.floor(quadX * ratio), Math.floor(quadZ * ratio), span)) {
+          resampled.#punch(quadX, quadZ);
+        }
+      }
+    }
+
+    return resampled;
+  }
+
   load(
     bits: Uint8Array
   ): void {
@@ -111,6 +143,14 @@ export class HoleMask {
         this.#tileRowStart(tileX, tileZ, row)
       );
     }
+  }
+
+  #punch(
+    quadX: number,
+    quadZ: number
+  ): void {
+    const index = quadZ * this.quads + quadX;
+    this.#bits[index >> 3] |= 1 << (index & 7);
   }
 
   #tileRowStart(

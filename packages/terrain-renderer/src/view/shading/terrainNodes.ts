@@ -42,7 +42,7 @@ import {
 } from "three/tsl";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES } from "../../terrain/ChunkCoord.ts";
+import { CHUNK_SAMPLES } from "../../terrain/grid/ChunkCoord.ts";
 import {
   OVERVIEW_SAMPLES,
   OVERVIEW_SPACING
@@ -51,7 +51,7 @@ import { SKIRT_EDGES } from "../lod/skirtMasks.ts";
 import {
   CHUNK_TIERS,
   type ChunkTier
-} from "../../terrain/chunkTier.ts";
+} from "../../terrain/grid/chunkTier.ts";
 import {
   APRON_MARGIN,
   apronSize
@@ -61,10 +61,12 @@ import {
   LOOKUP_SIZE,
   OVERVIEW_TEXTURE_SIZE,
   HIGHLIGHT_FLAG,
-  TIER_LAYER_STRIDE,
-  type RefinedTier,
-  type TierArrays
+  TIER_LAYER_STRIDE
 } from "../textures/ChunkTextureStore.ts";
+import type {
+  RefinedTier,
+  TierArrays
+} from "../textures/TierArrays.ts";
 import type { MaterialArrays } from "../textures/MaterialTextureStore.ts";
 import {
   materialSurface,
@@ -109,7 +111,6 @@ export interface TerrainTextures extends SplatTextures, MaterialSurfaceTextures 
   holes: THREE.DataArrayTexture;
   refined: Readonly<Record<RefinedTier, TierArrays>>;
   lookup: THREE.DataTexture;
-  overview: THREE.DataTexture;
 }
 
 export interface TerrainShading {

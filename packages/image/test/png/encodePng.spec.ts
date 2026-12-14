@@ -5,10 +5,8 @@ import { Buffer } from "node:buffer";
 import { inflateSync } from "node:zlib";
 
 // Import Internal Dependencies
-import {
-  encodePng,
-  type PngFilter
-} from "#src/png/encodePng.ts";
+import { encodePng } from "#src/png/encodePng.ts";
+import type { PngFilter } from "#src/png/filters.ts";
 import { decodePng } from "#src/png/decodePng.ts";
 import type { DecodedImage } from "#src/types.ts";
 import {

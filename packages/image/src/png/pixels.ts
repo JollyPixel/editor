@@ -1,5 +1,6 @@
 // Import Internal Dependencies
 import { InvalidPngError } from "./errors/InvalidPngError.ts";
+import type { ColorType } from "./header.ts";
 
 // CONSTANTS
 const kRgbaChannels = 4;
@@ -12,7 +13,7 @@ export interface PngPalette {
 }
 
 export interface ColorModel {
-  readonly type: number;
+  readonly type: ColorType;
   readonly channels: number;
   toRGBA(
     samples: Uint8Array,
@@ -30,8 +31,8 @@ export const TRUECOLOR_ALPHA: ColorModel = {
   )
 };
 
-const kColorModels: readonly ColorModel[] = [
-  {
+export const COLOR_MODELS: Readonly<Record<ColorType, ColorModel>> = {
+  0: {
     type: 0,
     channels: 1,
     toRGBA(samples) {
@@ -47,7 +48,7 @@ const kColorModels: readonly ColorModel[] = [
       return expandThrough(samples, table);
     }
   },
-  {
+  2: {
     type: 2,
     channels: 3,
     toRGBA(samples) {
@@ -62,7 +63,7 @@ const kColorModels: readonly ColorModel[] = [
       return pixels;
     }
   },
-  {
+  3: {
     type: 3,
     channels: 1,
     toRGBA(samples, palette) {
@@ -84,7 +85,7 @@ const kColorModels: readonly ColorModel[] = [
       return expandThrough(samples, table);
     }
   },
-  {
+  4: {
     type: 4,
     channels: 2,
     toRGBA(samples) {
@@ -100,14 +101,8 @@ const kColorModels: readonly ColorModel[] = [
       return pixels;
     }
   },
-  TRUECOLOR_ALPHA
-];
-
-export function findColorModel(
-  type: number
-): ColorModel | undefined {
-  return kColorModels.find((model) => model.type === type);
-}
+  6: TRUECOLOR_ALPHA
+};
 
 function expandThrough(
   samples: Uint8Array,

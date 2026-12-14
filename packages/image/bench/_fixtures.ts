@@ -13,11 +13,11 @@ import {
   adaptiveFilter,
   filterScanlines
 } from "../src/png/filters.ts";
-import { writeHeader } from "../src/png/header.ts";
 import {
-  findColorModel,
-  type ColorModel
-} from "../src/png/pixels.ts";
+  writeHeader,
+  type ColorType
+} from "../src/png/header.ts";
+import { COLOR_MODELS } from "../src/png/pixels.ts";
 import type { DecodedImage } from "../src/types.ts";
 
 // CONSTANTS
@@ -50,23 +50,12 @@ const kIdatSize = 8192;
 export type ColorTypeName = typeof COLOR_TYPES[number]["name"];
 export type Content = "tiles" | "noise";
 
-export function colorModel(
-  type: number
-): ColorModel {
-  const model = findColorModel(type);
-  if (model === undefined) {
-    throw new Error(`Unknown color type ${type}`);
-  }
-
-  return model;
-}
-
 export function createSamples(
   size: number,
-  type: number,
+  type: ColorType,
   content: Content = "tiles"
 ): Uint8ClampedArray {
-  const { channels } = colorModel(type);
+  const { channels } = COLOR_MODELS[type];
   const rng = mulberry32();
   const samples = new Uint8ClampedArray(size * size * channels);
 
@@ -117,10 +106,10 @@ export function rgbaImage(
 
 export function createPng(
   size: number,
-  type: number,
+  type: ColorType,
   content: Content = "tiles"
 ): Uint8Array<ArrayBuffer> {
-  const color = colorModel(type);
+  const color = COLOR_MODELS[type];
   const compressed = deflateSync(
     filterScanlines(
       createSamples(size, type, content),
@@ -137,7 +126,8 @@ export function createPng(
       data: writeHeader({
         width: size,
         height: size,
-        color
+        bitDepth: 8,
+        colorType: type
       })
     }
   ];

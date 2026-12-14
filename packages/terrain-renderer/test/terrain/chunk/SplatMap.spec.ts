@@ -3,16 +3,16 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import {
   SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
   SPLAT_TILE_TEXEL_COUNT,
   SplatMap,
   uniformSplat
-} from "#src/terrain/SplatMap.ts";
+} from "#src/terrain/chunk/SplatMap.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
-import { TileCoord } from "#src/terrain/TileCoord.ts";
+import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 
 function uniformTile(
   slot: number
@@ -54,6 +54,24 @@ describe("SplatMap", () => {
 });
 
 describe("Terrain splat", () => {
+  test("splat tiles above x1 are refused, loaded or not", () => {
+    const terrain = new Terrain();
+    const loaded = new ChunkCoord(0, 0);
+    const unloaded = new ChunkCoord(1, 0);
+    terrain.addChunk(loaded);
+    terrain.addUnloadedChunk(unloaded, new Float32Array(4));
+
+    assert.throws(
+      () => terrain.writeSplatTile(new TileCoord(loaded, 5, 0, 2), uniformTile(1)),
+      /splat maps only have x1 tiles/
+    );
+    assert.throws(
+      () => terrain.writeOverviewSplatTile(new TileCoord(unloaded, 5, 0, 2), uniformTile(1)),
+      /splat maps only have x1 tiles/
+    );
+    assert.equal(terrain.chunk(loaded)?.splat.dominantSlot(0, 32), 0);
+  });
+
   test("the overview keeps each 32 m point's dominant material as tiles are painted", () => {
     const terrain = new Terrain();
     const coord = new ChunkCoord(0, 0);

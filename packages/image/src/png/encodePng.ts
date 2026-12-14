@@ -2,32 +2,16 @@
 import { writePng } from "./chunks.ts";
 import { writeHeader } from "./header.ts";
 import {
-  adaptiveFilter,
   filterScanlines,
-  fixedFilter,
-  type FilterStrategy
+  PNG_FILTERS
 } from "./filters.ts";
 import { TRUECOLOR_ALPHA } from "./pixels.ts";
 import { deflate } from "./zlib.ts";
 import { InvalidPngError } from "./errors/InvalidPngError.ts";
-import type { DecodedImage } from "../types.ts";
-
-// CONSTANTS
-const kMaxDimension = 0xFFFFFFFF;
-const kFilterStrategies = {
-  adaptive: adaptiveFilter,
-  none: fixedFilter(0),
-  sub: fixedFilter(1),
-  up: fixedFilter(2),
-  average: fixedFilter(3),
-  paeth: fixedFilter(4)
-} as const satisfies Record<string, FilterStrategy>;
-
-export type PngFilter = keyof typeof kFilterStrategies;
-
-export interface EncodePngOptions {
-  filter?: PngFilter;
-}
+import type {
+  DecodedImage,
+  EncodePngOptions
+} from "../types.ts";
 
 export async function encodePng(
   image: DecodedImage,
@@ -35,20 +19,12 @@ export async function encodePng(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { filter = "adaptive" } = options;
   const { width, height, data } = image;
-
-  if (
-    !Number.isInteger(width) ||
-    !Number.isInteger(height) ||
-    width <= 0 ||
-    height <= 0 ||
-    width > kMaxDimension ||
-    height > kMaxDimension
-  ) {
-    throw new InvalidPngError(
-      "dimensions must be positive 32-bit integers, " +
-      `got ${width}x${height}.`
-    );
-  }
+  const header = writeHeader({
+    width,
+    height,
+    bitDepth: 8,
+    colorType: TRUECOLOR_ALPHA.type
+  });
 
   const expected = width * height * TRUECOLOR_ALPHA.channels;
   if (data.length !== expected) {
@@ -64,18 +40,14 @@ export async function encodePng(
       width,
       height,
       TRUECOLOR_ALPHA.channels,
-      kFilterStrategies[filter]
+      PNG_FILTERS[filter]
     )
   );
 
   return writePng([
     {
       type: "IHDR",
-      data: writeHeader({
-        width,
-        height,
-        color: TRUECOLOR_ALPHA
-      })
+      data: header
     },
     {
       type: "IDAT",

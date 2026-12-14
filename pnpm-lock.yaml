@@ -1465,6 +1465,9 @@ importers:
       '@jolly-pixel/history':
         specifier: workspace:*
         version: link:../../history
+      '@jolly-pixel/image':
+        specifier: workspace:*
+        version: link:../../image
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../../network
@@ -2244,6 +2247,12 @@ importers:
 
   packages/terrain-renderer:
     dependencies:
+      '@jolly-pixel/image':
+        specifier: workspace:*
+        version: link:../image
+      '@jolly-pixel/math':
+        specifier: workspace:*
+        version: link:../math
       three:
         specifier: 0.187.0
         version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)

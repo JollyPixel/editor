@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
+import { encodeGrayPng } from "@jolly-pixel/image";
 import {
   chunkSampleCount,
   ChunkCoord,
-  encodePng,
   InvalidImageError,
   SPLAT_TEXELS,
   TileCoord,
@@ -73,7 +73,7 @@ describe("TerrainExchange", () => {
 
     const stray = {
       name: "other.png",
-      bytes: await encodePng({ width: 1, height: 1, depth: 8, samples: Uint16Array.of(1) })
+      bytes: await encodeGrayPng({ width: 1, height: 1, depth: 8, samples: Uint16Array.of(1) })
     };
     const [ground, other] = await exchange.chooseMasks([...files, stray]);
 

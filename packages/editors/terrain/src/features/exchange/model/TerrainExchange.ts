@@ -8,11 +8,11 @@ import {
   type SplatMask,
   type TerrainDocument
 } from "@jolly-pixel/asset.terrain/client";
+import { encodeGrayPng } from "@jolly-pixel/image";
 import {
   chunkResolution,
-  decodePng,
+  decodeHeightmapPng,
   decodeRaw,
-  encodePng,
   encodeRaw,
   expandHeights,
   fitGrid,
@@ -117,7 +117,7 @@ export class TerrainExchange {
     return [
       {
         name: `${baseName}.${format === "png" ? "png" : "r16"}`,
-        bytes: format === "png" ? await encodePng(image) : encodeRaw(image)
+        bytes: format === "png" ? await encodeGrayPng(image) : encodeRaw(image)
       },
       {
         name: `${baseName}.json`,
@@ -139,7 +139,7 @@ export class TerrainExchange {
     return Promise.all(masks.map(async({ slot, image }) => {
       const material = document.materials.materialAt(slot)?.name ?? `slot-${slot}`;
 
-      return { name: `${baseName}_${fileWord(material)}.png`, bytes: await encodePng(image) };
+      return { name: `${baseName}_${fileWord(material)}.png`, bytes: await encodeGrayPng(image) };
     }));
   }
 
@@ -161,7 +161,7 @@ export class TerrainExchange {
 
     return {
       image: imageFile.name.toLowerCase().endsWith(".png") ?
-        await decodePng(imageFile.bytes) :
+        await decodeHeightmapPng(imageFile.bytes) :
         decodeRaw(imageFile.bytes, sidecar ?? undefined),
       sidecar
     };
@@ -171,7 +171,7 @@ export class TerrainExchange {
     files: readonly ExchangeFile[]
   ): Promise<ChosenMask[]> {
     return Promise.all(files.map(async({ name, bytes }) => {
-      return { name, image: await decodePng(bytes), slot: this.#matchMaterial(name) };
+      return { name, image: await decodeHeightmapPng(bytes), slot: this.#matchMaterial(name) };
     }));
   }
 
