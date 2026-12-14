@@ -12,15 +12,17 @@ import {
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import { BlockUvLayouts } from "#src/model/nodes/BlockUvLayouts.ts";
+import { BlockNet } from "#src/model/uv/BlockNet.ts";
+import { TextureSpace } from "#src/model/uv/TextureSpace.ts";
 
 // CONSTANTS
-const kNet = new BlockUvLayouts([BlockUvLayouts.net()]).extent;
+const kNetBounds = BlockNet.bounds(BlockNet.create());
+const kNet = { x: kNetBounds.width, y: kNetBounds.height };
 
-describe("BlockUvLayouts.resized", () => {
+describe("BlockNet.resized", () => {
   const kUnit = { x: 1, y: 1, z: 1 };
   const kWide = { x: 2, y: 1, z: 1 };
-  const kTexture256 = { x: 256, y: 256 };
+  const kEmpty256 = new TextureSpace({ x: 256, y: 256 });
 
   function faceSizes(
     layout: UVLayoutData
@@ -36,8 +38,8 @@ describe("BlockUvLayouts.resized", () => {
 
   test("scales each face of an unfolded net along its own axes and packs it again where it started", () => {
     const origin = { x: 16, y: 32 };
-    const resized = new BlockUvLayouts([]).resized(BlockUvLayouts.net(origin), kUnit, kWide, kTexture256);
-    const bounds = BlockUvLayouts.bounds(resized);
+    const resized = BlockNet.resized(BlockNet.create(origin), kUnit, kWide, kEmpty256);
+    const bounds = BlockNet.bounds(resized);
 
     assert.equal(resized.state, "unfolded");
     assert.deepEqual(faceSizes(resized), {
@@ -58,7 +60,7 @@ describe("BlockUvLayouts.resized", () => {
     };
 
     assert.deepEqual(
-      new BlockUvLayouts([]).resized(free, { x: 1.5, y: 0.5, z: 1 }, { x: 3, y: 1, z: 1 }, kTexture256),
+      BlockNet.resized(free, { x: 1.5, y: 0.5, z: 1 }, { x: 3, y: 1, z: 1 }, kEmpty256),
       {
         state: "free",
         faces: { front: { x: 0, y: 0, width: 48, height: 16 } },
@@ -75,7 +77,7 @@ describe("BlockUvLayouts.resized", () => {
         top: { x: 40, y: 8, width: 16, height: 16 }
       }
     };
-    const resized = new BlockUvLayouts([]).resized(free, kUnit, { x: 1, y: 2, z: 1 }, kTexture256);
+    const resized = BlockNet.resized(free, kUnit, { x: 1, y: 2, z: 1 }, kEmpty256);
 
     assert.deepEqual(resized.faces, {
       front: { x: 0, y: 0, width: 32, height: 16, rotation: 1 },
@@ -88,7 +90,7 @@ describe("BlockUvLayouts.resized", () => {
       state: "free",
       faces: { front: { x: 0, y: 0, width: 3, height: 10 } }
     };
-    const resized = new BlockUvLayouts([]).resized(free, kUnit, { x: 0.1, y: 1.26, z: 1 }, kTexture256);
+    const resized = BlockNet.resized(free, kUnit, { x: 0.1, y: 1.26, z: 1 }, kEmpty256);
 
     assert.deepEqual(faceSizes(resized), { front: [1, 13] });
   });
@@ -99,7 +101,7 @@ describe("BlockUvLayouts.resized", () => {
       state: "free",
       faces: { "side-0": cell, top: { ...cell, x: 16 } }
     };
-    const resized = new BlockUvLayouts([]).resized(unfolded, kUnit, { x: 2, y: 3, z: 1 }, kTexture256);
+    const resized = BlockNet.resized(unfolded, kUnit, { x: 2, y: 3, z: 1 }, kEmpty256);
 
     assert.deepEqual(faceSizes(resized), {
       "side-0": [24, 48],
@@ -108,29 +110,33 @@ describe("BlockUvLayouts.resized", () => {
   });
 
   test("returns the same layout when it is stacked or no face changes size", () => {
-    const layouts = new BlockUvLayouts([]);
-    const stacked = BlockUvLayouts.net(BlockUvLayouts.ORIGIN, { type: "cylinder", sides: 3 });
-    const net = BlockUvLayouts.net();
+    const stacked = BlockNet.create(BlockNet.ORIGIN, { type: "cylinder", sides: 3 });
+    const net = BlockNet.create();
 
-    assert.equal(layouts.resized(stacked, kUnit, kWide, kTexture256), stacked);
-    assert.equal(layouts.resized(net, kUnit, { x: 1.01, y: 1, z: 1 }, kTexture256), net);
+    assert.equal(BlockNet.resized(stacked, kUnit, kWide, kEmpty256), stacked);
+    assert.equal(BlockNet.resized(net, kUnit, { x: 1.01, y: 1, z: 1 }, kEmpty256), net);
   });
 
   test("moves a grown net to free space when it would overlap another block or leave the texture", () => {
-    const other = BlockUvLayouts.net({ x: kNet.x, y: 0 });
+    const other = BlockNet.create({ x: kNet.x, y: 0 });
     const texture = { x: kNet.x * 4, y: kNet.y * 4 };
-    const resized = new BlockUvLayouts([other]).resized(BlockUvLayouts.net(), kUnit, kWide, texture);
-    const bounds = BlockUvLayouts.bounds(resized);
+    const resized = BlockNet.resized(
+      BlockNet.create(),
+      kUnit,
+      kWide,
+      new TextureSpace(texture, [BlockNet.bounds(other)])
+    );
+    const bounds = BlockNet.bounds(resized);
 
-    assert.equal(RectArea.from(BlockUvLayouts.bounds(other)).intersects(bounds), false);
+    assert.equal(RectArea.from(BlockNet.bounds(other)).intersects(bounds), false);
     assert.ok(bounds.x + bounds.width <= texture.x && bounds.y + bounds.height <= texture.y);
     assert.deepEqual(faceSizes(resized).front, [32, 16]);
   });
 
   test("keeps a grown net where it was when no free space is left", () => {
-    const net = BlockUvLayouts.net();
-    const resized = new BlockUvLayouts([net]).resized(net, kUnit, kWide, kNet);
-    const bounds = BlockUvLayouts.bounds(resized);
+    const net = BlockNet.create();
+    const resized = BlockNet.resized(net, kUnit, kWide, new TextureSpace(kNet, [BlockNet.bounds(net)]));
+    const bounds = BlockNet.bounds(resized);
 
     assert.deepEqual([bounds.x, bounds.y], [0, 0]);
   });

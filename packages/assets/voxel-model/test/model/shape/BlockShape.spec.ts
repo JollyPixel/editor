@@ -9,7 +9,7 @@ import { DEFAULT_UV_SLOTS } from "@jolly-pixel/pixel-draw.renderer";
 import {
   BLOCK_SHAPE_PARAMETERS,
   BlockShape
-} from "#src/model/nodes/BlockShape.ts";
+} from "#src/model/shape/BlockShape.ts";
 
 describe("BlockShape", () => {
   test("names one UV slot per face: six for a box, the top of a plane, one per side plus caps", () => {

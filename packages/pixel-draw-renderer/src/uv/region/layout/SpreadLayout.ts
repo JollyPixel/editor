@@ -67,7 +67,8 @@ export abstract class SpreadLayout extends UVLayout {
     };
   }
 
-  abstract withFaces(
-    faces: UVSlotMap
+  abstract override withFaces(
+    faces: UVSlotMap,
+    activeSlots?: readonly UVSlot[]
   ): SpreadLayout;
 }

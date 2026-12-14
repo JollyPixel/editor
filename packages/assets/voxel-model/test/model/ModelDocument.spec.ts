@@ -12,7 +12,7 @@ import {
   removedModelNodes
 } from "#src/model/command/modelCommands.ts";
 import { BlockTransform } from "#src/model/nodes/BlockTransform.ts";
-import { BlockUvLayouts } from "#src/model/nodes/BlockUvLayouts.ts";
+import { BlockNet } from "#src/model/uv/BlockNet.ts";
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
 import type { UVLayoutData } from "#src/model/types.ts";
 
@@ -57,7 +57,7 @@ describe("ModelDocument", () => {
       transform: BlockTransform.create(),
       flipAxes: { x: false, y: false, z: false },
       shape: { type: "box" },
-      uv: BlockUvLayouts.net()
+      uv: BlockNet.create()
     });
   });
 
@@ -218,7 +218,7 @@ describe("ModelDocument", () => {
     assert.ok(blockId !== null);
     const folderId = document.addFolder({ name: "Limbs" });
     assert.ok(folderId !== null);
-    const planeUv = BlockUvLayouts.net(undefined, { type: "plane" });
+    const planeUv = BlockNet.create(undefined, { type: "plane" });
     const changes = recordChanges(document);
 
     assert.deepEqual(document.tree.nodes.block(blockId)?.shape, { type: "plane" });

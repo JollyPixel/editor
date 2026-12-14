@@ -3,7 +3,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { VoxelModelCommand } from "#src/model/types.ts";
+import type {
+  MaterialSurfaceJSON,
+  VoxelModelCommand
+} from "#src/model/types.ts";
 import {
   modelFootprint,
   type ModelFootprint
@@ -25,7 +28,7 @@ const kSurfaceFields = [
   "metalness",
   "emissive",
   "emissiveIntensity"
-];
+] as const;
 
 function refs(
   id: string,
@@ -38,7 +41,7 @@ function refs(
 
 function surface(
   id: string,
-  ...fields: string[]
+  ...fields: (keyof MaterialSurfaceJSON)[]
 ): ModelValueRef[] {
   return fields.map((field) => {
     return { kind: "material-surface", id, field };
@@ -67,6 +70,15 @@ describe("modelFootprint", () => {
         flipAxes: { x: true, y: false, z: false }
       },
       footprint("n", refs("n", "transform", "flip"))
+    ],
+    [
+      {
+        action: "node-transformed",
+        id: "n",
+        transform: TRANSFORM,
+        uv: { state: "stacked", rect: { x: 0, y: 0, width: 16, height: 16 } }
+      },
+      footprint("n", refs("n", "transform", "uv"))
     ],
     [
       { action: "node-renamed", id: "n", name: "X" },

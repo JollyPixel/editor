@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { BlockUvLayouts } from "@jolly-pixel/asset.voxel-model/client";
+import { BlockNet } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
 import {
@@ -132,7 +132,7 @@ describe("ModelHierarchy undo steps", () => {
     document.transform(body.uuid, { ...rest, position: { x: 4, y: 0, z: 0 } });
     const steps = kScopes.map((scope) => history.state(scope).undoCount);
 
-    const uv = BlockUvLayouts.net({ x: 32, y: 0 });
+    const uv = BlockNet.create({ x: 32, y: 0 });
     document.updateUv(body.uuid, uv);
 
     assert.deepEqual(kScopes.map((scope) => history.state(scope).undoCount), steps);

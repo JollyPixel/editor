@@ -28,6 +28,7 @@ import { modelHistoryKeys } from "./history/modelHistoryKeys.ts";
 import type {
   BlockShapeJSON,
   BlockTransformJSON,
+  FolderNodeJSON,
   MaterialSurfaceJSON,
   MaterialSurfacePatchJSON,
   MirrorAxes,
@@ -64,6 +65,21 @@ export interface AddBlockOptions extends AddFolderOptions {
 
 export interface AddMaterialOptions extends AddFolderOptions {
   surface?: MaterialSurfaceJSON;
+}
+
+export interface LinkAnimationSetOptions {
+  /**
+   * Makes the model the only user of the set.
+   */
+  own?: boolean;
+}
+
+export interface TransformBlockOptions {
+  flipAxes?: MirrorAxes;
+  /**
+   * The UV net that follows the new size.
+   */
+  uv?: UVLayoutData;
 }
 
 export interface RemoveMaterialOptions {
@@ -112,36 +128,24 @@ export class ModelDocument extends CommandDocument<
       ...block
     } = options;
     const node = BlockNode.create(block);
-    const added = this.commit({
+
+    return this.#added(node.id, {
       action: "node-added",
       node,
       ...withBefore(beforeId)
     });
-
-    return added ? node.id : null;
   }
 
   addFolder(
     options: AddFolderOptions
   ): string | null {
-    const {
-      id = randomId(),
-      name,
-      parentId = null,
-      beforeId
-    } = options;
-    const added = this.commit({
-      action: "node-added",
-      node: {
-        kind: "folder",
-        id,
-        parentId,
-        name
-      },
-      ...withBefore(beforeId)
-    });
+    const node = folderEntry(options);
 
-    return added ? id : null;
+    return this.#added(node.id, {
+      action: "node-added",
+      node,
+      ...withBefore(options.beforeId)
+    });
   }
 
   remove(
@@ -186,13 +190,16 @@ export class ModelDocument extends CommandDocument<
   transform(
     id: string,
     transform: BlockTransformJSON,
-    flipAxes?: MirrorAxes
+    options: TransformBlockOptions = {}
   ): boolean {
+    const { flipAxes, uv } = options;
+
     return this.commit({
       action: "node-transformed",
       id,
       transform,
-      ...(flipAxes ? { flipAxes } : {})
+      ...flipAxes === undefined ? {} : { flipAxes },
+      ...uv === undefined ? {} : { uv }
     });
   }
 
@@ -234,49 +241,30 @@ export class ModelDocument extends CommandDocument<
   addMaterial(
     options: AddMaterialOptions
   ): string | null {
-    const {
-      id = randomId(),
-      name,
-      parentId = null,
-      beforeId,
-      surface = MaterialSurface.create()
-    } = options;
-    const added = this.commit({
-      action: "material-added",
-      material: {
-        kind: "material",
-        id,
-        parentId,
-        name,
-        surface
-      },
-      ...withBefore(beforeId)
-    });
+    const { surface = MaterialSurface.create() } = options;
+    const material = {
+      ...folderEntry(options),
+      kind: "material" as const,
+      surface
+    };
 
-    return added ? id : null;
+    return this.#added(material.id, {
+      action: "material-added",
+      material,
+      ...withBefore(options.beforeId)
+    });
   }
 
   addMaterialFolder(
     options: AddFolderOptions
   ): string | null {
-    const {
-      id = randomId(),
-      name,
-      parentId = null,
-      beforeId
-    } = options;
-    const added = this.commit({
-      action: "material-folder-added",
-      folder: {
-        kind: "folder",
-        id,
-        parentId,
-        name
-      },
-      ...withBefore(beforeId)
-    });
+    const folder = folderEntry(options);
 
-    return added ? id : null;
+    return this.#added(folder.id, {
+      action: "material-folder-added",
+      folder,
+      ...withBefore(options.beforeId)
+    });
   }
 
   moveMaterial(
@@ -327,7 +315,7 @@ export class ModelDocument extends CommandDocument<
 
   linkAnimationSet(
     reference: AssetReferenceData,
-    options: { own?: boolean; } = {}
+    options: LinkAnimationSetOptions = {}
   ): boolean {
     return this.commit({
       action: "animation-set-linked",
@@ -382,4 +370,22 @@ export class ModelDocument extends CommandDocument<
       path
     });
   }
+
+  #added(
+    id: string,
+    command: VoxelModelCommand
+  ): string | null {
+    return this.commit(command) ? id : null;
+  }
+}
+
+function folderEntry(
+  options: AddFolderOptions
+): FolderNodeJSON {
+  return {
+    kind: "folder",
+    id: options.id ?? randomId(),
+    parentId: options.parentId ?? null,
+    name: options.name
+  };
 }

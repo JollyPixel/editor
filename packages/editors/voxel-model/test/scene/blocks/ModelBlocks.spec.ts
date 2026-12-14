@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  BlockUvLayouts,
+  BlockNet,
   MaterialSurface
 } from "@jolly-pixel/asset.voxel-model/client";
 
@@ -112,7 +112,7 @@ describe("ModelBlocks projection", () => {
           transform: transformAt({ x: 1, y: 0, z: 0 }),
           flipAxes: { x: false, y: false, z: false },
           shape: { type: "box" },
-          uv: BlockUvLayouts.net(),
+          uv: BlockNet.create(),
           materialId: "metal"
         },
         {
@@ -123,7 +123,7 @@ describe("ModelBlocks projection", () => {
           transform: transformAt({ x: 0, y: 0, z: 0 }),
           flipAxes: { x: false, y: false, z: false },
           shape: { type: "box" },
-          uv: BlockUvLayouts.net()
+          uv: BlockNet.create()
         }
       ],
       materials: [

@@ -10,9 +10,9 @@ import type {
   UVLayoutData
 } from "../types.ts";
 import { BlockFlip } from "./BlockFlip.ts";
-import { BlockShape } from "./BlockShape.ts";
+import { BlockShape } from "../shape/BlockShape.ts";
 import { BlockTransform } from "./BlockTransform.ts";
-import { BlockUvLayouts } from "./BlockUvLayouts.ts";
+import { BlockNet } from "../uv/BlockNet.ts";
 
 export interface BlockNodeOptions {
   id?: string;
@@ -45,21 +45,21 @@ export class BlockNode {
       parentId = null,
       transform,
       shape = BlockShape.box,
-      uv = BlockUvLayouts.net(BlockUvLayouts.ORIGIN, shape),
+      uv = BlockNet.create(BlockNet.ORIGIN, shape),
       materialId
     } = options;
 
-    return BlockNode.upgrade({
-      kind: "block" as const,
+    return {
+      kind: "block",
       id,
       parentId,
       name,
       transform: BlockTransform.create(transform),
-      ...(options.flipAxes === undefined ? {} : { flipAxes: { ...options.flipAxes } }),
+      flipAxes: { ...(options.flipAxes ?? BlockFlip.none) },
       shape: { ...shape },
       uv,
       ...(materialId === undefined ? {} : { materialId })
-    });
+    };
   }
 
   static upgrade<T extends StoredBlockFields>(

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import { BlockUvLayouts } from "@jolly-pixel/asset.voxel-model/client";
+import { BlockNet } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
 import type { HierarchyNode } from "#src/model/index.ts";
@@ -72,7 +72,7 @@ describe("ModelHierarchy.createBlock", () => {
     const uuid = hierarchy.createBlock("Head", null);
 
     assert.ok(uuid);
-    assert.deepEqual(document.tree.nodes.block(uuid)?.uv, BlockUvLayouts.net());
+    assert.deepEqual(document.tree.nodes.block(uuid)?.uv, BlockNet.create());
     assert.deepEqual(commands.map((command) => command.action), ["node-added"]);
   });
 
@@ -81,12 +81,12 @@ describe("ModelHierarchy.createBlock", () => {
 
     const first = hierarchy.createBlock("Head", null);
     const second = hierarchy.createBlock("Body", null);
-    const net = new BlockUvLayouts([BlockUvLayouts.net()]).extent;
+    const net = BlockNet.bounds(BlockNet.create());
 
     assert.ok(first && second);
     assert.deepEqual(
       document.tree.nodes.block(second)?.uv,
-      BlockUvLayouts.net({ x: net.x, y: 0 })
+      BlockNet.create({ x: net.width, y: 0 })
     );
   });
 
@@ -193,14 +193,14 @@ describe("ModelHierarchy.reshape", () => {
     hierarchy.createBlock("Head", null);
     const body = hierarchy.createBlock("Body", null);
     assert.ok(body !== null);
-    const origin = { x: new BlockUvLayouts([BlockUvLayouts.net()]).extent.x, y: 0 };
+    const origin = { x: BlockNet.bounds(BlockNet.create()).width, y: 0 };
     commands.length = 0;
 
     assert.equal(hierarchy.reshape(body, kPlane), true);
     assert.equal(hierarchy.reshape(body, kPlane), false);
 
     assert.deepEqual(document.tree.nodes.block(body)?.shape, kPlane);
-    assert.deepEqual(document.tree.nodes.block(body)?.uv, BlockUvLayouts.net(origin, kPlane));
+    assert.deepEqual(document.tree.nodes.block(body)?.uv, BlockNet.create(origin, kPlane));
     assert.deepEqual(commands.map(({ action }) => action), ["node-shape-changed"]);
   });
 
@@ -212,14 +212,14 @@ describe("ModelHierarchy.reshape", () => {
     assert.ok(wall !== null);
     const block = document.tree.nodes.block(wall);
     assert.ok(block);
-    const others = new BlockUvLayouts([block.uv]);
+    const others = BlockNet.spaceAround(kTextureSize, [block]);
 
     assert.equal(hierarchy.reshape(floor, { type: "box" }), true);
 
     assert.deepEqual(document.tree.nodes.block(floor)?.shape, { type: "box" });
     assert.deepEqual(
       document.tree.nodes.block(floor)?.uv,
-      others.nextNet(kTextureSize, { type: "box" })
+      BlockNet.next(others, { type: "box" })
     );
   });
 

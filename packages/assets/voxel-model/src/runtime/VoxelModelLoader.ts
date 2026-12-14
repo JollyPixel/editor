@@ -10,7 +10,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import type { VoxelModelFile } from "../asset/voxelModel.ts";
-import { ModelDocument } from "../model/index.ts";
+import { ModelTree } from "../model/index.ts";
 import { GameVoxelModel } from "./GameVoxelModel.ts";
 
 export class VoxelModelLoader implements AssetLoader<GameVoxelModel> {
@@ -33,9 +33,9 @@ export class VoxelModelLoader implements AssetLoader<GameVoxelModel> {
     const pixels = await context.assets.load(
       new AssetReference(file.texture.id, PIXEL_ART_DOCUMENT)
     );
-    const document = new ModelDocument();
-    document.load(file);
+    const tree = new ModelTree();
+    tree.load(file);
 
-    return new GameVoxelModel(document, pixels);
+    return new GameVoxelModel(tree, pixels);
   }
 }

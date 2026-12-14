@@ -8,6 +8,7 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import {
   BlockShape,
+  ShapeMesh,
   type BlockShapeJSON,
   type MirrorAxes
 } from "#src/model/index.ts";
@@ -207,7 +208,7 @@ describe("blockGeometry", () => {
     }
   });
 
-  test("puts the centre of mass where BlockShape.centroid says, sized and mirrored", () => {
+  test("puts the centre of mass where ShapeMesh.centroid says, sized and mirrored", () => {
     const size = new THREE.Vector3(2, 3, 0.5);
     const shapes: BlockShapeJSON[] = [
       ...kShapes.filter((shape) => shape.type !== "plane"),
@@ -219,7 +220,7 @@ describe("blockGeometry", () => {
     for (const shape of shapes) {
       for (const axes of kMirrors) {
         const { geometry } = blockGeometry(shape, size, axes);
-        const expected = new THREE.Vector3().copy(BlockShape.centroid(shape, size, axes));
+        const expected = new THREE.Vector3().copy(ShapeMesh.unit(shape).centroid(size, axes));
 
         const actual = volumeCentroid(geometry);
 

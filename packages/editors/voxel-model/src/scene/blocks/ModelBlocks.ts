@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { Emitter } from "@openally/emitt";
 import {
-  BlockShape,
+  ShapeMesh,
   removedModelNodes,
   type BlockNodeJSON,
   type BlockShapeJSON,
@@ -20,6 +20,7 @@ import {
 } from "@jolly-pixel/asset.voxel-model/runtime";
 
 // Import Internal Dependencies
+import { plainVector3 } from "./plainVector3.ts";
 import type { BlockPoses } from "../../model/index.ts";
 import type {
   BlockSelectionStore,
@@ -320,7 +321,7 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
 
     const { transform } = block;
     const { rotation } = transform;
-    const pivotOffset = BlockShape.centroid(shape, transform.size, block.flipAxes);
+    const pivotOffset = ShapeMesh.unit(shape).centroid(transform.size, block.flipAxes);
     const frame = BlockNode.frame(
       this.#restScale(nodes.findTransformParent(uuid)),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation.x, rotation.y, rotation.z)),
@@ -494,14 +495,4 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
       this.#scene :
       this.#blocks.get(parentUuid)?.node ?? this.#scene;
   }
-}
-
-function plainVector3(
-  value: THREE.Vector3Like
-): THREE.Vector3Like {
-  return {
-    x: value.x,
-    y: value.y,
-    z: value.z
-  };
 }

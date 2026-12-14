@@ -216,6 +216,19 @@ export class UVRegion {
     return this.#with(this.#layout.withGeometry(slot, geometry));
   }
 
+  reslotted(
+    slots: readonly UVSlot[],
+    added: (slot: UVSlot) => UVGeometry
+  ): UVRegion {
+    return this.#with(this.#layout.reslotted(slots, added));
+  }
+
+  scaledFaces(
+    scale: (slot: UVSlot) => Vec2
+  ): UVRegion {
+    return this.#with(this.#layout.scaledFaces(scale));
+  }
+
   rotated(
     direction: RotationDirection,
     slot: UVSlot | null = null

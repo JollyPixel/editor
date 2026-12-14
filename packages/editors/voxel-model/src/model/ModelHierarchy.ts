@@ -4,7 +4,7 @@ import {
   BlockFlip,
   BlockShape,
   BlockTransform,
-  BlockUvLayouts,
+  BlockNet,
   type AddFolderOptions,
   type BlockShapeJSON,
   type BlockTransformJSON,
@@ -142,14 +142,14 @@ export class ModelHierarchy {
     if (!this.editable) {
       return null;
     }
-    const layouts = new BlockUvLayouts([...this.#document.tree.nodes.blocks()].map((block) => block.uv));
+    const space = BlockNet.spaceAround(this.#textureSize(), this.#document.tree.nodes.blocks());
 
     return this.#document.addBlock({
       name,
       parentId,
       transform: BlockTransform.centered(shape),
       shape,
-      uv: layouts.nextNet(this.#textureSize(), shape)
+      uv: BlockNet.next(space, shape)
     });
   }
 
@@ -167,7 +167,7 @@ export class ModelHierarchy {
       return false;
     }
 
-    const others = BlockUvLayouts.without(tree.nodes.blocks(), id);
+    const others = BlockNet.spaceAround(this.#textureSize(), tree.nodes.blocks(), id);
     const { transform, flipAxes } = block;
     const pivot = BlockTransform.isCentered(transform, block.shape, flipAxes) &&
       !BlockTransform.isCentered(transform, shape, flipAxes) ?
@@ -178,7 +178,7 @@ export class ModelHierarchy {
       const reshaped = this.#document.updateShape(
         id,
         shape,
-        others.reshaped(block.uv, block.shape, shape, this.#textureSize())
+        BlockNet.reshaped(block.uv, block.shape, shape, others)
       );
       if (reshaped && pivot !== null) {
         this.#document.transform(id, pivot);
@@ -198,19 +198,18 @@ export class ModelHierarchy {
       return false;
     }
 
-    const uv = this.#access.current.has("uv") ?
-      BlockUvLayouts.without(nodes.blocks(), id)
-        .resized(block.uv, block.transform.size, transform.size, this.#textureSize()) :
-      block.uv;
+    const uv = BlockNet.resized(
+      block.uv,
+      block.transform.size,
+      transform.size,
+      BlockNet.spaceAround(this.#textureSize(), nodes.blocks(), id)
+    );
 
-    return this.#edits.record(null, () => {
-      const transformed = this.#document.transform(id, transform);
-      if (transformed && uv !== block.uv) {
-        this.#document.updateUv(id, uv);
-      }
-
-      return transformed;
-    });
+    return this.#edits.record(null, () => this.#document.transform(
+      id,
+      transform,
+      uv === block.uv ? {} : { uv }
+    ));
   }
 
   canCenterPivot(
@@ -332,7 +331,7 @@ export class ModelHierarchy {
           mirrorAxes
         );
         for (const { id, transform } of mirrored) {
-          this.#document.transform(id, transform, mirrorAxes);
+          this.#document.transform(id, transform, { flipAxes: mirrorAxes });
         }
       }
 

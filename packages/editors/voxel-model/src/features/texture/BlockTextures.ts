@@ -73,15 +73,16 @@ export class BlockTextures {
           }
         });
         break;
-      case "node-renamed":
-      case "node-uv-changed":
-      case "node-shape-changed": {
-        const block = this.#document.tree.nodes.block(command.id);
-        if (block) {
-          this.#project(block);
+      case "node-transformed":
+        if (command.uv !== undefined) {
+          this.#projectBlock(command.id);
         }
         break;
-      }
+      case "node-renamed":
+      case "node-uv-changed":
+      case "node-shape-changed":
+        this.#projectBlock(command.id);
+        break;
       default:
         break;
     }
@@ -250,6 +251,15 @@ export class BlockTextures {
     }
     finally {
       this.#restoring = false;
+    }
+  }
+
+  #projectBlock(
+    id: string
+  ): void {
+    const block = this.#document.tree.nodes.block(id);
+    if (block) {
+      this.#project(block);
     }
   }
 

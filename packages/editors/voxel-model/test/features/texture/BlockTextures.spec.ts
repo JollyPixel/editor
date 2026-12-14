@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import {
   BlockTransform,
-  BlockUvLayouts
+  BlockNet
 } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
@@ -121,7 +121,7 @@ describe("BlockTextures model layouts", () => {
     const block = addBlock({ uv: stackedAt(0) });
     const plane = { type: "plane" } as const;
 
-    document.updateShape(block.uuid, plane, BlockUvLayouts.net({ x: 32, y: 0 }, plane));
+    document.updateShape(block.uuid, plane, BlockNet.create({ x: 32, y: 0 }, plane));
 
     assert.deepEqual(uv.get(readRegionId(block))?.slots, ["top"]);
     assert.deepEqual(readUv(block, 1), [48 / TEXTURE_SIZE.x, 1]);
@@ -141,7 +141,7 @@ describe("BlockTextures model layouts", () => {
 
   test("binds the layout of a snapshot block", () => {
     const { document, blocks, uv } = createTextureHarness();
-    document.load(torsoSnapshot(BlockUvLayouts.net()));
+    document.load(torsoSnapshot(BlockNet.create()));
 
     assert.equal(uv.get(TORSO_REGION_ID)?.name, "Torso");
 

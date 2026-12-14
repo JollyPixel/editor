@@ -24,8 +24,8 @@ import { UVRegion } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import {
-  BlockShape,
-  BlockUvLayouts,
+  BlockNet,
+  ShapeMesh,
   voxelModelAssetKind
 } from "#src/index.ts";
 import {
@@ -172,10 +172,10 @@ describe("VoxelModelAsset", () => {
     assert.deepEqual(after.transform, {
       ...before.transform,
       size: wide,
-      pivotOffset: BlockShape.centroid(before.shape, wide)
+      pivotOffset: ShapeMesh.unit(before.shape).centroid(wide)
     });
     assert.deepEqual([front.width, front.height], [32, 16]);
-    assert.deepEqual(resized, { id: crate.id, name: "Crate", uv: BlockUvLayouts.bounds(after.uv) });
+    assert.deepEqual(resized, { id: crate.id, name: "Crate", uv: BlockNet.bounds(after.uv) });
     assert.deepEqual(model.tree.nodes.block(pinned.id)?.transform.pivotOffset, { x: 0.5, y: 0, z: 0 });
     await assert.rejects(
       model.resizeBlocks({ blocks: [{ block: "Missing", size: wide }] }),

@@ -2,10 +2,12 @@
 import type { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import type { ModelDocument } from "../model/index.ts";
-import type { ModelViewTexture } from "./ModelView.ts";
+import type { ModelTreeReader } from "../model/index.ts";
 import { ModelPrototype } from "./ModelPrototype.ts";
-import { pixelModelTexture } from "./pixelModelTexture.ts";
+import {
+  pixelModelTexture,
+  type ModelTexture
+} from "./pixelModelTexture.ts";
 import type {
   VoxelModelSource,
   VoxelModelView,
@@ -13,18 +15,18 @@ import type {
 } from "./VoxelModelSource.ts";
 
 export class GameVoxelModel implements VoxelModelSource {
-  readonly document: ModelDocument;
-  readonly texture: ModelViewTexture;
+  readonly tree: ModelTreeReader;
+  readonly texture: ModelTexture;
 
   readonly #prototype: ModelPrototype;
 
   constructor(
-    document: ModelDocument,
+    tree: ModelTreeReader,
     pixels: PixelDocument
   ) {
-    this.document = document;
+    this.tree = tree;
     this.texture = pixelModelTexture(pixels).texture;
-    this.#prototype = new ModelPrototype(document, this.texture);
+    this.#prototype = new ModelPrototype(tree, this.texture);
   }
 
   createView(

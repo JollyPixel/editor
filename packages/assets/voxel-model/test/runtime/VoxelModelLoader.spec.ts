@@ -91,7 +91,7 @@ describe("VoxelModelLoader", () => {
     assert.ok(model instanceof GameVoxelModel);
 
     assert.deepEqual(
-      Array.from(model.document.tree.nodes.blocks(), (block) => block.name),
+      Array.from(model.tree.nodes.blocks(), (block) => block.name),
       ["Chassis", "Wheel"]
     );
     assert.deepEqual(model.texture.size(), { x: 32, y: 16 });

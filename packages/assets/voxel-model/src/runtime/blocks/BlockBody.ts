@@ -4,7 +4,6 @@ import {
   clampUvRegion,
   type FaceRanges
 } from "@jolly-pixel/asset.pixel-art/runtime";
-import { roundTo } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import {
@@ -15,22 +14,31 @@ import {
 } from "../../model/index.ts";
 import { Vector3 } from "../../model/nodes/Vector3.ts";
 import { BlockNode } from "./BlockNode.ts";
-import { plainVector3 } from "./plainVector3.ts";
 import {
   BlockShapeMesh,
   type BlockShapeChanges
 } from "./BlockShapeMesh.ts";
 
-export type BlockMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardNodeMaterial>;
+export type BlockMaterial = THREE.MeshStandardNodeMaterial;
+
+export type BlockMesh = THREE.Mesh<THREE.BufferGeometry, BlockMaterial>;
 
 export interface BlockBodyOptions {
   shape: BlockShapeJSON;
   flip?: MirrorAxes;
   size: THREE.Vector3;
   texture: THREE.Texture | null;
+  material?: BlockMaterial;
 }
 
 export class BlockBody {
+  static createMaterial(): BlockMaterial {
+    return new THREE.MeshStandardNodeMaterial({
+      alphaTest: 0.01,
+      side: THREE.DoubleSide
+    });
+  }
+
   readonly node = new BlockNode();
   readonly mesh: BlockMesh;
 
@@ -40,16 +48,16 @@ export class BlockBody {
   constructor(
     options: BlockBodyOptions
   ) {
-    const { shape, flip, size, texture } = options;
+    const {
+      shape,
+      flip,
+      size,
+      texture,
+      material = BlockBody.createMaterial()
+    } = options;
 
     this.#shapeMesh = new BlockShapeMesh({ shape, flip, size });
-    this.mesh = new THREE.Mesh(
-      this.#shapeMesh.geometry,
-      new THREE.MeshStandardNodeMaterial({
-        alphaTest: 0.01,
-        side: THREE.DoubleSide
-      })
-    );
+    this.mesh = new THREE.Mesh(this.#shapeMesh.geometry, material);
     clampUvRegion(this.mesh, texture);
     this.node.add(this.mesh);
   }
@@ -74,19 +82,9 @@ export class BlockBody {
     return this.#pivotOffset.clone();
   }
 
-  get transform(): BlockTransformJSON {
-    return {
-      position: plainVector3(this.node.position),
-      pivotOffset: plainVector3(this.#pivotOffset),
-      size: plainVector3(this.#shapeMesh.size),
-      scale: plainVector3(this.node.scale),
-      rotation: plainVector3(this.node.rotation)
-    };
-  }
-
-  set transform(
+  applyTransform(
     transform: BlockTransformJSON
-  ) {
+  ): void {
     const { rotation } = transform;
 
     this.node.position.copy(transform.position);
@@ -115,21 +113,6 @@ export class BlockBody {
     }
   }
 
-  roundTransform(
-    decimals: number = TRANSFORM_DECIMALS
-  ): void {
-    const { position, rotation, scale } = this.node;
-
-    roundVector(position, decimals);
-    rotation.set(
-      roundAngle(rotation.x, decimals),
-      roundAngle(rotation.y, decimals),
-      roundAngle(rotation.z, decimals)
-    );
-    roundVector(scale, decimals);
-    this.moveBoxAroundPivot(roundVector(this.pivotOffset, decimals));
-  }
-
   rebuild(
     changes: BlockShapeChanges
   ): boolean {
@@ -152,24 +135,4 @@ export class BlockBody {
     this.mesh.material.dispose();
     this.node.removeFromParent();
   }
-}
-
-function roundVector(
-  vector: THREE.Vector3,
-  decimals: number
-): THREE.Vector3 {
-  return vector.set(
-    roundTo(vector.x, decimals),
-    roundTo(vector.y, decimals),
-    roundTo(vector.z, decimals)
-  );
-}
-
-function roundAngle(
-  radians: number,
-  decimals: number
-): number {
-  return THREE.MathUtils.degToRad(
-    roundTo(THREE.MathUtils.radToDeg(radians), decimals)
-  );
 }

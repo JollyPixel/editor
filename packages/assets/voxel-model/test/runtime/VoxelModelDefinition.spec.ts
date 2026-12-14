@@ -8,15 +8,12 @@ import { RenderHints, Systems } from "@jolly-pixel/ecs";
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import {
-  ModelDocument,
-  VOXEL_MODEL_KIND
-} from "#src/network/client.ts";
+import { VOXEL_MODEL_KIND } from "#src/network/client.ts";
 import { VoxelModelDefinition } from "#src/runtime/VoxelModelDefinition.ts";
-import { ModelView } from "#src/runtime/ModelView.ts";
 import {
   VOXEL_MODEL_SOURCE,
-  type VoxelModelSource
+  type VoxelModelSource,
+  type VoxelModelView
 } from "#src/runtime/VoxelModelSource.ts";
 import {
   makeActor,
@@ -28,28 +25,26 @@ const kModelReference: AssetReferenceData = {
   id: "model-1",
   kind: VOXEL_MODEL_KIND
 };
-const kTextureSize = { x: 64, y: 64 };
 
 function makeModelSource() {
-  const document = new ModelDocument();
-  const texture = {
-    map: new THREE.Texture(),
-    size: () => kTextureSize
-  };
   const probe = {
-    document,
-    created: [] as ModelView[],
-    disposed: [] as ModelView[],
+    created: [] as VoxelModelView[],
+    disposed: [] as VoxelModelView[],
     baked: [] as boolean[],
+    requestFrames: [] as (() => void)[],
     source: {
       createView: (options) => {
         probe.baked.push(options.baked);
-        const view: ModelView = new ModelView({
-          document,
-          texture,
-          requestFrame: options.requestFrame,
-          onDispose: () => void probe.disposed.push(view)
-        });
+        probe.requestFrames.push(options.requestFrame);
+        const view: VoxelModelView = {
+          root: new THREE.Group(),
+          castShadow: false,
+          receiveShadow: false,
+          dispose: () => {
+            probe.disposed.push(view);
+            view.root.removeFromParent();
+          }
+        };
         probe.created.push(view);
 
         return view;
@@ -114,7 +109,7 @@ describe("VoxelModelDefinition", () => {
 
     renderer.awake();
     frames.invalidations = 0;
-    probe.document.addBlock({ name: "Body" });
+    probe.requestFrames[0]();
 
     assert.deepEqual(probe.created, [renderer.view]);
     assert.deepEqual(probe.baked, [false]);

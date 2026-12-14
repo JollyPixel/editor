@@ -22,7 +22,7 @@ import {
   BlockNode,
   BlockShape,
   BlockTransform,
-  BlockUvLayouts,
+  BlockNet,
   holdsModelLock,
   linkedTextureId,
   MaterialSurface,
@@ -97,11 +97,9 @@ export class VoxelModelAsset extends GolemAsset<
     });
     const texture = await this.#texture();
     const size = texture.pixels.size;
-    const { textureSize, nets } = new BlockUvLayouts(
-      Array.from(this.tree.nodes.blocks(), (block) => block.uv)
-    ).place(
+    const { textureSize, nets } = BlockNet.place(
       blocks.map(({ shape }) => shape),
-      size,
+      BlockNet.spaceAround(size, this.tree.nodes.blocks()),
       texture.pixels.maxSize
     );
     const added: AddedBlock[] = [];
@@ -146,18 +144,24 @@ export class VoxelModelAsset extends GolemAsset<
     for (const { block: nameOrId, size } of input.blocks) {
       const block = resolveEntry("block", nameOrId, pending.values());
       const { id } = block;
-      const uv = BlockUvLayouts.without(pending.values(), id)
-        .resized(block.uv, block.transform.size, size, textureSize);
+      const uv = BlockNet.resized(
+        block.uv,
+        block.transform.size,
+        size,
+        BlockNet.spaceAround(textureSize, pending.values(), id)
+      );
       const transform = BlockTransform.resized(block.transform, block.shape, size, block.flipAxes);
       pending.set(id, { ...block, transform, uv });
-      commands.push({ action: "node-transformed", id, transform });
-      if (uv !== block.uv) {
-        commands.push({ action: "node-uv-changed", id, uv });
-      }
+      commands.push({
+        action: "node-transformed",
+        id,
+        transform,
+        ...uv === block.uv ? {} : { uv }
+      });
       resized.push({
         id,
         name: block.name,
-        uv: BlockUvLayouts.bounds(uv)
+        uv: BlockNet.bounds(uv)
       });
     }
     this.guard(commands);

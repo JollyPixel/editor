@@ -7,14 +7,16 @@ import {
 
 // Import Internal Dependencies
 import {
-  MODEL_ENTRY_TREES,
   entryTree,
   findEntrySlot,
   modelFootprint,
-  removedEntry,
-  type EntryRef
+  removedEntry
 } from "../command/modelCommands.ts";
-import type { ModelCollections } from "../command/ModelCollections.ts";
+import {
+  MODEL_ENTRY_TREES,
+  type EntryRef
+} from "../command/ModelCommandSpec.ts";
+import type { ModelTreeReader } from "../ModelTree.ts";
 import type { ModelImage } from "../command/modelImages.ts";
 import {
   modelValueKey,
@@ -29,7 +31,7 @@ const kSubtreeKeyPrefixes = {
 } as const;
 
 export function modelHistoryKeys(
-  tree: ModelCollections
+  tree: ModelTreeReader
 ): HistoryKeys<VoxelModelCommand, ModelImage> {
   return {
     written: (change) => {
@@ -65,7 +67,7 @@ export function modelHistoryKeys(
 }
 
 function removedSubtreeGuards(
-  tree: ModelCollections,
+  tree: ModelTreeReader,
   command: VoxelModelCommand
 ): KeyedGuardEntry[] {
   const removed = removedEntry(command);

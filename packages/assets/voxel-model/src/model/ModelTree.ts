@@ -15,6 +15,7 @@ import {
   applyModelCommand,
   placeModelCommand
 } from "./command/modelCommands.ts";
+import type { ModelStores } from "./command/ModelCommandSpec.ts";
 import {
   ModelMaterials,
   type ModelMaterialsReader
@@ -24,29 +25,30 @@ import {
   type ModelNodesReader
 } from "./nodes/ModelNodes.ts";
 
-export type ModelTreeReader = Pick<
-  ModelTree,
-  | "nodes"
-  | "materials"
-  | "animationSets"
-  | "toJSON"
->;
+export interface ModelTreeReader {
+  readonly nodes: ModelNodesReader;
+  readonly materials: ModelMaterialsReader;
+  readonly animationSets: ModelAnimationLinksReader;
+  toJSON(): VoxelModelSnapshot;
+}
 
-export class ModelTree {
-  #nodes = new ModelNodes();
-  #materials = new ModelMaterials();
-  #links = new ModelAnimationLinks();
+export class ModelTree implements ModelTreeReader {
+  #stores: ModelStores = {
+    nodes: new ModelNodes(),
+    materials: new ModelMaterials(),
+    animationSets: new ModelAnimationLinks()
+  };
 
   get nodes(): ModelNodesReader {
-    return this.#nodes;
+    return this.#stores.nodes;
   }
 
   get materials(): ModelMaterialsReader {
-    return this.#materials;
+    return this.#stores.materials;
   }
 
   get animationSets(): ModelAnimationLinksReader {
-    return this.#links;
+    return this.#stores.animationSets;
   }
 
   accepts(
@@ -64,46 +66,40 @@ export class ModelTree {
   apply(
     command: VoxelModelCommand
   ): void {
-    applyModelCommand({
-      nodes: this.#nodes,
-      materials: this.#materials,
-      animationSets: this.#links
-    }, command);
+    applyModelCommand(this.#stores, command);
   }
 
   load(
     snapshot: VoxelModelSnapshot
   ): void {
-    const links = new ModelAnimationLinks();
-    links.load(snapshot.animationSets);
-
-    const materials = new ModelMaterials();
-    materials.load(snapshot.materials);
-
-    const nodes = new ModelNodes();
-    nodes.load(snapshot.nodes);
-    for (const node of nodes.scan()) {
-      if (node.kind === "block" && !materials.isAssignable(node.materialId)) {
+    const stores: ModelStores = {
+      nodes: new ModelNodes(),
+      materials: new ModelMaterials(),
+      animationSets: new ModelAnimationLinks()
+    };
+    stores.animationSets.load(snapshot.animationSets);
+    stores.materials.load(snapshot.materials);
+    stores.nodes.load(snapshot.nodes);
+    for (const node of stores.nodes.scan()) {
+      if (node.kind === "block" && !stores.materials.isAssignable(node.materialId)) {
         throw new InvalidEntryError("node", node.id, "has no such material");
       }
     }
 
-    this.#nodes = nodes;
-    this.#materials = materials;
-    this.#links = links;
+    this.#stores = stores;
   }
 
   clear(): void {
-    this.#nodes.clear();
-    this.#materials.clear();
-    this.#links.clear();
+    this.#stores.nodes.clear();
+    this.#stores.materials.clear();
+    this.#stores.animationSets.clear();
   }
 
   toJSON(): VoxelModelSnapshot {
     return {
-      nodes: [...this.#nodes.values()],
-      materials: [...this.#materials.values()],
-      animationSets: this.#links.toJSON()
+      nodes: [...this.#stores.nodes.values()],
+      materials: [...this.#stores.materials.values()],
+      animationSets: this.#stores.animationSets.toJSON()
     };
   }
 }

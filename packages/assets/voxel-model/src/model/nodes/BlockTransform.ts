@@ -9,7 +9,7 @@ import type {
   Vector3JSON
 } from "../types.ts";
 import { blockTransformSchema } from "../VoxelModel.schema.ts";
-import { BlockShape } from "./BlockShape.ts";
+import { ShapeMesh } from "../shape/ShapeMesh.ts";
 import { BlockFlip } from "./BlockFlip.ts";
 import { Vector3 } from "./Vector3.ts";
 
@@ -46,7 +46,7 @@ export class BlockTransform {
     const transform = BlockTransform.create(overrides);
 
     return overrides.pivotOffset === undefined ?
-      { ...transform, pivotOffset: BlockShape.centroid(shape, transform.size) } :
+      { ...transform, pivotOffset: ShapeMesh.unit(shape).centroid(transform.size) } :
       transform;
   }
 
@@ -57,7 +57,7 @@ export class BlockTransform {
     flip: Readonly<MirrorAxes> = BlockFlip.none
   ): BlockTransformJSON {
     const pivotOffset = BlockTransform.isCentered(transform, shape, flip) ?
-      BlockShape.centroid(shape, size, flip) :
+      ShapeMesh.unit(shape).centroid(size, flip) :
       transform.pivotOffset;
 
     return BlockTransform.#clone({ ...transform, size, pivotOffset });
@@ -70,7 +70,7 @@ export class BlockTransform {
   ): boolean {
     return Vector3.same(
       Vector3.round(transform.pivotOffset, TRANSFORM_DECIMALS),
-      Vector3.round(BlockShape.centroid(shape, transform.size, flip), TRANSFORM_DECIMALS)
+      Vector3.round(ShapeMesh.unit(shape).centroid(transform.size, flip), TRANSFORM_DECIMALS)
     );
   }
 
