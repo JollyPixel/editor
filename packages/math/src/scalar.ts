@@ -8,3 +8,11 @@ export function clamp(
 ): number {
   return Math.min(Math.max(value, min), max);
 }
+
+export function lerp(
+  a: number,
+  b: number,
+  alpha: number
+): number {
+  return a + (alpha * (b - a));
+}

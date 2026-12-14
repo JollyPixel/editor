@@ -79,12 +79,8 @@ export {
   type HeightmapSidecar
 } from "./io/heightmap.ts";
 export { InvalidImageError } from "./io/errors/InvalidImageError.ts";
-export {
-  decodePng,
-  encodePng,
-  type GrayDepth,
-  type GrayImage
-} from "./io/png.ts";
+export { decodeHeightmapPng } from "./io/png.ts";
+export type { GrayImage } from "@jolly-pixel/image";
 export {
   decodeRaw,
   encodeRaw
@@ -97,7 +93,6 @@ export {
   type TerrainHit,
   type TerrainRay
 } from "./terrain/terrainSurface.ts";
-export type { Point3 } from "./math/point3.ts";
 export {
   LodRanges,
   type LodRangesOptions

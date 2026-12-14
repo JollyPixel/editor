@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { clamp } from "@jolly-pixel/math";
 import * as THREE from "three";
 import type { MeshStandardNodeMaterial } from "three/webgpu";
 
@@ -190,7 +191,7 @@ export class TerrainView {
     degrees: number
   ) {
     this.#walkableSlope = Number.isFinite(degrees) ?
-      Math.min(Math.max(degrees, 0), MAX_WALKABLE_SLOPE) :
+      clamp(degrees, 0, MAX_WALKABLE_SLOPE) :
       DEFAULT_WALKABLE_SLOPE;
     this.#shading.walkableSlope(this.#walkableSlope);
     this.#requestFrame();

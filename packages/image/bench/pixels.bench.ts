@@ -5,9 +5,9 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
+import { COLOR_MODELS } from "../src/png/pixels.ts";
 import {
   COLOR_TYPES,
-  colorModel,
   createSamples
 } from "./_fixtures.ts";
 
@@ -21,7 +21,7 @@ const suite = defineSuite("png / pixels", (bench) => {
   };
 
   for (const { name, type } of COLOR_TYPES) {
-    const color = colorModel(type);
+    const color = COLOR_MODELS[type];
     const samples = new Uint8Array(createSamples(kSize, type).buffer);
 
     bench.add(`toRGBA / ${name}`, () => {

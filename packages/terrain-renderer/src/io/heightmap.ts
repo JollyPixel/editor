@@ -1,4 +1,6 @@
 // Import Third-party Dependencies
+import type { GrayImage } from "@jolly-pixel/image";
+import { lerp } from "@jolly-pixel/math";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -10,7 +12,6 @@ import {
   HEIGHT_RANGE,
   type HeightRange
 } from "../terrain/TerrainChunk.ts";
-import type { GrayImage } from "./png.ts";
 
 // CONSTANTS
 const kMaxSample = 65535;
@@ -125,12 +126,4 @@ function ownedSamples(
   side: number
 ): number {
   return side % 2 === 1 && side > 1 ? side - 1 : side;
-}
-
-function lerp(
-  from: number,
-  to: number,
-  amount: number
-): number {
-  return from + (to - from) * amount;
 }

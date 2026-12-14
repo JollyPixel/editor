@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { clamp } from "@jolly-pixel/math";
 import * as THREE from "three";
 
 // Import Internal Dependencies
@@ -526,7 +527,7 @@ class RefinedPool {
     const layer = this.#next++;
     const grown = layer >= this.#capacity;
     if (grown) {
-      this.#grow(Math.min(Math.max(kFirstRefinedCapacity, this.#capacity * 2), MAX_CHUNK_LAYERS));
+      this.#grow(clamp(this.#capacity * 2, kFirstRefinedCapacity, MAX_CHUNK_LAYERS));
     }
 
     return { layer, grown };

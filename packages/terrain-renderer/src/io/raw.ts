@@ -1,6 +1,8 @@
+// Import Third-party Dependencies
+import type { GrayImage } from "@jolly-pixel/image";
+
 // Import Internal Dependencies
 import { InvalidImageError } from "./errors/InvalidImageError.ts";
-import type { GrayImage } from "./png.ts";
 
 export function encodeRaw(
   { samples }: GrayImage

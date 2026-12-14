@@ -37,6 +37,8 @@
   "author": "MALAJ Alexandre <alexandre.malaj@gmail.com>",
   "license": "MIT",
   "dependencies": {
+    "@jolly-pixel/image": "workspace:*",
+    "@jolly-pixel/math": "workspace:*",
     "three": "0.187.0",
     "zod": "4.6.7"
   },

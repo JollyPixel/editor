@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 // Import Third-party Dependencies
 import type { Download, Locator } from "@playwright/test";
 import {
-  decodePng,
+  decodeHeightmapPng,
   parseHeightmapSidecar
 } from "@jolly-pixel/terrain.renderer";
 
@@ -55,7 +55,7 @@ test("a heightmap exported from the pane imports back at a doubled range and und
 
   const [image, sidecar] = await Promise.all(downloads.map(filePayload));
   expect(image.name.endsWith(".png")).toBe(true);
-  expect((await decodePng(new Uint8Array(image.buffer))).depth).toBe(16);
+  expect((await decodeHeightmapPng(new Uint8Array(image.buffer))).depth).toBe(16);
   const parsedSidecar = parseHeightmapSidecar(sidecar.buffer.toString());
   if (parsedSidecar === null) {
     throw new Error("The exported sidecar does not parse.");

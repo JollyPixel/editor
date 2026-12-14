@@ -8,8 +8,8 @@ vec3.transformQuat(offset, offset, orientation);
 vec3.add(position, position, offset);
 ```
 
-Every function below except `create`, `squaredLength` and `distance` writes
-into `out` and returns it.
+Every function below except `create`, `dot`, `squaredLength` and `distance`
+writes into `out` and returns it.
 
 ## Creation and conversion
 
@@ -45,6 +45,8 @@ A zero vector stays zero.
 ### `lerp(out, a, b, alpha): Vec3`
 
 `alpha` is not clamped.
+
+### `dot(a, b): number`
 
 ### `squaredLength(a): number`
 

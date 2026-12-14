@@ -1,3 +1,12 @@
+// Import Third-party Dependencies
+import {
+  clamp,
+  lerp,
+  vec3,
+  type Vec3,
+  type Vector3Like
+} from "@jolly-pixel/math";
+
 // Import Internal Dependencies
 import {
   CHUNK_SAMPLES,
@@ -14,30 +23,31 @@ import type {
   TerrainChunk
 } from "./TerrainChunk.ts";
 import type { TerrainReader } from "./Terrain.ts";
-import {
-  cross,
-  dot,
-  subtract,
-  type Point3
-} from "../math/point3.ts";
 
 // CONSTANTS
 const kEdgeTolerance = 1e-9;
+const kEdge1 = vec3.create();
+const kEdge2 = vec3.create();
+const kToOrigin = vec3.create();
+const kP = vec3.create();
+const kQ = vec3.create();
+const kNormal = vec3.create();
+const kPoint = vec3.create();
 
 export interface TerrainRay {
-  readonly origin: Point3;
+  readonly origin: Readonly<Vector3Like>;
   /**
    * Unit vector; the hit distance is measured along it.
    */
-  readonly direction: Point3;
+  readonly direction: Readonly<Vector3Like>;
 }
 
 export interface TerrainHit {
-  readonly point: Point3;
+  readonly point: Vector3Like;
   /**
    * Unit normal of the triangle hit, pointing up.
    */
-  readonly normal: Point3;
+  readonly normal: Vector3Like;
   readonly distance: number;
 }
 
@@ -49,12 +59,11 @@ export interface RaycastOptions {
   readonly hitHoles?: boolean;
 }
 
-type Triangle = readonly [Point3, Point3, Point3];
+type Triangle = readonly [Vec3, Vec3, Vec3];
 
-interface QuadCorner {
-  x: number;
-  y: number;
-  z: number;
+interface RayVectors {
+  readonly origin: Readonly<Vec3>;
+  readonly direction: Readonly<Vec3>;
 }
 
 interface RayInterval {
@@ -71,7 +80,7 @@ class ChunkQuads {
 
   #terrain: TerrainReader;
   #blocks: readonly SampleBlock[];
-  #corners: readonly [QuadCorner, QuadCorner, QuadCorner, QuadCorner];
+  #corners: readonly [Vec3, Vec3, Vec3, Vec3];
   #main: readonly Triangle[];
   #anti: readonly Triangle[];
 
@@ -85,10 +94,10 @@ class ChunkQuads {
     this.#blocks = [[0, 0], [1, 0], [0, 1], [1, 1]].map(
       ([dx, dz]) => terrain.sampleBlock(new ChunkCoord(x + dx, z + dz))
     );
-    const c00 = { x: 0, y: 0, z: 0 };
-    const c10 = { x: 0, y: 0, z: 0 };
-    const c01 = { x: 0, y: 0, z: 0 };
-    const c11 = { x: 0, y: 0, z: 0 };
+    const c00 = vec3.create();
+    const c10 = vec3.create();
+    const c01 = vec3.create();
+    const c11 = vec3.create();
     this.#corners = [c00, c10, c01, c11];
     this.#main = [[c00, c10, c11], [c00, c11, c01]];
     this.#anti = [[c00, c10, c01], [c10, c11, c01]];
@@ -122,20 +131,20 @@ class ChunkQuads {
   }
 
   #place(
-    corner: QuadCorner,
+    corner: Vec3,
     gridX: number,
     gridZ: number
   ): void {
     const { tier } = this.chunk;
     const origin = this.chunk.coord.originSample;
-    corner.x = origin.x + gridX / tier;
-    corner.z = origin.z + gridZ / tier;
+    corner[0] = origin.x + gridX / tier;
+    corner[2] = origin.z + gridZ / tier;
     if (tier === 1) {
       const block = (gridX < CHUNK_SAMPLES ? 0 : 1) + (gridZ < CHUNK_SAMPLES ? 0 : 2);
-      corner.y = this.#blocks[block].height(corner.x, corner.z);
+      corner[1] = this.#blocks[block].height(corner[0], corner[2]);
     }
     else {
-      corner.y = refinedCorner(this.#terrain, this.chunk, gridX, gridZ);
+      corner[1] = refinedCorner(this.#terrain, this.chunk, gridX, gridZ);
     }
   }
 }
@@ -189,14 +198,6 @@ function coarserTier(
   const tier = terrain.chunk(coord)?.tier ?? (terrain.knows(coord) ? 1 : null);
 
   return tier !== null && tier < chunk.tier ? tier : null;
-}
-
-function lerp(
-  from: number,
-  to: number,
-  blend: number
-): number {
-  return from + (to - from) * blend;
 }
 
 export function surfaceHeight(
@@ -283,13 +284,17 @@ export function raycastTerrain(
   }
   spans.sort((left, right) => left.enter - right.enter);
 
+  const vectors: RayVectors = {
+    origin: vec3.load(vec3.create(), ray.origin),
+    direction: vec3.load(vec3.create(), ray.direction)
+  };
   let nearest: TerrainHit | null = null;
   for (const span of spans) {
     if (nearest !== null && span.enter > nearest.distance) {
       break;
     }
 
-    const hit = marchChunk(span, ray, hitHoles);
+    const hit = marchChunk(span, vectors, hitHoles);
     const closer = hit !== null && (nearest === null || hit.distance < nearest.distance);
     if (closer && hit.distance <= maxDistance) {
       nearest = hit;
@@ -346,7 +351,7 @@ function clipSlab(
 
 function marchChunk(
   { quads, enter, exit }: ChunkSpan,
-  ray: TerrainRay,
+  ray: RayVectors,
   hitHoles: boolean
 ): TerrainHit | null {
   const { direction } = ray;
@@ -354,10 +359,10 @@ function marchChunk(
   const { tier, resolution } = chunk;
   const origin = chunk.coord.originSample;
   const start = {
-    x: (ray.origin.x - origin.x) * tier,
-    z: (ray.origin.z - origin.z) * tier
+    x: (ray.origin[0] - origin.x) * tier,
+    z: (ray.origin[2] - origin.z) * tier
   };
-  const along = { x: direction.x * tier, z: direction.z * tier };
+  const along = { x: direction[0] * tier, z: direction[2] * tier };
   const last = resolution - 1;
   let quadX = clamp(Math.floor(start.x + along.x * enter), 0, last);
   let quadZ = clamp(Math.floor(start.z + along.z * enter), 0, last);
@@ -393,7 +398,7 @@ function marchChunk(
 
 function hitQuad(
   triangles: readonly Triangle[],
-  ray: TerrainRay
+  ray: RayVectors
 ): TerrainHit | null {
   let nearest: TerrainHit | null = null;
   for (const triangle of triangles) {
@@ -407,45 +412,43 @@ function hitQuad(
 }
 
 function hitTriangle(
-  { origin, direction }: TerrainRay,
+  { origin, direction }: RayVectors,
   [a, b, c]: Triangle
 ): TerrainHit | null {
-  const edge1 = subtract(b, a);
-  const edge2 = subtract(c, a);
-  const p = cross(direction, edge2);
-  const determinant = dot(edge1, p);
+  const edge1 = vec3.subtract(kEdge1, b, a);
+  const edge2 = vec3.subtract(kEdge2, c, a);
+  const p = vec3.cross(kP, direction, edge2);
+  const determinant = vec3.dot(edge1, p);
   if (Math.abs(determinant) < 1e-12) {
     return null;
   }
 
-  const toOrigin = subtract(origin, a);
-  const u = dot(toOrigin, p) / determinant;
+  const toOrigin = vec3.subtract(kToOrigin, origin, a);
+  const u = vec3.dot(toOrigin, p) / determinant;
   if (u < -kEdgeTolerance || u > 1 + kEdgeTolerance) {
     return null;
   }
-  const q = cross(toOrigin, edge1);
-  const v = dot(direction, q) / determinant;
+  const q = vec3.cross(kQ, toOrigin, edge1);
+  const v = vec3.dot(direction, q) / determinant;
   if (v < -kEdgeTolerance || u + v > 1 + kEdgeTolerance) {
     return null;
   }
-  const distance = dot(edge2, q) / determinant;
+  const distance = vec3.dot(edge2, q) / determinant;
   if (distance < 0) {
     return null;
   }
 
-  const normal = cross(edge2, edge1);
-  const length = Math.hypot(normal.x, normal.y, normal.z) * Math.sign(normal.y);
-  if (dot(direction, normal) * Math.sign(normal.y) >= 0) {
+  const normal = vec3.cross(kNormal, edge2, edge1);
+  const up = Math.sign(normal[1]);
+  if (vec3.dot(direction, normal) * up >= 0) {
     return null;
   }
+  vec3.normalize(normal, vec3.scale(normal, normal, up));
+  const point = vec3.add(kPoint, origin, vec3.scale(kPoint, direction, distance));
 
   return {
-    point: {
-      x: origin.x + direction.x * distance,
-      y: origin.y + direction.y * distance,
-      z: origin.z + direction.z * distance
-    },
-    normal: { x: normal.x / length, y: normal.y / length, z: normal.z / length },
+    point: vec3.write({ x: 0, y: 0, z: 0 }, point),
+    normal: vec3.write({ x: 0, y: 0, z: 0 }, normal),
     distance
   };
 }
@@ -460,12 +463,4 @@ function boundary(
   }
 
   return ((direction > 0 ? quad + 1 : quad) - start) / direction;
-}
-
-function clamp(
-  value: number,
-  min: number,
-  max: number
-): number {
-  return Math.min(Math.max(value, min), max);
 }

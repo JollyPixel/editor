@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { clamp } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
 import {
   CHUNK_SAMPLES,
@@ -194,5 +197,5 @@ function measureRange(
 function clampLocal(
   local: number
 ): number {
-  return Math.min(Math.max(local, 0), CHUNK_SAMPLES - 1);
+  return clamp(local, 0, CHUNK_SAMPLES - 1);
 }

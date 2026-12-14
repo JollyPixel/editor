@@ -19,6 +19,17 @@ export type FilterStrategy = (
   out: Uint8Array
 ) => FilterType;
 
+export const PNG_FILTERS = {
+  adaptive: adaptiveFilter,
+  none: fixedFilter(0),
+  sub: fixedFilter(1),
+  up: fixedFilter(2),
+  average: fixedFilter(3),
+  paeth: fixedFilter(4)
+} as const satisfies Record<string, FilterStrategy>;
+
+export type PngFilter = keyof typeof PNG_FILTERS;
+
 export function filterScanlines(
   samples: Uint8ClampedArray,
   width: number,

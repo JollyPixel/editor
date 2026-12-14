@@ -49,6 +49,7 @@
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/editor.host": "workspace:*",
     "@jolly-pixel/history": "workspace:*",
+    "@jolly-pixel/image": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/terrain.renderer": "workspace:*",

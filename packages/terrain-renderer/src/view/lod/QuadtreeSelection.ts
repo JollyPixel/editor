@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import type { Vector3Like } from "@jolly-pixel/math";
+
 // Import Internal Dependencies
 import {
   CHUNK_SAMPLES,
@@ -5,7 +8,6 @@ import {
 } from "../../terrain/ChunkCoord.ts";
 import type { HeightRange } from "../../terrain/TerrainChunk.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
-import type { Point3 } from "../../math/point3.ts";
 import {
   finestLevel,
   LodRanges,
@@ -27,8 +29,8 @@ const kInterpolatedFrom = [
 ] as const;
 
 export interface NodeBounds {
-  readonly min: Point3;
-  readonly max: Point3;
+  readonly min: Readonly<Vector3Like>;
+  readonly max: Readonly<Vector3Like>;
 }
 
 export interface SelectedNode {
@@ -70,7 +72,7 @@ interface CachedBounds {
 }
 
 interface WalkFrame {
-  readonly camera: Point3;
+  readonly camera: Readonly<Vector3Like>;
   readonly visible: (bounds: NodeBounds) => boolean;
   readonly selected: WalkedNode[];
   readonly bounds: Map<string, CachedBounds>;
@@ -128,7 +130,7 @@ export class QuadtreeSelection {
   }
 
   select(
-    camera: Point3,
+    camera: Readonly<Vector3Like>,
     options: QuadtreeSelectOptions = {}
   ): SelectedNode[] {
     const selected: WalkedNode[] = [];
@@ -179,7 +181,7 @@ export class QuadtreeSelection {
 class SelectionWalk {
   #terrain: TerrainReader;
   #ranges: LodRanges;
-  #camera: Point3;
+  #camera: Readonly<Vector3Like>;
   #visible: (bounds: NodeBounds) => boolean;
   #selected: WalkedNode[];
   #bounds: Map<string, CachedBounds>;
