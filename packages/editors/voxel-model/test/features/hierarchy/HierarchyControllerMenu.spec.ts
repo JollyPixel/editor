@@ -87,7 +87,7 @@ describe("HierarchyController.openMenu", () => {
 
     assert.deepEqual(
       listEnabledLabels(shapeItems(harness.controller.openMenu(block.uuid).items)),
-      ["Plane", "Cylinder", "Cone", "Pyramid", "Torus"]
+      ["Plane", "Cylinder", "Cone", "Torus"]
     );
 
     harness.access.grant("hierarchy");
@@ -165,7 +165,7 @@ describe("HierarchyController.openMenu run", () => {
 
   test("adds a child under the row it was opened on", async() => {
     const harness = createHierarchyHarness({
-      name: { name: "Arm", choice: "pyramid" }
+      name: { name: "Arm", choice: "cone" }
     });
     const folderId = harness.hierarchy.createFolder("Limbs", null);
     assert.ok(folderId !== null);
@@ -179,7 +179,7 @@ describe("HierarchyController.openMenu run", () => {
     ]);
     assert.deepEqual(
       limbs.children.map((child) => [child.kind, child.shape]),
-      [["block", { type: "cone", sides: 4 }], ["folder", null]]
+      [["block", { type: "cone", sides: 8 }], ["folder", null]]
     );
   });
 

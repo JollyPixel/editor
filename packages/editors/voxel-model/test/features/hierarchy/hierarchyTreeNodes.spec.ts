@@ -72,7 +72,7 @@ describe("toTreeNodes", () => {
           id: "leg",
           label: "leg",
           renamable: true,
-          icon: "shape-pyramid",
+          icon: "shape-cone",
           swatch: materialSwatch(glass),
           visible: false
         }

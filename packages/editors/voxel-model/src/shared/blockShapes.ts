@@ -41,12 +41,6 @@ export const BLOCK_SHAPES = [
     icon: "shape-cone"
   },
   {
-    id: "pyramid",
-    shape: { type: "cone", sides: 4 },
-    label: "Pyramid",
-    icon: "shape-pyramid"
-  },
-  {
     id: "torus",
     shape: BlockShape.create("torus"),
     label: "Torus",
@@ -81,8 +75,7 @@ export function blockShapeById(
 export function matchBlockShapeEntry(
   shape: BlockShapeJSON
 ): KnownBlockShape {
-  const entry = BLOCK_SHAPES.find((each) => BlockShape.same(each.shape, shape)) ??
-    BLOCK_SHAPES.find((each) => each.shape.type === shape.type);
+  const entry = BLOCK_SHAPES.find((each) => each.shape.type === shape.type);
   if (entry === undefined) {
     throw new Error(`No block shape entry for "${shape.type}".`);
   }

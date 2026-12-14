@@ -47,20 +47,6 @@ registerIcon("shape-cone", svg`
   />
 `, { tone: "sky" });
 
-registerIcon("shape-pyramid", svg`
-  <path
-    class="tone-fill"
-    d="M12 3.5 4 16l8 4.5V3.5Z"
-  />
-  <path
-    d="M12 3.5 4 16l8 4.5 8-4.5-8-12.5Zm0 0v17"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.75"
-    stroke-linejoin="round"
-  />
-`, { tone: "sky" });
-
 registerIcon("shape-torus", svg`
   <path
     class="tone-fill"
