@@ -21,4 +21,15 @@ export class BlockFlip {
   ): boolean {
     return Vector3.same(left, right);
   }
+
+  static combine(
+    left: Readonly<MirrorAxes>,
+    right: Readonly<MirrorAxes>
+  ): MirrorAxes {
+    return {
+      x: left.x !== right.x,
+      y: left.y !== right.y,
+      z: left.z !== right.z
+    };
+  }
 }

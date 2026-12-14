@@ -4,15 +4,42 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import type { UVLayoutData } from "@jolly-pixel/asset.voxel-model/client";
+import {
+  BlockTransform,
+  type BlockShapeJSON,
+  type UVLayoutData
+} from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
+import type { ModelBlock } from "#src/scene/blocks/index.ts";
 import {
   NO_MIRROR,
   at,
   createHierarchyFixture,
   readShape
 } from "../fixtures/hierarchy.ts";
+
+// CONSTANTS
+const kCone: BlockShapeJSON = { type: "cone", sides: 8 };
+
+function meshCentre(
+  block: ModelBlock | undefined
+): THREE.Vector3 {
+  assert.ok(block);
+  block.mesh.updateWorldMatrix(true, false);
+
+  return new THREE.Box3().setFromObject(block.mesh).getCenter(new THREE.Vector3());
+}
+
+function assertNear(
+  actual: THREE.Vector3,
+  expected: THREE.Vector3
+): void {
+  assert.ok(
+    actual.distanceTo(expected) < 1e-6,
+    `${actual.toArray()} is not ${expected.toArray()}`
+  );
+}
 
 function layoutAt(
   x: number
@@ -61,6 +88,22 @@ describe("ModelHierarchy.duplicate", () => {
     assert.equal(document.tree.materials.size, 1);
     assert.deepEqual(document.tree.nodes.block(duplicateId)?.shape, { type: "plane" });
     assert.deepEqual(blocks.get(duplicateId)?.shape, { type: "plane" });
+  });
+
+  test("keeps the flip of a flipped block on its copy", () => {
+    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
+    const flipAxes = { x: false, y: true, z: false };
+    const source = addBlock({ shape: kCone, flipAxes, transform: at(0, 2) });
+
+    const duplicateId = hierarchy.duplicate(source.uuid, {
+      name: "Copy",
+      includeChildren: false,
+      mirrorAxes: NO_MIRROR
+    });
+
+    assert.ok(duplicateId !== null);
+    assert.deepEqual(document.tree.nodes.block(duplicateId)?.flipAxes, flipAxes);
+    assertNear(meshCentre(blocks.get(duplicateId)), meshCentre(source));
   });
 
   test("copies a folder subtree, renaming the blocks that keep their block parent", () => {
@@ -176,6 +219,34 @@ describe("ModelHierarchy.duplicate", () => {
     assert.deepEqual(
       document.tree.nodes.block(duplicateId)?.transform.position,
       { x: -2, y: 0, z: 0 }
+    );
+  });
+
+  test("mirrors a flipped block by cancelling its flip on the mirrored axis", () => {
+    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
+    const source = addBlock({
+      shape: kCone,
+      flipAxes: { x: true, y: true, z: false },
+      transform: BlockTransform.create({
+        position: { x: 1, y: 2, z: 0 },
+        pivotOffset: { x: 0.25, y: -0.5, z: 0 }
+      })
+    });
+
+    const duplicateId = hierarchy.duplicate(source.uuid, {
+      name: "Mirror",
+      includeChildren: false,
+      mirrorAxes: { x: false, y: true, z: false }
+    });
+
+    assert.ok(duplicateId !== null);
+    assert.deepEqual(
+      document.tree.nodes.block(duplicateId)?.flipAxes,
+      { x: true, y: false, z: false }
+    );
+    assertNear(
+      meshCentre(blocks.get(duplicateId)),
+      meshCentre(source).multiply(new THREE.Vector3(1, -1, 1))
     );
   });
 

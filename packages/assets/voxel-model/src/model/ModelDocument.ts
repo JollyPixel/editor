@@ -59,6 +59,7 @@ export interface AddFolderOptions {
 export interface AddBlockOptions extends AddFolderOptions {
   transform?: BlockTransformJSON;
   shape?: BlockShapeJSON;
+  flipAxes?: MirrorAxes;
   uv?: UVLayoutData;
   materialId?: string;
 }
