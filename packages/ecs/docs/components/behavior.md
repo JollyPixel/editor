@@ -147,6 +147,32 @@ onKeyDown(event: KeyboardEvent) {
 }
 ```
 
+### `@EditorPreview`
+
+Lets the scene editor run the behavior in its viewport, with its
+`awake`, `start`, `update` and `fixedUpdate` hooks, so a scene shows
+moving platforms or animated props without playing the game. Subclasses
+inherit the mark. `isEditorPreview(BehaviorClass)` reads it.
+
+```ts
+@EditorPreview()
+export class MovingPlatform extends Behavior {
+  fixedUpdate(deltaTime: number) {
+    // …
+  }
+}
+```
+
+A previewed behavior runs in the editor's world, and `previewing` is `true`:
+
+- `@InputListener` methods are not bound. Check `previewing` before reading
+  `world.input`, playing a sound, loading a scene or creating actors.
+- What it writes to its actor, such as the transform, never reaches the
+  scene file. The editor writes the saved values back when the preview
+  stops, restarts, or the actor is selected.
+- A hook that throws stops that behavior only and logs an `error` in the
+  `ecs.behavior` namespace.
+
 ## Properties
 
 `properties` passed as an option are assigned to the behavior's fields after
@@ -194,6 +220,10 @@ interface ScriptData {
   defaults to `{}`.
 - An unregistered name, or a module export that is not a `Behavior` subclass,
   logs a warning and builds no behavior. Edit mode builds none either.
+- `createPreview(actor, data, module, assets)` builds the behavior for an
+  editor preview, from a script module the caller loaded itself. It returns
+  `null`, without a warning, when the module has no such behavior or the
+  behavior is not marked `@EditorPreview`.
 - `capture(behavior)` writes each `@SceneProperty` field back in its stored
   form. `owns(component)` accepts instances of a registered class, not of a
   subclass.

@@ -52,6 +52,7 @@ interface FilledSlot {
 
 export interface ComponentBuildOptions {
   readonly mode: SceneMode;
+  readonly preview: boolean;
   readonly resolver: ComponentAssetResolver;
 }
 
@@ -97,6 +98,7 @@ export class ComponentDefinitions {
       definition.parse(entry.data),
       {
         mode: options.mode,
+        preview: options.preview,
         assets: new ComponentAssets(
           definition.assets ?? {},
           entry.assets,

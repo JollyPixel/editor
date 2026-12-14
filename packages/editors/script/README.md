@@ -23,6 +23,8 @@ Shader code runs in the viewer's page, as in a game: a member who can edit a sha
 
 The `./scene` export (`jollypixel.scene`) adds the inspector of the `Script` component, which `@jolly-pixel/asset.script/runtime` defines. Its slot takes a script asset, and the inspector lists that script's behaviors, then the chosen behavior's properties with their types and defaults.
 
+While the scene previews scripts, the component builds its behavior when the class is marked `@EditorPreview()`. The scene compiles the script in the page with its first preview, recompiles 300 ms after the last edit and restarts the behavior, and keeps the last working version when one breaks. A previewed script cannot import another script yet.
+
 It also fills the optional `shader` slot of the built-in `Mesh` and of the `Model` component. The inspector lists the shader's uniforms, and a texture uniform picks a `texture` asset. A uniform edit updates a `Mesh` material in place and rebuilds a `Model`. The scene loads the compiler with its first shader, recompiles 300 ms after the last edit, and keeps the last working material when a version breaks.
 
 The standalone scene editor loads no component package: try it through the studio.

@@ -18,7 +18,7 @@ import {
   type SceneFile
 } from "../../../src/systems/scene/file/index.ts";
 import { Behavior } from "../../../src/components/script/Behavior.ts";
-import { SceneProperty } from "../../../src/components/script/BehaviorDecorators.ts";
+import { SceneProperty } from "../../../src/components/script/decorators/SceneProperty.ts";
 import { ScriptDefinition } from "../../../src/components/script/ScriptDefinition.ts";
 import { createSceneSetup } from "../../helpers/scene/sceneSetup.ts";
 import { createSceneAssets } from "../../helpers/scene/sceneAssets.ts";
@@ -191,6 +191,7 @@ describe("Systems.FileScene capture", () => {
     const entry = createComponentFile("label", "Label", { text: "old" });
     const label = components.create(sign, entry, {
       mode: "edit",
+      preview: false,
       resolver: { resolve: () => null as never }
     });
     assert.ok(label);
@@ -215,6 +216,7 @@ describe("Systems.FileScene capture", () => {
     const entry = createComponentFile("label", "Label", { text: "old" });
     const label = components.create(sign, entry, {
       mode: "edit",
+      preview: false,
       resolver: { resolve: () => null as never }
     });
     assert.ok(label);

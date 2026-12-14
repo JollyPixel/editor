@@ -125,6 +125,7 @@ export class AssetRenderer {
         definition.parse(fitContent(initialData, null)),
         {
           mode: "edit",
+          preview: false,
           assets: new Systems.ComponentAssets(
             definition.assets ?? {},
             {

@@ -12,14 +12,14 @@ import type {
   SceneAssetUpdates
 } from "@jolly-pixel/editor.host/scene";
 import type { Shader } from "@jolly-pixel/backend.three";
+import type { ShaderModule } from "@jolly-pixel/scripting/three";
 
 // Import Internal Dependencies
-import type { ShaderCompilation } from "../shader/ShaderCompilation.ts";
+import { LeasedCompilation } from "../compilation/LeasedCompilation.ts";
 
 interface OpenShader {
   lease: AssetLease<ScriptDocument>;
-  shader: Shader | null;
-  compilation: ShaderCompilation | null;
+  compilation: LeasedCompilation<ShaderModule>;
 }
 
 // CONSTANTS
@@ -29,7 +29,6 @@ export class SceneShaders implements SceneAssetResolver<Shader> {
   #session: SceneAssetContext;
   #updates: SceneAssetUpdates;
   #shaders = new Map<string, OpenShader>();
-  #disposed = false;
 
   constructor(
     session: SceneAssetContext,
@@ -42,13 +41,12 @@ export class SceneShaders implements SceneAssetResolver<Shader> {
   resolve(
     reference: AssetReferenceData
   ): Shader | null {
-    return this.#open(reference.id).shader;
+    return this.#open(reference.id).compilation.value;
   }
 
   dispose(): void {
-    this.#disposed = true;
     for (const { lease, compilation } of this.#shaders.values()) {
-      compilation?.dispose();
+      compilation.dispose();
       lease.release();
     }
     this.#shaders.clear();
@@ -60,32 +58,23 @@ export class SceneShaders implements SceneAssetResolver<Shader> {
     let open = this.#shaders.get(assetId);
     if (open === undefined) {
       const lease = this.#session.assets.open(SHADER_DOCUMENT_KIND, assetId);
-      const entry: OpenShader = {
+      const path = () => this.#session.catalog.record(assetId)?.path ?? assetId;
+      open = {
         lease,
-        shader: null,
-        compilation: null
-      };
-      Promise.all([lease.ready, import("../shader/ShaderCompilation.ts")]).then(
-        ([, { ShaderCompilation }]) => {
-          if (this.#disposed) {
-            return;
+        compilation: new LeasedCompilation({
+          lease,
+          name: path,
+          changed: () => this.#updates.loaded(assetId),
+          load: async(source, name) => {
+            const { loadShader } = await import("@jolly-pixel/scripting/three");
+
+            return loadShader(source, name);
+          },
+          failed: (error) => {
+            console.warn(`Shader "${path()}" kept its last working version`, error);
           }
-          const path = () => this.#session.catalog.record(assetId)?.path ?? assetId;
-          entry.compilation = new ShaderCompilation({
-            document: lease.document,
-            name: path,
-            compiled: (shader) => {
-              entry.shader = shader;
-              this.#updates.loaded(assetId);
-            },
-            failed: (error) => {
-              console.warn(`Shader "${path()}" kept its last working version`, error);
-            }
-          });
-        },
-        () => undefined
-      );
-      open = entry;
+        })
+      };
       this.#shaders.set(assetId, open);
     }
 

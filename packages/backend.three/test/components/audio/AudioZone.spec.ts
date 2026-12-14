@@ -126,8 +126,8 @@ describe("Components.AudioZoneDefinition", () => {
       resolve: () => null
     });
 
-    const outline = definition.create(zone, data, { mode: "edit", assets });
-    const live = definition.create(zone, data, { mode: "play", assets });
+    const outline = definition.create(zone, data, { mode: "edit", preview: false, assets });
+    const live = definition.create(zone, data, { mode: "play", preview: false, assets });
 
     assert.ok(outline instanceof AudioZoneOutline);
     assert.ok(live instanceof AudioZoneComponent);
@@ -143,7 +143,7 @@ describe("Components.AudioZoneDefinition", () => {
     const outline = definition.create(
       zone,
       definition.parse({ color: "#ff8800" }),
-      { mode: "edit", assets }
+      { mode: "edit", preview: false, assets }
     );
     const lines = zone.node.object3D.getObjectByName("AudioZoneOutline");
     assert.ok(lines instanceof THREE.LineSegments);

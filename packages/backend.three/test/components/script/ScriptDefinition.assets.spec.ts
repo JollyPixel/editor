@@ -42,6 +42,7 @@ describe("Components.ScriptDefinition asset properties", () => {
 
     const jukebox = definition.create(actor, definition.parse({ behavior: "Jukebox" }), {
       mode: "play",
+      preview: false,
       assets: new Systems.ComponentAssets(definition.assets, {
         [scriptPropertySlot("theme")]: { id: "theme", kind: "sound" },
         [scriptPropertySlot("hit")]: { id: "crate", kind: "texture" }

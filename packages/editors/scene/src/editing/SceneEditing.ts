@@ -24,6 +24,7 @@ import type { SceneActions } from "./SceneActions.ts";
 import type { TemplateActions } from "./TemplateActions.ts";
 import type { LinkedEnvironment } from "../features/environment/LinkedEnvironment.ts";
 import type { SceneHistory } from "../features/history/sceneHistory.ts";
+import type { ScenePreview } from "../features/preview/ScenePreview.ts";
 import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
 import type { AnchorPicks } from "../state/AnchorPicks.ts";
@@ -96,6 +97,7 @@ export interface SceneEditing {
   presence: PresenceStore;
   layerNames: LayerNamesStore;
   gizmo: GizmoSettings;
+  preview: ScenePreview;
   assetSlots: SceneAssetSlots;
   assets: Systems.ComponentAssetResolver;
   environment: LinkedEnvironment;

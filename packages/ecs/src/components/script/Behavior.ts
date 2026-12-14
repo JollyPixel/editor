@@ -14,12 +14,14 @@ export interface BehaviorOptions {
    * `@SceneProperty` defaults resolve.
    */
   properties?: Readonly<Record<string, unknown>>;
+  previewing?: boolean;
 }
 
 export class Behavior<
   TContext = WorldDefaultContext
 > extends ActorComponent<TContext> {
   #initialProperties: Readonly<Record<string, unknown>> | null;
+  #previewing: boolean;
 
   constructor(
     actor: Actor<TContext>,
@@ -30,6 +32,11 @@ export class Behavior<
       typeName: "ScriptBehavior"
     });
     this.#initialProperties = options.properties ?? null;
+    this.#previewing = options.previewing ?? false;
+  }
+
+  get previewing(): boolean {
+    return this.#previewing;
   }
 
   bind(): void {

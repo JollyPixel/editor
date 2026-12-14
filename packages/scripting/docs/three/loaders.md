@@ -61,3 +61,22 @@ class ShaderModuleLoader implements AssetLoader<ShaderModule> {
 Fetches the build at the asset path and loads it as a
 [`ShaderModule`](./ShaderModule.md). A shader may import `three`,
 `three/webgpu` and `three/tsl` only.
+
+## loadScript(source: string, name: string): Promise\<ScriptModule\>
+
+```ts
+import { loadScript } from "@jolly-pixel/scripting/three";
+
+const module = await loadScript(source, "scripts/moving-platform.ts");
+```
+
+Builds a script source with `buildScript` and imports it in the page, for an
+editor that runs scripts without a game build or an import map. Each import
+[`SCRIPT_IMPORTS`](../ScriptImportPolicy.md) allows is linked to the copy the
+page itself loaded, so behaviors extend the page's `Behavior` class. `name`
+names the module in stack traces.
+
+Rejects with `ScriptImportError` when the script imports another script, which
+this loader does not resolve, or a module scripts may not import. Rejects with
+`SourceError` when the script fails to compile or throws while it is
+evaluated.

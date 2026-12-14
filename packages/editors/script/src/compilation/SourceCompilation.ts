@@ -1,15 +1,12 @@
 // Import Third-party Dependencies
 import type { ScriptDocument } from "@jolly-pixel/asset.script/client";
-import {
-  loadShader,
-  type ShaderModule
-} from "@jolly-pixel/scripting/three";
 
-export interface ShaderCompilationOptions {
+export interface SourceCompilationOptions<T> {
   document: Pick<ScriptDocument, "text" | "subscribe">;
   name: () => string;
+  load: (source: string, name: string) => Promise<T>;
   compiled: (
-    shader: ShaderModule,
+    value: T,
     signal: AbortSignal
   ) => Promise<void> | void;
   failed: (error: unknown) => void;
@@ -18,14 +15,14 @@ export interface ShaderCompilationOptions {
 // CONSTANTS
 const kCompileDelayMs = 300;
 
-export class ShaderCompilation {
-  #options: ShaderCompilationOptions;
+export class SourceCompilation<T> {
+  #options: SourceCompilationOptions<T>;
   #unsubscribe: () => void;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #run: AbortController | null = null;
 
   constructor(
-    options: ShaderCompilationOptions
+    options: SourceCompilationOptions<T>
   ) {
     this.#options = options;
     this.#unsubscribe = options.document.subscribe("change", () => {
@@ -45,11 +42,11 @@ export class ShaderCompilation {
     this.#run?.abort();
     const run = new AbortController();
     this.#run = run;
-    const { document, name, compiled, failed } = this.#options;
+    const { document, name, load, compiled, failed } = this.#options;
     try {
-      const shader = await loadShader(document.text, name());
+      const value = await load(document.text, name());
       if (!run.signal.aborted) {
-        await compiled(shader, run.signal);
+        await compiled(value, run.signal);
       }
     }
     catch (error) {

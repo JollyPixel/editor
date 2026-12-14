@@ -6,21 +6,28 @@ import assert from "node:assert/strict";
 import * as esbuild from "esbuild";
 
 // Import Internal Dependencies
+import type { ComponentClass } from "../../../../src/components/types.ts";
 import {
-  InputListener,
-  SceneActorComponent,
-  SceneProperty,
   getBehaviorMetadata
-} from "../../../src/components/script/BehaviorDecorators.ts";
+} from "../../../../src/components/script/decorators/BehaviorMetadata.ts";
+import {
+  EditorPreview,
+  isEditorPreview
+} from "../../../../src/components/script/decorators/EditorPreview.ts";
+import { InputListener } from "../../../../src/components/script/decorators/InputListener.ts";
+import { SceneActorComponent } from "../../../../src/components/script/decorators/SceneActorComponent.ts";
+import { SceneProperty } from "../../../../src/components/script/decorators/SceneProperty.ts";
 
 type Declare = (
   decorators: Record<string, unknown>,
   sibling: unknown
-) => Record<string, { prototype: object; }>;
+) => Record<string, ComponentClass>;
 
 // CONSTANTS
 const kSource = `
-export default function declare({ SceneProperty, SceneActorComponent, InputListener }, Sibling) {
+export default function declare(decorators, Sibling) {
+  const { SceneProperty, SceneActorComponent, InputListener, EditorPreview } = decorators;
+
   class Base {
     @SceneProperty({ type: "number" })
     speed = 1;
@@ -37,7 +44,12 @@ export default function declare({ SceneProperty, SceneActorComponent, InputListe
     onKeyDown() {}
   }
 
-  return { Base, Player };
+  @EditorPreview()
+  class Platform extends Base {}
+
+  class FastPlatform extends Platform {}
+
+  return { Base, Player, Platform, FastPlatform };
 }
 `;
 
@@ -59,7 +71,7 @@ async function declareBehaviors(
   const module = await import(`data:text/javascript,${encodeURIComponent(code)}`);
   const declare: Declare = module.default;
 
-  return declare({ SceneProperty, SceneActorComponent, InputListener }, Sibling);
+  return declare({ SceneProperty, SceneActorComponent, InputListener, EditorPreview }, Sibling);
 }
 
 describe("behavior decorators", () => {
@@ -82,6 +94,16 @@ describe("behavior decorators", () => {
       ]);
       assert.deepEqual([...base?.properties.keys() ?? []], ["speed"]);
       assert.deepEqual(base?.inputListeners, []);
+    });
+
+    test(`mark a ${mode} decorated behavior, and its subclasses, as previewed in the editor`, async() => {
+      const { Base, Player, Platform, FastPlatform } = await declareBehaviors(experimentalDecorators);
+
+      assert.strictEqual(isEditorPreview(Platform), true);
+      assert.strictEqual(isEditorPreview(FastPlatform), true);
+      assert.strictEqual(isEditorPreview(Player), false);
+      assert.strictEqual(isEditorPreview(Base), false);
+      assert.deepEqual([...getBehaviorMetadata(Platform.prototype)?.properties.keys() ?? []], ["speed"]);
     });
   }
 });

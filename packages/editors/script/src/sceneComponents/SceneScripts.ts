@@ -6,6 +6,7 @@ import {
   textDocumentKind,
   type ScriptDocument
 } from "@jolly-pixel/asset.script/client";
+import type { ScriptModule } from "@jolly-pixel/ecs";
 import type { AssetLease } from "@jolly-pixel/editor.host";
 import type {
   SceneAssetContext,
@@ -14,19 +15,81 @@ import type {
 } from "@jolly-pixel/editor.host/scene";
 import type { ScriptOutline } from "@jolly-pixel/scripting";
 
+// Import Internal Dependencies
+import { LeasedCompilation } from "../compilation/LeasedCompilation.ts";
+
 // CONSTANTS
 export const SCRIPT_DOCUMENT_KIND = textDocumentKind(SCRIPT_KIND);
 
-interface OpenScript {
+interface SceneScriptOptions {
   lease: AssetLease<ScriptDocument>;
-  feed: ScriptOutlineFeed;
+  name: () => string;
+  changed: () => void;
 }
 
-export class SceneScripts implements SceneAssetResolver<ScriptOutline> {
+export class SceneScript {
+  #options: SceneScriptOptions;
+  #feed: ScriptOutlineFeed;
+  #compilation: LeasedCompilation<ScriptModule> | null = null;
+  #disposed = false;
+
+  constructor(
+    options: SceneScriptOptions
+  ) {
+    this.#options = options;
+    this.#feed = new ScriptOutlineFeed(options.lease.room);
+    this.#feed.on("change", options.changed);
+    options.lease.ready.then(
+      () => {
+        if (!this.#disposed) {
+          this.#feed.request();
+        }
+      },
+      () => undefined
+    );
+  }
+
+  get outline(): ScriptOutline | null {
+    return this.#feed.outline;
+  }
+
+  get module(): ScriptModule | null {
+    return this.#compilation?.value ?? null;
+  }
+
+  compile(): void {
+    if (this.#disposed) {
+      return;
+    }
+
+    const { lease, name, changed } = this.#options;
+    this.#compilation ??= new LeasedCompilation({
+      lease,
+      name,
+      changed,
+      load: async(source, sourceName) => {
+        const { loadScript } = await import("@jolly-pixel/scripting/three");
+
+        return loadScript(source, sourceName);
+      },
+      failed: (error) => {
+        console.warn(`Script "${name()}" kept its last working version in the preview`, error);
+      }
+    });
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    this.#feed.dispose();
+    this.#compilation?.dispose();
+    this.#options.lease.release();
+  }
+}
+
+export class SceneScripts implements SceneAssetResolver<SceneScript> {
   #session: SceneAssetContext;
   #updates: SceneAssetUpdates;
-  #scripts = new Map<string, OpenScript>();
-  #disposed = false;
+  #scripts = new Map<string, SceneScript>();
 
   constructor(
     session: SceneAssetContext,
@@ -38,42 +101,25 @@ export class SceneScripts implements SceneAssetResolver<ScriptOutline> {
 
   resolve(
     reference: AssetReferenceData
-  ): ScriptOutline | null {
-    return this.#open(reference.id).feed.outline;
-  }
-
-  dispose(): void {
-    this.#disposed = true;
-    for (const { lease, feed } of this.#scripts.values()) {
-      feed.dispose();
-      lease.release();
-    }
-    this.#scripts.clear();
-  }
-
-  #open(
-    assetId: string
-  ): OpenScript {
+  ): SceneScript {
+    const assetId = reference.id;
     let script = this.#scripts.get(assetId);
     if (script === undefined) {
-      const lease = this.#session.assets.open(SCRIPT_DOCUMENT_KIND, assetId);
-      const feed = new ScriptOutlineFeed(lease.room);
-      feed.on("change", () => this.#updates.loaded(assetId));
-      lease.ready.then(
-        () => {
-          if (!this.#disposed) {
-            feed.request();
-          }
-        },
-        () => undefined
-      );
-      script = {
-        lease,
-        feed
-      };
+      script = new SceneScript({
+        lease: this.#session.assets.open(SCRIPT_DOCUMENT_KIND, assetId),
+        name: () => this.#session.catalog.record(assetId)?.path.toString() ?? assetId,
+        changed: () => this.#updates.loaded(assetId)
+      });
       this.#scripts.set(assetId, script);
     }
 
     return script;
+  }
+
+  dispose(): void {
+    for (const script of this.#scripts.values()) {
+      script.dispose();
+    }
+    this.#scripts.clear();
   }
 }

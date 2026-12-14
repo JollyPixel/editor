@@ -68,6 +68,7 @@ function createModel(
     definition.parse(data),
     {
       mode: "edit",
+      preview: false,
       assets: new Systems.ComponentAssets(
         definition.assets,
         { model: source === null ? null : kModelReference },

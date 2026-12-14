@@ -56,6 +56,7 @@ function scriptContext(
 ): ComponentContext<ScriptAssets> {
   return {
     mode,
+    preview: false,
     assets: new ComponentAssets(
       definition.assets,
       module === null ? {} : { script: kScriptReference.toJSON() },

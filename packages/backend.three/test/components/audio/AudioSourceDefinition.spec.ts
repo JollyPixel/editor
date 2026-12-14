@@ -28,6 +28,7 @@ function createSource(
     definition.parse({ playOnStart: true, volume: 0.5 }),
     {
       mode,
+      preview: false,
       assets: new Systems.ComponentAssets(
         definition.assets,
         { sound: { id: "jump", kind: "sound" } },

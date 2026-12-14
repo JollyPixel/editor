@@ -68,6 +68,7 @@ export interface ComponentContext<
   TAssets extends ComponentAssetValues = ComponentAssetValues
 > {
   readonly mode: SceneMode;
+  readonly preview: boolean;
   readonly assets: ComponentAssets<TAssets>;
 }
 
@@ -78,6 +79,7 @@ export interface ComponentDefinition<
 > {
   readonly type: string;
   readonly assets?: ComponentAssetTypes<TAssets>;
+  readonly previewable?: boolean;
 
   parse(
     data: Readonly<JSONObject>

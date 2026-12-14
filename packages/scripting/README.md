@@ -105,7 +105,8 @@ import { loadShader } from "@jolly-pixel/scripting/three";
 ```
 
 - [Loaders](./docs/three/loaders.md): `ScriptModuleLoader`,
-  `ShaderModuleLoader` and the import map scripts load through
+  `ShaderModuleLoader`, the import map scripts load through, and `loadScript`
+  for editors
 - [`ShaderModule`](./docs/three/ShaderModule.md): the shader module format,
   `loadShader` and materials
 

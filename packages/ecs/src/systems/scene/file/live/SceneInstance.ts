@@ -58,12 +58,14 @@ export interface SceneInstanceOptions<
    * Id of the scene this instance builds, never expanded as a prefab.
    */
   sceneId?: string;
+  previewing?: (actorId: string) => boolean;
 }
 
 export interface SceneInstanceComponent {
   id: string;
   actorId: string;
   component: ActorComponent<any>;
+  preview: boolean;
   /**
    * Connections of the file the component was built from.
    */
@@ -86,6 +88,7 @@ export class SceneInstance<
 > extends Emitter<SceneInstanceEvents> implements SceneAnchorsReader {
   #world: World<any, TContext>;
   #mode: SceneMode;
+  #previewing: (actorId: string) => boolean;
   #definitions: ComponentDefinitions;
   #assets: ComponentAssetResolver;
   #sources: InstanceSources;
@@ -95,6 +98,7 @@ export class SceneInstance<
   #ids = new Map<Actor<TContext>, string>();
   #components = new Map<string, SceneInstanceComponent>();
   #held = new Map<string, HeldComponent>();
+  #previewed = new Set<string>();
   #instances = new Map<string, ActorInstance>();
   #anchors = new SceneAnchors(
     () => this.emit("anchorsChange")
@@ -106,6 +110,7 @@ export class SceneInstance<
     super();
     this.#world = options.world;
     this.#mode = options.mode;
+    this.#previewing = options.previewing ?? (() => false);
     this.#definitions = options.components;
     this.#assets = options.assets;
     this.#sources = {
@@ -131,6 +136,10 @@ export class SceneInstance<
     return this.#ids.get(actor) ?? null;
   }
 
+  actorIds(): IterableIterator<string> {
+    return this.#actors.keys();
+  }
+
   component(
     id: string
   ): ActorComponent<any> | null {
@@ -139,6 +148,15 @@ export class SceneInstance<
 
   components(): IterableIterator<SceneInstanceComponent> {
     return this.#components.values();
+  }
+
+  * previewedComponents(): IterableIterator<SceneInstanceComponent> {
+    for (const id of this.#previewed) {
+      const built = this.#components.get(id);
+      if (built !== undefined) {
+        yield built;
+      }
+    }
   }
 
   * anchors(
@@ -335,7 +353,7 @@ export class SceneInstance<
 
     const actor = this.#actors.get(actorId);
     if (actor !== undefined) {
-      this.#buildComponent(actorId, actor, entry);
+      this.#buildComponents(actorId, actor, [entry]);
     }
   }
 
@@ -352,6 +370,18 @@ export class SceneInstance<
     }
 
     return users.length > 0;
+  }
+
+  refreshPreview(
+    actorIds: Iterable<string>
+  ): void {
+    const scope = new Set(actorIds);
+    const previewable = [...this.#held.values()].filter(
+      ({ actorId, entry }) => scope.has(actorId) && this.#previewable(entry)
+    );
+    for (const { actorId, entry } of previewable) {
+      this.rebuildComponent(actorId, entry);
+    }
   }
 
   applyComponent(
@@ -476,9 +506,7 @@ export class SceneInstance<
     const expansion = instance.expand(this.#sources);
     const actor = this.#actors.get(instanceId);
     if (expansion !== null && actor !== undefined) {
-      for (const entry of expansion.components) {
-        this.#buildComponent(instanceId, actor, entry);
-      }
+      this.#buildComponents(instanceId, actor, expansion.components);
       this.#add(expansion.actors, instance.innerChain);
       instance.retain((id) => this.#actors.has(id));
     }
@@ -559,9 +587,7 @@ export class SceneInstance<
     this.#actors.set(file.id, actor);
     this.#ids.set(actor, file.id);
 
-    for (const entry of file.components) {
-      this.#buildComponent(file.id, actor, entry);
-    }
+    this.#buildComponents(file.id, actor, file.components);
 
     if (instance !== null) {
       this.#instances.set(file.id, instance);
@@ -583,10 +609,43 @@ export class SceneInstance<
       .inherit(instance?.renderHints(this.#sources));
   }
 
+  #buildComponents(
+    actorId: string,
+    actor: Actor<TContext>,
+    entries: Iterable<SceneComponentFile>
+  ): void {
+    const preview = this.#mode === "edit" && this.#previewing(actorId);
+    const previewable: SceneComponentFile[] = [];
+    let siblingBuilt = false;
+    for (const entry of entries) {
+      if (preview && this.#previewable(entry)) {
+        previewable.push(entry);
+      }
+      else {
+        this.#buildComponent(actorId, actor, entry, preview);
+        siblingBuilt = true;
+      }
+    }
+
+    if (preview && siblingBuilt) {
+      for (const id of [...this.#previewed]) {
+        const held = this.#held.get(id);
+        if (held?.actorId === actorId) {
+          this.removeComponent(id);
+          previewable.push(held.entry);
+        }
+      }
+    }
+    for (const entry of previewable) {
+      this.#buildComponent(actorId, actor, entry, preview);
+    }
+  }
+
   #buildComponent(
     actorId: string,
     actor: Actor<TContext>,
-    entry: SceneComponentFile
+    entry: SceneComponentFile,
+    preview: boolean
   ): void {
     this.#held.set(entry.id, {
       actorId,
@@ -618,6 +677,7 @@ export class SceneInstance<
 
     const component = this.#definitions.create(actor, entry, {
       mode: this.#mode,
+      preview,
       resolver: this.#assets
     });
     if (component !== null) {
@@ -625,15 +685,25 @@ export class SceneInstance<
         id: entry.id,
         actorId,
         component,
+        preview: preview && this.#previewable(entry),
         connections: entry.connections ?? []
       };
       this.#components.set(entry.id, built);
+      if (built.preview) {
+        this.#previewed.add(entry.id);
+      }
       const anchors = this.#definitions.anchors(component);
       if (anchors !== null) {
         this.#anchors.provide(entry.id, actor, anchors);
       }
       this.emit("componentBuilt", built);
     }
+  }
+
+  #previewable(
+    entry: SceneComponentFile
+  ): boolean {
+    return this.#definitions.find(entry.type)?.previewable === true;
   }
 
   #seat(
@@ -652,6 +722,7 @@ export class SceneInstance<
     const built = this.#components.get(id);
     if (built !== undefined) {
       this.#components.delete(id);
+      this.#previewed.delete(id);
       this.#anchors.forget(id);
       this.emit("componentDropped", built.component);
     }
