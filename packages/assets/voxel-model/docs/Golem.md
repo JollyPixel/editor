@@ -35,7 +35,7 @@ Adds the `BlockSpec` `blocks` under `parent`, a node name or id, or at the root,
 interface BlockSpec {
   name: string;
   shape?: BlockShapeJSON; // default { type: "box" }
-  transform?: Partial<BlockTransformJSON>; // missing fields: position, rotation, pivot 0, size and scale 1
+  transform?: Partial<BlockTransformJSON>; // missing fields: position and rotation 0, size and scale 1, pivot at the shape's center of mass
   material?: string; // a material name or id
 }
 ```

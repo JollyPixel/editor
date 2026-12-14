@@ -3,12 +3,17 @@ import {
   DEFAULT_UV_SLOTS,
   type UVSlot
 } from "@jolly-pixel/pixel-draw.renderer";
+import { roundTo } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import type {
   BlockShapeJSON,
-  BlockShapeType
+  BlockShapeType,
+  MirrorAxes,
+  Vector3JSON
 } from "../types.ts";
+import { BlockFlip } from "./BlockFlip.ts";
+import { unitCentroid } from "./shapeCentroid.ts";
 
 // CONSTANTS
 export type BlockShapeParameter = "sides" | "ringSides" | "thickness";
@@ -33,6 +38,7 @@ export const BLOCK_SHAPE_PARAMETERS: Readonly<
   thickness: Object.freeze({ min: 0.05, max: 0.95, step: 0.05, default: 0.35 })
 });
 
+const kCentroidDecimals = 6;
 const kParameters = ["sides", "ringSides", "thickness"] as const satisfies readonly BlockShapeParameter[];
 const kSidePrefix = "side-";
 
@@ -159,6 +165,20 @@ export class BlockShape {
     return Array.from({ length: sides }, (_, index) => `${kSidePrefix}${index}`);
   }
 
+  static centroid(
+    shape: BlockShapeJSON,
+    size: Readonly<Vector3JSON>,
+    flip: Readonly<MirrorAxes> = BlockFlip.none
+  ): Vector3JSON {
+    const unit = unitCentroid(shape);
+
+    return {
+      x: placed(unit.x * size.x, flip.x),
+      y: placed(unit.y * size.y, flip.y),
+      z: placed(unit.z * size.z, flip.z)
+    };
+  }
+
   static isSideSlot(
     slot: UVSlot
   ): boolean {
@@ -175,4 +195,11 @@ export class BlockShape {
     return left.type === right.type &&
       kParameters.every((key) => leftFields[key] === rightFields[key]);
   }
+}
+
+function placed(
+  value: number,
+  flipped: boolean
+): number {
+  return roundTo(flipped ? -value : value, kCentroidDecimals);
 }

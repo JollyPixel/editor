@@ -2,8 +2,10 @@
 import * as THREE from "three";
 import { Emitter } from "@openally/emitt";
 import {
+  BlockShape,
   removedModelNodes,
   type BlockNodeJSON,
+  type BlockShapeJSON,
   type BlockTransformJSON,
   type MaterialSurfaceJSON,
   type MirrorAxes,
@@ -315,6 +317,35 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
     };
   }
 
+  centeredOn(
+    uuid: string,
+    shape: BlockShapeJSON
+  ): BlockTransformJSON {
+    const { nodes } = this.#document.tree;
+    const block = nodes.block(uuid);
+    if (block === undefined) {
+      throw new Error(`No block ${uuid} to center the pivot of.`);
+    }
+
+    const { transform } = block;
+    const { rotation } = transform;
+    const pivotOffset = BlockShape.centroid(shape, transform.size, block.flipAxes);
+    const frame = BlockNode.frame(
+      this.#restScale(nodes.findTransformParent(uuid)),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation.x, rotation.y, rotation.z)),
+      transform.scale
+    );
+    const shift = new THREE.Vector3()
+      .subVectors(pivotOffset, transform.pivotOffset)
+      .applyMatrix4(frame);
+
+    return {
+      ...transform,
+      position: plainVector3(shift.add(transform.position)),
+      pivotOffset
+    };
+  }
+
   mirror(
     uuids: Iterable<string>,
     axes: MirrorAxes
@@ -448,6 +479,21 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
     this.#byMesh.delete(block.mesh);
     block.dispose();
     this.emit("blockRemoved", uuid);
+  }
+
+  #restScale(
+    parentUuid: string | null
+  ): THREE.Vector3 {
+    const { nodes } = this.#document.tree;
+    const scale = new THREE.Vector3(1, 1, 1);
+    for (let uuid = parentUuid; uuid !== null; uuid = nodes.findTransformParent(uuid)) {
+      const parent = nodes.block(uuid);
+      if (parent !== undefined) {
+        scale.multiply(parent.transform.scale);
+      }
+    }
+
+    return scale;
   }
 
   #parentObject(

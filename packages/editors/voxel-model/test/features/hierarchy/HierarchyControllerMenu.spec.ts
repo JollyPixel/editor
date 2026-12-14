@@ -71,6 +71,7 @@ describe("HierarchyController.openMenu", () => {
       "Duplicate",
       "-",
       "Shape",
+      "Center Pivot",
       "Material",
       "-",
       "Focus",
@@ -79,6 +80,19 @@ describe("HierarchyController.openMenu", () => {
       "-",
       "Delete"
     ]);
+  });
+
+  test("offers Center Pivot only while the pivot is off the shape's centre of mass", () => {
+    const harness = createHierarchyHarness();
+    const box = harness.addBlock({ name: "Box" });
+    const cone = harness.addBlock({ name: "Cone", shape: { type: "cone", sides: 8 } });
+    function centerPivot(
+      uuid: string
+    ): boolean {
+      return listEnabledLabels(harness.controller.openMenu(uuid).items).includes("Center Pivot");
+    }
+
+    assert.deepEqual([centerPivot(box.uuid), centerPivot(cone.uuid)], [false, true]);
   });
 
   test("offers every shape but the block's own, none without transform rights", () => {

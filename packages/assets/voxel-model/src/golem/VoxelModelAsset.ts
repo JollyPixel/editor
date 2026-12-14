@@ -76,10 +76,12 @@ export class VoxelModelAsset extends GolemAsset<
       null :
       resolveEntry("node", parent, this.tree.nodes.values()).id;
     const blocks = input.blocks.map((spec) => {
+      const shape = spec.shape ?? BlockShape.box;
+
       return {
         name: spec.name,
-        shape: spec.shape ?? BlockShape.box,
-        transform: BlockTransform.create(spec.transform),
+        shape,
+        transform: BlockTransform.centered(shape, spec.transform),
         ...spec.material === undefined ?
           {} :
           { materialId: this.#material(spec.material) }

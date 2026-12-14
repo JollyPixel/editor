@@ -87,6 +87,23 @@ function tubeCenter(
   return new THREE.Vector3(point.x, 0, point.z).setLength(0.5 * (1 - (0.6 / 2)));
 }
 
+function volumeCentroid(
+  geometry: THREE.BufferGeometry
+): THREE.Vector3 {
+  const index = geometry.getIndex();
+  assert.ok(index);
+  const sum = new THREE.Vector3();
+  let volume = 0;
+  for (let triangle = 0; triangle < index.count; triangle += 3) {
+    const [a, b, c] = [0, 1, 2].map((corner) => vertex(geometry, "position", index.getX(triangle + corner)));
+    const tetrahedron = a.dot(new THREE.Vector3().crossVectors(b, c)) / 6;
+    volume += tetrahedron;
+    sum.addScaledVector(a.add(b).add(c), tetrahedron / 4);
+  }
+
+  return sum.divideScalar(volume);
+}
+
 describe("blockGeometry", () => {
   test("has one vertex range per UV slot the asset gives the shape", () => {
     for (const shape of kShapes) {
@@ -186,6 +203,30 @@ describe("blockGeometry", () => {
           assert.ok(vertex(mirrored.geometry, "position", index).distanceTo(expected) < 1e-9);
           assert.deepEqual(uvAt(mirrored.geometry, index), uvAt(plain.geometry, index));
         }
+      }
+    }
+  });
+
+  test("puts the centre of mass where BlockShape.centroid says, sized and mirrored", () => {
+    const size = new THREE.Vector3(2, 3, 0.5);
+    const shapes: BlockShapeJSON[] = [
+      ...kShapes.filter((shape) => shape.type !== "plane"),
+      { type: "cone", sides: 3 },
+      { type: "cylinder", sides: 5 },
+      { type: "torus", sides: 3, ringSides: 6, thickness: 0.35 },
+      { type: "torus", sides: 5, ringSides: 8, thickness: 0.9 }
+    ];
+    for (const shape of shapes) {
+      for (const axes of kMirrors) {
+        const { geometry } = blockGeometry(shape, size, axes);
+        const expected = new THREE.Vector3().copy(BlockShape.centroid(shape, size, axes));
+
+        const actual = volumeCentroid(geometry);
+
+        assert.ok(
+          actual.distanceTo(expected) < 1e-5,
+          `${JSON.stringify(shape)} ${label(axes)}: ${actual.toArray()} vs ${expected.toArray()}`
+        );
       }
     }
   });

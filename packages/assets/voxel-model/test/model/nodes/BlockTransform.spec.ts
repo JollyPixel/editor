@@ -54,4 +54,38 @@ describe("BlockTransform", () => {
     assert.equal(BlockTransform.parse({ position: transform.position }), undefined);
     assert.equal(BlockTransform.parse(null), undefined);
   });
+
+  test("pivots a new cone on its centre of mass, a quarter of its height above the base", () => {
+    const cone = { type: "cone", sides: 8 } as const;
+
+    assert.deepEqual(BlockTransform.centered(cone).pivotOffset, { x: 0, y: -0.25, z: 0 });
+    assert.deepEqual(
+      BlockTransform.centered(cone, { size: { x: 1, y: 4, z: 1 } }).pivotOffset,
+      { x: 0, y: -1, z: 0 }
+    );
+    assert.deepEqual(BlockTransform.centered({ type: "box" }).pivotOffset, { x: 0, y: 0, z: 0 });
+  });
+
+  test("keeps a pivot the overrides give", () => {
+    const pivotOffset = { x: 0, y: 0.5, z: 0 };
+
+    assert.deepEqual(
+      BlockTransform.centered({ type: "cone", sides: 8 }, { pivotOffset }).pivotOffset,
+      pivotOffset
+    );
+  });
+
+  test("tells whether the pivot sits on the centre of mass, to the hundredth, mirrored or not", () => {
+    const cone = { type: "cone", sides: 8 } as const;
+    const flippedY = { x: false, y: true, z: false };
+    const transform = BlockTransform.centered(cone, { size: { x: 1, y: 1.5, z: 1 } });
+    const rounded = { ...transform, pivotOffset: { x: 0, y: -0.38, z: 0 } };
+    const flipped = { ...transform, pivotOffset: { x: 0, y: 0.375, z: 0 } };
+
+    assert.equal(BlockTransform.isCentered(transform, cone), true);
+    assert.equal(BlockTransform.isCentered(rounded, cone), true);
+    assert.equal(BlockTransform.isCentered(transform, { type: "box" }), false);
+    assert.equal(BlockTransform.isCentered(transform, cone, flippedY), false);
+    assert.equal(BlockTransform.isCentered(flipped, cone, flippedY), true);
+  });
 });

@@ -2,6 +2,7 @@
 import * as THREE from "three/webgpu";
 import {
   BlockShape,
+  BlockTransform,
   MaterialSurface,
   type BlockShapeJSON,
   type MaterialSurfaceJSON,
@@ -248,6 +249,18 @@ export class ModelBlock extends BlockBody {
       .invert();
 
     this.movePivot(center.sub(world).applyMatrix4(toNodeSpace).negate());
+  }
+
+  resizeKeepingCentroidPivot(
+    size: THREE.Vector3
+  ): void {
+    const centered = BlockTransform.isCentered(this.transform, this.shape, this.flip);
+    this.resize(size);
+    if (centered) {
+      this.movePivot(new THREE.Vector3().copy(
+        BlockShape.centroid(this.shape, this.size, this.flip)
+      ));
+    }
   }
 
   override rebuild(

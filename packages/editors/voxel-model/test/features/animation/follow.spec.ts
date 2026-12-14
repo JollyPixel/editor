@@ -2,6 +2,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { BlockTransformJSON } from "@jolly-pixel/asset.voxel-model/client";
+
 // Import Internal Dependencies
 import {
   AnimationFollow,
@@ -17,6 +20,14 @@ function createFollowing(
 ) {
   const model = createAnimatedModel(options);
   const { document, animations, history } = model;
+  function storedTransform(
+    uuid: string
+  ): BlockTransformJSON {
+    const block = document.tree.nodes.block(uuid);
+    assert.ok(block);
+
+    return block.transform;
+  }
   const hierarchy = new ModelHierarchy({
     document,
     edits: followingHierarchyEdits(history, new AnimationFollow({ document, animations })),
@@ -24,13 +35,9 @@ function createFollowing(
       return { x: 256, y: 256 };
     },
     poses: {
-      under: (uuid) => {
-        const block = document.tree.nodes.block(uuid);
-        assert.ok(block);
-
-        return block.transform;
-      },
-      mirror: () => []
+      under: storedTransform,
+      mirror: () => [],
+      centeredOn: storedTransform
     },
     access: model.access,
     locks: NO_LOCKS

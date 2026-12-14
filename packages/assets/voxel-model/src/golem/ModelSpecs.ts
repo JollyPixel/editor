@@ -13,8 +13,9 @@ export const blockSpecSchema = z.object({
   shape: z.optional(blockShapeSchema.check(z.describe("Default box."))),
   transform: z.optional(z.partial(blockTransformSchema).check(z.describe(
     "Relative to the parent node, y is up. rotation is in degrees, size in " +
-    "voxels. Missing fields: position, rotation and pivotOffset 0, size and " +
-    "scale 1."
+    "voxels. Missing fields: position and rotation 0, size and scale 1, " +
+    "pivotOffset at the shape's center of mass (a cone's sits a quarter of its " +
+    "height above its base)."
   ))),
   material: z.optional(z.string().check(z.describe("A material name or id.")))
 });

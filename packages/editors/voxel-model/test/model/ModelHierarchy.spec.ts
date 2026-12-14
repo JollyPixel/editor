@@ -248,7 +248,7 @@ describe("ModelHierarchy.reshape", () => {
     dragged = head;
 
     assert.deepEqual(
-      [hierarchy.canReshape(head), hierarchy.reshape(head, kPlane)],
+      [hierarchy.canTransform(head), hierarchy.reshape(head, kPlane)],
       [false, false]
     );
     assert.deepEqual(commands, []);

@@ -7,20 +7,19 @@ import {
 import { roundTo } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type {
-  BlockShapeJSON,
-  BlockTransformJSON,
-  MirrorAxes
+import {
+  TRANSFORM_DECIMALS,
+  type BlockShapeJSON,
+  type BlockTransformJSON,
+  type MirrorAxes
 } from "../../model/index.ts";
+import { Vector3 } from "../../model/nodes/Vector3.ts";
 import { BlockNode } from "./BlockNode.ts";
 import { plainVector3 } from "./plainVector3.ts";
 import {
   BlockShapeMesh,
   type BlockShapeChanges
 } from "./BlockShapeMesh.ts";
-
-// CONSTANTS
-const kTransformRoundDecimals = 2;
 
 export type BlockMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardNodeMaterial>;
 
@@ -63,6 +62,10 @@ export class BlockBody {
     return this.#shapeMesh.shape;
   }
 
+  get flip(): MirrorAxes {
+    return this.#shapeMesh.flip;
+  }
+
   get faces(): Readonly<FaceRanges> {
     return this.#shapeMesh.faces;
   }
@@ -103,18 +106,17 @@ export class BlockBody {
   resize(
     size: THREE.Vector3
   ): void {
-    const current = this.#shapeMesh.size;
-    const decimals = kTransformRoundDecimals;
-    const sameSize = roundTo(current.x, decimals) === roundTo(size.x, decimals) &&
-      roundTo(current.y, decimals) === roundTo(size.y, decimals) &&
-      roundTo(current.z, decimals) === roundTo(size.z, decimals);
+    const sameSize = Vector3.same(
+      Vector3.round(this.#shapeMesh.size, TRANSFORM_DECIMALS),
+      Vector3.round(size, TRANSFORM_DECIMALS)
+    );
     if (!sameSize) {
       this.#shapeMesh.resize(size);
     }
   }
 
   roundTransform(
-    decimals: number = kTransformRoundDecimals
+    decimals: number = TRANSFORM_DECIMALS
   ): void {
     const { position, rotation, scale } = this.node;
 

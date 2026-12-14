@@ -31,6 +31,10 @@ export interface BlockPoses {
     uuids: Iterable<string>,
     axes: MirrorAxes
   ): NodeTransformJSON[];
+  centeredOn(
+    uuid: string,
+    shape: BlockShapeJSON
+  ): BlockTransformJSON;
 }
 
 export interface HierarchyRecorder {
@@ -89,7 +93,7 @@ export class ModelHierarchy {
     return this.#access.current.has("hierarchy");
   }
 
-  canReshape(
+  canTransform(
     id: string
   ): boolean {
     return this.#access.current.has("transforms") &&
@@ -143,7 +147,7 @@ export class ModelHierarchy {
     return this.#document.addBlock({
       name,
       parentId,
-      transform: BlockTransform.create(),
+      transform: BlockTransform.centered(shape),
       shape,
       uv: layouts.nextNet(this.#textureSize(), shape)
     });
@@ -156,7 +160,7 @@ export class ModelHierarchy {
     const { tree } = this.#document;
     const block = tree.nodes.block(id);
     if (
-      !this.canReshape(id) ||
+      !this.canTransform(id) ||
       block === undefined ||
       BlockShape.same(block.shape, shape)
     ) {
@@ -166,12 +170,48 @@ export class ModelHierarchy {
     const others = new BlockUvLayouts(
       [...tree.nodes.blocks()].filter((each) => each.id !== id).map((each) => each.uv)
     );
+    const { transform, flipAxes } = block;
+    const pivot = BlockTransform.isCentered(transform, block.shape, flipAxes) &&
+      !BlockTransform.isCentered(transform, shape, flipAxes) ?
+      this.#poses.centeredOn(id, shape) :
+      null;
 
-    return this.#document.updateShape(
+    return this.#edits.record(`Set shape of ${block.name}`, () => {
+      const reshaped = this.#document.updateShape(
+        id,
+        shape,
+        others.reshaped(block.uv, block.shape, shape, this.#textureSize())
+      );
+      if (reshaped && pivot !== null) {
+        this.#document.transform(id, pivot);
+      }
+
+      return reshaped;
+    });
+  }
+
+  canCenterPivot(
+    id: string
+  ): boolean {
+    const block = this.#document.tree.nodes.block(id);
+
+    return this.canTransform(id) &&
+      block !== undefined &&
+      !BlockTransform.isCentered(block.transform, block.shape, block.flipAxes);
+  }
+
+  centerPivot(
+    id: string
+  ): boolean {
+    const block = this.#document.tree.nodes.block(id);
+    if (block === undefined || !this.canCenterPivot(id)) {
+      return false;
+    }
+
+    return this.#edits.record(`Center pivot of ${block.name}`, () => this.#document.transform(
       id,
-      shape,
-      others.reshaped(block.uv, block.shape, shape, this.#textureSize())
-    );
+      this.#poses.centeredOn(id, block.shape)
+    ));
   }
 
   createFolder(

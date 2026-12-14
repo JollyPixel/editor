@@ -59,6 +59,19 @@ describe("ModelHierarchy undo steps", () => {
     assert.equal(history.state("texture").canUndo, true);
   });
 
+  test("undoes a reshape that carried the pivot along in one step", () => {
+    const { document, history, hierarchy } = createHarness();
+    const uuid = hierarchy.createBlock("Spire", null);
+    assert.ok(uuid);
+    const before = document.tree.nodes.block(uuid);
+
+    hierarchy.reshape(uuid, { type: "cone", sides: 8 });
+
+    assert.equal(history.state("texture").undoLabel, "Set shape of Spire");
+    assert.equal(history.undo("texture"), true);
+    assert.deepEqual(document.tree.nodes.block(uuid), before);
+  });
+
   test("undoes a delete that kept its children in one step", () => {
     const { addBlock, document, history, hierarchy } = createHarness();
     const body = addBlock({ name: "Body" });

@@ -10,6 +10,7 @@ import {
   type BlockShapeJSON,
   type MirrorAxes
 } from "../../model/index.ts";
+import { shapeRim } from "../../model/nodes/shapeRim.ts";
 
 export interface BlockGeometry {
   /**
@@ -221,16 +222,7 @@ function torusGeometry(
 function unitPolygon(
   sides: number
 ): THREE.Vector2[] {
-  const corners = Array.from({ length: sides }, (_, index) => {
-    const angle = (Math.PI / 2) - (Math.PI / sides) + (2 * Math.PI * index / sides);
-
-    return new THREE.Vector2(Math.cos(angle), Math.sin(angle));
-  });
-  const bounds = new THREE.Box2().setFromPoints(corners);
-  const center = bounds.getCenter(new THREE.Vector2());
-  const extent = bounds.getSize(new THREE.Vector2());
-
-  return corners.map((corner) => corner.sub(center).divide(extent));
+  return shapeRim(sides).map((point) => new THREE.Vector2(point.x, point.y));
 }
 
 function placed(

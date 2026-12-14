@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import { roundTo } from "@jolly-pixel/utils";
+
 // Import Internal Dependencies
 import type { Vector3JSON } from "../types.ts";
 
@@ -17,6 +20,17 @@ export class Vector3 {
       x: merge(left.x, right.x),
       y: merge(left.y, right.y),
       z: merge(left.z, right.z)
+    };
+  }
+
+  static round(
+    value: Readonly<Vector3JSON>,
+    decimals: number
+  ): Vector3JSON {
+    return {
+      x: roundTo(value.x, decimals),
+      y: roundTo(value.y, decimals),
+      z: roundTo(value.z, decimals)
     };
   }
 

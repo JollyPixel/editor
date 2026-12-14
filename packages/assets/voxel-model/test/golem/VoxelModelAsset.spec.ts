@@ -117,6 +117,29 @@ describe("VoxelModelAsset", () => {
     );
   });
 
+  test("pivots a block without a pivot on its shape's centre of mass", async() => {
+    const { model } = await openWorkshop();
+
+    const [spire, pinned] = await model.addBlocks({
+      blocks: [
+        {
+          name: "Spire",
+          shape: { type: "cone", sides: 8 },
+          transform: { size: { x: 1, y: 4, z: 1 } }
+        },
+        {
+          name: "Pinned",
+          shape: { type: "cone", sides: 8 },
+          transform: { pivotOffset: { x: 0, y: 0, z: 0 } }
+        }
+      ]
+    });
+    await model.settled();
+
+    assert.deepEqual(model.tree.nodes.block(spire.id)?.transform.pivotOffset, { x: 0, y: -1, z: 0 });
+    assert.deepEqual(model.tree.nodes.block(pinned.id)?.transform.pivotOffset, { x: 0, y: 0, z: 0 });
+  });
+
   test("refuses to edit a block or a material field a person holds", async() => {
     const { model, room } = await openWorkshop();
     const [steel] = await model.addMaterials({ materials: [{ name: "Steel" }] });
