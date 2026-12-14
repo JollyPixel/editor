@@ -20,6 +20,11 @@ export const ORBIT_FLY_ACTIONS = [
   "lookRight"
 ] as const;
 
+const kShortcutModifiers: readonly KeyCode[] = [
+  ...MODIFIER_KEY_CODES.Control,
+  ...MODIFIER_KEY_CODES.Meta
+];
+
 export type OrbitFlyAction = typeof ORBIT_FLY_ACTIONS[number];
 
 export type OrbitFlyKeyCodes = Readonly<
@@ -54,6 +59,7 @@ export class OrbitFlyKeys {
   }
 
   readonly codes: OrbitFlyKeyCodes;
+  readonly shortcutModifier: AliasedKeyInput;
 
   readonly #held: Readonly<Record<OrbitFlyAction, AliasedKeyInput>>;
 
@@ -70,7 +76,11 @@ export class OrbitFlyKeys {
       held[action] = new AliasedKeyInput(actionCodes);
     }
 
+    const bound = new Set(Object.values(resolved).flat());
     this.codes = Object.freeze(resolved);
+    this.shortcutModifier = new AliasedKeyInput(
+      kShortcutModifiers.filter((code) => !bound.has(code))
+    );
     this.#held = held;
   }
 

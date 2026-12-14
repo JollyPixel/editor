@@ -74,6 +74,61 @@ describe("OrbitFlyCamera rebound keys", () => {
     assert.equal(harness.offset.y, 0);
   });
 
+  test("does not fly while Ctrl or Meta is held", () => {
+    const harness = createHarness();
+    const facing = harness.orientation.clone();
+
+    harness.hold("ControlLeft", "KeyW", "KeyJ");
+    harness.advance(10);
+    harness.hold("MetaRight", "KeyD");
+    harness.advance(10);
+
+    assert.equal(harness.offset.length(), 0);
+    assert.ok(harness.orientation.angleTo(facing) < 1e-6, "the camera turned");
+  });
+
+  test("does not descend on a Shift held through a Ctrl chord until it is released", () => {
+    const harness = createHarness();
+
+    harness.hold("ControlLeft", "ShiftLeft");
+    harness.advance(10);
+    harness.hold("ShiftLeft");
+    harness.advance(10);
+    assert.equal(harness.offset.y, 0);
+
+    harness.hold();
+    harness.advance();
+    harness.hold("ShiftLeft");
+    harness.advance(10);
+    assert.ok(harness.offset.y < 0, "the camera did not descend");
+  });
+
+  test("flies with Ctrl when Ctrl is one of its keys", () => {
+    const harness = createHarness({
+      keys: new OrbitFlyKeys({ down: ["ControlLeft"] })
+    });
+
+    harness.hold("ControlLeft", "KeyW");
+    harness.advance(10);
+
+    assert.ok(harness.offset.y < 0, "the camera did not descend");
+    assert.ok(harness.offset.z < 0, "the camera did not fly forward");
+  });
+
+  test("does not nudge a locked pivot while Ctrl is held", () => {
+    const harness = createHarness({
+      focusMode: "lock",
+      position: { x: 0, y: 0, z: 0 }
+    });
+    harness.camera.enterOrbitFocus({ x: 0, y: 0, z: -10 });
+
+    harness.hold("ControlLeft");
+    harness.pressOnce("KeyW");
+    harness.advance(60);
+
+    assert.deepEqual(pivotArray(harness.camera.orbitPivot), [0, 0, -10]);
+  });
+
   test("nudges a locked pivot with the rebound keys", () => {
     const harness = createHarness({
       focusMode: "lock",

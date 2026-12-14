@@ -165,6 +165,7 @@ export class Keyboard extends Emitter<
   #suspensions = 0;
   #bindings = new KeyBindings();
   #keys = new ControlBank<string>();
+  #claimed = new Set<string>();
   #text = new ReaderBuffer(() => new TypedText());
 
   constructor(
@@ -241,6 +242,7 @@ export class Keyboard extends Emitter<
 
   #releaseHeldKeys = () => {
     this.#keys.releaseAll();
+    this.#claimed.clear();
   };
 
   #isBlocked(
@@ -291,6 +293,7 @@ export class Keyboard extends Emitter<
 
   reset() {
     this.#keys.reset();
+    this.#claimed.clear();
     this.#text.reset();
   }
 
@@ -346,12 +349,17 @@ export class Keyboard extends Emitter<
       event.preventDefault();
     }
 
-    if (!this.#keys.press(event.code)) {
+    if (this.#bindings.dispatch(event)) {
+      this.#claimed.add(event.code);
+    }
+    if (
+      !this.#claimed.has(event.code) &&
+      !this.#keys.press(event.code)
+    ) {
       this.#keys.repeat(event.code);
     }
     this.emit("down", event);
     this.emit(event.code as KeyCode, event);
-    this.#bindings.dispatch(event);
   };
 
   #onKeyPress = (event: KeyboardEvent) => {
@@ -369,6 +377,7 @@ export class Keyboard extends Emitter<
   };
 
   #onKeyUp = (event: KeyboardEvent) => {
+    this.#claimed.delete(event.code);
     this.#keys.release(event.code);
     this.emit("up", event);
   };

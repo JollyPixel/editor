@@ -130,6 +130,11 @@ action. The camera reads held keys, so a binding is one key with no
 modifier; `ShiftLeft` or `ControlLeft` alone is a valid binding. While a
 "lock" pivot is engaged, pressing a movement key nudges the pivot instead.
 
+Holding Ctrl or Meta stops the keys from flying, looking and nudging, so
+shortcuts such as Ctrl+Z or Ctrl+Shift+Z leave the camera still. A down key
+held through such a chord stays ignored until it is released. A Ctrl or Meta
+key bound to an action is not treated as a modifier.
+
 ```ts
 type OrbitFlyAction =
   | "forward" | "back" | "left" | "right" | "up" | "down"
@@ -148,6 +153,9 @@ class OrbitFlyKeys {
   constructor(codes?: Partial<Record<OrbitFlyAction, readonly KeyCode[]>>);
 
   readonly codes: Readonly<Record<OrbitFlyAction, readonly KeyCode[]>>;
+
+  // Down while a Ctrl or Meta key that no action uses is held.
+  readonly shortcutModifier: AliasedKeyInput;
 
   // Down while any key of the action is held; `.pressed` on the frame the
   // first one goes down.
