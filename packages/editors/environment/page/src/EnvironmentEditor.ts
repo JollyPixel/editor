@@ -58,7 +58,6 @@ export class EnvironmentEditor {
       includePerformanceStats: {
         position: "top-right"
       },
-      focusCanvas: false,
       viewHelper: true,
       logger
     });

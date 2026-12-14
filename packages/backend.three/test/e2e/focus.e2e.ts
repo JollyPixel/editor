@@ -53,4 +53,38 @@ test.describe("Runtime focus", () => {
     await expect(canvas).toBeFocused();
     await expect(hint).toBeHidden();
   });
+
+  test("in viewport mode, keys over the canvas no longer press the last clicked button", async({ page }) => {
+    await bootRuntime(page, {
+      runtime: {
+        focusCanvas: "viewport"
+      },
+      load: {
+        skipLoadingScreen: true
+      }
+    });
+    await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.id = "play";
+      button.textContent = "Play";
+      button.dataset.clicks = "0";
+      button.addEventListener("click", () => {
+        button.dataset.clicks = String(Number(button.dataset.clicks) + 1);
+      });
+      document.body.append(button);
+    });
+    const canvas = gameCanvas(page);
+    const button = page.locator("#play");
+
+    await button.click();
+    await page.keyboard.press("Space");
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("data-clicks", "2");
+
+    await canvas.hover();
+    await expect(canvas).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Enter");
+    await expect(button).toHaveAttribute("data-clicks", "2");
+  });
 });

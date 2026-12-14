@@ -10,6 +10,7 @@ import {
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
 import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
 import type { TextRenderer } from "@jolly-pixel/backend.three";
+import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
 import {
@@ -17,6 +18,7 @@ import {
   BUILT_IN_PACKAGE
 } from "../../src/components/builtIn/package.ts";
 import { SceneComponents } from "../../src/components/SceneComponents.ts";
+import { ScenePreview } from "../../src/features/preview/ScenePreview.ts";
 import { EditAssets } from "../../src/scene/EditAssets.ts";
 import { SceneBinding } from "../../src/scene/SceneBinding.ts";
 import { TemplateIsolation } from "../../src/state/TemplateIsolation.ts";
@@ -136,6 +138,7 @@ export function createTextScene(
     },
     prefabs: createPrefabScenes().scenes,
     isolation: new TemplateIsolation(document),
+    preview: new ScenePreview(new Preferences()),
     sceneId: "level"
   });
   assets.subscribe("loaded", (assetId) => binding.refreshAsset(assetId));

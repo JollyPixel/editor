@@ -33,6 +33,7 @@ import {
 } from "./drawnMeshes.ts";
 import { SceneBatches } from "./SceneBatches.ts";
 import type { PrefabScenes } from "./PrefabScenes.ts";
+import type { ScenePreview } from "../features/preview/ScenePreview.ts";
 import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
 
 export interface SceneEnvironmentTarget {
@@ -47,6 +48,7 @@ export interface SceneBindingOptions {
   environment: SceneEnvironmentTarget;
   prefabs: Pick<PrefabScenes, "find" | "subscribe" | "retain" | "prefab">;
   isolation: Pick<TemplateIsolation, "templateId" | "subscribe">;
+  preview: Pick<ScenePreview, "previews" | "paused" | "subscribe">;
   sceneId: string;
 }
 
@@ -76,6 +78,7 @@ export class SceneBinding
   #environment: SceneEnvironmentTarget;
   #prefabs: Pick<PrefabScenes, "retain">;
   #isolation: Pick<TemplateIsolation, "templateId">;
+  #preview: Pick<ScenePreview, "previews" | "paused">;
   #templateFiles = new Map<string, SceneTemplateGameJSON | null>();
   #pickTargets = new Map<THREE.Object3D, string>();
   #unsubscribe: (() => void)[];
@@ -116,6 +119,7 @@ export class SceneBinding
     this.#environment = options.environment;
     this.#prefabs = options.prefabs;
     this.#isolation = options.isolation;
+    this.#preview = options.preview;
     this.#instance = new Systems.SceneInstance({
       world: options.world,
       mode: "edit",
@@ -125,10 +129,14 @@ export class SceneBinding
       templates: {
         find: (templateId) => this.#templateFile(templateId)
       },
-      sceneId: options.sceneId
+      sceneId: options.sceneId,
+      previewing: (actorId) => options.preview.previews(actorId)
     });
     this.#batches = new SceneBatches(this.#world, this.#instance, options.prefabs);
     this.#instance.on("componentBuilt", (built) => {
+      if (built.preview && this.#preview.paused) {
+        built.component.needUpdate = false;
+      }
       this.emit("componentBuilt", built);
     });
     this.#instance.on("componentDropped", (component) => {
@@ -144,7 +152,12 @@ export class SceneBinding
     this.#document.on("reset", this.#rebuild);
     this.#unsubscribe = [
       options.prefabs.subscribe("change", this.#onPrefabChange),
-      options.isolation.subscribe("change", this.#rebuild)
+      options.isolation.subscribe("change", this.#rebuild),
+      options.preview.subscribe("restart", (actorIds) => this.#restartPreview(actorIds)),
+      options.preview.subscribe("change", () => this.#pausePreview()),
+      options.world.keepAlive(
+        () => !this.#preview.paused && !this.#instance.previewedComponents().next().done
+      )
     ];
   }
 
@@ -406,8 +419,13 @@ export class SceneBinding
         break;
       case "node-renamed":
       case "actor-layers-changed":
+        this.#syncActor(command.id);
+        break;
       case "actor-transformed":
         this.#syncActor(command.id);
+        if (this.#preview.previews(command.id)) {
+          this.#instance.refreshPreview([command.id]);
+        }
         break;
       case "node-visibility":
         for (const id of this.#liveActorIds(command.id)) {
@@ -444,6 +462,25 @@ export class SceneBinding
         this.#environment.link(tree.environment);
         break;
     }
+  }
+
+  #restartPreview(
+    actorIds: readonly string[] | null
+  ): void {
+    const ids = actorIds ?? [...this.#instance.actorIds()];
+    for (const id of ids) {
+      this.#syncActor(id);
+    }
+    this.#instance.refreshPreview(ids);
+    this.#world.invalidate();
+  }
+
+  #pausePreview(): void {
+    const paused = this.#preview.paused;
+    for (const { component } of this.#instance.previewedComponents()) {
+      component.needUpdate = !paused;
+    }
+    this.#world.invalidate();
   }
 
   #templateFile(

@@ -55,6 +55,7 @@ import { AnchorMarkers } from "../features/viewport/overlays/AnchorMarkers.ts";
 import { followGridPreferences } from "../features/viewport/followGridPreferences.ts";
 import { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import { SceneGizmo } from "../features/viewport/transform/SceneGizmo.ts";
+import { ScenePreview } from "../features/preview/ScenePreview.ts";
 import { SceneHelpers } from "../features/viewport/overlays/SceneHelpers.ts";
 import { SelectionHighlight } from "../features/viewport/overlays/SelectionHighlight.ts";
 import { ViewportClick } from "../features/viewport/ViewportClick.ts";
@@ -182,6 +183,8 @@ export class SceneEditorScene extends Systems.Scene {
     teardown.defer(() => isolation.dispose());
     const libraries = new TemplateLibraries({ document, prefabs });
     teardown.defer(() => libraries.dispose());
+    const preview = new ScenePreview(this.#options.preferences);
+    teardown.defer(() => preview.dispose());
     const binding = new SceneBinding({
       world,
       document,
@@ -190,6 +193,7 @@ export class SceneEditorScene extends Systems.Scene {
       environment: this.#environment,
       prefabs,
       isolation,
+      preview,
       sceneId: this.#options.sceneId
     });
     teardown.defer(() => binding.dispose());
@@ -219,6 +223,7 @@ export class SceneEditorScene extends Systems.Scene {
     teardown.defer(() => draft.dispose());
     const selection = new SelectionStore(document, binding);
     teardown.defer(() => selection.dispose());
+    teardown.defer(selection.subscribe("change", () => preview.hold(selection.ids)));
     const actions = new SceneActions({
       document,
       history: this.#history,
@@ -372,6 +377,7 @@ export class SceneEditorScene extends Systems.Scene {
       presence,
       layerNames: this.#options.layerNames,
       gizmo,
+      preview,
       assetSlots,
       assets,
       environment: this.#environment,

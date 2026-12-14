@@ -45,7 +45,6 @@ export class TerrainEditor {
       includePerformanceStats: {
         position: "top-right"
       },
-      focusCanvas: false,
       viewHelper: true,
       logger
     });

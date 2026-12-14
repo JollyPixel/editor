@@ -4,6 +4,7 @@ import {
   EditorRuntime,
   type EditorContext
 } from "@jolly-pixel/editor.host";
+import { loadShader } from "@jolly-pixel/scripting/three";
 import {
   readDetail,
   type JollyChangeDetail,
@@ -16,7 +17,7 @@ import {
 } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import { ShaderCompilation } from "../../shader/ShaderCompilation.ts";
+import { SourceCompilation } from "../../compilation/SourceCompilation.ts";
 import "./ShaderOutput.ts";
 import { ShaderPreviewMemory } from "./ShaderPreviewMemory.ts";
 import { ShaderPreviewScene } from "./ShaderPreviewScene.ts";
@@ -86,7 +87,6 @@ export async function bindShaderPreview(
     });
 
     const editorRuntime = await EditorRuntime.create(canvas, {
-      focusCanvas: false,
       logger: context.logger
     });
     teardown.defer(() => editorRuntime.dispose());
@@ -111,9 +111,10 @@ export async function bindShaderPreview(
       })
     );
 
-    const compilation = new ShaderCompilation({
+    const compilation = new SourceCompilation({
       document,
       name: () => name,
+      load: loadShader,
       compiled: async(shader, signal) => {
         const build = await scene.build(shader);
         if (!signal.aborted) {

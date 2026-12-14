@@ -16,11 +16,11 @@ import {
 import {
   SCRIPT_ASSET_TYPES
 } from "@jolly-pixel/backend.three";
-import type { ScriptOutline } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import {
   SCRIPT_DOCUMENT_KIND,
+  type SceneScript,
   SceneScripts
 } from "./SceneScripts.ts";
 import {
@@ -33,11 +33,11 @@ import {
 } from "./scriptForm.ts";
 
 type ScriptAssets = {
-  script: ScriptOutline;
+  script: SceneScript;
 };
 
 // CONSTANTS
-export const SCRIPT_OUTLINE_ASSET = new AssetType<ScriptOutline>(SCRIPT_KIND);
+export const SCENE_SCRIPT_ASSET = new AssetType<SceneScript>(SCRIPT_KIND);
 
 const kRuntimeScript = new ScriptDefinition({}, {
   assetTypes: SCRIPT_ASSET_TYPES
@@ -47,16 +47,27 @@ const kScript: SceneComponentKind<ScriptData, ScriptAssets> = {
   definition: {
     type: kRuntimeScript.type,
     assets: {
-      script: SCRIPT_OUTLINE_ASSET
+      script: SCENE_SCRIPT_ASSET
     },
+    previewable: true,
     parse: (data) => kRuntimeScript.parse(data),
-    create: () => null,
+    create: (actor, data, context) => {
+      if (!context.preview) {
+        return null;
+      }
+
+      const script = context.assets.resolve("script");
+      script?.compile();
+      const module = script?.module ?? null;
+
+      return module === null ? null : kRuntimeScript.createPreview(actor, data, module, context.assets);
+    },
     slotType: (slot, reference) => kRuntimeScript.slotType(slot, reference)
   },
   label: "Script",
   category: "logic",
-  form: (data, assets) => scriptForm(data, assets.resolve("script")),
-  signals: (data, assets) => scriptSignals(data, assets.resolve("script")),
+  form: (data, assets) => scriptForm(data, assets.resolve("script")?.outline ?? null),
+  signals: (data, assets) => scriptSignals(data, assets.resolve("script")?.outline ?? null),
   describe: (_data, assets) => {
     return { label: assets.script ?? "Script" };
   }

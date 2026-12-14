@@ -2,14 +2,14 @@
 import type { FocusHintOptions } from "./mountFocusHint.ts";
 
 export interface RuntimeSessionOptions {
-  focusCanvas?: boolean;
+  focusCanvas?: boolean | "viewport";
   suspendWhenHidden?: boolean;
   renderOnDemand?: boolean;
   focusHint?: boolean | FocusHintOptions;
 }
 
 export class RuntimeSessionSettings {
-  readonly focusCanvas: boolean;
+  readonly focusCanvas: boolean | "viewport";
   readonly focusHint: Readonly<FocusHintOptions> | null;
   readonly renderOnDemand: boolean;
   readonly suspendWhenHidden: boolean;

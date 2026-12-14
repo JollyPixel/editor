@@ -1,14 +1,15 @@
 // Import Internal Dependencies
 import type { Actor } from "../../actor/Actor.ts";
 import {
-  INPUT_LISTENER_TARGETS,
   getBehaviorMetadata,
   type BehaviorMetadata
-} from "./BehaviorDecorators.ts";
+} from "./decorators/BehaviorMetadata.ts";
+import { INPUT_LISTENER_TARGETS } from "./decorators/InputListener.ts";
 import { bindScenePropertyValue } from "./ScenePropertyValue.ts";
 
 export interface InitializableBehavior {
   actor: Actor<any>;
+  readonly previewing: boolean;
   addTeardown(teardown: () => void): void;
 }
 
@@ -45,7 +46,9 @@ export class BehaviorInitializer {
   load(): void {
     this.#resolveProperties();
     this.#resolveActorComponents();
-    this.#resolveInputListeners();
+    if (!this.#behavior.previewing) {
+      this.#resolveInputListeners();
+    }
   }
 
   #warnMissing(

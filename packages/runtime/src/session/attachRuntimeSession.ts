@@ -8,6 +8,7 @@ import {
 import type { GamepadPoller } from "../contract/RuntimeBackend.ts";
 import type { OverlayLayer } from "../overlay/OverlayLayer.ts";
 import { mountFocusHint } from "./mountFocusHint.ts";
+import { reclaimCanvasFocus } from "./reclaimCanvasFocus.ts";
 import { watchPageActivity } from "./watchPageActivity.ts";
 import { watchGamepadActivity } from "./watchGamepadActivity.ts";
 import type { RuntimeSessionSettings } from "./RuntimeSessionSettings.ts";
@@ -39,7 +40,10 @@ export function attachRuntimeSession(
     { signal }
   );
 
-  if (settings.focusCanvas) {
+  if (settings.focusCanvas === "viewport") {
+    reclaimCanvasFocus(canvas, signal);
+  }
+  else if (settings.focusCanvas) {
     canvas.ownerDocument.addEventListener(
       "click",
       () => {

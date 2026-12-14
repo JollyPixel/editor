@@ -58,6 +58,7 @@ function createMap(
     definition.parse(data),
     {
       mode,
+      preview: false,
       assets: new Systems.ComponentAssets(
         definition.assets,
         { map: map === null ? null : kMapReference },

@@ -72,6 +72,7 @@ export function createWarningLogger() {
 
   return {
     logger,
-    warnings: () => adapter.warn.mock.calls.map((call) => call.arguments)
+    warnings: () => adapter.warn.mock.calls.map((call) => call.arguments),
+    errors: () => adapter.error.mock.calls.map((call) => call.arguments)
   };
 }

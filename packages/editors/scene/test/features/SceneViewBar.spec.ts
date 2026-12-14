@@ -11,15 +11,18 @@ import { Preferences } from "@jolly-pixel/preferences";
 import type { Button } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
+import { ScenePreview } from "../../src/features/preview/ScenePreview.ts";
 import "../../src/features/viewport/chrome/SceneViewBar.ts";
 import { SCENE_PREFERENCES } from "../../src/preferences.ts";
 
 async function mountViewBar() {
   const preferences = new Preferences();
+  const preview = new ScenePreview(preferences);
   const bar = document.createElement("jolly-scene-view-bar");
   document.body.append(bar);
   bar.attach({
     preferences,
+    preview,
     shortcuts: {
       label: (text) => text,
       subscribe: () => () => undefined
@@ -29,6 +32,7 @@ async function mountViewBar() {
 
   return {
     preferences,
+    preview,
     bar,
     button(
       tool: string
@@ -71,7 +75,7 @@ describe("SceneViewBar", () => {
 
     assert.deepEqual(
       [...bar.renderRoot.children].map((child) => child.getAttribute("aria-label") ?? child.className),
-      ["Grid", "separator", "Physics", "separator", "Snapping"]
+      ["Grid", "separator", "Physics", "separator", "Preview", "separator", "Snapping"]
     );
   });
 
@@ -82,5 +86,45 @@ describe("SceneViewBar", () => {
     await bar.updateComplete;
 
     assert.equal(button("axes").disabled, true);
+  });
+
+  test("shows Pause while the preview plays, and resumes it where it paused", async() => {
+    const { preview, bar, button } = await mountViewBar();
+    const restarts: (readonly string[] | null)[] = [];
+    preview.subscribe("restart", (actorIds) => restarts.push(actorIds));
+    assert.equal(button("preview-play").getAttribute("icon"), "pause");
+    assert.equal(button("preview-play").label, "Pause preview");
+
+    button("preview-play").click();
+    await bar.updateComplete;
+    assert.equal(preview.paused, true);
+    assert.equal(button("preview-play").getAttribute("icon"), "play");
+    assert.equal(button("preview-play").label, "Resume preview");
+
+    button("preview-play").click();
+    await bar.updateComplete;
+    assert.equal(preview.playing, true);
+    assert.equal(button("preview-play").getAttribute("icon"), "pause");
+    assert.deepEqual(restarts, []);
+  });
+
+  test("stops the preview, then plays it again from the start", async() => {
+    const { preferences, preview, bar, button } = await mountViewBar();
+    const restarts: (readonly string[] | null)[] = [];
+    preview.subscribe("restart", (actorIds) => restarts.push(actorIds));
+
+    button("preview-stop").click();
+    await bar.updateComplete;
+    assert.equal(preferences.values(SCENE_PREFERENCES).preview, false);
+    assert.equal(preview.running, false);
+    assert.equal(button("preview-stop").disabled, true);
+    assert.equal(button("preview-play").getAttribute("icon"), "play");
+    assert.equal(button("preview-play").label, "Play preview");
+
+    button("preview-play").click();
+    await bar.updateComplete;
+    assert.equal(preview.playing, true);
+    assert.equal(button("preview-stop").disabled, false);
+    assert.deepEqual(restarts, [null, null]);
   });
 });

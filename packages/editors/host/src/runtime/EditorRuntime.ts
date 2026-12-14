@@ -40,6 +40,7 @@ export class EditorRuntime {
       inShell = shellWindow() !== null,
       renderer = {},
       frameRate = FrameRate.display(),
+      focusCanvas = "viewport",
       ...runtimeOptions
     } = options;
     const render = params.render ?? (inShell ? "on-demand" : "continuous");
@@ -48,6 +49,7 @@ export class EditorRuntime {
       {
         suspendWhenHidden: true,
         ...runtimeOptions,
+        focusCanvas,
         frameRate: params.frameRate ?? frameRate,
         renderer: params.gpuTime ?
           {

@@ -6,6 +6,8 @@ Private editor workspace for `@jolly-pixel/asset.scene` scenes, booted through `
 
 The Scene pane picks the scene's environment and edits it with the environment editor's form. Dragging a value previews it in the viewport; releasing it stores it in the environment asset, which every scene using it shares. Undo and redo cover these changes with the scene's own.
 
+The top bar's Preview group runs the script behaviors marked `@EditorPreview()` in the viewport, such as a moving platform. Play and Pause share one button, whose icon shows what a click does: Pause freezes the behaviors where they are and Play resumes them. Stop puts every actor back at its saved transform, and Play then starts the behaviors from the beginning. Whether the preview plays when the scene opens is a personal preference (Preview scripts, on by default) that Stop and Play also set. A selected actor stays at its saved transform, and moving an actor restarts its behaviors. Nothing a previewed behavior changes is saved, and every actor goes back to its saved transform when the preview stops.
+
 The viewport follows Batch settings on actors, folders and templates, including templates from other scenes. Static transforms apply in Play. In the editor, actors remain movable and individually selectable.
 
 The Draws tab of the profiler dock, opened from the toolbar Profiler button or `Ctrl+Shift+P`, reports draw calls from the last rendered viewport frame, including editor overlays. It also shows active batches and a separate inventory of source meshes and materials before camera culling. Group estimates count distinct geometry and material pairs. Different layers, shadow flags or vertex layouts can split a batch.

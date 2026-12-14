@@ -44,6 +44,7 @@ function createMesh(
     definition.parse(data),
     {
       mode: "edit",
+      preview: false,
       assets: new Systems.ComponentAssets(definition.assets, references, {
         resolve: <TValue>(reference: AssetReferenceData): TValue | null => (
           values.get(reference.id) ?? null
@@ -250,6 +251,7 @@ describe("Components.MeshDefinition shader slot", () => {
       createComponentFile("ball", "Mesh", { uniforms: { speed: 3 } }),
       {
         mode: "play",
+        preview: false,
         resolver: { resolve: () => null as never }
       }
     );

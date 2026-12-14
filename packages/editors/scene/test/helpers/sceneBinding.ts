@@ -4,8 +4,10 @@ import type {
   SceneEnvironmentJSON
 } from "@jolly-pixel/asset.scene/client";
 import type { Systems } from "@jolly-pixel/ecs";
+import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
+import { ScenePreview } from "../../src/features/preview/ScenePreview.ts";
 import type { PrefabScenes } from "../../src/scene/PrefabScenes.ts";
 import { SceneBinding } from "../../src/scene/SceneBinding.ts";
 import { TemplateIsolation } from "../../src/state/TemplateIsolation.ts";
@@ -18,9 +20,10 @@ export const BOUND_SCENE_ID = "level";
 export function createSceneBinding(
   document: SceneDocument,
   components: Systems.ComponentDefinitions,
-  prefabs: PrefabScenes = createPrefabScenes().scenes
+  prefabs: PrefabScenes = createPrefabScenes().scenes,
+  preview = new ScenePreview(new Preferences())
 ) {
-  const { world, sceneManager } = createEditWorld();
+  const { world, sceneManager, animating } = createEditWorld();
   const environments: SceneEnvironmentJSON[] = [];
   const isolation = new TemplateIsolation(document);
   const binding = new SceneBinding({
@@ -37,6 +40,7 @@ export function createSceneBinding(
     },
     prefabs,
     isolation,
+    preview,
     sceneId: BOUND_SCENE_ID
   });
 
@@ -45,6 +49,7 @@ export function createSceneBinding(
     binding,
     isolation,
     sceneManager,
-    environments
+    environments,
+    animating
   };
 }

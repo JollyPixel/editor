@@ -18,6 +18,10 @@ import { SCENE_PREFERENCES } from "../../../preferences.ts";
 export interface SceneViewBarEditing {
   preferences: SceneEditing["preferences"];
   shortcuts: Pick<SceneEditing["shortcuts"], "label" | "subscribe">;
+  preview: Pick<
+    SceneEditing["preview"],
+    "running" | "paused" | "playing" | "play" | "pause" | "stop" | "subscribe"
+  >;
 }
 
 interface ViewToggle {
@@ -33,7 +37,8 @@ export class SceneViewBar extends LitElement {
 
     return [
       editing.shortcuts.subscribe(repaint),
-      editing.preferences.watch(SCENE_PREFERENCES, repaint)
+      editing.preferences.watch(SCENE_PREFERENCES, repaint),
+      editing.preview.subscribe("change", repaint)
     ];
   });
 
@@ -59,6 +64,14 @@ export class SceneViewBar extends LitElement {
       return nothing;
     }
     const { grid } = editing.preferences.values(SCENE_PREFERENCES);
+    const { preview } = editing;
+    let playLabel = "Play preview";
+    if (preview.playing) {
+      playLabel = "Pause preview";
+    }
+    else if (preview.paused) {
+      playLabel = "Resume preview";
+    }
 
     return html`
       <div class="group" role="group" aria-label="Grid">
@@ -81,6 +94,26 @@ export class SceneViewBar extends LitElement {
           icon: "actor-rigid-body",
           label: "Colliders"
         })}
+      </div>
+      <span class="separator" role="separator" aria-orientation="vertical"></span>
+      <div class="group" role="group" aria-label="Preview">
+        <jolly-button
+          data-tool="preview-play"
+          icon=${preview.playing ? "pause" : "play"}
+          icon-only
+          label=${playLabel}
+          title=${playLabel}
+          @click=${() => (preview.playing ? preview.pause() : preview.play())}
+        ></jolly-button>
+        <jolly-button
+          data-tool="preview-stop"
+          icon="stop"
+          icon-only
+          label="Stop preview"
+          title="Stop preview"
+          ?disabled=${!preview.running}
+          @click=${() => preview.stop()}
+        ></jolly-button>
       </div>
       <span class="separator" role="separator" aria-orientation="vertical"></span>
       <div class="group" role="group" aria-label="Snapping">

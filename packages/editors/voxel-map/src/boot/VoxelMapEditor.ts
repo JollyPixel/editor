@@ -81,7 +81,6 @@ export class VoxelMapEditor {
           antialias: false
         }
       },
-      focusCanvas: false,
       focusHint: true,
       viewHelper: true,
       overlay: {

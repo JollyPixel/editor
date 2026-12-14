@@ -20,11 +20,18 @@ How the parts fit together is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ```ts
 interface RuntimeCoreOptions {
-  /** Refocuses the canvas after any click in the page. @default true */
-  focusCanvas?: boolean;
+  /**
+   * `true` refocuses the canvas after any click in the page. `"viewport"`
+   * refocuses it when the pointer enters it, taking focus only from a
+   * button, checkbox, radio, switch or tab outside a popover, dialog or open
+   * popup, so keys pressed over the canvas no longer activate the last clicked
+   * button. `false` never refocuses it.
+   * @default true
+   */
+  focusCanvas?: boolean | "viewport";
   /**
    * Shows a hint while the canvas has no focus. Pair it with
-   * `focusCanvas: false`, or the hint only flashes.
+   * `focusCanvas: false` or `"viewport"`, or the hint only flashes.
    * @default false
    */
   focusHint?: boolean | FocusHintOptions;

@@ -42,6 +42,7 @@ function context(
 ): Systems.ComponentContext {
   return {
     mode,
+    preview: false,
     assets: kAssets
   };
 }

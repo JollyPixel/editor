@@ -58,6 +58,25 @@ describe("attachRuntimeSession", () => {
     }
   });
 
+  test("in viewport mode, refocuses the canvas on pointer entry and not on a page click", () => {
+    const { host, dispose } = startSession({ focusCanvas: "viewport" });
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+
+    try {
+      button.focus();
+      button.click();
+      assert.equal(document.activeElement, button);
+
+      host.canvas.dispatchEvent(new window.Event("pointerenter"));
+      assert.equal(document.activeElement, host.canvas);
+    }
+    finally {
+      button.remove();
+      dispose();
+    }
+  });
+
   test("mounts the focus hint and removes it on abort", () => {
     const { host, session, dispose } = startSession({ focusHint: true });
 

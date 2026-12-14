@@ -318,6 +318,7 @@ One definition per component `type`:
 interface ComponentDefinition<TData, TComponent extends ActorComponent, TAssets> {
   readonly type: string;
   readonly assets?: { [TSlot in keyof TAssets]: AssetType<TAssets[TSlot]> };
+  readonly previewable?: boolean;
 
   parse(data: Readonly<JSONObject>): TData;
   create(
@@ -334,6 +335,7 @@ interface ComponentDefinition<TData, TComponent extends ActorComponent, TAssets>
 
 interface ComponentContext<TAssets> {
   readonly mode: "edit" | "play";
+  readonly preview: boolean;
   readonly assets: ComponentAssets<TAssets>;
 }
 ```
@@ -364,7 +366,13 @@ interface ComponentContext<TAssets> {
   `null` to leave it out. Those slots are loaded and checked like the listed
   ones.
 - In edit mode a definition builds nothing that runs the game: the camera
-  never renders and no script is built.
+  never renders and no script is built, except in a preview.
+- `preview` is `true` in edit mode while the editor previews the actor, and
+  `false` otherwise. A `previewable` definition builds something else then,
+  such as the script behaviors marked
+  [`@EditorPreview`](../components/behavior.md#editorpreview). Only the
+  components of `previewable` definitions are rebuilt when a preview starts,
+  stops or restarts.
 
 A definition for a game's own `Skin` component, which takes a texture:
 
@@ -403,7 +411,7 @@ uniform. Returns `null` when the slot holds another asset kind.
 
 - `register(...definitions): this` throws when a type is already registered.
 - `find(type): ComponentDefinition | null`
-- `create(actor, entry, { mode, resolver }): ActorComponent | null` builds the
+- `create(actor, entry, { mode, preview, resolver }): ActorComponent | null` builds the
   component of a `SceneComponentFile` and remembers the entry it came from.
   Returns `null` for an unknown type or when the definition builds nothing.
 - `apply(component, type, data): boolean` patches a live component through
@@ -528,12 +536,14 @@ interface SceneInstanceOptions<TContext> {
   prefabs?: ScenePrefabs;
   templates?: SceneTemplates;
   sceneId?: string;
+  previewing?: (actorId: string) => boolean;
 }
 
 interface SceneInstanceComponent {
   id: string;
   actorId: string;
   component: ActorComponent;
+  preview: boolean; // built by a previewable definition for a preview
   connections: readonly SceneConnectionFile[]; // as in the file it was built from
 }
 
@@ -547,12 +557,19 @@ type SceneInstanceEvents = {
 `prefabs` finds the scenes [prefab instances](#prefab-instances) expand.
 `templates` finds the templates of the scene this instance builds, and
 `sceneId` names that scene: an instance of it is skipped at once, and a
-template reference to it is found in `templates`.
+template reference to it is found in `templates`. In edit mode, `previewing`
+tells which actors the editor previews: their components get
+`context.preview` set, and the components of `previewable` definitions are
+built after the actor's other components. Rebuilding any other component of
+such an actor rebuilds them too, so they never hold a destroyed sibling. It
+previews none by default.
 
 `actor(id)` and `component(id)` return the built actor or component, or
 `null`. An expanded actor or component goes by its path id.
-`actorId(actor)` returns the file id of a built actor, or `null`. `components()` iterates
-the built components.
+`actorId(actor)` returns the file id of a built actor, or `null`.
+`actorIds()` iterates the file ids of the built actors. `components()` iterates
+the built components, and `previewedComponents()` the ones a `previewable`
+definition built for a preview.
 
 `SceneInstance` is a `SceneAnchorsReader`:
 
@@ -680,6 +697,13 @@ if (instance.refreshAsset(assetId)) {
   world.invalidate();
 }
 ```
+
+### refreshPreview(actorIds): void
+
+Creates again the components of `previewable` definitions on the given
+actors, from the file they were last built or applied with. Call it when
+`previewing` changes for these actors: a component then starts or stops its
+preview.
 
 ### removeComponent(id): void
 

@@ -37,6 +37,13 @@ export const SCENE_PREFERENCES = definePreferences({
       description: "Camera and light icons, frustums and ranges",
       default: true
     },
+    preview: {
+      type: "boolean",
+      label: "Preview scripts",
+      group: "View",
+      description: "Run the behaviors marked @EditorPreview in the viewport",
+      default: true
+    },
     bounds: {
       type: "boolean",
       label: "Selection bounds",
