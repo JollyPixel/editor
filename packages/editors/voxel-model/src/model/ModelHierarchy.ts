@@ -318,7 +318,7 @@ export class ModelHierarchy {
           parentId: source.parentId,
           beforeId: this.#document.tree.nodes.findNextSibling(source.id)
         },
-        options.includeChildren,
+        options,
         duplicatedUuids
       );
 
@@ -326,12 +326,8 @@ export class ModelHierarchy {
         duplicateId !== null &&
         BlockFlip.isMirrored(mirrorAxes)
       ) {
-        const mirrored = this.#poses.mirror(
-          duplicatedUuids,
-          mirrorAxes
-        );
-        for (const { id, transform } of mirrored) {
-          this.#document.transform(id, transform, { flipAxes: mirrorAxes });
+        for (const { id, transform } of this.#poses.mirror(duplicatedUuids, mirrorAxes)) {
+          this.#document.transform(id, transform);
         }
       }
 
@@ -379,10 +375,10 @@ export class ModelHierarchy {
   #duplicateNode(
     node: ModelNodeJSON,
     copy: AddFolderOptions,
-    includeChildren: boolean,
+    options: Omit<DuplicateOptions, "name">,
     duplicatedUuids: string[]
   ): string | null {
-    const children = includeChildren ?
+    const children = options.includeChildren ?
       this.#document.tree.nodes.listChildren(node.id) :
       [];
     const duplicateId = node.kind === "folder" ?
@@ -392,6 +388,7 @@ export class ModelHierarchy {
         name: this.#document.tree.nodes.blockNamesUnder(copy.parentId ?? null).free(copy.name),
         transform: node.transform,
         shape: node.shape,
+        flipAxes: BlockFlip.combine(node.flipAxes, options.mirrorAxes),
         uv: node.uv,
         materialId: node.materialId
       });
@@ -409,7 +406,7 @@ export class ModelHierarchy {
           name: child.name,
           parentId: duplicateId
         },
-        true,
+        options,
         duplicatedUuids
       );
     }
