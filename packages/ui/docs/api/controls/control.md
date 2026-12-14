@@ -20,3 +20,6 @@ interface Control {
 ```
 
 The default slot takes one or more `kbd` elements.
+
+Hovering, keyboard focus or a click opens the `details` description; leaving
+the button, blurring it, Escape or a click outside closes it.

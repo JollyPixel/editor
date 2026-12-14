@@ -71,7 +71,8 @@ export class Control extends LitElement {
         aria-describedby=${this.#detailsId}
         aria-expanded=${this.#popup.open}
         aria-haspopup="true"
-        @click=${this.#toggleDetails}
+        popovertarget=${this.#detailsId}
+        popovertargetaction="show"
         @mouseenter=${this.#showDetails}
         @mouseleave=${this.#hideDetails}
         @pointerdown=${this.#onPointerDown}
@@ -118,15 +119,6 @@ export class Control extends LitElement {
   #hideDetails(): void {
     if (this.#popup.open) {
       this.#popup.hide();
-    }
-  }
-
-  #toggleDetails(): void {
-    if (this.#popup.open) {
-      this.#hideDetails();
-    }
-    else {
-      this.#showDetails();
     }
   }
 }

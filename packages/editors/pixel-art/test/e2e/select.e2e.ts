@@ -24,6 +24,19 @@ function hasSelection(
   });
 }
 
+function isFloating(
+  panel: PixelArtPanel
+): Promise<boolean> {
+  return panel.root.evaluate((element: PixelDrawPanel) => {
+    const canvasManager = element.canvasManager;
+    if (canvasManager === null) {
+      throw new Error("The pixel-art panel has no canvas.");
+    }
+
+    return canvasManager.tools.select.isFloating;
+  });
+}
+
 async function selectRect(
   panel: PixelArtPanel,
   from: TexturePoint,
@@ -142,6 +155,7 @@ test.describe("clipboard", { lock: "clipboard" }, () => {
     await expect(panel.root.locator(".clipboard-status")).toContainText("Copied");
     await panel.canvas.hover({ x: 43, y: 17 });
     await page.keyboard.press("Control+v");
+    await expect.poll(() => isFloating(panel)).toBe(true);
     await panel.canvas.drag([
       { x: 42, y: 16 },
       { x: 42, y: 21 }

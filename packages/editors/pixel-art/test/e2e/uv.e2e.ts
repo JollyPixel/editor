@@ -209,22 +209,22 @@ test("rotation turns the whole stacked region, and only the selected face once f
   await panel.canvas.click(kCubeCell);
   await expect(clockwise).toHaveAccessibleName("Rotate region clockwise");
   await clockwise.click();
-  expect(await uvRotations(panel)).toEqual(sixFaces(() => 1));
+  await expect.poll(() => uvRotations(panel)).toEqual(sixFaces(() => 1));
   await expect(panel.root.locator("[part=\"uv-orientation-marker\"]")).toHaveCount(1);
 
   await panel.root.getByRole("button", { name: "Rotate region counter-clockwise" }).click();
-  expect(await uvRotations(panel)).toEqual(sixFaces(() => 0));
+  await expect.poll(() => uvRotations(panel)).toEqual(sixFaces(() => 0));
 
   await panel.uv.changeState("Free");
   await expect(clockwise).toHaveAccessibleName("Rotate slot \"front\" clockwise");
   await page.keyboard.press("r");
-  expect(await uvRotations(panel)).toMatchObject({
+  await expect.poll(() => uvRotations(panel)).toMatchObject({
     front: 1,
     back: 0
   });
 
   await panel.undoButton.click();
-  expect(await uvRotations(panel)).toMatchObject({ front: 0 });
+  await expect.poll(() => uvRotations(panel)).toMatchObject({ front: 0 });
 });
 
 test("Create ramp adds a region with triangular sides and a true-length slope", async({ panel }) => {
