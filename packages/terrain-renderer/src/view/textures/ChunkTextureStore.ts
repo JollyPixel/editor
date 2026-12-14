@@ -46,7 +46,10 @@ export const LOOKUP_SIZE = 256;
 export const OVERVIEW_TEXTURE_SIZE = LOOKUP_SIZE * OVERVIEW_SAMPLES;
 export const TIER_LAYER_STRIDE = 512;
 export const HIGHLIGHT_FLAG = 8;
-const kSplatLayerBytes = SPLAT_TEXEL_COUNT * SPLAT_CHANNELS;
+export const SPLAT_WEIGHT_ROW = SPLAT_TEXELS;
+const kSplatMapBytes = SPLAT_TEXEL_COUNT * SPLAT_CHANNELS;
+const kSplatLayerBytes = kSplatMapBytes * 2;
+const kOverviewComponents = 2;
 const kLookupComponents = 4;
 const kKnownComponent = 3;
 
@@ -71,21 +74,17 @@ export function lookupSlot(
 
 export class ChunkTextureStore {
   readonly heights: THREE.DataArrayTexture;
-  readonly splatIndices: THREE.DataArrayTexture;
-  readonly splatWeights: THREE.DataArrayTexture;
+  readonly splat: THREE.DataArrayTexture;
   readonly holes: THREE.DataArrayTexture;
   readonly lookup: THREE.DataTexture;
   readonly overview: THREE.DataTexture;
-  readonly overviewMaterials: THREE.DataTexture;
 
   #terrain: TerrainReader;
   #replaced: NonNullable<ChunkTextureStoreOptions["replaced"]>;
   #base: TierArrays;
   #lookupData = new Float32Array(LOOKUP_SIZE * LOOKUP_SIZE * kLookupComponents);
-  #overviewData = new Float32Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE);
-  #overviewMaterialData = new Uint8Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE);
-  #splatIndexData = new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS);
-  #splatWeightData = new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS);
+  #overviewData = new Float32Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE * kOverviewComponents);
+  #splatData = new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS);
   #layers = new Map<ChunkKey, ChunkLayer>();
   #highlighted = new Map<ChunkKey, ChunkCoord>();
   #freeLayers: number[] = [];
@@ -100,8 +99,15 @@ export class ChunkTextureStore {
     this.#base = createTierArrays(1, MAX_CHUNK_LAYERS);
     this.heights = this.#base.heights;
     this.holes = this.#base.holes;
-    this.splatIndices = createSplatArray(this.#splatIndexData);
-    this.splatWeights = createSplatArray(this.#splatWeightData);
+    this.splat = new THREE.DataArrayTexture(
+      this.#splatData,
+      SPLAT_TEXELS,
+      SPLAT_TEXELS * 2,
+      MAX_CHUNK_LAYERS
+    );
+    this.splat.format = THREE.RGBAFormat;
+    this.splat.type = THREE.UnsignedByteType;
+    configureNearest(this.splat);
     this.#refined = {
       2: new RefinedPool(2),
       4: new RefinedPool(4)
@@ -120,19 +126,10 @@ export class ChunkTextureStore {
       this.#overviewData,
       OVERVIEW_TEXTURE_SIZE,
       OVERVIEW_TEXTURE_SIZE,
-      THREE.RedFormat,
+      THREE.RGFormat,
       THREE.FloatType
     );
     configureNearest(this.overview);
-
-    this.overviewMaterials = new THREE.DataTexture(
-      this.#overviewMaterialData,
-      OVERVIEW_TEXTURE_SIZE,
-      OVERVIEW_TEXTURE_SIZE,
-      THREE.RedFormat,
-      THREE.UnsignedByteType
-    );
-    configureNearest(this.overviewMaterials);
     for (let layer = MAX_CHUNK_LAYERS - 1; layer >= 0; layer--) {
       this.#freeLayers.push(layer);
     }
@@ -170,8 +167,6 @@ export class ChunkTextureStore {
     this.lookup.needsUpdate = true;
     this.#overviewData.fill(0);
     this.overview.needsUpdate = true;
-    this.#overviewMaterialData.fill(0);
-    this.overviewMaterials.needsUpdate = true;
   }
 
   chunkAdded(
@@ -293,14 +288,12 @@ export class ChunkTextureStore {
 
   dispose(): void {
     this.heights.dispose();
-    this.splatIndices.dispose();
-    this.splatWeights.dispose();
+    this.splat.dispose();
     this.holes.dispose();
     this.#refined[2].dispose();
     this.#refined[4].dispose();
     this.lookup.dispose();
     this.overview.dispose();
-    this.overviewMaterials.dispose();
   }
 
   #place(
@@ -415,18 +408,19 @@ export class ChunkTextureStore {
     }
 
     const data = this.#overviewData;
-    const slots = this.#overviewMaterialData;
     const originX = overviewTexel(coord.x);
     const originZ = overviewTexel(coord.z);
     for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
-      const start = (originZ + row) * OVERVIEW_TEXTURE_SIZE + originX;
-      data.set(samples.subarray(row * OVERVIEW_SAMPLES, (row + 1) * OVERVIEW_SAMPLES), start);
-      if (materials !== undefined) {
-        slots.set(materials.subarray(row * OVERVIEW_SAMPLES, (row + 1) * OVERVIEW_SAMPLES), start);
+      for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
+        const sample = row * OVERVIEW_SAMPLES + column;
+        const texel = ((originZ + row) * OVERVIEW_TEXTURE_SIZE + originX + column) * kOverviewComponents;
+        data[texel] = samples[sample];
+        if (materials !== undefined) {
+          data[texel + 1] = materials[sample];
+        }
       }
     }
     this.overview.needsUpdate = true;
-    this.overviewMaterials.needsUpdate = true;
   }
 
   #writeSplat(
@@ -440,12 +434,10 @@ export class ChunkTextureStore {
 
     const { indices, weights } = chunk.splat.copy();
     const offset = entry.layer * kSplatLayerBytes;
-    this.#splatIndexData.set(indices, offset);
-    this.#splatWeightData.set(weights, offset);
-    for (const array of [this.splatIndices, this.splatWeights]) {
-      array.addLayerUpdate(entry.layer);
-      array.needsUpdate = true;
-    }
+    this.#splatData.set(indices, offset);
+    this.#splatData.set(weights, offset + kSplatMapBytes);
+    this.splat.addLayerUpdate(entry.layer);
+    this.splat.needsUpdate = true;
   }
 
   #writeHoles(
@@ -513,20 +505,4 @@ function overviewTexel(
   chunk: number
 ): number {
   return (((chunk % LOOKUP_SIZE) + LOOKUP_SIZE) % LOOKUP_SIZE) * OVERVIEW_SAMPLES;
-}
-
-function createSplatArray(
-  data: Uint8Array
-): THREE.DataArrayTexture {
-  const array = new THREE.DataArrayTexture(
-    data,
-    SPLAT_TEXELS,
-    SPLAT_TEXELS,
-    MAX_CHUNK_LAYERS
-  );
-  array.format = THREE.RGBAFormat;
-  array.type = THREE.UnsignedByteType;
-  configureNearest(array);
-
-  return array;
 }

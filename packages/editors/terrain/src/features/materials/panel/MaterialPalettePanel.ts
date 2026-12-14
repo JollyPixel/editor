@@ -31,6 +31,7 @@ import {
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/folder";
+import "@jolly-pixel/ui/elements/message";
 import "@jolly-pixel/ui/elements/property-row";
 import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/spin-slider";
@@ -113,15 +114,13 @@ export interface MaterialPaletteContext {
 export class MaterialPalettePanel extends LitElement {
   static override styles = css`
     :host {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-3, 12px);
-      padding: var(--jolly-space-2, 8px);
+      display: block;
       min-height: 100%;
-      box-sizing: border-box;
       color: var(--jolly-text);
 
       --fallback-albedo: #adb69c;
+      --jolly-label-width: 18ch;
+      --jolly-label-max-width: 60%;
     }
 
     :host([dropping]) {
@@ -133,12 +132,17 @@ export class MaterialPalettePanel extends LitElement {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
       gap: var(--jolly-space-2, 8px);
+      padding-block: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .swatch {
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-width: 0;
       padding: 0;
       border: none;
       background: none;
@@ -158,7 +162,7 @@ export class MaterialPalettePanel extends LitElement {
       box-shadow: inset 0 0 0 1px var(--jolly-border);
     }
 
-    .swatch[aria-pressed="true"] .tile {
+    .swatch[aria-selected="true"] .tile {
       box-shadow: 0 0 0 2px var(--jolly-accent-fill);
     }
 
@@ -200,45 +204,6 @@ export class MaterialPalettePanel extends LitElement {
       font-size: 11px;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    .add .tile {
-      background: var(--jolly-surface-sunken);
-      display: grid;
-      place-items: center;
-      color: var(--jolly-text-muted);
-      font-size: 24px;
-    }
-
-    .hint {
-      color: var(--jolly-text-muted);
-      font-size: 11px;
-    }
-
-    .details {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-2, 8px);
-    }
-
-    .heading {
-      display: flex;
-      gap: var(--jolly-space-2, 8px);
-      align-items: center;
-    }
-
-    .preview {
-      flex: none;
-      width: 72px;
-      aspect-ratio: 1 / 1;
-      border-radius: var(--jolly-radius-md, 4px);
-      background: var(--fallback-albedo);
-      background-size: cover;
-      background-position: center;
-    }
-
-    .heading jolly-text {
-      flex: 1 1 auto;
     }
 
     .map {
@@ -316,38 +281,64 @@ export class MaterialPalettePanel extends LitElement {
       return nothing;
     }
 
-    const { document, selection } = context;
+    const { document, palette, selection } = context;
     const materials = document.materials.materials();
     const selected = materials.find(({ id }) => id === selection.selected);
     const editable = this.access.has("materials");
 
     return html`
-      <jolly-select
-        label="Texture size"
-        ?disabled=${!editable}
-        .options=${TERRAIN_TEXTURE_SIZES.map((size) => {
-          return { value: size, label: `${size} px` };
-        })}
-        .value=${document.materials.textureSize}
-        @jolly-change=${this.#onTextureSize}
-      ></jolly-select>
-      <div class="grid" role="listbox" aria-label="Materials">
-        ${materials.map((material) => this.#renderSwatch(
-          context,
-          material,
-          material.id === selection.selected
-        ))}
-        <button
-          class="swatch add"
+      <jolly-folder
+        key="materials"
+        label="Materials"
+        storage-key="terrain:folder:materials"
+        flush
+      >
+        <jolly-button
+          slot="actions"
+          icon="plus"
+          icon-only
+          label="Add material"
           title="Add a material from a texture"
+          data-action="add-material"
           ?disabled=${this.busy || !editable}
-          @click=${() => this.#run(() => context.palette.addFromPicker())}
-        >
-          <div class="tile">+</div>
-          <span class="name">Add</span>
-        </button>
-      </div>
-      <span class="hint">Drop images here to add materials.</span>
+          @click=${() => this.#run(() => palette.addFromPicker())}
+        ></jolly-button>
+        <jolly-button
+          slot="actions"
+          icon="trash"
+          variant="danger"
+          icon-only
+          label="Remove material"
+          title="Remove material"
+          data-action="remove-material"
+          ?disabled=${!editable || selected === undefined}
+          @click=${() => {
+            if (selected !== undefined) {
+              palette.remove(selected.id);
+            }
+          }}
+        ></jolly-button>
+        <jolly-select
+          label="Texture size"
+          data-field="texture-size"
+          description="Every material texture is resized to this size."
+          description-display="tooltip"
+          ?disabled=${!editable}
+          .options=${TERRAIN_TEXTURE_SIZES.map((size) => {
+            return { value: size, label: `${size} px` };
+          })}
+          .value=${document.materials.textureSize}
+          @jolly-change=${this.#onTextureSize}
+        ></jolly-select>
+        <div class="grid" role="listbox" aria-label="Materials">
+          ${materials.map((material) => this.#renderSwatch(
+            context,
+            material,
+            material.id === selection.selected
+          ))}
+        </div>
+        <jolly-message>Drop images here to add materials.</jolly-message>
+      </jolly-folder>
       ${selected === undefined ? nothing : this.#renderDetails(context, selected)}
     `;
   }
@@ -367,7 +358,6 @@ export class MaterialPalettePanel extends LitElement {
       <button
         class="swatch"
         role="option"
-        aria-pressed=${selected ? "true" : "false"}
         aria-selected=${selected ? "true" : "false"}
         title=${material.name}
         @click=${() => selection.select(material.id)}
@@ -395,31 +385,27 @@ export class MaterialPalettePanel extends LitElement {
     context: MaterialPaletteContext,
     material: TerrainMaterialData
   ): TemplateResult {
-    const { palette, thumbnails } = context;
-    const albedo = thumbnails.url(material.albedo?.id);
+    const { palette } = context;
     const filled = MATERIAL_MAPS.filter((map) => material[map] !== null);
     const techniques = kTechniques.filter(({ technique }) => material[technique]);
 
     return html`
-      <div class="details" ?inert=${!this.access.has("materials")}>
-        <div class="heading">
-          <div class="preview" style=${albedo === null ? "" : `background-image: url(${albedo})`}></div>
-          <jolly-text
-            label="Name"
-            label-position="top"
-            .value=${material.name}
-            @jolly-change=${(event: Event) => this.#onRename(palette, material.id, event)}
-          ></jolly-text>
-          <jolly-button
-            icon="material-remove"
-            label="Remove material"
-            title="Remove material"
-            icon-only
-            @click=${() => palette.remove(material.id)}
-          ></jolly-button>
-        </div>
+      <jolly-folder
+        key="material"
+        label=${material.name}
+        storage-key="terrain:folder:material"
+        flush
+        ?inert=${!this.access.has("materials")}
+      >
+        <jolly-text
+          label="Name"
+          data-field="name"
+          .value=${material.name}
+          @jolly-change=${(event: Event) => this.#onRename(palette, material.id, event)}
+        ></jolly-text>
         <jolly-spin-slider
           label="Scale"
+          data-field="tiling"
           description="Metres covered by one repeat of the texture (tiling)."
           description-display="tooltip"
           min="0.25"
@@ -428,29 +414,35 @@ export class MaterialPalettePanel extends LitElement {
           .value=${material.tiling}
           @jolly-change=${(event: Event) => this.#onScale(palette, material.id, event)}
         ></jolly-spin-slider>
-        <jolly-folder
-          key="material-maps"
-          label=${`Maps (${filled.map((map) => kMapLabels[map].badge).join(" ") || "none"})`}
-          .open=${false}
-        >
-          ${MATERIAL_MAPS.map((map) => this.#renderMap(context, material, map))}
-        </jolly-folder>
-        <jolly-folder
-          key="material-look"
-          label=${`Look (${techniques.length === 0 ? "none" : techniques.length})`}
-          .open=${false}
-        >
-          ${kTechniques.map(({ technique, label, description }) => html`
-            <jolly-toggle
-              label=${label}
-              description=${description}
-              description-display="tooltip"
-              .value=${material[technique]}
-              @jolly-change=${(event: Event) => this.#onTechnique(palette, material.id, technique, event)}
-            ></jolly-toggle>
-          `)}
-        </jolly-folder>
-      </div>
+      </jolly-folder>
+      <jolly-folder
+        key="material-maps"
+        label=${`Maps (${filled.map((map) => kMapLabels[map].badge).join(" ") || "none"})`}
+        storage-key="terrain:folder:material-maps"
+        .open=${false}
+        flush
+        ?inert=${!this.access.has("materials")}
+      >
+        ${MATERIAL_MAPS.map((map) => this.#renderMap(context, material, map))}
+      </jolly-folder>
+      <jolly-folder
+        key="material-look"
+        label=${`Look (${techniques.length === 0 ? "none" : techniques.length})`}
+        storage-key="terrain:folder:material-look"
+        .open=${false}
+        flush
+        ?inert=${!this.access.has("materials")}
+      >
+        ${kTechniques.map(({ technique, label, description }) => html`
+          <jolly-toggle
+            label=${label}
+            description=${description}
+            description-display="tooltip"
+            .value=${material[technique]}
+            @jolly-change=${(event: Event) => this.#onTechnique(palette, material.id, technique, event)}
+          ></jolly-toggle>
+        `)}
+      </jolly-folder>
     `;
   }
 

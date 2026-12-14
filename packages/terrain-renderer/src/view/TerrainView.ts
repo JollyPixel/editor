@@ -90,8 +90,7 @@ export class TerrainView {
     });
     this.#shading = createTerrainShading({
       heights: this.#textures.heights,
-      splatIndices: this.#textures.splatIndices,
-      splatWeights: this.#textures.splatWeights,
+      splat: this.#textures.splat,
       holes: this.#textures.holes,
       refined: {
         2: this.#textures.refinedArrays(2),
@@ -99,7 +98,6 @@ export class TerrainView {
       },
       lookup: this.#textures.lookup,
       overview: this.#textures.overview,
-      overviewMaterials: this.#textures.overviewMaterials,
       materialSlots: this.#materials.slots,
       materialArrays: this.#materials.arrays
     });

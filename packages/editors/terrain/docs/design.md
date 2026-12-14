@@ -243,10 +243,11 @@ coarsest range, is still drawn at the minimum level when no node above it
 can draw it. Two nodes of different biases meet with skirts, as nodes of
 different levels do, since their morph bands differ.
 
-The Points of interest pane lists them with their chunk counts; Add creates
-one named "Point of interest N" and selects it. Selecting one tints its
-chunks amber and shows its name, LoD bias, minimum detail and priority, each
-edit one undo step. Its "Edit chunks" toggle lets a click or drag on the
+The Points of interest pane lists them with their chunk counts in a Points
+folder, whose **+** button creates one named "Point of interest N" and
+selects it, and whose trash button removes the selected one. Selecting one
+tints its chunks amber and opens a folder named after it with its name, LoD
+bias, minimum detail and priority, each edit one undo step. Its "Edit chunks" toggle lets a click or drag on the
 terrain add chunks to it, Ctrl+click remove them, a drag being one undo step;
 a ghost outlines the chunk under the cursor, and the brushes and the Chunks
 tool rest while the toggle is on. Removing the point of interest ends the
@@ -337,8 +338,11 @@ which leaves a flat 1 m strip along the edge of the world.
 ## Import and export
 
 Both work on a rectangle of chunks, the whole terrain by default, from the
-Import and export pane. An image side stops at 16384 px. Each exported file
-downloads on its own, so a browser may ask once to allow several downloads.
+Import and export pane. Its Chunks folder sets the rectangle, and Whole
+terrain in its header resets it; the Heightmap and Splat map folders carry
+Export and Import… in their headers. An image side stops at 16384 px. Each
+exported file downloads on its own, so a browser may ask once to allow several
+downloads.
 
 - **Heightmap.** A 16-bit PNG or RAW at the resolution of a chosen tier.
   Values map the exported range, lowest to highest height, which is written to

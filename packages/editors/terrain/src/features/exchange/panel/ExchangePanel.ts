@@ -26,6 +26,8 @@ import {
   type JollyChangeDetail
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
+import "@jolly-pixel/ui/elements/folder";
+import "@jolly-pixel/ui/elements/message";
 import "@jolly-pixel/ui/elements/number";
 import "@jolly-pixel/ui/elements/select";
 import { pickFiles } from "@jolly-pixel/utils/dom";
@@ -59,41 +61,22 @@ export interface ExchangePanelContext {
 export class ExchangePanel extends LitElement {
   static override styles = css`
     :host {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-3, 12px);
-      padding: var(--jolly-space-2, 8px);
-      min-height: 100%;
-      box-sizing: border-box;
+      display: block;
       color: var(--jolly-text);
+
+      --jolly-label-width: 18ch;
+      --jolly-label-max-width: 60%;
     }
 
-    section {
+    .confirm {
       display: flex;
       flex-direction: column;
-      gap: var(--jolly-space-2, 8px);
+      gap: var(--jolly-row-gap, 4px);
+      padding-block: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
-
-    h3 {
-      margin: 0;
-      font-size: inherit;
-    }
-
-    .row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: var(--jolly-space-2, 8px);
-    }
-
-    .status {
-      margin: 0;
-      color: var(--jolly-text-muted);
-    }
-
-    .status[data-failed] {
-      color: var(--jolly-danger, #f26d6d);
-    }
-
   `;
 
   @property({ attribute: false })
@@ -160,7 +143,12 @@ export class ExchangePanel extends LitElement {
       ${this.#renderSplat(context)}
       ${this.status === null ?
         nothing :
-        html`<p class="status" role="status" ?data-failed=${this.status.failed}>${this.status.text}</p>`}
+        html`
+          <jolly-message
+            role="status"
+            tone=${this.status.failed ? "danger" : "muted"}
+          >${this.status.text}</jolly-message>
+        `}
     `;
   }
 
@@ -170,22 +158,25 @@ export class ExchangePanel extends LitElement {
     const { x, z, columns, rows } = this.rect;
 
     return html`
-      <section>
-        <h3>Chunks</h3>
-        <div class="row">
-          ${this.#rectField("West chunk", "x", x)}
-          ${this.#rectField("South chunk", "z", z)}
-          ${this.#rectField("Columns", "columns", columns, 1)}
-          ${this.#rectField("Rows", "rows", rows, 1)}
-        </div>
+      <jolly-folder
+        key="chunks"
+        label="Chunks"
+        storage-key="terrain:folder:exchange-chunks"
+        flush
+      >
         <jolly-button
-          label="Whole terrain"
+          slot="actions"
           data-action="whole-terrain"
+          title="Cover every chunk of the terrain"
           @click=${() => {
             this.rect = context.exchange.wholeRect();
           }}
-        ></jolly-button>
-      </section>
+        >Whole terrain</jolly-button>
+        ${this.#rectField("West chunk", "x", x)}
+        ${this.#rectField("South chunk", "z", z)}
+        ${this.#rectField("Columns", "columns", columns, 1)}
+        ${this.#rectField("Rows", "rows", rows, 1)}
+      </jolly-folder>
     `;
   }
 
@@ -217,52 +208,60 @@ export class ExchangePanel extends LitElement {
     const { heightmap, range, busy } = this;
 
     return html`
-      <section>
-        <h3>Heightmap</h3>
-        <div class="row">
-          <jolly-select
-            label="Detail"
-            data-field="tier"
-            .options=${CHUNK_TIERS.map((tier) => {
-              return { value: tier, label: `×${tier}, ${1 / tier} m` };
-            })}
-            .value=${this.tier}
-            @jolly-change=${(event: Event) => {
-              const detail = readDetail<JollyChangeDetail<ChunkTier>>(event);
-              if (detail !== null) {
-                this.tier = detail.value;
-              }
-            }}
-          ></jolly-select>
-          <jolly-select
-            label="Format"
-            data-field="format"
-            .options=${[{ value: "png", label: "16-bit PNG" }, { value: "raw", label: "RAW" }]}
-            .value=${this.format}
-            @jolly-change=${(event: Event) => {
-              const detail = readDetail<JollyChangeDetail<HeightmapFormat>>(event);
-              if (detail !== null) {
-                this.format = detail.value;
-              }
-            }}
-          ></jolly-select>
-          ${this.#rangeField("Lowest height", "min", range.min)}
-          ${this.#rangeField("Highest height", "max", range.max)}
-        </div>
+      <jolly-folder
+        key="heightmap"
+        label="Heightmap"
+        storage-key="terrain:folder:exchange-heightmap"
+        flush
+      >
         <jolly-button
-          label="Export heightmap"
+          slot="actions"
+          icon="export"
           data-action="export-heightmap"
+          title="Export the chunks as a heightmap and its sidecar"
           ?disabled=${busy}
           @click=${() => this.#exportHeightmap(context)}
-        ></jolly-button>
+        >Export</jolly-button>
         <jolly-button
-          label="Choose heightmap"
+          slot="actions"
+          icon="import"
           data-action="choose-heightmap"
+          title="Choose a heightmap to import into the chunks"
           ?disabled=${busy || !canImportHeights(this.access)}
           @click=${() => this.#chooseHeightmap(context)}
-        ></jolly-button>
+        >Import…</jolly-button>
+        <jolly-select
+          label="Detail"
+          data-field="tier"
+          description="Distance between two height samples of the heightmap."
+          description-display="tooltip"
+          .options=${CHUNK_TIERS.map((tier) => {
+            return { value: tier, label: `×${tier}, ${1 / tier} m` };
+          })}
+          .value=${this.tier}
+          @jolly-change=${(event: Event) => {
+            const detail = readDetail<JollyChangeDetail<ChunkTier>>(event);
+            if (detail !== null) {
+              this.tier = detail.value;
+            }
+          }}
+        ></jolly-select>
+        <jolly-select
+          label="Format"
+          data-field="format"
+          .options=${[{ value: "png", label: "16-bit PNG" }, { value: "raw", label: "RAW" }]}
+          .value=${this.format}
+          @jolly-change=${(event: Event) => {
+            const detail = readDetail<JollyChangeDetail<HeightmapFormat>>(event);
+            if (detail !== null) {
+              this.format = detail.value;
+            }
+          }}
+        ></jolly-select>
+        ${this.#rangeField("Lowest height", "min", range.min)}
+        ${this.#rangeField("Highest height", "max", range.max)}
         ${heightmap === null ? nothing : this.#renderImport(context, heightmap)}
-      </section>
+      </jolly-folder>
     `;
   }
 
@@ -273,14 +272,16 @@ export class ExchangePanel extends LitElement {
     const { width, height, depth } = heightmap.image;
 
     return html`
-      <p class="status">${width}×${height} px, ${depth}-bit</p>
-      <jolly-button
-        label="Import heightmap"
-        data-action="import-heightmap"
-        variant="accent"
-        ?disabled=${this.busy || !canImportHeights(this.access)}
-        @click=${() => this.#importHeightmap(context, heightmap)}
-      ></jolly-button>
+      <div class="confirm">
+        <jolly-message flush>${width}×${height} px, ${depth}-bit</jolly-message>
+        <jolly-button
+          icon="import"
+          data-action="import-heightmap"
+          variant="accent"
+          ?disabled=${this.busy || !canImportHeights(this.access)}
+          @click=${() => this.#importHeightmap(context, heightmap)}
+        >Import heightmap</jolly-button>
+      </div>
     `;
   }
 
@@ -317,20 +318,31 @@ export class ExchangePanel extends LitElement {
     const unmatched = masks.some(({ slot }) => slot === null);
 
     return html`
-      <section>
-        <h3>Splat map</h3>
+      <jolly-folder
+        key="splat"
+        label="Splat map"
+        storage-key="terrain:folder:exchange-splat"
+        flush
+      >
         <jolly-button
-          label="Export splat map"
+          slot="actions"
+          icon="export"
           data-action="export-splat"
+          title="Export one mask per painted material"
           ?disabled=${busy}
           @click=${() => this.#exportSplat(context)}
-        ></jolly-button>
+        >Export</jolly-button>
         <jolly-button
-          label="Choose masks"
+          slot="actions"
+          icon="import"
           data-action="choose-masks"
+          title="Choose masks to paint materials from"
           ?disabled=${busy || !this.access.has("paint")}
           @click=${() => this.#chooseMasks(context)}
-        ></jolly-button>
+        >Import…</jolly-button>
+        ${masks.length === 0 ?
+          html`<jolly-message>One grayscale PNG mask per material.</jolly-message>` :
+          nothing}
         ${masks.map((mask, index) => html`
           <jolly-select
             label=${mask.name}
@@ -348,15 +360,17 @@ export class ExchangePanel extends LitElement {
         ${masks.length === 0 ?
           nothing :
           html`
-            <jolly-button
-              label="Import splat map"
-              data-action="import-splat"
-              variant="accent"
-              ?disabled=${busy || unmatched || !this.access.has("paint")}
-              @click=${() => this.#importSplat(context)}
-            ></jolly-button>
+            <div class="confirm">
+              <jolly-button
+                icon="import"
+                data-action="import-splat"
+                variant="accent"
+                ?disabled=${busy || unmatched || !this.access.has("paint")}
+                @click=${() => this.#importSplat(context)}
+              >Import splat map</jolly-button>
+            </div>
           `}
-      </section>
+      </jolly-folder>
     `;
   }
 

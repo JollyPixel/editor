@@ -78,11 +78,12 @@ colour without one, with a badge per map it has: A, N, O and H. It shows only
 the materials loaded for this terrain, not every texture in the project.
 Clicking a swatch selects it; the selected material is the one the paint
 brush writes. The selection is each person's own: it is not shared and not
-undone. Removing the selected material selects the first one left.
+undone. The trash button in the Materials folder header removes the selected
+material and selects the first one left.
 
 Adding a material starts from an image:
 
-- **+** opens the host's asset dialog on `texture` assets. The picked image
+- The **+** button in the Materials folder header opens the host's asset dialog on `texture` assets. The picked image
   fills the map its name ends with, or the albedo, and the images in the same
   folder named after the same material fill the other maps.
 - Image files dropped on the pane from the desktop are imported into a
@@ -102,18 +103,18 @@ Map words are matched case-insensitively at the end of the name, after `_`,
 normal, nrm for the normal; orm, arm for the ORM; height, displacement, disp
 for the height.
 
-Below the grid, the selected material shows the essentials first: a preview,
-its name and a Scale field, the metres one repeat covers. Two folded sections
-hold the rest, worded for people new to materials, with the technical name in
-each tooltip:
+Below the Materials folder, a folder named after the selected material holds
+its name and a Scale field, the metres one repeat covers. Two more folders,
+folded at first, hold the rest, worded for people new to materials, with the
+technical name in each tooltip:
 
 - **Maps**: Color (albedo), Bumps (normal), Surface (ORM) and Height. Each map
   can be picked, replaced by a dropped image, or cleared.
 - **Look**: Wrap steep slopes (triplanar), Hide repetition (stochastic
   tiling) and Blend by height (height blending).
 
-The terrain's texture size sits above the grid. Every change goes through the
-terrain's undo history.
+The terrain's texture size sits above the grid, in the Materials folder. Every
+change goes through the terrain's undo history.
 
 ## Splat
 

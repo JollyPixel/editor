@@ -25,6 +25,7 @@ import {
   type JollyChangeDetail
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
+import "@jolly-pixel/ui/elements/folder";
 import "@jolly-pixel/ui/elements/spin-slider";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/toggle";
@@ -49,19 +50,21 @@ export interface PoiPanelContext {
 export class PoiPanel extends LitElement {
   static override styles = css`
     :host {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-3, 12px);
-      padding: var(--jolly-space-2, 8px);
-      min-height: 100%;
-      box-sizing: border-box;
+      display: block;
       color: var(--jolly-text);
+
+      --jolly-label-width: 18ch;
+      --jolly-label-max-width: 60%;
     }
 
     .list {
       display: flex;
       flex-direction: column;
       gap: 2px;
+      padding-block: var(--jolly-space-1, 4px);
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .row {
@@ -70,11 +73,11 @@ export class PoiPanel extends LitElement {
       gap: var(--jolly-space-2, 8px);
       padding: 6px 8px;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--jolly-radius-md, 4px);
       background: none;
       color: inherit;
       font: inherit;
-      text-align: left;
+      text-align: start;
       cursor: pointer;
     }
 
@@ -82,28 +85,17 @@ export class PoiPanel extends LitElement {
       background: var(--jolly-surface-hover, rgb(255 255 255 / 6%));
     }
 
-    .row[aria-pressed="true"] {
+    .row[aria-selected="true"] {
       background: var(--jolly-accent-fill-muted, rgb(250 190 40 / 18%));
+    }
+
+    .row:focus-visible {
+      outline: 2px solid var(--jolly-focus-ring);
+      outline-offset: -2px;
     }
 
     .count {
       color: var(--jolly-text-muted);
-    }
-
-    .details {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-space-2, 8px);
-    }
-
-    .heading {
-      display: flex;
-      align-items: flex-end;
-      gap: var(--jolly-space-2, 8px);
-    }
-
-    .heading jolly-text {
-      flex: 1;
     }
   `;
 
@@ -149,39 +141,65 @@ export class PoiPanel extends LitElement {
     const selected = selection.selected === null ?
       undefined :
       document.pointsOfInterest.pointOfInterest(selection.selected);
+    const editable = this.access.has("pointsOfInterest");
 
     return html`
-      <jolly-button
-        icon="poi-add"
-        label="Add point of interest"
-        data-action="add-poi"
-        ?disabled=${!this.access.has("pointsOfInterest")}
-        @click=${() => editor.add()}
-      ></jolly-button>
-      ${points.length === 0 ?
-        html`
-          <jolly-message flush>
-            No points of interest yet: add one to keep a far landmark detailed.
-          </jolly-message>
-        ` :
-        html`
-          <div class="list" role="listbox" aria-label="Points of interest">
-            ${points.map((point) => html`
-              <button
-                class="row"
-                role="option"
-                data-poi=${point.id}
-                aria-pressed=${String(point.id === selected?.id)}
-                @click=${() => selection.select(point.id === selected?.id ? null : point.id)}
-              >
-                <span>${point.name || "Unnamed"}</span>
-                <span class="count">${point.chunks.length === 1 ?
-                  "1 chunk" :
-                  `${point.chunks.length} chunks`}</span>
-              </button>
-            `)}
-          </div>
-        `}
+      <jolly-folder
+        key="points"
+        label="Points"
+        storage-key="terrain:folder:poi-points"
+        flush
+      >
+        <jolly-button
+          slot="actions"
+          icon="plus"
+          icon-only
+          label="Add point of interest"
+          title="Add point of interest"
+          data-action="add-poi"
+          ?disabled=${!editable}
+          @click=${() => editor.add()}
+        ></jolly-button>
+        <jolly-button
+          slot="actions"
+          icon="trash"
+          variant="danger"
+          icon-only
+          label="Remove point of interest"
+          title="Remove point of interest"
+          data-action="remove-poi"
+          ?disabled=${!editable || selected === undefined}
+          @click=${() => {
+            if (selected !== undefined) {
+              editor.remove(selected.id);
+            }
+          }}
+        ></jolly-button>
+        ${points.length === 0 ?
+          html`
+            <jolly-message>
+              No points of interest yet: add one to keep a far landmark detailed.
+            </jolly-message>
+          ` :
+          html`
+            <div class="list" role="listbox" aria-label="Points of interest">
+              ${points.map((point) => html`
+                <button
+                  class="row"
+                  role="option"
+                  data-poi=${point.id}
+                  aria-selected=${String(point.id === selected?.id)}
+                  @click=${() => selection.select(point.id === selected?.id ? null : point.id)}
+                >
+                  <span>${point.name || "Unnamed"}</span>
+                  <span class="count">${point.chunks.length === 1 ?
+                    "1 chunk" :
+                    `${point.chunks.length} chunks`}</span>
+                </button>
+              `)}
+            </div>
+          `}
+      </jolly-folder>
       ${selected === undefined ? nothing : this.#renderDetails(context, selected)}
     `;
   }
@@ -193,25 +211,21 @@ export class PoiPanel extends LitElement {
     const { editor, selection } = context;
 
     return html`
-      <div class="details" ?inert=${!this.access.has("pointsOfInterest")}>
-        <div class="heading">
-          <jolly-text
-            label="Name"
-            label-position="top"
-            .value=${point.name}
-            @jolly-change=${(event: Event) => this.#onChange(editor, point.id, event, (name: string) => {
-              return { name };
-            })}
-          ></jolly-text>
-          <jolly-button
-            icon="poi-remove"
-            label="Remove point of interest"
-            title="Remove point of interest"
-            data-action="remove-poi"
-            icon-only
-            @click=${() => editor.remove(point.id)}
-          ></jolly-button>
-        </div>
+      <jolly-folder
+        key="point"
+        label=${point.name || "Unnamed"}
+        storage-key="terrain:folder:poi-point"
+        flush
+        ?inert=${!this.access.has("pointsOfInterest")}
+      >
+        <jolly-text
+          label="Name"
+          data-field="name"
+          .value=${point.name}
+          @jolly-change=${(event: Event) => this.#onChange(editor, point.id, event, (name: string) => {
+            return { name };
+          })}
+        ></jolly-text>
         <jolly-toggle
           label="Edit chunks"
           data-field="edit-chunks"
@@ -264,7 +278,7 @@ export class PoiPanel extends LitElement {
             return { priority };
           })}
         ></jolly-spin-slider>
-      </div>
+      </jolly-folder>
     `;
   }
 

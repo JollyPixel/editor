@@ -111,7 +111,6 @@ export interface TerrainTextures extends SplatTextures, MaterialSurfaceTextures 
   holes: THREE.DataArrayTexture;
   refined: Readonly<Record<RefinedTier, TierArrays>>;
   lookup: THREE.DataTexture;
-  overview: THREE.DataTexture;
 }
 
 export interface TerrainShading {
