@@ -110,6 +110,42 @@ export const VOXEL_MODEL_KEYBINDINGS = defineKeyBindings({
       label: "Redo",
       group: "Editing"
     },
+    "edit.duplicate": {
+      label: "Duplicate the selected block",
+      group: "Editing"
+    },
+    "edit.delete": {
+      label: "Delete the selected block",
+      group: "Editing"
+    },
+    "edit.deselect": {
+      label: "Clear the selection",
+      group: "Editing"
+    },
+    "transform.pos": {
+      label: "Move",
+      group: "Transform"
+    },
+    "transform.angle": {
+      label: "Rotate",
+      group: "Transform"
+    },
+    "transform.size": {
+      label: "Resize",
+      group: "Transform"
+    },
+    "transform.pivot": {
+      label: "Move the pivot",
+      group: "Transform"
+    },
+    "transform.scale": {
+      label: "Scale",
+      group: "Transform"
+    },
+    "view.frame": {
+      label: "Frame the selection",
+      group: "View"
+    },
     "animation.key": {
       label: "Key the selected block",
       group: "Animation"

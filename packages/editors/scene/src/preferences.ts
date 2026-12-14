@@ -139,6 +139,10 @@ export const SCENE_KEYBINDINGS = defineKeyBindings({
       label: "Drop the selection to the ground",
       group: "Editing"
     },
+    "edit.deselect": {
+      label: "Clear the selection",
+      group: "Editing"
+    },
     "gizmo.translate": {
       label: "Move",
       group: "Gizmo"

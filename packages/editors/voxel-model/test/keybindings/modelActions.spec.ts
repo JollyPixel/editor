@@ -14,7 +14,12 @@ import { Preferences } from "@jolly-pixel/preferences";
 import { VOXEL_MODEL_KEYBINDINGS } from "#src/preferences.ts";
 import { historyShortcuts } from "#src/features/history/index.ts";
 import { animationShortcuts } from "#src/features/animation/index.ts";
-import { BlockSelectionStore } from "#src/state/index.ts";
+import {
+  transformShortcuts,
+  type TransformMode
+} from "#src/features/transform/index.ts";
+import { selectionShortcuts } from "#src/features/selection/index.ts";
+import { createModelFixture } from "../fixtures/model.ts";
 
 // CONSTANTS
 const kMod: KeyboardEventInit = isApplePlatform() ?
@@ -25,8 +30,11 @@ function setup() {
   const preferences = new Preferences();
   const keyboard = new KeyBindings();
   const calls: string[] = [];
-  const selection = new BlockSelectionStore();
-  selection.select("arm");
+  const { selection, blocks, addBlock } = createModelFixture();
+  const arm = addBlock({ name: "Arm" }).uuid;
+  const leg = addBlock({ name: "Leg" }).uuid;
+  selection.select(arm);
+  const tool = { mode: "pos" as TransformMode };
   followKeyBindings(preferences, VOXEL_MODEL_KEYBINDINGS).bind(keyboard, {
     ...historyShortcuts({
       history: {
@@ -39,35 +47,89 @@ function setup() {
       keyer: {
         keyBlock: (id) => calls.push(`key ${id}`) > 0
       }
+    }),
+    "edit.duplicate": () => {
+      calls.push("duplicate");
+    },
+    "edit.delete": () => {
+      calls.push("delete");
+    },
+    ...transformShortcuts({ tool }),
+    ...selectionShortcuts({
+      selection,
+      blocks,
+      frameBlocks: (uuids) => {
+        calls.push(`frame ${[...uuids].join(",")}`);
+      }
     })
   });
 
   function press(
     init: KeyboardEventInit
-  ): void {
-    keyboard.dispatch(new KeyboardEvent("keydown", {
+  ): boolean {
+    return keyboard.dispatch(new KeyboardEvent("keydown", {
       cancelable: true,
       ...init
     }));
   }
 
-  return { preferences, calls, press };
+  return { preferences, calls, selection, tool, press, arm, leg };
 }
 
 describe("voxel-model key bindings", () => {
   test("undoes, redoes and keys the selected block on the default chords", () => {
-    const { calls, press } = setup();
+    const { calls, press, arm } = setup();
 
     press({ code: "KeyZ", key: "z", ...kMod });
     press({ code: "KeyY", key: "y", ...kMod });
     press({ code: "KeyZ", key: "Z", shiftKey: true, ...kMod });
     press({ code: "KeyK", key: "k" });
 
-    assert.deepEqual(calls, ["undo", "redo", "redo", "key arm"]);
+    assert.deepEqual(calls, ["undo", "redo", "redo", `key ${arm}`]);
+  });
+
+  test("duplicates, deletes and frames on the default chords", () => {
+    const { calls, press, arm } = setup();
+
+    press({ code: "KeyD", key: "d", ...kMod });
+    press({ code: "Delete", key: "Delete" });
+    press({ code: "Backspace", key: "Backspace" });
+    press({ code: "KeyF", key: "f" });
+
+    assert.deepEqual(calls, ["duplicate", "delete", "delete", `frame ${arm}`]);
+  });
+
+  test("frames every block when nothing is selected", () => {
+    const { calls, selection, press, arm, leg } = setup();
+
+    selection.select(null);
+    press({ code: "KeyF", key: "f" });
+
+    assert.deepEqual(calls, [`frame ${arm},${leg}`]);
+  });
+
+  test("picks a transform mode with the digit row", () => {
+    const { tool, press } = setup();
+    const modes: TransformMode[] = [];
+
+    for (const code of ["Digit3", "Digit4", "Digit5", "Digit2", "Digit1"]) {
+      press({ code, key: "&" });
+      modes.push(tool.mode);
+    }
+
+    assert.deepEqual(modes, ["size", "pivot", "scale", "angle", "pos"]);
+  });
+
+  test("Escape clears the selection, then passes the key on", () => {
+    const { selection, press } = setup();
+
+    assert.equal(press({ code: "Escape", key: "Escape" }), true);
+    assert.equal(selection.selected, null);
+    assert.equal(press({ code: "Escape", key: "Escape" }), false);
   });
 
   test("follows a rebind made in the Settings tab", () => {
-    const { preferences, calls, press } = setup();
+    const { preferences, calls, press, arm } = setup();
 
     preferences.receive("voxel-model-keybindings", {
       "animation.key": ["j"]
@@ -75,6 +137,6 @@ describe("voxel-model key bindings", () => {
     press({ code: "KeyK", key: "k" });
     press({ code: "KeyJ", key: "j" });
 
-    assert.deepEqual(calls, ["key arm"]);
+    assert.deepEqual(calls, [`key ${arm}`]);
   });
 });

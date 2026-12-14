@@ -4,7 +4,23 @@ import type { KeyBindingDefaults } from "@jolly-pixel/controls";
 export const MODEL_KEY_BINDINGS = Object.freeze({
   "edit.undo": "Mod+z",
   "edit.redo": ["Mod+y", "Mod+Shift+z"],
+  "edit.duplicate": "Mod+d",
+  "edit.delete": ["Delete", "Backspace"],
+  "edit.deselect": "Escape",
+  "transform.pos": "Digit1",
+  "transform.angle": "Digit2",
+  "transform.size": "Digit3",
+  "transform.pivot": "Digit4",
+  "transform.scale": "Digit5",
+  "view.frame": "f",
   "animation.key": "k"
 } as const satisfies KeyBindingDefaults<string>);
 
 export type ModelAction = keyof typeof MODEL_KEY_BINDINGS;
+export type ModelActionGroup = ModelAction extends `${infer TGroup}.${string}` ?
+  TGroup :
+  never;
+export type ModelGroupAction<TGroup extends ModelActionGroup> = Extract<
+  ModelAction,
+  `${TGroup}.${string}`
+>;

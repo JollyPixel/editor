@@ -6,6 +6,7 @@ import type { Preferences } from "@jolly-pixel/preferences";
 import type { SceneActions } from "../editing/SceneActions.ts";
 import type { ActorMover } from "../features/viewport/ActorMover.ts";
 import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
+import type { SelectionStore } from "../state/SelectionStore.ts";
 import { SCENE_PREFERENCES } from "../preferences.ts";
 import type { SceneAction } from "./sceneActions.ts";
 
@@ -20,7 +21,8 @@ export interface SceneShortcutsOptions {
   >;
   gizmo: GizmoSettings;
   preferences: Pick<Preferences, "values" | "update">;
-  mover: Pick<ActorMover, "dropToGround">;
+  mover: Pick<ActorMover, "dropToGround" | "dragging">;
+  selection: Pick<SelectionStore, "ids" | "select">;
   frameSelection(): void;
 }
 
@@ -57,6 +59,15 @@ export function sceneShortcuts(
       return true;
     },
     "edit.dropToGround": () => options.mover.dropToGround(),
+    "edit.deselect": () => {
+      const { mover, selection } = options;
+      if (mover.dragging || selection.ids.length === 0) {
+        return false;
+      }
+      selection.select([]);
+
+      return true;
+    },
     "gizmo.translate": () => {
       gizmo.mode = "translate";
     },

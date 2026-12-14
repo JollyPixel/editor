@@ -218,7 +218,7 @@ export class HierarchyPanel extends LitElement {
         icon="duplicate"
         icon-only
         label="Duplicate"
-        title="Duplicate"
+        title=${this.#tree.actionTitle("Duplicate", "edit.duplicate")}
         ?disabled=${!actOnSelection}
         @click=${this.#tree.duplicateSelected}
       ></jolly-button>
@@ -227,7 +227,7 @@ export class HierarchyPanel extends LitElement {
         icon="trash"
         icon-only
         label="Delete"
-        title="Delete"
+        title=${this.#tree.actionTitle("Delete", "edit.delete")}
         ?disabled=${!actOnSelection}
         @click=${this.#tree.deleteSelected}
       ></jolly-button>
