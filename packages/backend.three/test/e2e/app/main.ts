@@ -12,7 +12,7 @@ import { Runtime } from "../../../src/index.ts";
 
 export interface BootOptions {
   runtime?: {
-    focusCanvas?: boolean;
+    focusCanvas?: boolean | "viewport";
     focusHint?: boolean;
     includePerformanceStats?: boolean;
     renderer?: {

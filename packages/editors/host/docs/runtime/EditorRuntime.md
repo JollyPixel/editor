@@ -157,6 +157,10 @@ Takes the arguments of `Runtime.create`.
 - A hidden studio tab stops rendering until its canvas shows again.
 - Open dialogs and popovers keep their keys: the runtime keyboard ignores them
   until the layer closes.
+- `focusCanvas` defaults to `"viewport"`: when the pointer enters the canvas, it
+  takes focus back from a clicked button, so Space or Enter pressed over the
+  view does not press that button again. Fields, lists and open popups keep
+  their focus.
 - The view renders at `FrameRate.display()`, so the rate never halves. A
   `frameRate` option replaces it, and `?max-fps=` replaces both.
 

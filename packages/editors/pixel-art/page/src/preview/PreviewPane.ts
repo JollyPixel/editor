@@ -101,7 +101,6 @@ export class PreviewPane {
       ".preview-viewport > canvas",
       {
         includePerformanceStats: false,
-        focusCanvas: false,
         viewHelper: true
       }
     );

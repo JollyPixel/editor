@@ -87,7 +87,6 @@ export class SceneEditor {
       includePerformanceStats: {
         position: "top-right"
       },
-      focusCanvas: false,
       viewHelper: true,
       renderer: {
         output: {

@@ -17,6 +17,12 @@ describe("RuntimeSessionSettings", () => {
     assert.equal(settings.suspendWhenHidden, false);
   });
 
+  test("keeps the viewport focus mode", () => {
+    const settings = new RuntimeSessionSettings({ focusCanvas: "viewport" });
+
+    assert.equal(settings.focusCanvas, "viewport");
+  });
+
   test("turns a true toggle into empty options and false into null", () => {
     const shown = new RuntimeSessionSettings({ focusHint: true });
     const hidden = new RuntimeSessionSettings({ focusHint: false });

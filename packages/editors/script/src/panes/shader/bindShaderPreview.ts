@@ -87,7 +87,6 @@ export async function bindShaderPreview(
     });
 
     const editorRuntime = await EditorRuntime.create(canvas, {
-      focusCanvas: false,
       logger: context.logger
     });
     teardown.defer(() => editorRuntime.dispose());
