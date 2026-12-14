@@ -52,24 +52,6 @@ describe("ModelBlocks transforms", () => {
       0
     );
   });
-
-  test("commitTransform writes the view's transform to the document", () => {
-    const fixture = createModelFixture();
-    const block = fixture.addBlock();
-    const commands = recordCommands(fixture.document);
-
-    block.position = new THREE.Vector3(3, 0, 0);
-    fixture.blocks.commitTransform(block.uuid);
-    fixture.blocks.commitTransform("missing");
-
-    assert.deepEqual(commands, [
-      {
-        action: "node-transformed",
-        id: block.uuid,
-        transform: transformAt({ x: 3, y: 0, z: 0 })
-      }
-    ]);
-  });
 });
 
 describe("ModelBlocks poses", () => {

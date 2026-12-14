@@ -167,9 +167,7 @@ export class ModelHierarchy {
       return false;
     }
 
-    const others = new BlockUvLayouts(
-      [...tree.nodes.blocks()].filter((each) => each.id !== id).map((each) => each.uv)
-    );
+    const others = BlockUvLayouts.without(tree.nodes.blocks(), id);
     const { transform, flipAxes } = block;
     const pivot = BlockTransform.isCentered(transform, block.shape, flipAxes) &&
       !BlockTransform.isCentered(transform, shape, flipAxes) ?
@@ -187,6 +185,31 @@ export class ModelHierarchy {
       }
 
       return reshaped;
+    });
+  }
+
+  transform(
+    id: string,
+    transform: BlockTransformJSON
+  ): boolean {
+    const { nodes } = this.#document.tree;
+    const block = nodes.block(id);
+    if (block === undefined || !this.canTransform(id)) {
+      return false;
+    }
+
+    const uv = this.#access.current.has("uv") ?
+      BlockUvLayouts.without(nodes.blocks(), id)
+        .resized(block.uv, block.transform.size, transform.size, this.#textureSize()) :
+      block.uv;
+
+    return this.#edits.record(null, () => {
+      const transformed = this.#document.transform(id, transform);
+      if (transformed && uv !== block.uv) {
+        this.#document.updateUv(id, uv);
+      }
+
+      return transformed;
     });
   }
 

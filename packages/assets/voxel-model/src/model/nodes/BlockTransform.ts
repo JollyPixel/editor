@@ -5,7 +5,8 @@ import type { AnimationSample } from "@jolly-pixel/asset.voxel-animation/client"
 import type {
   BlockShapeJSON,
   BlockTransformJSON,
-  MirrorAxes
+  MirrorAxes,
+  Vector3JSON
 } from "../types.ts";
 import { blockTransformSchema } from "../VoxelModel.schema.ts";
 import { BlockShape } from "./BlockShape.ts";
@@ -47,6 +48,19 @@ export class BlockTransform {
     return overrides.pivotOffset === undefined ?
       { ...transform, pivotOffset: BlockShape.centroid(shape, transform.size) } :
       transform;
+  }
+
+  static resized(
+    transform: BlockTransformJSON,
+    shape: BlockShapeJSON,
+    size: Vector3JSON,
+    flip: Readonly<MirrorAxes> = BlockFlip.none
+  ): BlockTransformJSON {
+    const pivotOffset = BlockTransform.isCentered(transform, shape, flip) ?
+      BlockShape.centroid(shape, size, flip) :
+      transform.pivotOffset;
+
+    return BlockTransform.#clone({ ...transform, size, pivotOffset });
   }
 
   static isCentered(

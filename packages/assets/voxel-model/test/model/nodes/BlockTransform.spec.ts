@@ -88,4 +88,18 @@ describe("BlockTransform", () => {
     assert.equal(BlockTransform.isCentered(transform, cone, flippedY), false);
     assert.equal(BlockTransform.isCentered(flipped, cone, flippedY), true);
   });
+
+  test("resizes a pivot on the centre of mass onto the new one and keeps any other pivot", () => {
+    const cone = { type: "cone", sides: 8 } as const;
+    const tall = { x: 1, y: 4, z: 1 };
+    const centered = BlockTransform.centered(cone, { position: { x: 2, y: 0, z: 0 } });
+    const pinned = { ...centered, pivotOffset: { x: 0.5, y: 0, z: 0 } };
+
+    assert.deepEqual(BlockTransform.resized(centered, cone, tall), {
+      ...centered,
+      size: tall,
+      pivotOffset: { x: 0, y: -1, z: 0 }
+    });
+    assert.deepEqual(BlockTransform.resized(pinned, cone, tall), { ...pinned, size: tall });
+  });
 });

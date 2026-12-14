@@ -5,7 +5,8 @@ import * as z from "zod/mini";
 import { materialSurfaceSchema } from "../model/materials/MaterialSurface.ts";
 import {
   blockShapeSchema,
-  blockTransformSchema
+  blockTransformSchema,
+  vector3Schema
 } from "../model/VoxelModel.schema.ts";
 
 export const blockSpecSchema = z.object({
@@ -39,6 +40,15 @@ export const addMaterialsInputSchema = z.object({
   materials: z.array(materialSpecSchema)
 });
 
+export const blockResizeSchema = z.object({
+  block: z.string().check(z.describe("A block name or id.")),
+  size: vector3Schema.check(z.describe("In voxels, y is up."))
+});
+
+export const resizeBlocksInputSchema = z.object({
+  blocks: z.array(blockResizeSchema)
+});
+
 export type BlockSpec = z.output<typeof blockSpecSchema>;
 
 export type MaterialSpec = z.output<typeof materialSpecSchema>;
@@ -46,3 +56,7 @@ export type MaterialSpec = z.output<typeof materialSpecSchema>;
 export type AddBlocksInput = z.output<typeof addBlocksInputSchema>;
 
 export type AddMaterialsInput = z.output<typeof addMaterialsInputSchema>;
+
+export type BlockResize = z.output<typeof blockResizeSchema>;
+
+export type ResizeBlocksInput = z.output<typeof resizeBlocksInputSchema>;

@@ -263,7 +263,7 @@ export class ModelEditorScene extends Systems.Scene {
       access,
       locks: collaboration.lock
     });
-    const rest = restTarget({ blocks, lock: collaboration.lock, access });
+    const rest = restTarget({ hierarchy, lock: collaboration.lock, access });
     const tool = new TransformTool(rest);
     const gizmo = new TransformGizmo({
       camera,

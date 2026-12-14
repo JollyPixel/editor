@@ -6,7 +6,7 @@ An agent reaches the same edits through the MCP server: `asset_open` answers the
 
 ## Intents
 
-- `addMaterials` and `addBlocks`: each runs the method of the same name with its input and answers what the method returns.
+- `addMaterials`, `addBlocks` and `resizeBlocks`: each runs the method of the same name with its input and answers what the method returns.
 
 ## `VoxelModelAsset`
 
@@ -40,6 +40,14 @@ interface BlockSpec {
 }
 ```
 
+### `resizeBlocks({ blocks }): Promise<ResizedBlock[]>`
+
+Sets the `size` of each `{ block, size }`, `block` being a block name or id, and returns `{ id, name, uv }` for each. A block pivoted on its shape's centre of mass stays pivoted on it, so its `position` stays its centre; any other pivot is kept. Each face of the block's UV net grows or shrinks along the size axes it covers, keeping the pixels per voxel it had, as when a person resizes the block in the editor. A stacked net is left as it is. When the resized net would leave the texture or overlap another block's, it moves to the first free space; with none left it stays where it was. `uv` is the `{ x, y, width, height }` the net covers afterwards. The texture never grows.
+
+```ts
+await model.resizeBlocks({ blocks: [{ block: "Arm", size: { x: 1, y: 6, z: 1 } }] });
+```
+
 ### `addMaterials({ materials }): Promise<AddedEntry[]>`
 
 Adds `materials` at the root of the material tree from `{ name, surface? }`, missing surface fields taking the default, and returns `{ id, name }` for each.
@@ -54,6 +62,7 @@ After each batch, the golem's block mark (`block`) moves to the last block the b
 
 ## How it works
 
-- `AddBlocksInput` and `AddMaterialsInput`, with their `BlockSpec` and `MaterialSpec`, are the output types of the zod schemas the `addBlocks` and `addMaterials` intents parse, built from the model's block shape, transform and surface schemas, so the SDK and the intents take the same input.
+- `AddBlocksInput`, `AddMaterialsInput` and `ResizeBlocksInput`, with their `BlockSpec`, `MaterialSpec` and `BlockResize`, are the output types of the zod schemas the `addBlocks`, `addMaterials` and `resizeBlocks` intents parse, built from the model's block shape, transform and surface schemas, so the SDK and the intents take the same input.
 - A kind whose editor has locks overrides `guard(batch)`, which `apply` calls before applying the batch. `VoxelModelAsset` checks its `peers()`: it asks `holdsModelLock` from `@jolly-pixel/asset.voxel-model` whether a peer's presence locks one of the conflict refs in the batch's `modelFootprint`.
 - `VoxelModelAsset.addBlocks` opens the model's texture (`linkedTextureId`) through `studio.open` and lays the nets out with `BlockUvLayouts.place`, which also returns the texture size they fit in. It runs `guard` on the new blocks before resizing the texture, so a locked model leaves the texture as it was.
+- `VoxelModelAsset.resizeBlocks` sizes each block with `BlockTransform.resized` and fits its net with `BlockUvLayouts.resized`, the function the editor calls when a resize is committed, and sends a `node-uv-changed` after the `node-transformed` only when the net changed. A batch resolves each block against the blocks it already resized, so a later net makes room for the earlier ones.

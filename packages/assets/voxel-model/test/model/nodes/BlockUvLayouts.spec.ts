@@ -107,6 +107,17 @@ describe("BlockUvLayouts", () => {
     assert.deepEqual(others.reshaped(nearEdge, plane, box, kTexture), BlockUvLayouts.net());
   });
 
+  test("keeps a reshaped net where the old one started when no free cell is left", () => {
+    const full = new BlockUvLayouts([BlockUvLayouts.net()]);
+    const plane = { type: "plane" } as const;
+    const origin = { x: 16, y: 0 };
+
+    assert.deepEqual(
+      full.reshaped(BlockUvLayouts.net(origin, plane), plane, { type: "box" }, kNet),
+      BlockUvLayouts.net(origin)
+    );
+  });
+
   test("stacks every face of a round shape on one cell", () => {
     const net = BlockUvLayouts.net({ x: 16, y: 0 }, { type: "cylinder", sides: 3 });
     const cell = { x: 16, y: 0, width: 16, height: 16 };

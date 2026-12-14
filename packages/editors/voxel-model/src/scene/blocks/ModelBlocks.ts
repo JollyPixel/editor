@@ -281,15 +281,6 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
     }
   }
 
-  commitTransform(
-    uuid: string
-  ): void {
-    const block = this.#blocks.get(uuid);
-    if (block) {
-      this.#document.transform(uuid, block.transform);
-    }
-  }
-
   under(
     uuid: string,
     parentUuid: string | null

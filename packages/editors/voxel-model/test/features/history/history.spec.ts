@@ -72,6 +72,21 @@ describe("ModelHierarchy undo steps", () => {
     assert.deepEqual(document.tree.nodes.block(uuid), before);
   });
 
+  test("undoes a resize and the UV net that followed it in one step", () => {
+    const { document, history, hierarchy } = createHarness();
+    const uuid = hierarchy.createBlock("Crate", null);
+    assert.ok(uuid);
+    const before = document.tree.nodes.block(uuid);
+    assert.ok(before);
+
+    hierarchy.transform(uuid, { ...before.transform, size: { x: 2, y: 1, z: 1 } });
+
+    assert.notDeepEqual(document.tree.nodes.block(uuid)?.uv, before.uv);
+    assert.equal(history.state("texture").undoCount, 2);
+    assert.equal(history.undo("texture"), true);
+    assert.deepEqual(document.tree.nodes.block(uuid), before);
+  });
+
   test("undoes a delete that kept its children in one step", () => {
     const { addBlock, document, history, hierarchy } = createHarness();
     const body = addBlock({ name: "Body" });

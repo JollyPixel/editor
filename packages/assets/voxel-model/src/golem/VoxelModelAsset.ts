@@ -36,7 +36,8 @@ import {
 } from "../network/client.ts";
 import type {
   AddBlocksInput,
-  AddMaterialsInput
+  AddMaterialsInput,
+  ResizeBlocksInput
 } from "./ModelSpecs.ts";
 
 export interface AddedEntry {
@@ -54,6 +55,13 @@ export interface AddedBlock extends AddedEntry {
    * another block's.
    */
   shared: boolean;
+}
+
+export interface ResizedBlock extends AddedEntry {
+  /**
+   * The bounds of the block's faces on the model's texture, in pixels.
+   */
+  uv: PixelRect;
 }
 
 export class VoxelModelAsset extends GolemAsset<
@@ -126,6 +134,36 @@ export class VoxelModelAsset extends GolemAsset<
     await this.applyInBatches(commands);
 
     return added;
+  }
+
+  async resizeBlocks(
+    input: ResizeBlocksInput
+  ): Promise<ResizedBlock[]> {
+    const textureSize = (await this.#texture()).pixels.size;
+    const pending = new Map(Array.from(this.tree.nodes.blocks(), (block) => [block.id, block]));
+    const resized: ResizedBlock[] = [];
+    const commands: VoxelModelCommand[] = [];
+    for (const { block: nameOrId, size } of input.blocks) {
+      const block = resolveEntry("block", nameOrId, pending.values());
+      const { id } = block;
+      const uv = BlockUvLayouts.without(pending.values(), id)
+        .resized(block.uv, block.transform.size, size, textureSize);
+      const transform = BlockTransform.resized(block.transform, block.shape, size, block.flipAxes);
+      pending.set(id, { ...block, transform, uv });
+      commands.push({ action: "node-transformed", id, transform });
+      if (uv !== block.uv) {
+        commands.push({ action: "node-uv-changed", id, uv });
+      }
+      resized.push({
+        id,
+        name: block.name,
+        uv: BlockUvLayouts.bounds(uv)
+      });
+    }
+    this.guard(commands);
+    await this.applyInBatches(commands);
+
+    return resized;
   }
 
   async addMaterials(

@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   UVRegion,
+  geometryRotation,
   type SelectionRect,
   type UVCompoundPart,
   type UVGeometry,
@@ -10,7 +11,11 @@ import {
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import type { BlockShapeJSON } from "../types.ts";
+import type {
+  BlockNodeJSON,
+  BlockShapeJSON,
+  Vector3JSON
+} from "../types.ts";
 import { BlockShape } from "./BlockShape.ts";
 import { TextureSpace } from "./TextureSpace.ts";
 
@@ -19,6 +24,14 @@ const kBlockUvSize = 16;
 const kLayoutIdentity = {
   id: "layout",
   color: "#000"
+};
+const kFaceAxes: Readonly<Partial<Record<UVSlot, readonly [keyof Vector3JSON, keyof Vector3JSON]>>> = {
+  front: ["x", "y"],
+  back: ["x", "y"],
+  left: ["z", "y"],
+  right: ["z", "y"],
+  top: ["x", "z"],
+  bottom: ["x", "z"]
 };
 const kTriangleParts: readonly UVCompoundPart[] = [
   {
@@ -76,6 +89,21 @@ export class BlockUvLayouts {
       UVRegion.fromLayout(stacked, kLayoutIdentity).unfold().toLayout();
   }
 
+  static bounds(
+    layout: UVLayoutData
+  ): SelectionRect {
+    return UVRegion.fromLayout(layout, kLayoutIdentity).bounds;
+  }
+
+  static without(
+    blocks: Iterable<Pick<BlockNodeJSON, "id" | "uv">>,
+    id: string
+  ): BlockUvLayouts {
+    return new BlockUvLayouts(
+      Array.from(blocks).filter((block) => block.id !== id).map((block) => block.uv)
+    );
+  }
+
   static #placeNets(
     shapes: readonly BlockShapeJSON[],
     space: TextureSpace
@@ -83,10 +111,10 @@ export class BlockUvLayouts {
     let free = space;
 
     return shapes.map((shape) => {
-      const size = measureBounds(BlockUvLayouts.net(BlockUvLayouts.ORIGIN, shape));
+      const size = BlockUvLayouts.bounds(BlockUvLayouts.net(BlockUvLayouts.ORIGIN, shape));
       const origin = free.freeCell(size);
       const uv = BlockUvLayouts.net(origin ?? BlockUvLayouts.ORIGIN, shape);
-      const bounds = measureBounds(uv);
+      const bounds = BlockUvLayouts.bounds(uv);
       free = free.taking(bounds);
 
       return {
@@ -102,7 +130,7 @@ export class BlockUvLayouts {
   constructor(
     layouts: Iterable<UVLayoutData>
   ) {
-    this.#bounds = Array.from(layouts, measureBounds);
+    this.#bounds = Array.from(layouts, BlockUvLayouts.bounds);
   }
 
   get extent(): Vec2 {
@@ -154,14 +182,49 @@ export class BlockUvLayouts {
     textureSize: Vec2
   ): UVLayoutData {
     if (from.type !== to.type) {
-      const net = BlockUvLayouts.net(measureBounds(layout), to);
+      const net = BlockUvLayouts.net(BlockUvLayouts.bounds(layout), to);
+      const origin = this.#relocation(BlockUvLayouts.bounds(net), textureSize);
 
-      return this.#space(textureSize).isFree(measureBounds(net)) ? net : this.nextNet(textureSize, to);
+      return origin === null ? net : BlockUvLayouts.net(origin, to);
     }
 
     return layout.state === "stacked" ?
       restacked(layout, to) :
       this.#unfoldedWithSides(layout, to, textureSize);
+  }
+
+  resized(
+    layout: UVLayoutData,
+    from: Readonly<Vector3JSON>,
+    to: Readonly<Vector3JSON>,
+    textureSize: Vec2
+  ): UVLayoutData {
+    if (layout.state === "stacked") {
+      return layout;
+    }
+
+    const entries = Object.entries(layout.faces);
+    const faces = Object.fromEntries(entries.map(
+      ([slot, geometry]) => [slot, scaledGeometry(geometry, faceScale(slot, from, to))]
+    ));
+    const unchanged = entries.every(([slot, geometry]) => {
+      const before = boundingRect(geometry);
+      const after = boundingRect(faces[slot]);
+
+      return before.width === after.width && before.height === after.height;
+    });
+    if (unchanged) {
+      return layout;
+    }
+
+    const scaled = UVRegion.fromLayout({ ...layout, state: "free", faces }, kLayoutIdentity);
+    const fitted = layout.state === "unfolded" ? scaled.unfold() : scaled;
+    const { bounds } = fitted;
+    const origin = this.#relocation(bounds, textureSize);
+
+    return origin === null ?
+      fitted.toLayout() :
+      fitted.translated({ x: origin.x - bounds.x, y: origin.y - bounds.y }).toLayout();
   }
 
   #unfoldedWithSides(
@@ -198,9 +261,18 @@ export class BlockUvLayouts {
     textureSize: Vec2,
     shape: BlockShapeJSON
   ): Vec2 {
-    const net = measureBounds(BlockUvLayouts.net(BlockUvLayouts.ORIGIN, shape));
+    const net = BlockUvLayouts.bounds(BlockUvLayouts.net(BlockUvLayouts.ORIGIN, shape));
 
     return this.#space(textureSize).freeCell(net) ?? BlockUvLayouts.ORIGIN;
+  }
+
+  #relocation(
+    bounds: SelectionRect,
+    textureSize: Vec2
+  ): Vec2 | null {
+    const space = this.#space(textureSize);
+
+    return space.isFree(bounds) ? null : space.freeCell(bounds);
   }
 
   #space(
@@ -261,16 +333,53 @@ function cellGeometry(
     { x, y, width, height };
 }
 
+function faceScale(
+  slot: UVSlot,
+  from: Readonly<Vector3JSON>,
+  to: Readonly<Vector3JSON>
+): Vec2 {
+  if (BlockShape.isSideSlot(slot)) {
+    return {
+      x: ratio(from.x + from.z, to.x + to.z),
+      y: ratio(from.y, to.y)
+    };
+  }
+
+  const axes = kFaceAxes[slot];
+
+  return axes === undefined ?
+    { x: 1, y: 1 } :
+    { x: ratio(from[axes[0]], to[axes[0]]), y: ratio(from[axes[1]], to[axes[1]]) };
+}
+
+function ratio(
+  from: number,
+  to: number
+): number {
+  return from === 0 ? 1 : to / from;
+}
+
+function scaledGeometry(
+  geometry: UVGeometry,
+  scale: Vec2
+): UVGeometry {
+  const rect = boundingRect(geometry);
+  const turned = geometryRotation(geometry) % 2 === 1;
+  const width = Math.max(1, Math.round(rect.width * (turned ? scale.y : scale.x)));
+  const height = Math.max(1, Math.round(rect.height * (turned ? scale.x : scale.y)));
+
+  return "shape" in geometry ?
+    {
+      ...structuredClone(geometry),
+      rect: { ...geometry.rect, width, height }
+    } :
+    { ...geometry, width, height };
+}
+
 function boundingRect(
   geometry: UVGeometry
 ): SelectionRect {
   const { x, y, width, height } = "rect" in geometry ? geometry.rect : geometry;
 
   return { x, y, width, height };
-}
-
-function measureBounds(
-  layout: UVLayoutData
-): SelectionRect {
-  return UVRegion.fromLayout(layout, kLayoutIdentity).bounds;
 }

@@ -2,10 +2,8 @@
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import type {
-  ModelBlock,
-  ModelBlocks
-} from "../../scene/index.ts";
+import type { ModelBlock } from "../../scene/index.ts";
+import type { ModelHierarchy } from "../../model/index.ts";
 import type { TransformLock } from "./collaboration/index.ts";
 import {
   TRANSFORM_MODE_ORDER,
@@ -30,7 +28,7 @@ export type TransformToolEvents = {
 };
 
 export interface RestTargetOptions {
-  blocks: Pick<ModelBlocks, "commitTransform">;
+  hierarchy: Pick<ModelHierarchy, "transform">;
   lock: Pick<TransformLock, "claim" | "release">;
   access: ModelAccessSource;
 }
@@ -38,7 +36,7 @@ export interface RestTargetOptions {
 export function restTarget(
   options: RestTargetOptions
 ): TransformTarget {
-  const { blocks, lock, access } = options;
+  const { hierarchy, lock, access } = options;
 
   return {
     modes: TRANSFORM_MODE_ORDER,
@@ -47,15 +45,11 @@ export function restTarget(
     },
     begin: (block) => lock.claim(block.uuid),
     end(block) {
-      if (access.current.has("transforms")) {
-        blocks.commitTransform(block.uuid);
-      }
+      hierarchy.transform(block.uuid, block.transform);
       lock.release();
     },
     commit(block) {
-      if (access.current.has("transforms")) {
-        blocks.commitTransform(block.uuid);
-      }
+      hierarchy.transform(block.uuid, block.transform);
     }
   };
 }
