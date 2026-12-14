@@ -16,6 +16,7 @@ import {
   type TreeNode,
   MenuSession
 } from "@jolly-pixel/ui";
+import type { ShortcutLabels } from "@jolly-pixel/controls";
 import type {
   ModelChange,
   ModelDocument,
@@ -45,6 +46,7 @@ import {
 import { HierarchyMaterials } from "./HierarchyMaterials.ts";
 import { HierarchyViewMenu } from "./HierarchyViewMenu.ts";
 import { MenuActions } from "../../shared/menu/MenuActions.ts";
+import type { ModelAction } from "../../keybindings/modelActions.ts";
 import {
   DELETE_ITEM,
   DUPLICATE_ITEM,
@@ -106,6 +108,7 @@ export interface HierarchyEditing {
   presence: PresenceStore;
   tab: TabStore;
   history: ScopeRecorder<"material">;
+  shortcuts: Pick<ShortcutLabels<ModelAction>, "label" | "subscribe">;
   frameBlocks(uuids: Iterable<string>): void;
 }
 
@@ -288,6 +291,13 @@ export class HierarchyController {
     });
     this.#editing?.hierarchy.moveAll(moves);
   };
+
+  actionTitle(
+    title: string,
+    action: ModelAction
+  ): string {
+    return this.#editing?.shortcuts.label(title, action) ?? title;
+  }
 
   readonly addBlock = (): Promise<void> => this.#addBlock(
     this.#selected[0] ?? null
@@ -612,7 +622,8 @@ export class HierarchyController {
       blocks,
       selection,
       presence,
-      tab
+      tab,
+      shortcuts
     } = editing;
 
     return [
@@ -622,7 +633,8 @@ export class HierarchyController {
       blocks.subscribe("blockVisibilityChanged", this.#rebuild),
       selection.subscribe("select", this.#onSelect),
       presence.subscribe("blockSelectionsChange", this.#rebuild),
-      tab.subscribe("change", () => this.#host.requestUpdate())
+      tab.subscribe("change", () => this.#host.requestUpdate()),
+      shortcuts.subscribe(() => this.#host.requestUpdate())
     ];
   }
 

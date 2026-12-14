@@ -7,6 +7,7 @@ export const SCENE_KEY_BINDINGS = Object.freeze({
   "edit.duplicate": "Mod+d",
   "edit.delete": ["Delete", "Backspace"],
   "edit.dropToGround": "End",
+  "edit.deselect": "Escape",
   "gizmo.translate": "Digit1",
   "gizmo.rotate": "Digit2",
   "gizmo.scale": "Digit3",

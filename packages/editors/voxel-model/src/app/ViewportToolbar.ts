@@ -196,7 +196,7 @@ export class ViewportToolbar extends LitElement {
             data-tool=${mode}
             icon=${TRANSFORM_MODES[mode].icon}
             flyout-side="above"
-            label=${TRANSFORM_MODES[mode].label}
+            label=${this.#transform.modeTitle(mode)}
             ?active=${mode === current}
             @click=${() => {
               this.#transform.mode = mode;

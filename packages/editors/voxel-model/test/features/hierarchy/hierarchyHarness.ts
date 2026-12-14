@@ -31,6 +31,7 @@ import {
   createModelFixture,
   type ModelFixture
 } from "../../fixtures/model.ts";
+import { modelShortcutLabels } from "../../fixtures/shortcuts.ts";
 import { createHierarchy } from "../../fixtures/hierarchy.ts";
 import {
   modelAccess,
@@ -127,6 +128,7 @@ export function createHierarchyHarness(
     presence: new PresenceStore(),
     tab,
     history,
+    shortcuts: modelShortcutLabels(),
     frameBlocks(uuids) {
       calls.framed.push([...uuids]);
     }

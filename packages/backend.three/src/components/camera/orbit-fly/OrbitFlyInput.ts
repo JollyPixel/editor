@@ -83,12 +83,18 @@ export class OrbitFlyInput {
       this.#descendBlocked = false;
     }
 
+    const isShortcut = this.#keys.shortcutModifier.evaluate(input);
+    if (isShortcut) {
+      this.suspend(input);
+    }
+
     const isCtrl = InputCombination.Control.evaluate(input);
     const scroll = input.mouse.scrollTo(this.#scroll);
     const isSwiping = !isCtrl && input.mouse.scrollSource === "touchpad";
     const isDragging = input.mouse.isDown("middle") ||
       (InputCombination.Alt.evaluate(input) && input.mouse.isDown("left"));
 
+    this.#axes.enabled = !isShortcut;
     this.#axes.update(input);
 
     const intent = this.#intent;
@@ -102,7 +108,7 @@ export class OrbitFlyInput {
       kStill;
     intent.swipe = isSwiping ? scroll : null;
     intent.wheel = isCtrl || isSwiping ? 0 : scroll.y;
-    intent.nudge = kNudges.find(
+    intent.nudge = isShortcut ? null : kNudges.find(
       (action) => this.#keys.held(action).pressed.evaluate(input)
     ) ?? null;
 

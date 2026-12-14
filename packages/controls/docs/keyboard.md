@@ -109,6 +109,8 @@ keyboard.bind("Escape", () => placement.cancel(), { priority: 1 });
 - A handler that returns `false` passes the key on. Any other return value
   handles it: later bindings are skipped and the event gets
   `preventDefault()`.
+- A handled key is not held: `isDown()` and `wasJustPressed()` stay `false`
+  for it until its keyup, so `Mod+z` does not also walk forward on `KeyW`.
 
 ## Ignored keys
 

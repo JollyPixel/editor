@@ -16,6 +16,7 @@ import {
   createHierarchyHarness,
   type HierarchyHarness
 } from "./hierarchyHarness.ts";
+import { modelShortcutLabels } from "../../fixtures/shortcuts.ts";
 
 function toggleVisible(
   harness: HierarchyHarness,
@@ -209,6 +210,7 @@ describe("HierarchyController.attach", () => {
       presence: new PresenceStore(),
       tab: new TabStore(),
       history: harness.history,
+      shortcuts: modelShortcutLabels(),
       frameBlocks: () => undefined
     });
 

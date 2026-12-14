@@ -2,6 +2,7 @@
 import type { ReactiveControllerHost } from "lit";
 import * as THREE from "three";
 import { SubscriptionController } from "@jolly-pixel/ui";
+import type { ShortcutLabels } from "@jolly-pixel/controls";
 import { roundTo } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -18,6 +19,7 @@ import type {
 } from "./index.ts";
 import type { TransformTool } from "./TransformTool.ts";
 import { TRANSFORM_MODES } from "./transformModes.ts";
+import type { ModelAction } from "../../keybindings/modelActions.ts";
 
 // CONSTANTS
 const kDisplayDecimals = 2;
@@ -28,6 +30,7 @@ export interface TransformEditing {
   gizmo: TransformGizmo;
   lock: TransformLock;
   tool: TransformTool;
+  shortcuts: Pick<ShortcutLabels<ModelAction>, "label" | "subscribe">;
 }
 
 export class TransformController {
@@ -98,6 +101,14 @@ export class TransformController {
     }
   }
 
+  modeTitle(
+    mode: TransformMode
+  ): string {
+    const { label } = TRANSFORM_MODES[mode];
+
+    return this.#editing?.shortcuts.label(label, `transform.${mode}`) ?? label;
+  }
+
   get space(): GizmoSpace {
     return this.#editing?.tool.space ?? "local";
   }
@@ -147,7 +158,8 @@ export class TransformController {
       selection,
       gizmo,
       lock,
-      tool
+      tool,
+      shortcuts
     } = editing;
 
     return [
@@ -155,7 +167,8 @@ export class TransformController {
       blocks.subscribe("transformApplied", this.#onTransformApplied),
       gizmo.subscribe("change", this.#onGizmoChange),
       tool.subscribe("change", this.#refresh),
-      lock.subscribe("change", this.#refresh)
+      lock.subscribe("change", this.#refresh),
+      shortcuts.subscribe(() => this.#host.requestUpdate())
     ];
   }
 

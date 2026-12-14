@@ -345,6 +345,7 @@ export class SceneEditorScene extends Systems.Scene {
         gizmo,
         preferences: this.#options.preferences,
         mover,
+        selection,
         frameSelection
       })
     ));

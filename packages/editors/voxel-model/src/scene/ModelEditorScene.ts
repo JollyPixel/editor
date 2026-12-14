@@ -46,15 +46,18 @@ import { ViewGlow } from "./ViewGlow.ts";
 import { ViewportRenderer } from "./ViewportRenderer.ts";
 import {
   BlockPicker,
-  HighlightBridge
+  HighlightBridge,
+  selectionShortcuts
 } from "../features/selection/index.ts";
 import { BlockTextures } from "../features/texture/index.ts";
 import {
   TransformGizmo,
   TransformTool,
   restTarget,
+  transformShortcuts,
   type TransformLock
 } from "../features/transform/index.ts";
+import { hierarchyShortcuts } from "../features/hierarchy/hierarchyShortcuts.ts";
 import {
   ActiveHistory,
   createEditorHistory,
@@ -284,6 +287,15 @@ export class ModelEditorScene extends Systems.Scene {
         gizmo
       });
 
+    function frameBlocks(
+      uuids: Iterable<string>
+    ): void {
+      const bounds = blocks.bounds(uuids);
+      if (!bounds.isEmpty()) {
+        camera.frame(bounds);
+      }
+    }
+
     const viewport = new ViewportRenderer(camera);
     this.#viewport = viewport;
     const highlight = new HighlightBridge({
@@ -334,7 +346,19 @@ export class ModelEditorScene extends Systems.Scene {
       }),
       this.#options.keyBindings.bind(this.world.input.keyboard, {
         ...historyShortcuts({ history: activeHistory }),
-        ...animationShortcuts({ keyer, selection })
+        ...animationShortcuts({ keyer, selection }),
+        ...hierarchyShortcuts({
+          hierarchy,
+          tree: document.tree,
+          selection,
+          tab
+        }),
+        ...transformShortcuts({ tool }),
+        ...selectionShortcuts({
+          selection,
+          blocks,
+          frameBlocks
+        })
       }),
       () => animation.dispose(),
       () => waker.dispose(),
@@ -391,12 +415,7 @@ export class ModelEditorScene extends Systems.Scene {
           camera.teleport(pose);
         }
       },
-      frameBlocks: (uuids) => {
-        const bounds = blocks.bounds(uuids);
-        if (!bounds.isEmpty()) {
-          camera.frame(bounds);
-        }
-      }
+      frameBlocks
     });
   }
 

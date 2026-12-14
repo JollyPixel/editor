@@ -161,6 +161,29 @@ describe("Controls.Keyboard bind", () => {
     assert.deepEqual(calls, ["letter", "code"]);
   });
 
+  test("a key that runs a binding is not held until its keyup", () => {
+    keyboard.bind("Mod+z", () => void 0);
+
+    press({ code: "KeyW", key: "z", ...kMod });
+    press({ code: "KeyW", key: "z", repeat: true, ...kMod });
+    keyboard.update();
+    assert.equal(keyboard.isDown("KeyW"), false);
+    assert.equal(keyboard.wasJustPressed("KeyW"), false);
+
+    documentAdapter.dispatchEvent("keyup", { code: "KeyW" });
+    press({ code: "KeyW", key: "z" });
+    keyboard.update();
+    assert.equal(keyboard.isDown("KeyW"), true);
+  });
+
+  test("a key whose bindings all decline is held", () => {
+    keyboard.bind("KeyK", () => false);
+
+    press({ code: "KeyK" });
+
+    assert.equal(keyboard.isDown("KeyK"), true);
+  });
+
   test("a binding reached by code and by letter runs once", () => {
     let calls = 0;
     keyboard.bind(["z", "KeyZ"], () => {
