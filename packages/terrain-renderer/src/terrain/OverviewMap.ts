@@ -3,15 +3,16 @@ import {
   CHUNK_SAMPLES,
   ChunkCoord,
   type ChunkKey
-} from "./ChunkCoord.ts";
-import type {
-  HeightRange,
-  TerrainChunk
-} from "./TerrainChunk.ts";
+} from "./grid/ChunkCoord.ts";
+import {
+  measureRange,
+  type HeightRange
+} from "./chunk/HeightRange.ts";
+import type { TerrainChunk } from "./chunk/TerrainChunk.ts";
 import {
   TILE_SAMPLES,
   type TileCoord
-} from "./TileCoord.ts";
+} from "./grid/TileCoord.ts";
 
 // CONSTANTS
 export const OVERVIEW_SPACING = 32;
@@ -141,7 +142,7 @@ export class OverviewMap implements OverviewReader {
       coord,
       samples: copy,
       materials: materials.slice(),
-      range: sampleRange(copy)
+      range: measureRange(copy)
     });
   }
 
@@ -168,7 +169,7 @@ export class OverviewMap implements OverviewReader {
       return false;
     }
 
-    const { x, z } = tile.localSample;
+    const { x, z } = tile.localGrid;
     entry.materials[(z / OVERVIEW_SPACING) * OVERVIEW_SAMPLES + x / OVERVIEW_SPACING] = slot;
 
     return true;
@@ -183,7 +184,7 @@ export class OverviewMap implements OverviewReader {
       return false;
     }
 
-    const { x: tileX, z: tileZ } = tile.localSample;
+    const { x: tileX, z: tileZ } = tile.localGrid;
     let changed = false;
     for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
       for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
@@ -196,7 +197,7 @@ export class OverviewMap implements OverviewReader {
       }
     }
     if (changed) {
-      entry.range = sampleRange(entry.samples);
+      entry.range = measureRange(entry.samples);
     }
 
     return changed;
@@ -227,19 +228,6 @@ export class OverviewMap implements OverviewReader {
   }
 }
 
-function sampleRange(
-  samples: Float32Array
-): HeightRange {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const height of samples) {
-    min = Math.min(min, height);
-    max = Math.max(max, height);
-  }
-
-  return { min, max };
-}
-
 export function overviewSamples(
   chunk: Pick<TerrainChunk, "height">
 ): Float32Array {
@@ -259,7 +247,7 @@ export function overviewSamples(
 export function isOverviewTile(
   tile: TileCoord
 ): boolean {
-  const { x, z } = tile.localSample;
+  const { x, z } = tile.localGrid;
   const spacing = OVERVIEW_SPACING * tile.tier;
 
   return x % spacing === 0 && z % spacing === 0;

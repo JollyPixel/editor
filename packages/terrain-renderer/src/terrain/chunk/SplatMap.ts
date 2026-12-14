@@ -2,8 +2,8 @@
 import {
   OVERVIEW_SAMPLE_COUNT,
   OVERVIEW_SAMPLES
-} from "./OverviewMap.ts";
-import { TILES_PER_CHUNK } from "./TileCoord.ts";
+} from "../OverviewMap.ts";
+import { TILES_PER_CHUNK } from "../grid/TileCoord.ts";
 
 // CONSTANTS
 export const SPLAT_TEXELS = 128;
@@ -75,21 +75,13 @@ export function dominantSlot(
 }
 
 export class SplatMap {
-  #indices: Uint8Array;
-  #weights: Uint8Array;
+  #indices = new Uint8Array(SPLAT_TEXEL_COUNT * SPLAT_CHANNELS);
+  #weights = new Uint8Array(SPLAT_TEXEL_COUNT * SPLAT_CHANNELS);
 
   constructor(
     texels: SplatTexels = uniformSplat(SPLAT_TEXEL_COUNT)
   ) {
-    if (!isValidSplat(texels, SPLAT_TEXEL_COUNT)) {
-      throw new RangeError(
-        `A splat map needs ${SPLAT_TEXEL_COUNT} texels of ${SPLAT_CHANNELS} slots ` +
-        `whose weights sum to ${SPLAT_WEIGHT_TOTAL}.`
-      );
-    }
-
-    this.#indices = texels.indices.slice();
-    this.#weights = texels.weights.slice();
+    this.load(texels);
   }
 
   load(
@@ -97,7 +89,8 @@ export class SplatMap {
   ): void {
     if (!isValidSplat(texels, SPLAT_TEXEL_COUNT)) {
       throw new RangeError(
-        `A splat map needs ${SPLAT_TEXEL_COUNT} texels whose weights sum to ${SPLAT_WEIGHT_TOTAL}.`
+        `A splat map needs ${SPLAT_TEXEL_COUNT} texels of ${SPLAT_CHANNELS} slots ` +
+        `whose weights sum to ${SPLAT_WEIGHT_TOTAL}.`
       );
     }
 

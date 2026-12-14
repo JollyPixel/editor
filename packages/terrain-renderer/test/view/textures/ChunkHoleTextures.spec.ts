@@ -3,13 +3,13 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import {
   HOLE_BYTES,
   HOLE_TILE_BYTES
-} from "#src/terrain/HoleMask.ts";
+} from "#src/terrain/chunk/HoleMask.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
-import { TileCoord } from "#src/terrain/TileCoord.ts";
+import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 import { ChunkTextureStore } from "#src/view/textures/ChunkTextureStore.ts";
 
 // CONSTANTS

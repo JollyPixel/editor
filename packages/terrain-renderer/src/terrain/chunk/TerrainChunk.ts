@@ -5,20 +5,24 @@ import { clamp } from "@jolly-pixel/math";
 import {
   CHUNK_SAMPLES,
   type ChunkCoord
-} from "./ChunkCoord.ts";
+} from "../grid/ChunkCoord.ts";
 import {
   CHUNK_TIERS,
   chunkResolution,
   chunkSampleCount,
   tierOfSampleCount,
   type ChunkTier
-} from "./chunkTier.ts";
+} from "../grid/chunkTier.ts";
+import {
+  measureRange,
+  type HeightRange
+} from "./HeightRange.ts";
 import { HoleMask } from "./HoleMask.ts";
 import { SplatMap } from "./SplatMap.ts";
 import {
   TILE_SAMPLE_COUNT,
   TILE_SAMPLES
-} from "./TileCoord.ts";
+} from "../grid/TileCoord.ts";
 
 // CONSTANTS
 export const HEIGHT_RANGE = {
@@ -35,18 +39,6 @@ export function isValidHeight(
     height <= HEIGHT_RANGE.max;
 }
 
-export function isValidHeights(
-  heights: Float32Array
-): boolean {
-  return tierOfSampleCount(heights.length) !== null &&
-    heights.every(isValidHeight);
-}
-
-export interface HeightRange {
-  readonly min: number;
-  readonly max: number;
-}
-
 export class TerrainChunk {
   readonly coord: ChunkCoord;
   readonly tier: ChunkTier;
@@ -54,7 +46,6 @@ export class TerrainChunk {
   readonly splat: SplatMap;
   readonly holes: HoleMask;
 
-  #origin: { readonly x: number; readonly z: number; };
   #heights: Float32Array;
   #heightRange: HeightRange;
 
@@ -80,7 +71,6 @@ export class TerrainChunk {
     this.resolution = chunkResolution(tier);
     this.splat = splat;
     this.holes = holes ?? HoleMask.empty(tier);
-    this.#origin = coord.originSample;
     this.#heights = heights.slice();
     this.#heightRange = measureRange(this.#heights);
   }
@@ -108,22 +98,15 @@ export class TerrainChunk {
     localZ: number
   ): boolean {
     const { tier } = this;
-    for (let dz = 0; dz < tier; dz++) {
-      for (let dx = 0; dx < tier; dx++) {
-        if (this.holes.isHole(localX * tier + dx, localZ * tier + dz)) {
-          return true;
-        }
-      }
-    }
 
-    return false;
+    return this.holes.anyHole(localX * tier, localZ * tier, tier);
   }
 
   nearestHeight(
     sampleX: number,
     sampleZ: number
   ): number {
-    const origin = this.#origin;
+    const origin = this.coord.originSample;
 
     return this.height(
       clampLocal(sampleX - origin.x),
@@ -135,7 +118,7 @@ export class TerrainChunk {
     sampleX: number,
     sampleZ: number
   ): number {
-    const origin = this.#origin;
+    const origin = this.coord.originSample;
     const dx = sampleX - origin.x - clampLocal(sampleX - origin.x);
     const dz = sampleZ - origin.z - clampLocal(sampleZ - origin.z);
 
@@ -179,19 +162,6 @@ export class TerrainChunk {
     }
     this.#heightRange = measureRange(this.#heights);
   }
-}
-
-function measureRange(
-  heights: Float32Array
-): HeightRange {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const height of heights) {
-    min = Math.min(min, height);
-    max = Math.max(max, height);
-  }
-
-  return { min, max };
 }
 
 function clampLocal(

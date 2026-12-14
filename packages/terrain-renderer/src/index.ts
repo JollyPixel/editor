@@ -2,7 +2,7 @@ export {
   CHUNK_SAMPLES,
   ChunkCoord,
   type ChunkKey
-} from "./terrain/ChunkCoord.ts";
+} from "./terrain/grid/ChunkCoord.ts";
 export {
   OVERVIEW_SAMPLE_COUNT,
   OVERVIEW_SAMPLES,
@@ -13,7 +13,7 @@ export {
   type OverviewChunk,
   type OverviewReader
 } from "./terrain/OverviewMap.ts";
-export type { SampleBlock } from "./terrain/SampleBlock.ts";
+export type { SampleBlock } from "./terrain/sampling/SampleBlock.ts";
 export {
   CHUNK_TIERS,
   chunkResolution,
@@ -21,18 +21,15 @@ export {
   isChunkTier,
   tierOfSampleCount,
   type ChunkTier
-} from "./terrain/chunkTier.ts";
-export {
-  resampleHeights,
-  resampleHoles
-} from "./terrain/chunkResample.ts";
+} from "./terrain/grid/chunkTier.ts";
+export { resampleHeights } from "./terrain/chunk/resample.ts";
 export {
   HOLE_BYTES,
   HOLE_TILE_BYTES,
   holeBytes,
   HoleMask,
   tierOfHoleBytes
-} from "./terrain/HoleMask.ts";
+} from "./terrain/chunk/HoleMask.ts";
 export {
   dominantSlot,
   isValidSplat,
@@ -45,14 +42,14 @@ export {
   SplatMap,
   uniformSplat,
   type SplatTexels
-} from "./terrain/SplatMap.ts";
+} from "./terrain/chunk/SplatMap.ts";
 export {
   CHUNK_SAMPLE_COUNT,
   HEIGHT_RANGE,
   isValidHeight,
-  TerrainChunk,
-  type HeightRange
-} from "./terrain/TerrainChunk.ts";
+  TerrainChunk
+} from "./terrain/chunk/TerrainChunk.ts";
+export type { HeightRange } from "./terrain/chunk/HeightRange.ts";
 export {
   Terrain,
   type TerrainReader
@@ -67,7 +64,7 @@ export {
   type TileArea,
   type TileKey,
   type TilePatch
-} from "./terrain/TileCoord.ts";
+} from "./terrain/grid/TileCoord.ts";
 export {
   expandHeights,
   fitGrid,
@@ -85,14 +82,14 @@ export {
   decodeRaw,
   encodeRaw
 } from "./io/raw.ts";
-export { pointHeight } from "./terrain/pointHeight.ts";
+export { pointHeight } from "./terrain/sampling/pointHeight.ts";
+export { surfaceHeight } from "./terrain/surface/surfaceHeight.ts";
 export {
   raycastTerrain,
-  surfaceHeight,
   type RaycastOptions,
   type TerrainHit,
   type TerrainRay
-} from "./terrain/terrainSurface.ts";
+} from "./terrain/surface/raycast.ts";
 export {
   LodRanges,
   type LodRangesOptions
@@ -116,10 +113,8 @@ export {
   TerrainView,
   type TerrainViewOptions
 } from "./view/TerrainView.ts";
-export {
-  LOOKUP_SIZE,
-  MAX_CHUNK_LAYERS
-} from "./view/textures/ChunkTextureStore.ts";
+export { LOOKUP_SIZE } from "./view/textures/ChunkTextureStore.ts";
+export { MAX_CHUNK_LAYERS } from "./view/textures/TierArrays.ts";
 export {
   DEFAULT_MATERIAL_TEXTURE_SIZE,
   MATERIAL_MAPS,

@@ -3,15 +3,15 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import {
   SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
   SPLAT_TILE_TEXEL_COUNT,
   uniformSplat
-} from "#src/terrain/SplatMap.ts";
+} from "#src/terrain/chunk/SplatMap.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
-import { TileCoord } from "#src/terrain/TileCoord.ts";
+import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 import {
   ChunkTextureStore,
   OVERVIEW_TEXTURE_SIZE

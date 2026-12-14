@@ -26,9 +26,9 @@ import {
 } from "three/tsl";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES } from "../../terrain/ChunkCoord.ts";
+import { CHUNK_SAMPLES } from "../../terrain/grid/ChunkCoord.ts";
 import { OVERVIEW_SPACING } from "../../terrain/OverviewMap.ts";
-import { SPLAT_TEXELS } from "../../terrain/SplatMap.ts";
+import { SPLAT_TEXELS } from "../../terrain/chunk/SplatMap.ts";
 import { OVERVIEW_TEXTURE_SIZE } from "../textures/ChunkTextureStore.ts";
 import { splatColorNode } from "./splatColors.ts";
 

@@ -1,17 +1,13 @@
 // Import Internal Dependencies
-import type { ChunkCoord } from "./ChunkCoord.ts";
+import type { ChunkCoord } from "../grid/ChunkCoord.ts";
 import {
   CHUNK_TIERS,
   chunkResolution,
   type ChunkTier
-} from "./chunkTier.ts";
-import {
-  holeBytes,
-  type HoleMask
-} from "./HoleMask.ts";
-import { pointHeight } from "./pointHeight.ts";
-import { quadDiagonal } from "./quadDiagonal.ts";
-import type { TerrainReader } from "./Terrain.ts";
+} from "../grid/chunkTier.ts";
+import { pointHeight } from "../sampling/pointHeight.ts";
+import { quadDiagonal } from "../grid/quadDiagonal.ts";
+import type { TerrainReader } from "../Terrain.ts";
 
 type GridHeight = (gridX: number, gridZ: number) => number;
 
@@ -56,26 +52,6 @@ export function resampleHeights(
   return heights;
 }
 
-export function resampleHoles(
-  holes: HoleMask,
-  tier: ChunkTier
-): Uint8Array {
-  const target = new Uint8Array(holeBytes(tier));
-  const quads = chunkResolution(tier);
-  const ratio = holes.tier / tier;
-  const span = Math.max(ratio, 1);
-  for (let quadZ = 0; quadZ < quads; quadZ++) {
-    for (let quadX = 0; quadX < quads; quadX++) {
-      if (anyHole(holes, Math.floor(quadX * ratio), Math.floor(quadZ * ratio), span)) {
-        const index = quadZ * quads + quadX;
-        target[index >> 3] |= 1 << (index & 7);
-      }
-    }
-  }
-
-  return target;
-}
-
 function doubleGrid(
   resolution: number,
   source: GridHeight
@@ -113,21 +89,4 @@ function midpointHeight(
   return quadDiagonal(x, z) === "main" ?
     (source(x, z) + source(x + 1, z + 1)) / 2 :
     (source(x + 1, z) + source(x, z + 1)) / 2;
-}
-
-function anyHole(
-  holes: HoleMask,
-  quadX: number,
-  quadZ: number,
-  span: number
-): boolean {
-  for (let dz = 0; dz < span; dz++) {
-    for (let dx = 0; dx < span; dx++) {
-      if (holes.isHole(quadX + dx, quadZ + dz)) {
-        return true;
-      }
-    }
-  }
-
-  return false;
 }

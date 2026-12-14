@@ -5,10 +5,10 @@ import {
 } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES } from "#src/terrain/ChunkCoord.ts";
-import { quadDiagonal } from "#src/terrain/quadDiagonal.ts";
+import { CHUNK_SAMPLES } from "#src/terrain/grid/ChunkCoord.ts";
+import { quadDiagonal } from "#src/terrain/grid/quadDiagonal.ts";
 import type { TerrainReader } from "#src/terrain/Terrain.ts";
-import type { TerrainRay } from "#src/terrain/terrainSurface.ts";
+import type { TerrainRay } from "#src/terrain/surface/raycast.ts";
 
 // CONSTANTS
 const kVertices = CHUNK_SAMPLES + 1;

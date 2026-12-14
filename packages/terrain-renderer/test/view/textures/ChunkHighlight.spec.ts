@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/OverviewMap.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {

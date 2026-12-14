@@ -2,8 +2,8 @@
 import {
   chunkResolution,
   type ChunkTier
-} from "../../terrain/chunkTier.ts";
-import type { HoleMask } from "../../terrain/HoleMask.ts";
+} from "../../terrain/grid/chunkTier.ts";
+import type { HoleMask } from "../../terrain/chunk/HoleMask.ts";
 
 // CONSTANTS
 const kHole = 255;

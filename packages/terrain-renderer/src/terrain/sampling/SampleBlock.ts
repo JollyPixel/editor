@@ -2,12 +2,13 @@
 import {
   CHUNK_SAMPLES,
   ChunkCoord
-} from "./ChunkCoord.ts";
-import type {
-  HeightRange,
-  TerrainChunk
-} from "./TerrainChunk.ts";
-import type { TerrainReader } from "./Terrain.ts";
+} from "../grid/ChunkCoord.ts";
+import {
+  mergeRanges,
+  type HeightRange
+} from "../chunk/HeightRange.ts";
+import type { TerrainChunk } from "../chunk/TerrainChunk.ts";
+import type { TerrainReader } from "../Terrain.ts";
 
 // CONSTANTS
 export const BORDER_SAMPLES = 2;
@@ -65,7 +66,7 @@ export class SampleBlock {
 
   get heightRange(): HeightRange | null {
     if (this.#heightRange === undefined) {
-      this.#heightRange = unionRange(this.#sources);
+      this.#heightRange = mergeRanges(this.#sources.map((source) => source.heightRange));
     }
 
     return this.#heightRange;
@@ -162,21 +163,4 @@ function borderStep(
   }
 
   return null;
-}
-
-function unionRange(
-  sources: readonly TerrainChunk[]
-): HeightRange | null {
-  if (sources.length === 0) {
-    return null;
-  }
-
-  let min = Infinity;
-  let max = -Infinity;
-  for (const { heightRange } of sources) {
-    min = Math.min(min, heightRange.min);
-    max = Math.max(max, heightRange.max);
-  }
-
-  return { min, max };
 }

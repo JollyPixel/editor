@@ -3,18 +3,18 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { BORDER_SAMPLES } from "#src/terrain/SampleBlock.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { BORDER_SAMPLES } from "#src/terrain/sampling/SampleBlock.ts";
 import {
   CHUNK_SAMPLE_COUNT,
   HEIGHT_RANGE
-} from "#src/terrain/TerrainChunk.ts";
+} from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   TILE_SAMPLE_COUNT,
   TILE_SAMPLES,
   TileCoord
-} from "#src/terrain/TileCoord.ts";
+} from "#src/terrain/grid/TileCoord.ts";
 import {
   randomInteger,
   seededRandom,
@@ -261,6 +261,16 @@ describe("Terrain", () => {
       new TileCoord(new ChunkCoord(1, 0), 0, 0),
       new Float32Array(TILE_SAMPLE_COUNT)
     ));
+  });
+
+  test("tile writes on a chunk known only from the overview say it is not loaded", () => {
+    const terrain = new Terrain();
+    const coord = new ChunkCoord(0, 0);
+    terrain.addUnloadedChunk(coord, new Float32Array(4));
+    const tile = new TileCoord(coord, 0, 0);
+
+    assert.throws(() => terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT)), /0,0 is not loaded/);
+    assert.throws(() => terrain.writeHoleTile(tile, new Uint8Array(32)), /0,0 is not loaded/);
   });
 
   test("the tile containing a sample counts from the chunk's corner", () => {

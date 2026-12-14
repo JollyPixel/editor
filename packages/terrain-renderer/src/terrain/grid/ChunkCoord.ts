@@ -3,9 +3,16 @@ export const CHUNK_SAMPLES = 64;
 
 export type ChunkKey = `${number},${number}`;
 
+export interface SamplePoint {
+  readonly x: number;
+  readonly z: number;
+}
+
 export class ChunkCoord {
   readonly x: number;
   readonly z: number;
+
+  #originSample: SamplePoint | null = null;
 
   static containing(
     sampleX: number,
@@ -33,11 +40,13 @@ export class ChunkCoord {
     return `${this.x},${this.z}`;
   }
 
-  get originSample(): { x: number; z: number; } {
-    return {
+  get originSample(): SamplePoint {
+    this.#originSample ??= Object.freeze({
       x: this.x * CHUNK_SAMPLES,
       z: this.z * CHUNK_SAMPLES
-    };
+    });
+
+    return this.#originSample;
   }
 
   neighbours(): ChunkCoord[] {

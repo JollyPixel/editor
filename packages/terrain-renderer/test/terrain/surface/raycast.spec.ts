@@ -6,22 +6,22 @@ import assert from "node:assert/strict";
 import type { Vector3Like } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { HOLE_BYTES } from "#src/terrain/HoleMask.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { HOLE_BYTES } from "#src/terrain/chunk/HoleMask.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   raycastTerrain,
-  surfaceHeight,
   type TerrainRay
-} from "#src/terrain/terrainSurface.ts";
-import { bruteRaycastDistance } from "../helpers/bruteRaycast.ts";
+} from "#src/terrain/surface/raycast.ts";
+import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
+import { bruteRaycastDistance } from "../../helpers/bruteRaycast.ts";
 import {
   randomInteger,
   seededRandom,
   type Random
-} from "../helpers/random.ts";
-import { hills } from "../helpers/hills.ts";
+} from "../../helpers/random.ts";
+import { hills } from "../../helpers/hills.ts";
 
 // CONSTANTS
 const kMarchStep = 0.01;

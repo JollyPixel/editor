@@ -2,7 +2,8 @@
 import {
   CHUNK_SAMPLES,
   ChunkCoord,
-  type ChunkKey
+  type ChunkKey,
+  type SamplePoint
 } from "./ChunkCoord.ts";
 import type { ChunkTier } from "./chunkTier.ts";
 
@@ -103,7 +104,7 @@ export class TileCoord {
     return `${this.chunk.key}:${this.index}`;
   }
 
-  get localSample(): { x: number; z: number; } {
+  get localGrid(): SamplePoint {
     return {
       x: this.x * TILE_SAMPLES,
       z: this.z * TILE_SAMPLES

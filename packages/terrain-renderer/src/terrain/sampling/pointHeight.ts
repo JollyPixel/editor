@@ -1,7 +1,7 @@
 // Import Internal Dependencies
-import { ChunkCoord } from "./ChunkCoord.ts";
-import type { TerrainReader } from "./Terrain.ts";
-import type { TerrainChunk } from "./TerrainChunk.ts";
+import { ChunkCoord } from "../grid/ChunkCoord.ts";
+import type { TerrainReader } from "../Terrain.ts";
+import type { TerrainChunk } from "../chunk/TerrainChunk.ts";
 
 export function pointHeight(
   terrain: TerrainReader,

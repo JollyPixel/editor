@@ -3,10 +3,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { quadDiagonal } from "#src/terrain/quadDiagonal.ts";
-import { surfaceHeight } from "#src/terrain/terrainSurface.ts";
-import { hills } from "../helpers/hills.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { quadDiagonal } from "#src/terrain/grid/quadDiagonal.ts";
+import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
+import { hills } from "../../helpers/hills.ts";
 
 describe("surfaceHeight", () => {
   test("passes through every sample and splits each quad along its diagonal", () => {

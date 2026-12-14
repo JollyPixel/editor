@@ -7,11 +7,9 @@ import * as z from "zod/mini";
 import {
   CHUNK_TIERS,
   type ChunkTier
-} from "../terrain/chunkTier.ts";
-import {
-  HEIGHT_RANGE,
-  type HeightRange
-} from "../terrain/TerrainChunk.ts";
+} from "../terrain/grid/chunkTier.ts";
+import type { HeightRange } from "../terrain/chunk/HeightRange.ts";
+import { HEIGHT_RANGE } from "../terrain/chunk/TerrainChunk.ts";
 
 // CONSTANTS
 const kMaxSample = 65535;

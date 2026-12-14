@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { LOOKUP_SIZE } from "#src/view/textures/ChunkTextureStore.ts";
 import { textureStoreSetup as setup } from "../../helpers/textureStore.ts";
 

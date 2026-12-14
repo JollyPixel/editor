@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/ChunkCoord.ts";
+import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   TILE_SAMPLE_COUNT,
   TileCoord,
   TILES_PER_CHUNK
-} from "#src/terrain/TileCoord.ts";
+} from "#src/terrain/grid/TileCoord.ts";
 import { LodRanges } from "#src/view/lod/LodRanges.ts";
 import {
   DEFAULT_WALKABLE_SLOPE,
@@ -20,10 +20,8 @@ import {
   NODE_DATA_ATTRIBUTE,
   NODE_MORPH_ATTRIBUTE
 } from "#src/view/shading/terrainNodes.ts";
-import {
-  NODE_RESOLUTION,
-  TerrainView
-} from "#src/view/TerrainView.ts";
+import { NODE_RESOLUTION } from "#src/view/mesh/NodeBatch.ts";
+import { TerrainView } from "#src/view/TerrainView.ts";
 
 type BatchMesh = THREE.Mesh<THREE.InstancedBufferGeometry>;
 

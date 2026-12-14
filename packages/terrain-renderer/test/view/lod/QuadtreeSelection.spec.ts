@@ -3,10 +3,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/ChunkCoord.ts";
-import { resampleHeights } from "#src/terrain/chunkResample.ts";
+import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
+import { resampleHeights } from "#src/terrain/chunk/resample.ts";
 import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/OverviewMap.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/TerrainChunk.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import { LodRanges } from "#src/view/lod/LodRanges.ts";
 import {

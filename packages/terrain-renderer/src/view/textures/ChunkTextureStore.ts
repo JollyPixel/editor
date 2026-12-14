@@ -1,13 +1,12 @@
 // Import Third-party Dependencies
-import { clamp } from "@jolly-pixel/math";
 import * as THREE from "three";
 
 // Import Internal Dependencies
 import type {
   ChunkCoord,
   ChunkKey
-} from "../../terrain/ChunkCoord.ts";
-import type { ChunkTier } from "../../terrain/chunkTier.ts";
+} from "../../terrain/grid/ChunkCoord.ts";
+import type { ChunkTier } from "../../terrain/grid/chunkTier.ts";
 import {
   isOverviewTile,
   OVERVIEW_SAMPLE_COUNT,
@@ -17,9 +16,9 @@ import {
   SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
   SPLAT_TEXELS
-} from "../../terrain/SplatMap.ts";
+} from "../../terrain/chunk/SplatMap.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
-import type { TileCoord } from "../../terrain/TileCoord.ts";
+import type { TileCoord } from "../../terrain/grid/TileCoord.ts";
 import {
   affectedAprons,
   apronSize,
@@ -33,9 +32,16 @@ import {
   holePyramidSize,
   writeHolePyramid
 } from "./holePyramid.ts";
+import { RefinedPool } from "./RefinedPool.ts";
+import {
+  configureNearest,
+  createTierArrays,
+  MAX_CHUNK_LAYERS,
+  type RefinedTier,
+  type TierArrays
+} from "./TierArrays.ts";
 
 // CONSTANTS
-export const MAX_CHUNK_LAYERS = 256;
 export const LOOKUP_SIZE = 256;
 export const OVERVIEW_TEXTURE_SIZE = LOOKUP_SIZE * OVERVIEW_SAMPLES;
 export const TIER_LAYER_STRIDE = 512;
@@ -43,16 +49,6 @@ export const HIGHLIGHT_FLAG = 8;
 const kSplatLayerBytes = SPLAT_TEXEL_COUNT * SPLAT_CHANNELS;
 const kLookupComponents = 4;
 const kKnownComponent = 3;
-const kFirstRefinedCapacity = 4;
-
-export type RefinedTier = Exclude<ChunkTier, 1>;
-
-export interface TierArrays {
-  readonly heights: THREE.DataArrayTexture;
-  readonly holes: THREE.DataArrayTexture;
-  readonly heightData: Float32Array;
-  readonly holeData: Uint8Array;
-}
 
 export interface ChunkTextureStoreOptions {
   replaced?: (tier: RefinedTier, arrays: TierArrays) => void;
@@ -502,69 +498,6 @@ export class ChunkTextureStore {
     return tier === 1 ? this.#base : this.#refined[tier].arrays;
   }
 }
-
-class RefinedPool {
-  arrays: TierArrays;
-
-  #tier: RefinedTier;
-  #capacity = 0;
-  #next = 0;
-  #free: number[] = [];
-
-  constructor(
-    tier: RefinedTier
-  ) {
-    this.#tier = tier;
-    this.arrays = createTierArrays(tier, 1);
-  }
-
-  claim(): { layer: number; grown: boolean; } {
-    const reused = this.#free.pop();
-    if (reused !== undefined) {
-      return { layer: reused, grown: false };
-    }
-
-    const layer = this.#next++;
-    const grown = layer >= this.#capacity;
-    if (grown) {
-      this.#grow(clamp(this.#capacity * 2, kFirstRefinedCapacity, MAX_CHUNK_LAYERS));
-    }
-
-    return { layer, grown };
-  }
-
-  release(
-    layer: number
-  ): void {
-    this.#free.push(layer);
-  }
-
-  dispose(): void {
-    this.arrays.heights.dispose();
-    this.arrays.holes.dispose();
-  }
-
-  #grow(
-    capacity: number
-  ): void {
-    const arrays = createTierArrays(this.#tier, capacity);
-    const { heights, holes } = arrays;
-    if (this.#capacity > 0) {
-      arrays.heightData.set(this.arrays.heightData);
-      arrays.holeData.set(this.arrays.holeData);
-      for (let layer = 0; layer < this.#capacity; layer++) {
-        heights.addLayerUpdate(layer);
-        holes.addLayerUpdate(layer);
-      }
-      heights.needsUpdate = true;
-      holes.needsUpdate = true;
-    }
-    this.dispose();
-    this.arrays = arrays;
-    this.#capacity = capacity;
-  }
-}
-
 function uniqueChunks(
   tiles: Iterable<TileCoord>
 ): IterableIterator<ChunkCoord> {
@@ -582,32 +515,6 @@ function overviewTexel(
   return (((chunk % LOOKUP_SIZE) + LOOKUP_SIZE) % LOOKUP_SIZE) * OVERVIEW_SAMPLES;
 }
 
-function createTierArrays(
-  tier: ChunkTier,
-  layers: number
-): TierArrays {
-  const size = apronSize(tier);
-  const heightData = new Float32Array(size * size * layers);
-  const heights = new THREE.DataArrayTexture(heightData, size, size, layers);
-  heights.format = THREE.RedFormat;
-  heights.type = THREE.FloatType;
-  configureNearest(heights);
-
-  const { width, height, texels } = holePyramidSize(tier);
-  const holeData = new Uint8Array(texels * layers);
-  const holes = new THREE.DataArrayTexture(holeData, width, height, layers);
-  holes.format = THREE.RedFormat;
-  holes.type = THREE.UnsignedByteType;
-  configureNearest(holes);
-
-  return {
-    heights,
-    holes,
-    heightData,
-    holeData
-  };
-}
-
 function createSplatArray(
   data: Uint8Array
 ): THREE.DataArrayTexture {
@@ -622,12 +529,4 @@ function createSplatArray(
   configureNearest(array);
 
   return array;
-}
-
-function configureNearest(
-  texture: THREE.Texture
-): void {
-  texture.minFilter = THREE.NearestFilter;
-  texture.magFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
 }
