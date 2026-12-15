@@ -90,6 +90,33 @@ describe("constructor", () => {
     assert.strictEqual(back.material.opacity, 0.8);
   });
 
+  test("skips transparent passes unless they write depth", () => {
+    const overlay = new HighlightBoxSilhouette({
+      target: createBoxMesh(),
+      xray: true,
+      opacity: 0
+    });
+
+    assert.equal(overlay.material.visible, false);
+    assert.equal(overlay.children.length, 0);
+
+    overlay.occludedOpacity = 0.25;
+    assert.equal(findBackPass(overlay)?.material.visible, true);
+    assert.equal(findBackPass(overlay)?.material.opacity, 0.25);
+
+    overlay.occludedOpacity = 0;
+    assert.equal(overlay.children.length, 0);
+
+    overlay.xray = false;
+    assert.equal(overlay.material.visible, true);
+
+    overlay.xray = true;
+    overlay.opacity = 0.5;
+    assert.equal(overlay.material.visible, true);
+
+    overlay.dispose();
+  });
+
   test("dims the occluded portion further when occludedOpacity is set", () => {
     const overlay = new HighlightBoxSilhouette({
       target: createBoxMesh(), xray: true, opacity: 0.8, occludedOpacity: 0.2

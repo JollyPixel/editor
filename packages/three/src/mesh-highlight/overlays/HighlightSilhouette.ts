@@ -113,6 +113,7 @@ function createBackPass(
   renderOrder: number
 ): SilhouetteMesh {
   const material = front.material.clone();
+  material.visible = true;
   material.opacity = occludedOpacity;
   material.depthFunc = THREE.GreaterDepth;
   material.depthWrite = false;
@@ -236,6 +237,7 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
     opacity: number
   ) {
     this.material.opacity = opacity;
+    this.material.visible = this.material.depthWrite || opacity !== 0;
   }
 
   get linewidth(): number {
@@ -267,9 +269,7 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
     occludedOpacity: number
   ) {
     this.#occludedOpacity = occludedOpacity;
-    if (this.#back) {
-      this.#back.material.opacity = occludedOpacity;
-    }
+    this.#applyXray();
   }
 
   update(
@@ -305,7 +305,8 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
   #applyXray(): void {
     this.material.depthWrite = !this.#xray || this.#xrayDepthWrite;
 
-    if (!this.#xray) {
+    this.material.visible = this.material.depthWrite || this.material.opacity !== 0;
+    if (!this.#xray || this.#occludedOpacity === 0) {
       this.#back?.removeFromParent();
       this.#back?.material.dispose();
       this.#back = null;
@@ -313,7 +314,10 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
       return;
     }
 
-    if (!this.#back) {
+    if (this.#back) {
+      this.#back.material.opacity = this.#occludedOpacity;
+    }
+    else {
       this.#back = createBackPass(this, this.#occludedOpacity, this.#renderOrder);
       this.add(this.#back);
     }
