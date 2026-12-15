@@ -126,3 +126,11 @@ export {
   type MaterialTechnique,
   type TextureCopier
 } from "./view/textures/MaterialTextureStore.ts";
+export {
+  decodeMaterialImage,
+  MaterialTextureLoader,
+  type DecodedMaterialImage,
+  type MaterialImageSource,
+  type MaterialTextureLoaderOptions,
+  type MaterialTextureTarget
+} from "./view/textures/MaterialTextureLoader.ts";

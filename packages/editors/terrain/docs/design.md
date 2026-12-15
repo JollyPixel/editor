@@ -388,6 +388,8 @@ show what peers did to it.
   `terrainDocumentKind.ts`, the live relay (`TerrainLiveRelay.ts`) and the
   client live halves (`TerrainLiveSender.ts`, `TerrainLiveReceiver.ts`).
 - `src/history/`: the `CommandHistory` registration.
+- `src/runtime/`: `TerrainMaterialBridge`, which feeds a terrain's materials
+  and their images into a `TerrainView`, for the editor and games.
 
 ### `@jolly-pixel/terrain.renderer`
 
@@ -396,7 +398,8 @@ show what peers did to it.
 - `src/terrain/`: `Terrain`, `TerrainChunk`, `ChunkGrid`,
   `OverviewMap`, `PointOfInterest`. Headless; runs in Node.
 - `src/view/`: `TerrainView`, quadtree selection, `ChunkTextureStore`, the
-  streaming budget.
+  streaming budget, and `MaterialTextureLoader`, which decodes material images
+  into the view.
 - `src/view/shading/`: TSL nodes for height sampling, morphing, splat, holes
   and debug overlays.
 - `src/plugins/engine/`: the `TerrainRenderer` component, so a game renders

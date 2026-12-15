@@ -52,9 +52,15 @@ extension. Every project registers it, so any image in a project is already a
 A texture's room accepts no command. Its snapshot is the file content, so the
 editor gets an image through the same join, reconnect and change
 notifications as any asset; when the file changes, open terrains re-upload the
-slices that use it. The editor decodes it with `createImageBitmap`, so a
-material accepts PNG, JPEG and WebP, at most 4096×4096, and shows an
-unsupported format for the other extensions the kind claims (GIF, BMP, KTX2).
+slices that use it. The renderer's `MaterialTextureLoader` decodes it with
+`createImageBitmap` at the terrain's texture size, so a material accepts PNG,
+JPEG and WebP, at most 4096×4096, and shows an unsupported format for the
+other extensions the kind claims (GIF, BMP, KTX2). The loader drops a decode
+that ends after its map changed, and redraws every map when the texture size
+changes. `TerrainMaterialBridge`, from `@jolly-pixel/asset.terrain/runtime`,
+follows the terrain's materials, pushes their settings to the view and tells
+the loader which image each map uses; it asks for images by asset ID, so the
+editor answers with texture leases and a game can answer with its own loader.
 
 The image does not carry a colour space. The map it fills sets it: albedo is
 sRGB, normal, ORM and height are linear, so one file can serve either.
