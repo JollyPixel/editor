@@ -40,6 +40,7 @@ import {
   type PresenceStore,
   type ViewSettingsStore
 } from "../state/index.ts";
+import { BlockBatch } from "./blocks/BlockBatch.ts";
 import { ModelBlocks } from "./blocks/index.ts";
 import { ViewLighting } from "./ViewLighting.ts";
 import { ViewGlow } from "./ViewGlow.ts";
@@ -309,6 +310,8 @@ export class ModelEditorScene extends Systems.Scene {
     const unfollowHighlights = view.follow((settings) => {
       highlight.shown = settings.highlights;
     });
+    const batch = new BlockBatch(scene);
+    viewport.addPreDrawStep(() => batch.update(blocks.values(), selection.selected));
     viewport.addPreDrawStep(highlight.update);
     viewport.addPreDrawStep(lighting.shadow.update);
     function invalidateShadow(): void {
@@ -373,6 +376,7 @@ export class ModelEditorScene extends Systems.Scene {
       () => environment.dispose(),
       () => this.world.renderer.off("compiled", invalidateShadow),
       unfollowLit,
+      () => batch.dispose(),
       () => blocks.dispose(),
       () => activeHistory.dispose(),
       () => unregisterPixels(),
