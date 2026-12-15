@@ -3,7 +3,7 @@
 V1 work, in the order it should land. Each milestone ends with the tests of
 every package it touches, `pnpm run typecheck` and `pnpm run lint` green.
 Rebuild `@jolly-pixel/terrain.renderer` and `@jolly-pixel/asset.terrain`
-first when a step touches them: the e2e back-end loads their `dist/`.
+first when a step touches them: the dev server loads their `dist/`.
 
 The [design](./docs/design.md) holds the decisions every milestone builds on.
 

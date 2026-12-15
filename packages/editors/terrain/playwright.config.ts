@@ -1,17 +1,10 @@
 // Import Third-party Dependencies
 import {
   PORTS,
-  defineE2EConfig
+  defineScenarioConfig
 } from "@jolly-pixel/e2e";
 
-export default defineE2EConfig({
+export default defineScenarioConfig({
   port: PORTS.terrain,
-  command: "pnpm run dev:e2e",
-  ciWorkers: 1,
-  localWorkers: 1,
-  viewport: {
-    width: 820,
-    height: 540
-  },
-  deviceScaleFactor: 0.5
+  command: "pnpm run dev:e2e"
 });

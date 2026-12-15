@@ -36,10 +36,8 @@ jobs:
         id: affected
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD~1' || '' }}
-        # TODO: enable terrain once the editor is no longer WIP
         run: |
           node scripts/ci/affected.ts --base "$BASE" \
-            --skip-e2e @jolly-pixel/editor.terrain \
             --skip-e2e @jolly-pixel/desktop \
             --skip-e2e @jolly-pixel/studio >> "$GITHUB_OUTPUT"
 
