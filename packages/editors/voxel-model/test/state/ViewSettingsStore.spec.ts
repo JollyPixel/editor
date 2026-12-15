@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { type PreferenceChange, Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
+import { VOXEL_MODEL_PREFERENCES } from "#src/preferences.ts";
 import {
   ViewSettingsStore,
   type ViewSettings
@@ -57,6 +58,18 @@ describe("ViewSettingsStore", () => {
 
     assert.equal(writes.length, 2);
     assert.equal(emitted, 2);
+  });
+
+  test("ignores the snapping preferences of the same scope", () => {
+    const preferences = new Preferences();
+    const store = new ViewSettingsStore(preferences);
+    let emitted = 0;
+    store.on("change", () => emitted++);
+
+    preferences.update(VOXEL_MODEL_PREFERENCES, { snap: false, snapMove: 1 });
+
+    assert.equal(emitted, 0);
+    assert.equal("snapMove" in store.settings, false);
   });
 
   test("follows the settings from now until unsubscribed", () => {

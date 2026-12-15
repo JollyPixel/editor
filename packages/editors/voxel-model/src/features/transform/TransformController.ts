@@ -3,6 +3,7 @@ import type { ReactiveControllerHost } from "lit";
 import * as THREE from "three";
 import { SubscriptionController } from "@jolly-pixel/ui";
 import type { ShortcutLabels } from "@jolly-pixel/controls";
+import { TRANSFORM_DECIMALS } from "@jolly-pixel/asset.voxel-model/client";
 import { roundTo } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -20,9 +21,6 @@ import type {
 import type { TransformTool } from "./TransformTool.ts";
 import { TRANSFORM_MODES } from "./transformModes.ts";
 import type { ModelAction } from "../../keybindings/modelActions.ts";
-
-// CONSTANTS
-const kDisplayDecimals = 2;
 
 export interface TransformEditing {
   blocks: ModelBlocks;
@@ -176,9 +174,9 @@ export class TransformController {
     if (this.#selected !== null) {
       const value = TRANSFORM_MODES[this.mode].read(this.#selected, this.space === "world");
       this.#axisValues = {
-        x: roundTo(value.x, kDisplayDecimals),
-        y: roundTo(value.y, kDisplayDecimals),
-        z: roundTo(value.z, kDisplayDecimals)
+        x: roundTo(value.x, TRANSFORM_DECIMALS),
+        y: roundTo(value.y, TRANSFORM_DECIMALS),
+        z: roundTo(value.z, TRANSFORM_DECIMALS)
       };
     }
   }

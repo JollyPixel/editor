@@ -89,6 +89,76 @@ export const VOXEL_MODEL_PREFERENCES = definePreferences({
       label: "Highlights",
       group: "View",
       default: true
+    },
+    snap: {
+      type: "boolean",
+      label: "Snap",
+      group: "Snapping",
+      description: "Hold Alt while dragging to move freely",
+      default: true
+    },
+    snapAnimate: {
+      type: "boolean",
+      label: "Snap while animating",
+      group: "Snapping",
+      description: "Snap the poses keyed in the Animate tab",
+      default: false
+    },
+    snapTo: {
+      type: "enum",
+      label: "Snap to",
+      group: "Snapping",
+      description: "Put the sides of a block on the grid, or its pivot",
+      options: [
+        {
+          value: "faces",
+          label: "Faces"
+        },
+        {
+          value: "pivot",
+          label: "Pivot"
+        }
+      ],
+      default: "faces"
+    },
+    snapMove: {
+      type: "range",
+      label: "Move step",
+      group: "Snapping",
+      description: "World units, for blocks and pivots",
+      min: 0.01,
+      max: 4,
+      step: 0.01,
+      default: 0.25
+    },
+    snapRotate: {
+      type: "range",
+      label: "Rotate step",
+      group: "Snapping",
+      description: "Degrees; angles land on multiples of it",
+      min: 0.5,
+      max: 90,
+      step: 0.5,
+      default: 15
+    },
+    snapSize: {
+      type: "range",
+      label: "Size step",
+      group: "Snapping",
+      description: "World units",
+      min: 0.01,
+      max: 4,
+      step: 0.01,
+      default: 0.25
+    },
+    snapScale: {
+      type: "range",
+      label: "Scale step",
+      group: "Snapping",
+      min: 0.01,
+      max: 2,
+      step: 0.01,
+      default: 0.1
     }
   }
 });
@@ -140,6 +210,10 @@ export const VOXEL_MODEL_KEYBINDINGS = defineKeyBindings({
     },
     "transform.scale": {
       label: "Scale",
+      group: "Transform"
+    },
+    "transform.snap": {
+      label: "Toggle snapping",
       group: "Transform"
     },
     "view.frame": {

@@ -33,6 +33,11 @@ const kLocalPivotOwner = "local";
 const kOccludedGhostOpacityScale = 0.35;
 export const SELECTION_HIGHLIGHT_COLOR = 0xff00ff;
 
+export interface BlockSide {
+  axis: keyof THREE.Vector3Like;
+  direction: 1 | -1;
+}
+
 export interface ModelBlockOptions {
   uuid?: string;
   name?: string;
@@ -290,9 +295,24 @@ export class ModelBlock extends BlockBody {
   resizeKeepingCentroidPivot(
     size: THREE.Vector3
   ): void {
-    const centered = BlockTransform.isCentered(this.transform, this.shape, this.flip);
+    this.resizeFrom(this.transform, size, null);
+  }
+
+  resizeFrom(
+    start: BlockTransformJSON,
+    size: THREE.Vector3,
+    side: BlockSide | null
+  ): void {
+    const pivotOffset = new THREE.Vector3().copy(start.pivotOffset);
+    if (side !== null) {
+      const { axis, direction } = side;
+      pivotOffset[axis] -= direction * (size[axis] - start.size[axis]) / 2;
+    }
+
+    this.node.position.copy(start.position);
     this.resize(size);
-    if (centered) {
+    this.moveBoxAroundPivot(pivotOffset);
+    if (BlockTransform.isCentered(start, this.shape, this.flip)) {
       this.movePivot(new THREE.Vector3().copy(
         ShapeMesh.unit(this.shape).centroid(this.size, this.flip)
       ));

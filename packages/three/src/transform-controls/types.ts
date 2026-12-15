@@ -262,13 +262,19 @@ export interface TransformSnapOptions {
    */
   grid?: number | THREE.Vector3Like | null;
   /**
-   * Angle step in radians.
+   * Angle step in radians. The target lands on multiples of it around the
+   * dragged ring; the view ring counts from the start of the gesture.
    */
   rotate?: number | null;
   /**
-   * Step applied to the resulting scale values.
+   * Step applied to the resulting scale values, shared or per axis.
    */
-  scale?: number | null;
+  scale?: SnapStep;
+  /**
+   * Offset of the scale steps from zero, shared or per axis.
+   * @default null
+   */
+  scaleGrid?: number | THREE.Vector3Like | null;
 }
 
 export interface TransformAxesPolicy {
@@ -299,6 +305,13 @@ export interface TransformControlsOptions {
    * Translation clamp volume in the target parent's space.
    */
   limits?: THREE.Box3 | null;
+  /**
+   * Size of the target at scale 1, along its own axes. Set, an axis scale
+   * handle grows the target by the distance the pointer travels, instead of by
+   * the ratio of its distances to the pivot.
+   * @default null
+   */
+  extent?: THREE.Vector3Like | null;
   appearance?: TransformGizmoAppearanceOptions;
 }
 

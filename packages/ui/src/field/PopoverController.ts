@@ -66,6 +66,11 @@ export interface PopoverControllerOptions {
      * Delay in milliseconds; defaults to 200. Zero closes immediately.
      */
     delay?: number;
+    /**
+     * Keep the popover open while it holds focus or a button is pressed, even
+     * after a click inside; defaults to false.
+     */
+    keepWhileEditing?: boolean;
   };
   /**
    * Pushes an input layer while open, so keys stop reaching shortcuts;
@@ -191,7 +196,9 @@ export class PopoverController implements ReactiveController {
     const anchor = this.#options.anchor();
     const popover = this.#options.popover();
     const target = event.relatedTarget;
-    if (!popover?.matches(":popover-open") ||
+    const editing = this.#options.closeOnHoverLeave.keepWhileEditing === true &&
+      (event.buttons !== 0 || popover?.matches(":focus-within") === true);
+    if (editing || !popover?.matches(":popover-open") ||
       (target instanceof Element && (
         popover.contains(target) ||
         (anchor instanceof HTMLElement && anchor.contains(target))

@@ -1,18 +1,27 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
-import type { BlockTransformJSON } from "@jolly-pixel/asset.voxel-model/client";
+import {
+  TRANSFORM_DECIMALS,
+  type BlockTransformJSON
+} from "@jolly-pixel/asset.voxel-model/client";
 import type {
   TransformControls,
   TransformMode as ControlsMode,
-  TransformOrientation
+  TransformOrientation,
+  TransformSnapOptions
 } from "@jolly-pixel/three";
+import { roundTo } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type { ModelBlock } from "../../../scene/blocks/index.ts";
+import type {
+  BlockSide,
+  ModelBlock
+} from "../../../scene/blocks/index.ts";
+import { BlockGrid } from "../snapping/BlockGrid.ts";
+import type { SnapSteps } from "../snapping/TransformSnapping.ts";
 
 // CONSTANTS
 const kMinSize = 0.01;
-const kSizeDecimals = 2;
 
 export const TRANSFORM_MODE_ORDER = ["pos", "angle", "size", "pivot", "scale"] as const;
 
@@ -27,54 +36,86 @@ export interface GizmoTool {
   orientation(space: GizmoSpace): TransformOrientation;
   attach(block: ModelBlock): THREE.Object3D;
   detach(): void;
+  snap(
+    block: ModelBlock,
+    space: GizmoSpace,
+    steps: SnapSteps
+  ): TransformSnapOptions;
   apply(block: ModelBlock, start: BlockTransformJSON): void;
-  reset(): void;
+}
+
+export function moveTool(
+  controls: TransformControls
+): GizmoTool {
+  return {
+    controls,
+    mode: "translate",
+    orientation: (space) => (space === "local" ? "parent" : "world"),
+    attach: (block) => block.node,
+    detach: () => undefined,
+    snap(
+      block,
+      space,
+      steps
+    ) {
+      return new BlockGrid(block, steps).move(space);
+    },
+    apply: () => undefined
+  };
 }
 
 export function nodeTool(
   controls: TransformControls,
-  mode: ControlsMode,
-  orientation: (space: GizmoSpace) => TransformOrientation = (space) => space
+  mode: Exclude<ControlsMode, "translate">
 ): GizmoTool {
   return {
     controls,
     mode,
-    orientation,
+    orientation: (space) => space,
     attach: (block) => block.node,
     detach: () => undefined,
-    apply: () => undefined,
-    reset: () => undefined
+    snap: (_block, _space, steps) => {
+      return {
+        rotate: steps.rotate,
+        scale: steps.scale
+      };
+    },
+    apply: () => undefined
   };
 }
 
 export function resizeTool(
   controls: TransformControls
 ): GizmoTool {
-  const handle = new THREE.Object3D();
+  const handle = new BlockHandle(controls, (block) => {
+    handle.scale.copy(block.size);
+  });
+  controls.extent = { x: 1, y: 1, z: 1 };
 
   return {
     controls,
     mode: "scale",
     orientation: (space) => space,
-    attach(block) {
-      if (handle.parent !== block.mesh) {
-        block.mesh.add(handle);
-      }
-
-      return handle;
-    },
-    detach() {
-      handle.removeFromParent();
+    attach: (block) => handle.hold(block, block.mesh),
+    detach: () => handle.release(),
+    snap(
+      block,
+      _space,
+      steps
+    ) {
+      return new BlockGrid(block, steps).size(draggedSide(controls));
     },
     apply(block, start) {
-      block.resizeKeepingCentroidPivot(new THREE.Vector3(
-        sizeFrom(start.size.x, handle.scale.x),
-        sizeFrom(start.size.y, handle.scale.y),
-        sizeFrom(start.size.z, handle.scale.z)
-      ));
-    },
-    reset() {
-      handle.scale.set(1, 1, 1);
+      const { x, y, z } = handle.scale;
+      block.resizeFrom(
+        start,
+        new THREE.Vector3(
+          sizeFrom(start.size.x, x),
+          sizeFrom(start.size.y, y),
+          sizeFrom(start.size.z, z)
+        ),
+        draggedSide(controls)
+      );
     }
   };
 }
@@ -83,50 +124,67 @@ export function pivotTool(
   controls: TransformControls,
   scene: THREE.Object3D
 ): GizmoTool {
-  const handle = new PivotHandle(controls);
+  const handle = new BlockHandle(controls, ({ node }) => {
+    node.getWorldPosition(handle.position);
+    node.getWorldQuaternion(handle.quaternion);
+  });
 
   return {
     controls,
     mode: "translate",
     orientation: (space) => space,
-    attach(block) {
-      handle.block = block;
-      if (handle.parent !== scene) {
-        scene.add(handle);
-      }
-      handle.updateMatrixWorld(true);
-
-      return handle;
-    },
-    detach() {
-      handle.block = null;
-      handle.removeFromParent();
+    attach: (block) => handle.hold(block, scene),
+    detach: () => handle.release(),
+    snap(
+      block,
+      space,
+      steps
+    ) {
+      return new BlockGrid(block, steps).pivot(space);
     },
     apply(block, start) {
       const target = handle.getWorldPosition(new THREE.Vector3());
       block.transform = start;
       block.movePivotTo(target);
-    },
-    reset: () => undefined
+    }
   };
 }
 
-class PivotHandle extends THREE.Object3D {
-  block: ModelBlock | null = null;
-
+class BlockHandle extends THREE.Object3D {
   #controls: TransformControls;
+  #follow: (block: ModelBlock) => void;
+  #block: ModelBlock | null = null;
 
   constructor(
-    controls: TransformControls
+    controls: TransformControls,
+    follow: (block: ModelBlock) => void
   ) {
     super();
     this.#controls = controls;
+    this.#follow = follow;
+  }
+
+  hold(
+    block: ModelBlock,
+    parent: THREE.Object3D
+  ): this {
+    this.#block = block;
+    if (this.parent !== parent) {
+      parent.add(this);
+    }
+    this.updateMatrixWorld(true);
+
+    return this;
+  }
+
+  release(): void {
+    this.#block = null;
+    this.removeFromParent();
   }
 
   override updateMatrix(): void {
-    if (this.block !== null && !this.#controls.dragging) {
-      this.block.node.getWorldPosition(this.position);
-      this.block.node.getWorldQuaternion(this.quaternion);
+    if (this.#block !== null && !this.#controls.dragging) {
+      this.#follow(this.#block);
     }
     super.updateMatrix();
   }
@@ -134,10 +192,22 @@ class PivotHandle extends THREE.Object3D {
 
 function sizeFrom(
   start: number,
-  factor: number
+  size: number
 ): number {
-  const decimals = 10 ** kSizeDecimals;
-  const size = Math.round(Math.abs(start * factor) * decimals) / decimals;
+  return size === start ?
+    start :
+    Math.max(kMinSize, roundTo(size, TRANSFORM_DECIMALS));
+}
 
-  return Math.max(kMinSize, size);
+function draggedSide(
+  controls: TransformControls
+): BlockSide | null {
+  const handle = controls.activeHandle;
+
+  return handle?.kind === "axis" ?
+    {
+      axis: handle.axis,
+      direction: handle.direction
+    } :
+    null;
 }

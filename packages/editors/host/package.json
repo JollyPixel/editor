@@ -25,6 +25,10 @@
       "types": "./dist/offline/index.d.ts",
       "default": "./dist/offline/index.js"
     },
+    "./preference-field": {
+      "types": "./dist/ui/preferenceField.d.ts",
+      "default": "./dist/ui/preferenceField.js"
+    },
     "./preferences": {
       "types": "./dist/preferences/hostPreferences.d.ts",
       "default": "./dist/preferences/hostPreferences.js"

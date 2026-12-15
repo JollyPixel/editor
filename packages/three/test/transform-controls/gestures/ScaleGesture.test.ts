@@ -84,6 +84,21 @@ describe("ScaleGesture", () => {
     assertClose(factor.x * 2, 0.5);
   });
 
+  test("stops at the smallest positive step of an offset grid", () => {
+    const gesture = ScaleGesture.begin(
+      createContext(
+        { kind: "axis", axis: "x", direction: 1 },
+        rayAt(1, 0)
+      ),
+      kUnitScale
+    );
+    assert.ok(gesture);
+
+    const factor = new THREE.Vector3();
+    gesture.update(rayAt(-5, 0), 0.5, factor, new THREE.Vector3(-0.2, 0, 0));
+    assertClose(factor.x, 0.3);
+  });
+
   test("scales both in-plane axes together", () => {
     const gesture = ScaleGesture.begin(
       createContext(

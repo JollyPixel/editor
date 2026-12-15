@@ -20,10 +20,16 @@ export const KEY_LIGHT_PRESETS = Object.freeze(
 export type LightingMode = VoxelModelPreferences["lighting"];
 export type KeyLightPreset = VoxelModelPreferences["keyLight"];
 
-export type ViewSettings = VoxelModelPreferences;
-
-export const DEFAULT_VIEW_SETTINGS: ViewSettings =
-  VOXEL_MODEL_PREFERENCES.defaults;
+export type ViewSettings = Pick<
+  VoxelModelPreferences,
+  | "lighting"
+  | "keyLight"
+  | "reflections"
+  | "shadows"
+  | "glow"
+  | "grid"
+  | "highlights"
+>;
 
 export function isLit(
   settings: Pick<ViewSettings, "lighting">
@@ -44,8 +50,9 @@ export class ViewSettingsStore extends Emitter<ViewSettingsEvents> {
   ) {
     super();
     this.#preferences = preferences;
-    this.#settings = preferences.values(VOXEL_MODEL_PREFERENCES);
-    preferences.watch(VOXEL_MODEL_PREFERENCES, (settings) => {
+    this.#settings = this.#read();
+    preferences.watch(VOXEL_MODEL_PREFERENCES, () => {
+      const settings = this.#read();
       if (JSON.stringify(settings) !== JSON.stringify(this.#settings)) {
         this.#settings = settings;
         this.emit("change", settings);
@@ -69,5 +76,27 @@ export class ViewSettingsStore extends Emitter<ViewSettingsEvents> {
     patch: Partial<ViewSettings>
   ): void {
     this.#preferences.update(VOXEL_MODEL_PREFERENCES, patch);
+  }
+
+  #read(): ViewSettings {
+    const {
+      lighting,
+      keyLight,
+      reflections,
+      shadows,
+      glow,
+      grid,
+      highlights
+    } = this.#preferences.values(VOXEL_MODEL_PREFERENCES);
+
+    return {
+      lighting,
+      keyLight,
+      reflections,
+      shadows,
+      glow,
+      grid,
+      highlights
+    };
   }
 }

@@ -198,7 +198,7 @@ export class ModelPage {
     mode: TransformMode
   ): Promise<void> {
     await this.row(name).click();
-    const button = this.toolbar.getByRole("button", { name: mode, exact: true });
+    const button = this.toolbar.getByRole("button", { name: new RegExp(`^${mode} \\(`) });
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
   }

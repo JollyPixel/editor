@@ -54,7 +54,14 @@ function setup() {
     "edit.delete": () => {
       calls.push("delete");
     },
-    ...transformShortcuts({ tool }),
+    ...transformShortcuts({
+      tool,
+      snapping: {
+        toggle: () => {
+          calls.push("snap");
+        }
+      }
+    }),
     ...selectionShortcuts({
       selection,
       blocks,
@@ -118,6 +125,14 @@ describe("voxel-model key bindings", () => {
     }
 
     assert.deepEqual(modes, ["size", "pivot", "scale", "angle", "pos"]);
+  });
+
+  test("toggles snapping on G", () => {
+    const { calls, press } = setup();
+
+    press({ code: "KeyG", key: "g" });
+
+    assert.deepEqual(calls, ["snap"]);
   });
 
   test("Escape clears the selection, then passes the key on", () => {

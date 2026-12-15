@@ -13,7 +13,10 @@ import "@jolly-pixel/ui/elements/button";
 // Import Internal Dependencies
 import "../../../app/sceneIcons.ts";
 import type { SceneEditing } from "../../../editing/SceneEditing.ts";
-import { SCENE_PREFERENCES } from "../../../preferences.ts";
+import {
+  SCENE_PREFERENCES,
+  type ScenePreferences
+} from "../../../preferences.ts";
 
 export interface SceneViewBarEditing {
   preferences: SceneEditing["preferences"];
@@ -25,11 +28,19 @@ export interface SceneViewBarEditing {
 }
 
 interface ViewToggle {
-  field: "grid" | "axes" | "colliders" | "snap";
+  field: "grid" | "axes" | "colliders";
   icon: string;
   label: string;
   disabled?: boolean;
 }
+
+// CONSTANTS
+const kSnapSettings = [
+  "snapTo",
+  "snapMove",
+  "snapRotate",
+  "snapScale"
+] as const satisfies readonly (keyof ScenePreferences)[];
 
 export class SceneViewBar extends LitElement {
   #editing = new SubscriptionController<SceneViewBarEditing>(this, (editing) => {
@@ -116,13 +127,12 @@ export class SceneViewBar extends LitElement {
         ></jolly-button>
       </div>
       <span class="separator" role="separator" aria-orientation="vertical"></span>
-      <div class="group" role="group" aria-label="Snapping">
-        ${this.#toggle(editing, {
-          field: "snap",
-          icon: "view-snap",
-          label: editing.shortcuts.label("Snap", "gizmo.snap")
-        })}
-      </div>
+      <jolly-editor-snap-control
+        label=${editing.shortcuts.label("Snap", "gizmo.snap")}
+        .preferences=${editing.preferences}
+        .scope=${SCENE_PREFERENCES}
+        .settings=${kSnapSettings}
+      ></jolly-editor-snap-control>
     `;
   }
 

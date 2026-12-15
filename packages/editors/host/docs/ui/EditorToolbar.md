@@ -126,6 +126,35 @@ html`
     ></jolly-button>
   </div>
   <span class="separator" role="separator" aria-orientation="vertical"></span>
-  <div class="group" role="group" aria-label="Snapping">…</div>
+  <jolly-editor-snap-control></jolly-editor-snap-control>
 `;
 ```
+
+### Snapping
+
+`<jolly-editor-snap-control>` is the snapping control of the bar: a magnet
+button that turns snapping on and off, and an arrow that opens the snapping
+settings under it, by resting on the arrow or by a click. It edits the fields
+of a preference scope, so the same settings also show on the Settings page.
+
+```ts
+html`
+  <jolly-editor-snap-control
+    label="Snap (G)"
+    toggle="snap"
+    .preferences=${preferences}
+    .scope=${SCENE_PREFERENCES}
+    .settings=${["snapTo", "snapMove", "snapRotate"]}
+  ></jolly-editor-snap-control>
+`;
+```
+
+- `label` names the magnet button. Include the shortcut in it.
+- `toggle` is the key of the boolean field the magnet flips. It defaults to
+  `"snap"`.
+- `settings` lists the keys shown in the popover, in order: boolean, enum and
+  range fields. Other keys are skipped.
+- The control follows the preferences, and draws nothing until `preferences`
+  and `scope` are both set.
+- The popover stays open after a field was clicked, until a click outside or
+  <kbd>Escape</kbd>.

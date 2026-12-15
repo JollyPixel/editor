@@ -6,7 +6,11 @@ import {
   type Axis,
   AXES
 } from "../../common/math/axes.ts";
-import { snapValue } from "../../common/math/snap.ts";
+import {
+  type SnapStep,
+  resolveSnapStep,
+  snapValue
+} from "../../common/math/snap.ts";
 import { PLANE_AXES } from "../handles/handleId.ts";
 import {
   type GestureContext,
@@ -19,6 +23,7 @@ import {
 // CONSTANTS
 const kMinFactor = 1e-3;
 const kStartEpsilon = 1e-6;
+const kSnapEpsilon = 1e-6;
 
 const kDirection = new THREE.Vector3();
 const kHit = new THREE.Vector3();
@@ -67,19 +72,23 @@ export class ScaleGesture {
 
   static begin(
     context: GestureContext,
-    startScale: THREE.Vector3
+    startScale: THREE.Vector3,
+    extent: THREE.Vector3 | null = null
   ): ScaleGesture | null {
     const { handle } = context;
     const plane = new THREE.Plane();
-    let axes: readonly Axis[] = AXES;
-    let direction: THREE.Vector3 | null = null;
+    let axes: readonly Axis[];
+    let measureFrom: (startHit: THREE.Vector3) => ScaleMeasure | null;
 
     if (handle.kind === "axis") {
-      direction = frameAxis(context, handle.axis, new THREE.Vector3());
+      const direction = frameAxis(context, handle.axis, new THREE.Vector3());
       if (!axisDragPlane(context, direction, plane)) {
         return null;
       }
       axes = [handle.axis];
+      measureFrom = (startHit) => (extent === null ?
+        ratioMeasure(context, startHit, direction) :
+        extentMeasure(context, startHit, direction, extent[handle.axis]));
     }
     else if (handle.kind === "plane") {
       frameAxis(context, handle.normal, kDirection);
@@ -87,12 +96,15 @@ export class ScaleGesture {
         return null;
       }
       axes = PLANE_AXES[handle.normal];
+      measureFrom = (startHit) => ratioMeasure(context, startHit, null);
     }
     else if (handle.kind === "center") {
       plane.setFromNormalAndCoplanarPoint(
         viewDirection(context, kDirection),
         context.origin
       );
+      axes = AXES;
+      measureFrom = () => growDirectionMeasure(context);
     }
     else {
       return null;
@@ -103,9 +115,7 @@ export class ScaleGesture {
     }
 
     const startHit = kHit.clone();
-    const measure = handle.kind === "center"
-      ? growDirectionMeasure(context)
-      : ratioMeasure(context, startHit, direction);
+    const measure = measureFrom(startHit);
     if (measure === null) {
       return null;
     }
@@ -122,8 +132,9 @@ export class ScaleGesture {
 
   update(
     ray: THREE.Ray,
-    snap: number | null,
-    target: THREE.Vector3
+    snap: SnapStep,
+    target: THREE.Vector3,
+    grid: THREE.Vector3 | null = null
   ): boolean {
     if (ray.intersectPlane(this.#plane, kHit) === null) {
       return false;
@@ -132,7 +143,12 @@ export class ScaleGesture {
     const factor = Math.max(this.#factorAt(kHit), kMinFactor);
     target.setScalar(1);
     for (const axis of this.#axes) {
-      target[axis] = this.#snappedFactor(axis, factor, snap);
+      target[axis] = this.#snappedFactor(
+        axis,
+        factor,
+        resolveSnapStep(snap, axis),
+        grid?.[axis] ?? 0
+      );
     }
 
     return true;
@@ -158,16 +174,22 @@ export class ScaleGesture {
   #snappedFactor(
     axis: Axis,
     factor: number,
-    snap: number | null
+    step: number,
+    offset: number
   ): number {
-    const start = this.#startScale[axis];
-    if (snap === null || start === 0) {
+    const start = Math.abs(this.#startScale[axis]);
+    if (step <= 0 || start === 0) {
       return factor;
     }
 
-    const snapped = snapValue(start * factor, snap);
+    const snapped = snapValue(start * factor, step, offset);
+    if (snapped > kSnapEpsilon) {
+      return snapped / start;
+    }
 
-    return (snapped === 0 ? Math.sign(start) * snap : snapped) / start;
+    const smallest = THREE.MathUtils.euclideanModulo(offset, step);
+
+    return (smallest > kSnapEpsilon ? smallest : step) / start;
   }
 }
 
@@ -188,6 +210,24 @@ function ratioMeasure(
     kind: "ratio",
     direction,
     start
+  };
+}
+
+function extentMeasure(
+  context: GestureContext,
+  startHit: THREE.Vector3,
+  direction: THREE.Vector3,
+  extent: number
+): ScaleMeasure | null {
+  const reach = kHit.subVectors(startHit, context.origin).dot(direction);
+  if (Math.abs(reach) < kStartEpsilon || extent < kStartEpsilon) {
+    return null;
+  }
+
+  return {
+    kind: "offset",
+    direction: direction.clone().multiplyScalar(Math.sign(reach)),
+    size: extent
   };
 }
 

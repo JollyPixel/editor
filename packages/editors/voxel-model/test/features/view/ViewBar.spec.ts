@@ -16,12 +16,20 @@ import type {
 
 // Import Internal Dependencies
 import "../../../src/features/view/ViewBar.ts";
+import { TransformSnapping } from "../../../src/features/transform/snapping/TransformSnapping.ts";
+import { TransformTool } from "../../../src/features/transform/TransformTool.ts";
 import { ViewSettingsStore } from "../../../src/state/index.ts";
+import {
+  animateTarget,
+  buildTarget
+} from "../../fixtures/transformTargets.ts";
 
 async function mountViewBar(
   linked = false
 ) {
-  const view = new ViewSettingsStore(new Preferences());
+  const preferences = new Preferences();
+  const tool = new TransformTool(buildTarget());
+  const view = new ViewSettingsStore(preferences);
   const bar = document.createElement("jolly-model-editor-view-bar");
   document.body.append(bar);
   bar.attach({
@@ -29,11 +37,17 @@ async function mountViewBar(
     environment: {
       linked,
       subscribe: () => () => undefined
+    },
+    snapping: new TransformSnapping({ preferences, tool }),
+    shortcuts: {
+      label: (text) => `${text} (G)`,
+      subscribe: () => () => undefined
     }
   });
   await bar.updateComplete;
 
   return {
+    tool,
     view,
     bar,
     button(
@@ -128,6 +142,21 @@ describe("ViewBar", () => {
       assert.equal(view.settings[field], false, field);
       assert.equal(button(field).pressed, false, field);
     }
+  });
+
+  test("edits the snapping of the tool's target, without a size step while animating", async() => {
+    const { tool, bar } = await mountViewBar();
+    const control = bar.renderRoot.querySelector("jolly-editor-snap-control");
+    assert.ok(control);
+    assert.equal(control.label, "Snap (G)");
+    assert.equal(control.toggle, "snap");
+    assert.ok(control.settings.includes("snapSize"));
+
+    tool.use(animateTarget());
+    await bar.updateComplete;
+
+    assert.equal(control.toggle, "snapAnimate");
+    assert.equal(control.settings.includes("snapSize"), false);
   });
 
   test("disables shadows and reflections under flat lighting", async() => {
