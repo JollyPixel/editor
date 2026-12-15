@@ -10,6 +10,7 @@ import {
 } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_TECHNIQUES,
+  type DecodedMaterialImage,
   type MaterialImage,
   type MaterialMap,
   type MaterialSurface
@@ -21,12 +22,9 @@ import {
   TextureLeases,
   type TextureLease
 } from "#src/features/materials/model/TextureLeases.ts";
-import {
-  MaterialTextures,
-  type DecodedImage
-} from "#src/features/materials/rendering/MaterialTextures.ts";
+import { MaterialTextures } from "#src/features/materials/rendering/MaterialTextures.ts";
 
-interface LabelledImage extends DecodedImage {
+interface LabelledImage extends DecodedMaterialImage {
   readonly label: string;
 }
 

@@ -33,10 +33,7 @@ import {
   type TerrainAccessSource
 } from "../access/TerrainAccess.ts";
 import type { TerrainEditing } from "../editing/TerrainEditing.ts";
-import {
-  decodeMaterialImage,
-  MaterialTextures
-} from "../features/materials/rendering/MaterialTextures.ts";
+import { MaterialTextures } from "../features/materials/rendering/MaterialTextures.ts";
 import type { MaterialSelection } from "../state/MaterialSelection.ts";
 import type { TextureLeases } from "../features/materials/model/TextureLeases.ts";
 import { ChunkDragTool } from "../features/chunks/ChunkDragTool.ts";
@@ -174,7 +171,6 @@ export class TerrainEditorScene extends Systems.Scene {
       document: this.#document,
       view,
       leases: this.#leases,
-      decode: decodeMaterialImage,
       failed: (assetId, error) => console.warn(`[terrain] Texture ${assetId} cannot be drawn.`, error)
     });
     this.#disposables.push(() => materialTextures.dispose());
