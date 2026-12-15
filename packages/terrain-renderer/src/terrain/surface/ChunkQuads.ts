@@ -6,10 +6,7 @@ import {
 } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
-import {
-  mergeRanges,
-  type HeightRange
-} from "../chunk/HeightRange.ts";
+import { HeightRange } from "../chunk/HeightRange.ts";
 import type { TerrainChunk } from "../chunk/TerrainChunk.ts";
 import {
   CHUNK_SAMPLES,
@@ -51,7 +48,7 @@ export class ChunkQuads {
   }
 
   get heightRange(): HeightRange {
-    return mergeRanges(this.#blocks.map((block) => block.heightRange)) ?? this.chunk.heightRange;
+    return HeightRange.union(this.#blocks.map((block) => block.heightRange)) ?? this.chunk.heightRange;
   }
 
   triangles(
@@ -59,15 +56,15 @@ export class ChunkQuads {
     gridZ: number
   ): readonly Triangle[] {
     const [c00, c10, c01, c11] = this.#corners;
-    this.#place(c00, gridX, gridZ);
-    this.#place(c10, gridX + 1, gridZ);
-    this.#place(c01, gridX, gridZ + 1);
-    this.#place(c11, gridX + 1, gridZ + 1);
+    this.corner(c00, gridX, gridZ);
+    this.corner(c10, gridX + 1, gridZ);
+    this.corner(c01, gridX, gridZ + 1);
+    this.corner(c11, gridX + 1, gridZ + 1);
 
     return quadDiagonal(gridX, gridZ) === "main" ? this.#main : this.#anti;
   }
 
-  #place(
+  corner(
     corner: Vec3,
     gridX: number,
     gridZ: number

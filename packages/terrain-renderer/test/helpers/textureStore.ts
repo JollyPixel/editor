@@ -37,7 +37,7 @@ export function textureStoreSetup() {
       base = 0
     ) {
       const coord = new ChunkCoord(x, z);
-      terrain.addChunk(coord, rampHeights(base));
+      terrain.addChunk(coord, { heights: rampHeights(base) });
       store.chunkAdded(coord);
 
       return coord;

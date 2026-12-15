@@ -11,12 +11,17 @@ import {
   type AssetKindHandler
 } from "#src/index.ts";
 import { UnknownAssetError } from "#src/storage/writer/errors/UnknownAssetError.ts";
-import { archiveProject } from "../../helpers/archive.ts";
+import {
+  ARCHIVE_ACTOR,
+  archiveProject
+} from "../../helpers/archive.ts";
 import { text } from "../../helpers/bytes.ts";
 import {
   liveLinkHandler,
+  tileHandler,
   type LinkCommand,
-  type LinkState
+  type LinkState,
+  type TileState
 } from "../../helpers/kinds.ts";
 
 interface BuiltLinks {
@@ -45,6 +50,17 @@ function builtLinks(
   };
 
   return links;
+}
+
+function builtTiles() {
+  return {
+    ...tileHandler(),
+    build: {
+      build: (state: TileState) => Promise.resolve(
+        new TextEncoder().encode(JSON.stringify([...state.tiles]))
+      )
+    }
+  };
 }
 
 describe("AssetBuilds", () => {
@@ -104,6 +120,35 @@ describe("AssetBuilds", () => {
     const reverted = (await builds.build(map)).unwrap();
     assert.strictEqual(text(reverted.bytes), "GRASS");
     assert.strictEqual(links.builds, 3);
+  });
+
+  test("builds a closed asset from its manifest and its stored parts", async() => {
+    await using project = await archiveProject({ handlers: [builtTiles()] });
+    const { writer, builds } = project.backend;
+    const { assetId } = (await writer.create({
+      path: "w.tiles",
+      actor: ARCHIVE_ACTOR
+    })).unwrap();
+    await project.backend.flush(assetId);
+
+    const built = (await builds.build(assetId)).unwrap();
+
+    assert.strictEqual(text(built.bytes), "[[\"a\",\"grass\"]]");
+  });
+
+  test("builds a closed asset whose manifest lists a part without a file", async() => {
+    await using project = await archiveProject({ handlers: [builtTiles()] });
+    const { writer, builds } = project.backend;
+    const { assetId } = (await writer.create({
+      path: "w.tiles",
+      data: new TextEncoder().encode("a"),
+      actor: ARCHIVE_ACTOR
+    })).unwrap();
+    await project.backend.flush(assetId);
+
+    const built = (await builds.build(assetId)).unwrap();
+
+    assert.strictEqual(text(built.bytes), "[[\"a\",\"\"]]");
   });
 
   test("refuses a kind without a build", async() => {

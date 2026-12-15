@@ -58,6 +58,38 @@ export class ChunkCoord {
     ];
   }
 
+  squaredDistanceTo(
+    other: ChunkCoord
+  ): number {
+    return (other.x - this.x) ** 2 + (other.z - this.z) ** 2;
+  }
+
+  reaches(
+    other: ChunkCoord,
+    radius: number
+  ): boolean {
+    return this.squaredDistanceTo(other) <= radius * radius;
+  }
+
+  ringDistanceTo(
+    other: ChunkCoord
+  ): number {
+    return Math.max(Math.abs(other.x - this.x), Math.abs(other.z - this.z));
+  }
+
+  * ring(
+    radius: number
+  ): IterableIterator<ChunkCoord> {
+    for (let z = this.z - radius; z <= this.z + radius; z++) {
+      for (let x = this.x - radius; x <= this.x + radius; x++) {
+        const coord = new ChunkCoord(x, z);
+        if (this.ringDistanceTo(coord) === radius) {
+          yield coord;
+        }
+      }
+    }
+  }
+
   equals(
     other: ChunkCoord
   ): boolean {

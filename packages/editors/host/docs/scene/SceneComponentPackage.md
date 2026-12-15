@@ -3,7 +3,8 @@
 The contract a package implements to add component types to the scene editor.
 The `scene` entry holds types, the `FormRows` builder, the
 `SharedSceneViewers` resolver, the [contribution](#contributions) helpers,
-`SCENE_COMPONENT_CATEGORIES` and
+`SCENE_COMPONENT_CATEGORIES`,
+[`TEXTURE_DOCUMENT_KIND`](#texturedocument) and
 [`registerKindIcon`](../shell/Shell.md#other-helpers).
 
 ```ts
@@ -434,3 +435,23 @@ components show that asset.
   viewer.
 - `ready()` returns the viewer's `ready`, opening the viewer when no component
   holds it yet. A viewer opened that way stays open until `dispose()`.
+
+## TextureDocument
+
+```ts
+class TextureDocument extends SnapshotDocument<Uint8Array, Uint8Array | null> {
+  get bytes(): Uint8Array | null;
+}
+
+const TEXTURE_DOCUMENT_KIND: CommandDocumentKind<
+  "texture",
+  TextureDocument,
+  AssetRoomNotice
+>;
+```
+
+The read-only document of a `texture` asset, for editors and scene asset
+sources that draw images. `bytes` is the encoded image file, or `null` until
+it loads and when the file is empty. List `TEXTURE_DOCUMENT_KIND` in
+`documentKinds` rather than your own: leasing one texture with two different
+document kinds throws `AssetDocumentConflictError`.

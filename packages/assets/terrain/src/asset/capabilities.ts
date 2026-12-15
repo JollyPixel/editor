@@ -2,7 +2,7 @@
 import { defineCapabilities } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
-import type { TerrainCommandAction } from "../network/types.ts";
+import type { TerrainCommandAction } from "../model/types.ts";
 
 // CONSTANTS
 export const TERRAIN_CAPABILITIES = defineCapabilities<TerrainCommandAction>()([

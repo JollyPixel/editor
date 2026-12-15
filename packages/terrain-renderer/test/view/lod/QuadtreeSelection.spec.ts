@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { resampleHeights } from "#src/terrain/chunk/resample.ts";
-import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/OverviewMap.ts";
+import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/grid/overviewGrid.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import { LodRanges } from "#src/view/lod/LodRanges.ts";
@@ -247,7 +247,7 @@ describe("QuadtreeSelection", () => {
   test("a camera close to a raised chunk sees leaves over it", () => {
     const terrain = stripTerrain(4);
     terrain.removeChunk(new ChunkCoord(2, 0));
-    terrain.addChunk(new ChunkCoord(2, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(600));
+    terrain.addChunk(new ChunkCoord(2, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(600) });
     const nodes = new QuadtreeSelection(terrain).select({ x: 150, y: 601, z: 30 });
 
     assert.equal(nodesAt(nodes, 150, 30)[0].level, 0);

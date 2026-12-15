@@ -1,47 +1,19 @@
 // Import Third-party Dependencies
+import { TEXTURE_ASSET } from "@jolly-pixel/asset-server";
 import {
-  TEXTURE_ASSET,
-  TEXTURE_KIND,
-  type AssetRoomNotice
-} from "@jolly-pixel/asset-server";
-import { resolveBinarySnapshot } from "@jolly-pixel/asset-server/client";
-import type { SceneAssetSource } from "@jolly-pixel/editor.host/scene";
-import { SnapshotDocument } from "@jolly-pixel/history";
-import {
-  commandDocumentKind,
-  type CommandDocumentKind
-} from "@jolly-pixel/network/client";
+  TEXTURE_DOCUMENT_KIND,
+  type SceneAssetSource
+} from "@jolly-pixel/editor.host/scene";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import { LeasedAssets } from "./LeasedAssets.ts";
 
-class TextureDocument extends SnapshotDocument<
-  Uint8Array,
-  Uint8Array | null
-> {
-  constructor() {
-    super(null, (bytes) => (bytes.byteLength === 0 ? null : bytes));
-  }
-}
-
-// CONSTANTS
-const kTextureDocumentKind: CommandDocumentKind<
-  typeof TEXTURE_KIND,
-  TextureDocument,
-  AssetRoomNotice
-> = commandDocumentKind({
-  kind: TEXTURE_KIND,
-  createDocument: () => new TextureDocument(),
-  keys: () => [],
-  resolveSnapshot: resolveBinarySnapshot
-});
-
 export const TEXTURE_ASSETS: SceneAssetSource<THREE.Texture> = {
   descriptor: TEXTURE_ASSET,
-  documentKinds: [kTextureDocumentKind],
+  documentKinds: [TEXTURE_DOCUMENT_KIND],
   open: (session, updates) => new LeasedAssets(updates, {
-    open: (assetId) => session.assets.open(kTextureDocumentKind, assetId),
+    open: (assetId) => session.assets.open(TEXTURE_DOCUMENT_KIND, assetId),
     async decode(
       bytes: Uint8Array
     ): Promise<THREE.Texture> {

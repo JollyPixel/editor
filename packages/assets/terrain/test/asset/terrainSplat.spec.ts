@@ -7,10 +7,7 @@ import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
 import { ChunkCoord } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  encodeSplatBytes,
-  terrainAssetKind
-} from "#src/index.ts";
+import { terrainAssetKind } from "#src/index.ts";
 import {
   networkCommand,
   paint,
@@ -22,10 +19,10 @@ describe("terrain splat", () => {
     const room = new LiveAssetRoom(terrainAssetKind());
     await room.connect("A");
     room.take("A");
-    const unbalanced = splatTile(4);
-    unbalanced.weights[0] = 200;
+    const unbalanced = splatTile(4).encode();
+    unbalanced[unbalanced.length / 2] = 200;
     const valid = paint(0, 0, { 2: 4 });
-    const invalid = { x: 0, z: 0, tile: 1, splat: encodeSplatBytes(unbalanced) };
+    const invalid = { x: 0, z: 0, tile: 1, splat: unbalanced };
     assert.ok(valid.action === "splat-patched");
 
     await room.receive("A", networkCommand({ action: "splat-patched", tiles: [...valid.tiles, invalid] }));

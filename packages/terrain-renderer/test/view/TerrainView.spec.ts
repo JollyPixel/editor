@@ -3,11 +3,13 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { Emitter } from "@openally/emitt";
 import * as THREE from "three";
 
 // Import Internal Dependencies
 import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
+import type { TerrainEvents } from "#src/terrain/TerrainEvents.ts";
 import {
   TILE_SAMPLE_COUNT,
   TileCoord,
@@ -93,7 +95,8 @@ describe("TerrainView", () => {
 
   test("tiles raised after a frame refine the nodes over them on the next frame", () => {
     const terrain = stripTerrain(4);
-    const view = new TerrainView(terrain);
+    const changes = new Emitter<TerrainEvents>();
+    const view = new TerrainView(terrain, { changes });
     const eye = camera({ x: 150, y: 601, z: 30 }, { x: 150, y: 0, z: 31 });
     view.update(eye);
 
@@ -105,7 +108,7 @@ describe("TerrainView", () => {
     for (const tile of tiles) {
       terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(600));
     }
-    view.tilesChanged(tiles);
+    changes.emit("tilesChanged", "heights", tiles);
     const under = view.update(eye).filter((node) => node.x <= 150 && node.x + node.size > 150);
 
     assert.deepEqual(under.map(({ level }) => level), [0]);
@@ -117,6 +120,83 @@ describe("TerrainView", () => {
 
     assert.ok(selected.length > 0);
     assert.ok(selected.every((node) => node.x + node.size > 600));
+  });
+
+  test("a moved, turned and scaled terrain selects what the same view of it at the origin selects", () => {
+    const eye = { x: 10, y: 30, z: -40 };
+    const target = { x: 600, y: 0, z: 32 };
+    const expected = new TerrainView(stripTerrain(20)).update(camera(eye, target));
+
+    const view = new TerrainView(stripTerrain(20));
+    const placement = new THREE.Group();
+    placement.position.set(500, 20, -300);
+    placement.rotation.y = 1;
+    placement.scale.setScalar(2);
+    placement.add(view.root);
+    placement.updateMatrixWorld();
+    const placed = camera(
+      new THREE.Vector3().copy(eye).applyMatrix4(placement.matrixWorld),
+      new THREE.Vector3().copy(target).applyMatrix4(placement.matrixWorld)
+    );
+    const selected = view.update(placed);
+
+    assert.ok(selected.length > 0);
+    assert.deepEqual(selected, expected);
+    assert.ok(view.eye.distanceTo(eye) < 1e-3);
+  });
+
+  test("a terrain casting shadows keeps the nodes behind the camera", () => {
+    const view = new TerrainView(stripTerrain(20), { castShadow: true });
+    const selected = view.update(camera({ x: 640, y: 30, z: 32 }, { x: 1280, y: 0, z: 32 }));
+
+    assert.ok(selected.some((node) => node.x + node.size < 600));
+    assert.ok(batches(view).every((mesh) => mesh.castShadow));
+  });
+
+  test("without a camera every node is drawn, finest around the middle", () => {
+    const view = new TerrainView(stripTerrain(20));
+    const selected = view.update(null);
+    const area = selected.reduce((sum, { size }) => sum + size ** 2, 0);
+    const middle = selected.filter(({ x, size }) => x <= 640 && x + size > 640);
+
+    assert.deepEqual(view.eye.toArray(), [640, 0, 32]);
+    assert.ok(area >= 1280 * 64);
+    assert.ok(middle.every(({ level }) => level === 0));
+  });
+
+  test("the bounds cover every known chunk and follow edits", () => {
+    const terrain = stripTerrain(2);
+    const changes = new Emitter<TerrainEvents>();
+    const view = new TerrainView(terrain, { changes });
+    const placement = new THREE.Group();
+    placement.position.set(100, 0, 0);
+    placement.add(view.root);
+    const tile = new TileCoord(new ChunkCoord(0, 0), 0, 0);
+    terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(12));
+    changes.emit("tilesChanged", "heights", [tile]);
+    view.update(null);
+    const box = new THREE.Box3().expandByObject(placement);
+
+    assert.deepEqual(box.min.toArray(), [100, 0, 0]);
+    assert.deepEqual(box.max.toArray(), [228, 12, 64]);
+  });
+
+  test("a raycaster hits the surface once, in world space", () => {
+    const view = new TerrainView(stripTerrain(2));
+    const placement = new THREE.Group();
+    placement.position.set(0, 5, 0);
+    placement.scale.setScalar(2);
+    placement.add(view.root);
+    placement.updateMatrixWorld();
+    const down = new THREE.Vector3(0, -1, 0);
+    const raycaster = new THREE.Raycaster(new THREE.Vector3(50, 25, 50), down);
+    const hits = raycaster.intersectObject(placement);
+
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].distance, 20);
+    assert.deepEqual(hits[0].point.toArray(), [50, 5, 50]);
+    raycaster.far = 10;
+    assert.deepEqual(raycaster.intersectObject(placement), []);
   });
 
   test("more nodes than the initial capacity still all get an instance", () => {

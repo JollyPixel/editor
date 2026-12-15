@@ -1,6 +1,8 @@
 // Import Third-party Dependencies
-import { GROUND_MATERIAL } from "@jolly-pixel/asset.terrain";
-import { CHUNK_SAMPLES } from "@jolly-pixel/terrain.renderer";
+import {
+  CHUNK_SAMPLES,
+  GROUND_MATERIAL
+} from "@jolly-pixel/terrain.renderer";
 import { measureBox } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies

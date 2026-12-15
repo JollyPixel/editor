@@ -6,16 +6,16 @@ import {
   openEditor
 } from "@jolly-pixel/e2e/editor";
 import {
-  DEFAULT_MATERIAL_PROPERTIES,
-  encodeHeightBytes,
   TERRAIN_FILE,
-  GROUND_MATERIAL,
   TERRAIN_FILE_VERSION,
   TERRAIN_KIND
 } from "@jolly-pixel/asset.terrain";
 import {
-  chunkResolution,
   CHUNK_SAMPLES,
+  ChunkGrid,
+  DEFAULT_MATERIAL_PROPERTIES,
+  encodeHeightBytes,
+  GROUND_MATERIAL,
   type ChunkTier
 } from "@jolly-pixel/terrain.renderer";
 import { encodeBase64 } from "@jolly-pixel/utils";
@@ -65,7 +65,7 @@ function chunkHeights(
   chunkZ: number,
   tier: ChunkTier
 ): string {
-  const resolution = chunkResolution(tier);
+  const { resolution } = ChunkGrid.at(tier);
   const heights = new Float32Array(resolution * resolution);
   for (let gridZ = 0; gridZ < resolution; gridZ++) {
     for (let gridX = 0; gridX < resolution; gridX++) {
@@ -85,7 +85,7 @@ function refinedHoles(
   chunkZ: number,
   tier: ChunkTier
 ): string {
-  const quads = chunkResolution(tier);
+  const quads = ChunkGrid.at(tier).resolution;
   const holes = new Uint8Array(quads * quads / 8);
   const first = {
     x: (REFINED_HOLE.x - chunkX * CHUNK_SAMPLES) * tier,

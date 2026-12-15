@@ -7,7 +7,7 @@ import type { Vector3Like } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
 import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
-import { chunkResolution } from "#src/terrain/grid/chunkTier.ts";
+import { ChunkGrid } from "#src/terrain/grid/ChunkGrid.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   raycastTerrain,
@@ -17,7 +17,7 @@ import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
 
 // CONSTANTS
 const kTier = 2;
-const kResolution = chunkResolution(kTier);
+const kResolution = ChunkGrid.at(kTier).resolution;
 const kMarchStep = 0.005;
 
 function refinedTerrain(
@@ -30,7 +30,7 @@ function refinedTerrain(
     const [gridX, gridZ] = key.split(",").map(Number);
     heights[gridZ * kResolution + gridX] = height;
   }
-  terrain.addChunk(new ChunkCoord(1, 0), heights);
+  terrain.addChunk(new ChunkCoord(1, 0), { heights });
 
   return terrain;
 }

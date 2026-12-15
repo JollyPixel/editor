@@ -1,8 +1,12 @@
 // Import Third-party Dependencies
 import {
   CHUNK_TIERS,
+  FALLOFF_CURVES,
   HEIGHT_RANGE,
-  type ChunkTier
+  HOLE_MODES,
+  type ChunkTier,
+  type FalloffCurve,
+  type HoleMode
 } from "@jolly-pixel/terrain.renderer";
 import {
   MemoryStorageAdapter,
@@ -19,15 +23,6 @@ import {
   CHUNK_MODES,
   type ChunkMode
 } from "../features/chunks/model/ChunkDrag.ts";
-import {
-  HOLE_MODES,
-  type HoleMode
-} from "../features/holes/model/holeStamp.ts";
-import {
-  FALLOFF_CURVES,
-  type FalloffCurve
-} from "../features/brush/model/falloff.ts";
-import { SCULPT_TOOLS } from "../features/sculpt/model/sculptStamp.ts";
 
 // CONSTANTS
 const kStorageKey = "terrain:sculpt";
@@ -36,6 +31,7 @@ export const BRUSH_SIZE = Object.freeze({ min: 0.5, max: 128 });
 export const BRUSH_SPACING = Object.freeze({ min: 0.05, max: 1 });
 export const FLATTEN_TARGETS = ["press", "fixed"] as const;
 export const TERRACE_STEP = Object.freeze({ min: 0.25, max: 256 });
+export const SCULPT_TOOLS = ["raise", "smooth", "flatten", "terrace"] as const;
 export const BRUSH_TOOLS = Object.freeze([...SCULPT_TOOLS, "ramp", "paint", "holes", "chunks"] as const);
 export const STRENGTH_OPTIONS: Readonly<Record<BrushTool, StrengthOption | null>> = Object.freeze({
   raise: "strength",
@@ -49,6 +45,7 @@ export const STRENGTH_OPTIONS: Readonly<Record<BrushTool, StrengthOption | null>
 });
 
 export type FlattenTarget = typeof FLATTEN_TARGETS[number];
+export type SculptTool = typeof SCULPT_TOOLS[number];
 export type BrushTool = typeof BRUSH_TOOLS[number];
 export type StrengthOption = "strength" | "paintStrength";
 
@@ -118,7 +115,7 @@ export class SculptSettings extends Emitter<SculptSettingsEvents> {
       falloff: choice("falloff", FALLOFF_CURVES),
       spacing: clamp(number("spacing"), BRUSH_SPACING.min, BRUSH_SPACING.max),
       flattenTarget: choice("flattenTarget", FLATTEN_TARGETS),
-      flattenHeight: clamp(number("flattenHeight"), HEIGHT_RANGE.min, HEIGHT_RANGE.max),
+      flattenHeight: HEIGHT_RANGE.clamp(number("flattenHeight")),
       terraceStep: clamp(number("terraceStep"), TERRACE_STEP.min, TERRACE_STEP.max),
       terraceSharpness: clamp(number("terraceSharpness"), 0, 1),
       holeMode: choice("holeMode", HOLE_MODES),

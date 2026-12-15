@@ -4,12 +4,11 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import {
-  GROUND_MATERIAL,
-  TerrainDocument
-} from "@jolly-pixel/asset.terrain/client";
+import { TextureDocument } from "@jolly-pixel/editor.host/scene";
+import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_TECHNIQUES,
+  GROUND_MATERIAL,
   type DecodedMaterialImage,
   type MaterialImage,
   type MaterialMap,
@@ -17,7 +16,6 @@ import {
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import { TextureDocument } from "#src/features/materials/model/TextureDocument.ts";
 import {
   TextureLeases,
   type TextureLease

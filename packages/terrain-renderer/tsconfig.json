@@ -2,6 +2,12 @@
   "extends": "../../tsconfig/lib.json",
   "references": [
     {
+      "path": "../asset"
+    },
+    {
+      "path": "../physics"
+    },
+    {
       "path": "../ecs"
     },
     {

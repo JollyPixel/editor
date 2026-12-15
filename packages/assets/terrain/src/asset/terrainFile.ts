@@ -1,21 +1,27 @@
 // Import Third-party Dependencies
-import { InvalidEntryError } from "@jolly-pixel/asset.common";
-import { ChunkCoord } from "@jolly-pixel/terrain.renderer";
+import {
+  ChunkCoord,
+  InvalidTerrainEntryError,
+  type ChunkEntry,
+  type TerrainManifest
+} from "@jolly-pixel/terrain.renderer";
 import {
   decodeBase64,
   encodeBase64
 } from "@jolly-pixel/utils";
+import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import {
-  TERRAIN_FILE_VERSION,
-  type TerrainFile
-} from "./terrain.ts";
-import type {
-  ChunkEntry,
-  TerrainManifest
-} from "../network/types.ts";
+import { buildManifestSchema } from "../model/TerrainManifest.schema.ts";
 
+// CONSTANTS
+export const TERRAIN_FILE_VERSION = 1;
+
+export const terrainFileSchema = z.extend(buildManifestSchema(z.string()), {
+  version: z.literal(TERRAIN_FILE_VERSION)
+});
+
+export type TerrainFile = z.infer<typeof terrainFileSchema>;
 type ChunkFileEntry = TerrainFile["chunks"][number];
 
 export function terrainFile(
@@ -66,7 +72,7 @@ function bytesOrThrow(
 ): Uint8Array {
   const bytes = decodeBase64(encoded);
   if (bytes === null) {
-    throw new InvalidEntryError("chunk", coord.key, "holds invalid base64");
+    throw new InvalidTerrainEntryError("chunk", coord.key, "holds invalid base64");
   }
 
   return bytes;

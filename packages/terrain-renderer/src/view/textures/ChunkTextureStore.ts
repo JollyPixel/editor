@@ -6,17 +6,21 @@ import type {
   ChunkCoord,
   ChunkKey
 } from "../../terrain/grid/ChunkCoord.ts";
-import type { ChunkTier } from "../../terrain/grid/chunkTier.ts";
+import type { ChunkTier } from "../../terrain/grid/ChunkGrid.ts";
 import {
   isOverviewTile,
   OVERVIEW_SAMPLE_COUNT,
   OVERVIEW_SAMPLES
-} from "../../terrain/OverviewMap.ts";
+} from "../../terrain/grid/overviewGrid.ts";
 import {
-  SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
   SPLAT_TEXELS
 } from "../../terrain/chunk/SplatMap.ts";
+import { SPLAT_CHANNELS } from "../../terrain/chunk/SplatTexels.ts";
+import {
+  CHUNK_COORDINATE_RANGE,
+  MAX_LOADED_CHUNKS
+} from "../../terrain/ChunkPlacement.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
 import type { TileCoord } from "../../terrain/grid/TileCoord.ts";
 import {
@@ -36,13 +40,12 @@ import { RefinedPool } from "./RefinedPool.ts";
 import {
   configureNearest,
   createTierArrays,
-  MAX_CHUNK_LAYERS,
   type RefinedTier,
   type TierArrays
 } from "./TierArrays.ts";
 
 // CONSTANTS
-export const LOOKUP_SIZE = 256;
+export const LOOKUP_SIZE = CHUNK_COORDINATE_RANGE.max - CHUNK_COORDINATE_RANGE.min + 1;
 export const OVERVIEW_TEXTURE_SIZE = LOOKUP_SIZE * OVERVIEW_SAMPLES;
 export const TIER_LAYER_STRIDE = 512;
 export const HIGHLIGHT_FLAG = 8;
@@ -84,7 +87,7 @@ export class ChunkTextureStore {
   #base: TierArrays;
   #lookupData = new Float32Array(LOOKUP_SIZE * LOOKUP_SIZE * kLookupComponents);
   #overviewData = new Float32Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE * kOverviewComponents);
-  #splatData = new Uint8Array(kSplatLayerBytes * MAX_CHUNK_LAYERS);
+  #splatData = new Uint8Array(kSplatLayerBytes * MAX_LOADED_CHUNKS);
   #layers = new Map<ChunkKey, ChunkLayer>();
   #highlighted = new Map<ChunkKey, ChunkCoord>();
   #freeLayers: number[] = [];
@@ -96,14 +99,14 @@ export class ChunkTextureStore {
   ) {
     this.#terrain = terrain;
     this.#replaced = options.replaced ?? (() => undefined);
-    this.#base = createTierArrays(1, MAX_CHUNK_LAYERS);
+    this.#base = createTierArrays(1, MAX_LOADED_CHUNKS);
     this.heights = this.#base.heights;
     this.holes = this.#base.holes;
     this.splat = new THREE.DataArrayTexture(
       this.#splatData,
       SPLAT_TEXELS,
       SPLAT_TEXELS * 2,
-      MAX_CHUNK_LAYERS
+      MAX_LOADED_CHUNKS
     );
     this.splat.format = THREE.RGBAFormat;
     this.splat.type = THREE.UnsignedByteType;
@@ -130,7 +133,7 @@ export class ChunkTextureStore {
       THREE.FloatType
     );
     configureNearest(this.overview);
-    for (let layer = MAX_CHUNK_LAYERS - 1; layer >= 0; layer--) {
+    for (let layer = MAX_LOADED_CHUNKS - 1; layer >= 0; layer--) {
       this.#freeLayers.push(layer);
     }
   }
@@ -184,7 +187,7 @@ export class ChunkTextureStore {
     this.#claimSlot(coord);
     const layer = this.#freeLayers.pop();
     if (layer === undefined) {
-      throw new RangeError(`A terrain view holds at most ${MAX_CHUNK_LAYERS} chunks.`);
+      throw new RangeError(`A terrain view holds at most ${MAX_LOADED_CHUNKS} chunks.`);
     }
 
     this.#place(coord, layer, chunk.tier);

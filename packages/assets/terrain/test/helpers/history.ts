@@ -4,8 +4,8 @@ import type { TileCoord } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
-  encodeTilePatch,
-  type EncodedTilePatch
+  TILE_COMMANDS,
+  type EncodedTile
 } from "#src/index.ts";
 import { terrainHistoryRegistration } from "#src/network/client.ts";
 import { edgePeerSetup } from "./peers.ts";
@@ -33,6 +33,6 @@ export async function historySetup() {
 export function peerTile(
   tile: TileCoord,
   height: number
-): EncodedTilePatch {
-  return encodeTilePatch({ tile, heights: tileHeights(height) });
+): EncodedTile<"heights"> {
+  return TILE_COMMANDS.heights.encode({ tile, heights: tileHeights(height) });
 }

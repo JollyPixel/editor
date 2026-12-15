@@ -1,78 +1,159 @@
 export {
   CHUNK_SAMPLES,
   ChunkCoord,
-  type ChunkKey
+  type ChunkKey,
+  type SamplePoint
 } from "./terrain/grid/ChunkCoord.ts";
 export {
-  OVERVIEW_SAMPLE_COUNT,
-  OVERVIEW_SAMPLES,
-  OVERVIEW_SPACING,
-  OverviewMap,
+  ChunkRect,
+  type ChunkRectData
+} from "./terrain/grid/ChunkRect.ts";
+export {
   isOverviewTile,
-  overviewSamples,
+  OVERVIEW_SAMPLE_COUNT
+} from "./terrain/grid/overviewGrid.ts";
+export {
+  OverviewMap,
   type OverviewChunk,
   type OverviewReader
 } from "./terrain/OverviewMap.ts";
 export type { SampleBlock } from "./terrain/sampling/SampleBlock.ts";
 export {
   CHUNK_TIERS,
-  chunkResolution,
-  chunkSampleCount,
-  isChunkTier,
-  tierOfSampleCount,
+  ChunkGrid,
+  TILE_SAMPLES,
   type ChunkTier
-} from "./terrain/grid/chunkTier.ts";
+} from "./terrain/grid/ChunkGrid.ts";
+export {
+  CHUNK_CHANNELS,
+  TERRAIN_CHANNELS
+} from "./terrain/channel/channels.ts";
+export {
+  decodeHeightBytes,
+  encodeHeightBytes
+} from "./terrain/channel/heights.ts";
+export type {
+  ChannelPatch,
+  ChannelPatches,
+  ChunkChannel,
+  HoleTilePatch,
+  SplatTilePatch,
+  TerrainChannel
+} from "./terrain/channel/TerrainChannel.ts";
+export {
+  ChunkContents,
+  type ChunkBytes,
+  type ChunkParts,
+  type EncodedChunk
+} from "./terrain/chunk/ChunkContents.ts";
 export { resampleHeights } from "./terrain/chunk/resample.ts";
 export {
   HOLE_BYTES,
-  HOLE_TILE_BYTES,
-  holeBytes,
-  HoleMask,
-  tierOfHoleBytes
+  HOLE_TILE_BYTES
 } from "./terrain/chunk/HoleMask.ts";
 export {
-  dominantSlot,
-  isValidSplat,
-  SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
   SPLAT_TEXELS,
   SPLAT_TILE_TEXEL_COUNT,
-  SPLAT_TILE_TEXELS,
-  SPLAT_WEIGHT_TOTAL,
-  SplatMap,
-  uniformSplat,
-  type SplatTexels
+  SplatMap
 } from "./terrain/chunk/SplatMap.ts";
+export * from "./terrain/chunk/SplatTexels.ts";
 export {
   CHUNK_SAMPLE_COUNT,
-  HEIGHT_RANGE,
-  isValidHeight,
   TerrainChunk
 } from "./terrain/chunk/TerrainChunk.ts";
-export type { HeightRange } from "./terrain/chunk/HeightRange.ts";
+export * from "./terrain/chunk/HeightRange.ts";
 export {
   Terrain,
   type TerrainReader
 } from "./terrain/Terrain.ts";
 export {
   TILE_SAMPLE_COUNT,
-  TILE_SAMPLES,
   TILES_PER_CHUNK,
   TileCoord,
-  tileCount,
-  tilesPerSide,
   type TileArea,
   type TileKey,
   type TilePatch
 } from "./terrain/grid/TileCoord.ts";
+export type {
+  TerrainChanges,
+  TerrainEvents
+} from "./terrain/TerrainEvents.ts";
+export * from "./terrain/ChunkPlacement.ts";
 export {
-  expandHeights,
-  fitGrid,
-  measureHeights,
+  DEFAULT_MATERIAL_PROPERTIES,
+  DEFAULT_MATERIAL_TEXTURE_SIZE,
+  GROUND_MATERIAL,
+  changedMaterialFields,
+  MATERIAL_MAPS,
+  MATERIAL_SLOT_COUNT,
+  MATERIAL_TECHNIQUES,
+  MAX_TERRAIN_MATERIALS,
+  TERRAIN_MATERIAL_FIELDS,
+  TERRAIN_TEXTURE_SIZES,
+  type MaterialMap,
+  type MaterialSurface,
+  type MaterialTechnique,
+  type TerrainMaterialChanges,
+  type TerrainMaterialData,
+  type TerrainMaterialField,
+  type TerrainMaterialMap,
+  type TerrainMaterialProperties,
+  type TerrainMaterialsReader,
+  type TerrainTextureSize
+} from "./model/TerrainMaterials.ts";
+export {
+  changedPoiFields,
+  DEFAULT_POI_PROPERTIES,
+  MAX_POINTS_OF_INTEREST,
+  POI_FIELDS,
+  POI_LOD_BIAS,
+  POI_MIN_LEVEL,
+  POI_PRIORITY,
+  type PointOfInterestChanges,
+  type PointOfInterestChunk,
+  type PointOfInterestData,
+  type PointOfInterestField,
+  type PointOfInterestProperties,
+  type TerrainPointsOfInterestReader
+} from "./model/TerrainPointsOfInterest.ts";
+export {
+  TerrainModel,
+  type TerrainModelReader
+} from "./model/TerrainModel.ts";
+export {
+  loadTerrainManifest,
+  loadTerrainSnapshot,
+  terrainManifest,
+  terrainSnapshot,
+  type ChunkEntry,
+  type TerrainManifest
+} from "./model/TerrainManifest.ts";
+export { InvalidTerrainEntryError } from "./model/errors/InvalidTerrainEntryError.ts";
+export {
+  TerrainStream,
+  type ChunkSource
+} from "./stream/TerrainStream.ts";
+export * from "./brush/BrushDisc.ts";
+export * from "./brush/BrushShape.ts";
+export * from "./brush/Falloff.ts";
+export * from "./brush/FlattenRelief.ts";
+export * from "./brush/HeightStamp.ts";
+export * from "./brush/HoleStamp.ts";
+export * from "./brush/PaintStamp.ts";
+export * from "./brush/RaiseRelief.ts";
+export * from "./brush/Ramp.ts";
+export * from "./brush/Relief.ts";
+export * from "./brush/SmoothRelief.ts";
+export * from "./brush/TerraceRelief.ts";
+export * from "./brush/TerrainStamp.ts";
+export {
+  HeightRaster,
+  MAX_EXCHANGE_IMAGE_SIDE
+} from "./io/HeightRaster.ts";
+export * from "./io/SplatRaster.ts";
+export {
   parseHeightmapSidecar,
-  quantizeHeights,
-  type ChunkRect,
-  type GridSize,
   type HeightmapSidecar
 } from "./io/heightmap.ts";
 export { InvalidImageError } from "./io/errors/InvalidImageError.ts";
@@ -82,7 +163,6 @@ export {
   decodeRaw,
   encodeRaw
 } from "./io/raw.ts";
-export { pointHeight } from "./terrain/sampling/pointHeight.ts";
 export { surfaceHeight } from "./terrain/surface/surfaceHeight.ts";
 export {
   raycastTerrain,
@@ -90,6 +170,10 @@ export {
   type TerrainHit,
   type TerrainRay
 } from "./terrain/surface/raycast.ts";
+export {
+  TerrainCollider,
+  type TerrainColliderOptions
+} from "./view/collision/TerrainCollider.ts";
 export {
   LodRanges,
   type LodRangesOptions
@@ -114,20 +198,11 @@ export {
   type TerrainViewOptions
 } from "./view/TerrainView.ts";
 export { LOOKUP_SIZE } from "./view/textures/ChunkTextureStore.ts";
-export { MAX_CHUNK_LAYERS } from "./view/textures/TierArrays.ts";
-export {
-  DEFAULT_MATERIAL_TEXTURE_SIZE,
-  MATERIAL_MAPS,
-  MATERIAL_SLOT_COUNT,
-  MATERIAL_TECHNIQUES,
-  type MaterialImage,
-  type MaterialMap,
-  type MaterialSurface,
-  type MaterialTechnique,
-  type TextureCopier
+export type {
+  MaterialImage,
+  TextureCopier
 } from "./view/textures/MaterialTextureStore.ts";
 export {
-  decodeMaterialImage,
   MaterialTextureLoader,
   type DecodedMaterialImage,
   type MaterialImageSource,

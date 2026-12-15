@@ -99,7 +99,7 @@ describe("Terrain holes", () => {
     holes[HOLE_BYTES - 1] = 0x80;
     terrain.loadHoles(coord, holes);
 
-    terrain.loadChunk(coord, new Float32Array(64 * 64).fill(7));
+    terrain.loadChunk(coord, { heights: new Float32Array(64 * 64).fill(7) });
 
     const chunk = terrain.chunk(coord);
     assert.ok(chunk);

@@ -6,15 +6,13 @@ import { setImmediate } from "node:timers/promises";
 // Import Third-party Dependencies
 import {
   ChunkCoord,
-  TileCoord
+  TileCoord,
+  type ChunkContents
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import type { TerrainCommand } from "#src/index.ts";
-import type {
-  ChunkContents,
-  TerrainDocument
-} from "#src/network/client.ts";
+import type { TerrainDocument } from "#src/network/client.ts";
 import { terrainPeers } from "../helpers/peers.ts";
 import {
   heights,
@@ -58,7 +56,7 @@ describe("chunk reads", () => {
     await route();
     const [nearChunk, farChunk, ...others] = await reading;
 
-    assert.equal(nearChunk.coord, kNear);
+    assert.equal(nearChunk.coord.key, kNear.key);
     assert.equal(nearChunk.heights[0], kNear.x);
     assert.equal(farChunk.coord.key, kFar.key);
     assert.equal(farChunk.heights[0], kFar.x);
@@ -67,7 +65,7 @@ describe("chunk reads", () => {
 
     const received: TerrainCommand[] = [];
     near.document.on("change", ({ command }) => received.push(command));
-    far.document.patchTiles([{
+    far.document.patch("heights", [{
       tile: TileCoord.fromIndex(kFar, kInnerTile),
       heights: tileHeights(30)
     }]);

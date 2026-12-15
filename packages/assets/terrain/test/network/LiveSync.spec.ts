@@ -9,21 +9,21 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   ChunkCoord,
-  TileCoord
+  TileCoord,
+  terrainSnapshot
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
-  encodeTilePatch,
-  TerrainInterest,
-  terrainSnapshot
+  TILE_COMMANDS,
+  TerrainInterest
 } from "#src/index.ts";
 import {
   LIVE_PATCH_INTERVAL,
   LIVE_PATCH_TIMEOUT,
   type TerrainStroke
 } from "#src/network/client.ts";
-import { MAX_PATCH_TILES } from "#src/network/TerrainCommand.schema.ts";
+import { MAX_PATCH_TILES } from "#src/model/TerrainCommand.schema.ts";
 import {
   addWideChunkBlock,
   terrainPeers,
@@ -63,7 +63,7 @@ function livePeers(
     options: Omit<JoinOptions, "interestChunkX"> = {}
   ): Promise<LivePeer> {
     const peer = await join(clientId, { ...options, interestChunkX: chunkX });
-    const stroke = peer.preview.beginStroke();
+    const stroke = peer.preview.beginStroke("heights");
 
     return {
       ...peer,
@@ -169,7 +169,7 @@ describe("terrain live patches", () => {
     const author = await join("A", 0);
     const near = await join("B", 0);
     const changed: unknown[] = [];
-    near.preview.on("tilesChanged", (tiles) => changed.push(tiles));
+    near.preview.on("tilesChanged", (_channel, tiles) => changed.push(tiles));
 
     author.sculpt(12);
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
@@ -218,11 +218,14 @@ describe("terrain live patches", () => {
     await route();
     near.stroke.write([{ tile: kOtherTile, heights: tileHeights(7) }]);
 
-    near.document.patchTiles([{ tile: kRemovedTile, heights: tileHeights(1) }]);
-    near.document.patchTiles([{ tile: kPendingTile, heights: tileHeights(2) }]);
+    near.document.patch("heights", [{ tile: kRemovedTile, heights: tileHeights(1) }]);
+    near.document.patch("heights", [{ tile: kPendingTile, heights: tileHeights(2) }]);
     await server.receive("X", networkCommand({ action: "chunk-removed", x: 1, z: 0 }, { clientId: "X" }));
     await server.receive("X", networkCommand(
-      { action: "heights-patched", tiles: [encodeTilePatch({ tile: kRemoteTile, heights: tileHeights(3) })] },
+      {
+        action: "heights-patched",
+        tiles: [TILE_COMMANDS.heights.encode({ tile: kRemoteTile, heights: tileHeights(3) })]
+      },
       { clientId: "X" }
     ));
     await route();

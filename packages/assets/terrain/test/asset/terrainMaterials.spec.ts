@@ -5,16 +5,18 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { InvalidAssetFileError } from "@jolly-pixel/asset-server";
 import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
-import { DEFAULT_MATERIAL_TEXTURE_SIZE } from "@jolly-pixel/terrain.renderer";
+import {
+  DEFAULT_MATERIAL_TEXTURE_SIZE,
+  GROUND_MATERIAL,
+  MAX_TERRAIN_MATERIALS
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
   TERRAIN_FILE,
-  GROUND_MATERIAL,
   terrainAssetKind,
   TERRAIN_FILE_VERSION
 } from "#src/index.ts";
-import { MAX_TERRAIN_MATERIALS } from "#src/network/TerrainCommand.schema.ts";
 import {
   material,
   networkCommand

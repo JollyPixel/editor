@@ -1,5 +1,5 @@
-// Import Internal Dependencies
-import type { TextureDocument } from "./TextureDocument.ts";
+// Import Third-party Dependencies
+import type { TextureDocument } from "@jolly-pixel/editor.host/scene";
 
 export interface TextureLease {
   readonly document: Pick<TextureDocument, "bytes" | "subscribe">;

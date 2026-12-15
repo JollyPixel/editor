@@ -2,9 +2,9 @@
 import type { ChunkCoord } from "../grid/ChunkCoord.ts";
 import {
   CHUNK_TIERS,
-  chunkResolution,
+  ChunkGrid,
   type ChunkTier
-} from "../grid/chunkTier.ts";
+} from "../grid/ChunkGrid.ts";
 import { pointHeight } from "../sampling/pointHeight.ts";
 import { quadDiagonal } from "../grid/quadDiagonal.ts";
 import type { TerrainReader } from "../Terrain.ts";
@@ -23,7 +23,7 @@ export function resampleHeights(
 
   if (tier <= chunk.tier) {
     const step = chunk.tier / tier;
-    const resolution = chunkResolution(tier);
+    const { resolution } = ChunkGrid.at(tier);
     const heights = new Float32Array(resolution * resolution);
     for (let gridZ = 0; gridZ < resolution; gridZ++) {
       for (let gridX = 0; gridX < resolution; gridX++) {
@@ -41,7 +41,7 @@ export function resampleHeights(
       continue;
     }
 
-    const resolution = chunkResolution(current);
+    const { resolution } = ChunkGrid.at(current);
     const source = heights;
     const spacing = 1 / current;
     heights = doubleGrid(resolution, (gridX, gridZ) => (gridX < resolution && gridZ < resolution ?

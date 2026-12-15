@@ -5,11 +5,9 @@ import {
   type DecodedMaterialImage,
   type MaterialImageSource,
   type MaterialMap,
+  type TerrainMaterialsReader,
   type TerrainView
 } from "@jolly-pixel/terrain.renderer";
-
-// Import Internal Dependencies
-import type { TerrainMaterialsReader } from "../model/TerrainMaterials.ts";
 
 export interface MaterialImageHold extends MaterialImageSource {
   release(): void;
@@ -67,6 +65,10 @@ export class TerrainMaterialBridge {
       failed: (image, error) => failed?.(image.assetId, error)
     });
     this.sync();
+  }
+
+  get decoding(): boolean {
+    return this.#loader.decoding;
   }
 
   sync(): void {

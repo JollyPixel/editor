@@ -18,7 +18,7 @@ const kDiagonal = Math.SQRT1_2;
 
 function raisedTerrain(): Terrain {
   const terrain = new Terrain();
-  terrain.addChunk(new ChunkCoord(0, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(kHeight));
+  terrain.addChunk(new ChunkCoord(0, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(kHeight) });
 
   return terrain;
 }

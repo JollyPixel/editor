@@ -65,6 +65,10 @@ export class MaterialTextures {
     ];
   }
 
+  get decoding(): boolean {
+    return this.#bridge.decoding;
+  }
+
   dispose(): void {
     for (const unsubscribe of this.#unsubscribe.splice(0)) {
       unsubscribe();

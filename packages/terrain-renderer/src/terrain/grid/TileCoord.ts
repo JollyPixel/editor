@@ -5,10 +5,13 @@ import {
   type ChunkKey,
   type SamplePoint
 } from "./ChunkCoord.ts";
-import type { ChunkTier } from "./chunkTier.ts";
+import {
+  ChunkGrid,
+  TILE_SAMPLES,
+  type ChunkTier
+} from "./ChunkGrid.ts";
 
 // CONSTANTS
-export const TILE_SAMPLES = 16;
 export const TILES_PER_CHUNK = CHUNK_SAMPLES / TILE_SAMPLES;
 export const TILE_SAMPLE_COUNT = TILE_SAMPLES * TILE_SAMPLES;
 
@@ -26,18 +29,6 @@ export interface TileArea {
   readonly x: number;
   readonly z: number;
   readonly size: number;
-}
-
-export function tilesPerSide(
-  tier: ChunkTier
-): number {
-  return TILES_PER_CHUNK * tier;
-}
-
-export function tileCount(
-  tier: ChunkTier
-): number {
-  return tilesPerSide(tier) ** 2;
 }
 
 export class TileCoord {
@@ -65,7 +56,7 @@ export class TileCoord {
     index: number,
     tier: ChunkTier = 1
   ): TileCoord {
-    const side = tilesPerSide(tier);
+    const side = ChunkGrid.at(tier).tilesPerSide;
 
     return new TileCoord(chunk, index % side, Math.floor(index / side), tier);
   }
@@ -74,7 +65,10 @@ export class TileCoord {
     chunk: ChunkCoord,
     tier: ChunkTier = 1
   ): TileCoord[] {
-    return Array.from({ length: tileCount(tier) }, (_, index) => TileCoord.fromIndex(chunk, index, tier));
+    return Array.from(
+      { length: ChunkGrid.at(tier).tileCount },
+      (_, index) => TileCoord.fromIndex(chunk, index, tier)
+    );
   }
 
   constructor(
@@ -83,8 +77,8 @@ export class TileCoord {
     z: number,
     tier: ChunkTier = 1
   ) {
-    const side = tilesPerSide(tier);
-    if (!isTileIndex(x, side) || !isTileIndex(z, side)) {
+    const side = ChunkGrid.at(tier).tilesPerSide;
+    if (![x, z].every((value) => Number.isInteger(value) && value >= 0 && value < side)) {
       throw new RangeError(
         `Tile coordinates at x${tier} must be integers in [0, ${side - 1}], got (${x}, ${z}).`
       );
@@ -97,7 +91,7 @@ export class TileCoord {
   }
 
   get index(): number {
-    return this.z * tilesPerSide(this.tier) + this.x;
+    return this.z * ChunkGrid.at(this.tier).tilesPerSide + this.x;
   }
 
   get key(): TileKey {
@@ -116,11 +110,14 @@ export class TileCoord {
 
     return { x: this.x * size, z: this.z * size, size };
   }
-}
 
-function isTileIndex(
-  value: number,
-  side: number
-): boolean {
-  return Number.isInteger(value) && value >= 0 && value < side;
+  get originSample(): SamplePoint {
+    const { x, z } = this.chunk.originSample;
+    const { area } = this;
+
+    return {
+      x: x + area.x,
+      z: z + area.z
+    };
+  }
 }

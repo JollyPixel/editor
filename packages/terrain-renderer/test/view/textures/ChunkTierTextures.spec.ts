@@ -39,7 +39,7 @@ describe("ChunkTextureStore tiers", () => {
     const store = new ChunkTextureStore(terrain);
     for (const x of [0, 2, 4, 6, 8]) {
       const coord = new ChunkCoord(x, 0);
-      terrain.addChunk(coord, rampHeights(x));
+      terrain.addChunk(coord, { heights: rampHeights(x) });
       store.chunkAdded(coord);
       terrain.changeTier(coord, resampleHeights(terrain, coord, 2));
       store.tilesChanged(TileCoord.all(coord));
@@ -56,7 +56,7 @@ describe("ChunkTextureStore tiers", () => {
     const store = new ChunkTextureStore(terrain, { replaced: (tier) => replaced.push(tier) });
     const [coarse, fine, other] = [0, 1, 2].map((x) => {
       const coord = new ChunkCoord(x, 0);
-      terrain.addChunk(coord, rampHeights(x * 100));
+      terrain.addChunk(coord, { heights: rampHeights(x * 100) });
       store.chunkAdded(coord);
 
       return coord;

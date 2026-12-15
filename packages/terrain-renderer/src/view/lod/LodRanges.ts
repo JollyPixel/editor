@@ -1,16 +1,7 @@
-// Import Internal Dependencies
-import type { ChunkTier } from "../../terrain/grid/chunkTier.ts";
-
 // CONSTANTS
 export const LEAF_NODE_SIZE = 32;
 export const LOD_LEVELS = 6;
 export const REGION_SIZE = LEAF_NODE_SIZE * 2 ** (LOD_LEVELS - 1);
-
-export function finestLevel(
-  tier: ChunkTier
-): number {
-  return -Math.log2(tier);
-}
 
 export interface LodRangesOptions {
   /**

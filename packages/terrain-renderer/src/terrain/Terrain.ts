@@ -4,21 +4,18 @@ import {
   ChunkCoord,
   type ChunkKey
 } from "./grid/ChunkCoord.ts";
-import { tierOfSampleCount } from "./grid/chunkTier.ts";
-import { HoleMask } from "./chunk/HoleMask.ts";
+import { ChunkGrid } from "./grid/ChunkGrid.ts";
+import type { ChannelContents } from "./channel/TerrainChannel.ts";
+import {
+  ChunkContents,
+  type ChunkParts
+} from "./chunk/ChunkContents.ts";
 import {
   OverviewMap,
-  overviewSamples,
   type OverviewReader
 } from "./OverviewMap.ts";
 import { SampleBlock } from "./sampling/SampleBlock.ts";
-import {
-  dominantSlot,
-  SPLAT_TEXEL_COUNT,
-  SplatMap,
-  uniformSplat,
-  type SplatTexels
-} from "./chunk/SplatMap.ts";
+import type { SplatTexels } from "./chunk/SplatTexels.ts";
 import {
   CHUNK_SAMPLE_COUNT,
   TerrainChunk
@@ -78,15 +75,15 @@ export class Terrain implements TerrainReader {
 
   addChunk(
     coord: ChunkCoord,
-    heights: Float32Array = this.seedHeights(coord),
-    splat: SplatTexels = uniformSplat(SPLAT_TEXEL_COUNT),
-    holes?: Uint8Array
+    { heights = this.seedHeights(coord), splat, holes }: ChunkParts = {}
   ): TerrainChunk {
     if (this.knows(coord)) {
       throw new Error(`Chunk ${coord.key} already exists.`);
     }
 
-    return this.#load(coord, heights, splat, holes === undefined ? undefined : new HoleMask(holes));
+    const chunk = new TerrainChunk(new ChunkContents(coord, { heights, splat, holes }));
+
+    return this.#place(chunk, chunk.splat.overviewMaterials());
   }
 
   addUnloadedChunk(
@@ -103,25 +100,27 @@ export class Terrain implements TerrainReader {
 
   loadChunk(
     coord: ChunkCoord,
-    heights: Float32Array,
-    splat?: SplatTexels,
-    holes?: Uint8Array
+    { heights, splat, holes }: ChunkParts & ChannelContents["heights"]
   ): TerrainChunk {
     if (!this.knows(coord)) {
       throw new Error(`Chunk ${coord.key} does not exist.`);
     }
 
     const loaded = this.#chunks.get(coord.key);
-    const tier = tierOfSampleCount(heights.length);
-    const kept = loaded === undefined || tier === null ?
+    const grid = ChunkGrid.fromSampleCount(heights.length);
+    const kept = loaded === undefined || grid === null ?
       undefined :
-      loaded.holes.resample(tier);
-
-    return this.#load(
-      coord,
+      loaded.holes.resample(grid.tier).copy();
+    const texels = splat ?? loaded?.splat.copy();
+    const chunk = new TerrainChunk(new ChunkContents(coord, {
       heights,
-      splat ?? loaded?.splat.copy(),
-      holes === undefined ? kept : new HoleMask(holes)
+      splat: texels,
+      holes: holes ?? kept
+    }));
+
+    return this.#place(
+      chunk,
+      texels === undefined ? this.overview.materials(coord) : chunk.splat.overviewMaterials()
     );
   }
 
@@ -130,12 +129,11 @@ export class Terrain implements TerrainReader {
     heights: Float32Array,
     holes?: Uint8Array
   ): TerrainChunk {
-    const loaded = this.#chunks.get(coord.key);
-    if (loaded === undefined) {
+    if (!this.has(coord)) {
       throw new Error(`Chunk ${coord.key} is not loaded.`);
     }
 
-    return this.loadChunk(coord, heights, loaded.splat.copy(), holes);
+    return this.loadChunk(coord, { heights, holes });
   }
 
   loadSplat(
@@ -227,7 +225,7 @@ export class Terrain implements TerrainReader {
 
     const previous = chunk.splat.tile(tile.x, tile.z);
     chunk.splat.writeTile(tile.x, tile.z, splat);
-    this.overview.writeTileMaterial(tile, dominantSlot(splat, 0));
+    this.overview.writeTileMaterial(tile, splat.dominantSlot(0));
 
     return previous;
   }
@@ -241,7 +239,7 @@ export class Terrain implements TerrainReader {
       throw new Error(`Chunk ${tile.chunk.key} is loaded; write its splat tile instead.`);
     }
 
-    return this.overview.writeTileMaterial(tile, dominantSlot(splat, 0));
+    return this.overview.writeTileMaterial(tile, splat.dominantSlot(0));
   }
 
   writeHoleTile(
@@ -297,18 +295,12 @@ export class Terrain implements TerrainReader {
     return heights;
   }
 
-  #load(
-    coord: ChunkCoord,
-    heights: Float32Array,
-    splat: SplatTexels | undefined,
-    holes: HoleMask | undefined
+  #place(
+    chunk: TerrainChunk,
+    materials: Uint8Array | undefined
   ): TerrainChunk {
-    const chunk = new TerrainChunk(coord, heights, new SplatMap(splat), holes);
-    const materials = splat === undefined ?
-      this.overview.materials(coord) :
-      chunk.splat.overviewMaterials();
-    this.#chunks.set(coord.key, chunk);
-    this.overview.set(coord, overviewSamples(chunk), materials);
+    this.#chunks.set(chunk.coord.key, chunk);
+    this.overview.set(chunk.coord, chunk.overviewSamples(), materials);
 
     return chunk;
   }

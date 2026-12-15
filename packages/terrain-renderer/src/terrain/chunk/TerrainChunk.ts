@@ -7,37 +7,26 @@ import {
   type ChunkCoord
 } from "../grid/ChunkCoord.ts";
 import {
-  CHUNK_TIERS,
-  chunkResolution,
-  chunkSampleCount,
-  tierOfSampleCount,
+  ChunkGrid,
+  TILE_SAMPLES,
   type ChunkTier
-} from "../grid/chunkTier.ts";
+} from "../grid/ChunkGrid.ts";
 import {
-  measureRange,
-  type HeightRange
+  OVERVIEW_SAMPLE_COUNT,
+  OVERVIEW_SAMPLES,
+  OVERVIEW_SPACING
+} from "../grid/overviewGrid.ts";
+import { ChunkContents } from "./ChunkContents.ts";
+import {
+  HEIGHT_RANGE,
+  HeightRange
 } from "./HeightRange.ts";
 import { HoleMask } from "./HoleMask.ts";
 import { SplatMap } from "./SplatMap.ts";
-import {
-  TILE_SAMPLE_COUNT,
-  TILE_SAMPLES
-} from "../grid/TileCoord.ts";
+import { TILE_SAMPLE_COUNT } from "../grid/TileCoord.ts";
 
 // CONSTANTS
-export const HEIGHT_RANGE = {
-  min: -4096,
-  max: 4096
-} as const;
-export const CHUNK_SAMPLE_COUNT = chunkSampleCount(1);
-
-export function isValidHeight(
-  height: number
-): boolean {
-  return Number.isFinite(height) &&
-    height >= HEIGHT_RANGE.min &&
-    height <= HEIGHT_RANGE.max;
-}
+export const CHUNK_SAMPLE_COUNT = ChunkGrid.at(1).sampleCount;
 
 export class TerrainChunk {
   readonly coord: ChunkCoord;
@@ -50,29 +39,15 @@ export class TerrainChunk {
   #heightRange: HeightRange;
 
   constructor(
-    coord: ChunkCoord,
-    heights: Float32Array = new Float32Array(CHUNK_SAMPLE_COUNT),
-    splat: SplatMap = new SplatMap(),
-    holes?: HoleMask
+    { coord, grid, heights, splat, holes }: ChunkContents
   ) {
-    const tier = tierOfSampleCount(heights.length);
-    if (tier === null || !heights.every(isValidHeight)) {
-      throw new RangeError(
-        `Chunk ${coord.key} needs ${CHUNK_TIERS.map(chunkSampleCount).join(", ")} finite heights within ` +
-        `[${HEIGHT_RANGE.min}, ${HEIGHT_RANGE.max}].`
-      );
-    }
-    if (holes !== undefined && holes.tier !== tier) {
-      throw new RangeError(`Chunk ${coord.key} is at x${tier}, its hole mask at x${holes.tier}.`);
-    }
-
     this.coord = coord;
-    this.tier = tier;
-    this.resolution = chunkResolution(tier);
-    this.splat = splat;
-    this.holes = holes ?? HoleMask.empty(tier);
+    this.tier = grid.tier;
+    this.resolution = grid.resolution;
+    this.splat = new SplatMap(splat);
+    this.holes = holes === undefined ? HoleMask.empty(grid.tier) : new HoleMask(holes);
     this.#heights = heights.slice();
-    this.#heightRange = measureRange(this.#heights);
+    this.#heightRange = HeightRange.measure(this.#heights);
   }
 
   get heightRange(): HeightRange {
@@ -129,6 +104,28 @@ export class TerrainChunk {
     return this.#heights.slice();
   }
 
+  contents(): ChunkContents {
+    return new ChunkContents(this.coord, {
+      heights: this.copyHeights(),
+      splat: this.splat.copy(),
+      holes: this.holes.empty ? undefined : this.holes.copy()
+    });
+  }
+
+  overviewSamples(): Float32Array {
+    const samples = new Float32Array(OVERVIEW_SAMPLE_COUNT);
+    for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
+      for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
+        samples[row * OVERVIEW_SAMPLES + column] = this.height(
+          column * OVERVIEW_SPACING,
+          row * OVERVIEW_SPACING
+        );
+      }
+    }
+
+    return samples;
+  }
+
   tileHeights(
     tileX: number,
     tileZ: number
@@ -147,10 +144,10 @@ export class TerrainChunk {
     tileZ: number,
     heights: Float32Array
   ): void {
-    if (heights.length !== TILE_SAMPLE_COUNT || !heights.every(isValidHeight)) {
+    if (heights.length !== TILE_SAMPLE_COUNT || !HEIGHT_RANGE.holds(heights)) {
       throw new RangeError(
         `Tile ${tileX},${tileZ} of chunk ${this.coord.key} needs ${TILE_SAMPLE_COUNT} finite heights ` +
-        `within [${HEIGHT_RANGE.min}, ${HEIGHT_RANGE.max}].`
+        `within ${HEIGHT_RANGE}.`
       );
     }
 
@@ -160,7 +157,7 @@ export class TerrainChunk {
         (tileZ * TILE_SAMPLES + row) * this.resolution + tileX * TILE_SAMPLES
       );
     }
-    this.#heightRange = measureRange(this.#heights);
+    this.#heightRange = HeightRange.measure(this.#heights);
   }
 }
 

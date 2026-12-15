@@ -4,15 +4,15 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import type {
-  DecodedMaterialImage,
-  MaterialImage,
-  MaterialMap,
-  MaterialSurface
+import {
+  GROUND_MATERIAL,
+  type DecodedMaterialImage,
+  type MaterialImage,
+  type MaterialMap,
+  type MaterialSurface
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import { GROUND_MATERIAL } from "#src/index.ts";
 import { TerrainDocument } from "#src/network/client.ts";
 import {
   TerrainMaterialBridge,

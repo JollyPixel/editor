@@ -15,11 +15,11 @@ import {
 import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   CHUNK_TIERS,
+  ChunkRect,
   HEIGHT_RANGE,
   InvalidImageError,
-  type ChunkRect,
-  type ChunkTier,
-  type HeightRange
+  type ChunkRectData,
+  type ChunkTier
 } from "@jolly-pixel/terrain.renderer";
 import {
   readDetail,
@@ -42,6 +42,7 @@ import type {
   ChosenHeightmap,
   ChosenMask,
   ExchangeFile,
+  HeightBounds,
   HeightmapFormat,
   TerrainExchange
 } from "../model/TerrainExchange.ts";
@@ -95,7 +96,7 @@ export class ExchangePanel extends LitElement {
   declare private format: HeightmapFormat;
 
   @state()
-  declare private range: HeightRange;
+  declare private range: HeightBounds;
 
   @state()
   declare private heightmap: ChosenHeightmap | null;
@@ -113,7 +114,7 @@ export class ExchangePanel extends LitElement {
     super();
     this.context = null;
     this.access = TERRAIN_CAPABILITY_TABLE.full;
-    this.rect = { x: 0, z: 0, columns: 1, rows: 1 };
+    this.rect = new ChunkRect({ x: 0, z: 0, columns: 1, rows: 1 });
     this.tier = 1;
     this.format = "png";
     this.range = { min: 0, max: 100 };
@@ -182,7 +183,7 @@ export class ExchangePanel extends LitElement {
 
   #rectField(
     label: string,
-    field: keyof ChunkRect,
+    field: keyof ChunkRectData,
     value: number,
     min?: number
   ): TemplateResult {
@@ -195,7 +196,7 @@ export class ExchangePanel extends LitElement {
         @jolly-change=${(event: Event) => {
           const detail = readDetail<JollyChangeDetail<number>>(event);
           if (detail !== null) {
-            this.rect = { ...this.rect, [field]: detail.value };
+            this.rect = new ChunkRect({ ...this.rect, [field]: detail.value });
           }
         }}
       ></jolly-number>
@@ -287,7 +288,7 @@ export class ExchangePanel extends LitElement {
 
   #rangeField(
     label: string,
-    field: keyof HeightRange,
+    field: keyof HeightBounds,
     value: number
   ): TemplateResult {
     return html`
@@ -426,7 +427,7 @@ export class ExchangePanel extends LitElement {
       const { min, max, tier, rect } = chosen.sidecar;
       this.range = { min, max };
       this.tier = tier;
-      this.rect = rect;
+      this.rect = new ChunkRect(rect);
     }
 
     return "Check the rectangle and the heights, then import.";

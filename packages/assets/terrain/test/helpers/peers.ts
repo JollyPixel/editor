@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import { setImmediate } from "node:timers/promises";
+
 // Import Third-party Dependencies
 import {
   LiveAssetRoom,
@@ -8,17 +11,17 @@ import {
   CHUNK_SAMPLES,
   ChunkCoord,
   TILES_PER_CHUNK,
-  TileCoord
+  TileCoord,
+  type TerrainManifest
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
   TerrainInterest,
   terrainAssetKind,
-  type TerrainNetworkCommand,
-  type TerrainSnapshot
+  type TerrainNetworkCommand
 } from "#src/index.ts";
-import { MAX_PATCH_TILES } from "#src/network/TerrainCommand.schema.ts";
+import { MAX_PATCH_TILES } from "#src/model/TerrainCommand.schema.ts";
 import {
   TerrainLiveReceiver,
   TerrainLiveSender,
@@ -43,7 +46,7 @@ const kWideBlockColumns = 9;
 export const WIDE_BLOCK_CENTRE = new ChunkCoord(4, 4);
 
 export interface TerrainPeer {
-  readonly room: MockAssetRoom<TerrainNetworkCommand, TerrainSnapshot>;
+  readonly room: MockAssetRoom<TerrainNetworkCommand, TerrainManifest>;
   readonly document: TerrainDocument;
   readonly preview: TerrainPreview;
   readonly sender: TerrainLiveSender;
@@ -77,11 +80,12 @@ export function terrainPeers() {
         }
       }
       for (const [clientId, { room }] of peers) {
-        for (const message of server.take<TerrainSnapshot>(clientId)) {
+        for (const message of server.take<TerrainManifest>(clientId)) {
           room.deliver(message);
           delivered = true;
         }
       }
+      await setImmediate();
     }
   }
 
@@ -94,7 +98,7 @@ export function terrainPeers() {
       interestChunkZ = 0,
       streamCentre = new ChunkCoord(0, 0)
     } = options;
-    const room = mockAssetRoom<TerrainNetworkCommand, TerrainSnapshot>(clientId);
+    const room = mockAssetRoom<TerrainNetworkCommand, TerrainManifest>(clientId);
     const { document } = kDocumentKind.syncDocument(room);
     const preview = new TerrainPreview(document);
     const sender = new TerrainLiveSender({ room, preview });
@@ -148,7 +152,7 @@ export async function edgePeerSetup() {
     height: number,
     tiles: TileCoord[] = [EDGE_TILE]
   ): boolean {
-    return peer.document.patchTiles(tiles.map((tile) => {
+    return peer.document.patch("heights", tiles.map((tile) => {
       return { tile, heights: tileHeights(height) };
     }));
   }

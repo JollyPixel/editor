@@ -59,7 +59,7 @@ The [design](./docs/design.md) holds the decisions every milestone builds on.
   subscribed to its parts, and `outside(command)` to the others.
 - **Terrain on parts: done** (2026-10-21). The chunk list is the asset file
   and the room snapshot; each chunk's heights are a `.bin` part. The editor
-  subscribes to every chunk through `TerrainPartsRoom`, and the room still
+  subscribes to every chunk, and the room still
   sends every command to every member.
 - **Overview map: done** (2026-10-21). `Terrain.overview` holds each
   chunk's heights at the 32 m grid points, updated on every edit, and the
@@ -214,12 +214,16 @@ The [design](./docs/design.md) holds the decisions every milestone builds on.
 - **Rectangle import and export: done** (2026-10-30). `TerrainDocument`
   imports heights and splat masks over a rectangle as one undo step, adding
   the chunks it lacks and moving the others to the chosen tier, loaded or not.
-  `readHeightGrid` and `readSplatMasks` build what export writes. No UI yet.
+  `HeightRaster` and `SplatRaster` build what export writes. No UI yet.
 - **Import and export pane: done** (2026-10-30). The pane exports a rectangle's
   heightmap with its sidecar and one mask per painted material. Choosing a
   heightmap fills the rectangle, detail and heights from its sidecar, and
   masks that match no material by name ask for one.
 - **M4: done** (2026-10-30). V1's planned milestones are complete.
+- **Terrains in a scene: done** (2026-12-15). The `Terrain` component shows a
+  terrain in the scene editor and in games, with optional ground collision near
+  the camera. See
+  [terrains in a scene](./docs/design.md#terrains-in-a-scene).
 
 Tick a box when its item lands, and move **Next** along with it.
 
@@ -303,11 +307,17 @@ chunks yet.
 - **Compute tessellation.** WebGPU has no tessellation stage; V1 gets detail
   from resolution tiers. The design keeps room for compute shader subdivision,
   see [future tessellation](./docs/design.md#future-tessellation).
-- **Physics colliders**, foliage, water and prop placement.
+- Foliage, water and prop placement.
 - **Chunk locks.** Concurrent edits resolve last write wins, per tile.
 
 ## After V1
 
+- **Golem tools.** Golem can place a terrain in a scene, but has no intents or
+  guide to edit one.
+- **Streaming in games.** A game downloads a whole terrain at once; load chunks
+  by distance instead.
+- **Colliders around bodies.** Only chunks near the camera have ground; follow
+  the moving bodies too.
 - **Lazy part loading on the server.** M2 keeps every part of an open
   terrain in server memory. Load parts on first subscription or command from
   the event store, and unload those no member subscribes to once a checkpoint

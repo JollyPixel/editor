@@ -6,44 +6,10 @@ import assert from "node:assert/strict";
 import {
   decodeRaw,
   encodeRaw,
-  expandHeights,
-  fitGrid,
   InvalidImageError,
-  measureHeights,
-  parseHeightmapSidecar,
-  quantizeHeights
+  parseHeightmapSidecar
 } from "#src/index.ts";
-
-describe("heightmap values", () => {
-  test("a height range maps its ends to the first and last 16-bit values and back", () => {
-    const heights = Float32Array.of(-100, 0, 300);
-    const range = measureHeights(heights);
-    const samples = quantizeHeights(heights, range);
-
-    assert.deepEqual(range, { min: -100, max: 300 });
-    assert.deepEqual([...samples], [0, 16384, 65535]);
-
-    const expanded = expandHeights({ width: 3, height: 1, depth: 16, samples }, range);
-    for (const [index, height] of heights.entries()) {
-      assert.ok(Math.abs(expanded[index] - height) < 400 / 65535);
-    }
-  });
-
-  test("flat ground writes zeros and reads back its height", () => {
-    const range = { min: 7, max: 7 };
-    const samples = quantizeHeights(Float32Array.of(7, 7), range);
-
-    assert.deepEqual([...samples], [0, 0]);
-    assert.deepEqual([...expandHeights({ width: 2, height: 1, depth: 16, samples }, range)], [7, 7]);
-  });
-
-  test("an 8-bit image spans the whole range too", () => {
-    const samples = Uint16Array.of(0, 255);
-    const image = { width: 2, height: 1, depth: 8, samples } as const;
-
-    assert.deepEqual([...expandHeights(image, { min: 10, max: 20 })], [10, 20]);
-  });
-});
+import { fitGrid } from "#src/io/heightmap.ts";
 
 describe("fitGrid", () => {
   const ramp = Float32Array.of(0, 1, 2, 3);

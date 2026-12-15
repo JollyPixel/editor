@@ -12,17 +12,15 @@ import {
   property,
   state
 } from "lit/decorators.js";
-import {
-  TERRAIN_TEXTURE_SIZES,
-  type TerrainDocument,
-  type TerrainMaterialData,
-  type TerrainTextureSize
-} from "@jolly-pixel/asset.terrain/client";
+import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_MAPS,
   splatOverlayColor,
+  TERRAIN_TEXTURE_SIZES,
   type MaterialMap,
-  type MaterialTechnique
+  type MaterialTechnique,
+  type TerrainMaterialData,
+  type TerrainTextureSize
 } from "@jolly-pixel/terrain.renderer";
 import {
   readDetail,

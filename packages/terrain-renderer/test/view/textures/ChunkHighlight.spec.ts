@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
-import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/OverviewMap.ts";
+import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/grid/overviewGrid.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import {
   ChunkTextureStore,

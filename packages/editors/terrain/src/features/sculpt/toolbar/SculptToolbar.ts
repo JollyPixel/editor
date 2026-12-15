@@ -14,7 +14,11 @@ import type { ShortcutLabels } from "@jolly-pixel/controls";
 import type { HistoryScopeState } from "@jolly-pixel/history";
 import {
   CHUNK_TIERS,
-  HEIGHT_RANGE
+  FALLOFF_CURVES,
+  HEIGHT_RANGE,
+  HOLE_MODES,
+  type FalloffCurve,
+  type HoleMode
 } from "@jolly-pixel/terrain.renderer";
 import {
   FieldBinding,
@@ -37,14 +41,6 @@ import {
   CHUNK_MODES,
   type ChunkMode
 } from "../../chunks/model/ChunkDrag.ts";
-import {
-  HOLE_MODES,
-  type HoleMode
-} from "../../holes/model/holeStamp.ts";
-import {
-  FALLOFF_CURVES,
-  type FalloffCurve
-} from "../../brush/model/falloff.ts";
 import {
   BRUSH_SIZE,
   BRUSH_TOOLS,

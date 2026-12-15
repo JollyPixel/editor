@@ -4,25 +4,29 @@ import type {
   TerrainPreview
 } from "@jolly-pixel/asset.terrain/client";
 import {
+  BrushDisc,
+  BrushShape,
   CHUNK_SAMPLES,
   ChunkCoord,
+  PaintStamp,
   SPLAT_TEXELS
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import type { MaterialSelection } from "../../state/MaterialSelection.ts";
+import { stampStrength } from "../brush/model/brushRate.ts";
 import type { BrushToolHandler } from "../brush/model/BrushToolHandler.ts";
 import {
-  PaintStroke,
-  type PaintStrokeOptions
-} from "./model/PaintStroke.ts";
+  StampStroke,
+  type BrushStrokeOptions
+} from "../brush/model/StampStroke.ts";
 
 // CONSTANTS
 const kTexelsPerMetre = SPLAT_TEXELS / CHUNK_SAMPLES;
 
-export interface PaintToolOptions extends PaintStrokeOptions {
-  document: Pick<TerrainDocument, "terrain" | "materials" | "patchSplat">;
-  preview: Pick<TerrainPreview, "terrain" | "writeSplat">;
+export interface PaintToolOptions extends BrushStrokeOptions {
+  document: Pick<TerrainDocument, "materials">;
+  preview: Pick<TerrainPreview, "terrain" | "beginStroke">;
   selection: Pick<MaterialSelection, "selected" | "select">;
 }
 
@@ -37,9 +41,23 @@ export function paintTool(
         undefined :
         document.materials.material(selection.selected);
 
-      return lower || material === undefined ?
-        null :
-        new PaintStroke(options, { point, slot: material.slot });
+      if (lower || material === undefined) {
+        return null;
+      }
+
+      return new StampStroke(options, {
+        channel: "splat",
+        label: "Paint",
+        stamp: (terrain, { centre, options: { size, falloff, paintStrength }, elapsed, stamps }) => {
+          const shape = new BrushShape({
+            radius: size,
+            strength: stampStrength("paint", paintStrength, elapsed, stamps),
+            falloff
+          });
+
+          return new PaintStamp(new BrushDisc(centre, shape), material.slot).patches(terrain);
+        }
+      }, point);
     },
     pick: ({ point }) => {
       const chunk = preview.terrain.chunk(ChunkCoord.containing(point.x, point.z));

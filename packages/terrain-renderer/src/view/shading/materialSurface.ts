@@ -24,12 +24,14 @@ import {
 
 // Import Internal Dependencies
 import {
-  MATERIAL_MAP_BITS,
   MATERIAL_MAPS,
-  MATERIAL_TECHNIQUE_BITS,
-  type MaterialArrays,
   type MaterialMap,
   type MaterialTechnique
+} from "../../model/TerrainMaterials.ts";
+import {
+  MATERIAL_MAP_BITS,
+  MATERIAL_TECHNIQUE_BITS,
+  type MaterialArrays
 } from "../textures/MaterialTextureStore.ts";
 import {
   sampleSurface,

@@ -23,7 +23,7 @@ export function hills(): Terrain {
   const terrain = new Terrain();
   for (const [x, z] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]) {
     const coord = new ChunkCoord(x, z);
-    terrain.addChunk(coord, hillHeights(coord));
+    terrain.addChunk(coord, { heights: hillHeights(coord) });
   }
 
   return terrain;

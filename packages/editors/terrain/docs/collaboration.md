@@ -165,9 +165,10 @@ The server contract is the `AssetParts` interface of
 `@jolly-pixel/asset-server`.
 
 The client side of `@jolly-pixel/network`, `CommandSync` and the pending
-ledger, does not change. `TerrainPartsRoom` sits between the room and the
-synced document. It subscribes to the chunks the stream asks for, and holds a
-snapshot back until the heights of the subscribed chunks in it arrive.
+ledger, does not change. `SyncedTerrain` adds a `ChunkPartsChannel` to it. The
+channel subscribes to the chunks the stream asks for, and completes a snapshot
+with the heights of the subscribed chunks in it before the document loads it.
+Messages received meanwhile apply after the snapshot, in order.
 
 ### Streaming
 

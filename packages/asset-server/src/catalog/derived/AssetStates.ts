@@ -11,6 +11,7 @@ import {
 import type { AssetKindRegistry } from "../../model/kinds/AssetKindRegistry.ts";
 import type { AnyAssetKindHandler } from "../../model/kinds/AssetKindHandler.ts";
 import type { CatalogProjection } from "../CatalogProjection.ts";
+import { AssetPartFiles } from "../../storage/AssetPartFiles.ts";
 import { UnknownAssetError } from "../../storage/writer/errors/UnknownAssetError.ts";
 
 export interface LiveAssetStates {
@@ -34,7 +35,7 @@ export interface CatalogAsset {
 export interface LoadedAsset {
   readonly content: Uint8Array;
 
-  state(): Result<unknown, Error>;
+  state(): Promise<Result<unknown, Error>>;
 }
 
 export class AssetStates {
@@ -42,6 +43,7 @@ export class AssetStates {
   #kinds: AssetKindRegistry;
   #source: AssetSource;
   #states: LiveAssetStates;
+  #partFiles: AssetPartFiles;
 
   constructor(
     options: AssetStatesOptions
@@ -50,6 +52,7 @@ export class AssetStates {
     this.#kinds = options.kinds;
     this.#source = options.source;
     this.#states = options.states;
+    this.#partFiles = new AssetPartFiles(options.kinds);
   }
 
   find(
@@ -100,7 +103,7 @@ export class AssetStates {
     if (live !== undefined) {
       return {
         content: await handler.serialize(live.state),
-        state: () => Ok(live.state)
+        state: () => Promise.resolve(Ok(live.state))
       };
     }
 
@@ -112,13 +115,40 @@ export class AssetStates {
     };
   }
 
-  #decode(
+  async #decode(
     handler: AnyAssetKindHandler,
     record: AssetRecord,
     content: Uint8Array
-  ): Result<unknown, Error> {
-    const decoded = this.#kinds.decode(handler.kind, record.id.value, content);
+  ): Promise<Result<unknown, Error>> {
+    const decoded = this.#kinds.decode(
+      handler.kind,
+      record.id.value,
+      content,
+      await this.#readParts(handler, record, content)
+    );
 
     return decoded.ok ? Ok(decoded.val.state) : decoded;
+  }
+
+  async #readParts(
+    handler: AnyAssetKindHandler,
+    record: AssetRecord,
+    content: Uint8Array
+  ): Promise<Map<string, Uint8Array>> {
+    const parts = new Map<string, Uint8Array>();
+    const extension = this.#partFiles.extension(handler.kind);
+    if (handler.parts === undefined || extension === null) {
+      return parts;
+    }
+
+    const assetPath = record.path.toString();
+    for (const partId of handler.parts.list(content)) {
+      const path = this.#partFiles.path(assetPath, extension, partId);
+      if (await this.#source.exists(path)) {
+        parts.set(partId, await this.#source.read(path));
+      }
+    }
+
+    return parts;
   }
 }

@@ -1,9 +1,11 @@
 // Import Third-party Dependencies
-import type { TerrainReader } from "@jolly-pixel/terrain.renderer";
+import {
+  Falloff,
+  type TerrainReader
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import type { PeerBrushRings } from "../collaboration/PeerBrushRings.ts";
-import { halfWeightDistance } from "../model/falloff.ts";
 import type { SculptOptions } from "../../../state/SculptSettings.ts";
 import type { GroundPoint } from "../model/StampSpacer.ts";
 import {
@@ -40,7 +42,7 @@ export class BrushCursor {
       return false;
     }
 
-    const inner = halfWeightDistance(falloff);
+    const inner = new Falloff(falloff).halfDistance;
     const shape: BrushRingShape = {
       x: point.x,
       z: point.z,

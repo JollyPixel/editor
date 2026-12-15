@@ -96,7 +96,7 @@ export function applyRandomEdit(
   if (action === 5 && unloaded.length > 0) {
     const coord = unloaded[randomInteger(random, 0, unloaded.length - 1)];
     if (randomInteger(random, 0, 1) === 0) {
-      terrain.loadChunk(coord, randomHeights(random));
+      terrain.loadChunk(coord, { heights: randomHeights(random) });
       store.chunkAdded(coord);
 
       return `load ${coord.key}`;
@@ -134,7 +134,7 @@ export function applyRandomEdit(
   if (terrain.knows(coord)) {
     return "none";
   }
-  terrain.addChunk(coord, action === 2 ? randomHeights(random) : undefined);
+  terrain.addChunk(coord, { heights: action === 2 ? randomHeights(random) : undefined });
   store.chunkAdded(coord);
 
   return `add ${coord.key}`;

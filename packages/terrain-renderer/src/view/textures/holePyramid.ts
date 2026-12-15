@@ -1,8 +1,8 @@
 // Import Internal Dependencies
 import {
-  chunkResolution,
+  ChunkGrid,
   type ChunkTier
-} from "../../terrain/grid/chunkTier.ts";
+} from "../../terrain/grid/ChunkGrid.ts";
 import type { HoleMask } from "../../terrain/chunk/HoleMask.ts";
 
 // CONSTANTS
@@ -19,7 +19,7 @@ export interface HolePyramidSize {
 export function holePyramidSize(
   tier: ChunkTier
 ): HolePyramidSize {
-  const quads = chunkResolution(tier);
+  const quads = ChunkGrid.at(tier).resolution;
 
   return {
     quads,

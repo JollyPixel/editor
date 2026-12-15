@@ -3,18 +3,16 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { ChunkCoord } from "@jolly-pixel/terrain.renderer";
+import {
+  ChunkCoord,
+  GROUND_MATERIAL,
+  terrainSnapshot,
+  MAX_TERRAIN_MATERIALS
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  encodeTilePatch,
-  GROUND_MATERIAL,
-  terrainSnapshot
-} from "#src/index.ts";
-import {
-  MAX_TERRAIN_MATERIALS,
-  TerrainPreview
-} from "#src/network/client.ts";
+import { TILE_COMMANDS } from "#src/index.ts";
+import { TerrainPreview } from "#src/network/client.ts";
 import {
   EDGE_TILE,
   ORIGIN_TILE,
@@ -119,7 +117,7 @@ describe("terrain convergence", () => {
 
   test("a stroke reaches the server as one patch of its final heights", async() => {
     const { server, room, document, route } = await edgePeerSetup();
-    const stroke = new TerrainPreview(document).beginStroke();
+    const stroke = new TerrainPreview(document).beginStroke("heights");
     stroke.write([{ tile: EDGE_TILE, heights: tileHeights(2) }]);
     stroke.write([{ tile: EDGE_TILE, heights: tileHeights(5) }]);
 
@@ -170,7 +168,10 @@ describe("terrain convergence", () => {
 
     sculpt(5);
     await server.receive("A", networkCommand(
-      { action: "heights-patched", tiles: [encodeTilePatch({ tile: EDGE_TILE, heights: tileHeights(-1) })] },
+      {
+        action: "heights-patched",
+        tiles: [TILE_COMMANDS.heights.encode({ tile: EDGE_TILE, heights: tileHeights(-1) })]
+      },
       { clientId: "A" }
     ));
     await route();

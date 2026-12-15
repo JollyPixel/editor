@@ -7,9 +7,9 @@ import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
+import { TILE_SAMPLES } from "#src/terrain/grid/ChunkGrid.ts";
 import {
   TILE_SAMPLE_COUNT,
-  TILE_SAMPLES,
   TileCoord
 } from "#src/terrain/grid/TileCoord.ts";
 import { ChunkTextureStore } from "#src/view/textures/ChunkTextureStore.ts";
@@ -85,7 +85,7 @@ describe("ChunkTextureStore edits", () => {
     const random = seededRandom(99);
     for (let sequence = 0; sequence < 6; sequence++) {
       const terrain = new Terrain();
-      terrain.addChunk(new ChunkCoord(0, 0), rampHeights(10));
+      terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights(10) });
       const store = rebuildStore(terrain);
       const steps: string[] = [];
       for (let step = 0; step < 8; step++) {
@@ -106,8 +106,12 @@ describe("ChunkTextureStore edits", () => {
   test("an open corner's picked height matches the apron texel the shader reads", () => {
     const terrain = new Terrain();
     const store = new ChunkTextureStore(terrain);
-    const low = terrain.addChunk(new ChunkCoord(0, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(1));
-    const high = terrain.addChunk(new ChunkCoord(0, 1), new Float32Array(CHUNK_SAMPLE_COUNT).fill(9));
+    const low = terrain.addChunk(new ChunkCoord(0, 0), {
+      heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(1)
+    });
+    const high = terrain.addChunk(new ChunkCoord(0, 1), {
+      heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(9)
+    });
     store.chunkAdded(low.coord);
     store.chunkAdded(high.coord);
     const shaderCorner = apronTexel(store, high.coord, CHUNK_SAMPLES, 0);

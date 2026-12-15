@@ -9,10 +9,8 @@ import {
   type DecodedMaterialImage,
   type MaterialImageSource
 } from "#src/view/textures/MaterialTextureLoader.ts";
-import type {
-  MaterialImage,
-  MaterialMap
-} from "#src/view/textures/MaterialTextureStore.ts";
+import type { MaterialMap } from "#src/model/TerrainMaterials.ts";
+import type { MaterialImage } from "#src/view/textures/MaterialTextureStore.ts";
 
 interface LabelledImage extends DecodedMaterialImage {
   readonly label: string;

@@ -6,6 +6,7 @@ import {
   type AssetLease,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
+import { TEXTURE_DOCUMENT_KIND } from "@jolly-pixel/editor.host/scene";
 import {
   describeSkippedStep,
   type HistoryStepInfo
@@ -19,7 +20,6 @@ import { PeerRoster } from "@jolly-pixel/ui/network";
 // Import Internal Dependencies
 import { TERRAIN_CAPABILITY_TABLE } from "../access/TerrainAccess.ts";
 import type { TerrainEditing } from "../editing/TerrainEditing.ts";
-import { textureDocumentKind } from "../features/materials/model/TextureDocument.ts";
 import { TextureLeases } from "../features/materials/model/TextureLeases.ts";
 import { PoiSelection } from "../features/poi/model/PoiSelection.ts";
 import { TERRAIN_KEYBINDINGS } from "../preferences.ts";
@@ -31,9 +31,6 @@ import { MaterialSelection } from "../state/MaterialSelection.ts";
 import { OverlaySettings } from "../state/OverlaySettings.ts";
 import { PresenceStore } from "../state/PresenceStore.ts";
 import { SculptSettings } from "../state/SculptSettings.ts";
-
-// CONSTANTS
-const kTextureKind = textureDocumentKind();
 
 export function createEditing(
   context: RuntimeEditorContext,
@@ -87,7 +84,7 @@ export function createEditing(
     overlaySettings: new OverlaySettings(new LocalStorageAdapter()),
     selection,
     poiSelection,
-    leases: new TextureLeases((assetId) => context.session.lease(kTextureKind, assetId)),
+    leases: new TextureLeases((assetId) => context.session.lease(TEXTURE_DOCUMENT_KIND, assetId)),
     presence,
     keyBindings,
     shortcuts: new ShortcutLabels(context.keyboardLayout, keyBindings)

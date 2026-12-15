@@ -6,13 +6,14 @@ import assert from "node:assert/strict";
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { BORDER_SAMPLES } from "#src/terrain/sampling/SampleBlock.ts";
 import {
-  CHUNK_SAMPLE_COUNT,
-  HEIGHT_RANGE
-} from "#src/terrain/chunk/TerrainChunk.ts";
+  HEIGHT_RANGE,
+  HeightRange
+} from "#src/terrain/chunk/HeightRange.ts";
+import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
+import { TILE_SAMPLES } from "#src/terrain/grid/ChunkGrid.ts";
 import {
   TILE_SAMPLE_COUNT,
-  TILE_SAMPLES,
   TileCoord
 } from "#src/terrain/grid/TileCoord.ts";
 import {
@@ -92,7 +93,7 @@ describe("Terrain", () => {
 
   test("a chunk added on +X extends its neighbour's last column", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, 0), rampHeights());
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights() });
     const added = terrain.addChunk(new ChunkCoord(1, 0));
 
     for (const localZ of [0, 17, CHUNK_SAMPLES - 1]) {
@@ -104,7 +105,7 @@ describe("Terrain", () => {
 
   test("a chunk added on -Z extends its neighbour's first row", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, 0), rampHeights());
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights() });
     const added = terrain.addChunk(new ChunkCoord(0, -1));
 
     assert.equal(added.height(5, 0), 5);
@@ -113,8 +114,8 @@ describe("Terrain", () => {
 
   test("sampleAt reads across chunk edges in world samples", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, 0), rampHeights());
-    terrain.addChunk(new ChunkCoord(-1, 0), rampHeights());
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights() });
+    terrain.addChunk(new ChunkCoord(-1, 0), { heights: rampHeights() });
 
     assert.equal(terrain.sampleAt(-1, 3), CHUNK_SAMPLES - 1 + 150);
     assert.equal(terrain.sampleAt(0, 3), 150);
@@ -122,7 +123,7 @@ describe("Terrain", () => {
 
   test("sampleAt beside a chunk repeats its outer sample, and is 0 farther out", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, 0), rampHeights());
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights() });
 
     assert.equal(terrain.sampleAt(CHUNK_SAMPLES + 1, 10), CHUNK_SAMPLES - 1 + 500);
     assert.equal(terrain.sampleAt(-1, -1), 0);
@@ -131,7 +132,7 @@ describe("Terrain", () => {
 
   test("a chunk seeded far from the terrain still extends the nearest sample", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, 0), rampHeights());
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights() });
     const added = terrain.addChunk(new ChunkCoord(7, 0));
 
     assert.equal(added.height(0, 10), CHUNK_SAMPLES - 1 + 500);
@@ -139,8 +140,8 @@ describe("Terrain", () => {
 
   test("a seeded corner between a left and a below neighbour takes the below one", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, -1), new Float32Array(CHUNK_SAMPLE_COUNT).fill(5));
-    terrain.addChunk(new ChunkCoord(-1, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(9));
+    terrain.addChunk(new ChunkCoord(0, -1), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(5) });
+    terrain.addChunk(new ChunkCoord(-1, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(9) });
     const added = terrain.addChunk(new ChunkCoord(0, 0));
 
     assert.equal(added.height(0, 0), 5);
@@ -149,7 +150,7 @@ describe("Terrain", () => {
 
   test("a seeded chunk beside a corner keeps the border its neighbour shows", () => {
     const terrain = new Terrain();
-    terrain.addChunk(new ChunkCoord(0, 0), noiseHeights(seededRandom(3)));
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: noiseHeights(seededRandom(3)) });
 
     assertSeededAddKeepsShownHeights(terrain, new ChunkCoord(-1, 1));
   });
@@ -158,11 +159,11 @@ describe("Terrain", () => {
     const random = seededRandom(2024);
     for (let layout = 0; layout < 12; layout++) {
       const terrain = new Terrain();
-      terrain.addChunk(new ChunkCoord(1, 1), noiseHeights(random));
+      terrain.addChunk(new ChunkCoord(1, 1), { heights: noiseHeights(random) });
       for (let index = 0; index < 4; index++) {
         const coord = new ChunkCoord(randomInteger(random, 0, 3), randomInteger(random, 0, 3));
         if (!terrain.has(coord)) {
-          terrain.addChunk(coord, noiseHeights(random));
+          terrain.addChunk(coord, { heights: noiseHeights(random) });
         }
       }
       for (let index = 0; index < 3; index++) {
@@ -177,10 +178,10 @@ describe("Terrain", () => {
   test("a seeded chunk keeps the heights sampled at its place before it was added", () => {
     const terrain = new Terrain();
     const coord = new ChunkCoord(0, 0);
-    terrain.addChunk(new ChunkCoord(0, -1), new Float32Array(CHUNK_SAMPLE_COUNT).fill(5));
-    terrain.addChunk(new ChunkCoord(-1, 0), rampHeights());
-    terrain.addChunk(new ChunkCoord(1, 1), new Float32Array(CHUNK_SAMPLE_COUNT).fill(-3));
-    terrain.addChunk(new ChunkCoord(3, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(40));
+    terrain.addChunk(new ChunkCoord(0, -1), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(5) });
+    terrain.addChunk(new ChunkCoord(-1, 0), { heights: rampHeights() });
+    terrain.addChunk(new ChunkCoord(1, 1), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(-3) });
+    terrain.addChunk(new ChunkCoord(3, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(40) });
     const origin = coord.originSample;
     const displayed = new Float32Array(CHUNK_SAMPLE_COUNT);
     for (let localZ = 0; localZ < CHUNK_SAMPLES; localZ++) {
@@ -208,16 +209,16 @@ describe("Terrain", () => {
     const heights = new Float32Array(CHUNK_SAMPLE_COUNT);
     heights[10] = HEIGHT_RANGE.max + 1;
 
-    assert.throws(() => terrain.addChunk(new ChunkCoord(0, 0), heights), RangeError);
+    assert.throws(() => terrain.addChunk(new ChunkCoord(0, 0), { heights }), RangeError);
     heights[10] = Number.NaN;
-    assert.throws(() => terrain.addChunk(new ChunkCoord(0, 0), heights), RangeError);
+    assert.throws(() => terrain.addChunk(new ChunkCoord(0, 0), { heights }), RangeError);
     assert.equal(terrain.size, 0);
   });
 
   test("a chunk keeps a copy of the heights it was given", () => {
     const terrain = new Terrain();
     const heights = rampHeights();
-    const chunk = terrain.addChunk(new ChunkCoord(0, 0), heights);
+    const chunk = terrain.addChunk(new ChunkCoord(0, 0), { heights });
     heights[0] = 999;
     chunk.copyHeights()[1] = 999;
 
@@ -235,7 +236,7 @@ describe("Terrain", () => {
 
   test("writeTile replaces one tile's samples and returns the ones it held", () => {
     const terrain = new Terrain();
-    const chunk = terrain.addChunk(new ChunkCoord(0, 0), rampHeights());
+    const chunk = terrain.addChunk(new ChunkCoord(0, 0), { heights: rampHeights() });
     const tile = new TileCoord(chunk.coord, 2, 1);
     const previous = terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(-7));
 
@@ -246,7 +247,7 @@ describe("Terrain", () => {
     assert.equal(chunk.height(3 * TILE_SAMPLES, TILE_SAMPLES), 3 * TILE_SAMPLES + TILE_SAMPLES * 50);
     assert.equal(chunk.height(2 * TILE_SAMPLES, 2 * TILE_SAMPLES), 2 * TILE_SAMPLES + 2 * TILE_SAMPLES * 50);
     assert.deepEqual(chunk.tileHeights(2, 1), new Float32Array(TILE_SAMPLE_COUNT).fill(-7));
-    assert.deepEqual(chunk.heightRange, { min: -7, max: CHUNK_SAMPLES - 1 + (CHUNK_SAMPLES - 1) * 50 });
+    assert.deepEqual(chunk.heightRange, new HeightRange(-7, CHUNK_SAMPLES - 1 + (CHUNK_SAMPLES - 1) * 50));
   });
 
   test("writeTile refuses invalid heights and a missing chunk", () => {
