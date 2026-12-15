@@ -108,6 +108,7 @@ async function boot(): Promise<void> {
   await studio.attach({
     console: editorConsole,
     share: connection.share,
+    rooms: connection.rooms,
     user,
     hosted,
     scopes,

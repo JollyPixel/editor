@@ -116,3 +116,11 @@ jolly-scope {
   min-height: 0;
   border-block-start: 1px solid var(--jolly-border);
 }
+
+#script-view jolly-markdown[data-visual] {
+  border-inline-start: 0;
+}
+
+#script-view jolly-markdown[data-visual]::part(article) {
+  margin-inline: auto;
+}

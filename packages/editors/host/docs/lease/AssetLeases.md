@@ -58,3 +58,15 @@ interface AssetLease<TDocument, TCommand = unknown, TMessage = unknown>
 - On a server session, changes the server has not acknowledged survive a page
   reload and are sent by the next page that opens the asset. Tag views and
   offline data keep nothing.
+
+## RoomSource
+
+```ts
+interface RoomSource {
+  room(name: string): Room;
+}
+```
+
+What `AssetLeases` joins rooms through: a network `Client` or the offline
+back-end's client. Code outside an editor that opens an asset room takes one
+too.

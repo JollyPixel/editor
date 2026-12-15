@@ -15,4 +15,28 @@ export const SHADER_PREVIEW_PREFERENCES = definePreferences({
   }
 });
 
-export default [SHADER_PREVIEW_PREFERENCES];
+export const MARKDOWN_PREFERENCES = definePreferences({
+  name: "markdown",
+  label: "Markdown",
+  fields: {
+    mode: {
+      type: "enum",
+      label: "Markdown files open in",
+      group: "Markdown",
+      description: "Visual edits the rendered page; Source shows the Markdown beside a preview",
+      options: [
+        {
+          value: "visual",
+          label: "Visual"
+        },
+        {
+          value: "source",
+          label: "Source"
+        }
+      ],
+      default: "visual"
+    }
+  }
+});
+
+export default [SHADER_PREVIEW_PREFERENCES, MARKDOWN_PREFERENCES];

@@ -55,7 +55,7 @@ export class ScriptEditor {
     const language = fileLanguage(path);
     const teardown = new Teardown();
     const markdownPreview = language === "markdown" ?
-      import("./panes/markdown/bindMarkdownPreview.ts") :
+      import("./panes/markdown/bindMarkdownPane.ts") :
       null;
     const shaderPreview = kind === SHADER_KIND ?
       import("./panes/shader/bindShaderPreview.ts") :
@@ -131,10 +131,11 @@ export class ScriptEditor {
           teardown.defer(code.assist(assist));
         }
         if (markdownPreview !== null) {
-          keepPreview(markdownPreview.then(({ bindMarkdownPreview }) => bindMarkdownPreview({
+          keepPreview(markdownPreview.then(({ bindMarkdownPane }) => bindMarkdownPane({
             document: target.document,
             code,
-            access
+            access,
+            preferences: context.preferences
           })));
         }
         if (shaderPreview !== null) {

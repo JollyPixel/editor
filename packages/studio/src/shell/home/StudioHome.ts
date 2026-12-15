@@ -26,6 +26,7 @@ import { ChangeController } from "../ChangeController.ts";
 import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
 import "../assets/AssetBrowser.ts";
 import "./ProjectLinkBar.ts";
+import type { ProjectReadmeOptions } from "./ProjectReadme.ts";
 import "./ProjectReadme.ts";
 import "../users/UsersPane.ts";
 
@@ -119,6 +120,9 @@ export class StudioHome extends LitElement {
   declare assets: AssetBrowserOptions | null;
 
   @property({ attribute: false })
+  declare readme: ProjectReadmeOptions | null;
+
+  @property({ attribute: false })
   declare browserState: BrowserState;
 
   @property({ attribute: false })
@@ -129,6 +133,7 @@ export class StudioHome extends LitElement {
   constructor() {
     super();
     this.assets = null;
+    this.readme = null;
     this.agentChat = null;
     this.browserState = new BrowserState();
   }
@@ -162,7 +167,7 @@ export class StudioHome extends LitElement {
             <asset-browser .options=${this.assets}></asset-browser>
           </jolly-pane>
         </jolly-dock>
-        <project-readme .options=${this.assets}>
+        <project-readme .options=${this.readme}>
           <project-link-bar
             slot="links"
             .project=${user?.online ? user.project : null}
