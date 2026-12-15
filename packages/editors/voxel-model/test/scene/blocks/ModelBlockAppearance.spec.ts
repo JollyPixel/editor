@@ -76,6 +76,22 @@ describe("ModelBlock selection ghost", () => {
     assert.equal(findTextureGhost(block)?.material.map, texture);
   });
 
+  test("skips fully transparent ghosts and restores them on repaint", () => {
+    const block = createBlock();
+    block.showSelectionGhost();
+    const ghost = findTextureGhost(block);
+    assert.ok(ghost);
+
+    block.surface = MaterialSurface.create({ opacity: 0 });
+
+    assert.equal(ghost.visible, false);
+
+    block.surface = null;
+    assert.equal(ghost.visible, true);
+
+    block.dispose();
+  });
+
   test("takes the block material while shown", () => {
     const block = createBlock();
     block.showSelectionGhost();

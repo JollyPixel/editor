@@ -52,42 +52,47 @@ export function createAxisHandleGeometry(
 
 export function createPlaneHandleGeometry(
   inset: number,
-  size: number
-): THREE.PlaneGeometry {
-  const center = inset + (size / 2);
-
-  return new THREE.PlaneGeometry(size, size).translate(center, center, 0);
-}
-
-export function createPlaneBorderGeometry(
-  inset: number,
   size: number,
-  thickness: number
+  thickness: number | false = false,
+  opacity = 1
 ): THREE.BufferGeometry {
-  const width = Math.min(thickness, size);
-  const outer = inset + size;
-  const along = size - width;
-  const strips = [
-    new THREE.PlaneGeometry(size, width).translate(
-      inset + (size / 2),
-      outer - (width / 2),
-      0
-    )
-  ];
-  if (along > 0) {
-    strips.push(
-      new THREE.PlaneGeometry(width, along).translate(
-        outer - (width / 2),
-        inset + (along / 2),
-        0
-      )
-    );
+  if (thickness === false) {
+    const center = inset + (size / 2);
+
+    return new THREE.PlaneGeometry(size, size).translate(center, center, 0);
   }
 
-  const geometry = mergePositions(strips);
-  for (const strip of strips) {
-    strip.dispose();
+  const outer = inset + size;
+  const inner = outer - Math.min(thickness, size);
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  function rectangle(
+    left: number,
+    bottom: number,
+    right: number,
+    top: number,
+    alpha: number
+  ): void {
+    const start = positions.length / 3;
+    positions.push(left, bottom, 0, right, bottom, 0, right, top, 0, left, top, 0);
+    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    for (let index = 0; index < 4; index++) {
+      colors.push(1, 1, 1, alpha);
+    }
   }
+
+  if (thickness < size) {
+    rectangle(inset, inset, inner, inner, opacity);
+    rectangle(inner, inset, outer, inner, 1);
+  }
+  rectangle(inset, inner, outer, outer, 1);
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
 
   return geometry;
 }

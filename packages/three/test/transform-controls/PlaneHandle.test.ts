@@ -164,26 +164,25 @@ describe("plane handles", () => {
   test("borders the two outer edges with an opaque strip", () => {
     const harness = createHarness();
     const visual = part(harness, "plane-xy", "visual");
-    const border = part(harness, "plane-xy", "border");
 
-    assert.equal(border.material.opacity, 1);
-    assertClose(visual.material.opacity, 0.3, "fill opacity");
+    assert.equal(findPart(harness, "plane-xy", "border"), undefined);
     assert.equal(visual.material.side, THREE.DoubleSide);
-    assert.equal(border.material.side, THREE.DoubleSide);
+    assert.equal(visual.material.opacity, 1);
 
-    const box = bounds(border);
-    assertClose(box.max.x, 0.33, "border outer x");
-    assertClose(box.max.y, 0.33, "border outer y");
-    const position = border.geometry.getAttribute("position");
+    const position = visual.geometry.getAttribute("position");
+    const color = visual.geometry.getAttribute("color");
+    assert.equal(position.count, 12);
+
     for (let index = 0; index < position.count; index++) {
-      const onOuterEdge = position.getX(index) >= 0.31 - 1e-6 ||
-        position.getY(index) >= 0.31 - 1e-6;
-      assert.ok(onOuterEdge, `vertex ${index} leaves the outer edges`);
+      const fill = index < 4;
+      const edge = Math.max(position.getX(index), position.getY(index));
+
+      assertClose(color.getW(index), fill ? 0.3 : 1, "vertex opacity");
+      assert.ok(fill ? edge <= 0.31 + 1e-6 : edge >= 0.31 - 1e-6);
     }
 
     harness.send("pointermove", harness.pointOnHandle("plane-xy"));
     assert.equal(visual.material.color.getHexString(), "ffd452");
-    assert.equal(border.material.color.getHexString(), "ffd452");
 
     harness.controls.dispose();
   });
@@ -197,7 +196,7 @@ describe("plane handles", () => {
       }
     });
 
-    assert.equal(findPart(harness, "plane-xy", "border"), undefined);
+    assert.equal(part(harness, "plane-xy", "visual").material.opacity, 0.3);
 
     harness.controls.dispose();
   });

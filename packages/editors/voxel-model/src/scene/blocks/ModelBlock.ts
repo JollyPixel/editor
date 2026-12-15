@@ -403,6 +403,7 @@ export class ModelBlock extends BlockBody {
     const surface = this.#shownSurface();
     paintBlockSurface(ghost.material, surface);
     ghost.material.opacity = surface.opacity * kOccludedGhostOpacityScale;
+    ghost.visible = ghost.material.opacity !== 0;
   }
 
   #disposeTextureGhost(
