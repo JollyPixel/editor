@@ -56,7 +56,7 @@ describe("ChunkTextureStore holes", () => {
     const terrain = new Terrain();
     const store = new ChunkTextureStore(terrain);
     const coord = new ChunkCoord(0, 0);
-    terrain.addChunk(coord, undefined, undefined, holeAt(37, 5));
+    terrain.addChunk(coord, { holes: holeAt(37, 5) });
     store.chunkAdded(coord);
 
     assert.deepEqual(
@@ -70,8 +70,8 @@ describe("ChunkTextureStore holes", () => {
     const store = new ChunkTextureStore(terrain);
     const coord = new ChunkCoord(0, 0);
     const neighbour = new ChunkCoord(1, 0);
-    terrain.addChunk(coord, undefined, undefined, holeAt(3, 3));
-    terrain.addChunk(neighbour, undefined, undefined, holeAt(3, 3));
+    terrain.addChunk(coord, { holes: holeAt(3, 3) });
+    terrain.addChunk(neighbour, { holes: holeAt(3, 3) });
     store.chunkAdded(coord);
     store.chunkAdded(neighbour);
     store.holes.clearLayerUpdates();

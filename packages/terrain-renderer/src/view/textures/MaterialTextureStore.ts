@@ -1,17 +1,24 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
 
+// Import Internal Dependencies
+import {
+  DEFAULT_MATERIAL_TEXTURE_SIZE,
+  MATERIAL_MAPS,
+  MATERIAL_SLOT_COUNT,
+  MATERIAL_TECHNIQUES,
+  type MaterialMap,
+  type MaterialSurface,
+  type MaterialTechnique
+} from "../../model/TerrainMaterials.ts";
+
 // CONSTANTS
-export const MATERIAL_MAPS = ["albedo", "normal", "orm", "height"] as const;
-export const MATERIAL_SLOT_COUNT = 256;
-export const DEFAULT_MATERIAL_TEXTURE_SIZE = 1024;
 export const MATERIAL_MAP_BITS: Readonly<Record<MaterialMap, number>> = {
   albedo: 1,
   normal: 2,
   orm: 4,
   height: 8
 };
-export const MATERIAL_TECHNIQUES = ["triplanar", "stochastic", "heightBlend"] as const;
 export const MATERIAL_TECHNIQUE_BITS: Readonly<Record<MaterialTechnique, number>> = {
   triplanar: 1,
   stochastic: 2,
@@ -23,28 +30,6 @@ const kIndexComponent = 0;
 const kTilingComponent = 1;
 const kMapsComponent = 2;
 const kTechniquesComponent = 3;
-
-export type MaterialMap = typeof MATERIAL_MAPS[number];
-export type MaterialTechnique = typeof MATERIAL_TECHNIQUES[number];
-
-export interface MaterialSurface {
-  /**
-   * Metres per repeat of the material's maps.
-   */
-  tiling: number;
-  /**
-   * Projects the maps from three sides on steep slopes.
-   */
-  triplanar?: boolean;
-  /**
-   * Samples each repeat with a random offset, so the tiling does not show.
-   */
-  stochastic?: boolean;
-  /**
-   * Blends with the other materials along the height map.
-   */
-  heightBlend?: boolean;
-}
 
 export interface MaterialImage {
   readonly width: number;

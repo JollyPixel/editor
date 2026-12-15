@@ -8,9 +8,14 @@ import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
 import {
   CHUNK_SAMPLE_COUNT,
   ChunkCoord,
-  chunkSampleCount,
-  holeBytes,
-  OVERVIEW_SAMPLE_COUNT
+  ChunkGrid,
+  OVERVIEW_SAMPLE_COUNT,
+  encodeHeightBytes,
+  decodeHeightBytes,
+  GROUND_MATERIAL,
+  MAX_TERRAIN_CHUNKS,
+  terrainSnapshot,
+  CHUNK_COORDINATE_RANGE
 } from "@jolly-pixel/terrain.renderer";
 import {
   decodeBase64,
@@ -19,17 +24,10 @@ import {
 
 // Import Internal Dependencies
 import {
-  encodeHeightBytes,
   TERRAIN_FILE,
-  decodeHeightBytes,
-  decodeMaterials,
-  GROUND_MATERIAL,
-  MAX_TERRAIN_CHUNKS,
   terrainAssetKind,
-  terrainSnapshot,
   TERRAIN_FILE_VERSION
 } from "#src/index.ts";
-import { CHUNK_COORDINATE_RANGE } from "#src/network/TerrainCommand.schema.ts";
 import {
   cutHoles,
   heights,
@@ -123,10 +121,8 @@ describe("terrain asset kind", () => {
         assert.ok(samples);
         const materialBytes = decodeBase64(materials);
         assert.ok(materialBytes);
-        const slots = decodeMaterials(materialBytes);
-        assert.ok(slots);
 
-        return [x, z, [...samples], [...slots]];
+        return [x, z, [...samples], [...materialBytes]];
       }),
       [[0, 0, [0, 0, 0, 0], [0, 0, 0, 0]], [1, 0, [12.5, 12.5, 12.5, 12.5], [0, 7, 0, 0]]]
     );
@@ -134,7 +130,7 @@ describe("terrain asset kind", () => {
 
   test("a document may hold a chunk's heights and holes inline, at any tier", () => {
     const handler = terrainAssetKind();
-    const holes = new Uint8Array(holeBytes(2));
+    const holes = new Uint8Array(ChunkGrid.at(2).holeBytes);
     holes[0] = 1;
     const content = TERRAIN_FILE.encode({
       version: TERRAIN_FILE_VERSION,
@@ -144,7 +140,7 @@ describe("terrain asset kind", () => {
           x: 1,
           z: 0,
           tier: 2,
-          heights: encodeBase64(encodeHeightBytes(new Float32Array(chunkSampleCount(2)).fill(5))),
+          heights: encodeBase64(encodeHeightBytes(new Float32Array(ChunkGrid.at(2).sampleCount).fill(5))),
           holes: encodeBase64(holes)
         }
       ]
@@ -228,7 +224,8 @@ describe("terrain asset kind", () => {
     const room = liveRoom();
     const side = Math.sqrt(MAX_TERRAIN_CHUNKS);
     for (let index = 1; index < MAX_TERRAIN_CHUNKS; index++) {
-      room.state.terrain.addChunk(new ChunkCoord(index % side, Math.floor(index / side)), flatChunk());
+      const coord = new ChunkCoord(index % side, Math.floor(index / side));
+      room.state.terrain.addChunk(coord, { heights: flatChunk() });
     }
     await room.receive("A", networkCommand({ action: "chunk-added", x: side, z: 0, heights: heights(0) }));
 
@@ -239,7 +236,7 @@ describe("terrain asset kind", () => {
   test("a chunk outside the coordinate range does not parse", async() => {
     const room = liveRoom();
     const { max } = CHUNK_COORDINATE_RANGE;
-    room.state.terrain.addChunk(new ChunkCoord(max, 0), flatChunk());
+    room.state.terrain.addChunk(new ChunkCoord(max, 0), { heights: flatChunk() });
     async function add(x: number): Promise<void> {
       await room.receive("A", networkCommand({ action: "chunk-added", x, z: 0, heights: heights(0) }));
     }

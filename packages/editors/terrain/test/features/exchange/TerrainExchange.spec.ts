@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import { encodeGrayPng } from "@jolly-pixel/image";
 import {
-  chunkSampleCount,
   ChunkCoord,
+  ChunkGrid,
+  ChunkRect,
   InvalidImageError,
   SPLAT_TEXELS,
   TileCoord,
@@ -22,14 +23,14 @@ import {
 } from "#src/shared/terrainHistory.ts";
 
 // CONSTANTS
-const kRect = { x: 0, z: 0, columns: 2, rows: 1 };
+const kRect = new ChunkRect({ x: 0, z: 0, columns: 2, rows: 1 });
 
 function exchangeSetup() {
   const document = new TerrainDocument();
   document.addChunk(0, 0);
   document.addChunk(1, 0);
   document.addMaterial({ name: "Ground" });
-  document.patchTiles([{
+  document.patch("heights", [{
     tile: TileCoord.fromIndex(new ChunkCoord(1, 0), 0),
     heights: new Float32Array(TILE_SAMPLE_COUNT).fill(40)
   }]);
@@ -55,7 +56,7 @@ describe("TerrainExchange", () => {
       assert.deepEqual(files.map(({ name }) => name), [`world.${extension}`, "world.json"]);
 
       const { image, sidecar } = await exchange.chooseHeightmap(files);
-      assert.deepEqual(sidecar?.rect, kRect);
+      assert.deepEqual(sidecar?.rect, { x: 0, z: 0, columns: 2, rows: 1 });
       await exchange.importHeightmap(image, kRect, 1, { min: 0, max: 80 });
 
       assert.equal(heightAt(document, 1), 80);
@@ -87,7 +88,7 @@ describe("TerrainExchange", () => {
     document.addChunk(0, 0);
     const history = createTerrainHistory(document);
     const exchange = new TerrainExchange({ document, history, baseName: "flat" });
-    const rect = { x: 0, z: 0, columns: 1, rows: 1 };
+    const rect = new ChunkRect({ x: 0, z: 0, columns: 1, rows: 1 });
 
     const { image, sidecar } = await exchange.chooseHeightmap(await exchange.exportHeightmap(rect, 1, "png"));
     assert.ok(sidecar);
@@ -99,13 +100,13 @@ describe("TerrainExchange", () => {
   test("an import that cannot be written fails instead of reporting success", async() => {
     const { history, exchange } = exchangeSetup();
     const image = { width: 1, height: 1, depth: 16, samples: Uint16Array.of(0) } as const;
-    const empty = { x: 50, z: 50, columns: 1, rows: 1 };
+    const empty = new ChunkRect({ x: 50, z: 50, columns: 1, rows: 1 });
     const range = { min: 0, max: 1 };
     const masks = [{ slot: 0, image }];
 
     await assert.rejects(exchange.importHeightmap(image, kRect, 1, { min: 2, max: 1 }), InvalidImageError);
     await assert.rejects(exchange.importHeightmap(image, empty, 1, range), InvalidImageError);
-    const tooWide = { ...kRect, columns: 256 };
+    const tooWide = new ChunkRect({ ...kRect, columns: 256 });
     await assert.rejects(exchange.importHeightmap(image, tooWide, 4, range), InvalidImageError);
     await assert.rejects(exchange.importSplat(empty, masks), InvalidImageError);
     await assert.rejects(exchange.exportSplat(empty), InvalidImageError);
@@ -116,12 +117,12 @@ describe("TerrainExchange", () => {
     const { document, exchange } = exchangeSetup();
     document.addChunk(1, -1);
 
-    assert.deepEqual(exchange.wholeRect(), { x: 0, z: -1, columns: 2, rows: 2 });
+    assert.deepEqual(exchange.wholeRect(), new ChunkRect({ x: 0, z: -1, columns: 2, rows: 2 }));
   });
 
   test("refuses what cannot become an image or a heightmap", async() => {
     const { exchange } = exchangeSetup();
-    const tooWide = { x: 0, z: 0, columns: 256, rows: 1 };
+    const tooWide = new ChunkRect({ x: 0, z: 0, columns: 256, rows: 1 });
     const sidecar = { name: "map.json", bytes: new TextEncoder().encode("{}") };
     const image = { name: "map.png", bytes: new Uint8Array(4) };
 
@@ -140,7 +141,7 @@ describe("TerrainExchange", () => {
 
     const chunk = document.terrain.chunk(new ChunkCoord(0, 0));
     assert.ok(chunk);
-    assert.equal(chunk.copyHeights().length, chunkSampleCount(2));
+    assert.equal(chunk.copyHeights().length, ChunkGrid.at(2).sampleCount);
     assert.equal(chunk.sample(127, 127), 10);
   });
 });

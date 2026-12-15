@@ -6,14 +6,12 @@ import assert from "node:assert/strict";
 import {
   ChunkCoord,
   TileCoord,
+  terrainSnapshot,
   type TerrainReader
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  encodeTilePatch,
-  terrainSnapshot
-} from "#src/index.ts";
+import { TILE_COMMANDS } from "#src/index.ts";
 import {
   TerrainDocument,
   TerrainPreview,
@@ -51,7 +49,7 @@ function previewSetup() {
 describe("TerrainPreview", () => {
   test("shows the newest preview of a tile and uncovers the older one when it is dropped", () => {
     const { preview, displayed } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
 
     preview.write("peer", [{ tile: kTile, heights: tileHeights(4) }]);
     stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
@@ -66,10 +64,10 @@ describe("TerrainPreview", () => {
 
   test("a committed stroke reports no tile change, since its heights are already shown", () => {
     const { document, preview, displayed } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
     const changed: unknown[] = [];
-    preview.on("tilesChanged", (tiles) => changed.push(tiles));
+    preview.on("tilesChanged", (_channel, tiles) => changed.push(tiles));
 
     assert.equal(stroke.commit(), true);
 
@@ -82,7 +80,7 @@ describe("TerrainPreview", () => {
 
   test("a write with an out-of-range height changes nothing and keeps the earlier tiles", () => {
     const { document, preview } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
 
     assert.throws(() => stroke.write([
@@ -101,7 +99,7 @@ describe("TerrainPreview", () => {
     document.addChunk(1, 0);
     const kept = terrainSnapshot(document).chunks
       .filter(({ x }) => x === 0);
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
     preview.write("peer", [{ tile: kEdgeTile, heights: tileHeights(4) }]);
     const events: string[] = [];
@@ -122,7 +120,7 @@ describe("TerrainPreview", () => {
 
   test("the stroke's terrain shows its own tiles over the confirmed heights, never a peer's preview", () => {
     const { preview, displayed } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
 
     preview.write("peer", [{ tile: kTile, heights: tileHeights(4) }]);
     stroke.write([{ tile: kNextTile, heights: tileHeights(9) }]);
@@ -134,7 +132,7 @@ describe("TerrainPreview", () => {
 
   test("the stroke's terrain follows the chunks the document adds and removes", () => {
     const { document, preview } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
 
     document.addChunk(1, 0);
     assert.equal(stroke.terrain.has(kEdgeTile.chunk), true);
@@ -148,12 +146,12 @@ describe("TerrainPreview", () => {
 
   test("a remote patch on a stroke tile replaces the stroke's heights there", () => {
     const { document, preview, displayed } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
 
     document.applyRemote({
       action: "heights-patched",
-      tiles: [encodeTilePatch({ tile: kTile, heights: tileHeights(3) })]
+      tiles: [TILE_COMMANDS.heights.encode({ tile: kTile, heights: tileHeights(3) })]
     }, "peer");
 
     assert.equal(heightAt(stroke.terrain, kTile), 3);
@@ -164,17 +162,17 @@ describe("TerrainPreview", () => {
   test("the stroke's terrain matches the confirmed heights once the stroke commits or cancels", () => {
     const cases = [
       {
-        settle: (stroke: TerrainStroke) => stroke.commit(),
+        settle: (stroke: TerrainStroke<"heights">) => stroke.commit(),
         height: 9
       },
       {
-        settle: (stroke: TerrainStroke) => stroke.cancel(),
+        settle: (stroke: TerrainStroke<"heights">) => stroke.cancel(),
         height: 0
       }
     ];
     for (const { settle, height } of cases) {
       const { document, preview, displayed } = previewSetup();
-      const stroke = preview.beginStroke();
+      const stroke = preview.beginStroke("heights");
       stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
 
       settle(stroke);
@@ -187,12 +185,12 @@ describe("TerrainPreview", () => {
 
   test("a write after the stroke ends or cancels shows nothing and leaves nothing to commit", () => {
     const cases = [
-      (stroke: TerrainStroke) => stroke.end(),
-      (stroke: TerrainStroke) => stroke.cancel()
+      (stroke: TerrainStroke<"heights">) => stroke.end(),
+      (stroke: TerrainStroke<"heights">) => stroke.cancel()
     ];
     for (const finish of cases) {
       const { document, preview, displayed } = previewSetup();
-      const stroke = preview.beginStroke();
+      const stroke = preview.beginStroke("heights");
       finish(stroke);
 
       stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
@@ -207,18 +205,18 @@ describe("TerrainPreview", () => {
 
   test("a second local stroke cannot begin until the first one ends", () => {
     const { preview } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
 
-    assert.throws(() => preview.beginStroke(), Error);
+    assert.throws(() => preview.beginStroke("heights"), Error);
 
     stroke.end();
-    preview.beginStroke().cancel();
+    preview.beginStroke("heights").cancel();
   });
 
   test("strokeSettled fires once the confirmed and stroke heights are up to date", () => {
     const { document, preview } = previewSetup();
     document.addChunk(1, 0);
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     const seen: unknown[] = [];
     preview.on("strokeSettled", () => seen.push([
       heightAt(document.terrain, kTile),
@@ -236,10 +234,10 @@ describe("TerrainPreview", () => {
 
   test("dispose commits the stroke in flight, then ignores later writes and emits nothing", () => {
     const { document, preview, displayed } = previewSetup();
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     stroke.write([{ tile: kTile, heights: tileHeights(9) }]);
     const changed: unknown[] = [];
-    preview.on("tilesChanged", (tiles) => changed.push(tiles));
+    preview.on("tilesChanged", (_channel, tiles) => changed.push(tiles));
 
     preview.dispose();
     preview.write("peer", [{ tile: kNextTile, heights: tileHeights(4) }]);

@@ -8,16 +8,22 @@ import {
   type AssetKindHandler,
   type AssetKindPackage
 } from "@jolly-pixel/asset-server";
-import { InvalidEntryError } from "@jolly-pixel/asset.common";
+import { bytesSchema } from "@jolly-pixel/network";
 import {
   ChunkCoord,
+  ChunkGrid,
+  GROUND_MATERIAL,
+  InvalidTerrainEntryError,
+  loadTerrainManifest,
   MATERIAL_MAPS,
-  type MaterialMap
+  terrainManifest,
+  TerrainModel,
+  type MaterialMap,
+  type TerrainMaterialMap
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
-  terrainFileSchema,
   TERRAIN_ASSET,
   TERRAIN_COMMAND,
   TERRAIN_EXTENSION,
@@ -25,52 +31,38 @@ import {
 } from "./terrain.ts";
 import {
   terrainFile,
-  terrainFileManifest
+  terrainFileManifest,
+  terrainFileSchema
 } from "./terrainFile.ts";
 import {
-  encodeChunkPart,
-  loadChunkPart
-} from "./terrainParts.ts";
+  TERRAIN_PACK_CONTENT_TYPE,
+  TerrainPack
+} from "./TerrainPack.ts";
+import { ChunkPart } from "../model/ChunkPart.ts";
 import {
-  acceptsTerrainCommand,
-  applyTerrainCommand,
-  loadTerrainManifest,
-  terrainManifest
-} from "../model/terrainState.ts";
-import { GROUND_MATERIAL } from "../model/TerrainMaterials.ts";
-import { TerrainModel } from "../model/TerrainModel.ts";
-import {
-  terrainCommandProtocol,
-  terrainManifestSchema,
-  terrainPartSchema
-} from "../network/TerrainCommand.schema.ts";
-import {
-  admissibleTiles,
-  correctTerrainCommand
-} from "../network/TerrainCorrection.ts";
-import {
-  listedChunkPartIds,
-  outsideCommand,
-  touchedParts
-} from "../network/chunkParts.ts";
-import { terrainWriteKeys } from "../network/TerrainCommandKeys.ts";
+  terrainCommandSpec,
+  terrainWriteKeys
+} from "../model/command/terrainCommands.ts";
+import { terrainManifestSchema } from "../model/TerrainCommand.schema.ts";
 import {
   TERRAIN_RELAY_SCHEMAS,
   type TerrainLiveMessage
-} from "../network/TerrainLive.schema.ts";
-import { TerrainLiveRelay } from "../network/TerrainLiveRelay.ts";
-import { upcastTerrainCommand } from "../network/upcastTerrainCommand.ts";
-import type {
-  TerrainMaterialMap,
-  TerrainNetworkCommand
-} from "../network/types.ts";
+} from "../network/live/TerrainLive.schema.ts";
+import { TerrainLiveRelay } from "../network/live/TerrainLiveRelay.ts";
+import { terrainCommandProtocol } from "../network/protocol/terrainCommandProtocol.ts";
+import { upcastTerrainCommand } from "../network/protocol/upcastTerrainCommand.ts";
+import {
+  admissibleTiles,
+  correctTerrainCommand
+} from "../network/sync/TerrainCorrection.ts";
+import type { TerrainNetworkCommand } from "../network/types.ts";
 
 // CONSTANTS
 export const TERRAIN_PART_EXTENSION = ".bin";
 export const TERRAIN_FILE = new JsonAssetFile({
   kind: TERRAIN_KIND,
   schema: terrainFileSchema,
-  isInvalid: (error) => error instanceof InvalidEntryError
+  isInvalid: (error) => error instanceof InvalidTerrainEntryError
 });
 
 export function terrainAssetKind(): AssetKindHandler<
@@ -151,22 +143,46 @@ export function terrainAssetKind(): AssetKindHandler<
       );
     },
 
+    build: {
+      type: TERRAIN_PACK_CONTENT_TYPE,
+      build: (state) => Promise.resolve(TerrainPack.capture(state).toBytes())
+    },
+
     parts: {
       extension: {
         [TERRAIN_PART_EXTENSION]: "application/octet-stream"
       },
-      touched: touchedParts,
-      list: (manifest) => TERRAIN_FILE.decode(manifest).chunks.flatMap(listedChunkPartIds),
-      load: (state, partId, content) => {
-        if (!loadChunkPart(state, partId, content)) {
+      touched: (command) => (terrainCommandSpec(command).parts?.(command) ?? []).map(({ id }) => id),
+      list: (manifest) => TERRAIN_FILE.decode(manifest).chunks
+        .flatMap(ChunkPart.listed)
+        .map(({ id }) => id),
+      load: ({ terrain }, partId, content) => {
+        const part = ChunkPart.parse(partId);
+        const decoded = part?.decode(content) ?? null;
+        if (part === null || decoded === null) {
           throw new InvalidAssetFileError(
             TERRAIN_KIND,
             `part "${partId}" is not a valid chunk part`
           );
         }
+
+        const { coord } = part;
+        const { heights, splat, holes } = decoded;
+        if (heights !== undefined && terrain.knows(coord)) {
+          terrain.loadChunk(coord, { heights });
+        }
+        if (splat !== undefined && terrain.has(coord)) {
+          terrain.loadSplat(coord, splat);
+        }
+        if (
+          holes !== undefined &&
+          terrain.chunk(coord)?.tier === ChunkGrid.fromHoleBytes(holes.length)?.tier
+        ) {
+          terrain.loadHoles(coord, holes);
+        }
       },
       serialize: (state, partId) => {
-        const content = encodeChunkPart(state.terrain, partId);
+        const content = ChunkPart.parse(partId)?.encode(state.terrain) ?? null;
 
         return content === null ?
           Promise.reject(new RangeError(`Terrain has no chunk "${partId}".`)) :
@@ -181,12 +197,12 @@ export function terrainAssetKind(): AssetKindHandler<
       upcast: upcastTerrainCommand,
 
       apply(state, command) {
-        applyTerrainCommand(state, command);
+        terrainCommandSpec(command).apply(state, command, () => true);
       },
 
       live({ state }) {
         const { arbitrate, restore } = arbitrated<TerrainNetworkCommand, TerrainModel>(state, {
-          accepts: acceptsTerrainCommand,
+          accepts: (model, command) => terrainCommandSpec(command).accepts(model, command),
           writes: (command) => {
             return { keys: terrainWriteKeys(command) };
           }
@@ -206,10 +222,15 @@ export function terrainAssetKind(): AssetKindHandler<
           restore,
           relay: new TerrainLiveRelay(),
           parts: {
-            schema: terrainPartSchema,
+            schema: bytesSchema,
             compress: true,
-            part: (partId) => encodeChunkPart(state.terrain, partId),
-            outside: outsideCommand
+            part: (partId) => ChunkPart.parse(partId)?.encode(state.terrain) ?? null,
+            outside: (command) => {
+              const spec = terrainCommandSpec(command);
+              const outside = spec.outside === undefined ? command : spec.outside(command);
+
+              return outside === null ? null : { ...command, ...outside };
+            }
           }
         };
       }

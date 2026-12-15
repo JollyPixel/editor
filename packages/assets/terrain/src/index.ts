@@ -1,15 +1,16 @@
 export * from "./asset/terrain.ts";
+export {
+  TERRAIN_FILE_VERSION,
+  type TerrainFile
+} from "./asset/terrainFile.ts";
 export * from "./asset/terrainAssetKind.ts";
-export * from "./model/terrainState.ts";
-export * from "./model/TerrainMaterials.ts";
-export * from "./model/TerrainModel.ts";
-export * from "./model/TerrainPointsOfInterest.ts";
-export * from "./network/heights.ts";
-export * from "./network/holes.ts";
-export * from "./network/splat.ts";
-export * from "./network/tilePatches.ts";
-export * from "./network/TerrainInterest.ts";
-export * from "./network/TerrainLive.schema.ts";
-export * from "./network/TerrainLiveRelay.ts";
+export * from "./model/types.ts";
+export {
+  TILE_COMMANDS,
+  type EncodedTile
+} from "./model/command/TileCommands.ts";
+export * from "./network/live/TerrainInterest.ts";
+export * from "./network/live/TerrainLive.schema.ts";
+export * from "./network/live/TerrainLiveRelay.ts";
 export * from "./network/types.ts";
 export * from "./asset/capabilities.ts";

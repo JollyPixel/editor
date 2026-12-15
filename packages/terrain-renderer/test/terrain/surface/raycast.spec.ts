@@ -39,7 +39,7 @@ function gappedTerrain(
       heights[index] = base + amplitude * Math.sin(index * frequency) +
         randomInteger(random, 0, 3);
     });
-    terrain.addChunk(new ChunkCoord(x, z), heights);
+    terrain.addChunk(new ChunkCoord(x, z), { heights });
   }
 
   return terrain;
@@ -185,7 +185,7 @@ describe("raycastTerrain", () => {
     heights.forEach((_, index) => {
       heights[index] = 5 * Math.sin(index * 0.37) + (index % 7);
     });
-    terrain.addChunk(new ChunkCoord(0, 0), heights);
+    terrain.addChunk(new ChunkCoord(0, 0), { heights });
     const ray = { origin: { x: CHUNK_SAMPLES, y: 20, z: 72.193 }, direction: unit(0, -0.2, -1) };
     const hit = raycastTerrain(terrain, ray);
 
@@ -202,7 +202,7 @@ describe("raycastTerrain", () => {
     heights.forEach((_, index) => {
       heights[index] = (index % CHUNK_SAMPLES) * 0.5;
     });
-    terrain.addChunk(new ChunkCoord(0, 0), heights);
+    terrain.addChunk(new ChunkCoord(0, 0), { heights });
     const hit = raycastTerrain(terrain, rayToward({ x: 20.3, y: 50, z: 30.6 }, { x: 20.3, y: 0, z: 30.6 }));
     assert.ok(hit);
     const length = Math.hypot(0.5, 1);
@@ -216,7 +216,7 @@ describe("raycastTerrain", () => {
   test("the last quad of a chunk climbs to its taller neighbour's edge", () => {
     const terrain = new Terrain();
     terrain.addChunk(new ChunkCoord(0, 0));
-    terrain.addChunk(new ChunkCoord(1, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(10));
+    terrain.addChunk(new ChunkCoord(1, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(10) });
     const hit = raycastTerrain(terrain, rayToward({ x: 40, y: 9.5, z: 20.5 }, { x: 140, y: 8.5, z: 20.5 }));
     assert.ok(hit);
 
@@ -231,7 +231,7 @@ describe("raycastTerrain", () => {
     const holes = new Uint8Array(HOLE_BYTES);
     const quad = 10 * CHUNK_SAMPLES + 10;
     holes[quad >> 3] = 1 << (quad & 7);
-    terrain.addChunk(new ChunkCoord(0, 0), new Float32Array(CHUNK_SAMPLE_COUNT).fill(3), undefined, holes);
+    terrain.addChunk(new ChunkCoord(0, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(3), holes });
     const intoHole = rayToward({ x: 10.5, y: 20, z: 10.5 }, { x: 10.5, y: 0, z: 10.5 });
     const beside = rayToward({ x: 11.5, y: 20, z: 10.5 }, { x: 11.5, y: 0, z: 10.5 });
 

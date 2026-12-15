@@ -98,6 +98,7 @@ flowchart TB
 
     Scene -->|"components"| Map
     Scene -->|"components"| Script
+    Scene -->|"components"| Terrain
     Map --> Blockset
     Model --> PixelArt
     Model --> Animation

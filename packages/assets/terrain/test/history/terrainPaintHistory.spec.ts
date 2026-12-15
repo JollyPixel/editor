@@ -2,8 +2,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { terrainSnapshot } from "@jolly-pixel/terrain.renderer";
+
 // Import Internal Dependencies
-import { terrainSnapshot } from "#src/index.ts";
 import {
   historySetup,
   peerTile
@@ -26,7 +28,10 @@ describe("terrain paint history", () => {
 
         return chunk.splat.tile(EDGE_TILE.x, EDGE_TILE.z);
       }
-      history.record("terrain", null, () => document.patchSplat([{ tile: EDGE_TILE, splat: splatTile(3) }]));
+      history.record("terrain", null, () => document.patch("splat", [{
+        tile: EDGE_TILE,
+        splat: splatTile(3)
+      }]));
       await route();
       await server.receive("A", networkCommand(
         { action: "heights-patched", tiles: [peerTile(EDGE_TILE, 6)] },
@@ -42,7 +47,10 @@ describe("terrain paint history", () => {
       assert.equal(chunk.tileHeights(EDGE_TILE.x, EDGE_TILE.z)[0], 6);
       assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
 
-      history.record("terrain", null, () => document.patchSplat([{ tile: EDGE_TILE, splat: splatTile(3) }]));
+      history.record("terrain", null, () => document.patch("splat", [{
+        tile: EDGE_TILE,
+        splat: splatTile(3)
+      }]));
       await route();
       await server.receive("A", networkCommand(
         paint(EDGE_TILE.chunk.x, EDGE_TILE.chunk.z, { [EDGE_TILE.index]: 8 }),
@@ -57,7 +65,7 @@ describe("terrain paint history", () => {
 
   test("undoing a chunk's removal brings back its paint", async() => {
     const { history, document, server, route } = await historySetup();
-    document.patchSplat([{ tile: EDGE_TILE, splat: splatTile(5) }]);
+    document.patch("splat", [{ tile: EDGE_TILE, splat: splatTile(5) }]);
     await route();
     history.record("terrain", null, () => document.removeChunk(EDGE_TILE.chunk.x, EDGE_TILE.chunk.z));
     await route();

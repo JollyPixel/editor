@@ -1,8 +1,6 @@
 // Import Internal Dependencies
-import type {
-  MaterialImage,
-  MaterialMap
-} from "./MaterialTextureStore.ts";
+import type { MaterialMap } from "../../model/TerrainMaterials.ts";
+import type { MaterialImage } from "./MaterialTextureStore.ts";
 
 export interface DecodedMaterialImage extends MaterialImage {
   close(): void;
@@ -40,6 +38,7 @@ export class MaterialTextureLoader<TSource extends MaterialImageSource = Materia
   #decode: (bytes: Uint8Array, size: number) => Promise<DecodedMaterialImage>;
   #failed: ((source: TSource, error: unknown) => void) | undefined;
   #maps = new Map<string, MapState<TSource>>();
+  #decodes = 0;
   #disposed = false;
 
   constructor(
@@ -48,6 +47,10 @@ export class MaterialTextureLoader<TSource extends MaterialImageSource = Materia
     this.#view = options.view;
     this.#decode = options.decode ?? decodeMaterialImage;
     this.#failed = options.failed;
+  }
+
+  get decoding(): boolean {
+    return this.#decodes > 0;
   }
 
   get textureSize(): number {
@@ -137,14 +140,20 @@ export class MaterialTextureLoader<TSource extends MaterialImageSource = Materia
         return;
       }
 
-      const image = await this.#decode(bytes, this.#view.materialTextureSize);
+      this.#decodes++;
       try {
-        if (current()) {
-          this.#view.writeMaterialMap(slot, map, image);
+        const image = await this.#decode(bytes, this.#view.materialTextureSize);
+        try {
+          if (current()) {
+            this.#view.writeMaterialMap(slot, map, image);
+          }
+        }
+        finally {
+          image.close();
         }
       }
       finally {
-        image.close();
+        this.#decodes--;
       }
     }
     catch (error) {

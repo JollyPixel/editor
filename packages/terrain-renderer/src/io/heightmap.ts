@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { GrayImage } from "@jolly-pixel/image";
 import { lerp } from "@jolly-pixel/math";
 import * as z from "zod/mini";
 
@@ -7,12 +6,11 @@ import * as z from "zod/mini";
 import {
   CHUNK_TIERS,
   type ChunkTier
-} from "../terrain/grid/chunkTier.ts";
-import type { HeightRange } from "../terrain/chunk/HeightRange.ts";
-import { HEIGHT_RANGE } from "../terrain/chunk/TerrainChunk.ts";
+} from "../terrain/grid/ChunkGrid.ts";
+import { HEIGHT_RANGE } from "../terrain/chunk/HeightRange.ts";
+import type { ChunkRectData } from "../terrain/grid/ChunkRect.ts";
 
 // CONSTANTS
-const kMaxSample = 65535;
 const kHeightSchema = z.number().check(z.gte(HEIGHT_RANGE.min), z.lte(HEIGHT_RANGE.max));
 const kSideSchema = z.int().check(z.gt(0));
 const kSidecarSchema = z.object({
@@ -34,49 +32,11 @@ export interface GridSize {
   readonly height: number;
 }
 
-export interface ChunkRect {
-  readonly x: number;
-  readonly z: number;
-  readonly columns: number;
-  readonly rows: number;
-}
-
-export interface HeightmapSidecar extends GridSize, HeightRange {
+export interface HeightmapSidecar extends GridSize {
+  readonly min: number;
+  readonly max: number;
   readonly tier: ChunkTier;
-  readonly rect: ChunkRect;
-}
-
-export function measureHeights(
-  heights: Float32Array
-): HeightRange {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const height of heights) {
-    min = Math.min(min, height);
-    max = Math.max(max, height);
-  }
-
-  return { min, max };
-}
-
-export function quantizeHeights(
-  heights: Float32Array,
-  { min, max }: HeightRange
-): Uint16Array {
-  const span = max - min;
-
-  return Uint16Array.from(heights, (height) => (span === 0 ?
-    0 :
-    Math.round((height - min) / span * kMaxSample)));
-}
-
-export function expandHeights(
-  { samples, depth }: GrayImage,
-  { min, max }: HeightRange
-): Float32Array {
-  const top = depth === 16 ? kMaxSample : 255;
-
-  return Float32Array.from(samples, (sample) => min + sample / top * (max - min));
+  readonly rect: ChunkRectData;
 }
 
 export function fitGrid(

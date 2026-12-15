@@ -1,9 +1,9 @@
 # Brush
 
 How the local brush aims, shapes and writes. What peers see is in
-[collaboration](./collaboration.md). The code will live in
-`src/features/sculpt/`, `src/features/holes/`, `src/features/paint/` and
-`src/features/chunks/`.
+[collaboration](./collaboration.md). The stamps, which turn a brush into tile
+patches, live in `@jolly-pixel/terrain.renderer`. The strokes and tools live in
+`src/features/`: `brush/`, `sculpt/`, `holes/`, `paint/` and `chunks/`.
 
 ## Settings
 

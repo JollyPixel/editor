@@ -7,6 +7,7 @@ import type {} from "@jolly-pixel/backend.three";
 import type * as THREE from "three";
 
 // Import Internal Dependencies
+import { ChunkCoord } from "../../terrain/grid/ChunkCoord.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
 import {
   TerrainView,
@@ -16,16 +17,15 @@ import type { TextureCopier } from "../../view/textures/MaterialTextureStore.ts"
 
 export interface TerrainRendererOptions extends TerrainViewOptions {
   terrain: TerrainReader;
-  /**
-   * The camera LoD and culling follow; read on every update.
-   */
-  camera: () => THREE.Camera | null;
+  camera?: () => THREE.Camera | null;
+  follow?: (chunk: ChunkCoord) => void;
 }
 
 export class TerrainRenderer extends ActorComponent {
   readonly view: TerrainView;
 
   #camera: () => THREE.Camera | null;
+  #follow: (chunk: ChunkCoord) => void;
 
   constructor(
     actor: Actor<any>,
@@ -38,12 +38,16 @@ export class TerrainRenderer extends ActorComponent {
 
     const {
       terrain,
-      camera,
+      camera = () => [...actor.world.renderer.renderComponents]
+        .sort((left, right) => left.depth - right.depth)
+        .at(0)?.threeCamera ?? null,
+      follow = () => undefined,
       requestFrame,
       ...viewOptions
     } = options;
     const renderer: TextureCopier = actor.world.renderer.source;
     this.#camera = camera;
+    this.#follow = follow;
     this.view = new TerrainView(terrain, {
       textureCopier: renderer,
       ...viewOptions,
@@ -59,10 +63,9 @@ export class TerrainRenderer extends ActorComponent {
   }
 
   update(): void {
-    const camera = this.#camera();
-    if (camera !== null) {
-      this.view.update(camera);
-    }
+    this.view.update(this.#camera());
+    const { eye } = this.view;
+    this.#follow(ChunkCoord.containing(eye.x, eye.z));
   }
 
   override destroy(): void {

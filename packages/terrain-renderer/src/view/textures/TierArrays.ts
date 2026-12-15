@@ -2,12 +2,9 @@
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import type { ChunkTier } from "../../terrain/grid/chunkTier.ts";
+import type { ChunkTier } from "../../terrain/grid/ChunkGrid.ts";
 import { apronSize } from "./heightApron.ts";
 import { holePyramidSize } from "./holePyramid.ts";
-
-// CONSTANTS
-export const MAX_CHUNK_LAYERS = 256;
 
 export type RefinedTier = Exclude<ChunkTier, 1>;
 

@@ -4,16 +4,14 @@ import {
   CATALOG_CREATE,
   type CatalogClient
 } from "@jolly-pixel/asset-server/client";
-import type {
-  TerrainDocument,
-  TerrainMaterialChanges,
-  TerrainMaterialMap,
-  TerrainTextureSize
-} from "@jolly-pixel/asset.terrain/client";
+import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_MAPS,
   type MaterialMap,
-  type MaterialTechnique
+  type MaterialTechnique,
+  type TerrainMaterialChanges,
+  type TerrainMaterialMap,
+  type TerrainTextureSize
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies

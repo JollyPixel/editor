@@ -7,19 +7,17 @@ import {
   SPLAT_TILE_TEXEL_COUNT,
   TILE_SAMPLE_COUNT,
   TileCoord,
-  uniformSplat,
-  type SplatTexels
+  DEFAULT_MATERIAL_PROPERTIES,
+  encodeHeightBytes,
+  SplatTexels,
+  type TerrainMaterialData,
+  type TerrainMaterialProperties
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
-  DEFAULT_MATERIAL_PROPERTIES,
-  encodeHeightBytes,
-  encodeHoleTilePatch,
-  encodeSplatTilePatch,
-  type TerrainCommand,
-  type TerrainMaterialData,
-  type TerrainMaterialProperties
+  TILE_COMMANDS,
+  type TerrainCommand
 } from "#src/index.ts";
 
 let seq = 0;
@@ -39,7 +37,7 @@ export function tileHeights(
 export function splatTile(
   slot: number
 ): SplatTexels {
-  return uniformSplat(SPLAT_TILE_TEXEL_COUNT, slot);
+  return SplatTexels.uniform(SPLAT_TILE_TEXEL_COUNT, slot);
 }
 
 export function paint(
@@ -49,7 +47,7 @@ export function paint(
 ): TerrainCommand {
   return {
     action: "splat-patched",
-    tiles: Object.entries(tiles).map(([index, slot]) => encodeSplatTilePatch({
+    tiles: Object.entries(tiles).map(([index, slot]) => TILE_COMMANDS.splat.encode({
       tile: TileCoord.fromIndex(new ChunkCoord(x, z), Number(index)),
       splat: splatTile(slot)
     }))
@@ -69,7 +67,7 @@ export function cutHoles(
 ): TerrainCommand {
   return {
     action: "holes-patched",
-    tiles: Object.entries(tiles).map(([index, cut]) => encodeHoleTilePatch({
+    tiles: Object.entries(tiles).map(([index, cut]) => TILE_COMMANDS.holes.encode({
       tile: TileCoord.fromIndex(new ChunkCoord(x, z), Number(index)),
       holes: holeTile(cut)
     }))

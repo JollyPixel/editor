@@ -6,15 +6,15 @@ import assert from "node:assert/strict";
 import {
   resampleHeights,
   TileCoord,
+  encodeHeightBytes,
+  terrainSnapshot,
   type TerrainReader
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
-  encodeHeightBytes,
-  encodeTilePatch,
-  terrainAssetKind,
-  terrainSnapshot
+  TILE_COMMANDS,
+  terrainAssetKind
 } from "#src/index.ts";
 import { historySetup } from "../helpers/history.ts";
 import {
@@ -47,7 +47,7 @@ describe("terrain tiers", () => {
   test("a refinement reaches the room at x2 and undoes back to the x1 heights and holes", async() => {
     const { history, document, server, route, sculpt } = await historySetup();
     sculpt(3);
-    document.patchHoles([{ tile: EDGE_TILE, holes: holeTile(true) }]);
+    document.patch("holes", [{ tile: EDGE_TILE, holes: holeTile(true) }]);
     await route();
     const original = server.state.terrain.chunk(kChunk);
     assert.ok(original);
@@ -89,7 +89,7 @@ describe("terrain tiers", () => {
     const { history, document, server, route, skipped } = await historySetup();
     history.record("terrain", null, () => document.changeTier(kChunk.x, kChunk.z, 2));
     await route();
-    const patch = encodeTilePatch({ tile: kRefinedTile, heights: tileHeights(-2) });
+    const patch = TILE_COMMANDS.heights.encode({ tile: kRefinedTile, heights: tileHeights(-2) });
     await server.receive("A", networkCommand(
       { action: "heights-patched", tiles: [patch] },
       { clientId: "A", timestamp: Date.now() + 1000 }
@@ -106,7 +106,7 @@ describe("terrain tiers", () => {
   test("a refined chunk's heights and holes round-trip through its parts in any order", async() => {
     const handler = terrainAssetKind();
     const { server, document, route } = await edgePeerSetup();
-    document.patchHoles([{ tile: EDGE_TILE, holes: holeTile(true) }]);
+    document.patch("holes", [{ tile: EDGE_TILE, holes: holeTile(true) }]);
     document.changeTier(kChunk.x, kChunk.z, 4);
     await route();
 

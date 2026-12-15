@@ -18,6 +18,22 @@ in [collaboration](./collaboration.md); how brushes write is in
 | Rooms | One room per terrain asset. Commands are keyed by chunk. |
 | Streaming | Asset parts in the asset server, loaded by interest. |
 
+## Terrains in a scene
+
+A scene shows a terrain through the `Terrain` component. The actor's origin is
+the corner of chunk `(0, 0)`, and the actor can move, turn and scale. Casting
+shadows, receiving shadows and collision are all off by default.
+
+- A game downloads the terrain as one file, with every chunk, and follows the
+  camera only to pick the level of detail.
+- The scene editor opens the terrain's room read-only and loads chunks around
+  the camera. Peers' edits show at each commit, not during a stroke. Actors
+  that show the same terrain share its loaded chunks, which follow the camera
+  through the first actor. A click picks only loaded chunks.
+- With collision on, a playing game keeps static ground under the chunks next
+  to the camera, two chunks out. A body further away falls through. The ground
+  has the terrain's holes, and stays where the actor was when the scene loaded.
+
 ## World and chunks
 
 The world is a sparse grid of chunks, 64 m on a side. Chunk `(x, z)` covers
@@ -379,32 +395,40 @@ show what peers did to it.
 
 `packages/assets/terrain`, laid out like `packages/assets/voxel-map`:
 
-- `src/asset/`: the kind, its descriptor and builders in `terrain.ts`; the
-  state, decoder and kind handler in `terrainAssetKind.ts`.
-- `src/model/`: `TerrainDocument`, the command state, and
-  `TerrainPreview`, the displayed copy that layers live strokes over confirmed
-  heights.
-- `src/network/`: `TerrainCommand.schema.ts`, `TerrainCommandKeys.ts`,
-  `terrainDocumentKind.ts`, the live relay (`TerrainLiveRelay.ts`) and the
-  client live halves (`TerrainLiveSender.ts`, `TerrainLiveReceiver.ts`).
+- `src/asset/`: the kind and its handler, the asset file, the chunk parts and
+  the pack a game loads.
+- `src/model/`: the command schema, `TerrainDocument`, `TerrainPreview`, the
+  displayed copy that layers live strokes over the confirmed tiles, and the
+  import plan.
+- `src/model/command/`: one spec per command: what it accepts, applies,
+  inverts, writes and touches.
+- `src/network/`: `protocol/` parses and upcasts commands, `live/` relays
+  strokes in progress, and `sync/` keeps the document in step with the room.
 - `src/history/`: the `CommandHistory` registration.
-- `src/runtime/`: `TerrainMaterialBridge`, which feeds a terrain's materials
-  and their images into a `TerrainView`, for the editor and games.
+- `src/runtime/`: the loader a game opens a terrain with, the physics of the
+  `Terrain` scene component, and `TerrainMaterialBridge`, which feeds
+  a terrain's materials and their images into a `TerrainView`.
 
 ### `@jolly-pixel/terrain.renderer`
 
 `packages/terrain-renderer`, laid out like `packages/voxel-renderer`:
 
-- `src/terrain/`: `Terrain`, `TerrainChunk`, `ChunkGrid`,
-  `OverviewMap`, `PointOfInterest`. Headless; runs in Node.
-- `src/view/`: `TerrainView`, quadtree selection, `ChunkTextureStore`, the
+- `src/terrain/`: `Terrain`, `TerrainChunk`, `OverviewMap` and the surface
+  queries. Headless; runs in Node. `channel/` holds the byte codecs and tile
+  access of heights, splat and holes.
+- `src/model/`: `TerrainModel`, a terrain with its materials and points of
+  interest, and its manifest.
+- `src/stream/`: `TerrainStream`, which picks the chunks to load.
+- `src/brush/`: the sculpt, ramp, paint and hole stamps.
+- `src/view/`: `TerrainView`, which follows a `TerrainChanges`, quadtree selection, `ChunkTextureStore`, the
   streaming budget, and `MaterialTextureLoader`, which decodes material images
   into the view.
 - `src/view/shading/`: TSL nodes for height sampling, morphing, splat, holes
   and debug overlays.
-- `src/plugins/engine/`: the `TerrainRenderer` component, so a game renders
-  terrain without the editor.
-- `src/io/`: heightmap and splat map import and export, 16-bit PNG and RAW.
+- `src/plugins/engine/`: the `TerrainRenderer` component and the `Terrain` scene
+  component, so a game renders terrain without the editor.
+- `src/io/`: heightmap and splat map import and export, 16-bit PNG and RAW,
+  and the raster grids an import or export reads.
 
 ### `@jolly-pixel/editor.terrain`
 
@@ -418,6 +442,8 @@ This package:
 - `keybindings/`, with `preferences.ts` at the root: rebindable shortcuts.
 - `state/`: stores shared by features, such as the tool settings and the
   selected material.
+- `sceneComponents/`, `viewer/`: what the scene editor loads to show a
+  terrain, see [terrains in a scene](#terrains-in-a-scene).
 - `scene/`, `shared/`.
 - `features/{brush,sculpt,paint,holes,materials,chunks,poi,overlays,exchange}/`,
   each split into `model/`, `rendering/`, `toolbar/`, `panel/` and

@@ -38,8 +38,6 @@ export class NodeBatch {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
     this.#reserve(kInitialCapacity);
   }
 

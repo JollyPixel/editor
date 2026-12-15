@@ -4,14 +4,13 @@ import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import { CommandHistory } from "@jolly-pixel/history";
-import type { ChunkRect } from "@jolly-pixel/terrain.renderer";
+import type {
+  ChunkContents,
+  ChunkRect
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  chunksInRect,
-  terrainHistoryRegistration,
-  type ChunkContents
-} from "#src/network/client.ts";
+import { terrainHistoryRegistration } from "#src/network/client.ts";
 import { terrainPeers } from "./peers.ts";
 import {
   heights,
@@ -39,7 +38,7 @@ export async function stripPeers(
   async function read(
     rect: ChunkRect
   ): Promise<ChunkContents[]> {
-    const coords = chunksInRect(rect);
+    const coords = rect.coords();
     const collected: ChunkContents[] = [];
     const reading = (async() => {
       for await (const chunk of peer.document.stream.read(coords)) {

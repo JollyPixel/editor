@@ -1,23 +1,17 @@
 // Import Internal Dependencies
 import {
-  CHUNK_SAMPLES,
   ChunkCoord,
   type ChunkKey
 } from "./grid/ChunkCoord.ts";
+import { HeightRange } from "./chunk/HeightRange.ts";
+import { TILE_SAMPLES } from "./grid/ChunkGrid.ts";
 import {
-  measureRange,
-  type HeightRange
-} from "./chunk/HeightRange.ts";
-import type { TerrainChunk } from "./chunk/TerrainChunk.ts";
-import {
-  TILE_SAMPLES,
-  type TileCoord
-} from "./grid/TileCoord.ts";
-
-// CONSTANTS
-export const OVERVIEW_SPACING = 32;
-export const OVERVIEW_SAMPLES = CHUNK_SAMPLES / OVERVIEW_SPACING;
-export const OVERVIEW_SAMPLE_COUNT = OVERVIEW_SAMPLES * OVERVIEW_SAMPLES;
+  isOverviewTile,
+  OVERVIEW_SAMPLE_COUNT,
+  OVERVIEW_SAMPLES,
+  OVERVIEW_SPACING
+} from "./grid/overviewGrid.ts";
+import type { TileCoord } from "./grid/TileCoord.ts";
 
 export interface OverviewReader {
   readonly size: number;
@@ -142,7 +136,7 @@ export class OverviewMap implements OverviewReader {
       coord,
       samples: copy,
       materials: materials.slice(),
-      range: measureRange(copy)
+      range: HeightRange.measure(copy)
     });
   }
 
@@ -197,7 +191,7 @@ export class OverviewMap implements OverviewReader {
       }
     }
     if (changed) {
-      entry.range = measureRange(entry.samples);
+      entry.range = HeightRange.measure(entry.samples);
     }
 
     return changed;
@@ -226,29 +220,4 @@ export class OverviewMap implements OverviewReader {
 
     return this.#entries.get(coord.key)?.samples[index];
   }
-}
-
-export function overviewSamples(
-  chunk: Pick<TerrainChunk, "height">
-): Float32Array {
-  const samples = new Float32Array(OVERVIEW_SAMPLE_COUNT);
-  for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
-    for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
-      samples[row * OVERVIEW_SAMPLES + column] = chunk.height(
-        column * OVERVIEW_SPACING,
-        row * OVERVIEW_SPACING
-      );
-    }
-  }
-
-  return samples;
-}
-
-export function isOverviewTile(
-  tile: TileCoord
-): boolean {
-  const { x, z } = tile.localGrid;
-  const spacing = OVERVIEW_SPACING * tile.tier;
-
-  return x % spacing === 0 && z % spacing === 0;
 }

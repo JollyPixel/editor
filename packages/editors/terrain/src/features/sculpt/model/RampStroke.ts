@@ -1,38 +1,30 @@
 // Import Third-party Dependencies
-import type { TerrainPreview } from "@jolly-pixel/asset.terrain/client";
-import { surfaceHeight } from "@jolly-pixel/terrain.renderer";
+import {
+  BrushShape,
+  HeightStamp,
+  Ramp,
+  surfaceHeight,
+  type RampEnd
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  TERRAIN_HISTORY_SCOPE,
-  type TerrainHistory
-} from "../../../shared/terrainHistory.ts";
+import { TERRAIN_HISTORY_SCOPE } from "../../../shared/terrainHistory.ts";
 import type {
   BrushPress,
   BrushStroke,
   StrokeSegment
 } from "../../brush/model/BrushToolHandler.ts";
-import {
-  rampStamp,
-  type RampEnd
-} from "./rampStamp.ts";
-import type { SculptSettings } from "../../../state/SculptSettings.ts";
+import type { BrushStrokeOptions } from "../../brush/model/StampStroke.ts";
 import type { GroundPoint } from "../../brush/model/StampSpacer.ts";
 
-export interface RampStrokeOptions {
-  preview: Pick<TerrainPreview, "beginStroke">;
-  history: Pick<TerrainHistory, "open">;
-  settings: Pick<SculptSettings, "options">;
-}
-
 export class RampStroke implements BrushStroke {
-  #options: RampStrokeOptions;
+  #options: BrushStrokeOptions;
   #from: RampEnd;
   #to: GroundPoint;
   #ended = false;
 
   constructor(
-    options: RampStrokeOptions,
+    options: BrushStrokeOptions,
     { point, height }: BrushPress
   ) {
     this.#options = options;
@@ -71,15 +63,14 @@ export class RampStroke implements BrushStroke {
     const { preview, history, settings } = this.#options;
     const { size, strength, falloff } = settings.options;
     const step = history.open(TERRAIN_HISTORY_SCOPE, "Ramp");
-    const stroke = preview.beginStroke();
+    const stroke = preview.beginStroke("heights");
     const height = surfaceHeight(stroke.terrain, to.x, to.z) ?? from.height;
-    stroke.write(rampStamp(stroke.terrain, {
+    const ramp = new Ramp(
       from,
-      to: { ...to, height },
-      radius: size,
-      strength,
-      falloff
-    }));
+      { ...to, height },
+      new BrushShape({ radius: size, strength, falloff })
+    );
+    stroke.write(new HeightStamp(ramp, ramp).patches(stroke.terrain));
     stroke.end();
     step.commit();
   }

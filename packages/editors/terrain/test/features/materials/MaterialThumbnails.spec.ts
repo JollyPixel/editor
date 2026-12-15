@@ -4,14 +4,12 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import {
-  GROUND_MATERIAL,
-  TerrainDocument
-} from "@jolly-pixel/asset.terrain/client";
+import { TextureDocument } from "@jolly-pixel/editor.host/scene";
+import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
+import { GROUND_MATERIAL } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import { MaterialThumbnails } from "#src/features/materials/model/MaterialThumbnails.ts";
-import { TextureDocument } from "#src/features/materials/model/TextureDocument.ts";
 import { TextureLeases } from "#src/features/materials/model/TextureLeases.ts";
 
 function content(

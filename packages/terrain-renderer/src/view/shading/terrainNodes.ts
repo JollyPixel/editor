@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
-import type * as THREE from "three";
+import type { Vector3Like } from "@jolly-pixel/math";
+import * as THREE from "three";
 import {
   MeshStandardNodeMaterial,
   type Node,
@@ -9,7 +10,6 @@ import {
   abs,
   atan,
   attribute,
-  cameraPosition,
   clamp,
   cos,
   dFdx,
@@ -46,12 +46,12 @@ import { CHUNK_SAMPLES } from "../../terrain/grid/ChunkCoord.ts";
 import {
   OVERVIEW_SAMPLES,
   OVERVIEW_SPACING
-} from "../../terrain/OverviewMap.ts";
+} from "../../terrain/grid/overviewGrid.ts";
 import { SKIRT_EDGES } from "../lod/skirtMasks.ts";
 import {
   CHUNK_TIERS,
   type ChunkTier
-} from "../../terrain/grid/chunkTier.ts";
+} from "../../terrain/grid/ChunkGrid.ts";
 import {
   APRON_MARGIN,
   apronSize
@@ -115,6 +115,7 @@ export interface TerrainTextures extends SplatTextures, MaterialSurfaceTextures 
 
 export interface TerrainShading {
   material: MeshStandardNodeMaterial;
+  lookFrom(eye: Readonly<Vector3Like>): void;
   overlay(mode: TerrainOverlay): void;
   walkableSlope(degrees: number): void;
   revealHoles(revealed: boolean): void;
@@ -360,7 +361,8 @@ export function createTerrainShading(
   const coarse = heightAt(sample.add(offsets.xy.mul(spacing)))
     .add(heightAt(sample.add(offsets.zw.mul(spacing))))
     .mul(0.5);
-  const distance = length(cameraPosition.sub(vec3(world.x, height, world.y)));
+  const eye = uniform(new THREE.Vector3());
+  const distance = length(eye.sub(vec3(world.x, height, world.y)));
   const morph = clamp(
     distance.sub(morphRange.x).div(morphRange.y.sub(morphRange.x)),
     0,
@@ -518,6 +520,9 @@ export function createTerrainShading(
 
   return {
     material,
+    lookFrom({ x, y, z }) {
+      eye.value.set(x, y, z);
+    },
     overlay(mode) {
       overlay.value = TERRAIN_OVERLAYS.indexOf(mode);
     },

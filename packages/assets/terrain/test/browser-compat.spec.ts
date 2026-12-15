@@ -10,19 +10,15 @@ import {
 } from "@jolly-pixel/asset.common/testing";
 
 // CONSTANTS
-const kEntryPoint = path.join(
-  import.meta.dirname,
-  "..",
-  "src",
-  "network",
-  "client.ts"
-);
+const kSources = path.join(import.meta.dirname, "..", "src");
 
-describe("Terrain client browser compatibility", () => {
-  it("bundles the client entry without kind handler code", async() => {
-    assert.deepEqual(
-      await browserBundleInputs(kEntryPoint, KIND_HANDLER_INPUT),
-      []
-    );
-  });
+describe("Terrain browser compatibility", () => {
+  for (const entry of ["network/client.ts", "runtime/index.ts"]) {
+    it(`bundles ${entry} without kind handler code`, async() => {
+      assert.deepEqual(
+        await browserBundleInputs(path.join(kSources, entry), KIND_HANDLER_INPUT),
+        []
+      );
+    });
+  }
 });

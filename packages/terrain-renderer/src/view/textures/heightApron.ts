@@ -5,9 +5,9 @@ import {
   type ChunkKey
 } from "../../terrain/grid/ChunkCoord.ts";
 import {
-  chunkResolution,
+  ChunkGrid,
   type ChunkTier
-} from "../../terrain/grid/chunkTier.ts";
+} from "../../terrain/grid/ChunkGrid.ts";
 import { pointHeight } from "../../terrain/sampling/pointHeight.ts";
 import {
   BORDER_SAMPLES,
@@ -127,7 +127,7 @@ export function writeApron(
 export function apronSize(
   tier: ChunkTier
 ): number {
-  return chunkResolution(tier) + APRON_MARGIN * 2;
+  return ChunkGrid.at(tier).resolution + APRON_MARGIN * 2;
 }
 
 export function writeFineApron(

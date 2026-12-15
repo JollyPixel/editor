@@ -2,9 +2,9 @@
 import { clamp } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
+import { MAX_LOADED_CHUNKS } from "../../terrain/ChunkPlacement.ts";
 import {
   createTierArrays,
-  MAX_CHUNK_LAYERS,
   type RefinedTier,
   type TierArrays
 } from "./TierArrays.ts";
@@ -36,7 +36,7 @@ export class RefinedPool {
     const layer = this.#next++;
     const grown = layer >= this.#capacity;
     if (grown) {
-      this.#grow(clamp(this.#capacity * 2, kFirstRefinedCapacity, MAX_CHUNK_LAYERS));
+      this.#grow(clamp(this.#capacity * 2, kFirstRefinedCapacity, MAX_LOADED_CHUNKS));
     }
 
     return { layer, grown };

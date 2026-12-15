@@ -1,30 +1,27 @@
 // Import Third-party Dependencies
-import {
-  chunksInRect,
-  MAX_EXCHANGE_IMAGE_SIDE,
-  readHeightGrid,
-  readSplatMasks,
-  type ChunkContents,
-  type SplatMask,
-  type TerrainDocument
-} from "@jolly-pixel/asset.terrain/client";
+import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import { encodeGrayPng } from "@jolly-pixel/image";
 import {
-  chunkResolution,
+  CHUNK_COORDINATE_RANGE,
+  ChunkGrid,
+  ChunkRect,
   decodeHeightmapPng,
   decodeRaw,
   encodeRaw,
-  expandHeights,
-  fitGrid,
+  HeightRange,
+  HeightRaster,
   InvalidImageError,
+  MAX_EXCHANGE_IMAGE_SIDE,
+  MAX_TERRAIN_CHUNKS,
   parseHeightmapSidecar,
-  quantizeHeights,
   SPLAT_TEXELS,
-  type ChunkRect,
+  SplatRaster,
+  type ChunkContents,
   type ChunkTier,
   type GrayImage,
   type HeightmapSidecar,
-  type HeightRange
+  type ImportRefusal,
+  type SplatMask
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
@@ -34,9 +31,10 @@ import {
 } from "../../../shared/terrainHistory.ts";
 
 // CONSTANTS
-const kRefusals: Readonly<Record<NonNullable<ReturnType<TerrainDocument["importRefusal"]>>, string>> = {
-  "out-of-range": "The rectangle leaves the terrain's coordinates, -128 to 127.",
-  "too-many-chunks": "The chunks this adds would pass the limit of 4096.",
+const kRefusals: Readonly<Record<ImportRefusal, string>> = {
+  "out-of-range": "The rectangle leaves the terrain's coordinates, " +
+    `${CHUNK_COORDINATE_RANGE.min} to ${CHUNK_COORDINATE_RANGE.max}.`,
+  "too-many-chunks": `The chunks this adds would pass the limit of ${MAX_TERRAIN_CHUNKS}.`,
   disconnected: "The rectangle must touch the terrain to add chunks."
 };
 const kEmptyRect = "The rectangle holds no chunk.";
@@ -48,6 +46,8 @@ export interface ExchangeFile {
   readonly name: string;
   readonly bytes: Uint8Array;
 }
+
+export type HeightBounds = Pick<HeightRange, "min" | "max">;
 
 export interface ChosenHeightmap {
   readonly image: GrayImage;
@@ -79,18 +79,7 @@ export class TerrainExchange {
   }
 
   wholeRect(): ChunkRect {
-    const coords = [...this.#options.document.terrain.overview.coords()];
-    const xs = coords.map(({ x }) => x);
-    const zs = coords.map(({ z }) => z);
-    const x = Math.min(...xs);
-    const z = Math.min(...zs);
-
-    return {
-      x,
-      z,
-      columns: Math.max(...xs) - x + 1,
-      rows: Math.max(...zs) - z + 1
-    };
+    return ChunkRect.around(this.#options.document.terrain.overview.coords());
   }
 
   async exportHeightmap(
@@ -98,19 +87,14 @@ export class TerrainExchange {
     tier: ChunkTier,
     format: HeightmapFormat
   ): Promise<ExchangeFile[]> {
-    assertImageSide(rect, chunkResolution(tier));
-    const grid = await readHeightGrid(this.#read(rect), rect, tier);
-    if (grid === null) {
+    assertImageSide(rect, ChunkGrid.at(tier).resolution);
+    const raster = await HeightRaster.read(this.#read(rect), rect, tier);
+    if (raster === null) {
       throw new InvalidImageError(kEmptyRect);
     }
 
-    const { width, height, range } = grid;
-    const image: GrayImage = {
-      width,
-      height,
-      depth: 16,
-      samples: quantizeHeights(grid.heights, range)
-    };
+    const { width, height, range } = raster;
+    const image = raster.toImage(range);
     const sidecar: HeightmapSidecar = { ...range, width, height, tier, rect };
     const { baseName } = this.#options;
 
@@ -131,7 +115,7 @@ export class TerrainExchange {
   ): Promise<ExchangeFile[]> {
     assertImageSide(rect, SPLAT_TEXELS);
     const { document, baseName } = this.#options;
-    const masks = await readSplatMasks(this.#read(rect), rect);
+    const { masks } = await SplatRaster.read(this.#read(rect), rect);
     if (masks.length === 0) {
       throw new InvalidImageError(kEmptyRect);
     }
@@ -179,12 +163,11 @@ export class TerrainExchange {
     image: GrayImage,
     rect: ChunkRect,
     tier: ChunkTier,
-    range: HeightRange
+    { min, max }: HeightBounds
   ): Promise<void> {
     const { document, history } = this.#options;
-    const resolution = chunkResolution(tier);
-    assertImageSide(rect, resolution);
-    if (range.min > range.max) {
+    assertImageSide(rect, ChunkGrid.at(tier).resolution);
+    if (min > max) {
       throw new InvalidImageError("The lowest height must not be above the highest.");
     }
 
@@ -193,13 +176,12 @@ export class TerrainExchange {
       throw new InvalidImageError(kRefusals[refusal]);
     }
 
-    const size = { width: rect.columns * resolution, height: rect.rows * resolution };
-    const heights = fitGrid(expandHeights(image, range), image, size);
+    const raster = HeightRaster.fromImage(image, new HeightRange(min, max), rect, tier);
     const before = await this.#readAll(rect);
     const imported = history.record(
       TERRAIN_HISTORY_SCOPE,
       "Import heightmap",
-      () => document.importHeights(rect, tier, heights, before)
+      () => document.importHeights(raster, before)
     );
     if (!imported) {
       throw new InvalidImageError(kStaleImport);
@@ -217,10 +199,11 @@ export class TerrainExchange {
       throw new InvalidImageError(kEmptyRect);
     }
 
+    const raster = SplatRaster.fromMasks(masks, rect);
     const imported = history.record(
       TERRAIN_HISTORY_SCOPE,
       "Import splat map",
-      () => document.importSplat(rect, masks, before)
+      () => document.importSplat(raster, before)
     );
     if (!imported) {
       throw new InvalidImageError(kStaleImport);
@@ -230,7 +213,7 @@ export class TerrainExchange {
   #read(
     rect: ChunkRect
   ): AsyncIterable<ChunkContents> {
-    return this.#options.document.stream.read(chunksInRect(rect));
+    return this.#options.document.stream.read(rect.coords());
   }
 
   async #readAll(

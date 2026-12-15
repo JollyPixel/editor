@@ -11,14 +11,7 @@ import {
   customElement,
   property
 } from "lit/decorators.js";
-import {
-  POI_LOD_BIAS,
-  POI_MIN_LEVEL,
-  POI_PRIORITY,
-  type PointOfInterestChanges,
-  type PointOfInterestData,
-  type TerrainDocument
-} from "@jolly-pixel/asset.terrain/client";
+import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   readDetail,
   SubscriptionController,
@@ -30,6 +23,13 @@ import "@jolly-pixel/ui/elements/spin-slider";
 import "@jolly-pixel/ui/elements/text";
 import "@jolly-pixel/ui/elements/toggle";
 import "@jolly-pixel/ui/elements/message";
+import {
+  POI_LOD_BIAS,
+  POI_MIN_LEVEL,
+  POI_PRIORITY,
+  type PointOfInterestChanges,
+  type PointOfInterestData
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {

@@ -3,10 +3,7 @@ import {
   CHUNK_SAMPLES,
   ChunkCoord
 } from "../grid/ChunkCoord.ts";
-import {
-  mergeRanges,
-  type HeightRange
-} from "../chunk/HeightRange.ts";
+import { HeightRange } from "../chunk/HeightRange.ts";
 import type { TerrainChunk } from "../chunk/TerrainChunk.ts";
 import type { TerrainReader } from "../Terrain.ts";
 
@@ -66,7 +63,7 @@ export class SampleBlock {
 
   get heightRange(): HeightRange | null {
     if (this.#heightRange === undefined) {
-      this.#heightRange = mergeRanges(this.#sources.map((source) => source.heightRange));
+      this.#heightRange = HeightRange.union(this.#sources.map((source) => source.heightRange));
     }
 
     return this.#heightRange;

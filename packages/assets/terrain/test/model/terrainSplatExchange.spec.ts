@@ -5,15 +5,14 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   ChunkCoord,
+  ChunkRect,
   SPLAT_CHANNELS,
-  SPLAT_TEXELS
+  SPLAT_TEXELS,
+  SplatRaster,
+  type SplatMask
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  readSplatMasks,
-  type SplatMask
-} from "#src/network/client.ts";
 import { stripPeers } from "../helpers/exchange.ts";
 
 // CONSTANTS
@@ -31,11 +30,12 @@ function mask(
 describe("terrain splat import", () => {
   test("keeps the four strongest materials, and undoes and redoes on an unloaded chunk", async(t) => {
     const { server, route, document, history, read } = await stripPeers(t);
-    const rect = { x: kFar.x, z: 0, columns: 1, rows: 1 };
+    const rect = new ChunkRect({ x: kFar.x, z: 0, columns: 1, rows: 1 });
     const masks = [mask(1, 10), mask(2, 100), mask(3, 60), mask(4, 40), mask(5, 20)];
 
     const before = await read(rect);
-    history.record("terrain", "Import splat", () => document.importSplat(rect, masks, before));
+    const raster = SplatRaster.fromMasks(masks, rect);
+    history.record("terrain", "Import splat", () => document.importSplat(raster, before));
     await route();
 
     const chunk = server.state.terrain.chunk(kFar);
@@ -60,12 +60,12 @@ describe("terrain splat import", () => {
 
   test("leaves a texel with no mask as it was", async(t) => {
     const { server, route, document, history, read } = await stripPeers(t);
-    const rect = { x: kFar.x, z: 0, columns: 1, rows: 1 };
+    const rect = new ChunkRect({ x: kFar.x, z: 0, columns: 1, rows: 1 });
     const masks = [mask(2, 0)];
     masks[0].image.samples[1] = 200;
 
     const before = await read(rect);
-    history.record("terrain", null, () => document.importSplat(rect, masks, before));
+    history.record("terrain", null, () => document.importSplat(SplatRaster.fromMasks(masks, rect), before));
     await route();
 
     const chunk = server.state.terrain.chunk(kFar);
@@ -77,13 +77,13 @@ describe("terrain splat import", () => {
 
   test("exports one mask per painted material, with its weights", async(t) => {
     const { read } = await stripPeers(t);
-    const rect = { x: kFar.x, z: 0, columns: 1, rows: 1 };
+    const rect = new ChunkRect({ x: kFar.x, z: 0, columns: 1, rows: 1 });
     const before = await read(rect);
 
     async function* chunks() {
       yield* before;
     }
-    const masks = await readSplatMasks(chunks(), rect);
+    const { masks } = await SplatRaster.read(chunks(), rect);
 
     assert.deepEqual(masks.map(({ slot }) => slot), [0]);
     assert.equal(masks[0].image.samples[0], 255);

@@ -15,9 +15,9 @@ import {
   TerrainLiveReceiver,
   TerrainLiveSender,
   TerrainPreview,
-  type TerrainDocument,
-  type TerrainPreviewEvents
+  type TerrainDocument
 } from "@jolly-pixel/asset.terrain/client";
+import { focusPointsOfInterest } from "@jolly-pixel/asset.terrain/runtime";
 import {
   CHUNK_SAMPLES,
   ChunkCoord,
@@ -163,10 +163,12 @@ export class TerrainEditorScene extends Systems.Scene {
       .createActor("terrain")
       .addComponentAndGet(TerrainRenderer, {
         terrain: preview.terrain,
+        changes: preview,
         camera: () => camera.camera
       });
     this.#bindOverlaySettings(view);
-    this.#bindPointsOfInterest(view);
+    this.#disposables.push(focusPointsOfInterest(this.#document, view));
+    this.#bindPoiHighlight(view);
     const materialTextures = new MaterialTextures({
       document: this.#document,
       view,
@@ -236,12 +238,20 @@ export class TerrainEditorScene extends Systems.Scene {
       this.#keyBindings.bind(this.world.input.keyboard, terrainShortcuts(this.#history))
     );
 
-    this.#bindPreview(preview, view, () => {
+    function surfaceChanged(): void {
       peerRings.refresh();
       brush.terrainChanged();
       chunkTool.terrainChanged();
       poiTool.terrainChanged();
-    });
+    }
+    this.#disposables.push(
+      preview.subscribe("tilesChanged", (channel) => {
+        if (channel === "heights") {
+          surfaceChanged();
+        }
+      }),
+      preview.subscribe("reset", surfaceChanged)
+    );
     this.#parts = {
       camera,
       view,
@@ -326,78 +336,26 @@ export class TerrainEditorScene extends Systems.Scene {
     this.#disposables.push(selection.subscribe("change", highlightSelected));
   }
 
-  #bindPointsOfInterest(
+  #bindPoiHighlight(
     view: TerrainView
   ): void {
     const document = this.#document;
     const selection = this.#poiSelection;
-    function focus(): void {
-      view.focusOn(document.pointsOfInterest.pointsOfInterest());
-      highlight();
-    }
     function highlight(): void {
       const { selected } = selection;
       const point = selected === null ? undefined : document.pointsOfInterest.pointOfInterest(selected);
       const chunks = point?.chunks ?? [];
       view.highlightChunks(chunks.map(({ x, z }) => new ChunkCoord(x, z)));
     }
-    focus();
+    highlight();
     this.#disposables.push(
       document.subscribe("change", ({ command }) => {
         if (isPoiCommand(command)) {
-          focus();
+          highlight();
         }
       }),
-      document.subscribe("reset", focus),
+      document.subscribe("reset", highlight),
       selection.subscribe("change", highlight)
     );
-  }
-
-  #bindPreview(
-    preview: TerrainPreview,
-    view: TerrainView,
-    surfaceChanged: () => void
-  ): void {
-    const listeners: Pick<
-      TerrainPreviewEvents,
-      | "tilesChanged"
-      | "splatChanged"
-      | "holesChanged"
-      | "chunkAdded"
-      | "chunkRemoved"
-      | "overviewChanged"
-      | "reset"
-    > = {
-      tilesChanged: (tiles) => {
-        view.tilesChanged(tiles);
-        surfaceChanged();
-        this.world.invalidate();
-      },
-      splatChanged: (tiles) => view.splatChanged(tiles),
-      holesChanged: (tiles) => view.holesChanged(tiles),
-      chunkAdded: (coord) => view.chunkAdded(coord),
-      chunkRemoved: (coord) => view.chunkRemoved(coord),
-      overviewChanged: (coords) => view.overviewChanged(coords),
-      reset: () => {
-        view.reset();
-        surfaceChanged();
-      }
-    };
-    preview.on("tilesChanged", listeners.tilesChanged);
-    preview.on("splatChanged", listeners.splatChanged);
-    preview.on("holesChanged", listeners.holesChanged);
-    preview.on("chunkAdded", listeners.chunkAdded);
-    preview.on("chunkRemoved", listeners.chunkRemoved);
-    preview.on("overviewChanged", listeners.overviewChanged);
-    preview.on("reset", listeners.reset);
-    this.#disposables.push(() => {
-      preview.off("tilesChanged", listeners.tilesChanged);
-      preview.off("splatChanged", listeners.splatChanged);
-      preview.off("holesChanged", listeners.holesChanged);
-      preview.off("chunkAdded", listeners.chunkAdded);
-      preview.off("chunkRemoved", listeners.chunkRemoved);
-      preview.off("overviewChanged", listeners.overviewChanged);
-      preview.off("reset", listeners.reset);
-    });
   }
 }

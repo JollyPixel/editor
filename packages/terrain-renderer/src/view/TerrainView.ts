@@ -4,8 +4,19 @@ import * as THREE from "three";
 import type { MeshStandardNodeMaterial } from "three/webgpu";
 
 // Import Internal Dependencies
-import type { ChunkCoord } from "../terrain/grid/ChunkCoord.ts";
+import type {
+  MaterialMap,
+  MaterialSurface
+} from "../model/TerrainMaterials.ts";
+import {
+  CHUNK_SAMPLES,
+  type ChunkCoord
+} from "../terrain/grid/ChunkCoord.ts";
+import { chunkHeightRange } from "../terrain/surface/chunkHeightRange.ts";
+import { raycastTerrain } from "../terrain/surface/raycast.ts";
+import type { ChunkChannel } from "../terrain/channel/TerrainChannel.ts";
 import type { TerrainReader } from "../terrain/Terrain.ts";
+import type { TerrainChanges } from "../terrain/TerrainEvents.ts";
 import type { TileCoord } from "../terrain/grid/TileCoord.ts";
 import { LodRanges } from "./lod/LodRanges.ts";
 import type { LodFocusArea } from "./lod/LodFocus.ts";
@@ -29,13 +40,16 @@ import { ChunkTextureStore } from "./textures/ChunkTextureStore.ts";
 import {
   MaterialTextureStore,
   type MaterialImage,
-  type MaterialMap,
-  type MaterialSurface,
   type TextureCopier
 } from "./textures/MaterialTextureStore.ts";
 
 export interface TerrainViewOptions {
   ranges?: LodRanges;
+  /**
+   * Edits of the terrain to follow. Without it, the view draws the terrain as
+   * it was when the view was created.
+   */
+  changes?: TerrainChanges;
   /**
    * Called when the view changes without the camera moving, for renderers
    * that draw on demand.
@@ -46,12 +60,16 @@ export interface TerrainViewOptions {
    * Without it, the view draws every material in its fallback colour.
    */
   textureCopier?: TextureCopier;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
 }
 
 export class TerrainView {
   readonly root = new THREE.Group();
   readonly selection: QuadtreeSelection;
   readonly material: MeshStandardNodeMaterial;
+  readonly bounds = new THREE.Box3();
+  readonly eye = new THREE.Vector3();
 
   #terrain: TerrainReader;
   #requestFrame: () => void;
@@ -67,7 +85,11 @@ export class TerrainView {
   #quarters: NodeBatch;
   #frustum = new THREE.Frustum();
   #projection = new THREE.Matrix4();
+  #worldToLocal = new THREE.Matrix4();
   #box = new THREE.Box3();
+  #boundsChanged = true;
+  #castShadow: boolean;
+  #unsubscribe: (() => void)[];
 
   constructor(
     terrain: TerrainReader,
@@ -75,8 +97,11 @@ export class TerrainView {
   ) {
     const {
       ranges = new LodRanges(),
+      changes,
       requestFrame = () => undefined,
-      textureCopier = null
+      textureCopier = null,
+      castShadow = false,
+      receiveShadow = false
     } = options;
     this.#terrain = terrain;
     this.#requestFrame = requestFrame;
@@ -106,7 +131,48 @@ export class TerrainView {
     this.#quarters = new NodeBatch(buildGridMesh(NODE_RESOLUTION / 2), this.material);
     this.root.name = "TerrainView";
     this.root.add(this.#nodes.mesh, this.#quarters.mesh);
-    this.reset();
+    this.#nodes.mesh.geometry.boundingBox = this.bounds;
+    this.#quarters.mesh.geometry.boundingBox = this.bounds;
+    this.#nodes.mesh.raycast = (raycaster, hits) => this.#raycast(raycaster, hits);
+    this.#quarters.mesh.raycast = () => undefined;
+    this.#castShadow = castShadow;
+    this.castShadow = castShadow;
+    this.receiveShadow = receiveShadow;
+    this.#reset();
+    this.#unsubscribe = changes === undefined ?
+      [] :
+      [
+        changes.subscribe("chunkAdded", (coord) => this.#chunkAdded(coord)),
+        changes.subscribe("chunkRemoved", (coord) => this.#chunkRemoved(coord)),
+        changes.subscribe("tilesChanged", (channel, tiles) => this.#tilesChanged(channel, tiles)),
+        changes.subscribe("overviewChanged", (coords) => this.#overviewChanged(coords)),
+        changes.subscribe("reset", () => this.#reset())
+      ];
+  }
+
+  get castShadow(): boolean {
+    return this.#castShadow;
+  }
+
+  set castShadow(
+    enabled: boolean
+  ) {
+    this.#castShadow = enabled;
+    this.#nodes.mesh.castShadow = enabled;
+    this.#quarters.mesh.castShadow = enabled;
+    this.#requestFrame();
+  }
+
+  get receiveShadow(): boolean {
+    return this.#nodes.mesh.receiveShadow;
+  }
+
+  set receiveShadow(
+    enabled: boolean
+  ) {
+    this.#nodes.mesh.receiveShadow = enabled;
+    this.#quarters.mesh.receiveShadow = enabled;
+    this.#requestFrame();
   }
 
   get overlay(): TerrainOverlay {
@@ -220,76 +286,21 @@ export class TerrainView {
     this.#requestFrame();
   }
 
-  chunkAdded(
-    coord: ChunkCoord
-  ): void {
-    this.#textures.chunkAdded(coord);
-    this.selection.invalidate([coord]);
-    this.#requestFrame();
-  }
-
-  chunkRemoved(
-    coord: ChunkCoord
-  ): void {
-    this.#textures.chunkRemoved(coord);
-    this.selection.invalidate([coord]);
-    this.#requestFrame();
-  }
-
-  tilesChanged(
-    tiles: Iterable<TileCoord>
-  ): void {
-    const changed = [...tiles];
-    this.#textures.tilesChanged(changed);
-    this.selection.invalidate(new Map(changed.map(({ chunk }) => [chunk.key, chunk])).values());
-    this.#requestFrame();
-  }
-
-  splatChanged(
-    tiles: Iterable<TileCoord>
-  ): void {
-    this.#textures.splatChanged(tiles);
-    this.#requestFrame();
-  }
-
-  holesChanged(
-    tiles: Iterable<TileCoord>
-  ): void {
-    this.#textures.holesChanged(tiles);
-    this.#requestFrame();
-  }
-
-  overviewChanged(
-    coords: Iterable<ChunkCoord>
-  ): void {
-    const changed = [...coords];
-    this.#textures.overviewChanged(changed);
-    this.selection.invalidate(changed);
-    this.#requestFrame();
-  }
-
-  reset(): void {
-    this.selection.invalidate();
-    this.#textures.clear();
-    for (const { coord } of this.#terrain.chunks()) {
-      this.#textures.chunkAdded(coord);
-    }
-    this.#textures.overviewChanged(
-      [...this.#terrain.overview.coords()].filter((coord) => !this.#terrain.has(coord))
-    );
-    this.#requestFrame();
-  }
-
   update(
-    camera: THREE.Camera
+    camera: THREE.Camera | null
   ): readonly SelectedNode[] {
-    camera.updateMatrixWorld();
-    this.#projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    this.#frustum.setFromProjectionMatrix(this.#projection);
-    const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    if (this.#boundsChanged) {
+      this.#measureBounds();
+    }
+    this.#lookThrough(camera);
+    const keepAll = camera === null || this.#castShadow;
 
-    const selected = this.selection.select(eye, {
+    const selected = this.selection.select(this.eye, {
       visible: (bounds) => {
+        if (keepAll) {
+          return true;
+        }
+
         this.#box.min.set(bounds.min.x, bounds.min.y, bounds.min.z);
         this.#box.max.set(bounds.max.x, bounds.max.y, bounds.max.z);
 
@@ -304,11 +315,135 @@ export class TerrainView {
   }
 
   dispose(): void {
+    for (const unsubscribe of this.#unsubscribe) {
+      unsubscribe();
+    }
     this.#nodes.dispose();
     this.#quarters.dispose();
     this.material.dispose();
     this.#textures.dispose();
     this.#materials.dispose();
+  }
+
+  #chunkAdded(
+    coord: ChunkCoord
+  ): void {
+    this.#textures.chunkAdded(coord);
+    this.#surfaceChanged([coord]);
+  }
+
+  #chunkRemoved(
+    coord: ChunkCoord
+  ): void {
+    this.#textures.chunkRemoved(coord);
+    this.#surfaceChanged([coord]);
+  }
+
+  #tilesChanged(
+    channel: ChunkChannel,
+    tiles: readonly TileCoord[]
+  ): void {
+    switch (channel) {
+      case "heights":
+        this.#textures.tilesChanged(tiles);
+        this.#surfaceChanged(new Map(tiles.map(({ chunk }) => [chunk.key, chunk])).values());
+        break;
+      case "splat":
+        this.#textures.splatChanged(tiles);
+        this.#requestFrame();
+        break;
+      case "holes":
+        this.#textures.holesChanged(tiles);
+        this.#requestFrame();
+        break;
+    }
+  }
+
+  #overviewChanged(
+    coords: readonly ChunkCoord[]
+  ): void {
+    this.#textures.overviewChanged(coords);
+    this.#surfaceChanged(coords);
+  }
+
+  #surfaceChanged(
+    coords: Iterable<ChunkCoord>
+  ): void {
+    this.selection.invalidate(coords);
+    this.#boundsChanged = true;
+    this.#requestFrame();
+  }
+
+  #reset(): void {
+    this.selection.invalidate();
+    this.#textures.clear();
+    for (const { coord } of this.#terrain.chunks()) {
+      this.#textures.chunkAdded(coord);
+    }
+    this.#textures.overviewChanged(
+      [...this.#terrain.overview.coords()].filter((coord) => !this.#terrain.has(coord))
+    );
+    this.#measureBounds();
+    this.#requestFrame();
+  }
+
+  #lookThrough(
+    camera: THREE.Camera | null
+  ): void {
+    if (camera === null) {
+      this.bounds.getCenter(this.eye);
+    }
+    else {
+      camera.updateMatrixWorld();
+      this.root.updateWorldMatrix(true, false);
+      this.#projection
+        .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        .multiply(this.root.matrixWorld);
+      this.#frustum.setFromProjectionMatrix(this.#projection);
+      this.eye
+        .setFromMatrixPosition(camera.matrixWorld)
+        .applyMatrix4(this.#worldToLocal.copy(this.root.matrixWorld).invert());
+    }
+    this.#shading.lookFrom(this.eye);
+  }
+
+  #measureBounds(): void {
+    this.bounds.makeEmpty();
+    for (const coord of this.#terrain.overview.coords()) {
+      const range = chunkHeightRange(this.#terrain, coord);
+      if (range !== null) {
+        const { x, z } = coord.originSample;
+        this.#box.min.set(x, range.min, z);
+        this.#box.max.set(x + CHUNK_SAMPLES, range.max, z + CHUNK_SAMPLES);
+        this.bounds.union(this.#box);
+      }
+    }
+    this.#boundsChanged = false;
+  }
+
+  #raycast(
+    raycaster: THREE.Raycaster,
+    hits: THREE.Intersection[]
+  ): void {
+    const { matrixWorld } = this.root;
+    const { origin, direction } = raycaster.ray
+      .clone()
+      .applyMatrix4(this.#worldToLocal.copy(matrixWorld).invert());
+    const hit = raycastTerrain(this.#terrain, { origin, direction });
+    if (hit === null) {
+      return;
+    }
+
+    const point = new THREE.Vector3().copy(hit.point).applyMatrix4(matrixWorld);
+    const distance = raycaster.ray.origin.distanceTo(point);
+    if (distance >= raycaster.near && distance <= raycaster.far) {
+      hits.push({
+        distance,
+        point,
+        normal: new THREE.Vector3().copy(hit.normal),
+        object: this.#nodes.mesh.visible ? this.#nodes.mesh : this.#quarters.mesh
+      });
+    }
   }
 }
 

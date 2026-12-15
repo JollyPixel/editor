@@ -7,18 +7,16 @@ import { CommandHistory } from "@jolly-pixel/history";
 import {
   ChunkCoord,
   DEFAULT_MATERIAL_TEXTURE_SIZE,
+  GROUND_MATERIAL,
+  terrainSnapshot,
   type TerrainReader,
   type TileCoord
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
-import {
-  GROUND_MATERIAL,
-  terrainSnapshot,
-  type TerrainCommand
-} from "#src/index.ts";
+import type { TerrainCommand } from "#src/index.ts";
 import { terrainHistoryRegistration } from "#src/network/client.ts";
-import { MAX_PATCH_TILES } from "#src/network/TerrainCommand.schema.ts";
+import { MAX_PATCH_TILES } from "#src/model/TerrainCommand.schema.ts";
 import {
   historySetup,
   peerTile
@@ -212,7 +210,7 @@ describe("terrain history", () => {
     let resets = 0;
     document.on("reset", () => resets++);
     const step = history.open("terrain", null);
-    document.patchTiles([EDGE_TILE, ORIGIN_TILE].map((tile) => {
+    document.patch("heights", [EDGE_TILE, ORIGIN_TILE].map((tile) => {
       return { tile, heights: tileHeights(5) };
     }));
     step.commit();
@@ -242,7 +240,7 @@ describe("terrain history", () => {
       history.register(terrainHistoryRegistration(document, { scope: "terrain" }));
 
       const step = history.open("terrain", null);
-      assert.equal(document.patchTiles(tiles.map((tile) => {
+      assert.equal(document.patch("heights", tiles.map((tile) => {
         return { tile, heights: tileHeights(4) };
       })), true);
       step.commit();

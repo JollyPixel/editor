@@ -6,7 +6,7 @@ Heightfield terrain editor
 
 ## 📌 About
 
-Private editor workspace for [`@jolly-pixel/asset.terrain`][asset-terrain] heightfield terrains, drawn by `@jolly-pixel/terrain.renderer` and booted through [`@jolly-pixel/editor.host`][editor-host].
+Private editor workspace for [`@jolly-pixel/asset.terrain`][asset-terrain] heightfield terrains, drawn by `@jolly-pixel/terrain.renderer` and booted through [`@jolly-pixel/editor.host`][editor-host]. Its `./scene` entry adds the `Terrain` component to the scene editor.
 
 The [ROADMAP][roadmap] lists what lands next. Design notes live in `docs/`:
 
@@ -32,11 +32,10 @@ The dev server seeds its assets under `assets/`; delete that directory to seed t
 $ pnpm --filter @jolly-pixel/editor.terrain test
 $ pnpm --filter @jolly-pixel/editor.terrain typecheck
 $ pnpm --filter @jolly-pixel/editor.terrain lint
-$ pnpm exec playwright install chromium
-$ pnpm --filter @jolly-pixel/editor.terrain test:e2e
+$ pnpm --filter @jolly-pixel/editor.terrain test:scenario
 ```
 
-Keep the Playwright suite on one worker and a `deviceScaleFactor` of 0.5: the collaboration tests render three editors with software WebGL, and more workers or pixels make them time out on CI.
+`test:scenario` shapes a small landscape in installed Chrome, checking each step through an exported archive; see [the scenario guide](./test/scenario/README.md).
 
 ## Contributors Guide
 

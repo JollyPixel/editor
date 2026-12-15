@@ -2,11 +2,13 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Internal Dependencies
+// Import Third-party Dependencies
 import {
   GROUND_MATERIAL,
   terrainSnapshot
-} from "#src/index.ts";
+} from "@jolly-pixel/terrain.renderer";
+
+// Import Internal Dependencies
 import {
   TerrainDocument,
   type TerrainImage

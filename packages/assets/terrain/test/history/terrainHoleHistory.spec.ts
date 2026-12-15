@@ -2,8 +2,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { terrainSnapshot } from "@jolly-pixel/terrain.renderer";
+
 // Import Internal Dependencies
-import { terrainSnapshot } from "#src/index.ts";
 import { historySetup } from "../helpers/history.ts";
 import { EDGE_TILE } from "../helpers/peers.ts";
 import {
@@ -21,7 +23,10 @@ describe("terrain hole history", () => {
 
       return chunk.holes.tile(EDGE_TILE.x, EDGE_TILE.z);
     }
-    history.record("terrain", null, () => document.patchHoles([{ tile: EDGE_TILE, holes: holeTile(true) }]));
+    history.record("terrain", null, () => document.patch("holes", [{
+      tile: EDGE_TILE,
+      holes: holeTile(true)
+    }]));
     await route();
     assert.deepEqual(edgeHoles(), holeTile(true));
 
@@ -42,7 +47,7 @@ describe("terrain hole history", () => {
 
   test("undoing a chunk's removal brings back its holes", async() => {
     const { history, document, server, route } = await historySetup();
-    document.patchHoles([{ tile: EDGE_TILE, holes: holeTile(true) }]);
+    document.patch("holes", [{ tile: EDGE_TILE, holes: holeTile(true) }]);
     await route();
     history.record("terrain", null, () => document.removeChunk(EDGE_TILE.chunk.x, EDGE_TILE.chunk.z));
     await route();

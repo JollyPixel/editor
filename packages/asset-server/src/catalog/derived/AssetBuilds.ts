@@ -78,7 +78,7 @@ export class AssetBuilds {
   ): Promise<Result<BuiltAsset, Error>> {
     try {
       const loaded = await this.#assets.load(handler, record);
-      const state = loaded.state();
+      const state = await loaded.state();
       if (!state.ok) {
         return state;
       }

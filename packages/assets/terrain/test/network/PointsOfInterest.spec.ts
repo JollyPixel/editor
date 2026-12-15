@@ -2,12 +2,14 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Internal Dependencies
+// Import Third-party Dependencies
 import {
   DEFAULT_POI_PROPERTIES,
-  terrainAssetKind,
   terrainSnapshot
-} from "#src/index.ts";
+} from "@jolly-pixel/terrain.renderer";
+
+// Import Internal Dependencies
+import { terrainAssetKind } from "#src/index.ts";
 import { historySetup } from "../helpers/history.ts";
 import { edgePeerSetup } from "../helpers/peers.ts";
 import { networkCommand } from "../helpers/terrain.ts";

@@ -89,6 +89,7 @@
     "@jolly-pixel/controls": "workspace:*",
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/event-store": "workspace:*",
+    "@jolly-pixel/history": "workspace:*",
     "@jolly-pixel/lantern": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",

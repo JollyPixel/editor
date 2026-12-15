@@ -5,12 +5,14 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { foldAssetEvent } from "@jolly-pixel/asset-server";
 import type * as EventStore from "@jolly-pixel/event-store";
-import { ChunkCoord } from "@jolly-pixel/terrain.renderer";
+import {
+  ChunkCoord,
+  encodeHeightBytes
+} from "@jolly-pixel/terrain.renderer";
 import { encodeBase64 } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import {
-  encodeHeightBytes,
   TERRAIN_COMMAND,
   terrainAssetKind
 } from "#src/index.ts";

@@ -5,12 +5,14 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import {
-  SPLAT_CHANNELS,
   SPLAT_TEXEL_COUNT,
   SPLAT_TEXELS,
-  SPLAT_TILE_TEXEL_COUNT,
-  uniformSplat
+  SPLAT_TILE_TEXEL_COUNT
 } from "#src/terrain/chunk/SplatMap.ts";
+import {
+  SPLAT_CHANNELS,
+  SplatTexels
+} from "#src/terrain/chunk/SplatTexels.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 import {
@@ -53,13 +55,13 @@ describe("ChunkTextureStore splat", () => {
     const terrain = new Terrain();
     const store = new ChunkTextureStore(terrain);
     const coord = new ChunkCoord(0, 0);
-    terrain.addChunk(coord, undefined, uniformSplat(SPLAT_TEXEL_COUNT, 2));
+    terrain.addChunk(coord, { splat: SplatTexels.uniform(SPLAT_TEXEL_COUNT, 2) });
     store.chunkAdded(coord);
     assert.equal(splatLayer(store, coord).indices[0], 2);
 
     store.splat.clearLayerUpdates();
     const tile = TileCoord.fromIndex(coord, 0);
-    terrain.writeSplatTile(tile, uniformSplat(SPLAT_TILE_TEXEL_COUNT, 7));
+    terrain.writeSplatTile(tile, SplatTexels.uniform(SPLAT_TILE_TEXEL_COUNT, 7));
     store.splatChanged([tile]);
 
     const { indices, weights } = splatLayer(store, coord);

@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import type * as THREE from "three";
 
 // Import Internal Dependencies
+import { MATERIAL_MAPS } from "#src/model/TerrainMaterials.ts";
 import {
-  MATERIAL_MAPS,
   MaterialTextureStore,
   type MaterialArrays,
   type MaterialImage,

@@ -1,12 +1,14 @@
 // Import Third-party Dependencies
 import {
   ChunkCoord,
-  HEIGHT_RANGE,
-  isValidHeight,
   Terrain,
-  TILE_SAMPLE_COUNT,
+  TERRAIN_CHANNELS,
   TileCoord,
-  TILES_PER_CHUNK,
+  type ChannelPatch,
+  type ChannelPatches,
+  type ChunkChannel,
+  type TerrainChannel,
+  type TerrainEvents,
   type TerrainReader,
   type TileKey,
   type TilePatch
@@ -14,50 +16,42 @@ import {
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import type { HoleTilePatch } from "../network/holes.ts";
-import type { SplatTilePatch } from "../network/splat.ts";
-import { patchedTiles } from "../network/tilePatchCommands.ts";
+import {
+  isTilePatchCommand,
+  patchedTiles,
+  tileCommands
+} from "./command/TileCommands.ts";
+import {
+  PreviewLayer,
+  type PreviewTile
+} from "./PreviewLayer.ts";
 import type {
   TerrainChange,
   TerrainDocument
 } from "./TerrainDocument.ts";
 
-export type TerrainPreviewEvents = {
-  tilesChanged: (tiles: readonly TileCoord[]) => void;
-  splatChanged: (tiles: readonly TileCoord[]) => void;
-  holesChanged: (tiles: readonly TileCoord[]) => void;
-  chunkAdded: (coord: ChunkCoord) => void;
-  chunkRemoved: (coord: ChunkCoord) => void;
-  overviewChanged: (coords: readonly ChunkCoord[]) => void;
-  reset: () => void;
-  strokeWritten: (patches: readonly TilePatch[]) => void;
+export type TerrainPreviewEvents = TerrainEvents & {
+  strokeWritten: (patches: readonly ChannelPatch[]) => void;
   strokeSettled: (tiles: readonly TileCoord[]) => void;
 };
 
-export interface TerrainStroke {
+export interface TerrainStroke<TName extends ChunkChannel = ChunkChannel> {
   readonly terrain: TerrainReader;
   readonly ended: boolean;
-  write(patches: Iterable<TilePatch>): void;
+  write(patches: Iterable<ChannelPatches[TName]>): void;
   commit(): boolean;
   end(): boolean;
   cancel(): void;
 }
 
-type LayerOwner = string | symbol;
-
-interface PreviewTile {
-  readonly patch: TilePatch;
-  readonly order: number;
-}
-
 interface ActiveStroke {
-  readonly owner: symbol;
+  readonly layer: PreviewLayer;
   readonly terrain: Terrain;
 }
 
-interface StrokeControls {
+interface StrokeControls<TName extends ChunkChannel> {
   readonly active: () => boolean;
-  readonly write: (patches: Iterable<TilePatch>) => void;
+  readonly write: (patches: Iterable<ChannelPatches[TName]>) => void;
   readonly commit: () => boolean;
   readonly finish: (commit: boolean) => boolean;
 }
@@ -67,14 +61,112 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
 
   #document: TerrainDocument;
   #displayed = new Terrain();
-  #layers = new Map<LayerOwner, Map<TileKey, PreviewTile>>();
+  #peers = new Map<string, PreviewLayer<"heights">>();
   #stroke: ActiveStroke | null = null;
   #writes = 0;
   #disposed = false;
+  #unsubscribe: (() => void)[];
 
-  #onChange = (
+  constructor(
+    document: TerrainDocument
+  ) {
+    super();
+
+    this.terrain = this.#displayed;
+    this.#document = document;
+    this.#mirror(this.#displayed);
+    const { stream } = document;
+    this.#unsubscribe = [
+      document.subscribe("change", (change) => this.#changed(change)),
+      document.subscribe("reset", () => this.#reset()),
+      stream.subscribe("chunkAdded", (coord) => this.#chunkLoaded(coord)),
+      stream.subscribe("chunkRemoved", (coord) => this.#chunkUnloaded(coord)),
+      stream.subscribe("tilesChanged", (name, tiles) => this.#refresh(TERRAIN_CHANNELS[name], tiles))
+    ];
+  }
+
+  write(
+    peerId: string,
+    patches: Iterable<TilePatch>
+  ): void {
+    if (this.#disposed) {
+      return;
+    }
+
+    const layer = this.#peers.get(peerId) ?? new PreviewLayer(TERRAIN_CHANNELS.heights);
+    this.#write(layer, patches);
+    if (layer.size > 0) {
+      this.#peers.set(peerId, layer);
+    }
+  }
+
+  drop(
+    peerId: string
+  ): void {
+    const layer = this.#peers.get(peerId);
+    if (!this.#disposed && layer !== undefined) {
+      this.#peers.delete(peerId);
+      this.#refresh(layer.channel, layer.take().map(({ tile }) => tile));
+    }
+  }
+
+  beginStroke<TName extends ChunkChannel>(
+    channel: TName
+  ): TerrainStroke<TName> {
+    if (this.#stroke !== null) {
+      throw new Error("A local stroke is already in progress: end or cancel it first.");
+    }
+
+    const layer = new PreviewLayer<TName>(TERRAIN_CHANNELS[channel]);
+    const terrain = channel === "heights" ? new Terrain() : this.#displayed;
+    if (terrain !== this.#displayed) {
+      this.#mirror(terrain);
+    }
+    const stroke: ActiveStroke = { layer, terrain };
+    if (!this.#disposed) {
+      this.#stroke = stroke;
+    }
+
+    return new LocalStroke<TName>(terrain, {
+      active: () => this.#stroke === stroke,
+      write: (patches) => {
+        if (this.#stroke === stroke) {
+          const written = this.#write(layer, patches);
+          if (written.length > 0) {
+            this.emit("strokeWritten", written);
+          }
+        }
+      },
+      commit: () => this.#stroke === stroke && this.#commit(stroke),
+      finish: (commit) => this.#stroke === stroke && this.#finish(stroke, commit)
+    });
+  }
+
+  dispose(): void {
+    if (this.#disposed) {
+      return;
+    }
+
+    if (this.#stroke !== null) {
+      this.#finish(this.#stroke, true);
+    }
+    this.#disposed = true;
+    for (const unsubscribe of this.#unsubscribe) {
+      unsubscribe();
+    }
+    this.#peers.clear();
+    this.removeAllListeners();
+  }
+
+  #changed(
     { command }: TerrainChange
-  ): void => {
+  ): void {
+    if (isTilePatchCommand(command)) {
+      this.#tilesConfirmed(tileCommands(command).channel, patchedTiles(command));
+
+      return;
+    }
+
     switch (command.action) {
       case "chunk-added": {
         const coord = new ChunkCoord(command.x, command.z);
@@ -88,7 +180,7 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
       }
       case "chunk-removed": {
         const coord = new ChunkCoord(command.x, command.z);
-        const settled = this.#forget(({ tile }) => tile.chunk.equals(coord));
+        const settled = this.#forget(({ chunk }) => chunk.equals(coord));
         for (const terrain of this.#terrains()) {
           terrain.removeChunk(coord);
         }
@@ -96,56 +188,66 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
         this.emit("chunkRemoved", coord);
         break;
       }
-      case "heights-patched": {
-        const tiles = patchedTiles(command);
-        const keys = new Set(tiles.map(({ key }) => key));
-        const settled = this.#forget(({ tile }) => keys.has(tile.key));
-        if (this.#stroke !== null) {
-          this.#restore(this.#stroke.terrain, tiles);
-        }
-        this.#refresh(tiles);
-        this.#strokeSettled(settled);
-        this.#overviewChanged(unloadedChunks(this.#document.terrain, tiles));
-        break;
-      }
-      case "splat-patched": {
-        const tiles = patchedTiles(command);
-        this.#copySplat(tiles);
-        this.#overviewChanged(unloadedChunks(this.#document.terrain, tiles));
-        break;
-      }
-      case "holes-patched":
-        this.#copyHoles(patchedTiles(command));
-        break;
       case "tier-changed":
         this.#chunkLoaded(new ChunkCoord(command.x, command.z));
         break;
     }
-  };
+  }
 
-  #onLoaded = (
-    coord: ChunkCoord
-  ): void => {
-    this.#chunkLoaded(coord);
-  };
+  #tilesConfirmed(
+    channel: TerrainChannel,
+    tiles: readonly TileCoord[]
+  ): void {
+    const keys = new Set(tiles.map(({ key }) => key));
+    const settled = this.#forget(({ key }, layer) => layer.channel === channel && keys.has(key));
+    if (this.#stroke?.layer.channel === channel) {
+      this.#confirmStroke(this.#stroke, tiles);
+    }
+    this.#refresh(channel, tiles);
+    this.#strokeSettled(settled);
+    if (channel.inOverview) {
+      const { terrain } = this.#document;
+      const unloaded = new Map(
+        tiles
+          .filter(({ chunk }) => !terrain.has(chunk) && terrain.knows(chunk))
+          .map(({ chunk }) => [chunk.key, chunk])
+      );
+      this.#overviewChanged([...unloaded.values()]);
+    }
+  }
 
-  #onSplatLoaded = (
+  #chunkLoaded(
     coord: ChunkCoord
-  ): void => {
-    this.#copySplat(chunkTiles(coord));
-  };
+  ): void {
+    const { terrain: confirmed } = this.#document;
+    const chunk = confirmed.chunk(coord);
+    if (chunk === undefined) {
+      return;
+    }
 
-  #onHolesLoaded = (
-    coord: ChunkCoord
-  ): void => {
-    const tier = this.#document.terrain.chunk(coord)?.tier;
-    this.#copyHoles(tier === undefined ? [] : TileCoord.all(coord, tier));
-  };
+    const wasLoaded = this.#displayed.has(coord);
+    const outdated = this.#forget(
+      (tile, { channel }) => tile.chunk.equals(coord) && !fits(confirmed, channel, tile)
+    );
+    const contents = chunk.contents();
+    for (const terrain of this.#terrains()) {
+      terrain.removeChunk(coord);
+      terrain.addChunk(coord, contents);
+    }
+    this.#replay((tile) => tile.chunk.equals(coord));
+    this.#strokeSettled(outdated);
+    if (wasLoaded) {
+      this.emit("tilesChanged", "heights", TileCoord.all(coord));
+    }
+    else {
+      this.emit("chunkAdded", coord);
+    }
+  }
 
-  #onUnloaded = (
+  #chunkUnloaded(
     coord: ChunkCoord
-  ): void => {
-    const settled = this.#forget(({ tile }) => tile.chunk.equals(coord));
+  ): void {
+    const settled = this.#forget(({ chunk }) => chunk.equals(coord));
     const { overview } = this.#document.terrain;
     const samples = overview.samples(coord);
     for (const terrain of this.#terrains()) {
@@ -156,211 +258,17 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
     }
     this.#strokeSettled(settled);
     this.emit("chunkRemoved", coord);
-  };
+  }
 
-  #onReset = (): void => {
-    const settled = this.#forget(
-      ({ tile }) => this.#document.terrain.chunk(tile.chunk)?.tier !== tile.tier
-    );
+  #reset(): void {
+    const { terrain: confirmed } = this.#document;
+    const settled = this.#forget((tile, { channel }) => !fits(confirmed, channel, tile));
     for (const terrain of this.#terrains()) {
       this.#mirror(terrain);
     }
-    const surviving = [...this.#layers].flatMap(([owner, layer]) => Array.from(
-      layer.values(),
-      (tile) => {
-        return { owner, tile };
-      }
-    ));
-    surviving.sort((left, right) => left.tile.order - right.tile.order);
-    for (const { owner, tile: { patch } } of surviving) {
-      this.#displayed.writeTile(patch.tile, patch.heights);
-      this.#strokeTerrain(owner)?.writeTile(patch.tile, patch.heights);
-    }
+    this.#replay(() => true);
     this.#strokeSettled(settled);
     this.emit("reset");
-  };
-
-  constructor(
-    document: TerrainDocument
-  ) {
-    super();
-
-    this.terrain = this.#displayed;
-    this.#document = document;
-    this.#mirror(this.#displayed);
-    document.on("change", this.#onChange);
-    document.on("reset", this.#onReset);
-    document.stream.on("loaded", this.#onLoaded);
-    document.stream.on("splatLoaded", this.#onSplatLoaded);
-    document.stream.on("holesLoaded", this.#onHolesLoaded);
-    document.stream.on("unloaded", this.#onUnloaded);
-  }
-
-  write(
-    peerId: string,
-    patches: Iterable<TilePatch>
-  ): void {
-    if (!this.#disposed) {
-      this.#write(peerId, patches);
-    }
-  }
-
-  drop(
-    peerId: string
-  ): void {
-    if (!this.#disposed) {
-      this.#drop(peerId);
-    }
-  }
-
-  writeSplat(
-    patches: Iterable<SplatTilePatch>
-  ): void {
-    if (this.#disposed) {
-      return;
-    }
-
-    const written: TileCoord[] = [];
-    for (const { tile, splat } of patches) {
-      if (!this.#displayed.has(tile.chunk)) {
-        continue;
-      }
-      for (const terrain of this.#terrains()) {
-        if (terrain.has(tile.chunk)) {
-          terrain.writeSplatTile(tile, splat);
-        }
-      }
-      written.push(tile);
-    }
-    if (written.length > 0) {
-      this.emit("splatChanged", written);
-    }
-  }
-
-  writeHoles(
-    patches: Iterable<HoleTilePatch>
-  ): void {
-    if (this.#disposed) {
-      return;
-    }
-
-    const written: TileCoord[] = [];
-    for (const { tile, holes } of patches) {
-      if (this.#displayed.chunk(tile.chunk)?.tier !== tile.tier) {
-        continue;
-      }
-      for (const terrain of this.#terrains()) {
-        if (terrain.has(tile.chunk)) {
-          terrain.writeHoleTile(tile, holes);
-        }
-      }
-      written.push(tile);
-    }
-    if (written.length > 0) {
-      this.emit("holesChanged", written);
-    }
-  }
-
-  beginStroke(): TerrainStroke {
-    if (this.#stroke !== null) {
-      throw new Error("A local stroke is already in progress: end or cancel it first.");
-    }
-
-    const owner = Symbol("stroke");
-    const terrain = new Terrain();
-    this.#mirror(terrain);
-    if (!this.#disposed) {
-      this.#stroke = {
-        owner,
-        terrain
-      };
-    }
-
-    return new LocalStroke(terrain, {
-      active: () => this.#isActive(owner),
-      write: (patches) => {
-        if (this.#isActive(owner)) {
-          this.#write(owner, patches);
-        }
-      },
-      commit: () => this.#isActive(owner) && this.#commit(owner),
-      finish: (commit) => this.#finish(owner, commit)
-    });
-  }
-
-  dispose(): void {
-    if (this.#disposed) {
-      return;
-    }
-
-    if (this.#stroke !== null) {
-      this.#finish(this.#stroke.owner, true);
-    }
-    this.#disposed = true;
-    this.#document.off("change", this.#onChange);
-    this.#document.off("reset", this.#onReset);
-    this.#document.stream.off("loaded", this.#onLoaded);
-    this.#document.stream.off("splatLoaded", this.#onSplatLoaded);
-    this.#document.stream.off("holesLoaded", this.#onHolesLoaded);
-    this.#document.stream.off("unloaded", this.#onUnloaded);
-    this.#layers.clear();
-    this.removeAllListeners();
-  }
-
-  * #terrains(): IterableIterator<Terrain> {
-    yield this.#displayed;
-    if (this.#stroke !== null) {
-      yield this.#stroke.terrain;
-    }
-  }
-
-  #mirror(
-    terrain: Terrain
-  ): void {
-    const confirmed = this.#document.terrain;
-    terrain.clear();
-    for (const { coord, samples, materials } of confirmed.overview.entries()) {
-      const chunk = confirmed.chunk(coord);
-      if (chunk === undefined) {
-        terrain.addUnloadedChunk(coord, samples, materials);
-      }
-      else {
-        terrain.addChunk(coord, chunk.copyHeights(), chunk.splat.copy(), chunk.holes.copy());
-      }
-    }
-  }
-
-  #chunkLoaded(
-    coord: ChunkCoord
-  ): void {
-    const confirmed = this.#document.terrain.chunk(coord);
-    if (confirmed === undefined) {
-      return;
-    }
-
-    const wasLoaded = this.#displayed.has(coord);
-    const outdated = this.#forget(({ tile }) => tile.chunk.equals(coord) && tile.tier !== confirmed.tier);
-    for (const terrain of this.#terrains()) {
-      terrain.removeChunk(coord);
-      terrain.addChunk(coord, confirmed.copyHeights(), confirmed.splat.copy(), confirmed.holes.copy());
-    }
-    const surviving = [...this.#layers].flatMap(([owner, layer]) => Array.from(layer.values())
-      .filter(({ patch }) => patch.tile.chunk.equals(coord))
-      .map((tile) => {
-        return { owner, tile };
-      }));
-    surviving.sort((left, right) => left.tile.order - right.tile.order);
-    for (const { owner, tile: { patch } } of surviving) {
-      this.#displayed.writeTile(patch.tile, patch.heights);
-      this.#strokeTerrain(owner)?.writeTile(patch.tile, patch.heights);
-    }
-    this.#strokeSettled(outdated);
-    if (wasLoaded) {
-      this.emit("tilesChanged", chunkTiles(coord));
-    }
-    else {
-      this.emit("chunkAdded", coord);
-    }
   }
 
   #overviewChanged(
@@ -385,122 +293,99 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
     this.emit("overviewChanged", coords);
   }
 
-  #copySplat(
-    tiles: readonly TileCoord[]
+  #terrains(): Set<Terrain> {
+    return new Set(this.#stroke === null ? [this.#displayed] : [this.#displayed, this.#stroke.terrain]);
+  }
+
+  #layers(): PreviewLayer[] {
+    return this.#stroke === null ?
+      [...this.#peers.values()] :
+      [...this.#peers.values(), this.#stroke.layer];
+  }
+
+  #targets(
+    layer: PreviewLayer
+  ): Iterable<Terrain> {
+    return this.#stroke?.layer === layer ? this.#terrains() : [this.#displayed];
+  }
+
+  #mirror(
+    terrain: Terrain
   ): void {
-    const changed = tiles.filter(({ chunk }) => this.#displayed.has(chunk));
-    for (const tile of changed) {
-      const splat = this.#document.terrain.chunk(tile.chunk)?.splat.tile(tile.x, tile.z);
-      if (splat === undefined) {
-        continue;
+    const confirmed = this.#document.terrain;
+    terrain.clear();
+    for (const { coord, samples, materials } of confirmed.overview.entries()) {
+      const chunk = confirmed.chunk(coord);
+      if (chunk === undefined) {
+        terrain.addUnloadedChunk(coord, samples, materials);
       }
-      for (const terrain of this.#terrains()) {
-        if (terrain.has(tile.chunk)) {
-          terrain.writeSplatTile(tile, splat);
-        }
+      else {
+        terrain.addChunk(coord, chunk.contents());
       }
-    }
-    if (changed.length > 0) {
-      this.emit("splatChanged", changed);
     }
   }
 
-  #copyHoles(
-    tiles: readonly TileCoord[]
-  ): void {
-    const changed = tiles.filter((tile) => this.#displayed.chunk(tile.chunk)?.tier === tile.tier &&
-      this.#document.terrain.chunk(tile.chunk)?.tier === tile.tier);
-    for (const tile of changed) {
-      const holes = this.#document.terrain.chunk(tile.chunk)?.holes.tile(tile.x, tile.z);
-      if (holes === undefined) {
-        continue;
+  #write<TName extends ChunkChannel>(
+    layer: PreviewLayer<TName>,
+    patches: Iterable<ChannelPatches[TName]>
+  ): ChannelPatches[TName][] {
+    const { channel } = layer;
+    const accepted: ChannelPatches[TName][] = [];
+    for (const patch of patches) {
+      const copy = channel.decodeTile(patch.tile, channel.encodeTile(patch));
+      if (copy === null) {
+        throw new RangeError(`Tile ${patch.tile.key} holds invalid ${channel.name}.`);
       }
-      for (const terrain of this.#terrains()) {
-        if (terrain.has(tile.chunk)) {
-          terrain.writeHoleTile(tile, holes);
-        }
-      }
-    }
-    if (changed.length > 0) {
-      this.emit("holesChanged", changed);
-    }
-  }
-
-  #isActive(
-    owner: symbol
-  ): boolean {
-    return !this.#disposed && this.#stroke?.owner === owner;
-  }
-
-  #strokeTerrain(
-    owner: LayerOwner
-  ): Terrain | undefined {
-    return this.#stroke?.owner === owner ? this.#stroke.terrain : undefined;
-  }
-
-  #write(
-    owner: LayerOwner,
-    patches: Iterable<TilePatch>
-  ): void {
-    const accepted: TilePatch[] = [];
-    for (const { tile, heights } of patches) {
-      if (heights.length !== TILE_SAMPLE_COUNT || !heights.every(isValidHeight)) {
-        throw new RangeError(
-          `Tile ${tile.key} needs ${TILE_SAMPLE_COUNT} finite heights within ` +
-          `[${HEIGHT_RANGE.min}, ${HEIGHT_RANGE.max}].`
-        );
-      }
-      if (this.#displayed.chunk(tile.chunk)?.tier === tile.tier) {
-        accepted.push({
-          tile,
-          heights: heights.slice()
-        });
+      if (fits(this.#displayed, channel, patch.tile)) {
+        accepted.push(copy);
       }
     }
     if (accepted.length === 0) {
-      return;
+      return accepted;
     }
 
-    const layer = this.#layers.get(owner) ?? new Map<TileKey, PreviewTile>();
-    const stroke = this.#strokeTerrain(owner);
     for (const patch of accepted) {
-      this.#displayed.writeTile(patch.tile, patch.heights);
-      stroke?.writeTile(patch.tile, patch.heights);
-      layer.set(patch.tile.key, {
-        patch,
-        order: ++this.#writes
-      });
+      for (const terrain of this.#targets(layer)) {
+        channel.write(terrain, patch);
+      }
+      layer.write({ patch, order: ++this.#writes });
     }
-    this.#layers.set(owner, layer);
-    this.emit("tilesChanged", accepted.map(({ tile }) => tile));
-    if (stroke !== undefined) {
-      this.emit("strokeWritten", accepted);
-    }
+    this.emit("tilesChanged", channel.name, accepted.map(({ tile }) => tile));
+
+    return accepted;
   }
 
-  #drop(
-    owner: LayerOwner
+  #replay(
+    covers: (tile: TileCoord) => boolean
   ): void {
-    const tiles = this.#takeLayer(owner);
-    this.#refresh(tiles);
-    if (this.#strokeTerrain(owner) !== undefined) {
-      this.#strokeSettled(tiles);
+    const surviving = this.#layers().flatMap((layer) => Array.from(
+      layer.tiles(),
+      ({ patch, order }) => {
+        return { layer, patch, order };
+      }
+    )).filter(({ patch }) => covers(patch.tile));
+    surviving.sort((left, right) => left.order - right.order);
+    for (const { layer, patch } of surviving) {
+      for (const terrain of this.#targets(layer)) {
+        layer.channel.write(terrain, patch);
+      }
     }
   }
 
   #commit(
-    owner: symbol
+    stroke: ActiveStroke
   ): boolean {
-    const layer = this.#layers.get(owner);
-    if (layer === undefined) {
+    const { layer } = stroke;
+    const patches = layer.take();
+    if (patches.length === 0) {
       return false;
     }
 
-    const patches = Array.from(layer.values(), ({ patch }) => patch);
-    const tiles = this.#takeLayer(owner);
-    const committed = this.#document.patchTiles(patches);
+    const tiles = patches.map(({ tile }) => tile);
+    this.#confirmStroke(stroke, tiles);
+    const committed = this.#document.patch(layer.channel.name, patches);
     if (!committed) {
-      this.#refresh(tiles);
+      this.#refresh(layer.channel, tiles);
     }
     this.#strokeSettled(tiles);
 
@@ -508,62 +393,46 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
   }
 
   #finish(
-    owner: symbol,
+    stroke: ActiveStroke,
     commit: boolean
   ): boolean {
-    if (!this.#isActive(owner)) {
-      return false;
-    }
-
     let committed = false;
     if (commit) {
-      committed = this.#commit(owner);
+      committed = this.#commit(stroke);
     }
     else {
-      this.#drop(owner);
+      const { layer } = stroke;
+      const tiles = layer.take().map(({ tile }) => tile);
+      this.#confirmStroke(stroke, tiles);
+      this.#refresh(layer.channel, tiles);
+      this.#strokeSettled(tiles);
     }
     this.#stroke = null;
 
     return committed;
   }
 
-  #takeLayer(
-    owner: LayerOwner
-  ): TileCoord[] {
-    const layer = this.#layers.get(owner);
-    if (layer === undefined) {
-      return [];
+  #confirmStroke(
+    { layer, terrain }: ActiveStroke,
+    tiles: readonly TileCoord[]
+  ): void {
+    if (terrain !== this.#displayed) {
+      this.#restore(terrain, layer.channel, tiles);
     }
-
-    this.#layers.delete(owner);
-    const tiles = Array.from(layer.values(), ({ patch }) => patch.tile);
-    const stroke = this.#strokeTerrain(owner);
-    if (stroke !== undefined) {
-      this.#restore(stroke, tiles);
-    }
-
-    return tiles;
   }
 
   #forget(
-    covers: (patch: TilePatch) => boolean
+    covers: (tile: TileCoord, layer: PreviewLayer) => boolean
   ): TileCoord[] {
-    const strokeSettled: TileCoord[] = [];
-    for (const [owner, layer] of this.#layers) {
-      for (const [key, { patch }] of layer) {
-        if (covers(patch)) {
-          layer.delete(key);
-          if (this.#strokeTerrain(owner) !== undefined) {
-            strokeSettled.push(patch.tile);
-          }
-        }
-      }
+    for (const [peerId, layer] of this.#peers) {
+      layer.forget((tile) => covers(tile, layer));
       if (layer.size === 0) {
-        this.#layers.delete(owner);
+        this.#peers.delete(peerId);
       }
     }
+    const own = this.#stroke?.layer;
 
-    return strokeSettled;
+    return own?.forget((tile) => covers(tile, own)) ?? [];
   }
 
   #strokeSettled(
@@ -574,8 +443,24 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
     }
   }
 
+  #refresh(
+    channel: TerrainChannel,
+    tiles: readonly TileCoord[]
+  ): void {
+    const changed = this.#restore(
+      this.#displayed,
+      channel,
+      tiles,
+      (key) => this.#topPreview(channel, key)
+    );
+    if (changed.length > 0) {
+      this.emit("tilesChanged", channel.name, changed);
+    }
+  }
+
   #restore(
     terrain: Terrain,
+    channel: TerrainChannel,
     tiles: readonly TileCoord[],
     previewAt: (key: TileKey) => PreviewTile | undefined = () => undefined
   ): TileCoord[] {
@@ -583,17 +468,18 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
     for (const tile of tiles) {
       const shown = terrain.chunk(tile.chunk);
       const confirmed = this.#document.terrain.chunk(tile.chunk);
-      if (shown?.tier !== tile.tier || confirmed?.tier !== tile.tier) {
+      if (
+        shown === undefined || !fits(terrain, channel, tile) ||
+        confirmed === undefined || !fits(this.#document.terrain, channel, tile)
+      ) {
         continue;
       }
 
-      const heights = previewAt(tile.key)?.patch.heights ??
-        confirmed.tileHeights(tile.x, tile.z);
-      const shownHeights = shown.tileHeights(tile.x, tile.z);
-      const sameHeights = shownHeights.length === heights.length &&
-        shownHeights.every((height, index) => height === heights[index]);
-      if (!sameHeights) {
-        terrain.writeTile(tile, heights);
+      const patch = previewAt(tile.key)?.patch ?? channel.read(confirmed, tile);
+      const before = channel.encodeTile(channel.read(shown, tile));
+      const after = channel.encodeTile(patch);
+      if (before.some((byte, index) => byte !== after[index])) {
+        channel.write(terrain, patch);
         changed.push(tile);
       }
     }
@@ -601,25 +487,13 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
     return changed;
   }
 
-  #refresh(
-    tiles: readonly TileCoord[]
-  ): void {
-    const changed = this.#restore(
-      this.#displayed,
-      tiles,
-      (key) => this.#topPreview(key)
-    );
-    if (changed.length > 0) {
-      this.emit("tilesChanged", changed);
-    }
-  }
-
   #topPreview(
+    channel: TerrainChannel,
     key: TileKey
   ): PreviewTile | undefined {
     let top: PreviewTile | undefined;
-    for (const layer of this.#layers.values()) {
-      const tile = layer.get(key);
+    for (const layer of this.#layers()) {
+      const tile = layer.channel === channel ? layer.tile(key) : undefined;
       if (tile !== undefined && (top === undefined || tile.order > top.order)) {
         top = tile;
       }
@@ -629,14 +503,14 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
   }
 }
 
-class LocalStroke implements TerrainStroke {
+class LocalStroke<TName extends ChunkChannel> implements TerrainStroke<TName> {
   readonly terrain: TerrainReader;
 
-  #controls: StrokeControls;
+  #controls: StrokeControls<TName>;
 
   constructor(
     terrain: TerrainReader,
-    controls: StrokeControls
+    controls: StrokeControls<TName>
   ) {
     this.terrain = terrain;
     this.#controls = controls;
@@ -647,7 +521,7 @@ class LocalStroke implements TerrainStroke {
   }
 
   write(
-    patches: Iterable<TilePatch>
+    patches: Iterable<ChannelPatches[TName]>
   ): void {
     this.#controls.write(patches);
   }
@@ -665,25 +539,12 @@ class LocalStroke implements TerrainStroke {
   }
 }
 
-function chunkTiles(
-  coord: ChunkCoord
-): TileCoord[] {
-  return Array.from(
-    { length: TILES_PER_CHUNK * TILES_PER_CHUNK },
-    (_, index) => TileCoord.fromIndex(coord, index)
-  );
-}
-
-function unloadedChunks(
+function fits(
   terrain: TerrainReader,
-  tiles: readonly TileCoord[]
-): ChunkCoord[] {
-  const chunks = new Map<string, ChunkCoord>();
-  for (const { chunk } of tiles) {
-    if (!terrain.has(chunk) && terrain.knows(chunk)) {
-      chunks.set(chunk.key, chunk);
-    }
-  }
+  channel: TerrainChannel,
+  tile: TileCoord
+): boolean {
+  const chunk = terrain.chunk(tile.chunk);
 
-  return [...chunks.values()];
+  return chunk !== undefined && channel.tileTier(chunk.tier) === tile.tier;
 }

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   ChunkCoord,
-  MAX_CHUNK_LAYERS,
+  MAX_LOADED_CHUNKS,
   type TerrainReader
 } from "@jolly-pixel/terrain.renderer";
 
@@ -92,6 +92,6 @@ describe("point-of-interest streaming", () => {
       [isLoaded(document.terrain, 20), isLoaded(document.terrain, kBlockWidth - 6, kBlockRows - 1)],
       [true, false]
     );
-    assert.ok(document.terrain.size <= MAX_CHUNK_LAYERS);
+    assert.ok(document.terrain.size <= MAX_LOADED_CHUNKS);
   });
 });

@@ -28,11 +28,8 @@ import {
   type SculptOptions,
   type SculptSettings
 } from "../../state/SculptSettings.ts";
-import type { GroundPoint } from "./model/StampSpacer.ts";
-import {
-  rampTool,
-  sculptTools
-} from "../sculpt/sculptTools.ts";
+import { RampStroke } from "../sculpt/model/RampStroke.ts";
+import { sculptTools } from "../sculpt/sculptTools.ts";
 import type { TerrainHistory } from "../../shared/terrainHistory.ts";
 import type { PeerBrushRings } from "./collaboration/PeerBrushRings.ts";
 import { BrushCursor } from "./rendering/BrushCursor.ts";
@@ -43,7 +40,7 @@ const kResizeStep = 1.1;
 const kMaxAimDistance = 20_000;
 
 export interface SculptBrushOptions {
-  document: Pick<TerrainDocument, "terrain" | "materials" | "patchSplat" | "patchHoles">;
+  document: Pick<TerrainDocument, "materials">;
   preview: TerrainPreview;
   settings: SculptSettings;
   selection: Pick<MaterialSelection, "selected" | "select">;
@@ -75,7 +72,9 @@ export class SculptBrush extends ActorComponent {
     this.#options = options;
     this.#tools = {
       ...sculptTools(options),
-      ramp: rampTool(options),
+      ramp: {
+        begin: (press) => (press.lower ? null : new RampStroke(options, press))
+      },
       paint: paintTool(options),
       holes: holeTool(options)
     };
@@ -195,19 +194,18 @@ export class SculptBrush extends ActorComponent {
       this.#endStroke();
     }
 
-    const point = aim === null ? null : groundPoint(aim);
     if (this.#stroke === null) {
       const lower = mouse.wasJustPressed("right");
       if (aim === null || (!lower && !mouse.wasJustPressed("left"))) {
         return;
       }
 
-      this.#stroke = tool.begin({ point: groundPoint(aim), height: aim.point.y, lower });
+      this.#stroke = tool.begin({ point: aim.point, height: aim.point.y, lower });
       if (this.#stroke === null) {
         return;
       }
     }
-    this.#stroke.update(point, this.actor.world.time.unscaledDelta, inverted);
+    this.#stroke.update(aim?.point ?? null, this.actor.world.time.unscaledDelta, inverted);
   }
 
   #resize(
@@ -241,13 +239,4 @@ export class SculptBrush extends ActorComponent {
       this.actor.world.invalidate();
     }
   }
-}
-
-function groundPoint(
-  { point }: TerrainHit
-): GroundPoint {
-  return {
-    x: point.x,
-    z: point.z
-  };
 }

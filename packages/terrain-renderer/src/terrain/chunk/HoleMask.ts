@@ -1,28 +1,15 @@
 // Import Internal Dependencies
 import {
-  CHUNK_TIERS,
-  chunkResolution,
+  ChunkGrid,
+  TILE_SAMPLES,
   type ChunkTier
-} from "../grid/chunkTier.ts";
-import { TILE_SAMPLES } from "../grid/TileCoord.ts";
+} from "../grid/ChunkGrid.ts";
 
 // CONSTANTS
-export const HOLE_BYTES = holeBytes(1);
+export const HOLE_BYTES = ChunkGrid.at(1).holeBytes;
 export const HOLE_TILE_QUADS = TILE_SAMPLES;
 export const HOLE_TILE_BYTES = HOLE_TILE_QUADS * HOLE_TILE_QUADS / 8;
 const kTileRowBytes = HOLE_TILE_QUADS / 8;
-
-export function holeBytes(
-  tier: ChunkTier
-): number {
-  return chunkResolution(tier) ** 2 / 8;
-}
-
-export function tierOfHoleBytes(
-  bytes: number
-): ChunkTier | null {
-  return CHUNK_TIERS.find((tier) => holeBytes(tier) === bytes) ?? null;
-}
 
 export class HoleMask {
   readonly tier: ChunkTier;
@@ -33,21 +20,22 @@ export class HoleMask {
   static empty(
     tier: ChunkTier
   ): HoleMask {
-    return new HoleMask(new Uint8Array(holeBytes(tier)));
+    return new HoleMask(new Uint8Array(ChunkGrid.at(tier).holeBytes));
   }
 
   constructor(
     bits: Uint8Array = new Uint8Array(HOLE_BYTES)
   ) {
-    const tier = tierOfHoleBytes(bits.length);
-    if (tier === null) {
+    const grid = ChunkGrid.fromHoleBytes(bits.length);
+    if (grid === null) {
       throw new RangeError(
-        `A hole mask needs ${CHUNK_TIERS.map(holeBytes).join(", ")} bytes, got ${bits.length}.`
+        `A hole mask needs ${ChunkGrid.all().map(({ holeBytes }) => holeBytes).join(", ")} bytes, ` +
+        `got ${bits.length}.`
       );
     }
 
-    this.tier = tier;
-    this.quads = chunkResolution(tier);
+    this.tier = grid.tier;
+    this.quads = grid.resolution;
     this.#bits = bits.slice();
   }
 

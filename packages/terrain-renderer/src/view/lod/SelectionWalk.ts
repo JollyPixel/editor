@@ -2,29 +2,16 @@
 import type { Vector3Like } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
-import {
-  mergeRanges,
-  type HeightRange
-} from "../../terrain/chunk/HeightRange.ts";
+import { HeightRange } from "../../terrain/chunk/HeightRange.ts";
 import { ChunkCoord } from "../../terrain/grid/ChunkCoord.ts";
+import { chunkHeightRange } from "../../terrain/surface/chunkHeightRange.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
-import {
-  finestLevel,
-  type LodRanges
-} from "./LodRanges.ts";
+import type { LodRanges } from "./LodRanges.ts";
 import type { NodeFocus } from "./LodFocus.ts";
 import type {
   NodeBounds,
   SelectedNode
 } from "./QuadtreeSelection.ts";
-
-// CONSTANTS
-const kInterpolatedFrom = [
-  [0, 0],
-  [1, 0],
-  [0, 1],
-  [1, 1]
-] as const;
 
 export type WalkedNode = Omit<SelectedNode, "skirts">;
 
@@ -141,7 +128,7 @@ export class SelectionWalk {
 
     const tier = this.#terrain.chunk(ChunkCoord.containing(x, z))?.tier ?? 1;
 
-    return finestLevel(tier);
+    return -Math.log2(tier);
   }
 
   #within(
@@ -186,7 +173,7 @@ export class SelectionWalk {
         ranges.push(chunkHeightRange(this.#terrain, new ChunkCoord(chunkX, chunkZ)));
       }
     }
-    const range = mergeRanges(ranges);
+    const range = HeightRange.union(ranges);
     if (range === null) {
       return null;
     }
@@ -196,23 +183,6 @@ export class SelectionWalk {
       max: { x: x + size, y: range.max, z: z + size }
     };
   }
-}
-
-function chunkHeightRange(
-  terrain: TerrainReader,
-  coord: ChunkCoord
-): HeightRange | null {
-  const chunk = terrain.chunk(coord);
-  if (chunk !== undefined) {
-    return chunk.heightRange;
-  }
-  if (!terrain.knows(coord)) {
-    return null;
-  }
-
-  return mergeRanges(kInterpolatedFrom.map(
-    ([dx, dz]) => terrain.overview.heightRange(new ChunkCoord(coord.x + dx, coord.z + dz))
-  ));
 }
 
 function axisGap(

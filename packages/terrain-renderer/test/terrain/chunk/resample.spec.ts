@@ -5,10 +5,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { resampleHeights } from "#src/terrain/chunk/resample.ts";
-import {
-  chunkResolution,
-  chunkSampleCount
-} from "#src/terrain/grid/chunkTier.ts";
+import { ChunkGrid } from "#src/terrain/grid/ChunkGrid.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
@@ -29,7 +26,7 @@ function bumpyTerrain(): Terrain {
     }
   }
   const terrain = new Terrain();
-  terrain.addChunk(kChunk, heights);
+  terrain.addChunk(kChunk, { heights });
 
   return terrain;
 }
@@ -37,16 +34,16 @@ function bumpyTerrain(): Terrain {
 describe("resampleHeights", () => {
   test("refining x2 to x4 keeps the surface along an edge shared with a x2 neighbour", () => {
     const terrain = new Terrain();
-    terrain.addChunk(kChunk, new Float32Array(chunkSampleCount(2)));
-    const neighbour = new Float32Array(chunkSampleCount(2));
-    neighbour[chunkResolution(2)] = 8;
-    terrain.addChunk(new ChunkCoord(1, 0), neighbour);
+    terrain.addChunk(kChunk, { heights: new Float32Array(ChunkGrid.at(2).sampleCount) });
+    const neighbour = new Float32Array(ChunkGrid.at(2).sampleCount);
+    neighbour[ChunkGrid.at(2).resolution] = 8;
+    terrain.addChunk(new ChunkCoord(1, 0), { heights: neighbour });
     const expected = surfaceHeight(terrain, 63.75, 0.5);
 
     const heights = resampleHeights(terrain, kChunk, 4);
 
     assert.equal(expected, 4);
-    assert.equal(heights[2 * chunkResolution(4) + chunkResolution(4) - 1], expected);
+    assert.equal(heights[3 * ChunkGrid.at(4).resolution - 1], expected);
   });
 
   test("refining keeps the drawn surface in place, at x2 and x4", () => {

@@ -1,8 +1,6 @@
 // Import Third-party Dependencies
-import type {
-  PointOfInterestChanges,
-  TerrainDocument
-} from "@jolly-pixel/asset.terrain/client";
+import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
+import type { PointOfInterestChanges } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {

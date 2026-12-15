@@ -3,11 +3,11 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   GROUND_MATERIAL,
-  TerrainDocument,
   type TerrainMaterialMap
-} from "@jolly-pixel/asset.terrain/client";
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import {
