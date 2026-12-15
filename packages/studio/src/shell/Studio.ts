@@ -15,7 +15,10 @@ import {
   ref
 } from "lit/directives/ref.js";
 import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
-import type { CatalogShare } from "@jolly-pixel/editor.host";
+import type {
+  CatalogShare,
+  RoomSource
+} from "@jolly-pixel/editor.host";
 import { DESKTOP_FRAME_KEY } from "@jolly-pixel/editor.host/desktop-frame";
 import {
   LazyTemplate,
@@ -68,6 +71,7 @@ import { StudioAgentChat } from "../golem/StudioAgentChat.ts";
 import { StudioRequests } from "../golem/StudioRequests.ts";
 import { CatalogPresence } from "../catalog/CatalogPresence.ts";
 import type { GolemConsoleHost } from "./golem/golemConsole.ts";
+import type { ProjectReadmeOptions } from "./home/ProjectReadme.ts";
 import "./home/StudioHome.ts";
 import "./account/AccountBadge.ts";
 import "./play/PlayButton.ts";
@@ -86,6 +90,7 @@ export interface StudioOptions extends Pick<
   "editors" | "scopes" | "console" | "confirmEvict" | "confirmClose"
 > {
   share: CatalogShare;
+  rooms: RoomSource;
   user: StudioUser;
   hosted: HostedProject | null;
   settings: SettingsSections;
@@ -98,6 +103,9 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
   @state()
   declare _assets: AssetBrowserOptions | null;
+
+  @state()
+  declare _readme: ProjectReadmeOptions | null;
 
   @state()
   declare _sections: SettingsSections;
@@ -164,6 +172,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
   constructor() {
     super();
     this._assets = null;
+    this._readme = null;
     this._play = null;
     this._agentChat = null;
     this._sections = SettingsSections.EMPTY;
@@ -245,6 +254,11 @@ export class Studio extends LitElement implements GolemConsoleHost {
       browserState: this.#browserState,
       notifications: this.#notifications,
       previews: session.previews
+    };
+    this._readme = {
+      catalog,
+      kinds: session.kinds,
+      rooms: options.rooms
     };
     await session.restoreTabs();
     this.#onTabsChange();
@@ -393,6 +407,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
               role="region"
               aria-label="Home"
               .assets=${this._assets}
+              .readme=${this._readme}
               @asset-open=${this.#onAssetOpen}
               .user=${user}
               .agentChat=${this._agentChat}

@@ -21,6 +21,7 @@ export {
 export * from "./lease/AssetLease.ts";
 export {
   AssetLeases,
+  type RoomSource,
   type EditorSessionClient
 } from "./lease/AssetLeases.ts";
 export * from "./lease/errors/AssetDocumentConflictError.ts";

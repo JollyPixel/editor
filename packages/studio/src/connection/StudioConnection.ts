@@ -9,7 +9,8 @@ import {
   CATALOG_TIMEOUT_MS,
   CatalogShare,
   HOST_PARAMS,
-  withOfflineFallback
+  withOfflineFallback,
+  type RoomSource
 } from "@jolly-pixel/editor.host";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 import {
@@ -27,6 +28,7 @@ import "../shell/account/SignInDialog.ts";
 
 export interface StudioConnection {
   share: CatalogShare;
+  rooms: RoomSource;
   editorQuery: Readonly<Record<string, string>>;
   user: StudioUser;
   hosted: HostedProject | null;
@@ -79,6 +81,7 @@ async function connectOnline(
     share: await CatalogShare.open(user.client, {
       timeoutMs: CATALOG_TIMEOUT_MS
     }),
+    rooms: user.client,
     editorQuery: {},
     user,
     hosted: HostedProject.at(document.baseURI)

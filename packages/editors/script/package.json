@@ -20,7 +20,7 @@
   "exports": {
     ".": "./src/sceneComponents/index.ts",
     "./scene": "./src/sceneComponents/index.ts",
-    "./markdown": "./src/panes/markdown/MarkdownView.ts"
+    "./markdown": "./src/panes/markdown/index.ts"
   },
   "scripts": {
     "dev": "vite",

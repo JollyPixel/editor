@@ -10,10 +10,13 @@ import {
 import {
   customElement,
   property,
+  query,
   state
 } from "lit/decorators.js";
 import type { AssetRecordData } from "@jolly-pixel/asset";
 import type { CatalogClient } from "@jolly-pixel/asset-server/client";
+import type { RoomSource } from "@jolly-pixel/editor.host";
+import type { LiveMarkdown } from "@jolly-pixel/editor.script/markdown";
 import { SubscriptionController } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/message";
@@ -26,9 +29,15 @@ import { StudioErrorEvent } from "../StudioErrorEvent.ts";
 import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
 import { assetOpenEvent } from "../assets/assetOpen.ts";
 
+export interface ProjectReadmeOptions extends Pick<AssetBrowserOptions, "catalog" | "kinds"> {
+  rooms: RoomSource;
+}
+
 // CONSTANTS
 const kReadmePath = "README.md";
 const kEditLabel = `Edit ${kReadmePath}`;
+const kDoneLabel = "Done editing";
+const kOpenLabel = `Open ${kReadmePath} in the script editor`;
 const kDecoder = new TextDecoder();
 const kStarter = "# Project\n\nPresent the project to the people who join it.\n";
 const kAbsoluteUrl = /^[a-z][a-z\d+.-]*:/i;
@@ -66,6 +75,7 @@ export class ProjectReadme extends LitElement {
         display: flex;
         flex-direction: column;
         align-items: center;
+        gap: var(--jolly-space-1);
         min-height: 0;
         padding-block: var(--jolly-space-2);
       }
@@ -94,13 +104,19 @@ export class ProjectReadme extends LitElement {
   ];
 
   @property({ attribute: false })
-  declare options: AssetBrowserOptions | null;
+  declare options: ProjectReadmeOptions | null;
 
   @state()
   declare _view: ReadmeView;
 
   @state()
   declare _creating: boolean;
+
+  @state()
+  declare _live: LiveMarkdown | null;
+
+  @query("jolly-markdown")
+  declare _markdown: HTMLElementTagNameMap["jolly-markdown"] | null;
 
   #catalog = new SubscriptionController<CatalogClient>(this, (catalog) => {
     catalog.on("change", this.#refresh);
@@ -118,12 +134,19 @@ export class ProjectReadme extends LitElement {
     this.options = null;
     this._view = { state: "pending" };
     this._creating = false;
+    this._live = null;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    void this.#stopEditing();
   }
 
   protected override willUpdate(
     changed: PropertyValues<this>
   ): void {
     if (changed.has("options") && this.options !== null) {
+      void this.#stopEditing();
       this.#catalog.attach(this.options.catalog);
     }
   }
@@ -134,17 +157,7 @@ export class ProjectReadme extends LitElement {
     return html`
       <section class="card" aria-label=${kReadmePath}>
         <div class="rail">
-          ${view.state === "pending" || view.state === "missing" || !this.#editable(view.record) ?
-            nothing :
-            html`
-              <jolly-button
-                icon="pencil"
-                icon-only
-                label=${kEditLabel}
-                title=${kEditLabel}
-                @click=${() => this.dispatchEvent(assetOpenEvent(view.record.id))}
-              ></jolly-button>
-            `}
+          ${this.#railButtons(view)}
         </div>
         <div class="card-body">
           ${this.#body(view)}
@@ -197,16 +210,92 @@ export class ProjectReadme extends LitElement {
     `;
   }
 
+  #railButtons(
+    view: ReadmeView
+  ): TemplateResult | typeof nothing {
+    if (view.state === "pending" || view.state === "missing" || !this.#editable(view.record)) {
+      return nothing;
+    }
+
+    const { record } = view;
+    const editing = this._live !== null;
+    const label = editing ? kDoneLabel : kEditLabel;
+
+    return html`
+      ${view.state === "ready" ?
+        html`
+          <jolly-button
+            icon=${editing ? "check" : "pencil"}
+            icon-only
+            ?pressed=${editing}
+            label=${label}
+            title=${label}
+            @click=${() => (editing ? this.#stopEditing() : this.#startEditing(record))}
+          ></jolly-button>
+        ` :
+        nothing}
+      <jolly-button
+        icon="pop-out"
+        icon-only
+        label=${kOpenLabel}
+        title=${kOpenLabel}
+        @click=${async() => {
+          await this.#stopEditing();
+          this.dispatchEvent(assetOpenEvent(record.id));
+        }}
+      ></jolly-button>
+    `;
+  }
+
   #editable(
     record: AssetRecordData
   ): boolean {
     return this.options?.kinds.canEdit(record.kind) ?? false;
   }
 
+  async #startEditing(
+    record: AssetRecordData
+  ): Promise<void> {
+    const view = this._markdown;
+    if (this.options === null || view === null || this._live !== null) {
+      return;
+    }
+
+    const { LiveMarkdown } = await import("@jolly-pixel/editor.script/markdown");
+    const live = LiveMarkdown.open({
+      rooms: this.options.rooms,
+      asset: record,
+      view
+    });
+    this._live = live;
+    try {
+      await live.ready;
+    }
+    catch (error) {
+      await this.#stopEditing();
+      this.dispatchEvent(
+        StudioErrorEvent.from(error, `Could not edit ${kReadmePath}`)
+      );
+    }
+  }
+
+  async #stopEditing(): Promise<void> {
+    const live = this._live;
+    if (live === null) {
+      return;
+    }
+
+    this._live = null;
+    await live.close();
+    this.#shown = null;
+    this.#refresh();
+  }
+
   readonly #refresh = (): void => {
     const catalog = this.#catalog.current;
     const record = catalog === null ? null : recordAt(catalog.records(), kReadmePath);
     if (catalog === null || record === null) {
+      void this.#stopEditing();
       this.#shown = null;
       this._view = { state: "missing" };
 
@@ -214,7 +303,7 @@ export class ProjectReadme extends LitElement {
     }
 
     const version = `${record.id}@${record.revision ?? ""}`;
-    if (version === this.#shown) {
+    if (version === this.#shown || this._live !== null) {
       return;
     }
     this.#shown = version;
@@ -282,6 +371,10 @@ export class ProjectReadme extends LitElement {
   readonly #followLink = (
     event: MouseEvent
   ): void => {
+    if (event.defaultPrevented) {
+      return;
+    }
+
     const link = event.composedPath()
       .find((target) => target instanceof HTMLAnchorElement);
     const href = link?.getAttribute("href") ?? null;

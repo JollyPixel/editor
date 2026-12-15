@@ -82,7 +82,7 @@ test("an editor takes the full width and hides the asset browser", async({ studi
   await expect(studio.assets.root).toBeVisible();
 });
 
-test("home presents the seeded README, and creates one once it is deleted", async({ studio }) => {
+test("home presents the README, creates one when deleted, and edits it live", async({ studio, page }) => {
   const { assets, home, tabs } = studio;
   await studio.openOffline();
   await expect(home.readme.getByRole("heading", { name: "My game" })).toBeVisible();
@@ -100,5 +100,14 @@ test("home presents the seeded README, and creates one once it is deleted", asyn
   await tabs.home.click();
   await expect(home.readme.getByRole("heading", { name: "Project" })).toBeVisible();
   await home.readmeButton("Edit README.md").click();
+  await expect(home.readme.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+  await home.readme.getByRole("heading", { name: "Project" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Alpha");
+  await home.readmeButton("Done editing").click();
+  await expect(home.readme.getByRole("heading", { name: "Project Alpha" })).toBeVisible();
+
+  await home.readmeButton("Open README.md in the script editor").click();
   await expect(tabs.tab(README_TAB)).toHaveAttribute("aria-selected", "true");
+  await expect(preview.getByRole("heading", { name: "Project Alpha" })).toBeVisible();
 });
