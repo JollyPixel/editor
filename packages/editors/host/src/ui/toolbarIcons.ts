@@ -138,3 +138,20 @@ registerIcon("profiler-timeline", svg`
     d="M4 6h9M8 12h12M4 18h6"
   />
 `, { tone: "sky" });
+
+registerIcon("view-snap", svg`
+  <g transform="rotate(-45 12 12)">
+    <path
+      class="tone-fill"
+      d="M5 4h4v4H5zM15 4h4v4h-4z"
+    />
+    <path
+      d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0ZM5 8h4M15 8h4"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+`, { tone: "amber" });

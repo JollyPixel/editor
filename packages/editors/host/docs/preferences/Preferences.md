@@ -63,6 +63,28 @@ const stop = followCameraPreferences(orbitFlyCamera, context.preferences);
 and sets its `keys`. It sets `moveSpeed` again only when `flySpeed` changes,
 so a speed picked with the wheel survives other changes.
 
+## preferenceField
+
+```ts
+import { preferenceField } from "@jolly-pixel/editor.host/preference-field";
+
+html`${preferenceField(scope.fields.snapMove, {
+  key: "snapMove",
+  value: preferences.values(scope).snapMove,
+  descriptionDisplay: "tooltip",
+  enumControl: "buttons",
+  assign: (value) => preferences.assign(scope, "snapMove", value)
+})}`;
+```
+
+Lit template of the form field for a boolean, enum or range preference, with
+its label, description, bounds and default. The Settings page and the
+snapping popover both use it.
+
+- `descriptionDisplay` is `"caption"` or `"tooltip"`.
+- `enumControl` draws an enum as a `"select"` or as `"buttons"`.
+- The field carries its `key` in `data-preference`.
+
 ## provideTourKeys
 
 ```ts

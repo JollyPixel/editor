@@ -17,6 +17,12 @@ export interface RotateGestureOptions {
   origin: THREE.Vector3;
   eye: THREE.Vector3;
   radius: number;
+  /**
+   * Angle the target already has around the axis, in radians. Snapping rounds
+   * the total, so the target lands on multiples of the step.
+   * @default 0
+   */
+  startAngle?: number;
 }
 
 export interface RotateGestureInit {
@@ -26,6 +32,7 @@ export interface RotateGestureInit {
   startHit: THREE.Vector3;
   tangent: THREE.Vector3 | null;
   radius: number;
+  startAngle: number;
 }
 
 export class RotateGesture {
@@ -39,11 +46,19 @@ export class RotateGesture {
   #startVector: THREE.Vector3;
   #tangent: THREE.Vector3 | null;
   #radius: number;
+  #startAngle: number;
 
   static begin(
     options: RotateGestureOptions
   ): RotateGesture | null {
-    const { ray, axis, origin, eye, radius } = options;
+    const {
+      ray,
+      axis,
+      origin,
+      eye,
+      radius,
+      startAngle = 0
+    } = options;
     const angular = Math.abs(eye.dot(axis)) >= kAngularThreshold;
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
       angular ? axis : eye,
@@ -64,7 +79,8 @@ export class RotateGesture {
       tangent: angular ?
         null :
         new THREE.Vector3().crossVectors(axis, eye).normalize(),
-      radius
+      radius,
+      startAngle
     });
   }
 
@@ -79,6 +95,7 @@ export class RotateGesture {
     this.#startVector = init.startHit.clone().sub(init.origin);
     this.#tangent = init.tangent;
     this.#radius = init.radius;
+    this.#startAngle = init.startAngle;
   }
 
   update(
@@ -93,7 +110,7 @@ export class RotateGesture {
       ? this.#angleAround(kHit)
       : kHit.sub(this.#startHit).dot(this.#tangent) / this.#radius;
 
-    return snapValue(angle, snap ?? 0);
+    return snapValue(angle, snap ?? 0, -this.#startAngle);
   }
 
   #angleAround(

@@ -7,6 +7,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import type { SnapControl } from "@jolly-pixel/editor.host/ui";
 import { Preferences } from "@jolly-pixel/preferences";
 import type { Button } from "@jolly-pixel/ui";
 
@@ -34,6 +35,12 @@ async function mountViewBar() {
     preferences,
     preview,
     bar,
+    snapControl(): SnapControl {
+      const control = bar.renderRoot.querySelector("jolly-editor-snap-control");
+      assert.ok(control);
+
+      return control;
+    },
     button(
       tool: string
     ): Button {
@@ -54,7 +61,7 @@ describe("SceneViewBar", () => {
     const { preferences, button } = await mountViewBar();
     const values = preferences.values(SCENE_PREFERENCES);
 
-    for (const tool of ["grid", "axes", "colliders", "snap"] as const) {
+    for (const tool of ["grid", "axes", "colliders"] as const) {
       assert.equal(button(tool).pressed, values[tool], tool);
       assert.equal(button(tool).title, button(tool).label, tool);
     }
@@ -63,19 +70,32 @@ describe("SceneViewBar", () => {
   test("flips the preference on click and repaints from it", async() => {
     const { preferences, bar, button } = await mountViewBar();
 
-    button("snap").click();
+    button("colliders").click();
     await bar.updateComplete;
 
-    assert.equal(preferences.values(SCENE_PREFERENCES).snap, true);
-    assert.equal(button("snap").pressed, true);
+    assert.equal(preferences.values(SCENE_PREFERENCES).colliders, false);
+    assert.equal(button("colliders").pressed, false);
+  });
+
+  test("offers every snapping setting of the scene", async() => {
+    const { snapControl } = await mountViewBar();
+    const { scope, toggle, settings } = snapControl();
+
+    assert.equal(scope, SCENE_PREFERENCES);
+    assert.deepEqual(
+      [toggle, ...settings],
+      Object.keys(SCENE_PREFERENCES.fields).filter((key) => key.startsWith("snap"))
+    );
   });
 
   test("puts a separator between each group of toggles", async() => {
     const { bar } = await mountViewBar();
 
     assert.deepEqual(
-      [...bar.renderRoot.children].map((child) => child.getAttribute("aria-label") ?? child.className),
-      ["Grid", "separator", "Physics", "separator", "Preview", "separator", "Snapping"]
+      [...bar.renderRoot.children].map(
+        (child) => child.getAttribute("aria-label") ?? (child.className || child.localName)
+      ),
+      ["Grid", "separator", "Physics", "separator", "Preview", "separator", "jolly-editor-snap-control"]
     );
   });
 

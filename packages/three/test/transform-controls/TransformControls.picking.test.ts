@@ -286,7 +286,8 @@ describe("settings", () => {
       translate: new THREE.Vector3(1, 2, 3),
       grid: null,
       rotate: null,
-      scale: null
+      scale: null,
+      scaleGrid: null
     });
 
     const pivot = harness.controls.pivot;

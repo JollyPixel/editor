@@ -42,7 +42,7 @@ interface BlockSpec {
 
 ### `resizeBlocks({ blocks }): Promise<ResizedBlock[]>`
 
-Sets the `size` of each `{ block, size }`, `block` being a block name or id, and returns `{ id, name, uv }` for each. A block pivoted on its shape's centre of mass stays pivoted on it, so its `position` stays its centre; any other pivot is kept. Each face of the block's UV net grows or shrinks along the size axes it covers, keeping the pixels per voxel it had, as when a person resizes the block in the editor. A stacked net is left as it is. When the resized net would leave the texture or overlap another block's, it moves to the first free space; with none left it stays where it was. `uv` is the `{ x, y, width, height }` the net covers afterwards. The texture never grows.
+Sets the `size` of each `{ block, size }`, `block` being a block name or id, and returns `{ id, name, uv }` for each. A block pivoted on its shape's centre of mass stays pivoted on it, so its `position` stays its centre; any other pivot is kept. A pivot within 0.005 of the centre of mass on every axis counts as on it, because models saved before transforms kept three decimals hold pivots rounded to two. Each face of the block's UV net grows or shrinks along the size axes it covers, keeping the pixels per voxel it had, as when a person resizes the block in the editor. A stacked net is left as it is. When the resized net would leave the texture or overlap another block's, it moves to the first free space; with none left it stays where it was. `uv` is the `{ x, y, width, height }` the net covers afterwards. The texture never grows.
 
 ```ts
 await model.resizeBlocks({ blocks: [{ block: "Arm", size: { x: 1, y: 6, z: 1 } }] });

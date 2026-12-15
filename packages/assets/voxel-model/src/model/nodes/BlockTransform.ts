@@ -14,8 +14,8 @@ import { BlockFlip } from "./BlockFlip.ts";
 import { Vector3 } from "./Vector3.ts";
 
 // CONSTANTS
-export const TRANSFORM_DECIMALS = 2;
-
+export const TRANSFORM_DECIMALS = 3;
+const kCenteredTolerance = 0.005 + 1e-9;
 const kDegreesToRadians = Math.PI / 180;
 const kTransformKeys = [
   "position",
@@ -68,10 +68,13 @@ export class BlockTransform {
     shape: BlockShapeJSON,
     flip: Readonly<MirrorAxes> = BlockFlip.none
   ): boolean {
-    return Vector3.same(
-      Vector3.round(transform.pivotOffset, TRANSFORM_DECIMALS),
-      Vector3.round(ShapeMesh.unit(shape).centroid(transform.size, flip), TRANSFORM_DECIMALS)
+    const { x, y, z } = Vector3.combine(
+      transform.pivotOffset,
+      ShapeMesh.unit(shape).centroid(transform.size, flip),
+      (offset, center) => Math.abs(offset - center)
     );
+
+    return Math.max(x, y, z) <= kCenteredTolerance;
   }
 
   static compact(

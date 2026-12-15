@@ -52,6 +52,7 @@ import {
 import { BlockTextures } from "../features/texture/index.ts";
 import {
   TransformGizmo,
+  TransformSnapping,
   TransformTool,
   restTarget,
   transformShortcuts,
@@ -121,6 +122,7 @@ export interface ModelEditing {
   textures: BlockTextures;
   gizmo: TransformGizmo;
   tool: TransformTool;
+  snapping: TransformSnapping;
   lock: TransformLock;
   presence: PresenceStore;
   fields: FieldLockSource;
@@ -268,6 +270,10 @@ export class ModelEditorScene extends Systems.Scene {
     });
     const rest = restTarget({ hierarchy, lock: collaboration.lock, access });
     const tool = new TransformTool(rest);
+    const snapping = new TransformSnapping({
+      preferences: this.#options.preferences,
+      tool
+    });
     const gizmo = new TransformGizmo({
       camera,
       canvas: this.world.renderer.canvas,
@@ -276,7 +282,8 @@ export class ModelEditorScene extends Systems.Scene {
       selection,
       lock: collaboration.lock,
       live: collaboration.live,
-      tool
+      tool,
+      snapping
     });
     this.world
       .createActor("block-picker")
@@ -353,7 +360,7 @@ export class ModelEditorScene extends Systems.Scene {
           selection,
           tab
         }),
-        ...transformShortcuts({ tool }),
+        ...transformShortcuts({ tool, snapping }),
         ...selectionShortcuts({
           selection,
           blocks,
@@ -399,6 +406,7 @@ export class ModelEditorScene extends Systems.Scene {
       textures,
       gizmo,
       tool,
+      snapping,
       lock: collaboration.lock,
       presence,
       fields: collaboration.fields,

@@ -17,6 +17,7 @@ export interface TransformTarget {
    * In toolbar order.
    */
   readonly modes: readonly TransformMode[];
+  readonly snapField: "snap" | "snapAnimate";
   readonly writable: boolean;
   begin?(block: ModelBlock): void;
   end(block: ModelBlock): void;
@@ -40,6 +41,7 @@ export function restTarget(
 
   return {
     modes: TRANSFORM_MODE_ORDER,
+    snapField: "snap",
     get writable() {
       return access.current.has("transforms");
     },

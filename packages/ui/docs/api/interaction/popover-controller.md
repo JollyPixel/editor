@@ -26,7 +26,10 @@ interface PopoverControllerOptions {
   side?: PopoverSide | (() => PopoverSide); // callback runs on each placement
   align?: AnchorAlign | (() => AnchorAlign); // default "start"
   openOnHover?: { delay?: number; }; // ms, default 200
-  closeOnHoverLeave?: { delay?: number; }; // ms, default 200
+  closeOnHoverLeave?: {
+    delay?: number; // ms, default 200
+    keepWhileEditing?: boolean; // default false
+  };
   claimsInput?: boolean; // default true, holds an input layer while open
   onOpen?: (cause: PopoverOpenCause) => void;
   onPin?: () => void; // a trigger click pinned a hover-opened popover
@@ -89,6 +92,9 @@ html`<button popovertarget="options"
 - Touch pointers, disabled triggers and point anchors do not open on hover.
 - Hover does not move focus. Keyboard focus inside the popover keeps it open
   until the pointer enters the popover.
+- `keepWhileEditing` suits a popover of form fields: leaving it closes nothing
+  while it holds focus or a button is pressed, so it stays open after a field
+  was clicked or dragged, until a click outside or <kbd>Escape</kbd>.
 - The first click on the trigger of a hover-opened popover pins it open
   instead of closing it, then calls `onPin`.
 - `onOpen` gets `"hover"` when the hover timer opened the popover, and

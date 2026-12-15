@@ -4,6 +4,7 @@ import type {
   Preferences,
   PreferenceScope
 } from "@jolly-pixel/preferences";
+import { preferenceField } from "@jolly-pixel/editor.host/preference-field";
 import {
   LitElement,
   html,
@@ -17,12 +18,9 @@ import {
   state
 } from "lit/decorators.js";
 import "@jolly-pixel/ui/elements/button";
-import "@jolly-pixel/ui/elements/checkbox";
 import "@jolly-pixel/ui/elements/color";
 import "@jolly-pixel/ui/elements/property-row";
-import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/separator";
-import "@jolly-pixel/ui/elements/slider";
 
 // Import Internal Dependencies
 import { settingsStyles } from "./settingsStyles.ts";
@@ -100,51 +98,7 @@ export class PreferenceForm extends LitElement {
     field: FormPreference,
     value: unknown
   ): TemplateResult {
-    const onChange = (event: CustomEvent<{ value: unknown; }>): void => {
-      this.#assign(key, event.detail.value);
-    };
-
     switch (field.type) {
-      case "boolean":
-        return html`
-          <jolly-checkbox
-            data-preference=${key}
-            label=${field.label}
-            description=${field.description ?? ""}
-            description-display="caption"
-            .value=${value}
-            .default=${field.default}
-            @jolly-change=${onChange}
-          ></jolly-checkbox>
-        `;
-      case "enum":
-        return html`
-          <jolly-select
-            data-preference=${key}
-            label=${field.label}
-            description=${field.description ?? ""}
-            description-display="caption"
-            .options=${field.options}
-            .value=${value}
-            .default=${field.default}
-            @jolly-change=${onChange}
-          ></jolly-select>
-        `;
-      case "range":
-        return html`
-          <jolly-slider
-            data-preference=${key}
-            label=${field.label}
-            description=${field.description ?? ""}
-            description-display="caption"
-            .min=${field.min}
-            .max=${field.max}
-            .step=${field.step ?? 1}
-            .value=${value}
-            .default=${field.default}
-            @jolly-change=${onChange}
-          ></jolly-slider>
-        `;
       case "color":
         return html`
           <jolly-color
@@ -174,7 +128,13 @@ export class PreferenceForm extends LitElement {
           </jolly-property-row>
         `;
       default:
-        return field satisfies never;
+        return preferenceField(field, {
+          key,
+          value,
+          descriptionDisplay: "caption",
+          enumControl: "select",
+          assign: (next) => this.#assign(key, next)
+        });
     }
   }
 

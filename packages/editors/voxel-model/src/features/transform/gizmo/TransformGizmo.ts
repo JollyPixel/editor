@@ -20,12 +20,14 @@ import type {
   TransformLock
 } from "../collaboration/index.ts";
 import {
+  moveTool,
   nodeTool,
   pivotTool,
   resizeTool,
   type GizmoTool,
   type TransformMode
 } from "./gizmoTools.ts";
+import type { TransformSnapping } from "../snapping/TransformSnapping.ts";
 import { TRANSFORM_MODES } from "../transformModes.ts";
 import type {
   TransformTarget,
@@ -43,15 +45,19 @@ const kAppearance = {
   renderOrder: RenderOrder.gizmo
 } as const satisfies TransformControlsOptions["appearance"];
 
+type GizmoCamera = Pick<OrbitFlyCamera, "threeCamera" | "enabled">;
+type GizmoLock = Pick<TransformLock, "lockedBy" | "subscribe">;
+
 export interface TransformGizmoOptions {
-  camera: OrbitFlyCamera;
+  camera: GizmoCamera;
   canvas: HTMLCanvasElement;
   scene: THREE.Object3D;
   blocks: ModelBlocks;
   selection: BlockSelectionStore;
-  lock: TransformLock;
+  lock: GizmoLock;
   live: Pick<TransformLiveSync, "publish" | "clear">;
   tool: TransformTool;
+  snapping: Pick<TransformSnapping, "steps" | "subscribe">;
 }
 
 interface GizmoDrag {
@@ -64,14 +70,17 @@ export type TransformGizmoEvents = {
 };
 
 export class TransformGizmo extends Emitter<TransformGizmoEvents> {
-  #camera: OrbitFlyCamera;
+  #camera: GizmoCamera;
   #blocks: ModelBlocks;
   #selection: BlockSelectionStore;
-  #lock: TransformLock;
+  #lock: GizmoLock;
   #live: TransformGizmoOptions["live"];
   #tools: Readonly<Record<TransformMode, GizmoTool>>;
   #controls: readonly TransformControls[];
   #tool: TransformTool;
+  #snapping: TransformGizmoOptions["snapping"];
+  #stopLock: () => void;
+  #stopSnapping: () => void;
   #enabled = true;
   #pivotBlock: ModelBlock | null = null;
   #drag: GizmoDrag | null = null;
@@ -88,7 +97,21 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
       target
     };
     this.#camera.enabled = false;
+    this.#applySnap();
     target.begin?.(block);
+  };
+
+  #applySnap = (): void => {
+    const block = this.#selectedBlock();
+    if (this.#drag === null || block === null) {
+      return;
+    }
+
+    const tool = this.#activeTool();
+    const { steps } = this.#snapping;
+    tool.controls.snap = steps === null ?
+      {} :
+      tool.snap(block, this.#tool.space, steps);
   };
 
   #onChange = (): void => {
@@ -117,7 +140,6 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
       }
       this.#live.clear();
     }
-    this.#activeTool().reset();
   };
 
   #sync = (): void => {
@@ -161,13 +183,18 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
     this.#lock = options.lock;
     this.#live = options.live;
     this.#tool = options.tool;
+    this.#snapping = options.snapping;
+    this.#stopSnapping = options.snapping.subscribe(this.#applySnap);
 
     const controls = createControls(options);
     const pivotControls = createControls(options, { handle: { kind: "sphere" } });
-    const resizeControls = createControls(options, { scaleHandle: { kind: "slab" } });
+    const resizeControls = createControls(options, {
+      directions: "both",
+      scaleHandle: { kind: "slab" }
+    });
 
     this.#tools = {
-      pos: nodeTool(controls, "translate", (space) => (space === "local" ? "parent" : "world")),
+      pos: moveTool(controls),
       angle: nodeTool(controls, "rotate"),
       scale: nodeTool(controls, "scale"),
       size: resizeTool(resizeControls),
@@ -182,7 +209,7 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
       each.addEventListener("end", this.#onEnd);
     }
     this.#selection.on("select", this.#sync);
-    this.#lock.on("change", this.#sync);
+    this.#stopLock = this.#lock.subscribe("change", this.#sync);
     this.#tool.on("change", this.#sync);
     this.#sync();
   }
@@ -211,8 +238,9 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
   }
 
   dispose(): void {
+    this.#stopSnapping();
     this.#selection.off("select", this.#sync);
-    this.#lock.off("change", this.#sync);
+    this.#stopLock();
     this.#tool.off("change", this.#sync);
     for (const tool of Object.values(this.#tools)) {
       tool.detach();

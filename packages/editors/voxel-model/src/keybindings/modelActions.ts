@@ -12,6 +12,7 @@ export const MODEL_KEY_BINDINGS = Object.freeze({
   "transform.size": "Digit3",
   "transform.pivot": "Digit4",
   "transform.scale": "Digit5",
+  "transform.snap": "g",
   "view.frame": "f",
   "animation.key": "k"
 } as const satisfies KeyBindingDefaults<string>);

@@ -1,5 +1,6 @@
 // Import Node.js Dependencies
 import { describe, test } from "node:test";
+import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
@@ -51,6 +52,56 @@ describe("rotating", () => {
 
     harness.send("pointermove", end, { altKey: true });
     assertClose(harness.target.rotation.y, fiftyDegrees);
+
+    harness.send("pointerup", start);
+    harness.controls.dispose();
+  });
+
+  test("lands a tilted target on multiples of the step, not on the start plus a step", () => {
+    const radians = THREE.MathUtils.degToRad;
+    const harness = createHarness({
+      mode: "rotate",
+      snap: {
+        rotate: radians(15)
+      }
+    });
+    harness.target.rotation.y = radians(7);
+    harness.scene.updateMatrixWorld(true);
+    const start = harness.pointOnRing("y-positive");
+
+    harness.drag(start, rotatedAround(start, new THREE.Vector3(), radians(20)));
+    assertClose(harness.target.rotation.y, radians(30));
+
+    harness.send(
+      "pointermove",
+      rotatedAround(start, new THREE.Vector3(), radians(-5))
+    );
+    assertClose(harness.target.rotation.y, 0);
+
+    harness.send("pointerup", start);
+    harness.controls.dispose();
+  });
+
+  test("counts local steps from the parent, so the local angle comes out round", () => {
+    const radians = THREE.MathUtils.degToRad;
+    const harness = createHarness({
+      mode: "rotate",
+      orientation: "local",
+      snap: {
+        rotate: radians(15)
+      }
+    });
+    const parent = new THREE.Object3D();
+    parent.rotation.y = radians(4);
+    harness.scene.add(parent);
+    parent.add(harness.target);
+    harness.target.rotation.y = radians(7);
+    harness.scene.updateMatrixWorld(true);
+    const start = harness.pointOnRing("y-positive");
+
+    harness.drag(start, rotatedAround(start, new THREE.Vector3(), radians(6)));
+
+    assertClose(harness.target.rotation.y, radians(15));
 
     harness.send("pointerup", start);
     harness.controls.dispose();
@@ -152,6 +203,45 @@ describe("scaling", () => {
     assertVector(harness.target.scale, [1, 2.5, 1]);
 
     harness.send("pointerup", start);
+    harness.controls.dispose();
+  });
+
+  test("follows the pointer by its travel once the target has an extent", () => {
+    const harness = createHarness({
+      mode: "scale",
+      extent: { x: 1, y: 1, z: 1 },
+      snap: {
+        scale: { x: 0.5, y: 1, z: 1 },
+        scaleGrid: { x: 0.2, y: 0, z: 0 }
+      },
+      appearance: { directions: "both" }
+    });
+    harness.target.scale.set(4, 1, 1);
+    harness.scene.updateMatrixWorld(true);
+    const start = harness.pointOnHandle("x-negative");
+    const end = start.clone().add(new THREE.Vector3(-1, 0, 0));
+
+    harness.drag(start, end);
+    assertVector(harness.target.scale, [5.2, 1, 1]);
+
+    harness.send("pointermove", end, { altKey: true });
+    assertVector(harness.target.scale, [5, 1, 1]);
+
+    harness.send("pointerup", end);
+    harness.controls.dispose();
+  });
+
+  test("refuses an extent that is not positive on every axis", () => {
+    const harness = createHarness({ mode: "scale" });
+
+    assert.throws(
+      () => {
+        harness.controls.extent = { x: 1, y: 0, z: 1 };
+      },
+      { name: "RangeError", message: /extent\.y/ }
+    );
+    assert.equal(harness.controls.extent, null);
+
     harness.controls.dispose();
   });
 

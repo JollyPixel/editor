@@ -47,6 +47,7 @@ interface TransformControlsOptions {
   snap?: TransformSnapOptions;
   axes?: { x?: boolean; y?: boolean; z?: boolean; };
   limits?: THREE.Box3 | null;
+  extent?: THREE.Vector3Like | null;
   appearance?: TransformGizmoAppearanceOptions;
 }
 ```
@@ -134,21 +135,30 @@ interface TransformSnapOptions {
   translate?: number | THREE.Vector3Like | null;
   grid?: number | THREE.Vector3Like | null;
   rotate?: number | null;
-  scale?: number | null;
+  scale?: number | THREE.Vector3Like | null;
+  scaleGrid?: number | THREE.Vector3Like | null;
 }
 ```
 
 | Step | Applies to |
 |---|---|
 | `translate` | Distance travelled from the gesture start, shared or per gizmo axis. An object at `x = 0.25` with a step of `1` moves to `1.25`, `2.25`. |
-| `rotate` | The gesture angle, in radians. |
-| `scale` | The resulting scale value, so `0.5` yields `0.5`, `1`, `1.5`. |
+| `rotate` | The resulting angle around the dragged ring, in radians. With a 15° step, an object at 7° turns to 15°, 30°. |
+| `scale` | The resulting scale value, shared or per axis, so `0.5` yields `0.5`, `1`, `1.5`. |
 
 Setting `grid` makes `translate` round the world position instead, along the
 gizmo axes. `grid` is the offset of the grid lines from the world origin,
 shared or per axis: with `grid: 0` the object at `x = 0.25` moves to `1`, `2`.
 Half the step puts positions on cell centers: with `grid: 0.5`, the object
 moves to `1.5`, `2.5`. Only the dragged axes are rounded.
+
+`rotate` measures the angle in world space with the `"world"` orientation, and
+in the target parent's space otherwise. An object rotated around several axes
+gets a round angle around the dragged ring, not round Euler angles. The view
+ring counts from the start of the gesture.
+
+`scaleGrid` shifts the scale steps: `scale: 0.5` with `scaleGrid: 0.2` yields
+`0.2`, `0.7`, `1.2`. It defaults to `null`, steps counted from zero.
 
 Omitted steps are `null`, which means free movement. An omitted `grid` is
 `null` too, which snaps the travelled distance. Assigning `snap` replaces
@@ -163,6 +173,18 @@ controls.limits = new THREE.Box3(min, max);
 
 A disabled axis hides every handle that involves it, plane handles included.
 `limits` clamps translation in the target parent's space.
+
+## Extent
+
+```ts
+controls.extent = { x: 1, y: 1, z: 1 };
+```
+
+`extent` is the size of the target at scale `1`, along its own axes. With it,
+dragging an axis scale handle by one unit grows the target by one unit, so a
+side can follow the pointer. Without it, the scale is the ratio of the pointer's
+distances to the pivot. Plane and center handles ignore it. A component that is
+not positive throws a `RangeError`.
 
 ## Appearance
 
@@ -358,14 +380,15 @@ pivot: TransformPivot;
 snap: TransformSnapOptions;
 axes: { x?: boolean; y?: boolean; z?: boolean; };
 limits: THREE.Box3 | null;
+extent: THREE.Vector3Like | null;
 ```
 
 Add `helper` to the rendered scene. It shows on `attach()` and hides on
 `detach()`. The handles of a mode are built the first time that mode shows on a
 target. `size` is the appearance `size`; setting a value that is not positive
 throws a `RangeError`. Setting `axes`, or `mode` to a different mode, ends an
-active gesture. Vectors and quaternions read back from `orientation`, `pivot`
-and `snap` are copies.
+active gesture. `extent` is read when a gesture starts. Vectors and quaternions
+read back from `orientation`, `pivot`, `snap` and `extent` are copies.
 
 `object` is the camera, as on every `THREE.Controls`. The attached object is
 `target`.

@@ -16,6 +16,7 @@ function target(
 ): TransformTarget {
   return {
     modes,
+    snapField: "snap",
     writable: true,
     end: () => undefined,
     commit: () => undefined

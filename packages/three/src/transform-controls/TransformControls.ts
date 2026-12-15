@@ -59,7 +59,8 @@ interface ResolvedSnap {
   translate: number | THREE.Vector3 | null;
   grid: THREE.Vector3 | null;
   rotate: number | null;
-  scale: number | null;
+  scale: number | THREE.Vector3 | null;
+  scaleGrid: THREE.Vector3 | null;
 }
 
 interface TransformSession {
@@ -96,8 +97,10 @@ export class TransformControls extends THREE.Controls<
     translate: null,
     grid: null,
     rotate: null,
-    scale: null
+    scale: null,
+    scaleGrid: null
   };
+  #extent: THREE.Vector3 | null = null;
   #raycaster = new THREE.Raycaster();
 
   constructor(
@@ -127,6 +130,7 @@ export class TransformControls extends THREE.Controls<
     this.snap = options.snap ?? {};
     this.axes = options.axes ?? {};
     this.limits = options.limits ?? null;
+    this.extent = options.extent ?? null;
 
     if (domElement !== null) {
       this.connect(domElement);
@@ -206,16 +210,16 @@ export class TransformControls extends THREE.Controls<
       translate,
       grid,
       rotate,
-      scale
+      scale,
+      scaleGrid
     } = this.#snap;
 
     return {
-      translate: translate instanceof THREE.Vector3
-        ? translate.clone()
-        : translate,
+      translate: copyStep(translate),
       grid: grid?.clone() ?? null,
       rotate,
-      scale
+      scale: copyStep(scale),
+      scaleGrid: scaleGrid?.clone() ?? null
     };
   }
 
@@ -223,11 +227,24 @@ export class TransformControls extends THREE.Controls<
     snap: TransformSnapOptions
   ) {
     this.#snap = {
-      translate: resolveTranslateSnap(snap.translate ?? null),
-      grid: resolveGrid(snap.grid ?? null),
+      translate: resolveStep(snap.translate ?? null, "snap.translate"),
+      grid: resolveGrid(snap.grid ?? null, "snap.grid"),
       rotate: optionalStep(snap.rotate, "snap.rotate"),
-      scale: optionalStep(snap.scale, "snap.scale")
+      scale: resolveStep(snap.scale ?? null, "snap.scale"),
+      scaleGrid: resolveGrid(snap.scaleGrid ?? null, "snap.scaleGrid")
     };
+  }
+
+  get extent(): THREE.Vector3 | null {
+    return this.#extent?.clone() ?? null;
+  }
+
+  set extent(
+    extent: THREE.Vector3Like | null
+  ) {
+    this.#extent = extent === null ?
+      null :
+      resolveAxes(extent, "extent", positive);
   }
 
   get axes(): TransformAxesState {
@@ -406,17 +423,48 @@ export class TransformControls extends THREE.Controls<
           axis,
           origin: context.origin,
           eye: context.eye,
-          radius: context.size
+          radius: context.size,
+          startAngle: context.handle.kind === "view" ?
+            0 :
+            this.#angleAround(target, axis)
         });
       }
       case "scale":
-        return ScaleGesture.begin(context, target.scale);
+        target.updateWorldMatrix(true, false);
+
+        return ScaleGesture.begin(
+          context,
+          target.scale,
+          this.#extent === null ?
+            null :
+            kFactor
+              .setFromMatrixScale(target.matrixWorld)
+              .multiply(this.#extent)
+        );
       default:
         return TranslateGesture.begin(
           context,
           target.getWorldPosition(kWorldPosition)
         );
     }
+  }
+
+  #angleAround(
+    target: THREE.Object3D,
+    axis: THREE.Vector3
+  ): number {
+    if (this.orientation === "world") {
+      return twistAngle(target.getWorldQuaternion(kRotation), axis);
+    }
+
+    const direction = kOffset.copy(axis);
+    if (target.parent !== null) {
+      direction.applyQuaternion(
+        target.parent.getWorldQuaternion(kFrameInverse).invert()
+      );
+    }
+
+    return twistAngle(target.quaternion, direction);
   }
 
   #applyDrag(
@@ -501,7 +549,13 @@ export class TransformControls extends THREE.Controls<
       return true;
     }
 
-    if (!gesture.update(ray, snapping ? snap.scale : null, kFactor)) {
+    const scaled = gesture.update(
+      ray,
+      snapping ? snap.scale : null,
+      kFactor,
+      snap.scaleGrid
+    );
+    if (!scaled) {
       return false;
     }
 
@@ -609,36 +663,59 @@ export class TransformControls extends THREE.Controls<
   }
 }
 
-function resolveTranslateSnap(
-  snap: SnapStep
+function twistAngle(
+  quaternion: THREE.Quaternion,
+  axis: THREE.Vector3
+): number {
+  const { x, y, z, w } = quaternion;
+  const along = (x * axis.x) + (y * axis.y) + (z * axis.z);
+
+  return 2 * Math.atan2(
+    w < 0 ? -along : along,
+    Math.abs(w)
+  );
+}
+
+function copyStep(
+  step: number | THREE.Vector3 | null
+): number | THREE.Vector3 | null {
+  return step instanceof THREE.Vector3 ? step.clone() : step;
+}
+
+function resolveAxes(
+  axes: THREE.Vector3Like,
+  label: string,
+  check: (value: number, label: string) => number
+): THREE.Vector3 {
+  return new THREE.Vector3(
+    check(axes.x, `${label}.x`),
+    check(axes.y, `${label}.y`),
+    check(axes.z, `${label}.z`)
+  );
+}
+
+function resolveStep(
+  snap: SnapStep,
+  label: string
 ): number | THREE.Vector3 | null {
   if (snap === null) {
     return null;
   }
-  if (typeof snap === "number") {
-    return positive(snap, "snap.translate");
-  }
 
-  return new THREE.Vector3(
-    positive(snap.x, "snap.translate.x"),
-    positive(snap.y, "snap.translate.y"),
-    positive(snap.z, "snap.translate.z")
-  );
+  return typeof snap === "number" ?
+    positive(snap, label) :
+    resolveAxes(snap, label, positive);
 }
 
 function resolveGrid(
-  grid: number | THREE.Vector3Like | null
+  grid: number | THREE.Vector3Like | null,
+  label: string
 ): THREE.Vector3 | null {
   if (grid === null) {
     return null;
   }
-  if (typeof grid === "number") {
-    return new THREE.Vector3().setScalar(finite(grid, "snap.grid"));
-  }
 
-  return new THREE.Vector3(
-    finite(grid.x, "snap.grid.x"),
-    finite(grid.y, "snap.grid.y"),
-    finite(grid.z, "snap.grid.z")
-  );
+  return typeof grid === "number" ?
+    new THREE.Vector3().setScalar(finite(grid, label)) :
+    resolveAxes(grid, label, finite);
 }

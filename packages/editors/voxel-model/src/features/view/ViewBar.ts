@@ -23,6 +23,8 @@ import {
   type ViewSettings,
   type ViewSettingsStore
 } from "../../state/index.ts";
+import { VOXEL_MODEL_PREFERENCES } from "../../preferences.ts";
+import type { ModelEditing } from "../../scene/ModelEditorScene.ts";
 import {
   LIGHTING_OPTIONS,
   lightingOption
@@ -31,6 +33,11 @@ import {
 export interface ViewBarEditing {
   view: Pick<ViewSettingsStore, "settings" | "update" | "subscribe">;
   environment: Pick<PreviewEnvironment, "linked" | "subscribe">;
+  snapping: Pick<
+    ModelEditing["snapping"],
+    "preferences" | "toggleField" | "settings" | "subscribe"
+  >;
+  shortcuts: Pick<ModelEditing["shortcuts"], "label" | "subscribe">;
 }
 
 type Effect = "shadows" | "reflections" | "glow";
@@ -99,10 +106,16 @@ export class ViewBar extends LitElement {
     effects: this.#createMenu("effects", "Effects")
   };
 
-  #editing = new SubscriptionController<ViewBarEditing>(this, ({ view, environment }) => [
-    view.subscribe("change", () => this.requestUpdate()),
-    environment.subscribe("change", () => this.requestUpdate())
-  ]);
+  #editing = new SubscriptionController<ViewBarEditing>(this, (editing) => {
+    const repaint = (): void => this.requestUpdate();
+
+    return [
+      editing.view.subscribe("change", repaint),
+      editing.environment.subscribe("change", repaint),
+      editing.snapping.subscribe(repaint),
+      editing.shortcuts.subscribe(repaint)
+    ];
+  });
 
   attach(
     editing: ViewBarEditing
@@ -154,6 +167,14 @@ export class ViewBar extends LitElement {
           label: "Highlights"
         })}
       </div>
+      <span class="separator" role="separator" aria-orientation="vertical"></span>
+      <jolly-editor-snap-control
+        label=${editing.shortcuts.label("Snap", "transform.snap")}
+        toggle=${editing.snapping.toggleField}
+        .preferences=${editing.snapping.preferences}
+        .scope=${VOXEL_MODEL_PREFERENCES}
+        .settings=${editing.snapping.settings}
+      ></jolly-editor-snap-control>
       ${Object.values(this.#menus)}
     `;
   }

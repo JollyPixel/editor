@@ -99,7 +99,7 @@ export const SCENE_PREFERENCES = definePreferences({
       type: "range",
       label: "Rotate step",
       group: "Snapping",
-      description: "Degrees, counted from the starting angle",
+      description: "Degrees; angles land on multiples of it",
       min: 1,
       max: 90,
       step: 1,
