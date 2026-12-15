@@ -883,6 +883,9 @@ importers:
       '@jolly-pixel/asset.sound':
         specifier: workspace:*
         version: link:../assets/sound
+      '@jolly-pixel/asset.terrain':
+        specifier: workspace:*
+        version: link:../assets/terrain
       '@jolly-pixel/asset.voxel-animation':
         specifier: workspace:*
         version: link:../assets/voxel-animation
@@ -913,6 +916,9 @@ importers:
       '@jolly-pixel/editor.sound':
         specifier: workspace:*
         version: link:../editors/sound
+      '@jolly-pixel/editor.terrain':
+        specifier: workspace:*
+        version: link:../editors/terrain
       '@jolly-pixel/editor.texture':
         specifier: workspace:*
         version: link:../editors/texture

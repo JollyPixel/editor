@@ -14,6 +14,7 @@ export const STUDIO_PROJECT_FILE: ProjectFileData = {
     "@jolly-pixel/editor.scene",
     "@jolly-pixel/editor.script",
     "@jolly-pixel/editor.sound",
+    "@jolly-pixel/editor.terrain",
     "@jolly-pixel/editor.texture",
     "@jolly-pixel/editor.voxel-map",
     "@jolly-pixel/editor.voxel-model"
@@ -28,6 +29,7 @@ export const STUDIO_PROJECT_FILE: ProjectFileData = {
     "@jolly-pixel/asset.scene": {},
     "@jolly-pixel/asset.script": {},
     "@jolly-pixel/asset.sound": {},
+    "@jolly-pixel/asset.terrain": {},
     "@jolly-pixel/asset.voxel-map": {},
     "@jolly-pixel/asset.voxel-model": {},
     "@jolly-pixel/asset.voxel-animation": {}

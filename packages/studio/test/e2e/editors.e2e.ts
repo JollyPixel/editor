@@ -87,6 +87,20 @@ test("creates a map, a model, a texture and a scene from the tree and opens each
   await expect(assets.row("New voxel map.blockset.json")).toHaveCount(0);
 });
 
+test("creates a terrain from the tree and opens it", async({ studio }) => {
+  const { assets } = studio;
+  const file = "New terrain.terrain.json";
+  await studio.openOffline();
+
+  await assets.createAsset("Terrain");
+  await expect(assets.renameField).toHaveValue(file);
+  await assets.renameField.press("Enter");
+  await assets.expectCreated(file);
+  await assets.open(file);
+
+  await studio.frames.expectReady(studio.frames.locate("terrain"));
+});
+
 test("an editor frame opens the shell console, which themes every frame", async({ studio, commands }) => {
   test.slow();
   await studio.openOffline();
