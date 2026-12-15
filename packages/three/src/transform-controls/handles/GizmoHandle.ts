@@ -44,7 +44,6 @@ export interface GizmoHandleOptions {
   id: TransformHandle;
   geometry: THREE.BufferGeometry;
   pickerGeometry: THREE.BufferGeometry | null;
-  borderGeometry?: THREE.BufferGeometry;
   color: THREE.ColorRepresentation;
   style: GizmoHandleStyle;
   opacity?: number;
@@ -68,7 +67,6 @@ export class GizmoHandle extends THREE.Object3D {
   readonly picker: PickerMesh | null;
 
   #visual: HandleMesh;
-  #border: HandleMesh | null;
   #outline: HandleMesh | null;
   #visualOrder: number;
   #color: THREE.Color;
@@ -89,7 +87,6 @@ export class GizmoHandle extends THREE.Object3D {
       id,
       geometry,
       pickerGeometry,
-      borderGeometry,
       color,
       style,
       opacity = 1,
@@ -121,22 +118,10 @@ export class GizmoHandle extends THREE.Object3D {
         clip
       })
     );
+    this.#visual.material.vertexColors = geometry.hasAttribute("color");
     this.#visual.name = "transform-handle-visual";
     this.#visual.renderOrder = this.#visualOrder;
     this.#visual.frustumCulled = false;
-
-    this.#border = borderGeometry === undefined
-      ? null
-      : new THREE.Mesh(
-        borderGeometry,
-        createVisualMaterial({
-          color: this.#color,
-          opacity: 1,
-          depthTest: style.depthTest,
-          side,
-          clip
-        })
-      );
 
     this.#outline = style.outline === false
       ? null
@@ -161,17 +146,15 @@ export class GizmoHandle extends THREE.Object3D {
       this.add(this.#outline);
     }
     this.add(this.#visual);
-    if (this.#border) {
-      this.#border.name = "transform-handle-border";
-      this.#border.renderOrder = this.#visualOrder;
-      this.#border.frustumCulled = false;
-      this.add(this.#border);
-    }
     if (this.picker) {
       this.picker.name = "transform-handle-picker";
       this.picker.frustumCulled = false;
       this.add(this.picker);
     }
+  }
+
+  get visual(): HandleMesh {
+    return this.#visual;
   }
 
   get state(): GizmoHandleState {
@@ -194,16 +177,12 @@ export class GizmoHandle extends THREE.Object3D {
       color = this.#hoverColor;
     }
     this.#visual.material.color.copy(color);
-    this.#border?.material.color.copy(color);
   }
 
   fade(
     scale: number
   ): void {
     this.#visual.material.opacity = this.#visualOpacity * scale;
-    if (this.#border) {
-      this.#border.material.opacity = scale;
-    }
     if (this.#outline) {
       this.#outline.material.opacity = this.#outlineOpacity * scale;
     }
@@ -215,9 +194,6 @@ export class GizmoHandle extends THREE.Object3D {
     const order = this.#visualOrder +
       (THREE.MathUtils.clamp(rank, 0, 1) * kMaxDepthRank);
     this.#visual.renderOrder = order;
-    if (this.#border) {
-      this.#border.renderOrder = order;
-    }
   }
 
   accepts(
@@ -240,8 +216,6 @@ export class GizmoHandle extends THREE.Object3D {
     this.#disposed = true;
     this.#visual.geometry.dispose();
     this.#visual.material.dispose();
-    this.#border?.geometry.dispose();
-    this.#border?.material.dispose();
     this.#outline?.geometry.dispose();
     this.#outline?.material.dispose();
     this.picker?.geometry.dispose();

@@ -8,10 +8,7 @@ import {
 } from "../../common/math/axes.ts";
 import type { ResolvedPlanes } from "../appearance.ts";
 import type { TransformMode } from "../types.ts";
-import {
-  createPlaneBorderGeometry,
-  createPlaneHandleGeometry
-} from "./geometry.ts";
+import { createPlaneHandleGeometry } from "./geometry.ts";
 import {
   GizmoHandle,
   type GizmoHandleStyle,
@@ -51,16 +48,13 @@ export class PlaneHandle extends GizmoHandle {
         kind: "plane",
         normal
       },
-      geometry: createPlaneHandleGeometry(inset, size),
+      geometry: createPlaneHandleGeometry(inset, size, border, planes.opacity),
       pickerGeometry: createPlaneHandleGeometry(
         inset,
         size * kPickerScale
       ),
-      borderGeometry: border === false
-        ? undefined
-        : createPlaneBorderGeometry(inset, size, border),
       color,
-      opacity: planes.opacity,
+      opacity: border === false ? planes.opacity : 1,
       layer: kLayer,
       side: THREE.DoubleSide,
       style: {

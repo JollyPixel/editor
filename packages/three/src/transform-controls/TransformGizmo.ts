@@ -15,6 +15,7 @@ import {
   resolveDirections
 } from "./appearance.ts";
 import { positive } from "./validation.ts";
+import { AxisBatch } from "./handles/AxisBatch.ts";
 import { AxisHandle } from "./handles/AxisHandle.ts";
 import { CenterHandle } from "./handles/CenterHandle.ts";
 import { createAxisHandleGeometry } from "./handles/geometry.ts";
@@ -62,6 +63,7 @@ export class TransformGizmo extends THREE.Object3D {
   };
   #appearance: ResolvedAppearance;
   #builtModes = new Set<TransformMode>();
+  #axisBatches: AxisBatch[] = [];
   #handles: GizmoHandle[] = [];
   #handleByPicker = new Map<THREE.Object3D, GizmoHandle>();
   #silhouette: SilhouetteRing | null = null;
@@ -271,6 +273,9 @@ export class TransformGizmo extends THREE.Object3D {
 
     this.matrixWorldNeedsUpdate = true;
     this.#faceCamera();
+    for (const batch of this.#axisBatches) {
+      batch.sync();
+    }
     super.updateMatrixWorld(force);
   }
 
@@ -282,6 +287,9 @@ export class TransformGizmo extends THREE.Object3D {
     this.#disposed = true;
     for (const handle of this.#handles.splice(0)) {
       handle.dispose();
+    }
+    for (const batch of this.#axisBatches.splice(0)) {
+      batch.dispose();
     }
     this.#handleByPicker.clear();
     this.#silhouette?.dispose();
@@ -452,6 +460,7 @@ export class TransformGizmo extends THREE.Object3D {
     mode: "translate" | "scale"
   ): void {
     const appearance = this.#appearance;
+    const handles: AxisHandle[] = [];
     for (const axis of AXES) {
       const {
         excluded,
@@ -464,7 +473,7 @@ export class TransformGizmo extends THREE.Object3D {
       }
 
       for (const direction of resolveDirections(directions)) {
-        this.#register(new AxisHandle({
+        const handle = new AxisHandle({
           mode,
           axis,
           direction,
@@ -475,8 +484,18 @@ export class TransformGizmo extends THREE.Object3D {
           pickerRadius: appearance.pickerRadius,
           pickerLengthScale: appearance.pickerLengthScale,
           style: appearance.style
-        }));
+        });
+
+        this.#register(handle);
+        handles.push(handle);
       }
+    }
+
+    const shapes = AXES.map((axis) => appearance.axes[axis].shapes[mode]);
+    if (handles.length > 1 && shapes.every((shape) => shape === shapes[0])) {
+      const batch = new AxisBatch(handles);
+      this.#axisBatches.push(batch);
+      this.add(batch);
     }
   }
 

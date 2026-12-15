@@ -77,7 +77,6 @@ describe("plane handles", () => {
     }
 
     assert.ok(order("plane-yz") > order("plane-xy"));
-    assert.equal(order("plane-yz", "border"), order("plane-yz"));
     for (const plane of kPlaneKeys) {
       for (const axis of kAxisKeys) {
         assert.ok(order(plane) < order(axis), `${plane} under ${axis}`);
