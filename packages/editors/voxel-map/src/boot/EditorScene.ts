@@ -89,6 +89,7 @@ import {
 } from "../features/blocksets/MapBlocksets.ts";
 import { openBlockset } from "../viewer/openBlockset.ts";
 import { SceneEnvironment } from "../scene/environment/SceneEnvironment.ts";
+import { VoxelShadowCasters } from "../scene/environment/VoxelShadowCasters.ts";
 import { EditorCamera } from "../scene/camera/EditorCamera.ts";
 import { PivotClick } from "../scene/camera/PivotClick.ts";
 import { viewShortcuts } from "../scene/viewShortcuts.ts";
@@ -203,7 +204,7 @@ export class EditorScene extends Systems.Scene {
       roomEnvironment,
       preview,
       chunks: view.lighting,
-      casters: view,
+      casters: new VoxelShadowCasters(view),
       theme: pageTheme.mode
     });
     const { materialGroups } = session.map.voxels;
