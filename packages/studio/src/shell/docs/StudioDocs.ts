@@ -64,7 +64,7 @@ export class StudioDocs extends LitElement {
       flex: 0 0 auto;
       flex-direction: column;
       gap: var(--jolly-space-1);
-      padding: var(--jolly-space-2) var(--jolly-space-2) 0;
+      padding: var(--jolly-space-1) var(--jolly-space-1) 0;
     }
 
     .book {
