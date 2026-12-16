@@ -13,7 +13,7 @@ import {
   type EditorFramesOptions
 } from "../../src/tabs/EditorFrames.ts";
 import { idleShare } from "./catalogShare.ts";
-import { layerNamesSource } from "./gameSettings.ts";
+import { sharedSections } from "./gameSettings.ts";
 
 // CONSTANTS
 export const FRAME_ORIGIN = "http://localhost";
@@ -32,7 +32,7 @@ export function editorFrames(
     notifications: new NotificationQueue(),
     ...options,
     preferences: options.preferences ?? new Preferences(),
-    layerNames: options.layerNames ?? layerNamesSource(),
+    sharedSections: options.sharedSections ?? sharedSections(),
     scopes: options.scopes ?? new PreferenceScopes(SHELL_PREFERENCES, [])
   });
 

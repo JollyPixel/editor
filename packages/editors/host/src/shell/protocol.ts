@@ -29,9 +29,14 @@ const kLaunchIdentitySchema = z.object({
   peerId: z.string().check(z.minLength(1)),
   avatar: z.catch(z.optional(z.string()), undefined)
 });
-const kLayerNamesSchema = z.object({
-  render: z.array(z.string()),
-  collision: z.array(z.string())
+const kProjectSchema = z.object({
+  layers: z.object({
+    render: z.array(z.string()),
+    collision: z.array(z.string())
+  }),
+  voxels: z.object({
+    regions: z.string()
+  })
 });
 const kLaunchPortsSchema = z.object({
   catalog: z.optional(z.instanceof(MessagePort)),
@@ -96,7 +101,7 @@ const kLaunchMessageSchema = z.object({
   identity: z.catch(z.nullable(kLaunchIdentitySchema), null),
   socket: z.catch(z.optional(z.url()), undefined),
   preferences: z.catch(z.record(z.string(), kOverridesSchema), {}),
-  layerNames: z.catch(z.optional(kLayerNamesSchema), undefined),
+  project: z.catch(z.optional(kProjectSchema), undefined),
   visible: z.catch(z.boolean(), true),
   ports: z.catch(kLaunchPortsSchema, {})
 });
@@ -122,8 +127,8 @@ const kShellMessageSchema = z.discriminatedUnion("type", [
     tag: z.nullable(z.string())
   }),
   z.object({
-    type: z.literal("jolly-layer-names"),
-    layerNames: kLayerNamesSchema
+    type: z.literal("jolly-project"),
+    project: kProjectSchema
   }),
   z.object({
     type: z.literal("jolly-visibility"),

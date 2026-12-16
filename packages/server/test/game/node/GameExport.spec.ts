@@ -95,8 +95,10 @@ describe("GameExport", () => {
     assert.deepEqual(manifest.physics, MOON_SETTINGS.physics);
     assert.deepEqual(engines, [MOON_SETTINGS.physics.engine]);
     assert.deepEqual(manifest.loop, MOON_SETTINGS.loop);
+    assert.deepEqual(manifest.voxels, MOON_SETTINGS.voxels);
     assert.deepEqual(played.physics, MOON_SETTINGS.physics);
     assert.deepEqual(played.loop, MOON_SETTINGS.loop);
+    assert.deepEqual(played.voxels, MOON_SETTINGS.voxels);
     assert.equal(text(files[decodeURIComponent(grass)]), "png");
     assert.equal(text(files["index.html"]), [
       "<html><head><script type=\"importmap\">" +

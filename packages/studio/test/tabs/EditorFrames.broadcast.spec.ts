@@ -11,7 +11,10 @@ import { setImmediate } from "node:timers/promises";
 import { parseLaunchMessage } from "@jolly-pixel/editor.host";
 
 // Import Internal Dependencies
-import { LAYERS_CHANGE } from "../../src/project/StudioProjectSettings.ts";
+import {
+  LAYERS_CHANGE,
+  VOXELS_CHANGE
+} from "../../src/project/StudioProjectSettings.ts";
 import {
   disposeFrames,
   editorFrames,
@@ -21,7 +24,7 @@ import {
   recordPosts,
   scope
 } from "../helpers/editorFrames.ts";
-import { layerNamesSource } from "../helpers/gameSettings.ts";
+import { sharedSections } from "../helpers/gameSettings.ts";
 import {
   MAP_TAB,
   OTHER_TAB
@@ -49,34 +52,41 @@ describe("EditorFrames broadcast", () => {
     ]);
   });
 
-  test("launches with the project's layer names, then pushes each change", () => {
-    const layerNames = layerNamesSource({
+  test("launches with the shared project settings, then pushes each change", () => {
+    const sections = sharedSections({
       render: ["World"],
       collision: []
     });
-    editorFrames({ layerNames }).show(MAP_TAB);
+    editorFrames({ sharedSections: sections }).show(MAP_TAB);
     const posted = recordPosts(frame());
 
     postFrom(frame().contentWindow, { type: "jolly-ready" });
-    Object.assign(layerNames, {
-      layers: {
-        render: ["World", "UI"],
-        collision: ["Players"]
-      }
-    });
-    layerNames.dispatchEvent(new Event(LAYERS_CHANGE));
+    const layers = {
+      render: ["World", "UI"],
+      collision: ["Players"]
+    };
+    Object.assign(sections, { layers });
+    sections.dispatchEvent(new Event(LAYERS_CHANGE));
+    Object.assign(sections, { voxels: { regions: "xy" } });
+    sections.dispatchEvent(new Event(VOXELS_CHANGE));
 
     assert.deepEqual(
-      parseLaunchMessage(posted[0]?.[0])?.layerNames,
-      { render: ["World"], collision: [] }
-    );
-    assert.deepEqual(posted[1], [
+      parseLaunchMessage(posted[0]?.[0])?.project,
       {
-        type: "jolly-layer-names",
-        layerNames: { render: ["World", "UI"], collision: ["Players"] }
+        layers: { render: ["World"], collision: [] },
+        voxels: { regions: "off" }
+      }
+    );
+    assert.deepEqual(posted.slice(1), ["off", "xy"].map((regions) => [
+      {
+        type: "jolly-project",
+        project: {
+          layers,
+          voxels: { regions }
+        }
       },
       FRAME_ORIGIN
-    ]);
+    ]));
   });
 
   test("tells every frame, shown or hidden, that the session was renewed", () => {

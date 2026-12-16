@@ -101,6 +101,10 @@ export class ChunkMaterialCache {
     this.aoStrength = createAoStrength(ambientOcclusion);
   }
 
+  get customized(): boolean {
+    return this.#customizer !== undefined;
+  }
+
   resolve(
     geometryKey: ChunkGeometryKey,
     far = false,

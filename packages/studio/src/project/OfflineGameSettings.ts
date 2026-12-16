@@ -6,18 +6,21 @@ import {
   layersSectionSchema,
   loopSectionSchema,
   physicsSectionSchema,
+  voxelsSectionSchema,
   type GameSection,
   type GameSettings,
   type LayersSection,
   type LoopSection,
-  type PhysicsSection
+  type PhysicsSection,
+  type VoxelsSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import {
   GAME_CHANGE,
   LAYERS_CHANGE,
-  type LayerNamesSource
+  VOXELS_CHANGE,
+  type SharedSections
 } from "./StudioProjectSettings.ts";
 import { LiveSection } from "./LiveSection.ts";
 
@@ -28,7 +31,8 @@ const kSectionsSchema = z.object({
   game: gameSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.game),
   physics: physicsSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.physics),
   loop: loopSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.loop),
-  layers: layersSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.layers)
+  layers: layersSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.layers),
+  voxels: voxelsSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.voxels)
 });
 
 export interface OfflineGameSections extends GameSettings {
@@ -39,12 +43,13 @@ interface StoredOfflineSettings extends OfflineGameSections {
   readonly layers: LayersSection;
 }
 
-export class OfflineGameSettings extends EventTarget implements LayerNamesSource {
+export class OfflineGameSettings extends EventTarget implements SharedSections {
   readonly name: string;
 
   #key: string;
   #sections: StoredOfflineSettings;
   #layers: LiveSection<LayersSection>;
+  #voxels: LiveSection<VoxelsSection>;
 
   constructor(
     name: string
@@ -54,6 +59,7 @@ export class OfflineGameSettings extends EventTarget implements LayerNamesSource
     this.#key = `${kStoragePrefix}${name}`;
     this.#sections = this.#read();
     this.#layers = new LiveSection(this, LAYERS_CHANGE, this.#sections.layers);
+    this.#voxels = new LiveSection(this, VOXELS_CHANGE, this.#sections.voxels);
     globalThis.window?.addEventListener("storage", (event) => {
       if (event.key === this.#key) {
         this.#apply(this.#read());
@@ -75,6 +81,10 @@ export class OfflineGameSettings extends EventTarget implements LayerNamesSource
 
   get layers(): LayersSection {
     return this.#layers.value;
+  }
+
+  get voxels(): VoxelsSection {
+    return this.#voxels.value;
   }
 
   update(
@@ -101,6 +111,7 @@ export class OfflineGameSettings extends EventTarget implements LayerNamesSource
       this.dispatchEvent(new Event(GAME_CHANGE));
     }
     this.#layers.replace(sections.layers);
+    this.#voxels.replace(sections.voxels);
     this.dispatchEvent(new Event(OFFLINE_GAME_CHANGE));
   }
 

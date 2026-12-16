@@ -1,12 +1,13 @@
 // Import Third-party Dependencies
 import {
   DEFAULT_LAYERS,
+  DEFAULT_VOXELS,
   type GameSettings,
   type LayersSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import type { LayerNamesSource } from "../../src/project/StudioProjectSettings.ts";
+import type { SharedSections } from "../../src/project/StudioProjectSettings.ts";
 
 export const MOON_SETTINGS: GameSettings = {
   physics: {
@@ -22,11 +23,17 @@ export const MOON_SETTINGS: GameSettings = {
     frameRate: "display",
     maxFps: 60,
     smoothPacing: true
+  },
+  voxels: {
+    regions: "xy"
   }
 };
 
-export function layerNamesSource(
+export function sharedSections(
   layers: LayersSection = DEFAULT_LAYERS
-): LayerNamesSource {
-  return Object.assign(new EventTarget(), { layers });
+): SharedSections {
+  return Object.assign(new EventTarget(), {
+    layers,
+    voxels: DEFAULT_VOXELS
+  });
 }

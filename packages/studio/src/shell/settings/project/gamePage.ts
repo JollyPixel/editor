@@ -8,7 +8,8 @@ import type {
   GameSection,
   LayersSection,
   LoopSection,
-  PhysicsSection
+  PhysicsSection,
+  VoxelsSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -17,11 +18,13 @@ import "./ProjectGame.ts";
 import "./ProjectLayers.ts";
 import "./ProjectLoop.ts";
 import "./ProjectPhysics.ts";
+import "./ProjectVoxels.ts";
 
 export interface GamePageSettings {
   game: GameSection | null;
   physics: PhysicsSection | null;
   loop: LoopSection | null;
+  voxels: VoxelsSection | null;
   layers: LayersSection | null;
 }
 
@@ -52,6 +55,11 @@ export function renderGamePage(
         .value=${settings.loop}
         ?disabled=${options.disabled}
       ></studio-project-loop>
+      <studio-project-voxels
+        slot="end"
+        .value=${settings.voxels}
+        ?disabled=${options.disabled}
+      ></studio-project-voxels>
       <studio-project-layers
         slot="end"
         .value=${settings.layers}

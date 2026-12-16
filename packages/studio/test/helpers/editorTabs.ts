@@ -10,7 +10,7 @@ import { PreferenceScopes } from "@jolly-pixel/server";
 import { SHELL_PREFERENCES } from "../../shared/preferences.ts";
 import { EditorFrames } from "../../src/tabs/EditorFrames.ts";
 import { idleShare } from "./catalogShare.ts";
-import { layerNamesSource } from "./gameSettings.ts";
+import { sharedSections } from "./gameSettings.ts";
 import {
   EditorTabs,
   HOME_TAB_ID,
@@ -72,7 +72,7 @@ export function harness(
     share: idleShare(),
     notifications: new NotificationQueue(),
     preferences: new Preferences(),
-    layerNames: layerNamesSource(),
+    sharedSections: sharedSections(),
     scopes: new PreferenceScopes(SHELL_PREFERENCES, [])
   });
   const tabs = new EditorTabs({

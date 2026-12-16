@@ -77,6 +77,7 @@ export class ChunkPipeline {
   get pendingRebuilds(): number {
     return this.#queue.size +
       (this.#workers?.pending ?? 0) +
+      this.#meshes.regions.pending +
       this.#coarse.pending;
   }
 
@@ -174,6 +175,9 @@ export class ChunkPipeline {
     );
     this.#coarse.update(viewport);
     this.#drainCoarse(step.budgetMs, step.offload);
+    if (this.#queue.size === 0) {
+      this.#meshes.regions.drain(step.budgetMs);
+    }
     this.#settleIdleWaiters(viewport);
   }
 

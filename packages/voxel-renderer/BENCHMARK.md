@@ -100,6 +100,7 @@ drift a lot on a throttled machine.
 pnpm run bench:light --size 256 --lights 300
 pnpm run bench:render --size 256 --lights 400 --resolution 1024
 pnpm run bench:render --webgpu
+pnpm run bench:render --webgpu --lights 0 --regions world
 ```
 
 `block-light.bench.ts` times the CPU side of block light on a stone floor with
@@ -107,6 +108,10 @@ scattered lights and pillars: first and full relight, texture fill, falloff
 switch, single edits and the idle update. `--tint` sets the light colour. A
 coloured light relights on a falloff switch; a white one only rewrites its
 textures.
+
+Use `--regions off` and `--regions world` with identical options to compare
+per-chunk and grouped geometry. Start with `--lights 0` because chunk-local
+light textures exclude their meshes from grouping.
 
 `render.bench.ts` reports the frame time of a lit map in headless Chrome (WebGL
 by default, `--webgpu` for WebGPU), with and without block light, glass and the

@@ -33,7 +33,7 @@ import type { PlayTarget } from "../play/StudioPlay.ts";
 import { AccountPreferences } from "../preferences/AccountPreferences.ts";
 import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
 import {
-  type LayerNamesSource,
+  type SharedSections,
   StudioProjectSettings
 } from "../project/StudioProjectSettings.ts";
 import { StudioShareLinks } from "../shares/StudioShareLinks.ts";
@@ -171,7 +171,7 @@ export class StudioSignedIn extends EventTarget {
     };
   }
 
-  get layerNames(): LayerNamesSource {
+  get sharedSections(): SharedSections {
     return this.project;
   }
 

@@ -58,6 +58,7 @@ export interface ParityOptions {
   forceWebGL: boolean;
   expanded: boolean;
   singleDrawMaxFaces?: number;
+  regions?: "off" | "world";
   channel: ParityChannel;
   view?: ParityView;
   ambientOcclusion?: boolean;
@@ -118,6 +119,10 @@ function swapProbeMeshes(
   for (const child of chunks.children) {
     if (!(child instanceof PulledChunkMesh)) {
       throw new Error("The chunk meshes are not vertex pulled.");
+    }
+
+    if (!child.visible) {
+      continue;
     }
 
     const { geometry } = child;
@@ -185,7 +190,8 @@ export async function renderParityScene(
   renderer.setRenderTarget(target);
 
   const view = createView({
-    chunkSize: 8,
+    chunkSize: options.regions === undefined ? 8 : 4,
+    rendering: { regions: options.regions },
     lighting: {
       ambientOcclusion: options.ambientOcclusion ? 1 : 0
     },

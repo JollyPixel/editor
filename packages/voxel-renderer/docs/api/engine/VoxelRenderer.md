@@ -37,6 +37,7 @@ Every [`VoxelViewOptions`](../core/VoxelView.md#options) field, plus:
 readonly document: VoxelDocument;
 readonly view: VoxelView;
 focus: THREE.Object3D | null;
+regions: RegionLayout | "project";
 ```
 
 ## Ownership
@@ -52,6 +53,21 @@ The view's [frame requests](../core/VoxelView.md#frame-requests) call
 `world.invalidate()` and then `options.requestFrame` when given. The component
 keeps the world rendering while `view.pendingRebuilds` is above zero, so an
 on-demand runtime needs no extra wiring.
+
+## Rendering regions
+
+`regions` starts from the `rendering.regions` option, or `"project"` without
+one. A [layout](../core/VoxelView.md#rendering-regions) sets
+`view.rendering.regions`. `"project"` reads it from
+`world.context.voxelRegions` again on each update, so change that value and
+call `world.invalidate()` to switch every map that follows the project:
+
+```ts
+world.context.voxelRegions = "xy";
+world.invalidate();
+```
+
+A missing or unknown context value leaves `view.rendering.regions` as it is.
 
 ## Scene environment
 

@@ -9,7 +9,8 @@ import {
   type ProjectSettingsReply,
   type SnapshotSection,
   type SettingsSectionBody,
-  type SettingsSectionName
+  type SettingsSectionName,
+  type VoxelsSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -26,6 +27,7 @@ interface DraftValues {
   physics: PhysicsSection;
   layers: LayersSection;
   loop: LoopSection;
+  voxels: VoxelsSection;
   snapshot: SnapshotSection;
   audit: AuditSection;
   links: ProjectLinkList;
@@ -79,6 +81,10 @@ export class ProjectDrafts {
       loop: new SectionDraft({
         saved: (reply) => reply.loop,
         body: (loop) => loop
+      }, changed),
+      voxels: new SectionDraft({
+        saved: (reply) => reply.voxels,
+        body: (voxels) => voxels
       }, changed),
       snapshot: new SectionDraft({
         saved: (reply) => reply.snapshot,
@@ -137,6 +143,7 @@ export class ProjectDrafts {
       physics: drafts.physics.body(),
       layers: drafts.layers.body(),
       loop: drafts.loop.body(),
+      voxels: drafts.voxels.body(),
       snapshot: drafts.snapshot.body(),
       audit: drafts.audit.body(),
       links: drafts.links.body()

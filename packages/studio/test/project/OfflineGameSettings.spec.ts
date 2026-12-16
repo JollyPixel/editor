@@ -8,14 +8,16 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   DEFAULT_LOOP,
-  DEFAULT_PHYSICS
+  DEFAULT_PHYSICS,
+  DEFAULT_VOXELS
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { OfflineGameSettings } from "../../src/project/OfflineGameSettings.ts";
 import {
   GAME_CHANGE,
-  LAYERS_CHANGE
+  LAYERS_CHANGE,
+  VOXELS_CHANGE
 } from "../../src/project/StudioProjectSettings.ts";
 import { MOON_SETTINGS } from "../helpers/gameSettings.ts";
 
@@ -58,6 +60,20 @@ describe("OfflineGameSettings", () => {
     assert.deepEqual(next.layers, layers);
   });
 
+  test("keeps the voxel regions and tells listeners only when they change", () => {
+    const first = new OfflineGameSettings("offline-voxels");
+    let changes = 0;
+    first.addEventListener(VOXELS_CHANGE, () => changes++);
+
+    first.update({ voxels: { regions: "xy" } });
+    first.update({ voxels: { regions: "xy" } });
+    first.update({ game: { start: "arena" } });
+    const next = new OfflineGameSettings("offline-voxels");
+
+    assert.equal(changes, 1);
+    assert.deepEqual(next.voxels, { regions: "xy" });
+  });
+
   test("starts from the project defaults when the stored record is malformed", () => {
     window.localStorage.setItem("jolly-pixel:offline-game:offline-broken", "{not json");
     const broken = new OfflineGameSettings("offline-broken");
@@ -66,7 +82,8 @@ describe("OfflineGameSettings", () => {
       JSON.stringify({
         game: { start: "menu" },
         physics: { engine: "box2d" },
-        loop: { fixedFps: 0 }
+        loop: { fixedFps: 0 },
+        voxels: { regions: "diagonal" }
       })
     );
     const partial = new OfflineGameSettings("offline-partial");
@@ -77,5 +94,7 @@ describe("OfflineGameSettings", () => {
     assert.deepEqual(partial.physics, DEFAULT_PHYSICS);
     assert.deepEqual(broken.loop, DEFAULT_LOOP);
     assert.deepEqual(partial.loop, DEFAULT_LOOP);
+    assert.deepEqual(broken.voxels, DEFAULT_VOXELS);
+    assert.deepEqual(partial.voxels, DEFAULT_VOXELS);
   });
 });

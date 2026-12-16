@@ -15,6 +15,12 @@ import {
   VoxelView,
   type VoxelViewOptions
 } from "../../view/VoxelView.ts";
+import {
+  regionLayout,
+  type RegionLayout
+} from "../../view/chunks/RegionLayout.ts";
+
+export type VoxelRendererRegions = RegionLayout | "project";
 
 export interface VoxelRendererOptions extends VoxelViewOptions {
   /**
@@ -38,6 +44,7 @@ export class VoxelRenderer extends ActorComponent {
 
   focus: THREE.Object3D | null;
 
+  #regions: VoxelRendererRegions;
   #ownsDocument: boolean;
   #focusPoint = new THREE.Vector3();
 
@@ -71,11 +78,30 @@ export class VoxelRenderer extends ActorComponent {
         requestFrame?.();
       }
     });
+    this.#regions = viewOptions.rendering?.regions ?? "project";
+    this.#followProject();
     this.addTeardown(
       actor.world.keepAlive(
         () => this.view.pendingRebuilds > 0
       )
     );
+  }
+
+  get regions(): VoxelRendererRegions {
+    return this.#regions;
+  }
+
+  set regions(
+    value: VoxelRendererRegions
+  ) {
+    this.#regions = value;
+    this.view.rendering.regions = value === "project" ?
+      this.#projectRegions ?? "off" :
+      value;
+  }
+
+  get #projectRegions(): RegionLayout | undefined {
+    return regionLayout(this.context.voxelRegions);
   }
 
   awake(): void {
@@ -88,6 +114,7 @@ export class VoxelRenderer extends ActorComponent {
   ): void {
     this.#sampleFocus();
     this.#followEnvironment();
+    this.#followProject();
     this.view.tick(deltaTime);
   }
 
@@ -96,6 +123,13 @@ export class VoxelRenderer extends ActorComponent {
     if (voxel !== undefined) {
       this.view.lighting.blockLightFalloff = voxel.blockLightFalloff;
       this.view.lighting.shadowFill = voxel.shadowFill;
+    }
+  }
+
+  #followProject(): void {
+    const regions = this.#projectRegions;
+    if (this.#regions === "project" && regions !== undefined) {
+      this.view.rendering.regions = regions;
     }
   }
 

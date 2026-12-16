@@ -116,6 +116,7 @@ export class ProjectSettings {
     physics: this.#valueSection("physics"),
     layers: this.#valueSection("layers"),
     loop: this.#valueSection("loop"),
+    voxels: this.#valueSection("voxels"),
     snapshot: this.#valueSection(
       "snapshot",
       (snapshot) => this.#backend.replaceSnapshotPolicy(snapshot)
@@ -204,6 +205,7 @@ export class ProjectSettings {
       physics,
       layers,
       loop,
+      voxels,
       links
     } = this.sections();
 
@@ -217,6 +219,7 @@ export class ProjectSettings {
       physics,
       layers,
       loop,
+      voxels,
       links
     });
   }

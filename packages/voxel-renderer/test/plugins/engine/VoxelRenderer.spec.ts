@@ -47,6 +47,34 @@ describe("VoxelRenderer", () => {
     assert.strictEqual(actor.components.has(renderer), false);
   });
 
+  it("prefers an explicit rendering layout over the project setting", () => {
+    const actor = makeActor();
+    actor.world.context.voxelRegions = "xy";
+
+    const inherited = new VoxelRenderer(actor);
+    assert.equal(inherited.view.rendering.regions, "xy");
+    actor.world.context.voxelRegions = "y";
+    inherited.update(0);
+    assert.equal(inherited.view.rendering.regions, "y");
+    inherited.destroy();
+
+    const explicit = new VoxelRenderer(actor, {
+      rendering: { regions: "off" }
+    });
+    explicit.update(0);
+    assert.equal(explicit.view.rendering.regions, "off");
+    explicit.destroy();
+  });
+
+  it("leaves the view's own layout alone when the project sets none", () => {
+    const renderer = new VoxelRenderer(makeActor());
+    renderer.view.rendering.regions = "world";
+    renderer.update(0);
+
+    assert.equal(renderer.view.rendering.regions, "world");
+    renderer.destroy();
+  });
+
   it("shades block light as the scene environment asks", (context) => {
     const actor = makeActor();
     const renderer = new VoxelRenderer(actor);

@@ -12,6 +12,7 @@ import {
   type LaunchPorts,
   type ProfileCaptureRequest,
   type ShellCommand,
+  type ShellProjectJSON,
   type SnapshotRequest
 } from "@jolly-pixel/editor.host";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
@@ -27,7 +28,8 @@ import { IframeTarget } from "./IframeTarget.ts";
 import { FrameNotifications } from "./FrameNotifications.ts";
 import {
   LAYERS_CHANGE,
-  type LayerNamesSource
+  VOXELS_CHANGE,
+  type SharedSections
 } from "../project/StudioProjectSettings.ts";
 
 // CONSTANTS
@@ -69,7 +71,7 @@ export interface EditorFramesOptions {
   /**
    * Sent with each launch, and every later change pushed to every frame.
    */
-  layerNames: LayerNamesSource;
+  sharedSections: SharedSections;
   /**
    * Which scopes each editor reads, and so may update.
    */
@@ -98,7 +100,7 @@ export class EditorFrames {
   #identity: () => LaunchIdentity | null;
   #consoles: Pick<FrameConsoles, "connect" | "focus"> | undefined;
   #preferences: Preferences;
-  #layerNames: LayerNamesSource;
+  #sharedSections: SharedSections;
   #scopes: Pick<PreferenceScopes, "readBy">;
   #stopPreferences: () => void;
   #onShellCommand: ((command: ShellCommand, from: string) => void) | undefined;
@@ -118,7 +120,7 @@ export class EditorFrames {
     this.#identity = options.identity ?? (() => null);
     this.#consoles = options.consoles;
     this.#preferences = options.preferences;
-    this.#layerNames = options.layerNames;
+    this.#sharedSections = options.sharedSections;
     this.#scopes = options.scopes;
     this.#onShellCommand = options.onShellCommand;
     this.#notifications = new FrameNotifications(options.notifications);
@@ -130,11 +132,13 @@ export class EditorFrames {
     window.addEventListener("message", this.#onMessage, { signal });
     window.addEventListener("pagehide", this.#closeWindows, { signal });
     this.#appearance.watch(this.#shareAppearance, signal);
-    this.#layerNames.addEventListener(
-      LAYERS_CHANGE,
-      this.#shareLayerNames,
-      { signal }
-    );
+    for (const change of [LAYERS_CHANGE, VOXELS_CHANGE]) {
+      this.#sharedSections.addEventListener(
+        change,
+        this.#shareProject,
+        { signal }
+      );
+    }
     this.#stopPreferences = this.#preferences.subscribe(
       this.#sharePreferences
     );
@@ -382,7 +386,7 @@ export class EditorFrames {
       preferences: Object.fromEntries(
         [...this.#preferences].filter(([scope]) => frame.reads.has(scope))
       ),
-      layerNames: this.#layerNames.layers,
+      project: this.#project,
       ports
     }, stops);
   }
@@ -458,12 +462,18 @@ export class EditorFrames {
     }
   };
 
-  readonly #shareLayerNames = (): void => {
-    const layerNames = this.#layerNames.layers;
+  get #project(): ShellProjectJSON {
+    const { layers, voxels } = this.#sharedSections;
+
+    return { layers, voxels };
+  }
+
+  readonly #shareProject = (): void => {
+    const project = this.#project;
     for (const { frame } of this.#frames.values()) {
       frame.post({
-        type: "jolly-layer-names",
-        layerNames
+        type: "jolly-project",
+        project
       });
     }
   };

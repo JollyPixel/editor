@@ -20,6 +20,7 @@ const kSectionNames: Readonly<Record<SettingsSectionName, string>> = {
   physics: "physics settings",
   layers: "layer names",
   loop: "game loop settings",
+  voxels: "voxel map settings",
   snapshot: "snapshot settings",
   audit: "audit retention",
   links: "project links"

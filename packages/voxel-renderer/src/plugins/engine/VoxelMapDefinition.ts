@@ -6,7 +6,11 @@ import {
 
 // Import Internal Dependencies
 import type { VoxelColliderFactory } from "../../view/collision/VoxelCollider.ts";
-import { VoxelRenderer } from "./VoxelRenderer.ts";
+import { regionLayout } from "../../view/chunks/RegionLayout.ts";
+import {
+  VoxelRenderer,
+  type VoxelRendererRegions
+} from "./VoxelRenderer.ts";
 import { VoxelMapAnchors } from "./VoxelMapAnchors.ts";
 import {
   VOXEL_MAP_ASSET,
@@ -18,6 +22,7 @@ export interface VoxelMapSettings {
   receiveShadow: boolean;
   ambientOcclusion: number;
   singleDrawMaxFaces?: number;
+  regions: VoxelRendererRegions;
   collision: boolean;
   layers: Readonly<Record<string, boolean>>;
 }
@@ -36,6 +41,7 @@ export const VOXEL_MAP_DEFAULTS = {
   receiveShadow: false,
   ambientOcclusion: 0,
   singleDrawMaxFaces: 0,
+  regions: "project",
   collision: false,
   layers: {}
 } as const satisfies VoxelMapSettings;
@@ -80,6 +86,7 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
         "singleDrawMaxFaces",
         VOXEL_MAP_DEFAULTS.singleDrawMaxFaces
       ),
+      regions: regionLayout(data.regions) ?? VOXEL_MAP_DEFAULTS.regions,
       collision: fields.boolean(
         "collision",
         VOXEL_MAP_DEFAULTS.collision
@@ -119,6 +126,7 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
 
     rendering.singleDrawMaxFaces = data.singleDrawMaxFaces ?? VOXEL_MAP_DEFAULTS.singleDrawMaxFaces;
 
+    renderer.regions = data.regions;
     lighting.castShadow = data.castShadow;
     lighting.receiveShadow = data.receiveShadow;
     lighting.ambientOcclusion = data.ambientOcclusion;

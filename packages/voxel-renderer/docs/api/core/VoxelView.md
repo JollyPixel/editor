@@ -40,7 +40,8 @@ drives a view through the actor lifecycle.
 | Group | Option | Default | Description |
 | --- | --- | --- | --- |
 | `rendering` | `singleDrawMaxFaces` | `0` | Maximum faces per opaque mesh to submit together on WebGPU with indirect first-instance support. |
-| `rendering` | `material` | `"lambert"` | `"lambert"` or `"standard"` (PBR). |
+| | `regions` | `"off"` | [Group compatible chunk meshes](#rendering-regions) with a fixed alignment. |
+| | `material` | `"lambert"` | `"lambert"` or `"standard"` (PBR). |
 | | `customizer` | | `(material, blocksetId, surface) => void`, called once per new material. See [material customizers](#material-customizers). |
 | | `alphaTest` | `0.1` | Alpha-test cutoff; `0` disables discards. Blocks can set their own [`alphaCutoff`](../blocks/BlockSurface.md). |
 | | `alphaToCoverage` | `false` | Mask blocks write MSAA coverage. Needs a multisampled target and an opaque canvas. |
@@ -102,7 +103,7 @@ view.range.farDistance = 10;
 
 | Object | Writable fields |
 | --- | --- |
-| `rendering` | `singleDrawMaxFaces`, `tileMinification`, `alphaToCoverage` |
+| `rendering` | `singleDrawMaxFaces`, `regions`, `tileMinification`, `alphaToCoverage` |
 | `lighting` | `ambientOcclusion` (clamped to `0..1`), `blockLight` (`0` or more), `blockLightFalloff` (rewrites every lit chunk's light texture), `shadowFill` (`0` or more), `castShadow`, `receiveShadow` |
 | `range` | `viewDistance`, `policy`, `farDistance`, `coarseDistances` |
 
@@ -113,6 +114,32 @@ work. Larger meshes and transparent materials keep directional selection.
 Zero keeps the default behavior. The view rounds fractions down and treats
 negative or non-finite limits as zero. Changing the effective limit requests
 a frame and reuses the existing geometry.
+
+### Rendering regions
+
+```ts
+view.rendering.regions = "xy";
+view.flush();
+```
+
+`RegionLayout` defaults to `"off"` (per chunk). `"world"` groups 2 × 2 × 2
+storage chunks starting at the world origin. Each letter in `"x"`, `"y"`,
+`"z"`, `"xy"`, `"xz"`, `"yz"` or `"xyz"` shifts that axis by one chunk.
+For example, with 16-cell chunks, `"y"` puts Y = -16 through 15 in the same
+region. Changing alignment requests a frame. Use `flush()` for immediate
+completion, or let ticks build the groups once no chunk waits for a rebuild.
+Existing maps, collisions and voxel coordinates stay unchanged.
+
+`regionLayout(value)` parses an unknown value into a `RegionLayout`, or
+`undefined`. It is also exported with `REGION_LAYOUTS` from
+`@jolly-pixel/voxel.renderer/regions`, which loads neither three.js nor the
+renderer.
+
+Only compatible opaque meshes can share geometry. Transparent, palette-blended,
+customized, unaligned, coarse and locally lit meshes keep their own geometry.
+The original meshes remain available for picking and visibility transitions.
+Grouping uses extra memory and may draw more triangles near a frustum edge.
+Compare frame times and edit latency before choosing a layout.
 
 ### Layer visibility
 

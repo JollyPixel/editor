@@ -268,6 +268,13 @@ export class StandaloneEditor<
     shell?.onVisibility((visible) => {
       EditorVisibility.page.shown = visible;
     }, this.#leaving.signal);
+    shell?.onProject(({ voxelRegions }) => {
+      const world = mount.current.handle.runtime?.world;
+      if (world !== undefined) {
+        world.context.voxelRegions = voxelRegions;
+        world.invalidate();
+      }
+    }, this.#leaving.signal);
     shell?.onView((tag) => {
       void mount.navigate(mount.current.launch.target.value, tag)
         .catch(() => undefined);

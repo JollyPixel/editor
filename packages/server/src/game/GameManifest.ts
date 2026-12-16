@@ -17,7 +17,8 @@ import {
 } from "./GameModule.ts";
 import {
   loopSectionSchema,
-  physicsSectionSchema
+  physicsSectionSchema,
+  voxelsSectionSchema
 } from "../project/ProjectSections.ts";
 
 // CONSTANTS
@@ -41,7 +42,8 @@ export interface ArtifactPath {
 
 export const gameSettingsSchema = z.object({
   physics: physicsSectionSchema,
-  loop: loopSectionSchema
+  loop: loopSectionSchema,
+  voxels: voxelsSectionSchema
 });
 
 export type GameSettings = Readonly<z.infer<typeof gameSettingsSchema>>;
@@ -82,7 +84,8 @@ export function gameManifest(
       (record) => [record.id.value, artifactPath(record).url]
     )),
     physics: settings.physics,
-    loop: settings.loop
+    loop: settings.loop,
+    voxels: settings.voxels
   };
 }
 

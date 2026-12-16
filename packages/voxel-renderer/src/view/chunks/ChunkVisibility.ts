@@ -1,8 +1,6 @@
 // Import Internal Dependencies
-import type {
-  ChunkMeshEntry,
-  ChunkMeshStore
-} from "./ChunkMeshStore.ts";
+import type { ChunkMeshEntry } from "./ChunkMeshEntry.ts";
+import type { ChunkMeshStore } from "./ChunkMeshStore.ts";
 import type { ChunkViewport } from "./ChunkViewport.ts";
 
 export type ChunkUnloadFn = (
