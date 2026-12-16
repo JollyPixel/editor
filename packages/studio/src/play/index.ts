@@ -144,6 +144,11 @@ async function play(): Promise<void> {
       loaders
     },
     ...gameLoopOptions(game.loop),
+    renderer: {
+      webgpu: {
+        trackTimestamp: kParams.has(PLAY_PROFILE_PARAM) || kParams.has("gpu-time")
+      }
+    },
     includePerformanceStats: kParams.has(PLAY_STATS_PARAM),
     logger
   });

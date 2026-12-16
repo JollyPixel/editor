@@ -20,9 +20,11 @@ export function recordPassSpans(
           track: PASS_TRACK,
           start: pass.start,
           duration: pass.duration,
-          args: pass.gpu === null ?
-            { kind: pass.kind } :
-            { kind: pass.kind, gpu: pass.gpu }
+          args: {
+            ...pass.stats,
+            kind: pass.kind,
+            ...(pass.gpu === null ? {} : { gpu: pass.gpu })
+          }
         });
       }
     });

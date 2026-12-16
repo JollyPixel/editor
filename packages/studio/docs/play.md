@@ -55,3 +55,7 @@ control yet reloads once. Scripts build in that tab with TypeScript, loaded on
 the first script build. The export ships the player from `play/player.zip`,
 which the static build writes. Service workers need https or localhost:
 elsewhere, Play is hidden offline.
+
+## GPU timings
+
+Play with profiler requests GPU timestamps when creating the renderer. The Play page also accepts `?gpu-time`. Regular Play leaves timing off by default. Unsupported devices retain CPU spans and draw counts.

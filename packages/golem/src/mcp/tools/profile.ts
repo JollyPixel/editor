@@ -6,6 +6,7 @@ import * as z from "zod";
 // Import Internal Dependencies
 import type { GolemSession } from "../GolemSession.ts";
 import { jsonResult } from "./results.ts";
+import { summarizeRendering } from "./summarizeRendering.ts";
 
 // CONSTANTS
 const kDefaultFrames = 120;
@@ -58,6 +59,7 @@ export function registerProfileTools(
         duration: capture.duration,
         frameCount: capture.frames.length,
         frames: summary.frames,
+        rendering: summarizeRendering(capture.spans),
         metrics: capture.metrics
           .filter((metric) => summary.metrics[metric.id] !== undefined)
           .map((metric) => {

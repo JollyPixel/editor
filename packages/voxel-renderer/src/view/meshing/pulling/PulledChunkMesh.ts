@@ -56,6 +56,8 @@ export class PulledChunkMesh extends THREE.Mesh<
       rasterizedSide(scene, material, renderer.shadowMap.type),
       kRecords
     );
+
+    this.geometry.drawRecords(kRecords, offsets);
     for (const record of kRecords) {
       renderer.info.update(
         this,
@@ -63,7 +65,6 @@ export class PulledChunkMesh extends THREE.Mesh<
         this.geometry.ranges.faces(record)
       );
     }
-    this.geometry.drawRecords(kRecords, offsets);
   };
 
   readonly #restoreOuterRecords = (): void => {

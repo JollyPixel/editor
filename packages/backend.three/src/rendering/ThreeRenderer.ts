@@ -23,6 +23,7 @@ export interface RendererDeviceLost {
 }
 
 export type ThreeRendererEvents = Systems.RendererEvents<THREE.WebGPURenderer> & {
+  presented: () => void;
   deviceLost: (
     info: RendererDeviceLost
   ) => void;
@@ -307,6 +308,8 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       () => this.emit("draw", { source: this.#source }),
       () => this.#hold.presents(layout, this.pendingCompiles)
     );
+
+    this.emit("presented");
   }
 
   clear() {

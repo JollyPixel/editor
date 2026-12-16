@@ -100,3 +100,26 @@ CPU time and GPU time, summed over its runs in that frame. A pass that does
 not run for 60 frames loses its metric, and every pass metric goes when the
 last retain is released. Captures therefore
 sample each pass, and their summaries and comparisons cover it.
+
+## Draw attribution
+
+Each pass exposes optional `stats` copied into the capture span. Group by
+renderer frame number (`frame`). The first pass carries the backend, drawing
+buffer width and height in pixels, effective pixel ratio, MSAA samples,
+cached pipeline count when available, and whether timestamps were requested
+(`gpuRequested` is 0 or 1). Each render pass identifies its camera, target
+dimensions in pixels and target samples. Zero samples means no MSAA.
+
+Sum exclusive `drawCalls` across passes and add the first pass's
+`unattributedDrawCalls` to recover `frameDrawCalls`. A negative remainder
+indicates inconsistent accounting. Each update to Three's draw counter belongs
+to the innermost pass. The disjoint categories are voxel, batched, instanced,
+output and other. A multi-draw counts as Three reports it. Indirect voxel,
+shadow and transparent draws overlap those categories. Transparency uses a
+single source material, excluding shadow overrides and material arrays.
+Objects, batches and visible chunk keys are distinct within each pass.
+
+`gpuStatus` is measured, missing or disabled. Only measured passes carry
+`gpu` in milliseconds. Pending frames can fall outside the recording at stop.
+
+The Draw group averages the source counts, shadow and transparency counts, indirect voxel draws, unattributed remainder and available pipeline count over recorded frames in each sample. Releasing the last pass observer removes those metrics.

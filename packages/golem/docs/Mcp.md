@@ -46,7 +46,7 @@ Tools answer with compact JSON. A result over 32,000 characters becomes `{ trunc
 - `asset_close({ assetId })`
 - `asset_read({ assetId })`: the document as JSON.
 - `asset_apply({ assetId, commands })`: applies up to 500 commands and answers once the studio accepted them all.
-- `profile_capture({ assetId?, frames? })`: records `frames` (default 120, at most 600) of the asset's editor, or without `assetId` of the game in "Play with profiler", in a studio of the golem's owner, through [`golem.profiler`](./Golem.md#profiler). Answers `{ captureId, target, duration, frameCount, frames, metrics, slowestSpans }`: the frame time summary, each metric's description and summary, and the 10 slowest spans, numbers rounded to 3 decimals. `jollypixel://docs/profiler/reading-captures.md` explains them.
+- `profile_capture({ assetId?, frames? })`: records `frames` (default 120, at most 600) of the asset's editor, or without `assetId` of the game in "Play with profiler", in a studio of the golem's owner, through [`golem.profiler`](./Golem.md#profiler). Answers `{ captureId, target, duration, frameCount, frames, metrics, rendering?, slowestSpans }`: the frame time summary, each metric's description and summary, and the 10 slowest spans, numbers rounded to 3 decimals. `jollypixel://docs/profiler/reading-captures.md` explains them.
 - `render_snapshot({ assetId, views?, size? })`: one PNG of the asset as image content, then a text result `{ views, width, height }`, through [`golem.snapshot`](./Golem.md#snapshots). `size` is the image's long edge, 128 to 1,536 pixels, default 1,024. `views` lists up to 7 of `"editor"`, `"iso"`, `"front"`, `"back"`, `"left"`, `"right"` and `"top"`. When `views` is left out, it uses `"editor"` if the studio it reaches shows the asset's editor on screen, and `"iso"` otherwise. Several views come as one grid, each cell labelled.
 - `profile_compare({ before, after })`: compares two captures by id and answers `{ frames, changed, withinNoise }`: the frame time change, the metrics that changed beyond noise, and the ids of those within noise.
 - `presence_activity({ assetId, label, progress? })`: publishes the golem's activity on the asset.
@@ -77,3 +77,7 @@ await server.close();
 ```
 
 `new GolemMcpServer(options?)` takes the [`Golem.connect` options](./Golem.md#options), plus `chat`, one of `GOLEM_CHAT_MODES` (`"standalone"` by default, `"channel"` or `"bridged"`, as `--chat` above), and `scriptsDir`, as `--scripts`. It throws `TypeError` when they and the environment give no URL or no token. `connect(transport)` serves MCP on any MCP SDK transport and starts connecting the golem, and `close()` ends it and disconnects the golem. `mcp` is the underlying `McpServer`.
+
+## Rendering summary
+
+When pass counters are available, `profile_capture` includes `rendering`. It reports the latest observed settings, recorded renderer frame count, calls and unattributed calls per renderer frame, and the number of negative remainders. Passes are grouped by name, camera and target configuration. Draw averages include frames where the pass did not run. GPU milliseconds average measured runs only and are null without measurements. Renderer frame counts can differ from CPU frame counts while queries are pending.

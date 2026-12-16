@@ -34,6 +34,7 @@ class OutputQuad {
     material.fragmentNode = renderOutput(frame, toneMapping, colorSpace);
     this.quad = new THREE.QuadMesh(material);
     this.quad.name = "Output";
+    this.quad.userData.frameOutput = true;
   }
 
   outputs(

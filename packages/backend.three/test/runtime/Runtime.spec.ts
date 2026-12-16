@@ -80,7 +80,11 @@ describe("Runtime renderer metrics", () => {
     const { runtime, renderer, dispose } = createRuntime();
     const { render } = renderer.source.info;
 
-    render.drawCalls = 12;
+    renderer.on("draw", () => {
+      render.drawCalls++;
+    });
+
+    render.drawCalls = 11;
     render.triangles = 300;
     renderer.draw();
     render.drawCalls = 0;

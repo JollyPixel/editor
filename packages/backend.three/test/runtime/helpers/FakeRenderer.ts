@@ -99,6 +99,7 @@ export class FakeRenderer {
   draw(): void {
     this.draws++;
     this.emit("draw");
+    this.emit("presented");
   }
 
   clear(): void {

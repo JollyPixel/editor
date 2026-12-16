@@ -110,7 +110,7 @@ export class ThreeRuntimeBackend<
         () => world.invalidate()
       );
 
-    renderer.on("draw", this.#captureFrame);
+    renderer.on("presented", this.#captureFrame);
     renderer.on("compiled", () => world.invalidate());
     renderer.on("deviceLost", (info) => {
       logger.error(
@@ -167,7 +167,7 @@ export class ThreeRuntimeBackend<
   }
 
   dispose(): void {
-    this.renderer.off("draw", this.#captureFrame);
+    this.renderer.off("presented", this.#captureFrame);
     this.passes.dispose();
     this.world.dispose();
     this.world.sceneManager.graph.dispose();
@@ -176,6 +176,6 @@ export class ThreeRuntimeBackend<
   }
 
   readonly #captureFrame = (): void => {
-    this.metrics.captureFrame();
+    this.metrics.captureFrame(this.passes.active);
   };
 }

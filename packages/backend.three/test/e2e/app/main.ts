@@ -16,6 +16,10 @@ export interface BootOptions {
     focusHint?: boolean;
     includePerformanceStats?: boolean;
     renderer?: {
+      webgpu?: {
+        forceWebGL?: boolean;
+        trackTimestamp?: boolean;
+      };
       output?: {
         pixelRatio?: number;
       };
