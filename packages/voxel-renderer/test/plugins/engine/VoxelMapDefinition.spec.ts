@@ -89,6 +89,7 @@ describe("VoxelMapDefinition", () => {
         castShadow: false,
         receiveShadow: false,
         ambientOcclusion: 0,
+        singleDrawMaxFaces: 0,
         collision: false,
         layers: {}
       }
@@ -111,6 +112,7 @@ describe("VoxelMapDefinition", () => {
     const { renderer, resolved } = createMap(probe.source, {
       castShadow: true,
       ambientOcclusion: 0.75,
+      singleDrawMaxFaces: 64,
       layers: { Roof: false }
     });
     assert.ok(renderer);
@@ -121,6 +123,7 @@ describe("VoxelMapDefinition", () => {
     assert.strictEqual(renderer.view.lighting.castShadow, true);
     assert.strictEqual(renderer.view.lighting.receiveShadow, false);
     assert.strictEqual(renderer.view.lighting.ambientOcclusion, 0.75);
+    assert.strictEqual(renderer.view.rendering.singleDrawMaxFaces, 64);
     assert.deepStrictEqual(
       [...renderer.view.layerVisibility.overrides],
       [["Roof", false]]

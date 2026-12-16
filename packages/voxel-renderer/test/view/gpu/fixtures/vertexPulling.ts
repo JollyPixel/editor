@@ -57,6 +57,7 @@ export type ParityView =
 export interface ParityOptions {
   forceWebGL: boolean;
   expanded: boolean;
+  singleDrawMaxFaces?: number;
   channel: ParityChannel;
   view?: ParityView;
   ambientOcclusion?: boolean;
@@ -136,6 +137,7 @@ function swapProbeMeshes(
 export interface ParityFrame {
   pixels: number[];
   triangles: number;
+  calls: number;
   drawsIndirect: boolean;
 }
 
@@ -229,6 +231,7 @@ export async function renderParityScene(
     }
   }
   view.flush();
+  view.rendering.singleDrawMaxFaces = options.singleDrawMaxFaces ?? 0;
 
   const chunks = view.root.getObjectByName("VoxelView:chunks");
   if (chunks === undefined) {
@@ -255,6 +258,7 @@ export async function renderParityScene(
   try {
     let frame = 0;
     let triangles = 0;
+    let calls = 0;
     await renderFrames(renderer, 3, () => {
       frame++;
       if (options.channel === "velocity" && frame === 3) {
@@ -264,11 +268,13 @@ export async function renderParityScene(
       }
       renderer.render(scene, camera);
       triangles = renderer.info.render.triangles;
+      calls = renderer.info.render.drawCalls;
     });
 
     return {
       pixels: await readParityPixels(renderer, target, options),
       triangles,
+      calls,
       drawsIndirect: renderer.hasFeature("indirect-first-instance")
     };
   }

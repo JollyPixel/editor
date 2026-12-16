@@ -20,10 +20,16 @@ interface VoxelMapSettings {
   castShadow: boolean;
   receiveShadow: boolean;
   ambientOcclusion: number;
+  singleDrawMaxFaces?: number;
   collision: boolean;
   layers: Readonly<Record<string, boolean>>;
 }
 ```
+
+The optional `singleDrawMaxFaces` sets the [view's face limit](../core/VoxelView.md)
+for this map in the scene. It defaults to zero. Studio exposes 0 to 1024
+faces per mesh on the component. The separate Voxel map preference applies
+only to the map editor preview.
 
 `castShadow` and `receiveShadow` default to `false` and set the same flags on
 `view.lighting`. `ambientOcclusion` defaults to `0` and sets

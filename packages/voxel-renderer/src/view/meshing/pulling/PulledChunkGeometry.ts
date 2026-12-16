@@ -201,9 +201,16 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
     camera: THREE.Camera,
     matrixWorld: THREE.Matrix4,
     side: THREE.Side,
-    records: number[]
+    records: number[],
+    transparent = false
   ): void {
-    facingSides(camera, matrixWorld, this.#bounds, side, kSides);
+    if (!transparent && this.faceCount <= this.#records.singleDrawMaxFaces) {
+      kSides.fill("both");
+    }
+    else {
+      facingSides(camera, matrixWorld, this.#bounds, side, kSides);
+    }
+
     this.ranges.selectFacing(kSides, records);
   }
 

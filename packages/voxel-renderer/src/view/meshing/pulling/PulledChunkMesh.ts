@@ -54,7 +54,8 @@ export class PulledChunkMesh extends THREE.Mesh<
       camera,
       this.matrixWorld,
       rasterizedSide(scene, material, renderer.shadowMap.type),
-      kRecords
+      kRecords,
+      material.transparent
     );
 
     this.geometry.drawRecords(kRecords, offsets);

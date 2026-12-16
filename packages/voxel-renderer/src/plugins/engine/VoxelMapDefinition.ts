@@ -17,6 +17,7 @@ export interface VoxelMapSettings {
   castShadow: boolean;
   receiveShadow: boolean;
   ambientOcclusion: number;
+  singleDrawMaxFaces?: number;
   collision: boolean;
   layers: Readonly<Record<string, boolean>>;
 }
@@ -34,6 +35,7 @@ export const VOXEL_MAP_DEFAULTS = {
   castShadow: false,
   receiveShadow: false,
   ambientOcclusion: 0,
+  singleDrawMaxFaces: 0,
   collision: false,
   layers: {}
 } as const satisfies VoxelMapSettings;
@@ -74,6 +76,10 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
         "ambientOcclusion",
         VOXEL_MAP_DEFAULTS.ambientOcclusion
       ),
+      singleDrawMaxFaces: fields.number(
+        "singleDrawMaxFaces",
+        VOXEL_MAP_DEFAULTS.singleDrawMaxFaces
+      ),
       collision: fields.boolean(
         "collision",
         VOXEL_MAP_DEFAULTS.collision
@@ -109,11 +115,14 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
     renderer: VoxelRenderer,
     data: VoxelMapSettings
   ): void {
-    const { lighting, layerVisibility } = renderer.view;
+    const { lighting, layerVisibility, rendering } = renderer.view;
+
+    rendering.singleDrawMaxFaces = data.singleDrawMaxFaces ?? VOXEL_MAP_DEFAULTS.singleDrawMaxFaces;
 
     lighting.castShadow = data.castShadow;
     lighting.receiveShadow = data.receiveShadow;
     lighting.ambientOcclusion = data.ambientOcclusion;
+
     for (const layerName of [...layerVisibility.overrides.keys()]) {
       if (!Object.hasOwn(data.layers, layerName)) {
         layerVisibility.reset(layerName);

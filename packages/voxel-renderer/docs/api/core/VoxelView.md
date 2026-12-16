@@ -39,6 +39,7 @@ drives a view through the actor lifecycle.
 
 | Group | Option | Default | Description |
 | --- | --- | --- | --- |
+| `rendering` | `singleDrawMaxFaces` | `0` | Maximum faces per opaque mesh to submit together on WebGPU with indirect first-instance support. |
 | `rendering` | `material` | `"lambert"` | `"lambert"` or `"standard"` (PBR). |
 | | `customizer` | | `(material, blocksetId, surface) => void`, called once per new material. See [material customizers](#material-customizers). |
 | | `alphaTest` | `0.1` | Alpha-test cutoff; `0` disables discards. Blocks can set their own [`alphaCutoff`](../blocks/BlockSurface.md). |
@@ -101,9 +102,17 @@ view.range.farDistance = 10;
 
 | Object | Writable fields |
 | --- | --- |
-| `rendering` | `tileMinification`, `alphaToCoverage` |
+| `rendering` | `singleDrawMaxFaces`, `tileMinification`, `alphaToCoverage` |
 | `lighting` | `ambientOcclusion` (clamped to `0..1`), `blockLight` (`0` or more), `blockLightFalloff` (rewrites every lit chunk's light texture), `shadowFill` (`0` or more), `castShadow`, `receiveShadow` |
 | `range` | `viewDistance`, `policy`, `farDistance`, `coarseDistances` |
+
+Set `view.rendering.singleDrawMaxFaces` to try fewer draw calls for small
+meshes in both scene and shadow passes. For example, `64` submits all faces
+of each opaque mesh with up to 64 faces in one draw. This can increase vertex
+work. Larger meshes and transparent materials keep directional selection.
+Zero keeps the default behavior. The view rounds fractions down and treats
+negative or non-finite limits as zero. Changing the effective limit requests
+a frame and reuses the existing geometry.
 
 ### Layer visibility
 

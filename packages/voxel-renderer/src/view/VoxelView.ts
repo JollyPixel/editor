@@ -386,6 +386,8 @@ export class VoxelView {
     this.rendering = new VoxelRendering(
       {
         materials: this.#materials,
+        records: this.#faceRangeRecords,
+        requestFrame: () => this.requestFrame(),
         remesh
       },
       rendering

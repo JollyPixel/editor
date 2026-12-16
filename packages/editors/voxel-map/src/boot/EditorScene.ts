@@ -223,6 +223,7 @@ export class EditorScene extends Systems.Scene {
     function applyView(
       settings: ViewSettings
     ): void {
+      view.rendering.singleDrawMaxFaces = settings.singleDrawMaxFaces;
       environment.apply(settings);
       applyGlow(settings.glow);
       applyBackdrop();
