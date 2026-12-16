@@ -25,7 +25,7 @@ import {
   MAP_RECORD,
   session
 } from "../helpers/studioSession.ts";
-import { layerNamesSource } from "../helpers/gameSettings.ts";
+import { sharedSections } from "../helpers/gameSettings.ts";
 
 afterEach(disposeSession);
 
@@ -42,7 +42,7 @@ describe("StudioSession preferences", () => {
           preferences,
           renewal: null,
           project: null,
-          layerNames: layerNamesSource()
+          sharedSections: sharedSections()
         },
         scopes: new PreferenceScopes({
           scopes: [],

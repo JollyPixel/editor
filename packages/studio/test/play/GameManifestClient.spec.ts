@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   DEFAULT_LOOP,
+  DEFAULT_VOXELS,
   DEFAULT_PHYSICS
 } from "@jolly-pixel/server";
 
@@ -50,7 +51,8 @@ describe("GameManifestClient", () => {
             ship: "builds/ship/current/my%20ship.bin"
           },
           physics: MOON_SETTINGS.physics,
-          loop: MOON_SETTINGS.loop
+          loop: MOON_SETTINGS.loop,
+          voxels: MOON_SETTINGS.voxels
         });
       }
     });
@@ -62,6 +64,7 @@ describe("GameManifestClient", () => {
     assert.strictEqual(game.catalog.get("arena").path.toString(), "levels/arena.scene.json");
     assert.deepEqual(game.physics, MOON_SETTINGS.physics);
     assert.deepEqual(game.loop, MOON_SETTINGS.loop);
+    assert.deepEqual(game.voxels, MOON_SETTINGS.voxels);
     assert.deepEqual(
       [
         "levels/arena.scene.json",
@@ -104,7 +107,8 @@ describe("GameManifestClient", () => {
             arena: "builds/arena/current/arena.scene.json"
           },
           physics: DEFAULT_PHYSICS,
-          loop: DEFAULT_LOOP
+          loop: DEFAULT_LOOP,
+          voxels: DEFAULT_VOXELS
         });
       }
     });

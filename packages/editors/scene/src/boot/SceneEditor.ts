@@ -121,8 +121,8 @@ export class SceneEditor {
           (assetId, reveal) => context.shell?.openAsset(assetId, reveal)
       });
       const layerNames = new LayerNamesStore();
-      context.shell?.onLayerNames((names) => {
-        layerNames.names = names;
+      context.shell?.onProject((project) => {
+        layerNames.names = project.layerNames;
       }, teardown.signal);
       const scene = new SceneEditorScene({
         sceneId,

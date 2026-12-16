@@ -28,7 +28,7 @@ import {
   session,
   TEXTURE_RECORD
 } from "../helpers/studioSession.ts";
-import { layerNamesSource } from "../helpers/gameSettings.ts";
+import { sharedSections } from "../helpers/gameSettings.ts";
 
 function postFromFrame(
   data: unknown
@@ -195,7 +195,7 @@ describe("StudioSession", () => {
         user: {
           identity: null,
           project: null,
-          layerNames: layerNamesSource(),
+          sharedSections: sharedSections(),
           preferences: new Preferences(),
           renewal: {
             async renew() {

@@ -29,6 +29,7 @@ export function makeActor(
       options: unknown
     ) => new Component(actor as unknown as Actor, options),
     world: {
+      context: {},
       logger: makeLogger(),
       invalidate: () => {
         frames.invalidations++;

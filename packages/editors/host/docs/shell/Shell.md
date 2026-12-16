@@ -138,7 +138,7 @@ as 1.
   identity: { username: string; peerId: string; avatar?: string; } | null,
   socket?: string,
   preferences: Record<string, PreferenceOverrides>,
-  layerNames?: LayerNamesJSON,
+  project?: ShellProjectJSON,
   visible: boolean,
   ports: { catalog?: MessagePort; console?: MessagePort; }
 }
@@ -147,7 +147,7 @@ as 1.
 { type: "jolly-session-renewed" }
 { type: "jolly-reveal", key: string }
 { type: "jolly-view", tag: string | null }
-{ type: "jolly-layer-names", layerNames: LayerNamesJSON }
+{ type: "jolly-project", project: ShellProjectJSON }
 { type: "jolly-visibility", visible: boolean }
 { type: "jolly-profile-capture", frames: number, timeoutMs: number } // with a reply port
 { type: "jolly-snapshot", size: number, timeoutMs: number } // with a reply port
@@ -162,7 +162,7 @@ notifications.
 
 - The frame posts `jolly-ready` and waits one second for `jolly-launch` from
   an allowed origin. An invalid `tag`, `reveal`, `appearance`, `identity`,
-  `socket`, `preferences`, `layerNames` or `ports` field is dropped, not the
+  `socket`, `preferences`, `project` or `ports` field is dropped, not the
   whole launch.
 - The frame's page stays hidden while it waits, then shows in the launch
   appearance, so it never paints its own theme or density first. It also
@@ -178,8 +178,8 @@ notifications.
   appearance at once, then with each `jolly-appearance`.
   `shell.onPreferences(listener, signal)` calls it once per scope with the
   latest overrides, then with each `jolly-preferences`.
-  `shell.onLayerNames(listener, signal)` calls it with the latest
-  [layer names](#layer-names), then with each `jolly-layer-names`.
+  `shell.onProject(listener, signal)` calls it with the latest
+  [project settings](#project-settings), then with each `jolly-project`.
   `shell.onVisibility(listener, signal)` calls it with whether the shell
   shows the frame, then with each change `jolly-visibility` carries. The latest
   values start from the launch, so a listener added late misses nothing.
@@ -258,6 +258,29 @@ consoles.focus(tabId);
 `mountConsole({ parent?, storage?, appearance?, logger? })` gives the shell
 page the same console as an editor page: a `CommandConsole` behind Ctrl+K,
 with the `theme` and `density` root variables written to `appearance`.
+
+## Project settings
+
+The project settings the shell shares with every editor.
+
+```ts
+interface ShellProjectJSON {
+  layers: LayerNamesJSON;
+  voxels: { regions: string; };
+}
+
+class ShellProject {
+  static readonly DEFAULT: ShellProject;
+  readonly layerNames: LayerNames;
+  readonly voxelRegions: string;
+  constructor(json: ShellProjectJSON);
+}
+```
+
+- Without a project in the launch, `DEFAULT` applies: unnamed layers and
+  `"off"` voxel regions.
+- The host writes `voxelRegions` to `world.context.voxelRegions` of an editor
+  that has a runtime, so its voxel maps follow the project's layout.
 
 ## Layer names
 

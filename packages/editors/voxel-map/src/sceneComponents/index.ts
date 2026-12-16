@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { REGION_LAYOUT_OPTIONS } from "@jolly-pixel/asset.voxel-map";
 import { VOXEL_MAP_ASSET } from "@jolly-pixel/asset.voxel-map/client";
 import {
   FormRows,
@@ -35,6 +36,10 @@ const kVoxelMap: SceneComponentKind<VoxelMapSettings> = {
       max: 1024,
       step: 1
     }),
+    kRows.choice(["regions"], "Rendering regions", [
+      { value: "project", label: "Follow project" },
+      ...REGION_LAYOUT_OPTIONS
+    ]),
     kRows.boolean(["collision"], "Collision")
   ],
   anchorAsset: "map",

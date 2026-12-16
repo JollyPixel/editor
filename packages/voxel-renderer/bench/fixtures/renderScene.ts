@@ -10,6 +10,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 // Import Internal Dependencies
 import { VoxelDocument } from "../../src/document/VoxelDocument.ts";
 import { VoxelView } from "../../src/view/VoxelView.ts";
+import type { RegionLayout } from "../../src/view/chunks/RegionLayout.ts";
 import { voxelTransparencyPass } from "../../src/view/postprocess/VoxelTransparencyPassNode.ts";
 import type { BlockDefinition } from "../../src/document/blocks/BlockDefinition.ts";
 import { renderFrames } from "../../test/view/gpu/fixtures/renderFrames.ts";
@@ -23,6 +24,7 @@ const kWarmupFrames = 5;
 
 export interface RenderBenchOptions {
   forceWebGL: boolean;
+  regions: RegionLayout;
   size: number;
   lights: number;
   frames: number;
@@ -104,7 +106,10 @@ function buildView(
     ]
   });
   const view = new VoxelView(document, {
-    rendering: { material: "lambert" },
+    rendering: {
+      material: "lambert",
+      regions: options.regions
+    },
     lighting: { blockLight: options.blockLight }
   });
   const texture = new THREE.Texture(atlasCanvas());

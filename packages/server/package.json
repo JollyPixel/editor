@@ -45,8 +45,7 @@
     "dist"
   ],
   "devDependencies": {
-    "@jolly-pixel/asset.voxel-model": "workspace:*",
-    "@jolly-pixel/voxel.renderer": "workspace:*"
+    "@jolly-pixel/asset.voxel-model": "workspace:*"
   },
   "dependencies": {
     "@fastify/rate-limit": "11.2.2",
@@ -59,6 +58,7 @@
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/scripting": "workspace:*",
+    "@jolly-pixel/voxel.renderer": "workspace:*",
     "@openally/atomic-fs": "1.0.0",
     "@openally/mutex": "4.0.0",
     "@openally/servo": "1.2.0",

@@ -22,7 +22,7 @@ import {
   MAP_RECORD,
   session
 } from "../helpers/studioSession.ts";
-import { layerNamesSource } from "../helpers/gameSettings.ts";
+import { sharedSections } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
 const kSceneRecord: AssetRecordData = {
@@ -59,7 +59,7 @@ function playSession(
         preferences,
         renewal: null,
         project: null,
-        layerNames: layerNamesSource()
+        sharedSections: sharedSections()
       },
       play: {
         project: new FakeProject()

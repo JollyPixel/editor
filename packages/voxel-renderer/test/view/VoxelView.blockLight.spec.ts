@@ -52,6 +52,20 @@ function resolveLightTexture(
 }
 
 describe("VoxelView - block light", () => {
+  it("combines neighboring chunks again when their local light textures are released", () => {
+    const view = glowingView();
+    placeCube(view, "Ground", { x: 8, y: 0, z: 1 });
+    view.rendering.regions = "world";
+    view.flush();
+
+    assert.equal(chunkMeshes(view).filter((mesh) => mesh.visible).length, 4);
+    view.document.world.removeVoxel("Ground", { position: { x: 1, y: 0, z: 1 } });
+    view.flush();
+
+    assert.equal(chunkMeshes(view).filter((mesh) => mesh.visible).length, 2);
+    view.dispose();
+  });
+
   it("binds a light texture to the chunks a glowing block reaches", () => {
     const view = glowingView();
 

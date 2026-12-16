@@ -90,6 +90,7 @@ describe("VoxelMapDefinition", () => {
         receiveShadow: false,
         ambientOcclusion: 0,
         singleDrawMaxFaces: 0,
+        regions: "project",
         collision: false,
         layers: {}
       }
@@ -98,6 +99,16 @@ describe("VoxelMapDefinition", () => {
       definition.parse({ layers: { Ground: false, Roof: 1 } }).layers,
       { Ground: false }
     );
+  });
+
+  it("resets a map override when the project layout is selected", () => {
+    const { definition, renderer } = createMap(makeMapSource().source, { regions: "xy" });
+    assert.ok(renderer);
+    assert.equal(renderer.view.rendering.regions, "xy");
+
+    definition.apply(renderer, definition.parse({ regions: "project" }));
+    assert.equal(renderer.view.rendering.regions, "off");
+    renderer.destroy();
   });
 
   it("creates nothing while the map slot is empty", () => {

@@ -113,6 +113,21 @@ describe("vertex pulling on the GPU", { timeout: 120_000 }, () => {
     ));
   });
 
+  it("groups chunks across boundaries without changing lit pixels or shadows", async(context) => {
+    const [, original] = await renderBoth({ channel: "lit", regions: "off" });
+    const [, grouped] = await renderBoth({ channel: "lit", regions: "world" });
+
+    assert.deepEqual(probe.errors, []);
+    context.diagnostic(
+      `draws ${original.calls} → ${grouped.calls}, triangles ${original.triangles} → ${grouped.triangles}`
+    );
+    assert.ok(grouped.calls > 0 && grouped.calls < original.calls);
+    assert.equal(grouped.pixels.length, original.pixels.length);
+    assert.ok(grouped.pixels.every(
+      (value, index) => Math.abs(value - original.pixels[index]) <= kTolerance
+    ));
+  });
+
   it("keeps the AO shade of multisampled face edges within full light", async() => {
     const { pixels } = await probe.page.evaluate(async(options) => {
       const modulePath = "/probe.js";

@@ -13,7 +13,7 @@ import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { EditorState } from "./EditorState.ts";
-import { LayerNames } from "./LayerNames.ts";
+import { ShellProject } from "./ShellProject.ts";
 import type { Appearance } from "../preferences/appearance/PageAppearance.ts";
 import { ShellCatalog } from "./catalog/ShellCatalog.ts";
 import {
@@ -43,7 +43,7 @@ type PortRequestType = keyof PortHandlers;
 
 type ShellEvents = {
   appearance: (appearance: Appearance) => void;
-  layerNames: (names: LayerNames) => void;
+  project: (project: ShellProject) => void;
   visibility: (visible: boolean) => void;
   preferences: (scope: string, overrides: PreferenceOverrides) => void;
   view: (tag: string | null) => void;
@@ -85,7 +85,7 @@ export class ShellChannel implements Notifier {
   #port: ShellPort;
   #appearance: Appearance | null;
   #preferences: Readonly<Record<string, PreferenceOverrides>>;
-  #layerNames: LayerNames;
+  #project: ShellProject;
   #visible: boolean;
   #events = new Emitter<ShellEvents>();
   #refused = new Set<RenewableClient>();
@@ -114,9 +114,9 @@ export class ShellChannel implements Notifier {
     this.socket = launch.socket === undefined ? null : new URL(launch.socket);
     this.#appearance = launch.appearance ?? null;
     this.#preferences = launch.preferences;
-    this.#layerNames = launch.layerNames === undefined ?
-      LayerNames.NONE :
-      new LayerNames(launch.layerNames);
+    this.#project = launch.project === undefined ?
+      ShellProject.DEFAULT :
+      new ShellProject(launch.project);
     this.#visible = launch.visible;
     this.#unreadReveal = launch.reveal ?? null;
     window.addEventListener("message", (event) => {
@@ -254,16 +254,16 @@ export class ShellChannel implements Notifier {
     this.#listen("preferences", listener, signal);
   }
 
-  onLayerNames(
-    listener: (names: LayerNames) => void,
+  onProject(
+    listener: (project: ShellProject) => void,
     signal: AbortSignal
   ): void {
     if (signal.aborted) {
       return;
     }
 
-    listener(this.#layerNames);
-    this.#listen("layerNames", listener, signal);
+    listener(this.#project);
+    this.#listen("project", listener, signal);
   }
 
   onVisibility(
@@ -346,9 +346,9 @@ export class ShellChannel implements Notifier {
       case "jolly-view":
         this.#events.emit("view", message.tag);
         break;
-      case "jolly-layer-names":
-        this.#layerNames = new LayerNames(message.layerNames);
-        this.#events.emit("layerNames", this.#layerNames);
+      case "jolly-project":
+        this.#project = new ShellProject(message.project);
+        this.#events.emit("project", this.#project);
         break;
       case "jolly-visibility":
         if (message.visible !== this.#visible) {

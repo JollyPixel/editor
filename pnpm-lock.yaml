@@ -2128,6 +2128,9 @@ importers:
       '@jolly-pixel/scripting':
         specifier: workspace:*
         version: link:../scripting
+      '@jolly-pixel/voxel.renderer':
+        specifier: workspace:*
+        version: link:../voxel-renderer
       '@openally/atomic-fs':
         specifier: 1.0.0
         version: 1.0.0
@@ -2153,9 +2156,6 @@ importers:
       '@jolly-pixel/asset.voxel-model':
         specifier: workspace:*
         version: link:../assets/voxel-model
-      '@jolly-pixel/voxel.renderer':
-        specifier: workspace:*
-        version: link:../voxel-renderer
 
   packages/studio:
     dependencies:

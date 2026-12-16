@@ -387,6 +387,7 @@ export class VoxelView {
       {
         materials: this.#materials,
         records: this.#faceRangeRecords,
+        meshes,
         requestFrame: () => this.requestFrame(),
         remesh
       },

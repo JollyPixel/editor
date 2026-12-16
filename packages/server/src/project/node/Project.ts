@@ -27,6 +27,7 @@ import {
   type GameSection,
   type LoopSection,
   type PhysicsSection,
+  type VoxelsSection,
   type ProjectSections,
   type SnapshotSection
 } from "../ProjectSections.ts";
@@ -171,6 +172,10 @@ export class Project {
 
   get loop(): LoopSection {
     return this.section("loop");
+  }
+
+  get voxels(): VoxelsSection {
+    return this.section("voxels");
   }
 
   get snapshot(): SnapshotSection {

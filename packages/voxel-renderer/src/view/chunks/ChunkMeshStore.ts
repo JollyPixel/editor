@@ -31,17 +31,8 @@ import {
   placeChunkMeshes,
   swapFarMaterials
 } from "./chunkMeshes.ts";
-
-export interface ChunkMeshEntry {
-  target: ChunkMeshTarget;
-  origin: VoxelCoord;
-  members: readonly IterableLayerChunk[];
-  meshes: THREE.Mesh[];
-  geometryKeys: ChunkGeometryKey[];
-  visible: boolean;
-  covered: boolean;
-  far: boolean;
-}
+import { ChunkMeshEntry } from "./ChunkMeshEntry.ts";
+import { RenderRegions } from "./RenderRegions.ts";
 
 export interface ChunkRebuildPlan {
   target: ChunkMeshTarget;
@@ -70,6 +61,8 @@ export interface ChunkMeshStoreOptions {
 }
 
 export class ChunkMeshStore {
+  readonly regions: RenderRegions;
+
   #entries = new Map<string, ChunkMeshEntry>();
   #placements = new Map<VoxelChunk, string>();
   #root: THREE.Group;
@@ -100,6 +93,7 @@ export class ChunkMeshStore {
       receiveShadow = false
     } = options;
 
+    this.regions = new RenderRegions(root, materials);
     this.#root = root;
     this.#layout = layout;
     this.#meshBuilder = meshBuilder;
@@ -117,7 +111,11 @@ export class ChunkMeshStore {
   }
 
   get version(): number {
-    return this.#version;
+    return this.#version + this.regions.version;
+  }
+
+  entries(): IterableIterator<ChunkMeshEntry> {
+    return this.#entries.values();
   }
 
   get castShadow(): boolean {
@@ -232,16 +230,17 @@ export class ChunkMeshStore {
     );
     this.#version++;
 
-    this.#entries.set(key, {
+    const entry = new ChunkMeshEntry({
       target,
       origin,
       members,
       meshes,
       geometryKeys,
-      visible: true,
-      covered: false,
       far
     });
+    this.#entries.set(key, entry);
+    this.regions.add(entry);
+
     for (const { chunk } of members) {
       this.#placements.set(chunk, key);
     }
@@ -278,17 +277,17 @@ export class ChunkMeshStore {
       return;
     }
 
-    for (const { target, meshes } of this.#entries.values()) {
+    for (const entry of this.#entries.values()) {
+      const { target, meshes } = entry;
       if (meshes.length === 0 || !light.affects(target, changed)) {
         continue;
       }
 
       const texture = light.rebuild(target);
       for (const mesh of meshes) {
-        if (mesh instanceof PulledChunkMesh) {
-          mesh.geometry.light = texture;
-        }
+        mesh.geometry.light = texture;
       }
+      this.regions.refresh(entry);
     }
   }
 
@@ -304,6 +303,7 @@ export class ChunkMeshStore {
       }
 
       if (swapFarMaterials(this.#materials, entry, far, 1, released)) {
+        this.regions.refresh(entry);
         this.#version++;
       }
       entry.far = far;
@@ -364,6 +364,7 @@ export class ChunkMeshStore {
       return;
     }
 
+    this.#version++;
     entry.covered = covered;
     this.#show(key, entry);
   }
@@ -372,14 +373,12 @@ export class ChunkMeshStore {
     key: string,
     entry: ChunkMeshEntry
   ): void {
-    const drawn = entry.visible && !entry.covered;
-    for (const mesh of entry.meshes) {
-      mesh.visible = drawn;
-    }
-    this.#inspector.cullChunk(key, !drawn);
+    this.regions.show(entry);
+    this.#inspector.cullChunk(key, !entry.drawn);
   }
 
   clear(): void {
+    this.regions.clear();
     this.#inspector.clear();
     this.#light?.clear();
 
@@ -391,6 +390,7 @@ export class ChunkMeshStore {
   }
 
   * #meshes(): IterableIterator<THREE.Mesh> {
+    yield* this.regions.meshes();
     for (const entry of this.#entries.values()) {
       yield* entry.meshes;
     }
@@ -421,6 +421,7 @@ export class ChunkMeshStore {
     if (entry.meshes.length > 0) {
       this.#version++;
     }
+    this.regions.remove(entry);
     disposeChunkMeshes(this.#root, this.#materials, entry.meshes);
   }
 }

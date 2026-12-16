@@ -55,9 +55,14 @@ describe("EditorFrames", () => {
             identity: null,
             socket: `${FRAME_ORIGIN}/ws-sync`,
             preferences: {},
-            layerNames: {
-              render: [],
-              collision: []
+            project: {
+              layers: {
+                render: [],
+                collision: []
+              },
+              voxels: {
+                regions: "off"
+              }
             },
             visible: true
           },

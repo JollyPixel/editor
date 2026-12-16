@@ -6,13 +6,20 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { Runtime } from "@jolly-pixel/backend.three";
+
 // Import Internal Dependencies
 import { StandaloneEditor } from "#src/boot/StandaloneEditor.ts";
 import { silentLogger } from "../helpers/logs.ts";
 import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
 import { parseFrameMessage } from "#src/shell/protocol.ts";
+import type { EditorHandle } from "#src/contract/EditorDefinition.ts";
 import { editorHandle } from "../helpers/editorHandle.ts";
-import { shellChannel } from "../helpers/shell.ts";
+import {
+  SHELL_ORIGIN,
+  shellChannel
+} from "../helpers/shell.ts";
 import {
   ASSET_ID,
   definition,
@@ -22,6 +29,58 @@ import {
 
 describe("StandaloneEditor", () => {
   afterEach(resetStandalonePage);
+
+  test("writes the project's voxel regions to the world of the mounted runtime", async() => {
+    const server = await openServer();
+    const parent = Object.assign(new MessageChannel().port1, {
+      postMessage: () => undefined
+    });
+    const voxels = { regions: "y" };
+    const layers = { render: [], collision: [] };
+    const shell = shellChannel({
+      port: parent,
+      project: { layers, voxels }
+    });
+    let frames = 0;
+    const world = {
+      context: { voxelRegions: undefined },
+      invalidate: () => {
+        frames++;
+      }
+    };
+    const editor = new StandaloneEditor(definition(
+      (context): Promise<EditorHandle> => Promise.resolve({
+        ...editorHandle(context.session),
+        runtime: {
+          world,
+          compiledFrame: () => Promise.resolve()
+        } as unknown as Runtime
+      })
+    ), silentLogger());
+    await editor.mount({
+      sources: [
+        {
+          read: () => Promise.resolve(EditorLaunch.fromTarget(ASSET_ID, shell))
+        }
+      ],
+      connect: () => server.connect()
+    });
+
+    assert.equal(world.context.voxelRegions, "y");
+    window.dispatchEvent(new MessageEvent("message", {
+      source: parent,
+      origin: SHELL_ORIGIN,
+      data: {
+        type: "jolly-project",
+        project: { layers, voxels: { regions: "xy" } }
+      }
+    }));
+    assert.equal(world.context.voxelRegions, "xy");
+    assert.equal(frames, 2);
+
+    editor.dispose();
+    await server.close();
+  });
 
   test("a retried mount reports each editor state to the shell once", async() => {
     const server = await openServer();

@@ -6,6 +6,7 @@ import type { PulledMeshData } from "../types.ts";
 import type { FaceTemplateTable } from "./FaceTemplateTable.ts";
 import type { FaceRangeRecords } from "./FaceRangeRecords.ts";
 import {
+  FACE_DIRECTION_COUNT,
   FaceDirectionRanges,
   type FaceSides
 } from "./FaceDirectionRanges.ts";
@@ -17,6 +18,7 @@ export const PULLED_BLENDED_FACE_WORDS = 4;
 export const PULLED_BLEND_TEXELS = 2;
 export const PULLED_MAX_BLEND_ENTRIES = 255;
 export const PULLED_FACE_ROW = 2048;
+export const PULLED_MAX_FACES = PULLED_FACE_ROW * 2048;
 export const PULLED_CELL_BITS = 10;
 export const PULLED_TEMPLATE_BITS = 22;
 export const PULLED_AO_BITS = 8;
@@ -65,6 +67,11 @@ export interface PulledChunkGeometryOptions {
   blendPalette?: Float32Array<ArrayBuffer>;
 }
 
+export interface PulledGeometryPart {
+  geometry: PulledChunkGeometry;
+  offset: THREE.Vector3;
+}
+
 export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
   static wordCapacity(
     faceCount: number,
@@ -109,6 +116,57 @@ export class PulledChunkGeometry extends THREE.InstancedBufferGeometry {
         new THREE.Vector3(maxX, maxY, maxZ)
       ),
       blendPalette: data.blendPalette
+    });
+  }
+
+  static merge(
+    parts: readonly PulledGeometryPart[]
+  ): PulledChunkGeometry {
+    const bounds = new THREE.Box3();
+    const ranges = FaceDirectionRanges.sum(
+      parts.map(({ geometry }) => geometry.ranges)
+    );
+    const words = new Uint32Array(
+      PulledChunkGeometry.wordCapacity(ranges.faceCount)
+    );
+    const sources = parts.map(({ geometry, offset }) => {
+      if (geometry.blends !== null) {
+        throw new TypeError("PulledChunkGeometry: blended faces cannot be merged.");
+      }
+      bounds.union(geometry.#bounds.clone().translate(offset));
+
+      return {
+        words: geometry.#words,
+        boundaries: geometry.ranges.toArray(),
+        cell: offset.x |
+          (offset.y << PULLED_CELL_BITS) |
+          (offset.z << (PULLED_CELL_BITS * 2))
+      };
+    });
+
+    let cursor = 0;
+    for (let range = 0; range < FACE_DIRECTION_COUNT; range++) {
+      for (const source of sources) {
+        const end = source.boundaries[range + 1] * PULLED_FACE_WORDS;
+        for (
+          let word = source.boundaries[range] * PULLED_FACE_WORDS;
+          word < end;
+          word += PULLED_FACE_WORDS
+        ) {
+          words[cursor++] = source.words[word] + source.cell;
+          words[cursor++] = source.words[word + 1];
+        }
+      }
+    }
+
+    const [{ geometry }] = parts;
+
+    return new PulledChunkGeometry({
+      words,
+      ranges,
+      templates: geometry.templates,
+      records: geometry.#records,
+      bounds
     });
   }
 

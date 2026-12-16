@@ -18,7 +18,7 @@ import {
 import { supportsOfflinePlay } from "../play/offline/registerPlayWorker.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
 import type { OfflineGameSettings } from "../project/OfflineGameSettings.ts";
-import type { LayerNamesSource } from "../project/StudioProjectSettings.ts";
+import type { SharedSections } from "../project/StudioProjectSettings.ts";
 
 // CONSTANTS
 const kGameFileName = "game.zip";
@@ -60,7 +60,7 @@ export class OfflineUser extends EventTarget {
       null;
   }
 
-  get layerNames(): LayerNamesSource {
+  get sharedSections(): SharedSections {
     return this.game;
   }
 

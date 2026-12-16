@@ -8,6 +8,7 @@ export * from "./document/blocksets/index.ts";
 export * from "./document/materials/index.ts";
 export * from "./document/serialization/index.ts";
 
+export * from "./regions.ts";
 export * from "./view/VoxelView.ts";
 export * from "./view/VoxelLayerVisibility.ts";
 export {

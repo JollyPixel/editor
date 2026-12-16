@@ -45,7 +45,7 @@ import {
 import { SavedTabs } from "../tabs/SavedTabs.ts";
 import { REMOTE_STATE_CHANGE } from "../api/RemoteState.ts";
 import type {
-  LayerNamesSource,
+  SharedSections,
   StudioProjectSettings
 } from "../project/StudioProjectSettings.ts";
 import { PreviewFrame } from "../preview/PreviewFrame.ts";
@@ -107,7 +107,7 @@ export interface StudioSessionUser {
   /**
    * Sent to each frame with its launch, then on every change.
    */
-  readonly layerNames: LayerNamesSource;
+  readonly sharedSections: SharedSections;
 }
 
 export interface StudioSessionConsole {
@@ -206,7 +206,7 @@ export class StudioSession {
         undefined :
         new FrameConsoles({ commands }),
       preferences: user.preferences,
-      layerNames: user.layerNames,
+      sharedSections: user.sharedSections,
       scopes: options.scopes,
       notifications: options.notifications,
       onShellCommand: this.#onShellCommand

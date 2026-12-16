@@ -10,10 +10,12 @@ import { chromium } from "@playwright/test";
 
 // Import Internal Dependencies
 import type { RenderBenchOptions } from "./fixtures/renderScene.ts";
+import { regionLayout } from "../src/view/chunks/RegionLayout.ts";
 
 const { values } = parseArgs({
   options: {
     size: { type: "string", default: "96" },
+    regions: { type: "string", default: "off" },
     lights: { type: "string", default: "120" },
     frames: { type: "string", default: "60" },
     resolution: { type: "string", default: "512" },
@@ -22,6 +24,11 @@ const { values } = parseArgs({
     gpu: { type: "boolean", default: false }
   }
 });
+
+const regions = regionLayout(values.regions);
+if (regions === undefined) {
+  throw new RangeError(`Unknown region layout: ${values.regions}`);
+}
 
 interface Scenario {
   name: string;
@@ -79,6 +86,7 @@ try {
       const options: RenderBenchOptions = {
         ...scenario.options,
         forceWebGL: !values.webgpu,
+        regions,
         size: Number(values.size),
         lights: Number(values.lights),
         frames: Number(values.frames),

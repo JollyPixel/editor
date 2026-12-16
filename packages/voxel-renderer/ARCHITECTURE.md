@@ -77,6 +77,19 @@ flowchart TB
 Code: `src/view/chunks`, `src/view/meshing`, `src/view/workers`,
 `src/view/collision`.
 
+## Rendering regions
+
+`RenderRegions` draws neighbouring chunk meshes that share a material as one.
+
+- `ChunkMeshStore` keeps the source meshes, for picking, collision and the
+  inspector. `RenderRegions` alone decides which meshes show: the combined one
+  when every source is drawn, the drawn sources otherwise.
+- A changed source releases its region. The pipeline merges it again once the
+  chunk queue is empty.
+
+Code: `src/view/chunks/RenderRegions.ts`,
+`src/view/meshing/pulling/PulledChunkGeometry.ts`.
+
 ## Save and load
 
 ```mermaid

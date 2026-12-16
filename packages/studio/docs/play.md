@@ -8,7 +8,7 @@ Terms are defined in the [glossary](../GLOSSARY.md).
 The player reads `game.json`, served by `GET /api/game?start=<scene id>`: the
 start scene, a catalog of every asset the account opens at its project path,
 `artifacts`, the URL of each asset's build relative to `game.json`, and the
-project's physics and game loop settings.
+project's physics, game loop and voxel map settings.
 
 The player turns every fetch of a project path into its build URL, so a loader
 that resolves a path uses project paths. A script's build sits under

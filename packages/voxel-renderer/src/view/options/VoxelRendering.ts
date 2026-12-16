@@ -1,5 +1,7 @@
 // Import Internal Dependencies
 import type { FaceRangeRecords } from "../meshing/pulling/FaceRangeRecords.ts";
+import type { ChunkMeshStore } from "../chunks/ChunkMeshStore.ts";
+import type { RegionLayout } from "../chunks/RegionLayout.ts";
 import type {
   ChunkMaterialCache,
   MaterialCustomizerFn
@@ -11,6 +13,7 @@ export type TileMinification =
 
 export interface VoxelRenderingOptions {
   singleDrawMaxFaces?: number;
+  regions?: RegionLayout;
 
   /**
    * Chunk material type.
@@ -53,6 +56,7 @@ export interface VoxelRenderingOptions {
 export interface VoxelRenderingContext {
   materials: ChunkMaterialCache;
   records: Pick<FaceRangeRecords, "singleDrawMaxFaces">;
+  meshes: ChunkMeshStore;
   requestFrame: () => void;
   remesh: (source: string) => void;
 }
@@ -66,6 +70,7 @@ export class VoxelRendering {
   ) {
     const {
       singleDrawMaxFaces = 0,
+      regions = "off",
       tileMinification = "average",
       alphaToCoverage = false
     } = options;
@@ -73,6 +78,7 @@ export class VoxelRendering {
     this.#context = context;
     context.records.singleDrawMaxFaces = singleDrawMaxFaces;
 
+    this.regions = regions;
     this.tileMinification = tileMinification;
     this.alphaToCoverage = alphaToCoverage;
   }
@@ -91,6 +97,22 @@ export class VoxelRendering {
     if (records.singleDrawMaxFaces !== previous) {
       requestFrame();
     }
+  }
+
+  get regions(): RegionLayout {
+    return this.#context.meshes.regions.layout;
+  }
+
+  set regions(
+    value: RegionLayout
+  ) {
+    if (value === this.regions) {
+      return;
+    }
+
+    const { meshes, requestFrame } = this.#context;
+    meshes.regions.configure(value, meshes.entries());
+    requestFrame();
   }
 
   get tileMinification(): TileMinification {

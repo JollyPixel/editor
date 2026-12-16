@@ -138,10 +138,13 @@ async function play(): Promise<void> {
   const { components, loaders, usesPhysics } = Systems.contributedComponents(
     contributedRuntimePackages(contributions)
   );
-  const runtime = await Runtime.create(kCanvas, {
+  const runtime = await Runtime.create<Systems.WorldDefaultContext>(kCanvas, {
     assets: {
       catalog: game.catalog,
       loaders
+    },
+    context: {
+      voxelRegions: game.voxels.regions
     },
     ...gameLoopOptions(game.loop),
     renderer: {

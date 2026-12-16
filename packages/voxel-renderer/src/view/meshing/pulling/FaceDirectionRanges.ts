@@ -57,6 +57,19 @@ export class FaceDirectionRanges {
     return new FaceDirectionRanges(boundaries);
   }
 
+  static sum(
+    parts: Iterable<FaceDirectionRanges>
+  ): FaceDirectionRanges {
+    const boundaries = new Uint32Array(kBoundaryCount);
+    for (const part of parts) {
+      part.#boundaries.forEach((boundary, range) => {
+        boundaries[range] += boundary;
+      });
+    }
+
+    return new FaceDirectionRanges(boundaries);
+  }
+
   #boundaries: Uint32Array<ArrayBuffer>;
 
   constructor(

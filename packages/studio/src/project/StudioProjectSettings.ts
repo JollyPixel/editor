@@ -5,6 +5,7 @@ import {
   type LayersSection,
   type ProjectSections,
   type ProjectSettingsReply,
+  type VoxelsSection,
   KindFilter,
   type ProjectRights
 } from "@jolly-pixel/server";
@@ -24,10 +25,12 @@ export const KIND_FILTER_CHANGE = "kind-filter-change";
 export const GAME_CHANGE = "game-change";
 export const LINKS_CHANGE = "links-change";
 export const LAYERS_CHANGE = "layers-change";
+export const VOXELS_CHANGE = "voxels-change";
 const kStaleSettings: ApiFailureCode = "stale-settings";
 
-export interface LayerNamesSource extends EventTarget {
+export interface SharedSections extends EventTarget {
   readonly layers: LayersSection;
+  readonly voxels: VoxelsSection;
 }
 
 export type ProjectSettingsSource = Pick<
@@ -45,6 +48,7 @@ export class StudioProjectSettings extends RemoteState {
   #game: LiveSection<GameSection>;
   #links: LiveSection<ProjectLinkList>;
   #layers: LiveSection<LayersSection>;
+  #voxels: LiveSection<VoxelsSection>;
   #reading: Promise<boolean> | null = null;
 
   constructor(
@@ -67,6 +71,7 @@ export class StudioProjectSettings extends RemoteState {
       ProjectLinkList.from(sections.links)
     );
     this.#layers = new LiveSection(this, LAYERS_CHANGE, sections.layers);
+    this.#voxels = new LiveSection(this, VOXELS_CHANGE, sections.voxels);
     this.drafts = new ProjectDrafts(
       () => this.dispatchEvent(new Event(REMOTE_STATE_CHANGE))
     );
@@ -90,6 +95,10 @@ export class StudioProjectSettings extends RemoteState {
 
   get layers(): LayersSection {
     return this.#layers.value;
+  }
+
+  get voxels(): VoxelsSection {
+    return this.#voxels.value;
   }
 
   get canEdit(): boolean {
@@ -149,6 +158,7 @@ export class StudioProjectSettings extends RemoteState {
       this.#game.replace(reply.game);
       this.#links.replace(ProjectLinkList.from(reply.links));
       this.#layers.replace(reply.layers);
+      this.#voxels.replace(reply.voxels);
     });
 
     return data !== null;
