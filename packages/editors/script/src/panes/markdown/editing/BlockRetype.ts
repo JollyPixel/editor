@@ -2,11 +2,10 @@
 import {
   LINE_TAGS,
   LIST_TAGS
-} from "./blockTags.ts";
-import { CodeBlock } from "./CodeBlock.ts";
-import { fillEmptyLines } from "./emptyLines.ts";
-import { Island } from "./Island.ts";
+} from "../blocks/blockTags.ts";
+import { fillEmptyLines } from "../blocks/emptyLines.ts";
 import type { MarkdownBlockType } from "./MarkdownFormat.ts";
+import { readBlock } from "../blocks/readBlock.ts";
 
 interface BlockTags {
   readonly line: string;
@@ -41,7 +40,7 @@ export class BlockRetype {
     elements: Iterable<HTMLElement>
   ): void {
     for (const element of elements) {
-      if (CodeBlock.holds(element) || Island.holds(element)) {
+      if (!readBlock(element).flows) {
         this.#group = null;
       }
       else if (!LIST_TAGS.has(element.tagName)) {

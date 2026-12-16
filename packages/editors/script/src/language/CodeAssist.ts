@@ -32,6 +32,7 @@ export class CodeAssist {
     options: CodeAssistOptions
   ) {
     const { questions, document, room } = options;
+
     this.questions = questions;
     this.#lint = new ScriptLintFeed(room, () => document.text);
     this.#lint.on("change", (found) => this.diagnostics.replace("lint", found));

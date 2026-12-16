@@ -2,8 +2,8 @@
 import {
   highlight,
   languageNamed
-} from "../../syntax/highlight.ts";
-import { tokenClass } from "../../syntax/tokens.ts";
+} from "../../../syntax/highlight.ts";
+import { tokenClass } from "../../../syntax/tokens.ts";
 
 // CONSTANTS
 const kFenceLanguage = /(?:^|\s)language-(\S+)/;

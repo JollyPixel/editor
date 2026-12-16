@@ -1,6 +1,6 @@
 // Import Internal Dependencies
-import { Island } from "./Island.ts";
-import { MarkdownEdit } from "./MarkdownEdit.ts";
+import { MarkdownEdit } from "../blocks/MarkdownEdit.ts";
+import { readBlock } from "../blocks/readBlock.ts";
 import { VisibleText } from "./VisibleText.ts";
 
 interface SelectionMark {
@@ -74,7 +74,7 @@ export class ArticleSelection {
       .filter((element) => element instanceof HTMLElement)
       .filter((element) => range.intersectsNode(element));
     const last = covered.at(-1);
-    if (last !== undefined && covered.length > 1 && !Island.holds(last)) {
+    if (last !== undefined && covered.length > 1 && readBlock(last).flows) {
       const inLast = range.cloneRange();
       inLast.setStart(last, 0);
       if (inLast.toString() === "") {
@@ -86,9 +86,10 @@ export class ArticleSelection {
   }
 
   placeIn(
-    element: HTMLElement
+    element: HTMLElement,
+    at = 0
   ): void {
-    const { node, offset } = new VisibleText(element).pointAt(0);
+    const { node, offset } = new VisibleText(element).pointAt(at);
     const range = document.createRange();
     range.setStart(node, offset);
     this.select(range);

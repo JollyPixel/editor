@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { LINE_TAGS } from "./blockTags.ts";
+import { LINE_TAGS } from "../blocks/blockTags.ts";
 import { closestElement } from "./closestElement.ts";
 
 // CONSTANTS

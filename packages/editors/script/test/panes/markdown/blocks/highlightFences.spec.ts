@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { marked } from "marked";
 
 // Import Internal Dependencies
-import { highlightFences } from "#src/panes/markdown/highlightFences.ts";
+import { highlightFences } from "#src/panes/markdown/blocks/highlightFences.ts";
 
 function highlighted(
   html: string

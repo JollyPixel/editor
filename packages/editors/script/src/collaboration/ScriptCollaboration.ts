@@ -20,8 +20,12 @@ export interface PeerCaret {
 }
 
 export type ScriptCollaborationEvents = {
-  caretsChange: (carets: readonly PeerCaret[]) => void;
-  peersChange: (peers: readonly PresencePeer[]) => void;
+  caretsChange: (
+    carets: readonly PeerCaret[]
+  ) => void;
+  peersChange: (
+    peers: readonly PresencePeer[]
+  ) => void;
 };
 
 export interface ScriptCollaborationOptions {
@@ -42,6 +46,7 @@ export class ScriptCollaboration {
     options: ScriptCollaborationOptions
   ) {
     const { room, document } = options;
+
     this.#document = document;
     this.#channel = new PresenceChannel<ScriptCaret | null>(room, {
       key: SCRIPT_CARET_PRESENCE_KEY,
@@ -60,11 +65,13 @@ export class ScriptCollaboration {
       }
       this.#emitCarets();
     });
+
     for (const [clientId, value] of this.#channel.values) {
       if (value !== null) {
         this.#carets.set(clientId, value);
       }
     }
+
     this.#roster = new PeerRoster({
       room,
       publish: (peers) => {

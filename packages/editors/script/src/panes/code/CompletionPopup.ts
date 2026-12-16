@@ -11,17 +11,13 @@ import { styleMap } from "lit/directives/style-map.js";
 // Import Internal Dependencies
 import type { LanguageQuestions } from "../../language/languageProtocol.ts";
 import { LatestQuestion } from "../../language/LatestQuestion.ts";
-import {
-  CompletionList,
-  type AcceptedCompletion
-} from "./CompletionList.ts";
+import { CompletionList } from "./CompletionList.ts";
 import type { CodeLayout } from "./CodeViewport.ts";
+import type { ScriptField } from "./ScriptField.ts";
 
 export interface CompletionPopupSources {
   questions(): Pick<LanguageQuestions, "completions">;
-  text(): string;
-  caret(): number | null;
-  accept(accepted: AcceptedCompletion): void;
+  field: Pick<ScriptField, "lines" | "insertionPoint" | "apply">;
 }
 
 // CONSTANTS
@@ -73,11 +69,11 @@ export class CompletionPopup {
   ) {
     this.#host = host;
     this.#sources = sources;
-    this.#question = new LatestQuestion(() => sources.text());
+    this.#question = new LatestQuestion(() => sources.field.lines.text);
   }
 
   suggest(): void {
-    const caret = this.#sources.caret();
+    const caret = this.#sources.field.insertionPoint;
     if (caret === null) {
       this.close();
 
@@ -212,8 +208,9 @@ export class CompletionPopup {
   ): void {
     const list = this.#list;
     this.close();
-    if (list !== null && list.text === this.#sources.text()) {
-      this.#sources.accept(list.accept(index));
+    const { field } = this.#sources;
+    if (list !== null && list.text === field.lines.text) {
+      field.apply(list.accept(index));
     }
   }
 }

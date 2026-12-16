@@ -1,6 +1,6 @@
 // Import Internal Dependencies
-import { BLOCK_TOKENS } from "./blockTags.ts";
-import { Island } from "./Island.ts";
+import { CodeBlock } from "../blocks/CodeBlock.ts";
+import { isBlock } from "../blocks/readBlock.ts";
 
 // CONSTANTS
 const kForeignMarkup = [
@@ -20,17 +20,21 @@ export class ArticleCleanup {
 
   get needed(): boolean {
     return this.#article.querySelector(kForeignMarkup) !== null ||
-      Array.from(this.#article.childNodes).some((node) => !ArticleCleanup.#isBlock(node));
+      this.#scatteredCode().length > 0 ||
+      Array.from(this.#article.childNodes).some((node) => !isBlock(node));
   }
 
   apply(): void {
     for (const element of this.#article.querySelectorAll(kForeignMarkup)) {
       element.replaceWith(...element.childNodes);
     }
+    for (const code of this.#scatteredCode()) {
+      code.gather();
+    }
 
     let line: HTMLElement | null = null;
     for (const node of Array.from(this.#article.childNodes)) {
-      if (ArticleCleanup.#isBlock(node)) {
+      if (isBlock(node)) {
         line = null;
       }
       else if (node instanceof Text && node.data.trim() === "") {
@@ -53,9 +57,10 @@ export class ArticleCleanup {
     }
   }
 
-  static #isBlock(
-    node: Node
-  ): boolean {
-    return node instanceof HTMLElement && (BLOCK_TOKENS.has(node.tagName) || Island.holds(node));
+  #scatteredCode(): CodeBlock[] {
+    return Array.from(
+      this.#article.querySelectorAll<HTMLElement>(":scope > pre"),
+      (element) => new CodeBlock(element)
+    ).filter((code) => code.scattered);
   }
 }

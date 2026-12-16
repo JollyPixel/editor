@@ -1,19 +1,22 @@
 // Import Internal Dependencies
-import type { MarkdownBlocks } from "../MarkdownBlocks.ts";
-import { ArticleCleanup } from "./ArticleCleanup.ts";
+import type { MarkdownBlocks } from "../blocks/MarkdownBlocks.ts";
 import type { ArticleSelection } from "./ArticleSelection.ts";
 import { BlockRetype } from "./BlockRetype.ts";
 import { closestElement } from "./closestElement.ts";
-import { CodeBlock } from "./CodeBlock.ts";
-import { createDraft } from "./emptyLines.ts";
-import { Island } from "./Island.ts";
+import { CodeBlock } from "../blocks/CodeBlock.ts";
+import { createDraft } from "../blocks/emptyLines.ts";
 import type { IslandSelection } from "./IslandSelection.ts";
 import {
   INLINE_COMMANDS,
-  markdownFormatAt,
+  containerAt,
+  textStyleAt,
   type InlineFormat,
   type MarkdownBlockType
 } from "./MarkdownFormat.ts";
+import {
+  readBlock,
+  type ArticleBlock
+} from "../blocks/readBlock.ts";
 import { toggleInlineCode } from "./toggleInlineCode.ts";
 import {
   typedBlockType,
@@ -37,7 +40,6 @@ export class ArticleEditor {
   #blocks: MarkdownBlocks;
   #selection: ArticleSelection;
   #islands: IslandSelection;
-  #cleanup: ArticleCleanup;
 
   constructor(
     options: ArticleEditorOptions
@@ -46,26 +48,16 @@ export class ArticleEditor {
     this.#blocks = options.blocks;
     this.#selection = options.selection;
     this.#islands = options.islands;
-    this.#cleanup = new ArticleCleanup(options.article);
   }
 
-  tidy(): void {
-    if (this.#cleanup.needed) {
-      this.#selection.keepThrough(() => this.#cleanup.apply());
-    }
-    this.#blocks.pad();
-  }
-
-  intercepts(
+  handle(
     event: InputEvent
   ): boolean {
     const { range } = this.#selection;
     if (range === null) {
       return false;
     }
-    if (this.#islands.current !== null && event.inputType.startsWith("insert")) {
-      this.clearIsland();
-
+    if (event.inputType.startsWith("insert") && this.#islands.clear()) {
       return false;
     }
 
@@ -75,16 +67,22 @@ export class ArticleEditor {
       case "insertParagraph":
         return this.#breakLine(range);
       case "insertLineBreak":
-        return this.#insertInCode(range, "\n") || markdownFormatAt(range).style.startsWith("heading-");
+        return this.#insert(range, "\n") || textStyleAt(range).startsWith("heading-");
       case "deleteContentBackward":
+      case "deleteWordBackward":
+      case "deleteSoftLineBackward":
+      case "deleteHardLineBackward":
         return range.collapsed && this.#deleteBackward(range);
       case "deleteContentForward":
+      case "deleteWordForward":
+      case "deleteSoftLineForward":
+      case "deleteHardLineForward":
         return range.collapsed && this.#deleteForward(range);
       case "formatBold":
-        return markdownFormatAt(range).style !== "paragraph";
+        return textStyleAt(range) !== "paragraph";
       case "formatItalic":
       case "formatStrikeThrough":
-        return markdownFormatAt(range).style === "code";
+        return textStyleAt(range) === "code";
       case "formatUnderline":
       case "insertFromDrop":
       case "deleteByDrag":
@@ -97,10 +95,10 @@ export class ArticleEditor {
   paste(
     text: string
   ): void {
-    this.clearIsland();
+    this.#islands.clear();
     const { range } = this.#selection;
     const pasted = text.replace(/\r\n?/g, "\n");
-    if (range === null || this.#insertInCode(range, pasted)) {
+    if (range === null || this.#insert(range, pasted)) {
       return;
     }
 
@@ -144,12 +142,12 @@ export class ArticleEditor {
     const items = blocks
       .flatMap((block) => Array.from(block.children))
       .filter((child) => range.intersectsNode(child));
-    this.#retype(blocks, markdownFormatAt(range).container === type ? "paragraph" : type, items);
+    this.#retype(blocks, containerAt(range) === type ? "paragraph" : type, items);
   }
 
   linkTarget(): LinkTarget | null {
     const range = this.#selection.recall();
-    if (range === null || markdownFormatAt(range).style === "code") {
+    if (range === null || textStyleAt(range) === "code") {
       return null;
     }
 
@@ -176,7 +174,6 @@ export class ArticleEditor {
     const anchor = closestElement(range.startContainer, "a");
     if (anchor !== null) {
       anchor.setAttribute("href", url);
-      this.#blocks.touch(anchor);
     }
     else if (range.collapsed) {
       const inserted = document.createElement("a");
@@ -199,22 +196,6 @@ export class ArticleEditor {
     }
   }
 
-  clearIsland(): void {
-    const island = this.#islands.current;
-    if (island !== null) {
-      this.#islands.release();
-      this.#clear(island.element);
-    }
-  }
-
-  #clear(
-    block: HTMLElement
-  ): void {
-    const draft = createDraft();
-    block.replaceWith(draft);
-    this.#selection.placeIn(draft);
-  }
-
   #retype(
     blocks: readonly HTMLElement[],
     type: MarkdownBlockType,
@@ -226,7 +207,7 @@ export class ArticleEditor {
   #applyMarker(
     range: Range
   ): boolean {
-    const line = this.#blocks.holding(range.startContainer);
+    const line = this.#blocks.holding(range.startContainer)?.element;
     if (line?.tagName !== "P") {
       return false;
     }
@@ -250,11 +231,11 @@ export class ArticleEditor {
   #breakLine(
     range: Range
   ): boolean {
-    if (this.#insertInCode(range, "\n")) {
+    if (this.#insert(range, "\n")) {
       return true;
     }
-    const block = this.#blocks.holding(range.startContainer);
-    if (block === null || !range.collapsed) {
+    const block = this.#blocks.holding(range.startContainer)?.element;
+    if (block === undefined || !range.collapsed) {
       return false;
     }
 
@@ -296,16 +277,16 @@ export class ArticleEditor {
     this.#selection.placeIn(draft);
   }
 
-  #insertInCode(
+  #insert(
     range: Range,
     text: string
   ): boolean {
-    const element = closestElement(range.startContainer, "pre");
-    if (element === null || !element.contains(range.endContainer)) {
+    const caret = this.#blocks.holding(range.startContainer)?.insert(text, range) ?? null;
+    if (caret === null) {
       return false;
     }
 
-    this.#selection.select(new CodeBlock(element).insert(text, range));
+    this.#selection.select(caret);
 
     return true;
   }
@@ -318,30 +299,41 @@ export class ArticleEditor {
       return false;
     }
 
+    const { element } = block;
     const item = closestElement(range.startContainer, "li");
-    if (item?.parentElement === block && ArticleEditor.#isEmpty(ArticleEditor.#before(item, range))) {
-      this.#retype([block], "paragraph", [item]);
+    if (item?.parentElement === element && ArticleEditor.#isEmpty(ArticleEditor.#before(item, range))) {
+      this.#retype([element], "paragraph", [item]);
 
       return true;
     }
-    if (!ArticleEditor.#isEmpty(ArticleEditor.#before(block, range))) {
+    const before = ArticleEditor.#before(element, range);
+    if (!ArticleEditor.#isEmpty(before) || (block.kind === "code" && before.toString() !== "")) {
       return false;
     }
 
-    const isCode = CodeBlock.holds(block);
-    const text = isCode ? new CodeBlock(block).text : block.textContent;
-    if (block.tagName !== "P" && text === "" && block.querySelector("img") === null) {
-      this.#clear(block);
+    if (element.tagName !== "P" && block.empty) {
+      const draft = createDraft();
+      element.replaceWith(draft);
+      this.#selection.placeIn(draft);
 
       return true;
     }
-    if (block.tagName === "BLOCKQUOTE") {
-      this.#retype([block], "paragraph");
+    if (element.tagName === "BLOCKQUOTE") {
+      this.#retype([element], "paragraph");
 
       return true;
     }
 
-    return this.#selectIsland(block.previousElementSibling) || isCode;
+    const previous = element.previousElementSibling;
+    const above = previous instanceof HTMLElement ? readBlock(previous) : null;
+    if (block.empty && above?.kind === "code") {
+      element.remove();
+      this.#selection.placeIn(above.element, above.text.length);
+
+      return true;
+    }
+
+    return this.#stopsAt(block, above);
   }
 
   #deleteForward(
@@ -353,25 +345,24 @@ export class ArticleEditor {
     }
 
     const after = range.cloneRange();
-    after.setEnd(block, block.childNodes.length);
+    after.setEnd(block.element, block.element.childNodes.length);
     if (!ArticleEditor.#isEmpty(after)) {
       return false;
     }
-    const next = block.nextElementSibling;
+    const next = block.element.nextElementSibling;
 
-    return this.#selectIsland(next) || CodeBlock.holds(block) || (next !== null && CodeBlock.holds(next));
+    return this.#stopsAt(block, next instanceof HTMLElement ? readBlock(next) : null);
   }
 
-  #selectIsland(
-    element: Element | null
+  #stopsAt(
+    block: ArticleBlock,
+    beside: ArticleBlock | null
   ): boolean {
-    if (!(element instanceof HTMLElement && Island.holds(element))) {
-      return false;
+    if (beside?.kind === "island") {
+      this.#islands.select(beside);
     }
 
-    this.#islands.select(new Island(element));
-
-    return true;
+    return !block.flows || beside?.flows === false;
   }
 
   static #isEmpty(

@@ -1,18 +1,26 @@
 // Import Internal Dependencies
-import type { MarkdownBlocks } from "../MarkdownBlocks.ts";
+import {
+  inputHistoryStep,
+  keyHistoryStep
+} from "../../../text/historyStep.ts";
+import {
+  readBlock,
+  type ArticleBlock
+} from "../blocks/readBlock.ts";
+import type { MarkdownBlocks } from "../blocks/MarkdownBlocks.ts";
 import { ArticleEditor } from "./ArticleEditor.ts";
 import { ArticleSelection } from "./ArticleSelection.ts";
-import { closestElement } from "./closestElement.ts";
-import { CodeBlock } from "./CodeBlock.ts";
-import { Island } from "./Island.ts";
+import { ArticleTransaction } from "./ArticleTransaction.ts";
+import { EditedCode } from "./EditedCode.ts";
 import { IslandSelection } from "./IslandSelection.ts";
+import type { MarkdownEdit } from "../blocks/MarkdownEdit.ts";
 import {
   MarkdownEditEvent,
   MarkdownHistoryEvent
 } from "./MarkdownEditEvent.ts";
 import {
   PLAIN_FORMAT,
-  markdownFormatAt
+  selectedFormat
 } from "./MarkdownFormat.ts";
 import "./MarkdownLinkField.ts";
 import "./MarkdownToolbar.ts";
@@ -24,19 +32,6 @@ export interface EditingSessionOptions {
   blocks: MarkdownBlocks;
 }
 
-// CONSTANTS
-const kMoveKeys = new Set([
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "End",
-  "Escape",
-  "Home",
-  "PageDown",
-  "PageUp"
-]);
-
 export class EditingSession {
   #view: HTMLElement;
   #root: ShadowRoot;
@@ -47,8 +42,8 @@ export class EditingSession {
   #selection: ArticleSelection;
   #islands: IslandSelection;
   #editor: ArticleEditor;
-  #editedCode: HTMLElement | null = null;
-  #rendering = false;
+  #transaction: ArticleTransaction;
+  #editedCode: EditedCode;
   #listening = new AbortController();
 
   constructor(
@@ -60,21 +55,34 @@ export class EditingSession {
     this.#article = article;
     this.#blocks = blocks;
     this.#selection = new ArticleSelection(root, article);
-    this.#islands = new IslandSelection(this.#selection);
+    this.#islands = new IslandSelection({
+      blocks,
+      selection: this.#selection
+    });
     this.#editor = new ArticleEditor({
       article,
       blocks,
       selection: this.#selection,
       islands: this.#islands
     });
+    this.#transaction = new ArticleTransaction({
+      article,
+      blocks,
+      selection: this.#selection,
+      committed: (edit) => this.#announce(edit)
+    });
+    this.#editedCode = new EditedCode({
+      blocks,
+      transaction: this.#transaction
+    });
     this.#toolbar.actions = {
-      format: (format) => this.#run(() => this.#editor.format(format)),
-      retype: (type) => this.#run(() => this.#editor.retype(type)),
+      format: (format) => this.#transaction.run(() => this.#editor.format(format)),
+      retype: (type) => this.#transaction.run(() => this.#editor.retype(type)),
       openLink: () => this.#openLink()
     };
     this.#linkField.actions = {
-      link: (url) => this.#run(() => this.#editor.link(url)),
-      unlink: () => this.#run(() => this.#editor.unlink()),
+      link: (url) => this.#transaction.run(() => this.#editor.link(url)),
+      unlink: () => this.#transaction.run(() => this.#editor.unlink()),
       cancelled: () => {
         this.#selection.recall();
       }
@@ -113,30 +121,22 @@ export class EditingSession {
     document.addEventListener("selectionchange", this.#onSelectionChange, { signal });
   }
 
-  #run(
-    command: () => void
-  ): void {
-    command();
-    this.#sync();
-  }
-
   #replace(
     change: () => void
   ): void {
-    this.#rendering = true;
-    try {
-      this.#selection.keepThrough(change);
-    }
-    finally {
-      this.#rendering = false;
-    }
+    this.#transaction.replace(change);
     this.#showWritable();
   }
 
-  #sync(): void {
-    const edit = this.#blocks.absorb();
+  #announce(
+    edit: MarkdownEdit
+  ): void {
     this.#showEmpty();
     if (!edit.empty) {
+      const { range } = this.#selection;
+      if (range !== null) {
+        this.#editedCode.note(range.startContainer);
+      }
       this.#view.dispatchEvent(new MarkdownEditEvent(edit));
     }
     this.#showFormat();
@@ -169,7 +169,7 @@ export class EditingSession {
 
   #showFormat(): void {
     const { range } = this.#selection;
-    this.#toolbar.format = range === null ? PLAIN_FORMAT : markdownFormatAt(range);
+    this.#toolbar.format = range === null ? PLAIN_FORMAT : selectedFormat(range);
   }
 
   #openLink(): void {
@@ -179,57 +179,46 @@ export class EditingSession {
     }
   }
 
-  #openIsland(
-    island: Island
+  #leaveField(
+    block: ArticleBlock
   ): void {
-    this.#islands.release();
-    island.openSource();
-  }
+    if (block.kind !== "island") {
+      this.#selection.placeIn(block.element);
 
-  #leaveCode(
-    caret: Node | null
-  ): void {
-    const code = this.#editedCode;
-    if (code === null || (caret !== null && code.contains(caret))) {
       return;
     }
 
-    this.#editedCode = null;
-    if (code.isConnected) {
-      this.#run(() => new CodeBlock(code).recolor());
+    const index = Array.from(this.#article.children).indexOf(block.element);
+    this.#replace(() => this.#blocks.settle());
+    const settled = this.#article.children[index];
+    if (!(settled instanceof HTMLElement)) {
+      return;
+    }
+    const shown = readBlock(settled);
+    if (shown.kind === "island") {
+      this.#islands.select(shown);
+    }
+    else {
+      this.#selection.placeIn(settled);
     }
   }
 
   readonly #onInput = (
     event: Event
   ): void => {
-    const { target } = event;
-    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-      const block = this.#blocks.holding(target);
-      if (block === null) {
-        return;
-      }
-      if (target instanceof HTMLInputElement) {
-        new CodeBlock(block).language = target.value;
-        this.#editedCode = block;
-      }
-      this.#run(() => this.#blocks.touch(block));
-
-      return;
+    if (event.target instanceof HTMLInputElement) {
+      this.#editedCode.note(event.target);
     }
-
-    if (!(event instanceof InputEvent && event.isComposing)) {
-      this.#editor.tidy();
+    if (event instanceof InputEvent && event.isComposing) {
+      this.#transaction.commitComposing();
     }
-    const { range } = this.#selection;
-    if (range !== null) {
-      this.#editedCode = closestElement(range.startContainer, "pre") ?? this.#editedCode;
+    else {
+      this.#transaction.commit();
     }
-    this.#sync();
   };
 
   readonly #onCompositionEnd = (): void => {
-    this.#run(() => this.#editor.tidy());
+    this.#transaction.commit();
   };
 
   readonly #onBeforeInput = (
@@ -239,13 +228,14 @@ export class EditingSession {
       return;
     }
 
-    if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+    const step = inputHistoryStep(event);
+    if (step !== null) {
       event.preventDefault();
-      this.#view.dispatchEvent(new MarkdownHistoryEvent(event.inputType === "historyUndo" ? "undo" : "redo"));
+      this.#view.dispatchEvent(new MarkdownHistoryEvent(step));
     }
-    else if (!event.isComposing && this.#editor.intercepts(event)) {
+    else if (!event.isComposing && this.#editor.handle(event)) {
       event.preventDefault();
-      this.#sync();
+      this.#transaction.commit();
     }
   };
 
@@ -259,32 +249,25 @@ export class EditingSession {
       const block = event.target instanceof Node ? this.#blocks.holding(event.target) : null;
       if (event.key === "Escape" && block !== null) {
         event.preventDefault();
-        this.#selection.placeIn(this.#article);
+        this.#leaveField(block);
       }
 
       return;
     }
 
-    const command = event.ctrlKey || event.metaKey;
-    const key = event.key.toLowerCase();
-    if (kMoveKeys.has(event.key) || (command && key === "a")) {
-      this.#islands.release();
-      this.#showFormat();
-    }
-    const island = this.#islands.current;
-    if (island !== null && event.key === "Enter") {
+    if (this.#islands.key(event)) {
       event.preventDefault();
-      this.#openIsland(island);
+      this.#transaction.commit();
+
+      return;
     }
-    else if (island !== null && (event.key === "Backspace" || event.key === "Delete")) {
+
+    const step = keyHistoryStep(event);
+    if (step !== null) {
       event.preventDefault();
-      this.#run(() => this.#editor.clearIsland());
+      this.#view.dispatchEvent(new MarkdownHistoryEvent(step));
     }
-    else if (command && (key === "z" || key === "y")) {
-      event.preventDefault();
-      this.#view.dispatchEvent(new MarkdownHistoryEvent(key === "y" || event.shiftKey ? "redo" : "undo"));
-    }
-    else if (command && event.shiftKey && key === "k") {
+    else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "k") {
       event.preventDefault();
       this.#openLink();
     }
@@ -298,16 +281,13 @@ export class EditingSession {
     }
 
     event.preventDefault();
-    this.#run(() => this.#editor.paste(event.clipboardData?.getData("text/plain") ?? ""));
+    this.#transaction.run(() => this.#editor.paste(event.clipboardData?.getData("text/plain") ?? ""));
   };
 
   readonly #onPointerDown = (
     event: PointerEvent
   ): void => {
-    const island = this.#islands.current;
-    if (island !== null && !event.composedPath().includes(island.element)) {
-      this.#islands.release();
-    }
+    this.#islands.pointerDown(event.composedPath());
   };
 
   readonly #onClick = (
@@ -321,26 +301,14 @@ export class EditingSession {
     if (path.some((target) => target instanceof HTMLAnchorElement)) {
       event.preventDefault();
     }
-    const block = path[0] instanceof Node ? this.#blocks.holding(path[0]) : null;
-    if (block === null || !Island.holds(block)) {
-      return;
-    }
-
-    const island = new Island(block);
-    if (Island.opensSource(path[0])) {
-      this.#openIsland(island);
-    }
-    else if (!island.open) {
-      this.#islands.select(island);
-      this.#showFormat();
-    }
+    this.#islands.click(path[0]);
   };
 
   readonly #onFocusOut = (
     event: FocusEvent
   ): void => {
     const next = event.relatedTarget;
-    if (this.#rendering || !document.hasFocus()) {
+    if (this.#transaction.replacing || !document.hasFocus()) {
       return;
     }
 
@@ -350,7 +318,7 @@ export class EditingSession {
       }
     }
     else if (next !== this.#toolbar && next !== this.#linkField) {
-      this.#leaveCode(null);
+      this.#editedCode.recolor(null);
       this.#islands.release();
       this.#replace(() => this.#blocks.settle());
       this.#showFormat();
@@ -364,7 +332,7 @@ export class EditingSession {
     }
 
     this.#selection.remember();
-    this.#leaveCode(range.startContainer);
+    this.#editedCode.recolor(range.startContainer);
     this.#showFormat();
   };
 }

@@ -15,17 +15,18 @@ import {
   BlockSequence,
   type PlacedBlock
 } from "./BlockSequence.ts";
-import { BLOCK_TOKENS } from "./editing/blockTags.ts";
-import { CodeBlock } from "./editing/CodeBlock.ts";
-import {
-  createDraft,
-  fillEmptyLines
-} from "./editing/emptyLines.ts";
-import { Island } from "./editing/Island.ts";
-import { MarkdownEdit } from "./editing/MarkdownEdit.ts";
-import { MarkdownWriter } from "./editing/MarkdownWriter.ts";
+import { BLOCK_TOKENS } from "./blockTags.ts";
+import { createDraft } from "./emptyLines.ts";
+import { Island } from "./Island.ts";
+import { MarkdownEdit } from "./MarkdownEdit.ts";
 import { MarkdownRenderer } from "./MarkdownRenderer.ts";
 import { leavesElementsOpen } from "./rawHtml.ts";
+import {
+  readBlock,
+  type ArticleBlock
+} from "./readBlock.ts";
+import { topmostElement } from "./topmostElement.ts";
+import { TouchedElements } from "./TouchedElements.ts";
 
 export interface MarkdownBlocksOptions {
   editable: boolean;
@@ -34,12 +35,11 @@ export interface MarkdownBlocksOptions {
 export class MarkdownBlocks {
   #article: HTMLElement;
   #editable: boolean;
+  #touched: TouchedElements;
   #sequence = new BlockSequence();
   #blockwise = true;
   #markdown = "";
   #links = "{}";
-  #touched = new Set<HTMLElement>();
-  #observer = new MutationObserver((records) => this.#note(records));
 
   constructor(
     article: HTMLElement,
@@ -47,13 +47,7 @@ export class MarkdownBlocks {
   ) {
     this.#article = article;
     this.#editable = options.editable;
-    if (options.editable) {
-      this.#observer.observe(article, {
-        characterData: true,
-        childList: true,
-        subtree: true
-      });
-    }
+    this.#touched = new TouchedElements(article);
   }
 
   get markdown(): string {
@@ -67,59 +61,54 @@ export class MarkdownBlocks {
   render(
     markdown: string
   ): void {
-    this.#note(this.#observer.takeRecords());
     this.#place(markdown, this.#sequence.surviving(MarkdownEdit.between(this.#markdown, markdown)));
   }
 
   settle(): void {
-    this.#note(this.#observer.takeRecords());
     this.#place(this.#markdown, this.#sequence.placed.filter(({ block }) => !isHeld(block)));
   }
 
   absorb(): MarkdownEdit {
-    this.#note(this.#observer.takeRecords());
     const previous = this.#markdown;
-    this.#sequence = this.#sequence.rewrite(
-      Array.from(this.#article.children).filter((element) => element instanceof HTMLElement),
-      (element, known) => (
-        known !== undefined && !this.#touched.has(element) ? known : MarkdownBlocks.#write(element, known)
-      )
-    );
-    this.#markdown = this.#sequence.markdown;
-    this.#touched.clear();
+    this.#readArticle();
 
     return MarkdownEdit.between(previous, this.#markdown);
   }
 
-  touch(
-    node: Node
-  ): void {
-    const element = this.holding(node);
-    if (element !== null) {
-      this.#touched.add(element);
-    }
-  }
-
   holding(
     node: Node
-  ): HTMLElement | null {
-    let current: Node | null = node;
-    while (current !== null && current.parentNode !== this.#article) {
-      current = current.parentNode;
-    }
+  ): ArticleBlock | null {
+    const element = topmostElement(this.#article, node);
 
-    return current instanceof HTMLElement ? current : null;
-  }
-
-  pad(): void {
-    const last = this.#article.lastElementChild;
-    if (last === null || CodeBlock.holds(last) || Island.holds(last)) {
-      this.#article.append(createDraft());
-    }
+    return element === null ? null : readBlock(element);
   }
 
   dispose(): void {
-    this.#observer.disconnect();
+    this.#touched.dispose();
+  }
+
+  #readArticle(): void {
+    const last = this.#article.lastElementChild;
+    if (!(last instanceof HTMLElement) || !readBlock(last).flows) {
+      this.#article.append(createDraft());
+    }
+
+    this.#sequence = this.#sequence.rewrite(
+      Array.from(this.#article.children).filter((element) => element instanceof HTMLElement),
+      (element, known) => {
+        if (known !== undefined && !isHeld(known) && !this.#touched.has(element)) {
+          return known;
+        }
+        const content = readBlock(element);
+
+        return {
+          raw: content.markdown(known?.raw),
+          content
+        };
+      }
+    );
+    this.#markdown = this.#sequence.markdown;
+    this.#touched.forget();
   }
 
   #place(
@@ -128,14 +117,15 @@ export class MarkdownBlocks {
   ): void {
     const tokens = marked.lexer(markdown);
     const links = JSON.stringify(tokens.links);
-    const reusable = links === this.#links;
+    const sameLinks = links === this.#links;
     this.#markdown = markdown;
     this.#links = links;
     this.#blockwise = !tokens.some(leavesElementsOpen);
     if (this.#blockwise) {
+      const reusable = ({ content }: ShownBlock) => sameLinks && !this.#touched.has(content.element);
       const plan = new BlockReuse({
-        kept: reusable ? survivors.filter(({ block }) => !this.#touched.has(block.element)) : [],
-        candidates: reusable ? this.#sequence.shown.filter((block) => !this.#touched.has(block.element)) : []
+        kept: survivors.filter(({ block }) => isHeld(block) || reusable(block)),
+        candidates: this.#sequence.shown.filter(reusable)
       }).plan(markdown, tokens);
       const rendered = MarkdownRenderer.blocks(
         plan.filter((entry) => "token" in entry).map((entry) => entry.token),
@@ -150,20 +140,18 @@ export class MarkdownBlocks {
       }));
       this.#arrange();
       if (this.#editable) {
-        this.pad();
-        this.absorb();
+        this.#readArticle();
       }
     }
     else {
       this.#sequence = new BlockSequence();
       this.#article.replaceChildren(MarkdownRenderer.page(tokens));
     }
-    this.#observer.takeRecords();
-    this.#touched.clear();
+    this.#touched.forget();
   }
 
   #arrange(): void {
-    const elements = this.#sequence.shown.map(({ element }) => element);
+    const elements = this.#sequence.shown.map(({ content }) => content.element);
     const placed = new Set<Node>(elements);
     for (const node of Array.from(this.#article.childNodes)) {
       if (!placed.has(node)) {
@@ -199,69 +187,15 @@ export class MarkdownBlocks {
     );
     const written = alone &&
       BLOCK_TOKENS.get(element.tagName) === token.type &&
-      (CodeBlock.holds(element) || MarkdownWriter.canWrite(element));
-    if (!written) {
-      const island = Island.wrap(wrapper.childNodes);
-      if (this.#editable) {
-        new Island(island).enableEditing(raw);
-      }
-
-      return {
-        kind: "island",
-        raw,
-        element: island
-      };
-    }
-
+      readBlock(element).writable;
+    const content = readBlock(written ? element : Island.wrap(wrapper.childNodes));
     if (this.#editable) {
-      if (CodeBlock.holds(element)) {
-        const info = "lang" in token && typeof token.lang === "string" ? token.lang : "";
-        new CodeBlock(element).enableEditing(info);
-      }
-      else {
-        fillEmptyLines(element);
-      }
+      content.enableEditing(raw);
     }
 
     return {
-      kind: "text",
       raw,
-      element
+      content
     };
-  }
-
-  #note(
-    records: readonly MutationRecord[]
-  ): void {
-    for (const { target } of records) {
-      this.touch(target);
-    }
-  }
-
-  static #write(
-    element: HTMLElement,
-    known: ShownBlock | undefined
-  ): ShownBlock {
-    if (Island.holds(element)) {
-      return {
-        kind: "island",
-        raw: new Island(element).source,
-        element
-      };
-    }
-
-    const raw = MarkdownWriter.block(element, known?.raw);
-
-    return raw === "" ?
-      {
-        kind: "draft",
-        raw,
-        element
-      } :
-      {
-        kind: "text",
-        raw,
-        element
-      };
   }
 }

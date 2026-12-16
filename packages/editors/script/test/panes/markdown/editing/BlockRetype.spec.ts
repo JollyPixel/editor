@@ -7,9 +7,9 @@ import { marked } from "marked";
 
 // Import Internal Dependencies
 import { BlockRetype } from "#src/panes/markdown/editing/BlockRetype.ts";
-import { Island } from "#src/panes/markdown/editing/Island.ts";
+import { Island } from "#src/panes/markdown/blocks/Island.ts";
 import type { MarkdownBlockType } from "#src/panes/markdown/editing/MarkdownFormat.ts";
-import { MarkdownWriter } from "#src/panes/markdown/editing/MarkdownWriter.ts";
+import { readBlock } from "#src/panes/markdown/blocks/readBlock.ts";
 
 function rendered(
   markdown: string
@@ -33,7 +33,11 @@ function retype(
 
   return Array.from(
     article.children,
-    (element) => (Island.holds(element) ? "island" : MarkdownWriter.block(element))
+    (element) => {
+      assert.ok(element instanceof HTMLElement);
+
+      return Island.holds(element) ? "island" : readBlock(element).markdown();
+    }
   ).join("\n\n");
 }
 

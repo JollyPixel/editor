@@ -6,18 +6,18 @@ import assert from "node:assert/strict";
 import { marked } from "marked";
 
 // Import Internal Dependencies
-import type { ShownBlock } from "#src/panes/markdown/Block.ts";
-import { BlockReuse } from "#src/panes/markdown/BlockReuse.ts";
-import type { PlacedBlock } from "#src/panes/markdown/BlockSequence.ts";
-import { Island } from "#src/panes/markdown/editing/Island.ts";
+import type { ShownBlock } from "#src/panes/markdown/blocks/Block.ts";
+import { BlockReuse } from "#src/panes/markdown/blocks/BlockReuse.ts";
+import type { PlacedBlock } from "#src/panes/markdown/blocks/BlockSequence.ts";
+import { Island } from "#src/panes/markdown/blocks/Island.ts";
+import { readBlock } from "#src/panes/markdown/blocks/readBlock.ts";
 
 function text(
   raw: string
 ): ShownBlock {
   return {
-    kind: "text",
     raw,
-    element: document.createElement("p")
+    content: readBlock(document.createElement("p"))
   };
 }
 
@@ -56,18 +56,13 @@ describe("BlockReuse.plan", () => {
   });
 
   test("keeps a draft and an open source where they are", () => {
-    const draft: ShownBlock = {
-      kind: "draft",
-      raw: "",
-      element: document.createElement("p")
-    };
-    const table = Island.wrap([document.createElement("table")]);
-    new Island(table).enableEditing("| a |\n| - |");
-    new Island(table).openSource();
+    const draft = text("");
+    const table = new Island(Island.wrap([document.createElement("table")]));
+    table.enableEditing("| a |\n| - |");
+    table.openSource();
     const open: ShownBlock = {
-      kind: "island",
       raw: "| a |\n| - |",
-      element: table
+      content: table
     };
     const planned = plan("One\n\n| a |\n| - |\n\nTwo", [
       { at: 3, block: draft },

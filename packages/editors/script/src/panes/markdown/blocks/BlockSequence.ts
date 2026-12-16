@@ -5,7 +5,7 @@ import {
   type HiddenBlock,
   type ShownBlock
 } from "./Block.ts";
-import type { MarkdownEdit } from "./editing/MarkdownEdit.ts";
+import type { MarkdownEdit } from "./MarkdownEdit.ts";
 
 export interface PlacedBlock {
   readonly at: number;
@@ -16,13 +16,6 @@ export type BlockWriter = (
   element: HTMLElement,
   known: ShownBlock | undefined
 ) => ShownBlock;
-
-interface Gap {
-  readonly between: readonly Block[];
-  readonly fresh: boolean;
-  readonly follows: boolean;
-  readonly precedes: boolean;
-}
 
 // CONSTANTS
 const kSeparator: HiddenBlock = {
@@ -85,7 +78,7 @@ export class BlockSequence {
     write: BlockWriter
   ): BlockSequence {
     const indexes = new Map(this.#blocks.flatMap(
-      (block, index) => (isShown(block) ? [[block.element, { block, index }] as const] : [])
+      (block, index) => (isShown(block) ? [[block.content.element, { block, index }] as const] : [])
     ));
     const next: Block[] = [];
     let seen = -1;
@@ -101,52 +94,59 @@ export class BlockSequence {
       }
 
       const fresh = known === undefined || known.block.raw === "";
-      next.push(
-        ...BlockSequence.#gap({
-          between: this.#blocks.slice(seen + 1, known?.index ?? seen + 1),
-          fresh: fresh || followsFresh,
-          follows,
-          precedes: true
-        }),
-        block
-      );
+      const between = this.#blocks.slice(seen + 1, known?.index ?? seen + 1);
+      if (fresh || followsFresh || BlockSequence.#lostBlock(between)) {
+        const comments = BlockSequence.#comments(between, follows);
+        next.push(...comments);
+        if (follows || comments.length > 0) {
+          next.push(kSeparator);
+        }
+      }
+      else {
+        next.push(...between.filter((passed) => !isShown(passed)));
+      }
+      next.push(block);
       seen = known?.index ?? seen;
       follows = true;
       followsFresh = fresh;
     }
-    next.push(...BlockSequence.#gap({
-      between: this.#blocks.slice(seen + 1),
-      fresh: followsFresh,
-      follows,
-      precedes: false
-    }));
+
+    const rest = this.#blocks.slice(seen + 1);
+    if (followsFresh || BlockSequence.#lostBlock(rest)) {
+      const last = rest.at(-1);
+      next.push(...BlockSequence.#comments(rest, follows));
+      if (last !== undefined && !isShown(last) && last.kind === "space") {
+        next.push(last);
+      }
+    }
+    else {
+      next.push(...rest.filter((passed) => !isShown(passed)));
+    }
 
     return new BlockSequence(next);
   }
 
-  static #gap(
-    gap: Gap
+  static #lostBlock(
+    between: readonly Block[]
+  ): boolean {
+    return between.some((block) => isShown(block) && block.raw !== "");
+  }
+
+  static #comments(
+    between: readonly Block[],
+    follows: boolean
   ): HiddenBlock[] {
-    const { between, fresh, follows, precedes } = gap;
-    const hidden = between.filter((block) => !isShown(block));
-    if (!fresh && between.every((block) => !isShown(block) || block.raw === "")) {
-      return hidden;
+    const comments: HiddenBlock[] = [];
+    for (const block of between) {
+      if (isShown(block) || block.kind === "space") {
+        continue;
+      }
+      if (follows || comments.length > 0) {
+        comments.push(kSeparator);
+      }
+      comments.push(block);
     }
 
-    const blocks = follows ? [kSeparator] : [];
-    for (const block of hidden) {
-      if (block.kind === "hidden") {
-        blocks.push(block, kSeparator);
-      }
-    }
-    if (!precedes) {
-      blocks.pop();
-      const last = between.at(-1);
-      if (last?.kind === "space") {
-        blocks.push(last);
-      }
-    }
-
-    return blocks;
+    return comments;
   }
 }

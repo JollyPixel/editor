@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { Island } from "#src/panes/markdown/editing/Island.ts";
+import { Island } from "#src/panes/markdown/blocks/Island.ts";
 
 describe("Island", () => {
   test("carries its source, then the one typed in its field", () => {

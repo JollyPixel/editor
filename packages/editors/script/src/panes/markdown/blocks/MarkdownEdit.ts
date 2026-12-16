@@ -1,24 +1,12 @@
+// Import Internal Dependencies
+import { changedSpan } from "../../../text/changedSpan.ts";
+
 export class MarkdownEdit {
   static between(
     before: string,
     after: string
   ): MarkdownEdit {
-    const limit = Math.min(before.length, after.length);
-    let start = 0;
-    while (start < limit && before[start] === after[start]) {
-      start++;
-    }
-
-    let beforeEnd = before.length;
-    let afterEnd = after.length;
-    while (
-      beforeEnd > start &&
-      afterEnd > start &&
-      before[beforeEnd - 1] === after[afterEnd - 1]
-    ) {
-      beforeEnd--;
-      afterEnd--;
-    }
+    const { start, beforeEnd, afterEnd } = changedSpan(before, after);
 
     return new MarkdownEdit(
       start,

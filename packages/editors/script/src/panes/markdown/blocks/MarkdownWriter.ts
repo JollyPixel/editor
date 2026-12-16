@@ -1,12 +1,13 @@
 // Import Internal Dependencies
 import { HEADING_TAGS } from "./blockTags.ts";
-import { CodeBlock } from "./CodeBlock.ts";
 
 // CONSTANTS
 const kHardBreak = "\\\n";
 const kAlwaysEscaped = /[\\`*[\]<~]/g;
 const kWordUnderscore = /(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
 const kLineStartMarker = /^(\s*)(#{1,6}(?=\s|$)|>|[-+](?=\s|$)|[-=]{2,}(?=\s*$)|\d+(?=[.)](?:\s|$)))/gm;
+const kEntity = /&(?=#\d+;|#x[\da-f]+;|[a-z][\da-z]*;)/gi;
+const kClosingHashes = /(?<=\s)#+$/;
 const kNoBreakSpace = /\u00A0/g;
 const kHeading = /^H([1-6])$/;
 const kListItemMarker = /^\s*([-+*]|\d+[.)])/;
@@ -55,6 +56,7 @@ export class MarkdownWriter {
     return text
       .replace(kNoBreakSpace, " ")
       .replace(kAlwaysEscaped, "\\$&")
+      .replace(kEntity, "\\&")
       .replace(kWordUnderscore, "\\_")
       .replace(
         kLineStartMarker,
@@ -96,7 +98,8 @@ export class MarkdownWriter {
     if (heading !== null) {
       const line = MarkdownWriter.#line(element.childNodes)
         .replaceAll(kHardBreak, " ")
-        .replaceAll("\n", " ");
+        .replaceAll("\n", " ")
+        .replace(kClosingHashes, "\\$&");
 
       return `${"#".repeat(Number(heading[1]))} ${line}`.trimEnd();
     }
@@ -126,8 +129,6 @@ export class MarkdownWriter {
           .map((line) => (line === "" ? ">" : `> ${line}`))
           .join("\n");
       }
-      case "PRE":
-        return element instanceof HTMLElement ? new CodeBlock(element).markdown(original) : original;
       default:
         return MarkdownWriter.#line(element.childNodes);
     }

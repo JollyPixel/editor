@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import type {
   HiddenBlock,
   ShownBlock
-} from "#src/panes/markdown/Block.ts";
-import { BlockSequence } from "#src/panes/markdown/BlockSequence.ts";
-import { MarkdownEdit } from "#src/panes/markdown/editing/MarkdownEdit.ts";
+} from "#src/panes/markdown/blocks/Block.ts";
+import { BlockSequence } from "#src/panes/markdown/blocks/BlockSequence.ts";
+import { MarkdownEdit } from "#src/panes/markdown/blocks/MarkdownEdit.ts";
+import { readBlock } from "#src/panes/markdown/blocks/readBlock.ts";
 
 // CONSTANTS
 const kComment: HiddenBlock = {
@@ -29,24 +30,17 @@ function text(
   raw: string,
   element: HTMLElement = document.createElement("p")
 ): ShownBlock {
-  return raw === "" ?
-    {
-      kind: "draft",
-      raw,
-      element
-    } :
-    {
-      kind: "text",
-      raw,
-      element
-    };
+  return {
+    raw,
+    content: readBlock(element)
+  };
 }
 
 function rewrite(
   sequence: BlockSequence,
   shown: readonly ShownBlock[]
 ): BlockSequence {
-  const written = new Map(shown.map((block) => [block.element, block]));
+  const written = new Map(shown.map((block) => [block.content.element, block]));
 
   return sequence.rewrite(
     written.keys(),
@@ -70,7 +64,7 @@ describe("BlockSequence.rewrite", () => {
   ]);
 
   test("keeps the exact text between the blocks it finds back", () => {
-    const edited = text("Two!", two.element);
+    const edited = text("Two!", two.content.element);
 
     assert.equal(rewrite(sequence, [one, two, three]).markdown, sequence.markdown);
     assert.equal(
@@ -103,7 +97,7 @@ describe("BlockSequence.rewrite", () => {
 
     assert.equal(drafted.markdown, sequence.markdown);
     assert.equal(
-      rewrite(drafted, [one, two, text("Typed", draft.element), three]).markdown,
+      rewrite(drafted, [one, two, text("Typed", draft.content.element), three]).markdown,
       "One\n\n\n<!-- kept -->\n\nTwo\n\nTyped\n\nThree\n"
     );
   });

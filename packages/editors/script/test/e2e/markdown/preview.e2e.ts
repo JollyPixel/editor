@@ -31,9 +31,7 @@ const kEdits = [
 ];
 
 test("the Markdown preview renders each edit as a fresh render of the text", async({ page }) => {
-  const renders = await page.evaluate(async(edits) => {
-    const module = "/src/panes/markdown/MarkdownView.ts";
-    await import(module);
+  const renders = await page.evaluate((edits) => {
     function html(
       markdown: string,
       view = document.createElement("jolly-markdown")
@@ -52,37 +50,8 @@ test("the Markdown preview renders each edit as a fresh render of the text", asy
   }
 });
 
-test("the Markdown preview keeps the elements of the blocks an edit leaves alone", async({ page }) => {
-  const kept = await page.evaluate(async({ before, after }) => {
-    const module = "/src/panes/markdown/MarkdownView.ts";
-    await import(module);
-    const view = document.createElement("jolly-markdown");
-    function paragraphs(): HTMLParagraphElement[] {
-      return Array.from(view.shadowRoot?.querySelectorAll("p") ?? []);
-    }
-    view.markdown = before;
-    const [banner, first, second, last] = paragraphs();
-    view.markdown = after;
-    const [bannerAfter, firstAfter, secondAfter, lastAfter] = paragraphs();
-
-    return [
-      bannerAfter === banner,
-      firstAfter === first,
-      secondAfter === second,
-      lastAfter === last
-    ];
-  }, {
-    before: kDocument,
-    after: kDocument.replace("Second", "Edited")
-  });
-
-  expect(kept).toEqual([true, true, false, true]);
-});
-
 test("the Markdown preview colors a code fence in the language it names", async({ page }) => {
-  const fence = await page.evaluate(async(markdown) => {
-    const module = "/src/panes/markdown/MarkdownView.ts";
-    await import(module);
+  const fence = await page.evaluate((markdown) => {
     const view = document.createElement("jolly-markdown");
     document.body.append(view);
     view.markdown = markdown;

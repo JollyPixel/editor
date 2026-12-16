@@ -1,31 +1,30 @@
 // Import Internal Dependencies
-import { highlightFences } from "../highlightFences.ts";
+import { highlightFences } from "./highlightFences.ts";
+import type { EditableBlock } from "./EditableBlock.ts";
 
 // CONSTANTS
-const kFence = /^ {0,3}(`{3,}|~{3,})/;
+const kFence = /^ {0,3}(`{3,}|~{3,})(.*)/;
 const kRuns: Readonly<Record<string, RegExp>> = {
   "`": /`+/g,
   "~": /~+/g
 };
 
-export class CodeBlock {
-  static holds(
-    element: Element
-  ): boolean {
-    return element.tagName === "PRE";
-  }
-
+export class CodeBlock implements EditableBlock {
   static create(
     language: string
   ): CodeBlock {
     const element = document.createElement("pre");
     element.append(document.createElement("code"));
     const block = new CodeBlock(element);
-    block.enableEditing(language);
+    block.enableEditing(`\`\`\`${language}`);
 
     return block;
   }
 
+  readonly kind = "code";
+  readonly flows = false;
+  readonly writable = true;
+  readonly open = false;
   readonly element: HTMLElement;
 
   constructor(
@@ -60,13 +59,23 @@ export class CodeBlock {
   }
 
   get text(): string {
-    const text = CodeBlock.#read(this.#code());
+    const text = CodeBlock.#read(this.element);
 
     return text.endsWith("\n") ? text.slice(0, -1) : text;
   }
 
+  get empty(): boolean {
+    return this.text === "";
+  }
+
+  get scattered(): boolean {
+    const code = this.#code();
+
+    return this.#content().some((node) => node !== code);
+  }
+
   markdown(
-    original: string
+    original = ""
   ): string {
     const { text } = this;
     const opening = kFence.exec(original)?.[1] ?? "```";
@@ -79,13 +88,10 @@ export class CodeBlock {
   }
 
   enableEditing(
-    info: string
+    source: string
   ): void {
-    this.info = info;
-    const code = this.#code();
-    if (!code.textContent?.endsWith("\n")) {
-      code.append("\n");
-    }
+    this.info = kFence.exec(source)?.[2].trim() ?? "";
+    this.gather();
     const field = document.createElement("input");
     field.className = "language";
     field.value = this.language;
@@ -93,18 +99,41 @@ export class CodeBlock {
     field.spellcheck = false;
     field.contentEditable = "false";
     field.setAttribute("aria-label", "Code language");
+    field.addEventListener("input", () => {
+      this.language = field.value;
+    });
     this.element.append(field);
+  }
+
+  gather(): void {
+    const known = this.#code();
+    const code = known ?? document.createElement("code");
+    const content = this.#content();
+    const trailed = known !== null && content.at(-1) !== known;
+    if (known === null) {
+      this.element.prepend(code);
+    }
+    code.replaceChildren(...content.flatMap(
+      (node) => (node === known ? Array.from(known.childNodes) : [node])
+    ));
+    if (trailed || !CodeBlock.#read(code).endsWith("\n")) {
+      code.append("\n");
+    }
   }
 
   insert(
     text: string,
     range: Range
-  ): Range {
-    const code = this.#code();
+  ): Range | null {
+    if (!this.element.contains(range.startContainer) || !this.element.contains(range.endContainer)) {
+      return null;
+    }
+
     range.deleteContents();
     const inserted = document.createTextNode(text);
     range.insertNode(inserted);
-    if (!CodeBlock.#read(code).endsWith("\n") || code.lastChild === inserted) {
+    const code = this.#code();
+    if (code !== null && (!CodeBlock.#read(code).endsWith("\n") || code.lastChild === inserted)) {
       code.append("\n");
     }
     const caret = document.createRange();
@@ -114,15 +143,23 @@ export class CodeBlock {
   }
 
   recolor(): void {
-    const code = this.#code();
     const { text, language } = this;
+    const code = this.#code();
+    if (code === null) {
+      return;
+    }
+
     code.className = language === "" ? "" : `language-${language}`;
     code.textContent = `${text}\n`;
     highlightFences(this.element);
   }
 
-  #code(): Element {
-    return this.element.querySelector("code") ?? this.element;
+  #code(): HTMLElement | null {
+    return this.element.querySelector<HTMLElement>(":scope > code");
+  }
+
+  #content(): ChildNode[] {
+    return Array.from(this.element.childNodes).filter((node) => !(node instanceof HTMLInputElement));
   }
 
   static #read(

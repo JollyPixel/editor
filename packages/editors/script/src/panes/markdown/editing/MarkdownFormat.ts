@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { HEADING_TAGS } from "./blockTags.ts";
+import { HEADING_TAGS } from "../blocks/blockTags.ts";
 import { closestElement } from "./closestElement.ts";
 
 export type InlineFormat = "bold" | "italic" | "strike" | "code";
@@ -57,37 +57,58 @@ export const PLAIN_FORMAT: MarkdownFormat = {
   inline: new Set()
 };
 
-export function markdownFormatAt(
+export function textStyleAt(
+  range: Range
+): MarkdownTextStyle {
+  const node = formattedNode(range);
+
+  return closestElement(node, "pre") === null ?
+    kStyles.get(closestElement(node, kHeadings)?.tagName ?? "") ?? "paragraph" :
+    "code";
+}
+
+export function containerAt(
+  range: Range
+): MarkdownContainer | null {
+  const node = formattedNode(range);
+  const container = closestElement(node, "blockquote") ?? closestElement(node, "ol, ul");
+
+  return kContainers.get(container?.tagName ?? "") ?? null;
+}
+
+export function selectedFormat(
   range: Range
 ): MarkdownFormat {
-  const { startContainer, startOffset } = range;
-  const child = startContainer.childNodes[startOffset];
-  const node = range.collapsed || child === undefined ? startContainer : child;
-  if (closestElement(node, "pre") !== null) {
-    return {
-      ...PLAIN_FORMAT,
-      style: "code"
-    };
-  }
-
-  const style = kStyles.get(closestElement(node, kHeadings)?.tagName ?? "") ?? "paragraph";
-  const container = closestElement(node, "blockquote") ?? closestElement(node, "ol, ul");
+  const style = textStyleAt(range);
   const inline = new Set<InlineFormat | "link">();
-  for (const [format, command] of INLINE_COMMANDS) {
-    if ((format !== "bold" || style === "paragraph") && document.queryCommandState(command)) {
-      inline.add(format);
+  if (style !== "code") {
+    const node = formattedNode(range);
+    for (const [format, command] of INLINE_COMMANDS) {
+      if ((format !== "bold" || style === "paragraph") && document.queryCommandState(command)) {
+        inline.add(format);
+      }
     }
-  }
-  if (closestElement(node, "code") !== null) {
-    inline.add("code");
-  }
-  if (closestElement(node, "a") !== null) {
-    inline.add("link");
+    if (closestElement(node, "code") !== null) {
+      inline.add("code");
+    }
+    if (closestElement(node, "a") !== null) {
+      inline.add("link");
+    }
   }
 
   return {
     style,
-    container: kContainers.get(container?.tagName ?? "") ?? null,
+    container: containerAt(range),
     inline
   };
+}
+
+function formattedNode(
+  range: Range
+): Node {
+  const { startContainer, startOffset } = range;
+
+  return range.collapsed ?
+    startContainer :
+    startContainer.childNodes[startOffset] ?? startContainer;
 }

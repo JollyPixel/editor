@@ -12,7 +12,7 @@ import {
   type ShownBlock
 } from "./Block.ts";
 import type { PlacedBlock } from "./BlockSequence.ts";
-import { BLOCK_TOKENS } from "./editing/blockTags.ts";
+import { BLOCK_TOKENS } from "./blockTags.ts";
 
 export interface BlockSource {
   readonly token: Token;
@@ -121,7 +121,7 @@ export class BlockReuse {
     raw: string
   ): boolean {
     return block.raw === raw &&
-      (block.kind === "island" || BLOCK_TOKENS.get(block.element.tagName) === token.type);
+      (block.content.kind === "island" || BLOCK_TOKENS.get(block.content.element.tagName) === token.type);
   }
 
   static #lex(

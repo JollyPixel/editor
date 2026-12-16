@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { marked } from "marked";
 
 // Import Internal Dependencies
-import { MarkdownWriter } from "#src/panes/markdown/editing/MarkdownWriter.ts";
+import { MarkdownWriter } from "#src/panes/markdown/blocks/MarkdownWriter.ts";
 
 function rendered(
   markdown: string
@@ -94,22 +94,6 @@ describe("MarkdownWriter.block", () => {
     assert.equal(MarkdownWriter.block(paragraph), "**one two** press <kbd>F5</kbd>");
   });
 
-  test("writes an edited code block in its own fence", () => {
-    const fence = "~~~~ts title\nconst a = 1;\n~~~~";
-    const code = rendered(fence);
-    code.setAttribute("data-info", "ts title");
-
-    assert.equal(MarkdownWriter.block(code, fence), fence);
-    assert.equal(MarkdownWriter.block(code), "```ts title\nconst a = 1;\n```");
-  });
-
-  test("widens a fence around code that holds one", () => {
-    const code = document.createElement("pre");
-    code.innerHTML = "<code>```\ninner\n```\n</code>";
-
-    assert.equal(MarkdownWriter.block(code), "````\n```\ninner\n```\n````");
-  });
-
   test("drops a heading's line breaks", () => {
     const heading = document.createElement("h2");
     heading.innerHTML = "one<br>two";
@@ -119,6 +103,19 @@ describe("MarkdownWriter.block", () => {
 });
 
 describe("MarkdownWriter.text", () => {
+  test("typed text reads back as it was typed", () => {
+    for (const typed of ["C #", "## #", "C#", "AT&amp;T", "&lt;b&gt; &#35; &#x23;", "Q&A; R&D", "a & b"]) {
+      const heading = document.createElement("h1");
+      heading.textContent = typed;
+      const paragraph = document.createElement("p");
+      paragraph.textContent = typed;
+
+      for (const element of [heading, paragraph]) {
+        assert.equal(rendered(MarkdownWriter.block(element)).textContent?.trim(), typed);
+      }
+    }
+  });
+
   test("escapes what would read as Markdown", () => {
     assert.equal(MarkdownWriter.text("2 * 3 = `6` <b>"), "2 \\* 3 = \\`6\\` \\<b>");
     assert.equal(MarkdownWriter.text("# not a heading"), "\\# not a heading");

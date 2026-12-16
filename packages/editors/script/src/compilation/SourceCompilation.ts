@@ -27,7 +27,10 @@ export class SourceCompilation<T> {
     this.#options = options;
     this.#unsubscribe = options.document.subscribe("change", () => {
       clearTimeout(this.#timer);
-      this.#timer = setTimeout(() => void this.#compile(), kCompileDelayMs);
+      this.#timer = setTimeout(
+        () => void this.#compile(),
+        kCompileDelayMs
+      );
     });
     void this.#compile();
   }
@@ -42,6 +45,7 @@ export class SourceCompilation<T> {
     this.#run?.abort();
     const run = new AbortController();
     this.#run = run;
+
     const { document, name, load, compiled, failed } = this.#options;
     try {
       const value = await load(document.text, name());

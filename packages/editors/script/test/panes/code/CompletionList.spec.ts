@@ -42,7 +42,7 @@ describe("CompletionList", () => {
     const accepted = completionList(["addComponent", "addComponentAndGet"]).move(1).accept();
 
     assert.equal(accepted.edit.applyTo(kText), "this.actor.addComponentAndGet;");
-    assert.equal(accepted.caret, kWordStart + "addComponentAndGet".length);
+    assert.equal(accepted.caret.head, kWordStart + "addComponentAndGet".length);
   });
 
   test("moving past either end wraps around", () => {

@@ -2,7 +2,7 @@
 import {
   LINE_TAGS,
   LIST_TAGS
-} from "./blockTags.ts";
+} from "../blocks/blockTags.ts";
 
 export interface TextPoint {
   readonly node: Node;

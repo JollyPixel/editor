@@ -37,6 +37,7 @@ export class CodeDiagnostics extends Emitter<CodeDiagnosticsEvents> {
     if (origin === "load") {
       this.#sources.clear();
     }
+
     for (const [source, diagnostics] of this.#sources) {
       this.#sources.set(source, diagnostics.map((diagnostic) => {
         const start = edit.mapPosition(diagnostic.start, "after");

@@ -14,9 +14,17 @@ export interface LanguageAnswers {
 export type LanguageQuestion = keyof LanguageAnswers;
 
 export interface LanguageQuestions {
-  diagnostics(text: string): Promise<LanguageAnswers["diagnostics"]>;
-  completions(text: string, offset: number): Promise<LanguageAnswers["completions"]>;
-  quickInfo(text: string, offset: number): Promise<LanguageAnswers["quickInfo"]>;
+  diagnostics(
+    text: string
+  ): Promise<LanguageAnswers["diagnostics"]>;
+  completions(
+    text: string,
+    offset: number
+  ): Promise<LanguageAnswers["completions"]>;
+  quickInfo(
+    text: string,
+    offset: number
+  ): Promise<LanguageAnswers["quickInfo"]>;
 }
 
 export type LanguageMessage =

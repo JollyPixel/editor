@@ -32,6 +32,11 @@ export class FakeScriptRoom extends Emitter<RoomEventMap> {
     this.#right = "write";
     this.emit("rights");
   }
+
+  deny(): void {
+    this.#right = "read";
+    this.emit("rights");
+  }
 }
 
 export function scriptGrants(

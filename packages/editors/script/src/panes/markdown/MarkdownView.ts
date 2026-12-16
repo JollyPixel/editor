@@ -2,7 +2,7 @@
 import { CODE_TOKEN_COLORS } from "../../syntax/tokens.ts";
 import { EditingSession } from "./editing/EditingSession.ts";
 import { MARKDOWN_STYLES } from "./editing/markdownStyles.ts";
-import { MarkdownBlocks } from "./MarkdownBlocks.ts";
+import { MarkdownBlocks } from "./blocks/MarkdownBlocks.ts";
 
 export class MarkdownView extends HTMLElement {
   #root = this.attachShadow({ mode: "open" });

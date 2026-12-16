@@ -1,9 +1,12 @@
+// Import Internal Dependencies
+import type { EditableBlock } from "./EditableBlock.ts";
+
 // CONSTANTS
 const kIslandClass = "island";
 const kSourceClass = "source";
 const kEditClass = "edit-source";
 
-export class Island {
+export class Island implements EditableBlock {
   static wrap(
     nodes: Iterable<Node>
   ): HTMLElement {
@@ -26,6 +29,10 @@ export class Island {
     return target instanceof HTMLElement && target.classList.contains(kEditClass);
   }
 
+  readonly kind = "island";
+  readonly flows = false;
+  readonly writable = true;
+  readonly empty = false;
   readonly element: HTMLElement;
 
   constructor(
@@ -61,6 +68,14 @@ export class Island {
     button.className = kEditClass;
     button.textContent = "Edit source";
     this.element.append(button);
+  }
+
+  insert(): null {
+    return null;
+  }
+
+  markdown(): string {
+    return this.source;
   }
 
   openSource(): void {
