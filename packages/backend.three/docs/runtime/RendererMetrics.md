@@ -17,7 +17,8 @@ graph draws for [batched actors](../systems/scene-graph.md#render-hints), and
 `batchedMeshes`, the meshes they replace, in the `Draw` group.
 
 A renderer created with timestamp tracking also gets `gpuTime`, the GPU
-milliseconds of the last drawn frame, read back after every `"draw"`. It is
+milliseconds of the latest completed readback. Active pass inspection owns
+the timestamp queries so the frame metric can reuse the same result. It is
 charted with the frame times in the `FRAME_METRIC_GROUP` group of
 `@jolly-pixel/profiler`:
 
@@ -45,6 +46,9 @@ sees zero. Read `renderer.frame` instead:
 ```ts
 const { drawCalls, triangles } = runtime.metrics.renderer.frame;
 ```
+
+The runtime snapshots counters on `presented`, after overlays and any final
+output quad. A held frame skips the quad and still reports the work it did.
 
 It returns a new `RendererFrameStats` on every read. `drawCalls` and
 `triangles` come from the last drawn frame; `geometries` and `textures` are

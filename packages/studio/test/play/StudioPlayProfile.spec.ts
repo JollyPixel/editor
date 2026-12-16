@@ -85,10 +85,25 @@ describe("StudioPlay with the profiler", () => {
     postFromGame(start("arena"));
 
     play.captures.start({ origin: 0 });
-    postFromGame(stats([{ name: "Scene", track: "Passes", start: 30, duration: 4 }]));
+
+    const args = {
+      frame: 9,
+      drawCalls: 3,
+      gpu: 1.5,
+      backend: "WebGPU"
+    };
+    const span = {
+      name: "Scene",
+      track: "Passes",
+      start: 30,
+      duration: 4,
+      args
+    };
+    postFromGame(stats([span]));
     const capture = play.captures.stop();
     postFromGame(stats([{ name: "Late", start: 40, duration: 1 }]));
 
+    assert.deepStrictEqual(capture.toJSON().spans[0].args, args);
     assert.deepStrictEqual(capture.spans.map((span) => [span.name, span.track, span.start]), [
       ["Scene", "Passes", 30]
     ]);

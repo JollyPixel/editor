@@ -30,6 +30,10 @@ type CaptureBody = Extract<StudioRequestBody, { action: "capture"; }>;
 
 interface CaptureAnswer {
   captureId: string;
+  rendering: {
+    callsPerFrame: number;
+    unattributedPerFrame: number;
+  };
   frameCount: number;
   frames: { mean: number; };
   metrics: { id: string; label: string; mean: number; }[];
@@ -57,7 +61,19 @@ function capture(
       return { start: index * 20, duration: frameMs + ((index % 3) / 10) };
     }),
     spans: [
-      { name: "Scene (Main)", track: "Passes", start: 1, duration: frameMs / 3, args: { kind: "render" } },
+      {
+        name: "Scene (Main)",
+        track: "Passes",
+        start: 1,
+        duration: frameMs / 3,
+        args: {
+          kind: "render",
+          frame: 1,
+          frameDrawCalls: 12,
+          drawCalls: 10,
+          unattributedDrawCalls: 2
+        }
+      },
       { name: "Shadow", track: "Passes", start: 2, duration: 0.5, args: { kind: "render" } }
     ]
   };
@@ -116,6 +132,8 @@ describe("GolemMcpServer profile tools", { timeout: STUDIO_SUITE_TIMEOUT_MS }, (
     assert.deepEqual(before.metrics.map((metric) => [metric.id, metric.label, metric.mean]), [
       ["calls", "Draw calls", 12]
     ]);
+    assert.equal(before.rendering.callsPerFrame, 12);
+    assert.equal(before.rendering.unattributedPerFrame, 2);
     assert.deepEqual(before.slowestSpans.map((span) => span.name), ["Scene (Main)", "Shadow"]);
     assert.equal(comparison.frames.withinNoise, false);
     assert.ok(comparison.frames.meanChange < -5);

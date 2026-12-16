@@ -1,6 +1,12 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
 
+// Import Internal Dependencies
+import {
+  DrawStats,
+  frameSettings
+} from "./DrawStats.ts";
+
 // CONSTANTS
 const kPendingFrames = 8;
 const kTimestampedUid = /:f\d+$/;
@@ -8,6 +14,7 @@ const kTimestampedUid = /:f\d+$/;
 export type RenderPassKind = "render" | "compute";
 
 export interface RenderPass {
+  readonly stats?: Readonly<Record<string, string | number>>;
   readonly name: string;
   readonly kind: RenderPassKind;
   /**
@@ -39,6 +46,8 @@ export interface TimestampSource {
 }
 
 interface OpenPass {
+  draws?: DrawStats;
+  stats?: Record<string, string | number>;
   uid: string;
   name: string;
   kind: RenderPassKind;
@@ -60,16 +69,41 @@ export class PassInspector extends THREE.InspectorBase {
   #frame: OpenFrame | null = null;
   #pending: OpenFrame[] = [];
   #resolving = false;
+  #source?: THREE.WebGPURenderer;
+  #restore?: () => void;
 
   constructor(
     timestamps: TimestampSource,
     onFrame: (frame: RenderPassFrame) => void,
-    now: () => number = () => performance.now()
+    now: () => number = () => performance.now(),
+    source?: THREE.WebGPURenderer
   ) {
     super();
     this.#timestamps = timestamps;
     this.#onFrame = onFrame;
     this.#now = now;
+
+    if (source?.info) {
+      this.#source = source;
+
+      const { info } = source;
+      const original = info.update;
+      const observe: typeof original = (
+        object,
+        count,
+        instances
+      ) => {
+        original.call(info, object, count, instances);
+        this.#frame?.stack.at(-1)?.draws?.record(object);
+      };
+
+      info.update = observe;
+      this.#restore = () => {
+        if (info.update === observe) {
+          info.update = original;
+        }
+      };
+    }
   }
 
   override begin(): void {
@@ -84,6 +118,31 @@ export class PassInspector extends THREE.InspectorBase {
     if (frame === null || frame.passes.length === 0) {
       return;
     }
+
+    if (this.#source) {
+      const first = frame.passes[0];
+      const settings = frameSettings(this.#source);
+      const attributed = frame.passes.reduce(
+        (sum, pass) => sum + (pass.draws?.values.drawCalls ?? 0),
+        0
+      );
+
+      first.stats = {
+        ...first.stats,
+        ...settings,
+        unattributedDrawCalls: this.#source.info.render.drawCalls - attributed
+      };
+
+      for (const pass of frame.passes) {
+        pass.stats = {
+          ...pass.stats,
+          ...pass.draws?.values,
+          frame: this.#source.info.frame
+        };
+        delete pass.draws;
+      }
+    }
+
     if (!this.#timestamps.tracksTimestamps || !frame.timestamped) {
       this.#emit(frame, false);
 
@@ -102,10 +161,28 @@ export class PassInspector extends THREE.InspectorBase {
   override beginRender(
     uid: string,
     scene: THREE.Scene,
-    camera: THREE.Camera
+    camera: THREE.Camera,
+    target?: THREE.RenderTarget | null
   ): void {
     const name = scene.name || scene.type;
     this.#open(uid, camera.name === "" ? name : `${name} (${camera.name})`, "render");
+
+    const pass = this.#frame?.stack.at(-1);
+    if (pass && this.#source) {
+      const material = scene.overrideMaterial;
+      const shadow = material !== null &&
+        material !== undefined &&
+        "isShadowPassMaterial" in material &&
+        material.isShadowPassMaterial === true;
+
+      pass.draws = new DrawStats(shadow);
+      pass.stats = {
+        camera: camera.name || camera.uuid,
+        targetWidth: target?.width ?? this.#source.domElement.width,
+        targetHeight: target?.height ?? this.#source.domElement.height,
+        targetSamples: target?.samples ?? this.#source.samples
+      };
+    }
   }
 
   override finishRender(): void {
@@ -126,6 +203,7 @@ export class PassInspector extends THREE.InspectorBase {
   override dispose(): void {
     this.#pending = [];
     this.#frame = null;
+    this.#restore?.();
     super.dispose();
   }
 
@@ -184,6 +262,11 @@ export class PassInspector extends THREE.InspectorBase {
         }
       }
     }
+    catch {
+      for (const frame of this.#pending.splice(0)) {
+        this.#emit(frame, false);
+      }
+    }
     finally {
       this.#resolving = false;
     }
@@ -193,9 +276,17 @@ export class PassInspector extends THREE.InspectorBase {
     frame: OpenFrame,
     timed: boolean
   ): void {
+    const missing = this.#timestamps.tracksTimestamps ? "missing" : "disabled";
+
     this.#onFrame({
       passes: frame.passes.map((pass) => {
         return {
+          ...(pass.stats && {
+            stats: {
+              ...pass.stats,
+              gpuStatus: timed ? "measured" : missing
+            }
+          }),
           name: pass.name,
           kind: pass.kind,
           start: pass.start,

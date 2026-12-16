@@ -46,6 +46,7 @@ export function placeChunkMeshes<TMesh extends PulledChunkMesh>(
     const material = materials.resolve(geometryKey, far, scale);
     const mesh = createMesh(geometry, material);
     mesh.name = `${name}:${geometryKey}`;
+    mesh.userData.voxelChunk = name;
     mesh.position.set(origin.x, origin.y, origin.z);
     mesh.scale.setScalar(scale);
     mesh.matrixAutoUpdate = false;

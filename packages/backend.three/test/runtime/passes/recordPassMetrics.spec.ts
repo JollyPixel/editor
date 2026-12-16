@@ -79,6 +79,35 @@ describe("recordPassMetrics", () => {
       .map((definition) => definition.label);
   }
 
+  it("sums exclusive draws across passes before averaging frames", () => {
+    const { stats, passes, release, flush } = setup();
+
+    for (const listener of passes.listeners) {
+      for (const draws of [[3, 1], [2]]) {
+        listener({
+          passes: draws.map((count) => {
+            return {
+              name: "Scene",
+              kind: "render",
+              start: 0,
+              duration: 1,
+              selfTime: 1,
+              gpu: null,
+              stats: { voxelDrawCalls: count }
+            };
+          })
+        });
+      }
+    }
+    flush();
+
+    assert.equal(stats.snapshot().voxelDrawCalls, 3);
+
+    passes.deactivate();
+    assert.equal(stats.definitions.some(({ id }) => id === "voxelDrawCalls"), false);
+    release();
+  });
+
   it("adds one metric per pass, averaging its costlier time per frame", () => {
     const { stats, passes, release, flush } = setup();
 

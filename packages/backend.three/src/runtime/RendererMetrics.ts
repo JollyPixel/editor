@@ -47,7 +47,8 @@ export class RendererMetrics implements MetricSource {
   ) {
     this.#renderer = renderer;
     const { backend } = renderer;
-    this.#tracksGpuTime = "trackTimestamp" in backend && backend.trackTimestamp === true;
+    this.#tracksGpuTime = "trackTimestamp" in backend && backend.trackTimestamp === true &&
+      (!("hasTimestamp" in backend) || backend.hasTimestamp === true);
 
     const traits: MetricTraits = {
       unit: "count",
@@ -163,13 +164,19 @@ export class RendererMetrics implements MetricSource {
     return this.#tracksGpuTime ? this.#gpuTime : null;
   }
 
-  captureFrame(): void {
+  captureFrame(
+    passTiming = false
+  ): void {
     const { render } = this.#renderer.info;
 
     this.#captured = true;
     this.#capturedDrawCalls = render.drawCalls;
     this.#capturedTriangles = render.triangles;
-    if (this.#tracksGpuTime) {
+
+    if (this.#tracksGpuTime && passTiming) {
+      this.#gpuTime = render.timestamp;
+    }
+    else if (this.#tracksGpuTime) {
       void this.#resolveGpuTime();
     }
   }

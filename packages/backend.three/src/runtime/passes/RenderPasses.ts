@@ -92,7 +92,9 @@ export class RenderPasses {
       this.#previous = this.#renderer.inspector;
       this.#inspector = new PassInspector(
         this.#timestamps,
-        (frame) => this.#record(frame)
+        (frame) => this.#record(frame),
+        undefined,
+        this.#renderer
       );
       this.#renderer.inspector = this.#inspector;
       this.#notifyActive(true);
@@ -216,7 +218,8 @@ export function rendererTimestamps(
 
   return {
     get tracksTimestamps() {
-      return "trackTimestamp" in backend && backend.trackTimestamp === true;
+      return "trackTimestamp" in backend && backend.trackTimestamp === true &&
+        (!("hasTimestamp" in backend) || backend.hasTimestamp === true);
     },
     async resolve() {
       await renderer.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);

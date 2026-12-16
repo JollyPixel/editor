@@ -145,6 +145,21 @@ describe("RendererMetrics", () => {
     assert.deepEqual(resolved, ["render", "render"]);
   });
 
+  it("reuses the pass timestamp and skips unsupported timer queries", () => {
+    const renderer = makeRenderer();
+    renderer.backend.trackTimestamp = true;
+    Object.assign(renderer.info.render, { timestamp: 2.75 });
+    renderer.resolveTimestampsAsync = () => assert.fail("duplicate timestamp query");
+
+    const metrics = createMetrics(renderer);
+    metrics.captureFrame(true);
+
+    assert.equal(metrics.gpuTime, 2.75);
+
+    Object.assign(renderer.backend, { hasTimestamp: false });
+    assert.equal(createMetrics(renderer).gpuTime, null);
+  });
+
   it("reads the shader programs the renderer keeps", () => {
     const renderer = makeRenderer();
     const metrics = createMetrics(renderer);
