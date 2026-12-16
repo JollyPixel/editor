@@ -42,12 +42,12 @@ describe("AssetTreeView", () => {
     assert.equal(errors.length, 1);
   });
 
-  test("keeps a renamed folder expanded and selected under its new path", async() => {
+  test("keeps a renamed folder collapsed and selected under its new path", async() => {
     const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
     const { view, browserState } = treeView(catalog);
     const maps = folderNodeId(AssetPath.parse("maps"));
     const world = folderNodeId(AssetPath.parse("world"));
-    view.toggle(maps, true);
+    view.expansion.toggle(maps, false);
     view.select([maps]);
 
     await view.rename(maps, "world");
@@ -55,31 +55,32 @@ describe("AssetTreeView", () => {
     view.refresh();
 
     assert.ok(view.model.has(world));
-    assert.ok(view.expanded.includes(world));
+    assert.deepEqual(view.expansion.expandedIds, []);
     assert.deepEqual(view.selected, [world]);
-    assert.ok(browserState.expandedFolders.has(world));
+    assert.deepEqual(browserState.collapsedFolders, new Set(["world"]));
   });
 
   test("hands the tree the same expanded list until a folder toggles", () => {
     const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
     const { view } = treeView(catalog);
     const maps = folderNodeId(AssetPath.parse("maps"));
-    view.toggle(maps, true);
-    const expanded = view.expanded;
+    const expanded = view.expansion.expandedIds;
 
     view.select([assetNodeId(MAP_RECORD.id)]);
     catalog.change();
     view.refresh();
 
-    assert.equal(view.expanded, expanded);
-    view.toggle(maps, false);
-    assert.deepEqual(view.expanded, []);
+    assert.deepEqual(expanded, [maps]);
+    assert.equal(view.expansion.expandedIds, expanded);
+    view.expansion.toggle(maps, false);
+    assert.deepEqual(view.expansion.expandedIds, []);
   });
 
   test("asks once per convertible format and adds the dropped files in the folder", async() => {
     const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
     const { view, errors, notifications } = treeView(catalog);
     const asked: string[] = [];
+    view.expansion.collapseAll();
 
     await view.importFiles(AssetPath.parse("maps"), [
       new File(["png"], "hero.png"),
@@ -110,7 +111,7 @@ describe("AssetTreeView", () => {
         "maps/tiles.pixelart"
       ]
     );
-    assert.ok(view.expanded.includes(folderNodeId(AssetPath.parse("maps"))));
+    assert.ok(view.expansion.expandedIds.includes(folderNodeId(AssetPath.parse("maps"))));
     assert.deepEqual(errors, []);
     assert.deepEqual(readChips(notifications), ["success Added 4 files"]);
   });

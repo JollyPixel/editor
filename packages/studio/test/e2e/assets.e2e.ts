@@ -26,11 +26,11 @@ test("filters the asset tree by kind", async({ studio }) => {
   await expect(assets.rows).toHaveCount(SEED_ROW_COUNT);
 });
 
-test("starts collapsed and remembers the expanded folders after a reload", async({ studio, page }) => {
+test("remembers the collapsed folders after a reload", async({ studio, page }) => {
   const { assets } = studio;
-  await studio.openOffline({ collapsed: true });
-  await assets.expand("maps");
-  await expect(assets.row(MAP)).toBeVisible();
+  await studio.openOffline();
+  await assets.collapse("models");
+  await expect(assets.row(MODEL)).toHaveCount(0);
 
   await page.reload();
   await expect(assets.row(MAP)).toBeVisible();
@@ -45,11 +45,10 @@ test("moves several selected rows into a new folder", async({ studio }) => {
   await assets.select("maps", "models");
   await assets.move("maps", "world");
 
+  await expect(assets.rows).toHaveCount(SEED_ROW_COUNT + 1);
+  await assets.collapse("world");
   await expect(assets.rows).toHaveCount(2);
   await expect(assets.row(README)).toBeVisible();
-  await assets.expand("world");
-  await expect(assets.row("maps")).toBeVisible();
-  await expect(assets.row("models")).toBeVisible();
 });
 
 test("a folder emptied by a move stays in the tree", async({ studio }) => {

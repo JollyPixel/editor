@@ -91,6 +91,7 @@ export interface TreeViewOptions {
   presence?: OccupancySource;
   acceptLargeFiles?: boolean;
   companionLinks?: CompanionLinks | null;
+  browserState?: BrowserState;
 }
 
 export function treeView(
@@ -103,9 +104,9 @@ export function treeView(
     kindFilter = null,
     presence = null,
     acceptLargeFiles = false,
-    companionLinks = null
+    companionLinks = null,
+    browserState = new BrowserState(new MemoryStorageAdapter())
   } = options;
-  const browserState = new BrowserState(new MemoryStorageAdapter());
   const notifications = new NotificationQueue();
   const errors: string[] = [];
   const created: string[] = [];

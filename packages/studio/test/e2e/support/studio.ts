@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type {
-  Locator,
-  Page
+import {
+  expect,
+  type Locator,
+  type Page
 } from "@playwright/test";
 
 // Import Internal Dependencies
@@ -12,8 +13,7 @@ import {
 } from "./account.ts";
 import {
   AssetBrowser,
-  SEED_FOLDERS,
-  type SeedOptions
+  MAP
 } from "./assets.ts";
 import { StudioHeader } from "./header.ts";
 import { Home } from "./home.ts";
@@ -23,9 +23,6 @@ import {
   EditorFrames,
   EditorTabs
 } from "./tabs.ts";
-
-// CONSTANTS
-const kExpandedStorageKey = "studio:asset-expanded";
 
 export class StudioShell {
   readonly page: Page;
@@ -61,25 +58,19 @@ export class StudioShell {
   }
 
   async goto(
-    path = "/",
-    options: SeedOptions = {}
+    path = "/"
   ): Promise<void> {
-    if (!options.collapsed) {
-      await this.#expandSeedFolders();
-    }
     await this.page.goto(path);
   }
 
   async open(): Promise<void> {
     await this.goto();
-    await this.assets.expectSeeded();
+    await expect(this.assets.row(MAP)).toBeVisible();
   }
 
-  async openOffline(
-    options: SeedOptions = {}
-  ): Promise<void> {
-    await this.goto("/?offline", options);
-    await this.assets.expectSeeded(options);
+  async openOffline(): Promise<void> {
+    await this.goto("/?offline");
+    await this.assets.expectSeeded();
   }
 
   async openFromHome(
@@ -87,16 +78,5 @@ export class StudioShell {
   ): Promise<void> {
     await this.tabs.home.click();
     await this.assets.open(name);
-  }
-
-  async #expandSeedFolders(): Promise<void> {
-    await this.page.addInitScript(({ key, nodeIds }) => {
-      if (localStorage.getItem(key) === null) {
-        localStorage.setItem(key, JSON.stringify(nodeIds));
-      }
-    }, {
-      key: kExpandedStorageKey,
-      nodeIds: SEED_FOLDERS.map((folder) => `folder:${folder}`)
-    });
   }
 }
