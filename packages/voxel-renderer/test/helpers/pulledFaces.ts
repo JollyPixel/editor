@@ -1,6 +1,3 @@
-// Import Node.js Dependencies
-import assert from "node:assert/strict";
-
 // Import Third-party Dependencies
 import * as THREE from "three";
 
@@ -42,15 +39,23 @@ interface PulledFace {
   region: [number, number, number, number];
 }
 
+function assertTextureFormat(
+  valid: boolean
+): asserts valid {
+  if (!valid) {
+    throw new TypeError("Unexpected voxel texture data format");
+  }
+}
+
 function pulledFaces(
   geometry: PulledChunkGeometry
 ): PulledFace[] {
   const words = geometry.faces.image.data;
-  assert.ok(words instanceof Uint32Array);
+  assertTextureFormat(words instanceof Uint32Array);
   const templates = geometry.templates.texture.image.data;
-  assert.ok(templates instanceof Float32Array);
+  assertTextureFormat(templates instanceof Float32Array);
   const regions = geometry.templates.regions.texture.image.data;
-  assert.ok(regions instanceof Float32Array);
+  assertTextureFormat(regions instanceof Float32Array);
   const faces: PulledFace[] = [];
 
   for (let face = 0; face < geometry.faceCount; face++) {
@@ -83,7 +88,7 @@ export function expandPulled(
 ): THREE.BufferGeometry {
   const pulled = geometry as PulledChunkGeometry;
   const templates = pulled.templates.texture.image.data;
-  assert.ok(templates instanceof Float32Array);
+  assertTextureFormat(templates instanceof Float32Array);
   const faces = pulledFaces(pulled);
   const positions = new Float32Array(faces.length * 4 * 3);
   const normals = new Int8Array(faces.length * 4 * 4);
@@ -166,11 +171,11 @@ export function blendedFaces(
   geometry: PulledChunkGeometry
 ): PulledBlendedFace[] {
   const words = geometry.faces.image.data;
-  assert.ok(words instanceof Uint32Array);
+  assertTextureFormat(words instanceof Uint32Array);
   const templates = geometry.templates.texture.image.data;
-  assert.ok(templates instanceof Float32Array);
+  assertTextureFormat(templates instanceof Float32Array);
   const palette = geometry.blends?.image.data;
-  assert.ok(palette instanceof Float32Array);
+  assertTextureFormat(palette instanceof Float32Array);
   const faces: PulledBlendedFace[] = [];
 
   for (let face = 0; face < geometry.faceCount; face++) {

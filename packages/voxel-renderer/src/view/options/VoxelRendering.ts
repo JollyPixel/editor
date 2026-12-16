@@ -1,4 +1,5 @@
 // Import Internal Dependencies
+import type { FaceRangeRecords } from "../meshing/pulling/FaceRangeRecords.ts";
 import type {
   ChunkMaterialCache,
   MaterialCustomizerFn
@@ -9,6 +10,8 @@ export type TileMinification =
   | "nearest";
 
 export interface VoxelRenderingOptions {
+  singleDrawMaxFaces?: number;
+
   /**
    * Chunk material type.
    * @default "lambert"
@@ -49,6 +52,8 @@ export interface VoxelRenderingOptions {
 
 export interface VoxelRenderingContext {
   materials: ChunkMaterialCache;
+  records: Pick<FaceRangeRecords, "singleDrawMaxFaces">;
+  requestFrame: () => void;
   remesh: (source: string) => void;
 }
 
@@ -60,13 +65,32 @@ export class VoxelRendering {
     options: VoxelRenderingOptions = {}
   ) {
     const {
+      singleDrawMaxFaces = 0,
       tileMinification = "average",
       alphaToCoverage = false
     } = options;
 
     this.#context = context;
+    context.records.singleDrawMaxFaces = singleDrawMaxFaces;
+
     this.tileMinification = tileMinification;
     this.alphaToCoverage = alphaToCoverage;
+  }
+
+  get singleDrawMaxFaces(): number {
+    return this.#context.records.singleDrawMaxFaces;
+  }
+
+  set singleDrawMaxFaces(
+    value: number
+  ) {
+    const { records, requestFrame } = this.#context;
+    const previous = records.singleDrawMaxFaces;
+
+    records.singleDrawMaxFaces = value;
+    if (records.singleDrawMaxFaces !== previous) {
+      requestFrame();
+    }
   }
 
   get tileMinification(): TileMinification {

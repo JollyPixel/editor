@@ -21,6 +21,7 @@ describe("ViewStore", () => {
       lighting: "studio",
       reflections: false,
       ambientOcclusion: false,
+      singleDrawMaxFaces: 0,
       shadows: false,
       blockLight: true,
       glow: true,
@@ -28,6 +29,18 @@ describe("ViewStore", () => {
       inspector: "off",
       chunkBounds: false
     });
+  });
+
+  test("follows the single draw limit in the Settings tab", () => {
+    const preferences = new Preferences();
+    const store = new ViewStore(preferences);
+    const seen: number[] = [];
+    store.on("change", (settings) => seen.push(settings.singleDrawMaxFaces));
+
+    preferences.receive("voxel-map", { singleDrawMaxFaces: 64 });
+    assert.equal(store.settings.toJSON().singleDrawMaxFaces, 64);
+    preferences.receive("voxel-map", {});
+    assert.deepEqual(seen, [64, 0]);
   });
 
   test("writes an update to the preferences and emits the new settings once", () => {

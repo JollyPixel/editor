@@ -40,6 +40,15 @@ export const VOXEL_MAP_PREFERENCES = definePreferences({
       ],
       default: "studio"
     },
+    singleDrawMaxFaces: {
+      type: "range",
+      label: "Single draw face limit",
+      group: "View",
+      description: "Draw opaque meshes up to this many faces in one call. Zero keeps directional culling.",
+      min: 0,
+      max: 1024,
+      default: 0
+    },
     shadows: {
       type: "boolean",
       label: "Shadows",

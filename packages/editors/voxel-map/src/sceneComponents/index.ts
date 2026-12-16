@@ -30,6 +30,11 @@ const kVoxelMap: SceneComponentKind<VoxelMapSettings> = {
       max: 1,
       step: 0.05
     }),
+    kRows.number(["singleDrawMaxFaces"], "Single draw face limit", {
+      min: 0,
+      max: 1024,
+      step: 1
+    }),
     kRows.boolean(["collision"], "Collision")
   ],
   anchorAsset: "map",

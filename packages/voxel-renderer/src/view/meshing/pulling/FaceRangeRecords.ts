@@ -17,6 +17,7 @@ const kSlotBytes = kSlotWords * Uint32Array.BYTES_PER_ELEMENT;
 
 export class FaceRangeRecords {
   #attribute: IndirectStorageBufferAttribute;
+  #singleDrawMaxFaces = 0;
   #free: number[] = [];
   #used = 0;
 
@@ -28,6 +29,18 @@ export class FaceRangeRecords {
 
   get attribute(): IndirectStorageBufferAttribute {
     return this.#attribute;
+  }
+
+  get singleDrawMaxFaces(): number {
+    return this.#singleDrawMaxFaces;
+  }
+
+  set singleDrawMaxFaces(
+    value: number
+  ) {
+    this.#singleDrawMaxFaces = Number.isFinite(value) ?
+      Math.max(0, Math.floor(value)) :
+      0;
   }
 
   allocate(

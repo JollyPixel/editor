@@ -92,6 +92,27 @@ describe("vertex pulling on the GPU", { timeout: 120_000 }, () => {
     );
   });
 
+  it("combines small meshes without changing the shaded frame", async(context) => {
+    const [, directional] = await renderBoth({ channel: "lit" });
+    if (!directional.drawsIndirect) {
+      context.skip("the device lacks indirect-first-instance");
+
+      return;
+    }
+    const [, combined] = await renderBoth({
+      channel: "lit",
+      singleDrawMaxFaces: 1024
+    });
+
+    assert.deepEqual(probe.errors, []);
+    assert.ok(combined.calls > 0);
+    assert.ok(combined.calls < directional.calls, `draws: ${combined.calls} vs ${directional.calls}`);
+    assert.equal(combined.pixels.length, directional.pixels.length);
+    assert.ok(combined.pixels.every(
+      (value, index) => Math.abs(value - directional.pixels[index]) <= kTolerance
+    ));
+  });
+
   it("keeps the AO shade of multisampled face edges within full light", async() => {
     const { pixels } = await probe.page.evaluate(async(options) => {
       const modulePath = "/probe.js";
