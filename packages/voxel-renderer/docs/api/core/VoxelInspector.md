@@ -22,7 +22,7 @@ Passed as `VoxelViewOptions.inspector`.
 | `color` | `0x66FF99` | Wireframe colour. |
 | `opacity` | `0.5` | Wireframe opacity; `1` disables blending. |
 | `chunkBounds` | `false` | Outline every chunk. |
-| `chunkBoundsColor` | `0xFF3B30` | |
+| `chunkBoundsColor` | By height | Set a single color for all chunk outlines. |
 
 ## Properties
 
@@ -51,7 +51,9 @@ returns the new mode. `enabled = true` selects `"overlay"`, `false` selects
 
 `chunkBounds` outlines each meshed chunk, independently of `mode`. The outlines
 are drawn on top of the scene and follow chunks hidden or unloaded by the
-[view distance](../world/ViewDistance.md).
+[view distance](../world/ViewDistance.md). Horizontal edges cycle through four
+colors by chunk height, and vertical edges blend between them. Set
+`chunkBoundsColor` to draw every outline in one color.
 
 ## Mesh statistics
 
