@@ -20,9 +20,8 @@ export const MATERIAL_MAP_BITS: Readonly<Record<MaterialMap, number>> = {
   height: 8
 };
 export const MATERIAL_TECHNIQUE_BITS: Readonly<Record<MaterialTechnique, number>> = {
-  triplanar: 1,
-  stochastic: 2,
-  heightBlend: 4
+  stochastic: 1,
+  heightBlend: 2
 };
 const kInitialCapacity = 4;
 const kSlotComponents = 4;
@@ -279,7 +278,7 @@ function createArray(
   array.minFilter = THREE.LinearMipmapLinearFilter;
   array.magFilter = THREE.LinearFilter;
   array.generateMipmaps = true;
-  array.anisotropy = 4;
+  array.anisotropy = 16;
   array.source.dataReady = false;
   array.needsUpdate = true;
 

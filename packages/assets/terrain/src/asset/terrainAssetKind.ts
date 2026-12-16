@@ -227,9 +227,15 @@ export function terrainAssetKind(): AssetKindHandler<
             part: (partId) => ChunkPart.parse(partId)?.encode(state.terrain) ?? null,
             outside: (command) => {
               const spec = terrainCommandSpec(command);
-              const outside = spec.outside === undefined ? command : spec.outside(command);
+              const outside = spec.outside === undefined ? command : spec.outside(command, state.terrain);
+              if (outside === null) {
+                return null;
+              }
+              const { clientId, seq, timestamp, basis } = command;
 
-              return outside === null ? null : { ...command, ...outside };
+              return outside.action === command.action ?
+                { ...command, ...outside } :
+                { ...outside, clientId, seq, timestamp, ...(basis === undefined ? {} : { basis }) };
             }
           }
         };

@@ -6,6 +6,7 @@ import type { TerrainReader } from "./Terrain.ts";
 // CONSTANTS
 export const MAX_TERRAIN_CHUNKS = 4096;
 export const MAX_LOADED_CHUNKS = 256;
+export const MAX_CHUNK_CAPACITY = 1024;
 export const CHUNK_COORDINATE_RANGE = {
   min: -128,
   max: 127

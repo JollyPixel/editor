@@ -5,6 +5,7 @@ import {
   type ChunkEntry,
   type ChunkKey,
   type PointOfInterestData,
+  type TerrainCliff,
   type TerrainManifest,
   type TerrainMaterialData,
   type TerrainReader,
@@ -59,6 +60,10 @@ export interface TerrainImage {
    * The texture size before the change, or `null` when it did not change.
    */
   readonly textureSize: TerrainTextureSize | null;
+  /**
+   * The cliff material before the change, or `null` when it did not change.
+   */
+  readonly cliff: TerrainCliff | null;
   readonly pointsOfInterest: readonly PointOfInterestImage[];
 }
 
@@ -93,7 +98,7 @@ export function restoreImages(
   const points = new Map(
     (snapshot.pointsOfInterest ?? []).map((point) => [point.id, point])
   );
-  let { textureSize } = snapshot;
+  let { textureSize, cliff } = snapshot;
   for (const image of [...images].reverse()) {
     for (const { heights, ...entry } of image.chunks) {
       const { key } = new ChunkCoord(entry.x, entry.z);
@@ -124,12 +129,14 @@ export function restoreImages(
       }
     }
     textureSize = image.textureSize ?? textureSize;
+    cliff = image.cliff ?? cliff;
   }
 
   return {
     chunks: [...chunks.values()],
     materials: [...materials.values()].sort((left, right) => left.slot - right.slot),
     textureSize,
+    ...(cliff === undefined ? {} : { cliff }),
     ...(points.size === 0 ? {} : { pointsOfInterest: [...points.values()] })
   };
 }

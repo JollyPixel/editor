@@ -223,6 +223,17 @@ describe("MaterialPalette", () => {
     assert.ok(material);
     assert.equal(material.name, "Dirt");
   });
+
+  test("the cliff material and angle change in one undo step each", () => {
+    const { document, palette, history } = paletteSetup();
+
+    assert.equal(palette.changeCliff({ material: GROUND_MATERIAL.id, angle: 50 }), true);
+    assert.equal(palette.changeCliff({ material: GROUND_MATERIAL.id, angle: 35 }), true);
+    assert.deepEqual(document.materials.cliff, { material: GROUND_MATERIAL.id, angle: 35 });
+
+    history.undo(TERRAIN_HISTORY_SCOPE);
+    assert.deepEqual(document.materials.cliff, { material: GROUND_MATERIAL.id, angle: 50 });
+  });
 });
 
 describe("MaterialSelection", () => {

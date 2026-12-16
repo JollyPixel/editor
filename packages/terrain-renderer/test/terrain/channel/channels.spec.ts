@@ -76,7 +76,7 @@ describe("terrain channels", () => {
     assert.deepEqual(holes.decodeTile(kTile, holes.encodeTile(patches.holes)), patches.holes);
   });
 
-  test("a height tile outside the loaded chunks updates the overview", () => {
+  test("a height tile outside the loaded chunks leaves the overview to its own patches", () => {
     const terrain = new Terrain();
     terrain.addUnloadedChunk(kChunk, new Float32Array(OVERVIEW_SAMPLE_COUNT));
     TERRAIN_CHANNELS.heights.write(terrain, {
@@ -84,7 +84,7 @@ describe("terrain channels", () => {
       heights: new Float32Array(TILE_SAMPLE_COUNT).fill(6)
     });
 
-    assert.equal(terrain.overview.samples(kChunk)?.[0], 6);
+    assert.equal(terrain.overview.samples(kChunk)?.[0], 0);
   });
 
   test("damaged bytes decode to nothing", () => {

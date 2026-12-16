@@ -163,6 +163,12 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
   ): void {
     if (isTilePatchCommand(command)) {
       this.#tilesConfirmed(tileCommands(command).channel, patchedTiles(command));
+      if (command.action === "heights-patched") {
+        const { terrain } = this.#document;
+        this.#overviewChanged((command.overviews ?? [])
+          .map(({ x, z }) => new ChunkCoord(x, z))
+          .filter((coord) => !terrain.has(coord) && terrain.knows(coord)));
+      }
 
       return;
     }
@@ -253,7 +259,7 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
     for (const terrain of this.#terrains()) {
       terrain.removeChunk(coord);
       if (samples !== undefined) {
-        terrain.addUnloadedChunk(coord, samples, overview.materials(coord));
+        terrain.addUnloadedChunk(coord, samples, overview.materials(coord), overview.detail(coord));
       }
     }
     this.#strokeSettled(settled);
@@ -287,7 +293,7 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
 
       for (const terrain of this.#terrains()) {
         terrain.removeChunk(coord);
-        terrain.addUnloadedChunk(coord, samples, overview.materials(coord));
+        terrain.addUnloadedChunk(coord, samples, overview.materials(coord), overview.detail(coord));
       }
     }
     this.emit("overviewChanged", coords);
@@ -314,10 +320,10 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
   ): void {
     const confirmed = this.#document.terrain;
     terrain.clear();
-    for (const { coord, samples, materials } of confirmed.overview.entries()) {
+    for (const { coord, samples, materials, detail } of confirmed.overview.entries()) {
       const chunk = confirmed.chunk(coord);
       if (chunk === undefined) {
-        terrain.addUnloadedChunk(coord, samples, materials);
+        terrain.addUnloadedChunk(coord, samples, materials, detail);
       }
       else {
         terrain.addChunk(coord, chunk.contents());

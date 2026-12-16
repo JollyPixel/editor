@@ -14,18 +14,21 @@ import {
 } from "lit/decorators.js";
 import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
+  CLIFF_ANGLE_RANGE,
   MATERIAL_MAPS,
   splatOverlayColor,
   TERRAIN_TEXTURE_SIZES,
   type MaterialMap,
   type MaterialTechnique,
+  type TerrainCliff,
   type TerrainMaterialData,
   type TerrainTextureSize
 } from "@jolly-pixel/terrain.renderer";
 import {
   readDetail,
   SubscriptionController,
-  type JollyChangeDetail
+  type JollyChangeDetail,
+  type JollyOption
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/folder";
@@ -83,11 +86,6 @@ const kTechniques: readonly {
   label: string;
   description: string;
 }[] = [
-  {
-    technique: "triplanar",
-    label: "Wrap steep slopes",
-    description: "Triplanar: projects the texture from three sides so cliffs do not stretch."
-  },
   {
     technique: "stochastic",
     label: "Hide repetition",
@@ -328,6 +326,7 @@ export class MaterialPalettePanel extends LitElement {
           .value=${document.materials.textureSize}
           @jolly-change=${this.#onTextureSize}
         ></jolly-select>
+        ${this.#renderCliff(materials, document.materials.cliff, editable)}
         <div class="grid" role="listbox" aria-label="Materials">
           ${materials.map((material) => this.#renderSwatch(
             context,
@@ -338,6 +337,44 @@ export class MaterialPalettePanel extends LitElement {
         <jolly-message>Drop images here to add materials.</jolly-message>
       </jolly-folder>
       ${selected === undefined ? nothing : this.#renderDetails(context, selected)}
+    `;
+  }
+
+  #renderCliff(
+    materials: readonly TerrainMaterialData[],
+    cliff: TerrainCliff,
+    editable: boolean
+  ): TemplateResult {
+    const options: JollyOption<string | null>[] = [
+      { value: null, label: "None" },
+      ...materials.map((material) => {
+        return { value: material.id, label: material.name };
+      })
+    ];
+
+    return html`
+      <jolly-select
+        label="Cliffs"
+        data-field="cliff-material"
+        description="Material shown on steep slopes instead of the paint, so it does not streak down walls."
+        description-display="tooltip"
+        ?disabled=${!editable}
+        .options=${options}
+        .value=${cliff.material}
+        @jolly-change=${this.#onCliffMaterial}
+      ></jolly-select>
+      <jolly-spin-slider
+        label="Cliff angle"
+        data-field="cliff-angle"
+        description="Slope, in degrees, past which the cliff material replaces the paint."
+        description-display="tooltip"
+        min=${CLIFF_ANGLE_RANGE.min}
+        max=${CLIFF_ANGLE_RANGE.max}
+        step="1"
+        ?disabled=${!editable || cliff.material === null}
+        .value=${cliff.angle}
+        @jolly-change=${this.#onCliffAngle}
+      ></jolly-spin-slider>
     `;
   }
 
@@ -491,6 +528,33 @@ export class MaterialPalettePanel extends LitElement {
       this.context?.palette.changeTextureSize(detail.value);
     }
   };
+
+  #onCliffMaterial = (
+    event: Event
+  ): void => {
+    const detail = readDetail<JollyChangeDetail<string | null>>(event);
+    if (detail !== null) {
+      this.#changeCliff({ material: detail.value });
+    }
+  };
+
+  #onCliffAngle = (
+    event: Event
+  ): void => {
+    const detail = readDetail<JollyChangeDetail<number>>(event);
+    if (detail !== null) {
+      this.#changeCliff({ angle: detail.value });
+    }
+  };
+
+  #changeCliff(
+    changes: Partial<TerrainCliff>
+  ): void {
+    const context = this.context;
+    if (context !== null) {
+      context.palette.changeCliff({ ...context.document.materials.cliff, ...changes });
+    }
+  }
 
   #onRename(
     palette: MaterialPalette,

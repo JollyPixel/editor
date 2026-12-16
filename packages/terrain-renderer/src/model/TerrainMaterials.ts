@@ -5,9 +5,10 @@ import { InvalidTerrainEntryError } from "./errors/InvalidTerrainEntryError.ts";
 export const MAX_TERRAIN_MATERIALS = 32;
 export const MATERIAL_SLOT_COUNT = 256;
 export const MATERIAL_MAPS = ["albedo", "normal", "orm", "height"] as const;
-export const MATERIAL_TECHNIQUES = ["triplanar", "stochastic", "heightBlend"] as const;
+export const MATERIAL_TECHNIQUES = ["stochastic", "heightBlend"] as const;
 export const TERRAIN_TEXTURE_SIZES = [512, 1024, 2048] as const;
 export const DEFAULT_MATERIAL_TEXTURE_SIZE = 1024;
+export const CLIFF_ANGLE_RANGE = Object.freeze({ min: 20, max: 85 });
 
 export type MaterialMap = typeof MATERIAL_MAPS[number];
 export type MaterialTechnique = typeof MATERIAL_TECHNIQUES[number];
@@ -18,10 +19,6 @@ export interface MaterialSurface {
    * Metres per repeat of the material's maps.
    */
   tiling: number;
-  /**
-   * Projects the maps from three sides on steep slopes.
-   */
-  triplanar?: boolean;
   /**
    * Samples each repeat with a random offset, so the tiling does not show.
    */
@@ -49,6 +46,11 @@ export interface TerrainMaterialData extends TerrainMaterialProperties {
   slot: number;
 }
 
+export interface TerrainCliff {
+  material: string | null;
+  angle: number;
+}
+
 export type TerrainMaterialField = keyof TerrainMaterialProperties;
 export type TerrainMaterialChanges = Partial<TerrainMaterialProperties>;
 
@@ -60,7 +62,6 @@ export const DEFAULT_MATERIAL_PROPERTIES: Readonly<TerrainMaterialProperties> = 
   orm: null,
   height: null,
   tiling: 4,
-  triplanar: false,
   stochastic: false,
   heightBlend: false,
   displacementScale: 0
@@ -74,10 +75,15 @@ export const GROUND_MATERIAL: Readonly<TerrainMaterialData> = Object.freeze({
 export const TERRAIN_MATERIAL_FIELDS = Object.freeze(
   Object.keys(DEFAULT_MATERIAL_PROPERTIES) as TerrainMaterialField[]
 );
+export const DEFAULT_TERRAIN_CLIFF: Readonly<TerrainCliff> = Object.freeze({
+  material: null,
+  angle: 50
+});
 
 export interface TerrainMaterialsReader {
   readonly size: number;
   readonly textureSize: TerrainTextureSize;
+  readonly cliff: TerrainCliff;
 
   material(id: string): TerrainMaterialData | undefined;
   materials(): TerrainMaterialData[];
@@ -89,9 +95,24 @@ export class TerrainMaterials implements TerrainMaterialsReader {
   textureSize: TerrainTextureSize = DEFAULT_MATERIAL_TEXTURE_SIZE;
 
   #materials = new Map<string, TerrainMaterialData>();
+  #cliff: TerrainCliff = { ...DEFAULT_TERRAIN_CLIFF };
 
   get size(): number {
     return this.#materials.size;
+  }
+
+  get cliff(): TerrainCliff {
+    return { ...this.#cliff };
+  }
+
+  set cliff(
+    cliff: Readonly<TerrainCliff>
+  ) {
+    if (!isCliffAngle(cliff.angle)) {
+      const { min, max } = CLIFF_ANGLE_RANGE;
+      throw new RangeError(`Cliff angle must be between ${min}° and ${max}°, got ${cliff.angle}.`);
+    }
+    this.#cliff = { material: cliff.material, angle: cliff.angle };
   }
 
   material(
@@ -172,18 +193,34 @@ export class TerrainMaterials implements TerrainMaterialsReader {
   clear(): void {
     this.#materials.clear();
     this.textureSize = DEFAULT_MATERIAL_TEXTURE_SIZE;
+    this.#cliff = { ...DEFAULT_TERRAIN_CLIFF };
   }
 
   load(
     materials: Iterable<TerrainMaterialData>,
-    textureSize: TerrainTextureSize
+    textureSize: TerrainTextureSize,
+    cliff: Readonly<TerrainCliff> = DEFAULT_TERRAIN_CLIFF
   ): void {
     this.clear();
     for (const material of materials) {
       this.add(material);
     }
     this.textureSize = textureSize;
+    this.cliff = cliff;
   }
+}
+
+export function isCliffAngle(
+  angle: number
+): boolean {
+  return angle >= CLIFF_ANGLE_RANGE.min && angle <= CLIFF_ANGLE_RANGE.max;
+}
+
+export function sameCliff(
+  left: Readonly<TerrainCliff>,
+  right: Readonly<TerrainCliff>
+): boolean {
+  return left.material === right.material && left.angle === right.angle;
 }
 
 export function changedMaterialFields(

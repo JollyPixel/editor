@@ -8,6 +8,7 @@ import { resampleHeights } from "#src/terrain/chunk/resample.ts";
 import { ChunkGrid } from "#src/terrain/grid/ChunkGrid.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
+import { chunkOverview } from "#src/terrain/OverviewMap.ts";
 import { surfaceHeight } from "#src/terrain/surface/surfaceHeight.ts";
 import {
   TILE_SAMPLE_COUNT,
@@ -76,15 +77,15 @@ describe("resampleHeights", () => {
 });
 
 describe("Terrain tiers", () => {
-  test("a tile written at x2 updates the overview point it holds, and refuses a x1 tile", () => {
+  test("a tile written at x2 recomputes the chunk's overview, and refuses a x1 tile", () => {
     const terrain = bumpyTerrain();
     terrain.changeTier(kChunk, resampleHeights(terrain, kChunk, 2));
     const heights = new Float32Array(TILE_SAMPLE_COUNT).fill(7);
     terrain.writeTile(new TileCoord(kChunk, 4, 4, 2), heights);
 
-    const samples = terrain.overview.samples(kChunk);
-    assert.ok(samples);
-    assert.equal(samples[3], 7);
+    const chunk = terrain.chunk(kChunk);
+    assert.ok(chunk);
+    assert.deepEqual(terrain.overview.samples(kChunk), chunkOverview(chunk).samples);
     assert.equal(terrain.sampleAt(32, 32), 7);
     assert.throws(() => terrain.writeTile(new TileCoord(kChunk, 1, 1), heights), /x1, its chunk at x2/);
   });

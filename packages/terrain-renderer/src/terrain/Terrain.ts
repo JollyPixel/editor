@@ -11,7 +11,9 @@ import {
   type ChunkParts
 } from "./chunk/ChunkContents.ts";
 import {
+  chunkOverview,
   OverviewMap,
+  type OverviewDetail,
   type OverviewReader
 } from "./OverviewMap.ts";
 import { SampleBlock } from "./sampling/SampleBlock.ts";
@@ -89,13 +91,14 @@ export class Terrain implements TerrainReader {
   addUnloadedChunk(
     coord: ChunkCoord,
     samples: Float32Array,
-    materials?: Uint8Array
+    materials?: Uint8Array,
+    detail?: OverviewDetail
   ): void {
     if (this.knows(coord)) {
       throw new Error(`Chunk ${coord.key} already exists.`);
     }
 
-    this.overview.set(coord, samples, materials);
+    this.overview.set(coord, samples, materials, detail);
   }
 
   loadChunk(
@@ -197,20 +200,22 @@ export class Terrain implements TerrainReader {
     assertTier(chunk, tile);
     const previous = chunk.tileHeights(tile.x, tile.z);
     chunk.writeTile(tile.x, tile.z, heights);
-    this.overview.writeTile(tile, heights);
+    const { samples, detail } = chunkOverview(chunk);
+    this.overview.writeSamples(tile.chunk, samples, detail);
 
     return previous;
   }
 
-  writeOverviewTile(
-    tile: TileCoord,
-    heights: Float32Array
+  writeOverview(
+    coord: ChunkCoord,
+    samples: Float32Array,
+    detail?: OverviewDetail
   ): boolean {
-    if (this.has(tile.chunk)) {
-      throw new Error(`Chunk ${tile.chunk.key} is loaded; write its tile instead.`);
+    if (this.has(coord)) {
+      throw new Error(`Chunk ${coord.key} is loaded; write its tiles instead.`);
     }
 
-    return this.overview.writeTile(tile, heights);
+    return this.overview.writeSamples(coord, samples, detail);
   }
 
   writeSplatTile(
@@ -300,7 +305,8 @@ export class Terrain implements TerrainReader {
     materials: Uint8Array | undefined
   ): TerrainChunk {
     this.#chunks.set(chunk.coord.key, chunk);
-    this.overview.set(chunk.coord, chunk.overviewSamples(), materials);
+    const { samples, detail } = chunkOverview(chunk);
+    this.overview.set(chunk.coord, samples, materials, detail);
 
     return chunk;
   }

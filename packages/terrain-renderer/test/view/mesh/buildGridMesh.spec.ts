@@ -5,22 +5,18 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { quadDiagonal } from "#src/terrain/grid/quadDiagonal.ts";
 import {
+  NODE_CORNERS,
+  NODE_EDGES
+} from "#src/view/lod/nodeSeams.ts";
+import {
   buildGridMesh,
   type NodeMeshData
 } from "#src/view/mesh/buildGridMesh.ts";
 
 // CONSTANTS
 const kResolution = 8;
-const kSkirtDepth = 1;
 
 type Vec3 = [number, number, number];
-
-function hashHeight(
-  x: number,
-  z: number
-): number {
-  return Math.sin(x * 12.9898 + z * 78.233) * 43.758 % 7;
-}
 
 function vertex(
   mesh: NodeMeshData,
@@ -29,9 +25,8 @@ function vertex(
 ): Vec3 {
   const x = mesh.grid[index * 4];
   const z = mesh.grid[index * 4 + 1];
-  const skirt = mesh.grid[index * 4 + 2] !== 0 || mesh.grid[index * 4 + 3] !== 0 ? 1 : 0;
 
-  return [x, height(x, z) - skirt * kSkirtDepth, z];
+  return [x, height(x, z), z];
 }
 
 function triangles(
@@ -59,40 +54,12 @@ function normal(
   ];
 }
 
-function isSkirt(
-  triangle: Vec3[]
-): boolean {
-  return triangle.some(([, y]) => y < 0);
-}
-
 function hasCorner(
   triangle: Vec3[],
   x: number,
   z: number
 ): boolean {
   return triangle.some(([vx, , vz]) => vx === x && vz === z);
-}
-
-function coarseHeight(
-  x: number,
-  z: number
-): number {
-  const quadX = Math.min(Math.floor(x / 2), kResolution / 2 - 1);
-  const quadZ = Math.min(Math.floor(z / 2), kResolution / 2 - 1);
-  const u = x / 2 - quadX;
-  const v = z / 2 - quadZ;
-  function corner(dx: number, dz: number): number {
-    return hashHeight((quadX + dx) * 2, (quadZ + dz) * 2);
-  }
-  if (quadDiagonal(quadX, quadZ) === "main") {
-    return u >= v ?
-      corner(0, 0) + u * (corner(1, 0) - corner(0, 0)) + v * (corner(1, 1) - corner(1, 0)) :
-      corner(0, 0) + v * (corner(0, 1) - corner(0, 0)) + u * (corner(1, 1) - corner(0, 1));
-  }
-
-  return u + v <= 1 ?
-    corner(0, 0) + u * (corner(1, 0) - corner(0, 0)) + v * (corner(0, 1) - corner(0, 0)) :
-    corner(1, 1) + (1 - u) * (corner(0, 1) - corner(1, 1)) + (1 - v) * (corner(1, 0) - corner(1, 1));
 }
 
 describe("quadDiagonal", () => {
@@ -107,40 +74,40 @@ describe("quadDiagonal", () => {
 });
 
 describe("buildGridMesh", () => {
-  test("the surface faces up and the skirts face out", () => {
+  test("the surface faces up and has no vertex outside the grid", () => {
     const mesh = buildGridMesh(kResolution);
-    const center = kResolution / 2;
 
+    assert.equal(mesh.grid.length / 4, (kResolution + 1) ** 2);
     for (const triangle of triangles(mesh)) {
-      const [nx, ny, nz] = normal(triangle);
-      if (isSkirt(triangle)) {
-        const outward: Vec3 = [triangle[0][0] - center, 0, triangle[0][2] - center];
-        assert.ok(nx * outward[0] + nz * outward[2] > 0, "skirt faces out");
-      }
-      else {
-        assert.ok(ny > 0, "surface faces up");
-      }
+      assert.ok(normal(triangle)[1] > 0, "surface faces up");
     }
   });
 
-  test("each skirt vertex points away from the node", () => {
+  test("each border vertex names its edge, and each corner its corner", () => {
     const mesh = buildGridMesh(kResolution);
-    const center = kResolution / 2;
     const side = kResolution + 1;
-    const skirtCount = mesh.grid.length / 4 - side * side;
 
-    assert.equal(skirtCount, side * 4);
-    for (let index = side * side; index < side * side + skirtCount; index++) {
-      const [x, z, outwardX, outwardZ] = mesh.grid.subarray(index * 4, index * 4 + 4);
+    for (let index = 0; index < side * side; index++) {
+      const [x, z, edge, corner] = mesh.grid.subarray(index * 4, index * 4 + 4);
+      const edges = NODE_EDGES.flatMap(({ outward: [outX, outZ] }, slot) => {
+        const onEdge = outX === 0 ?
+          z === (outZ < 0 ? 0 : kResolution) :
+          x === (outX < 0 ? 0 : kResolution);
 
-      assert.equal(Math.abs(outwardX) + Math.abs(outwardZ), 1);
-      assert.ok(outwardX * (x - center) + outwardZ * (z - center) > 0, `vertex (${x}, ${z})`);
+        return onEdge ? [slot] : [];
+      });
+      const expectedCorner = NODE_CORNERS.findIndex(([cornerX, cornerZ]) => (
+        x === cornerX * kResolution && z === cornerZ * kResolution
+      ));
+
+      assert.equal(corner, expectedCorner, `vertex (${x}, ${z})`);
+      assert.ok(edges.length === 0 ? edge === -1 : edges.includes(edge), `vertex (${x}, ${z})`);
     }
   });
 
   test("each quad is split along its quadDiagonal", () => {
     const mesh = buildGridMesh(kResolution);
-    const surface = triangles(mesh).filter((triangle) => !isSkirt(triangle));
+    const surface = triangles(mesh);
 
     assert.equal(surface.length, kResolution * kResolution * 2);
     for (const triangle of surface) {
@@ -155,26 +122,10 @@ describe("buildGridMesh", () => {
     }
   });
 
-  test("fully morphed, every vertex lies on the coarser level's surface", () => {
-    const mesh = buildGridMesh(kResolution);
-    const side = kResolution + 1;
-
-    for (let index = 0; index < side * side; index++) {
-      const x = mesh.grid[index * 4];
-      const z = mesh.grid[index * 4 + 1];
-      const [ax, az, bx, bz] = mesh.morph.subarray(index * 4, index * 4 + 4);
-      const morphed = ax === 0 && az === 0 && bx === 0 && bz === 0 ?
-        hashHeight(x, z) :
-        (hashHeight(x + ax, z + az) + hashHeight(x + bx, z + bz)) / 2;
-
-      assert.ok(Math.abs(morphed - coarseHeight(x, z)) < 1e-9, `vertex (${x}, ${z})`);
-    }
-  });
-
   test("no fine triangle crosses a coarse quad's diagonal", () => {
     const mesh = buildGridMesh(kResolution);
 
-    for (const triangle of triangles(mesh).filter((corners) => !isSkirt(corners))) {
+    for (const triangle of triangles(mesh)) {
       const quadX = Math.floor(Math.min(...triangle.map(([x]) => x)) / 2);
       const quadZ = Math.floor(Math.min(...triangle.map(([, , z]) => z)) / 2);
       const sides = triangle.map(([x, , z]) => {

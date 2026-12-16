@@ -43,7 +43,8 @@ export const TERRAIN_CAPABILITIES = defineCapabilities<TerrainCommandAction>()([
       "material-added",
       "material-updated",
       "material-removed",
-      "texture-size-changed"
+      "texture-size-changed",
+      "cliff-changed"
     ]
   },
   {

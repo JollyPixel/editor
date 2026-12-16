@@ -5,15 +5,19 @@ import {
 } from "@jolly-pixel/ecs";
 import type {} from "@jolly-pixel/backend.three";
 import type * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 
 // Import Internal Dependencies
+import {
+  MAX_CHUNK_CAPACITY,
+  MAX_LOADED_CHUNKS
+} from "../../terrain/ChunkPlacement.ts";
 import { ChunkCoord } from "../../terrain/grid/ChunkCoord.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
 import {
   TerrainView,
   type TerrainViewOptions
 } from "../../view/TerrainView.ts";
-import type { TextureCopier } from "../../view/textures/MaterialTextureStore.ts";
 
 export interface TerrainRendererOptions extends TerrainViewOptions {
   terrain: TerrainReader;
@@ -45,11 +49,12 @@ export class TerrainRenderer extends ActorComponent {
       requestFrame,
       ...viewOptions
     } = options;
-    const renderer: TextureCopier = actor.world.renderer.source;
+    const renderer: WebGPURenderer = actor.world.renderer.source;
     this.#camera = camera;
     this.#follow = follow;
     this.view = new TerrainView(terrain, {
       textureCopier: renderer,
+      chunkCapacity: deviceChunkCapacity(renderer),
       ...viewOptions,
       requestFrame: () => {
         actor.world.invalidate();
@@ -74,4 +79,17 @@ export class TerrainRenderer extends ActorComponent {
 
     super.destroy();
   }
+}
+
+interface DeviceBackend {
+  readonly device?: GPUDevice;
+}
+
+function deviceChunkCapacity(
+  renderer: WebGPURenderer | null | undefined
+): number {
+  const backend = renderer?.backend as DeviceBackend | undefined;
+  const layers = backend?.device?.limits.maxTextureArrayLayers ?? MAX_LOADED_CHUNKS;
+
+  return Math.max(MAX_LOADED_CHUNKS, Math.min(layers, MAX_CHUNK_CAPACITY));
 }

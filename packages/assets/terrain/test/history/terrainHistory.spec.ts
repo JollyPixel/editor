@@ -7,6 +7,7 @@ import { CommandHistory } from "@jolly-pixel/history";
 import {
   ChunkCoord,
   DEFAULT_MATERIAL_TEXTURE_SIZE,
+  DEFAULT_TERRAIN_CLIFF,
   GROUND_MATERIAL,
   terrainSnapshot,
   type TerrainReader,
@@ -177,6 +178,19 @@ describe("terrain history", () => {
     await route();
 
     assert.equal(document.materials.textureSize, DEFAULT_MATERIAL_TEXTURE_SIZE);
+    assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
+  });
+
+  test("a cliff change undoes to the previous cliff", async() => {
+    const { history, document, server, route } = await historySetup();
+    history.record("terrain", null, () => document.changeCliff({ material: GROUND_MATERIAL.id, angle: 40 }));
+    await route();
+    assert.deepEqual(server.state.materials.cliff, { material: GROUND_MATERIAL.id, angle: 40 });
+
+    assert.equal(history.undo("terrain"), true);
+    await route();
+
+    assert.deepEqual(document.materials.cliff, DEFAULT_TERRAIN_CLIFF);
     assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });
 

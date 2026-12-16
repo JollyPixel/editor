@@ -17,14 +17,31 @@ describe("OverlaySettings", () => {
     const storage = new MemoryStorageAdapter();
     new OverlaySettings(storage).update({ overlay: "slope", walkableSlope: 120 });
 
+    const reloaded = new OverlaySettings(storage).options;
+    const replaced = OverlaySettings.parse(JSON.stringify({ overlay: "heat", walkableSlope: "steep" }));
+
     assert.deepEqual(
-      { ...new OverlaySettings(storage).options },
-      { overlay: "slope", walkableSlope: MAX_WALKABLE_SLOPE }
+      [reloaded.overlay, reloaded.walkableSlope],
+      ["slope", MAX_WALKABLE_SLOPE]
     );
     assert.deepEqual(
-      { ...OverlaySettings.parse(JSON.stringify({ overlay: "heat", walkableSlope: "steep" })) },
-      { overlay: "none", walkableSlope: DEFAULT_WALKABLE_SLOPE }
+      [replaced.overlay, replaced.walkableSlope],
+      ["none", DEFAULT_WALKABLE_SLOPE]
     );
+  });
+
+  test("the LoD distance comes back after a reload, kept within its bounds", () => {
+    const storage = new MemoryStorageAdapter();
+    new OverlaySettings(storage).update({ lodDistance: 1000 });
+
+    assert.equal(new OverlaySettings(storage).options.lodDistance, 400);
+    assert.equal(OverlaySettings.parse(null).lodDistance, 80);
+  });
+
+  test("the LoD distance becomes the view's leaf range", () => {
+    const ranges = OverlaySettings.lodRanges({ ...OverlaySettings.parse(null), lodDistance: 120 });
+
+    assert.equal(ranges.leafRange, 120);
   });
 
   test("an update that changes nothing emits nothing", () => {

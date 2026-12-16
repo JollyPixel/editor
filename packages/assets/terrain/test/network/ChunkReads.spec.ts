@@ -70,6 +70,11 @@ describe("chunk reads", () => {
       heights: tileHeights(30)
     }]);
     await route();
-    assert.deepEqual(received, []);
+    assert.deepEqual(
+      received.map((command) => [command.action, "tiles" in command ? command.tiles.length : null]),
+      [["heights-patched", 0]]
+    );
+    assert.equal(near.document.terrain.has(kFar), false);
+    assert.equal(Math.max(...(near.document.terrain.overview.samples(kFar) ?? [])), 30);
   });
 });

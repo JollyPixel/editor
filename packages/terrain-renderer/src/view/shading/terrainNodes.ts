@@ -1,13 +1,13 @@
 // Import Third-party Dependencies
 import type { Vector3Like } from "@jolly-pixel/math";
-import * as THREE from "three";
 import {
   MeshStandardNodeMaterial,
-  type Node,
-  type TextureNode
+  Vector3,
+  type Node
 } from "three/webgpu";
 import {
   abs,
+  acos,
   atan,
   attribute,
   clamp,
@@ -15,6 +15,7 @@ import {
   dFdx,
   dFdy,
   Discard,
+  dot,
   exp2,
   float,
   floor,
@@ -23,7 +24,6 @@ import {
   fwidth,
   If,
   int,
-  ivec2,
   length,
   log2,
   max,
@@ -31,9 +31,9 @@ import {
   mix,
   normalize,
   round,
+  screenCoordinate,
   select,
-  texture,
-  textureLoad,
+  smoothstep,
   transformNormalToView,
   uniform,
   varying,
@@ -43,31 +43,17 @@ import {
 
 // Import Internal Dependencies
 import { CHUNK_SAMPLES } from "../../terrain/grid/ChunkCoord.ts";
-import {
-  OVERVIEW_SAMPLES,
-  OVERVIEW_SPACING
-} from "../../terrain/grid/overviewGrid.ts";
-import { SKIRT_EDGES } from "../lod/skirtMasks.ts";
-import {
-  CHUNK_TIERS,
-  type ChunkTier
-} from "../../terrain/grid/ChunkGrid.ts";
-import {
-  APRON_MARGIN,
-  apronSize
-} from "../textures/heightApron.ts";
-import { holePyramidSize } from "../textures/holePyramid.ts";
-import {
-  LOOKUP_SIZE,
-  OVERVIEW_TEXTURE_SIZE,
-  HIGHLIGHT_FLAG,
-  TIER_LAYER_STRIDE
-} from "../textures/ChunkTextureStore.ts";
+import { CHUNK_TIERS } from "../../terrain/grid/ChunkGrid.ts";
+import { APRON_MARGIN } from "../textures/heightApron.ts";
 import type {
   RefinedTier,
   TierArrays
 } from "../textures/TierArrays.ts";
 import type { MaterialArrays } from "../textures/MaterialTextureStore.ts";
+import {
+  createHeightField,
+  type HeightFieldTextures
+} from "./heightField.ts";
 import {
   materialSurface,
   type MaterialSurfaceTextures
@@ -80,9 +66,15 @@ import {
 
 // CONSTANTS
 export const NODE_DATA_ATTRIBUTE = "terrainNode";
-export const NODE_MORPH_ATTRIBUTE = "terrainMorph";
+export const NODE_FADE_ATTRIBUTE = "terrainFade";
 export const GRID_ATTRIBUTE = "terrainGrid";
-export const MORPH_OFFSETS_ATTRIBUTE = "terrainMorphOffsets";
+export const NODE_SEAM_EDGES_ATTRIBUTE = "terrainSeamEdges";
+export const NODE_SEAM_CORNERS_ATTRIBUTE = "terrainSeamCorners";
+export const NODE_MORPH_EDGES_ATTRIBUTE = "terrainMorphEdges";
+export const NODE_MORPH_CORNERS_ATTRIBUTE = "terrainMorphCorners";
+export const SEAM_NONE = -64;
+export const NO_MORPH = 0;
+const kMorphStart = 0.7;
 const kLineColor = vec3(0.08, 0.09, 0.07);
 const kLevelTint = 0.45;
 const kSlopeRampTop = Math.PI / 3;
@@ -95,307 +87,125 @@ const kHoleTint = 0.55;
 const kHighlightColor = vec3(0.98, 0.75, 0.14);
 const kHighlightTint = 0.4;
 const kFinestTier = CHUNK_TIERS[CHUNK_TIERS.length - 1];
+const kDitherScale = 52.9829189;
+const kDitherWeights = vec2(0.06711056, 0.00583715);
+const kCliffBlendDegrees = 4;
+const kWallStart = degreesToRadians(50);
+const kWallEnd = degreesToRadians(65);
 
 export const TERRAIN_OVERLAYS = ["none", "chunks", "lod", "slope", "splat", "holes"] as const;
 export const DEFAULT_WALKABLE_SLOPE = 45;
 export const MAX_WALKABLE_SLOPE = 90;
 export type TerrainOverlay = typeof TERRAIN_OVERLAYS[number];
 
-type BoolNode = Node<"bool">;
+export interface CliffSurface {
+  slot: number;
+  angle: number;
+}
+
 type FloatNode = Node<"float">;
-type IntNode = Node<"int">;
 type Vec2Node = Node<"vec2">;
 
-export interface TerrainTextures extends SplatTextures, MaterialSurfaceTextures {
-  heights: THREE.DataArrayTexture;
-  holes: THREE.DataArrayTexture;
-  refined: Readonly<Record<RefinedTier, TierArrays>>;
-  lookup: THREE.DataTexture;
-}
+export interface TerrainTextures extends HeightFieldTextures, SplatTextures, MaterialSurfaceTextures {}
 
 export interface TerrainShading {
   material: MeshStandardNodeMaterial;
-  lookFrom(eye: Readonly<Vector3Like>): void;
   overlay(mode: TerrainOverlay): void;
   walkableSlope(degrees: number): void;
+  cliff(cliff: Readonly<CliffSurface> | null): void;
   revealHoles(revealed: boolean): void;
   revealChunks(revealed: boolean): void;
   highlightSlot(slot: number | null): void;
+  lodEye(eye: Readonly<Vector3Like>): void;
   materialArrays(arrays: MaterialArrays): void;
   refinedArrays(tier: RefinedTier, arrays: TierArrays): void;
 }
-
-interface ChunkEntry {
-  known: BoolNode;
-  highlighted: BoolNode;
-  loaded: BoolNode;
-  layer: IntNode;
-  tier: FloatNode;
-  tierLayer: IntNode;
-}
-
-type TierTextureNodes = Readonly<Record<ChunkTier, TextureNode<"vec4">>>;
 
 export function createTerrainShading(
   textures: TerrainTextures
 ): TerrainShading {
   const material = new MeshStandardNodeMaterial();
+  const field = createHeightField(textures);
 
-  function lookupEntry(
-    chunk: Vec2Node
-  ) {
-    const slot = chunk.sub(floor(chunk.div(LOOKUP_SIZE)).mul(LOOKUP_SIZE));
-    const entry = textureLoad(textures.lookup, ivec2(slot));
-    const matches = entry.y.equal(chunk.x).and(entry.z.equal(chunk.y));
-
-    return { entry, matches };
-  }
-
-  function chunkEntry(
-    chunk: Vec2Node
-  ): ChunkEntry {
-    const { entry, matches } = lookupEntry(chunk);
-    const loaded = entry.x.greaterThan(0.5).and(matches);
-    const stride = floor(entry.x.div(TIER_LAYER_STRIDE));
-    const layer = int(entry.x.sub(stride.mul(TIER_LAYER_STRIDE))).sub(1);
-    const highlighted = entry.w.greaterThanEqual(HIGHLIGHT_FLAG);
-    const known = select(highlighted, entry.w.sub(HIGHLIGHT_FLAG), entry.w);
-    const tier = select(loaded, known, float(1));
-
-    return {
-      known: known.greaterThan(0.5).and(matches),
-      highlighted: highlighted.and(matches),
-      loaded,
-      layer: select(loaded, layer, int(-1)),
-      tier,
-      tierLayer: select(loaded.not(), int(0), select(tier.lessThan(1.5), layer, int(stride)))
-    };
-  }
-
-  function chunkLayer(
-    chunk: Vec2Node
-  ): IntNode {
-    return chunkEntry(chunk).layer;
-  }
-
-  const heightNodes: TierTextureNodes = {
-    1: texture(textures.heights),
-    2: texture(textures.refined[2].heights),
-    4: texture(textures.refined[4].heights)
-  };
-  const holeNodes: TierTextureNodes = {
-    1: texture(textures.holes),
-    2: texture(textures.refined[2].holes),
-    4: texture(textures.refined[4].holes)
-  };
-
-  function tierLoad(
-    nodes: TierTextureNodes,
-    size: (tier: ChunkTier) => Vec2Node,
-    tier: FloatNode,
-    layer: IntNode,
-    texel: Vec2Node
+  function slotValue(
+    values: Node<"vec4">,
+    slot: FloatNode
   ): FloatNode {
-    function load(
-      level: ChunkTier
-    ): FloatNode {
-      const clamped = clamp(texel, vec2(0), size(level).sub(1));
-
-      return textureLoad(nodes[level], ivec2(clamped)).depth(layer).x;
-    }
-
-    return select(tier.greaterThan(3), load(4), select(tier.greaterThan(1.5), load(2), load(1)));
-  }
-
-  function apronExtent(
-    tier: ChunkTier
-  ): Vec2Node {
-    return vec2(apronSize(tier));
-  }
-
-  function holeExtent(
-    tier: ChunkTier
-  ): Vec2Node {
-    const { width, height } = holePyramidSize(tier);
-
-    return vec2(width, height);
-  }
-
-  function chunkKnown(
-    chunk: Vec2Node
-  ): BoolNode {
-    const { entry, matches } = lookupEntry(chunk);
-
-    return entry.w.greaterThan(0.5).and(matches);
-  }
-
-  function overviewHeight(
-    sample: Vec2Node
-  ): FloatNode {
-    const position = sample.div(OVERVIEW_SPACING);
-    const grid = floor(position);
-    const blend = position.sub(grid);
-    function corner(
-      offset: Vec2Node
-    ): { known: BoolNode; height: FloatNode; } {
-      const point = grid.add(offset);
-      const texel = point.sub(floor(point.div(OVERVIEW_TEXTURE_SIZE)).mul(OVERVIEW_TEXTURE_SIZE));
-
-      return {
-        known: chunkKnown(floor(point.div(OVERVIEW_SAMPLES))),
-        height: textureLoad(textures.overview, ivec2(texel)).x
-      };
-    }
-    const base = corner(vec2(0, 0)).height;
-    function cornerHeight(
-      offset: Vec2Node
-    ): FloatNode {
-      const { known, height } = corner(offset);
-
-      return select(known, height, base);
-    }
-
-    return mix(
-      mix(base, cornerHeight(vec2(1, 0)), blend.x),
-      mix(cornerHeight(vec2(0, 1)), cornerHeight(vec2(1, 1)), blend.x),
-      blend.y
+    return select(
+      slot.equal(0),
+      values.x,
+      select(slot.equal(1), values.y, select(slot.equal(2), values.z, values.w))
     );
-  }
-
-  function loadHeight(
-    tier: FloatNode,
-    layer: IntNode,
-    texel: Vec2Node
-  ): FloatNode {
-    return tierLoad(heightNodes, apronExtent, tier, layer, texel);
-  }
-
-  function pickEntry(
-    useCorner: BoolNode,
-    useLeft: BoolNode,
-    useBelow: BoolNode,
-    entries: { own: ChunkEntry; left: ChunkEntry; below: ChunkEntry; corner: ChunkEntry; },
-    key: "tier" | "tierLayer"
-  ) {
-    const { own, left, below, corner } = entries;
-
-    return select(useCorner, corner[key], select(useLeft, left[key], select(useBelow, below[key], own[key])));
-  }
-
-  function chunkHeight(
-    sample: Vec2Node
-  ): FloatNode {
-    const chunk = floor(sample.div(CHUNK_SAMPLES));
-    const local = sample.sub(chunk.mul(CHUNK_SAMPLES));
-    const onX = local.x.equal(0);
-    const onZ = local.y.equal(0);
-    const entries = {
-      own: chunkEntry(chunk),
-      left: chunkEntry(chunk.sub(vec2(1, 0))),
-      below: chunkEntry(chunk.sub(vec2(0, 1))),
-      corner: chunkEntry(chunk.sub(vec2(1, 1)))
-    };
-    const { own, left, below, corner } = entries;
-    const missing = own.loaded.not();
-    const useLeft = missing.and(onX).and(left.loaded);
-    const useBelow = missing.and(onZ).and(below.loaded).and(useLeft.not());
-    const useCorner = missing
-      .and(onX)
-      .and(onZ)
-      .and(corner.loaded)
-      .and(useLeft.not())
-      .and(useBelow.not());
-    const shift = select(
-      useCorner,
-      vec2(CHUNK_SAMPLES, CHUNK_SAMPLES),
-      select(useLeft, vec2(CHUNK_SAMPLES, 0), select(useBelow, vec2(0, CHUNK_SAMPLES), vec2(0)))
-    );
-    const tier = pickEntry(useCorner, useLeft, useBelow, entries, "tier") as FloatNode;
-    const layer = pickEntry(useCorner, useLeft, useBelow, entries, "tierLayer") as IntNode;
-    const position = local.add(shift);
-    const seamX = own.loaded
-      .and(onX)
-      .and(left.known)
-      .and(left.tier.lessThan(tier));
-    const seamZ = own.loaded
-      .and(onZ)
-      .and(below.known)
-      .and(below.tier.lessThan(tier));
-    const resolution = vec2(select(seamZ, below.tier, tier), select(seamX, left.tier, tier));
-    const grid = position.mul(resolution);
-    const cell = floor(grid);
-    const blend = grid.sub(cell);
-    const step = vec2(tier).div(resolution);
-    function gridHeight(
-      dx: number,
-      dz: number
-    ): FloatNode {
-      return loadHeight(tier, layer, cell.add(vec2(dx, dz)).mul(step).add(APRON_MARGIN));
-    }
-
-    return mix(
-      mix(gridHeight(0, 0), gridHeight(1, 0), blend.x),
-      mix(gridHeight(0, 1), gridHeight(1, 1), blend.x),
-      blend.y
-    );
-  }
-
-  function heightAt(
-    sample: Vec2Node
-  ): FloatNode {
-    const chunk = floor(sample.div(CHUNK_SAMPLES));
-    const unloaded = chunkLayer(chunk).lessThan(int(0)).and(chunkKnown(chunk));
-
-    return select(unloaded, overviewHeight(sample), chunkHeight(sample));
   }
 
   const node = attribute(NODE_DATA_ATTRIBUTE, "vec4");
-  const morphRange = attribute(NODE_MORPH_ATTRIBUTE, "vec3");
+  const fade = varying(attribute(NODE_FADE_ATTRIBUTE, "vec2"), "vTerrainFade");
+  const seamEdges = attribute(NODE_SEAM_EDGES_ATTRIBUTE, "vec4");
+  const seamCorners = attribute(NODE_SEAM_CORNERS_ATTRIBUTE, "vec4");
+  const morphEdges = attribute(NODE_MORPH_EDGES_ATTRIBUTE, "vec4");
+  const morphCorners = attribute(NODE_MORPH_CORNERS_ATTRIBUTE, "vec4");
   const grid = attribute(GRID_ATTRIBUTE, "vec4");
-  const offsets = attribute(MORPH_OFFSETS_ATTRIBUTE, "vec4");
   const spacing = node.z;
+  const lodEye = uniform(new Vector3());
 
   const world = node.xy.add(grid.xy.mul(spacing));
   const sample = round(world.mul(kFinestTier)).div(kFinestTier);
-  const height = heightAt(sample);
-  const coarse = heightAt(sample.add(offsets.xy.mul(spacing)))
-    .add(heightAt(sample.add(offsets.zw.mul(spacing))))
-    .mul(0.5);
-  const eye = uniform(new THREE.Vector3());
-  const distance = length(eye.sub(vec3(world.x, height, world.y)));
-  const morph = clamp(
-    distance.sub(morphRange.x).div(morphRange.y.sub(morphRange.x)),
-    0,
-    1
-  );
-  const outward = grid.zw;
-  const across = chunkKnown(floor(world.add(outward.mul(0.5)).div(CHUNK_SAMPLES)));
-  const edgeBit = SKIRT_EDGES.reduceRight<FloatNode>(
-    (otherwise, { bit, outward: [outX, outZ] }) => select(
-      outward.x.equal(outX).and(outward.y.equal(outZ)),
-      float(bit),
-      otherwise
-    ),
-    float(0)
-  );
-  const edgeSkirted = edgeBit.greaterThan(0)
-    .and(floor(morphRange.z.div(max(edgeBit, float(1)))).mod(2).greaterThan(0.5));
-  const skirtDepth = select(
-    edgeSkirted.and(across),
-    node.w,
-    float(0)
-  );
-  const position = vec3(
-    world.x,
-    mix(height, coarse, morph).sub(skirtDepth),
-    world.y
-  );
+  function perVertex(
+    edges: Node<"vec4">,
+    corners: Node<"vec4">,
+    inside: FloatNode
+  ): FloatNode {
+    return select(
+      grid.w.greaterThanEqual(0),
+      slotValue(corners, grid.w),
+      select(grid.z.greaterThanEqual(0), slotValue(edges, grid.z), inside)
+    );
+  }
+  const seamLod = perVertex(seamEdges, seamCorners, float(SEAM_NONE));
+  const morphEnd = perVertex(morphEdges, morphCorners, node.w);
+  const surfaceHeight = Fn(() => {
+    const fine = field.heightAt(sample).toVar();
+    const result = fine.toVar();
+    If(seamLod.greaterThan(SEAM_NONE / 2), () => {
+      result.assign(field.levelSurface(sample, seamLod));
+    }).ElseIf(morphEnd.greaterThan(NO_MORPH), () => {
+      const distance = length(vec3(world.x, fine, world.y).sub(lodEye));
+      const morph = clamp(distance.div(morphEnd).sub(kMorphStart).div(1 - kMorphStart), 0, 1).toVar();
+      const index = round(world.div(spacing));
+      const odd = index.sub(floor(index.mul(0.5)).mul(2)).greaterThan(0.5);
+      If(morph.greaterThan(0).and(odd.x.or(odd.y)), () => {
+        const cell = floor(index.mul(0.5));
+        const mainDiagonal = fract(cell.x.add(cell.y).mul(0.5)).lessThan(0.25);
+        const toward = select(
+          odd.x.and(odd.y),
+          select(mainDiagonal, vec2(-1, -1), vec2(1, -1)),
+          select(odd.x, vec2(-1, 0), vec2(0, -1))
+        ).mul(spacing).toVar();
+        const coarse = field.heightAt(sample.add(toward)).add(field.heightAt(sample.sub(toward))).mul(0.5);
+        result.assign(mix(fine, coarse, morph));
+      });
+    });
+
+    return result;
+  })();
+  const position = vec3(world.x, surfaceHeight, world.y);
   material.positionNode = position;
   material.castShadowPositionNode = position;
+  function neighbourHeight(
+    dx: number,
+    dz: number
+  ): FloatNode {
+    return field.heightAt(sample.add(vec2(dx, dz).mul(spacing)));
+  }
+  const meshNormal = normalize(varying(vec3(
+    neighbourHeight(-1, 0).sub(neighbourHeight(1, 0)),
+    spacing.mul(2),
+    neighbourHeight(0, -1).sub(neighbourHeight(0, 1))
+  ), "vTerrainMeshNormal"));
 
   const fragmentWorld = varying(world, "vTerrainWorld");
   const fragmentChunk = floor(fragmentWorld.div(CHUNK_SAMPLES));
-  const fragmentEntry = chunkEntry(fragmentChunk);
+  const fragmentEntry = field.chunkEntry(fragmentChunk);
   const fragmentLayer = fragmentEntry.layer;
   const fragmentTier = fragmentEntry.tier;
   const local = fragmentWorld.sub(fragmentChunk.mul(CHUNK_SAMPLES));
@@ -411,7 +221,7 @@ export function createTerrainShading(
     function load(
       offset: Vec2Node
     ): FloatNode {
-      return loadHeight(fragmentTier, fragmentEntry.tierLayer, texel.add(offset));
+      return field.loadHeight(fragmentTier, fragmentEntry.tierLayer, texel.add(offset));
     }
     const east = load(vec2(1, 0));
     const west = load(vec2(-1, 0));
@@ -421,26 +231,29 @@ export function createTerrainShading(
     return vec2(east.sub(west), north.sub(south)).mul(fragmentTier.mul(0.5));
   }
 
-  const overviewGradient = vec2(
-    overviewHeight(fragmentWorld.add(vec2(1, 0))).sub(overviewHeight(fragmentWorld.sub(vec2(1, 0)))),
-    overviewHeight(fragmentWorld.add(vec2(0, 1))).sub(overviewHeight(fragmentWorld.sub(vec2(0, 1))))
-  ).mul(0.5);
   const gradient = select(
     fragmentLayer.lessThan(int(0)),
-    overviewGradient,
+    field.overviewSlope(fragmentWorld),
     mix(
       mix(gradientAt(0, 0), gradientAt(1, 0), blend.x),
       mix(gradientAt(0, 1), gradientAt(1, 1), blend.x),
       blend.y
     )
   );
-  const surfaceNormal = normalize(vec3(gradient.x.negate(), float(1), gradient.y.negate()));
+  const fineNormal = normalize(vec3(gradient.x.negate(), float(1), gradient.y.negate()));
+  const slope = atan(length(gradient));
+  const meshSlope = acos(clamp(meshNormal.y, 0, 1));
+  const wall = smoothstep(kWallStart, kWallEnd, meshSlope);
+  const surfaceNormal = normalize(mix(fineNormal, meshNormal, wall));
   const tangent = normalize(vec3(1, 0, 0).sub(surfaceNormal.mul(surfaceNormal.x)));
   const bitangent = normalize(vec3(0, 0, 1).sub(surfaceNormal.mul(surfaceNormal.z)));
   const surfacePoint = vec3(fragmentWorld.x, varying(position.y, "vTerrainHeight"), fragmentWorld.y);
   const pointDx = dFdx(surfacePoint);
   const pointDy = dFdy(surfacePoint);
   const layers = splatLayers(textures, { world: fragmentWorld, local, layer: fragmentLayer });
+  const cliffSlot = uniform(-1);
+  const cliffStart = uniform(0);
+  const cliffEnd = uniform(0);
   const surface = materialSurface(textures, {
     layers,
     normal: surfaceNormal,
@@ -448,7 +261,11 @@ export function createTerrainShading(
     bitangent,
     point: surfacePoint,
     pointDx,
-    pointDy
+    pointDy,
+    cliff: {
+      slot: cliffSlot,
+      amount: smoothstep(cliffStart, cliffEnd, max(slope, meshSlope))
+    }
   });
   const { albedo, detail, orm } = surface;
   material.normalNode = transformNormalToView(normalize(
@@ -459,7 +276,6 @@ export function createTerrainShading(
   material.metalnessNode = orm.z;
   const overlay = uniform(0);
   const walkable = uniform(degreesToRadians(DEFAULT_WALKABLE_SLOPE));
-  const slope = atan(length(gradient));
   const slopeRamp = clamp(slope.div(kSlopeRampTop), 0, 1).mul(2);
   const slopeColor = select(
     slope.greaterThan(walkable),
@@ -478,7 +294,7 @@ export function createTerrainShading(
   const holeWidth = fragmentTier.mul(CHUNK_SAMPLES * 2);
   const holeTexel = vec2(holeCell.x.add(holeWidth.sub(holeWidth.div(holeCellSize))), holeCell.y);
   const inHole = fragmentLayer.greaterThanEqual(int(0)).and(
-    tierLoad(holeNodes, holeExtent, fragmentTier, fragmentEntry.tierLayer, holeTexel).greaterThan(0.5)
+    field.loadHole(fragmentTier, fragmentEntry.tierLayer, holeTexel).greaterThan(0.5)
   );
   function overlayIs(
     mode: TerrainOverlay
@@ -494,8 +310,11 @@ export function createTerrainShading(
   const holeLine = float(1).sub(min(min(holeLineDistance.x, holeLineDistance.y), float(1)));
   const highlight = uniform(-1);
   const splatColor = splatOverlay(layers, highlight);
+  const dither = fract(float(kDitherScale).mul(fract(dot(floor(screenCoordinate.xy), kDitherWeights))));
+  const dithered = select(fade.y.greaterThan(0.5), dither.greaterThanEqual(fade.x), dither.lessThan(fade.x));
   material.colorNode = Fn(() => {
-    Discard(chunkKnown(fragmentChunk).not());
+    Discard(dithered);
+    Discard(field.chunkKnown(fragmentChunk).not());
     Discard(inHole.and(holesShown.not()));
     const color = albedo.toVar();
     If(overlayIs("lod"), () => {
@@ -520,9 +339,6 @@ export function createTerrainShading(
 
   return {
     material,
-    lookFrom({ x, y, z }) {
-      eye.value.set(x, y, z);
-    },
     overlay(mode) {
       overlay.value = TERRAIN_OVERLAYS.indexOf(mode);
     },
@@ -535,15 +351,23 @@ export function createTerrainShading(
     walkableSlope(degrees) {
       walkable.value = degreesToRadians(degrees);
     },
+    cliff(cliff) {
+      const { slot, angle } = cliff ?? { slot: -1, angle: 0 };
+      cliffSlot.value = slot;
+      cliffStart.value = degreesToRadians(angle - kCliffBlendDegrees);
+      cliffEnd.value = degreesToRadians(angle + kCliffBlendDegrees);
+    },
     highlightSlot(slot) {
       highlight.value = slot ?? -1;
+    },
+    lodEye({ x, y, z }) {
+      lodEye.value.set(x, y, z);
     },
     materialArrays(arrays) {
       surface.materialArrays(arrays);
     },
     refinedArrays(tier, arrays) {
-      heightNodes[tier].value = arrays.heights;
-      holeNodes[tier].value = arrays.holes;
+      field.refinedArrays(tier, arrays);
     }
   };
 }

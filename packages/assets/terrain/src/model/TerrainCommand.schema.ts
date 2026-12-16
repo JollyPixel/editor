@@ -14,8 +14,10 @@ import * as z from "zod/mini";
 import {
   buildManifestSchema,
   chunkCoordinateSchema,
+  cliffSchema,
   materialIdSchema,
   materialPropertiesSchema,
+  overviewDetailSchema,
   poiIdSchema,
   pointOfInterestSchema,
   poiPropertiesSchema,
@@ -42,6 +44,16 @@ const kTilePatchSchema = z.object({
 });
 
 export const tilePatchesSchema = z.array(kTilePatchSchema).check(
+  z.minLength(1),
+  z.maxLength(MAX_PATCH_TILES)
+);
+
+const kOverviewPatchesSchema = z.array(z.object({
+  x: chunkCoordinateSchema,
+  z: chunkCoordinateSchema,
+  samples: bytesSchema,
+  detail: overviewDetailSchema
+})).check(
   z.minLength(1),
   z.maxLength(MAX_PATCH_TILES)
 );
@@ -91,7 +103,8 @@ export const terrainCommandSchema = z.discriminatedUnion("action", [
     holes: z.optional(bytesSchema)
   }),
   commandVariant("heights-patched", {
-    tiles: tilePatchesSchema
+    tiles: z.array(kTilePatchSchema).check(z.maxLength(MAX_PATCH_TILES)),
+    overviews: z.optional(kOverviewPatchesSchema)
   }),
   commandVariant("splat-patched", {
     tiles: kSplatTilePatchesSchema
@@ -111,6 +124,9 @@ export const terrainCommandSchema = z.discriminatedUnion("action", [
   }),
   commandVariant("texture-size-changed", {
     size: textureSizeSchema
+  }),
+  commandVariant("cliff-changed", {
+    cliff: cliffSchema
   }),
   commandVariant("poi-added", {
     poi: pointOfInterestSchema

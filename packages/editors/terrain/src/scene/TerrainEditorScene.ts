@@ -42,7 +42,7 @@ import type { PoiSelection } from "../features/poi/model/PoiSelection.ts";
 import { poiChunkStrategy } from "../features/poi/poiChunkStrategy.ts";
 import { PeerBrushRings } from "../features/brush/collaboration/PeerBrushRings.ts";
 import type { SculptSettings } from "../state/SculptSettings.ts";
-import type { OverlaySettings } from "../state/OverlaySettings.ts";
+import { OverlaySettings } from "../state/OverlaySettings.ts";
 import { SculptBrush } from "../features/brush/SculptBrush.ts";
 import type { TerrainAction } from "../keybindings/terrainActions.ts";
 import { terrainShortcuts } from "../keybindings/terrainShortcuts.ts";
@@ -166,6 +166,7 @@ export class TerrainEditorScene extends Systems.Scene {
         changes: preview,
         camera: () => camera.camera
       });
+    this.#document.stream.capacity = view.chunkCapacity;
     this.#bindOverlaySettings(view);
     this.#disposables.push(focusPointsOfInterest(this.#document, view));
     this.#bindPoiHighlight(view);
@@ -309,9 +310,15 @@ export class TerrainEditorScene extends Systems.Scene {
     view: TerrainView
   ): void {
     const overlaySettings = this.#overlaySettings;
+    let lodDistance = Number.NaN;
     function applyOverlaySettings(): void {
-      view.overlay = overlaySettings.options.overlay;
-      view.walkableSlope = overlaySettings.options.walkableSlope;
+      const { options } = overlaySettings;
+      view.overlay = options.overlay;
+      view.walkableSlope = options.walkableSlope;
+      if (options.lodDistance !== lodDistance) {
+        lodDistance = options.lodDistance;
+        view.lodRanges = OverlaySettings.lodRanges(options);
+      }
     }
     applyOverlaySettings();
     this.#disposables.push(overlaySettings.subscribe("change", applyOverlaySettings));

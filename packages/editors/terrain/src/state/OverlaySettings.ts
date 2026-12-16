@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   DEFAULT_WALKABLE_SLOPE,
+  LodRanges,
   MAX_WALKABLE_SLOPE,
   TERRAIN_OVERLAYS,
   type TerrainOverlay
@@ -15,9 +16,18 @@ import { clamp, parseJsonObject } from "@jolly-pixel/utils";
 // CONSTANTS
 const kStorageKey = "terrain:view";
 
+export interface NumberBounds {
+  readonly min: number;
+  readonly max: number;
+}
+
+export const LOD_DISTANCE_RANGE: NumberBounds = Object.freeze({ min: 64, max: 400 });
+const kWalkableSlopeRange: NumberBounds = Object.freeze({ min: 0, max: MAX_WALKABLE_SLOPE });
+
 export interface OverlayOptions {
   overlay: TerrainOverlay;
   walkableSlope: number;
+  lodDistance: number;
 }
 
 export type OverlaySettingsEvents = {
@@ -26,7 +36,8 @@ export type OverlaySettingsEvents = {
 
 const kDefaultOptions: Readonly<OverlayOptions> = Object.freeze({
   overlay: "none",
-  walkableSlope: DEFAULT_WALKABLE_SLOPE
+  walkableSlope: DEFAULT_WALKABLE_SLOPE,
+  lodDistance: 80
 });
 
 export class OverlaySettings extends Emitter<OverlaySettingsEvents> {
@@ -35,14 +46,18 @@ export class OverlaySettings extends Emitter<OverlaySettingsEvents> {
   ): Readonly<OverlayOptions> {
     const stored: Partial<Record<keyof OverlayOptions, unknown>> =
       parseJsonObject(raw);
-    const slope = stored.walkableSlope;
 
     return Object.freeze({
       overlay: TERRAIN_OVERLAYS.find((known) => known === stored.overlay) ?? kDefaultOptions.overlay,
-      walkableSlope: typeof slope === "number" && Number.isFinite(slope) ?
-        clamp(slope, 0, MAX_WALKABLE_SLOPE) :
-        kDefaultOptions.walkableSlope
+      walkableSlope: clampedNumber(stored.walkableSlope, kWalkableSlopeRange, "walkableSlope"),
+      lodDistance: clampedNumber(stored.lodDistance, LOD_DISTANCE_RANGE, "lodDistance")
     });
+  }
+
+  static lodRanges(
+    options: Readonly<OverlayOptions>
+  ): LodRanges {
+    return new LodRanges({ leafRange: options.lodDistance });
   }
 
   #storage: StorageAdapter;
@@ -65,12 +80,23 @@ export class OverlaySettings extends Emitter<OverlaySettingsEvents> {
     changes: Partial<OverlayOptions>
   ): void {
     const next = OverlaySettings.parse(JSON.stringify({ ...this.#options, ...changes }));
-    if (next.overlay === this.#options.overlay && next.walkableSlope === this.#options.walkableSlope) {
+    const serialized = JSON.stringify(next);
+    if (serialized === JSON.stringify(this.#options)) {
       return;
     }
 
     this.#options = next;
-    this.#storage.set(kStorageKey, JSON.stringify(next));
+    this.#storage.set(kStorageKey, serialized);
     this.emit("change", next);
   }
+}
+
+function clampedNumber(
+  value: unknown,
+  bounds: NumberBounds,
+  key: Exclude<keyof OverlayOptions, "overlay">
+): number {
+  return typeof value === "number" && Number.isFinite(value) ?
+    clamp(value, bounds.min, bounds.max) :
+    kDefaultOptions[key];
 }

@@ -14,7 +14,8 @@ in [collaboration](./collaboration.md); how brushes write is in
 | Detail | Resolution tiers per chunk: ×1, ×2 or ×4. |
 | Far LoD | CDLOD quadtree, an always-resident overview map, and points of interest. |
 | Splat | Index and weight maps over texture arrays. |
-| Techniques | Per-material flags: triplanar, stochastic tiling, height blending. |
+| Techniques | Triplanar on every steep slope; per-material flags: stochastic tiling, height blending. |
+| Cliffs | One cliff material per terrain replaces the paint past a slope angle. |
 | Rooms | One room per terrain asset. Commands are keyed by chunk. |
 | Streaming | Asset parts in the asset server, loaded by interest. |
 
@@ -134,7 +135,8 @@ splat array keeps one layer per loaded chunk whatever its tier.
 
 ## LoD
 
-The view uses CDLOD:
+The view picks levels by distance alone, in rings around the camera, and
+morphs each node into its parent's surface before the parent takes over:
 
 - The world is split into regions of 16×16 chunks, 1024 m on a side and
   aligned to the chunk grid. Each region that holds a chunk has its own
@@ -142,31 +144,49 @@ The view uses CDLOD:
 - A leaf node covers 32 m, a quarter of a chunk, and the root covers the
   region: six levels from 32 m to 1024 m. A ×2 chunk adds one level under its
   leaves, a ×4 chunk two.
-- Leaves are drawn within 80 m of the camera, and each coarser level doubles
-  that range. A node is refined when its children's range reaches its bounds,
-  which span the heights of the chunks under it. Where only some children are
-  in range, the other quarters are drawn at the node's own level, so
-  neighbouring nodes never differ by more than one level.
+- Leaves are drawn within `leafRange` (80 m) of the camera, and each coarser
+  level reaches `rangeRatio` (2, up to 4) times farther. A node is refined
+  when its children's range reaches its bounds, which span the heights of the
+  chunks under it and the highest point of the chunks around them. Where only
+  some children are in range, the other quarters are drawn at the node's own
+  level. A node never splits past 0.75 of its parent's split distance. The
+  shape of the ground plays no part, so every ring has one level and a spike
+  is as detailed as the flat ground at its distance.
+- Coarse levels sample the terrain: each vertex takes the height at its own
+  grid point, so every level lies on the same ground as the leaves and as the
+  overview, and a loaded chunk meets an unloaded one without a step. A spike
+  thinner than a level's grid flattens at that level and rises as the camera
+  comes closer.
+- The view selects again only when the camera moves or turns, or the terrain
+  or the ranges change; a still camera costs no selection and no upload.
+- Over the last 30% of a node's range, measured from the camera to each
+  vertex, the vertex slides onto the surface of the next coarser level and
+  reaches it where that level takes over. A vertex between two points of the
+  coarser grid moves to their average, along the coarse edge or the coarse
+  quad's diagonal, so a level change replaces a mesh by an identical one. The
+  nodes on either side of an edge or corner of one level morph it by the same
+  distance, the nearer of theirs; seam vertices stay on the seam's level. A
+  node at the root level, held at a point of interest's minimum level or drawn
+  past its range never morphs.
+- A node that takes over from a node of another level still fades in over
+  0.45 s through a screen-space dither while the node it replaces fades out
+  through the complementary pixels, which hides the changes morphing does not
+  cover, such as a camera jump. A node that comes into view without replacing
+  one, as the camera turns, appears at once.
+- The editor's LoD overlay holds one slider, the leaf distance, saved in the
+  browser.
 - Every node draws the same 33×33 grid mesh, 32 quads, so a leaf draws at full
   1 m detail. The vertex shader reads the heights from the chunk's height
-  texture. The mesh comes from a `NodeMeshProvider`, so a tessellated mesh can
-  replace the grid later.
-- Near the boundary of a level, vertices morph toward the coarser level's
-  positions, so levels meet without cracks or popping. The morph runs over
-  the last 30% of each level's distance band. The levels under the leaves of
-  a refined chunk, 16 m and 8 m nodes, are drawn within 40 m and 20 m.
-- Morphing moves heights, not positions. A vertex the coarser level drops
-  keeps its X and Z and blends toward the average height of two neighbours:
-  the ends of the coarse edge it sits on, or, for the centre of a coarse
-  quad, the ends of that quad's diagonal. Fully morphed, the mesh lies on the
-  coarser level's triangles, which the alternating diagonals require: sliding
-  vertices onto their neighbours only works with a fixed diagonal.
+  texture. The levels under the leaves of a refined chunk, 16 m and 8 m
+  nodes, are drawn within 40 m and 20 m.
 - Node and quarter-node corners fall on even grid lines, so one mesh per
-  resolution serves every node: 32 quads for a node, 16 for a quarter.
-- Skirts hide the hairline cracks that rounding leaves where two levels meet.
-  A node only has them on edges that face a node of another level, one grid
-  spacing deep, and they collapse where no chunk lies across the edge, so the
-  world's border ends cleanly.
+  resolution serves every node: 32 quads for a node, 16 for a quarter. The
+  quad diagonals alternate, so no fine triangle crosses a coarse one's
+  diagonal and an edge drawn at a coarser level lies on that level's surface.
+- Seams close the edges where two levels meet; there are no skirts. Both sides draw such an edge at one shared level of detail, the
+  coarser of theirs, and each vertex on it lies on that level's surface, so
+  the two meshes coincide. Corners take the highest level of the seams that
+  meet there, or the seam of a larger neighbour whose edge they sit on.
 - A node can cover ground with no chunk; its fragments there are discarded.
   Chunk borders fall on vertex lines at every level, so no triangle straddles
   one.
@@ -194,19 +214,30 @@ walkable angle is red.
 
 ### Overview map
 
-A coarse height and colour map of the whole world, one sample per 32 m, always
+A coarse height and colour map of the whole world, one sample per 16 m, always
 in memory. Nodes beyond the stream radius draw from it, so the horizon is
-never empty. It is rebuilt incrementally from the chunks that change.
+never empty. It is rebuilt from the chunks that change.
 
-- A sample is the height at a 32 m grid point, not an average. These are the
-  vertices a 1024 m root node draws, so a far node looks the same drawn from
-  the overview or from its chunks.
-- A chunk owns the 2×2 samples at local `(0, 0)`, `(32, 0)`, `(0, 32)` and
-  `(32, 32)`, as it owns its heights. Adding, removing or writing a chunk
+- A sample is the height at its 16 m grid point, unchanged, so the overview
+  and a loaded chunk agree wherever they meet. A spire thinner than 16 m
+  between grid points is missing from the overview until its chunk loads.
+- A chunk owns the 4×4 samples at local multiples of 16, computed from its own
+  heights only, its last 1 m step extended past the far edges, so every client
+  and the server derive the same values. Adding, removing or writing a chunk
   updates its own samples and no other.
+- Each chunk also has a detail measure, `Terrain.overview.detail(coord)`: the
+  largest height, in metres, between a 1 m sample and the overview surface, and
+  the largest angle, in degrees, between a 1 m cell's normal and the overview's.
+  A chunk known only from the network keeps the measure sent with its samples;
+  samples without one leave it unknown. The stream can load the far chunks
+  whose measure passes its detail thresholds, which the editor leaves off; see
+  [Collaboration](./collaboration.md#streaming).
 - `Terrain.overview` holds them. The asset file and the room snapshot
   list each chunk's samples, so a client knows the far terrain without loading
-  its chunks; loading a chunk derives its samples from its heights.
+  its chunks; loading a chunk derives its samples from its heights. The server
+  recomputes every chunk's samples from its parts when it loads a terrain.
+- A chunk streamed in fades from its overview to its heights over half a
+  second, so crossing the stream radius does not pop.
 - Each sample also holds a dominant material: the slot with the highest weight
   in the splat texel at its grid point, one byte. The view colours it with
   that material's mean albedo, so changing a material's image recolours the horizon
@@ -216,10 +247,15 @@ never empty. It is rebuilt incrementally from the chunks that change.
   chunk's heights. The height is a function of position only, so two nodes
   sharing an edge always agree and no crack opens where loaded ground meets
   unloaded ground. A chunk's apron reads an unloaded neighbour the same way.
-- The view keeps the overview in one 512×512 `R32F` texture, two texels per
+- The view keeps the overview in one 1024×1024 `RGBA32F` texture, four texels per
   chunk on each axis, indexed by chunk coordinates modulo 256 like the
-  lookup texture. The lookup marks each known chunk, loaded or not; fragments
-  on unknown ground are discarded.
+  lookup texture: height, dominant material, and the slope along X and Z
+  measured across the neighbouring samples. A fragment on an unloaded chunk
+  blends the four nearest slopes for its normal, so far ground is lit
+  smoothly instead of one flat facet per 16 m cell. The lookup marks each known chunk, loaded or not; fragments
+  on unknown ground are discarded. A height read on unknown ground takes the
+  nearest sample of a known neighbour, as the CPU sampling does, so the map's
+  last row of vertices stays level with its edge.
 - The quadtree covers every known chunk. An unloaded chunk's node bounds span
   its overview samples and those of the chunks east, north and north-east of
   it, which bound the interpolated surface.
@@ -252,12 +288,11 @@ naming it, and the choice is made again whenever the camera enters another
 chunk or a point of interest changes.
 
 In the quadtree, a node takes the largest bias and the finest minimum level
-of the point-of-interest chunks under it. Its distance bands and its morph
-band are multiplied by the bias. A node coarser than the minimum level is
-refined whatever its distance, and a node past its range, even past the
-coarsest range, is still drawn at the minimum level when no node above it
-can draw it. Two nodes of different biases meet with skirts, as nodes of
-different levels do, since their morph bands differ.
+of the point-of-interest chunks under it. Its distance bands are multiplied
+by the bias. A node coarser than the minimum level is refined whatever its
+distance, and a node past its range, even past the coarsest range, is still
+drawn at the minimum level when no node above it can draw it. Two nodes of
+different biases at one level draw the same surface and need no seam.
 
 The Points of interest pane lists them with their chunk counts in a Points
 folder, whose **+** button creates one named "Point of interest N" and
@@ -319,7 +354,7 @@ Accepted drawbacks:
 - Openings are blocky: 1 m quads, or 0.5 m and 0.25 m on refined chunks. A
   cave entrance mesh is expected to cover the rim.
 - Far away, a hole looks slightly larger, because of the coarse-cell rule.
-- Normals and skirts along the rim need care to avoid light leaks.
+- Normals along the rim need care to avoid light leaks.
 - Colliders have to honor the mask once physics arrives.
 
 ## Data per chunk
@@ -423,7 +458,7 @@ show what peers did to it.
 - `src/view/`: `TerrainView`, which follows a `TerrainChanges`, quadtree selection, `ChunkTextureStore`, the
   streaming budget, and `MaterialTextureLoader`, which decodes material images
   into the view.
-- `src/view/shading/`: TSL nodes for height sampling, morphing, splat, holes
+- `src/view/shading/`: TSL nodes for height sampling, level seams, dither swaps, splat, holes
   and debug overlays.
 - `src/plugins/engine/`: the `TerrainRenderer` component and the `Terrain` scene
   component, so a game renders terrain without the editor.

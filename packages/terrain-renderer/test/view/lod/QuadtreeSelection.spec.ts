@@ -13,32 +13,19 @@ import {
   QuadtreeSelection,
   type SelectedNode
 } from "#src/view/lod/QuadtreeSelection.ts";
-import { SKIRT_EDGES } from "#src/view/lod/skirtMasks.ts";
+import {
+  NODE_CORNERS,
+  NODE_EDGES
+} from "#src/view/lod/nodeSeams.ts";
+import {
+  acrossEdge,
+  cornerAt,
+  nodesAt,
+  stripTerrain
+} from "../../helpers/selectedNodes.ts";
 
 // CONSTANTS
 const kProbeStep = 4;
-
-function stripTerrain(
-  length: number
-): Terrain {
-  const terrain = new Terrain();
-  for (let x = 0; x < length; x++) {
-    terrain.addChunk(new ChunkCoord(x, 0));
-  }
-
-  return terrain;
-}
-
-function nodesAt(
-  nodes: readonly SelectedNode[],
-  x: number,
-  z: number
-): SelectedNode[] {
-  return nodes.filter((node) => (
-    x >= node.x && x < node.x + node.size &&
-    z >= node.z && z < node.z + node.size
-  ));
-}
 
 function touching(
   left: SelectedNode,
@@ -50,23 +37,44 @@ function touching(
   return (overlapX === 0 && overlapZ > 0) || (overlapZ === 0 && overlapX > 0);
 }
 
-function acrossEdge(
-  node: SelectedNode,
-  other: SelectedNode,
-  [outX, outZ]: readonly [number, number]
-): boolean {
-  const overlapX = Math.min(node.x + node.size, other.x + other.size) -
-    Math.max(node.x, other.x);
-  const overlapZ = Math.min(node.z + node.size, other.z + other.size) -
-    Math.max(node.z, other.z);
-  if (outX === 0) {
-    const touches = outZ < 0 ? other.z + other.size === node.z : other.z === node.z + node.size;
-
-    return touches && overlapX > 0;
+function assertSeamsAgree(
+  nodes: readonly SelectedNode[]
+): void {
+  const cornerLods = new Map<string, number | null>();
+  for (const node of nodes) {
+    NODE_EDGES.forEach(({ outward, corners }, edge) => {
+      const lod = node.seams.edges[edge];
+      const across = nodes.filter((other) => acrossEdge(node, other, outward));
+      const larger = across.find((other) => other.size > node.size);
+      if (larger !== undefined) {
+        const largerCorners = NODE_CORNERS.map((_, slot) => cornerAt(larger, slot));
+        for (const corner of corners.filter((slot) => !largerCorners.includes(cornerAt(node, slot)))) {
+          assert.equal(node.seams.corners[corner], lod, `T-junction ${cornerAt(node, corner)}`);
+        }
+      }
+      const where = `edge ${edge} of the node at (${node.x}, ${node.z})`;
+      if (across.some((other) => other.level !== node.level)) {
+        assert.notEqual(lod, null, where);
+      }
+      if (across.length === 0) {
+        assert.equal(lod, null, where);
+      }
+      for (const other of across.filter(({ size }) => size >= node.size)) {
+        assert.equal(lod, other.seams.edges[(edge + 2) % NODE_EDGES.length], where);
+      }
+      if (lod !== null) {
+        assert.ok(across.every((other) => lod >= other.level) && lod >= node.level, where);
+      }
+    });
+    NODE_CORNERS.forEach((_, corner) => {
+      const key = cornerAt(node, corner);
+      const lod = node.seams.corners[corner];
+      if (cornerLods.has(key)) {
+        assert.equal(lod, cornerLods.get(key), `corner ${key}`);
+      }
+      cornerLods.set(key, lod);
+    });
   }
-  const touches = outX < 0 ? other.x + other.size === node.x : other.x === node.x + node.size;
-
-  return touches && overlapZ > 0;
 }
 
 describe("QuadtreeSelection", () => {
@@ -114,42 +122,35 @@ describe("QuadtreeSelection", () => {
     }
   });
 
-  test("a node has a skirt exactly on the edges facing another level", () => {
+  test("both sides of every edge agree on its seam, which follows level changes", () => {
     const terrain = stripTerrain(20);
     for (let x = 0; x < 3; x++) {
       terrain.addChunk(new ChunkCoord(x, 1));
       terrain.addChunk(new ChunkCoord(x, -1));
     }
     const selection = new QuadtreeSelection(terrain);
-    let skirted = 0;
-    let bare = 0;
+    let seams = 0;
+    let plain = 0;
 
     for (const camera of [{ x: 10, y: 20, z: 30 }, { x: 700, y: 5, z: 60 }, { x: 95, y: 150, z: -20 }]) {
       const nodes = selection.select(camera);
+      assertSeamsAgree(nodes);
       for (const node of nodes) {
-        for (const { bit, outward } of SKIRT_EDGES) {
-          const expected = nodes.some(
-            (other) => other.level !== node.level && acrossEdge(node, other, outward)
-          );
-          assert.equal(
-            (node.skirts & bit) !== 0,
-            expected,
-            `edge ${bit} of the node at (${node.x}, ${node.z})`
-          );
-          if (expected) {
-            skirted++;
+        for (const lod of node.seams.edges) {
+          if (lod === null) {
+            plain++;
           }
           else {
-            bare++;
+            seams++;
           }
         }
       }
     }
 
-    assert.ok(skirted > 0 && bare > 0);
+    assert.ok(seams > 0 && plain > 0);
   });
 
-  test("refined chunks near the camera get finer levels, one node per point, skirted at changes", () => {
+  test("refined chunks near the camera get finer levels, one node per point, with seams that agree", () => {
     const terrain = stripTerrain(4);
     for (const [x, tier] of [[1, 4], [2, 2]] as const) {
       const coord = new ChunkCoord(x, 0);
@@ -166,17 +167,10 @@ describe("QuadtreeSelection", () => {
         assert.equal(nodesAt(nodes, x, z).length, 1, `point (${x}, ${z})`);
       }
     }
-    for (const node of nodes) {
-      for (const { bit, outward } of SKIRT_EDGES) {
-        const expected = nodes.some(
-          (other) => other.level !== node.level && acrossEdge(node, other, outward)
-        );
-        assert.equal((node.skirts & bit) !== 0, expected, `edge ${bit} at (${node.x}, ${node.z})`);
-      }
-    }
+    assertSeamsAgree(nodes);
   });
 
-  test("a point of interest's bias refines its chunks earlier, skirted where the bias changes", () => {
+  test("a point of interest's bias refines its chunks earlier, with seams that agree", () => {
     const camera = { x: 10, y: 20, z: 30 };
     const selection = new QuadtreeSelection(stripTerrain(20));
     const plain = nodesAt(selection.select(camera), 6.5 * CHUNK_SAMPLES, 32)[0].level;
@@ -184,16 +178,10 @@ describe("QuadtreeSelection", () => {
     const nodes = selection.select(camera);
 
     assert.ok(nodesAt(nodes, 6.5 * CHUNK_SAMPLES, 32)[0].level < plain);
-    for (const node of nodes) {
-      for (const { bit, outward } of SKIRT_EDGES) {
-        const expected = nodes.some((other) => acrossEdge(node, other, outward) &&
-          (other.level !== node.level || other.bias !== node.bias));
-        assert.equal((node.skirts & bit) !== 0, expected, `edge ${bit} at (${node.x}, ${node.z})`);
-      }
-    }
+    assertSeamsAgree(nodes);
   });
 
-  test("two leaves of different biases meet with skirts, as their morph bands differ", () => {
+  test("two leaves of different biases draw the same surface, so their edge needs no seam", () => {
     const selection = new QuadtreeSelection(stripTerrain(4));
     selection.focusOn([{ chunks: [{ x: 1, z: 0 }], lodBias: 2, minLevel: 5 }]);
     const nodes = selection.select({ x: CHUNK_SAMPLES, y: 4, z: 16 });
@@ -201,7 +189,7 @@ describe("QuadtreeSelection", () => {
     const [east] = nodesAt(nodes, CHUNK_SAMPLES + 8, 16);
 
     assert.deepEqual([west.level, east.level, west.bias, east.bias], [0, 0, 1, 2]);
-    assert.ok((west.skirts & 2) !== 0 && (east.skirts & 8) !== 0);
+    assert.deepEqual([west.seams.edges[1], east.seams.edges[3]], [null, null]);
   });
 
   test("a point of interest with no bias and a coarse minimum level changes nothing in range", () => {
@@ -253,6 +241,19 @@ describe("QuadtreeSelection", () => {
     assert.equal(nodesAt(nodes, 150, 30)[0].level, 0);
   });
 
+  test("a node bounds the lower chunk its far edge samples reach into", () => {
+    const terrain = stripTerrain(4);
+    terrain.removeChunk(new ChunkCoord(1, 0));
+    terrain.addChunk(new ChunkCoord(1, 0), { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(600) });
+    const nodes = new QuadtreeSelection(terrain).select({ x: 120, y: 601, z: 30 });
+    const [edge] = nodesAt(nodes, 120, 30);
+    const [inner] = nodesAt(nodes, 70, 30);
+
+    assert.equal(edge.x + edge.size, 2 * CHUNK_SAMPLES);
+    assert.equal(edge.bounds.min.y, 0);
+    assert.equal(inner.bounds.min.y, 600);
+  });
+
   test("an unloaded chunk is still drawn, bounded by its overview samples", () => {
     const terrain = stripTerrain(4);
     terrain.removeChunk(new ChunkCoord(2, 0));
@@ -261,22 +262,5 @@ describe("QuadtreeSelection", () => {
 
     assert.equal(node.level, 0);
     assert.deepEqual([node.bounds.min.y, node.bounds.max.y], [0, 600]);
-  });
-});
-
-describe("LodRanges", () => {
-  test("each level morphs within its own band, ending at its range", () => {
-    const ranges = new LodRanges();
-    for (let level = 1; level <= ranges.rootLevel; level++) {
-      assert.ok(ranges.morphStart(level) > ranges.morphEnd(level - 1));
-      assert.ok(ranges.morphStart(level) < ranges.morphEnd(level));
-      assert.equal(ranges.morphEnd(level), ranges.range(level));
-    }
-  });
-
-  test("rejects a leaf range under two leaves or a morph ratio outside (0, 1)", () => {
-    assert.throws(() => new LodRanges({ leafRange: 40 }), RangeError);
-    assert.throws(() => new LodRanges({ morphRatio: 0 }), RangeError);
-    assert.throws(() => new LodRanges({ morphRatio: 1 }), RangeError);
   });
 });

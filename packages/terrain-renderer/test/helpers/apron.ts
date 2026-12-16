@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import type { Terrain } from "#src/terrain/Terrain.ts";
+import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/grid/overviewGrid.ts";
 import {
   TILE_SAMPLE_COUNT,
   TileCoord
@@ -102,12 +103,11 @@ export function applyRandomEdit(
       return `load ${coord.key}`;
     }
 
-    const tile = new TileCoord(coord, randomInteger(random, 0, 3), randomInteger(random, 0, 3));
-    const heights = new Float32Array(TILE_SAMPLE_COUNT).map(() => randomInteger(random, -50, 50));
-    terrain.writeOverviewTile(tile, heights);
+    const samples = new Float32Array(OVERVIEW_SAMPLE_COUNT).map(() => randomInteger(random, -50, 50));
+    terrain.writeOverview(coord, samples);
     store.overviewChanged([coord]);
 
-    return `overview ${tile.key}`;
+    return `overview ${coord.key}`;
   }
   if (action === 0 && chunks.length > 1) {
     const { coord } = chunks[randomInteger(random, 0, chunks.length - 1)];
