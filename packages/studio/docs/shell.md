@@ -39,6 +39,9 @@ Home is the fixed first tab. It shows the asset browser in the asset dock and
 the root `README.md` rendered as Markdown, or a button to create it when the
 project has none. Icons above it open the website and social links set in
 Settings › Project › General; links to well-known platforms show their logo.
+The buttons beside the README edit it in place, open it in the script editor
+and set its text size, as in the [Docs tab](#docs-tab). Home and the Docs tab
+each keep their own size per browser.
 
 ### Asset browser
 
@@ -103,9 +106,10 @@ pop-ups, docks them as tabs.
 The README and `docs/` pages of the packages a script imports, built into the
 studio. Each package is a book: the menu shows one book at a time, and its
 filter searches page titles across every book. A link to another of these
-pages opens it in the tab; a link to any other page does nothing. The last
-page read is kept per browser. The `docs open` console command opens it on a
-page.
+pages opens it in the tab; a link to any other page does nothing. The buttons
+beside the page set its text size, from 80% to 175%, and the percentage between
+them resets it. The last page read and the text size are kept per browser. The
+`docs open` console command opens it on a page.
 
 ## Debug tab
 

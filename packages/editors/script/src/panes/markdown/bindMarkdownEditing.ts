@@ -33,12 +33,7 @@ export function bindMarkdownEditing(
     ]));
   }
   function onHistory({ step }: MarkdownHistoryEvent): void {
-    if (step === "undo") {
-      document.undo();
-    }
-    else {
-      document.redo();
-    }
+    document[step]();
   }
 
   view.markdown = document.text;

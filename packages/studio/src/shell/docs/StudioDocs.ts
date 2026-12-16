@@ -13,11 +13,13 @@ import {
   query,
   state
 } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import "@jolly-pixel/editor.script/markdown";
 import {
   SearchQuery,
   type ContextMenuItem
 } from "@jolly-pixel/ui";
+import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/context-menu";
 import "@jolly-pixel/ui/elements/icon";
 import "@jolly-pixel/ui/elements/message";
@@ -26,9 +28,14 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { BrowserState } from "../../browser/BrowserState.ts";
+import { cardRailStyles } from "../cardRailStyles.ts";
 import { cardStyles } from "../cardStyles.ts";
 import { navMenuStyles } from "../navMenuStyles.ts";
 import { navRowStyles } from "../navRowStyles.ts";
+import {
+  TextZoomController,
+  textZoomStyles
+} from "../TextZoomController.ts";
 import {
   DocsLibrary,
   type DocsBook,
@@ -45,7 +52,7 @@ type DocsView =
 
 @customElement("studio-docs")
 export class StudioDocs extends LitElement {
-  static override styles = [cardStyles, navRowStyles, navMenuStyles, css`
+  static override styles = [cardStyles, cardRailStyles, textZoomStyles, navRowStyles, navMenuStyles, css`
     :host {
       display: flex;
       gap: var(--studio-gutter);
@@ -64,7 +71,7 @@ export class StudioDocs extends LitElement {
       flex: 0 0 auto;
       flex-direction: column;
       gap: var(--jolly-space-1);
-      padding: var(--jolly-space-2) var(--jolly-space-2) 0;
+      padding: var(--jolly-space-1) var(--jolly-space-1) 0;
     }
 
     .book {
@@ -128,11 +135,6 @@ export class StudioDocs extends LitElement {
     section.card {
       flex: 1 1 auto;
     }
-
-    jolly-markdown::part(article) {
-      max-width: clamp(80ch, 75%, 110ch);
-      margin-inline: auto;
-    }
   `];
 
   @property({ attribute: false })
@@ -160,6 +162,13 @@ export class StudioDocs extends LitElement {
   declare _search: HTMLElementTagNameMap["jolly-search"] | null;
 
   #visited = new Map<DocsBook, DocsPage>();
+  #zoom = new TextZoomController(this, {
+    load: () => this.browserState.docsZoom,
+    save: (zoom) => {
+      this.browserState.docsZoom = zoom;
+    },
+    scroller: () => this._body
+  });
 
   constructor() {
     super();
@@ -219,7 +228,15 @@ export class StudioDocs extends LitElement {
         ${place === undefined ? nothing : this.#menu(place)}
       </div>
       <section class="card" aria-label=${place?.page.title ?? "Docs"}>
-        <div class="card-body">${this.#body(this._view)}</div>
+        <div
+          class="card-body railed"
+          style=${styleMap(this.#zoom.style)}
+        >
+          <div class="rail">
+            ${place === undefined ? nothing : this.#zoom.render()}
+          </div>
+          <div class="rail-page">${this.#body(this._view)}</div>
+        </div>
       </section>
     `;
   }

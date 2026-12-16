@@ -27,6 +27,7 @@ export class LanguageClient implements LanguageQuestions {
     options: LanguageClientOptions
   ) {
     const { path, crashed } = options;
+
     this.#worker = new Worker(
       new URL("./languageWorker.ts", import.meta.url),
       { type: "module" }
@@ -39,6 +40,7 @@ export class LanguageClient implements LanguageQuestions {
       this.#fail(error);
       crashed(error);
     });
+
     this.#post({
       type: "open",
       path

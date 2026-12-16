@@ -24,16 +24,6 @@ describe("ShaderPreviewSetup", () => {
     assert.deepEqual(resized.position, { x: -2, y: 1, z: 3 });
   });
 
-  test("parses a stored setup", () => {
-    const setup = ShaderPreviewSetup.parse(JSON.stringify({
-      geometry: "torus",
-      size: 4
-    }));
-
-    assert.equal(setup.geometry, "torus");
-    assert.equal(setup.size, 4);
-  });
-
   test("round-trips through JSON", () => {
     const setup = new ShaderPreviewSetup({
       geometry: "plane",

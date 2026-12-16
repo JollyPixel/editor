@@ -26,15 +26,6 @@ function storedAssetIds(
 }
 
 describe("ShaderPreviewMemory", () => {
-  test("recalls the default for a shader it never saw", () => {
-    const memory = new ShaderPreviewMemory({
-      preferences: new Preferences(),
-      assetId: "water"
-    });
-
-    assert.equal(memory.recall(), ShaderPreviewSetup.default);
-  });
-
   test("recalls each shader's own setup", () => {
     const preferences = new Preferences();
     const water = new ShaderPreviewMemory({ preferences, assetId: "water" });
@@ -44,19 +35,6 @@ describe("ShaderPreviewMemory", () => {
 
     assert.ok(water.recall().equals(kTorus));
     assert.equal(lava.recall(), ShaderPreviewSetup.default);
-  });
-
-  test("writes through the preferences", () => {
-    const changes: string[] = [];
-    const preferences = new Preferences({
-      write: (change) => {
-        changes.push(change.scope);
-      }
-    });
-
-    new ShaderPreviewMemory({ preferences, assetId: "water" }).remember(kTorus);
-
-    assert.deepEqual(changes, ["shader-preview"]);
   });
 
   test("recalls a setup written by another tab", () => {

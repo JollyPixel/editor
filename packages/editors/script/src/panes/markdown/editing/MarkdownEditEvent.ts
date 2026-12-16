@@ -1,7 +1,6 @@
 // Import Internal Dependencies
-import type { MarkdownEdit } from "./MarkdownEdit.ts";
-
-export type MarkdownHistoryStep = "undo" | "redo";
+import type { HistoryStep } from "../../../text/historyStep.ts";
+import type { MarkdownEdit } from "../blocks/MarkdownEdit.ts";
 
 export class MarkdownEditEvent extends Event {
   static readonly type = "markdown-edit";
@@ -19,10 +18,10 @@ export class MarkdownEditEvent extends Event {
 export class MarkdownHistoryEvent extends Event {
   static readonly type = "markdown-history";
 
-  readonly step: MarkdownHistoryStep;
+  readonly step: HistoryStep;
 
   constructor(
-    step: MarkdownHistoryStep
+    step: HistoryStep
   ) {
     super(MarkdownHistoryEvent.type);
     this.step = step;

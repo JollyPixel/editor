@@ -167,7 +167,10 @@ export class StudioHome extends LitElement {
             <asset-browser .options=${this.assets}></asset-browser>
           </jolly-pane>
         </jolly-dock>
-        <project-readme .options=${this.readme}>
+        <project-readme
+          .options=${this.readme}
+          .browserState=${this.browserState}
+        >
           <project-link-bar
             slot="links"
             .project=${user?.online ? user.project : null}

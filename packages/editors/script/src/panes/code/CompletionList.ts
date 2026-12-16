@@ -5,10 +5,9 @@ import {
 } from "@jolly-pixel/asset.script/client";
 import type { ScriptCompletion } from "@jolly-pixel/scripting/language";
 
-export interface AcceptedCompletion {
-  readonly edit: TextEdit;
-  readonly caret: number;
-}
+// Import Internal Dependencies
+import type { KeyEdit } from "../../text/EditingKeys.ts";
+import { ScriptCaret } from "../../text/ScriptCaret.ts";
 
 export interface CompletionWindow {
   readonly first: number;
@@ -69,7 +68,7 @@ export class CompletionList {
 
   accept(
     index = this.selected
-  ): AcceptedCompletion {
+  ): KeyEdit {
     const { start, length, insertText } = this.items[index];
     const changes: TextChange[] = [
       { at: start, delete: this.text.slice(start, start + length) },
@@ -78,7 +77,7 @@ export class CompletionList {
 
     return {
       edit: new TextEdit(changes),
-      caret: start + insertText.length
+      caret: ScriptCaret.collapsed(start + insertText.length)
     };
   }
 }

@@ -46,6 +46,8 @@ export class LeasedCompilation<T> {
 
   dispose(): void {
     this.#disposed = true;
-    void this.#compilation.then((compilation) => compilation?.dispose());
+    void this.#compilation.then(
+      (compilation) => compilation?.dispose()
+    );
   }
 }

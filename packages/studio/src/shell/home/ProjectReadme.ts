@@ -13,6 +13,7 @@ import {
   query,
   state
 } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import type { AssetRecordData } from "@jolly-pixel/asset";
 import type { CatalogClient } from "@jolly-pixel/asset-server/client";
 import type { RoomSource } from "@jolly-pixel/editor.host";
@@ -23,9 +24,15 @@ import "@jolly-pixel/ui/elements/message";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
+import { BrowserState } from "../../browser/BrowserState.ts";
 import { recordAt } from "../../catalog/recordAt.ts";
+import { cardRailStyles } from "../cardRailStyles.ts";
 import { cardStyles } from "../cardStyles.ts";
 import { StudioErrorEvent } from "../StudioErrorEvent.ts";
+import {
+  TextZoomController,
+  textZoomStyles
+} from "../TextZoomController.ts";
 import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
 import { assetOpenEvent } from "../assets/assetOpen.ts";
 
@@ -53,6 +60,8 @@ type ReadmeView =
 export class ProjectReadme extends LitElement {
   static override styles = [
     cardStyles,
+    cardRailStyles,
+    textZoomStyles,
     css`
       :host {
         display: flex;
@@ -63,33 +72,19 @@ export class ProjectReadme extends LitElement {
       }
 
       .card {
-        display: grid;
         flex: 1 1 auto;
-        grid-template-rows: minmax(0, 1fr);
-        grid-template-columns: var(--readme-rail) minmax(0, 1fr) var(--readme-rail);
-
-        --readme-rail: calc(30px + 2 * var(--jolly-space-2));
       }
 
-      .rail {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--jolly-space-1);
-        min-height: 0;
-        padding-block: var(--jolly-space-2);
+      jolly-markdown {
+        --jolly-markdown-background: var(--studio-card);
       }
 
-      .rail jolly-button {
-        --jolly-control-height: 30px;
-        --jolly-icon-button-size: 30px;
-        --jolly-control-bg: transparent;
-        --jolly-icon-size: 20px;
+      jolly-button + .text-zoom {
+        margin-top: var(--jolly-space-3);
       }
 
-      jolly-markdown::part(article) {
-        max-width: clamp(80ch, 75%, 110ch);
-        margin-inline: auto;
+      .rail-page:has(> jolly-markdown[editable]) {
+        padding-top: 0;
       }
 
       .empty {
@@ -106,6 +101,9 @@ export class ProjectReadme extends LitElement {
   @property({ attribute: false })
   declare options: ProjectReadmeOptions | null;
 
+  @property({ attribute: false })
+  declare browserState: BrowserState;
+
   @state()
   declare _view: ReadmeView;
 
@@ -114,6 +112,9 @@ export class ProjectReadme extends LitElement {
 
   @state()
   declare _live: LiveMarkdown | null;
+
+  @query(".card-body")
+  declare _body: HTMLElement | null;
 
   @query("jolly-markdown")
   declare _markdown: HTMLElementTagNameMap["jolly-markdown"] | null;
@@ -127,11 +128,20 @@ export class ProjectReadme extends LitElement {
     ];
   });
 
+  #zoom = new TextZoomController(this, {
+    load: () => this.browserState.readmeZoom,
+    save: (zoom) => {
+      this.browserState.readmeZoom = zoom;
+    },
+    scroller: () => this._body
+  });
+
   #shown: string | null = null;
 
   constructor() {
     super();
     this.options = null;
+    this.browserState = new BrowserState();
     this._view = { state: "pending" };
     this._creating = false;
     this._live = null;
@@ -156,14 +166,17 @@ export class ProjectReadme extends LitElement {
 
     return html`
       <section class="card" aria-label=${kReadmePath}>
-        <div class="rail">
-          ${this.#railButtons(view)}
-        </div>
-        <div class="card-body">
-          ${this.#body(view)}
-        </div>
-        <div class="rail">
-          <slot name="links"></slot>
+        <div class="card-body railed" style=${styleMap(this.#zoom.style)}>
+          <div class="rail">
+            ${this.#railButtons(view)}
+            ${view.state === "ready" ? this.#zoom.render() : nothing}
+          </div>
+          <div class="rail-page">
+            ${this.#body(view)}
+          </div>
+          <div class="rail">
+            <slot name="links"></slot>
+          </div>
         </div>
       </section>
     `;
