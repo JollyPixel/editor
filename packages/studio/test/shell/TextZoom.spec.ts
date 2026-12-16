@@ -6,16 +6,16 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { DocsZoom } from "../../../src/shell/docs/DocsZoom.ts";
+import { TextZoom } from "../../src/shell/TextZoom.ts";
 
-describe("DocsZoom", () => {
+describe("TextZoom", () => {
   test("steps up to 175% and down to 80%", () => {
     const up: number[] = [];
-    for (let zoom = DocsZoom.DEFAULT.larger; zoom !== null; zoom = zoom.larger) {
+    for (let zoom = TextZoom.DEFAULT.larger; zoom !== null; zoom = zoom.larger) {
       up.push(zoom.percent);
     }
     const down: number[] = [];
-    for (let zoom = DocsZoom.DEFAULT.smaller; zoom !== null; zoom = zoom.smaller) {
+    for (let zoom = TextZoom.DEFAULT.smaller; zoom !== null; zoom = zoom.smaller) {
       down.push(zoom.percent);
     }
 
@@ -33,7 +33,7 @@ describe("DocsZoom", () => {
     ] as const;
 
     for (const [text, percent] of cases) {
-      assert.equal(DocsZoom.parse(text).percent, percent, String(text));
+      assert.equal(TextZoom.parse(text).percent, percent, String(text));
     }
   });
 });

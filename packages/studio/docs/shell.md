@@ -39,6 +39,9 @@ Home is the fixed first tab. It shows the asset browser in the asset dock and
 the root `README.md` rendered as Markdown, or a button to create it when the
 project has none. Icons above it open the website and social links set in
 Settings › Project › General; links to well-known platforms show their logo.
+The buttons beside the README edit it in place, open it in the script editor
+and set its text size, as in the [Docs tab](#docs-tab). Home and the Docs tab
+each keep their own size per browser.
 
 ### Asset browser
 

@@ -87,6 +87,29 @@ describe("MarkdownWriter.block", () => {
     assert.equal(MarkdownWriter.block(paragraph), "a **bold** b");
   });
 
+  test("writes neighbouring marks as one and keeps the inline HTML it knows", () => {
+    const paragraph = document.createElement("p");
+    paragraph.innerHTML = "<strong>one</strong><b> two</b> press <kbd>F5</kbd><br>";
+
+    assert.equal(MarkdownWriter.block(paragraph), "**one two** press <kbd>F5</kbd>");
+  });
+
+  test("writes an edited code block in its own fence", () => {
+    const fence = "~~~~ts title\nconst a = 1;\n~~~~";
+    const code = rendered(fence);
+    code.setAttribute("data-info", "ts title");
+
+    assert.equal(MarkdownWriter.block(code, fence), fence);
+    assert.equal(MarkdownWriter.block(code), "```ts title\nconst a = 1;\n```");
+  });
+
+  test("widens a fence around code that holds one", () => {
+    const code = document.createElement("pre");
+    code.innerHTML = "<code>```\ninner\n```\n</code>";
+
+    assert.equal(MarkdownWriter.block(code), "````\n```\ninner\n```\n````");
+  });
+
   test("drops a heading's line breaks", () => {
     const heading = document.createElement("h2");
     heading.innerHTML = "one<br>two";
@@ -102,36 +125,11 @@ describe("MarkdownWriter.text", () => {
     assert.equal(MarkdownWriter.text("- not a list\n> nor a quote"), "\\- not a list\n\\> nor a quote");
     assert.equal(MarkdownWriter.text("1. not numbered"), "1\\. not numbered");
     assert.equal(MarkdownWriter.text("_emphasis_ but snake_case"), "\\_emphasis\\_ but snake_case");
+    assert.equal(MarkdownWriter.text("---"), "\\---");
     assert.equal(MarkdownWriter.text("~~strike~~"), "\\~\\~strike\\~\\~");
   });
 
   test("leaves plain text alone", () => {
     assert.equal(MarkdownWriter.text("Version 1.2 - 3 #tags > 2"), "Version 1.2 - 3 #tags > 2");
-  });
-});
-
-describe("MarkdownWriter.retyped", () => {
-  test("turns a paragraph into each block type", () => {
-    const paragraph = rendered("First **line**\\\nsecond");
-
-    assert.equal(MarkdownWriter.retyped(paragraph, "paragraph"), "First **line**\\\nsecond");
-    assert.equal(MarkdownWriter.retyped(paragraph, "heading-2"), "## First **line** second");
-    assert.equal(MarkdownWriter.retyped(paragraph, "quote"), "> First **line**\\\n> second");
-    assert.equal(MarkdownWriter.retyped(paragraph, "bullet-list"), "- First **line**\n- second");
-    assert.equal(MarkdownWriter.retyped(paragraph, "ordered-list"), "1. First **line**\n2. second");
-  });
-
-  test("turns list items into lines", () => {
-    const list = rendered("- one\n- two\n  - nested");
-
-    assert.equal(MarkdownWriter.retyped(list, "ordered-list"), "1. one\n2. two");
-    assert.equal(MarkdownWriter.retyped(list, "paragraph"), "one\\\ntwo");
-  });
-
-  test("gives an empty block its marker", () => {
-    const paragraph = document.createElement("p");
-
-    assert.equal(MarkdownWriter.retyped(paragraph, "heading-1"), "# ");
-    assert.equal(MarkdownWriter.retyped(paragraph, "paragraph"), "");
   });
 });

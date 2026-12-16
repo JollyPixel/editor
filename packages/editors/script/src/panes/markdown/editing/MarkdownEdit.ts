@@ -53,12 +53,6 @@ export class MarkdownEdit {
     return this.deleted === "" && this.inserted === "";
   }
 
-  shiftedBy(
-    offset: number
-  ): MarkdownEdit {
-    return new MarkdownEdit(this.at + offset, this.deleted, this.inserted);
-  }
-
   applyTo(
     text: string
   ): string {

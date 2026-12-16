@@ -1,0 +1,53 @@
+// Import Node.js Dependencies
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+
+// Import Internal Dependencies
+import { VisibleText } from "#src/panes/markdown/editing/VisibleText.ts";
+
+function article(
+  html: string
+): HTMLElement {
+  const element = document.createElement("article");
+  element.innerHTML = html;
+
+  return element;
+}
+
+describe("VisibleText", () => {
+  test("reads the same text from a list and from paragraphs", () => {
+    const list = new VisibleText(article("<ul>\n<li>one</li>\n<li><p>two</p></li>\n</ul>"));
+    const paragraphs = new VisibleText(article("<p>one</p><p>two</p>"));
+
+    assert.equal(list.text, "\none\ntwo");
+    assert.equal(paragraphs.text, list.text);
+  });
+
+  test("finds back the point it located, on each side of a line", () => {
+    const root = article("<p>a<b>bc</b></p><p>d</p>");
+    const [bold, next] = ["b", "p:last-child"].map((selector) => root.querySelector(selector)?.firstChild);
+    assert.ok(bold && next);
+    const visible = new VisibleText(root);
+
+    for (const point of [
+      { node: bold, offset: 2 },
+      { node: next, offset: 0 }
+    ]) {
+      const offset = visible.locate(point);
+      assert.ok(offset !== null);
+      assert.deepEqual(visible.pointAt(offset), point);
+    }
+  });
+
+  test("places the caret in an empty line", () => {
+    const root = article("<p>a</p><p><br></p><p>b</p>");
+    const empty = root.children[1];
+    const visible = new VisibleText(root);
+
+    assert.equal(visible.text, "\na\n\nb");
+    assert.deepEqual(visible.pointAt(3), {
+      node: empty,
+      offset: 0
+    });
+  });
+});

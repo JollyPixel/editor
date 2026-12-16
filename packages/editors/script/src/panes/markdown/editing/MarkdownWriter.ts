@@ -1,26 +1,37 @@
-export type MarkdownBlockType =
-  | "paragraph"
-  | "heading-1"
-  | "heading-2"
-  | "heading-3"
-  | "quote"
-  | "bullet-list"
-  | "ordered-list";
+// Import Internal Dependencies
+import { HEADING_TAGS } from "./blockTags.ts";
+import { CodeBlock } from "./CodeBlock.ts";
 
 // CONSTANTS
+const kHardBreak = "\\\n";
 const kAlwaysEscaped = /[\\`*[\]<~]/g;
 const kWordUnderscore = /(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
-const kLineStartMarker = /^(\s*)(#{1,6}(?=\s|$)|>|[-+](?=\s)|\d+(?=[.)]\s))/gm;
+const kLineStartMarker = /^(\s*)(#{1,6}(?=\s|$)|>|[-+](?=\s|$)|[-=]{2,}(?=\s*$)|\d+(?=[.)](?:\s|$)))/gm;
 const kNoBreakSpace = /\u00A0/g;
-const kHardBreak = "\\\n";
 const kHeading = /^H([1-6])$/;
 const kListItemMarker = /^\s*([-+*]|\d+[.)])/;
 const kUnwritable = [
   "pre",
   "table",
   "hr",
-  ...["blockquote", "h1", "h2", "h3", "h4", "h5", "h6"].map((tag) => `li ${tag}`)
+  ...["BLOCKQUOTE", ...HEADING_TAGS].map((tag) => `li ${tag.toLowerCase()}`)
 ].join(", ");
+const kPassedThrough = new Set([
+  "ABBR",
+  "BDO",
+  "CITE",
+  "DFN",
+  "INS",
+  "KBD",
+  "MARK",
+  "Q",
+  "SAMP",
+  "SMALL",
+  "SUB",
+  "SUP",
+  "U",
+  "VAR"
+]);
 const kMarks: Readonly<Record<string, string>> = {
   B: "**",
   STRONG: "**",
@@ -57,11 +68,24 @@ export class MarkdownWriter {
     nodes: Iterable<Node>
   ): string {
     let markdown = "";
+    let mark: string | undefined;
+    let marked = "";
     for (const node of nodes) {
-      markdown += MarkdownWriter.#node(node);
+      const next = kMarks[node.nodeName];
+      if (next !== mark) {
+        markdown += MarkdownWriter.#marked(mark, marked);
+        mark = next;
+        marked = "";
+      }
+      if (next === undefined) {
+        markdown += MarkdownWriter.#node(node);
+      }
+      else {
+        marked += MarkdownWriter.inline(node.childNodes);
+      }
     }
 
-    return markdown;
+    return markdown + MarkdownWriter.#marked(mark, marked);
   }
 
   static block(
@@ -70,9 +94,11 @@ export class MarkdownWriter {
   ): string {
     const heading = kHeading.exec(element.tagName);
     if (heading !== null) {
-      const content = MarkdownWriter.inline(element.childNodes).replaceAll(kHardBreak, " ");
+      const line = MarkdownWriter.#line(element.childNodes)
+        .replaceAll(kHardBreak, " ")
+        .replaceAll("\n", " ");
 
-      return `${"#".repeat(Number(heading[1]))} ${content}`;
+      return `${"#".repeat(Number(heading[1]))} ${line}`.trimEnd();
     }
 
     switch (element.tagName) {
@@ -89,36 +115,46 @@ export class MarkdownWriter {
             blocks.push(MarkdownWriter.block(child, original));
           }
           else if ((child.textContent ?? "").trim() !== "") {
-            blocks.push(MarkdownWriter.inline([child]));
+            blocks.push(MarkdownWriter.#line([child]));
           }
         }
 
-        return MarkdownWriter.#quoted(blocks.join("\n\n"));
+        return blocks
+          .filter((block) => block !== "")
+          .join("\n\n")
+          .split("\n")
+          .map((line) => (line === "" ? ">" : `> ${line}`))
+          .join("\n");
       }
+      case "PRE":
+        return element instanceof HTMLElement ? new CodeBlock(element).markdown(original) : original;
       default:
-        return MarkdownWriter.inline(element.childNodes);
+        return MarkdownWriter.#line(element.childNodes);
     }
   }
 
-  static retyped(
-    element: Element,
-    type: MarkdownBlockType
+  static #line(
+    nodes: Iterable<Node>
   ): string {
-    const lines = MarkdownWriter.#lines(element);
-    switch (type) {
-      case "paragraph":
-        return lines.join(kHardBreak);
-      case "heading-1":
-      case "heading-2":
-      case "heading-3":
-        return `${"#".repeat(Number(type.at(-1)))} ${lines.join(" ")}`;
-      case "quote":
-        return MarkdownWriter.#quoted(lines.join(kHardBreak));
-      case "bullet-list":
-        return lines.map((line) => `- ${line}`).join("\n");
-      case "ordered-list":
-        return lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
+    let markdown = MarkdownWriter.inline(nodes).trimStart();
+    while (markdown.endsWith(kHardBreak)) {
+      markdown = markdown.slice(0, -kHardBreak.length);
     }
+
+    return markdown.trimEnd();
+  }
+
+  static #marked(
+    mark: string | undefined,
+    content: string
+  ): string {
+    const inner = content.trim();
+    if (mark === undefined || inner === "") {
+      return content;
+    }
+    const start = content.indexOf(inner);
+
+    return `${content.slice(0, start)}${mark}${inner}${mark}${content.slice(start + inner.length)}`;
   }
 
   static #node(
@@ -129,18 +165,6 @@ export class MarkdownWriter {
     }
     if (!(node instanceof Element)) {
       return "";
-    }
-
-    const mark = kMarks[node.tagName];
-    if (mark !== undefined) {
-      const content = MarkdownWriter.inline(node.childNodes);
-      const inner = content.trim();
-      if (inner === "") {
-        return content;
-      }
-      const start = content.indexOf(inner);
-
-      return `${content.slice(0, start)}${mark}${inner}${mark}${content.slice(start + inner.length)}`;
     }
 
     switch (node.tagName) {
@@ -174,10 +198,17 @@ export class MarkdownWriter {
       case "INPUT":
         return "";
       case "DIV":
-      case "P":
-        return `${node.previousSibling === null ? "" : kHardBreak}${MarkdownWriter.inline(node.childNodes)}`;
-      default:
-        return MarkdownWriter.inline(node.childNodes);
+      case "P": {
+        const content = MarkdownWriter.inline(node.childNodes);
+
+        return node.previousSibling === null ? content : `${kHardBreak}${content}`;
+      }
+      default: {
+        const content = MarkdownWriter.inline(node.childNodes);
+        const tag = node.tagName.toLowerCase();
+
+        return kPassedThrough.has(node.tagName) ? `<${tag}>${content}</${tag}>` : content;
+      }
     }
   }
 
@@ -195,33 +226,6 @@ export class MarkdownWriter {
     return value === null || value === "" ? "" : ` "${value.replace(/["\\]/g, "\\$&")}"`;
   }
 
-  static #quoted(
-    markdown: string
-  ): string {
-    return markdown
-      .split("\n")
-      .map((line) => (line === "" ? ">" : `> ${line}`))
-      .join("\n");
-  }
-
-  static #lines(
-    element: Element
-  ): string[] {
-    switch (element.tagName) {
-      case "UL":
-      case "OL":
-        return Array.from(element.children, (item) => MarkdownWriter.inline(
-          Array.from(item.childNodes).filter(
-            (node) => !(node instanceof Element) || (node.tagName !== "UL" && node.tagName !== "OL")
-          )
-        ).trim());
-      case "BLOCKQUOTE":
-        return Array.from(element.children, (child) => MarkdownWriter.inline(child.childNodes));
-      default:
-        return MarkdownWriter.inline(element.childNodes).split(kHardBreak);
-    }
-  }
-
   static #list(
     list: Element,
     indent: string,
@@ -234,8 +238,9 @@ export class MarkdownWriter {
 
     return items.map((item, index) => {
       const marker = ordered ? `${start + index}. ` : `${bullet} `;
+      const content = MarkdownWriter.#item(item, indent + " ".repeat(marker.length), bullet);
 
-      return `${indent}${marker}${MarkdownWriter.#item(item, indent + " ".repeat(marker.length), bullet)}`;
+      return `${indent}${marker}${content}`.trimEnd();
     }).join(loose ? "\n\n" : "\n");
   }
 
@@ -247,7 +252,7 @@ export class MarkdownWriter {
     const parts: string[] = [];
     let inline: Node[] = [];
     function flush(): void {
-      const text = MarkdownWriter.inline(inline).trim();
+      const text = MarkdownWriter.#line(inline);
       if (text !== "") {
         parts.push(text.replaceAll("\n", `\n${indent}`));
       }
@@ -261,7 +266,7 @@ export class MarkdownWriter {
       }
       else if (node instanceof Element && node.tagName === "P") {
         flush();
-        parts.push(MarkdownWriter.inline(node.childNodes).replaceAll("\n", `\n${indent}`));
+        parts.push(MarkdownWriter.#line(node.childNodes).replaceAll("\n", `\n${indent}`));
       }
       else {
         inline.push(node);

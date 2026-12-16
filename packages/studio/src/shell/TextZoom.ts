@@ -1,15 +1,15 @@
 // CONSTANTS
 const kLevels = [80, 90, 100, 115, 130, 150, 175];
 
-export class DocsZoom {
-  static readonly DEFAULT = new DocsZoom(100);
+export class TextZoom {
+  static readonly DEFAULT = new TextZoom(100);
 
   static parse(
     text: string | null
-  ): DocsZoom {
+  ): TextZoom {
     const percent = Number(text);
 
-    return kLevels.includes(percent) ? new DocsZoom(percent) : DocsZoom.DEFAULT;
+    return kLevels.includes(percent) ? new TextZoom(percent) : TextZoom.DEFAULT;
   }
 
   readonly percent: number;
@@ -20,11 +20,11 @@ export class DocsZoom {
     this.percent = percent;
   }
 
-  get larger(): DocsZoom | null {
+  get larger(): TextZoom | null {
     return this.#stepped(1);
   }
 
-  get smaller(): DocsZoom | null {
+  get smaller(): TextZoom | null {
     return this.#stepped(-1);
   }
 
@@ -34,9 +34,9 @@ export class DocsZoom {
 
   #stepped(
     step: number
-  ): DocsZoom | null {
+  ): TextZoom | null {
     const percent = kLevels[kLevels.indexOf(this.percent) + step];
 
-    return percent === undefined ? null : new DocsZoom(percent);
+    return percent === undefined ? null : new TextZoom(percent);
   }
 }

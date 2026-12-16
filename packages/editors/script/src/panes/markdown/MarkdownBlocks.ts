@@ -1,254 +1,267 @@
 // Import Third-party Dependencies
-import DOMPurify from "dompurify";
 import {
   marked,
-  type Token,
-  type TokensList
+  type Token
 } from "marked";
 
 // Import Internal Dependencies
-import { changedSpan } from "../../text/changedSpan.ts";
-import { MarkdownSpan } from "./editing/MarkdownSpan.ts";
-import { highlightFences } from "./highlightFences.ts";
+import {
+  isHeld,
+  type Block,
+  type ShownBlock
+} from "./Block.ts";
+import { BlockReuse } from "./BlockReuse.ts";
+import {
+  BlockSequence,
+  type PlacedBlock
+} from "./BlockSequence.ts";
+import { BLOCK_TOKENS } from "./editing/blockTags.ts";
+import { CodeBlock } from "./editing/CodeBlock.ts";
+import {
+  createDraft,
+  fillEmptyLines
+} from "./editing/emptyLines.ts";
+import { Island } from "./editing/Island.ts";
+import { MarkdownEdit } from "./editing/MarkdownEdit.ts";
+import { MarkdownWriter } from "./editing/MarkdownWriter.ts";
+import { MarkdownRenderer } from "./MarkdownRenderer.ts";
 import { leavesElementsOpen } from "./rawHtml.ts";
 
-export interface BlockPin {
-  readonly element: HTMLElement;
-  readonly span: MarkdownSpan;
+export interface MarkdownBlocksOptions {
+  editable: boolean;
 }
-
-export interface LocatedBlock {
-  readonly token: Token;
-  readonly span: MarkdownSpan;
-  readonly nodes: readonly ChildNode[];
-}
-
-type BlockSource =
-  | { readonly kind: "token"; readonly token: Token; }
-  | { readonly kind: "pin"; readonly pin: BlockPin; };
-
-type RenderedBlock = BlockSource & { readonly nodes: readonly ChildNode[]; };
-
-DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-  if (node.tagName === "A" && node.hasAttribute("href")) {
-    node.setAttribute("target", "_blank");
-    node.setAttribute("rel", "noopener noreferrer");
-  }
-});
 
 export class MarkdownBlocks {
   #article: HTMLElement;
-  #blocks: RenderedBlock[] | null = [];
+  #editable: boolean;
+  #sequence = new BlockSequence();
+  #blockwise = true;
+  #markdown = "";
   #links = "{}";
+  #touched = new Set<HTMLElement>();
+  #observer = new MutationObserver((records) => this.#note(records));
 
   constructor(
-    article: HTMLElement
+    article: HTMLElement,
+    options: MarkdownBlocksOptions
   ) {
     this.#article = article;
+    this.#editable = options.editable;
+    if (options.editable) {
+      this.#observer.observe(article, {
+        characterData: true,
+        childList: true,
+        subtree: true
+      });
+    }
+  }
+
+  get markdown(): string {
+    return this.#markdown;
   }
 
   get blockwise(): boolean {
-    return this.#blocks !== null;
+    return this.#blockwise;
   }
 
   render(
-    markdown: string,
-    pin: BlockPin | null
+    markdown: string
   ): void {
-    const tokens = marked.lexer(markdown);
-    if (tokens.some(leavesElementsOpen)) {
-      this.#blocks = null;
-      this.#article.replaceChildren(MarkdownBlocks.#sanitize(marked.parser(tokens)));
+    this.#note(this.#observer.takeRecords());
+    this.#place(markdown, this.#sequence.surviving(MarkdownEdit.between(this.#markdown, markdown)));
+  }
 
-      return;
+  settle(): void {
+    this.#note(this.#observer.takeRecords());
+    this.#place(this.#markdown, this.#sequence.placed.filter(({ block }) => !isHeld(block)));
+  }
+
+  absorb(): MarkdownEdit {
+    this.#note(this.#observer.takeRecords());
+    const previous = this.#markdown;
+    this.#sequence = this.#sequence.rewrite(
+      Array.from(this.#article.children).filter((element) => element instanceof HTMLElement),
+      (element, known) => (
+        known !== undefined && !this.#touched.has(element) ? known : MarkdownBlocks.#write(element, known)
+      )
+    );
+    this.#markdown = this.#sequence.markdown;
+    this.#touched.clear();
+
+    return MarkdownEdit.between(previous, this.#markdown);
+  }
+
+  touch(
+    node: Node
+  ): void {
+    const element = this.holding(node);
+    if (element !== null) {
+      this.#touched.add(element);
     }
-
-    const links = JSON.stringify(tokens.links);
-    if (this.#blocks === null || links !== this.#links) {
-      this.#blocks = [];
-      this.#links = links;
-      this.#article.replaceChildren();
-    }
-
-    const previous = this.#blocks;
-    const sources = MarkdownBlocks.#sources(tokens, pin);
-    const kept = previous.findIndex((block) => block.kind === "pin" && block.pin === pin);
-    const pinned = sources.findIndex((source) => source.kind === "pin");
-    this.#blocks = kept === -1 || pinned === -1 ?
-      this.#patch(previous, sources, tokens.links, null) :
-      [
-        ...this.#patch(
-          previous.slice(0, kept),
-          sources.slice(0, pinned),
-          tokens.links,
-          previous[kept].nodes[0] ?? null
-        ),
-        previous[kept],
-        ...this.#patch(previous.slice(kept + 1), sources.slice(pinned + 1), tokens.links, null)
-      ];
-  }
-
-  at(
-    offset: number
-  ): LocatedBlock | undefined {
-    return this.#located().find((block) => block.span.end > offset);
-  }
-
-  after(
-    span: MarkdownSpan
-  ): LocatedBlock | undefined {
-    return this.#located().find((block) => block.span.start >= span.end);
-  }
-
-  before(
-    span: MarkdownSpan
-  ): LocatedBlock | undefined {
-    return this.#located().findLast((block) => block.span.end <= span.start);
   }
 
   holding(
-    node: ChildNode
-  ): LocatedBlock | undefined {
-    return this.#located().find((block) => block.nodes.includes(node));
-  }
-
-  #located(): LocatedBlock[] {
-    const located: LocatedBlock[] = [];
-    let start = 0;
-    for (const block of this.#blocks ?? []) {
-      if (block.kind === "pin") {
-        start = block.pin.span.end;
-        continue;
-      }
-
-      const span = new MarkdownSpan(start, start + block.token.raw.length);
-      start = span.end;
-      if (block.nodes.length > 0) {
-        located.push({
-          token: block.token,
-          span,
-          nodes: block.nodes
-        });
-      }
+    node: Node
+  ): HTMLElement | null {
+    let current: Node | null = node;
+    while (current !== null && current.parentNode !== this.#article) {
+      current = current.parentNode;
     }
 
-    return located;
+    return current instanceof HTMLElement ? current : null;
   }
 
-  #patch(
-    previous: RenderedBlock[],
-    sources: BlockSource[],
-    links: TokensList["links"],
-    boundary: ChildNode | null
-  ): RenderedBlock[] {
-    const { start, beforeEnd: previousEnd, afterEnd: end } = changedSpan(
-      previous,
-      sources,
-      MarkdownBlocks.#same
-    );
-    if (start === previousEnd && start === end) {
-      return previous;
+  pad(): void {
+    const last = this.#article.lastElementChild;
+    if (last === null || CodeBlock.holds(last) || Island.holds(last)) {
+      this.#article.append(createDraft());
     }
+  }
 
-    for (const block of previous.slice(start, previousEnd)) {
-      for (const node of block.nodes) {
+  dispose(): void {
+    this.#observer.disconnect();
+  }
+
+  #place(
+    markdown: string,
+    survivors: readonly PlacedBlock[]
+  ): void {
+    const tokens = marked.lexer(markdown);
+    const links = JSON.stringify(tokens.links);
+    const reusable = links === this.#links;
+    this.#markdown = markdown;
+    this.#links = links;
+    this.#blockwise = !tokens.some(leavesElementsOpen);
+    if (this.#blockwise) {
+      const plan = new BlockReuse({
+        kept: reusable ? survivors.filter(({ block }) => !this.#touched.has(block.element)) : [],
+        candidates: reusable ? this.#sequence.shown.filter((block) => !this.#touched.has(block.element)) : []
+      }).plan(markdown, tokens);
+      const rendered = MarkdownRenderer.blocks(
+        plan.filter((entry) => "token" in entry).map((entry) => entry.token),
+        tokens.links
+      ).values();
+      this.#sequence = new BlockSequence(plan.map((entry) => {
+        if (!("token" in entry)) {
+          return entry;
+        }
+
+        return this.#adopt(entry.token, entry.raw, rendered.next().value);
+      }));
+      this.#arrange();
+      if (this.#editable) {
+        this.pad();
+        this.absorb();
+      }
+    }
+    else {
+      this.#sequence = new BlockSequence();
+      this.#article.replaceChildren(MarkdownRenderer.page(tokens));
+    }
+    this.#observer.takeRecords();
+    this.#touched.clear();
+  }
+
+  #arrange(): void {
+    const elements = this.#sequence.shown.map(({ element }) => element);
+    const placed = new Set<Node>(elements);
+    for (const node of Array.from(this.#article.childNodes)) {
+      if (!placed.has(node)) {
         node.remove();
       }
     }
-    const following = previous
-      .slice(previousEnd)
-      .find((block) => block.nodes.length > 0)?.nodes[0] ?? boundary;
-    const changedSources = sources.slice(start, end);
-    const fragment = MarkdownBlocks.#sanitize(changedSources.map((source) => {
-      const html = source.kind === "token" ?
-        marked.parser(Object.assign([source.token], { links })) :
-        "";
+    let cursor = this.#article.firstChild;
+    for (const element of elements) {
+      if (element === cursor) {
+        cursor = cursor.nextSibling;
+      }
+      else {
+        this.#article.insertBefore(element, cursor);
+      }
+    }
+  }
 
-      return `<div>${html}</div>`;
-    }).join(""));
-    const changed = Array.from(fragment.children).map((wrapper, index): RenderedBlock => {
-      const source = changedSources[index];
-      const nodes = source.kind === "pin" ? [source.pin.element] : Array.from(wrapper.childNodes);
-      wrapper.replaceWith(...nodes);
+  #adopt(
+    token: Token,
+    raw: string,
+    wrapper: Element | undefined
+  ): Block {
+    const element = wrapper?.firstElementChild ?? null;
+    if (wrapper === undefined || (element === null && (wrapper.textContent ?? "").trim() === "")) {
+      return {
+        kind: "hidden",
+        raw
+      };
+    }
+
+    const alone = element instanceof HTMLElement && Array.from(wrapper.childNodes).every(
+      (node) => node === element || (node.textContent ?? "").trim() === ""
+    );
+    const written = alone &&
+      BLOCK_TOKENS.get(element.tagName) === token.type &&
+      (CodeBlock.holds(element) || MarkdownWriter.canWrite(element));
+    if (!written) {
+      const island = Island.wrap(wrapper.childNodes);
+      if (this.#editable) {
+        new Island(island).enableEditing(raw);
+      }
 
       return {
-        ...source,
-        nodes
+        kind: "island",
+        raw,
+        element: island
       };
-    });
-    this.#article.insertBefore(fragment, following);
-
-    return [
-      ...previous.slice(0, start),
-      ...changed,
-      ...previous.slice(previousEnd)
-    ];
-  }
-
-  static #sources(
-    tokens: TokensList,
-    pin: BlockPin | null
-  ): BlockSource[] {
-    if (pin === null) {
-      return tokens.map((token): BlockSource => {
-        return {
-          kind: "token",
-          token
-        };
-      });
     }
 
-    const pinned: BlockSource = {
-      kind: "pin",
-      pin
+    if (this.#editable) {
+      if (CodeBlock.holds(element)) {
+        const info = "lang" in token && typeof token.lang === "string" ? token.lang : "";
+        new CodeBlock(element).enableEditing(info);
+      }
+      else {
+        fillEmptyLines(element);
+      }
+    }
+
+    return {
+      kind: "text",
+      raw,
+      element
     };
-    const sources: BlockSource[] = [];
-    let placed = false;
-    let offset = 0;
-    for (const token of tokens) {
-      const start = offset;
-      offset += token.raw.length;
-      const covered = pin.span.intersects(start, offset);
-      if (!placed && (covered || start >= pin.span.end)) {
-        sources.push(pinned);
-        placed = true;
-      }
-      if (!covered) {
-        sources.push({
-          kind: "token",
-          token
-        });
-      }
-    }
-    if (!placed) {
-      sources.push(pinned);
-    }
-
-    return sources;
   }
 
-  static #same(
-    block: RenderedBlock,
-    source: BlockSource
-  ): boolean {
-    if (block.kind === "token" && source.kind === "token") {
-      return block.token.raw === source.token.raw && block.token.type === source.token.type;
+  #note(
+    records: readonly MutationRecord[]
+  ): void {
+    for (const { target } of records) {
+      this.touch(target);
     }
-
-    return block.kind === "pin" && source.kind === "pin" && block.pin === source.pin;
   }
 
-  static #sanitize(
-    html: string
-  ): DocumentFragment {
-    const fragment = DOMPurify.sanitize(html, {
-      RETURN_DOM_FRAGMENT: true
-    });
-    if (fragment === null) {
-      throw new Error("DOMPurify did not return a document fragment");
+  static #write(
+    element: HTMLElement,
+    known: ShownBlock | undefined
+  ): ShownBlock {
+    if (Island.holds(element)) {
+      return {
+        kind: "island",
+        raw: new Island(element).source,
+        element
+      };
     }
-    highlightFences(fragment);
 
-    return fragment;
+    const raw = MarkdownWriter.block(element, known?.raw);
+
+    return raw === "" ?
+      {
+        kind: "draft",
+        raw,
+        element
+      } :
+      {
+        kind: "text",
+        raw,
+        element
+      };
   }
 }
