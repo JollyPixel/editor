@@ -48,12 +48,18 @@ export const CODE_TOKEN_COLORS = css`
   }
 `;
 
+export function tokenClass(
+  token: ParsedToken
+): string | null {
+  return kPlainTokens.has(token.type) ? null : `token-${token.type}`;
+}
+
 export function tokenSpan(
   token: ParsedToken
 ): TemplateResult | string {
-  if (kPlainTokens.has(token.type)) {
-    return token.value;
-  }
+  const name = tokenClass(token);
 
-  return html`<span class="token-${token.type}">${token.value}</span>`;
+  return name === null ?
+    token.value :
+    html`<span class=${name}>${token.value}</span>`;
 }

@@ -1,4 +1,5 @@
 // Import Internal Dependencies
+import { CODE_TOKEN_COLORS } from "../../syntax/tokens.ts";
 import { MarkdownEdit } from "./editing/MarkdownEdit.ts";
 import {
   MarkdownEditEvent,
@@ -9,7 +10,10 @@ import {
   MarkdownFormatBar
 } from "./editing/MarkdownFormatBar.ts";
 import { MARKDOWN_STYLES } from "./editing/markdownStyles.ts";
-import type { MarkdownBlockType } from "./editing/MarkdownWriter.ts";
+import {
+  MarkdownWriter,
+  type MarkdownBlockType
+} from "./editing/MarkdownWriter.ts";
 import { RichBlock } from "./editing/RichBlock.ts";
 import {
   ShadowCaret,
@@ -46,7 +50,7 @@ export class MarkdownView extends HTMLElement {
     super();
     const root = this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = MARKDOWN_STYLES + FORMAT_BAR_STYLES;
+    style.textContent = CODE_TOKEN_COLORS.cssText + MARKDOWN_STYLES + FORMAT_BAR_STYLES;
     this.#article = document.createElement("article");
     this.#article.part.add("article");
     this.#blocks = new MarkdownBlocks(this.#article);
@@ -155,7 +159,7 @@ export class MarkdownView extends HTMLElement {
     const rich = kRichTypes.has(block.token.type) &&
       block.nodes.every((node) => node === element || (node.textContent ?? "").trim() === "");
     this.#open(
-      element !== undefined && rich ?
+      element !== undefined && rich && MarkdownWriter.canWrite(element) ?
         new RichBlock({
           element,
           span: block.span,

@@ -9,6 +9,7 @@ import {
 // Import Internal Dependencies
 import { changedSpan } from "../../text/changedSpan.ts";
 import { MarkdownSpan } from "./editing/MarkdownSpan.ts";
+import { highlightFences } from "./highlightFences.ts";
 import { leavesElementsOpen } from "./rawHtml.ts";
 
 export interface BlockPin {
@@ -246,6 +247,7 @@ export class MarkdownBlocks {
     if (fragment === null) {
       throw new Error("DOMPurify did not return a document fragment");
     }
+    highlightFences(fragment);
 
     return fragment;
   }

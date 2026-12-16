@@ -13,11 +13,13 @@ import {
   query,
   state
 } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import "@jolly-pixel/editor.script/markdown";
 import {
   SearchQuery,
   type ContextMenuItem
 } from "@jolly-pixel/ui";
+import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/context-menu";
 import "@jolly-pixel/ui/elements/icon";
 import "@jolly-pixel/ui/elements/message";
@@ -26,6 +28,7 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { BrowserState } from "../../browser/BrowserState.ts";
+import { cardRailStyles } from "../cardRailStyles.ts";
 import { cardStyles } from "../cardStyles.ts";
 import { navMenuStyles } from "../navMenuStyles.ts";
 import { navRowStyles } from "../navRowStyles.ts";
@@ -36,6 +39,7 @@ import {
   type DocsPlace,
   type DocsSection
 } from "./DocsLibrary.ts";
+import { DocsZoom } from "./DocsZoom.ts";
 
 type DocsView =
   | { readonly state: "empty"; readonly place?: undefined; }
@@ -45,7 +49,7 @@ type DocsView =
 
 @customElement("studio-docs")
 export class StudioDocs extends LitElement {
-  static override styles = [cardStyles, navRowStyles, navMenuStyles, css`
+  static override styles = [cardStyles, cardRailStyles, navRowStyles, navMenuStyles, css`
     :host {
       display: flex;
       gap: var(--studio-gutter);
@@ -129,6 +133,33 @@ export class StudioDocs extends LitElement {
       flex: 1 1 auto;
     }
 
+    .zoom-level {
+      width: 30px;
+      padding: var(--jolly-space-1) 0;
+      border: none;
+      border-radius: var(--jolly-radius-sm);
+      background: none;
+      color: var(--jolly-text-muted);
+      font: inherit;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .zoom-level:hover {
+      background: var(--jolly-control-bg-hover);
+      color: var(--jolly-text);
+    }
+
+    .zoom-level:focus-visible {
+      outline: 2px solid var(--jolly-focus-ring);
+      outline-offset: -2px;
+    }
+
+    jolly-markdown {
+      font-size: calc(1.25em * var(--docs-zoom));
+    }
+
     jolly-markdown::part(article) {
       max-width: clamp(80ch, 75%, 110ch);
       margin-inline: auto;
@@ -181,6 +212,17 @@ export class StudioDocs extends LitElement {
     this.requestUpdate();
   }
 
+  get zoom(): DocsZoom {
+    return this.browserState.docsZoom;
+  }
+
+  set zoom(
+    zoom: DocsZoom
+  ) {
+    this.browserState.docsZoom = zoom;
+    this.requestUpdate();
+  }
+
   protected override willUpdate(): void {
     const place = this.#current();
     if (place === this._view.place) {
@@ -219,9 +261,63 @@ export class StudioDocs extends LitElement {
         ${place === undefined ? nothing : this.#menu(place)}
       </div>
       <section class="card" aria-label=${place?.page.title ?? "Docs"}>
-        <div class="card-body">${this.#body(this._view)}</div>
+        <div
+          class="card-body railed"
+          style=${styleMap({ "--docs-zoom": String(this.zoom.percent / 100) })}
+        >
+          <div class="rail" role="group" aria-label="Text size">
+            ${place === undefined ? nothing : this.#zoomControls(this.zoom)}
+          </div>
+          <div class="rail-page">${this.#body(this._view)}</div>
+        </div>
       </section>
     `;
+  }
+
+  #zoomControls(
+    zoom: DocsZoom
+  ): TemplateResult {
+    const { larger, smaller } = zoom;
+
+    return html`
+      <jolly-button
+        icon="zoom-in"
+        icon-only
+        label="Larger text"
+        title="Larger text"
+        ?disabled=${larger === null}
+        @click=${() => this.#zoomTo(larger)}
+      ></jolly-button>
+      <button
+        class="zoom-level"
+        type="button"
+        aria-label="Reset text size, ${zoom.percent}%"
+        title="Reset text size"
+        @click=${() => this.#zoomTo(DocsZoom.DEFAULT)}
+      >${zoom.percent}%</button>
+      <jolly-button
+        icon="zoom-out"
+        icon-only
+        label="Smaller text"
+        title="Smaller text"
+        ?disabled=${smaller === null}
+        @click=${() => this.#zoomTo(smaller)}
+      ></jolly-button>
+    `;
+  }
+
+  async #zoomTo(
+    zoom: DocsZoom | null
+  ): Promise<void> {
+    const body = this._body;
+    if (zoom === null || body === null) {
+      return;
+    }
+
+    const read = body.scrollTop / body.scrollHeight;
+    this.zoom = zoom;
+    await this.updateComplete;
+    body.scrollTop = read * body.scrollHeight;
   }
 
   #menu(

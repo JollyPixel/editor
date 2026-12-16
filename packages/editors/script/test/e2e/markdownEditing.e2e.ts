@@ -121,6 +121,20 @@ test("code blocks open as Markdown source", async({ page }) => {
   await expect(view.locator("pre")).toContainText("// one");
 });
 
+test("a list holding a code block opens as Markdown source", async({ page }) => {
+  const list = "- one\n\n  ```ts\n  const x = 1;\n  ```\n- two";
+  await mountEditable(page, list);
+  const view = page.locator("jolly-markdown#visual");
+
+  await view.locator("li", { hasText: "two" }).click();
+  const source = view.getByRole("textbox", { name: "Markdown source" });
+  await expect(source).toHaveValue(list);
+  await source.press("Control+End");
+  await page.keyboard.type(" more");
+
+  await expect.poll(() => edited(page)).toBe(`${list} more`);
+});
+
 test("an edit elsewhere keeps the caret in the block being typed in", async({ page }) => {
   await mountEditable(page, kDocument);
   const view = page.locator("jolly-markdown#visual");

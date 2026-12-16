@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   fileLanguage,
-  highlight
+  highlight,
+  languageNamed
 } from "#src/syntax/highlight.ts";
 
 function kinds(
@@ -37,6 +38,23 @@ describe("fileLanguage", () => {
     assert.equal(fileLanguage("notes.txt"), "plaintext");
     assert.equal(fileLanguage("LICENSE"), "plaintext");
     assert.equal(fileLanguage("data.unknown"), "plaintext");
+  });
+});
+
+describe("languageNamed", () => {
+  test("resolves the names a code fence uses", () => {
+    const cases = [
+      ["ts", "typescript"],
+      ["TS", "typescript"],
+      ["bash", "shell"],
+      ["text", "plaintext"],
+      ["WGSL", "wgsl"],
+      ["mermaid", undefined]
+    ] as const;
+
+    for (const [name, language] of cases) {
+      assert.equal(languageNamed(name), language, name);
+    }
   });
 });
 

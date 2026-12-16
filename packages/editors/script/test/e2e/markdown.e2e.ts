@@ -13,6 +13,7 @@ const kDocument = [
   "---",
   "- one\n- two",
   "---",
+  "```ts\nconst tag = \"<b>\";\n```",
   "Last *paragraph*.",
   "[home]: https://example.com/home"
 ].join("\n\n");
@@ -25,6 +26,7 @@ const kEdits = [
   kDocument.replace("example.com/home", "example.com/away"),
   kDocument.replace("Second *paragraph*.", "<details>\n\nInside *details*.\n\n</details>"),
   kDocument.replace("Second *paragraph*.", "Open <b>bold"),
+  kDocument.replace("const tag", "let tag"),
   kDocument
 ];
 
@@ -75,4 +77,32 @@ test("the Markdown preview keeps the elements of the blocks an edit leaves alone
   });
 
   expect(kept).toEqual([true, true, false, true]);
+});
+
+test("the Markdown preview colors a code fence in the language it names", async({ page }) => {
+  const fence = await page.evaluate(async(markdown) => {
+    const module = "/src/panes/markdown/MarkdownView.ts";
+    await import(module);
+    const view = document.createElement("jolly-markdown");
+    document.body.append(view);
+    view.markdown = markdown;
+    const code = view.shadowRoot?.querySelector("pre code") ?? null;
+    function color(
+      selector: string
+    ): string {
+      const element = code?.querySelector(selector) ?? null;
+
+      return element === null ? "" : getComputedStyle(element).color;
+    }
+
+    return {
+      text: code?.textContent,
+      keyword: color(".token-keyword"),
+      string: color(".token-string"),
+      plain: code === null ? "" : getComputedStyle(code).color
+    };
+  }, kDocument);
+
+  expect(fence.text).toBe("const tag = \"<b>\";\n");
+  expect(new Set([fence.keyword, fence.string, fence.plain, ""]).size).toBe(4);
 });

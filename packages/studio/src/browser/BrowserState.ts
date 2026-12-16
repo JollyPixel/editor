@@ -10,6 +10,7 @@ import {
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
+import { DocsZoom } from "../shell/docs/DocsZoom.ts";
 import { SavedTabs } from "../tabs/SavedTabs.ts";
 
 // CONSTANTS
@@ -18,6 +19,7 @@ export const ASSET_KIND_STORAGE_KEY = "studio:asset-kind";
 export const COLLAPSED_FOLDERS_STORAGE_KEY = "studio:asset-collapsed";
 export const SETTINGS_SECTION_STORAGE_KEY = "studio:settings-section";
 export const DOCS_PAGE_STORAGE_KEY = "studio:docs-page";
+export const DOCS_ZOOM_STORAGE_KEY = "studio:docs-zoom";
 export const EXPORT_TARGET_STORAGE_KEY = "studio:export-target";
 export const EXPORT_ASSETS_STORAGE_KEY = "studio:export-assets";
 const kFolderPathsSchema = z.array(z.string());
@@ -89,6 +91,21 @@ export class BrowserState {
     this.storage.set(
       DOCS_PAGE_STORAGE_KEY,
       id
+    );
+  }
+
+  get docsZoom(): DocsZoom {
+    return DocsZoom.parse(
+      this.storage.get(DOCS_ZOOM_STORAGE_KEY)
+    );
+  }
+
+  set docsZoom(
+    zoom: DocsZoom
+  ) {
+    this.storage.set(
+      DOCS_ZOOM_STORAGE_KEY,
+      String(zoom)
     );
   }
 

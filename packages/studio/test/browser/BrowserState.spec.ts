@@ -13,6 +13,18 @@ import {
   BrowserState,
   COLLAPSED_FOLDERS_STORAGE_KEY
 } from "../../src/browser/BrowserState.ts";
+import { DocsZoom } from "../../src/shell/docs/DocsZoom.ts";
+
+describe("BrowserState.docsZoom", () => {
+  test("reads back the zoom another state saved", () => {
+    const storage = new MemoryStorageAdapter();
+    assert.equal(new BrowserState(storage).docsZoom.percent, 100);
+
+    new BrowserState(storage).docsZoom = DocsZoom.parse("130");
+
+    assert.equal(new BrowserState(storage).docsZoom.percent, 130);
+  });
+});
 
 describe("BrowserState.collapsedFolders", () => {
   test("reads back the folders another state saved", () => {

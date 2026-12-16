@@ -19,6 +19,32 @@ function rendered(
   return element;
 }
 
+describe("MarkdownWriter.canWrite", () => {
+  test("refuses a list or quote holding a block it would flatten", () => {
+    for (const markdown of [
+      "- one\n\n  ```ts\n  const a = 1;\n  ```\n- two",
+      "- one\n  - nested\n\n    ```\n    code\n    ```",
+      "- | a |\n  | - |\n  | b |",
+      "- > quoted",
+      "- # Title",
+      "> ```ts\n> const a = 1;\n> ```",
+      "> one\n>\n> ---"
+    ]) {
+      assert.equal(MarkdownWriter.canWrite(rendered(markdown)), false, markdown);
+    }
+  });
+
+  test("accepts text, nested lists and quoted headings", () => {
+    for (const markdown of [
+      "Hello `code`.",
+      "- one\n  - `nested`\n- two",
+      "> # Title\n>\n> Quoted\n>\n> - item"
+    ]) {
+      assert.equal(MarkdownWriter.canWrite(rendered(markdown)), true, markdown);
+    }
+  });
+});
+
 describe("MarkdownWriter.block", () => {
   test("writes back the Markdown each block was rendered from", () => {
     for (const markdown of [

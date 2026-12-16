@@ -28,24 +28,29 @@ export const MARKDOWN_STYLES = `
 
   code,
   pre {
-    border-radius: var(--jolly-radius-sm);
-    background: var(--jolly-surface-sunken);
     font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
     font-size: 0.9em;
   }
 
   code {
     padding: 0.1em 0.3em;
+    border-radius: var(--jolly-radius-sm);
+    background: var(--jolly-control-bg);
   }
 
   pre {
     overflow: auto;
-    padding: var(--jolly-space-3);
+    padding: var(--jolly-space-3) var(--jolly-space-4);
+    border: 1px solid var(--jolly-divider);
+    border-radius: var(--jolly-radius-md);
+    background: var(--jolly-control-bg-muted);
+    line-height: 1.5;
   }
 
   pre code {
     padding: 0;
     background: none;
+    color: var(--code-foreground);
   }
 
   blockquote {
@@ -104,8 +109,8 @@ export const MARKDOWN_STYLES = `
     margin-block: 1em;
     padding: var(--jolly-space-2);
     border: 1px solid var(--jolly-accent-fill);
-    border-radius: var(--jolly-radius-sm);
-    background: var(--jolly-surface-sunken);
+    border-radius: var(--jolly-radius-md);
+    background: var(--jolly-control-bg-muted);
     color: var(--jolly-text);
     font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
     font-size: 0.9em;

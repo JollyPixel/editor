@@ -15,6 +15,12 @@ const kNoBreakSpace = /\u00A0/g;
 const kHardBreak = "\\\n";
 const kHeading = /^H([1-6])$/;
 const kListItemMarker = /^\s*([-+*]|\d+[.)])/;
+const kUnwritable = [
+  "pre",
+  "table",
+  "hr",
+  ...["blockquote", "h1", "h2", "h3", "h4", "h5", "h6"].map((tag) => `li ${tag}`)
+].join(", ");
 const kMarks: Readonly<Record<string, string>> = {
   B: "**",
   STRONG: "**",
@@ -26,6 +32,12 @@ const kMarks: Readonly<Record<string, string>> = {
 };
 
 export class MarkdownWriter {
+  static canWrite(
+    element: Element
+  ): boolean {
+    return element.querySelector(kUnwritable) === null;
+  }
+
   static text(
     text: string
   ): string {

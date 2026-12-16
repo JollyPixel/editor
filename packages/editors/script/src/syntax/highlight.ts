@@ -22,10 +22,16 @@ const kSyntaxes = new Map<ScriptLanguage, ParseOptions | undefined>([
 
 export type ScriptLanguage = LanguageName | "wgsl";
 
+export function languageNamed(
+  name: string
+): ScriptLanguage | undefined {
+  return name.toLowerCase() === "wgsl" ? "wgsl" : lang(name);
+}
+
 export function fileLanguage(
   path: string
 ): ScriptLanguage {
-  return lang(fileExtension(path)) ?? "plaintext";
+  return languageNamed(fileExtension(path)) ?? "plaintext";
 }
 
 export function highlight(

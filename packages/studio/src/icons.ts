@@ -50,6 +50,30 @@ registerIcon("trash", `
   />
 `);
 
+registerIcon("zoom-in", `
+  <path
+    class="tone-ink"
+    d="M15.5 15.5 20 20M10.5 7.5v6M7.5 10.5h6"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <circle class="tone-ink" cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2" fill="none" />
+`);
+
+registerIcon("zoom-out", `
+  <path
+    class="tone-ink"
+    d="M15.5 15.5 20 20M7.5 10.5h6"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <circle class="tone-ink" cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2" fill="none" />
+`);
+
 registerIcon("share", `
   <path
     class="tone-ink"

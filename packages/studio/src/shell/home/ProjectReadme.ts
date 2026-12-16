@@ -24,6 +24,7 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { recordAt } from "../../catalog/recordAt.ts";
+import { cardRailStyles } from "../cardRailStyles.ts";
 import { cardStyles } from "../cardStyles.ts";
 import { StudioErrorEvent } from "../StudioErrorEvent.ts";
 import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
@@ -53,6 +54,7 @@ type ReadmeView =
 export class ProjectReadme extends LitElement {
   static override styles = [
     cardStyles,
+    cardRailStyles,
     css`
       :host {
         display: flex;
@@ -63,28 +65,7 @@ export class ProjectReadme extends LitElement {
       }
 
       .card {
-        display: grid;
         flex: 1 1 auto;
-        grid-template-rows: minmax(0, 1fr);
-        grid-template-columns: var(--readme-rail) minmax(0, 1fr) var(--readme-rail);
-
-        --readme-rail: calc(30px + 2 * var(--jolly-space-2));
-      }
-
-      .rail {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--jolly-space-1);
-        min-height: 0;
-        padding-block: var(--jolly-space-2);
-      }
-
-      .rail jolly-button {
-        --jolly-control-height: 30px;
-        --jolly-icon-button-size: 30px;
-        --jolly-control-bg: transparent;
-        --jolly-icon-size: 20px;
       }
 
       jolly-markdown::part(article) {
@@ -156,14 +137,16 @@ export class ProjectReadme extends LitElement {
 
     return html`
       <section class="card" aria-label=${kReadmePath}>
-        <div class="rail">
-          ${this.#railButtons(view)}
-        </div>
-        <div class="card-body">
-          ${this.#body(view)}
-        </div>
-        <div class="rail">
-          <slot name="links"></slot>
+        <div class="card-body railed">
+          <div class="rail">
+            ${this.#railButtons(view)}
+          </div>
+          <div class="rail-page">
+            ${this.#body(view)}
+          </div>
+          <div class="rail">
+            <slot name="links"></slot>
+          </div>
         </div>
       </section>
     `;
