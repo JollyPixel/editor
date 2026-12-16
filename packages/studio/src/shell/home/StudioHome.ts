@@ -160,7 +160,7 @@ export class StudioHome extends LitElement {
           side="left"
           drop="none"
           size="280"
-          min-size="200"
+          min-size="260"
           max-size="480"
         >
           <jolly-pane key="assets" heading="Assets" locked>

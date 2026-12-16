@@ -15,12 +15,12 @@ import { SavedTabs } from "../tabs/SavedTabs.ts";
 // CONSTANTS
 export const TABS_STORAGE_KEY = "studio:tabs";
 export const ASSET_KIND_STORAGE_KEY = "studio:asset-kind";
-export const EXPANDED_FOLDERS_STORAGE_KEY = "studio:asset-expanded";
+export const COLLAPSED_FOLDERS_STORAGE_KEY = "studio:asset-collapsed";
 export const SETTINGS_SECTION_STORAGE_KEY = "studio:settings-section";
 export const DOCS_PAGE_STORAGE_KEY = "studio:docs-page";
 export const EXPORT_TARGET_STORAGE_KEY = "studio:export-target";
 export const EXPORT_ASSETS_STORAGE_KEY = "studio:export-assets";
-const kNodeIdsSchema = z.array(z.string());
+const kFolderPathsSchema = z.array(z.string());
 const kExportAssetsSchema = z.enum(GAME_EXPORT_ASSETS).catch("reachable");
 
 export class BrowserState {
@@ -122,25 +122,25 @@ export class BrowserState {
     );
   }
 
-  get expandedFolders(): ReadonlySet<string> {
-    const ids = parseNodeIds(
-      this.storage.get(EXPANDED_FOLDERS_STORAGE_KEY)
+  get collapsedFolders(): ReadonlySet<string> {
+    const paths = parseFolderPaths(
+      this.storage.get(COLLAPSED_FOLDERS_STORAGE_KEY)
     );
 
-    return new Set(ids);
+    return new Set(paths);
   }
 
-  set expandedFolders(
-    nodeIds: ReadonlySet<string>
+  set collapsedFolders(
+    paths: ReadonlySet<string>
   ) {
     this.storage.set(
-      EXPANDED_FOLDERS_STORAGE_KEY,
-      JSON.stringify([...nodeIds])
+      COLLAPSED_FOLDERS_STORAGE_KEY,
+      JSON.stringify([...paths])
     );
   }
 }
 
-function parseNodeIds(
+function parseFolderPaths(
   text: string | null
 ): string[] {
   if (text === null) {
@@ -148,7 +148,7 @@ function parseNodeIds(
   }
 
   try {
-    return kNodeIdsSchema
+    return kFolderPathsSchema
       .catch([])
       .parse(JSON.parse(text));
   }

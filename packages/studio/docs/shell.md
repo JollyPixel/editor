@@ -51,6 +51,9 @@ when its kind has one, and list the asset's occupants.
 - A folder stays, empty or not, until it is deleted: moving its last asset out
   keeps it. Renaming or deleting one sends one catalog command per asset under
   it, then one per folder.
+- Folders start expanded. Tree options, at the end of the asset actions,
+  expands or collapses every folder the tree shows. The collapsed folders are
+  kept per browser.
 - An owner cannot be collapsed, so its companions always show. Deleting it
   offers to delete them too, and the delete dialog names the asset's
   occupants.

@@ -16,10 +16,14 @@ import {
 import type { CatalogClient } from "@jolly-pixel/asset-server/client";
 import { askImportConflictPolicy } from "@jolly-pixel/editor.host";
 import {
+  ContextMenuController,
   LazyTemplate,
+  MenuSession,
+  menuPointBelow,
   type JollyChangeDetail,
   type JollyOption,
   type JollyReparentDetail,
+  type MenuEntry,
   type Notifier
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
@@ -59,9 +63,12 @@ import type {
 import {
   actionChoices,
   assetMenu,
+  isNewAssetAction,
+  newAssetKind,
   newAssetMenu,
   offersButton,
-  parseNewAssetKind
+  TREE_OPTIONS_MENU,
+  type AssetMenuAction
 } from "./assetMenu.ts";
 import "./AssetDetails.ts";
 
@@ -190,9 +197,6 @@ export class AssetBrowser extends LitElement {
   @query("jolly-context-menu")
   declare _menu: HTMLElementTagNameMap["jolly-context-menu"];
 
-  @query(".new-asset")
-  declare _newAssetButton: HTMLElement;
-
   @state()
   declare _dropFolder: AssetPath | null;
 
@@ -204,7 +208,18 @@ export class AssetBrowser extends LitElement {
   #view: AssetTreeView | null = null;
   #previews: AssetPreviewCache | null = null;
   #bound: AssetBrowserOptions | null = null;
-  #menuTarget: AssetSelection | null = null;
+  #menu = new ContextMenuController(
+    () => this._menu,
+    (id) => {
+      const target = this.#selection(id === null ? [] : undefined);
+
+      return this.#assetSession(target, assetMenu(
+        target,
+        this.#kinds,
+        this.#view?.actions ?? kNoActions
+      ));
+    }
+  );
 
   constructor() {
     super();
@@ -257,7 +272,6 @@ export class AssetBrowser extends LitElement {
         </div>
         <jolly-toolbar label="Asset actions">
           <jolly-button
-            class="new-asset"
             icon="plus"
             icon-only
             label="New asset"
@@ -277,6 +291,15 @@ export class AssetBrowser extends LitElement {
               @click=${this.#onActionClick}
             ></jolly-button>
           `)}
+          <jolly-button
+            icon="more"
+            icon-only
+            label="Tree options"
+            title="Tree options"
+            aria-haspopup="menu"
+            ?disabled=${view === null}
+            @click=${this.#openTreeMenu}
+          ></jolly-button>
         </jolly-toolbar>
         <jolly-tree
           virtual
@@ -289,7 +312,7 @@ export class AssetBrowser extends LitElement {
           reserve-toggle="tree"
           activate-on-double-click
           .nodes=${view?.nodes ?? AssetTreeModel.EMPTY.nodes}
-          .expanded=${view?.expanded ?? kNoExpanded}
+          .expanded=${view?.expansion.expandedIds ?? kNoExpanded}
           .selected=${view?.selected ?? []}
           .acceptDrop=${this.#acceptDrop}
           @jolly-select=${this.#onSelect}
@@ -298,7 +321,7 @@ export class AssetBrowser extends LitElement {
           @jolly-rename=${this.#onRename}
           @jolly-rename-end=${this.#onRenameEnd}
           @jolly-reparent=${this.#onReparent}
-          @jolly-context-request=${this.#onContextRequest}
+          @jolly-context-request=${this.#menu.onContextRequest}
           @keydown=${this.#onKeyDown}
         ></jolly-tree>
         ${dropFolder === null ? nothing : html`
@@ -322,7 +345,7 @@ export class AssetBrowser extends LitElement {
       ></asset-details>
       <jolly-context-menu
         label="Asset actions"
-        @jolly-context-action=${this.#onContextAction}
+        @jolly-context-action=${this.#menu.onContextAction}
       ></jolly-context-menu>
       ${this.#dialogs.render(() => html`
         <asset-companions-dialog></asset-companions-dialog>
@@ -480,9 +503,10 @@ export class AssetBrowser extends LitElement {
       view.run(action);
     }
     else {
-      this.#menuTarget = target;
-      this._menu.items = choices;
-      this._menu.openBelow(currentTarget);
+      this.#menu.open(
+        this.#assetSession(target, choices),
+        menuPointBelow(event)
+      );
     }
   };
 
@@ -569,7 +593,7 @@ export class AssetBrowser extends LitElement {
   readonly #onToggleExpand = (
     event: HTMLElementEventMap["jolly-toggle-expand"]
   ): void => {
-    this.#view?.toggle(event.detail.id, event.detail.expanded);
+    this.#view?.expansion.toggle(event.detail.id, event.detail.expanded);
   };
 
   readonly #onActivate = (
@@ -578,7 +602,7 @@ export class AssetBrowser extends LitElement {
     const nodeId = event.detail.id;
     const data = this.#view?.model.node(nodeId)?.data;
     if (data?.type === "folder") {
-      this.#view?.toggle(nodeId);
+      this.#view?.expansion.toggle(nodeId);
     }
     else if (data?.type === "asset") {
       this.#open(data.id, event.detail.shiftKey ? "window" : "tab");
@@ -612,49 +636,48 @@ export class AssetBrowser extends LitElement {
     }
   };
 
-  readonly #onContextRequest = (
-    event: HTMLElementEventMap["jolly-context-request"]
+  #assetSession(
+    target: AssetSelection,
+    entries: readonly MenuEntry<AssetMenuAction>[]
+  ): MenuSession {
+    return MenuSession.from(entries, (action) => {
+      if (isNewAssetAction(action)) {
+        this.#view?.createAsset(
+          newAssetKind(action),
+          this.#selection(target.nodeIds).folder
+        );
+      }
+      else {
+        this.#view?.run(action, target.nodeIds);
+      }
+    });
+  }
+
+  readonly #openNewAssetMenu = (
+    event: MouseEvent
   ): void => {
-    const { id, x, y } = event.detail;
-    const target = this.#selection(
-      id === null ? [] : this.#view?.selected ?? []
+    this.#menu.open(
+      this.#assetSession(this.#selection(), newAssetMenu(this.#kinds)),
+      menuPointBelow(event)
     );
-    this.#menuTarget = target;
-    this._menu.items = assetMenu(
-      target,
-      this.#kinds,
-      this.#view?.actions ?? kNoActions
-    );
-    this._menu.openAt(x, y);
   };
 
-  readonly #openNewAssetMenu = (): void => {
-    this.#menuTarget = this.#selection();
-    this._menu.items = newAssetMenu(this.#kinds);
-    this._menu.openBelow(this._newAssetButton);
-  };
-
-  readonly #onContextAction = (
-    event: HTMLElementEventMap["jolly-context-action"]
+  readonly #openTreeMenu = (
+    event: MouseEvent
   ): void => {
-    const target = this.#menuTarget;
-    const action = event.detail.id;
-    this.#menuTarget = null;
-    if (target === null) {
-      return;
-    }
-
-    const view = this.#view;
-    const kind = parseNewAssetKind(action);
-    if (view === null) {
-      return;
-    }
-    if (kind !== null) {
-      view.createAsset(kind, this.#selection(target.nodeIds).folder);
-    }
-    else if (view.actions.offers(action)) {
-      view.run(action, target.nodeIds);
-    }
+    const session = MenuSession.from(TREE_OPTIONS_MENU, (action) => {
+      switch (action) {
+        case "expand-all":
+          this.#view?.expansion.expandAll();
+          break;
+        case "collapse-all":
+          this.#view?.expansion.collapseAll();
+          break;
+        default:
+          action satisfies never;
+      }
+    });
+    this.#menu.open(session, menuPointBelow(event));
   };
 }
 

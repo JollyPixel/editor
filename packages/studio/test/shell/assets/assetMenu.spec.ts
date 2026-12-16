@@ -24,8 +24,10 @@ import { AssetActions } from "../../../src/shell/assets/AssetActions.ts";
 import {
   actionChoices,
   assetMenu,
-  offersButton,
-  parseNewAssetKind
+  isNewAssetAction,
+  newAssetKind,
+  newAssetMenu,
+  offersButton
 } from "../../../src/shell/assets/assetMenu.ts";
 import { createCompanionModel } from "../../helpers/assetTree.ts";
 
@@ -217,10 +219,11 @@ describe("assetMenu", () => {
       }
     ]);
     assert.deepEqual(
-      newAsset.items?.map((item) => parseNewAssetKind(item.id)),
+      newAssetMenu(kKinds).map((item) => newAssetKind(item.id)),
       ["voxelmap", "pixelart"]
     );
-    assert.equal(parseNewAssetKind("new-folder"), null);
+    assert.ok(newAssetMenu(kKinds).every((item) => isNewAssetAction(item.id)));
+    assert.equal(isNewAssetAction("new-folder"), false);
   });
 
   test("delete carries the danger intent", () => {

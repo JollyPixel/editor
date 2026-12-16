@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
 import type {
-  ContextMenuEntry,
-  ContextMenuItem
+  MenuBranch,
+  MenuEntry,
+  MenuItem
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -18,20 +19,38 @@ import type {
 const kNewAssetActionPrefix = "new-asset:";
 const kExportMenuId = "export-as";
 const kArchiveLabel = "ZIP archive";
+export const TREE_OPTIONS_MENU: readonly MenuItem<TreeAction>[] = [
+  {
+    id: "expand-all",
+    label: "Expand all"
+  },
+  {
+    id: "collapse-all",
+    label: "Collapse all"
+  }
+];
 
-export function parseNewAssetKind(
-  id: string
-): string | null {
-  return id.startsWith(kNewAssetActionPrefix) ?
-    id.slice(kNewAssetActionPrefix.length) :
-    null;
+export type TreeAction = "expand-all" | "collapse-all";
+export type NewAssetAction = `${typeof kNewAssetActionPrefix}${string}`;
+export type AssetMenuAction = AssetAction | NewAssetAction;
+
+export function isNewAssetAction(
+  action: AssetMenuAction
+): action is NewAssetAction {
+  return action.startsWith(kNewAssetActionPrefix);
+}
+
+export function newAssetKind(
+  action: NewAssetAction
+): string {
+  return action.slice(kNewAssetActionPrefix.length);
 }
 
 export function assetMenu(
   selection: AssetSelection,
   kinds: AssetKindSet,
   actions: AssetActions
-): ContextMenuEntry[] {
+): MenuEntry<AssetMenuAction>[] {
   if (selection.asset !== null) {
     return [
       ...actions.menuItems(["open", "open-window"]),
@@ -44,7 +63,7 @@ export function assetMenu(
     ];
   }
 
-  const creation: ContextMenuEntry[] = [
+  const creation: MenuEntry<AssetMenuAction>[] = [
     ...actions.menuItems(["new-folder"]),
     {
       id: "new-asset",
@@ -88,7 +107,7 @@ export function actionChoices(
   selection: AssetSelection,
   kinds: AssetKindSet,
   actions: AssetActions
-): readonly ContextMenuEntry[] | null {
+): readonly MenuEntry<AssetAction>[] | null {
   if (action !== "export" || selection.asset === null) {
     return null;
   }
@@ -102,7 +121,7 @@ function exportEntries(
   asset: AssetLeafData,
   kinds: AssetKindSet,
   actions: AssetActions
-): ContextMenuItem[] {
+): Array<AssetMenuItem | MenuBranch<AssetAction>> {
   const archive = actions.menuItems(["export"]);
   if (!kinds.storesOneFile(asset.kind)) {
     return archive;
@@ -138,7 +157,7 @@ function exportEntries(
 
 export function newAssetMenu(
   kinds: AssetKindSet
-): ContextMenuItem[] {
+): MenuItem<NewAssetAction>[] {
   return kinds.entries
     .filter((entry) => entry.creatable !== false)
     .map((entry) => {

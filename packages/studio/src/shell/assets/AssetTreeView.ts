@@ -43,6 +43,7 @@ import {
   AssetCommands,
   type RelocationVerb
 } from "./AssetCommands.ts";
+import { AssetTreeExpansion } from "./AssetTreeExpansion.ts";
 import type {
   AssetActionPrompts,
   AssetDropQuestions,
@@ -88,8 +89,7 @@ export class AssetTreeView {
   #kind: string;
   #kindOptions: readonly JollyOption<string>[] = [kAllKinds];
   #recordKinds: ReadonlySet<string> = new Set();
-  #expanded: ReadonlySet<string>;
-  #expandedIds: readonly string[];
+  #expansion: AssetTreeExpansion;
   #createdFolders: ReadonlySet<string> = new Set();
   #selected: readonly string[] = [];
   #pendingLabels: ReadonlyMap<string, string> = new Map();
@@ -117,8 +117,7 @@ export class AssetTreeView {
     this.#notifications = options.notifications;
     this.#commands = new AssetCommands(options);
     this.#kind = options.browserState.assetKind;
-    this.#expanded = options.browserState.expandedFolders;
-    this.#expandedIds = [...this.#expanded];
+    this.#expansion = new AssetTreeExpansion(options);
     this.#catalog.on("change", this.#onCatalogChange);
     this.#catalog.on("dependencies", this.#onDependenciesChange);
     this.#catalog.on("rights", this.#onChange);
@@ -157,8 +156,8 @@ export class AssetTreeView {
     return this.#kindOptions;
   }
 
-  get expanded(): readonly string[] {
-    return this.#expandedIds;
+  get expansion(): AssetTreeExpansion {
+    return this.#expansion;
   }
 
   get selected(): readonly string[] {
@@ -193,20 +192,6 @@ export class AssetTreeView {
     this.#createdFolders = new Set();
     this.#stale = true;
     this.#onChange();
-  }
-
-  toggle(
-    nodeId: string,
-    expanded = !this.#expanded.has(nodeId)
-  ): void {
-    const next = new Set(this.#expanded);
-    if (expanded) {
-      next.add(nodeId);
-    }
-    else {
-      next.delete(nodeId);
-    }
-    this.#expand(next);
   }
 
   select(
@@ -255,7 +240,7 @@ export class AssetTreeView {
       path.toString()
     ]);
     this.#stale = true;
-    this.#expandFolder(parent);
+    this.#expansion.reveal(parent);
     this.#selected = [nodeId];
     this.#onChange();
     this.#onCreated(nodeId);
@@ -275,7 +260,7 @@ export class AssetTreeView {
       entry,
       this.#kinds.kindIcon(kind)
     );
-    this.#expandFolder(folder);
+    this.#expansion.reveal(folder);
     this.#present();
     this.#onCreated(rowId);
   }
@@ -481,7 +466,7 @@ export class AssetTreeView {
       ({ file, limit }) => `Could not add "${file.name}": ` +
         `it is larger than ${formatBytes(limit)}`
     );
-    this.#expandFolder(folder);
+    this.#expansion.reveal(folder);
     let revealed = false;
     const reveal = (nodeId: string): void => {
       if (!revealed) {
@@ -514,23 +499,6 @@ export class AssetTreeView {
       CATALOG_PRESENCE_CHANGE,
       this.#onPresenceChange
     );
-  }
-
-  #expand(
-    expanded: ReadonlySet<string>
-  ): void {
-    this.#expanded = expanded;
-    this.#expandedIds = [...expanded];
-    this.#browserState.expandedFolders = expanded;
-    this.#onChange();
-  }
-
-  #expandFolder(
-    folder: AssetPath
-  ): void {
-    if (!folder.isRoot) {
-      this.toggle(folderNodeId(folder), true);
-    }
   }
 
   async #addAll(
@@ -670,10 +638,7 @@ export class AssetTreeView {
         .rebase(relocation.from, relocation.to)
         .toString()
     ));
-    this.#expand(new Set([
-      ...this.#expanded,
-      ...[...this.#expanded].map(rebase)
-    ]));
+    this.#expansion.follow(relocation.from, relocation.to);
   }
 
   #plan<T>(
@@ -711,7 +676,7 @@ export class AssetTreeView {
   #rebuild(): void {
     const records = [...this.#catalog.records()];
     const folderNames = [...this.#catalog.folders()];
-    this.#layout = new CatalogLayout(records, folderNames);
+    const layout = new CatalogLayout(records, folderNames);
     this.#stale = false;
 
     this.#recordKinds = new Set(records.map((record) => record.kind));
@@ -726,6 +691,8 @@ export class AssetTreeView {
         .filter((folder) => kind === null || this.#createdFolders.has(folder))
         .map((folder) => AssetPath.parse(folder))
     });
+    this.#expansion.show(model, this.#layout, layout);
+    this.#layout = layout;
     this.#model = model;
     this.#selected = this.#selected.filter((nodeId) => model.has(nodeId));
 

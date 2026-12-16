@@ -50,7 +50,7 @@ export interface AssetTreeCatalog
 
 export type AssetTreeState = Pick<
   BrowserState,
-  "assetKind" | "expandedFolders"
+  "assetKind" | "collapsedFolders"
 >;
 
 export interface AssetDeleteChoice {

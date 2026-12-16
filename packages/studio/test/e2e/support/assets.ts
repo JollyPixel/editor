@@ -23,14 +23,8 @@ export const BLOCKSET = "overworld.blockset.json";
 export const MODEL = "model.voxelmodel.json";
 export const TEXTURE = "model.pixelart";
 export const README = "README.md";
-export const SEED_FOLDERS = ["maps", "models"];
 export const SEED_ROW_COUNT = 7;
-const kSeedRootFiles = [README];
 const kBelowRowsOffset = 10;
-
-export interface SeedOptions {
-  collapsed?: boolean;
-}
 
 export class AssetMenu {
   readonly root: Locator;
@@ -109,26 +103,14 @@ export class AssetBrowser {
     return this.root.getByRole("button", { name });
   }
 
-  async expectSeeded(
-    options: SeedOptions = {}
-  ): Promise<void> {
-    await expect(this.rows).toHaveCount(
-      options.collapsed ?
-        SEED_FOLDERS.length + kSeedRootFiles.length :
-        SEED_ROW_COUNT
-    );
+  async expectSeeded(): Promise<void> {
+    await expect(this.rows).toHaveCount(SEED_ROW_COUNT);
   }
 
   async filterBy(
     kind: string
   ): Promise<void> {
     await this.kinds.getByRole("radio", { name: kind }).click();
-  }
-
-  async expand(
-    folder: string
-  ): Promise<void> {
-    await this.row(folder).getByRole("button", { name: "Expand" }).click();
   }
 
   async collapse(

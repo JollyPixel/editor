@@ -28,6 +28,15 @@ export class CatalogLayout {
     this.#folders = new Set(folders);
   }
 
+  hasFolder(
+    folder: string
+  ): boolean {
+    return this.#folders.has(folder) ||
+      [...this.#records.values()].some(
+        ({ path }) => path.startsWith(`${folder}/`)
+      );
+  }
+
   matches(
     records: Iterable<LaidOutRecord>,
     folders: Iterable<string>

@@ -47,6 +47,7 @@ describe("AssetTreeView drafts", () => {
   test("creates a new asset only once its draft row is named", async() => {
     const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
     const { view, created, revealed, prompted } = treeView(catalog);
+    view.expansion.collapseAll();
 
     view.createAsset("voxelmap", AssetPath.parse("maps"));
     const [draftId] = created;
@@ -59,7 +60,7 @@ describe("AssetTreeView drafts", () => {
 
     assert.equal(draft, "New voxel map.voxelmap.json");
     assert.equal(listedWhileNaming, 1);
-    assert.ok(view.expanded.includes(folderNodeId(AssetPath.parse("maps"))));
+    assert.ok(view.expansion.expandedIds.includes(folderNodeId(AssetPath.parse("maps"))));
     assert.equal(catalog.byId.get("created-1")?.path, "maps/world.voxelmap.json");
     assert.deepEqual(revealed, [assetNodeId("created-1")]);
     assert.deepEqual(view.selected, [assetNodeId("created-1")]);

@@ -11,8 +11,8 @@ import {
 } from "@jolly-pixel/asset-server/client";
 import { windowToggle } from "@jolly-pixel/editor.host";
 import type {
-  ContextMenuItem,
-  IconName
+  IconName,
+  MenuItem
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -105,9 +105,7 @@ export type AssetLeafAction = {
     never;
 }[AssetAction];
 
-export interface AssetMenuItem extends ContextMenuItem {
-  id: AssetAction;
-}
+export type AssetMenuItem = MenuItem<AssetAction>;
 
 export interface AssetActionButton {
   id: AssetAction;

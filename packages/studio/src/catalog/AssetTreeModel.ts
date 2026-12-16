@@ -187,6 +187,14 @@ export class AssetTreeModel {
     return this.#index.has(nodeId);
   }
 
+  * folders(): IterableIterator<AssetPath> {
+    for (const { data } of this.#index.values()) {
+      if (data?.type === "folder") {
+        yield data.path;
+      }
+    }
+  }
+
   vacantFolder(
     parent: AssetPath,
     name: string

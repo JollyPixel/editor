@@ -83,6 +83,15 @@ describe("CatalogLayout", () => {
     ));
   });
 
+  test("has the folders listed and those its records sit under", () => {
+    const layout = new CatalogLayout([kCave], ["props"]);
+
+    assert.ok(layout.hasFolder("props"));
+    assert.ok(layout.hasFolder("maps"));
+    assert.ok(!layout.hasFolder("map"));
+    assert.ok(!layout.hasFolder("models"));
+  });
+
   test("detects an added or removed folder", () => {
     assert.ok(!kLayout.matches([kCave, kHero], ["maps"]));
     assert.ok(!kLayout.matches([kCave, kHero], ["maps", "models", "props"]));
