@@ -8,6 +8,7 @@ import type { PreviewEnvironment } from "@jolly-pixel/asset.environment/client";
 
 // Import Internal Dependencies
 import { ShadowTexelSnap } from "./ShadowTexelSnap.ts";
+import { ShadowFocus } from "./ShadowFocus.ts";
 import { viewEnvironment } from "./viewEnvironments.ts";
 import type { ViewSettings } from "../../state/ViewSettings.ts";
 
@@ -27,6 +28,7 @@ export interface ChunkRendering {
 
 export interface ShadowCasters {
   readonly meshVersion: number;
+  bounds(): THREE.Box3 | null;
 }
 
 export interface SceneEnvironmentOptions {
@@ -52,7 +54,7 @@ export class SceneEnvironment {
   #shadowsDirty = true;
   #anchor = new THREE.Vector3(NaN, NaN, NaN);
   #focus = new THREE.Vector3();
-  #forward = new THREE.Vector3();
+  #shadowFocus = new ShadowFocus(kShadowRadius);
   #sunDirection = new THREE.Vector3();
   #shadowSnap = new ShadowTexelSnap(kShadowRadius * 2, kShadowMapSize);
   #theme: ResolvedThemeMode;
@@ -165,10 +167,14 @@ export class SceneEnvironment {
       return;
     }
 
-    camera.getWorldDirection(this.#forward);
-    this.#focus
-      .copy(camera.position)
-      .addScaledVector(this.#forward, kShadowRadius * 0.5);
+    const { meshVersion } = this.#casters;
+    if (meshVersion !== this.#casterVersion) {
+      this.#casterVersion = meshVersion;
+      this.#shadowFocus.fit(this.#casters.bounds());
+      this.#shadowsDirty = true;
+    }
+
+    this.#shadowFocus.copyTo(this.#focus, camera);
     this.#shadowSnap.apply(
       this.#focus,
       this.#environment.copySunDirectionTo(this.#sunDirection)
@@ -176,12 +182,6 @@ export class SceneEnvironment {
     if (!this.#focus.equals(this.#anchor)) {
       this.#anchor.copy(this.#focus);
       this.#environment.aimSun(this.#focus, kShadowRadius * 2);
-      this.#shadowsDirty = true;
-    }
-
-    const { meshVersion } = this.#casters;
-    if (meshVersion !== this.#casterVersion) {
-      this.#casterVersion = meshVersion;
       this.#shadowsDirty = true;
     }
 

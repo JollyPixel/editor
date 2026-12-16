@@ -61,10 +61,6 @@ export interface VoxelInspectorOptions {
    * @default false
    */
   chunkBounds?: boolean;
-  /**
-   * Chunk boundary color.
-   * @default 0xFF3B30
-   */
   chunkBoundsColor?: THREE.ColorRepresentation;
 }
 

@@ -126,6 +126,25 @@ export function readChunkCoords(
   return coords;
 }
 
+export function outlinedChunkCoords(
+  view: VoxelView
+): string[] {
+  const lines = view.root.getObjectByName("VoxelInspector:chunkBounds");
+  if (!(lines instanceof THREE.LineSegments)) {
+    return [];
+  }
+
+  const { geometry } = lines;
+  const positions = geometry.getAttribute("position");
+  const origins: string[] = [];
+  for (let index = 0; index < geometry.drawRange.count; index += 24) {
+    const point = new THREE.Vector3().fromBufferAttribute(positions, geometry.index.getX(index));
+    origins.push(point.divideScalar(view.document.world.chunkSize).toArray().join(","));
+  }
+
+  return origins.sort();
+}
+
 export function sortedChunkCoords(
   objects: Iterable<THREE.Object3D>
 ): string[] {

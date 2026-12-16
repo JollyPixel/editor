@@ -11,6 +11,7 @@ import {
   createView,
   fillChunks,
   makeView,
+  outlinedChunkCoords,
   placeCube,
   sortedChunkCoords,
   type ViewTestOptions
@@ -73,13 +74,12 @@ function snapshot(
 ): Snapshot {
   const meshes = chunkMeshes(view);
   const overlay = view.root.getObjectByName("VoxelInspector");
-  const bounds = view.root.getObjectByName("VoxelInspector:chunkBounds");
 
   return {
     built: sortedChunkCoords(meshes),
     visible: sortedChunkCoords(meshes.filter((mesh) => mesh.visible)),
     wireframes: sortedChunkCoords(overlay?.children ?? []),
-    bounds: sortedChunkCoords(bounds?.children ?? []),
+    bounds: outlinedChunkCoords(view),
     chunks: view.inspector.mesh.stats.chunks,
     culled: view.inspector.mesh.stats.culledChunks
   };

@@ -35,13 +35,14 @@ export function nearestLayerBounds(
   return nearest;
 }
 
-export function unionLayerBounds(
-  layers: Iterable<BoundedLayer>
+export function unionLayerBounds<TLayer extends BoundedLayer>(
+  layers: Iterable<TLayer>,
+  isVisible: (layer: TLayer) => boolean = (layer) => layer.visible
 ): THREE.Box3 | null {
   let union: THREE.Box3 | null = null;
 
   for (const layer of layers) {
-    const bounds = layer.visible ? layer.worldBounds() : null;
+    const bounds = isVisible(layer) ? layer.worldBounds() : null;
     if (bounds !== null) {
       union = union === null ? bounds.clone() : union.union(bounds);
     }

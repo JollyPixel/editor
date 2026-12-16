@@ -2,52 +2,32 @@
 import * as THREE from "three";
 
 // Import Internal Dependencies
+import { ChunkOutlines } from "./ChunkOutlines.ts";
 import type {
   ChunkInspectorView,
   InspectedChunkEntry
 } from "./types.ts";
 
 // CONSTANTS
-const kDefaultColor = 0xFF3B30;
-const kRenderOrder = 999;
-const kBoxEdgePositions = new Float32Array([
-  0, 0, 0, 1, 0, 0,
-  1, 0, 0, 1, 0, 1,
-  1, 0, 1, 0, 0, 1,
-  0, 0, 1, 0, 0, 0,
-  0, 1, 0, 1, 1, 0,
-  1, 1, 0, 1, 1, 1,
-  1, 1, 1, 0, 1, 1,
-  0, 1, 1, 0, 1, 0,
-  0, 0, 0, 0, 1, 0,
-  1, 0, 0, 1, 1, 0,
-  1, 0, 1, 1, 1, 1,
-  0, 0, 1, 0, 1, 1
-]);
+const kLevelColors = [
+  new THREE.Color(0x008DB5),
+  new THREE.Color(0xF07824),
+  new THREE.Color(0x9659D8),
+  new THREE.Color(0x11956D)
+];
 
 export interface ChunkBoundsViewOptions {
   parent: THREE.Object3D;
   chunks: Iterable<InspectedChunkEntry>;
-  /**
-   * @default false
-   */
   enabled?: boolean;
-  /**
-   * @default 0xFF3B30
-   */
   color?: THREE.ColorRepresentation;
 }
 
 export class ChunkBoundsView implements ChunkInspectorView {
   #parent: THREE.Object3D;
   #chunks: Iterable<InspectedChunkEntry>;
-  #group = new THREE.Group();
-  #boxes = new Map<string, THREE.LineSegments>();
-  #geometry: THREE.BufferGeometry | null = null;
-  #material: THREE.LineBasicMaterial | null = null;
-
-  #enabled: boolean;
-  #color: THREE.ColorRepresentation;
+  #palette: readonly THREE.Color[];
+  #outlines: ChunkOutlines | null = null;
 
   constructor(
     options: ChunkBoundsViewOptions
@@ -56,38 +36,35 @@ export class ChunkBoundsView implements ChunkInspectorView {
       parent,
       chunks,
       enabled = false,
-      color = kDefaultColor
+      color
     } = options;
 
     this.#parent = parent;
     this.#chunks = chunks;
-    this.#enabled = enabled;
-    this.#color = color;
-
-    this.#group.name = "VoxelInspector:chunkBounds";
-    if (enabled) {
-      parent.add(this.#group);
-    }
+    this.#palette = color === undefined ?
+      kLevelColors :
+      [new THREE.Color(color)];
+    this.enabled = enabled;
   }
 
   get enabled(): boolean {
-    return this.#enabled;
+    return this.#outlines !== null;
   }
 
   set enabled(value: boolean) {
-    if (value === this.#enabled) {
+    if (value === this.enabled) {
       return;
     }
 
-    this.#enabled = value;
     if (!value) {
-      this.clear();
-      this.#group.removeFromParent();
+      this.dispose();
 
       return;
     }
 
-    this.#parent.add(this.#group);
+    this.#outlines = new ChunkOutlines(this.#palette);
+    this.#outlines.lines.name = "VoxelInspector:chunkBounds";
+    this.#parent.add(this.#outlines.lines);
     for (const entry of this.#chunks) {
       this.refresh(entry);
     }
@@ -96,80 +73,27 @@ export class ChunkBoundsView implements ChunkInspectorView {
   refresh(
     entry: InspectedChunkEntry
   ): void {
-    if (!this.#enabled || !entry.bounds || entry.culled) {
+    if (!entry.bounds || entry.culled) {
       this.release(entry.key);
 
       return;
     }
 
-    const { origin, size } = entry.bounds;
-
-    let box = this.#boxes.get(entry.key);
-    if (!box) {
-      box = new THREE.LineSegments(
-        this.#resolveGeometry(),
-        this.#resolveMaterial()
-      );
-      box.name = `voxel_chunk_bounds_${entry.key}`;
-      this.#boxes.set(entry.key, box);
-      this.#group.add(box);
-    }
-    box.position.set(
-      origin.x,
-      origin.y,
-      origin.z
-    );
-    box.scale.setScalar(size);
-    box.renderOrder = kRenderOrder;
+    this.#outlines?.set(entry.key, entry.bounds);
   }
 
   release(
     key: string
   ): void {
-    const box = this.#boxes.get(key);
-    if (!box) {
-      return;
-    }
-
-    this.#group.remove(box);
-    this.#boxes.delete(key);
+    this.#outlines?.delete(key);
   }
 
   clear(): void {
-    this.#group.clear();
-    this.#boxes.clear();
+    this.#outlines?.clear();
   }
 
   dispose(): void {
-    this.clear();
-    this.#group.removeFromParent();
-    this.#geometry?.dispose();
-    this.#geometry = null;
-    this.#material?.dispose();
-    this.#material = null;
-  }
-
-  #resolveGeometry(): THREE.BufferGeometry {
-    if (!this.#geometry) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(kBoxEdgePositions.slice(), 3)
-      );
-      this.#geometry = geometry;
-    }
-
-    return this.#geometry;
-  }
-
-  #resolveMaterial(): THREE.LineBasicMaterial {
-    this.#material ??= new THREE.LineBasicMaterial({
-      color: this.#color,
-      depthTest: false,
-      depthWrite: false,
-      fog: false
-    });
-
-    return this.#material;
+    this.#outlines?.dispose();
+    this.#outlines = null;
   }
 }

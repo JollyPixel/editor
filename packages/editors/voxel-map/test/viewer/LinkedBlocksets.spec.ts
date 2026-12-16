@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   composeBlockId,
+  MaterialGroup,
   VoxelDocument
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
+import { EditorMap } from "../../src/map/EditorMap.ts";
 import { LinkedBlocksets } from "../../src/viewer/LinkedBlocksets.ts";
+import { mapAccess } from "../helpers/mapAccess.ts";
 import {
   FakeSources,
   ROCK_BLOCKSET,
@@ -75,5 +78,40 @@ describe("LinkedBlocksets", () => {
 
     assert.equal(detached.atlases.get("rock"), undefined);
     assert.ok(attached.atlases.get("rock"));
+  });
+
+  it("signals the materials a blockset brings, changes and takes away", () => {
+    const { document, sources } = setup();
+    const editorMap = new EditorMap({
+      map: {
+        voxels: document,
+        loaded: true,
+        replaceWorld: () => undefined
+      },
+      defaultLayerName: "Ground",
+      access: mapAccess()
+    });
+    const glowing: boolean[] = [];
+    editorMap.subscribe("materialGroupsChanged", () => {
+      glowing.push([...document.materialGroups].some((group) => group.glows));
+    });
+    const terrain = sources.opened.get("terrain");
+    assert.ok(terrain);
+    const { blockset } = terrain;
+    const light = new MaterialGroup({
+      id: "light",
+      emissive: "#ff8800",
+      emissiveIntensity: 1
+    });
+
+    blockset.load({
+      ...blockset.toJSON(),
+      materialGroups: [light.toJSON()]
+    });
+    blockset.defineMaterialGroup(light.with({ emissiveIntensity: 0 }));
+    blockset.defineMaterialGroup(light);
+    document.removeBlockset("terrain");
+
+    assert.deepEqual(glowing, [true, false, true, false]);
   });
 });
