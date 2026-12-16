@@ -548,6 +548,7 @@ export class EditorScene extends Systems.Scene {
       () => editorMap.dispose()
     );
 
+    applyGlow(state.view.settings.glow);
     if (editorMap.ready) {
       camera.spawn(EditorMap.layers(view.document.world));
     }
