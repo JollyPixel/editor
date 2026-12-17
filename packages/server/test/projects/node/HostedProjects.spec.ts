@@ -17,6 +17,8 @@ import { Project } from "#src/project/node/Project.ts";
 import { DEFAULT_ACCESS } from "#src/project/node/ProjectAccess.ts";
 import { HostedProjects } from "#src/projects/node/HostedProjects.ts";
 import { ProjectFolder } from "#src/projects/node/ProjectFolder.ts";
+import { ProjectList } from "#src/projects/node/ProjectList.ts";
+import { ProjectFolderError } from "#src/projects/node/errors/ProjectFolderError.ts";
 import {
   createTempDir,
   removeTempDir
@@ -39,7 +41,8 @@ describe("HostedProjects", () => {
     await using projects = new HostedProjects({
       registry: new ProjectFolder(folder),
       openProject: (root) => Project.open(root),
-      start: () => Promise.reject(new Error("listing starts no project"))
+      start: () => Promise.reject(new Error("listing starts no project")),
+      forget: () => undefined
     });
 
     const statuses = await projects.statuses();
@@ -103,6 +106,32 @@ describe("HostedProjects", () => {
     assert.equal(opened.length, 2);
     assert.equal(statuses[0].unavailable, "missing editor");
   });
+
+  test("unlists the projects of a list, which keeps no archived ones", async() => {
+    const state = await createTempDir("hosted-projects-");
+    kRoots.push(state);
+    const registry = new ProjectList({
+      file: path.join(state, "projects.json"),
+      folder: path.join(state, "projects")
+    });
+    await using projects = new HostedProjects<never>({
+      registry,
+      openProject: (root) => Project.open(root),
+      start: () => Promise.reject(new Error("unlisting starts no project")),
+      forget: () => undefined
+    });
+    await projects.create("castle");
+    const [{ root }] = await projects.statuses();
+
+    assert.equal(projects.removal, "unlist");
+    await assert.rejects(projects.archive("castle"), ProjectFolderError);
+    assert.equal((await projects.statuses()).length, 1);
+
+    await projects.remove("castle");
+
+    assert.deepEqual(await projects.statuses(), []);
+    await fs.access(path.join(root, PROJECT_FILE_PATH));
+  });
 });
 
 interface IdProjectHost {
@@ -129,7 +158,8 @@ async function idProjectHost(
 
         return open(root);
       },
-      start: () => Promise.reject(new Error("listing starts no project"))
+      start: () => Promise.reject(new Error("listing starts no project")),
+      forget: () => undefined
     }),
     opened,
     file

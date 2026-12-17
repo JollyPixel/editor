@@ -54,6 +54,10 @@ export interface FolderOptions {
   descriptions?: Record<string, string>;
   editors?: Record<string, string>;
   seed?: AssetSeedMap;
+  /**
+   * @default true
+   */
+  inMemory?: boolean;
 }
 
 export class FolderServers {
@@ -90,7 +94,8 @@ export class FolderServers {
       listed = [],
       descriptions = {},
       editors = {},
-      seed = await testSeed()
+      seed = await testSeed(),
+      inMemory = true
     } = options;
     const projects = await fs.mkdtemp(path.join(this.#root, "projects-"));
     for (const slug of Object.keys(joins)) {
@@ -130,7 +135,7 @@ export class FolderServers {
       shell: this.#shell,
       allowedHosts: [PUBLIC_HOST],
       backend: {
-        inMemory: true,
+        inMemory,
         seed,
         preferences: NO_SHELL_PREFERENCES
       }

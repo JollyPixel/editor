@@ -10,7 +10,6 @@ import path from "node:path";
 
 // Import Third-party Dependencies
 import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
-import { STATE_DIRECTORY } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import { ProjectFolder } from "#src/projects/node/ProjectFolder.ts";
@@ -95,19 +94,30 @@ describe("ProjectFolder", () => {
     await assert.rejects(projects.rename("castle", "moon"), UnknownProjectError);
   });
 
-  test("moves a removed project to the trash of its state folder", async() => {
+  test("removes a project into its archives, with an end date", async() => {
     const folder = await projectsFolder("castle", "forest");
     const projects = new ProjectFolder(folder);
 
     await projects.remove("castle");
 
-    const trash = await fs.readdir(path.join(folder, STATE_DIRECTORY, "trash"));
-    assert.equal(trash.length, 1);
-    assert.match(trash[0], /^castle-/);
     assert.deepEqual(
       (await projects.list()).map((entry) => entry.slug),
       ["forest"]
     );
+    const [archive] = await projects.archives.list();
+    assert.equal(archive.slug, "castle");
+    assert.notEqual(archive.expiresAt, null);
     await assert.rejects(projects.remove("castle"), UnknownProjectError);
+  });
+
+  test("discards a project without archiving it", async() => {
+    const folder = await projectsFolder("castle");
+    const projects = new ProjectFolder(folder);
+
+    await projects.discard("castle");
+
+    await assert.rejects(fs.access(path.join(folder, "castle")));
+    assert.deepEqual(await projects.archives.list(), []);
+    await assert.rejects(projects.discard("castle"), UnknownProjectError);
   });
 });

@@ -9,9 +9,12 @@ import {
   BINARY_BODY_SCHEMA,
   binaryUpload
 } from "../../http/node/binaryUpload.ts";
+import { downloadRoute } from "../../http/node/downloadRoute.ts";
 import {
   PROJECTS_ROUTES,
+  archiveRefSchema,
   projectRefSchema,
+  type ArchiveRef,
   type ProjectRef,
   type ProjectsReply
 } from "../api.ts";
@@ -35,8 +38,17 @@ interface RenameProjectRoute {
   Body: ProjectRef;
 }
 
-interface RemoveProjectRoute {
+interface ProjectRoute {
   Params: ProjectRef;
+}
+
+interface RestoreArchivedRoute {
+  Params: ArchiveRef;
+  Body: ProjectRef;
+}
+
+interface ArchivedRoute {
+  Params: ArchiveRef;
 }
 
 interface ImportProjectRoute {
@@ -54,7 +66,11 @@ export async function projectsRoutes(
     create,
     rename,
     remove,
-    import: importRoute
+    import: importRoute,
+    archive,
+    restoreArchived,
+    downloadArchived,
+    removeArchived
   } = PROJECTS_ROUTES;
 
   app.route({
@@ -66,7 +82,9 @@ export async function projectsRoutes(
       return {
         account,
         claimed: accounts.claimed,
-        projects: await index.list(account)
+        projects: await index.list(account),
+        archives: await index.archives(account),
+        removal: index.removal
       };
     }
   });
@@ -102,7 +120,7 @@ export async function projectsRoutes(
       return reply.code(kNoContent).send();
     }
   });
-  app.route<RemoveProjectRoute>({
+  app.route<ProjectRoute>({
     method: remove.method,
     url: remove.path,
     schema: {
@@ -112,6 +130,63 @@ export async function projectsRoutes(
       await index.remove(
         sessionAccount(accounts, request),
         request.params.slug
+      );
+
+      return reply.code(kNoContent).send();
+    }
+  });
+  app.route<ProjectRoute>({
+    method: archive.method,
+    url: archive.path,
+    schema: {
+      params: projectRefSchema
+    },
+    handler: async(request, reply) => {
+      await index.archive(
+        sessionAccount(accounts, request),
+        request.params.slug
+      );
+
+      return reply.code(kNoContent).send();
+    }
+  });
+  app.route<RestoreArchivedRoute>({
+    method: restoreArchived.method,
+    url: restoreArchived.path,
+    schema: {
+      params: archiveRefSchema,
+      body: projectRefSchema
+    },
+    handler: async(request, reply) => {
+      await index.restoreArchived(
+        sessionAccount(accounts, request),
+        request.params.id,
+        request.body.slug
+      );
+
+      return reply.code(kNoContent).send();
+    }
+  });
+  downloadRoute<unknown, ArchiveRef>(app, {
+    route: downloadArchived,
+    schema: {
+      params: archiveRefSchema
+    },
+    download: (request) => index.downloadArchived(
+      sessionAccount(accounts, request),
+      request.params.id
+    )
+  });
+  app.route<ArchivedRoute>({
+    method: removeArchived.method,
+    url: removeArchived.path,
+    schema: {
+      params: archiveRefSchema
+    },
+    handler: async(request, reply) => {
+      await index.removeArchived(
+        sessionAccount(accounts, request),
+        request.params.id
       );
 
       return reply.code(kNoContent).send();

@@ -138,6 +138,7 @@ export class ServerBackend implements AsyncDisposable {
       shellPackages,
       seed,
       idleMs: options.inMemory === true ? null : idleMs,
+      forget: (projectId) => accounts.forgetRealm(projectId),
       start: (project, projectSeed) => ProjectBackend.open(project, {
         ...projectOptions,
         seed: projectSeed,
@@ -158,6 +159,10 @@ export class ServerBackend implements AsyncDisposable {
       trustProxy,
       trustedSignInSecret
     }));
+
+    if (options.inMemory !== true) {
+      projects.startPurge();
+    }
 
     return new ServerBackend({
       resources: opening.move(),

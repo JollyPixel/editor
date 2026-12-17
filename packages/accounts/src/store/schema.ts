@@ -1,5 +1,11 @@
 // CONSTANTS
 export const SCHEMA_VERSION = 2;
+export const REALM_TABLES = [
+  "agent_tokens",
+  "invitations",
+  "memberships",
+  "share_links"
+] as const;
 
 export const SQL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (

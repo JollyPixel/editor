@@ -16,6 +16,10 @@ import {
 } from "../helpers/accounts.ts";
 import { AccountEntity } from "#src/account/AccountEntity.ts";
 import { SecretToken } from "#src/auth/SecretToken.ts";
+import {
+  REALM_TABLES,
+  SQL_SCHEMA
+} from "#src/store/schema.ts";
 import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
 import { AccountsDatabase } from "#src/node.ts";
 
@@ -38,6 +42,20 @@ describe("AccountsDatabase.open", () => {
 });
 
 describe("AccountsDatabase", () => {
+  test("forgets a realm from every table that names one", () => {
+    using db = new DatabaseSync(":memory:");
+    db.exec(SQL_SCHEMA);
+
+    const tables = db.prepare(
+      `SELECT tables.name FROM sqlite_master AS tables
+       JOIN pragma_table_info(tables.name) AS columns
+       WHERE tables.type = 'table' AND columns.name = 'realm_id'
+       ORDER BY tables.name`
+    ).all();
+
+    assert.deepEqual(tables.map(({ name: table }) => table), [...REALM_TABLES]);
+  });
+
   test("refuses a database written with an older schema, and reopens its own", () => {
     using db = new SqliteDatabase(
       new DatabaseSync(":memory:")

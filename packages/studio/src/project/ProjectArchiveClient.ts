@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import {
-  AttachmentDisposition,
   GAME_ROUTES,
   PROJECT_ROUTES,
   type ApiRoute,
@@ -13,14 +12,17 @@ import {
   type ApiEndpointOptions,
   type ApiRequest
 } from "../api/ApiEndpoint.ts";
-import { FileDownload } from "../browser/FileDownload.ts";
-import { DownloadStoppedError } from "./errors/DownloadStoppedError.ts";
+import type { FileDownload } from "../browser/FileDownload.ts";
+import {
+  PROJECT_DOWNLOAD_LABELS,
+  readDownload,
+  type DownloadLabels
+} from "./readDownload.ts";
 
 // CONSTANTS
 const kProjectDownload: ArchiveDownload = {
-  route: PROJECT_ROUTES.archive,
-  fallbackFileName: "project.zip",
-  stopped: "The download stopped before its end."
+  ...PROJECT_DOWNLOAD_LABELS,
+  route: PROJECT_ROUTES.archive
 };
 const kGameDownload: ArchiveDownload = {
   route: GAME_ROUTES.export,
@@ -29,10 +31,8 @@ const kGameDownload: ArchiveDownload = {
     "that fails to build: Play the game to see which one."
 };
 
-interface ArchiveDownload {
+interface ArchiveDownload extends DownloadLabels {
   readonly route: ApiRoute;
-  readonly fallbackFileName: string;
-  readonly stopped: string;
 }
 
 export class ProjectArchiveClient {
@@ -64,17 +64,9 @@ export class ProjectArchiveClient {
     download: ArchiveDownload,
     request: ApiRequest = {}
   ): Promise<FileDownload> {
-    const response = await endpoint.send(download.route, request);
-    const disposition = AttachmentDisposition.parse(
-      response.headers.get("content-disposition")
-    );
-    const blob = await response.blob().catch((error: unknown) => {
-      throw new DownloadStoppedError(download.stopped, { cause: error });
-    });
-
-    return new FileDownload(
-      blob,
-      disposition?.fileName ?? download.fallbackFileName
+    return readDownload(
+      await endpoint.send(download.route, request),
+      download
     );
   }
 }

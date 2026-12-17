@@ -46,11 +46,15 @@ With `JOLLY_PROJECTS=<dir>`, each subfolder of `<dir>` that holds `.jollypixel/p
 
 A project opens on its first request or socket and closes after 10 minutes with neither. A project that fails to open, for instance because it lists an editor or kind package the studio build lacks, answers its pages with the reason and leaves the others running. The build compiles the packages of the studio's project file, which every new project starts from. Two folders with the same `id` in `project.json`, as a copied folder has, refuse to open the second until one of them gets a new `id`.
 
-`/` sends the browser to the projects page, which lists the projects of the signed-in account and the ones awaiting an admin's approval. A project that cannot open shows the reason there instead of an Open button. The server owner sees every project and manages them from that page: New project and Import… open a dialog, and each project's ⋯ menu renames or deletes it.
+`/` sends the browser to the projects page, which lists the projects of the signed-in account and the ones awaiting an admin's approval. A project that cannot open shows the reason there instead of an Open button. The server owner sees every project and manages them from that page: New project and Import… open a dialog, and each project's ⋯ menu renames, archives or deletes it.
 
 Inside a project, the button left of the Home tab names it. Its menu goes back to the projects page or opens another project of the account.
 
 - A new project starts from the studio's project file and seed assets.
 - An imported project starts from the studio's project file and holds the assets of the archive, without the seed. The archive is the one `/api/project/archive` exports; it carries no settings.
 - Renaming a project changes its folder and its URL. Its members stay, and links to the old URL stop working.
-- Deleting a project moves its folder to `<dir>/.jollypixel/trash/`. Its members stay recorded, so moving the folder back restores it with them.
+- Archiving a project disconnects whoever is in it and moves it to the Archived list at the bottom of the projects page, where it stays until the owner restores or deletes it.
+- Deleting a project moves it to the same list for 30 days, then removes it for good with its memberships, share links, invitations and agent tokens. Deleting an archived project starts its 30 days.
+- Restoring a project brings back its members, settings and history, under another name when the old one is taken. Download gives the same `.zip` as `/api/project/archive`, which a project that cannot open does not have.
+
+An archived project keeps its whole folder, in `<dir>/.jollypixel/archives/<id>/`, so it takes as much disk as before. The server removes the ones past their 30 days when it starts, then once a day. It never touches `<dir>/.jollypixel/trash/`, where earlier versions moved deleted projects: move a folder back to restore it, or delete it yourself.

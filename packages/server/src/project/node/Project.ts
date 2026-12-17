@@ -32,6 +32,7 @@ import {
   type SnapshotSection
 } from "../ProjectSections.ts";
 import { KindFilter } from "../KindFilter.ts";
+import type { KindOptions } from "../KindOptions.ts";
 
 // CONSTANTS
 export const DEFAULT_PROJECT_FILE: ProjectFileData = {
@@ -199,6 +200,14 @@ export class Project {
       kindFilter: kindFilter.toJSON(),
       ...structuredClone(values)
     };
+  }
+
+  kindOptions(): KindOptions {
+    return Object.fromEntries(
+      this.kinds.packages.map(
+        (kindPackage) => [kindPackage.name, structuredClone(kindPackage.options)]
+      )
+    );
   }
 
   #parsed(): ParsedSections {

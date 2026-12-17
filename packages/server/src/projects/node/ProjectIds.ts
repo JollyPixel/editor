@@ -27,6 +27,18 @@ export class ProjectIds {
     this.#owners.set(id, slug);
   }
 
+  async hosted(
+    id: string
+  ): Promise<boolean> {
+    for (const { slug } of await this.#registry.list()) {
+      if (await this.#holds(slug, id)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   async #holds(
     slug: string,
     id: string

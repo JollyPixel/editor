@@ -165,6 +165,15 @@ export class Accounts implements Disposable {
       });
   }
 
+  forgetRealm(
+    id: string
+  ): void {
+    if (this.#realms.has(id)) {
+      throw new Error(`the realm "${id}" is open`);
+    }
+    this.#database.forgetRealm(id);
+  }
+
   owner(): Account | null {
     const owner = this.#database.accounts.owner();
 

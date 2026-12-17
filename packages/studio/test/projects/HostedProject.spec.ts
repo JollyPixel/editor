@@ -28,6 +28,8 @@ const kProjects: ProjectsReply = {
     owner: false
   },
   claimed: true,
+  archives: [],
+  removal: "unlist",
   projects: [
     {
       ...kListing,

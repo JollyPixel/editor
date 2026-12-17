@@ -61,8 +61,7 @@ export async function projectRoutes(
   });
   downloadRoute(app, {
     route: archiveRoute,
-    fileName: (request) => options.archive(request).fileName,
-    body: (request) => options.archive(request).export(
+    download: (request) => options.archive(request).export(
       signedInAccount(request)
     )
   });

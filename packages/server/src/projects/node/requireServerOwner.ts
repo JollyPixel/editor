@@ -8,7 +8,10 @@ export type ServerOwnerAction =
   | "creates"
   | "imports"
   | "renames"
-  | "deletes";
+  | "deletes"
+  | "archives"
+  | "restores"
+  | "downloads archived";
 
 export function requireServerOwner(
   account: Account,

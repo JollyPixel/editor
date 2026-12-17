@@ -7,12 +7,18 @@ import type {
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
 
 // Import Internal Dependencies
-import type { ProjectAccessSummary } from "../api.ts";
+import type {
+  ProjectAccessSummary,
+  ProjectRemoval
+} from "../api.ts";
+import { exportClosedProject } from "../../project/node/exportProject.ts";
 import { Project } from "../../project/node/Project.ts";
 import { ProjectAccess } from "../../project/node/ProjectAccess.ts";
 import type { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
+import { HostedArchives } from "./HostedArchives.ts";
 import { ProjectUnavailableError } from "./errors/ProjectUnavailableError.ts";
+import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
 import { UnknownProjectError } from "./errors/UnknownProjectError.ts";
 import {
   OpenProjects,
@@ -52,6 +58,10 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    * @default DEFAULT_PROJECT_IDLE_MS
    */
   idleMs?: number | null;
+  /**
+   * Told the id of each project removed for good.
+   */
+  forget: (projectId: string) => void;
 }
 
 export interface ProjectStatus extends ProjectEntry {
@@ -74,6 +84,7 @@ implements ProjectHost, AsyncDisposable {
   #shellPackages: ShellPackages | undefined;
   #ids: ProjectIds;
   #opened: OpenProjects<TBackend>;
+  #archives: HostedArchives | null;
   #unseeded = new Set<string>();
   #fitted = new Map<string, string>();
 
@@ -90,6 +101,32 @@ implements ProjectHost, AsyncDisposable {
       idleMs: options.idleMs,
       open: (slug) => this.#launch(slug)
     });
+    this.#archives = options.registry.archives === null ?
+      null :
+      new HostedArchives({
+        projects: options.registry.archives,
+        ids: this.#ids,
+        export: async(root) => exportClosedProject(
+          await this.#openFitting(root)
+        ),
+        forget: options.forget
+      });
+  }
+
+  get removal(): ProjectRemoval {
+    return this.#archives === null ? "unlist" : "archive";
+  }
+
+  get archives(): HostedArchives {
+    if (this.#archives === null) {
+      throw new ProjectFolderError("this server keeps no archived projects");
+    }
+
+    return this.#archives;
+  }
+
+  startPurge(): void {
+    this.#archives?.startPurge();
   }
 
   acquire(
@@ -135,28 +172,55 @@ implements ProjectHost, AsyncDisposable {
     slug: string,
     to: string
   ): Promise<void> {
-    this.#fitted.delete(slug);
-    await this.#opened.retire(slug, () => this.#registry.rename(slug, to));
+    await this.#retire(slug, () => this.#registry.rename(slug, to));
+  }
+
+  async archive(
+    slug: string
+  ): Promise<void> {
+    const { archives } = this;
+    await this.#retire(slug, async() => archives.archive(
+      await this.#entry(slug)
+    ));
   }
 
   async remove(
     slug: string
   ): Promise<void> {
-    this.#fitted.delete(slug);
-    await this.#opened.retire(slug, () => this.#registry.remove(slug));
+    await this.#retire(slug, () => this.#registry.remove(slug));
   }
 
-  [Symbol.asyncDispose](): Promise<void> {
-    return this.#opened[Symbol.asyncDispose]();
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.#opened[Symbol.asyncDispose]();
+    await this.#archives?.[Symbol.asyncDispose]();
+  }
+
+  async #retire(
+    slug: string,
+    action: () => Promise<unknown>
+  ): Promise<void> {
+    this.#fitted.delete(slug);
+    await this.#opened.retire(slug, action);
+  }
+
+  async #entry(
+    slug: string
+  ): Promise<ProjectEntry> {
+    const root = await this.#registry.resolve(slug);
+    if (root === null) {
+      throw new UnknownProjectError(slug);
+    }
+
+    return {
+      slug,
+      root
+    };
   }
 
   async #launch(
     slug: string
   ): Promise<TBackend> {
-    const root = await this.#registry.resolve(slug);
-    if (root === null) {
-      throw new UnknownProjectError(slug);
-    }
+    const { root } = await this.#entry(slug);
     try {
       const project = await this.#openFitting(root);
       await this.#ids.claim(project.id, slug);
@@ -203,7 +267,7 @@ implements ProjectHost, AsyncDisposable {
       await lease.project.archive.restore(account, archive);
     }
     catch (error) {
-      await this.remove(slug);
+      await this.#retire(slug, () => this.#registry.discard(slug));
 
       throw error;
     }

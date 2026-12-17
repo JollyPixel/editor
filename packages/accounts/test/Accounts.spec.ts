@@ -11,9 +11,14 @@ import {
   OTHER_REALM,
   PASSWORD,
   REALM,
+  addMembership,
   createAccounts,
-  createRealm
+  createRealm,
+  databaseWith,
+  insertAgentToken,
+  insertShareLink
 } from "./helpers/accounts.ts";
+import { Membership } from "#src/realm/Membership.ts";
 import {
   AccountChangeRefusedError,
   InvalidCredentialsError,
@@ -127,6 +132,38 @@ describe("Accounts.memberships", () => {
         pending: true
       }
     ]);
+  });
+});
+
+describe("Accounts.forgetRealm", () => {
+  test("drops what the realm holds, leaving the accounts and the other realms", () => {
+    const database = databaseWith("Alice", "Bob");
+    const [, bob] = database.accounts;
+    addMembership(database, Membership.active(OTHER_REALM, bob.id, "member"));
+    for (const realmId of [REALM, OTHER_REALM]) {
+      insertShareLink(database, realmId, bob.id);
+      insertAgentToken(database, bob.id, realmId);
+    }
+    using accounts = createAccounts(database);
+
+    accounts.forgetRealm(REALM);
+
+    assert.deepEqual(
+      accounts.memberships(bob.id).map((membership) => membership.realmId),
+      [OTHER_REALM]
+    );
+    assert.deepEqual(database.issuedBy(bob.id), {
+      shareLinkIds: [`link-of-${bob.id}-in-${OTHER_REALM}`],
+      agentTokenIds: [`agent-of-${bob.id}-in-${OTHER_REALM}`]
+    });
+    assert.equal(accounts.account(bob.id)?.username, "Bob");
+  });
+
+  test("refuses to forget an open realm", () => {
+    using accounts = createAccounts();
+    createRealm(accounts);
+
+    assert.throws(() => accounts.forgetRealm(REALM), /is open/);
   });
 });
 

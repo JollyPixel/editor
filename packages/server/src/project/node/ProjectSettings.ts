@@ -49,11 +49,7 @@ import type {
   KindFilterSection,
   ProjectSections
 } from "../ProjectSections.ts";
-import {
-  archivedSettings,
-  type ArchivedSections,
-  type ArchivedSettings
-} from "./SettingsArchive.ts";
+import type { ArchivedSections } from "./SettingsArchive.ts";
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
 import { RoleInUseError } from "./errors/RoleInUseError.ts";
 import { StaleSettingsError } from "./errors/StaleSettingsError.ts";
@@ -198,32 +194,6 @@ export class ProjectSettings {
     return this.read(account);
   }
 
-  archived(): ArchivedSettings {
-    const {
-      kindFilter,
-      game,
-      physics,
-      layers,
-      loop,
-      voxels,
-      links
-    } = this.sections();
-
-    return archivedSettings({
-      kinds: this.#kindOptions(),
-      access: {
-        description: this.#project.access.toJSON().description
-      },
-      kindFilter,
-      game,
-      physics,
-      layers,
-      loop,
-      voxels,
-      links
-    });
-  }
-
   async restore(
     account: Pick<Account, "id">,
     sections: ArchivedSections
@@ -334,7 +304,7 @@ export class ProjectSettings {
   #planKinds(
     kinds: KindOptions
   ): SettingsPlan | null {
-    const before = this.#kindOptions();
+    const before = this.#project.kindOptions();
     const names = Object.keys(before);
     if (!isDeepStrictEqual(Object.keys(kinds).sort(), [...names].sort())) {
       throw new InvalidSettingsError(
@@ -434,19 +404,11 @@ export class ProjectSettings {
     }
   }
 
-  #kindOptions(): KindOptions {
-    return Object.fromEntries(
-      this.#project.kinds.packages.map(
-        (kindPackage) => [kindPackage.name, structuredClone(kindPackage.options)]
-      )
-    );
-  }
-
   #kindOptionsWith(
     archived: KindOptions
   ): KindOptions {
     return Object.fromEntries(
-      Object.entries(this.#kindOptions()).map(([name, options]) => [
+      Object.entries(this.#project.kindOptions()).map(([name, options]) => [
         name,
         Object.hasOwn(archived, name) ? archived[name] : options
       ])

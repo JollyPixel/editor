@@ -9,6 +9,7 @@ import type {
 } from "./ProjectRegistry.ts";
 
 export class SingleProject implements ProjectRegistry {
+  readonly archives = null;
   readonly slug: string;
 
   #root: string;
@@ -44,6 +45,10 @@ export class SingleProject implements ProjectRegistry {
   }
 
   remove(): Promise<void> {
+    return refuseFolderChange();
+  }
+
+  discard(): Promise<void> {
     return refuseFolderChange();
   }
 }

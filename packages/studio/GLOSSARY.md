@@ -25,6 +25,14 @@ which never overwrite an existing path.
 
 *In code:* `StudioFiles.openProject`, `HostedProject`, `createStudioSeed`.
 
+### Archived project
+
+A project the server owner took out of the projects list, with its whole
+folder kept. A deleted one is an archived project that goes for good after 30
+days. Not to be confused with a **project archive**, the exported zip.
+
+*In code:* `ArchivedProjects` and `HostedArchives` in `@jolly-pixel/server`.
+
 ### Editor manifest
 
 The `jollypixel.editor` field of an editor package's `package.json`: the kinds
