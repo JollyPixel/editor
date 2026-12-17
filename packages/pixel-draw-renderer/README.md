@@ -197,6 +197,8 @@ export interface RGBA {
 The default command measures `PixelBuffer`, editing tools, undo grouping, color
 conversion, and normal map generation without a DOM. The browser command starts Vite and
 Chromium to measure canvas synchronization and frame rendering.
+It uses the full Chromium build because the headless shell renders without the GPU,
+and runs the per-frame case first because the readback case slows later canvas uploads.
 
 ```bash
 pnpm --filter @jolly-pixel/pixel-draw.renderer bench

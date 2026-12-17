@@ -57,13 +57,39 @@ function measure(
     }
     timings[i] = (performance.now() - start) / operationsPerSample;
   }
-  timings.sort((a, b) => a - b);
+
+  return summarize(task, timings);
+}
+
+async function measureFrames(
+  task: string,
+  fn: () => void,
+  samples = 100
+): Promise<BrowserBenchmarkResult> {
+  const timings: number[] = [];
+  for (let i = -20; i < samples; i++) {
+    await new Promise(requestAnimationFrame);
+    const start = performance.now();
+    fn();
+    if (i >= 0) {
+      timings.push(performance.now() - start);
+    }
+  }
+
+  return summarize(task, timings);
+}
+
+function summarize(
+  task: string,
+  timings: number[]
+): BrowserBenchmarkResult {
+  const sorted = timings.toSorted((a, b) => a - b);
 
   return {
     task,
-    "p50 (ms)": Number(percentile(timings, 0.5).toFixed(4)),
-    "p99 (ms)": Number(percentile(timings, 0.99).toFixed(4)),
-    samples
+    "p50 (ms)": Number(percentile(sorted, 0.5).toFixed(4)),
+    "p99 (ms)": Number(percentile(sorted, 0.99).toFixed(4)),
+    samples: sorted.length
   };
 }
 
@@ -82,9 +108,35 @@ function rectanglePositions(
   return positions;
 }
 
-function runBenchmarks(): BrowserBenchmarkReport {
+function createRenderer(
+  buffer: CanvasBuffer
+): CanvasRenderer {
+  const viewport = new Viewport({
+    textureSize: buffer.size(),
+    zoom: 2
+  });
+  viewport.updateCanvasSize(1024, 768);
+  viewport.centerTexture();
+  const renderer = new CanvasRenderer({
+    viewport,
+    canvasBuffer: buffer,
+    gridLines: new GridLines({
+      grid: new TextureGrid(),
+      viewport
+    })
+  });
+  renderer.resize(1024, 768);
+
+  return renderer;
+}
+
+async function runBenchmarks(): Promise<BrowserBenchmarkReport> {
   const size = { x: 256, y: 256 };
   const buffer = new CanvasBuffer({ size, maxSize: 256 });
+  const largeBuffer = new CanvasBuffer({
+    size: { x: 2048, y: 2048 },
+    maxSize: 2048
+  });
   const compactStroke = rectanglePositions(8, 8);
   const diagonalStroke = Array.from(
     { length: 256 },
@@ -103,18 +155,10 @@ function runBenchmarks(): BrowserBenchmarkReport {
       };
     }
   );
-  const viewport = new Viewport({ textureSize: size, zoom: 2 });
-  viewport.updateCanvasSize(1024, 768);
-  viewport.centerTexture();
-  const renderer = new CanvasRenderer({
-    viewport,
-    canvasBuffer: buffer,
-    gridLines: new GridLines({
-      grid: new TextureGrid(),
-      viewport
-    })
-  });
-  renderer.resize(1024, 768);
+  const renderer = createRenderer(buffer);
+  const largeRenderer = createRenderer(largeBuffer);
+  document.body.append(largeRenderer.canvas());
+  const resizedRenderer = createRenderer(buffer);
   const rendererContext = renderer.canvas().getContext("2d");
   if (rendererContext === null) {
     throw new Error("pixel-draw bench: the renderer canvas has no 2D context.");
@@ -122,6 +166,16 @@ function runBenchmarks(): BrowserBenchmarkReport {
 
   let alternate = false;
   const results = [
+    await measureFrames(
+      "8x (drawPixels + drawFrame) per frame / 2048x2048 texture",
+      () => {
+        for (let edit = 0; edit < 8; edit++) {
+          alternate = !alternate;
+          largeBuffer.drawPixels(compactStroke, alternate ? kBlack : kBlue);
+          largeRenderer.drawFrame();
+        }
+      }
+    ),
     measure(
       "CanvasBuffer.drawPixels / compact 8x8",
       () => {
@@ -160,6 +214,10 @@ function runBenchmarks(): BrowserBenchmarkReport {
       },
       100,
       20
+    ),
+    measure(
+      "CanvasRenderer.resize / 1920x1080",
+      () => resizedRenderer.resize(1920, 1080)
     )
   ];
 
@@ -171,7 +229,7 @@ function runBenchmarks(): BrowserBenchmarkReport {
 
 declare global {
   interface Window {
-    runPixelDrawBenchmarks: () => BrowserBenchmarkReport;
+    runPixelDrawBenchmarks: () => Promise<BrowserBenchmarkReport>;
   }
 }
 

@@ -7,7 +7,10 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { CanvasBuffer } from "#src/buffer/CanvasBuffer.ts";
-import type { Vec2 } from "#src/types.ts";
+import type {
+  SelectionRect,
+  Vec2
+} from "#src/types.ts";
 import {
   canvasPixels,
   context2d,
@@ -52,7 +55,7 @@ describe("CanvasBuffer", () => {
   });
 
   describe("loadTexture", () => {
-    test("replaces working canvas with provided canvas", () => {
+    test("copies the provided canvas without adopting it", () => {
       const buf = new CanvasBuffer({
         size: { x: 4, y: 4 },
         maxSize: TEST_MAX_SIZE
@@ -71,9 +74,19 @@ describe("CanvasBuffer", () => {
         buf.size(),
         { x: 10, y: 5 }
       );
-      assert.strictEqual(buf.canvas(), externalCanvas);
+      assert.notStrictEqual(buf.canvas(), externalCanvas);
       assert.deepStrictEqual(buf.samplePixel(3, 2), [10, 20, 30, 255]);
       assert.deepStrictEqual(buf.samplePixel(0, 0), [0, 0, 0, 0]);
+
+      buf.drawPixels([{ x: 3, y: 2 }], { r: 200, g: 0, b: 0, a: 255 });
+      assert.deepStrictEqual(
+        readPixel(canvasPixels(buf.canvas()), { x: 3, y: 2 }, 10),
+        [200, 0, 0, 255]
+      );
+      assert.deepStrictEqual(
+        readPixel(canvasPixels(externalCanvas), { x: 3, y: 2 }, 10),
+        [10, 20, 30, 255]
+      );
     });
 
     test("draws a decoded image into a new working canvas", () => {
@@ -158,6 +171,28 @@ describe("CanvasBuffer", () => {
     });
   });
 
+  test("repaints the canvas when the browser restores a lost context", () => {
+    const buf = new CanvasBuffer({
+      size: { x: 4, y: 3 },
+      maxSize: TEST_MAX_SIZE
+    });
+    buf.drawPixels([{ x: 2, y: 1 }], { r: 10, g: 20, b: 30, a: 255 });
+    const canvas = buf.canvas();
+    context2d(canvas).clearRect(0, 0, 4, 3);
+    const changed: SelectionRect[] = [];
+    buf.on("changed", ({ bounds }) => {
+      changed.push(bounds);
+    });
+
+    canvas.dispatchEvent(new Event("contextrestored"));
+
+    assert.deepStrictEqual(
+      readPixel(canvasPixels(canvas), { x: 2, y: 1 }, 4),
+      [10, 20, 30, 255]
+    );
+    assert.deepStrictEqual(changed, [{ x: 0, y: 0, width: 4, height: 3 }]);
+  });
+
   describe("resized / replaced signals", () => {
     function recordSurfaceEvents(
       buf: CanvasBuffer
@@ -193,7 +228,7 @@ describe("CanvasBuffer", () => {
       assert.strictEqual(buf.canvas(), before);
     });
 
-    test("loadTexture emits replaced and swaps the working canvas element", () => {
+    test("loadTexture emits replaced and keeps the same canvas element", () => {
       const buf = new CanvasBuffer({ size: { x: 4, y: 4 }, maxSize: TEST_MAX_SIZE });
       const before = buf.canvas();
       const record = recordSurfaceEvents(buf);
@@ -206,8 +241,7 @@ describe("CanvasBuffer", () => {
       assert.deepStrictEqual(record.replaced, [{ x: 6, y: 5 }]);
       assert.deepStrictEqual(record.resized, []);
       assert.strictEqual(record.changed, 0);
-      assert.notStrictEqual(buf.canvas(), before);
-      assert.strictEqual(buf.canvas(), source);
+      assert.strictEqual(buf.canvas(), before);
     });
   });
 });

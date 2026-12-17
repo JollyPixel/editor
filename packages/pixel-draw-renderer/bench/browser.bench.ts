@@ -36,7 +36,10 @@ try {
     throw new Error("The browser benchmark server did not start");
   }
 
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    channel: "chromium"
+  });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${address.port}/browser/index.html`);
   const browserReport = await page.evaluate<BrowserBenchmarkReport>(

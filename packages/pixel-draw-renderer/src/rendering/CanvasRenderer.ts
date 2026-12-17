@@ -63,8 +63,7 @@ export class CanvasRenderer {
   #contentCtx: CanvasRenderingContext2D;
   #contentLayers: readonly ContentLayer[];
   #onContentChanged = () => this.drawFrame();
-  #bgSquareSize: number;
-  #bgColors: { odd: string; even: string; };
+  #bgPattern: CanvasPattern;
   #backgroundColor: string;
   #viewport: DefaultViewport;
   #canvasBuffer: CanvasBuffer;
@@ -97,16 +96,12 @@ export class CanvasRenderer {
       canvasBuffer,
       eraseColor
     );
-    this.#bgSquareSize = bgSquareSize;
-    this.#bgColors = {
-      odd: Color.fromBytes(bgColors.odd).rgba(),
-      even: Color.fromBytes(bgColors.even).rgba()
-    };
     this.#backgroundColor = Color.fromBytes(backgroundColor).rgba();
 
     ({ canvas: this.#canvas, context: this.#ctx } = createCanvas2D(0, 0));
     ({ canvas: this.#bgCanvas, context: this.#bgCtx } = createCanvas2D(0, 0));
     ({ canvas: this.#contentCanvas, context: this.#contentCtx } = createCanvas2D(0, 0));
+    this.#bgPattern = this.#createBgPattern(bgSquareSize, bgColors);
 
     this.#contentLayers = [
       this.peerFloatingSelections,
@@ -265,17 +260,33 @@ export class CanvasRenderer {
   }
 
   #drawBgTransparency(): void {
-    const sq = this.#bgSquareSize;
-    const colors = this.#bgColors;
+    this.#bgCtx.fillStyle = this.#bgPattern;
+    this.#bgCtx.fillRect(
+      0,
+      0,
+      this.#bgCanvas.width,
+      this.#bgCanvas.height
+    );
+  }
 
-    for (let y = 0; y < this.#bgCanvas.height; y += sq) {
-      for (let x = 0; x < this.#bgCanvas.width; x += sq) {
-        const isLight = (Math.floor(x / sq) + Math.floor(y / sq)) % 2 === 0;
+  #createBgPattern(
+    squareSize: number,
+    colors: { odd: ByteColorInput; even: ByteColorInput; }
+  ): CanvasPattern {
+    const { canvas, context } = createCanvas2D(squareSize * 2, squareSize * 2);
+    context.fillStyle = Color.fromBytes(colors.odd).rgba();
+    context.fillRect(0, 0, squareSize, squareSize);
+    context.fillRect(squareSize, squareSize, squareSize, squareSize);
+    context.fillStyle = Color.fromBytes(colors.even).rgba();
+    context.fillRect(squareSize, 0, squareSize, squareSize);
+    context.fillRect(0, squareSize, squareSize, squareSize);
 
-        this.#bgCtx.fillStyle = colors[isLight ? "odd" : "even"];
-        this.#bgCtx.fillRect(x, y, sq, sq);
-      }
+    const pattern = this.#bgCtx.createPattern(canvas, "repeat");
+    if (pattern === null) {
+      throw new Error("Unable to create the checkerboard pattern");
     }
+
+    return pattern;
   }
 
   appendTo(
