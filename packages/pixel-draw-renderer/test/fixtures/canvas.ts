@@ -16,6 +16,11 @@ type DrawImage = (
   ...coords: number[]
 ) => void;
 
+type CreatePattern = (
+  image: unknown,
+  repetition: string | null
+) => unknown;
+
 export function installSkiaCanvas(
   window: Window
 ): void {
@@ -44,6 +49,9 @@ export function installSkiaCanvas(
     const drawImage = (context as { drawImage: DrawImage; }).drawImage.bind(
       context
     );
+    const createPattern = (
+      context as { createPattern: CreatePattern; }
+    ).createPattern.bind(context);
 
     Object.assign(context, {
       drawImage(
@@ -57,6 +65,15 @@ export function installSkiaCanvas(
         drawImage(
           image instanceof window.HTMLCanvasElement ? skiaSurface(image) : image,
           ...coords
+        );
+      },
+      createPattern(
+        image: unknown,
+        repetition: string | null
+      ): unknown {
+        return createPattern(
+          image instanceof window.HTMLCanvasElement ? skiaSurface(image) : image,
+          repetition
         );
       }
     });

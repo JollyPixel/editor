@@ -194,7 +194,7 @@ Gets or resizes the texture. Shrinking hides committed pixels outside the new bo
 
 ### `texture`
 
-The getter returns a copy of the current RGBA pixel data. The setter replaces the texture and resizes it to the source image or canvas.
+The getter returns a copy of the current RGBA pixel data. The setter copies the source image or canvas and resizes the texture to it.
 
 ### `clearTexture()`
 

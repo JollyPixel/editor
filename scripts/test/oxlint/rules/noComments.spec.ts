@@ -4,6 +4,7 @@ import { ruleTester } from "../../helpers/ruleTester.ts";
 
 ruleTester.run("no-comments", noComments, {
   valid: [
+    "#!/usr/bin/env node\nconst a = 1;",
     "// Import Node.js Dependencies\nimport fs from \"node:fs\";\n\n// CONSTANTS\nconst kSize = 1;",
     "// eslint-disable-next-line no-new, no-void\nnew A();",
     "// oxlint-disable-next-line unicorn/no-new-array\nconst a = new Array(2);",

@@ -45,7 +45,7 @@ class MockImageData {
 }
 
 export class MockCanvas2DContext {
-  fillStyle = "#000000";
+  fillStyle: string | MockImageData = "#000000";
   globalCompositeOperation: GlobalCompositeOperation = "source-over";
   imageSmoothingEnabled = false;
   putImageDataCallCount = 0;
@@ -248,7 +248,10 @@ export class MockCanvas2DContext {
     height: number
   ): void {
     this.#syncSize();
-    const [r, g, b, a] = parseCSSColor(this.fillStyle);
+    const fill = this.fillStyle;
+    const color = typeof fill === "string" ?
+      parseCSSColor(fill) :
+      [];
     const pixels = this.#pixels;
     const cw = this.#width;
     const ch = this.#height;
@@ -257,12 +260,29 @@ export class MockCanvas2DContext {
       for (let px = Math.max(0, x); px < Math.min(x + width, cw); px++) {
         const idx = (py * cw + px) * 4;
 
-        pixels[idx] = r;
-        pixels[idx + 1] = g;
-        pixels[idx + 2] = b;
-        pixels[idx + 3] = a;
+        pixels.set(
+          typeof fill === "string" ?
+            color :
+            readPixel(
+              fill.data,
+              { x: px % fill.width, y: py % fill.height },
+              fill.width
+            ),
+          idx
+        );
       }
     }
+  }
+
+  createPattern(
+    image: HTMLCanvasElement
+  ): MockImageData {
+    return mockContext(image).getImageData(
+      0,
+      0,
+      image.width,
+      image.height
+    );
   }
 
   createImageData(

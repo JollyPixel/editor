@@ -2,13 +2,15 @@
 
 Internal DOM adapter around [`PixelBuffer`](./PixelBuffer.md). `PixelArtCanvas` uses it to keep raw pixels and an `HTMLCanvasElement` in sync. It is not exported from the package root.
 
-`canvas()` returns the working canvas, creating it on the first call, and `loadTexture()` replaces its contents from a canvas or image. Until one of them runs, the buffer touches no DOM.
+`canvas()` returns the working canvas, creating it on the first call, and `loadTexture()` copies a canvas or image into it. The source is only read: later edits leave it unchanged. Until one of them runs, the buffer touches no DOM.
+
+The working canvas lives on the GPU. Read pixels through the buffer rather than through `getImageData()` on that canvas. When the browser restores the canvas after a GPU reset, the buffer repaints it and emits `changed` for the whole texture.
 
 ## Events
 
 | Event | Payload | Emitted by |
 |---|---|---|
-| `changed` | `{ bounds: SelectionRect }` | `drawPixels`, `drawColorGroups`, `drawMaskedRegion` |
+| `changed` | `{ bounds: SelectionRect }` | `drawPixels`, `drawColorGroups`, `drawMaskedRegion`, a restored canvas |
 | `resized` | `{ size: Vec2 }` | `resize` |
 | `replaced` | `{ size: Vec2 }` | `loadTexture`, `replacePixels` |
 

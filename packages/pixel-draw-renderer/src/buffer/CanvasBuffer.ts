@@ -17,6 +17,11 @@ import type {
 } from "./types.ts";
 import type { ColorGroup } from "./colorGroups.ts";
 
+// CONSTANTS
+const kReadback: CanvasRenderingContext2DSettings = {
+  willReadFrequently: true
+};
+
 export type CanvasBufferOptions = PixelBufferOptions;
 
 export interface CanvasBufferPixelsOptions {
@@ -45,6 +50,10 @@ export class CanvasBuffer extends Emitter<
 > implements DefaultPixelBuffer {
   #buffer: PixelBuffer;
   #surface: CanvasSurface | null = null;
+  #onContextRestored = () => {
+    const { x: width, y: height } = this.#buffer.size();
+    this.#refresh({ x: 0, y: 0, width, height });
+  };
 
   constructor(
     options: CanvasBufferOptions
@@ -79,6 +88,10 @@ export class CanvasBuffer extends Emitter<
         ctx: canvasContext(canvas)
       };
       this.#syncCanvasFromBuffer(this.#surface);
+      canvas.addEventListener(
+        "contextrestored",
+        this.#onContextRestored
+      );
     }
 
     return this.#surface.canvas;
@@ -124,33 +137,16 @@ export class CanvasBuffer extends Emitter<
       canvas = document.createElement("canvas");
       canvas.width = sourceSize.x;
       canvas.height = sourceSize.y;
-      canvasContext(canvas).drawImage(source, 0, 0);
+      canvasContext(canvas, kReadback).drawImage(source, 0, 0);
     }
 
-    this.#surface = {
-      canvas,
-      ctx: canvasContext(canvas)
-    };
-
-    const size: Vec2 = {
-      x: canvas.width,
-      y: canvas.height
-    };
-    const imageData = this.#surface.ctx.getImageData(
+    const { data } = canvasContext(canvas, kReadback).getImageData(
       0,
       0,
-      size.x,
-      size.y
+      sourceSize.x,
+      sourceSize.y
     );
-    this.#buffer.replacePixels(
-      imageData.data,
-      size
-    );
-
-    this.emit(
-      "replaced",
-      { size }
-    );
+    this.replacePixels(data, sourceSize);
   }
 
   replacePixels(
@@ -312,15 +308,13 @@ export class CanvasBuffer extends Emitter<
 }
 
 function canvasContext(
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
+  settings?: CanvasRenderingContext2DSettings
 ): CanvasRenderingContext2D {
-  const ctx = canvas.getContext("2d", {
-    willReadFrequently: true
-  });
+  const ctx = canvas.getContext("2d", settings);
   if (ctx === null) {
     throw new Error("CanvasBuffer: the canvas has no 2D context.");
   }
-  ctx.imageSmoothingEnabled = false;
 
   return ctx;
 }

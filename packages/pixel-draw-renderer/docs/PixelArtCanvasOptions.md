@@ -121,7 +121,7 @@ Maximum texture dimension. Retained master storage grows toward this limit only 
 
 ### `texture.init`
 
-Initial texture canvas. Its pixel data and dimensions replace the freshly created texture.
+Initial texture canvas. Its pixel data and dimensions are copied into the freshly created texture; the canvas itself is left unchanged.
 
 ## View
 
