@@ -45,7 +45,7 @@ function isCleared(
   return pixel[0] < 30 && pixel[1] < 30 && pixel[2] < 30;
 }
 
-describe("camera post-processing on the GPU", { timeout: 120_000 }, () => {
+describe("cameras on the GPU", { timeout: 120_000 }, () => {
   let browser: Browser | undefined;
   let page: Page;
   const errors: string[] = [];
@@ -127,6 +127,45 @@ describe("camera post-processing on the GPU", { timeout: 120_000 }, () => {
 
     assert.ok(isRed(left), `left: ${left}`);
     assert.ok(isCleared(right), `right: ${right}`);
+    assert.deepEqual(errors, []);
+  });
+
+  it("should draw both halves of a split screen", async() => {
+    const { left, right } = await probe({
+      direct: true,
+      viewport: { x: 0, y: 0, width: 0.5, height: 1 },
+      second: {
+        viewport: { x: 0.5, y: 0, width: 0.5, height: 1 }
+      }
+    });
+
+    assert.ok(isRed(left), `left: ${left}`);
+    assert.ok(isGreen(right), `right: ${right}`);
+    assert.deepEqual(errors, []);
+  });
+
+  it("should draw a minimap in the top right corner over the main camera", async() => {
+    const { left, right, topRight } = await probe({
+      direct: true,
+      second: {
+        viewport: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 }
+      }
+    });
+
+    assert.ok(isRed(left), `left: ${left}`);
+    assert.ok(isRed(right), `right: ${right}`);
+    assert.ok(isGreen(topRight), `top right: ${topRight}`);
+    assert.deepEqual(errors, []);
+  });
+
+  it("should draw an overlay camera over a scene with a background", async() => {
+    const { left, right } = await probe({
+      direct: true,
+      second: { overlay: true }
+    });
+
+    assert.ok(isRed(left), `left: ${left}`);
+    assert.ok(isGreen(right), `right: ${right}`);
     assert.deepEqual(errors, []);
   });
 });

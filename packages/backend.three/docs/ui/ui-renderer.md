@@ -14,7 +14,9 @@ const camera2D = new Actor(world, { name: "camera2D" })
   .addComponent(UIRenderer, { near: 1 });
 ```
 
-On a canvas resize it resizes the CSS overlay.
+It draws over the other cameras, whatever the scene background is, and sees
+every [layer](../components/camera.md#layers). On a canvas resize it resizes
+the CSS overlay.
 
 ## Constructor
 

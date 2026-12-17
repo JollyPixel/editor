@@ -29,18 +29,22 @@ export class CameraPipelines {
 
   constructor(
     renderer: THREE.WebGPURenderer,
-    createPipeline: CameraPipelineFactory = createRenderPipeline
+    createPipeline?: CameraPipelineFactory
   ) {
     this.#renderer = renderer;
-    this.#createPipeline = createPipeline;
+    this.#createPipeline = createPipeline ?? ((source, outputNode) => {
+      const pipeline = new THREE.RenderPipeline(source, outputNode);
+      pipeline.outputColorTransform = false;
+
+      return pipeline;
+    });
   }
 
   acquire(
     component: ThreeRenderComponent,
     scene: THREE.Scene,
-    scenePostProcessing: PostProcessing | null
+    postProcessing: PostProcessing | null
   ): CameraPipeline | null {
-    const postProcessing = component.postProcessing ?? scenePostProcessing;
     const camera = component.threeCamera;
     const entry = this.#entries.get(component);
 
@@ -94,14 +98,4 @@ export class CameraPipelines {
     }
     this.#entries.clear();
   }
-}
-
-function createRenderPipeline(
-  renderer: THREE.WebGPURenderer,
-  outputNode: THREE.Node
-): CameraPipeline {
-  const pipeline = new THREE.RenderPipeline(renderer, outputNode);
-  pipeline.outputColorTransform = false;
-
-  return pipeline;
 }

@@ -42,6 +42,7 @@ interface CameraOptions {
   viewport?: RenderViewport | null;
   depth?: number;
   cullingMask?: LayerMask | number;
+  overlay?: boolean;
   addAudioListener?: boolean;
   postProcessing?: PostProcessing | null;
   render?: boolean;
@@ -58,6 +59,7 @@ interface CameraOptions {
 | `viewport` | `null` | Normalized rect, each value clamped to `[0, 1]`; `null` is the full canvas |
 | `depth` | `0` | Render order, lower first |
 | `cullingMask` | `LayerMask.ALL` | Layers the camera draws, as a `LayerMask` or its bits; see [layers](#layers) |
+| `overlay` | `false` | Draws over the earlier cameras without the scene background; see [overlays](#overlays) |
 | `addAudioListener` | `false` | Attaches the world's `THREE.AudioListener` |
 | `postProcessing` | `null` | Builds the camera's output node; see [post-processing](#post-processing) |
 | `render` | `true` | Registers the camera with the renderer; `false` keeps the settings without drawing |
@@ -86,6 +88,10 @@ world.createActor("p2").addComponent(CameraComponent, {
 });
 ```
 
+A camera with a `viewport` erases that part of the canvas before it draws. A
+later camera that hides an earlier one completely makes the renderer
+[skip the hidden camera](../systems/renderer.md#cameras-render-components).
+
 ## Layers
 
 A camera draws the objects of an actor when its `cullingMask` shares at least
@@ -102,7 +108,8 @@ const kHud = 1;
 hud.layers = LayerMask.from([kHud]);
 world.createActor("hud-camera").addComponent(CameraComponent, {
   cullingMask: LayerMask.from([kHud]),
-  depth: 1
+  depth: 1,
+  overlay: true
 });
 mainCamera.configure({
   cullingMask: LayerMask.ALL.without(kHud)
@@ -112,6 +119,14 @@ mainCamera.configure({
 `cullingMask` returns the camera's mask. In a scene file the Camera
 component stores it as `cullingMask` bits; bits that are not an integer from
 0 to `0xFFFFFFFF` read as every layer.
+
+## Overlays
+
+Every camera draws the scene background, so a second full-screen camera hides
+the first one. Set `overlay` on a camera that draws over the others, such as a
+HUD or a held weapon: it draws no background, always ends up in front of what
+earlier cameras drew, and skips the scene's own post-processing, glow
+included. Its own `postProcessing`, if any, still replaces what is behind.
 
 ## Post-processing
 
@@ -133,8 +148,8 @@ camera.postProcessing = null;
 ## Runtime changes
 
 `configure(settings)` takes any of `projectionMode`, `fov`, `near`, `far`,
-`orthographicScale`, `viewport`, `depth` and `cullingMask`, and keeps the
-ones it is not given. The projection matrix is rewritten at once; the render order applies
+`orthographicScale`, `viewport`, `depth`, `cullingMask` and `overlay`, and
+keeps the ones it is not given. The projection matrix is rewritten at once; the render order applies
 on the next draw. `settings` returns the current values, with `viewport` as
 a `Viewport` and `cullingMask` as a `LayerMask`.
 

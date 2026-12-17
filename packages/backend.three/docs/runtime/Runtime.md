@@ -116,7 +116,9 @@ with `includePerformanceStats`, before the `RuntimeCore` steps of `load()`.
 
 When the renderer emits [`deviceLost`](../systems/renderer.md#events), the
 logger writes an error with `api`, `message` and `reason`. The canvas stays
-blank until the page reloads.
+blank until the page reloads. On
+[`cameraCovered`](../systems/renderer.md#events), it writes a warning with
+`camera` and `coveredBy`, the `label` of each camera.
 
 The world logs through the same logger, so one `listener` or one set of
 `namespaces` covers the startup steps, the world, its scenes and their

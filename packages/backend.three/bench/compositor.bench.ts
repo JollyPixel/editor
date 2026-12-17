@@ -16,13 +16,13 @@ const suite = defineSuite("backend.three / CameraCompositor#render", (bench) => 
   const scene = new THREE.Scene();
   const canvas = new Systems.CanvasDimensions(1920, 1080);
 
-  const single = new CameraCompositor(createRenderer());
+  const single = createCompositor();
   single.add(createCamera(0, null));
 
-  const split = new CameraCompositor(createRenderer());
+  const split = createCompositor();
   split.add(createCamera(1, { x: 0, y: 0, width: 0.5, height: 1 }));
   split.add(createCamera(0, { x: 0.5, y: 0, width: 0.5, height: 1 }));
-  split.add(createCamera(2, null));
+  split.add(createCamera(-1, null));
 
   bench
     .add("one fullscreen camera", () => {
@@ -44,13 +44,42 @@ function createCamera(
   viewport: Systems.RenderViewport | null
 ): ThreeRenderComponent {
   return {
+    label: "camera",
     threeCamera: new THREE.PerspectiveCamera(),
     depth,
+    overlay: false,
     viewport: viewport === null ? null : new Systems.Viewport(viewport),
     prepareRender() {
       return;
     }
   };
+}
+
+function createCompositor(): CameraCompositor {
+  return new CameraCompositor(createRenderer(), {
+    frame: {
+      begin() {
+        return;
+      },
+      present() {
+        return;
+      },
+      discard() {
+        return;
+      },
+      dispose() {
+        return;
+      }
+    },
+    regionClear: {
+      draw() {
+        return;
+      },
+      dispose() {
+        return;
+      }
+    }
+  });
 }
 
 function createRenderer(): THREE.WebGPURenderer {

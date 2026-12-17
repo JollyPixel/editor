@@ -118,6 +118,15 @@ export class ThreeRuntimeBackend<
         { ...info }
       );
     });
+    renderer.on("cameraCovered", ({ camera, by }) => {
+      logger.warn(
+        "Camera not drawn, another one covers it",
+        {
+          camera: camera.label,
+          coveredBy: by.label
+        }
+      );
+    });
   }
 
   get pendingCompiles(): number {

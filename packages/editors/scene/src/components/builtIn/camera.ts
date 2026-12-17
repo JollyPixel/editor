@@ -40,7 +40,8 @@ export const CAMERA_KIND: SceneComponentKind<CameraData> = {
       kCamera.number(["near"], "Near", { min: 0, step: 0.01 }),
       kCamera.number(["far"], "Far", SIZE_RANGE),
       kCamera.number(["depth"], "Depth", { step: 1 }),
-      kCamera.layers(["cullingMask"], "Culling mask")
+      kCamera.layers(["cullingMask"], "Culling mask"),
+      kCamera.boolean(["overlay"], "Overlay")
     ];
   },
   describe: (data) => {

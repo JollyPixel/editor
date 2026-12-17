@@ -11,9 +11,7 @@ import * as THREE from "three/webgpu";
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import {
-  CameraCompositor
-} from "../../../../src/rendering/compositing/CameraCompositor.ts";
+import { CameraCompositor } from "../../../../src/rendering/compositing/CameraCompositor.ts";
 import type { ThreeRenderComponent } from "../../../../src/rendering/ThreeRenderComponent.ts";
 import type {
   PostProcessing,
@@ -22,8 +20,10 @@ import type {
 import {
   createFrameSpy,
   createPipelineSpy,
+  createRegionClearSpy,
   createRenderComponent,
-  createRendererSpy
+  createRendererSpy,
+  RIGHT_HALF
 } from "../helpers.ts";
 
 describe("Systems.Rendering.CameraCompositor post-processing", () => {
@@ -46,7 +46,8 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
     const frame = createFrameSpy();
     const compositor = new CameraCompositor(renderer as any, {
       createPipeline,
-      frame
+      frame,
+      regionClear: createRegionClearSpy()
     });
 
     function render(
@@ -99,9 +100,7 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
 
   test("should multisample the frame only when a camera renders directly", () => {
     const { frame, render } = setup();
-    const processed = createRenderComponent({
-      postProcessing: () => new THREE.Node()
-    });
+    const processed = createRenderComponent({ postProcessing: () => new THREE.Node() });
 
     render([processed]);
     render([processed, createRenderComponent()]);
@@ -176,7 +175,7 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
 
     render([
       createRenderComponent(),
-      createRenderComponent({ postProcessing: () => own })
+      createRenderComponent({ viewport: RIGHT_HALF, postProcessing: () => own })
     ], () => outputNode);
 
     assert.strictEqual(renderer.render.mock.callCount(), 0);
@@ -288,7 +287,7 @@ describe("Systems.Rendering.CameraCompositor post-processing", () => {
 
     render([
       createRenderComponent({ postProcessing: () => new THREE.Node() }),
-      createRenderComponent({ postProcessing: () => new THREE.Node() })
+      createRenderComponent({ viewport: RIGHT_HALF, postProcessing: () => new THREE.Node() })
     ]);
     compositor.dispose();
 

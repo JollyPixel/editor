@@ -51,7 +51,8 @@ export class CameraDefinition extends ConfigurableDefinition<
       ),
       viewport: parseViewport(fields.object("viewport")),
       depth: fields.number("depth", CAMERA_DEFAULTS.depth),
-      cullingMask: (LayerMask.parse(data.cullingMask) ?? CAMERA_DEFAULTS.cullingMask).bits
+      cullingMask: (LayerMask.parse(data.cullingMask) ?? CAMERA_DEFAULTS.cullingMask).bits,
+      overlay: fields.boolean("overlay", CAMERA_DEFAULTS.overlay)
     };
   }
 

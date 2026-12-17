@@ -24,6 +24,14 @@ export class ViewportRenderer implements ThreeRenderComponent {
     return this.#camera.threeCamera;
   }
 
+  get label(): string {
+    return this.#camera.label;
+  }
+
+  get overlay(): boolean {
+    return this.#camera.overlay;
+  }
+
   addPreDrawStep(
     step: PreDrawStep
   ): void {

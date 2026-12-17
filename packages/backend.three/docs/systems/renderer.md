@@ -142,7 +142,7 @@ is disposed.
   overlays draw over it.
 - Pass targets follow the canvas size, not the viewport size.
 - A camera without post-processing uses the scene graph's
-  `postProcessing` when it is set.
+  `postProcessing` when it is set, unless it is an overlay.
 
 ## Cameras (render components)
 
@@ -155,13 +155,21 @@ world.createActor("camera")
   .addComponent(Camera3DControls, { far: 4096 });
 ```
 
-A render component exposes `threeCamera`, `postProcessing`, `depth`, a
-`Viewport` or `null` as `viewport`, and
-`prepareRender(canvas: CanvasDimensions)`, called before each draw.
+A render component exposes `threeCamera`, `postProcessing`, `overlay`,
+`depth`, a `Viewport` or `null` as `viewport`, a `label` that names it in
+warnings, and `prepareRender(canvas: CanvasDimensions)`, called before each
+draw.
 
 Each draw renders the cameras by ascending `depth` (background first,
 registration order between equals), each inside its `viewport`. A `depth`
 changed with `configure()` applies on the next draw.
+
+A camera that another one draws over entirely is prepared but not drawn. A
+later camera covers it when the part of the canvas it draws contains the
+other's and it replaces what is behind: the scene has a background, or the
+later camera has a viewport or post-processing. An
+[overlay camera](../components/camera.md#overlays) layers over the others
+instead.
 
 ## Aspect ratio
 
@@ -294,6 +302,7 @@ draw. It is read-only; register and remove cameras with `addRenderComponent()` a
 | `draw` | `{ source: THREE.WebGPURenderer }` | After the cameras of each frame, before it reaches the canvas |
 | `compiled` | none | When the last pending [pipeline compile](#pipeline-compiles) settles |
 | `deviceLost` | `{ api, message, reason }` | When the GPU device or WebGL context is lost |
+| `cameraCovered` | `{ camera, by }`, two render components | Once per camera, when another one [covers](#cameras-render-components) it on its first frame |
 
 After `deviceLost` the canvas stays blank until the page creates a new
 renderer, so show a reload prompt:

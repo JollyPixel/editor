@@ -13,8 +13,10 @@ import {
 import type { ThreeRenderComponent } from "../../../../src/rendering/ThreeRenderComponent.ts";
 import {
   createFrameSpy,
+  createRegionClearSpy,
   createRenderComponent,
-  createRendererSpy
+  createRendererSpy,
+  RIGHT_HALF
 } from "../helpers.ts";
 
 describe("Systems.Rendering.CameraCompositor", () => {
@@ -26,7 +28,8 @@ describe("Systems.Rendering.CameraCompositor", () => {
   ) {
     const renderer = createRendererSpy();
     const compositor = new CameraCompositor(renderer as any, {
-      frame: createFrameSpy()
+      frame: createFrameSpy(),
+      regionClear: createRegionClearSpy()
     });
     for (const component of components) {
       compositor.add(component);
@@ -85,21 +88,25 @@ describe("Systems.Rendering.CameraCompositor", () => {
     const renderer = render([createRenderComponent(), createRenderComponent()]);
 
     assert.strictEqual(renderer.clear.mock.callCount(), 1);
-    assert.strictEqual(renderer.setScissorTest.mock.callCount(), 0);
+    assert.strictEqual(renderer.setScissor.mock.callCount(), 0);
   });
 
-  test("should scissor and clear per camera as soon as one has a viewport", () => {
+  test("should scissor only the cameras that have a viewport", () => {
     const renderer = render([
+      createRenderComponent(),
       createRenderComponent({
         viewport: { x: 0, y: 0, width: 0.5, height: 1 }
-      }),
-      createRenderComponent()
+      })
     ]);
 
-    assert.strictEqual(renderer.clear.mock.callCount(), 2);
+    assert.strictEqual(renderer.clear.mock.callCount(), 1);
     assert.deepStrictEqual(
-      renderer.setScissor.mock.calls[0].arguments,
-      [0, 0, 400, 600]
+      renderer.setScissor.mock.calls.map((scissor) => scissor.arguments),
+      [[0, 0, 400, 600]]
+    );
+    assert.deepStrictEqual(
+      renderer.setScissorTest.mock.calls.map((scissorTest) => scissorTest.arguments[0]),
+      [false, false, true, false]
     );
     const call = renderer.setViewport.mock.calls.at(-1);
     assert.ok(call);
@@ -110,16 +117,18 @@ describe("Systems.Rendering.CameraCompositor", () => {
     );
   });
 
-  test("should give a camera without a viewport the full canvas", () => {
-    const renderer = render([
-      createRenderComponent({ viewport: { x: 0.5, y: 0, width: 0.5, height: 1 } }),
-      createRenderComponent()
-    ]);
+  test("should erase only the region of a camera that has a viewport", () => {
+    const regionClear = createRegionClearSpy();
+    const compositor = new CameraCompositor(createRendererSpy() as any, {
+      frame: createFrameSpy(),
+      regionClear
+    });
+    compositor.add(createRenderComponent());
+    compositor.add(createRenderComponent({ depth: 1, viewport: RIGHT_HALF }));
 
-    assert.deepStrictEqual(
-      renderer.setScissor.mock.calls[1].arguments,
-      [0, 0, 800, 600]
-    );
+    compositor.render(scene, canvas, null);
+
+    assert.strictEqual(regionClear.draw.mock.callCount(), 1);
   });
 
   test("should not dispose the renderer it borrows", () => {
