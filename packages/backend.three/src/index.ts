@@ -10,6 +10,7 @@ export * from "./ui/index.ts";
 export * from "./utils/index.ts";
 export * from "./rendering/ThreeRenderer.ts";
 export type { ThreeRenderComponent } from "./rendering/ThreeRenderComponent.ts";
+export type { CoveredCamera } from "./rendering/compositing/CameraCovers.ts";
 export * from "./rendering/environment/BakedRoomEnvironment.ts";
 export type {
   PostProcessing,

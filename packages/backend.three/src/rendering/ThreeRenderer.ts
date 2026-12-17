@@ -7,6 +7,7 @@ import { Systems } from "@jolly-pixel/ecs";
 import type { ThreeSceneGraph } from "../scene/ThreeSceneGraph.ts";
 import type { ThreeRenderComponent } from "./ThreeRenderComponent.ts";
 import { CameraCompositor } from "./compositing/CameraCompositor.ts";
+import type { CoveredCamera } from "./compositing/CameraCovers.ts";
 import { FrameHold } from "./compositing/FrameHold.ts";
 import { FrameTarget } from "./compositing/FrameTarget.ts";
 import { SceneLayout } from "./compositing/SceneLayout.ts";
@@ -26,6 +27,9 @@ export type ThreeRendererEvents = Systems.RendererEvents<THREE.WebGPURenderer> &
   presented: () => void;
   deviceLost: (
     info: RendererDeviceLost
+  ) => void;
+  cameraCovered: (
+    covered: CoveredCamera
   ) => void;
 };
 
@@ -152,7 +156,8 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
     this.#source = webGPURenderer;
     this.#adaptivePixelRatio = options.adaptivePixelRatio ?? false;
     this.#compositor = new CameraCompositor(webGPURenderer, {
-      frame: new FrameTarget(webGPURenderer, () => this.emit("compiled"))
+      frame: new FrameTarget(webGPURenderer, () => this.emit("compiled")),
+      onCovered: (covered) => this.emit("cameraCovered", covered)
     });
 
     const { backend } = webGPURenderer;

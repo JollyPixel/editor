@@ -62,9 +62,13 @@ export class UIRenderer<
     this.#fitOverlay();
 
     this.#renderComponent = {
+      get label() {
+        return `${actor.name} (UIRenderer)`;
+      },
       threeCamera: this.camera,
       depth: kRenderDepth,
       viewport: null,
+      overlay: true,
       prepareRender: () => void 0
     };
     world.renderer.addRenderComponent(this.#renderComponent);

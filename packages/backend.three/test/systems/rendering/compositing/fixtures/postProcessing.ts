@@ -15,18 +15,25 @@ export interface ProbeOptions {
   forceWebGL: boolean;
   viewport?: Systems.RenderViewport;
   overlay?: boolean;
+  direct?: boolean;
+  second?: {
+    viewport?: Systems.RenderViewport;
+    overlay?: boolean;
+  };
 }
 
 export interface ProbeResult {
   left: number[];
   right: number[];
+  topRight: number[];
 }
 
 function pixelAt(
   context: CanvasRenderingContext2D,
-  x: number
+  x: number,
+  y = kSize / 2
 ): number[] {
-  return Array.from(context.getImageData(x, kSize / 2, 1, 1).data);
+  return Array.from(context.getImageData(x, y, 1, 1).data);
 }
 
 export async function probe(
@@ -51,10 +58,14 @@ export async function probe(
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   camera.position.z = 1;
   const component: ThreeRenderComponent = {
+    label: "main",
     threeCamera: camera,
     depth: 0,
+    overlay: false,
     viewport: options.viewport ? new Systems.Viewport(options.viewport) : null,
-    postProcessing: (context) => pass(context.scene, context.camera),
+    postProcessing: options.direct ?
+      null :
+      (context) => pass(context.scene, context.camera),
     prepareRender: () => void 0
   };
   const overlay = new THREE.Scene();
@@ -65,6 +76,23 @@ export async function probe(
   overlay.add(marker);
   const compositor = new CameraCompositor(renderer);
   compositor.add(component);
+  if (options.second) {
+    const { viewport, overlay: isOverlay = false } = options.second;
+    const green = new THREE.Mesh(plane.geometry, marker.material);
+    green.position.set(1.9, 0, -5);
+    green.layers.set(1);
+    scene.add(green);
+    const secondCamera = camera.clone();
+    secondCamera.layers.set(1);
+    compositor.add({
+      label: "second",
+      threeCamera: secondCamera,
+      depth: 1,
+      viewport: viewport ? new Systems.Viewport(viewport) : null,
+      overlay: isOverlay,
+      prepareRender: () => void 0
+    });
+  }
   const sample = document.createElement("canvas");
   sample.width = kSize;
   sample.height = kSize;
@@ -106,7 +134,8 @@ export async function probe(
 
     return {
       left: pixelAt(context, kSize / 4),
-      right: pixelAt(context, kSize * 3 / 4)
+      right: pixelAt(context, kSize * 3 / 4, kSize * 5 / 8),
+      topRight: pixelAt(context, kSize * 3 / 4, kSize / 4)
     };
   }
   finally {

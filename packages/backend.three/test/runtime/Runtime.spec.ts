@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
+import { CameraComponent } from "../../src/components/camera/Camera.ts";
 import type { RuntimeOptions } from "../../src/runtime/Runtime.ts";
 import { constructRuntime } from "./helpers/constructRuntime.ts";
 import { FakeRenderer } from "./helpers/FakeRenderer.ts";
@@ -29,28 +30,38 @@ function createRuntime(
   };
 }
 
+function createRecordingLogger() {
+  const lines: string[] = [];
+  const metas: Array<Record<string, unknown> | undefined> = [];
+  function record(
+    line: string,
+    meta?: Record<string, unknown>
+  ): void {
+    lines.push(line);
+    metas.push(meta);
+  }
+  const logger = new Systems.Logger({
+    level: "debug",
+    namespaces: ["*"],
+    adapter: {
+      log: record,
+      warn: record,
+      error: record
+    }
+  }).child({ namespace: "runtime" });
+
+  return {
+    logger,
+    lines,
+    metas
+  };
+}
+
 describe("Runtime device loss", () => {
   stubProperty(globalThis.navigator, "getGamepads", () => []);
 
   test("logs the lost device as an error", () => {
-    const lines: string[] = [];
-    const metas: Array<Record<string, unknown> | undefined> = [];
-    function record(
-      line: string,
-      meta?: Record<string, unknown>
-    ): void {
-      lines.push(line);
-      metas.push(meta);
-    }
-    const logger = new Systems.Logger({
-      level: "debug",
-      namespaces: ["*"],
-      adapter: {
-        log: record,
-        warn: record,
-        error: record
-      }
-    }).child({ namespace: "runtime" });
+    const { logger, lines, metas } = createRecordingLogger();
     const { renderer, dispose } = createRuntime({ logger });
 
     renderer.emit("deviceLost", {
@@ -67,6 +78,32 @@ describe("Runtime device loss", () => {
         api: "WebGPU",
         message: "GPU reset",
         reason: "unknown"
+      }
+    ]);
+    dispose();
+  });
+});
+
+describe("Runtime covered camera", () => {
+  stubProperty(globalThis.navigator, "getGamepads", () => []);
+
+  test("warns with the actors of both cameras", () => {
+    const { logger, lines, metas } = createRecordingLogger();
+    const { runtime, renderer, dispose } = createRuntime({ logger });
+    const camera = runtime.world.createActor("overview")
+      .addComponentAndGet(CameraComponent, { projectionMode: "orthographic" });
+    const by = runtime.world.createActor("player")
+      .addComponentAndGet(CameraComponent);
+
+    renderer.emit("cameraCovered", { camera, by });
+
+    assert.deepStrictEqual(lines, [
+      "[WARN] [runtime] Camera not drawn, another one covers it"
+    ]);
+    assert.deepStrictEqual(metas, [
+      {
+        camera: "overview (OrthographicCamera)",
+        coveredBy: "player (PerspectiveCamera)"
       }
     ]);
     dispose();

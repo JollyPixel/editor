@@ -20,7 +20,9 @@ function component(
   threeCamera.name = name;
 
   return {
+    label: name,
     depth,
+    overlay: false,
     viewport,
     threeCamera,
     prepareRender: () => undefined

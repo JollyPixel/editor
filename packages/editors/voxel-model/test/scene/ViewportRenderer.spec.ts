@@ -14,8 +14,10 @@ function createCamera(
   placed: string[]
 ): ThreeRenderComponent {
   return {
+    label: "camera",
     threeCamera: new THREE.PerspectiveCamera(),
     depth: 3,
+    overlay: true,
     viewport: null,
     prepareRender: () => {
       placed.push("camera");
@@ -50,6 +52,8 @@ describe("ViewportRenderer", () => {
 
     assert.deepEqual(components, [viewport]);
     assert.equal(viewport.depth, 3);
+    assert.equal(viewport.overlay, true);
+    assert.equal(viewport.label, "camera");
     assert.deepEqual(placed, ["camera", "outlines"]);
   });
 

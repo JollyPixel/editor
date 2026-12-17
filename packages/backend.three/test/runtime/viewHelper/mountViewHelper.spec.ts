@@ -244,6 +244,8 @@ function createRenderComponent(
   depth: number
 ): ThreeRenderComponent {
   return {
+    label: "camera",
+    overlay: false,
     threeCamera: new THREE.PerspectiveCamera(),
     depth,
     viewport: null,

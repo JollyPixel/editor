@@ -56,6 +56,12 @@ export interface CameraOptions {
    */
   cullingMask?: LayerMask | number;
   /**
+   * Draws over the earlier cameras, as a HUD does, without the scene
+   * background and without the scene's post-processing.
+   * @default false
+   */
+  overlay?: boolean;
+  /**
    * Whether to automatically add a THREE.AudioListener to the camera for 3D audio.
    * @default false
    */
@@ -83,6 +89,7 @@ export type CameraSettings = Pick<
   | "viewport"
   | "depth"
   | "cullingMask"
+  | "overlay"
 >;
 
 export type ResolvedCameraSettings = Required<
@@ -101,6 +108,7 @@ export const CAMERA_DEFAULTS = {
   viewport: null,
   depth: 0,
   cullingMask: LayerMask.ALL,
+  overlay: false,
   addAudioListener: false,
   postProcessing: null,
   render: true
@@ -151,6 +159,10 @@ export class CameraComponent<
     return this.#projection.camera;
   }
 
+  get label(): string {
+    return `${this.actor.name} (${this.threeCamera.type})`;
+  }
+
   get projection(): CameraProjection {
     return this.#projection;
   }
@@ -169,6 +181,10 @@ export class CameraComponent<
 
   get cullingMask(): LayerMask {
     return this.#settings.cullingMask;
+  }
+
+  get overlay(): boolean {
+    return this.#settings.overlay;
   }
 
   awake(): void {
@@ -258,7 +274,8 @@ function resolveSettings(
     orthographicScale = current.orthographicScale,
     viewport = current.viewport,
     depth = current.depth,
-    cullingMask = current.cullingMask
+    cullingMask = current.cullingMask,
+    overlay = current.overlay
   } = settings;
 
   return {
@@ -271,6 +288,7 @@ function resolveSettings(
       viewport :
       new Systems.Viewport(viewport),
     depth,
-    cullingMask: cullingMask instanceof LayerMask ? cullingMask : new LayerMask(cullingMask)
+    cullingMask: cullingMask instanceof LayerMask ? cullingMask : new LayerMask(cullingMask),
+    overlay
   };
 }

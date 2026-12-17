@@ -72,7 +72,7 @@ describe("Components.CameraDefinition", () => {
 
   test("captures the settings it parses from a live camera", () => {
     const { definition, component } = createCamera("edit");
-    component.configure({ fov: 70, depth: 2 });
+    component.configure({ fov: 70, depth: 2, overlay: true });
 
     const captured = definition.capture(component);
 
@@ -84,7 +84,8 @@ describe("Components.CameraDefinition", () => {
       orthographicScale: 1,
       viewport: { x: 0.5, y: 0, width: 1, height: 1 },
       depth: 2,
-      cullingMask: LayerMask.ALL.bits
+      cullingMask: LayerMask.ALL.bits,
+      overlay: true
     });
   });
 

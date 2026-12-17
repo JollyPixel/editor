@@ -30,7 +30,8 @@ Code: `src/rendering/`, `src/scene/`.
 flowchart TB
     Draw["ThreeRenderer.draw(graph)"] --> Resize["Apply the observed canvas size"]
     Resize --> Order["Cameras by ascending depth"]
-    Order --> Camera{"camera has post-processing?"}
+    Order --> Covered["Skip cameras a later one covers"]
+    Covered --> Camera{"camera has post-processing?"}
     Camera -->|"no"| Direct["Render in its viewport"]
     Camera -->|"yes"| Pipeline["RenderPipeline per camera"]
     Direct --> Frame["FrameTarget<br/>half-float, follows the viewport"]
@@ -41,6 +42,8 @@ flowchart TB
 
 - Three.js copies its own framebuffer to the canvas after every screen
   render, so cameras and overlays draw into `FrameTarget` and it presents once.
+- `THREE.Renderer.clear()` and a color background erase the whole target, so
+  a camera with a viewport erases its region with a `RegionClear` quad.
 - Pipelines compile asynchronously; `compiled` fires when the last settles.
 - `FrameHold` keeps a frame off the canvas while its `SceneLayout` (fog kind,
   environment, sky, post-processing) differs from the last presented one and
