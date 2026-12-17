@@ -16,6 +16,8 @@ import {
   folderTaken,
   heldProjects,
   holdsProject,
+  isMissingFile,
+  projectRoot,
   requireSlug
 } from "./projectEntries.ts";
 import type {
@@ -52,6 +54,8 @@ export interface ProjectListEvents {
 
 export class ProjectList extends EventEmitter<ProjectListEvents>
   implements ProjectRegistry {
+  readonly archives = null;
+
   #file: string;
   #folder: string;
   #changes = new Mutex({ concurrency: 1 });
@@ -114,8 +118,7 @@ export class ProjectList extends EventEmitter<ProjectListEvents>
     slug: string,
     fill: FolderFiller
   ): Promise<string> {
-    requireSlug(slug);
-    const root = path.join(this.#folder, slug);
+    const root = projectRoot(this.#folder, slug);
 
     return this.#change(async(entries) => {
       requireFreeSlug(entries, slug);
@@ -163,6 +166,12 @@ export class ProjectList extends EventEmitter<ProjectListEvents>
     });
   }
 
+  discard(
+    slug: string
+  ): Promise<void> {
+    return this.remove(slug);
+  }
+
   async #change<TResult>(
     apply: (entries: ProjectEntry[]) => TResult | Promise<TResult>
   ): Promise<TResult> {
@@ -184,10 +193,7 @@ async function readList(
     text = await fs.readFile(file, "utf8");
   }
   catch (error) {
-    const isMissing = error instanceof Error &&
-      "code" in error &&
-      error.code === "ENOENT";
-    if (isMissing) {
+    if (isMissingFile(error)) {
       return [];
     }
 

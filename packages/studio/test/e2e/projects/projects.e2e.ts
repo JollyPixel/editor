@@ -149,6 +149,35 @@ test("the owner signs in, then creates, renames, deletes and imports projects", 
   await expect(projects.row("restored")).toContainText("Admin");
 });
 
+test("the owner archives, downloads, restores and deletes a project", async({ page }) => {
+  const projects = new ProjectsPage(page);
+  await projects.goto();
+  await projects.signIn(kOwner);
+  await projects.create("attic");
+  await expect(page).toHaveURL(/\/p\/attic\/$/);
+  await projects.goto();
+
+  await projects.archive("attic");
+  await expect(projects.row("attic")).toHaveCount(0);
+  await projects.showArchived();
+  await expect(projects.archivedRow("attic")).toContainText("Archived");
+  const download = await projects.downloadArchived("attic");
+  expect(download.suggestedFilename()).toBe("attic.zip");
+
+  await projects.create("attic");
+  await expect(page).toHaveURL(/\/p\/attic\/$/);
+  await projects.goto();
+  await projects.showArchived();
+  await projects.restoreAs("attic", "loft");
+  await expect(projects.row("loft")).toContainText("Admin");
+  await expect(projects.archivedRow("attic")).toHaveCount(0);
+
+  await projects.remove("loft");
+  await expect(projects.row("loft")).toHaveCount(0);
+  await projects.showArchived();
+  await expect(projects.archivedRow("loft")).toContainText("Deleted, kept until");
+});
+
 test("the owner removes a member, deletes an account and hands over the server", async({
   page,
   studio,

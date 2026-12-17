@@ -121,6 +121,13 @@ state lives:
   `.jollypixel/project.json` at `/p/<folder name>/`. A folder added while the
   server runs answers without a restart. The server's state lives in
   `<directory>/.jollypixel/`.
+  Archived and deleted projects keep their folder in
+  `<directory>/.jollypixel/archives/<id>/`, beside an `archive.json` that
+  holds their name and, for a deleted one, when it goes for good: after
+  `ARCHIVE_RETENTION_DAYS` (30). The server purges them when it starts, then
+  once a day, except with `inMemory`. A purged project's memberships and tokens
+  are kept while a project file or `archive.json` that may hold the same id
+  cannot be read; the next purge tries again.
 - `ProjectHosting.list(state, folder)` serves the project folders listed in
   `<state>/projects.json` at `/p/<slug>/`, wherever they are on disk.
   `ProjectList.add(root)` lists an existing project under its folder name,
@@ -128,15 +135,15 @@ state lives:
   `ProjectList.createAt(root, fill)` creates one in an empty folder the
   caller picks. A create lists the project only once `fill` has written its
   folder, so a failed fill lists nothing.
-  Deleting a project only removes it from the list, and renaming changes its
-  slug, not its folder. A listed folder that lost its project file is hidden
-  until the file is back. The list file is read on every call, so a change
+  Deleting a project only removes it from the list, no project can be
+  archived, and renaming changes its slug, not its folder. A listed folder
+  that lost its project file is hidden until the file is back. The list file is read on every call, so a change
   another process writes answers without a restart. Its `registry` is the
   `ProjectList`, which emits `changed` after each write it makes.
 
 The server's state holds the accounts. The first account to register owns the
-server: it is an admin of every project, and only it creates, imports, renames
-or deletes projects through `/api/projects/`. While the server has no owner,
+server: it is an admin of every project, and only it creates, imports, renames,
+archives or deletes projects through `/api/projects/`. While the server has no owner,
 `POST /api/accounts/register` registers it outside any project, so a server
 without projects can be claimed. Once it has one, that route answers 409
 `server-claimed`. `login`, `logout` and `me` under `/api/accounts/` work
@@ -148,6 +155,9 @@ projects whose `access.listed` is `true` in their project file and whose join
 mode is not `"invite"`, with their `access`: its `join` mode, `listed` and
 `description`. A signed-in account also sees the
 projects it belongs to or asked to join, and the owner sees every project.
+`archives` lists the archived and deleted projects for the owner, and is empty
+for anyone else. `removal` tells what deleting a project does: `"archive"` keeps
+it among them, `"unlist"` only takes it off the list.
 A visitor creates an account through the `register` route of a listed
 project, under `/p/<slug>/api/accounts/`.
 
@@ -158,8 +168,8 @@ project file a new project starts with (`template`).
 
 `JollyServer.projects` and `ServerBackend.projects` are a `ProjectHost`: they
 manage the hosted projects without an account, for a process embedding the
-server. `remove(slug)` closes an open project before removing it from the
-registry, and `statuses()` gives each project's folder and why it cannot open.
+server. `remove(slug)` closes an open project, then deletes it as the owner
+would, and `statuses()` gives each project's folder and why it cannot open.
 Their `accounts` are the server's `Accounts`, through which such a process
 creates the owner and opens its sessions.
 
@@ -235,8 +245,9 @@ Each project answers these paths at `/`, or under `/p/<slug>/` with
   manifest and pages.
 
 With `ProjectHosting.folder` and `ProjectHosting.list`, `/` redirects to the
-`/projects/` page, and `/api/projects/` lists, creates, imports, renames and
-deletes the hosted projects.
+`/projects/` page, and `/api/projects/` lists, creates, imports, renames,
+archives and deletes the hosted projects. `/api/projects/archives/<id>`
+restores, downloads or deletes an archived one.
 
 The archive download holds every asset plus the settings that move with the
 project: the start scene, physics, the hidden asset kinds, the kind options,

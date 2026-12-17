@@ -17,6 +17,11 @@ import {
 
 // Import Internal Dependencies
 import { ApiEndpoint } from "../api/ApiEndpoint.ts";
+import type { FileDownload } from "../browser/FileDownload.ts";
+import {
+  PROJECT_DOWNLOAD_LABELS,
+  readDownload
+} from "../project/readDownload.ts";
 
 export class ProjectsClient {
   static at(
@@ -117,6 +122,53 @@ export class ProjectsClient {
     await this.#projects.send(PROJECTS_ROUTES.remove, {
       params: {
         slug
+      }
+    });
+  }
+
+  async archive(
+    slug: string
+  ): Promise<void> {
+    await this.#projects.send(PROJECTS_ROUTES.archive, {
+      params: {
+        slug
+      }
+    });
+  }
+
+  async restoreArchived(
+    id: string,
+    slug: string
+  ): Promise<void> {
+    await this.#projects.send(PROJECTS_ROUTES.restoreArchived, {
+      params: {
+        id
+      },
+      body: {
+        slug
+      }
+    });
+  }
+
+  async downloadArchived(
+    id: string
+  ): Promise<FileDownload> {
+    return readDownload(
+      await this.#projects.send(PROJECTS_ROUTES.downloadArchived, {
+        params: {
+          id
+        }
+      }),
+      PROJECT_DOWNLOAD_LABELS
+    );
+  }
+
+  async removeArchived(
+    id: string
+  ): Promise<void> {
+    await this.#projects.send(PROJECTS_ROUTES.removeArchived, {
+      params: {
+        id
       }
     });
   }

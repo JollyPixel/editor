@@ -11,6 +11,7 @@ import {
   DEFAULT_PROJECT_SECTIONS,
   type LoopSection
 } from "#src/project/ProjectSections.ts";
+import { archivedSettings } from "#src/project/node/SettingsArchive.ts";
 import { InvalidSettingsError } from "#src/project/node/errors/InvalidSettingsError.ts";
 import { settingsHarness } from "../../helpers/settingsHarness.ts";
 
@@ -82,7 +83,7 @@ describe("ProjectSettings archive", () => {
     await using target = await settingsHarness();
     const importer = await target.register("Bob");
 
-    await target.settings.restore(importer, source.settings.archived().sections);
+    await target.settings.restore(importer, archivedSettings(source.project).sections);
 
     const restored = target.settings.sections();
     assert.equal(target.voxelMapChunkSize(), 8);
@@ -119,7 +120,7 @@ describe("ProjectSettings archive", () => {
   test("leaves out kinds and kind packages the project lacks", async() => {
     await using harness = await settingsHarness();
     const owner = await harness.register("Alice");
-    const before = harness.settings.archived();
+    const before = archivedSettings(harness.project);
 
     await harness.settings.restore(owner, {
       kinds: {
@@ -134,7 +135,7 @@ describe("ProjectSettings archive", () => {
 
     assert.deepEqual(harness.settings.sections().kindFilter, { hidden: ["voxelmap"] });
     assert.deepEqual(
-      harness.settings.archived().sections.kinds,
+      archivedSettings(harness.project).sections.kinds,
       before.sections.kinds
     );
   });

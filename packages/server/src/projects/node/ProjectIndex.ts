@@ -8,9 +8,12 @@ import { readAssetArchive } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import type {
+  ArchivedProjectSummary,
   ProjectMembership,
+  ProjectRemoval,
   ProjectSummary
 } from "../api.ts";
+import type { Download } from "../../http/node/Download.ts";
 import type {
   HostedBackend,
   HostedProjects,
@@ -40,6 +43,10 @@ export class ProjectIndex {
     this.#memberships = options.memberships;
   }
 
+  get removal(): ProjectRemoval {
+    return this.#projects.removal;
+  }
+
   async list(
     account: Account | null
   ): Promise<ProjectSummary[]> {
@@ -63,6 +70,23 @@ export class ProjectIndex {
         membership,
         access: status.access
       }];
+    });
+  }
+
+  async archives(
+    account: Account | null
+  ): Promise<ArchivedProjectSummary[]> {
+    if (account?.owner !== true || this.removal === "unlist") {
+      return [];
+    }
+
+    return (await this.#projects.archives.list()).map((archive) => {
+      return {
+        id: archive.id,
+        slug: archive.slug,
+        archivedAt: archive.archivedAt,
+        expiresAt: archive.expiresAt
+      };
     });
   }
 
@@ -102,6 +126,40 @@ export class ProjectIndex {
   ): Promise<void> {
     requireServerOwner(account, "deletes");
     await this.#projects.remove(slug);
+  }
+
+  async archive(
+    account: Account,
+    slug: string
+  ): Promise<void> {
+    requireServerOwner(account, "archives");
+    await this.#projects.archive(slug);
+  }
+
+  async restoreArchived(
+    account: Account,
+    id: string,
+    slug: string
+  ): Promise<void> {
+    requireServerOwner(account, "restores");
+    await this.#projects.archives.restore(id, slug);
+  }
+
+  async downloadArchived(
+    account: Account,
+    id: string
+  ): Promise<Download> {
+    requireServerOwner(account, "downloads archived");
+
+    return this.#projects.archives.export(id);
+  }
+
+  async removeArchived(
+    account: Account,
+    id: string
+  ): Promise<void> {
+    requireServerOwner(account, "deletes");
+    await this.#projects.archives.expire(id);
   }
 
   #membershipLookup(

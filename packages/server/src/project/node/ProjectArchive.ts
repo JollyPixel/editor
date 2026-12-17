@@ -4,7 +4,6 @@ import type {
   Member
 } from "@jolly-pixel/accounts";
 import {
-  exportAssetArchive,
   importAssetArchive,
   type ArchiveBackend,
   type AssetArchive,
@@ -12,27 +11,24 @@ import {
 } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
+import type { Download } from "../../http/node/Download.ts";
+import { exportProject } from "./exportProject.ts";
 import type { Project } from "./Project.ts";
 import type { ProjectSettings } from "./ProjectSettings.ts";
 import { readArchivedSettings } from "./SettingsArchive.ts";
 
-// CONSTANTS
-const kArchiveExtension = ".zip";
-
-type ArchivedProjectSettings = Pick<ProjectSettings, "archived" | "restore">;
+type RestoredSettings = Pick<ProjectSettings, "restore">;
 
 export interface ProjectArchiveOptions {
-  project: Pick<Project, "access" | "name">;
+  project: Project;
   backend: ArchiveBackend;
-  settings: ArchivedProjectSettings;
+  settings: RestoredSettings;
 }
 
 export class ProjectArchive {
-  readonly fileName: string;
-
-  #project: Pick<Project, "access">;
+  #project: Project;
   #backend: ArchiveBackend;
-  #settings: ArchivedProjectSettings;
+  #settings: RestoredSettings;
 
   constructor(
     options: ProjectArchiveOptions
@@ -40,22 +36,14 @@ export class ProjectArchive {
     this.#project = options.project;
     this.#backend = options.backend;
     this.#settings = options.settings;
-    this.fileName = `${options.project.name}${kArchiveExtension}`;
   }
 
   async export(
     account: Member
-  ): Promise<Uint8Array> {
+  ): Promise<Download> {
     this.#project.access.projectRights(account.role).require("export");
 
-    const archive = await exportAssetArchive(this.#backend, {
-      project: this.#settings.archived()
-    });
-    if (!archive.ok) {
-      throw archive.val;
-    }
-
-    return archive.val;
+    return exportProject(this.#project, this.#backend);
   }
 
   async restore(

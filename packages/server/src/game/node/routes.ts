@@ -108,14 +108,20 @@ export async function gameRoutes(
   });
   downloadRoute<GameExportQuery>(app, {
     route: exportRoute,
-    fileName: (request) => options.gameExport(request).fileName,
     schema: {
       querystring: gameExportQuerySchema
     },
-    body: (request) => options.gameExport(request).export(
-      signedInAccount(request),
-      request.query.assets
-    )
+    download: async(request) => {
+      const gameExport = options.gameExport(request);
+
+      return {
+        fileName: gameExport.fileName,
+        body: await gameExport.export(
+          signedInAccount(request),
+          request.query.assets
+        )
+      };
+    }
   });
 }
 

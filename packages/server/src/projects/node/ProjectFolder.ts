@@ -2,17 +2,16 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-// Import Third-party Dependencies
-import { STATE_DIRECTORY } from "@jolly-pixel/asset-source";
-
 // Import Internal Dependencies
 import { PROJECT_SLUG_PATTERN } from "../api.ts";
+import { ArchivedProjects } from "./ArchivedProjects.ts";
 import { UnknownProjectError } from "./errors/UnknownProjectError.ts";
 import {
   folderTaken,
   heldProjects,
   holdsProject,
-  requireSlug
+  projectRoot,
+  requireFreeFolder
 } from "./projectEntries.ts";
 import type {
   FolderFiller,
@@ -20,16 +19,16 @@ import type {
   ProjectRegistry
 } from "./ProjectRegistry.ts";
 
-// CONSTANTS
-const kTrashFolder = "trash";
-
 export class ProjectFolder implements ProjectRegistry {
+  readonly archives: ArchivedProjects;
+
   #directory: string;
 
   constructor(
     directory: string
   ) {
     this.#directory = path.resolve(directory);
+    this.archives = new ArchivedProjects(this.#directory);
   }
 
   async resolve(
@@ -66,7 +65,7 @@ export class ProjectFolder implements ProjectRegistry {
     slug: string,
     fill: FolderFiller
   ): Promise<string> {
-    const root = this.#namedRoot(slug);
+    const root = this.#root(slug);
     try {
       await fs.mkdir(root);
     }
@@ -83,10 +82,8 @@ export class ProjectFolder implements ProjectRegistry {
     to: string
   ): Promise<string> {
     const root = await this.#existing(slug);
-    const target = this.#namedRoot(to);
-    if (await pathExists(target)) {
-      throw folderTaken(to);
-    }
+    const target = this.#root(to);
+    await requireFreeFolder(target, to);
     await fs.rename(root, target);
 
     return target;
@@ -95,11 +92,19 @@ export class ProjectFolder implements ProjectRegistry {
   async remove(
     slug: string
   ): Promise<void> {
-    const root = await this.#existing(slug);
-    const trash = path.join(this.#directory, STATE_DIRECTORY, kTrashFolder);
-    await fs.mkdir(trash, { recursive: true });
-    const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
-    await fs.rename(root, path.join(trash, `${slug}-${stamp}`));
+    await this.archives.remove({
+      slug,
+      root: await this.#existing(slug)
+    });
+  }
+
+  async discard(
+    slug: string
+  ): Promise<void> {
+    await fs.rm(await this.#existing(slug), {
+      recursive: true,
+      maxRetries: 3
+    });
   }
 
   async #existing(
@@ -113,30 +118,9 @@ export class ProjectFolder implements ProjectRegistry {
     return root;
   }
 
-  #namedRoot(
-    slug: string
-  ): string {
-    requireSlug(slug);
-
-    return this.#root(slug);
-  }
-
   #root(
     slug: string
   ): string {
-    return path.join(this.#directory, slug);
-  }
-}
-
-async function pathExists(
-  target: string
-): Promise<boolean> {
-  try {
-    await fs.lstat(target);
-
-    return true;
-  }
-  catch {
-    return false;
+    return projectRoot(this.#directory, slug);
   }
 }

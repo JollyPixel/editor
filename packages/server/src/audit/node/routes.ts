@@ -59,9 +59,13 @@ export async function auditRoutes(
     schema: {
       querystring: auditFilterSchema
     },
-    fileName: () => kExportFileName,
-    body: (request) => Promise.resolve(Readable.from(
-      options.feed(request).export(signedInAccount(request), request.query)
-    ))
+    download: async(request) => {
+      return {
+        fileName: kExportFileName,
+        body: Readable.from(
+          options.feed(request).export(signedInAccount(request), request.query)
+        )
+      };
+    }
   });
 }

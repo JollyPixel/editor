@@ -9,6 +9,7 @@ import {
   projectSectionsSchema
 } from "../ProjectSections.ts";
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
+import type { Project } from "./Project.ts";
 
 // CONSTANTS
 const kVersion = 1;
@@ -38,11 +39,33 @@ export interface ArchivedSettings {
 }
 
 export function archivedSettings(
-  sections: Required<ArchivedSections>
+  project: Project
 ): ArchivedSettings {
+  const {
+    kindFilter,
+    game,
+    physics,
+    layers,
+    loop,
+    voxels,
+    links
+  } = project.sections();
+
   return {
     version: kVersion,
-    sections
+    sections: {
+      kinds: project.kindOptions(),
+      access: {
+        description: project.access.toJSON().description
+      },
+      kindFilter,
+      game,
+      physics,
+      layers,
+      loop,
+      voxels,
+      links
+    }
   };
 }
 

@@ -85,6 +85,10 @@ Opens a session for an account without checking its password, for a host that si
 
 The account's memberships in every realm of the database, oldest first, as `{ realmId, role, pending }`. The owner has none: it belongs to every realm. A server lists an account's projects with it without opening them.
 
+### `forgetRealm(id)`
+
+Deletes the memberships, share links, invitations and agent tokens of a realm, for a server that removed the project for good. The accounts stay. Throws while the realm is open.
+
 ### `signOut(requester)`
 
 Closes the session of the requester's cookie and [revokes](#watchrevocationslistener) its account in every open realm. Returns the `Set-Cookie` value that clears the cookie, also when the request had no session.

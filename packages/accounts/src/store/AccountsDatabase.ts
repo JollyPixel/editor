@@ -11,6 +11,7 @@ import { SessionRepository } from "../session/SessionRepository.ts";
 import { selectIssuedCredentials } from "./issuedCredentials.ts";
 import { RealmDatabase } from "./RealmDatabase.ts";
 import {
+  REALM_TABLES,
   SCHEMA_VERSION,
   SQL_SCHEMA
 } from "./schema.ts";
@@ -72,6 +73,16 @@ export class AccountsDatabase implements Disposable {
     realmId: string
   ): RealmDatabase {
     return new RealmDatabase(this.#db, realmId);
+  }
+
+  forgetRealm(
+    realmId: string
+  ): void {
+    this.#db.transaction(() => {
+      for (const table of REALM_TABLES) {
+        this.#db.run(`DELETE FROM ${table} WHERE realm_id = ?`, realmId);
+      }
+    });
   }
 
   issuedBy(

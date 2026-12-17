@@ -1,6 +1,3 @@
-// Import Node.js Dependencies
-import type { Readable } from "node:stream";
-
 // Import Third-party Dependencies
 import type {
   FastifyInstance,
@@ -12,40 +9,45 @@ import { ARCHIVE_MIME_TYPE } from "@jolly-pixel/asset-server/client";
 // Import Internal Dependencies
 import { AttachmentDisposition } from "../AttachmentDisposition.ts";
 import type { ApiRoute } from "../api.ts";
+import type { Download } from "./Download.ts";
 
-interface QueryRoute<TQuery> {
+interface RequestRoute<TQuery, TParams> {
   Querystring: TQuery;
+  Params: TParams;
 }
 
-interface DownloadRoute<TQuery> {
+interface DownloadRoute<TQuery, TParams> {
   route: ApiRoute;
   /**
    * @default ARCHIVE_MIME_TYPE
    */
   type?: string;
-  fileName(
-    request: FastifyRequest<QueryRoute<TQuery>>
-  ): string;
   schema?: FastifySchema;
-  body(
-    request: FastifyRequest<QueryRoute<TQuery>>
-  ): Promise<Uint8Array | Readable>;
+  download(
+    request: FastifyRequest<RequestRoute<TQuery, TParams>>
+  ): Promise<Download>;
 }
 
-export function downloadRoute<TQuery = unknown>(
+export function downloadRoute<TQuery = unknown, TParams = unknown>(
   app: FastifyInstance,
-  download: DownloadRoute<TQuery>
+  options: DownloadRoute<TQuery, TParams>
 ): void {
-  app.route<QueryRoute<TQuery>>({
-    method: download.route.method,
-    url: download.route.path,
-    schema: download.schema,
-    handler: async(request, reply) => reply
-      .type(download.type ?? ARCHIVE_MIME_TYPE)
-      .header(
-        "content-disposition",
-        new AttachmentDisposition(download.fileName(request)).toString()
-      )
-      .send(await download.body(request))
+  const { route, schema, type = ARCHIVE_MIME_TYPE } = options;
+
+  app.route<RequestRoute<TQuery, TParams>>({
+    method: route.method,
+    url: route.path,
+    schema,
+    handler: async(request, reply) => {
+      const { fileName, body } = await options.download(request);
+
+      return reply
+        .type(type)
+        .header(
+          "content-disposition",
+          new AttachmentDisposition(fileName).toString()
+        )
+        .send(body);
+    }
   });
 }

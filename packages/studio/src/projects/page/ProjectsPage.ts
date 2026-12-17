@@ -16,6 +16,8 @@ import type {
   JoinMode
 } from "@jolly-pixel/accounts";
 import type {
+  ArchivedProjectSummary,
+  ProjectRemoval,
   ProjectSummary,
   ProjectsReply
 } from "@jolly-pixel/server";
@@ -23,7 +25,6 @@ import type { ContextMenuEntry } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/avatar";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/context-menu";
-import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/icon";
 import { errorMessage } from "@jolly-pixel/utils";
 
@@ -40,25 +41,46 @@ import {
   projectTile,
   projectTileStyles
 } from "../projectTile.ts";
+import "./ArchivedProjectList.ts";
 import "./ImportProjectDialog.ts";
+import { ProjectActions } from "./ProjectActions.ts";
 import "./ProjectNameDialog.ts";
+import { projectRowStyles } from "./projectRow.styles.ts";
 import { projectsPageStyles } from "./ProjectsPage.styles.ts";
 
 // CONSTANTS
-const kProjectMenu: readonly ContextMenuEntry[] = [
-  {
-    id: "rename",
-    label: "Rename…",
-    icon: "pencil"
-  },
-  "separator",
-  {
-    id: "delete",
-    label: "Delete…",
-    icon: "trash",
-    intent: "danger"
-  }
-];
+const kRenameEntry: ContextMenuEntry = {
+  id: "rename",
+  label: "Rename…",
+  icon: "pencil"
+};
+const kProjectMenus: Record<ProjectRemoval, readonly ContextMenuEntry[]> = {
+  archive: [
+    kRenameEntry,
+    {
+      id: "archive",
+      label: "Archive…",
+      icon: "archive"
+    },
+    "separator",
+    {
+      id: "delete",
+      label: "Delete…",
+      icon: "trash",
+      intent: "danger"
+    }
+  ],
+  unlist: [
+    kRenameEntry,
+    "separator",
+    {
+      id: "unlist",
+      label: "Remove from list…",
+      icon: "trash",
+      intent: "danger"
+    }
+  ]
+};
 const kJoinLabels: Record<JoinMode, JoinLabels> = {
   open: {
     detail: "Open to everyone",
@@ -83,6 +105,7 @@ interface JoinLabels {
 export class ProjectsPage extends LitElement {
   static override styles = [
     projectTileStyles,
+    projectRowStyles,
     projectsPageStyles
   ];
 
@@ -105,6 +128,12 @@ export class ProjectsPage extends LitElement {
   declare _menu: HTMLElementTagNameMap["jolly-context-menu"];
 
   #client = ProjectsClient.at(new URL("../", document.baseURI));
+  #actions = new ProjectActions(this.#client, {
+    taken: () => this.#taken(),
+    askName: (request) => this._projectName.open(request),
+    attempt: (action) => this.#attempt(action),
+    reload: () => this.#reload()
+  });
   #menuSlug = "";
 
   constructor() {
@@ -127,7 +156,7 @@ export class ProjectsPage extends LitElement {
       <jolly-context-menu
         label="Project actions"
         align="end"
-        .items=${kProjectMenu}
+        .items=${kProjectMenus[this._reply?.removal ?? "archive"]}
         @jolly-context-action=${this.#onMenuAction}
       ></jolly-context-menu>
     `;
@@ -157,12 +186,26 @@ export class ProjectsPage extends LitElement {
         </div>
       `;
     }
-    const { account, projects } = reply;
+    const { account, projects, archives } = reply;
 
     return html`
       ${this.#header(account)}
       ${this.#alert()}
-      <div class="board">${this.#board(account, projects)}</div>
+      <div class="board">
+        ${this.#board(account, projects)}
+        ${this.#archived(archives)}
+      </div>
+    `;
+  }
+
+  #archived(
+    archives: readonly ArchivedProjectSummary[]
+  ): TemplateResult | typeof nothing {
+    return archives.length === 0 ? nothing : html`
+      <studio-archived-projects
+        .archives=${archives}
+        .actions=${this.#actions}
+      ></studio-archived-projects>
     `;
   }
 
@@ -363,54 +406,26 @@ export class ProjectsPage extends LitElement {
   ): void => {
     switch (event.detail.id) {
       case "rename":
-        this.#rename(this.#menuSlug);
+        void this.#actions.rename(this.#menuSlug);
+        break;
+      case "archive":
+        void this.#actions.archive(this.#menuSlug);
         break;
       case "delete":
-        void this.#remove(this.#menuSlug);
+        void this.#actions.remove(this.#menuSlug);
+        break;
+      case "unlist":
+        void this.#actions.unlist(this.#menuSlug);
         break;
     }
   };
 
-  #rename(
-    slug: string
-  ): void {
-    void this._projectName.open({
-      heading: `Rename "${slug}"`,
-      icon: "pencil",
-      confirmLabel: "Rename",
-      pendingLabel: "Renaming…",
-      slug,
-      taken: this.#taken().filter((other) => other !== slug),
-      submit: async(to) => {
-        await this.#client.rename(slug, to);
-        void this.#refresh();
-      }
-    });
-  }
-
-  async #remove(
-    slug: string
-  ): Promise<void> {
-    const confirmed = await showConfirm({
-      title: `Delete the project "${slug}"?`,
-      message: "Its folder moves to the trash of the server's state folder, " +
-        "from where it can be moved back by hand.",
-      confirmLabel: "Delete",
-      danger: true
-    });
-    if (!confirmed) {
-      return;
-    }
-    await this.#attempt(async() => {
-      await this.#client.remove(slug);
-      this._reply = await this.#client.list();
-    });
+  async #reload(): Promise<void> {
+    this._reply = await this.#client.list();
   }
 
   async #refresh(): Promise<void> {
-    await this.#attempt(async() => {
-      this._reply = await this.#client.list();
-    });
+    await this.#attempt(() => this.#reload());
   }
 
   async #signIn(
@@ -436,14 +451,14 @@ export class ProjectsPage extends LitElement {
 
         return;
       }
-      this._reply = await this.#client.list();
+      await this.#reload();
     });
   }
 
   readonly #signOut = async(): Promise<void> => {
     await this.#attempt(async() => {
       await this.#client.accounts.logout();
-      this._reply = await this.#client.list();
+      await this.#reload();
     });
   };
 

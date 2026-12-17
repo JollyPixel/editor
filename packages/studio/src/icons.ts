@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import { registerIcon } from "@jolly-pixel/ui";
 
+// Import Internal Dependencies
+import "./archiveIcon.ts";
+
 registerIcon("folder", `
   <path d="M6 15 a3 3 0 0 1 3 -3 H23 L28 17 H55 a3 3 0 0 1 3 3 V52 a3 3 0 0 1 -3 3 H9 a3 3 0 0 1 -3 -3 Z" fill="#2b1d16" stroke="#2b1d16" stroke-width="5" stroke-linejoin="round" />
   <rect x="6" y="25" width="52" height="30" rx="3" fill="#2b1d16" stroke="#2b1d16" stroke-width="5" stroke-linejoin="round" />
@@ -419,22 +422,6 @@ registerIcon("mobile", `
     fill="none"
   />
 `, { tone: "lime" });
-
-registerIcon("archive", `
-  <path
-    class="tone-wash"
-    d="M4 9h16v11H4Z"
-  />
-  <path
-    class="tone-ink"
-    d="M3 4h18v5H3ZM4 9v11h16V9M10 13h4"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    fill="none"
-  />
-`, { tone: "amber" });
 
 registerIcon("bug", `
   <path

@@ -30,12 +30,29 @@ export const PROJECTS_ROUTES = {
   import: {
     method: "POST",
     path: ":slug/import"
+  },
+  archive: {
+    method: "POST",
+    path: ":slug/archive"
+  },
+  restoreArchived: {
+    method: "POST",
+    path: "archives/:id/restore"
+  },
+  downloadArchived: {
+    method: "GET",
+    path: "archives/:id/download"
+  },
+  removeArchived: {
+    method: "DELETE",
+    path: "archives/:id"
   }
 } as const satisfies Record<string, ApiRoute>;
 export const PROJECT_PAGES_PREFIX = "/p/";
 export const PROJECTS_PAGE_DIR = "projects";
 export const PROJECT_SLUG_PATTERN = /^[A-Za-z0-9][\w.-]*$/;
 export const PROJECT_SLUG_MAX_LENGTH = 64;
+export const ARCHIVE_RETENTION_DAYS = 30;
 
 export const projectMembershipSchema = z.discriminatedUnion("status", [
   z.object({
@@ -60,10 +77,28 @@ export const projectSummarySchema = z.object({
   access: projectAccessSummarySchema.nullable()
 });
 
+export const archivedProjectSummarySchema = z.object({
+  id: z.uuid(),
+  slug: z.string(),
+  archivedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime().nullable()
+});
+
+export const projectRemovalSchema = z.enum([
+  "archive",
+  "unlist"
+]);
+
 export const projectsReplySchema = z.object({
   account: accountSchema.nullable(),
   claimed: z.boolean(),
-  projects: z.array(projectSummarySchema)
+  projects: z.array(projectSummarySchema),
+  archives: z.array(archivedProjectSummarySchema),
+  removal: projectRemovalSchema
+});
+
+export const archiveRefSchema = z.object({
+  id: z.uuid()
 });
 
 export const projectRefSchema = z.object({
@@ -73,5 +108,10 @@ export const projectRefSchema = z.object({
 export type ProjectMembership = z.infer<typeof projectMembershipSchema>;
 export type ProjectAccessSummary = z.infer<typeof projectAccessSummarySchema>;
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
+export type ArchivedProjectSummary = z.infer<
+  typeof archivedProjectSummarySchema
+>;
+export type ProjectRemoval = z.infer<typeof projectRemovalSchema>;
+export type ArchiveRef = z.infer<typeof archiveRefSchema>;
 export type ProjectsReply = z.infer<typeof projectsReplySchema>;
 export type ProjectRef = z.infer<typeof projectRefSchema>;
