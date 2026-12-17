@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Import Internal Dependencies
 import { BenchmarkConfig } from "./config.ts";
 import {

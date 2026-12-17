@@ -22,7 +22,7 @@ export const noComments: Rule = {
   meta: {
     type: "suggestion",
     docs: {
-      description: "Disallow comments except headers, bare directives, licenses and interface property JSDoc"
+      description: "Disallow comments except shebangs, headers, directives, licenses and property JSDoc"
     },
     messages: {
       comment: "Remove this comment: names, signatures and docs/*.md carry the meaning."
@@ -47,6 +47,7 @@ export const noComments: Rule = {
 
         for (const comment of sourceCode.getAllComments()) {
           const allowed =
+            comment.type === "Shebang" ||
             kAllowed.some((pattern) => pattern.test(comment.value)) ||
             (isTypeTest && kTypeTestDirective.test(comment.value)) ||
             propertyDocs.has(comment.range[0]) ||

@@ -11,7 +11,7 @@ oxlint's `RuleTester`.
 - `err-declared-error`: the error passed to `Err()` is built in its own `const`.
 - `errors-in-errors-folder` (`src/` only): classes extending `*Error` live in
   an `errors/` folder.
-- `no-comments`: only import headers, `// CONSTANTS`, bare `eslint`/`oxlint`
+- `no-comments`: only shebangs, import headers, `// CONSTANTS`, bare `eslint`/`oxlint`
   and `@ts-` directives, leading license blocks, JSDoc on interface or type
   literal properties, and a lone `@type`/`@satisfies` JSDoc tag. In `*.tst.ts`
   files, `@ts-expect-error` keeps the error fragment tstyche requires.
