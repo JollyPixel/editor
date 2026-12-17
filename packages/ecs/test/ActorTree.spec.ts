@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import type { Actor } from "../src/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 function createTree() {
-  const world = createHeadlessWorld();
+  const world = new HeadlessWorld();
   const { tree } = world.sceneManager;
 
   return {

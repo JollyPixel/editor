@@ -193,25 +193,25 @@ export class SceneBinding
   expandedActors(
     instanceId: string
   ): IterableIterator<SceneActorView> {
-    return this.#instance.expandedActors(instanceId);
+    return this.#instance.expansion.actors(instanceId);
   }
 
   expandedActor(
     id: string
   ): SceneActorView | null {
-    return this.#instance.expandedActor(id);
+    return this.#instance.expansion.actor(id);
   }
 
   instanceComponents(
     instanceId: string
   ): IterableIterator<SceneComponentView> {
-    return this.#instance.instanceComponents(instanceId);
+    return this.#instance.expansion.ownComponents(instanceId);
   }
 
   instanceActors(
     instanceId: string
   ): IterableIterator<SceneActorView> {
-    return this.#instance.instanceActors(instanceId);
+    return this.#instance.expansion.ownActors(instanceId);
   }
 
   actorEntry(
@@ -223,7 +223,7 @@ export class SceneBinding
   componentEntry(
     id: string
   ): SceneComponentView | null {
-    return this.#document.tree.component(id) ?? this.#instance.expandedComponent(id);
+    return this.#document.tree.component(id) ?? this.#instance.expansion.component(id);
   }
 
   worldBounds(
@@ -510,7 +510,7 @@ export class SceneBinding
   }
 
   #actorsChanged(): void {
-    this.#prefabs.retain(this.#instance.prefabSceneIds());
+    this.#prefabs.retain(this.#instance.expansion.sceneIds());
     this.#batches.sync(this.#document.tree);
     this.emit("actorsChange");
   }

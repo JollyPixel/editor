@@ -9,29 +9,21 @@ import type {
 } from "../World.ts";
 import type { Scene } from "./Scene.ts";
 import type { Logger } from "../Logger.ts";
-import { ManagedSceneLoad } from "./ManagedSceneLoad.ts";
 import { ActorRegistry } from "./ActorRegistry.ts";
-import { AppendedScenes } from "./AppendedScenes.ts";
-import type {
-  SceneLoad,
-  SceneLoadOptions
+import {
+  ManagedSceneLoad,
+  type SceneLoad,
+  type SceneLoadOptions
 } from "./SceneLoad.ts";
 import type { SceneGraph } from "./SceneGraph.ts";
 import type { SceneSource } from "./SceneSource.ts";
 import type { BackendSceneGraph } from "../SceneBackend.ts";
 
 export type SceneEvents<TContext = WorldDefaultContext> = {
-  awake: () => void;
   sceneChanged: (
     scene: Scene<TContext>
   ) => void;
   sceneDestroyed: (
-    scene: Scene<TContext>
-  ) => void;
-  sceneAppended: (
-    scene: Scene<TContext>
-  ) => void;
-  sceneRemoved: (
     scene: Scene<TContext>
   ) => void;
   sceneLoadRequested: (
@@ -49,13 +41,11 @@ export class SceneManager<
   readonly actors: ActorRegistry<TContext>;
   sceneSource: SceneSource<TContext> | null = null;
 
-  #currentScene: Scene<TContext> | null = null;
-  #sceneStartPending = false;
   #world: World<any, TContext>;
   #logger: Logger;
-
-  #replacementLoad: ManagedSceneLoad<TContext> | null = null;
-  #appended: AppendedScenes<TContext>;
+  #load: ManagedSceneLoad<TContext> | null = null;
+  #currentScene: Scene<TContext> | null = null;
+  #startPending = false;
 
   constructor(
     world: World<any, TContext>,
@@ -68,15 +58,6 @@ export class SceneManager<
     });
     this.graph = graph as BackendSceneGraph;
     this.actors = new ActorRegistry(graph);
-    this.#appended = new AppendedScenes(
-      this.actors,
-      (scene) => {
-        this.#logger.debug("Removing appended scene", {
-          scene: scene.name
-        });
-        this.emit("sceneRemoved", scene);
-      }
-    );
   }
 
   get tree() {
@@ -87,33 +68,28 @@ export class SceneManager<
     return this.#currentScene;
   }
 
-  get hasPendingScene(): boolean {
-    return this.#replacementLoad?.activatable ?? false;
-  }
-
   get sceneLoad(): SceneLoad<TContext> | null {
-    return this.#replacementLoad;
+    return this.#load;
   }
 
   awake() {
     this.actors.awake();
-    this.emit("awake");
   }
 
   loadScene(
     scene: Scene<TContext>,
     options: SceneLoadOptions = {}
   ): SceneLoad<TContext> {
-    this.#replacementLoad?.cancel();
+    this.#load?.cancel();
 
     const load = new ManagedSceneLoad(
       scene,
       options,
       (changed) => this.emit("sceneLoadChanged", changed)
     );
-    this.#replacementLoad = load;
+    this.#load = load;
     this.emit("sceneLoadRequested", load);
-    this.#startSceneLoad(load);
+    load.run(this.#world.assetCoordinator);
 
     return load;
   }
@@ -129,184 +105,32 @@ export class SceneManager<
     return this.loadScene(this.sceneSource.scene(ref), options);
   }
 
-  appendScene(
-    scene: Scene<TContext>,
-    options: SceneLoadOptions = {}
-  ): SceneLoad<TContext> {
-    const load = new ManagedSceneLoad(
-      scene,
-      options,
-      (changed) => this.emit("sceneLoadChanged", changed)
-    );
-    this.#appended.request(load);
-    this.emit("sceneLoadRequested", load);
-    this.#startSceneLoad(load);
-
-    return load;
-  }
-
-  #startSceneLoad(
-    load: ManagedSceneLoad<TContext>
-  ): void {
-    try {
-      const preparing = load.scene.prepare();
-      if (preparing === undefined) {
-        this.#loadSceneAssets(load);
-      }
-      else {
-        void preparing
-          .then(() => this.#loadSceneAssets(load))
-          .catch((value: unknown) => load.fail(toError(value)));
-      }
-    }
-    catch (value: unknown) {
-      load.fail(toError(value));
-    }
-  }
-
-  #loadSceneAssets(
-    load: ManagedSceneLoad<TContext>
-  ): void {
-    if (load.status !== "requested") {
-      return;
-    }
-
-    const coordinator = this.#world.assetCoordinator;
-    const batch = coordinator.loadBatch(
-      load.scene.assetsToLoad(coordinator),
-      {
-        onProgress: (progress) => load.report(progress)
-      }
-    );
-    load.start(batch.completed, batch.total);
-
-    if (batch.status === "ready") {
-      load.ready();
-    }
-    else {
-      void batch.done.then(
-        () => load.ready(),
-        (value: unknown) => load.fail(toError(value))
-      );
-    }
-  }
-
-  #activateScene(
-    scene: Scene<TContext>
-  ): void {
-    this.#appended.cancelLoads();
-
-    if (this.#currentScene !== null) {
-      this.#teardownCurrentScene(this.#currentScene);
-    }
-
-    this.#logger.info("Scene changed", {
-      scene: scene.name
-    });
-
-    scene.world = this.#world;
-    this.#currentScene = scene;
-
-    scene.awake();
-    this.awake();
-
-    this.#sceneStartPending = true;
-    this.emit("sceneChanged", scene);
-  }
-
-  #teardownCurrentScene(
-    scene: Scene<TContext>
-  ): void {
-    this.#logger.debug("Tearing down current scene", {
-      scene: scene.name
-    });
-
-    this.#appended.clear();
-
-    this.emit("sceneDestroyed", scene);
-    scene.destroy();
-
-    this.actors.clear();
-  }
-
-  #activateAppendedScene(
-    scene: Scene<TContext>
-  ): void {
-    this.#logger.debug(
-      "Appending scene",
-      { scene: scene.name }
-    );
-
-    this.#appended.activate(scene, this.#world);
-    this.emit("sceneAppended", scene);
-  }
-
   unloadScene(
     scene: Scene<TContext>
   ): void {
-    if (this.#replacementLoad?.scene === scene) {
-      this.#replacementLoad.cancel();
+    if (this.#load?.scene === scene) {
+      this.#load.cancel();
     }
-    if (this.#currentScene !== scene) {
-      return;
+    if (this.#currentScene === scene) {
+      this.#teardown(scene);
+      this.#currentScene = null;
+      this.#startPending = false;
     }
-
-    this.#appended.cancelLoads();
-    this.#teardownCurrentScene(scene);
-    this.#currentScene = null;
-    this.#sceneStartPending = false;
-  }
-
-  removeScene(scene: Scene<TContext>): void;
-  removeScene(name: string): void;
-  removeScene(
-    target: Scene<TContext> | string
-  ): void {
-    this.#appended.remove(
-      typeof target === "string" ?
-        (scene) => scene.name === target :
-        (scene) => scene === target
-    );
-  }
-
-  findScene(
-    id: number
-  ): Scene<TContext> | null {
-    return this.#appended.find(id);
-  }
-
-  scenesNamed(
-    name: string
-  ): Scene<TContext>[] {
-    return [...this.#appended.named(name)];
   }
 
   beginFrame() {
-    this.#activateReadyLoads();
+    const load = this.#load;
+    if (load?.activatable) {
+      this.#activate(load.scene);
+      load.activate();
+    }
 
-    if (this.#sceneStartPending) {
-      this.#sceneStartPending = false;
+    if (this.#startPending) {
+      this.#startPending = false;
       this.#currentScene?.start();
     }
 
-    this.#appended.startPending();
-
     this.actors.beginFrame();
-  }
-
-  #activateReadyLoads(): void {
-    const replacement = this.#replacementLoad;
-    if (replacement?.activatable) {
-      this.#activateScene(replacement.scene);
-      replacement.activate();
-
-      return;
-    }
-
-    for (const load of this.#appended.takeActivatable()) {
-      this.#activateAppendedScene(load.scene);
-      load.activate();
-    }
   }
 
   fixedUpdate(
@@ -315,7 +139,6 @@ export class SceneManager<
   ) {
     this.actors.fixedUpdate(deltaTime, stepIndex);
     this.#currentScene?.fixedUpdate(deltaTime, stepIndex);
-    this.#appended.fixedUpdate(deltaTime, stepIndex);
   }
 
   update(
@@ -324,7 +147,6 @@ export class SceneManager<
   ) {
     this.actors.update(deltaTime, alpha);
     this.#currentScene?.update(deltaTime, alpha);
-    this.#appended.update(deltaTime, alpha);
   }
 
   endFrame() {
@@ -336,10 +158,38 @@ export class SceneManager<
   ): Actor<TContext> | null {
     return this.tree.findActor(name);
   }
-}
 
-function toError(
-  value: unknown
-): Error {
-  return value instanceof Error ? value : new Error(String(value));
+  #activate(
+    scene: Scene<TContext>
+  ): void {
+    if (this.#currentScene !== null) {
+      this.#teardown(this.#currentScene);
+    }
+
+    this.#logger.info("Scene changed", {
+      scene: scene.name
+    });
+
+    scene.world = this.#world;
+    this.#currentScene = scene;
+
+    scene.awake();
+    this.actors.awake();
+
+    this.#startPending = true;
+    this.emit("sceneChanged", scene);
+  }
+
+  #teardown(
+    scene: Scene<TContext>
+  ): void {
+    this.#logger.debug("Tearing down current scene", {
+      scene: scene.name
+    });
+
+    this.emit("sceneDestroyed", scene);
+    scene.destroy();
+
+    this.actors.clear();
+  }
 }

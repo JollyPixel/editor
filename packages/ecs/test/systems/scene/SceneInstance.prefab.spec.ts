@@ -228,7 +228,7 @@ describe("Systems.SceneInstance prefabs", () => {
       overrides: { actors: { "t/trunk": { name: "Oak" } } }
     })]);
 
-    const expanded = [...instance.expandedActors("g")];
+    const expanded = [...instance.expansion.actors("g")];
 
     assert.deepEqual(
       expanded.map(({ id, parentId, name }) => [id, parentId, name]),
@@ -251,15 +251,15 @@ describe("Systems.SceneInstance prefabs", () => {
       components: { "t/leaf": { data: { label: "birch" } } }
     });
 
-    assert.strictEqual(instance.expandedActor("g/t/trunk")?.name, "Birch");
-    assert.deepEqual(instance.expandedComponent("g/t/leaf")?.data, { label: "birch" });
-    assert.strictEqual(instance.expandedActor("g/t/branch"), null);
-    assert.strictEqual(instance.expandedActor("g"), null);
+    assert.strictEqual(instance.expansion.actor("g/t/trunk")?.name, "Birch");
+    assert.deepEqual(instance.expansion.component("g/t/leaf")?.data, { label: "birch" });
+    assert.strictEqual(instance.expansion.actor("g/t/branch"), null);
+    assert.strictEqual(instance.expansion.actor("g"), null);
 
     instance.remove("g");
 
-    assert.strictEqual(instance.expandedActor("g/t/trunk"), null);
-    assert.strictEqual(instance.expandedComponent("g/t/leaf"), null);
+    assert.strictEqual(instance.expansion.actor("g/t/trunk"), null);
+    assert.strictEqual(instance.expansion.component("g/t/leaf"), null);
   });
 
   test("finds an expanded component whose definition built nothing", () => {
@@ -279,7 +279,7 @@ describe("Systems.SceneInstance prefabs", () => {
     instance.add([prefabInstance("t", "tree")]);
 
     assert.strictEqual(instance.component("t/seed"), null);
-    assert.deepEqual(instance.expandedComponent("t/seed")?.data, { label: "oak" });
+    assert.deepEqual(instance.expansion.component("t/seed")?.data, { label: "oak" });
   });
 
   test("lists each scene its instances expand once, and forgets the scenes of removed instances", () => {
@@ -290,11 +290,11 @@ describe("Systems.SceneInstance prefabs", () => {
     const { instance } = createInstance("edit", { prefabs: prefabs(scenes) });
     instance.add([prefabInstance("a", "tree"), prefabInstance("g", "grove")]);
 
-    assert.deepEqual([...instance.prefabSceneIds()], ["tree", "grove"]);
+    assert.deepEqual([...instance.expansion.sceneIds()], ["tree", "grove"]);
 
     instance.remove("a");
     instance.remove("g");
 
-    assert.deepEqual([...instance.prefabSceneIds()], []);
+    assert.deepEqual([...instance.expansion.sceneIds()], []);
   });
 });

@@ -249,9 +249,9 @@ an inactive parent pauses it.
 
 ## Persistent actors
 
-A scene change, or removing an appended scene, destroys every actor except
-root actors with `persistent: true` (option or property). They keep their
-children, components and state. Destroy them yourself when no longer needed.
+A scene change destroys every actor except root actors with
+`persistent: true` (option or property). They keep their children, components
+and state. Destroy them yourself when no longer needed.
 
 ```ts
 const player = world.createActor("Player", { persistent: true });

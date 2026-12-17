@@ -2,14 +2,12 @@
 import {
   describe,
   test,
-  mock,
-  beforeEach
+  mock
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Actor, ActorComponent } from "../src/actor/index.ts";
-import { Scene } from "../src/systems/scene/Scene.ts";
 import {
   ConcreteScene,
   createSceneSetup,
@@ -17,10 +15,6 @@ import {
 } from "./helpers/scene/sceneSetup.ts";
 
 describe("Scene", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
-
   describe("scene activation", () => {
     test("injects world reference into the scene before awake", () => {
       const { sm, world } = createSceneSetup();

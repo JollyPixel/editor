@@ -2,7 +2,6 @@
 import {
   describe,
   test,
-  beforeEach,
   mock
 } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +14,6 @@ import {
 } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import { Scene } from "../src/systems/scene/Scene.ts";
 import { createSceneAssets } from "./helpers/scene/sceneAssets.ts";
 import {
   ConcreteScene,
@@ -31,10 +29,6 @@ class PreparingScene extends ConcreteScene {
 }
 
 describe("Scene", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
-
   describe("loadScene", () => {
     test("returns a ready load and queues asset-free scenes", () => {
       const { sm } = createSceneSetup();
@@ -44,7 +38,6 @@ describe("Scene", () => {
 
       assert.strictEqual(load.scene, scene);
       assert.strictEqual(load.status, "ready");
-      assert.strictEqual(sm.hasPendingScene, true);
       assert.strictEqual(sm.sceneLoad, load);
     });
 
@@ -60,7 +53,6 @@ describe("Scene", () => {
       sm.beginFrame();
       assert.strictEqual(sm.currentScene, scene);
       assert.strictEqual(load.status, "active");
-      assert.strictEqual(sm.hasPendingScene, false);
       assert.strictEqual(scene.awakeSpy.mock.calls.length, 1);
       assert.strictEqual(scene.startSpy.mock.calls.length, 1);
     });
@@ -76,10 +68,8 @@ describe("Scene", () => {
 
       assert.strictEqual(load.status, "ready");
       assert.strictEqual(sm.currentScene, null);
-      assert.strictEqual(sm.hasPendingScene, false);
 
       load.allowActivation();
-      assert.strictEqual(sm.hasPendingScene, true);
 
       sm.beginFrame();
       assert.strictEqual(load.status, "active");
@@ -98,7 +88,6 @@ describe("Scene", () => {
       assert.strictEqual(load.status, "loading");
       assert.strictEqual(load.completed, 0);
       assert.strictEqual(load.total, 2);
-      assert.strictEqual(sm.hasPendingScene, false);
 
       assets.loader.resolve("a");
       await setImmediate();
@@ -109,7 +98,6 @@ describe("Scene", () => {
       await load.done;
       assert.strictEqual(load.status, "ready");
       assert.strictEqual(load.completed, 2);
-      assert.strictEqual(sm.hasPendingScene, true);
     });
 
     test("keeps a manually allowed load waiting until assets are ready", async() => {
@@ -189,7 +177,6 @@ describe("Scene", () => {
       assert.ok(load.error instanceof AssetBatchLoadError);
       assert.strictEqual(load.error.failures[0]?.error, error);
       assert.strictEqual(sm.currentScene, null);
-      assert.strictEqual(sm.hasPendingScene, false);
     });
   });
 

@@ -1,16 +1,11 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  beforeEach
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Actor } from "../../../src/actor/Actor.ts";
 import { LayerMask } from "../../../src/actor/LayerMask.ts";
 import { ActorComponent } from "../../../src/actor/ActorComponent.ts";
-import { Scene } from "../../../src/systems/scene/Scene.ts";
 import {
   ComponentDefinitions,
   FileScene,
@@ -123,10 +118,6 @@ async function load(
 }
 
 describe("Systems.FileScene capture", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
-
   test("writes every live actor back with file ids, data and asset slots", async() => {
     const level = createLevel();
     const { sm, world, scene } = await load(level.file, level);

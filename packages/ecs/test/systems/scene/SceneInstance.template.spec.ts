@@ -102,10 +102,10 @@ describe("Systems.SceneInstance templates", () => {
     assert.ok(needles);
     assert.strictEqual(needles.actor, instance.actor("b"));
     assert.deepEqual(
-      [...instance.instanceComponents("a")].map(({ id }) => id),
+      [...instance.expansion.ownComponents("a")].map(({ id }) => id),
       ["a/needles"]
     );
-    assert.deepEqual(instance.expandedComponent("a/needles")?.data, { label: "green" });
+    assert.deepEqual(instance.expansion.component("a/needles")?.data, { label: "green" });
   });
 
   test("lists the actors an instance expands itself, without those of nested instances", () => {
@@ -127,14 +127,14 @@ describe("Systems.SceneInstance templates", () => {
     instance.add([templateInstance("a", "pine")]);
 
     assert.deepEqual(
-      [...instance.instanceActors("a")].map(({ id }) => id),
+      [...instance.expansion.ownActors("a")].map(({ id }) => id),
       ["a/trunk", "a/cone"]
     );
     assert.deepEqual(
-      [...instance.expandedActors("a")].map(({ id }) => id),
+      [...instance.expansion.actors("a")].map(({ id }) => id),
       ["a/trunk", "a/cone", "a/cone/pebble"]
     );
-    assert.deepEqual([...instance.instanceActors("missing")], []);
+    assert.deepEqual([...instance.expansion.ownActors("missing")], []);
   });
 
   test("applies overrides to the template components and actors", () => {
@@ -197,6 +197,24 @@ describe("Systems.SceneInstance templates", () => {
     assert.strictEqual(stumpActor.parent, instance.actor("a"));
   });
 
+  test("finds the file of a template component while it is being built", () => {
+    const { instance } = createInstance("edit", {
+      templates: sceneTemplates({
+        templates: [templateFile("pine", {
+          components: [createComponentFile("needles", "Tag")]
+        })]
+      })
+    });
+    const found: (string | undefined)[] = [];
+    instance.on("componentBuilt", ({ id }) => {
+      found.push(instance.expansion.component(id)?.id);
+    });
+
+    instance.add([templateInstance("a", "pine")]);
+
+    assert.deepEqual(found, ["a/needles"]);
+  });
+
   test("leaves an instance of a missing template as a plain actor", () => {
     const { instance } = createInstance("edit");
 
@@ -206,7 +224,7 @@ describe("Systems.SceneInstance templates", () => {
 
     assert.ok(instance.actor("a") !== null);
     assert.ok(instance.component("own") !== null);
-    assert.deepEqual([...instance.instanceComponents("a")], []);
+    assert.deepEqual([...instance.expansion.ownComponents("a")], []);
   });
 
   test("stops a template that holds an instance of itself", () => {
@@ -241,11 +259,11 @@ describe("Systems.SceneInstance templates", () => {
     instance.add([templateInstance("c", "cairn", { scene: "library" })]);
 
     assert.strictEqual(tagLabel(instance.component("c/base/stone")), "granite");
-    assert.deepEqual(instance.expandedActor("c/base")?.template, {
+    assert.deepEqual(instance.expansion.actor("c/base")?.template, {
       id: "rock",
       scene: { id: "library", kind: "scene" }
     });
-    assert.deepEqual([...instance.prefabSceneIds()], ["library"]);
+    assert.deepEqual([...instance.expansion.sceneIds()], ["library"]);
   });
 
   test("lists the template components with the instance when expanding a scene file", () => {

@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { createHeadlessWorld } from "../../helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../../../src/systems/HeadlessWorld.ts";
 import { Actor } from "../../../src/actor/index.ts";
 import { UpdateProbe } from "../../helpers/actor/updateProbe.ts";
 
@@ -11,7 +11,7 @@ import { UpdateProbe } from "../../helpers/actor/updateProbe.ts";
 const kDeltaTime = 16.67;
 
 function createFrames() {
-  const world = createHeadlessWorld();
+  const world = new HeadlessWorld();
   const { sceneManager } = world;
 
   return {

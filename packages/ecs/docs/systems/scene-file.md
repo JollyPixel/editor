@@ -135,15 +135,11 @@ type ScenePrefabFile = Pick<SceneFile, "actors">;
   so a cycle stops instead of recursing.
 - Nothing writes back to the referenced scene.
 
-`expandedSceneActors(actors, prefabs, sceneId?)` yields each actor of
-`actors`, followed by the actors its instance expands, nested instances
-included, with path ids and overrides applied. `sceneId` names the scene of
-`actors`, so an instance of it is never expanded. `NO_SCENE_PREFABS` finds no
-scene.
-
-`expandedSceneFile(file, prefabs, sceneId?)` does the same for the actors of
-a `ScenePrefabFile`, and also expands the instances of the file's own
-`templates`. A [template instance](#template-instances) comes with its
+`expandedSceneFile(file, prefabs?, sceneId?)` returns each actor of `file`,
+followed by the actors its instance expands, nested instances included, with
+path ids and overrides applied. `sceneId` names the scene of `file`, so an
+instance of it is never expanded. The instances of the file's own `templates`
+expand as well: a [template instance](#template-instances) comes with its
 template's components ahead of its own.
 
 `InstancePath` reads and builds path ids. Import it from the package root as
@@ -223,7 +219,6 @@ interface SceneTemplates {
 ```
 
 - `sceneTemplates(file)` finds the templates of a file's `templates`.
-  `NO_SCENE_TEMPLATES` finds none.
 - A template of another scene comes from the `templates` of the file that
   `ScenePrefabs` finds for it: `ScenePrefabFile` is
   `Pick<SceneFile, "actors" | "templates">`.
@@ -395,9 +390,8 @@ const skin: Systems.ComponentDefinition<
 
 Resolves one slot of the component's `assets` map with the type the
 definition declares for it. Returns `null` for an empty or missing slot.
-`FileScene` resolves through `world.assetCoordinator`
-(`CoordinatorAssetResolver`). An editor passes its own
-`ComponentAssetResolver` to `SceneInstance`. Its `resolve` returns `null`
+`FileScene` resolves through `world.assetCoordinator`. An editor passes its
+own `ComponentAssetResolver` to `SceneInstance`. Its `resolve` returns `null`
 for an asset that is still loading; the editor rebuilds the component once
 the asset arrives.
 
@@ -500,8 +494,8 @@ the actor files only.
 What a capture holds:
 
 - Every actor of the tree that is not pending destruction, in tree order:
-  those built from a file, those created at runtime, those of appended
-  scenes, and persistent ones. Ids are `actor.persistentId`.
+  those built from a file, those created at runtime, and persistent ones. Ids
+  are `actor.persistentId`.
 - The local transform, name and visibility of each actor.
 - The `anchor` of an actor that hangs from one.
 - A prefab instance as the actors it expanded, with their path ids and no
@@ -528,14 +522,17 @@ fills one in play mode. An editor keeps one in edit mode and applies each
 document change to it.
 
 ```ts
-interface SceneInstanceOptions<TContext> {
+interface SceneExpansionSources {
+  prefabs?: ScenePrefabs;
+  templates?: SceneTemplates;
+  sceneId?: string;
+}
+
+interface SceneInstanceOptions<TContext> extends SceneExpansionSources {
   world: World<any, TContext>;
   mode: "edit" | "play";
   components: ComponentDefinitions;
   assets: ComponentAssetResolver;
-  prefabs?: ScenePrefabs;
-  templates?: SceneTemplates;
-  sceneId?: string;
   previewing?: (actorId: string) => boolean;
 }
 
@@ -619,7 +616,13 @@ Updates what every instance of `sceneId` expanded, nested instances
 included, along with every instance of a template that scene shares. Call it
 when that scene changes. When the expanded actors and components keep their
 ids, they take the new names, transforms and data in place, as
-`override` does. Otherwise they are destroyed and expanded again.
+`override` does. Otherwise they are destroyed and expanded again, and the own
+components of a template instance are rebuilt after the template's, as `add`
+orders them.
+
+Instances are updated one at a time. When a component definition throws, the
+error stops the refresh, and the next `refresh` updates the instances it did
+not reach.
 
 ### refreshTemplate(templateId): void
 
@@ -634,35 +637,34 @@ component whose override changed is patched through its definition's
 `apply`, and rebuilt when the definition has none or an asset slot changed.
 The other components are kept.
 
-### expandedActors(instanceId): IterableIterator\<SceneActorFile\>
+### expansion
 
-Yields the files of the actors built under an instance, nested instances
-included, in tree order, with path ids and overrides applied.
+Reads the files the instances expanded, with path ids and overrides applied:
 
-### instanceComponents(instanceId): IterableIterator\<SceneComponentFile\>
+```ts
+interface SceneExpansionReader {
+  actor(id: string): SceneActorFile | null;
+  component(id: string): SceneComponentFile | null;
+  actors(instanceId: string): IterableIterator<SceneActorFile>;
+  ownActors(instanceId: string): IterableIterator<SceneActorFile>;
+  ownComponents(instanceId: string): IterableIterator<SceneComponentFile>;
+  sceneIds(): IterableIterator<string>;
+}
+```
 
-Yields the files of the template components built on a template instance,
-with path ids and overrides applied. It yields nothing for another actor.
-
-### instanceActors(instanceId): IterableIterator\<SceneActorFile\>
-
-Yields the files of the actors an instance expands itself, with path ids and
-overrides applied, without the actors of nested instances. It yields nothing
-for an actor that is not an instance.
-
-### expandedActor(id): SceneActorFile | null
-
-### expandedComponent(id): SceneComponentFile | null
-
-Return the file of the expanded actor, or of the component, with that path
-id, as the latest overrides leave it. A component counts even when its
-definition's `create` returned `null`. Both return `null` for an id that no
-instance expanded.
-
-### prefabSceneIds(): IterableIterator\<string\>
-
-Yields the scene id of every instance built, nested ones included, once
-each, and of every scene whose shared template an instance uses. An editor releases the scenes this no longer yields.
+- `actor(id)` and `component(id)` return the file of the expanded actor or
+  component with that path id, as the latest overrides leave it. A component
+  counts even when its definition's `create` returned `null`. Both return
+  `null` for an id that no instance expanded.
+- `actors(instanceId)` yields the actors built under an instance, nested
+  instances included, in tree order.
+- `ownActors(instanceId)` leaves out the actors of nested instances.
+- `ownComponents(instanceId)` yields the template components built on a
+  template instance.
+- These three yield nothing for an actor that is not an instance.
+- `sceneIds()` yields once each scene an instance comes from, whether a prefab
+  or the scene holding a shared template. An editor releases the scenes this no
+  longer yields.
 
 ### remove(id): void
 

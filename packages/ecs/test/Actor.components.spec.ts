@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Actor, ActorComponent } from "../src/actor/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 class Health extends ActorComponent {
   constructor(
@@ -27,7 +27,7 @@ class Weapon extends ActorComponent {
 }
 
 function createActors() {
-  const world = createHeadlessWorld();
+  const world = new HeadlessWorld();
   const { sceneManager } = world;
 
   return {

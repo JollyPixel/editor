@@ -50,8 +50,7 @@ interface Renderer<T> {
 
 `new HeadlessRenderer(canvas)` draws nothing. It keeps the registered render
 components, emits `draw` with a `null` source, and its `compiled()` resolves
-at once. Pair it with `HeadlessSceneGraph` to run a world without a GPU, as
-in tests or a simulation.
+at once. A [HeadlessWorld](world.md#headlessworld) uses one by default.
 
 ## Canvas fit
 

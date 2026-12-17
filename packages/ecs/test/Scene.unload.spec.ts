@@ -2,18 +2,15 @@
 import {
   describe,
   test,
-  mock,
-  beforeEach
+  mock
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { Scene } from "../src/systems/scene/Scene.ts";
 import { UpdateProbe } from "./helpers/actor/updateProbe.ts";
 import { createSceneAssets } from "./helpers/scene/sceneAssets.ts";
 import {
   ConcreteScene,
-  activateAppendedScene,
   activateScene,
   createSceneSetup
 } from "./helpers/scene/sceneSetup.ts";
@@ -22,10 +19,6 @@ import {
 const kDeltaTime = 1 / 60;
 
 describe("SceneManager.unloadScene", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
-
   test("tears the current scene and its actors down at once, leaving no current scene", () => {
     const { sm, world } = createSceneSetup();
 
@@ -43,42 +36,6 @@ describe("SceneManager.unloadScene", () => {
     assert.strictEqual(level.destroySpy.mock.calls.length, 1);
     assert.strictEqual(sm.findActor("LevelActor"), null);
     assert.strictEqual(sm.currentScene, null);
-  });
-
-  test("tears down the scenes appended to the current scene", () => {
-    const { sm } = createSceneSetup();
-    const level = new ConcreteScene("level");
-    const prefab = new ConcreteScene("prefab");
-    const removed: string[] = [];
-
-    sm.on("sceneRemoved", (scene) => removed.push(scene.name));
-    activateScene(sm, level);
-    activateAppendedScene(sm, prefab);
-    sm.unloadScene(level);
-
-    assert.strictEqual(prefab.destroySpy.mock.calls.length, 1);
-    assert.deepEqual(removed, ["prefab"]);
-    assert.strictEqual(sm.findScene(prefab.id), null);
-  });
-
-  test("cancels pending append loads so they never activate", async() => {
-    const assets = createSceneAssets(["a"]);
-    const { sm } = createSceneSetup({ assets });
-    const level = new ConcreteScene("level");
-    const prefab = new ConcreteScene("prefab", {
-      assets: [assets.reference("a")]
-    });
-
-    activateScene(sm, level);
-    const load = sm.appendScene(prefab);
-    sm.unloadScene(level);
-    assets.loader.resolve("a");
-    await assert.rejects(load.done);
-    sm.beginFrame();
-
-    assert.strictEqual(load.status, "cancelled");
-    assert.strictEqual(prefab.awakeSpy.mock.calls.length, 0);
-    assert.strictEqual(sm.findScene(prefab.id), null);
   });
 
   test("cancels a pending replacement load of the scene", async() => {
@@ -99,24 +56,27 @@ describe("SceneManager.unloadScene", () => {
     assert.strictEqual(sm.currentScene, null);
   });
 
-  test("leaves the current scene and loads untouched for another scene", async() => {
+  test("leaves the current scene and a pending replacement untouched for another scene", async() => {
     const assets = createSceneAssets(["a"]);
     const { sm } = createSceneSetup({ assets });
     const level = new ConcreteScene("level");
     const other = new ConcreteScene("other");
-    const prefab = new ConcreteScene("prefab", {
+    const next = new ConcreteScene("next", {
       assets: [assets.reference("a")]
     });
 
     activateScene(sm, level);
-    const load = sm.appendScene(prefab);
+    const load = sm.loadScene(next);
     sm.unloadScene(other);
+
+    assert.strictEqual(sm.currentScene, level);
+    assert.strictEqual(level.destroySpy.mock.calls.length, 0);
+
     assets.loader.resolve("a");
     await load.done;
     sm.beginFrame();
 
-    assert.strictEqual(sm.currentScene, level);
-    assert.strictEqual(level.destroySpy.mock.calls.length, 0);
+    assert.strictEqual(sm.currentScene, next);
     assert.strictEqual(load.status, "active");
   });
 

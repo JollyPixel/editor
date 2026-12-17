@@ -22,7 +22,8 @@ flowchart TB
 
 - A backend types `actor.node`, `sceneManager.graph` and `world.audio` by
   augmenting the top-level `SceneBackend` interface.
-- `HeadlessRenderer` and `HeadlessSceneGraph` run a world without a GPU.
+- `HeadlessWorld` runs on `HeadlessRenderer` and `HeadlessSceneGraph`, without a
+  DOM or a GPU.
 
 Code: `src/systems/`, `src/systems/rendering/`, `src/systems/scene/`.
 
@@ -72,14 +73,17 @@ flowchart TB
 flowchart TB
     File["SceneFile JSON"] --> Play["FileScene<br/>play mode"]
     File --> Edit["Editor document<br/>edit mode"]
-    Play --> Instance["SceneInstance"]
+    Play --> Instance["SceneInstance<br/>live actors and components"]
     Edit --> Instance
+    Instance --> Expansion["SceneExpansion<br/>prefabs, templates, overrides"]
     Definitions["ComponentDefinitions<br/>ScriptDefinition and backend definitions"] --> Instance
     Instance --> Actors["Live actors and components"]
 ```
 
 - In edit mode a definition builds nothing that runs the game.
-- Prefab instances expand another scene file under an actor, with overrides.
+- `SceneExpansion` works on files only: it expands prefab and template
+  instances, then reports what an override or a refresh changes. `SceneInstance`
+  applies that to the live actors, one refreshed instance at a time.
 - Component packages contribute definitions and asset loaders by name.
 
 Code: `src/systems/scene/file/`, `src/systems/contributions/`.

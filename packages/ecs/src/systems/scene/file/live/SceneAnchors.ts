@@ -163,13 +163,6 @@ export class SceneAnchors {
     return socket;
   }
 
-  clear(): void {
-    for (const provider of this.#providers.values()) {
-      provider.unsubscribe();
-    }
-    this.#providers.clear();
-  }
-
   #drop(
     componentId: string
   ): Actor<any> | null {

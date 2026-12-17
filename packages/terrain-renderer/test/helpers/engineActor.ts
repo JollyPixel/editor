@@ -1,8 +1,6 @@
 // Import Third-party Dependencies
 import { ThreeSceneGraph } from "@jolly-pixel/backend.three";
 import {
-  ActorComponents,
-  RenderHints,
   Systems,
   type Actor
 } from "@jolly-pixel/ecs";
@@ -16,20 +14,13 @@ export interface FakeRenderComponent {
 export function makeActor(
   renderComponents: readonly FakeRenderComponent[]
 ): Actor {
-  const graph = new ThreeSceneGraph();
-  const actor: Record<string, unknown> = {
-    components: new ActorComponents(),
-    render: RenderHints.NONE,
-    world: {
-      renderer: { source: {}, renderComponents },
-      invalidate: () => undefined,
-      sceneManager: {
-        actors: new Systems.ActorRegistry(graph),
-        graph
-      }
-    }
-  };
-  actor.node = graph.createNode(actor as unknown as Actor);
+  const world = new Systems.HeadlessWorld({
+    graph: new ThreeSceneGraph(),
+    renderer: {
+      source: {},
+      renderComponents
+    } as unknown as Systems.Renderer<any>
+  });
 
-  return actor as unknown as Actor;
+  return world.createActor("terrain");
 }

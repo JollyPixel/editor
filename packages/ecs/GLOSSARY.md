@@ -44,8 +44,7 @@ What puts the world on screen: a renderer and a scene graph that mirrors each
 actor into a **node**. `@jolly-pixel/backend.three` is the three.js backend;
 the **headless** backend draws nothing.
 
-*In code:* `Renderer`, `SceneGraph`, `ActorNode`, `HeadlessRenderer`,
-`HeadlessSceneGraph`.
+*In code:* `Renderer`, `SceneGraph`, `ActorNode`, `HeadlessWorld`.
 
 ### Scene backend
 
@@ -72,6 +71,13 @@ instances that expand another scene file with overrides. In **play** mode it
 builds the game; in **edit** mode it builds only what an editor shows.
 
 *In code:* `SceneFile`, `FileScene`, `SceneInstance`.
+
+### Expansion
+
+The actors and components a prefab or template **instance** stands for, as files
+with path ids and overrides applied, before anything live is built.
+
+*In code:* `SceneExpansion`, `instance.expansion`, `expandedSceneFile()`.
 
 ### Component definition
 

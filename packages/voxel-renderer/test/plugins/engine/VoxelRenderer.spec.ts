@@ -9,10 +9,7 @@ import { Systems } from "@jolly-pixel/ecs";
 // Import Internal Dependencies
 import { VoxelRenderer } from "../../../src/plugins/engine/VoxelRenderer.ts";
 import { VoxelDocument } from "../../../src/document/VoxelDocument.ts";
-import {
-  makeActor,
-  type FrameRequests
-} from "../../helpers/engineActor.ts";
+import { makeActor } from "../../helpers/engineActor.ts";
 
 describe("VoxelRenderer", () => {
   it("runs the view through the actor component lifecycle", (context) => {
@@ -116,21 +113,24 @@ describe("VoxelRenderer", () => {
     assert.strictEqual(dispose.mock.callCount(), 0);
   });
 
-  it("asks the world for frames while the view changes or rebuilds", () => {
-    const frames: FrameRequests = {
-      invalidations: 0,
-      keepAlives: []
-    };
-    const renderer = new VoxelRenderer(makeActor(frames), {
+  it("asks the world for frames while the view changes or rebuilds", (context) => {
+    const actor = makeActor();
+    const { world } = actor;
+    const renderer = new VoxelRenderer(actor, {
       document: { layers: ["Ground"] }
     });
-    const [rebuilding] = frames.keepAlives;
-    assert.strictEqual(rebuilding(), false);
+    let pendingRebuilds = 0;
+    context.mock.getter(renderer.view, "pendingRebuilds", () => pendingRebuilds);
+    const invalidate = context.mock.fn();
+    world.on("invalidate", invalidate);
+    assert.strictEqual(world.animating, false);
 
+    pendingRebuilds = 1;
     renderer.view.markAllChunksDirty("test");
-    assert.strictEqual(frames.invalidations, 1);
+    assert.strictEqual(invalidate.mock.callCount(), 1);
+    assert.strictEqual(world.animating, true);
 
     renderer.destroy();
-    assert.deepStrictEqual(frames.keepAlives, []);
+    assert.strictEqual(world.animating, false);
   });
 });

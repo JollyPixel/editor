@@ -1,11 +1,8 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
 import {
-  Transform,
-  ActorComponents,
-  RenderHints,
-  type Actor,
-  Systems
+  Systems,
+  type Transform
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
@@ -36,7 +33,7 @@ export interface CameraHarness {
   object: THREE.Object3D;
   position: THREE.Vector3;
   orientation: THREE.Quaternion;
-  sceneChildren: THREE.Object3D[];
+  readonly sceneChildren: THREE.Object3D[];
   keepAlives: Array<() => boolean>;
   invalidations: () => number;
   hold(...codes: string[]): void;
@@ -57,9 +54,6 @@ export function createHarness(
 ): CameraHarness {
   const held = new Set<string>();
   const graph = new ThreeSceneGraph();
-  const node = graph.createNode({ render: RenderHints.NONE } as Actor);
-  const transform = new Transform(node);
-  const body = node.object3D;
   const keepAlives: Array<() => boolean> = [];
 
   let invalidations = 0;
@@ -72,66 +66,59 @@ export function createHarness(
   let scrollSource: "wheel" | "touchpad" = "wheel";
   let justPressed = new Set<string>();
 
-  const actorValue = {
-    components: new ActorComponents(),
-    transform,
-    world: {
-      time: {
-        delta: kFrame,
-        unscaledDelta: kFrame
-      },
-      audio: {},
-      invalidate: () => {
-        invalidations++;
-      },
-      keepAlive: (predicate: () => boolean) => {
-        keepAlives.push(predicate);
-
-        return () => {
-          keepAlives.splice(keepAlives.indexOf(predicate), 1);
-        };
-      },
-      renderer: {
-        addRenderComponent: () => void 0,
-        removeRenderComponent: () => void 0
-      },
-      input: {
-        keyboard: {
-          isDown: (code: string) => held.has(code),
-          wasDownLastUpdate: (code: string) => held.has(code),
-          wasJustPressed: (code: string) => justPressed.has(code),
-          wasJustReleased: () => false
-        },
-        mouse: {
-          isDown: (button: string) => {
-            if (button === "middle") {
-              return middleDown;
-            }
-
-            return button === "left" && leftDown;
-          },
-          isMoving: () => mouseMoving,
-          viewportDelta: () => {
-            return { x: mouseDelta.x, y: mouseDelta.y };
-          },
-          scrollTo: <T extends { x: number; y: number; }>(out: T) => {
-            out.x = scrollX;
-            out.y = scrollY;
-
-            return out;
-          },
-          get scrollSource() {
-            return scrollX === 0 && scrollY === 0 ? null : scrollSource;
-          }
+  const input = {
+    keyboard: {
+      isDown: (code: string) => held.has(code),
+      wasDownLastUpdate: (code: string) => held.has(code),
+      wasJustPressed: (code: string) => justPressed.has(code),
+      wasJustReleased: () => false
+    },
+    mouse: {
+      isDown: (button: string) => {
+        if (button === "middle") {
+          return middleDown;
         }
+
+        return button === "left" && leftDown;
       },
-      sceneManager: {
-        actors: new Systems.ActorRegistry(graph),
-        graph
+      isMoving: () => mouseMoving,
+      viewportDelta: () => {
+        return { x: mouseDelta.x, y: mouseDelta.y };
+      },
+      scrollTo: <T extends { x: number; y: number; }>(out: T) => {
+        out.x = scrollX;
+        out.y = scrollY;
+
+        return out;
+      },
+      get scrollSource() {
+        return scrollX === 0 && scrollY === 0 ? null : scrollSource;
       }
     }
   };
-  const actor = actorValue as unknown as Actor;
+  const time = {
+    delta: kFrame,
+    unscaledDelta: kFrame
+  };
+  const world = Object.assign(new Systems.HeadlessWorld({
+    graph,
+    input: input as unknown as Systems.WorldOptions["input"]
+  }), {
+    time,
+    invalidate: () => {
+      invalidations++;
+    },
+    keepAlive: (predicate: () => boolean) => {
+      keepAlives.push(predicate);
+
+      return () => {
+        keepAlives.splice(keepAlives.indexOf(predicate), 1);
+      };
+    }
+  });
+  const actor = world.createActor("camera");
+  const { transform } = actor;
+  const body = actor.node.object3D;
   const camera = new OrbitFlyCamera(actor, options);
   const start = body.position.clone();
 
@@ -145,7 +132,9 @@ export function createHarness(
     object: body,
     position: body.position,
     orientation: body.quaternion,
-    sceneChildren: graph.scene.children,
+    get sceneChildren() {
+      return graph.scene.children.filter((child) => child !== body);
+    },
     keepAlives,
     invalidations: () => invalidations,
     hold(...codes: string[]): void {
@@ -155,7 +144,7 @@ export function createHarness(
       }
     },
     advance(frames = 1, deltaTime = kFrame): void {
-      actorValue.world.time.unscaledDelta = deltaTime;
+      time.unscaledDelta = deltaTime;
       for (let index = 0; index < frames; index++) {
         camera.update();
         justPressed.clear();

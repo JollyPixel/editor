@@ -72,15 +72,5 @@ the registered types at compile time.
 ## HeadlessSceneGraph
 
 `new HeadlessSceneGraph()` keeps no node: every call is a no-op, and
-`createAudio` returns `{ volume: 1 }`. With a
-[HeadlessRenderer](renderer.md#headlessrenderer), it runs a world, its
-behaviors and its transforms without a GPU.
-
-```ts
-import { Systems } from "@jolly-pixel/ecs";
-
-const world = new Systems.World(new Systems.HeadlessRenderer(canvas), {
-  graph: new Systems.HeadlessSceneGraph(),
-  assetCoordinator
-});
-```
+`createAudio` returns `{ volume: 1 }`. A
+[HeadlessWorld](world.md#headlessworld) uses one by default.

@@ -1,9 +1,8 @@
 // Import Third-party Dependencies
 import {
-  ActorComponents,
-  RenderHints,
   Systems,
-  type Actor
+  type Actor,
+  type RenderHints
 } from "@jolly-pixel/ecs";
 import {
   ThreeSceneGraph
@@ -14,27 +13,15 @@ export interface FrameRequests {
 }
 
 export function makeActor(
-  frames: FrameRequests = { invalidations: 0 }
+  frames: FrameRequests = { invalidations: 0 },
+  render?: RenderHints
 ): Actor {
-  const graph = new ThreeSceneGraph();
-  const actor: Record<string, unknown> = {
-    components: new ActorComponents(),
-    render: RenderHints.NONE,
-    addComponentAndGet: (
-      Component: new(actor: Actor, options: unknown) => unknown,
-      options: unknown
-    ) => new Component(actor as unknown as Actor, options),
-    world: {
-      invalidate: () => {
-        frames.invalidations++;
-      },
-      sceneManager: {
-        actors: new Systems.ActorRegistry(graph),
-        graph
-      }
-    }
-  };
-  actor.node = graph.createNode(actor as unknown as Actor);
+  const world = new Systems.HeadlessWorld({
+    graph: new ThreeSceneGraph()
+  });
+  world.on("invalidate", () => {
+    frames.invalidations++;
+  });
 
-  return actor as unknown as Actor;
+  return world.createActor("model", { render });
 }

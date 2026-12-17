@@ -8,7 +8,6 @@ import {
 } from "../Scene.ts";
 import type { WorldDefaultContext } from "../../World.ts";
 import type { ComponentDefinitions } from "./definitions/ComponentDefinitions.ts";
-import { CoordinatorAssetResolver } from "./definitions/CoordinatorAssetResolver.ts";
 import { SceneInstance } from "./live/SceneInstance.ts";
 import { captureSceneActors } from "./live/sceneCapture.ts";
 import { connectSceneSignals } from "./live/sceneConnections.ts";
@@ -19,9 +18,8 @@ import {
   type EnvironmentFile
 } from "../../environment/EnvironmentFile.ts";
 import { ENVIRONMENT_PRESETS } from "../../environment/EnvironmentPresets.ts";
+import { expandedSceneFile } from "./SceneExpansion.ts";
 import {
-  expandedSceneFile,
-  NO_SCENE_PREFABS,
   sceneTemplates,
   type ScenePrefabs
 } from "./ScenePrefabs.ts";
@@ -45,7 +43,7 @@ export class FileScene<
 > extends Scene<TContext> {
   #file: SceneFile | SceneFileLoad;
   #components: ComponentDefinitions;
-  #prefabs: ScenePrefabs;
+  #prefabs: ScenePrefabs | undefined;
   #sceneId: string | undefined;
   #environment: SceneEnvironment | null = null;
 
@@ -57,7 +55,7 @@ export class FileScene<
     super(name);
     this.#file = file;
     this.#components = options.components;
-    this.#prefabs = options.prefabs ?? NO_SCENE_PREFABS;
+    this.#prefabs = options.prefabs;
     this.#sceneId = options.sceneId;
   }
 
@@ -83,9 +81,7 @@ export class FileScene<
   override assetsToLoad(
     loadable: LoadableAssets
   ): Iterable<AssetReference<unknown>> {
-    const actors = [
-      ...expandedSceneFile(this.file, this.#prefabs, this.#sceneId)
-    ];
+    const actors = expandedSceneFile(this.file, this.#prefabs, this.#sceneId);
 
     const references: AssetReference<unknown>[] = [
       ...this.#components.assets({ actors })
@@ -101,13 +97,16 @@ export class FileScene<
   }
 
   override awake(): void {
+    const { assetCoordinator } = this.world;
     const instance = new SceneInstance<TContext>({
       world: this.world,
       mode: "play",
       components: this.#components,
-      assets: new CoordinatorAssetResolver(
-        this.world.assetCoordinator
-      ),
+      assets: {
+        resolve: (reference, type) => assetCoordinator.get(
+          AssetReference.parse(reference, type)
+        )
+      },
       prefabs: this.#prefabs,
       templates: sceneTemplates(this.file),
       sceneId: this.#sceneId
