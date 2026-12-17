@@ -10,7 +10,6 @@ import assert from "node:assert/strict";
 import * as THREE from "three/webgpu";
 import {
   LayerMask,
-  type Actor,
   Systems
 } from "@jolly-pixel/ecs";
 
@@ -26,15 +25,15 @@ function createOutputNode() {
 }
 
 describe("Components.Camera.CameraComponent", () => {
-  let actor: ActorMock;
+  let mocked: ActorMock;
 
   beforeEach(() => {
-    actor = createActorMock();
+    mocked = createActorMock();
   });
 
   describe("actor-driven transform", () => {
     test("should stop three from recomposing the camera matrix", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
 
       assert.strictEqual(
         camera.threeCamera.matrixWorldAutoUpdate,
@@ -44,21 +43,21 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should take its world matrix from the actor", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
-      actor.transform.local.position = { x: 3, y: 4, z: 5 };
+      const camera = new CameraComponent(mocked.actor);
+      mocked.transform.local.position = { x: 3, y: 4, z: 5 };
 
       camera.prepareRender(new Systems.CanvasDimensions(800, 600));
 
       assert.deepStrictEqual(
         camera.threeCamera.matrixWorld.elements,
-        actor.object3D.matrixWorld.elements
+        mocked.object3D.matrixWorld.elements
       );
     });
 
     test("should mirror the actor pose into position and quaternion", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
-      actor.transform.local.position = { x: 10, y: 2, z: -4 };
-      actor.transform.lookAt({ x: 0, y: 0, z: 0 });
+      const camera = new CameraComponent(mocked.actor);
+      mocked.transform.local.position = { x: 10, y: 2, z: -4 };
+      mocked.transform.lookAt({ x: 0, y: 0, z: 0 });
 
       camera.prepareRender(new Systems.CanvasDimensions(800, 600));
 
@@ -68,14 +67,14 @@ describe("Components.Camera.CameraComponent", () => {
         [10, 2, -4]
       );
       assert.ok(
-        camera.threeCamera.quaternion.angleTo(actor.object3D.quaternion) < 1e-6,
+        camera.threeCamera.quaternion.angleTo(mocked.object3D.quaternion) < 1e-6,
         "the camera must face the same way as the actor"
       );
     });
 
     test("should keep matrixWorldInverse consistent with matrixWorld", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
-      actor.transform.local.position = { x: 7, y: 0, z: 1 };
+      const camera = new CameraComponent(mocked.actor);
+      mocked.transform.local.position = { x: 7, y: 0, z: 1 };
 
       camera.prepareRender(new Systems.CanvasDimensions(800, 600));
 
@@ -90,10 +89,10 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should move attached listeners along with the camera", () => {
-      const camera = new CameraComponent(actor as unknown as Actor, {
+      const camera = new CameraComponent(mocked.actor, {
         addAudioListener: true
       });
-      actor.transform.local.position = { x: 0, y: 12, z: 0 };
+      mocked.transform.local.position = { x: 0, y: 12, z: 0 };
 
       camera.prepareRender(new Systems.CanvasDimensions(800, 600));
 
@@ -108,7 +107,7 @@ describe("Components.Camera.CameraComponent", () => {
 
   describe("configure()", () => {
     test("should keep the settings it is not given", () => {
-      const camera = new CameraComponent(actor as unknown as Actor, {
+      const camera = new CameraComponent(mocked.actor, {
         fov: 60,
         depth: 2
       });
@@ -127,7 +126,7 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should carry the audio listener over to the new camera", () => {
-      const camera = new CameraComponent(actor as unknown as Actor, {
+      const camera = new CameraComponent(mocked.actor, {
         addAudioListener: true
       });
       const listener = camera.threeCamera.children[0];
@@ -139,7 +138,7 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should carry the culling mask over to the new camera", () => {
-      const camera = new CameraComponent(actor as unknown as Actor, {
+      const camera = new CameraComponent(mocked.actor, {
         cullingMask: LayerMask.from([0, 3])
       });
 
@@ -149,7 +148,7 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should draw every layer by default and take a mask as bits", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
       const all = camera.threeCamera.layers.mask;
 
       camera.configure({ cullingMask: 0b100 });
@@ -160,7 +159,7 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should build the new camera as actor-driven too", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
 
       camera.configure({ projectionMode: "orthographic" });
 
@@ -169,19 +168,19 @@ describe("Components.Camera.CameraComponent", () => {
     });
 
     test("should stay registered with the renderer under the new camera", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
       camera.awake();
 
       camera.configure({ projectionMode: "orthographic" });
 
-      const { addRenderComponent, removeRenderComponent } = actor.world.renderer;
+      const { addRenderComponent, removeRenderComponent } = mocked.renderer;
       assert.strictEqual(addRenderComponent.mock.callCount(), 1);
       assert.strictEqual(removeRenderComponent.mock.callCount(), 0);
       assert.ok(camera.threeCamera instanceof THREE.OrthographicCamera);
     });
 
     test("should keep the three.js camera when the mode is unchanged", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
       const { threeCamera } = camera;
 
       camera.configure({ projectionMode: "perspective" });
@@ -192,13 +191,13 @@ describe("Components.Camera.CameraComponent", () => {
 
   describe("destroy()", () => {
     test("should unregister from the renderer once", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
       camera.awake();
 
       camera.destroy();
       camera.destroy();
 
-      const { removeRenderComponent } = actor.world.renderer;
+      const { removeRenderComponent } = mocked.renderer;
       assert.strictEqual(removeRenderComponent.mock.callCount(), 1);
       assert.strictEqual(removeRenderComponent.mock.calls[0].arguments[0], camera);
     });
@@ -206,7 +205,7 @@ describe("Components.Camera.CameraComponent", () => {
 
   describe("postProcessing", () => {
     test("should default to a direct render", () => {
-      const camera = new CameraComponent(actor as unknown as Actor);
+      const camera = new CameraComponent(mocked.actor);
 
       assert.strictEqual(camera.postProcessing, null);
     });
@@ -214,7 +213,7 @@ describe("Components.Camera.CameraComponent", () => {
     test("should take the post-processing from the options", () => {
       const postProcessing = createOutputNode;
       const camera = new CameraComponent(
-        actor as unknown as Actor,
+        mocked.actor,
         { postProcessing }
       );
 

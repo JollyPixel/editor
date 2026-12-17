@@ -2,11 +2,15 @@
 export * from "./InstancePath.ts";
 export * from "./SceneFile.ts";
 export * from "./ScenePrefabs.ts";
+export {
+  expandedSceneFile,
+  type SceneExpansionReader,
+  type SceneExpansionSources
+} from "./SceneExpansion.ts";
 export * from "./definitions/ComponentAnchors.ts";
 export * from "./definitions/ComponentData.ts";
 export * from "./definitions/ComponentDefinition.ts";
 export * from "./definitions/ComponentDefinitions.ts";
-export * from "./definitions/CoordinatorAssetResolver.ts";
 export * from "./live/SceneInstance.ts";
 export * from "./sceneTransform.ts";
 export * from "./sceneLayers.ts";

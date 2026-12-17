@@ -14,7 +14,7 @@ import {
   ActorComponent,
   SignalEvent
 } from "../src/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 class AssetConsumer extends ActorComponent {
   constructor(
@@ -41,7 +41,7 @@ test("ActorComponent reads a prepared asset synchronously", () => {
   const get = mock.fn(
     (_reference: AssetReference<string>) => "prepared dialogue"
   );
-  const world = createHeadlessWorld({
+  const world = new HeadlessWorld({
     assetCoordinator: { get } as any
   });
   const actor = new Actor(world as any, {
@@ -59,7 +59,7 @@ test("ActorComponent reads a prepared asset synchronously", () => {
 });
 
 test("ActorComponent timers stop firing once the component is removed or destroyed", () => {
-  const world = createHeadlessWorld();
+  const world = new HeadlessWorld();
   const { timers } = world;
   const actor = new Actor(world as any, {
     name: "spawner"
@@ -84,7 +84,7 @@ test("ActorComponent timers stop firing once the component is removed or destroy
 });
 
 test("ActorComponent.listen calls the listener on the component until it is destroyed", () => {
-  const actor = new Actor(createHeadlessWorld() as any, {
+  const actor = new Actor(new HeadlessWorld() as any, {
     name: "listener"
   });
   const component = new AssetConsumer(actor);

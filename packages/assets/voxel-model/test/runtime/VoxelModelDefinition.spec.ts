@@ -62,7 +62,7 @@ function createModel(
   render: RenderHints = RenderHints.NONE
 ) {
   const definition = new VoxelModelDefinition();
-  const actor = Object.assign(makeActor(frames), { render });
+  const actor = makeActor(frames, render);
   const renderer = definition.create(
     actor,
     definition.parse(data),

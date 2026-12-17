@@ -3,11 +3,11 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 describe("ActorTree path patterns", () => {
   function createTree() {
-    const world = createHeadlessWorld();
+    const world = new HeadlessWorld();
     const player = world.createActor("Player");
     const body = world.createActor("Body", { parent: player });
     const mesh = world.createActor("Mesh_Body", { parent: body });

@@ -17,13 +17,6 @@ import type {
   SceneAnchorsReader
 } from "../definitions/ComponentAnchors.ts";
 import type { ComponentDefinitions } from "../definitions/ComponentDefinitions.ts";
-import { InstancePath } from "../InstancePath.ts";
-import {
-  ActorInstance,
-  type InstanceRescope,
-  type InstanceSources
-} from "../ActorInstance.ts";
-import { PrefabOverrides } from "../PrefabOverrides.ts";
 import type {
   JSONObject,
   SceneActorFile,
@@ -33,31 +26,24 @@ import type {
   SceneOverridesFile
 } from "../SceneFile.ts";
 import {
-  NO_SCENE_PREFABS,
-  NO_SCENE_TEMPLATES,
-  type ScenePrefabs,
-  type SceneTemplates
-} from "../ScenePrefabs.ts";
+  SceneExpansion,
+  type ExpansionChanges,
+  type ExpansionVisitor,
+  type InstanceRefresh,
+  type SceneExpansionReader,
+  type SceneExpansionSources
+} from "../SceneExpansion.ts";
 import { writeSceneTransform } from "../sceneTransform.ts";
 import { readSceneLayers } from "../sceneLayers.ts";
 import { SceneAnchors } from "./SceneAnchors.ts";
 
 export interface SceneInstanceOptions<
   TContext = WorldDefaultContext
-> {
+> extends SceneExpansionSources {
   world: World<any, TContext>;
   mode: SceneMode;
   components: ComponentDefinitions;
   assets: ComponentAssetResolver;
-  /**
-   * Scene files that prefab instances expand.
-   */
-  prefabs?: ScenePrefabs;
-  templates?: SceneTemplates;
-  /**
-   * Id of the scene this instance builds, never expanded as a prefab.
-   */
-  sceneId?: string;
   previewing?: (actorId: string) => boolean;
 }
 
@@ -73,8 +59,9 @@ export interface SceneInstanceComponent {
 }
 
 interface HeldComponent {
-  actorId: string;
+  readonly actorId: string;
   entry: SceneComponentFile;
+  built: SceneInstanceComponent | null;
 }
 
 export type SceneInstanceEvents = {
@@ -91,15 +78,12 @@ export class SceneInstance<
   #previewing: (actorId: string) => boolean;
   #definitions: ComponentDefinitions;
   #assets: ComponentAssetResolver;
-  #sources: InstanceSources;
-  #chain: readonly string[];
   #logger: Logger;
+  #expansion: SceneExpansion;
   #actors = new Map<string, Actor<TContext>>();
   #ids = new Map<Actor<TContext>, string>();
-  #components = new Map<string, SceneInstanceComponent>();
-  #held = new Map<string, HeldComponent>();
+  #components = new Map<string, HeldComponent>();
   #previewed = new Set<string>();
-  #instances = new Map<string, ActorInstance>();
   #anchors = new SceneAnchors(
     () => this.emit("anchorsChange")
   );
@@ -108,20 +92,27 @@ export class SceneInstance<
     options: SceneInstanceOptions<TContext>
   ) {
     super();
+    const { prefabs, templates, sceneId } = options;
     this.#world = options.world;
     this.#mode = options.mode;
     this.#previewing = options.previewing ?? (() => false);
     this.#definitions = options.components;
     this.#assets = options.assets;
-    this.#sources = {
-      prefabs: options.prefabs ?? NO_SCENE_PREFABS,
-      templates: options.templates ?? NO_SCENE_TEMPLATES,
-      sceneId: options.sceneId
-    };
-    this.#chain = options.sceneId === undefined ? [] : [options.sceneId];
     this.#logger = options.world.logger.child({
       namespace: "ecs.scene-instance"
     });
+    this.#expansion = new SceneExpansion(
+      {
+        prefabs,
+        templates,
+        sceneId
+      },
+      this.#logger
+    );
+  }
+
+  get expansion(): SceneExpansionReader {
+    return this.#expansion;
   }
 
   actor(
@@ -143,17 +134,21 @@ export class SceneInstance<
   component(
     id: string
   ): ActorComponent<any> | null {
-    return this.#components.get(id)?.component ?? null;
+    return this.#components.get(id)?.built?.component ?? null;
   }
 
-  components(): IterableIterator<SceneInstanceComponent> {
-    return this.#components.values();
+  * components(): IterableIterator<SceneInstanceComponent> {
+    for (const { built } of this.#components.values()) {
+      if (built !== null) {
+        yield built;
+      }
+    }
   }
 
   * previewedComponents(): IterableIterator<SceneInstanceComponent> {
     for (const id of this.#previewed) {
-      const built = this.#components.get(id);
-      if (built !== undefined) {
+      const built = this.#components.get(id)?.built ?? null;
+      if (built !== null) {
         yield built;
       }
     }
@@ -177,95 +172,29 @@ export class SceneInstance<
     return owner === undefined ? null : this.#anchors.find(owner, anchor);
   }
 
-  * expandedActors(
-    instanceId: string
-  ): IterableIterator<SceneActorFile> {
-    for (const file of this.#instances.get(instanceId)?.expanded.values() ?? []) {
-      yield file;
-      yield* this.expandedActors(file.id);
-    }
-  }
-
-  expandedActor(
-    id: string
-  ): SceneActorFile | null {
-    const path = InstancePath.parse(id);
-    const owner = path === null ? undefined : this.#instances.get(path.ownerId);
-
-    return owner?.expanded.get(id) ?? null;
-  }
-
-  expandedComponent(
-    id: string
-  ): SceneComponentFile | null {
-    const held = this.#held.get(id);
-    if (held === undefined) {
-      return null;
-    }
-
-    const root = this.#instances.get(held.actorId)?.components.get(id);
-    if (root !== undefined) {
-      return root;
-    }
-
-    const actor = this.expandedActor(held.actorId);
-
-    return actor?.components.find((component) => component.id === id) ?? null;
-  }
-
-  instanceComponents(
-    instanceId: string
-  ): IterableIterator<SceneComponentFile> {
-    return this.#instances.get(instanceId)?.components.values() ?? [].values();
-  }
-
-  instanceActors(
-    instanceId: string
-  ): IterableIterator<SceneActorFile> {
-    return this.#instances.get(instanceId)?.expanded.values() ?? [].values();
-  }
-
-  * prefabSceneIds(): IterableIterator<string> {
-    const sceneIds = new Set<string>();
-    for (const { origin: { sceneId } } of this.#instances.values()) {
-      if (sceneId !== null) {
-        sceneIds.add(sceneId);
-      }
-    }
-
-    yield* sceneIds;
-  }
-
   add(
     files: Iterable<SceneActorFile>
   ): void {
-    this.#add(files, this.#chain);
+    this.#expansion.expand(files, this.#builder());
   }
 
   override(
     instanceId: string,
     overrides: Readonly<SceneOverridesFile> | undefined
   ): void {
-    const instance = this.#instances.get(instanceId);
-    if (instance !== undefined) {
-      this.#override(instance, PrefabOverrides.from(overrides));
-    }
+    this.#apply(this.#expansion.override(instanceId, overrides));
   }
 
   refresh(
     sceneId: string
   ): void {
-    this.#refresh(({ origin }) => origin.sceneId === sceneId);
+    this.#refresh(this.#expansion.refreshScene(sceneId));
   }
 
   refreshTemplate(
     templateId: string
   ): void {
-    this.#refresh(
-      ({ origin }) => origin.kind === "template" &&
-        origin.sceneId === null &&
-        origin.templateId === templateId
-    );
+    this.#refresh(this.#expansion.refreshTemplate(templateId));
   }
 
   remove(
@@ -287,17 +216,12 @@ export class SceneInstance<
       if (removedId !== undefined) {
         this.#ids.delete(removed);
         this.#actors.delete(removedId);
-        this.#instances.delete(removedId);
+        this.#expansion.forget(removedId);
       }
     }
-    for (const [componentId, built] of this.#components) {
-      if (!this.#actors.has(built.actorId)) {
-        this.#forgetComponent(componentId);
-      }
-    }
-    for (const [componentId, { actorId }] of this.#held) {
+    for (const [componentId, { actorId }] of this.#components) {
       if (!this.#actors.has(actorId)) {
-        this.#held.delete(componentId);
+        this.#forgetComponent(componentId);
       }
     }
   }
@@ -337,12 +261,8 @@ export class SceneInstance<
   removeComponent(
     id: string
   ): void {
-    this.#held.delete(id);
-    const built = this.#components.get(id);
-    if (built !== undefined) {
-      built.component.destroy();
-      this.#forgetComponent(id);
-    }
+    this.component(id)?.destroy();
+    this.#forgetComponent(id);
   }
 
   rebuildComponent(
@@ -360,7 +280,7 @@ export class SceneInstance<
   refreshAsset(
     assetId: string
   ): boolean {
-    const users = [...this.#held.values()].filter(
+    const users = [...this.#components.values()].filter(
       ({ entry }) => Object.values(entry.assets).some(
         (reference) => reference?.id === assetId
       )
@@ -376,7 +296,7 @@ export class SceneInstance<
     actorIds: Iterable<string>
   ): void {
     const scope = new Set(actorIds);
-    const previewable = [...this.#held.values()].filter(
+    const previewable = [...this.#components.values()].filter(
       ({ actorId, entry }) => scope.has(actorId) && this.#previewable(entry)
     );
     for (const { actorId, entry } of previewable) {
@@ -389,23 +309,19 @@ export class SceneInstance<
     type: string,
     data: Readonly<JSONObject>
   ): boolean {
-    const component = this.#components.get(id)?.component;
-    const held = this.#held.get(id);
+    const held = this.#components.get(id);
     if (
-      component === undefined ||
       held === undefined ||
-      !this.#definitions.apply(component, type, data)
+      held.built === null ||
+      !this.#definitions.apply(held.built.component, type, data)
     ) {
       return false;
     }
 
-    this.#held.set(id, {
-      actorId: held.actorId,
-      entry: {
-        ...held.entry,
-        data
-      }
-    });
+    held.entry = {
+      ...held.entry,
+      data
+    };
 
     return true;
   }
@@ -416,197 +332,141 @@ export class SceneInstance<
         actor.destroy();
       }
     }
-    for (const id of [...this.#components.keys()]) {
+    for (const id of this.#components.keys()) {
       this.#forgetComponent(id);
     }
-    this.#held.clear();
-    this.#anchors.clear();
     this.#actors.clear();
     this.#ids.clear();
-    this.#instances.clear();
+    this.#expansion.clear();
   }
 
-  #add(
-    files: Iterable<SceneActorFile>,
-    chain: readonly string[]
-  ): void {
+  #builder(): ExpansionVisitor {
     const kept = new Set<string>();
 
-    for (const file of files) {
-      if (this.#actors.has(file.id)) {
-        this.#logger.warn("Duplicate actor id skipped", { id: file.id });
-        continue;
-      }
-
-      const live = this.#world.sceneManager.actors.find(file.id);
-      if (
-        (file.parentId !== null && kept.has(file.parentId)) ||
-        (live !== null && !live.pendingForDestruction)
-      ) {
-        kept.add(file.id);
-        continue;
-      }
-
-      const parent = file.parentId === null ?
-        null :
-        this.#actors.get(file.parentId);
-      if (parent === undefined) {
-        this.#logger.warn("Actor without a built parent skipped", {
-          id: file.id,
-          parentId: file.parentId
-        });
-        continue;
-      }
-
-      this.#buildActor(file, parent, live === null, chain);
-    }
+    return {
+      accepts: (file) => this.#accepts(file, kept),
+      addActor: (file) => this.#addActor(file),
+      addTemplateComponents: (instanceId, entries) => this.#addTemplateComponents(instanceId, entries)
+    };
   }
 
-  #refresh(
-    matches: (instance: ActorInstance) => boolean
-  ): void {
-    const matched = [...this.#instances.values()].filter(matches);
+  #accepts(
+    file: SceneActorFile,
+    kept: Set<string>
+  ): boolean {
+    if (this.#actors.has(file.id)) {
+      this.#logger.warn("Duplicate actor id skipped", { id: file.id });
 
-    const stale: string[] = [];
-    for (const instance of matched) {
-      const rescope = instance.reload(this.#sources);
-      if (rescope === null) {
-        stale.push(instance.id);
-      }
-      else {
-        this.#applyRescope(instance.id, rescope);
-      }
+      return false;
     }
 
-    for (const id of stale) {
-      this.#collapse(id);
-    }
-    const outermostIds = stale.filter((id) => this.#instances.has(id));
-    for (const id of outermostIds) {
-      this.#expand(id);
-    }
-  }
+    const live = this.#world.sceneManager.actors.find(file.id);
+    if (
+      (file.parentId !== null && kept.has(file.parentId)) ||
+      (live !== null && !live.pendingForDestruction)
+    ) {
+      kept.add(file.id);
 
-  #expand(
-    instanceId: string
-  ): void {
-    const instance = this.#instances.get(instanceId);
-    if (instance === undefined) {
-      return;
+      return false;
     }
-    if (instance.cyclic) {
-      this.#logger.warn("Prefab cycle skipped", {
-        id: instanceId,
-        key: instance.key
+
+    if (file.parentId !== null && !this.#actors.has(file.parentId)) {
+      this.#logger.warn("Actor without a built parent skipped", {
+        id: file.id,
+        parentId: file.parentId
       });
 
-      return;
+      return false;
     }
 
-    const expansion = instance.expand(this.#sources);
-    const actor = this.#actors.get(instanceId);
-    if (expansion !== null && actor !== undefined) {
-      this.#buildComponents(instanceId, actor, expansion.components);
-      this.#add(expansion.actors, instance.innerChain);
-      instance.retain((id) => this.#actors.has(id));
-    }
+    return true;
   }
 
-  #collapse(
-    instanceId: string
+  #addActor(
+    file: SceneActorFile
   ): void {
-    const collapsed = this.#instances.get(instanceId)?.collapse();
-    for (const id of collapsed?.componentIds ?? []) {
-      this.removeComponent(id);
-    }
-    for (const id of collapsed?.actorIds ?? []) {
-      this.remove(id);
-    }
-  }
-
-  #override(
-    instance: ActorInstance,
-    overrides: PrefabOverrides
-  ): void {
-    this.#applyRescope(instance.id, instance.rescope(overrides));
-  }
-
-  #applyRescope(
-    instanceId: string,
-    rescope: InstanceRescope
-  ): void {
-    for (const { previous, scoped } of rescope.components) {
-      this.#overrideComponent(instanceId, previous, scoped);
-    }
-    for (const { previous, scoped } of rescope.actors) {
-      this.write(scoped.id, scoped);
-      for (const [index, entry] of scoped.components.entries()) {
-        this.#overrideComponent(scoped.id, previous.components[index], entry);
-      }
-
-      const nested = this.#instances.get(scoped.id);
-      if (nested !== undefined) {
-        this.#override(nested, PrefabOverrides.from(scoped.overrides));
-      }
-    }
-  }
-
-  #overrideComponent(
-    actorId: string,
-    previous: SceneComponentFile,
-    entry: SceneComponentFile
-  ): void {
-    if (!sameJSON(previous.assets, entry.assets)) {
-      this.rebuildComponent(actorId, entry);
-    }
-    else if (
-      !sameJSON(previous.data, entry.data) &&
-      !this.applyComponent(entry.id, entry.type, entry.data)
-    ) {
-      this.rebuildComponent(actorId, entry);
-    }
-  }
-
-  #buildActor(
-    file: SceneActorFile,
-    parent: Actor<TContext> | null,
-    restoreId: boolean,
-    chain: readonly string[]
-  ): void {
-    const instance = ActorInstance.parse(file, chain);
+    const parent = file.parentId === null ?
+      null :
+      this.#actors.get(file.parentId) ?? null;
     const actor = new Actor<TContext>(this.#world, {
       name: file.name,
       parent,
       visible: file.visible,
       layers: readSceneLayers(file),
-      persistentId: restoreId ? file.id : undefined,
-      render: this.#renderHints(file, parent, instance)
+      persistentId: this.#world.sceneManager.actors.find(file.id) === null ?
+        file.id :
+        undefined,
+      render: this.#mode === "play" ?
+        (parent?.render ?? RenderHints.NONE).inherit(file.render) :
+        undefined
     });
     this.#seat(actor, parent, file.anchor);
     writeSceneTransform(actor.transform, file.transform);
     this.#actors.set(file.id, actor);
     this.#ids.set(actor, file.id);
-
     this.#buildComponents(file.id, actor, file.components);
+  }
 
-    if (instance !== null) {
-      this.#instances.set(file.id, instance);
-      this.#expand(file.id);
+  #addTemplateComponents(
+    instanceId: string,
+    entries: Iterable<SceneComponentFile>
+  ): void {
+    const actor = this.#actors.get(instanceId);
+    const added = [...entries];
+    if (actor === undefined || added.length === 0) {
+      return;
+    }
+
+    const own: SceneComponentFile[] = [];
+    for (const [id, { actorId, entry }] of this.#components) {
+      if (actorId === instanceId) {
+        own.push(entry);
+        this.removeComponent(id);
+      }
+    }
+    this.#buildComponents(instanceId, actor, [...added, ...own]);
+  }
+
+  #refresh(
+    refreshes: Iterable<InstanceRefresh>
+  ): void {
+    for (const refresh of refreshes) {
+      if (refresh.kind === "changed") {
+        this.#apply(refresh.changes);
+      }
+      else {
+        this.#expandAgain(refresh.instanceId);
+      }
     }
   }
 
-  #renderHints(
-    file: SceneActorFile,
-    parent: Actor<TContext> | null,
-    instance: ActorInstance | null
-  ): RenderHints | undefined {
-    if (this.#mode !== "play") {
-      return undefined;
+  #expandAgain(
+    instanceId: string
+  ): void {
+    const { rootIds, componentIds } = this.#expansion.collapse(instanceId);
+    for (const componentId of componentIds) {
+      this.removeComponent(componentId);
     }
+    for (const rootId of rootIds) {
+      this.remove(rootId);
+    }
+    this.#expansion.expandAgain(instanceId, this.#builder());
+  }
 
-    return (parent?.render ?? RenderHints.NONE)
-      .inherit(file.render)
-      .inherit(instance?.renderHints(this.#sources));
+  #apply(
+    changes: ExpansionChanges
+  ): void {
+    for (const file of changes.actors) {
+      this.write(file.id, file);
+    }
+    for (const { actorId, entry, assetsChanged } of changes.components) {
+      if (
+        assetsChanged ||
+        !this.applyComponent(entry.id, entry.type, entry.data)
+      ) {
+        this.rebuildComponent(actorId, entry);
+      }
+    }
   }
 
   #buildComponents(
@@ -629,7 +489,7 @@ export class SceneInstance<
 
     if (preview && siblingBuilt) {
       for (const id of [...this.#previewed]) {
-        const held = this.#held.get(id);
+        const held = this.#components.get(id);
         if (held?.actorId === actorId) {
           this.removeComponent(id);
           previewable.push(held.entry);
@@ -647,10 +507,12 @@ export class SceneInstance<
     entry: SceneComponentFile,
     preview: boolean
   ): void {
-    this.#held.set(entry.id, {
+    const held: HeldComponent = {
       actorId,
-      entry
-    });
+      entry,
+      built: null
+    };
+    this.#components.set(entry.id, held);
     if (this.#definitions.find(entry.type) === null) {
       if (this.#mode === "play") {
         this.#logger.warn("Unknown component type skipped", {
@@ -680,24 +542,25 @@ export class SceneInstance<
       preview,
       resolver: this.#assets
     });
-    if (component !== null) {
-      const built: SceneInstanceComponent = {
-        id: entry.id,
-        actorId,
-        component,
-        preview: preview && this.#previewable(entry),
-        connections: entry.connections ?? []
-      };
-      this.#components.set(entry.id, built);
-      if (built.preview) {
-        this.#previewed.add(entry.id);
-      }
-      const anchors = this.#definitions.anchors(component);
-      if (anchors !== null) {
-        this.#anchors.provide(entry.id, actor, anchors);
-      }
-      this.emit("componentBuilt", built);
+    if (component === null) {
+      return;
     }
+
+    held.built = {
+      id: entry.id,
+      actorId,
+      component,
+      preview: preview && this.#previewable(entry),
+      connections: entry.connections ?? []
+    };
+    if (held.built.preview) {
+      this.#previewed.add(entry.id);
+    }
+    const anchors = this.#definitions.anchors(component);
+    if (anchors !== null) {
+      this.#anchors.provide(entry.id, actor, anchors);
+    }
+    this.emit("componentBuilt", held.built);
   }
 
   #previewable(
@@ -719,19 +582,12 @@ export class SceneInstance<
   #forgetComponent(
     id: string
   ): void {
-    const built = this.#components.get(id);
-    if (built !== undefined) {
-      this.#components.delete(id);
+    const built = this.#components.get(id)?.built ?? null;
+    this.#components.delete(id);
+    if (built !== null) {
       this.#previewed.delete(id);
       this.#anchors.forget(id);
       this.emit("componentDropped", built.component);
     }
   }
-}
-
-function sameJSON(
-  left: unknown,
-  right: unknown
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
 }

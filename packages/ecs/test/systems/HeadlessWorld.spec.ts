@@ -20,39 +20,42 @@ class Walker extends Behavior {
   }
 }
 
-function createHeadlessWorld() {
-  const renderer = new Systems.HeadlessRenderer({} as HTMLCanvasElement);
-  const world = new Systems.World(renderer, {
-    graph: new Systems.HeadlessSceneGraph(),
-    input: {
-      connect: () => undefined,
-      disconnect: () => undefined,
-      sample: () => undefined,
-      publish: () => undefined,
-      exited: false
-    } as unknown as Systems.WorldOptions["input"],
-    assetCoordinator: {} as Systems.WorldOptions["assetCoordinator"]
-  });
-
-  return { renderer, world };
-}
-
-describe("Systems.World on the headless backend", () => {
-  test("runs behaviors, transforms and draws without a render scene", () => {
-    const { renderer, world } = createHeadlessWorld();
+describe("Systems.HeadlessWorld", () => {
+  test("runs behaviors, transforms, inputs and draws without a DOM", () => {
+    const world = new Systems.HeadlessWorld();
     const parent = world.createActor("parent");
     parent.transform.local.position = { x: 10, y: 0, z: 0 };
     const walker = world.createActor("walker", { parent });
     walker.addComponent(Walker);
     let draws = 0;
-    renderer.on("draw", () => draws++);
+    world.renderer.on("draw", () => draws++);
 
     world.connect().start();
     const scheduler = new FrameScheduler();
     world.tick(scheduler.advance(kFixedDelta60));
     world.tick(scheduler.advance(kFixedDelta60 * 2));
+    world.dispose();
 
     assert.deepEqual(walker.transform.global.position, { x: 12, y: 0, z: 0 });
     assert.strictEqual(draws, 2);
+    assert.strictEqual(world.input.keyboard.isDown("KeyA"), false);
+  });
+
+  test("loads a scene without assets and takes a custom graph and renderer", () => {
+    const graph = new Systems.HeadlessSceneGraph();
+    const renderer = new Systems.HeadlessRenderer({} as HTMLCanvasElement);
+    const world = new Systems.HeadlessWorld({ graph, renderer });
+    class Level extends Systems.Scene {
+      override awake(): void {
+        this.world.createActor("floor");
+      }
+    }
+
+    world.sceneManager.loadScene(new Level("level"));
+    world.sceneManager.beginFrame();
+
+    assert.notStrictEqual(world.sceneManager.findActor("floor"), null);
+    assert.strictEqual(world.sceneManager.graph, graph);
+    assert.strictEqual(world.renderer, renderer);
   });
 });

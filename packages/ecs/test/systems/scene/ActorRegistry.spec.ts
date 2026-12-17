@@ -188,25 +188,6 @@ describe("Systems.Scene.ActorRegistry", () => {
     assert.strictEqual(registry.tree.findActor("parent"), null);
   });
 
-  test("should destroy the actors created for an owner and skip the ones already gone", () => {
-    const { registry, createActor } = createRegistry();
-    const kept = createActor("kept");
-    const owner = {};
-    const gone = registry.ownedBy(owner, () => {
-      const parent = createActor("parent");
-      createActor("child", parent);
-
-      return createActor("gone");
-    });
-    const destroyGone = mock.method(gone, "destroy");
-    gone.destroy();
-
-    registry.destroyOwned(owner);
-
-    assert.deepStrictEqual(registry.tree.children, [kept]);
-    assert.strictEqual(destroyGone.mock.callCount(), 1);
-  });
-
   test("should find an actor by the persistent id it was given until it is destroyed", () => {
     const { world, registry } = createRegistry();
     const door = new Actor(world, { name: "door", persistentId: "door-1" });

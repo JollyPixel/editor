@@ -24,8 +24,6 @@ export class ActorRegistry<
   #componentsToStart = new Set<HookedComponent>();
   #componentsToDestroy: HookedComponent[] = [];
   #actorsToDestroy = new Set<Actor<TContext>>();
-  #owner: object | null = null;
-  #owners = new Map<Actor<TContext>, object>();
 
   constructor(
     graph: SceneGraph
@@ -78,9 +76,6 @@ export class ActorRegistry<
 
     this.#actors.set(actor.persistentId, actor);
     this.#actorsToAwake.push(actor);
-    if (this.#owner !== null) {
-      this.#owners.set(actor, this.#owner);
-    }
   }
 
   detach(
@@ -90,7 +85,6 @@ export class ActorRegistry<
       this.#actors.delete(actor.persistentId);
       this.#stopUpdating(actor);
     }
-    this.#owners.delete(actor);
   }
 
   requireUpdate(
@@ -163,50 +157,6 @@ export class ActorRegistry<
     this.#componentsToStart.delete(component);
   }
 
-  ownedBy<T>(
-    owner: object,
-    run: () => T
-  ): T {
-    const previous = this.#owner;
-    this.#owner = owner;
-    try {
-      return run();
-    }
-    finally {
-      this.#owner = previous;
-    }
-  }
-
-  destroyOwned(
-    owner: object
-  ): void {
-    const owned = new Set<Actor<TContext>>();
-    for (const [actor, actorOwner] of this.#owners) {
-      if (actorOwner === owner) {
-        owned.add(actor);
-      }
-    }
-
-    this.destroyRoots(new Set(
-      [...owned].filter(
-        ({ root }) => !root.persistent || !owned.has(root)
-      )
-    ));
-  }
-
-  destroyRoots(
-    actors: ReadonlySet<Actor<TContext>>
-  ): void {
-    for (const actor of actors) {
-      if (
-        this.has(actor) &&
-        (actor.parent === null || !actors.has(actor.parent))
-      ) {
-        actor.destroy();
-      }
-    }
-  }
-
   awake(): void {
     while (this.#actorsToAwake.length > 0) {
       const actors = this.#actorsToAwake;
@@ -255,7 +205,7 @@ export class ActorRegistry<
     const actors = this.#actorsToDestroy;
     if (actors.size > 0) {
       this.#actorsToDestroy = new Set();
-      this.destroyRoots(actors);
+      this.#destroyRoots(actors);
     }
   }
 
@@ -283,8 +233,20 @@ export class ActorRegistry<
         this.#actorsToDestroy.delete(actor);
       }
     }
-    this.#owners.clear();
     this.#frameActors = this.#updatingActors;
+  }
+
+  #destroyRoots(
+    actors: ReadonlySet<Actor<TContext>>
+  ): void {
+    for (const actor of actors) {
+      if (
+        this.has(actor) &&
+        (actor.parent === null || !actors.has(actor.parent))
+      ) {
+        actor.destroy();
+      }
+    }
   }
 
   #startUpdating(

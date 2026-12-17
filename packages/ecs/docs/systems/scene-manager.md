@@ -1,8 +1,7 @@
 # SceneManager
 
-`SceneManager` owns the current scene, the appended scenes and their loads,
-and swaps scenes at frame boundaries. Any component can request a scene
-synchronously.
+`SceneManager` owns the current scene and the load that replaces it, and swaps
+scenes at frame boundaries. Any component can request a scene synchronously.
 
 The world builds it on the [scene graph](scene-graph.md) passed as the
 `graph` option, which receives a node for every actor. It is reached as
@@ -101,35 +100,11 @@ sceneManager.sceneSource = {
 };
 ```
 
-## Appending a scene
-
-`appendScene()` uses the same loading and activation rules without replacing
-the current scene:
-
-```ts
-const load = sceneManager.appendScene(
-  new InventoryScene(),
-  {
-    activation: "manual"
-  }
-);
-```
-
-Different appended scenes load independently. Calling `removeScene()` before
-one activates cancels its load. A replacement takes priority at a frame
-boundary and cancels additive requests that have not activated yet, ready
-ones included: their `done` has already resolved, so check `status` before
-relying on the scene.
-
-An appended scene owns the actors created while its `awake()`, `start()`,
-`update()` or `fixedUpdate()` runs, and `removeScene()` destroys them.
-
 ## Unloading the current scene
 
 `unloadScene(scene)` tears `scene` down at once when it is the current scene:
-appended scenes and `scene` are destroyed, then every actor. Pending appends
-and a pending replacement by `scene` are cancelled, and `currentScene`
-becomes `null`. Any other scene is left untouched.
+`scene` is destroyed, then every actor, and `currentScene` becomes `null`. A
+pending load of `scene` is cancelled. Any other scene is left untouched.
 
 Prefer calling it outside a frame. During `update()` or `fixedUpdate()`, the
 rest of that frame skips the torn-down actors.
@@ -140,8 +115,8 @@ sceneManager.unloadScene(editorScene);
 
 ## Observing loads
 
-`sceneLoad` is the latest replacement request. `sceneLoadRequested` and
-`sceneLoadChanged` fire for replacements and appends:
+`sceneLoad` is the latest request. `sceneLoadRequested` fires for each one, and
+`sceneLoadChanged` when its status, progress or activation changes:
 
 ```ts
 sceneManager.on("sceneLoadChanged", (load) => {
@@ -182,11 +157,17 @@ class SceneManager<TContext> {
 
   /** Typed as the registered backend graph, such as `ThreeSceneGraph`. */
   readonly graph: SceneGraph;
-  readonly actors: ActorRegistry<TContext>;
+  readonly actors: {
+    readonly tree: ActorTree<TContext>;
+    has(actor: Actor<TContext>): boolean;
+    /** The actor holding this persistent id, pending destruction or not. */
+    find(persistentId: string): Actor<TContext> | null;
+    /** `true` while an actor holds a started component with `needUpdate`. */
+    readonly updating: boolean;
+  };
   readonly tree: ActorTree<TContext>;
   readonly currentScene: Scene<TContext> | null;
   readonly sceneLoad: SceneLoad<TContext> | null;
-  readonly hasPendingScene: boolean;
   sceneSource: SceneSource<TContext> | null;
 
   loadScene(
@@ -199,40 +180,19 @@ class SceneManager<TContext> {
     options?: SceneLoadOptions
   ): SceneLoad<TContext>;
 
-  appendScene(
-    scene: Scene<TContext>,
-    options?: SceneLoadOptions
-  ): SceneLoad<TContext>;
-
   unloadScene(scene: Scene<TContext>): void;
-  /** Removes an appended scene, by instance or name. */
-  removeScene(scene: Scene<TContext> | string): void;
-  /** An appended scene by id, or `null`. */
-  findScene(id: number): Scene<TContext> | null;
-  /** Every appended scene with this name. */
-  scenesNamed(name: string): Scene<TContext>[];
 
   /** First non-pending actor with this name, or at this root-anchored path. */
   findActor(name: string): Actor<TContext> | null;
 }
-
-class ActorRegistry<TContext> {
-  readonly tree: ActorTree<TContext>;
-
-  has(actor: Actor<TContext>): boolean;
-  /** The actor holding this persistent id, pending destruction or not. */
-  find(persistentId: string): Actor<TContext> | null;
-  /** `true` while an actor holds a started component with `needUpdate`. */
-  get updating(): boolean;
-}
 ```
 
-Replacing, unloading or removing a scene destroys its actors except
+Replacing or unloading a scene destroys its actors except
 [persistent roots](../actor/actor.md#persistent-actors).
 
 ## Frame lifecycle
 
-`beginFrame()` activates ready scene loads, starts pending scenes, awakes
+`beginFrame()` activates a ready scene load, starts the new scene, awakes
 every actor created since the last frame, along with the actors those awakes
 create, then starts the pending components of awoken actors. An actor created
 by a component's `start()` awakes and starts on the next frame, so a component

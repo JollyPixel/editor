@@ -1,9 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  beforeEach
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -12,7 +8,6 @@ import type { AssetReference } from "@jolly-pixel/asset";
 // Import Internal Dependencies
 import { Actor } from "../../../src/actor/Actor.ts";
 import { ActorComponent } from "../../../src/actor/ActorComponent.ts";
-import { Scene } from "../../../src/systems/scene/Scene.ts";
 import { HeadlessSceneGraph } from "../../../src/systems/scene/HeadlessSceneGraph.ts";
 import type { SceneEnvironment } from "../../../src/systems/scene/SceneGraph.ts";
 import {
@@ -129,8 +124,6 @@ function declaredAssets(
 }
 
 describe("Systems.FileScene", () => {
-  beforeEach(() => Scene.Id.clear());
-
   test("declares the assets of its components and its environment", () => {
     const { assets, components, file } = createModelSetup();
 

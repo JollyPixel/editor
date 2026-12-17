@@ -7,7 +7,7 @@ import {
   Actor,
   Behavior
 } from "../src/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 class BehaviorOne extends Behavior {
   starts = 0;
@@ -19,7 +19,7 @@ class BehaviorOne extends Behavior {
 class BehaviorTwo extends Behavior {}
 
 function createActor() {
-  const world = createHeadlessWorld();
+  const world = new HeadlessWorld();
   const { sceneManager } = world;
   const actor = new Actor(world, { name: "owner" });
 

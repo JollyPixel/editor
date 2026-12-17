@@ -92,11 +92,3 @@ export function activateScene(
   sceneManager.loadScene(scene);
   sceneManager.beginFrame();
 }
-
-export function activateAppendedScene(
-  sceneManager: SceneManager,
-  scene: Scene
-): void {
-  sceneManager.appendScene(scene);
-  sceneManager.beginFrame();
-}

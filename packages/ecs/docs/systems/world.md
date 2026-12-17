@@ -45,6 +45,21 @@ interface WorldOptions {
 }
 ```
 
+## HeadlessWorld
+
+`HeadlessWorld` is a `World` that needs neither a canvas, a DOM nor a GPU,
+for a test or a simulation:
+
+```ts
+const world = new Systems.HeadlessWorld();
+const actor = world.createActor("player");
+```
+
+It takes the `WorldOptions`, all optional, and a `renderer`. By default it
+draws nothing, its input never reports anything, and its `assetCoordinator`
+has an empty catalog. Pass `graph` to run components that need the nodes of a
+backend.
+
 ## Connect and disconnect
 
 `connect()` connects input, starts observing the canvas size and awakes the

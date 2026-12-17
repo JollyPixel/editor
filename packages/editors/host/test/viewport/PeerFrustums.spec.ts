@@ -7,11 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import {
-  ActorComponents,
-  Systems,
-  type Actor
-} from "@jolly-pixel/ecs";
+import { Systems } from "@jolly-pixel/ecs";
 import {
   ThreeSceneGraph
 } from "@jolly-pixel/backend.three";
@@ -39,20 +35,13 @@ function createFrustums(
   const room = new FakeRoom("voxel-map:test");
   let invalidations = 0;
 
-  const graph = new ThreeSceneGraph();
-  const actor = {
-    components: new ActorComponents(),
-    world: {
-      invalidate: () => {
-        invalidations++;
-      },
-      sceneManager: {
-        actors: new Systems.ActorRegistry(graph),
-        graph
-      }
-    }
-  } as unknown as Actor;
-  const frustums = new PeerFrustums(actor, {
+  const world = new Systems.HeadlessWorld({
+    graph: new ThreeSceneGraph()
+  });
+  world.on("invalidate", () => {
+    invalidations++;
+  });
+  const frustums = new PeerFrustums(world.createActor("peers"), {
     room,
     camera: new THREE.PerspectiveCamera(),
     visibility

@@ -8,12 +8,12 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Actor } from "../src/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 describe("Actor", () => {
   describe("status", () => {
     test("should move from alive to pending to destroyed", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
       const statuses = [actor.status];
 
       actor.markDestructionPending();
@@ -28,7 +28,7 @@ describe("Actor", () => {
 
   describe("lifecycle", () => {
     test("should call awake on all components", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const component = { awake: mock.fn() };
       actor.components.attach(component as any);
@@ -38,7 +38,7 @@ describe("Actor", () => {
     });
 
     test("should awake components added during awake", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const secondAwake = mock.fn();
       const firstComponent = {
@@ -55,7 +55,7 @@ describe("Actor", () => {
     });
 
     test("should call update on components requiring update", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const component = { update: mock.fn() };
       actor.components.requireUpdate(component as any, true);
@@ -65,7 +65,7 @@ describe("Actor", () => {
     });
 
     test("should not call update on components not in componentsRequiringUpdate", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const component = { update: mock.fn() };
       actor.components.attach(component as any);
@@ -75,7 +75,7 @@ describe("Actor", () => {
     });
 
     test("should not call update if actor is marked for destruction", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const component = { update: mock.fn() };
       actor.components.requireUpdate(component as any, true);
@@ -86,7 +86,7 @@ describe("Actor", () => {
     });
 
     test("should call fixedUpdate on components requiring update", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const component = { fixedUpdate: mock.fn() };
       actor.components.requireUpdate(component as any, true);
@@ -96,7 +96,7 @@ describe("Actor", () => {
     });
 
     test("should not call fixedUpdate if actor is marked for destruction", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const component = { fixedUpdate: mock.fn() };
       actor.components.requireUpdate(component as any, true);
@@ -107,7 +107,7 @@ describe("Actor", () => {
     });
 
     test("should skip components without fixedUpdate in fixedUpdate loop", () => {
-      const actor = new Actor(createHeadlessWorld() as any, { name: "foobar" });
+      const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
       const componentWithUpdate = { update: mock.fn() };
       const componentWithFixed = { fixedUpdate: mock.fn() };
@@ -120,7 +120,7 @@ describe("Actor", () => {
     });
 
     test("should call destroy on all components", () => {
-      const world = createHeadlessWorld();
+      const world = new HeadlessWorld();
 
       const actor = new Actor(world as any, { name: "foobar" });
 
@@ -133,7 +133,7 @@ describe("Actor", () => {
     });
 
     test("should destroy all components even when destroy splices the components array", () => {
-      const world = createHeadlessWorld();
+      const world = new HeadlessWorld();
       const actor = new Actor(world as any, { name: "foobar" });
 
       const destroySpies: ReturnType<typeof mock.fn>[] = [];
@@ -162,7 +162,7 @@ describe("Actor", () => {
 
   describe("markDestructionPending", () => {
     test("should mark the actor and every descendant pending", () => {
-      const world = createHeadlessWorld();
+      const world = new HeadlessWorld();
       const actor = world.createActor("foobar");
       const child = world.createActor("child", { parent: actor });
       const grandChild = world.createActor("grandChild", { parent: child });

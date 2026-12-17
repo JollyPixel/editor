@@ -1,9 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  beforeEach
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -11,7 +7,6 @@ import { Actor } from "../../../src/actor/Actor.ts";
 import { ActorComponent } from "../../../src/actor/ActorComponent.ts";
 import { SignalEvent } from "../../../src/actor/Signal.ts";
 import type { Logger } from "../../../src/systems/Logger.ts";
-import { Scene } from "../../../src/systems/scene/Scene.ts";
 import {
   ComponentDefinitions,
   FileScene,
@@ -136,10 +131,6 @@ async function loadSignals(
 }
 
 describe("Systems.FileScene signals", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
-
   test("wires a signal to a method before the actors awake", async() => {
     const { find } = await loadSignals(leverAndDoor([connection()]));
 

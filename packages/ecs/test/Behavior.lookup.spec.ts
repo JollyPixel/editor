@@ -16,7 +16,7 @@ import {
   SceneProperty,
   type Vector3Like
 } from "../src/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 class Sibling extends ActorComponent {
   constructor(
@@ -54,7 +54,7 @@ class ChildBehavior extends BehaviorOne {}
 
 function createRealActor() {
   return new Actor(
-    createHeadlessWorld() as any,
+    new HeadlessWorld() as any,
     { name: "test" }
   );
 }
@@ -233,7 +233,7 @@ describe("Behavior bindings", () => {
       off: mock.fn()
     };
     const actor = new Actor(
-      createHeadlessWorld({ input: { keyboard } as any }),
+      new HeadlessWorld({ input: { keyboard } as any }),
       { name: "test" }
     );
     const listener = actor.addComponentAndGet(KeyListener);

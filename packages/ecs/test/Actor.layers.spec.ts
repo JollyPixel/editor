@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Actor, LayerMask } from "../src/index.ts";
-import { createHeadlessWorld } from "./helpers/world/headlessWorld.ts";
+import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
 function createActor(
   layers?: LayerMask
 ) {
-  const world = createHeadlessWorld() as any;
+  const world = new HeadlessWorld() as any;
   const applied: number[] = [];
   world.sceneManager.graph.createNode = () => {
     return {

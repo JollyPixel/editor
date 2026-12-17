@@ -20,7 +20,7 @@ $ yarn add @jolly-pixel/ecs
 
 ## 🧱 Backends
 
-ECS talks to a renderer through two ports, the [Renderer](./docs/systems/renderer.md) and the [Scene graph](./docs/systems/scene-graph.md). `@jolly-pixel/backend.three` implements them with three.js and adds the renderers, cameras, lights, audio, UI and the browser `Runtime`. A headless backend (`HeadlessRenderer`, `HeadlessSceneGraph`) runs a world without a GPU.
+ECS talks to a renderer through two ports, the [Renderer](./docs/systems/renderer.md) and the [Scene graph](./docs/systems/scene-graph.md). `@jolly-pixel/backend.three` implements them with three.js and adds the renderers, cameras, lights, audio, UI and the browser `Runtime`. A [`HeadlessWorld`](./docs/systems/world.md#headlessworld) runs without a canvas, a DOM or a GPU.
 
 The public API takes plain `Vector3Like`, `QuaternionLike` and `EulerLike` objects, so any `{ x, y, z }` object works, including a three.js `Vector3`.
 

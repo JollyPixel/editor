@@ -44,7 +44,7 @@ export class SceneBatches {
         return false;
       }
       const local = tree.actor(id);
-      const expanded = local === undefined ? this.#instance.expandedActor(id) : undefined;
+      const expanded = local === undefined ? this.#instance.expansion.actor(id) : undefined;
       const reference = (local ?? expanded)?.template;
       const source = reference?.scene === undefined ?
         tree :
@@ -63,7 +63,7 @@ export class SceneBatches {
 
     for (const { id } of tree.actors()) {
       visit(id);
-      for (const child of this.#instance.expandedActors(id)) {
+      for (const child of this.#instance.expansion.actors(id)) {
         visit(child.id);
       }
     }

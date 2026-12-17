@@ -1,9 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  beforeEach
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -15,7 +11,6 @@ import {
 } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import { Scene } from "../src/systems/scene/Scene.ts";
 import { UpdateProbe } from "./helpers/actor/updateProbe.ts";
 import {
   ConcreteScene,
@@ -27,10 +22,6 @@ import {
 const kDeltaTime = 1 / 60;
 
 describe("Scene", () => {
-  beforeEach(() => {
-    Scene.Id.clear();
-  });
-
   describe("update / fixedUpdate", () => {
     test("calls scene.update after actor updates", () => {
       const { sm, world } = createSceneSetup();
@@ -70,18 +61,6 @@ describe("Scene", () => {
 
       assert.deepEqual(calls, ["actor", "scene"]);
       assert.strictEqual(scene.fixedUpdateSpy.mock.calls[0].arguments[0], kDeltaTime);
-    });
-  });
-
-  describe("Scene.id", () => {
-    test("each scene instance gets a unique incrementing id", () => {
-      const a = new ConcreteScene("a");
-      const b = new ConcreteScene("b");
-      const c = new ConcreteScene("c");
-
-      assert.strictEqual(a.id, 0);
-      assert.strictEqual(b.id, 1);
-      assert.strictEqual(c.id, 2);
     });
   });
 

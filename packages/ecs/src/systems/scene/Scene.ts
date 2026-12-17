@@ -5,11 +5,9 @@ import {
   type AssetCoordinator,
   type AssetReferenceGroup
 } from "@jolly-pixel/asset";
-import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { World, WorldDefaultContext } from "../World.ts";
-import { IntegerIncrement } from "../generators/IntegerIncrement.ts";
 import type { Logger } from "../Logger.ts";
 
 export type SceneAssetDeclaration =
@@ -22,18 +20,9 @@ export interface SceneOptions {
   assets?: Iterable<SceneAssetDeclaration>;
 }
 
-export type SceneLifecycleEvents = {
-  awake: () => void;
-  start: () => void;
-  destroy: () => void;
-};
-
 export abstract class Scene<
   TContext = WorldDefaultContext
-> extends Emitter<SceneLifecycleEvents> {
-  static readonly Id = new IntegerIncrement();
-
-  readonly id: number;
+> {
   readonly name: string;
   readonly assets: readonly AssetReference<unknown>[];
 
@@ -45,8 +34,6 @@ export abstract class Scene<
     name: string,
     options: SceneOptions = {}
   ) {
-    super();
-    this.id = Scene.Id.next();
     this.name = name;
     this.assets = parseSceneAssets(options.assets ?? []);
   }

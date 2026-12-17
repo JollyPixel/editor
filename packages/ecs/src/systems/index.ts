@@ -6,6 +6,7 @@ export {
   type LoggerChildOptions
 } from "./Logger.ts";
 export * from "./World.ts";
+export * from "./HeadlessWorld.ts";
 export type {
   BackendActorNode,
   BackendAudio,
