@@ -7,7 +7,10 @@ import {
   type TemplateResult
 } from "lit";
 import type { PreviewEnvironment } from "@jolly-pixel/asset.environment/client";
-import { EDITOR_TOOLBAR_VIEW_STYLES } from "@jolly-pixel/editor.host/ui";
+import {
+  EDITOR_TOOLBAR_POPOVER_GAP,
+  EDITOR_TOOLBAR_VIEW_STYLES
+} from "@jolly-pixel/editor.host/ui";
 import {
   SubscriptionController,
   type ContextMenu,
@@ -20,7 +23,6 @@ import "@jolly-pixel/ui/elements/context-menu";
 // Import Internal Dependencies
 import {
   isLit,
-  type ViewSettings,
   type ViewSettingsStore
 } from "../../state/index.ts";
 import { VOXEL_MODEL_PREFERENCES } from "../../preferences.ts";
@@ -29,6 +31,11 @@ import {
   LIGHTING_OPTIONS,
   lightingOption
 } from "./lightingOptions.ts";
+import {
+  VIEW_ANGLES,
+  VIEW_ANGLE_NAMES
+} from "./viewAngles.ts";
+import type { BlockFraming } from "./BlockFraming.ts";
 
 export interface ViewBarEditing {
   view: Pick<ViewSettingsStore, "settings" | "update" | "subscribe">;
@@ -37,7 +44,8 @@ export interface ViewBarEditing {
     ModelEditing["snapping"],
     "preferences" | "toggleField" | "settings" | "subscribe"
   >;
-  shortcuts: Pick<ModelEditing["shortcuts"], "label" | "subscribe">;
+  shortcuts: Pick<ModelEditing["shortcuts"], "label" | "format" | "subscribe">;
+  framing: Pick<BlockFraming, "lookFrom">;
 }
 
 type Effect = "shadows" | "reflections" | "glow";
@@ -51,7 +59,7 @@ interface EffectOption {
 
 interface ViewChoice {
   item: ContextMenuItem;
-  patch: Partial<ViewSettings>;
+  choose(): void;
 }
 
 interface MenuButton {
@@ -84,8 +92,9 @@ const kEffects: readonly EffectOption[] = [
     needsLight: false
   }
 ];
-const kMenuNames = ["lighting", "effects"] as const;
-const kMenus: Record<MenuName, (settings: ViewSettings) => ViewChoice[]> = {
+const kMenuNames = ["camera", "lighting", "effects"] as const;
+const kMenus: Record<MenuName, (editing: ViewBarEditing) => ViewChoice[]> = {
+  camera: cameraChoices,
   lighting: lightingChoices,
   effects: effectChoices
 };
@@ -102,6 +111,7 @@ export class ViewBar extends LitElement {
   ];
 
   readonly #menus: Record<MenuName, ContextMenu> = {
+    camera: this.#createMenu("camera", "Camera angle"),
     lighting: this.#createMenu("lighting", "Lighting"),
     effects: this.#createMenu("effects", "Effects")
   };
@@ -124,10 +134,10 @@ export class ViewBar extends LitElement {
   }
 
   override willUpdate(): void {
-    const settings = this.#editing.current?.view.settings;
-    if (settings !== undefined) {
+    const editing = this.#editing.current;
+    if (editing !== null) {
       for (const name of kMenuNames) {
-        this.#menus[name].items = kMenus[name](settings).map(({ item }) => item);
+        this.#menus[name].items = kMenus[name](editing).map(({ item }) => item);
       }
     }
   }
@@ -141,6 +151,13 @@ export class ViewBar extends LitElement {
     const active = lightingOption(editing.view.settings.lighting);
 
     return html`
+      <div class="group" role="group" aria-label="Camera">
+        ${this.#menuButton("camera", {
+          icon: "view-angle",
+          label: "Camera angle"
+        })}
+      </div>
+      <span class="separator" role="separator" aria-orientation="vertical"></span>
       <div class="group" role="group" aria-label="Lighting">
         ${this.#menuButton("lighting", {
           icon: active.icon,
@@ -231,6 +248,7 @@ export class ViewBar extends LitElement {
     menu.label = label;
     menu.align = "start";
     menu.hover = true;
+    menu.gap = EDITOR_TOOLBAR_POPOVER_GAP;
     menu.addEventListener("jolly-context-action", (event) => this.#choose(name, event.detail.id));
 
     return menu;
@@ -240,19 +258,40 @@ export class ViewBar extends LitElement {
     name: MenuName,
     id: string
   ): void {
-    const view = this.#editing.current?.view;
-    if (view === undefined) {
+    const editing = this.#editing.current;
+    if (editing === null) {
       return;
     }
 
-    const choice = kMenus[name](view.settings).find(({ item }) => item.id === id);
-    if (choice !== undefined) {
-      view.update(choice.patch);
-    }
+    kMenus[name](editing).find(({ item }) => item.id === id)?.choose();
   }
 }
 
-function lightingChoices(): ViewChoice[] {
+function cameraChoices(
+  editing: ViewBarEditing
+): ViewChoice[] {
+  const { framing, shortcuts } = editing;
+
+  return VIEW_ANGLE_NAMES.map((angle): ViewChoice => {
+    const { label, icon } = VIEW_ANGLES[angle];
+
+    return {
+      item: {
+        id: angle,
+        label,
+        icon,
+        shortcut: shortcuts.format(`view.${angle}`) ?? undefined
+      },
+      choose: () => framing.lookFrom(angle)
+    };
+  });
+}
+
+function lightingChoices(
+  editing: ViewBarEditing
+): ViewChoice[] {
+  const { view } = editing;
+
   return LIGHTING_OPTIONS.map(({ value, label, icon }): ViewChoice => {
     return {
       item: {
@@ -260,14 +299,16 @@ function lightingChoices(): ViewChoice[] {
         label,
         icon
       },
-      patch: { lighting: value }
+      choose: () => view.update({ lighting: value })
     };
   });
 }
 
 function effectChoices(
-  settings: ViewSettings
+  editing: ViewBarEditing
 ): ViewChoice[] {
+  const { view } = editing;
+  const { settings } = view;
   const lit = isLit(settings);
 
   return kEffects.map(({ value, label, needsLight }): ViewChoice => {
@@ -278,7 +319,7 @@ function effectChoices(
         checked: settings[value],
         disabled: needsLight && !lit
       },
-      patch: { [value]: !settings[value] }
+      choose: () => view.update({ [value]: !settings[value] })
     };
   });
 }

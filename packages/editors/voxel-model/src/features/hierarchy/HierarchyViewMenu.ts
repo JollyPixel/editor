@@ -14,6 +14,7 @@ import type { ModelBlocks } from "../../scene/index.ts";
 import type { ExpandedRows } from "../../shared/ExpandedRows.ts";
 import type { MenuActions } from "../../shared/menu/MenuActions.ts";
 import { collectExpandableIds } from "./hierarchyTreeNodes.ts";
+import type { BlockFraming } from "../view/BlockFraming.ts";
 
 // CONSTANTS
 const kFocus = {
@@ -42,7 +43,7 @@ const kCollapseAll = {
 
 export interface HierarchyViewEditing {
   blocks: ModelBlocks;
-  frameBlocks(uuids: Iterable<string>): void;
+  framing: Pick<BlockFraming, "frame">;
 }
 
 export interface HierarchyViewMenuOptions {
@@ -74,7 +75,7 @@ export class HierarchyViewMenu {
           ...kFocus,
           disabled
         },
-        () => editing.frameBlocks(blockIds)
+        () => editing.framing.frame(blockIds)
       ),
       menu.item(
         {

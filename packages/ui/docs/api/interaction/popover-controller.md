@@ -22,7 +22,7 @@ interface PopoverControllerOptions {
   popover: () => HTMLElement | null;
   // Rectangle placed against instead of the anchor; null uses the anchor.
   placeAgainst?: () => AnchorRect | null;
-  gap?: number; // default 4
+  gap?: number | (() => number); // px, default 4, callback runs on each placement
   side?: PopoverSide | (() => PopoverSide); // callback runs on each placement
   align?: AnchorAlign | (() => AnchorAlign); // default "start"
   openOnHover?: { delay?: number; }; // ms, default 200

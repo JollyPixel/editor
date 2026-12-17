@@ -19,6 +19,7 @@ import {
   type TransformMode
 } from "#src/features/transform/index.ts";
 import { selectionShortcuts } from "#src/features/selection/index.ts";
+import { viewShortcuts } from "#src/features/view/viewShortcuts.ts";
 import { createModelFixture } from "../fixtures/model.ts";
 
 // CONSTANTS
@@ -30,9 +31,8 @@ function setup() {
   const preferences = new Preferences();
   const keyboard = new KeyBindings();
   const calls: string[] = [];
-  const { selection, blocks, addBlock } = createModelFixture();
+  const { selection, addBlock } = createModelFixture();
   const arm = addBlock({ name: "Arm" }).uuid;
-  const leg = addBlock({ name: "Leg" }).uuid;
   selection.select(arm);
   const tool = { mode: "pos" as TransformMode };
   followKeyBindings(preferences, VOXEL_MODEL_KEYBINDINGS).bind(keyboard, {
@@ -62,11 +62,15 @@ function setup() {
         }
       }
     }),
-    ...selectionShortcuts({
-      selection,
-      blocks,
-      frameBlocks: (uuids) => {
-        calls.push(`frame ${[...uuids].join(",")}`);
+    ...selectionShortcuts({ selection }),
+    ...viewShortcuts({
+      framing: {
+        frameFocus: () => {
+          calls.push("frame");
+        },
+        lookFrom: (angle) => {
+          calls.push(`look ${angle}`);
+        }
       }
     })
   });
@@ -80,7 +84,7 @@ function setup() {
     }));
   }
 
-  return { preferences, calls, selection, tool, press, arm, leg };
+  return { preferences, calls, selection, tool, press, arm };
 }
 
 describe("voxel-model key bindings", () => {
@@ -96,23 +100,14 @@ describe("voxel-model key bindings", () => {
   });
 
   test("duplicates, deletes and frames on the default chords", () => {
-    const { calls, press, arm } = setup();
+    const { calls, press } = setup();
 
     press({ code: "KeyD", key: "d", ...kMod });
     press({ code: "Delete", key: "Delete" });
     press({ code: "Backspace", key: "Backspace" });
     press({ code: "KeyF", key: "f" });
 
-    assert.deepEqual(calls, ["duplicate", "delete", "delete", `frame ${arm}`]);
-  });
-
-  test("frames every block when nothing is selected", () => {
-    const { calls, selection, press, arm, leg } = setup();
-
-    selection.select(null);
-    press({ code: "KeyF", key: "f" });
-
-    assert.deepEqual(calls, [`frame ${arm},${leg}`]);
+    assert.deepEqual(calls, ["duplicate", "delete", "delete", "frame"]);
   });
 
   test("picks a transform mode with the digit row", () => {
@@ -125,6 +120,28 @@ describe("voxel-model key bindings", () => {
     }
 
     assert.deepEqual(modes, ["size", "pivot", "scale", "angle", "pos"]);
+  });
+
+  test("looks from each camera angle with the numpad", () => {
+    const { calls, press } = setup();
+
+    press({ code: "Numpad1", key: "1" });
+    press({ code: "Numpad1", key: "1", ...kMod });
+    press({ code: "Numpad3", key: "3" });
+    press({ code: "Numpad3", key: "3", ...kMod });
+    press({ code: "Numpad7", key: "7" });
+    press({ code: "Numpad7", key: "7", ...kMod });
+    press({ code: "Numpad0", key: "0" });
+
+    assert.deepEqual(calls, [
+      "look front",
+      "look back",
+      "look right",
+      "look left",
+      "look top",
+      "look bottom",
+      "look threeQuarter"
+    ]);
   });
 
   test("toggles snapping on G", () => {

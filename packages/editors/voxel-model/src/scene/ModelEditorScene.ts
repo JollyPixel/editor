@@ -60,6 +60,8 @@ import {
   type TransformLock
 } from "../features/transform/index.ts";
 import { hierarchyShortcuts } from "../features/hierarchy/hierarchyShortcuts.ts";
+import { BlockFraming } from "../features/view/BlockFraming.ts";
+import { viewShortcuts } from "../features/view/viewShortcuts.ts";
 import {
   ActiveHistory,
   createEditorHistory,
@@ -131,8 +133,8 @@ export interface ModelEditing {
   view: ViewSettingsStore;
   environment: PreviewEnvironment;
   shortcuts: ShortcutLabels<ModelAction>;
+  framing: BlockFraming;
   teleportToPeer(clientId: string): void;
-  frameBlocks(uuids: Iterable<string>): void;
 }
 
 export class ModelEditorScene extends Systems.Scene {
@@ -295,14 +297,11 @@ export class ModelEditorScene extends Systems.Scene {
         gizmo
       });
 
-    function frameBlocks(
-      uuids: Iterable<string>
-    ): void {
-      const bounds = blocks.bounds(uuids);
-      if (!bounds.isEmpty()) {
-        camera.frame(bounds);
-      }
-    }
+    const framing = new BlockFraming({
+      camera,
+      blocks,
+      selection
+    });
 
     const viewport = new ViewportRenderer(camera);
     this.#viewport = viewport;
@@ -364,11 +363,8 @@ export class ModelEditorScene extends Systems.Scene {
           tab
         }),
         ...transformShortcuts({ tool, snapping }),
-        ...selectionShortcuts({
-          selection,
-          blocks,
-          frameBlocks
-        })
+        ...selectionShortcuts({ selection }),
+        ...viewShortcuts({ framing })
       }),
       () => animation.dispose(),
       () => waker.dispose(),
@@ -421,13 +417,13 @@ export class ModelEditorScene extends Systems.Scene {
         this.#options.keyboardLayout,
         this.#options.keyBindings
       ),
+      framing,
       teleportToPeer: (clientId) => {
         const pose = collaboration.frustums.peerPose(clientId);
         if (pose !== undefined) {
           camera.teleport(pose);
         }
-      },
-      frameBlocks
+      }
     });
   }
 

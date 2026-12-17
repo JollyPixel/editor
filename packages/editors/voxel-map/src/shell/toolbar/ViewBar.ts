@@ -7,7 +7,10 @@ import {
   type TemplateResult
 } from "lit";
 import type { PreviewEnvironment } from "@jolly-pixel/asset.environment/client";
-import { EDITOR_TOOLBAR_VIEW_STYLES } from "@jolly-pixel/editor.host/ui";
+import {
+  EDITOR_TOOLBAR_POPOVER_GAP,
+  EDITOR_TOOLBAR_VIEW_STYLES
+} from "@jolly-pixel/editor.host/ui";
 import {
   SubscriptionController,
   type ContextMenu,
@@ -215,6 +218,7 @@ export class ViewBar extends LitElement {
     menu.label = label;
     menu.align = "start";
     menu.hover = true;
+    menu.gap = EDITOR_TOOLBAR_POPOVER_GAP;
     menu.addEventListener("jolly-context-action", (event) => this.#choose(name, event.detail.id));
 
     return menu;

@@ -220,6 +220,34 @@ export const VOXEL_MODEL_KEYBINDINGS = defineKeyBindings({
       label: "Frame the selection",
       group: "View"
     },
+    "view.front": {
+      label: "View from the front",
+      group: "View"
+    },
+    "view.back": {
+      label: "View from the back",
+      group: "View"
+    },
+    "view.right": {
+      label: "View from the right",
+      group: "View"
+    },
+    "view.left": {
+      label: "View from the left",
+      group: "View"
+    },
+    "view.top": {
+      label: "View from the top",
+      group: "View"
+    },
+    "view.bottom": {
+      label: "View from the bottom",
+      group: "View"
+    },
+    "view.threeQuarter": {
+      label: "3/4 view",
+      group: "View"
+    },
     "animation.key": {
       label: "Key the selected block",
       group: "Animation"

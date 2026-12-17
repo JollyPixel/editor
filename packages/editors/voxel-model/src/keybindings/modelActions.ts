@@ -14,6 +14,13 @@ export const MODEL_KEY_BINDINGS = Object.freeze({
   "transform.scale": "Digit5",
   "transform.snap": "g",
   "view.frame": "f",
+  "view.front": "Numpad1",
+  "view.back": "Mod+Numpad1",
+  "view.right": "Numpad3",
+  "view.left": "Mod+Numpad3",
+  "view.top": "Numpad7",
+  "view.bottom": "Mod+Numpad7",
+  "view.threeQuarter": "Numpad0",
   "animation.key": "k"
 } as const satisfies KeyBindingDefaults<string>);
 

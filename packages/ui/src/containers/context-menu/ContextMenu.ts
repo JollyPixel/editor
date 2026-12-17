@@ -71,6 +71,9 @@ export class ContextMenu extends LitElement {
   @property({ type: Boolean })
   declare hover: boolean;
 
+  @property({ type: Number })
+  declare gap: number;
+
   @query(".menu")
   declare _menu: HTMLElement;
 
@@ -88,7 +91,7 @@ export class ContextMenu extends LitElement {
   #popup = new PopoverController(this, {
     anchor: () => this.#anchor,
     popover: () => this._menu,
-    gap: 0,
+    gap: () => this.gap,
     align: () => this.align,
     openOnHover: {},
     closeOnHoverLeave: {},
@@ -106,6 +109,7 @@ export class ContextMenu extends LitElement {
     this.label = "";
     this.align = "start";
     this.hover = false;
+    this.gap = 0;
   }
 
   get open(): boolean {

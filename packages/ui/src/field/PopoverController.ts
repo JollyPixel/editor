@@ -37,9 +37,10 @@ export interface PopoverControllerOptions {
    */
   placeAgainst?: () => AnchorRect | null;
   /**
-   * Gap from the anchor in pixels; defaults to 4.
+   * Gap from the anchor in pixels; defaults to 4. Callbacks run on each
+   * placement.
    */
-  gap?: number;
+  gap?: number | (() => number);
   /**
    * Preferred side; callbacks run on each placement.
    */
@@ -324,7 +325,7 @@ export class PopoverController implements ReactiveController {
       anchor: anchorBox,
       panel,
       viewport,
-      gap: this.#options.gap ?? kDefaultGap,
+      gap: resolve(this.#options.gap) ?? kDefaultGap,
       side: resolve(this.#options.side),
       align: resolve(this.#options.align)
     }));
@@ -499,7 +500,7 @@ export class PopoverController implements ReactiveController {
   }
 }
 
-function resolve<T extends string>(
+function resolve<T extends string | number>(
   option: T | (() => T) | undefined
 ): T | undefined {
   return typeof option === "function" ? option() : option;

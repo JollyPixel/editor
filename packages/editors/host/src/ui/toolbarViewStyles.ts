@@ -24,3 +24,5 @@ export const EDITOR_TOOLBAR_VIEW_STYLES = css`
     background: var(--jolly-border);
   }
 `;
+
+export const EDITOR_TOOLBAR_POPOVER_GAP = 4;
