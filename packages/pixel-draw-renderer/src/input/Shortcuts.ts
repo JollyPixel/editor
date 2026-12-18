@@ -56,6 +56,16 @@ export class Shortcuts implements CanvasShortcuts {
     this.#router.snapBypassHeld = held;
   }
 
+  get pickHeld(): boolean {
+    return this.#router.pickHeld;
+  }
+
+  set pickHeld(
+    held: boolean
+  ) {
+    this.#router.pickHeld = held;
+  }
+
   selectAll(): boolean {
     return this.#router.selectAll();
   }

@@ -2,6 +2,13 @@
 import type { KeyBindingDefaults } from "@jolly-pixel/controls";
 
 export const PIXEL_ART_KEY_BINDINGS = Object.freeze({
+  toolMove: "p",
+  toolPaint: "b",
+  toolPickColor: "i",
+  toolErase: "e",
+  toolFill: "g",
+  toolSelect: "m",
+  toolUv: "u",
   selectAll: "Mod+a",
   copy: "Mod+c",
   paste: "Mod+v",

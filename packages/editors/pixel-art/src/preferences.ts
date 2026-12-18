@@ -92,6 +92,34 @@ export const PIXEL_ART_KEYBINDINGS = defineKeyBindings({
   label: "Pixel art",
   defaults: PIXEL_ART_KEY_BINDINGS,
   actions: {
+    toolMove: {
+      label: "Move",
+      group: "Tools"
+    },
+    toolPaint: {
+      label: "Paint",
+      group: "Tools"
+    },
+    toolPickColor: {
+      label: "Pick color",
+      group: "Tools"
+    },
+    toolErase: {
+      label: "Erase",
+      group: "Tools"
+    },
+    toolFill: {
+      label: "Fill, again to switch Neighbor and Global",
+      group: "Tools"
+    },
+    toolSelect: {
+      label: "Select, again to switch Rectangle and Shape",
+      group: "Tools"
+    },
+    toolUv: {
+      label: "UV",
+      group: "Tools"
+    },
     selectAll: {
       label: "Select all",
       group: "Editing"

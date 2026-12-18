@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import type { Mode } from "#src/types.ts";
 import {
   FakeMode,
-  makeRouter
+  makeRouter,
+  pointerAt
 } from "../helpers/input/router.ts";
 
 function makeModalRouter() {
@@ -47,9 +48,55 @@ describe("InteractionRouter", () => {
 
     assert.strictEqual(router.mode, "select");
     assert.deepStrictEqual(modes[0].calls, ["exit"]);
-    assert.deepStrictEqual(modes[1].calls, []);
     assert.deepStrictEqual(recorder.cursor, ["grab"]);
     assert.deepStrictEqual(recorder.modeChanges, [["select", "paint"]]);
+  });
+
+  test("a mode is handed the pointer and the held keys when it becomes active", () => {
+    const { router, modes } = makeRouter();
+    router.onHover(pointerAt({ x: 4, y: 7 }, { x: 40, y: 70 }));
+    router.snapBypassHeld = true;
+    router.pickHeld = true;
+
+    router.mode = "select";
+
+    assert.deepStrictEqual(modes[1].calls, [
+      "cursor:4,7",
+      "hover:40,70",
+      "snap-bypass-held",
+      "pick-held"
+    ]);
+  });
+
+  test("a mode entered while panning gets no hover until the pan ends", () => {
+    const { router, modes } = makeRouter();
+    router.onHover(pointerAt({ x: 4, y: 7 }, { x: 40, y: 70 }));
+    router.panHeld = true;
+
+    router.mode = "select";
+    router.panHeld = false;
+
+    assert.deepStrictEqual(
+      modes[1].calls.filter((call) => call.startsWith("hover")),
+      ["hover:none", "hover:40,70"]
+    );
+  });
+
+  test("a blur reports every held key as released", () => {
+    const { router, modes } = makeRouter();
+    router.lineHeld = true;
+    router.snapBypassHeld = true;
+    router.pickHeld = true;
+    modes[0].calls.length = 0;
+
+    router.onBlur();
+
+    assert.deepStrictEqual(modes[0].calls, [
+      "blur",
+      "line-released",
+      "snap-bypass-released",
+      "pick-released"
+    ]);
   });
 
   test("setting the current mode again is a no-op (no exit/cursor)", () => {

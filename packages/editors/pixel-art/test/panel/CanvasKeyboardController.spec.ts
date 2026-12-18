@@ -37,17 +37,21 @@ describe("CanvasKeyboardController", () => {
   let host: StubHost;
   let controller: CanvasKeyboardController;
   let steps: number[];
+  let tools: string[];
 
   beforeEach(() => {
     active = new FakeShortcuts();
     claimed = false;
     host = new StubHost();
     steps = [];
+    tools = [];
     controller = new CanvasKeyboardController(host, () => active, {
       guard: {
         blocks: () => claimed
       },
-      stepPalette: (offset) => steps.push(offset) > 0
+      stepPalette: (offset) => steps.push(offset) > 0,
+      switchTool: (mode) => tools.push(mode) > 0,
+      armPicker: () => tools.push("pick") > 0
     });
     controller.hostConnected();
     controller.hover(true);
@@ -78,6 +82,25 @@ describe("CanvasKeyboardController", () => {
       "delete"
     ]);
     assert.deepEqual(steps, [1, -1]);
+  });
+
+  test("letters switch the tool, without repeating while held", () => {
+    for (const key of ["p", "b", "i", "e", "g", "m", "u"]) {
+      const code = `Key${key.toUpperCase()}`;
+      press("keydown", { key, code });
+      press("keydown", { key, code, repeat: true });
+      press("keyup", { key, code });
+    }
+
+    assert.deepEqual(tools, [
+      "move",
+      "paint",
+      "pick",
+      "erase",
+      "fill",
+      "select",
+      "uv"
+    ]);
   });
 
   test("a letter chord follows the printed letter, not the key position", () => {
@@ -173,17 +196,19 @@ describe("CanvasKeyboardController", () => {
     assert.deepEqual(active.calls, []);
   });
 
-  test("Alt holds the snap bypass without reaching the browser menu", () => {
+  test("Alt holds the snap bypass and the picker without reaching the browser menu", () => {
     const shortcuts = active;
     assert.ok(shortcuts);
 
     const keydown = press("keydown", { key: "Alt", code: "AltLeft", altKey: true });
     assert.equal(keydown.defaultPrevented, true);
     assert.equal(shortcuts.snapBypassHeld, true);
+    assert.equal(shortcuts.pickHeld, true);
 
     const keyup = press("keyup", { key: "Alt", code: "AltLeft" });
     assert.equal(keyup.defaultPrevented, true);
     assert.equal(shortcuts.snapBypassHeld, false);
+    assert.equal(shortcuts.pickHeld, false);
   });
 
   test("follows new key binding settings and their rebinds", () => {
@@ -202,6 +227,19 @@ describe("CanvasKeyboardController", () => {
 
     assert.ok(active);
     assert.deepEqual(active.calls, ["undo", "undo"]);
+  });
+
+  test("labels follow new key binding settings and refresh the host", () => {
+    const before = host.updateCount;
+    assert.equal(controller.labels.label("Fill", "toolFill"), "Fill (G)");
+
+    controller.keyBindings = new KeyBindingSettings({
+      defaults: PIXEL_ART_KEY_BINDINGS,
+      overrides: { toolFill: "f" }
+    });
+
+    assert.equal(controller.labels.label("Fill", "toolFill"), "Fill (F)");
+    assert.equal(host.updateCount, before + 1);
   });
 
   test("does nothing without an active canvas", () => {

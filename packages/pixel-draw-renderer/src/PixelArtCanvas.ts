@@ -248,6 +248,7 @@ export class PixelArtCanvas {
           erase: true
         }),
         new FillMode({
+          picker: this.#tools.brush,
           fill: this.#tools.fill,
           highlight: this.#view.overlays.brushHighlight
         }),

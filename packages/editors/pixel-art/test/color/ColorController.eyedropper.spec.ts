@@ -132,6 +132,21 @@ describe("UI.ColorController", () => {
     assert.equal(controller.foreground.hex, "#3355ff");
   });
 
+  test("a docked eyedropper pick leaves the selected palette color alone", () => {
+    const { controller, brush, doc } = setup();
+    controller.docked = true;
+    controller.selectPaletteColor(0);
+    const palette = doc.palette;
+
+    controller.onColorPicked({
+      hex: "#3355ff",
+      opacity: 1
+    });
+
+    assert.equal(doc.palette, palette);
+    assert.equal(brush.primary.hex, "#3355ff");
+  });
+
   test("an undocked eyedropper pick only refreshes the host", () => {
     const { host, controller, brush } = setup();
     brush.secondary.set("#3355ff");

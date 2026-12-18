@@ -11,6 +11,7 @@ export class FakeShortcuts implements CanvasShortcuts {
   panHeld = false;
   lineHeld = false;
   snapBypassHeld = false;
+  pickHeld = false;
 
   #record(
     name: string
@@ -62,6 +63,7 @@ export class FakeShortcuts implements CanvasShortcuts {
 export class StubHost extends EventTarget implements ReactiveControllerHost {
   readonly controllers: ReactiveController[] = [];
   readonly updateComplete = Promise.resolve(true);
+  updateCount = 0;
 
   addController(
     controller: ReactiveController
@@ -74,7 +76,7 @@ export class StubHost extends EventTarget implements ReactiveControllerHost {
   }
 
   requestUpdate(): void {
-    return undefined;
+    this.updateCount++;
   }
 }
 

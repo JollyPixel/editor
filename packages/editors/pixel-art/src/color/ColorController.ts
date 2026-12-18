@@ -293,9 +293,7 @@ export class ColorController {
       return;
     }
 
-    this.deselectPaletteColor();
-    this.#draft = null;
-    this.#use(color, kActiveSlots);
+    this.#useOffPalette(color);
     this.#host.requestUpdate();
   }
 
@@ -395,7 +393,7 @@ export class ColorController {
       opacity: detail.opacity
     };
     if (this.#docked) {
-      this.changeActive(color);
+      this.#useOffPalette(color);
     }
     else {
       this.#use(color, [detail.slot ?? "primary"]);
@@ -576,6 +574,14 @@ export class ColorController {
         `Kept the first ${COLOR_PALETTE_MAX_SIZE} colors of ${source}`
       );
     }
+  }
+
+  #useOffPalette(
+    color: ColorChangeDetail
+  ): void {
+    this.deselectPaletteColor();
+    this.#draft = null;
+    this.#use(color, kActiveSlots);
   }
 
   #use(

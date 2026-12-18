@@ -100,6 +100,12 @@ export class FakeMode extends InteractionMode {
     this.calls.push(held ? "snap-bypass-held" : "snap-bypass-released");
   }
 
+  onPickHeldChange(
+    held: boolean
+  ): void {
+    this.calls.push(held ? "pick-held" : "pick-released");
+  }
+
   onBlur(): void {
     this.calls.push("blur");
   }

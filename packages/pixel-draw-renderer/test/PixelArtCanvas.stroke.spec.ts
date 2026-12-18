@@ -198,6 +198,20 @@ describe("PixelArtCanvas — strokes", () => {
     manager.destroy();
   });
 
+  test("a mode change during a stroke records it and ignores the rest of the drag", () => {
+    const { manager, canvas, commands } = makeCanvas();
+
+    canvas.dispatchEvent(mouseEvent("mousedown", 100, 100));
+    manager.mode = "erase";
+    assert.strictEqual(commands.length, 1);
+
+    canvas.dispatchEvent(mouseEvent("mousemove", 112, 100));
+    release(canvas);
+
+    assert.strictEqual(commands.length, 1);
+    manager.destroy();
+  });
+
   test("releasing lineHeld clears the line preview sent to peers", () => {
     const { manager, canvas, progress } = makeCanvas();
 

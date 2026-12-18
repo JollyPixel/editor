@@ -5,6 +5,7 @@ export interface CanvasShortcuts {
   panHeld: boolean;
   lineHeld: boolean;
   snapBypassHeld: boolean;
+  pickHeld: boolean;
   selectAll(): boolean;
   copy(): boolean;
   paste(): boolean;
