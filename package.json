@@ -12,6 +12,7 @@
     "test:scripts": "node --test \"scripts/test/**/*.spec.ts\"",
     "lint": "oxlint oxlint.config.ts packages scripts && node scripts/exports/check.ts && node scripts/descriptions/check.ts && node scripts/conventions/check.ts && node scripts/dependencies/check.ts && pnpm -r --if-present run lint:css",
     "inventory": "node scripts/dependencies/check.ts --write",
+    "loc": "node scripts/loc/report.ts",
     "ci:publish": "changeset publish",
     "ci:version": "changeset version",
     "clear": "clear-ts-build",
