@@ -88,28 +88,23 @@ export const vectorFieldStyles = css`
     z-index: 1;
   }
 
-  :host([axis-style="chip"]) .value .axis-box input:not([type="color"]),
-  :host([axis-style="letter"]) .value .axis-box input:not([type="color"]) {
+  :host(:not([axis-style="corner"])) .value .axis-box input:not([type="color"]) {
     padding-left: calc(
       var(--jolly-axis-letter-width) + var(--jolly-space-1, 4px)
     );
   }
 
-  :host([axis-style="chip"]) .scrub-handle,
-  :host([axis-style="letter"]) .scrub-handle {
+  :host(:not([axis-style="corner"])) .scrub-handle {
     display: grid;
     place-items: center;
     width: var(--jolly-axis-letter-width);
-    font-size: calc(var(--jolly-font-size, 12px) - 1px);
     font-weight: 600;
-    line-height: 1;
     user-select: none;
 
     ${fillTransition}
   }
 
-  :host([axis-style="chip"]) .scrub-handle::before,
-  :host([axis-style="letter"]) .scrub-handle::before {
+  :host(:not([axis-style="corner"])) .scrub-handle::before {
     content: none;
   }
 
