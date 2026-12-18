@@ -249,6 +249,30 @@ describe("ComponentInspection with a shaded mesh", () => {
     ]);
   });
 
+  test("swaps the inputs of a field for its source once one is bound", () => {
+    const shader = {
+      uniforms: {
+        banks: new THREE.Texture(),
+        banksU: new THREE.Vector4(),
+        banksV: new THREE.Vector4(),
+        speed: 1
+      }
+    };
+    const banks = { component: "terrain", output: "slice" };
+    const unbound = inspect("Mesh", {}, shader);
+    const bound = inspect("Mesh", {}, shader, { banks });
+
+    assert.deepEqual(
+      paths(unbound).slice(-5),
+      ["bindings.banks", "texture:banks", "uniforms.banksU", "uniforms.banksV", "uniforms.speed"]
+    );
+    assert.deepEqual(paths(bound).slice(-2), ["bindings.banks", "uniforms.speed"]);
+    assert.deepEqual(
+      bound.rows.flatMap((row) => (row.kind === "binding" ? [row.value] : [])),
+      [banks]
+    );
+  });
+
   test("shows a uniform's declared default until the data sets it", () => {
     const unset = rowAt(inspect("Mesh", {}, kShader), "uniforms", "tint");
     const set = rowAt(inspect("Mesh", { uniforms: { tint: "#ff0000" } }, kShader), "uniforms", "tint");

@@ -3,12 +3,14 @@ import {
   ComponentChange,
   type JSONObject,
   type JSONValue,
+  type SceneBindingJSON,
   type SceneComponentJSON
 } from "@jolly-pixel/asset.scene/client";
 import {
   fitContent,
   jsonCopy,
   type AssetRow,
+  type BindingRow,
   type ContentBounds,
   type FieldPath,
   type FieldRow,
@@ -40,11 +42,21 @@ export interface InspectedAsset {
   row: AssetRow;
 }
 
-export type InspectedRow = InspectedField | InspectedList | InspectedAsset;
+export interface InspectedBinding {
+  kind: "binding";
+  row: BindingRow;
+  value: SceneBindingJSON | null;
+}
+
+export type InspectedRow =
+  | InspectedField
+  | InspectedList
+  | InspectedAsset
+  | InspectedBinding;
 
 export type ComponentEntry = Pick<
   SceneComponentJSON,
-  "id" | "type" | "data" | "assets"
+  "id" | "type" | "data" | "assets" | "bindings"
 >;
 
 export class ComponentInspection {
@@ -70,7 +82,24 @@ export class ComponentInspection {
 
     this.#stored = entry.data;
     this.#data = data;
-    this.rows = rows.map((row) => inspectRow(row, data, defaults));
+    this.rows = rows.flatMap((row): InspectedRow[] => {
+      if (row.control !== "binding") {
+        return [inspectRow(row, data, defaults)];
+      }
+
+      const value = entry.bindings?.[row.slot] ?? null;
+
+      return [
+        {
+          kind: "binding",
+          row,
+          value
+        },
+        ...(value === null ? row.unbound : []).map(
+          (unbound) => inspectRow(unbound, data, defaults)
+        )
+      ];
+    });
   }
 
   edit(
@@ -172,7 +201,7 @@ function readItems(
 }
 
 function inspectRow(
-  row: FormRow,
+  row: Exclude<FormRow, BindingRow>,
   data: ParsedData,
   defaults: ParsedData
 ): InspectedRow {
@@ -256,7 +285,7 @@ function variantsSource(
 ): JSONObject {
   let source: JSONObject = {};
   for (const row of rows) {
-    if (row.control === "asset") {
+    if (row.control === "asset" || row.control === "binding") {
       continue;
     }
     if (row.control === "list") {

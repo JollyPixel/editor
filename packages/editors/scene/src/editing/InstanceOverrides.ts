@@ -3,7 +3,9 @@ import {
   isSceneInstance,
   OverrideChange,
   overrideEntries,
+  type OverrideEntry,
   type SceneActorView,
+  type SceneBindingJSON,
   type SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 import { Systems } from "@jolly-pixel/ecs";
@@ -142,9 +144,12 @@ export class InstanceOverrides {
 
     const { tree } = source.document;
     const writes = new ActorWrites(source.document, source.access);
-    const overrides = overrideEntries(instance.overrides);
-    if (!overrides.every((override) => !tree.reaches(override.group, override.path) ||
-      writes.canApply(override))) {
+    const overrides = this.#sourceEntries(instance);
+    if (
+      overrides === null ||
+      !overrides.every((override) => !tree.reaches(override.group, override.path) ||
+        writes.canApply(override))
+    ) {
       return null;
     }
 
@@ -153,6 +158,44 @@ export class InstanceOverrides {
         OverrideChange.clear(instance, override.group, override.path) :
         null
     ));
+  }
+
+  #sourceEntries(
+    instance: SceneActorView
+  ): OverrideEntry[] | null {
+    const entries: OverrideEntry[] = [];
+    for (const override of overrideEntries(instance.overrides)) {
+      if (override.group === "actors" || override.entry.bindings === undefined) {
+        entries.push(override);
+        continue;
+      }
+
+      const bindings: Record<string, SceneBindingJSON | null> = {};
+      for (const [name, binding] of Object.entries(override.entry.bindings)) {
+        if (binding === null) {
+          bindings[name] = null;
+          continue;
+        }
+
+        const source = Systems.InstancePath.parse(binding.component);
+        if (source?.instanceId !== instance.id) {
+          return null;
+        }
+        bindings[name] = {
+          ...binding,
+          component: source.path
+        };
+      }
+      entries.push({
+        ...override,
+        entry: {
+          ...override.entry,
+          bindings
+        }
+      });
+    }
+
+    return entries;
   }
 
   #sourceDocument(

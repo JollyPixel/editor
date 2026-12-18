@@ -42,6 +42,7 @@ export interface OverrideGroupEdits {
 }
 
 type ComponentAssets = NonNullable<SceneComponentOverrideJSON["assets"]>;
+type ComponentBindings = NonNullable<SceneComponentOverrideJSON["bindings"]>;
 type ActorOverrideView = NonNullable<SceneOverridesView["actors"]>[string];
 
 export class ActorEdit implements OverrideEdit {
@@ -163,7 +164,8 @@ export class ComponentEdit implements OverrideEdit {
   ): ComponentEdit {
     return new ComponentEdit(
       new FieldEdit(command.set?.data, command.unset?.data),
-      new FieldEdit(command.set?.assets, command.unset?.assets)
+      new FieldEdit(command.set?.assets, command.unset?.assets),
+      new FieldEdit(command.set?.bindings, command.unset?.bindings)
     );
   }
 
@@ -181,7 +183,8 @@ export class ComponentEdit implements OverrideEdit {
 
     return new ComponentEdit(
       new FieldEdit({}, keysIn(entry?.data ?? {})),
-      new FieldEdit({}, keysIn(entry?.assets ?? {}))
+      new FieldEdit({}, keysIn(entry?.assets ?? {})),
+      new FieldEdit({}, keysIn(entry?.bindings ?? {}))
     );
   }
 
@@ -195,7 +198,8 @@ export class ComponentEdit implements OverrideEdit {
     const key = field.slice(dot + 1);
     const values = new Map([
       ["data", entry?.data],
-      ["assets", entry?.assets]
+      ["assets", entry?.assets],
+      ["bindings", entry?.bindings]
     ]).get(field.slice(0, dot));
 
     return values !== undefined && Object.hasOwn(values, key) ? values[key] : undefined;
@@ -203,11 +207,13 @@ export class ComponentEdit implements OverrideEdit {
 
   static #entry(
     data: Partial<JSONObject>,
-    assets: Partial<ComponentAssets>
+    assets: Partial<ComponentAssets>,
+    bindings: Partial<ComponentBindings>
   ): SceneComponentOverrideJSON | undefined {
     const entry: SceneComponentOverrideJSON = {
       ...hasKeys(data) ? { data: definedValues(data) } : {},
-      ...hasKeys(assets) ? { assets: definedValues(assets) } : {}
+      ...hasKeys(assets) ? { assets: definedValues(assets) } : {},
+      ...hasKeys(bindings) ? { bindings: definedValues(bindings) } : {}
     };
 
     return hasKeys(entry) ? entry : undefined;
@@ -216,23 +222,29 @@ export class ComponentEdit implements OverrideEdit {
   readonly group = "components";
   readonly #data: FieldEdit<JSONObject>;
   readonly #assets: FieldEdit<ComponentAssets>;
+  readonly #bindings: FieldEdit<ComponentBindings>;
 
   constructor(
     data: FieldEdit<JSONObject>,
-    assets: FieldEdit<ComponentAssets>
+    assets: FieldEdit<ComponentAssets>,
+    bindings: FieldEdit<ComponentBindings>
   ) {
     this.#data = data;
     this.#assets = assets;
+    this.#bindings = bindings;
   }
 
   get contradicts(): boolean {
-    return this.#data.contradicts || this.#assets.contradicts;
+    return this.#data.contradicts ||
+      this.#assets.contradicts ||
+      this.#bindings.contradicts;
   }
 
   fields(): string[] {
     return [
       ...this.#data.fields().map((key) => `data.${key}`),
-      ...this.#assets.fields().map((key) => `assets.${key}`)
+      ...this.#assets.fields().map((key) => `assets.${key}`),
+      ...this.#bindings.fields().map((key) => `bindings.${key}`)
     ];
   }
 
@@ -243,7 +255,8 @@ export class ComponentEdit implements OverrideEdit {
     const entry = entryIn(overrides.components, path);
     const next = ComponentEdit.#entry(
       this.#data.applyTo(entry?.data ?? {}),
-      this.#assets.applyTo(entry?.assets ?? {})
+      this.#assets.applyTo(entry?.assets ?? {}),
+      this.#bindings.applyTo(entry?.bindings ?? {})
     );
 
     return {
@@ -260,7 +273,8 @@ export class ComponentEdit implements OverrideEdit {
 
     return new ComponentEdit(
       this.#data.revert(entry?.data ?? {}),
-      this.#assets.revert(entry?.assets ?? {})
+      this.#assets.revert(entry?.assets ?? {}),
+      this.#bindings.revert(entry?.bindings ?? {})
     );
   }
 
@@ -268,12 +282,18 @@ export class ComponentEdit implements OverrideEdit {
     id: string,
     path: string
   ): ComponentOverriddenCommand {
-    const set = ComponentEdit.#entry(this.#data.set, this.#assets.set);
+    const set = ComponentEdit.#entry(
+      this.#data.set,
+      this.#assets.set,
+      this.#bindings.set
+    );
     const data = this.#data.unset;
     const assets = this.#assets.unset;
+    const bindings = this.#bindings.unset;
     const unset = {
       ...data.length === 0 ? {} : { data: [...data] },
-      ...assets.length === 0 ? {} : { assets: [...assets] }
+      ...assets.length === 0 ? {} : { assets: [...assets] },
+      ...bindings.length === 0 ? {} : { bindings: [...bindings] }
     };
 
     return {
