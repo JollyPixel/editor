@@ -103,7 +103,7 @@ pop-ups, docks them as tabs.
 
 ## Docs tab
 
-The README and `docs/` pages of the packages a script imports, built into the
+The README and `docs/` pages of the packages a script works with, built into the
 studio. Each package is a book: the menu shows one book at a time, and its
 filter searches page titles across every book. A link to another of these
 pages opens it in the tab; a link to any other page does nothing. The buttons
