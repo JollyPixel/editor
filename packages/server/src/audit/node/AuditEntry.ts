@@ -17,8 +17,10 @@ import {
 } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import type { AuditRow } from "../api.ts";
-import type { SettingsSectionName } from "../../project/api.ts";
+import type {
+  AuditRow,
+  AuditSettingsSection
+} from "../api.ts";
 
 // CONSTANTS
 const kNoVersions: EditVersions = {
@@ -42,7 +44,7 @@ type RowAction<TType extends AuditRow["type"]> = Extract<
 >["action"];
 
 export interface SettingsChange {
-  section: SettingsSectionName;
+  section: AuditSettingsSection;
   before: unknown;
   after: unknown;
 }

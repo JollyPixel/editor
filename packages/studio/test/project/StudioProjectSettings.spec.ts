@@ -33,6 +33,7 @@ class SettingsBackend {
     name: "project",
     editors: [],
     kinds: [],
+    available: [],
     ...DEFAULT_PROJECT_SECTIONS
   };
 

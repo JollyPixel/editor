@@ -4,6 +4,7 @@ import {
   projectReplySchema,
   projectSectionsSchema,
   projectSettingsReplySchema,
+  type PackageAddition,
   type ProjectSections,
   type ProjectSettingsReply,
   type SettingsUpdate,
@@ -52,5 +53,13 @@ export class ProjectSettingsClient {
         body: update
       }
     );
+  }
+
+  async addPackage(
+    addition: PackageAddition
+  ): Promise<void> {
+    await this.#endpoint.send(PROJECT_ROUTES.addPackage, {
+      body: addition
+    });
   }
 }

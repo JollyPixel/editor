@@ -12,6 +12,20 @@ from its own `node_modules` before the studio's. [Hosting](./hosting.md)
 covers the rest of the server's environment, and
 [accounts](./accounts.md#roles) the `access` section.
 
+## Editors
+
+`editors` and `kinds` list the editor and asset kind packages the project uses.
+A new project lists every package of the studio it is created with. When a
+studio update brings a new editor, existing projects get it from Settings ›
+Project › General › **Available editors**, which lists the packages the studio
+has and the project lacks. Adding an editor also adds the packages of the kinds
+it opens and of their companions.
+
+It takes a role that can edit the project settings. The project restarts:
+everyone in it is disconnected for a moment, then reconnects, and sees the
+addition after reloading the page. Files of the new kind already in the project
+become assets of that kind. Settings cannot remove a package.
+
 ## Game
 
 Settings › Project › Game sets how the game starts and runs.

@@ -45,7 +45,9 @@
 
 - `project/` is gitignored. Its `.jollypixel/project.json` is written once from
   `STUDIO_PROJECT_FILE` (`node/projectTemplate.ts`); a new editor or kind
-  reaches an existing local project only when added there by hand.
+  reaches an existing project from Settings › Project › General › Available
+  editors. With `JOLLY_PROJECT`, `pnpm dev` compiles only the packages that
+  project lists and offers none: add them to its file by hand.
 - `pnpm dev` hosts the gitignored `projects/` folder unless `JOLLY_PROJECT` or
   `JOLLY_PROJECTS` is set (`vite/project/devProjects.ts`); `dev:e2e` keeps
   one project at `/`. Perf scripts that open the running studio at `/` need

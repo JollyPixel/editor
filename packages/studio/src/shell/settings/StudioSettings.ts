@@ -58,6 +58,7 @@ import "./audit/AuditView.ts";
 import { renderGamePage } from "./project/gamePage.ts";
 import "./project/ProjectGeneral.ts";
 import "./project/ProjectKindFilter.ts";
+import "./project/ProjectPackages.ts";
 import "./project/ProjectLinks.ts";
 import "./project/ProjectKindPackage.ts";
 import "./project/ProjectInvitations.ts";
@@ -492,6 +493,13 @@ export class StudioSettings extends LitElement {
               .value=${drafts.section("kindFilter").current}
               ?disabled=${disabled}
             ></studio-project-kind-filter>
+            <studio-project-packages
+              slot="end"
+              .user=${user}
+              .settings=${project.data}
+              ?unsaved=${drafts.changed}
+              ?disabled=${disabled}
+            ></studio-project-packages>
           </studio-settings-columns>
         `;
       case "game":

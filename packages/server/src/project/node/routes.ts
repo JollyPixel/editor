@@ -8,7 +8,9 @@ import { domainFailures } from "../../http/node/apiFailure.ts";
 import { downloadRoute } from "../../http/node/downloadRoute.ts";
 import {
   PROJECT_ROUTES,
+  packageAdditionSchema,
   settingsUpdateSchema,
+  type PackageAddition,
   type ProjectReply,
   type SettingsUpdate
 } from "../api.ts";
@@ -22,6 +24,7 @@ import type { ProjectSettings } from "./ProjectSettings.ts";
 
 // CONSTANTS
 const kMaxSettingsBytes = 256 * 1_024;
+const kNoContent = 204;
 
 export const projectFailures = domainFailures([
   [ProjectRightRefusedError, 403, "refused"],
@@ -34,6 +37,10 @@ export const projectFailures = domainFailures([
 export interface ProjectRoutesOptions {
   archive: RequestScoped<ProjectArchive>;
   settings: RequestScoped<ProjectSettings>;
+}
+
+interface AddPackageRoute {
+  Body: PackageAddition;
 }
 
 interface ReplaceSettingsRoute {
@@ -49,7 +56,8 @@ export async function projectRoutes(
     archive: archiveRoute,
     settings: settingsRoute,
     sections,
-    replaceSettings
+    replaceSettings,
+    addPackage
   } = PROJECT_ROUTES;
 
   app.route({
@@ -88,5 +96,20 @@ export async function projectRoutes(
       signedInAccount(request),
       request.body
     )
+  });
+  app.route<AddPackageRoute>({
+    method: addPackage.method,
+    url: addPackage.path,
+    schema: {
+      body: packageAdditionSchema
+    },
+    handler: async(request, reply) => {
+      await options.settings(request).addPackage(
+        signedInAccount(request),
+        request.body
+      );
+
+      return reply.code(kNoContent).send();
+    }
   });
 }
