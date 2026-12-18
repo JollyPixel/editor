@@ -109,6 +109,9 @@ add it to the slotted element's styles.
 - A `.separator` between groups is the same short horizontal dash the bar
   draws before the slot: 8px of `--jolly-border`, with `--jolly-space-1`
   on each side.
+- Set `EDITOR_TOOLBAR_POPOVER_GAP` as the `gap` of a `jolly-context-menu` a
+  button opens, so the menu sits as far from the bar as the snapping
+  popover.
 
 ```ts
 import { EDITOR_TOOLBAR_VIEW_STYLES } from "@jolly-pixel/editor.host/ui";

@@ -211,7 +211,9 @@ describe("HierarchyController.attach", () => {
       tab: new TabStore(),
       history: harness.history,
       shortcuts: modelShortcutLabels(),
-      frameBlocks: () => undefined
+      framing: {
+        frame: () => undefined
+      }
     });
 
     const [folder] = harness.controller.nodes;

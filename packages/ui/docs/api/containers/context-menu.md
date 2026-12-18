@@ -38,6 +38,7 @@ interface ContextMenu {
   label: string; // accessible name of the menu
   align: AnchorAlign; // default "start"
   hover: boolean; // default false, see "Trigger buttons"
+  gap: number; // px between the menu and its point or trigger, default 0
 
   readonly open: boolean;
 }

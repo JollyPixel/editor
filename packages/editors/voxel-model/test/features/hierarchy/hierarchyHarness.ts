@@ -129,8 +129,10 @@ export function createHierarchyHarness(
     tab,
     history,
     shortcuts: modelShortcutLabels(),
-    frameBlocks(uuids) {
-      calls.framed.push([...uuids]);
+    framing: {
+      frame(uuids) {
+        calls.framed.push([...uuids]);
+      }
     }
   });
 

@@ -25,7 +25,10 @@ import { errorMessage } from "@jolly-pixel/utils";
 import type { EditorTags } from "../session/EditorTags.ts";
 import type { EditorToolbarSources } from "./EditorToolbarSources.ts";
 import { assetChoices } from "./assetChoices.ts";
-import { EDITOR_TOOLBAR_VIEW_STYLES } from "./toolbarViewStyles.ts";
+import {
+  EDITOR_TOOLBAR_POPOVER_GAP,
+  EDITOR_TOOLBAR_VIEW_STYLES
+} from "./toolbarViewStyles.ts";
 import { ToolbarMenu } from "./ToolbarMenu.ts";
 import { profilerShortcutLabel } from "../runtime/profilerShortcut.ts";
 import { versionEntries } from "./versionEntries.ts";
@@ -459,6 +462,7 @@ export class EditorToolbar extends LitElement {
     menu.label = "More actions";
     menu.align = "end";
     menu.hover = true;
+    menu.gap = EDITOR_TOOLBAR_POPOVER_GAP;
     menu.addEventListener("jolly-context-action", (event) => {
       void this.#menuSession.run(event.detail.id, kMenuPoint);
     });

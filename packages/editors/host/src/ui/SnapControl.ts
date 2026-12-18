@@ -24,7 +24,10 @@ import "@jolly-pixel/ui/elements/icon";
 // Import Internal Dependencies
 import { preferenceField } from "./preferenceField.ts";
 import { toolbarPickerStyles } from "./ToolbarPicker.ts";
-import { EDITOR_TOOLBAR_VIEW_STYLES } from "./toolbarViewStyles.ts";
+import {
+  EDITOR_TOOLBAR_POPOVER_GAP,
+  EDITOR_TOOLBAR_VIEW_STYLES
+} from "./toolbarViewStyles.ts";
 import "./toolbarIcons.ts";
 
 // CONSTANTS
@@ -95,6 +98,7 @@ export class SnapControl extends LitElement {
     placeAgainst: () => this.renderRoot
       .querySelector(".group")
       ?.getBoundingClientRect() ?? null,
+    gap: EDITOR_TOOLBAR_POPOVER_GAP,
     openOnHover: {},
     closeOnHoverLeave: {
       keepWhileEditing: true

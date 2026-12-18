@@ -19,6 +19,7 @@ import "../../../src/features/view/ViewBar.ts";
 import { TransformSnapping } from "../../../src/features/transform/snapping/TransformSnapping.ts";
 import { TransformTool } from "../../../src/features/transform/TransformTool.ts";
 import { ViewSettingsStore } from "../../../src/state/index.ts";
+import type { ViewAngle } from "../../../src/features/view/viewAngles.ts";
 import {
   animateTarget,
   buildTarget
@@ -30,6 +31,7 @@ async function mountViewBar(
   const preferences = new Preferences();
   const tool = new TransformTool(buildTarget());
   const view = new ViewSettingsStore(preferences);
+  const looks: ViewAngle[] = [];
   const bar = document.createElement("jolly-model-editor-view-bar");
   document.body.append(bar);
   bar.attach({
@@ -41,12 +43,19 @@ async function mountViewBar(
     snapping: new TransformSnapping({ preferences, tool }),
     shortcuts: {
       label: (text) => `${text} (G)`,
+      format: (action) => (action === "view.front" ? "Numpad1" : null),
       subscribe: () => () => undefined
+    },
+    framing: {
+      lookFrom: (angle) => {
+        looks.push(angle);
+      }
     }
   });
   await bar.updateComplete;
 
   return {
+    looks,
     tool,
     view,
     bar,
@@ -95,6 +104,23 @@ afterEach(() => {
 });
 
 describe("ViewBar", () => {
+  test("lists every camera angle with its shortcut and looks from the chosen one", async() => {
+    const { looks, button, menu, choose } = await mountViewBar();
+    const items = menu("camera-menu").items.filter((entry) => entry !== "separator");
+
+    assert.equal(button("camera").title, "Camera angle");
+    assert.deepEqual(
+      items.map(({ id }) => id),
+      ["front", "back", "left", "right", "top", "bottom", "threeQuarter"]
+    );
+    assert.equal(items[0].shortcut, "Numpad1");
+    assert.equal(items[1].shortcut, undefined);
+
+    await choose("camera-menu", "top");
+
+    assert.deepEqual(looks, ["top"]);
+  });
+
   test("names the lighting button after the current mode and switches it from its menu", async() => {
     const { view, button, choose } = await mountViewBar();
 

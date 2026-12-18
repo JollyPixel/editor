@@ -16,6 +16,9 @@ import {
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/search";
 
+// Import Internal Dependencies
+import { EDITOR_TOOLBAR_POPOVER_GAP } from "./toolbarViewStyles.ts";
+
 // CONSTANTS
 const kPopoverId = "picker";
 
@@ -143,6 +146,7 @@ export class ToolbarPicker {
   ) {
     this.#host = host;
     this.#popup = new PopoverController(host, {
+      gap: EDITOR_TOOLBAR_POPOVER_GAP,
       ...options,
       anchor: () => host.renderRoot.querySelector<HTMLElement>(".trigger"),
       popover: () => host.renderRoot.querySelector<HTMLElement>(".popover"),

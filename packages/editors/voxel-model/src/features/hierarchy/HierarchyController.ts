@@ -53,6 +53,7 @@ import {
   RENAME_ITEM
 } from "../../shared/menu/menuItems.ts";
 import type { ScopeRecorder } from "../history/index.ts";
+import type { BlockFraming } from "../view/BlockFraming.ts";
 import type {
   NameDialogChoice,
   NameDialogContext,
@@ -109,7 +110,7 @@ export interface HierarchyEditing {
   tab: TabStore;
   history: ScopeRecorder<"material">;
   shortcuts: Pick<ShortcutLabels<ModelAction>, "label" | "subscribe">;
-  frameBlocks(uuids: Iterable<string>): void;
+  framing: Pick<BlockFraming, "frame">;
 }
 
 export interface HierarchyView {
