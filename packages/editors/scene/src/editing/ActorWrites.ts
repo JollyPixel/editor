@@ -4,6 +4,7 @@ import type {
   ComponentChange,
   OverrideEntry,
   SceneActorOverrideJSON,
+  SceneBindingJSON,
   SceneDocument,
   SceneRenderHintsJSON,
   SceneTransformPatch
@@ -107,6 +108,13 @@ export class ActorWrites {
     assets: Record<string, AssetReferenceJSON | null>
   ): boolean {
     return this.canWriteComponent(id) && this.#document.changeComponentAssets(id, assets);
+  }
+
+  changeComponentBindings(
+    id: string,
+    bindings: Record<string, SceneBindingJSON | null>
+  ): boolean {
+    return this.canWriteComponent(id) && this.#document.changeComponentBindings(id, bindings);
   }
 
   apply(

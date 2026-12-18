@@ -173,7 +173,7 @@ export class SceneBinding
     return this.#instance.component(id);
   }
 
-  components(): IterableIterator<BoundComponent> {
+  components(): IterableIterator<Systems.SceneInstanceComponent> {
     return this.#instance.components();
   }
 
@@ -434,6 +434,7 @@ export class SceneBinding
         break;
       case "component-added":
       case "component-assets-changed":
+      case "component-bindings-changed":
         this.#rebuildComponent(command.action === "component-added" ?
           command.component.id :
           command.id);

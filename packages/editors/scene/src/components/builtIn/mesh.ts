@@ -8,7 +8,7 @@ import type {
 } from "@jolly-pixel/backend.three";
 import {
   FormRows,
-  shaderUniformRows,
+  shaderInputRows,
   type FormRow,
   type SceneComponentKind
 } from "@jolly-pixel/editor.host/scene";
@@ -112,7 +112,7 @@ export const MESH_KIND: SceneComponentKind<MeshData, MeshAssets> = {
         kGeometryKindRow,
         ...kGeometryRows[data.geometry.kind],
         ...SHADOW_ROWS,
-        ...shaderUniformRows(shader)
+        ...shaderInputRows(shader)
       ];
     }
 

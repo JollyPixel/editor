@@ -45,6 +45,7 @@ function createMesh(
     {
       mode: "edit",
       preview: false,
+      bindings: Systems.ComponentBindings.NONE,
       assets: new Systems.ComponentAssets(definition.assets, references, {
         resolve: <TValue>(reference: AssetReferenceData): TValue | null => (
           values.get(reference.id) ?? null
@@ -252,7 +253,8 @@ describe("Components.MeshDefinition shader slot", () => {
       {
         mode: "play",
         preview: false,
-        resolver: { resolve: () => null as never }
+        resolver: { resolve: () => null as never },
+        components: { component: () => null }
       }
     );
     assert.ok(mesh);

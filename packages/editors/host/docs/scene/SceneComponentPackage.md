@@ -291,6 +291,7 @@ class FormRows<TData> {
   choice(path: FieldPath<TData>, label: string, options: readonly ChoiceOption[]): ChoiceRow<TData>;
   vector(path: FieldPath<TData>, label: string, bounds?: NumberBounds): VectorRow<TData>;
   asset(slot: string, label: string, type: AssetType<unknown>): AssetRow;
+  binding(slot: string, label: string, unbound?: readonly (FieldRow<TData> | AssetRow)[]): BindingRow<TData>;
   list(key: ListKey<TData>, label: string, list: ListItems<Item>): ListRow;
 }
 
@@ -321,6 +322,9 @@ interface ListItemAction<TItem> {
 - A `choice` row with `resets: true` replaces its parent object instead of
   merging into it. Its value also picks the defaults that the other rows of
   that object show.
+- A `binding` row picks a component of the scene that provides a field, stored
+  under `slot` in the component's `bindings`. The `unbound` rows show while
+  nothing is picked.
 - A `layers` row edits a number as a bit mask, one cell per layer, numbered
   from 1 for layer 0. Each cell shows the project's name for its layer, from
   the `set` names (Settings › Project › Game in the studio). The `Camera`
@@ -349,6 +353,12 @@ interface ListItemAction<TItem> {
   `declared` list (`key`, `type`, `label`, `description`, `default`) shows
   those properties first with a fixed key and type; a declared property
   without a stored value shows its default.
+
+### shaderInputRows(shader): FormRow[]
+
+Same rows as `shaderUniformRows()`, with a `binding` row first for each field
+the shader samples. The texture and the two vectors of that field show under
+it while nothing is bound.
 
 ### shaderUniformRows(shader): FormRow[]
 

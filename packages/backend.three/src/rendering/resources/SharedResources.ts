@@ -28,15 +28,18 @@ export function ownedResource<TResource extends DisposableResource>(
   };
 }
 
-export class SharedResources<TResource extends DisposableResource> {
-  #entries = new Map<string, SharedEntry<TResource>>();
+export class SharedResources<
+  TResource extends DisposableResource,
+  TKey = string
+> {
+  #entries = new Map<TKey, SharedEntry<TResource>>();
 
   get size(): number {
     return this.#entries.size;
   }
 
   lease(
-    key: string,
+    key: TKey,
     create: () => TResource
   ): ResourceLease<TResource> {
     let entry = this.#entries.get(key);

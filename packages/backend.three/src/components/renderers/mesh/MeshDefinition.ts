@@ -77,7 +77,8 @@ export class MeshDefinition extends ConfigurableDefinition<
 
     return actor.addComponentAndGet(MeshRenderer, {
       ...settings,
-      ...resolveShaderInputs(context.assets, uniforms)
+      ...resolveShaderInputs(context.assets, uniforms),
+      fields: context.bindings
     });
   }
 

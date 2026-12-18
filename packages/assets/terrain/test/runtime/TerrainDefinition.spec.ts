@@ -33,6 +33,7 @@ function createTerrain(
     {
       mode,
       preview: false,
+      bindings: Systems.ComponentBindings.NONE,
       assets: new Systems.ComponentAssets(
         TERRAIN_DEFINITION.assets,
         { terrain: { id: "island", kind: "terrain" } },

@@ -24,7 +24,8 @@ const kComponents = createSceneComponents();
 export function inspect(
   type: string,
   data: JSONObject,
-  shader: Pick<Shader, "uniforms"> | null = null
+  shader: Pick<Shader, "uniforms"> | null = null,
+  bindings?: SceneComponentJSON["bindings"]
 ): ComponentInspection {
   const kind = kComponents.find(type);
   assert.ok(kind, `no component kind ${type}`);
@@ -33,7 +34,8 @@ export function inspect(
     id: "component",
     type,
     data,
-    assets: shader === null ? {} : { shader: shaderReference }
+    assets: shader === null ? {} : { shader: shaderReference },
+    bindings
   };
 
   return new ComponentInspection(entry, kind, {
@@ -95,7 +97,12 @@ export function paths(
 function rowKey(
   inspected: InspectedRow
 ): string {
-  return inspected.kind === "asset" ?
-    inspected.row.slot :
-    inspected.row.path.join(".");
+  switch (inspected.kind) {
+    case "asset":
+      return inspected.row.slot;
+    case "binding":
+      return `bindings.${inspected.row.slot}`;
+    default:
+      return inspected.row.path.join(".");
+  }
 }

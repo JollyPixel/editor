@@ -51,6 +51,7 @@ export interface SceneAssetSlots extends AssetNaming, Systems.LoadableAssets {
 }
 
 export interface SceneLiveView extends Systems.SceneAnchorsReader {
+  components(): IterableIterator<Systems.SceneInstanceComponent>;
   expandedActors(
     instanceId: string
   ): IterableIterator<SceneActorView>;

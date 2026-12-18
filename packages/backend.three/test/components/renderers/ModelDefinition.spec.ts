@@ -46,6 +46,7 @@ function createModel(
   const renderer = definition.create(actor, definition.parse(data), {
     mode,
     preview: false,
+    bindings: Systems.ComponentBindings.NONE,
     assets: new Systems.ComponentAssets(definition.assets, {
       model: kModelReference,
       shader: shader === null ? null : { kind: "shader", id: "shader-1" }

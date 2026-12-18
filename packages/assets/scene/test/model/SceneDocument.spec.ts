@@ -20,6 +20,7 @@ import {
 
 // CONSTANTS
 const kHouse = { id: "house", kind: "scene" };
+const kBanks = { component: "terrain", output: "slice" };
 
 function recordedDocument() {
   const document = new SceneDocument();
@@ -75,12 +76,19 @@ describe("SceneDocument writes", () => {
       set: { data: { label: "steel" } },
       unset: { data: ["color"] }
     }]],
-    ["writes the data and assets of its own component as two commands", (document) => document.writeComponent(
+    ["overrides a binding of a component inside an instance", (document) => document.changeComponentBindings(
+      "P/water",
+      { banks: kBanks }
+    ), [
+      { action: "component-overridden", id: "P", path: "water", set: { bindings: { banks: kBanks } } }
+    ]],
+    ["writes each part of its own component as one command", (document) => document.writeComponent(
       "lever",
-      { data: { pulled: true }, assets: { sound: null } }
+      { data: { pulled: true }, assets: { sound: null }, bindings: { banks: kBanks } }
     ), [
       { action: "component-changed", id: "lever", data: { pulled: true } },
-      { action: "component-assets-changed", id: "lever", assets: { sound: null } }
+      { action: "component-assets-changed", id: "lever", assets: { sound: null } },
+      { action: "component-bindings-changed", id: "lever", bindings: { banks: kBanks } }
     ]]
   ];
 

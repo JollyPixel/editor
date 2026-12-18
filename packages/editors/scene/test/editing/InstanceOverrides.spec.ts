@@ -118,6 +118,25 @@ describe("InstanceOverrides", () => {
     assert.strictEqual(house.tree.actor(doorId)?.name, "Front door");
   });
 
+  test("applies a binding to the prefab only when its source is inside the instance", () => {
+    const { level, house, instanceId, overrides } = overriddenHouse();
+    const writes = new ActorWrites(level, sceneAccess());
+    writes.changeComponentBindings(`${instanceId}/knob`, {
+      banks: { component: "terrain", output: "slice" }
+    });
+    assert.strictEqual(overrides.canApplyToSource(instanceId), false);
+
+    writes.changeComponentBindings(`${instanceId}/knob`, {
+      banks: { component: `${instanceId}/yard/terrain`, output: "slice" }
+    });
+    overrides.applyToSource(instanceId);
+
+    assert.deepEqual(house.tree.component("knob")?.bindings, {
+      banks: { component: "yard/terrain", output: "slice" }
+    });
+    assert.strictEqual(level.tree.actor(instanceId)?.overrides, undefined);
+  });
+
   test("neither reverts nor applies overrides without \"instances\"", () => {
     const { level, house, doorId, instanceId, access, overrides } = overriddenHouse();
     const before = structuredClone(level.tree.actor(instanceId)?.overrides);

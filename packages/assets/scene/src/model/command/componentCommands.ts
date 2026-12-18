@@ -30,7 +30,8 @@ type ComponentAction =
   | "component-removed"
   | "component-moved"
   | "component-changed"
-  | "component-assets-changed";
+  | "component-assets-changed"
+  | "component-bindings-changed";
 
 export const COMPONENT_COMMANDS: SceneCommandSpecs<ComponentAction> = {
   "component-added": {
@@ -152,6 +153,38 @@ export const COMPONENT_COMMANDS: SceneCommandSpecs<ComponentAction> = {
       }];
     },
     label: () => "Change component asset"
+  },
+  "component-bindings-changed": {
+    accepts: (tree, { id }) => tree.componentOwner(id) !== undefined,
+    apply: (store, command) => store.updateComponent(command.id, (component) => {
+      const { bindings, ...rest } = component;
+      const bound = Object.entries({
+        ...bindings,
+        ...structuredClone(command.bindings)
+      }).filter(([, binding]) => binding !== null);
+
+      return bound.length === 0 ? rest : {
+        ...rest,
+        bindings: Object.fromEntries(bound)
+      };
+    }),
+    before: (tree, { id }) => SceneBefore.component(tree, id),
+    writes: ({ id, bindings }) => Object.keys(bindings).map(
+      (name) => SceneValueRef.componentBinding(id, name)
+    ),
+    target: (tree, { id }) => SceneCommandTarget.ownedComponent(tree, id),
+    invert: (tree, { id, bindings }) => {
+      const component = existing(tree.component(id), "component", id);
+
+      return [{
+        action: "component-bindings-changed",
+        id,
+        bindings: Object.fromEntries(
+          Object.keys(bindings).map((name) => [name, component.bindings?.[name] ?? null])
+        )
+      }];
+    },
+    label: () => "Change component binding"
   }
 };
 

@@ -75,3 +75,21 @@ On each update, the component copies the scene graph's
 `environment.voxel.blockLightFalloff` and `voxel.shadowFill` to
 `view.lighting`, so the environment wins over values set on the lighting.
 Without an environment the lighting keeps its options. See the engine's environment documentation for the file.
+
+## Occupancy field
+
+### fieldAt(localHeight, output?): ScalarField | null
+
+Tells where the map has blocks, for a mesh shader that draws a shoreline for
+example. `output` is one of:
+
+- `"slice"` (default), **Height slice** in the scene inspector: the voxel row
+  at `Math.floor(localHeight)`.
+- `"footprint"`, **Footprint**: every column that holds a block at any height.
+
+A cell covers one voxel and is 255 where a visible layer has a block, whatever
+its shape, and 0 elsewhere. The field has an empty border of at least one cell.
+The same object comes back until a visible layer changes.
+
+Returns `null` when there is no block, past 4096 cells on an axis, or for
+another `output`.

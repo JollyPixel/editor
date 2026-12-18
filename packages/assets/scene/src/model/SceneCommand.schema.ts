@@ -80,12 +80,23 @@ export const sceneConnectionSchema = z.object({
   once: z.optional(z.boolean())
 });
 
+export const sceneBindingSchema = z.object({
+  component: kIdSchema,
+  output: kIdSchema
+});
+
+export const componentBindingsSchema = z.record(
+  z.string(),
+  z.nullable(sceneBindingSchema)
+);
+
 export const sceneComponentSchema = z.object({
   id: kIdSchema,
   type: z.string().check(z.minLength(1)),
   data: componentDataSchema,
   assets: componentAssetsSchema,
-  connections: z.optional(z.array(sceneConnectionSchema))
+  connections: z.optional(z.array(sceneConnectionSchema)),
+  bindings: z.optional(componentBindingsSchema)
 });
 
 const kActorOverrideFieldSchema = z.keyof(z.object({
@@ -104,7 +115,8 @@ export const sceneActorOverrideSchema = z.strictObject({
 
 export const sceneComponentOverrideSchema = z.strictObject({
   data: z.optional(componentDataSchema),
-  assets: z.optional(componentAssetsSchema)
+  assets: z.optional(componentAssetsSchema),
+  bindings: z.optional(componentBindingsSchema)
 });
 
 export const sceneOverridesSchema = z.strictObject({
@@ -231,6 +243,10 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
     id: kIdSchema,
     assets: minProperties(componentAssetsSchema, 1)
   }),
+  commandVariant("component-bindings-changed", {
+    id: kIdSchema,
+    bindings: minProperties(componentBindingsSchema, 1)
+  }),
   commandVariant("connection-added", {
     componentId: kIdSchema,
     connection: sceneConnectionSchema,
@@ -252,7 +268,8 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
     set: z.optional(sceneComponentOverrideSchema),
     unset: z.optional(z.strictObject({
       data: z.optional(z.array(z.string())),
-      assets: z.optional(z.array(z.string()))
+      assets: z.optional(z.array(z.string())),
+      bindings: z.optional(z.array(z.string()))
     }))
   }),
   commandVariant("template-exported", {

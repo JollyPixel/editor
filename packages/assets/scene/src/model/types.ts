@@ -8,6 +8,7 @@ import type {
   sceneActorTransformSchema,
   sceneActorSchema,
   sceneAnchorSchema,
+  sceneBindingSchema,
   sceneCommandSchema,
   sceneComponentOverrideSchema,
   sceneComponentSchema,
@@ -53,6 +54,7 @@ export type SceneAnchorJSON = Infer<typeof sceneAnchorSchema>;
 export type SceneTemplateReferenceJSON = Infer<typeof sceneTemplateReferenceSchema>;
 export type SceneComponentJSON = Infer<typeof sceneComponentSchema>;
 export type SceneConnectionJSON = Infer<typeof sceneConnectionSchema>;
+export type SceneBindingJSON = Infer<typeof sceneBindingSchema>;
 export type SceneTemplateJSON = Infer<typeof sceneTemplateSchema>;
 export type ScenePlainActorJSON = Infer<typeof sceneActorSchema>;
 export type SceneActorJSON = ScenePlainActorJSON | SceneTemplateJSON;

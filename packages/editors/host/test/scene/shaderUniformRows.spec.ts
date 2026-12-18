@@ -10,7 +10,10 @@ import {
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { shaderUniformRows } from "#src/scene/shaderUniformRows.ts";
+import {
+  shaderInputRows,
+  shaderUniformRows
+} from "#src/scene/shaderUniformRows.ts";
 
 describe("shaderUniformRows", () => {
   it("offers one row per declared uniform, showing its default while the data has none", () => {
@@ -53,5 +56,27 @@ describe("shaderUniformRows", () => {
       { control: "asset", slot: "texture:map", label: "map", type: TEXTURE_ASSET }
     ]);
     assert.deepEqual(shaderUniformRows(null), []);
+  });
+});
+
+describe("shaderInputRows", () => {
+  it("groups the inputs of a field under its source, ahead of the other uniforms", () => {
+    const uniforms = {
+      speed: 1,
+      banks: new THREE.Texture(),
+      banksU: new THREE.Vector4(),
+      banksV: new THREE.Vector4()
+    };
+    const [speed, ...banks] = shaderUniformRows({
+      uniforms,
+      createMaterial: () => {
+        throw new Error("No material expected");
+      }
+    });
+
+    assert.deepEqual(shaderInputRows({ uniforms }), [
+      { control: "binding", slot: "banks", label: "banks source", unbound: banks },
+      speed
+    ]);
   });
 });

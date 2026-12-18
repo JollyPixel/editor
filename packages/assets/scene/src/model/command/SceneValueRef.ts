@@ -79,6 +79,16 @@ export class SceneValueRef {
     );
   }
 
+  static componentBinding(
+    id: string,
+    name: string
+  ): SceneValueRef {
+    return new SceneValueRef(
+      `component-binding:${id}:${name}`,
+      (tree) => tree.component(id)?.bindings?.[name]
+    );
+  }
+
   static connection(
     componentId: string,
     id: string
@@ -190,6 +200,9 @@ export function componentRefs(
     ),
     ...Object.keys(component.assets).map(
       (slot) => SceneValueRef.componentAsset(component.id, slot)
+    ),
+    ...Object.keys(component.bindings ?? {}).map(
+      (name) => SceneValueRef.componentBinding(component.id, name)
     ),
     ...(component.connections ?? []).map(
       ({ id }) => SceneValueRef.connection(component.id, id)

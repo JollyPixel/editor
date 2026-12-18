@@ -30,6 +30,7 @@ import type {
   SceneActorPlacement,
   SceneActorTransformJSON,
   SceneAnchorJSON,
+  SceneBindingJSON,
   SceneCommand,
   SceneComponentJSON,
   SceneComponentOverrideJSON,
@@ -43,6 +44,7 @@ import type {
 } from "./types.ts";
 
 type ComponentAssets = Record<string, AssetReferenceJSON | null>;
+type ComponentBindings = Record<string, SceneBindingJSON | null>;
 
 export type { SceneImage };
 
@@ -111,6 +113,7 @@ export interface AddComponentOptions {
   type: string;
   data?: JSONObject;
   assets?: ComponentAssets;
+  bindings?: ComponentBindings;
   /**
    * The component to land before; last when omitted.
    */
@@ -399,7 +402,7 @@ export class SceneDocument extends CommandDocument<
         set: entry
       }),
       () => {
-        const { data = {}, assets = {} } = entry;
+        const { data = {}, assets = {}, bindings = {} } = entry;
         const commands: SceneCommand[] = [];
         if (Object.keys(data).length > 0) {
           commands.push(new ComponentChange({ data }).toCommand(id));
@@ -409,6 +412,13 @@ export class SceneDocument extends CommandDocument<
             action: "component-assets-changed",
             id,
             assets
+          });
+        }
+        if (Object.keys(bindings).length > 0) {
+          commands.push({
+            action: "component-bindings-changed",
+            id,
+            bindings
           });
         }
 
@@ -434,6 +444,7 @@ export class SceneDocument extends CommandDocument<
       type,
       data = {},
       assets = {},
+      bindings,
       beforeId
     } = options;
     const added = this.commit({
@@ -443,7 +454,8 @@ export class SceneDocument extends CommandDocument<
         id,
         type,
         data,
-        assets
+        assets,
+        ...bindings === undefined ? {} : { bindings }
       },
       ...withBefore(beforeId)
     });
@@ -493,6 +505,13 @@ export class SceneDocument extends CommandDocument<
     assets: ComponentAssets
   ): boolean {
     return this.writeComponent(id, { assets });
+  }
+
+  changeComponentBindings(
+    id: string,
+    bindings: ComponentBindings
+  ): boolean {
+    return this.writeComponent(id, { bindings });
   }
 
   connect(

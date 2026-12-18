@@ -183,7 +183,8 @@ describe("Systems.FileScene capture", () => {
     const label = components.create(sign, entry, {
       mode: "edit",
       preview: false,
-      resolver: { resolve: () => null as never }
+      resolver: { resolve: () => null as never },
+      components: { component: () => null }
     });
     assert.ok(label);
 
@@ -195,7 +196,7 @@ describe("Systems.FileScene capture", () => {
     );
   });
 
-  test("keeps the built data when apply declines the patch", () => {
+  test("keeps the built data and bindings when apply declines the patch", () => {
     const { world } = createSceneSetup();
     const sign = new Actor(world as any, { name: "sign" });
     const components = new ComponentDefinitions().register({
@@ -204,11 +205,15 @@ describe("Systems.FileScene capture", () => {
       create: (actor) => new ActorComponent({ actor, typeName: "Label" }),
       apply: () => false
     });
-    const entry = createComponentFile("label", "Label", { text: "old" });
+    const entry = {
+      ...createComponentFile("label", "Label", { text: "old" }),
+      bindings: { banks: { component: "terrain", output: "slice" } }
+    };
     const label = components.create(sign, entry, {
       mode: "edit",
       preview: false,
-      resolver: { resolve: () => null as never }
+      resolver: { resolve: () => null as never },
+      components: { component: () => null }
     });
     assert.ok(label);
 

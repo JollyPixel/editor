@@ -9,7 +9,8 @@ import type {
 } from "@jolly-pixel/asset";
 import type {
   ComponentChange,
-  JSONObject
+  JSONObject,
+  SceneBindingJSON
 } from "@jolly-pixel/asset.scene/client";
 import type { LayerNames } from "@jolly-pixel/editor.host";
 import type {
@@ -30,6 +31,7 @@ import "@jolly-pixel/ui/elements/message";
 import {
   ComponentInspection,
   type ComponentEntry,
+  type InspectedBinding,
   type InspectedField,
   type InspectedList
 } from "../../components/ComponentInspection.ts";
@@ -112,6 +114,10 @@ export function renderComponentBody(
         const { slot, label, type } = inspected.row;
 
         return renderAssetSlot(entry, slot, label, type, context);
+      }
+
+      if (inspected.kind === "binding") {
+        return renderBinding(entry, inspected, context);
       }
 
       if (inspected.kind === "list") {
@@ -301,6 +307,53 @@ function renderAssetSlot(
       @jolly-change=${clear}
       @jolly-open=${open}
     ></jolly-reference>
+  `;
+}
+
+function renderBinding(
+  entry: ComponentEntry,
+  { row, value }: InspectedBinding,
+  context: ComponentBodyContext
+): TemplateResult {
+  const sources = new Map<string, SceneBindingJSON>();
+  const options = [{ value: "", label: "None" }];
+  for (const { id, component } of context.live.components()) {
+    if (!Systems.providesScalarField(component)) {
+      continue;
+    }
+
+    for (const [output, label] of Object.entries(component.fieldOutputs)) {
+      const key = `${id}#${output}`;
+      sources.set(key, {
+        component: id,
+        output
+      });
+      options.push({
+        value: key,
+        label: `${component.actor.name} / ${label}`
+      });
+    }
+  }
+
+  const current = value === null ? "" : `${value.component}#${value.output}`;
+  if (value !== null && !sources.has(current)) {
+    options.push({
+      value: current,
+      label: "Missing source"
+    });
+  }
+
+  return html`
+    <jolly-select
+      label=${row.label}
+      .options=${options}
+      .value=${current}
+      ?readonly=${!context.access.can("components", entry.id)}
+      @jolly-change=${(event: ChangeEvent<string>) => context.actions.changeComponentBindings(
+        entry.id,
+        { [row.slot]: sources.get(event.detail.value) ?? null }
+      )}
+    ></jolly-select>
   `;
 }
 

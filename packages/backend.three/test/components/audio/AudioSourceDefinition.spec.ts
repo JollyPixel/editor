@@ -29,6 +29,7 @@ function createSource(
     {
       mode,
       preview: false,
+      bindings: Systems.ComponentBindings.NONE,
       assets: new Systems.ComponentAssets(
         definition.assets,
         { sound: { id: "jump", kind: "sound" } },

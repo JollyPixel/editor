@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { randomId } from "@jolly-pixel/asset.common";
+import { InstancePath } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type {
@@ -74,6 +75,20 @@ export class SceneIdRemap {
           ...copy.anchor,
           component: this.#componentId(copy.anchor.component)
         }
+      },
+      ...copy.overrides?.components === undefined ? {} : {
+        overrides: {
+          ...copy.overrides,
+          components: Object.fromEntries(
+            Object.entries(copy.overrides.components).map(([path, entry]) => [
+              path,
+              {
+                ...entry,
+                ...this.#bindings(entry.bindings)
+              }
+            ])
+          )
+        }
       }
     };
   }
@@ -94,7 +109,24 @@ export class SceneIdRemap {
             target: this.#componentId(connection.target)
           };
         })
-      }
+      },
+      ...this.#bindings(copy.bindings)
+    };
+  }
+
+  #bindings(
+    bindings: SceneComponentJSON["bindings"]
+  ): Pick<SceneComponentJSON, "bindings"> {
+    return bindings === undefined ? {} : {
+      bindings: Object.fromEntries(
+        Object.entries(bindings).map(([name, binding]) => [
+          name,
+          binding === null ? null : {
+            ...binding,
+            component: this.#componentId(binding.component)
+          }
+        ])
+      )
     };
   }
 
@@ -113,7 +145,22 @@ export class SceneIdRemap {
   #componentId(
     id: string
   ): string {
-    return this.#components.get(id) ?? id;
+    const renewed = this.#components.get(id);
+    if (renewed !== undefined) {
+      return renewed;
+    }
+
+    let inner = InstancePath.parse(id);
+    while (inner !== null) {
+      const { ownerId } = inner;
+      const instanceId = this.#nodes.get(ownerId);
+      if (instanceId !== undefined) {
+        return InstancePath.join(instanceId, id.slice(ownerId.length + 1));
+      }
+      inner = InstancePath.parse(ownerId);
+    }
+
+    return id;
   }
 }
 

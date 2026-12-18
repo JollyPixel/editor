@@ -51,6 +51,11 @@ export interface SceneConnectionFile {
   once?: boolean;
 }
 
+export interface SceneBindingFile {
+  component: string;
+  output: string;
+}
+
 export interface SceneComponentFile {
   id: string;
   type: string;
@@ -61,6 +66,7 @@ export interface SceneComponentFile {
    * mode only.
    */
   connections?: SceneConnectionFile[];
+  bindings?: Record<string, SceneBindingFile | null>;
 }
 
 export interface SceneAnchorFile {
@@ -84,6 +90,7 @@ export interface SceneComponentOverrideFile {
    */
   data?: JSONObject;
   assets?: Record<string, AssetReferenceData | null>;
+  bindings?: Record<string, SceneBindingFile | null>;
 }
 
 export interface SceneOverridesFile {

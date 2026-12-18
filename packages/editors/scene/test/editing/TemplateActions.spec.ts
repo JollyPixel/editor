@@ -3,7 +3,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { SceneDocument } from "@jolly-pixel/asset.scene/client";
+import {
+  isSceneActor,
+  SceneDocument
+} from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
 import {
@@ -120,6 +123,54 @@ describe("TemplateActions", () => {
     assert.notStrictEqual(actor.components[0].id, "glow");
     assert.strictEqual(child.name, "Bulb");
     assert.notStrictEqual(child.id, bulbId);
+  });
+
+  test("unpacks bindings onto the unpacked components, inside nested instances too", () => {
+    const { document, templates } = templateScene();
+    const islandId = document.addTemplate({
+      name: "Island",
+      components: [{ id: "terrain", type: "Patched", data: {}, assets: {} }]
+    });
+    assert.ok(islandId !== null);
+    const bayId = document.addTemplate({ name: "Bay" });
+    assert.ok(bayId !== null);
+    const nestedId = document.addActor({
+      name: "Nested",
+      parentId: bayId,
+      template: { id: islandId }
+    });
+    assert.ok(nestedId !== null);
+    document.addActor({
+      name: "Water",
+      parentId: bayId,
+      components: [
+        { id: "seabed", type: "Patched", data: {}, assets: {} },
+        {
+          id: "water",
+          type: "Patched",
+          data: {},
+          assets: {},
+          bindings: {
+            near: { component: "seabed", output: "slice" },
+            far: { component: `${nestedId}/terrain`, output: "slice" }
+          }
+        }
+      ]
+    });
+    const instanceId = templates.place({ id: bayId });
+    assert.ok(instanceId !== null);
+
+    assert.strictEqual(templates.unpack(instanceId), true);
+
+    const actors = [...document.tree.subtree(instanceId)].filter(isSceneActor);
+    const nested = actors.find(({ name }) => name === "Nested");
+    const water = actors.find(({ name }) => name === "Water");
+    assert.ok(nested && water);
+    const [seabed, surface] = water.components;
+    assert.deepEqual(surface.bindings, {
+      near: { component: seabed.id, output: "slice" },
+      far: { component: `${nested.id}/terrain`, output: "slice" }
+    });
   });
 
   test("restores the selection from outside the template when editing is done", () => {

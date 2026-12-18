@@ -241,6 +241,10 @@ on demand keeps drawing it. The `material` settings are still kept and
 captured, but the shader material ignores them. `threeMesh.material` is typed
 `THREE.Material` for that reason, and `shader` returns the shader or `null`.
 
+`fields?: Systems.ScalarFieldReader` gives the shader the
+[fields it samples](../assets.md#spatial-texture-bindings). `MeshDefinition`
+reads them from the `bindings` of the component file.
+
 `MeshGeometry` is a union over `kind` (`box`, `sphere`, `plane`, `cylinder`,
 `cone`, `torus`, `capsule`). Its other fields are the size and segment
 parameters of the matching three.js geometry constructor.

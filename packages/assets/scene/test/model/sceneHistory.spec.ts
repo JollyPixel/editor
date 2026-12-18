@@ -61,6 +61,16 @@ describe("scene history", () => {
     ["filling an asset slot", (document) => document.changeComponentAssets("light", {
       cookie: { id: "texture-1", kind: "pixelart" }
     })],
+    ["binding a component", (document) => document.changeComponentBindings("light", {
+      banks: { component: "mesh", output: "slice" }
+    })],
+    ["overriding a binding", (document) => document.override(
+      OverrideChange.component({
+        id: "P",
+        path: "water",
+        set: { bindings: { banks: { component: "mesh", output: "slice" } } }
+      })
+    )],
     ["connecting a signal", (document) => document.connect("light", {
       signal: "toggled",
       target: "mesh",

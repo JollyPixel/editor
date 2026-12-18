@@ -8,9 +8,11 @@ export {
   type SceneExpansionSources
 } from "./SceneExpansion.ts";
 export * from "./definitions/ComponentAnchors.ts";
+export * from "./definitions/ComponentBindings.ts";
 export * from "./definitions/ComponentData.ts";
 export * from "./definitions/ComponentDefinition.ts";
 export * from "./definitions/ComponentDefinitions.ts";
+export * from "./definitions/ScalarField.ts";
 export * from "./live/SceneInstance.ts";
 export * from "./sceneTransform.ts";
 export * from "./sceneLayers.ts";

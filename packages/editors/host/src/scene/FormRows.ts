@@ -177,10 +177,24 @@ export interface AssetRow {
   type: AssetType<unknown>;
 }
 
+export interface BindingRow<TData = unknown> {
+  control: "binding";
+  /**
+   * Key of the component `bindings` map the picked source is stored under.
+   */
+  slot: string;
+  label: string;
+  /**
+   * Rows shown while nothing is bound.
+   */
+  unbound: readonly (FieldRow<TData> | AssetRow)[];
+}
+
 export type FormRow<TData = unknown> =
   | FieldRow<TData>
   | ListRow
-  | AssetRow;
+  | AssetRow
+  | BindingRow<TData>;
 
 export type ComponentForm<
   TData,
@@ -277,6 +291,19 @@ export class FormRows<TData> {
       slot,
       label,
       type
+    };
+  }
+
+  binding(
+    slot: string,
+    label: string,
+    unbound: readonly (FieldRow<TData> | AssetRow)[] = []
+  ): BindingRow<TData> {
+    return {
+      control: "binding",
+      slot,
+      label,
+      unbound
     };
   }
 

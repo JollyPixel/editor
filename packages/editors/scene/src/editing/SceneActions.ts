@@ -7,6 +7,7 @@ import {
   type ConnectOptions,
   type SceneActorPlacement,
   type SceneAnchorJSON,
+  type SceneBindingJSON,
   type SceneComponentJSON,
   type SceneDocument,
   type SceneEnvironmentJSON,
@@ -289,6 +290,13 @@ export class SceneActions {
     return this.#writes.changeComponentAssets(id, assets);
   }
 
+  changeComponentBindings(
+    id: string,
+    bindings: Record<string, SceneBindingJSON | null>
+  ): boolean {
+    return this.#writes.changeComponentBindings(id, bindings);
+  }
+
   changeRender(
     id: string,
     render: SceneRenderHintsJSON
@@ -387,11 +395,12 @@ export class SceneActions {
       return [];
     }
 
-    const { type, data, assets } = ownedCopy<SceneComponentJSON>(source);
+    const { type, data, assets, bindings } = ownedCopy<SceneComponentJSON>(source);
     const copyId = this.#document.addComponent(ownerId, {
       type,
       data,
       assets,
+      bindings,
       beforeId: components[index + 1]?.id
     });
     if (copyId === null) {

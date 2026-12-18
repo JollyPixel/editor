@@ -35,7 +35,8 @@ export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
       "component-removed",
       "component-moved",
       "component-changed",
-      "component-assets-changed"
+      "component-assets-changed",
+      "component-bindings-changed"
     ]
   },
   {
