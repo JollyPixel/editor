@@ -47,11 +47,33 @@ export interface Shader {
   ): ShadedMaterial;
 }
 
+export interface ShaderField {
+  readonly texture: string;
+  readonly u: string;
+  readonly v: string;
+}
+
 // CONSTANTS
 const kTextureSlotPrefix = "texture:";
 const kAxes = ["x", "y", "z", "w"] as const;
 
 export const ShaderAssetType = new AssetType<Shader>("shader");
+
+export function shaderFields(
+  { uniforms }: Pick<Shader, "uniforms">
+): ShaderField[] {
+  return Object.keys(uniforms)
+    .map((texture) => {
+      return {
+        texture,
+        u: `${texture}U`,
+        v: `${texture}V`
+      };
+    })
+    .filter(({ texture, u, v }) => uniforms[texture] instanceof THREE.Texture &&
+      uniforms[u] instanceof THREE.Vector4 &&
+      uniforms[v] instanceof THREE.Vector4);
+}
 
 export function shaderTextureSlot(
   uniform: string

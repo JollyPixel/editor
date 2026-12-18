@@ -15,9 +15,11 @@ export {
   ShaderAssetType,
   describeShaderUniform,
   isShaderUniformValue,
+  shaderFields,
   shaderTextureSlot,
   type ShadedMaterial,
   type Shader,
+  type ShaderField,
   type ShaderUniformDescription,
   type ShaderUniformValue,
   type ShaderUniformValues

@@ -3,12 +3,11 @@ import type * as THREE from "three/webgpu";
 import {
   ActorComponent,
   type Actor,
-  type Systems
+  Systems
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type {
-  ShadedMaterial,
   Shader,
   ShaderUniformValues
 } from "../../../assets/Shader.ts";
@@ -20,6 +19,7 @@ import {
   type MeshGeometry,
   MESH_GEOMETRY_DEFAULTS
 } from "./MeshGeometry.ts";
+import { FieldShading } from "./FieldShading.ts";
 import type { MeshResources } from "./MeshResources.ts";
 import {
   MESH_SURFACE_DEFAULTS,
@@ -47,6 +47,7 @@ export interface MeshRendererCreateOptions extends MeshRendererOptions {
    * @default {}
    */
   uniforms?: ShaderUniformValues;
+  fields?: Systems.ScalarFieldReader;
 }
 
 export interface MeshSettings extends MeshSurfaceSettings {
@@ -66,7 +67,7 @@ export class MeshRenderer<
   #resources: MeshResources;
   #surface: SurfaceMesh;
   #shader: Shader | null;
-  #shading: ShadedMaterial | null;
+  #shading: FieldShading | null;
 
   constructor(
     actor: Actor<TContext>,
@@ -80,9 +81,18 @@ export class MeshRenderer<
     this.#settings = mergeSettings(MESH_RENDERER_DEFAULTS, options);
     this.#resources = actor.world.sceneManager.graph.meshResources;
     const geometry = this.#resources.geometry(this.#settings.geometry);
-    const { shader = null, uniforms = {} } = options;
+    const {
+      shader = null,
+      uniforms = {},
+      fields = Systems.ComponentBindings.NONE
+    } = options;
     this.#shader = shader;
-    this.#shading = shader?.createMaterial(uniforms) ?? null;
+    this.#shading = shader === null ? null : new FieldShading({
+      shader,
+      uniforms,
+      fields,
+      resources: this.#resources
+    });
     this.#surface = this.#shading === null ?
       SurfaceMesh.standard(actor.node.object3D, geometry, this.#settings, this.#resources) :
       SurfaceMesh.shaded(
@@ -91,7 +101,11 @@ export class MeshRenderer<
         this.#settings,
         this.#shading.material
       );
-    this.addTeardown(() => this.#surface.dispose());
+    this.#shading?.attach(this.#surface.mesh);
+    this.addTeardown(() => {
+      this.#surface.dispose();
+      this.#shading?.dispose();
+    });
     if (this.#shading?.animated) {
       this.addTeardown(actor.world.keepAlive(() => true));
     }

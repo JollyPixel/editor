@@ -146,3 +146,57 @@ The uniform helpers work on any of those values:
   `z` and `w` numbers.
 - `shaderTextureSlot(name)` is the component asset slot of a texture uniform,
   `"texture:<name>"`.
+
+## Spatial texture bindings
+
+A mesh shader can sample the scalar field of another component in world space.
+Declare a texture and two `Vector4` uniforms with the same name and the
+suffixes `U` and `V`. This shader shows occupied cells in white:
+
+```ts
+import { positionWorld, vec2, vec4 } from "three/tsl";
+import { DataTexture, MeshBasicNodeMaterial, RedFormat, Vector4 } from "three/webgpu";
+
+const empty = new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
+empty.needsUpdate = true;
+
+export const uniforms = {
+  banks: empty,
+  banksU: new Vector4(),
+  banksV: new Vector4()
+};
+
+export default function material({ banks, banksU, banksV }) {
+  const mesh = new MeshBasicNodeMaterial();
+  const world = vec4(positionWorld, 1);
+  const uv = vec2(world.dot(banksU), world.dot(banksV));
+  mesh.colorNode = banks.sample(uv.clamp(0, 1)).rrr;
+
+  return mesh;
+}
+```
+
+Pick **banks source** on the Mesh in the scene inspector, or write it in the
+`bindings` of the component in the scene file. A mesh built by a script takes a
+reader instead:
+
+```ts
+actor.addComponent(MeshRenderer, {
+  shader,
+  fields: {
+    field: (name) => (name === "banks" ? { source: voxelRenderer, output: "slice" } : null)
+  }
+});
+```
+
+- The field is read before each draw, at the height of the mesh origin in the
+  source's space. Keep the surface parallel to the source's XZ plane.
+- `banksU` and `banksV` turn a world position into texture coordinates, and
+  follow the transforms of both actors.
+- The texture has one red channel with linear filtering. Meshes that sample
+  the same field share it.
+- With no source, no field at that height or a source scaled to zero, the
+  three uniforms keep the values set on the mesh.
+
+`shaderFields(shader)` lists the uniform names of each field, as
+`{ texture, u, v }`.
