@@ -35,33 +35,7 @@ interface ListedProject {
 
 export class WorkspaceProject {
   static all(): WorkspaceProject[] {
-    return WorkspaceProject.#list("-r");
-  }
-
-  static selected(
-    selectors: readonly string[],
-    testPatterns: readonly string[] = []
-  ): WorkspaceProject[] {
-    return WorkspaceProject.#list([
-      ...selectors.map((selector) => `--filter "${selector}"`),
-      ...testPatterns.map((pattern) => `--test-pattern "${pattern}"`)
-    ].join(" "));
-  }
-
-  static read(
-    directory: string
-  ): WorkspaceProject {
-    const manifest: PackageManifest = JSON.parse(
-      fs.readFileSync(path.join(directory, "package.json"), "utf8")
-    );
-
-    return new WorkspaceProject(directory, manifest);
-  }
-
-  static #list(
-    selection: string
-  ): WorkspaceProject[] {
-    const output = execSync(`pnpm ${selection} ls --depth -1 --json`, {
+    const output = execSync("pnpm -r ls --depth -1 --json", {
       cwd: ROOT_DIR,
       encoding: "utf8"
     });
@@ -70,12 +44,16 @@ export class WorkspaceProject {
     return listed
       .map((project) => path.resolve(project.path))
       .filter((directory) => directory !== path.resolve(ROOT_DIR))
-      .map((directory) => WorkspaceProject.read(directory))
+      .map((directory) => new WorkspaceProject(
+        directory,
+        JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"))
+      ))
       .sort((left, right) => left.manifest.name.localeCompare(right.manifest.name));
   }
 
   readonly directory: string;
   readonly manifest: PackageManifest;
+  readonly relativePath: string;
 
   constructor(
     directory: string,
@@ -83,5 +61,13 @@ export class WorkspaceProject {
   ) {
     this.directory = directory;
     this.manifest = manifest;
+    this.relativePath = path.relative(ROOT_DIR, directory).split(path.sep).join("/");
+  }
+
+  get dependencyNames(): string[] {
+    return Object.keys({
+      ...this.manifest.dependencies,
+      ...this.manifest.devDependencies
+    });
   }
 }

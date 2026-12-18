@@ -24,7 +24,7 @@
     "test-types": "tstyche --tsconfig ./test/tsconfig.json",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
     "lint": "oxlint src test",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json"
+    "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

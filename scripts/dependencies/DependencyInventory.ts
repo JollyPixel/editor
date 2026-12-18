@@ -1,6 +1,6 @@
-// Import Node.js Dependencies
-import fs from "node:fs";
-import path from "node:path";
+// Import Internal Dependencies
+import type { Repository } from "../workspace/Repository.ts";
+import type { WorkspaceProject } from "../workspace/WorkspaceProject.ts";
 
 // CONSTANTS
 const kWorkspaceScope = "@jolly-pixel/";
@@ -30,36 +30,25 @@ const kSections = new Map([
   ["Tooling", "Used to develop, test or measure the project."]
 ]);
 
-export interface DependentWorkspace {
-  directory: string;
-  manifest: {
-    name: string;
-    dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
-    optionalDependencies?: Record<string, string>;
-    peerDependencies?: Record<string, string>;
-  };
-}
-
 interface WrittenRow {
   section: string;
   reason: string;
 }
 
-type Dependents = [name: string, workspaces: DependentWorkspace[]];
+type Dependents = [name: string, workspaces: WorkspaceProject[]];
 
 export class DependencyInventory {
-  readonly #workspaces: DependentWorkspace[];
+  static readonly fileName = "DEPENDENCIES.md";
+
+  readonly #repository: Repository;
   readonly #written: string;
-  readonly #rows: Map<string, WrittenRow>;
+  readonly #rows = new Map<string, WrittenRow>();
 
   constructor(
-    workspaces: Iterable<DependentWorkspace>,
-    written: string
+    repository: Repository
   ) {
-    this.#workspaces = [...workspaces];
-    this.#written = written.replaceAll("\r\n", "\n");
-    this.#rows = new Map();
+    this.#repository = repository;
+    this.#written = repository.read(DependencyInventory.fileName) ?? "";
 
     let section = kUnsorted;
     for (const line of this.#written.split("\n")) {
@@ -118,11 +107,11 @@ export class DependencyInventory {
   }
 
   #dependents(): Dependents[] {
-    const runtime = new Map<string, DependentWorkspace[]>();
-    const development = new Map<string, DependentWorkspace[]>();
-    const internal = new Set(this.#workspaces.map(({ manifest }) => manifest.name));
+    const runtime = new Map<string, WorkspaceProject[]>();
+    const development = new Map<string, WorkspaceProject[]>();
+    const internal = new Set(this.#repository.workspaces.map(({ manifest }) => manifest.name));
 
-    for (const workspace of this.#workspaces) {
+    for (const workspace of this.#repository.workspaces) {
       const { manifest } = workspace;
       const required = new Set(Object.keys({
         ...manifest.dependencies,
@@ -159,10 +148,22 @@ export class DependencyInventory {
       "| Package | License | Used by | Why |",
       "| --- | --- | --- | --- |",
       ...dependents.map(([name, workspaces]) => {
+        const [{ relativePath }] = workspaces;
+        const installed = this.#repository.read(`${relativePath}/node_modules/${name}/package.json`);
+        if (installed === null) {
+          throw new Error(`${name} is not installed in ${relativePath}: run "pnpm install"`);
+        }
+        const { license } = JSON.parse(installed);
+        const usedBy = workspaces.length > kMaxListedWorkspaces ?
+          `${workspaces.length} workspaces` :
+          workspaces
+            .map(({ manifest }) => manifest.name.replace(kWorkspaceScope, ""))
+            .sort((left, right) => left.localeCompare(right, "en"))
+            .join(", ");
         const cells = [
           `[${name}](https://www.npmjs.com/package/${name})`,
-          installedLicense(name, workspaces[0].directory),
-          usedBy(workspaces),
+          license ?? "unknown",
+          usedBy,
           this.#rows.get(name)?.reason ?? ""
         ];
 
@@ -170,27 +171,4 @@ export class DependencyInventory {
       })
     ].join("\n");
   }
-}
-
-function installedLicense(
-  name: string,
-  directory: string
-): string {
-  const file = path.join(directory, "node_modules", name, "package.json");
-  if (!fs.existsSync(file)) {
-    throw new Error(`${name} is not installed in ${directory}: run "pnpm install"`);
-  }
-
-  return JSON.parse(fs.readFileSync(file, "utf8")).license ?? "unknown";
-}
-
-function usedBy(
-  workspaces: DependentWorkspace[]
-): string {
-  return workspaces.length > kMaxListedWorkspaces ?
-    `${workspaces.length} workspaces` :
-    workspaces
-      .map(({ manifest }) => manifest.name.replace(kWorkspaceScope, ""))
-      .sort((left, right) => left.localeCompare(right, "en"))
-      .join(", ");
 }

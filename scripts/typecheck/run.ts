@@ -1,7 +1,6 @@
 // Import Node.js Dependencies
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
@@ -11,47 +10,9 @@ import { parseArgs } from "node:util";
 import { Mutex } from "@openally/mutex";
 
 // Import Internal Dependencies
-import { TSC_PATH } from "../typescript/tsc.ts";
 import { ROOT_DIR } from "../workspace/root.ts";
-
-// CONSTANTS
-const kCheckConfig = path.join(ROOT_DIR, "tsconfig", "check.json");
-const kSkippedDirectories = new Set(["node_modules", "dist", "coverage", "public"]);
-const kSeparateProjects = new Set(["docs"]);
-
-function extendsCheckConfig(
-  configPath: string
-): boolean {
-  const { extends: parents = [] } = JSON.parse(fs.readFileSync(configPath, "utf8"));
-
-  return [parents].flat().some((parent: string) => {
-    if (!parent.startsWith(".")) {
-      return false;
-    }
-    const parentPath = path.resolve(path.dirname(configPath), parent);
-
-    return parentPath === kCheckConfig || extendsCheckConfig(parentPath);
-  });
-}
-
-function checkConfigs(
-  scope: string | undefined
-): string[] {
-  const cwd = scope === undefined ? ROOT_DIR : path.join(ROOT_DIR, scope);
-
-  return fs.globSync("**/tsconfig.json", {
-    cwd,
-    exclude: (entry) => {
-      const name = path.basename(entry);
-
-      return kSkippedDirectories.has(name) ||
-        name.startsWith(".") ||
-        (scope === undefined && kSeparateProjects.has(entry));
-    }
-  })
-    .map((config) => path.join(cwd, config))
-    .filter(extendsCheckConfig);
-}
+import { TSC_PATH } from "../workspace/tsc.ts";
+import { findCheckConfigs } from "./findCheckConfigs.ts";
 
 async function typecheck(
   configPath: string,
@@ -64,6 +25,8 @@ async function typecheck(
     [
       TSC_PATH,
       "--noEmit",
+      "--composite",
+      "false",
       "--singleThreaded",
       "--pretty",
       String(process.stdout.isTTY === true),
@@ -88,10 +51,13 @@ async function typecheck(
 const mutex = new Mutex({
   concurrency: os.availableParallelism()
 });
-const { positionals: [scope] } = parseArgs({
+const { positionals: [folder = ROOT_DIR] } = parseArgs({
   allowPositionals: true
 });
-const configs = checkConfigs(scope);
+const configs = findCheckConfigs(ROOT_DIR, path.resolve(folder));
+if (configs.length === 0) {
+  throw new Error(`no tsconfig.json under ${path.resolve(folder)}`);
+}
 const results = await Promise.all(
   configs.map((configPath) => typecheck(configPath, mutex))
 );

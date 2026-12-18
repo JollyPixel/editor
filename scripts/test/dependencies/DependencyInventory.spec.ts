@@ -1,47 +1,55 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import {
-  after,
-  describe,
-  it
-} from "node:test";
+import { describe, it } from "node:test";
 
 // Import Internal Dependencies
+import { DependencyInventory } from "../../dependencies/DependencyInventory.ts";
+import { ROOT_DIR } from "../../workspace/root.ts";
 import {
-  DependencyInventory,
-  type DependentWorkspace
-} from "../../dependencies/DependencyInventory.ts";
+  WorkspaceProject,
+  type PackageManifest
+} from "../../workspace/WorkspaceProject.ts";
+import { MemoryRepository } from "../helpers/MemoryRepository.ts";
 
 // CONSTANTS
-const kRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dependency-inventory-"));
+const kLicenses: Record<string, string | undefined> = {
+  lit: "BSD-3-Clause",
+  ws: "MIT",
+  electron: "MIT",
+  unlicensed: undefined,
+  "@openally/emitt": "MIT"
+};
 const kOutdated = "DEPENDENCIES.md is out of date: run \"pnpm run inventory\"";
 
-function installPackage(
-  name: string,
-  license?: string
-): void {
-  const directory = path.join(kRoot, "node_modules", name);
-  fs.mkdirSync(directory, { recursive: true });
-  fs.writeFileSync(
-    path.join(directory, "package.json"),
-    JSON.stringify({ name, license })
-  );
+function inventory(
+  workspaces: WorkspaceProject[],
+  written?: string
+): DependencyInventory {
+  const installed = workspaces.flatMap(({ relativePath }) => Object.entries(kLicenses).map(
+    ([name, license]) => [
+      `${relativePath}/node_modules/${name}/package.json`,
+      JSON.stringify({ name, license })
+    ]
+  ));
+
+  return new DependencyInventory(new MemoryRepository({
+    files: {
+      ...Object.fromEntries(installed),
+      ...written === undefined ? {} : { [DependencyInventory.fileName]: written }
+    },
+    workspaces
+  }));
 }
 
 function workspace(
   name: string,
-  manifest: Omit<DependentWorkspace["manifest"], "name">
-): DependentWorkspace {
-  return {
-    directory: kRoot,
-    manifest: {
-      name: `@jolly-pixel/${name}`,
-      ...manifest
-    }
-  };
+  manifest: Omit<PackageManifest, "name">
+): WorkspaceProject {
+  return new WorkspaceProject(path.join(ROOT_DIR, "packages", name), {
+    name: `@jolly-pixel/${name}`,
+    ...manifest
+  });
 }
 
 function writtenRow(
@@ -52,26 +60,16 @@ function writtenRow(
 }
 
 function inventoryRows(
-  workspaces: DependentWorkspace[],
-  written = ""
+  workspaces: WorkspaceProject[],
+  written?: string
 ): string[] {
-  return new DependencyInventory(workspaces, written)
+  return inventory(workspaces, written)
     .toMarkdown()
     .split("\n")
     .filter((line) => line.startsWith("## ") || line.startsWith("| ["));
 }
 
 describe("DependencyInventory", () => {
-  installPackage("lit", "BSD-3-Clause");
-  installPackage("ws", "MIT");
-  installPackage("electron", "MIT");
-  installPackage("unlicensed");
-  installPackage("@openally/emitt", "MIT");
-
-  after(() => {
-    fs.rmSync(kRoot, { recursive: true });
-  });
-
   it("lists runtime and peer dependencies by name, unsorted until someone places them", () => {
     assert.deepStrictEqual(inventoryRows([
       workspace("ui", {
@@ -144,16 +142,16 @@ describe("DependencyInventory", () => {
         }
       })
     ];
-    const inventory = new DependencyInventory(workspaces, [
+    const placed = inventory(workspaces, [
       "## Backend",
       writtenRow("ws", "Sockets"),
       "## Elsewhere",
       writtenRow("lit", "Elements")
     ].join("\n"));
 
-    assert.match(inventory.toMarkdown(), /## Backend\n[^#]*\[ws\][^#]*## Golem/);
-    assert.match(inventory.toMarkdown(), /## Unsorted\n[^#]*\[lit\][^#]*\| Elements \|\n/);
-    assert.deepStrictEqual([...inventory.problems()], [
+    assert.match(placed.toMarkdown(), /## Backend\n[^#]*\[ws\][^#]*## Golem/);
+    assert.match(placed.toMarkdown(), /## Unsorted\n[^#]*\[lit\][^#]*\| Elements \|\n/);
+    assert.deepStrictEqual([...placed.problems()], [
       kOutdated,
       "DEPENDENCIES.md: move lit to the section it belongs to"
     ]);
@@ -163,16 +161,16 @@ describe("DependencyInventory", () => {
     const workspaces = [
       workspace("network", { dependencies: { ws: "8.0.0" } })
     ];
-    const markdown = new DependencyInventory(workspaces, [
+    const markdown = inventory(workspaces, [
       "## Backend",
       writtenRow("ws", "Sockets | rooms"),
       writtenRow("lit", "Elements")
-    ].join("\r\n")).toMarkdown();
+    ].join("\n")).toMarkdown();
 
     assert.match(markdown, /\| network \| Sockets \| rooms \|\n/);
     assert.doesNotMatch(markdown, /Elements/);
     assert.deepStrictEqual(
-      [...new DependencyInventory(workspaces, markdown.replaceAll("\n", "\r\n")).problems()],
+      [...inventory(workspaces, markdown).problems()],
       []
     );
   });
@@ -187,22 +185,36 @@ describe("DependencyInventory", () => {
     ];
 
     assert.deepStrictEqual(
-      [...new DependencyInventory(workspaces, "").problems()],
+      [...inventory(workspaces).problems()],
       [kOutdated, ...missing]
     );
 
-    const markdown = new DependencyInventory(workspaces, "").toMarkdown();
+    const markdown = inventory(workspaces).toMarkdown();
     assert.deepStrictEqual(
-      [...new DependencyInventory(workspaces, markdown).problems()],
+      [...inventory(workspaces, markdown).problems()],
       missing
     );
   });
 
-  it("refuses a dependency that is not installed", () => {
-    const inventory = new DependencyInventory([
-      workspace("network", { dependencies: { absent: "1.0.0" } })
-    ], "");
+  it("places our own packages without asking for a section", () => {
+    const workspaces = [
+      workspace("network", { dependencies: { "@openally/emitt": "1.0.0" } })
+    ];
 
-    assert.throws(() => inventory.toMarkdown(), /absent is not installed in .*pnpm install/);
+    assert.deepStrictEqual([...inventory(workspaces).problems()], [
+      kOutdated,
+      "DEPENDENCIES.md: fill in the \"Why\" cell of @openally/emitt"
+    ]);
+  });
+
+  it("refuses a dependency that is not installed", () => {
+    const broken = inventory([
+      workspace("network", { dependencies: { absent: "1.0.0" } })
+    ]);
+
+    assert.throws(
+      () => broken.toMarkdown(),
+      { message: "absent is not installed in packages/network: run \"pnpm install\"" }
+    );
   });
 });

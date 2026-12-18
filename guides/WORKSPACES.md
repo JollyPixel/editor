@@ -19,17 +19,19 @@ frontend applications use different manifests and scripts.
 - Give `test/`, `bench/`, `examples/`, and `scripts/` their own `tsconfig.json`
   when present. Extend the package config first, followed by `tsconfig/test.json`
   for tests, `tsconfig/examples.json` for examples, or `tsconfig/check.json` for
-  other directories. Include each config in the package's `typecheck` script.
-  The root `pnpm run typecheck` finds configs through that `extends` chain, so
-  a config that does not reach `tsconfig/check.json` is never checked there.
+  other directories. `pnpm run typecheck` finds these configs itself, in the
+  package and from the root.
 - Declare every direct dependency in `package.json`. Use the `workspace:`
   protocol for internal packages and follow a comparable workspace when
   choosing the range. Add peer dependencies to `devDependencies` when local
   development or tests import them.
 - When the package imports another workspace, add both the `package.json`
   dependency and a matching TypeScript project reference.
-- Add `test`, `typecheck`, and `lint` scripts. Add `build` when the package emits
-  output. For published packages, copy the publishing fields and
+- Add `test`, `typecheck`, and `lint` scripts. `typecheck` is always
+  `node ../../scripts/typecheck/run.ts .`, with one more `../` under
+  `packages/assets` and `packages/editors`. Add `build` when the package emits
+  output. A library builds with `tsc -b`, or `tsc -b && <command>` when it has a
+  post-build step. For published packages, copy the publishing fields and
   `prepublishOnly` script from a comparable library.
 
 ## Declare entry points
@@ -48,7 +50,7 @@ instead.
 | Named after a feature | A slice kept out of the root because the root registers custom elements, or because it is loaded lazily | `@jolly-pixel/ui/color-picker`, `@jolly-pixel/editor.host/offline` |
 
 - Use lowercase names with no file extension and no wildcard. `pnpm run lint`
-  runs `scripts/exports/check.ts`, which rejects other keys and targets with no
+  runs `scripts/checks/run.ts`, which rejects other keys and targets with no
   source file.
 - Add a subpath only when a consumer imports it. Export a new helper from the
   root and rely on tree-shaking instead of adding a subpath for it.
