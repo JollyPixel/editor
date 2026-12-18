@@ -134,6 +134,27 @@ test.describe("axis markers", () => {
     expect(chip.width).toBe(chip.height);
   });
 
+  for (const option of ["axisLetters", "letterOnly"]) {
+    test(`an axis letter is centred on its value with ${option}`, async({ page }) => {
+      await openExample(page, "math/vector3", {
+        options: { [option]: true }
+      });
+
+      const box = row(page, "jolly-vector3", "default")
+        .locator('.axis-box[data-axis="y"]');
+      const value = await measureBox(box.locator("input"));
+      const letterCentre = await box.locator(".scrub-handle")
+        .evaluate((handle) => {
+          const text = document.createRange();
+          text.selectNodeContents(handle);
+          const { top, height } = text.getBoundingClientRect();
+
+          return top + (height / 2);
+        });
+      expect(letterCentre).toBeCloseTo(value.y + (value.height / 2), 2);
+    });
+  }
+
   test("a transform passes its axis style to every row", async({ page }) => {
     await openExample(page, "math/transform", {
       options: { axisLetters: true }
