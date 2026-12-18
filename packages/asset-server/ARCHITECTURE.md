@@ -74,6 +74,8 @@ flowchart TB
   listed, but never opens a room.
 - Builds live in memory only, so a restart builds them again. A build depends
   on one asset's content only, never on its path or on another asset.
+- A build lists its own `dependencies` when the game needs fewer assets than
+  the editor does.
 - A project loads extra kinds from packages named in its project file.
 - Code: `model/kinds/`, `node/project/`.
 

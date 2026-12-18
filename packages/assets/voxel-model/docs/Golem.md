@@ -10,7 +10,7 @@ An agent reaches the same edits through the MCP server: `asset_open` answers the
 
 ## `VoxelModelAsset`
 
-The asset for `voxelmodel`. Commands are the model's `VoxelModelCommand`: nodes (folders and blocks), materials and animation sets. Node and material arguments take a name or an id; a name matching nothing, or several entries, throws `UnknownEntryError` with the ids in `error.candidates`.
+The asset for `voxelmodel`. Commands are the model's `VoxelModelCommand`: nodes (folders and blocks), materials, animation sets and the reference image. Node and material arguments take a name or an id; a name matching nothing, or several entries, throws `UnknownEntryError` with the ids in `error.candidates`.
 
 ```ts
 const model = await golem.open(assetId, "voxelmodel");
@@ -25,7 +25,7 @@ The live node and material trees.
 
 ### `read(): VoxelModelSnapshot`
 
-The nodes, materials and animation sets as the model file stores them.
+The nodes, materials, animation sets and reference image as the model file stores them. `referenceImage` is `null` when the model has none. The editor draws it behind the model, fixed to the viewport: `height`, `x` and `y` are percentages of the viewport's height, and `x` and `y` move it right and up from the centre.
 
 ### `addBlocks({ parent?, blocks }): Promise<AddedBlock[]>`
 

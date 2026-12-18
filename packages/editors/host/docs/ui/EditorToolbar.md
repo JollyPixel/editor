@@ -133,6 +133,33 @@ html`
 `;
 ```
 
+### Popovers
+
+`ToolbarPopover` gives an element of the bar a button that opens a popover.
+Create it in the element, add `toolbarPopoverStyles` to its styles and render
+both parts:
+
+```ts
+#popover = new ToolbarPopover(this, { openOnHover: {} });
+
+html`
+  ${this.#popover.renderTrigger({
+    title: "Reference image",
+    content: html`<jolly-icon name="image"></jolly-icon>`,
+    iconOnly: true
+  })}
+  ${this.#popover.renderPopover("Reference image", html`…`)}
+`;
+```
+
+- An element holds one `ToolbarPopover`.
+- `title` is the tooltip. It also names the button when `iconOnly` is set.
+- `tool` sets `data-tool`, and `active` sets `data-active` for the element to
+  style. Both are off by default, like `disabled`.
+- `openOnHover`, `closeOnHoverLeave`, `placeAgainst`, `onOpen` and `onPin` are
+  the options of `PopoverController`. Without them the popover opens on click.
+- `close()` closes the popover, and does nothing when it is closed.
+
 ### Snapping
 
 `<jolly-editor-snap-control>` is the snapping control of the bar: a magnet

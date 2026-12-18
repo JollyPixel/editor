@@ -13,25 +13,21 @@ import type {
   PreferenceScope,
   Preferences
 } from "@jolly-pixel/preferences";
-import {
-  PopoverController,
-  SubscriptionController
-} from "@jolly-pixel/ui";
+import { SubscriptionController } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/fields";
 import "@jolly-pixel/ui/elements/icon";
 
 // Import Internal Dependencies
 import { preferenceField } from "./preferenceField.ts";
-import { toolbarPickerStyles } from "./ToolbarPicker.ts";
 import {
-  EDITOR_TOOLBAR_POPOVER_GAP,
-  EDITOR_TOOLBAR_VIEW_STYLES
-} from "./toolbarViewStyles.ts";
+  ToolbarPopover,
+  toolbarPopoverStyles
+} from "./ToolbarPopover.ts";
+import { EDITOR_TOOLBAR_VIEW_STYLES } from "./toolbarViewStyles.ts";
 import "./toolbarIcons.ts";
 
 // CONSTANTS
-const kPopoverId = "snap-settings";
 const kSettingsLabel = "Snapping settings";
 
 type SnapPreferences = Pick<Preferences, "values" | "assign" | "watch">;
@@ -51,7 +47,7 @@ export class SnapControl extends LitElement {
   };
 
   static override styles = [
-    toolbarPickerStyles,
+    toolbarPopoverStyles,
     EDITOR_TOOLBAR_VIEW_STYLES,
     css`
       :host {
@@ -92,13 +88,10 @@ export class SnapControl extends LitElement {
       preferences.watch(scope, () => this.requestUpdate())
     ]
   );
-  #popup = new PopoverController(this, {
-    anchor: () => this.renderRoot.querySelector<HTMLElement>(".trigger"),
-    popover: () => this.renderRoot.querySelector<HTMLElement>(".popover"),
+  #popover = new ToolbarPopover(this, {
     placeAgainst: () => this.renderRoot
       .querySelector(".group")
       ?.getBoundingClientRect() ?? null,
-    gap: EDITOR_TOOLBAR_POPOVER_GAP,
     openOnHover: {},
     closeOnHoverLeave: {
       keepWhileEditing: true
@@ -148,34 +141,18 @@ export class SnapControl extends LitElement {
           .pressed=${active}
           @click=${() => preferences.assign(scope, this.toggle, !active)}
         ></jolly-button>
-        <button
-          class="trigger"
-          type="button"
-          data-tool="snap-settings"
-          popovertarget=${kPopoverId}
-          title=${kSettingsLabel}
-          aria-label=${kSettingsLabel}
-          aria-haspopup="dialog"
-          aria-expanded=${this.#popup.open}
-          @pointerenter=${this.#popup.onPointerEnter}
-          @pointerleave=${this.#popup.onPointerLeave}
-        ><jolly-icon name="chevron"></jolly-icon></button>
+        ${this.#popover.renderTrigger({
+          title: kSettingsLabel,
+          content: html`<jolly-icon name="chevron"></jolly-icon>`,
+          tool: "snap-settings",
+          iconOnly: true
+        })}
       </div>
-      <div
-        class="popover"
-        id=${kPopoverId}
-        popover
-        role="dialog"
-        aria-label=${kSettingsLabel}
-        @beforetoggle=${this.#popup.onBeforeToggle}
-        @toggle=${this.#popup.onToggle}
-        @pointerenter=${this.#popup.onPointerEnter}
-        @pointerleave=${this.#popup.onPointerLeave}
-      >
+      ${this.#popover.renderPopover(kSettingsLabel, html`
         <jolly-fields>
           ${this.settings.map((key) => this.#renderSetting(source, key, values[key]))}
         </jolly-fields>
-      </div>
+      `)}
     `;
   }
 

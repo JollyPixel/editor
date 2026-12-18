@@ -24,11 +24,14 @@ import {
   ModelNodes,
   type ModelNodesReader
 } from "./nodes/ModelNodes.ts";
+import { ModelReference } from "./reference/ModelReference.ts";
+import type { ReferenceImageJSON } from "./reference/ReferenceImage.ts";
 
 export interface ModelTreeReader {
   readonly nodes: ModelNodesReader;
   readonly materials: ModelMaterialsReader;
   readonly animationSets: ModelAnimationLinksReader;
+  readonly referenceImage: Readonly<ReferenceImageJSON> | null;
   toJSON(): VoxelModelSnapshot;
 }
 
@@ -36,7 +39,8 @@ export class ModelTree implements ModelTreeReader {
   #stores: ModelStores = {
     nodes: new ModelNodes(),
     materials: new ModelMaterials(),
-    animationSets: new ModelAnimationLinks()
+    animationSets: new ModelAnimationLinks(),
+    reference: new ModelReference()
   };
 
   get nodes(): ModelNodesReader {
@@ -49,6 +53,10 @@ export class ModelTree implements ModelTreeReader {
 
   get animationSets(): ModelAnimationLinksReader {
     return this.#stores.animationSets;
+  }
+
+  get referenceImage(): Readonly<ReferenceImageJSON> | null {
+    return this.#stores.reference.image;
   }
 
   accepts(
@@ -75,8 +83,10 @@ export class ModelTree implements ModelTreeReader {
     const stores: ModelStores = {
       nodes: new ModelNodes(),
       materials: new ModelMaterials(),
-      animationSets: new ModelAnimationLinks()
+      animationSets: new ModelAnimationLinks(),
+      reference: new ModelReference()
     };
+    stores.reference.load(snapshot.referenceImage);
     stores.animationSets.load(snapshot.animationSets);
     stores.materials.load(snapshot.materials);
     stores.nodes.load(snapshot.nodes);
@@ -93,13 +103,15 @@ export class ModelTree implements ModelTreeReader {
     this.#stores.nodes.clear();
     this.#stores.materials.clear();
     this.#stores.animationSets.clear();
+    this.#stores.reference.clear();
   }
 
   toJSON(): VoxelModelSnapshot {
     return {
       nodes: [...this.#stores.nodes.values()],
       materials: [...this.#stores.materials.values()],
-      animationSets: this.#stores.animationSets.toJSON()
+      animationSets: this.#stores.animationSets.toJSON(),
+      referenceImage: this.#stores.reference.toJSON()
     };
   }
 }

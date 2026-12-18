@@ -69,9 +69,7 @@ export class GameAssets {
     const projection = this.#backend.catalog;
 
     this.#reach(
-      projection.dependencies
-        .listDependencies(record.id.value)
-        .flatMap(({ id }) => projection.record(id) ?? [])
+      artifact.dependencies.flatMap(({ id }) => projection.record(id) ?? [])
     );
     if (record.hasKind(SCRIPT_KIND)) {
       this.#reach(await new ScriptModules(projection.catalog).imported(

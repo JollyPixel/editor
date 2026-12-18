@@ -1,5 +1,6 @@
 // Import Internal Dependencies
 import type { ModelTreeReader } from "../ModelTree.ts";
+import type { ReferenceImageJSON } from "../reference/ReferenceImage.ts";
 import type {
   AnimationSetLinkJSON,
   MaterialEntryJSON,
@@ -20,6 +21,7 @@ export type EntryOrder = Record<ModelEntryField, readonly string[]>;
 export interface ModelImage {
   readonly before: ModelImages;
   readonly order: EntryOrder;
+  readonly referenceImage: Readonly<ReferenceImageJSON> | null;
 }
 
 export function entryOrder(
@@ -39,7 +41,8 @@ export function restoreModelImages(
   return {
     nodes: restored(tree.nodes.values(), images, "nodes"),
     materials: restored(tree.materials.values(), images, "materials"),
-    animationSets: restored(tree.animationSets.values(), images, "animationSets")
+    animationSets: restored(tree.animationSets.values(), images, "animationSets"),
+    referenceImage: (images.at(0) ?? tree).referenceImage
   };
 }
 

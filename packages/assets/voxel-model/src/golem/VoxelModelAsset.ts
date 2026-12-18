@@ -254,6 +254,8 @@ function lockLabel(
       return `the name of material ${JSON.stringify(ref.id)}`;
     case "material-surface":
       return `the ${ref.field} of material ${JSON.stringify(ref.id)}`;
+    case "reference-image":
+      return "the reference image";
     default:
       return `the ${ref.kind} of block ${JSON.stringify(ref.id)}`;
   }

@@ -75,6 +75,32 @@ describe("AssetBuilds", () => {
     assert.strictEqual(built.type, "text/plain; charset=utf-8");
   });
 
+  test("reports the kind's dependencies unless the build names its own", async() => {
+    const links = builtLinks();
+    const grass = { id: "grass", kind: "tile" };
+    const trimmed: typeof links.handler = {
+      ...links.handler,
+      dependencies: () => [grass, { id: "note", kind: "tile" }]
+    };
+    await using all = await archiveProject({ handlers: [trimmed] });
+    const full = (await all.backend.builds.build(await all.link("map.link", "grass"))).unwrap();
+    assert.deepEqual(full.dependencies.map(({ id }) => id), ["grass", "note"]);
+
+    assert.ok(trimmed.build);
+    await using some = await archiveProject({
+      handlers: [{
+        ...trimmed,
+        build: {
+          ...trimmed.build,
+          dependencies: () => [grass]
+        }
+      }]
+    });
+    const built = (await some.backend.builds.build(await some.link("map.link", "grass"))).unwrap();
+
+    assert.deepEqual(built.dependencies, [grass]);
+  });
+
   test("serves a build under the media type its hook declares", async() => {
     const links = builtLinks("text/javascript");
     await using project = await archiveProject({ handlers: [links.handler] });

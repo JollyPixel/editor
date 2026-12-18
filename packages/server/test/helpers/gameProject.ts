@@ -143,6 +143,13 @@ export async function gameProject(): Promise<GameProject> {
       usingKind("scene", ".scene.json"),
       usingKind("blockset", ".blockset.json"),
       {
+        ...usingKind("figure", ".figure.json"),
+        build: {
+          build: (_state, content) => Promise.resolve(content),
+          dependencies: () => []
+        }
+      },
+      {
         ...usingKind("voxelmap", ".voxelmap.json"),
         build: undefined
       },

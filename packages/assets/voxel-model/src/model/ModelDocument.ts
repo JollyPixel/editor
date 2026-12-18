@@ -25,6 +25,7 @@ import {
   type ModelImages
 } from "./command/modelImages.ts";
 import { modelHistoryKeys } from "./history/modelHistoryKeys.ts";
+import type { ReferenceImageJSON } from "./reference/ReferenceImage.ts";
 import type {
   BlockShapeJSON,
   BlockTransformJSON,
@@ -369,6 +370,15 @@ export class ModelDocument extends CommandDocument<
       action: "animation-binding-cleared",
       id,
       path
+    });
+  }
+
+  changeReferenceImage(
+    image: ReferenceImageJSON | null
+  ): boolean {
+    return this.commit({
+      action: "reference-image-changed",
+      image
     });
   }
 

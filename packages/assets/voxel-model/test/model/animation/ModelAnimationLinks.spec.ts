@@ -93,7 +93,12 @@ describe("ModelTree animation set links", () => {
     const own = { ...kLink, own: true };
 
     assert.throws(
-      () => tree.load({ nodes: [], materials: [], animationSets: [own, { ...own, id: "run" }] }),
+      () => tree.load({
+        nodes: [],
+        materials: [],
+        animationSets: [own, { ...own, id: "run" }],
+        referenceImage: null
+      }),
       /second own set/
     );
   });

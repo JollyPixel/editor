@@ -10,6 +10,7 @@ import { voxelModelCommandProtocol } from "#src/network/voxelModelCommandProtoco
 import type { VoxelModelCommand } from "#src/model/types.ts";
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
 import {
+  REFERENCE_IMAGE,
   TRANSFORM,
   UV,
   blockNode,
@@ -116,6 +117,10 @@ const kCommands: readonly VoxelModelCommand[] = [
     action: "animation-binding-cleared",
     id: "set-1",
     path: "body/arm"
+  },
+  {
+    action: "reference-image-changed",
+    image: REFERENCE_IMAGE
   }
 ];
 
@@ -157,6 +162,27 @@ describe("voxelModelCommandProtocol", () => {
       assert.strictEqual(accepts(command), false);
     });
   }
+
+  test("takes a null reference image to remove it and rejects one out of range", () => {
+    const command = {
+      ...kHeader,
+      action: "reference-image-changed"
+    };
+
+    assert.strictEqual(accepts({ ...command, image: null }), true);
+    assert.strictEqual(accepts(command), false);
+    for (const patch of [
+      { height: 0 },
+      { opacity: 0 },
+      { x: 1000 }
+    ]) {
+      assert.strictEqual(
+        accepts({ ...command, image: { ...REFERENCE_IMAGE, ...patch } }),
+        false,
+        JSON.stringify(patch)
+      );
+    }
+  });
 
   test("rejects an unknown action", () => {
     assert.strictEqual(

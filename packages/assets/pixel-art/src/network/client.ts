@@ -1,5 +1,6 @@
 export * from "./protocol/types.ts";
 export {
+  PIXEL_ART_ASSET,
   PIXEL_ART_EXTENSION,
   PIXEL_ART_KIND
 } from "../asset/pixelArt.ts";

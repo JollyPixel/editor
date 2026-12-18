@@ -95,7 +95,8 @@ describe("ModelPrototype", () => {
         blockAt("parent", null, 0)
       ],
       materials: [],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     });
 
     const { root } = new ModelPrototype(document.tree, kTexture).copy(false);

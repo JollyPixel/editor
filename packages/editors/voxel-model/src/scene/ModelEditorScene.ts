@@ -63,6 +63,11 @@ import { hierarchyShortcuts } from "../features/hierarchy/hierarchyShortcuts.ts"
 import { BlockFraming } from "../features/view/BlockFraming.ts";
 import { viewShortcuts } from "../features/view/viewShortcuts.ts";
 import {
+  ReferenceImages,
+  type ReferenceAssets
+} from "../features/reference/ReferenceImages.ts";
+import { ReferenceBackdrop } from "../features/reference/ReferenceBackdrop.ts";
+import {
   ActiveHistory,
   createEditorHistory,
   historyShortcuts,
@@ -95,6 +100,7 @@ export interface ModelEditorSceneOptions {
   presence: PresenceStore;
   pixels: PixelDocument;
   animationSets: AnimationSetSource;
+  referenceAssets: ReferenceAssets;
   access: Pick<EditorAccess, "target">;
   archives: EditorArchives;
   view: ViewSettingsStore;
@@ -134,6 +140,7 @@ export interface ModelEditing {
   environment: PreviewEnvironment;
   shortcuts: ShortcutLabels<ModelAction>;
   framing: BlockFraming;
+  reference: ReferenceImages;
   teleportToPeer(clientId: string): void;
 }
 
@@ -303,6 +310,17 @@ export class ModelEditorScene extends Systems.Scene {
       selection
     });
 
+    const reference = new ReferenceImages({
+      document,
+      access,
+      assets: this.#options.referenceAssets
+    });
+    const referenceBackdrop = new ReferenceBackdrop({
+      scene,
+      images: reference,
+      requestFrame: () => this.world.invalidate()
+    });
+
     const viewport = new ViewportRenderer(camera);
     this.#viewport = viewport;
     const highlight = new HighlightBridge({
@@ -367,6 +385,8 @@ export class ModelEditorScene extends Systems.Scene {
         ...viewShortcuts({ framing })
       }),
       () => animation.dispose(),
+      () => referenceBackdrop.dispose(),
+      () => reference.dispose(),
       () => waker.dispose(),
       () => this.world.renderer.removeRenderComponent(viewport),
       () => glow.dispose(),
@@ -418,6 +438,7 @@ export class ModelEditorScene extends Systems.Scene {
         this.#options.keyBindings
       ),
       framing,
+      reference,
       teleportToPeer: (clientId) => {
         const pose = collaboration.frustums.peerPose(clientId);
         if (pose !== undefined) {

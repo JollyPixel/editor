@@ -24,7 +24,8 @@ export type ModelValueRef =
   | { kind: "material-name" | "material-parent"; id: string; }
   | { kind: "material-surface"; id: string; field: keyof MaterialSurfaceJSON; }
   | { kind: "animation-own"; id: string; }
-  | { kind: "animation-binding"; id: string; path: string; };
+  | { kind: "animation-binding"; id: string; path: string; }
+  | { kind: "reference-image"; };
 
 export function modelValueKey(
   ref: ModelValueRef
@@ -34,6 +35,8 @@ export function modelValueKey(
       return `${ref.kind}:${ref.id}:${ref.field}`;
     case "animation-binding":
       return `${ref.kind}:${ref.id}:${new TrackPath(ref.path).key}`;
+    case "reference-image":
+      return ref.kind;
     default:
       return `${ref.kind}:${ref.id}`;
   }
@@ -68,6 +71,8 @@ export function readModelValue(
       return tree.animationSets.get(ref.id)?.own === true;
     case "animation-binding":
       return tree.animationSets.binding(ref.id, ref.path);
+    case "reference-image":
+      return tree.referenceImage;
   }
 }
 

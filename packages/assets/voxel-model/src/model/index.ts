@@ -15,6 +15,7 @@ export * from "./shape/ShapeMesh.ts";
 export * from "./uv/BlockNet.ts";
 export * from "./uv/TextureSpace.ts";
 export * from "./nodes/ModelNodes.ts";
+export * from "./reference/ReferenceImage.ts";
 export * from "./materials/MaterialSurface.ts";
 export * from "./materials/materialTransfer.ts";
 export * from "./materials/ModelMaterials.ts";

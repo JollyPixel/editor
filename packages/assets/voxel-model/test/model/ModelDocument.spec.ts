@@ -172,7 +172,8 @@ describe("ModelDocument", () => {
         }
       ],
       materials: [],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     });
 
     assert.equal(resets, 1);

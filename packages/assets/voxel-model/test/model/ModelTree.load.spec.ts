@@ -44,7 +44,8 @@ describe("ModelTree.load", () => {
     tree.load({
       nodes: [blockNode("arm", "body"), blockNode("body")],
       materials: [],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     });
 
     assert.equal(tree.nodes.get("arm")?.parentId, "body");
@@ -78,6 +79,7 @@ describe("ModelTree.load", () => {
           nodes: [],
           materials: [],
           animationSets: [],
+          referenceImage: null,
           ...snapshot
         }),
         InvalidEntryError
@@ -91,7 +93,8 @@ describe("ModelTree.load", () => {
     assert.throws(() => tree.load({
       nodes: [blockNode("a", "ghost")],
       materials: [material("metal")],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     }));
 
     assert.ok(tree.nodes.has("body"));

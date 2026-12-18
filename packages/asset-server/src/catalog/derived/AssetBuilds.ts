@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { AssetRecord } from "@jolly-pixel/asset";
+import type {
+  AssetRecord,
+  AssetReferenceData
+} from "@jolly-pixel/asset";
 import {
   Err,
   Ok,
@@ -29,6 +32,7 @@ export type AssetBuildsOptions = AssetStatesOptions;
 export interface BuiltAsset {
   readonly type: string;
   readonly bytes: Uint8Array;
+  readonly dependencies: readonly AssetReferenceData[];
 }
 
 type BuildHandler = AnyAssetKindHandler & {
@@ -85,7 +89,10 @@ export class AssetBuilds {
 
       return Ok({
         type: contentType(handler, record),
-        bytes: await handler.build.build(state.val, loaded.content)
+        bytes: await handler.build.build(state.val, loaded.content),
+        dependencies: handler.build.dependencies?.(state.val) ??
+          handler.dependencies?.(state.val) ??
+          []
       });
     }
     catch (error) {

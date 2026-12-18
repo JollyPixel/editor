@@ -236,7 +236,8 @@ describe("modelHistoryKeys", () => {
     document.load({
       nodes,
       materials: [...document.tree.materials.values()],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     });
 
     assert.equal(history.undo(kScope), true);

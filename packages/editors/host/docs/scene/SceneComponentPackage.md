@@ -455,3 +455,9 @@ sources that draw images. `bytes` is the encoded image file, or `null` until
 it loads and when the file is empty. List `TEXTURE_DOCUMENT_KIND` in
 `documentKinds` rather than your own: leasing one texture with two different
 document kinds throws `AssetDocumentConflictError`.
+
+### `decodeTexture(bytes): Promise<THREE.Texture>`
+
+Decodes `bytes` into an sRGB texture the caller disposes. Rejects with
+`The image cannot be read.` when the browser cannot decode the file, which
+includes every `.ktx2`.

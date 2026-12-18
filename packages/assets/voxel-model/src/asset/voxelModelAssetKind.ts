@@ -77,7 +77,7 @@ export class VoxelModelState {
     this.#tree.apply(command);
   }
 
-  dependencies(): AssetReferenceData[] {
+  playedDependencies(): AssetReferenceData[] {
     const sets = [...this.#tree.animationSets.values()].map(({ id, kind }) => {
       return { id, kind };
     });
@@ -87,22 +87,40 @@ export class VoxelModelState {
       [{ ...this.#texture }, ...sets];
   }
 
+  dependencies(): AssetReferenceData[] {
+    const played = this.playedDependencies();
+    const { referenceImage } = this.#tree;
+
+    return referenceImage === null || played.some(({ id }) => id === referenceImage.id) ?
+      played :
+      [
+        ...played,
+        {
+          id: referenceImage.id,
+          kind: referenceImage.kind
+        }
+      ];
+  }
+
   rebind(
     idMap: ReadonlyMap<string, string>
   ): void {
     const file = this.toJSON();
+    function rebound<TReference extends AssetReferenceData>(
+      reference: TReference
+    ): TReference {
+      return {
+        ...reference,
+        id: idMap.get(reference.id) ?? reference.id
+      };
+    }
     this.load({
       ...file,
-      texture: {
-        ...file.texture,
-        id: idMap.get(file.texture.id) ?? file.texture.id
-      },
-      animationSets: file.animationSets.map((link) => {
-        return {
-          ...link,
-          id: idMap.get(link.id) ?? link.id
-        };
-      })
+      texture: rebound(file.texture),
+      animationSets: file.animationSets.map(rebound),
+      referenceImage: file.referenceImage === null ?
+        null :
+        rebound(file.referenceImage)
     });
   }
 
@@ -137,8 +155,12 @@ export function voxelModelAssetKind(): AssetKindHandler<
     },
     build: {
       build: (state) => Promise.resolve(
-        kEncoder.encode(JSON.stringify(state.toJSON()))
-      )
+        kEncoder.encode(JSON.stringify({
+          ...state.toJSON(),
+          referenceImage: null
+        }))
+      ),
+      dependencies: (state) => state.playedDependencies()
     },
     conversions: {
       [CSMODEL_EXTENSION]: voxelModelFromCsModel

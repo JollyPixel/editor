@@ -16,6 +16,7 @@ import {
 import type { VoxelModelSnapshot } from "#src/model/types.ts";
 import { voxelModelDocumentKind } from "#src/network/voxelModelDocumentKind.ts";
 import {
+  REFERENCE_IMAGE,
   TRANSFORM,
   blockAdded,
   folderAdded,
@@ -36,7 +37,8 @@ function takeSnapshot(
   return {
     nodes: [...document.tree.nodes.values()],
     materials: [...document.tree.materials.values()],
-    animationSets: [...document.tree.animationSets.values()]
+    animationSets: [...document.tree.animationSets.values()],
+    referenceImage: document.tree.referenceImage
   };
 }
 
@@ -137,6 +139,26 @@ describe("voxel-model convergence", () => {
       [...document.tree.nodes.values()],
       server.state.snapshot().nodes
     );
+  });
+
+  test("a rebased pending reference image change keeps the image it replaced under it", async() => {
+    const { server, document, deliver, flush } = await setup();
+    await server.receive("A", networkCommand({
+      action: "reference-image-changed",
+      image: REFERENCE_IMAGE
+    }, { clientId: "A" }));
+    deliver();
+
+    document.changeReferenceImage({ ...REFERENCE_IMAGE, height: 8 });
+    await server.receive("A", networkCommand(blockAdded("Z"), { clientId: "A" }));
+    deliver();
+    assert.strictEqual(document.tree.referenceImage?.height, 8);
+
+    await flush();
+    deliver();
+
+    assert.deepStrictEqual(document.tree.toJSON(), server.state.snapshot());
+    assert.strictEqual(server.state.snapshot().referenceImage?.height, 8);
   });
 
   test("a pending move into a folder a peer removed leaves the view until the server repairs it", async() => {

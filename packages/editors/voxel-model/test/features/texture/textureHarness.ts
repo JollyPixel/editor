@@ -47,7 +47,8 @@ export function torsoSnapshot(
       }
     ],
     materials: [],
-    animationSets: []
+    animationSets: [],
+    referenceImage: null
   };
 }
 
