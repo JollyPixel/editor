@@ -38,6 +38,10 @@ const kScriptDocPackages: readonly DocumentedPackage[] = [
     label: "Backend Three"
   },
   {
+    dir: "controls",
+    label: "Controls"
+  },
+  {
     dir: "physics",
     label: "Physics"
   }

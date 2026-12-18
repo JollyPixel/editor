@@ -22,6 +22,7 @@ export const PLAYER_MODULES: Readonly<Record<string, string>> = {
   "three/tsl": "three-tsl.ts",
   "@jolly-pixel/ecs": "ecs.ts",
   "@jolly-pixel/backend.three": "backend.three.ts",
+  "@jolly-pixel/controls": "controls.ts",
   "@jolly-pixel/physics": "physics.ts",
   "@jolly-pixel/physics/ecs": "physics-ecs.ts"
 };
