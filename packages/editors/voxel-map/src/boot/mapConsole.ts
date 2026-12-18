@@ -13,6 +13,10 @@ import {
   textureConsole,
   textureShortcutsConsole
 } from "../features/texture/textureConsole.ts";
+import {
+  mapChunksConsole,
+  type MapChunksConsoleContext
+} from "../map/mapChunksConsole.ts";
 import { viewConsole } from "../scene/viewConsole.ts";
 import type { VoxelMapEditing } from "../editing/VoxelMapEditing.ts";
 
@@ -20,12 +24,15 @@ import type { VoxelMapEditing } from "../editing/VoxelMapEditing.ts";
 const kFeatures: readonly ConsoleFeature<MapConsoleContext>[] = [
   brushConsole,
   keybindsConsole,
+  mapChunksConsole,
   textureConsole,
   textureShortcutsConsole,
   viewConsole
 ];
 
-export type MapConsoleContext = Pick<VoxelMapEditing, "state">;
+export type MapConsoleContext =
+  & Pick<VoxelMapEditing, "state">
+  & MapChunksConsoleContext;
 
 export function mapConsole(
   commands: CommandConsole,

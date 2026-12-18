@@ -68,12 +68,13 @@ is the cell that owns the surface. Works on slanted faces such as ramp slopes.
 new VoxelWorld(chunkSize?: number) // default: 16
 ```
 
-`chunkSize` must be a power of two, otherwise it throws a `RangeError`. A
+`chunkSize` must be one of `CHUNK_SIZES`, the powers of two from 1 to 1024,
+otherwise it throws a `RangeError`. `isChunkSize(value)` checks a value. A
 [`VoxelDocument`](../core/VoxelDocument.md) creates its world for you.
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `chunkSize` | `number` | Read-only. |
+| `chunkSize` | `number` | Read-only. Loading a world or [`rechunk()`](#chunk-size) changes it. |
 | `objectLayers` | `VoxelObjectLayers` | See [voxel objects](#voxel-objects). |
 | `templates` | `VoxelTemplates` | See [voxel templates](./VoxelTemplates.md). |
 | `voxelCount` | `number` | Stored voxels in every layer, visible or not. |
@@ -86,7 +87,7 @@ type VoxelWorldEvents = {
 };
 ```
 
-Every method that changes layers, voxels, object layers or templates emits one
+Every method that changes layers, voxels, object layers, templates or the chunk size emits one
 [command](../core/commands.md) on `"command"`. `VoxelDocument` forwards these
 as local commands. `mergeAllLayers()` and `clear()` emit nothing.
 
@@ -176,6 +177,20 @@ The layer methods above that return nothing do nothing for an unknown layer.
 
 A layer `rank` strictly between two ranks, for building a `"layer-moved"`
 command by hand. `null` stands for the bottom or the top of the stack.
+
+## Chunk size
+
+#### `rechunk(chunkSize: number): boolean`
+
+Regroups every voxel into chunks of another size. Voxels keep their positions,
+so undo steps recorded before still apply. Returns `false` when the world
+already has this size, and throws a `RangeError` when `fitsChunkSize()` is
+`false`. View distances counted in chunks cover more voxels with larger chunks.
+
+#### `fitsChunkSize(chunkSize: number): boolean`
+
+Whether `chunkSize` is valid and keeps every chunk in range: ±1024 chunks on X
+and Z and ±512 on Y, from the layer origin.
 
 ## Reading voxels
 
@@ -303,9 +318,10 @@ world.patchVoxels("Ground", [
 `voxelPatchCells(cells)` iterates a patch as `{ x, y, z, blockId, transform }`
 objects, for example to read a received command.
 
-#### `clear(): void`
+#### `clear(chunkSize?: number): void`
 
 Removes every voxel layer, object layer and template. Emits nothing.
+`chunkSize` becomes the size of the emptied world; it keeps its own by default.
 
 ## Applying commands
 

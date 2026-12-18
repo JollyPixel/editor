@@ -29,7 +29,10 @@ export const VOXEL_COMMAND_RULES: network.KeyedCommandArbiterOptions<
 > = {
   accepts(state, command) {
     if (command.action === "world-replace") {
-      return loads(command.data, state.world.chunkSize);
+      return loads(command.data);
+    }
+    if (command.action === "world-rechunked") {
+      return state.world.fitsChunkSize(command.chunkSize);
     }
     if (command.action === "template-defined" && !parses(command.template)) {
       return false;
@@ -81,13 +84,12 @@ function targetsExist(
 }
 
 function loads(
-  data: VoxelWorldJSON,
-  chunkSize: number
+  data: VoxelWorldJSON
 ): boolean {
   try {
     deserializeVoxelWorld(
       parseVoxelWorld(data),
-      new VoxelWorld(chunkSize),
+      new VoxelWorld(),
       { blocksets: new BlocksetList() }
     );
 

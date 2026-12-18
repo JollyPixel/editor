@@ -246,6 +246,19 @@ describe("voxelCommandProtocol", () => {
     assert.strictEqual(accepts({ ...kHeader, ...defined, template }), false);
   });
 
+  test("accepts a re-chunk to a power of two up to 1024", () => {
+    const rechunked = {
+      ...kHeader,
+      action: "world-rechunked"
+    };
+
+    assert.ok(accepts({ ...rechunked, chunkSize: 1 }));
+    assert.ok(accepts({ ...rechunked, chunkSize: 1024 }));
+    for (const chunkSize of [0, 20, 2048, "16", undefined]) {
+      assert.ok(!accepts({ ...rechunked, chunkSize }), String(chunkSize));
+    }
+  });
+
   test("accepts a layer move to a rank and rejects anything else", () => {
     assert.strictEqual(accepts(layerCommand("layer-moved", { rank: "0V" })), true);
     assert.strictEqual(accepts(layerCommand("layer-moved", { rank: "V0" })), false);
@@ -268,15 +281,15 @@ describe("voxelCommandProtocol", () => {
     assert.strictEqual(accepts(layerCommand("cloned", { options: { name: "Copy" } })), false);
   });
 
-  test("rejects a world-replace with the wrong version", () => {
+  test("rejects a world-replace with the wrong version or chunk size", () => {
     const command = worldReplaceCmd();
 
-    assert.strictEqual(accepts({
-      ...command,
-      data: {
+    for (const wrong of [{ version: 1 }, { chunkSize: 20 }]) {
+      const data = {
         ...(command as { data: object; }).data,
-        version: 1
-      }
-    }), false);
+        ...wrong
+      };
+      assert.strictEqual(accepts({ ...command, data }), false);
+    }
   });
 });

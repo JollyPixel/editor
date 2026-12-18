@@ -12,6 +12,7 @@ import {
   isVoxelLayerGeometryCommand,
   isVoxelObjectLayerCommand,
   isVoxelMaterialGroupCommand,
+  isVoxelRechunkCommand,
   isVoxelTemplateCommand,
   isVoxelBlocksetCommand,
   isVoxelWorldCommand,
@@ -21,6 +22,7 @@ import {
   VOXEL_COMMAND_ACTIONS,
   VOXEL_LAYER_COMMAND_ACTIONS,
   VOXEL_MATERIAL_GROUP_COMMAND_ACTIONS,
+  VOXEL_RECHUNK_COMMAND_ACTIONS,
   VOXEL_TEMPLATE_COMMAND_ACTIONS,
   VOXEL_BLOCKSET_COMMAND_ACTIONS,
   VOXEL_WORLD_COMMAND_ACTIONS
@@ -33,6 +35,7 @@ describe("command guards", () => {
       const matches = [
         isVoxelLayerCommand(command),
         isVoxelTemplateCommand(command),
+        isVoxelRechunkCommand(command),
         isVoxelBlockCommand(command),
         isVoxelBlocksetCommand(command),
         isVoxelMaterialGroupCommand(command),
@@ -87,6 +90,7 @@ describe("command guards", () => {
       new Set(VOXEL_COMMAND_ACTIONS).size,
       VOXEL_LAYER_COMMAND_ACTIONS.length +
       VOXEL_TEMPLATE_COMMAND_ACTIONS.length +
+      VOXEL_RECHUNK_COMMAND_ACTIONS.length +
       VOXEL_BLOCK_COMMAND_ACTIONS.length +
       VOXEL_BLOCKSET_COMMAND_ACTIONS.length +
       VOXEL_MATERIAL_GROUP_COMMAND_ACTIONS.length +

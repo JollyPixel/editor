@@ -37,20 +37,43 @@ export function lightChunkCoords(
 }
 
 export class LightGrid {
-  readonly size: number;
-  readonly shift: number;
-  readonly mask: number;
+  #size: number;
+  #shift: number;
 
   constructor(
     size: number
   ) {
-    this.size = size;
-    this.shift = Math.log2(size);
-    this.mask = size - 1;
+    this.#size = size;
+    this.#shift = Math.log2(size);
+  }
+
+  get size(): number {
+    return this.#size;
+  }
+
+  get shift(): number {
+    return this.#shift;
+  }
+
+  get mask(): number {
+    return this.#size - 1;
   }
 
   get cells(): number {
     return this.size ** 3;
+  }
+
+  resize(
+    size: number
+  ): boolean {
+    if (size === this.#size) {
+      return false;
+    }
+
+    this.#size = size;
+    this.#shift = Math.log2(size);
+
+    return true;
   }
 
   localIndex(

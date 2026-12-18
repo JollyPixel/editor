@@ -152,9 +152,7 @@ export class VoxelMapEditor {
       editing,
       session,
       target,
-      consoleFeatures: mapConsole(commands, {
-        state: editing.state
-      }),
+      consoleFeatures: mapConsole(commands, editing),
       detachProfiler,
       removeInspectorMetrics,
       lantern: context.lantern,

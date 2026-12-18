@@ -105,6 +105,8 @@ export function voxelCommandKey(
       return `blockset:${command.blockset.id}`;
     case "blockset-removed":
       return `blockset:${command.blocksetId}`;
+    case "world-rechunked":
+      return "chunk-size";
     default:
       return null;
   }

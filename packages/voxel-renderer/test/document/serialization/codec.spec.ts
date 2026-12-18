@@ -152,10 +152,10 @@ describe("parseVoxelWorld", () => {
       version: 2,
       layers: [{ id: "l1", name: "Ground", visible: true, rank: "V", voxels: {} }]
     }],
-    ["chunkSize is not a power of two", { ...kEmptyWorld, chunkSize: 0 }],
-    ["chunkSize is not a power of two", { ...kEmptyWorld, chunkSize: 1.5 }],
-    ["chunkSize is not a power of two", { ...kEmptyWorld, chunkSize: 12 }],
-    ["chunkSize is not a power of two", { ...kEmptyWorld, chunkSize: "16" }],
+    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: 0 }],
+    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: 1.5 }],
+    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: 12 }],
+    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: "16" }],
     ["layers is not an array", { version: VOXEL_WORLD_VERSION, chunkSize: 16 }],
     ["layer 0 is not an object", { ...kEmptyWorld, layers: [null] }],
     ["layer 0: id is not a string", worldWith({})],
@@ -204,7 +204,7 @@ describe("parseVoxelWorld", () => {
     ["template 0 is not an object", { ...kEmptyWorld, templates: [null] }],
     ["template 0: id is not a string", templateWith({ id: 1 })],
     ["template \"t1\": pivot is not a coordinate", templateWith({ pivot: undefined })],
-    ["template \"t1\": chunkSize is not a power of two", templateWith({ chunkSize: 12 })],
+    ["template \"t1\": chunkSize is not a power of two up to 1024", templateWith({ chunkSize: 12 })],
     [
       "template \"t1\": chunk [0,0,0]: runs cover more than 64 cells",
       templateWith({ chunks: [{ at: [0, 0, 0], runs: kFullChunk }] })

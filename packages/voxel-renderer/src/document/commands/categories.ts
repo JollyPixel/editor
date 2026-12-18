@@ -13,6 +13,8 @@ import type {
   VoxelMaterialGroupCommand,
   VoxelMaterialGroupCommandAction,
   VoxelObjectLayerCommand,
+  VoxelRechunkCommand,
+  VoxelRechunkCommandAction,
   VoxelTemplateCommand,
   VoxelTemplateCommandAction,
   VoxelBlocksetCommand,
@@ -49,6 +51,7 @@ const kActionCategories: {
   "template-defined": "template",
   "template-updated": "template",
   "template-removed": "template",
+  "world-rechunked": "rechunk",
   "block-defined": "block",
   "block-removed": "block",
   "block-moved": "block",
@@ -83,6 +86,7 @@ const kPositionActions = new Set<string>([
 interface CommandCategories {
   layer: VoxelLayerCommand;
   template: VoxelTemplateCommand;
+  rechunk: VoxelRechunkCommand;
   block: VoxelBlockCommand;
   blockset: VoxelBlocksetCommand;
   "material-group": VoxelMaterialGroupCommand;
@@ -106,6 +110,9 @@ readonly VoxelLayerCommandAction[] = collectCategoryActions("layer");
 export const VOXEL_TEMPLATE_COMMAND_ACTIONS:
 readonly VoxelTemplateCommandAction[] = collectCategoryActions("template");
 
+export const VOXEL_RECHUNK_COMMAND_ACTIONS:
+readonly VoxelRechunkCommandAction[] = collectCategoryActions("rechunk");
+
 export const VOXEL_BLOCK_COMMAND_ACTIONS:
 readonly VoxelBlockCommandAction[] = collectCategoryActions("block");
 
@@ -121,6 +128,7 @@ readonly VoxelBlendGroupCommandAction[] = collectCategoryActions("blend-group");
 export const VOXEL_COMMAND_ACTIONS: readonly VoxelCommandAction[] = [
   ...VOXEL_LAYER_COMMAND_ACTIONS,
   ...VOXEL_TEMPLATE_COMMAND_ACTIONS,
+  ...VOXEL_RECHUNK_COMMAND_ACTIONS,
   ...VOXEL_BLOCK_COMMAND_ACTIONS,
   ...VOXEL_BLOCKSET_COMMAND_ACTIONS,
   ...VOXEL_MATERIAL_GROUP_COMMAND_ACTIONS,
@@ -131,6 +139,7 @@ export const VOXEL_WORLD_COMMAND_ACTIONS:
 readonly VoxelWorldCommandAction[] = [
   ...VOXEL_LAYER_COMMAND_ACTIONS,
   ...VOXEL_TEMPLATE_COMMAND_ACTIONS,
+  ...VOXEL_RECHUNK_COMMAND_ACTIONS,
   ...VOXEL_BLOCKSET_COMMAND_ACTIONS
 ];
 
@@ -173,6 +182,12 @@ export function isVoxelTemplateCommand(
   return kCategoryByAction.get(command.action) === "template";
 }
 
+export function isVoxelRechunkCommand(
+  command: { action: string; }
+): command is VoxelRechunkCommand {
+  return kCategoryByAction.get(command.action) === "rechunk";
+}
+
 export function isVoxelBlockCommand(
   command: { action: string; }
 ): command is VoxelBlockCommand {
@@ -202,6 +217,7 @@ export function isVoxelWorldCommand(
 ): command is VoxelWorldCommand {
   return isVoxelLayerCommand(command) ||
     isVoxelTemplateCommand(command) ||
+    isVoxelRechunkCommand(command) ||
     isVoxelBlocksetCommand(command);
 }
 

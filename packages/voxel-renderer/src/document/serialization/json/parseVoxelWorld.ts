@@ -10,6 +10,7 @@ import {
   inChunkRange,
   packChunkKey
 } from "../../world/storage/chunkKey.ts";
+import { isChunkSize } from "../../world/storage/chunkSize.ts";
 import {
   VOXEL_WORLD_VERSION,
   type VoxelLayerJSON,
@@ -38,9 +39,9 @@ export function parseVoxelWorld(
       `unsupported version ${String(version)}`
     );
   }
-  if (!isPowerOfTwo(chunkSize)) {
+  if (!isChunkSize(chunkSize)) {
     throw new InvalidVoxelWorldError(
-      "chunkSize is not a power of two"
+      "chunkSize is not a power of two up to 1024"
     );
   }
   if (!Array.isArray(layers)) {
@@ -116,8 +117,8 @@ function assertVoxelTemplate(
   ) {
     fail("properties is not an object");
   }
-  if (!isPowerOfTwo(chunkSize)) {
-    fail("chunkSize is not a power of two");
+  if (!isChunkSize(chunkSize)) {
+    fail("chunkSize is not a power of two up to 1024");
   }
   assertVoxelGrid(value, chunkSize ** 3, fail);
 }
@@ -328,15 +329,6 @@ function readField(
   key: string
 ): unknown {
   return Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined;
-}
-
-function isPowerOfTwo(
-  value: unknown
-): value is number {
-  return typeof value === "number" &&
-    Number.isInteger(value) &&
-    value > 0 &&
-    (value & (value - 1)) === 0;
 }
 
 function isChunkCoord(

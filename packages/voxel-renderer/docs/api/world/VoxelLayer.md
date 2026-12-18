@@ -49,9 +49,9 @@ collision.
 | `compositing` | `"composite" \| "replace"` | See [options](#options). |
 | `anchor` | `boolean` | See [options](#options). |
 | `properties` | `Record<string, any>` | Free-form layer data. |
-| `chunkSize` | `number` | Read-only. |
+| `chunkSize` | `number` | Read-only. Changed by [`world.rechunk()`](./VoxelWorld.md#chunk-size). |
 | `voxelCount` | `number` | Read-only. Stored voxels. |
-| `revision` | `number` | Read-only. Grows on every voxel write, removal, load or rebase. |
+| `revision` | `number` | Read-only. Grows on every voxel write, removal, load, rebase or re-chunk. |
 
 A layer has no `toJSON()`; use
 [`serializeVoxelLayer(layer)`](../serialization/serialization.md).

@@ -4,10 +4,23 @@ import {
   compareLayerRanks,
   rankBetween
 } from "./layerRank.ts";
+import { inChunkRange } from "./storage/chunkKey.ts";
+import { isChunkSize } from "./storage/chunkSize.ts";
 
 export class VoxelLayerStack implements Iterable<VoxelLayer> {
+  #chunkSize: number;
   #layers: VoxelLayer[] = [];
   #detached: VoxelLayer[] = [];
+
+  constructor(
+    chunkSize: number
+  ) {
+    this.#chunkSize = chunkSize;
+  }
+
+  get chunkSize(): number {
+    return this.#chunkSize;
+  }
 
   get size(): number {
     return this.#layers.length;
@@ -100,6 +113,42 @@ export class VoxelLayerStack implements Iterable<VoxelLayer> {
   clear(): void {
     this.#layers = [];
     this.#detached = [];
+  }
+
+  fitsChunkSize(
+    chunkSize: number
+  ): boolean {
+    if (!isChunkSize(chunkSize)) {
+      return false;
+    }
+
+    const shift = Math.log2(chunkSize);
+
+    return this.#layers.every((layer) => {
+      const bounds = layer.localBounds();
+      if (bounds === null) {
+        return true;
+      }
+
+      const { min, max } = bounds;
+
+      return inChunkRange(min.x >> shift, min.y >> shift, min.z >> shift) &&
+        inChunkRange(
+          (max.x - 1) >> shift,
+          (max.y - 1) >> shift,
+          (max.z - 1) >> shift
+        );
+    });
+  }
+
+  rechunk(
+    chunkSize: number
+  ): void {
+    this.#chunkSize = chunkSize;
+    this.#detached = [];
+    for (const layer of this.#layers) {
+      layer.rechunk(chunkSize);
+    }
   }
 
   uniqueName(

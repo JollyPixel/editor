@@ -75,8 +75,7 @@ only `id`, `slot` and `asset`, a `src` blockset keeps `tileSize`, `cols` and
 objects and templates. It emits no command. On invalid data it throws
 `InvalidVoxelWorldError` and leaves the world unchanged.
 
-- The world keeps its own `chunkSize`; data saved with another size is
-  re-chunked.
+- The world takes the `chunkSize` of the data.
 - `options.blocksets` is replaced with the saved blocksets, slots included.
 - The block registry is not touched.
 
@@ -113,7 +112,7 @@ starting `Invalid voxel world: ` and naming the layer and chunk. A JSON syntax
 error is available as its `cause`.
 
 - `version` must equal `VOXEL_WORLD_VERSION`; older versions are rejected.
-- `chunkSize` must be a power of two.
+- `chunkSize` must be a power of two up to 1024.
 - Chunk coordinates are limited to ±1024 on X and Z and ±512 on Y.
 - A missing or malformed `blocksets` becomes `[]`; a malformed `objectLayers`
   is dropped; unknown keys are ignored.

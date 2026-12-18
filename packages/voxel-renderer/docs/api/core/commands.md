@@ -67,6 +67,7 @@ definition with the one it replaced:
 type VoxelCommand =
   | VoxelLayerCommand
   | VoxelTemplateCommand
+  | VoxelRechunkCommand
   | VoxelBlockCommand
   | VoxelBlocksetCommand
   | VoxelMaterialGroupCommand
@@ -77,6 +78,7 @@ type VoxelCommand =
 | --- | --- | --- |
 | [Layer](#layer-commands) | `isVoxelLayerCommand()` | `VOXEL_LAYER_COMMAND_ACTIONS` |
 | [Template](#template-commands) | `isVoxelTemplateCommand()` | `VOXEL_TEMPLATE_COMMAND_ACTIONS` |
+| [Rechunk](#rechunk-command) | `isVoxelRechunkCommand()` | `VOXEL_RECHUNK_COMMAND_ACTIONS` |
 | [Block](#block-commands) | `isVoxelBlockCommand()` | `VOXEL_BLOCK_COMMAND_ACTIONS` |
 | [Blockset](#blockset-commands) | `isVoxelBlocksetCommand()` | `VOXEL_BLOCKSET_COMMAND_ACTIONS` |
 | [Material group](#material-group-commands) | `isVoxelMaterialGroupCommand()` | `VOXEL_MATERIAL_GROUP_COMMAND_ACTIONS` |
@@ -92,12 +94,15 @@ accepts any `{ action: string }`. `VoxelCommandAction` and the per-category
 
 ## World and blockset document commands
 
-The same commands also split by owner. A world saves and shares its layers,
-templates and blockset links; blocks and groups belong to a
+The same commands also split by owner. A world saves and shares its chunk size,
+layers, templates and blockset links; blocks and groups belong to a
 [`BlocksetDocument`](../blocksets/BlocksetDocument.md).
 
 ```ts
-type VoxelWorldContentCommand = VoxelLayerCommand | VoxelTemplateCommand;
+type VoxelWorldContentCommand =
+  | VoxelLayerCommand
+  | VoxelTemplateCommand
+  | VoxelRechunkCommand;
 type VoxelWorldCommand = VoxelWorldContentCommand | VoxelBlocksetCommand;
 type BlocksetDocumentCommand =
   | VoxelBlockCommand
@@ -211,6 +216,19 @@ type VoxelTemplateCommand =
   template emits it too.
 - `"template-updated"` changes `name`, `pivot` or `properties`, never voxels.
 - `"template-removed"` is emitted only for an id that existed.
+
+## Rechunk command
+
+```ts
+interface VoxelRechunkCommand {
+  action: "world-rechunked";
+  chunkSize: number;
+}
+```
+
+Emitted by [`world.rechunk()`](../world/VoxelWorld.md#chunk-size). Applying one
+throws a `RangeError` when the size does not fit the world; check it first with
+`world.fitsChunkSize()`.
 
 ## Block commands
 

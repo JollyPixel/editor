@@ -45,11 +45,13 @@ import {
 import type {
   VoxelEditCommand,
   VoxelLayerCommand,
+  VoxelRechunkCommand,
   VoxelWorldContentCommand
 } from "../commands/types.ts";
 import {
   isVoxelEditCommand,
   isVoxelObjectLayerCommand,
+  isVoxelRechunkCommand,
   isVoxelTemplateCommand
 } from "../commands/categories.ts";
 import {
@@ -93,13 +95,12 @@ export interface VoxelMergeAllLayersOptions {
 export type { VoxelLayerRestoreOptions };
 
 export class VoxelWorld extends Emitter<VoxelWorldEvents> {
-  readonly chunkSize: number;
   readonly objectLayers = new VoxelObjectLayers(
     (command) => this.#dispatch(command) !== null
   );
   readonly templates: VoxelTemplates;
 
-  #layers = new VoxelLayerStack();
+  #layers: VoxelLayerStack;
   #structure: VoxelLayerStructure;
   #writer: VoxelWriter;
   #silent = false;
@@ -110,19 +111,17 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     super();
     assertPowerOfTwoChunkSize(chunkSize, "VoxelWorld");
 
-    this.chunkSize = chunkSize;
+    this.#layers = new VoxelLayerStack(chunkSize);
     this.#structure = new VoxelLayerStructure({
-      chunkSize,
       layers: this.#layers,
       markAllDirty: () => this.markAllDirty()
     });
     this.#writer = new VoxelWriter({
-      chunkSize,
       layers: this.#layers,
       publish: (command) => this.#publish(command)
     });
     this.templates = new VoxelTemplates({
-      chunkSize,
+      chunkSize: () => this.chunkSize,
       layer: (name) => this.findLayer(name),
       dispatch: (command) => this.#dispatch(command) !== null,
       patch: (layerName, { cells, partners }) => this.patchVoxels(
@@ -144,6 +143,10 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     recorder: VoxelEditRecorder
   ): boolean {
     return this.#writer.removeRecorder(recorder);
+  }
+
+  get chunkSize(): number {
+    return this.#layers.chunkSize;
   }
 
   get voxelCount(): number {
@@ -481,6 +484,21 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     });
   }
 
+  fitsChunkSize(
+    chunkSize: number
+  ): boolean {
+    return this.#layers.fitsChunkSize(chunkSize);
+  }
+
+  rechunk(
+    chunkSize: number
+  ): boolean {
+    return this.#dispatch({
+      action: "world-rechunked",
+      chunkSize
+    }) !== null;
+  }
+
   transaction<T>(
     fn: () => T
   ): T {
@@ -551,10 +569,17 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     }
   }
 
-  clear(): void {
+  clear(
+    chunkSize: number = this.chunkSize
+  ): void {
+    assertPowerOfTwoChunkSize(chunkSize, "VoxelWorld");
+
     this.#layers.clear();
     this.objectLayers.clear();
     this.templates.clear();
+    if (chunkSize !== this.chunkSize) {
+      this.#writer.rechunk(chunkSize);
+    }
   }
 
   #dispatch(
@@ -584,6 +609,9 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     if (isVoxelTemplateCommand(command)) {
       return this.templates.applyCommand(command);
     }
+    if (isVoxelRechunkCommand(command)) {
+      return this.#rechunk(command);
+    }
     if (isVoxelEditCommand(command)) {
       return this.#writer.write(
         this.#layers.byId(command.layerId),
@@ -596,6 +624,25 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     }
 
     return this.#structure.applyCommand(command);
+  }
+
+  #rechunk(
+    command: VoxelRechunkCommand
+  ): VoxelRechunkCommand | null {
+    const { chunkSize } = command;
+    assertPowerOfTwoChunkSize(chunkSize, "VoxelWorld");
+    if (chunkSize === this.chunkSize) {
+      return null;
+    }
+    if (!this.fitsChunkSize(chunkSize)) {
+      throw new RangeError(
+        `VoxelWorld: the voxels reach too far for a chunkSize of ${chunkSize}.`
+      );
+    }
+
+    this.#writer.rechunk(chunkSize);
+
+    return command;
   }
 
   #resolveLayerId(

@@ -50,9 +50,7 @@ const snapshot = parseVoxelWorld(
   JSON.parse(localStorage.getItem("map")!)
 );
 
-const document = new VoxelDocument({
-  chunkSize: snapshot.chunkSize
-});
+const document = new VoxelDocument();
 const view = new VoxelView(document, {
   blocksets: await loadBlocksets(
     snapshot.blocksets
@@ -62,9 +60,10 @@ const view = new VoxelView(document, {
 view.load(snapshot);
 ```
 
-Passing `snapshot.chunkSize` keeps the saved chunk layout; another chunk size
-works too and re-partitions the voxels. `parseVoxelWorld()` validates an
-unknown value and throws `InvalidVoxelWorldError` on a malformed one.
+The document takes the chunk size of the snapshot;
+[`world.rechunk()`](../api/world/VoxelWorld.md#chunk-size)
+changes it afterwards. `parseVoxelWorld()` validates an unknown value and throws
+`InvalidVoxelWorldError` on a malformed one.
 
 When the view already exists, fetch only the atlases it lacks and pass them to
 `load()`:

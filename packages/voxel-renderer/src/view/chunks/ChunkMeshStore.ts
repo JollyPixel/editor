@@ -382,8 +382,9 @@ export class ChunkMeshStore {
     this.#inspector.clear();
     this.#light?.clear();
 
-    for (const entry of this.#entries.values()) {
+    for (const [key, entry] of this.#entries) {
       this.#disposeMeshes(entry);
+      this.#collider?.removeChunk(key);
     }
     this.#entries.clear();
     this.#placements.clear();

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   deserializeVoxelWorld,
+  InvalidVoxelWorldError,
   serializeVoxelWorld,
   VOXEL_WORLD_VERSION,
   type VoxelWorldJSON
@@ -129,7 +130,7 @@ describe("deserializeVoxelWorld", () => {
     assert.equal(world.voxelAt({ x: 0, y: 0, z: 0 })?.blockId, 2);
   });
 
-  it("re-partitions a document saved with another chunk size", () => {
+  it("adopts the chunk size the document was saved with", () => {
     const world = new VoxelWorld(16);
 
     deserializeVoxelWorld(
@@ -157,7 +158,7 @@ describe("deserializeVoxelWorld", () => {
     const layer = world.findLayer("Ground");
     assert.ok(layer !== undefined);
     assert.equal(layer.voxelCount, 5);
-    assert.equal(layer.chunkCount, 3);
+    assert.equal(layer.chunkCount, 4);
     assert.deepEqual(
       Array.from(layer.localVoxels(), ([x, y, z, packed]) => [x, y, z, voxelBlockId(packed)])
         .sort((p, q) => p[3] - q[3]),
@@ -169,10 +170,11 @@ describe("deserializeVoxelWorld", () => {
         [16, 0, 0, 5]
       ]
     );
-    assert.equal(serializeVoxelWorld(world).chunkSize, 16);
+    assert.equal(world.chunkSize, 8);
+    assert.equal(serializeVoxelWorld(world).chunkSize, 8);
   });
 
-  it("re-partitions merged cells saved with another chunk size", () => {
+  it("keeps merged cells saved with another chunk size", () => {
     const world = new VoxelWorld(16);
 
     deserializeVoxelWorld(
@@ -236,7 +238,7 @@ describe("deserializeVoxelWorld", () => {
     assert.equal(blocksets.has("atlas"), true);
   });
 
-  it("leaves the world untouched when a chunk does not fit its chunk size", () => {
+  it("leaves the world untouched when a chunk is out of range", () => {
     const world = new VoxelWorld(16);
     world.addLayer("Existing");
     const blocksets = new BlocksetList([kAtlas]);
@@ -250,11 +252,12 @@ describe("deserializeVoxelWorld", () => {
           visible: true,
           rank: "V",
           palette: [{ block: 1, transform: 0 }],
-          chunks: [{ at: [1000, 0, 0], cells: [0], runs: [1, 1] }]
+          chunks: [{ at: [1024, 0, 0], cells: [0], runs: [1, 1] }]
         }]
       })), world, { blocksets }),
-      /layer "l1", chunk \[1000,0,0\] does not fit a world with chunkSize 16/
+      InvalidVoxelWorldError
     );
+    assert.equal(world.chunkSize, 16);
     assert.deepEqual(world.layers().map(({ name }) => name), ["Existing"]);
     assert.equal(blocksets.has("atlas"), true);
   });

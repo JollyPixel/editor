@@ -208,6 +208,13 @@ export type VoxelTemplateCommand =
 
 export type VoxelTemplateCommandAction = VoxelTemplateCommand["action"];
 
+export type VoxelRechunkCommand = {
+  action: "world-rechunked";
+  chunkSize: number;
+};
+
+export type VoxelRechunkCommandAction = VoxelRechunkCommand["action"];
+
 export type VoxelBlockCommand =
   | {
     action: "block-defined";
@@ -265,6 +272,7 @@ export type VoxelBlendGroupCommandAction = VoxelBlendGroupCommand["action"];
 export type VoxelCommand =
   | VoxelLayerCommand
   | VoxelTemplateCommand
+  | VoxelRechunkCommand
   | VoxelBlockCommand
   | VoxelBlocksetCommand
   | VoxelMaterialGroupCommand
@@ -274,7 +282,8 @@ export type VoxelCommandAction = VoxelCommand["action"];
 
 export type VoxelWorldContentCommand =
   | VoxelLayerCommand
-  | VoxelTemplateCommand;
+  | VoxelTemplateCommand
+  | VoxelRechunkCommand;
 
 export type VoxelWorldCommand =
   | VoxelWorldContentCommand
