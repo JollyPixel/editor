@@ -9,9 +9,30 @@ import { Systems } from "@jolly-pixel/ecs";
 // Import Internal Dependencies
 import { VoxelRenderer } from "../../../src/plugins/engine/VoxelRenderer.ts";
 import { VoxelDocument } from "../../../src/document/VoxelDocument.ts";
+import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
 import { makeActor } from "../../helpers/engineActor.ts";
 
 describe("VoxelRenderer", () => {
+  it("offers the occupancy of its visible layers as a field", () => {
+    const renderer = new VoxelRenderer(makeActor());
+    const layer = renderer.document.world.addLayer("Banks");
+    layer.writeVoxelAt({ x: -3, y: -1, z: 5 }, makeVoxelEntry(1));
+    layer.writeVoxelAt({ x: -1, y: 33, z: 5 }, makeVoxelEntry(1));
+
+    assert.ok(Systems.providesScalarField(renderer));
+    assert.deepEqual(
+      [...renderer.fieldAt(-0.2)?.data ?? []],
+      [0, 0, 0, 0, 255, 0, 0, 0, 0]
+    );
+    assert.equal(renderer.fieldAt(0), null);
+    assert.equal(renderer.fieldAt(0, "footprint")?.width, 5);
+    assert.equal(renderer.fieldAt(-1, "unknown"), null);
+
+    renderer.view.layerVisibility.override("Banks", false);
+    assert.equal(renderer.fieldAt(-1), null);
+    renderer.destroy();
+  });
+
   it("runs the view through the actor component lifecycle", (context) => {
     const actor = makeActor();
     actor.node.object3D.position.set(1, 2, 3);

@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
 import {
   Actor,
-  ActorComponent
+  ActorComponent,
+  type Systems
 } from "@jolly-pixel/ecs";
 import type {} from "@jolly-pixel/backend.three";
 import * as THREE from "three";
@@ -19,6 +20,7 @@ import {
   regionLayout,
   type RegionLayout
 } from "../../view/chunks/RegionLayout.ts";
+import { OccupancyField } from "./OccupancyField.ts";
 
 export type VoxelRendererRegions = RegionLayout | "project";
 
@@ -44,6 +46,12 @@ export class VoxelRenderer extends ActorComponent {
 
   focus: THREE.Object3D | null;
 
+  readonly fieldOutputs = {
+    footprint: "Footprint",
+    slice: "Height slice"
+  } as const;
+
+  #occupancy = new OccupancyField();
   #regions: VoxelRendererRegions;
   #ownsDocument: boolean;
   #focusPoint = new THREE.Vector3();
@@ -85,6 +93,23 @@ export class VoxelRenderer extends ActorComponent {
         () => this.view.pendingRebuilds > 0
       )
     );
+  }
+
+  fieldAt(
+    localHeight: number,
+    output = "slice"
+  ): Systems.ScalarField | null {
+    const layers = this.document.world.layers().filter(
+      (layer) => this.view.layerVisibility.isVisible(layer)
+    );
+    switch (output) {
+      case "footprint":
+        return this.#occupancy.footprint(layers);
+      case "slice":
+        return this.#occupancy.slice(layers, localHeight);
+      default:
+        return null;
+    }
   }
 
   get regions(): VoxelRendererRegions {

@@ -62,6 +62,7 @@ export function createComponentContext(
   return {
     mode,
     preview: false,
+    bindings: Systems.ComponentBindings.NONE,
     assets: new Systems.ComponentAssets({}, {}, {
       resolve: () => {
         throw new Error("No asset slot expected");

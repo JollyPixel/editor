@@ -17,6 +17,10 @@ import {
   ComponentAssets
 } from "./ComponentDefinition.ts";
 import type { ComponentAnchors } from "./ComponentAnchors.ts";
+import {
+  ComponentBindings,
+  type ComponentLookup
+} from "./ComponentBindings.ts";
 import type {
   JSONObject,
   SceneComponentFile,
@@ -54,6 +58,7 @@ export interface ComponentBuildOptions {
   readonly mode: SceneMode;
   readonly preview: boolean;
   readonly resolver: ComponentAssetResolver;
+  readonly components: ComponentLookup;
 }
 
 export class ComponentDefinitions {
@@ -103,7 +108,8 @@ export class ComponentDefinitions {
           definition.assets ?? {},
           entry.assets,
           options.resolver
-        )
+        ),
+        bindings: new ComponentBindings(entry.bindings, options.components)
       }
     );
     if (component !== null) {
@@ -164,6 +170,9 @@ export class ComponentDefinitions {
         assets: { ...built.assets },
         ...built.connections === undefined ? {} : {
           connections: structuredClone(built.connections)
+        },
+        ...built.bindings === undefined ? {} : {
+          bindings: structuredClone(built.bindings)
         }
       };
     }

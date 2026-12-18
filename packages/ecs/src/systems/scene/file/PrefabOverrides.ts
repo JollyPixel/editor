@@ -19,6 +19,23 @@ export class PrefabOverrides {
     return file === undefined ? PrefabOverrides.NONE : new PrefabOverrides(file);
   }
 
+  static #scopeBindings(
+    bindings: SceneComponentFile["bindings"],
+    instanceId: string
+  ): Pick<SceneComponentFile, "bindings"> {
+    return bindings === undefined ? {} : {
+      bindings: Object.fromEntries(
+        Object.entries(bindings).map(([name, binding]) => [
+          name,
+          binding === null ? null : {
+            ...binding,
+            component: InstancePath.join(instanceId, binding.component)
+          }
+        ])
+      )
+    };
+  }
+
   readonly #actors: OverrideRecord<SceneActorOverrideFile>;
   readonly #components: OverrideRecord<SceneComponentOverrideFile>;
 
@@ -54,7 +71,9 @@ export class PrefabOverrides {
     const layers = actor.layers ?? file.layers;
     const nested = file.prefab === undefined && file.template === undefined ?
       undefined :
-      this.handedDown(file.id).over(PrefabOverrides.from(file.overrides)).toFile();
+      this.handedDown(file.id).over(
+        PrefabOverrides.from(file.overrides).within(instanceId)
+      ).toFile();
 
     return {
       ...rest,
@@ -88,6 +107,23 @@ export class PrefabOverrides {
     return new PrefabOverrides({
       actors: below(this.#actors, nestedId),
       components: below(this.#components, nestedId)
+    });
+  }
+
+  within(
+    instanceId: string
+  ): PrefabOverrides {
+    return new PrefabOverrides({
+      actors: this.#actors,
+      components: Object.fromEntries(
+        Object.entries(this.#components).map(([path, entry]) => [
+          path,
+          {
+            ...entry,
+            ...PrefabOverrides.#scopeBindings(entry.bindings, instanceId)
+          }
+        ])
+      )
     });
   }
 
@@ -126,6 +162,12 @@ export class PrefabOverrides {
             ...base.assets,
             ...outer.assets
           }
+        },
+        ...base.bindings === undefined || outer.bindings === undefined ? {} : {
+          bindings: {
+            ...base.bindings,
+            ...outer.bindings
+          }
         }
       };
     }
@@ -154,8 +196,11 @@ export class PrefabOverrides {
     instanceId: string
   ): SceneComponentFile {
     const override = this.component(component.id) ?? {};
-
     const { connections } = component;
+    const bindings = {
+      ...PrefabOverrides.#scopeBindings(component.bindings, instanceId).bindings,
+      ...override.bindings
+    };
 
     return {
       ...component,
@@ -175,7 +220,8 @@ export class PrefabOverrides {
       assets: {
         ...component.assets,
         ...override.assets
-      }
+      },
+      ...Object.keys(bindings).length === 0 ? {} : { bindings }
     };
   }
 }

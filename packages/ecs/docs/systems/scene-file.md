@@ -78,6 +78,7 @@ interface SceneComponentFile {
   data: JSONObject;
   assets: Record<string, AssetReferenceData | null>;
   connections?: SceneConnectionFile[]; // signals wired to other components
+  bindings?: Record<string, SceneBindingFile | null>; // fields read from other components
 }
 
 type ColorJSON = string; // "#rrggbb"
@@ -178,6 +179,7 @@ interface SceneActorOverrideFile {
 interface SceneComponentOverrideFile {
   data?: JSONObject; // top-level fields that replace the component's
   assets?: Record<string, AssetReferenceData | null>;
+  bindings?: Record<string, SceneBindingFile | null>;
 }
 ```
 
@@ -185,8 +187,11 @@ interface SceneComponentOverrideFile {
   `door` of the referenced scene, `room/lamp` for the actor `lamp` of the
   nested instance `room`.
 - An actor override replaces the name, the visibility and each transform
-  field it sets. A component override replaces the top-level data fields
-  and asset slots it sets.
+  field it sets. A component override replaces the top-level data fields,
+  asset slots and bindings it sets.
+- A binding in an override names a component of the scene that holds the
+  instance, so an instance can read a field from outside itself. `null`
+  removes the binding.
 - Overrides under a nested instance's path are handed down to it and win,
   field by field, over the overrides the referenced scene gives that
   instance.
@@ -305,6 +310,66 @@ interface SceneConnectionFile {
 - [`capture()`](#saving-a-running-scene) keeps the connections of each built
   component.
 
+## Bindings
+
+A component's `bindings` name the components it reads a
+[scalar field](#scalar-fields) from, keyed by a name the component picks, such
+as the texture uniform of a mesh shader.
+
+```ts
+interface SceneBindingFile {
+  component: string; // id of the component that provides the field
+  output: string; // key of its fieldOutputs
+}
+```
+
+```json
+{
+  "id": "water-mesh",
+  "type": "Mesh",
+  "data": {},
+  "assets": { "shader": { "id": "water", "kind": "shader" } },
+  "bindings": { "banks": { "component": "island-map", "output": "slice" } }
+}
+```
+
+- A definition reads them with `context.bindings.field(name)`. It returns
+  `{ source, output }`, or `null` when the name is not bound, or its component
+  is not built or provides no field.
+- Read it on each use: the source may be built later, rebuilt or removed.
+- A change of bindings rebuilds the component.
+- Inside a [prefab instance](#prefab-instances), `component` gets the same
+  path id as the component it names, so each instance reads its own.
+
+### Scalar fields
+
+A component provides fields by implementing `ScalarFieldSource`:
+
+```ts
+interface ScalarFieldSource extends ActorComponent {
+  readonly fieldOutputs: Readonly<Record<string, string>>; // label of each output
+  fieldAt(localHeight: number, output: string): ScalarField | null;
+}
+
+interface ScalarField {
+  readonly data: Uint8Array; // width * height values, 0 to 255, rows along +Z
+  readonly width: number; // samples along X
+  readonly height: number; // samples along Z
+  readonly originX: number; // minimum corner, in local units
+  readonly originZ: number;
+  readonly sizeX: number; // extent of the whole field, in local units
+  readonly sizeZ: number;
+}
+```
+
+- `localHeight` is a Y coordinate in the space of the source's actor.
+- `fieldAt` returns `null` for an unknown output or when it has nothing at
+  that height.
+- Return the same object until its content changes, then a new one. Readers
+  never write to `data`.
+
+`providesScalarField(component)` tells whether a component does.
+
 ## Component definitions
 
 One definition per component `type`:
@@ -332,6 +397,7 @@ interface ComponentContext<TAssets> {
   readonly mode: "edit" | "play";
   readonly preview: boolean;
   readonly assets: ComponentAssets<TAssets>;
+  readonly bindings: ComponentBindings; // see Bindings
 }
 ```
 
@@ -405,9 +471,11 @@ uniform. Returns `null` when the slot holds another asset kind.
 
 - `register(...definitions): this` throws when a type is already registered.
 - `find(type): ComponentDefinition | null`
-- `create(actor, entry, { mode, preview, resolver }): ActorComponent | null` builds the
-  component of a `SceneComponentFile` and remembers the entry it came from.
-  Returns `null` for an unknown type or when the definition builds nothing.
+- `create(actor, entry, { mode, preview, resolver, components }): ActorComponent | null`
+  builds the component of a `SceneComponentFile` and remembers the entry it
+  came from. `components.component(id)` finds the sources of its
+  [bindings](#bindings). Returns `null` for an unknown type or when the
+  definition builds nothing.
 - `apply(component, type, data): boolean` patches a live component through
   its definition's `apply` and remembers `data` as the component's latest.
   Returns `false`, remembering nothing, when the definition has no `apply`

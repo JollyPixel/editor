@@ -16,6 +16,7 @@ import {
   type ScriptModule,
   type Vector3Like
 } from "../../../src/index.ts";
+import { ComponentBindings } from "../../../src/systems/scene/file/definitions/ComponentBindings.ts";
 import {
   ComponentAssets,
   type ComponentContext,
@@ -57,6 +58,7 @@ function scriptContext(
   return {
     mode,
     preview: false,
+    bindings: ComponentBindings.NONE,
     assets: new ComponentAssets(
       definition.assets,
       module === null ? {} : { script: kScriptReference.toJSON() },

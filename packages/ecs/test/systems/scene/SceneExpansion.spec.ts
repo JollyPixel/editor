@@ -199,7 +199,7 @@ describe("SceneExpansion", () => {
 
     assert.deepEqual(actors.map(({ id }) => id), ["g/t", "g/t/trunk"]);
     assert.deepEqual(
-      components.map(({ actorId, entry, assetsChanged }) => [actorId, entry.id, assetsChanged]),
+      components.map(({ actorId, entry, rebuild }) => [actorId, entry.id, rebuild]),
       [["g/t/trunk", "g/t/leaf", false], ["g/t/trunk", "g/t/bark", true]]
     );
     assert.deepEqual(expansion.component("g/t/leaf")?.data, { label: "birch" });

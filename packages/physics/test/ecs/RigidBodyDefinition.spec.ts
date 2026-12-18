@@ -43,6 +43,7 @@ function context(
   return {
     mode,
     preview: false,
+    bindings: Systems.ComponentBindings.NONE,
     assets: kAssets
   };
 }

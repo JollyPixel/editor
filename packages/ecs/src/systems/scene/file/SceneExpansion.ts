@@ -55,7 +55,7 @@ export interface SceneExpansionReader {
 export interface ExpandedComponentChange {
   actorId: string;
   entry: SceneComponentFile;
-  assetsChanged: boolean;
+  rebuild: boolean;
 }
 
 export interface ExpansionChanges {
@@ -231,15 +231,16 @@ class Instance {
     entry: SceneComponentFile,
     changes: ExpansionChanges
   ): void {
-    const assetsChanged = JSON.stringify(previous.assets) !== JSON.stringify(entry.assets);
+    const rebuild = JSON.stringify([previous.assets, previous.bindings]) !==
+      JSON.stringify([entry.assets, entry.bindings]);
     if (
-      assetsChanged ||
+      rebuild ||
       JSON.stringify(previous.data) !== JSON.stringify(entry.data)
     ) {
       changes.components.push({
         actorId,
         entry,
-        assetsChanged
+        rebuild
       });
     }
   }

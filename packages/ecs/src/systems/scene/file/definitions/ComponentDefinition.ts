@@ -9,6 +9,7 @@ import type { Actor } from "../../../../actor/Actor.ts";
 import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
 import type { JSONObject } from "../SceneFile.ts";
 import type { ComponentAnchors } from "./ComponentAnchors.ts";
+import type { ComponentBindings } from "./ComponentBindings.ts";
 
 export type SceneMode = "edit" | "play";
 
@@ -70,6 +71,7 @@ export interface ComponentContext<
   readonly mode: SceneMode;
   readonly preview: boolean;
   readonly assets: ComponentAssets<TAssets>;
+  readonly bindings: ComponentBindings;
 }
 
 export interface ComponentDefinition<

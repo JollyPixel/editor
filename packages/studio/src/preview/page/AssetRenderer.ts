@@ -126,6 +126,7 @@ export class AssetRenderer {
         {
           mode: "edit",
           preview: false,
+          bindings: Systems.ComponentBindings.NONE,
           assets: new Systems.ComponentAssets(
             definition.assets ?? {},
             {

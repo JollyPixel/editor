@@ -69,6 +69,7 @@ function createModel(
     {
       mode: "edit",
       preview: false,
+      bindings: Systems.ComponentBindings.NONE,
       assets: new Systems.ComponentAssets(
         definition.assets,
         { model: source === null ? null : kModelReference },

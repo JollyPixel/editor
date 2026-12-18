@@ -27,6 +27,7 @@ function createText(
   const component = definition.create(actor, definition.parse(data), {
     mode: "edit",
     preview: false,
+    bindings: Systems.ComponentBindings.NONE,
     assets: new Systems.ComponentAssets(definition.assets, { font: kFontReference }, {
       resolve: <TValue>(): TValue | null => font as TValue | null
     })

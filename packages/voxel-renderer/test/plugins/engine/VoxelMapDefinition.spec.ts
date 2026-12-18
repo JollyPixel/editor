@@ -59,6 +59,7 @@ function createMap(
     {
       mode,
       preview: false,
+      bindings: Systems.ComponentBindings.NONE,
       assets: new Systems.ComponentAssets(
         definition.assets,
         { map: map === null ? null : kMapReference },

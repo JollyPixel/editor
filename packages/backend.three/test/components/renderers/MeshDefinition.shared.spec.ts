@@ -36,6 +36,7 @@ describe("Components.MeshDefinition shared resources", () => {
         {
           mode: "play",
           preview: false,
+          bindings: Systems.ComponentBindings.NONE,
           assets: new Systems.ComponentAssets(definition.assets, {}, {
             resolve: () => null
           })

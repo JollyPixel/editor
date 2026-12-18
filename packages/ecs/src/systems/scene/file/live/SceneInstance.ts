@@ -459,9 +459,9 @@ export class SceneInstance<
     for (const file of changes.actors) {
       this.write(file.id, file);
     }
-    for (const { actorId, entry, assetsChanged } of changes.components) {
+    for (const { actorId, entry, rebuild } of changes.components) {
       if (
-        assetsChanged ||
+        rebuild ||
         !this.applyComponent(entry.id, entry.type, entry.data)
       ) {
         this.rebuildComponent(actorId, entry);
@@ -540,7 +540,8 @@ export class SceneInstance<
     const component = this.#definitions.create(actor, entry, {
       mode: this.#mode,
       preview,
-      resolver: this.#assets
+      resolver: this.#assets,
+      components: this
     });
     if (component === null) {
       return;

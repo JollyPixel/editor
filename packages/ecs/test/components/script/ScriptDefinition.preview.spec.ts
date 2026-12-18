@@ -17,6 +17,7 @@ import {
   type ScriptAssets,
   type ScriptModule
 } from "../../../src/index.ts";
+import { ComponentBindings } from "../../../src/systems/scene/file/definitions/ComponentBindings.ts";
 import {
   ComponentAssets,
   type ComponentContext
@@ -76,6 +77,7 @@ function editContext(
   return {
     mode: "edit",
     preview: true,
+    bindings: ComponentBindings.NONE,
     assets: new ComponentAssets(
       definition.assets,
       { script: kScriptReference.toJSON() },
