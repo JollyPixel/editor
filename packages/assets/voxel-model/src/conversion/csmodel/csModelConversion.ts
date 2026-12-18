@@ -71,6 +71,7 @@ export async function voxelModelFromCsModel(
     )),
     materials: [],
     animationSets: [],
+    referenceImage: null,
     texture: {
       id: kTextureId,
       kind: PIXEL_ART_KIND

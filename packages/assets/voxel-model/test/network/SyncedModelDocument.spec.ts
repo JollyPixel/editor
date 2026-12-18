@@ -24,7 +24,8 @@ const kSnapshot = {
     }
   ],
   materials: [],
-  animationSets: []
+  animationSets: [],
+  referenceImage: null
 };
 
 describe("SyncedModelDocument", () => {
@@ -49,7 +50,7 @@ describe("SyncedModelDocument", () => {
   test("sends local edits and applies remote ones without echoing", () => {
     const room = createMockRoom();
     const synced = voxelModelDocumentKind().syncDocument(room);
-    room.deliverSnapshot({ nodes: [], materials: [], animationSets: [] });
+    room.deliverSnapshot({ nodes: [], materials: [], animationSets: [], referenceImage: null });
 
     synced.document.addFolder({
       id: "local",
@@ -79,7 +80,12 @@ describe("SyncedModelDocument", () => {
     const synced = voxelModelDocumentKind().syncDocument(room);
     const folderA = { kind: "folder" as const, id: "a", parentId: null, name: "A" };
     const folderB = { kind: "folder" as const, id: "b", parentId: null, name: "B" };
-    room.deliverSnapshot({ nodes: [folderA, folderB], materials: [], animationSets: [] });
+    room.deliverSnapshot({
+      nodes: [folderA, folderB],
+      materials: [],
+      animationSets: [],
+      referenceImage: null
+    });
 
     synced.document.move("b", "a");
     synced.document.rename("a", "Renamed");
@@ -92,7 +98,8 @@ describe("SyncedModelDocument", () => {
     room.deliverSnapshot({
       nodes: [folderB, { ...folderA, parentId: "b" }],
       materials: [],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     });
     room.deliverCommand(room.sent[1]);
 
@@ -135,7 +142,7 @@ describe("SyncedModelDocument", () => {
   test("stops forwarding local edits once disposed", () => {
     const room = createMockRoom();
     const synced = voxelModelDocumentKind().syncDocument(room);
-    room.deliverSnapshot({ nodes: [], materials: [], animationSets: [] });
+    room.deliverSnapshot({ nodes: [], materials: [], animationSets: [], referenceImage: null });
 
     synced.dispose();
     synced.document.addFolder({

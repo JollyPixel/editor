@@ -1,9 +1,9 @@
 // Import Third-party Dependencies
+import type { AssetRoomNotice } from "@jolly-pixel/asset-server";
 import {
-  TEXTURE_KIND,
-  type AssetRoomNotice
-} from "@jolly-pixel/asset-server";
-import { resolveBinarySnapshot } from "@jolly-pixel/asset-server/client";
+  resolveBinarySnapshot,
+  TEXTURE_KIND
+} from "@jolly-pixel/asset-server/client";
 import { SnapshotDocument } from "@jolly-pixel/history";
 import {
   commandDocumentKind,

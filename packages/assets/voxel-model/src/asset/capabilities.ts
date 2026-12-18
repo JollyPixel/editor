@@ -54,5 +54,12 @@ export const VOXEL_MODEL_CAPABILITIES = defineCapabilities<VoxelModelCommandActi
       "animation-binding-changed",
       "animation-binding-cleared"
     ]
+  },
+  {
+    name: "reference",
+    label: "Reference image",
+    events: [
+      "reference-image-changed"
+    ]
   }
 ]);

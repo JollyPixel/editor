@@ -14,6 +14,7 @@ import type {
 import type { ModelAnimationLinks } from "../animation/ModelAnimationLinks.ts";
 import type { ModelMaterials } from "../materials/ModelMaterials.ts";
 import type { ModelNodes } from "../nodes/ModelNodes.ts";
+import type { ModelReference } from "../reference/ModelReference.ts";
 import type { ModelTreeReader } from "../ModelTree.ts";
 import type { ModelImages } from "./modelImages.ts";
 import type { ModelValueRef } from "./ModelValueRef.ts";
@@ -47,6 +48,7 @@ export interface ModelStores {
   readonly nodes: ModelNodes;
   readonly materials: ModelMaterials;
   readonly animationSets: ModelAnimationLinks;
+  readonly reference: ModelReference;
 }
 
 export interface ModelCommandSpec<TCommand extends VoxelModelCommand> {

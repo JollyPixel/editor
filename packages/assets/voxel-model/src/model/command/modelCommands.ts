@@ -25,6 +25,7 @@ import type {
 } from "./ModelCommandSpec.ts";
 import type { ModelValueRef } from "./ModelValueRef.ts";
 import { NODE_COMMANDS } from "./nodeCommands.ts";
+import { REFERENCE_COMMANDS } from "./referenceCommands.ts";
 
 export interface ModelFootprint {
   readonly node: string | null;
@@ -41,7 +42,8 @@ type ModelCommandChange = Pick<
 const kModelCommands: ModelCommandSpecs = {
   ...NODE_COMMANDS,
   ...MATERIAL_COMMANDS,
-  ...ANIMATION_SET_COMMANDS
+  ...ANIMATION_SET_COMMANDS,
+  ...REFERENCE_COMMANDS
 };
 
 export function acceptsModelCommand(
@@ -84,7 +86,8 @@ export function captureModelImage(
       animationSets: [],
       ...commandSpec(command).before(tree, command)
     },
-    order: entryOrder(tree)
+    order: entryOrder(tree),
+    referenceImage: tree.referenceImage
   };
 }
 

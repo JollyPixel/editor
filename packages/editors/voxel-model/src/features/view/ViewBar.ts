@@ -27,6 +27,8 @@ import {
 } from "../../state/index.ts";
 import { VOXEL_MODEL_PREFERENCES } from "../../preferences.ts";
 import type { ModelEditing } from "../../scene/ModelEditorScene.ts";
+import "../reference/ReferenceControl.ts";
+import type { ReferenceControlImages } from "../reference/ReferenceControl.ts";
 import {
   LIGHTING_OPTIONS,
   lightingOption
@@ -46,6 +48,7 @@ export interface ViewBarEditing {
   >;
   shortcuts: Pick<ModelEditing["shortcuts"], "label" | "format" | "subscribe">;
   framing: Pick<BlockFraming, "lookFrom">;
+  reference: ReferenceControlImages;
 }
 
 type Effect = "shadows" | "reflections" | "glow";
@@ -156,6 +159,9 @@ export class ViewBar extends LitElement {
           icon: "view-angle",
           label: "Camera angle"
         })}
+        <jolly-model-editor-reference-control
+          .images=${editing.reference}
+        ></jolly-model-editor-reference-control>
       </div>
       <span class="separator" role="separator" aria-orientation="vertical"></span>
       <div class="group" role="group" aria-label="Lighting">

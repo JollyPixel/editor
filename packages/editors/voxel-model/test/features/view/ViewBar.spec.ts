@@ -20,6 +20,7 @@ import { TransformSnapping } from "../../../src/features/transform/snapping/Tran
 import { TransformTool } from "../../../src/features/transform/TransformTool.ts";
 import { ViewSettingsStore } from "../../../src/state/index.ts";
 import type { ViewAngle } from "../../../src/features/view/viewAngles.ts";
+import { createReferenceFixture } from "../../fixtures/reference.ts";
 import {
   animateTarget,
   buildTarget
@@ -50,7 +51,8 @@ async function mountViewBar(
       lookFrom: (angle) => {
         looks.push(angle);
       }
-    }
+    },
+    reference: createReferenceFixture().images
   });
   await bar.updateComplete;
 
@@ -119,6 +121,15 @@ describe("ViewBar", () => {
     await choose("camera-menu", "top");
 
     assert.deepEqual(looks, ["top"]);
+  });
+
+  test("puts the reference image button right after the camera angle", async() => {
+    const { button } = await mountViewBar();
+
+    assert.equal(
+      button("camera").nextElementSibling?.localName,
+      "jolly-model-editor-reference-control"
+    );
   });
 
   test("names the lighting button after the current mode and switches it from its menu", async() => {

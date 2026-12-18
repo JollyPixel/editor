@@ -4,6 +4,7 @@ import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import { materialSurfaceSchema } from "./materials/MaterialSurface.ts";
+import { referenceImageSchema } from "./reference/ReferenceImage.ts";
 import { BLOCK_SHAPE_PARAMETERS } from "./shape/BlockShape.ts";
 
 // CONSTANTS
@@ -117,5 +118,6 @@ export const animationSetLinkSchema = z.object({
 export const voxelModelSnapshotSchema = z.object({
   nodes: z.array(modelNodeSchema),
   materials: z.array(materialEntrySchema),
-  animationSets: z.array(animationSetLinkSchema)
+  animationSets: z.array(animationSetLinkSchema),
+  referenceImage: z.nullable(referenceImageSchema)
 });

@@ -139,6 +139,29 @@ describe("GameExport", () => {
     ]);
   });
 
+  test("drops an asset only the editor uses, which a build leaves out of its dependencies", async() => {
+    await using project = await gameProject();
+    const concept = await project.create("references/concept.png", "png");
+    const figure = await project.create(
+      "models/figure.figure.json",
+      uses({ id: concept, kind: "texture" })
+    );
+    const scene = await project.create(
+      "levels/arena.scene.json",
+      uses({ id: figure, kind: "figure" })
+    );
+
+    const zip = await gameExport(project, scene).export(
+      gameAccount("publisher"),
+      "reachable"
+    );
+
+    assert.deepEqual(exportedPaths(await unzip(zip)), [
+      "levels/arena.scene.json",
+      "models/figure.figure.json"
+    ]);
+  });
+
   test("keeps the scripts a script imports and the files under a model's folder", async() => {
     await using project = await gameProject();
     await project.create("scripts/math/vector.ts", "export const zero = 0;");

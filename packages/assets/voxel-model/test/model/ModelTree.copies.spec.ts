@@ -25,7 +25,7 @@ describe("ModelTree", () => {
 
     const node = blockNode("a");
     const loaded = new ModelTree();
-    loaded.load({ nodes: [node], materials: [], animationSets: [] });
+    loaded.load({ nodes: [node], materials: [], animationSets: [], referenceImage: null });
 
     assert.notStrictEqual(tree.nodes.block("a"), tree.nodes.block("a"));
     assert.notStrictEqual(loaded.nodes.block("a"), node);

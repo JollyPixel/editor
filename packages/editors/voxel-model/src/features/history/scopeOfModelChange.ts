@@ -20,6 +20,7 @@ export function scopeOfModelChange(
     case "node-moved":
     case "node-transformed":
     case "node-shape-changed":
+    case "reference-image-changed":
       return "texture";
     case "node-material-changed":
     case "material-added":

@@ -5,6 +5,7 @@ import * as z from "zod/mini";
 
 // Import Internal Dependencies
 import { materialSurfacePatchSchema } from "../model/materials/MaterialSurface.ts";
+import { referenceImageSchema } from "../model/reference/ReferenceImage.ts";
 import {
   animationSetLinkSchema,
   blockShapeSchema,
@@ -101,5 +102,8 @@ export const voxelModelCommandSchema = z.discriminatedUnion("action", [
   commandVariant("animation-binding-cleared", {
     id: z.string(),
     path: kBindingPathSchema
+  }),
+  commandVariant("reference-image-changed", {
+    image: z.nullable(referenceImageSchema)
   })
 ]);

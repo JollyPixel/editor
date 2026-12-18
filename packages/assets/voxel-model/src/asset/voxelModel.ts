@@ -21,6 +21,7 @@ import type {
   UVLayoutData,
   VoxelModelSnapshot
 } from "../model/types.ts";
+import { referenceImageSchema } from "../model/reference/ReferenceImage.ts";
 import { VOXEL_MODEL_ICON } from "./icons.ts";
 import { VOXEL_MODEL_CAPABILITIES } from "./capabilities.ts";
 
@@ -50,6 +51,7 @@ export const compactVoxelModelFileSchema = z.object({
   nodes: z.array(z.union([folderNodeSchema, kCompactBlockNodeSchema])),
   materials: voxelModelSnapshotSchema.shape.materials,
   animationSets: voxelModelSnapshotSchema.shape.animationSets,
+  referenceImage: z.optional(referenceImageSchema),
   texture: z.object({
     id: z.string(),
     kind: z.string()
@@ -82,6 +84,7 @@ export function createVoxelModelFile(
     nodes: [...blocks].map((name) => BlockNode.create({ name })),
     materials: [],
     animationSets: [],
+    referenceImage: null,
     texture: {
       id: texture.id,
       kind: texture.kind
@@ -92,9 +95,12 @@ export function createVoxelModelFile(
 export function compactVoxelModelFile(
   file: VoxelModelFile
 ): CompactVoxelModelFile {
+  const { referenceImage, ...rest } = file;
+
   return {
-    ...file,
-    nodes: file.nodes.map(compactNode)
+    ...rest,
+    nodes: file.nodes.map(compactNode),
+    ...referenceImage === null ? {} : { referenceImage }
   };
 }
 
@@ -103,7 +109,8 @@ export function expandVoxelModelFile(
 ): VoxelModelFile {
   return {
     ...compact,
-    nodes: compact.nodes.map(expandNode)
+    nodes: compact.nodes.map(expandNode),
+    referenceImage: compact.referenceImage ?? null
   };
 }
 

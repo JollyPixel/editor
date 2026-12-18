@@ -53,7 +53,7 @@ describe("SceneWaker", () => {
     const { document, frames } = createHarness();
 
     document.addBlock({ name: "Block" });
-    document.load({ nodes: [], materials: [], animationSets: [] });
+    document.load({ nodes: [], materials: [], animationSets: [], referenceImage: null });
 
     assert.equal(frames.requested, 2);
   });

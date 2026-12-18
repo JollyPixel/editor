@@ -44,6 +44,10 @@ export {
   ASSET_CONTENT_URL_PATH,
   type ContentRef
 } from "../model/kinds/ContentRef.ts";
+export {
+  TEXTURE_ASSET,
+  TEXTURE_KIND
+} from "../model/kinds/handlers/textureAsset.ts";
 export type {
   AssetPreview
 } from "../model/kinds/AssetKindHandler.ts";

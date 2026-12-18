@@ -40,6 +40,7 @@ import {
 } from "../state/index.ts";
 import { EditorShell } from "./EditorShell.ts";
 import { sessionAnimationSets } from "./animationSetSource.ts";
+import { sessionReferenceAssets } from "./referenceAssets.ts";
 import { VOXEL_MODEL_KEYBINDINGS } from "../preferences.ts";
 
 // CONSTANTS
@@ -123,6 +124,7 @@ export class VoxelModelEditor {
       presence: new PresenceStore(),
       pixels: texture.document,
       animationSets: sessionAnimationSets(session, kAnimationKind, context.access),
+      referenceAssets: sessionReferenceAssets(session, kTextureKind),
       access: context.access,
       view: new ViewSettingsStore(context.preferences),
       environments: {

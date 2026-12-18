@@ -6,6 +6,10 @@ import { BlockFlip } from "#src/model/nodes/BlockFlip.ts";
 import { BlockTransform } from "#src/model/nodes/BlockTransform.ts";
 import { BlockShape } from "#src/model/shape/BlockShape.ts";
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
+import {
+  REFERENCE_IMAGE_DEFAULTS,
+  type ReferenceImageJSON
+} from "#src/model/reference/ReferenceImage.ts";
 import type {
   BlockNodeJSON,
   BlockTransformJSON,
@@ -22,6 +26,12 @@ export const TRANSFORM: BlockTransformJSON = BlockTransform.create();
 export const UV: UVLayoutData = {
   state: "stacked",
   rect: { x: 0, y: 0, width: 16, height: 16 }
+};
+
+export const REFERENCE_IMAGE: ReferenceImageJSON = {
+  ...REFERENCE_IMAGE_DEFAULTS,
+  id: "concept",
+  kind: "texture"
 };
 
 let seq = 0;

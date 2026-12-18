@@ -159,7 +159,8 @@ describe("voxel-model asset kind over a real back-end", () => {
       assert.deepEqual(snapshot?.payload?.data, {
         nodes: [],
         materials: [],
-        animationSets: []
+        animationSets: [],
+        referenceImage: null
       });
 
       await server.close();

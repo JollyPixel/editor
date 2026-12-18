@@ -135,7 +135,8 @@ describe("ModelBlocks projection", () => {
           surface: kMetal
         }
       ],
-      animationSets: []
+      animationSets: [],
+      referenceImage: null
     });
 
     assert.equal(fixture.blocks.get(stale.uuid), undefined);

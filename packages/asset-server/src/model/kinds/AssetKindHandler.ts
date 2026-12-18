@@ -153,6 +153,10 @@ export interface AssetBuild<TState = unknown> {
     state: TState,
     content: Uint8Array
   ): Promise<Uint8Array>;
+
+  dependencies?(
+    state: TState
+  ): readonly AssetReferenceData[];
 }
 
 export interface AssetKindHandler<
