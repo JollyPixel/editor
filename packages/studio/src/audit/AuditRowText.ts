@@ -3,7 +3,7 @@ import type {
   AuditAccountActivity,
   AuditAsset,
   AuditRow,
-  SettingsSectionName
+  AuditSettingsSection
 } from "@jolly-pixel/server";
 
 export interface AuditFact {
@@ -12,7 +12,7 @@ export interface AuditFact {
 }
 
 // CONSTANTS
-const kSectionNames: Readonly<Record<SettingsSectionName, string>> = {
+const kSectionNames: Readonly<Record<AuditSettingsSection, string>> = {
   kinds: "editor settings",
   access: "access settings",
   kindFilter: "kind filter",
@@ -23,7 +23,8 @@ const kSectionNames: Readonly<Record<SettingsSectionName, string>> = {
   voxels: "voxel map settings",
   snapshot: "snapshot settings",
   audit: "audit retention",
-  links: "project links"
+  links: "project links",
+  packages: "editors"
 };
 
 export class AuditRowText {
@@ -195,7 +196,7 @@ function editChanges(
 }
 
 function sectionTitle(
-  section: SettingsSectionName
+  section: AuditSettingsSection
 ): string {
   const name = kSectionNames[section];
 

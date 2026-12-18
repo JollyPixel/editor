@@ -35,6 +35,10 @@ export const PROJECT_ROUTES = {
   replaceSettings: {
     method: "PUT",
     path: "settings"
+  },
+  addPackage: {
+    method: "POST",
+    path: "packages"
   }
 } as const satisfies Record<string, ApiRoute>;
 
@@ -49,6 +53,16 @@ export const kindPackageSchema = z.object({
   sections: z.array(kindOptionSectionSchema)
 });
 
+export const availablePackageSchema = z.object({
+  name: z.string(),
+  kinds: z.array(z.string())
+});
+
+export const packageAdditionSchema = z.object({
+  revision: z.string(),
+  name: z.string().min(1)
+});
+
 export const accessChangeSchema = z.object({
   access: accessSectionSchema,
   renamedRoles: z.record(z.string().min(1), z.string().min(1))
@@ -60,6 +74,7 @@ export const projectSettingsReplySchema = z.object({
   name: z.string(),
   editors: z.array(z.string()),
   kinds: z.array(kindPackageSchema),
+  available: z.array(availablePackageSchema),
   access: accessSectionSchema.optional()
 });
 
@@ -78,6 +93,8 @@ export const settingsUpdateSchema = z.object({
 
 export type ProjectReply = z.infer<typeof projectReplySchema>;
 export type KindPackageSettings = z.infer<typeof kindPackageSchema>;
+export type AvailablePackage = z.infer<typeof availablePackageSchema>;
+export type PackageAddition = z.infer<typeof packageAdditionSchema>;
 export type AccessChange = z.infer<typeof accessChangeSchema>;
 export type ProjectSettingsReply = z.infer<typeof projectSettingsReplySchema>;
 export type SettingsSectionName = z.infer<typeof settingsSectionSchema>;

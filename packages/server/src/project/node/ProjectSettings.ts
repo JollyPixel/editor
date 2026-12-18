@@ -32,6 +32,7 @@ import {
   settingsSectionSchema,
   type AccessChange,
   type KindPackageSettings,
+  type PackageAddition,
   type ProjectSettingsReply,
   type SettingsSectionBody,
   type SettingsSectionName,
@@ -50,6 +51,10 @@ import type {
   ProjectSections
 } from "../ProjectSections.ts";
 import type { ArchivedSections } from "./SettingsArchive.ts";
+import type {
+  MissingPackage,
+  ShellPackages
+} from "./ShellPackages.ts";
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
 import { RoleInUseError } from "./errors/RoleInUseError.ts";
 import { StaleSettingsError } from "./errors/StaleSettingsError.ts";
@@ -84,6 +89,15 @@ export interface ProjectSettingsOptions {
   backend: SettingsBackend;
   audit: AuditLog;
   retention: SettingsRetention;
+  /**
+   * Packages of the served shell, which the project may add. Without it, the
+   * project is offered none.
+   */
+  shellPackages?: ShellPackages;
+  /**
+   * Closes the project, which opens again with the packages of its file.
+   */
+  restart: () => Promise<void>;
 }
 
 export class ProjectSettings {
@@ -94,6 +108,8 @@ export class ProjectSettings {
   #backend: SettingsBackend;
   #audit: AuditLog;
   #retention: SettingsRetention;
+  #shellPackages: ShellPackages | undefined;
+  #restart: () => Promise<void>;
   #writes: Promise<unknown> = Promise.resolve();
   #sections: SectionHandlers = {
     kinds: {
@@ -134,6 +150,8 @@ export class ProjectSettings {
     this.#backend = options.backend;
     this.#audit = options.audit;
     this.#retention = options.retention;
+    this.#shellPackages = options.shellPackages;
+    this.#restart = options.restart;
   }
 
   get revision(): string {
@@ -159,6 +177,12 @@ export class ProjectSettings {
       kinds: this.#project.kinds.packages.map(
         (kindPackage) => this.#kindPackage(kindPackage)
       ),
+      available: this.#missingPackages().map(({ name, kinds }) => {
+        return {
+          name,
+          kinds
+        };
+      }),
       ...this.sections()
     };
     if (rights.allows("manageAccess")) {
@@ -184,14 +208,42 @@ export class ProjectSettings {
       for (const name of names) {
         rights.require(this.#sections[name].right);
       }
-      if (update.revision !== this.revision) {
-        throw new StaleSettingsError();
-      }
+      this.#requireCurrent(update.revision);
 
       await this.#write(account, this.#plans(update.sections));
     });
 
     return this.read(account);
+  }
+
+  async addPackage(
+    account: Member,
+    addition: PackageAddition
+  ): Promise<void> {
+    const { revision, name } = addition;
+    await this.#serialize(async() => {
+      this.rights(account).require("editSettings");
+      this.#requireCurrent(revision);
+      const missing = this.#missingPackages()
+        .find((shellPackage) => shellPackage.name === name);
+      if (missing === undefined) {
+        throw new InvalidSettingsError(
+          `"${name}" is not a package the project can add`
+        );
+      }
+
+      const before = this.#project.packages;
+      await this.#project.addPackages(missing.adds);
+      this.#audit.record(settingsEntry({
+        type: "user",
+        id: account.id
+      }, {
+        section: "packages",
+        before,
+        after: this.#project.packages
+      }));
+      await this.#restart();
+    });
   }
 
   async restore(
@@ -213,6 +265,18 @@ export class ProjectSettings {
     };
 
     await this.#serialize(() => this.#write(account, this.#plans(update)));
+  }
+
+  #missingPackages(): MissingPackage[] {
+    return this.#shellPackages?.missingFrom(this.#project.packages) ?? [];
+  }
+
+  #requireCurrent(
+    revision: string
+  ): void {
+    if (revision !== this.revision) {
+      throw new StaleSettingsError();
+    }
   }
 
   #plans(

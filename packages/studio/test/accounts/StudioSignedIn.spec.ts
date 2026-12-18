@@ -128,10 +128,11 @@ interface SignedInProbe {
 }
 
 function signedInAs(
-  accounts: Partial<StudioAccountsClient> = {}
+  accounts: Partial<StudioAccountsClient> = {},
+  options: { fetch?: typeof fetch; reload?: () => void; } = {}
 ): SignedInProbe {
   const sockets: IdleSocket[] = [];
-  const api = StudioClients.at("http://localhost/");
+  const api = StudioClients.at("http://localhost/", options.fetch);
 
   return {
     sockets,
@@ -160,7 +161,7 @@ function signedInAs(
           return socket;
         }
       }),
-      reload: () => undefined
+      reload: options.reload ?? (() => undefined)
     })
   };
 }
@@ -173,6 +174,39 @@ describe("StudioSignedIn", () => {
     await setImmediate();
 
     assert.equal(sockets.length, 2);
+  });
+
+  test("reloads the page after adding a package, the settings after a refusal", async() => {
+    const addition = {
+      revision: "1",
+      name: "editor.terrain"
+    };
+    let reloads = 0;
+    let reads = 0;
+    const replies = [
+      Response.json({ code: "stale-settings", message: "no" }, { status: 409 }),
+      new Response(null, { status: 204 })
+    ];
+    const { signedIn } = signedInAs({}, {
+      fetch: async(_url, init) => {
+        if (init?.method === "POST") {
+          return replies.shift() ?? Response.error();
+        }
+        reads++;
+
+        return Response.error();
+      },
+      reload: () => {
+        reloads++;
+      }
+    });
+
+    await assert.rejects(signedIn.addPackage(addition), { status: 409 });
+    assert.equal(reloads, 0);
+    assert.equal(reads, 1);
+
+    await signedIn.addPackage(addition);
+    assert.equal(reloads, 1);
   });
 
   test("launches editors with the avatar it was given last", async() => {

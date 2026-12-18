@@ -30,6 +30,11 @@ export const AUDIT_CATEGORIES = [
 export const ACCOUNTS_CATEGORY = "accounts";
 export const AUDIT_EXPORT_MIME_TYPE = "text/csv; charset=utf-8";
 
+export const auditSettingsSectionSchema = z.enum([
+  ...settingsSectionSchema.options,
+  "packages"
+]);
+
 export const auditCategorySchema = z.enum(AUDIT_CATEGORIES);
 
 export const auditFilterSchema = z.object({
@@ -150,7 +155,7 @@ export const auditRowSchema = z.discriminatedUnion("type", [
     type: z.literal("settings"),
     actor: auditActorSchema,
     at: z.number(),
-    section: settingsSectionSchema,
+    section: auditSettingsSectionSchema,
     before: z.unknown(),
     after: z.unknown()
   })
@@ -163,6 +168,7 @@ export const auditPageSchema = z.object({
 
 export const auditActorsSchema = z.array(auditActorSchema);
 
+export type AuditSettingsSection = z.infer<typeof auditSettingsSectionSchema>;
 export type AuditCategory = z.infer<typeof auditCategorySchema>;
 export type AuditFilter = z.infer<typeof auditFilterSchema>;
 export type AuditQuery = z.infer<typeof auditQuerySchema>;

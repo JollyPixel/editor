@@ -97,7 +97,8 @@ export async function settingsHarness(): Promise<SettingsHarness> {
       replaceRetention: (policy) => {
         retentionPolicies.push(policy);
       }
-    }
+    },
+    restart: async() => undefined
   });
   function updateAll(
     account: Member,

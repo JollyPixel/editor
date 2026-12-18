@@ -56,7 +56,7 @@ const kNotFoundUpgrade = [
 ].join("\r\n");
 
 export interface ServerBackendOptions extends Omit<
-  ProjectBackendOptions, "accounts"
+  ProjectBackendOptions, "accounts" | "restart"
 > {
   hosting: ProjectHosting;
   /**
@@ -65,8 +65,8 @@ export interface ServerBackendOptions extends Omit<
   openProject: (root: string) => Promise<Project>;
   /**
    * Packages the served shell was compiled with. A project listing another
-   * does not open.
-   * @default every package
+   * does not open, and its settings offer to add the ones it lacks. Without
+   * it, a project may list any package and is offered none.
    */
   shellPackages?: ShellPackages;
   accounts?: Omit<ServerAccountsOptions, "inMemory">;
@@ -118,7 +118,6 @@ export class ServerBackend implements AsyncDisposable {
     const {
       hosting,
       openProject,
-      shellPackages,
       seed,
       accounts: accountsOptions,
       requestsPerMinute,
@@ -135,13 +134,13 @@ export class ServerBackend implements AsyncDisposable {
     const projects = opening.use(new HostedProjects({
       registry: hosting.registry,
       openProject,
-      shellPackages,
+      shellPackages: options.shellPackages,
       seed,
       idleMs: options.inMemory === true ? null : idleMs,
       forget: (projectId) => accounts.forgetRealm(projectId),
-      start: (project, projectSeed) => ProjectBackend.open(project, {
+      start: (project, startOptions) => ProjectBackend.open(project, {
         ...projectOptions,
-        seed: projectSeed,
+        ...startOptions,
         accounts
       })
     }));

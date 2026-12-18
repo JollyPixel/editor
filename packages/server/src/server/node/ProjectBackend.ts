@@ -58,6 +58,7 @@ import { ManifestRoute } from "../../project/node/ManifestRoute.ts";
 import type { Project } from "../../project/node/Project.ts";
 import { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import { ProjectSettings } from "../../project/node/ProjectSettings.ts";
+import type { ShellPackages } from "../../project/node/ShellPackages.ts";
 import { ProjectShares } from "../../shares/node/ProjectShares.ts";
 import { SharePage } from "../../shares/node/SharePage.ts";
 
@@ -96,6 +97,15 @@ export interface ProjectBackendOptions {
   player: GamePlayer;
   playPage: PlayerPageSource;
   preferences: ShellPreferences;
+  /**
+   * Packages the served shell was compiled with, which the project's settings
+   * offer to add. Without it, they offer none.
+   */
+  shellPackages?: ShellPackages;
+  /**
+   * Closes the project, which opens again on its next request or socket.
+   */
+  restart: () => Promise<void>;
   /**
    * @default {}
    */
@@ -219,7 +229,9 @@ export class ProjectBackend implements AsyncDisposable {
       backend,
       audit,
       retention: recorder,
-      accountsPolicy: options.accountsPolicy
+      accountsPolicy: options.accountsPolicy,
+      shellPackages: options.shellPackages,
+      restart: options.restart
     });
 
     return new ProjectBackend({

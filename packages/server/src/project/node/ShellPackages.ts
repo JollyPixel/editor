@@ -3,15 +3,28 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Internal Dependencies
+import type { EditorPackage } from "../../editors/node/EditorPackage.ts";
 import {
   PROJECT_MANIFEST_FILE,
-  ProjectManifest
+  ProjectManifest,
+  type KindPackageDescriptor,
+  type ManifestKind
 } from "../ProjectManifest.ts";
-import type { Project } from "./Project.ts";
+import type {
+  Project,
+  ProjectPackages
+} from "./Project.ts";
 
 export interface ShellPackagesData {
-  editors: Iterable<string>;
-  kinds: Iterable<string>;
+  editors: Iterable<Pick<EditorPackage, "package" | "kinds">>;
+  kinds: Iterable<Pick<ManifestKind, "kind" | "label" | "companions">>;
+  kindPackages: Iterable<Pick<KindPackageDescriptor, "name" | "kinds">>;
+}
+
+export interface MissingPackage {
+  name: string;
+  kinds: string[];
+  adds: ProjectPackages;
 }
 
 export class ShellPackages {
@@ -19,8 +32,14 @@ export class ShellPackages {
     project: Pick<Project, "editors" | "kinds">
   ): ShellPackages {
     return new ShellPackages({
-      editors: Array.from(project.editors, (editor) => editor.package),
-      kinds: project.kinds.packages.map((kindPackage) => kindPackage.name)
+      editors: project.editors,
+      kinds: project.kinds.descriptors(),
+      kindPackages: project.kinds.packages.map((kindPackage) => {
+        return {
+          name: kindPackage.name,
+          kinds: kindPackage.descriptors.map(({ kind }) => kind)
+        };
+      })
     });
   }
 
@@ -38,22 +57,62 @@ export class ShellPackages {
         { cause: error }
       );
     }
-    const manifest = ProjectManifest.parse(JSON.parse(text));
 
-    return new ShellPackages({
-      editors: manifest.editors.map((editor) => editor.package),
-      kinds: manifest.kindPackages.map((kindPackage) => kindPackage.name)
-    });
+    return new ShellPackages(ProjectManifest.parse(JSON.parse(text)));
   }
 
-  #editors: ReadonlySet<string>;
-  #kinds: ReadonlySet<string>;
+  #editors: ReadonlyMap<string, readonly string[]>;
+  #kindPackages: ReadonlyMap<string, readonly string[]>;
+  #kinds: ReadonlyMap<string, Pick<ManifestKind, "label" | "companions">>;
 
   constructor(
     data: ShellPackagesData
   ) {
-    this.#editors = new Set(data.editors);
-    this.#kinds = new Set(data.kinds);
+    this.#editors = new Map(Array.from(
+      data.editors,
+      (editor) => [editor.package, [...editor.kinds]]
+    ));
+    this.#kindPackages = new Map(Array.from(
+      data.kindPackages,
+      (kindPackage) => [kindPackage.name, [...kindPackage.kinds]]
+    ));
+    this.#kinds = new Map(Array.from(
+      data.kinds,
+      ({ kind, label, companions }) => [kind, { label, companions }]
+    ));
+  }
+
+  missingFrom(
+    project: ProjectPackages
+  ): MissingPackage[] {
+    const kindPackages = [...this.#kindPackages].filter(
+      ([name]) => !project.kinds.includes(name)
+    );
+    const editors = [...this.#editors]
+      .filter(([name]) => !project.editors.includes(name))
+      .map(([name, kinds]) => {
+        const needed = new Set(kinds.flatMap(
+          (kind) => [kind, ...this.#kinds.get(kind)?.companions ?? []]
+        ));
+
+        return this.#missing(name, kinds, {
+          editors: [name],
+          kinds: kindPackages
+            .filter(([, declared]) => declared.some((kind) => needed.has(kind)))
+            .map(([kindPackage]) => kindPackage)
+        });
+      });
+    const covered = new Set(editors.flatMap(({ adds }) => adds.kinds));
+
+    return [
+      ...editors,
+      ...kindPackages
+        .filter(([name]) => !covered.has(name))
+        .map(([name, kinds]) => this.#missing(name, kinds, {
+          editors: [],
+          kinds: [name]
+        }))
+    ];
   }
 
   require(
@@ -64,7 +123,7 @@ export class ShellPackages {
       .map((editor) => editor.name);
     const kinds = project.kinds.packages
       .map((kindPackage) => kindPackage.name)
-      .filter((name) => !this.#kinds.has(name));
+      .filter((name) => !this.#kindPackages.has(name));
     const missing = [
       ...editors.length > 0 ? [`the editors ${editors.join(", ")}`] : [],
       ...kinds.length > 0 ? [`the kinds ${kinds.join(", ")}`] : []
@@ -72,5 +131,17 @@ export class ShellPackages {
     if (missing.length > 0) {
       throw new Error(`the studio build lacks ${missing.join(" and ")}`);
     }
+  }
+
+  #missing(
+    name: string,
+    kinds: readonly string[],
+    adds: ProjectPackages
+  ): MissingPackage {
+    return {
+      name,
+      kinds: kinds.map((kind) => this.#kinds.get(kind)?.label ?? kind),
+      adds
+    };
   }
 }

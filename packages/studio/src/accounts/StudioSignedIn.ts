@@ -19,6 +19,7 @@ import {
 import { toPeerProfileMetadata } from "@jolly-pixel/ui/network";
 import type {
   GameExportAssets,
+  PackageAddition,
   ProjectSections,
   ProjectRights
 } from "@jolly-pixel/server";
@@ -193,6 +194,20 @@ export class StudioSignedIn extends EventTarget {
     assets: GameExportAssets
   ): Promise<FileDownload> {
     return this.#api.archive.downloadGame(assets);
+  }
+
+  async addPackage(
+    addition: PackageAddition
+  ): Promise<void> {
+    try {
+      await this.#api.project.addPackage(addition);
+    }
+    catch (error) {
+      await this.project.load();
+
+      throw error;
+    }
+    this.#reload();
   }
 
   auditPages(): AuditPages {

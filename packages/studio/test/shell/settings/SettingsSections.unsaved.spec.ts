@@ -55,6 +55,7 @@ function setup() {
         sections: []
       }
     ],
+    available: [],
     access: {
       defaultRole: "member",
       roles: {

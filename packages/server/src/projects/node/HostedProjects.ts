@@ -34,6 +34,17 @@ export interface HostedBackend extends AsyncDisposable {
   readonly archive: ProjectArchive;
 }
 
+export interface ProjectStartOptions {
+  /**
+   * Seeds an empty project.
+   */
+  seed: AssetSeedMap | undefined;
+  /**
+   * Closes the project, which opens again when it is next acquired.
+   */
+  restart: () => Promise<void>;
+}
+
 export interface HostedProjectsOptions<TBackend extends HostedBackend> {
   registry: ProjectRegistry;
   /**
@@ -41,12 +52,11 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    */
   openProject: (root: string) => Promise<Project>;
   /**
-   * Starts the back-end of an opened project, seeding an empty one with
-   * `seed`.
+   * Starts the back-end of an opened project.
    */
   start: (
     project: Project,
-    seed: AssetSeedMap | undefined
+    options: ProjectStartOptions
   ) => Promise<TBackend>;
   seed?: AssetSeedMap;
   /**
@@ -225,10 +235,10 @@ implements ProjectHost, AsyncDisposable {
       const project = await this.#openFitting(root);
       await this.#ids.claim(project.id, slug);
 
-      return await this.#start(
-        project,
-        this.#unseeded.has(slug) ? undefined : this.#seed
-      );
+      return await this.#start(project, {
+        seed: this.#unseeded.has(slug) ? undefined : this.#seed,
+        restart: () => this.#opened.close(slug)
+      });
     }
     catch (error) {
       throw new ProjectUnavailableError(slug, error);

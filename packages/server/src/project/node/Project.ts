@@ -60,6 +60,11 @@ export interface ProjectOpenOptions extends ProjectFileOpenOptions {
   template?: ProjectFileData;
 }
 
+export interface ProjectPackages {
+  editors: readonly string[];
+  kinds: readonly string[];
+}
+
 export type ProjectValueSection = Exclude<keyof ProjectSections, "kindFilter">;
 
 type ProjectValueSections = Pick<ProjectSections, ProjectValueSection>;
@@ -114,7 +119,13 @@ export class Project {
       });
     }
 
-    const resolver = Project.resolver(file.root, packages);
+    return Project.#load(file, Project.resolver(file.root, packages));
+  }
+
+  static async #load(
+    file: ProjectFile,
+    resolver: PackageResolver
+  ): Promise<Project> {
     const { editors } = parseFile(kEditorsSchema, file);
     const project = new Project(
       file,
@@ -146,6 +157,40 @@ export class Project {
 
   get name(): string {
     return path.basename(this.file.root);
+  }
+
+  get packages(): ProjectPackages {
+    return {
+      editors: parseFile(kEditorsSchema, this.file).editors,
+      kinds: [...this.file.kinds.keys()]
+    };
+  }
+
+  async addPackages(
+    added: ProjectPackages
+  ): Promise<void> {
+    const { editors, kinds } = this.packages;
+    const sections = {
+      editors: [...new Set([...editors, ...added.editors])],
+      kinds: Object.fromEntries(
+        [...new Set([...kinds, ...added.kinds])].map(
+          (name) => [name, this.file.kinds.get(name) ?? {}]
+        )
+      )
+    };
+    await Project.#load(
+      new ProjectFile(
+        this.file.root,
+        {
+          ...this.file.data,
+          ...sections,
+          version: 1
+        },
+        { inMemory: true }
+      ),
+      this.kinds.resolver
+    );
+    await this.file.replace(sections);
   }
 
   assetIgnores(): string[] {
