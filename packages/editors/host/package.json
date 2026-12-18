@@ -61,7 +61,7 @@
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
     "test-types": "tstyche --tsconfig ./test/tsconfig.json",
     "lint": "oxlint src test bench",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p bench/tsconfig.json",
+    "typecheck": "node ../../../scripts/typecheck/run.ts .",
     "bench": "jolly-bench"
   },
   "repository": {

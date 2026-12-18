@@ -17,7 +17,7 @@
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test",
     "bench": "jolly-bench",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p bench/tsconfig.json"
+    "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

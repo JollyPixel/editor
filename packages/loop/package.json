@@ -17,7 +17,7 @@
     "lint": "oxlint src test",
     "bench": "jolly-bench",
     "dev": "vite",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p examples/tsconfig.json"
+    "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

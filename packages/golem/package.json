@@ -26,7 +26,7 @@
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test skill",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p skill/examples/tsconfig.json"
+    "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "repository": {
     "type": "git",

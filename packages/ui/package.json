@@ -37,7 +37,7 @@
     "test:e2e": "playwright test",
     "lint": "oxlint src test examples bench && pnpm run lint:css",
     "lint:css": "stylelint \"src/**/*.ts\" \"examples/**/*.{ts,css}\" --cache",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p examples/tsconfig.json && tsc --noEmit -p bench/tsconfig.json",
+    "typecheck": "node ../../scripts/typecheck/run.ts .",
     "bench": "jolly-bench"
   },
   "publishConfig": {

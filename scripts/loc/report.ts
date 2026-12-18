@@ -1,11 +1,9 @@
 // Import Node.js Dependencies
-import fs from "node:fs";
-import path from "node:path";
 import { parseArgs } from "node:util";
 
 // Import Internal Dependencies
-import { repositoryFiles } from "../workspace/repositoryFiles.ts";
 import { ROOT_DIR } from "../workspace/root.ts";
+import { WorkingTree } from "../workspace/WorkingTree.ts";
 import { CodeFile } from "./CodeFile.ts";
 import { LineTally } from "./LineTally.ts";
 
@@ -24,9 +22,9 @@ const { values } = parseArgs({
   }
 });
 
-const files = repositoryFiles({ untracked: true })
-  .filter((file) => fs.existsSync(path.join(ROOT_DIR, file)))
-  .map((file) => CodeFile.parse(file, fs.readFileSync(path.join(ROOT_DIR, file), "utf8")))
+const tree = new WorkingTree(ROOT_DIR);
+const files = tree.files
+  .map((file) => CodeFile.parse(file, tree.read(file) ?? ""))
   .filter((file) => file !== null);
 const repository = new LineTally(files);
 

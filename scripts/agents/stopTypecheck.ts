@@ -27,6 +27,7 @@ if (!input.stop_hook_active && changed) {
     encoding: "utf8",
     shell: true
   });
+
   if (result.status !== 0) {
     const output = `${result.stdout}${result.stderr}`.trimEnd().split("\n");
     console.error([

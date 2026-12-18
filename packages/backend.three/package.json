@@ -30,7 +30,7 @@
     "test:e2e": "playwright test",
     "lint": "oxlint src test bench scripts examples",
     "bench": "jolly-bench",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p examples/tsconfig.json"
+    "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

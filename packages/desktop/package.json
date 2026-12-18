@@ -18,7 +18,7 @@
     "test-only": "node --test \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node ../../scripts/typecheck/run.ts .",
     "lint": "oxlint src test scripts vite.config.ts forge.config.ts playwright.config.ts"
   },
   "repository": {

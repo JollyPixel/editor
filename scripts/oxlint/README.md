@@ -24,6 +24,10 @@ oxlint's `RuleTester`.
 
 ## Scoped rules
 
+- `import-rendered-elements` (everywhere except `packages/ui`, `test/` and
+  `bench/`): a module that renders a `jolly-*` element in an `html` template or
+  with `createElement` imports `@jolly-pixel/ui/elements/<name>`, which
+  registers it. `oxlint.config.ts` passes the names as `{ elements: string[] }`.
 - `no-top-level-await` (editor, asset and ui `src/`): a top-level `await`
   deadlocks a built editor page while dev works.
 

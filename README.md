@@ -167,12 +167,14 @@ Lint all workspaces with oxlint (the script also checks package exports and CSS)
 $ pnpm run lint
 ```
 
-## 📦 Publishing package
-Each public package has its own `prepublishOnly` script that builds the TypeScript source before publishing.
+### Scripts
+The root `package.json` also runs a few custom scripts from [scripts](./scripts):
 
-```bash
-$ pnpm publish --filter <workspace>
-```
+- `pnpm run build:libraries` - Build only the libraries, faster than a full build
+- `pnpm run typecheck <folder>` - Type-check one folder, such as `packages/ui`
+- `pnpm run inventory` - Update [DEPENDENCIES.md](./DEPENDENCIES.md) after adding or removing a dependency
+- `pnpm run loc` - Count lines of code by kind, category and workspace (`--all` lists every workspace)
+- `pnpm run test:scripts` - Test the scripts themselves
 
 ## 🤖 AI Usage
 

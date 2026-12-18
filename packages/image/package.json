@@ -20,7 +20,7 @@
   "scripts": {
     "prepublishOnly": "tsc -b",
     "build": "tsc -b",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p bench/tsconfig.json",
+    "typecheck": "node ../../scripts/typecheck/run.ts .",
     "test-only": "pnpm run test-only:node && pnpm run test-only:dom",
     "test-only:node": "node --test --test-isolation=none \"test/png/**/*.spec.ts\" \"test/*.spec.ts\"",
     "test-only:dom": "node --import ./test/setup.ts --test --test-isolation=none \"test/raster/**/*.spec.ts\"",

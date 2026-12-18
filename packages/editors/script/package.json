@@ -31,7 +31,7 @@
     "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p bench/tsconfig.json",
+    "typecheck": "node ../../../scripts/typecheck/run.ts .",
     "lint": "oxlint src test bench vite.config.ts playwright.config.ts && pnpm run lint:css",
     "bench": "jolly-bench",
     "lint:css": "stylelint \"src/**/*.ts\" \"public/**/*.css\" --cache"

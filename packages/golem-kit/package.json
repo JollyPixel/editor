@@ -21,7 +21,7 @@
   "scripts": {
     "build": "tsc -b",
     "lint": "oxlint src",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "repository": {
     "type": "git",

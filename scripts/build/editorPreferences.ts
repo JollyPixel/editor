@@ -10,20 +10,17 @@ interface EditorPreferencesModule {
   writeEditorPreferences(root: string): Promise<void>;
 }
 
-async function loadWriter(
-  project: WorkspaceProject
-): Promise<EditorPreferencesModule> {
-  const require = createRequire(path.join(project.directory, "package.json"));
-  const entry = require.resolve("@jolly-pixel/asset-server/node");
-
-  return import(pathToFileURL(entry).href);
-}
-
 const editors = WorkspaceProject.all().filter(
   (project) => project.manifest.jollypixel?.editor?.preferences !== undefined
 );
 
 for (const editor of editors) {
-  const { writeEditorPreferences } = await loadWriter(editor);
+  const require = createRequire(
+    path.join(editor.directory, "package.json")
+  );
+  const entry = require.resolve("@jolly-pixel/asset-server/node");
+  const { writeEditorPreferences }: EditorPreferencesModule = await import(
+    pathToFileURL(entry).href
+  );
   await writeEditorPreferences(editor.directory);
 }
