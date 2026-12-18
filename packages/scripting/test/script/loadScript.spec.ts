@@ -7,6 +7,7 @@ import {
   Behavior,
   isEditorPreview
 } from "@jolly-pixel/ecs";
+import { InputCombination } from "@jolly-pixel/controls";
 import {
   ScriptImportError,
   SourceError
@@ -35,6 +36,15 @@ describe("loadScript", () => {
     assert.strictEqual(typeof MovingPlatform, "function");
     assert.ok((MovingPlatform as typeof Behavior).prototype instanceof Behavior);
     assert.strictEqual(isEditorPreview(MovingPlatform as typeof Behavior), true);
+  });
+
+  test("links controls to the page's own copy", async() => {
+    const module = await loadScript(
+      `import { InputCombination as combination } from "@jolly-pixel/controls";\nexport { combination };\n`,
+      kName
+    );
+
+    assert.strictEqual(module.combination, InputCombination);
   });
 
   test("refuses a script that imports another script", async() => {

@@ -11,8 +11,9 @@ await SCRIPT_IMPORTS.check(code); // throws ScriptImportError
 ## Policies
 
 - `SCRIPT_IMPORTS`: `@jolly-pixel/ecs`, `@jolly-pixel/backend.three`,
-  `@jolly-pixel/physics`, `@jolly-pixel/physics/ecs`, `three`,
-  `three/webgpu`, `three/tsl`, and other scripts by a `./` or `../` path.
+  `@jolly-pixel/controls`, `@jolly-pixel/physics`, `@jolly-pixel/physics/ecs`,
+  `three`, `three/webgpu`, `three/tsl`, and other scripts by a `./` or `../`
+  path.
 - `SHADER_IMPORTS`: `three`, `three/webgpu` and `three/tsl` only.
 
 A dynamic `import()` is always refused. `import.meta` is allowed.

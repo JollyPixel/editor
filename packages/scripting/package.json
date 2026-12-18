@@ -62,6 +62,7 @@
   "dependencies": {
     "@jolly-pixel/asset": "workspace:*",
     "@jolly-pixel/backend.three": "workspace:*",
+    "@jolly-pixel/controls": "workspace:*",
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/physics": "workspace:*",

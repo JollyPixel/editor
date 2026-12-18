@@ -14,6 +14,7 @@ import { ScriptLanguageService } from "#src/language/ScriptLanguageService.ts";
 
 // CONSTANTS
 const kScript = `import { Behavior, SceneProperty } from "@jolly-pixel/ecs";
+import { InputCombination, type InputCondition } from "@jolly-pixel/controls";
 import type { ColliderShape } from "@jolly-pixel/physics";
 import { RigidBody } from "@jolly-pixel/physics/ecs";
 import { Vector3 } from "three";
@@ -28,8 +29,12 @@ export class Player extends Behavior {
   tint = color(1, 0, 0);
   enemy?: Enemy;
   shape?: ColliderShape;
+  jump: InputCondition = InputCombination.key("Space.pressed");
 
   update() {
+    if (!this.jump.evaluate(this.actor.world.input)) {
+      return;
+    }
     this.actor.node.object3D.visible = true;
     this.actor.findComponent(RigidBody)?.body.applyImpulse({ x: 0, y: 1, z: 0 });
   }
