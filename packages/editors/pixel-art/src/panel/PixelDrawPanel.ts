@@ -58,6 +58,7 @@ import {
   applyToolOption,
   DEFAULT_TOOL_OPTIONS,
   readToolOptions,
+  switchTool,
   type ToolOption
 } from "../tools/toolOptions.ts";
 import {
@@ -287,7 +288,18 @@ export class PixelDrawPanel extends LitElement {
     this,
     () => this.canvasManager?.shortcuts ?? null,
     {
-      stepPalette: (offset) => this.#colors.stepPaletteColor(offset)
+      stepPalette: (offset) => this.#colors.stepPaletteColor(offset),
+      switchTool: (mode) => this.#useTool(
+        mode,
+        (canvas) => switchTool(canvas, mode)
+      ),
+      armPicker: () => this.#useTool(
+        "paint",
+        (canvas) => applyToolOption(canvas, {
+          name: "pickColor",
+          value: true
+        })
+      )
     }
   );
   readonly #ambientTheme = new AmbientThemeController(this, {
@@ -592,6 +604,23 @@ export class PixelDrawPanel extends LitElement {
     }
   }
 
+  #useTool(
+    mode: Mode,
+    use: (canvas: PixelArtCanvas) => void
+  ): boolean {
+    const canvas = this.canvasManager;
+    if (
+      canvas === null ||
+      !this.#textures.activeAccess.allows(mode, canvas)
+    ) {
+      return false;
+    }
+
+    this.#editCanvas(use);
+
+    return true;
+  }
+
   #adoptAmbientTheme(
     mode: ResolvedThemeMode
   ): void {
@@ -625,6 +654,7 @@ export class PixelDrawPanel extends LitElement {
           .uvMode=${access.uvMode}
           .fillClip=${access.fillClip}
           .unavailableModes=${canvas?.unavailableModes ?? kNoModes}
+          .shortcuts=${this.#keyboard.labels}
           @mode-change=${(event: CustomEvent<Mode>) => {
             this.#editCanvas((target) => {
               target.mode = event.detail;

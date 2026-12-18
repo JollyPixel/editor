@@ -26,6 +26,7 @@ interface CanvasShortcuts {
   panHeld: boolean;
   lineHeld: boolean;
   snapBypassHeld: boolean;
+  pickHeld: boolean;
   selectAll(): boolean;
   copy(): boolean;
   paste(): boolean;
@@ -71,7 +72,16 @@ set snapBypassHeld(value: boolean)
 
 While `true` in `"uv"` mode, move and resize drags ignore [`grid.snap`](../grid/TextureGrid.md#snapping) and follow the pointer pixel by pixel. Changing it mid-drag updates the preview at once. Bind it to a held key, usually `Alt`.
 
-The setters ignore a value equal to the current one, so auto-repeated keydowns are harmless. A window blur sets them back to `false`, so a key released outside the page does not stay held.
+### `pickHeld`
+
+```ts
+get pickHeld(): boolean
+set pickHeld(value: boolean)
+```
+
+While `true` in `"paint"` or `"fill"` mode, a click [picks a color](../tools/BrushTool.md) instead of painting or filling: left-click into `brush.primary`, right-click into `brush.secondary`. It stays on for every click until set back to `false`, and a click outside the texture does nothing. A stroke already started continues. The other modes ignore it. Bind it to a held key, usually `Alt`; `snapBypassHeld` can share that key because it only acts in `"uv"` mode.
+
+The setters ignore a value equal to the current one, so auto-repeated keydowns are harmless. A mode entered while `panHeld`, `snapBypassHeld` or `pickHeld` is set follows it at once; `lineHeld` has to be set again to arm a line. A window blur sets them back to `false`, so a key released outside the page does not stay held.
 
 ## Intents
 

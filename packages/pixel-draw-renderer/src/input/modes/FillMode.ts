@@ -2,6 +2,7 @@
 import { InteractionMode } from "./InteractionMode.ts";
 import type { PointerPosition } from "../InputActions.ts";
 import type { BrushColorSlot } from "../../tools/Brush.ts";
+import type { BrushTool } from "../../tools/BrushEngine.ts";
 import type { FillEngine } from "../../tools/FillEngine.ts";
 import type {
   BrushHighlightView
@@ -12,6 +13,7 @@ import type {
 } from "../../types.ts";
 
 export interface FillModeOptions {
+  picker: Pick<BrushTool, "pick">;
   fill: FillEngine;
   highlight: BrushHighlightView;
 }
@@ -20,13 +22,16 @@ export class FillMode extends InteractionMode {
   readonly id: Mode = "fill";
   readonly writesPixels = true;
 
+  #picker: Pick<BrushTool, "pick">;
   #fill: FillEngine;
   #highlight: BrushHighlightView;
+  #pickHeld = false;
 
   constructor(
     options: FillModeOptions
   ) {
     super();
+    this.#picker = options.picker;
     this.#fill = options.fill;
     this.#highlight = options.highlight;
   }
@@ -39,13 +44,21 @@ export class FillMode extends InteractionMode {
     slot: BrushColorSlot,
     position: PointerPosition
   ): boolean {
-    this.#fill.run(
-      position.texture.x,
-      position.texture.y,
-      slot
-    );
+    const { x, y } = position.texture;
+    if (this.#pickHeld) {
+      this.#picker.pick(x, y, slot);
+    }
+    else {
+      this.#fill.run(x, y, slot);
+    }
 
     return false;
+  }
+
+  onPickHeldChange(
+    held: boolean
+  ): void {
+    this.#pickHeld = held;
   }
 
   onHover(

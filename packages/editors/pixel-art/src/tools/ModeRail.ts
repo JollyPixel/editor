@@ -10,7 +10,9 @@ import {
   property
 } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
+import type { ShortcutLabels } from "@jolly-pixel/controls";
 import type { Mode } from "@jolly-pixel/pixel-draw.renderer";
+import { SubscriptionController } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/rail";
 
 // Import Internal Dependencies
@@ -18,6 +20,7 @@ import {
   renderIcon,
   type GlyphName
 } from "../shared/icons.ts";
+import type { PixelArtAction } from "../keybindings/PixelArtKeyBindings.ts";
 import { iconStyles } from "../shared/icon.styles.ts";
 import { railButtonStyles } from "../shared/railButton.styles.ts";
 import {
@@ -33,6 +36,7 @@ interface ModeVariant {
   icon: GlyphName;
   label: string;
   offLabel: string;
+  action?: PixelArtAction;
 }
 
 interface ModeToggle {
@@ -44,6 +48,7 @@ interface ModeToggle {
 
 interface ModeItem {
   mode: Mode;
+  action: PixelArtAction;
   icon: GlyphName;
   label: string;
   variant?: ModeVariant;
@@ -55,33 +60,39 @@ interface FlyoutButton {
   label: string;
   pressed?: boolean;
   option: ToolOption;
+  action?: PixelArtAction;
 }
 
 // CONSTANTS
 const kModeItems: ModeItem[] = [
   {
     mode: "move",
+    action: "toolMove",
     icon: "move",
     label: "Move"
   },
   {
     mode: "paint",
+    action: "toolPaint",
     icon: "paint",
     label: "Paint",
     variant: {
       option: "pickColor",
       icon: "eyedropper",
       label: "Pick color",
-      offLabel: "Paint"
+      offLabel: "Paint",
+      action: "toolPickColor"
     }
   },
   {
     mode: "erase",
+    action: "toolErase",
     icon: "eraser",
     label: "Erase"
   },
   {
     mode: "fill",
+    action: "toolFill",
     icon: "fill",
     label: "Fill",
     variant: {
@@ -99,6 +110,7 @@ const kModeItems: ModeItem[] = [
   },
   {
     mode: "select",
+    action: "toolSelect",
     icon: "select",
     label: "Select",
     variant: {
@@ -110,6 +122,7 @@ const kModeItems: ModeItem[] = [
   },
   {
     mode: "uv",
+    action: "toolUv",
     icon: "uv",
     label: "UV"
   }
@@ -148,6 +161,11 @@ export class ModeRail extends LitElement {
         line-height: 11px;
         pointer-events: none;
       }
+
+      .rail-btn.has-flyout .tooltip {
+        top: -4px;
+        transform: translateY(-100%);
+      }
     `
   ];
 
@@ -167,6 +185,10 @@ export class ModeRail extends LitElement {
   declare unavailableModes: ReadonlySet<Mode>;
 
   #hoveredMode: Mode | null = null;
+  readonly #shortcuts = new SubscriptionController<ShortcutLabels<PixelArtAction>>(
+    this,
+    (shortcuts) => [shortcuts.subscribe(() => this.requestUpdate())]
+  );
 
   constructor() {
     super();
@@ -175,6 +197,16 @@ export class ModeRail extends LitElement {
     this.uvMode = true;
     this.fillClip = true;
     this.unavailableModes = new Set();
+  }
+
+  get shortcuts(): ShortcutLabels<PixelArtAction> | null {
+    return this.#shortcuts.current;
+  }
+
+  set shortcuts(
+    shortcuts: ShortcutLabels<PixelArtAction>
+  ) {
+    this.#shortcuts.attach(shortcuts);
   }
 
   #emit<T>(
@@ -196,6 +228,15 @@ export class ModeRail extends LitElement {
     this.requestUpdate();
   }
 
+  #tooltip(
+    label: string,
+    action: PixelArtAction | undefined
+  ): string {
+    return action === undefined ?
+      label :
+      this.shortcuts?.label(label, action) ?? label;
+  }
+
   #flyoutButtons(
     item: ModeItem
   ): FlyoutButton[] {
@@ -206,6 +247,7 @@ export class ModeRail extends LitElement {
       buttons.push({
         icon: on ? item.icon : variant.icon,
         label: on ? variant.offLabel : variant.label,
+        action: on ? undefined : variant.action,
         option: {
           name: variant.option,
           value: !on
@@ -237,12 +279,12 @@ export class ModeRail extends LitElement {
 
     return html`
       <div class="rail-flyout" part="rail-flyout">
-        ${buttons.map(({ icon, label, pressed, option }) => html`
+        ${buttons.map(({ icon, label, pressed, option, action }) => html`
           <button
             class=${classMap({ "rail-btn": true, active: pressed === true })}
             part="rail-flyout-button"
             data-option=${option.name}
-            title=${label}
+            title=${this.#tooltip(label, action)}
             aria-label=${label}
             aria-pressed=${pressed ?? nothing}
             @click=${(event: MouseEvent) => {
@@ -260,7 +302,7 @@ export class ModeRail extends LitElement {
   #renderItem(
     item: ModeItem
   ) {
-    const { mode, icon, label, variant, uvToggle } = item;
+    const { mode, action, icon, label, variant, uvToggle } = item;
     const unavailable = this.unavailableModes.has(mode);
     const flyoutButtons = unavailable ?
       [] :
@@ -293,7 +335,7 @@ export class ModeRail extends LitElement {
           ${showBadge ?
             html`<span class="rail-badge" part="uv-clip-badge">${uvToggle.badge}</span>` :
             nothing}
-          ${flyoutButtons.length === 0 ? html`<span class="tooltip">${label}</span>` : nothing}
+          <span class="tooltip">${this.#tooltip(label, action)}</span>
         </button>
         ${this.#renderFlyout(flyoutButtons)}
       </div>

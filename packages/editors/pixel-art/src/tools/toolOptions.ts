@@ -12,6 +12,12 @@ const kToolOptionModes = {
   selectShape: "select"
 } as const satisfies Record<string, Mode>;
 
+const kVariantOptions: Partial<Record<Mode, ToolOptionName>> = {
+  paint: "pickColor",
+  fill: "fillGlobal",
+  select: "selectShape"
+};
+
 export type ToolOptionName = keyof typeof kToolOptionModes;
 
 const kToolOptionNames = Object.keys(kToolOptionModes) as ToolOptionName[];
@@ -61,6 +67,25 @@ export function writeToolOptions(
   fill.global = options.fillGlobal;
   fill.uvClip = options.fillUvClip;
   select.shape = options.selectShape;
+}
+
+export function switchTool(
+  canvas: PixelArtCanvas,
+  mode: Mode
+): void {
+  if (canvas.mode !== mode) {
+    canvas.mode = mode;
+
+    return;
+  }
+
+  const name = kVariantOptions[mode];
+  if (name !== undefined) {
+    applyToolOption(canvas, {
+      name,
+      value: name !== "pickColor" && !readToolOptions(canvas)[name]
+    });
+  }
 }
 
 export function applyToolOption(

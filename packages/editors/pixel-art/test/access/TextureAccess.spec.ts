@@ -177,6 +177,22 @@ describe("TextureAccess.constrain", () => {
   });
 });
 
+describe("TextureAccess.allows", () => {
+  test("refuses UV mode without UV editing and the modes the canvas refuses", () => {
+    const modes: Mode[] = ["uv", "paint", "select"];
+    const canvas = { unavailableModes: new Set<Mode>(["paint"]) };
+
+    assert.deepEqual(
+      modes.filter((mode) => new TextureAccess("edit", kFull).allows(mode, canvas)),
+      ["uv", "select"]
+    );
+    assert.deepEqual(
+      modes.filter((mode) => new TextureAccess("view", kFull).allows(mode, canvas)),
+      ["select"]
+    );
+  });
+});
+
 describe("TextureAccess.applyTo", () => {
   function makeCanvas(
     mode: Mode

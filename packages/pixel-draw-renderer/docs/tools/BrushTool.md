@@ -7,7 +7,7 @@ canvas.mode = "paint";
 canvas.tools.brush.pickArmed = true;
 ```
 
-When armed in paint mode, left-click picks into the primary color and right-click picks into the secondary color. `Ctrl`+right-click remains a one-shot pick into the primary color when the picker is not armed.
+When armed in paint mode, left-click picks into the primary color and right-click picks into the secondary color. `Ctrl`+right-click remains a one-shot pick into the primary color when the picker is not armed. To pick for as long as a key is held, in paint or fill mode, use [`shortcuts.pickHeld`](../input/CanvasShortcuts.md#pickheld).
 
 ## Types
 

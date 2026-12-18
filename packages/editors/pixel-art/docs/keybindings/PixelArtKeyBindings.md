@@ -33,6 +33,13 @@ The panel binds `keyBindings` while connected and follows its changes.
 
 ```ts
 const PIXEL_ART_KEY_BINDINGS: {
+  toolMove: "p";
+  toolPaint: "b";
+  toolPickColor: "i";
+  toolErase: "e";
+  toolFill: "g";
+  toolSelect: "m";
+  toolUv: "u";
   selectAll: "Mod+a";
   copy: "Mod+c";
   paste: "Mod+v";
@@ -49,6 +56,16 @@ const PIXEL_ART_KEY_BINDINGS: {
 
 type PixelArtAction = keyof typeof PIXEL_ART_KEY_BINDINGS;
 ```
+
+The `tool*` actions switch the tool of the mode rail, which shows their key in
+the tooltip of each button. Pressing the key of the active tool
+again switches its variant: `toolFill` between Neighbor and Global,
+`toolSelect` between Rectangle and Shape, which clears the selection, and
+`toolPaint` cancels an armed picker. `toolPickColor` arms the picker for one
+click in Paint. A tool the texture does not allow ignores its key.
+
+Three held keys are fixed: `Space` pans, `Shift` draws straight lines, and
+`Alt` picks a color in Paint and Fill or ignores the grid snap in UV.
 
 `previousPaletteColor` and `nextPaletteColor` step through the palette slots,
 wrapping at both ends. They work only while the color picker is docked and,

@@ -6,9 +6,14 @@ import type {
 import {
   Keyboard,
   KeyBindingSettings,
+  KeyboardLayoutStore,
+  ShortcutLabels,
   type KeyboardGuard
 } from "@jolly-pixel/controls";
-import type { CanvasShortcuts } from "@jolly-pixel/pixel-draw.renderer";
+import type {
+  CanvasShortcuts,
+  Mode
+} from "@jolly-pixel/pixel-draw.renderer";
 import { inputLayers } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -26,12 +31,14 @@ export interface CanvasHoverChangeDetail {
 
 export type CanvasKeyboardHost = ReactiveControllerHost & EventTarget;
 
-type HeldModifier = "panHeld" | "lineHeld" | "snapBypassHeld";
+type HeldModifier = "panHeld" | "lineHeld" | "snapBypassHeld" | "pickHeld";
 
 export interface CanvasKeyboardControllerOptions {
   keyboard?: Keyboard;
   guard?: KeyboardGuard;
   stepPalette: (offset: number) => boolean;
+  switchTool: (mode: Mode) => boolean;
+  armPicker: () => boolean;
 }
 
 export class CanvasKeyboardController implements ReactiveController {
@@ -39,13 +46,15 @@ export class CanvasKeyboardController implements ReactiveController {
   readonly #shortcuts: () => CanvasShortcuts | null;
   readonly #keyboard: Keyboard;
   readonly #guard: KeyboardGuard;
-  readonly #stepPalette: (offset: number) => boolean;
+  readonly #options: CanvasKeyboardControllerOptions;
   readonly #hoverGuard: KeyboardGuard = {
     blocks: () => !this.#hovering
   };
+  readonly #layout = new KeyboardLayoutStore();
   #keyBindings = new KeyBindingSettings<PixelArtAction>({
     defaults: PIXEL_ART_KEY_BINDINGS
   });
+  #labels = new ShortcutLabels(this.#layout, this.#keyBindings);
   #connected = false;
   #releases: Array<() => void> = [];
   #releaseBindings: (() => void) | null = null;
@@ -63,7 +72,7 @@ export class CanvasKeyboardController implements ReactiveController {
       preventControlKeys: false
     });
     this.#guard = options.guard ?? inputLayers;
-    this.#stepPalette = options.stepPalette;
+    this.#options = options;
     host.addController(this);
   }
 
@@ -75,9 +84,15 @@ export class CanvasKeyboardController implements ReactiveController {
     keyBindings: KeyBindingSettings<PixelArtAction>
   ) {
     this.#keyBindings = keyBindings;
+    this.#labels = new ShortcutLabels(this.#layout, keyBindings);
     if (this.#connected) {
       this.#bind();
     }
+    this.#host.requestUpdate();
+  }
+
+  get labels(): ShortcutLabels<PixelArtAction> {
+    return this.#labels;
   }
 
   hover(
@@ -101,7 +116,8 @@ export class CanvasKeyboardController implements ReactiveController {
     this.#keyboard.on("up", this.#onKeyUp);
     this.#releases.push(
       this.#keyboard.addGuard(this.#guard),
-      this.#keyboard.addGuard(this.#hoverGuard)
+      this.#keyboard.addGuard(this.#hoverGuard),
+      this.#layout.watch(window)
     );
     this.#bind();
   }
@@ -123,7 +139,15 @@ export class CanvasKeyboardController implements ReactiveController {
 
   #bind(): void {
     this.#releaseBindings?.();
+    const { stepPalette, switchTool, armPicker } = this.#options;
     this.#releaseBindings = this.#keyBindings.bind(this.#keyboard, {
+      toolMove: () => switchTool("move"),
+      toolPaint: () => switchTool("paint"),
+      toolPickColor: () => armPicker(),
+      toolErase: () => switchTool("erase"),
+      toolFill: () => switchTool("fill"),
+      toolSelect: () => switchTool("select"),
+      toolUv: () => switchTool("uv"),
       selectAll: () => this.#shortcuts()?.selectAll() ?? false,
       copy: () => this.#shortcuts()?.copy() ?? false,
       paste: () => this.#shortcuts()?.paste() ?? false,
@@ -134,8 +158,8 @@ export class CanvasKeyboardController implements ReactiveController {
       rotateCounterClockwise: () => this.#shortcuts()?.rotate("ccw") ?? false,
       flipHorizontal: () => this.#shortcuts()?.flipHorizontal() ?? false,
       flipVertical: () => this.#shortcuts()?.flipVertical() ?? false,
-      previousPaletteColor: () => this.#stepPalette(-1),
-      nextPaletteColor: () => this.#stepPalette(1)
+      previousPaletteColor: () => stepPalette(-1),
+      nextPaletteColor: () => stepPalette(1)
     });
   }
 
@@ -175,6 +199,7 @@ export class CanvasKeyboardController implements ReactiveController {
     else if (event.key === "Alt") {
       event.preventDefault();
       this.#hold("snapBypassHeld", shortcuts);
+      this.#hold("pickHeld", shortcuts);
     }
   };
 
@@ -190,6 +215,7 @@ export class CanvasKeyboardController implements ReactiveController {
     else if (event.key === "Alt") {
       event.preventDefault();
       this.#release("snapBypassHeld");
+      this.#release("pickHeld");
     }
   };
 }

@@ -37,6 +37,7 @@ export class InteractionRouter implements InputActions {
   #panHeld = false;
   #lineHeld = false;
   #snapBypassHeld = false;
+  #pickHeld = false;
   #isPanning = false;
   onExternalCursorMove: ExternalCursorMoveListener | undefined;
 
@@ -171,6 +172,21 @@ export class InteractionRouter implements InputActions {
     this.#active.onSnapBypassHeldChange(held);
   }
 
+  get pickHeld(): boolean {
+    return this.#pickHeld;
+  }
+
+  set pickHeld(
+    held: boolean
+  ) {
+    if (held === this.#pickHeld) {
+      return;
+    }
+
+    this.#pickHeld = held;
+    this.#active.onPickHeldChange(held);
+  }
+
   onPointerDown(
     slot: BrushColorSlot,
     position: PointerPosition,
@@ -247,9 +263,10 @@ export class InteractionRouter implements InputActions {
     this.#navigate(() => {
       this.#panHeld = false;
     });
-    this.#lineHeld = false;
-    this.#snapBypassHeld = false;
     this.#active.onBlur();
+    this.lineHeld = false;
+    this.snapBypassHeld = false;
+    this.pickHeld = false;
     this.#syncCursor();
   }
 
@@ -298,8 +315,18 @@ export class InteractionRouter implements InputActions {
     previous.onExit();
     this.#active = mode;
     mode.onEnter();
+    this.#handInputTo(mode);
     this.#syncCursor();
     this.#onModeChange?.(mode.id, previous.id);
+  }
+
+  #handInputTo(
+    mode: InteractionMode
+  ): void {
+    mode.onCursorMove(this.#textureCursor);
+    mode.onHover(this.#isNavigating() ? null : this.#hoverPosition);
+    mode.onSnapBypassHeldChange(this.#snapBypassHeld);
+    mode.onPickHeldChange(this.#pickHeld);
   }
 
   #isNavigating(): boolean {

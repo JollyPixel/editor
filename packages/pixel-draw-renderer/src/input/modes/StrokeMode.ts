@@ -53,6 +53,7 @@ export class StrokeMode extends InteractionMode {
   }
 
   onExit(): void {
+    this.#engine.endStroke();
     this.#highlight.hide();
     this.#line.cancel();
   }
@@ -149,10 +150,6 @@ export class StrokeMode extends InteractionMode {
     this.#highlight.refresh();
 
     return true;
-  }
-
-  onBlur(): void {
-    this.#line.cancel();
   }
 
   #paintSource(

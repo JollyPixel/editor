@@ -200,6 +200,7 @@ and two strips.
 - Click uses a slot. Shift click selects the range from the selected slot.
   Double click or F2 edits a slot. Drag moves a slot, or the whole range when
   the slot is in it; Ctrl or Cmd drag copies instead.
+- Picking a color from the canvas deselects the slot and leaves it unchanged.
 - The toolbar adds the active color after the selected slot, ramps between the
   ends of the range (three slots or more), duplicates the range after itself,
   and deletes it. The palette keeps at least one color and at most 256.

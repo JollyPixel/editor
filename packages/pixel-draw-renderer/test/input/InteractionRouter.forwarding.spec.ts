@@ -101,7 +101,8 @@ describe("InteractionRouter", () => {
 
   for (const [modifier, call] of [
     ["lineHeld", "line"],
-    ["snapBypassHeld", "snap-bypass"]
+    ["snapBypassHeld", "snap-bypass"],
+    ["pickHeld", "pick"]
   ] as const) {
     test(`${modifier} reports each change once to the active mode`, () => {
       const { router, modes } = makeRouter();

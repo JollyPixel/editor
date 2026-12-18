@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   applyToolOption,
-  readToolOptions
+  readToolOptions,
+  switchTool
 } from "../../src/tools/toolOptions.ts";
 import { makeToolCanvas } from "./fixtures/toolCanvas.ts";
 
@@ -40,5 +41,38 @@ describe("UI.toolOptions", () => {
 
     assert.equal(state.mode, "paint");
     assert.equal(state.tools.brush.pickArmed, true);
+  });
+
+  for (const [mode, option] of [
+    ["fill", "fillGlobal"],
+    ["select", "selectShape"]
+  ] as const) {
+    test(`switchTool() enters ${mode} first, then cycles ${option}`, () => {
+      const { state, canvas } = makeToolCanvas("paint");
+
+      const variants = [1, 2, 3].map(() => {
+        switchTool(canvas, mode);
+
+        return readToolOptions(canvas)[option];
+      });
+
+      assert.equal(state.mode, mode);
+      assert.deepEqual(variants, [false, true, false]);
+    });
+  }
+
+  test("switchTool() on the active Paint tool disarms the eyedropper", () => {
+    const { state, canvas } = makeToolCanvas("paint");
+    applyToolOption(canvas, {
+      name: "pickColor",
+      value: true
+    });
+
+    switchTool(canvas, "paint");
+    assert.equal(state.tools.brush.pickArmed, false);
+
+    switchTool(canvas, "paint");
+
+    assert.equal(state.tools.brush.pickArmed, false);
   });
 });

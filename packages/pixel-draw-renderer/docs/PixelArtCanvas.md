@@ -131,13 +131,15 @@ set mode(value: Mode)
 | `"select"` | Create or move a selection. | No action. |
 | `"uv"` | Select or drag a visible UV region. | No action. |
 
+While [`shortcuts.pickHeld`](./input/CanvasShortcuts.md#pickheld) is set, paint and fill clicks pick a color instead.
+
 Erase mode is paint mode writing `brush.erase` (transparent unless [`brush.eraseColor`](./tools/Brush.md#types) says otherwise): same brush size, same footprint, same straight line, but neither mouse button paints a brush color and the color picker stays out of reach.
 
 A stroke keeps the color it started with: changing a brush color mid-drag affects the next stroke. A drag belongs to the button that started it. Pressing the other button during the drag does nothing, and releasing the other button does not end it.
 
 Wheel input zooms in every mode. Middle-drag, or left-drag while [`shortcuts.panHeld`](./input/CanvasShortcuts.md#panheld) is set, pans the view. In select and UV modes, a drag that reaches the edge of the canvas edge-pans the view: it scrolls toward the cursor, faster the closer the cursor is to the edge or the further past it, and stops once the texture edge on that side is in view. Any view change during a drag, such as a zoom, moves the drag to the texel under the cursor. In paint and erase modes, `Ctrl`+wheel changes `brush.size` by one pixel per scroll direction; it zooms instead while `shortcuts.panHeld` is set. A touchpad pinch arrives as `Ctrl`+wheel input without a held `Ctrl` key and always zooms. The canvas reads the held `Ctrl` key from the keyboard and mouse events reaching its [`window`](./PixelArtCanvasOptions.md#window) and canvas element.
 
-Leaving paint or erase mode cancels an armed line, and leaving paint mode also cancels the color pick. Leaving select mode clears the selection. Leaving UV mode cancels the current drag and keeps the UV selection.
+Leaving paint or erase mode records the stroke in progress and cancels an armed line, and leaving paint mode also cancels the color pick. Leaving select mode clears the selection. Leaving UV mode cancels the current drag and keeps the UV selection.
 
 ### `textureView` / `pixelsLocked` / `pixelsReadOnly` / `unavailableModes`
 

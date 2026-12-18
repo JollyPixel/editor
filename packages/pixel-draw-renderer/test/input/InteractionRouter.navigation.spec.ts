@@ -25,7 +25,7 @@ describe("InteractionRouter", () => {
 
     assert.strictEqual(router.panHeld, false);
     assert.strictEqual(router.lineHeld, false);
-    assert.deepStrictEqual(modes[0].calls, ["line-held", "blur"]);
+    assert.deepStrictEqual(modes[0].calls, ["line-held", "blur", "line-released"]);
     assert.deepStrictEqual(recorder.cursor, ["grab", "crosshair"]);
   });
 

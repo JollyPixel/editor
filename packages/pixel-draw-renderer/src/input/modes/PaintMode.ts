@@ -6,11 +6,16 @@ import {
 import type { PointerPosition } from "../InputActions.ts";
 import type { BrushColorSlot } from "../../tools/Brush.ts";
 import type { BrushEngine } from "../../tools/BrushEngine.ts";
+import type {
+  BrushHighlightView
+} from "../../rendering/overlays/BrushHighlight.ts";
 
 export type PaintModeOptions = Omit<StrokeModeOptions, "id" | "erase">;
 
 export class PaintMode extends StrokeMode {
   #engine: BrushEngine;
+  #highlight: BrushHighlightView;
+  #pickHeld = false;
 
   constructor(
     options: PaintModeOptions
@@ -21,6 +26,7 @@ export class PaintMode extends StrokeMode {
       erase: false
     });
     this.#engine = options.engine;
+    this.#highlight = options.highlight;
   }
 
   onExit(): void {
@@ -29,7 +35,7 @@ export class PaintMode extends StrokeMode {
   }
 
   highlightSize(): number {
-    return this.#engine.pickArmed ? 1 : super.highlightSize();
+    return this.#picking ? 1 : super.highlightSize();
   }
 
   onPointerDown(
@@ -38,7 +44,7 @@ export class PaintMode extends StrokeMode {
     ctrlKey: boolean
   ): boolean {
     const { x, y } = position.texture;
-    if (this.#engine.pickArmed) {
+    if (this.#picking) {
       this.#engine.pick(x, y, slot);
 
       return false;
@@ -50,5 +56,16 @@ export class PaintMode extends StrokeMode {
     }
 
     return super.onPointerDown(slot, position, ctrlKey);
+  }
+
+  onPickHeldChange(
+    held: boolean
+  ): void {
+    this.#pickHeld = held;
+    this.#highlight.refresh();
+  }
+
+  get #picking(): boolean {
+    return this.#pickHeld || this.#engine.pickArmed;
   }
 }

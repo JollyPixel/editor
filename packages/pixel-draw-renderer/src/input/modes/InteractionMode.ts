@@ -40,6 +40,7 @@ export abstract class InteractionMode {
   onMouseUp(): void {}
   onLineHeldChange(_held: boolean): void {}
   onSnapBypassHeldChange(_held: boolean): void {}
+  onPickHeldChange(_held: boolean): void {}
   onBlur(): void {}
   onCtrlWheel(_delta: number): boolean {
     return false;

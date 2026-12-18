@@ -54,6 +54,14 @@ export class TextureAccess {
     return mode === "uv" && !this.uvMode ? "paint" : mode;
   }
 
+  allows(
+    mode: Mode,
+    canvas: Pick<PixelArtCanvas, "unavailableModes">
+  ): boolean {
+    return this.constrain(mode) === mode &&
+      !canvas.unavailableModes.has(mode);
+  }
+
   applyTo(
     canvas: PixelArtCanvas
   ): void {

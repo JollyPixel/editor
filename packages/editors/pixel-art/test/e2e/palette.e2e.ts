@@ -119,25 +119,19 @@ test("a shift click range ramps from the toolbar and dragging a slot moves it", 
   await expect.poll(() => colors.paletteColor(3)).toEqual(red);
 });
 
-test("Pick color replaces only the selected slot and undo restores it", async({ panel }) => {
+test("Pick color changes the brush and leaves the selected slot alone", async({ panel }) => {
   const { colors } = panel;
   await panel.canvas.seed([{ x: 5, y: 30, color: "#3355ff" }]);
   await panel.modes.select("paint");
   await dock(panel);
   const before = await colors.paletteColor(5);
-  const adjacent = await colors.paletteColor(4);
   await colors.slot(6).click();
   await panel.modes.pick("paint", "Pick color");
   await panel.canvas.click({ x: 5, y: 30 });
-  await expect.poll(() => colors.paletteColor(5)).toEqual({
-    r: 51, g: 85, b: 255, a: 255
-  });
-  expect(await colors.paletteColor(4)).toEqual(adjacent);
   await expect.poll(() => colors.brush()).toEqual({
     primary: "#3355ff", secondary: "#3355ff"
   });
-  await panel.undoButton.click();
-  await expect.poll(() => colors.paletteColor(5)).toEqual(before);
+  expect(await colors.paletteColor(5)).toEqual(before);
 });
 
 test("F2 edits a palette slot and dismissing a picker cancels an uncommitted draft", async({
