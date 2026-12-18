@@ -51,9 +51,10 @@ export const panelStyles = css`
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 50px;
+    box-sizing: border-box;
+    width: calc(46px + var(--jolly-edge-start, var(--jolly-space-1, 4px)));
     flex-shrink: 0;
-    padding: 20px 0;
+    padding: 20px 7px 20px calc(3px + var(--jolly-edge-start, var(--jolly-space-1, 4px)));
     gap: 10px;
     background: var(--color-bg-surface);
     color: var(--color-text);

@@ -90,6 +90,11 @@ export const dockStyles = css`
     --jolly-field-inset-end: var(--jolly-edge-end, var(--jolly-space-1, 4px));
   }
 
+  :host([side="right"]) .column,
+  :host([side="left"]) .secondary {
+    --jolly-edge-start: var(--jolly-space-1, 4px);
+  }
+
   .secondary {
     display: none;
   }
