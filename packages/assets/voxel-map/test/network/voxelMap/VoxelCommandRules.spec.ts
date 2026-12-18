@@ -113,6 +113,27 @@ describe("VoxelCommandRules — state checks", () => {
     assert.strictEqual(admitted(arbiter, command), command);
   });
 
+  test("admits only a chunk size the voxels fit in", () => {
+    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
+    const state = createState();
+    state.world.placeVoxel("Ground", {
+      position: { x: 0, y: 4096, z: 0 },
+      blockId: 1
+    });
+    function rechunked(
+      chunkSize: number
+    ): VoxelMapNetworkCommand {
+      return {
+        ...kHeader,
+        action: "world-rechunked",
+        chunkSize
+      };
+    }
+
+    assert.notStrictEqual(admitted(arbiter, rechunked(32), state), null);
+    assert.strictEqual(admitted(arbiter, rechunked(8), state), null);
+  });
+
   test("a committed world-replace supersedes every recorded voxel", () => {
     const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
     commit(arbiter, voxelSetCmd({ timestamp: 100 }));

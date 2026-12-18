@@ -54,7 +54,6 @@ export type VoxelWriteMode =
   | "replay";
 
 export interface VoxelWriterOptions {
-  chunkSize: number;
   layers: VoxelLayerStack;
   publish: (command: VoxelLayerCommand) => void;
 }
@@ -72,7 +71,6 @@ export class VoxelWriter {
   #recorders = new Set<VoxelEditRecorder>();
   #observers = new Set<VoxelEditRecorder>();
   #suspended = 0;
-  #chunkSize: number;
   #layers: VoxelLayerStack;
   #publish: (command: VoxelLayerCommand) => void;
   #batch: VoxelEditBatch | null = null;
@@ -80,7 +78,6 @@ export class VoxelWriter {
   constructor(
     options: VoxelWriterOptions
   ) {
-    this.#chunkSize = options.chunkSize;
     this.#layers = options.layers;
     this.#publish = options.publish;
   }
@@ -92,12 +89,12 @@ export class VoxelWriter {
       return fn();
     }
 
-    const batch = new VoxelEditBatch(this.#chunkSize);
-    this.#batch = batch;
+    this.#batch = new VoxelEditBatch(this.#layers.chunkSize);
     try {
       return fn();
     }
     finally {
+      const batch = this.#batch;
       this.#batch = null;
       batch.markDirty(this.#layers.toArray());
       this.#flush(batch);
@@ -135,6 +132,16 @@ export class VoxelWriter {
   flush(): void {
     if (this.#batch !== null) {
       this.#flush(this.#batch);
+    }
+  }
+
+  rechunk(
+    chunkSize: number
+  ): void {
+    this.flush();
+    this.#layers.rechunk(chunkSize);
+    if (this.#batch !== null) {
+      this.#batch = new VoxelEditBatch(chunkSize);
     }
   }
 
@@ -242,7 +249,7 @@ export class VoxelWriter {
     writes: readonly VoxelWrite[],
     reach: number
   ): VoxelEditBatchFlush | null {
-    const batch = new VoxelEditBatch(this.#chunkSize);
+    const batch = new VoxelEditBatch(this.#layers.chunkSize);
     const options = {
       track: true,
       reach
@@ -270,7 +277,7 @@ export class VoxelWriter {
 
     const { cells } = patch;
     const partners = patchPartnersByCell(patch);
-    const batch = new VoxelEditBatch(this.#chunkSize);
+    const batch = new VoxelEditBatch(this.#layers.chunkSize);
     const position = { x: 0, y: 0, z: 0 };
     let written = 0;
     try {

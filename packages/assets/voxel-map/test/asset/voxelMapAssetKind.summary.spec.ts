@@ -43,4 +43,27 @@ describe("voxelMapAssetKind summarizeChange", () => {
       "blocks 1 placed, 3 removed, 1 replaced"
     );
   });
+
+  for (const chunkSize of [8, 32]) {
+    test(`compares the voxels of a map re-chunked to ${chunkSize}`, async() => {
+      const handler = voxelMapAssetKind();
+      const before = handler.create("map");
+      before.world.addLayer("ground");
+      before.world.placeLayer("ground", { x: 3, y: 0, z: -5 });
+      for (let x = -20; x < 20; x++) {
+        before.world.placeVoxel("ground", { position: { x, y: 0, z: 0 }, blockId: 1 });
+      }
+      const after = await reloaded(before);
+      after.world.rechunk(chunkSize);
+
+      assert.equal(handler.summarizeChange?.(before, after), null);
+
+      after.world.placeVoxel("ground", { position: { x: 30, y: 0, z: 0 }, blockId: 1 });
+      after.world.placeVoxel("ground", { position: { x: -20, y: 0, z: 0 }, blockId: 2 });
+      assert.equal(
+        handler.summarizeChange?.(before, after),
+        "blocks 1 placed, 1 replaced"
+      );
+    });
+  }
 });

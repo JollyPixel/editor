@@ -31,7 +31,7 @@ Layer, voxel and object edits go through
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `chunkSize` | `number` | `16` | Chunk edge in voxels. Must be a power of two, otherwise a `RangeError` is thrown. |
+| `chunkSize` | `number` | `16` | Chunk edge in voxels. Must be a power of two up to 1024, otherwise a `RangeError` is thrown. |
 | `layers` | `string[]` | `[]` | Layer names added in order; the last one ends up on top. |
 | `blocks` | `BlockDefinition[]` | `[]` | Registered before any command is applied. |
 | `blocksets` | `Iterable<BlocksetDefinition>` | | Blockset links declared up front. |
@@ -144,7 +144,7 @@ interface VoxelLoadOptions {
 [serialized format](../serialization/serialization.md).
 
 `load()` replaces the world and the blockset list and emits `loaded`. It emits no command and leaves `blocks` and the groups alone.
-The document keeps its own `chunkSize`. `options.blocksets` are declared after
+The world takes the `chunkSize` of the snapshot. `options.blocksets` are declared after
 the snapshot. `mergeLayers` collapses the layers as
 [`world.mergeAllLayers()`](../world/VoxelWorld.md) does; an `except`
 name with no matching layer logs a warning.

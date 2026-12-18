@@ -53,7 +53,7 @@ export type VoxelDocumentEvents = BlockDocumentEvents<VoxelCommand>;
 
 export interface VoxelDocumentOptions {
   /**
-   * Chunk edge length in voxels; must be a power of two.
+   * Chunk edge length in voxels; must be a power of two up to 1024.
    * @default 16
    */
   chunkSize?: number;

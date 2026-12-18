@@ -21,7 +21,7 @@ import {
 } from "../../serialization/world.ts";
 
 export interface VoxelTemplatesOptions {
-  chunkSize: number;
+  chunkSize: () => number;
   layer: (name: string) => VoxelLayer | undefined;
   dispatch: (command: VoxelTemplateCommand) => boolean;
   patch: (layerName: string, patch: VoxelPatch) => void;
@@ -74,7 +74,7 @@ export interface VoxelTemplatePlaceOptions {
 
 export class VoxelTemplates implements Iterable<VoxelTemplate> {
   #templates = new Map<string, VoxelTemplate>();
-  #chunkSize: number;
+  #chunkSize: () => number;
   #layer: (name: string) => VoxelLayer | undefined;
   #dispatch: (command: VoxelTemplateCommand) => boolean;
   #patch: (layerName: string, patch: VoxelPatch) => void;
@@ -165,7 +165,7 @@ export class VoxelTemplates implements Iterable<VoxelTemplate> {
     }
 
     return this.define(
-      serializeVoxelTemplate(template.transformed(resolved), this.#chunkSize)
+      serializeVoxelTemplate(template.transformed(resolved), this.#chunkSize())
     );
   }
 
@@ -279,7 +279,7 @@ export class VoxelTemplates implements Iterable<VoxelTemplate> {
     }
 
     this.define({
-      ...serializeVoxelTemplate(template, this.#chunkSize),
+      ...serializeVoxelTemplate(template, this.#chunkSize()),
       id: identity.id,
       name: identity.name
     });

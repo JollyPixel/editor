@@ -77,6 +77,20 @@ describe("VoxelReconciler", () => {
     assert.strictEqual(document.world.voxelAt(kOrigin), undefined);
   });
 
+  test("reverts a pending re-chunk to the size before it", () => {
+    const { document, reconciler, pending } = setup();
+
+    document.world.rechunk(32);
+    document.world.rechunk(8);
+
+    assert.strictEqual(reconciler.revert([pending[1]]), true);
+    assert.strictEqual(document.chunkSize, 32);
+    assert.strictEqual(reconciler.replay(pending[1]), true);
+    assert.strictEqual(document.chunkSize, 8);
+    assert.strictEqual(reconciler.revert(pending), true);
+    assert.strictEqual(document.chunkSize, 16);
+  });
+
   test("reverts a pending removal of a merged cell to both of its shapes", () => {
     const { document, reconciler, pending } = setup();
 

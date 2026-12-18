@@ -191,7 +191,7 @@ describe("VoxelLayer chunk keys", () => {
   it("rejects a non power-of-two chunkSize", () => {
     assert.throws(
       () => makeLayer({ chunkSize: 12 }),
-      /chunkSize must be a power of two, received 12/
+      /chunkSize must be a power of two up to 1024, received 12/
     );
   });
 

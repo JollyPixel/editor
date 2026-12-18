@@ -16,20 +16,17 @@ type StructureCommandOf<TAction extends VoxelLayerStructureCommand["action"]> =
   Extract<VoxelLayerStructureCommand, { action: TAction; }>;
 
 export interface VoxelLayerStructureOptions {
-  chunkSize: number;
   layers: VoxelLayerStack;
   markAllDirty: () => void;
 }
 
 export class VoxelLayerStructure {
-  #chunkSize: number;
   #layers: VoxelLayerStack;
   #markAllDirty: () => void;
 
   constructor(
     options: VoxelLayerStructureOptions
   ) {
-    this.#chunkSize = options.chunkSize;
     this.#layers = options.layers;
     this.#markAllDirty = options.markAllDirty;
   }
@@ -41,7 +38,7 @@ export class VoxelLayerStructure {
       ...options,
       rank: options.rank ?? this.#layers.topRank(),
       order: this.#layers.size,
-      chunkSize: this.#chunkSize
+      chunkSize: this.#layers.chunkSize
     });
     this.#layers.insert(layer);
 

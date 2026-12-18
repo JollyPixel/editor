@@ -144,6 +144,7 @@ describe("ASSET_KINDS", () => {
       { blockset: { tileSize: 0 } },
       { blockset: { defaultSize: { x: 128 } } },
       { voxelmap: { chunkSize: 1.5 } },
+      { voxelmap: { chunkSize: 20 } },
       { voxelmap: { layer: "Ground" } },
       { chunkSize: 8 }
     ]) {

@@ -12,10 +12,12 @@ import {
 } from "@jolly-pixel/console";
 import { Preferences } from "@jolly-pixel/preferences";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
+import { VoxelDocument } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { mapConsole } from "../../src/boot/mapConsole.ts";
 import { EditorState } from "../../src/state/EditorState.ts";
+import { mapAccess } from "../helpers/mapAccess.ts";
 
 // CONSTANTS
 const kChordKeys = "abcdefghijklmnopqrstuvwxyz";
@@ -26,6 +28,8 @@ function openConsole(
 ): CommandConsole {
   const commands = new CommandConsole();
   mapConsole(commands, {
+    access: mapAccess(),
+    editorMap: new VoxelDocument(),
     state: new EditorState({ storage, preferences })
   });
 

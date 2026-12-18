@@ -9,6 +9,7 @@ import {
   isVoxelBlockCommand,
   isVoxelLayerCommand,
   isVoxelMaterialGroupCommand,
+  isVoxelRechunkCommand,
   isVoxelTemplateCommand
 } from "./categories.ts";
 import type {
@@ -35,7 +36,11 @@ export function applyVoxelWorldCommand(
   logger?: VoxelLogger
 ): VoxelWorldCommand | null {
   const { world, blocksets } = target;
-  if (isVoxelLayerCommand(command) || isVoxelTemplateCommand(command)) {
+  if (
+    isVoxelLayerCommand(command) ||
+    isVoxelTemplateCommand(command) ||
+    isVoxelRechunkCommand(command)
+  ) {
     return world.applyCommand(command, logger);
   }
 

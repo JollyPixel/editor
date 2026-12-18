@@ -577,6 +577,39 @@ export class VoxelLayer {
     this.#pendingRemoval.push(...chunks.values());
   }
 
+  rechunk(
+    chunkSize: number
+  ): void {
+    assertPowerOfTwoChunkSize(chunkSize, "VoxelLayer");
+    if (chunkSize === this.#chunkSize) {
+      return;
+    }
+
+    const count = this.voxelCount;
+    const positions = new Int32Array(count * 3);
+    const voxels = new Int32Array(count);
+    const partners = new Int32Array(count);
+    let index = 0;
+    for (const [x, y, z, packed, partner] of this.localVoxels()) {
+      positions[index * 3] = x;
+      positions[(index * 3) + 1] = y;
+      positions[(index * 3) + 2] = z;
+      voxels[index] = packed;
+      partners[index++] = partner;
+    }
+
+    for (const chunk of this.#chunks.values()) {
+      this.#release(chunk);
+    }
+    this.#chunks.clear();
+    this.#pendingRemoval = [];
+    this.#lastChunk = null;
+    this.#chunkSize = chunkSize;
+    this.#chunkShift = Math.log2(chunkSize);
+    this.#chunkMask = chunkSize - 1;
+    this.loadPackedVoxels(positions, voxels, partners);
+  }
+
   #release(
     chunk: VoxelChunk
   ): void {

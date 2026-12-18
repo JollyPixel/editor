@@ -109,7 +109,7 @@ describe("VoxelWorld — chunk size", () => {
   it("rejects a size that is not a power of two", () => {
     assert.throws(
       () => new VoxelWorld(10),
-      /chunkSize must be a power of two, received 10/
+      /chunkSize must be a power of two up to 1024, received 10/
     );
   });
 });

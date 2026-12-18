@@ -52,15 +52,19 @@ type VoxelInverse =
     readonly position: VoxelCoord;
   }
   | { readonly kind: "remove"; readonly layerId: string; }
+  | { readonly kind: "chunk-size"; readonly chunkSize: number; }
   | { readonly kind: "none"; };
 
-type ImageOf = (layerId: string) => LayerImage | undefined;
+interface WorldImage {
+  readonly chunkSize: number;
+  layer(layerId: string): LayerImage | undefined;
+}
 
 export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand> {
   #document: VoxelDocument;
   #inverses = new WeakMap<VoxelMapNetworkCommand, VoxelInverse>();
   #recorded: CellImage[] = [];
-  #images: ReadonlyMap<string, LayerImage>;
+  #image: WorldImage;
   #recorder: VoxelEditRecorder = {
     record: (changes) => {
       for (const { layerId, position, before, beforePartner } of changes) {
@@ -78,7 +82,7 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
     document: VoxelDocument
   ) {
     this.#document = document;
-    this.#images = captureLayerImages(document);
+    this.#image = captureWorldImage(document);
     document.world.addRecorder(
       this.#recorder,
       { includeUnrecorded: true }
@@ -108,13 +112,13 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
     const inverse = isVoxelCellCommand(command) ||
       command.action === "layer-transformed" ?
       { kind: "cells" as const, cells: this.#recorded } :
-      structuralInverse(command, (layerId) => this.#images.get(layerId));
+      structuralInverse(command, this.#image);
     this.#remember(command, inverse);
   }
 
   observe(): void {
     this.#recorded = [];
-    this.#images = captureLayerImages(this.#document);
+    this.#image = captureWorldImage(this.#document);
   }
 
   revert(
@@ -147,10 +151,13 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
 
     const inverse = isVoxelCellCommand(command) ?
       { kind: "cells" as const, cells: this.#cellImages(command) } :
-      structuralInverse(command, (layerId) => {
-        const layer = this.#document.world.findLayerById(layerId);
+      structuralInverse(command, {
+        chunkSize: this.#document.chunkSize,
+        layer: (layerId) => {
+          const layer = this.#document.world.findLayerById(layerId);
 
-        return layer === undefined ? undefined : captureLayerImage(layer);
+          return layer === undefined ? undefined : captureLayerImage(layer);
+        }
       });
     const applied = this.#document.applyCommand(
       command,
@@ -228,6 +235,12 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
           metadata: {}
         }, origin);
         break;
+      case "chunk-size":
+        this.#document.applyCommand({
+          action: "world-rechunked",
+          chunkSize: inverse.chunkSize
+        }, origin);
+        break;
       default:
         break;
     }
@@ -259,11 +272,16 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
 
 function structuralInverse(
   command: VoxelMapNetworkCommand,
-  imageOfLayer: ImageOf
+  before: WorldImage
 ): VoxelInverse | null {
   switch (command.action) {
     case "world-replace":
       return { kind: "none" };
+    case "world-rechunked":
+      return {
+        kind: "chunk-size",
+        chunkSize: before.chunkSize
+      };
     case "added":
       return {
         kind: "remove",
@@ -277,7 +295,7 @@ function structuralInverse(
     case "layer-moved":
     case "updated":
     case "position-updated": {
-      const image = imageOfLayer(command.layerId);
+      const image = before.layer(command.layerId);
       if (image === undefined) {
         return null;
       }
@@ -348,12 +366,17 @@ function captureLayerImage(
   };
 }
 
-function captureLayerImages(
+function captureWorldImage(
   document: VoxelDocument
-): Map<string, LayerImage> {
-  return new Map(
+): WorldImage {
+  const layers = new Map(
     document.world.layers().map(
       (layer) => [layer.id, captureLayerImage(layer)]
     )
   );
+
+  return {
+    chunkSize: document.chunkSize,
+    layer: (layerId) => layers.get(layerId)
+  };
 }

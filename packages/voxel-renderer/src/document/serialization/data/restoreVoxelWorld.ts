@@ -1,7 +1,6 @@
 // Import Internal Dependencies
 import type { VoxelWorld } from "../../world/VoxelWorld.ts";
 import { VoxelTemplate } from "../../world/templates/VoxelTemplate.ts";
-import { inChunkRange } from "../../world/storage/chunkKey.ts";
 import { VOXEL_ABSENT } from "../../world/storage/packedVoxel.ts";
 import type { BlocksetList } from "../../blocksets/BlocksetList.ts";
 import { InvalidVoxelWorldError } from "../errors/InvalidVoxelWorldError.ts";
@@ -22,10 +21,8 @@ export function restoreVoxelWorld(
   world: VoxelWorld,
   blocksets?: BlocksetList
 ): void {
-  assertChunksFit(data, world.chunkSize);
-
   blocksets?.replace(data.blocksets);
-  world.clear();
+  world.clear(data.chunkSize);
 
   for (const layerData of data.layers) {
     const layer = world.restoreLayer({
@@ -39,22 +36,13 @@ export function restoreVoxelWorld(
       properties: layerData.properties
     });
 
-    if (data.chunkSize === world.chunkSize) {
-      for (const chunk of layerData.chunks) {
-        layer.loadPackedChunk(
-          [chunk.cx, chunk.cy, chunk.cz],
-          chunk.cells,
-          chunk.voxels,
-          alignedPartners(chunk)
-        );
-      }
-    }
-    else {
-      const { positions, voxels, partners } = flattenChunks(
-        layerData.chunks,
-        data.chunkSize
+    for (const chunk of layerData.chunks) {
+      layer.loadPackedChunk(
+        [chunk.cx, chunk.cy, chunk.cz],
+        chunk.cells,
+        chunk.voxels,
+        alignedPartners(chunk)
       );
-      layer.loadPackedVoxels(positions, voxels, partners);
     }
   }
 
@@ -150,39 +138,4 @@ function alignedPartners(
   }
 
   return aligned;
-}
-
-function assertChunksFit(
-  data: VoxelWorldData,
-  targetChunkSize: number
-): void {
-  const shift = Math.log2(targetChunkSize);
-  const size = data.chunkSize;
-
-  for (const layer of data.layers) {
-    for (const chunk of layer.chunks) {
-      if (
-        !fits(chunk, size, shift, 0) ||
-        !fits(chunk, size, shift, size - 1)
-      ) {
-        throw new InvalidVoxelWorldError(
-          `layer "${layer.id}", chunk [${chunk.cx},${chunk.cy},${chunk.cz}] ` +
-          `does not fit a world with chunkSize ${targetChunkSize}`
-        );
-      }
-    }
-  }
-}
-
-function fits(
-  chunk: VoxelChunkData,
-  size: number,
-  shift: number,
-  corner: number
-): boolean {
-  return inChunkRange(
-    ((chunk.cx * size) + corner) >> shift,
-    ((chunk.cy * size) + corner) >> shift,
-    ((chunk.cz * size) + corner) >> shift
-  );
 }

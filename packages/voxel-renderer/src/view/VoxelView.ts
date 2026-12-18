@@ -20,7 +20,8 @@ import {
   isBlocksetDocumentCommand,
   isVoxelBlendGroupCommand,
   isVoxelMaterialGroupCommand,
-  isVoxelBlocksetCommand
+  isVoxelBlocksetCommand,
+  isVoxelRechunkCommand
 } from "../document/commands/categories.ts";
 import type {
   VoxelCommand,
@@ -207,6 +208,10 @@ export class VoxelView {
     else if (isVoxelBlendGroupCommand(command)) {
       this.markAllChunksDirty(command.action);
     }
+    else if (isVoxelRechunkCommand(command)) {
+      this.#pipeline.clear();
+      this.#remeshWorld(command.action);
+    }
   };
 
   #onLoaded = (): void => {
@@ -222,8 +227,7 @@ export class VoxelView {
       }
     }
     this.#materials.invalidate();
-    this.#blockLight.invalidate();
-    this.#rebuildAllChunks("load");
+    this.#remeshWorld("load");
     this.requestFrame();
   };
 
@@ -562,6 +566,14 @@ export class VoxelView {
       farDistance: farDistance * chunkSize,
       coarse: CoarseLevels.from(coarseDistances)
     });
+  }
+
+  #remeshWorld(
+    source: string
+  ): void {
+    this.#blockLight.invalidate();
+    this.#materials.blockLight.span.value = this.#blockLight.textures.span;
+    this.#rebuildAllChunks(source);
   }
 
   #rebuildAllChunks(

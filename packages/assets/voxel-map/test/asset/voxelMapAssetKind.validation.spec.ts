@@ -134,7 +134,7 @@ describe("voxelMapAssetKind", () => {
     });
   });
 
-  test("a document saved with another chunk size loads", async() => {
+  test("a document keeps the chunk size it was saved with", async() => {
     const source = new VoxelMapState(32);
     source.world.restoreLayer({ id: "Ground", name: "Ground" });
     source.world.placeVoxel("Ground", {
@@ -146,11 +146,11 @@ describe("voxelMapAssetKind", () => {
 
     foldAssetEvent(handler, state, documentEvent(source));
 
-    assert.equal(state.world.chunkSize, 16);
+    assert.equal(state.world.chunkSize, 32);
     assert.equal(state.world.voxelAt({ x: 20, y: 0, z: -3 })?.blockId, 4);
     const saved = decodeVoxelWorld(await handler.serialize(state));
-    assert.equal(saved.chunkSize, 16);
-    assert.deepEqual(saved.layers[0].chunks.map(({ at }) => at), [[1, 0, -1]]);
+    assert.equal(saved.chunkSize, 32);
+    assert.deepEqual(saved.layers[0].chunks.map(({ at }) => at), [[0, 0, -1]]);
   });
 
   test("serialize round-trips through apply", async() => {

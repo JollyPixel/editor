@@ -12,6 +12,7 @@ import {
   type VoxelLayerCommandAction,
   type VoxelTemplateCommandAction,
   type VoxelBlocksetCommandAction,
+  type VoxelRechunkCommandAction,
   type VoxelWorldCommand
 } from "@jolly-pixel/voxel.renderer";
 import * as z from "zod/mini";
@@ -19,6 +20,7 @@ import * as z from "zod/mini";
 // Import Internal Dependencies
 import {
   anyObjectSchema,
+  chunkSizeSchema,
   tileSizeSchema
 } from "../schema.ts";
 
@@ -152,7 +154,7 @@ const kTemplateSchema = z.object({
   name: z.string(),
   pivot: kVector3Schema,
   properties: z.optional(anyObjectSchema),
-  chunkSize: kPositiveInteger,
+  chunkSize: chunkSizeSchema,
   palette: z.array(z.unknown()),
   chunks: z.array(z.unknown())
 });
@@ -207,9 +209,18 @@ const kBlocksetCommandProperties: Record<
   }
 };
 
+const kRechunkCommandProperties: Record<
+  VoxelRechunkCommandAction,
+  z.core.$ZodLooseShape
+> = {
+  "world-rechunked": {
+    chunkSize: chunkSizeSchema
+  }
+};
+
 export const voxelWorldSchema = z.object({
   version: z.literal(VOXEL_WORLD_VERSION),
-  chunkSize: kPositiveInteger,
+  chunkSize: chunkSizeSchema,
   blocksets: z.array(blocksetDefinitionSchema),
   layers: z.array(z.object({
     palette: z.array(z.unknown()),
@@ -231,6 +242,9 @@ const kVoxelCommandVariants: z.ZodMiniObject[] = [
     ([action, properties]) => commandVariant(action, properties)
   ),
   ...Object.entries(kBlocksetCommandProperties).map(
+    ([action, properties]) => commandVariant(action, properties)
+  ),
+  ...Object.entries(kRechunkCommandProperties).map(
     ([action, properties]) => commandVariant(action, properties)
   )
 ];

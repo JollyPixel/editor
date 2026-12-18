@@ -47,7 +47,10 @@ import {
   type BlocksetAssetKindOptions
 } from "./blocksetAssetKind.ts";
 import { summarizeVoxelChange } from "./summarizeVoxelChange.ts";
-import { tileSizeSchema } from "../network/schema.ts";
+import {
+  chunkSizeSchema,
+  tileSizeSchema
+} from "../network/schema.ts";
 import {
   voxelCommandProtocol,
   voxelWorldSchema
@@ -73,7 +76,7 @@ const kOptionsSchema = z.strictObject({
   })),
   voxelmap: z.optional(z.strictObject({
     chunkSize: z.optional(
-      kPositiveIntegerSchema.check(z.meta({ default: DEFAULT_CHUNK_SIZE }))
+      chunkSizeSchema.check(z.meta({ default: DEFAULT_CHUNK_SIZE }))
     )
   }))
 });

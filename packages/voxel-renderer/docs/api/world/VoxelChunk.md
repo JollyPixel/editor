@@ -32,7 +32,7 @@ space. Methods take local coordinates `lx`, `ly`, `lz` in `0..size - 1`.
 | Property | Type | Description |
 | --- | --- | --- |
 | `cx`, `cy`, `cz` | `number` | Chunk coordinates. |
-| `size` | `number` | Side length in voxels, a power of two. Default `DEFAULT_CHUNK_SIZE` (16). |
+| `size` | `number` | Side length in voxels, a power of two up to 1024. Default `DEFAULT_CHUNK_SIZE` (16). |
 | `voxelCount` | `number` | Stored cells; a merged cell counts once. |
 
 ## Methods

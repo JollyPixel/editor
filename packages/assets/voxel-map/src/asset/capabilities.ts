@@ -36,7 +36,8 @@ export const VOXEL_MAP_CAPABILITIES = defineCapabilities<
       "object-layer-added",
       "object-layer-removed",
       "object-layer-updated",
-      "world-replace"
+      "world-replace",
+      "world-rechunked"
     ]
   },
   {

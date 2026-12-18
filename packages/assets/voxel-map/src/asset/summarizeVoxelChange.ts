@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type {
-  VoxelLayer,
-  VoxelWorld
+import {
+  VOXEL_ABSENT,
+  type VoxelLayer,
+  type VoxelWorld
 } from "@jolly-pixel/voxel.renderer";
 
 interface VoxelChangeCounts {
@@ -9,8 +10,6 @@ interface VoxelChangeCounts {
   removed: number;
   replaced: number;
 }
-
-type LayerChunk = ReturnType<VoxelLayer["chunkAt"]>;
 
 export function summarizeVoxelChange(
   before: VoxelWorld,
@@ -42,40 +41,20 @@ function compareLayers(
   after: VoxelLayer | undefined,
   counts: VoxelChangeCounts
 ): void {
-  for (const chunk of after?.chunks() ?? []) {
-    compareChunks(before?.chunkAt(chunk.cx, chunk.cy, chunk.cz), chunk, counts);
-  }
-  for (const chunk of before?.chunks() ?? []) {
-    if (after?.chunkAt(chunk.cx, chunk.cy, chunk.cz) === undefined) {
-      compareChunks(chunk, undefined, counts);
-    }
-  }
-}
-
-function compareChunks(
-  before: LayerChunk,
-  after: LayerChunk,
-  counts: VoxelChangeCounts
-): void {
-  const sample = after ?? before;
-  if (sample === undefined) {
-    return;
-  }
-
-  const cells = sample.size ** 3;
-  for (let index = 0; index < cells; index++) {
-    const { lx, ly, lz } = sample.fromLinearIndex(index);
-    const had = before?.voxelAt(lx, ly, lz) !== undefined;
-    const has = after?.voxelAt(lx, ly, lz) !== undefined;
-    if (had && has) {
-      if (before?.packedAt(lx, ly, lz) !== after?.packedAt(lx, ly, lz)) {
-        counts.replaced++;
-      }
-    }
-    else if (has) {
+  for (const [x, y, z, packed] of after?.localVoxels() ?? []) {
+    const previous = before?.packedAt(before.localToWorld({ x, y, z })) ??
+      VOXEL_ABSENT;
+    if (previous === VOXEL_ABSENT) {
       counts.placed++;
     }
-    else if (had) {
+    else if (previous !== packed) {
+      counts.replaced++;
+    }
+  }
+  for (const [x, y, z] of before?.localVoxels() ?? []) {
+    const next = after?.packedAt(after.localToWorld({ x, y, z })) ??
+      VOXEL_ABSENT;
+    if (next === VOXEL_ABSENT) {
       counts.removed++;
     }
   }

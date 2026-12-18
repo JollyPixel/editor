@@ -259,7 +259,7 @@ describe("VoxelChunk power-of-two size", () => {
   it("rejects a non power-of-two size", () => {
     assert.throws(
       () => new VoxelChunk([0, 0, 0], 6),
-      /chunkSize must be a power of two, received 6/
+      /chunkSize must be a power of two up to 1024, received 6/
     );
   });
 

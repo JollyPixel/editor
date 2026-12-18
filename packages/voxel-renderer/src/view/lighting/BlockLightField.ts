@@ -58,10 +58,10 @@ interface LightChunk {
 export class BlockLightField {
   readonly grid: LightGrid;
 
+  #world: VoxelWorld;
   #sources: BlockLightSources;
   #scan: LightCellScan;
   #changes: LightChanges;
-  #reach: number;
   #chunks = new Map<LightChunkKey, LightChunk>();
   #stale = true;
   #repainted = false;
@@ -75,6 +75,7 @@ export class BlockLightField {
   ) {
     const { world, sources, visibility } = options;
 
+    this.#world = world;
     this.grid = new LightGrid(world.chunkSize);
     this.#sources = sources;
     this.#scan = new LightCellScan({
@@ -88,11 +89,13 @@ export class BlockLightField {
       visibility,
       grid: this.grid
     });
-    this.#reach = Math.ceil(MAX_LIGHT_LEVEL / this.grid.size);
   }
 
   invalidate(): void {
     this.#stale = true;
+    if (this.grid.resize(this.#world.chunkSize)) {
+      this.#clearChunks();
+    }
   }
 
   repaint(): void {
@@ -245,11 +248,15 @@ export class BlockLightField {
     return keys;
   }
 
-  #relightAll(): Set<LightChunkKey> {
-    const changed = this.#litKeys();
+  #clearChunks(): void {
     this.#chunks.clear();
     this.#lastKey = Number.NaN;
     this.#lastChunk = undefined;
+  }
+
+  #relightAll(): Set<LightChunkKey> {
+    const changed = this.#litKeys();
+    this.#clearChunks();
     this.#changes.settle();
     if (!this.#sources.emits) {
       return changed;
@@ -313,7 +320,7 @@ export class BlockLightField {
   #regionAround(
     sources: ReadonlySet<LightChunkKey>
   ): Set<LightChunkKey> {
-    const reach = this.#reach;
+    const reach = Math.ceil(MAX_LIGHT_LEVEL / this.grid.size);
     const keys = new Set<LightChunkKey>();
 
     for (const key of sources) {

@@ -3,6 +3,10 @@ export * from "./storage/packedVoxel.ts";
 export * from "./editing/voxelPatch.ts";
 export * from "./editing/VoxelPatchBuilder.ts";
 export * from "./storage/VoxelChunk.ts";
+export {
+  CHUNK_SIZES,
+  isChunkSize
+} from "./storage/chunkSize.ts";
 export * from "./VoxelLayer.ts";
 export { rankBetween } from "./layerRank.ts";
 export * from "./VoxelWorld.ts";
