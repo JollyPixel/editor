@@ -1,5 +1,33 @@
 # @jolly-pixel/voxel.renderer
 
+## 10.0.0
+
+### Major Changes
+
+- [#1476](https://github.com/JollyPixel/editor/pull/1476) [`ea7082f`](https://github.com/JollyPixel/editor/commit/ea7082f8d9612dfc2c06dae92487cba545bb4ffa) Thanks [@fraxken](https://github.com/fraxken)! - Change the chunk size of an existing voxel map with `map.rechunk` in the editor console, or `world.rechunk()` in code. Loading a world now takes the chunk size it was saved with; call `world.rechunk()` after loading to keep yours.
+
+### Minor Changes
+
+- [#1479](https://github.com/JollyPixel/editor/pull/1479) [`82d53b6`](https://github.com/JollyPixel/editor/commit/82d53b62ff25f893202f91820f0917668d5c6718) Thanks [@fraxken](https://github.com/fraxken)! - Bind a mesh shader texture to a field another component provides, such as the blocks of a voxel map for a shoreline that follows the terrain. Code that calls `ComponentDefinition.create()` or `ComponentDefinitions.create()` itself must now pass `bindings` or `components`.
+
+- [#1455](https://github.com/JollyPixel/editor/pull/1455) [`aa28c74`](https://github.com/JollyPixel/editor/commit/aa28c743b7cf04f86b22ff060edbb26c806871b2) Thanks [@fraxken](https://github.com/fraxken)! - Set `rendering.singleDrawMaxFaces` to draw small opaque voxel meshes in one call. Studio lets you tune the limit separately for the voxel map preview and each Voxel Map scene component.
+
+- [#1456](https://github.com/JollyPixel/editor/pull/1456) [`5e0ac30`](https://github.com/JollyPixel/editor/commit/5e0ac3045c9b762a8cc2e57469de02b2de4630dd) Thanks [@fraxken](https://github.com/fraxken)! - Group neighbouring voxel chunks with `rendering.regions` to reduce draw calls without changing saved maps. Choose the project's layout in Settings › Project › Game for the editors, Play and exports, or override it per scene component.
+
+- [#1418](https://github.com/JollyPixel/editor/pull/1418) [`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581) Thanks [@fraxken](https://github.com/fraxken)! - Voxel maps now collide as one smooth trimesh per chunk, so bodies no longer bump on block edges; a body starting inside a block falls through. Rapier trimeshes now smooth shared edges and, like Box3D, collide on front faces only. `computeOcclusionMask()` now accepts any `FacePlacement` iterable.
+
+### Patch Changes
+
+- [#1454](https://github.com/JollyPixel/editor/pull/1454) [`7ed6529`](https://github.com/JollyPixel/editor/commit/7ed652997bb5a6e8c9094720fa6fb1484e09fefb) Thanks [@fraxken](https://github.com/fraxken)! - Record draw counts by pass and source, including indirect voxel draws and final presentation. Inspect renderer settings and GPU durations on supported devices in Play with profiler.
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41) Thanks [@fraxken](https://github.com/fraxken)! - Add `@jolly-pixel/profiler` (a bottom profiler dock in 3D editors), `jolly-figure` and strip `actions` on `jolly-pane-group`. Import `StatsRecorder` from it, replace `mountPanel()` with `mountProfiler({ target })`, and match metrics by `id`: labels changed and `RendererMetrics` drops `group`.
+
+- [#1464](https://github.com/JollyPixel/editor/pull/1464) [`ed7a90b`](https://github.com/JollyPixel/editor/commit/ed7a90bb68e562922aaf53e6949fd214a50b201b) Thanks [@fraxken](https://github.com/fraxken)! - Draw chunk outlines together and color them by height to distinguish stacked chunks. Set `chunkBoundsColor` to use one color for all outlines. Raycasts now ignore the outlines.
+- Updated dependencies [[`8bc8807`](https://github.com/JollyPixel/editor/commit/8bc88073c2d183375979872c7f24e67cd953801e), [`479f8b5`](https://github.com/JollyPixel/editor/commit/479f8b56787f8059f895761a2dc06017327a2af1), [`b1e88a6`](https://github.com/JollyPixel/editor/commit/b1e88a6c699336214249faefdcafa2148155c92c), [`42f7812`](https://github.com/JollyPixel/editor/commit/42f7812cecd3d88bb5ac3f7ac660fb4bbb1e9d86), [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2), [`7ed6529`](https://github.com/JollyPixel/editor/commit/7ed652997bb5a6e8c9094720fa6fb1484e09fefb), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`1602aea`](https://github.com/JollyPixel/editor/commit/1602aeaed50fd588bb6384ee38a000146d4c1582), [`03f9398`](https://github.com/JollyPixel/editor/commit/03f9398efbe95b7753b39d9e0b9eb87c83bb15f5), [`1eb90e6`](https://github.com/JollyPixel/editor/commit/1eb90e621762d243f216af56c51f07ac2d7cd343), [`0290092`](https://github.com/JollyPixel/editor/commit/029009273d4bc4a38b3e4ffd3d51928ef28806d5), [`82d53b6`](https://github.com/JollyPixel/editor/commit/82d53b62ff25f893202f91820f0917668d5c6718), [`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581)]:
+  - @jolly-pixel/backend.three@3.0.0
+  - @jolly-pixel/ecs@2.0.0
+  - @jolly-pixel/physics@3.0.0
+
 ## 9.1.0
 
 ### Minor Changes

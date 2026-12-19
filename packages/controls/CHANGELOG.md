@@ -1,5 +1,11 @@
 # @jolly-pixel/controls
 
+## 4.1.1
+
+### Patch Changes
+
+- [#1444](https://github.com/JollyPixel/editor/pull/1444) [`0290092`](https://github.com/JollyPixel/editor/commit/029009273d4bc4a38b3e4ffd3d51928ef28806d5) Thanks [@fraxken](https://github.com/fraxken)! - A key that runs a `Keyboard` binding no longer reads as held until it is released, and `OrbitFlyCamera` ignores its fly and look keys while Ctrl or Meta is held, so shortcuts such as Ctrl+Z no longer move the camera.
+
 ## 4.1.0
 
 ### Minor Changes

@@ -1,5 +1,43 @@
 # @jolly-pixel/ui
 
+## 6.0.0
+
+### Major Changes
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41) Thanks [@fraxken](https://github.com/fraxken)! - Add `@jolly-pixel/profiler` (a bottom profiler dock in 3D editors), `jolly-figure` and strip `actions` on `jolly-pane-group`. Import `StatsRecorder` from it, replace `mountPanel()` with `mountProfiler({ target })`, and match metrics by `id`: labels changed and `RendererMetrics` drops `group`.
+
+### Minor Changes
+
+- [#1422](https://github.com/JollyPixel/editor/pull/1422) [`f431796`](https://github.com/JollyPixel/editor/commit/f431796938c3f29bc43808549e5d05817c85bee4) Thanks [@fraxken](https://github.com/fraxken)! - A right dock mirrors a left dock: fields and labels sit flush against its resize handle and stop a space short of the window edge. Add `--jolly-field-label-gap` to set the space before a field label.
+
+- [#1448](https://github.com/JollyPixel/editor/pull/1448) [`caae86d`](https://github.com/JollyPixel/editor/commit/caae86d99005023cf9ae42e917d2dc3535b39159) Thanks [@fraxken](https://github.com/fraxken)! - Snap voxel-model drags and tune the steps from a toolbar popover; the Size tool moves only the side you pull. `TransformControls` takes `extent` and `snap.scaleGrid`, `snap.rotate` rounds the resulting angle, and `PopoverController` takes `keepWhileEditing`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a) Thanks [@fraxken](https://github.com/fraxken)! - Editor toolbar: a searchable asset breadcrumb, a History list, a read-only banner and one More actions menu. `jolly-dock-layout` zeroes `--jolly-edge-start`/`--jolly-edge-end` beside an expanded dock; `ContextMenuItem` takes a `shortcut`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e) Thanks [@fraxken](https://github.com/fraxken)! - Scene, voxel-map and voxel-model view controls move to the editor toolbar. `ContextMenuItem` takes `checked`, `PopoverController` reports hover opens and calls `onPin`, and `--jolly-button-pressed-bg` styles a pressed `jolly-button`.
+
+- [#1413](https://github.com/JollyPixel/editor/pull/1413) [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663) Thanks [@fraxken](https://github.com/fraxken)! - Open an editor in its own window by dragging its tab out, with Ctrl+Shift+O or from the asset browser. `jolly-tab` gains `detachable` and `detached`, and a busy tab draws a line: style `::part(loading)` instead of `::part(busy)`.
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2) Thanks [@fraxken](https://github.com/fraxken)! - Captures record frames, render passes and long tasks; read, summarize or compare them with `parseCapture` and `compareCaptures`, and download them with `downloadCaptureTrace`. Play can stream to the Debug tab. Read the heap metric as `heap`, in bytes, themed by `--jolly-stats-heap`.
+
+- [#1472](https://github.com/JollyPixel/editor/pull/1472) [`2918517`](https://github.com/JollyPixel/editor/commit/29185176def299daad3bfbbc259b360d52950971) Thanks [@fraxken](https://github.com/fraxken)! - `jolly-context-menu` has a `gap` property that sets its distance from its point or trigger, and `PopoverController` takes `gap` as a callback. The editor toolbar menus now sit as far from their button as the snapping popover.
+
+### Patch Changes
+
+- [#1443](https://github.com/JollyPixel/editor/pull/1443) [`15646fb`](https://github.com/JollyPixel/editor/commit/15646fbad577d4229fe2554067e41ac4bba68858) Thanks [@fraxken](https://github.com/fraxken)! - Clicking the information button of a `jolly-control` now always opens its description, instead of sometimes closing the one hovering had just opened.
+
+- [#1483](https://github.com/JollyPixel/editor/pull/1483) [`1f6f75c`](https://github.com/JollyPixel/editor/commit/1f6f75c179458138e4b1d846906580ed45c209fd) Thanks [@fraxken](https://github.com/fraxken)! - The pixel-art tool rail now has the same gap on both sides of its buttons in the studio. Panes in a right dock, in the second column of a left dock or in a floating window read `--jolly-edge-start` as `--jolly-space-1`, even on a page that sets it to `0px`.
+
+- [#1411](https://github.com/JollyPixel/editor/pull/1411) [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379) Thanks [@fraxken](https://github.com/fraxken)! - Number fields, sliders and points keep values inside `min`/`max` and can reach a bound off the step grid. Tree keyboard moves skip the moved branch's rows. OKHSL and OKHSV no longer give NaN at the ends of lightness.
+
+- [#1473](https://github.com/JollyPixel/editor/pull/1473) [`756de2e`](https://github.com/JollyPixel/editor/commit/756de2e57aebae9da01c74e09941dde4cc1aa980) Thanks [@fraxken](https://github.com/fraxken)! - Axis letters of vector and quaternion fields now line up with their values.
+- Updated dependencies [[`f10ca1a`](https://github.com/JollyPixel/editor/commit/f10ca1ab43e787763c031ab16017385dc67e62dc), [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e), [`42f7812`](https://github.com/JollyPixel/editor/commit/42f7812cecd3d88bb5ac3f7ac660fb4bbb1e9d86), [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294), [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e)]:
+  - @jolly-pixel/math@1.2.0
+  - @jolly-pixel/network@8.1.0
+  - @jolly-pixel/profiler@1.1.0
+  - @jolly-pixel/color@3.0.1
+  - @jolly-pixel/utils@1.2.0
+
 ## 5.1.0
 
 ### Minor Changes
