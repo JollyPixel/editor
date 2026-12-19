@@ -92,6 +92,11 @@ export interface RestoredFrom {
 export interface UpdateAssetInput extends PayloadWriteOptions {
   assetId: string;
   /**
+   * SHA-256 of `data` as lowercase hex, for a caller that already hashed it.
+   * @default computed from `data`
+   */
+  hash?: string;
+  /**
    * The tag whose content this update brings back. Audit data only.
    */
   restoredFrom?: RestoredFrom;

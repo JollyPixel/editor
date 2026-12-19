@@ -12,7 +12,6 @@ import {
   Ok,
   type Result
 } from "@openally/result";
-import { sha256Hex } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import {
@@ -24,6 +23,7 @@ import {
   type AssetInlineContent
 } from "./AssetEvents.schema.ts";
 import { upcastLegacyWriteData } from "./legacyInlineContent.ts";
+import { writeOwnedData } from "./writeOwnedData.ts";
 
 // CONSTANTS
 export const ASSET_EVENT_PREFIX = "asset.";
@@ -238,59 +238,28 @@ export function partRefs(
   return refs;
 }
 
-export async function writeData(
+export function writeData(
   path: string,
   kind: string,
   data: Uint8Array,
   dependencies: readonly AssetReferenceData[] = [],
   parts?: AssetPartsWrite
 ): Promise<AssetWriteData> {
-  const size = data.byteLength;
-  const snapshot = new Uint8Array(data);
-  const references = dependencies.map((reference) => {
-    return {
-      id: reference.id,
-      kind: reference.kind
-    };
-  });
+  const written = new Map<string, Uint8Array>();
+  for (const [partId, part] of parts?.written ?? []) {
+    written.set(partId, new Uint8Array(part));
+  }
 
-  return {
+  return writeOwnedData({
     path,
     kind,
-    hash: await sha256Hex(snapshot),
-    size,
-    content: {
-      type: "inline",
-      data: snapshot
-    },
-    ...(parts === undefined ? {} : { parts: await partEntries(parts) }),
-    dependencies: references
-  };
-}
-
-async function partEntries(
-  parts: AssetPartsWrite
-): Promise<Record<string, AssetPartEntry>> {
-  const entries: Array<[string, AssetPartEntry]> = [];
-  for (const [partId, ref] of parts.kept ?? []) {
-    entries.push([partId, {
-      hash: ref.hash,
-      size: ref.size,
-      at: ref.at
-    }]);
-  }
-  for (const [partId, data] of parts.written) {
-    const snapshot = new Uint8Array(data);
-    entries.push([partId, {
-      hash: await sha256Hex(snapshot),
-      size: snapshot.byteLength,
-      content: {
-        type: "inline",
-        data: snapshot
+    data: new Uint8Array(data),
+    dependencies,
+    parts: parts === undefined ?
+      undefined :
+      {
+        written,
+        kept: parts.kept
       }
-    }]);
-  }
-
-  return Object.fromEntries(entries);
+  });
 }
-

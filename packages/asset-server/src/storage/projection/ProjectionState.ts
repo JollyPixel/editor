@@ -197,15 +197,15 @@ function validRecord<const TSchema extends Schema>(
 }
 
 function sortedRecord<TValue>(
-  map: Map<string, TValue>
+  map: ReadonlyMap<string, TValue>
 ): Record<string, TValue> {
-  return Object.fromEntries(
-    [...map.entries()].sort(([left], [right]) => {
-      if (left === right) {
-        return 0;
-      }
+  const record: Record<string, TValue> = Object.create(null);
+  for (const key of [...map.keys()].sort()) {
+    const value = map.get(key);
+    if (value !== undefined) {
+      record[key] = value;
+    }
+  }
 
-      return left < right ? -1 : 1;
-    })
-  );
+  return record;
 }

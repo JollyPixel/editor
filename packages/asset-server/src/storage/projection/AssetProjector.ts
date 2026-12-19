@@ -501,7 +501,7 @@ export class AssetProjector extends Emitter<
   async #readContent(
     fold: AssetFold
   ): Promise<Uint8Array> {
-    const data = await fold.read(this.#source);
+    const data = await fold.borrow(this.#source);
     if (data === null) {
       throw new Error("asset content is neither held nor projected");
     }

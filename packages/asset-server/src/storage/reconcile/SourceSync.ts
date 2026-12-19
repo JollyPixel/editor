@@ -47,6 +47,7 @@ export interface SourceSyncOptions extends ReconcilePolicy {
 
 export class SourceSync {
   #projector: AssetProjector;
+  #writer: AssetWriter;
   #reconciler: Reconciler;
   #watcher: SourceWatcher;
   #onStart: boolean;
@@ -59,6 +60,7 @@ export class SourceSync {
     options: SourceSyncOptions
   ) {
     this.#projector = options.projector;
+    this.#writer = options.writer;
     this.#onStart = options.onStart ?? true;
     this.#watch = options.watch ?? true;
     this.#afterPass = options.afterPass;
@@ -105,6 +107,7 @@ export class SourceSync {
         (error) => this.#logFailure(error)
       );
       await this.#projector.flush();
+      await this.#writer.flush();
     }
 
     await this.#afterPass();
