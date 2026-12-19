@@ -33,7 +33,7 @@ describe("font room", () => {
     const { document } = fontDocumentKind().syncDocument(room);
     await server.connect("A");
     for (const message of server.take<Typeface | null>("A")) {
-      room.deliver(message);
+      room.receive(message);
     }
 
     assert.deepEqual(document.typeface, decodeTypeface(content));

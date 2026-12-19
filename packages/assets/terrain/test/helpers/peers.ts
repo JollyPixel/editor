@@ -81,7 +81,7 @@ export function terrainPeers() {
       }
       for (const [clientId, { room }] of peers) {
         for (const message of server.take<TerrainManifest>(clientId)) {
-          room.deliver(message);
+          room.receive(message);
           delivered = true;
         }
       }

@@ -29,7 +29,7 @@ describe("PeerRoster people", () => {
     harness.addPeer("client-b", { profile: { username: "Alan", peerId: "a" } });
     harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.deepStrictEqual(
       harness.peers().map(({ clientId }) => clientId),
@@ -57,7 +57,7 @@ describe("PeerRoster people", () => {
       presence: { activity: { label: "Placing trees" } }
     });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.deepStrictEqual(
       harness.peers().map(({ clientId, activity }) => [clientId, activity]),

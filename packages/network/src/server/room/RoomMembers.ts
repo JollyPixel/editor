@@ -24,12 +24,6 @@ export interface RoomMemberSnapshot {
   presence: PeerMetadata;
 }
 
-export interface RoomSendOptions extends SendOptions {
-  event?: string;
-  unreadable?: SerializedEnvelope;
-  excludeClientId?: string;
-}
-
 export class RoomMembers {
   #members = new Map<string, PeerRecord>();
   #rights: RightsGate;
@@ -90,53 +84,63 @@ export class RoomMembers {
     role: string
   ): RoomMemberSnapshot[] {
     const withPresence = this.#canRead(role, PRESENCE_EVENT);
-
-    return [...this.#members].map(([clientId, record]) => {
-      return {
-        clientId,
+    const snapshot: RoomMemberSnapshot[] = [];
+    for (const record of this.#members.values()) {
+      snapshot.push({
+        clientId: record.handle.id,
         role: record.identity.role,
         profile: record.profile,
         presence: withPresence ? record.presence.values : {}
-      };
-    });
+      });
+    }
+
+    return snapshot;
   }
 
   send(
     message: SerializedEnvelope,
-    options: RoomSendOptions = {}
+    event?: string,
+    excludeClientId?: string,
+    options?: SendOptions
   ): void {
-    const {
-      event,
-      unreadable,
-      excludeClientId,
-      compress
-    } = options;
-    const sendOptions: SendOptions = { compress };
+    for (const record of this.#members.values()) {
+      if (
+        record.handle.id !== excludeClientId &&
+        this.#canRead(record.identity.role, event)
+      ) {
+        message.sendTo(record.handle, options);
+      }
+    }
+  }
+
+  sendRedacted(
+    message: SerializedEnvelope,
+    redacted: SerializedEnvelope,
+    event: string,
+    excludeClientId: string
+  ): void {
     for (const record of this.#members.values()) {
       if (record.handle.id === excludeClientId) {
         continue;
       }
 
-      if (this.#canRead(record.identity.role, event)) {
-        message.sendTo(record.handle, sendOptions);
-      }
-      else {
-        unreadable?.sendTo(record.handle);
-      }
+      const readable = this.#canRead(record.identity.role, event);
+      (readable ? message : redacted).sendTo(record.handle);
     }
   }
 
   sendTo(
     clientId: string,
     message: SerializedEnvelope,
-    options: Pick<RoomSendOptions, "event" | "compress"> = {}
+    event?: string,
+    options?: SendOptions
   ): void {
     const record = this.#members.get(clientId);
     if (
       record !== undefined &&
-      this.#canRead(record.identity.role, options.event)
+      this.#canRead(record.identity.role, event)
     ) {
-      message.sendTo(record.handle, { compress: options.compress });
+      message.sendTo(record.handle, options);
     }
   }
 

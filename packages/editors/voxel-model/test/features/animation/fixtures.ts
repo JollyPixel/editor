@@ -3,17 +3,13 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type { ReactiveControllerHost } from "lit";
-import { Emitter } from "@openally/emitt";
 import { AnimationDocument } from "@jolly-pixel/asset.voxel-animation/client";
 import {
   BlockTransform,
   ModelDocument
 } from "@jolly-pixel/asset.voxel-model/client";
-import {
-  RoomGrants,
-  type Right,
-  type RoomEventMap
-} from "@jolly-pixel/network/client";
+import { RoomGrants } from "@jolly-pixel/network/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import {
@@ -39,21 +35,6 @@ import {
 import { modelAccess } from "../../fixtures/modelAccess.ts";
 import { ANIMATION_SET_CAPABILITY_TABLE } from "#src/access/AnimationSetAccess.ts";
 
-export class FakeSetRoom extends Emitter<RoomEventMap> {
-  readonly clientId = "local";
-
-  #right: Right = "write";
-
-  can(): Right {
-    return this.#right;
-  }
-
-  restrict(): void {
-    this.#right = "read";
-    this.emit("rights");
-  }
-}
-
 export function createHost(): ReactiveControllerHost & { updates: number; } {
   const host = {
     updates: 0,
@@ -70,7 +51,7 @@ export function createHost(): ReactiveControllerHost & { updates: number; } {
 
 function createSource(
   set: AnimationDocument,
-  room: FakeSetRoom
+  room: FakeRoom
 ): AnimationSetSource {
   return {
     open: () => {
@@ -112,7 +93,7 @@ export function createAnimatedModel(
     set.writeKey(clipId, "Body/Arm", "position", { tick, value: { x, y: 0, z: 0 }, interpolation: "linear" });
   }
   const history = createEditorHistory({ document });
-  const setRoom = new FakeSetRoom();
+  const setRoom = new FakeRoom();
   const source = createSource(set, setRoom);
   const access = modelAccess();
   const animations = new AnimationLibrary({ document, source, access });

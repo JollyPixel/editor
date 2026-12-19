@@ -128,6 +128,13 @@ export class ClientSessions {
     return next;
   }
 
+  busy(
+    clientId: string,
+    lane: string
+  ): boolean {
+    return this.#queues.get(clientId)?.has(lane) === true;
+  }
+
   idle(
     clientId: string
   ): boolean {

@@ -119,7 +119,7 @@ describe("script convergence", () => {
     };
 
     for (const version of [8, 9]) {
-      alice.room.deliver({
+      alice.room.receive({
         type: "command",
         version,
         data: misfit

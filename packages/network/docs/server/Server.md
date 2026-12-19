@@ -80,11 +80,14 @@ The server encodes every message it sends once per broadcast, with
 when the message holds bytes. Extension hooks receive the client as a
 `ClientHandle`, `{ id, send }`, whose `send` encodes its argument.
 `SendOptions` come from the extension's send and reach `sendFrame` unchanged.
-`compress: true` asks the transport to compress a binary frame; text frames
-follow the transport's own rule.
+`compress: true` asks the transport to compress a binary frame that reaches its
+threshold; text frames follow the transport's own rule.
 
 Returns a session with `receive(raw)` and `close()`.
-Activity is ordered per connection and room.
+Activity is ordered per connection and room. `receive` handles a message
+before it returns, and returns nothing, when the room has no activity pending
+and its handling is synchronous. Otherwise it returns a promise that settles
+once the message is handled.
 
 `close()` drops later activity, waits for the activity already queued, then
 leaves every room, so peers receive `peer-left`. It waits at most 10 seconds:

@@ -197,7 +197,7 @@ describe("CatalogClient.connect", () => {
     const client = await connecting;
 
     assert.deepEqual(source.names, [CATALOG_ROOM]);
-    assert.strictEqual(room.joined, true);
+    assert.strictEqual(room.joins, 1);
     assert.strictEqual(client.record("a1")?.path, "textures/a.pixelart");
   });
 
@@ -211,7 +211,7 @@ describe("CatalogClient.connect", () => {
     t.mock.timers.tick(100);
 
     await assert.rejects(connecting, CatalogUnavailableError);
-    assert.strictEqual(room.left, true);
+    assert.strictEqual(room.leaves, 1);
   });
 
   test("rejects with the abort reason and leaves the room when aborted", async() => {
@@ -226,6 +226,6 @@ describe("CatalogClient.connect", () => {
     controller.abort(reason);
 
     await assert.rejects(connecting, (error) => error === reason);
-    assert.strictEqual(room.left, true);
+    assert.strictEqual(room.leaves, 1);
   });
 });

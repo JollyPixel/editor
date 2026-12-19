@@ -182,7 +182,7 @@ describe("RoomFieldLocks — change notification", () => {
       changes++;
     });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.equal(changes, 1);
   });
@@ -190,7 +190,7 @@ describe("RoomFieldLocks — change notification", () => {
   test("publishes nothing until it claims, the join carries its presence", () => {
     const { harness } = createLocks();
 
-    harness.emit("sync");
+    harness.sync();
     joinPeer(harness, "ada");
 
     assert.deepEqual(harness.published, []);

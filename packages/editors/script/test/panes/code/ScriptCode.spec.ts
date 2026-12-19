@@ -8,22 +8,22 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { ScriptDocument } from "@jolly-pixel/asset.script/client";
-import { FakeNetwork } from "@jolly-pixel/network/testing";
+import {
+  FakeNetwork,
+  FakeRoom
+} from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import "#src/panes/code/ScriptCode.ts";
 import { ScriptCollaboration } from "#src/collaboration/ScriptCollaboration.ts";
-import {
-  FakeScriptRoom,
-  scriptGrants
-} from "../../helpers/scriptAccess.ts";
+import { scriptGrants } from "../../helpers/scriptAccess.ts";
 
 // CONSTANTS
 const kSource = "let a = 1;\n";
 const kLongSource = "let a = 1;\n".repeat(200);
 
 async function mountCode(
-  room: FakeScriptRoom,
+  room: FakeRoom,
   source = kSource
 ) {
   const script = new ScriptDocument();
@@ -70,12 +70,12 @@ describe("ScriptCode", () => {
   });
 
   test("a reader's typing leaves the script alone until the role may edit", async() => {
-    const room = new FakeScriptRoom("read");
+    const room = new FakeRoom({ right: "read" });
     const { script, code, textarea } = await mountCode(room);
 
     typeAtStart(textarea, "x");
     const asReader = [script.text, textarea.value, textarea.readOnly];
-    room.allow();
+    room.changeRights("write");
     await code.updateComplete;
     typeAtStart(textarea, "x");
 
@@ -84,7 +84,7 @@ describe("ScriptCode", () => {
   });
 
   test("revealPosition puts the caret at a line and column", async() => {
-    const room = new FakeScriptRoom("read");
+    const room = new FakeRoom({ right: "read" });
     const { code, textarea } = await mountCode(room);
 
     code.revealPosition({ line: 0, column: 4 });
@@ -93,7 +93,7 @@ describe("ScriptCode", () => {
   });
 
   test("focusing the source after scrolling keeps the scroll position", async() => {
-    const room = new FakeScriptRoom("write");
+    const room = new FakeRoom({ right: "write" });
     const { code, textarea } = await mountCode(room, kLongSource);
     const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
     assert.ok(scroller);
@@ -106,7 +106,7 @@ describe("ScriptCode", () => {
   });
 
   test("focusEditor scrolls the caret into view", async() => {
-    const room = new FakeScriptRoom("write");
+    const room = new FakeRoom({ right: "write" });
     const { code, textarea } = await mountCode(room, kLongSource);
     const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
     assert.ok(scroller);

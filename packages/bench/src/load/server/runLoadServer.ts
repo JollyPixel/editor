@@ -16,7 +16,7 @@ export function runLoadServer(
   httpServer: Server,
   close: () => void | Promise<void>
 ): void {
-  const probe = new ServerProbe();
+  const probe = new ServerProbe(httpServer);
 
   process.on("message", (command: ServerCommand) => {
     if (command.type === "mark") {

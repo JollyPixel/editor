@@ -22,6 +22,7 @@ import {
   CATALOG_RESTORE,
   CATALOG_UNTAG
 } from "@jolly-pixel/asset-server/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import { EditorToolbarSources } from "#src/ui/EditorToolbarSources.ts";
@@ -31,7 +32,6 @@ import { EditorAccess } from "#src/session/EditorAccess.ts";
 import type { VersionHistory } from "#src/ui/VersionHistory.ts";
 import {
   FakeClient,
-  FakeRoom,
   fakeDocumentKind,
   record
 } from "../helpers/rooms.ts";
@@ -148,7 +148,7 @@ describe("EditorToolbar", () => {
   });
 
   test("shows View only while the role cannot write the target, and hides it once it can", async() => {
-    const room = new FakeRoom("target");
+    const room = new FakeRoom({ id: "target" });
     room.right = "read";
     const access = new EditorAccess({
       target: room,

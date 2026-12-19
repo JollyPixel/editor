@@ -33,7 +33,13 @@ const suite = defineSuite("network / ServerRoom fan-out", async(bench) => {
   for (const rights of kRightsModes) {
     for (const members of kMemberCounts) {
       const room = await joinedRoom(members, rights, logger);
+      const replying = await joinedRoom(members, rights, logger, "sender");
       const command = strokeCommand(kVariants - 1);
+      const latecomer = {
+        handle: new ConnectedClient(new SinkHandle("latecomer")),
+        identity: createIdentity("latecomer"),
+        presence: cursorPatch(0)
+      };
       let step = 0;
 
       bench
@@ -42,6 +48,13 @@ const suite = defineSuite("network / ServerRoom fan-out", async(bench) => {
         })
         .add(`command echo [${members} members, ${rights}]`, async() => {
           await room.message("peer-0", command);
+        })
+        .add(`command reply [${members} members, ${rights}]`, async() => {
+          await replying.message("peer-0", command);
+        })
+        .add(`join then leave [${members} members, ${rights}]`, async() => {
+          await room.join(latecomer);
+          await room.leave(latecomer.handle.id);
         });
     }
   }
@@ -52,14 +65,18 @@ export default suite;
 async function joinedRoom(
   members: number,
   rights: RightsMode,
-  logger: ReturnType<typeof silentLogger>
+  logger: ReturnType<typeof silentLogger>,
+  replyTo: "room" | "sender" = "room"
 ): Promise<ServerRoom> {
   const table = new RightsTable(
     rights === "gated" ? GATED_RIGHTS : undefined
   );
   const room = new ServerRoom(
     ROOM_NAME,
-    new EchoExtension({ variants: kVariants }),
+    new EchoExtension({
+      variants: kVariants,
+      replyTo
+    }),
     table.scope(EXTENSION_NAME),
     { logger }
   );

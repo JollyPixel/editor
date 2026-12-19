@@ -15,6 +15,7 @@ const kAlignment = 8;
 const kU32Length = 4;
 const kFixedPrefixLength = 1 + kU32Length + kU32Length;
 const kPlaceholderKey = "$bytes";
+const kMaxPlainDepth = 32;
 const kMinPlaceholderLength = JSON.stringify({ [kPlaceholderKey]: 0 }).length;
 const kUtf8Encoder = new TextEncoder();
 const kUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
@@ -39,6 +40,10 @@ type JsonReplacer = (
 export function encodeFrame(
   value: unknown
 ): Frame {
+  if (isPlainJson(value)) {
+    return JSON.stringify(value);
+  }
+
   const attachments: Uint8Array[] = [];
   const json = JSON.stringify(
     value,
@@ -66,8 +71,11 @@ export function decodeFrame(
   parseJson: JsonParser = JSON.parse
 ): Result<unknown, FrameDecodeError> {
   if (typeof frame === "string") {
-    return parseText(frame, parseJson)
-      .andThen((value) => restoreAll(value, []));
+    const parsed = parseText(frame, parseJson);
+
+    return mayHoldPlaceholder(frame) ?
+      parsed.andThen((value) => restoreAll(value, [])) :
+      parsed;
   }
 
   const bytes = frame instanceof ArrayBuffer ?
@@ -80,6 +88,10 @@ export function decodeFrame(
 export function encodedLength(
   value: unknown
 ): number {
+  if (isPlainJson(value)) {
+    return JSON.stringify(value)?.length ?? 0;
+  }
+
   let attachmentLength = 0;
   const json = JSON.stringify(
     value,
@@ -97,6 +109,51 @@ export function isBinaryFrame(
   value: unknown
 ): value is Uint8Array | ArrayBuffer {
   return value instanceof Uint8Array || value instanceof ArrayBuffer;
+}
+
+function isPlainJson(
+  value: unknown,
+  depth = 0
+): boolean {
+  if (typeof value !== "object" || value === null) {
+    return true;
+  }
+  if (
+    depth === kMaxPlainDepth ||
+    value instanceof Uint8Array ||
+    "toJSON" in value
+  ) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item === "object" && !isPlainJson(item, depth + 1)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  const record = value as Record<string, unknown>;
+  // oxlint-disable-next-line eslint/guard-for-in
+  for (const key in record) {
+    if (key === kPlaceholderKey) {
+      return false;
+    }
+    const item = record[key];
+    if (typeof item === "object" && !isPlainJson(item, depth + 1)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function mayHoldPlaceholder(
+  text: string
+): boolean {
+  return text.includes(kPlaceholderKey) || text.includes("\\u");
 }
 
 function bytesReplacer(
@@ -245,8 +302,11 @@ function restore(
     return attachments[index];
   }
 
-  for (const key of Object.keys(value)) {
-    Reflect.set(value, key, restore(Reflect.get(value, key), attachments, used));
+  const record = value as Record<string, unknown>;
+  for (const key in record) {
+    if (Object.hasOwn(record, key)) {
+      record[key] = restore(record[key], attachments, used);
+    }
   }
 
   return value;

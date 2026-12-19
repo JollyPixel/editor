@@ -1,9 +1,9 @@
 // Import Third-party Dependencies
 import type {
-  Peer,
   PeerMetadata,
   Right
 } from "@jolly-pixel/network/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 import {
   AGENT_CHAT_HISTORY,
   AGENT_CHAT_SAID,
@@ -44,108 +44,49 @@ export function chatRoomHarness(
   sayRight: Right = "write",
   profile: PeerMetadata = {}
 ): ChatRoomHarness {
-  const peers = new Map<string, Peer>();
-  const published: PeerMetadata[] = [];
-  const sent: unknown[] = [];
-  const listeners = new Map<string, Set<(payload: unknown) => void>>();
-  function emit(
-    event: string,
-    payload: unknown
-  ): void {
-    for (const listener of listeners.get(event) ?? []) {
-      listener(payload);
-    }
-  }
-
-  const room = {
+  const room = new FakeRoom<
+    Parameters<AgentChatRoom["send"]>[0],
+    Parameters<Parameters<AgentChatRoom["on"]>[1]>[0]
+  >({
     id: "agent-chat",
-    clientId: "local",
-    peers,
-    profile,
     role: "member",
-    rights: {},
-    can: (event: string): Right => (event === AGENT_CHAT_SAY ? sayRight : "void"),
-    join: () => undefined,
-    leave: () => undefined,
-    send: (payload: unknown) => {
-      sent.push(payload);
-    },
-    updatePresence: (patch: PeerMetadata) => {
-      published.push(patch);
-    },
-    resync: () => undefined,
-    resumeWith: () => undefined,
-    on: (event: string, listener: (payload: unknown) => void) => {
-      const bucket = listeners.get(event) ?? new Set();
-      bucket.add(listener);
-      listeners.set(event, bucket);
-    },
-    off: (event: string, listener: (payload: unknown) => void) => {
-      listeners.get(event)?.delete(listener);
-    }
-  } satisfies Record<keyof AgentChatRoom, unknown>;
+    profile,
+    rights: { [AGENT_CHAT_SAY]: sayRight },
+    right: "void"
+  });
 
   return {
-    room: room as unknown as AgentChatRoom,
+    room,
+    published: room.presencePatches,
+    sent: room.sent,
     addPeer(
       clientId,
       profile,
       presence = {}
     ) {
-      peers.set(clientId, {
-        clientId,
+      room.addPeer(clientId, {
         role: "member",
         profile,
         presence
       });
-      emit("peer-joined", { clientId });
     },
-    published,
-    sent,
     patchPresence(clientId, patch) {
-      const peer = peers.get(clientId);
-      if (peer !== undefined) {
-        peers.set(clientId, {
-          ...peer,
-          presence: {
-            ...peer.presence,
-            ...patch
-          }
-        });
-        emit("peer-presence", { clientId, patch });
-      }
+      room.patchPeerPresence(clientId, patch);
     },
     patchProfile(clientId, patch) {
-      const peer = peers.get(clientId);
-      if (peer !== undefined) {
-        peers.set(clientId, {
-          ...peer,
-          profile: {
-            ...peer.profile,
-            ...patch
-          }
-        });
-      }
-      else if (clientId === room.clientId) {
-        room.profile = {
-          ...room.profile,
-          ...patch
-        };
-      }
-      emit("peer-profile", { clientId, patch });
+      room.patchPeerProfile(clientId, patch);
     },
     removePeer(clientId) {
-      peers.delete(clientId);
-      emit("peer-left", { clientId });
+      room.removePeer(clientId);
     },
     history(entries = []) {
-      emit("message", {
+      room.receive({
         type: AGENT_CHAT_HISTORY,
         messages: entries
       });
     },
     said(entry) {
-      emit("message", {
+      room.receive({
         type: AGENT_CHAT_SAID,
         ...entry
       });

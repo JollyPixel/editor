@@ -11,6 +11,22 @@ import { ClientSessions } from "#src/server/ClientSessions.ts";
 import { createConnection } from "../helpers/server/clientConnection.ts";
 
 describe("ClientSessions", () => {
+  test("a lane is busy until its last task settles", async() => {
+    const sessions = new ClientSessions();
+    const gate = Promise.withResolvers<void>();
+    sessions.open(createConnection("A"), createIdentity("A"));
+
+    const task = sessions.enqueue("A", () => gate.promise, "room-1");
+    assert.strictEqual(sessions.busy("A", "room-1"), true);
+    assert.strictEqual(sessions.busy("A", "room-2"), false);
+    assert.strictEqual(sessions.busy("B", "room-1"), false);
+
+    gate.resolve();
+    await task;
+    await sessions.drain("A");
+    assert.strictEqual(sessions.busy("A", "room-1"), false);
+  });
+
   test("clear drops every session and pending lane", () => {
     const sessions = new ClientSessions();
     const gate = Promise.withResolvers<void>();

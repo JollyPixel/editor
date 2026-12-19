@@ -1,87 +1,35 @@
-// Import Third-party Dependencies
-import { Emitter } from "@openally/emitt";
-
 // Import Internal Dependencies
-import type {
-  Room,
-  RoomEventMap
-} from "../client/Room.ts";
-import type {
-  Peer,
-  PeerMetadata,
-  Right,
-  RoomRights
-} from "../protocol/types.ts";
+import type { PeerMetadata } from "../protocol/types.ts";
+import { FakeRoom } from "./FakeRoom.ts";
 
-export class FakeRoom extends Emitter<RoomEventMap> implements Room {
-  readonly id = "fake";
-  readonly clientId: string;
-  readonly peers = new Map<string, Peer>();
-  readonly profile: PeerMetadata;
-  readonly role = "editor";
-  readonly rights: RoomRights = {};
-  readonly sent: unknown[] = [];
-  presence: PeerMetadata = {};
-
-  #network: FakeNetwork;
+class ConnectedRoom extends FakeRoom {
+  readonly #network: FakeNetwork;
 
   constructor(
     network: FakeNetwork,
     clientId: string
   ) {
-    super();
+    super({
+      clientId,
+      role: "editor",
+      profile: {
+        username: clientId,
+        peerId: clientId
+      }
+    });
     this.#network = network;
-    this.clientId = clientId;
-    this.profile = {
-      username: clientId,
-      peerId: clientId
-    };
   }
 
-  can(): Right {
-    return "write";
-  }
-
-  join(): void {
-    return void 0;
-  }
-
-  send(
-    payload: unknown
-  ): void {
-    this.sent.push(payload);
-  }
-
-  updatePresence(
+  override updatePresence(
     patch: PeerMetadata
   ): void {
-    const wire: PeerMetadata = JSON.parse(JSON.stringify(patch));
-    this.presence = {
-      ...this.presence,
-      ...wire
-    };
-    this.#network.deliver(this, wire);
+    super.updatePresence(patch);
+    this.#network.deliver(this, this.presencePatches.at(-1) ?? {});
   }
 
-  resync(): void {
-    return void 0;
-  }
-
-  resumeWith(): void {
-    return void 0;
-  }
-
-  leave(): void {
+  override leave(): void {
+    super.leave();
     this.#network.disconnect(this);
-  }
-
-  asPeer(): Peer {
-    return {
-      clientId: this.clientId,
-      role: this.role,
-      profile: this.profile,
-      presence: this.presence
-    };
   }
 }
 
@@ -91,11 +39,11 @@ export class FakeNetwork {
   connect(
     clientId: string
   ): FakeRoom {
-    const room = new FakeRoom(this, clientId);
+    const room = new ConnectedRoom(this, clientId);
     for (const other of this.#rooms) {
       other.peers.set(clientId, room.asPeer());
       other.emit("peer-joined", { clientId });
-      room.peers.set(other.clientId, other.asPeer());
+      room.peers.set(other.asPeer().clientId, other.asPeer());
     }
     this.#rooms.push(room);
 
@@ -105,10 +53,11 @@ export class FakeNetwork {
   disconnect(
     room: FakeRoom
   ): void {
+    const { clientId } = room.asPeer();
     this.#rooms = this.#rooms.filter((other) => other !== room);
     for (const other of this.#rooms) {
-      other.peers.delete(room.clientId);
-      other.emit("peer-left", { clientId: room.clientId });
+      other.peers.delete(clientId);
+      other.emit("peer-left", { clientId });
     }
   }
 
@@ -116,11 +65,12 @@ export class FakeNetwork {
     sender: FakeRoom,
     patch: PeerMetadata
   ): void {
+    const peer = sender.asPeer();
     for (const other of this.#rooms) {
-      if (other !== sender && other.peers.has(sender.clientId)) {
-        other.peers.set(sender.clientId, sender.asPeer());
+      if (other !== sender && other.peers.has(peer.clientId)) {
+        other.peers.set(peer.clientId, peer);
         other.emit("peer-presence", {
-          clientId: sender.clientId,
+          clientId: peer.clientId,
           patch
         });
       }

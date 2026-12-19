@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { AssetId } from "@jolly-pixel/asset";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import {
@@ -22,7 +23,6 @@ import { PageState } from "#src/mount/PageState.ts";
 import type { OfflineMode } from "#src/connection/OfflineMode.ts";
 import { LAST_OPENED_STORAGE_PREFIX } from "#src/launch/sources/LastOpenedLaunchSource.ts";
 import {
-  FakeRoom,
   fakeDocumentKind,
   record
 } from "../helpers/rooms.ts";
@@ -74,7 +74,7 @@ function placedSession(
     connectionStatus: null,
     target: {
       record: record("map", "voxelmap"),
-      room: new FakeRoom("map")
+      room: new FakeRoom({ id: "map" })
     }
   };
 }

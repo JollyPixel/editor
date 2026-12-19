@@ -31,7 +31,7 @@ async function setup() {
 
   function deliver(): void {
     for (const message of server.take<AnimationSetSnapshot>("B")) {
-      room.deliver(message);
+      room.receive(message);
     }
   }
 

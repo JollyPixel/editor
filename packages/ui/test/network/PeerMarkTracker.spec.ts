@@ -95,7 +95,7 @@ describe("PeerMarkTracker", () => {
     harness.addPeer("cleo", { presence: { block: "a" } });
     harness.addPeer("dan", { presence: { block: "b" } });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.deepEqual(clientIdsAt(harness.marks(), "a"), ["bob", "cleo"]);
     assert.deepEqual(clientIdsAt(harness.marks(), "b"), ["dan"]);
@@ -107,7 +107,7 @@ describe("PeerMarkTracker", () => {
     harness.addPeer("zoe", { presence: { block: "a" } });
     harness.addPeer("ada", { presence: { block: "a" } });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.deepEqual(clientIdsAt(harness.marks(), "a"), ["ada", "zoe"]);
     harness.tracker.dispose();
@@ -120,7 +120,7 @@ describe("PeerMarkTracker", () => {
       presence: { block: "a" }
     });
 
-    harness.emit("sync");
+    harness.sync();
     const [mark] = harness.marks().peersAt("a");
 
     assert.equal(mark.displayName, "Bob");
@@ -134,13 +134,13 @@ describe("PeerMarkTracker", () => {
       profile: { username: "Bob", peerId: "bob" },
       presence: { block: "a" }
     });
-    harness.emit("sync");
+    harness.sync();
 
     harness.addPeer("bob", {
       profile: { username: "Robert", peerId: "bob" },
       presence: { block: "a" }
     });
-    harness.emit("peer-profile", { clientId: "bob" });
+    harness.emit("peer-profile", { clientId: "bob", patch: {} });
 
     assert.equal(harness.marks().peersAt("a")[0].displayName, "Robert");
     harness.tracker.dispose();
@@ -149,7 +149,7 @@ describe("PeerMarkTracker", () => {
   it("moves a peer mark on a presence patch", () => {
     const harness = createTracker();
     harness.addPeer("bob", { presence: { block: "a" } });
-    harness.emit("sync");
+    harness.sync();
 
     harness.emit("peer-presence", {
       clientId: "bob",
@@ -164,7 +164,7 @@ describe("PeerMarkTracker", () => {
   it("ignores a presence patch without its own key", () => {
     const harness = createTracker();
     harness.addPeer("bob", { presence: { block: "a" } });
-    harness.emit("sync");
+    harness.sync();
 
     harness.emit("peer-presence", {
       clientId: "bob",
@@ -178,7 +178,7 @@ describe("PeerMarkTracker", () => {
   it("drops a mark when a peer clears its key", () => {
     const harness = createTracker();
     harness.addPeer("bob", { presence: { block: "a" } });
-    harness.emit("sync");
+    harness.sync();
 
     harness.emit("peer-presence", {
       clientId: "bob",
@@ -193,7 +193,7 @@ describe("PeerMarkTracker", () => {
     const harness = createTracker();
     harness.addPeer("bob", { presence: { block: "a" } });
     harness.addPeer("cleo", { presence: { block: "a" } });
-    harness.emit("sync");
+    harness.sync();
 
     harness.removePeer("bob");
     harness.emit("peer-left", { clientId: "bob" });
@@ -205,7 +205,7 @@ describe("PeerMarkTracker", () => {
   it("clears the marks and every listener on dispose", () => {
     const harness = createTracker();
     harness.addPeer("bob", { presence: { block: "a" } });
-    harness.emit("sync");
+    harness.sync();
 
     harness.tracker.dispose();
 

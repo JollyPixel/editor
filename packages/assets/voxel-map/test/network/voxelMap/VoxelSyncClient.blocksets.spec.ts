@@ -72,7 +72,7 @@ describe("VoxelSyncClient — destroy", () => {
     room.simulateSnapshot(snapshotWithBlockset());
 
     assert.deepEqual(document.blocksets.definitions(), []);
-    assert.equal(room.left, false);
+    assert.equal(room.leaves, 0);
   });
 
   it("stops forwarding local commands and keeps other listeners", () => {
@@ -84,7 +84,7 @@ describe("VoxelSyncClient — destroy", () => {
     client.destroy();
     document.world.addLayer("L");
 
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
     assert.equal(received.length, 1);
   });
 });
@@ -114,7 +114,7 @@ describe("VoxelSyncClient — blocksets", () => {
       received.map(({ command, origin }) => [command.action, origin]),
       [["blockset-added", "remote"]]
     );
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 
   it("sends a local blockset change", () => {
@@ -127,15 +127,15 @@ describe("VoxelSyncClient — blocksets", () => {
       received.map(({ command, origin }) => [command.action, origin]),
       [["blockset-removed", "local"]]
     );
-    assert.equal(room.sentCommands.length, 1);
-    assert.equal(room.sentCommands[0].action, "blockset-removed");
+    assert.equal(room.sent.length, 1);
+    assert.equal(room.sent[0].action, "blockset-removed");
   });
 
   it("sends nothing for a local change that does not apply", () => {
     const { document, room } = makeClient();
 
     assert.equal(document.removeBlockset("missing"), false);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 });
 
@@ -154,6 +154,6 @@ describe("VoxelSyncClient — block commands stay local", () => {
       received.map(({ command }) => command.action),
       ["block-defined", "material-group-defined"]
     );
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 });

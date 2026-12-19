@@ -11,6 +11,7 @@ import type {
 } from "./ChannelPort.ts";
 import {
   CHANNEL_TRANSPORT_TAG,
+  addressedType,
   parseChannelMessage,
   type ChannelMessage
 } from "./ChannelMessage.ts";
@@ -52,11 +53,12 @@ export class ChannelTransport {
   #closed = false;
 
   readonly #onMessage = (event: { data: unknown; }): void => {
+    if (addressedType(event.data, this.#host) !== "event") {
+      return;
+    }
+
     const message = parseChannelMessage(event.data);
-    if (
-      message?.type === "event" &&
-      message.host === this.#host
-    ) {
+    if (message?.type === "event") {
       this.#sockets.get(
         message.socket
       )?.socket.receive(message.event, message.data);

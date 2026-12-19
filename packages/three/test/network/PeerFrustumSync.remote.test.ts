@@ -23,7 +23,7 @@ describe("remote peers", () => {
   test("creates a frustum for a peer already known at construction", () => {
     const room = new FakeRoom();
     const parent = new THREE.Object3D();
-    room.addPeer("alice", { presence: { frustum: pose(3) } });
+    room.seedPeer("alice", { presence: { frustum: pose(3) } });
 
     new PeerFrustumSync({ room, parent });
 
@@ -35,7 +35,7 @@ describe("remote peers", () => {
 
   test("picks up peers landed by the join snapshot on \"sync\"", () => {
     const { room, parent, sync } = setup();
-    room.emitSync();
+    room.admit();
     sync.attach(new THREE.Object3D());
     assert.equal(findFrustums(parent).length, 0);
 
@@ -90,7 +90,7 @@ describe("remote peers", () => {
     const [stroke] = strokes(frustum);
     const disposals = watchDisposal(stroke.geometry, stroke.material);
 
-    room.emitLeft("alice");
+    room.removePeer("alice");
 
     assert.equal(findFrustums(parent).length, 0);
     assert.equal(frustum.parent, null);
@@ -111,7 +111,7 @@ describe("remote peers", () => {
     room.emitPresence("alice", { frustum: pose(2) });
     assert.equal(requests, 2);
 
-    room.emitLeft("alice");
+    room.removePeer("alice");
     assert.equal(requests, 3);
   });
 
@@ -154,13 +154,13 @@ describe("remote peers", () => {
 
   test("drops the pose when it becomes invalid or the peer leaves", () => {
     const { room, sync } = setup();
-    room.addPeer("alice", { presence: { frustum: pose(1) } });
-    room.addPeer("bob", { presence: { frustum: pose(2) } });
-    room.emitSync();
+    room.seedPeer("alice", { presence: { frustum: pose(1) } });
+    room.seedPeer("bob", { presence: { frustum: pose(2) } });
+    room.admit();
     sync.attach(new THREE.Object3D());
 
     room.emitPresence("alice", { frustum: null });
-    room.emitLeft("bob");
+    room.removePeer("bob");
 
     assert.equal(sync.peerPose("alice"), undefined);
     assert.equal(sync.peerPose("bob"), undefined);
@@ -185,7 +185,7 @@ describe("presence key", () => {
     sync.update();
 
     assert.equal(findFrustums(parent)[0].position.x, 4);
-    assert.deepEqual(Object.keys(room.patches[0]), ["camera"]);
+    assert.deepEqual(Object.keys(room.presencePatches[0]), ["camera"]);
   });
 });
 
@@ -241,9 +241,9 @@ describe("colors", () => {
     const { room, parent, sync } = setup({
       frustum: { color: "#abcdef" }
     });
-    room.addPeer("alice", { presence: { frustum: pose(1) } });
-    room.addPeer("bob", { presence: { frustum: pose(2) } });
-    room.emitSync();
+    room.seedPeer("alice", { presence: { frustum: pose(1) } });
+    room.seedPeer("bob", { presence: { frustum: pose(2) } });
+    room.admit();
     sync.attach(new THREE.Object3D());
 
     const frustums = findFrustums(parent);

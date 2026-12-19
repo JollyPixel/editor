@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { AnimationDocument } from "@jolly-pixel/asset.voxel-animation/client";
 import { RoomGrants } from "@jolly-pixel/network/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 import { ModelDocument } from "@jolly-pixel/asset.voxel-model/client";
 import { MenuSession } from "@jolly-pixel/ui";
 
@@ -23,7 +24,6 @@ import { ClipRemovalFocus } from "#src/features/animation/library/ClipRemovalFoc
 import { createEditorHistory } from "#src/features/history/index.ts";
 import type { NameDialogContext } from "#src/shared/dialogs/NameDialog.ts";
 import {
-  FakeSetRoom,
   createHost
 } from "./fixtures.ts";
 import { modelAccess } from "../../fixtures/modelAccess.ts";
@@ -37,7 +37,7 @@ export interface FakeSetSource extends AnimationSetSource {
   rights: { create: boolean; rename: boolean; };
   released: string[];
   documents: Map<string, AnimationDocument>;
-  rooms: Map<string, FakeSetRoom>;
+  rooms: Map<string, FakeRoom>;
   notify(): void;
 }
 
@@ -55,7 +55,7 @@ export function createSetSource(
       source.opened.push(id);
       const document = source.documents.get(id) ?? new AnimationDocument();
       source.documents.set(id, document);
-      const room = source.rooms.get(id) ?? new FakeSetRoom();
+      const room = source.rooms.get(id) ?? new FakeRoom();
       source.rooms.set(id, room);
 
       return {

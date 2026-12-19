@@ -5,6 +5,8 @@ import {
   performance,
   type EventLoopUtilization
 } from "node:perf_hooks";
+import type { Server } from "node:http";
+import type { Socket } from "node:net";
 
 // CONSTANTS
 const kBytesPerMb = 1024 * 1024;
@@ -17,6 +19,7 @@ export interface ServerSample {
   rssMb: number;
   gcCount: number;
   gcPauseMs: number;
+  wireBytes: number;
 }
 
 export class ServerProbe {
@@ -25,8 +28,20 @@ export class ServerProbe {
   #gcPauseMs = 0;
   #cpu = process.cpuUsage();
   #elu: EventLoopUtilization = performance.eventLoopUtilization();
+  #sockets = new Set<Socket>();
+  #closedBytes = 0;
+  #markedBytes = 0;
 
-  constructor() {
+  constructor(
+    httpServer: Server
+  ) {
+    httpServer.on("connection", (socket) => {
+      this.#sockets.add(socket);
+      socket.once("close", () => {
+        this.#sockets.delete(socket);
+        this.#closedBytes += socket.bytesWritten;
+      });
+    });
     this.#loopDelay.enable();
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
@@ -42,6 +57,16 @@ export class ServerProbe {
     this.#gcPauseMs = 0;
     this.#cpu = process.cpuUsage();
     this.#elu = performance.eventLoopUtilization();
+    this.#markedBytes = this.#writtenBytes;
+  }
+
+  get #writtenBytes(): number {
+    let total = this.#closedBytes;
+    for (const socket of this.#sockets) {
+      total += socket.bytesWritten;
+    }
+
+    return total;
   }
 
   sample(): ServerSample {
@@ -55,7 +80,8 @@ export class ServerProbe {
       heapUsedMb: memory.heapUsed / kBytesPerMb,
       rssMb: memory.rss / kBytesPerMb,
       gcCount: this.#gcCount,
-      gcPauseMs: this.#gcPauseMs
+      gcPauseMs: this.#gcPauseMs,
+      wireBytes: this.#writtenBytes - this.#markedBytes
     };
   }
 }

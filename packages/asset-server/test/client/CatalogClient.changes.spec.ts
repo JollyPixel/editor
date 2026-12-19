@@ -75,6 +75,6 @@ describe("CatalogClient", () => {
     client.dispose();
 
     await assert.rejects(renamed, /disposed/);
-    assert.equal(room.left, true);
+    assert.equal(room.leaves, 1);
   });
 });

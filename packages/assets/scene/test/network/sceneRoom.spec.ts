@@ -55,7 +55,7 @@ async function connectClient(
     document,
     deliver(): void {
       for (const message of server.take<SceneSnapshot>(clientId)) {
-        room.deliver(message);
+        room.receive(message);
       }
     },
     async flush(): Promise<void> {

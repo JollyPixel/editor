@@ -56,20 +56,9 @@ import type { SendOptions } from "../extension/ClientHandle.ts";
 // CONSTANTS
 const kDefaultResyncIntervalMs = 1_000;
 
-interface AuthorizeRequest {
-  role: string;
-  event: string;
-  label: string;
-  reference?: MessageReference;
-}
-
 interface OutboundDelivery {
   readonly message: SerializedEnvelope;
   readonly event: string | undefined;
-}
-
-interface DeliverOptions extends SendOptions {
-  to?: string;
 }
 
 interface Refusal {
@@ -114,6 +103,7 @@ export class ServerRoom {
 
   #extension: AnyExtension;
   #queries: ReadonlySet<string>;
+  #events: ReadonlySet<string>;
   #rights: RightsGate;
   #members: RoomMembers;
   #logger: Logger;
@@ -154,30 +144,40 @@ export class ServerRoom {
         MessageParser.fromProtocol(outbound),
         options.validateOutbound ?? true
       );
+    this.#events = new Set([
+      PRESENCE_EVENT,
+      ...inbound?.events ?? [],
+      ...outbound?.events ?? []
+    ]);
 
     this.#roomBroadcast = {
       broadcast: (payload, options) => this.#deliver(payload, options),
-      sendTo: (clientId, payload, options) => this.#deliver(payload, {
-        ...options,
-        to: clientId
-      })
+      sendTo: (clientId, payload, options) => this.#deliver(
+        payload,
+        options,
+        clientId
+      )
     };
   }
 
   #authorize(
     target: ConnectedClient,
-    request: AuthorizeRequest
+    role: string,
+    event: string,
+    label: string,
+    message?: unknown
   ): boolean {
-    const { role, event } = request;
     if (permits(this.#rights.check(role, event), event, this.#queries)) {
       return true;
     }
 
     this.#refuse(target, {
-      ...request,
       clientId: target.id,
       kind: "denied",
-      reason: refusalReason(role, event)
+      event,
+      reason: refusalReason(role, event),
+      label,
+      reference: message === undefined ? undefined : messageReference(message)
     });
 
     return false;
@@ -189,20 +189,27 @@ export class ServerRoom {
     subject: LengthLimited,
     length: number
   ): boolean {
-    const limit = this.#lengthLimits[subject];
-    if (length <= limit) {
+    if (length <= this.#lengthLimits[subject]) {
       return true;
     }
 
+    this.#refuseLength(client, event, subject);
+
+    return false;
+  }
+
+  #refuseLength(
+    client: ConnectedClient,
+    event: string,
+    subject: LengthLimited
+  ): void {
     this.#refuse(client, {
       clientId: client.id,
       kind: "error",
       event,
-      reason: `${subject} exceeds ${limit} JSON characters`,
+      reason: `${subject} exceeds ${this.#lengthLimits[subject]} JSON characters`,
       label: subject
     });
-
-    return false;
   }
 
   #refuse(
@@ -237,14 +244,7 @@ export class ServerRoom {
   roleRights(
     role: string
   ): RoomRights {
-    const { inbound, outbound } = this.#extension.protocols;
-    const events = new Set([
-      PRESENCE_EVENT,
-      ...inbound?.events ?? [],
-      ...outbound?.events ?? []
-    ]);
-
-    return this.#rights.resolve(role, events);
+    return this.#rights.resolve(role, this.#events);
   }
 
   async join(
@@ -259,11 +259,7 @@ export class ServerRoom {
     } = joiner;
     const clientId = client.id;
     const { role } = identity;
-    if (!this.#authorize(client, {
-      role,
-      event: JOIN_EVENT,
-      label: "join"
-    })) {
+    if (!this.#authorize(client, role, JOIN_EVENT, "join")) {
       return false;
     }
     if (!this.#withinLimit(
@@ -283,17 +279,13 @@ export class ServerRoom {
       return false;
     }
 
-    const initialPresence = this.#initialPresence(
-      client,
-      role,
-      presence
-    );
-    if (!this.#withinLimit(
-      client,
-      JOIN_EVENT,
-      "presence",
-      initialPresence.length
-    )) {
+    const initialPresence = new PeerPresence();
+    if (
+      this.#mayPublishOnJoin(client, role, presence) &&
+      !initialPresence.patchWithin(presence, this.#lengthLimits.presence)
+    ) {
+      this.#refuseLength(client, JOIN_EVENT, "presence");
+
       return false;
     }
 
@@ -319,10 +311,7 @@ export class ServerRoom {
     await this.#extension.onClientConnect?.(
       {
         id: clientId,
-        send: (data, options) => this.#deliver(data, {
-          ...options,
-          to: clientId
-        })
+        send: (data, options) => this.#deliver(data, options, clientId)
       },
       {
         clientId,
@@ -344,24 +333,13 @@ export class ServerRoom {
     return true;
   }
 
-  #initialPresence(
+  #mayPublishOnJoin(
     client: ConnectedClient,
     role: string,
     presence: PeerMetadata
-  ): PeerPresence {
-    if (Object.keys(presence).length === 0) {
-      return PeerPresence.EMPTY;
-    }
-
-    const authorized = this.#authorize(client, {
-      role,
-      event: PRESENCE_EVENT,
-      label: "join presence"
-    });
-
-    return authorized ?
-      PeerPresence.EMPTY.patched(presence) :
-      PeerPresence.EMPTY;
+  ): boolean {
+    return Object.keys(presence).length > 0 &&
+      this.#authorize(client, role, PRESENCE_EVENT, "join presence");
   }
 
   #announceJoin(
@@ -378,17 +356,18 @@ export class ServerRoom {
       profile
     } as const;
 
-    this.#members.send(new SerializedEnvelope({
-      ...envelope,
-      presence
-    }), {
-      event: PRESENCE_EVENT,
-      unreadable: new SerializedEnvelope({
+    this.#members.sendRedacted(
+      new SerializedEnvelope({
+        ...envelope,
+        presence
+      }),
+      new SerializedEnvelope({
         ...envelope,
         presence: {}
       }),
-      excludeClientId: clientId
-    });
+      PRESENCE_EVENT,
+      clientId
+    );
   }
 
   #sendSyncSnapshot(
@@ -419,7 +398,7 @@ export class ServerRoom {
       room: this.id,
       kind: "peer-left",
       clientId
-    }), { excludeClientId: clientId });
+    }), undefined, clientId);
 
     await this.#extension.onClientDisconnect?.(
       clientId,
@@ -517,34 +496,26 @@ export class ServerRoom {
     patch: PeerMetadata
   ): void {
     const { role } = record.identity;
-    if (!this.#authorize(record.handle, {
-      role,
-      event: PRESENCE_EVENT,
-      label: "presence update"
-    })) {
-      return;
-    }
-
-    const presence = record.presence.patched(patch);
-    if (!this.#withinLimit(
+    if (!this.#authorize(
       record.handle,
+      role,
       PRESENCE_EVENT,
-      "presence",
-      presence.length
+      "presence update"
     )) {
       return;
     }
+    if (!record.presence.patchWithin(patch, this.#lengthLimits.presence)) {
+      this.#refuseLength(record.handle, PRESENCE_EVENT, "presence");
 
-    record.presence = presence;
+      return;
+    }
+
     this.#members.send(new SerializedEnvelope({
       room: this.id,
       kind: "peer-presence",
       clientId,
       patch
-    }), {
-      event: PRESENCE_EVENT,
-      excludeClientId: clientId
-    });
+    }), PRESENCE_EVENT, clientId);
 
     if (this.#logger.isLevelEnabled("debug")) {
       this.#logger
@@ -587,7 +558,6 @@ export class ServerRoom {
       );
     }
 
-    const reference = messageReference(payload);
     const parsed = this.#inbound.parse(payload);
     if (!parsed.ok) {
       this.#refuse(record.handle, {
@@ -596,7 +566,7 @@ export class ServerRoom {
         event: MESSAGE_EVENT,
         reason: describeErrors(parsed.val),
         label: "message",
-        reference
+        reference: messageReference(payload)
       });
 
       return;
@@ -605,12 +575,7 @@ export class ServerRoom {
     const { event, message } = parsed.val;
     if (
       this.#rights.gated &&
-      !this.#authorize(record.handle, {
-        role,
-        event,
-        label: "message",
-        reference
-      })
+      !this.#authorize(record.handle, role, event, "message", payload)
     ) {
       return;
     }
@@ -694,7 +659,8 @@ export class ServerRoom {
 
   #deliver(
     payload: unknown,
-    options: DeliverOptions = {}
+    options?: SendOptions,
+    to?: string
   ): void {
     const delivery = this.#delivery(payload);
     if (delivery === null) {
@@ -702,15 +668,11 @@ export class ServerRoom {
     }
 
     const { message, event } = delivery;
-    const sendOptions = {
-      event,
-      compress: options.compress
-    };
-    if (options.to === undefined) {
-      this.#members.send(message, sendOptions);
+    if (to === undefined) {
+      this.#members.send(message, event, undefined, options);
     }
     else {
-      this.#members.sendTo(options.to, message, sendOptions);
+      this.#members.sendTo(to, message, event, options);
     }
   }
 

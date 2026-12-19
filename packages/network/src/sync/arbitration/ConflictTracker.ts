@@ -6,7 +6,7 @@ import {
 } from "../supersedes.ts";
 
 export interface KeyAdmission {
-  readonly indices: number[];
+  readonly narrowed: readonly number[] | null;
   commit(version?: number): void;
 }
 
@@ -18,18 +18,27 @@ export class ConflictTracker {
     command: NetworkCommandHeader,
     keys: readonly string[]
   ): KeyAdmission {
-    const indices: number[] = [];
-    const accepted: string[] = [];
-    keys.forEach((key, index) => {
+    let narrowed: number[] | null = null;
+    let accepted: string[] | null = null;
+    for (let index = 0; index < keys.length; index++) {
+      const key = keys[index];
       if (supersedes(command, this.#lastByKey.get(key) ?? this.#floor)) {
-        indices.push(index);
-        accepted.push(key);
+        narrowed?.push(index);
+        accepted?.push(key);
       }
-    });
+      else if (narrowed === null) {
+        narrowed = [];
+        accepted = keys.slice(0, index);
+        for (let kept = 0; kept < index; kept++) {
+          narrowed.push(kept);
+        }
+      }
+    }
+    const recorded = accepted ?? keys;
 
     return {
-      indices,
-      commit: (version) => this.record(command, accepted, version)
+      narrowed,
+      commit: (version) => this.record(command, recorded, version)
     };
   }
 
@@ -57,11 +66,18 @@ function toRecord(
   command: NetworkCommandHeader,
   version: number | undefined
 ): ConflictRecord {
-  const header = {
-    clientId: command.clientId,
-    seq: command.seq,
-    timestamp: command.timestamp
-  };
+  const { clientId, seq, timestamp } = command;
 
-  return version === undefined ? header : { ...header, version };
+  return version === undefined ?
+    {
+      clientId,
+      seq,
+      timestamp
+    } :
+    {
+      clientId,
+      seq,
+      timestamp,
+      version
+    };
 }

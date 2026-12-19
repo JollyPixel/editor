@@ -79,7 +79,7 @@ describe("environment room", () => {
     const { document } = environmentDocumentKind().syncDocument(room);
     await server.connect("C");
     for (const message of server.take<EnvironmentFile>("C")) {
-      room.deliver(message);
+      room.receive(message);
     }
 
     assert.deepEqual(document.file, server.state.snapshot());

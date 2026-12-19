@@ -43,7 +43,7 @@ function joinedPeer() {
     document,
     deliver: async(...messages: unknown[]) => {
       for (const message of messages) {
-        room.deliver(message as never);
+        room.receive(message as never);
       }
       await setImmediate();
     }

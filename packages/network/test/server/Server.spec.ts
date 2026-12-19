@@ -25,6 +25,53 @@ describe("Server", () => {
     assert.deepEqual(extension.connected, ["A"]);
   });
 
+  test("handles a message before receive returns when its room has nothing pending", async() => {
+    const server = new Server();
+    const extension = new RecordingExtension("pixel-draw");
+    server.register(extension);
+
+    const { client } = createClient("A");
+    const connectionA = server.connect(client, createIdentity(client));
+    await connectionA.receive({ room: "pixel-draw", kind: "join" });
+    const handled = connectionA.receive({
+      room: "pixel-draw",
+      kind: "message",
+      payload: { hello: "world" }
+    });
+
+    assert.strictEqual(handled, undefined);
+    assert.deepEqual(extension.messages, [{ clientId: "A", payload: { hello: "world" } }]);
+  });
+
+  test("keeps a room's messages in order behind one still being handled", async() => {
+    const gate = Promise.withResolvers<void>();
+    const handled: unknown[] = [];
+    class SlowFirstExtension extends RecordingExtension {
+      override async onMessage(
+        _clientId: string,
+        payload: unknown
+      ): Promise<void> {
+        if (handled.length === 0) {
+          await gate.promise;
+        }
+        handled.push(payload);
+      }
+    }
+    const server = new Server();
+    server.register(new SlowFirstExtension("pixel-draw"));
+
+    const { client } = createClient("A");
+    const connectionA = server.connect(client, createIdentity(client));
+    await connectionA.receive({ room: "pixel-draw", kind: "join" });
+    const first = connectionA.receive({ room: "pixel-draw", kind: "message", payload: 1 });
+    const second = connectionA.receive({ room: "pixel-draw", kind: "message", payload: 2 });
+    assert.deepEqual(handled, []);
+
+    gate.resolve();
+    await Promise.all([first, second]);
+    assert.deepEqual(handled, [1, 2]);
+  });
+
   test("routes messages only to the joined extension", async() => {
     const server = new Server();
     const pixel = new RecordingExtension("pixel-draw");

@@ -26,7 +26,7 @@ class SelectionRoom extends MockRoom {
     super.updatePresence(patch);
     this.presence = { ...this.presence, ...patch };
     if (this.target !== undefined) {
-      this.target.addPeer(this.clientId, { presence: this.presence });
+      this.target.seedPeer(this.clientId, { presence: this.presence });
       this.target.emit("peer-presence", { clientId: this.clientId, patch });
     }
   }
@@ -131,7 +131,7 @@ describe("SelectionGhostSync selection lifecycle", () => {
     assertSelection(owner, peer);
     const late = createPixelArtCanvas({ zoom: { default: 4, smoothing: 0 } });
     const lateRoom = new MockRoom({ clientId: "late-peer" });
-    lateRoom.addPeer("owner", { presence: ownerRoom.presence });
+    lateRoom.seedPeer("owner", { presence: ownerRoom.presence });
     const lateSync = new SelectionGhostSync({
       room: lateRoom,
       canvas: late.manager,
@@ -149,7 +149,7 @@ describe("SelectionGhostSync selection lifecycle", () => {
     peerRoom.peers.clear();
     peerRoom.emit("left");
     assert.equal(peer.manager.peerPresence.selectionOutlines.isActive, false);
-    peerRoom.addPeer("new-owner-id", { presence: ownerRoom.presence });
+    peerRoom.seedPeer("new-owner-id", { presence: ownerRoom.presence });
     peerRoom.emit("sync", { self: "peer", clientIds: ["new-owner-id"] });
     assertSelection(owner, peer);
     peerRoom.peers.delete("new-owner-id");

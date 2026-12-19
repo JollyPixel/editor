@@ -16,6 +16,9 @@ import {
   withEvent,
   type ClientConnection,
   type ClientHandle,
+  type ClientSocket,
+  type ClientSocketEvent,
+  type ClientSocketEventType,
   type Frame,
   type Logger,
   type MessageProtocols,
@@ -118,7 +121,8 @@ export function benchProtocols(
 export function strokeCommand(
   variant: number,
   seq = 1,
-  clientId = "author"
+  clientId = "author",
+  points = kStrokePoints
 ): BenchCommand {
   return {
     action: actionName(variant),
@@ -126,7 +130,7 @@ export function strokeCommand(
     seq,
     timestamp: 1_700_000_000_000,
     color: 0xff8800ff,
-    xy: Array.from({ length: kStrokePoints }, (_, index) => index * 3)
+    xy: Array.from({ length: points }, (_, index) => index * 3)
   };
 }
 
@@ -173,6 +177,69 @@ export const GATED_RIGHTS: RightsMap = {
   }
 };
 
+export function syncEnvelope(
+  self: string,
+  peers: number
+): string {
+  return JSON.stringify({
+    room: ROOM_NAME,
+    kind: "sync",
+    self,
+    rights: {},
+    members: Array.from({ length: peers + 1 }, (_, index) => {
+      return {
+        clientId: index === 0 ? self : `peer-${index}`,
+        role: "editor",
+        profile: {},
+        presence: {}
+      };
+    })
+  });
+}
+
+type SocketListener = (event: ClientSocketEvent) => void;
+
+export class BenchSocket implements ClientSocket {
+  sent = 0;
+  #listeners = new Map<ClientSocketEventType, SocketListener[]>();
+
+  addEventListener(
+    type: ClientSocketEventType,
+    listener: SocketListener
+  ): void {
+    const listeners = this.#listeners.get(type) ?? [];
+    listeners.push(listener);
+    this.#listeners.set(type, listeners);
+  }
+
+  send(): void {
+    this.sent++;
+  }
+
+  close(): void {
+    this.#emit("close", { code: 1000 });
+  }
+
+  open(): void {
+    this.#emit("open", {});
+  }
+
+  deliver(
+    data: string
+  ): void {
+    this.#emit("message", { data });
+  }
+
+  #emit(
+    type: ClientSocketEventType,
+    event: ClientSocketEvent
+  ): void {
+    for (const listener of this.#listeners.get(type) ?? []) {
+      listener(event);
+    }
+  }
+}
+
 export class SinkHandle implements ClientConnection {
   readonly id: string;
   bytes = 0;
@@ -200,6 +267,7 @@ export interface EchoExtensionOptions {
   variants: number;
   roomId?: string;
   snapshotBytes?: number;
+  replyTo?: "room" | "sender";
 }
 
 export class EchoExtension extends Extension<BenchCommand> {
@@ -208,6 +276,7 @@ export class EchoExtension extends Extension<BenchCommand> {
   readonly protocols: MessageProtocols;
 
   #snapshot: BenchSnapshot;
+  #replyToSender: boolean;
   #version = 0;
 
   constructor(
@@ -217,6 +286,7 @@ export class EchoExtension extends Extension<BenchCommand> {
     this.id = options.roomId ?? ROOM_NAME;
     this.protocols = benchProtocols(options.variants);
     this.#snapshot = createSnapshot(options.snapshotBytes ?? 64);
+    this.#replyToSender = options.replyTo === "sender";
   }
 
   override onClientConnect(
@@ -236,14 +306,20 @@ export class EchoExtension extends Extension<BenchCommand> {
     context: RoomContext
   ): void {
     this.#version++;
-    context.room.broadcast({
+    const echo = {
       type: "command",
       data: {
         ...message,
         clientId
       },
       version: this.#version
-    });
+    };
+    if (this.#replyToSender) {
+      context.room.sendTo(clientId, echo);
+    }
+    else {
+      context.room.broadcast(echo);
+    }
   }
 
   override onResync(

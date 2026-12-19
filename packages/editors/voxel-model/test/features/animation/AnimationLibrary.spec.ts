@@ -76,7 +76,7 @@ describe("AnimationLibrary", () => {
 
     const sharedRoom = source.rooms.get("shared");
     assert.ok(sharedRoom);
-    sharedRoom.restrict();
+    sharedRoom.changeRights("read");
 
     assert.equal(changes, 1);
     assert.equal(library.editable, true);

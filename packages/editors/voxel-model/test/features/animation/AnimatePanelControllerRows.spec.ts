@@ -134,7 +134,7 @@ describe("AnimatePanelController clip rows", () => {
 
     const sharedRoom = source.rooms.get("shared");
     assert.ok(sharedRoom);
-    sharedRoom.restrict();
+    sharedRoom.changeRights("read");
 
     assert.ok(controller.state.sharedSets[0].children);
     const [walk, run] = controller.state.sharedSets[0].children;

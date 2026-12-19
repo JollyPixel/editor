@@ -45,7 +45,7 @@ describe("PixelCollaboration", () => {
     await nextFrame();
 
     assert.deepStrictEqual(
-      room.presenceUpdates.flatMap((patch) => Object.keys(patch)),
+      room.presencePatches.flatMap((patch) => Object.keys(patch)),
       ["selectionGhost", "cursor", "strokeGhost"]
     );
     assert.deepStrictEqual(room.sent, []);

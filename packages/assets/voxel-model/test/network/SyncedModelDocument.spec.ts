@@ -123,13 +123,13 @@ describe("SyncedModelDocument", () => {
     });
 
     synced.document.rename("limbs", "Arms");
-    room.deliver({ type: "command", data: room.sent[0], version: 7 });
+    room.receive({ type: "command", data: room.sent[0], version: 7 });
     history.undo("model");
     assert.strictEqual(room.sent.at(-1)?.basis, 7);
 
     history.redo("model");
-    room.deliver({ type: "command", data: room.sent[1], version: 8 });
-    room.deliver({ type: "command", data: room.sent[2], version: 9 });
+    room.receive({ type: "command", data: room.sent[1], version: 8 });
+    room.receive({ type: "command", data: room.sent[2], version: 9 });
     room.deliverCommand(networkCommand(
       { action: "node-renamed", id: "limbs", name: "Peer" },
       { clientId: "client-B" }

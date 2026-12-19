@@ -25,7 +25,7 @@ function admitsAll(
   command: NetworkCommandHeader,
   keys: readonly string[]
 ): boolean {
-  return conflicts.admit(command, keys).indices.length === keys.length;
+  return conflicts.admit(command, keys).narrowed === null;
 }
 
 function commit(
@@ -35,15 +35,15 @@ function commit(
   version?: number
 ): void {
   const admission = conflicts.admit(command, keys);
-  assert.strictEqual(admission.indices.length, keys.length);
+  assert.strictEqual(admission.narrowed, null);
   admission.commit(version);
 }
 
 describe("ConflictTracker.admit", () => {
   test("admits every key with no history", () => {
-    assert.deepStrictEqual(
-      new ConflictTracker().admit(header(), ["k", "j"]).indices,
-      [0, 1]
+    assert.strictEqual(
+      new ConflictTracker().admit(header(), ["k", "j"]).narrowed,
+      null
     );
   });
 
@@ -51,12 +51,12 @@ describe("ConflictTracker.admit", () => {
     const conflicts = new ConflictTracker();
     commit(conflicts, header({ timestamp: 900 }), ["b"]);
 
-    const { indices } = conflicts.admit(
+    const { narrowed } = conflicts.admit(
       header({ clientId: "B", timestamp: 500 }),
       ["a", "b", "c"]
     );
 
-    assert.deepStrictEqual(indices, [0, 2]);
+    assert.deepStrictEqual(narrowed, [0, 2]);
   });
 
   test("commit records only the accepted keys", () => {

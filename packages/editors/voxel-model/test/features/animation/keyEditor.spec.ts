@@ -61,7 +61,7 @@ describe("KeyEditor through the timeline", () => {
     keys.select({ path: "Body/Arm", tick: 0 }, false);
     const before = inspector.state?.editable;
 
-    model.setRoom.restrict();
+    model.setRoom.changeRights("read");
 
     assert.deepEqual([before, inspector.state?.editable], [true, false]);
   });

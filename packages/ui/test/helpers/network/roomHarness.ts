@@ -1,9 +1,13 @@
 // Import Third-party Dependencies
 import type {
-  Peer,
   PeerMetadata,
-  Room
+  Room,
+  RoomEventMap
 } from "@jolly-pixel/network/client";
+import {
+  FakeRoom,
+  type FakePeerOptions
+} from "@jolly-pixel/network/testing";
 
 export type RoomEvent =
   | "sync"
@@ -17,10 +21,7 @@ export interface RoomHarness {
   published: PeerMetadata[];
   addPeer(
     clientId: string,
-    options?: {
-      profile?: PeerMetadata;
-      presence?: PeerMetadata;
-    }
+    options?: FakePeerOptions
   ): void;
   removePeer(
     clientId: string
@@ -28,9 +29,10 @@ export interface RoomHarness {
   admitProfile(
     profile: PeerMetadata
   ): void;
-  emit(
-    event: RoomEvent,
-    payload?: unknown
+  sync(): void;
+  emit<K extends RoomEvent>(
+    event: K,
+    ...args: Parameters<RoomEventMap[K]>
   ): void;
   listenerCount(
     event: RoomEvent
@@ -40,61 +42,31 @@ export interface RoomHarness {
 export function createRoomHarness(
   claimedProfile: PeerMetadata = {}
 ): RoomHarness {
-  const peers = new Map<string, Peer>();
-  const listeners = new Map<string, Set<(payload: unknown) => void>>();
-  const published: PeerMetadata[] = [];
-
-  const room = {
+  const room = new FakeRoom({
     id: "room",
-    clientId: "local",
-    peers,
-    profile: claimedProfile,
-    role: "default",
-    rights: {},
-    can: () => "write" as const,
-    join: () => void 0,
-    leave: () => void 0,
-    send: () => void 0,
-    updatePresence: (patch: PeerMetadata) => {
-      published.push(JSON.parse(JSON.stringify(patch)));
-    },
-    on: (event: string, listener: (payload: unknown) => void) => {
-      const bucket = listeners.get(event) ?? new Set();
-      bucket.add(listener);
-      listeners.set(event, bucket);
-    },
-    off: (event: string, listener: (payload: unknown) => void) => {
-      listeners.get(event)?.delete(listener);
-    }
-  };
+    profile: claimedProfile
+  });
 
   return {
-    room: room as unknown as Room,
-    published,
-    addPeer(clientId, options = {}) {
-      peers.set(clientId, {
-        clientId,
-        role: "default",
-        profile: options.profile ?? {
-          username: clientId,
-          peerId: clientId
-        },
-        presence: options.presence ?? {}
-      });
+    room,
+    published: room.presencePatches,
+    addPeer(clientId, options) {
+      room.seedPeer(clientId, options);
     },
     removePeer(clientId) {
-      peers.delete(clientId);
+      room.peers.delete(clientId);
     },
     admitProfile(profile) {
       room.profile = profile;
     },
-    emit(event, payload) {
-      for (const listener of listeners.get(event) ?? []) {
-        listener(payload);
-      }
+    sync() {
+      room.admit();
+    },
+    emit(event, ...args) {
+      room.emit(event, ...args);
     },
     listenerCount(event) {
-      return listeners.get(event)?.size ?? 0;
+      return room.listenerCount(event);
     }
   };
 }

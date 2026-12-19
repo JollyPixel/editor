@@ -8,15 +8,13 @@ import {
   TextEdit
 } from "@jolly-pixel/asset.script/client";
 import type { Right } from "@jolly-pixel/network/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import { ScriptField } from "#src/panes/code/ScriptField.ts";
 import { insertIndent } from "#src/text/EditingKeys.ts";
 import { ScriptCaret } from "#src/text/ScriptCaret.ts";
-import {
-  FakeScriptRoom,
-  scriptGrants
-} from "../../helpers/scriptAccess.ts";
+import { scriptGrants } from "../../helpers/scriptAccess.ts";
 
 function fieldOn(
   text: string,
@@ -24,7 +22,7 @@ function fieldOn(
 ) {
   const script = new ScriptDocument();
   script.load(text);
-  const room = new FakeScriptRoom(right);
+  const room = new FakeRoom({ right });
   const textarea = document.createElement("textarea");
   const field = new ScriptField({
     textarea: () => textarea,
@@ -68,7 +66,7 @@ describe("ScriptField", () => {
       caret: ScriptCaret.collapsed(1)
     };
 
-    room.deny();
+    room.changeRights("read");
 
     assert.equal(field.readOnly, true);
     assert.equal(field.insertionPoint, null);

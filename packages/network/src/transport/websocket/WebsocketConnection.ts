@@ -13,22 +13,26 @@ import type {
 // CONSTANTS
 const kPauseAtPendingMessages = 64;
 const kResumeAtPendingMessages = 16;
-const kTextSendOptions: WebsocketSendOptions = {
+const kText: WebsocketSendOptions = Object.freeze({
+  binary: false,
+  compress: false
+});
+const kDeflatedText: WebsocketSendOptions = Object.freeze({
   binary: false,
   compress: true
-};
-const kBinarySendOptions: WebsocketSendOptions = {
+});
+const kBinary: WebsocketSendOptions = Object.freeze({
   binary: true,
   compress: false
-};
-const kCompressedBinarySendOptions: WebsocketSendOptions = {
+});
+const kDeflatedBinary: WebsocketSendOptions = Object.freeze({
   binary: true,
   compress: true
-};
+});
 
 export interface WebsocketSendOptions {
-  binary: boolean;
-  compress: boolean;
+  readonly binary: boolean;
+  readonly compress: boolean;
 }
 
 export interface WebsocketConnectionSocket {
@@ -37,7 +41,7 @@ export interface WebsocketConnectionSocket {
   readonly isPaused: boolean;
 
   send(
-    data: Frame,
+    data: Uint8Array<ArrayBuffer>,
     options: WebsocketSendOptions
   ): void;
   ping(): void;
@@ -55,8 +59,10 @@ export interface WebsocketConnectionOptions {
   socket: WebsocketConnectionSocket;
   logger: Logger;
   maxBufferedBytes: number;
-  onMessage: (frame: ReceivedFrame) => Promise<void>;
+  compressionThreshold: number;
+  onMessage: (frame: ReceivedFrame) => void | Promise<void>;
   holdWrites: () => void;
+  encodeText: (text: string) => Uint8Array<ArrayBuffer>;
 }
 
 export class WebsocketConnection implements ClientConnection {
@@ -65,8 +71,10 @@ export class WebsocketConnection implements ClientConnection {
   #socket: WebsocketConnectionSocket;
   #logger: Logger;
   #maxBufferedBytes: number;
-  #onMessage: (frame: ReceivedFrame) => Promise<void>;
+  #compressionThreshold: number;
+  #onMessage: (frame: ReceivedFrame) => void | Promise<void>;
   #holdWrites: () => void;
+  #encodeText: (text: string) => Uint8Array<ArrayBuffer>;
   #pending = 0;
   #awaitingPong = false;
 
@@ -77,13 +85,15 @@ export class WebsocketConnection implements ClientConnection {
     this.#socket = options.socket;
     this.#logger = options.logger;
     this.#maxBufferedBytes = options.maxBufferedBytes;
+    this.#compressionThreshold = options.compressionThreshold;
     this.#onMessage = options.onMessage;
     this.#holdWrites = options.holdWrites;
+    this.#encodeText = options.encodeText;
   }
 
   sendFrame(
     frame: Frame,
-    options: SendOptions = {}
+    options?: SendOptions
   ): void {
     if (this.#socket.readyState !== WebSocket.OPEN) {
       return;
@@ -101,21 +111,35 @@ export class WebsocketConnection implements ClientConnection {
     }
 
     this.#holdWrites();
-    this.#socket.send(
-      frame,
-      socketOptions(frame, options)
-    );
+    if (typeof frame === "string") {
+      const bytes = this.#encodeText(frame);
+      this.#socket.send(
+        bytes,
+        bytes.byteLength >= this.#compressionThreshold ? kDeflatedText : kText
+      );
+
+      return;
+    }
+
+    const deflated = options?.compress === true &&
+      frame.byteLength >= this.#compressionThreshold;
+    this.#socket.send(frame, deflated ? kDeflatedBinary : kBinary);
   }
 
   receive(
     frame: ReceivedFrame
   ): void {
+    const handled = this.#onMessage(frame);
+    if (handled === undefined) {
+      return;
+    }
+
     this.#pending++;
     if (this.#pending >= kPauseAtPendingMessages) {
       this.#socket.pause();
     }
 
-    void this.#onMessage(frame).then(this.#settle, this.#settle);
+    void handled.then(this.#settle, this.#settle);
   }
 
   #settle = (): void => {
@@ -155,17 +179,4 @@ export class WebsocketConnection implements ClientConnection {
   ): void {
     this.#socket.close(code, reason);
   }
-}
-
-function socketOptions(
-  frame: Frame,
-  options: SendOptions
-): WebsocketSendOptions {
-  if (typeof frame === "string") {
-    return kTextSendOptions;
-  }
-
-  return options.compress === true ?
-    kCompressedBinarySendOptions :
-    kBinarySendOptions;
 }

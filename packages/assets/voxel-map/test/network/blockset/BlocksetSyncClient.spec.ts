@@ -131,7 +131,7 @@ describe("BlocksetSyncClient", () => {
     assert.equal(blockset.tileSize, 8);
     assert.equal(blockset.blocks.get(2)?.shapeId, "slope");
     assert.equal(blockset.materialGroups.get("gold")?.metalness, 1);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 
   it("loads neither half of a snapshot holding an invalid block", () => {
@@ -156,14 +156,14 @@ describe("BlocksetSyncClient", () => {
     blockset.resizeTiles(16);
 
     assert.deepEqual(
-      room.sentCommands.map(({ action, seq, clientId }) => [action, seq, clientId]),
+      room.sent.map(({ action, seq, clientId }) => [action, seq, clientId]),
       [
         ["stroke", 1, "client-A"],
         ["block-defined", 2, "client-A"],
         ["tile-size-updated", 3, "client-A"]
       ]
     );
-    assert.equal(room.sentCommands[0].basis, 7);
+    assert.equal(room.sent[0].basis, 7);
     assert.equal(pixelEdits(pixels).receipts.attached, true);
   });
 
@@ -211,7 +211,7 @@ describe("BlocksetSyncClient", () => {
 
     assert.equal(pixels.remote[0]?.action, "stroke");
     assert.equal(blockset.blocks.has(2), false);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 
   it("hands the normal map settings to the pixels with the snapshot and later commands", () => {
@@ -259,9 +259,9 @@ describe("BlocksetSyncClient", () => {
     client.receipts.subscribe("refused", (step) => answered.push(`refused ${step.command.action}`));
 
     assert.ok(client.applyStep({ action: "block-defined", block: makeResolvedBlockDef(3, "cube") }));
-    room.simulateCommand(room.sentCommands[0]);
+    room.simulateCommand(room.sent[0]);
     assert.ok(client.applyStep({ action: "block-removed", blockId: 2 }));
-    room.deliver({
+    room.receive({
       type: "correction",
       data: {
         ...kPeerHeader,
@@ -280,7 +280,7 @@ describe("BlocksetSyncClient", () => {
     room.simulateSnapshot(snapshot());
 
     assert.equal(client.applyStep({ action: "block-removed", blockId: 9 }), null);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 
   it("destroy unsubscribes from the pixels and stops forwarding", () => {
@@ -290,6 +290,6 @@ describe("BlocksetSyncClient", () => {
     blockset.defineBlock(makeBlockDef(3, "cube"));
 
     assert.equal(pixels.listenerCount("command"), 0);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 });

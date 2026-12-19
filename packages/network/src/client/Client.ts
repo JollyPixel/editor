@@ -275,11 +275,20 @@ export class Client extends Emitter<ClientEventMap> {
   #send(
     envelope: ClientEnvelope
   ): void {
-    Envelope.encode(envelope)
-      .orTee((error) => this.#logger
-        .withMetadata({ room: envelope.room, kind: envelope.kind, error })
-        .error("failed to serialize outgoing envelope"))
-      .andTee((frame) => this.#dispatch(frame, envelope));
+    const encoded = Envelope.encode(envelope);
+    if (encoded.ok) {
+      this.#dispatch(encoded.val, envelope);
+
+      return;
+    }
+
+    this.#logger
+      .withMetadata({
+        room: envelope.room,
+        kind: envelope.kind,
+        error: encoded.val
+      })
+      .error("failed to serialize outgoing envelope");
   }
 
   #dispatch(

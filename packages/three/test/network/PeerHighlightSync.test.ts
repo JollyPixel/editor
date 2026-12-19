@@ -38,7 +38,7 @@ for (const { role, key, remote, local } of kRoles) {
   describe(`${role} presence`, () => {
     test("applies a peer already known at construction", () => {
       const room = new FakeRoom();
-      room.addPeer("alice", { presence: { [key]: "box-1" } });
+      room.seedPeer("alice", { presence: { [key]: "box-1" } });
 
       const { peers } = setupHighlightSync({ room });
 
@@ -56,7 +56,7 @@ for (const { role, key, remote, local } of kRoles) {
       assert.equal(remote(peers, "alice"), null);
 
       room.emitPresence("alice", { [key]: "box-1" });
-      room.emitLeft("alice");
+      room.removePeer("alice");
       assert.equal(remote(peers, "alice"), null);
     });
 
@@ -64,10 +64,10 @@ for (const { role, key, remote, local } of kRoles) {
       const { room, highlight } = setupHighlightSync();
 
       local(highlight, "box-1");
-      assert.deepEqual(room.lastPatch, { [key]: "box-1" });
+      assert.deepEqual(room.presencePatches.at(-1), { [key]: "box-1" });
 
       local(highlight, null);
-      assert.deepEqual(room.lastPatch, { [key]: null });
+      assert.deepEqual(room.presencePatches.at(-1), { [key]: null });
     });
 
     test("reads and writes under a custom key", () => {
@@ -78,13 +78,13 @@ for (const { role, key, remote, local } of kRoles) {
       local(highlight, "box-2");
 
       assert.equal(remote(peers, "alice"), "box-1");
-      assert.deepEqual(room.lastPatch, { [customKey]: "box-2" });
+      assert.deepEqual(room.presencePatches.at(-1), { [customKey]: "box-2" });
     });
 
     test("stops reacting to both sides after destroy()", () => {
       const { room, highlight, peers, sync } = setupHighlightSync();
       joinPeer(room, "alice", { [key]: "box-1" });
-      const published = room.patches.length;
+      const published = room.presencePatches.length;
 
       sync.destroy();
       local(highlight, "box-2");
@@ -92,7 +92,7 @@ for (const { role, key, remote, local } of kRoles) {
 
       assert.equal(remote(peers, "alice"), null);
       assert.equal(remote(peers, "bob"), null);
-      assert.equal(room.patches.length, published);
+      assert.equal(room.presencePatches.length, published);
     });
   });
 }
@@ -101,7 +101,7 @@ describe("local reporting", () => {
   test("reports both roles as null on construction", () => {
     const { room } = setupHighlightSync();
 
-    assert.deepEqual(room.patches, [{ selection: null }, { hover: null }]);
+    assert.deepEqual(room.presencePatches, [{ selection: null }, { hover: null }]);
   });
 
   test("reports the hovered id even when it equals the local selection", () => {
@@ -110,7 +110,7 @@ describe("local reporting", () => {
 
     highlight.hover("box-1");
 
-    assert.deepEqual(room.lastPatch, { hover: "box-1" });
+    assert.deepEqual(room.presencePatches.at(-1), { hover: "box-1" });
   });
 });
 
@@ -130,7 +130,7 @@ describe("peer colors", () => {
     const { room } = setupHighlightSync({ colorAllocator });
     joinPeer(room, "alice", { selection: "box-1", hover: "box-2" });
 
-    room.emitLeft("alice");
+    room.removePeer("alice");
 
     assert.deepEqual(colorAllocator.released, ["alice"]);
   });
@@ -144,7 +144,7 @@ describe("hover throttling", () => {
     t.mock.timers.tick(50);
     highlight.hover("box-1");
 
-    assert.deepEqual(room.lastPatch, { hover: "box-1" });
+    assert.deepEqual(room.presencePatches.at(-1), { hover: "box-1" });
   });
 
   test("a later hover before the flush replaces the pending value", (t) => {
@@ -156,7 +156,7 @@ describe("hover throttling", () => {
     highlight.hover("box-3");
     t.mock.timers.tick(50);
 
-    assert.deepEqual(room.patches, [
+    assert.deepEqual(room.presencePatches, [
       { selection: null },
       { hover: null },
       { hover: "box-3" }
@@ -172,6 +172,6 @@ describe("hover throttling", () => {
     sync.destroy();
     t.mock.timers.tick(50);
 
-    assert.deepEqual(room.patches, [{ selection: null }, { hover: null }]);
+    assert.deepEqual(room.presencePatches, [{ selection: null }, { hover: null }]);
   });
 });

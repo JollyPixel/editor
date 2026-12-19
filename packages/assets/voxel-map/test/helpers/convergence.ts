@@ -85,7 +85,7 @@ export async function convergenceSetup() {
 
   function deliver(): void {
     for (const message of server.take<VoxelWorldJSON>("B")) {
-      room.deliver(message);
+      room.receive(message);
     }
   }
 
@@ -99,7 +99,7 @@ export async function convergenceSetup() {
     edits,
     deliver,
     async flush(): Promise<void> {
-      for (const sent of room.sentCommands.splice(0)) {
+      for (const sent of room.sent.splice(0)) {
         await server.receive("B", sent);
       }
       for (; room.resyncs > 0; room.resyncs--) {

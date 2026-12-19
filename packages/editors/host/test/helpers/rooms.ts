@@ -13,77 +13,12 @@ import {
   SyncedDocument,
   type ChangeOutbox,
   type DocumentSync,
-  type Peer,
-  type PeerMetadata,
-  type Right,
-  type Room,
-  type RoomEventMap,
-  type RoomRights
+  type Room
 } from "@jolly-pixel/network/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import type { AssetDocumentKind } from "#src/lease/AssetLease.ts";
-
-export class FakeRoom extends Emitter<RoomEventMap> implements Room {
-  readonly id: string;
-  readonly clientId = "fake-client";
-  readonly peers = new Map<string, Peer>();
-  readonly profile = {};
-  readonly role = "editor";
-  rights: RoomRights = {};
-  right: Right = "write";
-  readonly sent: unknown[] = [];
-  readonly presencePatches: PeerMetadata[] = [];
-  joins = 0;
-  leaves = 0;
-
-  constructor(
-    id: string
-  ) {
-    super();
-    this.id = id;
-  }
-
-  can(
-    event: string
-  ): Right {
-    return this.rights[event] ?? this.right;
-  }
-
-  send(
-    message: unknown
-  ): void {
-    this.sent.push(message);
-  }
-
-  updatePresence(
-    patch: PeerMetadata
-  ): void {
-    this.presencePatches.push(patch);
-  }
-
-  join(): void {
-    this.joins++;
-  }
-
-  resync(): void {
-    return void 0;
-  }
-
-  resumeWith(): void {
-    return void 0;
-  }
-
-  leave(): void {
-    this.leaves++;
-  }
-
-  receive(
-    message: unknown
-  ): void {
-    this.emit("message", message);
-  }
-}
 
 export class FakeClient {
   readonly rooms = new Map<string, FakeRoom>();
@@ -94,7 +29,7 @@ export class FakeClient {
   ): Room {
     let room = this.rooms.get(name);
     if (room === undefined) {
-      room = new FakeRoom(name);
+      room = new FakeRoom({ id: name });
       this.rooms.set(name, room);
     }
 

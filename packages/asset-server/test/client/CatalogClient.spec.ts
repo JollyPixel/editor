@@ -70,7 +70,7 @@ describe("CatalogClient", () => {
       }]
     });
 
-    assert.equal(room.joined, true);
+    assert.equal(room.joins, 1);
     assert.equal(changes, 3);
     assert.deepEqual([...client.records()].map(({ id }) => id), ["a2"]);
     assert.equal(client.record("a2")?.path, "textures/b.pixelart");
