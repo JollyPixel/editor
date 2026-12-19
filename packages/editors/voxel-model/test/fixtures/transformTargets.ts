@@ -9,6 +9,7 @@ export function buildTarget(): TransformTarget {
     modes: TRANSFORM_MODE_ORDER,
     snapField: "snap",
     writable: true,
+    locks: () => false,
     end: () => undefined,
     commit: () => undefined
   };

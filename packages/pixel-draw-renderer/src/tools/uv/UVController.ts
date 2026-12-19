@@ -234,7 +234,7 @@ export class UVController implements UVTool {
     direction: RotationDirection
   ): boolean {
     const id = this.#uvMap.selectedRegionId;
-    if (id === null || this.#gesture !== null) {
+    if (id === null || this.#gesture !== null || !this.#uvMap.isEditable(id)) {
       return false;
     }
 
@@ -245,7 +245,7 @@ export class UVController implements UVTool {
     axis: MirrorAxis
   ): boolean {
     const id = this.#uvMap.selectedRegionId;
-    if (!this.mirrorable || id === null || this.#gesture !== null) {
+    if (!this.mirrorable || id === null || this.#gesture !== null || !this.#uvMap.isEditable(id)) {
       return false;
     }
 
@@ -254,7 +254,7 @@ export class UVController implements UVTool {
 
   handleDelete(): boolean {
     const id = this.#uvMap.selectedRegionId;
-    if (id === null) {
+    if (id === null || !this.#uvMap.isEditable(id)) {
       return false;
     }
 
@@ -317,13 +317,14 @@ export class UVController implements UVTool {
     if (
       !this.#resizable ||
       id === null ||
+      !this.#uvMap.isEditable(id) ||
       this.#overlay.isPeerDragging(id)
     ) {
       return null;
     }
 
     const region = this.#uvMap.get(id);
-    if (!region || !this.#uvMap.isVisible(id)) {
+    if (!region) {
       return null;
     }
 

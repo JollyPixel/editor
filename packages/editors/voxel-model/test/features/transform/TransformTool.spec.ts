@@ -18,6 +18,7 @@ function target(
     modes,
     snapField: "snap",
     writable: true,
+    locks: () => false,
     end: () => undefined,
     commit: () => undefined
   };
@@ -44,7 +45,8 @@ describe("TransformTool", () => {
 
   function recordingRest(
     calls: string[],
-    access = modelAccess()
+    access = modelAccess(),
+    lockedUuid: string | null = null
   ) {
     return restTarget({
       hierarchy: {
@@ -52,7 +54,8 @@ describe("TransformTool", () => {
           calls.push(`commit ${uuid}`);
 
           return true;
-        }
+        },
+        isLocked: (uuid) => uuid === lockedUuid
       },
       lock: {
         claim: (uuid) => calls.push(`claim ${uuid}`),
@@ -78,6 +81,18 @@ describe("TransformTool", () => {
       "release",
       `commit ${uuid}`
     ]);
+  });
+
+  test("the rest target locks the blocks the model locks", () => {
+    const { addBlock } = createModelFixture();
+    const locked = addBlock();
+    const free = addBlock();
+    const rest = recordingRest([], modelAccess(), locked.uuid);
+
+    assert.deepEqual(
+      [rest.locks(locked), rest.locks(free)],
+      [true, false]
+    );
   });
 
   test("the rest target without transform rights is read only and still releases a drag's lock", () => {

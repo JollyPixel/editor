@@ -64,14 +64,16 @@ export const modelMaterialSchema = z.object({
   surface: materialSurfaceSchema
 });
 
-export const folderNodeSchema = z.object({
+export const materialFolderSchema = z.object({
   kind: z.literal("folder"),
   id: z.string(),
   parentId: kNullableIdSchema,
   name: z.string()
 });
 
-export const materialFolderSchema = folderNodeSchema;
+export const folderNodeSchema = z.extend(materialFolderSchema, {
+  locked: z.optional(z.boolean())
+});
 
 export const materialEntrySchema = z.discriminatedUnion("kind", [
   materialFolderSchema,
@@ -87,7 +89,8 @@ export const blockNodeSchema = z.object({
   flipAxes: mirrorAxesSchema,
   shape: blockShapeSchema,
   uv: uvLayoutSchema,
-  materialId: z.optional(z.string())
+  materialId: z.optional(z.string()),
+  locked: z.optional(z.boolean())
 });
 
 export const modelNodeSchema = z.discriminatedUnion("kind", [

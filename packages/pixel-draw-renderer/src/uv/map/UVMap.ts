@@ -80,6 +80,8 @@ export class UVMap extends Emitter<
   #showSizeLabels = false;
   #labelScope: UVLabelScope = "all";
   #overflow = 0;
+  #lockedIds: ReadonlySet<string> = new Set();
+  #hiddenIds: ReadonlySet<string> = new Set();
 
   constructor(
     options: UVMapOptions
@@ -186,6 +188,38 @@ export class UVMap extends Emitter<
     this.emit("changed");
   }
 
+  get lockedIds(): ReadonlySet<string> {
+    return new Set(this.#lockedIds);
+  }
+
+  set lockedIds(
+    ids: Iterable<string>
+  ) {
+    const next = new Set(ids);
+    if (this.#sameIds(this.#lockedIds, next)) {
+      return;
+    }
+
+    this.#lockedIds = next;
+    this.emit("changed");
+  }
+
+  get hiddenIds(): ReadonlySet<string> {
+    return new Set(this.#hiddenIds);
+  }
+
+  set hiddenIds(
+    ids: Iterable<string>
+  ) {
+    const next = new Set(ids);
+    if (this.#sameIds(this.#hiddenIds, next)) {
+      return;
+    }
+
+    this.#hiddenIds = next;
+    this.emit("changed");
+  }
+
   get bounds(): UVBounds {
     return new UVBounds(this.#getCanvasSize(), this.#overflow);
   }
@@ -203,7 +237,28 @@ export class UVMap extends Emitter<
   isVisible(
     id: string
   ): boolean {
-    return this.#showAll || this.#selectedRegionId === id;
+    return !this.#hiddenIds.has(id) &&
+      (this.#showAll || this.#selectedRegionId === id);
+  }
+
+  isLocked(
+    id: string
+  ): boolean {
+    return this.#lockedIds.has(id);
+  }
+
+  isEditable(
+    id: string
+  ): boolean {
+    return this.isVisible(id) && !this.isLocked(id);
+  }
+
+  #sameIds(
+    current: ReadonlySet<string>,
+    next: ReadonlySet<string>
+  ): boolean {
+    return current.size === next.size &&
+      [...next].every((id) => current.has(id));
   }
 
   select(
@@ -265,7 +320,8 @@ export class UVMap extends Emitter<
     rect: SelectionRect,
     slot: UVSlot | null = null
   ): boolean {
-    return this.#moveWithin(this.bounds, id, rect, slot);
+    return !this.isLocked(id) &&
+      this.#moveWithin(this.bounds, id, rect, slot);
   }
 
   restoreMove(
@@ -320,7 +376,7 @@ export class UVMap extends Emitter<
     const targets: UVMove[] = [];
 
     for (const region of this.#regions.values()) {
-      if (!this.isVisible(region.id)) {
+      if (!this.isEditable(region.id)) {
         continue;
       }
 
@@ -365,7 +421,7 @@ export class UVMap extends Emitter<
     for (const { id, rect, slot } of moves) {
       const folded = previews.get(id);
       const movement = this.#movement(
-        folded?.region ?? this.#regions.get(id),
+        folded?.region ?? this.#editable(id),
         slot
       );
       if (movement === null) {
@@ -389,7 +445,7 @@ export class UVMap extends Emitter<
     slot: UVSlot | null = null,
     options: UVResizeOptions = {}
   ): boolean {
-    return this.#replace(
+    return !this.isLocked(id) && this.#replace(
       id,
       (region) => this.bounds.resize(region, rect, slot, options),
       this.#stateChanged
@@ -402,7 +458,7 @@ export class UVMap extends Emitter<
     slot: UVSlot | null = null,
     options: UVResizeOptions = {}
   ): UVRegion | null {
-    const region = this.#regions.get(id);
+    const region = this.#editable(id);
     if (!region) {
       return null;
     }
@@ -422,7 +478,7 @@ export class UVMap extends Emitter<
     state: UVRegionState,
     slot: UVSlot | null = null
   ): boolean {
-    return this.#replace(
+    return !this.isLocked(id) && this.#replace(
       id,
       (region) => this.#withState(region, state, slot),
       this.#stateChange(state === "unfolded" ? this.net : null)
@@ -433,7 +489,7 @@ export class UVMap extends Emitter<
     id: string,
     net: UVNet = this.net
   ): boolean {
-    return this.#replace(
+    return !this.isLocked(id) && this.#replace(
       id,
       (region) => this.#unfolded(region, net),
       this.#stateChange(net)
@@ -505,7 +561,7 @@ export class UVMap extends Emitter<
     operation: UVOrientationOperation,
     transform: (region: UVRegion, face: UVSlot | null) => UVRegion
   ): boolean {
-    const movement = this.#movement(this.#regions.get(id), slot);
+    const movement = this.#movement(this.#editable(id), slot);
     if (movement === null) {
       return false;
     }
@@ -622,6 +678,12 @@ export class UVMap extends Emitter<
     }
 
     return removed.length;
+  }
+
+  #editable(
+    id: string
+  ): UVRegion | undefined {
+    return this.isLocked(id) ? undefined : this.#regions.get(id);
   }
 
   #movement(

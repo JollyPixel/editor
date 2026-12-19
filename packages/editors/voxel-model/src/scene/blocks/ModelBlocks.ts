@@ -211,6 +211,14 @@ export class ModelBlocks extends Emitter<ModelBlocksEvents> implements BlockPose
     }
   }
 
+  * hiddenUuids(): IterableIterator<string> {
+    for (const block of this.#blocks.values()) {
+      if (!block.visible) {
+        yield block.uuid;
+      }
+    }
+  }
+
   get(
     uuid: string
   ): ModelBlock | undefined {

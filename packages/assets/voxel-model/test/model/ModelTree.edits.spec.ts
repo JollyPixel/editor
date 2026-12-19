@@ -42,6 +42,45 @@ describe("ModelTree", () => {
     );
   });
 
+  test("locks a node and unlocks it, leaving no flag behind", () => {
+    const tree = createTree(folderAdded("f"), blockAdded("a"));
+
+    tree.apply({ action: "node-lock-changed", id: "f", locked: true });
+    tree.apply({ action: "node-lock-changed", id: "a", locked: true });
+    assert.equal(tree.nodes.get("f")?.locked, true);
+    assert.equal(tree.nodes.block("a")?.locked, true);
+
+    tree.apply({ action: "node-lock-changed", id: "a", locked: false });
+    assert.equal("locked" in (tree.nodes.block("a") ?? {}), false);
+    assert.equal(tree.nodes.isLocked("a"), false);
+  });
+
+  test("locks everything under a locked node", () => {
+    const tree = createTree(
+      folderAdded("f"),
+      blockAdded("a", "f"),
+      blockAdded("b", "a"),
+      blockAdded("c")
+    );
+
+    tree.apply({ action: "node-lock-changed", id: "f", locked: true });
+
+    assert.deepEqual(
+      ["f", "a", "b", "c", "missing"].map((id) => tree.nodes.isLocked(id)),
+      [true, true, true, false, false]
+    );
+    assert.equal("locked" in (tree.nodes.block("a") ?? {}), false);
+  });
+
+  test("rejects a lock for an unknown node", () => {
+    const tree = createTree(blockAdded("a"));
+
+    assert.equal(
+      tree.accepts({ action: "node-lock-changed", id: "missing", locked: true }),
+      false
+    );
+  });
+
   test("points a block to a material and back to none", () => {
     const tree = createTree(materialAdded("glass"), blockAdded("a"));
 

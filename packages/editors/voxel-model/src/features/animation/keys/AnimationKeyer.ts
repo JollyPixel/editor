@@ -51,6 +51,7 @@ type KeyedChannels = "changed" | "all";
 export class AnimationKeyer implements TransformTarget {
   readonly modes = kAnimatedModes;
   readonly snapField = "snapAnimate";
+  readonly locks = (): boolean => false;
 
   #options: AnimationKeyerOptions;
 

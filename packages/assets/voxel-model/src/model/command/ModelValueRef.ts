@@ -14,7 +14,8 @@ const kNodeValueKinds = [
   "flip",
   "uv",
   "shape",
-  "material"
+  "material",
+  "lock"
 ] as const;
 
 export type NodeValueKind = typeof kNodeValueKinds[number];
@@ -61,6 +62,8 @@ export function readModelValue(
       return tree.nodes.block(ref.id)?.shape;
     case "material":
       return tree.nodes.blockMaterialId(ref.id);
+    case "lock":
+      return tree.nodes.holdsLock(ref.id);
     case "material-name":
       return tree.materials.get(ref.id)?.name;
     case "material-parent":

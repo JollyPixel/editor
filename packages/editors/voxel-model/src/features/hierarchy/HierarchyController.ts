@@ -9,6 +9,7 @@ import {
   type JollyReparentDetail,
   type JollySelectDetail,
   type JollyToggleExpandDetail,
+  type JollyToggleLockDetail,
   type JollyToggleVisibleDetail,
   type MenuBranch,
   type MenuEntry,
@@ -93,6 +94,16 @@ const kShape = {
   id: "shape",
   label: "Shape",
   icon: "block"
+};
+const kLock = {
+  id: "lock",
+  label: "Lock",
+  icon: "lock"
+};
+const kUnlock = {
+  id: "unlock",
+  label: "Unlock",
+  icon: "lock"
 };
 const kCenterPivot = {
   id: "center-pivot",
@@ -283,6 +294,12 @@ export class HierarchyController {
     this.#editing?.blocks.changeVisibility(ownBlockIds(node), visible);
   };
 
+  readonly handleToggleLock = (
+    event: CustomEvent<JollyToggleLockDetail>
+  ): void => {
+    this.#editing?.hierarchy.lock(event.detail.id, event.detail.locked);
+  };
+
   readonly handleReparent = (
     event: CustomEvent<JollyReparentDetail>
   ): void => {
@@ -379,6 +396,7 @@ export class HierarchyController {
       ),
       this.#writeItem(menu, RENAME_ITEM, () => this.#view.beginRename(id)),
       this.#writeItem(menu, DUPLICATE_ITEM, () => this.#duplicate(id)),
+      this.#lockItem(menu, editing, node),
       "separator",
       this.#shapeBranch(menu, editing, id),
       menu.item(
@@ -396,7 +414,7 @@ export class HierarchyController {
       ...this.#viewMenu.focusEntries(menu, editing, node),
       this.#viewMenu.showAllEntry(menu, editing),
       "separator",
-      this.#writeItem(menu, DELETE_ITEM, () => this.#remove(id))
+      this.#deleteItem(menu, editing, id)
     ];
   }
 
@@ -412,6 +430,7 @@ export class HierarchyController {
       this.#writeItem(menu, kAddFolder, () => this.#addFolder(id)),
       this.#writeItem(menu, RENAME_ITEM, () => this.#view.beginRename(id)),
       this.#writeItem(menu, DUPLICATE_ITEM, () => this.#duplicate(id)),
+      this.#lockItem(menu, editing, node),
       "separator",
       this.#materials.folderBranch(menu, editing, {
         blockIds: [...ownBlockIds(node)],
@@ -422,8 +441,41 @@ export class HierarchyController {
       this.#viewMenu.showAllEntry(menu, editing),
       ...this.#viewMenu.expansionEntries(menu, id),
       "separator",
-      this.#writeItem(menu, DELETE_ITEM, () => this.#remove(id))
+      this.#deleteItem(menu, editing, id)
     ];
+  }
+
+  #lockItem(
+    menu: MenuActions,
+    editing: HierarchyEditing,
+    node: HierarchyNode
+  ): MenuItem<string> {
+    return menu.item(
+      {
+        ...node.holdsLock ? kUnlock : kLock,
+        disabled: !this.editable ||
+          !this.writable ||
+          (node.locked && !node.holdsLock)
+      },
+      () => {
+        editing.hierarchy.lock(node.id, !node.holdsLock);
+      }
+    );
+  }
+
+  #deleteItem(
+    menu: MenuActions,
+    editing: HierarchyEditing,
+    id: string
+  ): MenuItem<string> {
+    return menu.item(
+      {
+        ...DELETE_ITEM,
+        disabled: !this.editable ||
+          !editing.hierarchy.canRemove(id, { withChildren: false })
+      },
+      () => this.#remove(id)
+    );
   }
 
   #writeItem(
@@ -571,18 +623,21 @@ export class HierarchyController {
       heading: source.kind === "folder"
         ? "Delete Folder"
         : "Delete Block",
-      hasChildren: source.children.length > 0
+      hasChildren: source.children.length > 0 &&
+        this.#editing?.hierarchy.canRemove(id, { withChildren: true }) === true
     });
     const editing = this.#editing;
     if (result === null || editing === null) {
       return;
     }
 
-    editing.hierarchy.remove(
+    const removed = editing.hierarchy.remove(
       source.id,
       { withChildren: result.deleteChildren }
     );
-    this.#selectNodes([]);
+    if (removed) {
+      this.#selectNodes([]);
+    }
   }
 
   readonly handleActivate = (

@@ -184,6 +184,19 @@ export const NODE_COMMANDS: ModelCommandSpecs<NodeAction> = {
       materialId: tree.nodes.blockMaterialId(id) ?? null
     }],
     label: (_command, before) => `Set material of ${firstName(before.nodes)}`
+  },
+  "node-lock-changed": {
+    accepts: (tree, { id }) => tree.nodes.has(id),
+    apply: (stores, { id, locked }) => stores.nodes.lock(id, locked),
+    before: nodeBefore,
+    node: ({ id }) => id,
+    writes: ({ id }) => [{ kind: "lock", id }],
+    invert: (tree, { id }) => [{
+      action: "node-lock-changed",
+      id,
+      locked: tree.nodes.holdsLock(id)
+    }],
+    label: ({ locked }, before) => `${locked ? "Lock" : "Unlock"} ${firstName(before.nodes)}`
   }
 };
 

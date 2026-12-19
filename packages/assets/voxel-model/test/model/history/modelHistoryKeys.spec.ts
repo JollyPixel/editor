@@ -101,6 +101,9 @@ describe("model history round trips", () => {
     "rename a node": ({ document, ids }) => {
       document.rename(ids.arm, "Left Arm");
     },
+    "lock a folder": ({ document, ids }) => {
+      document.lock(ids.limbs, true);
+    },
     "move a node with transforms": ({ document, ids }) => {
       document.move(ids.arm, null, {
         transforms: [{ id: ids.arm, transform: BlockTransform.create({ position: { x: 3, y: 0, z: 0 } }) }],

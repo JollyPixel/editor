@@ -98,7 +98,42 @@ export class ModelHierarchy {
   ): boolean {
     return this.#access.current.has("transforms") &&
       this.#document.tree.nodes.block(id) !== undefined &&
+      !this.isLocked(id) &&
       this.#locks.lockedBy(id) === null;
+  }
+
+  isLocked(
+    id: string
+  ): boolean {
+    return this.#document.tree.nodes.isLocked(id);
+  }
+
+  canRemove(
+    id: string,
+    options: RemoveOptions
+  ): boolean {
+    const { nodes } = this.#document.tree;
+
+    return this.editable &&
+      nodes.has(id) &&
+      !this.isLocked(id) &&
+      !(options.withChildren && nodes.subtreeFrom(id).some((node) => nodes.holdsLock(node.id)));
+  }
+
+  lock(
+    id: string,
+    locked: boolean
+  ): boolean {
+    const { nodes } = this.#document.tree;
+    if (
+      !nodes.has(id) ||
+      !this.editable ||
+      nodes.holdsLock(id) === locked
+    ) {
+      return false;
+    }
+
+    return this.#edits.record(null, () => this.#document.lock(id, locked));
   }
 
   nodes(): HierarchyNode[] {
@@ -264,9 +299,16 @@ export class ModelHierarchy {
     parentId: string | null,
     beforeId?: string
   ): void {
-    if (!this.editable) {
-      return;
+    if (this.editable && !this.isLocked(id)) {
+      this.#relocate(id, parentId, beforeId);
     }
+  }
+
+  #relocate(
+    id: string,
+    parentId: string | null,
+    beforeId?: string
+  ): void {
     const { tree } = this.#document;
     const parentUuid = tree.nodes.findEnclosingBlock(parentId);
     const transforms = this.#blocksCarriedBy(id)
@@ -287,10 +329,15 @@ export class ModelHierarchy {
   moveAll(
     moves: readonly NodeMove[]
   ): void {
-    const label = moves.length > 1 ? `Move ${moves.length} nodes` : null;
+    if (!this.editable) {
+      return;
+    }
+
+    const movable = moves.filter(({ id }) => !this.isLocked(id));
+    const label = movable.length > 1 ? `Move ${movable.length} nodes` : null;
     this.#edits.record(label, () => {
-      for (const { id, parentId, beforeId } of moves) {
-        this.move(id, parentId, beforeId);
+      for (const { id, parentId, beforeId } of movable) {
+        this.#relocate(id, parentId, beforeId);
       }
     });
   }
@@ -338,20 +385,21 @@ export class ModelHierarchy {
   remove(
     id: string,
     options: RemoveOptions
-  ): void {
+  ): boolean {
     const { tree } = this.#document;
     const node = tree.nodes.get(id);
-    if (node === undefined || !this.editable) {
-      return;
+    if (node === undefined || !this.canRemove(id, options)) {
+      return false;
     }
 
-    this.#edits.record(`Delete ${node.name}`, () => {
+    return this.#edits.record(`Delete ${node.name}`, () => {
       if (!options.withChildren) {
         for (const child of tree.nodes.listChildren(id)) {
-          this.move(child.id, node.parentId, id);
+          this.#relocate(child.id, node.parentId, id);
         }
       }
-      this.#document.remove(id);
+
+      return this.#document.remove(id);
     });
   }
 

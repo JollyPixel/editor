@@ -13,7 +13,8 @@ export const VOXEL_MODEL_CAPABILITIES = defineCapabilities<VoxelModelCommandActi
       "node-added",
       "node-removed",
       "node-moved",
-      "node-renamed"
+      "node-renamed",
+      "node-lock-changed"
     ]
   },
   {

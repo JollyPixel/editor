@@ -247,6 +247,7 @@ export class UVRegionLayer {
       !this.#resizable ||
       this.#livePreview !== null ||
       id === null ||
+      this.#uvMap.isLocked(id) ||
       this.isPeerDragging(id)
     ) {
       return null;
