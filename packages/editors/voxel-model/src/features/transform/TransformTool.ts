@@ -19,6 +19,7 @@ export interface TransformTarget {
   readonly modes: readonly TransformMode[];
   readonly snapField: "snap" | "snapAnimate";
   readonly writable: boolean;
+  locks(block: ModelBlock): boolean;
   begin?(block: ModelBlock): void;
   end(block: ModelBlock): void;
   commit(block: ModelBlock): void;
@@ -29,7 +30,7 @@ export type TransformToolEvents = {
 };
 
 export interface RestTargetOptions {
-  hierarchy: Pick<ModelHierarchy, "transform">;
+  hierarchy: Pick<ModelHierarchy, "transform" | "isLocked">;
   lock: Pick<TransformLock, "claim" | "release">;
   access: ModelAccessSource;
 }
@@ -45,6 +46,7 @@ export function restTarget(
     get writable() {
       return access.current.has("transforms");
     },
+    locks: (block) => hierarchy.isLocked(block.uuid),
     begin: (block) => lock.claim(block.uuid),
     end(block) {
       hierarchy.transform(block.uuid, block.transform);

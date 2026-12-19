@@ -100,7 +100,11 @@ describe("modelFootprint", () => {
     [blockAdded("n"), footprint("n", null)],
     [
       { action: "node-removed", id: "n" },
-      footprint("n", null, refs("n", "name", "parent", "transform", "flip", "uv", "shape", "material"))
+      footprint(
+        "n",
+        null,
+        refs("n", "name", "parent", "transform", "flip", "uv", "shape", "material", "lock")
+      )
     ],
     [
       { action: "node-uv-changed", id: "n", uv: UV },
@@ -113,6 +117,10 @@ describe("modelFootprint", () => {
     [
       { action: "node-material-changed", id: "n", materialId: null },
       footprint("n", refs("n", "material"))
+    ],
+    [
+      { action: "node-lock-changed", id: "n", locked: true },
+      footprint("n", refs("n", "lock"))
     ],
     [
       { action: "material-renamed", id: "glass", name: "Glass" },

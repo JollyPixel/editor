@@ -47,6 +47,7 @@ function makeCanvas(
     uv: {
       selectedRegionId,
       selectedSlot: null,
+      isLocked: () => false,
       get: (id: string) => (id === selectedRegionId ? region : undefined),
       unfold: (id: string, net: UVNet) => {
         unfolded.push([id, net]);

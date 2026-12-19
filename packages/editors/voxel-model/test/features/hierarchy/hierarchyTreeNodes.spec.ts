@@ -26,7 +26,16 @@ function node(
   kind: HierarchyNode["kind"],
   children: HierarchyNode[] = []
 ): HierarchyNode {
-  return { id, name: id, kind, shape: kind === "block" ? { type: "box" } : null, material: null, children };
+  return {
+    id,
+    name: id,
+    kind,
+    shape: kind === "block" ? { type: "box" } : null,
+    material: null,
+    locked: false,
+    holdsLock: false,
+    children
+  };
 }
 
 function peer(
@@ -50,13 +59,14 @@ describe("toTreeNodes", () => {
     };
     const nodes = toTreeNodes([node("limbs", "folder", [
       node("arm", "block"),
-      { ...node("leg", "block"), shape: { type: "cone", sides: 4 }, material: glass }
+      { ...node("leg", "block"), shape: { type: "cone", sides: 4 }, material: glass, locked: true }
     ])], new PeerMarks(), (id) => id !== "leg");
 
     assert.deepEqual(nodes, [{
       id: "limbs",
       label: "limbs",
       renamable: true,
+      locked: false,
       icon: "hierarchy-folder",
       visible: true,
       children: [
@@ -64,6 +74,7 @@ describe("toTreeNodes", () => {
           id: "arm",
           label: "arm",
           renamable: true,
+          locked: false,
           icon: "block",
           swatch: materialSwatch(null),
           visible: true
@@ -72,6 +83,7 @@ describe("toTreeNodes", () => {
           id: "leg",
           label: "leg",
           renamable: true,
+          locked: true,
           icon: "shape-cone",
           swatch: materialSwatch(glass),
           visible: false

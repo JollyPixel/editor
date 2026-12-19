@@ -27,6 +27,9 @@ export type ModelNodesReader = Pick<
   | "isBlock"
   | "block"
   | "blockMaterialId"
+  | "holdsLock"
+  | "isLocked"
+  | "lockedBlockIds"
   | "values"
   | "blocks"
   | "listChildren"
@@ -85,6 +88,32 @@ export class ModelNodes extends OrderedTree<ModelNodeJSON> {
     const node = this.peek(id);
 
     return node?.kind === "block" ? node.materialId : undefined;
+  }
+
+  holdsLock(
+    id: string
+  ): boolean {
+    return this.peek(id)?.locked === true;
+  }
+
+  isLocked(
+    id: string
+  ): boolean {
+    for (const candidate of [id, ...this.ancestorIds(id)]) {
+      if (this.holdsLock(candidate)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  * lockedBlockIds(): IterableIterator<string> {
+    for (const node of this.scan()) {
+      if (node.kind === "block" && this.isLocked(node.id)) {
+        yield node.id;
+      }
+    }
   }
 
   blocksUsing(
@@ -172,6 +201,22 @@ export class ModelNodes extends OrderedTree<ModelNodeJSON> {
         ...node,
         name
       };
+    });
+  }
+
+  lock(
+    id: string,
+    locked: boolean
+  ): void {
+    this.update(id, (node) => {
+      const { locked: _previous, ...rest } = node;
+
+      return locked ?
+        {
+          ...rest,
+          locked
+        } :
+        rest;
     });
   }
 

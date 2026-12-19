@@ -59,6 +59,10 @@ export const voxelModelCommandSchema = z.discriminatedUnion("action", [
     id: z.string(),
     materialId: kNullableIdSchema
   }),
+  commandVariant("node-lock-changed", {
+    id: z.string(),
+    locked: z.boolean()
+  }),
   commandVariant("material-added", {
     material: modelMaterialSchema,
     beforeId: z.optional(z.string())

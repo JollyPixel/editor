@@ -61,6 +61,7 @@ const kCommands: readonly VoxelModelCommand[] = [
     id: "node-1",
     materialId: "material-1"
   },
+  { action: "node-lock-changed", id: "node-1", locked: true },
   {
     action: "material-added",
     material: material("material-1", "folder-1"),

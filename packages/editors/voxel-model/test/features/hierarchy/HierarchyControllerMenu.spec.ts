@@ -69,6 +69,7 @@ describe("HierarchyController.openMenu", () => {
       "Add Child Block",
       "Rename",
       "Duplicate",
+      "Lock",
       "-",
       "Shape",
       "Center Pivot",
@@ -112,6 +113,28 @@ describe("HierarchyController.openMenu", () => {
     );
   });
 
+  test("locks a folder from its menu, freezing the blocks under it until unlocked", async() => {
+    const harness = createHierarchyHarness();
+    const folderId = harness.hierarchy.createFolder("Limbs", null);
+    assert.ok(folderId !== null);
+    const block = harness.addBlock({ parentId: folderId });
+
+    await chooseFromMenu(harness, folderId, "lock");
+
+    assert.equal(harness.hierarchy.isLocked(block.uuid), true);
+    const folderMenu = harness.controller.openMenu(folderId).items;
+    assert.equal(listLabels(folderMenu).includes("Unlock"), true);
+    assert.equal(listEnabledLabels(folderMenu).includes("Delete"), false);
+    const blockMenu = listEnabledLabels(harness.controller.openMenu(block.uuid).items);
+    assert.deepEqual(
+      ["Lock", "Shape", "Center Pivot", "Delete"].filter((label) => blockMenu.includes(label)),
+      []
+    );
+
+    await chooseFromMenu(harness, folderId, "unlock");
+    assert.equal(harness.hierarchy.isLocked(block.uuid), false);
+  });
+
   test("offers a folder both kinds of child and a material for its blocks", () => {
     const harness = createHierarchyHarness();
     const folderId = harness.hierarchy.createFolder("Limbs", null);
@@ -122,6 +145,7 @@ describe("HierarchyController.openMenu", () => {
       "Add Folder",
       "Rename",
       "Duplicate",
+      "Lock",
       "-",
       "Apply Material",
       "-",

@@ -68,7 +68,9 @@ export function hierarchyShortcuts(
         return false;
       }
 
-      hierarchy.remove(id, { withChildren: true });
+      if (!hierarchy.remove(id, { withChildren: true })) {
+        return false;
+      }
       selection.select(null);
 
       return true;

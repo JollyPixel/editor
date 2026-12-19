@@ -56,6 +56,8 @@ Adds `materials` at the root of the material tree from `{ name, surface? }`, mis
 
 Before sending a batch, `apply` reads the peers' locks and throws `LockedByPeerError` when one holds what the batch edits: the transform lock of a block that is moved, transformed or removed, or the field lock of a material field that is renamed, changed or removed with its material. `holdsModelLock` from `@jolly-pixel/asset.voxel-model` decides which lock covers which value. `error.peer` names the peer and `error.target` what it holds. Wait, or ask in the chat.
 
+A node's `locked` flag is something else: a person sets it in the editor to freeze a node and everything under it. `apply` does not check it, so a batch that edits a locked node is applied; read `tree.nodes.isLocked(id)` to respect it.
+
 ### Focus
 
 After each batch, the golem's block mark (`block`) moves to the last block the batch touched, as the voxel-model editor shows a person's selection.

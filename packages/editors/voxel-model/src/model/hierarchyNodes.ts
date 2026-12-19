@@ -27,6 +27,14 @@ export interface HierarchyNode {
    */
   material: ModelMaterialJSON | null;
   /**
+   * Locked itself or by a node above it.
+   */
+  locked: boolean;
+  /**
+   * Set on the node that holds the lock.
+   */
+  holdsLock: boolean;
+  /**
    * Set when the block shares its name with a sibling block.
    */
   nameClash?: string;
@@ -56,6 +64,8 @@ export function buildHierarchyNodes(
         material: node.kind === "block" && node.materialId !== undefined ?
           tree.materials.material(node.materialId) ?? null :
           null,
+        locked: tree.nodes.isLocked(node.id),
+        holdsLock: tree.nodes.holdsLock(node.id),
         ...clashes.has(node.id) ?
           { nameClash: blockNameClashMessage(tree, node.id, name) } :
           {},

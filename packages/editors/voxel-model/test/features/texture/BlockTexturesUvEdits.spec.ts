@@ -27,6 +27,42 @@ function bound() {
   };
 }
 
+describe("BlockTextures locks", () => {
+  test("locks the UV region of a locked block and of the blocks under a locked folder", () => {
+    const { document, uv, block, regionId, addBlock } = bound();
+    const folder = document.addFolder({ name: "Folder" });
+    assert.ok(folder !== null);
+    const nested = addBlock({ parentId: folder, uv: stackedAt(32) });
+
+    document.lock(block.uuid, true);
+    document.lock(folder, true);
+
+    assert.deepEqual(
+      [uv.isLocked(regionId), uv.isLocked(readRegionId(nested))],
+      [true, true]
+    );
+    assert.equal(uv.move(regionId, { x: 64, y: 32, width: 16, height: 16 }), false);
+    assert.deepEqual(document.tree.nodes.block(block.uuid)?.uv, stackedAt(0));
+
+    document.lock(block.uuid, false);
+    document.move(nested.uuid, null);
+
+    assert.deepEqual(
+      [uv.isLocked(regionId), uv.isLocked(readRegionId(nested))],
+      [false, false]
+    );
+  });
+
+  test("unlocks every region once disposed", () => {
+    const { document, uv, block, regionId, textures } = bound();
+    document.lock(block.uuid, true);
+
+    textures.dispose();
+
+    assert.equal(uv.isLocked(regionId), false);
+  });
+});
+
 describe("BlockTextures UV edits", () => {
   test("writes a moved region to the model as one command", () => {
     const { document, uv, block, regionId, changes } = bound();

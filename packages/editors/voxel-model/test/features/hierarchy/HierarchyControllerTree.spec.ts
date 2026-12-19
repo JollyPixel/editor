@@ -190,6 +190,52 @@ describe("HierarchyController.handleReparent", () => {
   });
 });
 
+describe("HierarchyController.handleToggleLock", () => {
+  function toggleLock(
+    harness: HierarchyHarness,
+    id: string,
+    locked: boolean
+  ): void {
+    harness.controller.handleToggleLock(
+      new CustomEvent("jolly-toggle-lock", {
+        detail: {
+          id,
+          locked
+        }
+      })
+    );
+  }
+
+  test("locks the row with the rows under it and keeps them out of a drop", () => {
+    const harness = createHierarchyHarness();
+    const body = harness.addBlock({ name: "Body" });
+    const arm = harness.addBlock({ name: "Arm", parentId: body.uuid });
+    const tail = harness.addBlock({ name: "Tail" });
+
+    toggleLock(harness, body.uuid, true);
+
+    const [bodyRow, tailRow] = harness.controller.nodes;
+    assert.deepEqual(
+      [bodyRow.locked, bodyRow.children?.[0].locked, tailRow.locked],
+      [true, true, false]
+    );
+
+    harness.controller.handleReparent(new CustomEvent("jolly-reparent", {
+      detail: {
+        movedIds: [arm.uuid],
+        targetId: tail.uuid,
+        where: "inside"
+      }
+    }));
+    assert.deepEqual(readShape(harness.hierarchy.nodes()), [["Body", ["Arm"]], "Tail"]);
+
+    toggleLock(harness, arm.uuid, false);
+    assert.equal(harness.hierarchy.isLocked(arm.uuid), true);
+    toggleLock(harness, body.uuid, false);
+    assert.equal(harness.hierarchy.isLocked(arm.uuid), false);
+  });
+});
+
 describe("HierarchyController.attach", () => {
   test("expands the folders of a document loaded before attaching", () => {
     const fixture = createModelFixture();

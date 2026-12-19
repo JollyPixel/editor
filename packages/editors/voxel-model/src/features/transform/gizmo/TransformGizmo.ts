@@ -143,7 +143,10 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
   };
 
   #sync = (): void => {
-    const block = this.#selectedBlock();
+    const selected = this.#selectedBlock();
+    const block = selected !== null && this.#tool.target.locks(selected) ?
+      null :
+      selected;
     this.#syncPivotMarker(block);
     const active = !this.#enabled ||
       !this.#tool.target.writable ||

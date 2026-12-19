@@ -254,7 +254,7 @@ export class UVController implements UVTool {
 
   handleDelete(): boolean {
     const id = this.#uvMap.selectedRegionId;
-    if (id === null) {
+    if (id === null || this.#uvMap.isLocked(id)) {
       return false;
     }
 
@@ -317,6 +317,7 @@ export class UVController implements UVTool {
     if (
       !this.#resizable ||
       id === null ||
+      this.#uvMap.isLocked(id) ||
       this.#overlay.isPeerDragging(id)
     ) {
       return null;

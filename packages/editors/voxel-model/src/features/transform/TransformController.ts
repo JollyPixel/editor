@@ -138,6 +138,7 @@ export class TransformController {
   get disabled(): boolean {
     return this.#selected === null ||
       this.#editing?.tool.target.writable !== true ||
+      this.#editing.tool.target.locks(this.#selected) ||
       (this.#editing.lock.lockedBy(this.#selected.uuid) ?? null) !== null;
   }
 
@@ -184,12 +185,7 @@ export class TransformController {
   #applyAxisValues(): void {
     const block = this.#selected;
     const editing = this.#editing;
-    if (
-      block === null ||
-      editing === null ||
-      !editing.tool.target.writable ||
-      editing.lock.lockedBy(block.uuid) !== null
-    ) {
+    if (block === null || editing === null || this.disabled) {
       return;
     }
 

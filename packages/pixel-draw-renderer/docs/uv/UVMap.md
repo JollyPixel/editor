@@ -170,6 +170,15 @@ set labelScope(value: UVLabelScope)
 
 Which visible regions carry labels. `"all"` labels every visible region; `"selected"` labels only the region matching `selectedRegionId`, while every other region keeps its border. The default is `"all"`.
 
+### `lockedIds`
+
+```ts
+get lockedIds(): ReadonlySet<string>
+set lockedIds(ids: Iterable<string>)
+```
+
+The ids of the regions a person cannot edit. The default is empty. A locked region is skipped by pointer picking, shows no resize handle and is not carried by a region dragged around it; `move()`, `moveGroup()`, `resize()`, `rotate()`, `mirror()`, `applyState()`, `unfold()`, their previews and the Delete shortcut leave it as it is and return `false` or `null`. `select()`, `rename()`, `delete()` and the `restore*()` methods still apply, so a host, history and peers keep it in sync. The setter copies `ids`, the getter returns a copy, and a change emits `changed`. It is local configuration and is not synchronized.
+
 ## Visibility
 
 A region is visible and hit-testable when `showAll` is enabled or its id matches `selectedRegionId`. Unfolded and free regions both display all of their active faces. The overlay dims the unselected faces of a free region; a net stays at full opacity throughout, since the point of unfolding is seeing every face at once.
@@ -178,15 +187,16 @@ Selection and visibility stay unchanged when the canvas leaves UV mode.
 
 ## Methods
 
-### `get(id)` / `canvasSize()` / `isVisible(id)`
+### `get(id)` / `canvasSize()` / `isVisible(id)` / `isLocked(id)`
 
 ```ts
 get(id: string): UVRegion | undefined
 canvasSize(): Vec2
 isVisible(id: string): boolean
+isLocked(id: string): boolean
 ```
 
-Read a region, the current canvas size, or the computed visibility of a region.
+Read a region, the current canvas size, the computed visibility of a region, or whether its id is in `lockedIds`.
 
 ### `create(options)`
 

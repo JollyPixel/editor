@@ -205,6 +205,27 @@ describe("HierarchyController.deleteSelected", () => {
     ]);
   });
 
+  test("does not offer to delete children that hold a lock", async() => {
+    const harness = createHierarchyHarness({
+      delete: { deleteChildren: true }
+    });
+    const bodyUuid = selectBlock(harness, "Body");
+    const arm = harness.addBlock({
+      name: "Arm",
+      parentId: bodyUuid
+    });
+    harness.hierarchy.lock(arm.uuid, true);
+
+    await harness.controller.deleteSelected();
+
+    assert.deepEqual(harness.calls.delete, [
+      {
+        heading: "Delete Block",
+        hasChildren: false
+      }
+    ]);
+  });
+
   test("promotes the children when they are kept", async() => {
     const harness = createHierarchyHarness({
       delete: { deleteChildren: false }

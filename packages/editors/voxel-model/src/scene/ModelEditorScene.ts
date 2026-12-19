@@ -362,6 +362,12 @@ export class ModelEditorScene extends Systems.Scene {
         tool.use(active ? keyer : rest);
       }),
       access.subscribe("change", () => tool.emit("change")),
+      document.subscribe("change", ({ command }) => {
+        if (command.action === "node-lock-changed" || command.action === "node-moved") {
+          tool.emit("change");
+        }
+      }),
+      document.subscribe("reset", () => tool.emit("change")),
       pageTheme.follow((theme) => {
         lighting.theme = theme;
         this.world.invalidate();

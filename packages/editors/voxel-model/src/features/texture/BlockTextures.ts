@@ -86,6 +86,7 @@ export class BlockTextures {
       default:
         break;
     }
+    this.#syncLocks();
   };
 
   #onGeometryReplaced = (
@@ -109,6 +110,7 @@ export class BlockTextures {
     for (const block of this.#blocks.values()) {
       this.#bind(block);
     }
+    this.#syncLocks();
   };
 
   #onResized = (
@@ -170,6 +172,10 @@ export class BlockTextures {
     if (this.#selection.selected !== next) {
       this.#selection.select(next);
     }
+  };
+
+  #syncLocks = (): void => {
+    this.#pixels.uv.lockedIds = Array.from(this.#document.tree.nodes.lockedBlockIds(), blockRegionId);
   };
 
   #onBlockSelected = (
@@ -238,6 +244,7 @@ export class BlockTextures {
       unsubscribe();
     }
     this.#releaseBlockRegions();
+    this.#pixels.uv.lockedIds = [];
     this.#blocks.texture = null;
     this.#texture.dispose();
   }
