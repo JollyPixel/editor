@@ -111,6 +111,7 @@ export class BlockTextures {
       this.#bind(block);
     }
     this.#syncLocks();
+    this.#syncHidden();
   };
 
   #onResized = (
@@ -178,6 +179,10 @@ export class BlockTextures {
     this.#pixels.uv.lockedIds = Array.from(this.#document.tree.nodes.lockedBlockIds(), blockRegionId);
   };
 
+  #syncHidden = (): void => {
+    this.#pixels.uv.hiddenIds = Array.from(this.#blocks.hiddenUuids(), blockRegionId);
+  };
+
   #onBlockSelected = (
     uuid: string | null
   ): void => {
@@ -222,7 +227,9 @@ export class BlockTextures {
       this.#document.subscribe("change", this.#onChange),
       this.#document.subscribe("reset", this.#rebuild),
       this.#selection.subscribe("select", this.#onBlockSelected),
-      this.#blocks.subscribe("geometryReplaced", this.#onGeometryReplaced)
+      this.#blocks.subscribe("geometryReplaced", this.#onGeometryReplaced),
+      this.#blocks.subscribe("blockVisibilityChanged", this.#syncHidden),
+      this.#blocks.subscribe("blockRemoved", this.#syncHidden)
     ];
 
     this.#rebuild();
@@ -245,6 +252,7 @@ export class BlockTextures {
     }
     this.#releaseBlockRegions();
     this.#pixels.uv.lockedIds = [];
+    this.#pixels.uv.hiddenIds = [];
     this.#blocks.texture = null;
     this.#texture.dispose();
   }

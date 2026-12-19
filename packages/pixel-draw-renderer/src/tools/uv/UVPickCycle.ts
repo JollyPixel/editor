@@ -108,7 +108,7 @@ export class UVPickCycle {
     const hits: UVPick[] = [];
 
     for (const region of this.#uvMap.regions) {
-      if (!this.#uvMap.isVisible(region.id) || this.#uvMap.isLocked(region.id)) {
+      if (!this.#uvMap.isEditable(region.id)) {
         continue;
       }
 

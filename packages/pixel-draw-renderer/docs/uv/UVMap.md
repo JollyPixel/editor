@@ -179,24 +179,34 @@ set lockedIds(ids: Iterable<string>)
 
 The ids of the regions a person cannot edit. The default is empty. A locked region is skipped by pointer picking, shows no resize handle and is not carried by a region dragged around it; `move()`, `moveGroup()`, `resize()`, `rotate()`, `mirror()`, `applyState()`, `unfold()`, their previews and the Delete shortcut leave it as it is and return `false` or `null`. `select()`, `rename()`, `delete()` and the `restore*()` methods still apply, so a host, history and peers keep it in sync. The setter copies `ids`, the getter returns a copy, and a change emits `changed`. It is local configuration and is not synchronized.
 
+### `hiddenIds`
+
+```ts
+get hiddenIds(): ReadonlySet<string>
+set hiddenIds(ids: Iterable<string>)
+```
+
+The ids of the regions kept off the canvas. The default is empty. A hidden region is not drawn, labelled or hit-testable, even when `showAll` is enabled or it is selected: it shows no resize handle, is not carried by a region dragged around it, and the Delete, rotate and mirror shortcuts ignore it. It stays in `regions`, keeps its selection and still clips fills, and every method still applies to it. The setter copies `ids`, the getter returns a copy, and a change emits `changed`. It is local configuration and is not synchronized.
+
 ## Visibility
 
-A region is visible and hit-testable when `showAll` is enabled or its id matches `selectedRegionId`. Unfolded and free regions both display all of their active faces. The overlay dims the unselected faces of a free region; a net stays at full opacity throughout, since the point of unfolding is seeing every face at once.
+A region is visible and hit-testable when its id is not in `hiddenIds` and either `showAll` is enabled or its id matches `selectedRegionId`. Unfolded and free regions both display all of their active faces. The overlay dims the unselected faces of a free region; a net stays at full opacity throughout, since the point of unfolding is seeing every face at once.
 
 Selection and visibility stay unchanged when the canvas leaves UV mode.
 
 ## Methods
 
-### `get(id)` / `canvasSize()` / `isVisible(id)` / `isLocked(id)`
+### `get(id)` / `canvasSize()` / `isVisible(id)` / `isLocked(id)` / `isEditable(id)`
 
 ```ts
 get(id: string): UVRegion | undefined
 canvasSize(): Vec2
 isVisible(id: string): boolean
 isLocked(id: string): boolean
+isEditable(id: string): boolean
 ```
 
-Read a region, the current canvas size, the computed visibility of a region, or whether its id is in `lockedIds`.
+Read a region, the current canvas size, the computed visibility of a region, whether its id is in `lockedIds`, or whether a person can act on it: visible and not locked.
 
 ### `create(options)`
 

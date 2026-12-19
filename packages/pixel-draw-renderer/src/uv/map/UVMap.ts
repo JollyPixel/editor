@@ -81,6 +81,7 @@ export class UVMap extends Emitter<
   #labelScope: UVLabelScope = "all";
   #overflow = 0;
   #lockedIds: ReadonlySet<string> = new Set();
+  #hiddenIds: ReadonlySet<string> = new Set();
 
   constructor(
     options: UVMapOptions
@@ -195,14 +196,27 @@ export class UVMap extends Emitter<
     ids: Iterable<string>
   ) {
     const next = new Set(ids);
-    if (
-      next.size === this.#lockedIds.size &&
-      [...next].every((id) => this.#lockedIds.has(id))
-    ) {
+    if (this.#sameIds(this.#lockedIds, next)) {
       return;
     }
 
     this.#lockedIds = next;
+    this.emit("changed");
+  }
+
+  get hiddenIds(): ReadonlySet<string> {
+    return new Set(this.#hiddenIds);
+  }
+
+  set hiddenIds(
+    ids: Iterable<string>
+  ) {
+    const next = new Set(ids);
+    if (this.#sameIds(this.#hiddenIds, next)) {
+      return;
+    }
+
+    this.#hiddenIds = next;
     this.emit("changed");
   }
 
@@ -223,13 +237,28 @@ export class UVMap extends Emitter<
   isVisible(
     id: string
   ): boolean {
-    return this.#showAll || this.#selectedRegionId === id;
+    return !this.#hiddenIds.has(id) &&
+      (this.#showAll || this.#selectedRegionId === id);
   }
 
   isLocked(
     id: string
   ): boolean {
     return this.#lockedIds.has(id);
+  }
+
+  isEditable(
+    id: string
+  ): boolean {
+    return this.isVisible(id) && !this.isLocked(id);
+  }
+
+  #sameIds(
+    current: ReadonlySet<string>,
+    next: ReadonlySet<string>
+  ): boolean {
+    return current.size === next.size &&
+      [...next].every((id) => current.has(id));
   }
 
   select(
@@ -347,7 +376,7 @@ export class UVMap extends Emitter<
     const targets: UVMove[] = [];
 
     for (const region of this.#regions.values()) {
-      if (!this.isVisible(region.id) || this.isLocked(region.id)) {
+      if (!this.isEditable(region.id)) {
         continue;
       }
 

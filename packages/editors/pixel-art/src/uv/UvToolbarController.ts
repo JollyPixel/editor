@@ -247,7 +247,7 @@ export class UvToolbarController {
         label: "Delete",
         tooltip: "Delete region",
         icon: "trash",
-        disabled: !regionId || uv.isLocked(regionId),
+        disabled: !regionId || !uv.isEditable(regionId),
         onClick: () => {
           if (regionId) {
             uv.delete(regionId);
@@ -270,7 +270,7 @@ export class UvToolbarController {
 
     const id = uv.selectedRegionId;
     const region = id ? uv.get(id) : undefined;
-    const selection: UVSelection | null = id && region && !uv.isLocked(id) ? { id, region } : null;
+    const selection: UVSelection | null = id && region && uv.isEditable(id) ? { id, region } : null;
     if (!allowCreateDelete && selection === null && extra === nothing) {
       return nothing;
     }

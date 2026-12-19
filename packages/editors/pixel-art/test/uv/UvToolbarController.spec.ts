@@ -24,6 +24,11 @@ import { UvNetLibrary } from "../../src/uv/nets/UvNetLibrary.ts";
 import { TestHost } from "../fixtures/host.ts";
 import { UvNetTestDocument } from "../fixtures/uvNetDocument.ts";
 
+interface FakeCanvasOptions {
+  activeSlots?: string[];
+  editable?: boolean;
+}
+
 interface FakeCanvas {
   canvas: PixelArtCanvas;
   unfolded: [string, UVNet][];
@@ -31,8 +36,12 @@ interface FakeCanvas {
 
 function makeCanvas(
   selectedRegionId: string | null,
-  activeSlots = ["front", "back", "left", "right", "top", "bottom"]
+  options: FakeCanvasOptions = {}
 ): FakeCanvas {
+  const {
+    activeSlots = ["front", "back", "left", "right", "top", "bottom"],
+    editable = true
+  } = options;
   const unfolded: [string, UVNet][] = [];
   const region = {
     state: "free",
@@ -47,7 +56,7 @@ function makeCanvas(
     uv: {
       selectedRegionId,
       selectedSlot: null,
-      isLocked: () => false,
+      isEditable: () => editable,
       get: (id: string) => (id === selectedRegionId ? region : undefined),
       unfold: (id: string, net: UVNet) => {
         unfolded.push([id, net]);
@@ -115,8 +124,16 @@ describe("UvToolbarController", () => {
     assert.ok(renderToolbar(idle, html`<button part="extra"></button>`)?.querySelector("[part=extra]"));
   });
 
+  test("renders no region action for a selected region a person cannot edit", () => {
+    const frozen = makeToolbar(makeCanvas("block", { editable: false }));
+
+    assert.strictEqual(renderToolbar(frozen), null);
+  });
+
   test("unfolds the selected region with a fitting net and greys out nets missing its slots", () => {
-    const fake = makeCanvas("block", ["front", "back", "left", "right", "top", "bottom", "top.1"]);
+    const fake = makeCanvas("block", {
+      activeSlots: ["front", "back", "left", "right", "top", "bottom", "top.1"]
+    });
     const library = new UvNetLibrary();
     const controller = makeToolbar(fake, library);
     const capsOnly = library.create("Caps", [[["top", "top.1"]]]);
