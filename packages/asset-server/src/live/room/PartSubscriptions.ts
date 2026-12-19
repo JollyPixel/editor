@@ -134,6 +134,13 @@ export class PartSubscriptions<
   ): void {
     const touched = [...this.#parts.touched(command)];
     const outside = this.#live.outside?.(command) ?? null;
+    const outsideMessage = outside === null ?
+      null :
+      Object.freeze({
+        type: "command",
+        data: outside,
+        version
+      });
     for (const clientId of this.#members) {
       const subscribed = this.#subscribed.get(clientId);
       if (
@@ -142,12 +149,8 @@ export class PartSubscriptions<
       ) {
         room.sendTo(clientId, message, this.#commandSendOptions);
       }
-      else if (outside !== null) {
-        room.sendTo(clientId, {
-          type: "command",
-          data: outside,
-          version
-        }, this.#commandSendOptions);
+      else if (outsideMessage !== null) {
+        room.sendTo(clientId, outsideMessage, this.#commandSendOptions);
       }
     }
   }

@@ -55,11 +55,21 @@ export class AssetFold {
   async read(
     source: AssetSource
   ): Promise<Uint8Array | null> {
+    const data = await this.borrow(source);
+
+    return data !== null && data === this.#content?.data ?
+      new Uint8Array(data) :
+      data;
+  }
+
+  async borrow(
+    source: AssetSource
+  ): Promise<Uint8Array | null> {
     if (this.desired === null) {
       return null;
     }
     if (this.#content !== null) {
-      return new Uint8Array(this.#content.data);
+      return this.#content.data;
     }
 
     return this.projected === null ?

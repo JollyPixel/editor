@@ -227,6 +227,7 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
     event: EventStore.Event
   ): void {
     const holdsParts = open.entry.handler.parts !== undefined &&
+      kContentEventTypes.has(event.eventType) &&
       !skipsFold(open, event);
     const refs = holdsParts ? heldPartRefs(event) : kNoHeldPartRefs;
     if (open.folds.idle && refs.size === 0) {

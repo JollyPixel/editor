@@ -37,6 +37,7 @@ export class CatalogProjection extends Emitter<
   #dependencies = new DependencyIndex();
   #following = false;
   #revision = 0;
+  #reachRevision = 0;
 
   constructor(
     options: CatalogProjectionOptions
@@ -61,8 +62,13 @@ export class CatalogProjection extends Emitter<
     return this.#revision;
   }
 
+  get reachRevision(): number {
+    return this.#reachRevision;
+  }
+
   load(): void {
     this.#revision++;
+    this.#reachRevision++;
     this.#catalog = new AssetCatalog();
     this.#dependencies.clear();
 
@@ -163,6 +169,7 @@ export class CatalogProjection extends Emitter<
 
       this.#catalog.remove(id);
       this.#dependencies.delete(assetId);
+      this.#reachRevision++;
 
       return {
         eventType,
@@ -196,12 +203,12 @@ export class CatalogProjection extends Emitter<
       path: projection.path,
       revision: projection.revision ?? projection.hash
     });
+    const known = this.#catalog.has(record.id);
     this.#catalog.set(record);
-    if (projection.dependencies !== undefined) {
-      this.#dependencies.set(
-        assetId,
-        projection.dependencies
-      );
+    const relinked = projection.dependencies !== undefined &&
+      this.#dependencies.set(assetId, projection.dependencies);
+    if (!known || relinked) {
+      this.#reachRevision++;
     }
 
     return record;

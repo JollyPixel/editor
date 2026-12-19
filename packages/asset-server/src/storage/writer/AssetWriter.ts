@@ -22,13 +22,13 @@ import {
   ASSET_DELETED,
   ASSET_RENAMED,
   ASSET_UPDATED,
-  writeData,
   type AssetEventDataMap,
   type AssetPartRef,
   type AssetPartsWrite,
   type AssetWriteData
 } from "../../model/events/AssetEvents.ts";
 import { ASSET_PART_ID_PATTERN } from "../../model/events/AssetPartId.ts";
+import { writeOwnedData } from "../../model/events/writeOwnedData.ts";
 import type { AssetProjector } from "../projection/AssetProjector.ts";
 import type { AssetProjection } from "../projection/applyProjection.ts";
 import {
@@ -59,6 +59,9 @@ export {
 } from "../../model/PathConflictPolicy.ts";
 export type * from "./AssetWriteInput.ts";
 
+// CONSTANTS
+const kIndexSaveDelayMs = 1_000;
+
 export interface AssetWriterOptions {
   source: AssetSource;
   eventStore: EventStore.TypedEventStore<AssetEventDataMap>;
@@ -79,6 +82,8 @@ export class AssetWriter {
   #planner: AssetCreationPlanner;
   #dependencies: DependencyReader;
   #writes = new TaskChain();
+  #indexDirty = false;
+  #indexSave: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     options: AssetWriterOptions
@@ -154,6 +159,10 @@ export class AssetWriter {
     );
   }
 
+  flush(): Promise<void> {
+    return this.#writes.run(() => this.#saveIndex());
+  }
+
   async #create(
     input: CreateAssetInput
   ): Promise<Result<EventStore.Event, Error>> {
@@ -187,7 +196,7 @@ export class AssetWriter {
       return appended;
     }
 
-    await this.#saveIndex();
+    this.#scheduleIndexSave();
 
     return appended;
   }
@@ -243,7 +252,7 @@ export class AssetWriter {
       this.#assetIndex.removeById(asset.assetId);
     }
     if (written.length > 0) {
-      await this.#saveIndex();
+      this.#scheduleIndexSave();
     }
   }
 
@@ -320,7 +329,7 @@ export class AssetWriter {
       path: to,
       kind: current.kind
     });
-    await this.#saveIndex();
+    this.#scheduleIndexSave();
 
     return appended;
   }
@@ -350,7 +359,7 @@ export class AssetWriter {
     }
 
     this.#assetIndex.removeById(input.assetId);
-    await this.#saveIndex();
+    this.#scheduleIndexSave();
 
     return appended;
   }
@@ -372,7 +381,7 @@ export class AssetWriter {
     assetId: string,
     path: string,
     kind: string,
-    payload: AssetPayload,
+    payload: AssetPayload & Pick<UpdateAssetInput, "hash">,
     current: AssetProjection | null
   ): Promise<Result<AssetWriteData, Error>> {
     const parts = this.#partsWrite(kind, payload, current);
@@ -380,13 +389,14 @@ export class AssetWriter {
       return parts;
     }
 
-    return Ok(await writeData(
+    return Ok(await writeOwnedData({
       path,
       kind,
-      payload.data,
-      this.#dependencies.resolve(assetId, kind, payload),
-      parts.val
-    ));
+      data: payload.data,
+      dependencies: this.#dependencies.resolve(assetId, kind, payload),
+      parts: parts.val,
+      hash: payload.hash
+    }));
   }
 
   #partsWrite(
@@ -442,7 +452,29 @@ export class AssetWriter {
     });
   }
 
+  #scheduleIndexSave(): void {
+    this.#indexDirty = true;
+    if (this.#indexSave !== null) {
+      return;
+    }
+
+    this.#indexSave = setTimeout(() => {
+      this.#indexSave = null;
+      void this.flush();
+    }, kIndexSaveDelayMs);
+    this.#indexSave.unref?.();
+  }
+
   async #saveIndex(): Promise<void> {
+    if (this.#indexSave !== null) {
+      clearTimeout(this.#indexSave);
+      this.#indexSave = null;
+    }
+    if (!this.#indexDirty) {
+      return;
+    }
+
+    this.#indexDirty = false;
     try {
       await this.#assetIndex.save();
     }

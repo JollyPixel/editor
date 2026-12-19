@@ -196,6 +196,7 @@ async function assembleAssetBackend(
     assetIndex: await AssetIndex.load(source, logger),
     logger
   });
+  teardown.defer(() => writer.flush());
 
   const scheduler = new SnapshotScheduler({
     eventStore,
@@ -214,6 +215,9 @@ async function assembleAssetBackend(
   ): Promise<void> {
     await scheduler.flush(assetId);
     await projector.flush(assetId);
+    if (assetId === undefined) {
+      await writer.flush();
+    }
   }
 
   const tags = new AssetTags({
