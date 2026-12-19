@@ -1,5 +1,23 @@
 # @jolly-pixel/three
 
+## 6.2.0
+
+### Minor Changes
+
+- [#1448](https://github.com/JollyPixel/editor/pull/1448) [`caae86d`](https://github.com/JollyPixel/editor/commit/caae86d99005023cf9ae42e917d2dc3535b39159) Thanks [@fraxken](https://github.com/fraxken)! - Snap voxel-model drags and tune the steps from a toolbar popover; the Size tool moves only the side you pull. `TransformControls` takes `extent` and `snap.scaleGrid`, `snap.rotate` rounds the resulting angle, and `PopoverController` takes `keepWhileEditing`.
+
+- [#1430](https://github.com/JollyPixel/editor/pull/1430) [`d635813`](https://github.com/JollyPixel/editor/commit/d63581335d47a91c45c1efd4ae1a3aea1a9c43fe) Thanks [@fraxken](https://github.com/fraxken)! - `PeerFrustumLabel` and `AreaBoxLabel` now fit their width to the name and shorten very long names with an ellipsis instead of clipping them, and `showNameBox` draws the name on a chip filled with the peer color instead of a dark pill with a colored border.
+
+- [#1434](https://github.com/JollyPixel/editor/pull/1434) [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e) Thanks [@fraxken](https://github.com/fraxken)! - Peers no longer see a frozen copy of someone who reconnected or left. `PresenceChannel` gains `withdraw()`, and `PeerFrustumSync` gains `sharing`, turned off while an editor is hidden so its camera disappears for others.
+
+### Patch Changes
+
+- [#1450](https://github.com/JollyPixel/editor/pull/1450) [`e753a1d`](https://github.com/JollyPixel/editor/commit/e753a1d954608e297a4d2bb8dbbcf40e509a6a16) Thanks [@fraxken](https://github.com/fraxken)! - Reduce draw calls for move and scale handles with matching axes or bordered planes in the Scene and voxel model editors.
+
+- [#1450](https://github.com/JollyPixel/editor/pull/1450) [`a61bc04`](https://github.com/JollyPixel/editor/commit/a61bc0406b9e5751f481c24c3529081d11e8179e) Thanks [@fraxken](https://github.com/fraxken)! - Skip fully transparent selection highlights and texture ghosts when they have no effect on the viewport.
+- Updated dependencies [[`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e), [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294), [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e)]:
+  - @jolly-pixel/network@8.1.0
+
 ## 6.1.0
 
 ### Minor Changes

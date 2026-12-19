@@ -1,5 +1,25 @@
 # @jolly-pixel/runtime
 
+## 9.0.0
+
+### Major Changes
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41) Thanks [@fraxken](https://github.com/fraxken)! - Add `@jolly-pixel/profiler` (a bottom profiler dock in 3D editors), `jolly-figure` and strip `actions` on `jolly-pane-group`. Import `StatsRecorder` from it, replace `mountPanel()` with `mountProfiler({ target })`, and match metrics by `id`: labels changed and `RendererMetrics` drops `group`.
+
+### Minor Changes
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2) Thanks [@fraxken](https://github.com/fraxken)! - Captures record frames, render passes and long tasks; read, summarize or compare them with `parseCapture` and `compareCaptures`, and download them with `downloadCaptureTrace`. Play can stream to the Debug tab. Read the heap metric as `heap`, in bytes, themed by `--jolly-stats-heap`.
+
+- [#1445](https://github.com/JollyPixel/editor/pull/1445) [`f960654`](https://github.com/JollyPixel/editor/commit/f9606549d1c6d52a9b4b2f6aabaa5308f38347a6) Thanks [@fraxken](https://github.com/fraxken)! - Add a `"viewport"` value to `focusCanvas`: the canvas takes focus back from a clicked button when the pointer enters it. The 3D editors use it, so Space or Enter pressed over the view no longer presses the last clicked button again.
+
+### Patch Changes
+
+- Updated dependencies [[`15646fb`](https://github.com/JollyPixel/editor/commit/15646fbad577d4229fe2554067e41ac4bba68858), [`f431796`](https://github.com/JollyPixel/editor/commit/f431796938c3f29bc43808549e5d05817c85bee4), [`caae86d`](https://github.com/JollyPixel/editor/commit/caae86d99005023cf9ae42e917d2dc3535b39159), [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a), [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e), [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663), [`1f6f75c`](https://github.com/JollyPixel/editor/commit/1f6f75c179458138e4b1d846906580ed45c209fd), [`42f7812`](https://github.com/JollyPixel/editor/commit/42f7812cecd3d88bb5ac3f7ac660fb4bbb1e9d86), [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`2918517`](https://github.com/JollyPixel/editor/commit/29185176def299daad3bfbbc259b360d52950971), [`756de2e`](https://github.com/JollyPixel/editor/commit/756de2e57aebae9da01c74e09941dde4cc1aa980)]:
+  - @jolly-pixel/ui@6.0.0
+  - @jolly-pixel/profiler@1.1.0
+  - @jolly-pixel/utils@1.2.0
+  - @jolly-pixel/loop@2.1.0
+
 ## 8.0.0
 
 ### Major Changes

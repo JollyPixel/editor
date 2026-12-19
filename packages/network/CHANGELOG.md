@@ -1,5 +1,20 @@
 # @jolly-pixel/network
 
+## 8.1.0
+
+### Minor Changes
+
+- [#1487](https://github.com/JollyPixel/editor/pull/1487) [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e) Thanks [@fraxken](https://github.com/fraxken)! - `@jolly-pixel/network/testing` gains a standalone, typed `FakeRoom` that plays the server, and `FakeGrants`. A fake room's `clientId` can be `null`, and `mockAssetRoom()` returns a `FakeRoom`: call `receive()` instead of `deliver()`.
+
+- [#1487](https://github.com/JollyPixel/editor/pull/1487) [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294) Thanks [@fraxken](https://github.com/fraxken)! - `WebsocketTransport` now applies its compression `threshold`, 1024 bytes by default, so busy rooms no longer stall. A `CommandReconciler`'s `keys` must depend only on the command body, and `ServerConnection.receive` may return nothing: `await` it instead of chaining `.then`.
+
+- [#1434](https://github.com/JollyPixel/editor/pull/1434) [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e) Thanks [@fraxken](https://github.com/fraxken)! - Peers no longer see a frozen copy of someone who reconnected or left. `PresenceChannel` gains `withdraw()`, and `PeerFrustumSync` gains `sharing`, turned off while an editor is hidden so its camera disappears for others.
+
+### Patch Changes
+
+- Updated dependencies [[`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41)]:
+  - @jolly-pixel/utils@1.2.0
+
 ## 8.0.0
 
 ### Major Changes

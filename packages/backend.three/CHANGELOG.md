@@ -1,5 +1,40 @@
 # @jolly-pixel/backend.three
 
+## 3.0.0
+
+### Major Changes
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41) Thanks [@fraxken](https://github.com/fraxken)! - Add `@jolly-pixel/profiler` (a bottom profiler dock in 3D editors), `jolly-figure` and strip `actions` on `jolly-pane-group`. Import `StatsRecorder` from it, replace `mountPanel()` with `mountProfiler({ target })`, and match metrics by `id`: labels changed and `RendererMetrics` drops `group`.
+
+- [#1422](https://github.com/JollyPixel/editor/pull/1422) [`1602aea`](https://github.com/JollyPixel/editor/commit/1602aeaed50fd588bb6384ee38a000146d4c1582) Thanks [@fraxken](https://github.com/fraxken)! - Put actors on render layers with `actor.layers` and pick what cameras draw with `cullingMask` (every layer by default), also in the scene editor. Replace `layer: 3` with `layers: LayerMask.from([3])` and `enableLayer` with `applyLayers`.
+
+### Minor Changes
+
+- [#1466](https://github.com/JollyPixel/editor/pull/1466) [`8bc8807`](https://github.com/JollyPixel/editor/commit/8bc88073c2d183375979872c7f24e67cd953801e) Thanks [@fraxken](https://github.com/fraxken)! - Set `overlay` on a camera to draw a HUD over a sky, and split screens and minimaps now show every camera. Viewports start at the bottom of the canvas: flip `y` if you had compensated, and add `label` and `overlay` to a custom `ThreeRenderComponent`.
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`42f7812`](https://github.com/JollyPixel/editor/commit/42f7812cecd3d88bb5ac3f7ac660fb4bbb1e9d86) Thanks [@fraxken](https://github.com/fraxken)! - While render passes are timed (the profiler's Passes tab is shown or a capture records), `runtime.stats` holds one metric per pass in the `Passes` group, so captures, summaries and comparisons include each pass. `RenderPasses.subscribeActive` tells when pass timing starts and stops.
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2) Thanks [@fraxken](https://github.com/fraxken)! - Captures record frames, render passes and long tasks; read, summarize or compare them with `parseCapture` and `compareCaptures`, and download them with `downloadCaptureTrace`. Play can stream to the Debug tab. Read the heap metric as `heap`, in bytes, themed by `--jolly-stats-heap`.
+
+- [#1454](https://github.com/JollyPixel/editor/pull/1454) [`7ed6529`](https://github.com/JollyPixel/editor/commit/7ed652997bb5a6e8c9094720fa6fb1484e09fefb) Thanks [@fraxken](https://github.com/fraxken)! - Record draw counts by pass and source, including indirect voxel draws and final presentation. Inspect renderer settings and GPU durations on supported devices in Play with profiler.
+
+- [#1424](https://github.com/JollyPixel/editor/pull/1424) [`1eb90e6`](https://github.com/JollyPixel/editor/commit/1eb90e621762d243f216af56c51f07ac2d7cd343) Thanks [@fraxken](https://github.com/fraxken)! - Use `graph.batches.showSources()` to pick individual objects between batched frames. The scene editor now shares voxel model geometry, batches eligible actors and reports measured viewport draw calls.
+
+- [#1444](https://github.com/JollyPixel/editor/pull/1444) [`0290092`](https://github.com/JollyPixel/editor/commit/029009273d4bc4a38b3e4ffd3d51928ef28806d5) Thanks [@fraxken](https://github.com/fraxken)! - A key that runs a `Keyboard` binding no longer reads as held until it is released, and `OrbitFlyCamera` ignores its fly and look keys while Ctrl or Meta is held, so shortcuts such as Ctrl+Z no longer move the camera.
+
+- [#1479](https://github.com/JollyPixel/editor/pull/1479) [`82d53b6`](https://github.com/JollyPixel/editor/commit/82d53b62ff25f893202f91820f0917668d5c6718) Thanks [@fraxken](https://github.com/fraxken)! - Bind a mesh shader texture to a field another component provides, such as the blocks of a voxel map for a shoreline that follows the terrain. Code that calls `ComponentDefinition.create()` or `ComponentDefinitions.create()` itself must now pass `bindings` or `components`.
+
+### Patch Changes
+
+- Updated dependencies [[`15646fb`](https://github.com/JollyPixel/editor/commit/15646fbad577d4229fe2554067e41ac4bba68858), [`f431796`](https://github.com/JollyPixel/editor/commit/f431796938c3f29bc43808549e5d05817c85bee4), [`479f8b5`](https://github.com/JollyPixel/editor/commit/479f8b56787f8059f895761a2dc06017327a2af1), [`caae86d`](https://github.com/JollyPixel/editor/commit/caae86d99005023cf9ae42e917d2dc3535b39159), [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a), [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e), [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663), [`1f6f75c`](https://github.com/JollyPixel/editor/commit/1f6f75c179458138e4b1d846906580ed45c209fd), [`b1e88a6`](https://github.com/JollyPixel/editor/commit/b1e88a6c699336214249faefdcafa2148155c92c), [`42f7812`](https://github.com/JollyPixel/editor/commit/42f7812cecd3d88bb5ac3f7ac660fb4bbb1e9d86), [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`1602aea`](https://github.com/JollyPixel/editor/commit/1602aeaed50fd588bb6384ee38a000146d4c1582), [`03f9398`](https://github.com/JollyPixel/editor/commit/03f9398efbe95b7753b39d9e0b9eb87c83bb15f5), [`0290092`](https://github.com/JollyPixel/editor/commit/029009273d4bc4a38b3e4ffd3d51928ef28806d5), [`82d53b6`](https://github.com/JollyPixel/editor/commit/82d53b62ff25f893202f91820f0917668d5c6718), [`2918517`](https://github.com/JollyPixel/editor/commit/29185176def299daad3bfbbc259b360d52950971), [`756de2e`](https://github.com/JollyPixel/editor/commit/756de2e57aebae9da01c74e09941dde4cc1aa980), [`f960654`](https://github.com/JollyPixel/editor/commit/f9606549d1c6d52a9b4b2f6aabaa5308f38347a6), [`5073099`](https://github.com/JollyPixel/editor/commit/5073099069bcc258cebf501715bc1773dd7af581)]:
+  - @jolly-pixel/ui@6.0.0
+  - @jolly-pixel/ecs@2.0.0
+  - @jolly-pixel/physics@3.0.0
+  - @jolly-pixel/profiler@1.1.0
+  - @jolly-pixel/runtime@9.0.0
+  - @jolly-pixel/controls@4.1.1
+  - @jolly-pixel/loop@2.1.0
+
 ## 2.0.0
 
 ### Major Changes

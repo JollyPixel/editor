@@ -1,5 +1,21 @@
 # @jolly-pixel/accounts
 
+## 3.0.0
+
+### Major Changes
+
+- [#1428](https://github.com/JollyPixel/editor/pull/1428) [`2118a1b`](https://github.com/JollyPixel/editor/commit/2118a1beaf665cbfce7b718ce8bd2565fbd2d196) Thanks [@fraxken](https://github.com/fraxken)! - `SqliteDatabase.get` and `all` now take a zod schema first and parse every row with it, throwing when a row does not match. Replace `db.get<Row>(sql, ...parameters)` with `db.get(rowSchema, sql, ...parameters)`.
+
+### Minor Changes
+
+- [#1465](https://github.com/JollyPixel/editor/pull/1465) [`c536996`](https://github.com/JollyPixel/editor/commit/c5369968c22ac0adeb277da344ca6cfffc06c76e) Thanks [@fraxken](https://github.com/fraxken)! - Server owners can archive projects and restore or download them, and deleted projects stay restorable for 30 days. `Accounts.forgetRealm(id)` drops everything a removed project left in the accounts database.
+
+### Patch Changes
+
+- Updated dependencies [[`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294), [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e)]:
+  - @jolly-pixel/network@8.1.0
+  - @jolly-pixel/utils@1.2.0
+
 ## 2.1.0
 
 ### Minor Changes

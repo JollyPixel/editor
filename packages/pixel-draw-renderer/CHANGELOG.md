@@ -1,5 +1,25 @@
 # @jolly-pixel/pixel-draw.renderer
 
+## 9.2.0
+
+### Minor Changes
+
+- [#1475](https://github.com/JollyPixel/editor/pull/1475) [`27a66c8`](https://github.com/JollyPixel/editor/commit/27a66c8d7dab1d798542fcfe65a96a83ca3dc7fb) Thanks [@fraxken](https://github.com/fraxken)! - Switch pixel-art tools with the letter shown in each tooltip, and hold Alt to pick a color while painting or filling (`canvas.shortcuts.pickHeld`). Picking no longer overwrites the selected palette color.
+
+- [#1468](https://github.com/JollyPixel/editor/pull/1468) [`0b3810f`](https://github.com/JollyPixel/editor/commit/0b3810f57ec3f21c08a2aa000c2e404098866a5a) Thanks [@fraxken](https://github.com/fraxken)! - Drawing on large textures and resizing the canvas are much smoother. Setting `texture` or `texture.init` now copies the source canvas instead of drawing into it: read the result from `textureCanvas()`.
+
+- [#1441](https://github.com/JollyPixel/editor/pull/1441) [`6a1d166`](https://github.com/JollyPixel/editor/commit/6a1d166516cb30b56d3309d04d315a4d7772c2ce) Thanks [@fraxken](https://github.com/fraxken)! - Add `UVRegion.reslotted` to give a region a new set of faces, keeping the geometry of the faces it already has, and `UVRegion.scaledFaces` to scale each face by its own ratio.
+
+- [#1488](https://github.com/JollyPixel/editor/pull/1488) [`1577327`](https://github.com/JollyPixel/editor/commit/1577327b8e60172de139eccfc3c9361696ca99e9) Thanks [@fraxken](https://github.com/fraxken)! - Hiding a block or folder in the voxel-model hierarchy now hides its UV regions on the texture too. Add `UVMap.hiddenIds` to keep UV regions from being drawn or picked on the canvas.
+
+- [#1488](https://github.com/JollyPixel/editor/pull/1488) [`f3502de`](https://github.com/JollyPixel/editor/commit/f3502de5797188f0a09fbc372d1903c4c1012215) Thanks [@fraxken](https://github.com/fraxken)! - Lock a block or folder in the voxel-model hierarchy to keep it and everything under it from being moved in the tree, transformed, deleted or having its UV edited. Add `UVMap.lockedIds` and `UVMap.isLocked` to keep UV regions from being picked, moved, resized or reoriented on the canvas.
+
+### Patch Changes
+
+- Updated dependencies [[`f10ca1a`](https://github.com/JollyPixel/editor/commit/f10ca1ab43e787763c031ab16017385dc67e62dc), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379)]:
+  - @jolly-pixel/image@2.2.0
+  - @jolly-pixel/color@3.0.1
+
 ## 9.1.0
 
 ### Minor Changes

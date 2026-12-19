@@ -1,5 +1,26 @@
 # @jolly-pixel/ecs
 
+## 2.0.0
+
+### Major Changes
+
+- [#1467](https://github.com/JollyPixel/editor/pull/1467) [`479f8b5`](https://github.com/JollyPixel/editor/commit/479f8b56787f8059f895761a2dc06017327a2af1) Thanks [@fraxken](https://github.com/fraxken)! - Run a world without a DOM or a GPU with `Systems.HeadlessWorld`, and read expanded prefabs through `SceneInstance.expansion`. A world now holds one scene: replace `appendScene()` with actors, and `ActorRegistry` in tests with `HeadlessWorld`.
+
+- [#1422](https://github.com/JollyPixel/editor/pull/1422) [`1602aea`](https://github.com/JollyPixel/editor/commit/1602aeaed50fd588bb6384ee38a000146d4c1582) Thanks [@fraxken](https://github.com/fraxken)! - Put actors on render layers with `actor.layers` and pick what cameras draw with `cullingMask` (every layer by default), also in the scene editor. Replace `layer: 3` with `layers: LayerMask.from([3])` and `enableLayer` with `applyLayers`.
+
+### Minor Changes
+
+- [#1445](https://github.com/JollyPixel/editor/pull/1445) [`03f9398`](https://github.com/JollyPixel/editor/commit/03f9398efbe95b7753b39d9e0b9eb87c83bb15f5) Thanks [@fraxken](https://github.com/fraxken)! - Mark a behavior with `@EditorPreview()` to run it in the scene editor's viewport, such as a moving platform, with Play/Pause and Stop controls in the top bar. A previewed behavior reads `previewing` as `true`, and nothing it changes is saved.
+
+- [#1479](https://github.com/JollyPixel/editor/pull/1479) [`82d53b6`](https://github.com/JollyPixel/editor/commit/82d53b62ff25f893202f91820f0917668d5c6718) Thanks [@fraxken](https://github.com/fraxken)! - Bind a mesh shader texture to a field another component provides, such as the blocks of a voxel map for a shoreline that follows the terrain. Code that calls `ComponentDefinition.create()` or `ComponentDefinitions.create()` itself must now pass `bindings` or `components`.
+
+### Patch Changes
+
+- Updated dependencies [[`f10ca1a`](https://github.com/JollyPixel/editor/commit/f10ca1ab43e787763c031ab16017385dc67e62dc), [`0290092`](https://github.com/JollyPixel/editor/commit/029009273d4bc4a38b3e4ffd3d51928ef28806d5)]:
+  - @jolly-pixel/math@1.2.0
+  - @jolly-pixel/controls@4.1.1
+  - @jolly-pixel/loop@2.1.0
+
 ## 1.1.0
 
 ### Minor Changes
