@@ -32,6 +32,7 @@ import {
   type AssetCommands,
   type AssetEventDataMap,
   type AssetKindHandler,
+  type AssetParts,
   type SnapshotPolicy
 } from "../src/index.ts";
 
@@ -44,7 +45,10 @@ export const IDLE_SNAPSHOT: SnapshotPolicy = {
   maxDelay: 3_600_000
 };
 
+export const GRID_PART_IDS: readonly string[] = ["p0", "p1", "p2", "p3"];
+
 const kBinaryBytes = 64;
+const kGridPartBytes = 64;
 const kSceneEvery = 10;
 const kSceneDependencies = 8;
 const kSeedActor: EventStore.Actor = {
@@ -77,12 +81,22 @@ export interface GridCommand extends AssetCommandHeader {
 
 export interface GridOptions {
   contentBytes: number;
+  parts?: boolean;
 }
 
 export function gridHandler(
   options: GridOptions
 ): AssetKindHandler<GridState, GridCommand> {
   const { contentBytes } = options;
+  const parts: AssetParts<GridState, GridCommand> | undefined = options.parts === true ?
+    {
+      extension: { ".cells": "application/octet-stream" },
+      touched: (command) => [GRID_PART_IDS[command.index % GRID_PART_IDS.length]],
+      list: () => GRID_PART_IDS,
+      load: () => undefined,
+      serialize: () => Promise.resolve(new Uint8Array(kGridPartBytes))
+    } :
+    undefined;
   const commands: AssetCommands<GridState, GridCommand> = {
     eventType: GRID_PAINTED,
     protocol: kGridProtocol,
@@ -97,7 +111,15 @@ export function gridHandler(
         },
         arbitrate: (command) => {
           return { command };
-        }
+        },
+        ...(parts === undefined ?
+          {} :
+          {
+            parts: {
+              schema: z.string(),
+              part: (partId: string) => partId
+            }
+          })
       };
     }
   };
@@ -106,6 +128,7 @@ export function gridHandler(
     kind: GRID_KIND,
     extensions: { ".grid": "application/octet-stream" },
     commands,
+    parts,
     create: () => {
       return { cells: new Uint8Array(contentBytes) };
     },
@@ -179,6 +202,7 @@ export interface BenchBackendOptions {
   contentBytes: number;
   store?: StoreKind;
   snapshot?: SnapshotPolicy;
+  parts?: boolean;
 }
 
 export interface BenchBackend extends AsyncDisposable {
@@ -205,7 +229,10 @@ export async function benchBackend(
     source,
     eventStore,
     handlers: [
-      gridHandler({ contentBytes: options.contentBytes })
+      gridHandler({
+        contentBytes: options.contentBytes,
+        parts: options.parts
+      })
     ],
     snapshot: options.snapshot,
     reconcile: {
@@ -264,7 +291,7 @@ async function seed(
   }
 }
 
-function sceneDependencies(
+export function sceneDependencies(
   index: number
 ): AssetReferenceData[] {
   if (index % kSceneEvery !== kSceneEvery - 1) {
@@ -335,6 +362,21 @@ export async function joinRoom(
   await peer.connection.receive(JSON.stringify({
     room,
     kind: "join"
+  }));
+}
+
+export async function subscribeParts(
+  peer: BenchPeer,
+  room: string,
+  parts: readonly string[]
+): Promise<void> {
+  await peer.connection.receive(JSON.stringify({
+    room,
+    kind: "message",
+    payload: {
+      action: "subscribe-parts",
+      parts
+    }
   }));
 }
 

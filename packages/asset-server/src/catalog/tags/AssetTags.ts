@@ -312,7 +312,8 @@ export class AssetTags extends Emitter<AssetTagsEventMap> {
     }
 
     const { event: current, head } = checkpoint.val;
-    if (current.eventData.hash === await sha256Hex(data)) {
+    const hash = await sha256Hex(data);
+    if (current.eventData.hash === hash) {
       return Ok({ replaced: false });
     }
 
@@ -324,6 +325,7 @@ export class AssetTags extends Emitter<AssetTagsEventMap> {
     const updated = await this.#writer.update({
       assetId,
       data,
+      hash,
       actor: input.actor,
       expectedVersion: head
     });
