@@ -129,6 +129,16 @@ changes.
 [`createAssetStaticHandler`](./docs/http/Http.md) serves any `AssetSource` over
 HTTP as connect-style middleware.
 
+## 📈 Benchmarks
+
+```bash
+$ pnpm --filter @jolly-pixel/asset-source bench
+$ pnpm --filter @jolly-pixel/asset-source bench filesystem --task list
+```
+
+The filesystem suite works in a temporary folder whose path is already
+resolved, so it times the root most projects have: one that is not a link.
+
 ## ✨ Contributors guide
 
 If you are a developer **looking to contribute** to the project, you must first read the [CONTRIBUTING][contributing] guide.

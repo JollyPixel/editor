@@ -334,6 +334,9 @@ importers:
         specifier: 4.0.7
         version: 4.0.7
     devDependencies:
+      '@jolly-pixel/bench':
+        specifier: workspace:*
+        version: link:../bench
       '@types/picomatch':
         specifier: ^4.0.3
         version: 4.0.3

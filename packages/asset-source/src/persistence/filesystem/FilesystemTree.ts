@@ -1,6 +1,6 @@
 // Import Node.js Dependencies
 import fs from "node:fs/promises";
-import type { Dir } from "node:fs";
+import type { Dirent } from "node:fs";
 import path from "node:path";
 
 // Import Third-party Dependencies
@@ -13,14 +13,15 @@ import { AssetPathEscapeError } from "../../errors/AssetPathEscapeError.ts";
 import { normalizeAssetPath } from "../../paths/index.ts";
 import { DEFAULT_IGNORED_PATHS } from "./ignoredPaths.ts";
 
+// CONSTANTS
+const kKeptFolderCodes = new Set([
+  "ENOTEMPTY",
+  "EEXIST"
+]);
+
 export interface FilesystemTreeOptions {
   ignore?: readonly string[];
   isTemporary: (name: string) => boolean;
-}
-
-interface TreeEntry {
-  path: string;
-  type: AssetEntryType;
 }
 
 export class FilesystemTree {
@@ -65,11 +66,17 @@ export class FilesystemTree {
     assetPath: string
   ): Promise<string> {
     const relative = normalizeAssetPath(assetPath);
-    const [realRoot, real] = await Promise.all([
-      this.#contained.resolve("."),
-      this.#contained.resolve(relative)
-    ]);
-    if (realRoot === null || real === null) {
+    const absolute = path.join(this.root, relative);
+    const real = await this.#contained.resolve(relative);
+    if (real === null) {
+      throw new AssetPathEscapeError(assetPath);
+    }
+    if (real === absolute) {
+      return absolute;
+    }
+
+    const realRoot = await this.#contained.resolve(".");
+    if (realRoot === null) {
       throw new AssetPathEscapeError(assetPath);
     }
     if (
@@ -79,7 +86,7 @@ export class FilesystemTree {
       throw new AssetPathEscapeError(assetPath, "reserved");
     }
 
-    return path.join(this.root, relative);
+    return absolute;
   }
 
   excludes(
@@ -97,8 +104,7 @@ export class FilesystemTree {
     const relative = this.#relative(absolute);
     if (
       relative === null ||
-      this.#isIgnored(relative) ||
-      (type === "file" && this.#isTemporary(path.basename(absolute)))
+      this.#hides(relative, path.basename(absolute), type)
     ) {
       return null;
     }
@@ -106,78 +112,96 @@ export class FilesystemTree {
     return relative;
   }
 
-  async subdirectoriesDeepestFirst(
+  async prune(
     absolute: string
-  ): Promise<string[]> {
+  ): Promise<boolean> {
     try {
-      const entries = await fs.readdir(absolute, {
-        recursive: true,
-        withFileTypes: true
-      });
+      const dirents = await fs.readdir(absolute, { withFileTypes: true });
+      const folders = dirents.filter((dirent) => dirent.isDirectory());
+      const pruned = await Promise.all(
+        folders.map((dirent) => this.prune(path.join(absolute, dirent.name)))
+      );
+      if (folders.length < dirents.length || pruned.includes(false)) {
+        return false;
+      }
+      await fs.rmdir(absolute);
 
-      return entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => path.join(entry.parentPath, entry.name))
-        .sort((left, right) => right.length - left.length);
+      return true;
     }
     catch (error: any) {
       if (error.code === "ENOENT") {
-        return [];
+        return true;
+      }
+      if (kKeptFolderCodes.has(error.code)) {
+        return false;
       }
 
       throw error;
     }
   }
 
-  async* files(): AsyncIterableIterator<string> {
-    for await (const entry of this.#entries()) {
-      if (entry.type === "file") {
-        yield entry.path;
-      }
-    }
+  files(): AsyncIterableIterator<string> {
+    return this.#walk("file");
   }
 
-  async* folders(): AsyncIterableIterator<string> {
-    for await (const entry of this.#entries()) {
-      if (entry.type === "folder") {
-        yield entry.path;
-      }
-    }
-  }
-
-  async* #entries(): AsyncIterableIterator<TreeEntry> {
-    const directory = await openRoot(this.root);
-    if (directory !== null) {
-      yield* this.#walk(directory);
-    }
+  folders(): AsyncIterableIterator<string> {
+    return this.#walk("folder");
   }
 
   async* #walk(
-    directory: Dir
-  ): AsyncIterableIterator<TreeEntry> {
-    for await (const dirent of directory) {
-      const absolute = path.join(directory.path, dirent.name);
-      if (dirent.isDirectory()) {
-        const folder = this.assetPath(absolute, "folder");
-        if (folder !== null) {
-          yield {
-            path: folder,
-            type: "folder"
-          };
-          yield* this.#walk(
-            await fs.opendir(absolute)
-          );
+    type: AssetEntryType
+  ): AsyncIterableIterator<string> {
+    const pending = [""];
+    for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
+      const prefix = folder === "" ? "" : `${folder}/`;
+
+      for (const dirent of await this.#read(folder)) {
+        const assetPath = prefix + dirent.name;
+        if (dirent.isDirectory()) {
+          if (this.#isIgnored(assetPath)) {
+            continue;
+          }
+
+          pending.push(assetPath);
+          if (type === "folder") {
+            yield assetPath;
+          }
+        }
+        else if (
+          type === "file" &&
+          dirent.isFile() &&
+          !this.#hides(assetPath, dirent.name, "file")
+        ) {
+          yield assetPath;
         }
       }
-      else if (dirent.isFile()) {
-        const file = this.assetPath(absolute, "file");
-        if (file !== null) {
-          yield {
-            path: file,
-            type: "file"
-          };
-        }
+    }
+  }
+
+  #hides(
+    assetPath: string,
+    name: string,
+    type: AssetEntryType
+  ): boolean {
+    return this.#isIgnored(assetPath) ||
+      (type === "file" && this.#isTemporary(name));
+  }
+
+  async #read(
+    folder: string
+  ): Promise<Dirent[]> {
+    try {
+      return await fs.readdir(
+        path.join(this.root, folder),
+        { withFileTypes: true }
+      );
+    }
+    catch (error: any) {
+      if (folder === "" && error.code === "ENOENT") {
+        return [];
       }
+
+      throw error;
     }
   }
 
@@ -202,18 +226,4 @@ function toPosix(
   relative: string
 ): string {
   return relative.replaceAll("\\", "/");
-}
-
-async function openRoot(
-  root: string
-): Promise<Dir | null> {
-  try {
-    return await fs.opendir(root);
-  }
-  catch (error: any) {
-    if (error.code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
 }

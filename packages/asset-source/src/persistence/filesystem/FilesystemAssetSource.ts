@@ -20,11 +20,6 @@ const kMissingCodes = new Set([
   "EISDIR",
   "ENOTDIR"
 ]);
-const kIgnoredRmdirCodes = new Set([
-  "ENOENT",
-  "ENOTEMPTY",
-  "EEXIST"
-]);
 
 export interface FilesystemAssetSourceOptions {
   /**
@@ -156,18 +151,9 @@ export class FilesystemAssetSource implements AssetSource {
   async deleteFolder(
     assetPath: string
   ): Promise<void> {
-    const folder = await this.#tree.contain(assetPath);
-    const nested = await this.#tree.subdirectoriesDeepestFirst(folder);
-    for (const directory of [...nested, folder]) {
-      try {
-        await fs.rmdir(directory);
-      }
-      catch (error: any) {
-        if (!kIgnoredRmdirCodes.has(error.code)) {
-          throw error;
-        }
-      }
-    }
+    await this.#tree.prune(
+      await this.#tree.contain(assetPath)
+    );
   }
 
   watch(

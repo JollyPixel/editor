@@ -100,7 +100,7 @@ export class IndexedDbAssetSource implements AssetSource {
     data: Uint8Array
   ): Promise<void> {
     const key = normalizeAssetPath(path);
-    const copy = Uint8Array.from(data);
+    const copy = new Uint8Array(data);
 
     await this.#write(
       (transaction) => this.#putFile(transaction, key, copy)
@@ -112,7 +112,7 @@ export class IndexedDbAssetSource implements AssetSource {
     data: Uint8Array
   ): Promise<boolean> {
     const key = normalizeAssetPath(path);
-    const copy = Uint8Array.from(data);
+    const copy = new Uint8Array(data);
 
     return this.#write(async(transaction) => {
       const existing = await transaction.objectStore("files").getKey(key);
