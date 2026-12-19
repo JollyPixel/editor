@@ -58,10 +58,13 @@ export class ChannelSocket implements ClientSocket {
     data: Frame
   ): void {
     if (!this.#closed) {
-      this.#post({
+      this.#port.postMessage({
+        tag: CHANNEL_TRANSPORT_TAG,
+        host: this.#host,
+        socket: this.id,
         type: "send",
         data
-      });
+      } satisfies ChannelMessage);
     }
   }
 
@@ -101,26 +104,16 @@ export class ChannelSocket implements ClientSocket {
     }
 
     this.#closed = true;
-    this.#post({
+    this.#port.postMessage({
+      tag: CHANNEL_TRANSPORT_TAG,
+      host: this.#host,
+      socket: this.id,
       type: "close"
-    });
+    } satisfies ChannelMessage);
     this.#onClose(this.id);
 
     queueMicrotask(
       () => this.#events.emit("close", event)
     );
-  }
-
-  #post(
-    message:
-      | { type: "send"; data: Frame; }
-      | { type: "close"; }
-  ): void {
-    this.#port.postMessage({
-      tag: CHANNEL_TRANSPORT_TAG,
-      host: this.#host,
-      socket: this.id,
-      ...message
-    } satisfies ChannelMessage);
   }
 }

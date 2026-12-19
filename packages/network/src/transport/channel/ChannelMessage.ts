@@ -58,6 +58,17 @@ export type ChannelMessage = z.infer<
   typeof kChannelMessageSchema
 >;
 
+export function addressedType(
+  value: unknown,
+  host: string
+): unknown {
+  return typeof value === "object" &&
+    value !== null &&
+    Reflect.get(value, "host") === host ?
+    Reflect.get(value, "type") :
+    undefined;
+}
+
 export function parseChannelMessage(
   value: unknown
 ): ChannelMessage | undefined {

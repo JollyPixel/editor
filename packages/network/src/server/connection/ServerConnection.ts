@@ -3,7 +3,7 @@ export interface ServerConnection {
 
   receive(
     raw: unknown
-  ): Promise<void>;
+  ): void | Promise<void>;
 
   close(): Promise<void>;
 }

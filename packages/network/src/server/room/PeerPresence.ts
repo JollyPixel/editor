@@ -4,12 +4,14 @@ import { encodedLength } from "../../protocol/frame/Frame.ts";
 
 // CONSTANTS
 const kBracesLength = 2;
+const kQuotesLength = 2;
+// oxlint-disable-next-line eslint/no-control-regex
+const kEscapedInJson = /["\\\u0000-\u001f\ud800-\udfff]/;
+const kPatchLengths: number[] = [];
 
 export class PeerPresence {
-  static readonly EMPTY = new PeerPresence();
-
-  #values: PeerMetadata = {};
-  #entries = 0;
+  #values: Record<string, unknown> = Object.create(null);
+  #lengths = new Map<string, number>();
   #entriesLength = 0;
 
   get values(): PeerMetadata {
@@ -17,49 +19,74 @@ export class PeerPresence {
   }
 
   get length(): number {
-    const separators = Math.max(this.#entries - 1, 0);
-
-    return kBracesLength + this.#entriesLength + separators;
+    return jsonLength(this.#lengths.size, this.#entriesLength);
   }
 
-  patched(
-    patch: PeerMetadata
-  ): PeerPresence {
-    const next = new PeerPresence();
-    next.#values = {
-      ...this.#values,
-      ...patch
-    };
-    next.#entries = this.#entries;
-    next.#entriesLength = this.#entriesLength;
-
+  patchWithin(
+    patch: PeerMetadata,
+    limit: number
+  ): boolean {
+    let entries = this.#lengths.size;
+    let entriesLength = this.#entriesLength;
+    let patched = 0;
     for (const key in patch) {
       if (!Object.hasOwn(patch, key)) {
         continue;
       }
 
-      const previous = Object.hasOwn(this.#values, key) ?
-        this.#values[key] :
-        undefined;
+      const previous = this.#lengths.get(key);
       if (previous !== undefined) {
-        next.#entries--;
-        next.#entriesLength -= entryLength(key, previous);
+        entries--;
+        entriesLength -= previous;
       }
 
       const value = patch[key];
-      if (value !== undefined) {
-        next.#entries++;
-        next.#entriesLength += entryLength(key, value);
+      const length = value === undefined ? 0 : entryLength(key, value);
+      if (length > 0) {
+        entries++;
+        entriesLength += length;
       }
+      kPatchLengths[patched++] = length;
+    }
+    if (jsonLength(entries, entriesLength) > limit) {
+      return false;
     }
 
-    return next;
+    patched = 0;
+    for (const key in patch) {
+      if (!Object.hasOwn(patch, key)) {
+        continue;
+      }
+
+      const length = kPatchLengths[patched++];
+      this.#values[key] = patch[key];
+      if (length === 0) {
+        this.#lengths.delete(key);
+      }
+      else {
+        this.#lengths.set(key, length);
+      }
+    }
+    this.#entriesLength = entriesLength;
+
+    return true;
   }
+}
+
+function jsonLength(
+  entries: number,
+  entriesLength: number
+): number {
+  return kBracesLength + entriesLength + Math.max(entries - 1, 0);
 }
 
 function entryLength(
   key: string,
   value: unknown
 ): number {
-  return JSON.stringify(key).length + 1 + encodedLength(value);
+  const keyLength = kEscapedInJson.test(key) ?
+    JSON.stringify(key).length :
+    key.length + kQuotesLength;
+
+  return keyLength + 1 + encodedLength(value);
 }

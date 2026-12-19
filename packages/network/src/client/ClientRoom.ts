@@ -82,7 +82,7 @@ export class ClientRoom<
   #self: Peer | null = null;
   #rights = kNoRights;
   #peers = new Map<string, Peer>();
-  #presence: PeerMetadata = {};
+  #presence: Record<string, unknown> = {};
   #resume: (() => unknown) | null = null;
   #claimedProfile: PeerMetadata;
   #parser: RoomMessageParser<TServerMessage> | undefined;
@@ -182,10 +182,7 @@ export class ClientRoom<
   updatePresence(
     patch: PeerMetadata
   ): void {
-    this.#presence = {
-      ...this.#presence,
-      ...patch
-    };
+    Object.assign(this.#presence, patch);
     if (this.#state === "joined") {
       this.#send({
         room: this.id,
@@ -291,12 +288,16 @@ export class ClientRoom<
       return;
     }
 
-    this.#parser.parse(payload)
-      .andTee((parsed) => this.emit("message", parsed.message))
-      .orTee((errors) => this.emit("malformed", {
+    const parsed = this.#parser.parse(payload);
+    if (parsed.ok) {
+      this.emit("message", parsed.val.message);
+    }
+    else {
+      this.emit("malformed", {
         payload,
-        errors
-      }));
+        errors: parsed.val
+      });
+    }
   }
 
   #admit(

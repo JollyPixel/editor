@@ -257,12 +257,10 @@ export class Server {
           return this.#receive(clientId, raw);
         }
 
-        this.#logEnvelope(clientId, null, {
+        return this.#logEnvelope(clientId, null, {
           outcome: "dropped",
           reason: "closed connection"
         });
-
-        return Promise.resolve();
       },
       close: () => this.#close(clientId)
     };
@@ -333,33 +331,55 @@ export class Server {
   #receive(
     clientId: string,
     raw: unknown
-  ): Promise<void> {
+  ): void | Promise<void> {
     const parsed = Envelope.parseClient(raw);
     if (!parsed.ok) {
-      this.#logEnvelope(clientId, null, {
+      return this.#logEnvelope(clientId, null, {
         outcome: "dropped",
         reason: `malformed envelope: ${describeEnvelopeParseError(parsed.val)}`
       });
-
-      return Promise.resolve();
     }
 
     const envelope = parsed.val;
+    if (this.#sessions.busy(clientId, envelope.room)) {
+      return this.#sessions.enqueue(
+        clientId,
+        () => this.#processMessage(clientId, envelope),
+        envelope.room
+      );
+    }
+
+    let outcome: DispatchOutcome | Promise<DispatchOutcome>;
+    try {
+      outcome = this.#dispatcher.dispatch(clientId, envelope);
+    }
+    catch (error) {
+      outcome = {
+        outcome: "dropped",
+        reason: errorMessage(error)
+      };
+    }
+    if (!(outcome instanceof Promise)) {
+      return this.#logEnvelope(clientId, envelope, outcome);
+    }
+
+    const started = outcome;
 
     return this.#sessions.enqueue(
       clientId,
-      () => this.#processMessage(clientId, envelope),
+      () => this.#processMessage(clientId, envelope, started),
       envelope.room
     );
   }
 
   async #processMessage(
     clientId: string,
-    envelope: ClientEnvelope
+    envelope: ClientEnvelope,
+    started?: Promise<DispatchOutcome>
   ): Promise<void> {
     let outcome: DispatchOutcome;
     try {
-      outcome = await this.#dispatcher.dispatch(clientId, envelope);
+      outcome = await (started ?? this.#dispatcher.dispatch(clientId, envelope));
     }
     catch (error) {
       outcome = {

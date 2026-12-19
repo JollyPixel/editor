@@ -302,8 +302,11 @@ function restore(
     return attachments[index];
   }
 
-  for (const key of Object.keys(value)) {
-    Reflect.set(value, key, restore(Reflect.get(value, key), attachments, used));
+  const record = value as Record<string, unknown>;
+  for (const key in record) {
+    if (Object.hasOwn(record, key)) {
+      record[key] = restore(record[key], attachments, used);
+    }
   }
 
   return value;

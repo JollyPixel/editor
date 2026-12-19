@@ -59,20 +59,20 @@ export class KeyedCommandArbiter<
       };
     }
 
-    const { indices, commit } = tracker.admit(command, writes.keys);
-    if (indices.length === writes.keys.length) {
+    const { narrowed, commit } = tracker.admit(command, writes.keys);
+    if (narrowed === null) {
       return {
         command,
         commit
       };
     }
 
-    const narrowed = indices.length === 0 ?
+    const narrowedCommand = narrowed.length === 0 ?
       null :
-      this.#rules.narrow?.(command, indices) ?? null;
+      this.#rules.narrow?.(command, narrowed) ?? null;
 
-    return narrowed === null ? null : {
-      command: narrowed,
+    return narrowedCommand === null ? null : {
+      command: narrowedCommand,
       commit
     };
   }

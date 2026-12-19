@@ -84,7 +84,10 @@ when the message holds bytes. Extension hooks receive the client as a
 threshold; text frames follow the transport's own rule.
 
 Returns a session with `receive(raw)` and `close()`.
-Activity is ordered per connection and room.
+Activity is ordered per connection and room. `receive` handles a message
+before it returns, and returns nothing, when the room has no activity pending
+and its handling is synchronous. Otherwise it returns a promise that settles
+once the message is handled.
 
 `close()` drops later activity, waits for the activity already queued, then
 leaves every room, so peers receive `peer-left`. It waits at most 10 seconds:

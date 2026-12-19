@@ -4,16 +4,8 @@ import type {
   LedgerEntry,
   PendingLedger
 } from "./PendingLedger.ts";
-import {
-  supersedes,
-  type ConflictRecord
-} from "../../sync/supersedes.ts";
+import { supersedes } from "../../sync/supersedes.ts";
 import type { NetworkCommandHeader } from "../../sync/types.ts";
-
-interface KeyedEntry<TCommand extends NetworkCommandHeader> {
-  readonly entry: LedgerEntry<TCommand>;
-  readonly keys: ReadonlySet<string>;
-}
 
 export interface CommandIntegratorOptions<
   TCommand extends NetworkCommandHeader
@@ -32,6 +24,7 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
   #resync: () => void;
   #unreplayable: (entry: LedgerEntry<TCommand>) => void;
   #pendingKeys = new WeakMap<LedgerEntry<TCommand>, ReadonlySet<string> | null>();
+  #keysByEntry: ReadonlySet<string>[] = [];
 
   constructor(
     options: CommandIntegratorOptions<TCommand>
@@ -54,12 +47,11 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
     }
 
     const keys = this.#reconciler.keys(command);
-    const pending = keys === null ? null : this.#keyedPending();
-    if (keys === null || pending === null) {
+    if (keys === null || !this.#readPendingKeys()) {
       this.#rebase(command);
     }
     else {
-      this.#integrateKeyed(command, keys, pending, version);
+      this.#integrateKeyed(command, keys, version);
     }
   }
 
@@ -74,20 +66,19 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
     }
   }
 
-  #keyedPending(): KeyedEntry<TCommand>[] | null {
-    const pending: KeyedEntry<TCommand>[] = [];
-    for (const entry of this.#ledger.entries) {
+  #readPendingKeys(): boolean {
+    const { entries } = this.#ledger;
+    for (let index = 0; index < entries.length; index++) {
+      const entry = entries[index];
       const keys = entry.applied ? this.#readKeys(entry) : null;
       if (keys === null) {
-        return null;
+        return false;
       }
-      pending.push({
-        entry,
-        keys
-      });
+      this.#keysByEntry[index] = keys;
     }
+    this.#keysByEntry.length = entries.length;
 
-    return pending;
+    return true;
   }
 
   #readKeys(
@@ -106,28 +97,38 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
   #integrateKeyed(
     command: TCommand,
     keys: readonly string[],
-    pending: readonly KeyedEntry<TCommand>[],
     version: number | undefined
   ): void {
-    const existing: ConflictRecord = version === undefined ?
-      command :
-      { ...command, version };
-    const keep: number[] = [];
-    const outliving = new Set<LedgerEntry<TCommand>>();
-    for (const [index, key] of keys.entries()) {
+    const { entries } = this.#ledger;
+    const keysByEntry = this.#keysByEntry;
+    let keep: number[] | null = null;
+    let outliving: Set<LedgerEntry<TCommand>> | null = null;
+    for (let index = 0; index < keys.length; index++) {
+      const key = keys[index];
       let outlived = false;
-      for (const { entry, keys: pendingKeys } of pending) {
-        if (pendingKeys.has(key) && supersedes(entry.command, existing)) {
+      for (let pending = 0; pending < entries.length; pending++) {
+        const entry = entries[pending];
+        if (
+          keysByEntry[pending].has(key) &&
+          supersedes(entry.command, command, version)
+        ) {
+          outliving ??= new Set();
           outliving.add(entry);
           outlived = true;
         }
       }
       if (!outlived) {
-        keep.push(index);
+        keep?.push(index);
+      }
+      else if (keep === null) {
+        keep = [];
+        for (let kept = 0; kept < index; kept++) {
+          keep.push(kept);
+        }
       }
     }
 
-    if (keep.length === keys.length) {
+    if (keep === null || outliving === null) {
       this.#apply(command);
 
       return;

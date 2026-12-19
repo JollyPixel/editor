@@ -100,7 +100,7 @@ describe("ConflictTracker properties", () => {
           for (const { header, keys } of interleave(runs, picks)) {
             const admission = tracker.admit(header, keys);
             admission.commit();
-            for (const index of admission.indices) {
+            for (const index of admission.narrowed ?? keys.keys()) {
               winners.set(keys[index], header);
             }
           }

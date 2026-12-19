@@ -90,18 +90,21 @@ export class PendingLedger<TCommand extends NetworkCommandHeader> {
     clientId: string | null,
     seq: number
   ): LedgerEntry<TCommand>[] {
-    let remaining = this.#entries.findIndex(
-      (entry) => !entry.sent ||
-        entry.command.clientId !== clientId ||
-        entry.command.seq > seq
-    );
-    if (remaining === -1) {
-      remaining = this.#entries.length;
+    const entries = this.#entries;
+    let remaining = 0;
+    while (remaining < entries.length) {
+      const { sent, command } = entries[remaining];
+      if (!sent || command.clientId !== clientId || command.seq > seq) {
+        break;
+      }
+      remaining++;
     }
-    const acknowledged = this.#entries.slice(0, remaining);
-    this.#entries = this.#entries.slice(remaining);
-    for (const { command } of acknowledged) {
-      this.#outbox?.drop(command);
+
+    const acknowledged = entries.splice(0, remaining);
+    if (this.#outbox !== null) {
+      for (const { command } of acknowledged) {
+        this.#outbox.drop(command);
+      }
     }
 
     return acknowledged;

@@ -16,6 +16,7 @@ const kChunkFlags = kLastChunk | kTextChunk;
 const kDefaultChunkLength = 16_384;
 const kDefaultHighWaterMark = 1024 * 1024;
 const kDefaultMaxMessageLength = 16 * 1024 * 1024;
+const kMaxBytesPerCodeUnit = 3;
 const kUtf8Encoder = new TextEncoder();
 const kUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -77,6 +78,8 @@ export class DataChannelPort implements ChannelPort {
   #outgoing: Uint8Array<ArrayBuffer>[] = [];
   #incoming: Uint8Array[] = [];
   #incomingLength = 0;
+  #scratch: Uint8Array<ArrayBuffer> | null = null;
+  #scratchText: Uint8Array<ArrayBuffer> | null = null;
   #started = false;
   #closed = false;
 
@@ -121,6 +124,13 @@ export class DataChannelPort implements ChannelPort {
 
     const frame = encodeFrame(message);
     const text = typeof frame === "string";
+    if (text && frame.length * kMaxBytesPerCodeUnit <= this.#chunkLength) {
+      this.#outgoing.push(this.#encodeTextChunk(frame));
+      this.#flush();
+
+      return;
+    }
+
     const bytes = text ? kUtf8Encoder.encode(frame) : frame;
     const kind = text ? kTextChunk : 0;
     let start = 0;
@@ -170,6 +180,17 @@ export class DataChannelPort implements ChannelPort {
     this.#channel.close();
   }
 
+  #encodeTextChunk(
+    text: string
+  ): Uint8Array<ArrayBuffer> {
+    this.#scratch ??= new Uint8Array(1 + this.#chunkLength);
+    this.#scratchText ??= this.#scratch.subarray(1);
+    this.#scratch[0] = kTextChunk | kLastChunk;
+    const { written } = kUtf8Encoder.encodeInto(text, this.#scratchText);
+
+    return this.#scratch.slice(0, 1 + written);
+  }
+
   #flush(): void {
     let sent = 0;
     while (
@@ -180,7 +201,12 @@ export class DataChannelPort implements ChannelPort {
       this.#channel.send(this.#outgoing[sent]);
       sent++;
     }
-    this.#outgoing.splice(0, sent);
+    if (sent === this.#outgoing.length) {
+      this.#outgoing.length = 0;
+    }
+    else if (sent > 0) {
+      this.#outgoing.splice(0, sent);
+    }
   }
 
   #receive(
@@ -208,17 +234,22 @@ export class DataChannelPort implements ChannelPort {
 
       return;
     }
-    this.#incoming.push(payload);
     if ((flags & kLastChunk) === 0) {
+      this.#incoming.push(payload);
+
       return;
     }
 
-    const frame = joinChunks(
-      this.#incoming,
-      this.#incomingLength,
-      (flags & kTextChunk) !== 0
-    );
-    this.#incoming = [];
+    const text = (flags & kTextChunk) !== 0;
+    let frame: ReceivedFrame | null;
+    if (text && this.#incoming.length === 0) {
+      frame = decodeText(payload);
+    }
+    else {
+      this.#incoming.push(payload);
+      frame = joinChunks(this.#incoming, this.#incomingLength, text);
+      this.#incoming.length = 0;
+    }
     this.#incomingLength = 0;
     const decoded = frame === null ? null : decodeFrame(frame);
     if (decoded === null || !decoded.ok) {
@@ -274,10 +305,13 @@ function joinChunks(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  if (!text) {
-    return bytes;
-  }
 
+  return text ? decodeText(bytes) : bytes;
+}
+
+function decodeText(
+  bytes: Uint8Array
+): string | null {
   try {
     return kUtf8Decoder.decode(bytes);
   }

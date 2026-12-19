@@ -13,10 +13,26 @@ import type {
 // CONSTANTS
 const kPauseAtPendingMessages = 64;
 const kResumeAtPendingMessages = 16;
+const kText: WebsocketSendOptions = Object.freeze({
+  binary: false,
+  compress: false
+});
+const kDeflatedText: WebsocketSendOptions = Object.freeze({
+  binary: false,
+  compress: true
+});
+const kBinary: WebsocketSendOptions = Object.freeze({
+  binary: true,
+  compress: false
+});
+const kDeflatedBinary: WebsocketSendOptions = Object.freeze({
+  binary: true,
+  compress: true
+});
 
 export interface WebsocketSendOptions {
-  binary: boolean;
-  compress: boolean;
+  readonly binary: boolean;
+  readonly compress: boolean;
 }
 
 export interface WebsocketConnectionSocket {
@@ -44,7 +60,7 @@ export interface WebsocketConnectionOptions {
   logger: Logger;
   maxBufferedBytes: number;
   compressionThreshold: number;
-  onMessage: (frame: ReceivedFrame) => Promise<void>;
+  onMessage: (frame: ReceivedFrame) => void | Promise<void>;
   holdWrites: () => void;
   encodeText: (text: string) => Uint8Array<ArrayBuffer>;
 }
@@ -56,7 +72,7 @@ export class WebsocketConnection implements ClientConnection {
   #logger: Logger;
   #maxBufferedBytes: number;
   #compressionThreshold: number;
-  #onMessage: (frame: ReceivedFrame) => Promise<void>;
+  #onMessage: (frame: ReceivedFrame) => void | Promise<void>;
   #holdWrites: () => void;
   #encodeText: (text: string) => Uint8Array<ArrayBuffer>;
   #pending = 0;
@@ -77,7 +93,7 @@ export class WebsocketConnection implements ClientConnection {
 
   sendFrame(
     frame: Frame,
-    options: SendOptions = {}
+    options?: SendOptions
   ): void {
     if (this.#socket.readyState !== WebSocket.OPEN) {
       return;
@@ -95,24 +111,35 @@ export class WebsocketConnection implements ClientConnection {
     }
 
     this.#holdWrites();
-    const binary = typeof frame !== "string";
-    const bytes = binary ? frame : this.#encodeText(frame);
-    const compressible = !binary || options.compress === true;
-    this.#socket.send(bytes, {
-      binary,
-      compress: compressible && bytes.byteLength >= this.#compressionThreshold
-    });
+    if (typeof frame === "string") {
+      const bytes = this.#encodeText(frame);
+      this.#socket.send(
+        bytes,
+        bytes.byteLength >= this.#compressionThreshold ? kDeflatedText : kText
+      );
+
+      return;
+    }
+
+    const deflated = options?.compress === true &&
+      frame.byteLength >= this.#compressionThreshold;
+    this.#socket.send(frame, deflated ? kDeflatedBinary : kBinary);
   }
 
   receive(
     frame: ReceivedFrame
   ): void {
+    const handled = this.#onMessage(frame);
+    if (handled === undefined) {
+      return;
+    }
+
     this.#pending++;
     if (this.#pending >= kPauseAtPendingMessages) {
       this.#socket.pause();
     }
 
-    void this.#onMessage(frame).then(this.#settle, this.#settle);
+    void handled.then(this.#settle, this.#settle);
   }
 
   #settle = (): void => {

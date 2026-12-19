@@ -56,7 +56,7 @@ class FakeSocket implements WebsocketConnectionSocket {
 
 function connectionOver(
   socket: FakeSocket,
-  onMessage: (frame: ReceivedFrame) => Promise<void> = () => Promise.resolve()
+  onMessage: (frame: ReceivedFrame) => void | Promise<void> = () => Promise.resolve()
 ): WebsocketConnection {
   return new WebsocketConnection({
     id: "client-1",
@@ -122,6 +122,17 @@ describe("WebsocketConnection", () => {
     connection.sendFrame("\"éèà\"");
 
     assert.deepEqual(socket.options, [{ binary: false, compress: true }]);
+  });
+
+  test("keeps reading when every message is handled before the next arrives", () => {
+    const socket = new FakeSocket();
+    const connection = connectionOver(socket, () => undefined);
+
+    for (let index = 0; index < 128; index++) {
+      connection.receive("{}");
+    }
+
+    assert.strictEqual(socket.isPaused, false);
   });
 
   test("pauses reading at 64 messages in flight and resumes once 16 remain", async() => {

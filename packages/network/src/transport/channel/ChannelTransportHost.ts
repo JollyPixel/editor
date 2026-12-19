@@ -18,6 +18,7 @@ import type {
 import {
   CHANNEL_SOCKET_EVENTS,
   CHANNEL_TRANSPORT_TAG,
+  addressedType,
   parseChannelMessage,
   type ChannelMessage
 } from "./ChannelMessage.ts";
@@ -57,6 +58,10 @@ export interface ChannelTransportHostOptions {
   maxRelays?: number;
 }
 
+type RelayedEvent = {
+  -readonly [TKey in keyof ClientSocketEvent]: ClientSocketEvent[TKey];
+};
+
 interface Relay {
   readonly id: string;
   readonly socket: ClientSocket;
@@ -75,11 +80,8 @@ export class ChannelTransportHost {
   #closed = false;
 
   readonly #onMessage = (event: { data: unknown; }): void => {
-    const message = parseChannelMessage(event.data);
-    if (
-      message === undefined ||
-      message.host !== this.id
-    ) {
+    const message = this.#parse(event.data);
+    if (message === undefined) {
       return;
     }
 
@@ -128,6 +130,16 @@ export class ChannelTransportHost {
       this.#release(relay);
       relay.socket.close();
     }
+  }
+
+  #parse(
+    data: unknown
+  ): ChannelMessage | undefined {
+    const type = addressedType(data, this.id);
+
+    return type === undefined || type === "event" ?
+      undefined :
+      parseChannelMessage(data);
   }
 
   #receive(
@@ -187,11 +199,17 @@ export class ChannelTransportHost {
         }
 
         const { data, code, reason } = event;
-        this.#postEvent(relay.port, id, type, {
-          ...(data === undefined ? {} : { data }),
-          ...(code === undefined ? {} : { code }),
-          ...(reason === undefined ? {} : { reason })
-        });
+        const relayed: RelayedEvent = {};
+        if (data !== undefined) {
+          relayed.data = data;
+        }
+        if (code !== undefined) {
+          relayed.code = code;
+        }
+        if (reason !== undefined) {
+          relayed.reason = reason;
+        }
+        this.#postEvent(relay.port, id, type, relayed);
         if (type === "close") {
           this.#release(relay);
         }
@@ -220,12 +238,11 @@ export class ChannelTransportHost {
     port: ChannelPort
   ): ChannelPortListener {
     const listener: ChannelPortListener = (event) => {
-      const message = parseChannelMessage(event.data);
+      const message = this.#parse(event.data);
       const relay = this.#relays.get(id);
       if (
         relay !== undefined &&
         message !== undefined &&
-        message.host === this.id &&
         message.socket === id
       ) {
         this.#receive(relay, message);

@@ -15,6 +15,7 @@ import { ChannelTransport } from "#src/transport/channel/ChannelTransport.ts";
 import { ChannelTransportHost } from "#src/transport/channel/ChannelTransportHost.ts";
 import {
   CHANNEL_TRANSPORT_TAG,
+  addressedType,
   parseChannelMessage
 } from "#src/transport/channel/ChannelMessage.ts";
 import { LoopbackTransport } from "#src/transport/loopback/LoopbackTransport.ts";
@@ -242,6 +243,20 @@ describe("ChannelTransport + ChannelTransportHost", () => {
       data: { data: "payload" }
     });
     assert.strictEqual(parseChannelMessage({ type: "connect" }), undefined);
+  });
+
+  test("reads the type of a message only when it is addressed to the host", () => {
+    const message = {
+      tag: CHANNEL_TRANSPORT_TAG,
+      host: "host-a",
+      socket: "s1",
+      type: "close"
+    };
+
+    assert.strictEqual(addressedType(message, "host-a"), "close");
+    assert.strictEqual(addressedType(message, "host-b"), undefined);
+    assert.strictEqual(addressedType("close", "host-a"), undefined);
+    assert.strictEqual(addressedType(null, "host-a"), undefined);
   });
 
   test("a socket ignores events once it is closed", async() => {

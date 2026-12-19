@@ -7,7 +7,8 @@ export type ConflictRecord = NetworkCommandHeader & {
 
 export function supersedes(
   incoming: NetworkCommandHeader,
-  existing: ConflictRecord | undefined
+  existing: ConflictRecord | undefined,
+  version: number | undefined = existing?.version
 ): boolean {
   if (
     existing === undefined ||
@@ -16,8 +17,8 @@ export function supersedes(
     return true;
   }
 
-  if (existing.version !== undefined) {
-    return incoming.basis === undefined || incoming.basis >= existing.version;
+  if (version !== undefined) {
+    return incoming.basis === undefined || incoming.basis >= version;
   }
 
   if (incoming.timestamp !== existing.timestamp) {

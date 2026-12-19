@@ -267,6 +267,7 @@ export interface EchoExtensionOptions {
   variants: number;
   roomId?: string;
   snapshotBytes?: number;
+  replyTo?: "room" | "sender";
 }
 
 export class EchoExtension extends Extension<BenchCommand> {
@@ -275,6 +276,7 @@ export class EchoExtension extends Extension<BenchCommand> {
   readonly protocols: MessageProtocols;
 
   #snapshot: BenchSnapshot;
+  #replyToSender: boolean;
   #version = 0;
 
   constructor(
@@ -284,6 +286,7 @@ export class EchoExtension extends Extension<BenchCommand> {
     this.id = options.roomId ?? ROOM_NAME;
     this.protocols = benchProtocols(options.variants);
     this.#snapshot = createSnapshot(options.snapshotBytes ?? 64);
+    this.#replyToSender = options.replyTo === "sender";
   }
 
   override onClientConnect(
@@ -303,14 +306,20 @@ export class EchoExtension extends Extension<BenchCommand> {
     context: RoomContext
   ): void {
     this.#version++;
-    context.room.broadcast({
+    const echo = {
       type: "command",
       data: {
         ...message,
         clientId
       },
       version: this.#version
-    });
+    };
+    if (this.#replyToSender) {
+      context.room.sendTo(clientId, echo);
+    }
+    else {
+      context.room.broadcast(echo);
+    }
   }
 
   override onResync(
