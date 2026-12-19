@@ -41,6 +41,7 @@ export interface CatalogViewExtensionOptions {
 interface CatalogView {
   readonly viewers: Map<string, RoomBroadcast>;
   visible: Set<string>;
+  reachRevision: number;
 }
 
 export class CatalogViewExtension extends Extension<CatalogCommand> {
@@ -122,9 +123,13 @@ export class CatalogViewExtension extends Extension<CatalogCommand> {
     change: CatalogChange
   ): void => {
     for (const [root, view] of this.#views) {
-      const visible = this.#catalog.reachableFrom(root);
+      const { reachRevision } = this.#catalog;
+      const visible = view.reachRevision === reachRevision ?
+        view.visible :
+        this.#catalog.reachableFrom(root);
       const changes = this.#projectChanges(change, view.visible, visible);
       view.visible = visible;
+      view.reachRevision = reachRevision;
       if (changes.length === 0) {
         continue;
       }
@@ -148,7 +153,8 @@ export class CatalogViewExtension extends Extension<CatalogCommand> {
     if (view === undefined) {
       view = {
         viewers: new Map(),
-        visible: this.#catalog.reachableFrom(root)
+        visible: this.#catalog.reachableFrom(root),
+        reachRevision: this.#catalog.reachRevision
       };
       this.#views.set(root, view);
     }
@@ -167,6 +173,9 @@ export class CatalogViewExtension extends Extension<CatalogCommand> {
       changes.push(after.has(change.assetId) || change.record === null ?
         change :
         this.#hidden(change.assetId));
+    }
+    if (before === after) {
+      return changes;
     }
     for (const assetId of after) {
       const record = this.#catalog.record(assetId);

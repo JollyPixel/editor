@@ -222,8 +222,9 @@ export class SnapshotScheduler {
     const dependencies = entry.handler.dependencies?.(entry.state);
     const data = await entry.handler.serialize(entry.state);
     const parts = await partChanges(entry, data, touched, desired);
+    const hash = await sha256Hex(data);
     if (
-      await sha256Hex(data) === desired.hash &&
+      hash === desired.hash &&
       (parts === undefined || parts.size === 0)
     ) {
       return "skipped";
@@ -235,6 +236,7 @@ export class SnapshotScheduler {
     const updated = await this.#writer.update({
       assetId,
       data,
+      hash,
       dependencies,
       parts,
       actor: SNAPSHOT_ACTOR,

@@ -527,7 +527,7 @@ export class AssetRoomExtension<
       room,
       authorId,
       command,
-      message,
+      Object.freeze(message),
       version
     );
   }
