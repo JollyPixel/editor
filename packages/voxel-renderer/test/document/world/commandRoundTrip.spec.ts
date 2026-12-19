@@ -10,6 +10,7 @@ import {
 import { makePeers, readState } from "../../helpers/roundTrip/peers.ts";
 import { LAYER_CASES } from "../../helpers/roundTrip/layerCases.ts";
 import { OBJECT_AND_TEMPLATE_CASES } from "../../helpers/roundTrip/objectCases.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kCases = [...LAYER_CASES, ...OBJECT_AND_TEMPLATE_CASES];
@@ -56,9 +57,9 @@ describe("command round-trip", () => {
       remote.applyCommand(command);
     }
     remote.applyCommand({
-      action: "voxels-set",
+      action: "voxels-patched",
       layerId: sourceId,
-      metadata: { entries: [{ position: { x: 0, y: 0, z: 0 }, blockId: 4 }] }
+      metadata: flatPatch([0, 0, 0, 4, 0])
     });
 
     assert.deepEqual(readState(remote), readState(local));

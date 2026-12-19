@@ -4,6 +4,9 @@
 
 - A stored command is replayed in the form it was written. When a command
   changes shape, add `commands.upcast` instead of widening `protocol`.
+- `upcast` receives the state only when the command is folded. A command
+  resent to a resuming client comes without it: return `null` there when the
+  rewrite needs the state, and the client gets a snapshot.
 - Command, relay and part messages share one discriminator (`action` by
   default). `subscribe-parts` and `unsubscribe-parts` are reserved, and a tag
   used twice throws when `registerAssetRooms` starts.

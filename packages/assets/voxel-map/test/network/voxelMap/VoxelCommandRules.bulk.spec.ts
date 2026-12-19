@@ -17,6 +17,7 @@ import {
   type VoxelMapNetworkCommand
 } from "../../../src/network/server.ts";
 import { voxelSetCmd } from "../../helpers/networkCommands.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 function createState(): VoxelWorldCommandTarget {
   const world = new VoxelWorld(16);
@@ -52,16 +53,9 @@ describe("VoxelCommandRules — bulk commands", () => {
     opts: { clientId?: string; timestamp?: number; } = {}
   ): VoxelMapNetworkCommand {
     return {
-      action: "voxels-set",
+      action: "voxels-patched",
       layerId: "Ground",
-      metadata: {
-        entries: xs.map((x) => {
-          return {
-            position: { x, y: 0, z: 0 },
-            blockId: 1
-          };
-        })
-      },
+      metadata: flatPatch(xs.flatMap((x) => [x, 0, 0, 1, 0])),
       clientId: opts.clientId ?? "client-A",
       seq: 1,
       timestamp: opts.timestamp ?? 1000
@@ -143,14 +137,13 @@ describe("VoxelCommandRules — bulk commands", () => {
 describe("VoxelCommandRules — patch commands", () => {
   function voxelsPatchedCmd(
     xs: number[],
-    opts: { clientId?: string; timestamp?: number; } = {}
+    opts: { clientId?: string; timestamp?: number; } = {},
+    partners: number[] = []
   ): VoxelMapNetworkCommand {
     return {
       action: "voxels-patched",
       layerId: "Ground",
-      metadata: {
-        cells: xs.flatMap((x) => [x, 0, 0, x + 1, 0])
-      },
+      metadata: flatPatch(xs.flatMap((x) => [x, 0, 0, x + 1, 0]), partners),
       clientId: opts.clientId ?? "client-A",
       seq: 1,
       timestamp: opts.timestamp ?? 1000
@@ -178,8 +171,8 @@ describe("VoxelCommandRules — patch commands", () => {
     }));
 
     assert.deepStrictEqual(
-      narrowed?.action === "voxels-patched" && narrowed.metadata.cells,
-      [0, 0, 0, 1, 0, 2, 0, 0, 3, 0]
+      narrowed?.action === "voxels-patched" && narrowed.metadata,
+      flatPatch([0, 0, 0, 1, 0, 2, 0, 0, 3, 0])
     );
   });
 
@@ -190,22 +183,20 @@ describe("VoxelCommandRules — patch commands", () => {
       timestamp: 2000,
       x: 0
     }));
-    const command = voxelsPatchedCmd([0, 1], {
-      clientId: "early",
-      timestamp: 1000
-    });
-    if (command.action === "voxels-patched") {
-      command.metadata.partners = [0, 9, 16, 1, 9, 17];
-    }
+    const command = voxelsPatchedCmd(
+      [0, 1],
+      {
+        clientId: "early",
+        timestamp: 1000
+      },
+      [0, 9, 16, 1, 9, 17]
+    );
 
     const narrowed = admitted(arbiter, command);
 
     assert.deepStrictEqual(
       narrowed?.action === "voxels-patched" && narrowed.metadata,
-      {
-        cells: [1, 0, 0, 2, 0],
-        partners: [0, 9, 17]
-      }
+      flatPatch([1, 0, 0, 2, 0], [0, 9, 17])
     );
   });
 
@@ -244,7 +235,7 @@ describe("VoxelCommandRules — patch commands", () => {
     const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
     const command = voxelsPatchedCmd([0]);
     if (command.action === "voxels-patched") {
-      command.metadata.partners = [1, 9, 16];
+      command.metadata.partners = [1, 0];
     }
 
     assert.strictEqual(admitted(arbiter, command), null);

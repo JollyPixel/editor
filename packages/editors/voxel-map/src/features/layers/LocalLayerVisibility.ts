@@ -137,7 +137,7 @@ export class LocalLayerVisibility {
       case "object-moved":
         this.#visibility.transfer(
           new ObjectRef(
-            command.metadata.fromLayerName,
+            command.layerName,
             command.metadata.objectId
           ).key,
           new ObjectRef(

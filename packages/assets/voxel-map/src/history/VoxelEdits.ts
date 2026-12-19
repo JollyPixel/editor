@@ -162,11 +162,9 @@ export class VoxelEdits implements HistorySource<VoxelWorldCommand, null> {
     );
     this.#stepping = change;
     try {
-      this.world.unrecorded(() => this.world.patchVoxels(
-        layer.name,
-        command.metadata.cells,
-        command.metadata.partners
-      ));
+      this.world.unrecorded(
+        () => this.world.patchVoxels(layer.name, command.metadata)
+      );
     }
     finally {
       this.#stepping = null;

@@ -5,18 +5,13 @@ import type { Vector3Like } from "three";
 import type { VoxelLayer } from "../VoxelLayer.ts";
 import {
   VOXEL_ABSENT,
-  voxelBlockId,
-  voxelTransform,
   type PackedVoxel
 } from "../storage/packedVoxel.ts";
 import { sameCell } from "../storage/mergedVoxel.ts";
 import type { VoxelCellChange } from "../types.ts";
 import { TrackedCells } from "./TrackedCells.ts";
-import {
-  VOXEL_PATCH_STRIDE,
-  type VoxelPatchCells,
-  type VoxelPatchPartners
-} from "./voxelPatch.ts";
+import type { VoxelPatch } from "./voxelPatch.ts";
+import { VoxelPatchBuilder } from "./VoxelPatchBuilder.ts";
 
 // CONSTANTS
 const kFaceMinX = 1;
@@ -36,12 +31,14 @@ interface TouchedChunk {
   cells: TrackedCells | null;
 }
 
-export interface VoxelEditBatchFlush {
-  layer: VoxelLayer;
-  cells: VoxelPatchCells;
-  partners: VoxelPatchPartners;
+export interface VoxelEditDelivery {
   changes: VoxelCellChange[];
   observed: VoxelCellChange[];
+}
+
+export interface VoxelEditBatchFlush extends VoxelEditDelivery {
+  layer: VoxelLayer;
+  patch: VoxelPatch;
 }
 
 export const VOXEL_REACH_RECORDERS = 1;
@@ -191,24 +188,23 @@ export class VoxelEditBatch {
         continue;
       }
 
-      const flush: VoxelEditBatchFlush = {
-        layer,
-        // oxlint-disable-next-line unicorn/no-new-array
-        cells: new Array(pending * VOXEL_PATCH_STRIDE),
-        partners: [],
+      const patch = new VoxelPatchBuilder();
+      const delivery: VoxelEditDelivery = {
         changes: [],
         observed: []
       };
-      let written = 0;
       for (const touched of chunks.values()) {
         if (touched.cells !== null) {
-          written = this.#drainChunk(touched.cells, flush, written);
+          this.#drainChunk(touched.cells, layer.id, patch, delivery);
         }
       }
-      flush.cells.length = written;
 
-      if (written > 0) {
-        yield flush;
+      if (patch.cellCount > 0) {
+        yield {
+          layer,
+          patch: patch.toPatch(),
+          ...delivery
+        };
       }
     }
   }
@@ -232,14 +228,13 @@ export class VoxelEditBatch {
 
   #drainChunk(
     tracked: TrackedCells,
-    flush: VoxelEditBatchFlush,
-    offset: number
-  ): number {
+    layerId: string,
+    patch: VoxelPatchBuilder,
+    delivery: VoxelEditDelivery
+  ): void {
     const shift = this.#shift;
     const mask = this.#mask;
     const { originX, originY, originZ } = tracked;
-    const { cells, partners } = flush;
-    let written = offset;
 
     // eslint-disable-next-line max-params
     tracked.drain((index, from, to, fromPartner, toPartner, reach) => {
@@ -250,39 +245,25 @@ export class VoxelEditBatch {
       const x = originX + (index & mask);
       const y = originY + ((index >> shift) & mask);
       const z = originZ + (index >> (shift * 2));
-      const absent = to === VOXEL_ABSENT;
-      cells[written] = x;
-      cells[written + 1] = y;
-      cells[written + 2] = z;
-      cells[written + 3] = absent ? 0 : voxelBlockId(to);
-      cells[written + 4] = absent ? 0 : voxelTransform(to);
-      if (toPartner !== VOXEL_ABSENT) {
-        partners.push(
-          written / VOXEL_PATCH_STRIDE,
-          voxelBlockId(toPartner),
-          voxelTransform(toPartner)
-        );
-      }
-      written += VOXEL_PATCH_STRIDE;
+      const position = { x, y, z };
+      patch.push(position, to, toPartner);
       if (reach !== 0) {
         const change: VoxelCellChange = {
-          layerId: flush.layer.id,
-          position: { x, y, z },
+          layerId,
+          position,
           before: from,
           after: to,
           beforePartner: fromPartner,
           afterPartner: toPartner
         };
         if ((reach & VOXEL_REACH_RECORDERS) !== 0) {
-          flush.changes.push(change);
+          delivery.changes.push(change);
         }
         if ((reach & VOXEL_REACH_OBSERVERS) !== 0) {
-          flush.observed.push(change);
+          delivery.observed.push(change);
         }
       }
     });
-
-    return written;
   }
 
   #trackedCells(

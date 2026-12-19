@@ -8,6 +8,7 @@ import { worldHistory } from "../../helpers/history.ts";
 import { type VoxelWorldContentCommand } from "../../../src/document/commands/index.ts";
 import { recordCommands } from "../../helpers/fakes.ts";
 import { clearAllDirty, writeVoxel } from "../../helpers/world.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kLayer = "Ground";
@@ -79,7 +80,10 @@ function dirtyAfterWrites(
     world.transaction(write);
   }
   else if (mode === "patch") {
-    world.patchVoxels("A", cells.flatMap(({ x, y, z }) => [x, y, z, 2, 0]));
+    world.patchVoxels(
+      "A",
+      flatPatch(cells.flatMap(({ x, y, z }) => [x, y, z, 2, 0]))
+    );
   }
   else {
     write();

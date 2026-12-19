@@ -197,8 +197,7 @@ describe("PeerPlacements", () => {
     );
     const source = RegionSource.capture(placer.world, "Draft", region);
     assert.ok(source);
-    const { cells } = source.erasePatch();
-    observer.world.patchVoxels("Draft", cells);
+    observer.world.patchVoxels("Draft", source.erasePatch());
     const lifted = Placement.at(source, source.pivot);
 
     placer.placements.publishLocal(lifted);

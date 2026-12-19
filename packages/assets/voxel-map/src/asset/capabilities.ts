@@ -13,10 +13,6 @@ export const VOXEL_MAP_CAPABILITIES = defineCapabilities<
     name: "voxels",
     label: "Voxels",
     events: [
-      "voxel-set",
-      "voxel-removed",
-      "voxels-set",
-      "voxels-removed",
       "voxels-patched"
     ]
   },

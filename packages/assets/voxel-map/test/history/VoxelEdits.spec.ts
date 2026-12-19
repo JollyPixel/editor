@@ -23,6 +23,7 @@ import {
   type VoxelChange
 } from "#src/history/VoxelEdits.ts";
 import { voxelHistoryRegistration } from "#src/history/voxelHistoryRegistration.ts";
+import { flatPatch } from "../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kScope = "map";
@@ -154,7 +155,7 @@ describe("VoxelEdits", () => {
     document.applyCommand({
       action: "voxels-patched",
       layerId,
-      metadata: { cells: [0, 0, 0, 5, 0] }
+      metadata: flatPatch([0, 0, 0, 5, 0])
     }, { origin: "remote", clientId: "alice" });
 
     assert.deepEqual(refused, [{ label: "Edit voxels", refused: { reason: "peer", clientId: "alice" } }]);
@@ -168,7 +169,7 @@ describe("VoxelEdits", () => {
     document.applyCommand({
       action: "position-updated",
       layerId,
-      metadata: { delta: { x: 0, y: 1, z: 0 } }
+      metadata: { position: { x: 0, y: 1, z: 0 } }
     }, { origin: "remote", clientId: "alice" });
 
     assert.equal(history.state(kScope).refused.length, 2);
@@ -181,7 +182,7 @@ describe("VoxelEdits", () => {
     document.applyCommand({
       action: "voxels-patched",
       layerId,
-      metadata: { cells: [0, 0, 0, 1, 0] }
+      metadata: flatPatch([0, 0, 0, 1, 0])
     }, { origin: "replay" });
 
     assert.deepEqual(refused, []);

@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import {
   pickVoxelPatch,
-  VOXEL_PATCH_STRIDE,
+  voxelPatchPositions,
   type VoxelCoord,
   type VoxelLayerCommand
 } from "@jolly-pixel/voxel.renderer";
@@ -9,27 +9,11 @@ import {
 // Import Internal Dependencies
 import type { VoxelMapNetworkCommand } from "./types.ts";
 
-// CONSTANTS
-const kVoxelCellActions = new Set<string>([
-  "voxel-set",
-  "voxel-removed",
-  "voxels-set",
-  "voxels-removed",
-  "voxels-patched"
-]);
-
 type KeyedCommand = VoxelLayerCommand | VoxelMapNetworkCommand;
 
 export type VoxelCellCommand = Extract<
   KeyedCommand,
-  {
-    action:
-      | "voxel-set"
-      | "voxel-removed"
-      | "voxels-set"
-      | "voxels-removed"
-      | "voxels-patched";
-  }
+  { action: "voxels-patched"; }
 >;
 
 export function voxelKey(
@@ -44,33 +28,13 @@ export function voxelKey(
 export function isVoxelCellCommand<TCommand extends KeyedCommand>(
   command: TCommand
 ): command is Extract<TCommand, VoxelCellCommand> {
-  return kVoxelCellActions.has(command.action);
+  return command.action === "voxels-patched";
 }
 
 export function voxelCellPositions(
   command: VoxelCellCommand
 ): VoxelCoord[] {
-  switch (command.action) {
-    case "voxel-set":
-    case "voxel-removed":
-      return [toCoord(command.metadata.position)];
-    case "voxels-set":
-    case "voxels-removed":
-      return command.metadata.entries.map((entry) => toCoord(entry.position));
-    default: {
-      const { cells } = command.metadata;
-      const positions: VoxelCoord[] = [];
-      for (let offset = 0; offset < cells.length; offset += VOXEL_PATCH_STRIDE) {
-        positions.push({
-          x: cells[offset],
-          y: cells[offset + 1],
-          z: cells[offset + 2]
-        });
-      }
-
-      return positions;
-    }
-  }
+  return Array.from(voxelPatchPositions(command.metadata));
 }
 
 export function voxelCellKeys(
@@ -85,9 +49,6 @@ export function voxelCommandKey(
   command: KeyedCommand
 ): string | null {
   switch (command.action) {
-    case "voxel-set":
-    case "voxel-removed":
-      return voxelKey(command.layerId, command.metadata.position);
     case "layer-moved":
       return `layer-order:${command.layerId}`;
     case "object-added":
@@ -127,35 +88,9 @@ export function voxelCommandKeys(
 export function narrowVoxelCellCommand<TCommand extends VoxelCellCommand>(
   command: TCommand,
   keep: readonly number[]
-): TCommand | null {
-  switch (command.action) {
-    case "voxels-set":
-    case "voxels-removed": {
-      const { entries } = command.metadata;
-
-      return {
-        ...command,
-        metadata: {
-          entries: keep.map((index) => entries[index])
-        }
-      };
-    }
-    case "voxels-patched":
-      return {
-        ...command,
-        metadata: pickVoxelPatch(command.metadata, keep)
-      };
-    default:
-      return keep.length === 1 ? command : null;
-  }
-}
-
-function toCoord(
-  position: { x: number; y: number; z: number; }
-): VoxelCoord {
+): TCommand {
   return {
-    x: position.x,
-    y: position.y,
-    z: position.z
+    ...command,
+    metadata: pickVoxelPatch(command.metadata, keep)
   };
 }

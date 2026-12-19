@@ -110,7 +110,6 @@ describe("VoxelCommandRules — object commands", () => {
         layerName: "Spawns",
         metadata: {
           objectId: "obj1",
-          fromLayerName: "Spawns",
           toLayerName: "Props"
         }
       }),
@@ -126,7 +125,6 @@ describe("VoxelCommandRules — object commands", () => {
       layerName: "Spawns",
       metadata: {
         objectId: "obj1",
-        fromLayerName: "Spawns",
         toLayerName: "Props"
       }
     };
@@ -136,7 +134,6 @@ describe("VoxelCommandRules — object commands", () => {
       timestamp: 900,
       metadata: {
         objectId: "obj1",
-        fromLayerName: "Spawns",
         toLayerName: "Deco"
       }
     };
@@ -155,7 +152,6 @@ describe("VoxelCommandRules — object commands", () => {
       layerName: "Spawns",
       metadata: {
         objectId: "obj1",
-        fromLayerName: "Spawns",
         toLayerName: "Props"
       }
     };
@@ -165,7 +161,6 @@ describe("VoxelCommandRules — object commands", () => {
       timestamp: 900,
       metadata: {
         objectId: "obj2",
-        fromLayerName: "Spawns",
         toLayerName: "Props"
       }
     };

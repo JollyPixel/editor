@@ -12,7 +12,7 @@ import {
   rankBetween,
   VOXEL_ABSENT,
   VoxelPatchBuilder,
-  voxelPatchWrites,
+  voxelPatchPositions,
   type PackedVoxel,
   type VoxelCoord,
   type VoxelLayer,
@@ -374,25 +374,14 @@ export class VoxelMapAsset extends GolemAsset<VoxelWorldCommand, SyncedVoxelMap>
 function editedCell(
   command: VoxelWorldCommand
 ): VoxelCoord | null {
-  switch (command.action) {
-    case "voxel-set":
-    case "voxel-removed":
-      return { ...command.metadata.position };
-    case "voxels-set":
-    case "voxels-removed": {
-      const last = command.metadata.entries.at(-1);
-
-      return last === undefined ? null : { ...last.position };
-    }
-    case "voxels-patched": {
-      let last: VoxelCoord | null = null;
-      for (const { position } of voxelPatchWrites(command.metadata)) {
-        last = position;
-      }
-
-      return last === null ? null : { ...last };
-    }
-    default:
-      return null;
+  if (command.action !== "voxels-patched") {
+    return null;
   }
+
+  let last: VoxelCoord | null = null;
+  for (const position of voxelPatchPositions(command.metadata)) {
+    last = position;
+  }
+
+  return last;
 }

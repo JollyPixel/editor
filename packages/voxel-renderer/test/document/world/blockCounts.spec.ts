@@ -7,7 +7,7 @@ import {
   VoxelChunk,
   VoxelWorld,
   packVoxel,
-  VOXEL_PATCH_STRIDE
+  voxelPatchCellCount
 } from "../../../src/document/world/index.ts";
 
 describe("VoxelChunk.countBlocks", () => {
@@ -156,7 +156,7 @@ describe("VoxelLayer and VoxelWorld block counts", () => {
     const removed: number[] = [];
     world.on("command", (command) => {
       if (command.action === "voxels-patched") {
-        removed.push(command.metadata.cells.length / VOXEL_PATCH_STRIDE);
+        removed.push(voxelPatchCellCount(command.metadata));
       }
     });
 

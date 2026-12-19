@@ -4,6 +4,8 @@ import { performance } from "node:perf_hooks";
 
 // Import Internal Dependencies
 import { VoxelDocument } from "../src/document/VoxelDocument.ts";
+import { VoxelPatchBuilder } from "../src/document/world/editing/VoxelPatchBuilder.ts";
+import { packVoxel } from "../src/document/world/storage/packedVoxel.ts";
 import { BlockShapeRegistry } from "../src/document/blocks/shape/BlockShapeRegistry.ts";
 import type { BlockDefinition } from "../src/document/blocks/BlockDefinition.ts";
 import { VoxelLayerVisibility } from "../src/view/VoxelLayerVisibility.ts";
@@ -83,10 +85,10 @@ function createScene() {
     ]
   });
   const next = random(Number(values.seed));
-  const cells: number[] = [];
+  const patch = new VoxelPatchBuilder();
   for (let x = 0; x < size; x++) {
     for (let z = 0; z < size; z++) {
-      cells.push(x, 0, z, kStoneId, 0);
+      patch.push({ x, y: 0, z }, packVoxel(kStoneId, 0));
     }
   }
   const lights: { x: number; y: number; z: number; }[] = [];
@@ -97,15 +99,15 @@ function createScene() {
       z: Math.floor(next() * size)
     };
     lights.push(light);
-    cells.push(light.x, light.y, light.z, kGlowId, 0);
+    patch.push(light, packVoxel(kGlowId, 0));
 
     const pillarX = Math.floor(next() * size);
     const pillarZ = Math.floor(next() * size);
     for (let y = 1; y < 5; y++) {
-      cells.push(pillarX, y, pillarZ, kStoneId, 0);
+      patch.push({ x: pillarX, y, z: pillarZ }, packVoxel(kStoneId, 0));
     }
   }
-  document.world.patchVoxels(kLayer, cells);
+  document.world.patchVoxels(kLayer, patch.toPatch());
 
   const light = new BlockLight({
     world: document.world,

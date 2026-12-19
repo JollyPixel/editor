@@ -13,6 +13,7 @@ import {
   type VoxelLayerJSON
 } from "../../src/document/serialization/index.ts";
 import { makeVoxelEntry } from "./voxelEntry.ts";
+import { flatPatch } from "./voxelPatch.ts";
 
 interface TwoLayerWorld {
   world: VoxelWorld;
@@ -26,13 +27,13 @@ export function writeVoxel(
   position: VoxelCoord,
   entry: VoxelEntry = makeVoxelEntry()
 ): void {
-  world.silently(() => world.patchVoxels(layerName, [
+  world.silently(() => world.patchVoxels(layerName, flatPatch([
     position.x,
     position.y,
     position.z,
     entry.blockId,
     entry.transform
-  ]));
+  ])));
 }
 
 export function eraseVoxel(
@@ -40,13 +41,13 @@ export function eraseVoxel(
   layerName: string,
   position: VoxelCoord
 ): void {
-  world.silently(() => world.patchVoxels(layerName, [
+  world.silently(() => world.patchVoxels(layerName, flatPatch([
     position.x,
     position.y,
     position.z,
     0,
     0
-  ]));
+  ])));
 }
 
 export function makeTwoLayerWorld(): TwoLayerWorld {

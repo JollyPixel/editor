@@ -55,10 +55,6 @@ describe("command guards", () => {
     );
 
     assert.deepEqual(edits, [
-      "voxel-set",
-      "voxel-removed",
-      "voxels-set",
-      "voxels-removed",
       "voxels-patched",
       "layer-transformed"
     ]);
@@ -76,10 +72,6 @@ describe("command guards", () => {
     assert.deepEqual(geometry, [
       "position-updated",
       "position-rebased",
-      "voxel-set",
-      "voxel-removed",
-      "voxels-set",
-      "voxels-removed",
       "voxels-patched",
       "layer-transformed"
     ]);

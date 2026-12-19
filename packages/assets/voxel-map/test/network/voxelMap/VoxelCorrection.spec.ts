@@ -17,6 +17,7 @@ import {
   correctVoxelCommand,
   type VoxelMapNetworkCommand
 } from "../../../src/network/server.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kHeader = {
@@ -42,13 +43,9 @@ function removal(
 ): VoxelMapNetworkCommand {
   return {
     ...kHeader,
-    action: "voxels-removed",
+    action: "voxels-patched",
     layerId,
-    metadata: {
-      entries: xs.map((x) => {
-        return { position: { x, y: 0, z: 0 } };
-      })
-    }
+    metadata: flatPatch(xs.flatMap((x) => [x, 0, 0, 0, 0]))
   };
 }
 
@@ -58,9 +55,7 @@ describe("correctVoxelCommand", () => {
       ...kHeader,
       action: "voxels-patched",
       layerId: "Ground",
-      metadata: {
-        cells: [0, 0, 0, AIR_BLOCK_ID, 0, 1, 0, 0, 3, 0]
-      }
+      metadata: flatPatch([0, 0, 0, AIR_BLOCK_ID, 0, 1, 0, 0, 3, 0])
     });
   });
 
@@ -68,8 +63,8 @@ describe("correctVoxelCommand", () => {
     const correction = correctVoxelCommand(state(), removal([0, 1]), removal([0]));
 
     assert.deepStrictEqual(
-      correction?.action === "voxels-patched" && correction.metadata.cells,
-      [1, 0, 0, 3, 0]
+      correction?.action === "voxels-patched" && correction.metadata,
+      flatPatch([1, 0, 0, 3, 0])
     );
   });
 
@@ -86,10 +81,7 @@ describe("correctVoxelCommand", () => {
 
     assert.deepStrictEqual(
       correction?.action === "voxels-patched" && correction.metadata,
-      {
-        cells: [1, 0, 0, 3, 0],
-        partners: [0, 4, 16]
-      }
+      flatPatch([1, 0, 0, 3, 0], [0, 4, 16])
     );
   });
 

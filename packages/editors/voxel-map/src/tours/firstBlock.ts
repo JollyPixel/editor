@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
 import { REPLAY_TOUR_STEP } from "@jolly-pixel/editor.host";
+import {
+  voxelPatchWrites,
+  VOXEL_ABSENT
+} from "@jolly-pixel/voxel.renderer";
 import { Tour } from "@jolly-pixel/lantern";
 
 // Import Internal Dependencies
@@ -89,7 +93,12 @@ export const firstBlock = new Tour({
       until: TourHooks.until((editing, done) => editing.editorMap.subscribe(
         "layerUpdated",
         (command) => {
-          if (command.action === "voxel-set" || command.action === "voxels-set") {
+          if (
+            command.action === "voxels-patched" &&
+            Array.from(voxelPatchWrites(command.metadata)).some(
+              ({ packed }) => packed !== VOXEL_ABSENT
+            )
+          ) {
             done();
           }
         }

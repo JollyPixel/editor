@@ -43,6 +43,34 @@ export function cellPartner(
     Math.max(packed, partner);
 }
 
+export interface VoxelCell {
+  packed: PackedVoxel;
+  /**
+   * `VOXEL_ABSENT` unless the cell is merged.
+   */
+  partner: PackedVoxel;
+}
+
+export function mergedCell(
+  existing: VoxelCell,
+  packed: PackedVoxel
+): VoxelCell {
+  const mergeable = packed !== VOXEL_ABSENT &&
+    existing.packed !== VOXEL_ABSENT &&
+    existing.packed !== packed &&
+    existing.partner === VOXEL_ABSENT;
+
+  return mergeable ?
+    {
+      packed: Math.min(existing.packed, packed),
+      partner: Math.max(existing.packed, packed)
+    } :
+    {
+      packed,
+      partner: VOXEL_ABSENT
+    };
+}
+
 export function sameCell(
   packed: PackedVoxel,
   partner: PackedVoxel,

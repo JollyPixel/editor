@@ -19,9 +19,11 @@ import {
   DEFAULT_CHUNK_SIZE
 } from "./storage/VoxelChunk.ts";
 import {
+  packVoxel,
   VOXEL_ABSENT,
   type PackedVoxel
 } from "./storage/packedVoxel.ts";
+import { isAir } from "../blocks/BlockId.ts";
 import type {
   VoxelCoord,
   VoxelEditRecorder,
@@ -30,6 +32,7 @@ import type {
 } from "./types.ts";
 import {
   VoxelWriter,
+  type VoxelPlacement,
   type VoxelWriteMode
 } from "./editing/VoxelWriter.ts";
 import { VoxelObjectLayers } from "./objects/VoxelObjectLayers.ts";
@@ -43,7 +46,6 @@ import {
   type FACE
 } from "../geometry/faceDirection.ts";
 import type {
-  VoxelEditCommand,
   VoxelLayerCommand,
   VoxelRechunkCommand,
   VoxelWorldContentCommand
@@ -54,11 +56,7 @@ import {
   isVoxelRechunkCommand,
   isVoxelTemplateCommand
 } from "../commands/categories.ts";
-import {
-  voxelPatch,
-  type VoxelPatchCells,
-  type VoxelPatchPartners
-} from "./editing/voxelPatch.ts";
+import type { VoxelPatch } from "./editing/voxelPatch.ts";
 import { removeBlockVoxels } from "./editing/removeBlockVoxels.ts";
 import { assertPowerOfTwoChunkSize } from "./storage/chunkSize.ts";
 import type { VoxelLogger } from "../../VoxelLogger.ts";
@@ -124,11 +122,7 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
       chunkSize: () => this.chunkSize,
       layer: (name) => this.findLayer(name),
       dispatch: (command) => this.#dispatch(command) !== null,
-      patch: (layerName, { cells, partners }) => this.patchVoxels(
-        layerName,
-        cells,
-        partners
-      )
+      patch: (layerName, patch) => this.patchVoxels(layerName, patch)
     });
   }
 
@@ -255,11 +249,21 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     name: string,
     delta: VoxelCoord
   ): void {
-    this.#dispatch({
-      action: "position-updated",
-      layerId: this.#resolveLayerId(name),
-      metadata: { delta }
-    });
+    const layer = this.#layers.byId(this.#resolveLayerId(name));
+    if (layer !== undefined) {
+      const { x, y, z } = layer.position;
+      this.#dispatch({
+        action: "position-updated",
+        layerId: layer.id,
+        metadata: {
+          position: {
+            x: x + delta.x,
+            y: y + delta.y,
+            z: z + delta.z
+          }
+        }
+      });
+    }
   }
 
   rebaseLayer(
@@ -430,40 +434,28 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     layerName: string,
     options: VoxelSetOptions
   ): void {
-    this.#dispatch(voxelSetCommand(this.#resolveLayerId(layerName), options));
+    this.#place(layerName, [placedVoxel(options)]);
   }
 
   removeVoxel(
     layerName: string,
     options: VoxelRemoveOptions
   ): void {
-    this.#dispatch({
-      action: "voxel-removed",
-      layerId: this.#resolveLayerId(layerName),
-      metadata: { position: options.position }
-    });
+    this.#place(layerName, [removedVoxel(options)]);
   }
 
   placeVoxelBulk(
     layerName: string,
     entries: VoxelSetOptions[]
   ): void {
-    this.#dispatch({
-      action: "voxels-set",
-      layerId: this.#resolveLayerId(layerName),
-      metadata: { entries }
-    });
+    this.#place(layerName, entries.map(placedVoxel));
   }
 
   removeVoxelBulk(
     layerName: string,
     entries: VoxelRemoveOptions[]
   ): void {
-    this.#dispatch({
-      action: "voxels-removed",
-      layerId: this.#resolveLayerId(layerName),
-      metadata: { entries }
-    });
+    this.#place(layerName, entries.map(removedVoxel));
   }
 
   removeBlocks(
@@ -474,13 +466,12 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
 
   patchVoxels(
     layerName: string,
-    cells: VoxelPatchCells,
-    partners: VoxelPatchPartners = []
+    patch: VoxelPatch
   ): void {
     this.#dispatch({
       action: "voxels-patched",
       layerId: this.#resolveLayerId(layerName),
-      metadata: voxelPatch(cells, partners)
+      metadata: patch
     });
   }
 
@@ -594,6 +585,22 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     return applied;
   }
 
+  #place(
+    layerName: string,
+    placements: readonly VoxelPlacement[]
+  ): void {
+    const layerId = this.#resolveLayerId(layerName);
+    const applied = this.#writer.place(
+      this.#layers.byId(layerId),
+      layerId,
+      placements,
+      this.#silent ? "silent" : "live"
+    );
+    if (applied !== null) {
+      this.emit("command", applied);
+    }
+  }
+
   #publish(
     command: VoxelLayerCommand
   ): void {
@@ -661,39 +668,40 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
   }
 }
 
-function voxelSetCommand(
-  layerId: string,
+function placedVoxel(
   options: VoxelSetOptions
-): VoxelEditCommand {
+): VoxelPlacement {
   const { position, blockId, merge } = options;
 
   return {
-    action: "voxel-set",
-    layerId,
-    metadata: {
-      position,
-      blockId,
-      ...transformFields(options),
-      ...(merge === true ? { merge } : {})
-    }
+    position,
+    packed: isAir(blockId) ?
+      VOXEL_ABSENT :
+      packVoxel(blockId, VoxelTransform.pack(options)),
+    merge: merge === true
+  };
+}
+
+function removedVoxel(
+  options: VoxelRemoveOptions
+): VoxelPlacement {
+  return {
+    position: options.position,
+    packed: VOXEL_ABSENT,
+    merge: false
   };
 }
 
 function normalized(
   command: VoxelWorldContentCommand
 ): VoxelWorldContentCommand {
-  switch (command.action) {
-    case "voxel-set":
-      return voxelSetCommand(command.layerId, command.metadata);
-    case "layer-transformed":
-      return {
-        action: "layer-transformed",
-        layerId: command.layerId,
-        metadata: transformFields(command.metadata)
-      };
-    default:
-      return command;
-  }
+  return command.action === "layer-transformed" ?
+    {
+      action: "layer-transformed",
+      layerId: command.layerId,
+      metadata: transformFields(command.metadata)
+    } :
+    command;
 }
 
 function transformFields(

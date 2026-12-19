@@ -1,16 +1,9 @@
-// Import Third-party Dependencies
-import type { Vector3Like } from "three";
-
 // Import Internal Dependencies
 import type {
   VoxelLayerCloneOptions,
   VoxelLayerConfigurableOptions,
   VoxelLayerUpdate
 } from "../world/VoxelLayer.ts";
-import type {
-  VoxelSetOptions,
-  VoxelRemoveOptions
-} from "../world/VoxelWorld.ts";
 import type { VoxelCoord } from "../world/types.ts";
 import type { VoxelPatch } from "../world/editing/voxelPatch.ts";
 import type {
@@ -68,7 +61,7 @@ export type VoxelLayerStructureCommand =
   | {
     action: "position-updated";
     layerId: string;
-    metadata: { position: VoxelCoord; } | { delta: VoxelCoord; };
+    metadata: { position: VoxelCoord; };
   }
   | {
     action: "position-rebased";
@@ -84,40 +77,6 @@ export type VoxelLayerStructureCommand =
   };
 
 export type VoxelEditCommand =
-  | {
-    action: "voxel-set";
-    layerId: string;
-    metadata: {
-      position: Vector3Like;
-      blockId: number;
-      rotation: number;
-      flipX: boolean;
-      flipZ: boolean;
-      flipY: boolean;
-      merge?: boolean;
-    };
-  }
-  | {
-    action: "voxel-removed";
-    layerId: string;
-    metadata: {
-      position: Vector3Like;
-    };
-  }
-  | {
-    action: "voxels-set";
-    layerId: string;
-    metadata: {
-      entries: VoxelSetOptions[];
-    };
-  }
-  | {
-    action: "voxels-removed";
-    layerId: string;
-    metadata: {
-      entries: VoxelRemoveOptions[];
-    };
-  }
   | {
     action: "voxels-patched";
     layerId: string;
@@ -171,7 +130,6 @@ export type VoxelObjectLayerCommand =
     layerName: string;
     metadata: {
       objectId: string;
-      fromLayerName: string;
       toLayerName: string;
     };
   }

@@ -52,6 +52,10 @@ other, filling the cell exactly once, is checked by
 [`VoxelView.canMergeVoxelPart()`](../core/VoxelView.md#merging-shapes)
 before writing.
 
+`mergedCell(existing, packed)` gives the `{ packed, partner }` cell a
+`merge: true` placement of `packed` produces over the `existing` cell: the
+two shapes when `existing` holds one other voxel, `packed` alone otherwise.
+
 #### `floorVoxelPosition(point: VoxelCoord): VoxelCoord`
 
 The cell containing `point`; each component is floored, so `-0.2` gives `-1`.
@@ -228,7 +232,7 @@ removing from one does nothing.
 
 #### `placeVoxel(layerName: string, options: VoxelSetOptions): void`
 
-Places a voxel and emits `"voxel-set"`.
+Places a voxel and emits a one-cell `"voxels-patched"`.
 
 ```ts
 interface VoxelSetOptions extends VoxelTransformOptions {
@@ -251,13 +255,15 @@ world.placeVoxel("Ground", { position, blockId: kSlabTop, merge: true });
 
 #### `removeVoxel(layerName: string, options: { position: Vector3Like }): void`
 
-Emits `"voxel-removed"`. Removes both shapes of a merged cell.
+Removes both shapes of a merged cell and emits a one-cell `"voxels-patched"`.
 
 #### `placeVoxelBulk(layerName: string, entries: VoxelSetOptions[]): void`
 
 #### `removeVoxelBulk(layerName: string, entries: { position: Vector3Like }[]): void`
 
-One `"voxels-set"` or `"voxels-removed"` command for the whole batch.
+One `"voxels-patched"` command for the whole batch, holding every entry as
+written: a merged entry goes out as the cell it produced. An empty batch emits
+nothing.
 
 ```ts
 world.placeVoxelBulk("Ground", [
@@ -288,35 +294,30 @@ world.transaction(() => {
 });
 ```
 
-#### `patchVoxels(layerName: string, cells: readonly number[], partners?: readonly number[]): void`
+#### `patchVoxels(layerName: string, patch: VoxelPatch): void`
 
-The fastest way to write generated terrain. Emits one `"voxels-patched"`.
+The fastest way to write generated terrain. Emits one `"voxels-patched"`
+holding a copy of the patch.
 
-- `cells` holds `VOXEL_PATCH_STRIDE` (5) numbers per cell:
-  `x, y, z, blockId, transform`. A `blockId` of `0` removes the voxel.
-- `partners` gives the second shape of merged cells,
-  `VOXEL_PATCH_PARTNER_STRIDE` (3) numbers each: `cell, blockId, transform`,
-  where `cell` indexes a non-air cell of `cells`.
-- Throws `RangeError` before writing anything when a length is not a multiple
-  of its stride or a partner targets no voxel.
-- Throws `RangeError` on an invalid block id, after writing the cells before
-  it.
+Build the [`VoxelPatch`](../core/commands.md#voxel-patches) with a
+`VoxelPatchBuilder`. `VOXEL_ABSENT` removes a voxel, and a third argument
+gives the second shape of a merged cell.
+
+- Throws `RangeError` before writing anything when the patch is malformed or
+  holds an invalid block id.
 
 ```ts
-world.patchVoxels("Ground", [
-  0, 0, 0, 1, 0,
-  1, 0, 0, 0, 0
-]);
+const patch = new VoxelPatchBuilder()
+  .push({ x: 0, y: 0, z: 0 }, packVoxel(1, 0))
+  .push({ x: 1, y: 0, z: 0 }, VOXEL_ABSENT)
+  // block 1 merged with block 2
+  .push({ x: 2, y: 0, z: 0 }, packVoxel(1, 0), packVoxel(2, 0));
 
-// cell 1 holds block 1 merged with block 2
-world.patchVoxels("Ground", [
-  0, 0, 0, 1, 0,
-  1, 0, 0, 1, 0
-], [1, 2, 0]);
+world.patchVoxels("Ground", patch.toPatch());
 ```
 
-`voxelPatchCells(cells)` iterates a patch as `{ x, y, z, blockId, transform }`
-objects, for example to read a received command.
+`voxelPatchWrites(patch)` iterates a patch as `{ position, packed, partner }`,
+for example to read a received command.
 
 #### `clear(chunkSize?: number): void`
 

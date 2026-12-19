@@ -3,6 +3,7 @@ export * from "./voxelMap/VoxelCommand.schema.ts";
 export * from "./voxelMap/VoxelCommandRules.ts";
 export * from "./voxelMap/VoxelCommandKeys.ts";
 export * from "./voxelMap/VoxelCorrection.ts";
+export * from "./voxelMap/upcastVoxelCommand.ts";
 export * from "./blockset/types.ts";
 export * from "./blockset/BlocksetCommand.schema.ts";
 export * from "./blockset/BlocksetCommandRules.ts";

@@ -8,12 +8,13 @@ The document emits each one on its `"command"` event and replays one with
 import {
   VoxelDocument,
   isVoxelLayerCommand,
+  voxelPatchCellCount,
   type VoxelCommandListener
 } from "@jolly-pixel/voxel.renderer";
 
 const onCommand: VoxelCommandListener = (command, { origin }) => {
-  if (isVoxelLayerCommand(command) && command.action === "voxel-set") {
-    console.log(origin, command.metadata.position);
+  if (isVoxelLayerCommand(command) && command.action === "voxels-patched") {
+    console.log(origin, voxelPatchCellCount(command.metadata));
   }
 };
 
@@ -161,40 +162,59 @@ local commands.
 | `"updated"` | `{ options: VoxelLayerUpdate }` | `options.name` renames the layer and comes back unique. |
 | `"cloned"` | `{ cloneId, rank, options }` | `layerId` is the source; `options.name` is the resolved name. |
 | `"merged"` | `{ targetLayerId }` | `layerId` is the source, which the merge removes. |
-| `"position-updated"` | `{ position }` or `{ delta }` | |
+| `"position-updated"` | `{ position }` | From `placeLayer()` and `translateLayer()`. |
 | `"position-rebased"` | `{ position }` | |
 | `"layer-moved"` | `{ rank }` | The layer's new rank. |
-| `"voxel-set"` | `{ position, blockId, rotation, flipX, flipZ, flipY, merge? }` | `merge` only when set, see [merged cells](../world/VoxelWorld.md#merged-cells). |
-| `"voxel-removed"` | `{ position }` | |
-| `"voxels-set"` | `{ entries: VoxelSetOptions[] }` | |
-| `"voxels-removed"` | `{ entries: VoxelRemoveOptions[] }` | |
-| `"voxels-patched"` | `VoxelPatch` (`{ cells, partners? }`) | From `transaction()`, `patchVoxels()`, undo/redo and template placement. Five numbers per cell: `x, y, z, blockId, transform`; block `0` removes. `partners` gives the second shape of merged cells, three numbers each: `cell, blockId, transform`, where `cell` is the index of a non-air cell of `cells`; left out when there are none. |
+| `"voxels-patched"` | [`VoxelPatch`](#voxel-patches) | Every voxel write: `placeVoxel()`, `removeVoxel()`, their bulk forms, `transaction()`, `patchVoxels()`, undo/redo and template placement. |
 | `"layer-transformed"` | `{ rotation, flipX, flipZ, flipY }` | From `transformLayer()`. |
 | `"object-layer-added"` | `{}` | |
 | `"object-layer-removed"` | `{}` | |
 | `"object-layer-updated"` | `{ patch: { visible? } }` | |
 | `"object-added"` | `{ object: VoxelObjectJSON }` | |
 | `"object-removed"` | `{ objectId }` | |
-| `"object-moved"` | `{ objectId, fromLayerName, toLayerName }` | |
+| `"object-moved"` | `{ objectId, toLayerName }` | `layerName` is the layer the object leaves. |
 | `"object-updated"` | `{ objectId, patch }` | |
 
-`voxelPatchCells(cells)` iterates a `"voxels-patched"` payload as
-`{ x, y, z, blockId, transform }` objects. `VoxelPatchBuilder` builds a patch
-one cell at a time, `pickVoxelPatch(patch, cellIndices)` keeps some cells with
-their partners renumbered, and `assertVoxelPatch(patch)` throws a `RangeError`
-for a malformed payload:
+### Voxel patches
+
+```ts
+interface VoxelPatch {
+  palette: number[];
+  cells: number[];
+  partners?: number[];
+}
+```
+
+- `palette` lists each distinct voxel of the patch once, two numbers per
+  entry: `blockId, transform`. Block `0` is air and removes the voxel.
+- `cells` holds four numbers per cell: `dx, dy, dz, entry`. The offsets are
+  relative to the previous cell, the first cell's to the origin, and `entry`
+  is the index of a `palette` entry.
+- `partners` gives the second shape of merged cells, two numbers each:
+  `cell, entry`, where `cell` is the index of a non-air cell of `cells`. It is
+  left out when no cell is merged.
+
+Read and write patches through the helpers rather than by offset.
+`VoxelPatchBuilder` builds a patch one cell at a time,
+`voxelPatchWrites(patch)` iterates one as `{ position, packed, partner }`
+with absolute positions and `VOXEL_ABSENT` for an air cell and for a cell
+without a partner, `voxelPatchPositions(patch)` iterates the positions alone,
+and `voxelPatchCellCount(patch)` counts its cells. Neither iterator validates
+the patch: call `assertVoxelPatch(patch)` first on one the world did not emit.
+`pickVoxelPatch(patch, cellIndices)` keeps some cells with their partners, and
+`assertVoxelPatch(patch)` throws a `RangeError` for a malformed payload:
 
 ```ts
 const patch = new VoxelPatchBuilder()
-  .push({ x: 0, y: 0, z: 0 }, packVoxel(1, 0))
-  .push({ x: 1, y: 0, z: 0 }, packVoxel(1, 0), packVoxel(2, 16))
+  .push({ x: 4, y: 0, z: 0 }, packVoxel(1, 0))
+  .push({ x: 5, y: 0, z: 0 }, packVoxel(1, 0), packVoxel(2, 16))
   .toPatch();
-// { cells: [0, 0, 0, 1, 0, 1, 0, 0, 1, 0], partners: [1, 2, 16] }
+// {
+//   palette: [1, 0, 2, 16],
+//   cells: [4, 0, 0, 0, 1, 0, 0, 0],
+//   partners: [1, 1]
+// }
 ```
-
-`voxelPatchWrites(patch)` iterates the same payload as
-`{ position, packed, partner }`, with `VOXEL_ABSENT` for an air cell and for a
-cell without a partner.
 
 `voxelPatchesRestoring(changes, side)` turns cell changes a
 [recorder](../world/VoxelWorld.md) received into one patch per layer id.

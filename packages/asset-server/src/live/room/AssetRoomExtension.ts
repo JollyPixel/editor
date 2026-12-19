@@ -424,7 +424,11 @@ export class AssetRoomExtension<
       }
 
       if (event.eventType === this.#commands.eventType) {
-        commands.push(storedCommand(this.#commands, event));
+        const command = storedCommand(this.#commands, event);
+        if (command === null) {
+          return null;
+        }
+        commands.push(command);
       }
       else if (!isStateNeutral(event)) {
         return null;

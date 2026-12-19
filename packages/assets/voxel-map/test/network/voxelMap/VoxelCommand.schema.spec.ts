@@ -46,7 +46,7 @@ describe("voxelCommandProtocol", () => {
     const parsed = new MessageParser(voxelCommandProtocol).parse(voxelSetCmd());
 
     assert.strictEqual(parsed.ok, true);
-    assert.strictEqual(parsed.val.event, "voxel-set");
+    assert.strictEqual(parsed.val.event, "voxels-patched");
   });
 
   test("rejects a payload that is not a voxel command", () => {
@@ -153,52 +153,53 @@ describe("voxelCommandProtocol", () => {
     }), false);
   });
 
-  test("rejects a voxel-set missing its transform", () => {
+  test("rejects the per-voxel actions that patches replaced", () => {
+    const position = { x: 0, y: 0, z: 0 };
+
     assert.strictEqual(accepts(layerCommand("voxel-set", {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    })), false);
-  });
-
-  test("accepts bulk entries whose transform is optional", () => {
-    assert.strictEqual(accepts(layerCommand("voxels-set", {
-      entries: [
-        { position: { x: 0, y: 0, z: 0 }, blockId: 1 },
-        { position: { x: 1, y: 0, z: 0 }, blockId: 1, rotation: 1 }
-      ]
-    })), true);
-    assert.strictEqual(accepts(layerCommand("voxels-removed", {
-      entries: [{ position: { x: 0, y: 0 } }]
-    })), false);
-  });
-
-  test("accepts a patch made of integer cells only", () => {
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      cells: [0, 0, 0, 1, 0, -4, 2, 8, 0, 0]
-    })), true);
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      cells: [0, 0, 0.5, 1, 0]
-    })), false);
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {})), false);
-  });
-
-  test("accepts the merge flag and the partners of a patch", () => {
-    assert.strictEqual(accepts(layerCommand("voxel-set", {
-      position: { x: 0, y: 0, z: 0 },
+      position,
       blockId: 1,
       rotation: 0,
       flipX: false,
-      flipY: true,
-      flipZ: false,
-      merge: true
+      flipY: false,
+      flipZ: false
+    })), false);
+    assert.strictEqual(accepts(layerCommand("voxel-removed", { position })), false);
+    assert.strictEqual(accepts(layerCommand("voxels-set", {
+      entries: [{ position, blockId: 1 }]
+    })), false);
+    assert.strictEqual(accepts(layerCommand("voxels-removed", {
+      entries: [{ position }]
+    })), false);
+  });
+
+  test("accepts a patch made of integers only", () => {
+    assert.strictEqual(accepts(layerCommand("voxels-patched", {
+      palette: [1, 0, 0, 0],
+      cells: [0, 0, 0, 0, -4, 2, 8, 1]
     })), true);
     assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      cells: [0, 0, 0, 1, 0],
-      partners: [0, 2, 16]
+      palette: [1, 0],
+      cells: [0, 0, 0.5, 0]
+    })), false);
+    assert.strictEqual(accepts(layerCommand("voxels-patched", {
+      cells: [0, 0, 0, 1, 0]
+    })), false);
+  });
+
+  test("accepts the partners of a patch", () => {
+    const patch = {
+      palette: [1, 0, 2, 16],
+      cells: [0, 0, 0, 0]
+    };
+
+    assert.strictEqual(accepts(layerCommand("voxels-patched", {
+      ...patch,
+      partners: [0, 1]
     })), true);
     assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      cells: [0, 0, 0, 1, 0],
-      partners: [0.5, 2, 16]
+      ...patch,
+      partners: [0.5, 1]
     })), false);
   });
 
@@ -209,11 +210,11 @@ describe("voxelCommandProtocol", () => {
     assert.strictEqual(accepts(layerCommand("layer-transformed", { rotation: 1 })), false);
   });
 
-  test("accepts a position update carrying a position or a delta", () => {
-    const delta = { x: 1, y: 0, z: 0 };
+  test("accepts a position update carrying a position only", () => {
+    const position = { x: 1, y: 0, z: 0 };
 
-    assert.strictEqual(accepts(layerCommand("position-updated", { delta })), true);
-    assert.strictEqual(accepts(layerCommand("position-updated", { position: delta })), true);
+    assert.strictEqual(accepts(layerCommand("position-updated", { position })), true);
+    assert.strictEqual(accepts(layerCommand("position-updated", { delta: position })), false);
     assert.strictEqual(accepts(layerCommand("position-updated", {})), false);
   });
 

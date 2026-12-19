@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
-import type { VoxelView } from "@jolly-pixel/voxel.renderer";
+import {
+  packVoxel,
+  VoxelPatchBuilder,
+  type VoxelView
+} from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { generateTerrain } from "./terrain.ts";
@@ -26,14 +30,14 @@ export class WorldBuild {
     this.seed = seed;
 
     const generateStart = performance.now();
-    const cells: number[] = [];
+    const patch = new VoxelPatchBuilder();
     this.treeCount = generateTerrain(
       (position, blockId) => {
-        cells.push(position.x, position.y, position.z, blockId, 0);
+        patch.push(position, packVoxel(blockId, 0));
       },
       { seed, size }
     );
-    voxels.document.world.patchVoxels(layer, cells);
+    voxels.document.world.patchVoxels(layer, patch.toPatch());
     this.generateMs = performance.now() - generateStart;
 
     const meshStart = performance.now();

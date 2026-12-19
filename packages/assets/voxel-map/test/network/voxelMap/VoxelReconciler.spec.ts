@@ -19,6 +19,7 @@ import {
   mapHistory,
   MAP_SCOPE
 } from "../../helpers/history.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kOrigin = {
@@ -163,16 +164,9 @@ describe("VoxelReconciler", () => {
     const l1Layer = document.world.findLayer("L1");
     assert.ok(l1Layer);
     const replayed: VoxelMapNetworkCommand = {
-      action: "voxel-set",
+      action: "voxels-patched",
       layerId: l1Layer.id,
-      metadata: {
-        position: kOrigin,
-        blockId: 7,
-        rotation: 0,
-        flipX: false,
-        flipY: false,
-        flipZ: false
-      },
+      metadata: flatPatch([0, 0, 0, 7, 0]),
       clientId: "A",
       seq: 9,
       timestamp: 0
@@ -188,9 +182,9 @@ describe("VoxelReconciler", () => {
     const { reconciler } = setup();
 
     assert.strictEqual(reconciler.replay({
-      action: "voxel-removed",
+      action: "voxels-patched",
       layerId: "missing",
-      metadata: { position: kOrigin },
+      metadata: flatPatch([0, 0, 0, 0, 0]),
       clientId: "A",
       seq: 1,
       timestamp: 0
