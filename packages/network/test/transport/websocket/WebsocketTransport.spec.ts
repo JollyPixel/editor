@@ -5,6 +5,7 @@ import {
   type IncomingMessage,
   type Server as HttpServer
 } from "node:http";
+import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import {
   after,
@@ -185,6 +186,41 @@ describe("WebsocketTransport + Client (integration)", () => {
     for (const client of clients) {
       client.destroy();
     }
+  });
+
+  test("compresses a broadcast only from the threshold up", async() => {
+    const server = new Server();
+    const extension = new RecordingExtension("test-ns");
+    server.register(extension);
+    new WebsocketTransport({
+      httpServer,
+      server,
+      path: "/ws-threshold",
+      compression: { threshold: 1024 }
+    });
+    const received: unknown[] = [];
+    const connection = once(httpServer, "connection");
+    const client = new Client({
+      socket: () => connectWebSocket({
+        url: `ws://127.0.0.1:${port}/ws-threshold`
+      })
+    });
+    const room = client.room("test-ns");
+    room.on("message", (payload) => received.push(payload));
+    room.join();
+    const [socket]: Socket[] = await connection;
+    await waitFor(() => extension.connected.length === 1);
+
+    const beforeSmall = socket.bytesWritten;
+    extension.lastContext.room.broadcast({ pixels: "A".repeat(512) });
+    await waitFor(() => received.length === 1);
+    const beforeLarge = socket.bytesWritten;
+    extension.lastContext.room.broadcast({ pixels: "A".repeat(64 * 1024) });
+    await waitFor(() => received.length === 2);
+
+    assert.ok(beforeLarge - beforeSmall > 512);
+    assert.ok(socket.bytesWritten - beforeLarge < 1024);
+    client.destroy();
   });
 
   test("carries bytes as binary frames in both directions", async() => {

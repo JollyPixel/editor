@@ -22,8 +22,9 @@ httpServer.listen(3000);
 
 `new WebsocketTransport({ httpServer, server, path, ...options })`.
 Options control hosts, origins, payload limits, heartbeat, and compression.
-Compression applies to text frames above its `threshold`. A binary frame is
-compressed only when its sender passes `{ compress: true }`
+Compression applies to messages of at least `threshold` bytes, 1024 by default:
+smaller ones cost more server time than they save, once per recipient. A binary
+frame also needs its sender to pass `{ compress: true }`
 ([`SendOptions`](./Server.md)),
 since media such as PNG or Opus barely shrinks. It decodes the credential offered by
 [`connectWebSocket`](../client/connectWebSocket.md) into `request.credential`.

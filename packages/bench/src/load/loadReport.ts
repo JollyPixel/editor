@@ -19,6 +19,7 @@ export function measuredColumns(
     "sent/s": Math.round(sent / seconds),
     "received/s": Math.round(run.received / seconds),
     "MB/s in": roundMetric(run.bytes / kBytesPerMb / seconds),
+    "wire MB/s": roundMetric(sample.wireBytes / kBytesPerMb / seconds),
     "own p50 (ms)": latencyMs(run.own, 50),
     "own p99 (ms)": latencyMs(run.own, 99),
     "peer p50 (ms)": latencyMs(run.peer, 50),

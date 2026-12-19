@@ -16,6 +16,9 @@ import {
   withEvent,
   type ClientConnection,
   type ClientHandle,
+  type ClientSocket,
+  type ClientSocketEvent,
+  type ClientSocketEventType,
   type Frame,
   type Logger,
   type MessageProtocols,
@@ -118,7 +121,8 @@ export function benchProtocols(
 export function strokeCommand(
   variant: number,
   seq = 1,
-  clientId = "author"
+  clientId = "author",
+  points = kStrokePoints
 ): BenchCommand {
   return {
     action: actionName(variant),
@@ -126,7 +130,7 @@ export function strokeCommand(
     seq,
     timestamp: 1_700_000_000_000,
     color: 0xff8800ff,
-    xy: Array.from({ length: kStrokePoints }, (_, index) => index * 3)
+    xy: Array.from({ length: points }, (_, index) => index * 3)
   };
 }
 
@@ -172,6 +176,69 @@ export const GATED_RIGHTS: RightsMap = {
     "pixel-art.*": "read"
   }
 };
+
+export function syncEnvelope(
+  self: string,
+  peers: number
+): string {
+  return JSON.stringify({
+    room: ROOM_NAME,
+    kind: "sync",
+    self,
+    rights: {},
+    members: Array.from({ length: peers + 1 }, (_, index) => {
+      return {
+        clientId: index === 0 ? self : `peer-${index}`,
+        role: "editor",
+        profile: {},
+        presence: {}
+      };
+    })
+  });
+}
+
+type SocketListener = (event: ClientSocketEvent) => void;
+
+export class BenchSocket implements ClientSocket {
+  sent = 0;
+  #listeners = new Map<ClientSocketEventType, SocketListener[]>();
+
+  addEventListener(
+    type: ClientSocketEventType,
+    listener: SocketListener
+  ): void {
+    const listeners = this.#listeners.get(type) ?? [];
+    listeners.push(listener);
+    this.#listeners.set(type, listeners);
+  }
+
+  send(): void {
+    this.sent++;
+  }
+
+  close(): void {
+    this.#emit("close", { code: 1000 });
+  }
+
+  open(): void {
+    this.#emit("open", {});
+  }
+
+  deliver(
+    data: string
+  ): void {
+    this.#emit("message", { data });
+  }
+
+  #emit(
+    type: ClientSocketEventType,
+    event: ClientSocketEvent
+  ): void {
+    for (const listener of this.#listeners.get(type) ?? []) {
+      listener(event);
+    }
+  }
+}
 
 export class SinkHandle implements ClientConnection {
   readonly id: string;

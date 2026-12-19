@@ -191,6 +191,38 @@ describe("decodeFrame", () => {
   });
 });
 
+describe("text frames", () => {
+  test("are the plain JSON of a value without bytes", () => {
+    const value = {
+      at: new Date(0),
+      tags: ["$bytes", null, undefined],
+      nested: [[{ x: 1 }], { missing: undefined }]
+    };
+
+    assert.equal(encodeFrame(value), JSON.stringify(value));
+  });
+
+  test("carry bytes nested deeper than the plain JSON check reads", () => {
+    const bytes = Uint8Array.of(1, 2, 3);
+    let value: unknown = bytes;
+    for (let depth = 0; depth < 100; depth++) {
+      value = depth % 2 === 0 ? [value] : { value };
+    }
+
+    assert.deepEqual(decode(encode(value)), value);
+  });
+
+  test("reject a placeholder whose key is written with escapes", () => {
+    assert.equal(decodeError("{\"\\u0024bytes\":0}").reason, "invalid-frame");
+  });
+
+  test("keep text that mentions the placeholder key or an escape", () => {
+    const value = { text: "$bytes", control: "\u0001" };
+
+    assert.deepEqual(decode(encodeFrame(value)), value);
+  });
+});
+
 describe("encodedLength", () => {
   test("counts bytes by their byte length rather than their JSON form", () => {
     const empty = encodedLength({ mask: Uint8Array.of() });

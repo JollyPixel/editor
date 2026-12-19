@@ -19,6 +19,7 @@ clients spread over worker threads.`,
     scenario: Flag.choice(SCENARIOS, "presence", "scenario"),
     rooms: Flag.positive(5, "rooms the clients spread over"),
     variants: Flag.positive(20, "command variants in the protocol"),
+    points: Flag.positive(32, "integers in each command"),
     "snapshot-bytes": Flag.positive(65_536, "snapshot size sent on join"),
     rights: Flag.toggle("gate every event through a rights table")
   },
@@ -35,7 +36,8 @@ clients spread over worker threads.`,
     const workload: Workload = {
       scenario: values.scenario,
       rooms: values.rooms,
-      variants: values.variants
+      variants: values.variants,
+      points: values.points
     };
 
     return {
@@ -46,6 +48,7 @@ clients spread over worker threads.`,
         clients: values.clients,
         rooms: values.rooms,
         "rate (Hz)": values.rate,
+        points: values.points,
         compression: values.compression,
         rights: values.rights
       }

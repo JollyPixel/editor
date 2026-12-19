@@ -64,4 +64,25 @@ describe("WriteBatch", () => {
 
     assert.deepEqual([stream.corked, stream.flushes], [0, 1]);
   });
+
+  test("encodes a text once while it is sent to several recipients", () => {
+    const batch = new WriteBatch();
+
+    const first = batch.encode("\"é\"");
+    const second = batch.encode("\"é\"");
+    const other = batch.encode("\"e\"");
+
+    assert.strictEqual(second, first);
+    assert.deepEqual(first, Buffer.from("\"é\""));
+    assert.deepEqual(other, Buffer.from("\"e\""));
+  });
+
+  test("forgets the encoded text once the turn ends", async() => {
+    const batch = new WriteBatch();
+
+    const first = batch.encode("\"text\"");
+    await setImmediate();
+
+    assert.notStrictEqual(batch.encode("\"text\""), first);
+  });
 });

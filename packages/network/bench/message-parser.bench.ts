@@ -7,14 +7,12 @@ import {
 // Import Internal Dependencies
 import {
   benchProtocols,
-  createSnapshot,
   strokeCommand
 } from "./_fixtures.ts";
 import { MessageParser } from "../src/protocol/message/MessageParser.ts";
 
 // CONSTANTS
 const kVariantCounts = [1, 10, 30];
-const kSnapshotBytes = 256 * 1024;
 
 const suite = defineSuite("network / MessageParser", (bench) => {
   const sink: unknown[] = [];
@@ -38,17 +36,6 @@ const suite = defineSuite("network / MessageParser", (bench) => {
         sink[0] = outboundParser.parse(broadcast);
       });
   }
-
-  const { outbound } = benchProtocols(10);
-  const outboundParser = MessageParser.fromProtocol(outbound);
-  const snapshot = {
-    type: "snapshot",
-    data: createSnapshot(kSnapshotBytes),
-    version: 1
-  };
-  bench.add("outbound 256 KB snapshot [10 variants]", () => {
-    sink[0] = outboundParser.parse(snapshot);
-  });
 
   return () => {
     sink.length = 0;

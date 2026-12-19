@@ -71,14 +71,18 @@ function presenceEnvelope(
 
 function commandEnvelope(
   room: string,
-  step: number,
-  variants: number
+  step: number
 ): object {
   return {
     room,
     kind: "message",
     payload: {
-      ...strokeCommand(step % variants, step),
+      ...strokeCommand(
+        step % workload.variants,
+        step,
+        undefined,
+        workload.points
+      ),
       sentAt: performance.now() + performance.timeOrigin
     }
   };
@@ -101,9 +105,7 @@ function act(
 
       return;
     case "command":
-      entry.client.send(
-        commandEnvelope(entry.room, step, workload.variants)
-      );
+      entry.client.send(commandEnvelope(entry.room, step));
 
       return;
     default:

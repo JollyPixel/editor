@@ -58,6 +58,11 @@ Every harness also takes these flags:
   the duration is recorded as own latency.
 - `LoadMeter.record()` stores microseconds. Clients call it for latencies they
   time themselves, such as a broadcast echoed back with its send time.
+- `MB/s in` counts the bytes a client reports, after inflation. `wire MB/s`
+  counts the bytes the server wrote to its sockets, before it, so the two part
+  ways with `--compression`.
+- Compare runs on `server elu`: on Windows the process CPU time behind
+  `server cpu %` and `server µs/op` varies widely between runs of a few seconds.
 - The harness warns when a driver worker's event loop is more than 80% busy,
   since latencies then include the worker's own queueing.
 

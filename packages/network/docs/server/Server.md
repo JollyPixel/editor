@@ -80,8 +80,8 @@ The server encodes every message it sends once per broadcast, with
 when the message holds bytes. Extension hooks receive the client as a
 `ClientHandle`, `{ id, send }`, whose `send` encodes its argument.
 `SendOptions` come from the extension's send and reach `sendFrame` unchanged.
-`compress: true` asks the transport to compress a binary frame; text frames
-follow the transport's own rule.
+`compress: true` asks the transport to compress a binary frame that reaches its
+threshold; text frames follow the transport's own rule.
 
 Returns a session with `receive(raw)` and `close()`.
 Activity is ordered per connection and room.

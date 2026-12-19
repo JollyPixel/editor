@@ -10,7 +10,6 @@ import { randomUUID } from "node:crypto";
 // Import Third-party Dependencies
 import {
   WebSocketServer,
-  type PerMessageDeflateOptions,
   type RawData,
   type WebSocket
 } from "ws";
@@ -32,7 +31,7 @@ import { WriteBatch } from "./WriteBatch.ts";
 
 // CONSTANTS
 const kDefaultCompressionLevel = 3;
-const kDefaultCompressionThreshold = 64;
+const kDefaultCompressionThreshold = 1024;
 const kDefaultMaxPayload = 16 * 1024 * 1024;
 const kDefaultMaxBufferedBytes = 32 * 1024 * 1024;
 const kDefaultHeartbeatMs = 30_000;
@@ -52,7 +51,7 @@ export interface WebsocketCompressionOptions {
   level?: number;
   /**
    * Messages shorter than this many bytes are sent uncompressed.
-   * @default 64
+   * @default 1024
    */
   threshold?: number;
 }
@@ -132,6 +131,7 @@ export class WebsocketTransport implements Disposable {
   #wss: WebSocketServer;
   #policy: HandshakePolicy;
   #maxBufferedBytes: number;
+  #compressionThreshold: number;
   #heartbeat: ReturnType<typeof setInterval> | null = null;
   #connections = new Set<WebsocketConnection>();
   #writes = new WriteBatch();
@@ -156,11 +156,23 @@ export class WebsocketTransport implements Disposable {
       allowedOrigins
     });
     this.#maxBufferedBytes = maxBufferedBytes;
+    const {
+      level = kDefaultCompressionLevel,
+      threshold = kDefaultCompressionThreshold
+    } = typeof compression === "boolean" ? {} : compression;
+    this.#compressionThreshold = threshold;
 
     this.#wss = new WebSocketServer({
       noServer: true,
       maxPayload,
-      perMessageDeflate: perMessageDeflate(compression),
+      perMessageDeflate: compression === false ?
+        false :
+        {
+          threshold,
+          zlibDeflateOptions: {
+            level
+          }
+        },
       handleProtocols(protocols) {
         return protocols.has(WEBSOCKET_PROTOCOL)
           ? WEBSOCKET_PROTOCOL
@@ -325,8 +337,10 @@ export class WebsocketTransport implements Disposable {
       socket,
       logger: this.#logger,
       maxBufferedBytes: this.#maxBufferedBytes,
+      compressionThreshold: this.#compressionThreshold,
       onMessage: (frame) => serverConnection.receive(frame),
-      holdWrites: () => this.#writes.hold(stream)
+      holdWrites: () => this.#writes.hold(stream),
+      encodeText: (text) => this.#writes.encode(text)
     });
     this.#connections.add(handle);
     const serverConnection = this.#server.connect(
@@ -370,24 +384,4 @@ function toFrame(
   }
 
   return raw;
-}
-
-function perMessageDeflate(
-  compression: boolean | WebsocketCompressionOptions
-): false | PerMessageDeflateOptions {
-  if (compression === false) {
-    return false;
-  }
-
-  const {
-    level = kDefaultCompressionLevel,
-    threshold = kDefaultCompressionThreshold
-  } = compression === true ? {} : compression;
-
-  return {
-    threshold,
-    zlibDeflateOptions: {
-      level
-    }
-  };
 }

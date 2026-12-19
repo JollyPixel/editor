@@ -14,6 +14,7 @@ export interface Workload {
   scenario: Scenario;
   rooms: number;
   variants: number;
+  points: number;
 }
 
 export function roomName(

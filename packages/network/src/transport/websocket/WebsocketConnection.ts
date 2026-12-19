@@ -13,18 +13,6 @@ import type {
 // CONSTANTS
 const kPauseAtPendingMessages = 64;
 const kResumeAtPendingMessages = 16;
-const kTextSendOptions: WebsocketSendOptions = {
-  binary: false,
-  compress: true
-};
-const kBinarySendOptions: WebsocketSendOptions = {
-  binary: true,
-  compress: false
-};
-const kCompressedBinarySendOptions: WebsocketSendOptions = {
-  binary: true,
-  compress: true
-};
 
 export interface WebsocketSendOptions {
   binary: boolean;
@@ -37,7 +25,7 @@ export interface WebsocketConnectionSocket {
   readonly isPaused: boolean;
 
   send(
-    data: Frame,
+    data: Uint8Array<ArrayBuffer>,
     options: WebsocketSendOptions
   ): void;
   ping(): void;
@@ -55,8 +43,10 @@ export interface WebsocketConnectionOptions {
   socket: WebsocketConnectionSocket;
   logger: Logger;
   maxBufferedBytes: number;
+  compressionThreshold: number;
   onMessage: (frame: ReceivedFrame) => Promise<void>;
   holdWrites: () => void;
+  encodeText: (text: string) => Uint8Array<ArrayBuffer>;
 }
 
 export class WebsocketConnection implements ClientConnection {
@@ -65,8 +55,10 @@ export class WebsocketConnection implements ClientConnection {
   #socket: WebsocketConnectionSocket;
   #logger: Logger;
   #maxBufferedBytes: number;
+  #compressionThreshold: number;
   #onMessage: (frame: ReceivedFrame) => Promise<void>;
   #holdWrites: () => void;
+  #encodeText: (text: string) => Uint8Array<ArrayBuffer>;
   #pending = 0;
   #awaitingPong = false;
 
@@ -77,8 +69,10 @@ export class WebsocketConnection implements ClientConnection {
     this.#socket = options.socket;
     this.#logger = options.logger;
     this.#maxBufferedBytes = options.maxBufferedBytes;
+    this.#compressionThreshold = options.compressionThreshold;
     this.#onMessage = options.onMessage;
     this.#holdWrites = options.holdWrites;
+    this.#encodeText = options.encodeText;
   }
 
   sendFrame(
@@ -101,10 +95,13 @@ export class WebsocketConnection implements ClientConnection {
     }
 
     this.#holdWrites();
-    this.#socket.send(
-      frame,
-      socketOptions(frame, options)
-    );
+    const binary = typeof frame !== "string";
+    const bytes = binary ? frame : this.#encodeText(frame);
+    const compressible = !binary || options.compress === true;
+    this.#socket.send(bytes, {
+      binary,
+      compress: compressible && bytes.byteLength >= this.#compressionThreshold
+    });
   }
 
   receive(
@@ -155,17 +152,4 @@ export class WebsocketConnection implements ClientConnection {
   ): void {
     this.#socket.close(code, reason);
   }
-}
-
-function socketOptions(
-  frame: Frame,
-  options: SendOptions
-): WebsocketSendOptions {
-  if (typeof frame === "string") {
-    return kTextSendOptions;
-  }
-
-  return options.compress === true ?
-    kCompressedBinarySendOptions :
-    kBinarySendOptions;
 }

@@ -214,6 +214,8 @@ for it and asks for a fresh snapshot.
 ## Reconciliation and conflicts
 
 `CommandReconciler` supplies `keys`, `narrow`, `revert`, and `replay`.
+`keys` must depend only on the command body: the sync reads the keys of a
+pending command once and reuses them until the server answers it.
 Failed rollback requests a snapshot.
 
 ### Conflict resolution

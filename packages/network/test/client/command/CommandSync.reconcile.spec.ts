@@ -68,6 +68,22 @@ describe("CommandSync reconciliation, keyed writes", () => {
     assert.deepEqual(log, ["apply:peer:paint:a+b=0", "replay:1"]);
   });
 
+  test("settles each remote write against every write still pending", () => {
+    const { harness, sync, log } = createReconciledSync();
+
+    sync.send({ action: "paint", keys: ["a"], value: 1 }, 200);
+    sync.send({ action: "paint", keys: ["b"], value: 2 }, 200);
+    harness.serverMessage({ type: "command", data: paint("peer", ["a", "b", "c"], 100) });
+    harness.serverMessage({ type: "command", data: { ...paint("self", ["a"], 200), seq: 1 } });
+    sync.send({ action: "paint", keys: ["c"], value: 3 }, 200);
+    harness.serverMessage({ type: "command", data: paint("peer", ["a", "b", "c"], 100) });
+
+    assert.deepEqual(log, [
+      "apply:peer:paint:c=0",
+      "apply:peer:paint:a=0"
+    ]);
+  });
+
   test("applies a remote write as is when the ledger is empty", () => {
     const { harness, log } = createReconciledSync();
 

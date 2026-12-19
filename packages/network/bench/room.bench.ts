@@ -34,6 +34,11 @@ const suite = defineSuite("network / ServerRoom fan-out", async(bench) => {
     for (const members of kMemberCounts) {
       const room = await joinedRoom(members, rights, logger);
       const command = strokeCommand(kVariants - 1);
+      const latecomer = {
+        handle: new ConnectedClient(new SinkHandle("latecomer")),
+        identity: createIdentity("latecomer"),
+        presence: cursorPatch(0)
+      };
       let step = 0;
 
       bench
@@ -42,6 +47,10 @@ const suite = defineSuite("network / ServerRoom fan-out", async(bench) => {
         })
         .add(`command echo [${members} members, ${rights}]`, async() => {
           await room.message("peer-0", command);
+        })
+        .add(`join then leave [${members} members, ${rights}]`, async() => {
+          await room.join(latecomer);
+          await room.leave(latecomer.handle.id);
         });
     }
   }

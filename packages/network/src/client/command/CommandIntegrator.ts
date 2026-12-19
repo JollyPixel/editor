@@ -31,6 +31,7 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
   #apply: (command: TCommand) => void;
   #resync: () => void;
   #unreplayable: (entry: LedgerEntry<TCommand>) => void;
+  #pendingKeys = new WeakMap<LedgerEntry<TCommand>, ReadonlySet<string> | null>();
 
   constructor(
     options: CommandIntegratorOptions<TCommand>
@@ -76,17 +77,30 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
   #keyedPending(): KeyedEntry<TCommand>[] | null {
     const pending: KeyedEntry<TCommand>[] = [];
     for (const entry of this.#ledger.entries) {
-      const keys = entry.applied ? this.#reconciler.keys(entry.command) : null;
+      const keys = entry.applied ? this.#readKeys(entry) : null;
       if (keys === null) {
         return null;
       }
       pending.push({
         entry,
-        keys: new Set(keys)
+        keys
       });
     }
 
     return pending;
+  }
+
+  #readKeys(
+    entry: LedgerEntry<TCommand>
+  ): ReadonlySet<string> | null {
+    let keys = this.#pendingKeys.get(entry);
+    if (keys === undefined) {
+      const written = this.#reconciler.keys(entry.command);
+      keys = written === null ? null : new Set(written);
+      this.#pendingKeys.set(entry, keys);
+    }
+
+    return keys;
   }
 
   #integrateKeyed(
@@ -100,18 +114,18 @@ export class CommandIntegrator<TCommand extends NetworkCommandHeader> {
       { ...command, version };
     const keep: number[] = [];
     const outliving = new Set<LedgerEntry<TCommand>>();
-    keys.forEach((key, index) => {
-      const winners = pending.filter(
-        (keyed) => keyed.keys.has(key) &&
-          supersedes(keyed.entry.command, existing)
-      );
-      if (winners.length === 0) {
+    for (const [index, key] of keys.entries()) {
+      let outlived = false;
+      for (const { entry, keys: pendingKeys } of pending) {
+        if (pendingKeys.has(key) && supersedes(entry.command, existing)) {
+          outliving.add(entry);
+          outlived = true;
+        }
+      }
+      if (!outlived) {
         keep.push(index);
       }
-      for (const winner of winners) {
-        outliving.add(winner.entry);
-      }
-    });
+    }
 
     if (keep.length === keys.length) {
       this.#apply(command);
