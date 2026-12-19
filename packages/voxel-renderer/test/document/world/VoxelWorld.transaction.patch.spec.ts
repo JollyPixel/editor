@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   VoxelWorld,
-  type VoxelCoord,
-  voxelPatchCells
+  type VoxelCoord
 } from "../../../src/document/world/index.ts";
 import { worldHistory } from "../../helpers/history.ts";
 import { type VoxelWorldContentCommand } from "../../../src/document/commands/index.ts";
 import { recordCommands } from "../../helpers/fakes.ts";
 import { clearAllDirty, writeVoxel } from "../../helpers/world.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kLayer = "Ground";
@@ -27,14 +27,6 @@ function makeWorld(): {
   world.addLayer(kLayer);
 
   return { world, commands: recordCommands(world) };
-}
-
-function readPatch(
-  command: VoxelWorldContentCommand | undefined
-): unknown[] {
-  assert.equal(command?.action, "voxels-patched");
-
-  return [...voxelPatchCells(command.metadata.cells)];
 }
 
 function dirtyChunks(
@@ -91,7 +83,10 @@ function dirtyAfterWrites(
     world.transaction(write);
   }
   else if (mode === "patch") {
-    world.patchVoxels("A", cells.flatMap(({ x, y, z }) => [x, y, z, 2, 0]));
+    world.patchVoxels(
+      "A",
+      flatPatch(cells.flatMap(({ x, y, z }) => [x, y, z, 2, 0]))
+    );
   }
   else {
     write();
@@ -104,18 +99,30 @@ describe("VoxelWorld.patchVoxels", () => {
   it("rejects a patch whose length is not a whole number of cells", () => {
     const { world } = makeWorld();
 
-    assert.throws(() => world.patchVoxels(kLayer, [0, 0, 0, 1]), RangeError);
+    assert.throws(
+      () => world.patchVoxels(kLayer, { palette: [1, 0], cells: [0, 0, 0] }),
+      RangeError
+    );
+  });
+
+  it("rejects a cell that names no palette entry", () => {
+    const { world } = makeWorld();
+
+    assert.throws(
+      () => world.patchVoxels(kLayer, { palette: [1, 0], cells: [0, 0, 0, 1] }),
+      /palette has no entry 1/
+    );
   });
 
   it("emits a copy of the cells as given in one patch", () => {
     const { world, commands } = makeWorld();
-    const cells = [
+    const patch = flatPatch([
       0, 0, 0, 2, 0,
       1, 0, 0, 3, 1,
       0, 0, 0, 4, 0
-    ];
+    ]);
 
-    world.patchVoxels(kLayer, cells);
+    world.patchVoxels(kLayer, patch);
 
     const [command] = commands;
     assert.equal(commands.length, 1);
@@ -123,8 +130,9 @@ describe("VoxelWorld.patchVoxels", () => {
     const layer = world.findLayer(kLayer);
     assert.ok(layer);
     assert.equal(command.layerId, layer.id);
-    assert.deepEqual(command.metadata.cells, cells);
-    assert.notEqual(command.metadata.cells, cells);
+    assert.deepEqual(command.metadata, patch);
+    assert.notEqual(command.metadata.cells, patch.cells);
+    assert.notEqual(command.metadata.palette, patch.palette);
     assert.equal(world.voxelAt(kOrigin)?.blockId, 4);
     assert.deepEqual(
       world.voxelAt({ x: 1, y: 0, z: 0 }),
@@ -135,7 +143,7 @@ describe("VoxelWorld.patchVoxels", () => {
   it("emits nothing for an empty patch", () => {
     const { world, commands } = makeWorld();
 
-    world.patchVoxels(kLayer, []);
+    world.patchVoxels(kLayer, flatPatch([]));
 
     assert.deepEqual(commands, []);
   });
@@ -159,7 +167,7 @@ describe("VoxelWorld.patchVoxels", () => {
 
     world.transaction(() => {
       world.placeVoxel(kLayer, { position: kOrigin, blockId: 2 });
-      world.patchVoxels(kLayer, [0, 0, 0, 0, 0]);
+      world.patchVoxels(kLayer, flatPatch([0, 0, 0, 0, 0]));
     });
 
     assert.deepEqual(commands, []);
@@ -171,11 +179,11 @@ describe("VoxelWorld.patchVoxels", () => {
     const history = worldHistory(world);
     world.placeVoxel(kLayer, { position: kOrigin, blockId: 1 });
 
-    world.patchVoxels(kLayer, [
+    world.patchVoxels(kLayer, flatPatch([
       0, 0, 0, 2, 0,
       0, 0, 0, 3, 0,
       1, 0, 0, 4, 0
-    ]);
+    ]));
     history.undo();
 
     assert.equal(world.voxelAt(kOrigin)?.blockId, 1);
@@ -183,40 +191,38 @@ describe("VoxelWorld.patchVoxels", () => {
     assert.equal(history.canUndo, true);
   });
 
-  it("emits the cells written before an invalid block id", () => {
+  it("writes nothing when the palette holds an invalid block id", () => {
     const { world, commands } = makeWorld();
     clearAllDirty(world);
 
     assert.throws(
-      () => world.patchVoxels(kLayer, [
-        0, 0, 0, 2, 0,
-        1, 0, 0, -5, 0
-      ]),
+      () => world.patchVoxels(kLayer, {
+        palette: [2, 0, -5, 0],
+        cells: [0, 0, 0, 0, 1, 0, 0, 1]
+      }),
       RangeError
     );
 
-    assert.equal(commands.length, 1);
-    assert.deepEqual(readPatch(commands[0]), [
-      { x: 0, y: 0, z: 0, blockId: 2, transform: 0 }
-    ]);
-    assert.deepEqual(dirtyChunks(world), [`${kLayer}:0,0,0`]);
+    assert.deepEqual(commands, []);
+    assert.equal(world.voxelAt(kOrigin), undefined);
+    assert.deepEqual(dirtyChunks(world), []);
   });
 
   it("throws on an unknown layer and ignores a removal", () => {
     const { world, commands } = makeWorld();
 
     assert.throws(
-      () => world.patchVoxels("NoSuch", [0, 0, 0, 1, 0]),
+      () => world.patchVoxels("NoSuch", flatPatch([0, 0, 0, 1, 0])),
       /layer "NoSuch" does not exist/
     );
-    assert.doesNotThrow(() => world.patchVoxels("NoSuch", [0, 0, 0, 0, 0]));
+    assert.doesNotThrow(() => world.patchVoxels("NoSuch", flatPatch([0, 0, 0, 0, 0])));
     assert.deepEqual(commands, []);
   });
 
   it("stays quiet inside silently()", () => {
     const { world, commands } = makeWorld();
 
-    world.silently(() => world.patchVoxels(kLayer, [0, 0, 0, 2, 0]));
+    world.silently(() => world.patchVoxels(kLayer, flatPatch([0, 0, 0, 2, 0])));
 
     assert.deepEqual(commands, []);
     assert.equal(world.voxelAt(kOrigin)?.blockId, 2);

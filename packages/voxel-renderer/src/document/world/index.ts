@@ -1,6 +1,17 @@
 export * from "./types.ts";
 export * from "./storage/packedVoxel.ts";
-export * from "./editing/voxelPatch.ts";
+export {
+  mergedCell,
+  type VoxelCell
+} from "./storage/mergedVoxel.ts";
+export {
+  assertVoxelPatch,
+  voxelPatchCellCount,
+  voxelPatchPositions,
+  voxelPatchWrites,
+  type VoxelPatch,
+  type VoxelPatchWrite
+} from "./editing/voxelPatch.ts";
 export * from "./editing/VoxelPatchBuilder.ts";
 export * from "./storage/VoxelChunk.ts";
 export {

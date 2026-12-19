@@ -10,6 +10,7 @@ import {
 
 // Import Internal Dependencies
 import type { VoxelMapNetworkCommand } from "../../src/network/server.ts";
+import { flatPatch } from "./voxelPatch.ts";
 
 type AddedCommand = Extract<VoxelLayerCommand, { action: "added"; }>;
 
@@ -34,7 +35,7 @@ export function makeAddedCommand(
 export function templateCommands(): VoxelTemplateCommand[] {
   const world = new VoxelWorld(16);
   world.addLayer("Ground");
-  world.patchVoxels("Ground", [0, 0, 0, 1, 0, 1, 0, 0, 2, 1]);
+  world.patchVoxels("Ground", flatPatch([0, 0, 0, 1, 0, 1, 0, 0, 2, 1]));
   const commands: VoxelTemplateCommand[] = [];
   world.on("command", (command) => {
     if (isVoxelTemplateCommand(command)) {
@@ -64,16 +65,15 @@ export function voxelSetCmd(
   opts: VoxelSetCmdOptions = {}
 ): VoxelMapNetworkCommand {
   return {
-    action: "voxel-set",
+    action: "voxels-patched",
     layerId: opts.layerId ?? "Ground",
-    metadata: {
-      position: { x: opts.x ?? 0, y: opts.y ?? 0, z: opts.z ?? 0 },
-      blockId: opts.blockId ?? 1,
-      rotation: 0,
-      flipX: false,
-      flipZ: false,
-      flipY: false
-    },
+    metadata: flatPatch([
+      opts.x ?? 0,
+      opts.y ?? 0,
+      opts.z ?? 0,
+      opts.blockId ?? 1,
+      0
+    ]),
     clientId: opts.clientId ?? "client-A",
     seq: opts.seq ?? 1,
     timestamp: opts.timestamp ?? 1000

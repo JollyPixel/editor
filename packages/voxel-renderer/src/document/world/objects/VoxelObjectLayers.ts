@@ -117,7 +117,6 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
       layerName: fromLayerName,
       metadata: {
         objectId,
-        fromLayerName,
         toLayerName
       }
     });
@@ -195,12 +194,12 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
       case "object-removed":
         return this.#takeObject(layerName, command.metadata.objectId) !== null;
       case "object-moved": {
-        const { fromLayerName, objectId, toLayerName } = command.metadata;
+        const { objectId, toLayerName } = command.metadata;
         const to = this.#layers.get(toLayerName);
-        if (to === undefined || fromLayerName === toLayerName) {
+        if (to === undefined || layerName === toLayerName) {
           return false;
         }
-        const object = this.#takeObject(fromLayerName, objectId);
+        const object = this.#takeObject(layerName, objectId);
         if (object !== null) {
           to.objects.push(object);
         }

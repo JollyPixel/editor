@@ -92,7 +92,7 @@ export const OBJECT_AND_TEMPLATE_CASES: RoundTripCase[] = [
       flipY: true,
       merge: true
     }),
-    actions: ["voxel-set"],
+    actions: ["voxels-patched"],
     check: (remote) => assert.equal(
       remote.voxelAt({ x: 0, y: 0, z: 0 })?.partner?.blockId,
       3

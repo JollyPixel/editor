@@ -82,6 +82,22 @@ describe("AssetRoomExtension — resume", () => {
     ]);
   });
 
+  test("answers with a snapshot when a stored command cannot be upcast without the state", async() => {
+    const { connect, record } = resumeRoom({}, () => null);
+    record({
+      eventType: COUNTER_COMMAND,
+      eventData: { action: "inc", seq: 1, clientId: "peer" },
+      actor: { type: "user", id: "a" }
+    });
+
+    const { received, connected } = connect("new", { clientId: "old", version: 0 });
+    await connected;
+
+    assert.deepEqual(received, [
+      { type: "snapshot", data: { value: 1 }, version: 1 }
+    ]);
+  });
+
   test("answers a resume without a version with an acknowledging snapshot", async() => {
     const { extension, connect, send } = resumeRoom();
     await connect("old").connected;

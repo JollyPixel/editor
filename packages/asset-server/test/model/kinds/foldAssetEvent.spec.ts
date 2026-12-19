@@ -68,4 +68,31 @@ describe("foldAssetEvent", () => {
     assert.deepEqual(folded, { action: "increment" });
     assert.strictEqual(state.value, 1);
   });
+
+  test("hands the state being folded to the upcast", () => {
+    const counter = counterHandler();
+    assert.ok(counter.commands);
+    const seen: unknown[] = [];
+    const handler = {
+      ...counter,
+      commands: {
+        ...counter.commands,
+        upcast(stored: unknown, state?: unknown) {
+          seen.push(state);
+
+          return stored;
+        }
+      }
+    };
+    const state = handler.create("a1");
+
+    foldAssetEvent(
+      handler,
+      state,
+      assetEvent(COUNTER_INCREMENTED, { action: "increment" })
+    );
+
+    assert.deepEqual(seen, [state]);
+    assert.strictEqual(seen[0], state);
+  });
 });

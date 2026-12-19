@@ -9,37 +9,16 @@ import {
   type VoxelLayerCommand
 } from "../../../src/document/commands/index.ts";
 import { makeLogger } from "../../helpers/fakes.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kOrigin = { x: 0, y: 0, z: 0 };
 
 const kVoxelCommands: VoxelLayerCommand[] = [
   {
-    action: "voxel-set",
+    action: "voxels-patched",
     layerId: "Gone",
-    metadata: {
-      position: kOrigin,
-      blockId: 1,
-      rotation: 0,
-      flipX: false,
-      flipZ: false,
-      flipY: false
-    }
-  },
-  {
-    action: "voxels-set",
-    layerId: "Gone",
-    metadata: { entries: [{ position: kOrigin, blockId: 1 }] }
-  },
-  {
-    action: "voxel-removed",
-    layerId: "Gone",
-    metadata: { position: kOrigin }
-  },
-  {
-    action: "voxels-removed",
-    layerId: "Gone",
-    metadata: { entries: [{ position: kOrigin }] }
+    metadata: flatPatch([0, 0, 0, 1, 0])
   },
   {
     action: "layer-transformed",
@@ -231,18 +210,18 @@ describe("VoxelWorld.applyCommand - applied command", () => {
     const applied = world.applyCommand({
       action: "voxels-patched",
       layerId,
-      metadata: { cells: [0, 0, 0, 2, 0, 1, 0, 0, 3, 0] }
+      metadata: flatPatch([0, 0, 0, 2, 0, 1, 0, 0, 3, 0])
     });
 
     assert.deepEqual(applied, {
       action: "voxels-patched",
       layerId,
-      metadata: { cells: [1, 0, 0, 3, 0] }
+      metadata: flatPatch([1, 0, 0, 3, 0])
     });
     assert.equal(world.applyCommand({
       action: "voxels-patched",
       layerId,
-      metadata: { cells: [0, 0, 0, 2, 0] }
+      metadata: flatPatch([0, 0, 0, 2, 0])
     }), null);
     assert.deepEqual(emitted, []);
   });
@@ -257,14 +236,14 @@ describe("VoxelWorld.applyCommand - applied command", () => {
       world.applyCommand({
         action: "voxels-patched",
         layerId: groundLayer.id,
-        metadata: { cells: [0, 0, 0, 3, 0] }
+        metadata: flatPatch([0, 0, 0, 3, 0])
       });
       world.placeVoxel("Ground", { position: { x: 1, y: 0, z: 0 }, blockId: 4 });
     });
 
     assert.deepEqual(emitted.map(({ metadata }) => metadata), [
-      { cells: [0, 0, 0, 2, 0] },
-      { cells: [1, 0, 0, 4, 0] }
+      flatPatch([0, 0, 0, 2, 0]),
+      flatPatch([1, 0, 0, 4, 0])
     ]);
     assert.equal(world.voxelAt(kOrigin)?.blockId, 3);
   });

@@ -204,17 +204,9 @@ export class VoxelLayerStructure {
       case "removed":
         this.#layers.detach(layer);
         break;
-      case "position-updated": {
-        const { metadata } = command;
-        layer.position = "position" in metadata ?
-          { ...metadata.position } :
-          {
-            x: layer.position.x + metadata.delta.x,
-            y: layer.position.y + metadata.delta.y,
-            z: layer.position.z + metadata.delta.z
-          };
+      case "position-updated":
+        layer.position = { ...command.metadata.position };
         break;
-      }
       case "position-rebased":
         layer.rebase(command.metadata.position);
         break;

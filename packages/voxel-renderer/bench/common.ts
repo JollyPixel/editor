@@ -5,6 +5,8 @@ import { Worker } from "node:worker_threads";
 
 // Import Internal Dependencies
 import { VoxelDocument } from "../src/document/VoxelDocument.ts";
+import { VoxelPatchBuilder } from "../src/document/world/editing/VoxelPatchBuilder.ts";
+import { packVoxel } from "../src/document/world/storage/packedVoxel.ts";
 import { VoxelView } from "../src/view/VoxelView.ts";
 import type { MeshWorkerOptions } from "../src/view/workers/ChunkMeshWorkers.ts";
 import type { BlockDefinition } from "../src/document/blocks/BlockDefinition.ts";
@@ -72,20 +74,20 @@ export function populateTerrain(
   view: VoxelView,
   options: TerrainOptions
 ): PopulatedTerrain {
-  const terrain: number[] = [];
-  const water: number[] = [];
+  const terrain = new VoxelPatchBuilder();
+  const water = new VoxelPatchBuilder();
   generateTerrain(
     (position, blockId) => {
       (blockId === TerrainBlock.Water ? water : terrain)
-        .push(position.x, position.y, position.z, blockId, 0);
+        .push(position, packVoxel(blockId, 0));
     },
     options
   );
-  view.document.world.patchVoxels(TERRAIN_LAYER, terrain);
-  view.document.world.patchVoxels(WATER_LAYER, water);
+  view.document.world.patchVoxels(TERRAIN_LAYER, terrain.toPatch());
+  view.document.world.patchVoxels(WATER_LAYER, water.toPatch());
 
   return {
-    voxelCount: (terrain.length + water.length) / 5
+    voxelCount: terrain.cellCount + water.cellCount
   };
 }
 

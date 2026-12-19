@@ -15,6 +15,7 @@ import {
   peerPatch,
   readWorld
 } from "../../helpers/convergence.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kOrigin = {
@@ -44,16 +45,9 @@ describe("voxel-map convergence", () => {
 
     document.world.placeVoxel("L1", { position: kOrigin, blockId: 2 });
     await server.receive("A", {
-      action: "voxel-set",
+      action: "voxels-patched",
       layerId: "L1",
-      metadata: {
-        position: kOrigin,
-        blockId: 1,
-        rotation: 0,
-        flipX: false,
-        flipY: false,
-        flipZ: false
-      },
+      metadata: flatPatch([0, 0, 0, 1, 0]),
       ...header("A", 4)
     });
     await flush();
@@ -66,16 +60,9 @@ describe("voxel-map convergence", () => {
   test("a voxel replay the server refuses is corrected, not resynced", async() => {
     const { server, room, document, deliver } = await convergenceSetup();
     await server.receive("A", {
-      action: "voxel-set",
+      action: "voxels-patched",
       layerId: "L1",
-      metadata: {
-        position: kOrigin,
-        blockId: 1,
-        rotation: 0,
-        flipX: false,
-        flipY: false,
-        flipZ: false
-      },
+      metadata: flatPatch([0, 0, 0, 1, 0]),
       ...header("A", 4)
     });
     deliver();
@@ -83,9 +70,9 @@ describe("voxel-map convergence", () => {
     room.on("message", (message) => received.push(message.type));
 
     await server.receive("B", {
-      action: "voxels-removed",
+      action: "voxels-patched",
       layerId: "L1",
-      metadata: { entries: [{ position: kOrigin }] },
+      metadata: flatPatch([0, 0, 0, 0, 0]),
       clientId: "B",
       seq: 1,
       timestamp: 0,

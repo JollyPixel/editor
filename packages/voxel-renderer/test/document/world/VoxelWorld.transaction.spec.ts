@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   VoxelWorld,
-  type VoxelCoord,
-  voxelPatchCells
+  type VoxelCoord
 } from "../../../src/document/world/index.ts";
 import { worldHistory } from "../../helpers/history.ts";
 import { isVoxelLayerCommand, type VoxelWorldContentCommand } from "../../../src/document/commands/index.ts";
 import { recordCommands } from "../../helpers/fakes.ts";
 import { voxelContent, writeVoxel } from "../../helpers/world.ts";
+import { patchEntries } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kLayer = "Ground";
@@ -32,7 +32,7 @@ function readPatch(
 ): unknown[] {
   assert.equal(command?.action, "voxels-patched");
 
-  return [...voxelPatchCells(command.metadata.cells)];
+  return patchEntries(command.metadata);
 }
 
 describe("VoxelWorld.transaction", () => {

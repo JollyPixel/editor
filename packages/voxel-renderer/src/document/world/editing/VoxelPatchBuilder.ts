@@ -10,17 +10,24 @@ import {
   type PackedVoxel
 } from "../storage/packedVoxel.ts";
 import {
-  voxelPatch,
+  assembleVoxelPatch,
+  voxelPatchWrites,
+  VOXEL_PATCH_PALETTE_STRIDE,
   VOXEL_PATCH_STRIDE,
-  type VoxelPatch,
-  type VoxelPatchCells,
-  type VoxelPatchPartners
+  type VoxelPatch
 } from "./voxelPatch.ts";
 import type { VoxelCellChange } from "../types.ts";
 
 export class VoxelPatchBuilder {
-  #cells: VoxelPatchCells = [];
-  #partners: VoxelPatchPartners = [];
+  #palette: number[] = [];
+  #entries = new Map<PackedVoxel, number>();
+  #cells: number[] = [];
+  #partners: number[] = [];
+  #x = 0;
+  #y = 0;
+  #z = 0;
+  #lastPacked: PackedVoxel | null = null;
+  #lastEntry = 0;
 
   get cellCount(): number {
     return this.#cells.length / VOXEL_PATCH_STRIDE;
@@ -31,43 +38,65 @@ export class VoxelPatchBuilder {
     packed: PackedVoxel,
     partner: PackedVoxel = VOXEL_ABSENT
   ): this {
+    const { x, y, z } = position;
     const cell = this.cellCount;
-    if (packed === VOXEL_ABSENT) {
-      this.#cells.push(
-        position.x,
-        position.y,
-        position.z,
-        AIR_BLOCK_ID,
-        0
-      );
-
-      return this;
-    }
-
     this.#cells.push(
-      position.x,
-      position.y,
-      position.z,
-      voxelBlockId(packed),
-      voxelTransform(packed)
+      x - this.#x,
+      y - this.#y,
+      z - this.#z,
+      this.#entry(packed)
     );
-    if (partner !== VOXEL_ABSENT) {
-      this.#partners.push(
-        cell,
-        voxelBlockId(partner),
-        voxelTransform(partner)
-      );
+    this.#x = x;
+    this.#y = y;
+    this.#z = z;
+    if (packed !== VOXEL_ABSENT && partner !== VOXEL_ABSENT) {
+      this.#partners.push(cell, this.#entry(partner));
     }
 
     return this;
   }
 
   toPatch(): VoxelPatch {
-    return voxelPatch(
-      this.#cells,
-      this.#partners
-    );
+    return assembleVoxelPatch(this.#palette, this.#cells, this.#partners);
   }
+
+  #entry(
+    packed: PackedVoxel
+  ): number {
+    if (packed === this.#lastPacked) {
+      return this.#lastEntry;
+    }
+
+    let entry = this.#entries.get(packed);
+    if (entry === undefined) {
+      entry = this.#palette.length / VOXEL_PATCH_PALETTE_STRIDE;
+      this.#entries.set(packed, entry);
+      if (packed === VOXEL_ABSENT) {
+        this.#palette.push(AIR_BLOCK_ID, 0);
+      }
+      else {
+        this.#palette.push(voxelBlockId(packed), voxelTransform(packed));
+      }
+    }
+    this.#lastPacked = packed;
+    this.#lastEntry = entry;
+
+    return entry;
+  }
+}
+
+export function pickVoxelPatch(
+  patch: VoxelPatch,
+  cellIndices: Iterable<number>
+): VoxelPatch {
+  const writes = Array.from(voxelPatchWrites(patch));
+  const picked = new VoxelPatchBuilder();
+  for (const cell of cellIndices) {
+    const { position, packed, partner } = writes[cell];
+    picked.push(position, packed, partner);
+  }
+
+  return picked.toPatch();
 }
 
 export function voxelPatchesRestoring(

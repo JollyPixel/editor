@@ -7,6 +7,7 @@ import { rankBetween, VoxelWorld } from "../../../src/document/world/index.ts";
 import { deserializeVoxelWorld, serializeVoxelWorld } from "../../../src/document/serialization/index.ts";
 import { recordCommands } from "../../helpers/fakes.ts";
 import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 function layerNames(
   world: VoxelWorld
@@ -163,9 +164,9 @@ describe("VoxelWorld — layer identity", () => {
 
     assert.strictEqual(world.updateLayer("Ground", { name: "Floor" }), true);
     world.applyCommand({
-      action: "voxels-set",
+      action: "voxels-patched",
       layerId: layer.id,
-      metadata: { entries: [{ position: { x: 0, y: 0, z: 0 }, blockId: 2 }] }
+      metadata: flatPatch([0, 0, 0, 2, 0])
     });
 
     assert.strictEqual(world.findLayer("Floor"), layer);

@@ -10,16 +10,16 @@ import { VoxelTransform } from "../../geometry/VoxelTransform.ts";
 import type { VoxelLayer } from "../VoxelLayer.ts";
 import type { VoxelLayerStack } from "../VoxelLayerStack.ts";
 import {
-  packVoxel,
   turnVoxel,
   VOXEL_ABSENT,
   type PackedVoxel
 } from "../storage/packedVoxel.ts";
-import { isAir } from "../../blocks/BlockId.ts";
 import {
   cellPartner,
   cellPrimary,
-  sameCell
+  mergedCell,
+  sameCell,
+  type VoxelCell
 } from "../storage/mergedVoxel.ts";
 import type {
   VoxelCellChange,
@@ -31,16 +31,18 @@ import {
   VOXEL_REACH_RECORDERS,
   VoxelEditBatch,
   type VoxelEditBatchFlush,
+  type VoxelEditDelivery,
   type VoxelEditWriteOptions
 } from "./VoxelEditBatch.ts";
 import {
   assertVoxelPatch,
-  voxelPatch,
-  VOXEL_PATCH_PARTNER_STRIDE,
-  VOXEL_PATCH_STRIDE,
+  truncatedVoxelPatch,
+  voxelPatchWrites,
+  VoxelPatchCursor,
   type VoxelPatch,
-  type VoxelPatchPartners
+  type VoxelPatchWrite
 } from "./voxelPatch.ts";
+import { VoxelPatchBuilder } from "./VoxelPatchBuilder.ts";
 
 // CONSTANTS
 const kUntrackedWrite: VoxelEditWriteOptions = {
@@ -58,10 +60,9 @@ export interface VoxelWriterOptions {
   publish: (command: VoxelLayerCommand) => void;
 }
 
-interface VoxelWrite {
+export interface VoxelPlacement {
   position: Vector3Like;
   packed: PackedVoxel;
-  partner: PackedVoxel;
   merge: boolean;
 }
 
@@ -150,6 +151,10 @@ export class VoxelWriter {
     command: VoxelEditCommand,
     mode: VoxelWriteMode
   ): VoxelEditCommand | null {
+    if (command.action === "voxels-patched") {
+      assertVoxelPatch(command.metadata);
+    }
+
     const reach = this.#computeObserverReach(mode);
     const batch = mode === "replay" ? null : this.#batch;
     if (
@@ -164,54 +169,93 @@ export class VoxelWriter {
 
     const writes = decodeVoxelWrites(command, layer);
     if (layer === undefined) {
-      if (writes.some(({ packed }) => packed !== VOXEL_ABSENT)) {
-        throw new Error(
-          `VoxelWorld: layer "${command.layerId}" does not exist.`
-        );
-      }
+      assertNothingPlaced(command.layerId, writes);
+
+      return null;
+    }
+    if (batch !== null) {
+      this.#writeBatched(batch, layer, writes, mode, reach);
 
       return null;
     }
 
+    const flushed = this.#patchTracked(layer, writes, reach);
+    if (flushed === null) {
+      return null;
+    }
+
+    return command.action === "voxels-patched" ?
+      patched(layer.id, flushed.patch) :
+      command;
+  }
+
+  place(
+    layer: VoxelLayer | undefined,
+    layerId: string,
+    placements: readonly VoxelPlacement[],
+    mode: "live" | "silent"
+  ): VoxelEditCommand | null {
+    if (layer === undefined) {
+      assertNothingPlaced(layerId, placements);
+
+      return null;
+    }
+
+    const reach = this.#computeObserverReach(mode);
+    const batch = this.#batch;
     if (batch !== null) {
       const options = {
         track: mode !== "silent",
         reach
       };
-      for (const write of writes) {
-        const { position, packed, partner } = resolvedWrite(layer, write);
-        batch.write(layer, position, packed, partner, options);
+      for (const placement of placements) {
+        const { packed, partner } = placedCell(layer, placement);
+        batch.write(layer, placement.position, packed, partner, options);
       }
 
       return null;
     }
 
-    if (command.action === "voxels-patched") {
-      const flushed = this.#patchTracked(layer, writes, reach);
+    const patch = mode === "live" ? new VoxelPatchBuilder() : null;
+    this.#placeNow(layer, placements, reach, patch);
 
-      return flushed === null ?
-        null :
-        patched(layer.id, voxelPatch(flushed.cells, flushed.partners));
-    }
-    if (command.action === "layer-transformed") {
-      return this.#patchTracked(layer, writes, reach) === null ?
-        null :
-        command;
-    }
-
-    this.#writeNow(layer, writes, reach);
-
-    return command;
+    return patch === null || patch.cellCount === 0 ?
+      null :
+      patched(layer.id, patch.toPatch());
   }
 
-  #writeNow(
+  #writeBatched(
+    batch: VoxelEditBatch,
     layer: VoxelLayer,
-    writes: readonly VoxelWrite[],
+    writes: readonly VoxelPatchWrite[],
+    mode: VoxelWriteMode,
     reach: number
   ): void {
+    const options = {
+      track: mode !== "silent",
+      reach
+    };
+    for (const { position, packed, partner } of writes) {
+      batch.write(
+        layer,
+        position,
+        cellPrimary(packed, partner),
+        cellPartner(packed, partner),
+        options
+      );
+    }
+  }
+
+  #placeNow(
+    layer: VoxelLayer,
+    placements: readonly VoxelPlacement[],
+    reach: number,
+    patch: VoxelPatchBuilder | null
+  ): void {
     const changes: VoxelCellChange[] = [];
-    for (const write of writes) {
-      const { position, packed, partner } = resolvedWrite(layer, write);
+    for (const placement of placements) {
+      const { position } = placement;
+      const { packed, partner } = placedCell(layer, placement);
       const before = reach === 0 ?
         packed :
         layer.packedAt(position);
@@ -219,6 +263,7 @@ export class VoxelWriter {
         partner :
         layer.partnerAt(position);
       layer.writePackedAt(position, packed, partner);
+      patch?.push(position, packed, partner);
       for (const candidate of this.#layers) {
         candidate.markCellDirty(position);
       }
@@ -246,18 +291,11 @@ export class VoxelWriter {
 
   #patchTracked(
     layer: VoxelLayer,
-    writes: readonly VoxelWrite[],
+    writes: readonly VoxelPatchWrite[],
     reach: number
   ): VoxelEditBatchFlush | null {
     const batch = new VoxelEditBatch(this.#layers.chunkSize);
-    const options = {
-      track: true,
-      reach
-    };
-    for (const write of writes) {
-      const { position, packed, partner } = resolvedWrite(layer, write);
-      batch.write(layer, position, packed, partner, options);
-    }
+    this.#writeBatched(batch, layer, writes, "live", reach);
     batch.markDirty(this.#layers.toArray());
 
     const [flushed] = batch.drain();
@@ -273,35 +311,24 @@ export class VoxelWriter {
     layer: VoxelLayer,
     patch: VoxelPatch
   ): VoxelEditCommand | null {
-    assertVoxelPatch(patch);
-
-    const { cells } = patch;
-    const partners = patchPartnersByCell(patch);
+    const cursor = new VoxelPatchCursor(patch);
     const batch = new VoxelEditBatch(this.#layers.chunkSize);
-    const position = { x: 0, y: 0, z: 0 };
     let written = 0;
     try {
-      for (; written < cells.length; written += VOXEL_PATCH_STRIDE) {
-        position.x = cells[written];
-        position.y = cells[written + 1];
-        position.z = cells[written + 2];
+      while (cursor.advance()) {
         batch.write(
           layer,
-          position,
-          packPatchCell(cells, written),
-          partners === null ?
-            VOXEL_ABSENT :
-            partners[written / VOXEL_PATCH_STRIDE],
+          cursor,
+          cursor.packed,
+          cursor.partner,
           kUntrackedWrite
         );
+        written++;
       }
     }
     catch (error) {
       if (written > 0) {
-        this.#publish(patched(
-          layer.id,
-          truncateVoxelPatch(patch, written / VOXEL_PATCH_STRIDE)
-        ));
+        this.#publish(patched(layer.id, truncatedVoxelPatch(patch, written)));
       }
 
       throw error;
@@ -311,10 +338,7 @@ export class VoxelWriter {
     }
 
     return written > 0 ?
-      patched(
-        layer.id,
-        truncateVoxelPatch(patch, written / VOXEL_PATCH_STRIDE)
-      ) :
+      patched(layer.id, truncatedVoxelPatch(patch, written)) :
       null;
   }
 
@@ -323,10 +347,7 @@ export class VoxelWriter {
   ): void {
     for (const flushed of batch.drain()) {
       this.#deliver(flushed);
-      this.#publish(patched(
-        flushed.layer.id,
-        voxelPatch(flushed.cells, flushed.partners)
-      ));
+      this.#publish(patched(flushed.layer.id, flushed.patch));
     }
   }
 
@@ -346,7 +367,7 @@ export class VoxelWriter {
   }
 
   #deliver(
-    flushed: Pick<VoxelEditBatchFlush, "changes" | "observed">
+    flushed: VoxelEditDelivery
   ): void {
     if (flushed.changes.length > 0) {
       for (const recorder of this.#recorders) {
@@ -364,180 +385,48 @@ export class VoxelWriter {
 function decodeVoxelWrites(
   command: VoxelEditCommand,
   layer: VoxelLayer | undefined
-): VoxelWrite[] {
-  const { action } = command;
-  switch (action) {
-    case "voxel-set":
-      return [
-        {
-          position: command.metadata.position,
-          packed: packVoxel(
-            command.metadata.blockId,
-            VoxelTransform.pack(command.metadata)
-          ),
-          partner: VOXEL_ABSENT,
-          merge: command.metadata.merge === true
-        }
-      ];
-    case "voxel-removed":
-      return [
-        {
-          position: command.metadata.position,
-          packed: VOXEL_ABSENT,
-          partner: VOXEL_ABSENT,
-          merge: false
-        }
-      ];
-    case "voxels-set":
-      return command.metadata.entries.map((entry) => {
-        return {
-          position: entry.position,
-          packed: packVoxel(entry.blockId, VoxelTransform.pack(entry)),
-          partner: VOXEL_ABSENT,
-          merge: entry.merge === true
-        };
-      });
-    case "voxels-removed":
-      return command.metadata.entries.map(({ position }) => {
-        return {
-          position,
-          packed: VOXEL_ABSENT,
-          partner: VOXEL_ABSENT,
-          merge: false
-        };
-      });
-    case "voxels-patched":
-      return patchWrites(command.metadata);
-    case "layer-transformed":
-      return layer === undefined ?
-        [] :
-        transformWrites(
-          layer,
-          VoxelTransform.fromPacked(VoxelTransform.pack(command.metadata))
-        );
-    default: {
-      const unhandled: never = action;
-      throw new Error(
-        `VoxelWriter: unhandled action '${unhandled}'.`
-      );
-    }
-  }
-}
-
-function resolvedWrite(
-  layer: VoxelLayer,
-  write: VoxelWrite
-): VoxelWrite {
-  const resolved = write.merge ? mergedWrite(layer, write) : write;
-  const { packed, partner } = resolved;
-
-  return partner === VOXEL_ABSENT ?
-    resolved :
-    {
-      ...resolved,
-      packed: cellPrimary(packed, partner),
-      partner: cellPartner(packed, partner)
-    };
-}
-
-function mergedWrite(
-  layer: VoxelLayer,
-  write: VoxelWrite
-): VoxelWrite {
-  const { position, packed } = write;
-  const existing = layer.packedAt(position);
-  const mergeable = packed !== VOXEL_ABSENT &&
-    existing !== VOXEL_ABSENT &&
-    existing !== packed &&
-    layer.partnerAt(position) === VOXEL_ABSENT;
-
-  return mergeable ?
-    {
-      ...write,
-      packed: existing,
-      partner: packed
-    } :
-    write;
-}
-
-function patchWrites(
-  patch: VoxelPatch
-): VoxelWrite[] {
-  assertVoxelPatch(patch);
-
-  const { cells } = patch;
-  const partners = patchPartnersByCell(patch);
-  const writes: VoxelWrite[] = [];
-  for (let index = 0; index < cells.length; index += VOXEL_PATCH_STRIDE) {
-    writes.push({
-      position: {
-        x: cells[index],
-        y: cells[index + 1],
-        z: cells[index + 2]
-      },
-      packed: packPatchCell(cells, index),
-      partner: partners === null ?
-        VOXEL_ABSENT :
-        partners[index / VOXEL_PATCH_STRIDE],
-      merge: false
-    });
+): VoxelPatchWrite[] {
+  if (command.action === "voxels-patched") {
+    return Array.from(voxelPatchWrites(command.metadata));
   }
 
-  return writes;
+  return layer === undefined ?
+    [] :
+    transformWrites(
+      layer,
+      VoxelTransform.fromPacked(VoxelTransform.pack(command.metadata))
+    );
 }
 
-function packPatchCell(
-  cells: readonly number[],
-  offset: number
-): PackedVoxel {
-  const blockId = cells[offset + 3];
-
-  return isAir(blockId) ?
-    VOXEL_ABSENT :
-    packVoxel(blockId, cells[offset + 4]);
-}
-
-function patchPartnersByCell(
-  patch: VoxelPatch
-): Int32Array | null {
-  const { cells, partners = [] } = patch;
-  if (partners.length === 0) {
-    return null;
-  }
-
-  const byCell = new Int32Array(cells.length / VOXEL_PATCH_STRIDE)
-    .fill(VOXEL_ABSENT);
-  for (
-    let index = 0;
-    index < partners.length;
-    index += VOXEL_PATCH_PARTNER_STRIDE
-  ) {
-    byCell[partners[index]] = packVoxel(
-      partners[index + 1],
-      partners[index + 2]
+function assertNothingPlaced(
+  layerId: string,
+  writes: readonly Pick<VoxelPatchWrite, "packed">[]
+): void {
+  if (writes.some(({ packed }) => packed !== VOXEL_ABSENT)) {
+    throw new Error(
+      `VoxelWorld: layer "${layerId}" does not exist.`
     );
   }
-
-  return byCell;
 }
 
-function truncateVoxelPatch(
-  patch: VoxelPatch,
-  cellCount: number
-): VoxelPatch {
-  const { cells, partners = [] } = patch;
-  const kept: VoxelPatchPartners = [];
-  for (
-    let index = 0;
-    index < partners.length;
-    index += VOXEL_PATCH_PARTNER_STRIDE
-  ) {
-    if (partners[index] < cellCount) {
-      kept.push(...partners.slice(index, index + VOXEL_PATCH_PARTNER_STRIDE));
-    }
-  }
+function placedCell(
+  layer: VoxelLayer,
+  placement: VoxelPlacement
+): VoxelCell {
+  const { position, packed, merge } = placement;
 
-  return voxelPatch(cells.slice(0, cellCount * VOXEL_PATCH_STRIDE), kept);
+  return merge ?
+    mergedCell(
+      {
+        packed: layer.packedAt(position),
+        partner: layer.partnerAt(position)
+      },
+      packed
+    ) :
+    {
+      packed,
+      partner: VOXEL_ABSENT
+    };
 }
 
 function patched(
@@ -554,7 +443,7 @@ function patched(
 function transformWrites(
   layer: VoxelLayer,
   transform: VoxelTransform
-): VoxelWrite[] {
+): VoxelPatchWrite[] {
   if (transform.equals(VoxelTransform.Identity)) {
     return [];
   }
@@ -576,7 +465,7 @@ function transformWrites(
 
   const pivot = transformPivot(cells);
   const targets = new Set<string>();
-  const writes: VoxelWrite[] = [];
+  const writes: VoxelPatchWrite[] = [];
   for (const [x, y, z, packed, partner] of cells) {
     const offset = transform.transformOffset({
       x: (2 * x) + 1 - pivot.x,
@@ -593,8 +482,7 @@ function transformWrites(
     writes.push({
       position,
       packed: turnVoxel(packed, transform),
-      partner: turnVoxel(partner, transform),
-      merge: false
+      partner: turnVoxel(partner, transform)
     });
   }
   for (const [x, y, z] of cells) {
@@ -602,8 +490,7 @@ function transformWrites(
       writes.push({
         position: { x, y, z },
         packed: VOXEL_ABSENT,
-        partner: VOXEL_ABSENT,
-        merge: false
+        partner: VOXEL_ABSENT
       });
     }
   }

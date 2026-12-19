@@ -91,7 +91,7 @@ export class ObjectPanel extends LitElement {
   readonly #onLayerUpdated = (evt: VoxelLayerCommand) => {
     if (evt.action === "object-moved") {
       if (
-        evt.metadata.fromLayerName === this.layerName ||
+        evt.layerName === this.layerName ||
         evt.metadata.toLayerName === this.layerName
       ) {
         this.#syncFromStore();

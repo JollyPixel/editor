@@ -14,6 +14,7 @@ import {
 import {
   VOXEL_COMMAND_RULES,
   voxelCommandKey,
+  voxelCommandKeys,
   type VoxelMapNetworkCommand
 } from "../../../src/network/server.ts";
 import {
@@ -152,13 +153,13 @@ describe("VoxelCommandRules — state checks", () => {
 
 describe("VoxelCommandRules", () => {
   test("keys a voxel command by layer and position", () => {
-    assert.strictEqual(
-      voxelCommandKey(voxelSetCmd({
+    assert.deepStrictEqual(
+      voxelCommandKeys(voxelSetCmd({
         x: 1,
         y: 2,
         z: 3
       })),
-      "Ground:1,2,3"
+      ["Ground:1,2,3"]
     );
   });
 

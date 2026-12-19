@@ -44,7 +44,7 @@ export function foldAssetEvent<
   }
 
   const command = MessageParser.fromProtocol<TCommand>(commands.protocol)
-    .parse(storedCommand(commands, event));
+    .parse(storedCommand(commands, event, state));
   if (!command.ok) {
     return null;
   }
@@ -54,13 +54,14 @@ export function foldAssetEvent<
   return command.val.message;
 }
 
-export function storedCommand(
-  commands: Pick<AssetCommands, "upcast">,
-  event: EventStore.Event
+export function storedCommand<TState>(
+  commands: Pick<AssetCommands<TState>, "upcast">,
+  event: EventStore.Event,
+  state?: TState
 ): unknown {
   return commands.upcast === undefined ?
     event.eventData :
-    commands.upcast(event.eventData);
+    commands.upcast(event.eventData, state);
 }
 
 function foldLifecycleEvent(

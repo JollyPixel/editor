@@ -9,6 +9,8 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 
 // Import Internal Dependencies
 import { VoxelDocument } from "../../src/document/VoxelDocument.ts";
+import { VoxelPatchBuilder } from "../../src/document/world/editing/VoxelPatchBuilder.ts";
+import { packVoxel } from "../../src/document/world/storage/packedVoxel.ts";
 import { VoxelView } from "../../src/view/VoxelView.ts";
 import type { RegionLayout } from "../../src/view/chunks/RegionLayout.ts";
 import { voxelTransparencyPass } from "../../src/view/postprocess/VoxelTransparencyPassNode.ts";
@@ -117,25 +119,28 @@ function buildView(
   view.loadBlockset({ id: "atlas", src: "", tileSize: kTileTexels }, texture);
   view.atlases.requireLoadedAtlas("atlas").texture.needsUpdate = true;
 
-  const cells: number[] = [];
+  const patch = new VoxelPatchBuilder();
   const { size } = options;
   for (let x = 0; x < size; x++) {
     for (let z = 0; z < size; z++) {
       const height = 1 + (((x * 7) + (z * 13)) % 4);
       for (let y = 0; y < height; y++) {
-        cells.push(x, y, z, kGroundId, 0);
+        patch.push({ x, y, z }, packVoxel(kGroundId, 0));
       }
       if (options.glass && (x + z) % 9 === 0) {
-        cells.push(x, height, z, kGlassId, 0);
+        patch.push({ x, y: height, z }, packVoxel(kGlassId, 0));
       }
     }
   }
   const step = Math.max(1, Math.floor((size * size) / Math.max(1, options.lights)));
   for (let i = 0; i < options.lights; i++) {
     const cell = (i * step) % (size * size);
-    cells.push(Math.floor(cell / size), 5, cell % size, kGlowId, 0);
+    patch.push(
+      { x: Math.floor(cell / size), y: 5, z: cell % size },
+      packVoxel(kGlowId, 0)
+    );
   }
-  document.world.patchVoxels("Ground", cells);
+  document.world.patchVoxels("Ground", patch.toPatch());
   view.flush();
 
   return view;

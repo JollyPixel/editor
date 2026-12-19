@@ -13,6 +13,7 @@ import {
   CUBE_ID,
   LEAVES_ID
 } from "../helpers/ids.ts";
+import { flatPatch } from "../helpers/voxelPatch.ts";
 
 type Trace =
   | { event: "command"; action: string; origin: VoxelCommandOrigin; }
@@ -145,20 +146,13 @@ describe("VoxelDocument.apply", () => {
     const groundLayer = document.world.findLayer("Ground");
     assert.ok(groundLayer);
     document.applyCommand({
-      action: "voxel-set",
+      action: "voxels-patched",
       layerId: groundLayer.id,
-      metadata: {
-        position: { x: 0, y: 0, z: 0 },
-        blockId: CUBE_ID,
-        rotation: 0,
-        flipX: false,
-        flipY: false,
-        flipZ: false
-      }
+      metadata: flatPatch([0, 0, 0, CUBE_ID, 0])
     }, { origin: "remote" });
 
     assert.deepEqual(events, [
-      { event: "command", action: "voxel-set", origin: "remote" }
+      { event: "command", action: "voxels-patched", origin: "remote" }
     ]);
   });
 

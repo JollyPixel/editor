@@ -6,10 +6,9 @@ import type {
 } from "@jolly-pixel/history";
 import {
   VOXEL_ABSENT,
-  VOXEL_PATCH_STRIDE,
+  voxelPatchPositions,
   voxelPatchWrites,
   VoxelPatchBuilder,
-  type VoxelCoord,
   type VoxelPatchWrite,
   type VoxelWorld,
   type VoxelWorldCommand
@@ -57,10 +56,6 @@ export function voxelHistoryKeys(
     written(change) {
       const { command, origin } = change;
       switch (command.action) {
-        case "voxel-set":
-        case "voxel-removed":
-        case "voxels-set":
-        case "voxels-removed":
         case "voxels-patched":
           return new VoxelKeySet(affectedCells(command));
         case "layer-transformed":
@@ -125,45 +120,18 @@ class VoxelGuard implements HistoryGuard<VoxelKeySet, Int32Array> {
 function affectedCells(
   command: VoxelWorldCommand
 ): VoxelKeyCell[] {
-  switch (command.action) {
-    case "voxel-set":
-    case "voxel-removed":
-      return [toKeyCell(command.layerId, command.metadata.position)];
-    case "voxels-set":
-    case "voxels-removed":
-      return command.metadata.entries.map(
-        ({ position }) => toKeyCell(command.layerId, position)
-      );
-    case "voxels-patched": {
-      const { cells } = command.metadata;
-      const keyCells: VoxelKeyCell[] = [];
-      for (let offset = 0; offset < cells.length; offset += VOXEL_PATCH_STRIDE) {
-        keyCells.push(toKeyCell(command.layerId, {
-          x: cells[offset],
-          y: cells[offset + 1],
-          z: cells[offset + 2]
-        }));
-      }
-
-      return keyCells;
-    }
-    default:
-      return [];
+  if (command.action !== "voxels-patched") {
+    return [];
   }
-}
 
-function toKeyCell(
-  layerId: string,
-  position: VoxelCoord
-): VoxelKeyCell {
-  return {
-    layerId,
-    position: {
-      x: position.x,
-      y: position.y,
-      z: position.z
-    }
-  };
+  const { layerId, metadata } = command;
+
+  return Array.from(voxelPatchPositions(metadata), (position) => {
+    return {
+      layerId,
+      position
+    };
+  });
 }
 
 function compactVoxelPatches(

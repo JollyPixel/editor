@@ -19,7 +19,6 @@ import type { VoxelMapNetworkCommand } from "./types.ts";
 import {
   isVoxelCellCommand,
   narrowVoxelCellCommand,
-  voxelCellKeys,
   voxelCommandKeys
 } from "./VoxelCommandKeys.ts";
 
@@ -40,14 +39,11 @@ export const VOXEL_COMMAND_RULES: network.KeyedCommandArbiterOptions<
     if (!targetsExist(state, command)) {
       return false;
     }
-    if (
-      command.action === "voxels-patched" &&
-      !isWellFormedPatch(command.metadata)
-    ) {
-      return false;
-    }
 
-    return !isVoxelCellCommand(command) || voxelCellKeys(command).length > 0;
+    return !isVoxelCellCommand(command) || (
+      isWellFormedPatch(command.metadata) &&
+      command.metadata.cells.length > 0
+    );
   },
   writes: (command) => (command.action === "world-replace" ?
     { reset: true } :

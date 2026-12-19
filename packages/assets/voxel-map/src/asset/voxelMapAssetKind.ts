@@ -57,6 +57,7 @@ import {
 } from "../network/voxelMap/VoxelCommand.schema.ts";
 import { VOXEL_COMMAND_RULES } from "../network/voxelMap/VoxelCommandRules.ts";
 import { correctVoxelCommand } from "../network/voxelMap/VoxelCorrection.ts";
+import { upcastVoxelCommand } from "../network/voxelMap/upcastVoxelCommand.ts";
 import type { VoxelMapNetworkCommand } from "../network/voxelMap/types.ts";
 
 // CONSTANTS
@@ -270,6 +271,7 @@ export function voxelMapAssetKind(
     commands: {
       eventType: VOXEL_MAP_COMMAND,
       protocol: voxelCommandProtocol,
+      upcast: upcastVoxelCommand,
 
       apply(state, command) {
         state.applyCommand(command);

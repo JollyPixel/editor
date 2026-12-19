@@ -38,13 +38,7 @@ const kVoxelTransformSchema = z.object({
   flipZ: z.boolean()
 });
 
-const kVoxelPlacementShape = {
-  position: kVector3Schema,
-  blockId: z.number(),
-  merge: z.optional(z.boolean())
-};
-
-const kPatchCellsSchema = z.array(z.int());
+const kPatchNumbersSchema = z.array(z.int());
 
 const kVoxelObjectSchema = z.object({
   id: z.string(),
@@ -91,28 +85,16 @@ const kLayerMetadataSchemas: Record<VoxelLayerCommandAction, z.ZodMiniType> = {
   merged: z.object({
     targetLayerId: kIdSchema
   }),
-  "position-updated": z.union([
-    z.object({ position: kVector3Schema }),
-    z.object({ delta: kVector3Schema })
-  ]),
+  "position-updated": z.object({
+    position: kVector3Schema
+  }),
   "position-rebased": z.object({
     position: kVector3Schema
   }),
-  "voxel-set": z.extend(kVoxelTransformSchema, kVoxelPlacementShape),
-  "voxel-removed": z.object({
-    position: kVector3Schema
-  }),
-  "voxels-set": z.object({
-    entries: z.array(
-      z.extend(z.partial(kVoxelTransformSchema), kVoxelPlacementShape)
-    )
-  }),
-  "voxels-removed": z.object({
-    entries: z.array(z.object({ position: kVector3Schema }))
-  }),
   "voxels-patched": z.object({
-    cells: kPatchCellsSchema,
-    partners: z.optional(kPatchCellsSchema)
+    palette: kPatchNumbersSchema,
+    cells: kPatchNumbersSchema,
+    partners: z.optional(kPatchNumbersSchema)
   }),
   "layer-transformed": kVoxelTransformSchema,
   "layer-moved": z.object({
@@ -140,7 +122,6 @@ const kLayerMetadataSchemas: Record<VoxelLayerCommandAction, z.ZodMiniType> = {
   }),
   "object-moved": z.object({
     objectId: z.string(),
-    fromLayerName: z.string(),
     toLayerName: z.string()
   }),
   "object-updated": z.object({

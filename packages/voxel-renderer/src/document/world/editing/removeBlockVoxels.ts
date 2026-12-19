@@ -26,8 +26,7 @@ export function removeBlockVoxels(
         patch.push(position, survivorAt(layer, position, blockIds));
       }
 
-      const { cells, partners } = patch.toPatch();
-      world.patchVoxels(layer.name, cells, partners);
+      world.patchVoxels(layer.name, patch.toPatch());
     }
     removed += positions.length;
   }

@@ -34,10 +34,6 @@ const kActionCategories: {
   merged: "layer",
   "position-updated": "layer",
   "position-rebased": "layer",
-  "voxel-set": "layer",
-  "voxel-removed": "layer",
-  "voxels-set": "layer",
-  "voxels-removed": "layer",
   "voxels-patched": "layer",
   "layer-transformed": "layer",
   "layer-moved": "layer",
@@ -71,10 +67,6 @@ const kBlocksetOnlyActions = [
 ] as const satisfies readonly BlocksetDocumentCommandAction[];
 const kBlocksetOnlyActionSet = new Set<string>(kBlocksetOnlyActions);
 const kEditActions = new Set<string>([
-  "voxel-set",
-  "voxel-removed",
-  "voxels-set",
-  "voxels-removed",
   "voxels-patched",
   "layer-transformed"
 ] satisfies VoxelEditCommand["action"][]);

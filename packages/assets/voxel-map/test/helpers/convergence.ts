@@ -15,6 +15,7 @@ import { VoxelSyncClient } from "../../src/network/client.ts";
 import type { VoxelMapNetworkCommand } from "../../src/network/voxelMap/types.ts";
 import { createMockRoom } from "./room.ts";
 import { makeAddedCommand } from "./networkCommands.ts";
+import { flatPatch } from "./voxelPatch.ts";
 
 // CONSTANTS
 const kOrigin = {
@@ -62,7 +63,7 @@ export function peerPatch(
   return {
     action: "voxels-patched",
     layerId: layer.id,
-    metadata: { cells: [position.x, position.y, position.z, blockId, 0] },
+    metadata: flatPatch([position.x, position.y, position.z, blockId, 0]),
     ...header("A", 4)
   };
 }

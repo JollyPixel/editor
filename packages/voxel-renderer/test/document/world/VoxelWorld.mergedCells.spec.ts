@@ -10,6 +10,7 @@ import {
   type VoxelPatch
 } from "../../../src/document/world/index.ts";
 import { VoxelTransform } from "../../../src/document/geometry/index.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kLayer = "Ground";
@@ -156,18 +157,22 @@ describe("VoxelWorld - merged cells", () => {
       mergeAt(world);
     });
 
-    assert.deepEqual(patches, [{
-      cells: [3, 0, 0, kGlass, 0, kCell.x, kCell.y, kCell.z, kStone, 0],
-      partners: [1, kWood, VoxelTransform.pack({ flipY: true })]
-    }]);
+    assert.deepEqual(patches, [
+      flatPatch(
+        [3, 0, 0, kGlass, 0, kCell.x, kCell.y, kCell.z, kStone, 0],
+        [1, kWood, VoxelTransform.pack({ flipY: true })]
+      )
+    ]);
   });
 
   it("merges only the cell a patch partner indexes", () => {
     const world = makeWorld();
     world.patchVoxels(
       kLayer,
-      [0, 0, 0, kStone, 0, kCell.x, kCell.y, kCell.z, kStone, 0],
-      [1, kWood, 0]
+      flatPatch(
+        [0, 0, 0, kStone, 0, kCell.x, kCell.y, kCell.z, kStone, 0],
+        [1, kWood, 0]
+      )
     );
 
     assert.equal(world.voxelAt({ x: 0, y: 0, z: 0 })?.partner, undefined);
@@ -180,8 +185,11 @@ describe("VoxelWorld - merged cells", () => {
     assert.throws(
       () => world.patchVoxels(
         kLayer,
-        [kCell.x, kCell.y, kCell.z, 0, 0],
-        [0, kWood, 0]
+        {
+          palette: [0, 0, kWood, 0],
+          cells: [kCell.x, kCell.y, kCell.z, 0],
+          partners: [0, 1]
+        }
       ),
       /targets cell 0, which writes no voxel/
     );

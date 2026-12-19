@@ -16,6 +16,7 @@ import {
 import { VoxelSyncClient } from "../../../src/network/client.ts";
 import { voxelSetCmd } from "../../helpers/networkCommands.ts";
 import { createMockRoom } from "../../helpers/room.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 interface ReceivedCommand {
   command: VoxelCommand;
@@ -75,7 +76,7 @@ describe("VoxelSyncClient — local commands", () => {
     });
 
     assert.equal(room.sent.length, 1);
-    assert.equal(room.sent[0].action, "voxel-set");
+    assert.equal(room.sent[0].action, "voxels-patched");
     assert.equal(room.sent[0].clientId, "client-A");
   });
 
@@ -172,7 +173,7 @@ describe("VoxelSyncClient — remote commands", () => {
       ...kPeerHeader,
       action: "voxels-patched",
       layerId: "Ground",
-      metadata: { cells: [1, 0, 0, 2, 0, 3, 0, 0, 4, 0] }
+      metadata: flatPatch([1, 0, 0, 2, 0, 3, 0, 0, 4, 0])
     });
 
     const ground = document.world.findLayer("Ground");
@@ -192,7 +193,7 @@ describe("VoxelSyncClient — remote commands", () => {
 
     assert.deepEqual(
       received.map(({ command, origin }) => [command.action, origin]),
-      [["voxel-set", "remote"]]
+      [["voxels-patched", "remote"]]
     );
   });
 

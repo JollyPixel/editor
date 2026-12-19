@@ -46,11 +46,7 @@ export function worldHistory(
       for (const [layerId, patch] of voxelPatchesRestoring(changes, side)) {
         const layer = world.findLayerById(layerId);
         assert.ok(layer);
-        world.patchVoxels(
-          layer.name,
-          patch.cells,
-          patch.partners
-        );
+        world.patchVoxels(layer.name, patch);
       }
     });
     to.push(changes);

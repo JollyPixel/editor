@@ -54,8 +54,7 @@ export class TemplateDraft {
         }, packed, partner);
       }
       if (patch.cellCount > 0) {
-        const { cells, partners } = patch.toPatch();
-        world.patchVoxels(added.name, cells, partners);
+        world.patchVoxels(added.name, patch.toPatch());
       }
 
       return added;

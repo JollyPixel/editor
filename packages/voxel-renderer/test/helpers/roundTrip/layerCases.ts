@@ -9,6 +9,7 @@ import {
   stack,
   type RoundTripCase
 } from "./peers.ts";
+import { flatPatch } from "../voxelPatch.ts";
 
 export const LAYER_CASES: RoundTripCase[] = [
   {
@@ -66,13 +67,13 @@ export const LAYER_CASES: RoundTripCase[] = [
       rotation: 1,
       flipX: true
     }),
-    actions: ["voxel-set"]
+    actions: ["voxels-patched"]
   },
   {
     name: "removes a voxel",
     seed: ground,
     act: (world) => world.removeVoxel("Ground", { position: { x: 0, y: 0, z: 0 } }),
-    actions: ["voxel-removed"]
+    actions: ["voxels-patched"]
   },
   {
     name: "sets voxels in bulk",
@@ -81,7 +82,7 @@ export const LAYER_CASES: RoundTripCase[] = [
       { position: { x: 2, y: 0, z: 0 }, blockId: 3, rotation: 2 },
       { position: { x: 9, y: 0, z: 0 }, blockId: 4 }
     ]),
-    actions: ["voxels-set"]
+    actions: ["voxels-patched"]
   },
   {
     name: "removes voxels in bulk",
@@ -90,16 +91,16 @@ export const LAYER_CASES: RoundTripCase[] = [
       { position: { x: 0, y: 0, z: 0 } },
       { position: { x: 1, y: 0, z: 0 } }
     ]),
-    actions: ["voxels-removed"]
+    actions: ["voxels-patched"]
   },
   {
     name: "patches voxels",
     seed: ground,
-    act: (world) => world.patchVoxels("Ground", [
+    act: (world) => world.patchVoxels("Ground", flatPatch([
       0, 0, 0, 0, 0,
       2, 0, 0, 3, 5,
       9, 0, 0, 4, 0
-    ]),
+    ])),
     actions: ["voxels-patched"]
   },
   {

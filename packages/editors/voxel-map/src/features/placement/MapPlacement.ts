@@ -406,11 +406,7 @@ export class MapPlacement {
       return false;
     }
 
-    this.#world.patchVoxels(
-      layerName,
-      patch.cells,
-      patch.partners
-    );
+    this.#world.patchVoxels(layerName, patch);
 
     return true;
   }

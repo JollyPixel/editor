@@ -19,6 +19,7 @@ import {
 import { VOXEL_MAP_KIND } from "#src/asset/voxelMap.ts";
 import { createMockRoom } from "../../helpers/room.ts";
 import { mapHistory } from "../../helpers/history.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
 const kSnapshot: VoxelWorldJSON = {
@@ -81,7 +82,7 @@ describe("SyncedVoxelMap", () => {
     assert.ok(sentCommand);
     room.simulateCommand(sentCommand);
 
-    assert.deepEqual(confirmed, ["added", "voxel-set"]);
+    assert.deepEqual(confirmed, ["added", "voxels-patched"]);
     map.dispose();
   });
 
@@ -98,24 +99,17 @@ describe("SyncedVoxelMap", () => {
     map.receipts.subscribe("confirmed", (change) => confirmed.push(change.command.action));
 
     const step = map.applyStep({
-      action: "voxel-set",
+      action: "voxels-patched",
       layerId,
-      metadata: {
-        position: { x: 1, y: 2, z: 3 },
-        blockId: 1,
-        rotation: 0,
-        flipX: false,
-        flipY: false,
-        flipZ: false
-      }
+      metadata: flatPatch([1, 2, 3, 1, 0])
     });
     const sentCommand = room.sent.at(-1);
     assert.ok(sentCommand);
     room.simulateCommand(sentCommand);
 
-    assert.equal(step?.command.action, "voxel-set");
+    assert.equal(step?.command.action, "voxels-patched");
     assert.equal(map.voxels.world.voxelAt({ x: 1, y: 2, z: 3 })?.blockId, 1);
-    assert.deepEqual(confirmed, ["voxel-set"]);
+    assert.deepEqual(confirmed, ["voxels-patched"]);
     map.dispose();
   });
 
@@ -125,9 +119,9 @@ describe("SyncedVoxelMap", () => {
     room.simulateSnapshot(kSnapshot);
 
     const step = map.applyStep({
-      action: "voxel-removed",
+      action: "voxels-patched",
       layerId: "nowhere",
-      metadata: { position: { x: 0, y: 0, z: 0 } }
+      metadata: flatPatch([0, 0, 0, 0, 0])
     });
 
     assert.equal(step, null);

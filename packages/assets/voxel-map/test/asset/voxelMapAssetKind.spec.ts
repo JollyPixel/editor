@@ -57,10 +57,10 @@ function documentEvent(
   });
 }
 
-function positionDelta(
+function legacyPositionDelta(
   layerId: string,
   delta: { x: number; y: number; z: number; }
-): VoxelMapNetworkCommand {
+): Record<string, unknown> {
   return {
     action: "position-updated",
     layerId,
@@ -164,7 +164,7 @@ describe("voxelMapAssetKind", () => {
     );
   });
 
-  test("a delta position applies exactly once per event", () => {
+  test("folds a stored delta position into the layer position", () => {
     const handler = voxelMapAssetKind({ chunkSize: 16 });
     const state = handler.create("asset-1");
     const layer = state.world.restoreLayer({ id: "Ground", name: "Ground" });
@@ -172,7 +172,7 @@ describe("voxelMapAssetKind", () => {
     foldAssetEvent(
       handler,
       state,
-      event(VOXEL_MAP_COMMAND, positionDelta("Ground", {
+      event(VOXEL_MAP_COMMAND, legacyPositionDelta("Ground", {
         x: 2,
         y: 0,
         z: 0
