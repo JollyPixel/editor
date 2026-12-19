@@ -53,11 +53,11 @@ describe("PeerGhostStream — local reporting", () => {
 
     stream.report("a");
     stream.report("b");
-    assert.deepStrictEqual(room.presenceUpdates, []);
+    assert.deepStrictEqual(room.presencePatches, []);
 
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ testGhost: "b" }]);
+    assert.deepStrictEqual(room.presencePatches, [{ testGhost: "b" }]);
     assert.strictEqual(stream.pending, "b");
   });
 
@@ -73,7 +73,7 @@ describe("PeerGhostStream — local reporting", () => {
     stream.report("c");
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [
+    assert.deepStrictEqual(room.presencePatches, [
       { testGhost: "ab" },
       { testGhost: "c" }
     ]);
@@ -86,7 +86,7 @@ describe("PeerGhostStream — local reporting", () => {
     stream.cancelPending();
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, []);
+    assert.deepStrictEqual(room.presencePatches, []);
     assert.strictEqual(stream.pending, undefined);
   });
 
@@ -97,14 +97,14 @@ describe("PeerGhostStream — local reporting", () => {
     stream.clearLocal();
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ testGhost: null }]);
+    assert.deepStrictEqual(room.presencePatches, [{ testGhost: null }]);
   });
 });
 
 describe("PeerGhostStream — remote peers", () => {
   test("applies ghosts already stored in peer presence", () => {
     const room = new MockRoom();
-    room.addPeer("peer-B", { presence: { testGhost: "ghost" } });
+    room.seedPeer("peer-B", { presence: { testGhost: "ghost" } });
 
     const { layer } = setup(room);
 
@@ -168,6 +168,6 @@ describe("PeerGhostStream — destroy", () => {
     assert.strictEqual(left.mock.callCount(), 1);
     assert.strictEqual(reconcile.mock.callCount(), 0);
     assert.strictEqual(layer.clearAll.mock.callCount(), 1);
-    assert.deepStrictEqual(room.presenceUpdates, []);
+    assert.deepStrictEqual(room.presencePatches, []);
   });
 });

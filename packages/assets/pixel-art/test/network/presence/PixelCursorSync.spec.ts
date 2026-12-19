@@ -67,7 +67,7 @@ function setup(
 describe("PixelCursorSync — construction", () => {
   test("renders cursors of peers already in the room", () => {
     const room = new MockRoom();
-    room.addPeer("peer-B", {
+    room.seedPeer("peer-B", {
       profile: { username: "Bob" },
       presence: { cursor: { x: 3, y: 4 } }
     });
@@ -101,14 +101,14 @@ describe("PixelCursorSync — construction", () => {
 
   test("destroy removes rendered cursors and stops reporting", () => {
     const room = new MockRoom();
-    room.addPeer("peer-B", { presence: { cursor: { x: 1, y: 1 } } });
+    room.seedPeer("peer-B", { presence: { cursor: { x: 1, y: 1 } } });
     const { host, cursors, sync } = setup({}, room);
 
     sync.destroy();
     host.onCursorMove?.({ x: 1, y: 1 });
 
     assert.deepStrictEqual(readCalls(cursors.remove), [["peer-B"]]);
-    assert.deepStrictEqual(room.presenceUpdates, []);
+    assert.deepStrictEqual(room.presencePatches, []);
   });
 });
 
@@ -120,7 +120,7 @@ describe("PixelCursorSync — local cursor", () => {
     host.onCursorMove?.({ x: 5, y: 6 });
     host.onCursorMove?.(null);
 
-    assert.deepStrictEqual(room.presenceUpdates, [
+    assert.deepStrictEqual(room.presencePatches, [
       { cursor: { x: 5, y: 6 } },
       { cursor: null }
     ]);
@@ -130,7 +130,7 @@ describe("PixelCursorSync — local cursor", () => {
 describe("PixelCursorSync — remote peers", () => {
   test("renders a peer cursor from a presence patch", () => {
     const { room, cursors } = setup();
-    room.addPeer("peer-B", { profile: { username: "Bob" } });
+    room.seedPeer("peer-B", { profile: { username: "Bob" } });
 
     room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 1, y: 2 } } });
 
@@ -143,7 +143,7 @@ describe("PixelCursorSync — remote peers", () => {
 
   test("ignores presence patches without a cursor", () => {
     const { room, cursors } = setup();
-    room.addPeer("peer-B");
+    room.seedPeer("peer-B");
 
     room.emit("peer-presence", { clientId: "peer-B", patch: { somethingElse: true } });
 
@@ -152,7 +152,7 @@ describe("PixelCursorSync — remote peers", () => {
 
   test("renders a joining peer's current cursor", () => {
     const { room, cursors } = setup();
-    room.addPeer("peer-C", {
+    room.seedPeer("peer-C", {
       profile: { username: "Cara" },
       presence: { cursor: { x: 7, y: 8 } }
     });
@@ -164,7 +164,7 @@ describe("PixelCursorSync — remote peers", () => {
 
   test("removes a leaving peer's cursor", () => {
     const { room, cursors } = setup();
-    room.addPeer("peer-B", { presence: { cursor: { x: 1, y: 1 } } });
+    room.seedPeer("peer-B", { presence: { cursor: { x: 1, y: 1 } } });
     room.emit("peer-joined", { clientId: "peer-B" });
 
     room.emit("peer-left", { clientId: "peer-B" });
@@ -176,7 +176,7 @@ describe("PixelCursorSync — remote peers", () => {
     const { room, cursors } = setup({
       label: (_clientId, profile) => String(profile.displayName)
     });
-    room.addPeer("peer-B", { profile: { displayName: "Bobby" } });
+    room.seedPeer("peer-B", { profile: { displayName: "Bobby" } });
 
     room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 0, y: 0 } } });
 
@@ -186,7 +186,7 @@ describe("PixelCursorSync — remote peers", () => {
   test("uses the color option with the client id and profile", () => {
     const color = mock.fn((_clientId: string, profile: Record<string, unknown>) => String(profile.tint));
     const { room, cursors } = setup({ color });
-    room.addPeer("peer-B", { profile: { tint: "#123456" } });
+    room.seedPeer("peer-B", { profile: { tint: "#123456" } });
 
     room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 0, y: 0 } } });
 
@@ -203,7 +203,7 @@ describe("PixelCursorSync — destroy", () => {
     const { host, cursors, sync } = setup({}, room);
 
     sync.destroy();
-    room.addPeer("peer-B");
+    room.seedPeer("peer-B");
     room.emit("peer-joined", { clientId: "peer-B" });
 
     assert.strictEqual(host.onCursorMove, undefined);

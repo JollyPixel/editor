@@ -53,7 +53,7 @@ async function setup() {
 
   function deliver(): void {
     for (const message of server.take<VoxelModelSnapshot>("B")) {
-      room.deliver(message);
+      room.receive(message);
     }
   }
 

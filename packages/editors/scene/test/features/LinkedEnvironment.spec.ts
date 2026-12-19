@@ -3,21 +3,16 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  EnvironmentDocument,
-  type EnvironmentCommand
-} from "@jolly-pixel/asset.environment/client";
+import { EnvironmentDocument } from "@jolly-pixel/asset.environment/client";
 import type { SceneEnvironmentJSON } from "@jolly-pixel/asset.scene/client";
 import {
   ENVIRONMENT_CAPABILITY_TABLE,
   EnvironmentEdits,
-  type EnvironmentCapability,
   type EnvironmentEditsLease
 } from "@jolly-pixel/editor.environment";
 import { Systems } from "@jolly-pixel/ecs";
 import { CommandHistory } from "@jolly-pixel/history";
-import type { RoomGrantsEventMap } from "@jolly-pixel/network/client";
-import { Emitter } from "@openally/emitt";
+import { FakeGrants } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import { LinkedEnvironment } from "../../src/features/environment/LinkedEnvironment.ts";
@@ -28,12 +23,6 @@ import {
 
 // CONSTANTS
 const kDusk = { kind: "exp2", color: "#30203a", density: 0.04 } as const;
-
-class FullAccess extends Emitter<
-  RoomGrantsEventMap<EnvironmentCommand["action"], EnvironmentCapability>
-> {
-  current = ENVIRONMENT_CAPABILITY_TABLE.full;
-}
 
 class Environments {
   readonly documents = new Map<string, EnvironmentDocument>();
@@ -54,7 +43,7 @@ class Environments {
       return null;
     }
 
-    const edits = new EnvironmentEdits(document, new FullAccess());
+    const edits = new EnvironmentEdits(document, new FakeGrants(ENVIRONMENT_CAPABILITY_TABLE));
 
     return {
       document,

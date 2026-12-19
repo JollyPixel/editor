@@ -28,8 +28,8 @@ function expectedTag(
   listener: Listener
 ): PlayheadTag {
   return {
-    key: listener.room.clientId,
-    name: listener.room.clientId,
+    key: listener.room.asPeer().clientId,
+    name: listener.room.asPeer().clientId,
     color: peerColor(listener)
   };
 }

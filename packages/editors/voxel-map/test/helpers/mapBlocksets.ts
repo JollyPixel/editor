@@ -19,11 +19,8 @@ import type {
   PixelDocument
 } from "@jolly-pixel/pixel-draw.renderer";
 import type { BlocksetRoom } from "@jolly-pixel/asset.voxel-map/client";
-import {
-  RoomGrants,
-  type Right,
-  type RoomEventMap
-} from "@jolly-pixel/network/client";
+import { RoomGrants } from "@jolly-pixel/network/client";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 import { Emitter } from "@openally/emitt";
 import type { AssetRecordData } from "@jolly-pixel/asset";
 
@@ -144,33 +141,10 @@ function makeDocument(): VoxelView["document"] {
   return fake as unknown as VoxelView["document"];
 }
 
-export class FakeBlocksetRoom extends Emitter<RoomEventMap> {
-  clientId: string | null = null;
-  #rights: Record<string, Right> = {};
-
-  can(
-    event: string
-  ): Right {
-    return this.#rights[event] ?? "write";
-  }
-
-  sync(
-    rights: Record<string, Right>
-  ): void {
-    this.clientId = "local";
-    this.#rights = rights;
-    this.emit("rights");
-    this.emit("sync", {
-      self: "local",
-      clientIds: []
-    });
-  }
-}
-
 export class FakeSources {
   readonly opened = new Map<string, OpenedBlockset>();
   readonly pixels = new Map<string, FakePixels>();
-  readonly rooms = new Map<string, FakeBlocksetRoom>();
+  readonly rooms = new Map<string, FakeRoom>();
   readonly released: string[] = [];
   transparent = false;
 
@@ -188,7 +162,7 @@ export class FakeSources {
         }
       ]
     });
-    const room = new FakeBlocksetRoom();
+    const room = new FakeRoom({ clientId: null });
     const pixels = makePixels(() => this.transparent);
     this.rooms.set(assetId.replace("asset-", ""), room);
     this.pixels.set(assetId.replace("asset-", ""), pixels);

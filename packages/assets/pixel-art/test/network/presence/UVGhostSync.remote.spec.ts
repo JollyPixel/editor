@@ -104,7 +104,7 @@ describe("UVGhostSync — remote peers", () => {
     const { room, overlay } = setup({
       color: (clientId, profile) => `${clientId}:${String(profile.tint)}`
     });
-    room.addPeer("peer-B", { profile: { tint: "red" } });
+    room.seedPeer("peer-B", { profile: { tint: "red" } });
 
     room.emit("peer-presence", { clientId: "peer-B", patch: { uvGhost: kPayload } });
 

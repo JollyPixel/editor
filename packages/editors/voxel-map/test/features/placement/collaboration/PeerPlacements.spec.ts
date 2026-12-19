@@ -12,6 +12,7 @@ import {
   BlocksetAtlases,
   VoxelWorld
 } from "@jolly-pixel/voxel.renderer";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
@@ -35,7 +36,6 @@ import {
 } from "../../../../src/state/index.ts";
 import { sceneActor } from "../../../helpers/actors.ts";
 import { createSources } from "../../../helpers/blockSources.ts";
-import { FakeRoom } from "../../../helpers/rooms.ts";
 
 // CONSTANTS
 const kPlacer = "alice";
@@ -94,7 +94,7 @@ function replica(): Replica {
 function connected(): [Replica, Replica] {
   const placer = replica();
   const observer = replica();
-  observer.room.joinPeer(kPlacer);
+  observer.room.addPeer(kPlacer);
 
   return [placer, observer];
 }
@@ -103,10 +103,10 @@ function relay(
   from: Replica,
   to: Replica
 ): void {
-  const patches = from.room.presence.splice(0);
+  const patches = from.room.presencePatches.splice(0);
   assert.ok(patches.length > 0);
   for (const patch of patches) {
-    to.room.receivePresence(kPlacer, JSON.parse(JSON.stringify(patch)));
+    to.room.patchPeerPresence(kPlacer, JSON.parse(JSON.stringify(patch)));
   }
 }
 
@@ -150,7 +150,7 @@ describe("PeerPlacements", () => {
     relay(placer, observer);
     assert.equal(readPreview(observer)?.visible, false);
 
-    observer.room.leavePeer(kPlacer);
+    observer.room.removePeer(kPlacer);
     assert.equal(readPreview(observer), undefined);
   });
 
@@ -209,7 +209,7 @@ describe("PeerPlacements", () => {
       z: source.pivot.z + 5
     }));
     assert.deepEqual(
-      placer.room.presence.map((patch) => Object.keys(patch)),
+      placer.room.presencePatches.map((patch) => Object.keys(patch)),
       [["placement"]]
     );
     relay(placer, observer);
@@ -230,11 +230,11 @@ describe("PeerPlacements", () => {
     assert.ok(source);
 
     placer.placements.publishLocal(Placement.at(source, source.pivot));
-    const [regionPatch, placementPatch] = placer.room.presence.splice(0);
-    observer.room.receivePresence(kPlacer, JSON.parse(JSON.stringify(placementPatch)));
+    const [regionPatch, placementPatch] = placer.room.presencePatches.splice(0);
+    observer.room.patchPeerPresence(kPlacer, JSON.parse(JSON.stringify(placementPatch)));
     assert.notEqual(readPreview(observer)?.visible, true);
 
-    observer.room.receivePresence(kPlacer, JSON.parse(JSON.stringify(regionPatch)));
+    observer.room.patchPeerPresence(kPlacer, JSON.parse(JSON.stringify(regionPatch)));
     assert.equal(readPreview(observer)?.visible, true);
   });
 
@@ -248,7 +248,7 @@ describe("PeerPlacements", () => {
     relay(placer, observer);
     placer.placements.publishLocal(first.movedTo({ x: 5, y: 2, z: 5 }));
     assert.deepEqual(
-      placer.room.presence.map((patch) => Object.keys(patch)),
+      placer.room.presencePatches.map((patch) => Object.keys(patch)),
       [["placement"]]
     );
     relay(placer, observer);

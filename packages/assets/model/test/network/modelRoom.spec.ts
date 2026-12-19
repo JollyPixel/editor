@@ -29,7 +29,7 @@ describe("model room", () => {
     assert.equal(document.bytes, null);
     await server.connect("A");
     for (const message of server.take<Uint8Array>("A")) {
-      room.deliver(message);
+      room.receive(message);
     }
 
     assert.deepEqual(document.bytes, kGlbContent);

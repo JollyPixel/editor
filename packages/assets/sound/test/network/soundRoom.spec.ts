@@ -68,7 +68,7 @@ async function join(
   const { document } = soundDocumentKind().syncDocument(room);
   await server.connect(clientId);
   for (const message of server.take<Uint8Array>(clientId)) {
-    room.deliver(message);
+    room.receive(message);
   }
 
   return document;

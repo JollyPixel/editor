@@ -59,7 +59,7 @@ for (const ending of ["cancel", "commit", "disconnect"] as const) {
     second.manager.uv.select(region.id, "front");
 
     function deliverPresence(): void {
-      for (const patch of roomA.presenceUpdates.splice(0)) {
+      for (const patch of roomA.presencePatches.splice(0)) {
         roomB.emit("peer-presence", { clientId: "A", patch });
       }
     }

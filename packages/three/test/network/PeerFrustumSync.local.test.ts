@@ -22,7 +22,7 @@ describe("local reporting", () => {
 
     sync.update();
 
-    assert.deepEqual(room.patches, [
+    assert.deepEqual(room.presencePatches, [
       {
         frustum: {
           position: { x: 1, y: 2, z: 3 },
@@ -41,7 +41,7 @@ describe("local reporting", () => {
     source.position.x = 1e-6;
     sync.update();
 
-    assert.equal(room.patches.length, 1);
+    assert.equal(room.presencePatches.length, 1);
   });
 
   test("throttles moves to one report per window", (t) => {
@@ -53,12 +53,12 @@ describe("local reporting", () => {
     sync.update();
     source.position.x = 1;
     sync.update();
-    assert.equal(room.patches.length, 1);
+    assert.equal(room.presencePatches.length, 1);
 
     t.mock.timers.tick(50);
     sync.update();
-    assert.equal(room.patches.length, 2);
-    assert.deepEqual(room.patches[1], { frustum: pose(1) });
+    assert.equal(room.presencePatches.length, 2);
+    assert.deepEqual(room.presencePatches[1], { frustum: pose(1) });
   });
 
   test("reports the last throttled pose when the window ends", (t) => {
@@ -74,8 +74,8 @@ describe("local reporting", () => {
     sync.update();
 
     t.mock.timers.tick(50);
-    assert.equal(room.patches.length, 2);
-    assert.deepEqual(room.patches[1], { frustum: pose(2) });
+    assert.equal(room.presencePatches.length, 2);
+    assert.deepEqual(room.presencePatches[1], { frustum: pose(2) });
   });
 
   test("detach() drops a throttled pose", (t) => {
@@ -90,7 +90,7 @@ describe("local reporting", () => {
     sync.detach();
     t.mock.timers.tick(50);
 
-    assert.equal(room.patches.length, 1);
+    assert.equal(room.presencePatches.length, 1);
   });
 });
 
@@ -106,7 +106,7 @@ describe("sharing", () => {
     sync.update();
 
     assert.equal(sync.sharing, false);
-    assert.deepEqual(room.patches, [
+    assert.deepEqual(room.presencePatches, [
       { frustum: pose(0) },
       { frustum: null }
     ]);
@@ -121,7 +121,7 @@ describe("sharing", () => {
 
     sync.sharing = true;
 
-    assert.deepEqual(room.patches, [
+    assert.deepEqual(room.presencePatches, [
       { frustum: pose(0) },
       { frustum: null },
       { frustum: pose(0) }
@@ -140,7 +140,7 @@ describe("sharing", () => {
     sync.sharing = false;
     t.mock.timers.tick(50);
 
-    assert.deepEqual(room.patches, [
+    assert.deepEqual(room.presencePatches, [
       { frustum: pose(0) },
       { frustum: null }
     ]);
@@ -164,11 +164,11 @@ describe("lifecycle", () => {
 
     sync.detach();
     sync.update();
-    assert.equal(room.patches.length, 0);
+    assert.equal(room.presencePatches.length, 0);
 
     sync.attach(new THREE.Object3D());
     sync.update();
-    assert.equal(room.patches.length, 1);
+    assert.equal(room.presencePatches.length, 1);
   });
 
   test("destroy() drops every peer and unsubscribes from the room", () => {

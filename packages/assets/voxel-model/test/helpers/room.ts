@@ -19,11 +19,11 @@ export function createMockRoom(
   const room = mockAssetRoom<VoxelModelNetworkCommand, VoxelModelSnapshot>(clientId);
 
   return Object.assign(room, {
-    deliverCommand: (command: VoxelModelNetworkCommand) => room.deliver({
+    deliverCommand: (command: VoxelModelNetworkCommand) => room.receive({
       type: "command",
       data: command
     }),
-    deliverSnapshot: (snapshot: VoxelModelSnapshot) => room.deliver({
+    deliverSnapshot: (snapshot: VoxelModelSnapshot) => room.receive({
       type: "snapshot",
       data: snapshot
     })

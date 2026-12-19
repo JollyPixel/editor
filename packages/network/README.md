@@ -94,8 +94,11 @@ Shared by both sides.
 
 ### Testing
 
-- [FakeNetwork](./docs/testing/FakeNetwork.md): in-memory rooms for unit
+- [FakeRoom](./docs/testing/FakeRoom.md): a room with no server for unit
   tests, from `@jolly-pixel/network/testing`
+- [FakeNetwork](./docs/testing/FakeNetwork.md): several fake rooms sharing
+  presence
+- [FakeGrants](./docs/testing/FakeGrants.md): capabilities a test sets directly
 
 ## 📈 Benchmarks
 

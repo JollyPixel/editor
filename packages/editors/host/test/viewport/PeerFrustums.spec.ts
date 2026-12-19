@@ -11,11 +11,11 @@ import { Systems } from "@jolly-pixel/ecs";
 import {
   ThreeSceneGraph
 } from "@jolly-pixel/backend.three";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import { PeerFrustums } from "#src/viewport/PeerFrustums.ts";
 import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
-import { FakeRoom } from "../helpers/rooms.ts";
 
 interface FrustumsHarness {
   room: FakeRoom;
@@ -32,7 +32,7 @@ function visibleEditor(): EditorVisibility {
 function createFrustums(
   visibility = visibleEditor()
 ): FrustumsHarness {
-  const room = new FakeRoom("voxel-map:test");
+  const room = new FakeRoom({ id: "voxel-map:test" });
   let invalidations = 0;
 
   const world = new Systems.HeadlessWorld({

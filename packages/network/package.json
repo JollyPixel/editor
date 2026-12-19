@@ -27,8 +27,8 @@
       "default": "./dist/node.js"
     },
     "./testing": {
-      "types": "./dist/testing/FakeNetwork.d.ts",
-      "default": "./dist/testing/FakeNetwork.js"
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "scripts": {

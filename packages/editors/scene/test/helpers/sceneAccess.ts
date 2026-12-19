@@ -3,11 +3,7 @@ import {
   SCENE_CAPABILITIES,
   type SceneCommandAction
 } from "@jolly-pixel/asset.scene/client";
-import {
-  Grants,
-  type RoomGrantsEventMap
-} from "@jolly-pixel/network/client";
-import { Emitter } from "@openally/emitt";
+import { FakeGrants } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import {
@@ -16,17 +12,11 @@ import {
   type SceneCapability
 } from "../../src/access/SceneAccess.ts";
 
-class TestSceneGrants extends Emitter<
-  RoomGrantsEventMap<SceneCommandAction, SceneCapability>
-> {
-  current: Grants<SceneCapability> = SCENE_CAPABILITY_TABLE.full;
-}
-
 export class TestSceneAccess extends SceneAccess {
-  #grants: TestSceneGrants;
+  #grants: FakeGrants<SceneCommandAction, SceneCapability>;
 
   constructor() {
-    const grants = new TestSceneGrants();
+    const grants = new FakeGrants(SCENE_CAPABILITY_TABLE);
     super(grants);
     this.#grants = grants;
   }
@@ -34,26 +24,19 @@ export class TestSceneAccess extends SceneAccess {
   grant(
     ...capabilities: [SceneCapability, ...SceneCapability[]]
   ): void {
-    this.#set(capabilities);
+    this.#grants.grant(...capabilities);
   }
 
   withhold(
     ...capabilities: [SceneCapability, ...SceneCapability[]]
   ): void {
-    this.#set(SCENE_CAPABILITIES
+    this.#grants.grant(...SCENE_CAPABILITIES
       .map(({ name }) => name)
       .filter((name) => !capabilities.includes(name)));
   }
 
   viewOnly(): void {
-    this.#set([]);
-  }
-
-  #set(
-    capabilities: Iterable<SceneCapability>
-  ): void {
-    this.#grants.current = new Grants(capabilities);
-    this.#grants.emit("change", this.#grants.current);
+    this.#grants.viewOnly();
   }
 }
 

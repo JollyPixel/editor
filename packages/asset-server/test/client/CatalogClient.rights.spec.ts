@@ -42,7 +42,7 @@ describe("CatalogClient — rights", () => {
   test("a read right allows only the queries", () => {
     const { room, client } = connected();
 
-    room.admit({
+    room.restrict({
       [CATALOG_READ]: "read",
       [CATALOG_PREVIEW]: "read",
       [CATALOG_REPLACE]: "read",
@@ -61,15 +61,15 @@ describe("CatalogClient — rights", () => {
     let emitted = 0;
     client.on("rights", () => emitted++);
 
-    room.admit({ [CATALOG_REPLACE]: "write" });
-    room.admit({});
+    room.restrict({ [CATALOG_REPLACE]: "write" });
+    room.restrict({});
 
     assert.equal(emitted, 2);
   });
 
   test("a command the member may not send rejects without reaching the room", async() => {
     const { room, client } = connected();
-    room.admit({ [CATALOG_RENAME]: "read" });
+    room.restrict({ [CATALOG_RENAME]: "read" });
 
     await assert.rejects(
       client.rename("a1", "textures/b.pixelart"),
@@ -89,8 +89,11 @@ describe("CatalogClient — rights", () => {
     const first = client.rename("a1", "textures/b.pixelart");
     const second = client.rename("a2", "textures/c.pixelart");
     await setImmediate();
-    room.deny(CATALOG_RENAME, "another-client-request");
-    room.deny(CATALOG_RENAME, room.requestId(1));
+    room.deny(CATALOG_RENAME, { requestId: "another-client-request" });
+    room.deny(CATALOG_RENAME, {
+      requestId: room.requestId(1),
+      reason: "role \"viewer\" cannot write \"catalog:rename\""
+    });
     room.receive({
       type: CATALOG_APPLIED,
       requestId: room.requestId(0),

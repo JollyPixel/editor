@@ -97,7 +97,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-dragging", kDrag);
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ uvGhost: kPayload }]);
+    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: kPayload }]);
   });
 
   test("reports only the selected region when a drag carries nested regions", async() => {
@@ -113,7 +113,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-dragging", { region: nested, face: null });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ uvGhost: kPayload }]);
+    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: kPayload }]);
   });
 
   test("moving the dragged region cancels the pending report", async() => {
@@ -123,7 +123,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-moved", { region: { id: kPayload.id } });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, []);
+    assert.deepStrictEqual(room.presencePatches, []);
   });
 
   test("moving another region keeps the pending report", async() => {
@@ -133,7 +133,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-moved", { region: { id: "region-B" } });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ uvGhost: kPayload }]);
+    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: kPayload }]);
   });
 
   test("reports a net drag with its whole layout", async() => {
@@ -142,7 +142,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-dragging", { region: kNet, face: null });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{
+    assert.deepStrictEqual(room.presencePatches, [{
       uvGhost: {
         id: kNet.id,
         face: null,
@@ -158,7 +158,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-dragging", { region: free, face: "front" });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{
+    assert.deepStrictEqual(room.presencePatches, [{
       uvGhost: {
         id: kNet.id,
         face: "front",
@@ -174,7 +174,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-state-changed", { region: { id: kNet.id } });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, []);
+    assert.deepStrictEqual(room.presencePatches, []);
   });
 
   test("a cancelled drag clears presence immediately", async() => {
@@ -184,7 +184,7 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-drag-ended", { id: kPayload.id, committed: false });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ uvGhost: null }]);
+    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: null }]);
   });
 
   test("a committed drag clears presence too", async() => {
@@ -194,6 +194,6 @@ describe("UVGhostSync — local drag", () => {
     events.emit("region-drag-ended", { id: kPayload.id, committed: true });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ uvGhost: null }]);
+    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: null }]);
   });
 });

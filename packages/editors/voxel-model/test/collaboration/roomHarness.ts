@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import type * as network from "@jolly-pixel/network";
-import { Emitter } from "@openally/emitt";
+import {
+  FakeRoom,
+  type FakePeerOptions
+} from "@jolly-pixel/network/testing";
 import type {
   VoxelModelRoom,
   VoxelModelServerMessage
@@ -18,10 +21,7 @@ export interface RoomHarness {
   published: network.PeerMetadata[];
   addPeer(
     clientId: string,
-    options?: {
-      profile?: network.PeerMetadata;
-      presence?: network.PeerMetadata;
-    }
+    options?: FakePeerOptions
   ): void;
   removePeer(
     clientId: string
@@ -37,63 +37,28 @@ export interface RoomHarness {
 }
 
 export function createRoomHarness(): RoomHarness {
-  const localId = "local";
-  const peers = new Map<string, network.Peer>();
-  const events = new Emitter<RoomEvents>();
-  const published: network.PeerMetadata[] = [];
-
-  const room: VoxelModelRoom = {
-    id: "model-room",
-    clientId: localId,
-    peers,
-    profile: {},
-    role: "default",
-    rights: {},
-    can: () => "write",
-    join: () => void 0,
-    leave: () => void 0,
-    resync: () => void 0,
-    resumeWith: () => void 0,
-    send: () => void 0,
-    updatePresence: (patch) => {
-      published.push(patch);
-    },
-    on: (type, listener) => {
-      events.on(type, listener);
-    },
-    off: (type, listener) => {
-      events.off(type, listener);
-    }
-  };
+  const room = new FakeRoom<
+    Parameters<VoxelModelRoom["send"]>[0],
+    VoxelModelServerMessage
+  >({ id: "model-room" });
 
   return {
     room,
-    published,
-    addPeer(clientId, options = {}) {
-      peers.set(clientId, {
-        clientId,
-        role: "default",
-        profile: options.profile ?? {
-          username: clientId,
-          peerId: clientId
-        },
-        presence: options.presence ?? {}
-      });
+    published: room.presencePatches,
+    addPeer(clientId, options) {
+      room.seedPeer(clientId, options);
     },
     removePeer(clientId) {
-      peers.delete(clientId);
+      room.peers.delete(clientId);
     },
     emitSync() {
-      events.emit("sync", {
-        self: localId,
-        clientIds: [...peers.keys()]
-      });
+      room.admit();
     },
     emit(event, ...args) {
-      events.emit(event, ...args);
+      room.emit(event, ...args);
     },
     listenerCount(event) {
-      return events.listenerCount(event);
+      return room.listenerCount(event);
     }
   };
 }

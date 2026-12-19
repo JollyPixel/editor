@@ -54,8 +54,8 @@ export function joinPeer(
   presence: PeerMetadata,
   profile: PeerMetadata = {}
 ): void {
-  room.addPeer(clientId, { profile, presence });
-  room.emitSync(clientId);
+  room.seedPeer(clientId, { profile, presence });
+  room.admit();
 }
 
 export function findFrustums(

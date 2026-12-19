@@ -59,12 +59,12 @@ describe("SyncedVoxelMap", () => {
 
     map.voxels.world.addLayer("Ground");
 
-    assert.equal(room.sentCommands.length, 1);
-    assert.equal(room.sentCommands[0].action, "added");
+    assert.equal(room.sent.length, 1);
+    assert.equal(room.sent[0].action, "added");
 
     map.dispose();
 
-    assert.equal(room.left, false);
+    assert.equal(room.leaves, 0);
   });
 
   it("confirms each local command to its history when the server echoes it", () => {
@@ -77,7 +77,7 @@ describe("SyncedVoxelMap", () => {
     map.edits.receipts.subscribe("confirmed", (change) => confirmed.push(change.command.action));
 
     map.voxels.world.placeVoxel("Ground", { position: { x: 0, y: 0, z: 0 }, blockId: 1 });
-    const sentCommand = room.sentCommands.at(-1);
+    const sentCommand = room.sent.at(-1);
     assert.ok(sentCommand);
     room.simulateCommand(sentCommand);
 
@@ -90,7 +90,7 @@ describe("SyncedVoxelMap", () => {
     const map = new SyncedVoxelMap(room);
     room.simulateSnapshot(kSnapshot);
     map.voxels.world.addLayer("Ground");
-    room.simulateCommand(room.sentCommands[0]);
+    room.simulateCommand(room.sent[0]);
     const groundLayer = map.voxels.world.findLayer("Ground");
     assert.ok(groundLayer);
     const layerId = groundLayer.id;
@@ -109,7 +109,7 @@ describe("SyncedVoxelMap", () => {
         flipZ: false
       }
     });
-    const sentCommand = room.sentCommands.at(-1);
+    const sentCommand = room.sent.at(-1);
     assert.ok(sentCommand);
     room.simulateCommand(sentCommand);
 
@@ -131,7 +131,7 @@ describe("SyncedVoxelMap", () => {
     });
 
     assert.equal(step, null);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
     map.dispose();
   });
 
@@ -145,7 +145,7 @@ describe("SyncedVoxelMap", () => {
       blocksets: []
     });
 
-    assert.equal(room.sentCommands.at(-1)?.action, "world-replace");
+    assert.equal(room.sent.at(-1)?.action, "world-replace");
     assert.deepEqual(
       map.voxels.blocksets.definitions().map(({ id }) => id),
       ["stone"]

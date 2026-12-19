@@ -100,7 +100,7 @@ describe("PixelStrokeGhostSync — local strokes", () => {
     host.onStrokeProgress?.([kPixel]);
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{
+    assert.deepStrictEqual(room.presencePatches, [{
       strokeGhost: { from: 0, spans: [{ color: kRed, xy: [1, 2] }] }
     }]);
   });
@@ -116,7 +116,7 @@ describe("PixelStrokeGhostSync — local strokes", () => {
     host.onStrokeProgress?.([redPixel(0), redPixel(1), redPixel(2)]);
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [
+    assert.deepStrictEqual(room.presencePatches, [
       { strokeGhost: { from: 0, spans: [{ color: kRed, xy: [0, 0] }] } },
       {
         strokeGhost: {
@@ -138,7 +138,7 @@ describe("PixelStrokeGhostSync — local strokes", () => {
     host.onStrokeProgress?.([redPixel(0), redPixel(2)]);
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates.at(-1), {
+    assert.deepStrictEqual(room.presencePatches.at(-1), {
       strokeGhost: { from: 0, spans: [{ color: kRed, xy: [0, 0, 2, 0] }] }
     });
   });
@@ -150,7 +150,7 @@ describe("PixelStrokeGhostSync — local strokes", () => {
     host.onStrokeProgress?.([]);
     await nextFrame();
 
-    assert.deepStrictEqual(room.presenceUpdates, [{ strokeGhost: null }]);
+    assert.deepStrictEqual(room.presencePatches, [{ strokeGhost: null }]);
   });
 });
 

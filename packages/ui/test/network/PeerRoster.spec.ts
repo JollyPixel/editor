@@ -44,7 +44,7 @@ describe("PeerRoster", () => {
     const harness = createRosterHarness();
     harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.strictEqual(harness.peers().length, 2);
     assert.strictEqual(harness.peers()[1].displayName, "Alan");
@@ -172,7 +172,7 @@ describe("PeerRoster", () => {
     const harness = createRosterHarness();
     harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
 
-    harness.emit("sync");
+    harness.sync();
 
     assert.deepStrictEqual(readMessages(harness.log), []);
   });
@@ -180,7 +180,7 @@ describe("PeerRoster", () => {
   test("says nothing about the local peer", () => {
     const harness = createRosterHarness();
 
-    harness.emit("peer-joined", { clientId: harness.room.clientId });
+    harness.emit("peer-joined", { clientId: "local" });
 
     assert.deepStrictEqual(readMessages(harness.log), []);
   });

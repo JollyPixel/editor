@@ -64,7 +64,7 @@ export class ScriptSession {
   ): number {
     const messages = this.server.take<ScriptSnapshot>(peer.clientId);
     for (const message of messages) {
-      peer.room.deliver(message);
+      peer.room.receive(message);
     }
 
     return messages.length;

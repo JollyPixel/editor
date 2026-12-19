@@ -29,7 +29,7 @@ class SelectionRoom extends MockRoom {
     super.updatePresence(patch);
     this.presence = { ...this.presence, ...patch };
     if (this.target !== undefined) {
-      this.target.addPeer(this.clientId, { presence: this.presence });
+      this.target.seedPeer(this.clientId, { presence: this.presence });
       this.target.emit("peer-presence", { clientId: this.clientId, patch });
     }
   }

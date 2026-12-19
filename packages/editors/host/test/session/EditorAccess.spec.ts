@@ -11,10 +11,10 @@ import {
   defineCapabilities
 } from "@jolly-pixel/network/client";
 import type { NotificationInit } from "@jolly-pixel/ui";
+import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import { EditorAccess } from "#src/session/EditorAccess.ts";
-import { FakeRoom } from "../helpers/rooms.ts";
 
 // CONSTANTS
 const kTable = new CapabilityTable(defineCapabilities<"edited">()([
@@ -26,7 +26,7 @@ const kTable = new CapabilityTable(defineCapabilities<"edited">()([
 ]));
 
 function editorAccess() {
-  const target = new FakeRoom("target");
+  const target = new FakeRoom({ id: "target" });
   const notified: NotificationInit[] = [];
   const access = new EditorAccess({
     target,
@@ -63,7 +63,7 @@ describe("EditorAccess", () => {
   test("a burst of refused writes across rooms raises one notification until the quiet period ends", (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const { target, access, notified } = editorAccess();
-    const dependency = new FakeRoom("dependency");
+    const dependency = new FakeRoom({ id: "dependency" });
     access.target(kTable);
     access.follow(dependency, kTable);
 

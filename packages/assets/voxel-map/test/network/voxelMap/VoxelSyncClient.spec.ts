@@ -74,9 +74,9 @@ describe("VoxelSyncClient — local commands", () => {
       blockId: 1
     });
 
-    assert.equal(room.sentCommands.length, 1);
-    assert.equal(room.sentCommands[0].action, "voxel-set");
-    assert.equal(room.sentCommands[0].clientId, "client-A");
+    assert.equal(room.sent.length, 1);
+    assert.equal(room.sent[0].action, "voxel-set");
+    assert.equal(room.sent[0].clientId, "client-A");
   });
 
   it("sends a whole transaction as one patch per layer", () => {
@@ -94,7 +94,7 @@ describe("VoxelSyncClient — local commands", () => {
     });
 
     assert.deepEqual(
-      room.sentCommands.map(({ action }) => action),
+      room.sent.map(({ action }) => action),
       ["voxels-patched"]
     );
   });
@@ -107,7 +107,7 @@ describe("VoxelSyncClient — local commands", () => {
 
     document.world.addLayer("Layer1");
 
-    const cmd = room.sentCommands[0];
+    const cmd = room.sent[0];
     assert.equal(cmd.clientId, "client-B");
     assert.ok(cmd.timestamp >= before);
     assert.ok(cmd.timestamp <= Date.now());
@@ -123,7 +123,7 @@ describe("VoxelSyncClient — local commands", () => {
     document.world.addLayer("L3");
 
     assert.deepEqual(
-      room.sentCommands.map((command) => command.seq),
+      room.sent.map((command) => command.seq),
       [1, 2, 3]
     );
   });
@@ -137,7 +137,7 @@ describe("VoxelSyncClient — local commands", () => {
     document.world.addLayer("L1");
 
     assert.equal(received.length, 1);
-    assert.equal(room.sentCommands.length, 1);
+    assert.equal(room.sent.length, 1);
   });
 });
 
@@ -160,7 +160,7 @@ describe("VoxelSyncClient — remote commands", () => {
       groundLayer.voxelAt({ x: 5, y: 0, z: 5 })?.blockId,
       2
     );
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 
   it("applies a peer's patch to the document", () => {
@@ -179,7 +179,7 @@ describe("VoxelSyncClient — remote commands", () => {
     assert.ok(ground);
     assert.equal(ground.voxelAt({ x: 1, y: 0, z: 0 })?.blockId, 2);
     assert.equal(ground.voxelAt({ x: 3, y: 0, z: 0 })?.blockId, 4);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 
   it("notifies local listeners with a remote origin", () => {
@@ -223,7 +223,7 @@ describe("VoxelSyncClient — remote commands", () => {
     local.world.placeVoxel("Ground", { position: { x: 3, y: 1, z: 0 }, blockId: 2 });
 
     const template = local.world.templates.createFromLayer("Ground", { name: "One" });
-    for (const command of localRoom.sentCommands) {
+    for (const command of localRoom.sent) {
       remoteRoom.simulateCommand(JSON.parse(JSON.stringify(command)));
     }
 
@@ -260,7 +260,7 @@ describe("VoxelSyncClient — snapshot loading", () => {
 
     assert.deepEqual(document.blocksets.definitions().map(({ id }) => id), ["stone"]);
     assert.equal(document.world.findLayer("Ground"), undefined);
-    assert.equal(room.sentCommands.length, 0);
+    assert.equal(room.sent.length, 0);
   });
 });
 
@@ -272,8 +272,8 @@ describe("VoxelSyncClient — replaceWorld", () => {
     const data = makeEmptySnapshot();
     client.replaceWorld(data);
 
-    assert.equal(room.sentCommands.length, 1);
-    const cmd = room.sentCommands[0];
+    assert.equal(room.sent.length, 1);
+    const cmd = room.sent[0];
     assert.equal(cmd.action, "world-replace");
     assert.equal(cmd.clientId, "client-A");
     assert.ok(cmd.seq >= 1);
