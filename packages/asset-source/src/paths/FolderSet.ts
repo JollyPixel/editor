@@ -31,9 +31,12 @@ export class FolderSet implements Iterable<string> {
   addParents(
     assetPath: string
   ): this {
-    const segments = assetPath.split("/").slice(0, -1);
-    for (let index = 1; index <= segments.length; index++) {
-      this.#paths.add(segments.slice(0, index).join("/"));
+    for (
+      let end = assetPath.lastIndexOf("/");
+      end > 0 && !this.#paths.has(assetPath.slice(0, end));
+      end = assetPath.lastIndexOf("/", end - 1)
+    ) {
+      this.#paths.add(assetPath.slice(0, end));
     }
 
     return this;
@@ -42,7 +45,14 @@ export class FolderSet implements Iterable<string> {
   subtree(
     root: string
   ): string[] {
-    return this.toJSON().filter((folder) => isWithinFolder(folder, root));
+    const folders: string[] = [];
+    for (const folder of this.#paths) {
+      if (isWithinFolder(folder, root)) {
+        folders.push(folder);
+      }
+    }
+
+    return folders.sort();
   }
 
   prune(

@@ -55,7 +55,10 @@ segments, and rejects empty, absolute, directory and escaping paths.
 filesystem reads, existence checks, writes and deletes also resolve links
 before access, so a symlink or junction cannot redirect them outside the
 root, and a link or Windows short name cannot reach an ignored path under
-another name. `resolve(path)` only performs lexical path resolution; it does not make
+another name. A path whose real path equals its lexical one skips the second
+lookup of the root, so a root that is a link, or is spelled with another case
+or a Windows short name, pays that lookup on every operation.
+`resolve(path)` only performs lexical path resolution; it does not make
 that filesystem check.
 
 ```mermaid

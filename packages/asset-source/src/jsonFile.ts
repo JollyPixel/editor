@@ -2,6 +2,10 @@
 import type { AssetSource } from "./AssetSource.ts";
 import { AssetPathNotFoundError } from "./errors/AssetPathNotFoundError.ts";
 
+// CONSTANTS
+const kDecoder = new TextDecoder();
+const kEncoder = new TextEncoder();
+
 export async function readJsonFile(
   source: AssetSource,
   path: string
@@ -10,7 +14,7 @@ export async function readJsonFile(
     const raw = await source.read(path);
 
     return JSON.parse(
-      new TextDecoder().decode(raw)
+      kDecoder.decode(raw)
     );
   }
   catch (error) {
@@ -32,7 +36,7 @@ export function writeJsonFile(
 ): Promise<void> {
   return source.write(
     path,
-    new TextEncoder().encode(
+    kEncoder.encode(
       `${JSON.stringify(value, null, 2)}\n`
     )
   );

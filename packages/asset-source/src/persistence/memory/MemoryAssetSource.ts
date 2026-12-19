@@ -31,7 +31,7 @@ export class MemoryAssetSource implements AssetSource {
       throw new AssetPathNotFoundError(key);
     }
 
-    return Uint8Array.from(data);
+    return new Uint8Array(data);
   }
 
   async exists(
@@ -115,7 +115,7 @@ export class MemoryAssetSource implements AssetSource {
   ): void {
     this.#files.set(
       key,
-      Uint8Array.from(data)
+      new Uint8Array(data)
     );
     this.#folders.addParents(key);
   }

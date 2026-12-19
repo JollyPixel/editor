@@ -108,14 +108,14 @@ describe("FilesystemTree", () => {
       "keep/sprite.png",
       "skip/nested/sprite.png"
     ]);
-    const opendir = t.mock.method(fs, "opendir");
+    const readdir = t.mock.method(fs, "readdir");
 
     const files = await collect(
       tree(workspace.root, ["skip/**"]).files()
     );
 
     assert.deepEqual(files, ["keep/sprite.png"]);
-    const opened = opendir.mock.calls.map(
+    const opened = readdir.mock.calls.map(
       (call) => path.relative(workspace.root, String(call.arguments[0]))
     );
     assert.deepEqual(opened.sort(), ["", "keep"]);
@@ -128,14 +128,14 @@ describe("FilesystemTree", () => {
       "b/2.png",
       "c/3.png"
     ]);
-    const opendir = t.mock.method(fs, "opendir");
+    const readdir = t.mock.method(fs, "readdir");
 
     const iterator = tree(workspace.root).files();
     const first = await iterator.next();
     await iterator.return?.();
 
     assert.match(String(first.value), /^[abc]\/\d\.png$/);
-    assert.strictEqual(opendir.mock.callCount(), 2);
+    assert.strictEqual(readdir.mock.callCount(), 2);
     for (const directory of ["a", "b", "c"]) {
       await fs.rm(path.join(workspace.root, directory), {
         recursive: true

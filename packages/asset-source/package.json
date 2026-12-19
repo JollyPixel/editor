@@ -24,7 +24,8 @@
     "test-only": "node --import fake-indexeddb/auto --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test-types": "tstyche --tsconfig ./test/tsconfig.json",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
-    "lint": "oxlint src test"
+    "lint": "oxlint src test bench",
+    "bench": "jolly-bench"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
@@ -57,6 +58,7 @@
     "picomatch": "4.0.7"
   },
   "devDependencies": {
+    "@jolly-pixel/bench": "workspace:*",
     "@types/picomatch": "^4.0.3",
     "fake-indexeddb": "6.2.8"
   }
