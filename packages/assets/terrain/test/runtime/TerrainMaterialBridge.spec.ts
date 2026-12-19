@@ -6,6 +6,7 @@ import { setImmediate as settle } from "node:timers/promises";
 // Import Third-party Dependencies
 import {
   GROUND_MATERIAL,
+  type CliffSurface,
   type DecodedMaterialImage,
   type MaterialImage,
   type MaterialMap,
@@ -26,6 +27,7 @@ interface LabelledImage extends DecodedMaterialImage {
 class RecordingView {
   events: string[] = [];
   materialTextureSize = 1024;
+  cliff: CliffSurface | null = null;
 
   materialChanged(
     slot: number,
@@ -143,6 +145,19 @@ describe("TerrainMaterialBridge", () => {
     assert.deepEqual(released, ["rock"]);
     assert.ok(view.events.includes("removed 1"));
     assert.ok(!view.writes().includes("albedo 1 rock@1024"));
+  });
+
+  test("the cliff material reaches the view by its slot, and leaves it with the material", () => {
+    const { document, view, bridge } = bridgeSetup();
+    const rock = document.addMaterial({ albedo: texture("rock") });
+    assert.ok(rock !== null);
+    document.changeCliff({ material: rock, angle: 40 });
+    bridge.sync();
+    assert.deepEqual(view.cliff, { slot: 1, angle: 40 });
+
+    document.removeMaterial(rock);
+    bridge.sync();
+    assert.equal(view.cliff, null);
   });
 
   test("dispose releases every held image", () => {

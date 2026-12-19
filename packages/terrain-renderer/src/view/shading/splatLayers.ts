@@ -34,6 +34,7 @@ import {
   SPLAT_WEIGHT_ROW
 } from "../textures/ChunkTextureStore.ts";
 import { splatColorNode } from "./splatColors.ts";
+import { wrapped } from "./heightField.ts";
 
 // CONSTANTS
 export const SPLAT_CHANNEL_NAMES = ["x", "y", "z", "w"] as const;
@@ -43,6 +44,12 @@ const kSplatJitter = 0.9;
 const kSplatDimmed = 0.3;
 const kPureWeight = 254.5 / 255;
 const kWeightOffset = vec2(0, SPLAT_WEIGHT_ROW);
+const kOverviewCorners = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1]
+] as const;
 
 type FloatNode = Node<"float">;
 type IntNode = Node<"int">;
@@ -108,25 +115,62 @@ export function splatLayers(
 
     return sum.mul(step(MIN_SPLAT_WEIGHT, splatWeights));
   })();
-  const overviewPoint = round(world.div(OVERVIEW_SPACING));
-  const overviewTexel = overviewPoint.sub(
-    floor(overviewPoint.div(OVERVIEW_TEXTURE_SIZE)).mul(OVERVIEW_TEXTURE_SIZE)
-  );
-  const overviewSlot = textureLoad(textures.overview, ivec2(overviewTexel)).y;
+  const overview = overviewLayers(textures.overview, world);
   const interpolated = dot(smoothWeights, vec4(1)).greaterThan(MIN_SPLAT_WEIGHT);
 
   return SPLAT_CHANNEL_NAMES.map((channel, index) => {
-    const fallbackSlot = index === 0 ? round(overviewSlot) : float(0);
-
     return {
-      slot: select(loaded, round(splatIndices[channel].mul(255)), fallbackSlot),
+      slot: select(loaded, round(splatIndices[channel].mul(255)), overview[index].slot),
       weight: select(
         loaded,
         select(interpolated, smoothWeights[channel], splatWeights[channel]),
-        float(index === 0 ? 1 : 0)
+        overview[index].weight
       )
     };
   });
+}
+
+function overviewLayers(
+  overview: THREE.DataTexture,
+  world: Vec2Node
+): SplatLayer[] {
+  const gridSpace = world.div(OVERVIEW_SPACING);
+  const base = floor(gridSpace);
+  const blend = gridSpace.sub(base);
+  const corners = kOverviewCorners.map(([offsetX, offsetZ]) => {
+    const point = base.add(vec2(offsetX, offsetZ));
+    const texel = wrapped(point, OVERVIEW_TEXTURE_SIZE);
+    const shareX = offsetX === 0 ? float(1).sub(blend.x) : blend.x;
+    const shareZ = offsetZ === 0 ? float(1).sub(blend.y) : blend.y;
+
+    return {
+      slot: round(textureLoad(overview, ivec2(texel)).y),
+      share: shareX.mul(shareZ)
+    };
+  });
+
+  return corners.map(({ slot }, index) => {
+    const seenBefore = corners.slice(0, index).reduce<FloatNode>(
+      (seen, earlier) => max(seen, sameSlot(earlier.slot, slot)),
+      float(0)
+    );
+    const weight = corners.reduce<FloatNode>(
+      (sum, other) => sum.add(sameSlot(other.slot, slot).mul(other.share)),
+      float(0)
+    );
+
+    return {
+      slot,
+      weight: weight.mul(float(1).sub(seenBefore))
+    };
+  });
+}
+
+function sameSlot(
+  left: FloatNode,
+  right: FloatNode
+): FloatNode {
+  return float(1).sub(step(0.5, abs(left.sub(right))));
 }
 
 export function splatOverlay(

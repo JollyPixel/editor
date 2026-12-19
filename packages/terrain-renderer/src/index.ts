@@ -13,10 +13,17 @@ export {
   OVERVIEW_SAMPLE_COUNT
 } from "./terrain/grid/overviewGrid.ts";
 export {
+  chunkOverview,
   OverviewMap,
   type OverviewChunk,
+  type OverviewDetail,
   type OverviewReader
 } from "./terrain/OverviewMap.ts";
+export {
+  decodeOverviewDetail,
+  encodeOverviewDetail,
+  type EncodedOverviewDetail
+} from "./terrain/overviewDetailEntry.ts";
 export type { SampleBlock } from "./terrain/sampling/SampleBlock.ts";
 export {
   CHUNK_TIERS,
@@ -81,10 +88,14 @@ export type {
 } from "./terrain/TerrainEvents.ts";
 export * from "./terrain/ChunkPlacement.ts";
 export {
+  CLIFF_ANGLE_RANGE,
   DEFAULT_MATERIAL_PROPERTIES,
   DEFAULT_MATERIAL_TEXTURE_SIZE,
+  DEFAULT_TERRAIN_CLIFF,
   GROUND_MATERIAL,
   changedMaterialFields,
+  isCliffAngle,
+  sameCliff,
   MATERIAL_MAPS,
   MATERIAL_SLOT_COUNT,
   MATERIAL_TECHNIQUES,
@@ -94,6 +105,7 @@ export {
   type MaterialMap,
   type MaterialSurface,
   type MaterialTechnique,
+  type TerrainCliff,
   type TerrainMaterialChanges,
   type TerrainMaterialData,
   type TerrainMaterialField,
@@ -131,8 +143,11 @@ export {
 } from "./model/TerrainManifest.ts";
 export { InvalidTerrainEntryError } from "./model/errors/InvalidTerrainEntryError.ts";
 export {
+  STREAM_CORE_RADIUS,
+  STREAM_RADIUS,
   TerrainStream,
-  type ChunkSource
+  type ChunkSource,
+  type DetailThresholds
 } from "./stream/TerrainStream.ts";
 export * from "./brush/BrushDisc.ts";
 export * from "./brush/BrushShape.ts";
@@ -187,6 +202,7 @@ export {
   DEFAULT_WALKABLE_SLOPE,
   MAX_WALKABLE_SLOPE,
   TERRAIN_OVERLAYS,
+  type CliffSurface,
   type TerrainOverlay
 } from "./view/shading/terrainNodes.ts";
 export {

@@ -8,12 +8,19 @@ import {
 
 // Import Internal Dependencies
 import { ChunkPart } from "../ChunkPart.ts";
+import type { TerrainCommandFor } from "../types.ts";
 import { chunkImage } from "../TerrainImage.ts";
 import type {
   TerrainCommandSpec,
   TerrainCommandSpecs
 } from "./TerrainCommandSpec.ts";
 import { tileWrite } from "./TerrainWrite.ts";
+import {
+  currentOverviews,
+  decodeOverviewPatches,
+  editedOverviews,
+  writeOverviews
+} from "./overviewPatches.ts";
 import {
   patchedTile,
   patchedTiles,
@@ -24,10 +31,48 @@ import {
 
 // CONSTANTS
 export const PATCH_COMMANDS: TerrainCommandSpecs<TilePatchCommand["action"]> = {
-  "heights-patched": patchSpec("Sculpt", TILE_COMMANDS.heights),
+  "heights-patched": heightsSpec(patchSpec("Sculpt", TILE_COMMANDS.heights)),
   "splat-patched": patchSpec("Paint", TILE_COMMANDS.splat),
   "holes-patched": patchSpec("Edit holes", TILE_COMMANDS.holes)
 };
+
+function heightsSpec(
+  tiles: TerrainCommandSpec<TilePatchCommand<"heights">>
+): TerrainCommandSpec<TerrainCommandFor<"heights-patched">> {
+  return {
+    ...tiles,
+    accepts: (model, command) => {
+      const overviews = decodeOverviewPatches(command.overviews ?? []);
+
+      return (command.tiles.length > 0 || (overviews?.length ?? 0) > 0) &&
+        overviews !== null && overviews.every(({ coord }) => model.terrain.knows(coord)) &&
+        tiles.accepts(model, command);
+    },
+    apply: (model, command, loads) => {
+      tiles.apply(model, command, loads);
+      writeOverviews(model.terrain, decodeOverviewPatches(command.overviews ?? []) ?? []);
+    },
+    image: (model, command) => {
+      const overviews = (command.overviews ?? [])
+        .map(({ x, z }) => chunkImage(model.terrain, new ChunkCoord(x, z)));
+
+      return {
+        chunks: [...tiles.image(model, command).chunks ?? [], ...overviews]
+      };
+    },
+    invert: (model, command) => {
+      const [inverted] = tiles.invert(model, command);
+      const overviews = currentOverviews(model.terrain, command);
+
+      return [overviews.length === 0 ? inverted : { ...inverted, overviews }];
+    },
+    outside: (command, terrain) => {
+      const overviews = [...command.overviews ?? [], ...editedOverviews(command, terrain)];
+
+      return overviews.length === 0 ? null : { ...command, tiles: [], overviews };
+    }
+  };
+}
 
 function patchSpec<TName extends ChunkChannel>(
   label: string,

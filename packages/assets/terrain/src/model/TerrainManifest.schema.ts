@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   CHUNK_COORDINATE_RANGE,
+  CLIFF_ANGLE_RANGE,
   MATERIAL_SLOT_COUNT,
   MAX_POINTS_OF_INTEREST,
   MAX_TERRAIN_CHUNKS,
@@ -10,6 +11,7 @@ import {
   POI_PRIORITY,
   TERRAIN_TEXTURE_SIZES,
   type PointOfInterestProperties,
+  type TerrainCliff,
   type TerrainMaterialProperties
 } from "@jolly-pixel/terrain.renderer";
 import * as z from "zod/mini";
@@ -25,7 +27,15 @@ export const chunkCoordinateSchema = z.int().check(
   z.lte(CHUNK_COORDINATE_RANGE.max)
 );
 export const refinedTierSchema = z.optional(z.literal([2, 4]));
+export const overviewDetailSchema = z.optional(z.tuple([
+  z.number().check(z.gte(0)),
+  z.number().check(z.gte(0), z.lte(180))
+]));
 export const textureSizeSchema = z.literal(TERRAIN_TEXTURE_SIZES);
+export const cliffSchema = z.object({
+  material: z.nullable(z.string().check(z.minLength(1), z.maxLength(64))),
+  angle: z.number().check(z.gte(CLIFF_ANGLE_RANGE.min), z.lte(CLIFF_ANGLE_RANGE.max))
+}) satisfies z.ZodMiniType<TerrainCliff>;
 export const materialIdSchema = z.string().check(z.minLength(1), z.maxLength(64));
 export const poiIdSchema = z.string().check(z.minLength(1), z.maxLength(64));
 
@@ -36,7 +46,6 @@ export const materialPropertiesSchema = z.object({
   orm: kMaterialMap,
   height: kMaterialMap,
   tiling: z.number().check(z.gt(0), z.lte(1024)),
-  triplanar: z.boolean(),
   stochastic: z.boolean(),
   heightBlend: z.boolean(),
   displacementScale: z.number().check(z.gte(0))
@@ -71,6 +80,7 @@ export function buildManifestSchema<
       z: chunkCoordinateSchema,
       overview: z.optional(data),
       materials: z.optional(data),
+      detail: overviewDetailSchema,
       heights: z.optional(data),
       splat: z.optional(data),
       holes: z.optional(data),
@@ -81,6 +91,7 @@ export function buildManifestSchema<
       z.array(terrainMaterialSchema).check(z.maxLength(MAX_TERRAIN_MATERIALS))
     ),
     textureSize: z.optional(textureSizeSchema),
+    cliff: z.optional(cliffSchema),
     pointsOfInterest: z.optional(
       z.array(pointOfInterestSchema).check(z.maxLength(MAX_POINTS_OF_INTEREST))
     )

@@ -2,7 +2,8 @@
 import type {
   ChunkCoord,
   TerrainModel,
-  TerrainModelReader
+  TerrainModelReader,
+  TerrainReader
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
@@ -30,7 +31,7 @@ export interface TerrainCommandSpec<TCommand extends TerrainCommand> {
   invert(model: TerrainModelReader, command: TCommand): TerrainCommand[];
   writes(command: TCommand): TerrainWrite[];
   parts?(command: TCommand): ChunkPart[];
-  outside?(command: TCommand): TCommand | null;
+  outside?(command: TCommand, terrain: TerrainReader): TerrainCommand | null;
 }
 
 export type TerrainCommandSpecs<TAction extends TerrainCommandAction = TerrainCommandAction> = {

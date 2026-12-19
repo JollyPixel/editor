@@ -11,6 +11,7 @@ import {
 } from "#src/terrain/chunk/SplatMap.ts";
 import { SplatTexels } from "#src/terrain/chunk/SplatTexels.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
+import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/grid/overviewGrid.ts";
 import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 
 function uniformTile(
@@ -52,7 +53,7 @@ describe("Terrain splat", () => {
     const loaded = new ChunkCoord(0, 0);
     const unloaded = new ChunkCoord(1, 0);
     terrain.addChunk(loaded);
-    terrain.addUnloadedChunk(unloaded, new Float32Array(4));
+    terrain.addUnloadedChunk(unloaded, new Float32Array(OVERVIEW_SAMPLE_COUNT));
 
     assert.throws(
       () => terrain.writeSplatTile(new TileCoord(loaded, 5, 0, 2), uniformTile(1)),
@@ -65,7 +66,7 @@ describe("Terrain splat", () => {
     assert.equal(terrain.chunk(loaded)?.splat.dominantSlot(0, 32), 0);
   });
 
-  test("the overview keeps each 32 m point's dominant material as tiles are painted", () => {
+  test("the overview keeps each 16 m point's dominant material as tiles are painted", () => {
     const terrain = new Terrain();
     const coord = new ChunkCoord(0, 0);
     terrain.addChunk(coord);
@@ -75,24 +76,26 @@ describe("Terrain splat", () => {
 
     const materials = terrain.overview.materials(coord);
     assert.ok(materials);
-    assert.deepEqual([...materials], [0, 3, 0, 0]);
+    assert.deepEqual([...materials.subarray(0, 4)], [0, 6, 3, 0]);
+    assert.ok(materials.subarray(4).every((slot) => slot === 0));
   });
 
   test("a chunk loaded from its heights keeps the overview's materials until its splat loads", () => {
     const terrain = new Terrain();
     const coord = new ChunkCoord(0, 0);
-    terrain.addUnloadedChunk(coord, new Float32Array(4), new Uint8Array([4, 4, 2, 2]));
+    const stored = new Uint8Array(OVERVIEW_SAMPLE_COUNT).map((_, index) => (index < 8 ? 4 : 2));
+    terrain.addUnloadedChunk(coord, new Float32Array(OVERVIEW_SAMPLE_COUNT), stored);
     terrain.writeOverviewSplatTile(TileCoord.fromIndex(coord, 0), uniformTile(8));
 
     terrain.loadChunk(coord, { heights: new Float32Array(64 * 64) });
     const materials = terrain.overview.materials(coord);
     assert.ok(materials);
-    assert.deepEqual([...materials], [8, 4, 2, 2]);
+    assert.deepEqual([...materials], [8, ...stored.subarray(1)]);
 
     terrain.loadSplat(coord, SplatTexels.uniform(SPLAT_TEXEL_COUNT, 1));
     const splatted = terrain.overview.materials(coord);
     assert.ok(splatted);
-    assert.deepEqual([...splatted], [1, 1, 1, 1]);
+    assert.ok(splatted.every((slot) => slot === 1));
   });
 
   test("a chunk whose splat loaded first keeps it when its heights load after", () => {
@@ -108,7 +111,7 @@ describe("Terrain splat", () => {
     assert.equal(chunk.splat.dominantSlot(40, 90), 3);
     const materials = terrain.overview.materials(coord);
     assert.ok(materials);
-    assert.deepEqual([...materials], [3, 3, 3, 3]);
+    assert.ok(materials.every((slot) => slot === 3));
     assert.equal(terrain.sampleAt(10, 10), 7);
   });
 });

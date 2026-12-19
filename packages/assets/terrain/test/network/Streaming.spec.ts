@@ -135,9 +135,10 @@ describe("terrain streaming", () => {
       assert.equal(far.document.terrain.has(chunkAt(1)), false);
       const samples = far.document.terrain.overview.samples(chunkAt(1));
       assert.ok(samples);
-      assert.equal(samples[0], 5);
+      assert.deepEqual(samples, server.state.terrain.overview.samples(chunkAt(1)));
+      assert.equal(Math.max(...samples), 7);
       const tileCounts = received.map((command) => "tiles" in command && command.tiles.length);
-      assert.deepEqual(tileCounts, [1]);
+      assert.deepEqual(tileCounts, [0, 0]);
 
       far.document.stream.follow(chunkAt(1));
       await route();
@@ -157,13 +158,12 @@ describe("terrain streaming", () => {
       await server.receive("X", networkCommand(painted, { clientId: "X" }));
       await route();
 
-      const materials = far.document.terrain.overview.materials(chunkAt(1));
-      assert.ok(materials);
-      assert.deepEqual([...materials], [6, 0, 0, 0]);
-      assert.deepEqual(received.map((command) => "tiles" in command && command.tiles.length), [1]);
-      const previewMaterials = far.preview.terrain.overview.materials(chunkAt(1));
-      assert.ok(previewMaterials);
-      assert.deepEqual([...previewMaterials], [6, 0, 0, 0]);
+      const expected = server.state.terrain.overview.materials(chunkAt(1));
+      assert.ok(expected);
+      assert.deepEqual([expected[kOverviewTile], expected[kInnerTile]], [6, 9]);
+      assert.deepEqual(far.document.terrain.overview.materials(chunkAt(1)), expected);
+      assert.deepEqual(received.map((command) => "tiles" in command && command.tiles.length), [2]);
+      assert.deepEqual(far.preview.terrain.overview.materials(chunkAt(1)), expected);
 
       far.document.stream.follow(chunkAt(1));
       await route();

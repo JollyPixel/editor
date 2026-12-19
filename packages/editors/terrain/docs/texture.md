@@ -116,11 +116,40 @@ technical name in each tooltip:
 
 - **Maps**: Color (albedo), Bumps (normal), Surface (ORM) and Height. Each map
   can be picked, replaced by a dropped image, or cleared.
-- **Look**: Wrap steep slopes (triplanar), Hide repetition (stochastic
-  tiling) and Blend by height (height blending).
+- **Look**: Hide repetition (stochastic tiling) and Blend by height (height
+  blending).
 
-The terrain's texture size sits above the grid, in the Materials folder. Every
-change goes through the terrain's undo history.
+The terrain's texture size, its cliff material and the cliff angle sit above
+the grid, in the Materials folder. Every change goes through the terrain's
+undo history.
+
+### Steep walls
+
+Everything the shader reads by ground position is stored as seen from above:
+paint per 0.5 m texel, slope and lighting normal per height sample. A
+near-vertical wall covers almost no ground, so each of these is stretched
+from its top edge to its foot, which shows as vertical streaks. The shader
+takes the wall's shape from the drawn mesh instead:
+
+- **Lighting.** Each vertex carries the normal of the drawn surface around
+  it. Between 50° and 65° of drawn slope, the lighting normal fades from the
+  heightmap's to that one, so walls keep detailed lighting where they lean
+  back and smooth lighting where they stand upright.
+- **Projection.** Textures are projected by the facing of the drawn triangle,
+  as described under Techniques.
+- **Paint.** The cliff material below replaces the paint on walls.
+
+### Cliffs
+
+The terrain's **cliff material** replaces the paint on slopes past the
+**cliff angle**, 20° to 85°, 50° by default, fading in over 4° on each side
+of it. The slope is the steeper of the heightmap's and the drawn surface's,
+so a cliff drawn as a gentle slope far away, and a wall a coarse level of
+detail draws over flat ground, both show the cliff material. **None**, the
+default, keeps the paint on every slope. A cliff
+material that is deleted counts as none; undoing the deletion brings it back.
+The cliff material is saved with the terrain, under `cliff` in the terrain
+file, only when it differs from the default.
 
 ## Splat
 
@@ -140,7 +169,7 @@ tile's texels must each weigh 255 in total, or the tile is refused and the
 author gets the tile's current splat back. Undoing a chunk's removal brings
 its paint back.
 
-The overview keeps, for each 32 m point, the material with the highest weight
+The overview keeps, for each 16 m point, the material with the highest weight
 in the texel there. The asset file and the room snapshot list them per
 chunk, so a far peer colours its horizon without loading the chunk, and
 members that have not subscribed to a painted chunk receive only the tiles
@@ -155,8 +184,9 @@ number of materials in the terrain; a slot whose material was deleted adds
 nothing, and the other weights are renormalised. The texel that picks the four
 materials is offset by smooth world-space noise, so where the set of materials
 changes, the edge reads as a wavy line instead of the texel grid. A pixel on
-an unloaded chunk draws the dominant material of the nearest 32 m overview
-point.
+an unloaded chunk blends the dominant materials of its four nearest 16 m
+overview points by distance, so far ground shows soft transitions instead of
+16 m squares.
 
 Splat is stored per texel, not per vertex, so it does not change with the LoD.
 
@@ -169,12 +199,14 @@ Splat is stored per texel, not per vertex, so it does not change with the LoD.
 
 ## Techniques
 
+Every material is projected triplanar on slopes steeper than about 18°: along
+X, Y and Z, blended by the facing of the drawn triangle, so cliffs do not
+stretch at any level of detail, even where a coarse level leans differently
+from the heightmap. Flatter ground keeps the single top-down projection.
+Normal maps are blended per projection with a whiteout blend.
+
 Each material can turn on:
 
-- **Triplanar.** Projects the material along X, Y and Z and blends by the
-  normal, so cliffs do not stretch. It starts on slopes steeper than about
-  18°; flatter ground keeps the single top-down projection. Normal maps are
-  blended per projection with a whiteout blend.
 - **Stochastic tiling.** Splits each repeat into a triangle grid, about three
   cells per repeat, and samples the material at a random offset per cell,
   blending the three cells around the pixel. A repeating texture then shows
@@ -185,11 +217,18 @@ Each material can turn on:
   soft fade. It applies to a texel when one of its materials uses it and has
   a height map; the others count as flat ground at mid height.
 
-The shader branches per slot: a slot with no weight at a texel samples
-nothing, and a technique costs only where its material is among the four at
-that texel. Grass with stochastic tiling and rock with triplanar pay for each
-technique only where they show. Triplanar with stochastic tiling is the
-dearest: nine samples per map.
+The shader branches per slot: a slot under 3% of a pixel's blend samples
+nothing, a technique costs only where its material is among the four at that
+texel, and triplanar costs only on steep pixels. A projection or a stochastic
+cell under 4% of its blend is skipped too and the rest renormalized, so a
+steep pixel of a material with stochastic tiling, the dearest, takes nine
+samples per map only where three projections and three cells all show.
+
+Every painted texel is tinted by two octaves of world-space noise, about
+50 m and 200 m wide, brightening or darkening it by up to 20%, so a
+material's repeat does not read as a uniform carpet from far away. Material
+textures are sampled with 16× anisotropic filtering, so ground seen at a
+grazing angle stays sharp.
 
 ## Overlays
 

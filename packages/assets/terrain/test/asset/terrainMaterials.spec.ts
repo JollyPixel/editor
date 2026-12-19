@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { InvalidAssetFileError } from "@jolly-pixel/asset-server";
 import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
 import {
+  CLIFF_ANGLE_RANGE,
   DEFAULT_MATERIAL_TEXTURE_SIZE,
+  DEFAULT_TERRAIN_CLIFF,
   GROUND_MATERIAL,
   MAX_TERRAIN_MATERIALS
 } from "@jolly-pixel/terrain.renderer";
@@ -115,5 +117,34 @@ describe("terrain materials", () => {
       room.take("A").map(({ type }) => type),
       ["command", "snapshot", "snapshot"]
     );
+  });
+
+  test("the cliff material is saved with the terrain, and an angle out of range is refused", async() => {
+    const handler = terrainAssetKind();
+    const room = new LiveAssetRoom(handler);
+    const cliff = { material: "rock", angle: 35 };
+    await room.receive("A", networkCommand({ action: "cliff-changed", cliff }));
+    await assert.rejects(room.receive("A", networkCommand({
+      action: "cliff-changed",
+      cliff: { material: "rock", angle: CLIFF_ANGLE_RANGE.max + 1 }
+    })), /does not parse/);
+
+    const loaded = handler.create("copy");
+    handler.load(loaded, await handler.serialize(room.state));
+
+    assert.deepEqual(loaded.materials.cliff, cliff);
+  });
+
+  test("a terrain saved without a cliff material loads with none", () => {
+    const handler = terrainAssetKind();
+    const model = handler.create("asset");
+    model.materials.cliff = { material: "rock", angle: 35 };
+
+    handler.load(model, TERRAIN_FILE.encode({
+      version: TERRAIN_FILE_VERSION,
+      chunks: [{ x: 0, z: 0 }]
+    }));
+
+    assert.deepEqual(model.materials.cliff, DEFAULT_TERRAIN_CLIFF);
   });
 });

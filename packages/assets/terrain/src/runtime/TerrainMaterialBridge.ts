@@ -24,7 +24,7 @@ export interface TerrainMaterialBridgeOptions {
   materials: TerrainMaterialsReader;
   view: Pick<
     TerrainView,
-    "materialTextureSize" | "materialChanged" | "materialRemoved" | "writeMaterialMap"
+    "materialTextureSize" | "materialChanged" | "materialRemoved" | "writeMaterialMap" | "cliff"
   >;
   images: MaterialImages;
   decode?(bytes: Uint8Array, size: number): Promise<DecodedMaterialImage>;
@@ -91,7 +91,6 @@ export class TerrainMaterialBridge {
       this.#slots.add(material.slot);
       view.materialChanged(material.slot, {
         tiling: material.tiling,
-        triplanar: material.triplanar,
         stochastic: material.stochastic,
         heightBlend: material.heightBlend
       });
@@ -99,6 +98,9 @@ export class TerrainMaterialBridge {
         this.#assign(material.slot, map, material[map]?.id ?? null);
       }
     }
+    const { cliff } = materials;
+    const cliffMaterial = cliff.material === null ? undefined : materials.material(cliff.material);
+    view.cliff = cliffMaterial === undefined ? null : { slot: cliffMaterial.slot, angle: cliff.angle };
   }
 
   dispose(): void {

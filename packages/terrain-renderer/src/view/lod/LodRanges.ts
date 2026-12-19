@@ -2,42 +2,44 @@
 export const LEAF_NODE_SIZE = 32;
 export const LOD_LEVELS = 6;
 export const REGION_SIZE = LEAF_NODE_SIZE * 2 ** (LOD_LEVELS - 1);
+export const NODE_RESOLUTION = LEAF_NODE_SIZE;
+export const LEAF_SPACING = LEAF_NODE_SIZE / NODE_RESOLUTION;
 
 export interface LodRangesOptions {
   /**
-   * Distance in metres within which leaves are drawn; each coarser level
-   * doubles it. At least twice the leaf size.
+   * Distance in metres within which leaves are drawn. At least twice the
+   * leaf size.
    * @default 80
    */
   leafRange?: number;
   /**
-   * Fraction of each level's distance band, at its far end, over which
-   * vertices morph toward the coarser level. Between 0 and 1, exclusive.
-   * @default 0.3
+   * Factor from one level's distance to the next coarser one's; above 2,
+   * coarse levels keep their detail farther. Between 2 and 4.
+   * @default 2
    */
-  morphRatio?: number;
+  rangeRatio?: number;
 }
 
 export class LodRanges {
   readonly leafRange: number;
-  readonly morphRatio: number;
+  readonly rangeRatio: number;
 
   constructor(
     options: LodRangesOptions = {}
   ) {
     const {
       leafRange = 80,
-      morphRatio = 0.3
+      rangeRatio = 2
     } = options;
     if (!(leafRange >= LEAF_NODE_SIZE * 2)) {
       throw new RangeError(`leafRange must be at least ${LEAF_NODE_SIZE * 2} m, got ${leafRange}.`);
     }
-    if (!(morphRatio > 0 && morphRatio < 1)) {
-      throw new RangeError(`morphRatio must lie in (0, 1), got ${morphRatio}.`);
+    if (!(rangeRatio >= 2 && rangeRatio <= 4)) {
+      throw new RangeError(`rangeRatio must lie in [2, 4], got ${rangeRatio}.`);
     }
 
     this.leafRange = leafRange;
-    this.morphRatio = morphRatio;
+    this.rangeRatio = rangeRatio;
   }
 
   get rootLevel(): number {
@@ -53,20 +55,6 @@ export class LodRanges {
   range(
     level: number
   ): number {
-    return this.leafRange * 2 ** level;
-  }
-
-  morphStart(
-    level: number
-  ): number {
-    const near = level <= 0 ? 0 : this.range(level - 1);
-
-    return near + (this.range(level) - near) * (1 - this.morphRatio);
-  }
-
-  morphEnd(
-    level: number
-  ): number {
-    return this.range(level);
+    return this.leafRange * this.rangeRatio ** level;
   }
 }

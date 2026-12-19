@@ -11,11 +11,6 @@ import {
   TILE_SAMPLES,
   type ChunkTier
 } from "../grid/ChunkGrid.ts";
-import {
-  OVERVIEW_SAMPLE_COUNT,
-  OVERVIEW_SAMPLES,
-  OVERVIEW_SPACING
-} from "../grid/overviewGrid.ts";
 import { ChunkContents } from "./ChunkContents.ts";
 import {
   HEIGHT_RANGE,
@@ -110,20 +105,6 @@ export class TerrainChunk {
       splat: this.splat.copy(),
       holes: this.holes.empty ? undefined : this.holes.copy()
     });
-  }
-
-  overviewSamples(): Float32Array {
-    const samples = new Float32Array(OVERVIEW_SAMPLE_COUNT);
-    for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
-      for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
-        samples[row * OVERVIEW_SAMPLES + column] = this.height(
-          column * OVERVIEW_SPACING,
-          row * OVERVIEW_SPACING
-        );
-      }
-    }
-
-    return samples;
   }
 
   tileHeights(

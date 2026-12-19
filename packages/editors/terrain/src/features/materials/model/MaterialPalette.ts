@@ -9,6 +9,7 @@ import {
   MATERIAL_MAPS,
   type MaterialMap,
   type MaterialTechnique,
+  type TerrainCliff,
   type TerrainMaterialChanges,
   type TerrainMaterialMap,
   type TerrainTextureSize
@@ -41,7 +42,7 @@ export interface TextureFile {
 export interface MaterialPaletteOptions {
   document: Pick<
     TerrainDocument,
-    "materials" | "addMaterial" | "updateMaterial" | "removeMaterial" | "changeTextureSize"
+    "materials" | "addMaterial" | "updateMaterial" | "removeMaterial" | "changeTextureSize" | "changeCliff"
   >;
   selection: Pick<MaterialSelection, "select">;
   history: Pick<TerrainHistory, "record">;
@@ -171,6 +172,12 @@ export class MaterialPalette {
     size: TerrainTextureSize
   ): boolean {
     return this.#record((document) => document.changeTextureSize(size));
+  }
+
+  changeCliff(
+    cliff: TerrainCliff
+  ): boolean {
+    return this.#record((document) => document.changeCliff(cliff));
   }
 
   #add(

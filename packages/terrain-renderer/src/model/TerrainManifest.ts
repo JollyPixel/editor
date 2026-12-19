@@ -9,12 +9,20 @@ import { ChunkCoord } from "../terrain/grid/ChunkCoord.ts";
 import type { ChunkTier } from "../terrain/grid/ChunkGrid.ts";
 import { OVERVIEW_SAMPLE_COUNT } from "../terrain/grid/overviewGrid.ts";
 import type { OverviewChunk } from "../terrain/OverviewMap.ts";
+import {
+  decodeOverviewDetail,
+  encodeOverviewDetail,
+  type EncodedOverviewDetail
+} from "../terrain/overviewDetailEntry.ts";
 import type { Terrain } from "../terrain/Terrain.ts";
 import { InvalidTerrainEntryError } from "./errors/InvalidTerrainEntryError.ts";
 import {
   DEFAULT_MATERIAL_TEXTURE_SIZE,
+  DEFAULT_TERRAIN_CLIFF,
   GROUND_MATERIAL,
+  sameCliff,
   TerrainMaterials,
+  type TerrainCliff,
   type TerrainMaterialData,
   type TerrainTextureSize
 } from "./TerrainMaterials.ts";
@@ -35,6 +43,7 @@ export interface ChunkEntry {
   z: number;
   overview?: Uint8Array;
   materials?: Uint8Array;
+  detail?: EncodedOverviewDetail;
   heights?: Uint8Array;
   splat?: Uint8Array;
   holes?: Uint8Array;
@@ -46,6 +55,7 @@ export interface TerrainManifest {
   chunks: ChunkEntry[];
   materials?: TerrainMaterialData[];
   textureSize?: TerrainTextureSize;
+  cliff?: TerrainCliff;
   pointsOfInterest?: PointOfInterestData[];
 }
 
@@ -93,7 +103,9 @@ export function loadTerrainSnapshot(
         new Float32Array(OVERVIEW_SAMPLE_COUNT) :
         present(decodeHeightBytes(overview, OVERVIEW_SAMPLE_COUNT), coord, "has invalid heights");
 
-      return (terrain) => terrain.addUnloadedChunk(coord, samples, materials);
+      const detail = decodeOverviewDetail(entry.detail);
+
+      return (terrain) => terrain.addUnloadedChunk(coord, samples, materials, detail);
     }
 
     const contents = present(ChunkContents.decode(coord, entry), coord, kInvalidContents);
@@ -112,6 +124,7 @@ function capture(
   entry: (overview: OverviewChunk, chunk: TerrainChunk | undefined) => ChunkEntry
 ): TerrainManifest {
   const points = pointsOfInterest.pointsOfInterest();
+  const { cliff } = materials;
 
   return {
     chunks: Array.from(
@@ -120,12 +133,13 @@ function capture(
     ),
     materials: materials.materials(),
     textureSize: materials.textureSize,
+    ...(sameCliff(cliff, DEFAULT_TERRAIN_CLIFF) ? {} : { cliff }),
     ...(points.length === 0 ? {} : { pointsOfInterest: points })
   };
 }
 
 function overviewEntry(
-  { coord, samples, materials }: OverviewChunk,
+  { coord, samples, materials, detail }: OverviewChunk,
   chunk: TerrainChunk | undefined
 ): ChunkEntry {
   const tier = chunk?.tier ?? 1;
@@ -135,6 +149,7 @@ function overviewEntry(
     z: coord.z,
     overview: encodeHeightBytes(samples),
     materials,
+    ...encodeOverviewDetail(detail),
     ...(chunk === undefined || chunk.holes.empty ? {} : { hasHoles: true }),
     ...(tier === 1 ? {} : { tier })
   };
@@ -158,7 +173,8 @@ function load(
   const materials = new TerrainMaterials();
   materials.load(
     manifest.materials ?? [GROUND_MATERIAL],
-    manifest.textureSize ?? DEFAULT_MATERIAL_TEXTURE_SIZE
+    manifest.textureSize ?? DEFAULT_MATERIAL_TEXTURE_SIZE,
+    manifest.cliff ?? DEFAULT_TERRAIN_CLIFF
   );
   const points = new TerrainPointsOfInterest();
   points.load(manifest.pointsOfInterest ?? []);
@@ -167,7 +183,7 @@ function load(
   for (const place of placements) {
     place(model.terrain);
   }
-  model.materials.load(materials.materials(), materials.textureSize);
+  model.materials.load(materials.materials(), materials.textureSize, materials.cliff);
   model.pointsOfInterest.load(points.pointsOfInterest());
 }
 

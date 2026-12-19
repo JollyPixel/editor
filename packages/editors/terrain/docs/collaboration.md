@@ -19,6 +19,7 @@ correction.
 | `material-updated` | A material ID and only the fields that changed |
 | `material-removed` | A material ID |
 | `texture-size-changed` | The terrain's material texture size |
+| `cliff-changed` | The terrain's cliff material ID, or `null`, and its angle in degrees |
 | `poi-added` | A point of interest, with its ID |
 | `poi-updated` | A point-of-interest ID and only the fields that changed |
 | `poi-removed` | A point-of-interest ID |
@@ -62,7 +63,8 @@ so two peers renaming a material and changing its tiling both land.
 `material-added` and `material-removed` hold `material:<id>` and every field
 key. An update that reaches the room after the material's removal is refused,
 so a delete wins over a
-concurrent update. `texture-size-changed` holds `terrain:texture-size`.
+concurrent update. `texture-size-changed` holds `terrain:texture-size`, and
+`cliff-changed` holds `terrain:cliff:material` and `terrain:cliff:angle`.
 
 ## Strokes
 
@@ -91,8 +93,8 @@ radii.
   region is the square of chunks within that many chunks of the centre on
   each axis.
 - Stream radius: 8 chunks (`STREAM_RADIUS`), measured from the centre
-  chunk as a circle. It decides which chunks are loaded; see
-  [Streaming](#streaming).
+  chunk as a circle, 6 of them always loaded. It decides which chunks are
+  loaded; see [Streaming](#streaming).
 
 What a peer receives about someone else's stroke depends on where it is:
 
@@ -100,7 +102,7 @@ What a peer receives about someone else's stroke depends on where it is:
 |---|---|
 | Near: presence region overlaps the edited chunks | Brush ring, live patches, commit |
 | Far: chunks loaded, outside the presence radius | The commit only, applied when the stroke ends |
-| Chunks not loaded | The commit's tiles that hold overview samples. The chunk's state arrives when the peer subscribes. |
+| Chunks not loaded | The edited chunks' new overview samples, computed by the server. The chunk's state arrives when the peer subscribes. |
 
 The roster and camera frustums from `@jolly-pixel/editor.host` stay
 room-wide.
@@ -177,32 +179,51 @@ holds heights only for the loaded ones. `TerrainDocument.stream`
 decides which chunks are loaded.
 
 - The editor calls `stream.follow(centre)` when its camera enters another
-  chunk. Known chunks within the stream radius of the centre are subscribed,
-  nearest first. Loaded chunks farther than the radius plus one are unloaded
-  and unsubscribed, so a camera on a chunk border does not make them
-  flicker.
-- A view holds at most 256 chunk layers, the WebGPU default for texture
-  arrays. A circle of 8 chunks holds about 200.
+  chunk. Known chunks within 6 chunks of the centre (`STREAM_CORE_RADIUS`)
+  are subscribed, nearest first, and unloaded past 7, so a camera on a chunk
+  border does not make them flicker.
+- A view holds one texture layer per loaded chunk. The editor asks the GPU for
+  up to 1024 layers (`MAX_CHUNK_CAPACITY`) and falls back to 256, the WebGPU
+  default; `stream.capacity` follows the view's `chunkCapacity`. At most 32
+  chunks are requested at once and more follow as each arrives, so a large
+  capacity never floods the connection. The core circle holds about 115; the
+  stream fills the others by
+  rank: the chunks of points of interest first, by priority, then the ring out
+  to the stream radius (8 chunks, unloaded past 9) together with any farther
+  chunk whose overview loses more than the detail thresholds, ranked by height
+  lost per metre of distance, so a far spire outranks a flat chunk at the
+  ring's edge. A loaded chunk counts 25% more, so the set does not flicker.
+- `stream.detailThresholds` holds that height, in metres, and angle, in
+  degrees; both default to Infinity, which streams no far chunk for its
+  detail. The editor leaves them off, so far chunks show their overview.
 - A chunk loads when its part arrives, outside any snapshot. Unloading drops
   its heights and keeps its overview samples.
 - A chunk a peer adds is loaded with the heights in `chunk-added`. The stream
   subscribes to it when it lies within the radius, and unloads it otherwise.
 - The room sends `heights-patched` whole to the members subscribed to its
-  chunks. The others receive `outside(command)`: the same command cut down to
-  the tiles that hold overview samples, tiles 0, 2, 8 and 10 of a ×1 chunk,
-  or nothing when no such tile changed. `splat-patched` is cut the same way,
-  since the same tile indices hold the overview's dominant materials. A client
-  applies the tiles of an unloaded chunk to its overview only. The overview
-  ignores holes, so the others receive nothing of `holes-patched`. A tier
-  change keeps every overview sample, so they receive nothing of
-  `tier-changed` either. `chunk-added`, `chunk-removed`, the
+  chunks. The others receive `outside(command)`: a `heights-patched` with no
+  tiles and an `overviews` list holding each edited chunk's new 4×4 overview
+  samples. The server computes them from its copy of the chunk with the
+  command's tiles written in, since a peer without the chunk cannot derive
+  them from a few tiles. A `tier-changed` reaches them the same way, as the
+  new heights' overview samples. A client writes `overviews` only to chunks it
+  has not loaded. `splat-patched` is cut down to the tiles holding overview
+  points, every ×1 tile at 16 m spacing, since tile 0's texel is the
+  overview's dominant material. The overview ignores holes, so the others
+  receive nothing of `holes-patched`. `chunk-added`, `chunk-removed`, the
   material and the point-of-interest commands go to every member.
+- An import sends, after a chunk's heights, a tile-less `heights-patched`
+  with that chunk's new overview samples, so the importing client updates the
+  chunks it has not loaded and undo restores them.
 - The chunks of every point of interest stay subscribed at any distance, in
-  the layers the stream circle leaves free; see
+  the layers the core circle leaves free; see
   [points of interest][poi].
+- Every overview entry and overview patch carries `detail`, the chunk's
+  `[height, angle]` loss rounded up to 0.1, computed by whoever holds its
+  heights, so a client ranks chunks it has never loaded.
 - A chunk without a part reply yet, or unloaded while it has pending
   commands, stays consistent: the reply carries the heights at its version,
-  and a pending patch replayed on an unloaded chunk updates the overview.
+  and the server's overview samples follow every commit to it.
 
 `chunk-added` is refused past 4096 chunks, and commands naming a chunk
 outside `[-128, 127]` do not parse; see [World and chunks][world].

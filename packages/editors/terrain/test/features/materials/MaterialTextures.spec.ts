@@ -9,6 +9,7 @@ import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_TECHNIQUES,
   GROUND_MATERIAL,
+  type CliffSurface,
   type DecodedMaterialImage,
   type MaterialImage,
   type MaterialMap,
@@ -28,6 +29,7 @@ interface LabelledImage extends DecodedMaterialImage {
 
 class RecordingView {
   events: string[] = [];
+  cliff: CliffSurface | null = null;
   #size = 1024;
 
   get materialTextureSize(): number {
@@ -144,13 +146,13 @@ describe("MaterialTextures", () => {
   test("a material's tiling and techniques reach the view, its maps decoded at the texture size", async() => {
     const { document, view } = materialsSetup({ grass: "grass" });
     document.updateMaterial(GROUND_MATERIAL.id, { albedo: texture("grass"), tiling: 8 });
-    document.updateMaterial(GROUND_MATERIAL.id, { triplanar: true, heightBlend: true });
+    document.updateMaterial(GROUND_MATERIAL.id, { stochastic: true, heightBlend: true });
     await settle();
 
     assert.deepEqual(view.events, [
       "material 0 tiling 4",
       "material 0 tiling 8",
-      "material 0 tiling 8 triplanar heightBlend",
+      "material 0 tiling 8 stochastic heightBlend",
       "albedo 0 grass@1024"
     ]);
   });

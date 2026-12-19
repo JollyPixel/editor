@@ -24,6 +24,7 @@ import {
   type PointOfInterestChanges,
   type PointOfInterestProperties,
   type SplatRaster,
+  type TerrainCliff,
   type TerrainManifest,
   type TerrainMaterialChanges,
   type TerrainMaterialProperties,
@@ -80,6 +81,7 @@ export class TerrainDocument extends CommandDocument<
           chunks: [],
           materials: [],
           textureSize: null,
+          cliff: null,
           pointsOfInterest: [],
           ...terrainCommandSpec(command).image(model, command)
         };
@@ -141,6 +143,12 @@ export class TerrainDocument extends CommandDocument<
     size: TerrainTextureSize
   ): boolean {
     return this.commit({ action: "texture-size-changed", size });
+  }
+
+  changeCliff(
+    cliff: TerrainCliff
+  ): boolean {
+    return this.commit({ action: "cliff-changed", cliff: { ...cliff } });
   }
 
   addPointOfInterest(

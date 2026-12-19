@@ -14,6 +14,10 @@ import {
   SplatTexels
 } from "#src/terrain/chunk/SplatTexels.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
+import {
+  OVERVIEW_SAMPLE_COUNT,
+  OVERVIEW_SAMPLES
+} from "#src/terrain/grid/overviewGrid.ts";
 import { TileCoord } from "#src/terrain/grid/TileCoord.ts";
 import {
   ChunkTextureStore,
@@ -47,7 +51,7 @@ function overviewSlot(
   const data = store.overview.image.data;
   assert.ok(data instanceof Float32Array);
 
-  return data[(gridZ * OVERVIEW_TEXTURE_SIZE + gridX) * 2 + 1];
+  return data[(gridZ * OVERVIEW_TEXTURE_SIZE + gridX) * 4 + 1];
 }
 
 describe("ChunkTextureStore splat", () => {
@@ -74,14 +78,19 @@ describe("ChunkTextureStore splat", () => {
     const terrain = new Terrain();
     const store = new ChunkTextureStore(terrain);
     const coord = new ChunkCoord(1, 0);
-    terrain.addUnloadedChunk(coord, new Float32Array(4), new Uint8Array([3, 4, 5, 6]));
+    const materials = new Uint8Array(OVERVIEW_SAMPLE_COUNT).map((_, index) => index + 3);
+    terrain.addUnloadedChunk(coord, new Float32Array(OVERVIEW_SAMPLE_COUNT), materials);
     store.overviewChanged([coord]);
 
-    const points = [[2, 0], [3, 0], [2, 1], [3, 1]];
-    assert.deepEqual(points.map(([x, z]) => overviewSlot(store, x, z)), [3, 4, 5, 6]);
+    const first = OVERVIEW_SAMPLES;
+    const points = [[first, 0], [first + 1, 0], [first, 1], [first + 1, 1]];
+    assert.deepEqual(
+      points.map(([x, z]) => overviewSlot(store, x, z)),
+      [3, 4, 3 + OVERVIEW_SAMPLES, 4 + OVERVIEW_SAMPLES]
+    );
 
     terrain.removeChunk(coord);
     store.overviewChanged([coord]);
-    assert.equal(overviewSlot(store, 2, 0), 0);
+    assert.equal(overviewSlot(store, first, 0), 0);
   });
 });

@@ -22,7 +22,14 @@ import {
   type NodeRect,
   type WalkedNode
 } from "./SelectionWalk.ts";
-import { skirtMasks } from "./skirtMasks.ts";
+import {
+  nodeKey,
+  type NodeKey
+} from "./nodeKey.ts";
+import {
+  nodeSeams,
+  type NodeSeams
+} from "./nodeSeams.ts";
 
 export interface NodeBounds {
   readonly min: Readonly<Vector3Like>;
@@ -48,10 +55,17 @@ export interface SelectedNode {
    */
   readonly bias: number;
   /**
-   * One bit per edge, in `SKIRT_EDGES` order, set where a node of another
-   * level or bias lies across the edge.
+   * Distance in metres from the eye at which the node gives way to its
+   * parent, and by which its vertices have reached the parent's surface;
+   * Infinity when the node never gives way.
    */
-  readonly skirts: number;
+  readonly morphEnd: number;
+  /**
+   * The level of detail both sides draw each edge and corner at, in
+   * `NODE_EDGES` and `NODE_CORNERS` order, null where the node's neighbours
+   * share its level; and the morph end both sides use there.
+   */
+  readonly seams: NodeSeams;
 }
 
 export interface QuadtreeSelectOptions {
@@ -59,13 +73,13 @@ export interface QuadtreeSelectOptions {
 }
 
 export class QuadtreeSelection {
-  readonly ranges: LodRanges;
+  ranges: LodRanges;
 
   #terrain: TerrainReader;
-  #bounds = new Map<string, CachedBounds>();
+  #bounds = new Map<NodeKey, CachedBounds>();
   #regions: { x: number; z: number; }[] | null = null;
   #focus = new LodFocus();
-  #focusByNode = new Map<string, NodeFocus>();
+  #focusByNode = new Map<NodeKey, NodeFocus>();
 
   constructor(
     terrain: TerrainReader,
@@ -94,7 +108,7 @@ export class QuadtreeSelection {
 
     const reach: NodeRect[] = [];
     for (const { originSample: { x, z } } of chunks) {
-      reach.push({ x: x - CHUNK_SAMPLES, z: z - CHUNK_SAMPLES, size: CHUNK_SAMPLES * 2 });
+      reach.push({ x: x - CHUNK_SAMPLES, z: z - CHUNK_SAMPLES, size: CHUNK_SAMPLES * 3 });
     }
     for (const [key, { rect }] of this.#bounds) {
       if (reach.some((other) => overlaps(rect, other))) {
@@ -107,14 +121,15 @@ export class QuadtreeSelection {
     camera: Readonly<Vector3Like>,
     options: QuadtreeSelectOptions = {}
   ): SelectedNode[] {
+    const { visible = () => true } = options;
     const selected: WalkedNode[] = [];
     const walk = new SelectionWalk(this.#terrain, this.ranges, {
       camera,
-      visible: options.visible ?? (() => true),
+      visible,
       selected,
       bounds: this.#bounds,
       focus: (x, z, size) => {
-        const key = `${x},${z},${size}`;
+        const key = nodeKey(x, z, size);
         let focus = this.#focusByNode.get(key);
         if (focus === undefined) {
           focus = this.#focus.over(x, z, size);
@@ -132,10 +147,10 @@ export class QuadtreeSelection {
         this.ranges.rootLevel
       );
     }
-    const masks = skirtMasks(selected);
+    const seams = nodeSeams(selected);
 
     return selected.map((node, index) => {
-      return { ...node, skirts: masks[index] };
+      return { ...node, seams: seams[index] };
     });
   }
 

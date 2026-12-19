@@ -2,6 +2,7 @@
 import {
   CHUNK_CHANNELS,
   CHUNK_TIERS,
+  chunkOverview,
   ChunkContents,
   ChunkCoord,
   ChunkPlacement,
@@ -17,6 +18,7 @@ import { ChunkPart } from "../ChunkPart.ts";
 import { chunkImage } from "../TerrainImage.ts";
 import type { TerrainCommandFor } from "../types.ts";
 import type { TerrainCommandSpecs } from "./TerrainCommandSpec.ts";
+import { overviewCommand } from "./overviewPatches.ts";
 import {
   chunkWrite,
   tierWrite,
@@ -48,7 +50,8 @@ export const CHUNK_COMMANDS: TerrainCommandSpecs<"chunk-added" | "chunk-removed"
       }
 
       const chunk = new TerrainChunk(contents);
-      terrain.addUnloadedChunk(coord, chunk.overviewSamples(), chunk.splat.overviewMaterials());
+      const { samples, detail } = chunkOverview(chunk);
+      terrain.addUnloadedChunk(coord, samples, chunk.splat.overviewMaterials(), detail);
     },
     image: ({ terrain }, { x, z }) => {
       return { chunks: [chunkImage(terrain, new ChunkCoord(x, z))] };
@@ -109,7 +112,12 @@ export const CHUNK_COMMANDS: TerrainCommandSpecs<"chunk-added" | "chunk-removed"
       return [tierWrite(coord), ...channelWrites(coord, kTieredChannels)];
     },
     parts: ({ x, z }) => kTieredChannels.map((channel) => new ChunkPart(new ChunkCoord(x, z), channel)),
-    outside: () => null
+    outside: (command) => {
+      const coord = new ChunkCoord(command.x, command.z);
+      const contents = ChunkContents.decode(coord, command);
+
+      return contents === null ? null : overviewCommand(new TerrainChunk(contents));
+    }
   }
 };
 

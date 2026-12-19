@@ -3,7 +3,7 @@ import { CHUNK_SAMPLES } from "./ChunkCoord.ts";
 import type { TileCoord } from "./TileCoord.ts";
 
 // CONSTANTS
-export const OVERVIEW_SPACING = 32;
+export const OVERVIEW_SPACING = 16;
 export const OVERVIEW_SAMPLES = CHUNK_SAMPLES / OVERVIEW_SPACING;
 export const OVERVIEW_SAMPLE_COUNT = OVERVIEW_SAMPLES * OVERVIEW_SAMPLES;
 

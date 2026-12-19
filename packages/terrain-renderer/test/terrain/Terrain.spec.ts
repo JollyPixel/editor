@@ -12,6 +12,7 @@ import {
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
 import { TILE_SAMPLES } from "#src/terrain/grid/ChunkGrid.ts";
+import { OVERVIEW_SAMPLE_COUNT } from "#src/terrain/grid/overviewGrid.ts";
 import {
   TILE_SAMPLE_COUNT,
   TileCoord
@@ -267,7 +268,7 @@ describe("Terrain", () => {
   test("tile writes on a chunk known only from the overview say it is not loaded", () => {
     const terrain = new Terrain();
     const coord = new ChunkCoord(0, 0);
-    terrain.addUnloadedChunk(coord, new Float32Array(4));
+    terrain.addUnloadedChunk(coord, new Float32Array(OVERVIEW_SAMPLE_COUNT));
     const tile = new TileCoord(coord, 0, 0);
 
     assert.throws(() => terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT)), /0,0 is not loaded/);

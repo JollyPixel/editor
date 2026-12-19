@@ -8,12 +8,23 @@ import { chunkHeightRange } from "../../terrain/surface/chunkHeightRange.ts";
 import type { TerrainReader } from "../../terrain/Terrain.ts";
 import type { LodRanges } from "./LodRanges.ts";
 import type { NodeFocus } from "./LodFocus.ts";
+import {
+  nodeKey,
+  type NodeKey
+} from "./nodeKey.ts";
 import type {
   NodeBounds,
   SelectedNode
 } from "./QuadtreeSelection.ts";
 
-export type WalkedNode = Omit<SelectedNode, "skirts">;
+// CONSTANTS
+const kMaxSplitRatio = 0.75;
+const kRootReach = Object.freeze({
+  uncovered: true,
+  ceiling: Infinity
+});
+
+export type WalkedNode = Omit<SelectedNode, "seams">;
 
 export interface NodeRect {
   readonly x: number;
@@ -30,10 +41,24 @@ export interface WalkFrame {
   readonly camera: Readonly<Vector3Like>;
   readonly visible: (bounds: NodeBounds) => boolean;
   readonly selected: WalkedNode[];
-  readonly bounds: Map<string, CachedBounds>;
+  readonly bounds: Map<NodeKey, CachedBounds>;
   readonly focus: (x: number, z: number, size: number) => NodeFocus;
 }
 export type WalkResult = "handled" | "outOfRange";
+
+type PlacedNode = Pick<WalkedNode, "level" | "x" | "z" | "size" | "bounds">;
+
+interface ParentReach {
+  readonly uncovered: boolean;
+  readonly ceiling: number;
+}
+
+interface NodeBand {
+  readonly near: number;
+  readonly far: number;
+  readonly bias: number;
+  readonly minLevel: number;
+}
 
 export class SelectionWalk {
   #terrain: TerrainReader;
@@ -41,7 +66,7 @@ export class SelectionWalk {
   #camera: Readonly<Vector3Like>;
   #visible: (bounds: NodeBounds) => boolean;
   #selected: WalkedNode[];
-  #bounds: Map<string, CachedBounds>;
+  #bounds: Map<NodeKey, CachedBounds>;
   #focus: WalkFrame["focus"];
 
   constructor(
@@ -62,16 +87,18 @@ export class SelectionWalk {
     x: number,
     z: number,
     level: number,
-    uncovered = true
+    parent: ParentReach = kRootReach
   ): WalkResult {
+    const { uncovered, ceiling } = parent;
     const size = this.#ranges.nodeSize(level);
     const bounds = this.#nodeBounds(x, z, size);
     if (bounds === null) {
       return "handled";
     }
 
-    const { bias, minLevel } = this.#focus(x, z, size);
-    const inRange = this.#within(bounds, this.#ranges.range(level) * bias);
+    const band = this.#band(x, z, level, ceiling);
+    const { minLevel } = band;
+    const inRange = this.#within(bounds, band.far);
     if (!inRange && (!Number.isFinite(minLevel) || (level <= minLevel && !uncovered))) {
       return "outOfRange";
     }
@@ -82,10 +109,10 @@ export class SelectionWalk {
     const refine = level > minLevel || (
       inRange &&
       level > this.#finestLevel(x, z, level) &&
-      this.#within(bounds, this.#ranges.range(level - 1) * bias)
+      this.#within(bounds, band.near)
     );
     if (!refine) {
-      this.#selected.push({ level, x, z, size, bounds, bias });
+      this.#select({ level, x, z, size, bounds }, band, inRange);
 
       return "handled";
     }
@@ -97,24 +124,55 @@ export class SelectionWalk {
       [x, z + half],
       [x + half, z + half]
     ]) {
-      if (this.node(childX, childZ, level - 1, !inRange || level > minLevel) === "handled" || !inRange) {
+      const result = this.node(childX, childZ, level - 1, {
+        uncovered: !inRange || level > minLevel,
+        ceiling: band.near
+      });
+      if (result === "handled" || !inRange) {
         continue;
       }
 
       const quarter = this.#nodeBounds(childX, childZ, half);
       if (quarter !== null && this.#visible(quarter)) {
-        this.#selected.push({
-          level,
-          x: childX,
-          z: childZ,
-          size: half,
-          bounds: quarter,
-          bias: this.#focus(childX, childZ, half).bias
-        });
+        this.#select(
+          { level, x: childX, z: childZ, size: half, bounds: quarter },
+          this.#band(childX, childZ, level, ceiling),
+          true
+        );
       }
     }
 
     return "handled";
+  }
+
+  #band(
+    x: number,
+    z: number,
+    level: number,
+    ceiling: number
+  ): NodeBand {
+    const { bias, minLevel } = this.#focus(x, z, this.#ranges.nodeSize(level));
+    const far = Math.min(ceiling, this.#ranges.range(level) * bias);
+
+    return {
+      near: Math.min(this.#ranges.range(level - 1) * bias, far * kMaxSplitRatio),
+      far,
+      bias,
+      minLevel
+    };
+  }
+
+  #select(
+    placed: PlacedNode,
+    band: NodeBand,
+    inRange: boolean
+  ): void {
+    const yields = inRange && placed.level < band.minLevel && placed.level < this.#ranges.rootLevel;
+    this.#selected.push({
+      ...placed,
+      bias: band.bias,
+      morphEnd: yields ? band.far : Infinity
+    });
   }
 
   #finestLevel(
@@ -147,7 +205,7 @@ export class SelectionWalk {
     z: number,
     size: number
   ): NodeBounds | null {
-    const key = `${x},${z},${size}`;
+    const key = nodeKey(x, z, size);
     let cached = this.#bounds.get(key);
     if (cached === undefined) {
       cached = {
@@ -178,9 +236,25 @@ export class SelectionWalk {
       return null;
     }
 
+    const reach = ChunkCoord.containing(x + size, z + size);
+    let low = range.min;
+    let peak = range.max;
+    for (let chunkZ = first.z - 1; chunkZ <= last.z + 1; chunkZ++) {
+      for (let chunkX = first.x - 1; chunkX <= last.x + 1; chunkX++) {
+        const around = chunkHeightRange(this.#terrain, new ChunkCoord(chunkX, chunkZ));
+        if (around === null) {
+          continue;
+        }
+        peak = Math.max(peak, around.max);
+        if (chunkX >= first.x && chunkX <= reach.x && chunkZ >= first.z && chunkZ <= reach.z) {
+          low = Math.min(low, around.min);
+        }
+      }
+    }
+
     return {
-      min: { x, y: range.min, z },
-      max: { x: x + size, y: range.max, z: z + size }
+      min: { x, y: low, z },
+      max: { x: x + size, y: peak, z: z + size }
     };
   }
 }

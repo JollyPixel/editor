@@ -9,7 +9,7 @@ const kBytesPerHeight = Float32Array.BYTES_PER_ELEMENT;
 
 export const HEIGHT_CHANNEL: TerrainChannel<"heights"> = {
   name: "heights",
-  inOverview: true,
+  inOverview: false,
 
   tileTier: (tier) => tier,
   encodeChunk: (chunk) => encodeHeightBytes(chunk.copyHeights()),
@@ -32,9 +32,6 @@ export const HEIGHT_CHANNEL: TerrainChannel<"heights"> = {
   write: (terrain, { tile, heights }) => {
     if (terrain.has(tile.chunk)) {
       terrain.writeTile(tile, heights);
-    }
-    else {
-      terrain.writeOverviewTile(tile, heights);
     }
   }
 };

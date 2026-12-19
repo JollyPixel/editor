@@ -155,7 +155,7 @@ describe("SyncedTerrain", () => {
     assert.equal(chunk.splat.dominantSlot(10, 10), 5);
     const materials = document.terrain.overview.materials(kNear);
     assert.ok(materials);
-    assert.deepEqual([...materials], [5, 5, 5, 5]);
+    assert.ok(materials.every((slot) => slot === 5));
   });
 
   test("a new connection subscribes again to the chunks the stream follows", async() => {

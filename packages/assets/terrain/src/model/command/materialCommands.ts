@@ -1,6 +1,8 @@
 // Import Third-party Dependencies
 import {
   changedMaterialFields,
+  isCliffAngle,
+  sameCliff,
   MATERIAL_SLOT_COUNT,
   MAX_TERRAIN_MATERIALS,
   TERRAIN_MATERIAL_FIELDS,
@@ -22,7 +24,8 @@ export type TerrainMaterialAction =
   | "material-added"
   | "material-updated"
   | "material-removed"
-  | "texture-size-changed";
+  | "texture-size-changed"
+  | "cliff-changed";
 export type TerrainMaterialCommand = TerrainCommandFor<TerrainMaterialAction>;
 
 // CONSTANTS
@@ -90,6 +93,28 @@ export const MATERIAL_COMMANDS: TerrainCommandSpecs<TerrainMaterialAction> = {
       key: "terrain:texture-size",
       read: ({ materials }) => materials.textureSize
     }]
+  },
+
+  "cliff-changed": {
+    label: "Change cliff material",
+    accepts: ({ materials }, { cliff }) => isCliffAngle(cliff.angle) && !sameCliff(cliff, materials.cliff),
+    apply: ({ materials }, { cliff }) => {
+      materials.cliff = cliff;
+    },
+    image: ({ materials }) => {
+      return { cliff: materials.cliff };
+    },
+    invert: ({ materials }) => [{ action: "cliff-changed", cliff: materials.cliff }],
+    writes: () => [
+      {
+        key: "terrain:cliff:material",
+        read: ({ materials }) => materials.cliff.material
+      },
+      {
+        key: "terrain:cliff:angle",
+        read: ({ materials }) => materials.cliff.angle
+      }
+    ]
   }
 };
 

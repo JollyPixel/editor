@@ -2,7 +2,9 @@
 import type * as THREE from "three";
 import type { Node } from "three/webgpu";
 import {
+  abs,
   bool,
+  cross,
   dot,
   float,
   Fn,
@@ -12,6 +14,7 @@ import {
   Loop,
   max,
   mix,
+  mx_noise_float,
   normalize,
   select,
   step,
@@ -50,9 +53,16 @@ const kAlbedo = vec3(0.42, 0.47, 0.33);
 const kMinTiling = 1e-3;
 const kDefaultRoughness = 1;
 const kTriplanarStart = 0.95;
+const kFacetEpsilon = 1e-9;
 const kFlatHeight = 0.5;
 const kHeightBlendDepth = 0.2;
+const kCliffLayer = 4;
+const kMinLayerShare = 0.03;
 const kSurface = struct({ albedo: "vec3", detail: "vec3", orm: "vec3" }, "TerrainSurface");
+const kMacroOctaves = [
+  { frequency: 0.021, amplitude: 0.12 },
+  { frequency: 0.0047, amplitude: 0.08 }
+] as const;
 
 type BoolNode = Node<"bool">;
 type FloatNode = Node<"float">;
@@ -73,6 +83,12 @@ export interface MaterialSurfaceInput {
   point: Vec3Node;
   pointDx: Vec3Node;
   pointDy: Vec3Node;
+  cliff: CliffLayer;
+}
+
+export interface CliffLayer {
+  slot: FloatNode;
+  amount: FloatNode;
 }
 
 export interface MaterialSurface {
@@ -88,7 +104,8 @@ export function materialSurface(
   input: MaterialSurfaceInput
 ): MaterialSurface {
   const { layers, normal: surfaceNormal, tangent, bitangent } = input;
-  const steep = surfaceNormal.y.lessThan(kTriplanarStart);
+  const facet = normalize(cross(input.pointDx, input.pointDy).add(vec3(0, kFacetEpsilon, 0)));
+  const steep = abs(facet.y).lessThan(kTriplanarStart);
   const arrayNodes = {
     albedo: texture(textures.materialArrays.albedo),
     normal: texture(textures.materialArrays.normal),
@@ -103,21 +120,23 @@ export function materialSurface(
     const normal = surfaceNormal.toVar();
     const frameTangent = tangent.toVar();
     const frameBitangent = bitangent.toVar();
-    const projectionWeights = triplanarWeights(surfaceNormal).toVar();
+    const projectionWeights = triplanarWeights(facet).toVar();
     const isSteep = steep.toVar();
     const point = input.point.toVar();
     const pointX = input.pointDx.toVar();
     const pointY = input.pointDy.toVar();
+    const cliffSlot = input.cliff.slot;
     function slotMaterial(
       index: IntNode
     ) {
-      const slotTexel = ivec2(int(component(slots, index)), int(0));
+      const slot = select(index.equal(int(kCliffLayer)), cliffSlot, component(slots, index));
+      const slotTexel = ivec2(int(slot), int(0));
       const entry = textureLoad(textures.materialSlots, slotTexel).toVar();
       const maps = int(entry.z).toVar();
       const techniques = int(entry.w).toVar();
       const scale = float(1).div(max(entry.y, float(kMinTiling))).toVar();
       const layer = int(max(entry.x.sub(1), float(0))).toVar();
-      const triplanar = uses(techniques, "triplanar").and(isSteep).toVar();
+      const triplanar = isSteep;
 
       return {
         present: entry.x.greaterThan(0.5),
@@ -140,8 +159,9 @@ export function materialSurface(
     }
     const blended = dot(step(float(MIN_SPLAT_WEIGHT), weights), vec4(1)).greaterThan(1.5);
     If(blended, () => {
+      const minWeight = dot(weights, vec4(1)).mul(kMinLayerShare).toVar();
       Loop(4, ({ i }) => {
-        If(component(weights, i).greaterThan(0), () => {
+        If(component(weights, i).greaterThan(minWeight), () => {
           const slot = slotMaterial(i);
           If(slot.present.not(), () => {
             weights.assign(withComponent(weights, i, float(0)));
@@ -152,6 +172,8 @@ export function materialSurface(
             heights.assign(withComponent(heights, i, height.x));
             heightBlended.assign(1);
           });
+        }).Else(() => {
+          weights.assign(withComponent(weights, i, float(0)));
         });
       });
       If(heightBlended.greaterThan(0.5), () => {
@@ -221,15 +243,24 @@ export function materialSurface(
         total.addAssign(weight);
       });
     }
-    Loop(4, ({ i }) => {
-      const weight = component(weights, i).toVar();
-      If(weight.greaterThan(0), () => accumulateLayer(i, weight));
+    const cliff = select(cliffSlot.greaterThanEqual(0), input.cliff.amount, float(0)).toVar();
+    const layerTotal = dot(weights, vec4(1)).toVar();
+    const cliffWeight = layerTotal.mul(cliff).toVar();
+    const minWeight = max(layerTotal.mul(kMinLayerShare), float(0)).toVar();
+    weights.assign(weights.mul(float(1).sub(cliff)));
+    Loop(kCliffLayer + 1, ({ i }) => {
+      const weight = select(i.equal(int(kCliffLayer)), cliffWeight, component(weights, i)).toVar();
+      If(weight.greaterThan(minWeight), () => accumulateLayer(i, weight));
     });
     const painted = total.greaterThan(MIN_SPLAT_WEIGHT);
     const share = max(total, float(MIN_SPLAT_WEIGHT));
+    const tint = kMacroOctaves.reduce<FloatNode>(
+      (sum, { frequency, amplitude }) => sum.add(mx_noise_float(point.xz.mul(frequency)).mul(amplitude)),
+      float(1)
+    );
 
     return kSurface(
-      select(painted, albedo.div(share), kAlbedo),
+      select(painted, albedo.div(share), kAlbedo).mul(tint),
       select(painted, normalize(detail), vec3(0, 0, 1)),
       select(painted, orm.div(share), vec3(1, kDefaultRoughness, 0))
     );

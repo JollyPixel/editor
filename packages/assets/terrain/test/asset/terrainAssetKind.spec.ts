@@ -110,6 +110,8 @@ describe("terrain asset kind", () => {
     await room.receive("A", networkCommand(paint(1, 0, { 2: 7, 5: 9 })));
 
     const { chunks } = TERRAIN_FILE.decode(await handler.serialize(room.state));
+    const zeros = Array<number>(OVERVIEW_SAMPLE_COUNT).fill(0);
+    const painted = Object.assign([...zeros], { 2: 7, 5: 9 });
 
     assert.deepEqual(
       chunks.map(({ x, z, overview, materials }) => {
@@ -124,7 +126,7 @@ describe("terrain asset kind", () => {
 
         return [x, z, [...samples], [...materialBytes]];
       }),
-      [[0, 0, [0, 0, 0, 0], [0, 0, 0, 0]], [1, 0, [12.5, 12.5, 12.5, 12.5], [0, 7, 0, 0]]]
+      [[0, 0, zeros, zeros], [1, 0, zeros.map(() => 12.5), painted]]
     );
   });
 

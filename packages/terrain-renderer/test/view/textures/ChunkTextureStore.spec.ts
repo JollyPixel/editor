@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
-import { LOOKUP_SIZE } from "#src/view/textures/ChunkTextureStore.ts";
+import { Terrain } from "#src/terrain/Terrain.ts";
+import { MAX_CHUNK_CAPACITY } from "#src/terrain/ChunkPlacement.ts";
+import {
+  ChunkTextureStore,
+  LOOKUP_SIZE,
+  TIER_LAYER_STRIDE
+} from "#src/view/textures/ChunkTextureStore.ts";
 import { textureStoreSetup as setup } from "../../helpers/textureStore.ts";
 
 // CONSTANTS
@@ -133,5 +139,25 @@ describe("ChunkTextureStore", () => {
 
     assert.equal(store.size, 0);
     assert.deepEqual(lookupEntry(coord), [0, 0, 0]);
+  });
+
+  test("holds as many loaded chunks as its capacity, one layer each", () => {
+    const terrain = new Terrain();
+    const store = new ChunkTextureStore(terrain, { capacity: 300 });
+    for (let x = 0; x < 301; x++) {
+      terrain.addChunk(new ChunkCoord(x % 20, Math.floor(x / 20)));
+    }
+    const coords = [...terrain.chunks()].map(({ coord }) => coord);
+    for (const coord of coords.slice(0, 300)) {
+      store.chunkAdded(coord);
+    }
+
+    assert.equal(store.size, 300);
+    assert.equal(store.splat.image.depth, 300);
+    assert.throws(() => store.chunkAdded(coords[300]), RangeError);
+  });
+
+  test("a lookup entry keeps the base layer apart from the refined layer at any capacity", () => {
+    assert.ok(TIER_LAYER_STRIDE > MAX_CHUNK_CAPACITY + 1);
   });
 });

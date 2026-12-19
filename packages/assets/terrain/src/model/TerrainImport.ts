@@ -3,7 +3,6 @@ import {
   ChunkContents,
   ChunkPlacement,
   encodeHeightBytes,
-  isOverviewTile,
   SplatMap,
   TerrainChunk,
   TileCoord,
@@ -18,6 +17,7 @@ import {
 
 // Import Internal Dependencies
 import { currentTier } from "./command/chunkCommands.ts";
+import { overviewCommand } from "./command/overviewPatches.ts";
 import {
   TILE_COMMANDS,
   type EncodedTile,
@@ -80,12 +80,16 @@ export class TerrainImport {
     });
 
     const tiles: EncodedTile<"heights">[] = [];
+    const overviews: PairedCommands[] = [];
     for (const chunk of this.#current.values()) {
       const block = new TerrainChunk(new ChunkContents(chunk.coord, {
         heights: raster.block(chunk.coord)
       }));
       if (chunk.tier === block.tier) {
         tiles.push(...this.#heightTiles(block));
+        if (!this.#terrain.has(chunk.coord)) {
+          overviews.push({ forward: [overviewCommand(block)], backward: [overviewCommand(chunk)] });
+        }
       }
       else {
         plan.push({
@@ -94,14 +98,14 @@ export class TerrainImport {
               ...currentTier(block),
               ...(chunk.holes.empty ? {} : { holes: chunk.holes.resample(block.tier).copy() })
             },
-            this.#overviewTiles(block)
+            overviewCommand(block)
           ],
-          backward: [currentTier(chunk), this.#overviewTiles(chunk)]
+          backward: [currentTier(chunk), overviewCommand(chunk)]
         });
       }
     }
 
-    return [...plan, ...this.#pairs(TILE_COMMANDS.heights, tiles)];
+    return [...plan, ...this.#pairs(TILE_COMMANDS.heights, tiles), ...overviews];
   }
 
   splat(
@@ -130,24 +134,12 @@ export class TerrainImport {
     });
   }
 
-  #overviewTiles(
-    chunk: TerrainChunk
-  ): TerrainCommand {
-    return {
-      action: "heights-patched",
-      tiles: this.#heightTiles(chunk, isOverviewTile)
-    };
-  }
-
   #heightTiles(
-    chunk: TerrainChunk,
-    keep: (tile: TileCoord) => boolean = () => true
+    chunk: TerrainChunk
   ): EncodedTile<"heights">[] {
-    return TileCoord.all(chunk.coord, chunk.tier)
-      .filter(keep)
-      .map((tile) => TILE_COMMANDS.heights.encode({
-        tile,
-        heights: chunk.tileHeights(tile.x, tile.z)
-      }));
+    return TileCoord.all(chunk.coord, chunk.tier).map((tile) => TILE_COMMANDS.heights.encode({
+      tile,
+      heights: chunk.tileHeights(tile.x, tile.z)
+    }));
   }
 }

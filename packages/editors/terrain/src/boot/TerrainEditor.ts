@@ -12,7 +12,11 @@ import {
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
-import type { TerrainView } from "@jolly-pixel/terrain.renderer";
+import {
+  MAX_CHUNK_CAPACITY,
+  MAX_LOADED_CHUNKS,
+  type TerrainView
+} from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
 import { TerrainEditorScene } from "../scene/TerrainEditorScene.ts";
@@ -38,15 +42,25 @@ export class TerrainEditor {
   };
   static readonly kinds = [kTerrainKind];
 
-  static createRuntime(
+  static async createRuntime(
     logger: HostLogger
   ): Promise<EditorRuntime> {
+    const adapter = await globalThis.navigator?.gpu?.requestAdapter({ powerPreference: "high-performance" });
+    const layers = Math.min(adapter?.limits.maxTextureArrayLayers ?? MAX_LOADED_CHUNKS, MAX_CHUNK_CAPACITY);
+
     return EditorRuntime.create(kCanvas, {
       includePerformanceStats: {
         position: "top-right"
       },
       viewHelper: true,
-      logger
+      logger,
+      renderer: {
+        webgpu: {
+          requiredLimits: {
+            maxTextureArrayLayers: Math.max(layers, MAX_LOADED_CHUNKS)
+          }
+        }
+      }
     });
   }
 

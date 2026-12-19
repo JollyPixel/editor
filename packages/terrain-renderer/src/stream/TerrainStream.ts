@@ -11,6 +11,7 @@ import type {
 } from "../terrain/chunk/ChunkContents.ts";
 import type { TerrainChunk } from "../terrain/chunk/TerrainChunk.ts";
 import {
+  CHUNK_SAMPLES,
   ChunkCoord,
   type ChunkKey
 } from "../terrain/grid/ChunkCoord.ts";
@@ -22,8 +23,26 @@ import type { TerrainEvents } from "../terrain/TerrainEvents.ts";
 
 // CONSTANTS
 export const STREAM_RADIUS = 8;
+export const STREAM_CORE_RADIUS = 6;
 const kUnloadRadius = STREAM_RADIUS + 1;
+const kCoreUnloadRadius = STREAM_CORE_RADIUS + 1;
 const kReadBatch = 64;
+const kMaxInFlight = 32;
+const kLoadedBonus = 1.25;
+const kPointOfInterestRank = 1;
+const kDetailRank = 0;
+
+export interface DetailThresholds {
+  readonly height: number;
+  readonly angle: number;
+}
+
+interface PickedChunk {
+  readonly coord: ChunkCoord;
+  readonly rank: number;
+  readonly score: number;
+  readonly distance: number;
+}
 
 export interface ChunkSource {
   subscribe(coords: readonly ChunkCoord[]): void;
@@ -39,6 +58,11 @@ export class TerrainStream extends Emitter<TerrainEvents> {
   #subscribed = new Map<ChunkKey, ChunkCoord>();
   #pinned = new Map<ChunkKey, ChunkCoord>();
   #early = new Map<ChunkKey, ChunkParts>();
+  #capacity = MAX_LOADED_CHUNKS;
+  #detailThresholds: DetailThresholds = {
+    height: Infinity,
+    angle: Infinity
+  };
 
   constructor(
     terrain: Terrain,
@@ -77,13 +101,50 @@ export class TerrainStream extends Emitter<TerrainEvents> {
     }
 
     return this.#centre !== null &&
-      (this.#centre.reaches(coord, STREAM_RADIUS) || this.#pinned.has(coord.key));
+      (this.#centre.reaches(coord, STREAM_CORE_RADIUS) || this.#pinned.has(coord.key));
   }
 
   isPinned(
     coord: ChunkCoord
   ): boolean {
     return this.#pinned.has(coord.key);
+  }
+
+  get capacity(): number {
+    return this.#capacity;
+  }
+
+  set capacity(
+    chunks: number
+  ) {
+    if (!Number.isInteger(chunks) || chunks < 1) {
+      throw new RangeError(`The stream capacity must be a positive integer, got ${chunks}.`);
+    }
+    if (chunks === this.#capacity) {
+      return;
+    }
+
+    this.#capacity = chunks;
+    this.refresh();
+  }
+
+  get detailThresholds(): DetailThresholds {
+    return { ...this.#detailThresholds };
+  }
+
+  set detailThresholds(
+    thresholds: DetailThresholds
+  ) {
+    const { height, angle } = thresholds;
+    if (!(height > 0) || !(angle > 0)) {
+      throw new RangeError(`Detail thresholds must be positive, got ${height} m and ${angle}°.`);
+    }
+    if (height === this.#detailThresholds.height && angle === this.#detailThresholds.angle) {
+      return;
+    }
+
+    this.#detailThresholds = { height, angle };
+    this.refresh();
   }
 
   follow(
@@ -107,7 +168,7 @@ export class TerrainStream extends Emitter<TerrainEvents> {
     this.#pinned = this.#pickPinned(centre);
     const dropped: ChunkCoord[] = [];
     for (const coord of [...this.#subscribed.values()]) {
-      const kept = centre.reaches(coord, kUnloadRadius) || this.#pinned.has(coord.key);
+      const kept = centre.reaches(coord, kCoreUnloadRadius) || this.#pinned.has(coord.key);
       if (!this.#terrain.knows(coord) || !kept) {
         this.#subscribed.delete(coord.key);
         this.#early.delete(coord.key);
@@ -119,15 +180,22 @@ export class TerrainStream extends Emitter<TerrainEvents> {
     }
 
     const wanted = [...this.#terrain.overview.coords()]
-      .filter((coord) => !this.#subscribed.has(coord.key) && centre.reaches(coord, STREAM_RADIUS))
+      .filter((coord) => !this.#subscribed.has(coord.key) && centre.reaches(coord, STREAM_CORE_RADIUS))
       .sort((left, right) => centre.squaredDistanceTo(left) - centre.squaredDistanceTo(right))
       .concat([...this.#pinned.values()].filter((coord) => !this.#subscribed.has(coord.key) &&
-        !centre.reaches(coord, STREAM_RADIUS)));
-    for (const coord of wanted) {
+        !centre.reaches(coord, STREAM_CORE_RADIUS)));
+    let inFlight = 0;
+    for (const coord of this.#subscribed.values()) {
+      if (!this.#terrain.has(coord)) {
+        inFlight++;
+      }
+    }
+    const requested = wanted.slice(0, Math.max(0, kMaxInFlight - inFlight));
+    for (const coord of requested) {
       this.#subscribed.set(coord.key, coord);
     }
-    if (wanted.length > 0) {
-      source.subscribe(wanted);
+    if (requested.length > 0) {
+      source.subscribe(requested);
     }
 
     for (const { coord } of [...this.#terrain.chunks()]) {
@@ -172,6 +240,7 @@ export class TerrainStream extends Emitter<TerrainEvents> {
       const fits = holes?.length === ChunkGrid.fromSampleCount(heights.length)?.holeBytes;
       this.#terrain.loadChunk(coord, { heights, splat, holes: fits ? holes : undefined });
       this.emit("chunkAdded", coord);
+      this.refresh();
 
       return;
     }
@@ -202,25 +271,68 @@ export class TerrainStream extends Emitter<TerrainEvents> {
   #pickPinned(
     centre: ChunkCoord
   ): Map<ChunkKey, ChunkCoord> {
-    const priorities = new Map<ChunkKey, { coord: ChunkCoord; priority: number; }>();
+    const candidates = new Map<ChunkKey, PickedChunk>();
     for (const { chunks, priority } of this.#pointsOfInterest.pointsOfInterest()) {
       for (const { x, z } of chunks) {
         const coord = new ChunkCoord(x, z);
-        const known = priorities.get(coord.key);
-        if (this.#terrain.knows(coord) && !centre.reaches(coord, kUnloadRadius) &&
-          (known === undefined || known.priority < priority)) {
-          priorities.set(coord.key, { coord, priority });
+        const known = candidates.get(coord.key);
+        if (this.#terrain.knows(coord) && !centre.reaches(coord, kCoreUnloadRadius) &&
+          (known === undefined || known.score < priority)) {
+          candidates.set(coord.key, {
+            coord,
+            rank: kPointOfInterestRank,
+            score: priority,
+            distance: centre.squaredDistanceTo(coord)
+          });
         }
       }
     }
 
-    const inCircle = [...this.#terrain.overview.coords()]
-      .filter((coord) => centre.reaches(coord, kUnloadRadius)).length;
-    const picked = [...priorities.values()]
-      .sort((left, right) => right.priority - left.priority ||
-        centre.squaredDistanceTo(left.coord) - centre.squaredDistanceTo(right.coord))
-      .slice(0, Math.max(0, MAX_LOADED_CHUNKS - inCircle));
+    let inCore = 0;
+    for (const coord of this.#terrain.overview.coords()) {
+      if (centre.reaches(coord, STREAM_CORE_RADIUS) ||
+        (centre.reaches(coord, kCoreUnloadRadius) && this.#subscribed.has(coord.key))) {
+        inCore++;
+      }
+      else if (!candidates.has(coord.key)) {
+        const picked = this.#detailCandidate(centre, coord);
+        if (picked !== null) {
+          candidates.set(coord.key, picked);
+        }
+      }
+    }
+
+    const picked = [...candidates.values()]
+      .sort((left, right) => right.rank - left.rank || right.score - left.score ||
+        left.distance - right.distance)
+      .slice(0, Math.max(0, this.#capacity - inCore));
 
     return new Map(picked.map(({ coord }) => [coord.key, coord]));
+  }
+
+  #detailCandidate(
+    centre: ChunkCoord,
+    coord: ChunkCoord
+  ): PickedChunk | null {
+    const distance = centre.squaredDistanceTo(coord);
+    const loaded = this.#subscribed.has(coord.key);
+    const inRing = centre.reaches(coord, loaded ? kUnloadRadius : STREAM_RADIUS);
+    const detail = this.#terrain.overview.detail(coord);
+    const { height, angle } = this.#detailThresholds;
+    const exceeds = detail !== undefined && (detail.height > height || detail.angle > angle);
+    if (!inRing && !exceeds) {
+      return null;
+    }
+
+    const score = detail === undefined ?
+      Infinity :
+      detail.height / (Math.sqrt(distance) * CHUNK_SAMPLES) * (loaded ? kLoadedBonus : 1);
+
+    return {
+      coord,
+      rank: kDetailRank,
+      score,
+      distance
+    };
   }
 }
