@@ -159,6 +159,7 @@ export class LayerGrid extends JollyField<number> {
         class="cell"
         role=${this.#semantics.cellRole}
         data-index=${index}
+        ?data-named=${name !== undefined}
         aria-checked=${this.#semantics.checked(shown, index)}
         aria-label=${title}
         title=${title}

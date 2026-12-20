@@ -64,6 +64,10 @@ export const layerGridStyles = css`
     background: var(--jolly-accent-fill-focus);
   }
 
+  .cell[data-named] {
+    box-shadow: inset 0 -1px 0 color-mix(in srgb, currentcolor 55%, transparent);
+  }
+
   .cell[aria-checked="mixed"] {
     color: var(--jolly-text-muted);
   }
