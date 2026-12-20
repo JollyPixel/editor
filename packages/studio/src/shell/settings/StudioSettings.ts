@@ -149,7 +149,6 @@ export class StudioSettings extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--jolly-space-4);
-      max-width: var(--studio-settings-column);
 
       --studio-settings-column: 640px;
       --jolly-label-width: 45%;
@@ -167,7 +166,11 @@ export class StudioSettings extends LitElement {
       ${foldedFieldCaptions}
     }
 
-    .card-body.wide {
+    .card-body > * {
+      max-width: var(--studio-settings-column);
+    }
+
+    .card-body.wide > * {
       max-width: calc(var(--studio-settings-column) * 2 + var(--jolly-space-4));
     }
   `];
