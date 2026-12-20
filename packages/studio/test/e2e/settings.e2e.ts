@@ -150,3 +150,27 @@ test("warns when a camera key also triggers an editor shortcut", async({ studio,
   await expect(studio.settings.root.locator("[data-clash=forward]"))
     .toContainText("\"Rotate clockwise\" (Pixel art)");
 });
+
+test("names the layer picked on the Game page's layer grid", async({ studio, account }) => {
+  await studio.goto();
+  await studio.account.openSettings(account);
+  await studio.settings.root.getByRole("tab", { name: "Project" }).click();
+  await studio.settings.section("Game").click();
+  const grid = studio.settings.root.locator("[data-field=\"render-layers\"]");
+  const name = studio.settings.root
+    .locator("[data-field=\"render-layer-name\"]")
+    .getByRole("textbox");
+
+  await grid.getByRole("radio", { name: "3", exact: true }).click();
+  await expect(name).toHaveAttribute("placeholder", "Layer 3");
+  await name.fill("Water");
+  await name.press("Enter");
+
+  const named = grid.getByRole("radio", { name: "3: Water" });
+  await expect(named).toBeChecked();
+
+  await grid.getByRole("radio", { name: "1", exact: true }).click();
+  await expect(name).toHaveValue("");
+  await named.click();
+  await expect(name).toHaveValue("Water");
+});

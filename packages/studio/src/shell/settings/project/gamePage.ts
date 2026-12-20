@@ -54,6 +54,13 @@ export function renderGamePage(
       ></studio-project-loop>
       <studio-project-layers
         slot="end"
+        set="render"
+        .value=${settings.layers}
+        ?disabled=${options.disabled}
+      ></studio-project-layers>
+      <studio-project-layers
+        slot="end"
+        set="collision"
         .value=${settings.layers}
         ?disabled=${options.disabled}
       ></studio-project-layers>

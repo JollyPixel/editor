@@ -38,7 +38,7 @@ interface LayerGrid {
   6 to 10. Zero or less uses `5`. Blocks wrap when the field is narrow.
 - `start` changes labels only. Set `0` to show the index.
 - A named cell's tooltip and accessible name read `"3: Terrain"`. The cell
-  still shows its number.
+  still shows its number, underlined.
 - `Mixed`: every cell is `aria-checked="mixed"` in `"mask"` mode, and the first
   edit keeps only the pressed bit. No cell is selected in `"index"` mode.
 

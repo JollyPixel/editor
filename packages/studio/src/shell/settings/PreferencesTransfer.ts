@@ -49,12 +49,14 @@ export class PreferencesTransfer extends LitElement {
       <jolly-toolbar label="Preferences file">
         <jolly-button
           data-action="export-preferences"
+          icon="export"
           title="Saves every preference and shortcut to a JSON file"
           ?disabled=${!ready}
           @click=${this.#export}
         >Export preferences</jolly-button>
         <jolly-button
           data-action="import-preferences"
+          icon="import"
           title="Replaces the preferences and shortcuts the file holds"
           ?disabled=${!ready}
           @click=${this.#pick}
