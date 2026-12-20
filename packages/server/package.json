@@ -61,7 +61,7 @@
     "@jolly-pixel/voxel.renderer": "workspace:*",
     "@openally/atomic-fs": "1.0.0",
     "@openally/mutex": "4.0.0",
-    "@openally/servo": "1.2.0",
+    "@openally/servo": "1.2.1",
     "cookie": "2.0.2",
     "fastify": "5.12.8",
     "fflate": "0.8.3",

@@ -65,7 +65,7 @@
     "@jolly-pixel/physics": "workspace:*",
     "@jolly-pixel/terrain.renderer": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
-    "@openally/emitt": "1.1.0",
+    "@openally/emitt": "1.1.1",
     "three": "0.187.0",
     "zod": "4.6.7"
   },

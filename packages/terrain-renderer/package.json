@@ -39,7 +39,7 @@
   "dependencies": {
     "@jolly-pixel/image": "workspace:*",
     "@jolly-pixel/math": "workspace:*",
-    "@openally/emitt": "1.1.0",
+    "@openally/emitt": "1.1.1",
     "three": "0.187.0",
     "zod": "4.6.7"
   },

@@ -40,7 +40,7 @@
   "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
   "license": "MIT",
   "dependencies": {
-    "@openally/emitt": "1.1.0"
+    "@openally/emitt": "1.1.1"
   },
   "devDependencies": {
     "@jolly-pixel/bench": "workspace:*"

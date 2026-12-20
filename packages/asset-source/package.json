@@ -51,8 +51,8 @@
   "dependencies": {
     "@jolly-pixel/asset": "workspace:*",
     "@openally/atomic-fs": "1.0.0",
-    "@openally/result": "3.1.0",
-    "@openally/servo": "1.2.0",
+    "@openally/result": "3.1.1",
+    "@openally/servo": "1.2.1",
     "chokidar": "^6.0.0",
     "idb": "8.0.4",
     "picomatch": "4.0.7"
