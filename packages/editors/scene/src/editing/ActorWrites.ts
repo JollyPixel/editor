@@ -47,6 +47,12 @@ export class ActorWrites {
     return this.#access.can("transforms", id) && this.#document.tree.template(id) === undefined;
   }
 
+  canTransformInViewport(
+    id: string
+  ): boolean {
+    return this.canTransform(id) && !this.#document.tree.isLocked(id);
+  }
+
   canWriteComponent(
     id: string
   ): boolean {

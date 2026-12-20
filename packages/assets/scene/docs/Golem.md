@@ -142,6 +142,10 @@ This entry exports both errors.
 
 Nothing is sent when either is thrown.
 
+### Locked nodes
+
+A node's `locked` flag is set by a person in the editor: the node and everything under it can no longer be moved in the hierarchy, nor selected or transformed in the viewport. `apply` and the intent methods do not check it, so a batch that edits a locked node is applied; read `tree.isLocked(id)` to respect it. `isLocked` also takes the path id of an actor inside an instance and answers for that instance, while `tree.holdsLock(id)` tells whether the node itself carries the flag.
+
 ### Focus
 
 After each batch, the golem's selection presence (`actor`) moves to the last actor the batch touched, so the scene editor shows it the way it shows a person's selection.

@@ -13,6 +13,7 @@ import {
   resolveReparentMoves,
   type PeerMarks,
   type JollyReparentDetail,
+  type TreeLock,
   type TreeNode
 } from "@jolly-pixel/ui";
 
@@ -70,9 +71,11 @@ export type HierarchyDrop =
   | { kind: "component"; move: ComponentMove; };
 
 export type HierarchyRow =
-  | { kind: "node"; id: string; folder: boolean; template: boolean; inner: boolean; }
+  | { kind: "node"; id: string; folder: boolean; template: boolean; inner: boolean; locked: boolean; }
   | { kind: "component"; focus: ComponentFocus; inner: boolean; }
   | { kind: "anchor"; anchor: ActorAnchor; inner: boolean; };
+
+type RowLocks = Pick<SceneTreeReader, "isLocked" | "holdsLock">;
 
 interface NodeSection {
   components: TreeNode[];
@@ -97,20 +100,20 @@ export class HierarchyRows {
   }
 
   static read(
-    tree: Pick<SceneTreeReader, "scopedNodes" | "canContain">,
+    tree: Pick<SceneTreeReader, "scopedNodes" | "canContain" | "isLocked" | "holdsLock">,
     sources: RowSources
   ): HierarchyRows {
     const rows = new HierarchyRows();
     for (const node of tree.scopedNodes(sources.scope)) {
       if (isSceneFolder(node)) {
-        rows.#addFolder(node, sources);
+        rows.#addFolder(tree, node, sources);
         continue;
       }
 
-      rows.#add(withInstanceComponents(node, sources), !tree.canContain(node.id), sources);
+      rows.#add(tree, withInstanceComponents(node, sources), !tree.canContain(node.id), sources);
       if (isSceneInstance(node)) {
         for (const inner of sources.live.expandedActors(node.id)) {
-          rows.#add(inner, true, sources);
+          rows.#add(tree, inner, true, sources);
         }
       }
     }
@@ -211,7 +214,7 @@ export class HierarchyRows {
     if (
       target?.inner === true ||
       target?.kind === "component" ||
-      moved.some((row) => row?.kind !== "node" || row.inner)
+      moved.some((row) => row?.kind !== "node" || row.inner || row.locked)
     ) {
       return false;
     }
@@ -287,16 +290,20 @@ export class HierarchyRows {
   }
 
   #add(
+    locks: RowLocks,
     actor: SceneActorView,
     closed: boolean,
     sources: RowSources
   ): void {
     const badges = sources.marks.badges(actor.id);
+    const inner = isInner(actor.id);
+    const lock = rowLock(locks, actor.id);
     const node: TreeNode = {
       id: actor.id,
       label: actor.name,
       icon: actorIcon(actor),
       visible: actor.visible,
+      ...inner ? {} : { locked: lock },
       renamable: sources.access.can("hierarchy", actor.id),
       ...badges.length > 0 ? { badges } : {}
     };
@@ -331,7 +338,8 @@ export class HierarchyRows {
       id: actor.id,
       folder: false,
       template: isSceneTemplate(actor),
-      inner: isInner(actor.id)
+      inner,
+      locked: lock !== false
     });
     for (const { component, anchor } of sources.live.anchors(actor.id)) {
       this.#anchorNode(actorAnchor(actor.id, { component, key: anchor.key }), anchor);
@@ -351,15 +359,18 @@ export class HierarchyRows {
   }
 
   #addFolder(
+    locks: RowLocks,
     folder: SceneFolderView,
     { marks, access }: Pick<RowSources, "marks" | "access">
   ): void {
     const badges = marks.badges(folder.id);
+    const lock = rowLock(locks, folder.id);
     const node: TreeNode = {
       id: folder.id,
       label: folder.name,
       icon: FOLDER_ICON,
       visible: folder.visible,
+      locked: lock,
       renamable: access.can("hierarchy", folder.id),
       ...badges.length > 0 ? { badges } : {}
     };
@@ -369,7 +380,8 @@ export class HierarchyRows {
       id: folder.id,
       folder: true,
       template: false,
-      inner: false
+      inner: false,
+      locked: lock !== false
     });
     this.#sections.set(folder.id, {
       components: [],
@@ -459,6 +471,17 @@ export class HierarchyRows {
       }
     }
   }
+}
+
+function rowLock(
+  locks: RowLocks,
+  id: string
+): TreeLock {
+  if (locks.holdsLock(id)) {
+    return true;
+  }
+
+  return locks.isLocked(id) ? "inherited" : false;
 }
 
 function numberTwins(

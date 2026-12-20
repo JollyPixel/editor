@@ -33,10 +33,12 @@ export type AddAction = ActorAddAction | "add-folder";
 export type OverrideAction = "revert-overrides" | "apply-to-source";
 export type PlaceAction = AddAction | PlaceTemplateAction;
 export type TemplateAction = TemplateMenuAction | "create-template" | "unpack";
+export type LockAction = "lock" | "unlock";
 export type RowAction =
   | "rename"
   | "duplicate"
   | "delete"
+  | LockAction
   | OverrideAction
   | TemplateAction
   | PlaceAction
@@ -163,6 +165,7 @@ export function rowEntries(
       icon: "duplicate",
       disabled: !hierarchy
     },
+    lockEntry(editing, id),
     ...template.length === 0 ? [] : ["separator" as const, ...template],
     ...overrides.length === 0 ? [] : ["separator" as const, ...overrides],
     "separator",
@@ -206,6 +209,20 @@ export function componentEntries(
       disabled
     }
   ];
+}
+
+function lockEntry(
+  { document: { tree }, access }: MenuEditing,
+  id: string
+): MenuItem<LockAction> {
+  const holdsLock = tree.holdsLock(id);
+
+  return {
+    id: holdsLock ? "unlock" : "lock",
+    label: holdsLock ? "Unlock" : "Lock",
+    icon: "lock",
+    disabled: !access.can("hierarchy", id) || (tree.isLocked(id) && !holdsLock)
+  };
 }
 
 function templateEntries(

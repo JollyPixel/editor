@@ -25,7 +25,7 @@ export function toTreeNodes(
       id: node.id,
       label: node.name,
       renamable: true,
-      locked: node.locked,
+      locked: node.lock,
       icon: node.shape === null ?
         "hierarchy-folder" :
         matchBlockShapeEntry(node.shape).icon,

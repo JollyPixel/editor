@@ -44,10 +44,10 @@ import {
   renderGuides,
   renderIcon,
   renderLabelText,
-  renderStateToggle,
   renderSwatch,
   renderWarning
 } from "./rowTemplates.ts";
+import { renderLock, renderStateToggle } from "./stateToggles.ts";
 import { TreeDragController } from "./TreeDragController.ts";
 import { TreeFlash } from "./TreeFlash.ts";
 import { TreeFocusController } from "./TreeFocusController.ts";
@@ -459,6 +459,7 @@ export class Tree<TData = unknown> extends LitElement
         data-drop=${view.drop ?? nothing}
         data-move-cursor=${view.moveCursor ? "true" : nothing}
         data-hidden=${view.visible === false ? "true" : nothing}
+        data-locked=${view.locked || nothing}
         data-warning=${view.warning === undefined ? nothing : "true"}
         aria-busy=${view.pending === undefined ? nothing : "true"}
         data-spacer=${view.spacer === "outside" ? "outside" : nothing}
@@ -495,7 +496,7 @@ export class Tree<TData = unknown> extends LitElement
           ${renderWarning(view)}
           ${renderBadges(view)}
           ${renderStateToggle("visible", view.visible, (event) => this.#onToggleVisible(event, id))}
-          ${renderStateToggle("lock", view.locked, (event) => this.#onToggleLock(event, id))}
+          ${renderLock(view.locked, (event) => this.#onToggleLock(event, id))}
           ${view.reorderable ? html`
             <button
               class="grip"
@@ -710,7 +711,7 @@ export class Tree<TData = unknown> extends LitElement
   ): void {
     event.stopPropagation();
     const node = this.#snapshot.node(id);
-    if (node === null || node.locked === undefined) {
+    if (node === null || typeof node.locked !== "boolean") {
       return;
     }
 

@@ -40,6 +40,7 @@ A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`
 ```
 
 - `node-moved` needs an actor's `transform` relative to its new parent and refuses one for a folder. `node-renamed`, `node-visibility` and `node-removed` take actors and folders alike.
+- A node with `locked: true` is one a person froze in the editor, along with everything under it: leave its transform and place in the tree alone unless asked, and lock or unlock one with `{ "action": "node-lock-changed", "id": "…", "locked": true }`.
 - `actor-transformed` takes only the transform fields that change: `{ "action": "actor-transformed", "id": "…", "transform": { "position": { "x": 0, "y": 1, "z": 0 } } }`.
 - A component has an `id`, a `type`, `data` and `assets`, which maps a slot to `{ "id": <asset id>, "kind": <kind> }`.
 - A new scene starts empty. Play shows it only through a `Camera` component, and the `default` environment has no light, so add a camera and at least one `Light`. Its sky, fog and overall light come from its environment, an `environment` asset: `asset_open` on one gives its guide.

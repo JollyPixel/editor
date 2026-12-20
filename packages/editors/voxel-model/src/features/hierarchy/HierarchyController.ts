@@ -452,13 +452,13 @@ export class HierarchyController {
   ): MenuItem<string> {
     return menu.item(
       {
-        ...node.holdsLock ? kUnlock : kLock,
+        ...node.lock === true ? kUnlock : kLock,
         disabled: !this.editable ||
           !this.writable ||
-          (node.locked && !node.holdsLock)
+          node.lock === "inherited"
       },
       () => {
-        editing.hierarchy.lock(node.id, !node.holdsLock);
+        editing.hierarchy.lock(node.id, node.lock !== true);
       }
     );
   }

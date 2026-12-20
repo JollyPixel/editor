@@ -43,7 +43,8 @@ type NodeAction =
   | "actor-layers-changed"
   | "actor-transformed"
   | "template-exported"
-  | "node-render-changed";
+  | "node-render-changed"
+  | "node-lock-changed";
 
 export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
   "node-added": {
@@ -274,6 +275,30 @@ export const NODE_COMMANDS: SceneCommandSpecs<NodeAction> = {
       }];
     },
     label: () => "Change render hints"
+  },
+  "node-lock-changed": {
+    accepts: (tree, { id }) => tree.has(id),
+    apply: (store, { id, locked }) => store.updateNode(id, (node) => {
+      const { locked: _locked, ...rest } = node;
+
+      return locked ?
+        {
+          ...rest,
+          locked
+        } :
+        rest;
+    }),
+    before: (tree, { id }) => SceneBefore.node(tree, id),
+    writes: ({ id }) => [SceneValueRef.nodeLock(id)],
+    target: (_tree, { id }) => SceneCommandTarget.node(id),
+    invert: (tree, { id }) => [{
+      action: "node-lock-changed",
+      id,
+      locked: tree.holdsLock(id)
+    }],
+    label: ({ locked }, { nodes }) => (locked ?
+      nodeLabel(nodes[0], "Lock actor", "Lock folder") :
+      nodeLabel(nodes[0], "Unlock actor", "Unlock folder"))
   }
 };
 

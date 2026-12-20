@@ -8,6 +8,7 @@ import {
   type JollyReparentDetail,
   type JollySelectDetail,
   type JollyToggleExpandDetail,
+  type JollyToggleLockDetail,
   type JollyToggleVisibleDetail,
   type MenuItem,
   type TreeNode
@@ -275,6 +276,15 @@ export class HierarchyController {
     );
   };
 
+  readonly handleToggleLock = (
+    event: CustomEvent<JollyToggleLockDetail>
+  ): void => {
+    this.#connection.current?.actions.lock(
+      event.detail.id,
+      event.detail.locked
+    );
+  };
+
   readonly acceptDrop = (
     detail: JollyReparentDetail
   ): boolean => {
@@ -412,6 +422,10 @@ export class HierarchyController {
         break;
       case "delete":
         this.deleteSelected();
+        break;
+      case "lock":
+      case "unlock":
+        this.#connection.current?.actions.lock(id, action === "lock");
         break;
       case "revert-overrides":
         this.#connection.current?.overrides.revertActor(id);

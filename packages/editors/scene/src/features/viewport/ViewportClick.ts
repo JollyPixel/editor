@@ -8,6 +8,7 @@ import {
 import {
   type OrbitFlyCamera
 } from "@jolly-pixel/backend.three";
+import type { SceneTreeReader } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
 import type {
@@ -37,6 +38,7 @@ export interface AnchorResolver {
 export interface ViewportClickOptions {
   camera: Pick<OrbitFlyCamera, "camera" | "enterOrbitFocus">;
   targets: ActorResolver;
+  locks: Pick<SceneTreeReader, "isLocked">;
   anchors: AnchorResolver;
   anchorPicks: AnchorPicks;
   selection: SelectionStore;
@@ -54,6 +56,7 @@ export class ViewportClick extends ActorComponent {
   #raycaster = actorRaycaster();
   #pointer = new THREE.Vector2();
   #press: Press | null = null;
+  #selectable: ActorResolver;
 
   constructor(
     actor: Actor,
@@ -64,6 +67,13 @@ export class ViewportClick extends ActorComponent {
       typeName: "ViewportClick"
     });
     this.#options = options;
+    this.#selectable = {
+      findActorId: (object) => {
+        const id = options.targets.findActorId(object);
+
+        return id === null || options.locks.isLocked(id) ? null : id;
+      }
+    };
     this.#raycaster.params.Line.threshold = 0.05;
   }
 
@@ -147,7 +157,7 @@ export class ViewportClick extends ActorComponent {
       return;
     }
 
-    const id = castActor(aimed, scene, targets)?.id ?? null;
+    const id = castActor(aimed, scene, this.#selectable)?.id ?? null;
     if (!InputCombination.Control.evaluate(input)) {
       selection.select(id === null ? [] : [id]);
     }

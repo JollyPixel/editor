@@ -48,7 +48,7 @@ describe("SceneGizmo", () => {
         subscribe: () => () => undefined
       },
       writes: {
-        canTransform: () => true
+        canTransformInViewport: () => true
       }
     });
     const helper = scene.children.find((child) => child !== crate);

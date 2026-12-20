@@ -41,7 +41,8 @@ function actorKeys(
     `layers:${id}`,
     `parent:${id}`,
     ...transformKeys(id),
-    `components:${id}`
+    `components:${id}`,
+    `lock:${id}`
   ];
 }
 
@@ -51,6 +52,7 @@ describe("SceneFootprint.conflictRefs", () => {
     [{ action: "node-renamed", id: "A", name: "X" }, ["name:A"]],
     [{ action: "node-visibility", id: "A", visible: false }, ["visible:A"]],
     [{ action: "actor-layers-changed", id: "A", layers: 0b10 }, ["layers:A"]],
+    [{ action: "node-lock-changed", id: "A", locked: true }, ["lock:A"]],
     [
       { action: "actor-transformed", id: "A", transform: { scale: { x: 2, y: 2, z: 2 } } },
       ["transform:A:scale"]

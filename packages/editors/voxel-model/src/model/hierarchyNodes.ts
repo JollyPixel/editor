@@ -14,6 +14,8 @@ import {
 
 export type HierarchyNodeKind = ModelNodeKind;
 
+export type HierarchyLock = boolean | "inherited";
+
 export interface HierarchyNode {
   id: string;
   name: string;
@@ -27,13 +29,9 @@ export interface HierarchyNode {
    */
   material: ModelMaterialJSON | null;
   /**
-   * Locked itself or by a node above it.
+   * `true` on the node that holds the lock, `"inherited"` under it.
    */
-  locked: boolean;
-  /**
-   * Set on the node that holds the lock.
-   */
-  holdsLock: boolean;
+  lock: HierarchyLock;
   /**
    * Set when the block shares its name with a sibling block.
    */
@@ -64,8 +62,8 @@ export function buildHierarchyNodes(
         material: node.kind === "block" && node.materialId !== undefined ?
           tree.materials.material(node.materialId) ?? null :
           null,
-        locked: tree.nodes.isLocked(node.id),
-        holdsLock: tree.nodes.holdsLock(node.id),
+        lock: tree.nodes.holdsLock(node.id) ||
+          (tree.nodes.isLocked(node.id) ? "inherited" : false),
         ...clashes.has(node.id) ?
           { nameClash: blockNameClashMessage(tree, node.id, name) } :
           {},
