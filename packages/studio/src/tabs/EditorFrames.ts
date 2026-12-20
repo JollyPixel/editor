@@ -28,7 +28,7 @@ import { IframeTarget } from "./IframeTarget.ts";
 import { FrameNotifications } from "./FrameNotifications.ts";
 import {
   LAYERS_CHANGE,
-  VOXELS_CHANGE,
+  RUNTIME_OPTIONS_CHANGE,
   type SharedSections
 } from "../project/StudioProjectSettings.ts";
 
@@ -132,7 +132,7 @@ export class EditorFrames {
     window.addEventListener("message", this.#onMessage, { signal });
     window.addEventListener("pagehide", this.#closeWindows, { signal });
     this.#appearance.watch(this.#shareAppearance, signal);
-    for (const change of [LAYERS_CHANGE, VOXELS_CHANGE]) {
+    for (const change of [LAYERS_CHANGE, RUNTIME_OPTIONS_CHANGE]) {
       this.#sharedSections.addEventListener(
         change,
         this.#shareProject,
@@ -463,9 +463,12 @@ export class EditorFrames {
   };
 
   get #project(): ShellProjectJSON {
-    const { layers, voxels } = this.#sharedSections;
+    const { layers, runtimeOptions } = this.#sharedSections;
 
-    return { layers, voxels };
+    return {
+      layers,
+      runtimeOptions
+    };
   }
 
   readonly #shareProject = (): void => {

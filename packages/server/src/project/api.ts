@@ -5,7 +5,8 @@ import * as z from "zod";
 import type { ApiRoute } from "../http/api.ts";
 import {
   kindOptionSectionSchema,
-  kindOptionsSchema
+  kindOptionsSchema,
+  runtimeOptionsSchema
 } from "./KindOptions.ts";
 import {
   accessSectionSchema,
@@ -68,8 +69,13 @@ export const accessChangeSchema = z.object({
   renamedRoles: z.record(z.string().min(1), z.string().min(1))
 });
 
-export const projectSettingsReplySchema = z.object({
+export const projectSectionsReplySchema = z.object({
   ...projectSectionsSchema.shape,
+  runtimeOptions: runtimeOptionsSchema
+});
+
+export const projectSettingsReplySchema = z.object({
+  ...projectSectionsReplySchema.shape,
   revision: z.string(),
   name: z.string(),
   editors: z.array(z.string()),
@@ -96,6 +102,7 @@ export type KindPackageSettings = z.infer<typeof kindPackageSchema>;
 export type AvailablePackage = z.infer<typeof availablePackageSchema>;
 export type PackageAddition = z.infer<typeof packageAdditionSchema>;
 export type AccessChange = z.infer<typeof accessChangeSchema>;
+export type ProjectSectionsReply = z.infer<typeof projectSectionsReplySchema>;
 export type ProjectSettingsReply = z.infer<typeof projectSettingsReplySchema>;
 export type SettingsSectionName = z.infer<typeof settingsSectionSchema>;
 export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;

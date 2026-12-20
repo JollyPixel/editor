@@ -5,7 +5,7 @@ import {
 } from "@jolly-pixel/voxel.renderer/regions";
 
 // CONSTANTS
-const kLabels: Readonly<Record<RegionLayout, string>> = {
+export const REGION_LAYOUT_LABELS: Readonly<Record<RegionLayout, string>> = {
   off: "Per chunk",
   world: "2 × 2 × 2 · World origin",
   y: "2 × 2 × 2 · Center on ground plane",
@@ -19,6 +19,6 @@ const kLabels: Readonly<Record<RegionLayout, string>> = {
 export const REGION_LAYOUT_OPTIONS = REGION_LAYOUTS.map((value) => {
   return {
     value,
-    label: kLabels[value]
+    label: REGION_LAYOUT_LABELS[value]
   };
 });

@@ -82,6 +82,40 @@ describe("KindOptionsDraft", () => {
     });
   });
 
+  test("reads a choice only when it is a string and writes the picked value", () => {
+    const regions: KindOptionField = {
+      type: "choice",
+      path: ["voxelmap", "regions"],
+      label: "Rendering regions",
+      options: [
+        {
+          value: "off",
+          label: "Per chunk"
+        },
+        {
+          value: "xy",
+          label: "Center X and Y"
+        }
+      ]
+    };
+    const draft = KindOptionsDraft.from([
+      {
+        name: kVoxelMap,
+        options: {
+          voxelmap: {
+            regions: 2
+          }
+        },
+        sections: []
+      }
+    ]);
+
+    const edited = draft.with(kVoxelMap, regions, "xy");
+
+    assert.equal(draft.value(kVoxelMap, regions), undefined);
+    assert.equal(edited.value(kVoxelMap, regions), "xy");
+  });
+
   test("reads a vector2 only when both axes are numbers and writes both axes", () => {
     const draft = KindOptionsDraft.from([
       {

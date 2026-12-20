@@ -16,8 +16,7 @@ import * as EventStore from "@jolly-pixel/event-store";
 import type { GameSettings } from "#src/game/GameManifest.ts";
 import {
   DEFAULT_LOOP,
-  DEFAULT_PHYSICS,
-  DEFAULT_VOXELS
+  DEFAULT_PHYSICS
 } from "#src/project/ProjectSections.ts";
 import {
   DEFAULT_ACCESS,
@@ -33,7 +32,7 @@ const kActor: EventStore.Actor = {
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   physics: DEFAULT_PHYSICS,
   loop: DEFAULT_LOOP,
-  voxels: DEFAULT_VOXELS
+  runtimeOptions: {}
 };
 
 export const MOON_SETTINGS: GameSettings = {
@@ -51,8 +50,10 @@ export const MOON_SETTINGS: GameSettings = {
     maxFps: 60,
     smoothPacing: true
   },
-  voxels: {
-    regions: "xy"
+  runtimeOptions: {
+    voxelmap: {
+      regions: "xy"
+    }
   }
 };
 

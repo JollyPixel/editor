@@ -120,7 +120,7 @@ describe("blocksetAssetKind", () => {
   test("creates a blank blockset at the configured size", async() => {
     const handler = blocksetAssetKind({
       tileSize: 16,
-      defaultSize: { x: 32, y: 16 }
+      defaultGrid: { x: 2, y: 1 }
     });
     const file = BLOCKSET_FILE.decode(
       await handler.serialize(handler.create("asset-1"))

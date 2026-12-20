@@ -60,9 +60,7 @@ describe("EditorFrames", () => {
                 render: [],
                 collision: []
               },
-              voxels: {
-                regions: "off"
-              }
+              runtimeOptions: {}
             },
             visible: true
           },

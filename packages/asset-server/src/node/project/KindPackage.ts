@@ -74,7 +74,11 @@ export class KindPackage {
       throw new TypeError(`"${name}" does not export "${KINDS_EXPORT}".`);
     }
 
-    return KindPackage.#from(name, kinds, options);
+    return KindPackage.#from(
+      name,
+      kinds,
+      recognizedOptions(kinds.optionsSchema, options)
+    );
   }
 
   static builtIn(): KindPackage {
@@ -167,6 +171,47 @@ export class KindPackage {
 
     return next;
   }
+}
+
+function recognizedOptions(
+  schema: Schema,
+  options: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  const parsed = z.safeParse(schema, options);
+  if (parsed.success) {
+    return options;
+  }
+
+  return parsed.error.issues.reduce<Readonly<Record<string, unknown>>>(
+    (recognized, issue) => (
+      issue.code === "unrecognized_keys" ?
+        withoutKeys(recognized, issue.path, issue.keys) :
+        recognized
+    ),
+    options
+  );
+}
+
+function withoutKeys(
+  record: Readonly<Record<string, unknown>>,
+  path: readonly PropertyKey[],
+  keys: readonly string[]
+): Record<string, unknown> {
+  const [head, ...rest] = path;
+  if (head === undefined) {
+    return Object.fromEntries(
+      Object.entries(record).filter(([key]) => !keys.includes(key))
+    );
+  }
+
+  const child = record[String(head)];
+
+  return is.plainObject(child) ?
+    {
+      ...record,
+      [String(head)]: withoutKeys(child, rest, keys)
+    } :
+    { ...record };
 }
 
 function handledKinds(

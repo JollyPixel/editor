@@ -27,9 +27,10 @@ const kActor: EventStore.Actor = {
   type: "user",
   id: "alice"
 };
-const kBlocksetSize = {
-  x: 64,
-  y: 32
+const kTileSize = 16;
+const kBlocksetGrid = {
+  x: 4,
+  y: 2
 };
 
 describe("voxel map created without content", () => {
@@ -41,7 +42,10 @@ describe("voxel map created without content", () => {
       eventStore,
       handlers: [
         voxelMapAssetKind(),
-        blocksetAssetKind({ defaultSize: kBlocksetSize })
+        blocksetAssetKind({
+          tileSize: kTileSize,
+          defaultGrid: kBlocksetGrid
+        })
       ],
       reconcile: {
         watch: false
@@ -73,6 +77,9 @@ describe("voxel map created without content", () => {
     const file = BLOCKSET_FILE.decode(
       await source.read("maps/new.blockset.json")
     );
-    assert.deepEqual(file.pixels.size, kBlocksetSize);
+    assert.deepEqual(file.pixels.size, {
+      x: kBlocksetGrid.x * kTileSize,
+      y: kBlocksetGrid.y * kTileSize
+    });
   });
 });

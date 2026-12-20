@@ -85,7 +85,7 @@ export class GameManifestClient {
       catalog: manifest.assets,
       physics: manifest.physics,
       loop: manifest.loop,
-      voxels: manifest.voxels,
+      runtimeOptions: manifest.runtimeOptions,
       resolveURL: (url) => urls.get(projectPath(url)) ?? url
     };
   }

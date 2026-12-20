@@ -33,6 +33,7 @@ import {
   type AccessChange,
   type KindPackageSettings,
   type PackageAddition,
+  type ProjectSectionsReply,
   type ProjectSettingsReply,
   type SettingsSectionBody,
   type SettingsSectionName,
@@ -47,8 +48,7 @@ import type {
 } from "../ProjectRights.ts";
 import type {
   AccessSection,
-  KindFilterSection,
-  ProjectSections
+  KindFilterSection
 } from "../ProjectSections.ts";
 import type { ArchivedSections } from "./SettingsArchive.ts";
 import type {
@@ -128,7 +128,6 @@ export class ProjectSettings {
     physics: this.#valueSection("physics"),
     layers: this.#valueSection("layers"),
     loop: this.#valueSection("loop"),
-    voxels: this.#valueSection("voxels"),
     snapshot: this.#valueSection(
       "snapshot",
       (snapshot) => this.#backend.replaceSnapshotPolicy(snapshot)
@@ -192,8 +191,11 @@ export class ProjectSettings {
     return data;
   }
 
-  sections(): ProjectSections {
-    return this.#project.sections();
+  sections(): ProjectSectionsReply {
+    return {
+      ...this.#project.sections(),
+      runtimeOptions: this.#project.runtimeOptions
+    };
   }
 
   async replace(

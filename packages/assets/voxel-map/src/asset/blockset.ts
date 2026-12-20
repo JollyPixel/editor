@@ -27,7 +27,10 @@ export const BLOCKSET_KIND = "blockset";
 export const BLOCKSET_COMMAND = "blockset.command";
 export const BLOCKSET_EXTENSION = ".blockset.json";
 export const BLOCKSET_FILE_VERSION = 1;
-const kDefaultGridSize = 8;
+export const DEFAULT_BLOCKSET_GRID: Readonly<Vec2> = {
+  x: 8,
+  y: 8
+};
 const kDefaultBlockLimit = 32;
 
 export const BLOCKSET_ASSET: AssetKindDescriptor = {
@@ -92,8 +95,8 @@ export function createBlocksetFile(
   } = options;
   const pixels = options.pixels ?? createPixelArtFile(
     options.size ?? {
-      x: kDefaultGridSize * tileSize,
-      y: kDefaultGridSize * tileSize
+      x: DEFAULT_BLOCKSET_GRID.x * tileSize,
+      y: DEFAULT_BLOCKSET_GRID.y * tileSize
     }
   );
   const document = new BlocksetDocument({

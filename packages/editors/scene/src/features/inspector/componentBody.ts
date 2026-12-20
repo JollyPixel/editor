@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   html,
+  nothing,
   type TemplateResult
 } from "lit";
 import type {
@@ -206,13 +207,31 @@ function renderRow(
   const { row, value, fallback } = inspected;
 
   switch (row.control) {
-    case "number":
-      return numberField(row.label, Number(value), edit, {
-        min: row.min,
-        max: row.max,
-        step: row.step,
-        fallback
-      });
+    case "number": {
+      const { auto } = row;
+      if (auto === undefined) {
+        return numberField(row.label, Number(value), edit, {
+          min: row.min,
+          max: row.max,
+          step: row.step,
+          fallback
+        });
+      }
+
+      const automatic = value === auto.value;
+
+      return html`
+        ${checkboxField(auto.label, automatic, {
+          ...edit,
+          commit: (checked) => edit.commit(checked === true ? auto.value : row.min ?? 0)
+        })}
+        ${automatic ? nothing : numberField(row.label, Number(value), edit, {
+          min: row.min,
+          max: row.max,
+          step: row.step
+        })}
+      `;
+    }
     case "layers":
       return layersField(row.label, Number(value), edit, {
         names: names.names(row.set ?? "render"),

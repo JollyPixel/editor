@@ -284,7 +284,7 @@ field breaks the build:
 
 ```ts
 class FormRows<TData> {
-  number(path: FieldPath<TData>, label: string, bounds?: NumberBounds): NumberRow<TData>;
+  number(path: FieldPath<TData>, label: string, options?: NumberOptions): NumberRow<TData>;
   layers(path: FieldPath<TData>, label: string, grid?: LayersGrid): LayersRow<TData>;
   boolean(path: FieldPath<TData>, label: string): BooleanRow<TData>;
   color(path: FieldPath<TData>, label: string): ColorRow<TData>;
@@ -330,6 +330,10 @@ interface ListItemAction<TItem> {
   the `set` names (Settings › Project › Game in the studio). The `Camera`
   culling mask and the collision layer and mask of each `Rigid body` collider
   (`set: "collision"`) use it.
+- A `number` row with `auto: { value, label }` edits a field that holds
+  either a number or the string `value`. It shows a checkbox titled `label`,
+  and the number only while the box is clear. Clearing the box writes `min`,
+  or `0` without one.
 - A `vector` row edits an `{ x, y, z }` object, or `{ x, y }` and
   `{ x, y, z, w }` with `size: 2` or `size: 4`.
 - Any field row takes an optional `fallback`, the value shown and used as the

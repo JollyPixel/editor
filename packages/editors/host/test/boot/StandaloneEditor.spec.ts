@@ -30,20 +30,22 @@ import {
 describe("StandaloneEditor", () => {
   afterEach(resetStandalonePage);
 
-  test("writes the project's voxel regions to the world of the mounted runtime", async() => {
+  test("writes the project's runtime options to the world of the mounted runtime", async() => {
     const server = await openServer();
     const parent = Object.assign(new MessageChannel().port1, {
       postMessage: () => undefined
     });
-    const voxels = { regions: "y" };
+    const runtimeOptions = {
+      voxelmap: { regions: "y" }
+    };
     const layers = { render: [], collision: [] };
     const shell = shellChannel({
       port: parent,
-      project: { layers, voxels }
+      project: { layers, runtimeOptions }
     });
     let frames = 0;
     const world = {
-      context: { voxelRegions: undefined },
+      context: { runtimeOptions: undefined },
       invalidate: () => {
         frames++;
       }
@@ -66,16 +68,23 @@ describe("StandaloneEditor", () => {
       connect: () => server.connect()
     });
 
-    assert.equal(world.context.voxelRegions, "y");
+    assert.deepEqual(world.context.runtimeOptions, runtimeOptions);
     window.dispatchEvent(new MessageEvent("message", {
       source: parent,
       origin: SHELL_ORIGIN,
       data: {
         type: "jolly-project",
-        project: { layers, voxels: { regions: "xy" } }
+        project: {
+          layers,
+          runtimeOptions: {
+            voxelmap: { regions: "xy" }
+          }
+        }
       }
     }));
-    assert.equal(world.context.voxelRegions, "xy");
+    assert.deepEqual(world.context.runtimeOptions, {
+      voxelmap: { regions: "xy" }
+    });
     assert.equal(frames, 2);
 
     editor.dispose();

@@ -6,6 +6,8 @@ export const kindOptionsSchema = z.record(
   z.record(z.string(), z.unknown())
 );
 
+export const runtimeOptionsSchema = z.record(z.string(), z.unknown());
+
 export const kindOptionVector2Schema = z.object({
   x: z.number(),
   y: z.number()
@@ -14,6 +16,9 @@ export const kindOptionVector2Schema = z.object({
 const kKindOptionFieldShape = {
   path: z.array(z.string()),
   label: z.string(),
+  description: z.string().optional()
+};
+const kKindOptionBoundsShape = {
   min: z.number().optional(),
   max: z.number().optional()
 };
@@ -21,13 +26,24 @@ const kKindOptionFieldShape = {
 export const kindOptionFieldSchema = z.discriminatedUnion("type", [
   z.object({
     ...kKindOptionFieldShape,
+    ...kKindOptionBoundsShape,
     type: z.literal("number"),
     default: z.number().optional()
   }),
   z.object({
     ...kKindOptionFieldShape,
+    ...kKindOptionBoundsShape,
     type: z.literal("vector2"),
     default: kindOptionVector2Schema
+  }),
+  z.object({
+    ...kKindOptionFieldShape,
+    type: z.literal("choice"),
+    options: z.array(z.object({
+      value: z.string(),
+      label: z.string()
+    })),
+    default: z.string().optional()
   })
 ]);
 
@@ -44,10 +60,13 @@ export const kindOptionSectionSchema = z.object({
 });
 
 export type KindOptions = z.infer<typeof kindOptionsSchema>;
+export type RuntimeOptions = z.infer<typeof runtimeOptionsSchema>;
 export type KindOptionField = z.infer<typeof kindOptionFieldSchema>;
 export type KindOptionVector2 = z.infer<typeof kindOptionVector2Schema>;
 export type KindOptionValue<
   TField extends KindOptionField = KindOptionField
-> = TField extends { type: "vector2"; } ? KindOptionVector2 : number;
+> = TField extends { type: "vector2"; } ?
+  KindOptionVector2 :
+  TField extends { type: "choice"; } ? string : number;
 export type KindOptionGroup = z.infer<typeof kindOptionGroupSchema>;
 export type KindOptionSection = z.infer<typeof kindOptionSectionSchema>;

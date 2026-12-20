@@ -15,10 +15,10 @@ import {
   GameModule,
   moduleUrl
 } from "./GameModule.ts";
+import { runtimeOptionsSchema } from "../project/KindOptions.ts";
 import {
   loopSectionSchema,
-  physicsSectionSchema,
-  voxelsSectionSchema
+  physicsSectionSchema
 } from "../project/ProjectSections.ts";
 
 // CONSTANTS
@@ -43,7 +43,7 @@ export interface ArtifactPath {
 export const gameSettingsSchema = z.object({
   physics: physicsSectionSchema,
   loop: loopSectionSchema,
-  voxels: voxelsSectionSchema
+  runtimeOptions: runtimeOptionsSchema
 });
 
 export type GameSettings = Readonly<z.infer<typeof gameSettingsSchema>>;
@@ -85,7 +85,7 @@ export function gameManifest(
     )),
     physics: settings.physics,
     loop: settings.loop,
-    voxels: settings.voxels
+    runtimeOptions: settings.runtimeOptions
   };
 }
 

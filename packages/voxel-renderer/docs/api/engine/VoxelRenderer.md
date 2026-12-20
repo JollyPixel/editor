@@ -38,6 +38,7 @@ readonly document: VoxelDocument;
 readonly view: VoxelView;
 focus: THREE.Object3D | null;
 regions: RegionLayout | "project";
+singleDrawMaxFaces: number | "project";
 ```
 
 ## Ownership
@@ -54,20 +55,28 @@ The view's [frame requests](../core/VoxelView.md#frame-requests) call
 keeps the world rendering while `view.pendingRebuilds` is above zero, so an
 on-demand runtime needs no extra wiring.
 
-## Rendering regions
+## Project options
 
-`regions` starts from the `rendering.regions` option, or `"project"` without
-one. A [layout](../core/VoxelView.md#rendering-regions) sets
-`view.rendering.regions`. `"project"` reads it from
-`world.context.voxelRegions` again on each update, so change that value and
-call `world.invalidate()` to switch every map that follows the project:
+`regions` and `singleDrawMaxFaces` start from the `rendering` options of the
+same name, or `"project"` without one. A
+[layout](../core/VoxelView.md#rendering-regions) or a face count sets the
+value on `view.rendering`. `"project"` reads it from
+`world.context.runtimeOptions.voxelmap`, where a missing or unknown `regions`
+is `"off"` and a missing `singleDrawMaxFaces` is `0`.
+
+The component compares `world.context.runtimeOptions` by identity on each
+update, so replace the object and call `world.invalidate()` to switch every
+map that follows the project:
 
 ```ts
-world.context.voxelRegions = "xy";
+world.context.runtimeOptions = {
+  voxelmap: {
+    regions: "xy",
+    singleDrawMaxFaces: 256
+  }
+};
 world.invalidate();
 ```
-
-A missing or unknown context value leaves `view.rendering.regions` as it is.
 
 ## Scene environment
 

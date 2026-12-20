@@ -2,10 +2,10 @@
 import {
   PROJECT_ROUTES,
   projectReplySchema,
-  projectSectionsSchema,
+  projectSectionsReplySchema,
   projectSettingsReplySchema,
   type PackageAddition,
-  type ProjectSections,
+  type ProjectSectionsReply,
   type ProjectSettingsReply,
   type SettingsUpdate,
   ProjectRights
@@ -39,8 +39,11 @@ export class ProjectSettingsClient {
     );
   }
 
-  sections(): Promise<ProjectSections> {
-    return this.#endpoint.json(PROJECT_ROUTES.sections, projectSectionsSchema);
+  sections(): Promise<ProjectSectionsReply> {
+    return this.#endpoint.json(
+      PROJECT_ROUTES.sections,
+      projectSectionsReplySchema
+    );
   }
 
   replace(

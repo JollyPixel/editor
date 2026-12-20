@@ -8,12 +8,15 @@ import type { KindPackage } from "@jolly-pixel/asset-server/node";
 import {
   kindOptionVector2Schema,
   type KindOptionField,
-  type KindOptionSection
+  type KindOptionSection,
+  type RuntimeOptions
 } from "../KindOptions.ts";
 
 // CONSTANTS
 const kLabelSeparator = " › ";
-const kPackageSections = new WeakMap<KindPackage, KindOptionSection[]>();
+const kPackageOptions = new WeakMap<KindPackage, PackageOptions>();
+const kRecordSchema = z.record(z.string(), z.unknown());
+const kLabelsSchema = z.record(z.string(), z.string());
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
 
@@ -22,19 +25,81 @@ interface Bounds {
   max?: number;
 }
 
+type FieldBase = Pick<KindOptionField, "path" | "label" | "description">;
+
+interface PackageOptions {
+  sections: readonly KindOptionSection[];
+  runtimePaths: readonly (readonly string[])[];
+}
+
+function packageOptions(
+  kindPackage: KindPackage
+): PackageOptions {
+  let options = kPackageOptions.get(kindPackage);
+  if (options === undefined) {
+    options = {
+      sections: kindOptionSections(
+        kindPackage.optionsSchema,
+        kindPackage.descriptors
+      ),
+      runtimePaths: runtimeOptionPaths(kindPackage.optionsSchema)
+    };
+    kPackageOptions.set(kindPackage, options);
+  }
+
+  return options;
+}
+
 export function kindPackageSections(
   kindPackage: KindPackage
 ): readonly KindOptionSection[] {
-  let sections = kPackageSections.get(kindPackage);
-  if (sections === undefined) {
-    sections = kindOptionSections(
-      kindPackage.optionsSchema,
-      kindPackage.descriptors
-    );
-    kPackageSections.set(kindPackage, sections);
+  return packageOptions(kindPackage).sections;
+}
+
+export function kindRuntimeOptions(
+  kindPackages: Iterable<KindPackage>
+): RuntimeOptions {
+  const runtime: RuntimeOptions = {};
+  for (const kindPackage of kindPackages) {
+    for (const path of packageOptions(kindPackage).runtimePaths) {
+      const value = path.reduce<unknown>(
+        (parent, key) => kRecordSchema.safeParse(parent).data?.[key],
+        kindPackage.options
+      );
+      if (value === undefined) {
+        continue;
+      }
+
+      let target = runtime;
+      for (const key of path.slice(0, -1)) {
+        const child = kRecordSchema.safeParse(target[key]).data ?? {};
+        target[key] = child;
+        target = child;
+      }
+      target[path[path.length - 1]] = structuredClone(value);
+    }
   }
 
-  return sections;
+  return runtime;
+}
+
+export function runtimeOptionPaths(
+  schema: Schema
+): string[][] {
+  function collect(
+    node: JsonSchema,
+    path: readonly string[]
+  ): string[][] {
+    return node.runtime === true ?
+      [[...path]] :
+      properties(node).flatMap(
+        ([key, child]) => collect(child, [...path, key])
+      );
+  }
+
+  return properties(optionsJsonSchema(schema)).flatMap(
+    ([key, child]) => collect(child, [key])
+  );
 }
 
 export function kindOptionSections(
@@ -46,11 +111,7 @@ export function kindOptionSections(
   );
   const root = section(null);
   const sections = [root];
-  const json = z.toJSONSchema(schema, {
-    io: "input",
-    unrepresentable: "any"
-  });
-  for (const [key, child] of properties(json)) {
+  for (const [key, child] of properties(optionsJsonSchema(schema))) {
     const kindLabel = kindLabels.get(key);
     if (kindLabel === undefined || child.type !== "object") {
       place(root, child, [key], key);
@@ -127,11 +188,31 @@ function readField(
   path: readonly string[],
   label: string
 ): KindOptionField | null {
+  const base: FieldBase = {
+    path: [...path],
+    label,
+    ...(schema.description === undefined ? {} : { description: schema.description })
+  };
+  const choices = z.array(z.string()).min(1).safeParse(schema.enum).data;
+  if (choices !== undefined) {
+    const labels = kLabelsSchema.safeParse(schema.labels).data ?? {};
+
+    return {
+      ...base,
+      type: "choice",
+      options: choices.map((value) => {
+        return {
+          value,
+          label: labels[value] ?? value
+        };
+      }),
+      default: typeof schema.default === "string" ? schema.default : undefined
+    };
+  }
   if (isNumber(schema)) {
     return {
+      ...base,
       type: "number",
-      path: [...path],
-      label,
       ...bounds(schema),
       default: typeof schema.default === "number" ? schema.default : undefined
     };
@@ -146,13 +227,21 @@ function readField(
   const [x, y] = axes.map(bounds);
 
   return {
+    ...base,
     type: "vector2",
-    path: [...path],
-    label,
     min: tighter(x.min, y.min, Math.max),
     max: tighter(x.max, y.max, Math.min),
     default: vectorDefault.data
   };
+}
+
+function optionsJsonSchema(
+  schema: Schema
+): JsonSchema {
+  return z.toJSONSchema(schema, {
+    io: "input",
+    unrepresentable: "any"
+  });
 }
 
 function vectorAxes(

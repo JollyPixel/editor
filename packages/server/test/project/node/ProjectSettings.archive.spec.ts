@@ -69,7 +69,6 @@ describe("ProjectSettings archive", () => {
       physics: kPhysics,
       layers: kLayers,
       loop: kLoop,
-      voxels: { regions: "xy" },
       links: kLinks,
       snapshot: {
         delay: 500,
@@ -93,7 +92,6 @@ describe("ProjectSettings archive", () => {
     assert.deepEqual(restored.physics, kPhysics);
     assert.deepEqual(restored.layers, kLayers);
     assert.deepEqual(restored.loop, kLoop);
-    assert.deepEqual(restored.voxels, { regions: "xy" });
     assert.deepEqual(restored.links, kLinks);
     assert.deepEqual(restored.snapshot, DEFAULT_PROJECT_SECTIONS.snapshot);
     assert.deepEqual(restored.audit, DEFAULT_PROJECT_SECTIONS.audit);
@@ -111,7 +109,6 @@ describe("ProjectSettings archive", () => {
         [actor, "physics"],
         [actor, "layers"],
         [actor, "loop"],
-        [actor, "voxels"],
         [actor, "links"]
       ]
     );

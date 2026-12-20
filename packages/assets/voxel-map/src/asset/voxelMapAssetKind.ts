@@ -7,6 +7,7 @@ import {
   arbitrated,
   InvalidAssetFileError,
   JSON_CONTENT_TYPE,
+  kindOptionMeta,
   PASS_THROUGH_BUILD,
   type AssetKindHandler,
   type AssetKindPackage
@@ -28,6 +29,10 @@ import {
   type VoxelWorldCommandTarget,
   type VoxelWorldJSON
 } from "@jolly-pixel/voxel.renderer";
+import {
+  REGION_LAYOUTS,
+  type RegionLayout
+} from "@jolly-pixel/voxel.renderer/regions";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -40,12 +45,14 @@ import {
 import {
   blocksetAsset,
   BLOCKSET_ASSET,
-  BLOCKSET_KIND
+  BLOCKSET_KIND,
+  DEFAULT_BLOCKSET_GRID
 } from "./blockset.ts";
 import {
   blocksetAssetKind,
   type BlocksetAssetKindOptions
 } from "./blocksetAssetKind.ts";
+import { REGION_LAYOUT_LABELS } from "./regionOptions.ts";
 import { summarizeVoxelChange } from "./summarizeVoxelChange.ts";
 import {
   chunkSizeSchema,
@@ -64,20 +71,43 @@ import type { VoxelMapNetworkCommand } from "../network/voxelMap/types.ts";
 const kDefaultLayerName = "Ground";
 const kCompanionBlocksetId = "default";
 const kWorldParser = new SchemaParser(voxelWorldSchema);
+const kMaxSingleDrawFaces = 1_024;
 const kPositiveIntegerSchema = z.int().check(z.minimum(1));
 const kOptionsSchema = z.strictObject({
   blockset: z.optional(z.strictObject({
     tileSize: z.optional(
-      tileSizeSchema.check(z.meta({ default: DEFAULT_TILE_SIZE }))
+      tileSizeSchema.check(kindOptionMeta({ default: DEFAULT_TILE_SIZE }))
     ),
-    defaultSize: z.optional(z.object({
-      x: kPositiveIntegerSchema,
-      y: kPositiveIntegerSchema
-    }))
+    defaultGrid: z.optional(
+      z.object({
+        x: kPositiveIntegerSchema,
+        y: kPositiveIntegerSchema
+      }).check(kindOptionMeta({
+        title: "Default size (tiles)",
+        default: DEFAULT_BLOCKSET_GRID
+      }))
+    )
   })),
   voxelmap: z.optional(z.strictObject({
     chunkSize: z.optional(
-      chunkSizeSchema.check(z.meta({ default: DEFAULT_CHUNK_SIZE }))
+      chunkSizeSchema.check(kindOptionMeta({ default: DEFAULT_CHUNK_SIZE }))
+    ),
+    regions: z.optional(
+      z.enum(REGION_LAYOUTS).check(kindOptionMeta({
+        title: "Rendering regions",
+        description: "Group chunks to draw them together. Center Y to combine floors across the grid.",
+        default: "off",
+        labels: REGION_LAYOUT_LABELS,
+        runtime: true
+      }))
+    ),
+    singleDrawMaxFaces: z.optional(
+      z.int().check(z.minimum(0), z.maximum(kMaxSingleDrawFaces), kindOptionMeta({
+        title: "Single draw face limit",
+        description: "Draw opaque meshes up to this many faces in one call. Zero keeps directional culling.",
+        default: 0,
+        runtime: true
+      }))
     )
   }))
 });
@@ -158,6 +188,8 @@ export function createVoxelMapFile(
 
 export interface VoxelMapAssetKindOptions {
   chunkSize?: number;
+  regions?: RegionLayout;
+  singleDrawMaxFaces?: number;
 }
 
 export function voxelMapAssetKind(

@@ -9,7 +9,10 @@ import assert from "node:assert/strict";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import { kindOptionSections } from "#src/project/node/kindOptionSections.ts";
+import {
+  kindOptionSections,
+  runtimeOptionPaths
+} from "#src/project/node/kindOptionSections.ts";
 
 // CONSTANTS
 const kGridSchema = z.strictObject({
@@ -122,6 +125,45 @@ describe("kindOptionSections", () => {
     ]);
   });
 
+  test("reads a string enum as a choice, with its labels and description", () => {
+    const sections = kindOptionSections(
+      z.strictObject({
+        shading: z.optional(z.enum(["flat", "smooth"]).check(z.meta({
+          description: "How faces are lit.",
+          default: "flat",
+          labels: { smooth: "Smooth normals" }
+        })))
+      }),
+      []
+    );
+
+    assert.deepEqual(sections, [
+      {
+        label: null,
+        fields: [
+          {
+            type: "choice",
+            path: ["shading"],
+            label: "Shading",
+            description: "How faces are lit.",
+            options: [
+              {
+                value: "flat",
+                label: "flat"
+              },
+              {
+                value: "smooth",
+                label: "Smooth normals"
+              }
+            ],
+            default: "flat"
+          }
+        ],
+        groups: []
+      }
+    ]);
+  });
+
   test("reads an x and y object with a default as one vector2 field within both axes' bounds", () => {
     const sections = kindOptionSections(
       z.strictObject({
@@ -175,6 +217,28 @@ describe("kindOptionSections", () => {
           }
         ]
       }
+    ]);
+  });
+});
+
+describe("runtimeOptionPaths", () => {
+  test("lists the options marked runtime at any depth, and no other", () => {
+    const paths = runtimeOptionPaths(z.strictObject({
+      quality: z.optional(z.number().check(z.meta({ runtime: true }))),
+      maxFileMb: z.optional(z.number()),
+      voxelmap: z.optional(z.strictObject({
+        chunkSize: z.optional(z.number()),
+        regions: z.optional(z.enum(["off", "xy"]).check(z.meta({ runtime: true }))),
+        lighting: z.optional(z.strictObject({
+          falloff: z.optional(z.number().check(z.meta({ runtime: true })))
+        }))
+      }))
+    }));
+
+    assert.deepEqual(paths, [
+      ["quality"],
+      ["voxelmap", "regions"],
+      ["voxelmap", "lighting", "falloff"]
     ]);
   });
 });

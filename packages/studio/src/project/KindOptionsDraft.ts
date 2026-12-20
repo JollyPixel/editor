@@ -44,6 +44,10 @@ export class KindOptionsDraft {
       return kindOptionVector2Schema.safeParse(current).data;
     }
 
+    if (field.type === "choice") {
+      return typeof current === "string" ? current : undefined;
+    }
+
     return typeof current === "number" ? current : undefined;
   }
 

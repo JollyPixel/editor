@@ -11,6 +11,7 @@ import {
 } from "lit/decorators.js";
 import "@jolly-pixel/ui/elements/folder";
 import "@jolly-pixel/ui/elements/number";
+import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/separator";
 import "@jolly-pixel/ui/elements/vector2";
 import type {
@@ -101,6 +102,26 @@ export class ProjectKindPackage extends LitElement {
     field: KindOptionField
   ): TemplateResult {
     const option = `${packageName}:${field.path.join(".")}`;
+    const description = field.description ?? nothing;
+
+    if (field.type === "choice") {
+      return html`
+        <jolly-select
+          data-option=${option}
+          label=${field.label}
+          label-position="top"
+          description=${description}
+          description-display="caption"
+          ?disabled=${this.disabled}
+          .options=${field.options}
+          .value=${value.value(packageName, field) ?? field.default ?? ""}
+          @jolly-change=${(event: CustomEvent<{ value: string; }>) => {
+            this.#edit(value.with(packageName, field, event.detail.value));
+          }}
+        ></jolly-select>
+      `;
+    }
+
     const min = field.min ?? -Infinity;
     const max = field.max ?? Infinity;
 
@@ -110,6 +131,8 @@ export class ProjectKindPackage extends LitElement {
           data-option=${option}
           label=${field.label}
           label-position="top"
+          description=${description}
+          description-display="caption"
           .min=${min}
           .max=${max}
           .step=${1}
@@ -128,6 +151,8 @@ export class ProjectKindPackage extends LitElement {
         data-option=${option}
         label=${field.label}
         label-position="top"
+        description=${description}
+        description-display="caption"
         .min=${min}
         .max=${max}
         .step=${1}

@@ -34,9 +34,7 @@ const kProjectSchema = z.object({
     render: z.array(z.string()),
     collision: z.array(z.string())
   }),
-  voxels: z.object({
-    regions: z.string()
-  })
+  runtimeOptions: z.record(z.string(), z.unknown())
 });
 const kLaunchPortsSchema = z.object({
   catalog: z.optional(z.instanceof(MessagePort)),

@@ -27,12 +27,15 @@ import {
   type GameSection,
   type LoopSection,
   type PhysicsSection,
-  type VoxelsSection,
   type ProjectSections,
   type SnapshotSection
 } from "../ProjectSections.ts";
 import { KindFilter } from "../KindFilter.ts";
-import type { KindOptions } from "../KindOptions.ts";
+import type {
+  KindOptions,
+  RuntimeOptions
+} from "../KindOptions.ts";
+import { kindRuntimeOptions } from "./kindOptionSections.ts";
 
 // CONSTANTS
 export const DEFAULT_PROJECT_FILE: ProjectFileData = {
@@ -220,8 +223,8 @@ export class Project {
     return this.section("loop");
   }
 
-  get voxels(): VoxelsSection {
-    return this.section("voxels");
+  get runtimeOptions(): RuntimeOptions {
+    return kindRuntimeOptions(this.kinds.packages);
   }
 
   get snapshot(): SnapshotSection {

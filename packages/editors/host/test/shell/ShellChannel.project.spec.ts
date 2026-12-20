@@ -25,14 +25,16 @@ function project(
       render,
       collision: []
     },
-    voxels: { regions }
+    runtimeOptions: {
+      voxelmap: { regions }
+    }
   };
 }
 
 function summary(
-  { layerNames, voxelRegions }: ShellProject
+  { layerNames, runtimeOptions }: ShellProject
 ): unknown[] {
-  return [layerNames.toJSON().render, voxelRegions];
+  return [layerNames.toJSON().render, runtimeOptions];
 }
 
 describe("ShellChannel project", () => {
@@ -69,8 +71,8 @@ describe("ShellChannel project", () => {
     post(project([], "off"));
 
     assert.deepEqual(received, [
-      [["World"], "y"],
-      [["World", "UI"], "xy"]
+      [["World"], { voxelmap: { regions: "y" } }],
+      [["World", "UI"], { voxelmap: { regions: "xy" } }]
     ]);
   });
 
@@ -81,7 +83,7 @@ describe("ShellChannel project", () => {
       received.push(summary(pushed));
     }, new AbortController().signal);
 
-    assert.deepEqual(received, [[[], "off"]]);
+    assert.deepEqual(received, [[[], {}]]);
   });
 
   test("drops an invalid launch project without dropping the launch", () => {

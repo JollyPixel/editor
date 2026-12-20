@@ -2,7 +2,6 @@
 import * as z from "zod";
 import { JOIN_MODES } from "@jolly-pixel/accounts";
 import { DEFAULT_SNAPSHOT_POLICY } from "@jolly-pixel/asset-server/client";
-import { REGION_LAYOUTS } from "@jolly-pixel/voxel.renderer/regions";
 
 // Import Internal Dependencies
 import { rightSchema } from "./ProjectRights.ts";
@@ -81,14 +80,6 @@ export const DEFAULT_LOOP: Readonly<LoopSection> = Object.freeze({
   smoothPacing: false
 });
 
-export const voxelsSectionSchema = z.object({
-  regions: z.enum(REGION_LAYOUTS)
-});
-
-export const DEFAULT_VOXELS: Readonly<VoxelsSection> = Object.freeze({
-  regions: "off"
-});
-
 export const snapshotSectionSchema = z.object({
   delay: z.int().nonnegative(),
   maxDelay: z.int().nonnegative()
@@ -123,7 +114,6 @@ export const projectSectionsSchema = z.object({
   physics: physicsSectionSchema,
   layers: layersSectionSchema,
   loop: loopSectionSchema,
-  voxels: voxelsSectionSchema,
   snapshot: snapshotSectionSchema,
   audit: auditSectionSchema,
   links: linksSectionSchema
@@ -139,7 +129,6 @@ export const DEFAULT_PROJECT_SECTIONS: Readonly<ProjectSections> = Object.freeze
   physics: DEFAULT_PHYSICS,
   layers: DEFAULT_LAYERS,
   loop: DEFAULT_LOOP,
-  voxels: DEFAULT_VOXELS,
   snapshot: DEFAULT_SNAPSHOT_POLICY,
   audit: DEFAULT_AUDIT_SECTION,
   links: []
@@ -153,7 +142,6 @@ export type PhysicsSection = z.infer<typeof physicsSectionSchema>;
 export type LayersSection = z.infer<typeof layersSectionSchema>;
 export type FrameRateMode = typeof FRAME_RATE_MODES[number];
 export type LoopSection = z.infer<typeof loopSectionSchema>;
-export type VoxelsSection = z.infer<typeof voxelsSectionSchema>;
 export type SnapshotSection = z.infer<typeof snapshotSectionSchema>;
 export type AuditSection = z.infer<typeof auditSectionSchema>;
 export type LinksSection = z.infer<typeof linksSectionSchema>;

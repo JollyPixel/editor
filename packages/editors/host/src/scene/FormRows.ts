@@ -52,6 +52,7 @@ export interface NumberRow<TData = unknown> extends RowBase<TData> {
   min?: number;
   max?: number;
   step?: number;
+  auto?: ChoiceOption;
 }
 
 export interface BooleanRow<TData = unknown> extends RowBase<TData> {
@@ -205,18 +206,19 @@ export type ComponentForm<
 ) => FormRow<TData>[];
 
 export type NumberBounds = Pick<NumberRow, "min" | "max" | "step">;
+export type NumberOptions = NumberBounds & Pick<NumberRow, "auto">;
 
 export class FormRows<TData> {
   number(
     path: FieldPath<TData>,
     label: string,
-    bounds: NumberBounds = {}
+    options: NumberOptions = {}
   ): NumberRow<TData> {
     return {
       control: "number",
       path,
       label,
-      ...bounds
+      ...options
     };
   }
 

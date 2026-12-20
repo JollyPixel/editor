@@ -266,21 +266,27 @@ The project settings the shell shares with every editor.
 ```ts
 interface ShellProjectJSON {
   layers: LayerNamesJSON;
-  voxels: { regions: string; };
+  runtimeOptions: RuntimeOptions;
 }
+
+type RuntimeOptions = Readonly<Record<string, unknown>>;
 
 class ShellProject {
   static readonly DEFAULT: ShellProject;
   readonly layerNames: LayerNames;
-  readonly voxelRegions: string;
+  readonly runtimeOptions: RuntimeOptions;
   constructor(json: ShellProjectJSON);
 }
 ```
 
-- Without a project in the launch, `DEFAULT` applies: unnamed layers and
-  `"off"` voxel regions.
-- The host writes `voxelRegions` to `world.context.voxelRegions` of an editor
-  that has a runtime, so its voxel maps follow the project's layout.
+- `runtimeOptions` holds the kind package options marked `runtime` that the
+  project sets, at their path in the package's options: a voxel map option
+  is under `voxelmap`. An option the project leaves unset is absent, so a
+  reader applies its own default.
+- Without a project in the launch, `DEFAULT` applies: unnamed layers and no
+  runtime options.
+- The host writes `runtimeOptions` to `world.context.runtimeOptions` of an
+  editor that has a runtime, so what it draws follows the project.
 
 ## Layer names
 

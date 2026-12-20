@@ -144,7 +144,7 @@ async function play(): Promise<void> {
       loaders
     },
     context: {
-      voxelRegions: game.voxels.regions
+      runtimeOptions: game.runtimeOptions
     },
     ...gameLoopOptions(game.loop),
     renderer: {
