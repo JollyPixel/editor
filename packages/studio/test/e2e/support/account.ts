@@ -104,34 +104,18 @@ export class SignInDialog {
 export class AccountBadge {
   readonly root: Locator;
   readonly avatar: Locator;
-  readonly #page: Page;
 
   constructor(
     page: Page
   ) {
-    this.#page = page;
     this.root = page.locator("#studio-actions studio-account");
     this.avatar = this.root.locator("jolly-avatar img");
-  }
-
-  async signOut(
-    username: string
-  ): Promise<void> {
-    await this.#choose(username, "Sign out");
   }
 
   async openSettings(
     username: string
   ): Promise<void> {
-    await this.#choose(username, "Settings");
-  }
-
-  async #choose(
-    username: string,
-    item: string
-  ): Promise<void> {
     await this.root.getByRole("button", { name: username }).click();
-    await this.#page.getByRole("menuitem", { name: item }).click();
   }
 }
 

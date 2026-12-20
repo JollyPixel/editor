@@ -54,6 +54,11 @@ export class SettingsPage {
     );
   }
 
+  async signOut(): Promise<void> {
+    await this.section("Account").click();
+    await this.root.getByRole("button", { name: "Sign out" }).click();
+  }
+
   async changeAvatar(
     png: Buffer
   ): Promise<void> {

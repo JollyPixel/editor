@@ -8,18 +8,15 @@ import {
 } from "lit";
 import {
   customElement,
-  property,
-  query
+  property
 } from "lit/decorators.js";
 import type { Member } from "@jolly-pixel/accounts";
 import "@jolly-pixel/ui/elements/avatar";
 import "@jolly-pixel/ui/elements/button";
-import "@jolly-pixel/ui/elements/context-menu";
-import "@jolly-pixel/ui/elements/icon";
 
 // Import Internal Dependencies
-import { accountMenu } from "./accountMenu.ts";
 import { SettingsOpenEvent } from "../settings/SettingsOpenEvent.ts";
+import { ACCOUNT_SECTION } from "../settings/SettingsSections.ts";
 
 @customElement("studio-account")
 export class AccountBadge extends LitElement {
@@ -45,13 +42,6 @@ export class AccountBadge extends LitElement {
     jolly-avatar {
       margin-inline-end: var(--jolly-space-1);
     }
-
-    .chevron {
-      color: var(--jolly-text-muted);
-      transform: rotate(90deg);
-
-      --jolly-icon-size: 12px;
-    }
   `;
 
   @property({ attribute: false })
@@ -59,9 +49,6 @@ export class AccountBadge extends LitElement {
 
   @property({ attribute: false })
   declare avatar: string;
-
-  @query("jolly-context-menu")
-  declare _menu: HTMLElementTagNameMap["jolly-context-menu"] | null;
 
   constructor() {
     super();
@@ -77,8 +64,8 @@ export class AccountBadge extends LitElement {
     return html`
       <jolly-button
         data-action="account"
-        aria-haspopup="menu"
-        @click=${this.#openMenu}
+        title="Account settings"
+        @click=${this.#openSettings}
       >
         <jolly-avatar
           peer-id=${this.account.id}
@@ -86,48 +73,17 @@ export class AccountBadge extends LitElement {
           presence="online"
         ></jolly-avatar>
         <span class="account-name">${this.account.username}</span>
-        <jolly-icon class="chevron" name="chevron"></jolly-icon>
       </jolly-button>
-      <jolly-context-menu
-        label="Account"
-        align="end"
-        .items=${accountMenu(this.account)}
-        @jolly-context-action=${this.#onAction}
-      ></jolly-context-menu>
     `;
   }
 
-  readonly #openMenu = (
-    event: MouseEvent
-  ): void => {
-    if (event.currentTarget instanceof HTMLElement) {
-      this._menu?.openBelow(event.currentTarget);
-    }
-  };
-
-  readonly #onAction = (
-    event: HTMLElementEventMap["jolly-context-action"]
-  ): void => {
-    switch (event.detail.id) {
-      case "settings":
-        this.dispatchEvent(new SettingsOpenEvent());
-        break;
-      case "sign-out":
-        this.dispatchEvent(new CustomEvent("sign-out", {
-          bubbles: true,
-          composed: true
-        }));
-        break;
-    }
+  readonly #openSettings = (): void => {
+    this.dispatchEvent(new SettingsOpenEvent(ACCOUNT_SECTION));
   };
 }
 
 declare global {
   interface HTMLElementTagNameMap {
     "studio-account": AccountBadge;
-  }
-
-  interface HTMLElementEventMap {
-    "sign-out": CustomEvent<undefined>;
   }
 }

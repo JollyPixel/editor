@@ -16,6 +16,8 @@ the account.
   opens the console, Export the export dialog, Docs the Docs tab, Settings the
   Settings tab, and the chat button toggles the golem chat. Offline, the chat
   button is gone.
+- The account ends the header with the avatar and username of the signed-in
+  user. It opens Settings › You › Account, which holds Sign out.
 
 In the desktop app the header is the window's title bar: it moves the window,
 leaves room for the system's window buttons and starts with the frame menu,
