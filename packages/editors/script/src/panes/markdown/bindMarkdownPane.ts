@@ -13,6 +13,7 @@ import {
   type ScriptAccessSource
 } from "../../access/ScriptAccess.ts";
 import { MARKDOWN_PREFERENCES } from "../../preferences.ts";
+import { SettledEdits } from "../../text/SettledEdits.ts";
 import { bindMarkdownEditing } from "./bindMarkdownEditing.ts";
 import type { MarkdownView } from "./MarkdownView.ts";
 import "./MarkdownView.ts";
@@ -73,18 +74,11 @@ export function bindMarkdownPane(
       return;
     }
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
     view.markdown = document.text;
-    const unsubscribe = document.subscribe("change", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        view.markdown = document.text;
-      }, kRenderDelayMs);
+    const edits = new SettledEdits(document, kRenderDelayMs, () => {
+      view.markdown = document.text;
     });
-    release = () => {
-      unsubscribe();
-      clearTimeout(timer);
-    };
+    release = () => edits.dispose();
   }
 
   show();

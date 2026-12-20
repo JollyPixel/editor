@@ -17,9 +17,12 @@ import type { ScriptOutline } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import { LeasedCompilation } from "../compilation/LeasedCompilation.ts";
+import { SettledEdits } from "../text/SettledEdits.ts";
 
 // CONSTANTS
 export const SCRIPT_DOCUMENT_KIND = textDocumentKind(SCRIPT_KIND);
+
+const kOutlineDelayMs = 400;
 
 interface SceneScriptOptions {
   lease: AssetLease<ScriptDocument>;
@@ -31,6 +34,7 @@ export class SceneScript {
   #options: SceneScriptOptions;
   #feed: ScriptOutlineFeed;
   #compilation: LeasedCompilation<ScriptModule> | null = null;
+  #edits: SettledEdits | null = null;
   #disposed = false;
 
   constructor(
@@ -41,9 +45,16 @@ export class SceneScript {
     this.#feed.on("change", options.changed);
     options.lease.ready.then(
       () => {
-        if (!this.#disposed) {
-          this.#feed.request();
+        if (this.#disposed) {
+          return;
         }
+
+        this.#edits = new SettledEdits(
+          options.lease.document,
+          kOutlineDelayMs,
+          () => this.#feed.request()
+        );
+        this.#feed.request();
       },
       () => undefined
     );
@@ -80,6 +91,7 @@ export class SceneScript {
 
   dispose(): void {
     this.#disposed = true;
+    this.#edits?.dispose();
     this.#feed.dispose();
     this.#compilation?.dispose();
     this.#options.lease.release();

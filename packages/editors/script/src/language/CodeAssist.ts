@@ -9,6 +9,7 @@ import type { Room } from "@jolly-pixel/network/client";
 import { CodeDiagnostics } from "./CodeDiagnostics.ts";
 import { LatestQuestion } from "./LatestQuestion.ts";
 import type { LanguageQuestions } from "./languageProtocol.ts";
+import { SettledEdits } from "../text/SettledEdits.ts";
 
 export interface CodeAssistOptions {
   questions: LanguageQuestions;
@@ -25,7 +26,7 @@ export class CodeAssist {
 
   #lint: ScriptLintFeed;
   #types: LatestQuestion;
-  #timer: ReturnType<typeof setTimeout> | undefined;
+  #edits: SettledEdits;
   #unsubscribe: () => void;
 
   constructor(
@@ -37,16 +38,20 @@ export class CodeAssist {
     this.#lint = new ScriptLintFeed(room, () => document.text);
     this.#lint.on("change", (found) => this.diagnostics.replace("lint", found));
     this.#types = new LatestQuestion(() => document.text);
-    this.#unsubscribe = document.subscribe("change", (change) => {
-      this.diagnostics.follow(change);
-      clearTimeout(this.#timer);
-      this.#timer = setTimeout(() => this.#refresh(), kRefreshDelayMs);
-    });
+    this.#unsubscribe = document.subscribe(
+      "change",
+      (change) => this.diagnostics.follow(change)
+    );
+    this.#edits = new SettledEdits(
+      document,
+      kRefreshDelayMs,
+      () => this.#refresh()
+    );
     this.#refresh();
   }
 
   dispose(): void {
-    clearTimeout(this.#timer);
+    this.#edits.dispose();
     this.#types.cancel();
     this.#unsubscribe();
     this.#lint.dispose();

@@ -109,6 +109,24 @@ describe("SceneScripts", () => {
     scripts.dispose();
   });
 
+  test("asks for the outline again once the script stops changing", async(context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { document, room, scripts } = createScripts();
+    scripts.resolve(kReference);
+    await Promise.resolve();
+
+    document.edit(TextEdit.between(document.text, platformSource(4)));
+    document.edit(TextEdit.between(document.text, platformSource(5)));
+    assert.equal(room.sent.length, 1);
+    context.mock.timers.runAll();
+    assert.equal(room.sent.length, 2);
+
+    document.edit(TextEdit.between(document.text, platformSource(6)));
+    scripts.dispose();
+    context.mock.timers.runAll();
+    assert.equal(room.sent.length, 2);
+  });
+
   test("compiles the module once asked, and again after each edit", async(context) => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const { document, scripts, nextLoad } = createScripts();
