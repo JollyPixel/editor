@@ -21,7 +21,8 @@ test("creates an account from the dialog, then signs out", async({ studio }) => 
   await studio.signIn.register(username);
   await expect(studio.account.root).toContainText(username);
 
-  await studio.account.signOut(username);
+  await studio.account.openSettings(username);
+  await studio.settings.signOut();
   await expect(studio.signIn.root).toBeVisible();
 });
 
@@ -34,7 +35,7 @@ test("keeps the home empty behind the sign-in dialog", async({ studio }) => {
   await expect(studio.home.readme).not.toContainText("README.md");
 });
 
-test("uploads an avatar from Settings, opened from the account menu", async({ studio, account }) => {
+test("uploads an avatar from Settings, opened from the account badge", async({ studio, account }) => {
   await studio.goto();
 
   await studio.account.openSettings(account);

@@ -114,6 +114,11 @@ export class AccountSettings extends LitElement {
             data-action="change-avatar"
             @click=${this.#pick}
           >Change avatar…</jolly-button>
+          <jolly-button
+            data-action="sign-out"
+            icon="sign-out"
+            @click=${this.#signOut}
+          >Sign out</jolly-button>
         </div>
       </section>
     `;
@@ -135,6 +140,13 @@ export class AccountSettings extends LitElement {
       }
     }));
   };
+
+  readonly #signOut = (): void => {
+    this.dispatchEvent(new CustomEvent("sign-out", {
+      bubbles: true,
+      composed: true
+    }));
+  };
 }
 
 declare global {
@@ -144,5 +156,6 @@ declare global {
 
   interface HTMLElementEventMap {
     "avatar-change": CustomEvent<AvatarChangeDetail>;
+    "sign-out": CustomEvent<undefined>;
   }
 }

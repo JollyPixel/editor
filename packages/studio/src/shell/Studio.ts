@@ -393,7 +393,6 @@ export class Studio extends LitElement implements GolemConsoleHost {
             <studio-account
               .account=${account}
               .avatar=${account.avatar ?? ""}
-              @sign-out=${this.#signOut}
               @settings-open=${this.#openSettings}
             ></studio-account>
           `}
@@ -455,6 +454,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
             .kinds=${this._assets?.kinds ?? AssetKindSet.EMPTY}
             .browserState=${this.#browserState}
             @avatar-change=${this.#replaceAvatar}
+            @sign-out=${this.#signOut}
             @asset-open=${this.#onAssetOpen}
           ></studio-settings>
         `;
