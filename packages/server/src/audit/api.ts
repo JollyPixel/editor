@@ -32,7 +32,8 @@ export const AUDIT_EXPORT_MIME_TYPE = "text/csv; charset=utf-8";
 
 export const auditSettingsSectionSchema = z.enum([
   ...settingsSectionSchema.options,
-  "packages"
+  "packages",
+  "voxels"
 ]);
 
 export const auditCategorySchema = z.enum(AUDIT_CATEGORIES);

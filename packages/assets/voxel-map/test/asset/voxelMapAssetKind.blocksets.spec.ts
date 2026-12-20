@@ -131,9 +131,9 @@ describe("ASSET_KINDS", () => {
     assert.ok(parser.parse({
       blockset: {
         tileSize: 16,
-        defaultSize: {
-          x: 128,
-          y: 128
+        defaultGrid: {
+          x: 4,
+          y: 4
         }
       },
       voxelmap: {
@@ -142,7 +142,9 @@ describe("ASSET_KINDS", () => {
     }).ok);
     for (const options of [
       { blockset: { tileSize: 0 } },
-      { blockset: { defaultSize: { x: 128 } } },
+      { blockset: { defaultGrid: { x: 4 } } },
+      { blockset: { defaultGrid: { x: 0, y: 4 } } },
+      { blockset: { defaultSize: { x: 128, y: 128 } } },
       { voxelmap: { chunkSize: 1.5 } },
       { voxelmap: { chunkSize: 20 } },
       { voxelmap: { layer: "Ground" } },

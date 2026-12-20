@@ -3,6 +3,7 @@ import {
   arbitrated,
   InvalidAssetFileError,
   JSON_CONTENT_TYPE,
+  kindOptionMeta,
   PASS_THROUGH_BUILD,
   type AssetKindHandler,
   type AssetKindPackage,
@@ -53,7 +54,7 @@ const kDefaultSize: Vec2 = {
 };
 const kOptionsSchema = z.strictObject({
   defaultSize: z.optional(
-    sizeSchema.check(z.meta({ default: kDefaultSize }))
+    sizeSchema.check(kindOptionMeta({ default: kDefaultSize }))
   )
 });
 

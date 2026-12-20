@@ -16,13 +16,12 @@ import {
   VoxelView,
   type VoxelViewOptions
 } from "../../view/VoxelView.ts";
-import {
-  regionLayout,
-  type RegionLayout
-} from "../../view/chunks/RegionLayout.ts";
+import type { RegionLayout } from "../../view/chunks/RegionLayout.ts";
 import { OccupancyField } from "./OccupancyField.ts";
+import { ProjectVoxelOptions } from "./ProjectVoxelOptions.ts";
 
 export type VoxelRendererRegions = RegionLayout | "project";
+export type VoxelRendererFaceLimit = number | "project";
 
 export interface VoxelRendererOptions extends VoxelViewOptions {
   /**
@@ -53,6 +52,9 @@ export class VoxelRenderer extends ActorComponent {
 
   #occupancy = new OccupancyField();
   #regions: VoxelRendererRegions;
+  #singleDrawMaxFaces: VoxelRendererFaceLimit;
+  #project = ProjectVoxelOptions.DEFAULT;
+  #projectSource: unknown;
   #ownsDocument: boolean;
   #focusPoint = new THREE.Vector3();
 
@@ -87,6 +89,8 @@ export class VoxelRenderer extends ActorComponent {
       }
     });
     this.#regions = viewOptions.rendering?.regions ?? "project";
+    this.#singleDrawMaxFaces = viewOptions.rendering?.singleDrawMaxFaces ??
+      "project";
     this.#followProject();
     this.addTeardown(
       actor.world.keepAlive(
@@ -120,13 +124,18 @@ export class VoxelRenderer extends ActorComponent {
     value: VoxelRendererRegions
   ) {
     this.#regions = value;
-    this.view.rendering.regions = value === "project" ?
-      this.#projectRegions ?? "off" :
-      value;
+    this.#applyRendering();
   }
 
-  get #projectRegions(): RegionLayout | undefined {
-    return regionLayout(this.context.voxelRegions);
+  get singleDrawMaxFaces(): VoxelRendererFaceLimit {
+    return this.#singleDrawMaxFaces;
+  }
+
+  set singleDrawMaxFaces(
+    value: VoxelRendererFaceLimit
+  ) {
+    this.#singleDrawMaxFaces = value;
+    this.#applyRendering();
   }
 
   awake(): void {
@@ -152,10 +161,24 @@ export class VoxelRenderer extends ActorComponent {
   }
 
   #followProject(): void {
-    const regions = this.#projectRegions;
-    if (this.#regions === "project" && regions !== undefined) {
-      this.view.rendering.regions = regions;
+    const { runtimeOptions } = this.context;
+    if (runtimeOptions !== this.#projectSource) {
+      this.#projectSource = runtimeOptions;
+      this.#project = new ProjectVoxelOptions(runtimeOptions);
+      this.#applyRendering();
     }
+  }
+
+  #applyRendering(): void {
+    const { rendering } = this.view;
+    const project = this.#project;
+
+    rendering.regions = this.#regions === "project" ?
+      project.regions :
+      this.#regions;
+    rendering.singleDrawMaxFaces = this.#singleDrawMaxFaces === "project" ?
+      project.singleDrawMaxFaces :
+      this.#singleDrawMaxFaces;
   }
 
   #sampleFocus(): void {

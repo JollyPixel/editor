@@ -111,4 +111,55 @@ describe("ProjectSettings.read", () => {
 
     assert.deepEqual(harness.settings.read(admin).kinds, expected);
   });
+
+  test("offers the blockset default size as one field counted in tiles", async() => {
+    await using harness = await settingsHarness();
+    const admin = await harness.register("Alice");
+
+    const blockset = harness.settings.read(admin).kinds
+      .find(({ name }) => name === kVoxelMapKinds)
+      ?.sections.find(({ label }) => label === "Blockset");
+
+    assert.deepEqual(blockset?.groups, []);
+    assert.deepEqual(
+      blockset?.fields.find(({ type }) => type === "vector2"),
+      {
+        type: "vector2",
+        path: ["blockset", "defaultGrid"],
+        label: "Default size (tiles)",
+        min: 1,
+        max: Number.MAX_SAFE_INTEGER,
+        default: {
+          x: 8,
+          y: 8
+        }
+      }
+    );
+  });
+
+  test("shares the runtime options of a kind once the project sets them", async() => {
+    await using harness = await settingsHarness();
+    const admin = await harness.register("Alice");
+    const before = harness.settings.read(admin);
+
+    const reply = await harness.update(admin, "kinds", {
+      ...Object.fromEntries(
+        before.kinds.map(({ name, options }) => [name, options])
+      ),
+      [kVoxelMapKinds]: {
+        voxelmap: {
+          regions: "xy"
+        }
+      }
+    });
+
+    assert.deepEqual(before.runtimeOptions, {});
+    assert.deepEqual(reply.runtimeOptions, {
+      voxelmap: {
+        regions: "xy"
+      }
+    });
+    assert.deepEqual(harness.settings.sections().runtimeOptions, reply.runtimeOptions);
+    assert.deepEqual(harness.project.runtimeOptions, reply.runtimeOptions);
+  });
 });

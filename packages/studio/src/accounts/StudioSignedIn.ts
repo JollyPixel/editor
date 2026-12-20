@@ -20,7 +20,7 @@ import { toPeerProfileMetadata } from "@jolly-pixel/ui/network";
 import type {
   GameExportAssets,
   PackageAddition,
-  ProjectSections,
+  ProjectSectionsReply,
   ProjectRights
 } from "@jolly-pixel/server";
 
@@ -74,7 +74,7 @@ export interface StudioSignInOptions {
 export interface StudioSignedInOptions extends StudioSignInOptions {
   preferences: AccountPreferences;
   rights: ProjectRights;
-  sections: ProjectSections;
+  sections: ProjectSectionsReply;
 }
 
 export class StudioSignedIn extends EventTarget {
@@ -254,7 +254,7 @@ function readAccountState(
 ): Promise<[
   Map<string, PreferenceOverrides>,
   ProjectRights,
-  ProjectSections
+  ProjectSectionsReply
 ]> {
   return Promise.all([
     api.preferences.list(),

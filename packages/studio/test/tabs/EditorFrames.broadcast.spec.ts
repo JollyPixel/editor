@@ -13,7 +13,7 @@ import { parseLaunchMessage } from "@jolly-pixel/editor.host";
 // Import Internal Dependencies
 import {
   LAYERS_CHANGE,
-  VOXELS_CHANGE
+  RUNTIME_OPTIONS_CHANGE
 } from "../../src/project/StudioProjectSettings.ts";
 import {
   disposeFrames,
@@ -67,22 +67,25 @@ describe("EditorFrames broadcast", () => {
     };
     Object.assign(sections, { layers });
     sections.dispatchEvent(new Event(LAYERS_CHANGE));
-    Object.assign(sections, { voxels: { regions: "xy" } });
-    sections.dispatchEvent(new Event(VOXELS_CHANGE));
+    const runtimeOptions = {
+      voxelmap: { regions: "xy" }
+    };
+    Object.assign(sections, { runtimeOptions });
+    sections.dispatchEvent(new Event(RUNTIME_OPTIONS_CHANGE));
 
     assert.deepEqual(
       parseLaunchMessage(posted[0]?.[0])?.project,
       {
         layers: { render: ["World"], collision: [] },
-        voxels: { regions: "off" }
+        runtimeOptions: {}
       }
     );
-    assert.deepEqual(posted.slice(1), ["off", "xy"].map((regions) => [
+    assert.deepEqual(posted.slice(1), [{}, runtimeOptions].map((pushed) => [
       {
         type: "jolly-project",
         project: {
           layers,
-          voxels: { regions }
+          runtimeOptions: pushed
         }
       },
       FRAME_ORIGIN

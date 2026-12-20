@@ -20,19 +20,19 @@ interface VoxelMapSettings {
   castShadow: boolean;
   receiveShadow: boolean;
   ambientOcclusion: number;
-  singleDrawMaxFaces?: number;
+  singleDrawMaxFaces: number | "project";
   regions: RegionLayout | "project";
   collision: boolean;
   layers: Readonly<Record<string, boolean>>;
 }
 ```
 
-The optional `singleDrawMaxFaces` sets the [view's face limit](../core/VoxelView.md)
-for this map in the scene. It defaults to zero. Studio exposes 0 to 1024
-faces per mesh on the component. The separate Voxel map preference applies
-only to the map editor preview.
+`singleDrawMaxFaces` sets
+[`renderer.singleDrawMaxFaces`](./VoxelRenderer.md#project-options) for this
+map in the scene. `parse` reads a missing or non-numeric value as
+`"project"`.
 
-`regions` sets [`renderer.regions`](./VoxelRenderer.md#rendering-regions).
+`regions` sets [`renderer.regions`](./VoxelRenderer.md#project-options).
 `parse` reads a missing or unknown value as `"project"`. Set `"off"` to keep
 an individual map ungrouped.
 

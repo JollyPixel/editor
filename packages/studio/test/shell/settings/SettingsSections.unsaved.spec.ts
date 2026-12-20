@@ -65,7 +65,8 @@ function setup() {
       listed: false,
       description: ""
     },
-    ...DEFAULT_PROJECT_SECTIONS
+    ...DEFAULT_PROJECT_SECTIONS,
+    runtimeOptions: {}
   });
 
   return {

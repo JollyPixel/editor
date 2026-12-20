@@ -47,7 +47,6 @@ export function archivedSettings(
     physics,
     layers,
     loop,
-    voxels,
     links
   } = project.sections();
 
@@ -63,7 +62,6 @@ export function archivedSettings(
       physics,
       layers,
       loop,
-      voxels,
       links
     }
   };

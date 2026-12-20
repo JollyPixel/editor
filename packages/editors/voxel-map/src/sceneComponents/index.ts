@@ -34,7 +34,11 @@ const kVoxelMap: SceneComponentKind<VoxelMapSettings> = {
     kRows.number(["singleDrawMaxFaces"], "Single draw face limit", {
       min: 0,
       max: 1024,
-      step: 1
+      step: 1,
+      auto: {
+        value: "project",
+        label: "Follow project face limit"
+      }
     }),
     kRows.choice(["regions"], "Rendering regions", [
       { value: "project", label: "Follow project" },

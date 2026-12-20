@@ -9,6 +9,7 @@ import type { VoxelColliderFactory } from "../../view/collision/VoxelCollider.ts
 import { regionLayout } from "../../view/chunks/RegionLayout.ts";
 import {
   VoxelRenderer,
+  type VoxelRendererFaceLimit,
   type VoxelRendererRegions
 } from "./VoxelRenderer.ts";
 import { VoxelMapAnchors } from "./VoxelMapAnchors.ts";
@@ -21,7 +22,7 @@ export interface VoxelMapSettings {
   castShadow: boolean;
   receiveShadow: boolean;
   ambientOcclusion: number;
-  singleDrawMaxFaces?: number;
+  singleDrawMaxFaces: VoxelRendererFaceLimit;
   regions: VoxelRendererRegions;
   collision: boolean;
   layers: Readonly<Record<string, boolean>>;
@@ -40,7 +41,7 @@ export const VOXEL_MAP_DEFAULTS = {
   castShadow: false,
   receiveShadow: false,
   ambientOcclusion: 0,
-  singleDrawMaxFaces: 0,
+  singleDrawMaxFaces: "project",
   regions: "project",
   collision: false,
   layers: {}
@@ -82,10 +83,9 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
         "ambientOcclusion",
         VOXEL_MAP_DEFAULTS.ambientOcclusion
       ),
-      singleDrawMaxFaces: fields.number(
-        "singleDrawMaxFaces",
-        VOXEL_MAP_DEFAULTS.singleDrawMaxFaces
-      ),
+      singleDrawMaxFaces: typeof data.singleDrawMaxFaces === "number" ?
+        data.singleDrawMaxFaces :
+        VOXEL_MAP_DEFAULTS.singleDrawMaxFaces,
       regions: regionLayout(data.regions) ?? VOXEL_MAP_DEFAULTS.regions,
       collision: fields.boolean(
         "collision",
@@ -122,10 +122,9 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
     renderer: VoxelRenderer,
     data: VoxelMapSettings
   ): void {
-    const { lighting, layerVisibility, rendering } = renderer.view;
+    const { lighting, layerVisibility } = renderer.view;
 
-    rendering.singleDrawMaxFaces = data.singleDrawMaxFaces ?? VOXEL_MAP_DEFAULTS.singleDrawMaxFaces;
-
+    renderer.singleDrawMaxFaces = data.singleDrawMaxFaces;
     renderer.regions = data.regions;
     lighting.castShadow = data.castShadow;
     lighting.receiveShadow = data.receiveShadow;

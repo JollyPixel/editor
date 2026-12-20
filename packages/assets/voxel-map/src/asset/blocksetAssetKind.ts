@@ -35,6 +35,7 @@ import {
   BLOCKSET_FILE_VERSION,
   BLOCKSET_EXTENSION,
   BLOCKSET_KIND,
+  DEFAULT_BLOCKSET_GRID,
   type BlocksetFile
 } from "./blockset.ts";
 import { blocksetFileSchema } from "./blocksetFile.schema.ts";
@@ -50,7 +51,6 @@ import type {
 } from "../network/blockset/types.ts";
 
 // CONSTANTS
-const kDefaultGridSize = 8;
 const kStoredBlocksSchema = z.array(BLOCK_DEFINITION_SCHEMA);
 
 export const BLOCKSET_FILE = new JsonAssetFile({
@@ -181,7 +181,7 @@ export class BlocksetState {
 
 export interface BlocksetAssetKindOptions {
   tileSize?: number;
-  defaultSize?: Vec2;
+  defaultGrid?: Vec2;
 }
 
 export function blocksetAssetKind(
@@ -189,10 +189,7 @@ export function blocksetAssetKind(
 ): AssetKindHandler<BlocksetState, BlocksetNetworkCommand> {
   const {
     tileSize = DEFAULT_TILE_SIZE,
-    defaultSize = {
-      x: kDefaultGridSize * tileSize,
-      y: kDefaultGridSize * tileSize
-    }
+    defaultGrid = DEFAULT_BLOCKSET_GRID
   } = options;
 
   return {
@@ -204,7 +201,10 @@ export function blocksetAssetKind(
 
     create(): BlocksetState {
       return new BlocksetState({
-        size: defaultSize,
+        size: {
+          x: defaultGrid.x * tileSize,
+          y: defaultGrid.y * tileSize
+        },
         tileSize
       });
     },

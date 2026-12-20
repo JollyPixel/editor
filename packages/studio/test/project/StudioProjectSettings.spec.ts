@@ -34,7 +34,8 @@ class SettingsBackend {
     editors: [],
     kinds: [],
     available: [],
-    ...DEFAULT_PROJECT_SECTIONS
+    ...DEFAULT_PROJECT_SECTIONS,
+    runtimeOptions: {}
   };
 
   read = async(): Promise<ProjectSettingsReply> => {
@@ -74,7 +75,10 @@ async function settings(
   const project = new StudioProjectSettings(
     backend,
     ProjectRights.NONE,
-    DEFAULT_PROJECT_SECTIONS
+    {
+      ...DEFAULT_PROJECT_SECTIONS,
+      runtimeOptions: {}
+    }
   );
   await project.load();
 

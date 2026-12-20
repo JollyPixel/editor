@@ -90,7 +90,7 @@ describe("VoxelMapDefinition", () => {
         castShadow: false,
         receiveShadow: false,
         ambientOcclusion: 0,
-        singleDrawMaxFaces: 0,
+        singleDrawMaxFaces: "project",
         regions: "project",
         collision: false,
         layers: {}

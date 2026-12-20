@@ -268,10 +268,10 @@ export class StandaloneEditor<
     shell?.onVisibility((visible) => {
       EditorVisibility.page.shown = visible;
     }, this.#leaving.signal);
-    shell?.onProject(({ voxelRegions }) => {
+    shell?.onProject(({ runtimeOptions }) => {
       const world = mount.current.handle.runtime?.world;
       if (world !== undefined) {
-        world.context.voxelRegions = voxelRegions;
+        world.context.runtimeOptions = runtimeOptions;
         world.invalidate();
       }
     }, this.#leaving.signal);

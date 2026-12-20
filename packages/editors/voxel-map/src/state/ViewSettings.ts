@@ -20,7 +20,6 @@ export interface ViewSettingsJSON {
   lighting: LightingMode;
   reflections: boolean;
   ambientOcclusion: boolean;
-  singleDrawMaxFaces: number;
   shadows: boolean;
   blockLight: boolean;
   glow: boolean;
@@ -35,7 +34,6 @@ export class ViewSettings implements ViewSettingsJSON {
   readonly lighting: LightingMode;
   readonly reflections: boolean;
   readonly ambientOcclusion: boolean;
-  readonly singleDrawMaxFaces: number;
   readonly shadows: boolean;
   readonly blockLight: boolean;
   readonly glow: boolean;
@@ -49,7 +47,6 @@ export class ViewSettings implements ViewSettingsJSON {
     this.lighting = settings.lighting;
     this.reflections = settings.reflections;
     this.ambientOcclusion = settings.ambientOcclusion;
-    this.singleDrawMaxFaces = settings.singleDrawMaxFaces;
     this.shadows = settings.shadows;
     this.blockLight = settings.blockLight;
     this.glow = settings.glow;
@@ -66,7 +63,6 @@ export class ViewSettings implements ViewSettingsJSON {
     return this.lighting === other.lighting &&
       this.reflections === other.reflections &&
       this.ambientOcclusion === other.ambientOcclusion &&
-      this.singleDrawMaxFaces === other.singleDrawMaxFaces &&
       this.shadows === other.shadows &&
       this.blockLight === other.blockLight &&
       this.glow === other.glow &&
@@ -80,7 +76,6 @@ export class ViewSettings implements ViewSettingsJSON {
       lighting: this.lighting,
       reflections: this.reflections,
       ambientOcclusion: this.ambientOcclusion,
-      singleDrawMaxFaces: this.singleDrawMaxFaces,
       shadows: this.shadows,
       blockLight: this.blockLight,
       glow: this.glow,

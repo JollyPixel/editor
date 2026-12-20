@@ -4,28 +4,26 @@ import {
   type LayerNamesJSON
 } from "./LayerNames.ts";
 
+export type RuntimeOptions = Readonly<Record<string, unknown>>;
+
 export interface ShellProjectJSON {
   layers: LayerNamesJSON;
-  voxels: {
-    regions: string;
-  };
+  runtimeOptions: RuntimeOptions;
 }
 
 export class ShellProject {
   static readonly DEFAULT = new ShellProject({
     layers: LayerNames.NONE.toJSON(),
-    voxels: {
-      regions: "off"
-    }
+    runtimeOptions: {}
   });
 
   readonly layerNames: LayerNames;
-  readonly voxelRegions: string;
+  readonly runtimeOptions: RuntimeOptions;
 
   constructor(
     json: ShellProjectJSON
   ) {
     this.layerNames = new LayerNames(json.layers);
-    this.voxelRegions = json.voxels.regions;
+    this.runtimeOptions = structuredClone(json.runtimeOptions);
   }
 }

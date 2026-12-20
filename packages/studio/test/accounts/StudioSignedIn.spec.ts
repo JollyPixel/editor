@@ -20,10 +20,7 @@ import {
   type ClientSocketEvent,
   type ClientSocketEventType
 } from "@jolly-pixel/network/client";
-import {
-  DEFAULT_PROJECT_SECTIONS,
-  ProjectRights
-} from "@jolly-pixel/server";
+import { ProjectRights } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import {
@@ -33,6 +30,7 @@ import {
 import { STUDIO_USER_CHANGE } from "../../src/accounts/StudioUser.ts";
 import { StudioClients } from "../../src/api/StudioClients.ts";
 import { AccountPreferences } from "../../src/preferences/AccountPreferences.ts";
+import { DEFAULT_SECTIONS } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
 const kAlice: Member = {
@@ -94,7 +92,7 @@ function accountApi(): ApiProbe {
       ...ProjectRights.NONE.toJSON(),
       share: true
     },
-    "/api/project/sections": DEFAULT_PROJECT_SECTIONS
+    "/api/project/sections": DEFAULT_SECTIONS
   };
 
   return {
@@ -146,7 +144,7 @@ function signedInAs(
       signIn: async() => kAlice,
       api,
       rights: ProjectRights.NONE,
-      sections: DEFAULT_PROJECT_SECTIONS,
+      sections: DEFAULT_SECTIONS,
       preferences: new AccountPreferences([], {
         accountId: kAlice.id,
         client: api.preferences,

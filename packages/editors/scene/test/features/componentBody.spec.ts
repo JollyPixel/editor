@@ -7,9 +7,16 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { SceneBindingJSON } from "@jolly-pixel/asset.scene/client";
+import type {
+  ComponentChange,
+  SceneBindingJSON
+} from "@jolly-pixel/asset.scene/client";
 import { LayerNames } from "@jolly-pixel/editor.host";
-import type { Select } from "@jolly-pixel/ui";
+import { FormRows } from "@jolly-pixel/editor.host/scene";
+import type {
+  NumberField,
+  Select
+} from "@jolly-pixel/ui";
 import { render } from "lit";
 import * as THREE from "three/webgpu";
 
@@ -121,5 +128,96 @@ describe("renderComponentBody bindings", () => {
       value: "reef#slice",
       label: "Missing source"
     });
+  });
+});
+
+function renderLimit(
+  data: Record<string, number>
+) {
+  const commits: unknown[] = [];
+  const rows = new FormRows<{ limit: number | "project"; }>();
+  const context = {
+    access: sceneAccess(),
+    assets: {
+      resolve: () => null
+    },
+    components: createSceneComponents(["limits", {
+      components: [
+        {
+          definition: {
+            type: "Limit",
+            parse: (stored) => {
+              return {
+                limit: typeof stored.limit === "number" ? stored.limit : "project"
+              };
+            },
+            create: () => null
+          },
+          label: "Limit",
+          category: "3d",
+          form: () => [
+            rows.number(["limit"], "Face limit", {
+              min: 4,
+              auto: {
+                value: "project",
+                label: "Follow project"
+              }
+            })
+          ]
+        }
+      ],
+      assets: []
+    }]),
+    draft: {
+      component: (entry: unknown) => entry,
+      components: {
+        commit: (_id: string, change: ComponentChange) => commits.push(change.applyTo(data))
+      }
+    },
+    layerNames: {
+      names: LayerNames.NONE
+    }
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  render(renderComponentBody({
+    id: "limit",
+    type: "Limit",
+    data,
+    assets: {}
+  }, "actor", context as unknown as ComponentBodyContext), container);
+  const follow = container.querySelector("jolly-checkbox[label=\"Follow project\"]");
+  assert.ok(follow);
+
+  return {
+    commits,
+    number: container.querySelector<NumberField>("jolly-number[label=\"Face limit\"]"),
+    follow: (value: boolean) => follow.dispatchEvent(
+      new CustomEvent("jolly-change", { detail: { value } })
+    )
+  };
+}
+
+describe("renderComponentBody automatic numbers", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  test("hides the number while the field is automatic, and writes the lower bound when it stops", () => {
+    const { commits, number, follow } = renderLimit({});
+
+    assert.strictEqual(number, null);
+
+    follow(false);
+    assert.deepEqual(commits, [{ limit: 4 }]);
+  });
+
+  test("shows a set number, and unsets it to follow the automatic value again", () => {
+    const { commits, number, follow } = renderLimit({ limit: 64 });
+
+    assert.strictEqual(number?.value, 64);
+
+    follow(true);
+    assert.deepEqual(commits, [{}]);
   });
 });

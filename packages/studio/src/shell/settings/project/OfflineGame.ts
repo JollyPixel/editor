@@ -85,9 +85,6 @@ export class OfflineGame extends LitElement {
     else if (event.edits("loop")) {
       settings?.update({ loop: event.value });
     }
-    else if (event.edits("voxels")) {
-      settings?.update({ voxels: event.value });
-    }
     else if (event.edits("layers")) {
       settings?.update({ layers: event.value });
     }

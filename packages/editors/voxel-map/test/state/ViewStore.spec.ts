@@ -21,7 +21,6 @@ describe("ViewStore", () => {
       lighting: "studio",
       reflections: false,
       ambientOcclusion: false,
-      singleDrawMaxFaces: 0,
       shadows: false,
       blockLight: true,
       glow: true,
@@ -31,16 +30,16 @@ describe("ViewStore", () => {
     });
   });
 
-  test("follows the single draw limit in the Settings tab", () => {
+  test("follows a preference changed in the Settings tab", () => {
     const preferences = new Preferences();
     const store = new ViewStore(preferences);
-    const seen: number[] = [];
-    store.on("change", (settings) => seen.push(settings.singleDrawMaxFaces));
+    const seen: boolean[] = [];
+    store.on("change", (settings) => seen.push(settings.shadows));
 
-    preferences.receive("voxel-map", { singleDrawMaxFaces: 64 });
-    assert.equal(store.settings.toJSON().singleDrawMaxFaces, 64);
+    preferences.receive("voxel-map", { shadows: true });
+    assert.equal(store.settings.toJSON().shadows, true);
     preferences.receive("voxel-map", {});
-    assert.deepEqual(seen, [64, 0]);
+    assert.deepEqual(seen, [true, false]);
   });
 
   test("writes an update to the preferences and emits the new settings once", () => {

@@ -2,6 +2,7 @@
 import {
   binaryAssetKind,
   binaryCommands,
+  kindOptionMeta,
   MAX_KIND_CONTENT_BYTES,
   type AssetKindHandler,
   type AssetKindPackage,
@@ -25,7 +26,7 @@ const kOptionsSchema = z.strictObject({
   maxFileMb: z.optional(z.int().check(
     z.minimum(1),
     z.maximum(MAX_KIND_CONTENT_BYTES / kBytesPerMb),
-    z.meta({
+    kindOptionMeta({
       title: "Max file size (MB)",
       default: kDefaultMaxFileMb
     })

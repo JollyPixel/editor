@@ -67,11 +67,19 @@ describe("VoxelRenderer", () => {
 
   it("prefers an explicit rendering layout over the project setting", () => {
     const actor = makeActor();
-    actor.world.context.voxelRegions = "xy";
+    actor.world.context.runtimeOptions = {
+      voxelmap: {
+        regions: "xy"
+      }
+    };
 
     const inherited = new VoxelRenderer(actor);
     assert.equal(inherited.view.rendering.regions, "xy");
-    actor.world.context.voxelRegions = "y";
+    actor.world.context.runtimeOptions = {
+      voxelmap: {
+        regions: "y"
+      }
+    };
     inherited.update(0);
     assert.equal(inherited.view.rendering.regions, "y");
     inherited.destroy();
@@ -82,6 +90,31 @@ describe("VoxelRenderer", () => {
     explicit.update(0);
     assert.equal(explicit.view.rendering.regions, "off");
     explicit.destroy();
+  });
+
+  it("follows the project face limit until one is set on the component", () => {
+    const actor = makeActor();
+    actor.world.context.runtimeOptions = {
+      voxelmap: {
+        singleDrawMaxFaces: 128
+      }
+    };
+
+    const renderer = new VoxelRenderer(actor);
+    assert.equal(renderer.view.rendering.singleDrawMaxFaces, 128);
+
+    renderer.singleDrawMaxFaces = 16;
+    actor.world.context.runtimeOptions = {
+      voxelmap: {
+        singleDrawMaxFaces: 256
+      }
+    };
+    renderer.update(0);
+    assert.equal(renderer.view.rendering.singleDrawMaxFaces, 16);
+
+    renderer.singleDrawMaxFaces = "project";
+    assert.equal(renderer.view.rendering.singleDrawMaxFaces, 256);
+    renderer.destroy();
   });
 
   it("leaves the view's own layout alone when the project sets none", () => {
