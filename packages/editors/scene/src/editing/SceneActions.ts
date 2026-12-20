@@ -243,15 +243,17 @@ export class SceneActions {
   move(
     moves: readonly ActorMove[]
   ): void {
-    if (!this.#access.can("hierarchy")) {
+    const { tree } = this.#document;
+    const movable = moves.filter(({ id }) => !tree.isLocked(id));
+    if (!this.#access.can("hierarchy") || movable.length === 0) {
       return;
     }
 
     this.#history.record(SCENE_HISTORY_SCOPE, "Move", () => {
-      for (const { id, beforeId, ...placement } of moves) {
-        if (this.#document.tree.folder(id) === undefined) {
+      for (const { id, beforeId, ...placement } of movable) {
+        if (tree.folder(id) === undefined) {
           this.#document.move(id, placement, {
-            transform: rebaseTransform(this.#document.tree, this.#anchors, id, placement),
+            transform: rebaseTransform(tree, this.#anchors, id, placement),
             ...beforeId === undefined ? {} : { beforeId }
           });
         }
@@ -281,6 +283,15 @@ export class SceneActions {
     layers: number
   ): boolean {
     return this.#writes.changeLayers(id, layers);
+  }
+
+  lock(
+    id: string,
+    locked: boolean
+  ): boolean {
+    return this.#access.can("hierarchy", id) &&
+      this.#document.tree.holdsLock(id) !== locked &&
+      this.#document.lock(id, locked);
   }
 
   changeComponentAssets(

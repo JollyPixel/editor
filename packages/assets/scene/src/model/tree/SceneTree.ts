@@ -276,6 +276,29 @@ export class SceneTree {
     return false;
   }
 
+  holdsLock(
+    id: string
+  ): boolean {
+    return this.node(id)?.locked === true;
+  }
+
+  isLocked(
+    id: string
+  ): boolean {
+    const nodeId = InstancePath.parse(id)?.instanceId ?? id;
+    if (this.holdsLock(nodeId)) {
+      return true;
+    }
+
+    for (const ancestorId of this.#nodes.ancestorIds(nodeId)) {
+      if (this.holdsLock(ancestorId)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   renderHints(
     id: string
   ): RenderHints {

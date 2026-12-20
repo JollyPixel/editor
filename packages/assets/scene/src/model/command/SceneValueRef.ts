@@ -111,6 +111,12 @@ export class SceneValueRef {
     return new SceneValueRef(`render:${id}`, (tree) => tree.node(id)?.render);
   }
 
+  static nodeLock(
+    id: string
+  ): SceneValueRef {
+    return new SceneValueRef(`lock:${id}`, (tree) => tree.holdsLock(id));
+  }
+
   static environment(): SceneValueRef {
     return new SceneValueRef("environment", (tree) => tree.environment);
   }
@@ -158,7 +164,8 @@ export function wholeNodeRefs(
     return [
       SceneValueRef.nodeName(node.id),
       SceneValueRef.nodeVisibility(node.id),
-      SceneValueRef.nodeParent(node.id)
+      SceneValueRef.nodeParent(node.id),
+      SceneValueRef.nodeLock(node.id)
     ];
   }
 
@@ -187,7 +194,8 @@ export function nodeRefs(
     SceneValueRef.actorLayers(id),
     SceneValueRef.nodeParent(id),
     ...transformRefs(id),
-    SceneValueRef.actorComponents(id)
+    SceneValueRef.actorComponents(id),
+    SceneValueRef.nodeLock(id)
   ];
 }
 

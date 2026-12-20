@@ -49,7 +49,7 @@ export interface SceneGizmoOptions {
   preferences: Pick<Preferences, "values" | "watch">;
   components: Pick<SceneComponents, "actorOrigin">;
   access: Pick<SceneAccess, "subscribe">;
-  writes: Pick<ActorWrites, "canTransform">;
+  writes: Pick<ActorWrites, "canTransformInViewport">;
 }
 
 export class SceneGizmo {
@@ -81,7 +81,7 @@ export class SceneGizmo {
     const { binding, settings, writes } = this.#options;
     const id = this.#target;
     const actor = id === null ||
-      !writes.canTransform(id) ?
+      !writes.canTransformInViewport(id) ?
       null :
       binding.actor(id);
 

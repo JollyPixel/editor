@@ -94,6 +94,7 @@ export class SceneGameExport {
       kind: _kind,
       exported: _exported,
       render: _render,
+      locked: _locked,
       ...rest
     } = ownedCopy<SceneActorJSON>(actor);
     const render = isSceneTemplate(actor) ? undefined : this.#tree.localRenderHints(actor.id);

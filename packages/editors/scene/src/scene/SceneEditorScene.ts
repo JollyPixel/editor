@@ -312,6 +312,7 @@ export class SceneEditorScene extends Systems.Scene {
       .addComponent(ViewportClick, {
         camera,
         targets: binding,
+        locks: document.tree,
         anchors: anchorMarkers,
         anchorPicks,
         selection,

@@ -124,7 +124,7 @@ function createStage(
         actorOrigin: () => "center"
       },
       writes: {
-        canTransform: () => true
+        canTransformInViewport: () => true
       }
     }),
     aimAt(

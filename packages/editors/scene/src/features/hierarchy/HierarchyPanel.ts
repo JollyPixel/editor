@@ -219,6 +219,7 @@ export class HierarchyPanel extends LitElement {
         @jolly-select=${this.#tree.handleSelect}
         @jolly-toggle-expand=${this.#tree.handleToggleExpand}
         @jolly-toggle-visible=${this.#tree.handleToggleVisible}
+        @jolly-toggle-lock=${this.#tree.handleToggleLock}
         @jolly-rename=${this.#tree.handleRename}
         @jolly-reparent=${this.#tree.handleReparent}
         @jolly-context-request=${this.#menu.onContextRequest}

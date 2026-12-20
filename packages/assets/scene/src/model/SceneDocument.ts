@@ -236,6 +236,17 @@ export class SceneDocument extends CommandDocument<
     });
   }
 
+  lock(
+    id: string,
+    locked: boolean
+  ): boolean {
+    return this.commit({
+      action: "node-lock-changed",
+      id,
+      locked
+    });
+  }
+
   addFolder(
     options: AddFolderOptions
   ): string | null {

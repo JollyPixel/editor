@@ -17,7 +17,8 @@ export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
       "node-visibility",
       "actor-layers-changed",
       "template-exported",
-      "node-render-changed"
+      "node-render-changed",
+      "node-lock-changed"
     ]
   },
   {

@@ -49,7 +49,7 @@ export interface ActorMoverOptions extends ActorSnapSource {
     "actor" | "actorEntry" | "findActorId" | "worldBounds"
   >;
   selection: Pick<SelectionStore, "primary" | "blur">;
-  writes: Pick<ActorWrites, "canTransform">;
+  writes: Pick<ActorWrites, "canTransformInViewport">;
 }
 
 interface MoveSession {
@@ -194,7 +194,7 @@ export class ActorMover {
   #movable(
     id: string
   ): boolean {
-    return this.#options.writes.canTransform(id);
+    return this.#options.writes.canTransformInViewport(id);
   }
 }
 

@@ -142,6 +142,7 @@ export const sceneActorSchema = z.object({
   template: z.optional(sceneTemplateReferenceSchema),
   exported: z.optional(z.never()),
   render: z.optional(sceneRenderHintsSchema),
+  locked: z.optional(z.boolean()),
   overrides: z.optional(sceneOverridesSchema),
   anchor: z.optional(sceneAnchorSchema)
 });
@@ -157,6 +158,7 @@ export const sceneTemplateSchema = z.object({
   components: z.array(sceneComponentSchema),
   exported: z.optional(z.boolean()),
   render: z.optional(sceneRenderHintsSchema),
+  locked: z.optional(z.boolean()),
   prefab: z.optional(z.never()),
   template: z.optional(z.never()),
   overrides: z.optional(z.never()),
@@ -169,7 +171,8 @@ export const sceneFolderSchema = z.object({
   name: z.string(),
   parentId: kNullableIdSchema,
   visible: z.boolean(),
-  render: z.optional(sceneRenderHintsSchema)
+  render: z.optional(sceneRenderHintsSchema),
+  locked: z.optional(z.boolean())
 });
 
 export const sceneNodeSchema = z.union([
@@ -279,6 +282,10 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
   commandVariant("node-render-changed", {
     id: kIdSchema,
     render: sceneRenderHintsSchema
+  }),
+  commandVariant("node-lock-changed", {
+    id: kIdSchema,
+    locked: z.boolean()
   }),
   commandVariant("environment-changed", {
     environment: sceneEnvironmentSchema
