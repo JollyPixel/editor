@@ -22,6 +22,7 @@ export const treeStyles = css`
   }
 
   .row {
+    --lock-color: var(--jolly-ink-danger, ${kFallback.inkDanger});
     --toggle-size: 12px;
     --toggle-span: calc(var(--toggle-size) + var(--jolly-space-1, 4px));
     --guide-inset: 5px;
@@ -155,6 +156,16 @@ export const treeStyles = css`
 
   .row[aria-selected="true"] .content {
     background: var(--jolly-control-bg-focus, ${kFallback.controlBg});
+  }
+
+  .row[data-locked] .content {
+    background-image: linear-gradient(
+      color-mix(in oklab, var(--lock-color) var(--lock-tint, 10%), transparent) 0 0
+    );
+  }
+
+  .row[data-locked="inherited"] {
+    --lock-tint: 5%;
   }
 
   .node-icon {
@@ -353,6 +364,15 @@ export const treeStyles = css`
   .visible-toggle[data-active="false"],
   .lock-toggle[data-active="false"] {
     opacity: 0.4;
+  }
+
+  .lock-toggle:not([data-active="false"]) {
+    color: var(--lock-color);
+  }
+
+  .lock-toggle[data-active="inherited"] {
+    opacity: 0.55;
+    cursor: default;
   }
 
   :host([reorderable]) .grip {

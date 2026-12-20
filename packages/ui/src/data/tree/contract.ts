@@ -25,6 +25,8 @@ export type TreeReserveToggle = "level" | "tree";
 
 export type TreeIndentGuidesScope = "all" | "selected";
 
+export type TreeLock = boolean | "inherited";
+
 export interface TreeSwatch {
   title: string;
   /**
@@ -50,7 +52,7 @@ export interface TreeNode<
    */
   avatar?: PeerAvatar;
   visible?: boolean;
-  locked?: boolean;
+  locked?: TreeLock;
   renamable?: boolean;
   detail?: string;
   badges?: TreeBadge[];

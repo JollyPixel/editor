@@ -79,7 +79,9 @@ function toNode(
   when something they show changes.
 - A node with `children`, even an empty array, is a branch. Without it, the
   row is a leaf.
-- `visible` and `locked` add the eye and lock toggles to the row.
+- `visible` and `locked` add the eye and lock toggles to the row. A locked
+  row is tinted red; pass `locked: "inherited"` on the rows under it to show
+  them locked without a toggle.
 - Subscribe the panel to the store, so a change made elsewhere renders it
   again. See [Keeping an element in sync](./syncing-with-a-model.md).
 

@@ -41,7 +41,7 @@ function levelHierarchy() {
 }
 
 describe("HierarchyController locks", () => {
-  test("locks a row from its toggle and leaves the rows under it without one", () => {
+  test("locks a row from its toggle and marks the rows under it as locked by it", () => {
     const { document, hierarchy, mapId, folderId, groundId } = levelHierarchy();
 
     hierarchy.handleToggleLock(new CustomEvent<JollyToggleLockDetail>("jolly-toggle-lock", {
@@ -52,7 +52,7 @@ describe("HierarchyController locks", () => {
     const [map, folder] = hierarchy.nodes;
     assert.deepEqual(
       [map.id, map.locked, folder.locked, folder.children?.map(({ locked }) => locked)],
-      [mapId, false, true, [undefined]]
+      [mapId, false, true, ["inherited"]]
     );
     assert.equal(document.tree.holdsLock(groundId), false);
   });

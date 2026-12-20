@@ -126,6 +126,7 @@ describe("Data.TreeRowView", () => {
       { detail: undefined },
       { visible: false },
       { locked: true },
+      { locked: "inherited" },
       { pending: "Converting" },
       { swatch: undefined },
       { swatch: { title: "Tint", color: "#00f" } },

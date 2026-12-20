@@ -13,6 +13,7 @@ import {
   resolveReparentMoves,
   type PeerMarks,
   type JollyReparentDetail,
+  type TreeLock,
   type TreeNode
 } from "@jolly-pixel/ui";
 
@@ -296,13 +297,13 @@ export class HierarchyRows {
   ): void {
     const badges = sources.marks.badges(actor.id);
     const inner = isInner(actor.id);
-    const locked = locks.isLocked(actor.id);
+    const lock = rowLock(locks, actor.id);
     const node: TreeNode = {
       id: actor.id,
       label: actor.name,
       icon: actorIcon(actor),
       visible: actor.visible,
-      ...inner || locked !== locks.holdsLock(actor.id) ? {} : { locked },
+      ...inner ? {} : { locked: lock },
       renamable: sources.access.can("hierarchy", actor.id),
       ...badges.length > 0 ? { badges } : {}
     };
@@ -338,7 +339,7 @@ export class HierarchyRows {
       folder: false,
       template: isSceneTemplate(actor),
       inner,
-      locked
+      locked: lock !== false
     });
     for (const { component, anchor } of sources.live.anchors(actor.id)) {
       this.#anchorNode(actorAnchor(actor.id, { component, key: anchor.key }), anchor);
@@ -363,13 +364,13 @@ export class HierarchyRows {
     { marks, access }: Pick<RowSources, "marks" | "access">
   ): void {
     const badges = marks.badges(folder.id);
-    const locked = locks.isLocked(folder.id);
+    const lock = rowLock(locks, folder.id);
     const node: TreeNode = {
       id: folder.id,
       label: folder.name,
       icon: FOLDER_ICON,
       visible: folder.visible,
-      ...locked === locks.holdsLock(folder.id) ? { locked } : {},
+      locked: lock,
       renamable: access.can("hierarchy", folder.id),
       ...badges.length > 0 ? { badges } : {}
     };
@@ -380,7 +381,7 @@ export class HierarchyRows {
       folder: true,
       template: false,
       inner: false,
-      locked
+      locked: lock !== false
     });
     this.#sections.set(folder.id, {
       components: [],
@@ -470,6 +471,17 @@ export class HierarchyRows {
       }
     }
   }
+}
+
+function rowLock(
+  locks: RowLocks,
+  id: string
+): TreeLock {
+  if (locks.holdsLock(id)) {
+    return true;
+  }
+
+  return locks.isLocked(id) ? "inherited" : false;
 }
 
 function numberTwins(

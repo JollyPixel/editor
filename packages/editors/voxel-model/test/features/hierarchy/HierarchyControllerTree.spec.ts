@@ -217,7 +217,7 @@ describe("HierarchyController.handleToggleLock", () => {
     const [bodyRow, tailRow] = harness.controller.nodes;
     assert.deepEqual(
       [bodyRow.locked, bodyRow.children?.[0].locked, tailRow.locked],
-      [true, true, false]
+      [true, "inherited", false]
     );
 
     harness.controller.handleReparent(new CustomEvent("jolly-reparent", {

@@ -58,7 +58,7 @@ interface TreeNode<TData = unknown> {
   icon?: IconName;
   avatar?: PeerAvatar; // drawn in place of icon
   visible?: boolean;
-  locked?: boolean;
+  locked?: boolean | "inherited"; // exported as TreeLock
   renamable?: boolean;
   detail?: string;
   badges?: TreeBadge[];
@@ -272,6 +272,9 @@ Order after the label: `detail`, swatch, warning, badges.
   renames. It is not a tab stop.
 - `swatch-position="start"` puts the swatch before the label, for rows that
   stand for the swatch itself.
+- `locked`: `true` turns the lock toggle red and tints the row red.
+  `"inherited"`, for a row locked by a row above it, draws a dimmed lock that
+  is not a toggle and a fainter tint; it never emits `jolly-toggle-lock`.
 - `warning`: the label turns to the danger colour and a warning icon carries
   the text.
 - `pending`: a [`jolly-spinner`](../feedback/spinner.md) labelled with the

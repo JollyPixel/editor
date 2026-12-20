@@ -32,8 +32,7 @@ function node(
     kind,
     shape: kind === "block" ? { type: "box" } : null,
     material: null,
-    locked: false,
-    holdsLock: false,
+    lock: false,
     children
   };
 }
@@ -59,7 +58,12 @@ describe("toTreeNodes", () => {
     };
     const nodes = toTreeNodes([node("limbs", "folder", [
       node("arm", "block"),
-      { ...node("leg", "block"), shape: { type: "cone", sides: 4 }, material: glass, locked: true }
+      {
+        ...node("leg", "block"),
+        shape: { type: "cone", sides: 4 },
+        material: glass,
+        lock: true
+      }
     ])], new PeerMarks(), (id) => id !== "leg");
 
     assert.deepEqual(nodes, [{

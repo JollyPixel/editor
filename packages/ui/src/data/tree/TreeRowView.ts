@@ -5,6 +5,7 @@ import type { SearchMatch } from "../../search/SearchQuery.ts";
 import type {
   TreeBadge,
   TreeDropWhere,
+  TreeLock,
   TreeSwatch,
   TreeSwatchPosition
 } from "./contract.ts";
@@ -50,7 +51,7 @@ export class TreeRowView {
   readonly warning: string | undefined;
   readonly pending: string | undefined;
   readonly visible: boolean | undefined;
-  readonly locked: boolean | undefined;
+  readonly locked: TreeLock | undefined;
   readonly swatch: Readonly<TreeSwatch> | undefined;
   readonly badges: readonly Readonly<TreeBadge>[];
   readonly branch: boolean;
