@@ -18,13 +18,20 @@ export type ScriptOutlineFeedEvents = {
 export class ScriptOutlineFeed extends Emitter<ScriptOutlineFeedEvents> {
   #room: Room;
   #outline: ScriptOutline | null = null;
+  #serialized = "";
 
   #onMessage = (
     message: unknown
   ): void => {
     const parsed = z.safeParse(outlineMessageSchema, message);
-    if (parsed.success) {
+    if (!parsed.success) {
+      return;
+    }
+
+    const serialized = JSON.stringify(parsed.data.outline);
+    if (serialized !== this.#serialized) {
       this.#outline = parsed.data.outline;
+      this.#serialized = serialized;
       this.emit("change", parsed.data.outline);
     }
   };

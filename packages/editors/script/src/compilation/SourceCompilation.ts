@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import type { ScriptDocument } from "@jolly-pixel/asset.script/client";
 
+// Import Internal Dependencies
+import { SettledEdits } from "../text/SettledEdits.ts";
+
 export interface SourceCompilationOptions<T> {
   document: Pick<ScriptDocument, "text" | "subscribe">;
   name: () => string;
@@ -17,27 +20,23 @@ const kCompileDelayMs = 300;
 
 export class SourceCompilation<T> {
   #options: SourceCompilationOptions<T>;
-  #unsubscribe: () => void;
-  #timer: ReturnType<typeof setTimeout> | undefined;
+  #edits: SettledEdits;
   #run: AbortController | null = null;
 
   constructor(
     options: SourceCompilationOptions<T>
   ) {
     this.#options = options;
-    this.#unsubscribe = options.document.subscribe("change", () => {
-      clearTimeout(this.#timer);
-      this.#timer = setTimeout(
-        () => void this.#compile(),
-        kCompileDelayMs
-      );
-    });
+    this.#edits = new SettledEdits(
+      options.document,
+      kCompileDelayMs,
+      () => void this.#compile()
+    );
     void this.#compile();
   }
 
   dispose(): void {
-    clearTimeout(this.#timer);
-    this.#unsubscribe();
+    this.#edits.dispose();
     this.#run?.abort();
   }
 
