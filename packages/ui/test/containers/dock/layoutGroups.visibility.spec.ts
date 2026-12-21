@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  activePanes,
   applyLayoutChange,
   floatPane,
   panePlacement,
@@ -40,6 +41,19 @@ describe("Containers.applyLayoutChange group", () => {
       }),
       base
     );
+  });
+});
+
+describe("Containers.activePanes", () => {
+  test("lists the active pane of each group", () => {
+    const base = reconcileLayout(null, GROUPED_LAYOUT);
+    const next = applyLayoutChange(base, {
+      type: "group",
+      pane: "paint"
+    });
+
+    assert.deepEqual(activePanes(base), ["blocks", "layers"]);
+    assert.deepEqual(activePanes(next), ["paint", "layers"]);
   });
 });
 

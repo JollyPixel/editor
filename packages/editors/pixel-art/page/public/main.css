@@ -36,3 +36,10 @@ pixel-draw-panel {
 pixel-draw-panel:not([data-ready]) {
   visibility: hidden;
 }
+
+jolly-presence-stack {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 12px;
+  z-index: 5;
+}

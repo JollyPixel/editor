@@ -77,4 +77,21 @@ describe("SelectionStore component focus", () => {
     document.removeComponent("light");
     assert.deepEqual([selection.ids, selection.focused], [[ownerId], null]);
   });
+
+  test("shows a selection and its focus, leaving out what the scene does not hold", () => {
+    const document = new SceneDocument();
+    const selection = new SelectionStore(document, NO_EXPANDED_ACTORS);
+    const ownerId = document.addActor({
+      name: "Owner",
+      components: [{ id: "light", type: "Light", data: {}, assets: {} }]
+    });
+    assert.ok(ownerId !== null);
+
+    selection.show(["gone", ownerId], { ownerId, componentId: "light" });
+    const shown = [selection.ids, selection.focused?.componentId];
+    selection.show([ownerId], { ownerId, componentId: "gone" });
+
+    assert.deepEqual(shown, [[ownerId], "light"]);
+    assert.deepEqual([selection.ids, selection.focused], [[ownerId], null]);
+  });
 });

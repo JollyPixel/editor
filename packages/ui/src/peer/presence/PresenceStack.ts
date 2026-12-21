@@ -8,6 +8,7 @@ import {
 } from "lit/decorators.js";
 
 // Import Internal Dependencies
+import { emitPeerEvent } from "./events.ts";
 import { presenceStackStyles } from "./PresenceStack.styles.ts";
 import { PeerListElement } from "./PeerListElement.ts";
 import { preventDefault } from "../../dom.ts";
@@ -77,9 +78,28 @@ export class PresenceStack extends PeerListElement {
           aria-label=${`Select ${peer.displayName}`}
           @mousedown=${preventDefault}
           @click=${() => this.select(peer)}
+          @contextmenu=${(event: MouseEvent) => this.#requestContext(event, peer)}
         >${body}</button>
       </li>
     `;
+  }
+
+  #requestContext(
+    event: MouseEvent,
+    peer: PresencePeer
+  ): void {
+    if (!(event.currentTarget instanceof HTMLElement)) {
+      return;
+    }
+
+    event.preventDefault();
+    const fromPointer = event.button === 2;
+    const rect = event.currentTarget.getBoundingClientRect();
+    emitPeerEvent(this, "jolly-peer-context-request", {
+      clientId: peer.clientId,
+      x: fromPointer ? event.clientX : rect.left,
+      y: fromPointer ? event.clientY : rect.bottom
+    });
   }
 
   #renderOverflow(

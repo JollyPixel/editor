@@ -234,6 +234,10 @@ export class StudioSettings extends LitElement {
   ) {
     this.browserState.settingsSection = id;
     this.requestUpdate();
+    this.dispatchEvent(new CustomEvent("settings-section-change", {
+      bubbles: true,
+      composed: true
+    }));
   }
 
   override render(): TemplateResult {

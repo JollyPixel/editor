@@ -71,6 +71,14 @@ const kFrameMessageSchema = z.discriminatedUnion("type", [
     state: z.enum(EDITOR_STATES)
   }),
   z.object({
+    type: z.literal("jolly-view-mirrored"),
+    mirrored: z.boolean()
+  }),
+  z.object({
+    type: z.literal("jolly-in-eye"),
+    personId: z.string().check(z.minLength(1))
+  }),
+  z.object({
     type: z.literal("jolly-update-preferences"),
     scope: z.string(),
     patch: kOverridesSchema
@@ -95,6 +103,8 @@ const kLaunchMessageSchema = z.object({
   target: z.string(),
   tag: z.catch(z.optional(z.string()), undefined),
   reveal: z.catch(z.optional(z.string()), undefined),
+  joinPeer: z.catch(z.optional(z.string()), undefined),
+  followPeer: z.catch(z.optional(z.string()), undefined),
   appearance: z.catch(z.optional(kAppearanceSchema), undefined),
   identity: z.catch(z.nullable(kLaunchIdentitySchema), null),
   socket: z.catch(z.optional(z.url()), undefined),
@@ -119,6 +129,14 @@ const kShellMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("jolly-reveal"),
     key: z.string()
+  }),
+  z.object({
+    type: z.literal("jolly-join-peer"),
+    personId: z.string()
+  }),
+  z.object({
+    type: z.literal("jolly-follow-peer"),
+    personId: z.nullable(z.string())
   }),
   z.object({
     type: z.literal("jolly-view"),

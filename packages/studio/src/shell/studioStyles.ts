@@ -49,6 +49,10 @@ export const studioStyles = css`
     app-region: drag;
   }
 
+  #studio-header.watching > * {
+    opacity: 0.6;
+  }
+
   jolly-frame-menu,
   studio-project-switcher {
     margin-block-end: 2px;
@@ -140,7 +144,8 @@ export const studioStyles = css`
     background: var(--jolly-border);
   }
 
-  studio-play-button[hidden] + .divider {
+  studio-play-button[hidden] + .divider,
+  #studio-actions .divider:has(+ studio-watchers[hidden]) {
     display: none;
   }
 

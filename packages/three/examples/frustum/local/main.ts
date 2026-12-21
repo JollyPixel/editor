@@ -14,6 +14,8 @@ const kAspectRange = { min: 0.5, max: 3, step: 0.05 };
 const kNearRange = { min: 0.05, max: 5, step: 0.05 };
 const kDepthRange = { min: 0.5, max: 6, step: 0.1 };
 const kSpeedRange = { min: 0.1, max: 2, step: 0.1 };
+const kWatcherColors = ["#f94144", "#f9c74f", "#577590", "#f3722c", "#90be6d"];
+const kWatchersRange = { min: 0, max: kWatcherColors.length, step: 1 };
 const kMaxNearRatio = 0.95;
 const kLookAtTarget = new THREE.Vector3(0, 1, 0);
 const kRestingPosition = new THREE.Vector3(-3, 2, 3);
@@ -48,6 +50,10 @@ const geometry = {
   near: 0.3,
   depth: 1.5,
   showApex: false
+};
+
+const label = {
+  watchers: 2
 };
 
 const pose = {
@@ -109,6 +115,11 @@ function bindFrustumControls(
   labelFolder.disposeAll();
   labelFolder.addBinding(target, "displayName");
   labelFolder.addBinding(target, "showNameBox");
+  labelFolder
+    .addBinding(label, "watchers", kWatchersRange)
+    .on("change", ({ value }) => {
+      target.watcherColors = kWatcherColors.slice(0, value);
+    });
 }
 
 type GeometryOverrides = Partial<typeof geometry>;
@@ -134,6 +145,7 @@ function rebuildFrustum(
       showNameBox
     });
     frustum.visible = visible;
+    frustum.watcherColors = kWatcherColors.slice(0, label.watchers);
     scene.add(frustum);
     applyPose();
 
@@ -147,6 +159,7 @@ frustum = new PeerFrustum({
   displayName: "Alice",
   showNameBox: true
 });
+frustum.watcherColors = kWatcherColors.slice(0, label.watchers);
 scene.add(frustum);
 applyPose();
 

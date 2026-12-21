@@ -154,3 +154,20 @@ describe("name box", () => {
     assert.strictEqual(spriteContext(label).fillStyle, "#ffffff");
   });
 });
+
+describe("watcherColors", () => {
+  test("draws one dot per watcher and widens the label for them", () => {
+    const label = new PeerFrustumLabel({
+      displayName: "Niaj",
+      color: "#277da1",
+      showNameBox: true
+    });
+    const alone = label.scale.x;
+
+    label.watcherColors = ["#f94144", "#90be6d"];
+
+    assert.strictEqual(spriteContext(label).arcCallCount, 2);
+    assert.ok(label.scale.x > alone);
+    assert.deepEqual(label.watcherColors, ["#f94144", "#90be6d"]);
+  });
+});

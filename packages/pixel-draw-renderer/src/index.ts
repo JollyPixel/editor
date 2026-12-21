@@ -62,10 +62,12 @@ export {
 } from "./sync/normalMapCommands.ts";
 export type * from "./selection/SelectionFootprint.ts";
 export type {
+  CanvasFraming,
   CanvasViewport,
   ClientOrigin,
   DefaultViewport,
-  ScreenProjection
+  ScreenProjection,
+  ViewportEvent
 } from "./rendering/Viewport.ts";
 export { PeerPresence } from "./rendering/presence/PeerPresence.ts";
 export * from "./rendering/Zoom.ts";

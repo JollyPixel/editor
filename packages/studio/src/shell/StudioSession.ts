@@ -75,6 +75,10 @@ export interface AssetOpenOptions extends EditorTabOpenOptions {
    */
   reveal?: string;
   /**
+   * Handed to the asset's editor, which goes to that person's view.
+   */
+  joinPeer?: string;
+  /**
    * Opens the asset on this tagged version, read-only.
    */
   tag?: string;
@@ -144,6 +148,8 @@ export interface StudioSessionOptions extends Pick<
   slots: StudioSessionSlots;
   console?: StudioSessionConsole;
   onTabsChange?: () => void;
+  onInEyeRequest?: (personId: string) => void;
+  onViewSyncChange?: () => void;
   play?: StudioSessionPlay;
   /**
    * @default new BrowserState()
@@ -174,6 +180,8 @@ export class StudioSession {
   #editors: EditorRegistry;
   #browserState: BrowserState;
   #onTabsChange: (() => void) | undefined;
+  #onInEyeRequest: ((personId: string) => void) | undefined;
+  #onViewSyncChange: (() => void) | undefined;
   #console: StudioSessionConsole | undefined;
   #user: StudioSessionUser;
   #scopes: PreferenceScopes;
@@ -192,6 +200,8 @@ export class StudioSession {
     this.#restoresWindows = options.restoresWindows ?? false;
     this.#browserState = options.browserState ?? new BrowserState();
     this.#onTabsChange = options.onTabsChange;
+    this.#onInEyeRequest = options.onInEyeRequest;
+    this.#onViewSyncChange = options.onViewSyncChange;
     this.#console = options.console;
     this.#user = user;
     this.#scopes = options.scopes;
@@ -292,7 +302,7 @@ export class StudioSession {
     assetId: string,
     options: AssetOpenOptions = {}
   ): Promise<boolean> {
-    const { reveal, tag, place = "tab", ...tabOptions } = options;
+    const { reveal, joinPeer, tag, place = "tab", ...tabOptions } = options;
     const tab = this.#editorTab(assetId);
     if (tab === null) {
       return false;
@@ -307,8 +317,24 @@ export class StudioSession {
     if (opened && tag !== undefined) {
       this.#frames.view(assetId, tag);
     }
+    if (opened && joinPeer !== undefined) {
+      this.#frames.joinPeer(assetId, joinPeer);
+    }
 
     return opened;
+  }
+
+  canOpen(
+    assetId: string
+  ): boolean {
+    return this.#editorTab(assetId) !== null;
+  }
+
+  followPeer(
+    assetId: string,
+    personId: string | null
+  ): void {
+    this.#frames.followPeer(assetId, personId);
   }
 
   detach(
@@ -493,6 +519,14 @@ export class StudioSession {
         break;
       case "jolly-editor-state":
         this.tabs.markState(from, command.state);
+        this.#onViewSyncChange?.();
+        break;
+      case "jolly-view-mirrored":
+        this.tabs.markMirrored(from, command.mirrored);
+        this.#onViewSyncChange?.();
+        break;
+      case "jolly-in-eye":
+        this.#onInEyeRequest?.(command.personId);
         break;
       case "jolly-update-preferences":
         this.#updatePreferences(command.scope, command.patch);

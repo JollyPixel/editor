@@ -17,6 +17,7 @@ import type {
   AccountsRoster,
   RosterEntry
 } from "@jolly-pixel/accounts";
+import type { ContextMenuEntry } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/context-menu";
 import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/tree";
@@ -33,8 +34,23 @@ import {
   type StudioAgentChat
 } from "../../golem/StudioAgentChat.ts";
 import { ChangeController } from "../ChangeController.ts";
+import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
+import { OpenedEditors } from "./OpenedEditors.ts";
+import type { OpenedEditorsSubject } from "./OpenedEditorsPopover.ts";
+import "./OpenedEditorsPopover.ts";
+import { PersonMenu } from "./PersonMenu.ts";
 import { RosterController } from "../RosterController.ts";
 import { StudioErrorEvent } from "../StudioErrorEvent.ts";
+
+interface PersonRequest {
+  subject: OpenedEditorsSubject;
+  menu: PersonMenu;
+}
+
+interface OpenedMenu {
+  target: UsersMenuTarget;
+  person: PersonRequest | null;
+}
 
 @customElement("studio-users")
 export class UsersPane extends LitElement {
@@ -64,20 +80,27 @@ export class UsersPane extends LitElement {
   @property({ attribute: false })
   declare self: Member | null;
 
+  @property({ attribute: false })
+  declare assets: AssetBrowserOptions | null;
+
   @state()
   declare _collapsed: ReadonlySet<string>;
 
   @query("jolly-context-menu")
   declare _menu: HTMLElementTagNameMap["jolly-context-menu"] | null;
 
+  @query("studio-opened-editors")
+  declare _openedEditors: HTMLElementTagNameMap["studio-opened-editors"] | null;
+
   #roster = new RosterController(this);
   #agentChat = new ChangeController<StudioAgentChat>(this, AGENT_CHAT_CHANGE);
 
-  #menuTarget: UsersMenuTarget | null = null;
+  #opened: OpenedMenu | null = null;
 
   constructor() {
     super();
     this.self = null;
+    this.assets = null;
     this._collapsed = new Set();
   }
 
@@ -109,6 +132,9 @@ export class UsersPane extends LitElement {
         label="User actions"
         @jolly-context-action=${this.#onContextAction}
       ></jolly-context-menu>
+      <studio-opened-editors
+        .source=${this.assets}
+      ></studio-opened-editors>
     `;
   }
 
@@ -159,12 +185,20 @@ export class UsersPane extends LitElement {
       return;
     }
 
-    const items = model.menu(target);
+    const person = this.#person(target, x, y);
+    const admin = model.menu(target);
+    const entries = person?.menu.entries ?? [];
+    const items: ContextMenuEntry[] = entries.length > 0 && admin.length > 0 ?
+      [...entries, "separator", ...admin] :
+      [...entries, ...admin];
     if (items.length === 0) {
       return;
     }
 
-    this.#menuTarget = target;
+    this.#opened = {
+      target,
+      person
+    };
     this._menu.items = items;
     this._menu.openAt(x, y);
   };
@@ -172,18 +206,76 @@ export class UsersPane extends LitElement {
   readonly #onContextAction = (
     event: HTMLElementEventMap["jolly-context-action"]
   ): void => {
-    const target = this.#menuTarget;
-    this.#menuTarget = null;
-    if (target?.type === "user") {
+    const opened = this.#opened;
+    this.#opened = null;
+    if (opened === null) {
+      return;
+    }
+
+    const { target, person } = opened;
+    const ran = person?.menu.run(event.detail.id, {
+      dispatchEvent: (asked) => this.dispatchEvent(asked),
+      showOpenedEditors: () => void this._openedEditors?.show(person.subject)
+    }) ?? false;
+    if (ran) {
+      return;
+    }
+
+    if (target.type === "user") {
       this.#onUserAction(target.entry, event.detail.id);
     }
-    else if (target?.type === "request") {
+    else if (target.type === "request") {
       this.#onRequestAction(target.request, event.detail.id);
     }
-    else if (target?.type === "agent" && event.detail.id === "disconnect") {
+    else if (event.detail.id === "disconnect") {
       void this.#disconnect(target.agent);
     }
   };
+
+  #person(
+    target: UsersMenuTarget,
+    x: number,
+    y: number
+  ): PersonRequest | null {
+    const { assets } = this;
+    if (assets === null || target.type === "request") {
+      return null;
+    }
+
+    const { personId, name, online } = target.type === "user" ?
+      {
+        personId: target.entry.id,
+        name: target.entry.username,
+        online: target.entry.online
+      } :
+      {
+        personId: target.agent.tokenId,
+        name: target.agent.username,
+        online: true
+      };
+    if (personId === this.self?.id) {
+      return null;
+    }
+
+    const people = assets.presence?.people ?? null;
+
+    return {
+      subject: {
+        personId,
+        name,
+        x,
+        y
+      },
+      menu: new PersonMenu(
+        {
+          personId,
+          online,
+          watchesViewer: people?.watchesLocal(personId) === true
+        },
+        new OpenedEditors(people?.whereabouts(personId) ?? null, assets)
+      )
+    };
+  }
 
   async #disconnect(
     agent: ChatAgent

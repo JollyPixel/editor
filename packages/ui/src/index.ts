@@ -69,6 +69,7 @@ export type * from "./peer/avatar/Avatar.ts";
 export type * from "./peer/lock/FieldLockSource.ts";
 export * from "./peer/presence/bindPresenceStack.ts";
 export type {
+  JollyPeerContextRequestDetail,
   JollyPeerSelectDetail,
   PeerEventMap
 } from "./peer/presence/events.ts";
@@ -212,6 +213,7 @@ export type * from "./containers/tabs/Tab.ts";
 export type * from "./containers/tabs/Tabs.ts";
 export type * from "./containers/toolbar/Toolbar.ts";
 export {
+  activePanes,
   dockPanes,
   emptyLayout,
   panePlacement,

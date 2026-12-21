@@ -29,7 +29,10 @@ import type {
 
 // Import Internal Dependencies
 import { ModelHierarchy } from "../model/index.ts";
-import { ModelCollaboration } from "../collaboration/index.ts";
+import {
+  ModelCollaboration,
+  mirrorView
+} from "../collaboration/index.ts";
 import {
   BlockSelectionStore,
   MaterialFocusStore,
@@ -268,7 +271,8 @@ export class ModelEditorScene extends Systems.Scene {
         liveView: animation.liveView
       },
       world: this.world,
-      camera: camera.camera
+      camera: camera.camera,
+      teleport: (pose) => camera.teleport(pose)
     });
     const hierarchy = new ModelHierarchy({
       document,
@@ -280,6 +284,15 @@ export class ModelEditorScene extends Systems.Scene {
     });
     const rest = restTarget({ hierarchy, lock: collaboration.lock, access });
     const tool = new TransformTool(rest);
+    const releaseViewMirror = mirrorView({
+      room,
+      tab,
+      tool,
+      selection,
+      blocks,
+      materialFocus,
+      animationFocus
+    });
     const snapping = new TransformSnapping({
       preferences: this.#options.preferences,
       tool
@@ -399,6 +412,7 @@ export class ModelEditorScene extends Systems.Scene {
       unfollowHighlights,
       () => highlight.dispose(),
       () => gizmo.dispose(),
+      releaseViewMirror,
       () => collaboration.dispose(),
       () => textures.dispose(),
       () => lighting.dispose(),
@@ -445,12 +459,7 @@ export class ModelEditorScene extends Systems.Scene {
       ),
       framing,
       reference,
-      teleportToPeer: (clientId) => {
-        const pose = collaboration.frustums.peerPose(clientId);
-        if (pose !== undefined) {
-          camera.teleport(pose);
-        }
-      }
+      teleportToPeer: (clientId) => collaboration.frustums.teleportTo(clientId)
     });
   }
 

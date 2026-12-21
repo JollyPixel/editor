@@ -6,16 +6,17 @@ import {
   textDocumentKind,
   type ScriptDocument
 } from "@jolly-pixel/asset.script/client";
-import type {
-  EditorContext,
-  EditorSession
+import {
+  bindPeerStack,
+  type EditorContext,
+  type EditorSession
 } from "@jolly-pixel/editor.host";
 import "@jolly-pixel/editor.host/ui";
-import { bindPresenceStack } from "@jolly-pixel/ui";
 import { Teardown } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { SCRIPT_CAPABILITY_TABLE } from "./access/ScriptAccess.ts";
+import { mirrorView } from "./collaboration/mirrorView.ts";
 import { ScriptCollaboration } from "./collaboration/ScriptCollaboration.ts";
 import { CodeAssist } from "./language/CodeAssist.ts";
 import { LanguageClient } from "./language/LanguageClient.ts";
@@ -97,10 +98,10 @@ export class ScriptEditor {
 
       const presenceStack = document.querySelector("jolly-presence-stack");
       if (presenceStack !== null) {
-        teardown.defer(bindPresenceStack(
+        teardown.defer(bindPeerStack(
           presenceStack,
           collaboration,
-          () => code.focusEditor()
+          (clientId) => code.showPeer(clientId)
         ));
       }
 
@@ -112,6 +113,10 @@ export class ScriptEditor {
           collaboration,
           language,
           access
+        }));
+        teardown.defer(mirrorView({
+          room: target.room,
+          code
         }));
         const revealing = new AbortController();
         teardown.defer(() => revealing.abort());

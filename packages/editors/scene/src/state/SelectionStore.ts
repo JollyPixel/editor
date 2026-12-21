@@ -22,6 +22,8 @@ export interface ComponentFocus {
 export class SelectionStore extends Emitter<SelectionStoreEvents> {
   #ids: readonly string[] = [];
   #focused: ComponentFocus | null = null;
+  #document: SceneDocument;
+  #expanded: ExpandedActors;
   #unsubscribe: (() => void)[];
 
   constructor(
@@ -29,17 +31,9 @@ export class SelectionStore extends Emitter<SelectionStoreEvents> {
     expanded: ExpandedActors
   ) {
     super();
-    const prune = (): void => {
-      const focused = this.#focused;
-      const ids = this.#ids.filter(
-        (id) => document.tree.has(id) || expanded.expandedActor(id) !== null
-      );
-      const kept = focused !== null && ids.includes(focused.ownerId) && (
-        document.tree.component(focused.componentId) !== undefined ||
-        expanded.componentEntry(focused.componentId) !== null
-      );
-      this.#update(ids, kept ? focused : null);
-    };
+    this.#document = document;
+    this.#expanded = expanded;
+    const prune = (): void => this.show(this.#ids, this.#focused);
     this.#unsubscribe = [
       document.subscribe("change", prune),
       document.subscribe("reset", prune),
@@ -82,6 +76,21 @@ export class SelectionStore extends Emitter<SelectionStoreEvents> {
 
   blur(): void {
     this.#update(this.#ids, null);
+  }
+
+  show(
+    ids: Iterable<string>,
+    focused: ComponentFocus | null
+  ): void {
+    const { tree } = this.#document;
+    const known = [...new Set(ids)].filter(
+      (id) => tree.has(id) || this.#expanded.expandedActor(id) !== null
+    );
+    const kept = focused !== null && known.includes(focused.ownerId) && (
+      tree.component(focused.componentId) !== undefined ||
+      this.#expanded.componentEntry(focused.componentId) !== null
+    );
+    this.#update(known, kept ? focused : null);
   }
 
   toggle(

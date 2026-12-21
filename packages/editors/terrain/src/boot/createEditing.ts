@@ -27,6 +27,7 @@ import {
   createTerrainHistory,
   TERRAIN_REFUSAL_WORDING
 } from "../shared/terrainHistory.ts";
+import { mirrorView } from "./mirrorView.ts";
 import { MaterialSelection } from "../state/MaterialSelection.ts";
 import { OverlaySettings } from "../state/OverlaySettings.ts";
 import { PresenceStore } from "../state/PresenceStore.ts";
@@ -74,13 +75,21 @@ export function createEditing(
     (message) => console.warn(message)
   );
 
+  const sculpt = new SculptSettings(new LocalStorageAdapter());
+  disposables.push(mirrorView({
+    room,
+    sculpt,
+    selection,
+    pointsOfInterest: poiSelection
+  }));
+
   return {
     document,
     room,
     access,
     history,
     log,
-    sculpt: new SculptSettings(new LocalStorageAdapter()),
+    sculpt,
     overlaySettings: new OverlaySettings(new LocalStorageAdapter()),
     selection,
     poiSelection,

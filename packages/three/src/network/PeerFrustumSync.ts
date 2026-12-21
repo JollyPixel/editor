@@ -58,6 +58,8 @@ export class PeerFrustumSync {
   #frustumOptions: Omit<PeerFrustumOptions, "displayName">;
   #requestFrame: () => void;
   #peers = new Map<string, PeerFrustum>();
+  #watchers = new Map<string, readonly string[]>();
+  #concealedPeer: string | null = null;
   #source: THREE.Object3D | undefined;
   #lastSentAt: number | undefined;
   #pendingPose: PeerFrustumPose | null = null;
@@ -131,6 +133,30 @@ export class PeerFrustumSync {
     }
   }
 
+  get concealedPeer(): string | null {
+    return this.#concealedPeer;
+  }
+
+  set concealedPeer(
+    clientId: string | null
+  ) {
+    const revealed = this.#concealedPeer;
+    if (clientId === revealed) {
+      return;
+    }
+
+    this.#concealedPeer = clientId;
+    const concealed = clientId === null ? undefined : this.#peers.get(clientId);
+    if (concealed !== undefined) {
+      concealed.visible = false;
+    }
+    const pose = revealed === null ? undefined : this.#channel.values.get(revealed);
+    if (revealed !== null && pose !== undefined) {
+      this.#showPeer(revealed, pose);
+    }
+    this.#requestFrame();
+  }
+
   get worldScale(): number {
     return this.#worldScale;
   }
@@ -168,7 +194,8 @@ export class PeerFrustumSync {
 
     for (const [clientId, frustum] of this.#peers) {
       frustum.opacity = 1;
-      frustum.visible = this.#channel.values.has(clientId);
+      frustum.visible = clientId !== this.#concealedPeer &&
+        this.#channel.values.has(clientId);
     }
   }
 
@@ -215,7 +242,32 @@ export class PeerFrustumSync {
 
     for (const [clientId, frustum] of this.#peers) {
       frustum.color = color(clientId, this.#peerProfile(clientId));
+      frustum.watcherColors = this.#watcherColors(clientId);
     }
+  }
+
+  showWatchers(
+    watchers: ReadonlyMap<string, Iterable<string>>
+  ): void {
+    this.#watchers = new Map(
+      [...watchers].map(([clientId, watching]) => [clientId, [...watching]])
+    );
+    for (const [clientId, frustum] of this.#peers) {
+      frustum.watcherColors = this.#watcherColors(clientId);
+    }
+    this.#requestFrame();
+  }
+
+  #watcherColors(
+    clientId: string
+  ): THREE.ColorRepresentation[] {
+    const color = this.#color;
+
+    return color === undefined ?
+      [] :
+      (this.#watchers.get(clientId) ?? []).map(
+        (watcherId) => color(watcherId, this.#peerProfile(watcherId))
+      );
   }
 
   #reportLocal(
@@ -256,11 +308,11 @@ export class PeerFrustumSync {
     pose: PeerFrustumPose
   ): void {
     const frustum = this.#peers.get(clientId) ?? this.#createPeer(clientId);
-    frustum.visible = true;
     frustum.position.copy(pose.position);
     frustum.quaternion.copy(pose.quaternion);
+    frustum.visible = clientId !== this.#concealedPeer;
 
-    if (this.#source !== undefined) {
+    if (frustum.visible && this.#source !== undefined) {
       const { x, y, z } = this.#source.position;
       this.#fade(frustum, x, y, z);
     }
@@ -282,7 +334,7 @@ export class PeerFrustumSync {
 
     const { x, y, z } = this.#source.position;
     for (const [clientId, frustum] of this.#peers) {
-      if (this.#channel.values.has(clientId)) {
+      if (clientId !== this.#concealedPeer && this.#channel.values.has(clientId)) {
         this.#fade(frustum, x, y, z);
       }
     }
@@ -337,6 +389,7 @@ export class PeerFrustumSync {
       },
       displayName: this.#label(clientId, profile)
     });
+    frustum.watcherColors = this.#watcherColors(clientId);
     frustum.scale.setScalar(this.#worldScale);
     this.#parent.add(frustum);
     this.#peers.set(clientId, frustum);

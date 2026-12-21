@@ -13,6 +13,8 @@ import { peerProfileColor } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { EditorVisibility } from "./EditorVisibility.ts";
+import { ViewFollow } from "./ViewFollow.ts";
+import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
 const kHideWithin = 1.5;
@@ -21,7 +23,9 @@ const kFadeWithin = 5;
 export interface PeerFrustumsOptions {
   room: Room;
   camera: THREE.PerspectiveCamera;
+  teleport: (pose: PeerFrustumPose) => void;
   visibility?: EditorVisibility;
+  follow?: PeerFollow;
 }
 
 export class PeerFrustums extends ActorComponent {
@@ -29,6 +33,10 @@ export class PeerFrustums extends ActorComponent {
   #room: Room;
   #camera: THREE.PerspectiveCamera;
   #visibility: EditorVisibility;
+  #follow: PeerFollow;
+  #teleport: (pose: PeerFrustumPose) => void;
+  #view: ViewFollow | null = null;
+  #shown = true;
 
   constructor(
     actor: Actor,
@@ -41,7 +49,9 @@ export class PeerFrustums extends ActorComponent {
 
     this.#room = options.room;
     this.#camera = options.camera;
+    this.#teleport = options.teleport;
     this.#visibility = options.visibility ?? EditorVisibility.page;
+    this.#follow = options.follow ?? PeerFollow.page;
     this.#sync = new PeerFrustumSync({
       room: options.room,
       parent: this.actor.world.sceneManager.graph.scene,
@@ -60,14 +70,26 @@ export class PeerFrustums extends ActorComponent {
 
     const watching = new AbortController();
     this.#visibility.watch((visible) => {
-      this.#sync.sharing = visible;
+      this.#shown = visible;
+      this.#share();
     }, watching.signal);
-    this.#room.on("sync", this.#onPeersChange);
-    this.#room.on("peer-joined", this.#onPeersChange);
+    const view = new ViewFollow({
+      room: this.#room,
+      surface: this.actor.world.renderer.canvas,
+      teleport: this.#teleport,
+      follow: this.#follow,
+      onChange: this.#onFollowChange
+    });
+    this.#view = view;
+    this.#onFollowChange();
+    this.#room.on("sync", this.#invalidate);
+    this.#room.on("peer-joined", this.#invalidate);
     this.addTeardown(() => {
+      this.#view = null;
       watching.abort();
-      this.#room.off("sync", this.#onPeersChange);
-      this.#room.off("peer-joined", this.#onPeersChange);
+      view.dispose();
+      this.#room.off("sync", this.#invalidate);
+      this.#room.off("peer-joined", this.#invalidate);
     });
   }
 
@@ -81,14 +103,28 @@ export class PeerFrustums extends ActorComponent {
     this.#sync.worldScale = value;
   }
 
-  peerPose(
+  teleportTo(
     clientId: string
-  ): PeerFrustumPose | undefined {
-    return this.#sync.peerPose(clientId);
+  ): void {
+    const pose = this.#sync.peerPose(clientId);
+    if (pose !== undefined) {
+      this.#teleport(pose);
+    }
   }
 
-  update(): void {
+  update(
+    deltaTime: number
+  ): void {
     this.#sync.update();
+    const view = this.#view;
+    const clientId = view?.clientId ?? null;
+    if (
+      view !== null &&
+      clientId !== null &&
+      view.chase(this.#sync.peerPose(clientId), deltaTime)
+    ) {
+      this.#invalidate();
+    }
   }
 
   override destroy(): void {
@@ -96,7 +132,23 @@ export class PeerFrustums extends ActorComponent {
     super.destroy();
   }
 
-  readonly #onPeersChange = (): void => {
+  #share(): void {
+    this.#sync.sharing = this.#shown && (this.#view?.clientId ?? null) === null;
+  }
+
+  readonly #onFollowChange = (): void => {
+    const view = this.#view;
+    if (view === null) {
+      return;
+    }
+
+    this.#sync.concealedPeer = view.clientId;
+    this.#sync.showWatchers(view.watchers());
+    this.#share();
+    this.#invalidate();
+  };
+
+  readonly #invalidate = (): void => {
     this.actor.world.invalidate();
   };
 }

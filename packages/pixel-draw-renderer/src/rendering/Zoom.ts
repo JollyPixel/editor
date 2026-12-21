@@ -183,6 +183,18 @@ export class Zoom {
     this.#value = this.#target;
   }
 
+  jumpTo(
+    value: number
+  ): void {
+    if (!(value > 0)) {
+      return;
+    }
+
+    this.#desired = clamp(value, this.#min, this.#max);
+    this.#target = this.#desired;
+    this.#value = this.#desired;
+  }
+
   #stepAt(
     zoom: number
   ): number {

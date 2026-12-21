@@ -307,6 +307,9 @@ set backgroundColor(value: ColorInput)
 
 get camera(): Vec2
 get zoom(): Zoom
+get framing(): CanvasFraming
+set framing(value: CanvasFraming)
+readonly viewEvents: Pick<Emitter<ViewportEvent>, "on" | "off">
 
 centerTexture(): void
 canvas(): HTMLCanvasElement
@@ -320,6 +323,29 @@ Controls the area outside the texture and redraws the visible canvas when change
 ### `camera` / `zoom`
 
 Convenience accessors for `viewport.camera` and `viewport.zoom`. `camera` returns a copy; `zoom` returns the same `Zoom` instance as the viewport. `zoom.value` is the displayed zoom and `zoom.target` the level it eases toward; they are equal at rest.
+
+### `framing`
+
+```ts
+interface CanvasFraming {
+  center: Vec2;
+  zoom: number;
+}
+```
+
+What the view shows, independent of the canvas size: `center` is the fractional texture point at the centre of the canvas and `zoom` the level the zoom eases toward. Reading it returns a copy.
+
+Setting it shows the same point at the same zoom on a canvas of any size, which is how one view follows another. The zoom is clamped to its `min` and `max` and applied at once, ending an eased zoom; a `zoom` that is not above `0` is ignored. The camera stays within the pan limits, so a `center` far outside the texture lands on the nearest allowed position.
+
+### `viewEvents`
+
+`changed` fires after every pan, zoom step, resize and reframing, `framing` included. `animating` fires when an eased zoom starts.
+
+```ts
+canvas.viewEvents.on("changed", () => {
+  share(canvas.framing);
+});
+```
 
 ### `centerTexture()`
 

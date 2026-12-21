@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { PeerFrustums } from "@jolly-pixel/editor.host/viewport";
+import {
+  PeerFrustums,
+  type PeerFrustumsOptions
+} from "@jolly-pixel/editor.host/viewport";
 import type * as THREE from "three";
 import type { Systems } from "@jolly-pixel/ecs";
 import {
@@ -47,6 +50,7 @@ export interface ModelCollaborationOptions {
   animate: AnimateCollaboration;
   world: Systems.World;
   camera: THREE.PerspectiveCamera;
+  teleport: PeerFrustumsOptions["teleport"];
 }
 
 export class ModelCollaboration {
@@ -95,7 +99,8 @@ export class ModelCollaboration {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room,
-        camera: options.camera
+        camera: options.camera,
+        teleport: options.teleport
       });
     this.live = new TransformLiveSync({
       room,

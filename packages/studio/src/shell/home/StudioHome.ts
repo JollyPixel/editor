@@ -183,6 +183,10 @@ export class StudioHome extends LitElement {
     `;
   }
 
+  get usersPane(): HTMLElement | null {
+    return this.renderRoot.querySelector("studio-users");
+  }
+
   #usersDock(
     user: StudioSignedIn,
     agentChat: StudioAgentChat
@@ -202,6 +206,7 @@ export class StudioHome extends LitElement {
             .roster=${user.roster}
             .self=${user.account}
             .agentChat=${agentChat}
+            .assets=${this.assets}
           ></studio-users>
         </jolly-pane>
       </jolly-dock>

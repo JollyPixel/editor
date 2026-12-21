@@ -138,7 +138,7 @@ export class VoxelMapEditor {
       "scene",
       () => scene.ready
     );
-    shell.adoptEditing(editing);
+    shell.adoptEditing(editing, target.room);
     const removeInspectorMetrics = runtime.stats.addSource(
       editing.view.inspector
     );

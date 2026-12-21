@@ -77,6 +77,17 @@ Whether the pane content is on screen, by the rule under
 
 Makes a grouped pane the active tab and saves.
 
+### `activePanes(): string[]`
+
+The active pane of each group, dock by dock.
+
+### `previewPanes(panes: Iterable<string>): void`
+
+Makes each grouped pane the active tab of its group without saving and without
+`jolly-layout-change`. Unknown and floating panes are skipped. The next saved
+change stores the previewed tabs too: call `showPane()` with the earlier ones
+to end the preview.
+
 ## State
 
 - The snapshot is the layout's only state. Drags and keyboard moves change the

@@ -270,4 +270,21 @@ describe("colors", () => {
     const [frustum] = findFrustums(parent);
     assert.equal(frustum.color, "#123456");
   });
+
+  test("marks a frustum with the colors of the peers watching it", () => {
+    const { room, parent, sync } = setup({
+      color: (clientId) => (clientId === "bob" ? "#00ff00" : "#123456")
+    });
+    joinPeer(room, "alice", { frustum: pose(1) });
+    joinPeer(room, "bob", {});
+    sync.attach(new THREE.Object3D());
+
+    sync.showWatchers(new Map([["alice", ["bob"]]]));
+    const [frustum] = findFrustums(parent);
+    const watched = frustum.watcherColors;
+    sync.showWatchers(new Map());
+
+    assert.deepEqual(watched, ["#00ff00"]);
+    assert.deepEqual(frustum.watcherColors, []);
+  });
 });

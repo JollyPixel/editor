@@ -74,6 +74,17 @@ export class SelectionStore extends Emitter<SelectionStoreEvents> {
     this.current = ref;
   }
 
+  selectKey(
+    key: string
+  ): boolean {
+    const entry = this.#entries.find((candidate) => candidate.key === key);
+    if (entry !== undefined) {
+      this.#assign(entry);
+    }
+
+    return entry !== undefined;
+  }
+
   reconcile(
     entries: readonly LayerRef[]
   ): void {

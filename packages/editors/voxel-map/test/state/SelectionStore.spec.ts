@@ -201,3 +201,15 @@ describe("SelectionStore.lastVoxelLayer", () => {
     assert.strictEqual(store.lastVoxelLayer, null);
   });
 });
+
+describe("SelectionStore.selectKey", () => {
+  test("selects the entry with that key and refuses a key it does not hold", () => {
+    const store = storeOn([voxel("Ground"), objectLayer("Props")], voxel("Ground"));
+
+    const known = store.selectKey(objectLayer("Props").key);
+    const unknown = store.selectKey(voxel("Gone").key);
+
+    assert.deepEqual([known, unknown], [true, false]);
+    assert.strictEqual(store.objectLayer, "Props");
+  });
+});

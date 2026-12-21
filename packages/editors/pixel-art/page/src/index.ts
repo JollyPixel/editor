@@ -3,6 +3,7 @@ import {
   bootStandalone,
   PageAppearance
 } from "@jolly-pixel/editor.host";
+import "@jolly-pixel/ui/elements/presence-stack";
 import "@jolly-pixel/ui/elements/scope";
 
 // Import Internal Dependencies

@@ -51,6 +51,16 @@ describe("EditorTabs cap", () => {
     assert.equal(tabs.active, "map-2");
   });
 
+  test("opens past the cap without closing a tab when told not to evict", async() => {
+    const { tabs } = harness({ cap: 1 });
+    await tabs.open(MAP_TAB);
+
+    assert.equal(await tabs.open(MODEL_TAB, { evicts: false }), true);
+
+    assert.deepEqual(tabs.ids(), ["map-1", "model-1"]);
+    assert.equal(tabs.active, "model-1");
+  });
+
   test("leaves the request unopened when eviction is declined", async() => {
     const { tabs, itemValues } = harness({
       cap: 2,

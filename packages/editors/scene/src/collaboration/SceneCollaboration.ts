@@ -18,26 +18,31 @@ import {
 } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
+import type { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import type { PresenceStore } from "../state/PresenceStore.ts";
 import type { SelectionStore } from "../state/SelectionStore.ts";
+import { mirrorView } from "./mirrorView.ts";
 
 export interface SceneCollaborationOptions {
   room: SceneRoom;
   world: Systems.World;
   camera: THREE.PerspectiveCamera;
+  teleport: (pose: CameraPose) => void;
   selection: SelectionStore;
   presence: PresenceStore;
+  gizmo: GizmoSettings;
 }
 
 export class SceneCollaboration {
   #roster: PeerRoster;
   #selections: PeerMarkTracker<string>;
   #frustums: PeerFrustums;
+  #releaseView: () => void;
 
   constructor(
     options: SceneCollaborationOptions
   ) {
-    const { room, selection, presence } = options;
+    const { room, selection, presence, gizmo } = options;
 
     this.#roster = new PeerRoster({
       room,
@@ -61,17 +66,24 @@ export class SceneCollaboration {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room,
-        camera: options.camera
+        camera: options.camera,
+        teleport: options.teleport
       });
+    this.#releaseView = mirrorView({
+      room,
+      gizmo,
+      selection
+    });
   }
 
-  peerPose(
+  teleportTo(
     clientId: string
-  ): CameraPose | undefined {
-    return this.#frustums.peerPose(clientId);
+  ): void {
+    this.#frustums.teleportTo(clientId);
   }
 
   dispose(): void {
+    this.#releaseView();
     this.#selections.dispose();
     this.#roster.dispose();
   }

@@ -25,7 +25,10 @@ export interface EditorFrameOptions {
   origin: string;
 }
 
-type LaunchHints = Pick<LaunchMessage, "reveal" | "tag">;
+type LaunchHints = Pick<
+  LaunchMessage,
+  "reveal" | "tag" | "joinPeer" | "followPeer"
+>;
 type FrameLaunch = Omit<LaunchMessage, keyof LaunchHints | "visible">;
 
 export class EditorFrame {
@@ -117,6 +120,24 @@ export class EditorFrame {
     this.#direct({ tag }, {
       type: "jolly-view",
       tag
+    });
+  }
+
+  joinPeer(
+    personId: string
+  ): void {
+    this.#direct({ joinPeer: personId }, {
+      type: "jolly-join-peer",
+      personId
+    });
+  }
+
+  followPeer(
+    personId: string | null
+  ): void {
+    this.#direct({ followPeer: personId ?? undefined }, {
+      type: "jolly-follow-peer",
+      personId
     });
   }
 

@@ -5,8 +5,15 @@ export interface JollyPeerSelectDetail {
   clientId: string;
 }
 
+export interface JollyPeerContextRequestDetail {
+  clientId: string;
+  x: number;
+  y: number;
+}
+
 export interface PeerEventMap {
   "jolly-peer-select": JollyPeerSelectDetail;
+  "jolly-peer-context-request": JollyPeerContextRequestDetail;
 }
 
 export function emitPeerEvent<KName extends keyof PeerEventMap>(
@@ -20,5 +27,6 @@ export function emitPeerEvent<KName extends keyof PeerEventMap>(
 declare global {
   interface HTMLElementEventMap {
     "jolly-peer-select": CustomEvent<JollyPeerSelectDetail>;
+    "jolly-peer-context-request": CustomEvent<JollyPeerContextRequestDetail>;
   }
 }

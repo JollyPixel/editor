@@ -7,6 +7,7 @@ import {
 } from "@jolly-pixel/asset.terrain/client";
 import {
   EditorRuntime,
+  mirrorPanes,
   type AssetLease,
   type EditorSession,
   type HostLogger,
@@ -75,6 +76,7 @@ export class TerrainEditor {
     const disposables: Array<() => void> = [];
     try {
       const editing = createEditing(context, target, disposables);
+      disposables.push(mirrorPanes({ room: target.room }));
       const scene = new TerrainEditorScene(editing);
       const { sceneManager } = editorRuntime.runtime.world;
       disposables.push(() => sceneManager.unloadScene(scene));

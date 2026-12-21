@@ -78,6 +78,7 @@ export class PeerFrustum extends THREE.Group {
   readonly #wire: HaloLines;
   #color: THREE.ColorRepresentation;
   #showNameBox: boolean;
+  #watcherColors: THREE.ColorRepresentation[] = [];
   #opacity = 1;
 
   constructor(
@@ -174,11 +175,27 @@ export class PeerFrustum extends THREE.Group {
         showNameBox: this.#showNameBox
       });
       this.label.opacity = this.#opacity;
+      if (this.#watcherColors.length > 0) {
+        this.label.watcherColors = this.#watcherColors;
+      }
       this.add(this.label);
 
       return;
     }
     this.label.displayName = displayName;
+  }
+
+  get watcherColors(): THREE.ColorRepresentation[] {
+    return [...this.#watcherColors];
+  }
+
+  set watcherColors(
+    colors: Iterable<THREE.ColorRepresentation>
+  ) {
+    this.#watcherColors = [...colors];
+    if (this.label !== null) {
+      this.label.watcherColors = this.#watcherColors;
+    }
   }
 
   get showNameBox(): boolean {

@@ -70,6 +70,143 @@ with `shell.onReveal(listener, signal)` once it is ready.
 - A channel has one reveal listener: a later `onReveal()` replaces the
   previous one, and aborting the signal removes it.
 
+## Joins
+
+The shell can open an editor next to a person: it names their person id
+(`personKey(peer)`), and the editor goes to their view once. `shell.onJoinPeer(listener, signal)`
+reads it.
+
+- The shell posts it as `jolly-join-peer`. For a frame it has not launched
+  yet, it sends the person id as `joinPeer` in `jolly-launch`, which the first
+  `onJoinPeer()` call receives.
+- `StandaloneEditor` hands it to `PeerFollow.page.join(personId)`. An editor
+  that binds its presence stack with `bindPeerStack()` reacts as it does to
+  a click on that person's avatar, at once or as soon as they are listed,
+  for 30 seconds. Other editors ignore the join.
+
+```ts
+import { bindPeerStack } from "@jolly-pixel/editor.host";
+
+const unbind = bindPeerStack(presenceStack, peers, (clientId) => {
+  frustums.teleportTo(clientId);
+});
+```
+
+`bindPeerStack(element, source, onSelect)` takes what `bindPresenceStack()` of
+`@jolly-pixel/ui` takes and returns the function that unbinds it.
+
+## Follows
+
+The shell can keep an editor on a person's view. `shell.onFollowPeer(listener,
+signal)` gives their person id at once, then on every change; `null` means
+nobody.
+
+- The shell posts it as `jolly-follow-peer`, or as `followPeer` in
+  `jolly-launch` for a frame it has not launched yet.
+- `StandaloneEditor` writes it to `PeerFollow.page`. `PeerFrustums` reads it
+  and moves the camera with that person's, drawing their pointer.
+- The editor stays interactive: locking it is the shell's concern. While it
+  follows, the page's root element has a `data-following` attribute, and the
+  editor toolbar, the docks and every `jolly-rail` are dimmed.
+- An editor with an awake `PeerFrustums` posts `jolly-view-mirrored` with
+  `mirrored: true`, and `false` once it is destroyed. An editor without a
+  camera that mirrors its view by other means calls `PeerFollow.page.mirror()`
+  and calls the function it returns once it stops: the shell is told `false`
+  when the last mirror is released. A shell reads an editor that never posts it as mirroring nothing.
+
+`FollowedPeer` resolves the followed person to their connection in a room:
+
+```ts
+import { FollowedPeer } from "@jolly-pixel/editor.host";
+
+const followed = new FollowedPeer(room);
+followed.watch((clientId) => {
+  showFollowed(clientId);
+}, signal);
+followed.dispose();
+```
+
+`watch()` gives the client id at once, then on every change; it is `null`
+while nobody is followed or the person is not in the room. `clientId` reads
+it. The second constructor argument is the `PeerFollow` to read,
+`PeerFollow.page` by default.
+
+`PeerWatchers` publishes the followed connection under the `watching`
+presence key and reads who follows whom in the room:
+
+```ts
+import { PeerWatchers } from "@jolly-pixel/editor.host";
+
+const watchers = new PeerWatchers(room, followed);
+watchers.watch(() => {
+  showWatched(watchers.watched, watchers.byWatched());
+}, signal);
+watchers.dispose();
+```
+
+- `watched` is `true` while a peer follows the local connection.
+- `byWatched()` returns a new map from each followed client id to the client
+  ids following it.
+- `watch()` calls the listener at once, then whenever a peer starts or stops
+  following. `dispose()` withdraws the key.
+
+`PeerMirror` shares a piece of editor state, such as the active tool, and
+takes the followed person's:
+
+```ts
+import { PeerMirror } from "@jolly-pixel/editor.host";
+
+const mirror = new PeerMirror<{ tool: string; }>({
+  room,
+  decode: (value) => parseToolState(value),
+  local: {
+    read: () => ({ tool: tools.current }),
+    subscribe: (listener) => tools.subscribe("change", listener)
+  },
+  adopt: (state) => tools.pick(state.tool),
+  release: (own) => tools.pick(own.tool)
+});
+mirror.dispose();
+```
+
+- `local.read()` is published under the `mirror` presence key when the mirror
+  is created and each time `local.subscribe` fires. Two states are the same
+  when their JSON is.
+- `decode` is a function returning `undefined` for an unusable value, or a
+  zod schema.
+- `adopt` receives the followed person's state when following starts, if they
+  shared one, then each state they share. It must leave out what the local
+  document does not hold.
+- `release` receives the state read just before following started, once
+  following stops or the person leaves the room.
+- `shared(clientId)` returns what a connection shares, or `undefined`. An
+  editor uses it to go to a person's view once, without following them.
+- `key` is the presence key, `"mirror"` by default. Give another one to a
+  second mirror on the same room.
+
+`mirrorPanes()` does it for the tabs of the dock panes:
+
+```ts
+import { mirrorPanes } from "@jolly-pixel/editor.host";
+
+const release = mirrorPanes({ room });
+```
+
+- It shares the active pane of each group of the page's `jolly-dock-layout`
+  under the `panes` presence key, and returns a no-op on a page without one.
+  `layout` gives another layout.
+- While a person is followed, their active panes show in the groups that hold
+  them here, wherever those groups are docked. Nothing is saved: dock sizes,
+  collapsed docks, floating windows and the stored layout stay the local
+  ones.
+- Once following stops, the panes that were active before come back.
+
+## In-eye requests
+
+`shell.startInEye(personId)` posts `jolly-in-eye`: it asks the shell to watch
+that person. `bindPeerStack()` offers it as "In-eye" in the context menu of a
+person's avatar, when the page runs in a shell.
+
 ## Tagged versions
 
 The shell can open an asset on one of its tags, read-only. For a frame it has
@@ -123,6 +260,8 @@ as 1.
 { type: "jolly-session-refused" }
 { type: "jolly-unsaved", unsaved: boolean }
 { type: "jolly-editor-state", state: EditorState }
+{ type: "jolly-view-mirrored", mirrored: boolean }
+{ type: "jolly-in-eye", personId: string }
 { type: "jolly-update-preferences", scope: string, patch: PreferenceOverrides }
 { type: "jolly-notification", id: string, notification: NotificationInit }
 { type: "jolly-notification-update", id: string, patch: NotificationPatch }
@@ -134,6 +273,8 @@ as 1.
   target: string,
   tag?: string,
   reveal?: string,
+  joinPeer?: string,
+  followPeer?: string,
   appearance?: Appearance,
   identity: { username: string; peerId: string; avatar?: string; } | null,
   socket?: string,
@@ -146,6 +287,8 @@ as 1.
 { type: "jolly-preferences", scope: string, overrides: PreferenceOverrides }
 { type: "jolly-session-renewed" }
 { type: "jolly-reveal", key: string }
+{ type: "jolly-join-peer", personId: string }
+{ type: "jolly-follow-peer", personId: string | null }
 { type: "jolly-view", tag: string | null }
 { type: "jolly-project", project: ShellProjectJSON }
 { type: "jolly-visibility", visible: boolean }

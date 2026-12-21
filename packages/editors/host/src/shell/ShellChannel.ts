@@ -47,6 +47,8 @@ type ShellEvents = {
   visibility: (visible: boolean) => void;
   preferences: (scope: string, overrides: PreferenceOverrides) => void;
   view: (tag: string | null) => void;
+  joinPeer: (personId: string) => void;
+  followPeer: (personId: string | null) => void;
 };
 
 export interface RenewableClient {
@@ -91,6 +93,8 @@ export class ShellChannel implements Notifier {
   #refused = new Set<RenewableClient>();
   #unreadReveal: string | null;
   #revealListener: ((key: string) => void) | null = null;
+  #unreadJoin: string | null;
+  #followed: string | null;
   #portHandlers: Partial<PortHandlers> = {};
   #notifications = 0;
 
@@ -119,6 +123,8 @@ export class ShellChannel implements Notifier {
       new ShellProject(launch.project);
     this.#visible = launch.visible;
     this.#unreadReveal = launch.reveal ?? null;
+    this.#unreadJoin = launch.joinPeer ?? null;
+    this.#followed = launch.followPeer ?? null;
     window.addEventListener("message", (event) => {
       if (event.source === port && event.origin === origin) {
         const message = parseShellMessage(event.data);
@@ -176,6 +182,24 @@ export class ShellChannel implements Notifier {
     this.#post({
       type: "jolly-editor-state",
       state
+    });
+  }
+
+  reportMirrored(
+    mirrored: boolean
+  ): void {
+    this.#post({
+      type: "jolly-view-mirrored",
+      mirrored
+    });
+  }
+
+  startInEye(
+    personId: string
+  ): void {
+    this.#post({
+      type: "jolly-in-eye",
+      personId
     });
   }
 
@@ -307,6 +331,34 @@ export class ShellChannel implements Notifier {
     this.#listen("view", listener, signal);
   }
 
+  onJoinPeer(
+    listener: (personId: string) => void,
+    signal: AbortSignal
+  ): void {
+    if (signal.aborted) {
+      return;
+    }
+
+    const unread = this.#unreadJoin;
+    this.#unreadJoin = null;
+    if (unread !== null) {
+      listener(unread);
+    }
+    this.#listen("joinPeer", listener, signal);
+  }
+
+  onFollowPeer(
+    listener: (personId: string | null) => void,
+    signal: AbortSignal
+  ): void {
+    if (signal.aborted) {
+      return;
+    }
+
+    listener(this.#followed);
+    this.#listen("followPeer", listener, signal);
+  }
+
   onProfileCapture(
     handler: ProfileCaptureHandler,
     signal: AbortSignal
@@ -345,6 +397,13 @@ export class ShellChannel implements Notifier {
         break;
       case "jolly-view":
         this.#events.emit("view", message.tag);
+        break;
+      case "jolly-follow-peer":
+        this.#followed = message.personId;
+        this.#events.emit("followPeer", message.personId);
+        break;
+      case "jolly-join-peer":
+        this.#events.emit("joinPeer", message.personId);
         break;
       case "jolly-project":
         this.#project = new ShellProject(message.project);

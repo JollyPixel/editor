@@ -391,6 +391,14 @@ export function paneVisible(
     (placement.group.length > 1 || !folded);
 }
 
+export function activePanes(
+  snapshot: LayoutSnapshot
+): string[] {
+  return Object.values(snapshot.docks).flatMap(
+    (dock) => [...dock.groups, ...dock.secondary ?? []].map((group) => group.active)
+  );
+}
+
 export function movePane(
   snapshot: LayoutSnapshot,
   pane: string,

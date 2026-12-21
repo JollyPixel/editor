@@ -3,12 +3,12 @@ import {
   SOUND_KIND,
   soundDocumentKind
 } from "@jolly-pixel/asset.sound/client";
-import type {
-  EditorContext,
-  EditorSession
+import {
+  bindPeerStack,
+  type EditorContext,
+  type EditorSession
 } from "@jolly-pixel/editor.host";
 import "@jolly-pixel/editor.host/ui";
-import { bindPresenceStack } from "@jolly-pixel/ui";
 import { Teardown } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -109,7 +109,7 @@ export class SoundEditor {
 
       const presenceStack = document.querySelector("jolly-presence-stack");
       if (presenceStack !== null) {
-        teardown.defer(bindPresenceStack(
+        teardown.defer(bindPeerStack(
           presenceStack,
           collaboration,
           (clientId) => collaboration.listenTo(clientId)

@@ -39,6 +39,7 @@ import { rememberQueryUsername } from "../session/rememberQueryUsername.ts";
 import { PageState } from "../mount/PageState.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
 import { EditorVisibility } from "../viewport/EditorVisibility.ts";
+import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
 export const DEBUG_HANDLE = "jollyEditor";
@@ -279,6 +280,15 @@ export class StandaloneEditor<
       void mount.navigate(mount.current.launch.target.value, tag)
         .catch(() => undefined);
     }, this.#leaving.signal);
+    shell?.onJoinPeer((personId) => {
+      PeerFollow.page.join(personId);
+    }, this.#leaving.signal);
+    shell?.onFollowPeer((personId) => {
+      PeerFollow.page.personId = personId;
+    }, this.#leaving.signal);
+    if (shell !== null) {
+      PeerFollow.page.connect(shell);
+    }
     function runtime(): Runtime {
       const current = mount.current.handle.runtime;
       if (current === null) {

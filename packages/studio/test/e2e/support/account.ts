@@ -122,12 +122,14 @@ export class AccountBadge {
 export class Roster {
   readonly tree: Locator;
   readonly avatar: Locator;
+  readonly openedEditors: Locator;
 
   constructor(
     page: Page
   ) {
     this.tree = page.locator("studio-users jolly-tree");
     this.avatar = this.tree.locator("jolly-avatar img");
+    this.openedEditors = page.getByRole("dialog", { name: "Opened editors" });
   }
 
   row(

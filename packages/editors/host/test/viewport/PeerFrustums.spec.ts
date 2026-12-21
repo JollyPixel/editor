@@ -12,14 +12,18 @@ import {
   ThreeSceneGraph
 } from "@jolly-pixel/backend.three";
 import { FakeRoom } from "@jolly-pixel/network/testing";
+import type { PeerMetadata } from "@jolly-pixel/network/client";
+import { PeerFrustum } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
 import { PeerFrustums } from "#src/viewport/PeerFrustums.ts";
 import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
+import { PeerFollow } from "#src/shell/PeerFollow.ts";
 
 interface FrustumsHarness {
   room: FakeRoom;
   frustums: PeerFrustums;
+  scene: THREE.Object3D;
   invalidations(): number;
 }
 
@@ -30,7 +34,8 @@ function visibleEditor(): EditorVisibility {
 }
 
 function createFrustums(
-  visibility = visibleEditor()
+  visibility = visibleEditor(),
+  follow = new PeerFollow()
 ): FrustumsHarness {
   const room = new FakeRoom({ id: "voxel-map:test" });
   let invalidations = 0;
@@ -44,26 +49,30 @@ function createFrustums(
   const frustums = new PeerFrustums(world.createActor("peers"), {
     room,
     camera: new THREE.PerspectiveCamera(),
-    visibility
+    teleport: () => undefined,
+    visibility,
+    follow
   });
   frustums.awake();
 
   return {
     room,
     frustums,
+    scene: world.sceneManager.graph.scene,
     invalidations: () => invalidations
   };
 }
 
 function joinPeer(
   room: FakeRoom,
-  clientId: string
+  clientId: string,
+  presence: PeerMetadata = {}
 ): void {
   room.peers.set(clientId, {
     clientId,
     role: "editor",
     profile: {},
-    presence: {}
+    presence
   });
   room.emit("peer-joined", { clientId });
 }
@@ -81,14 +90,94 @@ describe("PeerFrustums", () => {
   test("withdraws the local frustum while the editor is hidden", () => {
     const visibility = visibleEditor();
     const { room, frustums } = createFrustums(visibility);
-    frustums.update();
+    frustums.update(0);
 
     visibility.shown = false;
-    frustums.update();
+    frustums.update(0);
     visibility.shown = true;
 
     const shared = room.presencePatches.map((patch) => patch.frustum !== null);
     assert.deepEqual(shared, [true, false, true]);
+  });
+
+  test("withdraws the local frustum while it follows someone in the room", () => {
+    const follow = new PeerFollow();
+    const { room, frustums } = createFrustums(visibleEditor(), follow);
+    frustums.update(0);
+
+    follow.personId = "peer-a";
+    frustums.update(0);
+    const absent = room.presencePatches.length;
+    joinPeer(room, "peer-a");
+    frustums.update(0);
+    follow.personId = null;
+
+    const shared = room.presencePatches
+      .filter((patch) => "frustum" in patch)
+      .map((patch) => patch.frustum !== null);
+    const watching = room.presencePatches.flatMap(
+      (patch) => ("watching" in patch ? [patch.watching] : [])
+    );
+    assert.deepEqual([absent, shared], [1, [true, false, true]]);
+    assert.deepEqual(watching, ["peer-a", null]);
+  });
+
+  test("hides the frustum of the person it follows until the follow ends", (context) => {
+    const measured = { width: 0 };
+    const blankContext = new Proxy({}, {
+      get: () => () => measured
+    });
+    context.mock.method(
+      HTMLCanvasElement.prototype,
+      "getContext",
+      () => blankContext
+    );
+    const follow = new PeerFollow();
+    const { room, frustums, scene } = createFrustums(visibleEditor(), follow);
+    joinPeer(room, "peer-a", {
+      frustum: {
+        position: { x: 50, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 }
+      }
+    });
+    frustums.update(0);
+    const peerFrustum = scene.children.find(
+      (child) => child instanceof PeerFrustum
+    );
+    assert.ok(peerFrustum);
+    const before = peerFrustum.visible;
+
+    follow.personId = "peer-a";
+    frustums.update(0);
+    const following = peerFrustum.visible;
+    follow.personId = null;
+    frustums.update(0);
+
+    assert.deepEqual(
+      [before, following, peerFrustum.visible],
+      [true, false, true]
+    );
+  });
+
+  test("tells the page it mirrors a view while it is awake", () => {
+    const follow = new PeerFollow();
+    const world = new Systems.HeadlessWorld({
+      graph: new ThreeSceneGraph()
+    });
+    const frustums = new PeerFrustums(world.createActor("peers"), {
+      room: new FakeRoom({ id: "voxel-map:test" }),
+      camera: new THREE.PerspectiveCamera(),
+      teleport: () => undefined,
+      visibility: visibleEditor(),
+      follow
+    });
+
+    const asleep = follow.mirrors;
+    frustums.awake();
+    const awake = follow.mirrors;
+    frustums.destroy();
+
+    assert.deepEqual([asleep, awake, follow.mirrors], [false, true, false]);
   });
 
   test("releases its listeners once destroyed", () => {

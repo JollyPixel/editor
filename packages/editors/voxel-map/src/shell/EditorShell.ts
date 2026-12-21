@@ -1,13 +1,13 @@
 // Import Third-party Dependencies
-import type {
-  EditorRuntime,
-  EditorToolbarSources
+import {
+  bindPeerStack,
+  mirrorPanes,
+  type EditorRuntime,
+  type EditorToolbarSources,
+  type PaneMirrorOptions
 } from "@jolly-pixel/editor.host";
 import { CANVAS_HOVER_CHANGE_EVENT } from "@jolly-pixel/editor.pixel-art";
-import {
-  bindPresenceStack,
-  type PresenceStack
-} from "@jolly-pixel/ui";
+import type { PresenceStack } from "@jolly-pixel/ui";
 import "@jolly-pixel/editor.host/ui";
 
 // Import Internal Dependencies
@@ -70,11 +70,16 @@ export class EditorShell {
   }
 
   adoptEditing(
-    editing: VoxelMapEditing
+    editing: VoxelMapEditing,
+    room: PaneMirrorOptions["room"]
   ): void {
     this.#panels?.attach(editing);
+    this.#disposables.push(mirrorPanes({
+      room,
+      layout: this.layout
+    }));
     if (this.#presenceStack !== null) {
-      this.#disposables.push(bindPresenceStack(
+      this.#disposables.push(bindPeerStack(
         this.#presenceStack,
         editing.state.presence,
         (clientId) => editing.teleportToPeer(clientId)
