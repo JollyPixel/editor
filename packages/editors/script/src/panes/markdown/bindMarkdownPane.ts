@@ -15,6 +15,9 @@ import {
   type ScriptAccessSource
 } from "../../access/ScriptAccess.ts";
 import { mirrorArticle } from "../../collaboration/mirrorArticle.ts";
+import type { PeerReveal } from "../../collaboration/PeerReveal.ts";
+import type { ScriptCollaboration } from "../../collaboration/ScriptCollaboration.ts";
+import { shareArticleCarets } from "../../collaboration/shareArticleCarets.ts";
 import { MARKDOWN_PREFERENCES } from "../../preferences.ts";
 import { SettledEdits } from "../../text/SettledEdits.ts";
 import { bindMarkdownEditing } from "./bindMarkdownEditing.ts";
@@ -27,6 +30,8 @@ export interface MarkdownPaneOptions {
   access: ScriptAccessSource;
   preferences: Preferences;
   room: Room;
+  collaboration: ScriptCollaboration;
+  peerReveal: PeerReveal;
 }
 
 type MarkdownMode = (typeof MARKDOWN_PREFERENCES.fields.mode.options)[number]["value"];
@@ -41,7 +46,7 @@ const kRenderDelayMs = 150;
 export function bindMarkdownPane(
   options: MarkdownPaneOptions
 ): () => void {
-  const { document, code, access, preferences, room } = options;
+  const { document, code, access, preferences, room, collaboration, peerReveal } = options;
   const found = window.document.querySelector("jolly-markdown");
   if (found === null) {
     throw new Error("bindMarkdownPane: the page is missing a Markdown pane.");
@@ -75,7 +80,17 @@ export function bindMarkdownPane(
     view.hidden = false;
     view.toggleAttribute("data-visual", mode === "visual");
     if (mode === "visual") {
-      return bindMarkdownEditing({ view, document, access });
+      const unbind = bindMarkdownEditing({ view, document, access });
+      const unshare = shareArticleCarets({
+        view,
+        collaboration,
+        peerReveal
+      });
+
+      return () => {
+        unshare();
+        unbind();
+      };
     }
 
     view.markdown = document.text;

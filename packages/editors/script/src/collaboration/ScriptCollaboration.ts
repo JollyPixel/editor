@@ -5,6 +5,7 @@ import {
 } from "@jolly-pixel/asset.script/client";
 import {
   PresenceChannel,
+  type PendingChanges,
   type Room
 } from "@jolly-pixel/network/client";
 import type { PresencePeer } from "@jolly-pixel/ui";
@@ -31,6 +32,7 @@ export type ScriptCollaborationEvents = {
 export interface ScriptCollaborationOptions {
   room: Room;
   document: ScriptDocument;
+  pendingChanges: Pick<PendingChanges, "pending" | "on" | "off">;
 }
 
 export class ScriptCollaboration {
@@ -40,14 +42,24 @@ export class ScriptCollaboration {
   #channel: PresenceChannel<ScriptCaret | null>;
   #carets = new Map<string, ScriptCaret>();
   #peers: readonly PresencePeer[] = [];
+  #pendingChanges: ScriptCollaborationOptions["pendingChanges"];
+  #wanted: ScriptCaret | null | undefined;
   #release: () => void;
+
+  #share = (): void => {
+    if (this.#wanted !== undefined && this.#pendingChanges.pending === 0) {
+      this.#channel.publish(this.#wanted);
+    }
+  };
 
   constructor(
     options: ScriptCollaborationOptions
   ) {
-    const { room, document } = options;
+    const { room, document, pendingChanges } = options;
 
     this.#document = document;
+    this.#pendingChanges = pendingChanges;
+    pendingChanges.on("settled", this.#share);
     this.#channel = new PresenceChannel<ScriptCaret | null>(room, {
       key: SCRIPT_CARET_PRESENCE_KEY,
       decode: (value) => ScriptCaret.parse(value),
@@ -86,9 +98,10 @@ export class ScriptCollaboration {
       }
       if (origin !== "load") {
         for (const [clientId, caret] of this.#carets) {
-          if (clientId !== author) {
-            this.#carets.set(clientId, caret.follow(edit));
-          }
+          this.#carets.set(
+            clientId,
+            caret.follow(edit, clientId === author ? "after" : "before")
+          );
         }
       }
       this.#emitCarets();
@@ -117,7 +130,8 @@ export class ScriptCollaboration {
   publish(
     caret: ScriptCaret | null
   ): void {
-    this.#channel.publish(caret);
+    this.#wanted = caret;
+    this.#share();
   }
 
   subscribe<TEvent extends keyof ScriptCollaborationEvents>(
@@ -129,6 +143,7 @@ export class ScriptCollaboration {
 
   dispose(): void {
     this.#release();
+    this.#pendingChanges.off("settled", this.#share);
     this.#roster.dispose();
     this.#channel.destroy();
     this.#events.removeAllListeners();

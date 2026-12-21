@@ -1,9 +1,15 @@
 // Import Internal Dependencies
 import { CODE_TOKEN_COLORS } from "../../syntax/tokens.ts";
+import { PEER_MARK_STYLES } from "../peerMarkStyles.ts";
+import {
+  ArticleMarks,
+  type ArticleMark
+} from "./ArticleMarks.ts";
 import {
   ArticleScroll,
   type BlockBox
 } from "./ArticleScroll.ts";
+import { ArticleSource } from "./ArticleSource.ts";
 import { EditingSession } from "./editing/EditingSession.ts";
 import { MARKDOWN_STYLES } from "./editing/markdownStyles.ts";
 import { MarkdownBlocks } from "./blocks/MarkdownBlocks.ts";
@@ -13,21 +19,29 @@ export class MarkdownView extends HTMLElement {
   #article = document.createElement("article");
   #blocks = new MarkdownBlocks(this.#article, { editable: false });
   #session: EditingSession | null = null;
+  #marks = new ArticleMarks({
+    host: this,
+    article: this.#article,
+    source: () => this.#source()
+  });
 
   constructor() {
     super();
     const style = document.createElement("style");
-    style.textContent = CODE_TOKEN_COLORS.cssText + MARKDOWN_STYLES;
+    style.textContent = CODE_TOKEN_COLORS.cssText + MARKDOWN_STYLES + PEER_MARK_STYLES.cssText;
     this.#article.part.add("article");
-    this.#root.append(style, this.#article);
+    this.#root.append(style, this.#article, this.#marks.layer);
+    this.addEventListener("markdown-edit", () => this.#marks.schedule());
   }
 
   connectedCallback(): void {
     this.#updateSession();
+    this.#marks.watch();
   }
 
   disconnectedCallback(): void {
     this.#updateSession();
+    this.#marks.unwatch();
   }
 
   get markdown(): string {
@@ -39,7 +53,24 @@ export class MarkdownView extends HTMLElement {
   ) {
     if (value !== this.#blocks.markdown) {
       (this.#session ?? this.#blocks).render(value);
+      this.#marks.schedule();
     }
+  }
+
+  get marks(): readonly ArticleMark[] {
+    return this.#marks.marks;
+  }
+
+  set marks(
+    value: readonly ArticleMark[]
+  ) {
+    this.#marks.show(value);
+  }
+
+  revealSource(
+    offset: number
+  ): void {
+    this.#marks.reveal(offset);
   }
 
   get editable(): boolean {
@@ -61,6 +92,10 @@ export class MarkdownView extends HTMLElement {
     value: ArticleScroll
   ) {
     this.scrollTop += value.distance(this.#boxes());
+  }
+
+  #source(): ArticleSource {
+    return new ArticleSource(this.#article, this.#blocks.placed, this.#blocks.links);
   }
 
   #boxes(): BlockBox[] {
@@ -94,7 +129,8 @@ export class MarkdownView extends HTMLElement {
         view: this,
         root: this.#root,
         article: this.#article,
-        blocks: this.#blocks
+        blocks: this.#blocks,
+        source: () => this.#source()
       }) :
       null;
   }

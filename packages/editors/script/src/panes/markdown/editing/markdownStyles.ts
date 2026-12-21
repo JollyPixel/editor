@@ -1,6 +1,16 @@
 export const MARKDOWN_STYLES = `
   :host {
+    position: relative;
     display: block;
+  }
+
+  .marks {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
   }
 
   :host([hidden]) {

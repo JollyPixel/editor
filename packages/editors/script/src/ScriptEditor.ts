@@ -17,6 +17,7 @@ import { Teardown } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import { SCRIPT_CAPABILITY_TABLE } from "./access/ScriptAccess.ts";
 import { mirrorView } from "./collaboration/mirrorView.ts";
+import { PeerReveal } from "./collaboration/PeerReveal.ts";
 import { ScriptCollaboration } from "./collaboration/ScriptCollaboration.ts";
 import { CodeAssist } from "./language/CodeAssist.ts";
 import { LanguageClient } from "./language/LanguageClient.ts";
@@ -92,16 +93,18 @@ export class ScriptEditor {
 
       const collaboration = new ScriptCollaboration({
         room: target.room,
-        document: target.document
+        document: target.document,
+        pendingChanges: target.pendingChanges
       });
       teardown.defer(() => collaboration.dispose());
 
+      const peerReveal = new PeerReveal((clientId) => code.showPeer(clientId));
       const presenceStack = document.querySelector("jolly-presence-stack");
       if (presenceStack !== null) {
         teardown.defer(bindPeerStack(
           presenceStack,
           collaboration,
-          (clientId) => code.showPeer(clientId)
+          (clientId) => peerReveal.show(clientId)
         ));
       }
 
@@ -141,7 +144,9 @@ export class ScriptEditor {
             code,
             access,
             preferences: context.preferences,
-            room: target.room
+            room: target.room,
+            collaboration,
+            peerReveal
           })));
         }
         if (shaderPreview !== null) {

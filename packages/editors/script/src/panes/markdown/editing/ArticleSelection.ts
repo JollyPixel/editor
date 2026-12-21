@@ -1,7 +1,15 @@
 // Import Internal Dependencies
 import { MarkdownEdit } from "../blocks/MarkdownEdit.ts";
 import { readBlock } from "../blocks/readBlock.ts";
-import { VisibleText } from "./VisibleText.ts";
+import {
+  VisibleText,
+  type TextPoint
+} from "./VisibleText.ts";
+
+export interface SelectionEnds {
+  readonly anchor: TextPoint;
+  readonly focus: TextPoint;
+}
 
 interface SelectionMark {
   readonly text: string;
@@ -33,6 +41,29 @@ export class ArticleSelection {
     return this.#article.contains(range.startContainer) && this.#article.contains(range.endContainer) ?
       range :
       null;
+  }
+
+  get ends(): SelectionEnds | null {
+    const selection = this.#selection();
+    if (
+      this.range === null ||
+      selection === null ||
+      selection.anchorNode === null ||
+      selection.focusNode === null
+    ) {
+      return null;
+    }
+
+    return {
+      anchor: {
+        node: selection.anchorNode,
+        offset: selection.anchorOffset
+      },
+      focus: {
+        node: selection.focusNode,
+        offset: selection.focusOffset
+      }
+    };
   }
 
   get remembered(): Range | null {
@@ -122,26 +153,14 @@ export class ArticleSelection {
   }
 
   #mark(): SelectionMark | null {
-    const selection = this.#selection();
-    if (
-      this.range === null ||
-      this.#root.activeElement !== this.#article ||
-      selection === null ||
-      selection.anchorNode === null ||
-      selection.focusNode === null
-    ) {
+    const { ends } = this;
+    if (ends === null || this.#root.activeElement !== this.#article) {
       return null;
     }
 
     const visible = new VisibleText(this.#article);
-    const anchor = visible.locate({
-      node: selection.anchorNode,
-      offset: selection.anchorOffset
-    });
-    const focus = visible.locate({
-      node: selection.focusNode,
-      offset: selection.focusOffset
-    });
+    const anchor = visible.locate(ends.anchor);
+    const focus = visible.locate(ends.focus);
 
     return anchor === null || focus === null ?
       null :

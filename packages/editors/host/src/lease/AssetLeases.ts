@@ -175,7 +175,8 @@ export class AssetLeases extends Emitter<AssetLeasesEvents> {
     return {
       ...this.#lease<TCommand, TMessage>(entry),
       document: entry.synced.document,
-      ready: entry.synced.ready
+      ready: entry.synced.ready,
+      pendingChanges: entry.synced.pendingChanges
     };
   }
 

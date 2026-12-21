@@ -17,6 +17,7 @@ import {
 import { CODE_SCROLL_EVENT } from "#src/panes/code/ScriptCode.ts";
 import { ScriptCollaboration } from "#src/collaboration/ScriptCollaboration.ts";
 import { scriptGrants } from "../../helpers/scriptAccess.ts";
+import { FakePendingChanges } from "../../helpers/pendingChanges.ts";
 
 // CONSTANTS
 const kSource = "let a = 1;\n";
@@ -35,7 +36,8 @@ async function mountCode(
     document: script,
     collaboration: new ScriptCollaboration({
       room: new FakeNetwork().connect("A"),
-      document: script
+      document: script,
+      pendingChanges: new FakePendingChanges()
     }),
     language: "plaintext",
     access: scriptGrants(room)

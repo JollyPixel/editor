@@ -8,6 +8,7 @@ import {
   type ArticleBlock
 } from "../blocks/readBlock.ts";
 import type { MarkdownBlocks } from "../blocks/MarkdownBlocks.ts";
+import type { ArticleSource } from "../ArticleSource.ts";
 import { ArticleEditor } from "./ArticleEditor.ts";
 import { ArticleSelection } from "./ArticleSelection.ts";
 import { ArticleTransaction } from "./ArticleTransaction.ts";
@@ -18,6 +19,7 @@ import {
   MarkdownEditEvent,
   MarkdownHistoryEvent
 } from "./MarkdownEditEvent.ts";
+import { MarkdownSelectEvent } from "./MarkdownSelectEvent.ts";
 import {
   PLAIN_FORMAT,
   selectedFormat
@@ -30,6 +32,7 @@ export interface EditingSessionOptions {
   root: ShadowRoot;
   article: HTMLElement;
   blocks: MarkdownBlocks;
+  source: () => ArticleSource;
 }
 
 export class EditingSession {
@@ -37,6 +40,7 @@ export class EditingSession {
   #root: ShadowRoot;
   #article: HTMLElement;
   #blocks: MarkdownBlocks;
+  #source: () => ArticleSource;
   #toolbar = document.createElement("jolly-markdown-toolbar");
   #linkField = document.createElement("jolly-markdown-link-field");
   #selection: ArticleSelection;
@@ -49,11 +53,12 @@ export class EditingSession {
   constructor(
     options: EditingSessionOptions
   ) {
-    const { view, root, article, blocks } = options;
+    const { view, root, article, blocks, source } = options;
     this.#view = view;
     this.#root = root;
     this.#article = article;
     this.#blocks = blocks;
+    this.#source = source;
     this.#selection = new ArticleSelection(root, article);
     this.#islands = new IslandSelection({
       blocks,
@@ -140,6 +145,20 @@ export class EditingSession {
       this.#view.dispatchEvent(new MarkdownEditEvent(edit));
     }
     this.#showFormat();
+  }
+
+  #announceSelection(): void {
+    const { ends } = this.#selection;
+    if (ends === null) {
+      return;
+    }
+
+    const source = this.#source();
+    const anchor = source.offsetAt(ends.anchor);
+    const head = source.offsetAt(ends.focus);
+    if (anchor !== null && head !== null) {
+      this.#view.dispatchEvent(new MarkdownSelectEvent(anchor, head));
+    }
   }
 
   #showWritable(): void {
@@ -334,5 +353,6 @@ export class EditingSession {
     this.#selection.remember();
     this.#editedCode.recolor(range.startContainer);
     this.#showFormat();
+    this.#announceSelection();
   };
 }

@@ -2,6 +2,7 @@
 import type { AssetRecordData } from "@jolly-pixel/asset";
 import type {
   DocumentKind,
+  PendingChanges,
   Room,
   SyncedDocument
 } from "@jolly-pixel/network/client";
@@ -33,6 +34,7 @@ export interface AssetLease<
 > extends AssetRoomLease<TCommand, TMessage> {
   readonly document: TDocument;
   readonly ready: Promise<void>;
+  readonly pendingChanges: PendingChanges;
 }
 
 export interface AssetDependency<
