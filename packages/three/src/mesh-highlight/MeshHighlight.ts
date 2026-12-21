@@ -76,6 +76,12 @@ export interface MeshHighlightOptions {
   scene: THREE.Scene;
   camera: THREE.Camera;
   mode?: MeshHighlightMode;
+  /**
+   * Pass `false` when the application draws the scene. The postprocess modes
+   * always draw it.
+   * @default true
+   */
+  renderScene?: boolean;
   appearance?: MeshHighlightAppearance | MeshHighlightAppearanceOptions;
   overlayRegistry?: HighlightOverlayRegistry;
   /**
@@ -105,6 +111,7 @@ export class MeshHighlight extends EventTarget {
   #resolver: HighlightResolver;
   #overlayRegistry: HighlightOverlayRegistry;
   #rendererFactory: MeshHighlightRendererFactory | null;
+  #renderScene: boolean;
   #presentation: MeshHighlightRenderer;
   #disposed = false;
 
@@ -131,6 +138,7 @@ export class MeshHighlight extends EventTarget {
     this.#overlayRegistry = options.overlayRegistry ??
       createDefaultHighlightOverlayRegistry();
     this.#rendererFactory = options.rendererFactory ?? null;
+    this.#renderScene = options.renderScene ?? true;
 
     this.#state = new MeshHighlightState({
       appearance: options.appearance,
@@ -222,6 +230,22 @@ export class MeshHighlight extends EventTarget {
     this.#dispatchChange({ kind: "appearance", objectIds: [] });
   }
 
+  get visible(): boolean {
+    return this.#state.visible;
+  }
+
+  set visible(
+    visible: boolean
+  ) {
+    this.#assertActive();
+    if (visible === this.#state.visible) {
+      return;
+    }
+
+    this.#state.visible = visible;
+    this.#commit([{ kind: "visibility", objectIds: [] }]);
+  }
+
   get selected(): string | null {
     return this.#state.selected;
   }
@@ -241,6 +265,14 @@ export class MeshHighlight extends EventTarget {
   ): void {
     this.#assertActive();
     this.#commit(this.#state.register(id, target, options));
+  }
+
+  replaceTargets(
+    targets: ReadonlyMap<string, SelectableObject>,
+    options: { technique?: HighlightTechnique; } = {}
+  ): void {
+    this.#assertActive();
+    this.#commit(this.#state.replaceTargets(targets, options));
   }
 
   unregister(
@@ -367,7 +399,9 @@ export class MeshHighlight extends EventTarget {
     if (mode === "outline") {
       return new ObjectOverlayRenderer({
         registry: this.#overlayRegistry,
-        renderScene: () => this.#renderer.render(this.#scene, this.#camera),
+        renderScene: this.#renderScene ?
+          () => this.#renderer.render(this.#scene, this.#camera) :
+          undefined,
         camera: this.#camera
       });
     }

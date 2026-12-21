@@ -20,6 +20,9 @@
       "path": "../runtime"
     },
     {
+      "path": "../three"
+    },
+    {
       "path": "../ui"
     },
     {

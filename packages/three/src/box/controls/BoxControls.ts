@@ -8,6 +8,7 @@ import {
   AXIS_DIRECTION
 } from "../../common/math/axes.ts";
 import { eyeDirection } from "../../common/screen/eyeDirection.ts";
+import { ScreenSize } from "../../common/screen/ScreenSize.ts";
 import {
   PointerDrag,
   type PointerDragRelease
@@ -155,6 +156,11 @@ export interface BoxControlsOptions {
    * Arrow size as a fraction of viewport height.
    */
   handleSize?: number;
+  /**
+   * Arrow size in CSS pixels; takes precedence over `handleSize`.
+   * @default null
+   */
+  handlePixelSize?: number | null;
 }
 
 export class BoxControls<
@@ -167,6 +173,7 @@ export class BoxControls<
   moveAxes: BoxAxisPolicy;
   pivot: THREE.Vector3 | null;
 
+  #handleSize: ScreenSize;
   #handles: BoxHandleSet;
   #drag: PointerDrag<DragSession>;
   #raycaster = new THREE.Raycaster();
@@ -190,7 +197,8 @@ export class BoxControls<
       rotateAxes = "none",
       flipAxes = "none",
       pivot = null,
-      handleSize = kDefaultHandleSize
+      handleSize = kDefaultHandleSize,
+      handlePixelSize = null
     } = options;
 
     this.snap = snap;
@@ -200,9 +208,11 @@ export class BoxControls<
     this.moveAxes = moveAxes;
     this.pivot = pivot;
 
+    this.#handleSize = new ScreenSize(handleSize, () => this.domElement);
+    this.handlePixelSize = handlePixelSize;
     this.#handles = new BoxHandleSet({
       camera,
-      handleSize,
+      handleSize: this.#handleSize,
       pivot: (box, target) => this.#resolvePivot(box, target)
     });
     this.resizeAxes = resizeAxes;
@@ -232,6 +242,26 @@ export class BoxControls<
 
   get dragging(): boolean {
     return this.#drag.active;
+  }
+
+  get handleSize(): number {
+    return this.#handleSize.fraction;
+  }
+
+  set handleSize(
+    handleSize: number
+  ) {
+    this.#handleSize.fraction = handleSize;
+  }
+
+  get handlePixelSize(): number | null {
+    return this.#handleSize.pixels;
+  }
+
+  set handlePixelSize(
+    handlePixelSize: number | null
+  ) {
+    this.#handleSize.pixels = handlePixelSize;
   }
 
   get resizeAxes(): BoxResizePolicy {
@@ -550,9 +580,7 @@ export class BoxControls<
     kPreviousMin.copy(box.position);
     box.copySizeTo(kPreviousSize);
     box.position.copy(kMin);
-    if (!kSize.equals(kPreviousSize)) {
-      box.size = kSize;
-    }
+    box.size = kSize;
     if (
       box.position.equals(kPreviousMin) &&
       box.copySizeTo(kSize).equals(kPreviousSize)

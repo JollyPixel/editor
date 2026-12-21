@@ -27,14 +27,23 @@ if (clientToNdc(canvas, event.clientX, event.clientY, pointer) !== null) {
 }
 ```
 
+### castPointer(camera, canvas, pointer, target?): THREE.Raycaster | null
+
+Returns a raycaster going through a pointer event. Returns `null` when the canvas has no area. Pass `target` to reuse a raycaster.
+
+```ts
+const hits = castPointer(camera, canvas, event)?.intersectObjects(meshes) ?? [];
+```
+
 ## Rays
 
 ### intersectGround(ray, options?): GroundHit | null
 
-Returns the `point` and `distance` where the ray meets the `y = 0` plane, or `null`.
+Returns the `point` and `distance` where the ray meets a horizontal plane, or `null`.
 
 ```ts
 interface GroundHitOptions {
+  height?: number; // 0
   maxDistance?: number; // Infinity
   halfSize?: number; // Infinity, half the side of a square around the origin
 }
@@ -109,6 +118,10 @@ Writes the new position into `target`. Returns `false` when the ray misses the d
 
 Creates a `canvas` with its 2D `context`, for canvas-backed textures. Throws when no 2D context is available.
 
+### createCaptureTarget(width?, height?): THREE.RenderTarget
+
+Creates an antialiased sRGB render target, ready for the two helpers below. The size defaults to `1` by `1`.
+
 ### renderToTarget(renderer, scene, camera, target): void
 
 Renders `scene` into `target` over a transparent background, then restores the renderer state.
@@ -118,6 +131,7 @@ Renders `scene` into `target` over a transparent background, then restores the r
 Reads an sRGB RGBA8 render target into pixels that a 2D canvas can draw, exposed as `data`, `width`, `height` and `toImageData()`.
 
 ```ts
+const target = createCaptureTarget(512, 512);
 renderToTarget(renderer, scene, camera, target);
 const pixels = await ReadbackPixels.fromRenderTarget(renderer, target);
 context.putImageData(pixels.toImageData(), 0, 0);

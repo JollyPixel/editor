@@ -24,7 +24,7 @@ interface GridOptions {
   enabled?: boolean; // true, alias of visible
   doubleSided?: boolean; // false, fixed, also draw the grid from below
   infiniteGrid?: boolean; // false, fixed, no visible edge
-  extent?: number; // fade.distance * 4, at least 200, fixed, ignored when infinite
+  extent?: number; // fade.distance * 4, at least 200, ignored when infinite
   followCamera?: boolean; // true unless fade.from is "origin", ignored when infinite
   cell?: {
     style?: "lines" | "cross"; // "lines", fixed
@@ -65,6 +65,7 @@ interface GridOptions {
 ## Properties
 
 ```ts
+extent: number;
 cellSize: number;
 cellThickness: number;
 sectionSize: number;

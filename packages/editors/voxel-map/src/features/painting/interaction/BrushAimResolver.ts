@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
+import { intersectGround } from "@jolly-pixel/three";
 import {
   floorVoxelPosition,
   resolveSurfaceCell,
@@ -16,9 +17,6 @@ import {
 import { CellFace } from "../model/CellFace.ts";
 
 // CONSTANTS
-const kPlane = new THREE.Plane();
-const kPlanePoint = new THREE.Vector3();
-const kUp = new THREE.Vector3(0, 1, 0);
 const kSphere = new THREE.Sphere();
 const kSpherePoint = new THREE.Vector3();
 const kProbeStep = 1e-4;
@@ -196,26 +194,13 @@ export class BrushAimResolver {
     pointer: THREE.Vector2,
     height: number
   ): VoxelCoord | null {
-    const ray = this.#viewRay.aim(pointer);
-    kPlane.set(kUp, -(height + 0.5));
+    const hit = intersectGround(this.#viewRay.aim(pointer), {
+      height: height + 0.5,
+      maxDistance: this.#maxDistance
+    });
 
-    const point = ray.intersectPlane(
-      kPlane,
-      kPlanePoint
-    );
-    if (point === null) {
-      return null;
-    }
-
-    const distance = point.distanceTo(
-      ray.origin
-    );
-    if (distance > this.#maxDistance) {
-      return null;
-    }
-
-    return {
-      ...floorVoxelPosition(point),
+    return hit === null ? null : {
+      ...floorVoxelPosition(hit.point),
       y: height
     };
   }

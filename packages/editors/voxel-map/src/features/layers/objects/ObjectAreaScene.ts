@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import { type Actor } from "@jolly-pixel/ecs";
 import { disposeObject3D } from "@jolly-pixel/backend.three";
-import * as THREE from "three";
 import { AreaBox } from "@jolly-pixel/three";
 import type {
   VoxelObjectJSON,
@@ -161,14 +160,8 @@ export class ObjectAreaScene {
       position.z
     );
     area.size = size;
-
-    const { color } = object;
-    if (area.color.getHexString() !== new THREE.Color(color).getHexString()) {
-      area.color = color;
-    }
-    if (area.label !== null && area.label.displayName !== object.data.name) {
-      area.label.displayName = object.data.name;
-    }
+    area.color = object.color;
+    area.displayName = object.data.name;
   }
 
   #remove(

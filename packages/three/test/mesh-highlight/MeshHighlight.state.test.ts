@@ -7,7 +7,10 @@ import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import type { MeshHighlightChangeEventDetail } from "#src/index.ts";
-import { createHarness } from "./helpers.ts";
+import {
+  createBoxMesh,
+  createHarness
+} from "./helpers.ts";
 
 function createRegisteredHarness() {
   const harness = createHarness();
@@ -79,16 +82,83 @@ describe("emphasize", () => {
     ]);
   });
 
-  test("throws for an unknown id without changing the group, and ignores a repeat", () => {
+  test("ignores unknown ids and a repeated group", () => {
     const harness = createRegisteredHarness();
     harness.highlight.emphasize(["box"]);
     const changes = recordChanges(harness);
 
-    assert.throws(() => harness.highlight.emphasize(["box", "missing"]));
-    harness.highlight.emphasize(["box"]);
+    harness.highlight.emphasize(["box", "missing"]);
 
     assert.deepStrictEqual([...harness.highlight.emphasized], ["box"]);
     assert.deepStrictEqual(changes, []);
+  });
+});
+
+describe("visible", () => {
+  test("hides every highlight, keeps the marks and brings them back", () => {
+    const harness = createRegisteredHarness();
+    const { highlight, presentations } = harness;
+    highlight.select("box");
+    const changes = recordChanges(harness);
+
+    highlight.visible = false;
+    highlight.peers.select("peer-a", "cone");
+    assert.deepStrictEqual(presentations[0].latest, []);
+    assert.strictEqual(highlight.selected, "box");
+
+    highlight.visible = true;
+    highlight.visible = true;
+    assert.deepStrictEqual(
+      presentations[0].latest.map(({ objectId }) => objectId),
+      ["box", "cone"]
+    );
+    assert.deepStrictEqual(
+      changes.map(({ kind }) => kind),
+      ["visibility", "peers", "visibility"]
+    );
+  });
+
+  test("hides the peer chips", () => {
+    const target = createBoxMesh();
+    const { highlight } = createHarness({ chips: true });
+    highlight.register("box", target);
+    highlight.peers.select("peer-a", "box");
+    highlight.peers.select("peer-b", "box");
+    assert.strictEqual(target.children.length, 1);
+
+    highlight.visible = false;
+
+    assert.strictEqual(target.children.length, 0);
+  });
+});
+
+describe("replaceTargets", () => {
+  test("registers, replaces and unregisters in one synchronization", () => {
+    const harness = createRegisteredHarness();
+    const { highlight, presentations } = harness;
+    const box = new THREE.Mesh();
+    highlight.emphasize(["box", "cone"]);
+    const syncs = presentations[0].snapshots.length;
+
+    highlight.replaceTargets(new Map([["box", box]]), { technique: "silhouette" });
+
+    assert.strictEqual(presentations[0].snapshots.length, syncs + 1);
+    assert.deepStrictEqual([...highlight.emphasized], ["box"]);
+    assert.strictEqual(presentations[0].latest[0].target, box);
+    assert.strictEqual(presentations[0].latest[0].technique, "silhouette");
+  });
+
+  test("changes nothing when given the same targets", () => {
+    const harness = createHarness();
+    const targets = new Map([["box", new THREE.Mesh()]]);
+    harness.highlight.replaceTargets(targets);
+    const changes = recordChanges(harness);
+
+    harness.highlight.replaceTargets(new Map(targets));
+    assert.deepStrictEqual(changes, []);
+
+    harness.highlight.replaceTargets(targets, { technique: "boundingBox" });
+    assert.deepStrictEqual(changes, [{ kind: "targets", objectIds: ["box"] }]);
   });
 });
 

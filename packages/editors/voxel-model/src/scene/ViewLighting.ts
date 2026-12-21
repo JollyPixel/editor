@@ -67,7 +67,7 @@ export class ViewLighting {
   #environment: ThreeSceneEnvironment;
   #view: ViewSettingsStore;
   #preview: ViewLightingOptions["preview"];
-  #theme: ResolvedThemeMode;
+  #sky: StudioSky;
   #sunDirection = new THREE.Vector3();
   #unfollow: Array<() => void>;
 
@@ -100,11 +100,11 @@ export class ViewLighting {
     this.#environment = new ThreeSceneEnvironment(graph, world, {
       room: options.room
     });
-    this.#environment.fallbackSky = new StudioSky(options.theme).node;
+    this.#sky = new StudioSky(options.theme);
+    this.#environment.fallbackSky = this.#sky.node;
     this.key = this.#environment.sun;
     this.#view = options.view;
     this.#preview = options.preview;
-    this.#theme = options.theme;
     this.shadow = new KeyLightShadow({
       light: this.key,
       casters: options.casters
@@ -118,16 +118,13 @@ export class ViewLighting {
   }
 
   get theme(): ResolvedThemeMode {
-    return this.#theme;
+    return this.#sky.backdrop;
   }
 
   set theme(
     theme: ResolvedThemeMode
   ) {
-    if (theme !== this.#theme) {
-      this.#theme = theme;
-      this.#environment.fallbackSky = new StudioSky(theme).node;
-    }
+    this.#sky.backdrop = theme;
   }
 
   dispose(): void {

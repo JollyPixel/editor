@@ -40,6 +40,7 @@ export class AreaBoxEdges extends LineSegments2 {
         linewidth: width,
         transparent: opacity < 1,
         opacity,
+        alphaToCoverage: false,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -kDepthBias,

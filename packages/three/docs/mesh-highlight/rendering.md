@@ -48,19 +48,18 @@ highlight.overlayRegistry.register({
 
 ## Render the scene yourself
 
-By default `highlight.render()` renders the scene. When the application already does, use an `ObjectOverlayRenderer` so that `render()` only places the overlays:
+By default `highlight.render()` renders the scene. When the application already does, pass `renderScene: false` so that `render()` only places the overlays:
 
 ```ts
 const highlight = new MeshHighlight({
   renderer,
   scene,
   camera,
-  rendererFactory: ({ camera, overlayRegistry }) => new ObjectOverlayRenderer({
-    registry: overlayRegistry,
-    camera
-  })
+  renderScene: false
 });
 ```
+
+The `"highlight"` and `"highlightJfa"` modes always render the scene.
 
 ## Standalone overlays
 

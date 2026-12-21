@@ -3,10 +3,11 @@ import {
   surfaceHeight,
   type TerrainReader
 } from "@jolly-pixel/terrain.renderer";
+import {
+  StrokedLines,
+  polylineSegments
+} from "@jolly-pixel/three";
 import * as THREE from "three";
-import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { Line2NodeMaterial } from "three/webgpu";
 
 // Import Internal Dependencies
 import type { StrokeSegment } from "../../brush/model/BrushToolHandler.ts";
@@ -19,21 +20,26 @@ const kEdgeColor = 0x33e0ff;
 const kHaloColor = 0x0b0f14;
 
 export class RampGuide extends THREE.Group {
-  #centre = new LineSegmentsGeometry();
-  #edges = new LineSegmentsGeometry();
-  #lines: LineSegments2[];
+  #centre = new StrokedLines({
+    strokes: [
+      { color: kHaloColor, width: 4, depth: "always" },
+      { color: kCentreColor, width: 2, depth: "always" }
+    ],
+    renderOrder: 10
+  });
+  #edges = new StrokedLines({
+    strokes: [
+      { color: kEdgeColor, width: 1.5, depth: "always" }
+    ],
+    renderOrder: 11
+  });
   #drawn = "";
 
   constructor() {
     super();
 
     this.name = "ramp-guide";
-    this.#lines = [
-      guideLines(this.#centre, { color: kHaloColor, linewidth: 4 }, 10),
-      guideLines(this.#centre, { color: kCentreColor, linewidth: 2 }, 11),
-      guideLines(this.#edges, { color: kEdgeColor, linewidth: 1.5 }, 11)
-    ];
-    this.add(...this.#lines);
+    this.add(this.#centre, this.#edges);
     this.visible = false;
   }
 
@@ -51,10 +57,10 @@ export class RampGuide extends THREE.Group {
     const side = length === 0 ?
       { x: 0, z: 0 } :
       { x: -(to.z - from.z) / length, z: (to.x - from.x) / length };
-    this.#centre.setPositions(trackPositions(terrain, from, to, 0, side));
-    this.#edges.setPositions([
-      ...trackPositions(terrain, from, to, radius, side),
-      ...trackPositions(terrain, from, to, -radius, side)
+    this.#centre.drawSegments(trackSegments(terrain, from, to, 0, side));
+    this.#edges.drawSegments([
+      ...trackSegments(terrain, from, to, radius, side),
+      ...trackSegments(terrain, from, to, -radius, side)
     ]);
     this.#drawn = key;
     this.visible = true;
@@ -79,34 +85,11 @@ export class RampGuide extends THREE.Group {
   override dispose(): void {
     this.#centre.dispose();
     this.#edges.dispose();
-    for (const line of this.#lines) {
-      line.material.dispose();
-    }
     super.dispose();
   }
 }
 
-function guideLines(
-  geometry: LineSegmentsGeometry,
-  parameters: ConstructorParameters<typeof Line2NodeMaterial>[0],
-  renderOrder: number
-): LineSegments2 {
-  const lines = new LineSegments2(
-    geometry,
-    new Line2NodeMaterial({
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-      ...parameters
-    })
-  );
-  lines.renderOrder = renderOrder;
-  lines.frustumCulled = false;
-
-  return lines;
-}
-
-function trackPositions(
+function trackSegments(
   terrain: TerrainReader,
   from: StrokeSegment["from"],
   to: StrokeSegment["to"],
@@ -121,10 +104,5 @@ function trackPositions(
     points.push(new THREE.Vector3(x, (surfaceHeight(terrain, x, z) ?? 0) + kLift, z));
   }
 
-  const positions: number[] = [];
-  for (let segment = 0; segment < kSegments; segment++) {
-    positions.push(...points[segment].toArray(), ...points[segment + 1].toArray());
-  }
-
-  return positions;
+  return polylineSegments(points);
 }

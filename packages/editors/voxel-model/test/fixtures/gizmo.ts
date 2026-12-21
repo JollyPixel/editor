@@ -89,7 +89,7 @@ export function createGizmoFixture() {
       model.selection.select(block.uuid);
       tool.mode = mode;
       model.scene.updateMatrixWorld(true);
-      const { helper, mode: controlsMode } = gizmo.activeControls;
+      const { helper, mode: controlsMode } = gizmo.controls;
       const picker = helper
         .getObjectByName(`transform-handle-${controlsMode}-${handle}`)
         ?.getObjectByName("transform-handle-picker");

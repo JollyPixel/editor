@@ -25,6 +25,27 @@ function visibleArrowCount(
   return count;
 }
 
+describe("handle size", () => {
+  test("follows handleSize, and handlePixelSize over it", () => {
+    const { box, controls, element, render } = createHarness({ handleSize: 0.05 });
+    Object.defineProperty(element, "clientHeight", { value: 500 });
+    function reach(): number {
+      render();
+
+      return pickerCenter(box, "x", 1).x - box.toBox3().max.x;
+    }
+    const start = reach();
+
+    controls.handleSize = 0.1;
+    const doubled = reach();
+    controls.handlePixelSize = 25;
+    const pixels = reach();
+
+    assert.ok(Math.abs(doubled - (start * 2)) < 1e-6);
+    assert.ok(Math.abs(pixels - start) < 1e-6);
+  });
+});
+
 describe("isOverHandle", () => {
   test("reports a press on a resize arrow", () => {
     const harness = createHarness();

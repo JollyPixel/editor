@@ -93,6 +93,8 @@ function drawsHiddenEdges(
   scene.traverseVisible((object) => {
     if (
       object instanceof THREE.Mesh &&
+      object.geometry instanceof THREE.InstancedBufferGeometry &&
+      object.geometry.instanceCount > 0 &&
       object.material instanceof THREE.Material &&
       object.material.depthFunc === THREE.GreaterDepth
     ) {

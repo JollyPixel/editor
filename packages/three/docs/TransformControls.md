@@ -33,11 +33,12 @@ interface TransformControlsOptions {
   axes?: { x?: boolean; y?: boolean; z?: boolean; }; // false hides every handle of the axis
   limits?: THREE.Box3 | null; // null, clamps translation, in the parent's space
   extent?: THREE.Vector3Like | null; // null, size of the target at scale 1
+  pixelSize?: number | null; // null, gizmo size in CSS pixels, replaces appearance.size
   appearance?: TransformGizmoAppearanceOptions;
 }
 ```
 
-Every option except `appearance` is also a live property.
+Every option is also a live property.
 
 Set `extent` so that a dragged side follows the pointer while scaling. Without it, the scale is a ratio of the pointer's distances to the pivot.
 
@@ -87,7 +88,7 @@ interface TransformSnapOptions {
 
 ## Appearance
 
-Appearance is fixed at construction, except `size`, which is also a live property. Dimensions are relative to the gizmo, whose rotate rings have a radius of `1`.
+Assigning `appearance` replaces every field, ends the active gesture and rebuilds the handles. To resize only, use the `size` property. Dimensions are relative to the gizmo, whose rotate rings have a radius of `1`.
 
 Editors start from the shared `COMPACT_GIZMO_APPEARANCE` preset:
 
@@ -126,7 +127,7 @@ interface TransformGizmoAppearanceOptions {
 ```
 
 - `handle.kind` is `"arrow"`, `"sphere"`, `"cube"` or `"slab"`.
-- `axes: { y: false }` removes an axis for good. To toggle one at runtime, use the `axes` property of the controls.
+- `axes: { y: false }` removes the handles of an axis. To toggle one at runtime, use the `axes` property of the controls.
 - `center` is only decorative unless `interactive: true`, which moves on the view plane or scales uniformly.
 
 See `src/transform-controls/types.ts` for the nested options.

@@ -38,6 +38,7 @@ Rendering requires `THREE.WebGPURenderer`.
 - [Grid](docs/Grid.md): ground grid that follows the camera.
 - [MeshHighlight](docs/mesh-highlight/index.md): local and peer selection highlights.
 - [Scene gizmos](docs/SceneGizmos.md): camera, light, audio and anchor markers.
+- [StrokedLines](docs/StrokedLines.md): thick lines with a halo.
 - [StudioSky](docs/Skies.md): neutral background for a viewport.
 - [TransformControls](docs/TransformControls.md): translate, rotate and scale gizmo.
 - [Utilities](docs/utilities.md): coordinates, ray picking, snapping, dragging and render target helpers.

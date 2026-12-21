@@ -269,7 +269,7 @@ axisHandlesFolder.addBindings(settings, {
   center: { label: "Center" },
   hideAligned: { label: "Hide aligned" },
   flipTowardCamera: { label: "Flip to camera" }
-}, rebuild);
+}, restyle);
 
 const gizmoFolder = pane.addFolder({ title: "Every mode" });
 gizmoFolder.addBindings(axes, {
@@ -284,7 +284,7 @@ gizmoFolder.addBindings(settings, {
   outline: { label: "Outline" },
   outlineColor: { label: "Outline color" },
   outlineWidth: { label: "Outline width", min: 0.5, max: 6, step: 0.5 }
-}, rebuild);
+}, restyle);
 
 function changeSubject(): void {
   rebuild();
@@ -394,6 +394,10 @@ function createTransformControls(): TransformControls {
   scene.add(controls.helper);
 
   return controls;
+}
+
+function restyle(): void {
+  transform.appearance = appearance();
 }
 
 function rebuild(): void {

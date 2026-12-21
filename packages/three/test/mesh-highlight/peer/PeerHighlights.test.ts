@@ -96,6 +96,26 @@ describe("roles", () => {
   });
 });
 
+describe("replace", () => {
+  test("applies the marks of one role and clears the peers left out", () => {
+    const peers = new PeerHighlights();
+    peers.select("peer-a", "box");
+    peers.select("peer-b", "cone");
+    peers.hover("peer-a", "box");
+    const details: PeerHighlightChangeEventDetail[] = [];
+    peers.addEventListener("change", (event) => details.push(event.detail));
+
+    peers.replace("selection", [["peer-b", "cone"], ["peer-c", "box"]]);
+
+    assert.deepStrictEqual(details.map(({ peerId, objectId }) => [peerId, objectId]), [
+      ["peer-a", null],
+      ["peer-c", "box"]
+    ]);
+    assert.strictEqual(peers.selectedObject("peer-b"), "cone");
+    assert.strictEqual(peers.hoveredObject("peer-a"), "box");
+  });
+});
+
 describe("removePeer", () => {
   test("clears both roles and releases the peer's color once", () => {
     const allocator = createStubColorAllocator();

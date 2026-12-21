@@ -1,8 +1,6 @@
 // Import Third-party Dependencies
+import { StrokedLines } from "@jolly-pixel/three";
 import * as THREE from "three";
-import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { Line2NodeMaterial } from "three/webgpu";
 
 // Import Internal Dependencies
 import type {
@@ -27,12 +25,6 @@ const kEdgeWidth = 2;
 const kSubduedEdgeWidth = 1;
 const kHaloColor = 0x0b0f14;
 const kHaloSpread = 1;
-const kDepthBias = 1;
-const kTowardCamera = {
-  polygonOffset: true,
-  polygonOffsetFactor: -kDepthBias,
-  polygonOffsetUnits: -kDepthBias
-};
 
 export interface BrushMeshOptions {
   color?: THREE.ColorRepresentation;
@@ -43,14 +35,11 @@ export class BrushMesh extends THREE.Group {
   #fill: THREE.Mesh;
   #fillMaterial: THREE.MeshBasicMaterial;
 
-  #edges = new LineSegmentsGeometry();
-  #halo: LineSegments2;
-  #border: LineSegments2;
+  #edges: StrokedLines;
 
   #face: THREE.Mesh;
   #faceMaterial: THREE.MeshBasicMaterial;
 
-  #subdued: boolean;
   #hidden = false;
   #drawn = false;
   #faced = false;
@@ -73,8 +62,6 @@ export class BrushMesh extends THREE.Group {
     const edgeWidth = subdued ? kSubduedEdgeWidth : kEdgeWidth;
 
     this.name = "brush";
-    this.#subdued = subdued;
-
     this.#fillMaterial = new THREE.MeshBasicMaterial({
       color,
       vertexColors: true,
@@ -90,19 +77,20 @@ export class BrushMesh extends THREE.Group {
     this.#fill.frustumCulled = false;
     this.#fill.visible = false;
 
-    this.#halo = this.#edgeLines({
-      color: kHaloColor,
-      linewidth: edgeWidth + kHaloSpread,
-      ...kTowardCamera
-    }, 2);
-    this.#halo.onBeforeRender = (_renderer, _scene, camera) => {
+    this.#edges = new StrokedLines({
+      strokes: [
+        { color: kHaloColor, width: edgeWidth + kHaloSpread },
+        { color, width: edgeWidth }
+      ],
+      renderOrder: 2
+    });
+    const [halo, border] = this.#edges.strokes;
+    halo.visible = !subdued;
+    halo.frustumCulled = false;
+    halo.onBeforeRender = (_renderer, _scene, camera) => {
       this.#cullAwayFrom(camera);
     };
-    this.#border = this.#edgeLines({
-      color,
-      linewidth: edgeWidth,
-      ...kTowardCamera
-    }, 3);
+    border.frustumCulled = false;
 
     this.#faceMaterial = new THREE.MeshBasicMaterial({
       color,
@@ -128,8 +116,7 @@ export class BrushMesh extends THREE.Group {
     this.add(
       this.#fill,
       this.#face,
-      this.#halo,
-      this.#border
+      this.#edges
     );
   }
 
@@ -225,7 +212,7 @@ export class BrushMesh extends THREE.Group {
 
     this.#shell = shell;
     this.#facingKey = "";
-    this.#outline(shell.edges);
+    this.#edges.drawSegments(shell.edges);
   }
 
   #cullAwayFrom(
@@ -245,31 +232,7 @@ export class BrushMesh extends THREE.Group {
     }
 
     this.#facingKey = key;
-    this.#outline(shell.edgesFacing(eye));
-  }
-
-  #outline(
-    edges: number[]
-  ): void {
-    this.#edges.setPositions(edges);
-  }
-
-  #edgeLines(
-    parameters: ConstructorParameters<typeof Line2NodeMaterial>[0],
-    renderOrder: number
-  ): LineSegments2 {
-    const lines = new LineSegments2(
-      this.#edges,
-      new Line2NodeMaterial({
-        depthWrite: false,
-        ...parameters
-      })
-    );
-    lines.renderOrder = renderOrder;
-    lines.frustumCulled = false;
-    lines.visible = false;
-
-    return lines;
+    this.#edges.drawSegments(shell.edgesFacing(eye));
   }
 
   #applyVisibility(): void {
@@ -278,7 +241,6 @@ export class BrushMesh extends THREE.Group {
 
     this.#fill.visible = shelled;
     this.#face.visible = visible && this.#faced;
-    this.#halo.visible = shelled && !this.#subdued;
-    this.#border.visible = shelled;
+    this.#edges.visible = shelled;
   }
 }

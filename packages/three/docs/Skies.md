@@ -5,8 +5,13 @@ A neutral gradient background for an editor viewport. Requires `THREE.WebGPURend
 ```ts
 import { StudioSky } from "@jolly-pixel/three";
 
+const sky = new StudioSky("dark");
 scene.background = null;
-scene.backgroundNode = new StudioSky("dark").node;
+scene.backgroundNode = sky.node;
 ```
 
-The constructor takes `"dark"` or `"light"`. The theme is fixed: create one instance per theme and keep their nodes to avoid recompiling the shader on each switch.
+The constructor takes `"dark"` or `"light"`. Assign `backdrop` to switch later; `node` stays the same:
+
+```ts
+sky.backdrop = "light";
+```

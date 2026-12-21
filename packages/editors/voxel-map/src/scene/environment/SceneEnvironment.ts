@@ -57,7 +57,7 @@ export class SceneEnvironment {
   #shadowFocus = new ShadowFocus(kShadowRadius);
   #sunDirection = new THREE.Vector3();
   #shadowSnap = new ShadowTexelSnap(kShadowRadius * 2, kShadowMapSize);
-  #theme: ResolvedThemeMode;
+  #sky: StudioSky;
 
   constructor(
     options: SceneEnvironmentOptions
@@ -68,13 +68,13 @@ export class SceneEnvironment {
     this.#environment = new ThreeSceneEnvironment(graph, world, {
       room: options.roomEnvironment
     });
-    this.#environment.fallbackSky = new StudioSky(options.theme).node;
+    this.#sky = new StudioSky(options.theme);
+    this.#environment.fallbackSky = this.#sky.node;
     this.#preview = options.preview;
     this.#file = Systems.ENVIRONMENT_PRESETS.default;
     this.#roomEnvironment = options.roomEnvironment;
     this.#chunks = options.chunks;
     this.#casters = options.casters;
-    this.#theme = options.theme;
 
     const { shadow } = this.#environment.sun;
     shadow.autoUpdate = false;
@@ -118,16 +118,13 @@ export class SceneEnvironment {
   }
 
   get theme(): ResolvedThemeMode {
-    return this.#theme;
+    return this.#sky.backdrop;
   }
 
   set theme(
     theme: ResolvedThemeMode
   ) {
-    if (theme !== this.#theme) {
-      this.#theme = theme;
-      this.#environment.fallbackSky = new StudioSky(theme).node;
-    }
+    this.#sky.backdrop = theme;
   }
 
   get backdrop(): ResolvedThemeMode {
@@ -142,7 +139,7 @@ export class SceneEnvironment {
           "light" :
           "dark";
       default:
-        return this.#theme;
+        return this.theme;
     }
   }
 

@@ -50,6 +50,10 @@ export class AreaBoxLabel extends CanvasSprite {
   set displayName(
     displayName: string
   ) {
+    if (displayName === this.#displayName) {
+      return;
+    }
+
     this.#displayName = displayName;
     this.redraw();
   }

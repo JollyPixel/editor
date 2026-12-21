@@ -3,6 +3,7 @@ import * as THREE from "three/webgpu";
 import type { Systems } from "@jolly-pixel/ecs";
 import {
   ReadbackPixels,
+  createCaptureTarget,
   renderToTarget
 } from "@jolly-pixel/three";
 
@@ -19,7 +20,6 @@ const kFitFactor = 0.78;
 const kEnvironmentIntensity = 0.6;
 const kMinPixelRatio = 2;
 const kMaxPixelRatio = 3;
-const kSamples = 4;
 
 const kPreviewFitRadius = Math.tan((kCameraFov * Math.PI) / 360) *
   kCameraZ * kFitFactor;
@@ -68,15 +68,6 @@ export class PreviewStage {
       Math.max(Math.ceil(window.devicePixelRatio), kMinPixelRatio),
       kMaxPixelRatio
     );
-  }
-
-  createTarget(): THREE.RenderTarget {
-    const target = new THREE.RenderTarget(1, 1, {
-      samples: kSamples
-    });
-    target.texture.colorSpace = THREE.SRGBColorSpace;
-
-    return target;
   }
 
   prepare(
@@ -145,7 +136,7 @@ export class PreviewStage {
   #renderOffscreen(
     meshes: THREE.Mesh[]
   ): Promise<void> {
-    this.#compileTarget ??= this.createTarget();
+    this.#compileTarget ??= createCaptureTarget();
     this.#scene.add(...meshes);
     try {
       renderToTarget(

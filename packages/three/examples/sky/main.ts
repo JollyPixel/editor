@@ -14,10 +14,6 @@ import {
 import { ORBIT_LEGEND } from "../shared/legend.ts";
 
 // CONSTANTS
-const kSkies: Record<SkyBackdrop, StudioSky> = {
-  dark: new StudioSky("dark"),
-  light: new StudioSky("light")
-};
 const kProps: Array<Prop> = [
   {
     size: [1, 1, 1],
@@ -80,10 +76,11 @@ for (const prop of kProps) {
   scene.add(mesh);
 }
 
+const sky = new StudioSky(settings.backdrop);
+
 function applySky(): void {
-  scene.backgroundNode = settings.gradient ?
-    kSkies[settings.backdrop].node :
-    null;
+  sky.backdrop = settings.backdrop;
+  scene.backgroundNode = settings.gradient ? sky.node : null;
 }
 
 pane.addFolder({ title: "Sky" }).addBindings(settings, {

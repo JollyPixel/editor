@@ -30,6 +30,7 @@ const kStateEmphasis = {
 } as const;
 
 const _size = new THREE.Vector3();
+const _color = new THREE.Color();
 
 export interface AreaBoxEdgesDefaults {
   show: boolean;
@@ -109,8 +110,7 @@ export class AreaBox extends BoxVolume {
     }
 
     if (displayName !== undefined) {
-      this.label = new AreaBoxLabel({ displayName });
-      this.add(this.label);
+      this.displayName = displayName;
     }
 
     this.layout(this.copySizeTo(_size));
@@ -123,24 +123,39 @@ export class AreaBox extends BoxVolume {
   set color(
     color: THREE.ColorRepresentation
   ) {
+    if (this.fill.color.equals(_color.set(color))) {
+      return;
+    }
+
     this.fill.color = color;
     if (this.edges) {
       this.edges.color = color;
     }
   }
 
+  get displayName(): string | undefined {
+    return this.label?.displayName;
+  }
+
+  set displayName(
+    displayName: string
+  ) {
+    if (this.label === null) {
+      this.label = new AreaBoxLabel({ displayName });
+      this.add(this.label);
+      this.#placeLabel(this.copySizeTo(_size));
+
+      return;
+    }
+    this.label.displayName = displayName;
+  }
+
   protected override layout(
     size: THREE.Vector3
   ): void {
-    const { x, y, z } = size;
-
     this.fill.resize(size);
     this.edges?.resize(size);
-    this.label?.position.set(
-      x / 2,
-      y + kLabelClearance,
-      z / 2
-    );
+    this.#placeLabel(size);
   }
 
   protected override emphasize(
@@ -156,5 +171,15 @@ export class AreaBox extends BoxVolume {
     this.fill.dispose();
     this.edges?.dispose();
     this.label?.dispose();
+  }
+
+  #placeLabel(
+    size: THREE.Vector3
+  ): void {
+    this.label?.position.set(
+      size.x / 2,
+      size.y + kLabelClearance,
+      size.z / 2
+    );
   }
 }

@@ -799,6 +799,9 @@ importers:
       '@jolly-pixel/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@jolly-pixel/three':
+        specifier: workspace:*
+        version: link:../three
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../ui
@@ -1501,6 +1504,9 @@ importers:
       '@jolly-pixel/terrain.renderer':
         specifier: workspace:*
         version: link:../../terrain-renderer
+      '@jolly-pixel/three':
+        specifier: workspace:*
+        version: link:../../three
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../../ui

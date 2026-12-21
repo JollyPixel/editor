@@ -8,10 +8,13 @@ import {
   type RigidBodyEditView,
   type RigidBodySettings
 } from "@jolly-pixel/physics/ecs";
+import {
+  HaloLines,
+  type HaloLinesOptions
+} from "@jolly-pixel/three";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { ColliderLines } from "./ColliderLines.ts";
 import { outlinePoints } from "./outline.ts";
 
 // CONSTANTS
@@ -19,12 +22,17 @@ const kWorldMatrix = new THREE.Matrix4();
 const kWorldScale = new THREE.Vector3();
 const kSolidColor = 0x4ade80;
 const kSensorColor = 0xfbbf24;
+const kLines: HaloLinesOptions = {
+  fog: false,
+  pickable: false,
+  seeThrough: false
+};
 
 export class ColliderOutline extends ActorComponent
   implements RigidBodyEditView {
   readonly #root = new THREE.Group();
-  readonly #solid = new ColliderLines(kSolidColor);
-  readonly #sensor = new ColliderLines(kSensorColor);
+  readonly #solid = new HaloLines(kSolidColor, kLines);
+  readonly #sensor = new HaloLines(kSensorColor, kLines);
   readonly #drawnScale = new THREE.Vector3();
   #settings: Readonly<RigidBodySettings>;
   #shown = true;
@@ -107,11 +115,11 @@ export class ColliderOutline extends ActorComponent
     const drawn = scale.x !== 0 && scale.y !== 0 && scale.z !== 0;
     const colliders = drawn ? this.#settings.colliders : [];
 
-    this.#solid.redraw(outlines(
+    this.#solid.drawSegments(outlines(
       colliders.filter((collider) => !collider.sensor),
       scale
     ));
-    this.#sensor.redraw(outlines(
+    this.#sensor.drawSegments(outlines(
       colliders.filter((collider) => collider.sensor),
       scale
     ));

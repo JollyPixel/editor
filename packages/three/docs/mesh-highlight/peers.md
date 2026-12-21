@@ -17,6 +17,17 @@ Feed it from any transport, or use [`PeerHighlightSync`](../network/selection.md
 
 Each peer has at most one selected and one hovered object. `null` clears it.
 
+### replace(role, marks): void
+
+Applies every `"selection"` or `"hover"` mark at once, as `[peerId, objectId]` pairs. Peers left out are cleared.
+
+```ts
+highlight.peers.replace("selection", [
+  ["peer-a", "crate"],
+  ["peer-b", "building"]
+]);
+```
+
 ### removePeer(peerId): void
 
 Clears both marks and releases the peer's color.

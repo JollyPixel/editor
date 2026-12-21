@@ -100,6 +100,21 @@ export class PeerHighlights extends EventTarget {
     );
   }
 
+  replace(
+    role: HighlightIndicatorRole,
+    marks: Iterable<readonly [peerId: string, objectId: string]>
+  ): void {
+    const next = new Map(marks);
+    for (const peerId of [...this.#marks[role].peerIds()]) {
+      if (!next.has(peerId)) {
+        this.mark(role, peerId, null);
+      }
+    }
+    for (const [peerId, objectId] of next) {
+      this.mark(role, peerId, objectId);
+    }
+  }
+
   removePeer(
     peerId: string
   ): void {

@@ -23,7 +23,7 @@ import type { Preferences } from "@jolly-pixel/preferences";
 import {
   BoxControls,
   MarqueeBox,
-  clientToNdc,
+  castPointer,
   pickBox,
   type BoxDragEvent,
   type BoxEndEvent
@@ -58,10 +58,8 @@ const kInverse = new THREE.Matrix4();
 const kPosition = new THREE.Vector3();
 const kScale = new THREE.Vector3();
 const kBox = new THREE.Box3();
-const kShown = new THREE.Box3();
 const kPoint = new THREE.Vector3();
 const kRay = new THREE.Ray();
-const kNdc = new THREE.Vector2();
 
 type Colliders = readonly Readonly<SceneColliderSettings>[];
 
@@ -391,10 +389,7 @@ export class ColliderHandles extends ActorComponent {
   #showCollider(
     collider: Readonly<SceneColliderSettings>
   ): void {
-    this.#toBoxSpace(colliderBounds(collider), kBox);
-    if (!this.#marquee.toBox3(kShown).equals(kBox)) {
-      this.#marquee.fromBox3(kBox);
-    }
+    this.#marquee.fromBox3(this.#toBoxSpace(colliderBounds(collider), kBox));
   }
 
   #hide(): void {
@@ -407,15 +402,18 @@ export class ColliderHandles extends ActorComponent {
     event: PointerEvent,
     colliders: Colliders
   ): number | null {
-    const { canvas } = this.actor.world.renderer;
-    const ndc = clientToNdc(canvas, event.clientX, event.clientY, kNdc);
-    if (ndc === null) {
+    const caster = castPointer(
+      this.#options.camera.camera,
+      this.actor.world.renderer.canvas,
+      event,
+      this.#raycaster
+    );
+    if (caster === null) {
       return null;
     }
 
-    this.#raycaster.setFromCamera(ndc, this.#options.camera.camera);
     kRay
-      .copy(this.#raycaster.ray)
+      .copy(caster.ray)
       .applyMatrix4(kInverse.copy(this.#group.matrixWorld).invert());
 
     return pickBox(kRay, colliders.map(

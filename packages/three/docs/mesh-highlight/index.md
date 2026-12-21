@@ -34,6 +34,7 @@ interface MeshHighlightOptions {
   scene: THREE.Scene;
   camera: THREE.Camera;
   mode?: "outline" | "highlight" | "highlightJfa"; // "outline"
+  renderScene?: boolean; // true, false when the application renders the scene
   appearance?: MeshHighlightAppearanceOptions;
   chips?: boolean; // false, show who selects an object
   peers?: PeerHighlights; // created when omitted
@@ -48,6 +49,7 @@ interface MeshHighlightOptions {
 ```ts
 mode: MeshHighlightMode;
 appearance: MeshHighlightAppearance; // immutable, change it with configure()
+visible: boolean; // true, false hides local and peer highlights but keeps the selection
 readonly selected: string | null;
 readonly hovered: string | null;
 readonly emphasized: ReadonlySet<string>;
@@ -59,11 +61,15 @@ readonly overlayRegistry: HighlightOverlayRegistry;
 
 ## Methods
 
-`select()`, `hover()` and `emphasize()` throw on an id that is not registered.
+`select()` and `hover()` throw on an id that is not registered.
 
 ### register(id, target, options?): void
 
 Makes an object available under `id`. `options.technique` overrides how this object is drawn, whatever the `mode`.
+
+### replaceTargets(targets, options?): void
+
+Registers every object of a `Map` by id, and unregisters the ids it leaves out. `options` is the same as for `register()`.
 
 ### unregister(id): void
 
@@ -77,7 +83,7 @@ Hovers one object. `null` clears the hover.
 
 ### emphasize(ids): void
 
-Highlights a group of objects with the hover style. An empty list clears it.
+Highlights a group of objects with the hover style. Ids that are not registered are ignored. An empty list clears it.
 
 ### configure(appearance): void
 

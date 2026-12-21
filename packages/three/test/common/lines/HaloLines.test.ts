@@ -8,17 +8,16 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import { HaloLines } from "#src/common/lines/HaloLines.ts";
 
-describe("redraw", () => {
-  test("keeps lines hidden by their owner hidden", () => {
-    const lines = new HaloLines("#ffffff");
-    lines.visible = false;
+describe("seeThrough", () => {
+  test("toggles the dimmed stroke drawn behind the scene", () => {
+    const lines = new HaloLines("#ffffff", { seeThrough: false });
+    const [hidden] = lines.strokes;
 
-    lines.redraw([
-      new THREE.Vector3(-1, 0, -1),
-      new THREE.Vector3(1, 0, -1)
-    ]);
+    assert.strictEqual(hidden.material.depthFunc, THREE.GreaterDepth);
+    assert.strictEqual(hidden.visible, false);
 
-    assert.strictEqual(lines.visible, false);
+    lines.seeThrough = true;
+    assert.strictEqual(hidden.visible, true);
   });
 });
 
@@ -26,10 +25,7 @@ describe("raycast", () => {
   test("ignores a ray cast without a camera instead of logging an error", (t) => {
     const errors = t.mock.method(console, "error", () => undefined);
     const lines = new HaloLines("#ffffff");
-    lines.redraw([
-      new THREE.Vector3(-1, 0, -1),
-      new THREE.Vector3(1, 0, -1)
-    ]);
+    lines.drawSegments([-1, 0, -1, 1, 0, -1]);
     lines.updateMatrixWorld();
     const raycaster = new THREE.Raycaster(
       new THREE.Vector3(0, 1, -1),

@@ -32,6 +32,9 @@
       "path": "../../terrain-renderer"
     },
     {
+      "path": "../../three"
+    },
+    {
       "path": "../../ui"
     },
     {

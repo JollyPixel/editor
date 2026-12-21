@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { Grid } from "#src/index.ts";
+import { watchDisposal } from "../fixtures/disposal.ts";
 
 function triggerRender(
   grid: Grid,
@@ -40,6 +41,24 @@ describe("infiniteGrid", () => {
     assert.strictEqual(grid.position.x, 0);
     assert.strictEqual(grid.position.y, 0);
     assert.strictEqual(grid.position.z, 0);
+  });
+});
+
+describe("extent", () => {
+  test("resizes the plane live and releases the previous geometry", () => {
+    const grid = new Grid({ extent: 100 });
+    const disposals = watchDisposal(grid.geometry);
+
+    grid.extent = 100;
+    assert.deepEqual(disposals, [0]);
+
+    grid.extent = 40;
+    grid.geometry.computeBoundingBox();
+
+    assert.deepEqual(disposals, [1]);
+    assert.strictEqual(grid.toOptions().extent, 40);
+    assert.strictEqual(grid.geometry.boundingBox?.max.x, 20);
+    assert.ok(Math.abs(grid.geometry.boundingBox.max.z - 20) < 1e-6);
   });
 });
 

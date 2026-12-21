@@ -8,13 +8,15 @@ import {
   type OrbitFlyCamera
 } from "@jolly-pixel/backend.three";
 import type { PeerFrustums } from "@jolly-pixel/editor.host/viewport";
-import type { Grid } from "@jolly-pixel/three";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import type { AnimationPlayer } from "../player/AnimationPlayer.ts";
 import type { ModelPreview } from "../preview/ModelPreview.ts";
-import { createModelGrid } from "./modelGrid.ts";
+import {
+  createModelGrid,
+  fitModelGrid
+} from "./modelGrid.ts";
 import { modelScale } from "./modelScale.ts";
 
 // CONSTANTS
@@ -37,7 +39,7 @@ export interface ModelStageOptions {
 export class ModelStage extends ActorComponent {
   #options: ModelStageOptions;
   #shown: Model | null = null;
-  #grid: Grid | null = null;
+  #grid = createModelGrid();
   #teardowns: Array<() => void> = [];
 
   constructor(
@@ -53,6 +55,7 @@ export class ModelStage extends ActorComponent {
 
   awake(): void {
     const { preview, player } = this.#options;
+    this.actor.world.sceneManager.graph.scene.add(this.#grid);
     this.#teardowns.push(
       preview.subscribe("change", () => this.#show()),
       this.actor.world.keepAlive(() => player.playing)
@@ -103,7 +106,7 @@ export class ModelStage extends ActorComponent {
       player.load(model.object, model.animations);
     }
     const bounds = this.#bounds();
-    this.#placeGrid(bounds);
+    fitModelGrid(this.#grid, bounds);
     this.#scaleView(bounds);
     this.#frame(bounds);
     this.actor.world.invalidate();
@@ -131,15 +134,6 @@ export class ModelStage extends ActorComponent {
     });
   }
 
-  #placeGrid(
-    bounds: THREE.Box3
-  ): void {
-    this.#grid?.removeFromParent();
-    this.#grid?.dispose();
-    this.#grid = createModelGrid(bounds);
-    this.actor.world.sceneManager.graph.scene.add(this.#grid);
-  }
-
   protected override onDestroy(): void {
     for (const teardown of this.#teardowns.splice(0)) {
       teardown();
@@ -147,8 +141,7 @@ export class ModelStage extends ActorComponent {
     this.#options.player.unload();
     this.#shown?.object.removeFromParent();
     this.#shown = null;
-    this.#grid?.removeFromParent();
-    this.#grid?.dispose();
-    this.#grid = null;
+    this.#grid.removeFromParent();
+    this.#grid.dispose();
   }
 }

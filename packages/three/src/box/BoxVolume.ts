@@ -50,8 +50,9 @@ export abstract class BoxVolume extends THREE.Object3D {
   set size(
     size: THREE.Vector3Like
   ) {
-    this.#clampSize(size);
-    this.layout(this.#size);
+    if (this.#clampSize(size)) {
+      this.layout(this.#size);
+    }
   }
 
   copySizeTo(
@@ -120,11 +121,15 @@ export abstract class BoxVolume extends THREE.Object3D {
 
   #clampSize(
     size: THREE.Vector3Like
-  ): void {
-    this.#size.set(
-      Math.max(size.x, kMinimumExtent),
-      Math.max(size.y, kMinimumExtent),
-      Math.max(size.z, kMinimumExtent)
-    );
+  ): boolean {
+    const x = Math.max(size.x, kMinimumExtent);
+    const y = Math.max(size.y, kMinimumExtent);
+    const z = Math.max(size.z, kMinimumExtent);
+    if (x === this.#size.x && y === this.#size.y && z === this.#size.z) {
+      return false;
+    }
+    this.#size.set(x, y, z);
+
+    return true;
   }
 }

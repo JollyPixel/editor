@@ -4,6 +4,7 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import { eyeDirection } from "../../../common/screen/eyeDirection.ts";
 import { screenScaleFactor } from "../../../common/screen/scaleFactor.ts";
+import type { ScreenSize } from "../../../common/screen/ScreenSize.ts";
 import type { BoxVolume } from "../../BoxVolume.ts";
 
 // CONSTANTS
@@ -18,7 +19,7 @@ export type PivotResolver = (
 
 export interface BoxViewOptions {
   camera: THREE.Camera;
-  handleSize: number;
+  handleSize: ScreenSize;
   pivot: PivotResolver;
 }
 
@@ -30,7 +31,8 @@ export class BoxView {
   readonly eye = new THREE.Vector3();
   readonly matrixWorld = new THREE.Matrix4();
 
-  #handleSize: number;
+  #handleSize: ScreenSize;
+  #handleFraction: number;
   #pivotResolver: PivotResolver;
 
   constructor(
@@ -38,12 +40,14 @@ export class BoxView {
   ) {
     this.camera = options.camera;
     this.#handleSize = options.handleSize;
+    this.#handleFraction = options.handleSize.fraction;
     this.#pivotResolver = options.pivot;
   }
 
   update(
     box: BoxVolume
   ): void {
+    this.#handleFraction = this.#handleSize.toFraction();
     box.copySizeTo(this.size);
     this.position.copy(box.position);
     this.#pivotResolver(box, this.pivot);
@@ -65,6 +69,6 @@ export class BoxView {
     local: THREE.Vector3Like
   ): number {
     return screenScaleFactor(this.camera, this.toWorld(local, kWorld)) *
-      this.#handleSize;
+      this.#handleFraction;
   }
 }

@@ -38,7 +38,7 @@ export function lineSegments(
   const start = stroke.geometry.getAttribute("instanceStart");
   const end = stroke.geometry.getAttribute("instanceEnd");
   const segments: THREE.Line3[] = [];
-  for (let index = 0; index < start.count; index++) {
+  for (let index = 0; index < stroke.geometry.instanceCount; index++) {
     segments.push(new THREE.Line3(
       new THREE.Vector3().fromBufferAttribute(start, index),
       new THREE.Vector3().fromBufferAttribute(end, index)

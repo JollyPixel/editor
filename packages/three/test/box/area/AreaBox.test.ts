@@ -86,6 +86,51 @@ describe("size", () => {
   });
 });
 
+describe("color", () => {
+  test("repaints the fill and the edges", () => {
+    const area = new AreaBox({ color: "#112233" });
+
+    area.color = "#445566";
+
+    assert.equal(area.fill.color.getHexString(), "445566");
+    assert.equal(area.edges?.color.getHexString(), "445566");
+  });
+});
+
+describe("displayName", () => {
+  test("adds the nameplate above the box on the first name, then renames it", () => {
+    const area = new AreaBox({ size: { x: 4, y: 2, z: 2 } });
+    assert.equal(area.displayName, undefined);
+
+    area.displayName = "Spawn";
+    const { label } = area;
+    area.displayName = "Exit";
+
+    assert.ok(label);
+    assert.equal(area.label, label);
+    assert.equal(label.displayName, "Exit");
+    assert.deepEqual(label.position.toArray(), [2, 2.4, 1]);
+  });
+});
+
+describe("unchanged values", () => {
+  test("neither upload the edges nor redraw the nameplate again", (t) => {
+    const area = new AreaBox({
+      size: { x: 2, y: 2, z: 2 },
+      displayName: "Zone"
+    });
+    assert.ok(area.label);
+    const resize = t.mock.method(area.fill, "resize");
+    const { version } = area.label.material.map ?? { version: -1 };
+
+    area.size = { x: 2, y: 2, z: 2 };
+    area.displayName = "Zone";
+
+    assert.equal(resize.mock.callCount(), 0);
+    assert.equal(area.label.material.map?.version, version);
+  });
+});
+
 describe("box3", () => {
   test("round-trips its parent-space bounds from the min corner", () => {
     const area = new AreaBox();

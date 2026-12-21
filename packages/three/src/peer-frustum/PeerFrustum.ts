@@ -105,7 +105,7 @@ export class PeerFrustum extends THREE.Group {
     super();
 
     this.#wire = new HaloLines(color);
-    this.#wire.redraw(frustumLinePoints(
+    this.#wire.drawSegments(frustumLinePoints(
       {
         projection: "perspective",
         fov,
@@ -114,7 +114,7 @@ export class PeerFrustum extends THREE.Group {
         far: depth
       },
       { apex: showApex }
-    ));
+    ).flatMap((point) => point.toArray()));
     this.add(this.#wire);
     this.#color = color;
     this.#showNameBox = showNameBox;

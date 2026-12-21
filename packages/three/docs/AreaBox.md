@@ -43,6 +43,7 @@ interface AreaBoxOptions {
 size: THREE.Vector3; // reads a copy, assign to resize
 color: THREE.Color; // reads a copy, assign to repaint
 state: "idle" | "hovered" | "active"; // emphasis, "active" while BoxControls is attached
+displayName: string | undefined; // assign to add or rename the nameplate
 label: AreaBoxLabel | null;
 readonly min: THREE.Vector3; // alias of position
 readonly fill: AreaBoxFill;

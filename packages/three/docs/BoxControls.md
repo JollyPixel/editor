@@ -43,10 +43,11 @@ interface BoxControlsOptions {
   flipAxes?: "xz" | "xyz" | "none"; // "none"
   pivot?: THREE.Vector3 | null; // center of quarter turns in parent space, null for the box center
   handleSize?: number; // 0.035, fraction of the viewport height
+  handlePixelSize?: number | null; // null, in CSS pixels, replaces handleSize
 }
 ```
 
-Every option except `handleSize` is also a live property.
+Every option is also a live property.
 
 Snapping is absolute: a box at `x = 0.3` lands on a multiple of the step at the first move.
 

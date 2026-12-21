@@ -107,11 +107,11 @@ export class CameraGizmo extends THREE.Group {
     ].join(":");
     if (key !== this.#lensKey) {
       this.#lensKey = key;
-      this.#frustum.redraw(
+      this.#frustum.drawSegments(
         frustumLinePoints(this.#frustumLens(lens, far), {
           apex: true,
           up: true
-        })
+        }).flatMap((point) => point.toArray())
       );
     }
 

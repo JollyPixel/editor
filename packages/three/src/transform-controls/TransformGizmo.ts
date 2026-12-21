@@ -8,6 +8,7 @@ import {
 } from "../common/math/axes.ts";
 import { eyeDirection } from "../common/screen/eyeDirection.ts";
 import { screenScaleFactor } from "../common/screen/scaleFactor.ts";
+import type { ScreenSize } from "../common/screen/ScreenSize.ts";
 import {
   centerReach,
   type ResolvedAppearance,
@@ -51,6 +52,7 @@ export type TransformAxesState = Record<Axis, boolean>;
 
 export class TransformGizmo extends THREE.Object3D {
   override readonly type = "TransformGizmo";
+  readonly screenSize: ScreenSize;
 
   #camera: THREE.Camera;
   #frame: TransformFrame;
@@ -61,7 +63,8 @@ export class TransformGizmo extends THREE.Object3D {
     y: true,
     z: true
   };
-  #appearance: ResolvedAppearance;
+  #options: TransformGizmoAppearanceOptions = {};
+  #appearance: ResolvedAppearance = resolveAppearance({});
   #builtModes = new Set<TransformMode>();
   #axisBatches: AxisBatch[] = [];
   #handles: GizmoHandle[] = [];
@@ -71,26 +74,25 @@ export class TransformGizmo extends THREE.Object3D {
   #active: GizmoHandle | null = null;
   #origin = new THREE.Vector3();
   #quaternion = new THREE.Quaternion();
-  #view: GizmoView;
+  #view: GizmoView = {
+    eye: new THREE.Vector3(0, 0, 1),
+    cameraQuaternion: new THREE.Quaternion(),
+    hideAligned: false,
+    flip: false
+  };
   #worldScale = 0;
   #disposed = false;
 
   constructor(
     camera: THREE.Camera,
     frame: TransformFrame,
-    options: TransformGizmoAppearanceOptions = {}
+    screenSize: ScreenSize
   ) {
     super();
 
     this.#camera = camera;
     this.#frame = frame;
-    this.#appearance = resolveAppearance(options);
-    this.#view = {
-      eye: new THREE.Vector3(0, 0, 1),
-      cameraQuaternion: new THREE.Quaternion(),
-      hideAligned: this.#appearance.hideAligned,
-      flip: this.#appearance.flipTowardCamera
-    };
+    this.screenSize = screenSize;
     this.name = "transform-gizmo";
     this.matrixAutoUpdate = false;
     this.visible = false;
@@ -142,13 +144,37 @@ export class TransformGizmo extends THREE.Object3D {
   }
 
   get size(): number {
-    return this.#appearance.size;
+    return this.screenSize.fraction;
   }
 
   set size(
     size: number
   ) {
-    this.#appearance.size = positive(size, "gizmo size");
+    this.screenSize.fraction = positive(size, "gizmo size");
+  }
+
+  get appearance(): TransformGizmoAppearanceOptions {
+    return {
+      ...this.#options,
+      size: this.size
+    };
+  }
+
+  set appearance(
+    options: TransformGizmoAppearanceOptions
+  ) {
+    const appearance = resolveAppearance(options);
+    this.hover(null);
+    this.activate(null);
+    this.#releaseHandles();
+
+    this.#options = { ...options };
+    this.#appearance = appearance;
+    this.screenSize.fraction = appearance.size;
+    this.#view.hideAligned = appearance.hideAligned;
+    this.#view.flip = appearance.flipTowardCamera;
+    this.#createModeHandles();
+    this.#applyVisibility();
   }
 
   follow(
@@ -255,7 +281,7 @@ export class TransformGizmo extends THREE.Object3D {
     this.#worldScale = screenScaleFactor(
       this.#camera,
       this.#origin
-    ) * this.#appearance.size;
+    ) * this.screenSize.toFraction();
     kDesiredScale.setScalar(this.#worldScale);
     kDesiredMatrix.compose(
       this.#origin,
@@ -285,6 +311,10 @@ export class TransformGizmo extends THREE.Object3D {
     }
 
     this.#disposed = true;
+    this.#releaseHandles();
+  }
+
+  #releaseHandles(): void {
     for (const handle of this.#handles.splice(0)) {
       handle.dispose();
     }
@@ -294,6 +324,7 @@ export class TransformGizmo extends THREE.Object3D {
     this.#handleByPicker.clear();
     this.#silhouette?.dispose();
     this.#silhouette = null;
+    this.#builtModes.clear();
     this.clear();
   }
 

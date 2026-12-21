@@ -103,14 +103,16 @@ describe("ViewLighting", () => {
 
   test("paints a studio sky that follows the theme and the shared outdoor sky by day", () => {
     const { scene, view, lighting } = createHarness();
-    const darkStudio = scene.backgroundNode;
+    const studio = scene.backgroundNode;
+    assert.ok(studio);
 
     lighting.theme = "light";
-    assert.notEqual(scene.backgroundNode, darkStudio);
+    assert.equal(lighting.theme, "light");
+    assert.equal(scene.backgroundNode, studio);
 
     view.update({ lighting: "day" });
     const daySky = scene.backgroundNode;
-    assert.notEqual(daySky, darkStudio);
+    assert.notEqual(daySky, studio);
     lighting.theme = "dark";
     view.update({ keyLight: "top" });
     assert.equal(scene.backgroundNode, daySky);
