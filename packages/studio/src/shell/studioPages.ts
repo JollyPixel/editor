@@ -1,5 +1,8 @@
 // Import Internal Dependencies
-import type { ShellPage } from "../tabs/EditorTabs.ts";
+import {
+  HOME_TAB_ID,
+  type ShellPage
+} from "../tabs/EditorTabs.ts";
 
 // CONSTANTS
 export const SETTINGS_TAB_ID = "studio:settings";
@@ -40,3 +43,11 @@ export const STUDIO_PAGES: readonly StudioPage[] = [
     load: () => import("./debug/StudioDebug.ts")
   }
 ];
+
+export function placeLabel(
+  placeId: string
+): string | null {
+  return placeId === HOME_TAB_ID ?
+    "Home" :
+    STUDIO_PAGES.find((page) => page.id === placeId)?.label ?? null;
+}

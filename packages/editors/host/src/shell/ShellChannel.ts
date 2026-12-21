@@ -185,6 +185,24 @@ export class ShellChannel implements Notifier {
     });
   }
 
+  reportMirrored(
+    mirrored: boolean
+  ): void {
+    this.#post({
+      type: "jolly-view-mirrored",
+      mirrored
+    });
+  }
+
+  startInEye(
+    personId: string
+  ): void {
+    this.#post({
+      type: "jolly-in-eye",
+      personId
+    });
+  }
+
   updatePreferences(
     scope: string,
     patch: PreferenceOverrides

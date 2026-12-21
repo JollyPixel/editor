@@ -112,6 +112,11 @@ export interface EditorTabOpenOptions {
    * @default true
    */
   focus?: boolean;
+  /**
+   * When false, the tab opens past `cap` and closes no other.
+   * @default true
+   */
+  evicts?: boolean;
 }
 
 interface TabItemProperties {
@@ -124,6 +129,8 @@ interface TabItemProperties {
 interface OpenTab {
   tab: EditorTab;
   item: TabItem;
+  ready: boolean;
+  mirrors: boolean;
 }
 
 interface PageEntry {
@@ -250,13 +257,21 @@ export class EditorTabs {
     return this.#open.has(id);
   }
 
+  holds(
+    id: string
+  ): boolean {
+    return this.#open.has(id) || this.#findItem(id) !== null;
+  }
+
   async open(
     tab: EditorTab,
     options: EditorTabOpenOptions = {}
   ): Promise<boolean> {
-    const { focus = true } = options;
+    const { focus = true, evicts = true } = options;
 
-    while (!this.#open.has(tab.id) && this.docked >= this.cap) {
+    const cap = evicts ? this.cap : Infinity;
+
+    while (!this.#open.has(tab.id) && this.docked >= cap) {
       const [victim] = this.#dockedEntries();
       if (
         victim === undefined ||
@@ -431,8 +446,34 @@ export class EditorTabs {
     }
 
     this.#setStatus(entry, kTabStatus[state]);
+    entry.ready = state === "ready";
+    if (state === "booting") {
+      entry.mirrors = false;
+    }
 
     return true;
+  }
+
+  markMirrored(
+    id: string,
+    mirrored: boolean
+  ): boolean {
+    const entry = this.#open.get(id);
+    if (entry === undefined) {
+      return false;
+    }
+
+    entry.mirrors = mirrored;
+
+    return true;
+  }
+
+  viewUnsynced(
+    id: string
+  ): boolean {
+    const entry = this.#open.get(id);
+
+    return entry !== undefined && entry.ready && !entry.mirrors;
   }
 
   move(
@@ -500,6 +541,7 @@ export class EditorTabs {
     status: TabStatus
   ): void {
     entry.item.status = status;
+    entry.ready = false;
     this.#releaseIdleWaiters();
   }
 
@@ -535,7 +577,9 @@ export class EditorTabs {
 
     return {
       tab,
-      item
+      item,
+      ready: false,
+      mirrors: false
     };
   }
 

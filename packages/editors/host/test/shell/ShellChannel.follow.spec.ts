@@ -41,4 +41,23 @@ describe("ShellChannel follows", () => {
     assert.deepEqual(first, ["ada", "bob"]);
     assert.deepEqual(second, [null]);
   });
+
+  test("tells the shell whether the editor mirrors, and whom to watch in-eye", () => {
+    const posted: unknown[] = [];
+    const shell = shellChannel({
+      port: {
+        postMessage: (message: unknown) => {
+          posted.push(message);
+        }
+      }
+    });
+
+    shell.reportMirrored(true);
+    shell.startInEye("ada");
+
+    assert.deepEqual(posted, [
+      { type: "jolly-view-mirrored", mirrored: true },
+      { type: "jolly-in-eye", personId: "ada" }
+    ]);
+  });
 });

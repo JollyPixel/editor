@@ -271,6 +271,24 @@ describe("EditorFrames", () => {
     assert.equal(parseLaunchMessage(relaunch)?.reveal, undefined);
   });
 
+  test("launches with the person to join asked before the launch, then posts later joins right away", () => {
+    scope();
+    const frames = editorFrames();
+    frames.show(MAP_TAB);
+    const posted = recordPosts(frame());
+
+    frames.joinPeer("map-1", "ada");
+    postFrom(frame().contentWindow, { type: "jolly-ready" });
+    frames.joinPeer("map-1", "bob");
+    postFrom(frame().contentWindow, { type: "jolly-ready" });
+
+    const [launch, later, relaunch] = posted.map(([message]) => message);
+    assert.equal(parseLaunchMessage(launch)?.joinPeer, "ada");
+    assert.deepEqual(later, { type: "jolly-join-peer", personId: "bob" });
+    assert.notEqual(parseLaunchMessage(relaunch), undefined);
+    assert.equal(parseLaunchMessage(relaunch)?.joinPeer, undefined);
+  });
+
   test("dispose removes the frames", () => {
     const frames = editorFrames();
     frames.show(MAP_TAB);

@@ -183,6 +183,10 @@ export class StudioHome extends LitElement {
     `;
   }
 
+  get usersPane(): HTMLElement | null {
+    return this.renderRoot.querySelector("studio-users");
+  }
+
   #usersDock(
     user: StudioSignedIn,
     agentChat: StudioAgentChat

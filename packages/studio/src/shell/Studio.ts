@@ -70,6 +70,15 @@ import type { StudioSettings } from "./settings/StudioSettings.ts";
 import { StudioAgentChat } from "../golem/StudioAgentChat.ts";
 import { StudioRequests } from "../golem/StudioRequests.ts";
 import { CatalogPresence } from "../catalog/CatalogPresence.ts";
+import {
+  IN_EYE_CHANGE,
+  InEye,
+  type InEyeView
+} from "./following/InEye.ts";
+import "./following/InEyeFrame.ts";
+import { InEyeLock } from "./following/InEyeLock.ts";
+import "./following/PlayingNotice.ts";
+import "./following/Watchers.ts";
 import type { GolemConsoleHost } from "./golem/golemConsole.ts";
 import type { ProjectReadmeOptions } from "./home/ProjectReadme.ts";
 import "./home/StudioHome.ts";
@@ -123,7 +132,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
   declare _frames: HTMLElement | null;
 
   @query("#studio-home")
-  declare _home: HTMLElement | null;
+  declare _home: HTMLElementTagNameMap["studio-home"] | null;
 
   @query("studio-settings")
   declare _settingsPage: StudioSettings | null;
@@ -146,10 +155,20 @@ export class Studio extends LitElement implements GolemConsoleHost {
   @state()
   declare _play: StudioPlay | null;
 
+  @state()
+  declare _watching: InEyeView | null;
+
+  @state()
+  declare _editorShown: boolean;
+
+  @query("studio-in-eye")
+  declare _inEyeFrame: HTMLElementTagNameMap["studio-in-eye"] | null;
+
   #session: StudioSession | null = null;
   #requests: StudioRequests | null = null;
   #tabActions: TabMenu | null = null;
   #presence: CatalogPresence | null = null;
+  #inEye: InEye | null = null;
   #scopes: PreferenceScopes | null = null;
   #browserState = new BrowserState();
   #homeTab = createRef<HTMLElementTagNameMap["jolly-tab"]>();
@@ -174,6 +193,20 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this._assets = null;
     this._readme = null;
     this._play = null;
+    this._watching = null;
+    this._editorShown = false;
+    this.addController(new InEyeLock({
+      locked: () => this._watching !== null,
+      spared: () => [
+        this._inEyeFrame,
+        this.renderRoot.querySelector("studio-playing-notice"),
+        this._golemChat,
+        this._notifications,
+        this._home?.usersPane ?? null
+      ],
+      onEscape: () => this.#inEye?.stop(),
+      onRefusedInput: () => this._inEyeFrame?.pulse()
+    }));
     this._agentChat = null;
     this._sections = SettingsSections.EMPTY;
     this._docsLibrary = DocsLibrary.EMPTY;
@@ -219,6 +252,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
       notifications: this.#notifications,
       restoresWindows: window[DESKTOP_FRAME_KEY] !== undefined,
       onTabsChange: this.#onTabsChange,
+      onInEyeRequest: (personId) => this.#inEye?.start(personId),
+      onViewSyncChange: () => this.#inEye?.refresh(),
       play: user.playTarget ?? undefined
     });
     this.#session = session;
@@ -230,6 +265,9 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this.#user.attach(user);
     this._agentChat?.dispose();
     this.#requests?.dispose();
+    this.#inEye?.dispose();
+    this.#inEye = null;
+    this._watching = null;
     this.#presence?.dispose();
     if (user.online) {
       this._agentChat = StudioAgentChat.join(
@@ -239,6 +277,16 @@ export class Studio extends LitElement implements GolemConsoleHost {
       );
       this.#requests = StudioRequests.join(user.client, session, session.play);
       this.#presence = new CatalogPresence(user.client.room(CATALOG_ROOM));
+      const inEye = new InEye(
+        this.#presence,
+        session,
+        this.#notifications,
+        this.#openPlace
+      );
+      inEye.addEventListener(IN_EYE_CHANGE, () => {
+        this._watching = inEye.view;
+      });
+      this.#inEye = inEye;
     }
     else {
       this._agentChat = null;
@@ -313,7 +361,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
   openAsset(
     assetId: string,
-    options: Pick<AssetOpenOptions, "tag" | "reveal" | "place"> = {}
+    options: Pick<AssetOpenOptions, "tag" | "reveal" | "joinPeer" | "place"> = {}
   ): Promise<boolean> {
     return this.#session?.openAsset(
       assetId,
@@ -325,8 +373,16 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this._notifications?.attach(this.#notifications);
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener("focus", this.#takeAttention);
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener("focus", this.#takeAttention);
+    this.#inEye?.dispose();
+    this.#inEye = null;
     this.#session?.dispose();
     this.#session = null;
     this._agentChat?.dispose();
@@ -343,7 +399,11 @@ export class Studio extends LitElement implements GolemConsoleHost {
     const account = user?.account ?? null;
 
     return html`
-      <header id="studio-header">
+      <header
+        id="studio-header"
+        class=${this._watching === null ? "" : "watching"}
+        ?inert=${this._watching !== null}
+      >
         <jolly-frame-menu></jolly-frame-menu>
         <studio-project-switcher
           .project=${this._hosted}
@@ -388,6 +448,10 @@ export class Studio extends LitElement implements GolemConsoleHost {
             @docs-open=${this.#openDocs}
             @golem-chat-toggle=${this.#toggleGolemChat}
           ></studio-header-actions>
+          <div class="divider" role="separator"></div>
+          ${this.#presence === null ? nothing : html`
+            <studio-watchers .presence=${this.#presence}></studio-watchers>
+          `}
           ${account === null ? nothing : html`
             <div class="divider" role="separator"></div>
             <studio-account
@@ -398,9 +462,16 @@ export class Studio extends LitElement implements GolemConsoleHost {
           `}
         </jolly-toolbar>
       </header>
+      <studio-in-eye
+        .view=${this._watching}
+        @in-eye-stop=${this.#stopInEye}
+      ></studio-in-eye>
       <div id="studio-body">
         <section id="workbench">
-          <div id="editor-frames">
+          <div
+            id="editor-frames"
+            ?inert=${this._watching !== null && this._editorShown}
+          >
             <studio-home
               id="studio-home"
               role="region"
@@ -408,6 +479,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
               .assets=${this._assets}
               .readme=${this._readme}
               @asset-open=${this.#onAssetOpen}
+              @in-eye-start=${this.#startInEye}
               .user=${user}
               .agentChat=${this._agentChat}
               .browserState=${this.#browserState}
@@ -453,6 +525,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
             .catalog=${this._assets?.catalog ?? null}
             .kinds=${this._assets?.kinds ?? AssetKindSet.EMPTY}
             .browserState=${this.#browserState}
+            @settings-section-change=${this.#showWhereabouts}
             @avatar-change=${this.#replaceAvatar}
             @sign-out=${this.#signOut}
             @asset-open=${this.#onAssetOpen}
@@ -466,6 +539,16 @@ export class Studio extends LitElement implements GolemConsoleHost {
           ></studio-docs>
         `;
       case DEBUG_TAB_ID:
+        if (this._watching?.playing) {
+          return html`
+            <studio-playing-notice
+              .player=${this._watching.through ?? this._watching.peer}
+              ?playable=${this._play !== null}
+              @in-eye-play=${this.#stopInEyeAndPlay}
+            ></studio-playing-notice>
+          `;
+        }
+
         return this._play === null ?
           nothing :
           html`
@@ -532,7 +615,8 @@ export class Studio extends LitElement implements GolemConsoleHost {
       return;
     }
 
-    this.#presence?.showTabs(tabs.ids(), tabs.active);
+    this._editorShown = tabs.has(tabs.active);
+    this.#showWhereabouts();
     this.#requests?.publish();
     const lazy = this.#pages.get(tabs.active);
     if (lazy !== undefined) {
@@ -542,6 +626,57 @@ export class Studio extends LitElement implements GolemConsoleHost {
         );
       });
     }
+  };
+
+  readonly #startInEye = (
+    event: HTMLElementEventMap["in-eye-start"]
+  ): void => {
+    this.#inEye?.start(event.detail.personId);
+  };
+
+  readonly #stopInEye = (): void => {
+    this.#inEye?.stop();
+  };
+
+  readonly #stopInEyeAndPlay = (): void => {
+    this.#inEye?.stop();
+    this._play?.play("game");
+  };
+
+  readonly #showWhereabouts = (): void => {
+    const tabs = this.#session?.tabs;
+    if (tabs === undefined) {
+      return;
+    }
+
+    const section = tabs.active === SETTINGS_TAB_ID ?
+      this._sections.find(this.#browserState.settingsSection) ?? this._sections.first :
+      undefined;
+    this.#presence?.showTabs(tabs.ids(), tabs.active, section?.id ?? null);
+  };
+
+  readonly #openPlace = (
+    placeId: string,
+    section: string | null
+  ): void => {
+    const tabs = this.#session?.tabs;
+    if (
+      placeId === SETTINGS_TAB_ID &&
+      section !== null &&
+      this._sections.find(section) !== undefined
+    ) {
+      this.openSettings(section);
+    }
+    else if (placeId === HOME_TAB_ID) {
+      tabs?.focus(HOME_TAB_ID);
+    }
+    else {
+      tabs?.openPage(placeId);
+    }
+  };
+
+  readonly #takeAttention = (): void => {
+    this.#presence?.takeAttention();
   };
 
   readonly #toggleConsole = (): void => {
@@ -607,6 +742,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
     event: HTMLElementEventMap["asset-open"]
   ): void => {
     const { assetId, ...options } = event.detail;
+    this.#inEye?.stop();
     void this.openAsset(assetId, options);
   };
 

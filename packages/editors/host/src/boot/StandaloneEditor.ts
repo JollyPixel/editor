@@ -286,6 +286,9 @@ export class StandaloneEditor<
     shell?.onFollowPeer((personId) => {
       PeerFollow.page.personId = personId;
     }, this.#leaving.signal);
+    if (shell !== null) {
+      PeerFollow.page.connect(shell);
+    }
     function runtime(): Runtime {
       const current = mount.current.handle.runtime;
       if (current === null) {

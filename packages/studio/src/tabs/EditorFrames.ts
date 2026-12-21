@@ -184,6 +184,20 @@ export class EditorFrames {
     this.#frames.get(id)?.frame.view(tag);
   }
 
+  joinPeer(
+    id: string,
+    personId: string
+  ): void {
+    this.#frames.get(id)?.frame.joinPeer(personId);
+  }
+
+  followPeer(
+    id: string,
+    personId: string | null
+  ): void {
+    this.#frames.get(id)?.frame.followPeer(personId);
+  }
+
   captureProfile(
     id: string,
     request: ProfileCaptureRequest

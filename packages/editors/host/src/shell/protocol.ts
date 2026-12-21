@@ -71,6 +71,14 @@ const kFrameMessageSchema = z.discriminatedUnion("type", [
     state: z.enum(EDITOR_STATES)
   }),
   z.object({
+    type: z.literal("jolly-view-mirrored"),
+    mirrored: z.boolean()
+  }),
+  z.object({
+    type: z.literal("jolly-in-eye"),
+    personId: z.string().check(z.minLength(1))
+  }),
+  z.object({
     type: z.literal("jolly-update-preferences"),
     scope: z.string(),
     patch: kOverridesSchema
