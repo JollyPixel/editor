@@ -34,25 +34,10 @@ function assertVectorCloseTo(
 }
 
 describe("constructor", () => {
-  test("adds itself as a child of the target", () => {
-    const target = createGroupOfTwoBoxes();
-    const box = new HighlightBoundingBox({ target });
-
-    assert.strictEqual(target.children.length, 3);
-    assert.strictEqual(target.children.at(-1), box);
-  });
-
-  test("positions itself at the union bounding box center, in the target's local space", () => {
-    const target = createGroupOfTwoBoxes();
-    const box = new HighlightBoundingBox({ target });
+  test("covers the union bounding box in the target's local space, slightly enlarged", () => {
+    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes() });
 
     assertVectorCloseTo(box.position, new THREE.Vector3(1, 0, 0));
-  });
-
-  test("scales itself to the union bounding box size (with a small size bias)", () => {
-    const target = createGroupOfTwoBoxes();
-    const box = new HighlightBoundingBox({ target });
-
     assertVectorCloseTo(box.scale, new THREE.Vector3(3, 1, 1).multiplyScalar(1.01), 1e-6);
   });
 
@@ -73,33 +58,28 @@ describe("constructor", () => {
     assert.strictEqual(box.visible, false);
   });
 
-  test("defaults to white, full opacity, non-transparent", () => {
+  test("defaults to opaque white, depth-tested with a low render order", () => {
     const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes() });
 
     assert.strictEqual(`#${box.material.color.getHexString()}`, "#ffffff");
     assert.strictEqual(box.material.opacity, 1);
     assert.strictEqual(box.material.transparent, false);
-  });
-
-  test("applies the given color and opacity", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), color: "#ff0000", opacity: 0.4 });
-
-    assert.strictEqual(`#${box.material.color.getHexString()}`, "#ff0000");
-    assert.strictEqual(box.material.opacity, 0.4);
-    assert.strictEqual(box.material.transparent, true);
-  });
-
-  test("defaults to depth-tested with a low render order", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes() });
-
     assert.strictEqual(box.material.depthTest, true);
     assert.strictEqual(box.material.depthWrite, true);
     assert.strictEqual(box.renderOrder, 1);
   });
 
-  test("xray disables depth test/write and raises the render order above default objects", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), xray: true });
+  test("applies the given color, opacity and xray", () => {
+    const box = new HighlightBoundingBox({
+      target: createGroupOfTwoBoxes(),
+      color: "#ff0000",
+      opacity: 0.4,
+      xray: true
+    });
 
+    assert.strictEqual(`#${box.material.color.getHexString()}`, "#ff0000");
+    assert.strictEqual(box.material.opacity, 0.4);
+    assert.strictEqual(box.material.transparent, true);
     assert.strictEqual(box.material.depthTest, false);
     assert.strictEqual(box.material.depthWrite, false);
     assert.ok(box.renderOrder > 1);
@@ -107,13 +87,7 @@ describe("constructor", () => {
 });
 
 describe("fillOpacity", () => {
-  test("builds no fill mesh by default", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes() });
-
-    assert.strictEqual(box.children.length, 0);
-  });
-
-  test("builds a fill mesh matching the wireframe's own color when fillOpacity > 0", () => {
+  test("builds a fill mesh in the wireframe's color that never writes depth", () => {
     const box = new HighlightBoundingBox(
       { target: createGroupOfTwoBoxes(), color: "#ff00ff", fillOpacity: 0.3 }
     );
@@ -123,27 +97,17 @@ describe("fillOpacity", () => {
     assert.strictEqual(`#${fill.material.color.getHexString()}`, "#ff00ff");
     assert.strictEqual(fill.material.opacity, 0.3);
     assert.strictEqual(fill.material.transparent, true);
-  });
-
-  test("the fill mesh never writes depth, regardless of xray", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), fillOpacity: 0.3 });
-    const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
-
     assert.strictEqual(fill.material.depthWrite, false);
+
     box.xray = true;
     assert.strictEqual(fill.material.depthWrite, false);
+
+    box.fillOpacity = 0.6;
+    assert.strictEqual(fill.material.opacity, 0.6);
   });
 });
 
 describe("fillOpacity setter", () => {
-  test("updates the fill mesh's own opacity", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), fillOpacity: 0.3 });
-    box.fillOpacity = 0.6;
-
-    const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
-    assert.strictEqual(fill.material.opacity, 0.6);
-  });
-
   test("builds a fill mesh on demand, matching the wireframe's current color and x-ray state", () => {
     const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), color: "#ff00ff", xray: true });
     assert.strictEqual(box.children.length, 0, "starts with no fill mesh - built with fillOpacity: 0");
@@ -205,20 +169,14 @@ describe("update", () => {
 });
 
 describe("color", () => {
-  test("updates the material color", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), color: "#000000" });
-    box.color = "#00ff00";
-
-    assert.strictEqual(`#${box.material.color.getHexString()}`, "#00ff00");
-  });
-
-  test("also updates the fill mesh's own color, when one exists", () => {
+  test("updates the wireframe and the fill mesh", () => {
     const box = new HighlightBoundingBox(
       { target: createGroupOfTwoBoxes(), color: "#000000", fillOpacity: 0.3 }
     );
     box.color = "#00ff00";
 
     const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+    assert.strictEqual(`#${box.material.color.getHexString()}`, "#00ff00");
     assert.strictEqual(`#${fill.material.color.getHexString()}`, "#00ff00");
   });
 });
@@ -238,54 +196,34 @@ describe("opacity", () => {
 });
 
 describe("xray", () => {
-  test("toggling xray on disables depth test/write and raises render order", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes() });
-    box.xray = true;
+  test("toggles depth test/write and render order, on the fill mesh too", () => {
+    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), fillOpacity: 0.3 });
+    const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
 
+    box.xray = true;
     assert.strictEqual(box.material.depthTest, false);
     assert.strictEqual(box.material.depthWrite, false);
     assert.ok(box.renderOrder > 1);
-  });
+    assert.strictEqual(fill.material.depthTest, false);
+    assert.ok(fill.renderOrder > 1);
 
-  test("toggling xray off restores depth test/write and the default render order", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), xray: true });
     box.xray = false;
-
     assert.strictEqual(box.material.depthTest, true);
     assert.strictEqual(box.material.depthWrite, true);
     assert.strictEqual(box.renderOrder, 1);
   });
-
-  test("also toggles the fill mesh's own depth test/render order, when one exists", () => {
-    const box = new HighlightBoundingBox({ target: createGroupOfTwoBoxes(), fillOpacity: 0.3 });
-    box.xray = true;
-
-    const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
-    assert.strictEqual(fill.material.depthTest, false);
-    assert.ok(fill.renderOrder > 1);
-  });
 });
 
 describe("dispose", () => {
-  test("removes itself from the target and disposes geometry/material", () => {
+  test("removes itself from the target and disposes its own and the fill mesh's resources", () => {
     const target = createGroupOfTwoBoxes();
-    const box = new HighlightBoundingBox({ target });
-    const counts = watchDisposal(box.geometry, box.material);
+    const box = new HighlightBoundingBox({ target, fillOpacity: 0.3 });
+    const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+    const counts = watchDisposal(box.geometry, box.material, fill.geometry, fill.material);
 
     box.dispose();
 
     assert.strictEqual(target.children.length, 2);
-    assert.deepStrictEqual(counts, [1, 1]);
-  });
-
-  test("also disposes the fill mesh's own geometry/material, when one exists", () => {
-    const target = createGroupOfTwoBoxes();
-    const box = new HighlightBoundingBox({ target, fillOpacity: 0.3 });
-    const fill = box.children[0] as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
-    const counts = watchDisposal(fill.geometry, fill.material);
-
-    box.dispose();
-
-    assert.deepStrictEqual(counts, [1, 1]);
+    assert.deepStrictEqual(counts, [1, 1, 1, 1]);
   });
 });

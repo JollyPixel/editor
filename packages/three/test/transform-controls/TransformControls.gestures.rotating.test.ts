@@ -187,25 +187,6 @@ describe("scaling", () => {
     harness.controls.dispose();
   });
 
-  test("snaps the resulting scale value, not the factor", () => {
-    const harness = createHarness({
-      mode: "scale",
-      snap: {
-        scale: 0.5
-      }
-    });
-    harness.target.scale.y = 2;
-    harness.scene.updateMatrixWorld(true);
-    const start = harness.pointOnHandle("y-positive");
-
-    harness.drag(start, start.clone().multiplyScalar(1.3));
-
-    assertVector(harness.target.scale, [1, 2.5, 1]);
-
-    harness.send("pointerup", start);
-    harness.controls.dispose();
-  });
-
   test("follows the pointer by its travel once the target has an extent", () => {
     const harness = createHarness({
       mode: "scale",

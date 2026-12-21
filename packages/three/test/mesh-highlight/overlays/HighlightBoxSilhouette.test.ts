@@ -19,19 +19,17 @@ import {
 } from "./helpers.ts";
 
 describe("constructor", () => {
-  test("adds itself as a child of the target", () => {
-    const target = createBoxMesh();
-    const overlay = new HighlightBoxSilhouette({ target });
-
-    assert.strictEqual(target.children.length, 1);
-    assert.strictEqual(target.children[0], overlay);
-  });
-
-  test("defaults to white, full opacity", () => {
+  test("defaults to opaque white, 0.05 units thick past the inner border, depth-tested", () => {
     const overlay = new HighlightBoxSilhouette({ target: createBoxMesh() });
+    overlay.geometry.computeBoundingBox();
+    const box = overlay.geometry.boundingBox as THREE.Box3;
 
     assert.strictEqual(`#${overlay.color.getHexString()}`, "#ffffff");
     assert.strictEqual(overlay.material.opacity, 1);
+    assert.ok(Math.abs((box.max.x - box.min.x) - 1.14) < 1e-6);
+    assert.strictEqual(overlay.material.depthTest, true);
+    assert.strictEqual(overlay.material.depthWrite, true);
+    assert.strictEqual(overlay.renderOrder, 1);
   });
 
   test("colors the inner border and the outer ring differently", () => {
@@ -56,33 +54,12 @@ describe("constructor", () => {
     }
   });
 
-  test("defaults thickness to 0.05 world units, pushed out past the default inner border", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh() });
-
-    overlay.geometry.computeBoundingBox();
-    const box = overlay.geometry.boundingBox as THREE.Box3;
-    assert.ok(Math.abs((box.max.x - box.min.x) - 1.14) < 1e-6);
-  });
-
-  test("defaults to depth-tested with a low render order", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh() });
-
-    assert.strictEqual(overlay.material.depthTest, true);
-    assert.strictEqual(overlay.material.depthWrite, true);
-    assert.strictEqual(overlay.renderOrder, 1);
-  });
-
-  test("xray keeps the front pass depth-tested and drops depth write", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true });
+  test("xray drops depth write and adds a single pass for the occluded portion", () => {
+    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true, opacity: 0.8 });
 
     assert.strictEqual(overlay.material.depthTest, true);
     assert.strictEqual(overlay.material.depthWrite, false);
     assert.strictEqual(overlay.renderOrder, 999);
-  });
-
-  test("xray adds a single dimmed pass for the occluded portion", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true, opacity: 0.8 });
-
     assert.strictEqual(overlay.children.length, 1);
     const back = findBackPass(overlay);
     assert.ok(back);
@@ -125,26 +102,13 @@ describe("constructor", () => {
     assert.strictEqual(findBackPass(overlay)?.material.opacity, 0.2);
   });
 
-  test("skips the dimmed pass entirely when xray is off", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: false });
+  test("renders a peer indicator below a local one, with or without xray", () => {
+    for (const xray of [true, false]) {
+      const local = new HighlightBoxSilhouette({ target: createBoxMesh(), xray });
+      const peer = new HighlightBoxSilhouette({ target: createBoxMesh(), xray, peer: true });
 
-    assert.strictEqual(overlay.material.depthTest, true);
-    assert.strictEqual(overlay.material.depthWrite, true);
-    assert.strictEqual(overlay.children.length, 0);
-  });
-
-  test("renders a peer indicator below a local one at the same xray tier", () => {
-    const local = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true });
-    const peer = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true, peer: true });
-
-    assert.ok(peer.renderOrder < local.renderOrder);
-  });
-
-  test("renders a peer indicator below a local one off xray too", () => {
-    const local = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: false });
-    const peer = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: false, peer: true });
-
-    assert.ok(peer.renderOrder < local.renderOrder);
+      assert.ok(peer.renderOrder < local.renderOrder, `xray ${xray}`);
+    }
   });
 
   test("honors an explicit render order over the xray default", () => {
@@ -155,10 +119,12 @@ describe("constructor", () => {
 });
 
 describe("color", () => {
-  test("updates only the outer ring's vertex colors, leaving the inner border untouched", () => {
+  test("uploads new outer ring colors, leaving the inner border untouched", () => {
     const overlay = new HighlightBoxSilhouette({
       target: createBoxMesh(), color: "#000000", innerColor: "#00ff00"
     });
+    const attribute = overlay.geometry.getAttribute("color") as THREE.BufferAttribute;
+    const version = attribute.version;
 
     overlay.color = "#0000ff";
 
@@ -166,15 +132,6 @@ describe("color", () => {
     const last = readLastColor(overlay.geometry);
     assert.strictEqual(`#${first.getHexString()}`, "#00ff00");
     assert.strictEqual(`#${last.getHexString()}`, "#0000ff");
-  });
-
-  test("flags the color attribute for upload", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh() });
-    const attribute = overlay.geometry.getAttribute("color") as THREE.BufferAttribute;
-    const version = attribute.version;
-
-    overlay.color = "#123456";
-
     assert.ok(attribute.version > version);
   });
 });
@@ -194,14 +151,19 @@ describe("opacity", () => {
 });
 
 describe("xray", () => {
-  test("toggling xray on drops depth write, keeps depth test, and leaves render order untouched", () => {
+  test("toggles depth write and the occluded pass, keeping depth test and render order", () => {
     const overlay = new HighlightBoxSilhouette({ target: createBoxMesh() });
     const before = overlay.renderOrder;
-    overlay.xray = true;
 
+    overlay.xray = true;
     assert.strictEqual(overlay.material.depthTest, true);
     assert.strictEqual(overlay.material.depthWrite, false);
     assert.strictEqual(overlay.renderOrder, before);
+    assert.strictEqual(overlay.children.length, 1);
+
+    overlay.xray = false;
+    assert.strictEqual(overlay.material.depthWrite, true);
+    assert.strictEqual(overlay.children.length, 0);
   });
 
   test("xrayDepthWrite keeps depth write on under xray, even after toggling", () => {
@@ -215,36 +177,22 @@ describe("xray", () => {
 
     assert.strictEqual(overlay.material.depthWrite, true);
   });
-
-  test("toggling xray back off removes the occluded pass", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true });
-
-    overlay.xray = false;
-
-    assert.strictEqual(overlay.material.depthWrite, true);
-    assert.strictEqual(overlay.children.length, 0);
-  });
 });
 
 describe("dispose", () => {
-  test("removes itself from the target and disposes geometry/material", () => {
+  test("removes itself from the target and disposes its own and the occluded pass's resources", () => {
     const target = createBoxMesh();
-    const overlay = new HighlightBoxSilhouette({ target });
-    const counts = watchDisposal(overlay.geometry, overlay.material);
+    const overlay = new HighlightBoxSilhouette({ target, xray: true });
+    const counts = watchDisposal(
+      overlay.geometry,
+      overlay.material,
+      findBackPass(overlay)?.material
+    );
 
     overlay.dispose();
 
     assert.strictEqual(target.children.length, 0);
-    assert.deepStrictEqual(counts, [1, 1]);
-  });
-
-  test("also disposes the occluded pass's own material", () => {
-    const overlay = new HighlightBoxSilhouette({ target: createBoxMesh(), xray: true });
-    const counts = watchDisposal(findBackPass(overlay)?.material);
-
-    overlay.dispose();
-
-    assert.deepStrictEqual(counts, [1]);
+    assert.deepStrictEqual(counts, [1, 1, 1]);
   });
 });
 

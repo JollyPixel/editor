@@ -16,16 +16,11 @@ function readTextureVersion(
 }
 
 describe("constructor", () => {
-  test("paints the chip in its color on creation", () => {
-    const chip = new PeerSelectionChip({ color: "#43aa8b" });
-
-    assert.strictEqual(spriteContext(chip).fillStyle, "rgb(67,170,139)");
-  });
-
-  test("label defaults to undefined and draws no text", () => {
+  test("paints the chip in its color, without text by default", () => {
     const chip = new PeerSelectionChip({ color: "#43aa8b" });
     const context = spriteContext(chip);
 
+    assert.strictEqual(context.fillStyle, "rgb(67,170,139)");
     assert.strictEqual(chip.label, undefined);
     assert.strictEqual(context.fillTextCallCount, 0);
   });

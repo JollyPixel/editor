@@ -20,38 +20,16 @@ describe("GridColor", () => {
     );
   });
 
-  test("value setter accepts a hex string and round-trips", () => {
-    const gridColor = new GridColor(
-      new THREE.Color()
-    );
-    gridColor.value = "#123456";
-
-    assert.strictEqual(
-      gridColor.value,
-      "#123456"
-    );
-  });
-
-  test("value setter accepts a THREE.Color instance", () => {
-    const gridColor = new GridColor(
-      new THREE.Color()
-    );
-    gridColor.value = new THREE.Color("#654321");
-
-    assert.strictEqual(
-      gridColor.value,
-      "#654321"
-    );
-  });
-
-  test("mutates the wrapped THREE.Color instance in place", () => {
-    const color = new THREE.Color("#000000");
+  test("value setter writes a hex string or a THREE.Color into the wrapped color", () => {
+    const color = new THREE.Color();
     const gridColor = new GridColor(color);
-    gridColor.value = "#ffffff";
 
-    assert.strictEqual(
-      `#${color.getHexString()}`,
-      "#ffffff"
-    );
+    gridColor.value = "#123456";
+    assert.strictEqual(gridColor.value, "#123456");
+    assert.strictEqual(color.getHexString(), "123456");
+
+    gridColor.value = new THREE.Color("#654321");
+    assert.strictEqual(gridColor.value, "#654321");
+    assert.strictEqual(color.getHexString(), "654321");
   });
 });

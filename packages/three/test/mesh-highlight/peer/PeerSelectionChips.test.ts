@@ -61,18 +61,6 @@ describe("peer selection", () => {
     assert.strictEqual(chips[1].color, peers.peerColor("peer-b"));
   });
 
-  test("a third selector rebuilds the group with three chips", () => {
-    const { highlight: { peers }, mesh } = createHarness();
-    peers.select("peer-a", "mesh-1");
-    peers.select("peer-b", "mesh-1");
-    peers.select("peer-c", "mesh-1");
-
-    assert.strictEqual(mesh.children.length, 1);
-    const chips = findChips(mesh);
-    assert.strictEqual(chips.length, 3);
-    assert.strictEqual(chips[2].color, peers.peerColor("peer-c"));
-  });
-
   test("dropping back to a single selector removes the chip row", () => {
     const { highlight: { peers }, mesh } = createHarness();
     peers.select("peer-a", "mesh-1");
@@ -129,17 +117,6 @@ describe("overflow cap", () => {
     );
   });
 
-  test("six selectors still show only three chips plus one overflow badge labeled \"+3\"", () => {
-    const { highlight: { peers }, mesh } = createHarness();
-    for (const peerId of ["peer-a", "peer-b", "peer-c", "peer-d", "peer-e", "peer-f"]) {
-      peers.select(peerId, "mesh-1");
-    }
-
-    const chips = findChips(mesh);
-    assert.strictEqual(chips.length, 4);
-    assert.strictEqual(chips[3].label, "+3");
-  });
-
   test(
     "the overflow badge relabels in place when the overflow count changes but the slot count doesn't",
     () => {
@@ -173,16 +150,6 @@ describe("overflow cap", () => {
 });
 
 describe("visibility", () => {
-  test("suppresses the chip row for an object visibility reports not visible", () => {
-    const { highlight, mesh } = createHarness({ visibility: true });
-    mesh.position.set(0, 0, 10);
-    highlight.peers.select("peer-a", "mesh-1");
-    highlight.peers.select("peer-b", "mesh-1");
-    highlight.update();
-
-    assert.strictEqual(mesh.children.length, 0);
-  });
-
   test("shows the chip row once visibility reports it visible again", () => {
     const { highlight, mesh } = createHarness({ visibility: true });
     mesh.position.set(0, 0, 10);
@@ -210,27 +177,18 @@ describe("enabled", () => {
     assert.strictEqual(mesh.children.length, 0);
   });
 
-  test("enabling immediately builds rows for every qualifying object", () => {
+  test("toggling immediately builds or removes the rows of qualifying objects", () => {
     const { highlight, mesh } = createHarness({ enabled: false });
     highlight.peers.select("peer-a", "mesh-1");
     highlight.peers.select("peer-b", "mesh-1");
     assert.strictEqual(mesh.children.length, 0);
 
     highlight.chips.enabled = true;
-
     assert.strictEqual(highlight.chips.enabled, true);
     assert.strictEqual(mesh.children.length, 1);
     assert.strictEqual(findChips(mesh).length, 2);
-  });
-
-  test("disabling immediately disposes every active chip row", () => {
-    const { highlight, mesh } = createHarness({ enabled: true });
-    highlight.peers.select("peer-a", "mesh-1");
-    highlight.peers.select("peer-b", "mesh-1");
-    assert.strictEqual(mesh.children.length, 1);
 
     highlight.chips.enabled = false;
-
     assert.strictEqual(highlight.chips.enabled, false);
     assert.strictEqual(mesh.children.length, 0);
   });

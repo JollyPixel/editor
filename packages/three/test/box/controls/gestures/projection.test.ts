@@ -22,42 +22,22 @@ function rayFrom(
 }
 
 describe("closestPointOnAxis", () => {
-  test("projects a perpendicular ray onto the axis", () => {
+  test("follows the pointer along the axis, keeping the other components", () => {
     const target = new THREE.Vector3();
-    const projected = closestPointOnAxis(
-      rayFrom([0, 5, 0], [0, -1, 0]),
-      new THREE.Vector3(2, 0, 0),
-      kXAxis,
-      target
-    );
 
-    assert.equal(projected, true);
-    assert.ok(target.distanceTo(new THREE.Vector3(0, 0, 0)) < 1e-9);
-  });
+    for (const x of [0, 7]) {
+      const projected = closestPointOnAxis(
+        rayFrom([x, 5, 0], [0, -1, 0]),
+        new THREE.Vector3(2, 3, 4),
+        kXAxis,
+        target
+      );
 
-  test("follows the pointer along the axis", () => {
-    const target = new THREE.Vector3();
-    closestPointOnAxis(
-      rayFrom([7, 5, 0], [0, -1, 0]),
-      new THREE.Vector3(2, 0, 0),
-      kXAxis,
-      target
-    );
-
-    assert.ok(Math.abs(target.x - 7) < 1e-9);
-  });
-
-  test("keeps the axis' other components", () => {
-    const target = new THREE.Vector3();
-    closestPointOnAxis(
-      rayFrom([0, 5, 0], [0, -1, 0]),
-      new THREE.Vector3(2, 3, 4),
-      kXAxis,
-      target
-    );
-
-    assert.equal(target.y, 3);
-    assert.equal(target.z, 4);
+      assert.equal(projected, true);
+      assert.ok(Math.abs(target.x - x) < 1e-9);
+      assert.equal(target.y, 3);
+      assert.equal(target.z, 4);
+    }
   });
 
   test("rejects a ray parallel to the axis, leaving the target untouched", () => {
@@ -73,28 +53,20 @@ describe("closestPointOnAxis", () => {
     assert.deepEqual(target.toArray(), [42, 42, 42]);
   });
 
-  test("rejects a grazing ray, where the projection would diverge", () => {
-    const target = new THREE.Vector3();
-    const projected = closestPointOnAxis(
-      rayFrom([0, 5, 0], [1, 0.02, 0]),
-      new THREE.Vector3(2, 0, 0),
-      kXAxis,
-      target
-    );
-
-    assert.equal(projected, false);
-  });
-
-  test("accepts a ten degree angle", () => {
+  test("accepts a ten degree angle but rejects a grazing ray, where it would diverge", () => {
     const angle = THREE.MathUtils.degToRad(10);
-    const target = new THREE.Vector3();
-    const projected = closestPointOnAxis(
-      rayFrom([0, 5, 0], [Math.cos(angle), Math.sin(angle), 0]),
-      new THREE.Vector3(2, 0, 0),
-      kXAxis,
-      target
-    );
+    function project(
+      direction: [number, number, number]
+    ): boolean {
+      return closestPointOnAxis(
+        rayFrom([0, 5, 0], direction),
+        new THREE.Vector3(2, 0, 0),
+        kXAxis,
+        new THREE.Vector3()
+      );
+    }
 
-    assert.equal(projected, true);
+    assert.equal(project([Math.cos(angle), Math.sin(angle), 0]), true);
+    assert.equal(project([1, 0.02, 0]), false);
   });
 });

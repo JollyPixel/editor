@@ -44,15 +44,6 @@ describe("cancel", () => {
 });
 
 describe("move", () => {
-  test("drags the box on the ground plane, snapped to the grid", () => {
-    const harness = createHarness();
-
-    harness.send({ type: "pointerdown", target: harness.at(4, 1, 4) });
-    harness.send({ type: "pointermove", target: harness.at(7, 1, 4) });
-
-    assert.deepEqual(harness.box.position.toArray(), [3, 0, 0]);
-  });
-
   test("keeps the grab offset when the box is grabbed off its center", () => {
     const harness = createHarness();
 

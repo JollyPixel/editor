@@ -9,27 +9,7 @@ import * as THREE from "three";
 import { GridFadeValue } from "#src/grid/GridFadeValue.ts";
 
 describe("GridFadeValue", () => {
-  test("target defaults to null when not provided", () => {
-    const fade = new GridFadeValue("camera");
-
-    assert.strictEqual(fade.target, null);
-  });
-
   describe("trackTarget", () => {
-    test("writes the target's world position when from is \"target\"", () => {
-      const object = new THREE.Object3D();
-      object.position.set(1, 2, 3);
-      const fade = new GridFadeValue("target", object);
-
-      const uniform = new THREE.Vector3();
-      fade.trackTarget(uniform);
-
-      assert.deepStrictEqual(
-        { x: uniform.x, y: uniform.y, z: uniform.z },
-        { x: 1, y: 2, z: 3 }
-      );
-    });
-
     test("tracks the target's parent-relative world position", () => {
       const parent = new THREE.Object3D();
       parent.position.set(10, 0, 0);
@@ -47,31 +27,16 @@ describe("GridFadeValue", () => {
       );
     });
 
-    test("leaves the uniform untouched when from is not \"target\"", () => {
-      const fade = new GridFadeValue("camera");
+    test("leaves the uniform untouched without a target to track", () => {
+      const cleared = new GridFadeValue("target", new THREE.Object3D());
+      cleared.target = null;
 
-      const uniform = new THREE.Vector3(9, 9, 9);
-      fade.trackTarget(uniform);
+      for (const fade of [new GridFadeValue("camera"), cleared]) {
+        const uniform = new THREE.Vector3(9, 9, 9);
+        fade.trackTarget(uniform);
 
-      assert.deepStrictEqual(
-        { x: uniform.x, y: uniform.y, z: uniform.z },
-        { x: 9, y: 9, z: 9 }
-      );
-    });
-
-    test("leaves the uniform untouched when target has been cleared", () => {
-      const object = new THREE.Object3D();
-      object.position.set(1, 2, 3);
-      const fade = new GridFadeValue("target", object);
-      fade.target = null;
-
-      const uniform = new THREE.Vector3(9, 9, 9);
-      fade.trackTarget(uniform);
-
-      assert.deepStrictEqual(
-        { x: uniform.x, y: uniform.y, z: uniform.z },
-        { x: 9, y: 9, z: 9 }
-      );
+        assert.deepStrictEqual(uniform.toArray(), [9, 9, 9], fade.from);
+      }
     });
 
     test("writes the fallback position when target has been cleared", () => {

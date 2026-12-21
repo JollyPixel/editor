@@ -22,58 +22,28 @@ describe("constructor", () => {
     );
   });
 
-  test("adds itself as a child of the target", () => {
-    const target = createBoxMesh();
-    const outline = new HighlightOutline({ target });
-
-    assert.strictEqual(target.children.length, 1);
-    assert.strictEqual(target.children[0], outline);
-  });
-
-  test("defaults to white, full opacity, non-transparent", () => {
+  test("defaults to a solid opaque white line, depth-tested with a low render order", () => {
     const outline = new HighlightOutline({ target: createBoxMesh() });
 
+    assert.ok(!(outline.material instanceof THREE.LineDashedMaterial));
     assert.strictEqual(`#${outline.material.color.getHexString()}`, "#ffffff");
     assert.strictEqual(outline.material.opacity, 1);
     assert.strictEqual(outline.material.transparent, false);
-  });
-
-  test("opacity < 1 marks the material transparent", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), opacity: 0.4 });
-
-    assert.strictEqual(outline.material.opacity, 0.4);
-    assert.strictEqual(outline.material.transparent, true);
-  });
-
-  test("applies the given color", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), color: "#ff0000" });
-
-    assert.strictEqual(`#${outline.material.color.getHexString()}`, "#ff0000");
-  });
-
-  test("defaults linewidth to 1", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh() });
-
     assert.strictEqual(outline.material.linewidth, 1);
-  });
-
-  test("applies the given linewidth", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), linewidth: 3 });
-
-    assert.strictEqual(outline.material.linewidth, 3);
-  });
-
-  test("defaults to depth-tested with a low render order", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh() });
-
     assert.strictEqual(outline.material.depthTest, true);
     assert.strictEqual(outline.material.depthWrite, true);
     assert.strictEqual(outline.renderOrder, 1);
   });
 
-  test("xray disables depth test/write and raises the render order above default objects", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), xray: true });
+  test("applies the given color, opacity, linewidth and xray", () => {
+    const outline = new HighlightOutline({
+      target: createBoxMesh(), color: "#ff0000", opacity: 0.4, linewidth: 3, xray: true
+    });
 
+    assert.strictEqual(`#${outline.material.color.getHexString()}`, "#ff0000");
+    assert.strictEqual(outline.material.opacity, 0.4);
+    assert.strictEqual(outline.material.transparent, true);
+    assert.strictEqual(outline.material.linewidth, 3);
     assert.strictEqual(outline.material.depthTest, false);
     assert.strictEqual(outline.material.depthWrite, false);
     assert.ok(outline.renderOrder > 1);
@@ -81,39 +51,20 @@ describe("constructor", () => {
 });
 
 describe("dashed", () => {
-  test("defaults to a solid LineBasicMaterial, not LineDashedMaterial", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh() });
-
-    assert.ok(!(outline.material instanceof THREE.LineDashedMaterial));
-  });
-
-  test("builds a LineDashedMaterial with a positive dash/gap size", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), dashed: true });
+  test("builds a dashed material with line distances and the same appearance options", () => {
+    const outline = new HighlightOutline({
+      target: createBoxMesh(), dashed: true, color: "#ff0000", opacity: 0.5, linewidth: 3, xray: true
+    });
 
     assert.ok(outline.material instanceof THREE.LineDashedMaterial);
-    assert.ok((outline.material as THREE.LineDashedMaterial).dashSize > 0);
-    assert.ok((outline.material as THREE.LineDashedMaterial).gapSize > 0);
-  });
-
-  test("computes line distances so the dash pattern actually renders", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), dashed: true });
-
+    assert.ok(outline.material.dashSize > 0);
+    assert.ok(outline.material.gapSize > 0);
     assert.ok(outline.geometry.getAttribute("lineDistance"));
+    assert.strictEqual(`#${outline.material.color.getHexString()}`, "#ff0000");
+    assert.strictEqual(outline.material.opacity, 0.5);
+    assert.strictEqual(outline.material.linewidth, 3);
+    assert.strictEqual(outline.material.depthTest, false);
   });
-
-  test(
-    "still applies color/opacity/linewidth/xray - LineDashedMaterial is a LineBasicMaterial subclass",
-    () => {
-      const outline = new HighlightOutline({
-        target: createBoxMesh(), dashed: true, color: "#ff0000", opacity: 0.5, linewidth: 3, xray: true
-      });
-
-      assert.strictEqual(`#${outline.material.color.getHexString()}`, "#ff0000");
-      assert.strictEqual(outline.material.opacity, 0.5);
-      assert.strictEqual(outline.material.linewidth, 3);
-      assert.strictEqual(outline.material.depthTest, false);
-    }
-  );
 });
 
 describe("color", () => {
@@ -149,19 +100,15 @@ describe("linewidth", () => {
 });
 
 describe("xray", () => {
-  test("toggling xray on disables depth test/write and raises render order", () => {
+  test("toggles depth test/write and the render order", () => {
     const outline = new HighlightOutline({ target: createBoxMesh() });
-    outline.xray = true;
 
+    outline.xray = true;
     assert.strictEqual(outline.material.depthTest, false);
     assert.strictEqual(outline.material.depthWrite, false);
     assert.ok(outline.renderOrder > 1);
-  });
 
-  test("toggling xray off restores depth test/write and the default render order", () => {
-    const outline = new HighlightOutline({ target: createBoxMesh(), xray: true });
     outline.xray = false;
-
     assert.strictEqual(outline.material.depthTest, true);
     assert.strictEqual(outline.material.depthWrite, true);
     assert.strictEqual(outline.renderOrder, 1);

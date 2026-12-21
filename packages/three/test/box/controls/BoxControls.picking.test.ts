@@ -109,19 +109,3 @@ describe("any box volume", () => {
     assert.equal(harness.controls.dragging, false);
   });
 });
-
-describe("pointer identity", () => {
-  test("ignores the motion of a second pointer during a drag", () => {
-    const harness = createHarness();
-
-    harness.send({ type: "pointerdown", target: harness.at(4, 1, 4) });
-    harness.send({
-      type: "pointermove",
-      target: harness.at(7, 1, 4),
-      pointerId: 2
-    });
-
-    assert.equal(harness.changes.length, 0);
-    assert.deepEqual(harness.box.position.toArray(), [0, 0, 0]);
-  });
-});

@@ -130,39 +130,31 @@ describe("cloneWith()", () => {
     assert.strictEqual(derived.offset, 2);
   });
 
-  test("merges a nested group instead of replacing it", () => {
+  test("merges nested groups into a copy, leaving the source grid untouched", () => {
     const grid = new Grid({
       cell: {
         style: "lines",
         size: 3,
         thickness: 4
-      }
-    });
-    const derived = grid.cloneWith({ cell: { style: "cross" } });
-
-    assert.strictEqual(derived.cellStyle.value, "cross");
-    assert.strictEqual(derived.cellSize, 3);
-    assert.strictEqual(derived.cellThickness, 4);
-  });
-
-  test("preserves section visibility when overriding another section option", () => {
-    const grid = new Grid({
+      },
       section: {
         show: false,
         size: 8
       }
     });
-    const derived = grid.cloneWith({ section: { size: 12 } });
 
+    const derived = grid.cloneWith({
+      cell: { style: "cross" },
+      section: { size: 12 }
+    });
+
+    assert.strictEqual(derived.cellStyle.value, "cross");
+    assert.strictEqual(derived.cellSize, 3);
+    assert.strictEqual(derived.cellThickness, 4);
     assert.strictEqual(derived.showSection, false);
     assert.strictEqual(derived.sectionSize, 12);
-  });
-
-  test("leaves the source grid untouched", () => {
-    const grid = new Grid({ cell: { size: 3 } });
-    grid.cloneWith({ cell: { size: 9 } });
-
-    assert.strictEqual(grid.cellSize, 3);
+    assert.strictEqual(grid.cellStyle.value, "lines");
+    assert.strictEqual(grid.sectionSize, 8);
   });
 
   test("keeps the fade target across a rebuild", () => {

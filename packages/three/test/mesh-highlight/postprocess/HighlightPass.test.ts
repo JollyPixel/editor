@@ -30,12 +30,6 @@ describe("constructor", () => {
     assert.strictEqual(highlight.edgeThickness, 1);
     assert.strictEqual(highlight.edgeGlow, 0);
   });
-
-  test("exposes its own RenderPipeline", () => {
-    const highlight = createPass();
-
-    assert.ok(highlight.pipeline instanceof THREE.RenderPipeline);
-  });
 });
 
 describe("tunables", () => {

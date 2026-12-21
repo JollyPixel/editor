@@ -115,34 +115,22 @@ describe("remote peers", () => {
     assert.equal(requests, 3);
   });
 
-  test("reads back the last pose applied to a peer", () => {
+  test("reads back a copy of the last pose applied to a peer", () => {
     const { room, sync } = setup();
-    joinPeer(room, "alice", { frustum: pose(1) });
-    sync.attach(new THREE.Object3D());
-
-    room.emitPresence("alice", {
-      frustum: {
-        position: { x: 4, y: 5, z: 6 },
-        quaternion: { x: 0, y: 1, z: 0, w: 0 }
-      }
-    });
-
-    assert.deepEqual(sync.peerPose("alice"), {
+    const latest = {
       position: { x: 4, y: 5, z: 6 },
       quaternion: { x: 0, y: 1, z: 0, w: 0 }
-    });
-  });
-
-  test("copies the pose it reads back", () => {
-    const { room, sync } = setup();
+    };
     joinPeer(room, "alice", { frustum: pose(1) });
     sync.attach(new THREE.Object3D());
 
+    room.emitPresence("alice", { frustum: structuredClone(latest) });
     const first = sync.peerPose("alice");
     assert.ok(first);
-    (first.position as { x: number; }).x = 99;
+    assert.deepEqual(first, latest);
 
-    assert.equal(sync.peerPose("alice")?.position.x, 1);
+    (first.position as { x: number; }).x = 99;
+    assert.deepEqual(sync.peerPose("alice"), latest);
   });
 
   test("has no pose for an unknown peer", () => {

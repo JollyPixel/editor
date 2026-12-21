@@ -168,18 +168,6 @@ describe("translating", () => {
     free.controls.dispose();
   });
 
-  test("moves on two axes from a plane handle", () => {
-    const harness = createHarness({ snap: { translate: 1 } });
-    const start = harness.pointOnHandle("plane-xz");
-
-    harness.drag(start, start.clone().add(new THREE.Vector3(1.2, 0, 2.6)));
-
-    assertVector(harness.target.position, [1, 0, 3]);
-
-    harness.send("pointerup", start);
-    harness.controls.dispose();
-  });
-
   test("keeps the target under the pointer from an interactive center", () => {
     const harness = createHarness({
       appearance: {

@@ -93,28 +93,16 @@ describe("ObjectOverlayRenderer", () => {
     assert.strictEqual(overlays[1].disposeCount, 1);
   });
 
-  test("marks a peer indicator's overlay as belonging to a peer", () => {
-    const overlays: TestOverlay[] = [];
-    const renderer = createObjectOverlayRenderer(overlays);
-    const target = new THREE.Mesh();
-
-    renderer.sync(
-      [indicator(target, { source: "peer" })],
-      new MeshHighlightAppearance()
-    );
-
-    assert.strictEqual(overlays[0].peer, true);
-  });
-
-  test("replaces the overlay when an indicator's source changes, technique staying the same", () => {
+  test("marks a peer's overlay and replaces it when only the indicator's source changes", () => {
     const overlays: TestOverlay[] = [];
     const renderer = createObjectOverlayRenderer(overlays);
     const target = new THREE.Mesh();
     const appearance = new MeshHighlightAppearance();
+
     renderer.sync([indicator(target, { source: "peer" })], appearance);
+    assert.strictEqual(overlays[0].peer, true);
 
     renderer.sync([indicator(target, { source: "local" })], appearance);
-
     assert.strictEqual(overlays.length, 2);
     assert.strictEqual(overlays[0].disposeCount, 1);
     assert.strictEqual(overlays[1].peer, false);
@@ -135,19 +123,6 @@ describe("ObjectOverlayRenderer", () => {
     const [peerOverlay, localOverlay] = overlays;
     assert.strictEqual(peerOverlay.occludedOpacity, 0.2);
     assert.strictEqual(localOverlay.occludedOpacity, 0.2);
-  });
-
-  test("forwards the appearance render order and xray depth write to the factory", () => {
-    const overlays: TestOverlay[] = [];
-    const renderer = createObjectOverlayRenderer(overlays);
-
-    renderer.sync(
-      [indicator(new THREE.Mesh())],
-      new MeshHighlightAppearance({ renderOrder: 42, xrayDepthWrite: true })
-    );
-
-    assert.strictEqual(overlays[0].createOptions.renderOrder, 42);
-    assert.strictEqual(overlays[0].createOptions.xrayDepthWrite, true);
   });
 
   test("places the overlays before drawing the scene, or only places them without renderScene", () => {

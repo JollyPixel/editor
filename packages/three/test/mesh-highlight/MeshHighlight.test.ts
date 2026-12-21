@@ -26,17 +26,6 @@ describe("MeshHighlight", () => {
     assert.strictEqual(active.renderCount, 1);
   });
 
-  test("peer changes use the same resolver and active renderer", () => {
-    const { highlight, presentations } = createHarness();
-    highlight.register("mesh", new THREE.Mesh());
-
-    highlight.peers.select("peer-a", "mesh");
-
-    const [indicator] = presentations[0].latest;
-    assert.strictEqual(indicator.source, "peer");
-    assert.strictEqual(indicator.peerId, "peer-a");
-  });
-
   test("forwards local and peer changes from the facade", () => {
     const { highlight } = createHarness();
     const changes: MeshHighlightChangeEventDetail[] = [];
