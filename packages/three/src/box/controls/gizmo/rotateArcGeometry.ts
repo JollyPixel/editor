@@ -47,7 +47,11 @@ export function createRotateArcGeometry(
     .applyQuaternion(
       kQuaternion.setFromUnitVectors(
         AXIS_DIRECTION.y,
-        arcTangent(tip, direction, kTangent)
+        kTangent.set(
+          direction * Math.sin(tip),
+          0,
+          -direction * Math.cos(tip)
+        )
       )
     )
     .translate(
@@ -91,16 +95,4 @@ function createArc(
   )
     .rotateX(Math.PI / 2)
     .rotateY(-from);
-}
-
-function arcTangent(
-  angle: number,
-  direction: AxisSign,
-  target: THREE.Vector3
-): THREE.Vector3 {
-  return target.set(
-    direction * Math.sin(angle),
-    0,
-    -direction * Math.cos(angle)
-  );
 }

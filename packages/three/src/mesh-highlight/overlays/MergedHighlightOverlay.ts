@@ -31,8 +31,28 @@ export class MergedHighlightOverlay {
   ) {
     const { parent, targets, color, opacity = 1, linewidth = 1, xray = false } = options;
 
-    this.object = buildMergedOutline(targets, { color, opacity, linewidth, xray });
+    const outlines = targets.map((target) => {
+      target.updateWorldMatrix(true, false);
 
+      return new THREE.EdgesGeometry(target.geometry)
+        .applyMatrix4(target.matrixWorld);
+    });
+    const merged = mergeGeometries(outlines, false);
+    for (const outline of outlines) {
+      outline.dispose();
+    }
+
+    this.object = new THREE.LineSegments(
+      merged,
+      new THREE.LineBasicMaterial({
+        color,
+        transparent: opacity < 1,
+        opacity,
+        linewidth,
+        depthTest: !xray,
+        depthWrite: !xray
+      })
+    );
     this.object.renderOrder = xray ? kXrayRenderOrder : 1;
     parent.add(this.object);
   }
@@ -42,55 +62,4 @@ export class MergedHighlightOverlay {
     this.object.geometry.dispose();
     this.object.material.dispose();
   }
-}
-
-interface BuildMergedOutlineOptions {
-  color: THREE.ColorRepresentation;
-  opacity: number;
-  linewidth: number;
-  xray: boolean;
-}
-
-function buildMergedOutline(
-  targets: THREE.Mesh[],
-  options: BuildMergedOutlineOptions
-): THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> {
-  const { color, opacity, linewidth, xray } = options;
-
-  const merged = mergeWorldGeometries(
-    targets,
-    (target) => new THREE.EdgesGeometry(target.geometry)
-  );
-
-  return new THREE.LineSegments(
-    merged,
-    new THREE.LineBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      linewidth,
-      depthTest: !xray,
-      depthWrite: !xray
-    })
-  );
-}
-
-function mergeWorldGeometries(
-  targets: THREE.Mesh[],
-  perTarget: (target: THREE.Mesh) => THREE.BufferGeometry
-): THREE.BufferGeometry {
-  const geometries = targets.map((target) => {
-    target.updateWorldMatrix(true, false);
-    const geometry = perTarget(target);
-    geometry.applyMatrix4(target.matrixWorld);
-
-    return geometry;
-  });
-
-  const merged = mergeGeometries(geometries, false);
-  for (const geometry of geometries) {
-    geometry.dispose();
-  }
-
-  return merged;
 }

@@ -33,6 +33,11 @@ const kPlaneRotation: Readonly<Record<Axis, THREE.Euler>> = {
   y: new THREE.Euler(-Math.PI / 2, 0, 0),
   z: new THREE.Euler(0, 0, 0)
 };
+const kPlaneExtent: Readonly<Record<Axis, readonly [Axis, Axis]>> = {
+  x: ["z", "y"],
+  y: ["x", "z"],
+  z: ["x", "y"]
+};
 
 const kFrom = new THREE.Vector3();
 const kAnchor = new THREE.Vector3();
@@ -189,7 +194,16 @@ export class BoxFlipHandles extends THREE.Object3D {
     kAnchor[axis] += sign * reach * scale;
     chip.position.copy(kAnchor);
     chip.scale.set(kChipSize * scale, kChipSize * scale, 1);
-    chip.material.rotation = screenAngle(view, kAnchor, axis);
+
+    const from = view.toWorld(kAnchor, kFrom).project(view.camera);
+    const to = view.toWorld(
+      kTip.copy(kAnchor).add(AXIS_DIRECTION[axis]),
+      kTip
+    ).project(view.camera);
+    chip.material.rotation = Math.atan2(
+      to.y - from.y,
+      (to.x - from.x) * cameraAspect(view.camera)
+    );
   }
 
   #placePlane(
@@ -198,42 +212,12 @@ export class BoxFlipHandles extends THREE.Object3D {
   ): void {
     this.#plane.position.copy(size).multiplyScalar(0.5);
 
-    const [width, height] = planeExtent(axis);
+    const [width, height] = kPlaneExtent[axis];
     this.#plane.scale.set(
       size[width] + (kPlaneMargin * 2),
       size[height] + (kPlaneMargin * 2),
       1
     );
-  }
-}
-
-function screenAngle(
-  view: BoxView,
-  local: THREE.Vector3,
-  axis: Axis
-): number {
-  const from = view.toWorld(local, kFrom).project(view.camera);
-  const to = view.toWorld(
-    kTip.copy(local).add(AXIS_DIRECTION[axis]),
-    kTip
-  ).project(view.camera);
-
-  return Math.atan2(
-    to.y - from.y,
-    (to.x - from.x) * cameraAspect(view.camera)
-  );
-}
-
-function planeExtent(
-  axis: Axis
-): [Axis, Axis] {
-  switch (axis) {
-    case "x":
-      return ["z", "y"];
-    case "y":
-      return ["x", "z"];
-    default:
-      return ["x", "y"];
   }
 }
 

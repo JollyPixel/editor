@@ -104,7 +104,15 @@ export class ScaleGesture {
         context.origin
       );
       axes = AXES;
-      measureFrom = () => growDirectionMeasure(context);
+      measureFrom = () => {
+        return {
+          kind: "offset",
+          direction: new THREE.Vector3(1, 1, 0)
+            .normalize()
+            .applyQuaternion(context.cameraQuaternion),
+          size: context.size
+        };
+      };
     }
     else {
       return null;
@@ -228,17 +236,5 @@ function extentMeasure(
     kind: "offset",
     direction: direction.clone().multiplyScalar(Math.sign(reach)),
     size: extent
-  };
-}
-
-function growDirectionMeasure(
-  context: GestureContext
-): ScaleMeasure {
-  return {
-    kind: "offset",
-    direction: new THREE.Vector3(1, 1, 0)
-      .normalize()
-      .applyQuaternion(context.cameraQuaternion),
-    size: context.size
   };
 }

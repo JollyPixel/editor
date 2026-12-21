@@ -60,7 +60,14 @@ export function frustumLinePoints(
     ]);
   }
   if (options.up) {
-    points.push(...upTriangle(far));
+    const { topRight, bottomRight } = far;
+    const halfBase = topRight.x * kUpHalfBaseRatio;
+    const height = topRight.y - bottomRight.y;
+    const baseY = topRight.y + height * kUpGapRatio;
+    const left = new THREE.Vector3(-halfBase, baseY, topRight.z);
+    const right = new THREE.Vector3(halfBase, baseY, topRight.z);
+    const tip = new THREE.Vector3(0, baseY + height * kUpHeightRatio, topRight.z);
+    points.push(left, right, right, tip, tip, left);
   }
 
   return points;
@@ -93,25 +100,5 @@ function rectangleEdges(
     topRight, bottomRight,
     bottomRight, bottomLeft,
     bottomLeft, topLeft
-  ];
-}
-
-function upTriangle(
-  rectangle: FrustumRectangle
-): THREE.Vector3[] {
-  const { topLeft, topRight, bottomRight } = rectangle;
-  const halfWidth = topRight.x;
-  const height = topRight.y - bottomRight.y;
-  const baseY = topRight.y + height * kUpGapRatio;
-  const z = topLeft.z;
-
-  const left = new THREE.Vector3(-halfWidth * kUpHalfBaseRatio, baseY, z);
-  const right = new THREE.Vector3(halfWidth * kUpHalfBaseRatio, baseY, z);
-  const tip = new THREE.Vector3(0, baseY + height * kUpHeightRatio, z);
-
-  return [
-    left, right,
-    right, tip,
-    tip, left
   ];
 }

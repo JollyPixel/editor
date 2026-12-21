@@ -7,14 +7,13 @@ import {
   AXIS_DIRECTION
 } from "../../../common/math/axes.ts";
 import { RotateGesture } from "../../../common/interaction/RotateGesture.ts";
-import {
-  snapQuarterTurns,
-  unwrapAngle
-} from "./quarterTurns.ts";
 
 // CONSTANTS
 const kMinRadius = 0.5;
 const kClickTravel = 4;
+const kFullTurn = Math.PI * 2;
+const kQuarterTurn = Math.PI / 2;
+const kDeadBand = 0.1;
 
 export interface RotateDragOptions {
   ray: THREE.Ray;
@@ -86,9 +85,16 @@ export class RotateDrag {
       return [];
     }
 
-    this.#angle = this.#gesture.angular ? unwrapAngle(this.#angle, angle) : angle;
+    const fullTurns = this.#gesture.angular ?
+      Math.round((this.#angle - angle) / kFullTurn) :
+      0;
+    this.#angle = angle + (kFullTurn * fullTurns);
 
-    const turns = snapQuarterTurns(this.#angle, this.#turns);
+    const offset = this.#angle - (this.#turns * kQuarterTurn);
+    const inDeadBand = Math.abs(offset) <= (kQuarterTurn / 2) + kDeadBand;
+    const turns = inDeadBand ?
+      this.#turns :
+      Math.round(this.#angle / kQuarterTurn);
     const steps: AxisSign[] = [];
     while (this.#turns !== turns) {
       const step: AxisSign = turns > this.#turns ? 1 : -1;

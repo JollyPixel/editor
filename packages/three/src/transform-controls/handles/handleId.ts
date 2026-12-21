@@ -22,13 +22,6 @@ export function handleKey(
   }
 }
 
-export function sameHandle(
-  left: TransformHandle,
-  right: TransformHandle
-): boolean {
-  return handleKey(left) === handleKey(right);
-}
-
 export function handleAxes(
   handle: TransformHandle
 ): readonly Axis[] {

@@ -132,7 +132,10 @@ export class BoxHandles extends THREE.Object3D {
     policy: BoxResizePolicy
   ) {
     this.#resizeAxes = policy;
-    this.#activeCount = activeSlotCount(policy);
+    const slotCount = axisPolicyIncludes(policy, "y") ?
+      kSlots.length :
+      kGroundSlotCount;
+    this.#activeCount = policy === "none" ? 0 : slotCount;
     this.#arrows.count = this.#activeCount;
     this.#pickers.count = this.#activeCount;
   }
@@ -207,14 +210,4 @@ export class BoxHandles extends THREE.Object3D {
       this.#arrows.instanceColor.needsUpdate = true;
     }
   }
-}
-
-function activeSlotCount(
-  policy: BoxResizePolicy
-): number {
-  if (policy === "none") {
-    return 0;
-  }
-
-  return axisPolicyIncludes(policy, "y") ? kSlots.length : kGroundSlotCount;
 }

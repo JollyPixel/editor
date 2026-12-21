@@ -73,7 +73,10 @@ function computeMiterNormals(
     kFaceNormal.normalize();
 
     vertices.forEach((vertex, corner) => {
-      const weight = cornerAngle(corner);
+      const origin = kCorners[corner];
+      kEdgeA.subVectors(kCorners[(corner + 1) % 3], origin);
+      kEdgeB.subVectors(kCorners[(corner + 2) % 3], origin);
+      const weight = kEdgeA.angleTo(kEdgeB);
       accumulate(systems, sums, vertex, weight);
       weights[vertex] += weight;
     });
@@ -86,16 +89,6 @@ function computeMiterNormals(
   }
 
   return normals;
-}
-
-function cornerAngle(
-  corner: number
-): number {
-  const origin = kCorners[corner];
-  kEdgeA.subVectors(kCorners[(corner + 1) % 3], origin);
-  kEdgeB.subVectors(kCorners[(corner + 2) % 3], origin);
-
-  return kEdgeA.angleTo(kEdgeB);
 }
 
 function accumulate(

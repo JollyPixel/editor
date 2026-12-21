@@ -39,7 +39,6 @@ import type {
 } from "./types.ts";
 import {
   finite,
-  optionalStep,
   positive
 } from "./validation.ts";
 
@@ -253,10 +252,12 @@ export class TransformControls extends THREE.Controls<
   set snap(
     snap: TransformSnapOptions
   ) {
+    const { rotate = null } = snap;
+
     this.#snap = {
       translate: resolveStep(snap.translate ?? null, "snap.translate"),
       grid: resolveGrid(snap.grid ?? null, "snap.grid"),
-      rotate: optionalStep(snap.rotate, "snap.rotate"),
+      rotate: rotate === null ? null : positive(rotate, "snap.rotate"),
       scale: resolveStep(snap.scale ?? null, "snap.scale"),
       scaleGrid: resolveGrid(snap.scaleGrid ?? null, "snap.scaleGrid")
     };

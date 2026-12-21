@@ -3,10 +3,9 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { markHighlightOverlay } from "./HighlightOverlay.ts";
-import {
-  writeOuterColor,
-  type SilhouetteGeometry,
-  type SilhouetteRings
+import type {
+  SilhouetteGeometry,
+  SilhouetteRings
 } from "./silhouetteGeometry.ts";
 
 // CONSTANTS
@@ -97,35 +96,6 @@ export interface HighlightSilhouetteOptions extends SilhouetteAnchorOptions {
 
 type SilhouetteMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
-function defaultRenderOrder(
-  xray: boolean,
-  peer: boolean
-): number {
-  if (xray) {
-    return peer ? kXrayRenderOrder - 1 : kXrayRenderOrder;
-  }
-
-  return peer ? 0 : 1;
-}
-
-function createBackPass(
-  front: SilhouetteMesh,
-  occludedOpacity: number,
-  renderOrder: number
-): SilhouetteMesh {
-  const material = front.material.clone();
-  material.visible = true;
-  material.opacity = occludedOpacity;
-  material.depthFunc = THREE.GreaterDepth;
-  material.depthWrite = false;
-
-  const mesh = new THREE.Mesh(front.geometry, material);
-  mesh.renderOrder = renderOrder;
-  mesh.frustumCulled = false;
-
-  return mesh;
-}
-
 function largestWorldScale(
   target: THREE.Object3D
 ): number {
@@ -174,7 +144,7 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
       linewidth = SILHOUETTE_LINEWIDTH,
       xray = false,
       peer = false,
-      renderOrder = defaultRenderOrder(xray, peer),
+      renderOrder = (xray ? kXrayRenderOrder : 1) - (peer ? 1 : 0),
       innerThickness = 0.02,
       innerColor = "#000000",
       occludedOpacity = opacity,
@@ -227,7 +197,13 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
     color: THREE.ColorRepresentation
   ) {
     this.#rings.color.set(color);
-    writeOuterColor(this.geometry, this.#outerColorStart, this.#rings.color);
+
+    const { r, g, b } = this.#rings.color;
+    const attribute = this.geometry.getAttribute("color");
+    for (let index = this.#outerColorStart; index < attribute.count; index++) {
+      attribute.setXYZ(index, r, g, b);
+    }
+    attribute.needsUpdate = true;
   }
 
   get opacity(): number {
@@ -323,7 +299,15 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
       this.#back.material.opacity = this.#occludedOpacity;
     }
     else {
-      this.#back = createBackPass(this, this.#occludedOpacity, this.#renderOrder);
+      const material = this.material.clone();
+      material.visible = true;
+      material.opacity = this.#occludedOpacity;
+      material.depthFunc = THREE.GreaterDepth;
+      material.depthWrite = false;
+
+      this.#back = new THREE.Mesh(this.geometry, material);
+      this.#back.renderOrder = this.#renderOrder;
+      this.#back.frustumCulled = false;
       this.add(this.#back);
     }
   }
