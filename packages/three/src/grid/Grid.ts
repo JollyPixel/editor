@@ -8,7 +8,10 @@ import {
 } from "./GridPlaneValue.ts";
 import {
   createGridUniforms,
+  buildGridColorNode,
   buildGridMaterial,
+  type GridColorNodeOptions,
+  type GridFeatures,
   type GridStyle,
   type GridFadeFrom,
   type GridUniforms
@@ -39,11 +42,11 @@ const kNumberUniformKeys = [
   "offset"
 ] as const;
 
-const kBooleanUniformKeys = [
+const kFeatureKeys = [
   "hideCellOnSection",
   "showSection",
   "showAxes"
-] as const;
+] as const satisfies ReadonlyArray<keyof GridFeatures>;
 
 export interface GridCellOptions {
   /**
@@ -386,13 +389,10 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
       sectionColor: section.color ?? defaults.section.color,
       cellThickness: cell.thickness ?? defaults.cell.thickness,
       sectionThickness: section.thickness ?? defaults.section.thickness,
-      showSection: section.show ?? defaults.section.show,
       crossSize: options.crossSize ?? defaults.crossSize,
-      hideCellOnSection: options.hideCellOnSection ?? defaults.hideCellOnSection,
       hideCellOnSectionFadeWidth: options.hideCellOnSectionFadeWidth ?? defaults.hideCellOnSectionFadeWidth,
       fadeDistance,
       fadeStrength: fadeOptions.strength ?? defaults.fade.strength,
-      showAxes: axes.show ?? defaults.axes.show,
       axisThickness: axes.thickness ?? defaults.axes.thickness,
       xAxisColor: axes.xColor ?? defaults.axes.xColor,
       yAxisColor: axes.yColor ?? defaults.axes.yColor,
@@ -403,13 +403,22 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
       fadeOptions.from ?? defaults.fade.from,
       fadeOptions.target
     );
-    const material = buildGridMaterial({
+    const features: GridFeatures = {
+      hideCellOnSection: options.hideCellOnSection ?? defaults.hideCellOnSection,
+      showSection: section.show ?? defaults.section.show,
+      showAxes: axes.show ?? defaults.axes.show
+    };
+    const colorNodeOptions: GridColorNodeOptions = {
       plane: plane.value,
       cellStyle: cellStyle.value,
       sectionStyle: sectionStyle.value,
       uniforms,
       fadeFrom: fade.from,
       infiniteGrid,
+      features
+    };
+    const material = buildGridMaterial({
+      ...colorNodeOptions,
       doubleSided
     });
 
@@ -442,11 +451,16 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
       });
     }
 
-    for (const key of kBooleanUniformKeys) {
+    for (const key of kFeatureKeys) {
       Object.defineProperty(this, key, {
-        get: () => uniforms[key].value !== 0,
+        get: () => features[key],
         set: (value: boolean) => {
-          uniforms[key].value = value ? 1 : 0;
+          if (value === features[key]) {
+            return;
+          }
+          features[key] = value;
+          material.colorNode = buildGridColorNode(colorNodeOptions);
+          material.needsUpdate = true;
         },
         enumerable: true
       });

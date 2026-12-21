@@ -39,6 +39,22 @@ describe("accessors", () => {
     }
   });
 
+  test("rebuilds its material only when a boolean property changes", () => {
+    for (const property of ["showAxes", "showSection", "hideCellOnSection"] as const) {
+      const grid = new Grid();
+      const { material } = grid;
+      assert.ok(!Array.isArray(material));
+      const { version } = material;
+
+      const current = grid[property];
+      grid[property] = current;
+      assert.strictEqual(material.version, version, property);
+
+      grid[property] = !grid[property];
+      assert.strictEqual(material.version, version + 1, property);
+    }
+  });
+
   test("enabled and visible mirror each other", () => {
     const grid = new Grid();
 

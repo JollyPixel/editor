@@ -52,13 +52,10 @@ export interface GridUniformOptions {
   sectionColor: THREE.ColorRepresentation;
   cellThickness: number;
   sectionThickness: number;
-  showSection: boolean;
   crossSize: number;
-  hideCellOnSection: boolean;
   hideCellOnSectionFadeWidth: number;
   fadeDistance: number;
   fadeStrength: number;
-  showAxes: boolean;
   axisThickness: number;
   xAxisColor: THREE.ColorRepresentation;
   yAxisColor: THREE.ColorRepresentation;
@@ -76,13 +73,10 @@ export function createGridUniforms(
     sectionColor: uniform(new THREE.Color(options.sectionColor)),
     cellThickness: uniform(options.cellThickness, "float"),
     sectionThickness: uniform(options.sectionThickness, "float"),
-    showSection: uniform(options.showSection ? 1 : 0, "float"),
     crossSize: uniform(options.crossSize, "float"),
-    hideCellOnSection: uniform(options.hideCellOnSection ? 1 : 0, "float"),
     hideCellOnSectionFadeWidth: uniform(options.hideCellOnSectionFadeWidth, "float"),
     fadeDistance: uniform(options.fadeDistance, "float"),
     fadeStrength: uniform(options.fadeStrength, "float"),
-    showAxes: uniform(options.showAxes ? 1 : 0, "float"),
     axisThickness: uniform(options.axisThickness, "float"),
     xAxisColor: uniform(new THREE.Color(options.xAxisColor)),
     yAxisColor: uniform(new THREE.Color(options.yAxisColor)),
@@ -313,19 +307,29 @@ function buildInfiniteWorldHit(
   return cameraPosition.add(rayDir.mul(t));
 }
 
-export interface BuildGridMaterialOptions {
+export interface GridFeatures {
+  hideCellOnSection: boolean;
+  showSection: boolean;
+  showAxes: boolean;
+}
+
+export interface GridColorNodeOptions {
   plane: GridPlane;
   cellStyle: GridStyle;
   sectionStyle: GridStyle;
   uniforms: GridUniforms;
   fadeFrom: GridFadeFrom;
   infiniteGrid: boolean;
+  features: GridFeatures;
+}
+
+export interface BuildGridMaterialOptions extends GridColorNodeOptions {
   doubleSided: boolean;
 }
 
-export function buildGridMaterial(
-  options: BuildGridMaterialOptions
-): THREE.MeshBasicNodeMaterial {
+export function buildGridColorNode(
+  options: GridColorNodeOptions
+): Node<"vec4"> {
   const {
     plane,
     cellStyle,
@@ -333,20 +337,11 @@ export function buildGridMaterial(
     uniforms,
     fadeFrom,
     infiniteGrid,
-    doubleSided
+    features
   } = options;
+  const { hideCellOnSection, showSection, showAxes } = features;
 
-  const material = new THREE.MeshBasicNodeMaterial();
-
-  if (infiniteGrid) {
-    material.vertexNode = vec4(
-      positionLocal.xy,
-      float(1),
-      float(1)
-    );
-  }
-
-  const colorNode = Fn(() => {
+  return Fn(() => {
     const positionSource = infiniteGrid ?
       buildInfiniteWorldHit(plane, uniforms) :
       positionWorld;
@@ -371,7 +366,6 @@ export function buildGridMaterial(
       length(vec2(worldDx.y, worldDy.y))
     );
     const worldWidth = abs(worldDx).add(abs(worldDy));
-    const sectionScale = uniforms.cellSize.mul(uniforms.sectionSize);
 
     const fineLine = gridPattern(
       cellStyle,
@@ -380,53 +374,45 @@ export function buildGridMaterial(
       uniforms.cellThickness,
       uniforms.crossSize
     );
-    const sectionLine = gridPattern(
-      sectionStyle,
-      worldUV.div(sectionScale),
-      worldDeriv.div(sectionScale),
-      uniforms.sectionThickness,
-      uniforms.crossSize
-    ).mul(uniforms.showSection);
-
     const fineDeriv = worldWidth.div(uniforms.cellSize);
     const fineFade = saturate(
       float(1).sub(max(fineDeriv.x, fineDeriv.y))
     );
 
-    const cellIndex = worldUV.div(uniforms.cellSize);
-    const sectionLatticeMask = cellStyle === "cross" ?
-      hardLatticeMask(cellIndex, uniforms.sectionSize) :
-      softLatticeMask(
-        cellIndex,
-        uniforms.sectionSize,
-        uniforms.hideCellOnSectionFadeWidth
+    let gridMask: Node<"float"> = fineLine.mul(fineFade);
+    let color: Node<"color"> | Node<"vec3"> = uniforms.cellColor;
+
+    if (showSection) {
+      if (hideCellOnSection) {
+        const cellIndex = worldUV.div(uniforms.cellSize);
+        const sectionLatticeMask = cellStyle === "cross" ?
+          hardLatticeMask(cellIndex, uniforms.sectionSize) :
+          softLatticeMask(
+            cellIndex,
+            uniforms.sectionSize,
+            uniforms.hideCellOnSectionFadeWidth
+          );
+        gridMask = gridMask.mul(float(1).sub(sectionLatticeMask));
+      }
+
+      const sectionScale = uniforms.cellSize.mul(uniforms.sectionSize);
+      const sectionLine = gridPattern(
+        sectionStyle,
+        worldUV.div(sectionScale),
+        worldDeriv.div(sectionScale),
+        uniforms.sectionThickness,
+        uniforms.crossSize
       );
+      gridMask = max(gridMask, sectionLine);
+      color = mix(color, uniforms.sectionColor, sectionLine);
+    }
 
-    const hideCellOnSection = uniforms.hideCellOnSection
-      .mul(uniforms.showSection);
-    const fineSectionMask = mix(
-      float(1),
-      float(1).sub(sectionLatticeMask),
-      hideCellOnSection
-    );
-    const fadedFine = fineLine
-      .mul(fineFade)
-      .mul(fineSectionMask);
-
-    const gridMask = max(fadedFine, sectionLine);
-    const gridColor = mix(
-      uniforms.cellColor,
-      uniforms.sectionColor,
-      sectionLine
-    );
-
-    const uAxisMask = axisLine(v, worldWidth.y, uniforms.axisThickness)
-      .mul(uniforms.showAxes);
-    const vAxisMask = axisLine(u, worldWidth.x, uniforms.axisThickness)
-      .mul(uniforms.showAxes);
-    const withUAxis = mix(gridColor, uAxisColor, uAxisMask);
-    const finalColor = mix(withUAxis, vAxisColor, vAxisMask);
-    const maskWithAxes = max(gridMask, max(uAxisMask, vAxisMask));
+    if (showAxes) {
+      const uAxisMask = axisLine(v, worldWidth.y, uniforms.axisThickness);
+      const vAxisMask = axisLine(u, worldWidth.x, uniforms.axisThickness);
+      gridMask = max(gridMask, max(uAxisMask, vAxisMask));
+      color = mix(mix(color, uAxisColor, uAxisMask), vAxisColor, vAxisMask);
+    }
 
     const fade = pow(
       saturate(
@@ -434,19 +420,33 @@ export function buildGridMaterial(
       ),
       uniforms.fadeStrength
     );
-    const alpha = maskWithAxes.mul(fade);
+    const alpha = gridMask.mul(fade);
 
     If(alpha.lessThan(kDiscardThreshold), () => {
       Discard();
     });
 
-    return vec4(finalColor, alpha);
+    return vec4(color, alpha);
   })();
+}
 
-  material.colorNode = colorNode;
+export function buildGridMaterial(
+  options: BuildGridMaterialOptions
+): THREE.MeshBasicNodeMaterial {
+  const material = new THREE.MeshBasicNodeMaterial();
+
+  if (options.infiniteGrid) {
+    material.vertexNode = vec4(
+      positionLocal.xy,
+      float(1),
+      float(1)
+    );
+  }
+
+  material.colorNode = buildGridColorNode(options);
   material.transparent = true;
   material.depthWrite = false;
-  material.side = doubleSided ? THREE.DoubleSide : THREE.FrontSide;
+  material.side = options.doubleSided ? THREE.DoubleSide : THREE.FrontSide;
 
   return material;
 }

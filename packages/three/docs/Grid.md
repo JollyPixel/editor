@@ -83,6 +83,8 @@ offset: number;
 enabled: boolean;
 ```
 
+Changing `showSection`, `showAxes` or `hideCellOnSection` recompiles the shader: toggle them, but do not animate them.
+
 Colors are changed through `value`, on `cellColor`, `sectionColor`, `xAxisColor`, `yAxisColor` and `zAxisColor`:
 
 ```ts

@@ -6,6 +6,7 @@ import {
 } from "three/addons/math/ConvexHull.js";
 
 // Import Internal Dependencies
+import { ContourTopology } from "./ContourTopology.ts";
 import {
   geometryBounds,
   positionVersion
@@ -79,7 +80,7 @@ export class GroupHull {
     }
 
     return enclosesVolume(points) ?
-      new MeshContour(hullGeometry(points)) :
+      new MeshContour(new ContourTopology(hullGeometry(points))) :
       null;
   }
 
