@@ -5,13 +5,13 @@ import {
 } from "@jolly-pixel/asset.model/client";
 import {
   EditorRuntime,
+  bindPeerStack,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
 import "@jolly-pixel/editor.host/ui";
 import { type Runtime, BakedRoomEnvironment } from "@jolly-pixel/backend.three";
-import { bindPresenceStack } from "@jolly-pixel/ui";
 import { Teardown } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -118,7 +118,7 @@ export class ModelEditor {
       await editorRuntime.load(scene);
       const presenceStack = document.querySelector("jolly-presence-stack");
       if (presenceStack !== null) {
-        teardown.defer(bindPresenceStack(
+        teardown.defer(bindPeerStack(
           presenceStack,
           collaboration,
           (clientId) => scene.teleportToPeer(clientId)

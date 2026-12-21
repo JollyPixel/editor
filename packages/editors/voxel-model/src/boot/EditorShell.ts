@@ -1,8 +1,9 @@
 // Import Third-party Dependencies
-import type {
-  EditorRuntime,
-  EditorToolbarSources,
-  HostLogger
+import {
+  bindPeerStack,
+  type EditorRuntime,
+  type EditorToolbarSources,
+  type HostLogger
 } from "@jolly-pixel/editor.host";
 import {
   CANVAS_HOVER_CHANGE_EVENT,
@@ -12,7 +13,6 @@ import {
 import type { KeyBindingSettings } from "@jolly-pixel/controls";
 import "@jolly-pixel/editor.host/ui";
 import {
-  bindPresenceStack,
   type DockLayout,
   type PaneElement,
   type PaneGroup,
@@ -185,7 +185,7 @@ export class EditorShell {
         });
       }
     }
-    this.#disposables.push(bindPresenceStack(
+    this.#disposables.push(bindPeerStack(
       this.#presenceStack,
       editing.presence,
       (clientId) => editing.teleportToPeer(clientId)

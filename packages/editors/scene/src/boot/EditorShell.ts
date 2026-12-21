@@ -1,14 +1,14 @@
 // Import Third-party Dependencies
-import type { EditorToolbarSources } from "@jolly-pixel/editor.host";
+import {
+  bindPeerStack,
+  type EditorToolbarSources
+} from "@jolly-pixel/editor.host";
 import "@jolly-pixel/editor.host/ui";
 import {
   describeSkippedStep,
   type HistoryStepInfo
 } from "@jolly-pixel/history";
-import {
-  bindPresenceStack,
-  LogQueue
-} from "@jolly-pixel/ui";
+import { LogQueue } from "@jolly-pixel/ui";
 import { Teardown } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -69,7 +69,7 @@ export class EditorShell {
 
     const presenceStack = document.querySelector("jolly-presence-stack");
     if (presenceStack !== null) {
-      this.#teardown.defer(bindPresenceStack(
+      this.#teardown.defer(bindPeerStack(
         presenceStack,
         editing.presence,
         (clientId) => editing.teleportToPeer(clientId)

@@ -269,6 +269,23 @@ export class ScriptCode extends LitElement {
     this.#revealCaret();
   }
 
+  showPeer(
+    clientId: string
+  ): void {
+    const shown = this.#carets.find(({ peer }) => peer.clientId === clientId);
+    if (shown === undefined) {
+      this.focusEditor();
+
+      return;
+    }
+
+    this.#textarea?.focus();
+    void this.updateComplete.then(() => {
+      const { lines } = this.#field;
+      this.#viewport.reveal(lines.position(shown.caret.head), lines);
+    });
+  }
+
   revealPosition(
     position: LinePosition
   ): void {

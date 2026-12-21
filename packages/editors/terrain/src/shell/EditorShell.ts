@@ -1,7 +1,9 @@
 // Import Third-party Dependencies
-import type { RuntimeEditorContext } from "@jolly-pixel/editor.host";
+import {
+  bindPeerStack,
+  type RuntimeEditorContext
+} from "@jolly-pixel/editor.host";
 import "@jolly-pixel/editor.host/ui";
-import { bindPresenceStack } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { TerrainAccess } from "../access/TerrainAccess.ts";
@@ -75,6 +77,6 @@ export function mountEditorShell(
 
   const presenceStack = document.querySelector("jolly-presence-stack");
   if (presenceStack !== null) {
-    disposables.push(bindPresenceStack(presenceStack, editing.presence, teleportToPeer));
+    disposables.push(bindPeerStack(presenceStack, editing.presence, teleportToPeer));
   }
 }

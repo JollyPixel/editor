@@ -15,6 +15,10 @@ export * from "./shell/catalog/CatalogShare.ts";
 export * from "./shell/catalog/ShellCatalog.ts";
 export * from "./shell/FrameConsoles.ts";
 export * from "./shell/windowName.ts";
+export * from "./shell/PeerFollow.ts";
+export * from "./shell/FollowedPeer.ts";
+export * from "./shell/PeerWatchers.ts";
+export * from "./shell/bindPeerStack.ts";
 export {
   EDITOR_STATE_ATTRIBUTE,
   type EditorState

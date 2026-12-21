@@ -1,13 +1,11 @@
 // Import Third-party Dependencies
-import type {
-  EditorRuntime,
-  EditorToolbarSources
+import {
+  bindPeerStack,
+  type EditorRuntime,
+  type EditorToolbarSources
 } from "@jolly-pixel/editor.host";
 import { CANVAS_HOVER_CHANGE_EVENT } from "@jolly-pixel/editor.pixel-art";
-import {
-  bindPresenceStack,
-  type PresenceStack
-} from "@jolly-pixel/ui";
+import type { PresenceStack } from "@jolly-pixel/ui";
 import "@jolly-pixel/editor.host/ui";
 
 // Import Internal Dependencies
@@ -74,7 +72,7 @@ export class EditorShell {
   ): void {
     this.#panels?.attach(editing);
     if (this.#presenceStack !== null) {
-      this.#disposables.push(bindPresenceStack(
+      this.#disposables.push(bindPeerStack(
         this.#presenceStack,
         editing.state.presence,
         (clientId) => editing.teleportToPeer(clientId)
