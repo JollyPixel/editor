@@ -28,6 +28,7 @@ export class Rail extends LitElement {
       padding: var(--jolly-space-1, 4px);
       border: 0;
       background: var(--jolly-surface-sunken, ${kFallback.controlBg});
+      opacity: var(--jolly-rail-opacity, 1);
     }
 
     :host([orientation="horizontal"]) {

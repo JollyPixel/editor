@@ -24,6 +24,9 @@ Same as [`jolly-presence`](./presence.md#properties): `peers`, `max`,
 - A selectable remote avatar is a button labelled "Select" and the name.
   Clicking it leaves focus where it was, so keys such as Space keep reaching
   the viewport. Tab still reaches it.
+- A right-click or the menu key on such a button emits
+  `jolly-peer-context-request` with `{ clientId, x, y }`, the viewport point
+  to open a menu at, and cancels the browser's own menu.
 
 ## Tooltip
 

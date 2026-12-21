@@ -23,6 +23,7 @@ import {
 } from "../events.ts";
 import type { Floating } from "../floating/Floating.ts";
 import {
+  activePanes,
   applyLayoutChange,
   cloneLayout,
   emptyLayout,
@@ -221,6 +222,25 @@ export class DockLayout extends LitElement {
     });
     if (next !== this.#snapshot) {
       this.#commit(next);
+    }
+  }
+
+  activePanes(): string[] {
+    return activePanes(this.#snapshot);
+  }
+
+  previewPanes(
+    panes: Iterable<string>
+  ): void {
+    let next = this.#snapshot;
+    for (const pane of panes) {
+      next = applyLayoutChange(next, {
+        type: "group",
+        pane
+      });
+    }
+    if (next !== this.#snapshot) {
+      this.#transition(next);
     }
   }
 

@@ -122,6 +122,10 @@ interface PanePlacement {
 
 The visibility rule of [`jolly-pane-visibility`](./dock-layout.md#events).
 
+### `activePanes(snapshot: LayoutSnapshot): string[]`
+
+The active pane of each group, dock by dock, primary column first.
+
 ### `dockAddress(to: DockAddress | string): DockAddress`
 
 Normalizes a dock key, which means its primary column, into a `DockAddress`.
