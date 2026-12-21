@@ -8,6 +8,10 @@ export interface AssetOpenDetail {
    */
   reveal?: string;
   /**
+   * Handed to the asset's editor, which goes to that person's view.
+   */
+  joinPeer?: string;
+  /**
    * @default "tab"
    */
   place?: AssetOpenPlace;

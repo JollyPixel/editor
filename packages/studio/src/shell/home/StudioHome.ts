@@ -206,6 +206,7 @@ export class StudioHome extends LitElement {
             .roster=${user.roster}
             .self=${user.account}
             .agentChat=${agentChat}
+            .assets=${this.assets}
           ></studio-users>
         </jolly-pane>
       </jolly-dock>
