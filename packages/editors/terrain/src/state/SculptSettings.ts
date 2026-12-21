@@ -143,14 +143,29 @@ export class SculptSettings extends Emitter<SculptSettingsEvents> {
   update(
     changes: Partial<SculptOptions>
   ): void {
+    if (this.#change(changes)) {
+      this.#storage.set(kStorageKey, JSON.stringify(this.#options));
+    }
+  }
+
+  preview(
+    changes: Partial<SculptOptions>
+  ): void {
+    this.#change(changes);
+  }
+
+  #change(
+    changes: Partial<SculptOptions>
+  ): boolean {
     const next = SculptSettings.parse(JSON.stringify({ ...this.#options, ...changes }));
     const serialized = JSON.stringify(next);
     if (serialized === JSON.stringify(this.#options)) {
-      return;
+      return false;
     }
 
     this.#options = next;
-    this.#storage.set(kStorageKey, serialized);
     this.emit("change", next);
+
+    return true;
   }
 }

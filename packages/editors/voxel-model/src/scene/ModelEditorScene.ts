@@ -29,7 +29,10 @@ import type {
 
 // Import Internal Dependencies
 import { ModelHierarchy } from "../model/index.ts";
-import { ModelCollaboration } from "../collaboration/index.ts";
+import {
+  ModelCollaboration,
+  mirrorView
+} from "../collaboration/index.ts";
 import {
   BlockSelectionStore,
   MaterialFocusStore,
@@ -281,6 +284,15 @@ export class ModelEditorScene extends Systems.Scene {
     });
     const rest = restTarget({ hierarchy, lock: collaboration.lock, access });
     const tool = new TransformTool(rest);
+    const releaseViewMirror = mirrorView({
+      room,
+      tab,
+      tool,
+      selection,
+      blocks,
+      materialFocus,
+      animationFocus
+    });
     const snapping = new TransformSnapping({
       preferences: this.#options.preferences,
       tool
@@ -400,6 +412,7 @@ export class ModelEditorScene extends Systems.Scene {
       unfollowHighlights,
       () => highlight.dispose(),
       () => gizmo.dispose(),
+      releaseViewMirror,
       () => collaboration.dispose(),
       () => textures.dispose(),
       () => lighting.dispose(),

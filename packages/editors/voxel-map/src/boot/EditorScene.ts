@@ -58,6 +58,7 @@ import { MapLayers } from "../features/layers/MapLayers.ts";
 import { ObjectLayerRenderer } from "../features/layers/objects/ObjectLayerRenderer.ts";
 import { trackBlockPresence } from "../features/blocks/collaboration/blockPresence.ts";
 import { trackLayerPresence } from "../features/layers/collaboration/layerPresence.ts";
+import { mirrorView } from "./mirrorView.ts";
 import {
   LocalBrush,
   type MissingPaintSource
@@ -344,6 +345,14 @@ export class EditorScene extends Systems.Scene {
       selection: state.selection,
       presence: state.presence
     });
+    const releaseViewMirror = mirrorView({
+      room: session.room,
+      tool: state.tool,
+      selection: state.selection,
+      block: state.block,
+      blocks: () => editorMap.blocks,
+      blocksets
+    });
     const peers = new PeerEditContext({
       world: view.document.world,
       context: editContext,
@@ -530,6 +539,7 @@ export class EditorScene extends Systems.Scene {
       () => world.renderer.off("compiled", invalidateShadows),
       releaseBlockPresence,
       releaseLayerPresence,
+      releaseViewMirror,
       () => roster.dispose(),
       placement.subscribe(
         "change",

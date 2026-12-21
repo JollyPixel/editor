@@ -325,7 +325,8 @@ export class SceneEditorScene extends Systems.Scene {
       camera: camera.camera,
       teleport: (pose) => camera.teleport(pose),
       selection,
-      presence
+      presence,
+      gizmo
     });
     teardown.defer(() => collaboration.dispose());
 

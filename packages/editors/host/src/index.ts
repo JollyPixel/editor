@@ -17,6 +17,7 @@ export * from "./shell/FrameConsoles.ts";
 export * from "./shell/windowName.ts";
 export * from "./shell/PeerFollow.ts";
 export * from "./shell/FollowedPeer.ts";
+export * from "./shell/PeerMirror.ts";
 export * from "./shell/PeerWatchers.ts";
 export * from "./shell/bindPeerStack.ts";
 export {
