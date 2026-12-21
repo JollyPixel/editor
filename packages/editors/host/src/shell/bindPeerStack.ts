@@ -4,15 +4,18 @@ import {
   type PeerListSource,
   type PresenceStack
 } from "@jolly-pixel/ui";
+import { personKey } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
-import { AwaitedPerson } from "./AwaitedPerson.ts";
+import { AwaitedArrival } from "./AwaitedArrival.ts";
 import { offerInEye } from "./offerInEye.ts";
 import { PeerFollow } from "./PeerFollow.ts";
 
+// CONSTANTS
+const kJoinPatienceMs = 30_000;
+
 export interface PeerStackOptions {
   follow?: PeerFollow;
-  awaited?: AwaitedPerson;
 }
 
 export function bindPeerStack(
@@ -21,14 +24,14 @@ export function bindPeerStack(
   onSelect: (clientId: string) => void,
   options: PeerStackOptions = {}
 ): () => void {
-  const {
-    follow = PeerFollow.page,
-    awaited = new AwaitedPerson()
-  } = options;
+  const { follow = PeerFollow.page } = options;
+  const awaited = new AwaitedArrival(kJoinPatienceMs);
   const joining = new AbortController();
 
   function arrive(): void {
-    const person = awaited.arrival(source.peers);
+    const person = awaited.arrival((personId) => source.peers.find(
+      (peer) => peer.self !== true && personKey(peer) === personId
+    ));
     if (person !== null) {
       onSelect(person.clientId);
     }

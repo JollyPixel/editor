@@ -9,6 +9,7 @@ import type {
 } from "@jolly-pixel/backend.three";
 import {
   SCENE_SELECTION_PRESENCE_KEY,
+  type SceneDocument,
   type SceneRoom
 } from "@jolly-pixel/asset.scene/client";
 import { decodeString } from "@jolly-pixel/network/client";
@@ -25,6 +26,7 @@ import { mirrorView } from "./mirrorView.ts";
 
 export interface SceneCollaborationOptions {
   room: SceneRoom;
+  document: Pick<SceneDocument, "subscribe">;
   world: Systems.World;
   camera: THREE.PerspectiveCamera;
   teleport: (pose: CameraPose) => void;
@@ -71,6 +73,7 @@ export class SceneCollaboration {
       });
     this.#releaseView = mirrorView({
       room,
+      document: options.document,
       gizmo,
       selection
     });

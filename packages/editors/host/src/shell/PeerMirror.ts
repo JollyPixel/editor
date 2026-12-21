@@ -26,6 +26,7 @@ export interface PeerMirrorOptions<TState> {
   local: PeerMirrorLocal<TState>;
   adopt: (state: TState) => void;
   release: (own: TState) => void;
+  arrivals?: (listener: () => void) => () => void;
   follow?: PeerFollow;
   /**
    * @default "mirror"
@@ -42,6 +43,7 @@ export class PeerMirror<TState> {
   #clientId: string | null = null;
   #own: { state: TState; } | null = null;
   #unsubscribeLocal: () => void;
+  #unsubscribeArrivals: () => void;
   #mirroring = new AbortController();
 
   constructor(
@@ -59,6 +61,7 @@ export class PeerMirror<TState> {
     this.#channel.on("change", this.#onPeerChange);
     this.#unsubscribeLocal = this.#local.subscribe(this.#publishLocal);
     this.#publishLocal();
+    this.#unsubscribeArrivals = options.arrivals?.(this.#adoptFollowed) ?? (() => undefined);
     this.#followed = new FollowedPeer(options.room, {
       follow: options.follow,
       publishing: key
@@ -76,6 +79,7 @@ export class PeerMirror<TState> {
     this.#mirroring.abort();
     this.#followed.dispose();
     this.#unsubscribeLocal();
+    this.#unsubscribeArrivals();
     this.#channel.off("change", this.#onPeerChange);
     this.#channel.destroy();
   }
@@ -99,7 +103,13 @@ export class PeerMirror<TState> {
     }
 
     this.#own ??= { state: this.#local.read() };
-    const state = this.#channel.values.get(clientId);
+    this.#adoptFollowed();
+  };
+
+  readonly #adoptFollowed = (): void => {
+    const state = this.#clientId === null ?
+      undefined :
+      this.#channel.values.get(this.#clientId);
     if (state !== undefined) {
       this.#adopt(state);
     }

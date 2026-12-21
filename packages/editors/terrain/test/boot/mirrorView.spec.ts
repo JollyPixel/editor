@@ -7,7 +7,10 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
+import {
+  TerrainDocument,
+  type TerrainChange
+} from "@jolly-pixel/asset.terrain/client";
 import { PeerFollow } from "@jolly-pixel/editor.host";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
@@ -20,6 +23,7 @@ import { SculptSettings } from "#src/state/SculptSettings.ts";
 
 interface MirrorHarness {
   room: FakeRoom;
+  document: TerrainDocument;
   sculpt: SculptSettings;
   selection: MaterialSelection;
   pointsOfInterest: PoiSelection;
@@ -36,9 +40,9 @@ function mirrored(): MirrorHarness {
   sculpt.update({ tool: "raise", size: 8 });
   const selection = new MaterialSelection(document);
   const pointsOfInterest = new PoiSelection(document);
-  const release = mirrorView({ room, sculpt, selection, pointsOfInterest });
+  const release = mirrorView({ room, document, sculpt, selection, pointsOfInterest });
 
-  return { room, sculpt, selection, pointsOfInterest, storage, release };
+  return { room, document, sculpt, selection, pointsOfInterest, storage, release };
 }
 
 afterEach(() => {
@@ -75,6 +79,29 @@ describe("mirrorView", () => {
 
     assert.equal(adopted, "holes");
     assert.equal(sculpt.options.tool, "raise");
+    assert.equal(selection.selected, material);
+  });
+
+  test("takes the followed person's material once the terrain holds it", () => {
+    const { room, document, selection, release } = mirrored();
+    const theirs = new TerrainDocument();
+    theirs.load({ chunks: [{ x: 0, z: 0 }] });
+    const added: TerrainChange[] = [];
+    theirs.subscribe("change", (change) => added.push(change));
+    const material = theirs.addMaterial();
+    room.addPeer("client-7", {
+      profile: { username: "Ada", peerId: "ada" },
+      presence: { mirror: { tool: "paint", size: 8, material } }
+    });
+    PeerFollow.page.personId = "ada";
+    const skipped = selection.selected;
+
+    for (const change of added) {
+      document.applyRemote(change.command);
+    }
+    release();
+
+    assert.notEqual(skipped, material);
     assert.equal(selection.selected, material);
   });
 

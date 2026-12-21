@@ -17,6 +17,7 @@ import {
   type MapViewState
 } from "../../src/boot/mirrorView.ts";
 import type { MapBlocksetsEvents } from "../../src/features/blocksets/MapBlocksets.ts";
+import type { EditorMapEvents } from "../../src/map/EditorMap.ts";
 import {
   BlockSelection,
   SelectionStore,
@@ -45,6 +46,7 @@ interface MirrorHarness {
   selection: SelectionStore;
   block: BlockSelection;
   blocksets: FakeBlocksets;
+  map: Emitter<EditorMapEvents>;
   release(): void;
 }
 
@@ -56,6 +58,7 @@ function mirrored(): MirrorHarness {
   const block = new BlockSelection();
   block.id = 1;
   const blocksets = new FakeBlocksets();
+  const map = new Emitter<EditorMapEvents>();
   const release = mirrorView({
     room,
     tool,
@@ -68,10 +71,11 @@ function mirrored(): MirrorHarness {
         [Symbol.iterator]: () => [][Symbol.iterator]()
       };
     },
+    map,
     blocksets
   });
 
-  return { room, tool, selection, block, blocksets, release };
+  return { room, tool, selection, block, blocksets, map, release };
 }
 
 function ada(
@@ -141,6 +145,23 @@ describe("mirrorView", () => {
       [tool.current, selection.voxelLayer, block.id],
       ["brush", "Roof", 2]
     );
+  });
+
+  test("takes the followed person's layer once the map holds it", () => {
+    const { room, selection, map, release } = mirrored();
+    ada(room, { layer: new VoxelLayerRef("Attic").key });
+    PeerFollow.page.personId = "ada";
+    const skipped = selection.voxelLayer;
+
+    selection.reconcile([
+      new VoxelLayerRef("Ground"),
+      new VoxelLayerRef("Roof"),
+      new VoxelLayerRef("Attic")
+    ]);
+    map.emit("reset");
+    release();
+
+    assert.deepEqual([skipped, selection.voxelLayer], ["Ground", "Attic"]);
   });
 
   test("gives back the local tool, layer, block and blockset once following stops", () => {

@@ -183,6 +183,11 @@ mirror.dispose();
 - `adopt` receives the followed person's state when following starts, if they
   shared one, then each state they share. It must leave out what the local
   document does not hold.
+- `arrivals` is optional. It subscribes a listener to the local document
+  gaining content and returns the function that unsubscribes it. Each time it
+  fires while following, `adopt` receives the followed person's state again,
+  so a state left out earlier is taken once the document holds it. `adopt`
+  must then be safe to call twice with the same state.
 - `release` receives the state read just before following started, once
   following stops or the person leaves the room.
 - `shared(clientId)` returns what a connection shares, or `undefined`. An

@@ -10,13 +10,21 @@ import {
 import { registerAccount } from "./support/account.ts";
 import {
   MAP,
+  README,
   TEXTURE
 } from "./support/assets.ts";
 import { StudioShell } from "./support/studio.ts";
 import {
   MAP_TAB,
+  README_TAB,
   TEXTURE_TAB
 } from "./support/tabs.ts";
+
+// CONSTANTS
+const kShortViewport = {
+  width: 1280,
+  height: 420
+};
 
 interface FramedPanel extends HTMLElement {
   canvasManager?: {
@@ -31,6 +39,21 @@ function shownZoom(
 ): Promise<number> {
   return studio.frames.only().locator("pixel-draw-panel").evaluate(
     (panel: FramedPanel) => panel.canvasManager?.framing.zoom ?? 0
+  );
+}
+
+interface ReadArticle extends HTMLElement {
+  articleScroll: {
+    block: number;
+    offset: number;
+  };
+}
+
+function readingBlock(
+  studio: StudioShell
+): Promise<number> {
+  return studio.frames.only().locator("jolly-markdown").evaluate(
+    (view: ReadArticle) => view.articleScroll.block
   );
 }
 
@@ -54,6 +77,8 @@ async function otherPerson(
     [Symbol.asyncDispose]: () => context.close()
   };
 }
+
+test.describe.configure({ mode: "default" });
 
 test("lists the editors another person has open, then joins the one they are in", async({
   studio,
@@ -178,4 +203,78 @@ test("in-eye keeps the zoom of the person watched in the pixel-art editor", asyn
   const theirs = await shownZoom(other.studio);
 
   await expect.poll(() => shownZoom(studio)).toBe(theirs);
+});
+
+test("watches through a person who watches someone else, until that someone stops it", async({
+  studio,
+  account,
+  browser
+}) => {
+  test.slow();
+  await using driver = await otherPerson(browser);
+  await using relay = await otherPerson(browser);
+  await studio.open();
+  await expect(studio.roster.row(new RegExp(account))).toBeVisible();
+  await driver.studio.assets.open(MAP);
+  await driver.studio.frames.expectReady(driver.studio.frames.only());
+
+  await relay.studio.roster.choose(new RegExp(driver.name), "In-eye");
+  await expect(relay.studio.tabs.tab(MAP_TAB)).toHaveAttribute("aria-selected", "true");
+  await studio.roster.choose(new RegExp(relay.name), "In-eye");
+  const pill = studio.page.getByRole("status").filter({
+    hasText: `Watching ${relay.name}`
+  });
+  await expect(pill).toContainText(`Watching ${relay.name} → ${driver.name}`);
+  await expect(studio.tabs.tab(MAP_TAB)).toHaveAttribute("aria-selected", "true");
+
+  const watchers = driver.studio.page.getByLabel("Watching you");
+  await expect(watchers.getByRole("button")).toHaveCount(2);
+  await watchers.getByRole("button", { name: `Select ${account}` }).click();
+  await driver.studio.page.getByRole("menuitem", {
+    name: `Stop ${account} from watching`
+  }).click();
+
+  await expect(pill).toBeHidden();
+  await expect(
+    studio.page.getByRole("status").filter({ hasText: "stopped you from watching" })
+  ).toContainText(driver.name);
+  await expect(studio.page.locator("#editor-frames")).not.toHaveAttribute("inert");
+  await expect(watchers.getByRole("button")).toHaveCount(1);
+  await expect(relay.studio.page.getByRole("status").filter({ hasText: "Watching" })).toBeVisible();
+});
+
+test("in-eye follows the view and the scroll of a Markdown file", async({
+  studio,
+  account,
+  browser
+}) => {
+  test.slow();
+  await using other = await otherPerson(browser);
+  await other.studio.page.setViewportSize(kShortViewport);
+  await other.studio.assets.open(README);
+  const theirs = other.studio.frames.only();
+  await other.studio.frames.expectReady(theirs);
+
+  await studio.page.setViewportSize(kShortViewport);
+  await studio.open();
+  await expect(studio.roster.row(new RegExp(account))).toBeVisible();
+  await studio.roster.choose(new RegExp(other.name), "In-eye");
+  await expect(studio.tabs.tab(README_TAB)).toHaveAttribute("aria-selected", "true");
+  const mine = studio.frames.only();
+  await studio.frames.expectReady(mine);
+  await expect(mine.locator("jolly-markdown")).toBeVisible();
+  await expect(mine.locator("jolly-script-code")).toBeHidden();
+
+  await theirs.locator("jolly-markdown").evaluate(
+    (view) => view.scrollTo(0, view.scrollHeight)
+  );
+  const theirBlock = await readingBlock(other.studio);
+  expect(theirBlock).toBeGreaterThan(0);
+  await expect.poll(() => readingBlock(studio)).toBe(theirBlock);
+
+  await theirs.getByRole("radio", { name: "Source" }).click();
+  await expect(mine.locator("jolly-script-code")).toBeVisible();
+
+  await studio.page.keyboard.press("Escape");
+  await expect(mine.locator("jolly-script-code")).toBeHidden();
 });

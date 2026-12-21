@@ -30,6 +30,11 @@ const kAda: PresencePeer = {
   color: "blue",
   peerId: "ada"
 };
+const kGuest: PresencePeer = {
+  clientId: "guest-3",
+  displayName: "Guest",
+  color: "green"
+};
 
 class FakePeerList implements PeerListSource {
   peers: readonly PresencePeer[] = [kSelf];
@@ -96,6 +101,22 @@ describe("bindPeerStack", () => {
 
     assert.deepEqual(early, []);
     assert.deepEqual(selected, ["client-7", "client-7"]);
+  });
+
+  test("selects a joined guest by connection, never the local peer", () => {
+    const follow = new PeerFollow();
+    const peers = new FakePeerList();
+    const selected: string[] = [];
+    const unbind = bindPeerStack(createStack(), peers, (clientId) => selected.push(clientId), {
+      follow
+    });
+    peers.change([kSelf, kAda, kGuest]);
+
+    follow.join("me");
+    follow.join("guest-3");
+    unbind();
+
+    assert.deepEqual(selected, ["guest-3"]);
   });
 
   test("offers In-eye on a person's avatar when the page can start it", async() => {

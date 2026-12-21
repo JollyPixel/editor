@@ -83,8 +83,9 @@ shows. It throws a `RangeError` unless the value is a finite number above `0`.
 teleportTo(clientId: string): void;
 ```
 
-Calls `teleport` with the peer's last published pose. It does nothing when the
-peer has published none.
+Calls `teleport` with the peer's last published pose. When the peer has
+published none, it waits up to 5 seconds for one, checked on each `update`,
+unless another call comes first.
 
 Destroying the actor removes every frustum.
 

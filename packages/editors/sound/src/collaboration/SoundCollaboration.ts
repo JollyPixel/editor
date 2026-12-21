@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
 import {
+  FollowedPeer,
+  PeerFollow
+} from "@jolly-pixel/editor.host";
+import {
   PresenceChannel,
   type PresenceChange,
   type Room
@@ -30,6 +34,10 @@ export type SoundCollaborationEvents = {
 export interface SoundCollaborationOptions {
   room: Room;
   player: SoundPlayer;
+  /**
+   * @default PeerFollow.page
+   */
+  follow?: PeerFollow;
 }
 
 export class SoundCollaboration {
@@ -39,12 +47,33 @@ export class SoundCollaboration {
   #events = new Emitter<SoundCollaborationEvents>();
   #playback: PresenceChannel<PlaybackMark | null>;
   #beacon: PlaybackBeacon;
+  #followed: FollowedPeer;
+  #followedId: string | null = null;
+  #following = new AbortController();
   #unsubscribe: Array<() => void>;
+
+  #onFollowed = (
+    clientId: string | null
+  ): void => {
+    if (clientId === this.#followedId) {
+      return;
+    }
+
+    this.#followedId = clientId;
+    if (clientId === null) {
+      this.#player.pause();
+    }
+    else {
+      this.session.leave();
+      this.#mirror(this.#sharedMark(clientId));
+    }
+    this.#events.emit("change");
+  };
 
   #onPlayback = (
     change: PresenceChange<PlaybackMark | null>
   ): void => {
-    if (change.clientId === this.session.joinedId && change.value !== undefined) {
+    if (change.clientId === this.#mirroredId && change.value !== undefined) {
       this.#mirror(change.value);
     }
     this.#events.emit("change");
@@ -53,7 +82,7 @@ export class SoundCollaboration {
   constructor(
     options: SoundCollaborationOptions
   ) {
-    const { room, player } = options;
+    const { room, player, follow = PeerFollow.page } = options;
     this.#player = player;
     this.#playback = new PresenceChannel<PlaybackMark | null>(room, {
       key: kPlaybackKey,
@@ -69,7 +98,7 @@ export class SoundCollaboration {
         if (driverId === null) {
           this.#beacon.announce();
         }
-        else {
+        else if (this.#followedId === null) {
           this.#mirror(this.#sharedMark(driverId));
         }
         this.#events.emit("change");
@@ -85,14 +114,20 @@ export class SoundCollaboration {
     this.#unsubscribe = [
       player.subscribe("sound", () => this.#rejoin()),
       player.subscribe("resumed", () => {
-        if (this.session.joinedId === null) {
+        if (this.#mirroredId === null) {
           this.#beacon.announce();
         }
         else {
           this.#rejoin();
         }
-      })
+      }),
+      follow.mirror()
     ];
+    this.#followed = new FollowedPeer(room, {
+      follow,
+      publishing: kPlaybackKey
+    });
+    this.#followed.watch(this.#onFollowed, this.#following.signal);
   }
 
   get peers(): readonly PresencePeer[] {
@@ -155,6 +190,8 @@ export class SoundCollaboration {
   }
 
   dispose(): void {
+    this.#following.abort();
+    this.#followed.dispose();
     for (const unsubscribe of this.#unsubscribe) {
       unsubscribe();
     }
@@ -165,10 +202,14 @@ export class SoundCollaboration {
     this.#events.removeAllListeners();
   }
 
+  get #mirroredId(): string | null {
+    return this.#followedId ?? this.session.joinedId;
+  }
+
   #rejoin(): void {
-    const { joinedId } = this.session;
-    if (joinedId !== null) {
-      this.#mirror(this.#sharedMark(joinedId));
+    const mirroredId = this.#mirroredId;
+    if (mirroredId !== null) {
+      this.#mirror(this.#sharedMark(mirroredId));
     }
   }
 

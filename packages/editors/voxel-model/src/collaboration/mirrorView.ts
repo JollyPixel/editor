@@ -38,7 +38,7 @@ export interface MirrorViewOptions {
   tab: TabStore;
   tool: TransformTool;
   selection: BlockSelectionStore;
-  blocks: Pick<ModelBlocks, "get">;
+  blocks: Pick<ModelBlocks, "get" | "subscribe">;
   materialFocus: MaterialFocusStore;
   animationFocus: AnimationFocusStore;
 }
@@ -120,7 +120,8 @@ export function mirrorView(
     release: (own) => show({
       ...own,
       selected: null
-    })
+    }),
+    arrivals: (listener) => blocks.subscribe("blockAdded", listener)
   });
 
   return () => mirror.dispose();

@@ -8,6 +8,7 @@ import {
 
 // Import Third-party Dependencies
 import { PeerFollow } from "@jolly-pixel/editor.host";
+import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import {
@@ -16,7 +17,10 @@ import {
 } from "../../src/collaboration/mirrorView.ts";
 import { TRANSFORM_MODE_ORDER } from "../../src/features/transform/gizmo/gizmoTools.ts";
 import { TransformTool } from "../../src/features/transform/TransformTool.ts";
-import type { ModelBlock } from "../../src/scene/blocks/index.ts";
+import type {
+  ModelBlock,
+  ModelBlocksEvents
+} from "../../src/scene/blocks/index.ts";
 import {
   AnimationFocusStore,
   BlockSelectionStore,
@@ -28,8 +32,26 @@ import {
   type RoomHarness
 } from "./roomHarness.ts";
 
+class FakeBlocks extends Emitter<ModelBlocksEvents> {
+  missing = new Set(["gone"]);
+
+  get(
+    uuid: string
+  ): ModelBlock | undefined {
+    return this.missing.has(uuid) ? undefined : {} as ModelBlock;
+  }
+
+  add(
+    uuid: string
+  ): void {
+    this.missing.delete(uuid);
+    this.emit("blockAdded", {} as ModelBlock);
+  }
+}
+
 interface MirrorHarness {
   harness: RoomHarness;
+  blocks: FakeBlocks;
   tab: TabStore;
   tool: TransformTool;
   selection: BlockSelectionStore;
@@ -53,19 +75,18 @@ function mirrored(): MirrorHarness {
   selection.select("mine");
   const materialFocus = new MaterialFocusStore();
   const animationFocus = new AnimationFocusStore();
+  const blocks = new FakeBlocks();
   const release = mirrorView({
     room: harness.room,
     tab,
     tool,
     selection,
-    blocks: {
-      get: (uuid) => (uuid === "gone" ? undefined : {} as ModelBlock)
-    },
+    blocks,
     materialFocus,
     animationFocus
   });
 
-  return { harness, tab, tool, selection, materialFocus, animationFocus, release };
+  return { harness, blocks, tab, tool, selection, materialFocus, animationFocus, release };
 }
 
 function ada(
@@ -164,5 +185,25 @@ describe("mirrorView", () => {
     release();
 
     assert.equal(selection.selected, null);
+  });
+
+  test("selects the followed person's block once the model holds it", () => {
+    const { harness, blocks, selection, release } = mirrored();
+    ada(harness, {
+      tab: "texture",
+      mode: "pos",
+      space: "local",
+      selected: "gone",
+      material: null,
+      animationSet: null,
+      animationClip: null
+    });
+    PeerFollow.page.personId = "ada";
+    const skipped = selection.selected;
+
+    blocks.add("gone");
+    release();
+
+    assert.deepEqual([skipped, selection.selected], [null, "gone"]);
   });
 });

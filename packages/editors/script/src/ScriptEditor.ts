@@ -140,7 +140,8 @@ export class ScriptEditor {
             document: target.document,
             code,
             access,
-            preferences: context.preferences
+            preferences: context.preferences,
+            room: target.room
           })));
         }
         if (shaderPreview !== null) {

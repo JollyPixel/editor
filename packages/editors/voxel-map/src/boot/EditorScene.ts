@@ -351,6 +351,7 @@ export class EditorScene extends Systems.Scene {
       selection: state.selection,
       block: state.block,
       blocks: () => editorMap.blocks,
+      map: editorMap,
       blocksets
     });
     const peers = new PeerEditContext({

@@ -160,6 +160,63 @@ describe("PeerMirror", () => {
     );
   });
 
+  test("adopts the followed state again each time the local document gains content", () => {
+    const room = new FakeRoom();
+    const follow = new PeerFollow();
+    const layers = new Set(["ground"]);
+    const arrivals = new Set<() => void>();
+    const adopted: string[] = [];
+    let layer = "ground";
+    function addLayer(
+      name: string
+    ): void {
+      layers.add(name);
+      for (const listener of arrivals) {
+        listener();
+      }
+    }
+    const mirror = new PeerMirror<ToolState>({
+      room,
+      follow,
+      decode: decodeTool,
+      local: {
+        read: () => {
+          return { tool: layer };
+        },
+        subscribe: () => () => undefined
+      },
+      adopt: (state) => {
+        adopted.push(state.tool);
+        if (layers.has(state.tool)) {
+          layer = state.tool;
+        }
+      },
+      release: () => undefined,
+      arrivals: (listener) => {
+        arrivals.add(listener);
+
+        return () => arrivals.delete(listener);
+      }
+    });
+    room.addPeer("client-7", {
+      profile: { username: "Ada", peerId: "ada" },
+      presence: { mirror: { tool: "roof" } }
+    });
+
+    addLayer("cellar");
+    follow.personId = "ada";
+    const skipped = layer;
+    addLayer("roof");
+    const taken = layer;
+    follow.personId = null;
+    addLayer("attic");
+    mirror.dispose();
+
+    assert.deepEqual([skipped, taken], ["ground", "roof"]);
+    assert.deepEqual(adopted, ["roof", "roof"]);
+    assert.equal(arrivals.size, 0);
+  });
+
   test("adopts nothing once disposed", () => {
     const { room, follow, mirror, adopted } = createMirror();
     room.addPeer("client-7", {
