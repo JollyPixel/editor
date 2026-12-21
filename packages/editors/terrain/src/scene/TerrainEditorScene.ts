@@ -133,11 +133,7 @@ export class TerrainEditorScene extends Systems.Scene {
   teleportToPeer(
     clientId: string
   ): void {
-    const parts = this.#awakened();
-    const pose = parts.frustums.peerPose(clientId);
-    if (pose !== undefined) {
-      parts.camera.teleport(pose);
-    }
+    this.#awakened().frustums.teleportTo(clientId);
   }
 
   override awake(): void {
@@ -233,7 +229,8 @@ export class TerrainEditorScene extends Systems.Scene {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room,
-        camera: camera.camera
+        camera: camera.camera,
+        teleport: (pose) => camera.teleport(pose)
       });
     this.#disposables.push(
       this.#keyBindings.bind(this.world.input.keyboard, terrainShortcuts(this.#history))

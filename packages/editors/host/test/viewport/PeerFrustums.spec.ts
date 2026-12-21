@@ -44,6 +44,7 @@ function createFrustums(
   const frustums = new PeerFrustums(world.createActor("peers"), {
     room,
     camera: new THREE.PerspectiveCamera(),
+    teleport: () => undefined,
     visibility
   });
   frustums.awake();

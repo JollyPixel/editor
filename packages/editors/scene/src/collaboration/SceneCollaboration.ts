@@ -25,6 +25,7 @@ export interface SceneCollaborationOptions {
   room: SceneRoom;
   world: Systems.World;
   camera: THREE.PerspectiveCamera;
+  teleport: (pose: CameraPose) => void;
   selection: SelectionStore;
   presence: PresenceStore;
 }
@@ -61,14 +62,15 @@ export class SceneCollaboration {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room,
-        camera: options.camera
+        camera: options.camera,
+        teleport: options.teleport
       });
   }
 
-  peerPose(
+  teleportTo(
     clientId: string
-  ): CameraPose | undefined {
-    return this.#frustums.peerPose(clientId);
+  ): void {
+    this.#frustums.teleportTo(clientId);
   }
 
   dispose(): void {

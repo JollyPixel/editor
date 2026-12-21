@@ -61,11 +61,7 @@ export class ModelViewerScene extends Systems.Scene {
   teleportToPeer(
     clientId: string
   ): void {
-    const { camera, frustums } = this.#awakened();
-    const pose = frustums.peerPose(clientId);
-    if (pose !== undefined) {
-      camera.teleport(pose);
-    }
+    this.#awakened().frustums.teleportTo(clientId);
   }
 
   override awake(): void {
@@ -81,7 +77,8 @@ export class ModelViewerScene extends Systems.Scene {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room: this.#options.room,
-        camera: camera.camera
+        camera: camera.camera,
+        teleport: (pose) => camera.teleport(pose)
       });
     world
       .createActor("model")

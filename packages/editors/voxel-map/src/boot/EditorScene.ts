@@ -370,7 +370,8 @@ export class EditorScene extends Systems.Scene {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room: session.room,
-        camera: camera.camera
+        camera: camera.camera,
+        teleport: (pose) => camera.teleport(pose)
       });
     const { brush } = state;
     const localBrush = world
@@ -583,12 +584,7 @@ export class EditorScene extends Systems.Scene {
         camera.requestSpawn();
         editorMap.load(data);
       },
-      teleportToPeer: (clientId) => {
-        const pose = frustums.peerPose(clientId);
-        if (pose !== undefined) {
-          camera.teleport(pose);
-        }
-      },
+      teleportToPeer: (clientId) => frustums.teleportTo(clientId),
       frame: (bounds) => camera.frame(bounds)
     });
   }

@@ -323,6 +323,7 @@ export class SceneEditorScene extends Systems.Scene {
       room,
       world,
       camera: camera.camera,
+      teleport: (pose) => camera.teleport(pose),
       selection,
       presence
     });
@@ -389,12 +390,7 @@ export class SceneEditorScene extends Systems.Scene {
       ),
       draft,
       frameSelection,
-      teleportToPeer: (clientId) => {
-        const pose = collaboration.peerPose(clientId);
-        if (pose !== undefined) {
-          camera.teleport(pose);
-        }
-      }
+      teleportToPeer: (clientId) => collaboration.teleportTo(clientId)
     });
   }
 

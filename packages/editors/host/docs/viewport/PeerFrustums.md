@@ -9,10 +9,11 @@ const frustums = world
   .createActor("peer-frustums")
   .addComponentAndGet(PeerFrustums, {
     room,
-    camera: orbitCamera.threeCamera as THREE.PerspectiveCamera
+    camera: orbitCamera.threeCamera as THREE.PerspectiveCamera,
+    teleport: (pose) => orbitCamera.teleport(pose)
   });
 
-orbitCamera.teleport(frustums.peerPose(clientId));
+frustums.teleportTo(clientId);
 ```
 
 ## Options
@@ -21,6 +22,7 @@ orbitCamera.teleport(frustums.peerPose(clientId));
 interface PeerFrustumsOptions {
   room: Room;
   camera: THREE.PerspectiveCamera;
+  teleport: (pose: PeerFrustumPose) => void;
   visibility?: EditorVisibility;
 }
 ```
@@ -49,11 +51,11 @@ shows. It throws a `RangeError` unless the value is a finite number above `0`.
 ## Methods
 
 ```ts
-peerPose(clientId: string): PeerFrustumPose | undefined;
+teleportTo(clientId: string): void;
 ```
 
-Returns the peer's last published pose, or `undefined` when the peer has
-published none. `PeerFrustumPose` comes from `@jolly-pixel/three/network`.
+Calls `teleport` with the peer's last published pose. It does nothing when the
+peer has published none.
 
 Destroying the actor removes every frustum.
 

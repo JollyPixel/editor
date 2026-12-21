@@ -21,6 +21,7 @@ const kFadeWithin = 5;
 export interface PeerFrustumsOptions {
   room: Room;
   camera: THREE.PerspectiveCamera;
+  teleport: (pose: PeerFrustumPose) => void;
   visibility?: EditorVisibility;
 }
 
@@ -29,6 +30,7 @@ export class PeerFrustums extends ActorComponent {
   #room: Room;
   #camera: THREE.PerspectiveCamera;
   #visibility: EditorVisibility;
+  #teleport: (pose: PeerFrustumPose) => void;
 
   constructor(
     actor: Actor,
@@ -41,6 +43,7 @@ export class PeerFrustums extends ActorComponent {
 
     this.#room = options.room;
     this.#camera = options.camera;
+    this.#teleport = options.teleport;
     this.#visibility = options.visibility ?? EditorVisibility.page;
     this.#sync = new PeerFrustumSync({
       room: options.room,
@@ -81,10 +84,13 @@ export class PeerFrustums extends ActorComponent {
     this.#sync.worldScale = value;
   }
 
-  peerPose(
+  teleportTo(
     clientId: string
-  ): PeerFrustumPose | undefined {
-    return this.#sync.peerPose(clientId);
+  ): void {
+    const pose = this.#sync.peerPose(clientId);
+    if (pose !== undefined) {
+      this.#teleport(pose);
+    }
   }
 
   update(): void {

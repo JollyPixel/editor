@@ -268,7 +268,8 @@ export class ModelEditorScene extends Systems.Scene {
         liveView: animation.liveView
       },
       world: this.world,
-      camera: camera.camera
+      camera: camera.camera,
+      teleport: (pose) => camera.teleport(pose)
     });
     const hierarchy = new ModelHierarchy({
       document,
@@ -445,12 +446,7 @@ export class ModelEditorScene extends Systems.Scene {
       ),
       framing,
       reference,
-      teleportToPeer: (clientId) => {
-        const pose = collaboration.frustums.peerPose(clientId);
-        if (pose !== undefined) {
-          camera.teleport(pose);
-        }
-      }
+      teleportToPeer: (clientId) => collaboration.frustums.teleportTo(clientId)
     });
   }
 
