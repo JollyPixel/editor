@@ -55,6 +55,15 @@ pane
   [Preview and commit](./preview-and-commit.md).
 - A `THREE.Vector3` is written axis by axis, so the object keeps its identity.
 
+When several properties share a handler, bind them together:
+
+```ts
+pane.addBindings(settings, {
+  enabled: {},
+  opacity: { min: 0, max: 1, step: 0.01 }
+}, () => renderer.rebuild());
+```
+
 ## 4. Group and add actions
 
 ```ts

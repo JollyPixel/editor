@@ -51,7 +51,13 @@ export class Control extends LitElement {
     this.description = "";
     this.details = "";
     this.#detailsId = `jolly-control-details-${nextDetailsId++}`;
-    this.setAttribute("role", "listitem");
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (!this.hasAttribute("role")) {
+      this.setAttribute("role", "listitem");
+    }
   }
 
   override render(): TemplateResult {

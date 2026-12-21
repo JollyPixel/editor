@@ -36,6 +36,18 @@ test.describe("scene controls", () => {
     expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
   });
 
+  test("creates an entry from script with its list item role", async({ page }) => {
+    const role = await page.evaluate(async() => {
+      await customElements.whenDefined("jolly-control");
+      const control = document.createElement("jolly-control");
+      document.body.append(control);
+
+      return control.getAttribute("role");
+    });
+
+    expect(role).toBe("listitem");
+  });
+
   test("hovering the information icon reveals the description above it", async({ page }) => {
     const control = page.locator("jolly-control").first();
     const button = control.locator(".details-button");

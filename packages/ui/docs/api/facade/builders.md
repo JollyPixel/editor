@@ -26,6 +26,7 @@ interface FacadeItem extends Disposable {
 interface FacadeContainer extends FacadeItem {
   addFolder(options?: FolderOptions): FacadeFolder;
   addBinding(object, key, options?: BindingOptions): FacadeBinding;
+  addBindings(object, fields: BindingFields, onChange?): BindingGroup;
   addMonitor(object, key, options?: MonitorOptions): FacadeMonitor;
   addMonitors(object, fields: MonitorFields): void;
   addButton(options?: ButtonOptions): FacadeButton;
@@ -52,7 +53,8 @@ interface FacadeContainer extends FacadeItem {
   `Presence`. The `Facade` prefix avoids clashing with element classes.
 - Bases, as types: `FacadeItem`, `FacadeContainer`, `Disposable`.
 - Options: `PaneOptions`, `FolderOptions`, `BindingOptions`, `DispatchView`,
-  `BindingChangeEvent`, `BindingChangeHandler`, `MonitorKey`, `MonitorValue`,
+  `BindingChangeEvent`, `BindingChangeHandler`, `BindingFields`,
+  `BindingGroup`, `MonitorKey`, `MonitorValue`,
   `MonitorOptions`, `MonitorFields`, `ButtonOptions`, `NoteOptions`,
   `ThemePreferencesOptions`, `PresenceOptions`, `FieldLayoutOptions`.
 

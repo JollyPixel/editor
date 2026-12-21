@@ -53,6 +53,21 @@ type DispatchView =
   [`FieldLockSource`](../peer/field-locks.md) on the pane matches peer
   locks against it. Leave it unset for a field no peer can hold.
 
+## Several properties at once
+
+`addBindings(object, fields, onChange?)` adds one field per key of `fields`, in
+declaration order, and returns the builders under the same keys. `onChange`
+runs after an edit to any of them.
+
+```ts
+const { width } = folder.addBindings(outline, {
+  color: { label: "Color" },
+  width: { label: "Width", min: 1, max: 10, step: 1 }
+}, () => rebuild());
+
+width.hidden = true;
+```
+
 ## Control selection
 
 The first matching rule picks the element:
@@ -125,6 +140,8 @@ folder.addBinding(camera, "cullMask", { view: "layers", count: 20 });
 - A math value is copied axis by axis onto the object already at
   `object[key]`, so a `THREE.Vector3` keeps its identity. Axes the object does
   not carry are skipped.
+- When `object[key]` is an accessor that returns a copy, the edited copy is
+  assigned back through its setter.
 
 ```ts
 pane
