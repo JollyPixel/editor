@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   scriptCaretSchema,
+  type CaretSide,
   type ScriptCaretJSON,
   type TextEdit
 } from "@jolly-pixel/asset.script/client";
@@ -89,11 +90,12 @@ export class ScriptCaret {
   }
 
   follow(
-    edit: TextEdit
+    edit: TextEdit,
+    side: CaretSide = "before"
   ): ScriptCaret {
     return new ScriptCaret(
-      edit.mapPosition(this.anchor, "before"),
-      edit.mapPosition(this.head, "before")
+      edit.mapPosition(this.anchor, side),
+      edit.mapPosition(this.head, side)
     );
   }
 

@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   marked,
+  type Links,
   type Token
 } from "marked";
 
@@ -39,7 +40,7 @@ export class MarkdownBlocks {
   #sequence = new BlockSequence();
   #blockwise = true;
   #markdown = "";
-  #links = "{}";
+  #links: Links = {};
 
   constructor(
     article: HTMLElement,
@@ -56,6 +57,14 @@ export class MarkdownBlocks {
 
   get blockwise(): boolean {
     return this.#blockwise;
+  }
+
+  get placed(): PlacedBlock[] {
+    return this.#sequence.placed;
+  }
+
+  get links(): Links {
+    return { ...this.#links };
   }
 
   render(
@@ -116,10 +125,9 @@ export class MarkdownBlocks {
     survivors: readonly PlacedBlock[]
   ): void {
     const tokens = marked.lexer(markdown);
-    const links = JSON.stringify(tokens.links);
-    const sameLinks = links === this.#links;
+    const sameLinks = JSON.stringify(tokens.links) === JSON.stringify(this.#links);
     this.#markdown = markdown;
-    this.#links = links;
+    this.#links = tokens.links;
     this.#blockwise = !tokens.some(leavesElementsOpen);
     if (this.#blockwise) {
       const reusable = ({ content }: ShownBlock) => sameLinks && !this.#touched.has(content.element);

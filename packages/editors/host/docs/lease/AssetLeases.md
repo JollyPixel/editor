@@ -47,10 +47,14 @@ interface AssetLease<TDocument, TCommand = unknown, TMessage = unknown>
   extends AssetRoomLease<TCommand, TMessage> {
   readonly document: TDocument;
   readonly ready: Promise<void>;
+  readonly pendingChanges: PendingChanges;
 }
 ```
 
 - `ready` resolves once the document has its first snapshot.
+- `pendingChanges.pending` counts the local changes the server has not
+  acknowledged. Its `"settled"` event fires when the count returns to zero,
+  `"unsettled"` when it leaves zero.
 - The last `release()` of an asset disposes its document and leaves its room.
   A second `release()` of one lease does nothing.
 - A lease outlives a [switch](../boot/bootStandalone.md#switching-asset-or-tag):

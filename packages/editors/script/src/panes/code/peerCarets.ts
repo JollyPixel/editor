@@ -2,6 +2,7 @@
 import {
   css,
   html,
+  type CSSResultGroup,
   type TemplateResult
 } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -9,37 +10,18 @@ import { styleMap } from "lit/directives/style-map.js";
 // Import Internal Dependencies
 import type { PeerCaret } from "../../collaboration/ScriptCollaboration.ts";
 import { LineRange } from "../../text/LineRange.ts";
+import { PEER_MARK_STYLES } from "../peerMarkStyles.ts";
 import type { CodeLayout } from "./CodeViewport.ts";
 
-export const PEER_CARET_STYLES = css`
-  .selection,
-  .caret {
-    position: absolute;
-    height: var(--script-line-height);
-  }
-
-  .selection {
-    opacity: 0.25;
-  }
-
-  .caret {
-    width: 0;
-    border-inline-start: 2px solid;
-  }
-
-  .caret span {
-    position: absolute;
-    bottom: 100%;
-    left: -2px;
-    padding: 0 4px;
-    border-radius: 3px 3px 3px 0;
-    color: #fff;
-    font-family: var(--jolly-font-family);
-    font-size: 10px;
-    line-height: 14px;
-    white-space: nowrap;
-  }
-`;
+export const PEER_CARET_STYLES: CSSResultGroup = [
+  PEER_MARK_STYLES,
+  css`
+    .selection,
+    .caret {
+      height: var(--script-line-height);
+    }
+  `
+];
 
 export function renderPeerCaret(
   layout: CodeLayout,
