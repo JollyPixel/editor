@@ -236,6 +236,24 @@ describe("Zoom", () => {
     });
   });
 
+  describe("jumpTo", () => {
+    test("lands on a clamped level at once and ignores a level that is not positive", () => {
+      const zoom = new Zoom({
+        default: 4,
+        max: 16
+      });
+      zoom.applyDelta(-100);
+
+      zoom.jumpTo(40);
+      zoom.jumpTo(0);
+
+      assert.deepEqual(
+        [zoom.value, zoom.target, zoom.isAnimating],
+        [16, 16, false]
+      );
+    });
+  });
+
   describe("settle", () => {
     test("jumps value to the target", () => {
       const zoom = new Zoom({

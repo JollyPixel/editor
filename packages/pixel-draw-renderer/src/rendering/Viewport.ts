@@ -41,6 +41,11 @@ export interface CanvasViewport extends DefaultViewport {
   ): Vec2;
 }
 
+export interface CanvasFraming {
+  center: Vec2;
+  zoom: number;
+}
+
 export interface PanRange {
   min: Vec2;
   max: Vec2;
@@ -168,6 +173,28 @@ export class Viewport extends Emitter<
   centerTexture(): void {
     this.#settle();
     this.#frame();
+    this.emit("changed");
+  }
+
+  get framing(): CanvasFraming {
+    return {
+      center: this.toTexture({
+        x: this.#canvasWidth / 2,
+        y: this.#canvasHeight / 2
+      }),
+      zoom: this.zoom.target
+    };
+  }
+
+  set framing(
+    value: CanvasFraming
+  ) {
+    this.#anchor = null;
+    this.zoom.jumpTo(value.zoom);
+    const zoom = this.zoom.value;
+    this.#camera.x = (this.#canvasWidth / 2) - (value.center.x * zoom);
+    this.#camera.y = (this.#canvasHeight / 2) - (value.center.y * zoom);
+    this.clampCamera();
     this.emit("changed");
   }
 

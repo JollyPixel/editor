@@ -35,7 +35,9 @@ import { Shortcuts } from "./input/Shortcuts.ts";
 import type { CanvasShortcuts } from "./input/CanvasShortcuts.ts";
 import type { WindowLike } from "./input/WindowLike.ts";
 import type {
-  CanvasViewport
+  CanvasFraming,
+  CanvasViewport,
+  ViewportEvent
 } from "./rendering/Viewport.ts";
 import type {
   Zoom,
@@ -149,6 +151,7 @@ export class PixelArtCanvas {
   readonly shortcuts: CanvasShortcuts;
   readonly peerPresence: PeerPresence;
   readonly selectionEvents: Pick<Emitter<SelectEngineEvent>, "on" | "off">;
+  readonly viewEvents: Pick<Emitter<ViewportEvent>, "on" | "off">;
 
   get selectionPresence(): SelectionPresence | null {
     return this.#tools.select.presence;
@@ -198,6 +201,7 @@ export class PixelArtCanvas {
       grid: options.grid
     });
     this.viewport = this.#view.viewport;
+    this.viewEvents = this.#view.viewport;
     this.grid = this.#view.grid;
     this.peerPresence = this.#view.peerPresence;
 
@@ -374,6 +378,16 @@ export class PixelArtCanvas {
 
   get zoom(): Zoom {
     return this.#view.viewport.zoom;
+  }
+
+  get framing(): CanvasFraming {
+    return this.#view.viewport.framing;
+  }
+
+  set framing(
+    value: CanvasFraming
+  ) {
+    this.#view.viewport.framing = value;
   }
 
   centerTexture(): void {
