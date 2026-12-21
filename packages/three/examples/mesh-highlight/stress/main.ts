@@ -62,7 +62,7 @@ scene.add(grid.mesh);
 
 const selection = new InstanceSelection(grid);
 
-let renderMode: RenderMode = "outline";
+const settings: { mode: RenderMode; } = { mode: "outline" };
 let selectionOverlay: MergedHighlightOverlay | null = null;
 let hoverOverlay: MergedHighlightOverlay | null = null;
 
@@ -114,7 +114,7 @@ function rebuildOverlays(): void {
   hoverOverlay?.dispose();
   hoverOverlay = null;
 
-  if (renderMode === "outline") {
+  if (settings.mode === "outline") {
     const { hovered } = selection;
 
     if (hovered !== null) {
@@ -225,18 +225,15 @@ selectionFolder.addNote({
     "and are the only modes where peers are visible."
 });
 
-const modeSettings: { mode: RenderMode; } = { mode: renderMode };
 selectionFolder
-  .addBinding(modeSettings, "mode", {
-    label: "mode",
+  .addBinding(settings, "mode", {
     options: {
       outline: "outline",
       "peer colors (blur)": "peerColors",
       "peer colors (JFA)": "peerColorsJfa"
     } satisfies Record<string, RenderMode>
   })
-  .on("change", ({ value }) => {
-    renderMode = value;
+  .on("change", () => {
     syncCountLimits();
     rebuildOverlays();
     updateControlVisibility();
@@ -264,9 +261,7 @@ const randomCountBinding = randomFolder
       randomizeSelection();
     }
   });
-randomFolder.addButton({ title: "Randomize" }).on("click", () => {
-  randomizeSelection();
-});
+randomFolder.addButton({ title: "Randomize" }).on("click", randomizeSelection);
 randomFolder.addButton({ title: "Clear" }).on("click", () => {
   selection.select(null);
   rebuildOverlays();
@@ -297,23 +292,12 @@ peerColorsFolder.addButton({ title: "Cluster around selection" }).on("click", ()
   clusterPeersAroundSelection(Math.round(peerColorsSettings.peerCount));
 });
 
-const highlightSettings = { edgeThickness: highlight.edgeThickness };
-const edgeThicknessBinding = peerColorsFolder
-  .addBinding(highlightSettings, "edgeThickness", { label: "blur edge thickness", min: 1, max: 10, step: 1 })
-  .on("change", ({ value }) => {
-    highlight.edgeThickness = value;
-  });
-
-const highlightJfaSettings = { ringThickness: highlightJfa.ringThickness };
-const ringThicknessBinding = peerColorsFolder
-  .addBinding(
-    highlightJfaSettings,
-    "ringThickness",
-    { label: "JFA ring thickness (px)", min: 1, max: 10, step: 1 }
-  )
-  .on("change", ({ value }) => {
-    highlightJfa.ringThickness = value;
-  });
+const { edgeThickness: edgeThicknessBinding } = peerColorsFolder.addBindings(highlight, {
+  edgeThickness: { label: "blur edge thickness", min: 1, max: 10, step: 1 }
+});
+const { ringThickness: ringThicknessBinding } = peerColorsFolder.addBindings(highlightJfa, {
+  ringThickness: { label: "JFA ring thickness (px)", min: 1, max: 10, step: 1 }
+});
 
 function randomizeSelection(): void {
   selection.randomize(Math.round(randomSettings.count));
@@ -328,7 +312,7 @@ function setSliderMax(
 }
 
 function randomSelectionMax(): number {
-  return renderMode === "outline" ?
+  return settings.mode === "outline" ?
     Math.min(grid.count, kOutlineSelectionCap) :
     grid.count;
 }
@@ -346,19 +330,19 @@ function syncCountLimits(): void {
 }
 
 function updateControlVisibility(): void {
-  xrayBinding.hidden = renderMode !== "outline";
-  edgeThicknessBinding.hidden = renderMode !== "peerColors";
-  ringThicknessBinding.hidden = renderMode !== "peerColorsJfa";
+  xrayBinding.hidden = settings.mode !== "outline";
+  edgeThicknessBinding.hidden = settings.mode !== "peerColors";
+  ringThicknessBinding.hidden = settings.mode !== "peerColorsJfa";
 }
 
 updateControlVisibility();
 
 start({
   render: () => {
-    if (renderMode === "peerColors") {
+    if (settings.mode === "peerColors") {
       highlight.render();
     }
-    else if (renderMode === "peerColorsJfa") {
+    else if (settings.mode === "peerColorsJfa") {
       highlightJfa.render();
     }
     else {

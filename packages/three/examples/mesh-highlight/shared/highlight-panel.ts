@@ -1,9 +1,5 @@
 // Import Third-party Dependencies
-import type {
-  FacadeFolder,
-  FacadeItem,
-  Pane
-} from "@jolly-pixel/ui/facade";
+import type { Pane } from "@jolly-pixel/ui/facade";
 
 // Import Internal Dependencies
 import {
@@ -12,166 +8,111 @@ import {
 } from "../../../src/index.ts";
 import { toHex } from "./selectables.ts";
 
-interface ModeScopedElement {
-  element: FacadeItem;
-  modes: MeshHighlightMode[];
-}
+// CONSTANTS
+const kModeOptions: Record<string, MeshHighlightMode> = {
+  outline: "outline",
+  "highlight (blur)": "highlight",
+  "highlight (JFA)": "highlightJfa"
+};
+const kOpacityRange = { min: 0, max: 1, step: 0.05 };
+const kMaxDistance = 30;
 
 export interface HighlightPeerPanelOptions {
   pane: Pane;
   highlight: MeshHighlight;
   boundingBox?: boolean;
-  maxDistance: { default: number; max: number; };
-  onModeChange?: (mode: MeshHighlightMode) => void;
-  extraPeerBindings?: (peerFolder: FacadeFolder) => void;
 }
 
 export function bindHighlightAndPeerPanel(
   options: HighlightPeerPanelOptions
 ): void {
-  const {
-    pane,
-    highlight,
-    boundingBox = false,
-    maxDistance,
-    onModeChange,
-    extraPeerBindings
-  } = options;
-  const appearance = highlight.appearance;
-  const scoped: ModeScopedElement[] = [];
+  const { pane, highlight, boundingBox = false } = options;
+  const { appearance, visibility } = highlight;
+  const settings = {
+    selected: { color: toHex(appearance.selected.color) },
+    hovered: {
+      color: toHex(appearance.hovered.color),
+      opacity: appearance.hovered.opacity
+    },
+    bounds: { ...appearance.bounds },
+    outline: { ...appearance.outline },
+    highlight: { ...appearance.highlight },
+    highlightJfa: { ...appearance.highlightJfa },
+    xray: appearance.xray
+  };
 
-  function only<TItem extends FacadeItem>(
-    modes: MeshHighlightMode[],
-    element: TItem
-  ): TItem {
-    scoped.push({ element, modes });
-
-    return element;
+  function configure(): void {
+    highlight.configure(settings);
   }
 
   const highlightFolder = pane.addFolder({ title: "Selection" });
   highlightFolder.addNote({
     description: "MeshHighlight owns local and peer rendering, including mode changes."
   });
-
-  const modeSettings = { mode: highlight.mode };
-  highlightFolder
-    .addBinding(modeSettings, "mode", {
-      label: "mode",
-      options: {
-        outline: "outline",
-        "highlight (blur)": "highlight",
-        "highlight (JFA)": "highlightJfa"
-      } satisfies Record<string, MeshHighlightMode>
-    })
-    .on("change", ({ value }) => {
-      highlight.mode = value;
-      onModeChange?.(value);
-      updateVisibility();
-    });
-
-  const colorSettings = {
-    color: toHex(appearance.selected.color),
-    hoverColor: toHex(appearance.hovered.color),
-    hoverOpacity: appearance.hovered.opacity
-  };
-  highlightFolder
-    .addBinding(colorSettings, "color", { label: "selected" })
-    .on("change", ({ value }) => highlight.configure({ selected: { color: value } }));
-  highlightFolder
-    .addBinding(colorSettings, "hoverColor", { label: "hover" })
-    .on("change", ({ value }) => highlight.configure({ hovered: { color: value } }));
-  highlightFolder
-    .addBinding(colorSettings, "hoverOpacity", { label: "hover opacity", min: 0, max: 1, step: 0.05 })
-    .on("change", ({ value }) => highlight.configure({ hovered: { opacity: value } }));
-
+  highlightFolder.addBinding(highlight, "mode", { options: kModeOptions });
+  highlightFolder.addBindings(settings.selected, {
+    color: { label: "selected" }
+  }, configure);
+  highlightFolder.addBindings(settings.hovered, {
+    color: { label: "hover" },
+    opacity: { label: "hover opacity", ...kOpacityRange }
+  }, configure);
   if (boundingBox) {
-    const boundsSettings = { fillOpacity: appearance.bounds.fillOpacity };
-    highlightFolder
-      .addBinding(boundsSettings, "fillOpacity", { label: "group opacity", min: 0, max: 1, step: 0.05 })
-      .on("change", ({ value }) => highlight.configure({ bounds: { fillOpacity: value } }));
+    highlightFolder.addBindings(settings.bounds, {
+      fillOpacity: { label: "group opacity", ...kOpacityRange }
+    }, configure);
   }
-
-  const outlineSettings = { linewidth: appearance.outline.linewidth };
-  only(["outline"], highlightFolder
-    .addBinding(outlineSettings, "linewidth", { label: "outline width", min: 1, max: 10, step: 1 })
-    .on("change", ({ value }) => highlight.configure({ outline: { linewidth: value } })));
-
-  const xraySettings = { xray: appearance.xray };
-  only(["outline"], highlightFolder
-    .addBinding(xraySettings, "xray", { label: "x-ray" })
-    .on("change", ({ value }) => highlight.configure({ xray: value })));
+  const outlineOnly = [
+    highlightFolder.addBindings(settings.outline, {
+      linewidth: { label: "outline width", min: 1, max: 10, step: 1 }
+    }, configure).linewidth,
+    highlightFolder.addBindings(settings, {
+      xray: { label: "x-ray" }
+    }, configure).xray
+  ];
 
   const peerFolder = pane.addFolder({ title: "Peer rendering" });
-  only(
-    ["highlight", "highlightJfa"],
-    peerFolder.addNote({
-      description: "Your own selection wins silhouette overlaps in both highlight modes."
-    })
-  );
-  extraPeerBindings?.(peerFolder);
-
-  const highlightSettings = { edgeThickness: appearance.highlight.edgeThickness };
-  only(["highlight"], peerFolder
-    .addBinding(highlightSettings, "edgeThickness", { label: "edge thickness", min: 1, max: 10, step: 1 })
-    .on("change", ({ value }) => highlight.configure({ highlight: { edgeThickness: value } })));
-
-  const highlightJfaSettings = {
-    ringThickness: appearance.highlightJfa.ringThickness,
-    borderThickness: appearance.highlightJfa.borderThickness,
-    isolatedFillOpacity: appearance.highlightJfa.isolatedFillOpacity
-  };
-  only(["highlightJfa"], peerFolder
-    .addBinding(
-      highlightJfaSettings,
-      "ringThickness",
-      { label: "ring thickness (px)", min: 1, max: 10, step: 1 }
-    )
-    .on("change", ({ value }) => highlight.configure({ highlightJfa: { ringThickness: value } })));
-  only(["highlightJfa"], peerFolder
-    .addBinding(
-      highlightJfaSettings,
-      "borderThickness",
-      { label: "border thickness (px)", min: 0, max: 10, step: 1 }
-    )
-    .on("change", ({ value }) => highlight.configure({ highlightJfa: { borderThickness: value } })));
-  only(["highlightJfa"], peerFolder
-    .addBinding(highlightJfaSettings, "isolatedFillOpacity", {
-      label: "hover fill opacity", min: 0, max: 1, step: 0.05
-    })
-    .on("change", ({ value }) => highlight.configure({ highlightJfa: { isolatedFillOpacity: value } })));
+  peerFolder.addNote({
+    description: "Your own selection wins silhouette overlaps in both highlight modes."
+  });
+  const blurOnly = Object.values(peerFolder.addBindings(settings.highlight, {
+    edgeThickness: { label: "edge thickness", min: 1, max: 10, step: 1 }
+  }, configure));
+  const jfaOnly = Object.values(peerFolder.addBindings(settings.highlightJfa, {
+    ringThickness: { label: "ring thickness (px)", min: 1, max: 10, step: 1 },
+    borderThickness: { label: "border thickness (px)", min: 0, max: 10, step: 1 },
+    isolatedFillOpacity: { label: "hover fill opacity", ...kOpacityRange }
+  }, configure));
 
   const peerVisibilityFolder = pane.addFolder({ title: "Peer visibility" });
-  const chipsSettings = { chips: highlight.chips.enabled };
-  peerVisibilityFolder
-    .addBinding(chipsSettings, "chips", { label: "peer chips" })
-    .on("change", ({ value }) => {
-      highlight.chips.enabled = value;
-    });
-
-  const { visibility } = highlight;
-  if (visibility) {
+  peerVisibilityFolder.addBinding(highlight.chips, "enabled", { label: "peer chips" });
+  if (visibility !== null) {
+    visibility.maxDistance = kMaxDistance;
     peerVisibilityFolder.addNote({
       description: "Skips remote indicators that are distant or outside the camera frustum."
     });
-
-    const visibilitySettings = { maxDistance: maxDistance.default };
-    peerVisibilityFolder
-      .addBinding(visibilitySettings, "maxDistance", {
-        label: "max distance", min: 0, max: maxDistance.max, step: 1
-      })
-      .on("change", ({ value }) => {
-        visibility.maxDistance = value;
-      });
+    peerVisibilityFolder.addBinding(visibility, "maxDistance", {
+      label: "max distance",
+      min: 0,
+      max: kMaxDistance,
+      step: 1
+    });
   }
 
-  function updateVisibility(): void {
-    for (const { element, modes } of scoped) {
-      element.hidden = !modes.includes(modeSettings.mode);
+  function showModeFields(): void {
+    const { mode } = highlight;
+    peerFolder.hidden = mode === "outline";
+    for (const [items, visible] of [
+      [outlineOnly, mode === "outline"],
+      [blurOnly, mode === "highlight"],
+      [jfaOnly, mode === "highlightJfa"]
+    ] as const) {
+      for (const item of items) {
+        item.hidden = !visible;
+      }
     }
-
-    peerFolder.hidden = modeSettings.mode === "outline" && !extraPeerBindings;
   }
 
-  updateVisibility();
+  highlight.addEventListener("techniqueChange", showModeFields);
+  showModeFields();
 }

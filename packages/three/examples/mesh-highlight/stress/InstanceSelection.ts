@@ -37,12 +37,6 @@ export class InstanceSelection {
     this.#selected = instanceId === null ? [] : [instanceId];
   }
 
-  selectMany(
-    instanceIds: number[]
-  ): void {
-    this.#selected = instanceIds;
-  }
-
   hover(
     instanceId: number | null
   ): boolean {

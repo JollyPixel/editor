@@ -4,78 +4,47 @@ import "@jolly-pixel/ui/elements/floating";
 import "@jolly-pixel/ui/elements/stats";
 import type * as THREE from "three/webgpu";
 
-export interface PerformanceStats {
-  begin(): void;
-  end(): void;
-  dispose(): void;
-}
+// CONSTANTS
+const kStorageKey = "three-examples:stats";
+const kWidth = 112;
+const kHeight = 56;
 
 export function mountPerformanceStats(
-  renderer: THREE.WebGPURenderer
-): PerformanceStats {
+  scope: HTMLElement,
+  { info }: THREE.WebGPURenderer
+): StatsRecorder {
+  const metrics: Record<string, () => number> = {
+    CALLS: () => info.render.drawCalls,
+    TRIS: () => info.render.triangles,
+    GEOM: () => info.memory.geometries,
+    TEX: () => info.memory.textures
+  };
   const recorder = new StatsRecorder();
-  registerRendererMetrics(
-    recorder,
-    renderer
-  );
+  for (const [label, sample] of Object.entries(metrics)) {
+    recorder.addMetric({
+      id: label.toLowerCase(),
+      label,
+      better: "lower",
+      sample
+    });
+  }
 
   const stats = document.createElement("jolly-stats");
   stats.recorder = recorder;
-  stats.storageKey = "three-examples:stats";
+  stats.storageKey = kStorageKey;
   stats.style.width = "100%";
   stats.style.height = "100%";
 
   const floating = document.createElement("jolly-floating");
   floating.x = 8;
   floating.y = 8;
-  floating.width = 112;
-  floating.height = 56;
-  floating.minWidth = 112;
-  floating.minHeight = 56;
-  floating.storageKey = "three-examples:stats";
+  floating.width = kWidth;
+  floating.height = kHeight;
+  floating.minWidth = kWidth;
+  floating.minHeight = kHeight;
+  floating.storageKey = kStorageKey;
   floating.append(stats);
-
-  const scope = document.querySelector("jolly-scope");
-  if (scope === null) {
-    throw new Error(
-      "mountPerformanceStats: no jolly-scope in this page"
-    );
-  }
   scope.append(floating);
 
-  return {
-    begin: () => recorder.begin(),
-    end: () => recorder.end(),
-    dispose: () => floating.remove()
-  };
-}
-
-function registerRendererMetrics(
-  recorder: StatsRecorder,
-  renderer: THREE.WebGPURenderer
-): void {
-  recorder.addMetric({
-    id: "calls",
-    label: "CALLS",
-    better: "lower",
-    sample: () => renderer.info.render.drawCalls
-  });
-  recorder.addMetric({
-    id: "triangles",
-    label: "TRIS",
-    better: "lower",
-    sample: () => renderer.info.render.triangles
-  });
-  recorder.addMetric({
-    id: "geometries",
-    label: "GEOM",
-    better: "lower",
-    sample: () => renderer.info.memory.geometries
-  });
-  recorder.addMetric({
-    id: "textures",
-    label: "TEX",
-    better: "lower",
-    sample: () => renderer.info.memory.textures
-  });
+  return recorder;
 }

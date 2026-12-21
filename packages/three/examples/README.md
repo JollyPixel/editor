@@ -47,8 +47,9 @@ build wiring is needed.
 ## The page
 
 An `index.html` needs a `<canvas>` and a `<jolly-scope>`; `createExample()`
-builds the right-hand `#tools` dock inside that scope on its own. Declare a
-`jolly-dock-layout` in the page only to add a dock of your own, as
+builds the right-hand `#tools` dock inside that scope on its own. Pass `legend` to
+`createExample()` for a "Controls" legend; `ORBIT_LEGEND` covers the camera.
+Declare a `jolly-dock-layout` in the page only to add a dock of your own, as
 `mesh-highlight/basic` does for its outliner.
 
 ## The bootstrap

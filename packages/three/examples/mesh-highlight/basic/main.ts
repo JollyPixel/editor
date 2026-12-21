@@ -1,14 +1,10 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import { ColorSequence } from "@jolly-pixel/color";
 import type { TreeNode } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/tree";
 
 // Import Internal Dependencies
-import {
-  MeshHighlight,
-  PeerHighlights
-} from "../../../src/index.ts";
+import { MeshHighlight } from "../../../src/index.ts";
 import {
   createExample,
   orbitCamera
@@ -18,12 +14,60 @@ import { onCanvasPick } from "../shared/pointer-picking.ts";
 import {
   Selectables,
   addSelectionLighting,
-  selectionMaterial
+  type SelectableShape
 } from "../shared/selectables.ts";
 
 // CONSTANTS
 const kNoneOption = "";
 const kPriorityOrbitRadius = 1.3;
+const kPriorityOrbitCenter = new THREE.Vector3(-3.3, 0.9, 0);
+const kShapes: SelectableShape[] = [
+  {
+    id: "box",
+    label: "Box",
+    geometry: new THREE.BoxGeometry(1.4, 1.4, 1.4),
+    position: [-6, 0.7, 0]
+  },
+  {
+    id: "cone",
+    label: "Cone",
+    geometry: new THREE.ConeGeometry(1, 1.8, 8),
+    position: kPriorityOrbitCenter.toArray()
+  },
+  {
+    id: "icosahedron",
+    label: "Icosahedron",
+    geometry: new THREE.IcosahedronGeometry(1, 0),
+    position: [-0.7, 1, 0]
+  },
+  {
+    id: "torusKnot",
+    label: "Torus Knot",
+    geometry: new THREE.TorusKnotGeometry(0.8, 0.28, 200, 32),
+    color: "#4ad991",
+    position: [1.8, 1, 0]
+  }
+];
+const kClusterShapes: SelectableShape[] = [
+  {
+    id: "cluster-0",
+    label: "Sphere",
+    geometry: new THREE.SphereGeometry(0.6, 16, 12),
+    position: [0, 1.2, 0]
+  },
+  {
+    id: "cluster-1",
+    label: "Torus",
+    geometry: new THREE.TorusGeometry(0.6, 0.2, 8, 16),
+    position: [-1, 0.5, 0.3]
+  },
+  {
+    id: "cluster-2",
+    label: "Cylinder",
+    geometry: new THREE.CylinderGeometry(0.5, 0.5, 1.2, 12),
+    position: [1, 0.6, -0.3]
+  }
+];
 
 const {
   canvas,
@@ -43,78 +87,36 @@ const {
 
 addSelectionLighting(scene);
 
-const peerColors = ColorSequence.default;
-const peerRegistry = new PeerHighlights({
-  colorAllocator: {
-    peerColor: (peerId) => peerColors.pick(peerId),
-    release: () => void 0
-  }
-});
 const highlight = new MeshHighlight({
   renderer,
   scene,
   camera,
   appearance: { xray: true },
-  peers: peerRegistry,
   chips: true
 });
+const { peers } = highlight;
 
 const selectables = new Selectables();
 const outlinerNodes: TreeNode[] = [];
 
-interface PriorityOrbiter {
-  mesh: THREE.Mesh;
-  angle: number;
-  speed: number;
-}
-
-function registerStandalone(
-  id: string,
-  label: string,
-  mesh: THREE.Mesh
+function addStandalone(
+  shape: SelectableShape
 ): THREE.Mesh {
-  mesh.name = label;
+  const mesh = selectables.addShape(shape);
   scene.add(mesh);
-  highlight.register(id, mesh);
-  selectables.add({ id, label, object: mesh });
-  outlinerNodes.push({ id, label });
+  outlinerNodes.push({ id: shape.id, label: shape.label });
 
   return mesh;
 }
 
-const box = registerStandalone(
-  "box",
-  "Box",
-  new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), selectionMaterial())
-);
-const cone = registerStandalone(
-  "cone",
-  "Cone",
-  new THREE.Mesh(new THREE.ConeGeometry(1, 1.8, 8), selectionMaterial())
-);
-const icosahedron = registerStandalone(
-  "icosahedron",
-  "Icosahedron",
-  new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), selectionMaterial())
-);
-const torusKnot = registerStandalone(
-  "torusKnot",
-  "Torus Knot",
-  new THREE.Mesh(
-    new THREE.TorusKnotGeometry(0.8, 0.28, 200, 32),
-    selectionMaterial("#4ad991")
-  )
-);
-box.position.set(-6, 0.7, 0);
-cone.position.set(-3.3, 0.9, 0);
-icosahedron.position.set(-0.7, 1, 0);
-torusKnot.position.set(1.8, 1, 0);
+for (const shape of kShapes) {
+  addStandalone(shape);
+}
 
 const cluster = new THREE.Group();
 cluster.name = "Cluster";
 cluster.position.set(4.5, 0, 0);
 scene.add(cluster);
-highlight.register("cluster", cluster);
 selectables.add(
   {
     id: "cluster",
@@ -123,103 +125,64 @@ selectables.add(
   },
   false
 );
-
-const clusterChildren: TreeNode[] = [];
+for (const shape of kClusterShapes) {
+  cluster.add(selectables.addShape({
+    ...shape,
+    label: `Cluster.${shape.label} (part of Cluster)`,
+    color: "#d97a4a"
+  }));
+}
 outlinerNodes.push({
   id: "cluster",
   label: "Cluster",
-  children: clusterChildren
+  children: kClusterShapes.map(({ id, label }) => {
+    return { id, label };
+  })
 });
 
-const kClusterParts: [string, THREE.Mesh, THREE.Vector3Tuple][] = [
-  [
-    "Sphere",
-    new THREE.Mesh(
-      new THREE.SphereGeometry(0.6, 16, 12),
-      selectionMaterial("#d97a4a")
-    ),
-    [0, 1.2, 0]
-  ],
-  [
-    "Torus",
-    new THREE.Mesh(
-      new THREE.TorusGeometry(0.6, 0.2, 8, 16),
-      selectionMaterial("#d97a4a")
-    ),
-    [-1, 0.5, 0.3]
-  ],
-  [
-    "Cylinder",
-    new THREE.Mesh(
-      new THREE.CylinderGeometry(0.5, 0.5, 1.2, 12),
-      selectionMaterial("#d97a4a")
-    ),
-    [1, 0.6, -0.3]
-  ]
-];
-
-for (const [index, [name, mesh, position]] of kClusterParts.entries()) {
-  mesh.name = `Cluster.${name}`;
-  mesh.position.set(...position);
-  cluster.add(mesh);
-
-  const id = `cluster-${index}`;
-  highlight.register(id, mesh);
-  selectables.add({
-    id,
-    label: `${mesh.name} (part of Cluster)`,
-    object: mesh
-  });
-
-  clusterChildren.push({ id, label: name });
-}
-
-const priorityOrbitCenter = cone.position.clone();
-const priorityOrbiters: PriorityOrbiter[] = [
+const priorityOrbiters = [
   {
-    mesh: registerStandalone(
-      "orbiterBox",
-      "Orbiter Box",
-      new THREE.Mesh(
-        new THREE.BoxGeometry(0.6, 0.6, 0.6),
-        selectionMaterial("#8c5a6b")
-      )
-    ),
+    mesh: addStandalone({
+      id: "orbiterBox",
+      label: "Orbiter Box",
+      geometry: new THREE.BoxGeometry(0.6, 0.6, 0.6),
+      color: "#8c5a6b"
+    }),
     angle: 0,
     speed: 0.6
   },
   {
-    mesh: registerStandalone(
-      "orbiterTetra",
-      "Orbiter Tetra",
-      new THREE.Mesh(
-        new THREE.TetrahedronGeometry(0.55),
-        selectionMaterial("#5a8c7a")
-      )
-    ),
+    mesh: addStandalone({
+      id: "orbiterTetra",
+      label: "Orbiter Tetra",
+      geometry: new THREE.TetrahedronGeometry(0.55),
+      color: "#5a8c7a"
+    }),
     angle: (Math.PI * 2) / 3,
     speed: -0.45
   },
   {
-    mesh: registerStandalone(
-      "orbiterOcta",
-      "Orbiter Octa",
-      new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.55),
-        selectionMaterial("#8c7a5a")
-      )
-    ),
+    mesh: addStandalone({
+      id: "orbiterOcta",
+      label: "Orbiter Octa",
+      geometry: new THREE.OctahedronGeometry(0.55),
+      color: "#8c7a5a"
+    }),
     angle: (Math.PI * 4) / 3,
     speed: 0.8
   }
 ];
 
+for (const { id, object } of selectables.items) {
+  highlight.register(id, object);
+}
+
 function applyOrbiterPositions(): void {
-  for (const orbiter of priorityOrbiters) {
-    orbiter.mesh.position.set(
-      priorityOrbitCenter.x + (Math.cos(orbiter.angle) * kPriorityOrbitRadius),
-      priorityOrbitCenter.y,
-      priorityOrbitCenter.z + (Math.sin(orbiter.angle) * kPriorityOrbitRadius)
+  for (const { mesh, angle } of priorityOrbiters) {
+    mesh.position.set(
+      kPriorityOrbitCenter.x + (Math.cos(angle) * kPriorityOrbitRadius),
+      kPriorityOrbitCenter.y,
+      kPriorityOrbitCenter.z + (Math.sin(angle) * kPriorityOrbitRadius)
     );
   }
 }
@@ -245,9 +208,7 @@ tree.expanded = ["cluster"];
 outlinerPane.append(tree);
 refreshOutliner();
 
-peerRegistry.addEventListener("change", () => {
-  refreshOutliner();
-});
+peers.addEventListener("change", refreshOutliner);
 
 tree.addEventListener("jolly-select", (event) => {
   highlight.select(event.detail.selected[0] ?? null);
@@ -266,17 +227,12 @@ highlight.addEventListener("selectionChange", () => {
 
   refreshStatus();
 });
-
-let hoveredId: string | null = null;
+highlight.addEventListener("hoverChange", refreshStatus);
 
 onCanvasPick(canvas, {
   camera,
   pick: (raycaster) => selectables.pick(raycaster),
-  onHover: (id) => {
-    hoveredId = id;
-    highlight.hover(id);
-    refreshStatus();
-  },
+  onHover: (id) => highlight.hover(id),
   onClick: (id) => highlight.select(id)
 });
 
@@ -285,9 +241,9 @@ function withPeerBadges(
 ): TreeNode {
   return {
     ...node,
-    badges: peerRegistry.selectors(node.id).map((peerId) => {
+    badges: peers.selectors(node.id).map((peerId) => {
       return {
-        color: peerRegistry.peerColor(peerId),
+        color: peers.peerColor(peerId),
         title: peerId
       };
     }),
@@ -299,12 +255,13 @@ function refreshOutliner(): void {
   tree.nodes = outlinerNodes.map(withPeerBadges);
 }
 
-const orbitClock = new THREE.Clock();
-let orbitEnabled = true;
+const orbitTimer = new THREE.Timer();
+const orbit = { spin: true };
 
 function advanceOrbiters(): void {
-  const deltaSeconds = orbitClock.getDelta();
-  if (!orbitEnabled) {
+  orbitTimer.update();
+  const deltaSeconds = orbitTimer.getDelta();
+  if (!orbit.spin) {
     return;
   }
 
@@ -327,11 +284,13 @@ const status = {
   selected: "-"
 };
 
-statusFolder.addMonitor(status, "hovered");
-statusFolder.addMonitor(status, "selected");
+statusFolder.addMonitors(status, {
+  hovered: {},
+  selected: {}
+});
 
 function refreshStatus(): void {
-  status.hovered = selectables.displayLabel(hoveredId);
+  status.hovered = selectables.displayLabel(highlight.hovered);
   status.selected = selectables.displayLabel(highlight.selected);
   statusFolder.refresh();
 }
@@ -343,30 +302,16 @@ priorityStackFolder.addNote({
     "either highlight mode below, not in outline mode."
 });
 
-const orbitSettings = { spin: orbitEnabled };
+priorityStackFolder.addBinding(orbit, "spin");
+priorityStackFolder.addBinding(wall, "visible", { label: "show occluder" });
 priorityStackFolder
-  .addBinding(orbitSettings, "spin", { label: "spin" })
-  .on("change", ({ value }) => {
-    orbitEnabled = value;
-  });
-
-priorityStackFolder.addButton({ title: "reshuffle now" }).on("click", () => {
-  reshuffleOrbiters();
-});
+  .addButton({ title: "reshuffle now" })
+  .on("click", reshuffleOrbiters);
 
 bindHighlightAndPeerPanel({
   pane,
   highlight,
-  boundingBox: true,
-  maxDistance: { default: 30, max: 30 },
-  extraPeerBindings: (peerFolder) => {
-    const occluderSettings = { visible: wall.visible };
-    peerFolder
-      .addBinding(occluderSettings, "visible", { label: "show occluder" })
-      .on("change", ({ value }) => {
-        wall.visible = value;
-      });
-  }
+  boundingBox: true
 });
 
 const presenceOptions: Record<string, string> = { "(none)": kNoneOption };
@@ -387,13 +332,9 @@ for (const peerId of Object.keys(fakePeers) as (keyof typeof fakePeers)[]) {
   presenceFolder
     .addBinding(fakePeers, peerId, { options: presenceOptions, label: peerId })
     .on("change", ({ value }) => {
-      peerRegistry.select(peerId, value === kNoneOption ? null : value);
+      peers.select(peerId, value || null);
     });
-
-  const presetValue = fakePeers[peerId];
-  if (presetValue !== kNoneOption) {
-    peerRegistry.select(peerId, presetValue);
-  }
+  peers.select(peerId, fakePeers[peerId] || null);
 }
 
 highlight.select("cone");

@@ -1,14 +1,18 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { Pane } from "@jolly-pixel/ui/facade";
+import {
+  createExamplePane,
+  type Pane
+} from "@jolly-pixel/ui/facade";
 
 // Import Internal Dependencies
-import { createExamplePane } from "./example-pane.ts";
 import {
-  mountPerformanceStats,
-  type PerformanceStats
-} from "./performance-stats.ts";
+  mountLegend,
+  type LegendEntry
+} from "./legend.ts";
+import { exampleOptions } from "./manifest.ts";
+import { mountPerformanceStats } from "./performance-stats.ts";
 
 // CONSTANTS
 const kFieldOfView = 55;
@@ -37,6 +41,7 @@ export interface CreateExampleOptions<
   title: string;
   camera: ExampleCameraFactory<TControls>;
   background?: THREE.ColorRepresentation;
+  legend?: LegendEntry[];
   stats?: boolean;
 }
 
@@ -54,7 +59,6 @@ export interface Example<
   camera: THREE.PerspectiveCamera;
   controls: TControls;
   pane: Pane;
-  stats: PerformanceStats;
   start: (options?: StartOptions) => void;
 }
 
@@ -67,12 +71,17 @@ export async function createExample<
     title,
     camera: cameraFactory,
     background = kDefaultBackground,
+    legend = [],
     stats: withStats = true
   } = options;
 
   const canvas = document.querySelector("canvas");
   if (canvas === null) {
     throw new Error("createExample: no canvas in this page's HTML");
+  }
+  const scope = document.querySelector("jolly-scope");
+  if (scope === null) {
+    throw new Error("createExample: no jolly-scope in this page's HTML");
   }
 
   const renderer = new THREE.WebGPURenderer({
@@ -93,11 +102,16 @@ export async function createExample<
 
   const { camera, controls } = cameraFactory(canvas);
   const pane = createExamplePane({
-    title
+    title,
+    examples: exampleOptions(),
+    storageKey: "three-examples"
   });
   const stats = withStats ?
-    mountPerformanceStats(renderer) :
-    noPerformanceStats();
+    mountPerformanceStats(scope, renderer) :
+    null;
+  if (legend.length > 0) {
+    mountLegend(scope, legend);
+  }
 
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -119,9 +133,9 @@ export async function createExample<
     renderer.setAnimationLoop(() => {
       controls.update();
       update?.();
-      stats.begin();
+      stats?.begin();
       render();
-      stats.end();
+      stats?.end();
     });
   }
 
@@ -132,16 +146,7 @@ export async function createExample<
     camera,
     controls,
     pane,
-    stats,
     start
-  };
-}
-
-function noPerformanceStats(): PerformanceStats {
-  return {
-    begin: () => void 0,
-    end: () => void 0,
-    dispose: () => void 0
   };
 }
 

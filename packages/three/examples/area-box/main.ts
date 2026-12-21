@@ -14,19 +14,20 @@ import {
   AreaBox,
   BoxControls,
   Grid,
-  type Axis,
+  clientToNdc,
+  snapValue,
+  type AreaBoxOptions,
   type BoxAxisPolicy,
   type BoxFlipPolicy,
-  type AreaBoxOptions
+  type SnapStep
 } from "../../src/index.ts";
 import {
   createExample,
   orbitCamera
 } from "../shared/example.ts";
-import { pointerNdc } from "../shared/pointer.ts";
 
 // CONSTANTS
-const kSnapOptions: Record<string, number> = {
+const kSnapOptions: Record<string, SnapStep> = {
   "1 unit": 1,
   "half unit": 0.5,
   "4 units": 4,
@@ -38,8 +39,7 @@ const kAxisOptions: Record<string, BoxAxisPolicy> = {
 };
 const kFlipOptions: Record<string, BoxFlipPolicy> = {
   None: "none",
-  "Ground (XZ)": "xz",
-  "Volume (XYZ)": "xyz"
+  ...kAxisOptions
 };
 const kPivotOptions: Record<string, PivotMode> = {
   Center: "center",
@@ -51,11 +51,6 @@ const kBounds = new THREE.Box3(
   new THREE.Vector3(16, 8, 16)
 );
 const kPalette = ColorSequence.default;
-const kExtentRange = { min: 1, max: 24, step: 1 };
-const kCoordRange = { min: -20, max: 20, step: 1 };
-const kOpacityRange = { min: 0, max: 1, step: 0.05 };
-const kEdgeWidthRange = { min: 1, max: 6, step: 1 };
-const kLabelWidth = "13ch";
 
 type PivotMode = "center" | "corner";
 
@@ -72,7 +67,45 @@ const {
   camera: orbitCamera(
     { x: 14, y: 14, z: 18 },
     { x: 0, y: 0, z: 0 }
-  )
+  ),
+  legend: [
+    {
+      keys: ["Click"],
+      description: "Select",
+      details: "Click an area to select it, click the ground to deselect."
+    },
+    {
+      keys: ["Drag"],
+      description: "Move",
+      details: "Drag the selected volume to move it on the ground plane."
+    },
+    {
+      keys: ["Drag arrow"],
+      description: "Resize",
+      details: "Drag a face arrow to move that face alone."
+    },
+    {
+      keys: ["Drag arc"],
+      description: "Rotate",
+      details: "Click one half of the corner arc to turn a quarter that way, or drag it around the pivot."
+    },
+    {
+      keys: ["Click chip"],
+      description: "Mirror",
+      details: "Click a chip beside a face to request a mirror through the box center. " +
+        "A plain box is symmetric, so only the Mirrored readout changes."
+    },
+    {
+      keys: ["Ctrl", "Drag"],
+      description: "Move vertically",
+      details: "Hold Ctrl (Cmd on macOS) while dragging the volume, with move axes set to XYZ."
+    },
+    {
+      keys: ["Alt"],
+      description: "Ignore the grid",
+      details: "Hold Alt during a gesture to suspend snapping."
+    }
+  ]
 });
 
 scene.add(new Grid({
@@ -128,26 +161,26 @@ function removeArea(
 }
 
 const settings = {
-  snap: 1,
-  moveAxes: "xyz" as BoxAxisPolicy,
-  resizeAxes: "xz" as BoxAxisPolicy,
   rotate: true,
-  flipAxes: "xz" as BoxFlipPolicy,
   pivot: "center" as PivotMode,
   bounded: false
 };
 const readout = {
   selection: "none",
   min: "-",
-  size: "-"
+  size: "-",
+  mirrored: "-"
 };
 
 const selectionFolder = pane.addFolder({
   title: "Selection"
 });
-selectionFolder.addMonitor(readout, "selection", { label: "Area" });
-selectionFolder.addMonitor(readout, "min", { label: "Min corner" });
-selectionFolder.addMonitor(readout, "size", { label: "Size" });
+selectionFolder.addMonitors(readout, {
+  selection: { label: "Area" },
+  min: { label: "Min corner" },
+  size: { label: "Size" },
+  mirrored: { label: "Mirrored" }
+});
 
 const areasFolder = pane.addFolder({
   title: "Areas"
@@ -167,51 +200,19 @@ removeButton.on("click", () => {
 const interactionFolder = pane.addFolder({
   title: "Interaction"
 });
-interactionFolder
-  .addBinding(settings, "snap", { options: kSnapOptions })
-  .on("change", ({ value }) => {
-    controls.snap = value === 0 ? null : value;
-  });
-interactionFolder
-  .addBinding(settings, "moveAxes", {
-    options: kAxisOptions,
-    label: "Move axes"
-  })
-  .on("change", ({ value }) => {
-    controls.moveAxes = value;
-  });
-interactionFolder
-  .addBinding(settings, "resizeAxes", {
-    options: kAxisOptions,
-    label: "Resize axes"
-  })
-  .on("change", ({ value }) => {
-    controls.resizeAxes = value;
-
-    const { box: area } = controls;
-    if (area !== null) {
-      controls.detach();
-      select(area);
-    }
-  });
+interactionFolder.addBindings(controls, {
+  snap: { options: kSnapOptions },
+  moveAxes: { label: "Move axes", options: kAxisOptions },
+  resizeAxes: { label: "Resize axes", options: kAxisOptions },
+  flipAxes: { label: "Flip axes", options: kFlipOptions }
+});
 interactionFolder
   .addBinding(settings, "rotate", { label: "Rotate" })
   .on("change", ({ value }) => {
     controls.rotateAxes = value ? "y" : "none";
   });
 interactionFolder
-  .addBinding(settings, "flipAxes", {
-    options: kFlipOptions,
-    label: "Flip axes"
-  })
-  .on("change", ({ value }) => {
-    controls.flipAxes = value;
-  });
-interactionFolder
-  .addBinding(settings, "pivot", {
-    options: kPivotOptions,
-    label: "Pivot"
-  })
+  .addBinding(settings, "pivot", { label: "Pivot", options: kPivotOptions })
   .on("change", syncPivot);
 interactionFolder
   .addBinding(settings, "bounded", { label: "Clamp to bounds" })
@@ -219,17 +220,27 @@ interactionFolder
     controls.bounds = value ? kBounds : null;
   });
 
+function nextAreaDraft() {
+  const color = Color.parse(kPalette.at(createdCount));
+
+  return {
+    displayName: `Area ${createdCount + 1}`,
+    color: color?.withAlpha(AreaBox.Defaults.opacity).hex(true) ?? "#ffffffff",
+    position: {
+      x: (createdCount % 3) * 6,
+      y: 0,
+      z: Math.floor(createdCount / 3) * 6
+    },
+    size: { x: 4, y: 1, z: 4 }
+  };
+}
+
 function createAreaDialog() {
   const draft = {
-    displayName: "Area",
-    color: withAlpha(paletteColor(0), AreaBox.Defaults.opacity),
-    position: { x: 0, y: 0, z: 0 },
-    size: { x: 4, y: 1, z: 4 },
-    edgeOpacity: AreaBox.Defaults.edges.opacity,
-    edgeWidth: AreaBox.Defaults.edges.width,
-    showEdges: AreaBox.Defaults.edges.show,
+    ...nextAreaDraft(),
     shadeFaces: AreaBox.Defaults.shadeFaces
   };
+  const edges = { ...AreaBox.Defaults.edges };
 
   const dialog = document.createElement("jolly-dialog");
   dialog.heading = "New area";
@@ -238,29 +249,23 @@ function createAreaDialog() {
   const form = new Pane({
     container: dialog,
     grow: false,
-    labelWidth: kLabelWidth
+    labelWidth: "13ch"
   });
-  form.addBinding(draft, "displayName", { label: "Name" });
-  form.addBinding(draft, "color", { label: "Color" });
-  form.addSeparator();
-  form.addBinding(draft, "position", {
-    label: "Min corner",
-    ...kCoordRange
-  });
-  form.addBinding(draft, "size", {
-    label: "Size",
-    ...kExtentRange
+  form.addBindings(draft, {
+    displayName: { label: "Name" },
+    color: { label: "Color" }
   });
   form.addSeparator();
-  form.addBinding(draft, "edgeOpacity", {
-    ...kOpacityRange,
-    label: "Edge opacity"
+  form.addBindings(draft, {
+    position: { label: "Min corner", min: -20, max: 20, step: 1 },
+    size: { label: "Size", min: 1, max: 24, step: 1 }
   });
-  form.addBinding(draft, "edgeWidth", {
-    ...kEdgeWidthRange,
-    label: "Edge width"
+  form.addSeparator();
+  form.addBindings(edges, {
+    opacity: { label: "Edge opacity", min: 0, max: 1, step: 0.05 },
+    width: { label: "Edge width", min: 1, max: 6, step: 1 },
+    show: { label: "Show edges" }
   });
-  form.addBinding(draft, "showEdges", { label: "Show edges" });
   form.addBinding(draft, "shadeFaces", { label: "Shade faces" });
 
   const cancel = document.createElement("jolly-button");
@@ -275,17 +280,10 @@ function createAreaDialog() {
   confirm.addEventListener("click", () => {
     const fill = Color.parse(draft.color);
     const area = addArea({
-      displayName: draft.displayName,
-      color: fill === null ? paletteColor(0) : fill.hex(),
-      position: draft.position,
-      size: draft.size,
-      opacity: fill === null ? AreaBox.Defaults.opacity : fill.a,
-      edges: {
-        show: draft.showEdges,
-        width: draft.edgeWidth,
-        opacity: draft.edgeOpacity
-      },
-      shadeFaces: draft.shadeFaces
+      ...draft,
+      color: fill?.hex(),
+      opacity: fill?.a,
+      edges
     });
     dialog.close();
     select(area);
@@ -295,17 +293,7 @@ function createAreaDialog() {
 
   return {
     open(): void {
-      draft.displayName = `Area ${createdCount + 1}`;
-      draft.color = withAlpha(
-        paletteColor(createdCount),
-        AreaBox.Defaults.opacity
-      );
-      draft.position = {
-        x: (createdCount % 3) * 6,
-        y: 0,
-        z: Math.floor(createdCount / 3) * 6
-      };
-      draft.size = { x: 4, y: 1, z: 4 };
+      Object.assign(draft, nextAreaDraft());
       form.refresh();
       dialog.showModal();
     }
@@ -342,6 +330,7 @@ function select(
     controls.attach(area, { from });
   }
 
+  readout.mirrored = "-";
   syncPivot();
   refreshReadout();
 }
@@ -353,52 +342,27 @@ function syncPivot(): void {
     : null;
 }
 
-function computePivot(
-  area: AreaBox
-): THREE.Vector3 {
-  return controls.pivot?.clone() ??
-    area.toBox3().getCenter(new THREE.Vector3());
-}
-
-function snapToGrid(
-  box: THREE.Box3
-): THREE.Box3 {
-  if (settings.snap > 0) {
-    for (const point of [box.min, box.max]) {
-      point.divideScalar(settings.snap).round().multiplyScalar(settings.snap);
-    }
-  }
-
-  return box;
-}
-
 function turnArea(
   area: AreaBox,
   turns: number
 ): void {
-  const pivot = computePivot(area);
   const { min, max } = area.toBox3();
-  const corners = [min, max].map((corner) => corner
-    .sub(pivot)
-    .applyAxisAngle(kUp, turns * Math.PI / 2)
-    .add(pivot)
-  );
+  const pivot = controls.pivot ?? min.clone().add(max).divideScalar(2);
+  const step = typeof controls.snap === "number" ? controls.snap : 0;
+  const corners = [min.clone(), max.clone()].map((corner) => {
+    corner
+      .sub(pivot)
+      .applyAxisAngle(kUp, turns * Math.PI / 2)
+      .add(pivot);
 
-  area.fromBox3(snapToGrid(new THREE.Box3().setFromPoints(corners)));
-}
+    return corner.set(
+      snapValue(corner.x, step),
+      snapValue(corner.y, step),
+      snapValue(corner.z, step)
+    );
+  });
 
-function mirrorArea(
-  area: AreaBox,
-  axis: Axis
-): void {
-  const pivot = computePivot(area);
-  const box = area.toBox3();
-  const min = (pivot[axis] * 2) - box.max[axis];
-  const max = (pivot[axis] * 2) - box.min[axis];
-  box.min[axis] = min;
-  box.max[axis] = max;
-
-  area.fromBox3(snapToGrid(box));
+  area.fromBox3(new THREE.Box3().setFromPoints(corners));
 }
 
 const raycaster = new THREE.Raycaster();
@@ -408,19 +372,18 @@ canvas.addEventListener("pointerdown", (event) => {
     return;
   }
 
-  raycaster.setFromCamera(
-    pointerNdc(canvas, event),
-    camera
-  );
+  const ndc = clientToNdc(canvas, event.clientX, event.clientY);
+  if (ndc === null) {
+    return;
+  }
 
-  const hits = raycaster.intersectObjects(
+  raycaster.setFromCamera(ndc, camera);
+  const [hit] = raycaster.intersectObjects(
     areas.map((area) => area.fill),
     false
   );
   select(
-    hits.length > 0
-      ? areas.find((area) => area.fill === hits[0].object) ?? null
-      : null,
+    areas.find((area) => area.fill === hit?.object) ?? null,
     event
   );
 }, true);
@@ -440,33 +403,16 @@ controls.addEventListener("rotate", ({ turns }) => {
   }
 });
 controls.addEventListener("flip", ({ axis }) => {
-  if (controls.box !== null) {
-    mirrorArea(controls.box, axis);
-    refreshReadout();
-  }
+  readout.mirrored = axis.toUpperCase();
+  refreshReadout();
 });
 controls.addEventListener("change", refreshReadout);
 
 select(addArea({
   displayName: "Spawn",
-  color: paletteColor(0),
+  color: kPalette.at(0),
   position: { x: -2, y: 0, z: -2 },
   size: { x: 6, y: 1, z: 4 }
 }));
 
 start();
-
-function paletteColor(
-  index: number
-): string {
-  return kPalette.at(index);
-}
-
-function withAlpha(
-  hex: string,
-  alpha: number
-): string {
-  const color = Color.parse(hex);
-
-  return color === null ? hex : color.withAlpha(alpha).hex(true);
-}
