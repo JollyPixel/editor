@@ -33,30 +33,18 @@ function overrideDefaults(
 }
 
 describe("constructor", () => {
-  test("throws when near <= 0", () => {
-    assert.throws(
-      () => new PeerFrustum({ near: 0, depth: 1.5 }),
-      /"near"/
-    );
+  test("throws when near is not between 0 and depth", () => {
+    for (const near of [0, 1.5]) {
+      assert.throws(
+        () => new PeerFrustum({ near, depth: 1.5 }),
+        /"near"/
+      );
+    }
   });
 
-  test("throws when near >= depth", () => {
-    assert.throws(
-      () => new PeerFrustum({ near: 1.5, depth: 1.5 }),
-      /"near"/
-    );
-  });
-
-  test("builds near/far rectangles + connecting body, no apex tip, by default", () => {
-    const frustum = new PeerFrustum();
-
-    assert.strictEqual(lineSegments(frustum).length, 12);
-  });
-
-  test("showApex: true adds the apex-tip edges", () => {
-    const frustum = new PeerFrustum({ showApex: true });
-
-    assert.strictEqual(lineSegments(frustum).length, 16);
+  test("builds near/far rectangles + connecting body, and the apex tip on request", () => {
+    assert.strictEqual(lineSegments(new PeerFrustum()).length, 12);
+    assert.strictEqual(lineSegments(new PeerFrustum({ showApex: true })).length, 16);
   });
 
   test("near-plane corners are a scaled-down copy of the far-plane corners", () => {
@@ -89,12 +77,6 @@ describe("constructor", () => {
     const nearTopLeftZ = lineSegments(frustum)[0].start.z;
 
     assert.ok(Math.abs(nearTopLeftZ - -(depth * 0.2)) < 1e-6);
-  });
-
-  test("does not create a label when no name is provided", () => {
-    const frustum = new PeerFrustum();
-
-    assert.equal(frustum.label, null);
   });
 
   test("creates a nameplate label when a name is provided, added as a child", () => {
@@ -167,23 +149,16 @@ describe("opacity", () => {
 });
 
 describe("displayName", () => {
-  test("creates a label lazily if none exists yet", () => {
+  test("creates a label lazily, then updates it instead of replacing it", () => {
     const frustum = new PeerFrustum();
     assert.equal(frustum.label, null);
 
     frustum.displayName = "Carol";
-
     const label: unknown = frustum.label;
     assert.ok(label instanceof PeerFrustumLabel);
     assert.strictEqual(label.parent, frustum);
-  });
-
-  test("updates an existing label instead of replacing it", () => {
-    const frustum = new PeerFrustum({ displayName: "Dave" });
-    const label = frustum.label;
 
     frustum.displayName = "Erin";
-
     assert.strictEqual(frustum.label, label);
     assert.strictEqual(frustum.displayName, "Erin");
     assert.strictEqual(
@@ -207,11 +182,11 @@ describe("showNameBox", () => {
 });
 
 describe("PeerFrustum.Defaults", () => {
-  test("new PeerFrustum() falls back to a mutated PeerFrustum.Defaults value", (t) => {
+  test("a mutated PeerFrustum.Defaults value applies unless an option overrides it", (t) => {
     overrideDefaults(t, { color: "#ff00ff" });
-    const frustum = new PeerFrustum();
 
-    assert.strictEqual(strokeColor(frustum), "ff00ff");
+    assert.strictEqual(strokeColor(new PeerFrustum()), "ff00ff");
+    assert.strictEqual(strokeColor(new PeerFrustum({ color: "#00ff00" })), "00ff00");
   });
 
   test("mutating PeerFrustum.Defaults does not affect already-constructed instances", (t) => {
@@ -219,13 +194,6 @@ describe("PeerFrustum.Defaults", () => {
     overrideDefaults(t, { color: "#ff00ff" });
 
     assert.strictEqual(strokeColor(frustum), "43aa8b");
-  });
-
-  test("constructor options still override a mutated PeerFrustum.Defaults value", (t) => {
-    overrideDefaults(t, { color: "#ff00ff" });
-    const frustum = new PeerFrustum({ color: "#00ff00" });
-
-    assert.strictEqual(strokeColor(frustum), "00ff00");
   });
 
   test("PeerFrustum.Defaults.nearRatio drives the derived near when near is omitted", (t) => {

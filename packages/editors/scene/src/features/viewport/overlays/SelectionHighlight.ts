@@ -8,12 +8,10 @@ import type { Preferences } from "@jolly-pixel/preferences";
 import {
   GIZMO_SELECTED_COLOR,
   MeshHighlight,
-  ObjectOverlayRenderer,
   PeerHighlights,
   createListedColorAllocator,
   type HighlightTechnique
 } from "@jolly-pixel/three";
-import { PeerMarkSync } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { SCENE_PREFERENCES } from "../../../preferences.ts";
@@ -37,34 +35,23 @@ export interface SelectionHighlightOptions {
 export class SelectionHighlight extends ActorComponent {
   #options: SelectionHighlightOptions;
   #highlight: MeshHighlight;
-  #targets = new Map<string, THREE.Object3D>();
   #technique: HighlightTechnique;
-  #peerTargets: PeerMarkSync<string>;
 
   #sync = (): void => {
     const { selection, presence } = this.#options;
     const highlight = this.#highlight;
     const targets = this.#wantedTargets();
-    for (const [id, object] of this.#targets) {
-      if (targets.get(id) !== object) {
-        highlight.unregister(id);
-      }
-    }
-    for (const [id, object] of targets) {
-      if (this.#targets.get(id) !== object) {
-        highlight.register(id, object, { technique: this.#technique });
-      }
-    }
-    this.#targets = targets;
+    highlight.replaceTargets(targets, { technique: this.#technique });
 
     const [primary = null, ...others] = selection.ids.filter(
       (id) => targets.has(id)
     );
     highlight.select(primary);
     highlight.emphasize(others);
-    this.#peerTargets.apply(
-      presence.selections.filter((id) => targets.has(id))
-    );
+    highlight.peers.replace("selection", Array.from(
+      presence.selections,
+      ([peer, id]) => [peer.clientId, id] as const
+    ));
     this.actor.world.invalidate();
   };
 
@@ -85,10 +72,7 @@ export class SelectionHighlight extends ActorComponent {
       scene: actor.world.sceneManager.graph.scene,
       camera: options.camera,
       mode: "outline",
-      rendererFactory: ({ camera, overlayRegistry }) => new ObjectOverlayRenderer({
-        registry: overlayRegistry,
-        camera
-      }),
+      renderScene: false,
       chips: true,
       appearance: {
         xray: true,
@@ -102,12 +86,6 @@ export class SelectionHighlight extends ActorComponent {
         colorAllocator: createListedColorAllocator(() => presence.peers)
       })
     });
-    const { peers } = this.#highlight;
-    this.#peerTargets = new PeerMarkSync({
-      hold: (peer, id) => peers.select(peer.clientId, id),
-      release: (clientId) => peers.select(clientId, null)
-    });
-
     const subscriptions = [
       selection.subscribe("change", this.#sync),
       presence.subscribe("selectionsChange", this.#sync),
@@ -116,10 +94,7 @@ export class SelectionHighlight extends ActorComponent {
         const technique = selectionTechnique(values.bounds);
         if (technique !== this.#technique) {
           this.#technique = technique;
-          for (const [id, object] of this.#targets) {
-            this.#highlight.register(id, object, { technique });
-          }
-          actor.world.invalidate();
+          this.#sync();
         }
       })
     ];

@@ -21,11 +21,7 @@ describe("display", () => {
     function opacity(
       key: string
     ): number {
-      const visual = harness.handle(key).getObjectByName(
-        "transform-handle-visual"
-      ) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-
-      return visual.material.opacity;
+      return harness.handle(key).visual.opacity;
     }
     const start = harness.pointOnHandle("x-positive");
 
@@ -57,6 +53,69 @@ describe("display", () => {
     assert.equal(harness.visibleHandles().length, 6);
 
     harness.controls.dispose();
+  });
+
+  test("rebuilds the handles when the appearance changes, ending the drag", () => {
+    const harness = createHarness();
+    const { controls } = harness;
+    const ends: unknown[] = [];
+    controls.addEventListener("end", (event) => ends.push(event));
+    harness.send("pointerdown", harness.pointOnHandle("x-positive"));
+
+    controls.appearance = {
+      directions: "both",
+      planes: false,
+      size: 0.2
+    };
+
+    assert.equal(ends.length, 1);
+    assert.equal(controls.dragging, false);
+    assert.equal(controls.size, 0.2);
+    assert.equal(controls.appearance.directions, "both");
+    assert.deepEqual(harness.visibleHandles().sort(), [
+      "translate-x-negative",
+      "translate-x-positive",
+      "translate-y-negative",
+      "translate-y-positive",
+      "translate-z-negative",
+      "translate-z-positive"
+    ]);
+    harness.send("pointerdown", harness.pointOnHandle("x-negative"));
+    assert.equal(controls.dragging, true);
+
+    controls.dispose();
+  });
+
+  test("keeps the current handles when the new appearance is invalid", () => {
+    const harness = createHarness();
+    const handles = harness.visibleHandles();
+
+    assert.throws(() => {
+      harness.controls.appearance = { size: -1 };
+    }, RangeError);
+    assert.deepEqual(harness.visibleHandles(), handles);
+
+    harness.controls.dispose();
+  });
+
+  test("keeps its size in pixels when the viewport is resized", () => {
+    const harness = createHarness({ pixelSize: 50 });
+    const { controls, element } = harness;
+    let height = 500;
+    Object.defineProperty(element, "clientHeight", { get: () => height });
+    const scale = harness.gizmoScale();
+
+    height = 1_000;
+    assertClose(harness.gizmoScale(), scale / 2);
+
+    controls.pixelSize = null;
+    controls.size = 0.1;
+    assertClose(harness.gizmoScale(), scale);
+    assert.throws(() => {
+      controls.pixelSize = 0;
+    }, RangeError);
+
+    controls.dispose();
   });
 
   test("resizes live and rejects a size that is not positive", () => {

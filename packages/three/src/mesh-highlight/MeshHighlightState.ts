@@ -50,6 +50,7 @@ export interface MeshHighlightStateOptions {
 export class MeshHighlightState {
   technique: MeshHighlightMode;
   appearance: MeshHighlightAppearance;
+  visible = true;
 
   #targets = new Map<string, SelectableObject>();
   #techniques = new Map<string, HighlightTechnique>();
@@ -92,6 +93,28 @@ export class MeshHighlightState {
     }
 
     return [{ kind: "targets", objectIds: [id] }];
+  }
+
+  replaceTargets(
+    targets: ReadonlyMap<string, SelectableObject>,
+    options: { technique?: HighlightTechnique; } = {}
+  ): MeshHighlightChangeEventDetail[] {
+    const changes: MeshHighlightChangeEventDetail[] = [];
+    for (const id of [...this.#targets.keys()]) {
+      if (!targets.has(id)) {
+        changes.push(...this.unregister(id));
+      }
+    }
+    for (const [id, target] of targets) {
+      if (
+        this.#targets.get(id) !== target ||
+        this.#techniques.get(id) !== options.technique
+      ) {
+        changes.push(...this.register(id, target, options));
+      }
+    }
+
+    return changes;
   }
 
   unregister(
@@ -151,9 +174,11 @@ export class MeshHighlightState {
   emphasize(
     ids: Iterable<string>
   ): MeshHighlightChangeEventDetail[] {
-    const next = new Set(ids);
-    for (const id of next) {
-      this.#requireTarget(id);
+    const next = new Set<string>();
+    for (const id of ids) {
+      if (this.#targets.has(id)) {
+        next.add(id);
+      }
     }
 
     const changed = [...symmetricDifference(this.#emphasizedIds, next)];

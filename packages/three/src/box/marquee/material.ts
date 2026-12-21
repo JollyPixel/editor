@@ -73,6 +73,7 @@ export function buildMarqueeMaterial(
   const material = new Line2NodeMaterial({
     linewidth: width,
     transparent: false,
+    alphaToCoverage: false,
     depthWrite: false
   });
 

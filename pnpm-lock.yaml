@@ -799,6 +799,9 @@ importers:
       '@jolly-pixel/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@jolly-pixel/three':
+        specifier: workspace:*
+        version: link:../three
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../ui
@@ -1501,6 +1504,9 @@ importers:
       '@jolly-pixel/terrain.renderer':
         specifier: workspace:*
         version: link:../../terrain-renderer
+      '@jolly-pixel/three':
+        specifier: workspace:*
+        version: link:../../three
       '@jolly-pixel/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -2309,6 +2315,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
     devDependencies:
+      '@jolly-pixel/bench':
+        specifier: workspace:*
+        version: link:../bench
       '@jolly-pixel/color':
         specifier: workspace:*
         version: link:../color

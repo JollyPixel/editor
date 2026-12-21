@@ -9,10 +9,10 @@ import {
 } from "../../common/math/axes.ts";
 import type { TransformMode } from "../types.ts";
 import type { AxisHandleGeometry } from "./geometry.ts";
+import type { GizmoView } from "./GizmoElement.ts";
 import {
   GizmoHandle,
-  type GizmoHandleStyle,
-  type GizmoView
+  type GizmoHandleStyle
 } from "./GizmoHandle.ts";
 
 // CONSTANTS

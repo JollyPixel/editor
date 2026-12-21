@@ -54,6 +54,23 @@ describe("facade.Binding math values", () => {
     assert.equal(object.position.lengthSq(), 25);
   });
 
+  test("assigns the edit back to an accessor that returns a copy", () => {
+    let size = { x: 1, y: 1, z: 1 };
+    const object = {
+      get size() {
+        return { ...size };
+      },
+      set size(value) {
+        size = { ...value };
+      }
+    };
+    const binding = new FacadeBinding(object, "size");
+
+    commit(binding.element, { x: 4, y: 5, z: 6 });
+
+    assert.deepEqual(size, { x: 4, y: 5, z: 6 });
+  });
+
   test("hands the handler the bound property, not the event payload", () => {
     const position = { x: 0, y: 0, z: 0 };
     const object = { position };

@@ -25,24 +25,18 @@ function createEdges(
 
 describe("AreaBoxEdges", () => {
   describe("constructor", () => {
-    test("carries the pure area color", () => {
-      const edges = createEdges();
+    test("draws fat lines in the pure area color at the requested pixel width", () => {
+      const { material } = createEdges({ width: 3 });
 
       assert.equal(
-        edges.material.color.getHexString(),
+        material.color.getHexString(),
         new THREE.Color(kColor).getHexString()
       );
+      assert.equal(material.linewidth, 3);
     });
 
-    test("draws fat lines at the requested pixel width", () => {
-      assert.equal(createEdges({ width: 3 }).material.linewidth, 3);
-    });
-
-    test("stays opaque at a full opacity", () => {
+    test("is transparent only below a full opacity", () => {
       assert.equal(createEdges({ opacity: 1 }).material.transparent, false);
-    });
-
-    test("turns transparent below a full opacity", () => {
       assert.equal(createEdges({ opacity: 0.4 }).material.transparent, true);
     });
 
@@ -56,40 +50,20 @@ describe("AreaBoxEdges", () => {
   });
 
   describe("resize", () => {
-    test("rebuilds the segments rather than stretching them", () => {
+    test("rebuilds the segments rather than stretching them, growing or shrinking", () => {
       const edges = createEdges();
 
       edges.resize({ x: 6, y: 3, z: 4 });
 
-      const box = edges.geometry.boundingBox;
-      assert.ok(box);
-      assert.deepEqual(box.min.toArray(), [0, 0, 0]);
-      assert.deepEqual(box.max.toArray(), [6, 3, 4]);
+      assert.ok(edges.geometry.boundingBox);
+      assert.deepEqual(edges.geometry.boundingBox.min.toArray(), [0, 0, 0]);
+      assert.deepEqual(edges.geometry.boundingBox.max.toArray(), [6, 3, 4]);
       assert.ok(edges.geometry.boundingSphere);
       assert.ok(edges.geometry.boundingSphere.radius > 0);
       assert.deepEqual(edges.scale.toArray(), [1, 1, 1]);
-    });
 
-    test("writes every size into the same instanced buffers", () => {
-      const edges = createEdges();
-
-      edges.resize({ x: 6, y: 3, z: 4 });
-      const positions = edges.geometry.getAttribute("instanceStart");
-      edges.resize({ x: 6, y: 3, z: 4 });
-      edges.resize({ x: 6, y: 3, z: 5 });
-
-      assert.equal(edges.geometry.getAttribute("instanceStart"), positions);
-      assert.ok(edges.geometry.boundingBox);
-      assert.deepEqual(edges.geometry.boundingBox.max.toArray(), [6, 3, 5]);
-    });
-
-    test("shrinks the bounds back down on a smaller size", () => {
-      const edges = createEdges();
-
-      edges.resize({ x: 6, y: 3, z: 4 });
       edges.resize({ x: 1, y: 1, z: 1 });
 
-      assert.ok(edges.geometry.boundingBox);
       assert.deepEqual(edges.geometry.boundingBox.max.toArray(), [1, 1, 1]);
     });
   });
@@ -103,34 +77,22 @@ describe("AreaBoxEdges", () => {
       assert.ok(Math.abs(edges.material.opacity - 0.525) < 1e-6);
     });
 
-    test("never exceeds a fully opaque material", () => {
+    test("caps at an opaque material, then turns transparent again below it", () => {
       const edges = createEdges({ opacity: 0.98 });
 
       edges.emphasize(1.05, 0);
 
       assert.equal(edges.material.opacity, 1);
-    });
-
-    test("drops transparency once the emphasis reaches full opacity", () => {
-      const edges = createEdges({ opacity: 0.98 });
-
-      edges.emphasize(1.05, 0);
-
       assert.equal(edges.material.transparent, false);
-    });
 
-    test("turns transparent again below a full opacity", () => {
-      const edges = createEdges({ opacity: 0.98 });
-
-      edges.emphasize(1.05, 0);
       edges.emphasize(1, 0);
 
       assert.equal(edges.material.transparent, true);
     });
 
-    test("tints towards white without reaching it", () => {
+    test("tints towards white without reaching it, then returns to the idle appearance", () => {
       const color = new THREE.Color(kColor);
-      const edges = createEdges();
+      const edges = createEdges({ opacity: 0.5 });
 
       edges.emphasize(1.05, 0.24);
 
@@ -138,19 +100,11 @@ describe("AreaBoxEdges", () => {
       assert.ok(active.r > color.r);
       assert.notEqual(active.getHexString(), "ffffff");
       assert.ok(active.b > active.r);
-    });
 
-    test("returns to the idle appearance at a zero tint", () => {
-      const edges = createEdges({ opacity: 0.5 });
-
-      edges.emphasize(1.05, 0.24);
       edges.emphasize(1, 0);
 
       assert.equal(edges.material.opacity, 0.5);
-      assert.equal(
-        edges.material.color.getHexString(),
-        new THREE.Color(kColor).getHexString()
-      );
+      assert.equal(edges.material.color.getHexString(), color.getHexString());
     });
   });
 

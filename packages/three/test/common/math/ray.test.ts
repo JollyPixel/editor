@@ -43,6 +43,14 @@ describe("intersectGround", () => {
     assert.strictEqual(hit?.distance, 4);
   });
 
+  test("meets a plane at another height without moving the default one", () => {
+    const ray = rayFrom([2, 4, -1]);
+
+    assert.deepEqual(intersectGround(ray, { height: 1.5 })?.point.toArray(), [2, 1.5, -1]);
+    assert.strictEqual(intersectGround(ray, { height: 1.5, maxDistance: 2 }), null);
+    assert.deepEqual(intersectGround(ray)?.point.toArray(), [2, 0, -1]);
+  });
+
   test("misses the ground past maxDistance, outside the square, or looking up", () => {
     assert.strictEqual(intersectGround(rayFrom([0, 4, 0]), { maxDistance: 3 }), null);
     assert.strictEqual(intersectGround(rayFrom([5, 4, 0]), { halfSize: 4 }), null);

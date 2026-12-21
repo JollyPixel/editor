@@ -341,10 +341,10 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
   readonly fade: GridFadeValue;
   readonly infiniteGrid: boolean;
   readonly doubleSided: boolean;
-  readonly extent: number;
   followCamera: boolean;
 
   readonly #uniforms: GridUniforms;
+  #extent: number;
 
   constructor(
     options: GridOptions = {}
@@ -377,10 +377,7 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
 
     const geometry = infiniteGrid ?
       new THREE.PlaneGeometry(kInfiniteGridQuadSize, kInfiniteGridQuadSize) :
-      new THREE.PlaneGeometry(extent, extent);
-    if (!infiniteGrid) {
-      plane.orientGeometry(geometry);
-    }
+      createExtentGeometry(plane, extent);
 
     const uniforms = createGridUniforms({
       cellSize: cell.size ?? defaults.cell.size,
@@ -429,7 +426,7 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
     this.fade = fade;
     this.infiniteGrid = infiniteGrid;
     this.doubleSided = doubleSided;
-    this.extent = extent;
+    this.#extent = extent;
     this.followCamera = options.followCamera ?? (fade.from !== "origin");
     this.frustumCulled = false;
     this.visible = options.enabled ?? defaults.enabled;
@@ -493,6 +490,24 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
       next.z
     );
   };
+
+  get extent(): number {
+    return this.#extent;
+  }
+
+  set extent(
+    extent: number
+  ) {
+    if (extent === this.#extent) {
+      return;
+    }
+
+    this.#extent = extent;
+    if (!this.infiniteGrid) {
+      this.geometry.dispose();
+      this.geometry = createExtentGeometry(this.plane, extent);
+    }
+  }
 
   get enabled(): boolean {
     return this.visible;
@@ -582,6 +597,16 @@ export class Grid extends THREE.Mesh<THREE.PlaneGeometry> {
       material.dispose();
     }
   }
+}
+
+function createExtentGeometry(
+  plane: GridPlaneValue,
+  extent: number
+): THREE.PlaneGeometry {
+  const geometry = new THREE.PlaneGeometry(extent, extent);
+  plane.orientGeometry(geometry);
+
+  return geometry;
 }
 
 export type {

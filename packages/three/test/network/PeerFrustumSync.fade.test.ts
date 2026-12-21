@@ -20,63 +20,30 @@ const kFadeDistances = {
 };
 
 describe("proximity fade", () => {
-  test("leaves a distant peer opaque", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
-    joinPeer(room, "alice", { frustum: pose(10) });
-    sync.attach(new THREE.Object3D());
-
-    sync.update();
-
-    const [frustum] = findFrustums(parent);
-    assert.equal(frustum.opacity, 1);
-    assert.equal(frustum.visible, true);
-  });
-
-  test("hides a peer closer than hideWithin", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
-    joinPeer(room, "alice", { frustum: pose(0.5) });
-    sync.attach(new THREE.Object3D());
-
-    sync.update();
-
-    const [frustum] = findFrustums(parent);
-    assert.equal(frustum.opacity, 0);
-    assert.equal(frustum.visible, false);
-  });
-
-  test("ramps the opacity between the two distances", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
-    joinPeer(room, "alice", { frustum: pose(2) });
-    sync.attach(new THREE.Object3D());
-
-    sync.update();
-
-    const [frustum] = findFrustums(parent);
-    assert.equal(frustum.opacity, 0.5);
-    assert.equal(frustum.visible, true);
-  });
-
-  test("fades the label with the frustum", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
-    joinPeer(room, "alice", { frustum: pose(2) }, { username: "Alice" });
-    sync.attach(new THREE.Object3D());
-
-    sync.update();
-
-    assert.equal(findFrustums(parent)[0].label?.opacity, 0.5);
-  });
-
-  test("follows the source as it moves away", () => {
+  test("fades a peer and its label as the source approaches, and back as it leaves", () => {
     const { room, parent, sync } = setup(kFadeDistances);
     const source = new THREE.Object3D();
-    joinPeer(room, "alice", { frustum: pose(0.5) });
+    joinPeer(room, "alice", { frustum: pose(10) }, { username: "Alice" });
     sync.attach(source);
-    sync.update();
-
-    source.position.x = -10;
-    sync.update();
-
     const [frustum] = findFrustums(parent);
+
+    sync.update();
+    assert.equal(frustum.opacity, 1);
+    assert.equal(frustum.visible, true);
+
+    source.position.x = 8;
+    sync.update();
+    assert.equal(frustum.opacity, 0.5);
+    assert.equal(frustum.visible, true);
+    assert.equal(frustum.label?.opacity, 0.5);
+
+    source.position.x = 9.5;
+    sync.update();
+    assert.equal(frustum.opacity, 0);
+    assert.equal(frustum.visible, false);
+
+    source.position.x = 0;
+    sync.update();
     assert.equal(frustum.opacity, 1);
     assert.equal(frustum.visible, true);
   });

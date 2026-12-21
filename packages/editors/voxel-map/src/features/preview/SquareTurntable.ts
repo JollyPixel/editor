@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { createCaptureTarget } from "@jolly-pixel/three";
 import type * as THREE from "three";
 
 // Import Internal Dependencies
@@ -42,7 +43,7 @@ export class SquareTurntable<
   ) {
     super(container, stage);
     this.#subject = subject;
-    this.#target = stage.createTarget();
+    this.#target = createCaptureTarget();
     this.#orbit = new TurntableOrbit(this.canvas, this.#pose);
     this.#spinToggle = new SpinToggle(container, this.#pose);
   }

@@ -58,23 +58,16 @@ export class SceneGizmo {
   #gesture: DraftGesture<SceneTransformPatch>;
   #stopPreferences: () => void;
   #stopAccess: () => void;
-  #resize: ResizeObserver;
 
   #applySnap = (): void => {
     this.#controls.snap = actorSnap(this.#options, this.#target);
   };
 
-  #applySize = (): void => {
-    const { canvas, preferences } = this.#options;
-    if (canvas.clientHeight > 0) {
-      this.#controls.size = preferences.values(SCENE_PREFERENCES).gizmoSize /
-        canvas.clientHeight;
-    }
-  };
-
   #applyPreferences = (): void => {
     this.#applySnap();
-    this.#applySize();
+    this.#controls.pixelSize = this.#options.preferences
+      .values(SCENE_PREFERENCES)
+      .gizmoSize;
   };
 
   #sync = (): void => {
@@ -151,9 +144,6 @@ export class SceneGizmo {
       SCENE_PREFERENCES,
       this.#applyPreferences
     );
-    this.#resize = new ResizeObserver(this.#applySize);
-    this.#resize.observe(options.canvas);
-
     this.#controls.addEventListener("start", this.#onStart);
     this.#controls.addEventListener("change", this.#onChange);
     this.#controls.addEventListener("end", this.#onEnd);
@@ -162,7 +152,7 @@ export class SceneGizmo {
     options.document.on("change", this.#sync);
     options.document.on("reset", this.#sync);
     this.#stopAccess = options.access.subscribe(this.#sync);
-    this.#applySize();
+    this.#applyPreferences();
     this.#sync();
   }
 
@@ -185,7 +175,6 @@ export class SceneGizmo {
     this.#stopAccess();
     this.#gesture.dispose();
     this.#stopPreferences();
-    this.#resize.disconnect();
     this.#controls.removeEventListener("start", this.#onStart);
     this.#controls.removeEventListener("change", this.#onChange);
     this.#controls.removeEventListener("end", this.#onEnd);

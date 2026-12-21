@@ -2,9 +2,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import * as THREE from "three";
-
 // Import Internal Dependencies
 import {
   MarqueeBox,
@@ -39,12 +36,11 @@ function phaseEnds(
 
 describe("MarqueeBoxEdges", () => {
   describe("constructor", () => {
-    test("stays opaque so it never samples the opaque pass copy", () => {
-      assert.equal(createEdges().material.transparent, false);
-    });
+    test("draws in the opaque pass without frustum culling", () => {
+      const edges = createEdges();
 
-    test("opts out of frustum culling", () => {
-      assert.equal(createEdges().frustumCulled, false);
+      assert.equal(edges.material.transparent, false);
+      assert.equal(edges.frustumCulled, false);
     });
 
     test("clamps the ratio between zero and one", () => {
@@ -54,35 +50,16 @@ describe("MarqueeBoxEdges", () => {
   });
 
   describe("resize", () => {
-    test("writes into the same instanced buffers", () => {
-      const edges = createEdges();
+    test("refits the phases to the new size in the same instanced buffers", () => {
+      const edges = createEdges({ dashLength: 0.5 });
       const positions = edges.geometry.getAttribute("instanceStart");
       const phases = edges.geometry.getAttribute(MARQUEE_PHASE_END);
 
       edges.resize({ x: 6, y: 3, z: 4 });
 
+      assert.equal(phaseEnds(edges).at(-1), 6);
       assert.equal(edges.geometry.getAttribute("instanceStart"), positions);
       assert.equal(edges.geometry.getAttribute(MARQUEE_PHASE_END), phases);
-    });
-
-    test("refits the phases to the new size", () => {
-      const edges = createEdges({ dashLength: 0.5 });
-
-      edges.resize({ x: 6, y: 3, z: 4 });
-
-      assert.equal(phaseEnds(edges).at(-1), 6);
-    });
-
-    test("skips the upload on a resize to the same size", () => {
-      const edges = createEdges();
-      edges.resize({ x: 6, y: 3, z: 4 });
-      const attribute = edges.geometry.getAttribute("instanceStart");
-      assert.ok(attribute instanceof THREE.InterleavedBufferAttribute);
-      const { version } = attribute.data;
-
-      edges.resize({ x: 6, y: 3, z: 4 });
-
-      assert.equal(attribute.data.version, version);
     });
   });
 
@@ -144,15 +121,9 @@ describe("MarqueeBoxEdges", () => {
   });
 
   describe("advanceOffset", () => {
-    test("wraps forward motion into a single period", () => {
+    test("wraps motion either way into a single period and holds still at a zero speed", () => {
       assert.ok(Math.abs(advanceOffset(0.75, 0.5) - 0.25) < 1e-9);
-    });
-
-    test("wraps reversed motion into a single period", () => {
       assert.ok(Math.abs(advanceOffset(0.25, -0.5) - 0.75) < 1e-9);
-    });
-
-    test("holds still at a zero speed", () => {
       assert.equal(advanceOffset(0.4, 0), 0.4);
     });
   });

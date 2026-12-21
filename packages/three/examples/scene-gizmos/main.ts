@@ -4,9 +4,6 @@ import type {
   BindingChangeEvent,
   FacadeFolder
 } from "@jolly-pixel/ui/facade";
-import "@jolly-pixel/ui/elements/control";
-import "@jolly-pixel/ui/elements/controls";
-import "@jolly-pixel/ui/elements/scope";
 
 // Import Internal Dependencies
 import {
@@ -24,6 +21,7 @@ import {
   createExample,
   orbitCamera
 } from "../shared/example.ts";
+import { ORBIT_LEGEND } from "../shared/legend.ts";
 import { CameraView } from "./camera-view.ts";
 
 // CONSTANTS
@@ -68,7 +66,8 @@ const { renderer, scene, camera, pane, start } = await createExample({
   camera: orbitCamera(
     { x: 9, y: 6, z: 9 },
     { x: 0, y: 0.5, z: 0 }
-  )
+  ),
+  legend: ORBIT_LEGEND
 });
 
 scene.background = null;
@@ -290,31 +289,17 @@ cameraFolder
   .on("change", ({ value }) => {
     cameraGizmo.selected = value;
   });
-cameraFolder.addBinding(lens, "projection", {
-  options: {
-    Perspective: "perspective",
-    Orthographic: "orthographic"
-  }
-});
-cameraFolder.addBinding(lens, "fov", {
-  min: 10,
-  max: 120,
-  step: 1
-});
-cameraFolder.addBinding(lens, "near", {
-  min: 0.05,
-  max: 5,
-  step: 0.05
-});
-cameraFolder.addBinding(lens, "far", {
-  min: 1,
-  max: 50,
-  step: 0.5
-});
-cameraFolder.addBinding(lens, "orthographicScale", {
-  min: 0.5,
-  max: 12,
-  step: 0.1
+cameraFolder.addBindings(lens, {
+  projection: {
+    options: {
+      Perspective: "perspective",
+      Orthographic: "orthographic"
+    }
+  },
+  fov: { min: 10, max: 120, step: 1 },
+  near: { min: 0.05, max: 5, step: 0.05 },
+  far: { min: 1, max: 50, step: 0.5 },
+  orthographicScale: { min: 0.5, max: 12, step: 0.1 }
 });
 cameraFolder.addBinding(cameraState, "scale", {
   label: "actor scale",
@@ -323,21 +308,11 @@ cameraFolder.addBinding(cameraState, "scale", {
   step: 0.05
 });
 cameraFolder.addSeparator();
-cameraFolder
-  .addBinding(cameraStyle, "color")
-  .on("change", rebuildCameraGizmo);
-cameraFolder
-  .addBinding(cameraStyle, "aspect", {
-    options: kAspectOptions
-  })
-  .on("change", rebuildCameraGizmo);
-cameraFolder
-  .addBinding(cameraStyle, "depth", {
-    min: 0.5,
-    max: 10,
-    step: 0.5
-  })
-  .on("change", rebuildCameraGizmo);
+cameraFolder.addBindings(cameraStyle, {
+  color: {},
+  aspect: { options: kAspectOptions },
+  depth: { min: 0.5, max: 10, step: 0.5 }
+}, rebuildCameraGizmo);
 
 function addLight(
   title: string,

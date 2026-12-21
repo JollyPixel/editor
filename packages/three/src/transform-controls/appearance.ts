@@ -106,6 +106,8 @@ export interface ResolvedAppearance {
   pickerLengthScale: number;
   pickerRingTube: number;
   style: GizmoHandleStyle;
+  depthTest: boolean;
+  renderOrder: number;
   axes: Record<Axis, ResolvedAxis>;
   center: false | ResolvedCenter;
   planes: false | ResolvedPlanes;
@@ -142,13 +144,13 @@ export function resolveAppearance(
     style: {
       hoverColor: options.hoverColor ?? HANDLE_HIGHLIGHT_COLOR,
       activeColor: options.activeColor ?? HANDLE_HIGHLIGHT_COLOR,
-      outline,
-      depthTest: options.depthTest ?? false,
-      renderOrder: finite(
-        options.renderOrder ?? kDefaultRenderOrder,
-        "gizmo renderOrder"
-      )
+      outline
     },
+    depthTest: options.depthTest ?? false,
+    renderOrder: finite(
+      options.renderOrder ?? kDefaultRenderOrder,
+      "gizmo renderOrder"
+    ),
     axes: {
       x: resolveAxis("x", options),
       y: resolveAxis("y", options),

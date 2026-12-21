@@ -12,6 +12,11 @@ export interface GroundHit {
 
 export interface GroundHitOptions {
   /**
+   * Height of the ground plane.
+   * @default 0
+   */
+  height?: number;
+  /**
    * @default Infinity
    */
   maxDistance?: number;
@@ -27,9 +32,11 @@ export function intersectGround(
   options: GroundHitOptions = {}
 ): GroundHit | null {
   const {
+    height = 0,
     maxDistance = Infinity,
     halfSize = Infinity
   } = options;
+  kGround.constant = -height;
   const point = ray.intersectPlane(kGround, new THREE.Vector3());
   if (
     point === null ||

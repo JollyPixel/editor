@@ -84,24 +84,19 @@ describe("BoxEdgesGeometry", () => {
     });
   }
 
-  test("reports whether a resize changed the size", () => {
+  test("rewrites the shared buffer in place, only when the size changes", () => {
     const geometry = new BoxEdgesGeometry({ x: 1, y: 1, z: 1 });
-
-    assert.equal(geometry.resize({ x: 1, y: 1, z: 1 }), false);
-    assert.equal(geometry.resize({ x: 2, y: 1, z: 1 }), true);
-    assert.deepEqual(geometry.copySizeTo().toArray(), [2, 1, 1]);
-  });
-
-  test("flags the shared buffer for upload on a real resize", () => {
-    const geometry = new BoxEdgesGeometry();
     const start = geometry.getAttribute("instanceStart");
     const end = geometry.getAttribute("instanceEnd");
     assert.ok(start instanceof THREE.InterleavedBufferAttribute);
     assert.ok(end instanceof THREE.InterleavedBufferAttribute);
     const version = start.data.version;
 
-    geometry.resize({ x: 2, y: 2, z: 2 });
+    assert.equal(geometry.resize({ x: 1, y: 1, z: 1 }), false);
+    assert.equal(start.data.version, version);
 
+    assert.equal(geometry.resize({ x: 2, y: 1, z: 1 }), true);
+    assert.deepEqual(geometry.copySizeTo().toArray(), [2, 1, 1]);
     assert.equal(geometry.getAttribute("instanceStart"), start);
     assert.equal(end.data, start.data);
     assert.ok(start.data.version > version);

@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import "@jolly-pixel/ui/elements/control";
-import "@jolly-pixel/ui/elements/controls";
-import "@jolly-pixel/ui/elements/scope";
 
 // Import Internal Dependencies
 import {
@@ -14,12 +11,9 @@ import {
   createExample,
   orbitCamera
 } from "../shared/example.ts";
+import { ORBIT_LEGEND } from "../shared/legend.ts";
 
 // CONSTANTS
-const kSkies: Record<SkyBackdrop, StudioSky> = {
-  dark: new StudioSky("dark"),
-  light: new StudioSky("light")
-};
 const kProps: Array<Prop> = [
   {
     size: [1, 1, 1],
@@ -47,7 +41,6 @@ interface Prop {
 interface SkySettings {
   backdrop: SkyBackdrop;
   gradient: boolean;
-  fov: number;
 }
 
 const { scene, camera, pane, start } = await createExample({
@@ -55,13 +48,13 @@ const { scene, camera, pane, start } = await createExample({
   camera: orbitCamera(
     { x: 7, y: 2.5, z: 7 },
     { x: 0, y: 1, z: 0 }
-  )
+  ),
+  legend: ORBIT_LEGEND
 });
 
 const settings: SkySettings = {
   backdrop: "dark",
-  gradient: true,
-  fov: camera.fov
+  gradient: true
 };
 
 const sun = new THREE.DirectionalLight("#ffffff", 2);
@@ -83,40 +76,26 @@ for (const prop of kProps) {
   scene.add(mesh);
 }
 
+const sky = new StudioSky(settings.backdrop);
+
 function applySky(): void {
-  scene.backgroundNode = settings.gradient ?
-    kSkies[settings.backdrop].node :
-    null;
+  sky.backdrop = settings.backdrop;
+  scene.backgroundNode = settings.gradient ? sky.node : null;
 }
 
-const skyFolder = pane.addFolder({
-  title: "Sky"
-});
-skyFolder
-  .addBinding(settings, "backdrop", {
+pane.addFolder({ title: "Sky" }).addBindings(settings, {
+  backdrop: {
     options: {
       Dark: "dark",
       Light: "light"
     }
-  })
-  .on("change", applySky);
-skyFolder
-  .addBinding(settings, "gradient")
-  .on("change", applySky);
-
-const viewFolder = pane.addFolder({
-  title: "View"
-});
-viewFolder
-  .addBinding(settings, "fov", {
-    min: 20,
-    max: 120,
-    step: 1
-  })
-  .on("change", ({ value }) => {
-    camera.fov = value;
-    camera.updateProjectionMatrix();
-  });
+  },
+  gradient: {}
+}, applySky);
+pane
+  .addFolder({ title: "View" })
+  .addBinding(camera, "fov", { min: 20, max: 120, step: 1 })
+  .on("change", () => camera.updateProjectionMatrix());
 
 applySky();
 start();

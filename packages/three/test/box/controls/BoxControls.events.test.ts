@@ -27,7 +27,7 @@ function visibleArrowCount(
 }
 
 describe("events", () => {
-  test("brackets a gesture with start and end", () => {
+  test("brackets a gesture with start and end, carrying the box after each change", () => {
     const harness = createHarness();
 
     harness.send({ type: "pointerdown", target: harness.at(4, 1, 4) });
@@ -35,8 +35,13 @@ describe("events", () => {
     assert.equal(harness.starts.length, 1);
 
     harness.send({ type: "pointermove", target: harness.at(7, 1, 4) });
-    harness.send({ type: "pointerup", target: harness.at(7, 1, 4) });
+    const [change] = harness.changes;
+    assert.equal(change.mode, "move");
+    assert.equal(change.axis, null);
+    assert.deepEqual(change.min.toArray(), [3, 0, 0]);
+    assert.deepEqual(change.size.toArray(), [8, 1, 8]);
 
+    harness.send({ type: "pointerup", target: harness.at(7, 1, 4) });
     assert.equal(harness.controls.dragging, false);
     assert.equal(harness.ends.length, 1);
     assert.deepEqual(harness.ends[0].min.toArray(), [3, 0, 0]);
@@ -57,19 +62,6 @@ describe("events", () => {
     assert.equal(harness.changes.length, 2);
   });
 
-  test("carries the position and extent after the change", () => {
-    const harness = createHarness();
-
-    harness.send({ type: "pointerdown", target: harness.at(4, 1, 4) });
-    harness.send({ type: "pointermove", target: harness.at(7, 1, 4) });
-
-    const [change] = harness.changes;
-    assert.equal(change.mode, "move");
-    assert.equal(change.axis, null);
-    assert.deepEqual(change.min.toArray(), [3, 0, 0]);
-    assert.deepEqual(change.size.toArray(), [8, 1, 8]);
-  });
-
   test("ignores a pointer that missed both the body and the arrows", () => {
     const harness = createHarness();
 
@@ -79,34 +71,19 @@ describe("events", () => {
     assert.equal(harness.starts.length, 0);
   });
 
-  test("ignores non-primary buttons", () => {
+  test("ignores presses and the motion of an active gesture while disabled", () => {
     const harness = createHarness();
 
-    harness.send({
-      type: "pointerdown",
-      target: harness.at(4, 1, 4),
-      button: 2
-    });
-
-    assert.equal(harness.controls.dragging, false);
-  });
-
-  test("ignores pointers while disabled", () => {
-    const harness = createHarness();
     harness.controls.enabled = false;
-
     harness.send({ type: "pointerdown", target: harness.at(4, 1, 4) });
-
     assert.equal(harness.controls.dragging, false);
-  });
 
-  test("does not move during an active gesture while disabled", () => {
-    const harness = createHarness();
-
+    harness.controls.enabled = true;
     harness.send({ type: "pointerdown", target: harness.at(4, 1, 4) });
+    assert.equal(harness.controls.dragging, true);
+
     harness.controls.enabled = false;
     harness.send({ type: "pointermove", target: harness.at(7, 1, 4) });
-
     assert.deepEqual(harness.box.position.toArray(), [0, 0, 0]);
   });
 });

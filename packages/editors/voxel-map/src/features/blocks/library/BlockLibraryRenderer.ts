@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { createCaptureTarget } from "@jolly-pixel/three";
 import type * as THREE from "three";
 import type { ResolvedBlockDefinition } from "@jolly-pixel/voxel.renderer";
 
@@ -73,7 +74,7 @@ export class BlockLibraryRenderer extends Turntable {
       "loaded",
       () => this.wake()
     );
-    this.#cell = stage.createTarget();
+    this.#cell = createCaptureTarget();
     container.addEventListener("scroll", this.#onScroll, { passive: true });
   }
 

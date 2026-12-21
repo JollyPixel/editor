@@ -1,9 +1,6 @@
-# Selection and hover sync
+# PeerHighlightSync
 
-`PeerHighlightSync` publishes the local selection and hover of a
-`MeshHighlight` through room presence, and applies remote ones to
-`highlight.peers`. The renderers stay transport-independent; see
-[peer selection and hover](../mesh-highlight/peers.md).
+Shares the selection and hover of a [`MeshHighlight`](../mesh-highlight/index.md) with the peers of a room, and draws theirs.
 
 ```ts
 import * as network from "@jolly-pixel/network/client";
@@ -18,29 +15,22 @@ const highlight = new MeshHighlight({ renderer, scene, camera });
 const sync = new PeerHighlightSync({ room, highlight });
 ```
 
-Every client must register the same id for the same scene object. The sync
-transports ids and does not reconcile scene graphs.
+Every client must register the same id for the same object.
+
+## Options
 
 ```ts
 interface PeerHighlightSyncOptions {
   room: Room;
   highlight: MeshHighlight;
-  selectionKey?: string;    // default "selection"
-  hoverKey?: string;        // default "hover"
-  hoverThrottleMs?: number; // default 80
+  selectionKey?: string; // "selection", presence field
+  hoverKey?: string; // "hover", presence field
+  hoverThrottleMs?: number; // 80
 }
 ```
 
-- Each role reads its key through `network.PresenceChannel`.
-- Hover throttling keeps the latest hover and sends it once the window ends.
-- A peer missing from both keys, for example after it leaves the room, is
-  removed with `peers.removePeer()`, which releases its color.
+## Methods
 
 ### destroy(): void
 
-Removes the listeners, drops a pending hover, and clears the remote peers this
-instance applied. It does not call `room.leave()`.
-
-The entry point also exports `PeerObjectId` and `decodePeerObjectId()`. The
-decoder accepts a string or `null`; a malformed value returns `undefined`,
-which clears that peer's mark.
+Stops the sync and clears the remote marks. It does not leave the room.

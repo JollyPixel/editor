@@ -58,6 +58,7 @@
     "@jolly-pixel/loop": "workspace:*",
     "@jolly-pixel/profiler": "workspace:*",
     "@jolly-pixel/runtime": "workspace:*",
+    "@jolly-pixel/three": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
     "@openally/emitt": "1.1.1"
   },

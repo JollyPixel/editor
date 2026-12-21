@@ -2,12 +2,12 @@
 import type { ThreeRenderer } from "@jolly-pixel/backend.three";
 import {
   ReadbackPixels,
+  createCaptureTarget,
   renderToTarget
 } from "@jolly-pixel/three";
 import * as THREE from "three/webgpu";
 
 // CONSTANTS
-const kSamples = 4;
 const kMaxCompileRounds = 8;
 const kMinAspect = 0.25;
 const kMaxAspect = 4;
@@ -37,10 +37,7 @@ export async function captureImage(
   camera: THREE.Camera,
   size: ImageSize
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const target = new THREE.RenderTarget(size.width, size.height, {
-    samples: kSamples
-  });
-  target.texture.colorSpace = THREE.SRGBColorSpace;
+  const target = createCaptureTarget(size.width, size.height);
   try {
     renderToTarget(renderer.source, scene, camera, target);
     for (

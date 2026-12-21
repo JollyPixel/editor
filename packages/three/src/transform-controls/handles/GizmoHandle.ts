@@ -1,8 +1,7 @@
 // Import Third-party Dependencies
-import * as THREE from "three/webgpu";
+import * as THREE from "three";
 
 // Import Internal Dependencies
-import type { Axis } from "../../common/math/axes.ts";
 import type { ResolvedOutline } from "../appearance.ts";
 import type {
   TransformHandle,
@@ -12,31 +11,21 @@ import {
   handleAxes,
   handleKey
 } from "./handleId.ts";
-import {
-  createVisualMaterial,
-  type FrontClip
-} from "./materials.ts";
-import { createHandleOutline } from "./outline.ts";
+import { GizmoElement } from "./GizmoElement.ts";
+import { GizmoPart } from "./GizmoPart.ts";
+import { createOutlineGeometry } from "./outline.ts";
 
 // CONSTANTS
 const kVisualLayer = 1;
 const kMaxDepthRank = 0.9;
+const kOutlineClipMargin = 0.03;
 
 export type GizmoHandleState = "idle" | "hovered" | "active";
-
-export interface GizmoView {
-  eye: THREE.Vector3;
-  cameraQuaternion: THREE.Quaternion;
-  hideAligned: boolean;
-  flip: boolean;
-}
 
 export interface GizmoHandleStyle {
   hoverColor: THREE.ColorRepresentation;
   activeColor: THREE.ColorRepresentation;
   outline: false | ResolvedOutline;
-  depthTest: boolean;
-  renderOrder: number;
 }
 
 export interface GizmoHandleOptions {
@@ -49,39 +38,29 @@ export interface GizmoHandleOptions {
   opacity?: number;
   layer?: number;
   side?: THREE.Side;
-  clip?: FrontClip;
+  clipEye?: THREE.Vector3 | null;
 }
 
-type HandleMesh = THREE.Mesh<
-  THREE.BufferGeometry,
-  THREE.MeshBasicNodeMaterial
->;
 type PickerMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
-export class GizmoHandle extends THREE.Object3D {
+export class GizmoHandle extends GizmoElement {
   override readonly type: string = "TransformHandle";
 
-  readonly modes: readonly TransformMode[];
   readonly handleId: TransformHandle;
-  readonly axes: readonly Axis[];
   readonly picker: PickerMesh | null;
+  readonly visual: GizmoPart;
+  readonly outline: GizmoPart | null;
 
-  #visual: HandleMesh;
-  #outline: HandleMesh | null;
   #visualOrder: number;
   #color: THREE.Color;
   #hoverColor: THREE.Color;
   #activeColor: THREE.Color;
   #state: GizmoHandleState = "idle";
-  #visualOpacity: number;
-  #outlineOpacity: number;
   #disposed = false;
 
   constructor(
     options: GizmoHandleOptions
   ) {
-    super();
-
     const {
       modes,
       id,
@@ -92,45 +71,51 @@ export class GizmoHandle extends THREE.Object3D {
       opacity = 1,
       layer = 0,
       side = THREE.FrontSide,
-      clip
+      clipEye = null
     } = options;
 
-    this.modes = modes;
+    const visualOrder = layer + kVisualLayer;
+    const visual = new GizmoPart({
+      geometry,
+      color,
+      opacity,
+      order: visualOrder,
+      side,
+      clip: clipEye === null ? null : {
+        eye: clipEye,
+        margin: 0
+      }
+    });
+    const outline = style.outline === false
+      ? null
+      : new GizmoPart({
+        geometry: createOutlineGeometry(geometry, style.outline.width),
+        color: style.outline.color,
+        opacity: style.outline.opacity,
+        order: layer,
+        side: THREE.BackSide,
+        clip: clipEye === null ? null : {
+          eye: clipEye,
+          margin: kOutlineClipMargin
+        }
+      });
+
+    super({
+      modes,
+      axes: handleAxes(id),
+      parts: outline === null ? [visual] : [outline, visual]
+    });
+
     this.handleId = id;
-    this.axes = handleAxes(id);
+    this.visual = visual;
+    this.outline = outline;
+    this.#visualOrder = visualOrder;
     this.name = modes.length === 1
       ? `transform-handle-${modes[0]}-${handleKey(id)}`
       : `transform-handle-${handleKey(id)}`;
     this.#color = new THREE.Color(color);
     this.#hoverColor = new THREE.Color(style.hoverColor);
     this.#activeColor = new THREE.Color(style.activeColor);
-    this.#visualOpacity = opacity;
-    this.#outlineOpacity = style.outline === false ? 0 : style.outline.opacity;
-
-    this.#visualOrder = style.renderOrder + layer + kVisualLayer;
-    this.#visual = new THREE.Mesh(
-      geometry,
-      createVisualMaterial({
-        color: this.#color,
-        opacity,
-        depthTest: style.depthTest,
-        side,
-        clip
-      })
-    );
-    this.#visual.material.vertexColors = geometry.hasAttribute("color");
-    this.#visual.name = "transform-handle-visual";
-    this.#visual.renderOrder = this.#visualOrder;
-    this.#visual.frustumCulled = false;
-
-    this.#outline = style.outline === false
-      ? null
-      : createHandleOutline(geometry, {
-        outline: style.outline,
-        depthTest: style.depthTest,
-        renderOrder: style.renderOrder + layer,
-        clip
-      });
 
     this.picker = pickerGeometry === null
       ? null
@@ -142,19 +127,11 @@ export class GizmoHandle extends THREE.Object3D {
         })
       );
 
-    if (this.#outline) {
-      this.add(this.#outline);
-    }
-    this.add(this.#visual);
     if (this.picker) {
       this.picker.name = "transform-handle-picker";
       this.picker.frustumCulled = false;
       this.add(this.picker);
     }
-  }
-
-  get visual(): HandleMesh {
-    return this.#visual;
   }
 
   get state(): GizmoHandleState {
@@ -176,34 +153,18 @@ export class GizmoHandle extends THREE.Object3D {
     else if (state === "hovered") {
       color = this.#hoverColor;
     }
-    this.#visual.material.color.copy(color);
-  }
-
-  fade(
-    scale: number
-  ): void {
-    this.#visual.material.opacity = this.#visualOpacity * scale;
-    if (this.#outline) {
-      this.#outline.material.opacity = this.#outlineOpacity * scale;
-    }
+    this.visual.color.copy(color);
   }
 
   orderByDepth(
     rank: number
   ): void {
-    const order = this.#visualOrder +
+    this.visual.order = this.#visualOrder +
       (THREE.MathUtils.clamp(rank, 0, 1) * kMaxDepthRank);
-    this.#visual.renderOrder = order;
   }
 
   accepts(
     _worldPoint: THREE.Vector3
-  ): boolean {
-    return true;
-  }
-
-  face(
-    _view: GizmoView
   ): boolean {
     return true;
   }
@@ -214,10 +175,6 @@ export class GizmoHandle extends THREE.Object3D {
     }
 
     this.#disposed = true;
-    this.#visual.geometry.dispose();
-    this.#visual.material.dispose();
-    this.#outline?.geometry.dispose();
-    this.#outline?.material.dispose();
     this.picker?.geometry.dispose();
     this.picker?.material.dispose();
     this.clear();

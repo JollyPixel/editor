@@ -35,11 +35,7 @@ export async function blockPoint(
       throw new Error(`No block named '${blockName}'.`);
     }
 
-    const controls = gizmo.activeControls;
-    if (controls === null) {
-      throw new Error("No active gizmo tool.");
-    }
-    const { camera } = controls;
+    const { camera } = gizmo.controls;
     const bounds = runtime.world.renderer.canvas.getBoundingClientRect();
     block.mesh.updateWorldMatrix(true, false);
     camera.updateMatrixWorld(true);
@@ -76,17 +72,14 @@ export async function gizmoHandlePoints(
   await page.waitForFunction(({ editing }) => {
     const { gizmo } = editing;
 
-    return (gizmo.activeControls?.target ?? null) !== null;
+    return gizmo.controls.target !== null;
   }, editor);
   await nextFrames(page);
 
   const { view, points } = await editor.evaluate(({ editing, runtime }, axisName) => {
     const kDragRatio = 3;
     const { gizmo } = editing;
-    const controls = gizmo.activeControls;
-    if (controls === null) {
-      throw new Error("No active gizmo tool.");
-    }
+    const { controls } = gizmo;
     const { camera, helper } = controls;
     const bounds = runtime.world.renderer.canvas.getBoundingClientRect();
 

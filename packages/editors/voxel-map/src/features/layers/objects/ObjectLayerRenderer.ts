@@ -6,7 +6,7 @@ import {
 } from "@jolly-pixel/ecs";
 import {
   BoxControls,
-  clientToNdc,
+  castPointer,
   type AreaBox,
   type BoxDragEvent
 } from "@jolly-pixel/three";
@@ -56,7 +56,6 @@ export class ObjectLayerRenderer extends ActorComponent {
   #controls: BoxControls<AreaBox> | null = null;
   #selectedKey: string | null = null;
   #raycaster = new THREE.Raycaster();
-  #pointer = new THREE.Vector2();
   #subscriptions: Array<() => void> = [];
 
   constructor(
@@ -211,15 +210,10 @@ export class ObjectLayerRenderer extends ActorComponent {
     const canvas = this.#canvas;
     if (
       canvas === null ||
-      clientToNdc(canvas, event.clientX, event.clientY, this.#pointer) === null
+      castPointer(this.#camera, canvas, event, this.#raycaster) === null
     ) {
       return null;
     }
-
-    this.#raycaster.setFromCamera(
-      this.#pointer,
-      this.#camera
-    );
 
     const pickable = [...this.#scene.entries].filter(
       ([key, area]) => area.visible && !this.#scene.locked(key)

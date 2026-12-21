@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { eyeDirection } from "../common/screen/eyeDirection.ts";
+import { ScreenSize } from "../common/screen/ScreenSize.ts";
 import {
   PointerDrag,
   type PointerDragRelease
@@ -29,6 +30,7 @@ import type {
   TransformControlsEventMap,
   TransformControlsOptions,
   TransformGestureEvent,
+  TransformGizmoAppearanceOptions,
   TransformHandle,
   TransformMode,
   TransformOrientation,
@@ -113,7 +115,7 @@ export class TransformControls extends THREE.Controls<
     this.#gizmo = new TransformGizmo(
       camera,
       this.#frame,
-      options.appearance
+      new ScreenSize(0, () => this.domElement)
     );
     this.helper = this.#gizmo;
     this.#drag = new PointerDrag<TransformSession>({
@@ -124,6 +126,8 @@ export class TransformControls extends THREE.Controls<
       cancel: (session) => this.#restore(session),
       release: (session, release) => this.#finishSession(session, release)
     });
+    this.appearance = options.appearance ?? {};
+    this.pixelSize = options.pixelSize ?? null;
     this.mode = options.mode ?? "translate";
     this.orientation = options.orientation ?? "world";
     this.pivot = options.pivot ?? "origin";
@@ -155,6 +159,29 @@ export class TransformControls extends THREE.Controls<
 
   get activeHandle(): TransformHandle | null {
     return this.#gizmo.activeHandle;
+  }
+
+  get appearance(): TransformGizmoAppearanceOptions {
+    return this.#gizmo.appearance;
+  }
+
+  set appearance(
+    appearance: TransformGizmoAppearanceOptions
+  ) {
+    this.#drag.end();
+    this.#gizmo.appearance = appearance;
+  }
+
+  get pixelSize(): number | null {
+    return this.#gizmo.screenSize.pixels;
+  }
+
+  set pixelSize(
+    pixelSize: number | null
+  ) {
+    this.#gizmo.screenSize.pixels = pixelSize === null ?
+      null :
+      positive(pixelSize, "pixelSize");
   }
 
   get size(): number {

@@ -5,10 +5,11 @@ import {
   type ChunkCoord,
   type TerrainReader
 } from "@jolly-pixel/terrain.renderer";
+import {
+  StrokedLines,
+  polylineSegments
+} from "@jolly-pixel/three";
 import * as THREE from "three";
-import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { Line2NodeMaterial } from "three/webgpu";
 
 // Import Internal Dependencies
 import type { ChunkMode } from "../model/ChunkDrag.ts";
@@ -33,18 +34,20 @@ export interface ChunkGhostShape {
 }
 
 export class ChunkGhost extends THREE.Group {
-  #geometry = new LineSegmentsGeometry();
-  #halo: LineSegments2;
-  #line: LineSegments2;
+  #lines = new StrokedLines({
+    strokes: [
+      { color: kHaloColor, width: 4, depth: "always" },
+      { color: kModeColors.add, width: 2, depth: "always" }
+    ],
+    renderOrder: 10
+  });
   #shown: string | null = null;
 
   constructor() {
     super();
 
     this.name = "chunk-ghost";
-    this.#halo = ghostLines(this.#geometry, { color: kHaloColor, linewidth: 4 }, 10);
-    this.#line = ghostLines(this.#geometry, { color: kModeColors.add, linewidth: 2 }, 11);
-    this.add(this.#halo, this.#line);
+    this.add(this.#lines);
     this.visible = false;
   }
 
@@ -58,8 +61,9 @@ export class ChunkGhost extends THREE.Group {
       return false;
     }
 
-    this.#geometry.setPositions(outlinePositions(terrain, shape));
-    this.#line.material.color.set(accepted ? kModeColors[mode] : kRefusedColor);
+    const [, line] = this.#lines.strokes;
+    this.#lines.drawSegments(outlineSegments(terrain, shape));
+    line.material.color.set(accepted ? kModeColors[mode] : kRefusedColor);
     this.#shown = shown;
     this.visible = true;
 
@@ -81,34 +85,12 @@ export class ChunkGhost extends THREE.Group {
   }
 
   override dispose(): void {
-    this.#geometry.dispose();
-    this.#halo.material.dispose();
-    this.#line.material.dispose();
+    this.#lines.dispose();
     super.dispose();
   }
 }
 
-function ghostLines(
-  geometry: LineSegmentsGeometry,
-  parameters: ConstructorParameters<typeof Line2NodeMaterial>[0],
-  renderOrder: number
-): LineSegments2 {
-  const lines = new LineSegments2(
-    geometry,
-    new Line2NodeMaterial({
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-      ...parameters
-    })
-  );
-  lines.renderOrder = renderOrder;
-  lines.frustumCulled = false;
-
-  return lines;
-}
-
-function outlinePositions(
+function outlineSegments(
   terrain: TerrainReader,
   { coord, height, mode }: ChunkGhostShape
 ): number[] {
@@ -134,12 +116,7 @@ function outlinePositions(
     }
   }
 
-  const positions: number[] = [];
-  for (let index = 0; index < points.length; index++) {
-    positions.push(...points[index].toArray(), ...points[(index + 1) % points.length].toArray());
-  }
-
-  return positions;
+  return polylineSegments(points, { closed: true });
 }
 
 function toInside(

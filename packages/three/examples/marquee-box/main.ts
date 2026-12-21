@@ -4,31 +4,18 @@ import * as THREE from "three/webgpu";
 // Import Internal Dependencies
 import {
   Grid,
-  MarqueeBox
+  MarqueeBox,
+  clientToNdc,
+  intersectGround
 } from "../../src/index.ts";
 import {
   createExample,
   orbitCamera
 } from "../shared/example.ts";
-import { pointerNdc } from "../shared/pointer.ts";
+import { ORBIT_LEGEND } from "../shared/legend.ts";
 
 // CONSTANTS
-const kExtentRange = { min: 1, max: 24, step: 1 };
-const kCoordRange = { min: -20, max: 20, step: 1 };
-const kWidthRange = { min: 1, max: 8, step: 0.5 };
-const kDashLengthRange = { min: 0.1, max: 4, step: 0.05 };
-const kRatioRange = { min: 0, max: 1, step: 0.05 };
-const kSpeedRange = { min: -6, max: 6, step: 0.1 };
-const kGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-interface MarqueePreset {
-  width: number;
-  dashLength: number;
-  ratio: number;
-  speed: number;
-}
-
-const kPresets: Record<string, MarqueePreset> = {
+const kPresets = {
   "Classic ants": {
     width: 2,
     dashLength: 0.5,
@@ -49,6 +36,8 @@ const kPresets: Record<string, MarqueePreset> = {
   }
 };
 
+type PresetName = keyof typeof kPresets;
+
 const {
   canvas,
   scene,
@@ -62,7 +51,15 @@ const {
   camera: orbitCamera(
     { x: 10, y: 9, z: 12 },
     { x: 0, y: 1, z: 0 }
-  )
+  ),
+  legend: [
+    {
+      keys: ["Shift", "Drag"],
+      description: "Select",
+      details: "Hold Shift and drag over the ground to span the marquee across grid cells."
+    },
+    ...ORBIT_LEGEND
+  ]
 });
 
 scene.add(new Grid({
@@ -80,40 +77,26 @@ scene.add(new Grid({
   }
 }));
 
+const settings: {
+  preset: PresetName;
+  dashColor: string;
+  gapColor: string;
+} = {
+  preset: "Classic ants",
+  dashColor: "#ffffff",
+  gapColor: "#000000"
+};
 const marquee = new MarqueeBox({
   position: { x: -2, y: 0, z: -2 },
-  size: { x: 4, y: 3, z: 3 }
+  size: { x: 4, y: 3, z: 3 },
+  ...kPresets[settings.preset]
 });
 scene.add(marquee);
 
-const settings = {
-  position: { x: -2, y: 0, z: -2 },
-  size: { x: 4, y: 3, z: 3 },
-  ...kPresets["Classic ants"],
-  dashColor: "#ffffff",
-  gapColor: "#000000",
-  preset: "Classic ants"
-};
-
-const boxFolder = pane.addFolder({
-  title: "Box"
+pane.addFolder({ title: "Box" }).addBindings(marquee, {
+  position: { label: "Min corner", min: -20, max: 20, step: 1 },
+  size: { label: "Size", min: 1, max: 24, step: 1 }
 });
-boxFolder
-  .addBinding(settings, "position", {
-    label: "Min corner",
-    ...kCoordRange
-  })
-  .on("change", ({ value }) => {
-    marquee.position.set(value.x, value.y, value.z);
-  });
-boxFolder
-  .addBinding(settings, "size", {
-    label: "Size",
-    ...kExtentRange
-  })
-  .on("change", ({ value }) => {
-    marquee.size = value;
-  });
 
 const styleFolder = pane.addFolder({
   title: "Style"
@@ -121,76 +104,46 @@ const styleFolder = pane.addFolder({
 styleFolder
   .addBinding(settings, "preset", {
     label: "Preset",
-    options: Object.fromEntries(
-      Object.keys(kPresets).map((name) => [name, name])
-    )
+    options: {
+      "Classic ants": "Classic ants",
+      "Slow and wide": "Slow and wide",
+      Frozen: "Frozen"
+    }
   })
   .on("change", ({ value }) => {
-    Object.assign(settings, kPresets[value]);
-    applyStyle();
+    Object.assign(marquee.edges, kPresets[value]);
     pane.refresh();
   });
-styleFolder
-  .addBinding(settings, "width", {
-    ...kWidthRange,
-    label: "Width"
-  })
-  .on("change", applyStyle);
-styleFolder
-  .addBinding(settings, "dashLength", {
-    ...kDashLengthRange,
-    label: "Dash length"
-  })
-  .on("change", applyStyle);
-styleFolder
-  .addBinding(settings, "ratio", {
-    ...kRatioRange,
-    label: "Ratio"
-  })
-  .on("change", applyStyle);
-styleFolder
-  .addBinding(settings, "speed", {
-    ...kSpeedRange,
-    label: "Speed"
-  })
-  .on("change", applyStyle);
-styleFolder
-  .addBinding(settings, "dashColor", { label: "Dash color" })
-  .on("change", applyStyle);
-styleFolder
-  .addBinding(settings, "gapColor", { label: "Gap color" })
-  .on("change", applyStyle);
-
-function applyStyle(): void {
-  const { edges } = marquee;
-
-  edges.width = settings.width;
-  edges.dashLength = settings.dashLength;
-  edges.ratio = settings.ratio;
-  edges.speed = settings.speed;
-  edges.colors = [settings.dashColor, settings.gapColor];
-}
+styleFolder.addBindings(marquee.edges, {
+  width: { label: "Width", min: 1, max: 8, step: 0.5 },
+  dashLength: { label: "Dash length", min: 0.1, max: 4, step: 0.05 },
+  ratio: { label: "Ratio", min: 0, max: 1, step: 0.05 },
+  speed: { label: "Speed", min: -6, max: 6, step: 0.1 }
+});
+styleFolder.addBindings(settings, {
+  dashColor: { label: "Dash color" },
+  gapColor: { label: "Gap color" }
+}, () => {
+  marquee.edges.colors = [settings.dashColor, settings.gapColor];
+});
 
 const raycaster = new THREE.Raycaster();
-const groundHit = new THREE.Vector3();
 let dragOrigin: THREE.Vector3 | null = null;
 
 function groundCell(
   event: PointerEvent
 ): THREE.Vector3 | null {
-  raycaster.setFromCamera(
-    pointerNdc(canvas, event),
-    camera
-  );
-  if (raycaster.ray.intersectPlane(kGround, groundHit) === null) {
+  const ndc = clientToNdc(canvas, event.clientX, event.clientY);
+  if (ndc === null) {
     return null;
   }
 
-  return new THREE.Vector3(
-    Math.floor(groundHit.x),
-    0,
-    Math.floor(groundHit.z)
-  );
+  raycaster.setFromCamera(ndc, camera);
+  const point = intersectGround(raycaster.ray)?.point;
+
+  return point === undefined ?
+    null :
+    new THREE.Vector3(Math.floor(point.x), 0, Math.floor(point.z));
 }
 
 function spanCells(
@@ -198,15 +151,8 @@ function spanCells(
   to: THREE.Vector3
 ): void {
   const box = new THREE.Box3().setFromPoints([from, to]);
-  box.max.add(new THREE.Vector3(1, settings.size.y, 1));
+  box.max.add(new THREE.Vector3(1, marquee.size.y, 1));
   marquee.fromBox3(box);
-
-  settings.position = {
-    x: marquee.position.x,
-    y: marquee.position.y,
-    z: marquee.position.z
-  };
-  settings.size = marquee.size;
   pane.refresh();
 }
 
@@ -225,12 +171,8 @@ canvas.addEventListener("pointerdown", (event) => {
   spanCells(dragOrigin, dragOrigin);
 }, true);
 canvas.addEventListener("pointermove", (event) => {
-  if (dragOrigin === null) {
-    return;
-  }
-
-  const cell = groundCell(event);
-  if (cell !== null) {
+  const cell = dragOrigin === null ? null : groundCell(event);
+  if (dragOrigin !== null && cell !== null) {
     spanCells(dragOrigin, cell);
   }
 });

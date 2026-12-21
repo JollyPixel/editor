@@ -5,6 +5,14 @@ import * as THREE from "three/webgpu";
 const kDefaultColor = "#4a90d9";
 const kEmptyLabel = "-";
 
+export interface SelectableShape {
+  id: string;
+  label: string;
+  geometry: THREE.BufferGeometry;
+  color?: THREE.ColorRepresentation;
+  position?: THREE.Vector3Tuple;
+}
+
 export interface Selectable {
   id: string;
   label: string;
@@ -21,7 +29,7 @@ export class Selectables {
   add(
     selectable: Selectable,
     pickable = true
-  ): THREE.Object3D {
+  ): void {
     const { id, label, object } = selectable;
 
     this.items.push(selectable);
@@ -30,8 +38,28 @@ export class Selectables {
       this.#pickable.push(object);
       this.#ids.set(object, id);
     }
+  }
 
-    return object;
+  addShape(
+    shape: SelectableShape
+  ): THREE.Mesh {
+    const {
+      id,
+      label,
+      geometry,
+      color = kDefaultColor,
+      position = [0, 0, 0]
+    } = shape;
+
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({ color })
+    );
+    mesh.name = label;
+    mesh.position.set(...position);
+    this.add({ id, label, object: mesh });
+
+    return mesh;
   }
 
   displayLabel(
@@ -47,12 +75,6 @@ export class Selectables {
 
     return hit === undefined ? null : this.#ids.get(hit.object) ?? null;
   }
-}
-
-export function selectionMaterial(
-  color: THREE.ColorRepresentation = kDefaultColor
-): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color });
 }
 
 export function toHex(

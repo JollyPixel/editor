@@ -19,7 +19,8 @@ const kLocalCameraPosition = new THREE.Vector3();
 export interface SilhouetteView {
   key: string;
   build(
-    rings: SilhouetteRings
+    rings: SilhouetteRings,
+    reusable?: THREE.BufferGeometry
   ): SilhouetteGeometry;
 }
 
@@ -284,12 +285,16 @@ export abstract class HighlightSilhouette extends THREE.Mesh<THREE.BufferGeometr
       return;
     }
 
-    const built = view.build(localRings(this.#rings, scale));
+    const built = view.build(localRings(this.#rings, scale), this.geometry);
     this.#scale = scale;
     this.#viewKey = view.key;
+    this.#outerColorStart = built.outerColorStart;
+    if (built.geometry === this.geometry) {
+      return;
+    }
+
     this.geometry.dispose();
     this.geometry = built.geometry;
-    this.#outerColorStart = built.outerColorStart;
     if (this.#back) {
       this.#back.geometry = built.geometry;
     }

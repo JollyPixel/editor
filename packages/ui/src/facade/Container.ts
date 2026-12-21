@@ -1,8 +1,14 @@
 // Import Internal Dependencies
 import {
   FacadeBinding,
+  type BindingChangeHandler,
   type BindingOptions
 } from "./Binding.ts";
+import {
+  bindFields,
+  type BindingFields,
+  type BindingGroup
+} from "./bindingFields.ts";
 import {
   FacadeButton,
   type ButtonOptions
@@ -45,6 +51,10 @@ import {
   type ThemePreferencesOptions
 } from "./ThemePreferences.ts";
 
+export type {
+  BindingFields,
+  BindingGroup
+} from "./bindingFields.ts";
 export type { MonitorFields } from "./monitorFields.ts";
 
 interface Refreshable {
@@ -102,6 +112,19 @@ export abstract class FacadeContainer extends FacadeItem {
           this.#fieldLayout
         )
       )
+    );
+  }
+
+  addBindings<TObject extends object, TKey extends keyof TObject>(
+    object: TObject,
+    fields: BindingFields<TObject, TKey>,
+    onChange?: BindingChangeHandler<TObject[TKey]>
+  ): BindingGroup<TObject, TKey> {
+    return bindFields(
+      this,
+      object,
+      fields,
+      onChange
     );
   }
 

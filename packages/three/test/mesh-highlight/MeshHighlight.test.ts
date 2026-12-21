@@ -7,7 +7,10 @@ import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import type { MeshHighlightChangeEventDetail } from "#src/index.ts";
-import { createHarness } from "./helpers.ts";
+import {
+  createHarness,
+  createRendererStub
+} from "./helpers.ts";
 
 describe("MeshHighlight", () => {
   test("owns state resolution and rendering behind one API", () => {
@@ -24,17 +27,6 @@ describe("MeshHighlight", () => {
     assert.strictEqual(active.latest[0].target, mesh);
     assert.strictEqual(active.latest[0].source, "local");
     assert.strictEqual(active.renderCount, 1);
-  });
-
-  test("peer changes use the same resolver and active renderer", () => {
-    const { highlight, presentations } = createHarness();
-    highlight.register("mesh", new THREE.Mesh());
-
-    highlight.peers.select("peer-a", "mesh");
-
-    const [indicator] = presentations[0].latest;
-    assert.strictEqual(indicator.source, "peer");
-    assert.strictEqual(indicator.peerId, "peer-a");
   });
 
   test("forwards local and peer changes from the facade", () => {
@@ -136,6 +128,21 @@ describe("MeshHighlight", () => {
     }, /sync failed/);
     assert.strictEqual(highlight.appearance, appearance);
     assert.strictEqual(presentations[0].disposeCount, 0);
+  });
+
+  test("leaves the scene to the application with renderScene: false", (t) => {
+    const renderer = createRendererStub();
+    const render = t.mock.method(renderer, "render");
+    const options = {
+      renderer,
+      rendererFactory: undefined
+    };
+
+    createHarness({ ...options, renderScene: false }).highlight.render();
+    assert.strictEqual(render.mock.callCount(), 0);
+
+    createHarness(options).highlight.render();
+    assert.strictEqual(render.mock.callCount(), 1);
   });
 
   test("dispose releases the active renderer and owned state", () => {

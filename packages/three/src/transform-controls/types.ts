@@ -312,6 +312,11 @@ export interface TransformControlsOptions {
    * @default null
    */
   extent?: THREE.Vector3Like | null;
+  /**
+   * Gizmo size in CSS pixels. Takes precedence over `appearance.size`.
+   * @default null
+   */
+  pixelSize?: number | null;
   appearance?: TransformGizmoAppearanceOptions;
 }
 

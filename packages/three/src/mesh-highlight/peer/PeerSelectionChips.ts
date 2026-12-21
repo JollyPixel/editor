@@ -83,7 +83,8 @@ export class PeerSelectionChips {
   ): void {
     const selectors = this.#peers.selectors(objectId);
     const target = this.#state.findTarget(objectId);
-    const visible = this.#visibility === null || this.#visibility.isVisible(objectId);
+    const visible = this.#state.visible &&
+      (this.#visibility === null || this.#visibility.isVisible(objectId));
     const existing = this.#groups.get(objectId);
 
     if (!this.#enabled || selectors.length <= 1 || !visible || !target) {

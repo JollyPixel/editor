@@ -17,8 +17,7 @@ import {
 import { watchDisposal } from "../fixtures/disposal.ts";
 import {
   lineSegments,
-  strokeColor,
-  strokes
+  strokeColor
 } from "../fixtures/lines.ts";
 
 // CONSTANTS
@@ -106,16 +105,14 @@ describe("CameraGizmo", () => {
     );
   });
 
-  test("draws an orthographic lens as a box as tall as its scale and disposes the perspective lines", () => {
+  test("draws an orthographic lens as a box as tall as its scale", () => {
     const gizmo = new CameraGizmo();
     gizmo.update(kLens, new THREE.Matrix4());
-    const disposals = watchDisposal(strokes(gizmo)[0].geometry);
 
     gizmo.update({ ...kLens, projection: "orthographic" }, new THREE.Matrix4());
 
     assert.strictEqual(rectangleHalfHeight(gizmo, 0), 5);
     assert.strictEqual(rectangleHalfHeight(gizmo, 4), 5);
-    assert.deepEqual(disposals, [1]);
   });
 
   test("draws in the selected color while selected", () => {

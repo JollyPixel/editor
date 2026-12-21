@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { AreaBox } from "#src/index.ts";
+import { ScreenSize } from "#src/common/screen/ScreenSize.ts";
 import { BoxView } from "#src/box/controls/gizmo/BoxView.ts";
 import { BoxRotateHandle } from "#src/box/controls/gizmo/BoxRotateHandle.ts";
 
@@ -29,7 +30,7 @@ function createView(
 
   const view = new BoxView({
     camera,
-    handleSize: 0.05,
+    handleSize: new ScreenSize(0.05, () => null),
     pivot: (target, out) => out.copy(target.position)
   });
   view.update(box);

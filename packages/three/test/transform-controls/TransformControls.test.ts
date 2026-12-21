@@ -112,10 +112,7 @@ describe("appearance", () => {
     function order(
       key: string
     ): number {
-      const visual = harness.handle(key).getObjectByName("transform-handle-visual");
-      assert.ok(visual);
-
-      return visual.renderOrder;
+      return harness.handle(key).visual.order;
     }
 
     assert.ok(order("z-positive") > order("x-positive"));
@@ -137,11 +134,8 @@ describe("appearance", () => {
 
     const center = harness.handle("center");
     const axis = harness.handle("z-positive");
-    const outline = center.getObjectByName("transform-handle-outline");
-    const visual = axis.getObjectByName("transform-handle-visual");
-    assert.ok(outline);
-    assert.ok(visual);
-    assert.ok(outline.renderOrder > visual.renderOrder);
+    assert.ok(center.outline);
+    assert.ok(center.outline.order > axis.visual.order);
 
     harness.controls.dispose();
   });
@@ -188,10 +182,7 @@ describe("appearance", () => {
       "translate-y-positive",
       "translate-z-positive"
     ]);
-    assert.equal(
-      harness.controls.helper.getObjectByName("transform-handle-outline"),
-      undefined
-    );
+    assert.equal(harness.handle("x-positive").outline, null);
 
     harness.controls.dispose();
   });
@@ -205,13 +196,10 @@ describe("appearance", () => {
       }
     });
     const center = passive.handle("center");
-    const visual = center.getObjectByName(
-      "transform-handle-visual"
-    ) as THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
 
-    assert.equal(visual.material.color.getHexString(), "f4f1e8");
-    assert.ok(center.getObjectByName("transform-handle-outline"));
-    assert.equal(center.getObjectByName("transform-handle-picker"), undefined);
+    assert.equal(center.visual.color.getHexString(), "f4f1e8");
+    assert.ok(center.outline);
+    assert.equal(center.picker, null);
     assert.equal(
       passive.controls.isOverHandle(pointerAt({
         camera: passive.camera,

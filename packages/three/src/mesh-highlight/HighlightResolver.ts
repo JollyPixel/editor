@@ -45,6 +45,10 @@ export class HighlightResolver {
   }
 
   resolve(): readonly ResolvedHighlightIndicator[] {
+    if (!this.#state.visible) {
+      return [];
+    }
+
     const objectIds = new Set<string>();
     if (this.#state.selected !== null) {
       objectIds.add(this.#state.selected);

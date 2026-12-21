@@ -224,7 +224,7 @@ export interface SilhouetteGeometryOptions extends SilhouetteRings {
   faces: VisibleFaces;
 }
 
-export function mergeRings(
+function mergeRings(
   innerParts: THREE.BufferGeometry[],
   outerParts: THREE.BufferGeometry[],
   rings: SilhouetteRings

@@ -1,68 +1,48 @@
-// Import Third-party Dependencies
-import * as THREE from "three/webgpu";
-
 // Import Internal Dependencies
 import { AXIS_DIRECTION } from "../../common/math/axes.ts";
 import type { ResolvedRings } from "../appearance.ts";
 import { createRingGeometry } from "./geometry.ts";
-import type { GizmoView } from "./GizmoHandle.ts";
-import { createVisualMaterial } from "./materials.ts";
+import {
+  GizmoElement,
+  type GizmoView
+} from "./GizmoElement.ts";
+import { GizmoPart } from "./GizmoPart.ts";
 
 // CONSTANTS
 const kColor = "#9aa2b1";
 const kOpacity = 0.7;
 const kTubeScale = 0.6;
+const kLayer = -1;
 
-export interface SilhouetteRingOptions {
-  rings: ResolvedRings;
-  depthTest: boolean;
-  renderOrder: number;
-}
-
-export class SilhouetteRing extends THREE.Mesh<
-  THREE.TorusGeometry,
-  THREE.MeshBasicNodeMaterial
-> {
-  #disposed = false;
-
+export class SilhouetteRing extends GizmoElement {
   constructor(
-    options: SilhouetteRingOptions
+    rings: ResolvedRings
   ) {
-    const { rings, depthTest, renderOrder } = options;
-
-    super(
-      createRingGeometry(rings.radius, rings.tube * kTubeScale, rings),
-      createVisualMaterial({
-        color: kColor,
-        opacity: kOpacity,
-        depthTest
-      })
-    );
+    super({
+      modes: ["rotate"],
+      axes: [],
+      parts: [
+        new GizmoPart({
+          geometry: createRingGeometry(
+            rings.radius,
+            rings.tube * kTubeScale,
+            rings
+          ),
+          color: kColor,
+          opacity: kOpacity,
+          order: kLayer
+        })
+      ]
+    });
 
     this.name = "transform-silhouette";
-    this.renderOrder = renderOrder;
-    this.frustumCulled = false;
   }
 
-  fade(
-    scale: number
-  ): void {
-    this.material.opacity = kOpacity * scale;
-  }
-
-  face(
+  override face(
     view: GizmoView
-  ): void {
+  ): boolean {
     this.quaternion.setFromUnitVectors(AXIS_DIRECTION.z, view.eye);
-  }
 
-  override dispose(): void {
-    if (this.#disposed) {
-      return;
-    }
-
-    this.#disposed = true;
-    this.geometry.dispose();
-    this.material.dispose();
+    return true;
   }
 }

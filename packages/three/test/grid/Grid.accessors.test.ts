@@ -28,53 +28,30 @@ describe("accessors", () => {
     });
   }
 
-  test("showAxes round-trips true/false", () => {
+  test("boolean properties round-trip true/false", () => {
     const grid = new Grid();
-    grid.showAxes = false;
 
-    assert.strictEqual(grid.showAxes, false);
-
-    grid.showAxes = true;
-    assert.ok(grid.showAxes);
+    for (const property of ["showAxes", "showSection", "hideCellOnSection"] as const) {
+      for (const value of [false, true, false]) {
+        grid[property] = value;
+        assert.strictEqual(grid[property], value, property);
+      }
+    }
   });
 
-  test("showSection round-trips true/false", () => {
+  test("enabled and visible mirror each other", () => {
     const grid = new Grid();
-    grid.showSection = false;
 
-    assert.strictEqual(grid.showSection, false);
-
-    grid.showSection = true;
-    assert.ok(grid.showSection);
-  });
-
-  test("enabled round-trips true/false and mirrors visible", () => {
-    const grid = new Grid();
     grid.enabled = false;
-
     assert.strictEqual(grid.enabled, false);
     assert.strictEqual(grid.visible, false);
 
     grid.enabled = true;
     assert.ok(grid.enabled);
     assert.ok(grid.visible);
-  });
 
-  test("setting visible directly is reflected by enabled", () => {
-    const grid = new Grid();
     grid.visible = false;
-
     assert.strictEqual(grid.enabled, false);
-  });
-
-  test("hideCellOnSection round-trips true/false", () => {
-    const grid = new Grid();
-    grid.hideCellOnSection = true;
-
-    assert.ok(grid.hideCellOnSection);
-
-    grid.hideCellOnSection = false;
-    assert.strictEqual(grid.hideCellOnSection, false);
   });
 });
 

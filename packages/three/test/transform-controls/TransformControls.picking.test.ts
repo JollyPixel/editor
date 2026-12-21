@@ -131,18 +131,6 @@ describe("gesture lifecycle", () => {
     harness.controls.dispose();
   });
 
-  test("keeps the gesture when the mode is set to its current value", () => {
-    const harness = createHarness();
-    const start = harness.pointOnHandle("x-positive");
-
-    harness.send("pointerdown", start);
-    harness.controls.mode = "translate";
-
-    assert.equal(harness.controls.dragging, true);
-
-    harness.controls.dispose();
-  });
-
   test("restores the start transform on Escape", () => {
     const harness = createHarness();
     harness.target.position.set(1, 2, 3);
@@ -191,26 +179,26 @@ describe("gesture lifecycle", () => {
     harness.controls.dispose();
   });
 
-  test("ends a gesture when the mode changes", () => {
+  test("ends a gesture when the mode changes, not when it is set to its current value", () => {
     const harness = createHarness();
     let ended = 0;
     harness.controls.addEventListener("end", () => ended++);
-
     harness.send("pointerdown", harness.pointOnHandle("x-positive"));
-    harness.controls.mode = "rotate";
 
+    harness.controls.mode = "translate";
+    assert.equal(harness.controls.dragging, true);
+    assert.equal(ended, 0);
+
+    harness.controls.mode = "rotate";
     assert.equal(harness.controls.dragging, false);
     assert.equal(ended, 1);
-
     harness.controls.dispose();
   });
 
   test("detaches and disposes owned geometry and materials once", () => {
     const harness = createHarness();
-    const visual = harness.handle("x-positive").getObjectByName(
-      "transform-handle-visual"
-    ) as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    const disposals = watchDisposal(visual.geometry, visual.material);
+    const [batch] = harness.batches();
+    const disposals = watchDisposal(batch.geometry, batch.material);
 
     harness.controls.dispose();
     harness.controls.dispose();

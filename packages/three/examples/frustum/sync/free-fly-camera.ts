@@ -28,7 +28,7 @@ export function freeFlyCamera(
     let yaw = 0;
     let pitch = 0;
     const pressedKeys = new Set<string>();
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     const forward = new THREE.Vector3();
     const right = new THREE.Vector3();
     const worldUp = new THREE.Vector3(0, 1, 0);
@@ -60,7 +60,8 @@ export function freeFlyCamera(
     );
 
     function update(): void {
-      const delta = clock.getDelta();
+      timer.update();
+      const delta = timer.getDelta();
 
       camera.getWorldDirection(forward);
       right.crossVectors(forward, worldUp).normalize();

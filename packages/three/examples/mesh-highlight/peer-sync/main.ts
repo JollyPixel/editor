@@ -1,9 +1,6 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import * as network from "@jolly-pixel/network/client";
 import { ColorSequence } from "@jolly-pixel/color";
-import { LocalStorageAdapter } from "@jolly-pixel/ui";
-import { resolveStoredPrompt } from "@jolly-pixel/ui/elements/dialog";
 
 // Import Internal Dependencies
 import {
@@ -20,29 +17,61 @@ import {
   orbitCamera
 } from "../../shared/example.ts";
 import { PEER_SELECTION_ROOM } from "../../shared/rooms.ts";
+import {
+  SESSION_STORAGE,
+  Session
+} from "../../shared/session.ts";
 import { bindHighlightAndPeerPanel } from "../shared/highlight-panel.ts";
 import { onCanvasPick } from "../shared/pointer-picking.ts";
 import {
   Selectables,
   addSelectionLighting,
-  selectionMaterial,
-  toHex
+  toHex,
+  type SelectableShape
 } from "../shared/selectables.ts";
 
 // CONSTANTS
-const kUsernameStorageKey = "peer-selection-demo:username";
-const kUsernameStorage = new LocalStorageAdapter({
-  resolve: () => sessionStorage
-});
 const kModeStorageKey = "peer-selection-demo:mode";
-const kKnownTechniques: readonly MeshHighlightMode[] = [
+const kModes: readonly MeshHighlightMode[] = [
   "outline",
   "highlight",
   "highlightJfa"
 ];
-const kModeStorage = new LocalStorageAdapter({
-  resolve: () => sessionStorage
-});
+const kPeerColors = ColorSequence.default;
+const kShapes: SelectableShape[] = [
+  {
+    id: "box",
+    label: "Box",
+    geometry: new THREE.BoxGeometry(1.4, 1.4, 1.4),
+    position: [-6, 0.7, 0]
+  },
+  {
+    id: "cone",
+    label: "Cone",
+    geometry: new THREE.ConeGeometry(1, 1.8, 8),
+    position: [-3, 0.9, 0]
+  },
+  {
+    id: "icosahedron",
+    label: "Icosahedron",
+    geometry: new THREE.IcosahedronGeometry(1, 0),
+    position: [0, 1, 0]
+  },
+  {
+    id: "sphere",
+    label: "Sphere",
+    geometry: new THREE.SphereGeometry(0.9, 24, 16),
+    color: "#d94a90",
+    position: [3, 1, 0]
+  },
+  {
+    id: "torusKnot",
+    label: "Torus Knot",
+    geometry: new THREE.TorusKnotGeometry(0.8, 0.28, 200, 32),
+    color: "#4ad991",
+    position: [6, 1, 0]
+  }
+];
 
 const {
   canvas,
@@ -62,98 +91,36 @@ const {
 addSelectionLighting(scene);
 
 const selectables = new Selectables();
-
-function spawn(
-  id: string,
-  label: string,
-  mesh: THREE.Mesh,
-  position: THREE.Vector3Tuple
-): void {
-  mesh.name = label;
-  mesh.position.set(...position);
-  scene.add(selectables.add({ id, label, object: mesh }));
+for (const shape of kShapes) {
+  scene.add(selectables.addShape(shape));
 }
 
-spawn(
-  "box",
-  "Box",
-  new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), selectionMaterial()),
-  [-6, 0.7, 0]
-);
-spawn(
-  "cone",
-  "Cone",
-  new THREE.Mesh(new THREE.ConeGeometry(1, 1.8, 8), selectionMaterial()),
-  [-3, 0.9, 0]
-);
-spawn(
-  "icosahedron",
-  "Icosahedron",
-  new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), selectionMaterial()),
-  [0, 1, 0]
-);
-spawn(
-  "sphere",
-  "Sphere",
-  new THREE.Mesh(
-    new THREE.SphereGeometry(0.9, 24, 16),
-    selectionMaterial("#d94a90")
-  ),
-  [3, 1, 0]
-);
-spawn(
-  "torusKnot",
-  "Torus Knot",
-  new THREE.Mesh(
-    new THREE.TorusKnotGeometry(0.8, 0.28, 200, 32),
-    selectionMaterial("#4ad991")
-  ),
-  [6, 1, 0]
-);
-
-const username = await resolveStoredPrompt({
+const session = await Session.join({
+  roomName: PEER_SELECTION_ROOM,
   title: "Join peer selection session",
-  label: "Username",
-  confirmLabel: "Join",
-  storage: kUsernameStorage,
-  storageKey: kUsernameStorageKey,
-  fallbackValue: "Guest"
+  storageKey: "peer-selection-demo:username"
 });
-
-const networkClient = new network.Client({
-  profile: {
-    username
-  }
-});
-const room = networkClient.room(PEER_SELECTION_ROOM);
-room.join();
-
-const peerColors = ColorSequence.default;
-const colorAllocator = {
-  peerColor: (peerId: string) => peerColors.pick(peerId),
-  release: () => void 0
-};
+const { room } = session;
 
 const peerFrustumSync = new PeerFrustumSync({
   room,
   parent: scene,
-  color: (clientId) => peerColors.pick(clientId)
+  color: (clientId) => kPeerColors.pick(clientId)
 });
 peerFrustumSync.attach(camera);
 
-const peerRegistry = new PeerHighlights({ colorAllocator });
-
-const storedTechnique = kModeStorage.get(
-  kModeStorageKey
-) as MeshHighlightMode | null;
+const storedMode = SESSION_STORAGE.get(kModeStorageKey);
 const highlight = new MeshHighlight({
   renderer,
   scene,
   camera,
-  mode: storedTechnique && kKnownTechniques.includes(storedTechnique) ?
-    storedTechnique :
-    "outline",
-  peers: peerRegistry,
+  mode: kModes.find((mode) => mode === storedMode),
+  peers: new PeerHighlights({
+    colorAllocator: {
+      peerColor: (peerId) => kPeerColors.pick(peerId),
+      release: () => void 0
+    }
+  }),
   chips: true
 });
 for (const { id, object } of selectables.items) {
@@ -165,95 +132,66 @@ const peerHighlightSync = new PeerHighlightSync({
   highlight
 });
 
-let hoveredId: string | null = null;
-
 onCanvasPick(canvas, {
   camera,
   pick: (raycaster) => selectables.pick(raycaster),
-  onHover: (id) => {
-    hoveredId = id;
-    highlight.hover(id);
-    refreshStatus();
-  },
+  onHover: (id) => highlight.hover(id),
   onClick: (id) => highlight.select(id)
 });
 
 const sessionFolder = pane.addFolder({ title: "Session" });
+const presence = sessionFolder.addPresence();
 const status = {
-  you: username,
   hovered: "-",
   selected: "-",
   controls: "click to select/orbit, click a shape to select it"
 };
 sessionFolder.addMonitors(status, {
-  controls: { label: "controls" }
+  controls: {},
+  hovered: {},
+  selected: {}
 });
-sessionFolder.addMonitor(status, "hovered");
-sessionFolder.addMonitor(status, "selected");
+sessionFolder
+  .addButton({ title: "Change name" })
+  .on("click", () => session.rename());
 
-sessionFolder.addButton({ title: "Change name" }).on("click", () => {
-  sessionStorage.removeItem(kUsernameStorageKey);
-  window.location.reload();
-});
-
-const peersFolder = pane.addFolder({ title: "Peers" });
-const peersRow = peersFolder.addNote({ label: "selecting" });
-const peersListElt = document.createElement("div");
-peersListElt.className = "peer-legend";
-peersRow.element.appendChild(peersListElt);
-
-function refreshPeersLegend(): void {
-  const rows: { name: string; color: string; selected: string; }[] = [
+function refreshPresence(): void {
+  presence.update(session.presence(
     {
-      name: `${username} (you)`,
       color: toHex(highlight.appearance.selected.color),
-      selected: selectables.displayLabel(highlight.selected)
+      badge: selectables.displayLabel(highlight.selected)
+    },
+    (clientId) => {
+      return {
+        color: kPeerColors.pick(clientId),
+        badge: selectables.displayLabel(highlight.peers.selectedObject(clientId))
+      };
     }
-  ];
-
-  for (const [clientId, peer] of room.peers) {
-    rows.push({
-      name: network.parsePeerProfile(peer.profile).username,
-      color: peerColors.pick(clientId),
-      selected: selectables.displayLabel(peerRegistry.selectedObject(clientId))
-    });
-  }
-
-  peersListElt.replaceChildren(...rows.map((row) => {
-    const chipElt = document.createElement("span");
-    chipElt.className = "peer-legend-chip";
-
-    const dotElt = document.createElement("span");
-    dotElt.className = "peer-legend-dot";
-    dotElt.style.backgroundColor = row.color;
-    chipElt.appendChild(dotElt);
-    chipElt.appendChild(
-      document.createTextNode(`${row.name} → ${row.selected}`)
-    );
-
-    return chipElt;
-  }));
+  ));
 }
 
 function refreshStatus(): void {
-  status.hovered = selectables.displayLabel(hoveredId);
+  status.hovered = selectables.displayLabel(highlight.hovered);
   status.selected = selectables.displayLabel(highlight.selected);
   sessionFolder.refresh();
-  refreshPeersLegend();
 }
 
-highlight.addEventListener("selectionChange", refreshStatus);
-peerRegistry.addEventListener("change", refreshPeersLegend);
-room.on("sync", refreshPeersLegend);
-room.on("peer-joined", refreshPeersLegend);
-room.on("peer-left", refreshPeersLegend);
-refreshStatus();
+highlight.addEventListener("hoverChange", refreshStatus);
+highlight.addEventListener("selectionChange", () => {
+  refreshStatus();
+  refreshPresence();
+});
+highlight.addEventListener("appearanceChange", refreshPresence);
+highlight.addEventListener("techniqueChange", () => {
+  SESSION_STORAGE.set(kModeStorageKey, highlight.mode);
+});
+highlight.peers.addEventListener("change", refreshPresence);
+session.onPeersChange(refreshPresence);
+refreshPresence();
 
 bindHighlightAndPeerPanel({
   pane,
-  highlight,
-  maxDistance: { default: 30, max: 30 },
-  onModeChange: (mode) => kModeStorage.set(kModeStorageKey, mode)
+  highlight
 });
 
 start({

@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { createModelGrid } from "#src/scene/modelGrid.ts";
+import {
+  createModelGrid,
+  fitModelGrid
+} from "#src/scene/modelGrid.ts";
 
 function box(
   min: [number, number, number],
@@ -18,21 +21,20 @@ function box(
   );
 }
 
-describe("createModelGrid", () => {
-  test("scales its cells and extent with the model footprint", () => {
-    const grids = [
-      createModelGrid(box([-0.5, 0, -0.5], [0.5, 1, 0.5])),
-      createModelGrid(box([-60, 0, -20], [40, 180, 20]))
-    ];
+describe("fitModelGrid", () => {
+  test("scales the cells and extent with each model footprint", () => {
+    const grid = createModelGrid();
 
-    assert.deepEqual(
-      grids.map((grid) => [grid.cellSize, grid.extent]),
-      [[0.1, 3], [10, 400]]
-    );
+    fitModelGrid(grid, box([-0.5, 0, -0.5], [0.5, 1, 0.5]));
+    assert.deepEqual([grid.cellSize, grid.extent, grid.fadeDistance], [0.1, 3, 3]);
+
+    fitModelGrid(grid, box([-60, 0, -20], [40, 180, 20]));
+    assert.deepEqual([grid.cellSize, grid.extent, grid.fadeDistance], [10, 400, 400]);
   });
 
   test("sits under a model that reaches below the ground", () => {
-    const grid = createModelGrid(box([-1, -2, -1], [1, 2, 1]));
+    const grid = createModelGrid();
+    fitModelGrid(grid, box([-1, -2, -1], [1, 2, 1]));
 
     assert.equal(grid.offset, -2);
   });

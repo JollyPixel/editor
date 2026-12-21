@@ -142,7 +142,11 @@ export class FacadeBinding<
     }
 
     if (this.#math) {
-      copyComponents(this.#object[this.#key], detail.value);
+      const target = this.#object[this.#key];
+      copyComponents(target, detail.value);
+      if (this.#object[this.#key] !== target) {
+        this.#object[this.#key] = target;
+      }
     }
     else {
       this.#object[this.#key] = detail.value;

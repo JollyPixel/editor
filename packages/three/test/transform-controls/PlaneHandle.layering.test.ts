@@ -6,35 +6,11 @@ import { describe, test } from "node:test";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { type ControlsHarness, createHarness } from "./harness.ts";
+import { createHarness } from "./harness.ts";
 
 // CONSTANTS
 const kPlaneKeys = ["plane-xy", "plane-xz", "plane-yz"];
 const kAxisKeys = ["x-positive", "y-positive", "z-positive"];
-
-type PlaneMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-type PlanePart = "visual" | "border" | "picker";
-
-function findPart(
-  harness: ControlsHarness,
-  key: string,
-  name: PlanePart
-): PlaneMesh | undefined {
-  return harness
-    .handle(key)
-    .getObjectByName(`transform-handle-${name}`) as PlaneMesh | undefined;
-}
-
-function part(
-  harness: ControlsHarness,
-  key: string,
-  name: PlanePart
-): PlaneMesh {
-  const mesh = findPart(harness, key, name);
-  assert.ok(mesh, `missing ${key} ${name}`);
-
-  return mesh;
-}
 
 describe("plane handles", () => {
   test("yields the hub to an interactive center", () => {
@@ -70,10 +46,9 @@ describe("plane handles", () => {
     harness.lookFrom(1, 8, 2);
 
     function order(
-      key: string,
-      name: PlanePart = "visual"
+      key: string
     ): number {
-      return part(harness, key, name).renderOrder;
+      return harness.handle(key).visual.order;
     }
 
     assert.ok(order("plane-yz") > order("plane-xy"));

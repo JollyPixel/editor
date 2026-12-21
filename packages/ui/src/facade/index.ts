@@ -24,6 +24,8 @@ export * from "./ExamplePane.ts";
 export * from "./Host.ts";
 export * from "./Presence.ts";
 export type {
+  BindingFields,
+  BindingGroup,
   Disposable,
   FacadeContainer,
   MonitorFields

@@ -34,17 +34,12 @@ describe("AreaBoxFill", () => {
       assert.ok(fill.material.color.b < color.b);
     });
 
-    test("writes depth so the near face hides the far one", () => {
-      const fill = createFill();
-
-      assert.equal(fill.material.transparent, true);
-      assert.equal(fill.material.depthWrite, true);
-      assert.equal(fill.material.side, THREE.FrontSide);
-    });
-
-    test("wins the depth tie against a coplanar voxel face", () => {
+    test("hides its far faces and wins the depth tie against a coplanar voxel face", () => {
       const { material } = createFill();
 
+      assert.equal(material.transparent, true);
+      assert.equal(material.depthWrite, true);
+      assert.equal(material.side, THREE.FrontSide);
       assert.equal(material.polygonOffset, true);
       assert.ok(material.polygonOffsetFactor < -1);
       assert.ok(material.polygonOffsetUnits < -1);
@@ -104,8 +99,8 @@ describe("AreaBoxFill", () => {
       assert.equal(fill.material.opacity, 1);
     });
 
-    test("clears the smoke towards the area color", () => {
-      const fill = createFill();
+    test("clears the smoke towards the area color, then returns to the idle appearance", () => {
+      const fill = createFill({ opacity: 0.25 });
       const idle = fill.material.color.clone();
 
       fill.emphasize(1.05, 0.24);
@@ -113,17 +108,11 @@ describe("AreaBoxFill", () => {
       const active = fill.material.color;
       assert.ok(active.b > idle.b);
       assert.ok(active.b > active.r);
-    });
 
-    test("returns to the idle appearance at a zero tint", () => {
-      const fill = createFill({ opacity: 0.25 });
-      const idle = fill.material.color.getHexString();
-
-      fill.emphasize(1.05, 0.24);
       fill.emphasize(1, 0);
 
       assert.equal(fill.material.opacity, 0.25);
-      assert.equal(fill.material.color.getHexString(), idle);
+      assert.equal(fill.material.color.getHexString(), idle.getHexString());
     });
   });
 

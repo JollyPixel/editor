@@ -1,8 +1,6 @@
 // Import Third-party Dependencies
-import * as network from "@jolly-pixel/network/client";
+import { parsePeerProfile } from "@jolly-pixel/network/client";
 import { ColorSequence } from "@jolly-pixel/color";
-import { LocalStorageAdapter, type PresencePeer } from "@jolly-pixel/ui";
-import { resolveStoredPrompt } from "@jolly-pixel/ui/elements/dialog";
 
 // Import Internal Dependencies
 import {
@@ -12,18 +10,14 @@ import {
 import { PeerFrustumSync } from "../../../src/network/index.ts";
 import { createExample } from "../../shared/example.ts";
 import { PEER_FRUSTUM_ROOM } from "../../shared/rooms.ts";
+import { Session } from "../../shared/session.ts";
 import { freeFlyCamera } from "./free-fly-camera.ts";
 import { createMirrorRoom } from "./mirror-room.ts";
 
 // CONSTANTS
-const kUsernameStorageKey = "peer-frustum-demo:username";
-const kUsernameStorage = new LocalStorageAdapter({
-  resolve: () => sessionStorage
-});
-
-const kLocalPeerId = crypto.randomUUID();
 const kBackground = "#1e2a30";
 const kRoomSize = 20;
+const kPeerColors = ColorSequence.default;
 
 const {
   scene,
@@ -59,71 +53,52 @@ const mirrorRoom = createMirrorRoom(camera, {
 });
 scene.add(mirrorRoom.group);
 
-const username = await resolveStoredPrompt({
+const session = await Session.join({
+  roomName: PEER_FRUSTUM_ROOM,
   title: "Join peer frustum session",
-  label: "Username",
-  confirmLabel: "Join",
-  storage: kUsernameStorage,
-  storageKey: kUsernameStorageKey,
-  fallbackValue: "Guest"
+  storageKey: "peer-frustum-demo:username"
 });
-
-const networkClient = new network.Client({
-  profile: {
-    username,
-    peerId: kLocalPeerId
-  }
-});
-const room = networkClient.room(PEER_FRUSTUM_ROOM);
-room.join();
-
-const peerColors = ColorSequence.default;
+const selfColor = kPeerColors.pick(session.peerId);
 
 const peerFrustumSync = new PeerFrustumSync({
-  room,
+  room: session.room,
   parent: scene,
-  color: (clientId, identity) => peerColors.pick(
-    network.parsePeerProfile(identity).peerId ?? clientId
+  color: (clientId, profile) => kPeerColors.pick(
+    parsePeerProfile(profile).peerId ?? clientId
   )
 });
 peerFrustumSync.attach(camera);
 
 const selfFrustum = new PeerFrustum({
-  color: peerColors.pick(kLocalPeerId),
-  displayName: username
+  color: selfColor,
+  displayName: session.username
 });
 mirrorRoom.showOnlyInMirrors(selfFrustum);
 scene.add(selfFrustum);
 
 const sessionFolder = pane.addFolder({ title: "Session" });
 const presence = sessionFolder.addPresence();
-const sessionState = {
-  you: username,
-  peers: 0,
-  controls: "click canvas, WASD + mouse to fly"
-};
-const mirrorState = { enabled: true };
-
-sessionFolder.addButton({ title: "Change name" }).on("click", () => {
-  sessionStorage.removeItem(kUsernameStorageKey);
-  window.location.reload();
-});
-
 sessionFolder
-  .addBinding(mirrorState, "enabled", { label: "mirrors" })
-  .on("change", ({ value }) => {
-    mirrorRoom.group.visible = value;
-  });
-
+  .addButton({ title: "Change name" })
+  .on("click", () => session.rename());
+sessionFolder.addBinding(mirrorRoom.group, "visible", { label: "mirrors" });
 sessionFolder.addSeparator();
+sessionFolder.addMonitor(
+  { controls: "click canvas, WASD + mouse to fly" },
+  "controls"
+);
 
-sessionFolder.addMonitors(sessionState, {
-  controls: { label: "controls" }
-});
+function refreshSession(): void {
+  peerFrustumSync.refreshColors();
+  presence.update(session.presence(
+    { color: selfColor },
+    (clientId, { peerId }) => {
+      return { color: kPeerColors.pick(peerId ?? clientId) };
+    }
+  ));
+}
 
-room.on("sync", refreshSession);
-room.on("peer-joined", refreshSession);
-room.on("peer-left", refreshSession);
+session.onPeersChange(refreshSession);
 refreshSession();
 
 start({
@@ -133,34 +108,3 @@ start({
     selfFrustum.quaternion.copy(camera.quaternion);
   }
 });
-
-function refreshSession(): void {
-  sessionState.peers = room.peers.size;
-  peerFrustumSync.refreshColors();
-  sessionFolder.refresh();
-  presence.update(presencePeers());
-}
-
-function presencePeers(): PresencePeer[] {
-  const remote = [...room.peers.values()]
-    .map((peer) => {
-      const profile = network.parsePeerProfile(peer.profile);
-
-      return {
-        clientId: peer.clientId,
-        displayName: profile.username,
-        color: peerColors.pick(profile.peerId ?? peer.clientId)
-      };
-    })
-    .sort((a, b) => a.clientId.localeCompare(b.clientId));
-
-  return [
-    {
-      clientId: kLocalPeerId,
-      displayName: username,
-      color: peerColors.pick(kLocalPeerId),
-      self: true
-    },
-    ...remote
-  ];
-}

@@ -1,12 +1,12 @@
 // Import Third-party Dependencies
-import type * as THREE from "three/webgpu";
+import * as THREE from "three/webgpu";
 import {
-  color,
   float,
   mix,
   normalize,
   positionLocal,
-  smoothstep
+  smoothstep,
+  uniform
 } from "three/tsl";
 
 // Import Internal Dependencies
@@ -35,21 +35,46 @@ interface StudioPalette {
 export class StudioSky {
   readonly node: THREE.Node;
 
+  #backdrop: SkyBackdrop;
+  #horizon = uniform(new THREE.Color());
+  #zenith = uniform(new THREE.Color());
+  #ground = uniform(new THREE.Color());
+
   constructor(
     backdrop: SkyBackdrop
   ) {
-    const palette = kPalettes[backdrop];
+    this.#backdrop = backdrop;
+    this.#paint();
+
     const up = normalize(positionLocal).y;
     const sky = mix(
-      color(palette.horizon),
-      color(palette.zenith),
+      this.#horizon,
+      this.#zenith,
       smoothstep(float(0), float(0.75), up)
     );
 
     this.node = mix(
       sky,
-      color(palette.ground),
+      this.#ground,
       smoothstep(float(0), float(-0.2), up)
     );
+  }
+
+  get backdrop(): SkyBackdrop {
+    return this.#backdrop;
+  }
+
+  set backdrop(
+    backdrop: SkyBackdrop
+  ) {
+    this.#backdrop = backdrop;
+    this.#paint();
+  }
+
+  #paint(): void {
+    const { horizon, zenith, ground } = kPalettes[this.#backdrop];
+    this.#horizon.value.set(horizon);
+    this.#zenith.value.set(zenith);
+    this.#ground.value.set(ground);
   }
 }

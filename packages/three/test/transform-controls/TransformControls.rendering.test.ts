@@ -6,92 +6,109 @@ import { describe, test } from "node:test";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { COMPACT_GIZMO_APPEARANCE } from "#src/index.ts";
-import { createHarness } from "./harness.ts";
+import {
+  COMPACT_GIZMO_APPEARANCE,
+  type TransformMode
+} from "#src/index.ts";
+import { SilhouetteRing } from "#src/transform-controls/handles/SilhouetteRing.ts";
+import {
+  type ControlsHarness,
+  createHarness
+} from "./harness.ts";
 
-describe("rendering", () => {
-  test("draws the compact axes together and keeps the planes and center separate", () => {
-    const { controls } = createHarness({ appearance: COMPACT_GIZMO_APPEARANCE });
-    const draws: string[] = [];
+// CONSTANTS
+const kModes: TransformMode[] = ["translate", "rotate", "scale"];
 
-    controls.helper.traverseVisible((object) => {
-      if (object instanceof THREE.Mesh && object.material.visible) {
-        draws.push(object.name);
-      }
-    });
-
-    assert.equal(draws.filter((name) => name === "transform-axes").length, 1);
-    assert.equal(draws.filter((name) => name === "transform-handle-visual").length, 4);
-
-    controls.dispose();
+function visibleMeshes(
+  harness: ControlsHarness
+): THREE.Mesh[] {
+  const meshes: THREE.Mesh[] = [];
+  harness.scene.updateMatrixWorld(true);
+  harness.controls.helper.traverseVisible((object) => {
+    if (object instanceof THREE.Mesh && object.material.visible) {
+      meshes.push(object);
+    }
   });
 
-  test("paints the hovered axis in camera order", () => {
-    const harness = createHarness({ appearance: COMPACT_GIZMO_APPEARANCE });
-    const axes = harness.controls.helper.getObjectByName("transform-axes");
-    const color = new THREE.Color();
+  return meshes;
+}
 
-    assert.ok(axes instanceof THREE.InstancedMesh);
-    assert.equal(axes.count, 3);
+describe("rendering", () => {
+  test("draws every handle of a mode with one transparent single-sided mesh", () => {
+    for (const appearance of [{}, COMPACT_GIZMO_APPEARANCE]) {
+      const harness = createHarness({ appearance });
+      for (const mode of kModes) {
+        harness.controls.mode = mode;
+        const [mesh, ...others] = visibleMeshes(harness);
+        const material = mesh.material as THREE.Material;
 
-    axes.getColorAt(2, color);
-    assert.equal(color.getHexString(), "6fb3ff");
+        assert.equal(others.length, 0, mode);
+        assert.equal(material.transparent, true);
+        assert.equal(material.side, THREE.FrontSide);
+      }
+      harness.controls.dispose();
+    }
+  });
 
-    harness.send("pointermove", harness.pointOnHandle("x-positive"));
-    harness.scene.updateMatrixWorld(true);
+  test("draws the parts in paint order and follows the camera", () => {
+    const harness = createHarness();
 
-    axes.getColorAt(1, color);
-    assert.equal(color.getHexString(), "ffd452");
+    for (const [axis, z] of [["z-positive", 10], ["x-positive", -10]] as const) {
+      harness.lookFrom(2, 1, z);
+      const parts = harness.drawnParts();
+      const orders = parts.map((part) => part.order);
+
+      assert.deepEqual(orders, orders.toSorted((a, b) => a - b));
+      assert.equal(parts.at(-1), harness.handle(axis).visual);
+    }
 
     harness.controls.dispose();
   });
 
-  test("hides the move axes when switching to rotation", () => {
-    const { controls, scene } = createHarness();
-    const axes = controls.helper.getObjectByName("transform-axes");
-    assert.ok(axes?.visible);
+  test("draws the silhouette ring beneath the rotation rings", () => {
+    const harness = createHarness();
+    harness.controls.mode = "rotate";
+    const silhouette = harness.controls.helper.getObjectByName(
+      "transform-silhouette"
+    );
+    assert.ok(silhouette instanceof SilhouetteRing);
 
-    controls.mode = "rotate";
-    scene.updateMatrixWorld(true);
+    assert.equal(harness.drawnParts()[0], silhouette.parts[0]);
 
-    assert.equal(axes.visible, false);
-
-    controls.dispose();
+    harness.controls.dispose();
   });
 
-  test("visible meshes join the transparent pass", () => {
+  test("uploads new triangles only when the paint order changes", () => {
+    const harness = createHarness();
+    harness.lookFrom(2, 1, 10);
+    const [batch] = harness.batches();
+    const index = batch.geometry.getIndex();
+    assert.ok(index);
+    const { version } = index;
+
+    harness.lookFrom(2.01, 1, 10);
+    assert.equal(index.version, version);
+
+    harness.lookFrom(2, 1, -10);
+    assert.ok(index.version > version);
+
+    harness.controls.dispose();
+  });
+
+  test("leaves hidden handles out of the draw", () => {
     const harness = createHarness({
       appearance: {
-        center: { outline: { opacity: 1 } },
-        outline: { opacity: 1 }
+        hideInactive: true
       }
     });
-    harness.controls.mode = "rotate";
-    harness.controls.mode = "scale";
+    const handle = harness.handle("x-positive");
+    const [batch] = harness.batches();
+    const { count } = batch.geometry.drawRange;
 
-    const names = new Set<string>();
-    const opaque: string[] = [];
-    harness.controls.helper.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) {
-        return;
-      }
-      const material = object.material as THREE.Material;
-      if (!material.visible) {
-        return;
-      }
-      names.add(object.name);
-      if (!material.transparent) {
-        opaque.push(`${object.parent?.name}/${object.name}`);
-      }
-    });
+    harness.send("pointerdown", harness.pointOnHandle("x-positive"));
 
-    assert.deepEqual([...names].sort(), [
-      "transform-axes",
-      "transform-handle-outline",
-      "transform-handle-visual",
-      "transform-silhouette"
-    ]);
-    assert.deepEqual(opaque, []);
+    assert.deepEqual(harness.drawnParts(), [handle.outline, handle.visual]);
+    assert.ok(batch.geometry.drawRange.count < count);
 
     harness.controls.dispose();
   });

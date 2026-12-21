@@ -28,25 +28,42 @@ scene.add(grid); // self-updating: no manual .update() call needed
 
 ## 📚 API
 
+Rendering requires `THREE.WebGPURenderer`.
+
 ### Components
 
-- [AreaBox](docs/AreaBox.md): Translucent axis-aligned area, moved and resized on a grid by [BoxControls](docs/BoxControls.md).
-- [Grid](docs/Grid.md): Ground-plane grid mesh. (TSL, `THREE.WebGPURenderer`).
-- [MarqueeBox](docs/MarqueeBox.md): Empty axis-aligned box with animated two-color dashed edges, for 3D selections, moved and resized by [BoxControls](docs/BoxControls.md). (TSL, `THREE.WebGPURenderer`).
-- [MeshHighlight](docs/mesh-highlight/index.md): Draws local and peer selection, with outline and postprocess rendering techniques.
-- [Scene gizmos](docs/SceneGizmos.md): Wireframe camera frustum, light, audio and anchor markers for an editor viewport.
-- [Skies](docs/Skies.md): Studio, day and night background nodes for an editor viewport. (TSL, `THREE.WebGPURenderer`).
-- [TransformControls](docs/TransformControls.md): Customizable translate, rotate and scale gizmo for one `THREE.Object3D`, with a configurable orientation and pivot.
-
-### Utilities
-
-- [Utilities](docs/utilities.md): Coordinate conversions between world, client and normalized device space (`projectToClient`, `clientToNdc`), ray picking (`intersectGround`, `pickBox`, `pickPoint`), `snapValue`, `DragPlacement` for dragging objects with the pointer, and `createCanvas2D` for canvas-backed textures.
+- [AreaBox](docs/AreaBox.md): translucent box for zones.
+- [MarqueeBox](docs/MarqueeBox.md): empty box with animated dashed edges, for 3D selections.
+- [BoxControls](docs/BoxControls.md): moves, resizes, turns and mirrors either box with the pointer.
+- [Grid](docs/Grid.md): ground grid that follows the camera.
+- [MeshHighlight](docs/mesh-highlight/index.md): local and peer selection highlights.
+- [Scene gizmos](docs/SceneGizmos.md): camera, light, audio and anchor markers.
+- [StrokedLines](docs/StrokedLines.md): thick lines with a halo.
+- [StudioSky](docs/Skies.md): neutral background for a viewport.
+- [TransformControls](docs/TransformControls.md): translate, rotate and scale gizmo.
+- [Utilities](docs/utilities.md): coordinates, ray picking, snapping, dragging and render target helpers.
 
 ### Network
 
-Optional integrations are exported from `@jolly-pixel/three/network`.
+Exported from `@jolly-pixel/three/network`. Requires the optional `@jolly-pixel/network` peer dependency.
 
-- [Network guide](docs/network/index.md): Peer cameras, selection, and hover presence with `@jolly-pixel/network`.
+- [Peer frustums](docs/network/frustums.md): shows where peers are looking from.
+- [PeerHighlightSync](docs/network/selection.md): shares selection and hover.
+
+## 🧪 Benchmarks
+
+Measures what each component adds to a frame, in Chromium with WebGPU: draw
+calls, triangles, CPU time with a still and an orbiting camera, and GPU time.
+
+```bash
+pnpm --filter @jolly-pixel/three bench
+pnpm --filter @jolly-pixel/three bench --task TransformControls --samples 25
+```
+
+Times are medians of paired frames with and without the component. The
+`Control` row adds nothing, so its value shows the noise. Compare numbers from
+one machine only, with no other GPU-heavy application open. `--json` prints
+JSON.
 
 ## ✨ Contributors guide
 

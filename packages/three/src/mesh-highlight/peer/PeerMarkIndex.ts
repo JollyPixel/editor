@@ -14,6 +14,10 @@ export class PeerMarkIndex {
     return (this.#objectToPeers.get(objectId) ?? []).slice();
   }
 
+  peerIds(): IterableIterator<string> {
+    return this.#peerToObject.keys();
+  }
+
   objectIds(): IterableIterator<string> {
     return this.#objectToPeers.keys();
   }

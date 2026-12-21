@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import "@jolly-pixel/ui/elements/control";
-import "@jolly-pixel/ui/elements/controls";
-import "@jolly-pixel/ui/elements/scope";
 
 // Import Internal Dependencies
 import {
@@ -13,8 +10,13 @@ import {
   createExample,
   orbitCamera
 } from "../shared/example.ts";
+import { ORBIT_LEGEND } from "../shared/legend.ts";
 
 // CONSTANTS
+const kStyleOptions = {
+  lines: "lines",
+  cross: "cross"
+} as const;
 const kOrbitRadius = 4;
 const kOrbitSpeed = 0.6;
 
@@ -23,7 +25,8 @@ const { scene, pane, start } = await createExample({
   camera: orbitCamera(
     { x: 8, y: 6, z: 8 },
     { x: 0, y: 0, z: 0 }
-  )
+  ),
+  legend: ORBIT_LEGEND
 });
 
 scene.add(
@@ -75,137 +78,85 @@ bindGridControls(grid);
 function bindGridControls(
   target: Grid
 ): void {
+  const draft = {
+    plane: target.plane.value,
+    infiniteGrid: target.infiniteGrid,
+    extent: target.extent,
+    fadeFrom: target.fade.from,
+    cellStyle: target.cellStyle.value,
+    sectionStyle: target.sectionStyle.value
+  };
+
+  function rebuild(
+    { last }: { last: boolean; }
+  ): void {
+    if (last) {
+      rebuildGrid({
+        plane: draft.plane,
+        infiniteGrid: draft.infiniteGrid,
+        extent: draft.extent,
+        fade: { from: draft.fadeFrom },
+        cell: { style: draft.cellStyle },
+        section: { style: draft.sectionStyle }
+      });
+    }
+  }
+
   gridFolder.disposeAll();
-
-  const followCameraBinding = gridFolder.addBinding(target, "followCamera");
-  followCameraBinding.hidden = target.infiniteGrid;
-
+  gridFolder
+    .addBinding(target, "followCamera")
+    .hidden = target.infiniteGrid;
   gridFolder.addBinding(target, "enabled");
-  gridFolder
-    .addBinding({ plane: target.plane.value }, "plane", {
-      options: {
-        xz: "xz",
-        xy: "xy",
-        yz: "yz"
-      }
-    })
-    .on("change", ({ value }) => rebuildGrid({ plane: value }));
-  gridFolder.addBinding(target, "crossSize", {
-    min: 0.05,
-    max: 0.5,
-    step: 0.01
+  gridFolder.addBindings(draft, {
+    plane: { options: { xz: "xz", xy: "xy", yz: "yz" } }
+  }, rebuild);
+  gridFolder.addBindings(target, {
+    crossSize: { min: 0.05, max: 0.5, step: 0.01 },
+    offset: { min: -5, max: 5, step: 0.1 }
   });
-  gridFolder.addBinding(target, "offset", {
-    min: -5,
-    max: 5,
-    step: 0.1
-  });
-  gridFolder
-    .addBinding({ infiniteGrid: target.infiniteGrid }, "infiniteGrid")
-    .on("change", ({ value }) => rebuildGrid({ infiniteGrid: value }));
-  gridFolder
-    .addBinding({ extent: target.extent }, "extent", {
-      min: 5,
-      max: 500,
-      step: 5
-    })
-    .on("change", ({ value, last }) => {
-      if (last) {
-        rebuildGrid({ extent: value });
-      }
-    });
+  gridFolder.addBindings(draft, {
+    infiniteGrid: {},
+    extent: { min: 5, max: 500, step: 5 }
+  }, rebuild);
 
   gridFolder.addSeparator();
-  gridFolder
-    .addBinding({ fadeFrom: target.fade.from }, "fadeFrom", {
-      label: "fadeFrom",
-      options: {
-        camera: "camera",
-        origin: "origin",
-        target: "target"
-      }
-    })
-    .on("change", ({ value }) => rebuildGrid({ fade: { from: value } }));
-  gridFolder.addBinding(target, "fadeDistance", {
-    min: 10,
-    max: 500,
-    step: 5
-  });
-  gridFolder.addBinding(target, "fadeStrength", {
-    min: 0.1,
-    max: 5,
-    step: 0.1
+  gridFolder.addBindings(draft, {
+    fadeFrom: { options: { camera: "camera", origin: "origin", target: "target" } }
+  }, rebuild);
+  gridFolder.addBindings(target, {
+    fadeDistance: { min: 10, max: 500, step: 5 },
+    fadeStrength: { min: 0.1, max: 5, step: 0.1 }
   });
 
   gridFolder.addSeparator();
-  gridFolder
-    .addBinding({ cellStyle: target.cellStyle.value }, "cellStyle", {
-      options: {
-        lines: "lines",
-        cross: "cross"
-      }
-    })
-    .on("change", ({ value }) => rebuildGrid({ cell: { style: value } }));
-  gridFolder.addBinding(target, "cellSize", {
-    min: 0.1,
-    max: 10,
-    step: 0.1
-  });
-  gridFolder.addBinding(target.cellColor, "value", {
-    label: "cellColor"
-  });
-  gridFolder.addBinding(target, "cellThickness", {
-    min: 0.5,
-    max: 5,
-    step: 0.1
-  });
-  gridFolder.addBinding(target, "hideCellOnSection");
-  gridFolder.addBinding(target, "hideCellOnSectionFadeWidth", {
-    min: 0.05,
-    max: 3,
-    step: 0.05
+  gridFolder.addBindings(draft, {
+    cellStyle: { options: kStyleOptions }
+  }, rebuild);
+  gridFolder.addBinding(target, "cellSize", { min: 0.1, max: 10, step: 0.1 });
+  gridFolder.addBinding(target.cellColor, "value", { label: "cellColor" });
+  gridFolder.addBindings(target, {
+    cellThickness: { min: 0.5, max: 5, step: 0.1 },
+    hideCellOnSection: {},
+    hideCellOnSectionFadeWidth: { min: 0.05, max: 3, step: 0.05 }
   });
 
   gridFolder.addSeparator();
   gridFolder.addBinding(target, "showSection");
-  gridFolder
-    .addBinding({ sectionStyle: target.sectionStyle.value }, "sectionStyle", {
-      options: {
-        lines: "lines",
-        cross: "cross"
-      }
-    })
-    .on("change", ({ value }) => rebuildGrid({ section: { style: value } }));
-  gridFolder.addBinding(target, "sectionSize", {
-    min: 2,
-    max: 50,
-    step: 1
-  });
-  gridFolder.addBinding(target.sectionColor, "value", {
-    label: "sectionColor"
-  });
-  gridFolder.addBinding(target, "sectionThickness", {
-    min: 0.5,
-    max: 8,
-    step: 0.1
-  });
+  gridFolder.addBindings(draft, {
+    sectionStyle: { options: kStyleOptions }
+  }, rebuild);
+  gridFolder.addBinding(target, "sectionSize", { min: 2, max: 50, step: 1 });
+  gridFolder.addBinding(target.sectionColor, "value", { label: "sectionColor" });
+  gridFolder.addBinding(target, "sectionThickness", { min: 0.5, max: 8, step: 0.1 });
 
   axesFolder.disposeAll();
-  axesFolder.addBinding(target, "showAxes");
-  axesFolder.addBinding(target, "axisThickness", {
-    min: 0.5,
-    max: 6,
-    step: 0.1
+  axesFolder.addBindings(target, {
+    showAxes: {},
+    axisThickness: { min: 0.5, max: 6, step: 0.1 }
   });
-  axesFolder.addBinding(target.xAxisColor, "value", {
-    label: "xAxisColor"
-  });
-  axesFolder.addBinding(target.yAxisColor, "value", {
-    label: "yAxisColor"
-  });
-  axesFolder.addBinding(target.zAxisColor, "value", {
-    label: "zAxisColor"
-  });
+  for (const label of ["xAxisColor", "yAxisColor", "zAxisColor"] as const) {
+    axesFolder.addBinding(target[label], "value", { label });
+  }
 }
 
 function rebuildGrid(

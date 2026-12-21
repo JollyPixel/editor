@@ -17,7 +17,7 @@ describe("TransformGizmo locks", () => {
     tool.mode = "pivot";
     selection.select(block.uuid);
     assert.deepEqual(
-      [gizmo.activeControls.enabled, block.pivotMarkerVisible],
+      [gizmo.controls.enabled, block.pivotMarkerVisible],
       [true, true]
     );
 
@@ -25,12 +25,12 @@ describe("TransformGizmo locks", () => {
     tool.emit("change");
 
     assert.deepEqual(
-      [gizmo.activeControls.enabled, block.pivotMarkerVisible],
+      [gizmo.controls.enabled, block.pivotMarkerVisible],
       [false, false]
     );
 
     locked.clear();
     tool.emit("change");
-    assert.equal(gizmo.activeControls.enabled, true);
+    assert.equal(gizmo.controls.enabled, true);
   });
 });

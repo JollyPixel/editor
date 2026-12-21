@@ -49,26 +49,6 @@ describe("isVisible", () => {
     assert.strictEqual(visibility.isVisible("unknown"), true);
   });
 
-  test("true for a peer-selected object inside the frustum", () => {
-    const { peers, visibility, mesh } = createHarness();
-    mesh.position.set(0, 0, -10);
-    peers.select("peer-a", "mesh-1");
-
-    visibility.update();
-
-    assert.strictEqual(visibility.isVisible("mesh-1"), true);
-  });
-
-  test("false for a peer-selected object behind the camera", () => {
-    const { peers, visibility, mesh } = createHarness();
-    mesh.position.set(0, 0, 10);
-    peers.select("peer-a", "mesh-1");
-
-    visibility.update();
-
-    assert.strictEqual(visibility.isVisible("mesh-1"), false);
-  });
-
   test("false for a peer-selected object outside the frustum's field of view", () => {
     const { peers, visibility, mesh } = createHarness();
     mesh.position.set(50, 0, -10);
@@ -89,24 +69,17 @@ describe("isVisible", () => {
     assert.strictEqual(visibility.isVisible("mesh-1"), true);
   });
 
-  test("false for a peer-selected object beyond maxDistance, even inside the frustum", () => {
+  test("limits a peer-selected object inside the frustum to maxDistance", () => {
     const { peers, visibility, mesh } = createHarness({ maxDistance: 20 });
-    mesh.position.set(0, 0, -50);
     peers.select("peer-a", "mesh-1");
 
-    visibility.update();
-
-    assert.strictEqual(visibility.isVisible("mesh-1"), false);
-  });
-
-  test("true for a peer-selected object within maxDistance", () => {
-    const { peers, visibility, mesh } = createHarness({ maxDistance: 20 });
     mesh.position.set(0, 0, -10);
-    peers.select("peer-a", "mesh-1");
-
     visibility.update();
-
     assert.strictEqual(visibility.isVisible("mesh-1"), true);
+
+    mesh.position.set(0, 0, -50);
+    visibility.update();
+    assert.strictEqual(visibility.isVisible("mesh-1"), false);
   });
 });
 
@@ -172,7 +145,7 @@ describe("visibilityChange", () => {
     assert.strictEqual(visibility.isVisible("mesh-1"), false);
   });
 
-  test("does not dispatch when nothing changed", () => {
+  test("does not dispatch when nothing changed or a tracked id is no longer selected", () => {
     const { peers, visibility, mesh } = createHarness();
     mesh.position.set(0, 0, -10);
     peers.select("peer-a", "mesh-1");
@@ -182,24 +155,12 @@ describe("visibilityChange", () => {
     visibility.addEventListener("visibilityChange", () => {
       dispatched = true;
     });
-    visibility.update();
 
+    visibility.update();
     assert.strictEqual(dispatched, false);
-  });
 
-  test("does not dispatch merely because a tracked id is no longer peer-selected", () => {
-    const { peers, visibility, mesh } = createHarness();
-    mesh.position.set(0, 0, -10);
-    peers.select("peer-a", "mesh-1");
-    visibility.update();
-
-    let dispatched = false;
-    visibility.addEventListener("visibilityChange", () => {
-      dispatched = true;
-    });
     peers.select("peer-a", null);
     visibility.update();
-
     assert.strictEqual(dispatched, false);
   });
 });

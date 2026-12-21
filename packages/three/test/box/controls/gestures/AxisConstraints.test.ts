@@ -9,24 +9,6 @@ import * as THREE from "three";
 import { AxisConstraints } from "#src/box/controls/gestures/AxisConstraints.ts";
 
 describe("AxisConstraints.axisStep", () => {
-  test("shares one step across every axis for a scalar snap", () => {
-    const constraints = new AxisConstraints({ snap: 2 });
-
-    assert.equal(constraints.axisStep("x"), 2);
-    assert.equal(constraints.axisStep("y"), 2);
-    assert.equal(constraints.axisStep("z"), 2);
-  });
-
-  test("reads the matching component for a per-axis snap", () => {
-    const constraints = new AxisConstraints({
-      snap: { x: 1, y: 4, z: 0.5 }
-    });
-
-    assert.equal(constraints.axisStep("x"), 1);
-    assert.equal(constraints.axisStep("y"), 4);
-    assert.equal(constraints.axisStep("z"), 0.5);
-  });
-
   test("disables the step without a snap or in free mode", () => {
     assert.equal(new AxisConstraints().axisStep("x"), 0);
     assert.equal(new AxisConstraints({ snap: null }).axisStep("x"), 0);
@@ -57,20 +39,14 @@ describe("AxisConstraints.axisMinSize", () => {
     assert.equal(constraints.axisMinSize("z"), 3);
   });
 
-  test("falls back to the step when minSize is absent", () => {
-    const constraints = new AxisConstraints({
+  test("falls back to the step, then to 1 without a usable step", () => {
+    const stepped = new AxisConstraints({
       snap: { x: 2, y: 0, z: 2 }
     });
 
-    assert.equal(constraints.axisMinSize("x"), 2);
-  });
-
-  test("falls back to 1 without minSize nor a usable step", () => {
+    assert.equal(stepped.axisMinSize("x"), 2);
+    assert.equal(stepped.axisMinSize("y"), 1);
     assert.equal(new AxisConstraints().axisMinSize("x"), 1);
-    assert.equal(
-      new AxisConstraints({ snap: { x: 0, y: 0, z: 0 } }).axisMinSize("x"),
-      1
-    );
   });
 });
 

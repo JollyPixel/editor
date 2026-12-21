@@ -4,11 +4,13 @@ import {
   TRANSFORM_DECIMALS,
   type BlockTransformJSON
 } from "@jolly-pixel/asset.voxel-model/client";
-import type {
-  TransformControls,
-  TransformMode as ControlsMode,
-  TransformOrientation,
-  TransformSnapOptions
+import {
+  COMPACT_GIZMO_APPEARANCE,
+  type TransformControls,
+  type TransformGizmoAppearanceOptions,
+  type TransformMode as ControlsMode,
+  type TransformOrientation,
+  type TransformSnapOptions
 } from "@jolly-pixel/three";
 import { roundTo } from "@jolly-pixel/utils";
 
@@ -17,11 +19,29 @@ import type {
   BlockSide,
   ModelBlock
 } from "../../../scene/blocks/index.ts";
+import { RenderOrder } from "../../../scene/renderOrder.ts";
 import { BlockGrid } from "../snapping/BlockGrid.ts";
 import type { SnapSteps } from "../snapping/TransformSnapping.ts";
 
 // CONSTANTS
 const kMinSize = 0.01;
+const kAppearance: TransformGizmoAppearanceOptions = {
+  ...COMPACT_GIZMO_APPEARANCE,
+  rings: {
+    frontOnly: false
+  },
+  viewRing: false,
+  renderOrder: RenderOrder.gizmo
+};
+const kResizeAppearance: TransformGizmoAppearanceOptions = {
+  ...kAppearance,
+  directions: "both",
+  scaleHandle: { kind: "slab" }
+};
+const kPivotAppearance: TransformGizmoAppearanceOptions = {
+  ...kAppearance,
+  handle: { kind: "sphere" }
+};
 
 export const TRANSFORM_MODE_ORDER = ["pos", "angle", "size", "pivot", "scale"] as const;
 
@@ -31,8 +51,9 @@ export type GizmoSpace =
   | "local";
 
 export interface GizmoTool {
-  readonly controls: TransformControls;
   readonly mode: ControlsMode;
+  readonly appearance: TransformGizmoAppearanceOptions;
+  readonly extent: THREE.Vector3Like | null;
   orientation(space: GizmoSpace): TransformOrientation;
   attach(block: ModelBlock): THREE.Object3D;
   detach(): void;
@@ -44,12 +65,11 @@ export interface GizmoTool {
   apply(block: ModelBlock, start: BlockTransformJSON): void;
 }
 
-export function moveTool(
-  controls: TransformControls
-): GizmoTool {
+export function moveTool(): GizmoTool {
   return {
-    controls,
     mode: "translate",
+    appearance: kAppearance,
+    extent: null,
     orientation: (space) => (space === "local" ? "parent" : "world"),
     attach: (block) => block.node,
     detach: () => undefined,
@@ -65,12 +85,12 @@ export function moveTool(
 }
 
 export function nodeTool(
-  controls: TransformControls,
   mode: Exclude<ControlsMode, "translate">
 ): GizmoTool {
   return {
-    controls,
     mode,
+    appearance: kAppearance,
+    extent: null,
     orientation: (space) => space,
     attach: (block) => block.node,
     detach: () => undefined,
@@ -90,11 +110,11 @@ export function resizeTool(
   const handle = new BlockHandle(controls, (block) => {
     handle.scale.copy(block.size);
   });
-  controls.extent = { x: 1, y: 1, z: 1 };
 
   return {
-    controls,
     mode: "scale",
+    appearance: kResizeAppearance,
+    extent: { x: 1, y: 1, z: 1 },
     orientation: (space) => space,
     attach: (block) => handle.hold(block, block.mesh),
     detach: () => handle.release(),
@@ -130,8 +150,9 @@ export function pivotTool(
   });
 
   return {
-    controls,
     mode: "translate",
+    appearance: kPivotAppearance,
+    extent: null,
     orientation: (space) => space,
     attach: (block) => handle.hold(block, scene),
     detach: () => handle.release(),

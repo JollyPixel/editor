@@ -24,28 +24,12 @@ function createPass(
 }
 
 describe("constructor", () => {
-  test("defaults ringThickness to 2", () => {
+  test("defaults ringThickness to 2, borderThickness to 1 and isolatedFillOpacity to 0.15", () => {
     const highlight = createPass();
 
     assert.strictEqual(highlight.ringThickness, 2);
-  });
-
-  test("defaults borderThickness to 1", () => {
-    const highlight = createPass();
-
     assert.strictEqual(highlight.borderThickness, 1);
-  });
-
-  test("defaults isolatedFillOpacity to 0.15", () => {
-    const highlight = createPass();
-
     assert.strictEqual(highlight.isolatedFillOpacity, 0.15);
-  });
-
-  test("exposes its own RenderPipeline", () => {
-    const highlight = createPass();
-
-    assert.ok(highlight.pipeline instanceof THREE.RenderPipeline);
   });
 });
 

@@ -68,13 +68,6 @@ const kShapeOptions = {
   Sphere: "sphere",
   Cube: "cube"
 } as const;
-const kOutlineWidthRange = { min: 0.5, max: 6, step: 0.5 };
-const kSizeRange = { min: 0.04, max: 0.2, step: 0.005 };
-const kGapRange = { min: 0, max: 0.4, step: 0.01 };
-const kPlaneSizeRange = { min: 0.1, max: 0.8, step: 0.01 };
-const kPlaneInsetRange = { min: 0, max: 1, step: 0.005 };
-const kPlaneBorderRange = { min: 0, max: 0.1, step: 0.005 };
-const kOpacityRange = { min: 0.1, max: 1, step: 0.05 };
 
 type PivotName = typeof kPivotOptions[keyof typeof kPivotOptions];
 type PivotPresetName = Exclude<PivotName, "custom">;
@@ -94,7 +87,29 @@ const {
   camera: orbitCamera(
     { x: 8, y: 7, z: 10 },
     { x: 0, y: 1, z: 0 }
-  )
+  ),
+  legend: [
+    {
+      keys: ["Drag handle"],
+      description: "Transform",
+      details: "Drag a handle to translate, rotate or scale the cube."
+    },
+    {
+      keys: ["Alt", "Drag"],
+      description: "Ignore the grid",
+      details: "Hold Alt during a gesture to suspend snapping."
+    },
+    {
+      keys: ["Esc"],
+      description: "Cancel",
+      details: "Press Escape during a gesture to restore the cube."
+    },
+    {
+      keys: ["Drag"],
+      description: "Orbit",
+      details: "Drag outside the gizmo to orbit the camera."
+    }
+  ]
 });
 
 scene.add(new Grid({
@@ -150,9 +165,6 @@ const settings = {
   translateSnap: 1,
   rotateSnap: 15,
   scaleSnap: 0.25,
-  enableX: true,
-  enableY: true,
-  enableZ: true,
   directions: "positive" as TransformDirectionPolicy,
   shape: "arrow" as ShapeName,
   scaleShape: "cube" as ShapeName,
@@ -175,6 +187,11 @@ const settings = {
   outlineWidth: 2,
   size: 0.09
 };
+const axes = {
+  x: true,
+  y: true,
+  z: true
+};
 const readout = {
   position: formatVector(target.position),
   rotation: formatVector(degrees(target.rotation)),
@@ -183,198 +200,97 @@ const readout = {
 };
 
 const statusFolder = pane.addFolder({ title: "Target" });
-statusFolder.addMonitor(readout, "position", { label: "Position" });
-statusFolder.addMonitor(readout, "rotation", { label: "Rotation" });
-statusFolder.addMonitor(readout, "scale", { label: "Scale" });
-statusFolder.addMonitor(readout, "state", { label: "Gesture" });
+statusFolder.addMonitors(readout, {
+  position: { label: "Position" },
+  rotation: { label: "Rotation" },
+  scale: { label: "Scale" },
+  state: { label: "Gesture" }
+});
 
 const transformFolder = pane.addFolder({ title: "Transform" });
-const modeGroup = transformFolder
-  .addBinding(settings, "mode", {
+const { mode: modeGroup, orientation: orientationGroup } = transformFolder.addBindings(settings, {
+  mode: {
     label: "",
     view: "buttons",
     options: kModeOptions
-  })
-  .on("change", ({ value }) => {
-    transform.mode = value;
-    showModeFolders();
-    refreshReadout();
-  });
-modeGroup.element.setAttribute("aria-label", "Transform mode");
-
-const orientationGroup = transformFolder
-  .addBinding(settings, "orientation", {
+  },
+  orientation: {
     label: "",
     view: "buttons",
     options: kOrientationOptions
-  })
-  .on("change", ({ value }) => {
-    transform.orientation = value;
-  });
-orientationGroup.element.setAttribute(
-  "aria-label",
-  "Transform orientation"
-);
+  }
+}, changeSubject);
+modeGroup.element.setAttribute("aria-label", "Transform mode");
+orientationGroup.element.setAttribute("aria-label", "Transform orientation");
 transformFolder
-  .addBinding(settings, "values", {
-    step: 0.01,
-    label: "Values"
-  })
+  .addBinding(settings, "values", { label: "Values", step: 0.01 })
   .on("change", applyValues);
 transformFolder
-  .addBinding(settings, "pivot", {
-    options: kPivotOptions,
-    label: "Pivot"
-  })
+  .addBinding(settings, "pivot", { label: "Pivot", options: kPivotOptions })
   .on("change", ({ value }) => {
     if (value !== "custom") {
       pivotAnchor.position.copy(kPivotPresets[value]);
     }
-    applyPivot();
+    changeSubject();
   });
 transformFolder
   .addBinding(settings, "editPivot", { label: "Edit pivot" })
-  .on("change", () => {
-    rebuild();
-    showModeFolders();
-    refreshReadout();
-  });
+  .on("change", changeSubject);
 
 const translateFolder = pane.addFolder({ title: "Pos mode" });
-translateFolder
-  .addBinding(settings, "translateSnap", {
-    options: kTranslateSnapOptions,
-    label: "Snap"
-  })
-  .on("change", applySnap);
-translateFolder
-  .addBinding(settings, "shape", {
-    options: kShapeOptions,
-    label: "Handle"
-  })
-  .on("change", rebuild);
+translateFolder.addBindings(settings, {
+  translateSnap: { label: "Snap", options: kTranslateSnapOptions },
+  shape: { label: "Handle", options: kShapeOptions }
+}, rebuild);
 
 const rotateFolder = pane.addFolder({ title: "Angle mode" });
-rotateFolder
-  .addBinding(settings, "rotateSnap", {
-    options: kRotateSnapOptions,
-    label: "Snap"
-  })
-  .on("change", applySnap);
-rotateFolder
-  .addBinding(settings, "viewRing", { label: "View ring" })
-  .on("change", rebuild);
-rotateFolder
-  .addBinding(settings, "frontOnly", { label: "Front only" })
-  .on("change", rebuild);
+rotateFolder.addBindings(settings, {
+  rotateSnap: { label: "Snap", options: kRotateSnapOptions },
+  viewRing: { label: "View ring" },
+  frontOnly: { label: "Front only" }
+}, rebuild);
 
 const scaleFolder = pane.addFolder({ title: "Scale mode" });
-scaleFolder
-  .addBinding(settings, "scaleSnap", {
-    options: kScaleSnapOptions,
-    label: "Snap"
-  })
-  .on("change", applySnap);
-scaleFolder
-  .addBinding(settings, "scaleShape", {
-    options: kShapeOptions,
-    label: "Handle"
-  })
-  .on("change", rebuild);
+scaleFolder.addBindings(settings, {
+  scaleSnap: { label: "Snap", options: kScaleSnapOptions },
+  scaleShape: { label: "Handle", options: kShapeOptions }
+}, rebuild);
 
 const axisHandlesFolder = pane.addFolder({ title: "Pos and Scale handles" });
-axisHandlesFolder
-  .addBinding(settings, "directions", {
-    options: kDirectionOptions,
-    label: "Directions"
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "planes", { label: "Planes" })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "planeSize", {
-    ...kPlaneSizeRange,
-    label: "Plane size"
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "planeInset", {
-    ...kPlaneInsetRange,
-    label: "Plane inset"
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "planeOpacity", {
-    ...kOpacityRange,
-    label: "Plane opacity"
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "planeBorder", {
-    ...kPlaneBorderRange,
-    label: "Plane border"
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "planeColor", {
-    label: "Plane color",
-    options: {
-      Normal: "normal",
-      Blend: "blend"
-    }
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "gap", {
-    ...kGapRange,
-    label: "Gap"
-  })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "center", { label: "Center" })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "hideAligned", { label: "Hide aligned" })
-  .on("change", rebuild);
-axisHandlesFolder
-  .addBinding(settings, "flipTowardCamera", { label: "Flip to camera" })
-  .on("change", rebuild);
+axisHandlesFolder.addBindings(settings, {
+  directions: { label: "Directions", options: kDirectionOptions },
+  planes: { label: "Planes" },
+  planeSize: { label: "Plane size", min: 0.1, max: 0.8, step: 0.01 },
+  planeInset: { label: "Plane inset", min: 0, max: 1, step: 0.005 },
+  planeOpacity: { label: "Plane opacity", min: 0.1, max: 1, step: 0.05 },
+  planeBorder: { label: "Plane border", min: 0, max: 0.1, step: 0.005 },
+  planeColor: { label: "Plane color", options: { Normal: "normal", Blend: "blend" } },
+  gap: { label: "Gap", min: 0, max: 0.4, step: 0.01 },
+  center: { label: "Center" },
+  hideAligned: { label: "Hide aligned" },
+  flipTowardCamera: { label: "Flip to camera" }
+}, restyle);
 
 const gizmoFolder = pane.addFolder({ title: "Every mode" });
-gizmoFolder
-  .addBinding(settings, "enableX", { label: "X axis" })
-  .on("change", applyAxes);
-gizmoFolder
-  .addBinding(settings, "enableY", { label: "Y axis" })
-  .on("change", applyAxes);
-gizmoFolder
-  .addBinding(settings, "enableZ", { label: "Z axis" })
-  .on("change", applyAxes);
-gizmoFolder
-  .addBinding(settings, "centerColor", { label: "Center color" })
-  .on("change", rebuild);
-gizmoFolder
-  .addBinding(settings, "pivotCenterColor", { label: "Pivot color" })
-  .on("change", rebuild);
-gizmoFolder
-  .addBinding(settings, "size", {
-    ...kSizeRange,
-    label: "Size"
-  })
-  .on("change", rebuild);
-gizmoFolder
-  .addBinding(settings, "outline", { label: "Outline" })
-  .on("change", rebuild);
-gizmoFolder
-  .addBinding(settings, "outlineColor", { label: "Outline color" })
-  .on("change", rebuild);
-gizmoFolder
-  .addBinding(settings, "outlineWidth", {
-    ...kOutlineWidthRange,
-    label: "Outline width"
-  })
-  .on("change", rebuild);
+gizmoFolder.addBindings(axes, {
+  x: { label: "X axis" },
+  y: { label: "Y axis" },
+  z: { label: "Z axis" }
+}, rebuild);
+gizmoFolder.addBindings(settings, {
+  centerColor: { label: "Center color" },
+  pivotCenterColor: { label: "Pivot color" },
+  size: { label: "Size", min: 0.04, max: 0.2, step: 0.005 },
+  outline: { label: "Outline" },
+  outlineColor: { label: "Outline color" },
+  outlineWidth: { label: "Outline width", min: 0.5, max: 6, step: 0.5 }
+}, restyle);
+
+function changeSubject(): void {
+  rebuild();
+  showModeFolders();
+  refreshReadout();
+}
 
 function showModeFolders(): void {
   const mode = activeMode();
@@ -390,12 +306,8 @@ function activeMode(): TransformMode {
   return settings.editPivot ? "translate" : settings.mode;
 }
 
-function subject(): THREE.Object3D {
-  return settings.editPivot ? pivotAnchor : target;
-}
-
 function resolvePivot(): TransformPivot {
-  if (settings.pivot === "origin") {
+  if (settings.editPivot || settings.pivot === "origin") {
     return "origin";
   }
 
@@ -453,10 +365,16 @@ function createTransformControls(): TransformControls {
   const controls = new TransformControls(camera, canvas, {
     mode: activeMode(),
     orientation: settings.orientation,
-    pivot: settings.editPivot ? "origin" : resolvePivot(),
+    pivot: resolvePivot(),
+    snap: {
+      translate: settings.translateSnap || null,
+      rotate: THREE.MathUtils.degToRad(settings.rotateSnap) || null,
+      scale: settings.scaleSnap || null
+    },
+    axes,
     appearance: appearance()
   });
-  controls.attach(subject());
+  controls.attach(settings.editPivot ? pivotAnchor : target);
   controls.addEventListener("start", ({ mode, handle }) => {
     orbit.enabled = false;
     readout.state = `${mode} ${describeHandle(handle)}`;
@@ -478,38 +396,14 @@ function createTransformControls(): TransformControls {
   return controls;
 }
 
-function applyPivot(): void {
-  transform.mode = activeMode();
-  transform.pivot = settings.editPivot ? "origin" : resolvePivot();
-  transform.attach(subject());
-}
-
-function applySnap(): void {
-  transform.snap = {
-    translate: settings.translateSnap === 0
-      ? null
-      : settings.translateSnap,
-    rotate: settings.rotateSnap === 0
-      ? null
-      : THREE.MathUtils.degToRad(settings.rotateSnap),
-    scale: settings.scaleSnap === 0 ? null : settings.scaleSnap
-  };
-}
-
-function applyAxes(): void {
-  transform.axes = {
-    x: settings.enableX,
-    y: settings.enableY,
-    z: settings.enableZ
-  };
+function restyle(): void {
+  transform.appearance = appearance();
 }
 
 function rebuild(): void {
   scene.remove(transform.helper);
   transform.dispose();
   transform = createTransformControls();
-  applySnap();
-  applyAxes();
 }
 
 function applyValues(): void {
@@ -589,6 +483,5 @@ function degrees(
   };
 }
 
-applySnap();
 showModeFolders();
 start();

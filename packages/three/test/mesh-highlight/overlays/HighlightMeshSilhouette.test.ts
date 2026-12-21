@@ -31,7 +31,12 @@ function createPlaneMesh(): THREE.Mesh {
 function countVertices(
   overlay: HighlightSilhouette
 ): number {
-  return overlay.geometry.getAttribute("position").count;
+  const { geometry } = overlay;
+
+  return Math.min(
+    geometry.getIndex()?.count ?? geometry.getAttribute("position").count,
+    geometry.drawRange.count
+  );
 }
 
 function attributeNames(
@@ -82,18 +87,39 @@ describe("HighlightMeshSilhouette", () => {
     assert.ok(max.y >= 1 && max.y < 1.1);
   });
 
-  test("keeps its geometry while the contour stays the same and rebuilds it once it changes", () => {
+  test("rewrites its geometry in place, only once the contour changes", () => {
     const overlay = new HighlightMeshSilhouette({
       target: new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 12))
     });
     overlay.update(new THREE.Vector3(100, 50, 0));
     const { geometry } = overlay;
+    const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+    const { version } = position;
 
     overlay.update(new THREE.Vector3(120, 60, 0));
-    assert.strictEqual(overlay.geometry, geometry);
+    assert.strictEqual(position.version, version);
 
     overlay.update(new THREE.Vector3(0, 50, 100));
+    assert.strictEqual(overlay.geometry, geometry);
+    assert.ok(position.version > version);
+  });
+
+  test("replaces its geometry when the contour outgrows it", () => {
+    const target = new THREE.Mesh<THREE.BufferGeometry>(
+      new THREE.ConeGeometry(0.5, 1, 4)
+    );
+    const overlay = new HighlightMeshSilhouette({ target });
+    overlay.update(new THREE.Vector3(0, 0, 100));
+    const { geometry } = overlay;
+    let disposed = 0;
+    geometry.addEventListener("dispose", () => disposed++);
+
+    target.geometry = new THREE.TorusGeometry(1, 0.3, 12, 48);
+    overlay.update(new THREE.Vector3(0, 0, 100));
+
     assert.notStrictEqual(overlay.geometry, geometry);
+    assert.strictEqual(disposed, 1);
+    assert.ok(outlineBounds(overlay).max.y > 1.3);
   });
 
   test("draws box bars or the contour as its target changes, with one vertex layout", () => {

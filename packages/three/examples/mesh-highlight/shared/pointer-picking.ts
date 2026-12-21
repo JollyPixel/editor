@@ -2,7 +2,7 @@
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { pointerNdc } from "../../shared/pointer.ts";
+import { clientToNdc } from "../../../src/index.ts";
 
 // CONSTANTS
 const kClickDragThresholdPx = 4;
@@ -27,10 +27,10 @@ export function onCanvasPick<T>(
   function hitAt(
     event: PointerEvent
   ): T | null {
-    raycaster.setFromCamera(
-      pointerNdc(canvas, event, ndc),
-      camera
-    );
+    if (clientToNdc(canvas, event.clientX, event.clientY, ndc) === null) {
+      return null;
+    }
+    raycaster.setFromCamera(ndc, camera);
 
     return pick(raycaster);
   }

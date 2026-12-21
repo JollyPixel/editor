@@ -8,15 +8,11 @@ import {
 } from "../../common/math/axes.ts";
 import type { ResolvedRings } from "../appearance.ts";
 import { createRingGeometry } from "./geometry.ts";
+import type { GizmoView } from "./GizmoElement.ts";
 import {
   GizmoHandle,
-  type GizmoHandleStyle,
-  type GizmoView
+  type GizmoHandleStyle
 } from "./GizmoHandle.ts";
-import {
-  createFrontClip,
-  type FrontClip
-} from "./materials.ts";
 
 // CONSTANTS
 const kBaseInverse = new THREE.Quaternion();
@@ -31,7 +27,7 @@ export interface RingHandleOptions {
 }
 
 export class RingHandle extends GizmoHandle {
-  #clip: FrontClip | null;
+  #clipEye: THREE.Vector3 | null;
 
   constructor(
     options: RingHandleOptions
@@ -43,7 +39,7 @@ export class RingHandle extends GizmoHandle {
       color,
       style
     } = options;
-    const clip = rings.frontOnly ? createFrontClip() : null;
+    const clipEye = rings.frontOnly ? new THREE.Vector3(0, 0, 1) : null;
 
     super({
       modes: ["rotate"],
@@ -55,11 +51,11 @@ export class RingHandle extends GizmoHandle {
       geometry: createRingGeometry(rings.radius, rings.tube, rings),
       pickerGeometry: createRingGeometry(rings.radius, pickerTube, rings),
       color,
-      clip: clip ?? undefined,
+      clipEye,
       style
     });
 
-    this.#clip = clip;
+    this.#clipEye = clipEye;
     this.quaternion.setFromUnitVectors(
       AXIS_DIRECTION.z,
       AXIS_DIRECTION[axis]
@@ -69,20 +65,20 @@ export class RingHandle extends GizmoHandle {
   override accepts(
     worldPoint: THREE.Vector3
   ): boolean {
-    if (this.#clip === null) {
+    if (this.#clipEye === null) {
       return true;
     }
 
     return this
       .worldToLocal(kLocalPoint.copy(worldPoint))
-      .dot(this.#clip.eye.value) >= 0;
+      .dot(this.#clipEye) >= 0;
   }
 
   override face(
     view: GizmoView
   ): boolean {
-    this.#clip?.eye.value
-      .copy(view.eye)
+    this.#clipEye
+      ?.copy(view.eye)
       .applyQuaternion(kBaseInverse.copy(this.quaternion).invert());
 
     return true;

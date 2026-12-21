@@ -60,6 +60,7 @@ export class BoxFlipHandles extends THREE.Object3D {
         opacity: kPlaneOpacity,
         transparent: true,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         depthTest: false,
         depthWrite: false
       })

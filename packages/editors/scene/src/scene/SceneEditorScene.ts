@@ -156,7 +156,7 @@ export class SceneEditorScene extends Systems.Scene {
     scene.add(grid);
     teardown.defer(() => {
       scene.remove(grid);
-      grid.geometry.dispose();
+      grid.dispose();
     });
 
     const camera = world

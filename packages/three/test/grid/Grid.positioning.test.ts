@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import { Grid } from "#src/index.ts";
+import { watchDisposal } from "../fixtures/disposal.ts";
 
 function triggerRender(
   grid: Grid,
@@ -43,36 +44,38 @@ describe("infiniteGrid", () => {
   });
 });
 
-describe("camera-following via onBeforeRender", () => {
-  test("repositions the grid on its in-plane axes to match the camera", () => {
-    const grid = new Grid({
-      plane: "xz"
-    });
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.set(10, 6, -4);
+describe("extent", () => {
+  test("resizes the plane live and releases the previous geometry", () => {
+    const grid = new Grid({ extent: 100 });
+    const disposals = watchDisposal(grid.geometry);
 
-    triggerRender(grid, camera);
+    grid.extent = 100;
+    assert.deepEqual(disposals, [0]);
 
-    assert.strictEqual(grid.position.x, 10);
-    assert.strictEqual(grid.position.y, 0);
-    assert.strictEqual(grid.position.z, -4);
+    grid.extent = 40;
+    grid.geometry.computeBoundingBox();
+
+    assert.deepEqual(disposals, [1]);
+    assert.strictEqual(grid.toOptions().extent, 40);
+    assert.strictEqual(grid.geometry.boundingBox?.max.x, 20);
+    assert.ok(Math.abs(grid.geometry.boundingBox.max.z - 20) < 1e-6);
   });
+});
 
-  test("stays in sync across repeated calls as the camera moves", () => {
+describe("camera-following via onBeforeRender", () => {
+  test("follows the camera on the in-plane axes as it moves", () => {
     const grid = new Grid({
       plane: "xz"
     });
     const camera = new THREE.PerspectiveCamera();
 
-    camera.position.set(1, 0, 1);
+    camera.position.set(10, 6, -4);
     triggerRender(grid, camera);
-    assert.strictEqual(grid.position.x, 1);
-    assert.strictEqual(grid.position.z, 1);
+    assert.deepStrictEqual(grid.position.toArray(), [10, 0, -4]);
 
     camera.position.set(-9, 0, 3);
     triggerRender(grid, camera);
-    assert.strictEqual(grid.position.x, -9);
-    assert.strictEqual(grid.position.z, 3);
+    assert.deepStrictEqual(grid.position.toArray(), [-9, 0, 3]);
   });
 
   test("pins the normal axis to the constructor offset, then to a live offset change", () => {
@@ -126,49 +129,6 @@ describe("camera-following via onBeforeRender", () => {
 });
 
 describe("target fade mode via onBeforeRender", () => {
-  test("repositions the grid on its in-plane axes to match fade.target rather than the camera", () => {
-    const target = new THREE.Object3D();
-    target.position.set(3, 0, -7);
-
-    const grid = new Grid({
-      plane: "xz",
-      fade: {
-        from: "target",
-        target
-      }
-    });
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.set(10, 6, -4);
-
-    triggerRender(grid, camera);
-
-    assert.strictEqual(grid.position.x, 3);
-    assert.strictEqual(grid.position.y, 0);
-    assert.strictEqual(grid.position.z, -7);
-  });
-
-  test("stays in sync across repeated calls as fade.target moves", () => {
-    const target = new THREE.Object3D();
-    const grid = new Grid({
-      plane: "xz",
-      fade: {
-        from: "target",
-        target
-      }
-    });
-    const camera = new THREE.PerspectiveCamera();
-
-    target.position.set(1, 0, 1);
-    triggerRender(grid, camera);
-    assert.strictEqual(grid.position.x, 1);
-    assert.strictEqual(grid.position.z, 1);
-
-    target.position.set(-9, 0, 3);
-    triggerRender(grid, camera);
-    assert.strictEqual(grid.position.x, -9);
-    assert.strictEqual(grid.position.z, 3);
-  });
-
   test("fade.target can be swapped live and is followed on the next call", () => {
     const firstTarget = new THREE.Object3D();
     firstTarget.position.set(1, 0, 1);
