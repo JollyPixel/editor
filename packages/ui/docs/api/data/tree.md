@@ -76,7 +76,7 @@ interface DataEventMap {
   "jolly-select": { selected: string[]; id: string | null; };
   "jolly-activate": { id: string; shiftKey: boolean; };
   "jolly-activate-swatch": { id: string; };
-  "jolly-context-request": { id: string | null; x: number; y: number; };
+  "jolly-context-request": { id: string | null; x: number; y: number; row: AnchorRect | null; };
   "jolly-toggle-expand": { id: string; expanded: boolean; };
   "jolly-toggle-visible": { id: string; visible: boolean; };
   "jolly-toggle-lock": { id: string; locked: boolean; };
@@ -239,6 +239,8 @@ tree.addEventListener("jolly-context-request", (event) => {
 ```
 
 - `x`, `y`: the pointer, or the row's bottom-left corner from the keyboard.
+- `row`: the row's viewport rectangle, to place a panel beside the row
+  instead of at the pointer. `null` with `id: null`.
 - `id: null` for the empty area below the rows. The selection does not change.
 - On a row, the tree selects it unless already selected, focuses it, and
   prevents the browser menu.

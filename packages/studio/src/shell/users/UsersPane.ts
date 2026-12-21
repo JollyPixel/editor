@@ -17,7 +17,10 @@ import type {
   AccountsRoster,
   RosterEntry
 } from "@jolly-pixel/accounts";
-import type { ContextMenuEntry } from "@jolly-pixel/ui";
+import type {
+  AnchorRect,
+  ContextMenuEntry
+} from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/context-menu";
 import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/tree";
@@ -178,14 +181,14 @@ export class UsersPane extends LitElement {
   readonly #onContextRequest = (
     event: HTMLElementEventMap["jolly-context-request"]
   ): void => {
-    const { id, x, y } = event.detail;
+    const { id, x, y, row } = event.detail;
     const model = this.#model();
     const target = id === null ? undefined : model.target(id);
     if (this._menu === null || target === undefined) {
       return;
     }
 
-    const person = this.#person(target, x, y);
+    const person = this.#person(target, row);
     const admin = model.menu(target);
     const entries = person?.menu.entries ?? [];
     const items: ContextMenuEntry[] = entries.length > 0 && admin.length > 0 ?
@@ -234,11 +237,10 @@ export class UsersPane extends LitElement {
 
   #person(
     target: UsersMenuTarget,
-    x: number,
-    y: number
+    row: AnchorRect | null
   ): PersonRequest | null {
     const { assets } = this;
-    if (assets === null || target.type === "request") {
+    if (assets === null || row === null || target.type === "request") {
       return null;
     }
 
@@ -258,13 +260,18 @@ export class UsersPane extends LitElement {
     }
 
     const people = assets.presence?.people ?? null;
+    const pane = this.getBoundingClientRect();
 
     return {
       subject: {
         personId,
         name,
-        x,
-        y
+        anchor: {
+          top: row.top,
+          bottom: row.bottom,
+          left: pane.left,
+          right: pane.right
+        }
       },
       menu: new PersonMenu(
         {

@@ -35,7 +35,8 @@ function request(
     detail: {
       id,
       x: 10,
-      y: 20
+      y: 20,
+      row: null
     }
   });
 }

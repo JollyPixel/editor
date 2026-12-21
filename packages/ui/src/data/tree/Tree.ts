@@ -639,12 +639,12 @@ export class Tree<TData = unknown> extends LitElement
     }
     row.focus();
 
-    const fromPointer = event.button === 2;
     const rect = row.getBoundingClientRect();
     emitDataEvent(this, "jolly-context-request", {
       id,
-      x: fromPointer ? event.clientX : rect.left,
-      y: fromPointer ? event.clientY : rect.bottom
+      x: event.button === 2 ? event.clientX : rect.left,
+      y: event.button === 2 ? event.clientY : rect.bottom,
+      row: rect
     });
   }
 
@@ -659,7 +659,8 @@ export class Tree<TData = unknown> extends LitElement
     emitDataEvent(this, "jolly-context-request", {
       id: null,
       x: event.clientX,
-      y: event.clientY
+      y: event.clientY,
+      row: null
     });
   };
 

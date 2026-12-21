@@ -17,6 +17,15 @@ test.describe("Tree context requests", () => {
   });
 
   test("a right-click selects the row and opens its menu at the pointer", async({ page }) => {
+    const tree = page.locator(TREE_SELECTOR);
+    await tree.evaluate((element) => {
+      element.addEventListener("jolly-context-request", (event) => {
+        if (event instanceof CustomEvent) {
+          const { top, bottom, left, right } = event.detail.row;
+          element.setAttribute("data-row", JSON.stringify([top, bottom, left, right]));
+        }
+      });
+    });
     const crate = findRow(page, "crate");
     const box = await measureBox(crate);
     const pointer = {
@@ -30,6 +39,12 @@ test.describe("Tree context requests", () => {
     await expect(crate).toHaveAttribute("aria-selected", "true");
     await expect(menu).toBeVisible();
     await expect.poll(async() => (await menu.boundingBox())?.x).toBeCloseTo(pointer.x, 0);
+    await expect(tree).toHaveAttribute("data-row", JSON.stringify([
+      box.y,
+      box.y + box.height,
+      box.x,
+      box.x + box.width
+    ]));
     await page.keyboard.press("Escape");
     await expect(crate).toBeFocused();
   });

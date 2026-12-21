@@ -1,5 +1,6 @@
 // Import Internal Dependencies
 import { emitComposedEvent } from "../../events.ts";
+import type { AnchorRect } from "../../geometry/anchoredPosition.ts";
 import type { IconName } from "../../icon/registry.ts";
 import type { PeerAvatar } from "../../peer/avatar/Avatar.ts";
 
@@ -90,6 +91,10 @@ export interface JollyContextRequestDetail {
   id: string | null;
   x: number;
   y: number;
+  /**
+   * Viewport rectangle of the row; `null` for the tree itself.
+   */
+  row: AnchorRect | null;
 }
 
 export interface JollyToggleExpandDetail {

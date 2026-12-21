@@ -9,7 +9,8 @@ sound editor and the Markdown view: see "Left to do".
 
 ### The three entries
 
-- **Opened editors…** opens a live popover next to the user row.
+- **Opened editors…** opens a live popover beside the Users pane, level with
+  the user row, which stays visible.
   - One row per open editor, in their tab order; the active one is marked
     **Editing**.
   - Hovering a row shows **Join**, or **Go to** when I already have the asset

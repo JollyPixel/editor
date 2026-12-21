@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { measureBox } from "@jolly-pixel/e2e";
 import type { Browser } from "@playwright/test";
 
 // Import Internal Dependencies
@@ -69,6 +70,10 @@ test("lists the editors another person has open, then joins the one they are in"
   await studio.roster.choose(new RegExp(other.name), "Opened editors…");
   const editor = studio.roster.openedEditors.getByRole("listitem");
   await expect(editor).toHaveText(/overworld\s*Editing/);
+  const popover = await measureBox(studio.roster.openedEditors);
+  const row = await measureBox(studio.roster.row(new RegExp(other.name)));
+  expect(popover.x + popover.width).toBeLessThanOrEqual(row.x);
+  expect(popover.y).toBeCloseTo(row.y, 0);
 
   await editor.hover();
   await editor.getByRole("button", { name: "Join" }).click();
