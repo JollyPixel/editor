@@ -15,6 +15,9 @@ const kFont = "700 60px sans-serif";
 const kBoxPaddingX = 28;
 const kBoxRadius = 14;
 const kTextPaddingX = 12;
+const kDotRadius = 16;
+const kDotGap = 10;
+const kDotOutline = 4;
 const kDarkInk = "#141414";
 const kLightInk = "#ffffff";
 const kLuminanceWeights = THREE.ColorManagement.getLuminanceCoefficients(
@@ -43,6 +46,7 @@ export class PeerFrustumLabel extends CanvasSprite {
   #displayName: string;
   #color: THREE.ColorRepresentation;
   #showNameBox: boolean;
+  #watcherColors: THREE.ColorRepresentation[] = [];
   #fittedName = "";
 
   constructor(
@@ -116,11 +120,22 @@ export class PeerFrustumLabel extends CanvasSprite {
     this.redraw();
   }
 
+  get watcherColors(): THREE.ColorRepresentation[] {
+    return [...this.#watcherColors];
+  }
+
+  set watcherColors(
+    colors: Iterable<THREE.ColorRepresentation>
+  ) {
+    this.#watcherColors = [...colors];
+    this.redraw();
+  }
+
   protected override fitContent(
     context: CanvasRenderingContext2D,
     maxWidth: number
   ): number {
-    const padding = 2 * (this.#showNameBox ? kBoxPaddingX : kTextPaddingX);
+    const padding = 2 * (this.#showNameBox ? kBoxPaddingX : kTextPaddingX) + this.#dotsWidth();
 
     context.font = kFont;
     this.#fittedName = fitText(context, this.#displayName, maxWidth - padding);
@@ -158,9 +173,32 @@ export class PeerFrustumLabel extends CanvasSprite {
     context.font = kFont;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(this.#fittedName, width / 2, height / 2);
+    const dotsWidth = this.#dotsWidth();
+    context.fillText(this.#fittedName, (width - dotsWidth) / 2, height / 2);
 
     context.shadowColor = "transparent";
+
+    const edge = this.#showNameBox ? kBoxPaddingX : kTextPaddingX;
+    const first = width - edge - dotsWidth + kDotGap + kDotRadius;
+    context.lineWidth = kDotOutline;
+    context.strokeStyle = kLightInk;
+    for (const [index, watcher] of this.#watcherColors.entries()) {
+      context.fillStyle = new THREE.Color(watcher).getStyle();
+      context.beginPath();
+      context.arc(
+        first + index * (2 * kDotRadius + kDotGap),
+        height / 2,
+        kDotRadius,
+        0,
+        2 * Math.PI
+      );
+      context.fill();
+      context.stroke();
+    }
+  }
+
+  #dotsWidth(): number {
+    return this.#watcherColors.length * (2 * kDotRadius + kDotGap);
   }
 }
 

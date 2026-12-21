@@ -39,6 +39,8 @@ lines only when the raycaster has a `camera`, which `setFromCamera` sets.
 `color`, `displayName`, `opacity`, and `showNameBox` can be assigned after
 construction. The label is as wide as the name, up to 3.2 world units; a
 longer name is shortened with an ellipsis.
+`watcherColors` (default empty) draws one dot per color after the name, for
+the peers looking through this frustum; reading it returns a copy.
 The `label` property is `null` until a display name is provided. Call
 `removeFromParent()` and `dispose()` during teardown.
 
@@ -47,7 +49,7 @@ instances.
 
 `PeerFrustumLabel` is also exported for standalone labels. Its constructor
 requires `displayName` and `color`; `showNameBox` defaults to `false`. Those
-three fields and `opacity` are assignable properties. It extends `THREE.Sprite`
+three fields, `opacity` and `watcherColors` are assignable properties. It extends `THREE.Sprite`
 and exposes `dispose()`.
 
 ## Sync room presence
@@ -128,6 +130,15 @@ hide the frustum, and makes `update()` report nothing; remote frustums keep upda
 Setting it back to `true` publishes the attached source's current pose at
 once, moved or not. Turn it off while the view is hidden, so peers do not
 see a pose that no longer follows anyone.
+
+`concealedPeer` (default `null`) names one client whose frustum stays hidden
+at any distance, through new poses and `detach()`; `peerPose()` still answers
+for it. Set it while the local camera rides that peer's pose, and back to
+`null` to show the frustum again at its current pose.
+
+`showWatchers(watchers)` takes, per watched client id, the client ids
+watching it, and sets each frustum's `watcherColors` from the color callback;
+a client left out loses its dots. It draws nothing without a color callback.
 
 `detach()` stops local pose reports but leaves remote frustums visible.
 `refreshColors()` reruns the color callback for current peers, and does
