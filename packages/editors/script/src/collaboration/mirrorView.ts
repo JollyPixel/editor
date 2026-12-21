@@ -44,10 +44,10 @@ export function mirrorView(
     adopt: (state) => code.adoptScroll(state),
     release: () => undefined
   });
-  PeerFollow.page.mirrors = true;
+  const releaseMirror = PeerFollow.page.mirror();
 
   return () => {
-    PeerFollow.page.mirrors = false;
+    releaseMirror();
     mirror.dispose();
   };
 }

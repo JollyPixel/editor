@@ -12,12 +12,9 @@ import {
 import { peerProfileColor } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
-import { CameraChase } from "./CameraChase.ts";
 import { EditorVisibility } from "./EditorVisibility.ts";
-import { PeerPointer } from "./PeerPointer.ts";
-import { FollowedPeer } from "../shell/FollowedPeer.ts";
+import { ViewFollow } from "./ViewFollow.ts";
 import { PeerFollow } from "../shell/PeerFollow.ts";
-import { PeerWatchers } from "../shell/PeerWatchers.ts";
 
 // CONSTANTS
 const kHideWithin = 1.5;
@@ -38,9 +35,8 @@ export class PeerFrustums extends ActorComponent {
   #visibility: EditorVisibility;
   #follow: PeerFollow;
   #teleport: (pose: PeerFrustumPose) => void;
-  #followedClient: string | null = null;
+  #view: ViewFollow | null = null;
   #shown = true;
-  #chase = new CameraChase();
 
   constructor(
     actor: Actor,
@@ -77,33 +73,21 @@ export class PeerFrustums extends ActorComponent {
       this.#shown = visible;
       this.#share();
     }, watching.signal);
-    const followed = new FollowedPeer(this.#room, this.#follow);
-    followed.watch((clientId) => {
-      this.#followedClient = clientId;
-      this.#sync.concealedPeer = clientId;
-      this.#share();
-      this.#chase.release();
-      this.#invalidate();
-    }, watching.signal);
-    const watchers = new PeerWatchers(this.#room, followed);
-    watchers.watch(() => {
-      this.#sync.showWatchers(watchers.byWatched());
-    }, watching.signal);
-    const pointer = new PeerPointer({
+    const view = new ViewFollow({
       room: this.#room,
       surface: this.actor.world.renderer.canvas,
-      followed,
-      watchers
+      teleport: this.#teleport,
+      follow: this.#follow,
+      onChange: this.#onFollowChange
     });
+    this.#view = view;
+    this.#onFollowChange();
     this.#room.on("sync", this.#invalidate);
     this.#room.on("peer-joined", this.#invalidate);
-    this.#follow.mirrors = true;
     this.addTeardown(() => {
-      this.#follow.mirrors = false;
+      this.#view = null;
       watching.abort();
-      pointer.dispose();
-      watchers.dispose();
-      followed.dispose();
+      view.dispose();
       this.#room.off("sync", this.#invalidate);
       this.#room.off("peer-joined", this.#invalidate);
     });
@@ -132,20 +116,13 @@ export class PeerFrustums extends ActorComponent {
     deltaTime: number
   ): void {
     this.#sync.update();
-    if (this.#followedClient === null) {
-      return;
-    }
-
-    const pose = this.#sync.peerPose(this.#followedClient);
-    if (pose !== undefined) {
-      this.#chase.aim(pose);
-    }
-
-    const next = this.#chase.step(deltaTime);
-    if (next !== null) {
-      this.#teleport(next);
-    }
-    if (this.#chase.moving) {
+    const view = this.#view;
+    const clientId = view?.clientId ?? null;
+    if (
+      view !== null &&
+      clientId !== null &&
+      view.chase(this.#sync.peerPose(clientId), deltaTime)
+    ) {
       this.#invalidate();
     }
   }
@@ -156,8 +133,20 @@ export class PeerFrustums extends ActorComponent {
   }
 
   #share(): void {
-    this.#sync.sharing = this.#shown && this.#followedClient === null;
+    this.#sync.sharing = this.#shown && (this.#view?.clientId ?? null) === null;
   }
+
+  readonly #onFollowChange = (): void => {
+    const view = this.#view;
+    if (view === null) {
+      return;
+    }
+
+    this.#sync.concealedPeer = view.clientId;
+    this.#sync.showWatchers(view.watchers());
+    this.#share();
+    this.#invalidate();
+  };
 
   readonly #invalidate = (): void => {
     this.actor.world.invalidate();

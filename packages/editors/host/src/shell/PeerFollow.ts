@@ -13,7 +13,7 @@ export class PeerFollow {
   static readonly page = new PeerFollow();
 
   #personId: string | null = null;
-  #mirrors = false;
+  #mirrors = 0;
   #shell: PeerFollowShell | null = null;
   #listeners = new Set<PeerFollowListener>();
   #joinListeners = new Set<PeerJoinListener>();
@@ -37,18 +37,19 @@ export class PeerFollow {
   }
 
   get mirrors(): boolean {
-    return this.#mirrors;
+    return this.#mirrors > 0;
   }
 
-  set mirrors(
-    value: boolean
-  ) {
-    if (value === this.#mirrors) {
-      return;
-    }
+  mirror(): () => void {
+    let held = true;
+    this.#countMirrors(1);
 
-    this.#mirrors = value;
-    this.#shell?.reportMirrored(value);
+    return () => {
+      if (held) {
+        held = false;
+        this.#countMirrors(-1);
+      }
+    };
   }
 
   get offersInEye(): boolean {
@@ -59,7 +60,7 @@ export class PeerFollow {
     shell: PeerFollowShell
   ): void {
     this.#shell = shell;
-    if (this.#mirrors) {
+    if (this.mirrors) {
       shell.reportMirrored(true);
     }
   }
@@ -90,6 +91,16 @@ export class PeerFollow {
 
     for (const listener of [...this.#joinListeners]) {
       listener(personId);
+    }
+  }
+
+  #countMirrors(
+    delta: number
+  ): void {
+    const before = this.mirrors;
+    this.#mirrors += delta;
+    if (this.mirrors !== before) {
+      this.#shell?.reportMirrored(this.mirrors);
     }
   }
 

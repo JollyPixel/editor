@@ -1,9 +1,17 @@
+// Import Third-party Dependencies
+import { PeerMirror } from "@jolly-pixel/editor.host";
+import type { SceneRoom } from "@jolly-pixel/asset.scene/client";
+
 // Import Internal Dependencies
 import type {
   GizmoMode,
+  GizmoSettings,
   GizmoSpace
 } from "../features/viewport/transform/GizmoSettings.ts";
-import type { ComponentFocus } from "../state/SelectionStore.ts";
+import type {
+  ComponentFocus,
+  SelectionStore
+} from "../state/SelectionStore.ts";
 
 // CONSTANTS
 const kGizmoModes: readonly GizmoMode[] = ["translate", "rotate", "scale"];
@@ -14,6 +22,54 @@ export interface SceneViewState {
   space: GizmoSpace;
   selected: readonly string[];
   focused: ComponentFocus | null;
+}
+
+export interface MirrorViewOptions {
+  room: SceneRoom;
+  gizmo: GizmoSettings;
+  selection: SelectionStore;
+}
+
+export function mirrorView(
+  options: MirrorViewOptions
+): () => void {
+  const { room, gizmo, selection } = options;
+
+  const mirror = new PeerMirror<SceneViewState>({
+    room,
+    decode: decodeSceneView,
+    local: {
+      read: () => {
+        return {
+          mode: gizmo.mode,
+          space: gizmo.space,
+          selected: selection.ids,
+          focused: selection.focused
+        };
+      },
+      subscribe: (listener) => {
+        const unsubscribeGizmo = gizmo.subscribe("change", listener);
+        const unsubscribeSelection = selection.subscribe("change", listener);
+
+        return () => {
+          unsubscribeGizmo();
+          unsubscribeSelection();
+        };
+      }
+    },
+    adopt: (view) => {
+      gizmo.mode = view.mode;
+      gizmo.space = view.space;
+      selection.show(view.selected, view.focused);
+    },
+    release: (own) => {
+      gizmo.mode = own.mode;
+      gizmo.space = own.space;
+      selection.select([]);
+    }
+  });
+
+  return () => mirror.dispose();
 }
 
 export function decodeSceneView(

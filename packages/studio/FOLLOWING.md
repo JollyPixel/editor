@@ -202,23 +202,24 @@ The editors without a camera mirror this instead:
   `StandaloneEditor` writes it to `PeerFollow.page`. `FollowedPeer`
   (`editors/host/src/shell`) resolves that person to their connection in the
   editor's room. An editor left behind is told to stop following at once.
-- `PeerFrustums` lands on the followed camera, then glides to each new pose
+- `PeerFrustums` creates a `ViewFollow` (`editors/host/src/viewport`),
+  which lands on the followed camera, then glides to each new pose
   (`CameraChase.ts`). Each 3D editor gives it its `teleport` as an option;
   the avatar click goes through the same one with `teleportTo(clientId)`.
-- `PeerWatchers` (`editors/host/src/shell`), owned by `PeerFrustums`,
+- `PeerWatchers` (`editors/host/src/shell`), owned by `ViewFollow`,
   publishes the followed connection under the `watching` presence key of
   the editor room and reads who watches whom. A chain needs nothing more:
   the studio hands the editor the person at the end of the trail.
 - `PeerFrustums` gives it to `PeerFrustumSync.showWatchers()`: the label in
   `@jolly-pixel/three` draws one dot per watcher on the name box.
-- `PeerPointer.ts`, owned by `PeerFrustums`, shares the pointer over the
+- `PeerPointer.ts`, owned by `ViewFollow`, shares the pointer over the
   canvas while `PeerWatchers` says someone watches, and draws the followed
   person's with their name.
 - `PeerMirror` (`editors/host/src/shell`) shares one state object per editor
   under the `mirror` presence key, adopts the followed person's, and hands
   back the state held before. Each editor declares its state next to its
   collaboration: `voxel-map/src/boot/mirrorView.ts`,
-  `scene/src/collaboration/SceneCollaboration.ts`,
+  `scene/src/collaboration/mirrorView.ts`,
   `voxel-model/src/collaboration/mirrorView.ts`,
   `terrain/src/boot/mirrorView.ts`. Scene and voxel-model clear the
   selection on release; voxel-map and terrain give back the layer, block and
@@ -235,7 +236,7 @@ The editors without a camera mirror this instead:
   read, and resets it inside a dimmed dock.
 - The terrain mirror takes their brush with `SculptSettings.preview()`,
   which stores nothing.
-- An editor without `PeerFrustums` sets `PeerFollow.page.mirrors` itself,
+- An editor without `PeerFrustums` holds `PeerFollow.page.mirror()` itself,
   next to its `PeerMirror`, and goes to a person's view on an avatar click
   or a join with `PeerMirror.shared(clientId)`.
   - `script/src/collaboration/mirrorView.ts` shares `ScriptCode.codeScroll`

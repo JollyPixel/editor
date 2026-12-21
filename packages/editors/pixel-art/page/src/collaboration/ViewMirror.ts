@@ -52,6 +52,7 @@ export class ViewMirror {
   #canvas: MirroredCanvas | null = null;
   #notify: (() => void) | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
+  #releaseMirror: () => void;
 
   constructor(
     options: ViewMirrorOptions
@@ -86,7 +87,7 @@ export class ViewMirror {
         }
       }
     });
-    PeerFollow.page.mirrors = true;
+    this.#releaseMirror = PeerFollow.page.mirror();
   }
 
   share(): void {
@@ -104,7 +105,7 @@ export class ViewMirror {
   }
 
   dispose(): void {
-    PeerFollow.page.mirrors = false;
+    this.#releaseMirror();
     if (this.#timer !== null) {
       clearTimeout(this.#timer);
       this.#timer = null;

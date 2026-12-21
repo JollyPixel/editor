@@ -10,6 +10,7 @@ import {
 } from "../features/transform/gizmo/gizmoTools.ts";
 import type { TransformTool } from "../features/transform/TransformTool.ts";
 import type { ModelBlocks } from "../scene/blocks/ModelBlocks.ts";
+import { combineReleases } from "../shared/combineReleases.ts";
 import {
   EDITOR_TABS,
   type AnimationFocusStore,
@@ -107,21 +108,13 @@ export function mirrorView(
           animationClip: animationFocus.focus.clipId
         };
       },
-      subscribe: (listener) => {
-        const unsubscribe = [
-          tab.subscribe("change", listener),
-          tool.subscribe("change", listener),
-          selection.subscribe("select", listener),
-          materialFocus.subscribe("edit", listener),
-          animationFocus.subscribe("change", listener)
-        ];
-
-        return () => {
-          for (const release of unsubscribe) {
-            release();
-          }
-        };
-      }
+      subscribe: (listener) => combineReleases([
+        tab.subscribe("change", listener),
+        tool.subscribe("change", listener),
+        selection.subscribe("select", listener),
+        materialFocus.subscribe("edit", listener),
+        animationFocus.subscribe("change", listener)
+      ])
     },
     adopt: show,
     release: (own) => show({

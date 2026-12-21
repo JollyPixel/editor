@@ -110,8 +110,9 @@ nobody.
   editor toolbar, the docks and every `jolly-rail` are dimmed.
 - An editor with an awake `PeerFrustums` posts `jolly-view-mirrored` with
   `mirrored: true`, and `false` once it is destroyed. An editor without a
-  camera that mirrors its view by other means sets `PeerFollow.page.mirrors`
-  itself. A shell reads an editor that never posts it as mirroring nothing.
+  camera that mirrors its view by other means calls `PeerFollow.page.mirror()`
+  and calls the function it returns once it stops: the shell is told `false`
+  when the last mirror is released. A shell reads an editor that never posts it as mirroring nothing.
 
 `FollowedPeer` resolves the followed person to their connection in a room:
 

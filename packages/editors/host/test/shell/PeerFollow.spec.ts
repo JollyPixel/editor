@@ -44,15 +44,18 @@ describe("PeerFollow", () => {
     const follow = new PeerFollow();
     const reported: boolean[] = [];
 
-    follow.mirrors = true;
+    const releaseFirst = follow.mirror();
     follow.connect({
       reportMirrored: (mirrored) => reported.push(mirrored),
       startInEye: () => undefined
     });
-    follow.mirrors = true;
-    follow.mirrors = false;
+    const releaseSecond = follow.mirror();
+    releaseFirst();
+    releaseFirst();
+    const stillMirrors = follow.mirrors;
+    releaseSecond();
 
-    assert.deepEqual(reported, [true, false]);
+    assert.deepEqual([stillMirrors, reported], [true, [true, false]]);
   });
 
   test("offers in-eye once connected to a shell, and passes the request on", () => {

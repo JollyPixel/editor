@@ -5,24 +5,27 @@ import type {
   PresencePeer
 } from "@jolly-pixel/ui";
 import { PeerRoster } from "@jolly-pixel/ui/network";
+import { Emitter } from "@openally/emitt";
 
-export type RoomPeersListener = (peers: readonly PresencePeer[]) => void;
+export type RoomPeersEvents = {
+  peersChange: (
+    peers: readonly PresencePeer[]
+  ) => void;
+};
 
-export class RoomPeers implements PeerListSource {
+export class RoomPeers extends Emitter<RoomPeersEvents> implements PeerListSource {
   #peers: readonly PresencePeer[] = [];
-  #listeners = new Set<RoomPeersListener>();
   #roster: PeerRoster;
 
   constructor(
     room: Room
   ) {
+    super();
     this.#roster = new PeerRoster({
       room,
       publish: (peers) => {
         this.#peers = peers;
-        for (const listener of [...this.#listeners]) {
-          listener(peers);
-        }
+        this.emit("peersChange", peers);
       }
     });
   }
@@ -31,19 +34,7 @@ export class RoomPeers implements PeerListSource {
     return this.#peers;
   }
 
-  subscribe(
-    _event: "peersChange",
-    listener: RoomPeersListener
-  ): () => void {
-    this.#listeners.add(listener);
-
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  }
-
   dispose(): void {
-    this.#listeners.clear();
     this.#roster.dispose();
   }
 }

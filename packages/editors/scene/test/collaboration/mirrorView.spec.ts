@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { decodeSceneView } from "../../src/collaboration/SceneViewState.ts";
+import { decodeSceneView } from "../../src/collaboration/mirrorView.ts";
 
 describe("decodeSceneView", () => {
   test("reads a shared gizmo, selection and component focus", () => {
