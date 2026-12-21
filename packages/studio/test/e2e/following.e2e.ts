@@ -7,9 +7,31 @@ import {
   expect
 } from "./fixtures.ts";
 import { registerAccount } from "./support/account.ts";
-import { MAP } from "./support/assets.ts";
+import {
+  MAP,
+  TEXTURE
+} from "./support/assets.ts";
 import { StudioShell } from "./support/studio.ts";
-import { MAP_TAB } from "./support/tabs.ts";
+import {
+  MAP_TAB,
+  TEXTURE_TAB
+} from "./support/tabs.ts";
+
+interface FramedPanel extends HTMLElement {
+  canvasManager?: {
+    framing: {
+      zoom: number;
+    };
+  } | null;
+}
+
+function shownZoom(
+  studio: StudioShell
+): Promise<number> {
+  return studio.frames.only().locator("pixel-draw-panel").evaluate(
+    (panel: FramedPanel) => panel.canvasManager?.framing.zoom ?? 0
+  );
+}
 
 interface OtherPerson extends AsyncDisposable {
   name: string;
@@ -123,4 +145,32 @@ test("starts in-eye from a person's avatar in an editor", async({
   const pill = studio.page.getByRole("status").filter({ hasText: "Watching" });
   await expect(pill).toContainText(`Watching ${other.name}`);
   await expect(frame.locator("html")).toHaveAttribute("data-following");
+});
+
+test("in-eye keeps the zoom of the person watched in the pixel-art editor", async({
+  studio,
+  account,
+  browser
+}) => {
+  test.slow();
+  await using other = await otherPerson(browser);
+  await other.studio.assets.open(TEXTURE);
+  await other.studio.frames.expectReady(other.studio.frames.only());
+
+  await studio.open();
+  await expect(studio.roster.row(new RegExp(account))).toBeVisible();
+  await studio.roster.choose(new RegExp(other.name), "In-eye");
+  await expect(studio.tabs.tab(TEXTURE_TAB)).toHaveAttribute("aria-selected", "true");
+  await studio.frames.expectReady(studio.frames.only());
+  const pill = studio.page.getByRole("status").filter({ hasText: "Watching" });
+  await expect(pill).not.toContainText("not synced");
+  const fitted = await shownZoom(other.studio);
+
+  const theirCanvas = other.studio.frames.only().locator("pixel-draw-panel canvas");
+  await theirCanvas.first().hover();
+  await other.studio.page.mouse.wheel(0, 300);
+  await expect.poll(() => shownZoom(other.studio)).not.toBe(fitted);
+  const theirs = await shownZoom(other.studio);
+
+  await expect.poll(() => shownZoom(studio)).toBe(theirs);
 });

@@ -49,7 +49,8 @@ import {
 } from "../../syntax/tokens.ts";
 import {
   CodeViewport,
-  type CodeLayout
+  type CodeLayout,
+  type CodeScroll
 } from "./CodeViewport.ts";
 import {
   PEER_CARET_STYLES,
@@ -70,6 +71,7 @@ export interface ScriptCodeOptions {
 type ScriptCodeAssist = Pick<CodeAssist, "questions" | "diagnostics">;
 
 // CONSTANTS
+export const CODE_SCROLL_EVENT = "code-scroll";
 const kNoAssist: ScriptCodeAssist = {
   questions: {
     diagnostics: () => Promise.resolve([]),
@@ -183,6 +185,10 @@ export class ScriptCode extends LitElement {
   #collaboration: ScriptCollaboration | null = null;
   #tokens = new CodeTokens(() => this.requestUpdate());
   #carets: readonly PeerCaret[] = [];
+  #scroll: CodeScroll = {
+    line: 0,
+    column: 0
+  };
   #release: Array<() => void> = [];
   #assist = kNoAssist;
   #field = new ScriptField({
@@ -283,6 +289,19 @@ export class ScriptCode extends LitElement {
     void this.updateComplete.then(() => {
       const { lines } = this.#field;
       this.#viewport.reveal(lines.position(shown.caret.head), lines);
+    });
+  }
+
+  get codeScroll(): CodeScroll {
+    return this.#scroll;
+  }
+
+  adoptScroll(
+    scroll: CodeScroll
+  ): void {
+    void this.updateComplete.then(() => {
+      this.#viewport.scroll = scroll;
+      this.#readScroll();
     });
   }
 
@@ -412,6 +431,20 @@ export class ScriptCode extends LitElement {
   #onScroll(): void {
     this.#viewport.schedule();
     this.#hoverHint.hide();
+    this.#readScroll();
+  }
+
+  #readScroll(): void {
+    const { line, column } = this.#viewport.scroll;
+    if (line === this.#scroll.line && column === this.#scroll.column) {
+      return;
+    }
+
+    this.#scroll = {
+      line,
+      column
+    };
+    this.dispatchEvent(new Event(CODE_SCROLL_EVENT));
   }
 
   #severity(

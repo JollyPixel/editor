@@ -14,7 +14,7 @@ import {
 } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
-import "#src/panes/code/ScriptCode.ts";
+import { CODE_SCROLL_EVENT } from "#src/panes/code/ScriptCode.ts";
 import { ScriptCollaboration } from "#src/collaboration/ScriptCollaboration.ts";
 import { scriptGrants } from "../../helpers/scriptAccess.ts";
 
@@ -117,5 +117,33 @@ describe("ScriptCode", () => {
     await code.updateComplete;
 
     assert.ok(scroller.scrollTop > 0);
+  });
+
+  test("scrolling by whole lines announces the new scroll position once", async() => {
+    const room = new FakeRoom({ right: "write" });
+    const { code } = await mountCode(room, kLongSource);
+    const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
+    assert.ok(scroller);
+    let announced = 0;
+    code.addEventListener(CODE_SCROLL_EVENT, () => announced++);
+
+    scroller.scrollTop = 1000;
+    scroller.dispatchEvent(new Event("scroll"));
+    scroller.scrollTop = 1004;
+    scroller.dispatchEvent(new Event("scroll"));
+
+    assert.deepEqual([announced, code.codeScroll], [1, { line: 50, column: 0 }]);
+  });
+
+  test("adoptScroll scrolls to a line", async() => {
+    const room = new FakeRoom({ right: "write" });
+    const { code } = await mountCode(room, kLongSource);
+    const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
+    assert.ok(scroller);
+
+    code.adoptScroll({ line: 30, column: 0 });
+    await code.updateComplete;
+
+    assert.deepEqual([scroller.scrollTop, code.codeScroll.line], [600, 30]);
   });
 });

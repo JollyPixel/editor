@@ -5,6 +5,7 @@ import {
   pixelArtDocumentKind
 } from "@jolly-pixel/asset.pixel-art/client";
 import {
+  bindPeerStack,
   followKeyBindings,
   type EditorContext,
   type EditorSession,
@@ -23,6 +24,8 @@ import {
 } from "#src/index.ts";
 import { PIXEL_ART_KEYBINDINGS } from "#src/preferences.ts";
 import { PanelScope } from "./PanelScope.ts";
+import { RoomPeers } from "../collaboration/RoomPeers.ts";
+import { ViewMirror } from "../collaboration/ViewMirror.ts";
 import type { PixelArtFeatures } from "./PixelArtFeatures.ts";
 import { EditorPreferences } from "../state/EditorPreferences.ts";
 import {
@@ -59,6 +62,7 @@ export interface PixelArtEditorParts {
   tabs: TextureTabs;
   consoleFeatures: RegistrationHandle;
   preferences: EditorPreferences;
+  following: Array<() => void>;
 }
 
 export class PixelArtEditor {
@@ -113,6 +117,8 @@ export class PixelArtEditor {
     const target = session.targetLease(kTextureKind);
     const { record } = target;
     const preferences = new EditorPreferences(kStorage, context.preferences, panel);
+    const following: Array<() => void> = [];
+    let mirror: ViewMirror | null = null;
     const canvas = await panel.initialize({
       id: record.id,
       name: TextureName.fromPath(record.path).value,
@@ -121,6 +127,7 @@ export class PixelArtEditor {
       defaultMode: preferences.mode,
       onModeChange: (mode) => {
         preferences.mode = mode;
+        mirror?.share();
       },
       zoom: kZoom,
       brush: {
@@ -145,6 +152,20 @@ export class PixelArtEditor {
     if (features.starterRegion) {
       selectStarterRegion(canvas);
     }
+    const shared = new ViewMirror({
+      room: target.room,
+      panel
+    });
+    mirror = shared;
+    following.push(() => shared.dispose());
+    const presenceStack = document.querySelector("jolly-presence-stack");
+    if (presenceStack !== null) {
+      const peers = new RoomPeers(target.room);
+      following.push(
+        bindPeerStack(presenceStack, peers, (clientId) => shared.showPeer(clientId)),
+        () => peers.dispose()
+      );
+    }
 
     return new PixelArtEditor({
       panel,
@@ -154,6 +175,7 @@ export class PixelArtEditor {
       target,
       tabs,
       preferences,
+      following,
       consoleFeatures: pixelArtConsole(commands, {
         keyBindingSettings,
         uvNets
@@ -164,6 +186,7 @@ export class PixelArtEditor {
   readonly #scope: PanelScope;
   readonly #consoleFeatures: RegistrationHandle;
   readonly #preferences: EditorPreferences;
+  readonly #following: Array<() => void>;
 
   readonly ready: Promise<void>;
   readonly runtime: Runtime | null;
@@ -182,6 +205,7 @@ export class PixelArtEditor {
     this.#scope = parts.scope;
     this.#consoleFeatures = parts.consoleFeatures;
     this.#preferences = parts.preferences;
+    this.#following = parts.following;
     this.#activatePreferences();
     this.panel.addEventListener("texture-change", this.#activatePreferences);
     this.panel.addEventListener(
@@ -193,6 +217,9 @@ export class PixelArtEditor {
   }
 
   dispose(): void {
+    for (const release of this.#following.splice(0)) {
+      release();
+    }
     this.panel.removeEventListener("texture-change", this.#activatePreferences);
     this.#preferences.dispose();
     this.panel.removeEventListener(

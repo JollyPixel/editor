@@ -22,6 +22,11 @@ export interface CodePoint {
   readonly visualColumn: number;
 }
 
+export interface CodeScroll {
+  readonly line: number;
+  readonly column: number;
+}
+
 export interface CodeLayout {
   readonly lines: TextLines;
   top(line: number): string;
@@ -74,6 +79,33 @@ export class CodeViewport implements ReactiveController {
       const width = this.#elements.probe()?.getBoundingClientRect().width ?? 0;
       this.#charWidth = width / kProbeLength;
       this.schedule();
+    }
+  }
+
+  get scroll(): CodeScroll {
+    const scroller = this.#elements.scroller();
+    if (scroller === null) {
+      return {
+        line: 0,
+        column: 0
+      };
+    }
+
+    return {
+      line: Math.round(scroller.scrollTop / kLineHeight),
+      column: this.#charWidth === 0 ?
+        0 :
+        Math.round(scroller.scrollLeft / this.#charWidth)
+    };
+  }
+
+  set scroll(
+    value: CodeScroll
+  ) {
+    const scroller = this.#elements.scroller();
+    if (scroller !== null) {
+      scroller.scrollTop = lineTop(value.line);
+      scroller.scrollLeft = value.column * this.#charWidth;
     }
   }
 
