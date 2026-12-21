@@ -1,166 +1,69 @@
 # Peer selection and hover
 
-`PeerHighlights` holds what remote peers select and hover, separate from the
-local state of [`MeshHighlight`](./index.md). It does not require a network
-library. Feed it from a test, another transport, or the optional
-`@jolly-pixel/three/network` entry point.
-
-Every client must register the same object ids before remote state can render.
-
-## PeerHighlights
+`PeerHighlights` holds what remote peers select and hover. [`MeshHighlight`](./index.md) creates one as `highlight.peers` and draws it.
 
 ```ts
-import { PeerHighlights } from "@jolly-pixel/three";
-
-const peers = new PeerHighlights();
-
-peers.select("peer-a", "crate");
-peers.hover("peer-b", "crate");
-
-peers.selectors("crate");    // ["peer-a"]
-peers.peerColor("peer-a");   // stable color for this peer id
+highlight.peers.select("peer-a", "crate");
+highlight.peers.hover("peer-b", "building");
 ```
 
-Each peer has at most one selected id and one hovered id. Pass `null` to clear
-one of them. When several peers mark one object, the earliest one comes first.
+Feed it from any transport, or use [`PeerHighlightSync`](../network/selection.md) with `@jolly-pixel/network`. Every client must register the same object ids.
 
-```ts
-class PeerHighlights extends EventTarget {
-  constructor(options?: { colorAllocator?: PeerColorAllocator });
+## Methods
 
-  select(peerId: string, objectId: string | null): void;
-  hover(peerId: string, objectId: string | null): void;
-  mark(
-    role: HighlightIndicatorRole,
-    peerId: string,
-    objectId: string | null
-  ): void;
-  removePeer(peerId: string): void;
+### select(peerId, objectId): void
 
-  selectedObject(peerId: string): string | null;
-  hoveredObject(peerId: string): string | null;
-  selectors(objectId: string): readonly string[];
-  hoverers(objectId: string): readonly string[];
-  selectedObjectIds(): readonly string[];
-  hoveredObjectIds(): readonly string[];
-  peerColor(peerId: string): string;
+### hover(peerId, objectId): void
 
-  dispose(): void;
-}
-```
-
-### mark(role, peerId, objectId): void
-
-Sets the peer's `"selection"` or `"hover"` mark. `select()` and `hover()` call
-it with their role.
+Each peer has at most one selected and one hovered object. `null` clears it.
 
 ### removePeer(peerId): void
 
-Clears the peer's selection and hover, then releases its color once.
+Clears both marks and releases the peer's color.
 
-### dispose(): void
+### selectedObject(peerId): string | null
 
-Clears every mark without releasing colors.
+### hoveredObject(peerId): string | null
 
-### Events
+### selectors(objectId): readonly string[]
 
-Every change dispatches a `change` `CustomEvent`. A repeated value dispatches
-nothing.
+### hoverers(objectId): readonly string[]
 
-```ts
-interface PeerHighlightChangeEventDetail {
-  peerId: string;
-  role: "selection" | "hover";
-  objectId: string | null;
-  previousObjectId: string | null;
-}
-```
+Return the peers on an object, earliest first.
 
-### Color allocator
+### peerColor(peerId): string
 
-The default allocator, exported as `createDefaultColorAllocator()`, hashes peer
-ids across eight colors and never releases. Supply your own to share a palette
-with the rest of the application:
+## Events
+
+`change` fires when a mark changes, with `{ peerId, role, objectId, previousObjectId }` in `detail`. `role` is `"selection"` or `"hover"`.
+
+## Colors
+
+By default, each peer gets one of eight colors from its id. To use the colors of your presence list instead:
 
 ```ts
-interface PeerColorAllocator {
-  peerColor(peerId: string): string;
-  release(peerId: string): void;
-}
-```
-
-`createListedColorAllocator(peers)` gives each peer the `color` of its entry
-in `peers()`, matched by `clientId` and read again on every lookup. A peer
-missing from the list gets `#ffffff`.
-
-```ts
-new PeerHighlights({
-  colorAllocator: createListedColorAllocator(() => presence.peers)
-});
-```
-
-## Draw peer indicators
-
-`MeshHighlight` creates a `PeerHighlights` as `highlight.peers` and renders it
-with the same priority rules as local state:
-
-```ts
-import { MeshHighlight } from "@jolly-pixel/three";
-
-const highlight = new MeshHighlight({
+new MeshHighlight({
   renderer,
   scene,
   camera,
-  chips: true
-});
-highlight.register("crate", crateMesh);
-
-highlight.peers.select("peer-a", "crate");
-highlight.peers.hover("peer-b", "crate");
-
-renderer.setAnimationLoop(() => {
-  highlight.update();
-  highlight.render();
+  peers: new PeerHighlights({
+    colorAllocator: createListedColorAllocator(() => presence.peers)
+  })
 });
 ```
 
-The resolver emits one indicator per object, in this priority order:
+Peers are matched by `clientId`. For anything else, implement `PeerColorAllocator`.
 
-1. Local selection.
-2. Peer selection, colored after the earliest selector.
-3. Local hover or emphasis.
-4. Peer hover, colored after the earliest hoverer.
+## Culling
 
-Every mode applies the same order.
-
-## Cull remote indicators
-
-`highlight.visibility` drops peer indicators outside the camera frustum or
-beyond `maxDistance`. Local selection and hover are never culled. `update()`
-re-evaluates it; call it once per frame.
+Peer highlights outside the camera view are not drawn. `maxDistance` (`Infinity`) also drops the distant ones:
 
 ```ts
 highlight.visibility!.maxDistance = 40;
-highlight.visibility!.camera = otherCamera;
 ```
 
-`maxDistance` defaults to `Infinity`, leaving frustum culling enabled. Pass
-`visibility: false` to the constructor to disable culling; the property is then
-`null`.
+Pass `visibility: false` to `MeshHighlight` to disable culling.
 
-## Show multiple selectors
+## Chips
 
-An indicator shows one peer color. `highlight.chips` adds billboard chips above
-an object selected by several peers: up to three peer colors, then a `+N`
-badge. Chips are off unless `chips: true` is passed; `enabled` is writable.
-
-```ts
-highlight.chips.enabled = true;
-```
-
-Culled objects show no chips.
-
-## Network transport
-
-`PeerHighlights` accepts any transport. For the optional `@jolly-pixel/network`
-adapter, see [network selection sync](../network/selection.md).
+A highlight shows the color of one peer. Pass `chips: true`, or set `highlight.chips.enabled`, to show a badge per peer above an object selected by several.
