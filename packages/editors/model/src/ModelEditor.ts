@@ -6,6 +6,7 @@ import {
 import {
   EditorRuntime,
   bindPeerStack,
+  mirrorPanes,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
@@ -116,6 +117,7 @@ export class ModelEditor {
       const { sceneManager } = runtime.world;
       teardown.defer(() => sceneManager.unloadScene(scene));
       await editorRuntime.load(scene);
+      teardown.defer(mirrorPanes({ room: target.room }));
       const presenceStack = document.querySelector("jolly-presence-stack");
       if (presenceStack !== null) {
         teardown.defer(bindPeerStack(

@@ -16,6 +16,7 @@ import {
 import {
   EditorRuntime,
   followKeyBindings,
+  mirrorPanes,
   type AssetLease,
   type EditorSession,
   type HostLogger,
@@ -147,6 +148,7 @@ export class SceneEditor {
       });
       const { sceneManager } = editorRuntime.runtime.world;
       teardown.defer(() => sceneManager.unloadScene(scene));
+      teardown.defer(mirrorPanes({ room: target.room }));
       await editorRuntime.load(scene);
 
       const editing = await context.logger.step("scene", () => scene.ready);

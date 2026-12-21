@@ -1,9 +1,11 @@
 // Import Third-party Dependencies
 import {
   bindPeerStack,
+  mirrorPanes,
   type EditorRuntime,
   type EditorToolbarSources,
-  type HostLogger
+  type HostLogger,
+  type PaneMirrorOptions
 } from "@jolly-pixel/editor.host";
 import {
   CANVAS_HOVER_CHANGE_EVENT,
@@ -170,9 +172,14 @@ export class EditorShell {
   }
 
   adoptEditing(
-    editing: ModelEditing
+    editing: ModelEditing,
+    room: PaneMirrorOptions["room"]
   ): void {
     this.#editing = editing;
+    this.#disposables.push(mirrorPanes({
+      room,
+      layout: this.#layout
+    }));
     for (const element of this.#attached) {
       if (element.matches(":defined")) {
         void element.attach(editing);

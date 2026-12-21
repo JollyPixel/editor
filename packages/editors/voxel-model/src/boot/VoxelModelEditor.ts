@@ -161,7 +161,7 @@ export class VoxelModelEditor {
       "scene",
       () => scene.ready
     );
-    shell.adoptEditing(editing);
+    shell.adoptEditing(editing, target.room);
 
     const detachProfiler = editorRuntime.profiler.attach({
       logger: context.logger
