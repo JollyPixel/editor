@@ -159,6 +159,53 @@ describe("PeerFrustums", () => {
     );
   });
 
+  test("follows the connection of the person that shares a camera, not their other ones", (context) => {
+    const measured = { width: 0 };
+    const blankContext = new Proxy({}, {
+      get: () => () => measured
+    });
+    context.mock.method(
+      HTMLCanvasElement.prototype,
+      "getContext",
+      () => blankContext
+    );
+    const follow = new PeerFollow();
+    const room = new FakeRoom({ id: "voxel-map:test" });
+    const world = new Systems.HeadlessWorld({
+      graph: new ThreeSceneGraph()
+    });
+    const landed: number[] = [];
+    const frustums = new PeerFrustums(world.createActor("peers"), {
+      room,
+      camera: new THREE.PerspectiveCamera(),
+      teleport: (pose) => landed.push(pose.position.x),
+      visibility: visibleEditor(),
+      follow
+    });
+    frustums.awake();
+    for (const clientId of ["scene-tab", "map-tab"]) {
+      room.peers.set(clientId, {
+        clientId,
+        role: "editor",
+        profile: { username: "Ada", peerId: "ada" },
+        presence: {}
+      });
+      room.emit("peer-joined", { clientId });
+    }
+
+    follow.personId = "ada";
+    frustums.update(0);
+    room.patchPeerPresence("map-tab", {
+      frustum: {
+        position: { x: 50, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 }
+      }
+    });
+    frustums.update(0);
+
+    assert.deepEqual(landed, [50]);
+  });
+
   test("tells the page it mirrors a view while it is awake", () => {
     const follow = new PeerFollow();
     const world = new Systems.HeadlessWorld({

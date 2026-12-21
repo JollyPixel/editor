@@ -32,7 +32,7 @@ function createPointer(
     height
   } as DOMRect;
   surface.getBoundingClientRect = () => rect;
-  const followed = new FollowedPeer(room, follow);
+  const followed = new FollowedPeer(room, { follow });
   const pointer = new PeerPointer({
     room,
     surface,

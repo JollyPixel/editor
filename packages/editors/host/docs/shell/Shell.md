@@ -128,8 +128,14 @@ followed.dispose();
 
 `watch()` gives the client id at once, then on every change; it is `null`
 while nobody is followed or the person is not in the room. `clientId` reads
-it. The second constructor argument is the `PeerFollow` to read,
-`PeerFollow.page` by default.
+it. The second constructor argument takes two options:
+
+- `follow`: the `PeerFollow` to read, `PeerFollow.page` by default.
+- `publishing`: the presence key of what is followed. A person can have
+  several connections in a room, one per editor that loads the asset. The one
+  whose presence holds that key is named, and the name moves when another one
+  starts publishing it. Without the key, or while none publishes it, the
+  first connection is named and kept.
 
 `PeerWatchers` publishes the followed connection under the `watching`
 presence key and reads who follows whom in the room:

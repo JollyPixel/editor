@@ -201,7 +201,11 @@ The editors without a camera mirror this instead:
 - `StudioSession.followPeer()` posts `jolly-follow-peer` to a frame.
   `StandaloneEditor` writes it to `PeerFollow.page`. `FollowedPeer`
   (`editors/host/src/shell`) resolves that person to their connection in the
-  editor's room. An editor left behind is told to stop following at once.
+  editor's room. A person has one connection there per editor that loads
+  the asset (a scene showing a voxel map is in the map's room): it takes the
+  one that publishes what is followed, the camera pose for `ViewFollow` and
+  the mirror key for `PeerMirror`. An editor left behind is told to stop
+  following at once.
 - `PeerFrustums` creates a `ViewFollow` (`editors/host/src/viewport`),
   which lands on the followed camera, then glides to each new pose
   (`CameraChase.ts`). Each 3D editor gives it its `teleport` as an option;

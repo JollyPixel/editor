@@ -17,6 +17,7 @@ import { ViewFollow } from "./ViewFollow.ts";
 import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
+const kPoseKey = "frustum";
 const kHideWithin = 1.5;
 const kFadeWithin = 5;
 
@@ -54,6 +55,7 @@ export class PeerFrustums extends ActorComponent {
     this.#follow = options.follow ?? PeerFollow.page;
     this.#sync = new PeerFrustumSync({
       room: options.room,
+      presenceKey: kPoseKey,
       parent: this.actor.world.sceneManager.graph.scene,
       color: peerProfileColor,
       hideWithin: kHideWithin,
@@ -77,6 +79,7 @@ export class PeerFrustums extends ActorComponent {
       room: this.#room,
       surface: this.actor.world.renderer.canvas,
       teleport: this.#teleport,
+      poseKey: kPoseKey,
       follow: this.#follow,
       onChange: this.#onFollowChange
     });

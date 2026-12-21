@@ -50,15 +50,19 @@ export class PeerMirror<TState> {
     this.#local = options.local;
     this.#adopt = options.adopt;
     this.#release = options.release;
+    const key = options.key ?? kPresenceKey;
     this.#channel = new PresenceChannel(options.room, {
-      key: options.key ?? kPresenceKey,
+      key,
       decode: options.decode,
       equals: (left, right) => JSON.stringify(left) === JSON.stringify(right)
     });
     this.#channel.on("change", this.#onPeerChange);
     this.#unsubscribeLocal = this.#local.subscribe(this.#publishLocal);
     this.#publishLocal();
-    this.#followed = new FollowedPeer(options.room, options.follow);
+    this.#followed = new FollowedPeer(options.room, {
+      follow: options.follow,
+      publishing: key
+    });
     this.#followed.watch(this.#onFollowed, this.#mirroring.signal);
   }
 

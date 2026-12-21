@@ -14,7 +14,7 @@ describe("PeerWatchers", () => {
   test("publishes the connection it follows, and withdraws it when following stops", () => {
     const room = new FakeRoom();
     const follow = new PeerFollow();
-    const watchers = new PeerWatchers(room, new FollowedPeer(room, follow));
+    const watchers = new PeerWatchers(room, new FollowedPeer(room, { follow }));
     room.addPeer("client-7", { profile: { username: "Ada", peerId: "ada" } });
 
     follow.personId = "ada";
@@ -29,7 +29,7 @@ describe("PeerWatchers", () => {
 
   test("lists who watches whom, and says when the local connection is watched", () => {
     const room = new FakeRoom();
-    const watchers = new PeerWatchers(room, new FollowedPeer(room, new PeerFollow()));
+    const watchers = new PeerWatchers(room, new FollowedPeer(room, { follow: new PeerFollow() }));
     const seen: boolean[] = [];
     watchers.watch(() => seen.push(watchers.watched), new AbortController().signal);
 

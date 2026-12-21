@@ -107,6 +107,19 @@ describe("PeerMirror", () => {
     assert.deepEqual(adopted, ["select", "fill"]);
   });
 
+  test("adopts from the connection of the followed person that shares a state", () => {
+    const { room, follow, adopted } = createMirror();
+    room.addPeer("scene-tab", { profile: { username: "Ada", peerId: "ada" } });
+    room.addPeer("map-tab", {
+      profile: { username: "Ada", peerId: "ada" },
+      presence: { mirror: { tool: "select" } }
+    });
+
+    follow.personId = "ada";
+
+    assert.deepEqual(adopted, ["select"]);
+  });
+
   test("hands back the state held before following once it stops", () => {
     const { room, follow, released } = createMirror();
     room.addPeer("client-7", {
