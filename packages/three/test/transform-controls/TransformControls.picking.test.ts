@@ -197,10 +197,8 @@ describe("gesture lifecycle", () => {
 
   test("detaches and disposes owned geometry and materials once", () => {
     const harness = createHarness();
-    const visual = harness.handle("x-positive").getObjectByName(
-      "transform-handle-visual"
-    ) as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    const disposals = watchDisposal(visual.geometry, visual.material);
+    const [batch] = harness.batches();
+    const disposals = watchDisposal(batch.geometry, batch.material);
 
     harness.controls.dispose();
     harness.controls.dispose();

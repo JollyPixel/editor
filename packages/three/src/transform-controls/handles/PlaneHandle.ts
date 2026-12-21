@@ -9,10 +9,10 @@ import {
 import type { ResolvedPlanes } from "../appearance.ts";
 import type { TransformMode } from "../types.ts";
 import { createPlaneHandleGeometry } from "./geometry.ts";
+import type { GizmoView } from "./GizmoElement.ts";
 import {
   GizmoHandle,
-  type GizmoHandleStyle,
-  type GizmoView
+  type GizmoHandleStyle
 } from "./GizmoHandle.ts";
 import { PLANE_AXES } from "./handleId.ts";
 

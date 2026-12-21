@@ -10,6 +10,11 @@ import {
   type TransformControlsOptions,
   type TransformMode
 } from "#src/index.ts";
+import { GizmoBatch } from "#src/transform-controls/handles/GizmoBatch.ts";
+import { GizmoElement } from "#src/transform-controls/handles/GizmoElement.ts";
+import { GizmoHandle } from "#src/transform-controls/handles/GizmoHandle.ts";
+import { PART_ATTRIBUTE } from "#src/transform-controls/handles/gizmoMaterial.ts";
+import type { GizmoPart } from "#src/transform-controls/handles/GizmoPart.ts";
 import {
   createPointerTarget,
   pointerAt
@@ -31,7 +36,9 @@ export interface ControlsHarness {
   element: HTMLElement;
   target: THREE.Object3D;
   controls: TransformControls;
-  handle(key: string, mode?: TransformMode): THREE.Object3D;
+  handle(key: string, mode?: TransformMode): GizmoHandle;
+  batches(): GizmoBatch[];
+  drawnParts(): GizmoPart[];
   pointOnHandle(key: string, mode?: TransformMode): THREE.Vector3;
   pointOnRing(key: string): THREE.Vector3;
   gizmoScale(): number;
@@ -78,14 +85,38 @@ export function createHarness(
     handle(
       key,
       mode = controls.mode
-    ): THREE.Object3D {
+    ): GizmoHandle {
       const name = key === "center"
         ? "transform-handle-center"
         : `transform-handle-${mode}-${key}`;
       const found = controls.helper.getObjectByName(name);
-      assert.ok(found, `missing ${name}`);
+      assert.ok(found instanceof GizmoHandle, `missing ${name}`);
 
       return found;
+    },
+    batches(): GizmoBatch[] {
+      scene.updateMatrixWorld(true);
+
+      return controls.helper.children.filter(
+        (child): child is GizmoBatch => child instanceof GizmoBatch &&
+          child.visible
+      );
+    },
+    drawnParts(): GizmoPart[] {
+      const [{ geometry }] = harness.batches();
+      const parts = controls.helper.children
+        .filter((child) => child instanceof GizmoElement)
+        .filter(({ modes }) => modes.includes(controls.mode))
+        .flatMap((element) => element.parts);
+      const index = geometry.getIndex();
+      assert.ok(index);
+      const slots = geometry.getAttribute(PART_ATTRIBUTE);
+      const drawn = new Set<GizmoPart>();
+      for (let at = 0; at < geometry.drawRange.count; at++) {
+        drawn.add(parts[slots.getX(index.getX(at))]);
+      }
+
+      return [...drawn];
     },
     pointOnHandle(
       key,

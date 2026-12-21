@@ -7,7 +7,6 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
-  type ControlsHarness,
   assertClose,
   createHarness
 } from "./harness.ts";
@@ -15,37 +14,13 @@ import {
 // CONSTANTS
 const kPlaneKeys = ["plane-xy", "plane-xz", "plane-yz"];
 
-type PlaneMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-type PlanePart = "visual" | "border" | "picker";
-
-function findPart(
-  harness: ControlsHarness,
-  key: string,
-  name: PlanePart
-): PlaneMesh | undefined {
-  return harness
-    .handle(key)
-    .getObjectByName(`transform-handle-${name}`) as PlaneMesh | undefined;
-}
-
-function part(
-  harness: ControlsHarness,
-  key: string,
-  name: PlanePart
-): PlaneMesh {
-  const mesh = findPart(harness, key, name);
-  assert.ok(mesh, `missing ${key} ${name}`);
-
-  return mesh;
-}
-
 function bounds(
-  mesh: PlaneMesh
+  geometry: THREE.BufferGeometry
 ): THREE.Box3 {
-  mesh.geometry.computeBoundingBox();
-  assert.ok(mesh.geometry.boundingBox);
+  geometry.computeBoundingBox();
+  assert.ok(geometry.boundingBox);
 
-  return mesh.geometry.boundingBox;
+  return geometry.boundingBox;
 }
 
 describe("plane handles", () => {
@@ -60,7 +35,7 @@ describe("plane handles", () => {
       });
 
       for (const key of kPlaneKeys) {
-        const box = bounds(part(harness, key, "visual"));
+        const box = bounds(harness.handle(key).visual.geometry);
         assertClose(box.min.x, 0.03, `${key} inner x`);
         assertClose(box.min.y, 0.03, `${key} inner y`);
         assertClose(box.max.x, 0.03 + size, `${key} outer x`);
@@ -129,7 +104,7 @@ describe("plane handles", () => {
     for (const { appearance, inset } of cases) {
       const harness = createHarness({ appearance });
       assertClose(
-        bounds(part(harness, "plane-xy", "visual")).min.x,
+        bounds(harness.handle("plane-xy").visual.geometry).min.x,
         inset,
         JSON.stringify(appearance)
       );
@@ -150,8 +125,10 @@ describe("plane handles", () => {
 
   test("grows the picker away from the axes only", () => {
     const harness = createHarness();
-    const visual = bounds(part(harness, "plane-xy", "visual"));
-    const picker = bounds(part(harness, "plane-xy", "picker"));
+    const plane = harness.handle("plane-xy");
+    assert.ok(plane.picker);
+    const visual = bounds(plane.visual.geometry);
+    const picker = bounds(plane.picker.geometry);
 
     assertClose(picker.min.x, visual.min.x, "inner x");
     assertClose(picker.min.y, visual.min.y, "inner y");
@@ -163,11 +140,10 @@ describe("plane handles", () => {
 
   test("borders the two outer edges with an opaque strip", () => {
     const harness = createHarness();
-    const visual = part(harness, "plane-xy", "visual");
+    const { visual } = harness.handle("plane-xy");
 
-    assert.equal(findPart(harness, "plane-xy", "border"), undefined);
-    assert.equal(visual.material.side, THREE.DoubleSide);
-    assert.equal(visual.material.opacity, 1);
+    assert.equal(visual.side, THREE.DoubleSide);
+    assert.equal(visual.opacity, 1);
 
     const position = visual.geometry.getAttribute("position");
     const color = visual.geometry.getAttribute("color");
@@ -182,7 +158,7 @@ describe("plane handles", () => {
     }
 
     harness.send("pointermove", harness.pointOnHandle("plane-xy"));
-    assert.equal(visual.material.color.getHexString(), "ffd452");
+    assert.equal(visual.color.getHexString(), "ffd452");
 
     harness.controls.dispose();
   });
@@ -196,7 +172,7 @@ describe("plane handles", () => {
       }
     });
 
-    assert.equal(part(harness, "plane-xy", "visual").material.opacity, 0.3);
+    assert.equal(harness.handle("plane-xy").visual.opacity, 0.3);
 
     harness.controls.dispose();
   });
@@ -217,7 +193,7 @@ describe("plane handles", () => {
       appearance: { axes }
     });
     assert.equal(
-      part(normal, "plane-xy", "visual").material.color.getHexString(),
+      normal.handle("plane-xy").visual.color.getHexString(),
       "0000ff"
     );
     normal.controls.dispose();
@@ -231,7 +207,7 @@ describe("plane handles", () => {
       }
     });
     const colors = kPlaneKeys.map(
-      (key) => part(blend, key, "visual").material.color.getHexString()
+      (key) => blend.handle(key).visual.color.getHexString()
     );
     assert.deepEqual(colors, ["ffff00", "ff00ff", "00ffff"]);
     blend.controls.dispose();

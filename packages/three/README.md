@@ -50,6 +50,21 @@ Exported from `@jolly-pixel/three/network`. Requires the optional `@jolly-pixel/
 - [Peer frustums](docs/network/frustums.md): shows where peers are looking from.
 - [PeerHighlightSync](docs/network/selection.md): shares selection and hover.
 
+## 🧪 Benchmarks
+
+Measures what each component adds to a frame, in Chromium with WebGPU: draw
+calls, triangles, CPU time with a still and an orbiting camera, and GPU time.
+
+```bash
+pnpm --filter @jolly-pixel/three bench
+pnpm --filter @jolly-pixel/three bench --task TransformControls --samples 25
+```
+
+Times are medians of paired frames with and without the component. The
+`Control` row adds nothing, so its value shows the noise. Compare numbers from
+one machine only, with no other GPU-heavy application open. `--json` prints
+JSON.
+
 ## ✨ Contributors guide
 
 If you are a developer **looking to contribute** to the project, you must first read the [CONTRIBUTING][contributing] guide.

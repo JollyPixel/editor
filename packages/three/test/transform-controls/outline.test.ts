@@ -9,13 +9,15 @@ import {
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { OUTLINE_NORMAL_ATTRIBUTE } from "#src/transform-controls/handles/materials.ts";
-import { createOutlineGeometry } from "#src/transform-controls/handles/outline.ts";
+import {
+  createOutlineGeometry,
+  OUTLINE_OFFSET_ATTRIBUTE
+} from "#src/transform-controls/handles/outline.ts";
 
-function miters(
+function offsets(
   geometry: THREE.BufferGeometry
 ): THREE.Vector3[] {
-  const attribute = geometry.getAttribute(OUTLINE_NORMAL_ATTRIBUTE);
+  const attribute = geometry.getAttribute(OUTLINE_OFFSET_ATTRIBUTE);
 
   return Array.from(
     { length: attribute.count },
@@ -25,9 +27,9 @@ function miters(
 
 describe("createOutlineGeometry", () => {
   test("offsets every face of a hard corner by the same distance", () => {
-    const outline = createOutlineGeometry(new THREE.BoxGeometry(2, 1, 3));
+    const outline = createOutlineGeometry(new THREE.BoxGeometry(2, 1, 3), 1);
 
-    for (const miter of miters(outline)) {
+    for (const miter of offsets(outline)) {
       for (const axis of ["x", "y", "z"] as const) {
         assert.ok(
           Math.abs(Math.abs(miter[axis]) - 1) < 0.1,
@@ -38,10 +40,10 @@ describe("createOutlineGeometry", () => {
   });
 
   test("keeps unit radial offsets on a smooth surface", () => {
-    const outline = createOutlineGeometry(new THREE.SphereGeometry(1, 24, 16));
+    const outline = createOutlineGeometry(new THREE.SphereGeometry(1, 24, 16), 1);
     const position = outline.getAttribute("position");
 
-    miters(outline).forEach((miter, index) => {
+    offsets(outline).forEach((miter, index) => {
       const radial = new THREE.Vector3()
         .fromBufferAttribute(position, index)
         .normalize();
@@ -52,10 +54,20 @@ describe("createOutlineGeometry", () => {
   });
 
   test("limits the spike of a sharp tip", () => {
-    const outline = createOutlineGeometry(new THREE.ConeGeometry(0.1, 2, 12));
+    const outline = createOutlineGeometry(new THREE.ConeGeometry(0.1, 2, 12), 1);
 
-    for (const miter of miters(outline)) {
+    for (const miter of offsets(outline)) {
       assert.ok(miter.length() <= 2 + 1e-6);
     }
+  });
+
+  test("scales the offsets by the outline width", () => {
+    const geometry = new THREE.BoxGeometry(2, 1, 3);
+    const thin = offsets(createOutlineGeometry(geometry, 1));
+    const wide = offsets(createOutlineGeometry(geometry, 3));
+
+    wide.forEach((offset, index) => {
+      assert.ok(offset.distanceTo(thin[index].multiplyScalar(3)) < 1e-5);
+    });
   });
 });

@@ -16,14 +16,15 @@ import {
   resolveDirections
 } from "./appearance.ts";
 import { positive } from "./validation.ts";
-import { AxisBatch } from "./handles/AxisBatch.ts";
 import { AxisHandle } from "./handles/AxisHandle.ts";
 import { CenterHandle } from "./handles/CenterHandle.ts";
 import { createAxisHandleGeometry } from "./handles/geometry.ts";
+import { GizmoBatch } from "./handles/GizmoBatch.ts";
 import type {
-  GizmoHandle,
+  GizmoElement,
   GizmoView
-} from "./handles/GizmoHandle.ts";
+} from "./handles/GizmoElement.ts";
+import type { GizmoHandle } from "./handles/GizmoHandle.ts";
 import {
   PLANE_AXES,
   sameHandle
@@ -65,11 +66,10 @@ export class TransformGizmo extends THREE.Object3D {
   };
   #options: TransformGizmoAppearanceOptions = {};
   #appearance: ResolvedAppearance = resolveAppearance({});
-  #builtModes = new Set<TransformMode>();
-  #axisBatches: AxisBatch[] = [];
+  #batches = new Map<TransformMode, GizmoBatch>();
+  #elements: GizmoElement[] = [];
   #handles: GizmoHandle[] = [];
   #handleByPicker = new Map<THREE.Object3D, GizmoHandle>();
-  #silhouette: SilhouetteRing | null = null;
   #hovered: GizmoHandle | null = null;
   #active: GizmoHandle | null = null;
   #origin = new THREE.Vector3();
@@ -299,10 +299,8 @@ export class TransformGizmo extends THREE.Object3D {
 
     this.matrixWorldNeedsUpdate = true;
     this.#faceCamera();
-    for (const batch of this.#axisBatches) {
-      batch.sync();
-    }
     super.updateMatrixWorld(force);
+    this.#batches.get(this.#mode)?.sync();
   }
 
   override dispose(): void {
@@ -318,13 +316,12 @@ export class TransformGizmo extends THREE.Object3D {
     for (const handle of this.#handles.splice(0)) {
       handle.dispose();
     }
-    for (const batch of this.#axisBatches.splice(0)) {
+    for (const batch of this.#batches.values()) {
       batch.dispose();
     }
+    this.#batches.clear();
     this.#handleByPicker.clear();
-    this.#silhouette?.dispose();
-    this.#silhouette = null;
-    this.#builtModes.clear();
+    this.#elements = [];
     this.clear();
   }
 
@@ -346,28 +343,28 @@ export class TransformGizmo extends THREE.Object3D {
       .getWorldQuaternion(view.cameraQuaternion)
       .premultiply(kFrameInverse);
 
-    for (const handle of this.#handles) {
-      handle.visible = this.#enabled(handle) && handle.face(view);
+    for (const element of this.#elements) {
+      element.visible = this.#enabled(element) && element.face(view);
     }
-    this.#silhouette?.face(view);
   }
 
   #applyVisibility(): void {
-    for (const handle of this.#handles) {
-      handle.visible = this.#enabled(handle);
+    for (const [mode, batch] of this.#batches) {
+      if (mode !== this.#mode) {
+        batch.visible = false;
+      }
     }
-    if (this.#silhouette !== null) {
-      this.#silhouette.visible = this.#mode === "rotate" &&
-        !this.#isolating();
+    for (const element of this.#elements) {
+      element.visible = this.#enabled(element);
     }
   }
 
   #enabled(
-    handle: GizmoHandle
+    element: GizmoElement
   ): boolean {
-    return handle.modes.includes(this.#mode) &&
-      handle.axes.every((axis) => this.#axes[axis]) &&
-      (!this.#isolating() || handle === this.#active);
+    return element.modes.includes(this.#mode) &&
+      element.axes.every((axis) => this.#axes[axis]) &&
+      (!this.#isolating() || element === this.#active);
   }
 
   #isolating(): boolean {
@@ -395,7 +392,7 @@ export class TransformGizmo extends THREE.Object3D {
     if (
       this.#target === null ||
       this.#disposed ||
-      this.#builtModes.has(mode)
+      this.#batches.has(mode)
     ) {
       return;
     }
@@ -407,11 +404,26 @@ export class TransformGizmo extends THREE.Object3D {
       this.#createAxisHandles(mode);
       this.#createPlaneHandles(mode);
     }
-    if (this.#builtModes.size === 0) {
+    if (this.#batches.size === 0) {
       this.#createCenterHandle();
     }
-    this.#builtModes.add(mode);
+    this.#batchElements(mode);
     this.#paintStates();
+  }
+
+  #batchElements(
+    mode: TransformMode
+  ): void {
+    const { depthTest, renderOrder } = this.#appearance;
+    const batch = new GizmoBatch({
+      elements: this.#elements.filter(
+        (element) => element.modes.includes(mode)
+      ),
+      depthTest,
+      renderOrder
+    });
+    this.#batches.set(mode, batch);
+    this.add(batch);
   }
 
   #createCenterHandle(): void {
@@ -428,12 +440,7 @@ export class TransformGizmo extends THREE.Object3D {
     const appearance = this.#appearance;
     const { style } = appearance;
     if (appearance.rings.frontOnly) {
-      this.#silhouette = new SilhouetteRing({
-        rings: appearance.rings,
-        depthTest: style.depthTest,
-        renderOrder: style.renderOrder
-      });
-      this.add(this.#silhouette);
+      this.#addElement(new SilhouetteRing(appearance.rings));
     }
 
     for (const axis of AXES) {
@@ -491,7 +498,6 @@ export class TransformGizmo extends THREE.Object3D {
     mode: "translate" | "scale"
   ): void {
     const appearance = this.#appearance;
-    const handles: AxisHandle[] = [];
     for (const axis of AXES) {
       const {
         excluded,
@@ -504,7 +510,7 @@ export class TransformGizmo extends THREE.Object3D {
       }
 
       for (const direction of resolveDirections(directions)) {
-        const handle = new AxisHandle({
+        this.#register(new AxisHandle({
           mode,
           axis,
           direction,
@@ -515,18 +521,8 @@ export class TransformGizmo extends THREE.Object3D {
           pickerRadius: appearance.pickerRadius,
           pickerLengthScale: appearance.pickerLengthScale,
           style: appearance.style
-        });
-
-        this.#register(handle);
-        handles.push(handle);
+        }));
       }
-    }
-
-    const shapes = AXES.map((axis) => appearance.axes[axis].shapes[mode]);
-    if (handles.length > 1 && shapes.every((shape) => shape === shapes[0])) {
-      const batch = new AxisBatch(handles);
-      this.#axisBatches.push(batch);
-      this.add(batch);
     }
   }
 
@@ -537,7 +533,14 @@ export class TransformGizmo extends THREE.Object3D {
     if (handle.picker !== null) {
       this.#handleByPicker.set(handle.picker, handle);
     }
-    this.add(handle);
+    this.#addElement(handle);
+  }
+
+  #addElement(
+    element: GizmoElement
+  ): void {
+    this.#elements.push(element);
+    this.add(element);
   }
 
   #findHandle(
@@ -557,9 +560,10 @@ export class TransformGizmo extends THREE.Object3D {
     const fade = this.#hovered === null && this.#active === null
       ? this.#appearance.idleOpacity
       : 1;
-    this.#silhouette?.fade(fade);
+    for (const element of this.#elements) {
+      element.fade(fade);
+    }
     for (const handle of this.#handles) {
-      handle.fade(fade);
       if (handle === this.#active) {
         handle.state = "active";
       }

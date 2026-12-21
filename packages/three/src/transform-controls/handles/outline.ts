@@ -1,16 +1,9 @@
 // Import Third-party Dependencies
-import * as THREE from "three/webgpu";
+import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
-// Import Internal Dependencies
-import type { ResolvedOutline } from "../appearance.ts";
-import {
-  createOutlineMaterial,
-  type FrontClip,
-  OUTLINE_NORMAL_ATTRIBUTE
-} from "./materials.ts";
-
 // CONSTANTS
+export const OUTLINE_OFFSET_ATTRIBUTE = "outlineOffset";
 const kMiterLimit = 2;
 const kRegularization = 0.02;
 const kDegenerateArea = 1e-12;
@@ -26,41 +19,9 @@ const kFaceNormal = new THREE.Vector3();
 const kMiter = new THREE.Vector3();
 const kSystem = new THREE.Matrix3();
 
-export interface HandleOutlineOptions {
-  outline: ResolvedOutline;
-  depthTest: boolean;
-  renderOrder: number;
-  clip?: FrontClip;
-}
-
-export type HandleOutlineMesh = THREE.Mesh<
-  THREE.BufferGeometry,
-  THREE.MeshBasicNodeMaterial
->;
-
-export function createHandleOutline(
-  geometry: THREE.BufferGeometry,
-  options: HandleOutlineOptions
-): HandleOutlineMesh {
-  const { outline, depthTest, renderOrder, clip } = options;
-
-  const mesh = new THREE.Mesh(
-    createOutlineGeometry(geometry),
-    createOutlineMaterial({
-      outline,
-      depthTest,
-      clip
-    })
-  );
-  mesh.name = "transform-handle-outline";
-  mesh.renderOrder = renderOrder;
-  mesh.frustumCulled = false;
-
-  return mesh;
-}
-
 export function createOutlineGeometry(
-  geometry: THREE.BufferGeometry
+  geometry: THREE.BufferGeometry,
+  width: number
 ): THREE.BufferGeometry {
   const source = new THREE.BufferGeometry();
   source.setAttribute("position", geometry.getAttribute("position").clone());
@@ -69,8 +30,11 @@ export function createOutlineGeometry(
   const outline = mergeVertices(source);
   source.dispose();
   outline.setAttribute(
-    OUTLINE_NORMAL_ATTRIBUTE,
-    new THREE.BufferAttribute(computeMiterNormals(outline), 3)
+    OUTLINE_OFFSET_ATTRIBUTE,
+    new THREE.BufferAttribute(
+      computeMiterNormals(outline).map((value) => value * width),
+      3
+    )
   );
 
   return outline;

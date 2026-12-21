@@ -4,10 +4,10 @@ import type {
   ResolvedViewRing
 } from "../appearance.ts";
 import { createRingGeometry } from "./geometry.ts";
+import type { GizmoView } from "./GizmoElement.ts";
 import {
   GizmoHandle,
-  type GizmoHandleStyle,
-  type GizmoView
+  type GizmoHandleStyle
 } from "./GizmoHandle.ts";
 
 export interface ViewRingHandleOptions {

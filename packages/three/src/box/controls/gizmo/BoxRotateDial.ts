@@ -143,6 +143,7 @@ function overlayMaterial(
     opacity,
     transparent: true,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     depthTest: false,
     depthWrite: false
   });

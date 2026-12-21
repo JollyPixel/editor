@@ -21,11 +21,7 @@ describe("display", () => {
     function opacity(
       key: string
     ): number {
-      const visual = harness.handle(key).getObjectByName(
-        "transform-handle-visual"
-      ) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-
-      return visual.material.opacity;
+      return harness.handle(key).visual.opacity;
     }
     const start = harness.pointOnHandle("x-positive");
 

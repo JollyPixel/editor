@@ -3,14 +3,13 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
-  contourTube,
-  type ContourChain
-} from "./contourTube.ts";
+  type ContourChain,
+  ContourGeometry
+} from "./ContourGeometry.ts";
 import type {
   SilhouetteShape,
   SilhouetteView
 } from "./HighlightSilhouette.ts";
-import { mergeRings } from "./silhouetteGeometry.ts";
 
 // CONSTANTS
 const kWeldPrecision = 1e4;
@@ -44,6 +43,7 @@ export class MeshContour implements SilhouetteShape {
   #eye = new THREE.Vector3();
   #contour: number[] = [];
   #view: SilhouetteView | null = null;
+  #revision = 0;
 
   constructor(
     geometry: THREE.BufferGeometry
@@ -123,18 +123,18 @@ export class MeshContour implements SilhouetteShape {
     edges: readonly number[]
   ): SilhouetteView {
     return {
-      key: `contour:${this.#id}:${edges.join(",")}`,
-      build: (rings) => {
+      key: `contour:${this.#id}:${this.#revision++}`,
+      build: (rings, reusable) => {
         const chains = this.#chains(edges);
-        const inner = rings.innerThickness > 0 ?
-          [contourTube(chains, { offset: 0, thickness: rings.innerThickness })] :
-          [];
-        const outer = contourTube(chains, {
-          offset: rings.innerThickness,
-          thickness: rings.linewidth
-        });
+        const geometry = reusable instanceof ContourGeometry &&
+          reusable.write(chains, rings) ?
+          reusable :
+          new ContourGeometry(chains, rings);
 
-        return mergeRings(inner, [outer], rings);
+        return {
+          geometry,
+          outerColorStart: geometry.outerColorStart
+        };
       }
     };
   }
@@ -175,7 +175,13 @@ export class MeshContour implements SilhouetteShape {
     for (const index of contour) {
       const edge = this.#edges[index];
       for (const vertex of [edge.from, edge.to]) {
-        edgesAt.set(vertex, [...edgesAt.get(vertex) ?? [], edge]);
+        const around = edgesAt.get(vertex);
+        if (around === undefined) {
+          edgesAt.set(vertex, [edge]);
+        }
+        else {
+          around.push(edge);
+        }
       }
     }
 
