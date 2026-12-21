@@ -167,8 +167,9 @@ export class InEye extends EventTarget implements Disposable {
     }
 
     const { localId } = people;
-    if (trail.some((whereabouts) => whereabouts.dismissed.includes(localId))) {
-      this.#end(`${person.peer.displayName} stopped you from watching.`);
+    const stopper = trail.find((whereabouts) => whereabouts.dismissed.includes(localId));
+    if (stopper !== undefined) {
+      this.#end(`${stopper.peer.displayName} stopped you from watching.`);
 
       return;
     }

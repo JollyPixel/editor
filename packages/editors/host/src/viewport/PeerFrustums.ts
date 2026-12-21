@@ -14,11 +14,14 @@ import { peerProfileColor } from "@jolly-pixel/ui/network";
 // Import Internal Dependencies
 import { EditorVisibility } from "./EditorVisibility.ts";
 import { ViewFollow } from "./ViewFollow.ts";
+import { AwaitedArrival } from "../shell/AwaitedArrival.ts";
 import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
+const kPoseKey = "frustum";
 const kHideWithin = 1.5;
 const kFadeWithin = 5;
+const kPosePatienceMs = 5_000;
 
 export interface PeerFrustumsOptions {
   room: Room;
@@ -36,6 +39,7 @@ export class PeerFrustums extends ActorComponent {
   #follow: PeerFollow;
   #teleport: (pose: PeerFrustumPose) => void;
   #view: ViewFollow | null = null;
+  #awaited = new AwaitedArrival(kPosePatienceMs);
   #shown = true;
 
   constructor(
@@ -54,6 +58,7 @@ export class PeerFrustums extends ActorComponent {
     this.#follow = options.follow ?? PeerFollow.page;
     this.#sync = new PeerFrustumSync({
       room: options.room,
+      presenceKey: kPoseKey,
       parent: this.actor.world.sceneManager.graph.scene,
       color: peerProfileColor,
       hideWithin: kHideWithin,
@@ -77,6 +82,7 @@ export class PeerFrustums extends ActorComponent {
       room: this.#room,
       surface: this.actor.world.renderer.canvas,
       teleport: this.#teleport,
+      poseKey: kPoseKey,
       follow: this.#follow,
       onChange: this.#onFollowChange
     });
@@ -107,7 +113,11 @@ export class PeerFrustums extends ActorComponent {
     clientId: string
   ): void {
     const pose = this.#sync.peerPose(clientId);
-    if (pose !== undefined) {
+    if (pose === undefined) {
+      this.#awaited.await(clientId);
+    }
+    else {
+      this.#awaited.forget();
       this.#teleport(pose);
     }
   }
@@ -116,6 +126,10 @@ export class PeerFrustums extends ActorComponent {
     deltaTime: number
   ): void {
     this.#sync.update();
+    const awaited = this.#awaited.arrival((peerId) => this.#sync.peerPose(peerId));
+    if (awaited !== null) {
+      this.#teleport(awaited);
+    }
     const view = this.#view;
     const clientId = view?.clientId ?? null;
     if (

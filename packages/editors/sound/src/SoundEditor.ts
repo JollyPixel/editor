@@ -5,6 +5,7 @@ import {
 } from "@jolly-pixel/asset.sound/client";
 import {
   bindPeerStack,
+  mirrorPanes,
   type EditorContext,
   type EditorSession
 } from "@jolly-pixel/editor.host";
@@ -115,6 +116,8 @@ export class SoundEditor {
           (clientId) => collaboration.listenTo(clientId)
         ));
       }
+
+      teardown.defer(mirrorPanes({ room: target.room }));
 
       const ready = target.ready.then(() => {
         void player.follow(liveSettings);

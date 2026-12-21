@@ -35,8 +35,7 @@ import {
 export interface OpenedEditorsSubject {
   personId: string;
   name: string;
-  x: number;
-  y: number;
+  anchor: AnchorRect;
 }
 
 @customElement("studio-opened-editors")
@@ -149,7 +148,7 @@ export class OpenedEditorsPopover extends LitElement {
   #source: OpenedEditorsSource | null = null;
   #presence = new ChangeController<CatalogPresence>(this, CATALOG_PRESENCE_CHANGE);
   #popup = new PopoverController(this, {
-    anchor: () => this.#anchor(),
+    anchor: () => this._subject?.anchor ?? null,
     popover: () => this._popover,
     side: "left",
     onClose: () => {
@@ -266,19 +265,6 @@ export class OpenedEditorsPopover extends LitElement {
   ): void {
     this.#popup.hide();
     this.dispatchEvent(inEyeStartEvent(personId));
-  }
-
-  #anchor(): AnchorRect | null {
-    const subject = this._subject;
-
-    return subject === null ?
-      null :
-      {
-        top: subject.y,
-        bottom: subject.y,
-        left: subject.x,
-        right: subject.x
-      };
   }
 }
 

@@ -107,6 +107,19 @@ describe("PeerMirror", () => {
     assert.deepEqual(adopted, ["select", "fill"]);
   });
 
+  test("adopts from the connection of the followed person that shares a state", () => {
+    const { room, follow, adopted } = createMirror();
+    room.addPeer("scene-tab", { profile: { username: "Ada", peerId: "ada" } });
+    room.addPeer("map-tab", {
+      profile: { username: "Ada", peerId: "ada" },
+      presence: { mirror: { tool: "select" } }
+    });
+
+    follow.personId = "ada";
+
+    assert.deepEqual(adopted, ["select"]);
+  });
+
   test("hands back the state held before following once it stops", () => {
     const { room, follow, released } = createMirror();
     room.addPeer("client-7", {
@@ -145,6 +158,63 @@ describe("PeerMirror", () => {
       [mirror.shared("client-7"), mirror.shared("client-9")],
       [{ tool: "select" }, undefined]
     );
+  });
+
+  test("adopts the followed state again each time the local document gains content", () => {
+    const room = new FakeRoom();
+    const follow = new PeerFollow();
+    const layers = new Set(["ground"]);
+    const arrivals = new Set<() => void>();
+    const adopted: string[] = [];
+    let layer = "ground";
+    function addLayer(
+      name: string
+    ): void {
+      layers.add(name);
+      for (const listener of arrivals) {
+        listener();
+      }
+    }
+    const mirror = new PeerMirror<ToolState>({
+      room,
+      follow,
+      decode: decodeTool,
+      local: {
+        read: () => {
+          return { tool: layer };
+        },
+        subscribe: () => () => undefined
+      },
+      adopt: (state) => {
+        adopted.push(state.tool);
+        if (layers.has(state.tool)) {
+          layer = state.tool;
+        }
+      },
+      release: () => undefined,
+      arrivals: (listener) => {
+        arrivals.add(listener);
+
+        return () => arrivals.delete(listener);
+      }
+    });
+    room.addPeer("client-7", {
+      profile: { username: "Ada", peerId: "ada" },
+      presence: { mirror: { tool: "roof" } }
+    });
+
+    addLayer("cellar");
+    follow.personId = "ada";
+    const skipped = layer;
+    addLayer("roof");
+    const taken = layer;
+    follow.personId = null;
+    addLayer("attic");
+    mirror.dispose();
+
+    assert.deepEqual([skipped, taken], ["ground", "roof"]);
+    assert.deepEqual(adopted, ["roof", "roof"]);
+    assert.equal(arrivals.size, 0);
   });
 
   test("adopts nothing once disposed", () => {

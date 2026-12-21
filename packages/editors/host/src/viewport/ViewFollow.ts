@@ -14,6 +14,7 @@ export interface ViewFollowOptions {
   surface: HTMLElement;
   teleport: (pose: PeerFrustumPose) => void;
   onChange: () => void;
+  poseKey: string;
   follow?: PeerFollow;
 }
 
@@ -33,7 +34,10 @@ export class ViewFollow {
     const { room, surface, follow = PeerFollow.page } = options;
     const { signal } = this.#following;
     this.#teleport = options.teleport;
-    this.#followed = new FollowedPeer(room, follow);
+    this.#followed = new FollowedPeer(room, {
+      follow,
+      publishing: options.poseKey
+    });
     this.#watchers = new PeerWatchers(room, this.#followed);
     this.#pointer = new PeerPointer({
       room,

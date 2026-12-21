@@ -2,6 +2,7 @@
 import type { TestContext } from "node:test";
 
 // Import Third-party Dependencies
+import { PeerFollow } from "@jolly-pixel/editor.host";
 import type { SoundDocument } from "@jolly-pixel/asset.sound/client";
 import type {
   FakeNetwork,
@@ -26,6 +27,7 @@ export interface Listener {
   access: TestSoundAccess;
   settings: LiveSettings;
   player: SoundPlayer;
+  follow: PeerFollow;
   collaboration: SoundCollaboration;
 }
 
@@ -41,9 +43,11 @@ export async function connect(
     settings,
     player
   } = await followingPlayer();
+  const follow = new PeerFollow();
   const collaboration = new SoundCollaboration({
     room,
-    player
+    player,
+    follow
   });
 
   return {
@@ -53,6 +57,7 @@ export async function connect(
     access,
     settings,
     player,
+    follow,
     collaboration
   };
 }

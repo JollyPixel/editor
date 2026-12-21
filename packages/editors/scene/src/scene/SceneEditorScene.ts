@@ -321,6 +321,7 @@ export class SceneEditorScene extends Systems.Scene {
       });
     const collaboration = new SceneCollaboration({
       room,
+      document,
       world,
       camera: camera.camera,
       teleport: (pose) => camera.teleport(pose),

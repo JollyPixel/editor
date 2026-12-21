@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import { PeerMirror } from "@jolly-pixel/editor.host";
-import type { SceneRoom } from "@jolly-pixel/asset.scene/client";
+import type {
+  SceneDocument,
+  SceneRoom
+} from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
 import type {
@@ -26,6 +29,7 @@ export interface SceneViewState {
 
 export interface MirrorViewOptions {
   room: SceneRoom;
+  document: Pick<SceneDocument, "subscribe">;
   gizmo: GizmoSettings;
   selection: SelectionStore;
 }
@@ -33,7 +37,7 @@ export interface MirrorViewOptions {
 export function mirrorView(
   options: MirrorViewOptions
 ): () => void {
-  const { room, gizmo, selection } = options;
+  const { room, document, gizmo, selection } = options;
 
   const mirror = new PeerMirror<SceneViewState>({
     room,
@@ -66,6 +70,15 @@ export function mirrorView(
       gizmo.mode = own.mode;
       gizmo.space = own.space;
       selection.select([]);
+    },
+    arrivals: (listener) => {
+      const unsubscribeChange = document.subscribe("change", listener);
+      const unsubscribeReset = document.subscribe("reset", listener);
+
+      return () => {
+        unsubscribeChange();
+        unsubscribeReset();
+      };
     }
   });
 

@@ -1,5 +1,9 @@
 // Import Internal Dependencies
 import { CODE_TOKEN_COLORS } from "../../syntax/tokens.ts";
+import {
+  ArticleScroll,
+  type BlockBox
+} from "./ArticleScroll.ts";
 import { EditingSession } from "./editing/EditingSession.ts";
 import { MARKDOWN_STYLES } from "./editing/markdownStyles.ts";
 import { MarkdownBlocks } from "./blocks/MarkdownBlocks.ts";
@@ -47,6 +51,31 @@ export class MarkdownView extends HTMLElement {
   ) {
     this.toggleAttribute("editable", value);
     this.#updateSession();
+  }
+
+  get articleScroll(): ArticleScroll {
+    return ArticleScroll.reading(this.#boxes());
+  }
+
+  set articleScroll(
+    value: ArticleScroll
+  ) {
+    this.scrollTop += value.distance(this.#boxes());
+  }
+
+  #boxes(): BlockBox[] {
+    const toolbar = this.#root.querySelector("jolly-markdown-toolbar");
+    const line = this.getBoundingClientRect().top +
+      (toolbar?.getBoundingClientRect().height ?? 0);
+
+    return Array.from(this.#article.children, (block) => {
+      const { top, height } = block.getBoundingClientRect();
+
+      return {
+        top: top - line,
+        height
+      };
+    });
   }
 
   #updateSession(): void {

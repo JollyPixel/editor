@@ -4,6 +4,7 @@ import type { VoxelMapRoom } from "@jolly-pixel/asset.voxel-map/client";
 
 // Import Internal Dependencies
 import type { MapBlocksets } from "../features/blocksets/MapBlocksets.ts";
+import type { EditorMapSignals } from "../map/EditorMap.ts";
 import {
   SELECT_MODES,
   type BlockSelection,
@@ -31,13 +32,14 @@ export interface MirrorViewOptions {
   selection: SelectionStore;
   block: BlockSelection;
   blocks: () => SelectableBlocks;
+  map: EditorMapSignals;
   blocksets: Pick<MapBlocksets, "activeBlocksetId" | "subscribe">;
 }
 
 export function mirrorView(
   options: MirrorViewOptions
 ): () => void {
-  const { room, tool, selection, block, blocks, blocksets } = options;
+  const { room, tool, selection, block, blocks, map, blocksets } = options;
 
   function show(
     state: MapViewState
@@ -105,7 +107,20 @@ export function mirrorView(
       }
     },
     adopt: show,
-    release: show
+    release: show,
+    arrivals: (listener) => {
+      const unsubscribe = [
+        map.subscribe("layerUpdated", listener),
+        map.subscribe("blockRegistryChanged", listener),
+        map.subscribe("reset", listener)
+      ];
+
+      return () => {
+        for (const release of unsubscribe) {
+          release();
+        }
+      };
+    }
   });
 
   return () => mirror.dispose();

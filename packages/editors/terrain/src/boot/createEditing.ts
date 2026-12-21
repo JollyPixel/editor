@@ -78,6 +78,7 @@ export function createEditing(
   const sculpt = new SculptSettings(new LocalStorageAdapter());
   disposables.push(mirrorView({
     room,
+    document,
     sculpt,
     selection,
     pointsOfInterest: poiSelection

@@ -128,8 +128,14 @@ followed.dispose();
 
 `watch()` gives the client id at once, then on every change; it is `null`
 while nobody is followed or the person is not in the room. `clientId` reads
-it. The second constructor argument is the `PeerFollow` to read,
-`PeerFollow.page` by default.
+it. The second constructor argument takes two options:
+
+- `follow`: the `PeerFollow` to read, `PeerFollow.page` by default.
+- `publishing`: the presence key of what is followed. A person can have
+  several connections in a room, one per editor that loads the asset. The one
+  whose presence holds that key is named, and the name moves when another one
+  starts publishing it. Without the key, or while none publishes it, the
+  first connection is named and kept.
 
 `PeerWatchers` publishes the followed connection under the `watching`
 presence key and reads who follows whom in the room:
@@ -177,6 +183,11 @@ mirror.dispose();
 - `adopt` receives the followed person's state when following starts, if they
   shared one, then each state they share. It must leave out what the local
   document does not hold.
+- `arrivals` is optional. It subscribes a listener to the local document
+  gaining content and returns the function that unsubscribes it. Each time it
+  fires while following, `adopt` receives the followed person's state again,
+  so a state left out earlier is taken once the document holds it. `adopt`
+  must then be safe to call twice with the same state.
 - `release` receives the state read just before following started, once
   following stops or the person leaves the room.
 - `shared(clientId)` returns what a connection shares, or `undefined`. An

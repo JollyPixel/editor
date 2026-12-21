@@ -114,6 +114,29 @@ describe("InEye", () => {
     ]);
   });
 
+  test("names the person further down the chain who stopped the watcher", () => {
+    using watching = inEyeFixture();
+    const { harness, inEye, notifications } = watching;
+    const titles: string[] = [];
+    notifications.subscribe((entries) => {
+      titles.push(...entries.map((entry) => entry.title));
+    });
+    harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
+      [OPEN_ASSETS_KEY]: { open: [], focused: null, watching: "carol" }
+    });
+    harness.addPeer("carol-1", { username: "Carol", peerId: "carol" }, {
+      [OPEN_ASSETS_KEY]: { open: [], focused: null, place: "studio:home" }
+    });
+
+    inEye.start("bob");
+    harness.patchPresence("carol-1", {
+      [OPEN_ASSETS_KEY]: { open: [], focused: null, dismissed: ["ada"] }
+    });
+
+    assert.equal(inEye.view, null);
+    assert.deepEqual(titles, ["Carol stopped you from watching."]);
+  });
+
   test("closes the tabs it opened as they close them, never the watcher's own", async() => {
     using watching = inEyeFixture();
     const { harness, studio, inEye } = watching;

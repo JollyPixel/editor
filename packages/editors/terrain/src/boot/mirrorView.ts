@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import { PeerMirror } from "@jolly-pixel/editor.host";
+import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import type { Room } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
@@ -20,6 +21,7 @@ export interface TerrainViewState {
 
 export interface MirrorViewOptions {
   room: Room;
+  document: Pick<TerrainDocument, "subscribe">;
   sculpt: SculptSettings;
   selection: MaterialSelection;
   pointsOfInterest: PoiSelection;
@@ -28,7 +30,7 @@ export interface MirrorViewOptions {
 export function mirrorView(
   options: MirrorViewOptions
 ): () => void {
-  const { room, sculpt, selection, pointsOfInterest } = options;
+  const { room, document, sculpt, selection, pointsOfInterest } = options;
 
   function show(
     state: TerrainViewState
@@ -96,6 +98,18 @@ export function mirrorView(
         size: own.size
       });
       show(own);
+    },
+    arrivals: (listener) => {
+      const unsubscribe = [
+        document.subscribe("change", listener),
+        document.subscribe("reset", listener)
+      ];
+
+      return () => {
+        for (const release of unsubscribe) {
+          release();
+        }
+      };
     }
   });
 
