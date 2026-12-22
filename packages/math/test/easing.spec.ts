@@ -2,26 +2,29 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import fc from "fast-check";
+
 // Import Internal Dependencies
 import {
   Easing,
-  EASING_DIRECTIONS,
   EASING_TYPES,
   type EasingJSON
 } from "#src/index.ts";
+import {
+  EASING,
+  PROGRESS
+} from "./helpers/arbitraries.ts";
 import { assertClose } from "./helpers/assertClose.ts";
 
-function everyEasing(): Easing[] {
-  return EASING_TYPES.flatMap(
-    (type) => EASING_DIRECTIONS.map((direction) => Easing.create(type).withDirection(direction))
-  );
-}
-
 describe("Easing", () => {
-  test("should run from 0 to 1 and clamp time for every type and direction", () => {
-    for (const easing of everyEasing()) {
-      assertClose([-1, 0, 1, 2].map((t) => easing.evaluate(t)), [0, 0, 1, 1]);
-    }
+  test("should run from 0 to 1, clamp time and stay finite for any parameters", () => {
+    fc.assert(
+      fc.property(EASING, PROGRESS, (easing, t) => {
+        assertClose([-1, 0, 1, 2].map((time) => easing.evaluate(time)), [0, 0, 1, 1]);
+        assert.ok(Number.isFinite(easing.evaluate(t)));
+      })
+    );
   });
 
   test("should follow the curve of each type and direction", () => {
@@ -55,10 +58,51 @@ describe("Easing", () => {
     assertClose([ease.evaluate(0.25), ease.evaluate(0.5)], [0.4085, 0.8024], 1e-4);
   });
 
+  test("should never go back when the bezier handles stay in the unit square", () => {
+    fc.assert(
+      fc.property(
+        fc.tuple(PROGRESS, PROGRESS, PROGRESS, PROGRESS),
+        PROGRESS,
+        PROGRESS,
+        ([x1, y1, x2, y2], a, b) => {
+          const ease = Easing.from({ type: "cubicBezier", x1, y1, x2, y2 });
+
+          assert.ok(ease.evaluate(Math.min(a, b)) <= ease.evaluate(Math.max(a, b)) + 1e-6);
+        }
+      )
+    );
+  });
+
   test("should parse what it serializes", () => {
-    for (const easing of everyEasing()) {
-      assert.ok(Easing.parse(JSON.parse(JSON.stringify(easing)))?.equals(easing));
-    }
+    fc.assert(
+      fc.property(EASING, (easing) => {
+        assert.ok(Easing.parse(JSON.parse(JSON.stringify(easing)))?.equals(easing));
+      })
+    );
+  });
+
+  test("should treat -0 and 0 as the same parameter", () => {
+    const negative = Easing.create("cubicBezier").withParameter("y1", -0);
+
+    assert.ok(negative.equals(Easing.create("cubicBezier").withParameter("y1", 0)));
+  });
+
+  test("should normalize any fields of a known type once and for all", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...EASING_TYPES),
+        fc.dictionary(
+          fc.constantFrom("direction", "power", "overshoot", "period", "x1", "y1", "count", "fromStart"),
+          fc.anything()
+        ),
+        (type, fields) => {
+          const easing = Easing.parse({ ...fields, type });
+
+          assert.ok(easing);
+          assert.ok(Easing.from(easing.toJSON()).equals(easing));
+        }
+      )
+    );
   });
 
   test("should reject a value without a known type", () => {
@@ -79,6 +123,10 @@ describe("Easing", () => {
         { type: "elastic", direction: "out", amplitude: 1, period: 2 }
       ],
       [{ type: "cubicBezier", x1: -1, y1: 3, x2: 5 }, { type: "cubicBezier", x1: 0, y1: 3, x2: 1, y2: 1 }],
+      [
+        { type: "cubicBezier", y1: -1e308, y2: 1e308 },
+        { type: "cubicBezier", x1: 0.42, y1: -10, x2: 0.58, y2: 10 }
+      ],
       [{ type: "steps", count: 2.6 }, { type: "steps", count: 3, fromStart: false }]
     ];
     for (const [value, expected] of cases) {

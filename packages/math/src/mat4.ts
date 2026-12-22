@@ -260,6 +260,14 @@ export function decompose(
   scale[1] = sy;
   scale[2] = sz;
 
+  if (sx * sy * sz === 0) {
+    quaternion[0] = 0;
+    quaternion[1] = 0;
+    quaternion[2] = 0;
+    quaternion[3] = 1;
+
+    return;
+  }
   rotationToQuat(quaternion, m, 1 / sx, 1 / sy, 1 / sz);
 }
 

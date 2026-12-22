@@ -32,7 +32,7 @@ type EasingJSON =
   `outIn` decelerates to the midpoint then accelerates.
 - `power` raises progress to `power`. `quad` to `quint` are powers 2 to 5.
 - `cubicBezier` matches CSS `cubic-bezier()`. `y1` and `y2` may leave `[0, 1]`
-  to overshoot.
+  to overshoot, within `EASING_BOUNDS.y`.
 - `steps` jumps `count` times. `fromStart` jumps at the start of each
   interval, like CSS `steps(n, start)`.
 
@@ -113,5 +113,6 @@ const EASING_BOUNDS: {
   period: { min: 0.05; max: 2; };
   count: { min: 1; max: 100; };
   x: { min: 0; max: 1; }; // bezier x1 and x2
+  y: { min: -10; max: 10; }; // bezier y1 and y2
 };
 ```

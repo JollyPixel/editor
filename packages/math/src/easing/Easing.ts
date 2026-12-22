@@ -24,7 +24,8 @@ export type EasingBoundName =
   | "amplitude"
   | "period"
   | "count"
-  | "x";
+  | "x"
+  | "y";
 
 type EasingDefaults = {
   readonly [TType in EasingType]: EasingJSON & { type: TType; };
@@ -126,6 +127,10 @@ export const EASING_BOUNDS: Readonly<Record<EasingBoundName, EasingBound>> = {
   x: {
     min: 0,
     max: 1
+  },
+  y: {
+    min: -10,
+    max: 10
   }
 };
 
@@ -224,7 +229,7 @@ export class Easing {
 
     return json.type === otherJSON.type &&
       Object.entries(json).every(
-        ([key, value]) => Object.is(Reflect.get(otherJSON, key), value)
+        ([key, value]) => Reflect.get(otherJSON, key) === value
       );
   }
 
@@ -346,7 +351,9 @@ function clampToBounds(
       return {
         ...json,
         x1: bounded(json.x1, "x"),
-        x2: bounded(json.x2, "x")
+        y1: bounded(json.y1, "y"),
+        x2: bounded(json.x2, "x"),
+        y2: bounded(json.y2, "y")
       };
     case "steps":
       return {

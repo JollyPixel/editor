@@ -12,6 +12,8 @@ import type {
 // CONSTANTS
 const kGimbalLimit = 0.9999999;
 const kParallelNudge = 0.0001;
+const kParallelThreshold = 1e-16;
+const kMostlyZ = 0.9;
 const kSlerpThreshold = 1e-6;
 const kBasis: Mat4 = [
   1, 0, 0, 0,
@@ -207,18 +209,28 @@ export function lookAt(
   target: Readonly<Vec3>,
   up: Readonly<Vec3>
 ): Quat {
-  const ux = up[0];
-  const uy = up[1];
-  const uz = up[2];
+  let ux = up[0];
+  let uy = up[1];
+  let uz = up[2];
+  let squared = (ux * ux) + (uy * uy) + (uz * uz);
+  if (squared === 0) {
+    uy = 1;
+    squared = 1;
+  }
+  let inverse = 1 / Math.sqrt(squared);
+  ux *= inverse;
+  uy *= inverse;
+  uz *= inverse;
+
   let zx = eye[0] - target[0];
   let zy = eye[1] - target[1];
   let zz = eye[2] - target[2];
-  let squared = (zx * zx) + (zy * zy) + (zz * zz);
+  squared = (zx * zx) + (zy * zy) + (zz * zz);
   if (squared === 0) {
     zz = 1;
     squared = 1;
   }
-  let inverse = 1 / Math.sqrt(squared);
+  inverse = 1 / Math.sqrt(squared);
   zx *= inverse;
   zy *= inverse;
   zz *= inverse;
@@ -227,8 +239,8 @@ export function lookAt(
   let xy = (uz * zx) - (ux * zz);
   let xz = (ux * zy) - (uy * zx);
   squared = (xx * xx) + (xy * xy) + (xz * xz);
-  if (squared === 0) {
-    if (Math.abs(uz) === 1) {
+  if (squared < kParallelThreshold) {
+    if (Math.abs(uz) > kMostlyZ) {
       zx += kParallelNudge;
     }
     else {

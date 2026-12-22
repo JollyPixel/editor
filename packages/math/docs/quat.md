@@ -50,5 +50,7 @@ equal, it interpolates linearly and normalizes the result.
 ### `lookAt(out, eye, target, up): Quat`
 
 The orientation whose `-z` axis points from `eye` to `target`, like three.js
-`Matrix4.lookAt`. It falls back like three.js when `eye` equals `target` or
-the view direction is parallel to `up`.
+`Matrix4.lookAt`. `up` may have any length; a zero `up` counts as
+`[0, 1, 0]`. When `eye` equals `target` it looks along `-z`, and when the view
+direction is parallel to `up` it tilts the view by 0.0001 to pick a roll. The
+result is always a unit quaternion.

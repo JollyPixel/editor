@@ -44,6 +44,8 @@ The matrix that scales, then rotates, then translates, like three.js
 Splits `m` into the three tuples, like three.js `Matrix4.decompose`. Unlike
 the other functions, it reads `m` first and writes into the tuples that
 follow it. A mirrored matrix gets a negative x scale, so `compose` rebuilds
-`m`. Non-uniform scale is supported; shear is not.
+`m`. Non-uniform scale is supported; shear is not. When a scale is 0 the
+rotation cannot be read: `quaternion` becomes the identity and `scale` keeps
+the measured values, where three.js resets it to 1.
 
 ### `extractTranslation(out: Vec3, m): Vec3`
