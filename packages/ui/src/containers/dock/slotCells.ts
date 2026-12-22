@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { Rect } from "../../geometry/Rect.ts";
+import type { Rect } from "../../core/geometry/Rect.ts";
 import type { DropCandidate } from "../../interaction/drag/dropIndex.ts";
 
 export function slotCells(

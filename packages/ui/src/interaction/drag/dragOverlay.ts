@@ -1,6 +1,6 @@
 // Import Internal Dependencies
 import { copyTheme } from "./dragGhost.ts";
-import type { Rect } from "../../geometry/Rect.ts";
+import type { Rect } from "../../core/geometry/Rect.ts";
 
 // CONSTANTS
 const kOverlayClass = "jolly-drag-overlay";

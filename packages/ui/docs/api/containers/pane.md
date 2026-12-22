@@ -72,7 +72,7 @@ clearSearch(): void; // the box stays open
 
 A `searchable` pane has a search box in its header, opened with Ctrl+F (⌘F on
 macOS). The query goes to each slotted element with an `applySearch` method
-([`Searchable`](../search.md#searchable)): fields, folders, `jolly-tree` and
+([`Searchable`](../core/search.md#searchable)): fields, folders, `jolly-tree` and
 `jolly-property-row`. Elements without a match are hidden, and other elements
 stay as they are. For anything else, listen to `jolly-search`.
 

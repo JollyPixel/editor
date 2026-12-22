@@ -6,7 +6,7 @@ import type { Floating } from "../floating/Floating.ts";
 import {
   clampToViewport,
   type ViewportRect
-} from "../../geometry/clampToViewport.ts";
+} from "../../core/geometry/clampToViewport.ts";
 import type {
   PaneDragDetail,
   PaneElement

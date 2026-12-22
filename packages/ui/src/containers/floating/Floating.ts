@@ -29,19 +29,19 @@ import {
 } from "../resize.ts";
 import {
   isDocumentOrShadowRoot
-} from "../../dom.ts";
+} from "../../core/dom.ts";
 import { startDragSession } from "../../interaction/drag/DragSession.ts";
 import {
   clampToViewport,
   type ViewportRect
-} from "../../geometry/clampToViewport.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+} from "../../core/geometry/clampToViewport.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import {
   deriveKey,
   pageNamespace
-} from "../../storage/keys.ts";
+} from "../../core/storage/keys.ts";
 import { hiddenStyles } from "../../theme/styles/hiddenStyles.ts";
 
 // CONSTANTS

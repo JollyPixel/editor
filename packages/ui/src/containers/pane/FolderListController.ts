@@ -8,12 +8,12 @@ import {
 } from "../events.ts";
 import type { Folder } from "../folder/Folder.ts";
 import { FolderReorder } from "../folder/FolderReorder.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import {
   deriveKey,
   resolveOrder
-} from "../../storage/keys.ts";
+} from "../../core/storage/keys.ts";
 
 interface FolderEntry {
   folder: Folder;

@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
-import { Control } from "../../../../src/controls/Control.ts";
-import { Controls } from "../../../../src/controls/Controls.ts";
+import { Control } from "../../../../src/containers/hints/Control.ts";
+import { Controls } from "../../../../src/containers/hints/Controls.ts";
 
 export const SCENE_CONTROLS_EXAMPLE: GalleryExample = {
   render(host) {

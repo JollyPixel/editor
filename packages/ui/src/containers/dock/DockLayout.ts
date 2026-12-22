@@ -50,10 +50,10 @@ import type {
   PaneElement
 } from "../pane/Pane.ts";
 import { isPaneGroup } from "../pane-group/PaneGroup.ts";
-import { clampToViewport } from "../../geometry/clampToViewport.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { pageNamespace } from "../../storage/keys.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { clampToViewport } from "../../core/geometry/clampToViewport.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { pageNamespace } from "../../core/storage/keys.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 
 // CONSTANTS
 const kGrabInset = 24;

@@ -2,7 +2,7 @@
 import type { ReactiveControllerHost } from "lit";
 
 // Import Internal Dependencies
-import { readDetail } from "../dom.ts";
+import { readDetail } from "../core/dom.ts";
 import type { JollyChangeDetail } from "./events.ts";
 
 export interface FieldSource<TValue> {

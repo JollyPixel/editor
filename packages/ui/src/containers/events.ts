@@ -143,7 +143,7 @@ declare global {
   }
 }
 // Import Internal Dependencies
-import { emitComposedEvent } from "../events.ts";
+import { emitComposedEvent } from "../core/events.ts";
 import type { Folder } from "./folder/Folder.ts";
 import type {
   LayoutChange,

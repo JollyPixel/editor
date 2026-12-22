@@ -1,1 +1,1 @@
-export { Easing } from "../controls/Easing.ts";
+export { Easing } from "../controls/easing/Easing.ts";

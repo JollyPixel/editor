@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Color } from "../../../../src/controls/Color.ts";
+import { Color } from "../../../../src/controls/color/Color.ts";
 
 export const COLOR_EXAMPLE: GalleryExample<"alpha"> = {
   options: [

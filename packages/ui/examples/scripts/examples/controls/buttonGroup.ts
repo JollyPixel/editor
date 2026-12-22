@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { ButtonGroup } from "../../../../src/controls/ButtonGroup.ts";
+import { ButtonGroup } from "../../../../src/controls/choice/ButtonGroup.ts";
 
 // CONSTANTS
 const kModes = [

@@ -1,1 +1,1 @@
-export { FigureElement } from "../stats/Figure.ts";
+export { FigureElement } from "../metrics/stats/Figure.ts";

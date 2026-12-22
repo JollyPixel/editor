@@ -9,9 +9,9 @@ import {
   formatNumber,
   parseNumericEntry,
   quantize
-} from "../src/numeric/entry.ts";
-import { evaluate } from "../src/numeric/evaluate.ts";
-import { valueFromDelta } from "../src/numeric/valueFromDelta.ts";
+} from "../src/core/numeric/entry.ts";
+import { evaluate } from "../src/core/numeric/evaluate.ts";
+import { valueFromDelta } from "../src/core/numeric/valueFromDelta.ts";
 import {
   BATCH,
   createBatch,

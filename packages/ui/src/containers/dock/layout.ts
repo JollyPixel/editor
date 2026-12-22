@@ -10,7 +10,7 @@ import {
   settleDocks,
   withoutPane
 } from "./dockColumns.ts";
-import { resolveOrder } from "../../storage/keys.ts";
+import { resolveOrder } from "../../core/storage/keys.ts";
 
 // CONSTANTS
 export const LAYOUT_VERSION = 1;

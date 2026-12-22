@@ -1,1 +1,1 @@
-export { EasingEditor } from "../controls/EasingEditor.ts";
+export { EasingEditor } from "../controls/easing/EasingEditor.ts";

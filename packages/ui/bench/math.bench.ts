@@ -8,17 +8,17 @@ import {
 import {
   quatHasChanged,
   vectorValueHasChanged
-} from "../src/math/equals.ts";
+} from "../src/controls/math/equals.ts";
 import {
   eulerRoundTrips,
   quaternionToEuler
-} from "../src/math/euler.ts";
-import { isTransformLike } from "../src/math/guards.ts";
+} from "../src/controls/math/euler.ts";
+import { isTransformLike } from "../src/controls/math/guards.ts";
 import {
   copyComponents,
   snapshotComponents
-} from "../src/math/components.ts";
-import { formatVector } from "../src/monitors/format.ts";
+} from "../src/controls/math/components.ts";
+import { formatVector } from "../src/metrics/monitors/format.ts";
 import {
   BATCH,
   createBatch,

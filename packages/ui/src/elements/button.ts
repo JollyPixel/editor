@@ -1,1 +1,1 @@
-export { Button } from "../controls/Button.ts";
+export { Button } from "../controls/button/Button.ts";

@@ -7,7 +7,7 @@ import {
   ScrubController,
   type ScrubOptions
 } from "../../../src/interaction/scrub/ScrubController.ts";
-import { elementHost } from "../../helpers/reactive/host.ts";
+import { elementHost } from "../../helpers/core/reactive/host.ts";
 
 interface MountedScrub {
   controller: ScrubController;

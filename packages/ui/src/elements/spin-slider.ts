@@ -1,1 +1,1 @@
-export { SpinSlider } from "../controls/SpinSlider.ts";
+export { SpinSlider } from "../controls/number/SpinSlider.ts";

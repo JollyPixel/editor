@@ -17,18 +17,18 @@ import "../../icon/Icon.ts";
 import {
   defaultSlotChildren,
   isButtonElement
-} from "../../dom.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+} from "../../core/dom.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import { hiddenStyles } from "../../theme/styles/hiddenStyles.ts";
 import { revealOverflowTitle } from "../../interaction/overflowTitle.ts";
-import { SearchQuery } from "../../search/SearchQuery.ts";
+import { SearchQuery } from "../../core/search/SearchQuery.ts";
 import {
   searchElements,
   type Searchable
-} from "../../search/Searchable.ts";
-import { searchMissStyles } from "../../search/searchMissStyles.ts";
+} from "../../core/search/Searchable.ts";
+import { searchMissStyles } from "../../core/search/searchMissStyles.ts";
 
 // CONSTANTS
 const kSearchOpenAttribute = "data-search-open";

@@ -21,7 +21,7 @@ import type {
   NotificationPlacement,
   NotificationTone
 } from "./NotificationQueue.types.ts";
-import { SubscriptionController } from "../reactive/SubscriptionController.ts";
+import { SubscriptionController } from "../core/reactive/SubscriptionController.ts";
 import "../icon/Icon.ts";
 import "./Spinner.ts";
 import "./Progress.ts";

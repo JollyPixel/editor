@@ -8,7 +8,7 @@ import {
 
 // Import Internal Dependencies
 import { StepperController } from "../../../src/interaction/stepper/StepperController.ts";
-import { elementHost } from "../../helpers/reactive/host.ts";
+import { elementHost } from "../../helpers/core/reactive/host.ts";
 
 // CONSTANTS
 const kMounted: HTMLElement[] = [];

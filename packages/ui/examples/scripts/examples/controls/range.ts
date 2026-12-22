@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Range } from "../../../../src/controls/Range.ts";
+import { Range } from "../../../../src/controls/number/Range.ts";
 
 export const RANGE_EXAMPLE: GalleryExample = {
   render(host) {

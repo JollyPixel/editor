@@ -2,7 +2,7 @@
 import "../../../../src/containers/dock/Dock.ts";
 import "../../../../src/containers/dock/DockLayout.ts";
 import "../../../../src/containers/folder/Folder.ts";
-import "../../../../src/controls/Button.ts";
+import "../../../../src/controls/button/Button.ts";
 import type { IconName } from "../../../../src/icon/registry.ts";
 
 export interface KeyedPaneOptions {

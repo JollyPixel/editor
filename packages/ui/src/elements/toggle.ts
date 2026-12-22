@@ -1,1 +1,1 @@
-export { Toggle } from "../controls/Toggle.ts";
+export { Toggle } from "../controls/toggle/Toggle.ts";

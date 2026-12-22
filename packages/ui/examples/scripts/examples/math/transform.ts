@@ -1,10 +1,10 @@
 // Import Internal Dependencies
-import "../../../../src/math/Transform.ts";
+import "../../../../src/controls/math/Transform.ts";
 import type { GalleryExample } from "../../types.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import { peerColor } from "../../../../src/peer/peerColor.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
-import type { Transform } from "../../../../src/math/Transform.ts";
+import type { Transform } from "../../../../src/controls/math/Transform.ts";
 import {
   AXIS_STYLE_OPTIONS,
   pickAxisStyle,

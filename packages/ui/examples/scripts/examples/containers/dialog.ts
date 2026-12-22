@@ -10,7 +10,7 @@ import {
   type FormDialogFrame
 } from "../../../../src/containers/dialog/FormDialog.ts";
 import { DIALOG_INTENTS } from "../../../../src/containers/dialog/dialogHeader.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import {
   showChoice,
   showConfirm,

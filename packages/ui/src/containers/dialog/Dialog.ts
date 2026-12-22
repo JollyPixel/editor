@@ -29,8 +29,8 @@ import { emitContainerEvent } from "../events.ts";
 import {
   composedClosest,
   deepActiveElement
-} from "../../dom.ts";
-import "../../controls/Button.ts";
+} from "../../core/dom.ts";
+import "../../controls/button/Button.ts";
 import "../../icon/Icon.ts";
 import {
   hasIcon,

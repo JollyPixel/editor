@@ -19,11 +19,11 @@ import {
   DEFAULT_STACK_BELOW,
   LabelStackController,
   type FieldLabelPosition
-} from "./LabelStackController.ts";
+} from "./controllers/LabelStackController.ts";
 import {
   DraftController,
   type DraftResult
-} from "./DraftController.ts";
+} from "./controllers/DraftController.ts";
 import { hiddenStyles } from "../theme/styles/hiddenStyles.ts";
 import { emitFieldEvent } from "./events.ts";
 import {
@@ -36,8 +36,8 @@ import {
   type FieldValue
 } from "./mixed.ts";
 import type { PresencePeer } from "../peer/PresencePeer.ts";
-import type { SearchQuery } from "../search/SearchQuery.ts";
-import type { Searchable } from "../search/Searchable.ts";
+import type { SearchQuery } from "../core/search/SearchQuery.ts";
+import type { Searchable } from "../core/search/Searchable.ts";
 import { LockController } from "../peer/lock/LockController.ts";
 import { resolveThemeToken } from "../theme/resolveThemeToken.ts";
 
@@ -49,10 +49,10 @@ const kCheckedTags = new Set<string>();
 
 export type FieldAlign = "start" | "end";
 
-export type { FieldLabelPosition } from "./LabelStackController.ts";
+export type { FieldLabelPosition } from "./controllers/LabelStackController.ts";
 export type { FieldDescriptionDisplay } from "./descriptionPlacement.ts";
 
-export type { DraftResult } from "./DraftController.ts";
+export type { DraftResult } from "./controllers/DraftController.ts";
 
 export abstract class JollyField<TValue> extends LitElement
   implements Searchable {

@@ -1,1 +1,1 @@
-export { Flags } from "../controls/Flags.ts";
+export { Flags } from "../controls/choice/Flags.ts";

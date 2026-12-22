@@ -1,6 +1,6 @@
 // Import Internal Dependencies
 import "../../../../src/containers/folder/Folder.ts";
-import "../../../../src/controls/Button.ts";
+import "../../../../src/controls/button/Button.ts";
 import type {
   GalleryExample,
   GalleryOptionValues

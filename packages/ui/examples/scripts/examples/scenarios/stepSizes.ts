@@ -1,13 +1,13 @@
 // Import Internal Dependencies
-import "../../../../src/controls/Number.ts";
-import "../../../../src/controls/Range.ts";
-import "../../../../src/controls/Slider.ts";
+import "../../../../src/controls/number/Number.ts";
+import "../../../../src/controls/number/Range.ts";
+import "../../../../src/controls/number/Slider.ts";
 import type { GalleryExample } from "../../types.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
-import type { NumberField } from "../../../../src/controls/Number.ts";
-import type { Slider } from "../../../../src/controls/Slider.ts";
-import type { Range } from "../../../../src/controls/Range.ts";
+import type { NumberField } from "../../../../src/controls/number/Number.ts";
+import type { Slider } from "../../../../src/controls/number/Slider.ts";
+import type { Range } from "../../../../src/controls/number/Range.ts";
 
 // CONSTANTS
 const kLabelWidth = "10ch";

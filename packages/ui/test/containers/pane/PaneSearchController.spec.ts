@@ -7,8 +7,8 @@ import {
   PaneSearchController,
   type PaneSearchHost
 } from "../../../src/containers/pane/PaneSearchController.ts";
-import type { SearchQuery } from "../../../src/search/SearchQuery.ts";
-import { elementHost } from "../../helpers/reactive/host.ts";
+import type { SearchQuery } from "../../../src/core/search/SearchQuery.ts";
+import { elementHost } from "../../helpers/core/reactive/host.ts";
 
 interface Harness {
   controller: PaneSearchController;

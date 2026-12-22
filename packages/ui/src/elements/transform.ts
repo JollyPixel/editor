@@ -1,1 +1,1 @@
-export { Transform } from "../math/Transform.ts";
+export { Transform } from "../controls/math/Transform.ts";

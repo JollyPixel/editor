@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Vector3 } from "../../../../src/math/Vector3.ts";
+import { Vector3 } from "../../../../src/controls/math/Vector3.ts";
 import {
   AXIS_STYLE_OPTIONS,
   pickAxisStyle,

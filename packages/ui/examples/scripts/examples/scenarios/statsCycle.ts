@@ -2,8 +2,8 @@
 import { StatsRecorder } from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
-import "../../../../src/stats/Stats.ts";
-import "../../../../src/theme/components/ScopeHost.ts";
+import "../../../../src/metrics/stats/Stats.ts";
+import "../../../../src/theme/ScopeHost.ts";
 import type { GalleryExample } from "../../types.ts";
 
 export const STATS_CYCLE_EXAMPLE: GalleryExample = {

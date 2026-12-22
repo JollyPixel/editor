@@ -20,11 +20,11 @@ import { paneStyles } from "./Pane.styles.ts";
 import {
   isSlotElement,
   stopPropagation
-} from "../../dom.ts";
+} from "../../core/dom.ts";
 import "../../icon/Icon.ts";
 import "../../controls/Search.ts";
 import type { Search } from "../../controls/Search.ts";
-import { searchMissStyles } from "../../search/searchMissStyles.ts";
+import { searchMissStyles } from "../../core/search/searchMissStyles.ts";
 import type {
   IconName,
   IconTone
@@ -33,13 +33,13 @@ import {
   applyAreaTone,
   resolveAreaTone
 } from "../../theme/areaTone.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import {
   deriveKey,
   pageNamespace
-} from "../../storage/keys.ts";
+} from "../../core/storage/keys.ts";
 import {
   provideFieldLocks,
   type FieldLocksProvider

@@ -16,7 +16,7 @@ import { emitFieldEvent } from "../field/events.ts";
 import {
   isInputElement,
   preventDefault
-} from "../dom.ts";
+} from "../core/dom.ts";
 import { hiddenStyles } from "../theme/styles/hiddenStyles.ts";
 
 import "../icon/Icon.ts";

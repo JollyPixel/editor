@@ -48,7 +48,7 @@ export class LightInspector extends LitElement {
 ```
 
 [Field controls](../api/controls/fields.md) and
-[Math fields](../api/math/fields.md) list the other elements.
+[Math fields](../api/controls/math/fields.md) list the other elements.
 
 ## 2. Follow changes made elsewhere
 

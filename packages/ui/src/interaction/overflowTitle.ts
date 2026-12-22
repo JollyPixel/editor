@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { composedClosest } from "../dom.ts";
+import { composedClosest } from "../core/dom.ts";
 
 // CONSTANTS
 const kOverflowTitleAttribute = "overflow-title";

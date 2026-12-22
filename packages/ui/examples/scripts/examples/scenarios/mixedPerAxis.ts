@@ -1,11 +1,11 @@
 // Import Internal Dependencies
-import "../../../../src/math/Vector3.ts";
+import "../../../../src/controls/math/Vector3.ts";
 import type { GalleryExample } from "../../types.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import { Mixed } from "../../../../src/field/mixed.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
-import type { Vector3 } from "../../../../src/math/Vector3.ts";
-import type { VectorValue } from "../../../../src/math/types.ts";
+import type { Vector3 } from "../../../../src/controls/math/Vector3.ts";
+import type { VectorValue } from "../../../../src/controls/math/types.ts";
 
 type Axis3 = "x" | "y" | "z";
 

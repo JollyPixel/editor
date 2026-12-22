@@ -6,17 +6,17 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
-import type { TreeNode } from "../src/data/tree/contract.ts";
+import type { TreeNode } from "../src/tree/contract.ts";
 import {
   TreeSnapshot,
   flattenVisible,
   type FlatTreeRow
-} from "../src/data/tree/model.ts";
+} from "../src/tree/model.ts";
 import {
   TreeRowViewList,
   type TreeRowState
-} from "../src/data/tree/TreeRowView.ts";
-import { TreeDrop } from "../src/data/tree/TreeDrop.ts";
+} from "../src/tree/TreeRowView.ts";
+import { TreeDrop } from "../src/tree/TreeDrop.ts";
 
 // CONSTANTS
 const kSizes = [1_000, 10_000];

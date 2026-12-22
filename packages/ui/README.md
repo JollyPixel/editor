@@ -50,7 +50,7 @@ import type { TreeNode } from "@jolly-pixel/ui";
 
 - [Field controls](./docs/api/controls/fields.md): `text`, `number`, `slider`, `spin-slider`,
   `range`, `checkbox`, `toggle`, `select`, `button-group`, `flags`, `property-row`, `separator`
-- [Math fields](./docs/api/math/fields.md): `vector2`, `vector3`, `vector4`, `quaternion`,
+- [Math fields](./docs/api/controls/math/fields.md): `vector2`, `vector3`, `vector4`, `quaternion`,
   `point2d`, `transform`
 - [Colour](./docs/api/controls/color.md): `color`, `color-picker`
 - [Easing](./docs/api/controls/easing.md): `easing`, `easing-editor`
@@ -58,8 +58,8 @@ import type { TreeNode } from "@jolly-pixel/ui";
 - [Reference](./docs/api/controls/reference.md): `reference`
 - [Search box](./docs/api/controls/search.md): `search`
 - [Buttons](./docs/api/controls/buttons.md): `button`, `tool-button`
-- [Input hints](./docs/api/controls/controls.md): `controls`, `control`
-- [Tree](./docs/api/data/tree.md): `tree`
+- [Input hints](./docs/api/containers/hints.md): `controls`, `control`
+- [Tree](./docs/api/tree.md): `tree`
 - [Panes](./docs/api/containers/pane.md): `pane`, `pane-group`
 - [Folders](./docs/api/containers/folder.md): `folder`, `show-more`, `fields`
 - [Dock](./docs/api/containers/dock.md): `dock`
@@ -72,8 +72,8 @@ import type { TreeNode } from "@jolly-pixel/ui";
 - [Notifications](./docs/api/feedback/notifications.md): `notifications`
 - [Log](./docs/api/feedback/log.md): `log`
 - [Status](./docs/api/feedback/status.md): `message`, `progress`, `spinner`, `loading`
-- [Monitors](./docs/api/monitors/monitor.md): `monitor`, `graph`
-- [Stats](./docs/api/stats/stats.md): `stats`, `stats-board`, `figure`, `timing-table`,
+- [Monitors](./docs/api/metrics/monitor.md): `monitor`, `graph`
+- [Stats](./docs/api/metrics/stats.md): `stats`, `stats-board`, `figure`, `timing-table`,
   `capture-timeline`
 - [Presence](./docs/api/peer/presence.md): `presence`, `presence-stack`, `avatar`
 - [Icons](./docs/api/icon/icon.md): `icon`, `registerIcon`
@@ -84,17 +84,17 @@ import type { TreeNode } from "@jolly-pixel/ui";
 
 - [Shared field API](./docs/api/field/shared-field-api.md)
 - [`FieldBinding`](./docs/api/field/field-binding.md)
-- [Lit controllers](./docs/api/controllers.md)
+- [Lit controllers](./docs/api/core/controllers.md)
 - [`PopoverController`](./docs/api/interaction/popover-controller.md)
 - [Input helpers](./docs/api/interaction/input-layers.md)
-- [Storage](./docs/api/storage.md)
-- [Search](./docs/api/search.md)
-- [Math types](./docs/api/math/types.md)
+- [Storage](./docs/api/core/storage.md)
+- [Search](./docs/api/core/search.md)
+- [Math types](./docs/api/controls/math/types.md)
 - [Theme tokens](./docs/api/theme/tokens.md)
 - [Peer marks and field locks](./docs/api/peer/marks.md)
 - [Peer identity](./docs/api/peer/identity.md)
 - [Room adapters](./docs/api/network.md)
-- [Utilities](./docs/api/utilities.md)
+- [Utilities](./docs/api/core/utilities.md)
 
 ### Facade
 

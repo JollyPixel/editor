@@ -1,5 +1,4 @@
 // Import Internal Dependencies
-import type { TreeBadge } from "../data/tree/contract.ts";
 import {
   samePeer,
   type PresencePeer
@@ -10,6 +9,11 @@ const kMaxBadges = 3;
 const kNoPeers: readonly PresencePeer[] = Object.freeze([]);
 
 export type PeerMark<TKey> = readonly [peer: PresencePeer, key: TKey];
+
+export interface PeerBadge {
+  color: string;
+  title: string;
+}
 
 export class PeerMarks<TKey> implements Iterable<PeerMark<TKey>> {
   #byClient = new Map<string, PeerMark<TKey>>();
@@ -56,7 +60,7 @@ export class PeerMarks<TKey> implements Iterable<PeerMark<TKey>> {
 
   badges(
     key: TKey
-  ): TreeBadge[] {
+  ): PeerBadge[] {
     return this.peersAt(key).slice(0, kMaxBadges).map((peer) => {
       return {
         color: peer.color,

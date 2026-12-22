@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Quaternion } from "../../../../src/math/Quaternion.ts";
+import { Quaternion } from "../../../../src/controls/math/Quaternion.ts";
 import {
   AXIS_STYLE_OPTIONS,
   pickAxisStyle,

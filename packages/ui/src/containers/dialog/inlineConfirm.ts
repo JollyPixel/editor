@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { ButtonVariant } from "../../controls/Button.ts";
+import type { ButtonVariant } from "../../controls/button/Button.ts";
 
 export interface InlineConfirmOptions {
   message: string;

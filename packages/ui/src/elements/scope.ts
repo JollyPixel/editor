@@ -1,1 +1,1 @@
-export { ScopeHost } from "../theme/components/ScopeHost.ts";
+export { ScopeHost } from "../theme/ScopeHost.ts";

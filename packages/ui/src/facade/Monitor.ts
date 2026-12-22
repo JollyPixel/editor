@@ -1,13 +1,13 @@
 // Import Internal Dependencies
-import "../monitors/Monitor.ts";
-import "../monitors/Graph.ts";
+import "../metrics/monitors/Monitor.ts";
+import "../metrics/monitors/Graph.ts";
 import { FacadeItem } from "./FacadeItem.ts";
 import {
   displayMonitorValue,
   type MonitorValue
 } from "./monitorValue.ts";
-import { isVec2Like } from "../math/guards.ts";
-import { formatVector } from "../monitors/format.ts";
+import { isVec2Like } from "../controls/math/guards.ts";
+import { formatVector } from "../metrics/monitors/format.ts";
 
 interface BindableMonitor extends HTMLElement {
   value: unknown;

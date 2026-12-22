@@ -1,7 +1,7 @@
 // Import Internal Dependencies
-import "../../../../src/monitors/Monitor.ts";
+import "../../../../src/metrics/monitors/Monitor.ts";
 import type { GalleryExample } from "../../types.ts";
-import { formatCount } from "../../../../src/monitors/format.ts";
+import { formatCount } from "../../../../src/metrics/monitors/format.ts";
 
 export const MONITOR_EXAMPLE: GalleryExample = {
   render(host) {

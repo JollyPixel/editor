@@ -1,1 +1,1 @@
-export { Quaternion } from "../math/Quaternion.ts";
+export { Quaternion } from "../controls/math/Quaternion.ts";

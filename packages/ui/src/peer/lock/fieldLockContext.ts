@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { emitComposedEvent } from "../../events.ts";
+import { emitComposedEvent } from "../../core/events.ts";
 import type { FieldLockSource } from "./FieldLockSource.ts";
 
 // CONSTANTS

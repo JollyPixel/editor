@@ -8,12 +8,12 @@ import {
   type DispatchTag
 } from "./dispatch.ts";
 import { FacadeItem } from "./FacadeItem.ts";
-import { readDetail } from "../dom.ts";
+import { readDetail } from "../core/dom.ts";
 import type {
   JollyChangeDetail
 } from "../field/events.ts";
 import type { FieldAlign } from "../field/JollyField.ts";
-import type { FieldLabelPosition } from "../field/LabelStackController.ts";
+import type { FieldLabelPosition } from "../field/controllers/LabelStackController.ts";
 import {
   applyFieldLayout,
   type FieldLayoutOptions
@@ -21,8 +21,8 @@ import {
 import {
   copyComponents,
   snapshotComponents
-} from "../math/components.ts";
-import { parseVec2Pair } from "../math/guards.ts";
+} from "../controls/math/components.ts";
+import { parseVec2Pair } from "../controls/math/guards.ts";
 
 // CONSTANTS
 const kEightDigitHex = /^#[0-9a-f]{8}$/i;

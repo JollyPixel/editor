@@ -1,1 +1,1 @@
-export { Point2d } from "../math/Point2d.ts";
+export { Point2d } from "../controls/math/Point2d.ts";

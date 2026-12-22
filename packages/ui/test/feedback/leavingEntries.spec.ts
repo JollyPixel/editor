@@ -13,7 +13,7 @@ import {
   LeavingEntries,
   type KeyedEntry
 } from "../../src/feedback/LeavingEntries.ts";
-import { recordingHost } from "../helpers/reactive/host.ts";
+import { recordingHost } from "../helpers/core/reactive/host.ts";
 
 function readIds(
   entries: LeavingEntries<KeyedEntry>

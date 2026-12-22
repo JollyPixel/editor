@@ -1,10 +1,10 @@
 // Import Internal Dependencies
 import "../../../../src/containers/context-menu/ContextMenu.ts";
-import "../../../../src/data/tree/Tree.ts";
-import { findNode, resolveReparent } from "../../../../src/data/tree/model.ts";
+import "../../../../src/tree/Tree.ts";
+import { findNode, resolveReparent } from "../../../../src/tree/model.ts";
 import type { ContextMenu } from "../../../../src/containers/context-menu/ContextMenu.ts";
-import type { Tree } from "../../../../src/data/tree/Tree.ts";
-import type { TreeNode } from "../../../../src/data/tree/contract.ts";
+import type { Tree } from "../../../../src/tree/Tree.ts";
+import type { TreeNode } from "../../../../src/tree/contract.ts";
 import type {
   GalleryExample,
   GalleryOption,

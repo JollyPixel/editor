@@ -2,16 +2,16 @@
 import { Color } from "@jolly-pixel/color";
 
 // Import Internal Dependencies
-import "../../../../src/controls/ColorPicker.ts";
+import "../../../../src/controls/color/ColorPicker.ts";
 import type { GalleryExample } from "../../types.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import type {
   ColorPickerChannels,
   ColorPickerHarmony,
   ColorPickerLayout,
   ColorPickerSelector,
   ColorPickerSpace
-} from "../../../../src/controls/ColorPicker.ts";
+} from "../../../../src/controls/color/ColorPicker.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
 
 interface PanelOptions {

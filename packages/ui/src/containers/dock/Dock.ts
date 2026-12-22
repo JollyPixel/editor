@@ -36,17 +36,17 @@ import {
   type DragStack,
   type DragZone
 } from "../../interaction/drag/DragSession.ts";
-import type { Rect } from "../../geometry/Rect.ts";
+import type { Rect } from "../../core/geometry/Rect.ts";
 import type { IconTone } from "../../icon/registry.ts";
 import type { DropCandidate } from "../../interaction/drag/dropIndex.ts";
 import type { SlidingReorder } from "../../interaction/drag/SlidingReorder.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import {
   deriveKey,
   pageNamespace
-} from "../../storage/keys.ts";
+} from "../../core/storage/keys.ts";
 import { hiddenStyles } from "../../theme/styles/hiddenStyles.ts";
 
 // CONSTANTS

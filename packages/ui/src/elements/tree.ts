@@ -1,1 +1,1 @@
-export { Tree } from "../data/tree/Tree.ts";
+export { Tree } from "../tree/Tree.ts";

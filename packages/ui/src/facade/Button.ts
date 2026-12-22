@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import "../controls/Button.ts";
+import "../controls/button/Button.ts";
 import { FacadeItem } from "./FacadeItem.ts";
 
 export interface ButtonOptions {

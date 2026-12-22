@@ -1,1 +1,1 @@
-export { ThemeControl } from "../theme/components/ThemeControl.ts";
+export { ThemeControl } from "../controls/theme/ThemeControl.ts";

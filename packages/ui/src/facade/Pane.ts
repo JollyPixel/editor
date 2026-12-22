@@ -1,6 +1,6 @@
 // Import Internal Dependencies
 import "../containers/pane/Pane.ts";
-import "../theme/components/ScopeHost.ts";
+import "../theme/ScopeHost.ts";
 import { Floating } from "../containers/floating/Floating.ts";
 import { FacadeContainer } from "./Container.ts";
 import { documentThemeMode } from "../theme/ambientTheme.ts";

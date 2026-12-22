@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { readDetail } from "../../src/dom.ts";
+import { readDetail } from "../../src/core/dom.ts";
 import { findExample } from "./manifest.ts";
 import {
   clearOptions,

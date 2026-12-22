@@ -13,8 +13,8 @@ import {
 // Import Internal Dependencies
 import { JollyField } from "../field/JollyField.ts";
 import { MIXED_PLACEHOLDER } from "../field/mixed.ts";
-import { isInputElement } from "../dom.ts";
-import { PointerFocusController } from "../field/PointerFocusController.ts";
+import { isInputElement } from "../core/dom.ts";
+import { PointerFocusController } from "../field/controllers/PointerFocusController.ts";
 
 @customElement("jolly-text")
 export class Text extends JollyField<string> {

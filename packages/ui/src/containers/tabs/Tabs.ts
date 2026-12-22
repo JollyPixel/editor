@@ -22,7 +22,7 @@ import type {
 import { tabsStyles } from "./Tabs.styles.ts";
 import { TabStrip } from "./TabStrip.ts";
 import { detachesFrom } from "./detachesFrom.ts";
-import { isButtonElement } from "../../dom.ts";
+import { isButtonElement } from "../../core/dom.ts";
 import { resolveDropIndex } from "../../interaction/drag/dropIndex.ts";
 import {
   GRABBING_CLASS,

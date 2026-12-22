@@ -2,7 +2,7 @@
 import "../../../../src/containers/folder/Folder.ts";
 import "../../../../src/containers/pane/Pane.ts";
 import "../../../../src/containers/show-more/ShowMore.ts";
-import "../../../../src/controls/Button.ts";
+import "../../../../src/controls/button/Button.ts";
 import "../../../../src/controls/Text.ts";
 import type { GalleryExample } from "../../types.ts";
 

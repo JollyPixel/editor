@@ -1,13 +1,13 @@
 // Import Internal Dependencies
-import "../../../../src/controls/Button.ts";
-import "../../../../src/controls/Checkbox.ts";
-import "../../../../src/controls/Number.ts";
+import "../../../../src/controls/button/Button.ts";
+import "../../../../src/controls/toggle/Checkbox.ts";
+import "../../../../src/controls/number/Number.ts";
 import "../../../../src/controls/PropertyRow.ts";
-import "../../../../src/controls/Select.ts";
+import "../../../../src/controls/choice/Select.ts";
 import "../../../../src/controls/Text.ts";
-import "../../../../src/math/Transform.ts";
+import "../../../../src/controls/math/Transform.ts";
 import type { GalleryExample } from "../../types.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import type { FieldDescriptionDisplay } from "../../../../src/field/descriptionPlacement.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
 

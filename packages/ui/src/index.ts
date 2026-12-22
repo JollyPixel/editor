@@ -4,35 +4,35 @@ export * from "./theme/tokens/density.ts";
 export * from "./theme/tokens/scales.ts";
 export * from "./theme/font.ts";
 export * from "./theme/types.ts";
-export type * from "./theme/components/ScopeHost.ts";
-export type * from "./theme/components/ThemeControl.ts";
-export type * from "./theme/components/DensityControl.ts";
+export type * from "./theme/ScopeHost.ts";
+export type * from "./controls/theme/ThemeControl.ts";
+export type * from "./controls/theme/DensityControl.ts";
 export type {
   ThemePreferences
-} from "./theme/components/ThemePreferences.ts";
+} from "./controls/theme/ThemePreferences.ts";
 export type {
   ThemePreferencesLayout
-} from "./theme/components/ThemePreferences.ts";
+} from "./controls/theme/ThemePreferences.ts";
 export * from "./theme/resolveThemeToken.ts";
 export * from "./theme/ambientTheme.ts";
 export * from "./theme/AmbientThemeController.ts";
 export * from "./theme/DocumentTheme.ts";
 
-export * from "./geometry/Rect.ts";
+export * from "./core/geometry/Rect.ts";
 export {
   anchoredPosition,
   type AnchorAlign,
   type AnchorRect,
   type AnchoredPositionOptions
-} from "./geometry/anchoredPosition.ts";
+} from "./core/geometry/anchoredPosition.ts";
 export type {
   ViewportPosition,
   ViewportSize
-} from "./geometry/clampToViewport.ts";
+} from "./core/geometry/clampToViewport.ts";
 
-export * from "./storage/StorageAdapter.ts";
-export * from "./storage/LocalStorageAdapter.ts";
-export * from "./storage/MemoryStorageAdapter.ts";
+export * from "./core/storage/StorageAdapter.ts";
+export * from "./core/storage/LocalStorageAdapter.ts";
+export * from "./core/storage/MemoryStorageAdapter.ts";
 
 export {
   Mixed,
@@ -54,14 +54,14 @@ export {
   FieldBinding,
   type FieldSource
 } from "./field/FieldBinding.ts";
-export * from "./reactive/SubscriptionController.ts";
-export * from "./reactive/FrameUpdateController.ts";
-export * from "./reactive/LazyTemplate.ts";
+export * from "./core/reactive/SubscriptionController.ts";
+export * from "./core/reactive/FrameUpdateController.ts";
+export * from "./core/reactive/LazyTemplate.ts";
 export type { PresencePeer } from "./peer/PresencePeer.ts";
 export * from "./peer/PeerMarks.ts";
 export * from "./peer/PeerMarkSync.ts";
 export * from "./peer/identity/PeerIdentity.ts";
-export * from "./peer/identity/promptPeerIdentity.ts";
+export * from "./containers/dialog/promptPeerIdentity.ts";
 
 export type * from "./peer/presence/Presence.ts";
 export type * from "./peer/presence/PresenceStack.ts";
@@ -81,14 +81,14 @@ export type {
   Button,
   ButtonType,
   ButtonVariant
-} from "./controls/Button.ts";
+} from "./controls/button/Button.ts";
 export type {
   ButtonGroup
-} from "./controls/ButtonGroup.ts";
-export type * from "./controls/Checkbox.ts";
+} from "./controls/choice/ButtonGroup.ts";
+export type * from "./controls/toggle/Checkbox.ts";
 export type {
   Color
-} from "./controls/Color.ts";
+} from "./controls/color/Color.ts";
 export type {
   ColorPicker,
   ColorPickerChannels,
@@ -99,77 +99,77 @@ export type {
   ColorPickerPreferenceSource,
   ColorPickerSelector,
   ColorPickerSpace
-} from "./controls/ColorPicker.ts";
+} from "./controls/color/ColorPicker.ts";
 export {
   COLOR_PICKER_DEFAULTS,
   COLOR_PICKER_OPTIONS,
   type ColorPickerChoice,
   type ColorPickerOption,
   type ColorPickerOptions
-} from "./color/index.ts";
+} from "./controls/color/index.ts";
 export type {
   Easing,
   EasingDefaults
-} from "./controls/Easing.ts";
+} from "./controls/easing/Easing.ts";
 export type {
   EasingEditor,
   EasingEditorDefaults
-} from "./controls/EasingEditor.ts";
-export type * from "./controls/Control.ts";
+} from "./controls/easing/EasingEditor.ts";
+export type * from "./containers/hints/Control.ts";
 export type {
   Controls,
   ControlsPosition
-} from "./controls/Controls.ts";
+} from "./containers/hints/Controls.ts";
 export type {
   Flags
-} from "./controls/Flags.ts";
+} from "./controls/choice/Flags.ts";
 export type {
   LayerGrid,
   LayerGridDefaults,
   LayerGridMode
-} from "./controls/LayerGrid.ts";
+} from "./controls/choice/LayerGrid.ts";
 export type {
   NumberField
-} from "./controls/Number.ts";
+} from "./controls/number/Number.ts";
 export type * from "./controls/PropertyRow.ts";
 export type {
   Range
-} from "./controls/Range.ts";
+} from "./controls/number/Range.ts";
 export type * from "./controls/Reference.ts";
 export type * from "./controls/Search.ts";
-export type * from "./controls/Select.ts";
+export type * from "./controls/choice/Select.ts";
 export type * from "./controls/Separator.ts";
-export type * from "./controls/Slider.ts";
-export type * from "./controls/SpinSlider.ts";
+export type * from "./controls/number/Slider.ts";
+export type * from "./controls/number/SpinSlider.ts";
 export type * from "./controls/Text.ts";
-export type * from "./controls/Toggle.ts";
-export type * from "./controls/ToolButton.ts";
-export * from "./controls/types.ts";
+export type * from "./controls/toggle/Toggle.ts";
+export type * from "./controls/button/ToolButton.ts";
+export * from "./field/types.ts";
 
 export type {
   Vector2
-} from "./math/Vector2.ts";
+} from "./controls/math/Vector2.ts";
 export type {
   Vector3
-} from "./math/Vector3.ts";
+} from "./controls/math/Vector3.ts";
 export type {
   Vector4
-} from "./math/Vector4.ts";
+} from "./controls/math/Vector4.ts";
 export type {
   Quaternion
-} from "./math/Quaternion.ts";
+} from "./controls/math/Quaternion.ts";
 export type {
   Transform,
   TransformChangeDetail
-} from "./math/Transform.ts";
+} from "./controls/math/Transform.ts";
 export type {
   Point2d
-} from "./math/Point2d.ts";
-export * from "./math/types.ts";
-export * from "./math/guards.ts";
-export * from "./math/components.ts";
+} from "./controls/math/Point2d.ts";
+export * from "./controls/math/types.ts";
+export * from "./controls/math/guards.ts";
+export * from "./controls/math/components.ts";
 
-export * from "./field/PopoverController.ts";
+export * from "./interaction/popover/PopoverController.ts";
 export * from "./interaction/drag/DragSession.ts";
 export * from "./interaction/drag/dropIndex.ts";
 export * from "./interaction/drag/SlidingReorder.ts";
@@ -261,7 +261,7 @@ export type {
   PaneVisibilityDetail
 } from "./containers/events.ts";
 
-export type * from "./data/tree/Tree.ts";
+export type * from "./tree/Tree.ts";
 export {
   canDrop,
   resolveReparent,
@@ -280,24 +280,24 @@ export {
   type ResolvedSelection,
   type ResolveReparentOptions,
   type TreePlacement
-} from "./data/tree/model.ts";
-export * from "./data/tree/contract.ts";
-export * from "./search/SearchQuery.ts";
-export type { Searchable } from "./search/Searchable.ts";
+} from "./tree/model.ts";
+export * from "./tree/contract.ts";
+export * from "./core/search/SearchQuery.ts";
+export type { Searchable } from "./core/search/Searchable.ts";
 
-export type * from "./monitors/Monitor.ts";
-export type * from "./monitors/Graph.ts";
-export * from "./monitors/format.ts";
-export type * from "./stats/Stats.ts";
-export type * from "./stats/StatsBoard.ts";
-export type * from "./stats/Figure.ts";
-export type * from "./stats/TimingTable.ts";
-export type * from "./stats/CaptureTimeline.ts";
-export * from "./stats/downloadCaptureTrace.ts";
+export type * from "./metrics/monitors/Monitor.ts";
+export type * from "./metrics/monitors/Graph.ts";
+export * from "./metrics/monitors/format.ts";
+export type * from "./metrics/stats/Stats.ts";
+export type * from "./metrics/stats/StatsBoard.ts";
+export type * from "./metrics/stats/Figure.ts";
+export type * from "./metrics/stats/TimingTable.ts";
+export type * from "./metrics/stats/CaptureTimeline.ts";
+export * from "./metrics/stats/downloadCaptureTrace.ts";
 export type {
   TimelineBox,
   TimelineLane
-} from "./stats/timelineLayout.ts";
+} from "./metrics/stats/timelineLayout.ts";
 
 export type * from "./feedback/Progress.ts";
 export type * from "./feedback/Message.ts";
@@ -310,4 +310,4 @@ export type * from "./feedback/Notifications.ts";
 export * from "./feedback/NotificationQueue.ts";
 export * from "./feedback/NotificationQueue.types.ts";
 
-export * from "./dom.ts";
+export * from "./core/dom.ts";

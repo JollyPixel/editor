@@ -1,1 +1,1 @@
-export { ThemePreferences } from "../theme/components/ThemePreferences.ts";
+export { ThemePreferences } from "../controls/theme/ThemePreferences.ts";

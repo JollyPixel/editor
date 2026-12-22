@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { LayerGrid } from "../../../../src/controls/LayerGrid.ts";
+import { LayerGrid } from "../../../../src/controls/choice/LayerGrid.ts";
 
 // CONSTANTS
 const kNames = {

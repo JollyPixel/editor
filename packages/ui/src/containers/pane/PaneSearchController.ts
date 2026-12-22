@@ -8,11 +8,11 @@ import type {
 import { emitContainerEvent } from "../events.ts";
 import type { Search } from "../../controls/Search.ts";
 import type { JollyChangeDetail } from "../../field/events.ts";
-import { SearchQuery } from "../../search/SearchQuery.ts";
+import { SearchQuery } from "../../core/search/SearchQuery.ts";
 import {
   searchElements,
   type SearchResult
-} from "../../search/Searchable.ts";
+} from "../../core/search/Searchable.ts";
 
 export type PaneSearchHost = ReactiveControllerHost & HTMLElement;
 

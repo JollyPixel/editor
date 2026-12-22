@@ -2,11 +2,11 @@
 import {
   anchoredPosition,
   type AnchorRect
-} from "../../geometry/anchoredPosition.ts";
+} from "../../core/geometry/anchoredPosition.ts";
 import type {
   ViewportPosition,
   ViewportSize
-} from "../../geometry/clampToViewport.ts";
+} from "../../core/geometry/clampToViewport.ts";
 
 export type SubmenuSide = "left" | "right";
 

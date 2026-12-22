@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { FieldBinding } from "../../src/field/FieldBinding.ts";
-import { recordingHost } from "../helpers/reactive/host.ts";
+import { recordingHost } from "../helpers/core/reactive/host.ts";
 
 function fieldEvent(
   name: string,

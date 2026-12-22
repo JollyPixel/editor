@@ -4,11 +4,11 @@ import { adoptStyles } from "lit";
 // Import Internal Dependencies
 import "../../../src/containers/dock/Dock.ts";
 import "../../../src/containers/folder/Folder.ts";
-import "../../../src/controls/Checkbox.ts";
-import "../../../src/theme/components/ThemePreferences.ts";
-import { readDetail } from "../../../src/dom.ts";
+import "../../../src/controls/toggle/Checkbox.ts";
+import "../../../src/controls/theme/ThemePreferences.ts";
+import { readDetail } from "../../../src/core/dom.ts";
 import { themeStyles } from "../../../src/theme/styles/themeStyles.ts";
-import type { Checkbox } from "../../../src/controls/Checkbox.ts";
+import type { Checkbox } from "../../../src/controls/toggle/Checkbox.ts";
 import { manifest } from "../manifest.ts";
 import { resolveGroupLabel } from "../groups.ts";
 import { exampleStyles } from "../examples/shared/exampleStyles.ts";

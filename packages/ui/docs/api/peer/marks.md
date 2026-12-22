@@ -23,7 +23,7 @@ interface PeerMarks<TKey> extends Iterable<PeerMark<TKey>> {
   peersAt(key: TKey): readonly PresencePeer[];
   markedBy(clientId: string): TKey | undefined;
   keys(): IterableIterator<TKey>;
-  badges(key: TKey): TreeBadge[]; // for a jolly-tree node, at most 3
+  badges(key: TKey): PeerBadge[]; // for a jolly-tree node, at most 3
   equals(other: PeerMarks<TKey>): boolean;
   filter(predicate: (key: TKey) => boolean): PeerMarks<TKey>;
   // Adds the local peer, which a tracker leaves out.
@@ -31,6 +31,11 @@ interface PeerMarks<TKey> extends Iterable<PeerMark<TKey>> {
 }
 
 type PeerMark<TKey> = readonly [peer: PresencePeer, key: TKey];
+
+interface PeerBadge {
+  color: string;
+  title: string;
+}
 ```
 
 ## `PeerMarkSync`

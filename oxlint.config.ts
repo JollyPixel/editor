@@ -12,6 +12,21 @@ import { typescriptConfig } from "@openally/config.oxlint";
 const kUiElements = readdirSync(new URL("./packages/ui/src/elements", import.meta.url))
   .map((file: string) => file.replace(/\.ts$/, ""));
 const kAssetServerLayers = ["common", "model", "storage", "catalog", "live", "client", "node"];
+const kUiLayers = [
+  "core",
+  "icon",
+  "theme",
+  "interaction",
+  "feedback",
+  "peer",
+  "field",
+  "tree",
+  "network",
+  "controls",
+  "metrics",
+  "containers",
+  "facade"
+];
 const kAccessorApis = [
   "getLayoutMap",
   "getNormalBounds",
@@ -40,6 +55,27 @@ function assetServerLayer(
             {
               group: kAssetServerLayers.slice(index + 1).map((upper) => `**/${upper}/**`),
               message: `asset-server layers import downward only: ${kAssetServerLayers.join(" <- ")}.`
+            }
+          ]
+        }
+      ]
+    }
+  };
+}
+
+function uiLayer(
+  layer: string,
+  index: number
+): OxlintOverride {
+  return {
+    files: [`packages/ui/src/${layer}/**`],
+    rules: {
+      "no-restricted-imports": [
+        "error", {
+          patterns: [
+            {
+              regex: `^(\\.\\./)+(${kUiLayers.slice(index + 1).join("|")})/`,
+              message: `ui folders import downward only: ${kUiLayers.join(" <- ")}.`
             }
           ]
         }
@@ -145,6 +181,7 @@ export default defineConfig(typescriptConfig({
       }
     },
     ...kAssetServerLayers.slice(0, -1).map(assetServerLayer),
+    ...kUiLayers.slice(0, -1).map(uiLayer),
     {
       files: ["packages/physics/src/ecs/**"],
       rules: {

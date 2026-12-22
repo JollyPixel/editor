@@ -20,7 +20,7 @@ import {
   pickPane,
   replay,
   scenarioAddress
-} from "../../helpers/dock/layoutScenario.ts";
+} from "../../helpers/containers/dock/layoutScenario.ts";
 
 // CONSTANTS
 const kIndex = fc.nat({ max: 15 });

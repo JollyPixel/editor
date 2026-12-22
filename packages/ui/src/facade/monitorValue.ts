@@ -1,11 +1,11 @@
 // Import Internal Dependencies
-import { formatVector } from "../monitors/format.ts";
-import { isVec2Like } from "../math/guards.ts";
+import { formatVector } from "../metrics/monitors/format.ts";
+import { isVec2Like } from "../controls/math/guards.ts";
 import type {
   Vec2Like,
   Vec3Like,
   Vec4Like
-} from "../math/types.ts";
+} from "../controls/math/types.ts";
 
 export type MonitorValue =
   | number

@@ -25,7 +25,7 @@ import {
   pickPane,
   replay,
   type LayoutScenario
-} from "../../helpers/dock/layoutScenario.ts";
+} from "../../helpers/containers/dock/layoutScenario.ts";
 
 // CONSTANTS
 const kSteps: PaneStep[] = ["up", "down", "previous", "next", "join-previous", "join-next"];

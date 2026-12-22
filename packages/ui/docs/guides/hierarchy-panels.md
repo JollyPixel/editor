@@ -1,6 +1,6 @@
 # Hierarchy panels
 
-Show layers or scene objects in a [`jolly-tree`](../api/data/tree.md). The tree
+Show layers or scene objects in a [`jolly-tree`](../api/tree.md). The tree
 holds no state: the panel writes each event back to the model.
 
 ## 1. Render the nodes
@@ -127,7 +127,7 @@ import {
 ```
 
 Limit the drops with
-[`acceptDrop`](../api/data/tree.md#rename-and-drop-rules).
+[`acceptDrop`](../api/tree.md#rename-and-drop-rules).
 
 ## 4. Add a row menu
 

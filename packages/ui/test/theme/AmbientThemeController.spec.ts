@@ -4,7 +4,7 @@ import test from "node:test";
 
 // Import Internal Dependencies
 import { AmbientThemeController } from "../../src/theme/AmbientThemeController.ts";
-import { elementHost } from "../helpers/reactive/host.ts";
+import { elementHost } from "../helpers/core/reactive/host.ts";
 import {
   clearTheme,
   nextFrame,

@@ -12,10 +12,10 @@ import {
 // Import Internal Dependencies
 import { JollyField } from "../field/JollyField.ts";
 import { MIXED_PLACEHOLDER } from "../field/mixed.ts";
-import { PointerFocusController } from "../field/PointerFocusController.ts";
+import { PointerFocusController } from "../field/controllers/PointerFocusController.ts";
 import type { JollyChangeDetail } from "../field/events.ts";
-import { emitComposedEvent } from "../events.ts";
-import { preventDefault } from "../dom.ts";
+import { emitComposedEvent } from "../core/events.ts";
+import { preventDefault } from "../core/dom.ts";
 import { referenceStyles } from "./Reference.styles.ts";
 
 import "../icon/Icon.ts";

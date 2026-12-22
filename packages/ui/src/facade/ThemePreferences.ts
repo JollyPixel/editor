@@ -1,9 +1,9 @@
 // Import Internal Dependencies
-import "../theme/components/ThemePreferences.ts";
+import "../controls/theme/ThemePreferences.ts";
 import { FacadeElement } from "./Element.ts";
 import type {
   ThemePreferencesLayout
-} from "../theme/components/ThemePreferences.ts";
+} from "../controls/theme/ThemePreferences.ts";
 
 export interface ThemePreferencesOptions {
   layout?: ThemePreferencesLayout;

@@ -90,7 +90,7 @@ command, for a user who lost a pane.
 
 Elements with a `storage-key` use `localStorage`. Prefix the keys with your
 editor's name. To store per project, pass your own
-[`StorageAdapter`](../api/storage.md):
+[`StorageAdapter`](../api/core/storage.md):
 
 ```ts
 class ProjectStorage implements StorageAdapter {

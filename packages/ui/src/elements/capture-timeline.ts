@@ -1,1 +1,1 @@
-export { CaptureTimelineElement } from "../stats/CaptureTimeline.ts";
+export { CaptureTimelineElement } from "../metrics/stats/CaptureTimeline.ts";

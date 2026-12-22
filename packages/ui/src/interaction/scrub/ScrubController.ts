@@ -8,11 +8,11 @@ import type {
 import {
   deltaFromValue,
   valueFromDelta
-} from "../../numeric/valueFromDelta.ts";
+} from "../../core/numeric/valueFromDelta.ts";
 import { ensureDocumentStyles } from "../ensureDocumentStyles.ts";
 import { createDragGuide, type DragGuide } from "./dragGuide.ts";
-import { modifierMultiplier } from "../../numeric/modifierMultiplier.ts";
-import { measurePrecision } from "../../numeric/precision.ts";
+import { modifierMultiplier } from "../../core/numeric/modifierMultiplier.ts";
+import { measurePrecision } from "../../core/numeric/precision.ts";
 import { kFallback } from "../../theme/styles/fallbacks.ts";
 import { resolveThemeColor } from "../../theme/resolveThemeToken.ts";
 import {

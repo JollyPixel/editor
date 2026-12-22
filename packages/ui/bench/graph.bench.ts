@@ -5,7 +5,7 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
-import { SampleRing } from "../src/monitors/SampleRing.ts";
+import { SampleRing } from "../src/metrics/monitors/SampleRing.ts";
 import {
   BATCH,
   createBatch

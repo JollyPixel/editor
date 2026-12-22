@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { Rect } from "../../../src/geometry/Rect.ts";
+import type { Rect } from "../../../src/core/geometry/Rect.ts";
 import type { DragZone } from "../../../src/interaction/drag/DragSession.ts";
 
 export function pointer(
