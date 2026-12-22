@@ -28,13 +28,13 @@ The running server serves `packages/studio/dist` of its release, and a build emp
 
 ## Install
 
-The server needs Node.js 24 (for `node:sqlite`) and the pnpm version of the repository's `packageManager` field, 12.4.2 at the time of writing. Install Node.js 24 from NodeSource or nodejs.org, then create the user and folders, and install pnpm with its standalone installer into `/opt/jollypixel/pnpm`. Corepack is not used: Node.js 25 no longer ships it.
+The server needs Node.js 24 (for `node:sqlite`) and the pnpm version of the repository's `packageManager` field, 12.30.1 at the time of writing. Install Node.js 24 from NodeSource or nodejs.org, then create the user and folders, and install pnpm with its standalone installer into `/opt/jollypixel/pnpm`. Corepack is not used: Node.js 25 no longer ships it.
 
 ```bash
 $ sudo useradd --system --create-home --home-dir /var/lib/jollypixel --shell /usr/sbin/nologin jollypixel
 $ sudo mkdir -p /opt/jollypixel/releases /var/lib/jollypixel/projects /etc/jollypixel
 $ sudo chown -R jollypixel:jollypixel /opt/jollypixel /var/lib/jollypixel
-$ sudo -H -u jollypixel env PNPM_HOME=/opt/jollypixel/pnpm PNPM_VERSION=12.4.2 \
+$ sudo -H -u jollypixel env PNPM_HOME=/opt/jollypixel/pnpm PNPM_VERSION=12.30.1 \
     sh -c "$(curl -fsSL https://get.pnpm.io/install.sh)"
 $ sudo -u jollypixel git clone --bare https://github.com/JollyPixel/editor.git /opt/jollypixel/repo.git
 ```
