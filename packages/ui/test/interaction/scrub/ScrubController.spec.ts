@@ -2,14 +2,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-// Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
-
 // Import Internal Dependencies
 import {
   ScrubController,
   type ScrubOptions
 } from "../../../src/interaction/scrub/ScrubController.ts";
+import { elementHost } from "../../helpers/reactive/host.ts";
 
 interface MountedScrub {
   controller: ScrubController;
@@ -34,10 +32,7 @@ function pointer(
 function mountScrub(
   options: Omit<ScrubOptions, "target" | "onInput" | "onCommit">
 ): MountedScrub {
-  const hostElement = document.createElement("div");
-  const host = Object.assign(hostElement, {
-    addController: () => undefined
-  }) as unknown as ReactiveControllerHost & HTMLElement;
+  const host = elementHost();
   const target = document.createElement("span");
   host.append(target);
   document.body.append(host);

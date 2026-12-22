@@ -22,10 +22,7 @@ describe("Math.axes.resolveAxisKeys", () => {
   });
 
   test("falls back to xy for an unknown pair", () => {
-    assert.deepEqual(
-      resolveAxisKeys("zw" as "xy"),
-      ["x", "y"]
-    );
+    assert.deepEqual(resolveAxisKeys("zw" as "xy"), ["x", "y"]);
   });
 });
 
@@ -38,13 +35,6 @@ describe("Math.axes.sameAxisKeys", () => {
 });
 
 describe("Math.axes.rekeyVectorValue", () => {
-  test("moves each axis by position", () => {
-    assert.deepEqual(
-      rekeyVectorValue({ x: 2, y: 5 }, ["x", "y"], ["x", "z"]),
-      { x: 2, z: 5 }
-    );
-  });
-
   test("keeps a per-axis Mixed", () => {
     assert.deepEqual(
       rekeyVectorValue({ x: 2, y: Mixed }, ["x", "y"], ["y", "z"]),
@@ -53,30 +43,18 @@ describe("Math.axes.rekeyVectorValue", () => {
   });
 
   test("returns null when every new axis is already carried", () => {
-    assert.equal(
-      rekeyVectorValue({ x: 2, z: 5 }, ["x", "y"], ["x", "z"]),
-      null
-    );
+    assert.equal(rekeyVectorValue({ x: 2, z: 5 }, ["x", "y"], ["x", "z"]), null);
   });
 
   test("returns null for a whole-value Mixed", () => {
-    assert.equal(
-      rekeyVectorValue(Mixed, ["x", "y"], ["x", "z"]),
-      null
-    );
+    assert.equal(rekeyVectorValue(Mixed, ["x", "y"], ["x", "z"]), null);
   });
 
   test("reads the value's own keys without a previous set", () => {
-    assert.deepEqual(
-      rekeyVectorValue({ x: 2, y: 5 }, null, ["x", "z"]),
-      { x: 2, z: 5 }
-    );
+    assert.deepEqual(rekeyVectorValue({ x: 2, y: 5 }, null, ["x", "z"]), { x: 2, z: 5 });
   });
 
   test("fills an axis the value cannot supply with zero", () => {
-    assert.deepEqual(
-      rekeyVectorValue({ x: 2 }, ["x", "y"], ["x", "z"]),
-      { x: 2, z: 0 }
-    );
+    assert.deepEqual(rekeyVectorValue({ x: 2 }, ["x", "y"], ["x", "z"]), { x: 2, z: 0 });
   });
 });

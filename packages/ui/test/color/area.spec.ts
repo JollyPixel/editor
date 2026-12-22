@@ -1,128 +1,54 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
   ratioFromPointer,
-  saturationValueFromPointer,
-  type AreaRect
+  saturationValueFromPointer
 } from "../../src/color/area.ts";
 
 // CONSTANTS
-const kRect: AreaRect = {
+const kRect = {
   left: 100,
   top: 50,
   width: 200,
   height: 100
 };
 
-describe("Color.ratioFromPointer", () => {
-  test("maps the corners to 0 and 1", () => {
-    assert.deepEqual(
-      ratioFromPointer({
-        x: 100,
-        y: 50
-      }, kRect),
-      {
-        x: 0,
-        y: 0
-      }
-    );
-    assert.deepEqual(
-      ratioFromPointer({
-        x: 300,
-        y: 150
-      }, kRect),
-      {
-        x: 1,
-        y: 1
-      }
-    );
-  });
-
-  test("maps the centre to a half on both axes", () => {
-    assert.deepEqual(
-      ratioFromPointer({
-        x: 200,
-        y: 100
-      }, kRect),
-      {
-        x: 0.5,
-        y: 0.5
-      }
-    );
-  });
-
-  test("clamps a drag that leaves the rectangle", () => {
-    assert.deepEqual(
-      ratioFromPointer({
-        x: -400,
-        y: 900
-      }, kRect),
-      {
-        x: 0,
-        y: 1
-      }
-    );
-  });
-
-  test("yields zero for an unlaid-out rectangle instead of dividing by zero", () => {
-    assert.deepEqual(
-      ratioFromPointer({
-        x: 10,
-        y: 10
-      }, {
-        left: 0,
-        top: 0,
-        width: 0,
-        height: 0
-      }),
-      {
-        x: 0,
-        y: 0
-      }
-    );
-  });
+test("Color.ratioFromPointer maps the rectangle to 0..1 and clamps outside it", () => {
+  const cases = [
+    [[100, 50], [0, 0]],
+    [[200, 100], [0.5, 0.5]],
+    [[300, 150], [1, 1]],
+    [[-400, 900], [0, 1]]
+  ];
+  for (const [[x, y], [ratioX, ratioY]] of cases) {
+    assert.deepEqual(ratioFromPointer({ x, y }, kRect), {
+      x: ratioX,
+      y: ratioY
+    });
+  }
 });
 
-describe("Color.saturationValueFromPointer", () => {
-  test("increases saturation to the right and value upwards", () => {
-    assert.deepEqual(
-      saturationValueFromPointer({
-        x: 300,
-        y: 50
-      }, kRect),
-      {
-        s: 1,
-        v: 1
-      }
-    );
-  });
+test("Color.ratioFromPointer yields zero for an unlaid-out rectangle", () => {
+  const rect = {
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0
+  };
 
-  test("puts black in the bottom-left corner", () => {
-    assert.deepEqual(
-      saturationValueFromPointer({
-        x: 100,
-        y: 150
-      }, kRect),
-      {
-        s: 0,
-        v: 0
-      }
-    );
-  });
+  assert.deepEqual(ratioFromPointer({ x: 10, y: 10 }, rect), { x: 0, y: 0 });
+});
 
-  test("puts white in the top-left corner", () => {
-    assert.deepEqual(
-      saturationValueFromPointer({
-        x: 100,
-        y: 50
-      }, kRect),
-      {
-        s: 0,
-        v: 1
-      }
-    );
-  });
+test("Color.saturationValueFromPointer grows saturation rightwards and value upwards", () => {
+  const cases = [
+    [[300, 50], [1, 1]],
+    [[100, 150], [0, 0]],
+    [[100, 50], [0, 1]]
+  ];
+  for (const [[x, y], [s, v]] of cases) {
+    assert.deepEqual(saturationValueFromPointer({ x, y }, kRect), { s, v });
+  }
 });

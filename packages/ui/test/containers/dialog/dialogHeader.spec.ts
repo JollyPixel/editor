@@ -25,29 +25,20 @@ function header(
 
 describe("resolveDialogHeader", () => {
   test("a bare dialog has no icon, tone or intent", () => {
-    assert.deepEqual(
-      header({}),
-      { icon: "", intent: null, tone: null, alert: false }
-    );
+    assert.deepEqual(header({}), { icon: "", intent: null, tone: null, alert: false });
   });
 
   test("an explicit tone wins over the icon's registered tone", () => {
     registerIcon("test-dialog-teal", "<path />", { tone: "teal" });
 
     assert.equal(header({ icon: "test-dialog-teal" }).tone, "teal");
-    assert.equal(
-      header({ icon: "test-dialog-teal", tone: "pink" }).tone,
-      "pink"
-    );
+    assert.equal(header({ icon: "test-dialog-teal", tone: "pink" }).tone, "pink");
   });
 
   test("the pane's tone sits between an explicit tone and the icon's", () => {
     registerIcon("test-dialog-amber", "<path />", { tone: "amber" });
 
-    assert.equal(
-      header({ icon: "test-dialog-amber", paneTone: "sky" }).tone,
-      "sky"
-    );
+    assert.equal(header({ icon: "test-dialog-amber", paneTone: "sky" }).tone, "sky");
     assert.equal(
       header({
         icon: "test-dialog-amber",

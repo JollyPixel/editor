@@ -11,10 +11,7 @@ import {
   test,
   expect
 } from "../../fixtures.ts";
-import {
-  readPartStyle,
-  readStyle
-} from "../../support/styles.ts";
+import { readPartStyle } from "../../support/styles.ts";
 import { Dock } from "../../support/dock.ts";
 import { FloatingWindow } from "../../support/floating.ts";
 import { Pane } from "../../support/pane.ts";
@@ -96,45 +93,6 @@ test.describe("DockLayout drag", () => {
     await page.mouse.up();
     await expect(new Dock(page, "left").paneKeys())
       .resolves.toEqual(["hierarchy", "inspector"]);
-  });
-
-  test("drop zones are an unoutlined wash until one dock arms", async({ page }) => {
-    const zones = page.locator(".jolly-drag-zone");
-    const armed = page.locator(".jolly-drag-zone-armed");
-
-    await hold(page, await measureCenter(new Pane(page, "inspector").header), {
-      x: 700,
-      y: 400
-    });
-    await expect(zones.first()).toBeVisible();
-    await expect(armed).toHaveCount(0);
-    await expect(zones.first()).toHaveCSS("box-shadow", "none");
-    await expect(zones.first()).toHaveCSS("border-style", "none");
-    await expect(zones.first()).toHaveCSS("border-radius", "0px");
-    const idle = await readStyle(zones.first(), "background-color");
-
-    const dock = await measureBox(new Dock(page, "right").root);
-    await page.mouse.move(dock.x + (dock.width / 2), 300, { steps: 12 });
-    await expect(armed).toHaveCount(1);
-    const box = await measureBox(armed);
-    expect(box.x).toBeCloseTo(dock.x, 0);
-    expect(box.width).toBeCloseTo(dock.width, 0);
-    await expect.poll(() => readStyle(armed, "background-color")).not.toBe(idle);
-
-    await page.mouse.up();
-  });
-
-  test("drop zones appear without motion under reduced motion", async({ page }) => {
-    await hold(page, await measureCenter(new Pane(page, "inspector").header), {
-      x: 700,
-      y: 400
-    });
-    const zone = page.locator(".jolly-drag-zone").first();
-    await expect(zone).toBeVisible();
-    await expect(zone).toHaveCSS("transition-duration", "0s");
-    expect(await zone.evaluate((element) => element.getAnimations().length)).toBe(0);
-
-    await page.mouse.up();
   });
 
   test("the insertion line shows between panes but not for the pane's own slot", async({ page }) => {

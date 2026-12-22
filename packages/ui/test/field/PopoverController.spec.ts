@@ -37,9 +37,7 @@ for (const delay of [0, 200, 700]) {
       });
       t.after(() => f.cleanup());
       const open = t.mock.method(f.popover, "showPopover", () => undefined);
-      f.controller.onPointerEnter(new PointerEvent("pointerenter", {
-        pointerType: "mouse"
-      }));
+      f.enter();
       if (delay > 0) {
         t.mock.timers.tick(delay - 1);
         assert.equal(open.mock.callCount(), 0);
@@ -59,13 +57,9 @@ for (const cancellation of ["leave", "disconnect", "remove", "hide", "show"]) {
       t.after(() => f.cleanup());
       const open = t.mock.method(f.popover, "showPopover", () => undefined);
       t.mock.method(f.popover, "hidePopover", () => undefined);
-      f.controller.onPointerEnter(new PointerEvent("pointerenter", {
-        pointerType: "mouse"
-      }));
+      f.enter();
       if (cancellation === "leave") {
-        f.controller.onPointerLeave(new PointerEvent("pointerleave", {
-          pointerType: "mouse"
-        }));
+        f.leave();
       }
       if (cancellation === "disconnect") {
         f.controller.hostDisconnected();
@@ -101,9 +95,7 @@ for (const delay of [0, 200, 600]) {
       (selector: string) => selector === ":popover-open" || matches(selector)
     );
     const close = t.mock.method(f.popover, "hidePopover", () => undefined);
-    f.controller.onPointerLeave(new PointerEvent("pointerleave", {
-      pointerType: "mouse"
-    }));
+    f.leave();
     if (delay > 0) {
       t.mock.timers.tick(delay - 1);
       assert.equal(close.mock.callCount(), 0);
@@ -124,13 +116,9 @@ test("re-entering the popover cancels a pending close", (t) => {
     (selector: string) => selector === ":popover-open" || matches(selector)
   );
   const close = t.mock.method(f.popover, "hidePopover", () => undefined);
-  f.controller.onPointerLeave(new PointerEvent("pointerleave", {
-    pointerType: "mouse"
-  }));
+  f.leave();
   t.mock.timers.tick(199);
-  f.controller.onPointerEnter(new PointerEvent("pointerenter", {
-    pointerType: "mouse"
-  }));
+  f.enter();
   t.mock.timers.tick(1000);
   assert.equal(close.mock.callCount(), 0);
 });
@@ -182,9 +170,7 @@ function hoverOpen(
   const close = t.mock.method(f.popover, "hidePopover", () => {
     open = false;
   });
-  f.controller.onPointerEnter(new PointerEvent("pointerenter", {
-    pointerType: "mouse"
-  }));
+  f.enter();
   t.mock.timers.tick(200);
 
   return close;
@@ -210,9 +196,7 @@ test("a click on the trigger keeps a hover-opened popover open", (t) => {
   const close = hoverOpen(t, f);
 
   assert.equal(clickTrigger(f), false);
-  f.controller.onPointerLeave(new PointerEvent("pointerleave", {
-    pointerType: "mouse"
-  }));
+  f.leave();
   t.mock.timers.tick(1000);
   assert.equal(close.mock.callCount(), 0);
   assert.equal(clickTrigger(f), true);

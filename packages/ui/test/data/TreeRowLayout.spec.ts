@@ -168,10 +168,7 @@ describe("Data.TreeRowLayout", () => {
         assert.deepEqual(readAnchors(layout, "companion", scope), anchors, label);
       }
     }
-    assert.deepEqual(
-      readAnchors(createLayout(OWNER_TREE, ["folder"]), "file", "all"),
-      ["toggle"]
-    );
+    assert.deepEqual(readAnchors(createLayout(OWNER_TREE, ["folder"]), "file", "all"), ["toggle"]);
   });
 
   test("a leaf reserves the toggle width only beside a branch sibling", () => {

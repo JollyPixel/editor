@@ -2,43 +2,14 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type {
-  ReactiveController,
-  ReactiveControllerHost
-} from "lit";
-
 // Import Internal Dependencies
 import {
   SubscriptionController
 } from "../../src/reactive/SubscriptionController.ts";
-
-interface RecordingHost extends ReactiveControllerHost {
-  controllers: Array<ReactiveController>;
-  updates: number;
-}
+import { recordingHost } from "../helpers/reactive/host.ts";
 
 interface Source {
   name: string;
-}
-
-function recordingHost(): RecordingHost {
-  return {
-    controllers: [],
-    updates: 0,
-    addController(controller) {
-      this.controllers.push(controller);
-    },
-    removeController() {
-      return undefined;
-    },
-    requestUpdate() {
-      this.updates++;
-    },
-    get updateComplete() {
-      return Promise.resolve(true);
-    }
-  };
 }
 
 function trackedSubscriber() {
@@ -68,10 +39,7 @@ describe("SubscriptionController", () => {
     const controller = new SubscriptionController<Source>(recordingHost());
 
     assert.equal(controller.current, null);
-    assert.throws(
-      () => controller.attached,
-      { message: "No source is attached yet." }
-    );
+    assert.throws(() => controller.attached, { message: "No source is attached yet." });
   });
 
   test("defers subscribing until the host connects", () => {

@@ -27,11 +27,7 @@ describe("Field.isMixed", () => {
     ];
 
     for (const value of values) {
-      assert.equal(
-        isMixed(value),
-        false,
-        `expected ${String(value)} not to be mixed`
-      );
+      assert.equal(isMixed(value), false, `expected ${String(value)} not to be mixed`);
     }
   });
 

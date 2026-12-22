@@ -24,134 +24,57 @@ function peer(
 }
 
 describe("Field.isModified", () => {
-  test("is false without a default, since there is nothing to revert to", () => {
+  test("compares the value with its default, falsy ones included", () => {
+    for (const [value, fallback, modified] of [
+      [12, 12, false],
+      [13, 12, true],
+      [0, 0, false],
+      [0, 1, true],
+      ["", "a", true]
+    ]) {
+      assert.equal(isModified(value, fallback, Object.is), modified);
+    }
+  });
+
+  test("is never modified without a default, and always when Mixed with one", () => {
     assert.equal(isModified(12, undefined, Object.is), false);
-  });
-
-  test("is false when the value equals the default", () => {
-    assert.equal(isModified(12, 12, Object.is), false);
-    assert.equal(isModified("a", "a", Object.is), false);
-  });
-
-  test("is true when the value differs", () => {
-    assert.equal(isModified(13, 12, Object.is), true);
-    assert.equal(isModified("b", "a", Object.is), true);
-  });
-
-  test("is true for a Mixed value, since differing values cannot all equal one default", () => {
+    assert.equal(isModified<number>(Mixed, undefined, Object.is), false);
     assert.equal(isModified<number>(Mixed, 12, Object.is), true);
   });
 
-  test("is still false for a Mixed value with no default to revert to", () => {
-    assert.equal(
-      isModified<number>(Mixed, undefined, Object.is),
-      false
-    );
-  });
-
-  test("compares objects by identity with Object.is", () => {
+  test("compares objects with the supplied comparator", () => {
     const fallback = { x: 1 };
-
-    assert.equal(isModified({ x: 1 }, fallback, Object.is), true);
-    assert.equal(isModified(fallback, fallback, Object.is), false);
-  });
-
-  test("uses a supplied comparator for object values", () => {
-    function equals(
+    function sameX(
       a: { x: number; },
       b: { x: number; }
     ): boolean {
       return a.x === b.x;
     }
 
-    assert.equal(
-      isModified({ x: 1 }, { x: 1 }, equals),
-      false
-    );
-    assert.equal(
-      isModified({ x: 2 }, { x: 1 }, equals),
-      true
-    );
-  });
-
-  test("does not treat 0 or an empty string as absent", () => {
-    assert.equal(isModified(0, 0, Object.is), false);
-    assert.equal(isModified(0, 1, Object.is), true);
-    assert.equal(isModified("", "a", Object.is), true);
+    assert.equal(isModified({ x: 1 }, fallback, Object.is), true);
+    assert.equal(isModified({ x: 1 }, fallback, sameX), false);
+    assert.equal(isModified({ x: 2 }, fallback, sameX), true);
   });
 });
 
-describe("Field.lockHolder", () => {
-  test("a remote editor holds the field", () => {
-    assert.equal(lockHolder([peer("ada"), peer("linus")])?.clientId, "ada");
-  });
-
-  test("the local peer never locks its own field, even when contended", () => {
-    assert.equal(lockHolder([peer("me", true), peer("ada")]), null);
-  });
-
-  test("is null with no editors", () => {
-    assert.equal(lockHolder([]), null);
-  });
+test("Field.lockHolder is a remote editor, never while the local peer edits", () => {
+  assert.equal(lockHolder([peer("ada"), peer("linus")])?.clientId, "ada");
+  assert.equal(lockHolder([peer("me", true), peer("ada")]), null);
+  assert.equal(lockHolder([]), null);
 });
 
-describe("Field.splitPeerChips", () => {
-  test("shows every peer when under the limit", () => {
-    const peers = [
-      peer("a"),
-      peer("b")
-    ];
-    const { shown, overflow } = splitPeerChips(peers, 3);
+test("Field.splitPeerChips shows remote peers up to the limit and counts the rest", () => {
+  const remote = ["a", "b", "c", "d", "e"].map((id) => peer(id));
+  const cases: [peers: PresencePeer[], shown: number, overflow: number][] = [
+    [[peer("me", true)], 0, 0],
+    [remote.slice(0, 2), 2, 0],
+    [[peer("me", true), ...remote.slice(0, 3)], 3, 0],
+    [remote, 3, 2]
+  ];
+  for (const [peers, count, overflow] of cases) {
+    const split = splitPeerChips(peers, 3);
 
-    assert.equal(shown.length, 2);
-    assert.equal(overflow, 0);
-  });
-
-  test("shows every peer when exactly at the limit", () => {
-    const { shown, overflow } = splitPeerChips(
-      [peer("a"), peer("b"), peer("c")],
-      3
-    );
-
-    assert.equal(shown.length, 3);
-    assert.equal(overflow, 0);
-  });
-
-  test("counts the remainder past the limit", () => {
-    const peers = [
-      peer("a"),
-      peer("b"),
-      peer("c"),
-      peer("d"),
-      peer("e")
-    ];
-    const { shown, overflow } = splitPeerChips(peers, 3);
-
-    assert.deepEqual(
-      shown.map((entry) => entry.clientId),
-      ["a", "b", "c"]
-    );
-    assert.equal(overflow, 2);
-  });
-
-  test("gives the local peer no chip and no overflow count", () => {
-    const { shown, overflow } = splitPeerChips(
-      [peer("self", true), peer("a"), peer("b"), peer("c")],
-      3
-    );
-
-    assert.deepEqual(
-      shown.map((entry) => entry.clientId),
-      ["a", "b", "c"]
-    );
-    assert.equal(overflow, 0);
-    assert.deepEqual(splitPeerChips([peer("self", true)], 3).shown, []);
-  });
-
-  test("copies rather than aliasing the input", () => {
-    const peers = [peer("a")];
-    const { shown } = splitPeerChips(peers, 3);
-
-    assert.notEqual(shown, peers);
-  });
+    assert.deepEqual(split.shown, remote.slice(0, count));
+    assert.equal(split.overflow, overflow);
+  }
 });

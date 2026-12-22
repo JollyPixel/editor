@@ -12,17 +12,11 @@ describe("facade.displayMonitorValue", () => {
   });
 
   test("joins a vector's axes", () => {
-    assert.equal(
-      displayMonitorValue({ x: -2, y: 0, z: 4 }),
-      "-2, 0, 4"
-    );
+    assert.equal(displayMonitorValue({ x: -2, y: 0, z: 4 }), "-2, 0, 4");
   });
 
   test("honours a precision of zero", () => {
-    assert.equal(
-      displayMonitorValue({ x: 1.6, y: 2.4 }, { precision: 0 }),
-      "2, 2"
-    );
+    assert.equal(displayMonitorValue({ x: 1.6, y: 2.4 }, { precision: 0 }), "2, 2");
   });
 
   test("format wins over the vector default", () => {
@@ -36,9 +30,6 @@ describe("facade.displayMonitorValue", () => {
   });
 
   test("format applies to a string, which the element alone cannot do", () => {
-    assert.equal(
-      displayMonitorValue("area", { format: (value) => value.toUpperCase() }),
-      "AREA"
-    );
+    assert.equal(displayMonitorValue("area", { format: (value) => value.toUpperCase() }), "AREA");
   });
 });

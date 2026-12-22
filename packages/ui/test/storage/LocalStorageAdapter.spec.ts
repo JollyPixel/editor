@@ -36,10 +36,7 @@ describe("Storage.LocalStorageAdapter", () => {
 
     adapter.set("pane:left", "open");
 
-    assert.equal(
-      storage.values.get("pane:left"),
-      "open"
-    );
+    assert.equal(storage.values.get("pane:left"), "open");
     assert.equal(adapter.get("pane:left"), "open");
     assert.equal(adapter.persistent, true);
   });

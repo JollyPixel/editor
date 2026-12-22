@@ -5,182 +5,106 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   applyLayoutChange,
-  dockPanes,
   cloneLayout,
   floatPane,
   movePane,
   panePlacement,
-  reconcileLayout,
-  type DeclaredLayout
+  reconcileLayout
 } from "../../../src/containers/dock/layout.ts";
+import {
+  DECLARED_LAYOUT,
+  panesByDock
+} from "../../fixtures/dockLayout.ts";
 
 // CONSTANTS
-const kDeclared: DeclaredLayout = {
-  docks: [
-    {
-      key: "left",
-      groups: [
-        {
-          panes: ["hierarchy"]
-        }
-      ]
-    },
-    {
-      key: "right",
-      groups: [
-        {
-          panes: ["inspector"]
-        },
-        {
-          panes: ["layers"]
-        }
-      ]
-    }
-  ],
-  floating: [],
-  locked: []
+const kBase = reconcileLayout(null, DECLARED_LAYOUT);
+const kGeometry = {
+  x: 10,
+  y: 20,
+  width: 200,
+  height: 100
 };
 
 describe("Containers.movePane", () => {
-  const base = reconcileLayout(null, kDeclared);
-
   test("reorders within a dock using an insertion index that counts the pane", () => {
-    const moved = movePane(base, "inspector", "right", 2);
+    const moved = movePane(kBase, "inspector", "right", 2);
 
-    assert.deepEqual(dockPanes(moved.docks.right), ["layers", "inspector"]);
-    assert.deepEqual(dockPanes(base.docks.right), ["inspector", "layers"]);
+    assert.deepEqual(panesByDock(moved).right, ["layers", "inspector"]);
+    assert.deepEqual(panesByDock(kBase).right, ["inspector", "layers"]);
   });
 
-  test("moves a pane across docks", () => {
-    const moved = movePane(base, "hierarchy", "right", 1);
-
-    assert.deepEqual(dockPanes(moved.docks.left), []);
-    assert.deepEqual(dockPanes(moved.docks.right), [
-      "inspector",
-      "hierarchy",
-      "layers"
-    ]);
-  });
-
-  test("docks a floating pane and keeps its geometry remembered", () => {
-    const floating = floatPane(base, "layers", {
-      x: 10,
-      y: 20,
-      width: 200,
-      height: 100
+  test("moves a pane across docks, clamping the index and ignoring an unknown dock", () => {
+    assert.deepEqual(panesByDock(movePane(kBase, "hierarchy", "right", 1)), {
+      left: [],
+      right: ["inspector", "hierarchy", "layers"]
     });
-    const docked = movePane(floating, "layers", "left", 0);
-
-    assert.deepEqual(docked.floating, {});
-    assert.deepEqual(docked.geometry.layers, {
-      x: 10,
-      y: 20,
-      width: 200,
-      height: 100
-    });
-    assert.deepEqual(dockPanes(docked.docks.left), ["layers", "hierarchy"]);
-  });
-
-  test("clamps an out-of-range index and ignores an unknown dock", () => {
     assert.deepEqual(
-      dockPanes(movePane(base, "hierarchy", "right", 99).docks.right),
+      panesByDock(movePane(kBase, "hierarchy", "right", 99)).right,
       ["inspector", "layers", "hierarchy"]
     );
-    assert.equal(movePane(base, "hierarchy", "missing", 0), base);
+    assert.equal(movePane(kBase, "hierarchy", "missing", 0), kBase);
   });
 });
 
-describe("Containers.floatPane", () => {
-  test("detaches a docked pane into a floating window", () => {
-    const base = reconcileLayout(null, kDeclared);
-    const floating = floatPane(base, "inspector", {
-      x: 4,
-      width: 160
-    });
+test("Containers.floatPane detaches a pane, and docking it keeps its geometry remembered", () => {
+  const floating = floatPane(kBase, "layers", kGeometry);
+  const docked = movePane(floating, "layers", "left", 0);
 
-    assert.deepEqual(dockPanes(floating.docks.right), ["layers"]);
-    assert.deepEqual(floating.floating.inspector, {
-      x: 4,
-      width: 160
-    });
-    assert.deepEqual(floating.geometry.inspector, {
-      x: 4,
-      width: 160
-    });
-    assert.equal(panePlacement(floating, "inspector"), null);
-  });
+  assert.deepEqual(panesByDock(floating).right, ["inspector"]);
+  assert.deepEqual(floating.floating.layers, kGeometry);
+  assert.deepEqual(floating.geometry.layers, kGeometry);
+  assert.equal(panePlacement(floating, "layers"), null);
+  assert.deepEqual(docked.floating, {});
+  assert.deepEqual(docked.geometry.layers, kGeometry);
+  assert.deepEqual(panesByDock(docked).left, ["layers", "hierarchy"]);
 });
 
-describe("Containers.panePlacement", () => {
-  test("reports the dock, index and pane count", () => {
-    assert.deepEqual(
-      panePlacement(reconcileLayout(null, kDeclared), "layers"),
-      {
-        dock: "right",
-        column: "primary",
-        index: 1,
-        count: 2,
-        group: ["layers"],
-        active: true
-      }
-    );
+test("Containers.panePlacement reports the dock, index and pane count", () => {
+  assert.deepEqual(panePlacement(kBase, "layers"), {
+    dock: "right",
+    column: "primary",
+    index: 1,
+    count: 2,
+    group: ["layers"],
+    active: true
   });
 });
 
 describe("Containers.applyLayoutChange", () => {
-  const base = reconcileLayout(null, kDeclared);
-
   test("updates dock size and collapse", () => {
-    const next = applyLayoutChange(base, {
+    const { left } = applyLayoutChange(kBase, {
       type: "dock",
       dock: "left",
       size: 320,
       collapsed: true
-    });
+    }).docks;
 
-    assert.equal(next.docks.left.size, 320);
-    assert.equal(next.docks.left.collapsed, true);
-    assert.equal(base.docks.left.size, undefined);
+    assert.equal(left.size, 320);
+    assert.equal(left.collapsed, true);
+    assert.equal(kBase.docks.left.size, undefined);
   });
 
-  test("merges floating geometry into both floating and remembered geometry", () => {
-    const floating = floatPane(base, "layers", {
-      x: 1,
-      y: 2,
-      width: 3,
-      height: 4
-    });
-    const next = applyLayoutChange(floating, {
-      type: "floating",
+  test("merges geometry into a floating pane only", () => {
+    const change = {
+      type: "floating" as const,
       pane: "layers",
       geometry: {
         x: 50,
         width: undefined
       }
-    });
+    };
+    const next = applyLayoutChange(floatPane(kBase, "layers", kGeometry), change);
 
     assert.deepEqual(next.floating.layers, {
-      x: 50,
-      y: 2,
-      width: 3,
-      height: 4
+      ...kGeometry,
+      x: 50
     });
     assert.deepEqual(next.geometry.layers, next.floating.layers);
-  });
-
-  test("ignores geometry for a pane that is not floating", () => {
-    assert.equal(
-      applyLayoutChange(base, {
-        type: "floating",
-        pane: "layers",
-        geometry: { x: 1 }
-      }),
-      base
-    );
+    assert.equal(applyLayoutChange(kBase, change), kBase);
   });
 
   test("records pane collapse and folder state", () => {
-    const collapsed = applyLayoutChange(base, {
+    const collapsed = applyLayoutChange(kBase, {
       type: "pane",
       pane: "inspector",
       collapsed: true
@@ -193,38 +117,18 @@ describe("Containers.applyLayoutChange", () => {
     });
 
     assert.deepEqual(folded.panes.inspector, { collapsed: true });
-    assert.deepEqual(folded.folders.inspector, {
-      transform: { open: false }
-    });
+    assert.deepEqual(folded.folders.inspector, { transform: { open: false } });
   });
 });
 
-describe("Containers.cloneLayout", () => {
-  test("returns a copy that shares no nested state", () => {
-    const base = floatPane(reconcileLayout(null, kDeclared), "layers", { x: 1 });
-    const copy = cloneLayout(base);
-    copy.docks.left.groups[0].panes.push("extra");
-    copy.floating.layers.x = 99;
+test("Containers.cloneLayout returns a copy that shares no nested state", () => {
+  const base = floatPane(kBase, "layers", { x: 1 });
+  const copy = cloneLayout(base);
+  assert.deepEqual(copy, base);
 
-    assert.deepEqual(copy, {
-      ...base,
-      docks: {
-        ...base.docks,
-        left: {
-          ...base.docks.left,
-          groups: [
-            {
-              panes: ["hierarchy", "extra"],
-              active: "hierarchy"
-            }
-          ]
-        }
-      },
-      floating: {
-        layers: { x: 99 }
-      }
-    });
-    assert.deepEqual(dockPanes(base.docks.left), ["hierarchy"]);
-    assert.equal(base.floating.layers.x, 1);
-  });
+  copy.docks.left.groups[0].panes.push("extra");
+  copy.floating.layers.x = 99;
+
+  assert.deepEqual(panesByDock(base).left, ["hierarchy"]);
+  assert.equal(base.floating.layers.x, 1);
 });

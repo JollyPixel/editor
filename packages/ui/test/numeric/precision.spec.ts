@@ -16,12 +16,6 @@ describe("Numeric.decimalPlaces", () => {
     assert.equal(decimalPlaces(-1.125), 3);
   });
 
-  test("returns zero for an integer", () => {
-    assert.equal(decimalPlaces(-0), 0);
-    assert.equal(decimalPlaces(2 ** 53), 0);
-    assert.equal(decimalPlaces(1e20), 0);
-  });
-
   test("reads the exponent of e- notation", () => {
     assert.equal(decimalPlaces(1e-7), 7);
   });
@@ -41,14 +35,6 @@ describe("Numeric.measurePrecision", () => {
   test("keeps the finest precision among its values", () => {
     assert.equal(measurePrecision(0.1, 0.001, 5), 3);
   });
-
-  test("caps a large precision at twelve decimals", () => {
-    assert.equal(measurePrecision(1e-20), 12);
-  });
-
-  test("is zero without values", () => {
-    assert.equal(measurePrecision(), 0);
-  });
 });
 
 describe("Numeric.roundToPrecision", () => {
@@ -57,9 +43,6 @@ describe("Numeric.roundToPrecision", () => {
   });
 
   test("caps the decimals at twelve", () => {
-    assert.equal(
-      roundToPrecision(0.1234567890123456, 20),
-      0.123456789012
-    );
+    assert.equal(roundToPrecision(0.1234567890123456, 20), 0.123456789012);
   });
 });

@@ -62,10 +62,7 @@ describe("dock layout properties", () => {
       fc.property(LAYOUT_SCENARIO, (scenario) => {
         const snapshot = replay(scenario);
 
-        assert.deepEqual(
-          reconcileLayout(persisted(snapshot), scenario.declared),
-          snapshot
-        );
+        assert.deepEqual(reconcileLayout(persisted(snapshot), scenario.declared), snapshot);
       })
     );
   });

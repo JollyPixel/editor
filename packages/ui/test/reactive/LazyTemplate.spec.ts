@@ -6,38 +6,19 @@ import assert from "node:assert/strict";
 import { nothing } from "lit";
 
 // Import Internal Dependencies
-import {
-  LazyTemplate,
-  type LazyTemplateHost
-} from "../../src/reactive/LazyTemplate.ts";
+import { LazyTemplate } from "../../src/reactive/LazyTemplate.ts";
+import { recordingHost } from "../helpers/reactive/host.ts";
 
-interface RecordingHost extends LazyTemplateHost {
-  readonly renderRoot: HTMLElement;
-  updates: number;
-}
-
-function recordingHost(): RecordingHost {
+function templateHost() {
   return {
-    renderRoot: document.createElement("div"),
-    updates: 0,
-    addController() {
-      return undefined;
-    },
-    removeController() {
-      return undefined;
-    },
-    requestUpdate() {
-      this.updates++;
-    },
-    get updateComplete() {
-      return Promise.resolve(true);
-    }
+    ...recordingHost(),
+    renderRoot: document.createElement("div")
   };
 }
 
 describe("LazyTemplate", () => {
   test("renders nothing until its module is ready", async() => {
-    const host = recordingHost();
+    const host = templateHost();
     const lazy = new LazyTemplate(host, () => Promise.resolve());
 
     assert.equal(lazy.render(() => "dialog"), nothing);
@@ -50,7 +31,7 @@ describe("LazyTemplate", () => {
 
   test("loads its module once across concurrent ready calls", async() => {
     let loads = 0;
-    const lazy = new LazyTemplate(recordingHost(), () => {
+    const lazy = new LazyTemplate(templateHost(), () => {
       loads++;
 
       return Promise.resolve();
@@ -64,7 +45,7 @@ describe("LazyTemplate", () => {
 
   test("retries a module that failed to load", async() => {
     let loads = 0;
-    const lazy = new LazyTemplate(recordingHost(), () => {
+    const lazy = new LazyTemplate(templateHost(), () => {
       loads++;
 
       return loads === 1 ?
@@ -81,7 +62,7 @@ describe("LazyTemplate", () => {
   });
 
   test("queries an element of the template once it is rendered", async() => {
-    const host = recordingHost();
+    const host = templateHost();
     const dialog = document.createElement("dialog");
     host.requestUpdate = () => {
       host.renderRoot.append(dialog);
@@ -92,7 +73,7 @@ describe("LazyTemplate", () => {
   });
 
   test("rejects a query for an element the template did not render", async() => {
-    const lazy = new LazyTemplate(recordingHost(), () => Promise.resolve());
+    const lazy = new LazyTemplate(templateHost(), () => Promise.resolve());
 
     await assert.rejects(lazy.query("dialog"), /<dialog> is not rendered/);
   });

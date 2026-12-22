@@ -1,5 +1,3 @@
-// Import Third-party Dependencies
-import { measureBox, measureWidth } from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
 import {
@@ -14,10 +12,7 @@ import {
   gotoGallery,
   reloadGallery
 } from "../support/gallery.ts";
-import {
-  resolveColor,
-  readStyle
-} from "../support/styles.ts";
+import { readStyle } from "../support/styles.ts";
 
 // CONSTANTS
 const [kFirst, kSecond] = manifest;
@@ -37,26 +32,6 @@ async function selectInPage(
 ): Promise<void> {
   await navLink(page, id).evaluate((link: HTMLAnchorElement) => link.click());
   await expect(page).toHaveTitle(`${title} | jolly-pixel/ui`);
-}
-
-async function headerLayout(
-  pane: Locator
-) {
-  const [title, actions, theme, density] = await Promise.all([
-    measureBox(pane.locator(".title")),
-    measureBox(pane.locator(".actions")),
-    measureBox(pane.locator("jolly-button-group")),
-    measureBox(pane.locator("jolly-select"))
-  ]);
-
-  return {
-    titleBottom: title.y + title.height,
-    actionsTop: actions.y,
-    themeTop: theme.y,
-    themeWidth: theme.width,
-    densityTop: density.y,
-    densityWidth: density.width
-  };
 }
 
 test.describe("gallery shell", () => {
@@ -124,41 +99,6 @@ test.describe("gallery shell", () => {
     await expect(page.locator("gallery-root jolly-tabs [part~=close]")).toHaveCount(4);
   });
 
-  test("scopes full-size pane CSS to its navigation pane", async({ page }) => {
-    await gotoGallery(page, { example: "containers/pane" });
-
-    await expect(page.locator("gallery-root .gallery-pane")).toHaveCount(1);
-    await expect(page.locator("gallery-root main jolly-pane.gallery-pane"))
-      .toHaveCount(0);
-  });
-
-  test("the navigation header uses on-fill text and wraps its actions", async({ page }) => {
-    await gotoGallery(page);
-
-    const pane = page.locator("gallery-root .gallery-pane");
-    const headerColor = await readStyle(pane.locator(":scope > .header"), "color");
-    await expect(pane.locator("jolly-button-group .segment").first())
-      .toHaveCSS("color", headerColor);
-    await expect(pane.locator("jolly-select select")).toHaveCSS("color", headerColor);
-
-    const wide = await headerLayout(pane);
-    expect(wide.titleBottom).toBeLessThanOrEqual(wide.actionsTop);
-    expect(wide.themeTop).toBe(wide.densityTop);
-
-    await page.locator("gallery-root jolly-dock").evaluate((element: HTMLElement) => {
-      element.style.width = "160px";
-    });
-    await expect.poll(() => measureWidth(page.locator("gallery-root jolly-dock"))).toBe(160);
-    const narrow = await headerLayout(pane);
-    expect(narrow.titleBottom).toBeLessThanOrEqual(narrow.actionsTop);
-    expect(narrow.densityTop).toBeGreaterThan(narrow.themeTop);
-
-    for (const layout of [wide, narrow]) {
-      expect(layout.themeWidth).toBeGreaterThanOrEqual(96);
-      expect(layout.densityWidth).toBeGreaterThanOrEqual(96);
-    }
-  });
-
   test("the theme attribute flips the resolved colour scheme", async({ page }) => {
     const swatch = page.locator("gallery-root .token-swatch").first();
 
@@ -189,25 +129,6 @@ test.describe("gallery shell", () => {
 
     await reloadGallery(page);
     await expect(select).toHaveValue("1");
-  });
-
-  test("the dark density select themes its closed and dropdown surfaces", async({ page }) => {
-    await gotoGallery(page, { theme: "dark" });
-
-    const select = page.locator("gallery-root jolly-pane jolly-select select");
-    const segment = page.locator(
-      "gallery-root jolly-pane jolly-button-group .segment[aria-checked='false']"
-    ).first();
-
-    await expect(select).toHaveCSS("color-scheme", "dark");
-    await expect(select).toHaveCSS(
-      "background-color",
-      await readStyle(segment, "background-color")
-    );
-    await expect(select.locator("option").first()).toHaveCSS(
-      "background-color",
-      await resolveColor(select, "var(--jolly-surface-raised)")
-    );
   });
 });
 

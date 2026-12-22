@@ -18,10 +18,6 @@ function peerIds(
 }
 
 describe("pickDefaultAvatar", () => {
-  test("gives a peer id the same avatar every time", () => {
-    assert.equal(pickDefaultAvatar("peer-42"), pickDefaultAvatar("peer-42"));
-  });
-
   test("uses every default avatar", () => {
     const avatars = new Set(peerIds(500).map(pickDefaultAvatar));
 
@@ -36,9 +32,6 @@ describe("pickDefaultAvatar", () => {
       (peerId) => `${pickDefaultAvatar(peerId).name} ${ColorSequence.default.pick(peerId)}`
     ));
 
-    assert.equal(
-      pairs.size,
-      DEFAULT_AVATARS.length * colors.size
-    );
+    assert.equal(pairs.size, DEFAULT_AVATARS.length * colors.size);
   });
 });

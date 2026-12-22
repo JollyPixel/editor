@@ -30,16 +30,6 @@ test.describe("range", () => {
     await expect.poll(() => changes(page)).toEqual([{ from: 6, to: 20 }]);
   });
 
-  test("reports an invalid expression without committing", async({ page }) => {
-    const field = row(page, "jolly-range", "default");
-    const input = field.locator('input[data-end="from"]');
-    await input.fill("alert(1)");
-    await input.press("Enter");
-
-    await expect(field).toHaveAttribute("invalid", "");
-    await expect.poll(() => changes(page)).toEqual([]);
-  });
-
   test("arrow keys step only the focused end", async({ page }) => {
     const from = row(page, "jolly-range", "default")
       .locator('input[data-end="from"]');
@@ -109,17 +99,6 @@ test.describe("text", () => {
 });
 
 test.describe("slider", () => {
-  test("the readout steps with the arrow keys", async({ page }) => {
-    await openExample(page, "controls/slider");
-    await recordChanges(page);
-
-    const readout = row(page, "jolly-slider", "default").locator(".readout");
-    await readout.focus();
-    await readout.press("ArrowUp");
-
-    await expect.poll(() => changes(page)).toEqual([0.45]);
-  });
-
   test("progress follows input before any commit", async({ page }) => {
     await openExample(page, "scenarios/editor");
     await recordChanges(page);

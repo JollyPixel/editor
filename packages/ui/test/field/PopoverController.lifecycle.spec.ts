@@ -53,9 +53,7 @@ test("onOpen tells a hover open from an invoked one", (t) => {
   t.after(() => f.cleanup());
   t.mock.method(f.popover, "showPopover", () => openNatively(f.controller));
 
-  f.controller.onPointerEnter(new PointerEvent("pointerenter", {
-    pointerType: "mouse"
-  }));
+  f.enter();
   t.mock.timers.tick(200);
   f.controller.show();
   openNatively(f.controller);

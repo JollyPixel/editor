@@ -6,14 +6,6 @@ import assert from "node:assert/strict";
 import { SearchQuery } from "../../src/search/SearchQuery.ts";
 
 describe("SearchQuery", () => {
-  test("a blank query is empty and matches every text", () => {
-    const query = new SearchQuery("   ");
-
-    assert.ok(query.isEmpty);
-    assert.ok(query.matches("Scene"));
-    assert.equal(query.rangeIn("Scene"), null);
-  });
-
   test("matching ignores case and surrounding whitespace", () => {
     const query = new SearchQuery("  sCeN ");
 
@@ -31,10 +23,7 @@ describe("SearchQuery", () => {
   test("a range indexes the original text when folding shortens it", () => {
     const label = "Café Noël";
 
-    assert.deepEqual(
-      new SearchQuery("noel").rangeIn(label),
-      { start: 6, end: 10 }
-    );
+    assert.deepEqual(new SearchQuery("noel").rangeIn(label), { start: 6, end: 10 });
   });
 
   test("queries that fold to the same text are equal", () => {

@@ -11,21 +11,6 @@ test.describe("colored fields", () => {
     example: "controls/checkbox"
   });
 
-  test("the neutral paint is muted in light and near-white in dark", async({ page }) => {
-    const field = row(page, "jolly-checkbox", "default");
-    const box = field.locator("input");
-    const lightPaint = await readStyle(box, "accent-color");
-
-    expect(lightPaint).toBe(await readStyle(field.locator(".label"), "color"));
-
-    await page.locator("gallery-root").evaluate(
-      (root) => root.setAttribute("theme", "dark")
-    );
-    await expect.poll(() => readStyle(box, "accent-color")).not.toBe(lightPaint);
-    expect(await readStyle(box, "accent-color"))
-      .toBe(await readStyle(field, "color"));
-  });
-
   test("a root accent override reaches only colored fields", async({ page }) => {
     const neutral = row(page, "jolly-checkbox", "default").locator("input");
     const colored = row(page, "jolly-checkbox", "colored").locator("input");

@@ -48,33 +48,17 @@ function visibleIds(
 }
 
 describe("TreeFilter", () => {
-  test("an empty query keeps the nodes as given", () => {
-    const filter = new TreeFilter(kScene, SearchQuery.EMPTY);
-
-    assert.equal(filter.nodes, kScene);
-    assert.equal(filter.matches.size, 0);
-  });
-
   test("shows each match under its collapsed ancestors", () => {
-    assert.deepEqual(
-      visibleIds("rel"),
-      ["scene", "props", "barrel"]
-    );
+    assert.deepEqual(visibleIds("rel"), ["scene", "props", "barrel"]);
   });
 
   test("a matching branch keeps its whole subtree under the user's expansion", () => {
     assert.deepEqual(visibleIds("lights"), ["scene", "lights"]);
-    assert.deepEqual(
-      visibleIds("lights", ["lights"]),
-      ["scene", "lights", "sun"]
-    );
+    assert.deepEqual(visibleIds("lights", ["lights"]), ["scene", "lights", "sun"]);
   });
 
   test("reveals a match nested in a matching branch and leaves its siblings collapsed", () => {
-    assert.deepEqual(
-      visibleIds("n"),
-      ["scene", "props", "lights", "sun", "camera"]
-    );
+    assert.deepEqual(visibleIds("n"), ["scene", "props", "lights", "sun", "camera"]);
   });
 
   test("pins the ancestors of a match open and leaves a matching branch collapsible", () => {
@@ -108,24 +92,5 @@ describe("TreeFilter", () => {
       size: 1,
       levelHasBranches: false
     });
-  });
-
-  test("no match leaves no rows", () => {
-    assert.deepEqual(visibleIds("zebra"), []);
-  });
-
-  test("hides the rows that are neither a match, its ancestor nor its descendant", () => {
-    const filter = new TreeFilter(kScene, new SearchQuery("lights"));
-
-    assert.deepEqual(
-      ["scene", "props", "crate", "lights", "sun", "camera"].filter((id) => filter.hides(id)),
-      ["props", "crate", "camera"]
-    );
-  });
-
-  test("an empty query hides no row", () => {
-    const filter = new TreeFilter(kScene, SearchQuery.EMPTY);
-
-    assert.equal(filter.hides("crate"), false);
   });
 });

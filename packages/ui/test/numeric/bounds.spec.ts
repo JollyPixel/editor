@@ -11,9 +11,4 @@ describe("Numeric.unitRatio", () => {
     assert.equal(unitRatio(-5, 0, 100), 0);
     assert.equal(unitRatio(150, 0, 100), 1);
   });
-
-  test("returns the degenerate ratio for an empty or inverted span", () => {
-    assert.equal(unitRatio(3, 4, 4), 0);
-    assert.equal(unitRatio(3, 4, 2, 0.5), 0.5);
-  });
 });

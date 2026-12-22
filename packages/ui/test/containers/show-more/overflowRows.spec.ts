@@ -22,10 +22,7 @@ describe("overflowRows", () => {
     test(`hides the last ${expected} of ${total} rows with a limit of ${limit}`, () => {
       const rows = Array.from({ length: total }, (_, index) => index);
 
-      assert.deepEqual(
-        overflowRows(rows, limit),
-        rows.slice(total - expected)
-      );
+      assert.deepEqual(overflowRows(rows, limit), rows.slice(total - expected));
     });
   }
 });

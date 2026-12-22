@@ -73,6 +73,12 @@ test.describe("Tree", () => {
     await page.mouse.up();
 
     await expect(findRow(page, "camera")).toHaveCount(0);
+    const inside = await page.locator(TREE_SELECTOR).evaluate(
+      (tree: HTMLElementTagNameMap["jolly-tree"]) => tree.nodes
+        .find((node) => node.id === "lighting")
+        ?.children?.map((node) => node.id)
+    );
+    expect(inside).toContain("camera");
   });
 
   test("edge dragging uses indentation to promote a nested row", async({ page }) => {

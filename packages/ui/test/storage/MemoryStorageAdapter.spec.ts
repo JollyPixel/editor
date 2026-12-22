@@ -22,19 +22,13 @@ describe("Storage.MemoryStorageAdapter", () => {
   });
 
   test("returns null for an unknown key", () => {
-    assert.equal(
-      new MemoryStorageAdapter().get("missing"),
-      null
-    );
+    assert.equal(new MemoryStorageAdapter().get("missing"), null);
   });
 
   test("keeps instances isolated", () => {
     const first = new MemoryStorageAdapter();
     first.set("a", "1");
 
-    assert.equal(
-      new MemoryStorageAdapter().get("a"),
-      null
-    );
+    assert.equal(new MemoryStorageAdapter().get("a"), null);
   });
 });

@@ -6,11 +6,9 @@ import {
   test
 } from "node:test";
 
-// Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
-
 // Import Internal Dependencies
 import { StepperController } from "../../../src/interaction/stepper/StepperController.ts";
+import { elementHost } from "../../helpers/reactive/host.ts";
 
 // CONSTANTS
 const kMounted: HTMLElement[] = [];
@@ -39,9 +37,7 @@ function mountStepper(
   value: number,
   max = Number.POSITIVE_INFINITY
 ): MountedStepper {
-  const host = Object.assign(document.createElement("div"), {
-    addController: () => undefined
-  }) as unknown as ReactiveControllerHost & HTMLElement;
+  const host = elementHost();
   const up = document.createElement("span");
   const down = document.createElement("span");
   host.append(up, down);

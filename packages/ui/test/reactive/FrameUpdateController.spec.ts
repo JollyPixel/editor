@@ -7,35 +7,11 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
-
 // Import Internal Dependencies
 import {
   FrameUpdateController
 } from "../../src/reactive/FrameUpdateController.ts";
-
-interface CountingHost extends ReactiveControllerHost {
-  updates: number;
-}
-
-function countingHost(): CountingHost {
-  return {
-    updates: 0,
-    addController() {
-      return undefined;
-    },
-    removeController() {
-      return undefined;
-    },
-    requestUpdate() {
-      this.updates++;
-    },
-    get updateComplete() {
-      return Promise.resolve(true);
-    }
-  };
-}
+import { recordingHost } from "../helpers/reactive/host.ts";
 
 describe("FrameUpdateController", () => {
   const frames = new Map<number, FrameRequestCallback>();
@@ -74,7 +50,7 @@ describe("FrameUpdateController", () => {
   });
 
   test("updates the host once per frame however often it is scheduled", () => {
-    const host = countingHost();
+    const host = recordingHost();
     const frame = new FrameUpdateController(host);
 
     frame.schedule();
@@ -87,7 +63,7 @@ describe("FrameUpdateController", () => {
   });
 
   test("drops the pending update when the host disconnects", () => {
-    const host = countingHost();
+    const host = recordingHost();
     const frame = new FrameUpdateController(host);
 
     frame.schedule();

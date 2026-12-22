@@ -7,22 +7,12 @@ import {
   MemoryPickerPreferences,
   PickerPreferences
 } from "../../src/color/PickerPreferences.ts";
-
-function countingHost() {
-  const host = {
-    updates: 0,
-    requestUpdate() {
-      host.updates++;
-    }
-  };
-
-  return host;
-}
+import { recordingHost } from "../helpers/reactive/host.ts";
 
 describe("Color.PickerPreferences", () => {
   test("keeps its own values until a source is followed", () => {
     const preferences = new PickerPreferences();
-    const host = countingHost();
+    const host = recordingHost();
     preferences.attach(host);
 
     preferences.update({ space: "okhsv" });
@@ -33,7 +23,7 @@ describe("Color.PickerPreferences", () => {
 
   test("routes reads and writes to the followed source alone, until released", () => {
     const preferences = new PickerPreferences();
-    const host = countingHost();
+    const host = recordingHost();
     const source = new MemoryPickerPreferences();
     preferences.attach(host);
 

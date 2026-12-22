@@ -57,25 +57,17 @@ describe("Math.equals.vectorValueEquals", () => {
 
   test("concrete records compare component-wise", () => {
     assert.ok(vectorValueEquals({ x: 1, y: 2 }, { x: 1, y: 2 }));
-    assert.equal(
-      vectorValueEquals({ x: 1, y: 2 }, { x: 1, y: 3 }),
-      false
-    );
+    assert.equal(vectorValueEquals({ x: 1, y: 2 }, { x: 1, y: 3 }), false);
   });
 });
 
 describe("Math.equals.vectorValueHasChanged", () => {
   test("a fresh but structurally equal record is not a change", () => {
-    assert.equal(
-      vectorValueHasChanged({ x: 1, y: 2 }, { x: 1, y: 2 }),
-      false
-    );
+    assert.equal(vectorValueHasChanged({ x: 1, y: 2 }, { x: 1, y: 2 }), false);
   });
 
   test("a differing record is a change", () => {
-    assert.ok(
-      vectorValueHasChanged({ x: 1, y: 2 }, { x: 1, y: 3 })
-    );
+    assert.ok(vectorValueHasChanged({ x: 1, y: 2 }, { x: 1, y: 3 }));
   });
 
   test("falls back to identity when either side is not a record", () => {

@@ -30,25 +30,13 @@ describe("Controls.hasFlag", () => {
 
 describe("Controls.setFlag", () => {
   test("sets and clears without disturbing its neighbours", () => {
-    assert.equal(
-      setFlag(0b0101, 0b0010, true),
-      0b0111
-    );
-    assert.equal(
-      setFlag(0b0101, 0b0100, false),
-      0b0001
-    );
+    assert.equal(setFlag(0b0101, 0b0010, true), 0b0111);
+    assert.equal(setFlag(0b0101, 0b0100, false), 0b0001);
   });
 
   test("is idempotent", () => {
-    assert.equal(
-      setFlag(0b0100, 0b0100, true),
-      0b0100
-    );
-    assert.equal(
-      setFlag(0b0001, 0b0100, false),
-      0b0001
-    );
+    assert.equal(setFlag(0b0100, 0b0100, true), 0b0100);
+    assert.equal(setFlag(0b0001, 0b0100, false), 0b0001);
   });
 });
 

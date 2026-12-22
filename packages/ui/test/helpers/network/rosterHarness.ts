@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { FakePeerOptions } from "@jolly-pixel/network/testing";
 import { render } from "lit";
 
 // Import Internal Dependencies
@@ -20,6 +21,8 @@ export interface RosterHarness extends RoomHarness {
   roster: PeerRoster;
   log: LogQueue;
   peers: () => readonly PresencePeer[];
+  join(clientId: string, options?: FakePeerOptions): void;
+  leave(clientId: string): void;
 }
 
 export function createRosterHarness(
@@ -41,7 +44,15 @@ export function createRosterHarness(
     ...harness,
     roster,
     log,
-    peers: () => peers
+    peers: () => peers,
+    join(clientId, options) {
+      harness.addPeer(clientId, options);
+      harness.emit("peer-joined", { clientId });
+    },
+    leave(clientId) {
+      harness.removePeer(clientId);
+      harness.emit("peer-left", { clientId });
+    }
   };
 }
 

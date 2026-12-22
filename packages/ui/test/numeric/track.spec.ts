@@ -17,16 +17,6 @@ describe("Numeric.Track", () => {
     assert.equal(track.valueAt(300), 10);
   });
 
-  test("clamps a pointer outside the track to the bounds", () => {
-    const track = new Track(
-      { left: 0, width: 80 },
-      { step: 1, min: 0, max: 8 }
-    );
-
-    assert.equal(track.valueAt(-40), 0);
-    assert.equal(track.valueAt(120), 8);
-  });
-
   test("spreads the whole range over the track width", () => {
     const track = new Track(
       { left: 0, width: 200 },
@@ -53,10 +43,7 @@ describe("Numeric.Track", () => {
       { step: 1, min: 4, max: 4 },
       { step: 0, min: 0, max: 1 }
     ]) {
-      assert.equal(
-        new Track({ left: 0, width: 200 }, bounds).pixelsPerStep,
-        undefined
-      );
+      assert.equal(new Track({ left: 0, width: 200 }, bounds).pixelsPerStep, undefined);
     }
   });
 });

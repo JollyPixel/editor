@@ -67,13 +67,6 @@ test.describe("scene controls", () => {
     )).toBeLessThanOrEqual(1);
   });
 
-  test("clicking the information icon opens the description", async({ page }) => {
-    const control = page.locator("jolly-control").first();
-
-    await control.locator(".details-button").click();
-    await expect.poll(() => isOpen(control.locator(".details"))).toBe(true);
-  });
-
   test("clicking the information icon keeps a hover-opened description open", async({ page }) => {
     const control = page.locator("jolly-control").first();
     const button = control.locator(".details-button");

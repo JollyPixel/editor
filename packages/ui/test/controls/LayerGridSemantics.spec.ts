@@ -14,10 +14,7 @@ describe("Controls.LayerGridSemantics: mask", () => {
     const origin = 0b0110 | (2 ** 25);
     const brush = kMask.brush(origin, 1);
 
-    assert.equal(
-      brush(brush(origin, 1), 2),
-      2 ** 25
-    );
+    assert.equal(brush(brush(origin, 1), 2), 2 ** 25);
   });
 
   test("a mixed value shows every cell mixed and resolves to the pressed bit alone", () => {

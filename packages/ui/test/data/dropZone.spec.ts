@@ -9,128 +9,66 @@ import {
   resolveRowDropZone,
   TreeSnapshot
 } from "../../src/data/tree/model.ts";
-import {
-  FOLDER_TREE,
-  TREE
-} from "../fixtures/tree.ts";
+import { TREE } from "../fixtures/tree.ts";
 
 describe("Data.resolveRowDropZone", () => {
+  test("splits a row into its top quarter, middle half and bottom quarter", () => {
+    const zones = [0, 4, 5, 10, 15, 16, 19].map((offset) => resolveRowDropZone(offset, 20));
+
+    assert.deepEqual(zones, ["above", "above", "inside", "inside", "inside", "below", "below"]);
+  });
+
   test("accepts a row rectangle and client position", () => {
-    assert.equal(
-      resolveRowDropZone({ top: 100, height: 40 }, 105),
-      "above"
+    const row = { top: 100, height: 40 };
+
+    assert.deepEqual(
+      [105, 120, 135].map((clientY) => resolveRowDropZone(row, clientY)),
+      ["above", "inside", "below"]
     );
-    assert.equal(
-      resolveRowDropZone({ top: 100, height: 40 }, 120),
-      "inside"
-    );
-    assert.equal(
-      resolveRowDropZone({ top: 100, height: 40 }, 135),
-      "below"
-    );
-  });
-
-  test("the top quarter is above", () => {
-    assert.equal(resolveRowDropZone(0, 20), "above");
-    assert.equal(resolveRowDropZone(4, 20), "above");
-  });
-
-  test("the bottom quarter is below", () => {
-    assert.equal(resolveRowDropZone(16, 20), "below");
-    assert.equal(resolveRowDropZone(19, 20), "below");
-  });
-
-  test("the middle half is inside, regardless of whether the row has children today", () => {
-    assert.equal(resolveRowDropZone(5, 20), "inside");
-    assert.equal(resolveRowDropZone(10, 20), "inside");
-    assert.equal(resolveRowDropZone(15, 20), "inside");
-  });
-
-  test("scales the quarters with row height", () => {
-    assert.equal(resolveRowDropZone(9, 40), "above");
-    assert.equal(resolveRowDropZone(11, 40), "inside");
-    assert.equal(resolveRowDropZone(31, 40), "below");
   });
 });
 
 describe("Data.resolveDropIndicatorRow", () => {
-  test("renders at the hovered row itself on a direct hover, even over a branch", () => {
-    const snapshot = new TreeSnapshot(TREE, new Set(["a", "a2"]));
+  const snapshot = new TreeSnapshot(TREE, new Set(["a", "a2"]));
 
-    assert.deepEqual(
-      resolveDropIndicatorRow(snapshot, { targetId: "a", anchorId: "a", where: "below" }),
-      { rowId: "a", where: "below", indent: 0 }
-    );
-  });
-
-  test("renders at the hovered row itself for 'above' and 'inside' too", () => {
-    const snapshot = new TreeSnapshot(TREE, new Set(["a", "a2"]));
-
-    assert.deepEqual(
-      resolveDropIndicatorRow(snapshot, { targetId: "a2", anchorId: "a2", where: "above" }),
-      { rowId: "a2", where: "above", indent: 1 }
-    );
-    assert.deepEqual(
-      resolveDropIndicatorRow(snapshot, { targetId: "a", anchorId: "a", where: "inside" }),
-      { rowId: "a", where: "inside", indent: 0 }
-    );
-  });
-
-  test("renders at the promoted boundary row, using the promoted target's indent", () => {
-    const snapshot = new TreeSnapshot(TREE, new Set(["a", "a2"]));
-
-    assert.deepEqual(
-      resolveDropIndicatorRow(snapshot, { targetId: "a", anchorId: "a2a", where: "below" }),
-      { rowId: "a2a", where: "below", indent: 0 }
-    );
+  test("anchors at the hovered row with the target's indent, promoted or not", () => {
+    const cases = [
+      ["a", "a", "below", 0],
+      ["a", "a", "inside", 0],
+      ["a2", "a2", "above", 1],
+      ["a", "a2a", "below", 0]
+    ] as const;
+    for (const [targetId, anchorId, where, indent] of cases) {
+      assert.deepEqual(
+        resolveDropIndicatorRow(snapshot, { targetId, anchorId, where }),
+        { rowId: anchorId, where, indent }
+      );
+    }
   });
 
   test("returns null when the target id is unknown", () => {
-    const snapshot = new TreeSnapshot(TREE, new Set());
-
     assert.equal(
       resolveDropIndicatorRow(snapshot, { targetId: "missing", anchorId: "missing", where: "below" }),
       null
     );
   });
-
-  test("stays on the parent's own row when hovering it directly, not its last child", () => {
-    const snapshot = new TreeSnapshot(FOLDER_TREE, new Set(["r2"]));
-
-    assert.deepEqual(
-      resolveDropIndicatorRow(snapshot, { targetId: "r2", anchorId: "r2", where: "below" }),
-      { rowId: "r2", where: "below", indent: 0 }
-    );
-  });
 });
 
-describe("Data.resolveRowDropStyle", () => {
-  test("carries no drop line for a row the indicator does not anchor to", () => {
-    assert.deepEqual(
-      resolveRowDropStyle("a1", "calc(1 * 16px)", {
-        rowId: "a2a",
-        where: "below",
-        indent: 0
-      }),
-      { drop: null, dropIndent: "calc(1 * 16px)" }
-    );
-  });
+test("Data.resolveRowDropStyle draws the line on the anchor row only, at the target's indent", () => {
+  const indicator = {
+    rowId: "a2a",
+    where: "below",
+    indent: 0
+  } as const;
 
-  test("carries no drop line when nothing is being dropped", () => {
-    assert.deepEqual(
-      resolveRowDropStyle("a1", "calc(1 * 16px)", null),
-      { drop: null, dropIndent: "calc(1 * 16px)" }
-    );
+  assert.deepEqual(resolveRowDropStyle("a2a", "2em", indicator), {
+    drop: "below",
+    dropIndent: "calc(0 * var(--jolly-tree-indent, 16px))"
   });
-
-  test("uses the indicator's target indent for the anchor row's drop line", () => {
-    assert.deepEqual(
-      resolveRowDropStyle("a2a", "calc(2 * 16px)", {
-        rowId: "a2a",
-        where: "below",
-        indent: 0
-      }),
-      { drop: "below", dropIndent: "calc(0 * var(--jolly-tree-indent, 16px))" }
-    );
-  });
+  for (const other of [indicator, null]) {
+    assert.deepEqual(resolveRowDropStyle("a1", "1em", other), {
+      drop: null,
+      dropIndent: "1em"
+    });
+  }
 });

@@ -31,7 +31,11 @@ const kPoint: fc.Arbitrary<HSVA> = fc.record({
 });
 const kSpace = fc.constantFrom(HueSpace.hsv, HueSpace.okhsv, HueSpace.okhsl);
 const kChannels = Object.keys(CHANNEL_BOUNDS) as ColorChannel[];
-const kByteChannel = fc.constantFrom<ColorChannel>("r", "g", "b");
+const kStored: ColorChannel[] = ["r", "g", "b", "a"];
+const kTyped = fc.constantFrom(...kStored).chain((channel) => fc.record({
+  channel: fc.constant(channel),
+  value: fc.integer(CHANNEL_BOUNDS[channel])
+}));
 
 describe("color channel properties", () => {
   test("every displayed channel lies inside its bounds", () => {
@@ -47,19 +51,14 @@ describe("color channel properties", () => {
     );
   });
 
-  test("a typed byte or alpha reads back as typed, and the other bytes stay", () => {
+  test("a typed byte or alpha reads back as typed, and the others stay", () => {
     fc.assert(
-      fc.property(kPoint, kSpace, kByteChannel, fc.integer({ min: 0, max: 255 }), (
-        point,
-        space,
-        channel,
-        byte
-      ) => {
+      fc.property(kPoint, kSpace, kTyped, (point, space, { channel, value }) => {
         const before = channelValues(point, space);
-        const after = channelValues(applyChannel(point, channel, byte, space), space);
+        const after = channelValues(applyChannel(point, channel, value, space), space);
 
-        for (const other of ["r", "g", "b"] as const) {
-          assert.strictEqual(after[other], other === channel ? byte : before[other], other);
+        for (const other of kStored) {
+          assert.strictEqual(after[other], other === channel ? value : before[other], other);
         }
       })
     );

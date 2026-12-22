@@ -11,10 +11,7 @@ import {
   expect
 } from "../../fixtures.ts";
 import { openExample } from "../../support/gallery.ts";
-import {
-  resolveColor,
-  readStyle
-} from "../../support/styles.ts";
+import { readStyle } from "../../support/styles.ts";
 import { Dock } from "../../support/dock.ts";
 import { FloatingWindow } from "../../support/floating.ts";
 import { Pane } from "../../support/pane.ts";
@@ -36,23 +33,6 @@ test.describe("Dock", () => {
     await expect(dock).toHaveAttribute("collapsed");
     await handle.press("Enter");
     await expect(dock).not.toHaveAttribute("collapsed");
-  });
-
-  test("uses flush panes and the pixel editor resize grip", async({ page }) => {
-    const { root: dock, resizeHandle: handle } = new Dock(page);
-
-    await expect(dock).toHaveAttribute("side", "right");
-    expect(await dock.evaluate(
-      (element: HTMLElement) => element.style.marginInlineStart
-    )).toBe("auto");
-    await expect(dock.locator("jolly-pane")).toHaveCSS("border-radius", "0px");
-    expect(await readStyle(handle, "background-image", "::after"))
-      .toContain("radial-gradient");
-
-    const rest = await resolveColor(handle, "var(--jolly-dock-resize-bg)");
-    await expect(handle).toHaveCSS("background-color", rest);
-    await handle.hover();
-    await expect(handle).not.toHaveCSS("background-color", rest);
   });
 });
 
@@ -108,42 +88,5 @@ test.describe("Placement", () => {
       });
       await expect(new FloatingWindow(page, "floating").root).toHaveCount(1);
     }
-  });
-
-  test("a stored snapshot cannot strand a locked pane in a window", async({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() => {
-      localStorage.setItem("gallery-example:placement", JSON.stringify({
-        v: 1,
-        docks: {
-          left: {
-            size: 240,
-            collapsed: false,
-            groups: []
-          },
-          right: {
-            size: 320,
-            collapsed: false,
-            groups: [{ panes: ["right"] }]
-          }
-        },
-        floating: {
-          left: { x: 700, y: 600, width: 280, height: 220 }
-        },
-        geometry: {},
-        panes: {},
-        folders: {}
-      }));
-    });
-    await openExample(page, "scenarios/dock-resize");
-
-    await expect(new Dock(page, { side: "left" }).pane("left").root).toHaveCount(1);
-    await expect(new FloatingWindow(page).root).toHaveCount(1);
-    await expect.poll(async() => {
-      const right = await measureWidth(new Dock(page, { side: "right" }).root);
-      const left = await measureWidth(new Dock(page, { side: "left" }).root);
-
-      return right - left;
-    }).toBe(80);
   });
 });

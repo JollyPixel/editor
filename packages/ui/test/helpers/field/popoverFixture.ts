@@ -1,11 +1,9 @@
-// Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
-
 // Import Internal Dependencies
 import {
   PopoverController,
   type PopoverControllerOptions
 } from "../../../src/field/PopoverController.ts";
+import { recordingHost } from "../reactive/host.ts";
 
 export type PopoverFixture = ReturnType<typeof popoverFixture>;
 
@@ -26,12 +24,7 @@ export function popoverFixture(
     }
   });
   document.body.append(anchor, popover);
-  const host: ReactiveControllerHost = {
-    addController: () => undefined,
-    removeController: () => undefined,
-    requestUpdate: () => undefined,
-    updateComplete: Promise.resolve(true)
-  };
+  const host = recordingHost();
   const controller = new PopoverController(host, {
     anchor: () => anchor,
     popover: () => popover,
@@ -43,6 +36,12 @@ export function popoverFixture(
     popover,
     host,
     controller,
+    enter() {
+      controller.onPointerEnter(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    },
+    leave() {
+      controller.onPointerLeave(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+    },
     cleanup() {
       controller.hostDisconnected();
       anchor.remove();

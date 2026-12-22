@@ -10,12 +10,12 @@ import {
 // Import Internal Dependencies
 import { InputLayers } from "../../../src/interaction/input/InputLayers.ts";
 
-function keydown(
+function press(
   target: EventTarget,
-  key = "Escape"
+  type = "keydown"
 ): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", {
-    key,
+  const event = new KeyboardEvent(type, {
+    key: "Escape",
     bubbles: true,
     composed: true,
     cancelable: true
@@ -29,6 +29,21 @@ describe("InputLayers", () => {
   let layers: InputLayers;
   let button: HTMLElement;
 
+  function pushDismissible(
+    onDismiss: () => void = () => undefined
+  ): () => void {
+    const release = layers.push({
+      dismiss: () => {
+        release();
+        onDismiss();
+
+        return true;
+      }
+    });
+
+    return release;
+  }
+
   beforeEach(() => {
     layers = new InputLayers();
     button = document.createElement("button");
@@ -39,56 +54,36 @@ describe("InputLayers", () => {
     button.remove();
   });
 
-  test("blocks nothing while no layer is open", () => {
-    const event = keydown(button);
-
+  test("blocks keydown and keypress while any layer is open, never keyup", () => {
     assert.equal(layers.open, false);
-    assert.equal(layers.blocks(event), false);
-  });
+    assert.equal(layers.blocks(press(button)), false);
 
-  test("blocks keydown and keypress events dispatched while a layer is open", () => {
-    const release = layers.push();
-
-    const down = keydown(button);
-    const press = new KeyboardEvent("keypress", {
-      key: "a",
-      bubbles: true
-    });
-    button.dispatchEvent(press);
-
+    const releaseDialog = layers.push();
+    const releasePopover = layers.push();
     assert.equal(layers.open, true);
-    assert.equal(layers.blocks(down), true);
-    assert.equal(layers.blocks(press), true);
+    assert.equal(layers.blocks(press(button)), true);
+    assert.equal(layers.blocks(press(button, "keypress")), true);
+    assert.equal(layers.blocks(press(button, "keyup")), false);
 
-    release();
-  });
+    releasePopover();
+    assert.equal(layers.blocks(press(button)), true);
 
-  test("does not claim keyup, so held keys can always be released", () => {
-    const release = layers.push();
-    const up = new KeyboardEvent("keyup", {
-      key: "KeyW",
-      bubbles: true
-    });
-    button.dispatchEvent(up);
-
-    assert.equal(layers.blocks(up), false);
-
-    release();
+    releaseDialog();
+    assert.equal(layers.open, false);
+    assert.equal(layers.blocks(press(button)), false);
   });
 
   test("keeps an event blocked when a listener closes the layer during its dispatch", () => {
     const release = layers.push();
     let seenByLaterListener = false;
-
-    document.addEventListener("keydown", release, true);
     function observe(
       dispatched: Event
     ): void {
       seenByLaterListener = layers.blocks(dispatched);
     }
-
+    document.addEventListener("keydown", release, true);
     document.addEventListener("keydown", observe);
-    const event = keydown(button);
+    const event = press(button);
     document.removeEventListener("keydown", release, true);
     document.removeEventListener("keydown", observe);
 
@@ -97,25 +92,11 @@ describe("InputLayers", () => {
     assert.equal(layers.blocks(event), true);
   });
 
-  test("stops blocking new events once every layer is released", () => {
-    const releaseDialog = layers.push();
-    const releasePopover = layers.push();
-
-    releasePopover();
-    assert.equal(layers.blocks(keydown(button)), true);
-
-    releaseDialog();
-    assert.equal(layers.open, false);
-    assert.equal(layers.blocks(keydown(button)), false);
-  });
-
   test("release is idempotent and cannot close another layer", () => {
     const releaseFirst = layers.push();
     const releaseSecond = layers.push();
-
     releaseFirst();
     releaseFirst();
-
     assert.equal(layers.open, true);
 
     releaseSecond();
@@ -127,13 +108,10 @@ describe("InputLayers", () => {
     const unsubscribe = layers.onEngage(() => {
       engaged++;
     });
-
     const releaseFirst = layers.push();
-    const releaseSecond = layers.push();
-    releaseSecond();
+    layers.push()();
     releaseFirst();
     layers.push()();
-
     assert.equal(engaged, 2);
 
     unsubscribe();
@@ -148,95 +126,47 @@ describe("InputLayers", () => {
     const scoped = new InputLayers({
       target: () => host
     });
-
     const release = scoped.push();
 
-    assert.equal(scoped.blocks(keydown(child)), true);
-    assert.equal(scoped.blocks(keydown(button)), false);
-
+    assert.equal(scoped.blocks(press(child)), true);
+    assert.equal(scoped.blocks(press(button)), false);
     release();
-  });
-
-  test("dismissAll succeeds when no layer is open", () => {
-    assert.equal(layers.dismissAll(), true);
   });
 
   test("dismissAll closes every dismissible layer, newest first", () => {
     const order: string[] = [];
-    function dismissible(
-      name: string
-    ): () => void {
-      const release = layers.push({
-        dismiss: () => {
-          order.push(name);
-          release();
+    assert.equal(layers.dismissAll(), true);
 
-          return true;
-        }
-      });
-
-      return release;
-    }
-    dismissible("dialog");
-    dismissible("popover");
+    pushDismissible(() => order.push("dialog"));
+    pushDismissible(() => order.push("popover"));
 
     assert.equal(layers.dismissAll(), true);
     assert.deepEqual(order, ["popover", "dialog"]);
     assert.equal(layers.open, false);
   });
 
-  test("dismissAll reports a refusing layer and still closes the others", () => {
-    const releaseFirst = layers.push({
-      dismiss: () => {
-        releaseFirst();
+  test("dismissAll reports a layer that refuses or cannot be dismissed, and closes the others", () => {
+    for (const options of [{ dismiss: () => false }, undefined]) {
+      const dismissed: string[] = [];
+      pushDismissible(() => dismissed.push("first"));
+      const releaseLocked = layers.push(options);
+      pushDismissible(() => dismissed.push("last"));
 
-        return true;
-      }
-    });
-    const releaseLocked = layers.push({
-      dismiss: () => false
-    });
-    const releaseLast = layers.push({
-      dismiss: () => {
-        releaseLast();
+      assert.equal(layers.dismissAll(), false);
+      assert.deepEqual(dismissed, ["last", "first"]);
+      assert.equal(layers.open, true);
 
-        return true;
-      }
-    });
-
-    assert.equal(layers.dismissAll(), false);
-    assert.equal(layers.open, true);
-
-    releaseLocked();
-    assert.equal(layers.open, false);
-  });
-
-  test("dismissAll treats a layer pushed without dismiss as refusing", () => {
-    const release = layers.push();
-
-    assert.equal(layers.dismissAll(), false);
-    assert.equal(layers.open, true);
-
-    release();
+      releaseLocked();
+      assert.equal(layers.open, false);
+    }
   });
 
   test("dismissAll skips a layer released by an earlier dismiss", () => {
     let innerDismissed = false;
-    const releaseInner = layers.push({
-      dismiss: () => {
-        innerDismissed = true;
-
-        return true;
-      }
+    const releaseInner = pushDismissible(() => {
+      innerDismissed = true;
     });
-    const releaseOuter = layers.push({
-      dismiss: () => {
-        releaseOuter();
-        releaseInner();
-
-        return true;
-      }
-    });
+    pushDismissible(releaseInner);
 
     assert.equal(layers.dismissAll(), true);
     assert.equal(innerDismissed, false);

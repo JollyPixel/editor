@@ -67,11 +67,7 @@ test("every custom element has one API page", () => {
     const heading = `# \`${tag}\``;
     const matches = pages.filter(({ source }) => source.includes(heading));
 
-    assert.equal(
-      matches.length,
-      1,
-      `${tag} must have exactly one API page`
-    );
+    assert.equal(matches.length, 1, `${tag} must have exactly one API page`);
   }
 });
 
@@ -130,11 +126,7 @@ test("documentation links resolve", () => {
       }
 
       const resolved = resolve(dirname(path), decodeURI(target));
-      assert.equal(
-        existsSync(resolved),
-        true,
-        `${path} links to missing ${target}`
-      );
+      assert.equal(existsSync(resolved), true, `${path} links to missing ${target}`);
     }
   }
 });

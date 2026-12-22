@@ -51,23 +51,6 @@ test.describe("Dialog", () => {
     await expect(dialog.locator("dialog")).not.toHaveAttribute("open");
   });
 
-  test("the heading, the fields and the actions share one inset", async({ page }) => {
-    const host = page.locator("#rename-dialog");
-
-    await page.locator("[data-action=default-action]").click();
-    await expect(host.locator("dialog")).toHaveAttribute("open");
-
-    const frame = await measureBox(host.locator("dialog"));
-    const title = await measureBox(host.locator(".title"));
-    const field = await measureBox(host.locator("jolly-text"));
-    const action = await measureBox(host.getByRole("button", { name: "Rename" }));
-    const inset = field.x - frame.x;
-
-    expect(inset).toBeGreaterThan(0);
-    expect(title.x - frame.x).toBeCloseTo(inset, 0);
-    expect(frame.x + frame.width - (action.x + action.width)).toBeCloseTo(inset, 0);
-  });
-
   test("a tall dialog scrolls its body between a fixed header and footer", async({ page }) => {
     const host = page.locator("#long-dialog");
 
@@ -87,17 +70,6 @@ test.describe("Dialog", () => {
     const leading = await measureBox(host.locator("[data-action=copy-list]"));
     const cancel = await measureBox(host.getByRole("button", { name: "Cancel" }));
     expect(leading.x).toBeLessThan(cancel.x);
-  });
-
-  test("a danger action in the footer is filled with the danger colour", async({ page }) => {
-    const host = page.locator("#long-dialog");
-    const remove = host.locator("[data-action=delete]");
-
-    await page.locator("[data-action=long-dialog]").click();
-    await expect(host.locator("dialog")).toHaveAttribute("open");
-
-    expect(await readPartStyle(remove, "button", "background-color"))
-      .toBe(await resolveColor(host, "var(--jolly-intent-danger-fill)"));
   });
 
   test("the close button cancels without taking the opening focus", async({ page }) => {

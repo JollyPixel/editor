@@ -10,10 +10,7 @@ test("resolveThemeToken reads a host token", () => {
   host.style.setProperty("--jolly-test-token", "#123456");
   document.body.append(host);
 
-  assert.equal(
-    resolveThemeToken(host, "--jolly-test-token", "fallback"),
-    "#123456"
-  );
+  assert.equal(resolveThemeToken(host, "--jolly-test-token", "fallback"), "#123456");
 
   host.remove();
 });
@@ -21,8 +18,5 @@ test("resolveThemeToken reads a host token", () => {
 test("resolveThemeToken returns its fallback for an absent token", () => {
   const host = document.createElement("div");
 
-  assert.equal(
-    resolveThemeToken(host, "--jolly-missing-token", "fallback"),
-    "fallback"
-  );
+  assert.equal(resolveThemeToken(host, "--jolly-missing-token", "fallback"), "fallback");
 });

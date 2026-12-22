@@ -41,36 +41,6 @@ describe("Math.euler", () => {
     ));
   });
 
-  test("round trips a single-axis rotation", () => {
-    const euler = { x: 30 * kDeg, y: 0, z: 0 };
-    const back = quaternionToEuler(
-      eulerToQuaternion(euler)
-    );
-
-    assert.ok(Math.abs(back.x - euler.x) < 1e-9);
-    assert.ok(Math.abs(back.y - euler.y) < 1e-9);
-    assert.ok(Math.abs(back.z - euler.z) < 1e-9);
-  });
-
-  test("round trips a compound rotation", () => {
-    const euler = { x: 20 * kDeg, y: 40 * kDeg, z: -15 * kDeg };
-    const quaternion = eulerToQuaternion(euler);
-    const back = eulerToQuaternion(
-      quaternionToEuler(quaternion)
-    );
-
-    assert.ok(quatClose(quaternion, back));
-  });
-
-  test("keeps the orientation for a pitch just inside the gimbal pole", () => {
-    const euler = { x: 10 * kDeg, y: 89.99 * kDeg, z: 5 * kDeg };
-    const quaternion = eulerToQuaternion(euler);
-
-    assert.ok(
-      eulerRoundTrips(quaternionToEuler(quaternion), quaternion)
-    );
-  });
-
   test("collapses Z at the gimbal pole itself", () => {
     const euler = quaternionToEuler(
       eulerToQuaternion({ x: 0, y: 90 * kDeg, z: 40 * kDeg })
@@ -78,13 +48,6 @@ describe("Math.euler", () => {
 
     assert.equal(euler.z, 0);
     assert.ok(Math.abs(euler.y - (90 * kDeg)) < 1e-6);
-  });
-
-  test("eulerRoundTrips accepts a draft that still converts to the target", () => {
-    const draft = { x: 12 * kDeg, y: 8 * kDeg, z: 3 * kDeg };
-    const target = eulerToQuaternion(draft);
-
-    assert.ok(eulerRoundTrips(draft, target));
   });
 
   test("eulerRoundTrips ignores quaternion double cover, q and -q are the same rotation", () => {

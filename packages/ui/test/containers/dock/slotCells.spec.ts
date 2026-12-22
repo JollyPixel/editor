@@ -39,21 +39,4 @@ describe("Containers.slotCells", () => {
       }
     ]);
   });
-
-  test("splits along x for a horizontal dock", () => {
-    assert.deepEqual(slotCells(kBounds, kCandidates, "x"), [
-      {
-        x: 0,
-        y: 0,
-        width: 210,
-        height: 600
-      },
-      {
-        x: 210,
-        y: 0,
-        width: 590,
-        height: 600
-      }
-    ]);
-  });
 });

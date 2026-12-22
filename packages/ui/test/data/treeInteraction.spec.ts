@@ -52,15 +52,9 @@ describe("tree keyboard move interaction", () => {
     const started = beginKeyboardMove(kRows, ["b"], "b");
     const right = cycleKeyboardDropWhere(started, 1);
 
-    assert.equal(
-      right.kind === "keyboard-move" ? right.where : null,
-      "above"
-    );
+    assert.equal(right.kind === "keyboard-move" ? right.where : null, "above");
     const left = cycleKeyboardDropWhere(right, -1);
-    assert.equal(
-      left.kind === "keyboard-move" ? left.where : null,
-      "below"
-    );
+    assert.equal(left.kind === "keyboard-move" ? left.where : null, "below");
   });
 
   test("does not enter move mode when every row is selected", () => {

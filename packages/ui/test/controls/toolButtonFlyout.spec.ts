@@ -46,19 +46,13 @@ describe("isFlyoutAction", () => {
   it("ignores a disabled button", () => {
     const flyout = element("div");
 
-    assert.equal(
-      isFlyoutAction([element("button", true), flyout], flyout),
-      false
-    );
+    assert.equal(isFlyoutAction([element("button", true), flyout], flyout), false);
   });
 
   it("stops looking once it reaches the flyout", () => {
     const flyout = element("div");
 
-    assert.equal(
-      isFlyoutAction([flyout, element("jolly-tool-button")], flyout),
-      false
-    );
+    assert.equal(isFlyoutAction([flyout, element("jolly-tool-button")], flyout), false);
   });
 });
 

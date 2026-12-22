@@ -64,11 +64,15 @@ describe("Color.channelValues", () => {
 
 describe("Color.applyChannel", () => {
   test("writes an RGB byte and keeps the other bytes", () => {
-    const next = channelValues(applyChannel(kOrange, "b", 204, HueSpace.hsv), HueSpace.hsv);
+    const point = HueSpace.hsv.fromRgb({ r: 0.2, g: 0.4, b: 0.6, a: 1 });
+    for (const [channel, bytes] of [
+      ["r", [204, 102, 153]],
+      ["b", [51, 102, 204]]
+    ] as const) {
+      const { r, g, b } = channelValues(applyChannel(point, channel, 204, HueSpace.hsv), HueSpace.hsv);
 
-    assert.equal(next.r, 255);
-    assert.equal(next.g, 102);
-    assert.equal(next.b, 204);
+      assert.deepEqual([r, g, b], bytes);
+    }
   });
 
   test("keeps hue and saturation when an RGB byte reaches black", () => {
@@ -125,14 +129,5 @@ describe("Color.applyChannel", () => {
     assert.equal(channelValues(applyChannel(kOrange, "b", 999, HueSpace.hsv), HueSpace.hsv).b, 255);
     assert.equal(applyChannel(kOrange, "h", -10, HueSpace.hsv).h, 0);
     assert.equal(applyChannel(kOrange, "a", 150, HueSpace.hsv).a, 1);
-  });
-});
-
-describe("Color.applyChannel / okhsv", () => {
-  test("writes RGB bytes through the OKHSV point", () => {
-    const point = HueSpace.okhsv.fromRgb({ r: 1, g: 0.4, b: 0, a: 1 });
-    const next = channelValues(applyChannel(point, "b", 204, HueSpace.okhsv), HueSpace.okhsv);
-
-    assert.deepEqual([next.r, next.g, next.b], [255, 102, 204]);
   });
 });

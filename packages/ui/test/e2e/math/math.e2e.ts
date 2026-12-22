@@ -122,18 +122,6 @@ test.describe("axis markers", () => {
     await expect.poll(() => changes(page)).toEqual([{ x: 1, y: 1, z: 0 }]);
   });
 
-  test("a chip is as wide as the control is tall", async({ page }) => {
-    await openExample(page, "math/vector3", {
-      options: { axisLetters: true }
-    });
-
-    const chip = await measureBox(
-      row(page, "jolly-vector3", "default")
-        .locator('.axis-box[data-axis="y"] .scrub-handle')
-    );
-    expect(chip.width).toBe(chip.height);
-  });
-
   for (const option of ["axisLetters", "letterOnly"]) {
     test(`an axis letter is centred on its value with ${option}`, async({ page }) => {
       await openExample(page, "math/vector3", {

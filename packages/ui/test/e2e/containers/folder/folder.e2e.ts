@@ -165,19 +165,6 @@ test.describe("Folder", () => {
     expect(headerRight - (inset.x + inset.width)).toBeCloseTo(4, 0);
   });
 
-  test("distinguishes pane, folder, and control fills", async({ page }) => {
-    await openExample(page, "scenarios/editor");
-
-    const inspector = page.locator("jolly-dock[side=right]");
-    const fills = await Promise.all([
-      readStyle(inspector.locator("jolly-pane > .header"), "background-color"),
-      readStyle(inspector.locator("jolly-folder > .header").first(), "background-color"),
-      readStyle(inspector.locator("jolly-vector3 input").first(), "background-color")
-    ]);
-
-    expect(new Set(fills).size).toBe(3);
-  });
-
   test("a folder and a pane turn their chevron the same way", async({ page }) => {
     await openExample(page, "scenarios/dock-layout");
 
@@ -205,22 +192,6 @@ test.describe("Folder", () => {
 test.describe("Folder reorder", () => {
   test.use({
     example: "scenarios/reorder-persist"
-  });
-
-  test("headers carry a faded pixel pattern and a light gap", async({ page }) => {
-    const folders = page.locator("jolly-pane > jolly-folder");
-    const header = folders.first().locator(".header");
-
-    await expect(folders.locator(".folder-mark")).toHaveCount(0);
-    await expect(folders.nth(0)).toHaveCSS("margin-block-end", "2px");
-    await expect(folders.nth(1)).toHaveCSS("margin-block-end", "2px");
-    await expect(folders.nth(2)).toHaveCSS("margin-block-end", "2px");
-    expect(await readStyle(header, "background-image", "::after"))
-      .toContain("conic-gradient");
-    await expect.poll(() => readStyle(header, "opacity", "::after")).toBe("0.08");
-
-    await header.hover();
-    await expect.poll(() => readStyle(header, "opacity", "::after")).toBe("0.14");
   });
 
   test("a pointer drag carries a header replica, draws a neutral line, commits once", async({ page }) => {

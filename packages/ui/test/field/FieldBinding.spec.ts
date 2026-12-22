@@ -2,29 +2,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
-
 // Import Internal Dependencies
 import { FieldBinding } from "../../src/field/FieldBinding.ts";
-
-function countingHost(): ReactiveControllerHost & { updates: number; } {
-  return {
-    updates: 0,
-    addController() {
-      return undefined;
-    },
-    removeController() {
-      return undefined;
-    },
-    requestUpdate() {
-      this.updates++;
-    },
-    get updateComplete() {
-      return Promise.resolve(true);
-    }
-  };
-}
+import { recordingHost } from "../helpers/reactive/host.ts";
 
 function fieldEvent(
   name: string,
@@ -36,7 +16,7 @@ function fieldEvent(
 describe("FieldBinding", () => {
   test("reads through the source on every access", () => {
     const store = { visible: true };
-    const binding = new FieldBinding(countingHost(), {
+    const binding = new FieldBinding(recordingHost(), {
       read: () => store.visible,
       write: (value) => {
         store.visible = value;
@@ -49,7 +29,7 @@ describe("FieldBinding", () => {
   });
 
   test("commit writes the value back and requests one update", () => {
-    const host = countingHost();
+    const host = recordingHost();
     const store = { visible: true };
     const binding = new FieldBinding(host, {
       read: () => store.visible,
@@ -67,7 +47,7 @@ describe("FieldBinding", () => {
 
   test("input reports last as false and commit as true", () => {
     const seen: boolean[] = [];
-    const binding = new FieldBinding(countingHost(), {
+    const binding = new FieldBinding(recordingHost(), {
       read: () => 0,
       write: (_value, last) => {
         seen.push(last);
@@ -81,7 +61,7 @@ describe("FieldBinding", () => {
   });
 
   test("a source that refuses the write keeps the old value", () => {
-    const host = countingHost();
+    const host = recordingHost();
     const store = { count: 3 };
     const binding = new FieldBinding(host, {
       read: () => store.count,
@@ -99,7 +79,7 @@ describe("FieldBinding", () => {
   });
 
   test("an event without a detail is ignored", () => {
-    const host = countingHost();
+    const host = recordingHost();
     let writes = 0;
     const binding = new FieldBinding(host, {
       read: () => 0,
@@ -115,7 +95,7 @@ describe("FieldBinding", () => {
   });
 
   test("a detail carrying no value is ignored", () => {
-    const host = countingHost();
+    const host = recordingHost();
     let writes = 0;
     const binding = new FieldBinding<string>(host, {
       read: () => "",

@@ -22,8 +22,12 @@ test.describe("toggle", () => {
     await recordFieldChanges(page);
   });
 
-  test("the label sits inside the box and names the switch", async({ page }) => {
+  test("the icon and label sit inside the box and the label names the switch", async({ page }) => {
     const field = row(page, "jolly-toggle", "default");
+    await field.evaluate((element) => {
+      element.setAttribute("icon", "info");
+    });
+    await expect(field.locator(".lead > jolly-icon")).toHaveAttribute("name", "info");
     const [box, text, knob] = await Promise.all([
       measureBox(field.locator(".toggle")),
       measureBox(field.locator(".text")),
@@ -40,25 +44,6 @@ test.describe("toggle", () => {
     expect(knob.x).toBeGreaterThan(text.x);
   });
 
-  test("an icon sits inside the box before the label", async({ page }) => {
-    const field = row(page, "jolly-toggle", "default");
-    await field.evaluate((element) => {
-      element.setAttribute("icon", "info");
-    });
-    const icon = field.locator(".lead > jolly-icon");
-    await expect(icon).toHaveAttribute("name", "info");
-
-    const [box, glyph, text] = await Promise.all([
-      measureBox(field.locator(".toggle")),
-      measureBox(icon),
-      measureBox(field.locator(".text"))
-    ]);
-    expect(glyph.x).toBeGreaterThan(box.x);
-    expect(glyph.x + glyph.width).toBeLessThanOrEqual(text.x);
-    await expect(field.getByRole("checkbox", { name: "Cast shadows" }))
-      .toHaveCount(1);
-  });
-
   test("clicking the label or the switch toggles the value", async({ page }) => {
     const field = row(page, "jolly-toggle", "default");
     const input = field.getByRole("checkbox");
@@ -72,52 +57,6 @@ test.describe("toggle", () => {
     await expect(input).toBeChecked();
 
     await expect.poll(() => fieldChanges(page)).toEqual([true, false, true]);
-  });
-
-  test("the knob slides to the end when on and centres when mixed", async({ page }) => {
-    function knobLeft(
-      state: string
-    ): Promise<string> {
-      return readStyle(
-        row(page, "jolly-toggle", state).locator(".switch"),
-        "left",
-        "::before"
-      );
-    }
-    const off = parseFloat(await knobLeft("default"));
-    const mixed = parseFloat(await knobLeft("mixed"));
-    const on = parseFloat(await knobLeft("modified"));
-
-    expect(mixed).toBeGreaterThan(off);
-    expect(on).toBeGreaterThan(mixed);
-  });
-
-  test("hovering an invalid toggle keeps the invalid tint", async({ page }) => {
-    const valid = row(page, "jolly-toggle", "default").locator(".toggle");
-    const invalid = row(page, "jolly-toggle", "error").locator(".toggle");
-
-    const validRest = await readStyle(valid, "background-color");
-    await valid.hover();
-    await expect.poll(() => readStyle(valid, "background-color"))
-      .not.toBe(validRest);
-    const validHover = await readStyle(valid, "background-color");
-
-    const invalidRest = await readStyle(invalid, "background-color");
-    await invalid.hover();
-    await expect.poll(() => readStyle(invalid, "background-color"))
-      .not.toBe(invalidRest);
-    expect(await readStyle(invalid, "background-color")).not.toBe(validHover);
-  });
-
-  test("the revert button sits before the box, not inside it", async({ page }) => {
-    const field = row(page, "jolly-toggle", "modified");
-    const [revert, box] = await Promise.all([
-      measureBox(field.locator(".revert")),
-      measureBox(field.locator(".toggle"))
-    ]);
-
-    await expect(field.locator(".toggle .revert")).toHaveCount(0);
-    expect(revert.x + revert.width).toBeLessThanOrEqual(box.x);
   });
 
   test("accent paint is opt-in on the switch track", async({ page }) => {

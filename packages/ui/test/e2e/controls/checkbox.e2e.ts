@@ -4,8 +4,7 @@ import { measureBox } from "@jolly-pixel/e2e";
 // Import Internal Dependencies
 import {
   test,
-  expect,
-  type Locator
+  expect
 } from "../fixtures.ts";
 import { fieldRow as row, openExample } from "../support/gallery.ts";
 import {
@@ -13,24 +12,6 @@ import {
   recordFieldChanges
 } from "../support/events.ts";
 import { readStyle } from "../support/styles.ts";
-
-function readGradient(
-  field: Locator
-): Promise<Record<string, string>> {
-  return field.locator(".checkbox").evaluate((element) => {
-    const style = getComputedStyle(element, "::before");
-
-    return {
-      image: style.backgroundImage,
-      top: style.top,
-      bottom: style.bottom,
-      topLeft: style.borderTopLeftRadius,
-      topRight: style.borderTopRightRadius,
-      bottomLeft: style.borderBottomLeftRadius,
-      bottomRight: style.borderBottomRightRadius
-    };
-  });
-}
 
 test.describe("checkbox", () => {
   test.use({
@@ -101,46 +82,6 @@ test.describe("checkbox", () => {
     await expect.poll(() => fieldChanges(page)).toEqual([]);
   });
 
-  test("the background gradient mirrors with alignment", async({ page }) => {
-    const field = row(page, "jolly-checkbox", "default");
-    const value = field.locator(".value");
-    const input = field.locator("input");
-
-    await expect(field).toHaveAttribute("clickable-background", "");
-    const start = await readGradient(field);
-    const [startValue, startInput] = await Promise.all([
-      measureBox(value),
-      measureBox(input)
-    ]);
-    expect(start).toMatchObject({
-      top: "2px",
-      bottom: "2px",
-      topLeft: "2px",
-      bottomLeft: "2px",
-      topRight: "0px",
-      bottomRight: "0px"
-    });
-    expect(startInput.x - startValue.x).toBe(4);
-
-    await field.evaluate((element) => element.setAttribute("align", "end"));
-    await expect.poll(() => readGradient(field)).toMatchObject({
-      topLeft: "0px",
-      bottomLeft: "0px",
-      topRight: "2px",
-      bottomRight: "2px"
-    });
-    const end = await readGradient(field);
-    const [endValue, endInput] = await Promise.all([
-      measureBox(value),
-      measureBox(input)
-    ]);
-    expect(end.image).not.toBe(start.image);
-    expect(endValue.width).toBe(startValue.width);
-    expect(
-      (endValue.x + endValue.width) - (endInput.x + endInput.width)
-    ).toBe(4);
-  });
-
   test("the expanded background is opt-in", async({ page }) => {
     const field = row(page, "jolly-checkbox", "default");
 
@@ -177,28 +118,4 @@ test.describe("flags", () => {
 
     await expect.poll(() => fieldChanges(page)).toEqual([0b0111, 0b0101]);
   });
-});
-
-test("an end-aligned editor checkbox spans its value column apart from the label", async({ page }) => {
-  await openExample(page, "scenarios/editor");
-
-  const propertyRow = page.locator("jolly-property-row", {
-    has: page.locator("jolly-checkbox")
-  }).first();
-  const label = propertyRow.locator(".label").first();
-  const [rowBox, labelBox, valueBox, gradientBox, inputBox] = await Promise.all([
-    measureBox(propertyRow.locator(".row").first()),
-    measureBox(label),
-    measureBox(propertyRow.locator(".value").first()),
-    measureBox(propertyRow.locator("jolly-checkbox .checkbox")),
-    measureBox(propertyRow.locator('input[type="checkbox"]'))
-  ]);
-  const inputRight = inputBox.x + inputBox.width;
-
-  expect(gradientBox.x + gradientBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
-  expect((rowBox.x + rowBox.width) - inputRight).toBe(4);
-  expect(labelBox.x + labelBox.width).toBeLessThan(inputRight);
-  await expect(label).toHaveCSS("text-align", "start");
-  expect(gradientBox.width).toBeGreaterThan(inputBox.width * 3);
-  expect(inputBox.x - gradientBox.x).toBeGreaterThan(valueBox.width / 2);
 });

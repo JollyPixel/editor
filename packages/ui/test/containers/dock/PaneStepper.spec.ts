@@ -3,63 +3,24 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  reconcileLayout,
-  type DeclaredLayout,
-  type DockState
-} from "../../../src/containers/dock/layout.ts";
+import { reconcileLayout } from "../../../src/containers/dock/layout.ts";
 import {
   PaneStepper,
   type SteppableDock
 } from "../../../src/containers/dock/PaneStepper.ts";
+import {
+  columns,
+  declaredLayout,
+  doubled
+} from "../../fixtures/dockLayout.ts";
 
 // CONSTANTS
 const kSides = ["left", "bottom", "right"] as const;
-const kDeclared: DeclaredLayout = {
-  docks: [
-    {
-      key: "left",
-      double: true,
-      groups: [
-        {
-          panes: ["general", "blocks"],
-          active: "general"
-        },
-        {
-          panes: ["layers"]
-        }
-      ],
-      secondary: []
-    },
-    {
-      key: "bottom",
-      groups: [
-        {
-          panes: ["console"]
-        }
-      ]
-    },
-    {
-      key: "right",
-      groups: [
-        {
-          panes: ["inspector", "assets"]
-        }
-      ]
-    }
-  ],
-  floating: [],
-  locked: []
-};
-
-function columns(
-  state: DockState
-): string[][][] {
-  return [
-    state.groups.map((group) => group.panes),
-    (state.secondary ?? []).map((group) => group.panes)
-  ];
-}
+const kDeclared = doubled(declaredLayout({
+  left: ["*general blocks", "layers"],
+  bottom: ["console"],
+  right: ["inspector assets"]
+}));
 
 function stepper(
   overrides: Partial<Record<string, Partial<SteppableDock>>> = {}

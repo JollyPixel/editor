@@ -11,14 +11,8 @@ import { Mixed } from "../../src/field/mixed.ts";
 
 describe("Math.components.snapshotComponents", () => {
   test("keeps only the numeric axes a value carries", () => {
-    assert.deepEqual(
-      snapshotComponents({ x: 1, y: 2, z: 3 }),
-      { x: 1, y: 2, z: 3 }
-    );
-    assert.deepEqual(
-      snapshotComponents({ x: 1, y: 2 }),
-      { x: 1, y: 2 }
-    );
+    assert.deepEqual(snapshotComponents({ x: 1, y: 2, z: 3 }), { x: 1, y: 2, z: 3 });
+    assert.deepEqual(snapshotComponents({ x: 1, y: 2 }), { x: 1, y: 2 });
   });
 
   test("drops methods, so the result is a plain record", () => {
@@ -39,17 +33,11 @@ describe("Math.components.snapshotComponents", () => {
   test("returns a fresh object every call", () => {
     const value = { x: 1, y: 2, z: 3 };
 
-    assert.notEqual(
-      snapshotComponents(value),
-      snapshotComponents(value)
-    );
+    assert.notEqual(snapshotComponents(value), snapshotComponents(value));
   });
 
   test("skips a Mixed axis", () => {
-    assert.deepEqual(
-      snapshotComponents({ x: 1, y: Mixed, z: 3 }),
-      { x: 1, z: 3 }
-    );
+    assert.deepEqual(snapshotComponents({ x: 1, y: Mixed, z: 3 }), { x: 1, z: 3 });
   });
 
   test("recurses one level into a transform", () => {
@@ -84,10 +72,7 @@ describe("Math.components.copyComponents", () => {
 
     copyComponents(target, { x: 1, y: 2, z: 3 });
 
-    assert.deepEqual(
-      { x: target.x, y: target.y, z: target.z },
-      { x: 1, y: 2, z: 3 }
-    );
+    assert.deepEqual({ x: target.x, y: target.y, z: target.z }, { x: 1, y: 2, z: 3 });
     assert.ok(target instanceof Vector);
   });
 

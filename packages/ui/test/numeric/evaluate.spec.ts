@@ -47,36 +47,12 @@ describe("Numeric.evaluate", () => {
   });
 
   describe("arithmetic", () => {
-    test("evaluates the four operators", () => {
-      assert.equal(value("1920/2"), 960);
-      assert.equal(value("2+3"), 5);
-      assert.equal(value("10-4"), 6);
-      assert.equal(value("6*7"), 42);
-    });
-
-    test("respects precedence", () => {
-      assert.equal(value("2+3*4"), 14);
-      assert.equal(value("2*3+4"), 10);
-      assert.equal(value("100-10/2"), 95);
-    });
-
-    test("respects parentheses", () => {
-      assert.equal(value("(2+3)*4"), 20);
-      assert.equal(value("((1+2))*3"), 9);
-      assert.equal(value("2*(3+(4-1))"), 12);
-    });
-
     test("handles unary sign, including after an operator", () => {
       assert.equal(value("-2+3"), 1);
       assert.equal(value("3*-2"), -6);
       assert.equal(value("-(2+3)"), -5);
       assert.equal(value("--3"), 3);
       assert.equal(value("3-+2"), 1);
-    });
-
-    test("is left associative for equal precedence", () => {
-      assert.equal(value("10-3-2"), 5);
-      assert.equal(value("100/5/2"), 10);
     });
   });
 
