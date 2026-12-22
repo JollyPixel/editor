@@ -120,7 +120,7 @@ const file = encodePixelArtFile(
 ```
 
 The buffer is sized to the image and holds its exact samples, decoded by
-[`decodePng`](https://github.com/JollyPixel/editor/blob/main/packages/image/docs/png.md). UV regions stay empty, since PNG cannot carry
-them. `maxSize` defaults to the image's own dimensions when they exceed
+`decodePng` from `@jolly-pixel/image`. UV regions stay empty, since PNG cannot
+carry them. `maxSize` defaults to the image's own dimensions when they exceed
 `PixelBuffer`'s 2048 ceiling, so an oversized atlas still fits; pass it
 explicitly to pin a different bound.

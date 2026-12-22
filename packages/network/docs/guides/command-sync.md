@@ -19,7 +19,7 @@ await sync.whenReady();
 ```
 
 Local document changes send automatically. Return `null` from `keys` for commands
-that are not absolute writes. See history's [CommandDocument](../../../history/docs/CommandDocument.md).
+that are not absolute writes. See `CommandDocument` in `@jolly-pixel/history`.
 
 ## Server responsibilities
 

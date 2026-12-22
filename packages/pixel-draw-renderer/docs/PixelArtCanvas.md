@@ -269,7 +269,7 @@ means a gesture ended and does not imply that the selection was cleared.
 
 ### Pixel accuracy
 
-Reading is exact wherever the platform allows it: `@jolly-pixel/image/browser` tries WebCodecs `ImageDecoder` first, then its own PNG decoder, and only then a canvas, whose premultiplied backing store cannot reproduce RGB under a low alpha. See [the ladder](https://github.com/JollyPixel/editor/blob/main/packages/image/docs/raster.md). `decodeRasterBlob()` is exported and shares this path, in the `RGBA8[]` shape the clipboard uses.
+Reading is exact wherever the platform allows it: `@jolly-pixel/image/browser` tries WebCodecs `ImageDecoder` first, then its own PNG decoder, and only then a canvas, whose premultiplied backing store cannot reproduce RGB under a low alpha. `decodeRasterBlob()` is exported and shares this path, in the `RGBA8[]` shape the clipboard uses.
 
 Writing is exact unconditionally. A copy's `image/png` flavor is built by `encodePng` from the snapshot's own bytes, so no canvas is involved and low-alpha pixels reach other applications intact. Masked-out pixels keep their RGB and take alpha 0.
 

@@ -6,7 +6,8 @@ Pixel-art texture editor
 
 ## 📌 About
 
-`<pixel-draw-panel>` is the Lit UI for a [`PixelArtCanvas`][pixel-draw-renderer].
+`<pixel-draw-panel>` is the Lit UI for a `PixelArtCanvas`
+from `@jolly-pixel/pixel-draw.renderer`.
 This workspace also contains the studio editor page and Three.js adapters for
 canvas and UV-region texturing.
 
@@ -47,7 +48,7 @@ const canvas = await panel.initialize({
 ```
 
 > [!TIP]
-> See [Voxel-Map](../voxel-map/README.md) or [Voxel-Model](../voxel-model/README.md) for a live integrations on this library/editor.
+> See `@jolly-pixel/editor.voxel-map` or `@jolly-pixel/editor.voxel-model` for live integrations of this library.
 
 ## 📚 API
 
@@ -100,5 +101,3 @@ MIT
 [npm]: https://docs.npmjs.com/getting-started/what-is-npm
 [yarn]: https://yarnpkg.com
 [contributing]: ../../../CONTRIBUTING.md
-[pixel-draw-renderer]: https://github.com/JollyPixel/editor/tree/main/packages/pixel-draw-renderer
-[voxel-map]: https://github.com/JollyPixel/editor/tree/main/packages/editors/voxel-map

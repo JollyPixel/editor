@@ -31,8 +31,8 @@ step and draws it. Components read wall-clock time from
 `world.time.unscaledDelta` when
 they must keep moving in slow motion or while paused.
 
-The [`GameLoop` reference](../../../loop/docs/gameloop.md) covers scheduling,
-pause state, and frame-source behavior.
+`runtime.loop` is a `GameLoop` from `@jolly-pixel/loop`, which documents
+scheduling, pause state, and frame-source behavior.
 
 A tool or editor whose view only changes on input or data can stop rendering
 in between with `renderOnDemand: true`. See

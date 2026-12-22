@@ -9,7 +9,6 @@ relief.
 Each term below describes the idea first. The *In code* line names where it
 shows up in the API. Features built on these ideas, such as undo, the color
 palette, shortcuts or the clipboard, are described in the [README](./README.md).
-[History](../history/GLOSSARY.md) has its own glossary.
 
 ## Document
 

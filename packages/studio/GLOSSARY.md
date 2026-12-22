@@ -2,11 +2,10 @@
 
 The studio opens one project: a page, the **shell**, lists its assets and
 opens each one in its editor page, one per tab. Launch, session, target and
-offline mode are the [editor host glossary](../editors/host/GLOSSARY.md)'s
-words; asset kind handler, asset build and snapshot are the
-[asset-server glossary](../asset-server/GLOSSARY.md)'s; role and right are the
-[network glossary](../network/GLOSSARY.md)'s; golem, agent token and golem
-chat are the [golem glossary](../golem/GLOSSARY.md)'s.
+offline mode are defined by `@jolly-pixel/editor.host`; asset kind handler,
+asset build and snapshot by `@jolly-pixel/asset-server`; role and right by
+`@jolly-pixel/network`; golem, agent token and golem chat by
+`@jolly-pixel/golem`.
 
 Each term below describes the idea first. The *In code* line names where it
 shows up. What the pages and settings do is in [the shell](./docs/shell.md),

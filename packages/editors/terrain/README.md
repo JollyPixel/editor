@@ -6,7 +6,7 @@ Heightfield terrain editor
 
 ## 📌 About
 
-Private editor workspace for [`@jolly-pixel/asset.terrain`][asset-terrain] heightfield terrains, drawn by `@jolly-pixel/terrain.renderer` and booted through [`@jolly-pixel/editor.host`][editor-host]. Its `./scene` entry adds the `Terrain` component to the scene editor.
+Private editor workspace for `@jolly-pixel/asset.terrain` heightfield terrains, drawn by `@jolly-pixel/terrain.renderer` and booted through `@jolly-pixel/editor.host`. Its `./scene` entry adds the `Terrain` component to the scene editor.
 
 The [ROADMAP][roadmap] lists what lands next. Design notes live in `docs/`:
 
@@ -49,5 +49,3 @@ MIT
 
 [roadmap]: ./ROADMAP.md
 [contributing]: ../../../CONTRIBUTING.md
-[asset-terrain]: ../../assets/terrain/README.md
-[editor-host]: ../host/README.md
