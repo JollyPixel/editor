@@ -63,12 +63,3 @@ export function segments(
 
   return value;
 }
-
-export function optionalStep(
-  value: number | null | undefined,
-  label: string
-): number | null {
-  return value === null || value === undefined
-    ? null
-    : positive(value, label);
-}

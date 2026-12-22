@@ -98,20 +98,6 @@ function faceValue(
   return sign === 1 ? faces.posZ : faces.negZ;
 }
 
-export function computeVisibleFaces(
-  localCameraPosition: THREE.Vector3,
-  halfExtents: THREE.Vector3
-): VisibleFaces {
-  return {
-    posX: localCameraPosition.x > halfExtents.x,
-    negX: localCameraPosition.x < -halfExtents.x,
-    posY: localCameraPosition.y > halfExtents.y,
-    negY: localCameraPosition.y < -halfExtents.y,
-    posZ: localCameraPosition.z > halfExtents.z,
-    negZ: localCameraPosition.z < -halfExtents.z
-  };
-}
-
 function buildRingParts(
   halfExtents: THREE.Vector3,
   faces: VisibleFaces,
@@ -224,43 +210,37 @@ export interface SilhouetteGeometryOptions extends SilhouetteRings {
   faces: VisibleFaces;
 }
 
-function mergeRings(
-  innerParts: THREE.BufferGeometry[],
-  outerParts: THREE.BufferGeometry[],
-  rings: SilhouetteRings
-): SilhouetteGeometry {
-  const { innerColor, color } = rings;
-  const outerColorStart = innerParts.reduce(
-    (count, part) => count + part.getAttribute("position").count,
-    0
-  );
-
-  for (const part of innerParts) {
-    tagColor(part, innerColor);
-  }
-  for (const part of outerParts) {
-    tagColor(part, color);
-  }
-
-  const parts = [...innerParts, ...outerParts];
-  const geometry = parts.length > 0 ? mergeGeometries(parts) : emptySilhouetteGeometry();
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-
-  return { geometry, outerColorStart };
-}
-
 export function buildSilhouetteGeometry(
   options: SilhouetteGeometryOptions
 ): SilhouetteGeometry {
-  const { halfExtents, faces, innerThickness, linewidth } = options;
+  const {
+    halfExtents,
+    faces,
+    innerThickness,
+    linewidth,
+    innerColor,
+    color
+  } = options;
 
   const innerParts = innerThickness > 0 ?
     buildRingParts(halfExtents, faces, innerThickness, 0) :
     [];
   const outerParts = buildRingParts(halfExtents, faces, linewidth, innerThickness);
 
-  return mergeRings(innerParts, outerParts, options);
+  const outerColorStart = innerParts.reduce(
+    (count, part) => count + part.getAttribute("position").count,
+    0
+  );
+
+  const parts = [
+    ...innerParts.map((part) => tagColor(part, innerColor)),
+    ...outerParts.map((part) => tagColor(part, color))
+  ];
+  const geometry = parts.length > 0 ? mergeGeometries(parts) : emptySilhouetteGeometry();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  return { geometry, outerColorStart };
 }
 
 function emptySilhouetteGeometry(): THREE.BufferGeometry {
@@ -269,16 +249,4 @@ function emptySilhouetteGeometry(): THREE.BufferGeometry {
   geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(0), 3));
 
   return geometry;
-}
-
-export function writeOuterColor(
-  geometry: THREE.BufferGeometry,
-  outerColorStart: number,
-  color: THREE.Color
-): void {
-  const attribute = geometry.getAttribute("color");
-  for (let index = outerColorStart; index < attribute.count; index++) {
-    attribute.setXYZ(index, color.r, color.g, color.b);
-  }
-  attribute.needsUpdate = true;
 }

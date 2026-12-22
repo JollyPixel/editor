@@ -181,7 +181,11 @@ export class MeshHighlightState {
       }
     }
 
-    const changed = [...symmetricDifference(this.#emphasizedIds, next)];
+    const previous = this.#emphasizedIds;
+    const changed = [
+      ...[...previous].filter((id) => !next.has(id)),
+      ...[...next].filter((id) => !previous.has(id))
+    ];
     if (changed.length === 0) {
       return [];
     }
@@ -227,20 +231,4 @@ export function changedIds(
   nextId: string | null
 ): string[] {
   return [...new Set([previousId, nextId].filter((id) => id !== null))];
-}
-
-function* symmetricDifference(
-  left: ReadonlySet<string>,
-  right: ReadonlySet<string>
-): IterableIterator<string> {
-  for (const id of left) {
-    if (!right.has(id)) {
-      yield id;
-    }
-  }
-  for (const id of right) {
-    if (!left.has(id)) {
-      yield id;
-    }
-  }
 }

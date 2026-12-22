@@ -9,21 +9,15 @@ import {
   type SilhouetteView
 } from "./HighlightSilhouette.ts";
 import { BoxSilhouetteShape } from "./HighlightBoxSilhouette.ts";
-import { positionVersion } from "./geometryBounds.ts";
+import { ContourTopology } from "./ContourTopology.ts";
 import { MeshContour } from "./meshContour.ts";
 
 export type HighlightMeshSilhouetteOptions = HighlightSilhouetteOptions;
 
-interface ContourSource {
-  position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
-  version: number;
-  contour: MeshContour;
-}
-
 class MeshSilhouetteShape implements SilhouetteShape {
   #target: THREE.Mesh;
   #box: BoxSilhouetteShape;
-  #source: ContourSource | null = null;
+  #contour: MeshContour | null = null;
 
   constructor(
     target: THREE.Mesh
@@ -47,26 +41,12 @@ class MeshSilhouetteShape implements SilhouetteShape {
       };
     }
 
-    return this.#contour().viewFrom(localCameraPosition);
-  }
-
-  #contour(): MeshContour {
-    const { geometry } = this.#target;
-    const position = geometry.getAttribute("position");
-    const version = positionVersion(position);
-    const source = this.#source;
-    if (source?.position === position && source.version === version) {
-      return source.contour;
+    const topology = ContourTopology.scan(geometry);
+    if (this.#contour?.topology !== topology) {
+      this.#contour = new MeshContour(topology);
     }
 
-    const contour = new MeshContour(geometry);
-    this.#source = {
-      position,
-      version,
-      contour
-    };
-
-    return contour;
+    return this.#contour.viewFrom(localCameraPosition);
   }
 }
 

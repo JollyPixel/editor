@@ -11,7 +11,7 @@ import {
 } from "./HighlightSilhouette.ts";
 import {
   buildSilhouetteGeometry,
-  computeVisibleFaces
+  type VisibleFaces
 } from "./silhouetteGeometry.ts";
 
 // CONSTANTS
@@ -34,10 +34,15 @@ export class BoxSilhouetteShape implements SilhouetteShape {
     const bounds = geometryBounds(this.#target.geometry);
     const halfExtents = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     const center = bounds.getCenter(new THREE.Vector3());
-    const faces = computeVisibleFaces(
-      kCameraFromCenter.subVectors(localCameraPosition, center),
-      halfExtents
-    );
+    const { x, y, z } = kCameraFromCenter.subVectors(localCameraPosition, center);
+    const faces: VisibleFaces = {
+      posX: x > halfExtents.x,
+      negX: x < -halfExtents.x,
+      posY: y > halfExtents.y,
+      negY: y < -halfExtents.y,
+      posZ: z > halfExtents.z,
+      negZ: z < -halfExtents.z
+    };
 
     return {
       key: JSON.stringify([halfExtents.toArray(), center.toArray(), faces]),

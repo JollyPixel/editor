@@ -3,8 +3,10 @@ import * as THREE from "three";
 import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
 
 // Import Internal Dependencies
-import { BoxEdgesGeometry } from "../BoxEdgesGeometry.ts";
-import { BOX_EDGE_PAIRS } from "../boxOutline.ts";
+import {
+  BOX_EDGE_PAIRS,
+  BoxEdgesGeometry
+} from "../BoxEdgesGeometry.ts";
 import { marqueePhases } from "./marqueePhases.ts";
 import {
   MARQUEE_PHASE_END,

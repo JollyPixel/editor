@@ -71,8 +71,30 @@ export class StrokedLines extends THREE.Group {
       fog = true
     } = options;
     this.strokes = Array.from(strokes, (stroke, index) => {
-      const Lines = stroke.pickable ? PickableLines : UnpickableLines;
-      const lines = new Lines(this.#geometry, strokeMaterial(stroke, fog));
+      const {
+        color,
+        width,
+        depth = "visible",
+        writes = "color",
+        pickable = false
+      } = stroke;
+      const Lines = pickable ? PickableLines : UnpickableLines;
+      const lines = new Lines(this.#geometry, new Line2NodeMaterial({
+        color,
+        linewidth: width,
+        depthFunc: depth === "hidden" ?
+          THREE.GreaterDepth :
+          THREE.LessEqualDepth,
+        depthTest: depth !== "always",
+        transparent: depth === "always",
+        colorWrite: writes === "color",
+        depthWrite: writes === "depth",
+        alphaToCoverage: false,
+        fog,
+        polygonOffset: true,
+        polygonOffsetFactor: -kDepthBias,
+        polygonOffsetUnits: -kDepthBias
+      }));
       lines.renderOrder = renderOrder + index;
 
       return lines;
@@ -101,33 +123,4 @@ export class StrokedLines extends THREE.Group {
       material.dispose();
     }
   }
-}
-
-function strokeMaterial(
-  stroke: LineStroke,
-  fog: boolean
-): Line2NodeMaterial {
-  const {
-    color,
-    width,
-    depth = "visible",
-    writes = "color"
-  } = stroke;
-
-  return new Line2NodeMaterial({
-    color,
-    linewidth: width,
-    depthFunc: depth === "hidden" ?
-      THREE.GreaterDepth :
-      THREE.LessEqualDepth,
-    depthTest: depth !== "always",
-    transparent: depth === "always",
-    colorWrite: writes === "color",
-    depthWrite: writes === "depth",
-    alphaToCoverage: false,
-    fog,
-    polygonOffset: true,
-    polygonOffsetFactor: -kDepthBias,
-    polygonOffsetUnits: -kDepthBias
-  });
 }

@@ -26,8 +26,8 @@ import type {
 } from "./handles/GizmoElement.ts";
 import type { GizmoHandle } from "./handles/GizmoHandle.ts";
 import {
-  PLANE_AXES,
-  sameHandle
+  handleKey,
+  PLANE_AXES
 } from "./handles/handleId.ts";
 import { PlaneHandle } from "./handles/PlaneHandle.ts";
 import { RingHandle } from "./handles/RingHandle.ts";
@@ -550,9 +550,11 @@ export class TransformGizmo extends THREE.Object3D {
       return null;
     }
 
+    const key = handleKey(target);
+
     return this.#handles.find(
       (handle) => handle.modes.includes(this.#mode) &&
-        sameHandle(handle.handleId, target)
+        handleKey(handle.handleId) === key
     ) ?? null;
   }
 

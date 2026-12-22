@@ -29,6 +29,7 @@ const kLens: CameraGizmoLens = {
   orthographicScale: 10
 };
 const kSelectedColor = "#f5c46b";
+const kAxesVertices = 6;
 
 type Lines = THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
 
@@ -232,18 +233,31 @@ describe("AnchorGizmo", () => {
 
   test("draws its shape in the selected color while selected", () => {
     const gizmo = new AnchorGizmo({ color: "#ffffff" });
-    const shape = gizmo.children.find(
-      (child): child is THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> => (
-        child instanceof THREE.Mesh
-      )
-    );
-    assert.ok(shape);
+    const colors = lines(gizmo).geometry.getAttribute("color");
+    const axes = Array.from(colors.array.slice(-kAxesVertices * 3));
+    function shapeColors(): Set<string> {
+      return new Set(Array.from(
+        { length: colors.count - kAxesVertices },
+        (_, vertex) => new THREE.Color().fromBufferAttribute(colors, vertex).getHexString()
+      ));
+    }
 
     gizmo.selected = true;
-    assert.strictEqual(shape.material.color.getHexString(), "f5c46b");
+    assert.deepEqual([...shapeColors()], ["f5c46b"]);
 
     gizmo.selected = false;
-    assert.strictEqual(shape.material.color.getHexString(), "ffffff");
+    assert.deepEqual([...shapeColors()], ["ffffff"]);
+    assert.deepEqual(Array.from(colors.array.slice(-kAxesVertices * 3)), axes);
+  });
+
+  test("disposes its geometry and material", () => {
+    const gizmo = new AnchorGizmo();
+    const { geometry, material } = lines(gizmo);
+    const disposals = watchDisposal(geometry, material);
+
+    gizmo.dispose();
+
+    assert.deepEqual(disposals, [1, 1]);
   });
 });
 

@@ -19,14 +19,25 @@ export interface AnchorGizmoOptions {
 const kDefaultColor = "#6bc4f5";
 const kSize = 0.15;
 const kAxisLength = 0.35;
+const kAxesPositions = [
+  0, 0, 0, kAxisLength, 0, 0,
+  0, 0, 0, 0, kAxisLength, 0,
+  0, 0, 0, 0, 0, kAxisLength
+];
+const kAxesColors = [
+  1, 0, 0, 1, 0.6, 0,
+  0, 1, 0, 0.6, 1, 0,
+  0, 0, 1, 0, 0.6, 1
+];
 const kRenderOrder = 999;
 const kScale = new THREE.Vector3();
 
 export class AnchorGizmo extends THREE.Group {
   readonly #color: THREE.Color;
   readonly #selectedColor: THREE.Color;
-  readonly #shape: THREE.Mesh<THREE.OctahedronGeometry, THREE.MeshBasicMaterial>;
-  readonly #axes = new THREE.AxesHelper(kAxisLength);
+  readonly #lines: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  readonly #colors: THREE.Float32BufferAttribute;
+  readonly #shapeVertices: number;
   #selected = false;
 
   constructor(
@@ -39,23 +50,35 @@ export class AnchorGizmo extends THREE.Group {
     } = options;
     this.#color = new THREE.Color(color);
     this.#selectedColor = new THREE.Color(selectedColor);
-    this.#shape = new THREE.Mesh(
-      new THREE.OctahedronGeometry(kSize),
-      new THREE.MeshBasicMaterial({
-        color: this.#color,
-        wireframe: true,
+
+    const octahedron = new THREE.OctahedronGeometry(kSize);
+    const edges = new THREE.EdgesGeometry(octahedron);
+    const shape = edges.getAttribute("position");
+    octahedron.dispose();
+    edges.dispose();
+    this.#shapeVertices = shape.count;
+    this.#colors = new THREE.Float32BufferAttribute(
+      [...shape.array, ...kAxesColors],
+      3
+    );
+    const geometry = new THREE.BufferGeometry()
+      .setAttribute("position", new THREE.Float32BufferAttribute(
+        [...shape.array, ...kAxesPositions],
+        3
+      ))
+      .setAttribute("color", this.#colors);
+    this.#lines = new THREE.LineSegments(
+      geometry,
+      new THREE.LineBasicMaterial({
+        vertexColors: true,
+        toneMapped: false,
         depthTest: false,
         transparent: true
       })
     );
-    const axesMaterial = this.#axes.material;
-    if (!Array.isArray(axesMaterial)) {
-      axesMaterial.depthTest = false;
-      axesMaterial.transparent = true;
-    }
-    this.#shape.renderOrder = kRenderOrder;
-    this.#axes.renderOrder = kRenderOrder;
-    this.add(this.#shape, this.#axes);
+    this.#lines.renderOrder = kRenderOrder;
+    this.#paintShape(this.#color);
+    this.add(this.#lines);
   }
 
   get selected(): boolean {
@@ -66,9 +89,7 @@ export class AnchorGizmo extends THREE.Group {
     selected: boolean
   ) {
     this.#selected = selected;
-    this.#shape.material.color.copy(
-      selected ? this.#selectedColor : this.#color
-    );
+    this.#paintShape(selected ? this.#selectedColor : this.#color);
   }
 
   update(
@@ -78,8 +99,16 @@ export class AnchorGizmo extends THREE.Group {
   }
 
   override dispose(): void {
-    this.#shape.geometry.dispose();
-    this.#shape.material.dispose();
-    this.#axes.dispose();
+    this.#lines.geometry.dispose();
+    this.#lines.material.dispose();
+  }
+
+  #paintShape(
+    color: THREE.Color
+  ): void {
+    for (let vertex = 0; vertex < this.#shapeVertices; vertex++) {
+      this.#colors.setXYZ(vertex, color.r, color.g, color.b);
+    }
+    this.#colors.needsUpdate = true;
   }
 }

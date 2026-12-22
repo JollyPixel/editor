@@ -6,6 +6,7 @@ import {
 } from "three/addons/math/ConvexHull.js";
 
 // Import Internal Dependencies
+import { ContourTopology } from "./ContourTopology.ts";
 import {
   geometryBounds,
   positionVersion
@@ -78,9 +79,21 @@ export class GroupHull {
       }
     }
 
-    return enclosesVolume(points) ?
-      new MeshContour(hullGeometry(points)) :
-      null;
+    if (!enclosesVolume(points)) {
+      return null;
+    }
+
+    const vertices = new ConvexHull()
+      .setFromPoints(points)
+      .faces
+      .flatMap(faceCorners)
+      .flatMap((corner) => corner.toArray());
+    const hull = new THREE.BufferGeometry().setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(vertices, 3)
+    );
+
+    return new MeshContour(new ContourTopology(hull));
   }
 
   #hullCorners(
@@ -192,19 +205,4 @@ function faceCorners(
     edge.head().point,
     edge.next.head().point
   ];
-}
-
-function hullGeometry(
-  points: THREE.Vector3[]
-): THREE.BufferGeometry {
-  const vertices = new ConvexHull()
-    .setFromPoints(points)
-    .faces
-    .flatMap(faceCorners)
-    .flatMap((corner) => corner.toArray());
-
-  return new THREE.BufferGeometry().setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(vertices, 3)
-  );
 }
