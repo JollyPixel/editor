@@ -2195,6 +2195,9 @@ importers:
       '@jolly-pixel/backend.three':
         specifier: workspace:*
         version: link:../backend.three
+      '@jolly-pixel/console':
+        specifier: workspace:*
+        version: link:../console
       '@jolly-pixel/controls':
         specifier: workspace:*
         version: link:../controls

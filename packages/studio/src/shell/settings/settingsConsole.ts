@@ -1,14 +1,14 @@
 // Import Third-party Dependencies
-import type { EditorConsole } from "@jolly-pixel/editor.host";
+import type {
+  CommandConsole,
+  RegistrationHandle
+} from "@jolly-pixel/console";
 
 // Import Internal Dependencies
 import type { SettingsSections } from "./SettingsSections.ts";
 
 // CONSTANTS
 export const SETTINGS_NAMESPACE = "settings";
-
-type Commands = EditorConsole["commands"];
-type Namespace = ReturnType<Commands["registerNamespace"]>;
 
 export interface SettingsOpener {
   openSettings(
@@ -17,10 +17,10 @@ export interface SettingsOpener {
 }
 
 export function settingsConsole(
-  commands: Commands,
+  commands: CommandConsole,
   opener: SettingsOpener,
   sections: SettingsSections
-): Namespace {
+): RegistrationHandle {
   const namespace = commands.registerNamespace(SETTINGS_NAMESPACE, {
     description: "The studio's Settings tab"
   });

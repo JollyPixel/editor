@@ -78,12 +78,16 @@ export interface CommandDef<
   TArgs extends readonly ArgDef[] = readonly ArgDef[]
 > {
   description: string;
-  args: TArgs;
+  args?: TArgs;
   execute(
     args: ArgValues<TArgs>,
     ctx: CommandContext
   ): CommandResult | Promise<CommandResult>;
   closeOnExecute?: boolean;
+}
+
+export interface RegisteredCommandDef extends CommandDef {
+  args: readonly ArgDef[];
 }
 
 export type VariableSetResult = void | false;
@@ -121,9 +125,9 @@ export interface EnumVariableDef<
   type: "enum";
   description: string;
   enumValues: readonly TValue[];
-  get(): TValue;
+  get(): NoInfer<TValue>;
   set(
-    value: TValue
+    value: NoInfer<TValue>
   ): VariableSetResult | Promise<VariableSetResult>;
 }
 
@@ -177,7 +181,7 @@ export interface RegistrationHandle {
 }
 
 export interface ConsoleNamespace {
-  registerCommand<const TArgs extends readonly ArgDef[]>(
+  registerCommand<const TArgs extends readonly ArgDef[] = readonly []>(
     name: string,
     def: CommandDef<TArgs>
   ): RegistrationHandle;
@@ -194,7 +198,7 @@ export interface RegisteredCommand {
   readonly address: string;
   readonly description: string;
   readonly namespace: RegisteredNamespace;
-  readonly def: CommandDef;
+  readonly def: RegisteredCommandDef;
   readonly signal: AbortSignal;
 }
 

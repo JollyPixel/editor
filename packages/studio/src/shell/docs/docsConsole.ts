@@ -1,14 +1,14 @@
 // Import Third-party Dependencies
-import type { EditorConsole } from "@jolly-pixel/editor.host";
+import type {
+  CommandConsole,
+  RegistrationHandle
+} from "@jolly-pixel/console";
 
 // Import Internal Dependencies
 import type { DocsLibrary } from "./DocsLibrary.ts";
 
 // CONSTANTS
 export const DOCS_NAMESPACE = "docs";
-
-type Commands = EditorConsole["commands"];
-type Namespace = ReturnType<Commands["registerNamespace"]>;
 
 export interface DocsOpener {
   openDocs(
@@ -17,10 +17,10 @@ export interface DocsOpener {
 }
 
 export function docsConsole(
-  commands: Commands,
+  commands: CommandConsole,
   opener: DocsOpener,
   library: DocsLibrary
-): Namespace {
+): RegistrationHandle {
   const namespace = commands.registerNamespace(DOCS_NAMESPACE, {
     description: "The studio's Docs tab"
   });

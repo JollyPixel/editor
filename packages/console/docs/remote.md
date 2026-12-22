@@ -32,6 +32,9 @@ class ConsoleServer {
 Shares the console's namespaces and runs the commands and writes the mirror sends. Root commands
 and variables, `/clear`, `/help` and `/revert` included, are not shared.
 
+Calling `close()` on the shared console, or running one of its `closeOnExecute` commands, closes the
+mirror's console while the mirror is active.
+
 When a shared command returns a revert function, the server keeps it (the last 100) and the mirror
 records the run as revertible, so `/revert` on the mirror's console reverts it on the server page.
 The server refuses a revert once that command has been unregistered or replaced on its page.

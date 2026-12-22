@@ -79,7 +79,6 @@ brushNamespace.registerCommand("grow", {
 });
 brushNamespace.registerCommand("reset", {
   description: "Restore the default brush",
-  args: [],
   closeOnExecute: true,
   execute: () => {
     brush.size = 1;
@@ -110,7 +109,6 @@ commands.registerCommand("wait", {
 });
 commands.registerCommand("fail", {
   description: "Reject with an error",
-  args: [],
   execute: async() => {
     throw new Error("this command always fails");
   }

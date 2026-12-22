@@ -1,24 +1,23 @@
 // Import Third-party Dependencies
 import type { AccountsRoster } from "@jolly-pixel/accounts";
-import type { EditorConsole } from "@jolly-pixel/editor.host";
+import type {
+  CommandConsole,
+  RegistrationHandle
+} from "@jolly-pixel/console";
 
 // CONSTANTS
 export const USERS_NAMESPACE = "users";
 
-type Commands = EditorConsole["commands"];
-type Namespace = ReturnType<Commands["registerNamespace"]>;
-
 export function usersConsole(
-  commands: Commands,
+  commands: CommandConsole,
   roster: AccountsRoster
-): Namespace {
+): RegistrationHandle {
   const namespace = commands.registerNamespace(USERS_NAMESPACE, {
     description: "Studio accounts, for admins"
   });
 
   namespace.registerCommand("list", {
     description: "List every account, its role and whether it is online, then the access requests",
-    args: [],
     execute: async(_args, ctx) => {
       await roster.ready;
       for (const entry of roster) {

@@ -20,29 +20,29 @@ function boot(
   const state = new EditorState({ preferences });
   const handle = keybindsConsole(commands, { state });
 
-  function lastLine(): string {
-    const entry = commands.scrollback.at(-1);
+  async function run(
+    line: string
+  ): Promise<string> {
+    const printed = await commands.submit(line);
 
-    return `${entry?.kind}: ${entry?.text}`;
+    return printed.map((entry) => `${entry.kind}: ${entry.text}`).join("\n");
   }
 
   return {
     commands,
     state,
     handle,
-    lastLine
+    run
   };
 }
 
 describe("keybinds console", () => {
   test("groups each action under its feature", async() => {
-    const { commands, lastLine } = boot();
+    const { run } = boot();
 
-    await commands.submit("keybinds.orient.rotateClockwise");
-    assert.equal(lastLine(), "info: KeyE");
+    assert.equal(await run("keybinds.orient.rotateClockwise"), "info: KeyE");
 
-    await commands.submit("keybinds.edit.redo");
-    assert.equal(lastLine(), "info: Mod+y Mod+Shift+z");
+    assert.equal(await run("keybinds.edit.redo"), "info: Mod+y Mod+Shift+z");
   });
 
   test("a write rebinds the action and survives a reboot", async() => {
@@ -61,22 +61,22 @@ describe("keybinds console", () => {
   });
 
   test("a conflicting write prints an error and keeps the bindings", async() => {
-    const { commands, state, lastLine } = boot();
+    const { state, run } = boot();
 
-    await commands.submit("keybinds.brush.mode g");
-
-    assert.match(lastLine(), /^error: .*bound to both "brush\.mode" and "brush\.ghost"/);
+    assert.match(
+      await run("keybinds.brush.mode g"),
+      /^error: .*bound to both "brush\.mode" and "brush\.ghost"/
+    );
     assert.deepEqual(state.mapKeyBindings.chordsBoundTo("brush.mode"), ["r"]);
   });
 
   test("reset restores one action, or every action", async() => {
     const preferences = new Preferences();
-    const { commands, state, lastLine } = boot(preferences);
+    const { commands, state, run } = boot(preferences);
     await commands.submit("keybinds.tool.brush p");
     await commands.submit("keybinds.tool.select n");
 
-    await commands.submit("/keybinds.reset tool.brush");
-    assert.equal(lastLine(), "info: tool.brush restored to b");
+    assert.equal(await run("/keybinds.reset tool.brush"), "info: tool.brush restored to b");
     assert.deepEqual(state.mapKeyBindings.chordsBoundTo("tool.select"), ["n"]);
 
     await commands.submit("/keybinds.reset");

@@ -77,12 +77,9 @@ async function revert(
   commands: CommandConsole,
   line = "/revert"
 ): Promise<string[]> {
-  const from = commands.scrollback.length;
-  await commands.submit(line);
+  const printed = await commands.submit(line);
 
-  return commands.scrollback
-    .slice(from + 1)
-    .map((entry) => `${entry.kind}: ${entry.text}`);
+  return printed.map((entry) => `${entry.kind}: ${entry.text}`);
 }
 
 describe("/revert", () => {

@@ -74,7 +74,7 @@ brush.registerCommand("grow", {
 ```ts
 interface CommandDef<TArgs extends readonly ArgDef[]> {
   description: string;
-  args: TArgs;
+  args?: TArgs;
   execute(
     args: ArgValues<TArgs>,
     ctx: CommandContext
@@ -92,7 +92,7 @@ interface CommandContext {
 }
 ```
 
-`execute` receives typed, already-validated arguments. It is not called when an argument is
+Leave `args` out when the command takes none. `execute` receives typed, already-validated arguments. It is not called when an argument is
 invalid.
 
 - A throw or rejection is printed as an error.
@@ -137,6 +137,8 @@ brush.registerVariable("mode", {
 });
 ```
 
+`enumValues` must list every value `get` can return.
+
 `brush.mode` prints the value, `brush.mode replace` sets it. Types are the same four as arguments,
 plus the lists `string[]`, `number[]` and `boolean[]`.
 
@@ -150,6 +152,21 @@ brush.registerVariable("palette", {
   }
 });
 ```
+
+When a variable only reads and writes one property, `bindProperty` supplies its `get` and `set`:
+
+```ts
+import { bindProperty } from "@jolly-pixel/console";
+
+brush.registerVariable("size", {
+  type: "number",
+  description: "Brush size in voxels",
+  ...bindProperty(brushStore, "size")
+});
+```
+
+The property is read and written on the object itself, so its accessors run. A property that
+cannot be written is a type error.
 
 A list's `set` receives an array of its item type. `brush.palette grass "red stone"` sets two
 items and `brush.palette ""` sets none. The console prints the items separated by spaces, quoted
@@ -227,7 +244,6 @@ The scope lives in memory only and starts at the root.
 ```ts
 keybind.registerCommand("reset", {
   description: "Restore the default shortcuts",
-  args: [],
   execute: () => {
     const before = settings.snapshot();
     settings.reset();
@@ -318,10 +334,11 @@ was edited. A removed line leaves its variable as it is. Line numbers start at 1
 ## Running a line
 
 ```ts
-submit(line: string): Promise<void>;
+submit(line: string): Promise<ScrollbackEntry[]>;
 ```
 
-Runs a line as if typed in the prompt. Never rejects; failures are printed as errors. See
+Runs a line as if typed in the prompt. Never rejects; failures are printed as errors. Resolves to
+the entries the line printed, errors included and without its echo. See
 [Input grammar](./grammar.md).
 
 ## Output and history

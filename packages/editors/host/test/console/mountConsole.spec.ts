@@ -55,12 +55,13 @@ function consoleElement(): HTMLElementTagNameMap["jolly-console"] | null {
   return document.querySelector("jolly-console");
 }
 
-function lastLine(
-  page: CommandConsole
-): string {
-  const entry = page.scrollback.at(-1);
+async function run(
+  page: CommandConsole,
+  line: string
+): Promise<string> {
+  const printed = await page.submit(line);
 
-  return `${entry?.kind}: ${entry?.text}`;
+  return printed.map((entry) => `${entry.kind}: ${entry.text}`).join("\n");
 }
 
 describe("mountConsole", () => {
@@ -134,18 +135,14 @@ describe("mountConsole", () => {
       scopes(1);
       const page = commands();
 
-      await page.submit("theme");
-
-      assert.equal(lastLine(page), "info: auto");
+      assert.equal(await run(page, "theme"), "info: auto");
     });
 
     test("a write themes every scope of the page", async() => {
       const [first, second] = scopes(2);
       const page = commands();
 
-      await page.submit("theme Light");
-
-      assert.equal(lastLine(page), "info: light");
+      assert.equal(await run(page, "theme Light"), "info: light");
       assert.equal(first.getAttribute("theme"), "light");
       assert.equal(second.getAttribute("theme"), "light");
     });
@@ -155,19 +152,16 @@ describe("mountConsole", () => {
       scope.setAttribute("theme", "dark");
       const page = commands();
 
-      await page.submit("theme auto");
+      assert.equal(await run(page, "theme auto"), "info: auto");
 
       assert.equal(scope.hasAttribute("theme"), false);
-      assert.equal(lastLine(page), "info: auto");
     });
 
     test("a write on a page without scope prints an error", async() => {
       const page = commands();
 
-      await page.submit("theme dark");
-
       assert.equal(
-        lastLine(page),
+        await run(page, "theme dark"),
         "error: This page has no jolly-scope"
       );
     });
@@ -178,18 +172,14 @@ describe("mountConsole", () => {
       scopes(1);
       const page = commands();
 
-      await page.submit("density");
-
-      assert.equal(lastLine(page), "info: default");
+      assert.equal(await run(page, "density"), "info: default");
     });
 
     test("a write resizes every scope of the page", async() => {
       const [first, second] = scopes(2);
       const page = commands();
 
-      await page.submit("density Compact");
-
-      assert.equal(lastLine(page), "info: compact");
+      assert.equal(await run(page, "density Compact"), "info: compact");
       assert.equal(first.getAttribute("density"), "compact");
       assert.equal(second.getAttribute("density"), "compact");
     });
@@ -199,19 +189,16 @@ describe("mountConsole", () => {
       scope.setAttribute("density", "comfortable");
       const page = commands();
 
-      await page.submit("density default");
+      assert.equal(await run(page, "density default"), "info: default");
 
       assert.equal(scope.getAttribute("density"), "default");
-      assert.equal(lastLine(page), "info: default");
     });
 
     test("a write on a page without scope prints an error", async() => {
       const page = commands();
 
-      await page.submit("density compact");
-
       assert.equal(
-        lastLine(page),
+        await run(page, "density compact"),
         "error: This page has no jolly-scope"
       );
     });

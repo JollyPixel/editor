@@ -88,9 +88,9 @@ describe("/cd", () => {
     const { commands } = withNested();
 
     await commands.submit("/cd pixelart");
-    await commands.submit("/help");
+    const [entry] = await commands.submit("/help");
 
-    assert.equal(commands.scrollback.at(-1)?.text, [
+    assert.equal(entry.text, [
       "pixelart",
       "Namespaces",
       "  pixelart.keybinds  Pixel-art keyboard shortcuts",

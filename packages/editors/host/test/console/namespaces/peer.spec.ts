@@ -24,8 +24,8 @@ describe("peer console", () => {
     };
     peerConsole(commands, { peers });
 
-    await commands.submit("/peer.invite");
-    const link = new URL(commands.scrollback.at(-1)?.text ?? "");
+    const [entry] = await commands.submit("/peer.invite");
+    const link = new URL(entry.text);
 
     assert.equal(link.origin + link.pathname, location.origin + location.pathname);
     assert.deepEqual(PeerInvite.fromHash(link.hash), invite);
@@ -35,10 +35,10 @@ describe("peer console", () => {
     const commands = new CommandConsole();
     peerConsole(commands, {});
 
-    await commands.submit("/peer.invite");
+    const [entry] = await commands.submit("/peer.invite");
 
     assert.match(
-      commands.scrollback.at(-1)?.text ?? "",
+      entry.text,
       /Unknown command "\/peer\.invite"/
     );
   });

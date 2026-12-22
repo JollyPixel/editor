@@ -28,20 +28,17 @@ export function archiveConsole(
 
   namespace.registerCommand("export", {
     description: "Download the open asset as a .zip archive",
-    args: [],
     execute: () => archives.download()
   });
   if (archives.canImport) {
     namespace.registerCommand("import", {
       description: "Pick a .zip archive, import it and open its root asset",
-      args: [],
       execute: () => archives.pickAndImport()
     });
   }
   if (archives.canReset) {
     namespace.registerCommand("reset", {
       description: "Delete what this browser stored, then reload",
-      args: [],
       execute: () => archives.reset()
     });
   }

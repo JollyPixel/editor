@@ -1,10 +1,8 @@
 // Import Third-party Dependencies
-import type { EditorConsole } from "@jolly-pixel/editor.host";
+import type { CommandConsole } from "@jolly-pixel/console";
 
 // CONSTANTS
 export const GOLEM_COMMAND = "golem";
-
-type Commands = EditorConsole["commands"];
 
 export interface GolemConsoleHost {
   openGolemChat(
@@ -14,7 +12,7 @@ export interface GolemConsoleHost {
 }
 
 export function golemConsole(
-  commands: Commands,
+  commands: CommandConsole,
   host: GolemConsoleHost
 ): void {
   commands.registerCommand(GOLEM_COMMAND, {
@@ -37,7 +35,6 @@ export function golemConsole(
   });
   namespace.registerCommand("stop", {
     description: "Stop the running turns of your bridged agents",
-    args: [],
     execute: (_args, ctx) => {
       ctx.print(`Stopped ${host.stopGolems()} running agent(s).`);
     }

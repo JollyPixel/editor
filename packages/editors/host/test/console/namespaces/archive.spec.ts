@@ -56,15 +56,15 @@ describe("archive console", () => {
   test("offers no import or reset when the archive disables them", async() => {
     const { commands, runs } = registerArchives(false);
 
-    await commands.submit("/archive.import");
+    const [importEntry] = await commands.submit("/archive.import");
     assert.match(
-      commands.scrollback.at(-1)?.text ?? "",
+      importEntry.text,
       /Unknown command "\/archive\.import"/
     );
 
-    await commands.submit("/archive.reset");
+    const [resetEntry] = await commands.submit("/archive.reset");
     assert.match(
-      commands.scrollback.at(-1)?.text ?? "",
+      resetEntry.text,
       /Unknown command "\/archive\.reset"/
     );
     assert.deepEqual(runs, []);

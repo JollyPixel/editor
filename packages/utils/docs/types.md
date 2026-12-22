@@ -6,7 +6,8 @@ Type-only helpers, exported from the root entry point.
 import type {
   DeepReadonly,
   DistributiveOmit,
-  Simplify
+  Simplify,
+  WritableKey
 } from "@jolly-pixel/utils";
 ```
 
@@ -47,3 +48,12 @@ type Simplify<TValue>;
 
 Flattens an intersection or mapped type into a single object type, so editor
 hovers show its properties instead of the type's name.
+
+## `WritableKey`
+
+```ts
+type WritableKey<TTarget>;
+```
+
+The keys of `TTarget` that can be assigned. `readonly` properties and getters
+without a setter are left out.

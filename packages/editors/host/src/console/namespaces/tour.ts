@@ -22,7 +22,6 @@ export function tourConsole(
 
   namespace.registerCommand("list", {
     description: "List the tours, marking the ones already taken",
-    args: [],
     execute: (_args, ctx) => {
       if (lantern.size === 0) {
         ctx.print("No tour is registered");
@@ -53,7 +52,6 @@ export function tourConsole(
   });
   namespace.registerCommand("welcome", {
     description: "Show the welcome of this editor and its ways to start",
-    args: [],
     execute: (_args, ctx) => {
       if (lantern.greeting === null) {
         ctx.print("This editor has no welcome");

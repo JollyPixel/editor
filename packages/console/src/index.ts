@@ -1,6 +1,7 @@
 export * from "./CommandConsole.ts";
 export * from "./toggleShortcut.ts";
 export type * from "./registry/types.ts";
+export * from "./registry/bindProperty.ts";
 export * from "./registry/ConsoleFeature.ts";
 export * from "./registry/errors/ArgumentOrderError.ts";
 export * from "./registry/errors/DuplicateArgumentError.ts";

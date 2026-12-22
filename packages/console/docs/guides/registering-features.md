@@ -7,9 +7,10 @@ registers a namespace and returns it. The signatures are in
 ## Declaring a feature
 
 ```ts
-import type {
-  CommandConsole,
-  RegistrationHandle
+import {
+  bindProperty,
+  type CommandConsole,
+  type RegistrationHandle
 } from "@jolly-pixel/console";
 
 export function brushConsole(
@@ -22,10 +23,7 @@ export function brushConsole(
   namespace.registerVariable("size", {
     type: "number",
     description: "Brush size in voxels, from 1 to 16",
-    get: () => brush.size,
-    set: (size) => {
-      brush.size = size;
-    }
+    ...bindProperty(brush, "size")
   });
 
   return namespace;

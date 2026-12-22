@@ -27,12 +27,13 @@ function registerBrush() {
   };
 }
 
-function lastLine(
-  commands: CommandConsole
-): string {
-  const entry = commands.scrollback.at(-1);
+async function run(
+  commands: CommandConsole,
+  line: string
+): Promise<string> {
+  const printed = await commands.submit(line);
 
-  return `${entry?.kind}: ${entry?.text}`;
+  return printed.map((entry) => `${entry.kind}: ${entry.text}`).join("\n");
 }
 
 describe("brush console", () => {
@@ -41,20 +42,18 @@ describe("brush console", () => {
     const sizes: number[] = [];
     brush.subscribe("change", ({ size }) => sizes.push(size));
 
-    await commands.submit("brush.size 3");
+    assert.equal(await run(commands, "brush.size 3"), "info: 3");
 
     assert.equal(brush.size, 3);
     assert.deepEqual(sizes, [3]);
-    assert.equal(lastLine(commands), "info: 3");
   });
 
   test("an out-of-range size prints the clamped size", async() => {
     const { commands, brush } = registerBrush();
 
-    await commands.submit("brush.size 999");
+    assert.equal(await run(commands, "brush.size 999"), `info: ${BRUSH_MAX_SIZE}`);
 
     assert.equal(brush.size, BRUSH_MAX_SIZE);
-    assert.equal(lastLine(commands), `info: ${BRUSH_MAX_SIZE}`);
   });
 
   test("enum and boolean variables write the store", async() => {
@@ -74,30 +73,25 @@ describe("brush console", () => {
   test("rotationMode reads and writes degrees", async() => {
     const { commands, brush } = registerBrush();
 
-    await commands.submit("brush.rotationMode");
-    assert.equal(lastLine(commands), "info: auto");
+    assert.equal(await run(commands, "brush.rotationMode"), "info: auto");
 
-    await commands.submit("brush.rotationMode 270");
+    assert.equal(await run(commands, "brush.rotationMode 270"), "info: 270");
     assert.equal(brush.rotationMode, 3);
-    assert.equal(lastLine(commands), "info: 270");
   });
 
   test("skyRadius writes the store", async() => {
     const { commands, brush } = registerBrush();
 
-    await commands.submit("brush.skyRadius 8");
+    assert.equal(await run(commands, "brush.skyRadius 8"), "info: 8");
 
     assert.equal(brush.skyRadius, 8);
-    assert.equal(lastLine(commands), "info: 8");
   });
 
   test("a value outside the enum leaves the store unchanged", async() => {
     const { commands, brush } = registerBrush();
 
-    await commands.submit("brush.pattern star");
-
+    assert.match(await run(commands, "brush.pattern star"), /^error: /);
     assert.equal(brush.pattern, "square");
-    assert.equal(commands.scrollback.at(-1)?.kind, "error");
   });
 
   test("unregister removes the namespace", () => {

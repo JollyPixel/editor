@@ -29,6 +29,34 @@ function withBrush(): { commands: CommandConsole; brush: { size: number; }; } {
   };
 }
 
+describe("submit", () => {
+  test("resolves to the entries the line printed, without its echo", async() => {
+    const { commands } = withBrush();
+    commands.registerCommand("report", {
+      description: "Print, then fail",
+      execute: async(_args, ctx) => {
+        ctx.print("one");
+        await commands.submit("brush.size");
+        ctx.error("two");
+        throw new Error("three");
+      }
+    });
+
+    const printed = await commands.submit("/report");
+
+    assert.deepEqual(
+      printed.map((entry) => `${entry.kind}: ${entry.text}`),
+      ["info: one", "error: two", "error: three"]
+    );
+  });
+
+  test("resolves to nothing for a blank line", async() => {
+    const { commands } = withBrush();
+
+    assert.deepEqual(await commands.submit("  "), []);
+  });
+});
+
 describe("variables", () => {
   test("a read prints the value", async() => {
     const { commands } = withBrush();
@@ -130,7 +158,7 @@ describe("variables", () => {
   });
 
   test("an enum write is passed in its declared case", async() => {
-    let mode = "add";
+    let mode: "add" | "rotateY" = "add";
     const commands = new CommandConsole();
     commands.registerVariable("mode", {
       type: "enum",

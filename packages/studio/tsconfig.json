@@ -37,6 +37,9 @@
       "path": "../asset"
     },
     {
+      "path": "../console"
+    },
+    {
       "path": "../controls"
     },
     {

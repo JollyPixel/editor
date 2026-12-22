@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type {
-  CommandConsole,
-  RegistrationHandle
+import {
+  bindProperty,
+  type CommandConsole,
+  type RegistrationHandle
 } from "@jolly-pixel/console";
 import { pixelArtConsole } from "@jolly-pixel/editor.pixel-art";
 
@@ -23,20 +24,14 @@ export function textureConsole(
     description: "Live rewrites the blocks while a UV is dragged, " +
       "commit only once it is dropped",
     enumValues: state.uvSync.values,
-    get: () => state.uvSync.value,
-    set: (mode) => {
-      state.uvSync.value = mode;
-    }
+    ...bindProperty(state.uvSync, "value")
   });
 
   namespace.registerVariable("tabs", {
     type: "enum",
     description: "Blockset tabs drawn as labelled tabs or as a thin line",
     enumValues: state.textureTabs.values,
-    get: () => state.textureTabs.value,
-    set: (style) => {
-      state.textureTabs.value = style;
-    }
+    ...bindProperty(state.textureTabs, "value")
   });
 
   return namespace;

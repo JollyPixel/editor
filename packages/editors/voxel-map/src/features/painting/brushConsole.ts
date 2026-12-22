@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type {
-  CommandConsole,
-  RegistrationHandle
+import {
+  bindProperty,
+  type CommandConsole,
+  type RegistrationHandle
 } from "@jolly-pixel/console";
 
 // Import Internal Dependencies
@@ -33,28 +34,19 @@ export function brushConsole(
   namespace.registerVariable("size", {
     type: "number",
     description: `Brush size in voxels, from ${BRUSH_MIN_SIZE} to ${BRUSH_MAX_SIZE}`,
-    get: () => brush.size,
-    set: (size) => {
-      brush.size = size;
-    }
+    ...bindProperty(brush, "size")
   });
   namespace.registerVariable("mode", {
     type: "enum",
     description: "Build places blocks, replace repaints occupied cells",
     enumValues: BRUSH_MODES,
-    get: () => brush.mode,
-    set: (mode) => {
-      brush.mode = mode;
-    }
+    ...bindProperty(brush, "mode")
   });
   namespace.registerVariable("pattern", {
     type: "enum",
     description: "Brush footprint shape",
     enumValues: BRUSH_PATTERNS,
-    get: () => brush.pattern,
-    set: (pattern) => {
-      brush.pattern = pattern;
-    }
+    ...bindProperty(brush, "pattern")
   });
   namespace.registerVariable("rotationMode", {
     type: "enum",
@@ -77,27 +69,18 @@ export function brushConsole(
   namespace.registerVariable("flipY", {
     type: "boolean",
     description: "Place blocks upside down",
-    get: () => brush.flipY,
-    set: (flipY) => {
-      brush.flipY = flipY;
-    }
+    ...bindProperty(brush, "flipY")
   });
   namespace.registerVariable("ghost", {
     type: "boolean",
     description: "Preview the block under the cursor, at size 1 only",
-    get: () => brush.ghost,
-    set: (ghost) => {
-      brush.ghost = ghost;
-    }
+    ...bindProperty(brush, "ghost")
   });
   namespace.registerVariable("skyRadius", {
     type: "number",
     description: "Distance in voxels at which the brush aims into empty " +
       "sky, 0 to turn it off",
-    get: () => brush.skyRadius,
-    set: (skyRadius) => {
-      brush.skyRadius = skyRadius;
-    }
+    ...bindProperty(brush, "skyRadius")
   });
 
   return namespace;

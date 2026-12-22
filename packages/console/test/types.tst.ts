@@ -7,6 +7,7 @@ import {
 
 // Import Internal Dependencies
 import {
+  bindProperty,
   CommandConsole,
   type ArgValues
 } from "#src/index.ts";
@@ -58,6 +59,15 @@ describe("registerCommand", () => {
       }
     });
   });
+
+  test("args can be left out", () => {
+    commands.registerCommand("list", {
+      description: "",
+      execute: (args) => {
+        expect(args).type.toBe<ArgValues<[]>>();
+      }
+    });
+  });
 });
 
 describe("registerVariable", () => {
@@ -81,6 +91,16 @@ describe("registerVariable", () => {
       set: (value) => {
         expect(value).type.toBe<"add" | "remove">();
       }
+    });
+  });
+
+  test("rejects an enum getter that returns a value outside enumValues", () => {
+    expect(commands.registerVariable).type.not.toBeCallableWith("mode", {
+      type: "enum",
+      description: "",
+      enumValues: ["build"],
+      get: (): "build" | "replace" => "build",
+      set: () => undefined
     });
   });
 
@@ -110,5 +130,23 @@ describe("registerVariable", () => {
       get: () => [1],
       set: () => undefined
     });
+  });
+});
+
+describe("bindProperty", () => {
+  const brush = {
+    size: 1,
+    get area(): number {
+      return this.size ** 2;
+    }
+  };
+
+  test("keeps the type of the property", () => {
+    expect(bindProperty(brush, "size").get()).type.toBe<number>();
+  });
+
+  test("rejects a property without a setter", () => {
+    expect(bindProperty<typeof brush, "size">).type.toBeCallableWith(brush, "size");
+    expect(bindProperty).type.not.toBeCallableWith(brush, "area");
   });
 });

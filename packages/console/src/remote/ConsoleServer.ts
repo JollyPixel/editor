@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { errorMessage } from "@jolly-pixel/utils";
+import {
+  errorMessage,
+  Teardown
+} from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import type { CommandConsole } from "../CommandConsole.ts";
@@ -44,8 +47,7 @@ export class ConsoleServer {
   #running = new Map<number, AbortController>();
   #reverts = new Map<number, KeptRevert>();
   #nextRevertId = 0;
-  #listening = new AbortController();
-  #unsubscribe: () => void;
+  #teardown = new Teardown();
   #scheduled = false;
 
   constructor(
@@ -55,19 +57,22 @@ export class ConsoleServer {
     this.#commands = commands;
     this.#port = port;
     port.addEventListener("message", this.#onMessage, {
-      signal: this.#listening.signal
+      signal: this.#teardown.signal
     });
-    this.#unsubscribe = commands.subscribe(
-      "registry-changed",
-      this.#scheduleSnapshot
+    this.#teardown.defer(
+      commands.subscribe("registry-changed", this.#scheduleSnapshot)
+    );
+    this.#teardown.defer(
+      commands.subscribe("close-requested", () => this.#post({
+        type: "close"
+      }))
     );
     port.start();
     this.#postSnapshot();
   }
 
   close(): void {
-    this.#listening.abort();
-    this.#unsubscribe();
+    this.#teardown.run();
     for (const controller of this.#running.values()) {
       controller.abort();
     }
@@ -147,6 +152,9 @@ export class ConsoleServer {
       };
       if (typeof revert === "function") {
         done.revertId = this.#keepRevert(revert, command.signal);
+      }
+      if (command.def.closeOnExecute && !controller.signal.aborted) {
+        this.#commands.close();
       }
 
       return done;
@@ -271,7 +279,7 @@ export class ConsoleServer {
     this.#scheduled = true;
     queueMicrotask(() => {
       this.#scheduled = false;
-      if (!this.#listening.signal.aborted) {
+      if (!this.#teardown.signal.aborted) {
         this.#postSnapshot();
       }
     });
@@ -320,8 +328,7 @@ export class ConsoleServer {
     return {
       name: command.name,
       description: command.def.description,
-      args: command.def.args.map((arg) => this.#describeArg(arg)),
-      closeOnExecute: command.def.closeOnExecute
+      args: command.def.args.map((arg) => this.#describeArg(arg))
     };
   }
 

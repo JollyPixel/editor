@@ -109,7 +109,7 @@ describe("argument rules", () => {
     assert.throws(() => commands.registerVariable("mode", {
       type: "enum",
       description: "",
-      enumValues: [],
+      enumValues: [] as string[],
       get: () => "",
       set: noop
     }), MissingEnumValuesError);
