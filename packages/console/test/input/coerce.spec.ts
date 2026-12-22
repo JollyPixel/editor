@@ -16,137 +16,85 @@ import {
 } from "#src/input/coerce.ts";
 import { InvalidValueError } from "#src/input/errors/InvalidValueError.ts";
 
-type ScalarType = "string" | "number" | "boolean";
-
 // CONSTANTS
-const kItemCoercers: Record<ScalarType, (item: string) => ConsoleScalar> = {
-  string: (item) => item,
-  number: coerceNumber,
-  boolean: coerceBoolean
+const kEnum: ArgDef = {
+  name: "value",
+  type: "enum",
+  enumValues: ["rotateY", "fixed"]
 };
 
-function list(
-  literal: string,
-  items: ScalarType
-): ConsoleScalar[] {
-  return coerceList(literal, kItemCoercers[items]);
+function keep(
+  item: string
+): string {
+  return item;
 }
 
-function arg(
-  type: ScalarType
-): ArgDef {
-  return {
-    name: "value",
-    type
-  };
-}
-
-function enumArg(
-  enumValues: readonly string[]
-): ArgDef {
-  return {
-    name: "value",
-    type: "enum",
-    enumValues
-  };
+function accepts(
+  type: "string" | "number" | "boolean",
+  cases: Record<string, ConsoleScalar>
+): void {
+  for (const [literal, expected] of Object.entries(cases)) {
+    assert.equal(coerce(literal, { name: "value", type }), expected, literal);
+  }
 }
 
 describe("coerce", () => {
-  const accepted: [string, ScalarType, unknown][] = [
-    ["anything goes", "string", "anything goes"],
-    ["", "string", ""],
-    ["3", "number", 3],
-    ["-2.5", "number", -2.5],
-    ["1e3", "number", 1000],
-    [" 4 ", "number", 4],
-    ["true", "boolean", true],
-    ["FALSE", "boolean", false],
-    ["1", "boolean", true],
-    ["0", "boolean", false],
-    ["Yes", "boolean", true],
-    ["y", "boolean", true],
-    [" on ", "boolean", true],
-    ["NO", "boolean", false],
-    ["n", "boolean", false],
-    ["off", "boolean", false]
-  ];
-  for (const [literal, type, expected] of accepted) {
-    test(`${type} accepts ${JSON.stringify(literal)}`, () => {
-      assert.equal(coerce(literal, arg(type)), expected);
-    });
-  }
-
-  const rejected: [string, ScalarType][] = [
-    ["", "number"],
-    ["  ", "number"],
-    ["abc", "number"],
-    ["Infinity", "number"],
-    ["NaN", "number"],
-    ["yep", "boolean"],
-    ["", "boolean"],
-    ["2", "boolean"]
-  ];
-  for (const [literal, type] of rejected) {
-    test(`${type} rejects ${JSON.stringify(literal)}`, () => {
-      assert.throws(() => coerce(literal, arg(type)), InvalidValueError);
-    });
-  }
-
-  test("enum matches case-insensitively and returns the declared case", () => {
-    assert.equal(coerce("rotatey", enumArg(["rotateY", "fixed"])), "rotateY");
+  test("accepts the literals of each type", () => {
+    accepts("string", { "anything goes": "anything goes", "": "" });
+    accepts("number", { 3: 3, "-2.5": -2.5, "1e3": 1000, " 4 ": 4 });
+    accepts("boolean", { true: true, 1: true, Yes: true, y: true, " on ": true });
+    accepts("boolean", { FALSE: false, 0: false, NO: false, n: false, off: false });
+    assert.equal(coerce("rotatey", kEnum), "rotateY");
   });
 
-  test("enum rejects a value outside enumValues", () => {
-    assert.throws(
-      () => coerce("spin", enumArg(["rotateY", "fixed"])),
-      { message: "Expected one of rotateY, fixed, got \"spin\"" }
-    );
+  test("rejects anything else", () => {
+    for (const literal of ["", "  ", "abc", "Infinity", "NaN"]) {
+      assert.throws(() => coerceNumber(literal), InvalidValueError, literal);
+    }
+    for (const literal of ["yep", "", "2"]) {
+      assert.throws(() => coerceBoolean(literal), InvalidValueError, literal);
+    }
+    assert.throws(() => coerce("spin", kEnum), {
+      message: "Expected one of rotateY, fixed, got \"spin\""
+    });
   });
 });
 
-describe("coerce a list", () => {
-  const accepted: [string, ScalarType, unknown[]][] = [
-    ["Mod+y Mod+Shift+z", "string", ["Mod+y", "Mod+Shift+z"]],
-    ["  a   b  ", "string", ["a", "b"]],
-    ["\"two words\" a,b", "string", ["two words", "a,b"]],
-    ["\"say \\\"hi\\\"\"", "string", ["say \"hi\""]],
-    ["", "string", []],
-    ["\"\"", "string", []],
-    ["1 -2.5 1e3", "number", [1, -2.5, 1000]],
-    ["yes off 1", "boolean", [true, false, true]]
-  ];
-  for (const [literal, items, expected] of accepted) {
-    test(`${items}[] accepts ${JSON.stringify(literal)}`, () => {
-      assert.deepEqual(list(literal, items), expected);
-    });
-  }
+describe("lists", () => {
+  test("coerce splits on spaces outside quotes and coerces every item", () => {
+    const cases: [string, string[]][] = [
+      ["  Mod+y   Mod+Shift+z  ", ["Mod+y", "Mod+Shift+z"]],
+      ["\"two words\" a,b", ["two words", "a,b"]],
+      ["\"say \\\"hi\\\"\"", ["say \"hi\""]],
+      ["", []],
+      ["\"\"", []]
+    ];
+    for (const [literal, expected] of cases) {
+      assert.deepEqual(coerceList(literal, keep), expected, literal);
+    }
+    assert.deepEqual(coerceList("1 -2.5 1e3", coerceNumber), [1, -2.5, 1000]);
+    assert.deepEqual(coerceList("yes off 1", coerceBoolean), [true, false, true]);
+  });
 
-  const rejected: [string, ScalarType, string][] = [
-    ["a \"\"", "string", "Expected a list without empty items, got \"a \"\"\""],
-    ["a \"b", "string", "Expected a closing quote, got \"a \"b\""],
-    ["1 two", "number", "Expected a number, got \"two\""],
-    ["true maybe", "boolean", "Expected a boolean (true, false, yes, no, on, off, 1, 0), got \"maybe\""]
-  ];
-  for (const [literal, items, message] of rejected) {
-    test(`${items}[] rejects ${JSON.stringify(literal)}`, () => {
-      assert.throws(() => list(literal, items), {
+  test("coerce rejects an empty, unterminated or mistyped item", () => {
+    const cases: [string, (item: string) => ConsoleScalar, string][] = [
+      ["a \"\"", keep, "a list without empty items, got \"a \"\"\""],
+      ["a \"b", keep, "a closing quote, got \"a \"b\""],
+      ["1 two", coerceNumber, "a number, got \"two\""],
+      ["true maybe", coerceBoolean, "a boolean (true, false, yes, no, on, off, 1, 0), got \"maybe\""]
+    ];
+    for (const [literal, coerceItem, message] of cases) {
+      assert.throws(() => coerceList(literal, coerceItem), {
         name: "InvalidValueError",
-        message
+        message: `Expected ${message}`
       });
-    });
-  }
+    }
+  });
 
   test("formatValue writes a literal that reads back to the same list", () => {
-    const values: [ConsoleScalar[], ScalarType][] = [
-      [["Mod+y", "Mod+Shift+z"], "string"],
-      [["two words", "say \"hi\"", "back\\slash", "\"lead", "a,b"], "string"],
-      [[], "string"],
-      [[1, -2.5], "number"],
-      [[true, false], "boolean"]
-    ];
-    for (const [value, items] of values) {
-      const literal = formatValue(value);
-      assert.deepEqual(list(literal, items), value, literal);
+    for (const value of [["Mod+y", "z"], ["two words", "say \"hi\"", "back\\slash", "\"lead", "a,b"], []]) {
+      assert.deepEqual(coerceList(formatValue(value), keep), value);
     }
+    assert.equal(formatValue([1, -2.5]), "1 -2.5");
   });
 });

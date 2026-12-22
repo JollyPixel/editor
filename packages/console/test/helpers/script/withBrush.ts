@@ -1,5 +1,9 @@
 // Import Internal Dependencies
-import { CommandConsole } from "#src/index.ts";
+import {
+  CommandConsole,
+  bindProperty
+} from "#src/index.ts";
+import { stubCommands } from "../registry/stubs.ts";
 
 export interface Brush {
   theme: "dark" | "light";
@@ -18,29 +22,27 @@ export interface BrushSetup {
 export function withBrush(): BrushSetup {
   const commands = new CommandConsole();
   const writes: string[] = [];
-  const brush: Brush = {
+  const brush = new Proxy<Brush>({
     theme: "dark",
     size: 1,
     mode: "build",
     ghost: true,
     label: "main brush"
-  };
+  }, {
+    set: (target, key, value) => {
+      writes.push(`${String(key)}=${value}`);
+
+      return Reflect.set(target, key, value);
+    }
+  });
 
   commands.registerVariable("theme", {
     type: "enum",
     description: "Ambient theme",
     enumValues: ["dark", "light"],
-    get: () => brush.theme,
-    set: (theme) => {
-      writes.push(`theme=${theme}`);
-      brush.theme = theme;
-    }
+    ...bindProperty(brush, "theme")
   });
-  commands.registerNamespace("audio").registerCommand("mute", {
-    description: "",
-    args: [],
-    execute: () => undefined
-  });
+  stubCommands(commands.registerNamespace("audio"), { mute: "" });
 
   const namespace = commands.registerNamespace("brush", {
     description: "Voxel brush"
@@ -53,7 +55,6 @@ export function withBrush(): BrushSetup {
       if (size > 16) {
         return false;
       }
-      writes.push(`size=${size}`);
       brush.size = size;
 
       return undefined;
@@ -63,20 +64,12 @@ export function withBrush(): BrushSetup {
     type: "enum",
     description: "",
     enumValues: ["build", "replace"],
-    get: () => brush.mode,
-    set: (mode) => {
-      writes.push(`mode=${mode}`);
-      brush.mode = mode;
-    }
+    ...bindProperty(brush, "mode")
   });
   namespace.registerVariable("ghost", {
     type: "boolean",
     description: "Preview the block under the cursor",
-    get: () => brush.ghost,
-    set: (ghost) => {
-      writes.push(`ghost=${ghost}`);
-      brush.ghost = ghost;
-    }
+    ...bindProperty(brush, "ghost")
   });
   namespace.registerVariable("label", {
     type: "string",
@@ -84,7 +77,6 @@ export function withBrush(): BrushSetup {
     get: () => brush.label,
     set: async(label) => {
       await Promise.resolve();
-      writes.push(`label=${label}`);
       brush.label = label;
     }
   });

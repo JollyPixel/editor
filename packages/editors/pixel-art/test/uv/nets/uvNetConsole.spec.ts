@@ -23,11 +23,11 @@ describe("uvNetConsole", () => {
 
     await commands.submit("/pixelart.nets.default cross");
     await commands.submit("/pixelart.nets.default nope");
-    await commands.submit("/pixelart.nets.list");
+    const printed = await commands.submit("/pixelart.nets.list");
 
     assert.strictEqual(texture.uvNets.defaultId, "cross");
     assert.deepStrictEqual(
-      commands.scrollback.slice(-2).map((entry) => entry.text),
+      printed.map((entry) => entry.text),
       ["packed  Packed  (locked)", "cross  Cross  (default, locked)"]
     );
   });
@@ -37,9 +37,9 @@ describe("uvNetConsole", () => {
     const uvNets = new UvNetLibrary();
     uvNetConsole(commands, { uvNets });
 
-    await commands.submit("/pixelart.nets.default cross");
+    const [entry] = await commands.submit("/pixelart.nets.default cross");
 
     assert.strictEqual(uvNets.defaultId, "packed");
-    assert.strictEqual(commands.scrollback.at(-1)?.text, "No texture is open");
+    assert.strictEqual(entry.text, "No texture is open");
   });
 });

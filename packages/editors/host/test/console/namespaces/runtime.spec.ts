@@ -29,12 +29,13 @@ function registerRuntime(
   return commands;
 }
 
-function lastLine(
-  commands: CommandConsole
-): string {
-  const entry = commands.scrollback.at(-1);
+async function run(
+  commands: CommandConsole,
+  line: string
+): Promise<string> {
+  const printed = await commands.submit(line);
 
-  return `${entry?.kind}: ${entry?.text}`;
+  return printed.map((entry) => `${entry.kind}: ${entry.text}`).join("\n");
 }
 
 describe("runtime console", () => {
@@ -57,20 +58,20 @@ describe("runtime console", () => {
       }
     }));
 
-    await commands.submit("runtime.stats off");
-    assert.match(lastLine(commands), /^error: "runtime\.stats off" is not a variable/);
+    assert.match(await run(commands, "runtime.stats off"), /^error: "runtime\.stats off" is not a variable/);
 
-    await commands.submit("runtime.viewHelper off");
-    assert.match(lastLine(commands), /^error: "runtime\.viewHelper off" is not a variable/);
+    assert.match(
+      await run(commands, "runtime.viewHelper off"),
+      /^error: "runtime\.viewHelper off" is not a variable/
+    );
   });
 
   test("profiler shows and hides the profiler dock", async() => {
     const runtime = createWidgetHost();
     const commands = registerRuntime(runtime);
 
-    await commands.submit("runtime.profiler on");
+    assert.equal(await run(commands, "runtime.profiler on"), "info: true");
     assert.equal(runtime.profiler.hidden, false);
-    assert.equal(lastLine(commands), "info: true");
 
     await commands.submit("runtime.profiler off");
     assert.equal(runtime.profiler.hidden, true);

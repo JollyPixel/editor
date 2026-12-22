@@ -41,7 +41,6 @@ export function registerBuiltins(
   });
   commands.registerCommand("clear", {
     description: "Clear the scrollback",
-    args: [],
     execute: () => commands.clearScrollback()
   });
   commands.registerCommand("help", {

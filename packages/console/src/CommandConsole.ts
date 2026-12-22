@@ -71,6 +71,12 @@ export type ScriptResult =
     error: string;
   };
 
+interface Submission {
+  readonly line: string;
+  readonly echo: ScrollbackEntry;
+  print(kind: ScrollbackKind, text: string): void;
+}
+
 export class CommandConsole extends Emitter<
   CommandConsoleEvents
 > implements ConsoleNamespace {
@@ -124,7 +130,7 @@ export class CommandConsole extends Emitter<
     );
   }
 
-  registerCommand<const TArgs extends readonly ArgDef[]>(
+  registerCommand<const TArgs extends readonly ArgDef[] = readonly []>(
     name: string,
     def: CommandDef<TArgs>
   ): RegistrationHandle {
@@ -258,13 +264,20 @@ export class CommandConsole extends Emitter<
 
   async submit(
     line: string
-  ): Promise<void> {
+  ): Promise<ScrollbackEntry[]> {
     if (line.trim() === "") {
-      return;
+      return [];
     }
 
+    const printed: ScrollbackEntry[] = [];
     this.history.push(line);
-    const echo = this.#append("echo", line);
+    const submission: Submission = {
+      line,
+      echo: this.#append("echo", line),
+      print: (kind, text) => {
+        printed.push(this.#append(kind, text));
+      }
+    };
     const input = classify(
       line,
       this.scoped
@@ -273,18 +286,10 @@ export class CommandConsole extends Emitter<
     try {
       switch (input.mode) {
         case "variable":
-          await this.#accessVariable(
-            input,
-            line,
-            echo
-          );
+          await this.#accessVariable(input, submission);
           break;
         case "command":
-          await this.#runCommand(
-            input,
-            line,
-            echo
-          );
+          await this.#runCommand(input, submission);
           break;
         default:
           throw new ConsoleInputError(
@@ -296,22 +301,23 @@ export class CommandConsole extends Emitter<
       }
     }
     catch (error) {
-      const message = errorMessage(error);
-      this.#append("error", message);
+      submission.print("error", errorMessage(error));
     }
+
+    return [...printed];
   }
 
   async #accessVariable(
     input: VariableInput,
-    line: string,
-    echo: ScrollbackEntry
+    submission: Submission
   ): Promise<void> {
     const { variable } = input;
+    const { line, echo } = submission;
     const previous = input.tokens.length > 1 ?
       peekValue(variable) :
       undefined;
     const value = await this.#settle(echo, accessVariable(input));
-    this.#append("info", value);
+    submission.print("info", value);
 
     if (previous !== undefined && formatValue(previous) !== value) {
       this.#reverts.push({
@@ -325,10 +331,10 @@ export class CommandConsole extends Emitter<
 
   async #runCommand(
     input: CommandInput,
-    line: string,
-    echo: ScrollbackEntry
+    submission: Submission
   ): Promise<void> {
     const { command } = input;
+    const { line, echo } = submission;
     if (command === undefined) {
       throw new ConsoleInputError(
         didYouMean(
@@ -350,8 +356,8 @@ export class CommandConsole extends Emitter<
     command.signal.addEventListener("abort", abort);
     try {
       const revert = await this.#settle(echo, command.def.execute(values, {
-        print: (text) => this.#append("info", text),
-        error: (text) => this.#append("error", text),
+        print: (text) => submission.print("info", text),
+        error: (text) => submission.print("error", text),
         signal: controller.signal
       }));
       if (typeof revert === "function") {

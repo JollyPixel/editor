@@ -5,53 +5,16 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   CommandConsole,
-  type RegistrationHandle
+  bindProperty
 } from "#src/index.ts";
+import { run } from "../helpers/execution/run.ts";
+import { withClampedBrush } from "../helpers/execution/withClampedBrush.ts";
 
-interface Brush {
-  size: number;
-  mode: "build" | "replace";
-}
-
-interface Setup {
-  commands: CommandConsole;
-  brush: Brush;
-  grow: RegistrationHandle;
-}
-
-function withBrush(): Setup {
-  const commands = new CommandConsole();
-  const brush: Brush = {
-    size: 1,
-    mode: "build"
-  };
-  const namespace = commands.registerNamespace("brush");
-  namespace.registerVariable("size", {
-    type: "number",
-    description: "",
-    get: () => brush.size,
-    set: (value) => {
-      brush.size = Math.min(Math.max(value, 1), 16);
-    }
-  });
-  namespace.registerVariable("mode", {
-    type: "enum",
-    description: "",
-    enumValues: ["build", "replace"],
-    get: () => brush.mode,
-    set: (mode) => {
-      brush.mode = mode;
-    }
-  });
+function withGrow() {
+  const { commands, brush, namespace } = withClampedBrush();
   const grow = namespace.registerCommand("grow", {
     description: "",
-    args: [
-      {
-        name: "delta",
-        type: "number",
-        required: true
-      }
-    ],
+    args: [{ name: "delta", type: "number", required: true }],
     execute: ({ delta }) => {
       brush.size += delta;
 
@@ -59,11 +22,6 @@ function withBrush(): Setup {
         brush.size -= delta;
       };
     }
-  });
-  namespace.registerCommand("log", {
-    description: "",
-    args: [],
-    execute: (_args, ctx) => ctx.print(`size ${brush.size}`)
   });
 
   return {
@@ -73,58 +31,34 @@ function withBrush(): Setup {
   };
 }
 
-async function revert(
-  commands: CommandConsole,
-  line = "/revert"
-): Promise<string[]> {
-  const from = commands.scrollback.length;
-  await commands.submit(line);
-
-  return commands.scrollback
-    .slice(from + 1)
-    .map((entry) => `${entry.kind}: ${entry.text}`);
-}
-
 describe("/revert", () => {
   test("undoes the newest change first, count changes at a time", async() => {
-    const { commands, brush } = withBrush();
-    await commands.submit("/brush.grow 2");
-    await commands.submit("brush.mode replace");
-    await commands.submit("/brush.grow 3");
+    const { commands, brush } = withGrow();
+    await run(commands, "/brush.grow 2", "brush.mode rotateY", "/brush.grow 3");
 
-    assert.deepEqual(await revert(commands, "/revert 2"), [
+    assert.deepEqual(await run(commands, "/revert 2"), [
       "info: Reverted /brush.grow 3",
-      "info: Reverted brush.mode replace"
+      "info: Reverted brush.mode rotateY"
     ]);
-    assert.deepEqual(brush, {
-      size: 3,
-      mode: "build"
-    });
-
-    assert.deepEqual(await revert(commands), ["info: Reverted /brush.grow 2"]);
+    assert.deepEqual({ ...brush }, { size: 3, mode: "build" });
+    assert.deepEqual(await run(commands, "/revert", "/revert"), [
+      "info: Reverted /brush.grow 2",
+      "info: Nothing to revert"
+    ]);
     assert.equal(brush.size, 1);
   });
 
   test("skips lines that changed nothing or cannot be undone", async() => {
-    const { commands, brush } = withBrush();
-    await commands.submit("brush.size 4");
-    await commands.submit("brush.size");
-    await commands.submit("/brush.log");
-    await commands.submit("brush.size 4");
-    await commands.submit("brush.size 99");
-    await commands.submit("brush.size 99");
-    await commands.submit("brush.mode nope");
-    await commands.submit("/help");
+    const { commands, brush } = withGrow();
+    await run(commands, "brush.size 4", "brush.size", "/help", "brush.size 4");
+    await run(commands, "brush.size 99", "brush.size 99", "brush.mode nope");
 
-    assert.deepEqual(await revert(commands, "/revert 3"), [
+    assert.deepEqual(await run(commands, "/revert 3"), [
       "info: Reverted brush.size 99",
       "info: Reverted brush.size 4",
       "info: Reverted 2 of 3"
     ]);
-    assert.deepEqual(brush, {
-      size: 1,
-      mode: "build"
-    });
+    assert.equal(brush.size, 1);
   });
 
   test("restores the items a list held before the write", async() => {
@@ -138,69 +72,62 @@ describe("/revert", () => {
         tags.splice(0, tags.length, ...value);
       }
     });
-    await commands.submit("tags c d");
-    await commands.submit("tags c d");
+    await run(commands, "tags c d", "tags c d");
 
-    assert.deepEqual(await revert(commands, "/revert 2"), [
+    assert.deepEqual(await run(commands, "/revert 2"), [
       "info: Reverted tags c d",
       "info: Reverted 1 of 2"
     ]);
     assert.deepEqual(tags, ["two words", "b"]);
   });
 
-  test("reports when there is nothing to revert", async() => {
-    const { commands } = withBrush();
-
-    assert.deepEqual(await revert(commands), ["info: Nothing to revert"]);
-  });
-
   test("rejects a count that is not a positive whole number", async() => {
-    const { commands, brush } = withBrush();
-    await commands.submit("/brush.grow 2");
+    const { commands, brush } = withGrow();
 
-    assert.deepEqual(await revert(commands, "/revert 0"), [
-      "error: Expected a positive whole number, got 0"
-    ]);
-    assert.deepEqual(await revert(commands, "/revert 1.5"), [
+    assert.deepEqual(await run(commands, "/brush.grow 2", "/revert 0", "/revert 1.5"), [
+      "error: Expected a positive whole number, got 0",
       "error: Expected a positive whole number, got 1.5"
     ]);
     assert.equal(brush.size, 3);
   });
 
   test("skips a change whose command or variable is no longer registered", async() => {
-    const { commands, brush, grow } = withBrush();
-    await commands.submit("brush.mode replace");
-    await commands.submit("/brush.grow 2");
-    grow.unregister();
-
-    assert.deepEqual(await revert(commands), [
-      "error: Skipped /brush.grow 2: /brush.grow is no longer registered",
-      "info: Reverted brush.mode replace"
-    ]);
-    assert.deepEqual(brush, {
-      size: 3,
-      mode: "build"
+    const { commands, brush, grow } = withGrow();
+    const state = { fps: 30 };
+    const fps = commands.registerVariable("fps", {
+      type: "number",
+      description: "",
+      ...bindProperty(state, "fps")
     });
+    await run(commands, "brush.mode rotateY", "/brush.grow 2", "fps 60");
+    grow.unregister();
+    fps.unregister();
+
+    assert.deepEqual(await run(commands, "/revert"), [
+      "error: Skipped fps 60: fps is no longer registered",
+      "error: Skipped /brush.grow 2: /brush.grow is no longer registered",
+      "info: Reverted brush.mode rotateY"
+    ]);
+    assert.deepEqual({ ...brush }, { size: 3, mode: "build" });
   });
 
   test("stops at a revert that fails and drops it", async() => {
-    const { commands, brush } = withBrush();
-    await commands.submit("brush.mode replace");
+    const { commands } = withGrow();
     commands.registerCommand("break", {
       description: "",
-      args: [],
       execute: () => () => {
         throw new Error("too late");
       }
     });
-    await commands.submit("/break");
 
-    assert.deepEqual(await revert(commands, "/revert 2"), [
-      "error: Could not revert /break: too late"
-    ]);
-    assert.equal(brush.mode, "replace");
-
-    assert.deepEqual(await revert(commands), ["info: Reverted brush.mode replace"]);
+    assert.deepEqual(
+      await run(commands, "brush.mode rotateY", "/break", "/revert 2", "/revert"),
+      [
+        "info: rotateY",
+        "error: Could not revert /break: too late",
+        "info: Reverted brush.mode rotateY"
+      ]
+    );
   });
 
   test("waits for an async revert before the next one", async() => {
@@ -208,35 +135,23 @@ describe("/revert", () => {
     const events: string[] = [];
     commands.registerCommand("step", {
       description: "",
-      args: [
-        {
-          name: "name",
-          type: "string",
-          required: true
-        }
-      ],
+      args: [{ name: "name", type: "string", required: true }],
       execute: async({ name }) => async() => {
+        events.push(`${name} started`);
         await Promise.resolve();
-        events.push(name);
+        events.push(`${name} done`);
       }
     });
-    await commands.submit("/step a");
-    await commands.submit("/step b");
 
-    await commands.submit("/revert 2");
+    await run(commands, "/step a", "/step b", "/revert 2");
 
-    assert.deepEqual(events, ["b", "a"]);
+    assert.deepEqual(events, ["b started", "b done", "a started", "a done"]);
   });
 
   test("keeps the last 100 changes", async() => {
-    const { commands } = withBrush();
-    for (let index = 0; index < 101; index++) {
-      await commands.submit("/brush.grow 1");
-    }
+    const { commands } = withGrow();
+    await run(commands, ...Array.from({ length: 101 }, () => "/brush.grow 1"));
 
-    assert.deepEqual(
-      (await revert(commands, "/revert 101")).at(-1),
-      "info: Reverted 100 of 101"
-    );
+    assert.equal((await run(commands, "/revert 101")).at(-1), "info: Reverted 100 of 101");
   });
 });

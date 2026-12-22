@@ -1,221 +1,125 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
   KeyboardController,
-  type ConsoleKeyAction,
   type KeyInput,
   type KeyState
 } from "#src/element/KeyboardController.ts";
 import { createControllerHost } from "../helpers/controllerHost.ts";
 
-interface KeyEvent extends KeyInput {
-  prevented: boolean;
-}
-
-interface Keyboard {
-  controller: KeyboardController;
-  acted: ConsoleKeyAction[];
-  toggles: number;
-}
-
-function key(
-  name: string,
-  modifiers: Partial<KeyInput> = {}
-): KeyEvent {
-  const event: KeyEvent = {
-    key: name,
-    ctrlKey: false,
-    metaKey: false,
-    altKey: false,
-    shiftKey: false,
-    prevented: false,
-    preventDefault: () => {
-      event.prevented = true;
-    },
-    ...modifiers
-  };
-
-  return event;
-}
-
-function keyboard(
+function press(
+  chord: string,
   overrides: Partial<KeyState> = {},
   hasConsole = true
-): Keyboard {
-  const result: Keyboard = {
-    controller: new KeyboardController(createControllerHost(), {
-      state: () => {
-        return {
-          highlight: -1,
-          itemCount: 0,
-          browsingHistory: false,
-          inlineCompletion: false,
-          hasText: false,
-          hasHistory: false,
-          highlightRuns: false,
-          ...overrides
-        };
-      },
-      act: (action) => result.acted.push(action),
-      toggle: () => {
-        result.toggles++;
+) {
+  const acted: string[] = [];
+  const controller = new KeyboardController(createControllerHost(), {
+    state: () => {
+      return {
+        highlight: -1,
+        itemCount: 0,
+        browsingHistory: false,
+        inlineCompletion: false,
+        hasText: false,
+        hasHistory: false,
+        highlightRuns: false,
+        ...overrides
+      };
+    },
+    act: (action) => acted.push(action),
+    toggle: () => {
+      acted.push("toggle");
 
-        return hasConsole;
-      }
-    }),
-    acted: [],
-    toggles: 0
+      return hasConsole;
+    }
+  });
+  const modifiers = chord.split("+");
+  const event: KeyInput = {
+    key: modifiers.pop() ?? "",
+    ctrlKey: modifiers.includes("Ctrl"),
+    metaKey: modifiers.includes("Meta"),
+    altKey: modifiers.includes("Alt"),
+    shiftKey: modifiers.includes("Shift"),
+    isComposing: modifiers.includes("Composing"),
+    preventDefault: () => acted.push("claimed")
   };
 
-  return result;
+  return {
+    controller,
+    event,
+    acted
+  };
 }
 
-describe("the toggle shortcut", () => {
-  test("Ctrl+K toggles and claims the key", () => {
-    const event = key("k", { ctrlKey: true });
-    const recorded = keyboard();
-    recorded.controller.onWindowKeyDown(event);
-
-    assert.equal(recorded.toggles, 1);
-    assert.equal(event.prevented, true);
-  });
-
-  test("another chord is left alone", () => {
-    const event = key("j", { ctrlKey: true });
-    const recorded = keyboard();
-    recorded.controller.onWindowKeyDown(event);
-
-    assert.equal(recorded.toggles, 0);
-    assert.equal(event.prevented, false);
-  });
-
-  test("the key is not claimed while no console is bound", () => {
-    const event = key("k", { ctrlKey: true });
-    keyboard({}, false).controller.onWindowKeyDown(event);
-
-    assert.equal(event.prevented, false);
-  });
-});
-
-describe("prompt keys", () => {
-  const cases: [string, KeyEvent, Partial<KeyState>, ConsoleKeyAction | null][] = [
-    ["Escape closes", key("Escape"), {}, "close"],
-    ["Enter with no suggestion submits the line", key("Enter"), {}, "submit"],
-    [
-      "Enter with nothing highlighted submits the line",
-      key("Enter"),
-      { itemCount: 2 },
-      "submit"
-    ],
-    [
-      "Enter accepts the highlighted suggestion",
-      key("Enter"),
-      { highlight: 1, itemCount: 2 },
-      "accept"
-    ],
-    ["Shift+Enter does nothing", key("Enter", { shiftKey: true }), {}, null],
-    ["Tab completes", key("Tab"), {}, "complete"],
-    ["Shift+Tab is left alone", key("Tab", { shiftKey: true }), {}, null],
-    [
-      "Up recalls history with nothing highlighted",
-      key("ArrowUp"),
-      { itemCount: 2 },
-      "history-previous"
-    ],
-    ["Up moves a highlight", key("ArrowUp"), { highlight: 1, itemCount: 3 }, "highlight-previous"],
-    [
-      "Up keeps walking history once recalled",
-      key("ArrowUp"),
-      { highlight: 0, itemCount: 3, browsingHistory: true },
-      "history-previous"
-    ],
-    [
-      "Down enters the suggestion list",
-      key("ArrowDown"),
-      { itemCount: 2 },
-      "highlight-next"
-    ],
-    [
-      "Down walks history forward while browsing",
-      key("ArrowDown"),
-      { itemCount: 2, browsingHistory: true },
-      "history-next"
-    ],
-    ["Down with no suggestions does nothing", key("ArrowDown"), {}, null],
-    [
-      "Right accepts the inline completion",
-      key("ArrowRight"),
-      { itemCount: 1, inlineCompletion: true },
-      "complete"
-    ],
-    ["Right without an inline completion moves the caret", key("ArrowRight"), { itemCount: 1 }, null],
-    [
-      "Shift+Right keeps extending the selection",
-      key("ArrowRight", { shiftKey: true }),
-      { itemCount: 1, inlineCompletion: true },
-      null
-    ],
-    ["a modified key is left alone", key("Enter", { ctrlKey: true }), {}, null],
-    ["a composing key is left alone", key("Enter", { isComposing: true }), {}, null],
-    ["a printable key is left alone", key("a"), {}, null]
+test("the window toggles on Ctrl+K and Cmd+K only, claiming the key once a console is bound", () => {
+  const cases: [string, boolean, string[]][] = [
+    ["Ctrl+k", true, ["toggle", "claimed"]],
+    ["Meta+k", true, ["toggle", "claimed"]],
+    ["Ctrl+k", false, ["toggle"]],
+    ["k", true, []],
+    ["Ctrl+Shift+K", true, []],
+    ["Ctrl+Alt+k", true, []],
+    ["Ctrl+j", true, []]
   ];
+  for (const [chord, hasConsole, expected] of cases) {
+    const { controller, event, acted } = press(chord, {}, hasConsole);
+    controller.onWindowKeyDown(event);
 
-  for (const [name, input, overrides, expected] of cases) {
-    test(name, () => {
-      const { controller, acted } = keyboard(overrides);
-      controller.onKeyDown(input);
-
-      assert.deepEqual(acted, expected === null ? [] : [expected]);
-      assert.equal(input.prevented, expected !== null);
-    });
+    assert.deepEqual(acted, expected, chord);
   }
 });
 
-describe("hints", () => {
-  function hints(
-    overrides: Partial<KeyState>
-  ): string {
-    return keyboard(overrides).controller.hints
-      .map(({ keys, action }) => `${keys} ${action}`)
-      .join(", ");
-  }
-
-  const cases: [string, Partial<KeyState>, string][] = [
-    ["an empty console only closes", {}, "Esc close"],
-    ["an empty prompt with history walks it", { hasHistory: true }, "↑↓ history, Esc close"],
-    [
-      "the browse panel navigates without completing",
-      { itemCount: 5, hasHistory: true },
-      "↑↓ navigate, Esc close"
-    ],
-    [
-      "typed text with suggestions runs and completes",
-      { itemCount: 2, hasText: true },
-      "↑↓ navigate, ↵ run, Tab complete, Esc close"
-    ],
-    [
-      "a highlighted namespace inserts",
-      { itemCount: 2, highlight: 0 },
-      "↑↓ navigate, ↵ insert, Esc close"
-    ],
-    [
-      "a highlighted toggle runs",
-      { itemCount: 2, highlight: 1, highlightRuns: true },
-      "↑↓ navigate, ↵ run, Esc close"
-    ],
-    [
-      "a gray suffix completes",
-      { hasText: true, inlineCompletion: true },
-      "↵ run, Tab complete, Esc close"
-    ]
+test("a prompt key resolves to one action and is claimed, or is left alone", () => {
+  const cases: [string, Partial<KeyState>, string | null][] = [
+    ["Escape", {}, "close"],
+    ["Enter", { itemCount: 2 }, "submit"],
+    ["Enter", { itemCount: 2, highlight: 0 }, "accept"],
+    ["Shift+Enter", {}, null],
+    ["Tab", {}, "complete"],
+    ["Shift+Tab", {}, null],
+    ["ArrowUp", { itemCount: 2 }, "history-previous"],
+    ["ArrowUp", { itemCount: 3, highlight: 0 }, "highlight-previous"],
+    ["ArrowUp", { itemCount: 3, highlight: 0, browsingHistory: true }, "history-previous"],
+    ["ArrowDown", { itemCount: 2 }, "highlight-next"],
+    ["ArrowDown", { itemCount: 2, browsingHistory: true }, "history-next"],
+    ["ArrowDown", {}, null],
+    ["ArrowRight", { itemCount: 1, inlineCompletion: true }, "complete"],
+    ["ArrowRight", { itemCount: 1 }, null],
+    ["Shift+ArrowRight", { itemCount: 1, inlineCompletion: true }, null],
+    ["Ctrl+Enter", {}, null],
+    ["Meta+Enter", {}, null],
+    ["Alt+Enter", {}, null],
+    ["Composing+Enter", {}, null],
+    ["a", {}, null]
   ];
+  for (const [chord, state, expected] of cases) {
+    const { controller, event, acted } = press(chord, state);
+    controller.onKeyDown(event);
 
-  for (const [name, overrides, expected] of cases) {
-    test(name, () => {
-      assert.equal(hints(overrides), expected);
-    });
+    assert.deepEqual(
+      acted,
+      expected === null ? [] : ["claimed", expected],
+      `${chord} ${JSON.stringify(state)}`
+    );
+  }
+});
+
+test("hints follow what the keys would do", () => {
+  const cases: [Partial<KeyState>, string][] = [
+    [{}, "Esc close"],
+    [{ hasHistory: true }, "↑↓ history, Esc close"],
+    [{ itemCount: 5, hasHistory: true }, "↑↓ navigate, Esc close"],
+    [{ itemCount: 2, hasText: true }, "↑↓ navigate, ↵ run, Tab complete, Esc close"],
+    [{ itemCount: 2, highlight: 0 }, "↑↓ navigate, ↵ insert, Esc close"],
+    [{ itemCount: 2, highlight: 1, highlightRuns: true }, "↑↓ navigate, ↵ run, Esc close"],
+    [{ hasText: true, inlineCompletion: true }, "↵ run, Tab complete, Esc close"]
+  ];
+  for (const [state, expected] of cases) {
+    const { hints } = press("a", state).controller;
+
+    assert.equal(hints.map(({ keys, action }) => `${keys} ${action}`).join(", "), expected);
   }
 });

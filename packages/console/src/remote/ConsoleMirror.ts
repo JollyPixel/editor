@@ -130,11 +130,17 @@ export class ConsoleMirror {
   #receive(
     message: ServerMessage
   ): void {
-    if (message.type === "snapshot") {
-      this.#sync(message);
-    }
-    else {
-      this.#requests.get(message.requestId)?.receive(message);
+    switch (message.type) {
+      case "snapshot":
+        this.#sync(message);
+        break;
+      case "close":
+        if (this.#active) {
+          this.#commands.close();
+        }
+        break;
+      default:
+        this.#requests.get(message.requestId)?.receive(message);
     }
   }
 

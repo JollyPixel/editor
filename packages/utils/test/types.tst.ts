@@ -7,7 +7,8 @@ import {
 // Import Internal Dependencies
 import type {
   DeepReadonly,
-  DistributiveOmit
+  DistributiveOmit,
+  WritableKey
 } from "../src/index.ts";
 
 interface Move {
@@ -49,4 +50,25 @@ test("DeepReadonly keeps tuple positions", () => {
 
 test("DeepReadonly keeps functions callable", () => {
   expect(record.onChange).type.toBe<(value: number) => void>();
+});
+
+test("WritableKey leaves out readonly properties and getters without a setter", () => {
+  class Brush {
+    readonly id = "brush";
+    size = 1;
+
+    get area(): number {
+      return this.size ** 2;
+    }
+
+    get mode(): string {
+      return "build";
+    }
+
+    set mode(_mode: string) {
+      this.size = 1;
+    }
+  }
+
+  expect<WritableKey<Brush>>().type.toBe<"size" | "mode">();
 });

@@ -37,29 +37,26 @@ function boot(
   };
 }
 
-function lastLine(
-  commands: CommandConsole
-): string {
-  const entry = commands.scrollback.at(-1);
+async function run(
+  commands: CommandConsole,
+  line: string
+): Promise<string> {
+  const printed = await commands.submit(line);
 
-  return `${entry?.kind}: ${entry?.text}`;
+  return printed.map((entry) => `${entry.kind}: ${entry.text}`).join("\n");
 }
 
 describe("keybind console", () => {
   test("exposes the Select All binding and a reset command", async() => {
     const { commands } = boot();
-    await commands.submit("pixelart.keybinds.selectAll");
-
-    assert.equal(lastLine(commands), "info: Mod+a");
+    assert.equal(await run(commands, "pixelart.keybinds.selectAll"), "info: Mod+a");
     assert.notEqual(commands.registry.resolveCommand("pixelart.keybinds.reset"), undefined);
   });
 
   test("a read prints every binding of the action", async() => {
     const { commands } = boot();
 
-    await commands.submit("pixelart.keybinds.redo");
-
-    assert.equal(lastLine(commands), "info: Mod+y Mod+Shift+z");
+    assert.equal(await run(commands, "pixelart.keybinds.redo"), "info: Mod+y Mod+Shift+z");
   });
 
   test("a write survives a reboot on the same preferences", async() => {
@@ -67,8 +64,10 @@ describe("keybind console", () => {
     const first = boot(preferences);
 
     await first.commands.submit("pixelart.keybinds.undo \"Mod+u\"");
-    await first.commands.submit("pixelart.keybinds.redo Mod+y Mod+Shift+u");
-    assert.equal(lastLine(first.commands), "info: Mod+y Mod+Shift+u");
+    assert.equal(
+      await run(first.commands, "pixelart.keybinds.redo Mod+y Mod+Shift+u"),
+      "info: Mod+y Mod+Shift+u"
+    );
 
     const second = boot(preferences);
     assert.deepEqual(second.keyBindingSettings.keyBindings.overrides, {
@@ -82,10 +81,8 @@ describe("keybind console", () => {
     const preferences = new Preferences();
     const { commands, keyBindingSettings } = boot(preferences);
 
-    await commands.submit("pixelart.keybinds.copy \"Mod+z\"");
-
     assert.equal(
-      lastLine(commands),
+      await run(commands, "pixelart.keybinds.copy \"Mod+z\""),
       "error: Key chord \"Mod+z\" is bound to both \"copy\" and \"undo\""
     );
     assert.deepEqual(keyBindingSettings.chordsBoundTo("copy"), ["Mod+c"]);
@@ -104,9 +101,10 @@ describe("keybind console", () => {
   test("a malformed binding prints the InvalidKeyChordError message", async() => {
     const { commands } = boot();
 
-    await commands.submit("pixelart.keybinds.undo \"mod+z\"");
-
-    assert.equal(lastLine(commands), "error: Invalid key chord: \"mod+z\"");
+    assert.equal(
+      await run(commands, "pixelart.keybinds.undo \"mod+z\""),
+      "error: Invalid key chord: \"mod+z\""
+    );
   });
 
   test("/pixelart.keybinds.reset restores one action and clears its stored entry", async() => {
@@ -115,9 +113,7 @@ describe("keybind console", () => {
     await commands.submit("pixelart.keybinds.undo \"Mod+u\"");
     await commands.submit("pixelart.keybinds.delete \"Backspace\"");
 
-    await commands.submit("/pixelart.keybinds.reset undo");
-
-    assert.equal(lastLine(commands), "info: undo restored to Mod+z");
+    assert.equal(await run(commands, "/pixelart.keybinds.reset undo"), "info: undo restored to Mod+z");
     assert.deepEqual(keyBindingSettings.keyBindings.overrides, { delete: ["Backspace"] });
     assert.deepEqual(preferences.overrides(kScope), { delete: ["Backspace"] });
   });
@@ -128,9 +124,7 @@ describe("keybind console", () => {
     await commands.submit("pixelart.keybinds.undo \"Mod+u\"");
     await commands.submit("pixelart.keybinds.delete \"Backspace\"");
 
-    await commands.submit("/pixelart.keybinds.reset");
-
-    assert.equal(lastLine(commands), "info: Every shortcut restored");
+    assert.equal(await run(commands, "/pixelart.keybinds.reset"), "info: Every shortcut restored");
     assert.deepEqual(keyBindingSettings.keyBindings.overrides, {});
     assert.deepEqual(preferences.overrides(kScope), {});
   });

@@ -1,7 +1,8 @@
 // Import Third-party Dependencies
-import type {
-  CommandConsole,
-  RegistrationHandle
+import {
+  bindProperty,
+  type CommandConsole,
+  type RegistrationHandle
 } from "@jolly-pixel/console";
 
 // Import Internal Dependencies
@@ -22,10 +23,7 @@ export function previewConsole(
   namespace.registerVariable("rotate", {
     type: "boolean",
     description: "Spin the preview shapes",
-    get: () => preview.rotating,
-    set: (rotating) => {
-      preview.rotating = rotating;
-    }
+    ...bindProperty(preview, "rotating")
   });
 
   return namespace;

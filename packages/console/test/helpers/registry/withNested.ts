@@ -1,53 +1,34 @@
 // Import Internal Dependencies
 import { CommandConsole } from "#src/index.ts";
+import { bindVariables } from "./stubs.ts";
 
 export interface NestedSetup {
   commands: CommandConsole;
-  bindings: Map<string, string>;
+  bindings: { undo: string; redo: string; };
   resets: string[];
 }
 
 export function withNested(): NestedSetup {
   const commands = new CommandConsole();
-  const bindings = new Map([
-    ["undo", "mod+z"],
-    ["redo", "mod+y"]
-  ]);
   const resets: string[] = [];
 
   const keybinds = commands.registerNamespace("pixelart.keybinds", {
     description: "Pixel-art keyboard shortcuts"
   });
-  for (const [action, defaultBinding] of bindings) {
-    keybinds.registerVariable(action, {
-      type: "string",
-      description: `Shortcut for ${action}`,
-      get: () => bindings.get(action) ?? defaultBinding,
-      set: (value) => {
-        bindings.set(action, value);
+  const bindings = bindVariables(keybinds, {
+    undo: "mod+z",
+    redo: "mod+y"
+  });
+  bindVariables(commands.registerNamespace("pixelart.preview"), { rotate: false });
+  const brush = commands.registerNamespace("brush");
+  for (const [name, namespace] of Object.entries({ "pixelart.keybinds": keybinds, brush })) {
+    namespace.registerCommand("reset", {
+      description: "Restore the defaults",
+      execute: () => {
+        resets.push(name);
       }
     });
   }
-  keybinds.registerCommand("reset", {
-    description: "Restore the default shortcuts",
-    args: [],
-    execute: () => {
-      resets.push("pixelart.keybinds");
-    }
-  });
-  commands.registerNamespace("pixelart.preview").registerVariable("rotate", {
-    type: "boolean",
-    description: "Spin the preview",
-    get: () => false,
-    set: () => undefined
-  });
-  commands.registerNamespace("brush").registerCommand("reset", {
-    description: "Restore the default brush",
-    args: [],
-    execute: () => {
-      resets.push("brush");
-    }
-  });
 
   return {
     commands,

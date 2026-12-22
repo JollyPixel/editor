@@ -88,13 +88,15 @@ export class NamespaceEntry implements RegisteredNamespace {
     return this.#memberList.values();
   }
 
-  registerCommand<const TArgs extends readonly ArgDef[]>(
+  registerCommand<const TArgs extends readonly ArgDef[] = readonly []>(
     name: string,
     def: CommandDef<TArgs>
   ): RegistrationHandle {
     assertIdentifier(name);
     const address = this.#prefix + name;
-    assertArgs(address, def.args);
+    const erased: CommandDef = def;
+    const args = erased.args ?? [];
+    assertArgs(address, args);
 
     const key = name.toLowerCase();
     const lifetime = new CommandLifetime();
@@ -105,7 +107,10 @@ export class NamespaceEntry implements RegisteredNamespace {
         address,
         description: def.description,
         namespace: this,
-        def,
+        def: {
+          ...erased,
+          args
+        },
         get signal(): AbortSignal {
           return lifetime.signal;
         }

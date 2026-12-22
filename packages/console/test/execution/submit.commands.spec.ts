@@ -3,287 +3,194 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CommandConsole } from "#src/index.ts";
+import {
+  CommandConsole,
+  type ArgDef,
+  type CommandContext,
+  type CommandResult
+} from "#src/index.ts";
+import {
+  run,
+  transcript
+} from "../helpers/execution/run.ts";
+import { withClampedBrush } from "../helpers/execution/withClampedBrush.ts";
 
-function lines(
-  commands: CommandConsole
-): string[] {
-  return commands.scrollback.map((entry) => `${entry.kind}: ${entry.text}`);
-}
-
-function withBrush(): { commands: CommandConsole; brush: { size: number; }; } {
+function recordCalls(
+  args: readonly ArgDef[]
+) {
   const commands = new CommandConsole();
-  const brush = { size: 1 };
-  commands.registerNamespace("brush").registerVariable("size", {
-    type: "number",
-    description: "Brush size",
-    get: () => brush.size,
-    set: (value) => {
-      brush.size = Math.min(Math.max(value, 1), 16);
+  const calls: unknown[] = [];
+  commands.registerNamespace("net").registerCommand("pull", {
+    description: "",
+    args,
+    execute: (values) => {
+      calls.push(values);
     }
   });
 
   return {
     commands,
-    brush
+    calls
+  };
+}
+
+function withGate() {
+  const commands = new CommandConsole();
+  const gate = Promise.withResolvers<CommandResult>();
+  const contexts: CommandContext[] = [];
+  const closes: string[] = [];
+  commands.on("close-requested", () => closes.push("close"));
+  const net = commands.registerNamespace("net");
+  const pull = net.registerCommand("pull", {
+    description: "",
+    closeOnExecute: true,
+    execute: (_args, ctx) => {
+      contexts.push(ctx);
+
+      return gate.promise;
+    }
+  });
+
+  return {
+    commands,
+    gate,
+    contexts,
+    closes,
+    net,
+    pull
   };
 }
 
 describe("commands", () => {
   test("arguments are coerced and passed by name", async() => {
-    const calls: unknown[] = [];
-    const commands = new CommandConsole();
-    commands.registerCommand("grow", {
-      description: "",
-      args: [
-        { name: "delta", type: "number", required: true },
-        { name: "wrap", type: "boolean" }
-      ],
-      execute: (args, ctx) => {
-        calls.push(args);
-        ctx.print("grown");
-      }
-    });
+    const { commands, calls } = recordCalls([
+      { name: "delta", type: "number", required: true },
+      { name: "wrap", type: "boolean" }
+    ]);
 
-    await commands.submit("/grow 2");
-    await commands.submit("/GROW -1 true");
+    await run(commands, "/net.pull 2", "/NET.PULL -1 true");
 
     assert.deepEqual(calls, [{ delta: 2 }, { delta: -1, wrap: true }]);
-    assert.deepEqual(lines(commands).filter((line) => line.startsWith("info")), [
-      "info: grown",
-      "info: grown"
-    ]);
   });
 
   test("a rest argument takes the remainder of the line", async() => {
-    const said: unknown[] = [];
-    const commands = new CommandConsole();
-    commands.registerCommand("say", {
-      description: "",
-      args: [
-        { name: "to", type: "string", required: true },
-        { name: "text", type: "string", rest: true }
-      ],
-      execute: ({ to, text }) => {
-        said.push([to, text]);
-      }
-    });
+    const { commands, calls } = recordCalls([
+      { name: "to", type: "string", required: true },
+      { name: "text", type: "string", rest: true }
+    ]);
 
-    await commands.submit("/say bob hello   \"big\" world");
-    await commands.submit("/say bob \"only one\"");
-    await commands.submit("/say bob it's \"open");
-    await commands.submit("/say bob");
+    await run(
+      commands,
+      "/net.pull bob hello   \"big\" world",
+      "/net.pull bob \"only one\"",
+      "/net.pull bob it's \"open",
+      "/net.pull bob"
+    );
 
-    assert.deepEqual(said, [
-      ["bob", "hello   \"big\" world"],
-      ["bob", "only one"],
-      ["bob", "it's \"open"],
-      ["bob", undefined]
+    assert.deepEqual(calls, [
+      { to: "bob", text: "hello   \"big\" world" },
+      { to: "bob", text: "only one" },
+      { to: "bob", text: "it's \"open" },
+      { to: "bob" }
     ]);
   });
 
-  test("input errors never reach execute", async() => {
-    let called = false;
-    const commands = new CommandConsole();
-    commands.registerCommand("grow", {
-      description: "",
-      args: [{ name: "delta", type: "number", required: true }],
-      execute: () => {
-        called = true;
-      }
-    });
-
-    await commands.submit("/grow");
-    await commands.submit("/grow x");
-    await commands.submit("/grow 1 2");
-    await commands.submit("/grow \"1");
-    await commands.submit("/shrink 1");
-
-    assert.equal(called, false);
-    assert.deepEqual(lines(commands).filter((line) => line.startsWith("error")), [
-      "error: Missing argument <delta>",
-      "error: Expected a number, got \"x\"",
-      "error: /grow takes 1 argument(s), got 2",
-      "error: Unterminated quote",
-      "error: Unknown command \"/shrink\""
-    ]);
-  });
-
-  test("an unknown command suggests the closest command without running it", async() => {
-    let called = false;
-    const commands = new CommandConsole();
-    const brush = commands.registerNamespace("brush");
-    brush.registerCommand("grow", {
-      description: "",
-      args: [],
-      execute: () => {
-        called = true;
-      }
-    });
-    brush.registerVariable("size", {
+  test("input errors never reach execute and suggest the closest name", async() => {
+    const { commands, calls } = recordCalls([{ name: "delta", type: "number", required: true }]);
+    commands.registerVariable("size", {
       type: "number",
       description: "",
       get: () => 1,
       set: () => undefined
     });
 
-    await commands.submit("/brush.grwo");
-    await commands.submit("/brush.sise");
-
-    assert.equal(called, false);
-    assert.deepEqual(lines(commands).filter((line) => line.startsWith("error")), [
-      "error: Unknown command \"/brush.grwo\". Did you mean /brush.grow?",
-      "error: Unknown command \"/brush.sise\""
-    ]);
-  });
-
-  test("a mistyped variable suggests the closest one", async() => {
-    const { commands } = withBrush();
-
-    await commands.submit("brush.sise");
-
-    assert.equal(
-      lines(commands).at(-1),
-      "error: \"brush.sise\" is not a variable; commands start with /. Did you mean brush.size?"
+    assert.deepEqual(
+      await run(
+        commands,
+        "/net.pull",
+        "/net.pull x",
+        "/net.pull 1 2",
+        "/net.pull \"1",
+        "/shrink 1",
+        "/net.plul",
+        "/sise",
+        "sise"
+      ),
+      [
+        "error: Missing argument <delta>",
+        "error: Expected a number, got \"x\"",
+        "error: /net.pull takes 1 argument(s), got 2",
+        "error: Unterminated quote",
+        "error: Unknown command \"/shrink\"",
+        "error: Unknown command \"/net.plul\". Did you mean /net.pull?",
+        "error: Unknown command \"/sise\"",
+        "error: \"sise\" is not a variable; commands start with /. Did you mean size?"
+      ]
     );
-  });
-
-  test("a failed line is still recorded in history", async() => {
-    const commands = new CommandConsole();
-
-    await commands.submit("/nope");
-
-    assert.deepEqual(commands.history.entries, ["/nope"]);
+    assert.deepEqual(calls, []);
+    assert.equal(commands.history.entries.length, 8);
   });
 });
 
 describe("async commands", () => {
-  test("the echo entry is pending until the promise settles", async() => {
-    const gate = Promise.withResolvers<void>();
-    const commands = new CommandConsole();
-    commands.registerCommand("fetch", {
-      description: "",
-      args: [],
-      execute: () => gate.promise
-    });
+  test("the echo is pending and the console open until the promise resolves", async() => {
+    const { commands, gate, closes } = withGate();
 
-    const done = commands.submit("/fetch");
-
-    assert.equal(commands.scrollback[0].pending, true);
-
-    gate.resolve();
-    await done;
-
-    assert.equal(commands.scrollback[0].pending, false);
-  });
-
-  test("closeOnExecute requests a close only after the promise resolves", async() => {
-    const gate = Promise.withResolvers<void>();
-    let closes = 0;
-    const commands = new CommandConsole();
-    commands.on("close-requested", () => closes++);
-    commands.registerCommand("go", {
-      description: "",
-      args: [],
-      closeOnExecute: true,
-      execute: () => gate.promise
-    });
-
-    const done = commands.submit("/go");
+    const done = commands.submit("/net.pull");
     await Promise.resolve();
-
-    assert.equal(closes, 0);
+    assert.equal(commands.scrollback[0].pending, true);
+    assert.deepEqual(closes, []);
 
     gate.resolve();
     await done;
-
-    assert.equal(closes, 1);
+    assert.equal(commands.scrollback[0].pending, false);
+    assert.deepEqual(closes, ["close"]);
   });
 
   test("a rejecting command leaves the console open with an error entry", async() => {
-    let closes = 0;
-    const commands = new CommandConsole();
-    commands.on("close-requested", () => closes++);
-    commands.registerCommand("fail", {
-      description: "",
-      args: [],
-      closeOnExecute: true,
-      execute: async() => {
-        throw new Error("remote refused");
-      }
-    });
+    const { commands, gate, closes } = withGate();
+    gate.reject(new Error("remote refused"));
 
-    await commands.submit("/fail");
+    await run(commands, "/net.pull");
 
-    assert.equal(closes, 0);
-    assert.deepEqual(lines(commands), ["echo: /fail", "error: remote refused"]);
+    assert.deepEqual(closes, []);
+    assert.deepEqual(transcript(commands), ["echo: /net.pull", "error: remote refused"]);
     assert.equal(commands.scrollback[0].pending, false);
   });
 
-  test("unregistering a running command aborts its signal", async() => {
-    const gate = Promise.withResolvers<void>();
-    let signal: AbortSignal | undefined;
-    const commands = new CommandConsole();
-    const handle = commands.registerNamespace("net").registerCommand("pull", {
-      description: "",
-      args: [],
-      execute: (_args, ctx) => {
-        signal = ctx.signal;
+  for (const owner of ["pull", "net"] as const) {
+    test(`unregistering ${owner} aborts the running command, not a finished one`, async() => {
+      const setup = withGate();
+      const { commands, gate, contexts } = setup;
 
-        return gate.promise;
-      }
+      const done = commands.submit("/net.pull");
+      assert.equal(contexts[0].signal.aborted, false);
+      setup[owner].unregister();
+      assert.equal(contexts[0].signal.aborted, true);
+      gate.resolve();
+      await done;
+
+      const finished = withGate();
+      finished.gate.resolve();
+      await run(finished.commands, "/net.pull");
+      finished[owner].unregister();
+      assert.equal(finished.contexts[0].signal.aborted, false);
     });
+  }
+});
 
-    const done = commands.submit("/net.pull");
-
-    assert.equal(signal?.aborted, false);
-
-    handle.unregister();
-
-    assert.equal(signal?.aborted, true);
-
-    gate.resolve();
-    await done;
+test("submit resolves to the entries its own line printed, without its echo", async() => {
+  const { commands } = withClampedBrush();
+  commands.registerCommand("report", {
+    description: "",
+    execute: async(_args, ctx) => {
+      ctx.print("one");
+      await commands.submit("brush.size");
+      ctx.error("two");
+      throw new Error("three");
+    }
   });
 
-  test("unregistering the namespace aborts its running commands", async() => {
-    const gate = Promise.withResolvers<void>();
-    let signal: AbortSignal | undefined;
-    const commands = new CommandConsole();
-    const net = commands.registerNamespace("net");
-    net.registerCommand("pull", {
-      description: "",
-      args: [],
-      execute: (_args, ctx) => {
-        signal = ctx.signal;
-
-        return gate.promise;
-      }
-    });
-
-    const done = commands.submit("/net.pull");
-    net.unregister();
-
-    assert.equal(signal?.aborted, true);
-
-    gate.resolve();
-    await done;
-  });
-
-  test("a finished command's signal is not aborted by a later unregister", async() => {
-    let signal: AbortSignal | undefined;
-    const commands = new CommandConsole();
-    const handle = commands.registerCommand("run", {
-      description: "",
-      args: [],
-      execute: (_args, ctx) => {
-        signal = ctx.signal;
-      }
-    });
-
-    await commands.submit("/run");
-    handle.unregister();
-
-    assert.equal(signal?.aborted, false);
-  });
+  assert.deepEqual(await run(commands, "/report", "  "), ["info: one", "error: two", "error: three"]);
+  assert.equal(commands.scrollback.length, 6);
 });

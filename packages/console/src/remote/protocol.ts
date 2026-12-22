@@ -12,6 +12,7 @@ import type {
 // CONSTANTS
 const kServerMessageTypes = new Set([
   "snapshot",
+  "close",
   "output",
   "done",
   "failed",
@@ -35,7 +36,6 @@ export interface RemoteCommand {
   name: string;
   description: string;
   args: readonly RemoteArg[];
-  closeOnExecute?: boolean;
 }
 
 export type RemoteVariable = DistributiveOmit<VariableDef, "get" | "set"> & {
@@ -57,6 +57,10 @@ export interface SnapshotMessage {
   type: "snapshot";
   namespaces: readonly RemoteNamespaceData[];
   values: Readonly<Record<string, ConsoleValue>>;
+}
+
+export interface CloseMessage {
+  type: "close";
 }
 
 export interface OutputMessage {
@@ -103,6 +107,7 @@ export type ServerReply =
 
 export type ServerMessage =
   | SnapshotMessage
+  | CloseMessage
   | ServerReply;
 
 export interface ExecuteMessage {

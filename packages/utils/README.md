@@ -39,7 +39,7 @@ catch (error) {
 ## 📚 API
 
 - [is](./docs/is.md): `is.object`, `is.plainObject`, `is.member`
-- [Types](./docs/types.md): `DistributiveOmit`, `DeepReadonly`, `Simplify`
+- [Types](./docs/types.md): `DistributiveOmit`, `DeepReadonly`, `Simplify`, `WritableKey`
 - [Errors](./docs/error.md): `asError`, `errorMessage`
 - [JSON](./docs/json.md): `parseJsonObject`
 - [Numbers](./docs/number.md): `clamp`, `wrap`, `roundTo`, `formatBytes`

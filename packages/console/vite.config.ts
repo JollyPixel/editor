@@ -23,5 +23,9 @@ export default defineConfig({
     port: PORTS.console,
     strictPort: true,
     allowedHosts: true
+  },
+  preview: {
+    port: PORTS.console,
+    strictPort: true
   }
 });

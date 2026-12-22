@@ -51,11 +51,6 @@ document.body.append(element);
 
 Ctrl+K (Cmd+K on macOS) opens the console.
 
-## 📖 Guides
-
-- [Registering from features](./docs/guides/registering-features.md): split an editor's console
-  entries into features and register them as one list
-
 ## 📚 API
 
 ### Headless
@@ -67,8 +62,8 @@ import "@jolly-pixel/console";
 Holds namespaces, commands and variables, runs what the user types and keeps the output and
 history.
 
-- [CommandConsole](./docs/CommandConsole.md): namespaces, features, commands, variables, reverting, scripts, output and history
-- [Input grammar](./docs/grammar.md): prompt syntax, value coercion, scope and script format
+- [CommandConsole](./docs/CommandConsole.md): features, namespaces, variables, commands and events
+- [Input grammar](./docs/grammar.md): prompt syntax, values, scope and scripts
 - [Remote consoles](./docs/remote.md): `ConsoleServer` and `ConsoleMirror`, a console served over a `MessagePort`
 
 > [!NOTE]
@@ -83,7 +78,7 @@ import "@jolly-pixel/console/element";
 The `jolly-console` Lit dialog that displays a `CommandConsole`. It needs the optional `lit` and
 `@jolly-pixel/ui` peers.
 
-- [jolly-console](./docs/element.md): mounting, opening and closing, keys, scripts and styling
+- [jolly-console](./docs/element.md): mounting, opening and styling
 
 The element's `console` property connects the two.
 

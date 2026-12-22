@@ -21,7 +21,6 @@ export function uvNetConsole(
 
   namespace.registerCommand("list", {
     description: "List the UV nets, marking the default one",
-    args: [],
     execute: (_args, ctx) => {
       for (const preset of uvNets) {
         const tags = [

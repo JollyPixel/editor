@@ -34,6 +34,14 @@ describe("BrushStore.size", () => {
     assert.strictEqual(brush.size, BRUSH_MIN_SIZE);
   });
 
+  test("rounds to whole voxels", () => {
+    const brush = new BrushStore();
+
+    brush.size = 2.6;
+
+    assert.strictEqual(brush.size, 3);
+  });
+
   test("resize stops at the maximum size", () => {
     const brush = new BrushStore();
     const sizes: number[] = [];

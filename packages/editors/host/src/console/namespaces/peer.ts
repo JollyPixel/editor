@@ -27,14 +27,12 @@ export function peerConsole(
 
   namespace.registerCommand("invite", {
     description: "Print a link that lets a guest join",
-    args: [],
     execute: (_args, ctx) => {
       ctx.print(peers.invite().toUrl(location.href).href);
     }
   });
   namespace.registerCommand("stop", {
     description: "Revoke every invite and disconnect the guests",
-    args: [],
     execute: (_args, ctx) => {
       const { guests } = peers;
       peers.stop();

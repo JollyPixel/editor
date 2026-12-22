@@ -51,10 +51,13 @@ function registerTours() {
   };
 }
 
-function lastLine(
-  commands: CommandConsole
-): string {
-  return commands.scrollback.at(-1)?.text ?? "";
+async function run(
+  commands: CommandConsole,
+  line: string
+): Promise<string> {
+  const printed = await commands.submit(line);
+
+  return printed.map((entry) => entry.text).join("\n");
 }
 
 describe("tour console", () => {
@@ -74,9 +77,10 @@ describe("tour console", () => {
   test("start prints an error for an unknown id", async() => {
     const { commands, lantern } = registerTours();
 
-    await commands.submit("/tour.start editor.missing");
-
-    assert.match(lastLine(commands), /No tour "editor\.missing" is registered/);
+    assert.match(
+      await run(commands, "/tour.start editor.missing"),
+      /No tour "editor\.missing" is registered/
+    );
     assert.equal(lantern.current, null);
   });
 
@@ -100,9 +104,9 @@ describe("tour console", () => {
     const { commands, lantern, basics } = registerTours();
     lantern.seen.record(basics);
 
-    await commands.submit("/tour.list");
+    const printed = await commands.submit("/tour.list");
 
-    const lines = commands.scrollback.slice(-2).map((entry) => entry.text);
+    const lines = printed.map((entry) => entry.text);
     assert.deepEqual(lines, [
       "editor.basics  editor.basics (seen)",
       "editor.brushes  editor.brushes"
@@ -160,9 +164,7 @@ describe("tour console welcome", () => {
   test("welcome tells when the editor has none", async() => {
     const { commands } = registerTours();
 
-    await commands.submit("/tour.welcome");
-
-    assert.equal(lastLine(commands), "This editor has no welcome");
+    assert.equal(await run(commands, "/tour.welcome"), "This editor has no welcome");
   });
 
   test("reset without an id forgets the chosen path", async() => {

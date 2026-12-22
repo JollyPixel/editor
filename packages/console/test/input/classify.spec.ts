@@ -1,79 +1,47 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { CommandConsole } from "#src/index.ts";
 import { classify } from "#src/input/classify.ts";
+import {
+  bindVariables,
+  stubCommands
+} from "../helpers/registry/stubs.ts";
 
-function createConsole(): CommandConsole {
+test("classify resolves a command after /, an exact variable name, or a search", () => {
   const commands = new CommandConsole();
-  commands.registerVariable("fps", {
-    type: "number",
-    description: "Frame cap",
-    get: () => 60,
-    set: () => undefined
-  });
   const brush = commands.registerNamespace("brush");
-  brush.registerVariable("size", {
-    type: "number",
-    description: "Brush size",
-    get: () => 1,
-    set: () => undefined
-  });
-  brush.registerCommand("grow", {
-    description: "Grow",
-    args: [],
-    execute: () => undefined
-  });
+  bindVariables(commands, { fps: 60 });
+  bindVariables(brush, { size: 1 });
+  stubCommands(brush, { grow: "" });
 
-  return commands;
-}
+  const cases = {
+    "": "search ",
+    "/": "command undefined",
+    "/Brush.Grow 2": "command brush.grow",
+    "/unknown": "command undefined",
+    "  /clear": "command clear",
+    "brush.size": "variable brush.size",
+    "BRUSH.SIZE 3": "variable brush.size",
+    "brush.size ": "variable brush.size",
+    fps: "variable fps",
+    "brush.si": "search brush.si",
+    brush: "search brush",
+    "brush.grow": "search brush.grow",
+    " ?fps ": "search fps",
+    "\"fps\"": "search \"fps\"",
+    size: "search size"
+  };
+  for (const [line, expected] of Object.entries(cases)) {
+    const input = classify(line, commands.registry);
+    const found = {
+      search: () => input.mode === "search" && input.query,
+      command: () => input.mode === "command" && input.command?.address,
+      variable: () => input.mode === "variable" && input.variable.address
+    };
 
-describe("classify", () => {
-  const { registry } = createConsole();
-
-  const modes: [string, string][] = [
-    ["", "search"],
-    ["/", "command"],
-    ["/brush.grow 2", "command"],
-    ["/unknown", "command"],
-    ["  /clear", "command"],
-    ["brush.size", "variable"],
-    ["BRUSH.SIZE 3", "variable"],
-    ["brush.size ", "variable"],
-    ["brush.si", "search"],
-    ["brush", "search"],
-    ["brush.grow", "search"],
-    ["fps", "variable"],
-    ["?fps", "search"],
-    ["\"fps\"", "search"],
-    ["size", "search"]
-  ];
-  for (const [input, mode] of modes) {
-    test(`${JSON.stringify(input)} is ${mode} mode`, () => {
-      assert.equal(classify(input, registry).mode, mode);
-    });
+    assert.equal(`${input.mode} ${found[input.mode]()}`, expected, line);
   }
-
-  test("a leading ? forces search and strips the prefix", () => {
-    assert.deepEqual(classify(" ?fps ", registry), {
-      mode: "search",
-      query: "fps"
-    });
-  });
-
-  test("command mode resolves the command or reports none", () => {
-    const known = classify("/Brush.Grow 2", registry);
-    const unknown = classify("/brush.shrink", registry);
-
-    assert.equal(known.mode === "command" && known.command?.address, "brush.grow");
-    assert.equal(unknown.mode === "command" && unknown.command, undefined);
-  });
-
-  test("variable mode carries the resolved variable", () => {
-    const input = classify("brush.size 3", registry);
-
-    assert.equal(input.mode === "variable" && input.variable.address, "brush.size");
-  });
 });

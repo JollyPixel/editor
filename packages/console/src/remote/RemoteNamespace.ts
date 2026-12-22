@@ -68,7 +68,6 @@ export class RemoteNamespace {
         args: command.args.map(
           (arg) => this.#arg(address, arg, calls)
         ),
-        closeOnExecute: command.closeOnExecute,
         execute: (args, ctx) => calls.execute(address, args, ctx)
       });
     }

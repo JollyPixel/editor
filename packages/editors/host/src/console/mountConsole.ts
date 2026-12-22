@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { CommandConsole } from "@jolly-pixel/console";
+import {
+  bindProperty,
+  CommandConsole
+} from "@jolly-pixel/console";
 import {
   DENSITIES,
   LocalStorageAdapter,
@@ -66,19 +69,13 @@ export function mountConsole(
     type: "enum",
     description: "Theme of the page, light, dark or auto to follow the system",
     enumValues: THEME_MODES,
-    get: () => appearance.theme,
-    set: (theme) => {
-      appearance.theme = theme;
-    }
+    ...bindProperty(appearance, "theme")
   });
   commands.registerVariable("density", {
     type: "enum",
     description: "Density of the page, compact, default or comfortable",
     enumValues: DENSITIES,
-    get: () => appearance.density,
-    set: (density) => {
-      appearance.density = density;
-    }
+    ...bindProperty(appearance, "density")
   });
 
   const lazyElement = new LazyConsoleElement(

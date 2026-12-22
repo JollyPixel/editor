@@ -207,5 +207,5 @@ export class BrushStore extends Emitter<BrushStoreEvents> {
 function clampSize(
   size: number
 ): number {
-  return Math.max(BRUSH_MIN_SIZE, Math.min(BRUSH_MAX_SIZE, size));
+  return Math.max(BRUSH_MIN_SIZE, Math.min(BRUSH_MAX_SIZE, Math.round(size)));
 }

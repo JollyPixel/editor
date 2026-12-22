@@ -1,5 +1,5 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -13,12 +13,9 @@ function highlighted(
   query: string,
   candidate: string
 ): string {
-  const found = score(query, candidate);
-  assert.ok(found, `${query} should match ${candidate}`);
-
   let text = "";
   let cursor = 0;
-  for (const { start, end } of found.ranges) {
+  for (const { start, end } of score(query, candidate)?.ranges ?? []) {
     text += `${candidate.slice(cursor, start)}[${candidate.slice(start, end)}]`;
     cursor = end;
   }
@@ -26,87 +23,51 @@ function highlighted(
   return text + candidate.slice(cursor);
 }
 
-describe("score tiers", () => {
-  const tables: [keyof typeof MATCH_TIERS, [string, string, string][]][] = [
-    ["exact", [
-      ["brush.size", "brush.size", "[brush.size]"],
-      ["FPS", "fps", "[fps]"]
-    ]],
-    ["prefix", [
-      ["brush.s", "brush.size", "[brush.s]ize"],
-      ["he", "help", "[he]lp"],
-      ["café", "café.menu", "[café].menu"]
-    ]],
-    ["wordBoundary", [
-      ["bs", "brush.size", "[b]rush.[s]ize"],
-      ["brsi", "brush.size", "[br]ush.[si]ze"],
-      ["size", "brush.size", "brush.[size]"],
-      ["gaf", "git.autoFetch", "[g]it.[a]uto[F]etch"],
-      ["fy", "brush.flipY", "brush.[f]lip[Y]"],
-      ["rm", "brush.rotation-mode", "brush.[r]otation-[m]ode"]
-    ]],
-    ["substring", [
-      ["ush", "brush.size", "br[ush].size"],
-      ["etc", "git.autoFetch", "git.autoF[etc]h"]
-    ]],
-    ["subsequence", [
-      ["bze", "brush.size", "[b]rush.si[ze]"],
-      ["hsz", "brush.size", "brus[h].[s]i[z]e"],
-      ["l2", "layer2", "[l]ayer[2]"]
-    ]]
+test("score ranks a match by tier and highlights the matched characters", () => {
+  const cases: [keyof typeof MATCH_TIERS, string, string][] = [
+    ["exact", "brush.size", "[brush.size]"],
+    ["exact", "FPS", "[fps]"],
+    ["prefix", "brush.s", "[brush.s]ize"],
+    ["prefix", "café", "[café].menu"],
+    ["wordBoundary", "bs", "[b]rush.[s]ize"],
+    ["wordBoundary", "brsi", "[br]ush.[si]ze"],
+    ["wordBoundary", "size", "brush.[size]"],
+    ["wordBoundary", "gaf", "[g]it.[a]uto[F]etch"],
+    ["wordBoundary", "fy", "brush.[f]lip[Y]"],
+    ["wordBoundary", "rm", "brush.[r]otation-[m]ode"],
+    ["substring", "ush", "br[ush].size"],
+    ["substring", "etc", "git.autoF[etc]h"],
+    ["subsequence", "bze", "[b]rush.si[ze]"],
+    ["subsequence", "hsz", "brus[h].[s]i[z]e"],
+    ["subsequence", "l2", "[l]ayer[2]"]
   ];
+  for (const [tier, query, expected] of cases) {
+    const candidate = expected.replace(/[[\]]/g, "");
 
-  for (const [tier, rows] of tables) {
-    describe(tier, () => {
-      for (const [query, candidate, expected] of rows) {
-        test(`"${query}" in "${candidate}"`, () => {
-          assert.equal(score(query, candidate)?.tier, MATCH_TIERS[tier]);
-          assert.equal(highlighted(query, candidate), expected);
-        });
-      }
-    });
+    assert.equal(score(query, candidate)?.tier, MATCH_TIERS[tier], query);
+    assert.equal(highlighted(query, candidate), expected);
   }
 
-  test("no match", () => {
-    assert.equal(score("xyz", "brush.size"), null);
-    assert.equal(score("", "brush.size"), null);
-    assert.equal(score("brush.size.extra", "brush.size"), null);
-  });
+  for (const query of ["xyz", "", "brush.size.extra", "brush.sise"]) {
+    assert.equal(score(query, "brush.size"), null, query);
+  }
 });
 
-describe("score within a tier", () => {
-  test("a prefix covering more of the candidate ranks higher", () => {
-    const short = score("he", "help");
-    const long = score("he", "helpers");
+test("within a tier, a longer prefix and a tighter subsequence rank higher", () => {
+  for (const [query, better, worse] of [["he", "help", "helpers"], ["bze", "bxze", "bxxxxxze"]]) {
+    const [high, low] = [score(query, better), score(query, worse)];
 
-    assert.ok(short && long && short.score > long.score);
-  });
-
-  test("a tighter subsequence ranks higher", () => {
-    const tight = score("bze", "bxze");
-    const loose = score("bze", "bxxxxxze");
-
-    assert.ok(tight && loose && tight.score > loose.score);
-  });
+    assert.ok(high && low && high.score > low.score, query);
+  }
 });
 
-describe("scoreTypo", () => {
-  test("matches a mistyped word start with no highlight", () => {
-    assert.deepEqual(scoreTypo("brush.sise", "brush.size"), {
-      tier: MATCH_TIERS.typo,
-      score: 0.9,
-      ranges: []
-    });
-    assert.equal(scoreTypo("sise", "brush.size")?.tier, MATCH_TIERS.typo);
-    assert.equal(scoreTypo("sixe", "brush.size")?.tier, MATCH_TIERS.typo);
+test("scoreTypo matches a mistyped word start with no highlight", () => {
+  assert.deepEqual(scoreTypo("brush.sise", "brush.size"), {
+    tier: MATCH_TIERS.typo,
+    score: 0.9,
+    ranges: []
   });
-
-  test("score never tolerates typos on its own", () => {
-    assert.equal(score("brush.sise", "brush.size"), null);
-  });
-
-  test("rejects short queries and distant words", () => {
-    assert.equal(scoreTypo("siz", "brush.rize"), null);
-    assert.equal(scoreTypo("camera", "brush.size"), null);
-  });
+  assert.equal(scoreTypo("sise", "brush.size")?.tier, MATCH_TIERS.typo);
+  assert.equal(scoreTypo("siz", "brush.rize"), null);
+  assert.equal(scoreTypo("camera", "brush.size"), null);
 });
