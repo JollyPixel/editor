@@ -103,7 +103,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
     stepIndex: number
   ): void {
     for (const component of this.#updating) {
-      component.fixedUpdate?.(deltaTime, stepIndex);
+      component.fixedStep(deltaTime, stepIndex);
     }
   }
 

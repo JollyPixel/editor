@@ -63,7 +63,7 @@ export interface ScriptDefinitionOptions {
 // CONSTANTS
 export const SCRIPT_MODULE_ASSET = new AssetType<ScriptModule>("script");
 
-const kPreviewHooks = ["awake", "start", "update", "fixedUpdate"] as const;
+const kPreviewHooks = ["awake", "start", "update", "fixedStep"] as const;
 const kPreviewBehaviors = new WeakMap<BehaviorConstructor, BehaviorConstructor>();
 
 export class ScriptDefinition implements ComponentDefinition<

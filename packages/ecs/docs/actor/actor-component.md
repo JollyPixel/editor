@@ -94,6 +94,38 @@ a component stop when it is destroyed, and skip their callback while
 the component waits for removal. They run on `world.timers`, described
 in [World](../systems/world.md#timers).
 
+## Driving objects
+
+`drive(steppable)` calls `steppable.step(deltaTime)` on every fixed step, once
+the component has started, and returns the object. A [Tween](../motion/tween.md)
+is one; any object with that method works:
+
+```ts
+interface Steppable {
+  step(deltaTime: number): void;
+}
+
+class Cooldown implements Steppable {
+  remaining = 0;
+
+  step(deltaTime: number) {
+    this.remaining = Math.max(0, this.remaining - deltaTime);
+  }
+}
+
+class Turret extends Behavior {
+  readonly cooldown = this.drive(new Cooldown());
+}
+```
+
+- On each step, they run in the order they were added, just before the
+  `fixedUpdate()` of their component.
+- `drive()` sets `needUpdate` to `true`. Driven objects pause while it is
+  `false` or the actor is inactive.
+- They stay driven until the component is removed or destroyed, so keep one
+  object and reuse it rather than driving a new one each time. Driving the same
+  object twice has no effect.
+
 ## Listen
 
 `listen(signal, listener, options?)` connects `listener` to a
@@ -129,8 +161,9 @@ interface ActorComponent {
 
   /**
    * When true, the component receives update() and fixedUpdate()
-   * calls. Automatically set when the component defines either
-   * method. Set to false to pause updates without destroying.
+   * calls and steps its driven objects. Automatically set when the
+   * component defines either method or calls drive(). Set to false
+   * to pause updates without destroying.
    */
   needUpdate: boolean;
 
@@ -169,6 +202,12 @@ interface ActorComponent {
     callback: () => void,
     options?: { repeat?: boolean; }
   ): Timer;
+
+  /** Steps `steppable` on every fixed step, and returns it. */
+  drive<T extends Steppable>(steppable: T): T;
+
+  /** Steps the driven objects, then calls fixedUpdate(). The world calls it. */
+  fixedStep(deltaTime: number, stepIndex: number): void;
 
   /** Remove the component from its actor. Idempotent. */
   destroy(): void;
@@ -214,3 +253,4 @@ class PlayerBehavior extends Behavior {
 
 - [Behavior](../components/behavior.md)
 - [Signal](../components/signal.md)
+- [Tween](../motion/tween.md)

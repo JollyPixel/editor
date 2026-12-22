@@ -7,8 +7,26 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { Actor } from "../src/index.ts";
+import {
+  Actor,
+  ActorComponent
+} from "../src/index.ts";
 import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
+import { UpdateProbe } from "./helpers/actor/updateProbe.ts";
+
+class UpdateOnly extends ActorComponent {
+  updates = 0;
+
+  constructor(
+    actor: Actor
+  ) {
+    super({ actor, typeName: "UpdateOnly" });
+  }
+
+  update() {
+    this.updates++;
+  }
+}
 
 describe("Actor", () => {
   describe("status", () => {
@@ -88,35 +106,35 @@ describe("Actor", () => {
     test("should call fixedUpdate on components requiring update", () => {
       const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
-      const component = { fixedUpdate: mock.fn() };
-      actor.components.requireUpdate(component as any, true);
+      const component = new UpdateProbe(actor);
+      actor.components.requireUpdate(component, true);
       actor.fixedUpdate(0);
 
-      assert.strictEqual(component.fixedUpdate.mock.calls.length, 1);
+      assert.strictEqual(component.fixedUpdates, 1);
     });
 
     test("should not call fixedUpdate if actor is marked for destruction", () => {
       const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
-      const component = { fixedUpdate: mock.fn() };
-      actor.components.requireUpdate(component as any, true);
+      const component = new UpdateProbe(actor);
+      actor.components.requireUpdate(component, true);
       actor.markDestructionPending();
       actor.fixedUpdate(0);
 
-      assert.strictEqual(component.fixedUpdate.mock.calls.length, 0);
+      assert.strictEqual(component.fixedUpdates, 0);
     });
 
     test("should skip components without fixedUpdate in fixedUpdate loop", () => {
       const actor = new Actor(new HeadlessWorld() as any, { name: "foobar" });
 
-      const componentWithUpdate = { update: mock.fn() };
-      const componentWithFixed = { fixedUpdate: mock.fn() };
-      actor.components.requireUpdate(componentWithUpdate as any, true);
-      actor.components.requireUpdate(componentWithFixed as any, true);
+      const componentWithUpdate = new UpdateOnly(actor);
+      const componentWithFixed = new UpdateProbe(actor);
+      actor.components.requireUpdate(componentWithUpdate, true);
+      actor.components.requireUpdate(componentWithFixed, true);
       actor.fixedUpdate(0);
 
-      assert.strictEqual(componentWithUpdate.update?.mock.calls.length, 0);
-      assert.strictEqual(componentWithFixed.fixedUpdate.mock.calls.length, 1);
+      assert.strictEqual(componentWithUpdate.updates, 0);
+      assert.strictEqual(componentWithFixed.fixedUpdates, 1);
     });
 
     test("should call destroy on all components", () => {
