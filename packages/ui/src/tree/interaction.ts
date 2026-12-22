@@ -1,8 +1,8 @@
 // Import Internal Dependencies
 import type { TreeDropWhere } from "./contract.ts";
+import { KeyboardMove } from "./KeyboardMove.ts";
 import {
   isOpen,
-  rowsInsideMoved,
   type FlatTreeRow
 } from "./model.ts";
 
@@ -33,12 +33,7 @@ export type TreeInteraction =
     movedIds: string[];
     preview: TreePointerDropPreview | null;
   }
-  | {
-    kind: "keyboard-move";
-    movedIds: string[];
-    cursorId: string;
-    where: TreeDropWhere;
-  };
+  | KeyboardMove;
 
 export type TreeKeyAction =
   | {
@@ -83,82 +78,6 @@ export function idleTreeInteraction(
   return {
     kind: "idle",
     suppressClick
-  };
-}
-
-export function beginKeyboardMove<TData>(
-  rows: readonly FlatTreeRow<TData>[],
-  selected: readonly string[],
-  activeId: string
-): TreeInteraction {
-  const movedIds = selected.includes(activeId)
-    ? [...selected]
-    : [activeId];
-  const inside = rowsInsideMoved(rows, movedIds);
-  const cursor = rows.find(
-    (row) => !inside.has(row.node.id)
-  );
-  if (cursor === undefined) {
-    return idleTreeInteraction();
-  }
-
-  return {
-    kind: "keyboard-move",
-    movedIds,
-    cursorId: cursor.node.id,
-    where: "below"
-  };
-}
-
-export function moveKeyboardCursor<TData>(
-  interaction: TreeInteraction,
-  rows: readonly FlatTreeRow<TData>[],
-  delta: -1 | 1
-): TreeInteraction {
-  if (interaction.kind !== "keyboard-move") {
-    return interaction;
-  }
-
-  const cursorIndex = rows.findIndex(
-    (row) => row.node.id === interaction.cursorId
-  );
-  const inside = rowsInsideMoved(rows, interaction.movedIds);
-  let index = cursorIndex + delta;
-  while (index >= 0 && index < rows.length) {
-    const row = rows[index];
-    if (!inside.has(row.node.id)) {
-      return {
-        ...interaction,
-        cursorId: row.node.id
-      };
-    }
-    index += delta;
-  }
-
-  return interaction;
-}
-
-export function cycleKeyboardDropWhere(
-  interaction: TreeInteraction,
-  delta: -1 | 1
-): TreeInteraction {
-  if (interaction.kind !== "keyboard-move") {
-    return interaction;
-  }
-
-  const order: TreeDropWhere[] = [
-    "above",
-    "inside",
-    "below"
-  ];
-  const position = order.indexOf(interaction.where);
-  const nextPosition = (
-    position + delta + order.length
-  ) % order.length;
-
-  return {
-    ...interaction,
-    where: order[nextPosition]
   };
 }
 
@@ -246,7 +165,8 @@ export function resolveTreeKey<TData>(
   if (key === " " && reorderable) {
     return {
       kind: "interaction",
-      interaction: beginKeyboardMove(rows, selected, activeId)
+      interaction: KeyboardMove.begin(rows, selected, activeId) ??
+        idleTreeInteraction()
     };
   }
 
@@ -255,7 +175,7 @@ export function resolveTreeKey<TData>(
 
 function resolveMoveKey<TData>(
   key: string,
-  interaction: TreeInteraction,
+  move: KeyboardMove,
   rows: readonly FlatTreeRow<TData>[]
 ): TreeKeyAction | null {
   switch (key) {
@@ -263,20 +183,13 @@ function resolveMoveKey<TData>(
     case "ArrowUp":
       return {
         kind: "interaction",
-        interaction: moveKeyboardCursor(
-          interaction,
-          rows,
-          key === "ArrowDown" ? 1 : -1
-        )
+        interaction: move.step(rows, key === "ArrowDown" ? 1 : -1)
       };
     case "ArrowLeft":
     case "ArrowRight":
       return {
         kind: "interaction",
-        interaction: cycleKeyboardDropWhere(
-          interaction,
-          key === "ArrowRight" ? 1 : -1
-        )
+        interaction: move.cycle(key === "ArrowRight" ? 1 : -1)
       };
     case "Enter":
       return { kind: "commit-move" };

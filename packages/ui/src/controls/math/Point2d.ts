@@ -19,9 +19,7 @@ import type { VectorValue } from "./types.ts";
 import { vectorValueEquals, vectorValueHasChanged } from "./equals.ts";
 import { point2dStyles } from "./Point2d.styles.ts";
 import { ratioFromPointer } from "../color/area.ts";
-import { unitRatio } from "../../core/numeric/bounds.ts";
-import { formatNumber, quantize } from "../../core/numeric/entry.ts";
-import { modifierMultiplier } from "../../core/numeric/modifierMultiplier.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 
 export type Point2dAxis = "x" | "y";
 
@@ -89,9 +87,10 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
 
   protected renderValue(): TemplateResult {
     const point = this.#point;
+    const range = this.#range;
     const label = this.label === "" ? "Point" : this.label;
-    const padX = point ? this.#ratio(point.x) : 0.5;
-    const padY = point ? this.#ratio(point.y) : 0.5;
+    const padX = point ? range.ratio(point.x, 0.5) : 0.5;
+    const padY = point ? range.ratio(point.y, 0.5) : 0.5;
 
     return html`
       <div
@@ -101,7 +100,7 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
         aria-valuetext=${
           point === undefined
             ? "Mixed"
-            : `${formatNumber(point.x, this.step)}, ${formatNumber(point.y, this.step)}`
+            : `${range.format(point.x)}, ${range.format(point.y)}`
         }
         tabindex=${this.editable ? "0" : "-1"}
         style="--jolly-pad-x:${padX}; --jolly-pad-y:${padY}"
@@ -122,10 +121,8 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
     return isMixed(x) || isMixed(y) ? undefined : { x, y };
   }
 
-  #ratio(
-    value: number
-  ): number {
-    return unitRatio(value, this.min, this.max, 0.5);
+  get #range(): NumericRange {
+    return new NumericRange(this);
   }
 
   #onPointerDown = (
@@ -168,19 +165,10 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
       pad.getBoundingClientRect()
     );
 
+    const range = this.#range;
     const value = {
-      x: quantize(
-        this.min + (ratio.x * (this.max - this.min)),
-        this.step,
-        this.min,
-        this.max
-      ),
-      y: quantize(
-        this.min + (ratio.y * (this.max - this.min)),
-        this.step,
-        this.min,
-        this.max
-      )
+      x: range.at(ratio.x),
+      y: range.at(ratio.y)
     };
 
     if (commit) {
@@ -199,21 +187,21 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
       return;
     }
 
-    const step = this.step * modifierMultiplier(event);
+    const range = this.#range;
     let { x, y } = point;
 
     switch (event.key) {
       case "ArrowLeft":
-        x -= step;
+        x = range.nudge(x, -1, event);
         break;
       case "ArrowRight":
-        x += step;
+        x = range.nudge(x, 1, event);
         break;
       case "ArrowUp":
-        y -= step;
+        y = range.nudge(y, -1, event);
         break;
       case "ArrowDown":
-        y += step;
+        y = range.nudge(y, 1, event);
         break;
       default:
         return;
@@ -221,8 +209,8 @@ export class Point2d extends JollyField<VectorValue<Point2dAxis>> {
 
     event.preventDefault();
     this.emitChange({
-      x: quantize(x, this.step, this.min, this.max),
-      y: quantize(y, this.step, this.min, this.max)
+      x,
+      y
     });
   };
 }

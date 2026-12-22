@@ -3,11 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { emptyLayout } from "../../../src/containers/dock/layout.ts";
-import {
-  parseLayout,
-  serializeLayout
-} from "../../../src/containers/dock/layoutParser.ts";
+import { PaneLayout } from "../../../src/containers/dock/PaneLayout.ts";
 import {
   groups,
   storedLayout
@@ -16,24 +12,24 @@ import {
 function parse(
   payload: object
 ) {
-  const parsed = parseLayout(JSON.stringify({
+  const parsed = PaneLayout.parse(JSON.stringify({
     v: 1,
     ...payload
   }));
   assert.ok(parsed !== null);
 
-  return parsed;
+  return parsed.snapshot();
 }
 
-describe("Containers.parseLayout", () => {
+describe("Containers.PaneLayout.parse", () => {
   test("returns null for absent, malformed or foreign input", () => {
     for (const text of [null, "", "{ not json", JSON.stringify({ v: 99, docks: {} })]) {
-      assert.equal(parseLayout(text), null, String(text));
+      assert.equal(PaneLayout.parse(text), null, String(text));
     }
   });
 
   test("survives a payload missing every section", () => {
-    assert.deepEqual(parse({}), emptyLayout());
+    assert.deepEqual(parse({}), PaneLayout.EMPTY.snapshot());
   });
 
   test("drops non-finite geometry instead of storing NaN", () => {
@@ -87,6 +83,20 @@ describe("Containers.parseLayout", () => {
     assert.equal(docks.right.secondary, undefined);
   });
 
+  test("moves a secondary column into an empty primary one", () => {
+    const { docks } = parse({
+      docks: {
+        left: {
+          groups: [],
+          secondary: groups("a b")
+        }
+      }
+    });
+
+    assert.deepEqual(docks.left.groups, groups("a b"));
+    assert.deepEqual(docks.left.secondary, []);
+  });
+
   test("round-trips a serialized snapshot", () => {
     const snapshot = storedLayout({ left: ["hierarchy"] }, {
       floating: { assets: { x: 20, y: 30, width: 320, height: 400 } },
@@ -97,6 +107,8 @@ describe("Containers.parseLayout", () => {
       collapsed: false
     });
 
-    assert.deepEqual(parseLayout(serializeLayout(snapshot)), snapshot);
+    const layout = PaneLayout.fromSnapshot(snapshot);
+
+    assert.deepEqual(PaneLayout.parse(layout.serialize())?.snapshot(), snapshot);
   });
 });

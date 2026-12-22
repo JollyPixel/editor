@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 // Import Internal Dependencies
+import { NumericRange } from "../../../src/core/numeric/NumericRange.ts";
 import {
   ScrubController,
   type ScrubOptions
@@ -62,7 +63,7 @@ function mountScrub(
 test("ScrubController restores the preview and does not commit on cancel", () => {
   const { controller, target, inputs, commits, unmount } = mountScrub({
     start: () => 10,
-    step: () => 1
+    range: () => new NumericRange({ step: 1 })
   });
 
   target.dispatchEvent(pointer("pointerdown", 0));
@@ -81,8 +82,10 @@ test("ScrubController restores the preview and does not commit on cancel", () =>
 test("ScrubController stops growing the guide once the value clamps", () => {
   const { target, inputs, unmount } = mountScrub({
     start: () => 10,
-    step: () => 1,
-    max: () => 12
+    range: () => new NumericRange({
+      step: 1,
+      max: 12
+    })
   });
   function guideAt(
     clientX: number
@@ -110,7 +113,7 @@ test("ScrubController rounds to the precision of each drag start and step", () =
   let step = 0.05;
   const { target, inputs, commits, unmount } = mountScrub({
     start: () => start,
-    step: () => step
+    range: () => new NumericRange({ step })
   });
 
   target.dispatchEvent(pointer("pointerdown", 0));
@@ -134,7 +137,7 @@ test("ScrubController treats a press released under the threshold as a click", (
   let clicks = 0;
   const { target, inputs, commits, unmount } = mountScrub({
     start: () => 10,
-    step: () => 1,
+    range: () => new NumericRange({ step: 1 }),
     threshold: 3,
     onClick: () => clicks++
   });
@@ -158,7 +161,7 @@ test("ScrubController previews a jump at once and a cancel restores the value be
   let clicks = 0;
   const { target, inputs, commits, unmount } = mountScrub({
     start: () => 10,
-    step: () => 1,
+    range: () => new NumericRange({ step: 1 }),
     threshold: 3,
     pixelsPerStep: () => 2,
     jump: () => 40,

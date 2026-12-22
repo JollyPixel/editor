@@ -12,6 +12,7 @@ import {
 import { ensureDocumentStyles } from "../ensureDocumentStyles.ts";
 import { createDragGuide, type DragGuide } from "./dragGuide.ts";
 import { modifierMultiplier } from "../../core/numeric/modifierMultiplier.ts";
+import type { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { measurePrecision } from "../../core/numeric/precision.ts";
 import { kFallback } from "../../theme/styles/fallbacks.ts";
 import { resolveThemeColor } from "../../theme/resolveThemeToken.ts";
@@ -26,10 +27,8 @@ const kScrubbingAttribute = "data-scrubbing";
 
 export interface ScrubOptions {
   target(): HTMLElement | null;
-  step(): number;
+  range(): NumericRange;
   start(): number | undefined;
-  min?(): number;
-  max?(): number;
   pixelsPerStep?(): number | undefined;
   /**
    * Travel before a press becomes a drag. @default 0
@@ -200,7 +199,7 @@ export class ScrubController implements ReactiveController {
     return deltaFromValue({
       start: this.#startValue,
       value: this.#currentValue,
-      step: this.#options.step(),
+      step: this.#options.range().step,
       pixelsPerStep: this.#pixelsPerStep
     });
   }
@@ -208,7 +207,7 @@ export class ScrubController implements ReactiveController {
   #valueAt(
     event: PointerEvent
   ): number {
-    const step = this.#options.step();
+    const { step, min, max } = this.#options.range();
 
     return valueFromDelta({
       start: this.#startValue,
@@ -216,8 +215,8 @@ export class ScrubController implements ReactiveController {
       step,
       pixelsPerStep: this.#pixelsPerStep,
       multiplier: modifierMultiplier(event),
-      min: this.#options.min?.(),
-      max: this.#options.max?.(),
+      min,
+      max,
       precision: this.#cachedPrecision(step)
     });
   }

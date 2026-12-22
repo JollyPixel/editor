@@ -6,15 +6,16 @@ import {
 } from "node:test";
 
 // Import Internal Dependencies
+import { KeyboardMove } from "../../src/tree/KeyboardMove.ts";
 import {
-  beginKeyboardMove,
-  cycleKeyboardDropWhere,
   idleTreeInteraction,
-  moveKeyboardCursor,
   resolveTreeKey,
   type TreeKeyAction
 } from "../../src/tree/interaction.ts";
-import { flattenVisible } from "../../src/tree/model.ts";
+import {
+  TreeSnapshot,
+  type FlatTreeRow
+} from "../../src/tree/model.ts";
 import type { TreeNode } from "../../src/tree/contract.ts";
 
 // CONSTANTS
@@ -24,51 +25,56 @@ const kNodes: TreeNode[] = [
   { id: "c", label: "C" },
   { id: "d", label: "D" }
 ];
-const kRows = flattenVisible(kNodes, new Set());
+const kRows = new TreeSnapshot(kNodes, new Set()).visibleRows;
 
-describe("tree keyboard move interaction", () => {
+function begin(
+  rows: readonly FlatTreeRow[],
+  selected: readonly string[],
+  activeId: string
+): KeyboardMove {
+  const move = KeyboardMove.begin(rows, selected, activeId);
+  assert.ok(move !== null);
+
+  return move;
+}
+
+describe("KeyboardMove", () => {
   test("moves the current selection and skips its rows", () => {
-    const started = beginKeyboardMove(kRows, ["b", "c"], "b");
+    const started = begin(kRows, ["b", "c"], "b");
 
-    assert.deepEqual(started, {
+    assert.deepEqual({ ...started }, {
       kind: "keyboard-move",
       movedIds: ["b", "c"],
       cursorId: "a",
       where: "below"
     });
-    assert.deepEqual(moveKeyboardCursor(started, kRows, 1), {
+    assert.deepEqual({ ...started.step(kRows, 1) }, {
       ...started,
       cursorId: "d"
     });
   });
 
   test("keeps the cursor at an edge", () => {
-    const started = beginKeyboardMove(kRows, ["b"], "b");
+    const started = begin(kRows, ["b"], "b");
 
-    assert.equal(moveKeyboardCursor(started, kRows, -1), started);
+    assert.equal(started.step(kRows, -1), started);
   });
 
   test("cycles all drop positions in both directions", () => {
-    const started = beginKeyboardMove(kRows, ["b"], "b");
-    const right = cycleKeyboardDropWhere(started, 1);
+    const started = begin(kRows, ["b"], "b");
+    const right = started.cycle(1);
 
-    assert.equal(right.kind === "keyboard-move" ? right.where : null, "above");
-    const left = cycleKeyboardDropWhere(right, -1);
-    assert.equal(left.kind === "keyboard-move" ? left.where : null, "below");
+    assert.equal(right.where, "above");
+    const left = right.cycle(-1);
+    assert.equal(left.where, "below");
   });
 
   test("does not enter move mode when every row is selected", () => {
-    assert.deepEqual(
-      beginKeyboardMove(kRows, ["a", "b", "c", "d"], "a"),
-      {
-        kind: "idle",
-        suppressClick: false
-      }
-    );
+    assert.equal(KeyboardMove.begin(kRows, ["a", "b", "c", "d"], "a"), null);
   });
 
   test("keeps the cursor out of an open branch being moved", () => {
-    const rows = flattenVisible([
+    const rows = new TreeSnapshot([
       {
         id: "folder",
         label: "Folder",
@@ -83,11 +89,11 @@ describe("tree keyboard move interaction", () => {
         id: "after",
         label: "After"
       }
-    ], new Set(["folder"]));
-    const started = beginKeyboardMove(rows, [], "folder");
+    ], new Set(["folder"])).visibleRows;
+    const started = begin(rows, [], "folder");
 
-    assert.equal(started.kind === "keyboard-move" ? started.cursorId : null, "after");
-    assert.equal(moveKeyboardCursor(started, rows, -1), started);
+    assert.equal(started.cursorId, "after");
+    assert.equal(started.step(rows, -1), started);
   });
 });
 
@@ -107,7 +113,7 @@ describe("tree arrow keys on a non-collapsible branch", () => {
     }
   ];
   const expanded = new Set(["folder", "owner"]);
-  const rows = flattenVisible(nodes, expanded);
+  const rows = new TreeSnapshot(nodes, expanded).visibleRows;
 
   function keyOn(
     key: string,

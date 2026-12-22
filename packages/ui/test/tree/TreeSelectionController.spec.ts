@@ -8,7 +8,7 @@ import type {
   TreeNode
 } from "../../src/tree/contract.ts";
 import { idleTreeInteraction } from "../../src/tree/interaction.ts";
-import { flattenVisible } from "../../src/tree/model.ts";
+import { TreeSnapshot } from "../../src/tree/model.ts";
 import { TreeSelectionController } from "../../src/tree/TreeSelectionController.ts";
 
 // CONSTANTS
@@ -17,7 +17,7 @@ const kTree: TreeNode[] = [
   { id: "b", label: "B" },
   { id: "c", label: "C" }
 ];
-const kRows = flattenVisible(kTree, new Set());
+const kRows = new TreeSnapshot(kTree, new Set()).visibleRows;
 
 function createSelection() {
   const host = document.createElement("div");

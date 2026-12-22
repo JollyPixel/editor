@@ -9,9 +9,9 @@ import type {
   DeclaredGroup,
   DeclaredLayout,
   FloatingState,
-  LayoutSnapshot,
   PaneGroupState
 } from "./layout.ts";
+import type { PaneLayout } from "./PaneLayout.ts";
 import {
   isPane,
   type PaneElement
@@ -80,8 +80,9 @@ export class LayoutProjection {
   }
 
   apply(
-    snapshot: LayoutSnapshot
+    layout: PaneLayout
   ): void {
+    const snapshot = layout.snapshot();
     const index = new Map(
       this.#host.panes().map((pane) => [pane.layoutKey, pane])
     );
@@ -130,7 +131,7 @@ export class LayoutProjection {
       }
     }
     for (const pane of index.values()) {
-      this.applyFolders(pane, snapshot);
+      this.applyFolders(pane, layout);
     }
 
     for (const frame of released) {
@@ -143,10 +144,10 @@ export class LayoutProjection {
 
   applyFolders(
     pane: PaneElement,
-    snapshot: LayoutSnapshot
+    layout: PaneLayout
   ): void {
     pane.applyFolderStates(
-      snapshot.folders[pane.layoutKey] ?? {}
+      layout.folders(pane.layoutKey)
     );
   }
 

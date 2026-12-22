@@ -24,17 +24,15 @@ import { map } from "lit/directives/map.js";
 import { ratioFromPointer } from "../color/area.ts";
 import { readDetail } from "../../core/dom.ts";
 import {
-  EasingGraph,
-  type GraphPoint
-} from "./EasingGraph.ts";
+  BezierControl,
+  type BezierHandle
+} from "./BezierControl.ts";
+import { EasingGraph } from "./EasingGraph.ts";
 import {
-  bezierHandle,
   describeEasing,
   easingParameters,
-  moveBezierHandle,
   EASING_DIRECTION_OPTIONS,
   EASING_TYPE_OPTIONS,
-  type BezierHandle,
   type EasingParameter,
   type NumberParameter
 } from "./parameters.ts";
@@ -64,8 +62,7 @@ export interface EasingEditorDefaults {
 }
 
 interface HandleDrag {
-  handle: BezierHandle;
-  base: CubicBezierEasingJSON;
+  control: BezierControl;
   graph: EasingGraph;
 }
 
@@ -209,8 +206,8 @@ export class EasingEditor extends LitElement {
   ): SVGTemplateResult {
     const start = graph.toPoint(0, 0);
     const end = graph.toPoint(1, 1);
-    const first = handlePoint(graph, json, 1);
-    const second = handlePoint(graph, json, 2);
+    const first = graph.toPoint(json.x1, json.y1);
+    const second = graph.toPoint(json.x2, json.y2);
 
     return svg`
       <line class="arm" x1=${start.x} y1=${start.y} x2=${first.x} y2=${first.y}></line>
@@ -223,7 +220,7 @@ export class EasingEditor extends LitElement {
     json: CubicBezierEasingJSON,
     handle: BezierHandle
   ): SVGTemplateResult {
-    const { t, value } = bezierHandle(json, handle);
+    const { t, value } = new BezierControl(json, handle).point;
     const point = graph.toPoint(t, value);
 
     return svg`
@@ -363,8 +360,7 @@ export class EasingEditor extends LitElement {
     target.focus({ preventScroll: true });
     graphElement.setPointerCapture(event.pointerId);
     this.#drag = {
-      handle,
-      base: this.value,
+      control: new BezierControl(this.value, handle),
       graph: this.#fitGraph(this.#easing)
     };
 
@@ -406,8 +402,8 @@ export class EasingEditor extends LitElement {
       y: ratio.y * frame.height
     });
 
-    drag.base = moveBezierHandle(drag.base, drag.handle, curve.t, curve.value);
-    this.#emit(name, drag.base);
+    drag.control = drag.control.moveTo(curve);
+    this.#emit(name, drag.control.json);
   }
 
   #onHandleKey(
@@ -419,8 +415,8 @@ export class EasingEditor extends LitElement {
     }
 
     const step = event.shiftKey ? kCoarseKeyStep : kKeyStep;
-    const json = this.value;
-    let { t, value } = bezierHandle(json, handle);
+    const control = new BezierControl(this.value, handle);
+    let { t, value } = control.point;
 
     switch (event.key) {
       case "ArrowLeft":
@@ -440,18 +436,8 @@ export class EasingEditor extends LitElement {
     }
 
     event.preventDefault();
-    this.#emit("jolly-change", moveBezierHandle(json, handle, t, value));
+    this.#emit("jolly-change", control.moveTo({ t, value }).json);
   }
-}
-
-function handlePoint(
-  graph: EasingGraph,
-  json: CubicBezierEasingJSON,
-  handle: BezierHandle
-): GraphPoint {
-  const { t, value } = bezierHandle(json, handle);
-
-  return graph.toPoint(t, value);
 }
 
 declare global {

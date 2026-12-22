@@ -11,7 +11,7 @@ import {
 
 // Import Internal Dependencies
 import {
-  CHANNEL_BOUNDS,
+  CHANNEL_RANGES,
   applyChannel,
   channelValues,
   type ColorChannel
@@ -30,11 +30,11 @@ const kPoint: fc.Arbitrary<HSVA> = fc.record({
   a: kUnit
 });
 const kSpace = fc.constantFrom(HueSpace.hsv, HueSpace.okhsv, HueSpace.okhsl);
-const kChannels = Object.keys(CHANNEL_BOUNDS) as ColorChannel[];
+const kChannels = Object.keys(CHANNEL_RANGES) as ColorChannel[];
 const kStored: ColorChannel[] = ["r", "g", "b", "a"];
 const kTyped = fc.constantFrom(...kStored).chain((channel) => fc.record({
   channel: fc.constant(channel),
-  value: fc.integer(CHANNEL_BOUNDS[channel])
+  value: fc.integer(CHANNEL_RANGES[channel])
 }));
 
 describe("color channel properties", () => {
@@ -43,7 +43,7 @@ describe("color channel properties", () => {
       fc.property(kPoint, kSpace, (point, space) => {
         const values = channelValues(point, space);
         for (const channel of kChannels) {
-          const { min, max } = CHANNEL_BOUNDS[channel];
+          const { min, max } = CHANNEL_RANGES[channel];
 
           assert.ok(values[channel] >= min && values[channel] <= max, `${channel} = ${values[channel]}`);
         }

@@ -7,7 +7,7 @@ import fc from "fast-check";
 
 // Import Internal Dependencies
 import { Track } from "../../../src/core/numeric/track.ts";
-import { quantize } from "../../../src/core/numeric/entry.ts";
+import { NumericRange } from "../../../src/core/numeric/NumericRange.ts";
 
 // CONSTANTS
 const kTrack = fc
@@ -24,11 +24,11 @@ const kTrack = fc
       left,
       width
     },
-    {
+    new NumericRange({
       step,
       min: offGrid ? min + 0.3 : min,
       max: offGrid ? min + span + 0.3 : min + span
-    }
+    })
   ));
 const kClientX = fc.integer({ min: -1000, max: 4000 });
 
@@ -39,7 +39,7 @@ describe("Track properties", () => {
         const value = track.valueAt(clientX);
         assert.ok(value !== undefined);
 
-        assert.ok(value >= track.bounds.min && value <= track.bounds.max);
+        assert.ok(value >= track.range.min && value <= track.range.max);
       })
     );
   });
@@ -58,8 +58,8 @@ describe("Track properties", () => {
   test("the track ends reach the bounds, even off the step grid", () => {
     fc.assert(
       fc.property(kTrack, (track) => {
-        assert.strictEqual(track.valueAt(track.left), track.bounds.min);
-        assert.strictEqual(track.valueAt(track.left + track.width), track.bounds.max);
+        assert.strictEqual(track.valueAt(track.left), track.range.min);
+        assert.strictEqual(track.valueAt(track.left + track.width), track.range.max);
       })
     );
   });
@@ -67,11 +67,10 @@ describe("Track properties", () => {
   test("a value from the track is already quantized", () => {
     fc.assert(
       fc.property(kTrack, kClientX, (track, clientX) => {
-        const { step, min, max } = track.bounds;
         const value = track.valueAt(clientX);
         assert.ok(value !== undefined);
 
-        assert.strictEqual(quantize(value, step, min, max), value);
+        assert.strictEqual(track.range.quantize(value), value);
       })
     );
   });

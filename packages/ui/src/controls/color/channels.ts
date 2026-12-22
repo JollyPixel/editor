@@ -7,61 +7,61 @@ import type {
 import { clamp } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type { NumericBounds } from "../../core/numeric/entry.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { ChannelModel } from "./ChannelModel.ts";
 
 // CONSTANTS
-export const CHANNEL_BOUNDS: Readonly<Record<ColorChannel, NumericBounds>> = {
-  r: {
+export const CHANNEL_RANGES: Readonly<Record<ColorChannel, NumericRange>> = {
+  r: new NumericRange({
     step: 1,
     min: 0,
     max: 255
-  },
-  g: {
+  }),
+  g: new NumericRange({
     step: 1,
     min: 0,
     max: 255
-  },
-  b: {
+  }),
+  b: new NumericRange({
     step: 1,
     min: 0,
     max: 255
-  },
-  h: {
+  }),
+  h: new NumericRange({
     step: 1,
     min: 0,
     max: 360
-  },
-  s: {
+  }),
+  s: new NumericRange({
     step: 1,
     min: 0,
     max: 100
-  },
-  l: {
+  }),
+  l: new NumericRange({
     step: 1,
     min: 0,
     max: 100
-  },
-  okl: {
+  }),
+  okl: new NumericRange({
     step: 1,
     min: 0,
     max: 100
-  },
-  okc: {
+  }),
+  okc: new NumericRange({
     step: 0.001,
     min: 0,
     max: 0.4
-  },
-  okh: {
+  }),
+  okh: new NumericRange({
     step: 1,
     min: 0,
     max: 360
-  },
-  a: {
+  }),
+  a: new NumericRange({
     step: 1,
     min: 0,
     max: 100
-  }
+  })
 };
 export const CHANNEL_ROWS: Readonly<
   Record<ColorPickerChannels, ReadonlyArray<[ColorChannel, ColorChannel]>>
@@ -118,7 +118,7 @@ export function applyChannel(
   value: number,
   space: HueSpace
 ): HSVA {
-  const { min, max } = CHANNEL_BOUNDS[channel];
+  const { min, max } = CHANNEL_RANGES[channel];
   const bounded = clamp(value, min, max);
 
   switch (channel) {

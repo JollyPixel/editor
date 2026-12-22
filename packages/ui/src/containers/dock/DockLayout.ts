@@ -22,27 +22,14 @@ import {
   type PaneMoveDetail
 } from "../events.ts";
 import type { Floating } from "../floating/Floating.ts";
-import {
-  activePanes,
-  applyLayoutChange,
-  cloneLayout,
-  emptyLayout,
-  floatPane,
-  movePane,
-  panePlacement,
-  paneVisible,
-  reconcileLayout,
-  stackPane,
-  type DeclaredLayout,
-  type LayoutChange,
-  type LayoutSnapshot,
-  type PanePlacement
+import type {
+  DeclaredLayout,
+  LayoutChange,
+  LayoutSnapshot,
+  PanePlacement
 } from "./layout.ts";
-import {
-  parseLayout,
-  serializeLayout
-} from "./layoutParser.ts";
 import { LayoutProjection } from "./LayoutProjection.ts";
+import { PaneLayout } from "./PaneLayout.ts";
 import { PaneStepper } from "./PaneStepper.ts";
 import { extractSize } from "./extractSize.ts";
 import type {
@@ -82,13 +69,12 @@ export class DockLayout extends LitElement {
   declare storage: StorageAdapter;
 
   #declared: DeclaredLayout | null = null;
-  #snapshot: LayoutSnapshot = emptyLayout();
+  #layout = PaneLayout.EMPTY;
   #projection = new LayoutProjection(this);
   #drag = new DockLayoutDragController({
     docks: () => this.docks(),
     dock: (pane, target, index) => {
-      this.#commit(movePane(
-        this.#snapshot,
+      this.#commit(this.#layout.move(
         pane.layoutKey,
         {
           dock: target.dock.layoutKey,
@@ -98,8 +84,7 @@ export class DockLayout extends LitElement {
       ));
     },
     stack: (pane, target, slot, index) => {
-      this.#commit(stackPane(
-        this.#snapshot,
+      this.#commit(this.#layout.stack(
         pane.layoutKey,
         {
           dock: target.dock.layoutKey,
@@ -114,7 +99,7 @@ export class DockLayout extends LitElement {
   });
   #applying = false;
   #saveQueued = false;
-  #keyboardOrigin: LayoutSnapshot | null = null;
+  #keyboardOrigin: PaneLayout | null = null;
   #visibility = new Map<string, boolean>();
   #dockStates = new MutationObserver(() => this.#reflectDocked());
 
@@ -154,10 +139,8 @@ export class DockLayout extends LitElement {
 
   protected override firstUpdated(): void {
     this.#declared = this.#projection.readDeclared();
-    this.#snapshot = reconcileLayout(
-      parseLayout(this.storage.get(this.#namespace())),
-      this.#declared
-    );
+    const stored = PaneLayout.parse(this.storage.get(this.#namespace()));
+    this.#layout = (stored ?? PaneLayout.EMPTY).reconcile(this.#declared);
     this.#project();
   }
 
@@ -178,8 +161,7 @@ export class DockLayout extends LitElement {
       return;
     }
 
-    this.#snapshot = reconcileLayout(
-      this.#snapshot,
+    this.#layout = this.#layout.reconcile(
       this.#projection.readDeclared()
     );
     this.#project();
@@ -187,59 +169,58 @@ export class DockLayout extends LitElement {
 
   resetLayout(): void {
     this.storage.set(this.#namespace(), "");
-    this.#snapshot = reconcileLayout(
-      null,
+    this.#layout = PaneLayout.EMPTY.reconcile(
       this.#declared ?? this.#projection.readDeclared()
     );
     this.#project();
     emitContainerEvent(this, "jolly-layout-change", {
-      snapshot: cloneLayout(this.#snapshot)
+      snapshot: this.#layout.snapshot()
     });
   }
 
   snapshot(): LayoutSnapshot {
-    return cloneLayout(this.#snapshot);
+    return this.#layout.snapshot();
   }
 
   placement(
     pane: string
   ): PanePlacement | null {
-    return panePlacement(this.#snapshot, pane);
+    return this.#layout.placement(pane);
   }
 
   paneVisible(
     pane: string
   ): boolean {
-    return paneVisible(this.#snapshot, pane);
+    return this.#layout.isVisible(pane);
   }
 
   showPane(
     pane: string
   ): void {
-    const next = applyLayoutChange(this.#snapshot, {
+    const next = this.#layout.apply({
       type: "group",
       pane
     });
-    if (next !== this.#snapshot) {
+    if (next !== this.#layout) {
       this.#commit(next);
     }
   }
 
   activePanes(): string[] {
-    return activePanes(this.#snapshot);
+    return this.#layout.activePanes();
   }
 
   previewPanes(
     panes: Iterable<string>
   ): void {
-    let next = this.#snapshot;
+    let next = this.#layout;
     for (const pane of panes) {
-      next = applyLayoutChange(next, {
+      next = next.apply({
         type: "group",
         pane
       });
     }
-    if (next !== this.#snapshot) {
+    if (next !== this.#layout) {
       this.#transition(next);
     }
   }
@@ -269,7 +250,7 @@ export class DockLayout extends LitElement {
       return;
     }
 
-    this.#snapshot = applyLayoutChange(this.#snapshot, event.detail);
+    this.#layout = this.#layout.apply(event.detail);
     this.#emitVisibility();
     if (this.#saveQueued) {
       return;
@@ -286,7 +267,7 @@ export class DockLayout extends LitElement {
     event: CustomEvent<PaneFoldersDetail>
   ) => {
     event.stopPropagation();
-    this.#projection.applyFolders(event.detail.pane, this.#snapshot);
+    this.#projection.applyFolders(event.detail.pane, this.#layout);
   };
 
   #onPaneDrag = (
@@ -308,7 +289,7 @@ export class DockLayout extends LitElement {
     const label = pane.heading || pane.layoutKey;
 
     if (command === "start") {
-      this.#keyboardOrigin = this.#snapshot;
+      this.#keyboardOrigin = this.#layout;
       pane.announce(`${label} grabbed`);
 
       return;
@@ -332,13 +313,13 @@ export class DockLayout extends LitElement {
     }
 
     const stepper = new PaneStepper(this.docks());
-    const next = stepper.step(this.#snapshot, pane.layoutKey, command);
-    if (next !== this.#snapshot) {
+    const next = stepper.step(this.#layout, pane.layoutKey, command);
+    if (next !== this.#layout) {
       this.#transition(next);
     }
 
     this.#refocus(pane, true);
-    pane.announce(stepper.describe(this.#snapshot, pane.layoutKey, label));
+    pane.announce(stepper.describe(this.#layout, pane.layoutKey, label));
   };
 
   #refocus(
@@ -367,7 +348,7 @@ export class DockLayout extends LitElement {
   ): void {
     const group = pane.parentElement;
     const { width, height } = extractSize({
-      remembered: this.#snapshot.geometry[pane.layoutKey],
+      remembered: this.#layout.geometry(pane.layoutKey),
       preferred: {
         width: pane.floatWidth,
         height: pane.floatHeight
@@ -399,8 +380,7 @@ export class DockLayout extends LitElement {
       }));
     }
 
-    this.#commit(floatPane(
-      this.#snapshot,
+    this.#commit(this.#layout.float(
       pane.layoutKey,
       {
         x,
@@ -415,8 +395,7 @@ export class DockLayout extends LitElement {
     pane: PaneElement,
     frame: Floating
   ): void {
-    this.#commit(applyLayoutChange(
-      this.#snapshot,
+    this.#commit(this.#layout.apply(
       {
         type: "floating",
         pane: pane.layoutKey,
@@ -429,23 +408,23 @@ export class DockLayout extends LitElement {
   }
 
   #commit(
-    snapshot: LayoutSnapshot
+    layout: PaneLayout
   ): void {
-    this.#transition(snapshot);
+    this.#transition(layout);
     this.#save();
   }
 
   #transition(
-    snapshot: LayoutSnapshot
+    layout: PaneLayout
   ): void {
-    this.#snapshot = snapshot;
+    this.#layout = layout;
     this.#project();
   }
 
   #project(): void {
     this.#applying = true;
     try {
-      this.#projection.apply(this.#snapshot);
+      this.#projection.apply(this.#layout);
     }
     finally {
       this.#applying = false;
@@ -456,7 +435,7 @@ export class DockLayout extends LitElement {
   #emitVisibility(): void {
     for (const pane of this.panes()) {
       const key = pane.layoutKey;
-      const visible = paneVisible(this.#snapshot, key);
+      const visible = this.#layout.isVisible(key);
       if (this.#visibility.get(key) === visible) {
         continue;
       }
@@ -472,10 +451,10 @@ export class DockLayout extends LitElement {
   #save(): void {
     this.storage.set(
       this.#namespace(),
-      serializeLayout(this.#snapshot)
+      this.#layout.serialize()
     );
     emitContainerEvent(this, "jolly-layout-change", {
-      snapshot: cloneLayout(this.#snapshot)
+      snapshot: this.#layout.snapshot()
     });
   }
 

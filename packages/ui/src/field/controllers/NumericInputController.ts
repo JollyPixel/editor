@@ -9,25 +9,20 @@ import {
   type ScrubOptions
 } from "../../interaction/scrub/ScrubController.ts";
 import { StepperController } from "../../interaction/stepper/StepperController.ts";
-import {
-  formatNumber,
-  parseNumericEntry,
-  stepNumericEntry,
-  type NumericBounds,
-  type StepDirection
-} from "../../core/numeric/entry.ts";
+import type {
+  NumericRange,
+  StepDirection
+} from "../../core/numeric/NumericRange.ts";
 import type { ModifierKeys } from "../../core/numeric/modifierMultiplier.ts";
 
 export type NumericScrubOptions = Omit<
   ScrubOptions,
-  "step" | "start" | "min" | "max" | "onInput" | "onCommit"
+  "range" | "start" | "onInput" | "onCommit"
 >;
 
 export interface NumericInputOptions {
   draft: DraftController<number>;
-  step(): number;
-  min(): number;
-  max(): number;
+  range(): NumericRange;
   value(): number | undefined;
   editable(): boolean;
   coerce?(value: number): number;
@@ -69,10 +64,8 @@ export class NumericInputController {
       null :
       new ScrubController(host, {
         ...scrub,
-        step: () => options.step(),
+        range: () => options.range(),
         start: () => this.#start(),
-        min: () => options.min(),
-        max: () => options.max(),
         onInput: (value) => {
           options.draft.clear();
           options.onInput(this.#coerce(value));
@@ -106,7 +99,7 @@ export class NumericInputController {
 
     return value === undefined ?
       "" :
-      formatNumber(value, this.#options.step());
+      this.#options.range().format(value);
   }
 
   onInput = (
@@ -149,7 +142,7 @@ export class NumericInputController {
     }
 
     this.#options.draft.commit(
-      (text) => parseNumericEntry(text, this.#bounds()),
+      (text) => this.#options.range().parse(text),
       this.#options.editable(),
       (value) => this.#options.onChange(this.#coerce(value))
     );
@@ -177,12 +170,9 @@ export class NumericInputController {
     direction: StepDirection,
     modifiers: ModifierKeys
   ): number {
-    return this.#coerce(stepNumericEntry(
-      value,
-      direction,
-      modifiers,
-      this.#bounds()
-    ));
+    return this.#coerce(
+      this.#options.range().nudge(value, direction, modifiers)
+    );
   }
 
   #start(): number | undefined {
@@ -195,13 +185,5 @@ export class NumericInputController {
     value: number
   ): number {
     return this.#options.coerce?.(value) ?? value;
-  }
-
-  #bounds(): NumericBounds {
-    return {
-      step: this.#options.step(),
-      min: this.#options.min(),
-      max: this.#options.max()
-    };
   }
 }

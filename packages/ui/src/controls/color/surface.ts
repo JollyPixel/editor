@@ -5,10 +5,7 @@ import type {
 } from "@jolly-pixel/color";
 
 // Import Internal Dependencies
-import {
-  hueSaturationAt,
-  snapToWheel
-} from "./wheel.ts";
+import { HueSaturation } from "./HueSaturation.ts";
 
 // CONSTANTS
 const kResolution = 64;
@@ -74,12 +71,12 @@ export class WheelSurface implements PickerSurface {
     x: number,
     y: number
   ): RGBA {
-    const polar = hueSaturationAt((x * 2) - 1, (y * 2) - 1);
+    const polar = HueSaturation.at((x * 2) - 1, (y * 2) - 1);
     if (!this.#discrete) {
       return this.#toRgb(polar.h, polar.s);
     }
 
-    const { h, s } = snapToWheel(polar);
+    const { h, s } = polar.snapped();
     const cell = `${h}:${s}`;
     let color = this.#cells.get(cell);
     if (color === undefined) {

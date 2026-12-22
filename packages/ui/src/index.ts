@@ -212,39 +212,28 @@ export type * from "./containers/show-more/ShowMore.ts";
 export type * from "./containers/tabs/Tab.ts";
 export type * from "./containers/tabs/Tabs.ts";
 export type * from "./containers/toolbar/Toolbar.ts";
-export {
-  activePanes,
-  dockPanes,
-  emptyLayout,
-  panePlacement,
-  paneVisible,
-  reconcileLayout,
-  type DeclaredDock,
-  type DeclaredGroup,
-  type DeclaredLayout,
-  type DockAddress,
-  type DockChange,
-  type DockColumn,
-  type DockState,
-  type FloatingChange,
-  type FloatingState,
-  type FolderChange,
-  type GroupChange,
-  type LayoutChange,
-  type LayoutSnapshot,
-  type PaneChange,
-  type PaneGroupState,
-  type PanePlacement,
-  type PaneState
+export { PaneLayout } from "./containers/dock/PaneLayout.ts";
+export type {
+  DeclaredDock,
+  DeclaredFloating,
+  DeclaredGroup,
+  DeclaredLayout,
+  DockAddress,
+  DockChange,
+  DockColumn,
+  DockState,
+  FloatingChange,
+  FloatingState,
+  FolderChange,
+  FolderState,
+  GroupChange,
+  LayoutChange,
+  LayoutSnapshot,
+  PaneChange,
+  PaneGroupState,
+  PanePlacement,
+  PaneState
 } from "./containers/dock/layout.ts";
-export {
-  columnGroups,
-  dockAddress
-} from "./containers/dock/dockColumns.ts";
-export {
-  parseLayout,
-  serializeLayout
-} from "./containers/dock/layoutParser.ts";
 export type {
   ContainerEventMap,
   JollyContextActionDetail,
@@ -263,24 +252,14 @@ export type {
 
 export type * from "./tree/Tree.ts";
 export {
-  canDrop,
-  resolveReparent,
-  resolveReparentMoves,
-  resolveRowDropZone,
+  isExpandable,
   resolveSelection,
   TreeSnapshot,
-  findNode,
-  findParentId,
-  flattenVisible,
-  hasChildren,
-  isExpandable,
-  isSelfOrDescendant,
   type FlatTreeRow,
-  type ReparentMove,
   type ResolvedSelection,
-  type ResolveReparentOptions,
   type TreePlacement
 } from "./tree/model.ts";
+export * from "./tree/TreeReparent.ts";
 export * from "./tree/contract.ts";
 export * from "./core/search/SearchQuery.ts";
 export type { Searchable } from "./core/search/Searchable.ts";

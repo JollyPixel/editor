@@ -6,13 +6,11 @@ import assert from "node:assert/strict";
 import fc from "fast-check";
 
 // Import Internal Dependencies
+import { TreeSnapshot } from "../../src/tree/model.ts";
 import {
-  TreeSnapshot,
-  canDrop,
-  resolveReparent,
-  resolveReparentMoves,
+  TreeReparent,
   type ReparentMove
-} from "../../src/tree/model.ts";
+} from "../../src/tree/TreeReparent.ts";
 import type {
   TreeDropWhere,
   TreeNode
@@ -129,13 +127,13 @@ function insertBefore(
   return [...list.slice(0, index), node, ...list.slice(index)];
 }
 
-describe("resolveReparent properties", () => {
+describe("TreeReparent properties", () => {
   test("a refused drop returns the very same nodes", () => {
     fc.assert(
       fc.property(kDrop, (drop) => {
-        fc.pre(!canDrop(drop));
+        fc.pre(!new TreeReparent(drop).allowed);
 
-        assert.strictEqual(resolveReparent(drop), drop.nodes);
+        assert.strictEqual(new TreeReparent(drop).nodes(), drop.nodes);
       })
     );
   });
@@ -143,9 +141,9 @@ describe("resolveReparent properties", () => {
   test("a drop keeps every node once, moved subtrees whole, and the other nodes in order", () => {
     fc.assert(
       fc.property(kDrop, (drop) => {
-        fc.pre(canDrop(drop));
+        fc.pre(new TreeReparent(drop).allowed);
         const before = structuredClone(drop.nodes);
-        const next = resolveReparent(drop);
+        const next = new TreeReparent(drop).nodes();
         const moved = new Set(drop.movedIds.flatMap((id) => subtreeIds(drop.nodes, id)));
 
         assert.deepEqual(drop.nodes, before, "the input was mutated");
@@ -164,8 +162,8 @@ describe("resolveReparent properties", () => {
   test("the moved nodes land together, in order, right where the drop points", () => {
     fc.assert(
       fc.property(kDrop, (drop) => {
-        fc.pre(canDrop(drop));
-        const next = resolveReparent(drop);
+        fc.pre(new TreeReparent(drop).allowed);
+        const next = new TreeReparent(drop).nodes();
         const snapshot = new TreeSnapshot(next);
         const target = snapshot.node(drop.targetId);
         assert.ok(target);
@@ -192,11 +190,11 @@ describe("resolveReparent properties", () => {
   test("replaying the emitted moves on the old nodes gives the new nodes", () => {
     fc.assert(
       fc.property(kDrop, (drop) => {
-        fc.pre(canDrop(drop));
+        fc.pre(new TreeReparent(drop).allowed);
 
         assert.deepEqual(
-          shape(applyMoves(drop.nodes, resolveReparentMoves(drop))),
-          shape(resolveReparent(drop))
+          shape(applyMoves(drop.nodes, new TreeReparent(drop).moves())),
+          shape(new TreeReparent(drop).nodes())
         );
       })
     );

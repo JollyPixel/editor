@@ -178,33 +178,31 @@ interface TreeDragOutPoint {
 - `--jolly-tree-avatar-size`: default `16px`.
 - `--jolly-tree-guide-color`
 
-## Tree functions
+## Tree data
 
-Pure helpers over `TreeNode` arrays, from the root entry point.
+Helpers over `TreeNode` arrays, from the root entry point.
 
-- `resolveReparentMoves(options)`: a drop as steps, for a store that moves one
-  node at a time. Empty for a refused drop.
-- `resolveReparent(options)`: the reparented tree.
-- `canDrop(options)`: whether the drop is allowed.
-- `findNode(nodes, id)`: the node or `null`.
-- `findParentId(nodes, id)`: `null` for a root node, `undefined` for an unknown
-  id.
-- `isSelfOrDescendant(nodes, ancestorId, id)`
-- `hasChildren(node)`: `children` is present, even empty.
+- `new TreeReparent({ nodes, ...detail, accept? })`: the drop described by a
+  `jolly-reparent` event. `accept` is the tree's `acceptDrop`.
+  - `allowed`: whether the drop is accepted. `false` for an unknown target.
+  - `moves()`: the drop as steps, for a store that moves one node at a time.
+    Empty for a refused drop.
+  - `nodes()`: the reparented tree. The same array for a refused drop.
+- `new TreeSnapshot(nodes, expanded?, reserveToggle?)`: an index of one tree.
+  - `node(id)`: the node or `null`.
+  - `parentId(id)`: `null` for a root node, `undefined` for an unknown id.
+  - `isSelfOrDescendant(ancestorId, id)`
+  - `visibleRows`: the visible rows as `FlatTreeRow`.
 - `isExpandable(node)`: the row has a toggle.
-- `flattenVisible(nodes, expanded)`: the visible rows as `FlatTreeRow`.
 - `resolveSelection(options)`: the selection after a click.
-- `resolveRowDropZone(rect, clientY)`: `"above"`, `"inside"` or `"below"`.
-- `new TreeSnapshot(nodes, expanded?, reserveToggle?)`: an index for several
-  lookups in one tree.
 
 ```ts
-interface ResolveReparentOptions<TData> {
+interface TreeReparentOptions<TData> {
   nodes: TreeNode<TData>[];
   movedIds: string[];
   targetId: string;
   where: "above" | "inside" | "below";
-  accept?: TreeDropAccept | null; // the tree's acceptDrop
+  accept?: TreeDropAccept | null;
 }
 
 interface ReparentMove {

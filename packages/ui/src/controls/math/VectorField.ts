@@ -22,6 +22,7 @@ import {
   vectorValueHasChanged
 } from "./equals.ts";
 import { AxisController } from "./AxisController.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import {
   rekeyVectorValue,
   sameAxisKeys
@@ -163,9 +164,7 @@ export abstract class VectorField<
         colorVar: `--jolly-axis-${axis}`,
         textColorVar: `--jolly-axis-${axis}-text`,
         axisStyle: () => this.axisStyle,
-        step: () => this.step,
-        min: () => this.min,
-        max: () => this.max,
+        range: () => new NumericRange(this),
         editable: () => this.editable,
         disabled: () => this.disabled,
         value: () => this.#axisValue(axis),

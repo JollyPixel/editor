@@ -5,19 +5,13 @@ import assert from "node:assert/strict";
 import fc from "fast-check";
 
 // Import Internal Dependencies
-import {
-  applyLayoutChange,
-  floatPane,
-  joinLastGroup,
-  movePane,
-  reconcileLayout,
-  stackPane,
-  type DeclaredDock,
-  type DeclaredGroup,
-  type DeclaredLayout,
-  type DockAddress,
-  type FloatingState,
-  type LayoutSnapshot
+import { PaneLayout } from "../../../../src/containers/dock/PaneLayout.ts";
+import type {
+  DeclaredDock,
+  DeclaredGroup,
+  DeclaredLayout,
+  DockAddress,
+  FloatingState
 } from "../../../../src/containers/dock/layout.ts";
 
 export type LayoutOperation =
@@ -238,53 +232,50 @@ export function scenarioAddress(
 
 export function applyOperation(
   scenario: LayoutScenario,
-  snapshot: LayoutSnapshot,
+  layout: PaneLayout,
   operation: LayoutOperation
-): LayoutSnapshot {
+): PaneLayout {
   switch (operation.kind) {
     case "move":
-      return movePane(
-        snapshot,
+      return layout.move(
         pickPane(scenario, operation.pane),
         scenarioAddress(scenario, operation.to, operation.secondary),
         operation.index
       );
     case "stack":
-      return stackPane(
-        snapshot,
+      return layout.stack(
         pickPane(scenario, operation.pane),
         scenarioAddress(scenario, operation.to, operation.secondary),
         operation.slot,
         operation.index
       );
     case "join":
-      return joinLastGroup(
-        snapshot,
+      return layout.join(
         pickPane(scenario, operation.pane),
         scenarioAddress(scenario, operation.to, operation.secondary)
       );
     case "float":
-      return floatPane(snapshot, pickPane(scenario, operation.pane), operation.geometry);
+      return layout.float(pickPane(scenario, operation.pane), operation.geometry);
     case "resizeFloating":
-      return applyLayoutChange(snapshot, {
+      return layout.apply({
         type: "floating",
         pane: pickPane(scenario, operation.pane),
         geometry: operation.geometry
       });
     case "activate":
-      return applyLayoutChange(snapshot, {
+      return layout.apply({
         type: "group",
         pane: pickPane(scenario, operation.pane)
       });
     case "dock":
-      return applyLayoutChange(snapshot, {
+      return layout.apply({
         type: "dock",
         dock: scenario.docks[operation.to % scenario.docks.length],
         ...operation.size === undefined ? {} : { size: operation.size },
         ...operation.collapsed === undefined ? {} : { collapsed: operation.collapsed }
       });
     case "collapsePane":
-      return applyLayoutChange(snapshot, {
+      return layout.apply({
         type: "pane",
         pane: pickPane(scenario, operation.pane),
         collapsed: operation.collapsed
@@ -294,30 +285,30 @@ export function applyOperation(
 
 export function* layoutHistory(
   scenario: LayoutScenario
-): IterableIterator<LayoutSnapshot> {
-  let snapshot = reconcileLayout(null, scenario.declared);
-  yield snapshot;
+): IterableIterator<PaneLayout> {
+  let layout = PaneLayout.EMPTY.reconcile(scenario.declared);
+  yield layout;
   for (const operation of scenario.operations) {
-    snapshot = applyOperation(scenario, snapshot, operation);
-    yield snapshot;
+    layout = applyOperation(scenario, layout, operation);
+    yield layout;
   }
 }
 
 export function replay(
   scenario: LayoutScenario
-): LayoutSnapshot {
+): PaneLayout {
   return scenario.operations.reduce(
-    (snapshot, operation) => applyOperation(scenario, snapshot, operation),
-    reconcileLayout(null, scenario.declared)
+    (layout, operation) => applyOperation(scenario, layout, operation),
+    PaneLayout.EMPTY.reconcile(scenario.declared)
   );
 }
 
 export function assertWellFormed(
   scenario: LayoutScenario,
-  snapshot: LayoutSnapshot
+  layout: PaneLayout
 ): void {
-  const placed: string[] = [...Object.keys(snapshot.floating)];
-  for (const [key, state] of Object.entries(snapshot.docks)) {
+  const placed: string[] = [...Object.keys(layout.snapshot().floating)];
+  for (const [key, state] of Object.entries(layout.snapshot().docks)) {
     const double = scenario.declared.docks.find((dock) => dock.key === key)?.double === true;
     assert.strictEqual(
       state.secondary !== undefined,

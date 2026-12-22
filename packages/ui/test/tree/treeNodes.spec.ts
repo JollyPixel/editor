@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  hasChildren,
   isExpandable,
   TreeSnapshot
 } from "../../src/tree/model.ts";
@@ -14,15 +13,14 @@ import {
   TREE
 } from "../fixtures/tree.ts";
 
-test("Data.hasChildren and isExpandable tell leaves, empty branches and branches apart", () => {
-  const cases: [node: TreeNode, hasChildren: boolean, isExpandable: boolean][] = [
-    [{ id: "b", label: "B" }, false, false],
-    [{ id: "a", label: "A", children: [] }, true, false],
-    [TREE[0], true, true],
-    [{ ...TREE[0], collapsible: false }, true, false]
+test("Data.isExpandable tells leaves, empty branches and branches apart", () => {
+  const cases: [node: TreeNode, isExpandable: boolean][] = [
+    [{ id: "b", label: "B" }, false],
+    [{ id: "a", label: "A", children: [] }, false],
+    [TREE[0], true],
+    [{ ...TREE[0], collapsible: false }, false]
   ];
-  for (const [node, branch, expandable] of cases) {
-    assert.equal(hasChildren(node), branch);
+  for (const [node, expandable] of cases) {
     assert.equal(isExpandable(node), expandable);
   }
 });

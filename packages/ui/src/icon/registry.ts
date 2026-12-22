@@ -52,9 +52,7 @@ export const ICON_TONES = [
   "pink"
 ] as const;
 export const DEFAULT_ICON_VIEW_BOX = "0 0 24 24";
-const kIcons = new Map<string, SVGTemplateResult>();
-const kTones = new Map<string, IconTone>();
-const kViewBoxes = new Map<string, string>();
+const kIcons = new Map<string, RegisteredIcon>();
 
 export type IconTone = typeof ICON_TONES[number];
 
@@ -66,43 +64,33 @@ export interface RegisterIconOptions {
   viewBox?: string;
 }
 
+interface RegisteredIcon extends RegisterIconOptions {
+  glyph: SVGTemplateResult;
+}
+
 export function registerIcon(
   name: string,
   glyph: IconGlyph,
   options: RegisterIconOptions = {}
 ): void {
-  kIcons.set(
-    name,
-    typeof glyph === "string"
+  kIcons.set(name, {
+    ...options,
+    glyph: typeof glyph === "string"
       ? svg`${unsafeSVG(glyph)}`
       : glyph
-  );
-
-  if (options.tone === undefined) {
-    kTones.delete(name);
-  }
-  else {
-    kTones.set(name, options.tone);
-  }
-
-  if (options.viewBox === undefined) {
-    kViewBoxes.delete(name);
-  }
-  else {
-    kViewBoxes.set(name, options.viewBox);
-  }
+  });
 }
 
 export function iconViewBox(
   name: IconName
 ): string {
-  return kViewBoxes.get(name) ?? DEFAULT_ICON_VIEW_BOX;
+  return kIcons.get(name)?.viewBox ?? DEFAULT_ICON_VIEW_BOX;
 }
 
 export function iconTone(
   name: IconName
 ): IconTone | null {
-  return kTones.get(name) ?? null;
+  return kIcons.get(name)?.tone ?? null;
 }
 
 export function isIconTone(
@@ -114,7 +102,7 @@ export function isIconTone(
 export function getIcon(
   name: IconName
 ): SVGTemplateResult | null {
-  return kIcons.get(name) ?? null;
+  return kIcons.get(name)?.glyph ?? null;
 }
 
 export function hasIcon(

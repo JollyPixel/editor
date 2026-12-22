@@ -92,7 +92,55 @@ to pad content only where it meets the window edge:
 
 ## Layout data
 
-Pure functions over the stored snapshot, from the root entry point.
+`PaneLayout`, from the root entry point, reads and edits an arrangement without
+an element. It is immutable: each edit returns a new layout, or the same
+instance when nothing changes.
+
+```ts
+import { PaneLayout } from "@jolly-pixel/ui";
+
+const stored = PaneLayout.parse(storage.get("editor-layout"));
+const layout = (stored ?? PaneLayout.EMPTY)
+  .reconcile(declared)
+  .move("tools", "right", 0);
+
+storage.set("editor-layout", layout.serialize());
+```
+
+```ts
+class PaneLayout {
+  static readonly EMPTY: PaneLayout;
+  static fromSnapshot(snapshot: LayoutSnapshot): PaneLayout;
+  // null for absent, malformed or unsupported data
+  static parse(raw: string | null): PaneLayout | null;
+
+  snapshot(): LayoutSnapshot; // a copy
+  serialize(): string; // the string the element stores
+  // Merges with the declared docks and panes. Stored groups win.
+  reconcile(declared: DeclaredLayout): PaneLayout;
+
+  placement(pane: string): PanePlacement | null;
+  isVisible(pane: string): boolean;
+  activePanes(): string[];
+  groups(to: DockAddress | string): readonly PaneGroupState[] | null;
+  geometry(pane: string): FloatingState | null; // last floating geometry
+  folders(pane: string): Record<string, FolderState>;
+
+  move(pane: string, to: DockAddress | string, index: number): PaneLayout;
+  stack(
+    pane: string,
+    to: DockAddress | string,
+    slot: number, // group in the column
+    index: number // tab in the group
+  ): PaneLayout;
+  join(pane: string, to: DockAddress | string): PaneLayout; // last group
+  float(pane: string, geometry: FloatingState): PaneLayout;
+  apply(change: LayoutChange): PaneLayout;
+}
+```
+
+A dock key alone addresses its primary column. Pass `{ dock, column }` for the
+secondary one. `move` and `stack` count the pane itself in `index`, and clamp it.
 
 ```ts
 interface LayoutSnapshot {
@@ -123,14 +171,3 @@ interface FloatingState {
   height?: number;
 }
 ```
-
-- `emptyLayout()`: a snapshot with nothing in it.
-- `parseLayout(raw)`: `null` for absent, malformed or unsupported data.
-- `serializeLayout(snapshot)`: the string the layout stores.
-- `reconcileLayout(stored, declared)`: merges a stored snapshot with the
-  declared docks and panes. Stored groups win.
-- `dockPanes(state)`: every pane of a dock.
-- `panePlacement(snapshot, pane)`, `paneVisible(snapshot, pane)`,
-  `activePanes(snapshot)`: same as the methods above.
-- `columnGroups(state, column)`: the groups of one column.
-- `dockAddress(to)`: a dock key as `{ dock, column }`, primary by default.

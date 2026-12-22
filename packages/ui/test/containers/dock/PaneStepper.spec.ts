@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { reconcileLayout } from "../../../src/containers/dock/layout.ts";
+import { PaneLayout } from "../../../src/containers/dock/PaneLayout.ts";
 import {
   PaneStepper,
   type SteppableDock
@@ -36,20 +36,20 @@ function stepper(
 }
 
 describe("Containers.PaneStepper", () => {
-  const base = reconcileLayout(null, kDeclared);
+  const base = PaneLayout.EMPTY.reconcile(kDeclared);
 
   test("up and down move a lone pane within its column and stop at the ends", () => {
     const up = stepper().step(base, "layers", "up");
     const down = stepper().step(base, "layers", "down");
 
-    assert.deepEqual(columns(up.docks.left)[0], [["layers"], ["general", "blocks"]]);
+    assert.deepEqual(columns(up.snapshot().docks.left)[0], [["layers"], ["general", "blocks"]]);
     assert.equal(down, base);
   });
 
   test("down takes a grouped pane out of its group, below it", () => {
     const next = stepper().step(base, "blocks", "down");
 
-    assert.deepEqual(columns(next.docks.left)[0], [["general"], ["blocks"], ["layers"]]);
+    assert.deepEqual(columns(next.snapshot().docks.left)[0], [["general"], ["blocks"], ["layers"]]);
   });
 
   test("a tabs dock keeps a grouped pane in its group", () => {
@@ -61,14 +61,14 @@ describe("Containers.PaneStepper", () => {
   test("join stacks a pane into the neighbouring group as its last tab", () => {
     const next = stepper().step(base, "layers", "join-previous");
 
-    assert.deepEqual(columns(next.docks.left)[0], [["general", "blocks", "layers"]]);
+    assert.deepEqual(columns(next.snapshot().docks.left)[0], [["general", "blocks", "layers"]]);
     assert.equal(stepper().step(base, "layers", "join-next"), base);
   });
 
   test("next opens the second column of a double dock before leaving it", () => {
     const next = stepper().step(base, "layers", "next");
 
-    assert.deepEqual(columns(next.docks.left), [[["general", "blocks"]], [["layers"]]]);
+    assert.deepEqual(columns(next.snapshot().docks.left), [[["general", "blocks"]], [["layers"]]]);
   });
 
   test("next skips a dock that takes no drop", () => {
@@ -76,15 +76,15 @@ describe("Containers.PaneStepper", () => {
     const once = steps.step(base, "console", "next");
     const twice = steps.step(steps.step(base, "layers", "next"), "layers", "next");
 
-    assert.deepEqual(columns(once.docks.right)[0], [["inspector", "assets"], ["console"]]);
-    assert.deepEqual(columns(twice.docks.right)[0], [["inspector", "assets"], ["layers"]]);
-    assert.deepEqual(columns(twice.docks.bottom)[0], [["console"]]);
+    assert.deepEqual(columns(once.snapshot().docks.right)[0], [["inspector", "assets"], ["console"]]);
+    assert.deepEqual(columns(twice.snapshot().docks.right)[0], [["inspector", "assets"], ["layers"]]);
+    assert.deepEqual(columns(twice.snapshot().docks.bottom)[0], [["console"]]);
   });
 
   test("next into a tabs dock joins its last group", () => {
     const next = stepper({ right: { drop: "tabs" } }).step(base, "console", "next");
 
-    assert.deepEqual(columns(next.docks.right)[0], [["inspector", "assets", "console"]]);
+    assert.deepEqual(columns(next.snapshot().docks.right)[0], [["inspector", "assets", "console"]]);
   });
 
   test("describes the dock side, column, position and tab", () => {

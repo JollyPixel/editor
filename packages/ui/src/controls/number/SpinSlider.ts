@@ -13,7 +13,7 @@ import {
 import { JollyField } from "../../field/JollyField.ts";
 import { MIXED_PLACEHOLDER } from "../../field/mixed.ts";
 import { NumericInputController } from "../../field/controllers/NumericInputController.ts";
-import { unitRatio } from "../../core/numeric/bounds.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { Track } from "../../core/numeric/track.ts";
 import { spinSliderStyles } from "./SpinSlider.styles.ts";
 
@@ -52,9 +52,7 @@ export class SpinSlider extends JollyField<number> {
 
   #input = new NumericInputController(this, {
     draft: this.draftController,
-    step: () => this.step,
-    min: () => this.min,
-    max: () => this.max,
+    range: () => this.#range,
     value: () => this.concreteValue,
     editable: () => this.editable,
     onInput: (value) => this.emitInput(value),
@@ -76,6 +74,10 @@ export class SpinSlider extends JollyField<number> {
     this.min = SpinSlider.Defaults.min;
     this.max = SpinSlider.Defaults.max;
     this.value = SpinSlider.Defaults.value;
+  }
+
+  get #range(): NumericRange {
+    return new NumericRange(this);
   }
 
   protected override get scrubbable(): boolean {
@@ -120,7 +122,7 @@ export class SpinSlider extends JollyField<number> {
 
     return value === undefined ?
       0 :
-      unitRatio(value, this.min, this.max);
+      this.#range.ratio(value);
   }
 
   get #track(): Track | null {
@@ -128,11 +130,7 @@ export class SpinSlider extends JollyField<number> {
 
     return bar === null ?
       null :
-      new Track(bar.getBoundingClientRect(), {
-        step: this.step,
-        min: this.min,
-        max: this.max
-      });
+      new Track(bar.getBoundingClientRect(), this.#range);
   }
 
   get #field(): HTMLInputElement | null {

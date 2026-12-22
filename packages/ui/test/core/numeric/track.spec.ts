@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Track } from "../../../src/core/numeric/track.ts";
+import { NumericRange } from "../../../src/core/numeric/NumericRange.ts";
 
 describe("Numeric.Track", () => {
   test("maps a pointer position onto the range and snaps it to the step", () => {
     const track = new Track(
       { left: 100, width: 200 },
-      { step: 0.5, min: -10, max: 10 }
+      new NumericRange({ step: 0.5, min: -10, max: 10 })
     );
 
     assert.equal(track.valueAt(100), -10);
@@ -20,7 +21,7 @@ describe("Numeric.Track", () => {
   test("spreads the whole range over the track width", () => {
     const track = new Track(
       { left: 0, width: 200 },
-      { step: 0.01, min: 0, max: 1 }
+      new NumericRange({ step: 0.01, min: 0, max: 1 })
     );
 
     assert.equal(track.pixelsPerStep, 2);
@@ -29,7 +30,7 @@ describe("Numeric.Track", () => {
   test("has no position or step size when collapsed", () => {
     const track = new Track(
       { left: 0, width: -4 },
-      { step: 1, min: 0, max: 10 }
+      new NumericRange({ step: 1, min: 0, max: 10 })
     );
 
     assert.equal(track.width, 0);
@@ -43,7 +44,7 @@ describe("Numeric.Track", () => {
       { step: 1, min: 4, max: 4 },
       { step: 0, min: 0, max: 1 }
     ]) {
-      assert.equal(new Track({ left: 0, width: 200 }, bounds).pixelsPerStep, undefined);
+      assert.equal(new Track({ left: 0, width: 200 }, new NumericRange(bounds)).pixelsPerStep, undefined);
     }
   });
 });

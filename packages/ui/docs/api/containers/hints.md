@@ -1,6 +1,8 @@
 # Input hints
 
-`jolly-controls` places a card of `jolly-control` hints over a scene.
+## `jolly-controls`
+
+Places a card of `jolly-control` hints over a scene.
 
 ```html
 <div class="scene">
@@ -19,12 +21,18 @@ interface Controls {
   maxEntriesPerRow: number; // attribute max-entries-per-row, default 3
   heading: string;
 }
+```
 
+- `position` goes from `top-left` to `bottom-right`, `middle` included.
+- The scene needs a CSS `position`, such as `relative`.
+
+## `jolly-control`
+
+One hint of the card. The default slot takes one or more `kbd` elements.
+
+```ts
 interface Control {
   description: string;
   details: string; // text behind an information button
 }
 ```
-
-- `position` goes from `top-left` to `bottom-right`, `middle` included.
-- The scene needs a CSS `position`, such as `relative`.

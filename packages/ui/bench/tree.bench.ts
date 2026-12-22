@@ -9,7 +9,6 @@ import {
 import type { TreeNode } from "../src/tree/contract.ts";
 import {
   TreeSnapshot,
-  flattenVisible,
   type FlatTreeRow
 } from "../src/tree/model.ts";
 import {
@@ -36,7 +35,6 @@ const suite = defineSuite("tree", (bench) => {
     bench
       .add(`TreeSnapshot ${size} expanded`, () => new TreeSnapshot(nodes, expanded))
       .add(`TreeSnapshot ${size} collapsed`, () => new TreeSnapshot(nodes))
-      .add(`flattenVisible ${size}`, () => flattenVisible(nodes, expanded).length)
       .add(
         `TreeDrop ${size} last row, 1 moved`,
         () => hoverEdge(snapshot, [middleIds[0]], "below")

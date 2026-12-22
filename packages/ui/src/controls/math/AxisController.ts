@@ -10,6 +10,7 @@ import {
 import { DraftController } from "../../field/controllers/DraftController.ts";
 import { MIXED_PLACEHOLDER } from "../../field/mixed.ts";
 import { NumericInputController } from "../../field/controllers/NumericInputController.ts";
+import type { NumericRange } from "../../core/numeric/NumericRange.ts";
 import type { AxisStyle } from "./types.ts";
 
 export interface AxisControllerOptions {
@@ -32,9 +33,7 @@ export interface AxisControllerOptions {
    */
   textColorVar?: string;
   axisStyle(): AxisStyle;
-  step(): number;
-  min(): number;
-  max(): number;
+  range(): NumericRange;
   value(): number | undefined;
   editable(): boolean;
   disabled(): boolean;
@@ -64,9 +63,7 @@ export class AxisController {
     this.#draft = new DraftController<number>(host);
     this.#input = new NumericInputController(host, {
       draft: this.#draft,
-      step: () => options.step(),
-      min: () => options.min(),
-      max: () => options.max(),
+      range: () => options.range(),
       value: () => options.value(),
       editable: () => options.editable(),
       onInput: (value) => options.onInput(value),

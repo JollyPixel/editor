@@ -3,24 +3,22 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  reconcileLayout,
-  type LayoutSnapshot
-} from "../../../src/containers/dock/layout.ts";
+import type { LayoutSnapshot } from "../../../src/containers/dock/layout.ts";
 import {
   DECLARED_LAYOUT,
   declaredLayout,
   panesByDock,
+  reconcileSnapshot,
   storedLayout
 } from "../../fixtures/dockLayout.ts";
 
 function reconcile(
   stored: LayoutSnapshot | null
 ): LayoutSnapshot {
-  return reconcileLayout(stored, DECLARED_LAYOUT);
+  return reconcileSnapshot(stored, DECLARED_LAYOUT);
 }
 
-describe("Containers.reconcileLayout placement", () => {
+describe("Containers.PaneLayout.reconcile placement", () => {
   test("falls back to the markup when nothing is stored", () => {
     const snapshot = reconcile(null);
 
@@ -123,21 +121,21 @@ describe("Containers.reconcileLayout placement", () => {
   });
 });
 
-describe("Containers.reconcileLayout geometry", () => {
+describe("Containers.PaneLayout.reconcile geometry", () => {
   const declared = declaredLayout({ left: ["hierarchy"] }, {
     floating: [{ key: "assets", geometry: { x: 360, y: 140 } }]
   });
   declared.docks[0].size = 240;
 
   test("restores the declared geometry until one is stored", () => {
-    const stored = reconcileLayout(null, declared);
+    const stored = reconcileSnapshot(null, declared);
 
     assert.equal(stored.docks.left.size, 240);
     assert.deepEqual(stored.floating.assets, { x: 360, y: 140 });
 
     stored.docks.left.size = 400;
     stored.floating.assets = { x: 12, y: 12 };
-    const snapshot = reconcileLayout(stored, declared);
+    const snapshot = reconcileSnapshot(stored, declared);
 
     assert.equal(snapshot.docks.left.size, 400);
     assert.deepEqual(snapshot.floating.assets, { x: 12, y: 12 });
@@ -145,7 +143,7 @@ describe("Containers.reconcileLayout geometry", () => {
 
   test("remembers the geometry of a pane the store left docked", () => {
     const geometry = { assets: { width: 180, height: 120 } };
-    const snapshot = reconcileLayout(
+    const snapshot = reconcileSnapshot(
       storedLayout({ left: ["hierarchy", "assets"] }, { geometry }),
       declared
     );
@@ -157,7 +155,7 @@ describe("Containers.reconcileLayout geometry", () => {
 
   test("takes the geometry of a floating pane that has none remembered", () => {
     const assets = { x: 12, y: 12, width: 200, height: 160 };
-    const snapshot = reconcileLayout(
+    const snapshot = reconcileSnapshot(
       storedLayout({ left: ["hierarchy"] }, { floating: { assets } }),
       declared
     );
@@ -170,12 +168,12 @@ describe("Containers.reconcileLayout geometry", () => {
     const geometry = { assets: { width: 180 } };
     const stored = storedLayout({ left: ["hierarchy", "assets"] }, { geometry });
 
-    assert.deepEqual(reconcileLayout(stored, docked).geometry, geometry);
-    assert.deepEqual(reconcileLayout(null, docked).geometry, {});
+    assert.deepEqual(reconcileSnapshot(stored, docked).geometry, geometry);
+    assert.deepEqual(reconcileSnapshot(null, docked).geometry, {});
   });
 });
 
-describe("Containers.reconcileLayout locked panes", () => {
+describe("Containers.PaneLayout.reconcile locked panes", () => {
   const declared = {
     ...DECLARED_LAYOUT,
     locked: ["hierarchy"]
@@ -196,7 +194,7 @@ describe("Containers.reconcileLayout locked panes", () => {
       })
     ];
     for (const layout of stored) {
-      const snapshot = reconcileLayout(layout, declared);
+      const snapshot = reconcileSnapshot(layout, declared);
 
       assert.deepEqual(panesByDock(snapshot), {
         left: ["hierarchy"],
@@ -208,7 +206,7 @@ describe("Containers.reconcileLayout locked panes", () => {
 
   test("a locked pane keeps floating when that is what was authored", () => {
     const geometry = { x: 12, y: 12 };
-    const snapshot = reconcileLayout(
+    const snapshot = reconcileSnapshot(
       storedLayout({ left: ["hierarchy", "assets"] }),
       declaredLayout({ left: ["hierarchy"] }, {
         floating: [{ key: "assets", geometry }],

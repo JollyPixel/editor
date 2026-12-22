@@ -9,19 +9,17 @@ import fc from "fast-check";
 import {
   DISCRETE_HUE_STEP,
   DISCRETE_SATURATION_STEPS,
-  hueSaturationAt,
-  hueSaturationFromPointer,
-  snapToWheel,
-  wheelPosition,
-  wrapHue,
-  type HueSaturation
-} from "../../../src/controls/color/wheel.ts";
+  HueSaturation
+} from "../../../src/controls/color/HueSaturation.ts";
+import { wrapHue } from "../../../src/controls/color/wrapHue.ts";
 
 // CONSTANTS
-const kHueSaturation: fc.Arbitrary<HueSaturation> = fc.record({
-  h: fc.double({ min: 0, max: 360, maxExcluded: true, noNaN: true }),
-  s: fc.double({ min: 0, max: 1, noNaN: true })
-});
+const kHueSaturation: fc.Arbitrary<HueSaturation> = fc
+  .tuple(
+    fc.double({ min: 0, max: 360, maxExcluded: true, noNaN: true }),
+    fc.double({ min: 0, max: 1, noNaN: true })
+  )
+  .map(([h, s]) => new HueSaturation(h, s));
 const kRect = fc.record({
   left: fc.integer({ min: -500, max: 1500 }),
   top: fc.integer({ min: -500, max: 1500 }),
@@ -46,7 +44,7 @@ describe("color wheel properties", () => {
         fc.double({ min: -10, max: 10, noNaN: true }),
         fc.double({ min: -10, max: 10, noNaN: true }),
         (x, y) => {
-          const { h, s } = hueSaturationAt(x, y);
+          const { h, s } = HueSaturation.at(x, y);
 
           assert.ok(h >= 0 && h < 360, `h ${h}`);
           assert.ok(s >= 0 && s <= 1, `s ${s}`);
@@ -60,8 +58,8 @@ describe("color wheel properties", () => {
       fc.property(kHueSaturation, kRect, (point, rect) => {
         fc.pre(point.s > 1e-6);
         const size = Math.min(rect.width, rect.height);
-        const position = wheelPosition(point);
-        const picked = hueSaturationFromPointer({
+        const position = point.position;
+        const picked = HueSaturation.fromPointer({
           x: rect.left + (rect.width / 2) + ((position.x - 0.5) * size),
           y: rect.top + (rect.height / 2) + ((position.y - 0.5) * size)
         }, rect);
@@ -75,12 +73,12 @@ describe("color wheel properties", () => {
   test("snapping lands on a discrete sector and ring, and snapping again changes nothing", () => {
     fc.assert(
       fc.property(kHueSaturation, (point) => {
-        const snapped = snapToWheel(point);
+        const snapped = point.snapped();
 
         assert.ok(snapped.h >= 0 && snapped.h < 360);
         assert.strictEqual(snapped.h % DISCRETE_HUE_STEP, 0);
         assert.ok(Number.isInteger(snapped.s * DISCRETE_SATURATION_STEPS));
-        assert.deepEqual(snapToWheel(snapped), snapped);
+        assert.deepEqual(snapped.snapped(), snapped);
       })
     );
   });

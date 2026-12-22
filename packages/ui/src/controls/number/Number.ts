@@ -13,6 +13,7 @@ import {
 import { JollyField } from "../../field/JollyField.ts";
 import { MIXED_PLACEHOLDER } from "../../field/mixed.ts";
 import { NumericInputController } from "../../field/controllers/NumericInputController.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { numberStyles } from "./Number.styles.ts";
 
 export interface NumberFieldDefaults {
@@ -56,9 +57,7 @@ export class NumberField extends JollyField<number> {
 
   #input = new NumericInputController(this, {
     draft: this.draftController,
-    step: () => this.step,
-    min: () => this.min,
-    max: () => this.max,
+    range: () => this.#range,
     value: () => this.concreteValue,
     editable: () => this.editable,
     onInput: (value) => this.emitInput(value),
@@ -77,6 +76,10 @@ export class NumberField extends JollyField<number> {
     this.value = NumberField.Defaults.value;
     this.noSteppers = false;
     this.unit = "";
+  }
+
+  get #range(): NumericRange {
+    return new NumericRange(this);
   }
 
   protected override get scrubbable(): boolean {

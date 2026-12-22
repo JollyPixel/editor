@@ -109,19 +109,19 @@ import type {
 
 ## 3. Move rows
 
-`resolveReparentMoves` turns a drop into steps that each move one node:
+`TreeReparent` turns a drop into steps that each move one node:
 
 ```ts
 import {
-  resolveReparentMoves,
+  TreeReparent,
   type JollyReparentDetail
 } from "@jolly-pixel/ui";
 
 #onReparent = (event: CustomEvent<JollyReparentDetail>) => {
-  const moves = resolveReparentMoves({
+  const moves = new TreeReparent({
     nodes: this.#nodes,
     ...event.detail
-  });
+  }).moves();
   this.layers.move(moves);
 };
 ```

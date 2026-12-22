@@ -13,6 +13,7 @@ import { DraftController } from "../../field/controllers/DraftController.ts";
 import { JollyField } from "../../field/JollyField.ts";
 import { MIXED_PLACEHOLDER } from "../../field/mixed.ts";
 import { NumericInputController } from "../../field/controllers/NumericInputController.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { rangeStyles } from "./Range.styles.ts";
 import type { Interval } from "../../field/types.ts";
 
@@ -63,6 +64,10 @@ export class Range extends JollyField<Interval> {
       from: Range.Defaults.from,
       to: Range.Defaults.to
     };
+  }
+
+  get #range(): NumericRange {
+    return new NumericRange(this);
   }
 
   protected override valuesEqual(
@@ -119,9 +124,7 @@ export class Range extends JollyField<Interval> {
   ): NumericInputController {
     return new NumericInputController(this, {
       draft: new DraftController<number>(this),
-      step: () => this.step,
-      min: () => this.min,
-      max: () => this.max,
+      range: () => this.#range,
       value: () => this.concreteValue?.[end],
       editable: () => this.editable && this.concreteValue !== undefined,
       coerce: (value) => this.#clampToOther(end, value),

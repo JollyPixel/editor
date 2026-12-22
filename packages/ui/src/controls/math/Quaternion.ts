@@ -31,6 +31,7 @@ import {
 import { vectorFieldStyles } from "./VectorField.styles.ts";
 import { quaternionStyles } from "./Quaternion.styles.ts";
 import { AxisController } from "./AxisController.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 
 export type QuaternionAxis = "x" | "y" | "z";
 
@@ -144,9 +145,7 @@ export class Quaternion extends JollyField<QuatLike> {
         colorVar: `--jolly-axis-${axis}`,
         textColorVar: `--jolly-axis-${axis}-text`,
         axisStyle: () => this.axisStyle,
-        step: () => this.step,
-        min: () => Number.NEGATIVE_INFINITY,
-        max: () => Number.POSITIVE_INFINITY,
+        range: () => new NumericRange({ step: this.step }),
         editable: () => this.editable,
         disabled: () => this.disabled,
         value: () => this.#axisDegrees(axis),

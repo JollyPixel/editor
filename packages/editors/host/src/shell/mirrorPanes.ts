@@ -13,7 +13,7 @@ const kLayoutChange = "jolly-layout-change";
 const kMaxPanes = 64;
 const kMaxKeyLength = 64;
 
-export type PaneLayout = Pick<
+export type MirroredLayout = Pick<
   DockLayout,
   | "activePanes"
   | "previewPanes"
@@ -27,7 +27,7 @@ export interface PaneMirrorOptions {
   /**
    * @default the page's `jolly-dock-layout`
    */
-  layout?: PaneLayout | null;
+  layout?: MirroredLayout | null;
   follow?: PeerFollow;
 }
 

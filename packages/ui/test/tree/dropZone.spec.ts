@@ -6,23 +6,23 @@ import assert from "node:assert/strict";
 import {
   resolveDropIndicatorRow,
   resolveRowDropStyle,
-  resolveRowDropZone,
   TreeSnapshot
 } from "../../src/tree/model.ts";
+import { TreeDrop } from "../../src/tree/TreeDrop.ts";
 import { TREE } from "../fixtures/tree.ts";
 
-describe("Data.resolveRowDropZone", () => {
+describe("Data.TreeDrop.zone", () => {
   test("splits a row into its top quarter, middle half and bottom quarter", () => {
-    const zones = [0, 4, 5, 10, 15, 16, 19].map((offset) => resolveRowDropZone(offset, 20));
+    const zones = [0, 4, 5, 10, 15, 16, 19].map((offset) => TreeDrop.zone({ top: 0, height: 20 }, offset));
 
     assert.deepEqual(zones, ["above", "above", "inside", "inside", "inside", "below", "below"]);
   });
 
-  test("accepts a row rectangle and client position", () => {
+  test("offsets the client position by the top of the row", () => {
     const row = { top: 100, height: 40 };
 
     assert.deepEqual(
-      [105, 120, 135].map((clientY) => resolveRowDropZone(row, clientY)),
+      [105, 120, 135].map((clientY) => TreeDrop.zone(row, clientY)),
       ["above", "inside", "below"]
     );
   });

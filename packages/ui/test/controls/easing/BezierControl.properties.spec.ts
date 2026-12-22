@@ -8,11 +8,9 @@ import type { CubicBezierEasingJSON } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
 import {
-  bezierHandle,
-  moveBezierHandle,
+  BezierControl,
   type BezierHandle
-} from "../../../src/controls/easing/parameters.ts";
-import { quantize } from "../../../src/core/numeric/entry.ts";
+} from "../../../src/controls/easing/BezierControl.ts";
 
 // CONSTANTS
 const kBezier: fc.Arbitrary<CubicBezierEasingJSON> = fc.record({
@@ -25,16 +23,16 @@ const kBezier: fc.Arbitrary<CubicBezierEasingJSON> = fc.record({
 const kHandle = fc.constantFrom<BezierHandle>(1, 2);
 const kCoordinate = fc.double({ min: -5, max: 5, noNaN: true });
 
-describe("easing parameters properties", () => {
+describe("BezierControl properties", () => {
   test("a dragged bezier handle stays in bounds, on the 0.01 grid", () => {
     fc.assert(
       fc.property(kBezier, kHandle, kCoordinate, kCoordinate, (json, handle, t, value) => {
-        const point = bezierHandle(moveBezierHandle(json, handle, t, value), handle);
+        const point = new BezierControl(json, handle).moveTo({ t, value }).point;
 
         assert.ok(point.t >= 0 && point.t <= 1);
         assert.ok(point.value >= -1 && point.value <= 2);
-        assert.strictEqual(quantize(point.t, 0.01, 0, 1), point.t);
-        assert.strictEqual(quantize(point.value, 0.01, -1, 2), point.value);
+        assert.strictEqual(BezierControl.TIME.quantize(point.t), point.t);
+        assert.strictEqual(BezierControl.VALUE.quantize(point.value), point.value);
       })
     );
   });
@@ -43,10 +41,11 @@ describe("easing parameters properties", () => {
     fc.assert(
       fc.property(kBezier, kHandle, kCoordinate, kCoordinate, (json, handle, t, value) => {
         const other: BezierHandle = handle === 1 ? 2 : 1;
+        const moved = new BezierControl(json, handle).moveTo({ t, value });
 
         assert.deepEqual(
-          bezierHandle(moveBezierHandle(json, handle, t, value), other),
-          bezierHandle(json, other)
+          new BezierControl(moved.json, other).point,
+          new BezierControl(json, other).point
         );
       })
     );
@@ -55,10 +54,9 @@ describe("easing parameters properties", () => {
   test("dropping a handle where it already is changes nothing", () => {
     fc.assert(
       fc.property(kBezier, kHandle, kCoordinate, kCoordinate, (json, handle, t, value) => {
-        const moved = moveBezierHandle(json, handle, t, value);
-        const point = bezierHandle(moved, handle);
+        const moved = new BezierControl(json, handle).moveTo({ t, value });
 
-        assert.deepEqual(moveBezierHandle(moved, handle, point.t, point.value), moved);
+        assert.deepEqual(moved.moveTo(moved.point).json, moved.json);
       })
     );
   });

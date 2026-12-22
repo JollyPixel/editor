@@ -6,10 +6,8 @@ import assert from "node:assert/strict";
 import fc from "fast-check";
 
 // Import Internal Dependencies
-import {
-  TreeSnapshot,
-  canDrop
-} from "../../src/tree/model.ts";
+import { TreeSnapshot } from "../../src/tree/model.ts";
+import { TreeReparent } from "../../src/tree/TreeReparent.ts";
 import {
   idleTreeInteraction,
   resolveTreeKey,
@@ -91,12 +89,12 @@ describe("tree keyboard properties", () => {
         }
         fc.pre(interaction.kind === "keyboard-move");
 
-        assert.ok(canDrop({
+        assert.ok(new TreeReparent({
           nodes,
           movedIds: interaction.movedIds,
           targetId: interaction.cursorId,
           where: interaction.where
-        }), `Enter would drop ${interaction.movedIds} ${interaction.where} ${interaction.cursorId}`);
+        }).allowed, `Enter would drop ${interaction.movedIds} ${interaction.where} ${interaction.cursorId}`);
       })
     );
   });

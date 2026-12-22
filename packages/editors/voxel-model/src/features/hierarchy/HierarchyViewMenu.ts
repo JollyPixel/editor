@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import {
-  findNode,
+  TreeSnapshot,
   type MenuItem,
   type TreeNode
 } from "@jolly-pixel/ui";
@@ -147,7 +147,7 @@ export class HierarchyViewMenu {
       return collectExpandableIds(nodes);
     }
 
-    const node = findNode(nodes, id);
+    const node = new TreeSnapshot(nodes).node(id);
 
     return node === null ? [] : collectExpandableIds([node]);
   }

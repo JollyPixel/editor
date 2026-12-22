@@ -13,8 +13,7 @@ import {
 import { JollyField } from "../../field/JollyField.ts";
 import { MIXED_PLACEHOLDER } from "../../field/mixed.ts";
 import { NumericInputController } from "../../field/controllers/NumericInputController.ts";
-import { quantize } from "../../core/numeric/entry.ts";
-import { unitRatio } from "../../core/numeric/bounds.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { sliderStyles } from "./Slider.styles.ts";
 import { isInputElement } from "../../core/dom.ts";
 
@@ -57,9 +56,7 @@ export class Slider extends JollyField<number> {
 
   #readout = new NumericInputController(this, {
     draft: this.draftController,
-    step: () => this.step,
-    min: () => this.min,
-    max: () => this.max,
+    range: () => this.#range,
     value: () => this.concreteValue,
     editable: () => this.editable,
     onInput: (value) => this.emitInput(value),
@@ -74,6 +71,10 @@ export class Slider extends JollyField<number> {
     this.max = Slider.Defaults.max;
     this.value = Slider.Defaults.value;
     this.orientation = Slider.Defaults.orientation;
+  }
+
+  get #range(): NumericRange {
+    return new NumericRange(this);
   }
 
   protected renderValue(): TemplateResult {
@@ -123,7 +124,7 @@ export class Slider extends JollyField<number> {
 
     return value === undefined ?
       0 :
-      unitRatio(value, this.min, this.max);
+      this.#range.ratio(value);
   }
 
   #onInput(
@@ -163,12 +164,7 @@ export class Slider extends JollyField<number> {
       return null;
     }
 
-    return quantize(
-      Number(event.target.value),
-      this.step,
-      this.min,
-      this.max
-    );
+    return this.#range.quantize(Number(event.target.value));
   }
 }
 

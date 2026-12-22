@@ -3,7 +3,6 @@ import {
   EASING_BOUNDS,
   EASING_DIRECTIONS,
   EASING_TYPES,
-  type CubicBezierEasingJSON,
   type EasingDirection,
   type EasingJSON,
   type EasingNumberParameterName,
@@ -12,8 +11,7 @@ import {
 
 // Import Internal Dependencies
 import type { JollyOption } from "../../field/types.ts";
-import { quantize } from "../../core/numeric/entry.ts";
-import type { CurvePoint } from "./EasingGraph.ts";
+import { BezierControl } from "./BezierControl.ts";
 
 export interface NumberParameter {
   kind: "number";
@@ -34,8 +32,6 @@ export interface BooleanParameter {
 
 export type EasingParameter = NumberParameter | BooleanParameter;
 
-export type BezierHandle = 1 | 2;
-
 interface ParameterRange {
   min: number;
   max: number;
@@ -44,10 +40,6 @@ interface ParameterRange {
 
 // CONSTANTS
 const kStep = 0.01;
-const kBezierY = {
-  min: -1,
-  max: 2
-};
 const kRanges: Readonly<Record<EasingNumberParameterName, ParameterRange>> = {
   power: {
     ...EASING_BOUNDS.power,
@@ -65,22 +57,10 @@ const kRanges: Readonly<Record<EasingNumberParameterName, ParameterRange>> = {
     ...EASING_BOUNDS.period,
     step: kStep
   },
-  x1: {
-    ...EASING_BOUNDS.x,
-    step: kStep
-  },
-  y1: {
-    ...kBezierY,
-    step: kStep
-  },
-  x2: {
-    ...EASING_BOUNDS.x,
-    step: kStep
-  },
-  y2: {
-    ...kBezierY,
-    step: kStep
-  },
+  x1: BezierControl.TIME,
+  y1: BezierControl.VALUE,
+  x2: BezierControl.TIME,
+  y2: BezierControl.VALUE,
   count: {
     ...EASING_BOUNDS.count,
     step: 1
@@ -124,43 +104,6 @@ export const EASING_DIRECTION_OPTIONS: readonly JollyOption<EasingDirection>[] =
     };
   }
 );
-
-export function bezierHandle(
-  json: CubicBezierEasingJSON,
-  handle: BezierHandle
-): CurvePoint {
-  return handle === 1 ?
-    {
-      t: json.x1,
-      value: json.y1
-    } :
-    {
-      t: json.x2,
-      value: json.y2
-    };
-}
-
-export function moveBezierHandle(
-  json: CubicBezierEasingJSON,
-  handle: BezierHandle,
-  t: number,
-  value: number
-): CubicBezierEasingJSON {
-  const x = quantize(t, kStep, EASING_BOUNDS.x.min, EASING_BOUNDS.x.max);
-  const y = quantize(value, kStep, kBezierY.min, kBezierY.max);
-
-  return handle === 1 ?
-    {
-      ...json,
-      x1: x,
-      y1: y
-    } :
-    {
-      ...json,
-      x2: x,
-      y2: y
-    };
-}
 
 export function easingParameters(
   json: EasingJSON

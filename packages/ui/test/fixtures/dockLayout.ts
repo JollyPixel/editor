@@ -1,12 +1,11 @@
 // Import Internal Dependencies
-import {
-  dockPanes,
-  emptyLayout,
-  type DeclaredGroup,
-  type DeclaredLayout,
-  type DockState,
-  type LayoutSnapshot,
-  type PaneGroupState
+import { PaneLayout } from "../../src/containers/dock/PaneLayout.ts";
+import type {
+  DeclaredGroup,
+  DeclaredLayout,
+  DockState,
+  LayoutSnapshot,
+  PaneGroupState
 } from "../../src/containers/dock/layout.ts";
 
 // CONSTANTS
@@ -26,7 +25,7 @@ function declaredGroup(
   const active = names.find((name) => name.startsWith("*"))?.slice(1);
 
   return {
-    panes: names.map((name) => name.replace("*", "")),
+    panes: names.map((name) => name.replaceAll("*", "")),
     ...active === undefined ? {} : { active }
   };
 }
@@ -82,7 +81,7 @@ export function storedLayout(
   rest: Partial<Omit<LayoutSnapshot, "docks">> = {}
 ): LayoutSnapshot {
   return {
-    ...emptyLayout(),
+    ...PaneLayout.EMPTY.snapshot(),
     docks: Object.fromEntries(
       Object.entries(docks).map(([key, slots]) => [key, { groups: groups(...slots) }])
     ),
@@ -90,11 +89,22 @@ export function storedLayout(
   };
 }
 
+export function reconcileSnapshot(
+  stored: LayoutSnapshot | null,
+  declared: DeclaredLayout
+): LayoutSnapshot {
+  const layout = stored === null ?
+    PaneLayout.EMPTY :
+    PaneLayout.fromSnapshot(stored);
+
+  return layout.reconcile(declared).snapshot();
+}
+
 export function panesByDock(
   snapshot: LayoutSnapshot
 ): Record<string, string[]> {
   return Object.fromEntries(
-    Object.entries(snapshot.docks).map(([key, state]) => [key, dockPanes(state)])
+    Object.entries(snapshot.docks).map(([key, state]) => [key, columns(state).flat(2)])
   );
 }
 

@@ -310,6 +310,21 @@ test("point2d commits a clamped point from a pad press", async({ page }) => {
   await expect.poll(() => changes(page)).toEqual([{ x: 0.98, y: 0.02 }]);
 });
 
+test("point2d arrows move by a step, and by a tenth of it with Alt", async({ page }) => {
+  await openExample(page, "math/point2d");
+  await recordChanges(page);
+
+  const pad = row(page, "jolly-point2d", "default").locator(".pad");
+  await pad.press("ArrowRight");
+  await pad.press("Alt+ArrowRight");
+
+  await expect.poll(async() => {
+    const [first, second] = await changes(page) as { x: number; }[];
+
+    return Math.round((second.x - first.x) * 1e6) / 1e6;
+  }).toBe(0.001);
+});
+
 test("vector2 edits an x/z pair painted with the z ramp", async({ page }) => {
   await openExample(page, "math/vector3");
   const zColor = await axisTagColor(page, "jolly-vector3", "z");

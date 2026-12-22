@@ -14,19 +14,20 @@ import {
 // Import Internal Dependencies
 import {
   applyChannel,
-  CHANNEL_BOUNDS,
+  CHANNEL_RANGES,
   type ChannelValues,
   type ColorChannel
 } from "./channels.ts";
 import { DraftController } from "../../field/controllers/DraftController.ts";
-import {
-  formatNumber,
-  parseNumericEntry
-} from "../../core/numeric/entry.ts";
+import { NumericRange } from "../../core/numeric/NumericRange.ts";
 import { isInputElement } from "../../core/dom.ts";
 
 // CONSTANTS
-const kAlphaStep = 1 / 100;
+const kAlphaRange = new NumericRange({
+  step: 0.01,
+  min: 0,
+  max: 1
+});
 const kChannelLabels: Readonly<Record<ColorChannel, [string, string]>> = {
   r: ["R", "Red value"],
   g: ["G", "Green value"],
@@ -122,7 +123,7 @@ export class PickerFields {
         inputmode="decimal"
         spellcheck="false"
         aria-label="Alpha value"
-        .value=${this.#alphaDraft.draft ?? formatNumber(this.#options.point().a, kAlphaStep)}
+        .value=${this.#alphaDraft.draft ?? kAlphaRange.format(this.#options.point().a)}
         ?disabled=${this.#host.disabled}
         ?readonly=${this.#host.readonly}
         @input=${(event: Event) => this.#alphaDraft.onInput(event)}
@@ -176,7 +177,7 @@ export class PickerFields {
     channel: ColorChannel
   ): void {
     this.#channelDraft(channel).commit(
-      (draft) => parseNumericEntry(draft, CHANNEL_BOUNDS[channel]),
+      (draft) => CHANNEL_RANGES[channel].parse(draft),
       this.#editable,
       (value) => {
         this.#options.change(applyChannel(
@@ -192,11 +193,7 @@ export class PickerFields {
   #commitAlpha(): void {
     this.#alphaDraft.commit(
       (draft) => {
-        const result = parseNumericEntry(draft, {
-          step: kAlphaStep,
-          min: 0,
-          max: 1
-        });
+        const result = kAlphaRange.parse(draft);
 
         return result?.ok ? result : null;
       },

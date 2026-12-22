@@ -47,11 +47,9 @@ import {
 import {
   DISCRETE_HUE_STEP,
   DISCRETE_SATURATION_STEPS,
-  hueSaturationFromPointer,
-  snapToWheel,
-  wheelPosition,
-  wrapHue
-} from "./wheel.ts";
+  HueSaturation
+} from "./HueSaturation.ts";
+import { wrapHue } from "./wrapHue.ts";
 import { PickerEyedropper } from "./PickerEyedropper.ts";
 import { PickerSettingsPopover } from "./PickerSettingsPopover.ts";
 import { colorPickerStyles } from "./ColorPicker.styles.ts";
@@ -320,7 +318,7 @@ export class ColorPicker extends LitElement {
   override render(): TemplateResult {
     const point = this.#point;
     const position = this.#wheel ?
-      wheelPosition(point) :
+      new HueSaturation(point.h, point.s).position :
       {
         x: point.s,
         y: 1 - point.v
@@ -373,7 +371,7 @@ export class ColorPicker extends LitElement {
         >
           <canvas class="surface"></canvas>
           ${this.#harmonyPoints().map((point) => {
-            const { x, y } = wheelPosition(point);
+            const { x, y } = new HueSaturation(point.h, point.s).position;
 
             return html`
               <span
@@ -676,8 +674,8 @@ export class ColorPicker extends LitElement {
     const rect = this._area.getBoundingClientRect();
 
     if (this.#wheel) {
-      const picked = hueSaturationFromPointer(pointer, rect);
-      this.#patch(this.#preferences.discrete ? snapToWheel(picked) : picked);
+      const picked = HueSaturation.fromPointer(pointer, rect);
+      this.#patch(this.#preferences.discrete ? picked.snapped() : picked);
     }
     else {
       this.#patch(saturationValueFromPointer(pointer, rect));

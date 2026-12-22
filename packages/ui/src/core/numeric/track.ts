@@ -2,10 +2,7 @@
 import { clamp } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import {
-  quantize,
-  type NumericBounds
-} from "./entry.ts";
+import type { NumericRange } from "./NumericRange.ts";
 
 export interface TrackSpan {
   left: number;
@@ -15,19 +12,19 @@ export interface TrackSpan {
 export class Track {
   readonly left: number;
   readonly width: number;
-  readonly bounds: Readonly<NumericBounds>;
+  readonly range: NumericRange;
 
   constructor(
     span: TrackSpan,
-    bounds: NumericBounds
+    range: NumericRange
   ) {
     this.left = span.left;
     this.width = Math.max(span.width, 0);
-    this.bounds = { ...bounds };
+    this.range = range;
   }
 
   get pixelsPerStep(): number | undefined {
-    const { step, min, max } = this.bounds;
+    const { step, min, max } = this.range;
     const steps = (max - min) / step;
     if (
       this.width === 0 ||
@@ -47,14 +44,8 @@ export class Track {
       return undefined;
     }
 
-    const { step, min, max } = this.bounds;
-    const ratio = clamp((clientX - this.left) / this.width, 0, 1);
-
-    return quantize(
-      min + (ratio * (max - min)),
-      step,
-      min,
-      max
+    return this.range.at(
+      clamp((clientX - this.left) / this.width, 0, 1)
     );
   }
 }

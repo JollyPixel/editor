@@ -9,11 +9,10 @@ import type {
 } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
+import { BezierControl } from "../../../src/controls/easing/BezierControl.ts";
 import {
-  bezierHandle,
   describeEasing,
   easingParameters,
-  moveBezierHandle,
   EASING_TYPE_OPTIONS,
   type NumberParameter
 } from "../../../src/controls/easing/parameters.ts";
@@ -86,23 +85,23 @@ describe("easing parameters", () => {
   });
 
   test("should read a bezier handle as a curve point", () => {
-    assert.deepEqual(bezierHandle(kBezier, 1), {
+    assert.deepEqual(new BezierControl(kBezier, 1).point, {
       t: 0.42,
       value: 0
     });
-    assert.deepEqual(bezierHandle(kBezier, 2), {
+    assert.deepEqual(new BezierControl(kBezier, 2).point, {
       t: 0.58,
       value: 1
     });
   });
 
   test("should move a bezier handle on a 0.01 grid within bounds", () => {
-    assert.deepEqual(moveBezierHandle(kBezier, 1, 0.123456, -3), {
+    assert.deepEqual(new BezierControl(kBezier, 1).moveTo({ t: 0.123456, value: -3 }).json, {
       ...kBezier,
       x1: 0.12,
       y1: -1
     });
-    assert.deepEqual(moveBezierHandle(kBezier, 2, 1.4, 1.234), {
+    assert.deepEqual(new BezierControl(kBezier, 2).moveTo({ t: 1.4, value: 1.234 }).json, {
       ...kBezier,
       x2: 1,
       y2: 1.23

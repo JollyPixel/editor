@@ -1,11 +1,9 @@
 // Import Internal Dependencies
 import type {
-  TreeDropAccept,
   TreeDropWhere,
   TreeNode,
   TreeReserveToggle
 } from "./contract.ts";
-import { TreeDrop } from "./TreeDrop.ts";
 
 export interface FlatTreeRow<TData = unknown> {
   node: TreeNode<TData>;
@@ -28,20 +26,6 @@ export interface ResolveSelectionOptions<TData> {
 export interface ResolvedSelection {
   selected: string[];
   anchorId: string;
-}
-
-export interface ResolveReparentOptions<TData> {
-  nodes: TreeNode<TData>[];
-  movedIds: string[];
-  targetId: string;
-  where: TreeDropWhere;
-  accept?: TreeDropAccept | null;
-}
-
-export interface ReparentMove {
-  id: string;
-  parentId: string | null;
-  beforeId?: string;
 }
 
 export interface TreePlacement {
@@ -231,12 +215,6 @@ export class TreeSnapshot<
   }
 }
 
-export function hasChildren<TData>(
-  node: TreeNode<TData>
-): boolean {
-  return node.children !== undefined;
-}
-
 export function isExpandable<TData>(
   node: TreeNode<TData>
 ): boolean {
@@ -250,57 +228,6 @@ export function isOpen<TData>(
   expanded: ReadonlySet<string>
 ): boolean {
   return node.collapsible === false || expanded.has(node.id);
-}
-
-export function flattenVisible<TData>(
-  nodes: readonly TreeNode<TData>[],
-  expanded: ReadonlySet<string>
-): FlatTreeRow<TData>[] {
-  return [
-    ...new TreeSnapshot(nodes, expanded).visibleRows
-  ];
-}
-
-export function findNode<TData>(
-  nodes: readonly TreeNode<TData>[],
-  id: string
-): TreeNode<TData> | null {
-  return new TreeSnapshot(
-    nodes
-  ).node(id);
-}
-
-export function findParentId<TData>(
-  nodes: readonly TreeNode<TData>[],
-  id: string
-): string | null | undefined {
-  return new TreeSnapshot(
-    nodes
-  ).parentId(id);
-}
-
-export function isSelfOrDescendant<TData>(
-  nodes: readonly TreeNode<TData>[],
-  ancestorId: string,
-  id: string
-): boolean {
-  return new TreeSnapshot(
-    nodes
-  ).isSelfOrDescendant(ancestorId, id);
-}
-
-export function rowsInsideMoved<TData>(
-  rows: readonly FlatTreeRow<TData>[],
-  movedIds: readonly string[]
-): Set<string> {
-  const inside = new Set(movedIds);
-  for (const row of rows) {
-    if (row.parentId !== null && inside.has(row.parentId)) {
-      inside.add(row.node.id);
-    }
-  }
-
-  return inside;
 }
 
 export function resolveSelection<TData>(
@@ -396,43 +323,6 @@ export function resolveSelection<TData>(
   };
 }
 
-export function resolveRowDropZone(
-  rect: Pick<DOMRect, "top" | "height">,
-  clientY: number
-): TreeDropWhere;
-export function resolveRowDropZone(
-  offsetY: number,
-  height: number
-): TreeDropWhere;
-export function resolveRowDropZone(
-  rectOrOffset: Pick<DOMRect, "top" | "height"> | number,
-  clientYOrHeight: number
-): TreeDropWhere {
-  if (typeof rectOrOffset === "number") {
-    return TreeDrop.zone(
-      {
-        top: 0,
-        height: clientYOrHeight
-      },
-      rectOrOffset
-    );
-  }
-
-  return TreeDrop.zone(rectOrOffset, clientYOrHeight);
-}
-
-export function canDrop<TData>(
-  options: ResolveReparentOptions<TData>
-): boolean {
-  const drop = new TreeDrop({
-    snapshot: new TreeSnapshot(options.nodes),
-    movedIds: options.movedIds,
-    accept: options.accept
-  });
-
-  return drop.allows(options.targetId, options.where);
-}
-
 export interface DropIndicatorRow {
   rowId: string;
   where: TreeDropWhere;
@@ -474,117 +364,6 @@ export function resolveRowDropStyle(
     drop: dropIndicator.where,
     dropIndent: `calc(${dropIndicator.indent} * var(--jolly-tree-indent, 16px))`
   };
-}
-
-export function resolveReparent<TData>(
-  options: ResolveReparentOptions<TData>
-): TreeNode<TData>[] {
-  const {
-    nodes,
-    movedIds,
-    targetId,
-    where
-  } = options;
-  if (!canDrop(options)) {
-    return nodes;
-  }
-
-  const movedIdSet = new Set(movedIds);
-  const moved = new Map<string, TreeNode<TData>>();
-  function extract(
-    list: readonly TreeNode<TData>[]
-  ): TreeNode<TData>[] {
-    return list.flatMap((node) => {
-      if (movedIdSet.has(node.id)) {
-        moved.set(node.id, node);
-
-        return [];
-      }
-      if (node.children === undefined) {
-        return [node];
-      }
-
-      return [{
-        ...node,
-        children: extract(node.children)
-      }];
-    });
-  }
-  const withoutMoved = extract(nodes);
-  const orderedMoved = movedIds.flatMap((id) => {
-    const node = moved.get(id);
-
-    return node === undefined ? [] : [node];
-  });
-  function insert(
-    list: readonly TreeNode<TData>[]
-  ): TreeNode<TData>[] {
-    const targetIndex = list.findIndex(
-      (node) => node.id === targetId
-    );
-    if (targetIndex !== -1) {
-      if (where === "inside") {
-        return list.map((node, index) => {
-          if (index !== targetIndex) {
-            return node;
-          }
-
-          return {
-            ...node,
-            children: [
-              ...(node.children ?? []),
-              ...orderedMoved
-            ]
-          };
-        });
-      }
-
-      const insertAt = where === "above" ? targetIndex : targetIndex + 1;
-
-      return [
-        ...list.slice(0, insertAt),
-        ...orderedMoved,
-        ...list.slice(insertAt)
-      ];
-    }
-
-    return list.map((node) => {
-      if (node.children === undefined) {
-        return node;
-      }
-
-      return {
-        ...node,
-        children: insert(node.children)
-      };
-    });
-  }
-
-  return insert(withoutMoved);
-}
-
-export function resolveReparentMoves<TData>(
-  options: ResolveReparentOptions<TData>
-): ReparentMove[] {
-  const next = resolveReparent(options);
-  if (next === options.nodes) {
-    return [];
-  }
-
-  const snapshot = new TreeSnapshot(next);
-  const parentId = snapshot.parentId(options.movedIds[0]) ?? null;
-  const siblings = parentId === null ? next : snapshot.node(parentId)?.children ?? [];
-  const moved = new Set(options.movedIds);
-  const moves: ReparentMove[] = [];
-  for (let index = siblings.length - 1; index >= 0; index--) {
-    const { id } = siblings[index];
-    const beforeId = siblings[index + 1]?.id;
-    if (moved.has(id)) {
-      moves.push(beforeId === undefined ? { id, parentId } : { id, parentId, beforeId });
-    }
-  }
-
-  return moves;
 }
 
 export function resolveRename(
