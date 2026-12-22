@@ -112,5 +112,5 @@ flowchart TB
 The host owns the instance. A new command is a feature module plus one line in
 the editor's feature list.
 
-API: [CommandConsole](./docs/CommandConsole.md), [features](./docs/guides/registering-features.md),
-[grammar](./docs/grammar.md), [jolly-console](./docs/element.md).
+API: [CommandConsole](./docs/CommandConsole.md), [grammar](./docs/grammar.md),
+[jolly-console](./docs/element.md), [remote](./docs/remote.md).
