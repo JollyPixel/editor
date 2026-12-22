@@ -16,7 +16,7 @@
   "scripts": {
     "prepublishOnly": "tsc -b",
     "build": "tsc -b",
-    "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
+    "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test bench",
     "bench": "jolly-bench",
@@ -44,6 +44,7 @@
   "license": "MIT",
   "devDependencies": {
     "@jolly-pixel/bench": "workspace:*",
+    "fast-check": "4.10.2",
     "three": "0.187.0"
   }
 }

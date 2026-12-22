@@ -63,12 +63,30 @@ class BrokenAwake extends Behavior {
 }
 EditorPreview()(BrokenAwake);
 
+class BrokenDriven extends Behavior {
+  fixedUpdates = 0;
+
+  awake() {
+    this.drive({
+      step() {
+        throw new Error("boom");
+      }
+    });
+  }
+
+  fixedUpdate() {
+    this.fixedUpdates++;
+  }
+}
+EditorPreview()(BrokenDriven);
+
 const kModule: ScriptModule = {
   Platform,
   Player,
   Listener,
   Broken,
-  BrokenAwake
+  BrokenAwake,
+  BrokenDriven
 };
 
 function editContext(
@@ -165,6 +183,19 @@ describe("Components.ScriptDefinition preview", () => {
 
     assert.ok(component instanceof BrokenAwake);
     assert.strictEqual(component.pendingForDestruction, true);
+    assert.strictEqual(errors().length, 1);
+  });
+
+  test("stops a behavior whose driven object throws", () => {
+    const { actor, component, errors } = createPreview("BrokenDriven");
+    const { sceneManager } = actor.world;
+
+    sceneManager.beginFrame();
+    assert.doesNotThrow(() => sceneManager.fixedUpdate(0.5));
+
+    assert.ok(component instanceof BrokenDriven);
+    assert.strictEqual(component.pendingForDestruction, true);
+    assert.strictEqual(component.fixedUpdates, 0);
     assert.strictEqual(errors().length, 1);
   });
 

@@ -10,6 +10,7 @@ export {
   ActorTree,
   type ActorTreeNode
 } from "./ActorTree.ts";
+export type { Steppable } from "./Steppable.ts";
 export { Transform, type TransformLike } from "./transform/Transform.ts";
 export type { LocalSpace } from "./transform/LocalSpace.ts";
 export type { GlobalSpace } from "./transform/GlobalSpace.ts";

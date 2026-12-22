@@ -19,6 +19,7 @@ import type {
   SignalConnection,
   SignalEvent
 } from "./Signal.ts";
+import type { Steppable } from "./Steppable.ts";
 
 export interface ActorComponentOptions<
   TContext = WorldDefaultContext
@@ -56,6 +57,7 @@ export class ActorComponent<
   #status: ActorStatus = "alive";
   #teardowns: (() => void)[] = [];
   #timers = new Set<Timer>();
+  #driven: readonly Steppable[] = [];
 
   constructor(
     options: ActorComponentOptions<TContext>
@@ -136,6 +138,35 @@ export class ActorComponent<
     return timer;
   }
 
+  drive<T extends Steppable>(
+    steppable: T
+  ): T {
+    if (!this.pendingForDestruction) {
+      if (!this.#driven.includes(steppable)) {
+        this.#driven = [...this.#driven, steppable];
+      }
+      this.needUpdate = true;
+    }
+
+    return steppable;
+  }
+
+  fixedStep(
+    this: HookedComponent,
+    deltaTime: number,
+    stepIndex: number
+  ): void {
+    for (const steppable of this.#driven) {
+      if (this.pendingForDestruction) {
+        return;
+      }
+      steppable.step(deltaTime);
+    }
+    if (!this.pendingForDestruction) {
+      this.fixedUpdate?.(deltaTime, stepIndex);
+    }
+  }
+
   toString(): string {
     return `${this.typeName}:${this.id}-${this.persistentId}`;
   }
@@ -160,6 +191,7 @@ export class ActorComponent<
       timer.cancel();
     }
     this.#timers.clear();
+    this.#driven = [];
     for (const teardown of this.#teardowns.splice(0).reverse()) {
       teardown();
     }

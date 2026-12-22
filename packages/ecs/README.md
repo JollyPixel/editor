@@ -95,6 +95,7 @@ Components are data and logic units attached to an Actor.
 
 - [ActorComponent](./docs/actor/actor-component.md): the base class all components extend.
   - [Signals](./docs/components/signal.md): lightweight pub/sub event emitter for actor-level communication (Godot-inspired signals).
+- [Tween](./docs/motion/tween.md): an eased motion over time, for platforms and doors.
 - [Behavior](./docs/components/behavior.md): script components with a property system and decorator-driven initialization.
 
 <details>

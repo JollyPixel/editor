@@ -14,6 +14,7 @@ export { InstancePath } from "./systems/scene/file/InstancePath.ts";
 export type { SceneBackend } from "./systems/SceneBackend.ts";
 export * from "./components/index.ts";
 export * from "./actor/index.ts";
+export * from "./motion/index.ts";
 export * from "./utils/index.ts";
 export * as Types from "./types.ts";
 export type {

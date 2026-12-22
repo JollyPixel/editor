@@ -2,82 +2,69 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import fc from "fast-check";
+import {
+  Matrix4,
+  Quaternion,
+  Vector3
+} from "three";
+
 // Import Internal Dependencies
+import { vec3 } from "#src/index.ts";
 import {
-  vec3,
-  type Mat4
-} from "#src/index.ts";
+  MATRIX,
+  ROTATION,
+  VECTOR
+} from "./helpers/arbitraries.ts";
 import { assertClose } from "./helpers/assertClose.ts";
-import {
-  SAMPLE_COUNT,
-  randomMat4,
-  randomQuat,
-  randomVec3,
-  seededRandom,
-  threeMatrix,
-  threeQuaternion,
-  threeVector
-} from "./helpers/samples.ts";
 
 describe("vec3", () => {
-  test("should rotate by a quaternion like three.js", () => {
-    const random = seededRandom();
-    for (let sample = 0; sample < SAMPLE_COUNT; sample++) {
-      const vector = randomVec3(random);
-      const quaternion = randomQuat(random);
-      const expected = threeVector(vector)
-        .applyQuaternion(threeQuaternion(quaternion))
-        .toArray();
+  test("should multiply and rotate like three.js, even when out aliases an operand", () => {
+    fc.assert(
+      fc.property(VECTOR, VECTOR, ROTATION, (a, b, q) => {
+        const threeA = new Vector3(...a);
+        const threeB = new Vector3(...b);
+        const crossed = vec3.copy(vec3.create(), a);
+        const rotated = vec3.copy(vec3.create(), b);
 
-      assertClose(vec3.transformQuat(vector, vector, quaternion), expected);
-    }
-  });
-
-  test("should transform by a projective matrix like three.js", () => {
-    const random = seededRandom();
-    for (let sample = 0; sample < SAMPLE_COUNT; sample++) {
-      const vector = randomVec3(random);
-      const matrix = randomMat4(random);
-      const expected = threeVector(vector)
-        .applyMatrix4(threeMatrix(matrix))
-        .toArray();
-
-      assertClose(vec3.transformMat4(vector, vector, matrix), expected, 1e-7);
-    }
-  });
-
-  test("should skip the perspective divide when w is zero", () => {
-    const matrix: Mat4 = [
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      2, 3, 4, 0
-    ];
-
-    assert.deepEqual(
-      vec3.transformMat4(vec3.create(), [1, 1, 1], matrix),
-      [3, 4, 5]
+        assertClose([vec3.dot(a, b)], [threeA.dot(threeB)]);
+        assertClose(
+          vec3.cross(crossed, crossed, b),
+          threeA.clone().cross(threeB).toArray()
+        );
+        assertClose(
+          vec3.transformQuat(rotated, rotated, q),
+          threeB.clone().applyQuaternion(new Quaternion(...q)).toArray()
+        );
+      })
     );
   });
 
-  test("should leave a zero vector at zero when normalized", () => {
+  test("should transform by a matrix like three.js, perspective included", () => {
+    fc.assert(
+      fc.property(VECTOR, MATRIX, (a, m) => {
+        fc.pre((m[3] * a[0]) + (m[7] * a[1]) + (m[11] * a[2]) + m[15] !== 0);
+        const projected = vec3.copy(vec3.create(), a);
+
+        assertClose(
+          vec3.transformMat4(projected, projected, m),
+          new Vector3(...a).applyMatrix4(new Matrix4().fromArray(m)).toArray()
+        );
+      })
+    );
+  });
+
+  test("should stay finite when w or the length is zero", () => {
+    assert.deepEqual(
+      vec3.transformMat4(vec3.create(), [1, 1, 1], [
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        2, 3, 4, 0
+      ]),
+      [3, 4, 5]
+    );
     assert.deepEqual(vec3.normalize(vec3.create(), [0, 0, 0]), [0, 0, 0]);
-  });
-
-  test("should cross like three.js, even when out aliases an operand", () => {
-    const random = seededRandom();
-    const a = randomVec3(random);
-    const b = randomVec3(random);
-    const expected = threeVector(a).cross(threeVector(b)).toArray();
-
-    assertClose(vec3.cross(a, a, b), expected);
-  });
-
-  test("should dot like three.js", () => {
-    const random = seededRandom();
-    const a = randomVec3(random);
-    const b = randomVec3(random);
-
-    assertClose([vec3.dot(a, b)], [threeVector(a).dot(threeVector(b))]);
   });
 });

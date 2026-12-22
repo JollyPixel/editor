@@ -170,7 +170,8 @@ A previewed behavior runs in the editor's world, and `previewing` is `true`:
 - What it writes to its actor, such as the transform, never reaches the
   scene file. The editor writes the saved values back when the preview
   stops, restarts, or the actor is selected.
-- A hook that throws stops that behavior only and logs an `error` in the
+- A hook or a [driven object](../actor/actor-component.md#driving-objects)
+  that throws stops that behavior only and logs an `error` in the
   `ecs.behavior` namespace.
 
 ## Properties
@@ -237,3 +238,4 @@ interface ScriptData {
 
 - [ActorComponent](../actor/actor-component.md)
 - [Signal](./signal.md)
+- [Tween](../motion/tween.md)
