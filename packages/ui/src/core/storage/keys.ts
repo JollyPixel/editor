@@ -50,28 +50,13 @@ export function resolveOrder(
 
     seen.add(key);
     result.splice(
-      findAnchorIndex(result, present, index) + 1,
+      result.indexOf(present[index - 1]) + 1,
       0,
       key
     );
   }
 
   return result;
-}
-
-function findAnchorIndex(
-  result: readonly string[],
-  present: readonly string[],
-  index: number
-): number {
-  for (let previous = index - 1; previous >= 0; previous--) {
-    const anchor = result.indexOf(present[previous]);
-    if (anchor !== -1) {
-      return anchor;
-    }
-  }
-
-  return -1;
 }
 
 export function pageNamespace(

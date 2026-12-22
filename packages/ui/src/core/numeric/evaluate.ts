@@ -99,39 +99,26 @@ function tokenize(
       index += 1;
     }
     else {
-      index = readNumber(
-        text,
-        index,
-        tokens
+      const match = kNumberAt.exec(
+        text.slice(index)
       );
+      if (match === null) {
+        throw new ExpressionError(
+          `Unexpected character "${char}"`
+        );
+      }
+
+      tokens.push({
+        type: "number",
+        value: Number(
+          match[0].replace(",", ".")
+        )
+      });
+      index += match[0].length;
     }
   }
 
   return tokens;
-}
-
-function readNumber(
-  text: string,
-  index: number,
-  tokens: Token[]
-): number {
-  const match = kNumberAt.exec(
-    text.slice(index)
-  );
-  if (match === null) {
-    throw new ExpressionError(
-      `Unexpected character "${text[index]}"`
-    );
-  }
-
-  tokens.push({
-    type: "number",
-    value: Number(
-      match[0].replace(",", ".")
-    )
-  });
-
-  return index + match[0].length;
 }
 
 function toPostfix(
@@ -146,16 +133,22 @@ function toPostfix(
       output.push(token);
       expectValue = false;
     }
-    else if (token.type === "paren") {
-      expectValue = handleParen(
-        token,
-        output,
-        operators
-      );
+    else if (token.value === "(") {
+      operators.push(token);
+      expectValue = true;
+    }
+    else if (token.value === ")") {
+      drainTo(output, operators, "(");
+      operators.pop();
+      expectValue = false;
     }
     else {
+      if (expectValue && token.value !== "+" && token.value !== "-") {
+        throw new ExpressionError(`Operator "${token.value}" has no left operand`);
+      }
+
       pushOperator(
-        expectValue ? asUnary(token.value) : token.value,
+        expectValue ? `u${token.value}` : token.value,
         output,
         operators
       );
@@ -169,26 +162,6 @@ function toPostfix(
   }
 
   return output;
-}
-
-function handleParen(
-  token: Token,
-  output: Token[],
-  operators: Token[]
-): boolean {
-  if (token.value === "(") {
-    operators.push(token);
-
-    return true;
-  }
-
-  drainTo(output, operators, "(");
-  if (operators.length === 0) {
-    throw new ExpressionError("Unbalanced parenthesis");
-  }
-  operators.pop();
-
-  return false;
 }
 
 function pushOperator(
@@ -220,16 +193,6 @@ function pushOperator(
     type: "operator",
     value: operator
   });
-}
-
-function asUnary(
-  operator: string
-): string {
-  if (operator !== "+" && operator !== "-") {
-    throw new ExpressionError(`Operator "${operator}" has no left operand`);
-  }
-
-  return `u${operator}`;
 }
 
 function drainTo(

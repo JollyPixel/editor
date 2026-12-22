@@ -73,8 +73,8 @@ export class TreeRenameController {
     }
 
     this.#options.switchInteraction(idleTreeInteraction());
-    const name = interaction.error === null ?
-      readName(event.target) :
+    const name = interaction.error === null && isInputElement(event.target) ?
+      event.target.value.trim() || null :
       null;
     if (name !== null && name !== view.label) {
       emitDataEvent(this.#host, "jolly-rename", { id: view.id, name });
@@ -119,12 +119,4 @@ export class TreeRenameController {
       this.#options.focusRow(interaction.id);
     }
   }
-}
-
-function readName(
-  target: EventTarget | null
-): string | null {
-  const name = isInputElement(target) ? target.value.trim() : "";
-
-  return name === "" ? null : name;
 }

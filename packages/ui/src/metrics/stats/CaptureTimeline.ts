@@ -253,7 +253,11 @@ export class CaptureTimelineElement extends LitElement {
     box: TimelineBox
   ): TemplateResult {
     const { span } = box;
-    const title = `${span.name} · ${formatMilliseconds(span.duration)}${describeArgs(span.args)}`;
+    const args = Object.entries(span.args ?? {})
+      .filter(([, value]) => value !== "")
+      .map(([key, value]) => `\n${key}: ${typeof value === "number" ? formatMilliseconds(value) : value}`)
+      .join("");
+    const title = `${span.name} · ${formatMilliseconds(span.duration)}${args}`;
     const left = (box.left * 100).toFixed(2);
     const width = (box.width * 100).toFixed(2);
     const top = `calc(var(--jolly-row-height, 20px) * ${box.depth})`;
@@ -281,7 +285,7 @@ export class CaptureTimelineElement extends LitElement {
   };
 
   readonly #onStripKey = (event: KeyboardEvent): void => {
-    const moves: Record<string, number> = {
+    const moves: Partial<Record<string, number>> = {
       ArrowLeft: this.selected - 1,
       ArrowRight: this.selected + 1,
       Home: 0,
@@ -293,19 +297,6 @@ export class CaptureTimelineElement extends LitElement {
       this.select(target);
     }
   };
-}
-
-function describeArgs(
-  args: Readonly<Record<string, number | string>> | undefined
-): string {
-  if (args === undefined) {
-    return "";
-  }
-
-  return Object.entries(args)
-    .filter(([, value]) => value !== "")
-    .map(([key, value]) => `\n${key}: ${typeof value === "number" ? formatMilliseconds(value) : value}`)
-    .join("");
 }
 
 declare global {

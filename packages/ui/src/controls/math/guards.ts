@@ -9,6 +9,7 @@ import type {
 } from "./types.ts";
 
 // CONSTANTS
+const kPairs: readonly Vector2Pair[] = ["xy", "xz", "yz"];
 const kPairAxes: readonly string[] = ["x", "y", "z"];
 const kVec2Axes: readonly string[] = ["x", "y"];
 const kVec3Axes: readonly string[] = ["x", "y", "z"];
@@ -48,13 +49,11 @@ export function parseVec2Pair(
     return null;
   }
 
-  const axes = kPairAxes.filter(
-    (axis) => typeof Reflect.get(value, axis) === "number"
-  );
+  const axes = kPairAxes
+    .filter((axis) => typeof Reflect.get(value, axis) === "number")
+    .join("");
 
-  return axes.length === 2
-    ? axes.join("") as Vector2Pair
-    : null;
+  return kPairs.find((pair) => pair === axes) ?? null;
 }
 
 export function isTransformLike(

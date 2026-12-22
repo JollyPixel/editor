@@ -162,7 +162,7 @@ export class Transform extends LitElement {
   }
 
   protected override willUpdate(
-    changed: PropertyValues
+    changed: PropertyValues<this>
   ): void {
     if (
       this.labelPosition !== "top" &&

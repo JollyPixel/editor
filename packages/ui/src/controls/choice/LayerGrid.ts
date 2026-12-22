@@ -44,7 +44,7 @@ interface LayerGridStroke {
 }
 
 // CONSTANTS
-const kDirections: Record<string, LayerGridDirection> = {
+const kDirections: Partial<Record<string, LayerGridDirection>> = {
   ArrowLeft: "left",
   ArrowRight: "right",
   ArrowUp: "up",

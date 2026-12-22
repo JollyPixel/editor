@@ -150,14 +150,27 @@ export class DockLayoutDragController {
         }
       },
       onPreview: (result) => {
-        if (frame !== null) {
-          moveWithin(
-            frame,
-            startX + result.x - originX,
-            startY + result.y - originY,
-            measureFrame(frame)
-          );
+        if (frame === null) {
+          return;
         }
+
+        const view = frame.ownerDocument.defaultView;
+        const wanted = {
+          x: startX + result.x - originX,
+          y: startY + result.y - originY
+        };
+        const { x, y } = view === null ?
+          wanted :
+          clampToViewport({
+            ...wanted,
+            rect: measureFrame(frame),
+            viewport: {
+              width: view.innerWidth,
+              height: view.innerHeight
+            }
+          });
+        frame.x = x;
+        frame.y = y;
       },
       onCommit: (result) => {
         const target = result.zone === null ?
@@ -209,29 +222,4 @@ export class DockLayoutDragController {
       }
     });
   }
-}
-
-function moveWithin(
-  frame: Floating,
-  x: number,
-  y: number,
-  size: ViewportRect
-): void {
-  const view = frame.ownerDocument.defaultView;
-  const position = view === null ?
-    {
-      x,
-      y
-    } :
-    clampToViewport({
-      x,
-      y,
-      rect: size,
-      viewport: {
-        width: view.innerWidth,
-        height: view.innerHeight
-      }
-    });
-  frame.x = position.x;
-  frame.y = position.y;
 }

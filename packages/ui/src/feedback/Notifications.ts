@@ -60,7 +60,10 @@ export class Notifications extends LitElement {
     this.addEventListener("pointerleave", () => this.#queue.current?.resume());
     this.addEventListener("focusin", () => this.#queue.current?.pause());
     this.addEventListener("focusout", (event) => {
-      if (!this.contains(event.relatedTarget as Node | null)) {
+      const { relatedTarget } = event;
+      const staysInside = relatedTarget instanceof Node &&
+        this.contains(relatedTarget);
+      if (!staysInside) {
         this.#queue.current?.resume();
       }
     });

@@ -45,20 +45,12 @@ export class FieldBinding<TValue> {
     event: Event,
     last: boolean
   ): void {
-    const detail = readDetail<unknown>(event);
-    if (!carriesValue<TValue>(detail)) {
+    const detail = readDetail<JollyChangeDetail<TValue>>(event);
+    if (typeof detail !== "object" || detail === null || !("value" in detail)) {
       return;
     }
 
     this.#source.write(detail.value, last);
     this.#host.requestUpdate();
   }
-}
-
-function carriesValue<TValue>(
-  detail: unknown
-): detail is JollyChangeDetail<TValue> {
-  return typeof detail === "object" &&
-    detail !== null &&
-    "value" in detail;
 }

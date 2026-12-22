@@ -14,19 +14,6 @@ export interface LocalStorageAdapterOptions {
   resolve?: () => StorageLike | undefined;
 }
 
-function resolveGlobalStorage(): StorageLike | undefined {
-  return globalThis.localStorage;
-}
-
-function isStorageLike(
-  value: unknown
-): value is StorageLike {
-  return typeof value === "object" &&
-    value !== null &&
-    "getItem" in value &&
-    typeof value.getItem === "function";
-}
-
 export class LocalStorageAdapter implements StorageAdapter {
   #fallback = new MemoryStorageAdapter();
   #storage: StorageLike | null = null;
@@ -34,11 +21,11 @@ export class LocalStorageAdapter implements StorageAdapter {
   constructor(
     options: LocalStorageAdapterOptions = {}
   ) {
-    const { resolve = resolveGlobalStorage } = options;
+    const { resolve = () => globalThis.localStorage } = options;
 
     try {
       const storage = resolve();
-      this.#storage = isStorageLike(storage) ? storage : null;
+      this.#storage = typeof storage?.getItem === "function" ? storage : null;
     }
     catch {
       this.#storage = null;

@@ -22,7 +22,7 @@ export interface ButtonGroupDefaults {
 }
 
 // CONSTANTS
-const kArrowSteps: Record<string, number> = {
+const kArrowSteps: Partial<Record<string, number>> = {
   ArrowRight: 1,
   ArrowDown: 1,
   ArrowLeft: -1,

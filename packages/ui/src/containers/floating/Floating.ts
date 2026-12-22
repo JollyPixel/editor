@@ -7,6 +7,7 @@ import {
 import {
   LitElement,
   html,
+  type PropertyValues,
   type TemplateResult
 } from "lit";
 import {
@@ -205,7 +206,7 @@ export class Floating extends LitElement {
   }
 
   protected override updated(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (
       changed.has("x") ||

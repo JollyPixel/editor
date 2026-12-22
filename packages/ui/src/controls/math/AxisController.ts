@@ -57,7 +57,10 @@ export class AxisController {
     options: AxisControllerOptions
   ) {
     this.#options = options;
-    this.#colorStyle = buildColorStyle(options);
+    this.#colorStyle = [
+      options.colorVar ? `--jolly-axis-color: var(${options.colorVar})` : "",
+      options.textColorVar ? `--jolly-axis-text-color: var(${options.textColorVar})` : ""
+    ].filter(Boolean).join("; ") || null;
     this.#draft = new DraftController<number>(host);
     this.#input = new NumericInputController(host, {
       draft: this.#draft,
@@ -120,19 +123,4 @@ export class AxisController {
       </span>
     `;
   }
-}
-
-function buildColorStyle(
-  options: AxisControllerOptions
-): string | null {
-  const { colorVar, textColorVar } = options;
-  const declarations: string[] = [];
-  if (colorVar) {
-    declarations.push(`--jolly-axis-color: var(${colorVar})`);
-  }
-  if (textColorVar) {
-    declarations.push(`--jolly-axis-text-color: var(${textColorVar})`);
-  }
-
-  return declarations.length === 0 ? null : declarations.join("; ");
 }

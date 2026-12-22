@@ -313,20 +313,14 @@ function matchesComponents(
     }
   }
 
-  return ownKeyCount(current) === count;
-}
-
-function ownKeyCount(
-  record: object
-): number {
-  let count = 0;
-  for (const key in record) {
-    if (Object.hasOwn(record, key)) {
-      count++;
+  let ownKeys = 0;
+  for (const key in current) {
+    if (Object.hasOwn(current, key)) {
+      ownKeys++;
     }
   }
 
-  return count;
+  return ownKeys === count;
 }
 
 function applyBounds<TValue>(

@@ -171,7 +171,8 @@ export class TreeRowView {
       this.swatchPosition === state.swatchPosition &&
       this.reorderable === state.reorderable &&
       this.flash === state.flash &&
-      sameMatch(this.match, state.match) &&
+      this.match?.start === state.match?.start &&
+      this.match?.end === state.match?.end &&
       sameSwatch(this.swatch, node.swatch) &&
       sameBadges(this.badges, node.badges ?? kNoBadges);
   }
@@ -189,17 +190,6 @@ function sameAvatar(
     left.color === right.color &&
     left.image === right.image &&
     left.presence === right.presence;
-}
-
-function sameMatch(
-  left: Readonly<SearchMatch> | null,
-  right: Readonly<SearchMatch> | null
-): boolean {
-  if (left === null || right === null) {
-    return left === right;
-  }
-
-  return left.start === right.start && left.end === right.end;
 }
 
 function sameRails(

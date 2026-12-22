@@ -36,6 +36,7 @@ export class LazyTemplate {
         throw error;
       }
     );
+
     await this.#loading;
     await this.#host.updateComplete;
   }
@@ -44,6 +45,7 @@ export class LazyTemplate {
     tag: TTag
   ): Promise<HTMLElementTagNameMap[TTag]> {
     await this.ready();
+
     const element = this.#host.renderRoot.querySelector(tag);
     if (element === null) {
       throw new Error(`LazyTemplate: <${tag}> is not rendered.`);

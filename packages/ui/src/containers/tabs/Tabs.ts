@@ -3,6 +3,7 @@ import {
   LitElement,
   html,
   nothing,
+  type PropertyValues,
   type TemplateResult
 } from "lit";
 import {
@@ -142,24 +143,43 @@ export class Tabs extends LitElement {
     const selected = tab.value === this.value;
     const line = this.variant === "line";
     const compact = tab.iconOnly || line;
+    const failed = tab.status === "failed";
+    const modifiedMarker = tab.modified ? kModifiedMarker : nothing;
+    const detachedCorner = tab.detached ? kDetachedCorner : nothing;
     const icon = tab.icon === "" ?
       nothing :
       html`
         <span class="icon-slot"><jolly-icon class="icon" name=${tab.icon} aria-hidden="true"></jolly-icon>${
-          iconMarkers(tab)
+          modifiedMarker
+        }${
+          failed ? kFailedCorner : detachedCorner
         }</span>
       `;
     const text = compact ?
       nothing :
       html`<span class="text">${tab.label}</span>`;
-    const marker = tab.icon === "" ? tabMarker(tab) : nothing;
+    const textMarker = failed ? kFailedMarker : modifiedMarker;
+    const marker = tab.icon === "" ? textMarker : nothing;
     const dragging = tab === this._dragging;
     const detaching = dragging && this._detaching;
+    const part = [
+      "tab",
+      selected ? "tab-selected" : "",
+      dragging ? "tab-dragging" : "",
+      detaching ? "tab-detaching" : "",
+      tab.detached ? "tab-detached" : ""
+    ].filter(Boolean).join(" ");
+    const description = [
+      kStatusDescriptions[tab.status],
+      tab.modified ? kModifiedDescription : null,
+      tab.detached ? kDetachedDescription : null
+    ].filter(Boolean).join(", ");
+    const title = tab.tooltip || (tab.iconOnly ? tab.label : nothing);
 
     return html`
       <div
         class="item"
-        part=${tabParts(selected, dragging, detaching, tab.detached)}
+        part=${part}
         ?data-marked=${marker !== nothing}
         ?data-closable=${tab.closable}
         ?data-action=${tab.action !== ""}
@@ -177,11 +197,11 @@ export class Tabs extends LitElement {
           aria-controls=${this.#panelId(index)}
           aria-selected=${String(selected)}
           aria-label=${compact ? tab.label : nothing}
-          aria-description=${tabDescription(tab)}
+          aria-description=${description || nothing}
           aria-busy=${tab.status === "busy" ? "true" : nothing}
           aria-disabled=${tab.disabled ? "true" : nothing}
           tabindex=${selected ? "0" : "-1"}
-          title=${tabTitle(tab, line)}
+          title=${line ? nothing : title}
           data-index=${index}
           @click=${this.#onSelect}
           @dblclick=${this.#onDoubleClick}
@@ -193,7 +213,14 @@ export class Tabs extends LitElement {
           nothing :
           html`<span class="badge" part="badge">${tab.badge}</span>`
         }${tab.closable ? nothing : marker}</button>
-        ${line ? lineTip(tab) : nothing}
+        ${line ? html`
+          <span class="tip" part="tip" aria-hidden="true">
+            <span class="tip-label">${tab.label}</span>${tab.tooltip === "" ?
+              nothing :
+              html`<span class="tip-detail">${tab.tooltip}</span>`
+            }
+          </span>
+        ` : nothing}
         ${tab.status === "busy" ? kLoadingLine : nothing}
         ${tab.action === "" ? nothing : html`
           <span class="action-anchor"><button
@@ -224,7 +251,7 @@ export class Tabs extends LitElement {
   }
 
   protected override willUpdate(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     this.#refreshTabs();
     if (changed.has("value") || changed.has("_tabs")) {
@@ -573,96 +600,10 @@ export class Tabs extends LitElement {
   }
 }
 
-function tabParts(
-  selected: boolean,
-  dragging: boolean,
-  detaching: boolean,
-  detached: boolean
-): string {
-  const parts = ["tab"];
-  if (selected) {
-    parts.push("tab-selected");
-  }
-  if (dragging) {
-    parts.push("tab-dragging");
-  }
-  if (detaching) {
-    parts.push("tab-detaching");
-  }
-  if (detached) {
-    parts.push("tab-detached");
-  }
-
-  return parts.join(" ");
-}
-
 function tabIndex(
   target: EventTarget | null
 ): number {
   return isButtonElement(target) ? Number(target.dataset.index) : -1;
-}
-
-function tabTitle(
-  tab: Tab,
-  line: boolean
-): string | typeof nothing {
-  if (line) {
-    return nothing;
-  }
-
-  return tab.tooltip || (tab.iconOnly ? tab.label : nothing);
-}
-
-function lineTip(
-  tab: Tab
-): TemplateResult {
-  const detail = tab.tooltip === "" ?
-    nothing :
-    html`<span class="tip-detail">${tab.tooltip}</span>`;
-
-  return html`
-    <span class="tip" part="tip" aria-hidden="true">
-      <span class="tip-label">${tab.label}</span>${detail}
-    </span>
-  `;
-}
-
-function tabMarker(
-  tab: Tab
-): TemplateResult | typeof nothing {
-  if (tab.status === "failed") {
-    return kFailedMarker;
-  }
-
-  return tab.modified ? kModifiedMarker : nothing;
-}
-
-function iconMarkers(
-  tab: Tab
-): TemplateResult {
-  return html`${tab.modified ? kModifiedMarker : nothing}${iconCorner(tab)}`;
-}
-
-function iconCorner(
-  tab: Tab
-): TemplateResult | typeof nothing {
-  if (tab.status === "failed") {
-    return kFailedCorner;
-  }
-
-  return tab.detached ? kDetachedCorner : nothing;
-}
-
-function tabDescription(
-  tab: Tab
-): string | typeof nothing {
-  const descriptions = [
-    kStatusDescriptions[tab.status],
-    tab.modified ? kModifiedDescription : null,
-    tab.detached ? kDetachedDescription : null
-  ].filter((description) => description !== null);
-
-  return descriptions.length === 0 ? nothing : descriptions.join(", ");
 }
 
 declare global {

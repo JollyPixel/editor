@@ -38,9 +38,9 @@ export function provideFieldLocks(
   const listeners = new Set<FieldLocksListener>();
 
   function listener(
-    event: Event
+    event: CustomEvent<FieldLocksRequest>
   ): void {
-    const { detail } = event as CustomEvent<FieldLocksRequest>;
+    const { detail } = event;
     detail.source = read();
     detail.subscribe = (subscriber) => {
       listeners.add(subscriber);
@@ -64,4 +64,10 @@ export function provideFieldLocks(
       listeners.clear();
     }
   };
+}
+
+declare global {
+  interface HTMLElementEventMap {
+    "jolly-field-locks-request": CustomEvent<FieldLocksRequest>;
+  }
 }

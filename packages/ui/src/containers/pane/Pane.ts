@@ -3,6 +3,7 @@ import {
   LitElement,
   html,
   nothing,
+  type PropertyValues,
   type TemplateResult
 } from "lit";
 import {
@@ -302,7 +303,7 @@ export class PaneElement extends LitElement {
   }
 
   protected override willUpdate(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (changed.has("fieldLocks")) {
       this.#fieldLocksProvider?.notify();
@@ -319,7 +320,7 @@ export class PaneElement extends LitElement {
   }
 
   protected override updated(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (
       changed.has("disabled") &&
@@ -530,9 +531,16 @@ export class PaneElement extends LitElement {
     if (
       event.button !== 0 ||
       !this.movable ||
-      this.grouped ||
-      isInteractiveTarget(event)
+      this.grouped
     ) {
+      return;
+    }
+
+    const path = event.composedPath();
+    const pressesControl = path
+      .slice(0, path.indexOf(this._header))
+      .some((node) => node instanceof Element && node.matches(kInteractive));
+    if (pressesControl) {
       return;
     }
 
@@ -652,21 +660,6 @@ function contentBottom(
   }
 
   return bottom === Number.NEGATIVE_INFINITY ? rect.bottom : bottom;
-}
-
-function isInteractiveTarget(
-  event: PointerEvent
-): boolean {
-  for (const node of event.composedPath()) {
-    if (node === event.currentTarget) {
-      return false;
-    }
-    if (node instanceof Element && node.matches(kInteractive)) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 declare global {

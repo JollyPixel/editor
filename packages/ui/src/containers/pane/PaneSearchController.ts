@@ -81,7 +81,10 @@ export class PaneSearchController implements ReactiveController {
       query: query.text
     });
     if (!query.isEmpty && this.#result.participants > 0) {
-      this.#options.announce(matchesMessage(this.#result.matches));
+      const { matches } = this.#result;
+      this.#options.announce(
+        `${matches === 0 ? "No" : matches} ${matches === 1 ? "match" : "matches"}`
+      );
     }
     this.#host.requestUpdate();
   }
@@ -107,32 +110,17 @@ export class PaneSearchController implements ReactiveController {
   #onKeyDown = (
     event: KeyboardEvent
   ) => {
+    const isFindChord = (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "f";
     if (
+      isFindChord &&
       this.#options.enabled() &&
-      !event.defaultPrevented &&
-      isFindChord(event)
+      !event.defaultPrevented
     ) {
       event.preventDefault();
       void this.open();
     }
   };
-}
-
-function isFindChord(
-  event: KeyboardEvent
-): boolean {
-  return (event.ctrlKey || event.metaKey) &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === "f";
-}
-
-function matchesMessage(
-  count: number
-): string {
-  if (count === 0) {
-    return "No matches";
-  }
-
-  return count === 1 ? "1 match" : `${count} matches`;
 }

@@ -93,7 +93,7 @@ export class Easing extends JollyField<EasingJSON> {
     a: EasingJSON,
     b: EasingJSON
   ): boolean {
-    return sameEasing(a, b);
+    return EasingCurve.from(a).equals(EasingCurve.from(b));
   }
 
   protected renderValue(): TemplateResult {
@@ -211,14 +211,7 @@ function easingHasChanged(
     return next !== previous;
   }
 
-  return !sameEasing(next, previous);
-}
-
-function sameEasing(
-  a: EasingJSON,
-  b: EasingJSON
-): boolean {
-  return EasingCurve.from(a).equals(EasingCurve.from(b));
+  return !EasingCurve.from(next).equals(EasingCurve.from(previous));
 }
 
 declare global {

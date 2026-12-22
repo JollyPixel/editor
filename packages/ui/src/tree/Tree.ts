@@ -3,6 +3,7 @@ import {
   LitElement,
   html,
   nothing,
+  type PropertyValues,
   type TemplateResult
 } from "lit";
 import {
@@ -285,7 +286,7 @@ export class Tree<TData = unknown> extends LitElement
   }
 
   protected override willUpdate(
-    changed: Map<string, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (changed.has("expanded")) {
       this.#expandedIds = new Set(this.expanded);
@@ -534,10 +535,7 @@ export class Tree<TData = unknown> extends LitElement
   protected override updated(
     changed: Map<string, unknown>
   ): void {
-    if (
-      changed.has("_interaction") &&
-      this._interaction.kind === "renaming"
-    ) {
+    if (changed.has("_interaction") && this._interaction.kind === "renaming") {
       this.#focus.focusRenameField();
     }
   }

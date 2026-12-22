@@ -124,8 +124,18 @@ export function applyChannel(
   switch (channel) {
     case "r":
     case "g":
-    case "b":
-      return applyRgbChannel(point, channel, bounded, space);
+    case "b": {
+      const rgb = space.toRgb(point);
+      const next: RGBA = {
+        r: Math.round(rgb.r * kByte) / kByte,
+        g: Math.round(rgb.g * kByte) / kByte,
+        b: Math.round(rgb.b * kByte) / kByte,
+        a: point.a,
+        [channel]: bounded / kByte
+      };
+
+      return space.fromRgb(next, point);
+    }
     case "h":
     case "s":
     case "l":
@@ -140,22 +150,4 @@ export function applyChannel(
         a: bounded / kPercent
       };
   }
-}
-
-function applyRgbChannel(
-  point: HSVA,
-  channel: "r" | "g" | "b",
-  value: number,
-  space: HueSpace
-): HSVA {
-  const rgb = space.toRgb(point);
-  const next: RGBA = {
-    r: Math.round(rgb.r * kByte) / kByte,
-    g: Math.round(rgb.g * kByte) / kByte,
-    b: Math.round(rgb.b * kByte) / kByte,
-    a: point.a,
-    [channel]: value / kByte
-  };
-
-  return space.fromRgb(next, point);
 }

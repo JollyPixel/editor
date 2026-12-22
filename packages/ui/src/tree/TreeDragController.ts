@@ -141,6 +141,7 @@ export class TreeDragController<TData> implements ReactiveController {
     id: string
   ): void {
     if (
+      !(event.currentTarget instanceof HTMLElement) ||
       !this.#options.reorderable() ||
       !this.#options.rowDrag() ||
       event.button !== 0 ||
@@ -152,7 +153,7 @@ export class TreeDragController<TData> implements ReactiveController {
     const selected = this.#options.selected();
     const movedIds = selected.includes(id) ? selected : [id];
     this.#beginPointerDrag(event, movedIds, {
-      element: event.currentTarget as HTMLElement,
+      element: event.currentTarget,
       threshold: kRowDragThreshold
     });
   }
