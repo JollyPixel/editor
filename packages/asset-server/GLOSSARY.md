@@ -1,9 +1,9 @@
 # Asset server glossary
 
 This glossary defines the vocabulary for turning asset events into live state,
-stored content, and catalog records. Asset identity comes from the
-[asset glossary](../asset/GLOSSARY.md). Event storage and ordering come from
-the [event-store glossary](../event-store/GLOSSARY.md).
+stored content, and catalog records. Asset identity comes from
+`@jolly-pixel/asset`. Event storage and ordering come from
+`@jolly-pixel/event-store`.
 
 ## Terms
 
@@ -83,8 +83,7 @@ when an asset room opens and released after the room is evicted.
 ### Replay
 
 Reading an asset's events in order to rebuild live state or a projection.
-Replay begins at the newest usable
-[checkpoint](../event-store/GLOSSARY.md#checkpoint).
+Replay begins at the newest usable checkpoint.
 
 ### Fold
 
@@ -120,9 +119,8 @@ there. Differences made outside the backend become lifecycle events.
 
 ### Restore
 
-Appending an update whose content is the content of a
-[tagged](../event-store/GLOSSARY.md#tag) event. The asset keeps its path and
-its history.
+Appending an update whose content is the content of a tagged event. The asset
+keeps its path and its history.
 
 ### Replace
 
@@ -154,10 +152,10 @@ instead and accepts no command.
 
 - Use **backend** for the asset core, which has no networking. Use **server**
   only for something that owns a network `Server`, such as `AssetServer`.
-- Use the [asset glossary](../asset/GLOSSARY.md) for **asset**, **asset ID**,
-  **asset kind**, and **asset catalog**.
-- Use the [event-store glossary](../event-store/GLOSSARY.md) for **event**,
-  **actor**, **event stream**, and **checkpoint**.
+- Use **asset**, **asset ID**, **asset kind**, and **asset catalog** as
+  `@jolly-pixel/asset` defines them.
+- Use **event**, **actor**, **event stream**, and **checkpoint** as
+  `@jolly-pixel/event-store` defines them.
 - Use **lifecycle event** for changes to the asset itself and **domain event**
   for changes inside its kind-specific state.
 - Use **replay** for reading history, **fold** for applying it, and

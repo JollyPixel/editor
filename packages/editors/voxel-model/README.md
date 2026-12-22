@@ -6,7 +6,7 @@ Voxel model and animation editor
 
 ## 📌 About
 
-Private editor workspace for [`@jolly-pixel/asset.voxel-model`][asset-voxel-model] models, booted through [`@jolly-pixel/editor.host`][editor-host].
+Private editor workspace for `@jolly-pixel/asset.voxel-model` models, booted through `@jolly-pixel/editor.host`.
 
 The package exports a read-only model viewer from `src/viewer/` and the `VoxelModel` scene component from `src/sceneComponents/` (`@jolly-pixel/editor.voxel-model/scene`). The component draws the model with the pixel-art texture the model links. The component definition and `ModelPrototype`, which builds the model, come from `@jolly-pixel/asset.voxel-model/runtime`, which also gives a game the component and its loader.
 
@@ -38,5 +38,3 @@ MIT
 <!-- Reference-style links for DRYness -->
 
 [contributing]: ../../../CONTRIBUTING.md
-[asset-voxel-model]: ../../assets/voxel-model/README.md
-[editor-host]: ../host/README.md

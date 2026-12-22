@@ -96,6 +96,6 @@ const batch = runtime.world.assetCoordinator.loadBatch(
 await batch.done;
 ```
 
-Each batch owns its totals, failures, status, and completion promise. The asset
-package's [`AssetLoadBatch` reference](../../../asset/docs/api/runtime/AssetLoadBatch.md)
-describes retries and overlapping batches.
+Each batch owns its totals, failures, status, and completion promise. It
+is an `AssetLoadBatch` from `@jolly-pixel/asset`, which documents retries and
+overlapping batches.

@@ -139,7 +139,7 @@ pnpm --filter @jolly-pixel/loop bench
 ```
 
 Use `-- --list` to inspect the suites. Filtering and measurement rules are
-documented by [`@jolly-pixel/bench`](../bench/README.md).
+documented by `@jolly-pixel/bench`.
 
 ## ✨ Contributors guide
 

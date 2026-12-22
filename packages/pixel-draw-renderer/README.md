@@ -68,7 +68,7 @@ await img.decode();
 manager.texture = img;
 ```
 
-> See [`@jolly-pixel/editor.pixel-art`](../editors/pixel-art) for the UI layer (a Lit-based toolbar panel driving `PixelArtCanvas`) and its `examples/` demo (painting a live Three.js texture).
+> See `@jolly-pixel/editor.pixel-art` for the UI layer (a Lit-based toolbar panel driving `PixelArtCanvas`) and its `examples/` demo (painting a live Three.js texture).
 
 ### Modes
 
@@ -206,7 +206,7 @@ pnpm --filter @jolly-pixel/pixel-draw.renderer bench:browser
 ```
 
 Use `-- --list` to inspect the headless suites. Filtering and measurement rules
-are documented by [`@jolly-pixel/bench`](../bench/README.md).
+are documented by `@jolly-pixel/bench`.
 
 ## Contributors Guide
 
