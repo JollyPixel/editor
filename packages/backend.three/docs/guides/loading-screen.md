@@ -85,7 +85,7 @@ properties inherit through the loading element's shadow root.
 | `--jolly-loading-error-background` | `#cfd8dc` |
 | `--jolly-loading-error-text-color` | `#182024` |
 
-The [`jolly-loading` API](../../../ui/docs/api/feedback/loading.md) documents
+The [`jolly-loading` API](../../../ui/docs/api/feedback/status.md#jolly-loading) documents
 the underlying element's properties and methods.
 
 ## Start without a screen

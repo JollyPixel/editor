@@ -1,117 +1,103 @@
-# `Pane` facade
+# Facade panes
 
-`Pane` creates a `jolly-pane` and is the entry point of the facade. It is a
-[container](./builders.md#containers): it has every `add*()` method.
+The facade builds panels from JavaScript, without a template. Import it from
+`@jolly-pixel/ui/facade`.
+
+## `Pane`
 
 ```ts
-new Pane(options?: PaneOptions)
+import { Pane } from "@jolly-pixel/ui/facade";
 
+const pane = new Pane({ title: "Renderer" });
+pane.addBinding(settings, "opacity", { min: 0, max: 1 });
+```
+
+A pane has every [`add*()` method](./builders.md).
+
+```ts
 interface PaneOptions extends FieldLayoutOptions {
-  title?: string; // the jolly-pane heading
-  key?: string; // persistence and group identity, required to join a group
+  title?: string;
+  key?: string; // identity in a dock layout
   icon?: IconName;
   tone?: IconTone;
-  container?: HTMLElement; // mount here instead of floating
-  grow?: boolean; // fill and scroll the container, default true
-  floating?: boolean; // float inside container, see below
+  container?: HTMLElement; // default: floats under document.body
+  floating?: boolean; // float inside a dock layout container
+  grow?: boolean; // fill the container, default true
   collapsible?: boolean;
-  locked?: boolean; // keep the authored place in a dock layout
-  storageKey?: string; // persistence namespace
+  locked?: boolean; // cannot be moved in a dock layout
+  storageKey?: string; // default: page path and title
   labelWidth?: string; // --jolly-label-width
   hidden?: boolean;
   floatWidth?: number;
   floatHeight?: number;
 }
 
+// Default of every binding and note in the pane.
 interface FieldLayoutOptions {
   labelPosition?: "inline" | "top" | "auto";
   stackBelow?: number;
 }
 ```
 
-- `storageKey` defaults to the page path plus the title, so renaming the pane
-  drops what it remembered.
-- `hidden` on a floating pane is persisted, and a stored value wins.
-- `pane.fieldLocks` sets the [`FieldLockSource`](../peer/field-locks.md) of
-  the `jolly-pane`.
-- `dispose()` removes the pane, its window and the scope it created.
-
-## Floating and mounted panes
-
-Without `container`, the pane floats under `document.body`:
-
-```text
-document.body
-└── jolly-scope
-    └── jolly-floating
-        └── jolly-pane
-```
-
-- `pane.element` is the `jolly-floating`.
-- The scope sets `--jolly-label-width` to `labelWidth`, default `16ch`.
-
-With `container`, only the `jolly-pane` is appended:
-
-- `pane.element` is the `jolly-pane`.
-- The container must already be under a
-  [theme scope](../../guides/theming-and-density.md).
-- `--jolly-label-width` defaults to `auto` there. Pass `labelWidth` to align
-  the value columns.
-
-```ts
-const pane = new Pane({
-  title: "Inspector",
-  container: document.querySelector("#inspector"),
-  grow: false
-});
-```
-
-## Field layout
-
-`labelPosition` and `stackBelow` become the default of every binding and note
-in the pane, folders included. Options given to `addBinding()` or `addNote()`
-win. See [label position](../field/shared-field-api.md#label-position).
-
-```ts
-const pane = new Pane({
-  title: "Inspector",
-  labelPosition: "auto",
-  stackBelow: 220
-});
-```
-
-## Floating inside a dock layout
-
-A pane floating under `document.body` belongs to no layout and cannot be
-docked. Pass the layout as `container` with `floating`:
-
-```ts
-const pane = new Pane({
-  title: "Performance",
-  key: "performance",
-  container: document.querySelector("jolly-dock-layout"),
-  floating: true
-});
-```
-
-- The layout adopts the window on its next sync and stores its geometry.
-- The window docks into any dock or group, addressed by `key`.
-- Docking removes the window, so `pane.element` can be detached. `hidden` and
-  `dispose()` act on the current window, or on the `jolly-pane` while docked.
+- A pane with a `container` needs a [`jolly-scope`](../theme/scope.md) around
+  it. A floating one creates its own.
+- `pane.element` is the `jolly-pane`, or its `jolly-floating` window.
+- `pane.fieldLocks` takes a [`FieldLockSource`](../peer/marks.md#field-locks).
+- To make a floating pane dockable, pass the `jolly-dock-layout` as
+  `container`, with `floating: true` and a `key`.
 
 ## `FacadeHost`
 
-Adds builders inside an element the facade did not create, such as a pane
-authored in HTML.
+Adds builders to an element you authored in HTML.
 
 ```ts
-new FacadeHost(element: HTMLElement)
-FacadeHost.query(selector: string, root?: ParentNode): FacadeHost
-
 const host = FacadeHost.query("jolly-pane[key=general]");
 const folder = host.addFolder({ title: "Performance" });
 ```
 
-- Several hosts can contribute to one element.
-- `dispose()` disposes what the host added and leaves the element.
-- `query()` throws when the selector matches nothing.
+- `new FacadeHost(element)` takes the element itself.
+- `query(selector, root?)` throws when nothing matches.
+- `dispose()` removes what the host added and keeps the element.
+
+## `DockFacade`
+
+Adds panes to a `jolly-dock` authored in HTML.
+
+```ts
+const dock = DockFacade.query("#tools");
+const pane = new Pane({
+  title: "Inspector",
+  container: dock.element
+});
+dock.sync();
+```
+
+```ts
+interface DockFacade {
+  readonly element: Dock;
+  hidden: boolean;
+  sync(): void; // call it after adding panes
+}
+```
+
+`DockFacade.from(element)` and `DockFacade.query(selector, root?)` throw when
+the dock is missing or outside a loaded `jolly-dock-layout`.
+
+## `createExamplePane()`
+
+Sets up the tools dock of an example page, with a page switcher and theme
+controls, and returns the pane to fill. F3 toggles the dock.
+
+```ts
+const pane = createExamplePane({
+  title: "Block Shapes",
+  examples: {
+    Home: "/",
+    "Block Shapes": "/shapes/"
+  },
+  storageKey: "voxel-renderer-examples"
+});
+```
+
+It uses the `jolly-dock` with id `tools`, or creates one. The page needs a
+`jolly-dock-layout` or a `jolly-scope`.

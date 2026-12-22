@@ -1,124 +1,99 @@
-# Theme exports and tokens
+# Theme tokens and helpers
 
-## Styles
+## Tokens
 
-- `themeStyles`: theme, density and scale tokens, the font and the host
-  selectors, in one Lit `CSSResult`.
-- `themeTokens`, `densityTokens`, `scaleTokens`: the parts on their own.
-- `ensureFontFace()` registers the bundled Roboto Mono face. `fontFaceCss` is
-  its CSS.
+Override them on a `jolly-scope` or below:
 
-## Types
-
-```ts
-type ThemeMode = "light" | "dark" | "auto";
-type Density = "compact" | "default" | "comfortable";
-type ResolvedThemeMode = "light" | "dark";
-
-const THEME_MODES: readonly ThemeMode[]; // frozen, in this order
-const DENSITIES: readonly Density[];
-```
-
-## Reading tokens
-
-### `resolveThemeToken(host: HTMLElement, name: string, fallback?: string): string`
-
-The resolved value of a custom property.
-
-### `resolveThemeColor(host: HTMLElement, name: string, fallback?: string): string`
-
-A token resolved to a colour, for canvas use.
-
-### `resolveCssColor(host: HTMLElement, value: string, fallback?: string): string`
-
-Resolves a CSS colour value, such as `light-dark()` or `var()`, for canvas
-use.
-
-## Following the page theme
-
-An element that declares tokens of its own stops inheriting the scope around
-it, and one appended to `document.body` never inherited one. These helpers
-resolve the page theme for it. `jolly-dialog` and the facade's floating `Pane`
-already use them.
-
-### `ambientThemeMode(element: Element): ResolvedThemeMode | null`
-
-The surrounding scope's theme, then the page's scope host, then `null` when
-the page picked no side.
-
-### `resolveAmbientTheme(element: Element): ResolvedThemeMode`
-
-`ambientThemeMode()`, or the system colour scheme.
-
-### `adoptAmbientTheme(element: Element, adopted: ResolvedThemeMode | null): ResolvedThemeMode | null`
-
-Sets the element's `theme` attribute to its ambient theme, or removes it, and
-returns the mode. Pass the result back on the next call, so a `theme` the
-author set is left alone.
-
-### `documentThemeMode(doc?: Document): ResolvedThemeMode | null`
-
-The page scope host's theme, for detached UI such as a floating window.
-
-### `AmbientThemeController`
-
-```ts
-new AmbientThemeController(host, options?: AmbientThemeControllerOptions)
-
-interface AmbientThemeControllerOptions {
-  onChange?: (mode: ResolvedThemeMode) => void;
+```css
+jolly-scope {
+  --jolly-accent-fill: #ff6600;
+  --jolly-label-width: 10ch;
 }
 ```
 
-- `follow()` adopts the ambient theme, again on every `theme` change in the
-  document, until `stop()` or disconnection.
-- With `onChange`, it reports `resolveAmbientTheme(host)` instead and leaves
-  the host's `theme` alone, system scheme changes included.
-
-### `DocumentTheme`
-
-```ts
-new DocumentTheme(doc?: Document)
-```
-
-For code outside a Lit element, such as a 3D scene.
-
-- `mode`: `documentThemeMode(doc)`, or the system colour scheme.
-- `follow(onChange)`: calls `onChange` on each change, returns a stop
-  function.
-
-## Semantic tokens
-
-- Surfaces and ink: `--jolly-surface`, `--jolly-text`, `--jolly-control-bg`,
+- Colours: `--jolly-surface`, `--jolly-text`, `--jolly-control-bg`,
   `--jolly-accent-fill`, `--jolly-danger`, `--jolly-divider`.
 - Layout: `--jolly-label-width`, `--jolly-label-max-width`,
   `--jolly-field-inset-start`, `--jolly-field-inset-end`,
   `--jolly-field-label-gap`, `--jolly-folder-indent`, `--jolly-gutter-width`,
   `--jolly-dock-size`.
-- Axes: `--jolly-axis-<axis>` for `x`, `y`, `z`, `w` is a fill under white
-  text. `--jolly-axis-<axis>-text` is the letter as ink on a surface.
-- Backdrop: `--jolly-dialog-backdrop` mixes 28% of `--jolly-dialog-header-bg`
-  into `--jolly-scrim`. A dialog redeclares it as `--jolly-scrim`.
+- Axes: `--jolly-axis-<axis>` (fill) and `--jolly-axis-<axis>-text` for `x`,
+  `y`, `z` and `w`.
+- Overlay motion: `--jolly-duration-enter`, `--jolly-duration-exit`,
+  `--jolly-easing-overlay`, `--jolly-overlay-scale`.
 
 ## Tones
 
-Seven hues: `coral`, `amber`, `lime`, `teal`, `sky`, `violet`, `pink`. Each
-has:
+Seven hues: `coral`, `amber`, `lime`, `teal`, `sky`, `violet`, `pink`.
 
-- `--jolly-tone-<name>`: ink on a surface.
-- `--jolly-tone-<name>-on-fill`: ink over an accent fill.
-- `--jolly-tone-<name>-fill`: a solid ground under white text.
+- `--jolly-tone-<name>`: text or icon on a surface.
+- `--jolly-tone-<name>-on-fill`: text or icon on an accent fill.
+- `--jolly-tone-<name>-fill`: background under white text.
 
-A glyph's default tone is set at
-[registration](../icon/registry.md#tones).
+### Toned areas
 
-## Toned areas
+A `jolly-pane` or `jolly-dialog` with a `tone`, or an icon that has one,
+recolours its header and the accent of its content. Inside,
+`--jolly-area-tone` and `--jolly-area-fill` hold the hue.
 
-A `jolly-pane` or `jolly-dialog` with a `tone`, or with an `icon` registered
-with one, is a toned area. Inside it:
+## Styles and types
 
-- `--jolly-area-tone` and `--jolly-area-fill` hold its hue.
-- `--jolly-accent-fill`, `--jolly-accent-text` and `--jolly-focus-ring`
-  resolve to that hue, so headers, folder headers, separators and
-  accent-filled controls take it.
-- An explicit `tone` wins over the icon's.
+```ts
+type ThemeMode = "light" | "dark" | "auto";
+type Density = "compact" | "default" | "comfortable";
+type ResolvedThemeMode = "light" | "dark";
+```
+
+- `THEME_MODES`, `DENSITIES`: the valid values.
+- `themeStyles`: every token as a Lit `CSSResult`, to theme your own shadow
+  root. `themeTokens`, `densityTokens` and `scaleTokens` are its parts.
+- `ensureFontFace()`: registers the bundled Roboto Mono. `fontFaceCss` is its
+  CSS.
+
+## Reading colours for a canvas
+
+```ts
+import { resolveThemeColor } from "@jolly-pixel/ui";
+
+context.fillStyle = resolveThemeColor(element, "--jolly-surface");
+```
+
+- `resolveThemeColor(host, name, fallback?)`: a token as a colour.
+- `resolveThemeToken(host, name, fallback?)`: a token as is.
+- `resolveCssColor(host, value, fallback?)`: any CSS colour, `light-dark()` and
+  `var()` included.
+
+## Following the page theme
+
+`DocumentTheme` is for code outside an element, such as a 3D scene:
+
+```ts
+import { DocumentTheme } from "@jolly-pixel/ui";
+
+const theme = new DocumentTheme();
+scene.background = backgroundFor(theme.mode);
+const stop = theme.follow((mode) => {
+  scene.background = backgroundFor(mode);
+});
+```
+
+`AmbientThemeController` is for a Lit element appended to `document.body`, which
+inherits no scope. `jolly-dialog` already uses it.
+
+```ts
+#theme = new AmbientThemeController(this);
+
+show(): void {
+  this.#theme.follow(); // until stop() or disconnection
+}
+```
+
+With an `onChange` option, it calls you with the mode instead of setting the
+`theme` attribute of the element.
+
+- `documentThemeMode(doc?)`: the page's theme, or `null` when it follows the
+  system.
+- `ambientThemeMode(element)`: the same for the scope around an element.
+- `resolveAmbientTheme(element)`: `"light"` or `"dark"`, system included.
+- `adoptAmbientTheme(element, adopted)`: sets the `theme` attribute once. Pass
+  the returned mode to the next call.

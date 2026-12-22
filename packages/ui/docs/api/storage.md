@@ -1,6 +1,7 @@
-# Storage API
+# Storage
 
-Stateful components persist through a `StorageAdapter`:
+Elements with a `storage-key` save their state through a `StorageAdapter`. Set
+their `storage` property to replace `localStorage`.
 
 ```ts
 interface StorageAdapter {
@@ -9,32 +10,20 @@ interface StorageAdapter {
 }
 ```
 
-- Keys are `<storage-key>:<name>`.
-- Components that default their `storage` share one `LocalStorageAdapter` for
-  the page.
-- An empty `storageKey` on `jolly-stats` or `jolly-theme-preferences` turns
-  persistence off.
-
 ## `LocalStorageAdapter`
 
 ```ts
-new LocalStorageAdapter(options?: LocalStorageAdapterOptions)
+import { LocalStorageAdapter } from "@jolly-pixel/ui";
 
-interface LocalStorageAdapterOptions {
-  resolve?: () => StorageLike | undefined; // default: globalThis.localStorage
-}
-
-const storage = new LocalStorageAdapter({
+const local = new LocalStorageAdapter();
+const session = new LocalStorageAdapter({
   resolve: () => sessionStorage
 });
 ```
 
-- After a storage access failure, it falls back to memory for good. The
-  shared adapter's fallback outlives any one element, so an element recreated
-  with the same key still reads what the last one wrote.
-- `persistent` tells whether writes still reach the wrapped storage.
+After a failed access, such as a full quota, it keeps values in memory.
+`persistent` is then `false`.
 
 ## `MemoryStorageAdapter`
 
-Keeps values in memory for the lifetime of the instance, for tests and
-throwaway state.
+Keeps values in memory, for tests.
