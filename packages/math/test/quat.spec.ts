@@ -1,179 +1,95 @@
 // Import Node.js Dependencies
 import { describe, test } from "node:test";
-import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
   Euler,
   Matrix4,
-  Quaternion
+  Quaternion,
+  Vector3
 } from "three";
 
 // Import Internal Dependencies
 import {
   quat,
-  type EulerLike,
-  type Quat,
   type Vec3
 } from "#src/index.ts";
-import {
-  assertClose,
-  assertSameRotation
-} from "./helpers/assertClose.ts";
-import {
-  SAMPLE_COUNT,
-  randomQuat,
-  randomVec3,
-  seededRandom,
-  threeQuaternion,
-  threeVector
-} from "./helpers/samples.ts";
-
-function expectedLookAt(
-  eye: Readonly<Vec3>,
-  target: Readonly<Vec3>,
-  up: Readonly<Vec3>
-): Quat {
-  const rotation = new Matrix4().lookAt(
-    threeVector(eye),
-    threeVector(target),
-    threeVector(up)
-  );
-
-  return new Quaternion().setFromRotationMatrix(rotation).toArray();
-}
+import { assertClose } from "./helpers/assertClose.ts";
+import { samples } from "./helpers/samples.ts";
 
 describe("quat", () => {
-  test("should multiply like three.js, even when out aliases an operand", () => {
-    const random = seededRandom();
-    for (let sample = 0; sample < SAMPLE_COUNT; sample++) {
-      const a = randomQuat(random);
-      const b = randomQuat(random);
-      const expected = new Quaternion()
-        .multiplyQuaternions(threeQuaternion(a), threeQuaternion(b))
-        .toArray();
+  test("should multiply, invert and slerp like three.js, even when out aliases an operand", () => {
+    for (const { quaternions: [a, b], alpha } of samples()) {
+      const threeA = new Quaternion(...a);
+      const threeB = new Quaternion(...b);
+      const left = quat.copy(quat.create(), a);
+      const right = quat.copy(quat.create(), b);
+      const between = quat.copy(quat.create(), a);
+      const product = threeA.clone().multiply(threeB).toArray();
 
-      assertClose(quat.multiply(b, a, b), expected);
+      assertClose(quat.multiply(left, left, b), product);
+      assertClose(quat.multiply(right, a, right), product);
+      assertClose(
+        quat.slerp(between, between, b, alpha),
+        threeA.clone().slerp(threeB, alpha).toArray(),
+        1e-7
+      );
+      assertClose(quat.invert(a, a), threeA.invert().toArray());
     }
   });
 
-  test("should invert a rotation and leave a zero quaternion at zero", () => {
-    const random = seededRandom();
-    const rotation = randomQuat(random);
-
-    assertClose(
-      quat.multiply(quat.create(), rotation, quat.invert(quat.create(), rotation)),
-      [0, 0, 0, 1]
-    );
-    assert.ok(
-      quat.invert(quat.create(), [0, 0, 0, 0]).every((value) => value === 0)
-    );
-  });
-
-  test("should slerp like three.js across the whole range", () => {
-    const random = seededRandom();
-    for (let sample = 0; sample < SAMPLE_COUNT; sample++) {
-      const a = randomQuat(random);
-      const b = randomQuat(random);
-      const alpha = random();
-      const expected = threeQuaternion(a)
-        .slerp(threeQuaternion(b), alpha)
-        .toArray();
-
-      assertClose(quat.slerp(a, a, b, alpha), expected, 1e-7);
-    }
-  });
-
-  test("should slerp along the shortest arc", () => {
-    const half = Math.SQRT1_2;
-    const from: Quat = [0, 0, 0, 1];
-    const to: Quat = [0, -half, 0, -half];
-
-    assertClose(
-      quat.slerp(quat.create(), from, to, 0.5),
-      [0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)]
-    );
-  });
-
-  test("should return a unit quaternion between nearly equal rotations", () => {
-    const from: Quat = [0, 0, 0, 1];
-    const to = quat.loadEuler(quat.create(), {
+  test("should stay finite for a zero quaternion and nearly equal rotations", () => {
+    const nearIdentity = quat.loadEuler(quat.create(), {
       x: 1e-9,
       y: 0,
       z: 0
     });
 
-    assertSameRotation(quat.slerp(quat.create(), from, to, 0.5), from);
+    assertClose(quat.invert(quat.create(), [0, 0, 0, 0]), [0, 0, 0, 0]);
+    assertClose(
+      quat.slerp(quat.create(), [0, 0, 0, 1], nearIdentity, 0.5),
+      [0, 0, 0, 1]
+    );
   });
 
-  test("should convert XYZ Euler angles both ways like three.js", () => {
-    const random = seededRandom();
-    for (let sample = 0; sample < SAMPLE_COUNT; sample++) {
-      const angles = randomVec3(random, Math.PI);
-      const expected = new Quaternion()
-        .setFromEuler(new Euler(angles[0], angles[1], angles[2], "XYZ"))
-        .toArray();
-      const quaternion = quat.loadEuler(quat.create(), {
-        x: angles[0],
-        y: angles[1],
-        z: angles[2]
-      });
-      const euler = new Euler().setFromQuaternion(
-        threeQuaternion(quaternion),
-        "XYZ"
-      );
+  test("should convert XYZ Euler angles both ways like three.js, gimbal lock included", () => {
+    const angles: Vec3[] = [
+      [0.4, Math.PI / 2, 0.3],
+      ...Array.from(samples(), ({ vectors }) => vectors[0])
+    ];
+    for (const [x, y, z] of angles) {
+      const quaternion = quat.loadEuler(quat.create(), { x, y, z });
+      const expected = new Quaternion().setFromEuler(new Euler(x, y, z, "XYZ"));
+      const euler = quat.writeEuler({ x: 0, y: 0, z: 0 }, quaternion);
+      const expectedEuler = new Euler().setFromQuaternion(expected, "XYZ");
 
-      assertClose(quaternion, expected);
-      const written = quat.writeEuler({ x: 0, y: 0, z: 0 }, quaternion);
+      assertClose(quaternion, expected.toArray());
       assertClose(
-        [written.x, written.y, written.z],
         [euler.x, euler.y, euler.z],
+        [expectedEuler.x, expectedEuler.y, expectedEuler.z],
         1e-7
       );
     }
   });
 
-  test("should put a gimbal-locked rotation on x and zero z", () => {
-    const quaternion = quat.loadEuler(quat.create(), {
-      x: 0.4,
-      y: Math.PI / 2,
-      z: 0.3
-    });
-    const euler: EulerLike = quat.writeEuler({ x: 0, y: 0, z: 0 }, quaternion);
+  test("should look at a target like three.js, degenerate views included", () => {
+    const views: [eye: Vec3, target: Vec3, up: Vec3][] = [
+      [[1, 2, 3], [1, 2, 3], [0, 1, 0]],
+      [[0, 0, 0], [0, 5, 0], [0, 1, 0]],
+      [[0, 0, 0], [0, 0, 5], [0, 0, 1]],
+      ...Array.from(samples(), ({ vectors }) => vectors)
+    ];
+    for (const [eye, target, up] of views) {
+      const expected = new Matrix4().lookAt(
+        new Vector3(...eye),
+        new Vector3(...target),
+        new Vector3(...up)
+      );
 
-    assert.ok(Math.abs(euler.y - (Math.PI / 2)) < 1e-6);
-    assert.strictEqual(euler.z, 0);
-    assertSameRotation(
-      quat.loadEuler(quat.create(), euler),
-      quaternion,
-      1e-6
-    );
-  });
-
-  test("should look at a target like three.js Matrix4.lookAt", () => {
-    const random = seededRandom();
-    for (let sample = 0; sample < SAMPLE_COUNT; sample++) {
-      const eye = randomVec3(random);
-      const target = randomVec3(random);
-      const up = randomVec3(random);
-
-      assertSameRotation(
+      assertClose(
         quat.lookAt(quat.create(), eye, target, up),
-        expectedLookAt(eye, target, up)
+        new Quaternion().setFromRotationMatrix(expected).toArray()
       );
     }
   });
-
-  for (const [title, eye, target, up] of [
-    ["the eye sits on the target", [1, 2, 3], [1, 2, 3], [0, 1, 0]],
-    ["the view is parallel to up", [0, 0, 0], [0, 5, 0], [0, 1, 0]],
-    ["the view is parallel to a z up", [0, 0, 0], [0, 0, 5], [0, 0, 1]]
-  ] satisfies [string, Vec3, Vec3, Vec3][]) {
-    test(`should fall back like three.js when ${title}`, () => {
-      assertSameRotation(
-        quat.lookAt(quat.create(), eye, target, up),
-        expectedLookAt(eye, target, up)
-      );
-    });
-  }
 });
