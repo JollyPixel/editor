@@ -14,36 +14,20 @@ import {
 
 declare const commands: CommandConsole;
 
-describe("ArgValues", () => {
-  test("a required argument is a required key", () => {
-    expect<ArgValues<[{ name: "branch"; type: "string"; required: true; }]>>()
-      .type.toBe<{ branch: string; }>();
-  });
-
-  test("an optional argument is an optional key", () => {
-    expect<ArgValues<[{ name: "branch"; type: "string"; }]>>()
-      .type.toBe<{ branch?: string; }>();
-  });
-
-  test("number and boolean arguments keep their type", () => {
-    expect<ArgValues<[
-      { name: "delta"; type: "number"; required: true; },
-      { name: "force"; type: "boolean"; }
-    ]>>().type.toBe<{ delta: number; force?: boolean; }>();
-  });
-
-  test("an enum argument narrows to its values", () => {
-    expect<ArgValues<[
-      { name: "mode"; type: "enum"; required: true; enumValues: readonly ["a", "b"]; }
-    ]>>().type.toBe<{ mode: "a" | "b"; }>();
-  });
-
-  test("a rest argument is a string", () => {
-    expect<ArgValues<[
-      { name: "to"; type: "string"; required: true; },
-      { name: "text"; type: "string"; rest: true; }
-    ]>>().type.toBe<{ to: string; text?: string; }>();
-  });
+test("ArgValues keys follow required, and values the declared type", () => {
+  expect<ArgValues<[
+    { name: "branch"; type: "string"; required: true; },
+    { name: "delta"; type: "number"; required: true; },
+    { name: "mode"; type: "enum"; required: true; enumValues: readonly ["a", "b"]; },
+    { name: "force"; type: "boolean"; },
+    { name: "text"; type: "string"; rest: true; }
+  ]>>().type.toBe<{
+    branch: string;
+    delta: number;
+    mode: "a" | "b";
+    force?: boolean;
+    text?: string;
+  }>();
 });
 
 describe("registerCommand", () => {

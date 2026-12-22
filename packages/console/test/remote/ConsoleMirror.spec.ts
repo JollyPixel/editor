@@ -1,256 +1,114 @@
 // Import Node.js Dependencies
-import {
-  afterEach,
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
 import {
   CommandConsole,
-  ConsoleMirror,
-  ConsoleServer
+  RemoteValueMissingError
 } from "#src/index.ts";
 import { complete } from "#src/search/complete.ts";
+import { run } from "../helpers/execution/run.ts";
+import {
+  bindVariables,
+  registerBroken,
+  stubCommands
+} from "../helpers/registry/stubs.ts";
+import {
+  bridge,
+  until
+} from "../helpers/remote/bridge.ts";
 
-interface FrameBrush {
-  size: number;
-  aborted: boolean;
-}
+describe("ConsoleMirror commands", () => {
+  test("run in the frame and stream their output, failures included", async(context) => {
+    const { shell, brush } = await bridge(context);
 
-interface Bridge {
-  frame: CommandConsole;
-  shell: CommandConsole;
-  brush: FrameBrush;
-  server: ConsoleServer;
-  mirror: ConsoleMirror;
-  conflicts: string[];
-}
-
-const closers: Array<() => void> = [];
-
-function frameConsole(
-  brush: FrameBrush
-): CommandConsole {
-  const commands = new CommandConsole();
-  const namespace = commands.registerNamespace("brush", {
-    description: "Voxel brush"
-  });
-  namespace.registerVariable("size", {
-    type: "number",
-    description: "Brush size",
-    get: () => brush.size,
-    set: (size) => {
-      if (size < 0) {
-        return false;
-      }
-      brush.size = Math.min(size, 16);
-
-      return undefined;
-    }
-  });
-  namespace.registerVariable("mode", {
-    type: "enum",
-    description: "Brush mode",
-    enumValues: ["build", "replace"],
-    get: () => "build",
-    set: () => {
-      throw new Error("mode is locked");
-    }
-  });
-  namespace.registerCommand("grow", {
-    description: "Grow the brush",
-    args: [
-      {
-        name: "delta",
-        type: "number",
-        required: true
-      }
-    ],
-    execute: ({ delta }, ctx) => {
-      brush.size += delta;
-      ctx.print(`brush size ${brush.size}`);
-      ctx.error("clamped");
-
-      return () => {
-        brush.size -= delta;
-      };
-    }
-  });
-  namespace.registerCommand("fail", {
-    description: "Always fails",
-    args: [],
-    execute: () => {
-      throw new Error("brush is busy");
-    }
-  });
-  namespace.registerCommand("wait", {
-    description: "Runs until cancelled",
-    args: [],
-    execute: (_args, ctx) => new Promise<void>((resolve) => {
-      ctx.signal.addEventListener("abort", () => {
-        brush.aborted = true;
-        resolve();
-      });
-    })
-  });
-  namespace.registerCommand("pick", {
-    description: "Pick a block",
-    args: [
-      {
-        name: "block",
-        type: "string",
-        autocomplete: () => ["grass", "stone"]
-      }
-    ],
-    execute: () => undefined
-  });
-
-  return commands;
-}
-
-async function until(
-  predicate: () => boolean
-): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (predicate()) {
-      return;
-    }
-    await setImmediate();
-  }
-  assert.fail("condition never held");
-}
-
-async function bridge(
-  shell = new CommandConsole()
-): Promise<Bridge> {
-  const brush: FrameBrush = {
-    size: 1,
-    aborted: false
-  };
-  const frame = frameConsole(brush);
-  const channel = new MessageChannel();
-  const conflicts: string[] = [];
-  const server = new ConsoleServer(frame, channel.port1);
-  const mirror = new ConsoleMirror(channel.port2, shell, {
-    onConflict: (namespace) => conflicts.push(namespace)
-  });
-  closers.push(() => {
-    mirror.close();
-    server.close();
-  });
-  mirror.active = true;
-  await until(() => shell.registry.namespace("brush") !== undefined);
-
-  return {
-    frame,
-    shell,
-    brush,
-    server,
-    mirror,
-    conflicts
-  };
-}
-
-function lines(
-  commands: CommandConsole
-): string[] {
-  return commands.scrollback.map((entry) => `${entry.kind}: ${entry.text}`);
-}
-
-describe("ConsoleMirror", () => {
-  afterEach(() => {
-    for (const close of closers.splice(0)) {
-      close();
-    }
-  });
-
-  test("registers the frame's namespaces but not its root commands", async() => {
-    const shell = new CommandConsole();
-    const rootCommands = [...shell.registry.root.commands()].length;
-
-    await bridge(shell);
-
-    assert.deepEqual(
-      [...shell.registry.namespaces()].map((namespace) => namespace.name),
-      ["brush"]
-    );
-    assert.equal(shell.registry.namespace("brush")?.description, "Voxel brush");
-    assert.equal([...shell.registry.root.commands()].length, rootCommands);
-  });
-
-  test("runs a command in the frame and streams its output", async() => {
-    const { shell, brush } = await bridge();
-
-    await shell.submit("/brush.grow 3");
-
-    assert.equal(brush.size, 4);
-    assert.deepEqual(lines(shell), [
-      "echo: /brush.grow 3",
+    assert.deepEqual(await run(shell, "/brush.grow 3", "/brush.fail"), [
       "info: brush size 4",
-      "error: clamped"
+      "error: clamped",
+      "error: brush is busy"
     ]);
+    assert.equal(brush.size, 4);
+    await until(() => shell.registry.resolveVariable("brush.size")?.def.get() === 4);
   });
 
-  test("does not send a command with an already-aborted signal", async() => {
-    const { shell, brush } = await bridge();
+  test("are not sent with an already-aborted signal", async(context) => {
+    const { shell, brush } = await bridge(context);
     const command = shell.registry.resolveCommand("brush.grow");
-    assert.ok(command);
-    const controller = new AbortController();
-    controller.abort();
 
-    await assert.rejects(Promise.resolve(command.def.execute({ delta: 3 }, {
+    await assert.rejects(async() => command?.def.execute({ delta: 3 }, {
       print: () => undefined,
       error: () => undefined,
-      signal: controller.signal
-    })), /cancelled/);
-
+      signal: AbortSignal.abort()
+    }), /cancelled/);
     assert.equal(brush.size, 1);
   });
 
-  test("prints the message of a command that fails in the frame", async() => {
-    const { shell } = await bridge();
+  test("ask the frame for argument completions", async(context) => {
+    const { shell } = await bridge(context);
 
-    await shell.submit("/brush.fail");
+    const list = await complete("/brush.pick ", 12, shell.registry);
 
-    assert.deepEqual(lines(shell), [
-      "echo: /brush.fail",
-      "error: brush is busy"
-    ]);
+    assert.deepEqual(list.items.map((item) => item.label), ["grass", "stone"]);
   });
 
-  test("writes a variable in the frame and prints the value read back", async() => {
-    const { shell, brush } = await bridge();
+  test("/revert undoes frame commands and variable writes in the frame", async(context) => {
+    const { shell, brush } = await bridge(context);
+    await run(shell, "/brush.grow 3", "brush.size 10", "brush.weights 3 4.5");
+    assert.deepEqual(brush.weights, [3, 4.5]);
 
-    await shell.submit("brush.size 99");
-    await shell.submit("brush.size -1");
-    await shell.submit("brush.mode replace");
+    assert.deepEqual(await run(shell, "/revert 3"), [
+      "info: Reverted brush.weights 3 4.5",
+      "info: Reverted brush.size 10",
+      "info: Reverted /brush.grow 3"
+    ]);
+    assert.equal(brush.size, 1);
+    assert.deepEqual(brush.weights, [1, 2]);
+    await until(() => shell.registry.resolveVariable("brush.size")?.def.get() === 1);
+  });
 
+  test("the frame refuses to revert a command replaced since it ran", async(context) => {
+    const { frame, shell } = await bridge(context);
+    const reverted: string[] = [];
+    const tools = frame.registerNamespace("tools");
+    function registerMark(): void {
+      tools.registerCommand("mark", {
+        description: "",
+        execute: () => () => {
+          reverted.push("mark");
+        }
+      });
+    }
+    registerMark();
+    await until(() => shell.registry.resolveCommand("tools.mark") !== undefined);
+    await run(shell, "/tools.mark");
+    registerMark();
+
+    assert.deepEqual(await run(shell, "/revert"), [
+      "error: Could not revert /tools.mark: /tools.mark can no longer be reverted"
+    ]);
+    assert.deepEqual(reverted, []);
+  });
+});
+
+describe("ConsoleMirror variables", () => {
+  test("are written in the frame and print the value read back", async(context) => {
+    const { shell, brush } = await bridge(context);
+
+    assert.deepEqual(
+      await run(shell, "brush.size 99", "brush.size -1", "brush.mode replace", "brush.weights 3 4.5"),
+      [
+        "info: 16",
+        "error: brush.size rejected \"-1\"",
+        "error: mode is locked",
+        "info: 3 4.5"
+      ]
+    );
     assert.equal(brush.size, 16);
-    assert.deepEqual(lines(shell), [
-      "echo: brush.size 99",
-      "info: 16",
-      "echo: brush.size -1",
-      "error: brush.size rejected \"-1\"",
-      "echo: brush.mode replace",
-      "error: mode is locked"
-    ]);
   });
 
-  test("reads the value a frame command changed", async() => {
-    const { shell } = await bridge();
-
-    await shell.submit("/brush.grow 2");
-    await until(() => shell.registry.resolveVariable("brush.size")?.def.get() === 3);
-    await shell.submit("brush.size");
-
-    assert.equal(lines(shell).at(-1), "info: 3");
-  });
-
-  test("refreshes values when the console opens", async() => {
-    const { shell, brush } = await bridge();
+  test("refresh when the console opens", async(context) => {
+    const { shell, brush } = await bridge(context);
     const size = shell.registry.resolveVariable("brush.size");
 
     brush.size = 7;
@@ -260,11 +118,60 @@ describe("ConsoleMirror", () => {
     assert.equal(shell.registry.resolveVariable("brush.size"), size);
   });
 
-  test("asks the frame for argument completions", async() => {
-    const { shell } = await bridge();
+  test("have no value while their frame getter throws", async(context) => {
+    const { frame, shell } = await bridge(context);
 
-    const list = await complete("/brush.pick ", 12, shell.registry);
+    registerBroken(frame.registerNamespace("probe"), "ready");
+    await until(() => shell.registry.resolveVariable("probe.ready") !== undefined);
 
-    assert.deepEqual(list.items.map((item) => item.label), ["grass", "stone"]);
+    assert.throws(
+      () => shell.registry.resolveVariable("probe.ready")?.def.get(),
+      RemoteValueMissingError
+    );
+    assert.equal(shell.registry.resolveVariable("brush.size")?.def.get(), 1);
+  });
+});
+
+describe("ConsoleMirror namespaces", () => {
+  test("follow the frame's, without its root commands", async(context) => {
+    const { frame, shell } = await bridge(context);
+    assert.equal(shell.registry.namespace("brush")?.description, "Voxel brush");
+    assert.equal(shell.registry.resolveCommand("frame-only"), undefined);
+
+    const layers = frame.registerNamespace("layers");
+    stubCommands(layers, { add: "" });
+    await until(() => shell.registry.resolveCommand("layers.add") !== undefined);
+    layers.unregister();
+    await until(() => shell.registry.namespace("layers") === undefined);
+
+    assert.ok(shell.registry.namespace("brush"));
+  });
+
+  test("keep their full address when nested, beside the shell's own", async(context) => {
+    const local = new CommandConsole();
+    local.registerNamespace("pixelart.local");
+    const { frame, shell, conflicts } = await bridge(context, { shell: local });
+
+    const keybinds = bindVariables(frame.registerNamespace("pixelart.keybinds"), { undo: "mod+z" });
+    await until(() => shell.registry.resolveVariable("pixelart.keybinds.undo") !== undefined);
+
+    assert.deepEqual(await run(shell, "pixelart.keybinds.undo mod+u"), ["info: mod+u"]);
+    assert.equal(keybinds.undo, "mod+u");
+    assert.deepEqual(conflicts, []);
+  });
+
+  test("leave alone the ones the shell already owns, reporting each once", async(context) => {
+    const local = new CommandConsole();
+    bindVariables(local.registerNamespace("brush"), { size: 42 });
+    const { frame, shell, mirror, conflicts } = await bridge(context, { shell: local });
+    await until(() => conflicts.length > 0);
+
+    frame.registerNamespace("layers");
+    await until(() => shell.registry.namespace("layers") !== undefined);
+    mirror.active = false;
+    mirror.active = true;
+
+    assert.deepEqual(conflicts, ["brush"]);
+    assert.equal(shell.registry.resolveVariable("brush.size")?.def.get(), 42);
   });
 });

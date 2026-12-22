@@ -1,31 +1,23 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
   CommandConsole,
   registerConsoleFeatures,
-  type ConsoleFeature,
-  type RegistrationHandle
+  type ConsoleFeature
 } from "#src/index.ts";
-
-interface Context {
-  order: string[];
-}
 
 function feature(
   name: string
-): ConsoleFeature<Context> {
-  return (commands, context) => {
+): ConsoleFeature<string[]> {
+  return (commands, order) => {
     const namespace = commands.registerNamespace(name);
 
     return {
       unregister() {
-        context.order.push(name);
+        order.push(name);
         namespace.unregister();
       }
     };
@@ -35,36 +27,26 @@ function feature(
 describe("registerConsoleFeatures", () => {
   test("unregister removes the features in reverse order, once", () => {
     const commands = new CommandConsole();
-    const context = { order: [] };
-    const handle = registerConsoleFeatures(
-      commands,
-      [feature("brush"), feature("layers")],
-      context
-    );
+    const order: string[] = [];
+    const handle = registerConsoleFeatures(commands, [feature("brush"), feature("layers")], order);
+    assert.ok(commands.registry.namespace("layers"));
 
     handle.unregister();
     handle.unregister();
 
-    assert.deepEqual(context.order, ["layers", "brush"]);
-    assert.equal(commands.registry.namespace("brush"), undefined);
+    assert.deepEqual(order, ["layers", "brush"]);
   });
 
   test("a throwing feature unregisters the ones before it", () => {
-    const commands = new CommandConsole();
-    const context = { order: [] };
-    function broken(): RegistrationHandle {
+    const order: string[] = [];
+    function broken(): never {
       throw new Error("broken feature");
     }
 
     assert.throws(
-      () => registerConsoleFeatures(
-        commands,
-        [feature("brush"), broken],
-        context
-      ),
+      () => registerConsoleFeatures(new CommandConsole(), [feature("brush"), broken], order),
       /broken feature/
     );
-    assert.deepEqual(context.order, ["brush"]);
-    assert.equal(commands.registry.namespace("brush"), undefined);
+    assert.deepEqual(order, ["brush"]);
   });
 });

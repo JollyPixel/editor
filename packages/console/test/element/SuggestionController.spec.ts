@@ -6,24 +6,16 @@ import assert from "node:assert/strict";
 import { CommandConsole } from "#src/index.ts";
 import { SuggestionController } from "#src/element/SuggestionController.ts";
 import { createControllerHost } from "../helpers/controllerHost.ts";
+import {
+  bindVariables,
+  registerBroken
+} from "../helpers/registry/stubs.ts";
 
 function createConsole(): CommandConsole {
   const commands = new CommandConsole();
   const git = commands.registerNamespace("git", { description: "Version control" });
-  git.registerVariable("autoFetch", {
-    type: "boolean",
-    description: "Fetch in the background",
-    get: () => true,
-    set: () => undefined
-  });
-  git.registerVariable("remote", {
-    type: "string",
-    description: "Default remote",
-    get: () => {
-      throw new Error("not ready");
-    },
-    set: () => undefined
-  });
+  bindVariables(git, { autoFetch: true }, { autoFetch: "Fetch in the background" });
+  registerBroken(git, "remote");
   git.registerCommand("checkout", {
     description: "Switch branches",
     args: [
@@ -36,144 +28,90 @@ function createConsole(): CommandConsole {
 }
 
 async function suggest(
-  text: string,
-  caret = text.length
+  ...lines: string[]
 ): Promise<SuggestionController> {
+  const commands = createConsole();
   const suggestions = new SuggestionController(createControllerHost(), {
     listbox: () => null,
     pick: () => undefined
   });
-  await suggestions.refresh(createConsole(), text, caret);
+  await Promise.all(
+    lines.map((line) => suggestions.refresh(commands, line, line.length))
+  );
 
   return suggestions;
 }
 
+function walk(
+  suggestions: SuggestionController,
+  ...deltas: (1 | -1)[]
+): number[] {
+  return deltas.map((delta) => {
+    suggestions.move(delta);
+
+    return suggestions.highlight;
+  });
+}
+
 describe("SuggestionController", () => {
-  describe("inlineCompletion", () => {
-    test("continues the typed command with the first completion", async() => {
-      assert.equal((await suggest("/git.ch")).inlineCompletion("/git.ch"), "eckout");
-      assert.equal((await suggest("/git.checkout ")).inlineCompletion("/git.checkout "), "main");
-    });
+  test("inlineCompletion continues the input with the first suggestion, in any case", async() => {
+    const cases = {
+      "/git.ch": "eckout",
+      "/GIT.CH": "eckout",
+      "/git.checkout ": "main",
+      "git.auto": "Fetch",
+      "/git.chekout": "",
+      "/git.checkout f": "",
+      "/git.checkout": "",
+      "": ""
+    };
+    for (const [line, expected] of Object.entries(cases)) {
+      const suggestions = await suggest(line);
 
-    test("follows the highlighted suggestion", async() => {
-      const suggestions = await suggest("/git.checkout ");
-      suggestions.move(1);
-      suggestions.move(1);
-
-      assert.equal(suggestions.inlineCompletion("/git.checkout "), "\"feature one\"");
-    });
-
-    test("ignores case in the typed text", async() => {
-      assert.equal((await suggest("/GIT.CH")).inlineCompletion("/GIT.CH"), "eckout");
-    });
-
-    test("continues the preselected search result", async() => {
-      assert.equal((await suggest("git.auto")).inlineCompletion("git.auto"), "Fetch");
-    });
-
-    test("is empty when the suggestion does not extend the input", async() => {
-      assert.equal((await suggest("/git.chekout")).inlineCompletion("/git.chekout"), "");
-      assert.equal((await suggest("/git.checkout f")).inlineCompletion("/git.checkout f"), "");
-    });
-
-    test("is empty once the input is complete", async() => {
-      assert.equal((await suggest("/git.checkout")).inlineCompletion("/git.checkout"), "");
-    });
-
-    test("is empty over the browse panel", async() => {
-      const suggestions = await suggest("");
-      assert.notEqual(suggestions.items.length, 0);
-      assert.equal(suggestions.inlineCompletion(""), "");
-
-      suggestions.move(1);
-      assert.equal(suggestions.inlineCompletion(""), "");
-    });
+      assert.notEqual(suggestions.items.length, 0, line);
+      assert.equal(suggestions.inlineCompletion(line), expected, line);
+    }
   });
 
-  describe("highlight", () => {
-    test("search results start on the first item and wrap around", async() => {
-      const suggestions = await suggest("git");
-      const count = suggestions.items.length;
-      assert.equal(suggestions.highlight, 0);
+  test("inlineCompletion follows the highlight, except over the browse panel", async() => {
+    const completions = await suggest("/git.checkout ");
+    walk(completions, 1, 1);
+    assert.equal(completions.inlineCompletion("/git.checkout "), "\"feature one\"");
 
-      suggestions.move(-1);
-      assert.equal(suggestions.highlight, count - 1);
-      suggestions.move(1);
-      assert.equal(suggestions.highlight, 0);
-    });
+    const panel = await suggest("");
+    walk(panel, 1);
+    assert.equal(panel.inlineCompletion(""), "");
+  });
 
-    test("completions start on the prompt, clamp at the end and return above the first", async() => {
-      const suggestions = await suggest("/git.checkout ");
-      assert.equal(suggestions.highlight, -1);
+  test("the highlight wraps in search results and clamps to the prompt in completions", async() => {
+    const results = await suggest("git");
+    const last = results.items.length - 1;
+    assert.equal(results.highlight, 0);
+    assert.deepEqual(walk(results, -1, 1), [last, 0]);
 
-      suggestions.move(1);
-      suggestions.move(1);
-      suggestions.move(1);
-      assert.equal(suggestions.highlight, 1);
+    const completions = await suggest("/git.checkout ");
+    assert.equal(completions.highlight, -1);
+    assert.deepEqual(walk(completions, 1, 1, 1, -1, -1, -1), [0, 1, 1, 0, -1, -1]);
 
-      suggestions.move(-1);
-      suggestions.move(-1);
-      suggestions.move(-1);
-      assert.equal(suggestions.highlight, -1);
-    });
-
-    test("an empty list highlights nothing", async() => {
-      const suggestions = await suggest("zzzz");
-      suggestions.move(1);
-
-      assert.equal(suggestions.items.length, 0);
-      assert.equal(suggestions.highlight, -1);
-    });
+    assert.deepEqual(walk(await suggest("zzzz"), 1), [-1]);
   });
 
   test("a completion that resolves after a newer refresh is dropped", async() => {
-    const commands = createConsole();
-    const suggestions = new SuggestionController(createControllerHost(), {
-      listbox: () => null,
-      pick: () => undefined
-    });
-
-    const older = suggestions.refresh(commands, "/git.checkout ", 14);
-    await suggestions.refresh(commands, "/git.ch", 7);
-    await older;
+    const suggestions = await suggest("/git.checkout ", "/git.ch");
 
     assert.deepEqual(suggestions.items.map((item) => item.label), ["/git.checkout"]);
   });
 
-  describe("usage", () => {
-    async function readUsage(
-      text: string
-    ) {
-      return (await suggest(text)).usage;
+  test("usage describes the highlighted entry", async() => {
+    const cases: [string, string, string][] = [
+      ["?checkout", "/git.checkout <branch>", "Switch branches"],
+      ["?autofetch", "git.autoFetch <boolean> = true", "Fetch in the background"],
+      ["?remote", "git.remote <boolean>", ""],
+      ["?git", "git.", "Version control: 1 command, 2 variables"]
+    ];
+    for (const [line, usage, description] of cases) {
+      assert.deepEqual((await suggest(line)).usage, { usage, description });
     }
-
-    test("is empty with nothing highlighted", async() => {
-      assert.equal(await readUsage(""), null);
-    });
-
-    test("shows a command signature", async() => {
-      assert.deepEqual(await readUsage("?checkout"), {
-        usage: "/git.checkout <branch>",
-        description: "Switch branches"
-      });
-    });
-
-    test("shows a variable type and current value", async() => {
-      assert.deepEqual(await readUsage("?autofetch"), {
-        usage: "git.autoFetch <boolean> = true",
-        description: "Fetch in the background"
-      });
-    });
-
-    test("leaves the value out when the getter throws", async() => {
-      assert.equal((await readUsage("?remote"))?.usage, "git.remote <string>");
-    });
-
-    test("counts the members of a namespace", async() => {
-      assert.deepEqual(await readUsage("?git"), {
-        usage: "git.",
-        description: "Version control: 1 command, 2 variables"
-      });
-    });
+    assert.equal((await suggest("")).usage, null);
   });
 });

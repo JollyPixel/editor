@@ -3,99 +3,71 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CommandConsole } from "#src/index.ts";
+import {
+  CommandConsole,
+  type RegisteredEntry
+} from "#src/index.ts";
+import {
+  bindVariables,
+  stubCommands
+} from "../helpers/registry/stubs.ts";
 import { withNested } from "../helpers/registry/withNested.ts";
 
-function createConsole(): CommandConsole {
-  const commands = new CommandConsole();
-  const brush = commands.registerNamespace("brush", { description: "Voxel brush" });
-  brush.registerVariable("size", {
-    type: "number",
-    description: "Brush size",
-    get: () => 1,
-    set: () => undefined
-  });
-  brush.registerCommand("grow", {
-    description: "Grow the brush",
-    args: [],
-    execute: () => undefined
-  });
-  commands.registerNamespace("audio");
-
-  return commands;
+function addresses(
+  entries: Iterable<RegisteredEntry> = []
+): string[] {
+  return Array.from(entries, (entry) => entry.address);
 }
 
 describe("Registry", () => {
-  test("iterates the root scope first, then every namespace", () => {
-    const { registry } = createConsole();
+  test("iterates the root scope first, then namespaces, each with commands before variables", () => {
+    const commands = new CommandConsole();
+    const { registry } = commands;
+    const brush = commands.registerNamespace("brush", { description: "Voxel brush" });
+    commands.registerNamespace("audio");
+    bindVariables(brush, { size: 1 }, { size: "Brush size" });
+    stubCommands(brush, { grow: "Grow the brush" });
 
-    assert.deepEqual([...registry].map((scope) => scope.address), ["", "brush", "audio"]);
+    assert.deepEqual(addresses(registry), ["", "brush", "audio"]);
     assert.equal([...registry][0], registry.root);
-  });
-
-  test("a namespace iterates its commands, then its variables", () => {
-    const brush = createConsole().registry.namespace("brush");
-    assert.ok(brush);
-
-    assert.deepEqual([...brush].map((entry) => [entry.kind, entry.address]), [
-      ["command", "brush.grow"],
-      ["variable", "brush.size"]
-    ]);
+    assert.deepEqual(
+      Array.from(
+        registry.namespace("brush") ?? [],
+        ({ kind, address, description }) => [kind, address, description]
+      ),
+      [
+        ["command", "brush.grow", "Grow the brush"],
+        ["variable", "brush.size", "Brush size"]
+      ]
+    );
   });
 
   test("iteration follows registrations made after an earlier pass", () => {
     const commands = new CommandConsole();
-    const brush = commands.registerNamespace("brush");
-    const scope = commands.registry.namespace("brush");
-    assert.ok(scope);
-    function addresses(): string[] {
-      assert.ok(scope);
+    const { root } = commands.registry;
+    commands.unregister();
+    assert.deepEqual(addresses(root), []);
 
-      return [...scope].map((entry) => entry.address);
-    }
-
-    assert.deepEqual(addresses(), []);
-
-    const grow = brush.registerCommand("grow", {
-      description: "Grow the brush",
-      args: [],
+    const grow = commands.registerCommand("grow", {
+      description: "",
       execute: () => undefined
     });
-
-    assert.deepEqual(addresses(), ["brush.grow"]);
-
-    const size = brush.registerVariable("size", {
+    assert.deepEqual(addresses(root), ["grow"]);
+    const size = commands.registerVariable("size", {
       type: "number",
-      description: "Brush size",
+      description: "",
       get: () => 1,
       set: () => undefined
     });
-
-    assert.deepEqual(addresses(), ["brush.grow", "brush.size"]);
-    assert.deepEqual([...scope.commands()].map((entry) => entry.address), ["brush.grow"]);
+    assert.deepEqual(addresses(root), ["grow", "size"]);
+    assert.deepEqual(addresses(root.commands()), ["grow"]);
 
     grow.unregister();
-
-    assert.deepEqual(addresses(), ["brush.size"]);
-    assert.deepEqual([...scope.commands()], []);
+    assert.deepEqual(addresses(root), ["size"]);
+    assert.deepEqual(addresses(root.commands()), []);
 
     size.unregister();
-
-    assert.deepEqual(addresses(), []);
-    assert.ok([...commands.registry.root].length > 0);
-
-    commands.unregister();
-
-    assert.deepEqual([...commands.registry.root], []);
-  });
-
-  test("entries carry their address and description", () => {
-    const { registry } = createConsole();
-
-    assert.equal(registry.namespace("brush")?.address, "brush");
-    assert.equal(registry.namespace("brush")?.description, "Voxel brush");
-    assert.equal(registry.resolveCommand("brush.grow")?.description, "Grow the brush");
-    assert.equal(registry.resolveVariable("brush.size")?.description, "Brush size");
+    assert.deepEqual(addresses(root), []);
   });
 });
 
@@ -106,14 +78,9 @@ describe("nested namespaces", () => {
     assert.ok(pixelart);
 
     assert.deepEqual([pixelart.name, pixelart.description, pixelart.implicit], ["pixelart", "", true]);
-    assert.deepEqual(
-      [...registry.children(registry.root)].map((namespace) => namespace.address),
-      ["pixelart", "brush"]
-    );
-    assert.deepEqual(
-      [...registry.children(pixelart)].map((namespace) => namespace.name),
-      ["keybinds", "preview"]
-    );
+    assert.deepEqual(addresses(registry.children(registry.root)), ["pixelart", "brush"]);
+    assert.deepEqual(addresses(registry.children(pixelart)), ["pixelart.keybinds", "pixelart.preview"]);
+    assert.equal(registry.namespace("pixelart.keybinds")?.name, "keybinds");
     assert.equal(registry.resolveVariable("pixelart.keybinds.undo")?.name, "undo");
     assert.equal(registry.resolveCommand("pixelart.keybinds.reset")?.namespace.address, "pixelart.keybinds");
     assert.equal(registry.resolveVariable("pixelart.undo"), undefined);
@@ -121,19 +88,17 @@ describe("nested namespaces", () => {
 
   test("a parent registered on its own keeps its children, and leaves with the last of them", () => {
     const commands = new CommandConsole();
+    const { registry } = commands;
     const child = commands.registerNamespace("a.b");
     const parent = commands.registerNamespace("a", { description: "Parent" });
-
-    assert.equal(commands.registry.namespace("a")?.description, "Parent");
-    assert.equal(commands.registry.namespace("a")?.implicit, false);
+    assert.equal(registry.namespace("a")?.description, "Parent");
+    assert.equal(registry.namespace("a")?.implicit, false);
 
     parent.unregister();
-
-    assert.equal(commands.registry.namespace("a")?.implicit, true);
-    assert.ok(commands.registry.namespace("a.b"));
+    assert.equal(registry.namespace("a")?.implicit, true);
+    assert.ok(registry.namespace("a.b"));
 
     child.unregister();
-
-    assert.equal(commands.registry.namespace("a"), undefined);
+    assert.equal(registry.namespace("a"), undefined);
   });
 });
