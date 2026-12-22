@@ -29,8 +29,8 @@ import { emitContainerEvent } from "../events.ts";
 import {
   composedClosest,
   deepActiveElement
-} from "../../dom.ts";
-import "../../controls/Button.ts";
+} from "../../core/dom.ts";
+import "../../controls/button/Button.ts";
 import "../../icon/Icon.ts";
 import {
   hasIcon,
@@ -407,9 +407,17 @@ export class Dialog extends LitElement {
       event.shiftKey ||
       event.altKey ||
       event.ctrlKey ||
-      event.metaKey ||
-      consumesEnter(event)
+      event.metaKey
     ) {
+      return;
+    }
+
+    const [source] = event.composedPath();
+    const consumesEnter = source instanceof HTMLButtonElement ||
+      source instanceof HTMLTextAreaElement ||
+      source instanceof HTMLAnchorElement ||
+      (source instanceof HTMLElement && source.isContentEditable);
+    if (consumesEnter) {
       return;
     }
 
@@ -553,20 +561,6 @@ export class Dialog extends LitElement {
       emitContainerEvent(this, "jolly-exited", undefined);
     }
   }
-}
-
-function consumesEnter(
-  event: KeyboardEvent
-): boolean {
-  const [source] = event.composedPath();
-  if (!(source instanceof HTMLElement)) {
-    return false;
-  }
-
-  return source instanceof HTMLButtonElement ||
-    source instanceof HTMLTextAreaElement ||
-    source instanceof HTMLAnchorElement ||
-    source.isContentEditable;
 }
 
 declare global {

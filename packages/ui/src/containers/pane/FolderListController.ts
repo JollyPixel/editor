@@ -8,12 +8,12 @@ import {
 } from "../events.ts";
 import type { Folder } from "../folder/Folder.ts";
 import { FolderReorder } from "../folder/FolderReorder.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import {
   deriveKey,
   resolveOrder
-} from "../../storage/keys.ts";
+} from "../../core/storage/keys.ts";
 
 interface FolderEntry {
   folder: Folder;
@@ -80,11 +80,22 @@ export class FolderListController {
     const folders = this.#options.contentSlot()
       .assignedElements({ flatten: true })
       .filter((element): element is Folder => element.tagName === "JOLLY-FOLDER");
-    const keys = folderKeys(folders);
-    this.#entries = folders.map((folder, index) => {
+    const occurrences = new Map<string, number>();
+    this.#entries = folders.map((folder) => {
+      if (folder.key !== "") {
+        return {
+          folder,
+          key: folder.key
+        };
+      }
+
+      const base = deriveKey("jolly-folder", folder.label);
+      const occurrence = (occurrences.get(base) ?? 0) + 1;
+      occurrences.set(base, occurrence);
+
       return {
         folder,
-        key: keys[index]
+        key: deriveKey("jolly-folder", folder.label, occurrence)
       };
     });
 
@@ -96,8 +107,11 @@ export class FolderListController {
       }
     }
 
+    const stored = this.#store.readJson("order");
     const order = resolveOrder(
-      parseOrder(this.#store.readJson("order")),
+      Array.isArray(stored) && stored.every((key) => typeof key === "string") ?
+        stored :
+        [],
       this.#keys()
     );
     this.#applyOrder(({ key }) => order.indexOf(key));
@@ -155,37 +169,4 @@ export class FolderListController {
       { keys }
     );
   }
-}
-
-function folderKeys(
-  folders: readonly Folder[]
-): string[] {
-  const occurrences = new Map<string, number>();
-
-  return folders.map((folder) => {
-    if (folder.key !== "") {
-      return folder.key;
-    }
-
-    const base = deriveKey(
-      "jolly-folder",
-      folder.label
-    );
-    const occurrence = (occurrences.get(base) ?? 0) + 1;
-    occurrences.set(base, occurrence);
-
-    return deriveKey(
-      "jolly-folder",
-      folder.label,
-      occurrence
-    );
-  });
-}
-
-function parseOrder(
-  value: unknown
-): string[] {
-  return Array.isArray(value) && value.every((key) => typeof key === "string") ?
-    value :
-    [];
 }

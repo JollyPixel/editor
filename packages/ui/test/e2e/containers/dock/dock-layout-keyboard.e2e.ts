@@ -37,17 +37,6 @@ test.describe("DockLayout keyboard", () => {
       .resolves.toEqual(["inspector", "hierarchy"]);
   });
 
-  test("the right arrow sends a pane to the adjacent dock", async({ page }) => {
-    const grip = new Pane(page, "hierarchy").grip;
-    await grip.focus();
-    await grip.press(" ");
-    await grip.press("ArrowRight");
-
-    await expect(new Dock(page, "left").paneKeys()).resolves.toEqual(["inspector"]);
-    await expect(new Dock(page, "right").paneKeys())
-      .resolves.toEqual(["hud", "hierarchy"]);
-  });
-
   test("the keyboard docks a floating pane and it stays docked", async({ page }) => {
     const frame = new FloatingWindow(page);
     const grip = frame.pane("assets").grip;

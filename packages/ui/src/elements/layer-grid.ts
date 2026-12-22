@@ -1,1 +1,1 @@
-export { LayerGrid } from "../controls/LayerGrid.ts";
+export { LayerGrid } from "../controls/choice/LayerGrid.ts";

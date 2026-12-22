@@ -3,15 +3,8 @@ import type {
   DockDrop,
   DockSide
 } from "./Dock.ts";
-import { columnGroups } from "./dockColumns.ts";
-import {
-  joinLastGroup,
-  movePane,
-  panePlacement,
-  stackPane,
-  type DockAddress,
-  type LayoutSnapshot
-} from "./layout.ts";
+import type { DockAddress } from "./layout.ts";
+import type { PaneLayout } from "./PaneLayout.ts";
 import type { PaneMoveCommand } from "../pane/Pane.ts";
 
 export type PaneStep = Exclude<PaneMoveCommand, "cancel" | "finish" | "start">;
@@ -32,28 +25,28 @@ export class PaneStepper {
   }
 
   step(
-    snapshot: LayoutSnapshot,
+    layout: PaneLayout,
     pane: string,
     step: PaneStep
-  ): LayoutSnapshot {
+  ): PaneLayout {
     switch (step) {
       case "up":
       case "down":
-        return this.#nudge(snapshot, pane, step === "up" ? -1 : 1);
+        return this.#nudge(layout, pane, step === "up" ? -1 : 1);
       case "join-previous":
       case "join-next":
-        return this.#join(snapshot, pane, step === "join-previous" ? -1 : 1);
+        return this.#join(layout, pane, step === "join-previous" ? -1 : 1);
       default:
-        return this.#shift(snapshot, pane, step === "previous" ? -1 : 1);
+        return this.#shift(layout, pane, step === "previous" ? -1 : 1);
     }
   }
 
   describe(
-    snapshot: LayoutSnapshot,
+    layout: PaneLayout,
     pane: string,
     label: string
   ): string {
-    const placement = panePlacement(snapshot, pane);
+    const placement = layout.placement(pane);
     const dock = placement === null ?
       undefined :
       this.#docks.find((candidate) => candidate.layoutKey === placement.dock);
@@ -73,22 +66,21 @@ export class PaneStepper {
   }
 
   #nudge(
-    snapshot: LayoutSnapshot,
+    layout: PaneLayout,
     pane: string,
     offset: number
-  ): LayoutSnapshot {
-    const placement = panePlacement(snapshot, pane);
+  ): PaneLayout {
+    const placement = layout.placement(pane);
     if (placement === null) {
-      return snapshot;
+      return layout;
     }
 
     if (placement.group.length > 1) {
       if (this.#drop(placement.dock) === "tabs") {
-        return snapshot;
+        return layout;
       }
 
-      return movePane(
-        snapshot,
+      return layout.move(
         pane,
         placement,
         offset > 0 ? placement.index + 1 : placement.index
@@ -100,11 +92,10 @@ export class PaneStepper {
       placement.count - 1
     );
     if (placement.index === to) {
-      return snapshot;
+      return layout;
     }
 
-    return movePane(
-      snapshot,
+    return layout.move(
       pane,
       placement,
       offset > 0 ? to + 1 : to
@@ -112,16 +103,16 @@ export class PaneStepper {
   }
 
   #shift(
-    snapshot: LayoutSnapshot,
+    layout: PaneLayout,
     pane: string,
     offset: number
-  ): LayoutSnapshot {
-    const stops = this.#stops(snapshot, pane);
+  ): PaneLayout {
+    const stops = this.#stops(layout, pane);
     if (stops.length === 0) {
-      return snapshot;
+      return layout;
     }
 
-    const placement = panePlacement(snapshot, pane);
+    const placement = layout.placement(pane);
     const index = placement === null ?
       -1 :
       stops.findIndex((stop) => stop.dock === placement.dock &&
@@ -131,35 +122,29 @@ export class PaneStepper {
       stops.length - 1
     );
     if (index === next) {
-      return snapshot;
+      return layout;
     }
 
     const stop = stops[next];
     if (this.#drop(stop.dock) === "tabs") {
-      return joinLastGroup(snapshot, pane, stop);
+      return layout.join(pane, stop);
     }
 
-    return movePane(
-      snapshot,
+    return layout.move(
       pane,
       stop,
-      columnGroups(snapshot.docks[stop.dock], stop.column)?.length ?? 0
+      layout.groups(stop)?.length ?? 0
     );
   }
 
   #stops(
-    snapshot: LayoutSnapshot,
+    layout: PaneLayout,
     pane: string
   ): DockAddress[] {
-    const placement = panePlacement(snapshot, pane);
+    const placement = layout.placement(pane);
 
     return this.#docks.flatMap((dock) => {
       const key = dock.layoutKey;
-      const state = snapshot.docks[key];
-      if (state === undefined || dock.drop === "none") {
-        return [];
-      }
-
       const primary: DockAddress = {
         dock: key,
         column: "primary"
@@ -168,14 +153,20 @@ export class PaneStepper {
         dock: key,
         column: "secondary"
       };
+      const primaryGroups = layout.groups(primary);
+      const secondaryGroups = layout.groups(secondary);
+      if (primaryGroups === null || dock.drop === "none") {
+        return [];
+      }
+
       const alone = placement?.dock === key &&
         placement.column === "primary" &&
-        state.groups.length === 1 &&
+        primaryGroups.length === 1 &&
         placement.group.length === 1;
       if (
-        state.secondary === undefined ||
-        state.groups.length === 0 ||
-        (state.secondary.length === 0 && alone)
+        secondaryGroups === null ||
+        primaryGroups.length === 0 ||
+        (secondaryGroups.length === 0 && alone)
       ) {
         return [primary];
       }
@@ -195,26 +186,22 @@ export class PaneStepper {
   }
 
   #join(
-    snapshot: LayoutSnapshot,
+    layout: PaneLayout,
     pane: string,
     offset: number
-  ): LayoutSnapshot {
-    const placement = panePlacement(snapshot, pane);
+  ): PaneLayout {
+    const placement = layout.placement(pane);
     if (placement === null) {
-      return snapshot;
+      return layout;
     }
 
     const slot = placement.index + offset;
-    const target = columnGroups(
-      snapshot.docks[placement.dock],
-      placement.column
-    )?.[slot];
+    const target = layout.groups(placement)?.[slot];
     if (target === undefined) {
-      return snapshot;
+      return layout;
     }
 
-    return stackPane(
-      snapshot,
+    return layout.stack(
       pane,
       placement,
       slot,

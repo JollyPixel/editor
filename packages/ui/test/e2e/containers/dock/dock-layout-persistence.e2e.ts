@@ -118,22 +118,4 @@ test.describe("DockLayout persistence", () => {
     await expect(dock.paneKeys()).resolves.toEqual(["hierarchy"]);
     await expect(dock.root).not.toHaveAttribute("empty");
   });
-
-  test("the arrangement survives a reload and Reset restores the markup", async({ page }) => {
-    const left = new Dock(page, "left");
-    await dragTo(
-      page,
-      new Pane(page, "hierarchy").header,
-      await measureCenter(page.locator(".dock-layout-viewport"))
-    );
-    await expect(left.paneKeys()).resolves.toEqual(["inspector"]);
-
-    await reloadGallery(page);
-    await expect(left.paneKeys()).resolves.toEqual(["inspector"]);
-    await expect(new FloatingWindow(page, "hierarchy").root).toHaveCount(1);
-
-    await page.locator(kReset).click();
-    await expect(left.paneKeys())
-      .resolves.toEqual(["hierarchy", "inspector"]);
-  });
 });

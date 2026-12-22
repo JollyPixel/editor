@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import "../../../../src/containers/dock/Dock.ts";
 import "../../../../src/containers/dock/DockLayout.ts";
-import "../../../../src/theme/components/ThemePreferences.ts";
+import "../../../../src/controls/theme/ThemePreferences.ts";
 import type { GalleryExample } from "../../types.ts";
 import { text } from "../shared/containerBuilders.ts";
 

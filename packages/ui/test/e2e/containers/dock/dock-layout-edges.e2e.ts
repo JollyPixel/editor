@@ -58,12 +58,10 @@ test.describe("DockLayout field insets", () => {
     example: "scenarios/dock-layout-double"
   });
 
-  test("a right dock mirrors the field insets of a left dock", async({ page }) => {
-    await expect.poll(() => readFieldInsets(page, "inspector")).toEqual(["0px", "space", "0px"]);
+  test("a right dock mirrors a left dock's field insets, in both columns once split", async({ page }) => {
     await expect.poll(() => readFieldInsets(page, "layers")).toEqual(["", "0px", ""]);
-  });
+    await expect.poll(() => readFieldInsets(page, "inspector")).toEqual(["0px", "space", "0px"]);
 
-  test("both columns of a split right dock start flush toward the handle", async({ page }) => {
     const right = new Dock(page, "right");
     const box = await measureBox(right.root);
     await dragTo(page, new Pane(page, "assets").header, {

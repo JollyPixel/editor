@@ -7,7 +7,7 @@ import {
 
 // Import Internal Dependencies
 import { JollyField } from "./JollyField.ts";
-import { isInputElement } from "../dom.ts";
+import { isInputElement } from "../core/dom.ts";
 
 export abstract class BooleanField extends JollyField<boolean> {
   constructor() {

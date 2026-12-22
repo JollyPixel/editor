@@ -1,1 +1,1 @@
-export { Vector3 } from "../math/Vector3.ts";
+export { Vector3 } from "../controls/math/Vector3.ts";

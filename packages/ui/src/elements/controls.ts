@@ -1,1 +1,1 @@
-export { Controls } from "../controls/Controls.ts";
+export { Controls } from "../containers/hints/Controls.ts";

@@ -13,19 +13,19 @@ import {
 
 // Import Internal Dependencies
 import "../../icon/Icon.ts";
-import { defaultSlotChildren } from "../../dom.ts";
+import { defaultSlotChildren } from "../../core/dom.ts";
 import { overflowRows } from "./overflowRows.ts";
 import { showMoreStyles } from "./ShowMore.styles.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import { hiddenStyles } from "../../theme/styles/hiddenStyles.ts";
-import type { SearchQuery } from "../../search/SearchQuery.ts";
+import type { SearchQuery } from "../../core/search/SearchQuery.ts";
 import {
   searchElements,
   type Searchable
-} from "../../search/Searchable.ts";
-import { searchMissStyles } from "../../search/searchMissStyles.ts";
+} from "../../core/search/Searchable.ts";
+import { searchMissStyles } from "../../core/search/searchMissStyles.ts";
 
 // CONSTANTS
 const kOverflowAttribute = "data-show-more-overflow";

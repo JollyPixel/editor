@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { ContextMenu } from "./ContextMenu.ts";
 import type { JollyContextActionDetail } from "../events.ts";
-import type { JollyContextRequestDetail } from "../../data/tree/contract.ts";
+import type { JollyContextRequestDetail } from "../../tree/contract.ts";
 import type {
   MenuPoint,
   MenuSession

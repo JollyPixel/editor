@@ -2,8 +2,8 @@
 import { svg } from "lit";
 
 // Import Internal Dependencies
-import "../../../../src/controls/Button.ts";
-import "../../../../src/controls/ToolButton.ts";
+import "../../../../src/controls/button/Button.ts";
+import "../../../../src/controls/button/ToolButton.ts";
 import { ICON_TONES, registerIcon } from "../../../../src/icon/registry.ts";
 import type { GalleryExample } from "../../types.ts";
 

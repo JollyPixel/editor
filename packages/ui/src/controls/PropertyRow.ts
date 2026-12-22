@@ -21,10 +21,10 @@ import {
   DEFAULT_STACK_BELOW,
   LabelStackController,
   type FieldLabelPosition
-} from "../field/LabelStackController.ts";
+} from "../field/controllers/LabelStackController.ts";
 import type { FieldAlign } from "../field/JollyField.ts";
-import type { SearchQuery } from "../search/SearchQuery.ts";
-import type { Searchable } from "../search/Searchable.ts";
+import type { SearchQuery } from "../core/search/SearchQuery.ts";
+import type { Searchable } from "../core/search/Searchable.ts";
 
 @customElement("jolly-property-row")
 export class PropertyRow extends LitElement implements Searchable {

@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Flags } from "../../../../src/controls/Flags.ts";
+import { Flags } from "../../../../src/controls/choice/Flags.ts";
 
 // CONSTANTS
 const kCollisionLayers = [

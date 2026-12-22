@@ -5,7 +5,7 @@ import {
   button,
   text
 } from "../shared/containerBuilders.ts";
-import { Color } from "../../../../src/controls/Color.ts";
+import { Color } from "../../../../src/controls/color/Color.ts";
 import { inputLayers } from "../../../../src/interaction/input/InputLayers.ts";
 
 export const DIALOG_ESCAPE_EXAMPLE: GalleryExample = {

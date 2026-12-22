@@ -1,1 +1,1 @@
-export { TimingTableElement } from "../stats/TimingTable.ts";
+export { TimingTableElement } from "../metrics/stats/TimingTable.ts";

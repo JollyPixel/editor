@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import "../../../../src/containers/tabs/Tab.ts";
 import "../../../../src/containers/tabs/Tabs.ts";
-import "../../../../src/controls/Button.ts";
+import "../../../../src/controls/button/Button.ts";
 import type {
   Tab,
   TabStatus

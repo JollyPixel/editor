@@ -1,1 +1,1 @@
-export { GraphElement } from "../monitors/Graph.ts";
+export { GraphElement } from "../metrics/monitors/Graph.ts";

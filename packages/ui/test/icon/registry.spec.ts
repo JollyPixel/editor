@@ -29,9 +29,7 @@ describe("Icon.registerIcon", () => {
 
     render(svg`<svg>${getIcon("test-string-glyph")}</svg>`, container);
 
-    assert.ok(
-      container.querySelector('path[data-test-glyph="string"]')
-    );
+    assert.ok(container.querySelector('path[data-test-glyph="string"]'));
   });
 
   test("retains a Lit SVG template result", () => {
@@ -70,14 +68,8 @@ describe("Icon.registerIcon", () => {
   test("falls back to the default view box", () => {
     registerIcon("test-default-grid-glyph", "<path />");
 
-    assert.equal(
-      iconViewBox("test-default-grid-glyph"),
-      DEFAULT_ICON_VIEW_BOX
-    );
-    assert.equal(
-      iconViewBox("test-never-registered"),
-      DEFAULT_ICON_VIEW_BOX
-    );
+    assert.equal(iconViewBox("test-default-grid-glyph"), DEFAULT_ICON_VIEW_BOX);
+    assert.equal(iconViewBox("test-never-registered"), DEFAULT_ICON_VIEW_BOX);
   });
 
   test("drops the view box when a glyph is registered again without one", () => {

@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Easing } from "../../../../src/controls/Easing.ts";
+import { Easing } from "../../../../src/controls/easing/Easing.ts";
 
 export const EASING_EXAMPLE: GalleryExample = {
   render(host) {

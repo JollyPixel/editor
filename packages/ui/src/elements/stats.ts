@@ -1,1 +1,1 @@
-export { StatsElement } from "../stats/Stats.ts";
+export { StatsElement } from "../metrics/stats/Stats.ts";

@@ -1,0 +1,395 @@
+// Import Internal Dependencies
+import type {
+  TreeDropWhere,
+  TreeNode,
+  TreeReserveToggle
+} from "./contract.ts";
+
+export interface FlatTreeRow<TData = unknown> {
+  node: TreeNode<TData>;
+  depth: number;
+  indent: number;
+  parentId: string | null;
+}
+
+export interface ResolveSelectionOptions<TData> {
+  rows: readonly FlatTreeRow<TData>[];
+  clickedId: string;
+  current: readonly string[];
+  anchorId: string | null;
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  multiple: boolean;
+  requireSelection?: boolean;
+}
+
+export interface ResolvedSelection {
+  selected: string[];
+  anchorId: string;
+}
+
+export interface TreePlacement {
+  position: number;
+  size: number;
+  levelHasBranches: boolean;
+}
+
+interface IndexedNode<TData> extends TreePlacement {
+  node: TreeNode<TData>;
+  parent: IndexedNode<TData> | null;
+  parentId: string | null;
+  depth: number;
+  indent: number;
+  order: number;
+}
+
+export class TreeSnapshot<
+  TData = unknown
+> {
+  readonly #nodes = new Map<string, IndexedNode<TData>>();
+  readonly #visibleRows: FlatTreeRow<TData>[] = [];
+  readonly #reserveToggle: TreeReserveToggle;
+  #hasBranch = false;
+
+  constructor(
+    nodes: readonly TreeNode<TData>[],
+    expanded: ReadonlySet<string> = new Set(),
+    reserveToggle: TreeReserveToggle = "level"
+  ) {
+    this.#reserveToggle = reserveToggle;
+    let order = 0;
+
+    const visit = (
+      list: readonly TreeNode<TData>[],
+      parent: IndexedNode<TData> | null,
+      depth: number,
+      indent: number,
+      visible: boolean
+    ): void => {
+      const parentId = parent === null ? null : parent.node.id;
+      const levelHasBranches = list.some(isExpandable);
+      this.#hasBranch ||= levelHasBranches;
+      let position = 0;
+      for (const node of list) {
+        position += 1;
+        const indexed: IndexedNode<TData> = {
+          node,
+          parent,
+          parentId,
+          depth,
+          order,
+          position,
+          size: list.length,
+          levelHasBranches,
+          indent
+        };
+        this.#nodes.set(node.id, indexed);
+
+        if (visible) {
+          this.#visibleRows.push({
+            node,
+            parentId,
+            depth,
+            indent
+          });
+        }
+        order += 1;
+
+        if (node.children !== undefined) {
+          const step = reserveToggle === "level" &&
+            levelHasBranches &&
+            !isExpandable(node) ? 2 : 1;
+          visit(
+            node.children,
+            indexed,
+            depth + 1,
+            indent + step,
+            visible && isOpen(node, expanded)
+          );
+        }
+      }
+    };
+
+    visit(nodes, null, 0, 0, true);
+  }
+
+  get visibleRows(): readonly FlatTreeRow<TData>[] {
+    return this.#visibleRows;
+  }
+
+  node(
+    id: string
+  ): TreeNode<TData> | null {
+    return this.#nodes.get(id)?.node ?? null;
+  }
+
+  row(
+    id: string
+  ): FlatTreeRow<TData> | null {
+    const indexed = this.#nodes.get(id);
+    if (indexed === undefined) {
+      return null;
+    }
+
+    return {
+      node: indexed.node,
+      parentId: indexed.parentId,
+      depth: indexed.depth,
+      indent: indexed.indent
+    };
+  }
+
+  order(
+    id: string
+  ): number | undefined {
+    return this.#nodes.get(id)?.order;
+  }
+
+  parentId(
+    id: string
+  ): string | null | undefined {
+    return this.#nodes.get(id)?.parentId;
+  }
+
+  placement(
+    id: string
+  ): TreePlacement | undefined {
+    const indexed = this.#nodes.get(id);
+
+    return indexed === undefined ?
+      undefined :
+      {
+        position: indexed.position,
+        size: indexed.size,
+        levelHasBranches: indexed.levelHasBranches
+      };
+  }
+
+  reservesToggle(
+    id: string
+  ): boolean {
+    const indexed = this.#nodes.get(id);
+    if (indexed === undefined || isExpandable(indexed.node)) {
+      return false;
+    }
+
+    return this.#reserveToggle === "tree" ?
+      this.#hasBranch :
+      indexed.levelHasBranches;
+  }
+
+  ancestorChain(
+    id: string
+  ): string[] {
+    let indexed = this.#nodes.get(id) ?? null;
+    if (indexed === null) {
+      return [id];
+    }
+
+    const chain: string[] = [];
+    while (indexed !== null) {
+      chain.push(indexed.node.id);
+      indexed = indexed.parent;
+    }
+
+    return chain.reverse();
+  }
+
+  isSelfOrDescendant(
+    ancestorId: string,
+    id: string
+  ): boolean {
+    if (!this.#nodes.has(ancestorId)) {
+      return false;
+    }
+
+    let indexed = this.#nodes.get(id) ?? null;
+    while (indexed !== null) {
+      if (indexed.node.id === ancestorId) {
+        return true;
+      }
+      indexed = indexed.parent;
+    }
+
+    return false;
+  }
+}
+
+export function isExpandable<TData>(
+  node: TreeNode<TData>
+): boolean {
+  return node.collapsible !== false &&
+    node.children !== undefined &&
+    node.children.length > 0;
+}
+
+export function isOpen<TData>(
+  node: TreeNode<TData>,
+  expanded: ReadonlySet<string>
+): boolean {
+  return node.collapsible === false || expanded.has(node.id);
+}
+
+export function resolveSelection<TData>(
+  options: ResolveSelectionOptions<TData>
+): ResolvedSelection {
+  const {
+    rows,
+    clickedId,
+    current,
+    anchorId,
+    shiftKey,
+    ctrlKey,
+    multiple,
+    requireSelection = false
+  } = options;
+  const clickedRow = rows.find(
+    (row) => row.node.id === clickedId
+  );
+  if (clickedRow === undefined) {
+    return {
+      selected: [...current],
+      anchorId: anchorId ?? clickedId
+    };
+  }
+
+  if (!multiple || (!shiftKey && !ctrlKey)) {
+    return {
+      selected: [clickedId],
+      anchorId: clickedId
+    };
+  }
+
+  const anchorRow = anchorId === null ?
+    undefined :
+    rows.find((row) => row.node.id === anchorId);
+  if (
+    current.length > 0 &&
+    anchorRow !== undefined &&
+    anchorRow.parentId !== clickedRow.parentId
+  ) {
+    return {
+      selected: [...current],
+      anchorId: anchorRow.node.id
+    };
+  }
+
+  if (shiftKey && anchorRow !== undefined) {
+    const siblings = rows.filter(
+      (row) => row.parentId === clickedRow.parentId
+    );
+    const anchorIndex = siblings.findIndex(
+      (row) => row.node.id === anchorRow.node.id
+    );
+    const clickedIndex = siblings.findIndex(
+      (row) => row.node.id === clickedId
+    );
+    const from = Math.min(anchorIndex, clickedIndex);
+    const to = Math.max(anchorIndex, clickedIndex);
+
+    return {
+      selected: siblings
+        .slice(from, to + 1)
+        .map((row) => row.node.id),
+      anchorId: anchorRow.node.id
+    };
+  }
+
+  if (ctrlKey) {
+    if (current.includes(clickedId)) {
+      const selected = current.filter((id) => id !== clickedId);
+      if (requireSelection && selected.length === 0) {
+        return {
+          selected: [...current],
+          anchorId: clickedId
+        };
+      }
+
+      return {
+        selected,
+        anchorId: selected[0] ?? clickedId
+      };
+    }
+
+    return {
+      selected: [...current, clickedId],
+      anchorId: anchorId ?? clickedId
+    };
+  }
+
+  return {
+    selected: [clickedId],
+    anchorId: clickedId
+  };
+}
+
+export interface DropIndicatorRow {
+  rowId: string;
+  where: TreeDropWhere;
+  indent: number;
+}
+
+export interface DropIndicatorTarget {
+  targetId: string;
+  anchorId: string;
+  where: TreeDropWhere;
+}
+
+export function resolveDropIndicatorRow<TData>(
+  snapshot: TreeSnapshot<TData>,
+  target: DropIndicatorTarget
+): DropIndicatorRow | null {
+  const indent = snapshot.row(target.targetId)?.indent;
+
+  return indent === undefined ?
+    null :
+    { rowId: target.anchorId, where: target.where, indent };
+}
+
+export interface RowDropStyle {
+  drop: TreeDropWhere | null;
+  dropIndent: string;
+}
+
+export function resolveRowDropStyle(
+  nodeId: string,
+  rowIndent: string,
+  dropIndicator: DropIndicatorRow | null
+): RowDropStyle {
+  if (dropIndicator === null || dropIndicator.rowId !== nodeId) {
+    return { drop: null, dropIndent: rowIndent };
+  }
+
+  return {
+    drop: dropIndicator.where,
+    dropIndent: `calc(${dropIndicator.indent} * var(--jolly-tree-indent, 16px))`
+  };
+}
+
+export function resolveRename(
+  currentLabel: string,
+  draft: string
+): string | null {
+  const name = draft.trim();
+
+  return name === "" || name === currentLabel ? null : name;
+}
+
+export function idListChanged(
+  value: unknown,
+  oldValue: unknown
+): boolean {
+  if (!Array.isArray(value) || !Array.isArray(oldValue)) {
+    return value !== oldValue;
+  }
+  if (value.length !== oldValue.length) {
+    return true;
+  }
+  for (let index = 0; index < value.length; index++) {
+    if (value[index] !== oldValue[index]) {
+      return true;
+    }
+  }
+
+  return false;
+}

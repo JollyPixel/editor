@@ -30,14 +30,8 @@ describe("applyAreaTone", () => {
     applyAreaTone(host, "teal");
 
     assert.ok(host.hasAttribute("toned"));
-    assert.equal(
-      host.style.getPropertyValue("--jolly-area-tone"),
-      "var(--jolly-tone-teal)"
-    );
-    assert.equal(
-      host.style.getPropertyValue("--jolly-area-fill"),
-      "var(--jolly-tone-teal-fill)"
-    );
+    assert.equal(host.style.getPropertyValue("--jolly-area-tone"), "var(--jolly-tone-teal)");
+    assert.equal(host.style.getPropertyValue("--jolly-area-fill"), "var(--jolly-tone-teal-fill)");
   });
 
   test("clears the area when the tone goes away", () => {

@@ -2,7 +2,7 @@
 import fc from "fast-check";
 
 // Import Internal Dependencies
-import type { TreeNode } from "../../../src/data/tree/contract.ts";
+import type { TreeNode } from "../../../src/tree/contract.ts";
 
 export interface Forest {
   nodes: TreeNode[];

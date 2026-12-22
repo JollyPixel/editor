@@ -11,7 +11,7 @@ import {
 import { emitPeerEvent } from "./events.ts";
 import { presenceStackStyles } from "./PresenceStack.styles.ts";
 import { PeerListElement } from "./PeerListElement.ts";
-import { preventDefault } from "../../dom.ts";
+import { preventDefault } from "../../core/dom.ts";
 import { hiddenStyles } from "../../theme/styles/hiddenStyles.ts";
 import type { PresencePeer } from "../PresencePeer.ts";
 

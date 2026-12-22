@@ -1,6 +1,8 @@
-# `jolly-folder`
+# Folders and field groups
 
-`jolly-folder` groups rows under a collapsible header.
+## `jolly-folder`
+
+Groups rows under a collapsible header.
 
 ```html
 <jolly-folder key="transform" label="Transform">
@@ -8,7 +10,7 @@
 </jolly-folder>
 ```
 
-## Properties
+### Properties
 
 ```ts
 interface Folder {
@@ -18,19 +20,32 @@ interface Folder {
   collapsible: boolean; // default true
   reorderable: boolean; // shows the grip, set by a reorderable pane
   flush: boolean; // no content indent
-  storageKey: string; // attribute storage-key
+  storageKey: string; // attribute storage-key, stores open
   storage: StorageAdapter; // property only, default LocalStorageAdapter
 
-  dragging: boolean; // set by its pane during a reorder preview
-  grabbed: boolean; // set by its pane while moved with the keyboard
+  // Set during a reorder.
+  dragging: boolean;
+  grabbed: boolean;
 }
 ```
 
-## Events
+Turn `collapsible` off with the property. An absent attribute does not:
+
+```ts
+html`
+  <jolly-folder
+    label="Block Library"
+    .collapsible=${false}
+  ></jolly-folder>
+`;
+```
+
+### Events
 
 ```ts
 interface FolderEvents {
   "jolly-toggle": { open: boolean; };
+  // From the grip, handled by a reorderable pane or a FolderReorder.
   "jolly-folder-drag": { folder: Folder; event: PointerEvent; };
   "jolly-folder-reorder": {
     folder: Folder;
@@ -39,54 +54,10 @@ interface FolderEvents {
 }
 ```
 
-## Reordering
+### Header actions
 
-The grip asks for a move and leaves the order to whoever handles the events.
-A [reorderable pane](./pane.md) handles them for the folders slotted in it.
-Elsewhere, set `reorderable` and hand the events to a
-[`FolderReorder`](./folder-reorder.md):
-
-- A primary-button press on the grip emits `jolly-folder-drag` with the
-  `pointerdown` event, only while `reorderable`.
-- Space on the grip emits `start`, or `finish` while `grabbed`. While
-  `grabbed`, ArrowUp and ArrowDown emit `up` and `down`, and Escape emits
-  `cancel`.
-- The folder never sets `grabbed` itself. The handler sets it on `start` and
-  clears it when the move ends.
-
-## Slots and parts
-
-- Slots: default (content), `actions` (header).
-- Parts: `header`, `content`.
-
-## Non-collapsible folders
-
-`collapsible` defaults to `true` and reflects, so an absent attribute or
-`?collapsible=${false}` does not turn it off. Set the property instead:
-
-```ts
-html`<jolly-folder .collapsible=${false} label="Block Library"></jolly-folder>`
-```
-
-- The folder stays open and ignores stored `open` state.
-- The title has no collapse button or chevron.
-- Open content grows with a stretched host.
-
-## Indentation
-
-- `--jolly-folder-indent` sets the content's inline-start padding, default
-  `--jolly-space-1`. Nesting adds up.
-- `flush`, or the property set to `0` on an ancestor, flattens the content.
-
-## Long folders
-
-Wrap the rows in a [`jolly-show-more`](./show-more.md) to show the first few
-and fold the rest behind a "Show N more" button.
-
-## Header actions
-
-`actions` elements sit between the label and the grip, and stay visible while
-the folder is shut.
+Elements in the `actions` slot stay visible while the folder is closed, and
+clicking them does not toggle it.
 
 ```html
 <jolly-folder label="Block Library">
@@ -95,30 +66,102 @@ the folder is shut.
     icon="plus"
     icon-only
     label="Add block"
-    title="Add block"
   ></jolly-button>
-  <block-library></block-library>
 </jolly-folder>
 ```
 
-- Activating an action leaves `open` alone. Open the folder from the handler
-  when the action should reveal it.
-- Actions do not appear in the reorder drag ghost.
-- Slotted `jolly-button` actions are small chips. A slotted
-  [`jolly-search`](../controls/search.md) gets the same size and fill. A custom
-  action matches their height with `--jolly-folder-action-size`.
-- Chips fill with the accent mixed into `--jolly-surface-raised`, or the area
-  fill of a toned pane.
-- Restyle them with `--jolly-folder-action-fg`, `-bg`, `-bg-hover`,
-  `-bg-focus` and `-bg-active`. The `danger` variant reads
-  `--jolly-folder-action-danger-fg`, `-bg`, `-bg-hover` and `-bg-focus`.
+### Searching
 
-## Searching
+In a [searchable pane](./pane.md#searching-content), a folder whose `label`
+matches keeps all its content. Otherwise it filters its rows, and opens while
+one matches.
 
-In a [searchable pane](./pane.md#searching-content):
+### Slots and styling
 
-- A folder whose `label` matches stays visible with all its content.
-- Otherwise it filters its content like the pane does, and the pane hides it
-  when nothing inside matches.
-- A closed folder with a match opens while the search lasts, without storing
-  `open`, and cannot be collapsed until the search clears.
+- Slots: default, `actions`.
+- Parts: `header`, `content`.
+- `--jolly-folder-indent`: default `--jolly-space-1`.
+- `--jolly-folder-action-size`
+- `--jolly-folder-action-fg`, `-bg`, `-bg-hover`, `-bg-focus`, `-bg-active`
+- `--jolly-folder-action-danger-fg`, `-bg`, `-bg-hover`, `-bg-focus`
+
+## `jolly-show-more`
+
+Shows its first rows and hides the rest behind a "Show N more" button.
+
+```html
+<jolly-show-more limit="5" storage-key="inspector:more:mesh">
+  <jolly-select label="Geometry"></jolly-select>
+  <jolly-number label="Width"></jolly-number>
+  <!-- more rows -->
+</jolly-show-more>
+```
+
+```ts
+interface ShowMore {
+  limit: number; // default 5
+  expanded: boolean; // default false
+  storageKey: string; // attribute storage-key, stores expanded
+  storage: StorageAdapter; // property only, default LocalStorageAdapter
+}
+```
+
+- The button appears only when two or more rows would be hidden.
+- A search shows every match, whatever the limit.
+- Parts: `toggle`.
+
+## `jolly-fields`
+
+Stacks fields in a column, for a dialog or a pane section without a folder.
+
+```html
+<jolly-fields>
+  <jolly-text label="Name"></jolly-text>
+  <jolly-number label="Columns"></jolly-number>
+</jolly-fields>
+```
+
+- `--jolly-row-gap`: default `4px`.
+
+## `FolderReorder`
+
+Reorders folders rendered from a model. Folders slotted in a `reorderable`
+pane do not need it.
+
+```ts
+import { FolderReorder } from "@jolly-pixel/ui";
+
+#reorder = new FolderReorder(this, {
+  folders: () => [
+    ...this.renderRoot.querySelectorAll<Folder>("jolly-folder")
+  ],
+  zone: () => this.#list(),
+  commit: (order, folder) => this.model.move(
+    folder.key,
+    order[order.indexOf(folder) + 1]?.key
+  ),
+  announce: (message) => {
+    this.#announcement = message;
+    this.requestUpdate();
+  }
+});
+
+html`<div
+  @jolly-folder-drag=${this.#reorder.onDrag}
+  @jolly-folder-reorder=${this.#reorder.onReorder}
+>...</div>`;
+```
+
+```ts
+interface FolderReorderOptions {
+  folders(): readonly Folder[]; // the committed order
+  zone(): HTMLElement; // drop area
+  // Called only when the order changed.
+  commit(order: readonly Folder[], folder: Folder): void;
+  announce(message: string): void; // show it in an aria-live region
+}
+```
+
+- Set `reorderable` on the folders.
+- Write the order to the model in `commit`: the DOM is not reordered for you.
+- `cancel()` stops the current move.

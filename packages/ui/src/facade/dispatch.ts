@@ -4,22 +4,22 @@ import { Easing } from "@jolly-pixel/math";
 // Import Internal Dependencies
 import type {
   ButtonGroupDefaults
-} from "../controls/ButtonGroup.ts";
+} from "../controls/choice/ButtonGroup.ts";
 import type {
   Interval,
   JollyOption
-} from "../controls/types.ts";
-import type { LayerGridMode } from "../controls/LayerGrid.ts";
+} from "../field/types.ts";
+import type { LayerGridMode } from "../controls/choice/LayerGrid.ts";
 import {
   isVec2Like,
   isVec3Like,
   isVec4Like,
   parseVec2Pair
-} from "../math/guards.ts";
+} from "../controls/math/guards.ts";
 import type {
   AxisStyle,
   Vector2Pair
-} from "../math/types.ts";
+} from "../controls/math/types.ts";
 
 // CONSTANTS
 const kHexColor = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;

@@ -1,154 +1,95 @@
 # Shared field API
 
-Text, numeric, choice, colour and vector fields share this row state and event
-contract.
+Properties and events common to every field.
 
 ## Properties
 
 ```ts
 interface JollyField<T> {
-  label: string;
+  label: string; // empty: no label column
   description: string;
-  value: T | typeof Mixed; // property only, default per component
-  default: T | undefined; // property only, shows a revert button when differs
+  value: T | typeof Mixed; // property only
+  default: T | undefined; // property only, enables the revert button
   error: string | null;
   disabled: boolean;
   readonly: boolean;
   colored: boolean; // active parts use the accent fill
-  editors: readonly PresencePeer[]; // property only, peers editing this field
-  path: string | null; // lock identity, null opts out
-  readonly lockedBy: PresencePeer | null; // derived from editors
   align: "start" | "end"; // default "start"
-  labelPosition: "inline" | "top" | "auto"; // attribute label-position
-  stackBelow: number; // attribute stack-below, default 200
-  descriptionDisplay: "block" | "tooltip" | "caption"; // attribute description-display
+  // attribute label-position, default "inline"
+  labelPosition: "inline" | "top" | "auto";
+  stackBelow: number; // attribute stack-below, px, default 200
+  // attribute description-display
+  descriptionDisplay: "block" | "tooltip" | "caption";
+
+  // Collaboration
+  path: string | null; // default null
+  editors: readonly PresencePeer[]; // property only
+  readonly lockedBy: PresencePeer | null;
 }
 ```
 
-Exported types: `FieldValue<T>`, `FieldAlign`, `FieldLabelPosition`,
-`FieldDescriptionDisplay`, `JollyChangeDetail<T>`.
+- `labelPosition="auto"` puts the label above the value while the field is
+  narrower than `stackBelow`.
+- `descriptionDisplay`: `"block"` is a line under the row, `"caption"` a line
+  under the label, `"tooltip"` an information button.
 
 ## Events
 
 ```ts
 interface FieldEvents<T> {
-  "jolly-input": { value: T; }; // continuous interaction
-  "jolly-change": { value: T; }; // committed value
+  "jolly-input": { value: T; }; // edit in progress
+  "jolly-change": { value: T; }; // committed edit
 }
 ```
 
-- Both bubble, cross shadow boundaries and are not cancelable.
-- A field with no continuous gesture may emit only `jolly-change`.
+- The detail type is `JollyChangeDetail<T>`.
+- Both bubble, cross shadow roots and cannot be cancelled.
+- Write the value back on `jolly-change`: the next render shows the old one
+  otherwise.
 
 ## Mixed values
 
-`Mixed` stands for a multi-selection without one value, and `isMixed(value)`
-narrows it. A field shows a mixed state and keeps `value` until an edit
-commits a concrete value.
-
-## Label column
-
-- The column holds the label and, while `value` differs from `default`, the
-  revert button. The label truncates to make room, with an
-  [overflow title](../interaction/overflow-titles.md).
-- `--jolly-label-width` sets the column width. At `auto`, it grows by the
-  button's width.
-- `--jolly-label-max-width` caps it (`45%`). Set it to `none` for a field
-  packed next to another on one line.
-- An empty `label` drops the column and reflects `unlabeled`.
-
-## Label position
-
-- `"top"` puts the label above the value, with the revert button on the label
-  line.
-- `"auto"` stacks the label while the field is narrower than `stackBelow`
-  pixels. The field must be able to shrink: in a grid, use `minmax(0, 1fr)`.
-- A field with no measured width, such as a hidden one, keeps its last layout.
-- A stacked field reflects `stacked`.
-
-## Descriptions
-
-- `"block"` shows the description as help text below the row.
-- `"tooltip"` keeps the row one line tall: an information button shows the
-  description on hover, focus or tap. Escape hides it. It does not close other
-  popovers or claim the keyboard.
-- `"caption"` shows the description under the label, inside the label column,
-  without an icon. The value aligns with the label line. A field without a
-  label falls back to `"block"`.
-- `foldedFieldCaptions` folds every caption below an element into the
-  information button, and hides `jolly-separator` descriptions. Put it in the
-  rule of that element; remove the rule to unfold. The folded button follows
-  the label, so labels keep a common start edge.
-
-  ```ts
-  import { foldedFieldCaptions } from "@jolly-pixel/ui";
-
-  const styles = css`
-    .body.folded {
-      ${foldedFieldCaptions}
-    }
-  `;
-  ```
-- The control reads the description as its accessible description, after
-  the name of a peer holding the field.
-- An error always shows below the row.
-- `--jolly-field-label-color` sets the label color of fields and property
-  rows, default `--jolly-text-muted`. Set it to `--jolly-text` so labels stand
-  out from their captions.
-
-## Insets
-
-- `--jolly-field-inset-start` sets the space before the label, default
-  `--jolly-space-1`. It also indents description and error lines.
-- `--jolly-field-label-gap` sets the space between the start inset and the
-  label text, default `--jolly-space-1`. It stays at least `--jolly-space-1`
-  after a lock gutter wider than `0px`.
-- `--jolly-field-inset-end` sets the space after the value, default `0px`, so
-  a filled control ends flush with its container and the folder header edge.
-  An unlabeled field starts at the smaller of both insets. Raise it only when
-  a row ends in text or meets the window edge.
-- `jolly-property-row`, a `jolly-separator` caption and stacked values follow
-  the same insets and label gap, so they stay aligned with the labels.
-- Set the start inset to `0px` inside a padded container, such as a dialog
-  body.
-- `fieldTextIndent` sets `margin-inline-start` to the distance from a field's
-  start edge to its label text, from the gutter width, start inset and label gap
-  where it is used. Put it in a rule to line other text up with the labels.
-
-## Lead space
-
-A field that is the first child of its container gets a top margin of
-`--jolly-field-lead`, so it does not touch a pane header. A pane sets it to
-`--jolly-space-1`. Folders, toolbars and fields set it back to `0px`, so
-fields inside them keep their usual spacing. Set it to `0px` on any other
-container that lays fields out in a row.
+`Mixed` stands for a multi-selection whose values differ. The field shows a
+placeholder until an edit commits a concrete value. `isMixed(value)` narrows
+it, and `FieldValue<T>` is `T | typeof Mixed`.
 
 ## Collaboration
 
+- `path` identifies the field between clients. Build it from model ids.
+- Under a pane with a [`FieldLockSource`](../peer/marks.md#field-locks), a field
+  with a `path` claims it while focused, and `editors` is filled for you.
+- `lockedBy` is the remote peer editing the field. A locked field is
+  read-only.
+
+## Styling
+
+- `--jolly-label-width`: width of the label column.
+- `--jolly-label-max-width`: default `45%`.
+- `--jolly-field-label-color`: default `--jolly-text-muted`.
+
+### Insets
+
+- `--jolly-field-inset-start`: space before the label, default
+  `--jolly-space-1`. Set it to `0px` inside a padded container.
+- `--jolly-field-inset-end`: space after the value, default `0px`.
+- `--jolly-field-label-gap`: space between the start inset and the label text.
+- `--jolly-field-lead`: top margin of a field that is the first child of its
+  container.
+
+### CSS mixins
+
+For your own Lit styles, from the root entry point:
+
+- `foldedFieldCaptions`: folds the captions of every field below an element
+  into information buttons.
+- `fieldTextIndent`: aligns other text with the field labels.
+
 ```ts
-field.editors = [
-  { clientId: "ada", displayName: "Ada", color: "#e07a5f" }
-];
-field.lockedBy; // Ada: the field is locked
+import { foldedFieldCaptions } from "@jolly-pixel/ui";
+
+const styles = css`
+  .body.folded {
+    ${foldedFieldCaptions}
+  }
+`;
 ```
-
-- `editors` lists the peers editing the field, as
-  [`PresencePeer`](../peer/presence.md#properties).
-- `lockedBy` is the first of them, or `null` when the list holds the local
-  peer (`self: true`): local focus beats a remote claim.
-- A locked field is read-only and stays focusable. The row shows the holder's
-  colour as a left bar and tint, and "Held by" on hover. The layout does not
-  change.
-- While the field is not locked, the other peers show as chips at the end of
-  the label cell.
-- `path` is the identity the field claims while focused, agreed between
-  clients. Under a pane with a [`FieldLockSource`](../peer/field-locks.md),
-  `editors` is written for the field: it claims on focus and releases on blur
-  and disconnection.
-- The package owns no collaboration transport.
-
-## Searching
-
-`applySearch(query)` returns `1` when `label` contains the
-[`SearchQuery`](../search.md#searchquery), otherwise `0`. Every field is
-[`Searchable`](../search.md#searchable).

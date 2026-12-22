@@ -14,10 +14,10 @@ import type {
 } from "./Dialog.ts";
 import { DialogRequest } from "./DialogRequest.ts";
 import type { DialogIntent } from "./dialogHeader.ts";
-import type { ButtonVariant } from "../../controls/Button.ts";
+import type { ButtonVariant } from "../../controls/button/Button.ts";
 import type { IconName } from "../../icon/registry.ts";
 import "./Dialog.ts";
-import "../../controls/Button.ts";
+import "../../controls/button/Button.ts";
 
 export interface FormDialogAction<TAction extends string = "confirm"> {
   value: TAction;

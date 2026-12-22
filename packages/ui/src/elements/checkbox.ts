@@ -1,1 +1,1 @@
-export { Checkbox } from "../controls/Checkbox.ts";
+export { Checkbox } from "../controls/toggle/Checkbox.ts";

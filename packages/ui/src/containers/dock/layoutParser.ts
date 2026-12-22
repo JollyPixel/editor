@@ -15,12 +15,6 @@ import {
   type PaneState
 } from "./layout.ts";
 
-export function serializeLayout(
-  snapshot: LayoutSnapshot
-): string {
-  return JSON.stringify(snapshot);
-}
-
 export function parseLayout(
   raw: string | null
 ): LayoutSnapshot | null {

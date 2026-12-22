@@ -1,1 +1,1 @@
-export { Color } from "../controls/Color.ts";
+export { Color } from "../controls/color/Color.ts";

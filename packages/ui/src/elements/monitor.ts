@@ -1,1 +1,1 @@
-export { MonitorElement } from "../monitors/Monitor.ts";
+export { MonitorElement } from "../metrics/monitors/Monitor.ts";

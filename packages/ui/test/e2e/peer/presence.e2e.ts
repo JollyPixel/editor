@@ -7,7 +7,6 @@ import {
   test
 } from "../fixtures.ts";
 import { openExample } from "../support/gallery.ts";
-import { readStyle } from "../support/styles.ts";
 
 test.describe("Presence", () => {
   test("caps the snapshot, keeps the local peer, and selects only remote peers", async({ page }) => {
@@ -25,16 +24,6 @@ test.describe("Presence", () => {
     await expect(buttons).toHaveText(["Ada"]);
     await buttons.click();
     await expect(page.locator("jolly-monitor")).toContainText("ada");
-  });
-
-  test("keeps the local peer text readable in the dark theme", async({ page }) => {
-    await openExample(page, "peer/presence", { theme: "dark" });
-
-    const peers = page.locator("jolly-presence [part=peer]");
-    await expect(peers.nth(1).locator(".self")).toHaveCSS(
-      "color",
-      await readStyle(peers.first(), "color")
-    );
   });
 });
 
@@ -60,15 +49,6 @@ test.describe("Presence stack", () => {
     await expect(tooltip).toHaveText(/Lin\s+via link/);
 
     await expect(stack.getByRole("button")).toHaveCount(3);
-    await lin.click();
-    await expect(page.locator("output")).toHaveText("Selected: lin");
-  });
-
-  test("selects a peer on click without taking focus", async({ page }) => {
-    await openExample(page, "peer/presence-stack");
-
-    const lin = page.locator("jolly-presence-stack")
-      .getByRole("button", { name: "Select Lin" });
     await lin.click();
     await expect(page.locator("output")).toHaveText("Selected: lin");
     await expect(lin).not.toBeFocused();

@@ -10,11 +10,11 @@ import {
 } from "lit/directives/ref.js";
 
 // Import Internal Dependencies
-import { PopoverController } from "./PopoverController.ts";
+import { PopoverController } from "../interaction/popover/PopoverController.ts";
 import {
   ensureModalityTracking,
   wasPointerInput
-} from "./pointerModality.ts";
+} from "../interaction/focus/pointerModality.ts";
 
 import "../icon/Icon.ts";
 

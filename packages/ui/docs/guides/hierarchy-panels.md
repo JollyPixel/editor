@@ -1,14 +1,18 @@
 # Hierarchy panels
 
-Show a layer or scene hierarchy with `jolly-tree`: selection, folding,
-visibility, renaming, drag and drop and a row menu. The tree holds no state of
-its own. Every intent is an event, and the panel writes the result back.
+Show layers or scene objects in a [`jolly-tree`](../api/tree.md). The tree
+holds no state: the panel writes each event back to the model.
 
 ## 1. Render the nodes
 
 ```ts
-import { LitElement, html, type PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { LitElement, html } from "lit";
+import {
+  customElement,
+  property,
+  query,
+  state
+} from "lit/decorators.js";
 import type { ContextMenu, Tree, TreeNode } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/context-menu";
 import "@jolly-pixel/ui/elements/tree";
@@ -27,7 +31,7 @@ export class LayerPanel extends LitElement {
   @query("jolly-context-menu")
   declare menu: ContextMenu;
 
-  #nodes: TreeNode<Layer>[] = [];
+  #nodes: TreeNode[] = [];
 
   constructor() {
     super();
@@ -59,36 +63,25 @@ export class LayerPanel extends LitElement {
   }
 }
 
-function toNode(
-  layer: Layer
-): TreeNode<Layer> {
+function toNode(layer: Layer): TreeNode {
   return {
     id: layer.id,
     label: layer.name,
     visible: layer.visible,
-    locked: layer.locked,
-    renamable: !layer.locked,
-    detail: String(layer.voxelCount),
-    children: layer.isGroup ? layer.children.map(toNode) : undefined,
-    data: layer
+    renamable: true,
+    children: layer.isGroup ? layer.children.map(toNode) : undefined
   };
 }
 ```
 
-- Rebuild `nodes` on every change. Rows are keyed by `id` and re-render only
-  when something they show changes.
-- A node with `children`, even an empty array, is a branch. Without it, the
-  row is a leaf.
-- `visible` and `locked` add the eye and lock toggles to the row. A locked
-  row is tinted red; pass `locked: "inherited"` on the rows under it to show
-  them locked without a toggle.
-- Subscribe the panel to the store, so a change made elsewhere renders it
-  again. See [Keeping an element in sync](./syncing-with-a-model.md).
+Subscribe the panel to the store, as in
+[Building an inspector](./building-an-inspector.md#2-follow-changes-made-elsewhere).
 
-## 2. Write selection and folding back
+## 2. Write the events back
 
 ```ts
 import type {
+  JollyRenameDetail,
   JollySelectDetail,
   JollyToggleExpandDetail,
   JollyToggleVisibleDetail
@@ -108,150 +101,102 @@ import type {
 #onToggleVisible = (event: CustomEvent<JollyToggleVisibleDetail>) => {
   this.layers.setVisible(event.detail.id, event.detail.visible);
 };
-```
-
-- Assign a new array for `selected` and `expanded`. The tree compares them by
-  content, and mutating the one it holds changes nothing.
-- Clicking below the rows emits an empty selection. Set `require-selection`
-  to keep one row selected.
-
-## 3. Rename rows
-
-```ts
-import type { JollyRenameDetail } from "@jolly-pixel/ui";
 
 #onRename = (event: CustomEvent<JollyRenameDetail>) => {
   this.layers.rename(event.detail.id, event.detail.name);
 };
 ```
 
-```ts
-this.tree.validateRename = ({ id, name }) =>
-  this.layers.siblingNamed(id, name) ? `"${name}" already exists here` : null;
-```
+## 3. Move rows
 
-- Double-click or F2 opens the field on a row with `renamable`. The tree
-  emits the new name and does not write the label.
-- A blank or unchanged name emits nothing.
-- `validateRename` runs as the user types. Its message shows under the field,
-  and Enter keeps the field open.
-
-## 4. Move rows
+`TreeReparent` turns a drop into steps that each move one node:
 
 ```ts
-import { resolveReparentMoves, type JollyReparentDetail } from "@jolly-pixel/ui";
+import {
+  TreeReparent,
+  type JollyReparentDetail
+} from "@jolly-pixel/ui";
 
 #onReparent = (event: CustomEvent<JollyReparentDetail>) => {
-  const moves = resolveReparentMoves({
+  const moves = new TreeReparent({
     nodes: this.#nodes,
     ...event.detail
-  });
+  }).moves();
   this.layers.move(moves);
 };
 ```
 
-```ts
-this.tree.acceptDrop = ({ targetId, where }) =>
-  where !== "inside" || this.layers.get(targetId)?.isGroup === true;
-```
+Limit the drops with
+[`acceptDrop`](../api/tree.md#rename-and-drop-rules).
 
-- `resolveReparentMoves` turns the drop into steps for a store that moves one
-  node at a time: each puts a node under `parentId`, before `beforeId`.
-- The tree already refuses a drop into a node's own subtree. `acceptDrop` adds
-  the rules of the model. It runs on every pointer move, so keep it cheap.
-- With `reorderable`, rows drag by a grip, which also works on touch. Add
-  `row-drag` to drag the whole row. Space starts a keyboard move.
-
-## 5. Add a row menu
+## 4. Add a row menu
 
 ```ts
 import {
   ContextMenuController,
   MenuSession,
-  disableEntries,
-  showConfirm,
   type MenuEntry
 } from "@jolly-pixel/ui";
+import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 
-type LayerAction = "rename" | "duplicate" | "delete";
+type LayerAction = "rename" | "delete";
 
 const kLayerMenu: readonly MenuEntry<LayerAction>[] = [
   { id: "rename", label: "Rename" },
-  { id: "duplicate", label: "Duplicate" },
   "separator",
   { id: "delete", label: "Delete", intent: "danger" }
 ];
 
 #menu = new ContextMenuController(
   () => this.menu,
-  (id) => (id === null ?
-    MenuSession.EMPTY :
-    MenuSession.forRow(
-      disableEntries(kLayerMenu, (action) => action !== "duplicate" && this.layers.isLocked(id)),
+  (id) => {
+    if (id === null) {
+      return MenuSession.EMPTY;
+    }
+
+    return MenuSession.forRow(
+      kLayerMenu,
       () => this.layers.has(id),
       (action) => this.#actions[action](id)
-    ))
+    );
+  }
 );
 
-#actions: Record<LayerAction, (id: string) => Promise<void> | void> = {
-  rename: (id) => {
-    this.tree.beginRename(id);
-  },
-  duplicate: (id) => this.layers.duplicate(id),
+#actions: Record<LayerAction, (id: string) => unknown> = {
+  rename: (id) => this.tree.beginRename(id),
   delete: async(id) => {
-    if (await showConfirm({ title: "Delete layer?", message: "This cannot be undone.", danger: true })) {
+    const confirmed = await showConfirm({
+      title: "Delete layer?",
+      message: "This cannot be undone.",
+      danger: true
+    });
+    if (confirmed) {
       this.layers.remove(id);
     }
   }
 };
 ```
 
-- Right-click, Shift+F10 or the menu key emits `jolly-context-request`. The
-  tree selects and focuses the row first.
-- `id` is `null` below the rows. `MenuSession.EMPTY` opens nothing there.
-- `forRow` drops the action when the row no longer exists, for a row a peer
-  deleted while the menu was open.
-- The menu returns focus to the row before it runs the action, so
-  `beginRename` finds the row focused.
-
-## 6. Drag rows out of the tree
-
-`dragOut` lets a row drag end on another element, such as the viewport:
+A toolbar button runs the same action without the menu:
 
 ```ts
-this.tree.dragOut = {
-  over: ({ clientX, clientY }) => {
-    const inside = contains(this.viewport, clientX, clientY);
-    this.viewport.classList.toggle("drop-target", inside);
-
-    return inside;
-  },
-  drop: ({ movedIds, clientX, clientY }) => {
-    this.viewport.classList.remove("drop-target");
-    this.scene.place(movedIds, clientX, clientY);
-  },
-  leave: () => this.viewport.classList.remove("drop-target")
-};
+this.#menu.run(this.selectedId, "delete", {
+  x: event.clientX,
+  y: event.clientY
+});
 ```
 
-- Returning `true` from `over` claims the point: the tree draws no drop line
-  and emits no `jolly-reparent` there.
-- Keyboard moves never leave the tree.
+## 5. Open a menu from a button
 
-## Going further
+```ts
+import { menuPointBelow } from "@jolly-pixel/ui";
 
-- A `searchable` pane sends its query to the elements it slots. Forward it to
-  the tree, which hides the rows that do not match:
-
-  ```ts
-  applySearch(query: SearchQuery): number {
-    return this.tree?.applySearch(query) ?? 0;
-  }
-  ```
-
-  Before you reveal or rename a row the search hides, such as one picked in a
-  viewport, empty the search with `pane.clearSearch()` when
-  `tree.filtersOut(id)`.
-- `badges` show which peers have a row selected. See
-  [Collaboration](./collaboration.md).
-- `virtual` renders only the rows near the viewport, for long trees.
+#openLighting = (event: MouseEvent) => {
+  this.#menu.open(
+    MenuSession.picker(kLightingOptions, "No modes", (mode) => {
+      this.view.update({ lighting: mode });
+    }),
+    menuPointBelow(event)
+  );
+};
+```

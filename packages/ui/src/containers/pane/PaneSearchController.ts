@@ -8,11 +8,11 @@ import type {
 import { emitContainerEvent } from "../events.ts";
 import type { Search } from "../../controls/Search.ts";
 import type { JollyChangeDetail } from "../../field/events.ts";
-import { SearchQuery } from "../../search/SearchQuery.ts";
+import { SearchQuery } from "../../core/search/SearchQuery.ts";
 import {
   searchElements,
   type SearchResult
-} from "../../search/Searchable.ts";
+} from "../../core/search/Searchable.ts";
 
 export type PaneSearchHost = ReactiveControllerHost & HTMLElement;
 
@@ -81,7 +81,10 @@ export class PaneSearchController implements ReactiveController {
       query: query.text
     });
     if (!query.isEmpty && this.#result.participants > 0) {
-      this.#options.announce(matchesMessage(this.#result.matches));
+      const { matches } = this.#result;
+      this.#options.announce(
+        `${matches === 0 ? "No" : matches} ${matches === 1 ? "match" : "matches"}`
+      );
     }
     this.#host.requestUpdate();
   }
@@ -107,32 +110,17 @@ export class PaneSearchController implements ReactiveController {
   #onKeyDown = (
     event: KeyboardEvent
   ) => {
+    const isFindChord = (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "f";
     if (
+      isFindChord &&
       this.#options.enabled() &&
-      !event.defaultPrevented &&
-      isFindChord(event)
+      !event.defaultPrevented
     ) {
       event.preventDefault();
       void this.open();
     }
   };
-}
-
-function isFindChord(
-  event: KeyboardEvent
-): boolean {
-  return (event.ctrlKey || event.metaKey) &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === "f";
-}
-
-function matchesMessage(
-  count: number
-): string {
-  if (count === 0) {
-    return "No matches";
-  }
-
-  return count === 1 ? "1 match" : `${count} matches`;
 }

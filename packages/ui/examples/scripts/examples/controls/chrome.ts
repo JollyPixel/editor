@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import "../../../../src/controls/Button.ts";
+import "../../../../src/controls/button/Button.ts";
 import "../../../../src/controls/PropertyRow.ts";
 import "../../../../src/controls/Separator.ts";
 import type { GalleryExample } from "../../types.ts";

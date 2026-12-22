@@ -4,16 +4,16 @@ import type { DialogIntent } from "./dialogHeader.ts";
 import {
   Button,
   type ButtonVariant
-} from "../../controls/Button.ts";
+} from "../../controls/button/Button.ts";
 import { Text } from "../../controls/Text.ts";
-import { readDetail } from "../../dom.ts";
+import { readDetail } from "../../core/dom.ts";
 import type {
   IconName,
   IconTone
 } from "../../icon/registry.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
 import type { JollyChangeDetail } from "../../field/events.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 
 export interface DialogHeaderOptions {
   title?: string;

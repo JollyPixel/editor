@@ -8,7 +8,6 @@ import {
 // Import Internal Dependencies
 import { emitPeerEvent } from "./events.ts";
 import {
-  normalizePeerMax,
   partitionPeers,
   type PeerPartition
 } from "../peerOrder.ts";
@@ -59,7 +58,9 @@ export abstract class PeerListElement extends LitElement {
   set max(
     value: number
   ) {
-    const next = normalizePeerMax(value);
+    const next = Number.isFinite(value) ?
+      Math.max(0, Math.floor(value)) :
+      Infinity;
     if (next === this.#max) {
       return;
     }

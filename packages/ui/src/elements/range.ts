@@ -1,1 +1,1 @@
-export { Range } from "../controls/Range.ts";
+export { Range } from "../controls/number/Range.ts";

@@ -2,7 +2,7 @@
 import type { ReactiveControllerHost } from "lit";
 
 // Import Internal Dependencies
-import { readDetail } from "../dom.ts";
+import { readDetail } from "../core/dom.ts";
 import type { JollyChangeDetail } from "./events.ts";
 
 export interface FieldSource<TValue> {
@@ -45,20 +45,12 @@ export class FieldBinding<TValue> {
     event: Event,
     last: boolean
   ): void {
-    const detail = readDetail<unknown>(event);
-    if (!carriesValue<TValue>(detail)) {
+    const detail = readDetail<JollyChangeDetail<TValue>>(event);
+    if (typeof detail !== "object" || detail === null || !("value" in detail)) {
       return;
     }
 
     this.#source.write(detail.value, last);
     this.#host.requestUpdate();
   }
-}
-
-function carriesValue<TValue>(
-  detail: unknown
-): detail is JollyChangeDetail<TValue> {
-  return typeof detail === "object" &&
-    detail !== null &&
-    "value" in detail;
 }

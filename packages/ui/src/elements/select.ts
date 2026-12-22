@@ -1,1 +1,1 @@
-export { Select } from "../controls/Select.ts";
+export { Select } from "../controls/choice/Select.ts";

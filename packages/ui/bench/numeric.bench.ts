@@ -5,13 +5,9 @@ import {
 } from "@jolly-pixel/bench";
 
 // Import Internal Dependencies
-import {
-  formatNumber,
-  parseNumericEntry,
-  quantize
-} from "../src/numeric/entry.ts";
-import { evaluate } from "../src/numeric/evaluate.ts";
-import { valueFromDelta } from "../src/numeric/valueFromDelta.ts";
+import { NumericRange } from "../src/core/numeric/NumericRange.ts";
+import { evaluate } from "../src/core/numeric/evaluate.ts";
+import { valueFromDelta } from "../src/core/numeric/valueFromDelta.ts";
 import {
   BATCH,
   createBatch,
@@ -19,11 +15,18 @@ import {
 } from "./_fixtures.ts";
 
 // CONSTANTS
-const kBounds = {
+const kRange = new NumericRange({
   step: 0.1,
   min: -1000,
   max: 1000
-};
+});
+const kNarrow = new NumericRange({
+  step: 0.1,
+  min: -50,
+  max: 50
+});
+const kUnit = new NumericRange({ step: 1 });
+const kCents = new NumericRange({ step: 0.01 });
 
 const suite = defineSuite("numeric", (bench) => {
   const plain = createBatch((rng) => (rng() * 200 - 100).toFixed(2));
@@ -36,25 +39,25 @@ const suite = defineSuite("numeric", (bench) => {
   bench
     .add("evaluate plain", () => sumBy(plain, (text) => valueOf(evaluate(text))))
     .add("evaluate expression", () => sumBy(expressions, (text) => valueOf(evaluate(text))))
-    .add("parseNumericEntry", () => sumBy(
+    .add("NumericRange.parse", () => sumBy(
       expressions,
-      (text) => valueOf(parseNumericEntry(text, kBounds))
+      (text) => valueOf(kRange.parse(text))
     ))
-    .add("formatNumber integer step 1", () => sumBy(
+    .add("NumericRange.format integer step 1", () => sumBy(
       integers,
-      (value) => formatNumber(value, 1).length
+      (value) => kUnit.format(value).length
     ))
-    .add("formatNumber 2dp step 0.01", () => sumBy(
+    .add("NumericRange.format 2dp step 0.01", () => sumBy(
       decimals,
-      (value) => formatNumber(value, 0.01).length
+      (value) => kCents.format(value).length
     ))
-    .add("formatNumber double step 0.01", () => sumBy(
+    .add("NumericRange.format double step 0.01", () => sumBy(
       doubles,
-      (value) => formatNumber(value, 0.01).length
+      (value) => kCents.format(value).length
     ))
-    .add("quantize step 0.1", () => sumBy(
+    .add("NumericRange.quantize step 0.1", () => sumBy(
       doubles,
-      (value) => quantize(value, 0.1, -50, 50)
+      (value) => kNarrow.quantize(value)
     ))
     .add("valueFromDelta", () => sumBy(
       deltas,

@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Select } from "../../../../src/controls/Select.ts";
+import { Select } from "../../../../src/controls/choice/Select.ts";
 
 // CONSTANTS
 const kFilters = [

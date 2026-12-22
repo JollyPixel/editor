@@ -3,6 +3,7 @@ import {
   LitElement,
   html,
   nothing,
+  type PropertyValues,
   type TemplateResult
 } from "lit";
 import {
@@ -15,7 +16,7 @@ import { repeat } from "lit/directives/repeat.js";
 
 // Import Internal Dependencies
 import { emitContainerEvent } from "../events.ts";
-import { isSlotElement } from "../../dom.ts";
+import { isSlotElement } from "../../core/dom.ts";
 import {
   grabbedMoveCommand,
   isPane,
@@ -30,7 +31,7 @@ import {
   type TabExtent
 } from "./tabCompaction.ts";
 import { revealOverflowTitle } from "../../interaction/overflowTitle.ts";
-import type { Rect } from "../../geometry/Rect.ts";
+import type { Rect } from "../../core/geometry/Rect.ts";
 import {
   horizontalInsertionLine,
   type DragStack
@@ -163,7 +164,7 @@ export class PaneGroup extends LitElement {
   }
 
   protected override updated(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (changed.has("_panes")) {
       this.#observeTabs();

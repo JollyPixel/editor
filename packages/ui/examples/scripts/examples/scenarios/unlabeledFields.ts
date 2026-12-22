@@ -2,7 +2,7 @@
 import "../../../../src/controls/Text.ts";
 import type { GalleryExample } from "../../types.ts";
 import { peerColor } from "../../../../src/peer/peerColor.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
 import type { Text } from "../../../../src/controls/Text.ts";
 

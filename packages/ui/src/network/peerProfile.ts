@@ -1,26 +1,21 @@
 // Import Third-party Dependencies
-import {
-  parsePeerActivity,
-  parsePeerProfile,
-  type PeerActivity,
-  type PeerMetadata,
-  type PeerProfile,
-  type PeerProfileMetadata,
-  type Room
+import type {
+  PeerActivity,
+  PeerMetadata,
+  PeerProfileMetadata,
+  Room
 } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
 import type { PeerIdentity } from "../peer/identity/PeerIdentity.ts";
 import type { PeerMark } from "../peer/PeerMarks.ts";
-import { peerColor } from "../peer/peerColor.ts";
 import { compareClientIds } from "../peer/peerOrder.ts";
 import type { PresencePeer } from "../peer/PresencePeer.ts";
-
-interface RoomMember {
-  clientId: string;
-  profile?: PeerMetadata;
-  presence?: PeerMetadata;
-}
+import { personKey } from "./personKey.ts";
+import {
+  RoomMember,
+  type RoomMemberInit
+} from "./RoomMember.ts";
 
 export interface PeerProfileOptions {
   /**
@@ -51,49 +46,29 @@ export function peerProfileColor(
   clientId: string,
   profile: PeerMetadata | undefined
 ): string {
-  return profileColor(clientId, parsePeerProfile(profile));
+  return new RoomMember({ clientId, profile }).color;
 }
 
 export function formatPeerActivity(
   activity: PeerActivity
 ): string {
-  return activity.progress === undefined ?
-    activity.label :
-    `${activity.label} · ${Math.round(activity.progress * 100)}%`;
-}
-
-export function peerActivityLabel(
-  presence: PeerMetadata | undefined
-): string | undefined {
-  const activity = parsePeerActivity(presence);
-
-  return activity === null ? undefined : formatPeerActivity(activity);
+  return RoomMember.formatActivity(activity);
 }
 
 export function toPresencePeer(
-  member: RoomMember
+  member: RoomMemberInit
 ): PresencePeer {
-  const profile = parsePeerProfile(member.profile);
-  const activity = peerActivityLabel(member.presence);
-
-  return {
-    clientId: member.clientId,
-    displayName: profile.username,
-    color: profileColor(member.clientId, profile),
-    peerId: profile.peerId,
-    avatar: profile.avatar,
-    ...(profile.via === undefined ? {} : { badge: `via ${profile.via}` }),
-    ...(activity === undefined ? {} : { activity })
-  };
+  return new RoomMember(member).toPresencePeer();
 }
 
 export function remotePeers(
   room: Pick<Room, "peers">
 ): PresencePeer[] {
   const peers: PresencePeer[] = [];
-  for (const member of room.peers.values()) {
-    if (parsePeerProfile(member.profile).observer !== true) {
-      peers.push(toPresencePeer(member));
+  for (const peer of room.peers.values()) {
+    const member = new RoomMember(peer);
+    if (!member.observer) {
+      peers.push(member.toPresencePeer());
     }
   }
 
@@ -118,12 +93,6 @@ export function roomPeers(
   room: Pick<Room, "clientId" | "profile" | "peers">
 ): PresencePeer[] {
   return [localPeer(room), ...remotePeers(room)];
-}
-
-export function personKey(
-  peer: Pick<PresencePeer, "clientId" | "peerId">
-): string {
-  return peer.peerId ?? peer.clientId;
 }
 
 export function groupPeers(
@@ -160,14 +129,4 @@ export function markedPeers<TValue>(
   }
 
   return marks;
-}
-
-function profileColor(
-  clientId: string,
-  profile: PeerProfile
-): string {
-  return peerColor(personKey({
-    clientId,
-    peerId: profile.peerId
-  }));
 }

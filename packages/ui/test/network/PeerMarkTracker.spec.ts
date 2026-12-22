@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import {
   describe,
-  it
+  it,
+  type TestContext
 } from "node:test";
 
 // Import Internal Dependencies
@@ -10,19 +11,14 @@ import { PeerMarkTracker } from "../../src/network/PeerMarkTracker.ts";
 import { PeerMarks } from "../../src/peer/PeerMarks.ts";
 import { createRoomHarness } from "../helpers/network/roomHarness.ts";
 
-interface TrackerHarness extends ReturnType<typeof createRoomHarness> {
-  tracker: PeerMarkTracker<string>;
-  marks: () => PeerMarks<string>;
-  setLocal: (key: string | null) => void;
-  localListeners: () => number;
-}
-
-function createTracker(): TrackerHarness {
+function createTracker(
+  t: TestContext,
+  blocks: Record<string, string> = {}
+) {
   const room = createRoomHarness();
   const listeners = new Set<() => void>();
   let local: string | null = "local-key";
-  let published = new PeerMarks<string>();
-
+  let marks = new PeerMarks<string>();
   const tracker = new PeerMarkTracker<string>({
     room: room.room,
     presenceKey: "block",
@@ -35,185 +31,100 @@ function createTracker(): TrackerHarness {
         return () => listeners.delete(listener);
       }
     },
-    publish: (marks) => {
-      published = marks;
+    publish: (next) => {
+      marks = next;
     }
   });
+  t.after(() => tracker.dispose());
+  for (const [clientId, block] of Object.entries(blocks)) {
+    room.addPeer(clientId, { presence: { block } });
+  }
+  room.sync();
 
   return {
     ...room,
     tracker,
-    marks: () => published,
-    setLocal(key) {
+    listeners,
+    marks: () => marks,
+    idsAt: (key: string) => marks.peersAt(key).map((peer) => peer.clientId),
+    patch(clientId: string, patch: Record<string, unknown>) {
+      room.emit("peer-presence", { clientId, patch });
+    },
+    setLocal(key: string | null) {
       local = key;
       for (const listener of listeners) {
         listener();
       }
-    },
-    localListeners: () => listeners.size
+    }
   };
 }
 
-function clientIdsAt(
-  marks: PeerMarks<string>,
-  key: string
-): string[] {
-  return marks.peersAt(key).map((peer) => peer.clientId);
-}
-
 describe("PeerMarkTracker", () => {
-  it("publishes the local key on construction", () => {
-    const harness = createTracker();
-
-    assert.deepEqual(harness.published, [{ block: "local-key" }]);
-    harness.tracker.dispose();
-  });
-
-  it("publishes null when nothing is selected locally", () => {
-    const harness = createTracker();
-    harness.published.length = 0;
-
+  it("publishes the local key at once, then only its changes, null included", (t) => {
+    const harness = createTracker(t);
+    harness.setLocal("local-key");
     harness.setLocal(null);
 
-    assert.deepEqual(harness.published, [{ block: null }]);
-    harness.tracker.dispose();
+    assert.deepEqual(harness.published, [{ block: "local-key" }, { block: null }]);
   });
 
-  it("does not republish an unchanged local key", () => {
-    const harness = createTracker();
-    harness.published.length = 0;
+  it("folds the peer keys known at sync time, ordered by client id", (t) => {
+    const { idsAt } = createTracker(t, { zoe: "a", ada: "a", dan: "b" });
 
-    harness.setLocal("local-key");
-
-    assert.deepEqual(harness.published, []);
-    harness.tracker.dispose();
+    assert.deepEqual(idsAt("a"), ["ada", "zoe"]);
+    assert.deepEqual(idsAt("b"), ["dan"]);
   });
 
-  it("folds the peer keys known at sync time", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", { presence: { block: "a" } });
-    harness.addPeer("cleo", { presence: { block: "a" } });
-    harness.addPeer("dan", { presence: { block: "b" } });
+  it("names and colors a mark from the peer profile and follows its changes", (t) => {
+    const harness = createTracker(t);
+    for (const username of ["Bob", "Robert"]) {
+      harness.addPeer("bob", {
+        profile: { username, peerId: "bob" },
+        presence: { block: "a" }
+      });
+      if (username === "Bob") {
+        harness.sync();
+      }
+      else {
+        harness.emit("peer-profile", { clientId: "bob", patch: {} });
+      }
+      const [mark] = harness.marks().peersAt("a");
 
-    harness.sync();
-
-    assert.deepEqual(clientIdsAt(harness.marks(), "a"), ["bob", "cleo"]);
-    assert.deepEqual(clientIdsAt(harness.marks(), "b"), ["dan"]);
-    harness.tracker.dispose();
+      assert.equal(mark.displayName, username);
+      assert.match(mark.color, /^#[0-9a-f]{6}$/i);
+    }
   });
 
-  it("orders the marks of a key by client id", () => {
-    const harness = createTracker();
-    harness.addPeer("zoe", { presence: { block: "a" } });
-    harness.addPeer("ada", { presence: { block: "a" } });
+  it("moves or drops a mark on a presence patch of its own key only", (t) => {
+    const harness = createTracker(t, { bob: "a" });
 
-    harness.sync();
+    harness.patch("bob", { frustum: {} });
+    assert.deepEqual(harness.idsAt("a"), ["bob"]);
 
-    assert.deepEqual(clientIdsAt(harness.marks(), "a"), ["ada", "zoe"]);
-    harness.tracker.dispose();
-  });
+    harness.patch("bob", { block: "b" });
+    assert.deepEqual(harness.idsAt("a"), []);
+    assert.deepEqual(harness.idsAt("b"), ["bob"]);
 
-  it("names and colors a mark from the peer identity", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", {
-      profile: { username: "Bob", peerId: "bob" },
-      presence: { block: "a" }
-    });
-
-    harness.sync();
-    const [mark] = harness.marks().peersAt("a");
-
-    assert.equal(mark.displayName, "Bob");
-    assert.match(mark.color, /^#[0-9a-f]{6}$/i);
-    harness.tracker.dispose();
-  });
-
-  it("renames a mark when the peer profile changes", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", {
-      profile: { username: "Bob", peerId: "bob" },
-      presence: { block: "a" }
-    });
-    harness.sync();
-
-    harness.addPeer("bob", {
-      profile: { username: "Robert", peerId: "bob" },
-      presence: { block: "a" }
-    });
-    harness.emit("peer-profile", { clientId: "bob", patch: {} });
-
-    assert.equal(harness.marks().peersAt("a")[0].displayName, "Robert");
-    harness.tracker.dispose();
-  });
-
-  it("moves a peer mark on a presence patch", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", { presence: { block: "a" } });
-    harness.sync();
-
-    harness.emit("peer-presence", {
-      clientId: "bob",
-      patch: { block: "b" }
-    });
-
-    assert.deepEqual(clientIdsAt(harness.marks(), "a"), []);
-    assert.deepEqual(clientIdsAt(harness.marks(), "b"), ["bob"]);
-    harness.tracker.dispose();
-  });
-
-  it("ignores a presence patch without its own key", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", { presence: { block: "a" } });
-    harness.sync();
-
-    harness.emit("peer-presence", {
-      clientId: "bob",
-      patch: { frustum: {} }
-    });
-
-    assert.deepEqual(clientIdsAt(harness.marks(), "a"), ["bob"]);
-    harness.tracker.dispose();
-  });
-
-  it("drops a mark when a peer clears its key", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", { presence: { block: "a" } });
-    harness.sync();
-
-    harness.emit("peer-presence", {
-      clientId: "bob",
-      patch: { block: null }
-    });
-
+    harness.patch("bob", { block: null });
     assert.equal(harness.marks().size, 0);
-    harness.tracker.dispose();
   });
 
-  it("drops a mark when a peer leaves", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", { presence: { block: "a" } });
-    harness.addPeer("cleo", { presence: { block: "a" } });
-    harness.sync();
-
+  it("drops a mark when a peer leaves", (t) => {
+    const harness = createTracker(t, { bob: "a", cleo: "a" });
     harness.removePeer("bob");
     harness.emit("peer-left", { clientId: "bob" });
 
-    assert.deepEqual(clientIdsAt(harness.marks(), "a"), ["cleo"]);
-    harness.tracker.dispose();
+    assert.deepEqual(harness.idsAt("a"), ["cleo"]);
   });
 
-  it("clears the marks and every listener on dispose", () => {
-    const harness = createTracker();
-    harness.addPeer("bob", { presence: { block: "a" } });
-    harness.sync();
-
+  it("clears the marks and every listener on dispose", (t) => {
+    const harness = createTracker(t, { bob: "a" });
     harness.tracker.dispose();
 
     assert.equal(harness.marks().size, 0);
-    assert.equal(harness.localListeners(), 0);
-    assert.equal(harness.listenerCount("sync"), 0);
-    assert.equal(harness.listenerCount("peer-left"), 0);
-    assert.equal(harness.listenerCount("peer-presence"), 0);
-    assert.equal(harness.listenerCount("peer-profile"), 0);
+    assert.equal(harness.listeners.size, 0);
+    for (const event of ["sync", "peer-left", "peer-presence", "peer-profile"] as const) {
+      assert.equal(harness.listenerCount(event), 0, event);
+    }
   });
 });

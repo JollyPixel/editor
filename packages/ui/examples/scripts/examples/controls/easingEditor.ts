@@ -2,9 +2,9 @@
 import type { EasingJSON } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
-import "../../../../src/controls/EasingEditor.ts";
+import "../../../../src/controls/easing/EasingEditor.ts";
 import type { GalleryExample } from "../../types.ts";
-import { readDetail } from "../../../../src/dom.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
 
 interface PanelOptions {

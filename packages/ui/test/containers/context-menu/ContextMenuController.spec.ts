@@ -10,7 +10,7 @@ import type { ContextMenuEntry } from "../../../src/containers/context-menu/Cont
 import { ContextMenuController } from "../../../src/containers/context-menu/ContextMenuController.ts";
 import { MenuSession } from "../../../src/containers/context-menu/MenuSession.ts";
 import type { JollyContextActionDetail } from "../../../src/containers/events.ts";
-import type { JollyContextRequestDetail } from "../../../src/data/tree/contract.ts";
+import type { JollyContextRequestDetail } from "../../../src/tree/contract.ts";
 
 interface FakeMenu {
   items: readonly ContextMenuEntry[];

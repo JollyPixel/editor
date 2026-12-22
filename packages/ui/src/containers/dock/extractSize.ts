@@ -11,7 +11,7 @@ export interface ExtractBox {
 }
 
 export interface ExtractSizeOptions {
-  remembered?: FloatingState;
+  remembered?: FloatingState | null;
   preferred: Partial<ExtractBox>;
   measured: ExtractBox;
   fallback: ExtractBox;

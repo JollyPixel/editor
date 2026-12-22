@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Toggle } from "../../../../src/controls/Toggle.ts";
+import { Toggle } from "../../../../src/controls/toggle/Toggle.ts";
 
 export const TOGGLE_EXAMPLE: GalleryExample = {
   render(host) {

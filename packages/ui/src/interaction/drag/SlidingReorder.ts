@@ -149,7 +149,9 @@ export class SlidingReorder implements LiveReorder {
   ): Promise<boolean> {
     const before = this.#items.map((item) => item.getBoundingClientRect());
     apply?.();
-    await nextFrame();
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
 
     const animations: Animation[] = [];
     for (let position = 0; position < this.#items.length; position++) {
@@ -218,10 +220,4 @@ export class SlidingReorder implements LiveReorder {
 
     return this.#axis === "x" ? `${offset}px 0` : `0 ${offset}px`;
   }
-}
-
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => resolve());
-  });
 }

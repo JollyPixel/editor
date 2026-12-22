@@ -1,1 +1,1 @@
-export { DensityControl } from "../theme/components/DensityControl.ts";
+export { DensityControl } from "../controls/theme/DensityControl.ts";

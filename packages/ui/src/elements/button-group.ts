@@ -1,1 +1,1 @@
-export { ButtonGroup } from "../controls/ButtonGroup.ts";
+export { ButtonGroup } from "../controls/choice/ButtonGroup.ts";

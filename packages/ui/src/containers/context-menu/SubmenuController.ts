@@ -10,8 +10,8 @@ import {
   submenuSide,
   type SubmenuSide
 } from "./submenuPlacement.ts";
-import { placePopover } from "../../field/placePopover.ts";
-import type { AnchorRect } from "../../geometry/anchoredPosition.ts";
+import { placePopover } from "../../interaction/popover/placePopover.ts";
+import type { AnchorRect } from "../../core/geometry/anchoredPosition.ts";
 
 // CONSTANTS
 const kOpenDelay = 150;

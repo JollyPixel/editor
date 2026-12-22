@@ -5,8 +5,8 @@ import type {
 } from "lit";
 
 // Import Internal Dependencies
-import type { StepDirection } from "../../numeric/entry.ts";
-import type { ModifierKeys } from "../../numeric/modifierMultiplier.ts";
+import type { StepDirection } from "../../core/numeric/NumericRange.ts";
+import type { ModifierKeys } from "../../core/numeric/modifierMultiplier.ts";
 import {
   startPointerDragSession,
   type PointerDragSessionHandle

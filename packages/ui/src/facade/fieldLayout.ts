@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { FieldLabelPosition } from "../field/LabelStackController.ts";
+import type { FieldLabelPosition } from "../field/controllers/LabelStackController.ts";
 
 export interface FieldLayoutOptions {
   /**

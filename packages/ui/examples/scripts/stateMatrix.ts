@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import { Mixed } from "../../src/field/mixed.ts";
 import { peerColor } from "../../src/peer/peerColor.ts";
-import { readDetail } from "../../src/dom.ts";
+import { readDetail } from "../../src/core/dom.ts";
 import type { PresencePeer } from "../../src/peer/PresencePeer.ts";
 import type { JollyChangeDetail } from "../../src/field/events.ts";
 

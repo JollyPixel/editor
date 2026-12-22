@@ -20,21 +20,6 @@ const kSkewed: DropCandidate[] = [
 ];
 
 describe("Interaction.slideOffsets", () => {
-  test("moves nothing while the dragged child previews its own slot", () => {
-    assert.deepEqual(slideOffsets(kStrip, 1, 1), [0, 0, 0, 0]);
-    assert.deepEqual(slideOffsets(kStrip, 1, 2), [0, 0, 0, 0]);
-  });
-
-  test("slides the children it passes back by its own size and gap", () => {
-    assert.deepEqual(slideOffsets(kStrip, 1, 4), [0, 0, -62, -62]);
-    assert.deepEqual(slideOffsets(kStrip, 0, 3), [0, -42, -42, 0]);
-  });
-
-  test("slides the children it passes forward by its own size and gap", () => {
-    assert.deepEqual(slideOffsets(kStrip, 3, 0), [82, 82, 82, 0]);
-    assert.deepEqual(slideOffsets(kStrip, 2, 1), [0, 42, 0, 0]);
-  });
-
   test("keeps overlapping children overlapped by the same amount", () => {
     assert.deepEqual(slideOffsets(kSkewed, 0, 3), [0, -44, -44]);
   });

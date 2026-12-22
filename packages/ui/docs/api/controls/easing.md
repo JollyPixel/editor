@@ -1,7 +1,8 @@
-# `jolly-easing`
+# Easing
 
-`jolly-easing` shows a small curve and the easing's name, and opens an
-anchored [easing editor](./easing-editor.md) on click. It implements the
+## `jolly-easing`
+
+Shows a curve and opens an editor. It implements the
 [shared field API](../field/shared-field-api.md).
 
 ```ts
@@ -12,21 +13,23 @@ field.label = "Ease";
 field.value = { type: "quad", direction: "out" };
 ```
 
-## Properties
+`value` is an `EasingJSON` from `@jolly-pixel/math`, by default
+`cubicBezier(0.42, 0, 0.58, 1)`.
+
+## `jolly-easing-editor`
+
+The editor on its own, without a field row. It does not write `value` itself:
+set it from the events.
 
 ```ts
-interface Easing {
-  value: EasingJSON; // default cubicBezier(0.42, 0, 0.58, 1)
-  default: EasingJSON | undefined;
+interface EasingEditor {
+  value: EasingJSON;
+  disabled: boolean;
+  readonly: boolean;
+}
+
+interface EasingEditorEvents {
+  "jolly-input": { value: EasingJSON; };
+  "jolly-change": { value: EasingJSON; };
 }
 ```
-
-`EasingJSON` comes from `@jolly-pixel/math`, which also evaluates the curve at
-runtime.
-
-- Editor movement emits `jolly-input`, release or a committed field emits
-  `jolly-change`.
-- Values compare by content, so a new object with the same parameters is not
-  a change.
-- Escape restores the value from when the editor opened.
-- A readonly field still opens the editor, read only.

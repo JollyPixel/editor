@@ -1,1 +1,1 @@
-export { Slider } from "../controls/Slider.ts";
+export { Slider } from "../controls/number/Slider.ts";

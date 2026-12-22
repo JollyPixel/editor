@@ -1,1 +1,1 @@
-export { NumberField } from "../controls/Number.ts";
+export { NumberField } from "../controls/number/Number.ts";

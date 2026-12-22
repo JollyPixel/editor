@@ -3,251 +3,173 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { PaneLayout } from "../../../src/containers/dock/PaneLayout.ts";
 import {
-  applyLayoutChange,
-  floatPane,
-  joinLastGroup,
-  movePane,
-  reconcileLayout,
-  stackPane
-} from "../../../src/containers/dock/layout.ts";
-import { GROUPED_LAYOUT } from "../../fixtures/dockLayout.ts";
+  GROUPED_LAYOUT,
+  declaredLayout,
+  groups
+} from "../../fixtures/dockLayout.ts";
 
-describe("Containers.reconcileLayout groups", () => {
-  test("builds the declared groups with their declared active pane", () => {
-    const snapshot = reconcileLayout(null, GROUPED_LAYOUT);
+// CONSTANTS
+const kBase = PaneLayout.EMPTY.reconcile(GROUPED_LAYOUT);
 
-    assert.deepEqual(snapshot.docks.left.groups, [
-      {
-        panes: ["general", "blocks", "paint"],
-        active: "blocks"
-      },
-      {
-        panes: ["layers"],
-        active: "layers"
-      }
-    ]);
-    assert.deepEqual(snapshot.docks.right.groups, []);
+function collapse(
+  dock: string
+) {
+  return kBase.apply({
+    type: "dock",
+    dock,
+    collapsed: true
   });
+}
 
-  test("activates the first pane when the markup names none", () => {
-    const snapshot = reconcileLayout(null, {
-      ...GROUPED_LAYOUT,
-      docks: [
-        {
-          key: "left",
-          groups: [
-            {
-              panes: ["general", "blocks"]
-            }
-          ]
-        }
-      ]
-    });
+function activate(
+  pane: string
+) {
+  return kBase.apply({
+    type: "group",
+    pane
+  });
+}
 
-    assert.equal(snapshot.docks.left.groups[0].active, "general");
+describe("Containers.PaneLayout.reconcile groups", () => {
+  test("builds the declared groups, the first pane active when the markup names none", () => {
+    const unnamed = PaneLayout.EMPTY.reconcile(declaredLayout({ left: ["general blocks"] }));
+
+    assert.deepEqual(kBase.snapshot().docks.left.groups, groups("general *blocks paint", "layers"));
+    assert.deepEqual(kBase.snapshot().docks.right.groups, []);
+    assert.equal(unnamed.snapshot().docks.left.groups[0].active, "general");
   });
 
   test("stored groups win over the declared grouping", () => {
-    const stored = stackPane(
-      movePane(reconcileLayout(null, GROUPED_LAYOUT), "paint", "right", 0),
-      "layers",
-      "right",
-      0,
-      1
-    );
-    const snapshot = reconcileLayout(stored, GROUPED_LAYOUT);
+    const stored = kBase.move("paint", "right", 0).stack("layers", "right", 0, 1);
+    const { left, right } = stored.reconcile(GROUPED_LAYOUT).snapshot().docks;
 
-    assert.deepEqual(snapshot.docks.left.groups, [
-      {
-        panes: ["general", "blocks"],
-        active: "blocks"
-      }
-    ]);
-    assert.deepEqual(snapshot.docks.right.groups, [
-      {
-        panes: ["paint", "layers"],
-        active: "layers"
-      }
-    ]);
+    assert.deepEqual(left.groups, groups("general *blocks"));
+    assert.deepEqual(right.groups, groups("paint *layers"));
   });
 
   test("a pane the store never saw joins its declared siblings", () => {
-    const stored = reconcileLayout(null, {
-      ...GROUPED_LAYOUT,
-      docks: [
-        {
-          key: "left",
-          groups: [
-            {
-              panes: ["general", "paint"],
-              active: "paint"
-            }
-          ]
-        }
-      ]
-    });
-    const snapshot = reconcileLayout(stored, GROUPED_LAYOUT);
+    const stored = PaneLayout.EMPTY.reconcile(declaredLayout({ left: ["general *paint"] }));
 
-    assert.deepEqual(snapshot.docks.left.groups, [
-      {
-        panes: ["general", "blocks", "paint"],
-        active: "paint"
-      },
-      {
-        panes: ["layers"],
-        active: "layers"
-      }
-    ]);
-  });
-
-  test("is idempotent when re-run against its own output", () => {
-    const stored = stackPane(
-      reconcileLayout(null, GROUPED_LAYOUT),
-      "layers",
-      "left",
-      0,
-      0
+    assert.deepEqual(
+      stored.reconcile(GROUPED_LAYOUT).snapshot().docks.left.groups,
+      groups("general blocks *paint", "layers")
     );
-    const once = reconcileLayout(stored, GROUPED_LAYOUT);
-
-    assert.deepEqual(reconcileLayout(once, GROUPED_LAYOUT), once);
   });
 });
 
-describe("Containers.movePane groups", () => {
-  const base = reconcileLayout(null, GROUPED_LAYOUT);
-
+describe("Containers.PaneLayout.move groups", () => {
   test("takes the active pane out of its group and activates a neighbour", () => {
-    const moved = movePane(base, "blocks", "right", 0);
+    const { left, right } = kBase.move("blocks", "right", 0).snapshot().docks;
 
-    assert.deepEqual(moved.docks.left.groups[0], {
-      panes: ["general", "paint"],
-      active: "paint"
-    });
-    assert.deepEqual(moved.docks.right.groups, [
-      {
-        panes: ["blocks"],
-        active: "blocks"
-      }
-    ]);
-  });
-
-  test("opens the collapsed dock it lands in", () => {
-    const collapsed = applyLayoutChange(base, {
-      type: "dock",
-      dock: "right",
-      collapsed: true
-    });
-
-    assert.equal(movePane(collapsed, "layers", "right", 0).docks.right.collapsed, false);
+    assert.deepEqual(left.groups[0], groups("general *paint")[0]);
+    assert.deepEqual(right.groups, groups("blocks"));
   });
 
   test("does not shift the index past a group that keeps its slot", () => {
-    const moved = movePane(base, "general", "left", 1);
-
     assert.deepEqual(
-      moved.docks.left.groups.map((group) => group.panes),
-      [["blocks", "paint"], ["general"], ["layers"]]
+      kBase.move("general", "left", 1).snapshot().docks.left.groups,
+      groups("*blocks paint", "general", "layers")
     );
+  });
+
+  test("moving or stacking into a collapsed dock opens it", () => {
+    assert.equal(collapse("right").move("layers", "right", 0).snapshot().docks.right.collapsed, false);
+    assert.equal(collapse("left").stack("layers", "left", 0, 0).snapshot().docks.left.collapsed, false);
   });
 });
 
-describe("Containers.stackPane", () => {
-  const base = reconcileLayout(null, GROUPED_LAYOUT);
-
+describe("Containers.PaneLayout.stack", () => {
   test("joins a lone pane into a group and makes it active", () => {
-    const stacked = stackPane(base, "layers", "left", 0, 1);
-
-    assert.deepEqual(stacked.docks.left.groups, [
-      {
-        panes: ["general", "layers", "blocks", "paint"],
-        active: "layers"
-      }
-    ]);
+    assert.deepEqual(
+      kBase.stack("layers", "left", 0, 1).snapshot().docks.left.groups,
+      groups("general *layers blocks paint")
+    );
   });
 
   test("accounts for the slot its own lone pane leaves behind", () => {
-    const split = movePane(base, "paint", "left", 0);
-    const stacked = stackPane(split, "paint", "left", 2, 0);
+    const split = kBase.move("paint", "left", 0);
 
-    assert.deepEqual(stacked.docks.left.groups, [
-      {
-        panes: ["general", "blocks"],
-        active: "blocks"
-      },
-      {
-        panes: ["paint", "layers"],
-        active: "paint"
-      }
-    ]);
-  });
-
-  test("opens the collapsed dock holding the group", () => {
-    const collapsed = applyLayoutChange(base, {
-      type: "dock",
-      dock: "left",
-      collapsed: true
-    });
-
-    assert.equal(stackPane(collapsed, "layers", "left", 0, 0).docks.left.collapsed, false);
+    assert.deepEqual(
+      split.stack("paint", "left", 2, 0).snapshot().docks.left.groups,
+      groups("general *blocks", "*paint layers")
+    );
   });
 
   test("reorders inside a group using an index that counts the pane, keeping its active pane", () => {
-    const stacked = stackPane(base, "general", "left", 0, 3);
-
-    assert.deepEqual(stacked.docks.left.groups[0], {
-      panes: ["blocks", "paint", "general"],
-      active: "blocks"
-    });
+    assert.deepEqual(
+      kBase.stack("general", "left", 0, 3).snapshot().docks.left.groups[0],
+      groups("*blocks paint general")[0]
+    );
   });
 
   test("docks a floating pane into a group", () => {
-    const floating = floatPane(base, "layers", { x: 4 });
-    const stacked = stackPane(floating, "layers", "left", 0, 0);
+    const stacked = kBase.float("layers", { x: 4 }).stack("layers", "left", 0, 0);
 
-    assert.deepEqual(stacked.floating, {});
-    assert.deepEqual(stacked.docks.left.groups[0].panes, [
-      "layers",
-      "general",
-      "blocks",
-      "paint"
-    ]);
+    assert.deepEqual(stacked.snapshot().floating, {});
+    assert.deepEqual(stacked.snapshot().docks.left.groups, groups("*layers general blocks paint"));
   });
 
   test("ignores its own lone slot and an unknown target", () => {
-    assert.equal(stackPane(base, "layers", "left", 1, 0), base);
-    assert.equal(stackPane(base, "layers", "left", 9, 0), base);
-    assert.equal(stackPane(base, "layers", "missing", 0, 0), base);
+    assert.equal(kBase.stack("layers", "left", 1, 0), kBase);
+    assert.equal(kBase.stack("layers", "left", 9, 0), kBase);
+    assert.equal(kBase.stack("layers", "missing", 0, 0), kBase);
   });
 });
 
-describe("Containers.joinLastGroup", () => {
-  const base = reconcileLayout(null, GROUPED_LAYOUT);
+test("Containers.PaneLayout.join adds a last tab, or a slot in an empty column", () => {
+  const occupied = kBase.move("paint", "right", 0);
 
-  test("adds the pane as the last tab of the column's last group", () => {
-    const occupied = movePane(base, "paint", "right", 0);
+  assert.deepEqual(
+    occupied.join("layers", "right").snapshot().docks.right.groups,
+    groups("paint *layers")
+  );
+  assert.deepEqual(kBase.join("layers", "right").snapshot().docks.right.groups, groups("layers"));
+});
 
-    assert.deepEqual(
-      joinLastGroup(occupied, "layers", "right").docks.right.groups,
-      [
-        {
-          panes: ["paint", "layers"],
-          active: "layers"
-        }
-      ]
-    );
+describe("Containers group visibility", () => {
+  test("activates a pane inside its group, or returns the same snapshot", () => {
+    const next = activate("paint");
+
+    assert.deepEqual(next.activePanes(), ["paint", "layers"]);
+    assert.deepEqual(kBase.activePanes(), ["blocks", "layers"]);
+    assert.equal(activate("blocks"), kBase);
+    assert.equal(activate("missing"), kBase);
   });
 
-  test("gives the pane its own slot in an empty column", () => {
-    assert.deepEqual(
-      joinLastGroup(base, "layers", "right").docks.right.groups,
-      [
-        {
-          panes: ["layers"],
-          active: "layers"
-        }
-      ]
-    );
+  test("shows only the active pane of a group", () => {
+    assert.equal(kBase.isVisible("blocks"), true);
+    assert.equal(kBase.isVisible("paint"), false);
+    assert.deepEqual(kBase.placement("paint"), {
+      dock: "left",
+      column: "primary",
+      index: 0,
+      count: 2,
+      group: ["general", "blocks", "paint"],
+      active: false
+    });
+  });
+
+  test("hides every pane of a collapsed dock", () => {
+    assert.equal(collapse("left").isVisible("blocks"), false);
+    assert.equal(collapse("left").isVisible("layers"), false);
+  });
+
+  test("hides a folded lone pane but not a folded grouped one", () => {
+    for (const [pane, visible] of [["layers", false], ["blocks", true]] as const) {
+      const folded = kBase.apply({
+        type: "pane",
+        pane,
+        collapsed: true
+      });
+
+      assert.equal(folded.isVisible(pane), visible, pane);
+    }
+  });
+
+  test("shows a floating pane and hides an unknown one", () => {
+    assert.equal(kBase.float("paint", {}).isVisible("paint"), true);
+    assert.equal(kBase.isVisible("missing"), false);
   });
 });

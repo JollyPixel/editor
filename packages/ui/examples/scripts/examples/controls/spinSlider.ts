@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { SpinSlider } from "../../../../src/controls/SpinSlider.ts";
+import { SpinSlider } from "../../../../src/controls/number/SpinSlider.ts";
 
 export const SPIN_SLIDER_EXAMPLE: GalleryExample = {
   render(host) {

@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import type { TreeNode } from "../../src/data/tree/contract.ts";
+import type { TreeNode } from "../../src/tree/contract.ts";
 
 export const TREE: TreeNode[] = [
   {

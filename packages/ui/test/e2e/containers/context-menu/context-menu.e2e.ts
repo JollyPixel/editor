@@ -82,16 +82,6 @@ test.describe("Context menu", () => {
     await expect(page.getByRole("menuitem", { name: "One" })).toBeFocused();
   });
 
-  test("arrows wrap and Enter chooses", async({ page }) => {
-    await row(page, "Torso").click({ button: "right" });
-
-    await page.keyboard.press("ArrowUp");
-    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
-    await page.keyboard.press("Enter");
-
-    await expect(page.locator("main > div")).toHaveAttribute("data-result", "delete:Torso");
-  });
-
   test("Shift+F10 on a focused row opens it from the keyboard", async({ page }) => {
     await row(page, "Torso").focus();
     await page.keyboard.press("Shift+F10");

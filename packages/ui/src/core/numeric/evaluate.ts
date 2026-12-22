@@ -1,0 +1,273 @@
+// Import Internal Dependencies
+import { ExpressionError } from "./errors/ExpressionError.ts";
+
+// CONSTANTS
+const kPlainNumber = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/;
+const kNumberAt = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?/;
+const kPrecedence: Record<string, number> = {
+  "+": 1,
+  "-": 1,
+  "*": 2,
+  "/": 2,
+  "u+": 3,
+  "u-": 3
+};
+
+export type EvalResult =
+  | { ok: true; value: number; }
+  | { ok: false; error: string; };
+
+type Token =
+  | { type: "number"; value: number; }
+  | { type: "operator"; value: string; }
+  | { type: "paren"; value: "(" | ")"; };
+
+export function evaluate(
+  input: string
+): EvalResult {
+  const text = input.trim();
+  if (text === "") {
+    return {
+      ok: false,
+      error: "Expression is empty"
+    };
+  }
+
+  if (kPlainNumber.test(text)) {
+    return finalize(
+      Number(text.replace(",", "."))
+    );
+  }
+
+  try {
+    return finalize(
+      reduce(toPostfix(tokenize(text)))
+    );
+  }
+  catch (error) {
+    if (error instanceof ExpressionError) {
+      return {
+        ok: false,
+        error: error.message
+      };
+    }
+
+    throw error;
+  }
+}
+
+function finalize(
+  value: number
+): EvalResult {
+  if (!Number.isFinite(value)) {
+    return {
+      ok: false,
+      error: "Result is not a finite number"
+    };
+  }
+
+  return {
+    ok: true,
+    value
+  };
+}
+
+function tokenize(
+  text: string
+): Token[] {
+  const tokens: Token[] = [];
+  let index = 0;
+
+  while (index < text.length) {
+    const char = text[index];
+
+    if (char === " " || char === "\t") {
+      index += 1;
+    }
+    else if (char === "(" || char === ")") {
+      tokens.push({
+        type: "paren",
+        value: char
+      });
+      index += 1;
+    }
+    else if (char in kPrecedence) {
+      tokens.push({
+        type: "operator",
+        value: char
+      });
+      index += 1;
+    }
+    else {
+      const match = kNumberAt.exec(
+        text.slice(index)
+      );
+      if (match === null) {
+        throw new ExpressionError(
+          `Unexpected character "${char}"`
+        );
+      }
+
+      tokens.push({
+        type: "number",
+        value: Number(
+          match[0].replace(",", ".")
+        )
+      });
+      index += match[0].length;
+    }
+  }
+
+  return tokens;
+}
+
+function toPostfix(
+  tokens: Token[]
+): Token[] {
+  const output: Token[] = [];
+  const operators: Token[] = [];
+  let expectValue = true;
+
+  for (const token of tokens) {
+    if (token.type === "number") {
+      output.push(token);
+      expectValue = false;
+    }
+    else if (token.value === "(") {
+      operators.push(token);
+      expectValue = true;
+    }
+    else if (token.value === ")") {
+      drainTo(output, operators, "(");
+      operators.pop();
+      expectValue = false;
+    }
+    else {
+      if (expectValue && token.value !== "+" && token.value !== "-") {
+        throw new ExpressionError(`Operator "${token.value}" has no left operand`);
+      }
+
+      pushOperator(
+        expectValue ? `u${token.value}` : token.value,
+        output,
+        operators
+      );
+      expectValue = true;
+    }
+  }
+
+  drainTo(output, operators, null);
+  if (expectValue) {
+    throw new ExpressionError("Expression ends with an operator");
+  }
+
+  return output;
+}
+
+function pushOperator(
+  operator: string,
+  output: Token[],
+  operators: Token[]
+): void {
+  const precedence = kPrecedence[operator];
+  const rightAssociative = operator.startsWith("u");
+
+  while (operators.length > 0) {
+    const top = operators[operators.length - 1];
+    if (top.type !== "operator") {
+      break;
+    }
+
+    const topPrecedence = kPrecedence[top.value];
+    if (
+      topPrecedence < precedence ||
+      (rightAssociative && topPrecedence === precedence)
+    ) {
+      break;
+    }
+    operators.pop();
+    output.push(top);
+  }
+
+  operators.push({
+    type: "operator",
+    value: operator
+  });
+}
+
+function drainTo(
+  output: Token[],
+  operators: Token[],
+  stopAt: "(" | null
+): void {
+  while (operators.length > 0) {
+    const top = operators[operators.length - 1];
+    if (top.type === "paren") {
+      if (stopAt === "(") {
+        return;
+      }
+
+      throw new ExpressionError("Unbalanced parenthesis");
+    }
+
+    operators.pop();
+    output.push(top);
+  }
+
+  if (stopAt === "(") {
+    throw new ExpressionError("Unbalanced parenthesis");
+  }
+}
+
+function reduce(
+  postfix: Token[]
+): number {
+  const stack: number[] = [];
+
+  for (const token of postfix) {
+    if (token.type === "number") {
+      stack.push(token.value);
+    }
+    else if (token.value === "u-" || token.value === "u+") {
+      stack.push(token.value === "u-" ? -pop(stack) : pop(stack));
+    }
+    else {
+      const right = pop(stack);
+      stack.push(apply(token.value, pop(stack), right));
+    }
+  }
+
+  if (stack.length !== 1) {
+    throw new ExpressionError("Malformed expression");
+  }
+
+  return stack[0];
+}
+
+function apply(
+  operator: string,
+  left: number,
+  right: number
+): number {
+  if (operator === "/" && right === 0) {
+    throw new ExpressionError("Division by zero");
+  }
+
+  switch (operator) {
+    case "+": return left + right;
+    case "-": return left - right;
+    case "*": return left * right;
+    default: return left / right;
+  }
+}
+
+function pop(
+  stack: number[]
+): number {
+  const value = stack.pop();
+  if (value === undefined) {
+    throw new ExpressionError("Malformed expression");
+  }
+
+  return value;
+}

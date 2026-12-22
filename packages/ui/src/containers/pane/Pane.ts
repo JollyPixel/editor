@@ -3,6 +3,7 @@ import {
   LitElement,
   html,
   nothing,
+  type PropertyValues,
   type TemplateResult
 } from "lit";
 import {
@@ -20,11 +21,11 @@ import { paneStyles } from "./Pane.styles.ts";
 import {
   isSlotElement,
   stopPropagation
-} from "../../dom.ts";
+} from "../../core/dom.ts";
 import "../../icon/Icon.ts";
 import "../../controls/Search.ts";
 import type { Search } from "../../controls/Search.ts";
-import { searchMissStyles } from "../../search/searchMissStyles.ts";
+import { searchMissStyles } from "../../core/search/searchMissStyles.ts";
 import type {
   IconName,
   IconTone
@@ -33,13 +34,13 @@ import {
   applyAreaTone,
   resolveAreaTone
 } from "../../theme/areaTone.ts";
-import { defaultStorageAdapter } from "../../storage/defaultStorage.ts";
-import { NamespacedStore } from "../../storage/NamespacedStore.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { defaultStorageAdapter } from "../../core/storage/defaultStorage.ts";
+import { NamespacedStore } from "../../core/storage/NamespacedStore.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import {
   deriveKey,
   pageNamespace
-} from "../../storage/keys.ts";
+} from "../../core/storage/keys.ts";
 import {
   provideFieldLocks,
   type FieldLocksProvider
@@ -302,7 +303,7 @@ export class PaneElement extends LitElement {
   }
 
   protected override willUpdate(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (changed.has("fieldLocks")) {
       this.#fieldLocksProvider?.notify();
@@ -319,7 +320,7 @@ export class PaneElement extends LitElement {
   }
 
   protected override updated(
-    changed: Map<PropertyKey, unknown>
+    changed: PropertyValues<this>
   ): void {
     if (
       changed.has("disabled") &&
@@ -530,9 +531,16 @@ export class PaneElement extends LitElement {
     if (
       event.button !== 0 ||
       !this.movable ||
-      this.grouped ||
-      isInteractiveTarget(event)
+      this.grouped
     ) {
+      return;
+    }
+
+    const path = event.composedPath();
+    const pressesControl = path
+      .slice(0, path.indexOf(this._header))
+      .some((node) => node instanceof Element && node.matches(kInteractive));
+    if (pressesControl) {
       return;
     }
 
@@ -652,21 +660,6 @@ function contentBottom(
   }
 
   return bottom === Number.NEGATIVE_INFINITY ? rect.bottom : bottom;
-}
-
-function isInteractiveTarget(
-  event: PointerEvent
-): boolean {
-  for (const node of event.composedPath()) {
-    if (node === event.currentTarget) {
-      return false;
-    }
-    if (node instanceof Element && node.matches(kInteractive)) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 declare global {

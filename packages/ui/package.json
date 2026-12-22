@@ -21,8 +21,8 @@
       "default": "./dist/network/index.js"
     },
     "./color-picker": {
-      "types": "./dist/color/index.d.ts",
-      "default": "./dist/color/index.js"
+      "types": "./dist/controls/color/index.d.ts",
+      "default": "./dist/controls/color/index.js"
     }
   },
   "scripts": {

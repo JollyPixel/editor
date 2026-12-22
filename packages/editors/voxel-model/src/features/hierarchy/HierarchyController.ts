@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import type { ReactiveControllerHost } from "lit";
 import {
-  resolveReparentMoves,
+  TreeReparent,
   SubscriptionController,
   type JollyActivateDetail,
   type JollyActivateSwatchDetail,
@@ -303,10 +303,10 @@ export class HierarchyController {
   readonly handleReparent = (
     event: CustomEvent<JollyReparentDetail>
   ): void => {
-    const moves = resolveReparentMoves({
+    const moves = new TreeReparent({
       nodes: this.#nodes,
       ...event.detail
-    });
+    }).moves();
     this.#editing?.hierarchy.moveAll(moves);
   };
 

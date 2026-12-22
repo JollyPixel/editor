@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import "../../../../src/containers/rail/Rail.ts";
-import "../../../../src/controls/Slider.ts";
-import "../../../../src/controls/ToolButton.ts";
+import "../../../../src/controls/number/Slider.ts";
+import "../../../../src/controls/button/ToolButton.ts";
 import { createSimpleExample } from "../shared/example.ts";
 import { onFieldChange } from "../../../../src/field/events.ts";
 

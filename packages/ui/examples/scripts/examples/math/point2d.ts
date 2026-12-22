@@ -1,7 +1,7 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { Point2d } from "../../../../src/math/Point2d.ts";
+import { Point2d } from "../../../../src/controls/math/Point2d.ts";
 
 export const POINT2D_EXAMPLE: GalleryExample = {
   render(host) {

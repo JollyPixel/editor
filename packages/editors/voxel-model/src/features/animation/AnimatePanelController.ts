@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import type { ReactiveControllerHost } from "lit";
 import {
-  resolveReparentMoves,
+  TreeReparent,
   SubscriptionController,
   type JollyRenameDetail,
   type JollyReparentDetail,
@@ -234,7 +234,7 @@ export class AnimatePanelController {
     event: CustomEvent<JollyReparentDetail>
   ): void {
     const nodes = this.#sectionNodes(section);
-    const [move] = resolveReparentMoves({ nodes, ...event.detail });
+    const [move] = new TreeReparent({ nodes, ...event.detail }).moves();
     const row = asClipRow(findRow(nodes, move?.id));
     if (move !== undefined && row !== null) {
       this.#actions?.reorder(row, findRow(nodes, move.beforeId)?.clipId ?? undefined);

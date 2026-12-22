@@ -3,7 +3,7 @@ import {
   createDragOverlay,
   type DragOverlay
 } from "./dragOverlay.ts";
-import type { Rect } from "../../geometry/Rect.ts";
+import type { Rect } from "../../core/geometry/Rect.ts";
 import {
   resolveDropIndex,
   type DropCandidate

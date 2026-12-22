@@ -3,10 +3,10 @@ import "../../../../src/containers/folder/Folder.ts";
 import "../../../../src/containers/pane/Pane.ts";
 import "../../../../src/controls/Search.ts";
 import "../../../../src/controls/Text.ts";
-import "../../../../src/controls/Checkbox.ts";
-import "../../../../src/data/tree/Tree.ts";
+import "../../../../src/controls/toggle/Checkbox.ts";
+import "../../../../src/tree/Tree.ts";
 import { onFieldChange } from "../../../../src/field/events.ts";
-import type { TreeNode } from "../../../../src/data/tree/contract.ts";
+import type { TreeNode } from "../../../../src/tree/contract.ts";
 import type { GalleryExample } from "../../types.ts";
 
 // CONSTANTS

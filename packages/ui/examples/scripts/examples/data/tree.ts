@@ -1,10 +1,11 @@
 // Import Internal Dependencies
 import "../../../../src/containers/context-menu/ContextMenu.ts";
-import "../../../../src/data/tree/Tree.ts";
-import { findNode, resolveReparent } from "../../../../src/data/tree/model.ts";
+import "../../../../src/tree/Tree.ts";
+import { TreeSnapshot } from "../../../../src/tree/model.ts";
+import { TreeReparent } from "../../../../src/tree/TreeReparent.ts";
 import type { ContextMenu } from "../../../../src/containers/context-menu/ContextMenu.ts";
-import type { Tree } from "../../../../src/data/tree/Tree.ts";
-import type { TreeNode } from "../../../../src/data/tree/contract.ts";
+import type { Tree } from "../../../../src/tree/Tree.ts";
+import type { TreeNode } from "../../../../src/tree/contract.ts";
 import type {
   GalleryExample,
   GalleryOption,
@@ -264,10 +265,10 @@ function buildTree(
     tree.nodes = renameNode(tree.nodes, id, name);
   });
   tree.addEventListener("jolly-reparent", (event) => {
-    tree.nodes = resolveReparent({
+    tree.nodes = new TreeReparent({
       nodes: tree.nodes,
       ...event.detail
-    });
+    }).nodes();
   });
 
   return tree;
@@ -285,7 +286,7 @@ function rowMenu(
     if (id === null) {
       return;
     }
-    const visible = findNode(tree.nodes, id)?.visible;
+    const visible = new TreeSnapshot(tree.nodes).node(id)?.visible;
     target = id;
     menu.items = [
       {
@@ -307,7 +308,7 @@ function rowMenu(
       tree.beginRename(target);
     }
     else {
-      const visible = findNode(tree.nodes, target)?.visible;
+      const visible = new TreeSnapshot(tree.nodes).node(target)?.visible;
       tree.nodes = setNodeField(tree.nodes, target, "visible", visible === false);
     }
   });

@@ -8,31 +8,12 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
-
 // Import Internal Dependencies
 import {
   LeavingEntries,
   type KeyedEntry
 } from "../../src/feedback/LeavingEntries.ts";
-
-function idleHost(): ReactiveControllerHost {
-  return {
-    addController() {
-      return undefined;
-    },
-    removeController() {
-      return undefined;
-    },
-    requestUpdate() {
-      return undefined;
-    },
-    get updateComplete() {
-      return Promise.resolve(true);
-    }
-  };
-}
+import { recordingHost } from "../helpers/core/reactive/host.ts";
 
 function readIds(
   entries: LeavingEntries<KeyedEntry>
@@ -50,7 +31,7 @@ describe("LeavingEntries", () => {
   });
 
   test("keeps a removed entry until its own exit transition ends", () => {
-    const entries = new LeavingEntries<KeyedEntry>(idleHost());
+    const entries = new LeavingEntries<KeyedEntry>(recordingHost());
     const row = document.createElement("div");
     const content = row.appendChild(document.createElement("span"));
     row.addEventListener("transitionend", (event) => entries.settle(event, "a"));
@@ -68,7 +49,7 @@ describe("LeavingEntries", () => {
   });
 
   test("drops a leaving entry after a second when no transition ends", () => {
-    const entries = new LeavingEntries<KeyedEntry>(idleHost());
+    const entries = new LeavingEntries<KeyedEntry>(recordingHost());
     entries.reconcile([{ id: "a" }]);
     entries.reconcile([]);
 
@@ -79,7 +60,7 @@ describe("LeavingEntries", () => {
   });
 
   test("drops leaving entries when its host disconnects", () => {
-    const entries = new LeavingEntries<KeyedEntry>(idleHost());
+    const entries = new LeavingEntries<KeyedEntry>(recordingHost());
     entries.reconcile([{ id: "a" }, { id: "b" }]);
     entries.reconcile([{ id: "b" }]);
 

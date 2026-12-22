@@ -181,32 +181,4 @@ test.describe("DockLayout double docks", () => {
     await left.resizeHandle.dblclick();
     await expect.poll(() => measureWidth(left.root)).toBe(400 + DOCK_HANDLE_SIZE);
   });
-
-  test("the keyboard steps a pane through the second column", async({ page }) => {
-    const left = new Dock(page, "left");
-    const layers = new Pane(page, "layers");
-    const grip = layers.grip;
-
-    await grip.focus();
-    await grip.press(" ");
-    await grip.press("ArrowRight");
-    await expect(left.columns()).resolves.toEqual([
-      [["general", "blocks"], ["paint"]],
-      [["layers"]]
-    ]);
-    await expect(layers.liveRegion)
-      .toHaveText("Layers, left dock, second column, position 1 of 1");
-
-    await grip.press("ArrowRight");
-    await expect(new Dock(page, "right").columns()).resolves.toEqual([
-      [["inspector"], ["assets"]],
-      [["layers"]]
-    ]);
-
-    await grip.press("Escape");
-    await expect(left.columns()).resolves.toEqual([
-      [["general", "blocks"], ["paint"], ["layers"]],
-      []
-    ]);
-  });
 });

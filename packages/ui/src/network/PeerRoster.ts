@@ -10,9 +10,9 @@ import type { LogQueue } from "../feedback/LogQueue.ts";
 import type { PresencePeer } from "../peer/PresencePeer.ts";
 import {
   groupPeers,
-  peerActivityLabel,
   roomPeers
 } from "./peerProfile.ts";
+import { RoomMember } from "./RoomMember.ts";
 
 export interface PeerRosterOptions {
   room: Room;
@@ -63,11 +63,13 @@ export class PeerRoster {
     event: RoomPeerPresenceEvent
   ): void => {
     const known = this.#known.get(event.clientId);
-    const presence = this.#room.peers.get(event.clientId)?.presence;
-    if (
-      known !== undefined &&
-      peerActivityLabel(presence) !== known.activity
-    ) {
+    const peer = this.#room.peers.get(event.clientId);
+    if (known === undefined) {
+      return;
+    }
+
+    const activity = peer === undefined ? undefined : new RoomMember(peer).activity;
+    if (activity !== known.activity) {
       this.#publish();
     }
   };

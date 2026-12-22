@@ -1,8 +1,8 @@
 // Import Internal Dependencies
 import type { GalleryExample } from "../../types.ts";
 import { renderStateMatrix } from "../../stateMatrix.ts";
-import { readDetail } from "../../../../src/dom.ts";
-import { NumberField } from "../../../../src/controls/Number.ts";
+import { readDetail } from "../../../../src/core/dom.ts";
+import { NumberField } from "../../../../src/controls/number/Number.ts";
 import type { JollyChangeDetail } from "../../../../src/field/events.ts";
 
 // CONSTANTS

@@ -98,7 +98,7 @@ image, the step title, the body and the buttons Skip, Back (hidden on the first 
 (Done on the last). While `run.offeredFollowUp` is set, an accent `Next tour: {title}` button
 sits under them and takes the focus instead of Done.
 
-A 3 px [`jolly-progress`](../../ui/docs/api/feedback/progress.md) runs along the card's top edge,
+A 3 px [`jolly-progress`](../../ui/docs/api/feedback/status.md#jolly-progress) runs along the card's top edge,
 clipped to its corners. It fills to the counter's ratio, so it is full on the last step. When a
 step's `when` changes its answer, the count changes, so the bar can move back. While the step
 waits for the user, the bar shimmers. The bar is hidden from screen readers; the counter carries

@@ -1,7 +1,7 @@
 // Import Internal Dependencies
-import "../../../../src/controls/Checkbox.ts";
-import "../../../../src/controls/Color.ts";
-import "../../../../src/controls/Number.ts";
+import "../../../../src/controls/toggle/Checkbox.ts";
+import "../../../../src/controls/color/Color.ts";
+import "../../../../src/controls/number/Number.ts";
 import "../../../../src/controls/Text.ts";
 import type { GalleryExample } from "../../types.ts";
 import {

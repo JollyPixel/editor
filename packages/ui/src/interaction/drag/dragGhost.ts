@@ -1,6 +1,6 @@
 // Import Internal Dependencies
-import { MemoryStorageAdapter } from "../../storage/MemoryStorageAdapter.ts";
-import type { StorageAdapter } from "../../storage/StorageAdapter.ts";
+import { MemoryStorageAdapter } from "../../core/storage/MemoryStorageAdapter.ts";
+import type { StorageAdapter } from "../../core/storage/StorageAdapter.ts";
 import { themeStyles } from "../../theme/styles/themeStyles.ts";
 
 // CONSTANTS

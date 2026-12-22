@@ -7,7 +7,8 @@ import {
   PaneSearchController,
   type PaneSearchHost
 } from "../../../src/containers/pane/PaneSearchController.ts";
-import type { SearchQuery } from "../../../src/search/SearchQuery.ts";
+import type { SearchQuery } from "../../../src/core/search/SearchQuery.ts";
+import { elementHost } from "../../helpers/core/reactive/host.ts";
 
 interface Harness {
   controller: PaneSearchController;
@@ -51,12 +52,7 @@ function harness(
   content: Element[]
 ): Harness {
   let enabled = true;
-  const host = Object.assign(document.createElement("div"), {
-    addController: () => undefined,
-    removeController: () => undefined,
-    requestUpdate: () => undefined,
-    updateComplete: Promise.resolve(true)
-  });
+  const host = elementHost();
   const announcements: string[] = [];
   const searches: string[] = [];
   host.addEventListener("jolly-search", (event) => {

@@ -1,7 +1,6 @@
 # Building an inspector
 
-Edit the properties of the selected object from a Lit element, with one
-`FieldBinding` per field and no mirrored `@state`.
+Edit the properties of a selected object.
 
 ## 1. Bind a field to the model
 
@@ -48,105 +47,97 @@ export class LightInspector extends LitElement {
 }
 ```
 
-- `read()` runs on every render, so the field shows what the model holds. A
-  model that clamps or refuses a write needs no rollback.
-- `write()` is followed by an update of the host.
-- Bind `commit` alone for a checkbox or a select. Add `input` for a slider or
-  a scrubbed number. [Preview and commit](./preview-and-commit.md) covers what
-  `write()` should do with each.
-- An edit made elsewhere, by undo or by a peer, shows only once the host
-  renders again. [Keeping an element in sync](./syncing-with-a-model.md)
-  subscribes the host to the model.
+[Field controls](../api/controls/fields.md) and
+[Math fields](../api/controls/math/fields.md) list the other elements.
 
-## 2. Write one source for many keys
+## 2. Follow changes made elsewhere
 
-A settings object with several keys needs the same source for each. Write a
-factory once:
+An undo or a peer can change the model too. Subscribe the element, so it
+renders again:
 
 ```ts
-import { FieldBinding, type FieldSource } from "@jolly-pixel/ui";
+import { SubscriptionController } from "@jolly-pixel/ui";
 
-#intensity = new FieldBinding(this, this.#source("intensity"));
-#range = new FieldBinding(this, this.#source("range"));
-#castShadow = new FieldBinding(this, this.#source("castShadow"));
+#light = new SubscriptionController<Light | null>(this, (light) => {
+  if (light === null) {
+    return [];
+  }
 
-#source<TKey extends keyof LightSettings>(
-  key: TKey
-): FieldSource<LightSettings[TKey]> {
-  return {
-    read: () => (this.light?.settings ?? Light.defaults)[key],
-    write: (value) => {
-      const patch: Partial<LightSettings> = {};
-      patch[key] = value;
-      this.light?.update(patch);
-    }
-  };
+  return [
+    light.subscribe("change", () => this.requestUpdate())
+  ];
+});
+
+protected override willUpdate(changed: PropertyValues<this>): void {
+  if (changed.has("light")) {
+    this.#light.attach(this.light);
+  }
 }
 ```
 
-A source that adjusts values, such as one that rounds a position to the grid,
-can be a class implementing `FieldSource<T>`, shared between panels.
+## 3. Preview, then commit once
 
-## 3. Pick a control per value
+A drag emits many `jolly-input` and one `jolly-change`. `write` gets `last` to
+tell them apart. Preview the first ones, and record one undo step at the end:
 
-- `string`: [`jolly-text`](../api/controls/text.md).
-- Unbounded `number`: [`jolly-number`](../api/controls/number.md). Bounded:
-  [`jolly-slider`](../api/controls/slider.md), or
-  [`jolly-spin-slider`](../api/controls/spin-slider.md) in a narrow column.
-- `{ from, to }` interval: [`jolly-range`](../api/controls/range.md).
-- `boolean`: [`jolly-checkbox`](../api/controls/checkbox.md), or
-  [`jolly-toggle`](../api/controls/toggle.md) with the label inside the box.
-- One value out of a list: [`jolly-select`](../api/controls/select.md), or
-  [`jolly-button-group`](../api/controls/button-group.md) to keep every option
-  visible.
-- Bitmask: [`jolly-flags`](../api/controls/flags.md) for a few named bits,
-  [`jolly-layer-grid`](../api/controls/layer-grid.md) for up to 32 layers.
-- Hex colour: [`jolly-color`](../api/controls/color.md).
-- Easing curve: [`jolly-easing`](../api/controls/easing.md).
-- A key into a collection too large for a list, such as an asset:
-  [`jolly-reference`](../api/controls/reference.md), with your own picker.
-- Vectors, rotations and transforms: the [axis fields](../api/math/axis-fields.md).
+```ts
+#opacity = new FieldBinding<number>(this, {
+  read: () => this.layer.preview?.opacity ?? this.layer.opacity,
+  write: (value, last) => {
+    if (!last) {
+      this.layer.preview = { opacity: value };
+
+      return;
+    }
+
+    this.layer.preview = null;
+    if (value !== this.layer.opacity) {
+      this.history.execute(
+        new SetLayerOpacity(this.layer.id, value)
+      );
+    }
+  }
+});
+```
+
+A commit can carry the value the model already has: compare before recording.
 
 ## 4. Bind a vector
 
 ```ts
 #position = new FieldBinding<Vec3Like>(this, {
   read: () => {
-    const { x, y, z } = this.light?.position ?? kOrigin;
+    const { x, y, z } = this.light.position;
 
     return { x, y, z };
   },
   write: (value) => {
-    this.light?.moveTo(value);
+    this.light.moveTo(value);
   }
 });
 ```
 
-```ts
-html`
-  <jolly-vector3
-    label="Position"
-    .value=${this.#position.value}
-    @jolly-input=${this.#position.input}
-    @jolly-change=${this.#position.commit}
-  ></jolly-vector3>
-`;
-```
-
-- Return a copy from `read()`. The field compares the new value with the
-  previous one axis by axis, and a vector mutated in place equals itself.
-- `Vec3Like` is structural: a `THREE.Vector3` fits, and the package does not
-  depend on Three.js.
+Return a copy from `read()`: the field cannot see changes to a mutated vector.
 
 ## 5. Show a multi-selection
 
-When the selected objects disagree, show `Mixed`:
+Return `Mixed` when the selected objects differ:
 
 ```ts
-import { FieldBinding, Mixed, type FieldValue } from "@jolly-pixel/ui";
+import {
+  FieldBinding,
+  Mixed,
+  type FieldValue
+} from "@jolly-pixel/ui";
 
 #intensity = new FieldBinding<FieldValue<number>>(this, {
-  read: () => shared(this.selection, (light) => light.intensity),
+  read: () => {
+    const [first, ...rest] = this.selection;
+
+    return rest.every((light) => light.intensity === first.intensity) ?
+      first.intensity :
+      Mixed;
+  },
   write: (value) => {
     if (value === Mixed) {
       return;
@@ -156,50 +147,18 @@ import { FieldBinding, Mixed, type FieldValue } from "@jolly-pixel/ui";
     }
   }
 });
-
-function shared<T>(
-  lights: readonly Light[],
-  pick: (light: Light) => T
-): FieldValue<T> {
-  const [first, ...rest] = lights.map(pick);
-
-  return rest.every((value) => value === first) ? first : Mixed;
-}
 ```
 
-- The field shows a placeholder until an edit commits a concrete value, which
-  then goes to every selected object.
-- Render nothing for an empty selection: `shared` expects at least one object.
-- Each axis of a vector field can be `Mixed` on its own. An edit to one axis
-  emits the whole vector with the other axes still `Mixed`, so write the
-  concrete axes only:
-
-```ts
-write: (value: VectorValue<"x" | "y" | "z">) => {
-  if (value === Mixed) {
-    return;
-  }
-  for (const light of this.selection) {
-    for (const axis of ["x", "y", "z"] as const) {
-      if (value[axis] !== Mixed) {
-        light.position[axis] = value[axis];
-      }
-    }
-  }
-}
-```
+In a vector field, each axis can be `Mixed`: write the other axes only.
 
 ## 6. Lay out the rows
 
 ```html
-<jolly-folder label="Shadows" storage-key="light-inspector:shadows">
+<jolly-folder label="Shadows" storage-key="light:shadows">
   <jolly-checkbox label="Cast"></jolly-checkbox>
   <jolly-separator label="Bias"></jolly-separator>
   <jolly-number label="Normal"></jolly-number>
 </jolly-folder>
-<jolly-property-row label="Preset">
-  <jolly-button>Save</jolly-button>
-</jolly-property-row>
 ```
 
 ```css
@@ -208,18 +167,7 @@ light-inspector {
 }
 ```
 
-- [`jolly-folder`](../api/containers/folder.md) folds a group. With
-  `storage-key`, it keeps its open state across reloads.
-- [`jolly-show-more`](../api/containers/show-more.md) inside a long folder
-  shows its first rows and folds the rest behind a "Show N more" button.
-- [`jolly-separator`](../api/controls/separator.md) captions a group that does
-  not fold.
-- [`jolly-property-row`](../api/controls/property-row.md) lines up custom
-  content with the field labels.
-- `--jolly-label-width` gives every row the same label column, so the values
-  align.
-- `.default=${Light.defaults.intensity}` shows a revert button while the value
-  differs. Clicking it emits `jolly-change` with the default.
-- `label-position="auto"` stacks the label above the value in a narrow pane.
-- [`jolly-tabs`](../api/containers/tabs.md) splits a long inspector into
-  tabbed regions.
+- `--jolly-label-width` aligns the values.
+- `.default=${value}` on a field adds a revert button.
+- [`jolly-show-more`](../api/containers/folder.md#jolly-show-more) shortens a
+  long folder.

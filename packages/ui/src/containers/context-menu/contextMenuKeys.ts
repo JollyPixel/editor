@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { nextEnabledIndex } from "../../controls/roving.ts";
+import { nextEnabledIndex } from "../../interaction/focus/roving.ts";
 
 export type ContextMenuKeyAction =
   | { kind: "focus"; index: number; }

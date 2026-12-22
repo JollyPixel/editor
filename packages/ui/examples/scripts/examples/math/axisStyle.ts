@@ -3,7 +3,7 @@ import type {
   GalleryOption,
   GalleryOptionValues
 } from "../../types.ts";
-import type { AxisStyle } from "../../../../src/math/types.ts";
+import type { AxisStyle } from "../../../../src/controls/math/types.ts";
 
 export type AxisStyleOptionKey =
   | "axisLetters"

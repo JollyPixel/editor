@@ -10,7 +10,7 @@ import {
 } from "@jolly-pixel/asset.scene/client";
 import { Systems } from "@jolly-pixel/ecs";
 import {
-  resolveReparentMoves,
+  TreeReparent,
   type PeerMarks,
   type JollyReparentDetail,
   type TreeLock,
@@ -179,11 +179,11 @@ export class HierarchyRows {
       };
     }
 
-    const moves = resolveReparentMoves({
+    const moves = new TreeReparent({
       nodes: this.roots,
       ...detail,
       accept: (candidate) => this.#acceptsActors(candidate)
-    }).map(({ id, parentId, beforeId }): ActorMove => {
+    }).moves().map(({ id, parentId, beforeId }): ActorMove => {
       const row = parentId === null ? null : this.#anchor(parentId);
 
       return {

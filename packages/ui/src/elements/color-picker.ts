@@ -1,1 +1,1 @@
-export { ColorPicker } from "../controls/ColorPicker.ts";
+export { ColorPicker } from "../controls/color/ColorPicker.ts";

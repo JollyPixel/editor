@@ -20,12 +20,12 @@ import {
   levelItems
 } from "./SubmenuController.ts";
 import { emitContainerEvent } from "../events.ts";
-import { deepActiveElement } from "../../dom.ts";
-import { PopoverController } from "../../field/PopoverController.ts";
+import { deepActiveElement } from "../../core/dom.ts";
+import { PopoverController } from "../../interaction/popover/PopoverController.ts";
 import type {
   AnchorAlign,
   AnchorRect
-} from "../../geometry/anchoredPosition.ts";
+} from "../../core/geometry/anchoredPosition.ts";
 import "../../icon/Icon.ts";
 import type { IconName } from "../../icon/registry.ts";
 import { revealOverflowTitle } from "../../interaction/overflowTitle.ts";

@@ -20,6 +20,13 @@ const kCustomElementPattern = /@customElement\("(jolly-[^"]+)"\)/g;
 const kMarkdownLinkPattern = /\[[^\]]+\]\(([^)]+)\)/g;
 const kPropertyPattern = /@property\([\s\S]*?\)\s+declare\s+(\w+)/g;
 
+function hasHeading(
+  page: string,
+  tag: string
+): boolean {
+  return new RegExp(`^#+ .*\`${tag}\``, "m").test(page);
+}
+
 function namesProperty(
   page: string,
   property: string
@@ -64,14 +71,9 @@ test("every custom element has one API page", () => {
   });
 
   for (const tag of customElementTags()) {
-    const heading = `# \`${tag}\``;
-    const matches = pages.filter(({ source }) => source.includes(heading));
+    const matches = pages.filter(({ source }) => hasHeading(source, tag));
 
-    assert.equal(
-      matches.length,
-      1,
-      `${tag} must have exactly one API page`
-    );
+    assert.equal(matches.length, 1, `${tag} must have exactly one API page`);
   }
 });
 
@@ -92,9 +94,7 @@ test("component pages name their declared reactive properties", () => {
     }
 
     assert.equal(tags.length, 1, `${path} declares one custom element`);
-    const page = pages.find(
-      (candidate) => candidate.includes(`# \`${tags[0]}\``)
-    );
+    const page = pages.find((candidate) => hasHeading(candidate, tags[0]));
     assert.ok(page !== undefined, `${tags[0]} has an API page`);
 
     const properties = [...source.matchAll(kPropertyPattern)]
@@ -130,11 +130,7 @@ test("documentation links resolve", () => {
       }
 
       const resolved = resolve(dirname(path), decodeURI(target));
-      assert.equal(
-        existsSync(resolved),
-        true,
-        `${path} links to missing ${target}`
-      );
+      assert.equal(existsSync(resolved), true, `${path} links to missing ${target}`);
     }
   }
 });

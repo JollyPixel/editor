@@ -1,5 +1,5 @@
 // Import Internal Dependencies
-import { emitComposedEvent } from "../../events.ts";
+import { emitComposedEvent } from "../../core/events.ts";
 
 export interface JollyPeerSelectDetail {
   clientId: string;

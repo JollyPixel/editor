@@ -3,77 +3,55 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { PaneLayout } from "../../../src/containers/dock/PaneLayout.ts";
 import {
-  emptyLayout,
-  type LayoutSnapshot
-} from "../../../src/containers/dock/layout.ts";
-import {
-  parseLayout,
-  serializeLayout
-} from "../../../src/containers/dock/layoutParser.ts";
+  groups,
+  storedLayout
+} from "../../fixtures/dockLayout.ts";
 
-describe("Containers.parseLayout", () => {
-  test("returns null for absent or empty input", () => {
-    assert.equal(parseLayout(null), null);
-    assert.equal(parseLayout(""), null);
-  });
+function parse(
+  payload: object
+) {
+  const parsed = PaneLayout.parse(JSON.stringify({
+    v: 1,
+    ...payload
+  }));
+  assert.ok(parsed !== null);
 
-  test("returns null for malformed JSON", () => {
-    assert.equal(parseLayout("{ not json"), null);
-  });
+  return parsed.snapshot();
+}
 
-  test("returns null for a foreign version", () => {
-    assert.equal(
-      parseLayout(JSON.stringify({ v: 99, docks: {} })),
-      null
-    );
+describe("Containers.PaneLayout.parse", () => {
+  test("returns null for absent, malformed or foreign input", () => {
+    for (const text of [null, "", "{ not json", JSON.stringify({ v: 99, docks: {} })]) {
+      assert.equal(PaneLayout.parse(text), null, String(text));
+    }
   });
 
   test("survives a payload missing every section", () => {
-    assert.deepEqual(
-      parseLayout(JSON.stringify({ v: 1 })),
-      emptyLayout()
-    );
+    assert.deepEqual(parse({}), PaneLayout.EMPTY.snapshot());
   });
 
   test("drops non-finite geometry instead of storing NaN", () => {
-    const parsed = parseLayout(JSON.stringify({
-      v: 1,
+    const { docks, floating } = parse({
       docks: {
         left: {
           size: "wide",
-          groups: [
-            {
-              panes: ["a"],
-              active: "a"
-            }
-          ]
+          groups: groups("a")
         }
       },
-      floating: {
-        b: {
-          x: 10,
-          y: null
-        }
-      },
-      panes: {}
-    }));
-
-    assert.deepEqual(parsed?.docks.left, {
-      collapsed: false,
-      groups: [
-        {
-          panes: ["a"],
-          active: "a"
-        }
-      ]
+      floating: { b: { x: 10, y: null } }
     });
-    assert.deepEqual(parsed?.floating.b, { x: 10 });
+
+    assert.deepEqual(docks.left, {
+      collapsed: false,
+      groups: groups("a")
+    });
+    assert.deepEqual(floating.b, { x: 10 });
   });
 
-  test("keeps only string entries in a pane list", () => {
-    const parsed = parseLayout(JSON.stringify({
-      v: 1,
+  test("keeps only string panes in groups and arrays as columns", () => {
+    const { docks } = parse({
       docks: {
         left: {
           groups: [
@@ -81,103 +59,56 @@ describe("Containers.parseLayout", () => {
               panes: ["a", 7, null, "b"],
               active: 7
             },
-            {
-              panes: [null]
-            },
+            { panes: [null] },
             "c"
-          ]
-        }
-      }
-    }));
-
-    assert.deepEqual(parsed?.docks.left.groups, [
-      {
-        panes: ["a", "b"],
-        active: "a"
-      }
-    ]);
-  });
-
-  test("ignores a dock stored without groups", () => {
-    const parsed = parseLayout(JSON.stringify({
-      v: 1,
-      docks: {
-        left: {
-          panes: ["a"]
-        }
-      }
-    }));
-
-    assert.deepEqual(parsed?.docks.left.groups, []);
-  });
-
-  test("round-trips a serialized snapshot", () => {
-    const snapshot: LayoutSnapshot = {
-      ...emptyLayout(),
-      docks: {
-        left: {
-          size: 240,
-          collapsed: false,
-          groups: [
-            {
-              panes: ["hierarchy"],
-              active: "hierarchy"
-            }
-          ]
-        }
-      },
-      floating: {
-        assets: {
-          x: 20,
-          y: 30,
-          width: 320,
-          height: 400
-        }
-      },
-      panes: {
-        hierarchy: {
-          collapsed: true
-        }
-      }
-    };
-
-    assert.deepEqual(
-      parseLayout(serializeLayout(snapshot)),
-      snapshot
-    );
-  });
-});
-
-describe("Containers.parseLayout secondary column", () => {
-  test("keeps a secondary column only when stored as an array", () => {
-    const parsed = parseLayout(JSON.stringify({
-      v: 1,
-      docks: {
-        left: {
-          groups: [],
+          ],
           secondary: [
             {
-              panes: ["a"],
+              panes: ["d"],
               active: "missing"
             },
-            {
-              panes: []
-            }
+            { panes: [] }
           ]
         },
         right: {
-          groups: [],
+          panes: ["a"],
           secondary: "nope"
         }
       }
-    }));
+    });
 
-    assert.deepEqual(parsed?.docks.left.secondary, [
-      {
-        panes: ["a"],
-        active: "a"
+    assert.deepEqual(docks.left.groups, groups("a b"));
+    assert.deepEqual(docks.left.secondary, groups("d"));
+    assert.deepEqual(docks.right.groups, []);
+    assert.equal(docks.right.secondary, undefined);
+  });
+
+  test("moves a secondary column into an empty primary one", () => {
+    const { docks } = parse({
+      docks: {
+        left: {
+          groups: [],
+          secondary: groups("a b")
+        }
       }
-    ]);
-    assert.equal(parsed?.docks.right.secondary, undefined);
+    });
+
+    assert.deepEqual(docks.left.groups, groups("a b"));
+    assert.deepEqual(docks.left.secondary, []);
+  });
+
+  test("round-trips a serialized snapshot", () => {
+    const snapshot = storedLayout({ left: ["hierarchy"] }, {
+      floating: { assets: { x: 20, y: 30, width: 320, height: 400 } },
+      panes: { hierarchy: { collapsed: true } }
+    });
+    Object.assign(snapshot.docks.left, {
+      size: 240,
+      collapsed: false
+    });
+
+    const layout = PaneLayout.fromSnapshot(snapshot);
+
+    assert.deepEqual(PaneLayout.parse(layout.serialize())?.snapshot(), snapshot);
   });
 });

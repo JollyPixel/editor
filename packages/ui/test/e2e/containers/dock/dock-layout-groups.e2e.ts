@@ -149,10 +149,14 @@ test.describe("DockLayout groups", () => {
     )).toBe(true);
   });
 
-  test("an empty dock previews, takes and gives back its width", async({ page }) => {
+  test("an empty dock has no handle, then previews, takes and gives back its width", async({ page }) => {
     const right = new Dock(page, "right");
     const layers = new Pane(page, "layers");
     await expect(right.root).toHaveAttribute("empty");
+    await right.root.evaluate((dock) => dock.setAttribute("collapsible", ""));
+    await expect(right.resizeHandle).toBeHidden();
+    await right.resizeHandle.dispatchEvent("dblclick");
+    await expect(right.root).not.toHaveAttribute("collapsed");
     expect(await measureWidth(right.root)).toBe(0);
 
     await hold(
@@ -173,15 +177,6 @@ test.describe("DockLayout groups", () => {
     await new Dock(page, "left").drop(layers.header, 20);
     await expect(right.root).toHaveAttribute("empty");
     await expect.poll(() => measureWidth(right.root)).toBe(0);
-  });
-
-  test("an empty dock shows no resize handle and cannot be collapsed", async({ page }) => {
-    const right = new Dock(page, "right");
-    await right.root.evaluate((dock) => dock.setAttribute("collapsible", ""));
-    await expect(right.resizeHandle).toBeHidden();
-
-    await right.resizeHandle.dispatchEvent("dblclick");
-    await expect(right.root).not.toHaveAttribute("collapsed");
   });
 
   test("a pane dropped into a collapsed dock opens it", async({ page }) => {

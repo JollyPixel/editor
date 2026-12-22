@@ -12,16 +12,6 @@ export function compareClientIds(
   return left < right ? -1 : 1;
 }
 
-export function normalizePeerMax(
-  value: number
-): number {
-  if (!Number.isFinite(value)) {
-    return Infinity;
-  }
-
-  return Math.max(0, Math.floor(value));
-}
-
 export interface PeerPartition<TPeer extends PresencePeer> {
   visible: readonly TPeer[];
   hidden: readonly TPeer[];

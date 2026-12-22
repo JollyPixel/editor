@@ -13,8 +13,20 @@ import { peerProfileColor } from "../../src/network/peerProfile.ts";
 import {
   LOCAL_PROFILE,
   createRosterHarness,
-  readMessages
+  readMessages,
+  type RosterHarness
 } from "../helpers/network/rosterHarness.ts";
+
+// CONSTANTS
+const kAlan = {
+  profile: { username: "Alan", peerId: "a" }
+};
+
+function clientIds(
+  harness: RosterHarness
+): string[] {
+  return harness.peers().map(({ clientId }) => clientId);
+}
 
 describe("PeerRoster", () => {
   beforeEach(() => {
@@ -40,169 +52,103 @@ describe("PeerRoster", () => {
     ]);
   });
 
-  test("lists the members carried by the join sync", () => {
+  test("lists the members carried by the join sync without announcing them", () => {
     const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-
+    harness.addPeer("client-a", kAlan);
     harness.sync();
 
-    assert.strictEqual(harness.peers().length, 2);
-    assert.strictEqual(harness.peers()[1].displayName, "Alan");
+    assert.deepStrictEqual(clientIds(harness), ["local", "client-a"]);
+    assert.deepStrictEqual(readMessages(harness.log), []);
   });
 
   test("keeps the local peer first and sorts the remote ones", () => {
-    const harness = createRosterHarness();
-    harness.addPeer("client-z", { profile: { username: "Zoe", peerId: "z" } });
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-
-    harness.emit("peer-joined", { clientId: "client-a" });
+    const harness = createRosterHarness({ log: false });
+    harness.join("client-z", { profile: { username: "Zoe", peerId: "z" } });
+    harness.join("client-a", kAlan);
 
     assert.deepStrictEqual(
-      harness.peers().map((peer) => peer.displayName),
-      ["Ada", "Alan", "Zoe"]
-    );
-    assert.deepStrictEqual(
-      harness.peers().map((peer) => peer.self ?? false),
-      [true, false, false]
+      harness.peers().map(({ displayName, self = false }) => [displayName, self]),
+      [["Ada", true], ["Alan", false], ["Zoe", false]]
     );
   });
 
-  test("colors a peer from its stamped peerId, not its connection id", () => {
+  test("takes a peer's identity from its stamped profile, not its connection", () => {
     const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "shared" } });
-
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    assert.strictEqual(
-      harness.peers()[1].color,
-      peerProfileColor("another-connection", { peerId: "shared" })
-    );
-  });
-
-  test("keys a remote avatar on the stamped peerId and carries its image", () => {
-    const harness = createRosterHarness();
-    harness.addPeer("client-a", {
+    harness.join("client-a", {
       profile: {
-        username: "Alan",
-        peerId: "a",
+        ...kAlan.profile,
         avatar: "/api/accounts/a/avatar?v=2"
       }
     });
+    const [, alan] = harness.peers();
 
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    assert.strictEqual(harness.peers()[1].peerId, "a");
-    assert.strictEqual(harness.peers()[1].avatar, "/api/accounts/a/avatar?v=2");
-  });
-
-  test("leaves the peerId and avatar of an unstamped peer to the presence defaults", () => {
-    const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: {} });
-
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    assert.strictEqual(harness.peers()[1].peerId, undefined);
-    assert.strictEqual(harness.peers()[1].avatar, undefined);
+    assert.strictEqual(alan.color, peerProfileColor("another-connection", { peerId: "a" }));
+    assert.strictEqual(alan.peerId, "a");
+    assert.strictEqual(alan.avatar, "/api/accounts/a/avatar?v=2");
   });
 
   test("reads a peer that joined without an identity as a guest", () => {
     const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: {} });
+    harness.join("client-a", { profile: {} });
+    const [, guest] = harness.peers();
 
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    assert.strictEqual(harness.peers()[1].displayName, "Guest");
+    assert.strictEqual(guest.displayName, "Guest");
+    assert.strictEqual(guest.peerId, undefined);
+    assert.strictEqual(guest.avatar, undefined);
   });
 
-  test("drops a peer that left", () => {
+  test("announces a person on their first connection and after their last one", () => {
     const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    harness.removePeer("client-a");
-    harness.emit("peer-left", { clientId: "client-a" });
-
-    assert.strictEqual(harness.peers().length, 1);
-  });
-
-  test("announces a peer that joined", () => {
-    const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-
-    harness.emit("peer-joined", { clientId: "client-a" });
-
+    harness.join("client-a", kAlan);
+    harness.join("client-b", kAlan);
+    harness.leave("client-a");
     assert.deepStrictEqual(readMessages(harness.log), ["Alan has joined"]);
+
+    harness.leave("client-b");
+    assert.deepStrictEqual(readMessages(harness.log), ["Alan has left", "Alan has joined"]);
+    assert.deepStrictEqual(clientIds(harness), ["local"]);
   });
 
-  test("leaves an observer out of the roster and never announces it", () => {
+  test("never lists nor announces an observer or the local person's other connections", () => {
     const harness = createRosterHarness();
-    harness.addPeer("preview", {
-      profile: {
-        ...LOCAL_PROFILE,
-        observer: true
-      }
-    });
-
-    harness.emit("peer-joined", { clientId: "preview" });
-    assert.deepStrictEqual(
-      harness.peers().map(({ clientId }) => clientId),
-      ["local"]
-    );
-    harness.removePeer("preview");
-    harness.emit("peer-left", { clientId: "preview" });
+    harness.emit("peer-joined", { clientId: "local" });
+    for (const observer of [true, false]) {
+      harness.join("other-tab", {
+        profile: {
+          ...LOCAL_PROFILE,
+          observer
+        }
+      });
+      assert.deepStrictEqual(clientIds(harness), ["local"]);
+      assert.strictEqual(harness.peers()[0].self, true);
+      harness.leave("other-tab");
+    }
 
     assert.deepStrictEqual(readMessages(harness.log), []);
   });
 
-  test("announces a peer that left under its last known name", () => {
+  test("lists a person once, under their first connection id, with any connection's activity", () => {
     const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    harness.removePeer("client-a");
-    harness.emit("peer-left", { clientId: "client-a" });
-
-    assert.deepStrictEqual(readMessages(harness.log), [
-      "Alan has left",
-      "Alan has joined"
-    ]);
-  });
-
-  test("says nothing for the members carried by the join sync", () => {
-    const harness = createRosterHarness();
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-
+    harness.addPeer("client-b", {
+      ...kAlan,
+      presence: { activity: { label: "Placing trees" } }
+    });
+    harness.addPeer("client-a", kAlan);
     harness.sync();
 
-    assert.deepStrictEqual(readMessages(harness.log), []);
-  });
-
-  test("says nothing about the local peer", () => {
-    const harness = createRosterHarness();
-
-    harness.emit("peer-joined", { clientId: "local" });
-
-    assert.deepStrictEqual(readMessages(harness.log), []);
-  });
-
-  test("tracks peers without a log", () => {
-    const harness = createRosterHarness({ log: false });
-    harness.addPeer("client-a", { profile: { username: "Alan", peerId: "a" } });
-
-    harness.emit("peer-joined", { clientId: "client-a" });
-
-    assert.strictEqual(harness.peers().length, 2);
+    assert.deepStrictEqual(
+      harness.peers().map(({ clientId, activity }) => [clientId, activity]),
+      [["local", undefined], ["client-a", "Placing trees"]]
+    );
   });
 
   test("empties the roster and unsubscribes on dispose", () => {
     const harness = createRosterHarness();
-
     harness.roster.dispose();
 
     assert.deepStrictEqual(harness.peers(), []);
-    assert.strictEqual(harness.listenerCount("sync"), 0);
-    assert.strictEqual(harness.listenerCount("peer-joined"), 0);
-    assert.strictEqual(harness.listenerCount("peer-left"), 0);
-    assert.strictEqual(harness.listenerCount("peer-profile"), 0);
+    for (const event of ["sync", "peer-joined", "peer-left", "peer-profile"] as const) {
+      assert.strictEqual(harness.listenerCount(event), 0, event);
+    }
   });
 });

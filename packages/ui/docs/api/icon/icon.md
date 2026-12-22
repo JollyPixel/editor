@@ -1,42 +1,78 @@
-# `jolly-icon`
+# Icons
 
-`jolly-icon` renders a glyph from the [icon registry](./registry.md).
+## `jolly-icon`
 
 ```html
 <jolly-icon name="search"></jolly-icon>
 <jolly-icon name="close" label="Close panel"></jolly-icon>
 ```
 
-## Properties
-
 ```ts
 interface Icon {
   name: IconName;
-  label: string; // empty: decorative, else an accessible image
-  tone: IconTone | ""; // overrides the registered tone
-  onFill: boolean; // attribute on-fill, lighter tone stop over an accent fill
+  label: string; // empty: decorative
+  tone: IconTone | ""; // default: the registered tone
+  onFill: boolean; // attribute on-fill, over an accent fill
 }
 ```
 
-- Glyphs use `currentColor`, unless [illustrated](./registry.md#illustrated-glyphs).
-- The SVG takes the glyph's registered view box.
+- `--jolly-icon-size`: default `16px`.
+- `--jolly-icon-tone-rest`: how much tone shows at rest, default `55%`.
+- `--jolly-icon-tone-engaged`: on hover or selection, default `100%`.
+- `--jolly-icon-tone-strength`: the current amount.
+- `--jolly-icon-ink-strength`: tint of the strokes, default `0%`.
 
-## Styling
+## Built-in names
 
-```css
-jolly-icon {
-  --jolly-icon-size: 16px;
-  --jolly-icon-tone-rest: 55%;
-  --jolly-icon-tone-engaged: 100%;
-  --jolly-icon-tone-strength: var(--jolly-icon-tone-rest);
-  --jolly-icon-ink-strength: 0%;
+`chevron`, `settings`, `close`, `plus`, `revert`, `drag`, `lock`, `eye`,
+`search`, `folder`, `check`, `info`, `warning`, `error`, `trash`, `eyedropper`,
+`undo`, `redo`, `duplicate`, `pencil`, `play`, `pause`, `stop`, `record`,
+`loop`, `import`, `export`, `more`, `pop-out` and `pop-in`.
+
+## Registering icons
+
+```ts
+import { svg } from "lit";
+import { registerIcon } from "@jolly-pixel/ui";
+
+registerIcon("cube", svg`
+  <path class="tone-fill" d="m12 3 7 4v8l-7 4-7-4V7l7-4Z" />
+  <path
+    d="m12 3 7 4v8l-7 4-7-4V7l7-4Z"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+  />
+`, { tone: "violet" });
+```
+
+```ts
+registerIcon(
+  name: string,
+  glyph: SVGTemplateResult | string,
+  options?: RegisterIconOptions
+): void;
+
+interface RegisterIconOptions {
+  tone?: IconTone;
+  viewBox?: string; // default "0 0 24 24"
 }
 ```
 
-- `--jolly-icon-tone-strength` is how much tone a glyph shows. Hosts raise it
-  to the engaged stop on hover and selection. Disabled buttons, button-group
-  segments and tool buttons drop it to `0%`.
-- Set `--jolly-icon-tone-rest: 100%` on a scope for colour that is always on.
-- `--jolly-icon-ink-strength` tints strokes and other `currentColor` parts
-  towards the tone. Set it to `100%` where small icons must stand out, such as
-  tree rows. Forced colours reset it to `0%`.
+- Register an icon before rendering it: existing `jolly-icon` elements do not
+  update.
+- Registering an existing name replaces it, built-ins included.
+- A string glyph is not sanitized: pass trusted markup only.
+- `currentColor` follows the text colour. Three classes use the tone:
+  `tone-fill` fills a shape, `tone-wash` fills it faintly, `tone-ink` tints a
+  stroke.
+- For a full-colour illustration, use literal colours, its own `viewBox` and no
+  tone.
+
+## Reading the registry
+
+- `hasIcon(name)`
+- `getIcon(name)`: the glyph as a Lit SVG template, or `null`.
+- `iconViewBox(name)`
+- `iconTone(name)`: the tone or `null`.
+- `isIconTone(value)`, `ICON_TONES`
