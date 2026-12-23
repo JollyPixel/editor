@@ -7,7 +7,7 @@ import {
   applyVoxelCommand,
   type VoxelCommandTarget
 } from "../../../src/document/commands/index.ts";
-import { BlockRegistry } from "../../../src/document/blocks/index.ts";
+import { BlockRegistry, composeBlockId } from "../../../src/document/blocks/index.ts";
 import {
   BlendGroupList,
   MaterialGroupList
@@ -18,58 +18,76 @@ import {
   blockDefinedCmd,
   makeAddedCommand
 } from "../../helpers/networkCommands.ts";
+import { recordCommands } from "../../helpers/fakes.ts";
+
+// CONSTANTS
+const kAddC = {
+  action: "blockset-added",
+  blockset: { id: "c", asset: { id: "a1", kind: "blockset" } }
+} as const;
+const kRemoveA = {
+  action: "blockset-removed",
+  blocksetId: "a"
+} as const;
 
 function makeTarget(): VoxelCommandTarget {
   return {
     world: new VoxelWorld(4),
     blocks: new BlockRegistry(),
-    blocksets: new BlocksetList(),
+    blocksets: new BlocksetList([
+      { id: "a", src: "a", tileSize: 16 },
+      { id: "b", src: "b", tileSize: 16 }
+    ]),
     materialGroups: new MaterialGroupList(),
     blendGroups: new BlendGroupList()
   };
 }
 
 describe("applyVoxelCommand", () => {
-  it("routes a layer command to the world without emitting", () => {
+  it("routes each command to the list it edits, without emitting", () => {
     const target = makeTarget();
-    const emitted: string[] = [];
-    target.world.on("command", (command) => emitted.push(command.action));
-
-    assert.notEqual(applyVoxelCommand(target, makeAddedCommand("Ground")), null);
-
+    const emitted = recordCommands(target.world);
+    for (const command of [
+      makeAddedCommand("Ground"),
+      blockDefinedCmd({ id: 4 }),
+      { action: "material-group-defined", group: { id: "gold", metalness: 1 } },
+      { action: "blend-group-defined", group: { id: "grass", width: 3 } }
+    ] as const) {
+      assert.notEqual(applyVoxelCommand(target, command), null, command.action);
+    }
     assert.ok(target.world.findLayer("Ground"));
+    assert.equal(target.blocks.has(4), true);
+    assert.equal(target.materialGroups.get("gold")?.metalness, 1);
+    assert.equal(target.blendGroups.get("grass")?.width, 3);
     assert.deepEqual(emitted, []);
   });
 
-  it("routes a block command to the registry", () => {
+  it("adds a blockset with the slot it received, removes one, and refuses the rest", () => {
     const target = makeTarget();
-
-    assert.notEqual(applyVoxelCommand(target, blockDefinedCmd({ id: 4 })), null);
-
-    assert.equal(target.blocks.has(4), true);
+    assert.deepEqual(applyVoxelCommand(target, kAddC), {
+      action: "blockset-added",
+      blockset: { ...kAddC.blockset, slot: 2 }
+    });
+    assert.notEqual(applyVoxelCommand(target, kRemoveA), null);
+    assert.equal(applyVoxelCommand(target, kRemoveA), null);
+    assert.equal(applyVoxelCommand(target, kAddC), null);
+    assert.deepEqual([...target.blocksets.ids()], ["b", "c"]);
   });
 
-  it("routes a material group command to the group list", () => {
-    const target = makeTarget();
-    const command = {
-      action: "material-group-defined",
-      group: { id: "gold", metalness: 1 }
-    } as const;
-
-    assert.notEqual(applyVoxelCommand(target, command), null);
-
-    assert.equal(target.materialGroups.get("gold")?.metalness, 1);
-  });
-
-  it("routes a blend group command to the blend group list", () => {
-    const target = makeTarget();
-    const command = {
-      action: "blend-group-defined",
-      group: { id: "grass", width: 3 }
-    } as const;
-
-    assert.notEqual(applyVoxelCommand(target, command), null);
-
-    assert.equal(target.blendGroups.get("grass")?.width, 3);
+  it("never gives a new blockset the slot of voxels or templates a removed one left", () => {
+    for (const holder of ["voxels", "template"]) {
+      const target = makeTarget();
+      const { world } = target;
+      const position = { x: 0, y: 0, z: 0 };
+      world.addLayer("Base");
+      world.placeVoxel("Base", { position, blockId: composeBlockId(0, 1) });
+      if (holder === "template") {
+        world.templates.createFromLayer("Base", { name: "Kept" });
+        world.removeVoxel("Base", { position });
+      }
+      applyVoxelCommand(target, kRemoveA);
+      const added = applyVoxelCommand(target, kAddC);
+      assert.equal(added?.action === "blockset-added" && added.blockset.slot, 2, holder);
+    }
   });
 });

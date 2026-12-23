@@ -3,204 +3,234 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  VoxelWorld,
-  type VoxelCoord
-} from "../../../src/document/world/index.ts";
+import type { VoxelCellChange } from "../../../src/document/world/index.ts";
+import type { VoxelWorldContentCommand } from "../../../src/document/commands/index.ts";
 import { worldHistory } from "../../helpers/history.ts";
-import { isVoxelLayerCommand, type VoxelWorldContentCommand } from "../../../src/document/commands/index.ts";
-import { recordCommands } from "../../helpers/fakes.ts";
-import { voxelContent, writeVoxel } from "../../helpers/world.ts";
-import { patchEntries } from "../../helpers/voxelPatch.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
+import { makeWorld, writeVoxel } from "../../helpers/world.ts";
 
 // CONSTANTS
-const kLayer = "Ground";
 const kOrigin = { x: 0, y: 0, z: 0 };
+const kNext = { x: 1, y: 0, z: 0 };
 
-function makeWorld(): {
-  world: VoxelWorld;
-  commands: VoxelWorldContentCommand[];
-} {
-  const world = new VoxelWorld(4);
-  world.addLayer(kLayer);
-
-  return { world, commands: recordCommands(world) };
-}
-
-function readPatch(
-  command: VoxelWorldContentCommand | undefined
-): unknown[] {
-  assert.equal(command?.action, "voxels-patched");
-
-  return patchEntries(command.metadata);
+function patched(
+  layerId: string,
+  cells: number[]
+): VoxelWorldContentCommand {
+  return { action: "voxels-patched", layerId, metadata: flatPatch(cells) };
 }
 
 describe("VoxelWorld.transaction", () => {
-  it("applies writes immediately and returns the callback result", () => {
-    const { world } = makeWorld();
-
+  it("writes at once but emits one patch per layer at the outermost end, last write winning", () => {
+    const { world, layers: [ground, top], commands } = makeWorld("Ground", "Top");
     const result = world.transaction(() => {
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 3 });
-
-      return world.voxelAt(kOrigin)?.blockId;
-    });
-
-    assert.equal(result, 3);
-  });
-
-  it("emits one patch per layer, last write wins", () => {
-    const { world, commands } = makeWorld();
-    world.addLayer("Top");
-    commands.length = 0;
-
-    world.transaction(() => {
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 3 });
+      world.transaction(() => world.placeVoxel("Ground", { position: kOrigin, blockId: 3 }));
       world.placeVoxel("Top", { position: { x: 5, y: 0, z: 0 }, blockId: 7 });
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 4, rotation: 1 });
-      world.placeVoxelBulk(kLayer, [{ position: { x: 1, y: 2, z: 3 }, blockId: 9 }]);
-    });
+      world.placeVoxel("Ground", { position: kOrigin, blockId: 4, rotation: 1 });
+      world.placeVoxelBulk("Ground", [{ position: { x: 1, y: 2, z: 3 }, blockId: 9 }]);
+      assert.deepEqual(commands, []);
 
-    assert.deepEqual(
-      commands.filter(isVoxelLayerCommand).map(
-        (command) => ("layerId" in command ? world.findLayerById(command.layerId)?.name : null)
-      ),
-      [kLayer, "Top"]
-    );
-    assert.deepEqual(readPatch(commands[0]), [
-      { x: 0, y: 0, z: 0, blockId: 4, transform: 1 },
-      { x: 1, y: 2, z: 3, blockId: 9, transform: 0 }
-    ]);
-    assert.deepEqual(readPatch(commands[1]), [
-      { x: 5, y: 0, z: 0, blockId: 7, transform: 0 }
+      return ground.voxelAt(kOrigin)?.blockId;
+    });
+    assert.equal(result, 4);
+    assert.deepEqual(commands, [
+      patched(ground.id, [0, 0, 0, 4, 1, 1, 2, 3, 9, 0]),
+      patched(top.id, [5, 0, 0, 7, 0])
     ]);
   });
 
   it("keeps first-write order and last values for every cell of a chunk", () => {
-    const { world, commands } = makeWorld();
-    const cells: VoxelCoord[] = [];
-    for (let z = 0; z < 4; z++) {
-      for (let y = 0; y < 4; y++) {
-        for (let x = 0; x < 4; x++) {
-          cells.push({ x: 3 - x, y, z });
-        }
-      }
-    }
-
-    world.transaction(() => {
-      for (const position of cells) {
-        world.placeVoxel(kLayer, { position, blockId: 2 });
-      }
-      for (const position of cells.toReversed()) {
-        world.placeVoxel(kLayer, { position, blockId: 3 });
-      }
+    const { world, layers: [ground], commands } = makeWorld("Ground");
+    const cells = Array.from({ length: 64 }, (_, index) => {
+      return { x: 3 - (index % 4), y: (index >> 2) % 4, z: index >> 4 };
     });
-
-    assert.equal(commands.length, 1);
+    world.transaction(() => {
+      cells.forEach((position) => world.placeVoxel("Ground", { position, blockId: 2 }));
+      cells.toReversed().forEach((position) => world.placeVoxel("Ground", { position, blockId: 3 }));
+    });
     assert.deepEqual(
-      readPatch(commands[0]),
-      cells.map((position) => {
-        return { ...position, blockId: 3, transform: 0 };
-      })
+      commands,
+      [patched(ground.id, cells.flatMap(({ x, y, z }) => [x, y, z, 3, 0]))]
     );
   });
 
-  it("encodes a removal as block 0 and drops cells that end unchanged", () => {
-    const { world, commands } = makeWorld();
-    writeVoxel(world, kLayer, kOrigin, { blockId: 2, transform: 0 });
-
-    world.transaction(() => {
-      world.removeVoxel(kLayer, { position: kOrigin });
-      world.placeVoxel(kLayer, { position: { x: 1, y: 0, z: 0 }, blockId: 5 });
-      world.removeVoxelBulk(kLayer, [{ position: { x: 1, y: 0, z: 0 } }]);
-    });
-
-    assert.equal(commands.length, 1);
-    assert.deepEqual(readPatch(commands[0]), [
-      { x: 0, y: 0, z: 0, blockId: 0, transform: 0 }
-    ]);
-  });
-
-  it("emits nothing when no cell changed", () => {
-    const { world, commands } = makeWorld();
-
-    world.transaction(() => {
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 2 });
-      world.removeVoxel(kLayer, { position: kOrigin });
-    });
-
+  it("drops cells that end unchanged, emitting nothing when none is left", () => {
+    const { world, layers: [ground], commands } = makeWorld("Ground");
+    writeVoxel(world, "Ground", kOrigin);
+    function toggleNext() {
+      world.placeVoxel("Ground", { position: kNext, blockId: 5 });
+      world.removeVoxelBulk("Ground", [{ position: kNext }]);
+    }
+    world.transaction(toggleNext);
     assert.deepEqual(commands, []);
-  });
-
-  it("flushes once when the outermost transaction ends", () => {
-    const { world, commands } = makeWorld();
-
     world.transaction(() => {
-      world.transaction(() => {
-        world.placeVoxel(kLayer, { position: kOrigin, blockId: 2 });
-      });
-      assert.deepEqual(commands, []);
-      world.placeVoxel(kLayer, { position: { x: 1, y: 0, z: 0 }, blockId: 2 });
+      world.removeVoxel("Ground", { position: kOrigin });
+      toggleNext();
     });
-
-    assert.equal(commands.length, 1);
-    assert.equal(readPatch(commands[0]).length, 2);
+    assert.deepEqual(commands, [patched(ground.id, [0, 0, 0, 0, 0])]);
   });
 
   it("flushes pending cells ahead of a structural command", () => {
-    const { world, commands } = makeWorld();
-
+    const { world, layers: [ground], commands } = makeWorld("Ground");
     world.transaction(() => {
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 2 });
-      world.translateLayer(kLayer, { x: 4, y: 0, z: 0 });
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 3 });
+      world.placeVoxel("Ground", { position: kOrigin, blockId: 2 });
+      world.translateLayer("Ground", { x: 4, y: 0, z: 0 });
+      world.placeVoxel("Ground", { position: kOrigin, blockId: 3 });
     });
-
-    assert.deepEqual(
-      commands.map(({ action }) => action),
-      ["voxels-patched", "position-updated", "voxels-patched"]
-    );
-    assert.deepEqual(readPatch(commands[0]), [
-      { x: 0, y: 0, z: 0, blockId: 2, transform: 0 }
+    assert.deepEqual(commands, [
+      patched(ground.id, [0, 0, 0, 2, 0]),
+      {
+        action: "position-updated",
+        layerId: ground.id,
+        metadata: { position: { x: 4, y: 0, z: 0 } }
+      },
+      patched(ground.id, [0, 0, 0, 3, 0])
     ]);
-    assert.deepEqual(readPatch(commands[2]), [
-      { x: 0, y: 0, z: 0, blockId: 3, transform: 0 }
-    ]);
-
-    const remote = new VoxelWorld(4);
-    const layer = world.findLayer(kLayer);
-    assert.ok(layer);
-    remote.restoreLayer({ id: layer.id, name: kLayer });
-    for (const command of commands) {
-      remote.applyCommand(command);
-    }
-    const voxelLayer = remote.findLayer(kLayer);
-    assert.ok(voxelLayer);
-    const localLayer = world.findLayer(kLayer);
-    assert.ok(localLayer);
-    assert.deepEqual(voxelContent(voxelLayer), voxelContent(localLayer));
   });
 
   it("still flushes when the callback throws", () => {
-    const { world, commands } = makeWorld();
-
+    const { world, commands } = makeWorld("Ground");
     assert.throws(() => world.transaction(() => {
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 2 });
+      world.placeVoxel("Ground", { position: kOrigin, blockId: 2 });
       throw new Error("boom");
     }), /boom/);
-
     assert.equal(commands.length, 1);
   });
 
-  it("stays quiet inside silently()", () => {
-    const { world, commands } = makeWorld();
+  it("stays quiet and unrecorded inside silently(), even after an error", () => {
+    const { world, commands } = makeWorld("Ground");
     const history = worldHistory(world);
-
-    world.silently(() => world.transaction(() => {
-      world.placeVoxel(kLayer, { position: kOrigin, blockId: 2 });
-    }));
-
+    world.silently(() => {
+      world.transaction(() => world.placeVoxel("Ground", { position: kOrigin, blockId: 2 }));
+      world.placeVoxel("Ground", { position: kNext, blockId: 2 });
+      world.patchVoxels("Ground", flatPatch([2, 0, 0, 2, 0]));
+    });
     assert.deepEqual(commands, []);
     assert.equal(history.canUndo, false);
-    assert.equal(world.voxelAt(kOrigin)?.blockId, 2);
+    assert.equal(world.voxelCount, 3);
+    assert.throws(() => world.silently(() => {
+      throw new Error("boom");
+    }), /boom/);
+    world.removeVoxel("Ground", { position: kOrigin });
+    assert.equal(commands.length, 1);
+  });
+});
+
+describe("VoxelWorld.patchVoxels", () => {
+  it("emits a copy of the cells as given, and nothing for none", () => {
+    const { world, layers: [ground], commands } = makeWorld("Ground");
+    const patch = flatPatch([0, 0, 0, 2, 0, 1, 0, 0, 3, 1, 0, 0, 0, 4, 0]);
+    world.patchVoxels("Ground", patch);
+    world.patchVoxels("Ground", flatPatch([]));
+    const [command, ...others] = commands;
+    assert.deepEqual(others, []);
+    assert.equal(command.action, "voxels-patched");
+    assert.deepEqual(command.metadata, patch);
+    assert.notEqual(command.metadata.cells, patch.cells);
+    assert.notEqual(command.metadata.palette, patch.palette);
+    assert.equal(ground.voxelAt(kOrigin)?.blockId, 4);
+    assert.deepEqual(ground.voxelAt(kNext), { blockId: 3, transform: 1 });
+  });
+
+  it("joins an enclosing transaction", () => {
+    const { world, commands } = makeWorld("Ground");
+    world.transaction(() => {
+      world.placeVoxel("Ground", { position: kOrigin, blockId: 2 });
+      world.patchVoxels("Ground", flatPatch([0, 0, 0, 0, 0]));
+    });
+    assert.deepEqual(commands, []);
+    assert.equal(world.voxelAt(kOrigin), undefined);
+  });
+
+  it("writes nothing when the patch is malformed or its layer unknown", () => {
+    const { world, commands } = makeWorld("Ground");
+    for (const patch of [
+      { palette: [1, 0], cells: [0, 0, 0] },
+      { palette: [2, 0, -5, 0], cells: [0, 0, 0, 0, 1, 0, 0, 1] }
+    ]) {
+      assert.throws(() => world.patchVoxels("Ground", patch), RangeError);
+    }
+    assert.throws(
+      () => world.patchVoxels("NoSuch", flatPatch([0, 0, 0, 1, 0])),
+      /layer "NoSuch" does not exist/
+    );
+    world.patchVoxels("NoSuch", flatPatch([0, 0, 0, 0, 0]));
+    assert.deepEqual(commands, []);
+    assert.deepEqual([...world.chunks()], []);
+  });
+
+  it("publishes the cells written before one out of range", () => {
+    const { world, layers: [ground], commands } = makeWorld("Ground");
+    assert.throws(
+      () => world.patchVoxels("Ground", flatPatch([0, 0, 0, 2, 0, 1 << 20, 0, 0, 2, 0])),
+      /out of range/
+    );
+    assert.deepEqual(commands, [patched(ground.id, [0, 0, 0, 2, 0])]);
+  });
+});
+
+describe("VoxelWorld recorders", () => {
+  it("receive each changed cell until removed, unrecorded ones on request", () => {
+    const { world, layers: [{ id: layerId }] } = makeWorld("Ground");
+    const recorded: VoxelCellChange[] = [];
+    const observed: VoxelCellChange[] = [];
+    const [recorder, observer] = [recorded, observed].map((received) => {
+      return {
+        record(changes: VoxelCellChange[]) {
+          assert.ok(changes.length > 0);
+          received.push(...changes);
+        }
+      };
+    });
+    world.addRecorder(recorder);
+    world.addRecorder(observer, { includeUnrecorded: true });
+    function change(
+      position: VoxelCellChange["position"],
+      before: number,
+      after: number
+    ): VoxelCellChange {
+      return { layerId, position, before, after, beforePartner: -1, afterPartner: -1 };
+    }
+    world.placeVoxel("Ground", { position: kOrigin, blockId: 1 });
+    world.placeVoxel("Ground", { position: kOrigin, blockId: 1 });
+    world.unrecorded(() => {
+      world.removeVoxel("Ground", { position: kOrigin });
+      world.transaction(() => world.placeVoxel("Ground", { position: kNext, blockId: 1 }));
+    });
+    assert.deepEqual(recorded, [change(kOrigin, -1, 256)]);
+    assert.deepEqual(observed, [
+      change(kOrigin, -1, 256),
+      change(kOrigin, 256, -1),
+      change(kNext, -1, 256)
+    ]);
+    assert.equal(world.removeRecorder(recorder), true);
+    assert.equal(world.removeRecorder(recorder), false);
+    world.removeVoxel("Ground", { position: kNext });
+    assert.equal(recorded.length, 1);
+    assert.equal(observed.length, 4);
+  });
+
+  it("undo a transaction or a patch as one step, even inside a transaction", () => {
+    for (const edit of ["transaction", "patch"]) {
+      const { world } = makeWorld("Ground");
+      const history = worldHistory(world);
+      world.placeVoxel("Ground", { position: kOrigin, blockId: 1 });
+      if (edit === "patch") {
+        world.patchVoxels("Ground", flatPatch([0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 1, 0, 0, 4, 0]));
+      }
+      else {
+        world.transaction(() => {
+          world.placeVoxel("Ground", { position: kOrigin, blockId: 2 });
+          world.placeVoxel("Ground", { position: kOrigin, blockId: 3 });
+          world.placeVoxel("Ground", { position: kNext, blockId: 4 });
+        });
+      }
+      history.undo();
+      assert.equal(world.voxelAt(kOrigin)?.blockId, 1, edit);
+      assert.equal(world.voxelAt(kNext), undefined, edit);
+      world.transaction(() => history.undo());
+      assert.equal(world.voxelAt(kOrigin), undefined, edit);
+      assert.deepEqual([history.canUndo, history.canRedo], [false, true], edit);
+    }
   });
 });

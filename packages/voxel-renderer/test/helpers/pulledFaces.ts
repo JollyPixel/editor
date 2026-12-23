@@ -19,141 +19,14 @@ import {
 const kCellMask = (1 << PULLED_CELL_BITS) - 1;
 const kTemplateMask = (1 << PULLED_TEMPLATE_BITS) - 1;
 const kAoMask = (1 << PULLED_AO_BITS) - 1;
-const kFlipShift = PULLED_TEMPLATE_BITS + PULLED_AO_BITS;
 const kTemplateFloats = FACE_TEMPLATE_TEXELS * 4;
-const kUvTexel = FACE_TEMPLATE_LAYOUT.uv;
-const kRegionTexel = FACE_TEMPLATE_LAYOUT.region;
-const kNormalTexel = FACE_TEMPLATE_LAYOUT.normal;
 const kUnorm16 = 65535;
 const kSnorm8 = 127;
-const kAoLevelBits = 2;
-const kAoLevelMask = 0b11;
 const kAoMaxLevel = 3;
 const kQuadIndices = [0, 1, 2, 0, 2, 3];
+const kBlendFloats = 8;
 
-interface PulledFace {
-  cell: [number, number, number];
-  template: number;
-  ao: number;
-  flip: number;
-  region: [number, number, number, number];
-}
-
-function assertTextureFormat(
-  valid: boolean
-): asserts valid {
-  if (!valid) {
-    throw new TypeError("Unexpected voxel texture data format");
-  }
-}
-
-function pulledFaces(
-  geometry: PulledChunkGeometry
-): PulledFace[] {
-  const words = geometry.faces.image.data;
-  assertTextureFormat(words instanceof Uint32Array);
-  const templates = geometry.templates.texture.image.data;
-  assertTextureFormat(templates instanceof Float32Array);
-  const regions = geometry.templates.regions.texture.image.data;
-  assertTextureFormat(regions instanceof Float32Array);
-  const faces: PulledFace[] = [];
-
-  for (let face = 0; face < geometry.faceCount; face++) {
-    const cell = words[face * geometry.faceWords];
-    const packed = words[(face * geometry.faceWords) + 1];
-    const template = packed & kTemplateMask;
-    const regionId = templates[(template * kTemplateFloats) + (kRegionTexel * 4)];
-    const regionOffset = regionId * 4;
-
-    faces.push({
-      cell: [
-        cell & kCellMask,
-        (cell >>> PULLED_CELL_BITS) & kCellMask,
-        (cell >>> (PULLED_CELL_BITS * 2)) & kCellMask
-      ],
-      template,
-      ao: (packed >>> PULLED_TEMPLATE_BITS) & kAoMask,
-      flip: packed >>> kFlipShift,
-      region: [0, 1, 2, 3].map(
-        (i) => Math.round(regions[regionOffset + i] * kUnorm16)
-      ) as PulledFace["region"]
-    });
-  }
-
-  return faces;
-}
-
-export function expandPulled(
-  geometry: THREE.BufferGeometry
-): THREE.BufferGeometry {
-  const pulled = geometry as PulledChunkGeometry;
-  const templates = pulled.templates.texture.image.data;
-  assertTextureFormat(templates instanceof Float32Array);
-  const faces = pulledFaces(pulled);
-  const positions = new Float32Array(faces.length * 4 * 3);
-  const normals = new Int8Array(faces.length * 4 * 4);
-  const uvs = new Uint16Array(faces.length * 4 * 2);
-  const faceShades = new Float32Array(faces.length * 4);
-  const indices = new Uint32Array(faces.length * 6);
-
-  faces.forEach(({ cell, template, ao, flip, region }, face) => {
-    const [offsetU, offsetV, scaleU, scaleV] = region;
-    const offset = template * kTemplateFloats;
-    const normalOffset = offset + (kNormalTexel * 4);
-    const axes = templates[normalOffset + 3];
-    const uAxis = axes % 4;
-    const vAxis = Math.floor(axes / 4);
-
-    for (let corner = 0; corner < 4; corner++) {
-      const vertex = (face * 4) + corner;
-      const source = (corner + flip) & 3;
-      const texel = offset + (source * 4);
-      const local = [templates[texel], templates[texel + 1], templates[texel + 2]];
-
-      for (let axis = 0; axis < 3; axis++) {
-        positions[(vertex * 3) + axis] = cell[axis] + local[axis];
-        normals[(vertex * 4) + axis] = Math.round(
-          templates[normalOffset + axis] * kSnorm8
-        );
-      }
-      normals[(vertex * 4) + 3] = ao === AO_UNOCCLUDED ?
-        kSnorm8 :
-        aoVertexByte(ao, local[uAxis], local[vAxis]);
-      uvs[vertex * 2] = Math.round(
-        offsetU + (scaleU * templates[texel + 3])
-      );
-      uvs[(vertex * 2) + 1] = Math.round(
-        offsetV + (scaleV * templates[offset + (kUvTexel * 4) + source])
-      );
-    }
-    faceShades.fill(faceShade(ao), face * 4, (face * 4) + 4);
-    kQuadIndices.forEach((index, i) => {
-      indices[(face * 6) + i] = (face * 4) + index;
-    });
-  });
-
-  const expanded = new THREE.BufferGeometry();
-  expanded.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  expanded.setAttribute("normal", new THREE.BufferAttribute(normals, 4, true));
-  expanded.setAttribute("uv", new THREE.BufferAttribute(uvs, 2, true));
-  expanded.setAttribute("faceShade", new THREE.BufferAttribute(faceShades, 1));
-  expanded.setIndex(new THREE.BufferAttribute(indices, 1));
-
-  return expanded;
-}
-
-function faceShade(
-  ao: number
-): number {
-  let sum = 0;
-  for (let corner = 0; corner < 4; corner++) {
-    sum += (ao >>> (corner * kAoLevelBits)) & kAoLevelMask;
-  }
-
-  return Math.round(sum / 4 * kSnorm8 / kAoMaxLevel) / kSnorm8;
-}
-
-export interface PulledBlendEntry {
+interface PulledBlendEntry {
   region: number[];
   width: number;
   strength: number;
@@ -161,51 +34,115 @@ export interface PulledBlendEntry {
   inverted: boolean;
 }
 
-export interface PulledBlendedFace {
-  cell: [number, number, number];
-  normalY: number;
+export interface PulledFace {
+  cell: number[];
+  template: Float32Array;
+  ao: number;
+  flip: number;
+  region: number[];
+  normal: number[];
   neighbours: (PulledBlendEntry | null)[];
 }
 
-export function blendedFaces(
+function toUnorm16(
+  values: Float32Array
+): number[] {
+  return Array.from(values, (value) => Math.round(value * kUnorm16));
+}
+
+export function pulledFaces(
   geometry: PulledChunkGeometry
-): PulledBlendedFace[] {
-  const words = geometry.faces.image.data;
-  assertTextureFormat(words instanceof Uint32Array);
-  const templates = geometry.templates.texture.image.data;
-  assertTextureFormat(templates instanceof Float32Array);
-  const palette = geometry.blends?.image.data;
-  assertTextureFormat(palette instanceof Float32Array);
-  const faces: PulledBlendedFace[] = [];
+): PulledFace[] {
+  const words = geometry.faces.image.data as Uint32Array;
+  const templates = geometry.templates.texture.image.data as Float32Array;
+  const regions = geometry.templates.regions.texture.image.data as Float32Array;
+  const palette = (geometry.blends?.image.data ?? new Float32Array()) as Float32Array;
 
-  for (let face = 0; face < geometry.faceCount; face++) {
+  return Array.from({ length: geometry.faceCount }, (_, face) => {
     const offset = face * geometry.faceWords;
-    const cell = words[offset];
-    const template = words[offset + 1] & kTemplateMask;
-    const neighbours: (PulledBlendEntry | null)[] = [];
-    for (let i = 0; i < 8; i++) {
-      const word = words[offset + 2 + (i >> 2)];
-      const index = (word >>> ((i & 3) * 8)) & 0xFF;
-      const entry = palette.subarray(index * 8, (index + 1) * 8);
-      neighbours.push(index === 0 ? null : {
-        region: Array.from(entry.subarray(0, 4), (value) => Math.round(value * kUnorm16)),
-        width: entry[4],
-        strength: entry[5],
-        pattern: entry[6],
-        inverted: entry[7] === 1
-      });
-    }
+    const [cell, packed, ...blends] = words.subarray(offset, offset + geometry.faceWords);
+    const start = (packed & kTemplateMask) * kTemplateFloats;
+    const template = templates.slice(start, start + kTemplateFloats);
+    const region = template[FACE_TEMPLATE_LAYOUT.region * 4] * 4;
+    const normal = FACE_TEMPLATE_LAYOUT.normal * 4;
 
-    faces.push({
-      cell: [
-        cell & kCellMask,
-        (cell >>> PULLED_CELL_BITS) & kCellMask,
-        (cell >>> (PULLED_CELL_BITS * 2)) & kCellMask
-      ],
-      normalY: templates[(template * kTemplateFloats) + (kNormalTexel * 4) + 1],
-      neighbours
-    });
+    return {
+      cell: [0, 1, 2].map((axis) => (cell >>> (PULLED_CELL_BITS * axis)) & kCellMask),
+      template,
+      ao: (packed >>> PULLED_TEMPLATE_BITS) & kAoMask,
+      flip: packed >>> (PULLED_TEMPLATE_BITS + PULLED_AO_BITS),
+      region: toUnorm16(regions.subarray(region, region + 4)),
+      normal: Array.from(template.subarray(normal, normal + 3)),
+      neighbours: blends
+        .flatMap((word) => [0, 8, 16, 24].map((shift) => (word >>> shift) & 0xFF))
+        .map((index) => (index === 0 ? null : blendEntry(palette, index)))
+    };
+  });
+}
+
+function blendEntry(
+  palette: Float32Array,
+  index: number
+): PulledBlendEntry {
+  const entry = palette.subarray(index * kBlendFloats, (index + 1) * kBlendFloats);
+  const [width, strength, pattern, inverted] = entry.subarray(4);
+
+  return {
+    region: toUnorm16(entry.subarray(0, 4)),
+    width,
+    strength,
+    pattern,
+    inverted: inverted === 1
+  };
+}
+
+export function expandPulled(
+  geometry: THREE.BufferGeometry
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const faceShades: number[] = [];
+  const indices: number[] = [];
+  const faces = pulledFaces(geometry as PulledChunkGeometry);
+  for (const [face, { cell, template, ao, flip, region, normal }] of faces.entries()) {
+    const [offsetU, offsetV, scaleU, scaleV] = region;
+    const axes = template[(FACE_TEMPLATE_LAYOUT.normal * 4) + 3];
+    for (let corner = 0; corner < 4; corner++) {
+      const source = (corner + flip) & 3;
+      const [x, y, z, u] = template.subarray(source * 4, (source + 1) * 4);
+      const v = template[(FACE_TEMPLATE_LAYOUT.uv * 4) + source];
+      const local = [x, y, z];
+      positions.push(...local.map((value, axis) => cell[axis] + value));
+      normals.push(
+        ...normal.map((value) => Math.round(value * kSnorm8)),
+        ao === AO_UNOCCLUDED ?
+          kSnorm8 :
+          aoVertexByte(ao, local[axes % 4], local[Math.floor(axes / 4)])
+      );
+      uvs.push(
+        Math.round(offsetU + (scaleU * u)),
+        Math.round(offsetV + (scaleV * v))
+      );
+      faceShades.push(faceShade(ao));
+    }
+    indices.push(...kQuadIndices.map((index) => (face * 4) + index));
   }
 
-  return faces;
+  const expanded = new THREE.BufferGeometry();
+  expanded.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  expanded.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(normals), 4, true));
+  expanded.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(uvs), 2, true));
+  expanded.setAttribute("faceShade", new THREE.Float32BufferAttribute(faceShades, 1));
+  expanded.setIndex(indices);
+
+  return expanded;
+}
+
+function faceShade(
+  ao: number
+): number {
+  const sum = [0, 2, 4, 6].reduce((total, shift) => total + ((ao >>> shift) & 3), 0);
+
+  return Math.round(sum / 4 * kSnorm8 / kAoMaxLevel) / kSnorm8;
 }

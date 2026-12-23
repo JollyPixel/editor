@@ -3,187 +3,144 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { VoxelWorld } from "../../../src/document/world/index.ts";
-import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
+import {
+  VoxelWorld,
+  type VoxelCoord
+} from "../../../src/document/world/index.ts";
+import { flatPatch } from "../../helpers/voxelPatch.ts";
 import {
   clearAllDirty,
-  dirtyFlags,
-  eraseVoxel,
-  makeTwoLayerWorld,
+  makeWorld,
   writeVoxel
 } from "../../helpers/world.ts";
 
-describe("VoxelWorld — layer properties", () => {
-  it("updates only the properties it is given", () => {
-    const world = new VoxelWorld(4);
-    const layer = world.addLayer("Ground", { compositing: "replace" });
+// CONSTANTS
+const kOrigin = { x: 0, y: 0, z: 0 };
+const kOffsets = [{ x: 1, y: 0, z: -3 }, { x: -2, y: 1, z: 5 }, kOrigin];
+const kWriters = {
+  direct: placeEach,
+  transaction: (world: VoxelWorld, cells: VoxelCoord[]) => world.transaction(
+    () => placeEach(world, cells)
+  ),
+  patch: (world: VoxelWorld, cells: VoxelCoord[]) => world.patchVoxels(
+    "A",
+    flatPatch(cells.flatMap(({ x, y, z }) => [x, y, z, 2, 0]))
+  )
+};
 
-    assert.equal(world.updateLayer("Ground", { visible: false }), true);
-    assert.equal(layer.compositing, "replace");
-    assert.equal(layer.visible, false);
+function placeEach(
+  world: VoxelWorld,
+  cells: VoxelCoord[]
+): void {
+  for (const position of cells) {
+    world.placeVoxel("A", { position, blockId: 2 });
+  }
+}
+
+function randomCells(
+  count: number,
+  seed: number
+): VoxelCoord[] {
+  let state = seed;
+  function next(
+    span: number
+  ): number {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+
+    return (state % span) - (span / 2);
+  }
+
+  return Array.from({ length: count }, () => {
+    return { x: next(24), y: next(8), z: next(24) };
   });
+}
 
-  it("carries the position through the dedicated setter", () => {
-    const world = new VoxelWorld(4);
-    const layer = world.addLayer("Ground");
+function dirtyKeys(
+  world: VoxelWorld
+): string[] {
+  return Array.from(
+    world.dirtyChunks(),
+    ({ layer, chunk }) => `${layer.name}:${chunk}`
+  ).sort();
+}
 
-    world.placeLayer("Ground", { x: 16, y: 0, z: -8 });
-
-    assert.deepEqual(layer.position, { x: 16, y: 0, z: -8 });
-  });
-
-  it("shrugs off an unknown layer name", () => {
-    const world = new VoxelWorld(4);
-
-    assert.equal(world.updateLayer("NoSuch", { visible: false }), false);
-  });
-});
-
-describe("VoxelWorld — dirty propagation", () => {
-  it("dirties an adjacent chunk when a voxel lands on the boundary", () => {
-    const world = new VoxelWorld(4);
-    const layer = world.addLayer("Ground");
-    layer.ensureChunk(1, 0, 0).dirty = false;
-
-    writeVoxel(world, "Ground", { x: 3, y: 0, z: 0 }, makeVoxelEntry());
-
-    assert.equal(layer.chunkAt(1, 0, 0)?.dirty, true);
-  });
-
-  it("dirties the edge and corner chunks of a voxel on a chunk corner", () => {
-    const world = new VoxelWorld(4);
-    const layer = world.addLayer("Ground");
-    const corner = layer.ensureChunk(1, 1, 1);
-    const edge = layer.ensureChunk(1, 1, 0);
-    const beyond = layer.ensureChunk(2, 1, 1);
-    for (const chunk of [corner, edge, beyond]) {
-      chunk.dirty = false;
+function dirtyAfter(
+  mode: keyof typeof kWriters,
+  positions: VoxelCoord[]
+): string[] {
+  const { world } = makeWorld("A", "B", "C");
+  for (const [index, name] of ["A", "B", "C"].entries()) {
+    world.placeLayer(name, positions[index]);
+    for (const cell of randomCells(200, index + 65)) {
+      writeVoxel(world, name, cell);
     }
+  }
+  clearAllDirty(world);
+  kWriters[mode](world, randomCells(300, 7));
 
-    writeVoxel(world, "Ground", { x: 3, y: 3, z: 3 }, makeVoxelEntry());
+  return dirtyKeys(world);
+}
 
-    assert.equal(corner.dirty, true);
-    assert.equal(edge.dirty, true);
-    assert.equal(beyond.dirty, false);
-  });
-
-  it("dirties every layer when one is removed", () => {
-    const fixture = makeTwoLayerWorld();
-    clearAllDirty(fixture.world);
-
-    fixture.world.removeLayer("A");
-
-    assert.equal(dirtyFlags(fixture).b, true);
-  });
-
-  it("dirties every layer when one is cloned over them", () => {
-    const fixture = makeTwoLayerWorld();
-    clearAllDirty(fixture.world);
-
-    fixture.world.cloneLayer("A");
-
-    assert.deepEqual(dirtyFlags(fixture), { a: true, b: true });
-  });
-
-  it("dirties every layer when visibility actually flips", () => {
-    const fixture = makeTwoLayerWorld();
-    clearAllDirty(fixture.world);
-
-    fixture.world.updateLayer("A", { visible: false });
-
-    assert.deepEqual(dirtyFlags(fixture), { a: true, b: true });
-  });
-
-  it("dirties only the layer itself when visibility is set to what it already was", () => {
-    const fixture = makeTwoLayerWorld();
-    clearAllDirty(fixture.world);
-
-    fixture.world.updateLayer("A", { visible: true });
-
-    assert.deepEqual(dirtyFlags(fixture), { a: true, b: false });
-  });
-
-  it("dirties the layer's own chunks when it moves", () => {
-    const fixture = makeTwoLayerWorld();
-    clearAllDirty(fixture.world);
-
-    fixture.world.placeLayer("A", { x: 4, y: 0, z: 0 });
-
-    assert.equal(dirtyFlags(fixture).a, true);
-  });
-});
-
-describe("VoxelWorld — chunk enumeration", () => {
-  it("yields every chunk, and separately only the dirty ones", () => {
-    const fixture = makeTwoLayerWorld();
-
-    assert.equal([...fixture.world.chunks()].length, 2);
-    assert.equal([...fixture.world.dirtyChunks()].length, 2);
-
-    clearAllDirty(fixture.world);
-
-    assert.equal([...fixture.world.chunks()].length, 2);
-    assert.deepEqual([...fixture.world.dirtyChunks()], []);
-  });
-});
-
-describe("VoxelWorld — cross-layer dirty propagation", () => {
-  it("dirties the other layers' chunk holding the edited cell", () => {
-    const world = new VoxelWorld(4);
-    const upper = world.addLayer("Upper");
-    const lower = world.addLayer("Lower");
-    writeVoxel(world, "Lower", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
-    const chunk = lower.chunkAt(0, 0, 0);
-    assert.ok(chunk);
-    chunk.dirty = false;
-
-    writeVoxel(world, "Upper", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
-
-    assert.equal(lower.chunkAt(0, 0, 0)?.dirty, true);
-    assert.equal(upper.chunkAt(0, 0, 0)?.dirty, true);
-  });
-
-  it("dirties the other layers' neighbour chunk across a boundary", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Upper");
-    const lower = world.addLayer("Lower");
-    writeVoxel(world, "Lower", { x: 4, y: 0, z: 0 }, makeVoxelEntry());
-    const chunk = lower.chunkAt(1, 0, 0);
-    assert.ok(chunk);
-    chunk.dirty = false;
-
-    writeVoxel(world, "Upper", { x: 3, y: 0, z: 0 }, makeVoxelEntry());
-
-    assert.equal(lower.chunkAt(1, 0, 0)?.dirty, true);
-  });
-
-  it("dirties the other layers on removal too", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Upper");
-    const lower = world.addLayer("Lower");
-    writeVoxel(world, "Upper", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
-    writeVoxel(world, "Lower", { x: 1, y: 1, z: 1 }, makeVoxelEntry());
-    const chunk = lower.chunkAt(0, 0, 0);
-    assert.ok(chunk);
-    chunk.dirty = false;
-
-    eraseVoxel(world, "Upper", { x: 1, y: 1, z: 1 });
-
-    assert.equal(lower.chunkAt(0, 0, 0)?.dirty, true);
-  });
-
-  it("maps the cell through a layer's own position", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Upper");
-    const lower = world.addLayer("Lower");
+describe("VoxelWorld dirty chunks", () => {
+  it("are the ones around an edited cell, in every layer", () => {
+    const { world, layers: [lower, upper] } = makeWorld("Lower", "Upper");
     lower.position = { x: 4, y: 0, z: 0 };
-    writeVoxel(world, "Lower", { x: 5, y: 1, z: 1 }, makeVoxelEntry());
-    const chunk = lower.chunkAt(0, 0, 0);
-    assert.ok(chunk);
-    chunk.dirty = false;
+    for (const [cx, cy, cz] of [[0, 0, 0], [0, 1, 1], [1, 1, 1], [-1, 0, 0]]) {
+      lower.ensureChunk(cx, cy, cz);
+      upper.ensureChunk(cx + 1, cy, cz);
+    }
+    const [inside, cornerCell] = [{ x: 5, y: 1, z: 1 }, { x: 7, y: 3, z: 3 }];
+    const insideKeys = ["Lower:0,0,0", "Upper:1,0,0"];
+    const cornerKeys = [
+      ...["Lower:0,0,0", "Lower:0,1,1", "Lower:1,1,1"],
+      ...["Upper:1,0,0", "Upper:1,1,1", "Upper:2,1,1"]
+    ];
+    writeVoxel(world, "Upper", { x: 6, y: 1, z: 1 });
+    for (const [position, keys] of [[inside, insideKeys], [cornerCell, cornerKeys]] as const) {
+      for (const edit of [
+        () => world.placeVoxel("Upper", { position, blockId: 1 }),
+        () => writeVoxel(world, "Upper", position, { blockId: 2, transform: 0 }),
+        () => world.removeVoxel("Upper", { position })
+      ]) {
+        clearAllDirty(world);
+        edit();
+        assert.deepEqual(dirtyKeys(world), keys, String(edit));
+      }
+    }
+  });
 
-    writeVoxel(world, "Upper", { x: 5, y: 1, z: 1 }, makeVoxelEntry());
+  it("are the same whether written one by one, in a transaction or as a patch", () => {
+    const aligned = [kOrigin, kOrigin, kOrigin];
+    assert.deepEqual(dirtyAfter("transaction", aligned), dirtyAfter("direct", aligned));
+    const batched = dirtyAfter("transaction", kOffsets);
+    assert.deepEqual(dirtyAfter("patch", kOffsets), batched);
+    assert.deepEqual(
+      dirtyAfter("direct", kOffsets).filter((key) => !batched.includes(key)),
+      [],
+      "a batch may dirty more, never less"
+    );
+  });
 
-    assert.equal(lower.chunkAt(0, 0, 0)?.dirty, true);
+  it("follow the layers a structural edit can reveal", () => {
+    const edits: [name: string, edit: (world: VoxelWorld) => unknown, dirty: string[]][] = [
+      ["remove", (world) => world.removeLayer("A"), ["B:2,0,0"]],
+      ["clone", (world) => world.cloneLayer("A"), ["A (1):0,0,0", "A:0,0,0", "B:2,0,0"]],
+      ["hide", (world) => world.updateLayer("A", { visible: false }), ["A:0,0,0", "B:2,0,0"]],
+      ["show again", (world) => world.updateLayer("A", { visible: true }), ["A:0,0,0"]],
+      ["composite", (world) => world.updateLayer("A", { compositing: "replace" }), ["A:0,0,0", "B:2,0,0"]],
+      ["same compositing", (world) => world.updateLayer("A", { compositing: "composite" }), []],
+      ["place", (world) => world.placeLayer("A", { x: 4, y: 0, z: 0 }), ["A:0,0,0", "B:2,0,0"]],
+      ["move", (world) => world.moveLayer("A", "up"), ["A:0,0,0", "B:2,0,0"]],
+      ["merge all", (world) => world.mergeAllLayers(), ["A:0,0,0", "A:2,0,0"]]
+    ];
+    for (const [name, edit, dirty] of edits) {
+      const { world } = makeWorld("A", "B");
+      writeVoxel(world, "A", kOrigin);
+      writeVoxel(world, "B", { x: 8, y: 0, z: 0 });
+      clearAllDirty(world);
+      assert.equal([...world.chunks()].length, 2);
+      edit(world);
+      assert.deepEqual(dirtyKeys(world), dirty, name);
+    }
   });
 });

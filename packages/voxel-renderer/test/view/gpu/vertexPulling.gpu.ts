@@ -1,27 +1,23 @@
 // Import Node.js Dependencies
+import { it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  after,
-  before,
-  describe,
-  it
-} from "node:test";
 
 // Import Internal Dependencies
 import {
-  FORCE_WEBGL,
-  openProbePage,
-  type ProbePage
+  withProbe,
+  type Probe
 } from "../../helpers/gpu/probePage.ts";
 import type {
   ParityFrame,
   ParityOptions
 } from "./fixtures/vertexPulling.ts";
 
+type Options = Parameters<Probe<ParityOptions, ParityFrame>>[0];
+
 // CONSTANTS
 const kTolerance = 8;
 const kFullShade = 1024;
-const kScenes: Omit<ParityOptions, "forceWebGL" | "expanded">[] = [
+const kScenes: Options[] = [
   { channel: "uv" },
   { channel: "normal" },
   { channel: "shade", ambientOcclusion: true },
@@ -34,118 +30,59 @@ const kScenes: Omit<ParityOptions, "forceWebGL" | "expanded">[] = [
   { channel: "lit", view: "orthographic" }
 ];
 
-describe("vertex pulling on the GPU", { timeout: 120_000 }, () => {
-  let probe: ProbePage;
+function assertSamePixels(
+  { pixels }: ParityFrame,
+  { pixels: expected }: ParityFrame,
+  message: string
+): void {
+  assert.equal(pixels.length, expected.length);
+  assert.ok(new Set(expected).size > 4, "the parity scene must not be blank");
+  const worst = pixels.reduce(
+    (difference, value, index) => Math.max(difference, Math.abs(value - expected[index])),
+    0
+  );
+  assert.ok(worst <= kTolerance, `${message}: channels differ by up to ${worst}`);
+}
 
-  before(async() => {
-    probe = await openProbePage(
-      new URL("./fixtures/vertexPulling.ts", import.meta.url)
-    );
-  });
-
-  after(async() => {
-    await probe?.close();
-  });
-
-  function renderBoth(
-    scene: Omit<ParityOptions, "forceWebGL" | "expanded">
-  ): Promise<[expanded: ParityFrame, pulled: ParityFrame]> {
-    return probe.page.evaluate(async(options) => {
-      const modulePath = "/probe.js";
-      const { renderParityScene }: typeof import("./fixtures/vertexPulling.ts") =
-        await import(modulePath);
-
-      return [
-        await renderParityScene({ ...options, expanded: true }),
-        await renderParityScene({ ...options, expanded: false })
-      ];
-    }, { ...scene, forceWebGL: FORCE_WEBGL });
-  }
-
-  it("draws pulled chunks like their expanded face records", async() => {
+it("draws pulled chunks like their expanded face records on the GPU", {
+  timeout: 120_000
+}, (context) => withProbe<ParityOptions, ParityFrame>(
+  new URL("./fixtures/vertexPulling.ts", import.meta.url),
+  async(render) => {
     for (const scene of kScenes) {
-      const [{ pixels: expanded }, { pixels: pulled }] = await renderBoth(scene);
-
-      assert.deepEqual(probe.errors, []);
-      assert.equal(pulled.length, expanded.length);
-      assert.ok(new Set(expanded).size > 4, "the parity scene must not be blank");
-      let worst = 0;
-      for (let i = 0; i < expanded.length; i++) {
-        worst = Math.max(worst, Math.abs(expanded[i] - pulled[i]));
+      const expanded = await render({ ...scene, expanded: true });
+      const pulled = await render(scene);
+      assertSamePixels(pulled, expanded, JSON.stringify(scene));
+      if (scene === kScenes[1] && pulled.drawsIndirect) {
+        assert.ok(
+          pulled.triangles < expanded.triangles * 0.75,
+          `faces turned away are skipped: ${pulled.triangles} of ${expanded.triangles} triangles`
+        );
       }
-      assert.ok(worst <= kTolerance, `${JSON.stringify(scene)}: channels differ by up to ${worst}`);
-    }
-  });
-
-  it("skips the faces turned away from the camera when indirect draws start at any face", async(context) => {
-    const [expanded, pulled] = await renderBoth({ channel: "normal" });
-    if (!pulled.drawsIndirect) {
-      context.skip("the device lacks indirect-first-instance");
-
-      return;
     }
 
-    assert.deepEqual(probe.errors, []);
-    assert.ok(
-      pulled.triangles < expanded.triangles * 0.75,
-      `pulled chunks drew ${pulled.triangles} of ${expanded.triangles} triangles`
-    );
-  });
-
-  it("combines small meshes without changing the shaded frame", async(context) => {
-    const [, directional] = await renderBoth({ channel: "lit" });
-    if (!directional.drawsIndirect) {
-      context.skip("the device lacks indirect-first-instance");
-
-      return;
-    }
-    const [, combined] = await renderBoth({
-      channel: "lit",
-      singleDrawMaxFaces: 1024
-    });
-
-    assert.deepEqual(probe.errors, []);
-    assert.ok(combined.calls > 0);
-    assert.ok(combined.calls < directional.calls, `draws: ${combined.calls} vs ${directional.calls}`);
-    assert.equal(combined.pixels.length, directional.pixels.length);
-    assert.ok(combined.pixels.every(
-      (value, index) => Math.abs(value - directional.pixels[index]) <= kTolerance
-    ));
-  });
-
-  it("groups chunks across boundaries without changing lit pixels or shadows", async(context) => {
-    const [, original] = await renderBoth({ channel: "lit", regions: "off" });
-    const [, grouped] = await renderBoth({ channel: "lit", regions: "world" });
-
-    assert.deepEqual(probe.errors, []);
-    context.diagnostic(
-      `draws ${original.calls} → ${grouped.calls}, triangles ${original.triangles} → ${grouped.triangles}`
-    );
-    assert.ok(grouped.calls > 0 && grouped.calls < original.calls);
-    assert.equal(grouped.pixels.length, original.pixels.length);
-    assert.ok(grouped.pixels.every(
-      (value, index) => Math.abs(value - original.pixels[index]) <= kTolerance
-    ));
-  });
-
-  it("keeps the AO shade of multisampled face edges within full light", async() => {
-    const { pixels } = await probe.page.evaluate(async(options) => {
-      const modulePath = "/probe.js";
-      const { renderParityScene }: typeof import("./fixtures/vertexPulling.ts") =
-        await import(modulePath);
-
-      return renderParityScene(options);
-    }, {
-      forceWebGL: FORCE_WEBGL,
-      expanded: false,
+    const multisampled = await render({
       channel: "shade",
       ambientOcclusion: true,
       multisampled: true
-    } satisfies ParityOptions);
-
-    assert.deepEqual(probe.errors, []);
-    assert.ok(new Set(pixels).size > 4, "the parity scene must not be blank");
-    const brightest = Math.max(...pixels);
+    });
+    assert.ok(new Set(multisampled.pixels).size > 4, "the parity scene must not be blank");
+    const brightest = Math.max(...multisampled.pixels);
     assert.ok(brightest <= kFullShade, `shade reaches ${brightest / kFullShade}`);
-  });
-});
+
+    const separate = await render({ channel: "lit", regions: "off" });
+    const grouped = await render({ channel: "lit", regions: "world" });
+    assertSamePixels(grouped, separate, "chunks grouped across boundaries");
+    assert.ok(grouped.calls > 0 && grouped.calls < separate.calls);
+
+    const directional = await render({ channel: "lit" });
+    if (!directional.drawsIndirect) {
+      context.diagnostic("the device lacks indirect-first-instance");
+
+      return;
+    }
+    const combined = await render({ channel: "lit", singleDrawMaxFaces: 1024 });
+    assertSamePixels(combined, directional, "small meshes combined");
+    assert.ok(combined.calls > 0 && combined.calls < directional.calls);
+  }
+));

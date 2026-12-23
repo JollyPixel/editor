@@ -11,8 +11,7 @@ import { lightChunkKey } from "../../../src/view/lighting/LightGrid.ts";
 import {
   GLOW_ID,
   litWorld,
-  STONE_ID,
-  type LitWorld
+  STONE_ID
 } from "../../helpers/lighting/litWorld.ts";
 
 // CONSTANTS
@@ -22,69 +21,31 @@ const kOrigin = {
 };
 const kSpan = 18;
 
-function createTextures(
-  { field, sources }: LitWorld
-): ChunkLightTextures {
-  return new ChunkLightTextures({
-    field,
-    sources
-  });
-}
-
-function texelAt(
-  texture: THREE.Data3DTexture,
-  x: number,
-  y: number,
-  z: number
-): number[] {
-  const data = texture.image.data;
-  assert.ok(data instanceof Uint8Array);
-  const offset = (x + ((y + (z * kSpan)) * kSpan)) * 4;
-
-  return [...data.subarray(offset, offset + 4)];
-}
-
 describe("ChunkLightTextures", () => {
-  it("draws nothing for a chunk no light reaches", () => {
-    const world = litWorld();
-    world.field.update();
-
-    assert.equal(createTextures(world).resolveLightTexture(kOrigin), null);
-  });
-
-  it("stores the chunk and a one-cell apron as stacked z slices", () => {
-    const world = litWorld();
-    world.place({ x: 0, y: 0, z: 0 }, GLOW_ID);
-    world.place({ x: 3, y: 0, z: 0 }, STONE_ID);
-    world.field.update();
-
-    const texture = createTextures(world).resolveLightTexture(kOrigin);
-
-    assert.ok(texture instanceof THREE.Data3DTexture);
-    assert.equal(texture.image.width, kSpan);
-    assert.equal(texture.image.height, kSpan);
-    assert.equal(texture.image.depth, kSpan);
-    assert.deepEqual(texelAt(texture, 2, 1, 1), [210, 210, 210, 255]);
-    assert.deepEqual(texelAt(texture, 4, 1, 1), [0, 0, 0, 0]);
-    assert.deepEqual(texelAt(texture, 0, 1, 1), [210, 210, 210, 255]);
-    assert.deepEqual(texelAt(texture, 1, 1, 1), [0, 0, 0, 0]);
-  });
-
-  it("refills the same texture and frees it once the light is gone", () => {
-    const world = litWorld();
-    const { field, place, remove } = world;
-    const textures = createTextures(world);
-    place({ x: 0, y: 0, z: 0 }, GLOW_ID);
+  it("stores a lit chunk and a one-cell apron until the light is gone", () => {
+    const { field, sources, place, remove } = litWorld();
+    const textures = new ChunkLightTextures({ field, sources });
     field.update();
-    const texture = textures.resolveLightTexture(kOrigin);
-    const version = texture?.version ?? 0;
+    assert.equal(textures.resolveLightTexture(kOrigin), null);
+    place({ x: 0, y: 0, z: 0 }, GLOW_ID);
+    place({ x: 3, y: 0, z: 0 }, STONE_ID);
+    field.update();
+    const texture = textures.rebuild(kOrigin);
+    assert.ok(texture instanceof THREE.Data3DTexture);
+    const { width, height, depth, data } = texture.image;
+    assert.deepEqual([width, height, depth], [kSpan, kSpan, kSpan]);
+    const texels = [0, 1, 2, 4].map((x) => {
+      const offset = (x + ((1 + kSpan) * kSpan)) * 4;
 
+      return [...data?.subarray(offset, offset + 4) ?? []];
+    });
+    const lit = [210, 210, 210, 255];
+    assert.deepEqual(texels, [lit, [0, 0, 0, 0], lit, [0, 0, 0, 0]]);
+    const { version } = texture;
     place({ x: 5, y: 0, z: 0 }, STONE_ID);
-    const changed = field.update();
-    assert.ok(textures.affects(kOrigin, changed));
+    assert.ok(textures.affects(kOrigin, field.update()));
     assert.equal(textures.rebuild(kOrigin), texture);
-    assert.ok((texture?.version ?? 0) > version);
-
+    assert.ok(texture.version > version);
     remove({ x: 0, y: 0, z: 0 });
     field.update();
     assert.equal(textures.rebuild(kOrigin), null);
@@ -92,13 +53,14 @@ describe("ChunkLightTextures", () => {
   });
 
   it("includes the apron when matching changed chunks", () => {
-    const textures = createTextures(litWorld());
-
-    assert.ok(textures.affects(kOrigin, new Set([lightChunkKey(-1, 0, 0)])));
-    assert.ok(textures.affects(kOrigin, new Set([lightChunkKey(1, 1, 1)])));
-    assert.equal(
-      textures.affects(kOrigin, new Set([lightChunkKey(2, 0, 0)])),
-      false
-    );
+    const textures = new ChunkLightTextures(litWorld());
+    for (const [cx, cy, cz, affected] of [
+      [-1, 0, 0, true],
+      [1, 1, 1, true],
+      [2, 0, 0, false]
+    ] as const) {
+      const changed = new Set([lightChunkKey(cx, cy, cz)]);
+      assert.equal(textures.affects(kOrigin, changed), affected, `${cx},${cy},${cz}`);
+    }
   });
 });

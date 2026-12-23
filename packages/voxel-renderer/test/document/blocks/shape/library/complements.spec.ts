@@ -13,145 +13,65 @@ import {
   VOXEL_TRANSFORM_MASK
 } from "../../../../../src/document/geometry/VoxelTransform.ts";
 
-interface ComplementCase {
-  shape: BlockShapeID;
-  complement: BlockShapeID;
-  transform: VoxelTransform;
-}
-
 // CONSTANTS
 const kShapes = BlockShapeRegistry.createDefault();
-const kUpsideDownTurned = new VoxelTransform({
-  rotation: 2,
-  flipY: true
-});
-const kUpsideDown = new VoxelTransform({
-  flipY: true
-});
-const kComplements: readonly ComplementCase[] = [
-  {
-    shape: "stair",
-    complement: "slabBeam",
-    transform: kUpsideDown
-  },
-  {
-    shape: "stairCornerInner",
-    complement: "slabCorner",
-    transform: kUpsideDown
-  },
-  {
-    shape: "stairCornerOuter",
-    complement: "slabNotch",
-    transform: kUpsideDown
-  },
-  {
-    shape: "rampCornerInner",
-    complement: "rampTip",
-    transform: VoxelTransform.Identity
-  },
-  {
-    shape: "rampCornerOuter",
-    complement: "rampValley",
-    transform: VoxelTransform.Identity
-  },
-  {
-    shape: "slabBottom",
-    complement: "slabTop",
-    transform: VoxelTransform.Identity
-  },
-  {
-    shape: "ramp",
-    complement: "ramp",
-    transform: kUpsideDownTurned
-  },
-  {
-    shape: "stairCornerPeak",
-    complement: "stairCornerPeak",
-    transform: kUpsideDownTurned
-  }
+const kIdentity = VoxelTransform.Identity;
+const kUpsideDown = new VoxelTransform({ flipY: true });
+const kUpsideDownTurned = new VoxelTransform({ rotation: 2, flipY: true });
+const kComplements: [shape: BlockShapeID, complement: BlockShapeID, VoxelTransform][] = [
+  ["stair", "slabBeam", kUpsideDown],
+  ["stairCornerInner", "slabCorner", kUpsideDown],
+  ["stairCornerOuter", "slabNotch", kUpsideDown],
+  ["rampCornerInner", "rampTip", kIdentity],
+  ["rampCornerOuter", "rampValley", kIdentity],
+  ["slabBottom", "slabTop", kIdentity],
+  ["ramp", "ramp", kUpsideDownTurned],
+  ["stairCornerPeak", "stairCornerPeak", kUpsideDownTurned]
 ];
-const kTransforms = Array.from(
-  { length: VOXEL_TRANSFORM_MASK + 1 },
-  (_, packed) => VoxelTransform.fromPacked(packed)
-);
-
-describe("ShapeOccupancy", () => {
-  for (const { shape, complement, transform } of kComplements) {
-    it(`pairs ${shape} with ${complement} under every shared transform`, () => {
-      for (const shared of kTransforms) {
-        assert.ok(
-          resolveOccupancy(shape, shared).complements(
-            resolveOccupancy(complement, transform.followedBy(shared))
-          ),
-          `transform ${shared.packed}`
-        );
-      }
-    });
-
-    it(`pairs ${complement} with ${shape} symmetrically`, () => {
-      assert.ok(
-        resolveOccupancy(complement, transform).complements(
-          resolveOccupancy(shape, VoxelTransform.Identity)
-        )
-      );
-    });
-  }
-
-  it("rejects a shape paired with a copy of itself", () => {
-    assert.equal(
-      resolveOccupancy("slabBottom").complements(resolveOccupancy("slabBottom")),
-      false
-    );
-    assert.equal(
-      resolveOccupancy("ramp").complements(resolveOccupancy("ramp")),
-      false
-    );
-  });
-
-  it("rejects a mirrored half that lands on the same half", () => {
-    assert.equal(
-      resolveOccupancy("slabBottom").complements(
-        resolveOccupancy("slabTop", kUpsideDown)
-      ),
-      false
-    );
-  });
-
-  it("rejects pairs that leave part of the cell empty", () => {
-    assert.equal(
-      resolveOccupancy("pole").complements(resolveOccupancy("slabBottom")),
-      false
-    );
-    assert.equal(
-      resolveOccupancy("ramp").complements(resolveOccupancy("slabTop")),
-      false
-    );
-  });
-
-  it("rejects a cube with anything", () => {
-    for (const id of kShapes.ids()) {
-      assert.equal(
-        resolveOccupancy("cube").complements(resolveOccupancy(id)),
-        false,
-        id
-      );
-    }
-  });
-
-  it("memoizes one occupancy per shape and transform", () => {
-    assert.equal(
-      resolveOccupancy("ramp", kUpsideDown),
-      resolveOccupancy("ramp", kUpsideDown)
-    );
-  });
-});
 
 function resolveOccupancy(
   id: BlockShapeID,
-  transform: VoxelTransform = VoxelTransform.Identity
+  transform = kIdentity
 ): ShapeOccupancy {
   const shape = kShapes.get(id);
   assert.ok(shape);
 
   return ShapeOccupancy.fromShape(shape, transform);
 }
+
+describe("ShapeOccupancy", () => {
+  for (const [shape, complement, transform] of kComplements) {
+    it(`pairs ${shape} with ${complement}, both ways, under every shared transform`, () => {
+      for (let packed = 0; packed <= VOXEL_TRANSFORM_MASK; packed++) {
+        const shared = VoxelTransform.fromPacked(packed);
+        const first = resolveOccupancy(shape, shared);
+        const second = resolveOccupancy(complement, transform.followedBy(shared));
+        assert.ok(first.complements(second), `transform ${packed}`);
+        assert.ok(second.complements(first), `transform ${packed}, swapped`);
+      }
+    });
+  }
+
+  it("rejects pairs that overlap or leave part of the cell empty", () => {
+    const rejected: [BlockShapeID, BlockShapeID, VoxelTransform?][] = [
+      ["slabBottom", "slabBottom"],
+      ["ramp", "ramp"],
+      ["slabBottom", "slabTop", kUpsideDown],
+      ["pole", "slabBottom"],
+      ["ramp", "slabTop"],
+      ...Array.from(kShapes.ids(), (id): [BlockShapeID, BlockShapeID] => ["cube", id])
+    ];
+    for (const [shape, other, transform] of rejected) {
+      assert.equal(
+        resolveOccupancy(shape).complements(resolveOccupancy(other, transform)),
+        false,
+        `${shape} with ${other}`
+      );
+    }
+  });
+
+  it("memoizes one occupancy per shape and transform", () => {
+    assert.equal(resolveOccupancy("ramp", kUpsideDown), resolveOccupancy("ramp", kUpsideDown));
+    assert.notEqual(resolveOccupancy("ramp", kUpsideDown), resolveOccupancy("ramp"));
+  });
+});

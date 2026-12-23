@@ -3,282 +3,196 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { VoxelChunk, DEFAULT_CHUNK_SIZE } from "../../../../src/document/world/index.ts";
+import {
+  VoxelChunk,
+  DEFAULT_CHUNK_SIZE,
+  type VoxelEntry
+} from "../../../../src/document/world/index.ts";
 import {
   makeVoxelEntry,
   writeChunkVoxel
 } from "../../../helpers/voxelEntry.ts";
 
-describe("VoxelChunk constructor", () => {
-  it("stores chunk coords", () => {
+function makeChunk(
+  voxels: [x: number, y: number, z: number, entry?: VoxelEntry][] = []
+): VoxelChunk {
+  const chunk = new VoxelChunk([1, 2, 3], 8);
+  for (const [x, y, z, entry = makeVoxelEntry()] of voxels) {
+    writeChunkVoxel(chunk, [x, y, z], entry);
+  }
+
+  return chunk;
+}
+
+describe("VoxelChunk", () => {
+  it("starts empty and dirty, 16 cells wide by default", () => {
     const chunk = new VoxelChunk([3, -1, 7]);
-    assert.equal(chunk.cx, 3);
-    assert.equal(chunk.cy, -1);
-    assert.equal(chunk.cz, 7);
-  });
-
-  it("defaults to DEFAULT_CHUNK_SIZE", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
+    assert.deepEqual([chunk.cx, chunk.cy, chunk.cz], [3, -1, 7]);
     assert.equal(chunk.size, DEFAULT_CHUNK_SIZE);
-  });
-
-  it("respects custom size", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 8);
-    assert.equal(chunk.size, 8);
-  });
-
-  it("starts dirty", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
+    assert.equal(DEFAULT_CHUNK_SIZE, 16);
     assert.equal(chunk.dirty, true);
-  });
-
-  it("starts empty", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
     assert.equal(chunk.isEmpty(), true);
-    assert.equal(chunk.voxelCount, 0);
-  });
-});
-
-describe("VoxelChunk set / get", () => {
-  it("get returns undefined for empty coords", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
     assert.equal(chunk.voxelAt(0, 0, 0), undefined);
+    assert.equal(chunk.countBlocks().size, 0);
   });
 
-  it("returns stored entry after set", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    const entry = makeVoxelEntry(5, 2);
-    writeChunkVoxel(chunk, [1, 2, 3], entry);
-    assert.deepEqual(chunk.voxelAt(1, 2, 3), entry);
-  });
-
-  it("get returns undefined for a different coord", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [1, 0, 0], makeVoxelEntry());
-    assert.equal(chunk.voxelAt(2, 0, 0), undefined);
-  });
-
-  it("overwrite replaces the entry", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    const first = makeVoxelEntry(1);
-    const second = makeVoxelEntry(2);
-    writeChunkVoxel(chunk, [0, 0, 0], first);
-    writeChunkVoxel(chunk, [0, 0, 0], second);
-    assert.deepEqual(chunk.voxelAt(0, 0, 0), second);
-  });
-});
-
-describe("VoxelChunk dirty flag", () => {
-  it("set marks dirty", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    chunk.dirty = false;
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry());
-    assert.equal(chunk.dirty, true);
-  });
-
-  it("get does not change dirty", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry());
-    chunk.dirty = false;
-    chunk.voxelAt(0, 0, 0);
-    assert.equal(chunk.dirty, false);
-  });
-
-  it("delete of existing entry marks dirty", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry());
-    chunk.dirty = false;
-    chunk.removeAt(0, 0, 0);
-    assert.equal(chunk.dirty, true);
-  });
-
-  it("delete of missing entry does NOT mark dirty", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    chunk.dirty = false;
-    chunk.removeAt(0, 0, 0);
-    assert.equal(chunk.dirty, false);
-  });
-});
-
-describe("VoxelChunk delete", () => {
-  it("returns true when entry existed", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry());
-    assert.equal(chunk.removeAt(0, 0, 0), true);
-  });
-
-  it("returns false when entry did not exist", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    assert.equal(chunk.removeAt(0, 0, 0), false);
-  });
-
-  it("entry is gone after delete", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [5, 5, 5], makeVoxelEntry());
-    chunk.removeAt(5, 5, 5);
-    assert.equal(chunk.voxelAt(5, 5, 5), undefined);
-  });
-});
-
-describe("VoxelChunk isEmpty / voxelCount", () => {
-  it("isEmpty is false and voxelCount increments after set", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry());
-    assert.equal(chunk.isEmpty(), false);
-    assert.equal(chunk.voxelCount, 1);
-    writeChunkVoxel(chunk, [1, 0, 0], makeVoxelEntry());
-    assert.equal(chunk.voxelCount, 2);
-  });
-
-  it("voxelCount decrements after delete", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry());
-    writeChunkVoxel(chunk, [1, 0, 0], makeVoxelEntry());
-    chunk.removeAt(0, 0, 0);
-    assert.equal(chunk.voxelCount, 1);
-  });
-
-  it("overwriting the same cell does not increase voxelCount", () => {
-    const chunk = new VoxelChunk([0, 0, 0]);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry(1));
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry(2));
-    assert.equal(chunk.voxelCount, 1);
-  });
-});
-
-describe("VoxelChunk entries()", () => {
-  it("iterates all stored entries with their linear indices", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 4);
-    const e1 = makeVoxelEntry(1);
-    const e2 = makeVoxelEntry(2);
-    writeChunkVoxel(chunk, [0, 0, 0], e1);
-    writeChunkVoxel(chunk, [2, 1, 3], e2);
-
-    const collected = new Map<number, typeof e1>();
-    for (const [idx, entry] of chunk.entries()) {
-      collected.set(idx, entry);
-    }
-
-    assert.equal(collected.size, 2);
-    assert.deepEqual(collected.get(chunk.linearIndex(0, 0, 0)), e1);
-    assert.deepEqual(collected.get(chunk.linearIndex(2, 1, 3)), e2);
-  });
-});
-
-describe("VoxelChunk voxelAt()", () => {
-  it("returns the same entry as get() without the tuple", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 4);
-    const entry = makeVoxelEntry(7);
-    writeChunkVoxel(chunk, [1, 2, 3], entry);
-
-    assert.deepEqual(chunk.voxelAt(1, 2, 3), entry);
-    assert.equal(chunk.voxelAt(3, 2, 1), undefined);
-  });
-});
-
-describe("VoxelChunk mayContain()", () => {
-  it("is false everywhere while the chunk is empty", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 4);
-
-    assert.equal(chunk.mayContain(0, 0, 0), false);
-    assert.equal(chunk.mayContain(2, 2, 2), false);
-  });
-
-  it("covers every written voxel and rejects positions outside their box", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 8);
-    writeChunkVoxel(chunk, [2, 3, 4], makeVoxelEntry(1));
-    writeChunkVoxel(chunk, [5, 3, 4], makeVoxelEntry(2));
-
-    assert.equal(chunk.mayContain(2, 3, 4), true);
-    assert.equal(chunk.mayContain(5, 3, 4), true);
-    assert.equal(chunk.mayContain(3, 3, 4), true);
-
-    assert.equal(chunk.mayContain(1, 3, 4), false);
-    assert.equal(chunk.mayContain(2, 2, 4), false);
-    assert.equal(chunk.mayContain(2, 3, 5), false);
-  });
-
-  it("stays conservative after a delete rather than shrinking", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 8);
-    writeChunkVoxel(chunk, [1, 1, 1], makeVoxelEntry(1));
-    writeChunkVoxel(chunk, [6, 6, 6], makeVoxelEntry(2));
-    chunk.removeAt(6, 6, 6);
-
-    assert.equal(chunk.voxelAt(6, 6, 6), undefined);
-    assert.equal(chunk.mayContain(6, 6, 6), true);
-  });
-});
-
-describe("VoxelChunk contentBounds()", () => {
-  it("is null while the chunk holds no voxel", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 4);
-    assert.equal(chunk.contentBounds(), null);
-
-    writeChunkVoxel(chunk, [1, 2, 3], makeVoxelEntry(1));
-    chunk.removeAt(1, 2, 3);
-    assert.equal(chunk.contentBounds(), null);
-  });
-
-  it("spans the stored voxels exactly, shrinking after a delete", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 8);
-    writeChunkVoxel(chunk, [2, 3, 4], makeVoxelEntry(1));
-    writeChunkVoxel(chunk, [5, 1, 6], makeVoxelEntry(2));
-    writeChunkVoxel(chunk, [7, 7, 7], makeVoxelEntry(3));
-    chunk.removeAt(7, 7, 7);
-
-    assert.deepEqual(chunk.contentBounds(), {
-      minX: 2,
-      minY: 1,
-      minZ: 4,
-      maxX: 5,
-      maxY: 3,
-      maxZ: 6
-    });
-  });
-
-  it("reuses its bounds until the chunk changes", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 4);
-    writeChunkVoxel(chunk, [0, 0, 0], makeVoxelEntry(1));
-
-    const first = chunk.contentBounds();
-    assert.equal(chunk.contentBounds(), first);
-
-    writeChunkVoxel(chunk, [3, 0, 0], makeVoxelEntry(1));
-    assert.notEqual(chunk.contentBounds(), first);
-    assert.equal(chunk.contentBounds()?.maxX, 3);
-  });
-});
-
-describe("VoxelChunk power-of-two size", () => {
-  it("exposes shift and mask matching the size", () => {
-    const chunk = new VoxelChunk([0, 0, 0], 32);
-    assert.equal(chunk.shift, 5);
-    assert.equal(chunk.mask, 31);
-  });
-
-  it("rejects a non power-of-two size", () => {
+  it("refuses a size that is not a power of two", () => {
     assert.throws(
       () => new VoxelChunk([0, 0, 0], 6),
       /chunkSize must be a power of two up to 1024, received 6/
     );
+    for (const size of [0, -8, 2048]) {
+      assert.throws(() => new VoxelChunk([0, 0, 0], size), RangeError, `${size}`);
+    }
   });
 
-  it("rejects a zero or negative size", () => {
-    assert.throws(() => new VoxelChunk([0, 0, 0], 0), RangeError);
-    assert.throws(() => new VoxelChunk([0, 0, 0], -8), RangeError);
+  it("writes, overwrites and removes a voxel, dirtying on change alone", () => {
+    const chunk = makeChunk();
+    const [first, second] = [makeVoxelEntry(5, 2), makeVoxelEntry(6)];
+    const steps: [name: string, step: () => unknown, dirties: boolean, count: number][] = [
+      ["write", () => writeChunkVoxel(chunk, [1, 2, 3], first), true, 1],
+      ["read", () => assert.deepEqual(chunk.voxelAt(1, 2, 3), first), false, 1],
+      ["overwrite", () => writeChunkVoxel(chunk, [1, 2, 3], second), true, 1],
+      ["read again", () => assert.deepEqual(chunk.voxelAt(1, 2, 3), second), false, 1],
+      ["remove nothing", () => assert.equal(chunk.removeAt(3, 2, 1), false), false, 1],
+      ["remove", () => assert.equal(chunk.removeAt(1, 2, 3), true), true, 0]
+    ];
+    for (const [name, step, dirties, count] of steps) {
+      chunk.dirty = false;
+      const { revision } = chunk;
+      step();
+      assert.equal(chunk.dirty, dirties, name);
+      assert.equal(chunk.revision !== revision, dirties, name);
+      assert.equal(chunk.voxelCount, count, name);
+    }
+    assert.equal(chunk.voxelAt(1, 2, 3), undefined);
+  });
+
+  it("tells a listener about its current and later dirty states until it leaves", () => {
+    const chunk = makeChunk();
+    const states: boolean[] = [];
+    const stop = chunk.onDirtyChange((_, dirty) => states.push(dirty));
+    chunk.dirty = false;
+    chunk.dirty = false;
+    stop();
+    chunk.dirty = true;
+    assert.deepEqual(states, [true, false]);
   });
 
   it("round-trips every local coordinate through the linear index", () => {
-    const size = 8;
-    const chunk = new VoxelChunk([0, 0, 0], size);
-
-    for (let lz = 0; lz < size; lz++) {
-      for (let ly = 0; ly < size; ly++) {
-        for (let lx = 0; lx < size; lx++) {
-          const idx = chunk.linearIndex(lx, ly, lz);
-          assert.deepEqual(chunk.fromLinearIndex(idx), { lx, ly, lz });
-        }
-      }
+    const chunk = makeChunk();
+    assert.deepEqual([chunk.shift, chunk.mask], [3, 7]);
+    for (let index = 0; index < chunk.size ** 3; index++) {
+      const { lx, ly, lz } = chunk.fromLinearIndex(index);
+      assert.equal(chunk.linearIndex(lx, ly, lz), index);
     }
+    assert.deepEqual(chunk.fromLinearIndex(chunk.linearIndex(1, 2, 3)), { lx: 1, ly: 2, lz: 3 });
+  });
+
+  it("iterates its entries with their linear indices", () => {
+    const [stone, wood] = [makeVoxelEntry(1), makeVoxelEntry(2, 1)];
+    const chunk = makeChunk([[0, 0, 0, stone], [2, 1, 3, wood]]);
+    assert.deepEqual(
+      new Map(chunk.entries()),
+      new Map([[0, stone], [chunk.linearIndex(2, 1, 3), wood]])
+    );
+  });
+
+  it("orders the shapes of a merged cell the same way whichever comes first", () => {
+    const [stone, wood] = [makeVoxelEntry(1), makeVoxelEntry(2)];
+    const chunk = makeChunk([
+      [0, 0, 0, { ...wood, partner: stone }],
+      [1, 0, 0, { ...stone, partner: wood }]
+    ]);
+    assert.deepEqual(chunk.voxelAt(0, 0, 0), { ...stone, partner: wood });
+    assert.deepEqual(chunk.voxelAt(1, 0, 0), chunk.voxelAt(0, 0, 0));
+    writeChunkVoxel(chunk, [0, 0, 0], wood);
+    assert.deepEqual(chunk.voxelAt(0, 0, 0), wood);
+  });
+});
+
+describe("VoxelChunk bounds", () => {
+  it("may contain any cell of the box written so far, even after a removal", () => {
+    const chunk = makeChunk();
+    assert.equal(chunk.mayContain(0, 0, 0), false);
+    writeChunkVoxel(chunk, [2, 3, 4], makeVoxelEntry());
+    writeChunkVoxel(chunk, [5, 3, 4], makeVoxelEntry());
+    chunk.removeAt(5, 3, 4);
+    for (const [x, y, z, inside] of [
+      [2, 3, 4, true],
+      [3, 3, 4, true],
+      [5, 3, 4, true],
+      [1, 3, 4, false],
+      [6, 3, 4, false],
+      [2, 2, 4, false],
+      [2, 4, 4, false],
+      [2, 3, 3, false],
+      [2, 3, 5, false]
+    ] as const) {
+      assert.equal(chunk.mayContain(x, y, z), inside, `${x},${y},${z}`);
+    }
+  });
+
+  it("spans its content exactly, reusing the box until it changes", () => {
+    const chunk = makeChunk([[2, 3, 4], [5, 1, 6], [7, 7, 7]]);
+    chunk.removeAt(7, 7, 7);
+    const bounds = chunk.contentBounds();
+    assert.deepEqual(bounds, { minX: 2, minY: 1, minZ: 4, maxX: 5, maxY: 3, maxZ: 6 });
+    assert.equal(chunk.contentBounds(), bounds);
+    chunk.removeAt(5, 1, 6);
+    assert.equal(chunk.contentBounds()?.maxX, 2);
+    chunk.removeAt(2, 3, 4);
+    assert.equal(chunk.contentBounds(), null);
+  });
+});
+
+describe("VoxelChunk countBlocks()", () => {
+  it("counts both shapes of a cell, reusing the histogram until it changes", () => {
+    const chunk = makeChunk([
+      [0, 0, 0, makeVoxelEntry(1, 0)],
+      [1, 0, 0, makeVoxelEntry(1, 3)],
+      [2, 0, 0, { ...makeVoxelEntry(1), partner: makeVoxelEntry(2) }]
+    ]);
+    const counts = chunk.countBlocks();
+    assert.deepEqual(counts, new Map([[1, 3], [2, 1]]));
+    chunk.removeAt(3, 3, 3);
+    assert.equal(chunk.countBlocks(), counts);
+    chunk.removeAt(2, 0, 0);
+    assert.deepEqual(chunk.countBlocks(), new Map([[1, 2]]));
+  });
+});
+
+describe("VoxelChunk copies", () => {
+  const kMerged = { ...makeVoxelEntry(2, 1), partner: makeVoxelEntry(4) };
+
+  it("clone into a dirty chunk that shares nothing", () => {
+    const chunk = makeChunk([[1, 2, 3], [5, 6, 7, kMerged]]);
+    chunk.dirty = false;
+    const copy = chunk.clone();
+    assert.deepEqual([copy.cx, copy.cy, copy.cz, copy.size], [1, 2, 3, 8]);
+    assert.equal(copy.dirty, true);
+    assert.deepEqual([...copy.packedEntries()], [...chunk.packedEntries()]);
+    copy.removeAt(1, 2, 3);
+    writeChunkVoxel(copy, [5, 6, 7], makeVoxelEntry(9));
+    assert.deepEqual(chunk.voxelAt(1, 2, 3), makeVoxelEntry());
+    assert.deepEqual(chunk.voxelAt(5, 6, 7), kMerged);
+    assert.equal(chunk.dirty, false);
+  });
+
+  it("replace the voxels, bounds and counts of a target, not its place", () => {
+    const target = new VoxelChunk([4, 5, 6], 8);
+    writeChunkVoxel(target, [0, 0, 0], kMerged);
+    target.countBlocks();
+    target.dirty = false;
+    target.copyFrom(makeChunk([[5, 6, 7, makeVoxelEntry(3)]]));
+    assert.deepEqual([target.cx, target.cy, target.cz], [4, 5, 6]);
+    assert.equal(target.dirty, true);
+    assert.deepEqual([...target.entries()], [[target.linearIndex(5, 6, 7), makeVoxelEntry(3)]]);
+    assert.deepEqual([...target.countBlocks()], [[3, 1]]);
+    assert.equal(target.mayContain(5, 6, 7), true);
+    assert.equal(target.mayContain(0, 0, 0), false);
+    target.copyFrom(makeChunk());
+    assert.equal(target.isEmpty(), true);
+    assert.throws(() => target.copyFrom(new VoxelChunk([0, 0, 0], 16)), RangeError);
   });
 });

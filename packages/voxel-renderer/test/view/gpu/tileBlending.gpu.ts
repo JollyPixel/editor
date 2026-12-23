@@ -1,175 +1,107 @@
 // Import Node.js Dependencies
-import assert from "node:assert/strict";
 import { it } from "node:test";
-
-// Import Third-party Dependencies
-import type { Page } from "@playwright/test";
+import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  FORCE_WEBGL,
-  openProbePage
-} from "../../helpers/gpu/probePage.ts";
+import { withProbe } from "../../helpers/gpu/probePage.ts";
 import type {
   BlendProbe,
   BlendProbeOptions
 } from "./fixtures/tileBlending.ts";
 
 // CONSTANTS
-const kCellPixels = 32;
+const kHalfPixels = 16;
 const kShadedRatio = 0.95;
 
 type Colour = "red" | "blue" | "other";
 
-interface ColumnHalves {
-  left: Record<Colour, number>;
-  right: Record<Colour, number>;
-  shaded: Record<Exclude<Colour, "other">, number>;
+interface Half {
+  colours: Colour[];
+  shaded: Colour[];
 }
 
-function classify(
-  pixels: number[],
-  index: number
-): Colour {
-  const red = pixels[index];
-  const blue = pixels[index + 2];
-  if (red > 40 && blue < 10) {
-    return "red";
-  }
-
-  return blue > 40 && red < 10 ? "blue" : "other";
-}
-
-function columnHalves(
-  probe: BlendProbe
-): ColumnHalves[] {
-  const columns = Array.from({ length: probe.width / kCellPixels }, () => {
-    return {
-      left: { red: 0, blue: 0, other: 0 },
-      right: { red: 0, blue: 0, other: 0 },
-      shaded: { red: 0, blue: 0 }
-    };
+function readHalves(
+  { width, pixels }: BlendProbe
+): Half[] {
+  const halves = Array.from({ length: width / kHalfPixels }, () => {
+    return { colours: new Set<Colour>(), shaded: new Set<Colour>() };
   });
-  const brightest = { red: 0, blue: 0 };
-  for (let index = 0; index < probe.pixels.length; index += 4) {
-    brightest.red = Math.max(brightest.red, probe.pixels[index]);
-    brightest.blue = Math.max(brightest.blue, probe.pixels[index + 2]);
-  }
-  for (let y = 0; y < probe.height; y++) {
-    for (let x = 0; x < probe.width; x++) {
-      const column = columns[Math.floor(x / kCellPixels)];
-      const half = x % kCellPixels < kCellPixels / 2 ? column.left : column.right;
-      const index = ((y * probe.width) + x) * 4;
-      const colour = classify(probe.pixels, index);
-      half[colour]++;
-      const red = probe.pixels[index];
-      const blue = probe.pixels[index + 2];
-      if (colour === "red" && red < brightest.red * kShadedRatio) {
-        column.shaded.red++;
-      }
-      else if (colour === "blue" && blue < brightest.blue * kShadedRatio) {
-        column.shaded.blue++;
-      }
+  const brightest = [0, 2].map((channel) => Math.max(
+    ...pixels.filter((_, index) => index % 4 === channel)
+  ));
+  for (let index = 0; index < pixels.length; index += 4) {
+    const { colours, shaded } = halves[Math.floor(((index / 4) % width) / kHalfPixels)];
+    const [red, , blue] = pixels.slice(index, index + 3);
+    const isRed = red > 40 && blue < 10;
+    if (!isRed && (blue <= 40 || red >= 10)) {
+      colours.add("other");
+      continue;
+    }
+    const colour = isRed ? "red" : "blue";
+    colours.add(colour);
+    if ((isRed ? red / brightest[0] : blue / brightest[1]) < kShadedRatio) {
+      shaded.add(colour);
     }
   }
 
-  return columns;
-}
-
-function only(
-  counts: Record<Colour, number>,
-  colour: Colour
-): boolean {
-  return Object.entries(counts).every(
-    ([key, count]) => (key === colour ? count > 0 : count === 0)
-  );
-}
-
-async function render(
-  page: Page,
-  options: Omit<BlendProbeOptions, "forceWebGL">
-): Promise<ColumnHalves[]> {
-  const probe = await page.evaluate(async(probeOptions) => {
-    const modulePath = "/probe.js";
-    const { renderBlendScene }: typeof import("./fixtures/tileBlending.ts") =
-      await import(modulePath);
-
-    return renderBlendScene(probeOptions);
-  }, {
-    ...options,
-    forceWebGL: FORCE_WEBGL
+  return halves.map(({ colours, shaded }) => {
+    return { colours: [...colours].sort(), shaded: [...shaded].sort() };
   });
-
-  return columnHalves(probe);
 }
 
 it("blends tiles of different groups texel by texel on the GPU", {
   timeout: 120_000
-}, async() => {
-  const { page, errors, close } = await openProbePage(
-    new URL("./fixtures/tileBlending.ts", import.meta.url)
-  );
-  try {
-    const blended = await render(page, {
+}, () => withProbe<BlendProbeOptions, BlendProbe>(
+  new URL("./fixtures/tileBlending.ts", import.meta.url),
+  async(render) => {
+    const blended = readHalves(await render({
       groups: ["grass", "dirt"],
       blendGroups: [
         { id: "grass", width: 3 },
         { id: "dirt", width: 3, pattern: "bayer" }
       ]
-    });
-    assert.deepEqual(errors, []);
-    assert.ok(only(blended[0].left, "red") && only(blended[0].right, "red"));
-    assert.ok(only(blended[1].left, "red"), "grass keeps its inner half");
-    assert.ok(blended[1].right.blue > 0 && blended[1].right.red > 0);
-    assert.equal(blended[1].right.other, 0, "texels are picked, never mixed");
-    assert.ok(blended[2].left.red > 0 && blended[2].left.blue > 0);
-    assert.equal(blended[2].left.other, 0, "texels are picked, never mixed");
-    assert.ok(only(blended[2].right, "blue"), "dirt keeps its inner half");
-    assert.ok(only(blended[3].left, "blue") && only(blended[3].right, "blue"));
+    }));
     assert.deepEqual(
-      [blended[0].shaded, blended[3].shaded],
-      [{ red: 0, blue: 0 }, { red: 0, blue: 0 }],
+      blended.map(({ colours }) => colours),
+      [["red"], ["red"], ["red"], ["blue", "red"], ["blue", "red"], ["blue"], ["blue"], ["blue"]],
+      "both tiles mix texels beside their border and keep their inner half"
+    );
+    assert.deepEqual(
+      [0, 1, 6, 7].flatMap((half) => blended[half].shaded),
+      [],
       "texels away from a border keep their colour"
     );
     assert.ok(
-      blended[1].shaded.blue + blended[2].shaded.blue > 0,
+      blended.slice(2, 6).some(({ shaded }) => shaded.includes("blue")),
       "the upper tile of an equal edge is outlined"
     );
 
-    const covered = await render(page, {
+    const covered = readHalves(await render({
       groups: ["grass", "dirt"],
       blendGroups: [
         { id: "grass", width: 3, priority: 1 },
         { id: "dirt", width: 3 }
       ]
-    });
-    assert.deepEqual(errors, []);
-    assert.ok(only(covered[1].left, "red") && only(covered[1].right, "red"));
+    }));
     assert.deepEqual(
-      covered[1].shaded,
-      { red: 0, blue: 0 },
-      "the covering group owns the texels beside its edge"
+      covered.slice(2, 6),
+      [
+        { colours: ["red"], shaded: [] },
+        { colours: ["red"], shaded: [] },
+        { colours: ["blue", "red"], shaded: ["blue", "red"] },
+        { colours: ["blue"], shaded: [] }
+      ],
+      "the covering tile spills over its edge, outlined, and shades the covered one"
     );
-    assert.ok(covered[2].left.red > 0 && covered[2].left.blue > 0);
-    assert.equal(covered[2].left.other, 0, "texels are picked, never mixed");
-    assert.ok(covered[2].shaded.red > 0, "the covering tile is outlined");
-    assert.ok(covered[2].shaded.blue > 0, "the covered tile takes a shadow");
-    assert.ok(only(covered[2].right, "blue"), "dirt keeps its inner half");
 
-    const grouped = await render(page, {
+    const grouped = readHalves(await render({
       groups: ["ground", "ground"],
       blendGroups: [{ id: "ground" }]
-    });
-    assert.deepEqual(errors, []);
+    }));
     assert.deepEqual(
-      grouped.map(({ left, right }) => [left, right].every(
-        (half) => half.other === 0 && (half.red === 0 || half.blue === 0)
-      )),
-      [true, true, true, true]
+      grouped.map(({ colours }) => colours),
+      [["red"], ["red"], ["red"], ["red"], ["blue"], ["blue"], ["blue"], ["blue"]],
+      "tiles of one group never mix"
     );
-    assert.ok(only(grouped[1].right, "red") && only(grouped[2].left, "blue"));
   }
-  finally {
-    await close();
-  }
-});
+));

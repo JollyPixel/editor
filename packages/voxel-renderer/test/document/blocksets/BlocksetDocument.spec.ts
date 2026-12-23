@@ -3,266 +3,153 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { BlocksetDocument, type BlocksetDocumentJSON } from "../../../src/document/blocksets/index.ts";
-import type {
-  BlocksetDocumentCommand,
-  VoxelCommandOrigin
-} from "../../../src/document/commands/index.ts";
-import { resolveBlockDefinition } from "../../../src/document/blocks/BlockDefinition.ts";
+import {
+  BlocksetDocument,
+  isTileSize,
+  MAX_TILE_SIZE,
+  type BlocksetDocumentJSON
+} from "../../../src/document/blocksets/index.ts";
+import { resolveBlockDefinition } from "../../../src/document/blocks/index.ts";
 import { makeBlockDef } from "../../helpers/blocks.ts";
-
-interface Emission {
-  action: string;
-  origin: VoxelCommandOrigin;
-}
 
 function recordEmissions(
   document: BlocksetDocument
-): Emission[] {
-  const emissions: Emission[] = [];
-  document.on("command", (command, { origin }) => {
-    emissions.push({ action: command.action, origin });
-  });
+): string[] {
+  const emissions: string[] = [];
+  document.on("command", ({ action }, { origin }) => emissions.push(`${origin} ${action}`));
 
   return emissions;
 }
 
-describe("BlocksetDocument", () => {
-  it("starts with the default tile size and rejects an invalid one", () => {
-    assert.equal(new BlocksetDocument().tileSize, 32);
-    assert.equal(new BlocksetDocument({ tileSize: 8 }).tileSize, 8);
-    assert.throws(() => new BlocksetDocument({ tileSize: 0 }), RangeError);
+function blockIds(
+  document: BlocksetDocument
+): number[] {
+  return Array.from(document.blocks, ({ id }) => id);
+}
+
+describe("isTileSize", () => {
+  it("accepts integers from 1 to MAX_TILE_SIZE", () => {
+    assert.deepEqual([1, 24, MAX_TILE_SIZE].filter(isTileSize), [1, 24, MAX_TILE_SIZE]);
+    assert.deepEqual([0, -16, 1.5, MAX_TILE_SIZE + 1, "16", NaN, undefined].filter(isTileSize), []);
   });
+});
 
-  it("strips the blockset id from the tiles of a defined block", () => {
+describe("BlocksetDocument", () => {
+  it("strips the blockset id from the tiles of a block, local or remote", () => {
     const document = new BlocksetDocument();
-
-    assert.equal(document.defineBlock(makeBlockDef(3, "cube", {
+    const emissions = recordEmissions(document);
+    const block = resolveBlockDefinition(makeBlockDef(3, "cube", {
       faceTextures: { top: { blocksetId: "world", col: 1, row: 1 } },
       defaultTexture: { blocksetId: "world", col: 2, row: 0 }
-    })), true);
-
-    const block = document.blocks.get(3);
-    assert.deepEqual(block?.defaultTexture, { col: 2, row: 0 });
-    assert.deepEqual(block?.faceTextures, { top: { col: 1, row: 1 } });
+    }));
+    assert.equal(document.defineBlock(block), true);
+    assert.equal(document.applyCommand(
+      { action: "block-defined", block: { ...block, id: 4 } },
+      { origin: "remote" }
+    ), true);
+    for (const id of [3, 4]) {
+      assert.deepEqual(document.blocks.get(id)?.defaultTexture, { col: 2, row: 0 });
+      assert.deepEqual(document.blocks.get(id)?.faceTextures, { top: { col: 1, row: 1 } });
+    }
+    assert.deepEqual(emissions, ["local block-defined", "remote block-defined"]);
   });
 
-  it("removes and reorders blocks, emitting only applied commands", () => {
+  it("edits blocks and groups, emitting only the commands that changed it", () => {
     const document = new BlocksetDocument({
       blocks: [makeBlockDef(1, "cube"), makeBlockDef(2, "cube")]
     });
     const emissions = recordEmissions(document);
-
-    assert.equal(document.moveBlock(2, 0), true);
-    assert.equal(document.moveBlock(2, 0), false);
-    assert.equal(document.removeBlock(1), true);
-    assert.equal(document.removeBlock(1), false);
-
-    assert.deepEqual([...document.blocks].map(({ id }) => id), [2]);
-    assert.deepEqual(emissions, [
-      { action: "block-moved", origin: "local" },
-      { action: "block-removed", origin: "local" }
-    ]);
-  });
-
-  it("defines and removes material groups", () => {
-    const document = new BlocksetDocument();
-
-    assert.equal(document.defineMaterialGroup({ id: "gold", metalness: 1 }), true);
-    assert.equal(document.defineMaterialGroup({ id: "gold", metalness: 1 }), false);
+    const edits: [edit: () => boolean, action: string][] = [
+      [() => document.moveBlock(2, 0), "block-moved"],
+      [() => document.removeBlock(1), "block-removed"],
+      [() => document.defineMaterialGroup({ id: "gold", metalness: 1 }), "material-group-defined"],
+      [() => document.defineBlendGroup({ id: "grass", width: 3 }), "blend-group-defined"]
+    ];
+    for (const [edit, action] of edits) {
+      assert.equal(edit(), true, action);
+      assert.equal(edit(), false, action);
+    }
+    assert.deepEqual(emissions, edits.map(([, action]) => `local ${action}`));
+    assert.deepEqual(blockIds(document), [2]);
     assert.equal(document.materialGroups.get("gold")?.metalness, 1);
+    assert.equal(document.blendGroups.get("grass")?.width, 3);
     assert.equal(document.removeMaterialGroup("gold"), true);
-    assert.equal(document.materialGroups.size, 0);
+    assert.equal(document.removeBlendGroup("grass"), true);
+    assert.deepEqual([document.materialGroups.size, document.blendGroups.size], [0, 0]);
   });
 
   it("renames a material group with its finish and every block naming it", () => {
     const document = new BlocksetDocument({
-      blocks: [
-        makeBlockDef(1, "cube", { materialGroup: "wet" }),
-        makeBlockDef(2, "cube", { materialGroup: "wet" }),
-        makeBlockDef(3, "cube", { materialGroup: "dry" })
-      ],
+      blocks: ["wet", "wet", "dry"].map(
+        (materialGroup, index) => makeBlockDef(index + 1, "cube", { materialGroup })
+      ),
       materialGroups: [{ id: "wet", roughness: 0.2 }]
     });
     const emissions = recordEmissions(document);
-
-    assert.equal(document.renameMaterialGroup("wet", "dry"), false);
-    assert.equal(document.renameMaterialGroup("wet", ""), false);
-    assert.equal(document.renameMaterialGroup("missing", "soaked"), false);
+    for (const [from, to] of [["wet", "dry"], ["wet", ""], ["missing", "soaked"]]) {
+      assert.equal(document.renameMaterialGroup(from, to), false, `${from} to ${to}`);
+    }
     assert.equal(document.renameMaterialGroup("wet", "soaked"), true);
-
+    assert.equal(document.renameMaterialGroup("dry", "arid"), true, "named only by its blocks");
     assert.deepEqual(
-      [...document.blocks].map((block) => block.materialGroup),
-      ["soaked", "soaked", "dry"]
+      Array.from(document.blocks, (block) => block.materialGroup),
+      ["soaked", "soaked", "arid"]
     );
-    assert.equal(document.materialGroups.has("wet"), false);
+    assert.deepEqual([...document.materialGroups.ids()], ["soaked"]);
     assert.equal(document.materialGroups.get("soaked")?.roughness, 0.2);
-    assert.deepEqual(emissions, [
-      { action: "material-group-renamed", origin: "local" }
-    ]);
-  });
-
-  it("renames a material group named only by its blocks", () => {
-    const document = new BlocksetDocument({
-      blocks: [makeBlockDef(1, "cube", { materialGroup: "wet" })]
-    });
-
-    assert.equal(document.renameMaterialGroup("wet", "soaked"), true);
-
-    assert.equal(document.blocks.get(1)?.materialGroup, "soaked");
-    assert.equal(document.materialGroups.size, 0);
-  });
-
-  it("defines and removes blend groups", () => {
-    const document = new BlocksetDocument();
-    const emissions = recordEmissions(document);
-
-    assert.equal(document.defineBlendGroup({ id: "grass", width: 3 }), true);
-    assert.equal(document.defineBlendGroup({ id: "grass", width: 3 }), false);
-    assert.equal(document.blendGroups.get("grass")?.width, 3);
-    assert.equal(document.removeBlendGroup("grass"), true);
-    assert.equal(document.blendGroups.size, 0);
-    assert.deepEqual(emissions, [
-      { action: "blend-group-defined", origin: "local" },
-      { action: "blend-group-removed", origin: "local" }
-    ]);
-  });
-
-  it("loads a document saved before blend groups existed", () => {
-    const document = new BlocksetDocument({
-      blendGroups: [{ id: "grass" }]
-    });
-
-    document.load({ tileSize: 16, blocks: [], materialGroups: [] });
-
-    assert.equal(document.blendGroups.size, 0);
+    assert.equal(emissions.length, 2);
   });
 
   it("rescales every block when the tile size changes", () => {
     const document = new BlocksetDocument({
       tileSize: 16,
-      blocks: [makeBlockDef(1, "cube", {
-        defaultTexture: { col: 2, row: 2 }
-      })]
+      blocks: [makeBlockDef(1, "cube", { defaultTexture: { col: 2, row: 2 } })]
     });
     const emissions = recordEmissions(document);
-
     assert.equal(document.resizeTiles(32), true);
     assert.equal(document.resizeTiles(32), false);
     assert.equal(document.resizeTiles(0), false);
-
     assert.equal(document.tileSize, 32);
-    assert.deepEqual(document.blocks.get(1)?.defaultTexture, {
-      col: 1,
-      row: 1,
-      size: 16
-    });
-    assert.deepEqual(emissions, [
-      { action: "tile-size-updated", origin: "local" }
-    ]);
+    assert.deepEqual(document.blocks.get(1)?.defaultTexture, { col: 1, row: 1, size: 16 });
+    assert.deepEqual(emissions, ["local tile-size-updated"]);
   });
 
-  it("applies a remote command under its origin", () => {
-    const document = new BlocksetDocument();
-    const emissions = recordEmissions(document);
-    const command: BlocksetDocumentCommand = {
-      action: "block-defined",
-      block: {
-        ...makeBlockDef(4, "cube"),
-        faceTextures: {},
-        collidable: true,
-        properties: {},
-        defaultTexture: { blocksetId: "peer", col: 0, row: 0 }
-      }
-    };
-
-    assert.equal(document.applyCommand(command, { origin: "remote" }), true);
-
-    assert.deepEqual(document.blocks.get(4)?.defaultTexture, { col: 0, row: 0 });
-    assert.deepEqual(emissions, [
-      { action: "block-defined", origin: "remote" }
-    ]);
-  });
-
-  it("round-trips through JSON", () => {
+  it("round-trips through JSON, replacing what it held, then clears", () => {
     const source = new BlocksetDocument({
       tileSize: 8,
-      blocks: [makeBlockDef(1, "cube"), makeBlockDef(2, "stair")],
+      blocks: [makeBlockDef(2, "stair"), makeBlockDef(1, "cube")],
       materialGroups: [{ id: "gold", metalness: 1 }],
       blendGroups: [{ id: "grass", priority: 1, exclude: ["sand"] }]
     });
-    source.moveBlock(2, 0);
     const json: BlocksetDocumentJSON = JSON.parse(JSON.stringify(source.toJSON()));
-
-    const restored = new BlocksetDocument({
-      blocks: [makeBlockDef(9, "cube")]
-    });
-    const loads: string[] = [];
-    restored.on("loaded", () => loads.push("loaded"));
-    restored.load(json);
-
-    assert.deepEqual(restored.toJSON(), source.toJSON());
-    assert.deepEqual([...restored.blocks].map(({ id }) => id), [2, 1]);
-    assert.equal(restored.blocks.has(9), false);
-    assert.deepEqual(loads, ["loaded"]);
-  });
-
-  it("rejects a document with an invalid tile size", () => {
-    const document = new BlocksetDocument();
-
-    assert.throws(
-      () => document.load({ tileSize: 0, blocks: [], materialGroups: [] }),
-      RangeError
-    );
-  });
-
-  it("rejects a block id outside the blockset-local range", () => {
-    const document = new BlocksetDocument();
-
-    assert.throws(() => document.defineBlock(makeBlockDef(0x10000, "cube")), RangeError);
-    assert.throws(
-      () => new BlocksetDocument({ blocks: [makeBlockDef(0, "cube")] }),
-      RangeError
-    );
-    assert.equal(document.blocks.size, 0);
-  });
-
-  it("leaves itself untouched when a loaded block is invalid", () => {
-    const document = new BlocksetDocument({
-      tileSize: 8,
-      blocks: [makeBlockDef(1, "cube")]
-    });
-
-    assert.throws(
-      () => document.load({
-        tileSize: 16,
-        blocks: [
-          resolveBlockDefinition(makeBlockDef(2, "cube")),
-          resolveBlockDefinition(makeBlockDef(0x10000, "cube"))
-        ],
-        materialGroups: []
-      }),
-      RangeError
-    );
-    assert.equal(document.tileSize, 8);
-    assert.deepEqual([...document.blocks].map(({ id }) => id), [1]);
-  });
-
-  it("clears to an empty document", () => {
-    const document = new BlocksetDocument({
-      tileSize: 8,
-      blocks: [makeBlockDef(1, "cube")],
-      materialGroups: [{ id: "gold" }],
-      blendGroups: [{ id: "grass" }]
-    });
-
+    const document = new BlocksetDocument({ blocks: [makeBlockDef(9, "cube")] });
+    let loads = 0;
+    document.on("loaded", () => loads++);
+    document.load(json);
+    assert.deepEqual(document.toJSON(), source.toJSON());
+    assert.deepEqual(blockIds(document), [2, 1]);
+    assert.equal(loads, 1);
     document.clear();
+    assert.deepEqual(
+      document.toJSON(),
+      { tileSize: 32, blocks: [], materialGroups: [], blendGroups: [] }
+    );
+    assert.deepEqual(new BlocksetDocument().toJSON(), document.toJSON());
+  });
 
-    assert.deepEqual(document.toJSON(), {
-      tileSize: 32,
-      blocks: [],
-      materialGroups: [],
-      blendGroups: []
-    });
+  it("rejects an invalid tile size or block id, leaving itself untouched", () => {
+    const document = new BlocksetDocument({ tileSize: 8, blocks: [makeBlockDef(1, "cube")] });
+    const [valid, outOfRange] = [2, 0x10000].map((id) => resolveBlockDefinition(makeBlockDef(id, "cube")));
+    const before = document.toJSON();
+    for (const edit of [
+      () => new BlocksetDocument({ tileSize: 0 }),
+      () => new BlocksetDocument({ blocks: [makeBlockDef(0, "cube")] }),
+      () => document.defineBlock(outOfRange),
+      () => document.load({ tileSize: 0, blocks: [], materialGroups: [] }),
+      () => document.load({ tileSize: 16, blocks: [valid, outOfRange], materialGroups: [] })
+    ]) {
+      assert.throws(edit, RangeError);
+    }
+    assert.deepEqual(document.toJSON(), before);
   });
 });

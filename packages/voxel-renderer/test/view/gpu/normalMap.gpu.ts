@@ -1,18 +1,13 @@
 // Import Node.js Dependencies
-import assert from "node:assert/strict";
 import { it } from "node:test";
-
-// Import Third-party Dependencies
-import type { Page } from "@playwright/test";
+import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  FORCE_WEBGL,
-  openProbePage
-} from "../../helpers/gpu/probePage.ts";
+import { withProbe } from "../../helpers/gpu/probePage.ts";
 import type {
   NormalProbe,
-  NormalProbeOptions
+  NormalProbeOptions,
+  NormalTile
 } from "./fixtures/normalMap.ts";
 
 // CONSTANTS
@@ -32,82 +27,39 @@ function assertUniform(
 
 function assertBrighter(
   probe: NormalProbe,
-  order: [keyof NormalProbe, keyof NormalProbe, keyof NormalProbe]
+  order: [NormalTile, NormalTile, NormalTile]
 ): void {
-  const [bright, middle, dark] = order;
+  const [bright, middle, dark] = order.map((tile) => probe[tile]);
   assert.ok(
-    probe[bright] > probe[middle] + kMargin && probe[middle] > probe[dark] + kMargin,
+    bright > middle + kMargin && middle > dark + kMargin,
     `expected ${order.join(" > ")}: ${JSON.stringify(probe)}`
   );
 }
 
-async function render(
-  page: Page,
-  options: Omit<NormalProbeOptions, "forceWebGL">
-): Promise<NormalProbe> {
-  return page.evaluate(async(probeOptions) => {
-    const modulePath = "/probe.js";
-    const { renderNormalScene }: typeof import("./fixtures/normalMap.ts") =
-      await import(modulePath);
-
-    return renderNormalScene(probeOptions);
-  }, {
-    ...options,
-    forceWebGL: FORCE_WEBGL
-  });
-}
-
 it("perturbs voxel lighting with a tangent-space normal atlas on the GPU", {
   timeout: 120_000
-}, async() => {
-  const { page, errors, close } = await openProbePage(
-    new URL("./fixtures/normalMap.ts", import.meta.url)
-  );
-  try {
-    const plain = await render(page, {
-      material: "lambert",
-      light: [1, 0, 1],
-      normal: false
-    });
+}, () => withProbe<NormalProbeOptions, NormalProbe>(
+  new URL("./fixtures/normalMap.ts", import.meta.url),
+  async(render) => {
+    const plain = await render({ light: [1, 0, 1], normal: false });
     assertUniform(plain, "faces without a normal atlas share one shade");
+    const scaledOut = await render({ light: [1, 0, 1], normalScale: 0 });
+    assertUniform(scaledOut, "a zero normal scale keeps the geometric normal");
 
-    const fromRight = await render(page, {
-      material: "lambert",
-      light: [1, 0, 1],
-      normal: true
-    });
+    const fromRight = await render({ light: [1, 0, 1] });
     assert.ok(Math.abs(fromRight.flat - plain.flat) <= kTolerance);
     assertBrighter(fromRight, ["right", "flat", "left"]);
+    assertBrighter(
+      await render({ light: [1, 0, 1], material: "standard" }),
+      ["right", "flat", "left"]
+    );
 
-    const fromAbove = await render(page, {
-      material: "lambert",
-      light: [0, 1, 1],
-      normal: true
-    });
+    const fromAbove = await render({ light: [0, 1, 1] });
     assertBrighter(fromAbove, ["up", "flat", "down"]);
     assert.ok(
       Math.abs(fromRight.right - fromAbove.up) <= kTolerance &&
       Math.abs(fromRight.left - fromAbove.down) <= kTolerance,
       `tilts along u and v weigh the same in a wide atlas: ${JSON.stringify({ fromRight, fromAbove })}`
     );
-
-    const standard = await render(page, {
-      material: "standard",
-      light: [1, 0, 1],
-      normal: true
-    });
-    assertBrighter(standard, ["right", "flat", "left"]);
-
-    const scaledOut = await render(page, {
-      material: "lambert",
-      light: [1, 0, 1],
-      normal: true,
-      normalScale: 0
-    });
-    assertUniform(scaledOut, "a zero normal scale keeps the geometric normal");
-    assert.deepEqual(errors, []);
   }
-  finally {
-    await close();
-  }
-});
+));

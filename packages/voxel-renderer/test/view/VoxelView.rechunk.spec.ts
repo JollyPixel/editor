@@ -14,6 +14,7 @@ import type { VoxelView } from "../../src/view/VoxelView.ts";
 import type { PulledChunkGeometry } from "../../src/view/meshing/index.ts";
 import {
   chunkMeshes,
+  disposeViews,
   makeView,
   placeCube,
   readChunkCoords,
@@ -31,160 +32,93 @@ import {
 // CONSTANTS
 const kLayer = "Ground";
 const kGlowId = 7;
-const kViews = new Set<VoxelView>();
 
-function emptyTerrain(
+function makeTerrain(
   options: ViewTestOptions = {}
-): VoxelView {
+) {
+  const { collider, live } = makeFakeCollider();
   const view = makeView({
-    layers: [kLayer],
     blocks: [
       makeBlockDef(CUBE_ID, "cube"),
       makeBlockDef(kGlowId, "cube", { materialGroup: "glow" })
     ],
     materialGroups: [{ id: "glow", lightLevel: 15 }],
+    collider: () => collider,
     ...options
   });
-  kViews.add(view);
-
-  return view;
-}
-
-function terrain(
-  options: ViewTestOptions = {}
-): VoxelView {
-  const view = emptyTerrain(options);
   for (let x = -6; x < 40; x++) {
     for (let z = 0; z < 5; z++) {
       placeCube(view, kLayer, { x, y: 0, z });
     }
   }
   placeCube(view, kLayer, { x: 1, y: 1, z: 1 }, kGlowId);
+  view.focus = { x: 0, y: 0, z: 0 };
 
-  return view;
+  return { view, live };
 }
 
-function lights(
+function readLights(
   view: VoxelView
 ): Record<string, number[]> {
-  return Object.fromEntries(
-    chunkMeshes(view)
-      .map((mesh): [string, THREE.Texture | null] => [
-        readChunkCoords(mesh),
-        (mesh.geometry as PulledChunkGeometry).light
-      ])
-      .filter((entry): entry is [string, THREE.Data3DTexture] => (
-        entry[1] instanceof THREE.Data3DTexture
-      ))
-      .map(([coords, { image }]) => [coords, Array.from(image.data ?? [])])
-  );
+  return Object.fromEntries(chunkMeshes(view).flatMap((mesh) => {
+    const { light } = mesh.geometry as PulledChunkGeometry;
+
+    return light instanceof THREE.Data3DTexture ?
+      [[readChunkCoords(mesh), Array.from(light.image.data ?? [])]] :
+      [];
+  }));
 }
 
 describe("VoxelView - another chunk size", () => {
-  afterEach(() => {
-    for (const view of kViews) {
-      view.dispose();
-    }
-    kViews.clear();
-  });
+  afterEach(disposeViews);
 
-  for (const chunkSize of [2, 16]) {
-    it(`draws a re-chunked world as one built at ${chunkSize}`, () => {
-      const view = terrain();
-      const expected = terrain({ chunkSize });
+  it("draws, lights and collides a re-chunked world as one built at that size", () => {
+    for (const [chunkSize, range] of [
+      [2, {}],
+      [16, {}],
+      [2, { coarseDistances: [2] }]
+    ] as const) {
+      const message = `${chunkSize} ${JSON.stringify(range)}`;
+      const { view, live } = makeTerrain({ range });
+      const expected = makeTerrain({ chunkSize, range });
       view.flush();
-      expected.flush();
-
+      expected.view.flush();
       view.document.world.rechunk(chunkSize);
       view.flush();
-
-      assert.deepEqual(meshSnapshot(view), meshSnapshot(expected));
-      assert.notDeepEqual(lights(expected), {});
-      assert.deepEqual(lights(view), lights(expected));
-    });
-  }
+      assert.deepEqual(meshSnapshot(view), meshSnapshot(expected.view), message);
+      assert.notDeepEqual(readLights(view), {});
+      assert.deepEqual(readLights(view), readLights(expected.view), message);
+      assert.deepEqual(live, expected.live, message);
+    }
+  });
 
   it("draws a loaded world in the chunk size it was saved with", () => {
-    const saved = terrain({ chunkSize: 16 }).document.save();
-    const view = terrain();
-    const expected = emptyTerrain({ chunkSize: 16 });
+    const saved = makeTerrain({ chunkSize: 16 }).view.document.save();
+    const { view, live } = makeTerrain();
+    const expected = makeTerrain({ chunkSize: 16 }).view;
     view.flush();
-
     for (const target of [view, expected]) {
       target.load(saved);
       target.flush();
     }
-
     assert.equal(view.document.chunkSize, 16);
     assert.deepEqual(meshSnapshot(view), meshSnapshot(expected));
-    assert.deepEqual(lights(view), lights(expected));
+    assert.deepEqual(readLights(view), readLights(expected));
+    view.load({ ...saved, layers: [] });
+    view.flush();
+    assert.equal(live.size, 0);
   });
 
   it("drops the worker meshes still building for the old size", async() => {
-    const workers = inProcessWorkers();
-    const view = terrain({
-      meshing: {
-        workers: {
-          createWorker: workers.createWorker,
-          count: 1
-        }
-      }
+    const { createWorker } = inProcessWorkers();
+    const { view } = makeTerrain({
+      meshing: { workers: { createWorker, count: 1 } }
     });
-    const expected = terrain({ chunkSize: 16 });
+    const expected = makeTerrain({ chunkSize: 16 }).view;
     expected.flush();
-
     view.tick(0);
     view.document.world.rechunk(16);
     await meshInWorkers(view);
-
     assert.deepEqual(meshSnapshot(view), meshSnapshot(expected));
-  });
-
-  it("redraws coarse meshes at the new size", () => {
-    const range = { coarseDistances: [2] };
-    const view = terrain({ range });
-    const expected = terrain({ chunkSize: 2, range });
-    for (const target of [view, expected]) {
-      target.focus = { x: 0, y: 0, z: 0 };
-      target.flush();
-    }
-
-    view.document.world.rechunk(2);
-    view.flush();
-
-    assert.deepEqual(
-      [...meshSnapshot(view).keys()].sort(),
-      [...meshSnapshot(expected).keys()].sort()
-    );
-  });
-
-  it("removes the collision of the old chunks", () => {
-    const fake = makeFakeCollider();
-    const view = terrain({ collider: () => fake.collider });
-    const expected = makeFakeCollider();
-    const other = terrain({
-      chunkSize: 16,
-      collider: () => expected.collider
-    });
-    view.flush();
-    other.flush();
-
-    view.document.world.rechunk(16);
-    view.flush();
-
-    assert.deepEqual([...fake.live].sort(), [...expected.live].sort());
-  });
-
-  it("removes the collision of chunks a loaded world lacks", () => {
-    const fake = makeFakeCollider();
-    const view = terrain({ collider: () => fake.collider });
-    view.flush();
-    const saved = view.document.save();
-    saved.layers = [];
-
-    view.load(saved);
-    view.flush();
-
-    assert.deepEqual([...fake.live], []);
   });
 });

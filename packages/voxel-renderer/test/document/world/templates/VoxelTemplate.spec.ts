@@ -1,215 +1,94 @@
 // Import Node.js Dependencies
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  describe,
-  test
-} from "node:test";
 
 // Import Internal Dependencies
 import {
   packVoxel,
   VOXEL_ABSENT,
-  VoxelLayer,
   VoxelTemplate,
-  type VoxelCoord,
-  type VoxelTemplateBounds
+  type VoxelTemplateOptions
 } from "../../../../src/document/world/index.ts";
-import { VoxelTransform } from "../../../../src/document/geometry/index.ts";
+import { VoxelTransform, VOXEL_TRANSFORM_MASK } from "../../../../src/document/geometry/index.ts";
 
 // CONSTANTS
-const kPosition: VoxelCoord = {
-  x: 10,
-  y: 2,
-  z: -4
-};
+const kPosition = { x: 10, y: 2, z: -4 };
+const kStone = packVoxel(1, 0);
+const kCells = [
+  [0, 0, 0],
+  [1, 0, 0],
+  [2, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1]
+];
 
-function lShapedTemplate(
-  pivot?: VoxelCoord
+function makeTemplate(
+  options: Partial<VoxelTemplateOptions> = {}
 ): VoxelTemplate {
   return new VoxelTemplate({
     id: "l",
     name: "L",
-    ...pivot === undefined ? {} : { pivot },
-    positions: [
-      0, 0, 0,
-      1, 0, 0,
-      2, 0, 0,
-      0, 1, 0,
-      0, 0, 1
-    ],
-    voxels: Array.from({ length: 5 }, () => packVoxel(1, 0))
+    positions: kCells.flat(),
+    voxels: kCells.map(() => kStone),
+    ...options
   });
 }
 
-function boundsOfPlaced(
+function placedBounds(
   template: VoxelTemplate,
   transform: VoxelTransform
-): VoxelTemplateBounds {
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (const cell of template.placedVoxels(kPosition, transform)) {
-    for (let axis = 0; axis < 3; axis++) {
-      min[axis] = Math.min(min[axis], cell[axis]);
-      max[axis] = Math.max(max[axis], cell[axis]);
-    }
-  }
+) {
+  const cells = [...template.placedVoxels(kPosition, transform)];
+  const [x, y, z] = [0, 1, 2].map((axis) => {
+    const values = cells.map((cell) => cell[axis]);
+    const min = Math.min(...values);
+
+    return { min, size: Math.max(...values) - min + 1 };
+  });
 
   return {
-    min: {
-      x: min[0],
-      y: min[1],
-      z: min[2]
-    },
-    size: {
-      x: max[0] - min[0] + 1,
-      y: max[1] - min[1] + 1,
-      z: max[2] - min[2] + 1
-    }
+    min: { x: x.min, y: y.min, z: z.min },
+    size: { x: x.size, y: y.size, z: z.size }
   };
 }
 
-function allTransforms(): VoxelTransform[] {
-  return Array.from(
-    { length: 32 },
-    (_, packed) => VoxelTransform.fromPacked(packed)
-  );
-}
-
-describe("VoxelTemplate.placedBounds", () => {
-  test("puts the default bottom-center pivot on the position", () => {
-    assert.deepEqual(lShapedTemplate().placedBounds(kPosition), {
-      min: {
-        x: 9,
-        y: 2,
-        z: -5
-      },
-      size: {
-        x: 3,
-        y: 2,
-        z: 2
-      }
-    });
+describe("VoxelTemplate", () => {
+  it("refuses coordinates or partners that do not match its voxels", () => {
+    assert.throws(() => makeTemplate({ voxels: [kStone] }), /15 coordinates for 1 voxels/);
+    assert.throws(() => makeTemplate({ partners: [kStone] }), /1 partners for 5 voxels/);
   });
 
-  test("covers exactly the placed voxels for every transform", () => {
+  it("bounds exactly its placed voxels for every transform, and inverts them", () => {
+    assert.deepEqual(makeTemplate().placedBounds(kPosition), {
+      min: { x: 9, y: 2, z: -5 },
+      size: { x: 3, y: 2, z: 2 }
+    });
     for (const pivot of [undefined, { x: 2, y: 1, z: 1 }]) {
-      const template = lShapedTemplate(pivot);
-      for (const transform of allTransforms()) {
+      const template = makeTemplate({ pivot });
+      for (let packed = 0; packed <= VOXEL_TRANSFORM_MASK; packed++) {
+        const transform = VoxelTransform.fromPacked(packed);
+        const bounds = template.placedBounds(kPosition, transform);
+        assert.deepEqual(bounds, placedBounds(template, transform), `transform ${packed}`);
         assert.deepEqual(
-          template.placedBounds(kPosition, transform),
-          boundsOfPlaced(template, transform),
-          `transform ${transform.packed}`
+          template.placementPositionFromMinCorner(bounds.min, transform),
+          kPosition,
+          `transform ${packed}`
         );
       }
     }
   });
-});
 
-describe("VoxelTemplate.placementPositionFromMinCorner", () => {
-  test("inverts placedBounds for every transform", () => {
-    const template = lShapedTemplate({ x: 1, y: 0, z: 1 });
-    for (const transform of allTransforms()) {
-      const { min } = template.placedBounds(kPosition, transform);
-
-      assert.deepEqual(template.placementPositionFromMinCorner(min, transform), kPosition);
+  it("compares its cells and pivot, whatever their order or the id", () => {
+    const template = makeTemplate();
+    const others: [name: string, options: Partial<VoxelTemplateOptions>, same: boolean][] = [
+      ["reordered", { id: "copy", positions: kCells.toReversed().flat() }, true],
+      ["turned", { voxels: kCells.map((_, i) => packVoxel(1, i === 0 ? 1 : 0)) }, false],
+      ["merged", { partners: kCells.map((_, i) => (i === 0 ? packVoxel(2, 0) : VOXEL_ABSENT)) }, false],
+      ["moved pivot", { pivot: { x: 0, y: 0, z: 0 } }, false],
+      ["another cell", { positions: [...kCells.slice(0, 4), [1, 0, 1]].flat() }, false]
+    ];
+    for (const [name, options, same] of others) {
+      assert.equal(template.sameVoxels(makeTemplate(options)), same, name);
     }
-  });
-});
-
-describe("VoxelTemplate.fromLayer", () => {
-  function offsetLayer(): VoxelLayer {
-    const layer = new VoxelLayer({
-      id: "draft",
-      name: "Draft",
-      order: 0,
-      chunkSize: 4,
-      position: {
-        x: 10,
-        y: 0,
-        z: -3
-      }
-    });
-    layer.writePackedAt({ x: 10, y: 0, z: -3 }, packVoxel(1, 0));
-    layer.writePackedAt({ x: 11, y: 0, z: -3 }, packVoxel(2, 1));
-    layer.writePackedAt({ x: 15, y: 2, z: -3 }, packVoxel(3, 0));
-
-    return layer;
-  }
-
-  test("captures the layer voxels in world space around the given pivot", () => {
-    const pivot = {
-      x: 10,
-      y: 0,
-      z: -3
-    };
-    const template = VoxelTemplate.fromLayer(offsetLayer(), {
-      id: "snapshot",
-      name: "Draft",
-      pivot
-    });
-
-    assert.deepEqual(
-      [...template.placedVoxels(pivot)].sort((a, b) => a[0] - b[0]),
-      [
-        [10, 0, -3, packVoxel(1, 0), VOXEL_ABSENT],
-        [11, 0, -3, packVoxel(2, 1), VOXEL_ABSENT],
-        [15, 2, -3, packVoxel(3, 0), VOXEL_ABSENT]
-      ]
-    );
-  });
-
-  test("keeps only the voxels inside bounds", () => {
-    const template = VoxelTemplate.fromLayer(offsetLayer(), {
-      id: "snapshot",
-      name: "Draft",
-      bounds: {
-        min: { x: 0, y: 0, z: -10 },
-        max: { x: 12, y: 1, z: 10 }
-      }
-    });
-
-    assert.equal(template.voxelCount, 2);
-  });
-});
-
-describe("VoxelTemplate.sameVoxels", () => {
-  test("matches the same cells listed in another order under another id", () => {
-    const reordered = new VoxelTemplate({
-      id: "copy",
-      name: "Copy",
-      positions: [
-        0, 0, 1,
-        0, 1, 0,
-        2, 0, 0,
-        1, 0, 0,
-        0, 0, 0
-      ],
-      voxels: Array.from({ length: 5 }, () => packVoxel(1, 0))
-    });
-
-    assert.equal(lShapedTemplate().sameVoxels(reordered), true);
-  });
-
-  test("tells a turned voxel, a second shape and a moved pivot apart", () => {
-    const template = lShapedTemplate();
-    const positions = [0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1];
-    const voxels = Array.from({ length: 5 }, () => packVoxel(1, 0));
-    const turned = new VoxelTemplate({
-      id: "l",
-      name: "L",
-      positions,
-      voxels: voxels.map((voxel, i) => (i === 0 ? packVoxel(1, 1) : voxel))
-    });
-    const merged = new VoxelTemplate({
-      id: "l",
-      name: "L",
-      positions,
-      voxels,
-      partners: voxels.map((_, i) => (i === 0 ? packVoxel(2, 0) : VOXEL_ABSENT))
-    });
-
-    assert.equal(template.sameVoxels(turned), false);
-    assert.equal(template.sameVoxels(merged), false);
-    assert.equal(template.sameVoxels(lShapedTemplate({ x: 0, y: 0, z: 0 })), false);
   });
 });

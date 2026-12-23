@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   BlendGroup,
-  BlendGroupList
+  BlendGroupList,
+  type BlendGroupJSON
 } from "../../../src/document/materials/index.ts";
 
 describe("BlendGroup", () => {
   it("fills the defaults, drops duplicate exclusions and freezes itself", () => {
     const group = new BlendGroup({ id: "grass", exclude: ["sand", "sand"] });
-
     assert.deepEqual(group.toJSON(), {
       id: "grass",
       width: 8,
@@ -24,85 +24,42 @@ describe("BlendGroup", () => {
   });
 
   it("rejects invalid settings", () => {
-    const invalid = [
+    for (const settings of [
       { id: "" },
-      { id: "a", width: 0 },
-      { id: "a", width: 65 },
-      { id: "a", width: 1.5 },
-      { id: "a", pattern: "blur" },
-      { id: "a", priority: 0.5 },
-      { id: "a", exclude: "sand" },
-      { id: "a", exclude: [""] }
-    ];
-    for (const json of invalid) {
-      assert.throws(() => new BlendGroup(json as never), RangeError);
-      assert.equal(BlendGroup.parse(json), null);
+      { width: 0 },
+      { width: 65 },
+      { width: 1.5 },
+      { pattern: "blur" },
+      { priority: 0.5 },
+      { exclude: "sand" },
+      { exclude: [""] }
+    ]) {
+      const json = { id: "a", ...settings };
+      assert.throws(() => new BlendGroup(json as never), RangeError, JSON.stringify(json));
+      assert.equal(BlendGroup.parse(json), null, JSON.stringify(json));
     }
     assert.equal(BlendGroup.parse(null), null);
+    assert.equal(new BlendGroup({ id: "a", width: 64 }).width, 64);
   });
 
-  describe("bleedOnto", () => {
-    const cases: {
-      name: string;
-      bleeding: ConstructorParameters<typeof BlendGroup>[0];
-      face: ConstructorParameters<typeof BlendGroup>[0];
-      strength: number;
-    }[] = [
-      {
-        name: "shares the edge with an equal group",
-        bleeding: { id: "grass" },
-        face: { id: "dirt" },
-        strength: 0.5
-      },
-      {
-        name: "never bleeds onto its own group",
-        bleeding: { id: "grass" },
-        face: { id: "grass" },
-        strength: 0
-      },
-      {
-        name: "covers a lower group",
-        bleeding: { id: "grass", priority: 2 },
-        face: { id: "dirt", priority: 1 },
-        strength: 1
-      },
-      {
-        name: "stays off a higher group",
-        bleeding: { id: "dirt", priority: 1 },
-        face: { id: "grass", priority: 2 },
-        strength: 0
-      },
-      {
-        name: "honours its own exclusion",
-        bleeding: { id: "grass", exclude: ["sand"] },
-        face: { id: "sand" },
-        strength: 0
-      },
-      {
-        name: "honours the face group's exclusion",
-        bleeding: { id: "sand" },
-        face: { id: "grass", exclude: ["sand"] },
-        strength: 0
-      }
+  it("bleeds onto equal and lower groups unless one excludes the other", () => {
+    const cases: [name: string, bleeding: BlendGroupJSON, face: BlendGroupJSON, strength: number][] = [
+      ["equal group", { id: "grass" }, { id: "dirt" }, 0.5],
+      ["own group", { id: "grass" }, { id: "grass" }, 0],
+      ["lower group", { id: "grass", priority: 2 }, { id: "dirt", priority: 1 }, 1],
+      ["higher group", { id: "dirt", priority: 1 }, { id: "grass", priority: 2 }, 0],
+      ["own exclusion", { id: "grass", exclude: ["sand"] }, { id: "sand" }, 0],
+      ["face exclusion", { id: "sand" }, { id: "grass", exclude: ["sand"] }, 0]
     ];
-
-    for (const { name, bleeding, face, strength } of cases) {
-      it(name, () => {
-        assert.equal(
-          new BlendGroup(bleeding).bleedOnto(new BlendGroup(face)),
-          strength
-        );
-      });
+    for (const [name, bleeding, face, strength] of cases) {
+      assert.equal(new BlendGroup(bleeding).bleedOnto(new BlendGroup(face)), strength, name);
     }
   });
 
   it("derives a copy with changed settings", () => {
     const group = new BlendGroup({ id: "grass", exclude: ["sand"] });
     const wide = group.with({ width: 12 });
-
-    assert.equal(wide.id, "grass");
-    assert.equal(wide.width, 12);
-    assert.deepEqual(wide.exclude, ["sand"]);
+    assert.deepEqual(wide.toJSON(), { ...group.toJSON(), width: 12 });
     assert.ok(!group.equals(wide));
     assert.ok(!group.equals(group.with({ exclude: ["snow"] })));
     assert.ok(wide.equals(new BlendGroup(wide.toJSON())));
@@ -110,26 +67,29 @@ describe("BlendGroup", () => {
 });
 
 describe("BlendGroupList", () => {
-  it("returns a normalized command and ignores a no-op definition", () => {
+  it("returns a normalized command, or null when nothing changed", () => {
     const list = new BlendGroupList();
-    const command = {
-      action: "blend-group-defined",
-      group: { id: "grass" }
-    } as const;
-
-    assert.deepEqual(list.applyCommand(command), {
-      action: "blend-group-defined",
-      group: new BlendGroup({ id: "grass" }).toJSON()
-    });
-    assert.equal(list.applyCommand(command), null);
-    assert.equal(list.applyCommand({
-      action: "blend-group-defined",
-      group: { id: "grass", width: 0 }
-    }), null);
+    const action = "blend-group-defined";
+    const removal = { action: "blend-group-removed", groupId: "grass" } as const;
     assert.deepEqual(
-      list.applyCommand({ action: "blend-group-removed", groupId: "grass" }),
-      { action: "blend-group-removed", groupId: "grass" }
+      list.applyCommand({ action, group: { id: "grass" } }),
+      { action, group: new BlendGroup({ id: "grass" }).toJSON() }
     );
+    const { version } = list;
+    assert.equal(list.applyCommand({ action, group: { id: "grass" } }), null);
+    assert.equal(list.applyCommand({ action, group: { id: "grass", width: 0 } }), null);
+    assert.equal(list.version, version);
+    assert.deepEqual(list.applyCommand(removal), removal);
+    assert.equal(list.applyCommand(removal), null);
+    assert.equal(list.version, version + 1);
     assert.equal(list.size, 0);
+  });
+
+  it("skips invalid and duplicate entries on replace", () => {
+    const list = new BlendGroupList([{ id: "grass", width: 3 }, { id: "grass" }, { id: "" }, 42]);
+    assert.deepEqual(list.toJSON(), [new BlendGroup({ id: "grass", width: 3 }).toJSON()]);
+    assert.equal(list.has("grass"), true);
+    list.clear();
+    assert.equal(list.has("grass"), false);
   });
 });

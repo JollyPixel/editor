@@ -14,22 +14,13 @@ export const GLOW_ID = 2;
 export const SLAB_ID = 3;
 export const GLASS_ID = 4;
 
-export interface LitWorld {
-  document: VoxelDocument;
-  sources: BlockLightSources;
-  field: BlockLightField;
-  visibility: VoxelLayerVisibility;
-  place: (position: VoxelCoord, blockId: number) => void;
-  remove: (position: VoxelCoord) => void;
-}
-
 export function litWorld(
   options: {
     chunkSize?: number;
     glow?: Omit<MaterialGroupJSON, "id">;
     layers?: string[];
   } = {}
-): LitWorld {
+) {
   const {
     chunkSize = 16,
     glow = { lightLevel: 15 },
@@ -41,7 +32,7 @@ export function litWorld(
     blocks: [
       makeBlockDef(STONE_ID, "cube"),
       makeBlockDef(GLOW_ID, "cube", { materialGroup: "glow" }),
-      makeBlockDef(SLAB_ID, "slab"),
+      makeBlockDef(SLAB_ID, "slabBottom"),
       makeBlockDef(GLASS_ID, "cube", { alphaMode: "blend" })
     ],
     materialGroups: [{ id: "glow", ...glow }]
@@ -63,14 +54,10 @@ export function litWorld(
     sources,
     field,
     visibility,
-    place: (position, blockId) => {
-      document.world.placeVoxel(layers[0], {
-        position,
-        blockId
-      });
-    },
-    remove: (position) => {
-      document.world.removeVoxel(layers[0], { position });
-    }
+    place: (position: VoxelCoord, blockId: number) => document.world.placeVoxel(
+      layers[0],
+      { position, blockId }
+    ),
+    remove: (position: VoxelCoord) => document.world.removeVoxel(layers[0], { position })
   };
 }

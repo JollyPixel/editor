@@ -4,292 +4,179 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  packVoxel,
   VoxelTemplate,
-  VoxelWorld,
-  type VoxelCoord
+  type VoxelTemplateVoxel,
+  type VoxelWorld
 } from "../../../src/document/world/index.ts";
-import { worldHistory } from "../../helpers/history.ts";
 import { VoxelTransform } from "../../../src/document/geometry/index.ts";
+import { worldHistory } from "../../helpers/history.ts";
 import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
-import { recordCommands } from "../../helpers/fakes.ts";
-import { writeVoxel } from "../../helpers/world.ts";
+import {
+  layerNames,
+  makeWorld,
+  writeVoxel
+} from "../../helpers/world.ts";
 
 // CONSTANTS
+const kOrigin = { x: 0, y: 0, z: 0 };
 const kQuarterTurn = VoxelTransform.pack({ rotation: 1 });
-
-function makeWorld(): VoxelWorld {
-  const world = new VoxelWorld(4);
-  world.addLayer("Target");
-  world.addLayer("Source");
-  writeVoxel(world, "Source", { x: 10, y: 2, z: 5 }, makeVoxelEntry(1));
-  writeVoxel(world, "Source", { x: 11, y: 2, z: 5 }, makeVoxelEntry(2, kQuarterTurn));
-  writeVoxel(world, "Source", { x: 12, y: 3, z: 5 }, makeVoxelEntry(3));
-
-  return world;
-}
+const kHalfTurn = VoxelTransform.pack({ rotation: 2 });
+const kSteps = [
+  [0, 0, 0, 1, 0],
+  [1, 0, 0, 2, kQuarterTurn],
+  [2, 1, 0, 3, 0]
+];
+const kTurnedSteps = [
+  [0, 0, 1, 1, kQuarterTurn],
+  [0, 0, 0, 2, kHalfTurn],
+  [0, 1, -1, 3, kQuarterTurn]
+];
 
 function readVoxels(
-  template: VoxelTemplate | undefined
+  source?: { localVoxels(): Iterable<VoxelTemplateVoxel>; }
 ): number[][] {
-  assert.ok(template !== undefined);
+  assert.ok(source);
 
-  return Array.from(template.localVoxels(), ([x, y, z, packed]) => [x, y, z, packed >>> 8])
-    .sort((a, b) => a[3] - b[3]);
+  return Array.from(
+    source.localVoxels(),
+    ([x, y, z, packed]) => [x, y, z, packed >>> 8, packed & 0xFF]
+  ).sort((a, b) => a[3] - b[3]);
 }
 
-function blockAt(
-  world: VoxelWorld,
-  position: VoxelCoord
-): [number, number] | undefined {
-  const entry = world.findLayer("Target")?.voxelAt(position);
+function makeSource() {
+  const { world, commands } = makeWorld("Target", "Source");
+  for (const [x, y, z, blockId, transform] of kSteps) {
+    writeVoxel(world, "Source", { x: x + 10, y: y + 2, z: z + 5 }, makeVoxelEntry(blockId, transform));
+  }
 
-  return entry && [entry.blockId, entry.transform];
+  return { world, templates: world.templates, commands };
 }
 
-describe("VoxelWorld.templates.createFromLayer", () => {
+function makeSteps() {
+  const fixture = makeSource();
+  const steps = fixture.templates.createFromLayer("Source", { name: "Steps", id: "steps" });
+  assert.ok(steps);
+  fixture.commands.length = 0;
+
+  return { ...fixture, steps };
+}
+
+function targetVoxels(
+  world: VoxelWorld
+): number[][] {
+  assert.deepEqual(layerNames(world), ["Source", "Target"]);
+
+  return readVoxels(world.findLayer("Target"));
+}
+
+describe("VoxelTemplates capture", () => {
   it("moves the lowest corner to the origin and pivots on the bottom center", () => {
-    const world = makeWorld();
-
-    const template = world.templates.createFromLayer("Source", { name: "Steps" });
-
-    assert.deepEqual(readVoxels(template), [
-      [0, 0, 0, 1],
-      [1, 0, 0, 2],
-      [2, 1, 0, 3]
-    ]);
-    assert.deepEqual(template?.size, { x: 3, y: 2, z: 1 });
-    assert.deepEqual(template?.pivot, { x: 1, y: 0, z: 0 });
+    const { steps } = makeSteps();
+    assert.deepEqual(readVoxels(steps), kSteps);
+    assert.deepEqual(steps.size, { x: 3, y: 2, z: 1 });
+    assert.deepEqual(steps.pivot, { x: 1, y: 0, z: 0 });
   });
 
-  it("captures world positions, so the layer offset is applied", () => {
-    const world = makeWorld();
+  it("reads its pivot and half-open bounds in world space", () => {
+    const { world, templates } = makeSource();
     world.placeLayer("Source", { x: 100, y: 0, z: 0 });
-
-    const template = world.templates.createFromLayer("Source", {
-      name: "Steps",
-      pivot: { x: 112, y: 2, z: 5 }
-    });
-
-    assert.deepEqual(template?.pivot, { x: 2, y: 0, z: 0 });
-  });
-
-  it("keeps only the voxels inside the half-open bounds", () => {
-    const world = makeWorld();
-
-    const template = world.templates.createFromLayer("Source", {
+    const template = templates.createFromLayer("Source", {
       name: "Pair",
-      bounds: {
-        min: { x: 10, y: 0, z: 0 },
-        max: { x: 12, y: 8, z: 8 }
-      }
+      pivot: { x: 112, y: 2, z: 5 },
+      bounds: { min: { x: 110, y: 0, z: 0 }, max: { x: 112, y: 8, z: 8 } }
     });
-
-    assert.deepEqual(readVoxels(template), [
-      [0, 0, 0, 1],
-      [1, 0, 0, 2]
-    ]);
+    assert.deepEqual(template?.pivot, { x: 2, y: 0, z: 0 });
+    assert.deepEqual(readVoxels(template), kSteps.slice(0, 2));
   });
 
-  it("creates nothing for an unknown layer or an empty capture", () => {
-    const world = makeWorld();
-    const commands = recordCommands(world);
-
-    assert.equal(world.templates.createFromLayer("NoSuch", { name: "A" }), undefined);
-    assert.equal(world.templates.createFromLayer("Target", { name: "B" }), undefined);
-    assert.equal(world.templates.size, 0);
+  it("creates nothing from an unknown layer or an empty capture", () => {
+    const { templates, commands } = makeSource();
+    const empty = new VoxelTemplate({ id: "empty", name: "Empty", positions: [], voxels: [] });
+    assert.equal(templates.createFromLayer("NoSuch", { name: "A" }), undefined);
+    assert.equal(templates.createFromLayer("Target", { name: "B" }), undefined);
+    assert.equal(templates.createFromSnapshot(empty, { name: "C" }), undefined);
+    assert.equal(templates.size, 0);
     assert.deepEqual(commands, []);
   });
 
-  it("never hands out an id a template already holds", () => {
-    const world = makeWorld();
-    world.templates.createFromLayer("Source", { name: "A", id: "template_1" });
-
-    world.templates.createFromLayer("Source", { name: "B" });
-    world.templates.createFromLayer("Source", { name: "C" });
-
-    assert.deepEqual(
-      world.templates.toArray().map(({ id }) => id).sort(),
-      ["template_0", "template_1", "template_2"]
-    );
+  it("stores a snapshot under its own name, never reusing an id", () => {
+    const { templates, steps } = makeSteps();
+    templates.createFromLayer("Source", { name: "A", id: "template_1" });
+    const snapshot = steps.transformed(VoxelTransform.fromPacked(kQuarterTurn));
+    const turned = templates.createFromSnapshot(snapshot, { name: "Turned" });
+    assert.deepEqual([turned?.id, turned?.name], ["template_0", "Turned"]);
+    assert.deepEqual(turned?.pivot, snapshot.pivot);
+    assert.deepEqual(readVoxels(turned), readVoxels(snapshot));
+    assert.equal(templates.createFromSnapshot(snapshot, { name: "B" })?.id, "template_2");
+    assert.deepEqual(templates.countBlocks(), new Map([[1, 4], [2, 4], [3, 4]]));
   });
 });
 
-describe("VoxelWorld.templates.createFromSnapshot", () => {
-  it("stores the snapshot voxels and pivot under a fresh id and the given name", () => {
-    const world = makeWorld();
-    const sourceLayer = world.findLayer("Source");
-    assert.ok(sourceLayer);
-    const snapshot = VoxelTemplate.fromLayer(sourceLayer, {
-      id: "selection",
-      name: "Selection"
-    }).transformed(VoxelTransform.fromPacked(kQuarterTurn));
-
-    const template = world.templates.createFromSnapshot(snapshot, { name: "Turned" });
-
-    assert.equal(template?.id, "template_0");
-    assert.equal(template?.name, "Turned");
-    assert.deepEqual(template?.pivot, snapshot.pivot);
-    assert.deepEqual(readVoxels(template), readVoxels(snapshot));
-  });
-
-  it("creates nothing for an empty snapshot", () => {
-    const world = makeWorld();
-    const commands = recordCommands(world);
-    const empty = new VoxelTemplate({
-      id: "empty",
-      name: "Empty",
-      positions: [],
-      voxels: []
-    });
-
-    assert.equal(world.templates.createFromSnapshot(empty, { name: "A" }), undefined);
-    assert.deepEqual(commands, []);
-  });
-});
-
-describe("VoxelWorld.templates.update", () => {
-  it("renames and moves the pivot without touching the voxels", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-
-    assert.equal(world.templates.update(id, {
-      name: "Stairs",
-      pivot: { x: 0, y: 0, z: 0 }
-    }), true);
-
-    const template = world.templates.get(id);
+describe("VoxelTemplates edits", () => {
+  it("rename and move the pivot without touching the voxels", () => {
+    const { templates } = makeSteps();
+    assert.equal(templates.update("steps", { name: "Stairs", pivot: kOrigin }), true);
+    const template = templates.get("steps");
     assert.equal(template?.name, "Stairs");
-    assert.deepEqual(template?.pivot, { x: 0, y: 0, z: 0 });
-    assert.equal(template?.voxelCount, 3);
+    assert.deepEqual(template?.pivot, kOrigin);
+    assert.deepEqual(readVoxels(template), kSteps);
   });
 
-  it("changes nothing for an unknown template", () => {
-    const world = makeWorld();
-    const commands = recordCommands(world);
+  it("turn the stored voxels around the pivot", () => {
+    const { world, templates } = makeSteps();
+    assert.equal(templates.transform("steps", { rotation: 1 }), true);
+    assert.deepEqual(templates.get("steps")?.size, { x: 1, y: 2, z: 3 });
+    assert.deepEqual(templates.get("steps")?.pivot, { x: 0, y: 0, z: 1 });
+    templates.place("steps", { layerName: "Target", position: kOrigin });
+    assert.deepEqual(targetVoxels(world), kTurnedSteps);
+  });
 
-    assert.equal(world.templates.update("nope", { name: "X" }), false);
-    assert.equal(world.templates.remove("nope"), false);
+  it("change nothing for the identity, an unknown template or layer, or taken cells", () => {
+    const { templates, commands } = makeSteps();
+    const position = { x: 11, y: 2, z: 5 };
+    assert.equal(templates.update("nope", { name: "X" }), false);
+    assert.equal(templates.remove("nope"), false);
+    assert.equal(templates.transform("nope", { rotation: 1 }), false);
+    assert.equal(templates.transform("steps", {}), false);
+    assert.equal(templates.place("nope", { layerName: "Target", position }), false);
+    assert.equal(templates.place("steps", { layerName: "NoSuch", position }), false);
+    assert.equal(templates.place("steps", { layerName: "Source", position, overwrite: false }), false);
     assert.deepEqual(commands, []);
   });
 });
 
-describe("VoxelWorld.templates.place", () => {
-  it("puts the pivot on the position", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-
-    assert.equal(world.templates.place(id, {
-      layerName: "Target",
-      position: { x: 0, y: 10, z: 0 }
-    }), true);
-
-    assert.deepEqual(blockAt(world, { x: -1, y: 10, z: 0 }), [1, 0]);
-    assert.deepEqual(blockAt(world, { x: 0, y: 10, z: 0 }), [2, kQuarterTurn]);
-    assert.deepEqual(blockAt(world, { x: 1, y: 11, z: 0 }), [3, 0]);
+describe("VoxelTemplates placement", () => {
+  it("puts the pivot on the position, composing the transforms", () => {
+    const { world, templates } = makeSteps();
+    assert.equal(templates.place("steps", { layerName: "Target", position: { x: 0, y: 10, z: 0 } }), true);
+    assert.deepEqual(
+      targetVoxels(world),
+      kSteps.map(([x, y, ...rest]) => [x - 1, y + 10, ...rest])
+    );
+    const { world: other, templates: turned } = makeSteps();
+    turned.place("steps", { layerName: "Target", position: kOrigin, transform: { rotation: 1 } });
+    assert.deepEqual(targetVoxels(other), kTurnedSteps);
   });
 
-  it("turns the voxels around the pivot and composes their transforms", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-
-    world.templates.place(id, {
-      layerName: "Target",
-      position: { x: 0, y: 0, z: 0 },
-      transform: { rotation: 1 }
-    });
-
-    assert.deepEqual(blockAt(world, { x: 0, y: 0, z: 1 }), [1, kQuarterTurn]);
-    assert.deepEqual(blockAt(world, { x: 0, y: 0, z: 0 }), [2, VoxelTransform.pack({ rotation: 2 })]);
-    assert.deepEqual(blockAt(world, { x: 0, y: 1, z: -1 }), [3, kQuarterTurn]);
-  });
-
-  it("fills only empty cells when overwrite is off", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-    writeVoxel(world, "Target", { x: 0, y: 0, z: 0 }, makeVoxelEntry(9));
-
-    world.templates.place(id, {
-      layerName: "Target",
-      position: { x: 0, y: 0, z: 0 },
-      overwrite: false
-    });
-
-    assert.deepEqual(blockAt(world, { x: 0, y: 0, z: 0 }), [9, 0]);
-    assert.deepEqual(blockAt(world, { x: -1, y: 0, z: 0 }), [1, 0]);
-  });
-
-  it("writes nothing for an unknown template or layer, or when every cell is taken", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-    const commands = recordCommands(world);
-    const position = { x: 11, y: 2, z: 5 };
-
-    assert.equal(world.templates.place("nope", { layerName: "Target", position }), false);
-    assert.equal(world.templates.place(id, { layerName: "NoSuch", position }), false);
-    assert.equal(world.templates.place(id, { layerName: "Source", position, overwrite: false }), false);
-    assert.deepEqual(commands, []);
+  it("replaces voxels unless told to fill empty cells only", () => {
+    for (const [overwrite, blockId] of [[undefined, 2], [false, 9]] as const) {
+      const { world, templates } = makeSteps();
+      writeVoxel(world, "Target", kOrigin, makeVoxelEntry(9));
+      templates.place("steps", { layerName: "Target", position: kOrigin, overwrite });
+      const target = world.findLayer("Target");
+      assert.equal(target?.voxelAt(kOrigin)?.blockId, blockId);
+      assert.equal(target?.packedAt({ x: -1, y: 0, z: 0 }), packVoxel(1, 0));
+    }
   });
 
   it("is undone as one history step", () => {
-    const world = makeWorld();
+    const { world, templates } = makeSteps();
     const history = worldHistory(world);
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-
-    world.templates.place(id, {
-      layerName: "Target",
-      position: { x: 0, y: 0, z: 0 }
-    });
-    assert.equal(world.findLayer("Target")?.voxelCount, 3);
-
+    templates.place("steps", { layerName: "Target", position: kOrigin });
+    assert.equal(targetVoxels(world).length, 3);
     assert.equal(history.undo(), true);
-    assert.equal(world.findLayer("Target")?.voxelCount, 0);
+    assert.deepEqual(targetVoxels(world), []);
     assert.equal(history.canUndo, false);
-  });
-});
-
-describe("VoxelWorld.templates.transform", () => {
-  it("turns the stored voxels around the pivot", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-
-    assert.equal(world.templates.transform(id, { rotation: 1 }), true);
-
-    const template = world.templates.get(id);
-    assert.deepEqual(template?.size, { x: 1, y: 2, z: 3 });
-    assert.deepEqual(template?.pivot, { x: 0, y: 0, z: 1 });
-
-    world.templates.place(id, {
-      layerName: "Target",
-      position: { x: 0, y: 0, z: 0 }
-    });
-    assert.deepEqual(blockAt(world, { x: 0, y: 0, z: 1 }), [1, kQuarterTurn]);
-    assert.deepEqual(blockAt(world, { x: 0, y: 0, z: 0 }), [2, VoxelTransform.pack({ rotation: 2 })]);
-    assert.deepEqual(blockAt(world, { x: 0, y: 1, z: -1 }), [3, kQuarterTurn]);
-  });
-
-  it("changes nothing for the identity or an unknown template", () => {
-    const world = makeWorld();
-    const sourceTemplate = world.templates.createFromLayer("Source", { name: "Steps" });
-    assert.ok(sourceTemplate);
-    const { id } = sourceTemplate;
-    const commands = recordCommands(world);
-
-    assert.equal(world.templates.transform(id, {}), false);
-    assert.equal(world.templates.transform("nope", { rotation: 1 }), false);
-    assert.deepEqual(commands, []);
   });
 });

@@ -9,180 +9,134 @@ import {
   VOXEL_ABSENT
 } from "../../../../src/document/world/storage/packedVoxel.ts";
 import { makeBlockDef } from "../../../helpers/blocks.ts";
+import { CUBE_ID as kStone } from "../../../helpers/ids.ts";
 import {
   makeMeshFixture,
   place,
   type MeshFixture,
   type Vec3Tuple
 } from "../../../helpers/meshFixture.ts";
-import { CUBE_ID as kStoneId } from "../../../helpers/ids.ts";
 
 // CONSTANTS
-const kGrassId = 5;
-const kDirtId = 6;
-const kWaterId = 7;
+const kGrass = 5;
+const kDirt = 6;
+const kWater = 7;
 const kCellsPerRow = 4;
-const kSideFaces = kCellsPerRow * kCellsPerRow;
 
-function makeFixture(): MeshFixture {
-  return makeMeshFixture({
-    blocks: [
-      makeBlockDef(kGrassId, "cube"),
-      makeBlockDef(kDirtId, "cube"),
-      makeBlockDef(kWaterId, "cube")
-    ]
+type Fill = [min: Vec3Tuple, max: Vec3Tuple, blockId?: number];
+
+function makeFixture(
+  ...fills: Fill[]
+): MeshFixture {
+  const fixture = makeMeshFixture({
+    blocks: [kGrass, kDirt, kWater].map((id) => makeBlockDef(id, "cube"))
   });
-}
-
-function fill(
-  fixture: MeshFixture,
-  [minX, minY, minZ]: Vec3Tuple,
-  [maxX, maxY, maxZ]: Vec3Tuple,
-  blockId = kStoneId
-): void {
-  for (let x = minX; x <= maxX; x++) {
-    for (let y = minY; y <= maxY; y++) {
-      for (let z = minZ; z <= maxZ; z++) {
-        place(fixture, [x, y, z], blockId);
-      }
-    }
-  }
-}
-
-function coarseBlockAt(
-  fixture: MeshFixture,
-  [x, y, z]: Vec3Tuple,
-  level = 1
-): number | null {
-  const [layer] = new CoarseVoxelWorld(fixture.world, level).layers();
-  const packed = layer.chunkAt(0, 0, 0)?.storedAt(x, y, z) ?? VOXEL_ABSENT;
-
-  return packed === VOXEL_ABSENT ? null : voxelBlockId(packed);
-}
-
-describe("CoarseVoxelWorld - cell sampling", () => {
-  it("fills a cell more than half of whose voxels are filled", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 0, 0], [1, 0, 1]);
-    place(fixture, [0, 1, 0]);
-
-    assert.equal(coarseBlockAt(fixture, [0, 0, 0]), kStoneId);
-  });
-
-  it("leaves a half-filled cell resting on filled cells empty", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 0, 0], [1, 2, 1]);
-
-    assert.equal(coarseBlockAt(fixture, [0, 1, 0]), null);
-  });
-
-  for (const level of [1, 2]) {
-    it(`lowers a sheet floating over air into the cell below at level ${level}`, () => {
-      const fixture = makeFixture();
-      fill(fixture, [0, 0, 0], [3, 0, 3]);
-      fill(fixture, [0, 4, 0], [3, 4, 3], kWaterId);
-
-      assert.equal(coarseBlockAt(fixture, [0, (4 >> level) - 1, 0], level), kWaterId);
-      assert.equal(coarseBlockAt(fixture, [0, 4 >> level, 0], level), null);
-    });
-  }
-
-  it("keeps a sheet that reaches the top of its cell in that cell", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 5, 0], [1, 5, 1], kWaterId);
-
-    assert.equal(coarseBlockAt(fixture, [0, 2, 0]), kWaterId);
-    assert.equal(coarseBlockAt(fixture, [0, 1, 0]), null);
-  });
-
-  it("lowers a sheet resting on the ground onto the ground's top cell", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 0, 0], [1, 1, 1], kDirtId);
-    fill(fixture, [0, 2, 0], [1, 2, 1], kWaterId);
-
-    assert.equal(coarseBlockAt(fixture, [0, 0, 0]), kWaterId);
-    assert.equal(coarseBlockAt(fixture, [0, 1, 0]), null);
-  });
-
-  it("drops a sheet floating over air that leaves part of the cell uncovered", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 4, 0], [1, 4, 0], kWaterId);
-    place(fixture, [0, 4, 1], kWaterId);
-
-    assert.equal(coarseBlockAt(fixture, [0, 2, 0]), null);
-  });
-
-  it("keeps a thin column that stands on the cell below", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 0, 0], [1, 1, 1]);
-    fill(fixture, [0, 2, 0], [0, 3, 0], kDirtId);
-
-    assert.equal(coarseBlockAt(fixture, [0, 1, 0]), kDirtId);
-  });
-
-  it("drops a thin column floating over empty cells", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 2, 0], [0, 3, 0], kDirtId);
-
-    assert.equal(coarseBlockAt(fixture, [0, 1, 0]), null);
-  });
-
-  it("takes its block from the majority of the highest filled layer", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 0, 0], [1, 0, 1], kDirtId);
-    fill(fixture, [0, 1, 0], [1, 1, 1], kGrassId);
-    place(fixture, [1, 1, 1], kStoneId);
-
-    assert.equal(coarseBlockAt(fixture, [0, 0, 0]), kGrassId);
-  });
-
-  it("samples the same cells one at a time as for a whole chunk", () => {
-    const fixture = makeFixture();
-    for (let x = 0; x < 8; x++) {
-      for (let z = 0; z < 8; z++) {
-        const height = ((x * 7) + (z * 3)) % 8;
-        fill(fixture, [x, 0, z], [x, height, z], (x + z) % 2 === 0 ? kGrassId : kDirtId);
-      }
-    }
-    fill(fixture, [0, 8, 0], [3, 8, 3], kWaterId);
-
-    const [lazy] = new CoarseVoxelWorld(fixture.world, 1).layers();
-    const [whole] = new CoarseVoxelWorld(fixture.world, 1).layers();
-    const lazyChunk = lazy.chunkAt(0, 0, 0);
-    const wholeChunk = whole.chunkAt(0, 0, 0);
-    assert.ok(lazyChunk && wholeChunk);
-    assert.ok(wholeChunk.voxelCount > 0);
-    assert.equal(voxelBlockId(wholeChunk.store.get(3 << 2)), kWaterId);
-    for (let x = 0; x < 4; x++) {
-      for (let y = 0; y < 4; y++) {
-        for (let z = 0; z < 4; z++) {
-          assert.equal(
-            lazyChunk.storedAt(x, y, z),
-            wholeChunk.store.get(x | (y << 2) | (z << 4)),
-            `cell ${x},${y},${z}`
-          );
+  for (const [min, max, blockId = kStone] of fills) {
+    for (let x = min[0]; x <= max[0]; x++) {
+      for (let y = min[1]; y <= max[1]; y++) {
+        for (let z = min[2]; z <= max[2]; z++) {
+          place(fixture, [x, y, z], blockId);
         }
       }
     }
+  }
+
+  return fixture;
+}
+
+function coarseColumn(
+  fixture: MeshFixture,
+  level: number
+): (number | null)[] {
+  const [layer] = new CoarseVoxelWorld(fixture.world, level).layers();
+  const chunk = layer.chunkAt(0, 0, 0);
+  const column = [0, 1, 2, 3].map((y) => {
+    const packed = chunk?.storedAt(0, y, 0) ?? VOXEL_ABSENT;
+
+    return packed === VOXEL_ABSENT ? null : voxelBlockId(packed);
   });
 
-  it("has no chunk over a region without source chunks", () => {
-    const fixture = makeFixture();
-    place(fixture, [0, 0, 0]);
-    const [layer] = new CoarseVoxelWorld(fixture.world, 1).layers();
+  return column.slice(0, column.findLastIndex((blockId) => blockId !== null) + 1);
+}
 
-    assert.equal(layer.chunkAt(4, 0, 0), undefined);
+describe("CoarseVoxelWorld", () => {
+  it("rejects a level that is not a positive integer", () => {
+    for (const level of [0, 1.5]) {
+      assert.throws(
+        () => new CoarseVoxelWorld(makeFixture().world, level),
+        /level must be a positive integer/
+      );
+    }
   });
-});
 
-describe("CoarseVoxelWorld - skirts", () => {
-  it("keeps the two top rows of a side the neighbouring node hides", () => {
-    const fixture = makeFixture();
-    fill(fixture, [0, 0, 0], [15, 7, 7]);
+  it("fills a cell from most of its voxels, or from what stands out in it", () => {
+    const cases: [name: string, fills: Fill[], column: (number | null)[], level?: number][] = [
+      ["over half filled", [[[0, 0, 0], [1, 0, 1]], [[0, 1, 0], [0, 1, 0]]], [kStone]],
+      ["half filled on filled cells", [[[0, 0, 0], [1, 2, 1]]], [kStone]],
+      ["a sheet over air", [[[0, 0, 0], [3, 0, 3]], [[0, 4, 0], [3, 4, 3], kWater]], [null, kWater]],
+      ["at level 2", [[[0, 0, 0], [3, 0, 3]], [[0, 4, 0], [3, 4, 3], kWater]], [kWater], 2],
+      ["a sheet at the top of its cell", [[[0, 5, 0], [1, 5, 1], kWater]], [null, null, kWater]],
+      ["a sheet on the ground", [[[0, 0, 0], [1, 1, 1], kDirt], [[0, 2, 0], [1, 2, 1], kWater]], [kWater]],
+      ["a sheet with a hole", [[[0, 4, 0], [1, 4, 0], kWater], [[0, 4, 1], [0, 4, 1], kWater]], []],
+      ["a standing column", [[[0, 0, 0], [1, 1, 1]], [[0, 2, 0], [0, 3, 0], kDirt]], [kStone, kDirt]],
+      ["a floating column", [[[0, 2, 0], [0, 3, 0], kDirt]], []],
+      ["the majority of the top", [
+        [[0, 0, 0], [1, 0, 1], kDirt],
+        [[0, 1, 0], [1, 1, 1], kGrass],
+        [[1, 1, 1], [1, 1, 1], kStone]
+      ], [kGrass]]
+    ];
+    for (const [name, fills, column, level = 1] of cases) {
+      assert.deepEqual(coarseColumn(makeFixture(...fills), level), column, name);
+    }
+  });
+
+  it("samples the same cells one at a time as for a whole chunk", () => {
+    const fixture = makeFixture(
+      ...Array.from({ length: 64 }, (_, index): Fill => {
+        const [x, z] = [index % 8, index >> 3];
+
+        return [[x, 0, z], [x, ((x * 7) + (z * 3)) % 8, z], (x + z) % 2 === 0 ? kGrass : kDirt];
+      }),
+      [[0, 8, 0], [3, 8, 3], kWater]
+    );
+    const [lazy, whole] = [1, 1].map((level) => {
+      const [layer] = new CoarseVoxelWorld(fixture.world, level).layers();
+      const chunk = layer.chunkAt(0, 0, 0);
+      assert.ok(chunk);
+
+      return chunk;
+    });
+    assert.ok(whole.voxelCount > 0);
+    assert.equal(voxelBlockId(whole.store.get(3 << 2)), kWater);
+    for (let cell = 0; cell < 64; cell++) {
+      const [x, y, z] = [cell & 3, (cell >> 2) & 3, cell >> 4];
+      assert.equal(lazy.storedAt(x, y, z), whole.store.get(cell), `cell ${x},${y},${z}`);
+    }
+  });
+
+  it("samples a chunk again only after a reset, and none without a source", () => {
+    const fixture = makeFixture([[0, 0, 0], [1, 1, 1]]);
     const world = new CoarseVoxelWorld(fixture.world, 1);
-    const builder = fixture.builder.coarsen(world);
-    const [geometry] = builder.buildChunkGeometries(world.membersAt(0, 0, 0)).values();
+    const [layer] = world.layers();
+    const chunk = layer.chunkAt(0, 0, 0);
+    assert.ok(chunk);
+    assert.equal(layer.chunkAt(0, 0, 0), chunk);
+    assert.equal(world.layers()[0], layer);
+    world.reset();
+    assert.notEqual(layer.chunkAt(0, 0, 0), chunk);
+    assert.equal(layer.chunkAt(4, 0, 0), undefined);
+    assert.deepEqual(world.membersAt(4, 0, 0), []);
+    assert.deepEqual(world.membersAt(0, 0, 0, { isVisible: () => false }), []);
+  });
 
-    assert.equal(geometry.faceCount, (5 * kSideFaces) + (2 * kCellsPerRow));
+  it("keeps the two top rows of a side the neighbouring node hides", () => {
+    const fixture = makeFixture([[0, 0, 0], [15, 7, 7]]);
+    const world = new CoarseVoxelWorld(fixture.world, 1);
+    const [geometry] = fixture.builder
+      .coarsen(world)
+      .buildChunkGeometries(world.membersAt(0, 0, 0))
+      .values();
+    assert.equal(geometry.faceCount, (5 * kCellsPerRow * kCellsPerRow) + (2 * kCellsPerRow));
   });
 });

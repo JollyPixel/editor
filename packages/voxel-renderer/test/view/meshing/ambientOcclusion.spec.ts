@@ -2,9 +2,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type * as THREE from "three";
-
 // Import Internal Dependencies
 import {
   aoCornerLevel,
@@ -13,200 +10,115 @@ import {
   AO_UNOCCLUDED
 } from "../../../src/view/meshing/ambientOcclusion.ts";
 import { makeBlockDef } from "../../helpers/blocks.ts";
-import { CHUNK_SIZE } from "../../helpers/ids.ts";
-import { expandPulled } from "../../helpers/pulledFaces.ts";
+import { CUBE_ID } from "../../helpers/ids.ts";
 import {
   buildChunk,
   makeMeshFixture,
   place,
-  type MeshFixture,
   type Vec3Tuple
 } from "../../helpers/meshFixture.ts";
+import { expandPulled } from "../../helpers/pulledFaces.ts";
 
 // CONSTANTS
-const kCutoutId = 6;
-const kSlabId = 7;
+const kCutout = 6;
+const kSlab = 7;
 const kLit = 127;
 const kOneSide = 85;
-const kUp: Vec3Tuple = [0, 127, 0];
-const kPosX: Vec3Tuple = [127, 0, 0];
 const kUnwindowedChunkSize = 128;
-
-interface ShadedVertex {
-  position: Vec3Tuple;
-  shade: number;
-}
-
-function makeFixture(
-  chunkSize?: number
-): MeshFixture {
-  const fixture = makeMeshFixture({
-    ambientOcclusion: true,
-    chunkSize
-  });
-  fixture.blockRegistry.register(
-    makeBlockDef(kCutoutId, "cube", {
-      alphaMode: "mask",
-      alphaCutoff: 0.5
-    })
-  );
-  fixture.blockRegistry.register(makeBlockDef(kSlabId, "slabBottom"));
-
-  return fixture;
-}
-
-function collectGeometries(
-  fixture: MeshFixture,
-  chunk: Vec3Tuple = [0, 0, 0]
-): THREE.BufferGeometry[] {
-  return [...buildChunk(fixture, chunk).values()].map(expandPulled);
-}
-
-function shadedVertices(
-  geometries: THREE.BufferGeometry[],
-  normal: Vec3Tuple
-): ShadedVertex[] {
-  const vertices: ShadedVertex[] = [];
-
-  for (const geometry of geometries) {
-    const positions = geometry.getAttribute("position").array;
-    const normals = geometry.getAttribute("normal").array;
-    for (let i = 0; i < geometry.getAttribute("position").count; i++) {
-      if (
-        normals[i * 4] !== normal[0] ||
-        normals[(i * 4) + 1] !== normal[1] ||
-        normals[(i * 4) + 2] !== normal[2]
-      ) {
-        continue;
-      }
-
-      vertices.push({
-        position: [
-          positions[i * 3],
-          positions[(i * 3) + 1],
-          positions[(i * 3) + 2]
-        ],
-        shade: normals[(i * 4) + 3]
-      });
-    }
-  }
-
-  return vertices;
-}
-
-function shadesAt(
-  vertices: ShadedVertex[],
-  [x, y, z]: Vec3Tuple
-): number[] {
-  const shades = vertices
-    .filter(({ position }) => position[0] === x && position[1] === y && position[2] === z)
-    .map(({ shade }) => shade);
-
-  return [...new Set(shades)];
-}
 
 describe("ambient occlusion corner rule", () => {
   it("drops one level per occluder and darkens fully between two sides", () => {
-    assert.equal(aoCornerLevel(false, false, false), 3);
-    assert.equal(aoCornerLevel(true, false, false), 2);
-    assert.equal(aoCornerLevel(false, false, true), 2);
-    assert.equal(aoCornerLevel(true, false, true), 1);
-    assert.equal(aoCornerLevel(true, true, false), 0);
-    assert.equal(aoCornerLevel(true, true, true), 0);
+    for (const [side1, side2, corner, level] of [
+      [false, false, false, 3],
+      [true, false, false, 2],
+      [false, false, true, 2],
+      [true, false, true, 1],
+      [true, true, false, 0],
+      [true, true, true, 0]
+    ] as const) {
+      assert.equal(aoCornerLevel(side1, side2, corner), level, `${side1} ${side2} ${corner}`);
+    }
   });
 
   it("interpolates packed corners bilinearly into a normal byte", () => {
     const corners = packAoCorners(0, 3, 3, 3);
-
-    assert.equal(aoVertexByte(corners, 0, 0), 0);
-    assert.equal(aoVertexByte(corners, 1, 0), kLit);
-    assert.equal(aoVertexByte(corners, 0.5, 0), 64);
-    assert.equal(aoVertexByte(corners, 0.5, 0.5), 95);
+    for (const [u, v, byte] of [[0, 0, 0], [1, 0, kLit], [0.5, 0, 64], [0.5, 0.5, 95]]) {
+      assert.equal(aoVertexByte(corners, u, v), byte, `${u} ${v}`);
+    }
     assert.equal(aoVertexByte(AO_UNOCCLUDED, 0.3, 0.7), kLit);
   });
 });
 
 describe("ambient occlusion baking", () => {
-  it("darkens the corners beside one occluding side", () => {
-    const fixture = makeFixture();
-    place(fixture, [1, 0, 1]);
-    place(fixture, [2, 1, 1]);
-
-    const top = shadedVertices(collectGeometries(fixture), kUp);
-
-    assert.deepEqual(shadesAt(top, [2, 1, 1]), [kOneSide]);
-    assert.deepEqual(shadesAt(top, [2, 1, 2]), [kOneSide]);
-    assert.deepEqual(shadesAt(top, [1, 1, 1]), [kLit]);
-    assert.deepEqual(shadesAt(top, [1, 1, 2]), [kLit]);
-  });
-
-  for (const chunkSize of [CHUNK_SIZE, kUnwindowedChunkSize]) {
-    it(`turns a corner black between two occluding sides (chunk size ${chunkSize})`, () => {
-      const fixture = makeFixture(chunkSize);
-      place(fixture, [1, 0, 1]);
-      place(fixture, [2, 1, 1]);
-      place(fixture, [1, 1, 2]);
-
-      const top = shadedVertices(collectGeometries(fixture), kUp);
-
-      assert.deepEqual(shadesAt(top, [2, 1, 2]), [0]);
-      assert.deepEqual(shadesAt(top, [2, 1, 1]), [kOneSide]);
-      assert.deepEqual(shadesAt(top, [1, 1, 2]), [kOneSide]);
-      assert.deepEqual(shadesAt(top, [1, 1, 1]), [kLit]);
-    });
-  }
-
-  it("casts nothing from a cutout block", () => {
-    const fixture = makeFixture();
-    place(fixture, [1, 0, 1]);
-    place(fixture, [2, 1, 1], kCutoutId);
-
-    const top = shadedVertices(collectGeometries(fixture), kUp)
-      .filter(({ position }) => position[1] === 1);
-
-    assert.deepEqual([...new Set(top.map(({ shade }) => shade))], [kLit]);
-  });
-
-  it("splits each quad along the diagonal joining its brighter corners", () => {
-    const fixture = makeFixture();
-    place(fixture, [1, 0, 1]);
-    place(fixture, [2, 1, 2]);
-    place(fixture, [0, 1, 0]);
-
-    for (const geometry of collectGeometries(fixture)) {
-      const normals = geometry.getAttribute("normal").array;
-      for (let quad = 0; quad < normals.length; quad += 16) {
-        const diagonal = normals[quad + 3] + normals[quad + 11];
-        const opposite = normals[quad + 7] + normals[quad + 15];
-
-        assert.ok(diagonal >= opposite);
+  it("shades each corner of a face from the voxels around it", () => {
+    const cases: [
+      name: string,
+      voxels: [Vec3Tuple, number?][],
+      shades: Record<string, number>,
+      axis?: number,
+      chunkSize?: number
+    ][] = [
+      ["one side", [[[1, 0, 1]], [[2, 1, 1]]], {
+        "2,1,1": kOneSide,
+        "2,1,2": kOneSide,
+        "1,1,1": kLit,
+        "1,1,2": kLit
+      }],
+      ...[undefined, kUnwindowedChunkSize].map((chunkSize): typeof cases[number] => [
+        `two sides, chunk size ${chunkSize}`,
+        [[[1, 0, 1]], [[2, 1, 1]], [[1, 1, 2]]],
+        { "2,1,2": 0, "2,1,1": kOneSide, "1,1,2": kOneSide, "1,1,1": kLit },
+        1,
+        chunkSize
+      ]),
+      ["a cutout", [[[1, 0, 1]], [[2, 1, 1], kCutout]], {
+        "2,1,1": kLit,
+        "2,1,2": kLit
+      }],
+      ["opposite corners", [[[1, 0, 1]], [[2, 1, 2]], [[0, 1, 0]]], {
+        "2,1,2": kOneSide,
+        "1,1,1": kOneSide
+      }],
+      ["a corner in another chunk", [[[3, 0, 3]], [[4, 1, 4]]], {
+        "4,1,4": kOneSide,
+        "3,1,3": kLit
+      }],
+      ["a partial face", [[[1, 0, 1], kSlab], [[2, 1, 1]]], {
+        "2,0,1": kLit,
+        "2,0.5,1": 106
+      }, 0]
+    ];
+    for (const [name, voxels, expected, axis = 1, chunkSize] of cases) {
+      const fixture = makeMeshFixture({
+        ambientOcclusion: true,
+        chunkSize,
+        blocks: [
+          makeBlockDef(kCutout, "cube", { alphaMode: "mask", alphaCutoff: 0.5 }),
+          makeBlockDef(kSlab, "slabBottom")
+        ]
+      });
+      for (const [position, blockId = CUBE_ID] of voxels) {
+        place(fixture, position, blockId);
+      }
+      const shades: Record<string, number> = {};
+      for (const geometry of [...buildChunk(fixture).values()].map(expandPulled)) {
+        const positions = geometry.getAttribute("position");
+        const normals = geometry.getAttribute("normal").array;
+        for (let index = 0; index < positions.count; index++) {
+          const [shade] = normals.slice((index * 4) + 3);
+          if (normals[(index * 4) + axis] === kLit) {
+            const corner = [positions.getX(index), positions.getY(index), positions.getZ(index)];
+            shades[String(corner)] = shade;
+          }
+          if (index % 4 === 0) {
+            const [a, b, c, d] = [3, 7, 11, 15].map((offset) => normals[(index * 4) + offset]);
+            assert.ok(a + c >= b + d, `${name}: quad split along its darker diagonal`);
+          }
+        }
+      }
+      for (const [corner, shade] of Object.entries(expected)) {
+        assert.equal(shades[corner], shade, `${name} at ${corner}`);
       }
     }
-    const top = shadedVertices(collectGeometries(fixture), kUp);
-    assert.deepEqual(shadesAt(top, [2, 1, 2]), [kOneSide]);
-    assert.deepEqual(shadesAt(top, [1, 1, 1]), [kOneSide]);
-  });
-
-  it("interpolates across a partial face", () => {
-    const fixture = makeFixture();
-    place(fixture, [1, 0, 1], kSlabId);
-    place(fixture, [2, 1, 1]);
-
-    const side = shadedVertices(collectGeometries(fixture), kPosX)
-      .filter(({ position }) => position[0] === 2);
-
-    assert.deepEqual(shadesAt(side, [2, 0, 1]), [kLit]);
-    assert.deepEqual(shadesAt(side, [2, 0.5, 1]), [106]);
-  });
-
-  it("samples occluders across a chunk corner", () => {
-    const fixture = makeFixture();
-    place(fixture, [3, 0, 3]);
-    place(fixture, [4, 1, 4]);
-
-    const top = shadedVertices(collectGeometries(fixture), kUp);
-
-    assert.deepEqual(shadesAt(top, [4, 1, 4]), [kOneSide]);
-    assert.deepEqual(shadesAt(top, [3, 1, 3]), [kLit]);
   });
 });
