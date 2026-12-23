@@ -5,240 +5,96 @@ import { describe, test } from "node:test";
 // Import Internal Dependencies
 import {
   AssetBatchLoadError,
-  type AssetLoadProgress
+  type AssetLoadBatch
 } from "../../src/index.ts";
 import {
   createCoordinator,
-  textReference as reference
+  FAREWELL,
+  GREETING
 } from "../helpers/coordinator.ts";
 
-function summarize(
-  progress: AssetLoadProgress
+function readState(
+  { status, completed, total }: AssetLoadBatch
 ) {
-  return {
-    ...progress,
-    record: progress.record.id.value
-  };
-}
-
-async function rejectWithoutError(): Promise<string> {
-  const reason: unknown = undefined;
-
-  throw reason;
+  return [status, completed, total];
 }
 
 describe("AssetLoadBatch", () => {
-  test("loads an explicit dependency snapshot", async() => {
-    const coordinator = createCoordinator(
-      async(record) => record.path.toString()
+  test("loads each distinct asset of its snapshot that is not ready", async(t) => {
+    const load = t.mock.fn(async() => "loaded");
+    const coordinator = createCoordinator(load);
+    const references = [GREETING, GREETING];
+
+    const first = coordinator.loadBatch(references);
+    references.push(FAREWELL);
+    assert.deepEqual(readState(first), ["loading", 0, 1]);
+    await first.done;
+    assert.deepEqual(readState(first), ["ready", 1, 1]);
+    assert.equal(coordinator.get(GREETING), "loaded");
+
+    const second = coordinator.loadBatch(references);
+    assert.deepEqual(readState(second), ["loading", 1, 2]);
+    await second.done;
+    assert.deepEqual(readState(second), ["ready", 2, 2]);
+    assert.equal(load.mock.callCount(), 2);
+
+    assert.deepEqual(readState(coordinator.loadBatch(references)), ["ready", 2, 2]);
+    assert.deepEqual(readState(coordinator.loadBatch([])), ["ready", 0, 0]);
+  });
+
+  test("overlapping batches share loads but not progress or failures", async(t) => {
+    const error = new Error("offline");
+    const load = t.mock.fn(async() => "loaded");
+    load.mock.mockImplementationOnce(() => Promise.reject(error), 1);
+    const coordinator = createCoordinator(load);
+    const progress: unknown[][] = [[], []];
+
+    const [ready, failed] = [[GREETING], [GREETING, FAREWELL]].map(
+      (references, index) => coordinator.loadBatch(references, {
+        onProgress: ({ record, ...rest }) => progress[index].push({
+          id: record.id.value,
+          ...rest
+        })
+      })
     );
-    const greeting = reference("greeting");
-    const handle = coordinator.request(greeting);
-
-    const batch = coordinator.loadBatch([greeting]);
-
-    assert.equal(batch.status, "loading");
-    assert.equal(batch.completed, 0);
-    assert.equal(batch.total, 1);
-
-    await batch.done;
-
-    assert.equal(batch.status, "ready");
-    assert.equal(batch.completed, 1);
-    assert.equal(handle.get(), "memory:greeting");
-  });
-
-  test("deduplicates repeated references inside one batch", async() => {
-    let loadCount = 0;
-    const coordinator = createCoordinator(async() => {
-      loadCount++;
-
-      return "loaded";
-    });
-    const greeting = reference("greeting");
-    const batch = coordinator.loadBatch([
-      greeting,
-      greeting
-    ]);
-
-    await batch.done;
-
-    assert.equal(batch.total, 1);
-    assert.equal(batch.completed, 1);
-    assert.equal(loadCount, 1);
-  });
-
-  test("snapshots references when the batch is created", async() => {
-    const coordinator = createCoordinator(async() => "loaded");
-    const dependencies = [
-      reference("greeting")
-    ];
-
-    const batch = coordinator.loadBatch(dependencies);
-    dependencies.push(reference("farewell"));
-    await batch.done;
-
-    assert.equal(batch.total, 1);
-  });
-
-  test("tracks overlapping batches independently", async() => {
-    const { promise, resolve } = Promise.withResolvers<string>();
-    let loadCount = 0;
-    const coordinator = createCoordinator(async() => {
-      loadCount++;
-
-      return promise;
-    });
-    const greeting = reference("greeting");
-
-    const first = coordinator.loadBatch([
-      greeting
-    ]);
-    const second = coordinator.loadBatch([
-      greeting
-    ]);
-    await Promise.resolve();
-
-    assert.equal(loadCount, 1);
-    assert.equal(first.completed, 0);
-    assert.equal(second.completed, 0);
-    resolve("loaded");
-
-    await Promise.all([
-      first.done,
-      second.done
-    ]);
-
-    assert.equal(first.completed, 1);
-    assert.equal(second.completed, 1);
-    assert.equal(first.status, "ready");
-    assert.equal(second.status, "ready");
-  });
-
-  test("includes ready assets in the initial completed count", async() => {
-    let loadCount = 0;
-    const coordinator = createCoordinator(async() => {
-      loadCount++;
-
-      return "loaded";
-    });
-    const greeting = reference("greeting");
-    await coordinator.load(greeting);
-
-    const batch = coordinator.loadBatch([
-      greeting
-    ]);
-
-    assert.equal(batch.status, "ready");
-    assert.equal(batch.completed, 1);
-    assert.equal(batch.total, 1);
-    await batch.done;
-    assert.equal(loadCount, 1);
-  });
-
-  test("completes an empty batch immediately", async() => {
-    const coordinator = createCoordinator(async() => "loaded");
-
-    const batch = coordinator.loadBatch([]);
-
-    assert.equal(batch.status, "ready");
-    assert.equal(batch.completed, 0);
-    assert.equal(batch.total, 0);
-    await batch.done;
-  });
-
-  test("keeps progress and failures local to their batch", async() => {
-    const unavailable = new Error("unavailable");
-    const coordinator = createCoordinator(async(record) => {
-      if (record.id.value === "farewell") {
-        throw unavailable;
-      }
-
-      return "loaded";
-    });
-    const successfulProgress: unknown[] = [];
-    const failedProgress: unknown[] = [];
-    const successful = coordinator.loadBatch(
-      [reference("greeting")],
-      {
-        onProgress(progress) {
-          successfulProgress.push(summarize(progress));
-        }
-      }
-    );
-    const failed = coordinator.loadBatch(
-      [reference("farewell")],
-      {
-        onProgress(progress) {
-          failedProgress.push(summarize(progress));
-        }
-      }
-    );
-
-    await successful.done;
+    await ready.done;
     await assert.rejects(failed.done, AssetBatchLoadError);
 
-    assert.equal(successful.status, "ready");
-    assert.equal(successful.failures.length, 0);
-    assert.deepEqual(successfulProgress, [
-      { record: "greeting", status: "ready", completed: 1, total: 1 }
+    assert.equal(load.mock.callCount(), 2);
+    assert.deepEqual(readState(ready), ["ready", 1, 1]);
+    assert.deepEqual(ready.failures, []);
+    assert.deepEqual(readState(failed), ["failed", 2, 2]);
+    assert.deepEqual(progress, [
+      [{ id: "greeting", status: "ready", completed: 1, total: 1 }],
+      [
+        { id: "greeting", status: "ready", completed: 1, total: 2 },
+        { id: "farewell", status: "failed", error, completed: 2, total: 2 }
+      ]
     ]);
-    assert.equal(failed.status, "failed");
-    assert.equal(failed.failures.length, 1);
-    assert.deepEqual(failedProgress, [
-      {
-        record: "farewell",
-        status: "failed",
-        error: unavailable,
-        completed: 1,
-        total: 1
-      }
-    ]);
-  });
 
-  test("retries a failed asset in a later batch", async() => {
-    let loadCount = 0;
-    const coordinator = createCoordinator(async() => {
-      loadCount++;
-      if (loadCount === 1) {
-        throw new Error("offline");
-      }
-
-      return "loaded";
-    });
-    const greeting = reference("greeting");
-    const failed = coordinator.loadBatch([
-      greeting
-    ]);
-    await assert.rejects(failed.done, AssetBatchLoadError);
-
-    const retried = coordinator.loadBatch([
-      greeting
-    ]);
+    const retried = coordinator.loadBatch([FAREWELL]);
     await retried.done;
-
-    assert.equal(retried.status, "ready");
-    assert.equal(retried.completed, 1);
-    assert.equal(loadCount, 2);
+    assert.deepEqual(readState(retried), ["ready", 1, 1]);
   });
 
   test("records a rejection without an error value", async() => {
-    const coordinator = createCoordinator(rejectWithoutError);
-    const batch = coordinator.loadBatch([
-      reference("greeting")
-    ]);
+    const coordinator = createCoordinator(async() => {
+      const reason: unknown = undefined;
 
-    await assert.rejects(
-      batch.done,
-      (error: unknown) => {
-        assert.ok(error instanceof AssetBatchLoadError);
-        assert.equal(error.failures.length, 1);
-        assert.equal(error.failures[0]?.error, undefined);
+      throw reason;
+    });
+    const batch = coordinator.loadBatch([GREETING]);
 
-        return true;
-      }
-    );
+    await assert.rejects(batch.done, (error: unknown) => {
+      assert.ok(error instanceof AssetBatchLoadError);
+      assert.deepEqual(error.failures, batch.failures);
+
+      return true;
+    });
     assert.equal(batch.status, "failed");
+    assert.equal(batch.failures.length, 1);
+    assert.equal(batch.failures[0].record.id.value, "greeting");
+    assert.equal(batch.failures[0].error, undefined);
   });
 
   test("rethrows progress callback errors outside the batch", async(t) => {
@@ -246,25 +102,17 @@ describe("AssetLoadBatch", () => {
     t.mock.method(globalThis, "queueMicrotask", (callback: () => void) => {
       queued.push(callback);
     });
-    const coordinator = createCoordinator(async() => "loaded");
     const progressError = new Error("progress failed");
-    let progressCount = 0;
-    const batch = coordinator.loadBatch(
-      [reference("greeting")],
-      {
-        onProgress() {
-          progressCount++;
-
-          throw progressError;
-        }
+    const batch = createCoordinator().loadBatch([GREETING], {
+      onProgress() {
+        throw progressError;
       }
-    );
+    });
 
     await batch.done;
 
     assert.equal(batch.status, "ready");
-    assert.equal(progressCount, 1);
     assert.equal(queued.length, 1);
-    assert.throws(() => queued[0]?.(), progressError);
+    assert.throws(queued[0], progressError);
   });
 });

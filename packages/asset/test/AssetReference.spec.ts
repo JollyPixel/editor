@@ -4,71 +4,49 @@ import { describe, test } from "node:test";
 
 // Import Internal Dependencies
 import {
-  AssetKindMismatchError,
   AssetReference,
   AssetType
 } from "../src/index.ts";
 
 // CONSTANTS
-const kModelAsset = new AssetType<unknown>("model");
+const kModelAsset = new AssetType("model");
 
 describe("AssetReference", () => {
   test("round-trips its persistent representation", () => {
-    const reference = new AssetReference(
-      "01JOLLYPIXELMODEL",
-      kModelAsset
-    );
+    const data = { id: "hero", kind: "model" };
+    const reference = AssetReference.parse(data, kModelAsset);
 
-    const restored = AssetReference.parse(
-      reference.toJSON(),
-      kModelAsset
-    );
-
-    assert.ok(restored.equals(reference));
-    assert.deepEqual(restored.toJSON(), {
-      id: "01JOLLYPIXELMODEL",
-      kind: "model"
-    });
+    assert.ok(reference.equals(new AssetReference("hero", kModelAsset)));
+    assert.deepEqual(reference.toJSON(), data);
   });
 
   test("equals compares id and type token", () => {
     const reference = new AssetReference("hero", kModelAsset);
 
-    assert.ok(!reference.equals(new AssetReference("villain", kModelAsset)));
-    assert.ok(
-      !reference.equals(new AssetReference("hero", new AssetType("audio")))
-    );
-    assert.ok(
-      !reference.equals(new AssetReference("hero", new AssetType("model")))
-    );
-  });
-
-  test("rejects malformed persisted references with a $ZodError", () => {
-    const cases: unknown[] = [
-      null,
-      [],
-      { kind: "model" },
-      { id: "hero" }
-    ];
-
-    for (const input of cases) {
-      assert.throws(
-        () => AssetReference.parse(input, kModelAsset),
-        { name: "$ZodError" }
-      );
+    for (const other of [
+      new AssetReference("villain", kModelAsset),
+      new AssetReference("hero", new AssetType("audio")),
+      new AssetReference("hero", new AssetType("model"))
+    ]) {
+      assert.ok(!reference.equals(other), JSON.stringify(other));
     }
   });
 
-  test("rejects persisted kinds that differ from the requested type", () => {
-    assert.throws(
-      () => AssetReference.parse(
-        {
-          id: "asset-id",
-          kind: "audio"
-        },
-        kModelAsset
-      ),
-      AssetKindMismatchError
-    );
+  test("rejects malformed data and another kind", () => {
+    const cases: Array<[input: unknown, name: string]> = [
+      [null, "$ZodError"],
+      [[], "$ZodError"],
+      [{ kind: "model" }, "$ZodError"],
+      [{ id: "hero" }, "$ZodError"],
+      [{ id: "hero", kind: "audio" }, "AssetKindMismatchError"]
+    ];
+
+    for (const [input, name] of cases) {
+      assert.throws(
+        () => AssetReference.parse(input, kModelAsset),
+        { name },
+        JSON.stringify(input)
+      );
+    }
   });
 });
