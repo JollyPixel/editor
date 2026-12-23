@@ -4,235 +4,113 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import path from "node:path";
 
 // Import Third-party Dependencies
 import type { ChokidarOptions } from "chokidar";
 
 // Import Internal Dependencies
-import type { AssetEntryType } from "#src/AssetSource.ts";
 import {
   FilesystemAssetWatcher,
   type FilesystemWatchHandle
 } from "#src/persistence/filesystem/FilesystemAssetWatcher.ts";
 import { FilesystemTree } from "#src/persistence/filesystem/FilesystemTree.ts";
 
-type FilesystemEvent =
-  | "add"
-  | "addDir"
-  | "change"
-  | "unlink"
-  | "unlinkDir";
-type FilesystemListener = (absolute: string) => void;
+// CONSTANTS
+const kRoot = path.resolve("workspace");
 
-class FakeWatchHandle implements FilesystemWatchHandle {
-  readonly listeners = new Map<FilesystemEvent | "ready", FilesystemListener>();
+class FakeWatchHandle extends EventEmitter implements FilesystemWatchHandle {
   closeCount = 0;
-  removeAllListenersCount = 0;
 
-  on(
-    event: FilesystemEvent | "ready",
-    listener: FilesystemListener
-  ): FilesystemWatchHandle {
-    this.listeners.set(event, listener);
-
-    return this;
-  }
-
-  removeAllListeners(): FilesystemWatchHandle {
-    this.removeAllListenersCount += 1;
-    this.listeners.clear();
-
-    return this;
-  }
-
-  close(): Promise<void> {
-    this.closeCount += 1;
-
-    return Promise.resolve();
-  }
-
-  emit(
-    event: FilesystemEvent | "ready",
-    absolute: string
-  ): void {
-    this.listeners.get(event)?.(absolute);
+  async close(): Promise<void> {
+    this.closeCount++;
   }
 }
 
-interface WatchHarness {
-  readonly handle: FakeWatchHandle;
-  readonly options: ChokidarOptions;
-  readonly watcher: FilesystemAssetWatcher;
-}
-
-function watchHarness(
-  root: string,
-  onChange: (
-    assetPath: string,
-    type: AssetEntryType
-  ) => void,
-  ignore: readonly string[] = [],
-  isTemporary: (name: string) => boolean = () => false,
-  onReady?: () => void
-): WatchHarness {
+function watchHarness() {
   const handle = new FakeWatchHandle();
-  let options: ChokidarOptions = {};
-  let started = false;
-  function watch(
-    watchedRoot: string,
-    watchedOptions: ChokidarOptions
-  ): FakeWatchHandle {
-    assert.strictEqual(watchedRoot, root);
-    options = watchedOptions;
-    started = true;
-
-    return handle;
-  }
+  const watched: [root: string, options: ChokidarOptions][] = [];
+  const changes: string[] = [];
   const watcher = new FilesystemAssetWatcher(
-    new FilesystemTree(root, {
-      ignore,
-      isTemporary
+    new FilesystemTree(kRoot, {
+      ignore: ["**/*.log"],
+      isTemporary: (name) => name.endsWith(".tmp")
     }),
-    onChange,
+    (assetPath, type) => changes.push(`${type}:${assetPath}`),
     {
-      onReady,
-      watch
+      onReady: () => changes.push("ready"),
+      watch: (...args) => {
+        watched.push(args);
+
+        return handle;
+      }
     }
   );
-  assert.strictEqual(started, true);
 
-  return {
-    handle,
-    options,
-    watcher
-  };
+  return { handle, watched, changes, watcher };
 }
 
 describe("FilesystemAssetWatcher", () => {
-  test("reports file events as root-relative POSIX file paths", () => {
-    const root = path.resolve("workspace");
-    const changes: string[] = [];
-    const { handle } = watchHarness(
-      root,
-      (assetPath, type) => changes.push(`${type}:${assetPath}`)
-    );
-    const absolute = path.join(root, "textures", "grass.png");
+  test("reports readiness, then file and folder events as POSIX paths", () => {
+    const { handle, changes } = watchHarness();
 
-    handle.emit("add", absolute);
-    handle.emit("change", absolute);
-    handle.emit("unlink", absolute);
-
-    assert.deepEqual(changes, [
-      "file:textures/grass.png",
-      "file:textures/grass.png",
-      "file:textures/grass.png"
-    ]);
-  });
-
-  test("reports folder events as root-relative POSIX folder paths", () => {
-    const root = path.resolve("workspace");
-    const changes: string[] = [];
-    const { handle } = watchHarness(
-      root,
-      (assetPath, type) => changes.push(`${type}:${assetPath}`)
-    );
-    const absolute = path.join(root, "textures", "empty");
-
-    handle.emit("addDir", absolute);
-    handle.emit("unlinkDir", absolute);
-    handle.emit("addDir", root);
+    assert.deepEqual(changes, []);
+    handle.emit("ready");
+    for (const event of ["add", "change", "unlink"]) {
+      handle.emit(event, path.join(kRoot, "textures", "grass.png"));
+    }
+    for (const event of ["addDir", "unlinkDir"]) {
+      handle.emit(event, path.join(kRoot, "textures", "empty"));
+    }
 
     assert.deepEqual(changes, [
+      "ready",
+      "file:textures/grass.png",
+      "file:textures/grass.png",
+      "file:textures/grass.png",
       "folder:textures/empty",
       "folder:textures/empty"
     ]);
   });
 
-  test("filters ignored paths and paths outside the root", () => {
-    const root = path.resolve("workspace");
-    const changes: string[] = [];
-    const { handle } = watchHarness(
-      root,
-      (assetPath) => changes.push(assetPath),
-      ["**/*.log"]
-    );
+  test("filters the root and ignored, outside or temporary paths", () => {
+    const { handle, changes } = watchHarness();
 
-    handle.emit("add", path.join(root, "debug.log"));
-    handle.emit("add", path.resolve(root, "..", "outside.png"));
-    handle.emit("add", path.join(root, "sprite.png"));
+    handle.emit("addDir", kRoot);
+    handle.emit("add", path.join(kRoot, "debug.log"));
+    handle.emit("add", path.resolve(kRoot, "..", "outside.png"));
+    handle.emit("add", path.join(kRoot, "sprite.png.tmp"));
+    handle.emit("unlink", path.join(kRoot, "sprite.png.tmp"));
 
-    assert.deepEqual(changes, ["sprite.png"]);
+    assert.deepEqual(changes, []);
   });
 
-  test("reports readiness once the initial scan is done", () => {
-    const root = path.resolve("workspace");
-    let ready = 0;
-    const { handle } = watchHarness(
-      root,
-      () => undefined,
-      [],
-      undefined,
-      () => ready++
-    );
+  test("configures initial events, stable writes and traversal ignores", () => {
+    const [[root, { ignored, ...options }]] = watchHarness().watched;
 
-    assert.strictEqual(ready, 0);
-    handle.emit("ready", root);
-
-    assert.strictEqual(ready, 1);
-  });
-
-  test("filters the temporary files of atomic writes", () => {
-    const root = path.resolve("workspace");
-    const changes: string[] = [];
-    const { handle } = watchHarness(
-      root,
-      (assetPath) => changes.push(assetPath),
-      [],
-      (name) => name.endsWith(".tmp")
-    );
-
-    handle.emit("add", path.join(root, "sprite.png.tmp"));
-    handle.emit("unlink", path.join(root, "sprite.png.tmp"));
-    handle.emit("change", path.join(root, "sprite.png"));
-
-    assert.deepEqual(changes, ["sprite.png"]);
-  });
-
-  test("configures initial events, stable writes, and traversal ignores", () => {
-    const root = path.resolve("workspace");
-    const { options } = watchHarness(
-      root,
-      () => undefined,
-      ["ignored/file.png"]
-    );
-
-    assert.strictEqual(options.persistent, true);
-    assert.strictEqual(options.ignoreInitial, true);
-    assert.strictEqual(options.followSymlinks, false);
-    assert.deepEqual(options.awaitWriteFinish, {
-      stabilityThreshold: 120,
-      pollInterval: 30
+    assert.strictEqual(root, kRoot);
+    assert.deepEqual(options, {
+      persistent: true,
+      ignoreInitial: true,
+      followSymlinks: false,
+      awaitWriteFinish: {
+        stabilityThreshold: 120,
+        pollInterval: 30
+      }
     });
-    assert.strictEqual(typeof options.ignored, "function");
-    if (typeof options.ignored !== "function") {
-      throw new Error("expected a Chokidar ignore function");
-    }
-    assert.strictEqual(options.ignored(root), false);
-    assert.strictEqual(
-      options.ignored(path.join(root, "ignored", "file.png")),
-      true
-    );
+    assert.ok(typeof ignored === "function");
+    assert.strictEqual(ignored(kRoot), false);
+    assert.strictEqual(ignored(path.join(kRoot, "a", "debug.log")), true);
   });
 
   test("closes the underlying watcher once", () => {
-    const root = path.resolve("workspace");
-    const { handle, watcher } = watchHarness(root, () => undefined);
+    const { handle, watcher } = watchHarness();
 
     watcher.close();
     watcher.close();
 
-    assert.strictEqual(handle.removeAllListenersCount, 1);
+    assert.deepEqual(handle.eventNames(), []);
     assert.strictEqual(handle.closeCount, 1);
   });
 });

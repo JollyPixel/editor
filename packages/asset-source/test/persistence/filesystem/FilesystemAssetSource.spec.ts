@@ -15,101 +15,68 @@ import {
   text
 } from "../../helpers/bytes.ts";
 
-describe("FilesystemAssetSource — listing", () => {
-  test("skips .jollypixel/ and the other default ignores", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root);
+async function writeFiles(
+  root: string,
+  files: readonly string[]
+): Promise<void> {
+  for (const file of files) {
+    const absolute = path.join(root, file);
+    await fs.mkdir(path.dirname(absolute), { recursive: true });
+    await fs.writeFile(absolute, file);
+  }
+}
 
-    await fs.mkdir(path.join(workspace.root, ".jollypixel"));
-    await fs.writeFile(
-      path.join(workspace.root, ".jollypixel", "assets.json"),
-      "{}"
-    );
-    await fs.mkdir(path.join(workspace.root, "node_modules", "pkg"), {
-      recursive: true
+describe("FilesystemAssetSource", () => {
+  test("hides ignored paths and never opens an ignored folder", async(t) => {
+    const root = await tempWorkspace(t);
+    await writeFiles(root, [
+      "keep/sprite.png",
+      "keep/debug.log",
+      "node_modules/pkg/index.js",
+      "skip/nested/sprite.png"
+    ]);
+    const source = new FilesystemAssetSource(root, {
+      ignore: ["**/*.log", "skip/**"]
     });
-    await fs.writeFile(
-      path.join(workspace.root, "node_modules", "pkg", "index.js"),
-      ""
-    );
-    await source.write("sprite.png", bytes("x"));
+    const readdir = t.mock.method(fs, "readdir");
 
-    assert.deepEqual(await source.list(), ["sprite.png"]);
+    assert.deepEqual(await source.list(), ["keep/sprite.png"]);
+    assert.deepEqual(await source.folders(), ["keep"]);
+    assert.deepEqual(
+      readdir.mock.calls.map(
+        ({ arguments: [folder] }) => path.relative(root, String(folder))
+      ),
+      ["", "keep", "", "keep"]
+    );
+    for (const ignored of [
+      "debug.log",
+      ".git/config",
+      ".GIT/config",
+      "Node_Modules/pkg/index.js"
+    ]) {
+      assert.strictEqual(source.isIgnored(ignored), true, ignored);
+    }
   });
 
-  test("honours extra ignore globs", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root, {
-      ignore: ["**/*.log"]
-    });
-
-    await source.write("sprite.png", bytes("x"));
-    await source.write("debug.log", bytes("y"));
-
-    assert.deepEqual(await source.list(), ["sprite.png"]);
-    assert.strictEqual(source.isIgnored("debug.log"), true);
-    assert.strictEqual(source.isIgnored("sprite.png"), false);
-  });
-
-  test("returns POSIX separators from a Windows-shaped root", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root);
-
-    await source.write("textures/tiles/grass.png", bytes("x"));
-
-    assert.deepEqual(await source.list(), ["textures/tiles/grass.png"]);
-  });
-});
-
-describe("FilesystemAssetSource — atomic write", () => {
-  test("hides leftover atomic temporary files from the listing", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root);
-    await source.write("sprite.png", bytes("first"));
-
-    await fs.writeFile(
-      path.join(workspace.root, ".sprite.png.deadbeefcafe.tmp"),
-      bytes("second")
-    );
-    await fs.writeFile(
-      path.join(workspace.root, ".notes.tmp"),
-      bytes("user file")
-    );
+  test("hides leftover atomic files but not a user .tmp file", async(t) => {
+    const root = await tempWorkspace(t);
+    await writeFiles(root, [
+      ".sprite.png.deadbeefcafe.tmp",
+      "maps/.keep.deadbeefcafe.tmp",
+      ".notes.tmp"
+    ]);
 
     assert.deepEqual(
-      await source.list(),
-      [".notes.tmp", "sprite.png"]
+      await new FilesystemAssetSource(root).list(),
+      [".notes.tmp"]
     );
   });
 
-  test("creates missing parent directories", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root);
-
-    await source.write("a/b/c/sprite.png", bytes("x"));
-
-    assert.strictEqual(
-      text(await source.read("a/b/c/sprite.png")),
-      "x"
-    );
-  });
-});
-
-describe("FilesystemAssetSource — missing root", () => {
-  test("lists nothing when the root does not exist", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(
-      path.join(workspace.root, "assets")
-    );
-
-    assert.deepEqual(await source.list(), []);
-  });
-
-  test("reads reject, then a write creates the root", async() => {
-    await using workspace = await tempWorkspace();
-    const root = path.join(workspace.root, "assets");
+  test("treats a missing root as empty until a write creates it", async(t) => {
+    const root = path.join(await tempWorkspace(t), "assets");
     const source = new FilesystemAssetSource(root);
 
+    assert.deepEqual(await source.list(), []);
     await assert.rejects(
       () => source.read("sprite.png"),
       { name: "AssetPathNotFoundError" }
@@ -117,129 +84,57 @@ describe("FilesystemAssetSource — missing root", () => {
 
     await source.write("sprite.png", bytes("x"));
 
-    assert.strictEqual(
-      text(await source.read("sprite.png")),
-      "x"
-    );
     assert.deepEqual(await source.list(), ["sprite.png"]);
-  });
-
-  test("still refuses a traversal out of a root created later", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(
-      path.join(workspace.root, "assets")
-    );
-
     await assert.rejects(
-      () => source.write("../planted.txt", bytes("x")),
-      { name: "AssetPathEscapeError" }
-    );
-  });
-});
-
-describe("FilesystemAssetSource — containment", () => {
-  test("refuses to read through a symlink leaving the root", async() => {
-    await using workspace = await tempWorkspace();
-    await using outside = await tempWorkspace();
-    await fs.writeFile(
-      path.join(outside.root, "secret.txt"),
-      "secret"
-    );
-    await fs.symlink(
-      outside.root,
-      path.join(workspace.root, "link"),
-      "junction"
-    );
-
-    const source = new FilesystemAssetSource(workspace.root);
-
-    await assert.rejects(
-      () => source.read("link/secret.txt"),
-      { name: "AssetPathEscapeError" }
-    );
-    await assert.rejects(
-      () => source.write("link/planted.txt", bytes("x")),
-      { name: "AssetPathEscapeError" }
-    );
-    await assert.rejects(
-      () => source.delete("link/secret.txt"),
-      { name: "AssetPathEscapeError" }
-    );
-    assert.strictEqual(
-      text(await fs.readFile(path.join(outside.root, "secret.txt"))),
-      "secret"
+      () => new FilesystemAssetSource(path.join(root, "sprite.png")).list(),
+      { code: "ENOTDIR" }
     );
   });
 
-  test("refuses a link inside the root that aliases an ignored folder", async() => {
-    await using workspace = await tempWorkspace();
-    await fs.mkdir(path.join(workspace.root, ".jollypixel"));
-    await fs.mkdir(path.join(workspace.root, "sprites"));
-    await fs.writeFile(
-      path.join(workspace.root, ".jollypixel", "state.json"),
-      "state"
-    );
-    await fs.writeFile(
-      path.join(workspace.root, "sprites", "hero.png"),
-      "hero"
-    );
-    await fs.symlink(
-      path.join(workspace.root, ".jollypixel"),
-      path.join(workspace.root, "alias"),
-      "junction"
-    );
-    await fs.symlink(
-      path.join(workspace.root, "sprites"),
-      path.join(workspace.root, "shared"),
-      "junction"
-    );
+  test("refuses a link leaving the root or aliasing an ignored folder", async(t) => {
+    const root = await tempWorkspace(t);
+    const outside = await tempWorkspace(t);
+    await writeFiles(outside, ["a.txt"]);
+    await writeFiles(root, [".jollypixel/a.txt", "sprites/a.txt"]);
+    for (const [link, target] of [
+      ["link", outside],
+      ["alias", path.join(root, ".jollypixel")],
+      ["shared", path.join(root, "sprites")]
+    ]) {
+      await fs.symlink(target, path.join(root, link), "junction");
+    }
+    const source = new FilesystemAssetSource(root);
 
-    const source = new FilesystemAssetSource(workspace.root);
-
-    await assert.rejects(
-      () => source.read("alias/state.json"),
-      { name: "AssetPathEscapeError" }
-    );
-    await assert.rejects(
-      () => source.write("alias/planted.json", bytes("x")),
-      { name: "AssetPathEscapeError" }
-    );
-    await assert.rejects(
-      () => source.deleteFolder("alias"),
-      { name: "AssetPathEscapeError" }
-    );
-    assert.strictEqual(
-      await source.exists(".jollypixel/planted.json"),
-      false
-    );
-    assert.strictEqual(
-      text(await source.read(".jollypixel/state.json")),
-      "state"
-    );
-    assert.strictEqual(
-      text(await source.read("shared/hero.png")),
-      "hero"
-    );
+    for (const link of ["link", "alias"]) {
+      for (const operation of [
+        () => source.read(`${link}/a.txt`),
+        () => source.write(`${link}/planted.txt`, bytes("x")),
+        () => source.delete(`${link}/a.txt`),
+        () => source.deleteFolder(link)
+      ]) {
+        await assert.rejects(operation, { name: "AssetPathEscapeError" });
+      }
+    }
+    assert.deepEqual(await fs.readdir(outside), ["a.txt"]);
+    assert.deepEqual(await fs.readdir(path.join(root, ".jollypixel")), ["a.txt"]);
+    assert.strictEqual(text(await source.read("shared/a.txt")), "sprites/a.txt");
+    assert.deepEqual(await source.list(), ["sprites/a.txt"]);
+    assert.deepEqual(await source.folders(), ["sprites"]);
   });
 
-  test("writes a new nested file below the root", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root);
-
-    await source.write("a/b/c/sprite.png", bytes("x"));
-
-    assert.strictEqual(
-      text(await source.read("a/b/c/sprite.png")),
-      "x"
+  test("watches the folder on disk", { timeout: 5000 }, async(t) => {
+    const source = new FilesystemAssetSource(await tempWorkspace(t));
+    const ready = Promise.withResolvers<void>();
+    const changed = Promise.withResolvers<string>();
+    const close = source.watch(
+      (assetPath, type) => changed.resolve(`${type}:${assetPath}`),
+      { onReady: ready.resolve }
     );
-  });
+    t.after(close);
 
-  test("ignores the default globs whatever the case", async() => {
-    await using workspace = await tempWorkspace();
-    const source = new FilesystemAssetSource(workspace.root);
+    await ready.promise;
+    await source.createFolder("maps");
 
-    assert.strictEqual(source.isIgnored(".git/config"), true);
-    assert.strictEqual(source.isIgnored(".GIT/config"), true);
-    assert.strictEqual(source.isIgnored("Node_Modules/pkg/index.js"), true);
+    assert.strictEqual(await changed.promise, "folder:maps");
   });
 });

@@ -16,7 +16,7 @@ import {
   writableAssetPath
 } from "#src/index.ts";
 
-describe("safeAssetPath", () => {
+describe("asset paths", () => {
   test("keeps a root-relative path and collapses inner segments", () => {
     for (const [input, expected] of [
       ["sprite.png", "sprite.png"],
@@ -25,177 +25,112 @@ describe("safeAssetPath", () => {
       ["textures/tiles/../grass.png", "textures/grass.png"],
       ["textures//grass.png", "textures/grass.png"]
     ]) {
-      const result = safeAssetPath(input);
-
-      assert.strictEqual(result.ok, true, input);
-      assert.strictEqual(result.val, expected, input);
+      assert.strictEqual(safeAssetPath(input).unwrap(), expected, input);
+      assert.strictEqual(normalizeAssetPath(input), expected, input);
     }
   });
 
   test("reports why a path is refused", () => {
-    for (const [input, reason] of [
-      ["", "empty"],
-      ["sprite\u0000.png", "invalid"],
-      ["sprite\n.png", "invalid"],
-      ["/etc/passwd", "absolute"],
-      ["\\\\server\\share\\a.png", "absolute"],
-      ["C:/Windows/win.ini", "absolute"],
-      ["..", "traversal"],
-      ["../secret.txt", "traversal"],
-      ["textures/../../secret.txt", "traversal"],
-      ["..\\secret.txt", "traversal"],
-      [".", "directory"],
-      ["textures/", "directory"],
-      ["./", "directory"],
-      ["textures/..", "directory"],
-      ["sprite.png:stream", "reserved"],
-      ["sprite.", "reserved"],
-      ["sprite ", "reserved"],
-      ["CON", "reserved"],
-      ["textures/nul.png", "reserved"],
-      ["aux/sprite.png", "reserved"],
-      ["JOLLYP~1/state.json", "reserved"],
-      ["textures/sprite~1.png", "reserved"]
-    ]) {
-      const result = safeAssetPath(input);
+    for (const [reason, inputs] of Object.entries({
+      empty: [""],
+      invalid: ["sprite\u0000.png", "sprite\n.png"],
+      absolute: ["/etc/passwd", "\\\\server\\share\\a.png", "C:/Windows/win.ini"],
+      traversal: ["..", "../a.txt", "textures/../../a.txt", "..\\a.txt"],
+      directory: [".", "textures/", "./", "textures/.."],
+      reserved: [
+        "sprite.png:stream",
+        "sprite.",
+        "sprite ",
+        "CON",
+        "textures/nul.png",
+        "aux/sprite.png",
+        "JOLLYP~1/state.json",
+        "textures/sprite~1.png"
+      ]
+    })) {
+      for (const input of inputs) {
+        const result = safeAssetPath(input);
 
-      assert.strictEqual(result.ok, false, input);
-      assert.strictEqual(result.val, reason, input);
+        assert.strictEqual(result.ok, false, input);
+        assert.strictEqual(result.val, reason, input);
+        assert.throws(
+          () => normalizeAssetPath(input),
+          { name: "AssetPathEscapeError", path: input, reason }
+        );
+      }
     }
   });
-});
 
-describe("normalizeAssetPath", () => {
-  test("throws an AssetPathEscapeError carrying the reason", () => {
-    assert.throws(
-      () => normalizeAssetPath("../secret.txt"),
-      (error: AssetPathEscapeError) => {
-        assert.strictEqual(error instanceof AssetPathEscapeError, true);
-        assert.strictEqual(error.path, "../secret.txt");
-        assert.strictEqual(error.reason, "traversal");
-
-        return true;
-      }
-    );
+  test("isStatePath matches the state directory whatever the case", () => {
+    for (const [input, expected] of [
+      [STATE_DIRECTORY, true],
+      [`${STATE_DIRECTORY}/state.json`, true],
+      [".JollyPixel/events.db", true],
+      ["jollypixel/state.json", false],
+      [".jollypixel-backup/state.json", false],
+      ["textures/.jollypixel/a.png", false]
+    ] as const) {
+      assert.strictEqual(isStatePath(input), expected, input);
+    }
   });
 
-  test("returns the normalized path", () => {
+  test("writableAssetPath refuses an unsafe, state or ignored path", () => {
+    const source = {
+      isIgnored: (path: string) => path.startsWith(".git/")
+    };
+
     assert.strictEqual(
-      normalizeAssetPath("textures\\grass.png"),
+      writableAssetPath(source, "textures\\grass.png").unwrap(),
       "textures/grass.png"
     );
-  });
-});
-
-describe("isStatePath", () => {
-  test("matches the state directory whatever the case", () => {
-    for (const input of [
-      STATE_DIRECTORY,
-      `${STATE_DIRECTORY}/state.json`,
-      ".JOLLYPIXEL/state.json",
-      ".JollyPixel/events.db"
-    ]) {
-      assert.strictEqual(isStatePath(input), true, input);
-    }
-  });
-
-  test("leaves a lookalike path alone", () => {
-    for (const input of [
-      "jollypixel/state.json",
-      ".jollypixel-backup/state.json",
-      "textures/.jollypixel/a.png"
-    ]) {
-      assert.strictEqual(isStatePath(input), false, input);
-    }
-  });
-});
-
-describe("writableAssetPath", () => {
-  const source = {
-    isIgnored: (path: string) => path.startsWith(".git/")
-  };
-
-  test("returns the normalized path of an unreserved input", () => {
-    const result = writableAssetPath(source, "textures\\grass.png");
-
-    assert.strictEqual(result.unwrap(), "textures/grass.png");
-  });
-
-  test("rejects an unsafe, state or ignored path with its reason", () => {
     for (const [input, reason] of [
       ["../secret.txt", "traversal"],
       [".JOLLYPIXEL/state.json", "reserved"],
       ["./.git/hooks/pre-commit", "reserved"],
       [".git\\config", "reserved"]
     ]) {
-      const result = writableAssetPath(source, input);
+      const { val } = writableAssetPath(source, input);
 
-      assert.strictEqual(result.ok, false, input);
-      assert.ok(result.val instanceof AssetPathEscapeError, input);
-      assert.strictEqual(result.val.path, input, input);
-      assert.strictEqual(result.val.reason, reason, input);
+      assert.ok(val instanceof AssetPathEscapeError, input);
+      assert.strictEqual(val.path, input);
+      assert.strictEqual(val.reason, reason, input);
     }
   });
 });
 
 describe("FolderSet", () => {
-  test("adding a folder adds its parents once", () => {
-    const folders = new FolderSet()
-      .add("maps/world")
-      .add("maps");
+  test("holds each folder with its parents, whatever the order", () => {
+    const folders = new FolderSet(["maps/world"])
+      .add("maps")
+      .addParents("tiles/a.json");
 
-    assert.deepEqual(folders.toJSON(), [
-      "maps",
-      "maps/world"
-    ]);
+    assert.deepEqual(folders.toJSON(), ["maps", "maps/world", "tiles"]);
+    assert.strictEqual(
+      folders.equals(new FolderSet(["tiles", "maps/world"])),
+      true
+    );
+    assert.strictEqual(folders.equals(new FolderSet(["maps/world"])), false);
+    assert.strictEqual(
+      folders.equals(new FolderSet(["maps/world", "other"])),
+      false
+    );
   });
 
-  test("addParents adds the folders above a path but not the path", () => {
-    const folders = new FolderSet().addParents("maps/world/a.json");
-
-    assert.deepEqual(folders.toJSON(), [
-      "maps",
-      "maps/world"
-    ]);
-  });
-
-  test("subtree lists the root and the folders under it, not lookalikes", () => {
-    const folders = new FolderSet([
-      "maps/world",
-      "mapsuffix",
-      "tiles"
-    ]);
-
-    assert.deepEqual(folders.subtree("maps"), [
-      "maps",
-      "maps/world"
-    ]);
-  });
-
-  test("prune removes the subtree folders holding none of the files", () => {
+  test("prune removes and returns the subtree folders holding no file", () => {
     const folders = new FolderSet([
       "maps/draft/deep",
       "maps/world",
       "mapsuffix"
     ]);
 
-    const pruned = folders.prune("maps", ["maps/world/a.json"]);
-
-    assert.deepEqual(pruned, [
-      "maps/draft",
-      "maps/draft/deep"
-    ]);
-    assert.deepEqual(folders.toJSON(), [
-      "maps",
-      "maps/world",
-      "mapsuffix"
-    ]);
-  });
-
-  test("equals compares contents regardless of insertion order", () => {
-    const left = new FolderSet(["a", "b"]);
-
-    assert.strictEqual(left.equals(new FolderSet(["b", "a"])), true);
-    assert.strictEqual(left.equals(new FolderSet(["a"])), false);
+    assert.deepEqual(
+      folders.subtree("maps"),
+      ["maps", "maps/draft", "maps/draft/deep", "maps/world"]
+    );
+    assert.deepEqual(
+      folders.prune("maps", ["maps/world/a.json"]),
+      ["maps/draft", "maps/draft/deep"]
+    );
+    assert.deepEqual(folders.toJSON(), ["maps", "maps/world", "mapsuffix"]);
   });
 });
