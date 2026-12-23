@@ -49,6 +49,10 @@ describe("Controls.Touchpad", () => {
     assert.equal(touchpad.isDown("secondary"), true);
     assert.deepEqual(touchpad.touchState(0).position, { x: 30, y: 30 });
     assert.deepEqual(touchpad.touchState(1).position, { x: 20, y: 20 });
+
+    canvas.dispatchTouchEvent("touchstart", [first]);
+    assert.deepEqual(touchpad.touchState(0).position, { x: 30, y: 30 });
+    assert.deepEqual(touchpad.touchState(2).position, { x: 10, y: 10 });
   });
 
   test("ignores touches beyond MaxTouches, and rejects their slot", () => {
@@ -91,13 +95,13 @@ describe("Controls.Touchpad", () => {
     assert.deepEqual(touchpad.viewportPosition(0), { x: (110 / 400) - 1, y: 1 - (110 / 300) });
   });
 
-  test("reset() releases every touch without an end, disconnect() ignores new ones", () => {
+  test("reset() releases every touch without an end", () => {
     const { input: { touchpad }, canvas } = createInputFixture();
+    touchpad.on("end", () => assert.fail("ended after a reset"));
     canvas.dispatchTouchEvent("touchstart", [createTouch(0, 10, 10)]);
     touchpad.update();
     touchpad.reset();
-    touchpad.disconnect();
-    canvas.dispatchTouchEvent("touchstart", [createTouch(1, 20, 20)]);
+    canvas.dispatchTouchEvent("touchend", [createTouch(0, 10, 10)]);
     touchpad.update();
 
     assert.deepEqual(touchpad.touchState(0), {
@@ -107,6 +111,32 @@ describe("Controls.Touchpad", () => {
       position: { x: 0, y: 0 }
     });
   });
+
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) {
+    test(`handles ${type} and prevents its default until disconnected`, () => {
+      const { input: { mouse, touchpad }, canvas } = createInputFixture();
+      mouse.disconnect();
+      const events: string[] = [];
+      for (const name of ["start", "move", "end"] as const) {
+        touchpad.on(name, () => events.push(name));
+      }
+      function dispatch() {
+        const { preventDefault } = canvas.dispatchTouchEvent(type, [createTouch(0, 10, 10)]);
+
+        return [preventDefault.mock.callCount(), events.splice(0).length];
+      }
+
+      canvas.dispatchTouchEvent("touchstart", [createTouch(0, 10, 10)]);
+      events.length = 0;
+      assert.deepEqual(dispatch(), [1, 1]);
+
+      canvas.dispatchTouchEvent("touchstart", [createTouch(0, 10, 10)]);
+      events.length = 0;
+      touchpad.disconnect();
+      assert.deepEqual(dispatch(), [0, 0]);
+      assert.equal(touchpad.isDown("primary"), true);
+    });
+  }
 
   test("counts the fingers on the canvas", () => {
     const { input: { touchpad }, canvas } = createInputFixture();

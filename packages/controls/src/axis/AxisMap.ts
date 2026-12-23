@@ -23,7 +23,6 @@ export class AxisMap<
 
   #axes: Map<TName, AxisState>;
   #states: AxisState[];
-  #zeroed = true;
 
   constructor(
     definition: AxisDefinition<TName>
@@ -51,23 +50,8 @@ export class AxisMap<
   update(
     input: InputDevices
   ): void {
-    const states = this.#states;
-
-    if (!this.enabled) {
-      if (this.#zeroed) {
-        return;
-      }
-      for (const state of states) {
-        state.value = 0;
-      }
-      this.#zeroed = true;
-
-      return;
-    }
-
-    this.#zeroed = false;
-    for (const state of states) {
-      state.value = state.axis.sample(input);
+    for (const state of this.#states) {
+      state.value = this.enabled ? state.axis.sample(input) : 0;
     }
   }
 
@@ -111,6 +95,5 @@ export class AxisMap<
       state.axis.resetSources();
       state.value = 0;
     }
-    this.#zeroed = true;
   }
 }

@@ -75,14 +75,9 @@ export class AliasedKeyInput implements InputCondition {
       released ||= keyboard.wasJustReleased(key);
     }
 
-    switch (this.state) {
-      case "pressed":
-        return pressed && !wasDown;
-      case "released":
-        return released && !isDown;
-      default:
-        return false;
-    }
+    return this.state === "pressed" ?
+      pressed && !wasDown :
+      released && !isDown;
   }
 
   reset(): void {

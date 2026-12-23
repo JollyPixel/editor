@@ -61,6 +61,15 @@ describe("Controls.AxisMap", () => {
     assert.equal(axes.value("forward"), 1);
   });
 
+  test("reset() resets the sources of every axis", (t) => {
+    const axes = { x: Axis.buttons("KeyD"), y: Axis.buttons("KeyW") };
+    const resets = Object.values(axes).map((axis) => t.mock.method(axis, "resetSources"));
+
+    new AxisMap(axes).reset();
+
+    assert.deepEqual(resets.map(({ mock }) => mock.callCount()), [1, 1]);
+  });
+
   test("vector2() and vector3() write into the target and return it", () => {
     const { input, keys } = createInputFixture();
     const axes = createAxisMap();

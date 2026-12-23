@@ -7,9 +7,10 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { InputCombination } from "../../src/combination/index.ts";
+import { AtomicInput } from "../../src/combination/conditions/index.ts";
 import { stubCondition } from "./Combination.fixture.ts";
 import { createInputFixture } from "../helpers/input.ts";
-import { isApplePlatform } from "../../src/platform.ts";
+import { mockPlatform } from "../helpers/globals.ts";
 
 describe("Controls.InputCombination", () => {
   test("isCombinedAction() only accepts a control followed by a known state", () => {
@@ -27,7 +28,7 @@ describe("Controls.InputCombination", () => {
     const { key, mouse, gamepad } = InputCombination;
     const conditions = {
       down: [key("KeyA", "down"), key("A.down"), mouse("left.down"), gamepad(0, 0, "down")],
-      pressed: [key("KeyA"), mouse("left"), gamepad(0, "A")],
+      pressed: [key("KeyA"), new AtomicInput("key", "KeyA"), mouse("left"), gamepad(0, "A")],
       released: [key("KeyA.released"), mouse("left", "released"), gamepad(0, "A", "released")]
     };
     function assertStates(expected: Record<keyof typeof conditions, boolean>) {
@@ -114,9 +115,13 @@ describe("Controls.InputCombination", () => {
     }
   });
 
-  test("Mod aliases Meta on Apple platforms and Control elsewhere", () => {
-    const { Mod, Meta, Control } = InputCombination;
+  for (const [platform, alias] of [["MacIntel", "Meta"], ["Win32", "Control"]] as const) {
+    test(`Mod aliases ${alias} on ${platform}`, async(t) => {
+      mockPlatform(t, platform);
+      const specifier = `../../src/combination/InputCombination.ts?${platform}`;
+      const fresh: { InputCombination: typeof InputCombination; } = await import(specifier);
 
-    assert.deepEqual(Mod.keys, (isApplePlatform() ? Meta : Control).keys);
-  });
+      assert.deepEqual(fresh.InputCombination.Mod.keys, InputCombination[alias].keys);
+    });
+  }
 });

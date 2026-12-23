@@ -25,11 +25,13 @@ export class CanvasAdapter extends EventTargetAdapter {
     type: TouchEventType,
     touches: Touch[]
   ) {
-    this.dispatch(type, {
+    const event = {
       type,
       changedTouches: touches,
-      target: this,
-      preventDefault: () => void 0
-    });
+      preventDefault: mock.fn()
+    };
+    this.dispatch(type, event);
+
+    return event;
   }
 }
