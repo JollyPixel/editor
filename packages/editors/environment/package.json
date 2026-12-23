@@ -22,11 +22,9 @@
     }
   },
   "scripts": {
-    "build": "tsc -b && node scripts/writePreferences.ts",
+    "build": "tsrs -b && node scripts/writePreferences.ts",
     "build:page": "vite build",
-    "build:watch": "pnpm run \"/^build:watch:/\"",
-    "build:watch:page": "vite build --watch",
-    "build:watch:lib": "tsc -b --watch",
+    "build:watch": "vite build --watch",
     "dev": "vite",
     "preview": "vite preview",
     "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.spec.ts\"",

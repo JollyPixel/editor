@@ -80,7 +80,7 @@ describe("AffectedWorkspaces.changed", () => {
   });
 
   it("selects everything when a shared file or folder changes", () => {
-    for (const file of ["package.json", "tsconfig/base.json", "scripts/workspace/tsc.ts"]) {
+    for (const file of ["package.json", "tsconfig/base.json", "scripts/workspace/tsrs.ts"]) {
       const affected = AffectedWorkspaces.changed(kWorkspaces, [file]);
 
       assert.deepEqual(names(affected), kEveryone, file);

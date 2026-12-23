@@ -11,7 +11,7 @@ import { Mutex } from "@openally/mutex";
 
 // Import Internal Dependencies
 import { ROOT_DIR } from "../workspace/root.ts";
-import { TSC_PATH } from "../workspace/tsc.ts";
+import { TSRS_PATH } from "../workspace/tsrs.ts";
 import { findCheckConfigs } from "./findCheckConfigs.ts";
 
 async function typecheck(
@@ -23,7 +23,7 @@ async function typecheck(
   const child = spawn(
     process.execPath,
     [
-      TSC_PATH,
+      TSRS_PATH,
       "--noEmit",
       "--composite",
       "false",

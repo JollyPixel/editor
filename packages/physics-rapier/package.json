@@ -14,8 +14,8 @@
     "#src/*": "./src/*"
   },
   "scripts": {
-    "prepublishOnly": "tsc -b",
-    "build": "tsc -b",
+    "prepublishOnly": "tsrs -b",
+    "build": "tsrs -b",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test",

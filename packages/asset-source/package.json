@@ -18,8 +18,8 @@
     }
   },
   "scripts": {
-    "prepublishOnly": "tsc -b",
-    "build": "tsc -b",
+    "prepublishOnly": "tsrs -b",
+    "build": "tsrs -b",
     "typecheck": "node ../../scripts/typecheck/run.ts .",
     "test-only": "node --import fake-indexeddb/auto --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test-types": "tstyche --tsconfig ./test/tsconfig.json",

@@ -54,7 +54,7 @@ The golem code lives in the asset package's `src/golem/`. Its entry, `src/golem/
     "golem": "./golem"
   },
   "scripts": {
-    "build": "tsc -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\""
+    "build": "tsrs -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\""
   }
 }
 ```

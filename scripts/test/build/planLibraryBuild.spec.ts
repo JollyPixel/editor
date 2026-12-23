@@ -8,8 +8,8 @@ import { planLibraryBuild } from "../../build/planLibraryBuild.ts";
 import { WorkspaceProject } from "../../workspace/WorkspaceProject.ts";
 
 // CONSTANTS
-const kTsc = "tsc -b";
-const kTscThenCopy = "tsc -b && node scripts/copy.ts";
+const kTsrs = "tsrs -b";
+const kTsrsThenCopy = "tsrs -b && node scripts/copy.ts";
 
 function project(
   name: string,
@@ -34,18 +34,18 @@ function waves(
 describe("planLibraryBuild", () => {
   it("compiles every library in one wave when no build has a post-build step", () => {
     assert.deepEqual(waves([
-      project("utils", kTsc),
-      project("ui", kTsc, ["utils"])
+      project("utils", kTsrs),
+      project("ui", kTsrs, ["utils"])
     ]), [["utils", "ui"]]);
   });
 
   it("runs a post-build step before the libraries that depend on it, directly or not", () => {
     const plan = [
-      project("scripting", kTscThenCopy),
-      project("runtime", kTsc, ["scripting"]),
-      project("backend", kTscThenCopy, ["runtime"]),
-      project("studio", kTsc, ["backend"]),
-      project("utils", kTsc)
+      project("scripting", kTsrsThenCopy),
+      project("runtime", kTsrs, ["scripting"]),
+      project("backend", kTsrsThenCopy, ["runtime"]),
+      project("studio", kTsrs, ["backend"]),
+      project("utils", kTsrs)
     ];
 
     assert.deepEqual(waves(plan), [["scripting", "utils"], ["runtime", "backend"], ["studio"]]);
@@ -59,32 +59,35 @@ describe("planLibraryBuild", () => {
 
   it("orders libraries through a workspace that is not one", () => {
     assert.deepEqual(waves([
-      project("scripting", kTscThenCopy),
+      project("scripting", kTsrsThenCopy),
       project("app", "vite build", ["scripting"]),
-      project("tools", kTsc, ["app"])
+      project("tools", kTsrs, ["app"])
     ]), [["scripting"], ["tools"]]);
   });
 
-  it("accepts the repository's explicit TypeScript 7 path, and skips other builds", () => {
+  it("compiles only the workspaces built with tsrs", () => {
     assert.deepEqual(waves([
-      project("scripting", "node ../../node_modules/typescript7/bin/tsc -b && node scripts/bundle.ts"),
+      project("scripting", "tsrs -b && node scripts/bundle.ts"),
       project("studio", "vite build"),
       project("bench", undefined)
     ]), [["scripting"]]);
   });
 
-  it("refuses a tsc build it would otherwise skip", () => {
-    assert.throws(
-      () => planLibraryBuild([project("ui", "rimraf dist && tsc -b")]),
-      /^Error: ui: write its build script as "tsc -b"/
-    );
+  it("refuses a compiler build it would otherwise skip", () => {
+    for (const build of ["tsc -b", "rimraf dist && tsrs -b"]) {
+      assert.throws(
+        () => planLibraryBuild([project("ui", build)]),
+        /^Error: ui: write its build script as "tsrs -b"/,
+        build
+      );
+    }
   });
 
   it("refuses a dependency cycle through a post-build step", () => {
     assert.throws(
       () => planLibraryBuild([
-        project("left", kTscThenCopy, ["right"]),
-        project("right", kTsc, ["left"])
+        project("left", kTsrsThenCopy, ["right"]),
+        project("right", kTsrs, ["left"])
       ]),
       { message: "dependency cycle through a post-build step: left, right" }
     );

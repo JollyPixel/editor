@@ -27,7 +27,7 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsrs -b",
     "typecheck": "node ../../scripts/typecheck/run.ts .",
     "test-only": "node --test \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",

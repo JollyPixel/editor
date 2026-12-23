@@ -12,7 +12,7 @@
   },
   "scripts": {
     "prepublishOnly": "pnpm run build",
-    "build": "tsc -b",
+    "build": "tsrs -b",
     "test-only": "node --test --test-isolation=none test/**/*.spec.ts",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test",

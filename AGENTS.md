@@ -63,6 +63,6 @@ they cannot check.
 ## Windows
 
 - To force a clean build, delete `tsconfig.tsbuildinfo` along with `dist/`, or
-  `tsc -b` emits nothing.
+  `tsrs -b` emits nothing.
 - Put a `git worktree` at a short path such as `D:/jpb`: deeper paths exceed
   the Windows path limit during `pnpm install`.

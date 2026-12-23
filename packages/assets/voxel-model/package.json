@@ -42,8 +42,8 @@
     }
   },
   "scripts": {
-    "prepublishOnly": "rimraf ./dist ./tsconfig.tsbuildinfo && tsc -b",
-    "build": "tsc -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\"",
+    "prepublishOnly": "rimraf ./dist ./tsconfig.tsbuildinfo && tsrs -b",
+    "build": "tsrs -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\"",
     "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test",

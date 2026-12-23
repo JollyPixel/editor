@@ -114,9 +114,9 @@ import { loadShader } from "@jolly-pixel/scripting/three";
 
 The `#linter`, `#outliner` and `#stripper` imports resolve to
 `dist/`, so tests need a build first. `src/types/scriptTypes.ts` is left out
-of the `tsc` project: only `scripts/bundleTypes.ts` writes
+of the `tsrs` project: only `scripts/bundleTypes.ts` writes
 `dist/types/scriptTypes.js`, with the built declaration files of every module
-`SCRIPT_IMPORTS` and `SHADER_IMPORTS` allow. A consumer's `tsc -b` therefore
+`SCRIPT_IMPORTS` and `SHADER_IMPORTS` allow. A consumer's `tsrs -b` therefore
 never writes over it:
 
 ```bash

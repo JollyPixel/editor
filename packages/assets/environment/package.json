@@ -30,7 +30,7 @@
     "golem": "./golem"
   },
   "scripts": {
-    "build": "tsc -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\"",
+    "build": "tsrs -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\"",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test-types": "tstyche --tsconfig ./test/tsconfig.json",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",

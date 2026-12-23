@@ -23,7 +23,7 @@
     "./scene": "./src/sceneComponents/index.ts"
   },
   "scripts": {
-    "prepublishOnly": "rimraf ./dist && tsc -b",
+    "prepublishOnly": "rimraf ./dist && tsrs -b",
     "build": "pnpm run typecheck && vite build",
     "build:watch": "vite build --watch",
     "dev": "vite",

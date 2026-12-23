@@ -19,7 +19,7 @@
   },
   "scripts": {
     "prepublishOnly": "pnpm run build",
-    "build": "tsc -b",
+    "build": "tsrs -b",
     "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.test.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "dev": "vite",
