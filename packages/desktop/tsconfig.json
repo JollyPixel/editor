@@ -13,6 +13,6 @@
     "src",
     "test",
     "scripts",
-    "*.ts"
+    "*.config.ts"
   ]
 }

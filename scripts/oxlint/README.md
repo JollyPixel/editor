@@ -34,6 +34,18 @@ oxlint's `RuleTester`.
 Empty `catch` blocks are allowed, since a comment can no longer explain them.
 Empty functions are allowed in `test/` and `bench/` for fakes.
 
+## Workspace overrides
+
+Rules that concern a single workspace, mostly its import boundaries, live in
+`packages/<name>/oxlint.overrides.ts`, which the root `oxlint.config.ts`
+imports. `restrictImports` builds a `no-restricted-imports` override.
+
+- Globs are relative to the repository root.
+- When several overrides set the same rule for a file, the last one wins and
+  replaces the others' options.
+- Never name the file `oxlint.config.ts`: oxlint would load it as a nested
+  config, which replaces the root one instead of extending it.
+
 ## `@openally` opt-in rules
 
 `oxlint.config.ts` also enables the opt-in rules of
