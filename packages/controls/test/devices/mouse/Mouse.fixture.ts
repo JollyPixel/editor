@@ -1,191 +1,79 @@
-// Import Node.js Dependencies
-import { mock } from "node:test";
-
 // Import Third-party Dependencies
 import { Window } from "happy-dom";
 
 // Import Internal Dependencies
-import { Mouse } from "../../../src/index.ts";
+import {
+  Mouse,
+  type LegacyWheelEvent
+} from "../../../src/index.ts";
 import { CanvasAdapter } from "../../mocks/canvas.ts";
 import { DocumentAdapter } from "../../mocks/document.ts";
 
 // CONSTANTS
-const kEmulatedBrowserWindow = new Window();
+const kWindow = new Window();
 
-export interface MouseEventData {
-  button?: number;
-  clientX?: number;
-  clientY?: number;
-  movementX?: number;
-  movementY?: number;
-  /**
-   * Simulates an environment that does not expose offsetX/offsetY.
-   */
-  omitOffsets?: boolean;
-}
-
-export interface WheelEventData {
-  wheelDelta?: number;
-  wheelDeltaX?: number;
-  wheelDeltaY?: number;
-  detail?: number;
-  deltaX?: number;
-  deltaMode?: number;
-  ctrlKey?: boolean;
-  shiftKey?: boolean;
-  timeStamp?: number;
-}
+export type WheelEventData = Partial<LegacyWheelEvent>;
 
 export class MouseCanvasAdapter extends CanvasAdapter {
-  rect = { left: 0, top: 0 };
-  pointerLockElement: any = null;
-  boundingClientRectCalls = 0;
-
-  getBoundingClientRect() {
-    this.boundingClientRectCalls++;
-
-    return this.rect;
-  }
-
   dispatchMouseEvent(
     type: "mousedown" | "mouseup" | "mousemove" | "dblclick",
-    eventData: MouseEventData = {}
+    eventData: Partial<MouseEvent> = {}
   ) {
-    const listeners = this.listeners.get(type) ?? new Set();
-    const event = new kEmulatedBrowserWindow.MouseEvent(type, {
-      button: eventData.button ?? 0,
-      clientX: eventData.clientX ?? 0,
-      clientY: eventData.clientY ?? 0,
-      movementX: eventData.movementX ?? 0,
-      movementY: eventData.movementY ?? 0,
-      bubbles: true,
-      cancelable: true
-    });
+    const { clientX = 0, clientY = 0 } = eventData;
 
-    Object.defineProperty(event, "target", {
-      value: this,
-      writable: false
+    return this.#dispatchCancelable(type, {
+      target: this,
+      button: 0,
+      clientX,
+      clientY,
+      movementX: 0,
+      movementY: 0,
+      offsetX: clientX - this.rect.left,
+      offsetY: clientY - this.rect.top,
+      ...eventData
     });
-
-    Object.defineProperty(event, "offsetX", {
-      value: eventData.omitOffsets ?
-        undefined :
-        (eventData.clientX ?? 0) - this.rect.left,
-      writable: false
-    });
-    Object.defineProperty(event, "offsetY", {
-      value: eventData.omitOffsets ?
-        undefined :
-        (eventData.clientY ?? 0) - this.rect.top,
-      writable: false
-    });
-
-    listeners.forEach((listener) => listener(event));
-
-    return event;
   }
 
   dispatchWheelEvent(
-    eventData: WheelEventData = {}
+    eventData: WheelEventData
   ) {
-    const listeners = this.listeners.get("wheel") ?? new Set();
-    const event = new kEmulatedBrowserWindow.WheelEvent("wheel", {
-      deltaX: eventData.deltaX ?? 0,
-      deltaMode: eventData.deltaMode ?? 0,
-      bubbles: true,
-      cancelable: true
+    return this.#dispatchCancelable("wheel", {
+      deltaX: 0,
+      deltaMode: 0,
+      ctrlKey: false,
+      shiftKey: false,
+      timeStamp: 0,
+      ...eventData
     });
-
-    Object.defineProperty(event, "ctrlKey", {
-      value: eventData.ctrlKey ?? false,
-      writable: false
-    });
-    Object.defineProperty(event, "shiftKey", {
-      value: eventData.shiftKey ?? false,
-      writable: false
-    });
-    Object.defineProperty(event, "timeStamp", {
-      value: eventData.timeStamp ?? 0,
-      writable: false
-    });
-
-    Object.defineProperty(event, "wheelDelta", {
-      value: eventData.wheelDelta ?? 0,
-      writable: false
-    });
-    Object.defineProperty(event, "wheelDeltaX", {
-      value: eventData.wheelDeltaX ?? 0,
-      writable: false
-    });
-    Object.defineProperty(event, "wheelDeltaY", {
-      value: eventData.wheelDeltaY ?? eventData.wheelDelta ?? 0,
-      writable: false
-    });
-    Object.defineProperty(event, "detail", {
-      value: eventData.detail ?? 0,
-      writable: false
-    });
-
-    listeners.forEach((listener) => listener(event));
-  }
-}
-
-export class MouseDocumentAdapter extends DocumentAdapter {
-  override exitPointerLock = mock.fn();
-  override pointerLockElement: any = null;
-
-  dispatchMouseEvent(
-    type: "mousemove" | "mouseup",
-    eventData: MouseEventData = {}
-  ) {
-    const event = new kEmulatedBrowserWindow.MouseEvent(type, {
-      button: eventData.button ?? 0,
-      clientX: eventData.clientX ?? 0,
-      clientY: eventData.clientY ?? 0,
-      bubbles: true,
-      cancelable: true
-    });
-
-    this.replay(type, event);
   }
 
-  replay(
+  #dispatchCancelable(
     type: string,
-    event: unknown
+    properties: object
   ) {
-    const listeners = this.listeners.get(type) ?? new Set();
+    const event = new kWindow.Event(type, { cancelable: true });
+    for (const [name, value] of Object.entries(properties)) {
+      Object.defineProperty(event, name, { value });
+    }
+    this.dispatch(type, event);
 
-    listeners.forEach((listener) => listener(event as any));
-  }
-
-  dispatchEvent(
-    type: "pointerlockchange" | "pointerlockerror"
-  ) {
-    const listeners = this.listeners.get(type) ?? new Set();
-    const event = new kEmulatedBrowserWindow.Event(type);
-
-    listeners.forEach((listener) => listener(event));
+    return event;
   }
 }
 
-export interface MouseFixture {
-  mouse: Mouse;
-  canvas: MouseCanvasAdapter;
-  documentAdapter: MouseDocumentAdapter;
-}
-
-export function createConnectedMouseFixture(): MouseFixture {
+export function createConnectedMouseFixture() {
   const canvas = new MouseCanvasAdapter();
-  const documentAdapter = new MouseDocumentAdapter();
-  const mouse = new Mouse({
-    canvas,
-    documentAdapter
-  });
+  const documentAdapter = new DocumentAdapter();
+  const mouse = new Mouse({ canvas, documentAdapter });
   mouse.connect();
 
   return {
     mouse,
     canvas,
-    documentAdapter
+    documentAdapter,
+    changePointerLock(element: unknown) {
+      documentAdapter.pointerLockElement = element;
+      documentAdapter.dispatch("pointerlockchange", {});
+    }
   };
 }

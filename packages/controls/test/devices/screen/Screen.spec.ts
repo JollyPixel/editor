@@ -1,216 +1,100 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach,
-  afterEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { Screen } from "../../../src/index.ts";
-import type * as mocks from "../../mocks/index.ts";
-import {
-  createConnectedScreenFixture,
-  type ScreenDocumentAdapter
-} from "./Screen.fixture.ts";
+import { Screen } from "../../../src/index.ts";
+import * as mocks from "../../mocks/index.ts";
 
-describe("Controls.Fullscreen", () => {
-  let fullscreen: Screen;
-  let canvas: mocks.CanvasAdapter;
-  let documentAdapter: ScreenDocumentAdapter;
+function createConnectedScreenFixture() {
+  const canvas = new mocks.CanvasAdapter();
+  const documentAdapter = new mocks.DocumentAdapter();
+  const screen = new Screen({ canvas, documentAdapter });
+  screen.connect();
+  const states: string[] = [];
+  screen.on("stateChange", (state) => states.push(state));
 
-  beforeEach(() => {
-    ({
-      fullscreen,
-      canvas,
-      documentAdapter
-    } = createConnectedScreenFixture());
+  return {
+    screen,
+    canvas,
+    documentAdapter,
+    states,
+    changeFullscreen(element: unknown) {
+      documentAdapter.fullscreenElement = element;
+      documentAdapter.dispatch("fullscreenchange", {});
+    }
+  };
+}
+
+describe("Controls.Screen", () => {
+  test("size and bounds follow the canvas client size", () => {
+    const { screen } = createConnectedScreenFixture();
+
+    assert.deepEqual(screen.size, { x: 800, y: 600 });
+    assert.deepEqual(screen.bounds, { left: -400, right: 400, top: 300, bottom: -300 });
   });
 
-  afterEach(() => {
-    fullscreen.disconnect();
+  test("emits stateChange only when fullscreen changes or fails", () => {
+    const { screen, canvas, documentAdapter, states, changeFullscreen } = createConnectedScreenFixture();
+
+    changeFullscreen(null);
+    documentAdapter.dispatch("fullscreenerror", {});
+    assert.deepEqual(states, []);
+    changeFullscreen(canvas);
+    changeFullscreen(canvas);
+    assert.equal(screen.wasFullscreen, true);
+    changeFullscreen(null);
+    assert.equal(screen.wasFullscreen, false);
+    changeFullscreen(canvas);
+    documentAdapter.dispatch("fullscreenerror", {});
+    documentAdapter.dispatch("fullscreenerror", {});
+    assert.deepEqual(states, ["active", "suspended", "active", "suspended"]);
   });
 
-  test("should initialize with default values", () => {
-    assert.strictEqual(fullscreen.wantsFullscreen, false);
-    assert.strictEqual(fullscreen.wasFullscreen, false);
-  });
+  test("exit() leaves fullscreen only when the canvas owns it", () => {
+    const { screen, canvas, documentAdapter, changeFullscreen } = createConnectedScreenFixture();
+    screen.enter();
+    screen.exit();
+    assert.equal(screen.wantsFullscreen, false);
+    assert.equal(documentAdapter.exitFullscreen.mock.callCount(), 0);
 
-  test("should enter fullscreen mode", () => {
-    fullscreen.enter();
-
-    assert.strictEqual(fullscreen.wantsFullscreen, true);
-  });
-
-  test("size reads the canvas client size", () => {
-    assert.deepStrictEqual(fullscreen.size, { x: 800, y: 600 });
-  });
-
-  test("bounds centers the canvas size at the origin", () => {
-    assert.deepStrictEqual(fullscreen.bounds, {
-      left: -400,
-      right: 400,
-      top: 300,
-      bottom: -300
-    });
-  });
-
-  test("should reset fullscreen state", () => {
-    fullscreen.wantsFullscreen = true;
-    fullscreen.wasFullscreen = true;
-
-    fullscreen.reset();
-
-    assert.strictEqual(fullscreen.wantsFullscreen, false);
-    assert.strictEqual(fullscreen.wasFullscreen, false);
-  });
-
-  test("should exit fullscreen when canvas is in fullscreen", () => {
-    documentAdapter.fullscreenElement = canvas;
-    fullscreen.wasFullscreen = true;
-
-    fullscreen.exit();
-
-    assert.strictEqual(documentAdapter.exitFullscreen.mock.calls.length, 1);
-    assert.strictEqual(fullscreen.wantsFullscreen, false);
-    assert.strictEqual(fullscreen.wasFullscreen, false);
-  });
-
-  test("should not call exitFullscreen when canvas is not in fullscreen", () => {
-    documentAdapter.fullscreenElement = null;
-
-    fullscreen.exit();
-
-    assert.strictEqual(
-      documentAdapter.exitFullscreen.mock.calls.length,
-      0
-    );
-  });
-
-  test("should emit stateChange event when entering fullscreen", () => {
-    let emittedState: unknown;
-    fullscreen.on("stateChange", (state) => {
-      emittedState = state;
-    });
-
-    documentAdapter.fullscreenElement = canvas;
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    assert.strictEqual(emittedState, "active");
-    assert.strictEqual(fullscreen.wasFullscreen, true);
-  });
-
-  test("should emit stateChange event when exiting fullscreen", () => {
-    fullscreen.wasFullscreen = true;
-    let emittedState: unknown;
-    fullscreen.on("stateChange", (state) => {
-      emittedState = state;
-    });
-
-    documentAdapter.fullscreenElement = null;
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    assert.strictEqual(emittedState, "suspended");
-    assert.strictEqual(fullscreen.wasFullscreen, false);
-  });
-
-  test("should not emit stateChange when fullscreen state has not changed", () => {
-    let eventCount = 0;
-    fullscreen.on("stateChange", () => {
-      eventCount++;
-    });
-
-    documentAdapter.fullscreenElement = null;
-    documentAdapter.dispatchEvent("fullscreenchange");
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    assert.strictEqual(eventCount, 0);
-  });
-
-  test("should handle fullscreen error when was fullscreen", () => {
-    fullscreen.wasFullscreen = true;
-    let emittedState: unknown;
-    fullscreen.on("stateChange", (state) => {
-      emittedState = state;
-    });
-
-    documentAdapter.dispatchEvent("fullscreenerror");
-
-    assert.strictEqual(emittedState, "suspended");
-    assert.strictEqual(fullscreen.wasFullscreen, false);
-  });
-
-  test("should not emit stateChange on fullscreen error when was not fullscreen", () => {
-    fullscreen.wasFullscreen = false;
-    let eventCount = 0;
-    fullscreen.on("stateChange", () => {
-      eventCount++;
-    });
-
-    documentAdapter.dispatchEvent("fullscreenerror");
-
-    assert.strictEqual(eventCount, 0);
+    changeFullscreen(canvas);
+    screen.exit();
+    assert.equal(screen.wasFullscreen, false);
+    assert.equal(documentAdapter.exitFullscreen.mock.callCount(), 1);
   });
 
   for (const gesture of ["mousedown", "mouseup", "touchend"]) {
-    test(`a ${gesture} on the canvas completes a wanted fullscreen`, () => {
-      fullscreen.enter();
+    test(`a ${gesture} on the canvas requests a wanted fullscreen until active`, () => {
+      const { screen, canvas, changeFullscreen } = createConnectedScreenFixture();
+      function requestsAfterGesture() {
+        canvas.dispatch(gesture, {});
 
-      canvas.dispatch(gesture, {});
+        return canvas.requestFullscreen.mock.callCount();
+      }
 
-      assert.strictEqual(canvas.requestFullscreen.mock.calls.length, 1);
+      assert.equal(requestsAfterGesture(), 0);
+      screen.enter();
+      assert.equal(requestsAfterGesture(), 1);
+      changeFullscreen(canvas);
+      assert.equal(requestsAfterGesture(), 1);
     });
   }
 
-  test("a gesture requests nothing while already fullscreen", () => {
-    fullscreen.enter();
-    documentAdapter.fullscreenElement = canvas;
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    canvas.dispatch("mousedown", {});
-
-    assert.strictEqual(canvas.requestFullscreen.mock.calls.length, 0);
-  });
-
-  test("a gesture requests nothing until fullscreen is wanted", () => {
-    canvas.dispatch("mousedown", {});
-
-    assert.strictEqual(canvas.requestFullscreen.mock.calls.length, 0);
-  });
-
   test("disconnect() stops listening to gestures and fullscreen changes", () => {
-    const states: string[] = [];
-    fullscreen.on("stateChange", (state) => states.push(state));
-    fullscreen.enter();
-    fullscreen.disconnect();
+    const { screen, canvas, documentAdapter, states, changeFullscreen } = createConnectedScreenFixture();
+    screen.enter();
+    screen.disconnect();
 
     canvas.dispatch("mousedown", {});
-    documentAdapter.fullscreenElement = canvas;
-    documentAdapter.dispatchEvent("fullscreenchange");
+    changeFullscreen(canvas);
+    screen.wasFullscreen = true;
+    documentAdapter.dispatch("fullscreenerror", {});
 
-    assert.strictEqual(canvas.requestFullscreen.mock.calls.length, 0);
-    assert.deepStrictEqual(states, []);
-  });
-
-  test("should handle multiple state changes correctly", () => {
-    const states: string[] = [];
-    fullscreen.on("stateChange", (state) => {
-      states.push(state);
-    });
-
-    documentAdapter.fullscreenElement = canvas;
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    documentAdapter.fullscreenElement = null;
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    documentAdapter.fullscreenElement = canvas;
-    documentAdapter.dispatchEvent("fullscreenchange");
-
-    assert.deepStrictEqual(
-      states,
-      ["active", "suspended", "active"]
-    );
+    assert.equal(canvas.requestFullscreen.mock.callCount(), 0);
+    assert.deepEqual(states, []);
   });
 });

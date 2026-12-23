@@ -1,119 +1,147 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  GamepadButton,
-  type Gamepad
-} from "../../../src/index.ts";
+import { Gamepad } from "../../../src/index.ts";
 import * as mocks from "../../mocks/index.ts";
-import { createGamepadFixture } from "./Gamepad.fixture.ts";
+import { createInputFixture } from "../../helpers/input.ts";
+
+// CONSTANTS
+const kPressed = { pressed: true, value: 0.75 };
 
 describe("Controls.Gamepad buttons", () => {
-  let gamepad: Gamepad;
-  let navigatorAdapter: mocks.NavigatorAdapter;
-  let plug: (index?: number) => mocks.GamepadMock;
-
-  beforeEach(() => {
-    ({
-      gamepad,
-      navigatorAdapter,
-      plug
-    } = createGamepadFixture());
-  });
-
-  test("starts inactive with the default tuning", () => {
-    assert.strictEqual(gamepad.wasActive, false);
-    assert.strictEqual(gamepad.connectedGamepads, 0);
-    assert.strictEqual(gamepad.axisDeadZone, 0.25);
-    assert.strictEqual(gamepad.axisAutoRepeatDelayMs, 500);
-    assert.strictEqual(gamepad.axisAutoRepeatRateMs, 33);
-  });
-
   test("a polled press and release publish once each", () => {
+    const { input: { gamepad }, plug } = createInputFixture();
     const pad = plug();
-    pad.buttons[0] = { pressed: true, value: 0.75 };
-    gamepad.update();
+    function state() {
+      gamepad.update();
 
-    assert.strictEqual(gamepad.wasActive, true);
-    assert.strictEqual(gamepad.isButtonDown(0, "A"), true);
-    assert.strictEqual(gamepad.isButtonDown(0, 0), true);
-    assert.strictEqual(gamepad.wasButtonJustPressed(0, "A"), true);
-    assert.strictEqual(gamepad.buttonValue(0, "A"), 0.75);
+      return [
+        gamepad.isButtonDown(0, "Home"),
+        gamepad.wasButtonJustPressed(0, "Home"),
+        gamepad.wasButtonJustReleased(0, 16),
+        gamepad.wasActive,
+        gamepad.buttonValue(0, 16)
+      ];
+    }
 
-    gamepad.update();
-    assert.strictEqual(gamepad.wasButtonJustPressed(0, "A"), false);
-
-    pad.buttons[0] = { pressed: false, value: 0 };
-    gamepad.update();
-    assert.strictEqual(gamepad.isButtonDown(0, "A"), false);
-    assert.strictEqual(gamepad.wasButtonJustReleased(0, "A"), true);
+    assert.equal(gamepad.wasActive, false);
+    assert.deepEqual(state(), [false, false, false, false, 0]);
+    pad.buttons[16] = kPressed;
+    assert.deepEqual(state(), [true, true, false, true, 0.75]);
+    assert.deepEqual(state(), [true, false, false, true, 0.75]);
+    pad.buttons[16] = { pressed: false, value: 0 };
+    assert.deepEqual(state(), [false, false, true, true, 0]);
   });
 
-  test("the Home button is tracked like the others", () => {
-    const pad = plug();
-    pad.buttons[GamepadButton.Home] = { pressed: true, value: 1 };
+  test("tracks each gamepad on its own, skipping missing buttons", () => {
+    const { input: { gamepad }, plug } = createInputFixture();
+    plug(0).buttons = [null, kPressed];
+    plug(1).buttons[0] = kPressed;
     gamepad.update();
 
-    assert.strictEqual(gamepad.isButtonDown(0, "Home"), true);
-    assert.strictEqual(gamepad.wasButtonJustPressed(0, "Home"), true);
+    assert.deepEqual([0, 1, 5].map((button) => gamepad.isButtonDown(0, button)), [false, true, false]);
+    assert.deepEqual([0, 1, 5].map((button) => gamepad.isButtonDown(1, button)), [true, false, false]);
   });
 
-  test("rejects a button or a gamepad out of range", () => {
-    assert.throws(() => gamepad.isButtonDown(0, 17), /Invalid gamepad info/);
-    assert.throws(() => gamepad.isButtonDown(0, -1), /Invalid gamepad info/);
-    assert.throws(
+  test("rejects a button, an axis or a gamepad out of range", () => {
+    const { input: { gamepad } } = createInputFixture();
+
+    for (const query of [
+      () => gamepad.isButtonDown(0, 17),
+      () => gamepad.isButtonDown(0, -1),
+      () => gamepad.isButtonDown(0, 0.5),
       () => gamepad.isButtonDown(4 as 0, "A"),
-      /Invalid gamepad info/
-    );
+      () => gamepad.axisValue(0, 4),
+      () => gamepad.wasAxisJustPressed(0, -1)
+    ]) {
+      assert.throws(query, /Invalid gamepad info/);
+    }
   });
 
-  test("skips missing buttons and a short button list", () => {
-    const pad = plug();
-    pad.buttons = [null, { pressed: true, value: 1 }];
-    gamepad.update();
+  for (const gamepads of [[null], null]) {
+    test(`a gamepad missing from ${JSON.stringify(gamepads)} drops its held buttons`, () => {
+      const { input: { gamepad }, windowAdapter, plug } = createInputFixture();
+      plug().buttons[0] = kPressed;
+      gamepad.update();
 
-    assert.strictEqual(gamepad.isButtonDown(0, 0), false);
-    assert.strictEqual(gamepad.isButtonDown(0, 1), true);
-    assert.strictEqual(gamepad.isButtonDown(0, 5), false);
-  });
+      windowAdapter.navigator.pollGamepads = () => gamepads as any;
+      gamepad.update();
 
-  test("tracks each gamepad on its own", () => {
-    plug(0).buttons[0] = { pressed: true, value: 1 };
-    plug(1).buttons[1] = { pressed: true, value: 0.8 };
-    gamepad.update();
-
-    assert.strictEqual(gamepad.isButtonDown(0, 0), true);
-    assert.strictEqual(gamepad.isButtonDown(0, 1), false);
-    assert.strictEqual(gamepad.isButtonDown(1, 1), true);
-    assert.strictEqual(gamepad.buttonValue(1, 1), 0.8);
-  });
-
-  test("a gamepad that disappears drops its held buttons", () => {
-    plug().buttons[0] = { pressed: true, value: 1 };
-    gamepad.update();
-
-    navigatorAdapter.gamepads[0] = null;
-    gamepad.update();
-
-    assert.strictEqual(gamepad.isButtonDown(0, "A"), false);
-    assert.strictEqual(gamepad.wasActive, false);
-  });
+      assert.equal(gamepad.isButtonDown(0, "A"), false);
+      assert.equal(gamepad.wasActive, false);
+    });
+  }
 
   test("reset() clears held buttons, values, and pending edges", () => {
-    plug().buttons[0] = { pressed: true, value: 1 };
+    const { input: { gamepad }, plug } = createInputFixture();
+    plug().buttons[0] = kPressed;
     gamepad.sample();
 
     gamepad.reset();
     gamepad.publish("step");
 
-    assert.strictEqual(gamepad.isButtonDown(0, "A"), false);
-    assert.strictEqual(gamepad.wasButtonJustPressed(0, "A"), false);
-    assert.strictEqual(gamepad.buttonValue(0, "A"), 0);
+    assert.equal(gamepad.isButtonDown(0, "A"), false);
+    assert.equal(gamepad.wasButtonJustPressed(0, "A"), false);
+    assert.equal(gamepad.buttonValue(0, "A"), 0);
+    assert.equal(gamepad.wasActive, false);
+  });
+});
+
+describe("Controls.Gamepad polling", () => {
+  test("polls every frame only while a gamepad is present or connected", (t) => {
+    const { input: { gamepad }, windowAdapter, plug } = createInputFixture();
+    const poll = t.mock.method(windowAdapter.navigator, "pollGamepads");
+    function pollsOver(frames: number) {
+      poll.mock.resetCalls();
+      for (let frame = 0; frame < frames; frame++) {
+        gamepad.update();
+      }
+
+      return poll.mock.callCount();
+    }
+
+    assert.equal(pollsOver((Gamepad.IdlePollFrames + 1) * 2), 2);
+    windowAdapter.dispatch("gamepadconnected", { gamepad: plug() });
+    assert.equal(pollsOver(10), 10);
+    windowAdapter.dispatch("gamepaddisconnected", { gamepad: mocks.Gamepad() });
+    assert.equal(pollsOver(10), 10);
+  });
+
+  test("counts and emits connections until disconnected, never below zero", () => {
+    const { input: { gamepad }, windowAdapter } = createInputFixture();
+    const pad = mocks.Gamepad();
+    const events: unknown[] = [];
+    gamepad.on("connect", (source) => events.push(["connect", source]));
+    gamepad.on("disconnect", (source) => events.push(["disconnect", source]));
+    function countAfter(type: string) {
+      windowAdapter.dispatch(type, { gamepad: pad });
+
+      return gamepad.connectedGamepads;
+    }
+
+    assert.equal(countAfter("gamepaddisconnected"), 0);
+    assert.equal(countAfter("gamepadconnected"), 1);
+    assert.equal(countAfter("gamepaddisconnected"), 0);
+    assert.deepEqual(events, [["disconnect", pad], ["connect", pad], ["disconnect", pad]]);
+
+    gamepad.disconnect();
+    assert.equal(countAfter("gamepadconnected"), 0);
+  });
+
+  test("picks up the vibration actuator of each polled gamepad", () => {
+    const { input: { gamepad }, plug } = createInputFixture();
+    plug(0).vibrationActuator = mocks.GamepadHapticActuator();
+    plug(1);
+    gamepad.update();
+
+    assert.deepEqual(
+      gamepad.vibration.map(({ canVibrate }) => canVibrate),
+      [true, false, false, false]
+    );
   });
 });

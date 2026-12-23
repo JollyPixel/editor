@@ -6,72 +6,92 @@ import {
   test
 } from "node:test";
 
-// Import Third-party Dependencies
-import { once } from "@openally/emitt";
-
 // Import Internal Dependencies
 import {
   KeyboardLayoutStore,
-  type KeyboardLayout
+  loadKeyboardLayout
 } from "../../../../src/index.ts";
 import * as mocks from "../../../mocks/index.ts";
-import { stubKeyboardLayout } from "../../../helpers/navigator.ts";
+import {
+  stubGlobal,
+  stubKeyboardLayout
+} from "../../../helpers/globals.ts";
 
-async function nextChange(
-  store: KeyboardLayoutStore
-): Promise<KeyboardLayout | null> {
-  const [layout] = await once(store, "change");
+function createStore() {
+  const store = new KeyboardLayoutStore();
+  const layouts: unknown[] = [];
+  store.subscribe("change", (layout) => layouts.push(layout && [...layout]));
 
-  return layout;
+  return {
+    store,
+    layouts
+  };
 }
 
-describe("Controls.KeyboardLayoutStore", () => {
-  test("formats chords on QWERTY until a layout is loaded", async(t) => {
-    const store = new KeyboardLayoutStore();
-    stubKeyboardLayout(t, [["KeyQ", "a"]]);
+describe("Controls.loadKeyboardLayout", () => {
+  test("returns a copy of the navigator layout map", async(t) => {
+    const source = new Map([["KeyQ", "a"]]);
+    stubGlobal(t, "navigator", { keyboard: { getLayoutMap: async() => source } });
 
-    assert.equal(store.format("KeyQ"), "Q");
-    await store.refresh();
-    assert.equal(store.format("KeyQ"), "A");
+    const layout = await loadKeyboardLayout();
+
+    assert.deepEqual(layout, source);
+    assert.notEqual(layout, source);
   });
 
-  test("emits only when the layout changes", async(t) => {
-    const store = new KeyboardLayoutStore();
-    const layouts: Array<KeyboardLayout | null> = [];
-    store.subscribe("change", (layout) => layouts.push(layout));
-    stubKeyboardLayout(t, [["KeyQ", "a"]]);
+  test("returns null when the API is missing or refused", async(t) => {
+    stubGlobal(t, "navigator", {});
+    assert.equal(await loadKeyboardLayout(), null);
 
-    await store.refresh();
-    await store.refresh();
-    stubKeyboardLayout(t, [["KeyQ", "q"]]);
-    await store.refresh();
+    stubGlobal(t, "navigator", {
+      keyboard: {
+        getLayoutMap: () => Promise.reject(new DOMException("blocked", "SecurityError"))
+      }
+    });
+    assert.equal(await loadKeyboardLayout(), null);
+  });
+});
 
-    assert.deepEqual(layouts, [
-      new Map([["KeyQ", "a"]]),
-      new Map([["KeyQ", "q"]])
-    ]);
+describe("Controls.KeyboardLayoutStore", () => {
+  test("formats on QWERTY until a layout loads, and emits only when it changes", async(t) => {
+    const { store, layouts } = createStore();
+    const steps: Array<Array<[string, string]>> = [
+      [["KeyQ", "a"]],
+      [["KeyQ", "a"]],
+      [["KeyQ", "q"]],
+      [["KeyQ", "q"], ["KeyW", "z"]]
+    ];
+    assert.equal(store.format("KeyQ"), "Q");
+    for (const entries of steps) {
+      stubKeyboardLayout(t, entries);
+      await store.refresh();
+      assert.equal(store.format("KeyQ"), entries[0][1].toUpperCase());
+    }
+    assert.deepEqual(layouts, [steps[0], steps[2], steps[3]]);
+
+    stubGlobal(t, "navigator", {});
+    await store.refresh();
+    await store.refresh();
+    assert.deepEqual(layouts.slice(3), [null]);
   });
 
   test("watch() loads now and again on focus until released", async(t) => {
-    const store = new KeyboardLayoutStore();
+    const { store, layouts } = createStore();
     const target = new mocks.EventTargetAdapter();
-    stubKeyboardLayout(t, [["KeyQ", "a"]]);
+    async function focusWith(printed: string) {
+      stubKeyboardLayout(t, [["KeyQ", printed]]);
+      target.dispatch("focus", {});
+      await setImmediate();
+    }
 
-    const loaded = nextChange(store);
+    stubKeyboardLayout(t, [["KeyQ", "a"]]);
     const release = store.watch(target);
-    assert.deepEqual(await loaded, new Map([["KeyQ", "a"]]));
-
-    stubKeyboardLayout(t, [["KeyQ", "q"]]);
-    const refocused = nextChange(store);
-    target.dispatch("focus", {});
-    assert.deepEqual(await refocused, new Map([["KeyQ", "q"]]));
-
-    release();
-    const changes: Array<KeyboardLayout | null> = [];
-    store.subscribe("change", (layout) => changes.push(layout));
-    stubKeyboardLayout(t, [["KeyQ", "a"]]);
-    target.dispatch("focus", {});
     await setImmediate();
-    assert.deepEqual(changes, []);
+    assert.deepEqual(layouts, [[["KeyQ", "a"]]]);
+    await focusWith("q");
+    release();
+    await focusWith("a");
+
+    assert.deepEqual(layouts, [[["KeyQ", "a"]], [["KeyQ", "q"]]]);
   });
 });

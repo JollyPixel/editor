@@ -8,168 +8,106 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { ControlBank } from "../../src/devices/ControlBank.ts";
 
+function change(
+  bank: ControlBank<string>,
+  changes: string
+): void {
+  for (const [, sign, control] of changes.matchAll(/([+*-])(\w+)/g)) {
+    const methods = { "+": "press", "-": "release", "*": "repeat" } as const;
+    bank[methods[sign as keyof typeof methods]](control);
+  }
+}
+
+function states(
+  bank: ControlBank<string>,
+  control = "a"
+): string {
+  const names = [
+    bank.isDown(control) && "down",
+    bank.wasDownBefore(control) && "before",
+    bank.wasPressed(control) && "pressed",
+    bank.wasRepeated(control) && "repeated",
+    bank.wasReleased(control) && "released",
+    bank.active && "active"
+  ];
+
+  return names.filter(Boolean).join(" ");
+}
+
 describe("Controls.ControlBank", () => {
-  test("a press is down at once and pressed only after a publish", () => {
-    const bank = new ControlBank<string>();
-
-    bank.press("a");
-    assert.equal(bank.isDown("a"), true);
-    assert.equal(bank.wasPressed("a"), false);
-
-    bank.sample();
-    bank.publish("step");
-    assert.equal(bank.wasPressed("a"), true);
-
-    bank.sample();
-    bank.publish("step");
-    assert.equal(bank.wasPressed("a"), false);
-    assert.equal(bank.isDown("a"), true);
-  });
-
-  test("a tap between two samples reports both edges", () => {
-    const bank = new ControlBank<string>();
-
-    bank.press("a");
-    bank.release("a");
-    bank.sample();
-    bank.publish("step");
-
-    assert.equal(bank.wasPressed("a"), true);
-    assert.equal(bank.wasReleased("a"), true);
-    assert.equal(bank.isDown("a"), false);
-  });
-
-  test("each reader takes an edge once, on its own schedule", () => {
-    const bank = new ControlBank<string>();
-    bank.press("a");
-    bank.sample();
-
-    bank.publish("step");
-    assert.equal(bank.wasPressed("a"), true);
-    bank.publish("step");
-    assert.equal(bank.wasPressed("a"), false);
-
-    bank.publish("frame");
-    assert.equal(bank.wasPressed("a"), true);
-    bank.publish("frame");
-    assert.equal(bank.wasPressed("a"), false);
-  });
-
-  test("edges stay pending for a reader across samples it skips", () => {
-    const bank = new ControlBank<string>();
-    bank.press("a");
-    bank.sample();
-    bank.publish("frame");
-    bank.release("a");
-    bank.sample();
-    bank.publish("frame");
-
-    bank.publish("step");
-
-    assert.equal(bank.wasPressed("a"), true);
-    assert.equal(bank.wasReleased("a"), true);
-  });
-
-  test("a repeat is an edge of its own and leaves the press alone", () => {
-    const bank = new ControlBank<string>();
-    bank.press("a");
-    bank.sample();
-    bank.publish("step");
-
-    bank.press("a");
-    bank.repeat("a");
-    bank.sample();
-    bank.publish("step");
-
-    assert.equal(bank.wasRepeated("a"), true);
-    assert.equal(bank.wasPressed("a"), false);
-  });
-
-  test("the state before a window follows the first edge across samples", () => {
-    const bank = new ControlBank<string>();
-    bank.press("held");
-    bank.sample();
-    bank.publish("step");
-
-    bank.release("held");
-    bank.press("tapped");
-    bank.sample();
-    bank.press("held");
-    bank.release("tapped");
-    bank.press("tapped");
-    bank.sample();
-    bank.publish("step");
-
-    assert.deepStrictEqual(
-      {
-        held: bank.wasDownBefore("held"),
-        tapped: bank.wasDownBefore("tapped"),
-        idle: bank.wasDownBefore("idle")
-      },
-      {
-        held: true,
-        tapped: false,
-        idle: false
+  const cases: Array<[string, Array<[changes: string, states: string]>]> = [
+    ["a press and a release are edges for one publish", [
+      ["+a", "down pressed active"],
+      ["", "down before active"],
+      ["-a", "before released active"],
+      ["", ""]
+    ]],
+    ["a tap between two samples reports both edges", [["+a -a", "pressed released active"], ["", ""]]],
+    ["a repeat is an edge of its own and leaves the press alone", [
+      ["+a", "down pressed active"],
+      ["+a *a", "down before repeated active"]
+    ]]
+  ];
+  for (const [name, frames] of cases) {
+    test(name, () => {
+      const bank = new ControlBank<string>();
+      for (const [changes, expected] of frames) {
+        change(bank, changes);
+        bank.sample();
+        bank.publish("step");
+        assert.equal(states(bank), expected);
       }
-    );
+    });
+  }
+
+  test("each reader takes an edge once, even across samples it skipped", () => {
+    const bank = new ControlBank<string>();
+    change(bank, "+a");
+    assert.equal(states(bank), "down before");
+    bank.sample();
+    bank.publish("frame");
+    assert.equal(states(bank), "down pressed active");
+
+    change(bank, "-a +tapped");
+    bank.sample();
+    change(bank, "+a -tapped +tapped");
+    bank.sample();
+    bank.publish("frame");
+    assert.equal(states(bank), "down before pressed released active");
+    assert.equal(states(bank, "tapped"), "down pressed released active");
+
+    bank.publish("step");
+    assert.equal(states(bank), "down pressed released active");
+    bank.publish("step");
+    assert.equal(states(bank), "down before active");
   });
 
   test("ANY and NONE match the held controls and each edge", () => {
     const bank = new ControlBank<string>();
-    assert.equal(bank.isDown("NONE"), true);
-    assert.equal(bank.isDown("ANY"), false);
+    assert.deepEqual([bank.isDown("NONE"), bank.isDown("ANY")], [true, false]);
 
-    bank.press("a");
+    change(bank, "+a");
     bank.sample();
     bank.publish("step");
-
-    assert.equal(bank.isDown("ANY"), true);
-    assert.equal(bank.wasPressed("ANY"), true);
-    assert.equal(bank.wasReleased("NONE"), true);
+    assert.deepEqual([bank.isDown("NONE"), bank.isDown("ANY")], [false, true]);
+    assert.deepEqual([bank.wasPressed("ANY"), bank.wasReleased("NONE")], [true, true]);
   });
 
-  test("releaseAll() releases every held control with an edge", () => {
+  test("releaseAll() publishes an edge for each control, reset() drops them", () => {
     const bank = new ControlBank<string>();
-    bank.press("a");
-    bank.press("b");
+    change(bank, "+a +b");
     bank.sample();
     bank.publish("step");
-
     bank.releaseAll();
     bank.sample();
     bank.publish("step");
+    assert.equal(states(bank, "a"), "before released active");
+    assert.equal(states(bank, "b"), "before released active");
 
-    assert.equal(bank.isDown("ANY"), false);
-    assert.equal(bank.wasReleased("a"), true);
-    assert.equal(bank.wasReleased("b"), true);
-  });
-
-  test("active follows the latest sample", () => {
-    const bank = new ControlBank<string>();
-    bank.press("a");
-    bank.release("a");
+    change(bank, "+a");
     bank.sample();
-    assert.equal(bank.active, true);
-
-    bank.sample();
-    assert.equal(bank.active, false);
-
-    bank.press("a");
-    bank.sample();
-    bank.sample();
-    assert.equal(bank.active, true);
-  });
-
-  test("reset() drops held controls and pending edges", () => {
-    const bank = new ControlBank<string>();
-    bank.press("a");
-    bank.sample();
-
     bank.reset();
     bank.publish("step");
-
-    assert.equal(bank.isDown("a"), false);
-    assert.equal(bank.wasPressed("a"), false);
-    assert.equal(bank.active, false);
+    assert.equal(states(bank), "");
   });
 });

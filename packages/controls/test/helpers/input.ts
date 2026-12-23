@@ -1,42 +1,34 @@
 // Import Internal Dependencies
 import {
   Input,
-  type KeyCode
+  type InputOptions
 } from "../../src/index.ts";
 import * as mocks from "../mocks/index.ts";
 import { MouseCanvasAdapter } from "../devices/mouse/Mouse.fixture.ts";
-import { KeyboardDocumentAdapter } from "../devices/keyboard/Keyboard.fixture.ts";
+import { createKeyEvent } from "./dom.ts";
 
-export interface InputFixture {
-  input: Input;
-  canvas: MouseCanvasAdapter;
-  documentAdapter: KeyboardDocumentAdapter;
-  windowAdapter: mocks.WindowAdapter;
-  press(code: KeyCode): void;
-  release(code: KeyCode): void;
-  plug(index?: number): mocks.GamepadMock;
-}
-
-export function createInputFixture(): InputFixture {
+export function createInputFixture(
+  options: InputOptions = {}
+) {
   const canvas = new MouseCanvasAdapter();
-  const documentAdapter = new KeyboardDocumentAdapter();
+  const documentAdapter = new mocks.DocumentAdapter();
   const windowAdapter = new mocks.WindowAdapter();
   const input = new Input(canvas, {
     documentAdapter,
-    windowAdapter
+    windowAdapter,
+    ...options
   });
   input.connect();
 
   return {
     input,
     canvas,
-    documentAdapter,
     windowAdapter,
-    press(code) {
-      documentAdapter.dispatchEvent("keydown", { code });
-    },
-    release(code) {
-      documentAdapter.dispatchEvent("keyup", { code });
+    keys(changes: string) {
+      for (const [, sign, code] of changes.matchAll(/([+-])(\w+)/g)) {
+        const event = createKeyEvent(sign === "+" ? "keydown" : "keyup", { code });
+        documentAdapter.dispatch(event.type, event);
+      }
     },
     plug(index = 0) {
       const pad = mocks.Gamepad();

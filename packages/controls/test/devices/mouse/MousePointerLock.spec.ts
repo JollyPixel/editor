@@ -1,203 +1,79 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
-  beforeEach,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { Mouse } from "../../../src/index.ts";
-import { MouseEventButton } from "../../../src/devices/mouse/Mouse.class.ts";
-import {
-  createConnectedMouseFixture,
-  MouseCanvasAdapter,
-  MouseDocumentAdapter
-} from "./Mouse.fixture.ts";
+import { createConnectedMouseFixture } from "./Mouse.fixture.ts";
 
 describe("Controls.Mouse pointer lock", () => {
-  let mouse: Mouse;
-  let canvas: MouseCanvasAdapter;
-  let documentAdapter: MouseDocumentAdapter;
-
-  beforeEach(() => {
-    ({
-      mouse,
-      canvas,
-      documentAdapter
-    } = createConnectedMouseFixture());
-  });
-
-  afterEach(() => {
-    mouse.disconnect();
-  });
-
-  test("should handle mouse move event with pointer lock", () => {
+  test("accumulates locked movement and publishes it once", () => {
+    const { mouse, canvas, changePointerLock } = createConnectedMouseFixture();
     mouse.lock();
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
+    canvas.dispatchMouseEvent("mousemove", { movementX: 50 });
+    changePointerLock(canvas);
 
-    canvas.dispatchMouseEvent("mousemove", {
-      movementX: 10,
-      movementY: -5
-    });
+    canvas.dispatchMouseEvent("mousemove", { movementX: 5, movementY: 3 });
+    canvas.dispatchMouseEvent("mousemove", { movementX: 2, movementY: -1 });
     mouse.update();
+    assert.deepEqual(mouse.delta, { x: 7, y: 2 });
 
-    assert.deepStrictEqual(mouse.delta, { x: 10, y: -5 });
-  });
-
-  test("should accumulate movement delta with pointer lock", () => {
-    mouse.lock();
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    canvas.dispatchMouseEvent(
-      "mousemove",
-      { movementX: 5, movementY: 3 }
-    );
-    canvas.dispatchMouseEvent(
-      "mousemove",
-      { movementX: 2, movementY: -1 }
-    );
     mouse.update();
-
-    assert.deepStrictEqual(mouse.delta, { x: 7, y: 2 });
+    assert.deepEqual(mouse.delta, { x: 0, y: 0 });
   });
 
-  test("should request pointer lock on mouse down when wanted", () => {
+  test("a click requests a wanted lock until it is granted", () => {
+    const { mouse, canvas, changePointerLock } = createConnectedMouseFixture();
+    function requestsAfterClick() {
+      canvas.requestPointerLock.mock.resetCalls();
+      canvas.dispatchMouseEvent("mousedown");
+      const requestsOnDown = canvas.requestPointerLock.mock.callCount();
+      canvas.dispatchMouseEvent("mouseup");
+
+      return [requestsOnDown, canvas.requestPointerLock.mock.callCount()];
+    }
+
+    assert.deepEqual(requestsAfterClick(), [0, 0]);
     mouse.lock();
-
-    canvas.dispatchMouseEvent(
-      "mousedown",
-      { button: MouseEventButton.left }
-    );
-
-    assert.strictEqual(
-      canvas.requestPointerLock.mock.calls.length,
-      1
-    );
+    assert.deepEqual(requestsAfterClick(), [1, 2]);
+    changePointerLock(canvas);
+    assert.deepEqual(requestsAfterClick(), [0, 0]);
   });
 
-  test("should not request pointer lock when already locked", () => {
-    mouse.lock();
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
+  test("emits lockStateChange only when the lock changes or fails", () => {
+    const { mouse, canvas, documentAdapter, changePointerLock } = createConnectedMouseFixture();
+    const states: string[] = [];
+    mouse.on("lockStateChange", (state) => states.push(state));
 
-    canvas.dispatchMouseEvent(
-      "mousedown",
-      { button: MouseEventButton.left }
-    );
+    changePointerLock(null);
+    documentAdapter.dispatch("pointerlockerror", {});
+    assert.deepEqual(states, []);
 
-    assert.strictEqual(
-      canvas.requestPointerLock.mock.calls.length,
-      0
-    );
+    changePointerLock(canvas);
+    changePointerLock(canvas);
+    assert.equal(mouse.locked, true);
+    changePointerLock(null);
+    assert.equal(mouse.locked, false);
+    changePointerLock(canvas);
+    documentAdapter.dispatch("pointerlockerror", {});
+    documentAdapter.dispatch("pointerlockerror", {});
+    assert.deepEqual(states, ["locked", "unlocked", "locked", "unlocked"]);
   });
 
-  test("should emit lockStateChange event when entering pointer lock", () => {
-    const lockStates: string[] = [];
-    mouse.on("lockStateChange", (state) => {
-      lockStates.push(state);
-    });
-
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    assert.deepStrictEqual(lockStates, ["locked"]);
-    assert.strictEqual(mouse.locked, true);
-  });
-
-  test("should emit lockStateChange event when exiting pointer lock", () => {
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    const lockStates: string[] = [];
-    mouse.on("lockStateChange", (state) => {
-      lockStates.push(state);
-    });
-
-    documentAdapter.pointerLockElement = null;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    assert.deepStrictEqual(lockStates, ["unlocked"]);
-    assert.strictEqual(mouse.locked, false);
-  });
-
-  test("should handle pointer lock error", () => {
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    const lockStates: string[] = [];
-    mouse.on("lockStateChange", (state) => {
-      lockStates.push(state);
-    });
-
-    documentAdapter.dispatchEvent("pointerlockerror");
-
-    assert.deepStrictEqual(lockStates, ["unlocked"]);
-  });
-
-  test("should exit pointer lock when unlock is called", () => {
-    mouse.lock();
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    mouse.unlock();
-
-    assert.strictEqual(
-      documentAdapter.exitPointerLock.mock.calls.length,
-      1
-    );
-  });
-
-  test("should not exit pointer lock when not locked", () => {
-    mouse.unlock();
-
-    assert.strictEqual(
-      documentAdapter.exitPointerLock.mock.calls.length,
-      0
-    );
-  });
-
-  test("unlock() before the lock is granted still clears the pending intent", () => {
+  test("unlock() exits a granted lock and clears a pending one", () => {
+    const { mouse, canvas, documentAdapter, changePointerLock } = createConnectedMouseFixture();
     mouse.lock();
     mouse.unlock();
-
-    canvas.dispatchMouseEvent(
-      "mousemove",
-      { clientX: 120, clientY: 80 }
-    );
+    assert.equal(documentAdapter.exitPointerLock.mock.callCount(), 0);
+    canvas.dispatchMouseEvent("mousemove", { clientX: 120, clientY: 80 });
     mouse.update();
+    assert.deepEqual(mouse.position, { x: 120, y: 80 });
 
-    assert.deepStrictEqual(mouse.position, { x: 120, y: 80 });
-  });
-
-  test("consumes the locked movement once", () => {
     mouse.lock();
-    documentAdapter.pointerLockElement = canvas;
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    canvas.dispatchMouseEvent("mousemove", {
-      movementX: 15,
-      movementY: -10
-    });
-    mouse.update();
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.delta, { x: 0, y: 0 });
-  });
-
-  test("should not emit lockStateChange when lock state has not changed", () => {
-    let eventCount = 0;
-    mouse.on("lockStateChange", () => {
-      eventCount++;
-    });
-
-    documentAdapter.pointerLockElement = null;
-    documentAdapter.dispatchEvent("pointerlockchange");
-    documentAdapter.dispatchEvent("pointerlockchange");
-
-    assert.strictEqual(eventCount, 0);
+    changePointerLock(canvas);
+    mouse.unlock();
+    assert.equal(documentAdapter.exitPointerLock.mock.callCount(), 1);
   });
 });

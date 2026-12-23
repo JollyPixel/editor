@@ -1,37 +1,26 @@
-// Import Third-party Dependencies
-import { Event } from "happy-dom";
+type Listener = (event: any) => void;
 
 export class EventTargetAdapter {
-  protected listeners = new Map<
-    string,
-    Set<(event: Event) => void>
-  >();
+  #listeners = new Map<string, Set<Listener>>();
 
   addEventListener(
     type: string,
-    listener: (event: Event) => void
+    listener: Listener
   ) {
-    let listeners = this.listeners.get(type);
-    if (listeners === undefined) {
-      listeners = new Set();
-      this.listeners.set(type, listeners);
-    }
-    listeners.add(listener);
+    this.#listeners.set(type, (this.#listeners.get(type) ?? new Set()).add(listener));
   }
 
   removeEventListener(
     type: string,
-    listener: (event: Event) => void
+    listener: Listener
   ) {
-    this.listeners.get(type)?.delete(listener);
+    this.#listeners.get(type)?.delete(listener);
   }
 
   dispatch(
     type: string,
     event: unknown
   ) {
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener(event as Event);
-    }
+    this.#listeners.get(type)?.forEach((listener) => listener(event));
   }
 }

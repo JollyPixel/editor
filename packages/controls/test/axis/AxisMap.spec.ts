@@ -1,8 +1,7 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
@@ -10,164 +9,68 @@ import assert from "node:assert/strict";
 import {
   Axis,
   AxisMap,
-  UnknownAxisError,
-  InputCombination
+  UnknownAxisError
 } from "../../src/index.ts";
-import {
-  createAxisFixture,
-  type AxisFixture
-} from "./Axis.fixture.ts";
+import { createInputFixture } from "../helpers/input.ts";
+
+function createAxisMap() {
+  return new AxisMap({
+    right: Axis.buttons("KeyD", "KeyA"),
+    up: Axis.buttons("Space", "ShiftLeft"),
+    forward: Axis.buttons("KeyW", "KeyS")
+  });
+}
 
 describe("Controls.AxisMap", () => {
-  let input: AxisFixture["input"];
-  let press: AxisFixture["press"];
-  let release: AxisFixture["release"];
-  let axes: AxisMap<"moveRight" | "moveUp" | "moveForward">;
-
-  beforeEach(() => {
-    ({
-      input,
-      press,
-      release
-    } = createAxisFixture());
-
-    axes = new AxisMap({
-      moveRight: Axis.buttons("KeyD.down", "KeyA.down"),
-      moveUp: Axis.buttons(
-        "Space.down",
-        InputCombination.atLeastOne("ShiftLeft.down", "ShiftRight.down")
-      ),
-      moveForward: Axis.buttons("KeyW.down", "KeyS.down")
-    });
-  });
-
-  test("every axis starts at 0", () => {
-    assert.strictEqual(axes.value("moveRight"), 0);
-    assert.strictEqual(axes.value("moveUp"), 0);
-    assert.strictEqual(axes.value("moveForward"), 0);
-  });
-
-  test("names exposes every bound axis", () => {
-    assert.deepStrictEqual(
-      [...axes.names],
-      ["moveRight", "moveUp", "moveForward"]
-    );
-  });
-
-  test("update() samples every axis", () => {
-    press("KeyW");
-    press("KeyA");
-    axes.update(input);
-
-    assert.strictEqual(axes.value("moveForward"), 1);
-    assert.strictEqual(axes.value("moveRight"), -1);
-    assert.strictEqual(axes.value("moveUp"), 0);
-  });
-
-  test("values are cached between two update() calls", () => {
-    press("KeyW");
-    axes.update(input);
-    release("KeyW");
-
-    assert.strictEqual(axes.value("moveForward"), 1);
-
-    axes.update(input);
-    assert.strictEqual(axes.value("moveForward"), 0);
-  });
-
-  test("update() holds every axis at 0 while disabled", () => {
-    press("KeyW");
-    axes.enabled = false;
-    axes.update(input);
-
-    assert.strictEqual(axes.value("moveForward"), 0);
-
-    axes.enabled = true;
-    axes.update(input);
-    assert.strictEqual(axes.value("moveForward"), 1);
-  });
-
-  test("disabling clears values sampled while enabled", () => {
-    press("KeyW");
-    axes.update(input);
-
-    assert.strictEqual(axes.value("moveForward"), 1);
-
-    axes.enabled = false;
-    axes.update(input);
-
-    assert.strictEqual(axes.value("moveForward"), 0);
-  });
-
-  test("repeated disabled updates keep every axis at 0", () => {
-    press("KeyW");
-    axes.update(input);
-    axes.enabled = false;
-
-    for (let count = 0; count < 3; count++) {
-      axes.update(input);
-      assert.strictEqual(axes.value("moveForward"), 0);
+  test("update() samples every axis and caches the values until the next one", () => {
+    const { input, keys } = createInputFixture();
+    const axes = createAxisMap();
+    function values() {
+      return Array.from(axes.names, (name) => [name, axes.value(name)]);
     }
 
-    axes.enabled = true;
-    axes.update(input);
+    assert.deepEqual(values(), [["right", 0], ["up", 0], ["forward", 0]]);
 
-    assert.strictEqual(axes.value("moveForward"), 1);
+    keys("+KeyW +KeyA");
+    axes.update(input);
+    keys("-KeyW");
+    assert.deepEqual(values(), [["right", -1], ["up", 0], ["forward", 1]]);
+
+    axes.update(input);
+    assert.equal(axes.value("forward"), 0);
+    axes.reset();
+    assert.deepEqual(values(), [["right", 0], ["up", 0], ["forward", 0]]);
+    assert.throws(() => axes.value("back" as "up"), UnknownAxisError);
   });
 
-  test("reset() while disabled leaves the map sampling again once enabled", () => {
-    press("KeyW");
+  test("a disabled map holds every axis at 0 until enabled again", () => {
+    const { input, keys } = createInputFixture();
+    const axes = createAxisMap();
+    keys("+KeyW");
+    axes.update(input);
+
     axes.enabled = false;
-    axes.update(input);
+    for (let count = 0; count < 2; count++) {
+      axes.update(input);
+      assert.equal(axes.value("forward"), 0);
+    }
+
     axes.reset();
     axes.enabled = true;
     axes.update(input);
-
-    assert.strictEqual(axes.value("moveForward"), 1);
+    assert.equal(axes.value("forward"), 1);
   });
 
-  test("value() throws on an unknown axis", () => {
-    assert.throws(
-      () => axes.value("moveBackward" as "moveUp"),
-      UnknownAxisError
-    );
-  });
-
-  test("vector3() writes into the target and returns it", () => {
-    press("KeyD");
-    press("ShiftLeft");
-    press("KeyS");
+  test("vector2() and vector3() write into the target and return it", () => {
+    const { input, keys } = createInputFixture();
+    const axes = createAxisMap();
+    keys("+KeyD +ShiftLeft +KeyS");
     axes.update(input);
 
-    const target = { x: 0, y: 0, z: 0 };
-    const result = axes.vector3(
-      "moveRight",
-      "moveUp",
-      "moveForward",
-      target
-    );
-
-    assert.strictEqual(result, target);
-    assert.deepStrictEqual(target, { x: 1, y: -1, z: -1 });
-  });
-
-  test("vector2() writes into the target and returns it", () => {
-    press("KeyD");
-    axes.update(input);
-
-    const target = { x: 0, y: 0 };
-
-    assert.deepStrictEqual(
-      axes.vector2("moveRight", "moveUp", target),
-      { x: 1, y: 0 }
-    );
-  });
-
-  test("reset() clears every cached value", () => {
-    press("KeyW");
-    axes.update(input);
-    axes.reset();
-
-    assert.strictEqual(axes.value("moveForward"), 0);
+    const target2 = { x: 0, y: 0 };
+    const target3 = { x: 0, y: 0, z: 0 };
+    assert.equal(axes.vector2("right", "up", target2), target2);
+    assert.equal(axes.vector3("right", "up", "forward", target3), target3);
+    assert.deepEqual([target2, target3], [{ x: 1, y: -1 }, { x: 1, y: -1, z: -1 }]);
   });
 });

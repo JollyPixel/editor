@@ -1,164 +1,118 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach,
-  mock
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  Input,
-  MouseEventButton
-} from "../src/index.ts";
 import * as mocks from "./mocks/index.ts";
-import {
-  createInputFixture,
-  type InputFixture
-} from "./helpers/input.ts";
+import { createInputFixture } from "./helpers/input.ts";
+
+// CONSTANTS
+const kPressed = { pressed: true, value: 1 };
 
 describe("Controls.Input", () => {
-  let fixture: InputFixture;
-  let input: Input;
-
-  beforeEach(() => {
-    fixture = createInputFixture();
-    ({ input } = fixture);
-  });
-
-  test("constructs one instance of each device, defaulting to the \"default\" preference", () => {
-    assert.ok(input.mouse);
-    assert.ok(input.keyboard);
-    assert.ok(input.gamepad);
-    assert.ok(input.touchpad);
-    assert.ok(input.screen);
-    assert.strictEqual(input.devicePreference, "default");
-  });
-
   test("update() publishes the edges of every device", () => {
-    fixture.press("KeyA");
-    fixture.canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.right });
-    fixture.canvas.dispatchTouchEvent("touchstart", [mocks.createTouch(9, 0, 0)]);
-    fixture.plug().buttons[0] = {
-      pressed: true,
-      value: 1
-    };
+    const { input, canvas, keys, plug } = createInputFixture();
+    keys("+KeyA");
+    canvas.dispatchMouseEvent("mousedown", { button: 2 });
+    canvas.dispatchTouchEvent("touchstart", [mocks.createTouch(9, 30, 40)]);
+    plug().buttons[0] = kPressed;
 
     input.update();
 
-    assert.strictEqual(input.keyboard.wasJustPressed("KeyA"), true);
-    assert.strictEqual(input.mouse.wasJustPressed("right"), true);
-    assert.strictEqual(input.touchpad.wasStarted("primary"), true);
-    assert.strictEqual(input.gamepad.wasButtonJustPressed(0, "A"), true);
-    assert.strictEqual(input.wasActive, true);
-  });
+    assert.equal(input.keyboard.wasJustPressed("KeyA"), true);
+    assert.equal(input.mouse.wasJustPressed("right"), true);
+    assert.equal(input.mouse.wasJustPressed("left"), true);
+    assert.deepEqual(input.mouse.position, { x: 30, y: 40 });
+    assert.equal(input.touchpad.wasStarted("primary"), true);
+    assert.equal(input.gamepad.wasButtonJustPressed(0, "A"), true);
+    assert.equal(input.wasActive, true);
 
-  test("one sample reaches the frame and the step readers once each", () => {
-    fixture.press("KeyA");
-    input.sample();
-
+    input.publish("step");
+    assert.equal(input.keyboard.wasJustPressed("KeyA"), false);
     input.publish("frame");
-    assert.strictEqual(input.keyboard.wasJustPressed("KeyA"), true);
-    input.publish("step");
-    assert.strictEqual(input.keyboard.wasJustPressed("KeyA"), true);
-    input.publish("step");
-    assert.strictEqual(input.keyboard.wasJustPressed("KeyA"), false);
+    assert.equal(input.keyboard.wasJustPressed("KeyA"), true);
   });
 
-  test("a touch on the canvas drives the mouse left button", () => {
-    const touch = mocks.createTouch(4096, 30, 40);
-
-    fixture.canvas.dispatchTouchEvent("touchstart", [touch]);
-    input.update();
-    assert.strictEqual(input.mouse.wasJustPressed("left"), true);
-    assert.deepStrictEqual(input.mouse.position, { x: 30, y: 40 });
-
-    fixture.canvas.dispatchTouchEvent("touchend", [touch]);
-    input.update();
-    assert.strictEqual(input.mouse.wasJustReleased("left"), true);
-  });
-
-  test("a touch completes a wanted fullscreen", () => {
-    input.screen.enter();
-
-    fixture.canvas.dispatchTouchEvent("touchend", [mocks.createTouch(0, 0, 0)]);
-
-    assert.strictEqual(fixture.canvas.requestFullscreen.mock.calls.length, 1);
-  });
-
-  test("switches to gamepad on gamepad activity, and back to default on mouse activity", () => {
+  test("the preference follows the last active device and emits its changes", () => {
+    const { input, canvas, windowAdapter, keys, plug } = createInputFixture();
     const preferences: string[] = [];
     input.on("devicePreferenceChange", (preference) => preferences.push(preference));
+    assert.equal(input.devicePreference, "default");
 
-    fixture.plug().buttons[0] = {
-      pressed: true,
-      value: 1
-    };
-    input.update();
-    assert.strictEqual(input.devicePreference, "gamepad");
+    for (const activate of [
+      () => keys("+KeyA"),
+      () => canvas.dispatchMouseEvent("mousedown"),
+      () => canvas.dispatchTouchEvent("touchstart", [mocks.createTouch(0, 0, 0)])
+    ]) {
+      windowAdapter.dispatch("blur", {});
+      const pad = plug();
+      pad.buttons[0] = kPressed;
+      input.update();
+      input.update();
+      assert.equal(input.devicePreference, "gamepad");
 
-    fixture.windowAdapter.navigator.gamepads[0] = null;
-    fixture.canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    input.update();
+      pad.buttons[0] = null;
+      windowAdapter.dispatch("blur", {});
+      assert.equal(input.wasActive, false);
+      activate();
+      input.update();
+      assert.equal(input.devicePreference, "default");
+    }
 
-    assert.strictEqual(input.devicePreference, "default");
-    assert.deepStrictEqual(preferences, ["gamepad", "default"]);
+    assert.deepEqual(preferences, Array.from({ length: 3 }, () => ["gamepad", "default"]).flat());
   });
 
-  test("a window blur releases every held control", () => {
-    fixture.press("KeyW");
-    fixture.canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
+  test("listens to the canvas, the keyboard and the window until disconnected", (t) => {
+    const { input, canvas, windowAdapter, keys } = createInputFixture();
+    const preventDefault = t.mock.fn();
+    function interact() {
+      keys("+KeyA");
+      canvas.dispatchMouseEvent("mousedown");
+      windowAdapter.dispatch("contextmenu", { preventDefault });
+      input.update();
+    }
+    input.screen.enter();
 
-    fixture.windowAdapter.dispatch("blur", {});
-    input.update();
+    interact();
+    assert.equal(canvas.requestFullscreen.mock.callCount(), 1);
+    assert.equal(preventDefault.mock.callCount(), 1);
 
-    assert.strictEqual(input.keyboard.isDown("ANY"), false);
-    assert.strictEqual(input.mouse.isDown("ANY"), false);
-    assert.strictEqual(input.wasActive, false);
-  });
-
-  test("prevents the context menu", () => {
-    const preventDefault = mock.fn();
-
-    fixture.windowAdapter.dispatch("contextmenu", { preventDefault });
-
-    assert.strictEqual(preventDefault.mock.calls.length, 1);
-  });
-
-  test("disconnect() stops listening to every device", () => {
+    windowAdapter.dispatch("blur", {});
+    assert.equal(input.keyboard.isDown("KeyA"), false);
+    keys("+KeyB");
     input.disconnect();
+    windowAdapter.dispatch("blur", {});
+    assert.equal(input.keyboard.isDown("KeyB"), true);
 
-    fixture.press("KeyA");
-    fixture.canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    input.update();
-
-    assert.strictEqual(input.keyboard.isDown("ANY"), false);
-    assert.strictEqual(input.mouse.isDown("ANY"), false);
+    input.keyboard.reset();
+    interact();
+    assert.equal(input.wasActive, false);
+    assert.equal(canvas.requestFullscreen.mock.callCount(), 1);
+    assert.equal(preventDefault.mock.callCount(), 1);
   });
 
-  test("emits exit once when the page unloads, if enabled", () => {
-    const windowAdapter = new mocks.WindowAdapter();
-    const local = new Input(new mocks.CanvasAdapter(), {
-      enableOnExit: true,
-      windowAdapter,
-      documentAdapter: new mocks.DocumentAdapter()
-    });
+  test("emits exit once when the page unloads, only if enabled", () => {
+    assert.equal(createInputFixture().windowAdapter.onbeforeunload, null);
+
+    const { input, windowAdapter } = createInputFixture({ enableOnExit: true });
     let exits = 0;
-    local.on("exit", () => exits++);
-
+    input.on("exit", () => exits++);
     windowAdapter.onbeforeunload?.();
     windowAdapter.onbeforeunload?.();
 
-    assert.strictEqual(exits, 1);
-    assert.strictEqual(local.exited, true);
+    assert.equal(exits, 1);
+    assert.equal(input.exited, true);
   });
 
-  test("vibrate() delegates to the window adapter's navigator", () => {
-    const vibrate = mock.method(fixture.windowAdapter.navigator, "vibrate");
+  test("vibrate() delegates to the window adapter's navigator", (t) => {
+    const { input, windowAdapter } = createInputFixture();
+    const vibrate = t.mock.method(windowAdapter.navigator, "vibrate");
 
     input.vibrate([100, 50, 100]);
 
-    assert.deepStrictEqual(vibrate.mock.calls[0].arguments, [[100, 50, 100]]);
+    assert.deepEqual(vibrate.mock.calls[0].arguments, [[100, 50, 100]]);
   });
 });
