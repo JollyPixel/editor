@@ -68,6 +68,23 @@ describe("AssetWriter — create", () => {
     assert.deepEqual(await fs.readdir(directory.root), []);
   });
 
+  test("drops the parts its content does not list", async() => {
+    await using harness = await syncHarness({ handlers: [tileHandler()] });
+
+    await harness.writer.create({
+      path: "w.tiles",
+      data: bytes("a"),
+      parts: new Map([["a", bytes("grass")], ["b", bytes("sand")]]),
+      actor: ACTOR
+    });
+    await harness.flush();
+
+    assert.deepEqual(await harness.files(), {
+      "w.tiles": "a",
+      "w.tiles.parts/a.tile": "grass"
+    });
+  });
+
   test("refuses parts of a kind without any, and invalid part ids", async() => {
     await using harness = await syncHarness({ handlers: [counterHandler(), tileHandler()] });
     const refused = [

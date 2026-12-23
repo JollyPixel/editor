@@ -129,7 +129,7 @@ describe("createAssetServerPlugin — server", () => {
     assert.match(await server.negotiatedExtensions(), /^permessage-deflate/);
   });
 
-  test("closes its asset server with the dev server", async(t) => {
+  test("closes its asset server once with the dev server", async(t) => {
     let closes = 0;
     const server = await devServer({
       onReady: (assetServer) => {
@@ -144,6 +144,6 @@ describe("createAssetServerPlugin — server", () => {
     assert.strictEqual(closes, 0);
 
     await server[Symbol.asyncDispose]();
-    assert.ok(closes > 0);
+    assert.strictEqual(closes, 1);
   });
 });

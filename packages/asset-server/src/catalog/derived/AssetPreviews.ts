@@ -54,7 +54,7 @@ export class AssetPreviews {
       return Promise.resolve(Ok(null));
     }
 
-    return this.#previews.resolve(record, () => this.#draw(handler, record));
+    return this.#previews.resolve(assetId, () => this.#draw(handler, record));
   }
 
   async #draw(

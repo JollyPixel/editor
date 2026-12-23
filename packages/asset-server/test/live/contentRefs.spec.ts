@@ -102,6 +102,17 @@ describe("resolveBinarySnapshot", () => {
     }
   });
 
+  test("ignores the body of an error response, even of the expected size", async(t) => {
+    await using harness = await blobRoom(new ContentRefs());
+    using joined = joinOverLoopback(harness);
+    const ref = await joined.snapshot;
+    t.mock.method(globalThis, "fetch", async() => new Response(new Uint8Array(ref.size), {
+      status: 502
+    }));
+
+    assert.deepEqual(await resolveBinarySnapshot(ref, joined.room), LARGE_CONTENT);
+  });
+
   test("rejects when the room does not answer in time, or is left", async(t) => {
     await using harness = await blobRoom(new ContentRefs());
     t.mock.method(globalThis, "fetch", () => Promise.reject(new TypeError("fetch failed")));

@@ -18,6 +18,9 @@ export interface LiveAssetStates {
   get(
     assetId: string
   ): { readonly state: unknown; } | undefined;
+  unsavedVersion(
+    assetId: string
+  ): number | undefined;
 }
 
 export interface AssetStatesOptions {
@@ -73,10 +76,13 @@ export class AssetStates {
     });
   }
 
-  isCurrent(
-    record: AssetRecord
-  ): boolean {
-    return this.#catalog.record(record.id.value)?.revision === record.revision;
+  revision(
+    assetId: string
+  ): string {
+    const saved = this.#catalog.record(assetId)?.revision ?? "";
+    const unsaved = this.#states.unsavedVersion(assetId) ?? "";
+
+    return `${saved}@${unsaved}`;
   }
 
   async state(

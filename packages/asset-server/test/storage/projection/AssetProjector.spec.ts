@@ -55,7 +55,7 @@ describe("AssetProjector — lifecycle", () => {
   test("assetAt follows creates, renames and deletes", async() => {
     await using harness = await syncHarness();
     const { projector } = harness;
-    const { assetId } = await harness.create("a.png", "0");
+    const { assetId, eventData } = await harness.create("a.png", "0");
     assert.strictEqual(projector.assetAt("a.png"), assetId);
 
     await harness.rename(assetId, "b.png");
@@ -64,6 +64,11 @@ describe("AssetProjector — lifecycle", () => {
 
     await harness.remove(assetId);
     assert.strictEqual(projector.assetAt("b.png"), null);
+
+    await harness.append("first", "binary", "asset.created", eventData);
+    await harness.append("second", "binary", "asset.created", eventData);
+    await harness.rename("first", "c.png");
+    assert.strictEqual(projector.assetAt("a.png"), "second", "a path two assets claimed");
   });
 
   test("a projected asset is read back from its file, not held", async() => {

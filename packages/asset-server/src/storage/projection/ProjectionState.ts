@@ -103,13 +103,6 @@ export class ProjectionState {
     });
   }
 
-  forget(
-    assetId: string
-  ): void {
-    this.#checkpoints.delete(assetId);
-    this.#failures.delete(assetId);
-  }
-
   toJSON(): ProjectionStateData {
     return {
       version: kStateVersion,

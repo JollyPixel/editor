@@ -113,6 +113,10 @@ describe("CatalogProjection — dependency index", () => {
     );
     assert.deepEqual(changes.at(-1)?.dependencies, [linkReference("tex")]);
 
+    const { reachRevision } = projection;
+    await harness.update(map, "tex");
+    assert.strictEqual(projection.reachRevision, reachRevision, "same dependencies");
+
     await harness.update(map, "other");
     assert.deepEqual(dependencies.listDependents("tex"), []);
     assert.deepEqual(dependencies.listDependents("other"), [map]);
@@ -125,6 +129,19 @@ describe("CatalogProjection — dependency index", () => {
     assert.strictEqual(changes.at(-1)?.dependencies, undefined);
     assert.deepEqual(dependencies.toJSON(), {});
     assert.deepEqual(dependencies.listDependents("other"), []);
+  });
+
+  test("a new load forgets the assets deleted since", async() => {
+    await using harness = await syncHarness({ handlers: [linkHandler()] });
+    const { assetId } = await harness.create("map.link", "tex");
+    const projection = new CatalogProjection({ projector: harness.projector });
+    projection.load();
+
+    await harness.remove(assetId);
+    projection.load();
+
+    assert.strictEqual(projection.size, 0);
+    assert.deepEqual(projection.dependencies.toJSON(), {});
   });
 
   test("a deleted dependency keeps its dependents", async() => {

@@ -24,6 +24,7 @@ async function tilesAsset(
   await sync.states.acquire(assetId, "tiles");
 
   return {
+    assetId,
     async paint(tile: string, value: string): Promise<void> {
       await sync.append(assetId, "tiles", TILE_CHANGED, { action: "paint", tile, value });
     },
@@ -122,6 +123,7 @@ describe("SnapshotScheduler — parts", () => {
 
     await tiles.paint("b", "sand");
     assert.strictEqual(await tiles.snapshot(), true);
+    assert.strictEqual(sync.states.touchedParts(tiles.assetId).size, 0);
     const { a, b, ...others } = await tiles.savedParts();
     assert.deepEqual(others, {});
     assert.partialDeepStrictEqual(a, { at: 1 });

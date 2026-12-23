@@ -178,7 +178,11 @@ describe("AssetRoomExtension — reload and deletion", () => {
   });
 
   test("a deleted room notifies its members once, then answers joins only with the notice", async() => {
-    const room = commandRoom();
+    const room = commandRoom({
+      protocol: {
+        reloaded: () => assert.fail("a deleted room does not reload")
+      }
+    });
     await room.join("alice");
 
     room.extension.markDeleted();

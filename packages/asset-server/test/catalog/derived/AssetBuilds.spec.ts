@@ -86,7 +86,7 @@ describe("AssetBuilds", () => {
     assert.strictEqual(await buildText(project, map), "STONE");
   });
 
-  test("builds each revision once and keeps only the latest", async() => {
+  test("builds each saved or unsaved revision once and keeps only the latest", async() => {
     const links = builtLinks();
     await using project = await assetProject({ handlers: [links.handler] });
     const map = await project.link("map.link", "grass");
@@ -95,13 +95,44 @@ describe("AssetBuilds", () => {
     await buildText(project, map);
     assert.strictEqual(links.builds, 1);
 
-    for (const [target, builds] of [["stone", 2], ["grass", 3]] as const) {
+    for (const [target, builds] of [["stone", 2], ["sand", 4], ["grass", 6]] as const) {
       await project.editLive(map, target);
-      await project.backend.flush(map);
-
+      assert.strictEqual(await buildText(project, map), target.toUpperCase(), "unsaved");
       assert.strictEqual(await buildText(project, map), target.toUpperCase());
       assert.strictEqual(links.builds, builds);
+
+      await project.backend.flush(map);
+      assert.strictEqual(await buildText(project, map), target.toUpperCase(), "saved");
+      assert.strictEqual(links.builds, builds + 1);
     }
+  });
+
+  test("an edit made during a build gets its own build, which the outdated one does not replace", async() => {
+    const gate = Promise.withResolvers<void>();
+    const built: string[] = [];
+    const { handler } = builtLinks({
+      async build(state) {
+        const target = state.targets.join("+");
+        built.push(target);
+        if (target === "grass") {
+          await gate.promise;
+        }
+
+        return bytes(target);
+      }
+    });
+    await using project = await assetProject({ handlers: [handler] });
+    const map = await project.link("map.link", "grass");
+    await project.backend.flush(map);
+
+    const first = buildText(project, map);
+    await project.editLive(map, "stone");
+    assert.strictEqual(await buildText(project, map), "stone");
+    gate.resolve();
+    assert.strictEqual(await first, "grass");
+
+    assert.strictEqual(await buildText(project, map), "stone");
+    assert.deepEqual(built, ["grass", "stone"]);
   });
 
   test("builds a closed asset from its manifest and its stored parts, if any", async() => {

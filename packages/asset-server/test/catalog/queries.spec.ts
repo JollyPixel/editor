@@ -77,7 +77,6 @@ describe("catalog read and preview commands", () => {
     assert.strictEqual(links.draws, 1);
 
     await project.editLive(map, "stone");
-    await project.backend.flush(map);
     assert.deepEqual(await previewTexts(), ["stone", "stone"]);
     assert.strictEqual(links.draws, 2);
   });
@@ -89,6 +88,6 @@ describe("catalog read and preview commands", () => {
 
     assert.strictEqual(await catalog.preview(map), null);
     await assert.rejects(catalog.preview("missing"), CatalogRejectedError);
-    await assert.rejects(catalog.read("missing"), CatalogRejectedError);
+    await assert.rejects(catalog.read("missing"), /Unknown asset "missing"/);
   });
 });

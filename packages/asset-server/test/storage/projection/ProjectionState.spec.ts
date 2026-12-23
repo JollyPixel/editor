@@ -69,5 +69,8 @@ describe("ProjectionState", () => {
     assert.strictEqual(state.failure("a"), undefined);
     assert.strictEqual(state.checkpoint("a"), 2);
     assert.strictEqual(state.checkpoint("missing"), 0);
+
+    state.advance("A", 3);
+    assert.deepEqual(Object.keys(state.toJSON().checkpoints), ["A", "a"], "sorted");
   });
 });

@@ -7,6 +7,7 @@ import {
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
@@ -64,10 +65,13 @@ describe("SourceWatcher — debounce", () => {
   });
 
   test("a burst that settles during a call runs one more call", async(t) => {
+    let startedDuringFirst = 0;
     const { watcher, passes, elapse } = recordingWatcher(t, async() => {
       if (passes.length === 1) {
+        await setImmediate();
         watcher.notify("maps", "folder");
         t.mock.timers.tick(100);
+        startedDuringFirst = passes.length - 1;
       }
     });
 
@@ -75,6 +79,7 @@ describe("SourceWatcher — debounce", () => {
     await elapse();
 
     assert.deepEqual(passes, [["a.png"], []]);
+    assert.strictEqual(startedDuringFirst, 0);
   });
 
   test("keeps calling after a failing handler", async(t) => {

@@ -7,9 +7,10 @@ import type { RightsMap } from "@jolly-pixel/network";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import type {
-  AssetRelay,
-  AssetRelaySchemas
+import {
+  ASSET_ROOM_DELETED,
+  type AssetRelay,
+  type AssetRelaySchemas
 } from "#src/index.ts";
 import {
   COUNTER_INCREMENTED,
@@ -73,6 +74,11 @@ describe("registerAssetRooms — relay", () => {
 
     await harness.send("A", { action: "increment" });
     assert.strictEqual(await harness.eventCount(COUNTER_INCREMENTED), 1);
+
+    const received = harness.payloads("B").length;
+    await harness.sync.remove(harness.assetId);
+    await harness.send("A", { action: "nudge", to: "B" });
+    assert.deepEqual(harness.payloads("B").slice(received), [{ type: ASSET_ROOM_DELETED }]);
 
     await harness.leave("A");
     assert.deepEqual(left, ["A"]);

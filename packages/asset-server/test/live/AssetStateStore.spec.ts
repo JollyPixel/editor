@@ -97,6 +97,7 @@ describe("AssetStateStore — replay", () => {
     const counter = await counterAsset(sync);
     await counter.hold();
     const version = await counter.increment();
+    assert.strictEqual(sync.states.unsavedVersion(counter.assetId), version);
 
     folded.length = 0;
     await sync.scheduler.flush(counter.assetId);
@@ -104,6 +105,10 @@ describe("AssetStateStore — replay", () => {
     assert.strictEqual((await counter.eventTypes()).at(-1), ASSET_UPDATED);
     assert.deepEqual(folded, []);
     assert.strictEqual(sync.states.openVersion(counter.assetId), version + 1);
+    assert.strictEqual(sync.states.unsavedVersion(counter.assetId), undefined);
+
+    sync.states.close();
+    assert.strictEqual(sync.states.has(counter.assetId), false);
   });
 
   test("a long replay yields to other work and is shared by concurrent callers", async() => {
@@ -129,16 +134,24 @@ describe("AssetStateStore — replay", () => {
     assert.strictEqual((first.state as CounterState).value, 600);
   });
 
-  test("folds events appended while the replay was yielding", async() => {
+  test("folds once each event appended before or during the replay", async(t) => {
     await using sync = await syncHarness({ handlers: [counterHandler()] });
     for (let index = 0; index < 300; index++) {
       await incrementCounter(sync, "growing");
     }
 
+    const { reader } = sync.eventStore;
+    const list = reader.listFromCheckpoints.bind(reader);
+    t.mock.method(reader, "listFromCheckpoints", async(options: Parameters<typeof list>[0]) => {
+      await incrementCounter(sync, "growing");
+
+      return list(options);
+    });
     const acquired = sync.states.acquire("growing", "counter");
+    await setImmediate();
     await incrementCounter(sync, "growing");
 
-    assert.strictEqual(((await acquired).state as CounterState).value, 301);
+    assert.strictEqual(((await acquired).state as CounterState).value, 302);
   });
 
   test("a command waits for the held parts of the content update before it", async() => {

@@ -22,7 +22,7 @@ async function workspace() {
   function createResolver(): PackageResolver {
     return new PackageResolver(project, {
       fallbacks: [temporary.path("host")],
-      searchFolders: [temporary.path("packages"), temporary.path("missing")]
+      searchFolders: [temporary.path("packages"), temporary.path("missing"), temporary.path("more")]
     });
   }
 
@@ -54,6 +54,7 @@ describe("PackageResolver — package names", () => {
       temporary.path("host", "node_modules", "@scope", "kind-a"),
       temporary.path("project", "node_modules", "@scope", "kind-a")
     ];
+    await writeKindPackage(temporary.path("more", "kind-a"), "@scope/kind-a");
     await temporary.write("packages/notes.txt", "");
     await temporary.write("packages/empty/notes.txt", "");
     assert.deepEqual(

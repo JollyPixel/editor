@@ -112,6 +112,30 @@ describe("Reconciler — part files", () => {
     assert.deepEqual(await replayed(harness, assetId), { a: "snow" });
   });
 
+  test("a part the projector is still writing is left alone", async() => {
+    await using harness = await tilesHarness();
+    const assetId = await tilesAsset(harness);
+    const part = "w.tiles.parts/a.tile";
+    const written = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const write = harness.source.write.bind(harness.source);
+    harness.source.write = async(path, data) => {
+      await write(path, data);
+      if (path === part) {
+        written.resolve();
+        await gate.promise;
+      }
+    };
+    const changed = change(harness, assetId, { action: "paint", tile: "a", value: "lava" });
+    await written.promise;
+
+    const report = (await harness.reconciler.reconcile([part])).unwrap();
+    gate.resolve();
+    await changed;
+
+    assert.strictEqual(report.updated, 0);
+  });
+
   test("a fresh source creates the asset with its parts", async() => {
     await using harness = await tilesHarness({
       "w.tiles": "a,b",
