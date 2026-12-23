@@ -3,6 +3,7 @@ registries:
   vlt:
     type: npm-registry
     url: https://registry.vlt.io/upstream/npm/
+    token: ${{secrets.VLT_DUMMY_TOKEN}}
 updates:
   - package-ecosystem: "npm"
     registries:
