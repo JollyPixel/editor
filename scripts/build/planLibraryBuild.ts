@@ -3,7 +3,7 @@ import { WorkspaceGraph } from "../workspace/WorkspaceGraph.ts";
 import type { WorkspaceProject } from "../workspace/WorkspaceProject.ts";
 
 // CONSTANTS
-const kTscBuild = /^(?:node \S+\/typescript7\/bin\/)?tsc -b(?: && (?<after>.+))?$/;
+const kTsrsBuild = /^tsrs -b(?: && (?<after>.+))?$/;
 
 export interface PostBuild {
   command: string;
@@ -25,11 +25,11 @@ export function planLibraryBuild(
   for (const project of projects) {
     const { name, scripts } = project.manifest;
     const build = scripts?.build ?? "";
-    const match = kTscBuild.exec(build);
+    const match = kTsrsBuild.exec(build);
     if (match === null) {
-      if (/\btsc -b\b/.test(build)) {
+      if (/\b(?:tsc|tsrs)\b/.test(build)) {
         throw new Error(
-          `${name}: write its build script as "tsc -b" or "tsc -b && <command>", not "${build}"`
+          `${name}: write its build script as "tsrs -b" or "tsrs -b && <command>", not "${build}"`
         );
       }
       continue;

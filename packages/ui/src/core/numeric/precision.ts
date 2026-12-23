@@ -48,7 +48,9 @@ export function roundToPrecision(
   value: number,
   decimals: number
 ): number {
-  return Number(
+  const rounded = Number(
     value.toFixed(Math.min(decimals, kMaxDecimals))
   );
+
+  return rounded === 0 ? 0 : rounded;
 }

@@ -42,6 +42,10 @@ describe("Numeric.roundToPrecision", () => {
     assert.equal(roundToPrecision(0.1 + 0.2, 1), 0.3);
   });
 
+  test("never returns a negative zero", () => {
+    assert.ok(Object.is(roundToPrecision(-0.04, 1), 0));
+  });
+
   test("caps the decimals at twelve", () => {
     assert.equal(roundToPrecision(0.1234567890123456, 20), 0.123456789012);
   });

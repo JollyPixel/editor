@@ -19,8 +19,8 @@
     }
   },
   "scripts": {
-    "prepublishOnly": "tsc -b",
-    "build": "tsc -b",
+    "prepublishOnly": "tsrs -b",
+    "build": "tsrs -b",
     "dev": "vite",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test-gpu": "node --test \"test/view/gpu/*.gpu.ts\"",
@@ -32,7 +32,7 @@
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
     "clean": "rm -f cpu-profile-*.* heap-profile-*.*",
     "lint": "oxlint src test examples",
-    "test-types": "tstyche",
+    "test-types": "tstyche --root ./test",
     "typecheck": "node ../../scripts/typecheck/run.ts ."
   },
   "publishConfig": {

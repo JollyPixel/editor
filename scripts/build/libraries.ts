@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 
 // Import Internal Dependencies
-import { TSC_PATH } from "../workspace/tsc.ts";
+import { TSRS_PATH } from "../workspace/tsrs.ts";
 import { WorkspaceProject } from "../workspace/WorkspaceProject.ts";
 import { planLibraryBuild } from "./planLibraryBuild.ts";
 
@@ -22,7 +22,7 @@ function run(
 }
 
 for (const { directories, postBuilds } of planLibraryBuild(WorkspaceProject.all())) {
-  run(process.execPath, [TSC_PATH, "-b", ...directories]);
+  run(process.execPath, [TSRS_PATH, "-b", ...directories]);
   for (const { command, directory } of postBuilds) {
     run(command, [], directory);
   }

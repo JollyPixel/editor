@@ -30,8 +30,8 @@ frontend applications use different manifests and scripts.
 - Add `test`, `typecheck`, and `lint` scripts. `typecheck` is always
   `node ../../scripts/typecheck/run.ts .`, with one more `../` under
   `packages/assets` and `packages/editors`. Add `build` when the package emits
-  output. A library builds with `tsc -b`, or `tsc -b && <command>` when it has a
-  post-build step. For published packages, copy the publishing fields and
+  output. A library builds with `tsrs -b`, or `tsrs -b && <command>` when it has
+  a post-build step. For published packages, copy the publishing fields and
   `prepublishOnly` script from a comparable library.
 
 ## Declare entry points

@@ -53,9 +53,9 @@
     "rimraf": "^6.0.1",
     "rolldown": "1.2.18",
     "stylelint": "18.0.0",
-    "tstyche": "7.2.5",
+    "tsrs": "7.1.0",
+    "tstyche": "8.0.0",
     "typescript": "^6.0.3",
-    "typescript7": "npm:typescript@7.1.1-rc",
     "vite": "^8.1.3"
   }
 }

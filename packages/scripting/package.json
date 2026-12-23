@@ -39,7 +39,7 @@
     }
   },
   "scripts": {
-    "build": "node ../../node_modules/typescript7/bin/tsc -b && node scripts/bundleTypes.ts",
+    "build": "tsrs -b && node scripts/bundleTypes.ts",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test scripts",

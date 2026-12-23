@@ -35,8 +35,8 @@
     "runtime": "./runtime"
   },
   "scripts": {
-    "prepublishOnly": "rimraf ./dist && tsc -b",
-    "build": "tsc -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\"",
+    "prepublishOnly": "rimraf ./dist && tsrs -b",
+    "build": "tsrs -b && node -e \"fs.cpSync('src/golem/guide.md', 'dist/golem/guide.md')\"",
     "bench": "jolly-bench bench/network.bench.ts",
     "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.spec.ts\"",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only",

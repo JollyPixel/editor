@@ -125,6 +125,18 @@ describe("Color.applyChannel", () => {
     assert.equal(applyChannel(kOrange, "a", 25, HueSpace.hsv).a, 0.25);
   });
 
+  test("keeps a near-gray color when its displayed hue is committed", () => {
+    const point: HSVA = {
+      h: 0,
+      s: 9.657074290653076e-7,
+      v: 0.0627441406131861,
+      a: 1
+    };
+    const { h } = channelValues(point, HueSpace.okhsv);
+
+    assert.deepEqual(applyChannel(point, "h", h, HueSpace.okhsv), point);
+  });
+
   test("clamps out-of-range values", () => {
     assert.equal(channelValues(applyChannel(kOrange, "b", 999, HueSpace.hsv), HueSpace.hsv).b, 255);
     assert.equal(applyChannel(kOrange, "h", -10, HueSpace.hsv).h, 0);

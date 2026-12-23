@@ -10,11 +10,11 @@
     }
   },
   "scripts": {
-    "prepublishOnly": "tsc -b",
-    "build": "tsc -b",
+    "prepublishOnly": "tsrs -b",
+    "build": "tsrs -b",
     "typecheck": "node ../../scripts/typecheck/run.ts .",
     "test-only": "node --test --test-isolation=none \"test/**/*.spec.ts\"",
-    "test-types": "tstyche --tsconfig ./test/tsconfig.json",
+    "test-types": "tstyche --root ./test",
     "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
     "lint": "oxlint src test",
     "bench": "jolly-bench"
