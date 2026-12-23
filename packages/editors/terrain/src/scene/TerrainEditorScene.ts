@@ -312,6 +312,7 @@ export class TerrainEditorScene extends Systems.Scene {
       const { options } = overlaySettings;
       view.overlay = options.overlay;
       view.walkableSlope = options.walkableSlope;
+      view.wireframe = options.wireframe;
       if (options.lodDistance !== lodDistance) {
         lodDistance = options.lodDistance;
         view.lodRanges = OverlaySettings.lodRanges(options);

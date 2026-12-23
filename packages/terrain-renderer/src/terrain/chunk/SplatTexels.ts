@@ -17,7 +17,7 @@ export class SplatTexels {
       weights[offset] = SPLAT_WEIGHT_TOTAL;
     }
 
-    return new SplatTexels(indices, weights);
+    return SplatTexels.#trusted(indices, weights);
   }
 
   static decode(
@@ -32,8 +32,23 @@ export class SplatTexels {
     const weights = bytes.slice(half);
 
     return SplatTexels.#balanced(weights) ?
-      new SplatTexels(bytes.slice(0, half), weights) :
+      SplatTexels.#trusted(bytes.slice(0, half), weights) :
       null;
+  }
+
+  static #skipCheck = false;
+
+  static #trusted(
+    indices: Uint8Array,
+    weights: Uint8Array
+  ): SplatTexels {
+    SplatTexels.#skipCheck = true;
+    try {
+      return new SplatTexels(indices, weights);
+    }
+    finally {
+      SplatTexels.#skipCheck = false;
+    }
   }
 
   static #balanced(
@@ -56,7 +71,8 @@ export class SplatTexels {
     indices: Uint8Array,
     weights: Uint8Array
   ) {
-    if (indices.length !== weights.length || !SplatTexels.#balanced(weights)) {
+    const balanced = SplatTexels.#skipCheck || SplatTexels.#balanced(weights);
+    if (indices.length !== weights.length || !balanced) {
       throw new RangeError(
         `Splat texels need ${SPLAT_CHANNELS} slots each, whose weights sum to ${SPLAT_WEIGHT_TOTAL}.`
       );
@@ -71,7 +87,7 @@ export class SplatTexels {
   }
 
   copy(): SplatTexels {
-    return new SplatTexels(this.indices.slice(), this.weights.slice());
+    return SplatTexels.#trusted(this.indices.slice(), this.weights.slice());
   }
 
   encode(): Uint8Array {

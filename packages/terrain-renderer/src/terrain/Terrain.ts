@@ -11,7 +11,6 @@ import {
   type ChunkParts
 } from "./chunk/ChunkContents.ts";
 import {
-  chunkOverview,
   OverviewMap,
   type OverviewDetail,
   type OverviewReader
@@ -169,6 +168,7 @@ export class Terrain implements TerrainReader {
   ): TerrainChunk | undefined {
     const chunk = this.#chunks.get(coord.key);
     this.#chunks.delete(coord.key);
+    this.overview.detachChunk(coord);
 
     return chunk;
   }
@@ -200,8 +200,7 @@ export class Terrain implements TerrainReader {
     assertTier(chunk, tile);
     const previous = chunk.tileHeights(tile.x, tile.z);
     chunk.writeTile(tile.x, tile.z, heights);
-    const { samples, detail } = chunkOverview(chunk);
-    this.overview.writeSamples(tile.chunk, samples, detail);
+    this.overview.refreshChunk(chunk);
 
     return previous;
   }
@@ -305,8 +304,7 @@ export class Terrain implements TerrainReader {
     materials: Uint8Array | undefined
   ): TerrainChunk {
     this.#chunks.set(chunk.coord.key, chunk);
-    const { samples, detail } = chunkOverview(chunk);
-    this.overview.set(chunk.coord, samples, materials, detail);
+    this.overview.followChunk(chunk, materials);
 
     return chunk;
   }

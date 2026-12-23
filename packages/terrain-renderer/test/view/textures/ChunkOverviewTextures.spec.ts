@@ -12,6 +12,7 @@ import {
 } from "#src/terrain/grid/overviewGrid.ts";
 import {
   ChunkTextureStore,
+  LOOKUP_SIZE,
   OVERVIEW_TEXTURE_SIZE
 } from "#src/view/textures/ChunkTextureStore.ts";
 
@@ -59,5 +60,28 @@ describe("ChunkTextureStore overview", () => {
     store.overviewChanged([new ChunkCoord(1, 0)]);
     assert.deepEqual(slopeAt(store, edge, 1), [kSlope, 0]);
     assert.deepEqual(slopeAt(store, edge + 1, 1), [kSlope, 0]);
+  });
+
+  test("once uploaded whole, a chunk change uploads only its chunk row and the rows beside it", () => {
+    const terrain = new Terrain();
+    terrain.addUnloadedChunk(new ChunkCoord(2, 5), slopeSamples(2));
+    terrain.addUnloadedChunk(new ChunkCoord(0, 0), slopeSamples(0));
+    const store = new ChunkTextureStore(terrain);
+    const { overview } = store;
+
+    store.overviewChanged([new ChunkCoord(2, 5)]);
+    assert.equal(overview.layerUpdates.size, 0);
+
+    overview.onUpdate?.(overview);
+    store.overviewChanged([new ChunkCoord(2, 5)]);
+    assert.deepEqual([...overview.layerUpdates].sort((a, b) => a - b), [4, 5, 6]);
+
+    overview.clearLayerUpdates();
+    store.overviewChanged([new ChunkCoord(0, 0)]);
+    assert.deepEqual([...overview.layerUpdates].sort((a, b) => a - b), [0, 1, LOOKUP_SIZE - 1]);
+
+    store.clear();
+    store.overviewChanged([new ChunkCoord(2, 5)]);
+    assert.equal(overview.layerUpdates.size, 0);
   });
 });

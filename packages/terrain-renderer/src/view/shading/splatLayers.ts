@@ -29,12 +29,9 @@ import {
 import { CHUNK_SAMPLES } from "../../terrain/grid/ChunkCoord.ts";
 import { OVERVIEW_SPACING } from "../../terrain/grid/overviewGrid.ts";
 import { SPLAT_TEXELS } from "../../terrain/chunk/SplatMap.ts";
-import {
-  OVERVIEW_TEXTURE_SIZE,
-  SPLAT_WEIGHT_ROW
-} from "../textures/ChunkTextureStore.ts";
+import { SPLAT_WEIGHT_ROW } from "../textures/ChunkTextureStore.ts";
 import { splatColorNode } from "./splatColors.ts";
-import { wrapped } from "./heightField.ts";
+import { loadOverview } from "./heightField.ts";
 
 // CONSTANTS
 export const SPLAT_CHANNEL_NAMES = ["x", "y", "z", "w"] as const;
@@ -58,7 +55,7 @@ type Vec3Node = Node<"vec3">;
 
 export interface SplatTextures {
   splat: THREE.DataArrayTexture;
-  overview: THREE.DataTexture;
+  overview: THREE.DataArrayTexture;
 }
 
 export interface SplatFragment {
@@ -131,7 +128,7 @@ export function splatLayers(
 }
 
 function overviewLayers(
-  overview: THREE.DataTexture,
+  overview: THREE.DataArrayTexture,
   world: Vec2Node
 ): SplatLayer[] {
   const gridSpace = world.div(OVERVIEW_SPACING);
@@ -139,12 +136,11 @@ function overviewLayers(
   const blend = gridSpace.sub(base);
   const corners = kOverviewCorners.map(([offsetX, offsetZ]) => {
     const point = base.add(vec2(offsetX, offsetZ));
-    const texel = wrapped(point, OVERVIEW_TEXTURE_SIZE);
     const shareX = offsetX === 0 ? float(1).sub(blend.x) : blend.x;
     const shareZ = offsetZ === 0 ? float(1).sub(blend.y) : blend.y;
 
     return {
-      slot: round(textureLoad(overview, ivec2(texel)).y),
+      slot: round(loadOverview(overview, point).y),
       share: shareX.mul(shareZ)
     };
   });

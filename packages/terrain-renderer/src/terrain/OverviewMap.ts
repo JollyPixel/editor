@@ -49,7 +49,10 @@ interface OverviewEntry {
   readonly materials: Uint8Array;
   range: HeightRange;
   detail: OverviewDetail | undefined;
+  source: OverviewSource | null;
 }
+
+export type OverviewSource = Pick<TerrainChunk, "coord" | "height">;
 
 export class OverviewMap implements OverviewReader {
   #entries = new Map<ChunkKey, OverviewEntry>();
@@ -71,12 +74,12 @@ export class OverviewMap implements OverviewReader {
   }
 
   * entries(): IterableIterator<OverviewChunk> {
-    for (const { coord, samples, materials, detail } of this.#entries.values()) {
+    for (const entry of this.#entries.values()) {
       yield {
-        coord,
-        samples: samples.slice(),
-        materials: materials.slice(),
-        detail
+        coord: entry.coord,
+        samples: entry.samples.slice(),
+        materials: entry.materials.slice(),
+        detail: measured(entry)
       };
     }
   }
@@ -90,7 +93,9 @@ export class OverviewMap implements OverviewReader {
   detail(
     coord: ChunkCoord
   ): OverviewDetail | undefined {
-    return this.#entries.get(coord.key)?.detail;
+    const entry = this.#entries.get(coord.key);
+
+    return entry === undefined ? undefined : measured(entry);
   }
 
   materials(
@@ -144,21 +149,40 @@ export class OverviewMap implements OverviewReader {
     materials: Uint8Array = new Uint8Array(OVERVIEW_SAMPLE_COUNT),
     detail?: OverviewDetail
   ): void {
-    if (samples.length !== OVERVIEW_SAMPLE_COUNT || materials.length !== OVERVIEW_SAMPLE_COUNT) {
-      throw new RangeError(
-        `Chunk ${coord.key} needs ${OVERVIEW_SAMPLE_COUNT} overview samples and materials, ` +
-        `got ${samples.length} and ${materials.length}.`
-      );
+    this.#store(coord, samples, materials, detail, null);
+  }
+
+  followChunk(
+    chunk: OverviewSource,
+    materials: Uint8Array = new Uint8Array(OVERVIEW_SAMPLE_COUNT)
+  ): void {
+    this.#store(chunk.coord, overviewSamples(chunk), materials, undefined, chunk);
+  }
+
+  refreshChunk(
+    chunk: OverviewSource
+  ): boolean {
+    const entry = this.#entries.get(chunk.coord.key);
+    if (entry === undefined) {
+      return false;
     }
 
-    const copy = samples.slice();
-    this.#entries.set(coord.key, {
-      coord,
-      samples: copy,
-      materials: materials.slice(),
-      range: HeightRange.measure(copy),
-      detail
-    });
+    entry.samples.set(overviewSamples(chunk));
+    entry.range = HeightRange.measure(entry.samples);
+    entry.detail = undefined;
+    entry.source = chunk;
+
+    return true;
+  }
+
+  detachChunk(
+    coord: ChunkCoord
+  ): void {
+    const entry = this.#entries.get(coord.key);
+    if (entry !== undefined) {
+      entry.detail = measured(entry);
+      entry.source = null;
+    }
   }
 
   writeMaterials(
@@ -203,6 +227,7 @@ export class OverviewMap implements OverviewReader {
     entry.samples.set(samples);
     entry.range = HeightRange.measure(entry.samples);
     entry.detail = detail;
+    entry.source = null;
 
     return true;
   }
@@ -215,6 +240,31 @@ export class OverviewMap implements OverviewReader {
 
   clear(): void {
     this.#entries.clear();
+  }
+
+  #store(
+    coord: ChunkCoord,
+    samples: Float32Array,
+    materials: Uint8Array,
+    detail: OverviewDetail | undefined,
+    source: OverviewSource | null
+  ): void {
+    if (samples.length !== OVERVIEW_SAMPLE_COUNT || materials.length !== OVERVIEW_SAMPLE_COUNT) {
+      throw new RangeError(
+        `Chunk ${coord.key} needs ${OVERVIEW_SAMPLE_COUNT} overview samples and materials, ` +
+        `got ${samples.length} and ${materials.length}.`
+      );
+    }
+
+    const copy = samples.slice();
+    this.#entries.set(coord.key, {
+      coord,
+      samples: copy,
+      materials: materials.slice(),
+      range: HeightRange.measure(copy),
+      detail,
+      source
+    });
   }
 
   #gridHeight(
@@ -235,18 +285,36 @@ export class OverviewMap implements OverviewReader {
 export function chunkOverview(
   chunk: Pick<TerrainChunk, "height">
 ): { samples: Float32Array; detail: OverviewDetail; } {
-  const lattice = overviewLattice(chunk);
+  return {
+    samples: overviewSamples(chunk),
+    detail: measureDetail(chunk, overviewLattice(chunk))
+  };
+}
+
+function measured(
+  entry: OverviewEntry
+): OverviewDetail | undefined {
+  if (entry.detail === undefined && entry.source !== null) {
+    entry.detail = measureDetail(entry.source, overviewLattice(entry.source));
+  }
+
+  return entry.detail;
+}
+
+function overviewSamples(
+  chunk: Pick<TerrainChunk, "height">
+): Float32Array {
   const samples = new Float32Array(OVERVIEW_SAMPLE_COUNT);
   for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
     for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
-      samples[row * OVERVIEW_SAMPLES + column] = lattice[row * kLatticeSide + column];
+      samples[row * OVERVIEW_SAMPLES + column] = chunk.height(
+        column * OVERVIEW_SPACING,
+        row * OVERVIEW_SPACING
+      );
     }
   }
 
-  return {
-    samples,
-    detail: measureDetail(chunk, lattice)
-  };
+  return samples;
 }
 
 function extendedHeight(

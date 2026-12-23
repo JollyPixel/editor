@@ -86,7 +86,7 @@ export class ChunkTextureStore {
   readonly splat: THREE.DataArrayTexture;
   readonly holes: THREE.DataArrayTexture;
   readonly lookup: THREE.DataTexture;
-  readonly overview: THREE.DataTexture;
+  readonly overview: THREE.DataArrayTexture;
   readonly fades: THREE.DataTexture;
 
   #terrain: TerrainReader;
@@ -96,6 +96,7 @@ export class ChunkTextureStore {
   #lookupData = new Float32Array(LOOKUP_SIZE * LOOKUP_SIZE * kLookupComponents);
   #overviewData = new Float32Array(OVERVIEW_TEXTURE_SIZE * OVERVIEW_TEXTURE_SIZE * kOverviewComponents);
   #fadeData = new Float32Array(LOOKUP_SIZE * LOOKUP_SIZE).fill(1);
+  #overviewWhole = true;
   #splatData: Uint8Array<ArrayBuffer>;
   #layers = new Map<ChunkKey, ChunkLayer>();
   #highlighted = new Map<ChunkKey, ChunkCoord>();
@@ -136,14 +137,18 @@ export class ChunkTextureStore {
     );
     configureNearest(this.lookup);
 
-    this.overview = new THREE.DataTexture(
+    this.overview = new THREE.DataArrayTexture(
       this.#overviewData,
       OVERVIEW_TEXTURE_SIZE,
-      OVERVIEW_TEXTURE_SIZE,
-      THREE.RGBAFormat,
-      THREE.FloatType
+      OVERVIEW_SAMPLES,
+      LOOKUP_SIZE
     );
+    this.overview.format = THREE.RGBAFormat;
+    this.overview.type = THREE.FloatType;
     configureNearest(this.overview);
+    this.overview.onUpdate = () => {
+      this.#overviewWhole = false;
+    };
     this.fades = new THREE.DataTexture(
       this.#fadeData,
       LOOKUP_SIZE,
@@ -202,7 +207,7 @@ export class ChunkTextureStore {
     this.#lookupData.fill(0);
     this.lookup.needsUpdate = true;
     this.#overviewData.fill(0);
-    this.overview.needsUpdate = true;
+    this.#uploadOverview();
   }
 
   chunkAdded(
@@ -466,6 +471,21 @@ export class ChunkTextureStore {
         this.#writeOverviewSlopes(new ChunkCoord(coord.x + dx, coord.z + dz));
       }
     }
+    this.#uploadOverview([coord.z - 1, coord.z, coord.z + 1]);
+  }
+
+  #uploadOverview(
+    chunkRows?: Iterable<number>
+  ): void {
+    if (chunkRows === undefined) {
+      this.#overviewWhole = true;
+      this.overview.clearLayerUpdates();
+    }
+    else if (!this.#overviewWhole) {
+      for (const row of chunkRows) {
+        this.overview.addLayerUpdate(lookupRow(row));
+      }
+    }
     this.overview.needsUpdate = true;
   }
 
@@ -581,7 +601,13 @@ function uniqueChunks(
 function overviewTexel(
   chunk: number
 ): number {
-  return (((chunk % LOOKUP_SIZE) + LOOKUP_SIZE) % LOOKUP_SIZE) * OVERVIEW_SAMPLES;
+  return lookupRow(chunk) * OVERVIEW_SAMPLES;
+}
+
+function lookupRow(
+  chunk: number
+): number {
+  return ((chunk % LOOKUP_SIZE) + LOOKUP_SIZE) % LOOKUP_SIZE;
 }
 
 function gridHeight(

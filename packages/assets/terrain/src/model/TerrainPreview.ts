@@ -320,13 +320,15 @@ export class TerrainPreview extends Emitter<TerrainPreviewEvents> {
   ): void {
     const confirmed = this.#document.terrain;
     terrain.clear();
-    for (const { coord, samples, materials, detail } of confirmed.overview.entries()) {
+    const { overview } = confirmed;
+    for (const coord of overview.coords()) {
       const chunk = confirmed.chunk(coord);
-      if (chunk === undefined) {
-        terrain.addUnloadedChunk(coord, samples, materials, detail);
-      }
-      else {
+      const samples = overview.samples(coord);
+      if (chunk !== undefined) {
         terrain.addChunk(coord, chunk.contents());
+      }
+      else if (samples !== undefined) {
+        terrain.addUnloadedChunk(coord, samples, overview.materials(coord), overview.detail(coord));
       }
     }
   }

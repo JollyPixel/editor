@@ -52,7 +52,15 @@ export class HeightRange {
   holds(
     heights: Float32Array
   ): boolean {
-    return heights.every((height) => height >= this.min && height <= this.max);
+    const { min, max } = this;
+    for (let index = 0; index < heights.length; index++) {
+      const height = heights[index];
+      if (!(height >= min && height <= max)) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   clamp(
