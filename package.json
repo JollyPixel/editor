@@ -54,7 +54,7 @@
     "rolldown": "1.2.18",
     "stylelint": "18.0.0",
     "tsrs": "7.1.0",
-    "tstyche": "7.2.5",
+    "tstyche": "8.0.0",
     "typescript": "^6.0.3",
     "vite": "^8.1.3"
   }
