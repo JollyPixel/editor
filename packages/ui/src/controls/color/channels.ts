@@ -120,6 +120,9 @@ export function applyChannel(
 ): HSVA {
   const { min, max } = CHANNEL_RANGES[channel];
   const bounded = clamp(value, min, max);
+  if (bounded === channelValues(point, space)[channel]) {
+    return point;
+  }
 
   switch (channel) {
     case "r":
