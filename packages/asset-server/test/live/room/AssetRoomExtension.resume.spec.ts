@@ -1,175 +1,162 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
-import { ASSET_UPDATED } from "#src/index.ts";
+import {
+  ASSET_RENAMED,
+  ASSET_UPDATED,
+  SNAPSHOT_ACTOR
+} from "#src/index.ts";
 import { upcastLegacyIncrement } from "../../helpers/kinds.ts";
-import { resumeRoom } from "../../helpers/live/resumeRoom.ts";
+import {
+  commandRoom,
+  type CommandRoom,
+  type CommandRoomOptions
+} from "../../helpers/live/commandRoom.ts";
 import { COUNTER_COMMAND } from "../../helpers/rooms.ts";
+
+function increment(
+  clientId: string,
+  seq: number
+) {
+  return { action: "increment", seq, clientId };
+}
+
+function snapshotAt(
+  version: number
+) {
+  return { type: "snapshot", data: { value: version }, version };
+}
 
 describe("AssetRoomExtension — resume", () => {
   test("answers with the commands after the resumed version and the previous ack", async() => {
-    const { extension, connect, send } = resumeRoom();
-    await connect("old").connected;
-    await send("old", 1);
-    await send("peer", 1);
-    await send("old", 2);
-    extension.onClientDisconnect("old");
+    const room = commandRoom();
+    await room.join("old");
+    await room.send("old", { seq: 1 });
+    await room.send("peer", { seq: 1 });
+    await room.send("old", { seq: 2 });
+    room.extension.onClientDisconnect("old");
 
-    const { received, connected } = connect("new", { clientId: "old", version: 1 });
-    await connected;
-
-    assert.deepEqual(received, [
+    assert.deepEqual(await room.join("new", { clientId: "old", version: 1 }), [
       {
         type: "catch-up",
-        data: [
-          { action: "increment", seq: 1, clientId: "peer" },
-          { action: "increment", seq: 2, clientId: "old" }
-        ],
+        data: [increment("peer", 1), increment("old", 2)],
         version: 3,
         acks: { old: 2 }
       }
     ]);
-  });
-
-  test("skips renames and scheduled snapshots in the range", async() => {
-    const { connect, record, send } = resumeRoom();
-    await send("peer", 1);
-    record({
-      eventType: "asset.renamed",
-      eventData: {},
-      actor: { type: "user", id: "a" }
-    });
-    record({
-      eventType: ASSET_UPDATED,
-      eventData: {},
-      actor: { type: "system", source: "snapshot" }
-    });
-
-    const { received, connected } = connect("new", { clientId: "old", version: 0 });
-    await connected;
-
-    assert.deepEqual(received, [
-      {
-        type: "catch-up",
-        data: [{ action: "increment", seq: 1, clientId: "peer" }],
-        version: 3
-      }
+    assert.deepEqual(await room.join("other", { clientId: "old" }), [
+      { ...snapshotAt(3), acks: { old: 2 } }
     ]);
   });
 
-  test("resends stored commands in their upcast form", async() => {
-    const { connect, record } = resumeRoom({}, upcastLegacyIncrement);
-    record({
-      eventType: COUNTER_COMMAND,
-      eventData: { action: "inc", seq: 1, clientId: "peer" },
-      actor: { type: "user", id: "a" }
-    });
+  test("skips renames and scheduled snapshots, and upcasts stored commands", async() => {
+    const room = commandRoom({ upcast: upcastLegacyIncrement });
+    room.record(COUNTER_COMMAND, { action: "inc", seq: 1, clientId: "peer" });
+    room.record(ASSET_RENAMED);
+    room.record(ASSET_UPDATED, {}, SNAPSHOT_ACTOR);
 
-    const { received, connected } = connect("new", { clientId: "old", version: 0 });
-    await connected;
-
-    assert.deepEqual(received, [
-      {
-        type: "catch-up",
-        data: [{ action: "increment", seq: 1, clientId: "peer" }],
-        version: 1
-      }
-    ]);
-  });
-
-  test("answers with a snapshot when a stored command cannot be upcast without the state", async() => {
-    const { connect, record } = resumeRoom({}, () => null);
-    record({
-      eventType: COUNTER_COMMAND,
-      eventData: { action: "inc", seq: 1, clientId: "peer" },
-      actor: { type: "user", id: "a" }
-    });
-
-    const { received, connected } = connect("new", { clientId: "old", version: 0 });
-    await connected;
-
-    assert.deepEqual(received, [
-      { type: "snapshot", data: { value: 1 }, version: 1 }
-    ]);
-  });
-
-  test("answers a resume without a version with an acknowledging snapshot", async() => {
-    const { extension, connect, send } = resumeRoom();
-    await connect("old").connected;
-    await send("old", 4);
-    extension.onClientDisconnect("old");
-
-    const { received, connected } = connect("new", { clientId: "old" });
-    await connected;
-
-    assert.deepEqual(received, [
-      { type: "snapshot", data: { value: 1 }, version: 1, acks: { old: 4 } }
+    assert.deepEqual(await room.join("new", { clientId: "old", version: 0 }), [
+      { type: "catch-up", data: [increment("peer", 1)], version: 3 }
     ]);
   });
 
   test("waits for the previous connection to leave before answering", async() => {
-    const { extension, connect, send } = resumeRoom();
-    await connect("old").connected;
+    const room = commandRoom();
+    await room.join("old");
 
-    const { received, connected } = connect("new", { clientId: "old", version: 0 });
-    await send("old", 1);
-    assert.deepEqual(received, []);
-    extension.onClientDisconnect("old");
-    await connected;
+    let answered = false;
+    const joined = room.join("new", { clientId: "old", version: 0 })
+      .finally(() => {
+        answered = true;
+      });
+    await room.send("old", { seq: 1 });
+    await setImmediate();
+    assert.strictEqual(answered, false);
+    room.extension.onClientDisconnect("old");
 
-    assert.deepEqual(received, [
-      {
-        type: "catch-up",
-        data: [{ action: "increment", seq: 1, clientId: "old" }],
-        version: 1,
-        acks: { old: 1 }
-      }
+    assert.deepEqual(await joined, [
+      { type: "catch-up", data: [increment("old", 1)], version: 1, acks: { old: 1 } }
     ]);
   });
 
   test("stops waiting for the previous connection after the timeout", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { connect } = resumeRoom({ departureTimeout: 50 });
-    await connect("old").connected;
+    const room = commandRoom({ extension: { departureTimeout: 50 } });
+    await room.join("old");
 
-    const { received, connected } = connect("new", { clientId: "old", version: 0 });
+    const joined = room.join("new", { clientId: "old", version: 0 });
     t.mock.timers.tick(50);
-    await connected;
 
-    assert.deepEqual(received, [
-      { type: "catch-up", data: [], version: 0 }
-    ]);
+    assert.deepEqual(await joined, [{ type: "catch-up", data: [], version: 0 }]);
   });
+});
 
-  test("a join without resume gets a snapshot with the room version", async() => {
-    const { connect, send } = resumeRoom();
-    await send("peer", 1);
+describe("AssetRoomExtension — resume answered with a snapshot", () => {
+  interface FallbackCase {
+    name: string;
+    options?: CommandRoomOptions;
+    commands: number;
+    prepare?: (room: CommandRoom) => void;
+    resume?: unknown;
+    version: number;
+  }
 
-    const { received, connected } = connect("new");
-    await connected;
+  const kFromStart = { clientId: "old", version: 0 };
+  const cases: FallbackCase[] = [
+    { name: "a join without resume", commands: 1, version: 1 },
+    {
+      name: "a malformed resume",
+      commands: 1,
+      resume: { clientId: "old", version: 0.5 },
+      version: 1
+    },
+    {
+      name: "a stored command that cannot be upcast without the state",
+      options: { upcast: () => null },
+      commands: 1,
+      resume: kFromStart,
+      version: 1
+    },
+    {
+      name: "a content change in the range",
+      commands: 1,
+      prepare: (room) => room.record(ASSET_UPDATED),
+      resume: kFromStart,
+      version: 2
+    },
+    {
+      name: "a range past the resume limit",
+      options: { extension: { resumeLimit: 2 } },
+      commands: 3,
+      resume: kFromStart,
+      version: 3
+    },
+    {
+      name: "a version the room does not have",
+      commands: 2,
+      resume: { clientId: "old", version: 5 },
+      version: 2
+    },
+    {
+      name: "a gap compaction left in the range",
+      commands: 5,
+      prepare: (room) => room.log.splice(2, 2),
+      resume: { clientId: "old", version: 2 },
+      version: 5
+    }
+  ];
+  for (const { name, options, commands, prepare, resume, version } of cases) {
+    test(name, async() => {
+      const room = commandRoom(options);
+      for (let seq = 1; seq <= commands; seq++) {
+        await room.send("peer", { seq });
+      }
+      prepare?.(room);
 
-    assert.deepEqual(received, [
-      { type: "snapshot", data: { value: 1 }, version: 1 }
-    ]);
-  });
-
-  test("a malformed resume is answered like a fresh join", async() => {
-    const { connect, send } = resumeRoom();
-    await send("old", 4);
-
-    const { received, connected } = connect("new", {
-      clientId: "old",
-      version: 0.5
+      assert.deepEqual(await room.join("new", resume), [snapshotAt(version)]);
     });
-    await connected;
-
-    assert.deepEqual(received, [
-      { type: "snapshot", data: { value: 1 }, version: 1 }
-    ]);
-  });
+  }
 });

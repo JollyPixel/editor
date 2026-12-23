@@ -100,18 +100,6 @@ export function liveCounterHandler(): AssetKindHandler<CounterState, CounterComm
   };
 }
 
-export function failingLiveCounterHandler(): AssetKindHandler<CounterState, CounterCommand> {
-  return {
-    ...counterHandler(),
-    commands: {
-      ...kCounterCommands,
-      live: () => {
-        throw new Error("live protocol unavailable");
-      }
-    }
-  };
-}
-
 export function relayCounterHandler<TRelay extends object>(
   schemas: AssetRelaySchemas<TRelay>,
   relay: AssetRelay<TRelay>
@@ -367,4 +355,22 @@ export function upcastLegacyIncrement(
     stored.action === "inc";
 
   return legacy ? { ...stored, action: "increment" } : stored;
+}
+
+export function tallyCounter(): AssetKindHandler<CounterState, CounterCommand> {
+  return {
+    ...counterHandler(),
+    conversions: {
+      ".tally": async(content) => {
+        const marks = text(content);
+        if (!/^\|+$/.test(marks)) {
+          throw new Error("not a tally");
+        }
+
+        return {
+          content: bytes(String(marks.length))
+        };
+      }
+    }
+  };
 }

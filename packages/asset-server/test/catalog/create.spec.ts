@@ -1,35 +1,15 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-
-// Import Third-party Dependencies
-import {
-  decodeFrame,
-  encodeFrame,
-  Server
-} from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
   BINARY_KIND,
-  CATALOG_APPLIED,
-  CATALOG_CREATE,
-  CATALOG_REJECTED,
-  CATALOG_ROOM,
-  CatalogExtension,
-  CatalogProjection,
   TEXTURE_KIND,
   textureAssetKind,
   type AssetKindHandler
 } from "#src/index.ts";
-import {
-  catalogBackend,
-  syncHarness,
-  type SyncHarness
-} from "../helpers/backend.ts";
+import type { CatalogCreateOptions } from "#src/client/index.ts";
 import {
   bytes,
   text
@@ -38,94 +18,10 @@ import {
   counterHandler,
   linkContent,
   ownerHandler,
+  tallyCounter,
   type CounterState
 } from "../helpers/kinds.ts";
-import { recordingClient } from "../helpers/rooms.ts";
-
-interface CreateRequest {
-  kind?: string;
-  content?: Uint8Array;
-  from?: string;
-  companions?: Record<string, string>;
-}
-
-interface CreateReply {
-  type?: string;
-  reason?: string;
-}
-
-interface CatalogServer extends AsyncDisposable {
-  readonly sync: SyncHarness;
-  create(path: string, request?: CreateRequest): Promise<CreateReply>;
-}
-
-async function catalogServer(
-  handlers: AssetKindHandler[] = []
-): Promise<CatalogServer> {
-  const sync = await syncHarness({ handlers });
-  const projection = new CatalogProjection({
-    projector: sync.projector
-  });
-  projection.load();
-  projection.start();
-
-  const server = new Server();
-  server.register(new CatalogExtension({
-    backend: catalogBackend(sync, projection)
-  }));
-  const author = recordingClient("A");
-  const connectionA = server.connect(author, { subject: "A", role: "default" });
-  await connectionA.receive({ room: CATALOG_ROOM, kind: "join" });
-
-  let requests = 0;
-
-  return {
-    sync,
-    async create(path, request = {}) {
-      await connectionA.receive({
-        room: CATALOG_ROOM,
-        kind: "message",
-        payload: decodeFrame(encodeFrame({
-          type: CATALOG_CREATE,
-          requestId: `r${++requests}`,
-          path,
-          kind: request.kind,
-          from: request.from,
-          content: request.content,
-          companions: request.companions
-        })).unwrap()
-      });
-      const reply = author.received.at(-1) as {
-        payload?: CreateReply;
-      };
-
-      return reply.payload ?? {};
-    },
-    async [Symbol.asyncDispose]() {
-      await server.close();
-      projection.close();
-      await sync[Symbol.asyncDispose]();
-    }
-  };
-}
-
-function tallyCounter(): AssetKindHandler {
-  return {
-    ...counterHandler(),
-    conversions: {
-      ".tally": async(content) => {
-        const marks = text(content);
-        if (!/^\|+$/.test(marks)) {
-          throw new Error("not a tally");
-        }
-
-        return {
-          content: bytes(String(marks.length))
-        };
-      }
-    }
-  };
-}
+import { assetProject } from "../helpers/project.ts";
 
 function pairedOwner(): AssetKindHandler {
   return {
@@ -148,151 +44,133 @@ function pairedOwner(): AssetKindHandler {
 }
 
 describe("catalog:create without content", () => {
-  test("writes the default state of each built-in kind", async() => {
-    await using catalog = await catalogServer([textureAssetKind()]);
+  test("writes the default state of a kind, named or resolved from the path", async() => {
+    await using project = await assetProject({ handlers: [textureAssetKind()] });
+    const catalog = await project.connect();
 
-    assert.strictEqual(
-      (await catalog.create("a.bin", { kind: BINARY_KIND })).type,
-      CATALOG_APPLIED
+    await catalog.create("a.bin", null, { kind: BINARY_KIND });
+    await catalog.create("a.png", null, { kind: TEXTURE_KIND });
+    await catalog.create("b.png", null);
+    await project.backend.flush();
+
+    assert.deepEqual(
+      [...catalog.records()].map(({ path, kind }) => [path, kind]),
+      [
+        ["a.bin", BINARY_KIND],
+        ["a.png", TEXTURE_KIND],
+        ["b.png", TEXTURE_KIND]
+      ]
     );
-    assert.strictEqual(
-      (await catalog.create("a.png", { kind: TEXTURE_KIND })).type,
-      CATALOG_APPLIED
-    );
-    await catalog.sync.projector.flush();
-
-    assert.strictEqual(catalog.sync.assetIndex.byPath("a.bin")?.kind, BINARY_KIND);
-    assert.strictEqual(catalog.sync.assetIndex.byPath("a.png")?.kind, TEXTURE_KIND);
-    assert.deepEqual(await catalog.sync.source.read("a.bin"), new Uint8Array());
-    assert.deepEqual(await catalog.sync.source.read("a.png"), new Uint8Array());
-  });
-
-  test("resolves the kind from the path when omitted", async() => {
-    await using catalog = await catalogServer([textureAssetKind()]);
-
-    assert.strictEqual((await catalog.create("a.png")).type, CATALOG_APPLIED);
-    assert.strictEqual(catalog.sync.assetIndex.byPath("a.png")?.kind, TEXTURE_KIND);
+    assert.deepEqual(await project.files(), { "a.bin": "", "a.png": "", "b.png": "" });
   });
 
   test("links the existing companions a create names", async() => {
-    await using catalog = await catalogServer([ownerHandler(), counterHandler()]);
-    await catalog.create("shared.counter", { content: bytes("7") });
-    const sharedId = catalog.sync.assetIndex.byPath("shared.counter")?.id ?? "";
-    const companions = { counter: sharedId };
+    await using project = await assetProject({ handlers: [ownerHandler(), counterHandler()] });
+    const catalog = await project.connect();
+    const counter = await catalog.create("shared.counter", bytes("7"));
+    const companions = { counter };
 
-    const linked = await catalog.create("duo.owner", { kind: "owner", companions });
-    const withContent = await catalog.create("trio.owner", { content: bytes(""), companions });
-    await catalog.sync.projector.flush();
+    await catalog.create("duo.owner", null, { kind: "owner", companions });
+    await assert.rejects(catalog.create("trio.owner", bytes(""), { companions }));
+    await project.backend.flush();
 
-    assert.strictEqual(linked.type, CATALOG_APPLIED);
-    assert.strictEqual(text(await catalog.sync.source.read("duo.owner")), sharedId);
-    assert.strictEqual(withContent.type, CATALOG_REJECTED);
+    assert.deepEqual(await project.files(), { "shared.counter": "7", "duo.owner": counter });
   });
 });
 
 describe("catalog:create with content", () => {
   test("rejects content its kind cannot load without writing", async() => {
-    await using catalog = await catalogServer([{
-      ...counterHandler(),
-      load(state: CounterState, content: Uint8Array) {
-        const value = text(content);
-        if (!/^\d+$/.test(value)) {
-          throw new Error("not a count");
+    await using project = await assetProject({
+      handlers: [{
+        ...counterHandler(),
+        load(_state: CounterState, content: Uint8Array) {
+          throw new Error(`"${text(content)}" is not a count`);
         }
-        state.value = Number(value);
-      }
-    }]);
-
-    const reply = await catalog.create("score.counter", {
-      content: bytes("four")
+      }]
     });
-    await catalog.sync.projector.flush();
+    const catalog = await project.connect();
 
-    assert.strictEqual(reply.type, CATALOG_REJECTED);
-    assert.strictEqual(reply.reason, "not a count");
-    assert.strictEqual(catalog.sync.assetIndex.byPath("score.counter"), undefined);
+    await assert.rejects(
+      catalog.create("score.counter", bytes("four")),
+      { message: "\"four\" is not a count" }
+    );
+    assert.strictEqual(project.backend.catalog.size, 0);
+  });
+
+  test("the kind's maxContentBytes caps a create and a replace, else the catalog's", async() => {
+    await using project = await assetProject({
+      handlers: [{ ...tallyCounter(), maxContentBytes: 4 }],
+      catalog: {
+        maxContentBytes: 2
+      }
+    });
+    const catalog = await project.connect();
+
+    const assetId = await catalog.create("fits.counter", bytes("1234"));
+    await assert.rejects(
+      catalog.create("over.counter", bytes("12345")),
+      /Content of 5 bytes exceeds the 4 bytes limit/
+    );
+    await assert.rejects(
+      catalog.create("over.bin", bytes("123")),
+      /Content of 3 bytes exceeds the 2 bytes limit/
+    );
+    await assert.rejects(
+      catalog.replace(assetId, bytes("|||||"), { from: ".tally" }),
+      /Content of 5 bytes exceeds the 4 bytes limit/
+    );
+    await project.backend.flush();
+
+    assert.deepEqual(await project.files(), { "fits.counter": "1234" });
   });
 });
 
 describe("catalog:create from another format", () => {
-  test("writes the content the path's kind converted", async() => {
-    await using catalog = await catalogServer([tallyCounter()]);
+  test("writes the content the path's kind converted, telling the author each stage", async() => {
+    await using project = await assetProject({ handlers: [tallyCounter()] });
+    const catalog = await project.connect();
+    const stages: string[] = [];
+    function onProgress(
+      stage: string
+    ): void {
+      stages.push(stage);
+    }
 
-    const reply = await catalog.create("score.counter", {
-      content: bytes("||||"),
-      from: ".tally"
-    });
-    await catalog.sync.projector.flush();
+    const assetId = await catalog.create("score.counter", bytes("||||"), { from: ".tally", onProgress });
+    await catalog.create("plain.counter", bytes("2"), { onProgress });
+    await project.backend.flush();
 
-    assert.strictEqual(reply.type, CATALOG_APPLIED);
-    assert.strictEqual(catalog.sync.assetIndex.byPath("score.counter")?.kind, "counter");
-    assert.strictEqual(text(await catalog.sync.source.read("score.counter")), "4");
+    assert.deepEqual(stages, ["converting", "writing", "writing"]);
+    assert.strictEqual(catalog.record(assetId)?.kind, "counter");
+    assert.deepEqual(await project.files(), { "score.counter": "4", "plain.counter": "2" });
   });
 
-  test("rejects a format the kind does not convert", async() => {
-    await using catalog = await catalogServer([tallyCounter()]);
+  test("rejects an unknown format and content the conversion refuses", async() => {
+    await using project = await assetProject({ handlers: [tallyCounter()] });
+    const catalog = await project.connect();
 
-    const reply = await catalog.create("score.counter", {
-      content: bytes("4"),
-      from: ".txt"
-    });
-
-    assert.strictEqual(reply.type, CATALOG_REJECTED);
-    assert.strictEqual(
-      reply.reason,
-      "Asset kind \"counter\" cannot be created from \".txt\" content."
-    );
-    assert.strictEqual(catalog.sync.assetIndex.byPath("score.counter"), undefined);
-  });
-
-  test("rejects content the conversion refuses", async() => {
-    await using catalog = await catalogServer([tallyCounter()]);
-
-    const reply = await catalog.create("score.counter", {
-      kind: "counter",
-      content: bytes("four"),
-      from: ".tally"
-    });
-
-    assert.strictEqual(reply.type, CATALOG_REJECTED);
-    assert.strictEqual(reply.reason, "not a tally");
-    assert.strictEqual(catalog.sync.assetIndex.byPath("score.counter"), undefined);
+    const refused: [content: string, options: CatalogCreateOptions, message: string][] = [
+      ["4", { from: ".txt" }, "Asset kind \"counter\" cannot be created from \".txt\" content."],
+      ["four", { from: ".tally", kind: "counter" }, "not a tally"]
+    ];
+    for (const [content, options, message] of refused) {
+      await assert.rejects(
+        catalog.create("score.counter", bytes(content), options),
+        { message }
+      );
+    }
+    assert.strictEqual(project.backend.catalog.size, 0);
   });
 
   test("writes converted companions next to the asset and links them", async() => {
-    await using catalog = await catalogServer([pairedOwner(), counterHandler()]);
+    await using project = await assetProject({ handlers: [pairedOwner(), counterHandler()] });
+    const catalog = await project.connect();
 
-    const reply = await catalog.create("duo.owner", {
-      content: bytes("5"),
-      from: ".pair"
-    });
-    await catalog.sync.projector.flush();
+    await catalog.create("duo.owner", bytes("5"), { from: ".pair" });
+    await project.backend.flush();
 
-    assert.strictEqual(reply.type, CATALOG_APPLIED);
-    const counter = catalog.sync.assetIndex.byPath("duo.counter");
+    const counter = [...catalog.records()].find(({ path }) => path === "duo.counter");
     assert.strictEqual(counter?.kind, "counter");
-    assert.strictEqual(text(await catalog.sync.source.read("duo.counter")), "5");
-    assert.strictEqual(text(await catalog.sync.source.read("duo.owner")), counter.id);
-  });
-
-  test("refuses a format without content to convert", async() => {
-    await using catalog = await catalogServer([{
-      ...counterHandler(),
-      conversions: {
-        ".tally": async() => {
-          return {
-            content: bytes("1")
-          };
-        }
-      }
-    }]);
-
-    const reply = await catalog.create("score.counter", {
-      from: ".tally"
-    });
-    await catalog.sync.projector.flush();
-
-    assert.notStrictEqual(reply.type, CATALOG_APPLIED);
-    assert.strictEqual(catalog.sync.assetIndex.byPath("score.counter"), undefined);
+    assert.deepEqual(await project.files(), { "duo.counter": "5", "duo.owner": counter.id });
   });
 });

@@ -3,123 +3,160 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
+import { Server } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
-  CatalogExtension,
-  CatalogProjection,
-  CATALOG_SNAPSHOT
+  CATALOG_APPLIED,
+  CATALOG_CHANGED,
+  CATALOG_CREATE,
+  CATALOG_CREATE_FOLDER,
+  CATALOG_DELETE,
+  CATALOG_DELETE_FOLDER,
+  CATALOG_EXPORT,
+  CATALOG_FOLDERS,
+  CATALOG_IMPORT,
+  CATALOG_MOVE_FOLDER,
+  CATALOG_PLAN,
+  CATALOG_PREVIEW,
+  CATALOG_PROGRESS,
+  CATALOG_READ,
+  CATALOG_REJECTED,
+  CATALOG_RENAME,
+  CATALOG_REPLACE,
+  CATALOG_RESTORE,
+  CATALOG_ROOM,
+  CATALOG_SNAPSHOT,
+  CATALOG_TAG,
+  CATALOG_TAGS,
+  CATALOG_TAGS_CHANGED,
+  CATALOG_UNTAG
 } from "#src/index.ts";
-import { catalogBackend, syncHarness } from "../../helpers/backend.ts";
 import { bytes } from "../../helpers/bytes.ts";
-import {
-  recordingClient,
-  recordingRoom,
-  roomPeer
-} from "../../helpers/rooms.ts";
+import { catalogRoom } from "../../helpers/catalog.ts";
+import { recordingClient } from "../../helpers/rooms.ts";
 
-// CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
+describe("CatalogExtension", () => {
+  test("each joiner gets a snapshot of the assets and folders at that time", async() => {
+    await using room = await catalogRoom();
+    const empty = {
+      type: CATALOG_SNAPSHOT,
+      manifest: { version: 1, assets: [] },
+      dependencies: {},
+      folders: []
+    };
+    assert.deepEqual(room.join("B"), empty);
 
-describe("CatalogExtension — join", () => {
-  test("sends the snapshot to the joining client", async() => {
-    await using harness = await syncHarness();
-    const projection = new CatalogProjection({
-      projector: harness.projector
-    });
-    await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    });
-    projection.load();
+    const { assetId } = await room.sync.create("a.png", "one");
+    const withAsset = {
+      ...empty,
+      manifest: room.projection.snapshot(),
+      dependencies: { [assetId]: [] }
+    };
+    assert.strictEqual(withAsset.manifest.assets.length, 1);
+    assert.deepEqual(room.join("C"), withAsset);
 
-    const extension = new CatalogExtension({
-      backend: catalogBackend(harness, projection)
-    });
-    const room = recordingRoom();
-    extension.onClientConnect(recordingClient("A"), roomPeer("A"), room.context);
-
-    assert.strictEqual(room.direct.length, 1);
-    assert.deepEqual(room.direct[0], {
-      clientId: "A",
-      payload: {
-        type: CATALOG_SNAPSHOT,
-        manifest: projection.snapshot(),
-        dependencies: {
-          [projection.snapshot().assets[0].id]: []
-        },
-        folders: []
-      }
-    });
-    extension.dispose();
+    await room.backend.folders.create("textures");
+    assert.deepEqual(room.join("D"), { ...withAsset, folders: ["textures"] });
   });
 
-  test("every joiner gets its own snapshot", async() => {
-    await using harness = await syncHarness();
-    const projection = new CatalogProjection({
-      projector: harness.projector
-    });
-    projection.load();
+  test("broadcasts each catalog event once until the last client leaves", async() => {
+    await using room = await catalogRoom();
+    room.join("B");
+    room.extension.onClientDisconnect("B");
 
-    const extension = new CatalogExtension({
-      backend: catalogBackend(harness, projection)
+    await room.sync.create("a.png", "one");
+    assert.deepEqual(room.broadcasts.map(({ type }) => type), [CATALOG_CHANGED]);
+
+    room.extension.onClientDisconnect("A");
+    await room.sync.create("b.png", "two");
+    assert.strictEqual(room.broadcasts.length, 1);
+  });
+
+  test("dispose unsubscribes from the projection", async() => {
+    await using room = await catalogRoom();
+    room.extension.dispose();
+
+    await room.sync.create("a.png", "one");
+
+    assert.deepEqual(room.broadcasts, []);
+  });
+
+  test("names its wire events for the rights table", async() => {
+    await using room = await catalogRoom();
+    const { inbound, outbound } = room.extension.protocols;
+
+    assert.deepEqual(inbound?.events, [
+      CATALOG_CREATE,
+      CATALOG_RENAME,
+      CATALOG_DELETE,
+      CATALOG_CREATE_FOLDER,
+      CATALOG_MOVE_FOLDER,
+      CATALOG_DELETE_FOLDER,
+      CATALOG_EXPORT,
+      CATALOG_PLAN,
+      CATALOG_IMPORT,
+      CATALOG_TAGS,
+      CATALOG_TAG,
+      CATALOG_UNTAG,
+      CATALOG_RESTORE,
+      CATALOG_REPLACE,
+      CATALOG_READ,
+      CATALOG_PREVIEW
+    ]);
+    assert.deepEqual(outbound?.events, [
+      CATALOG_SNAPSHOT,
+      CATALOG_CHANGED,
+      CATALOG_FOLDERS,
+      CATALOG_TAGS_CHANGED,
+      CATALOG_APPLIED,
+      CATALOG_REJECTED,
+      CATALOG_PROGRESS
+    ]);
+  });
+
+  test("the server denies a command above the role's right and refuses a malformed one", async() => {
+    await using room = await catalogRoom();
+    const { assetId } = await room.sync.create("a.png", "one");
+    await using stack = new AsyncDisposableStack();
+    const server = new Server({
+      rights: {
+        author: {
+          [`${CATALOG_ROOM}.${CATALOG_DELETE}`]: "read",
+          "*": "write"
+        }
+      }
     });
-    const room = recordingRoom();
-    extension.onClientConnect(recordingClient("A"), roomPeer("A"), room.context);
-    extension.onClientConnect(recordingClient("B"), roomPeer("B"), room.context);
+    stack.defer(() => server.close());
+    server.register(room.extension);
+    const author = recordingClient("author");
+    const connection = server.connect(author, { subject: "author", role: "author" });
+    await connection.receive({ room: CATALOG_ROOM, kind: "join" });
+    async function send(
+      payload: unknown
+    ): Promise<unknown> {
+      await connection.receive({ room: CATALOG_ROOM, kind: "message", payload });
+
+      return author.received.at(-1);
+    }
 
     assert.deepEqual(
-      room.direct.map((entry) => entry.clientId),
-      ["A", "B"]
-    );
-    extension.dispose();
-  });
-
-  test("a later joiner sees assets and folders changed since an earlier join", async() => {
-    await using harness = await syncHarness();
-    const projection = new CatalogProjection({
-      projector: harness.projector
-    });
-    projection.load();
-    projection.start();
-
-    const backend = catalogBackend(harness, projection);
-    const extension = new CatalogExtension({ backend });
-    const room = recordingRoom();
-    extension.onClientConnect(recordingClient("A"), roomPeer("A"), room.context);
-    await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    });
-    extension.onClientConnect(recordingClient("B"), roomPeer("B"), room.context);
-    await backend.folders.create("textures");
-    extension.onClientConnect(recordingClient("C"), roomPeer("C"), room.context);
-
-    const snapshots = room.direct
-      .filter((entry) => entry.clientId !== "A")
-      .map((entry) => entry.payload);
-    const manifest = projection.snapshot();
-    const dependencies = { [manifest.assets[0].id]: [] };
-    assert.deepEqual(snapshots, [
+      await send({ type: CATALOG_DELETE, requestId: "r1", assetIds: [assetId] }),
       {
-        type: CATALOG_SNAPSHOT,
-        manifest,
-        dependencies,
-        folders: []
-      },
-      {
-        type: CATALOG_SNAPSHOT,
-        manifest,
-        dependencies,
-        folders: ["textures"]
+        room: CATALOG_ROOM,
+        kind: "denied",
+        event: CATALOG_DELETE,
+        reason: `role "author" cannot write "${CATALOG_DELETE}"`,
+        requestId: "r1"
       }
-    ]);
-    extension.dispose();
+    );
+    const malformed = await send({ type: CATALOG_RENAME, assetId });
+    assert.strictEqual((malformed as { kind: string; }).kind, "error");
+    await send({ type: CATALOG_CREATE, requestId: "r2", path: "b.png", content: bytes("two") });
+
+    assert.deepEqual(
+      room.projection.snapshot().assets.map(({ path }) => path),
+      ["a.png", "b.png"]
+    );
   });
 });

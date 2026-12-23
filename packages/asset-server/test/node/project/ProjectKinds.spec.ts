@@ -1,17 +1,10 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Internal Dependencies
-import {
-  PROJECT_FILE_PATH,
-  TEXTURE_KIND
-} from "#src/index.ts";
+import { TEXTURE_KIND } from "#src/index.ts";
 import {
   PackageResolver,
   ProjectFile,
@@ -25,40 +18,35 @@ import {
 import { writeKindPackage } from "../../helpers/packages.ts";
 import { tempDirectory } from "../../helpers/tempDirectory.ts";
 
-function projectFile(
-  kinds: Record<string, Record<string, unknown>>
-): ProjectFile {
-  return new ProjectFile(path.resolve("project"), {
-    version: 1,
-    kinds
-  });
+function loadKinds(
+  packages: Record<string, string[]>
+): Promise<ProjectKinds> {
+  const names = Object.keys(packages);
+
+  return ProjectKinds.load(
+    new ProjectFile(path.resolve("project"), {
+      version: 1,
+      kinds: Object.fromEntries(names.map((name) => [name, {}]))
+    }),
+    {
+      load: packageLoader(Object.fromEntries(names.map((name) => [
+        name,
+        { ASSET_KINDS: kindPackage(packages[name]) }
+      ])))
+    }
+  );
 }
 
 describe("ProjectKinds", () => {
-  test("loads the packages in declaration order", async() => {
-    const kinds = await ProjectKinds.load(
-      projectFile({
-        "kind-b": {},
-        "kind-a": {}
-      }),
-      {
-        load: packageLoader({
-          "kind-a": {
-            ASSET_KINDS: kindPackage(["alpha"])
-          },
-          "kind-b": {
-            ASSET_KINDS: kindPackage(["beta", "gamma"])
-          }
-        })
-      }
-    );
+  test("loads the packages in declaration order, before the built-in kinds", async() => {
+    const kinds = await loadKinds({
+      "kind-b": ["beta", "gamma"],
+      "kind-a": ["alpha"]
+    });
 
+    assert.deepEqual(kinds.packages.map(({ name }) => name), ["kind-b", "kind-a"]);
     assert.deepEqual(
-      kinds.packages.map((kindPackage) => kindPackage.name),
-      ["kind-b", "kind-a"]
-    );
-    assert.deepEqual(
-      kinds.handlers().map((handler) => handler.kind),
+      kinds.handlers().map(({ kind }) => kind),
       ["beta", "gamma", "alpha", TEXTURE_KIND]
     );
     const descriptors = kinds.descriptors();
@@ -67,147 +55,60 @@ describe("ProjectKinds", () => {
       ["beta", "gamma", "alpha"].map((kind) => loadedKind(kind))
     );
     assert.partialDeepStrictEqual(descriptors.slice(3), [
-      {
-        kind: TEXTURE_KIND,
-        label: "Texture",
-        creatable: false,
-        preview: "server"
-      }
+      { kind: TEXTURE_KIND, label: "Texture", creatable: false, preview: "server" }
     ]);
   });
 
-  test("resolves the packages from the project root", async() => {
+  test("imports packages from the project root by default, or through its resolver", async() => {
     await using directory = await tempDirectory();
+    const project = directory.path("project");
+    await writeKindPackage(directory.path("project", "kinds", "local"), "local-kind", "alpha");
     await writeKindPackage(
-      path.join(directory.root, "node_modules", "kind-a"),
-      "kind-a"
-    );
-    const file = path.join(directory.root, PROJECT_FILE_PATH);
-    await fs.mkdir(path.dirname(file), { recursive: true });
-    await fs.writeFile(file, JSON.stringify({
-      version: 1,
-      kinds: {
-        "kind-a": {
-          size: 4
-        }
-      }
-    }));
-
-    const kinds = await ProjectKinds.load(
-      await ProjectFile.read(directory.root)
-    );
-
-    assert.deepEqual(kinds.packages[0].handlers, [
-      {
-        kind: "alpha",
-        options: {
-          size: 4
-        }
-      }
-    ]);
-  });
-
-  test("loads local folders and packages from the resolver's fallbacks", async() => {
-    await using directory = await tempDirectory();
-    const project = path.join(directory.root, "project");
-    const host = path.join(directory.root, "host");
-    await writeKindPackage(
-      path.join(project, "kinds", "local"),
-      "local-kind",
-      "alpha"
-    );
-    await writeKindPackage(
-      path.join(host, "node_modules", "kind-b"),
+      directory.path("host", "node_modules", "kind-b"),
       "kind-b",
       "beta"
     );
+    const local = { "./kinds/local": { size: 4 } };
 
-    const kinds = await ProjectKinds.load(
-      new ProjectFile(project, {
-        version: 1,
-        kinds: {
-          "./kinds/local": {},
-          "kind-b": {}
-        }
-      }),
+    const alone = await ProjectKinds.load(new ProjectFile(project, { version: 1, kinds: local }));
+    assert.deepEqual(alone.packages[0].handlers, [{ kind: "alpha", options: { size: 4 } }]);
+
+    const hosted = await ProjectKinds.load(
+      new ProjectFile(project, { version: 1, kinds: { ...local, "kind-b": {} } }),
       {
         resolver: new PackageResolver(project, {
-          fallbacks: [host]
+          fallbacks: [directory.path("host")]
         })
       }
     );
-
     assert.deepEqual(
-      kinds.handlers().map((handler) => handler.kind),
+      hosted.handlers().map(({ kind }) => kind),
       ["alpha", "beta", TEXTURE_KIND]
     );
   });
 
-  test("names both packages of a kind claimed twice", async() => {
-    await assert.rejects(
-      ProjectKinds.load(
-        projectFile({
-          "kind-a": {},
-          "kind-b": {}
-        }),
-        {
-          load: packageLoader({
-            "kind-a": {
-              ASSET_KINDS: kindPackage(["alpha"])
-            },
-            "kind-b": {
-              ASSET_KINDS: kindPackage(["beta", "alpha"])
-            }
-          })
-        }
-      ),
+  test("names both owners of a kind claimed twice", async() => {
+    const cases = [
       {
-        name: "TypeError",
+        packages: { "kind-a": ["alpha"], "kind-b": ["beta", "alpha"] },
         message: "Asset kind \"alpha\" is declared by both \"kind-a\" and \"kind-b\"."
-      }
-    );
-  });
-
-  test("rejects a package claiming a kind asset-server ships", async() => {
-    await assert.rejects(
-      ProjectKinds.load(
-        projectFile({
-          "kind-a": {}
-        }),
-        {
-          load: packageLoader({
-            "kind-a": {
-              ASSET_KINDS: kindPackage(["texture"])
-            }
-          })
-        }
-      ),
-      {
-        name: "TypeError",
-        message: "Asset kind \"texture\" is declared by both \"@jolly-pixel/asset-server\" and \"kind-a\"."
-      }
-    );
+      },
+      ...["texture", "binary"].map((kind) => {
+        return {
+          packages: { "kind-a": [kind] },
+          message: `Asset kind "${kind}" is declared by both "@jolly-pixel/asset-server" and "kind-a".`
+        };
+      })
+    ];
+    for (const { packages, message } of cases) {
+      await assert.rejects(loadKinds(packages), { name: "TypeError", message });
+    }
   });
 
   test("replace swaps a package for one with other options", async() => {
-    const load = packageLoader({
-      "kind-a": {
-        ASSET_KINDS: kindPackage(["alpha"])
-      },
-      "kind-b": {
-        ASSET_KINDS: kindPackage(["beta"])
-      }
-    });
-    const kinds = await ProjectKinds.load(
-      projectFile({ "kind-a": { size: 8 } }),
-      { load }
-    );
-    const other = await ProjectKinds.load(
-      projectFile({ "kind-b": {} }),
-      { load }
-    );
-    const [current] = kinds.packages;
-    const resized = current.withOptions({ size: 16 });
+    const kinds = await loadKinds({ "kind-a": ["alpha"] });
+    const other = await loadKinds({ "kind-b": ["beta"] });
+    const resized = kinds.packages[0].withOptions({ size: 16 });
 
     kinds.replace(resized);
 

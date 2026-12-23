@@ -13,7 +13,6 @@ import {
   AssetWriter,
   CatalogActivity,
   CatalogFolders,
-  type ArchiveBackend,
   type AnyAssetKindHandler,
   type CatalogBackend,
   type CatalogProjection,
@@ -24,7 +23,8 @@ import { AssetBackups } from "#src/storage/AssetBackups.ts";
 import { AssetPartFiles } from "#src/storage/AssetPartFiles.ts";
 import {
   AssetProjector,
-  ProjectionState
+  ProjectionState,
+  type AssetProjectorOptions
 } from "#src/storage/projection/index.ts";
 import { AssetStateStore } from "#src/live/AssetStateStore.ts";
 import { SnapshotScheduler } from "#src/live/SnapshotScheduler.ts";
@@ -32,8 +32,28 @@ import {
   Reconciler,
   SourceWatcher
 } from "#src/storage/reconcile/index.ts";
+import { bytes, text } from "./bytes.ts";
 
-export interface SyncHarness extends AsyncDisposable {
+// CONSTANTS
+export const ACTOR: EventStore.Actor = {
+  type: "user",
+  id: "alice"
+};
+
+export interface AssetActions {
+  create(
+    path: string,
+    content?: string,
+    assetId?: string
+  ): Promise<EventStore.Event>;
+  update(assetId: string, content: string): Promise<EventStore.Event>;
+  rename(assetId: string, to: string): Promise<EventStore.Event>;
+  remove(assetId: string): Promise<EventStore.Event>;
+  read(path: string): Promise<string | null>;
+  files(): Promise<Record<string, string>>;
+}
+
+export interface SyncHarness extends AssetActions, AsyncDisposable {
   readonly source: AssetSource;
   readonly eventStore: EventStore.EventStore;
   readonly state: ProjectionState;
@@ -48,6 +68,14 @@ export interface SyncHarness extends AsyncDisposable {
   readonly kinds: AssetKindRegistry;
   readonly partFiles: AssetPartFiles;
   flush(assetId?: string): Promise<void>;
+  append(
+    assetId: string,
+    assetType: string,
+    eventType: string,
+    eventData: unknown
+  ): Promise<EventStore.Event>;
+  lifecycle(): Promise<EventStore.Event[]>;
+  replay(options?: Partial<AssetProjectorOptions>): Promise<AssetProjector>;
 }
 
 export interface SyncHarnessOptions {
@@ -120,8 +148,47 @@ export function countingReads(
   };
 }
 
-export function noPartFiles(): AssetPartFiles {
-  return new AssetPartFiles(new AssetKindRegistry());
+export function assetActions(
+  writer: Pick<AssetWriter, "create" | "update" | "rename" | "remove">,
+  source: AssetSource
+): AssetActions {
+  return {
+    async create(
+      path,
+      content,
+      assetId
+    ) {
+      return (await writer.create({
+        path,
+        data: content === undefined ? undefined : bytes(content),
+        assetId,
+        actor: ACTOR
+      })).unwrap();
+    },
+    async update(assetId, content) {
+      return (await writer.update({
+        assetId,
+        data: bytes(content),
+        actor: ACTOR
+      })).unwrap();
+    },
+    async rename(assetId, to) {
+      return (await writer.rename({ assetId, to, actor: ACTOR })).unwrap();
+    },
+    async remove(assetId) {
+      return (await writer.remove({ assetId, actor: ACTOR })).unwrap();
+    },
+    async read(path) {
+      return await source.exists(path) ? text(await source.read(path)) : null;
+    },
+    async files() {
+      const paths = await source.list();
+
+      return Object.fromEntries(await Promise.all(
+        paths.map(async(path) => [path, text(await source.read(path))])
+      ));
+    }
+  };
 }
 
 export async function syncHarness(
@@ -201,6 +268,35 @@ export async function syncHarness(
       await scheduler.flush(assetId);
       await projector.flush(assetId);
     },
+    ...assetActions(writer, source),
+    async append(
+      assetId,
+      assetType,
+      eventType,
+      eventData
+    ) {
+      return (await eventStore.writer.append({
+        assetId,
+        assetType,
+        eventType,
+        eventData,
+        actor: ACTOR
+      })).unwrap();
+    },
+    lifecycle: () => eventStore.reader.listAll({ eventTypePrefix: "asset." }),
+    async replay(overrides) {
+      const replayed = new AssetProjector({
+        source,
+        eventStore,
+        state,
+        backups,
+        partFiles,
+        ...overrides
+      });
+      await replayed.load();
+
+      return replayed;
+    },
     async [Symbol.asyncDispose]() {
       await watcher.close();
       await scheduler.close();
@@ -213,46 +309,42 @@ export async function syncHarness(
   };
 }
 
-export function archiveBackend(
-  sync: SyncHarness,
-  catalog: CatalogProjection
-): ArchiveBackend {
-  return {
-    source: sync.source,
-    kinds: sync.kinds,
-    writer: sync.writer,
-    catalog,
-    flush: (assetId) => sync.flush(assetId)
-  };
-}
-
 export function catalogBackend(
   sync: SyncHarness,
   catalog: CatalogProjection
 ): CatalogBackend {
-  const backend = archiveBackend(sync, catalog);
+  const {
+    source,
+    kinds,
+    writer,
+    flush
+  } = sync;
 
   return {
-    ...backend,
+    source,
+    kinds,
+    writer,
+    catalog,
+    flush,
     activity: new CatalogActivity(),
     folders: new CatalogFolders({
-      source: sync.source,
+      source,
       catalog,
-      flush: () => backend.flush(),
-      kinds: sync.kinds
+      flush,
+      kinds
     }),
     tags: new AssetTags({
       eventStore: sync.eventStore,
       projector: sync.projector,
-      writer: sync.writer,
-      flush: (assetId) => backend.flush(assetId),
+      writer,
+      flush,
       backups: sync.backups,
-      kinds: sync.kinds
+      kinds
     }),
     previews: new AssetPreviews({
       catalog,
-      kinds: sync.kinds,
-      source: sync.source,
+      kinds,
+      source,
       states: sync.states
     })
   };

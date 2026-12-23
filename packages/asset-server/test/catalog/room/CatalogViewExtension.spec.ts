@@ -1,13 +1,8 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
-import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import {
   Client,
   LoopbackTransport,
@@ -17,195 +12,120 @@ import {
 // Import Internal Dependencies
 import {
   CATALOG_VIEW_ROOM,
-  CatalogViewExtension,
-  createAssetBackend,
-  silentLogger,
-  type AssetBackend
+  CatalogViewExtension
 } from "#src/index.ts";
 import {
   CatalogClient,
   CatalogRejectedError
 } from "#src/client/index.ts";
 import {
-  linkContent,
-  linkHandler
-} from "../../helpers/kinds.ts";
-import { bytes } from "../../helpers/bytes.ts";
-
-// CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
+  assetProject,
+  type AssetProject
+} from "../../helpers/project.ts";
+import { waitFor } from "../../helpers/waitFor.ts";
 
 interface ViewHarness extends AsyncDisposable {
-  readonly backend: AssetBackend;
-  readonly view: CatalogClient;
+  readonly project: AssetProject;
   readonly ids: Record<"map" | "grass" | "stone" | "other", string>;
-  write(assetId: string, ...targets: string[]): Promise<void>;
-  viewer(): Promise<Viewer>;
+  viewer(): Promise<CatalogClient>;
+  visible(viewer: CatalogClient): string[];
 }
 
-interface Viewer extends Disposable {
-  readonly catalog: CatalogClient;
-}
+async function viewHarness(
+  scoped = true
+): Promise<ViewHarness> {
+  await using stack = new AsyncDisposableStack();
+  const project = stack.use(await assetProject());
+  const { assetId: grass } = await project.create("textures/grass.png", "grass");
+  const { assetId: stone } = await project.create("textures/stone.png", "stone");
+  const ids = {
+    grass,
+    stone,
+    other: await project.link("other.link"),
+    map: await project.link("map.link", grass)
+  };
 
-async function viewHarness(): Promise<ViewHarness> {
-  const eventStore = EventStore.persistence.memory();
-  const backend = await createAssetBackend({
-    source: new MemoryAssetSource(),
-    eventStore,
-    handlers: [linkHandler()],
-    reconcile: {
-      watch: false
-    }
-  });
-  async function create(
-    path: string,
-    data: Uint8Array
-  ): Promise<string> {
-    return (await backend.writer.create({
-      path,
-      data,
-      actor: kActor
-    })).unwrap().assetId;
-  }
-  const grass = await create("textures/grass.png", bytes("grass"));
-  const stone = await create("textures/stone.png", bytes("stone"));
-  const other = await create("other.link", linkContent());
-  const map = await create("map.link", linkContent(grass));
-
-  const server = new Server({ logger: silentLogger() });
-  const detach = backend.attach(server);
-  const extension = new CatalogViewExtension({
-    catalog: backend.catalog,
-    scope: () => map
-  });
-  server.register(extension);
+  const server = new Server();
+  stack.defer(() => server.close());
+  server.register(new CatalogViewExtension({
+    catalog: project.backend.catalog,
+    scope: () => (scoped ? ids.map : null)
+  }));
   const transport = new LoopbackTransport({ server });
-  async function viewer(): Promise<Viewer> {
-    const client = new Client({
-      socket: () => transport.connect()
-    });
-    const catalog = await CatalogClient.connect(client, {
-      room: CATALOG_VIEW_ROOM
-    });
-
-    return {
-      catalog,
-      [Symbol.dispose]() {
-        catalog.dispose();
-        client.destroy();
-      }
-    };
-  }
-  const first = await viewer();
-  const view = first.catalog;
+  const owned = stack.move();
 
   return {
-    backend,
-    view,
-    ids: { map, grass, stone, other },
-    async write(assetId, ...targets) {
-      const changed = new Promise<void>((resolve) => {
-        function onChange(): void {
-          view.off("change", onChange);
-          resolve();
-        }
-        view.on("change", onChange);
+    project,
+    ids,
+    async viewer() {
+      const client = new Client({
+        socket: () => transport.connect()
       });
-      await backend.writer.update({
-        assetId,
-        data: linkContent(...targets),
-        actor: kActor
-      });
-      await backend.flush();
-      await changed;
+      owned.defer(() => client.destroy());
+
+      return CatalogClient.connect(client, { room: CATALOG_VIEW_ROOM });
     },
-    viewer,
-    async [Symbol.asyncDispose]() {
-      first[Symbol.dispose]();
-      detach();
-      await server.close();
-      await backend.close();
-      eventStore.close();
-    }
+    visible: (viewer) => Object.entries(ids)
+      .filter(([, assetId]) => viewer.record(assetId) !== undefined)
+      .map(([name]) => name)
+      .sort(),
+    [Symbol.asyncDispose]: () => owned.disposeAsync()
   };
 }
 
-function visible(
-  harness: ViewHarness
-): string[] {
-  return Object.entries(harness.ids)
-    .filter(([, assetId]) => harness.view.record(assetId) !== undefined)
-    .map(([name]) => name);
-}
-
 describe("CatalogViewExtension", () => {
-  test("shows a viewer only its asset and the dependency closure", async() => {
+  test("shows a viewer only its asset and the dependency closure as links change", async() => {
     await using harness = await viewHarness();
+    const { map, grass, stone } = harness.ids;
+    const view = await harness.viewer();
+    assert.deepEqual(harness.visible(view), ["grass", "map"]);
 
-    assert.deepEqual(visible(harness), ["map", "grass"]);
+    await harness.project.update(map, stone);
+    await waitFor(() => view.record(stone) !== undefined);
+
+    assert.deepEqual(harness.visible(view), ["map", "stone"]);
+    assert.deepEqual(view.dependencies.listDependencies(map).map(({ id }) => id), [stone]);
+    assert.strictEqual(view.record(grass), undefined);
   });
 
-  test("shows an asset linked later and hides one unlinked", async() => {
-    await using harness = await viewHarness();
-    const { map, stone } = harness.ids;
+  test("shows nothing to a viewer without a scope", async() => {
+    await using harness = await viewHarness(false);
 
-    await harness.write(map, stone);
-
-    assert.deepEqual(visible(harness), ["map", "stone"]);
-    assert.deepEqual(
-      harness.view.dependencies.listDependencies(map).map(({ id }) => id),
-      [stone]
-    );
+    assert.deepEqual(harness.visible(await harness.viewer()), []);
   });
 
   test("forwards no change of an asset outside the closure", async() => {
     await using harness = await viewHarness();
     const { map, other, grass, stone } = harness.ids;
+    const view = await harness.viewer();
     let changes = 0;
-    harness.view.on("change", () => changes++);
+    view.on("change", () => changes++);
 
-    await harness.backend.writer.update({
-      assetId: other,
-      data: linkContent(grass),
-      actor: kActor
-    });
-    await harness.write(map, grass, stone);
+    await harness.project.update(other, grass);
+    await harness.project.update(map, `${grass},${stone}`);
+    await waitFor(() => view.record(stone) !== undefined);
 
     assert.equal(changes, 1);
-    assert.equal(harness.view.record(other), undefined);
+    assert.equal(view.record(other), undefined);
   });
 
-  test("keeps the other viewers of an asset in step after one leaves", {
-    timeout: 5_000
-  }, async() => {
+  test("keeps the other viewers of an asset in step after one leaves", async() => {
     await using harness = await viewHarness();
     const { map, stone } = harness.ids;
     const leaving = await harness.viewer();
-    using staying = await harness.viewer();
-    leaving[Symbol.dispose]();
+    const staying = await harness.viewer();
+    leaving.dispose();
 
-    const stoneShown = new Promise<void>((resolve) => {
-      staying.catalog.on("change", () => {
-        if (staying.catalog.record(stone) !== undefined) {
-          resolve();
-        }
-      });
-    });
-    await harness.write(map, stone);
-    await stoneShown;
+    await harness.project.update(map, stone);
+    await waitFor(() => staying.record(stone) !== undefined);
 
-    assert.notEqual(harness.view.record(stone), undefined);
+    assert.deepEqual(harness.visible(staying), ["map", "stone"]);
   });
 
   test("rejects every command", async() => {
     await using harness = await viewHarness();
+    const view = await harness.viewer();
 
-    await assert.rejects(
-      harness.view.remove(harness.ids.map),
-      CatalogRejectedError
-    );
+    await assert.rejects(view.remove(harness.ids.map), CatalogRejectedError);
   });
 });

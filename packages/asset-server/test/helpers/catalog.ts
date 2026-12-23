@@ -1,7 +1,3 @@
-// Import Node.js Dependencies
-import { once } from "node:events";
-import http from "node:http";
-
 // Import Third-party Dependencies
 import {
   Client,
@@ -16,11 +12,11 @@ import {
   CatalogProjection,
   silentLogger,
   type AssetBackend,
-  type CatalogActivity,
-  type CatalogCommand
+  type CatalogBackend,
+  type CatalogCommand,
+  type CatalogMessage
 } from "#src/index.ts";
 import { CatalogClient } from "#src/client/index.ts";
-import { createCatalogHandler } from "#src/node.ts";
 import {
   catalogBackend,
   syncHarness,
@@ -29,22 +25,22 @@ import {
 import {
   recordingClient,
   recordingRoom,
-  roomPeer,
-  type DirectMessage,
-  type RecordingRoom
+  roomPeer
 } from "./rooms.ts";
 
-export interface CatalogCommands extends AsyncDisposable {
+export interface CatalogRoomHarness extends AsyncDisposable {
   readonly sync: SyncHarness;
-  readonly room: RecordingRoom;
-  readonly activity: CatalogActivity;
-  send(command: CatalogCommand): Promise<void>;
-  lastDirect(): DirectMessage | undefined;
+  readonly projection: CatalogProjection;
+  readonly backend: CatalogBackend;
+  readonly extension: CatalogExtension;
+  readonly broadcasts: CatalogMessage[];
+  join(clientId: string): CatalogMessage;
+  send(command: CatalogCommand): Promise<CatalogMessage>;
 }
 
-export async function catalogCommands(
+export async function catalogRoom(
   maxContentBytes?: number
-): Promise<CatalogCommands> {
+): Promise<CatalogRoomHarness> {
   const sync = await syncHarness();
   const projection = new CatalogProjection({
     projector: sync.projector
@@ -57,15 +53,37 @@ export async function catalogCommands(
     backend,
     maxContentBytes
   });
-  const room = recordingRoom();
-  extension.onClientConnect(recordingClient("A"), roomPeer("A"), room.context);
+  const { broadcasts, direct, context } = recordingRoom();
+
+  function received(
+    clientId: string
+  ): CatalogMessage {
+    return direct.findLast(
+      (message) => message.clientId === clientId
+    )?.payload as CatalogMessage;
+  }
+
+  function join(
+    clientId: string
+  ): CatalogMessage {
+    extension.onClientConnect(recordingClient(clientId), roomPeer(clientId), context);
+
+    return received(clientId);
+  }
+  join("A");
 
   return {
     sync,
-    room,
-    activity: backend.activity,
-    send: (command) => extension.onMessage("A", command, room.context),
-    lastDirect: () => room.direct.at(-1),
+    projection,
+    backend,
+    extension,
+    broadcasts: broadcasts as CatalogMessage[],
+    join,
+    async send(command) {
+      await extension.onMessage("A", command, context);
+
+      return received("A");
+    },
     async [Symbol.asyncDispose]() {
       extension.dispose();
       projection.close();
@@ -111,34 +129,6 @@ export async function connectCatalog(
       }
       detach();
       await server.close();
-    }
-  };
-}
-
-export interface CatalogHttpServer extends AsyncDisposable {
-  readonly origin: string;
-}
-
-export async function serveCatalog(
-  projection: CatalogProjection
-): Promise<CatalogHttpServer> {
-  const handler = createCatalogHandler({ projection });
-  const server = http.createServer((request, response) => {
-    handler(request, response, () => {
-      response.statusCode = 404;
-      response.end();
-    });
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const { port } = server.address() as { port: number; };
-
-  return {
-    origin: `http://127.0.0.1:${port}`,
-    async [Symbol.asyncDispose]() {
-      server.closeAllConnections();
-      server.close();
-      await once(server, "close");
     }
   };
 }

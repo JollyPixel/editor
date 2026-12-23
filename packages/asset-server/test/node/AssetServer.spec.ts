@@ -2,16 +2,12 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import path from "node:path";
 
 // Import Third-party Dependencies
 import * as EventStore from "@jolly-pixel/event-store";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
-import {
-  Extension,
-  type RoomContext
-} from "@jolly-pixel/network";
 import { AssetRoom } from "@jolly-pixel/asset";
+import { Extension } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
@@ -20,261 +16,206 @@ import {
   contentRefUrl,
   type ContentRef
 } from "#src/index.ts";
-import { AssetServer } from "#src/node.ts";
+import {
+  AssetServer,
+  type AssetServerOptions
+} from "#src/node.ts";
+import { ACTOR, assetActions } from "../helpers/backend.ts";
+import { bytes, text } from "../helpers/bytes.ts";
+import {
+  PASSED_ON_STATUS,
+  serveHandler
+} from "../helpers/httpServer.ts";
+import { liveCounterHandler } from "../helpers/kinds.ts";
 import {
   LARGE_CONTENT,
-  blobHandler,
-  serveContent
+  blobHandler
 } from "../helpers/live/contentRefs.ts";
-import { tempDirectory } from "../helpers/tempDirectory.ts";
-import { counterHandler, liveCounterHandler } from "../helpers/kinds.ts";
 import { counterProtocols } from "../helpers/protocols.ts";
-import { bytes } from "../helpers/bytes.ts";
 import { recordingClient } from "../helpers/rooms.ts";
+import { tempDirectory } from "../helpers/tempDirectory.ts";
 
-// CONSTANTS
-const kUnwatchedBackend = {
-  reconcile: {
-    watch: false
-  }
-};
-
-class StaticExtension extends Extension {
-  readonly id: string;
-  readonly name = "static";
-  readonly protocols = counterProtocols;
-
-  constructor(
-    id: string
-  ) {
-    super();
-    this.id = id;
-  }
-
-  override onMessage(
-    _clientId: string,
-    _payload: unknown,
-    _context: RoomContext
-  ): void {
-    return void 0;
-  }
+function openServer(
+  options: Partial<AssetServerOptions>
+): Promise<AssetServer> {
+  return AssetServer.open({
+    root: "unused",
+    handlers: [liveCounterHandler()],
+    seed: {
+      "a.counter": () => bytes("0")
+    },
+    ...options,
+    backend: {
+      reconcile: {
+        watch: false
+      },
+      ...options.backend
+    }
+  });
 }
 
-describe("AssetServer", () => {
-  test("seeds, catalogs and serves the project over one network server", async() => {
+async function joinRoom(
+  server: AssetServer,
+  room: string
+): Promise<unknown[]> {
+  const client = recordingClient("A");
+  const connection = server.network.connect(client, { subject: "A", role: "default" });
+  await connection.receive({ room, kind: "join" });
+
+  return client.received;
+}
+
+describe("AssetServer — source and seed", () => {
+  test("seeds a root that does not exist yet, and leaves one holding a document alone", async() => {
     await using temporary = await tempDirectory();
     await using eventStore = EventStore.persistence.memory();
+    const root = temporary.path("assets");
 
-    await using assetServer = await AssetServer.open({
-      root: temporary.root,
-      eventStore,
-      handlers: [liveCounterHandler()],
-      seed: {
-        "counter.counter": () => bytes("0")
-      },
-      backend: kUnwatchedBackend
-    });
+    {
+      await using server = await openServer({ root, eventStore });
+      const [record] = server.backend.catalog.snapshot().assets;
+      assert.strictEqual(record.kind, "counter");
+      assert.ok((await joinRoom(server, new AssetRoom("counter", record.id).toString())).length > 0);
+    }
+    assert.strictEqual(await temporary.read("assets/a.counter"), "0");
 
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(temporary.root, "counter.counter"),
-        "utf8"
-      ),
-      "0"
-    );
-    assert.strictEqual(assetServer.backend.catalog.size, 1);
-
-    const record = assetServer.backend.catalog.snapshot().assets[0];
-    assert.strictEqual(record.kind, "counter");
-
-    const connectionA = assetServer.network.connect(recordingClient("A"), { subject: "A", role: "default" });
-    const joined = await connectionA.receive({
-      room: new AssetRoom(record.kind, record.id).toString(),
-      kind: "join"
-    });
-    assert.notStrictEqual(joined, null);
-  });
-
-  test("serves the content refs of its binary rooms through its content handler", async() => {
-    await using assetServer = await AssetServer.open({
-      root: "unused-when-a-source-is-given",
-      source: new MemoryAssetSource(),
-      inMemory: true,
-      handlers: [blobHandler()],
-      seed: {
-        "a.blob": () => LARGE_CONTENT
-      },
-      backend: kUnwatchedBackend,
-      content: {}
-    });
-    await using server = await serveContent(assetServer.contentHandler);
-    const record = assetServer.backend.catalog.snapshot().assets[0];
-    const client = recordingClient("A");
-
-    await assetServer.network
-      .connect(client, { subject: "A", role: "default" })
-      .receive({
-        room: new AssetRoom(record.kind, record.id).toString(),
-        kind: "join"
-      });
-    const ref = client.received
-      .map((envelope) => (envelope as { payload?: { type?: string; data?: unknown; }; }).payload)
-      .find((payload) => payload?.type === "snapshot")?.data as ContentRef;
-    const served = await fetch(new URL(contentRefUrl(ref.hash), server.origin), {
-      headers: {
-        [CONTENT_TICKET_HEADER]: ref.ticket
-      }
-    });
-
-    assert.deepEqual(new Uint8Array(await served.arrayBuffer()), LARGE_CONTENT);
-  });
-
-  test("seeds a root that does not exist yet", async() => {
-    await using temporary = await tempDirectory();
-    await using eventStore = EventStore.persistence.memory();
-    const root = path.join(temporary.root, "assets");
-
-    await using assetServer = await AssetServer.open({
+    await temporary.write("assets/a.counter", "7");
+    await using server = await openServer({
       root,
       eventStore,
-      handlers: [liveCounterHandler()],
       seed: {
-        "counter.counter": () => bytes("0")
-      },
-      backend: kUnwatchedBackend
-    });
-
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(root, "counter.counter"),
-        "utf8"
-      ),
-      "0"
-    );
-    assert.strictEqual(assetServer.backend.catalog.size, 1);
-  });
-
-  test("does not seed a root that already holds a document", async() => {
-    await using temporary = await tempDirectory();
-    await using eventStore = EventStore.persistence.memory();
-
-    await fs.writeFile(
-      path.join(temporary.root, "counter.counter"),
-      bytes("7")
-    );
-
-    await using assetServer = await AssetServer.open({
-      root: temporary.root,
-      eventStore,
-      handlers: [counterHandler()],
-      seed: {
-        "counter.counter": () => bytes("0"),
+        "a.counter": () => bytes("0"),
         "deleted.counter": () => bytes("0")
-      },
-      backend: kUnwatchedBackend
+      }
     });
-
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(temporary.root, "counter.counter"),
-        "utf8"
-      ),
-      "7"
-    );
-    await assert.rejects(
-      fs.access(path.join(temporary.root, "deleted.counter")),
-      { code: "ENOENT" }
-    );
-    assert.strictEqual(assetServer.backend.catalog.size, 1);
+    assert.strictEqual(await temporary.read("assets/a.counter"), "7");
+    assert.strictEqual(server.backend.catalog.size, 1);
   });
 
   test("keeps an in-memory server out of its root", async() => {
     await using temporary = await tempDirectory();
-    const root = path.join(temporary.root, "assets");
+    const root = temporary.path("assets");
 
-    await using assetServer = await AssetServer.open({
-      root,
-      inMemory: true,
-      handlers: [liveCounterHandler()],
-      seed: {
-        "counter.counter": () => bytes("0")
-      },
-      backend: kUnwatchedBackend
-    });
+    await using server = await openServer({ root, inMemory: true });
 
-    assert.strictEqual(assetServer.backend.catalog.size, 1);
-    await assert.rejects(
-      fs.access(root),
-      { code: "ENOENT" }
-    );
+    assert.strictEqual(server.backend.catalog.size, 1);
+    await assert.rejects(fs.access(root), { code: "ENOENT" });
   });
 
   test("uses the source it is given", async() => {
     await using eventStore = EventStore.persistence.memory();
     const source = new MemoryAssetSource();
 
-    await using assetServer = await AssetServer.open({
-      root: "unused-when-a-source-is-given",
-      source,
-      eventStore,
-      seed: {
-        "a.png": () => bytes("bytes")
-      },
-      backend: kUnwatchedBackend
+    await using server = await openServer({ source, eventStore });
+
+    assert.strictEqual(server.source, source);
+    assert.deepEqual(await source.list(), ["a.counter"]);
+    assert.match(text(await source.read(STATE_GITIGNORE_PATH)), /events\.db/);
+  });
+});
+
+describe("AssetServer — network", () => {
+  test("registers the extensions it is given", async() => {
+    class StaticExtension extends Extension {
+      readonly id = "static-room";
+      readonly name = "static";
+      readonly protocols = counterProtocols;
+
+      override onMessage(): void {
+        return void 0;
+      }
+    }
+    await using server = await openServer({
+      inMemory: true,
+      extensions: [new StaticExtension()]
     });
 
-    assert.strictEqual(assetServer.source, source);
-    assert.deepStrictEqual(
-      await source.list(),
-      ["a.png"]
-    );
-    assert.match(
-      new TextDecoder().decode(await source.read(STATE_GITIGNORE_PATH)),
-      /events\.db/
-    );
+    assert.partialDeepStrictEqual(await joinRoom(server, "static-room"), [
+      { room: "static-room", kind: "sync" }
+    ]);
   });
 
-  test("registers the extensions it is given on the server it built", async() => {
-    await using eventStore = EventStore.persistence.memory();
-    const extension = new StaticExtension("static-room");
+  test("serves content refs through its content handler, only when asked to", async() => {
+    for (const content of [{}, undefined]) {
+      await using server = await openServer({
+        inMemory: true,
+        handlers: [blobHandler()],
+        seed: {
+          "a.blob": () => LARGE_CONTENT
+        },
+        content
+      });
+      await using http = await serveHandler(server.contentHandler);
+      const [record] = server.backend.catalog.snapshot().assets;
+      const received = await joinRoom(server, new AssetRoom("blob", record.id).toString());
+      const { data } = (received.at(-1) as { payload: { data: unknown; }; }).payload;
+      const ref = content === undefined ? { hash: "any", ticket: "any" } : data as ContentRef;
 
-    await using assetServer = await AssetServer.open({
-      root: "unused",
-      source: new MemoryAssetSource(),
-      eventStore,
-      extensions: [extension],
-      backend: kUnwatchedBackend
-    });
+      const served = await fetch(new URL(contentRefUrl(ref.hash), http.origin), {
+        headers: {
+          [CONTENT_TICKET_HEADER]: ref.ticket
+        }
+      });
 
-    const connectionA = assetServer.network.connect(recordingClient("A"), { subject: "A", role: "default" });
-    const joined = await connectionA.receive({
-      room: "static-room",
-      kind: "join"
-    });
+      if (content === undefined) {
+        assert.strictEqual(served.status, PASSED_ON_STATUS);
+        assert.deepEqual(data, LARGE_CONTENT);
+      }
+      else {
+        assert.deepEqual(new Uint8Array(await served.arrayBuffer()), LARGE_CONTENT);
+      }
+    }
+  });
+});
 
-    assert.notStrictEqual(joined, null);
+describe("AssetServer — reopened over one event store", () => {
+  test("keeps the catalog, and compacts the log unless told not to", async() => {
+    const cases = [
+      { onOpen: undefined, events: ["asset.updated"] },
+      { onOpen: false, events: ["asset.created", "asset.updated"] }
+    ];
+    for (const { onOpen, events } of cases) {
+      await using eventStore = EventStore.persistence.memory();
+      const options = {
+        source: new MemoryAssetSource(),
+        eventStore,
+        seed: undefined,
+        backend: {
+          compaction: { onOpen }
+        }
+      };
+
+      const first = await openServer(options);
+      const actions = assetActions(first.backend.writer, first.source);
+      const { assetId } = await actions.create("a.png", "one");
+      await actions.update(assetId, "two");
+      await first.backend.flush();
+      await first.close();
+      await using second = await openServer(options);
+
+      assert.deepEqual(second.backend.catalog.snapshot().assets.map(({ id }) => id), [assetId]);
+      const log = await eventStore.reader.listAll();
+      assert.deepEqual(log.map(({ eventType }) => eventType), events);
+    }
   });
 
   test("leaves an event store it does not own open", async() => {
     await using eventStore = EventStore.persistence.memory();
-
-    const assetServer = await AssetServer.open({
-      root: "unused",
+    const server = await openServer({
       source: new MemoryAssetSource(),
       eventStore,
-      backend: kUnwatchedBackend
+      seed: undefined
     });
-    await assetServer.close();
+    await server.close();
 
     const appended = await eventStore.writer.append({
       assetType: "counter",
       assetId: "a1",
       eventType: "counter.incremented",
       eventData: {},
-      actor: { type: "user", id: "tester" }
+      actor: ACTOR
     });
 
     assert.ok(appended.ok);
-    assert.strictEqual((await eventStore.reader.listAll()).length, 1);
   });
 });

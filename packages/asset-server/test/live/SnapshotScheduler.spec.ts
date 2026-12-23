@@ -1,177 +1,158 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  type TestContext
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
-// Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
-
 // Import Internal Dependencies
-import { syncHarness, type SyncHarness } from "../helpers/backend.ts";
-import { counterHandler, COUNTER_INCREMENTED } from "../helpers/kinds.ts";
-import { bytes, text } from "../helpers/bytes.ts";
+import {
+  ASSET_UPDATED,
+  SNAPSHOT_ACTOR,
+  type SnapshotPolicy
+} from "#src/index.ts";
+import { syncHarness } from "../helpers/backend.ts";
+import { counterHandler } from "../helpers/kinds.ts";
+import { counterAsset } from "../helpers/live/counterAsset.ts";
 
 // CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
+const kSlowSnapshot: SnapshotPolicy = {
+  delay: 60_000,
+  maxDelay: 120_000
 };
 
-async function counterAsset(
-  harness: SyncHarness
-): Promise<string> {
-  const created = (await harness.writer.create({
-    path: "a.counter",
-    data: bytes("0"),
-    actor: kActor
-  })).unwrap();
-  await harness.projector.flush();
-  await harness.states.acquire(created.assetId, "counter");
-
-  return created.assetId;
-}
-
-async function increment(
-  harness: SyncHarness,
-  assetId: string
-): Promise<void> {
-  (await harness.eventStore.writer.append({
-    assetType: "counter",
-    assetId,
-    eventType: COUNTER_INCREMENTED,
-    eventData: { action: "increment" },
-    actor: kActor
-  })).unwrap();
-}
-
-async function pendingAfter(
-  t: TestContext,
-  harness: SyncHarness,
-  milliseconds: number
-): Promise<number> {
-  t.mock.timers.tick(milliseconds);
-  await setImmediate();
-
-  return harness.scheduler.pending;
-}
-
 describe("SnapshotScheduler — cadence", () => {
-  test("snapshots after the quiet period", async(t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    await using harness = await syncHarness({
-      handlers: [counterHandler()],
-      snapshot: { delay: 1_000, maxDelay: 10_000 }
-    });
-    const assetId = await counterAsset(harness);
+  interface CadenceCase {
+    name: string;
+    snapshot?: SnapshotPolicy;
+    replacedBy?: SnapshotPolicy;
+    gaps: number[];
+  }
 
-    await increment(harness, assetId);
-    assert.strictEqual(await pendingAfter(t, harness, 999), 1);
-    assert.strictEqual(await pendingAfter(t, harness, 1), 0);
-
-    await harness.scheduler.flush();
-    assert.strictEqual(text(await harness.source.read("a.counter")), "1");
-  });
-
-  test("several events inside one quiet period produce one write", async(t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    await using harness = await syncHarness({
-      handlers: [counterHandler()],
-      snapshot: { delay: 1_000, maxDelay: 10_000 }
-    });
-    const assetId = await counterAsset(harness);
-
-    let writes = 0;
-    const original = harness.source.write.bind(harness.source);
-    harness.source.write = (path, data) => {
-      if (path === "a.counter") {
-        writes += 1;
+  const cases: CadenceCase[] = [
+    {
+      name: "writes once, a quiet period after the last edit",
+      snapshot: { delay: 1_000, maxDelay: 10_000 },
+      gaps: [400, 400, 1_000]
+    },
+    {
+      name: "the max delay caps a continuously edited asset",
+      snapshot: { delay: 1_000, maxDelay: 2_500 },
+      gaps: [500, 500, 500, 500, 500]
+    },
+    {
+      name: "a zero delay snapshots on the next timer turn",
+      snapshot: { delay: 0, maxDelay: 10_000 },
+      gaps: [0]
+    },
+    {
+      name: "defaults to a 2s quiet period",
+      gaps: [2_000]
+    },
+    {
+      name: "defaults to a 30s max delay",
+      gaps: Array.from({ length: 20 }, () => 1_500)
+    },
+    {
+      name: "an open asset follows a replaced policy",
+      snapshot: { delay: 1_000, maxDelay: 10_000 },
+      replacedBy: { delay: 100, maxDelay: 10_000 },
+      gaps: [100]
+    }
+  ];
+  for (const { name, snapshot, replacedBy, gaps } of cases) {
+    test(name, async(t) => {
+      t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+      await using sync = await syncHarness({ handlers: [counterHandler()], snapshot });
+      const counter = await counterAsset(sync);
+      await counter.hold();
+      if (replacedBy !== undefined) {
+        sync.scheduler.replacePolicy(replacedBy);
       }
+      const write = t.mock.method(sync.source, "write");
 
-      return original(path, data);
-    };
+      for (const gap of gaps) {
+        await counter.increment();
+        const lastMillisecond = Math.min(gap, 1);
+        t.mock.timers.tick(gap - lastMillisecond);
+        await setImmediate();
+        assert.strictEqual(sync.scheduler.pending, gap === 0 ? 0 : 1);
+        t.mock.timers.tick(lastMillisecond);
+        await setImmediate();
+      }
+      assert.strictEqual(sync.scheduler.pending, 0);
+      await sync.scheduler.flush();
 
-    await increment(harness, assetId);
-    assert.strictEqual(await pendingAfter(t, harness, 400), 1);
-    await increment(harness, assetId);
-    assert.strictEqual(await pendingAfter(t, harness, 400), 1);
-    await increment(harness, assetId);
-    assert.strictEqual(await pendingAfter(t, harness, 999), 1);
-    assert.strictEqual(await pendingAfter(t, harness, 1), 0);
-    await harness.scheduler.flush();
-
-    assert.strictEqual(writes, 1);
-    assert.strictEqual(text(await harness.source.read("a.counter")), "3");
-  });
-
-  test("the max delay caps a continuously edited asset", async(t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    await using harness = await syncHarness({
-      handlers: [counterHandler()],
-      snapshot: { delay: 1_000, maxDelay: 2_500 }
+      assert.strictEqual(await counter.saved(), String(gaps.length));
+      assert.strictEqual(
+        write.mock.calls.filter((call) => call.arguments[0] === "a.counter").length,
+        1
+      );
     });
-    const assetId = await counterAsset(harness);
+  }
+});
 
-    for (let index = 0; index < 5; index++) {
-      await increment(harness, assetId);
-      assert.strictEqual(await pendingAfter(t, harness, 499), 1);
-      await pendingAfter(t, harness, 1);
+describe("SnapshotScheduler — triggers", () => {
+  test("flush and close snapshot without waiting for the timer", async() => {
+    for (const trigger of ["flush", "close"] as const) {
+      await using sync = await syncHarness({
+        handlers: [counterHandler()],
+        snapshot: kSlowSnapshot
+      });
+      const counter = await counterAsset(sync);
+      await counter.hold();
+
+      await counter.increment();
+      assert.strictEqual(sync.scheduler.pending, 1);
+      await sync.scheduler[trigger]();
+
+      assert.strictEqual(sync.scheduler.pending, 0);
+      assert.strictEqual(await counter.saved(), "1", trigger);
     }
-    assert.strictEqual(harness.scheduler.pending, 0);
-
-    await harness.scheduler.flush();
-    assert.strictEqual(text(await harness.source.read("a.counter")), "5");
   });
 
-  test("a zero delay snapshots on the next timer turn", async(t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    await using harness = await syncHarness({
-      handlers: [counterHandler()],
-      snapshot: { delay: 0, maxDelay: 10_000 }
-    });
-    const assetId = await counterAsset(harness);
+  test("ignores lifecycle events and assets nobody holds", async() => {
+    await using sync = await syncHarness({ handlers: [counterHandler()] });
+    const counter = await counterAsset(sync);
 
-    await increment(harness, assetId);
-    assert.strictEqual(harness.scheduler.pending, 1);
-    assert.strictEqual(await pendingAfter(t, harness, 0), 0);
+    await counter.increment();
+    assert.strictEqual(sync.scheduler.pending, 0);
+    assert.strictEqual(await sync.scheduler.snapshot(counter.assetId), false);
+
+    await counter.hold();
+    await sync.rename(counter.assetId, "b.counter");
+    assert.strictEqual(sync.scheduler.pending, 0);
   });
 
-  test("defaults to a 2s quiet period capped at 30s", async(t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    await using harness = await syncHarness({
-      handlers: [counterHandler()]
+  test("records a changed state as an update by the snapshot actor, once", async() => {
+    await using sync = await syncHarness({ handlers: [counterHandler()] });
+    const counter = await counterAsset(sync);
+    await counter.hold();
+    await counter.increment();
+
+    assert.strictEqual(await sync.scheduler.snapshot(counter.assetId), true);
+    assert.strictEqual(await sync.scheduler.snapshot(counter.assetId), false);
+
+    const updates = await sync.eventStore.reader.listAll({ eventTypePrefix: ASSET_UPDATED });
+    assert.strictEqual(updates.length, 1);
+    assert.partialDeepStrictEqual(updates[0], {
+      assetType: "counter",
+      actor: SNAPSHOT_ACTOR,
+      eventData: { path: "a.counter", kind: "counter" }
     });
-    const assetId = await counterAsset(harness);
-
-    await increment(harness, assetId);
-    assert.strictEqual(await pendingAfter(t, harness, 1_999), 1);
-    assert.strictEqual(await pendingAfter(t, harness, 1), 0);
-    await harness.scheduler.flush();
-
-    for (let elapsed = 0; elapsed < 28_500; elapsed += 1_500) {
-      await increment(harness, assetId);
-      assert.strictEqual(await pendingAfter(t, harness, 1_500), 1);
-    }
-    await increment(harness, assetId);
-    assert.strictEqual(await pendingAfter(t, harness, 1_499), 1);
-    assert.strictEqual(await pendingAfter(t, harness, 1), 0);
   });
 
-  test("an open asset follows a replaced policy", async(t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    await using harness = await syncHarness({
-      handlers: [counterHandler()],
-      snapshot: { delay: 1_000, maxDelay: 10_000 }
-    });
-    const assetId = await counterAsset(harness);
+  test("tracks snapshots when timers return numbers, as in browsers", async(t) => {
+    await using sync = await syncHarness({ handlers: [counterHandler()] });
+    const counter = await counterAsset(sync);
+    await counter.hold();
+    t.mock.method(globalThis, "setTimeout", () => 1);
+    const clear = t.mock.method(globalThis, "clearTimeout", () => void 0);
 
-    harness.scheduler.replacePolicy({ delay: 100, maxDelay: 10_000 });
-    await increment(harness, assetId);
+    await counter.increment();
+    assert.strictEqual(sync.scheduler.pending, 1);
+    await sync.scheduler.flush();
 
-    assert.strictEqual(await pendingAfter(t, harness, 99), 1);
-    assert.strictEqual(await pendingAfter(t, harness, 1), 0);
+    assert.strictEqual(sync.scheduler.pending, 0);
+    assert.strictEqual(clear.mock.calls[0].arguments[0], 1);
+    assert.strictEqual(await counter.saved(), "1");
   });
 });

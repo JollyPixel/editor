@@ -1,11 +1,10 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 
 // Import Third-party Dependencies
 import { createServer } from "vite";
@@ -17,91 +16,58 @@ import {
 } from "#src/node.ts";
 import { tempDirectory } from "../../helpers/tempDirectory.ts";
 
+async function watchedProject(
+  t: TestContext,
+  file: ProjectFile
+) {
+  const vite = await createServer({
+    root: file.root,
+    configFile: false,
+    logLevel: "silent",
+    appType: "custom",
+    server: {
+      middlewareMode: true,
+      watch: null
+    },
+    plugins: [createProjectFileWatchPlugin(file)]
+  });
+  const restarted = Promise.withResolvers<void>();
+
+  return {
+    change: (path: string) => vite.watcher.emit("change", path),
+    restart: t.mock.method(vite, "restart", async() => restarted.resolve()),
+    restarted: restarted.promise,
+    checks: t.mock.method(file, "isStale").mock,
+    [Symbol.asyncDispose]: () => vite.close()
+  };
+}
+
 describe("createProjectFileWatchPlugin", () => {
-  test("restarts the server when the project file changes", async() => {
+  test("restarts the server when the project file changes", async(t) => {
     await using directory = await tempDirectory();
-    const projectFile = await ProjectFile.readOrCreate(directory.root, {
-      version: 1
-    });
-    const vite = await createServer({
-      root: directory.root,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      server: {
-        middlewareMode: true,
-        watch: null
-      },
-      plugins: [createProjectFileWatchPlugin(projectFile)]
-    });
-    let restarts = 0;
-    const { promise: restarted, resolve } = Promise.withResolvers<void>();
-    vite.restart = async() => {
-      restarts++;
-      resolve();
-    };
-    const checks: Promise<boolean>[] = [];
-    const isStale = projectFile.isStale.bind(projectFile);
-    projectFile.isStale = () => {
-      const check = isStale();
-      checks.push(check);
+    const file = await ProjectFile.readOrCreate(directory.root, { version: 1 });
+    await using project = await watchedProject(t, file);
 
-      return check;
-    };
+    project.change(file.path);
+    assert.strictEqual(await project.checks.calls[0].result, false);
 
-    try {
-      vite.watcher.emit("change", projectFile.path);
-      assert.strictEqual(checks.length, 1);
-      assert.strictEqual(await checks[0], false);
+    project.change(directory.path("other.json"));
+    assert.strictEqual(project.checks.callCount(), 1);
 
-      await fs.writeFile(projectFile.path, "{\"version\":1,\"editors\":[]}");
-      vite.watcher.emit("change", path.join(directory.root, "other.json"));
-      assert.strictEqual(checks.length, 1);
-
-      vite.watcher.emit("change", projectFile.path);
-      assert.strictEqual(await checks[1], true);
-      await restarted;
-
-      assert.strictEqual(restarts, 1);
-    }
-    finally {
-      await vite.close();
-    }
+    const edited = await ProjectFile.read(directory.root);
+    await edited.replace({ editors: [] });
+    project.change(file.path);
+    await project.restarted;
+    assert.strictEqual(project.restart.mock.callCount(), 1);
   });
 
-  test("ignores a project file kept in memory", async() => {
+  test("ignores a project file kept in memory", async(t) => {
     await using directory = await tempDirectory();
-    const projectFile = await ProjectFile.open(
-      directory.root,
-      { version: 1 },
-      { inMemory: true }
-    );
-    let checks = 0;
-    projectFile.isStale = async() => {
-      checks++;
+    const file = await ProjectFile.open(directory.root, { version: 1 }, { inMemory: true });
+    await using project = await watchedProject(t, file);
 
-      return true;
-    };
-    const vite = await createServer({
-      root: directory.root,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      server: {
-        middlewareMode: true,
-        watch: null
-      },
-      plugins: [createProjectFileWatchPlugin(projectFile)]
-    });
-    vite.restart = async() => undefined;
+    project.change(file.path);
 
-    try {
-      vite.watcher.emit("change", projectFile.path);
-
-      assert.strictEqual(checks, 0);
-    }
-    finally {
-      await vite.close();
-    }
+    assert.strictEqual(project.checks.callCount(), 0);
   });
 });

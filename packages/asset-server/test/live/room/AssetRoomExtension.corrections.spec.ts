@@ -2,287 +2,125 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { type RoomContext } from "@jolly-pixel/network";
-import type * as EventStore from "@jolly-pixel/event-store";
-import { Err, Ok } from "@openally/result";
-
 // Import Internal Dependencies
-import { AssetRoomExtension, type AssetLiveProtocol } from "#src/index.ts";
-import { counterSnapshotSchema } from "../../helpers/protocols.ts";
 import {
-  counterRoomBinding,
-  counterRoomCommands,
-  recordingRoom,
-  type DirectMessage
-} from "../../helpers/rooms.ts";
+  commandRoom,
+  type RoomCommand
+} from "../../helpers/live/commandRoom.ts";
 
-interface Command {
-  action: string;
-  clientId?: string;
-  seq?: number;
-  timestamp?: number;
-}
+describe("AssetRoomExtension — refused and narrowed commands", () => {
+  test("a refused command is not appended and resyncs its author alone", async() => {
+    for (const correct of [undefined, () => null]) {
+      const room = commandRoom({ protocol: { arbitrate: () => null, correct } });
 
-interface Harness {
-  extension: AssetRoomExtension<Command>;
-  context: RoomContext;
-  appended: EventStore.AppendInput[];
-  broadcast: unknown[];
-  direct: DirectMessage[];
-  committed: Command[];
-}
+      await room.send("bob", { seq: 9 });
+      await room.send("alice", { seq: 2 });
+      await room.send("carol");
 
-interface HarnessOptions {
-  accepts?: boolean;
-  appends?: boolean;
-  protocol?: Partial<AssetLiveProtocol<Command>>;
-}
-
-function harness(
-  options: HarnessOptions = {}
-): Harness {
-  const {
-    accepts = true,
-    appends = true,
-    protocol = {}
-  } = options;
-  const appended: EventStore.AppendInput[] = [];
-  const room = recordingRoom();
-  const committed: Command[] = [];
-  const events: EventStore.EventWriter = {
-    append: async(input) => {
-      appended.push(input);
-      if (!appends) {
-        const error = new Error("disk full");
-
-        return Err(error);
-      }
-
-      return Ok({
-        ...input,
-        eventId: appended.length,
-        eventVersion: appended.length,
-        createdAt: ""
-      });
+      const snapshot = { type: "snapshot", data: { value: 0 }, version: 0 };
+      assert.deepEqual(room.log, []);
+      assert.deepEqual(room.broadcasts, []);
+      assert.deepEqual(room.direct, [
+        { clientId: "bob", payload: { ...snapshot, acks: { bob: 9 }, refused: 9 } },
+        { clientId: "alice", payload: { ...snapshot, acks: { alice: 2 }, refused: 2 } },
+        { clientId: "carol", payload: snapshot }
+      ]);
     }
-  };
-
-  const extension = new AssetRoomExtension<Command>(
-    counterRoomBinding(),
-    counterRoomCommands<Command>(),
-    {
-      snapshotSchema: counterSnapshotSchema,
-
-      snapshot() {
-        return { value: 7 };
-      },
-
-      arbitrate(command) {
-        if (!accepts) {
-          return null;
-        }
-
-        return {
-          command,
-          commit: () => committed.push(command)
-        };
-      },
-
-      ...protocol
-    },
-    events
-  );
-
-  return {
-    extension,
-    context: room.context,
-    appended,
-    broadcast: room.broadcasts,
-    direct: room.direct,
-    committed
-  };
-}
-
-describe("AssetRoomExtension", () => {
-  test("resyncs the author after broadcasting a narrowed command", async() => {
-    const { extension, context, broadcast, direct } = harness({
-      protocol: {
-        arbitrate: (command) => {
-          return {
-            command: {
-              ...command
-            }
-          };
-        }
-      }
-    });
-
-    await extension.onMessage("alice", { action: "increment" }, context);
-
-    assert.strictEqual(broadcast.length, 1);
-    assert.deepEqual(direct, [
-      {
-        clientId: "alice",
-        payload: {
-          type: "snapshot",
-          data: { value: 7 }
-        }
-      }
-    ]);
   });
 
-  test("broadcasts a rewritten command without resyncing an author that rebases", async() => {
-    const { extension, context, broadcast, direct } = harness({
-      protocol: {
-        authorRebases: true,
-        arbitrate: (command) => {
-          return {
-            command: {
-              ...command,
-              action: "decrement"
-            }
-          };
+  test("a protocol's correction replaces the snapshot sent to the author", async() => {
+    const narrowed = { action: "increment", clientId: "alice" };
+    const cases = [
+      { admitted: null, refused: { refused: 4 } },
+      { admitted: narrowed, refused: {} }
+    ];
+    for (const { admitted, refused } of cases) {
+      const corrections: (RoomCommand | null)[] = [];
+      const room = commandRoom({
+        protocol: {
+          arbitrate: () => (admitted === null ? null : { command: admitted }),
+          correct: (command, given) => {
+            corrections.push(given);
+
+            return command;
+          }
         }
-      }
-    });
+      });
 
-    await extension.onMessage("alice", { action: "increment" }, context);
+      await room.send("alice", { seq: 4 });
 
-    assert.deepEqual(
-      broadcast.map((message) => (message as { data: Command; }).data.action),
-      ["decrement"]
-    );
-    assert.deepEqual(direct, []);
-  });
-
-  test("sends the author a correction of a refused command instead of a snapshot", async() => {
-    const corrections: [Command, Command | null][] = [];
-    const { extension, context, direct } = harness({
-      accepts: false,
-      protocol: {
-        correct: (command, admitted) => {
-          corrections.push([command, admitted]);
-
-          return command;
+      assert.strictEqual(corrections[0], admitted);
+      assert.deepEqual(room.direct, [
+        {
+          clientId: "alice",
+          payload: {
+            type: "correction",
+            data: { ...narrowed, seq: 4 },
+            acks: { alice: 4 },
+            ...refused
+          }
         }
-      }
-    });
+      ]);
+    }
+  });
 
-    await extension.onMessage("alice", { action: "increment" }, context);
-
-    const sent = { action: "increment", clientId: "alice" };
-    assert.deepEqual(corrections, [[sent, null]]);
-    assert.deepEqual(direct, [
-      {
-        clientId: "alice",
-        payload: {
-          type: "correction",
-          data: sent
+  test("a narrowed command is broadcast, and resyncs its author unless it rebases", async() => {
+    for (const authorRebases of [false, true]) {
+      const room = commandRoom({
+        protocol: {
+          authorRebases,
+          arbitrate: (command) => {
+            return {
+              command: { ...command, action: "decrement" }
+            };
+          }
         }
-      }
-    ]);
+      });
+
+      await room.send("alice");
+
+      assert.partialDeepStrictEqual(room.broadcasts, [{ data: { action: "decrement" } }]);
+      assert.deepEqual(
+        room.direct.map(({ payload }) => payload),
+        authorRebases ? [] : [{ type: "snapshot", data: { value: 1 }, version: 1 }]
+      );
+    }
   });
+});
 
-  test("hands the correction the narrowed command it broadcast", async() => {
-    const narrowed = {
-      action: "increment",
-      clientId: "alice"
-    } as const;
-    const corrections: [Command, Command | null][] = [];
-    const { extension, context, direct } = harness({
-      protocol: {
-        arbitrate: () => {
-          return { command: narrowed };
-        },
-        correct: (command, admitted) => {
-          corrections.push([command, admitted]);
-
-          return command;
-        }
-      }
-    });
-
-    await extension.onMessage("alice", { action: "increment", seq: 4 }, context);
-
-    assert.strictEqual(corrections[0][1], narrowed);
-    assert.deepEqual(direct.map(({ payload }) => payload), [{
-      type: "correction",
-      data: { action: "increment", seq: 4, clientId: "alice" },
-      acks: { alice: 4 }
-    }], "a narrowed command was admitted, so no refused seq");
-  });
-
-  test("falls back to a snapshot when the protocol has no correction", async() => {
-    const { extension, context, direct } = harness({
-      accepts: false,
-      protocol: {
-        correct: () => null
-      }
-    });
-
-    await extension.onMessage("alice", { action: "increment" }, context);
-
-    assert.deepEqual(direct, [
-      {
-        clientId: "alice",
-        payload: {
-          type: "snapshot",
-          data: { value: 7 }
-        }
-      }
-    ]);
-  });
-
-  test("clamps a timestamp ahead of the server clock", async(t) => {
-    t.mock.timers.enable({ apis: ["Date"], now: 5_000 });
-    const { extension, context, appended } = harness();
-
-    await extension.onMessage("alice", {
-      action: "increment",
-      timestamp: 9_000
-    }, context);
-    await extension.onMessage("alice", {
-      action: "increment",
-      timestamp: 1_000
-    }, context);
-
-    assert.deepEqual(
-      appended.map(({ eventData }) => eventData),
-      [
-        { action: "increment", clientId: "alice", timestamp: 5_000 },
-        { action: "increment", clientId: "alice", timestamp: 1_000 }
-      ]
-    );
-  });
-
-  test("a successful append sends no rejected notice", async() => {
-    const { extension, context, direct } = harness();
-
-    await extension.onMessage("alice", { action: "increment" }, context);
-
-    assert.deepEqual(direct, []);
-  });
-
-  test("uses the protocol broadcast when it defines one", async() => {
-    const { extension, context, broadcast } = harness({
+describe("AssetRoomExtension — acks", () => {
+  test("a protocol's broadcast snapshot acknowledges every present member", async() => {
+    const room = commandRoom({
       protocol: {
         broadcast: () => {
-          return {
-            type: "snapshot",
-            data: { value: 8 }
-          };
+          return { type: "snapshot", data: { value: 8 } };
         }
       }
     });
 
-    await extension.onMessage("alice", { action: "increment" }, context);
+    await room.send("bob", { seq: 3 });
+    await room.send("alice", { seq: 5 });
+    room.extension.onClientDisconnect("bob");
+    await room.send("alice", { seq: 6 });
 
-    assert.deepEqual(broadcast, [
+    const snapshot = { type: "snapshot", data: { value: 8 } };
+    assert.deepEqual(room.broadcasts, [
+      { ...snapshot, version: 1, acks: { bob: 3 } },
+      { ...snapshot, version: 2, acks: { bob: 3, alice: 5 } },
+      { ...snapshot, version: 3, acks: { alice: 6 } }
+    ]);
+  });
+
+  test("answers a resync with a snapshot acknowledging the client", async() => {
+    const room = commandRoom();
+
+    await room.send("alice", { seq: 6 });
+    await room.extension.onResync("alice", room.context);
+
+    assert.deepEqual(room.direct, [
       {
-        type: "snapshot",
-        data: { value: 8 },
-        version: 1
+        clientId: "alice",
+        payload: { type: "snapshot", data: { value: 1 }, version: 1, acks: { alice: 6 } }
       }
     ]);
   });

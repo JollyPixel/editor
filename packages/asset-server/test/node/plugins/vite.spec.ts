@@ -1,15 +1,9 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
 
 // Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import {
   ASSET_URL_PREFIX,
@@ -19,12 +13,7 @@ import {
   DEFAULT_WEBSOCKET_PATH,
   WEBSOCKET_PROTOCOL
 } from "@jolly-pixel/network";
-import type {
-  HtmlTagDescriptor,
-  IndexHtmlTransformContext,
-  Plugin,
-  ViteDevServer
-} from "vite";
+import { createServer } from "vite";
 
 // Import Internal Dependencies
 import {
@@ -33,107 +22,70 @@ import {
   type AssetServerPluginOptions
 } from "#src/node/plugins/vite.ts";
 import { LAUNCH_ELEMENT_ID } from "#src/launch.ts";
-import type { AssetEventDataMap } from "#src/index.ts";
 
-type Middleware = (
-  request: http.IncomingMessage,
-  response: http.ServerResponse,
-  next: () => void
-) => void;
-
-interface PluginHarness extends AsyncDisposable {
-  transform(url: string): HtmlTagDescriptor[];
-  fetchStatus(path: string): Promise<number>;
-}
-
-async function pluginHarness(
-  options: Partial<AssetServerPluginOptions>,
-  httpServer: http.Server | null = null
-): Promise<PluginHarness> {
-  const eventStore = EventStore.persistence.memory<AssetEventDataMap>();
+async function devServer(
+  options: Partial<AssetServerPluginOptions> = {}
+) {
   const source = new MemoryAssetSource();
   await source.write("maps/a.png", new Uint8Array([1]));
-
-  const plugin: Plugin = createAssetServerPlugin({
-    root: "unused",
-    source,
-    eventStore,
-    ...options
-  });
-  const middlewares: Middleware[] = [];
-  const devServer = {
-    middlewares: {
-      use: (middleware: Middleware) => middlewares.push(middleware)
+  const vite = await createServer({
+    configFile: false,
+    logLevel: "silent",
+    appType: "custom",
+    optimizeDeps: {
+      noDiscovery: true
     },
-    config: { server: { allowedHosts: [] } },
-    httpServer
-  };
-  await callHook(plugin.configureServer, devServer as unknown as ViteDevServer);
+    server: {
+      host: "127.0.0.1",
+      port: 0,
+      watch: null
+    },
+    plugins: [
+      createAssetServerPlugin({
+        root: "unused",
+        source,
+        inMemory: true,
+        ...options
+      })
+    ]
+  });
+  await vite.listen();
+  const address = vite.httpServer?.address();
+  assert.ok(address && typeof address === "object");
+  const { port } = address;
 
   return {
-    async fetchStatus(path) {
-      const server = http.createServer((request, response) => {
-        const chain = middlewares.values();
-        function next(): void {
-          const middleware = chain.next().value;
-          if (middleware === undefined) {
-            response.statusCode = 404;
-            response.end();
-
-            return;
-          }
-          middleware(request, response, next);
-        }
-        next();
-      });
-      server.listen(0, "127.0.0.1");
-      await once(server, "listening");
-      const { port } = server.address() as AddressInfo;
-      try {
-        const response = await fetch(`http://127.0.0.1:${port}${path}`);
-        await response.arrayBuffer();
-
-        return response.status;
-      }
-      finally {
-        server.closeAllConnections();
-        server.close();
-      }
+    async status(path: string): Promise<number> {
+      return (await fetch(`http://127.0.0.1:${port}${path}`)).status;
     },
-    transform(url) {
-      const context = {
-        path: url.split("?")[0],
-        filename: "index.html",
-        originalUrl: url
-      } satisfies IndexHtmlTransformContext;
-      const result = callHook(plugin.transformIndexHtml, "<html></html>", context);
+    async negotiatedExtensions(): Promise<string> {
+      const socket = new WebSocket(
+        `ws://127.0.0.1:${port}${DEFAULT_WEBSOCKET_PATH}`,
+        WEBSOCKET_PROTOCOL
+      );
+      await once(socket, "open");
+      const { extensions } = socket;
+      socket.close();
 
-      return Array.isArray(result) ? result : [];
+      return extensions;
     },
-    async [Symbol.asyncDispose]() {
-      await callHook(plugin.closeBundle);
-      eventStore.close();
-    }
+    async launched(url = "/"): Promise<string | undefined> {
+      const page = await vite.transformIndexHtml("/", "<html><head></head></html>", url);
+      const element = new RegExp(
+        `<head>.*<script type="application/json" id="${LAUNCH_ELEMENT_ID}">(.*?)</script>.*</head>`,
+        "s"
+      );
+
+      return element.exec(page)?.[1];
+    },
+    [Symbol.asyncDispose]: () => vite.close()
   };
-}
-
-function callHook(
-  hook: unknown,
-  ...parameters: unknown[]
-): unknown {
-  const handler = typeof hook === "function" ?
-    hook :
-    (hook as { handler?: unknown; } | undefined)?.handler;
-
-  return typeof handler === "function" ?
-    handler.call({}, ...parameters) :
-    undefined;
 }
 
 describe("createAssetServerPlugin — launch", () => {
-  test("injects the launch target as a JSON script", async() => {
+  test("injects the launch target of the requested page, if any", async() => {
     const requests: AssetLaunchRequest[] = [];
-    await using harness = await pluginHarness({
+    await using server = await devServer({
       launch: (request) => {
         requests.push(request);
 
@@ -141,105 +93,57 @@ describe("createAssetServerPlugin — launch", () => {
       }
     });
 
-    assert.deepEqual(harness.transform("/?open=map-1"), [
-      {
-        tag: "script",
-        attrs: {
-          type: "application/json",
-          id: LAUNCH_ELEMENT_ID
-        },
-        children: "{\"target\":\"map-1\"}",
-        injectTo: "head"
-      }
-    ]);
+    assert.strictEqual(await server.launched("/?open=map-1"), "{\"target\":\"map-1\"}");
+    assert.strictEqual(await server.launched("/"), undefined);
     assert.strictEqual(requests[0].url.pathname, "/");
     assert.strictEqual(requests[0].catalog.size, 1);
   });
 
-  test("injects nothing when launch returns undefined", async() => {
-    await using harness = await pluginHarness({
-      launch: () => undefined
-    });
-
-    assert.deepEqual(harness.transform("/"), []);
-  });
-
-  test("injects nothing without a launch option", async() => {
-    await using harness = await pluginHarness({});
-
-    assert.deepEqual(harness.transform("/"), []);
-  });
-
   test("escapes markup in the target", async() => {
-    await using harness = await pluginHarness({
-      launch: () => "</script><script>"
+    const target = "</script><script>";
+    await using server = await devServer({ launch: () => target });
+
+    const launched = await server.launched();
+
+    assert.ok(launched);
+    assert.doesNotMatch(launched, /</);
+    assert.deepEqual(JSON.parse(launched), { target });
+  });
+});
+
+describe("createAssetServerPlugin — server", () => {
+  test("serves its HTTP routes by default, without compression or launch", async() => {
+    await using server = await devServer();
+
+    assert.strictEqual(await server.status(CATALOG_URL_PATH), 200);
+    assert.strictEqual(await server.status(`${ASSET_URL_PREFIX}maps/a.png`), 200);
+    assert.strictEqual(await server.negotiatedExtensions(), "");
+    assert.strictEqual(await server.launched(), undefined);
+  });
+
+  test("serves neither HTTP route with http: false, and forwards compression", async() => {
+    await using server = await devServer({ http: false, compression: true });
+
+    assert.strictEqual(await server.status(CATALOG_URL_PATH), 404);
+    assert.strictEqual(await server.status(`${ASSET_URL_PREFIX}maps/a.png`), 404);
+    assert.match(await server.negotiatedExtensions(), /^permessage-deflate/);
+  });
+
+  test("closes its asset server with the dev server", async(t) => {
+    let closes = 0;
+    const server = await devServer({
+      onReady: (assetServer) => {
+        const close = assetServer.close.bind(assetServer);
+        t.mock.method(assetServer, "close", () => {
+          closes++;
+
+          return close();
+        });
+      }
     });
+    assert.strictEqual(closes, 0);
 
-    const [tag] = harness.transform("/");
-    assert.strictEqual(typeof tag.children, "string");
-    assert.doesNotMatch(String(tag.children), /</);
-    assert.deepEqual(JSON.parse(String(tag.children)), {
-      target: "</script><script>"
-    });
+    await server[Symbol.asyncDispose]();
+    assert.ok(closes > 0);
   });
 });
-
-describe("createAssetServerPlugin — HTTP routes", () => {
-  test("serves the catalog and the asset files by default", async() => {
-    await using harness = await pluginHarness({});
-
-    assert.strictEqual(await harness.fetchStatus(CATALOG_URL_PATH), 200);
-    assert.strictEqual(
-      await harness.fetchStatus(`${ASSET_URL_PREFIX}maps/a.png`),
-      200
-    );
-  });
-
-  test("serves neither route with http: false", async() => {
-    await using harness = await pluginHarness({ http: false });
-
-    assert.strictEqual(await harness.fetchStatus(CATALOG_URL_PATH), 404);
-    assert.strictEqual(
-      await harness.fetchStatus(`${ASSET_URL_PREFIX}maps/a.png`),
-      404
-    );
-  });
-});
-
-describe("createAssetServerPlugin — WebSocket", () => {
-  test("negotiates no compression by default", async() => {
-    assert.strictEqual(await negotiatedExtensions({}), "");
-  });
-
-  test("forwards compression to the WebSocket transport", async() => {
-    assert.match(
-      await negotiatedExtensions({ compression: true }),
-      /^permessage-deflate/
-    );
-  });
-});
-
-async function negotiatedExtensions(
-  options: Partial<AssetServerPluginOptions>
-): Promise<string> {
-  const httpServer = http.createServer();
-  httpServer.listen(0, "127.0.0.1");
-  await once(httpServer, "listening");
-  const { port } = httpServer.address() as AddressInfo;
-  await using _harness = await pluginHarness(options, httpServer);
-
-  const socket = new WebSocket(
-    `ws://127.0.0.1:${port}${DEFAULT_WEBSOCKET_PATH}`,
-    WEBSOCKET_PROTOCOL
-  );
-  const opened = Promise.withResolvers<Event>();
-  socket.addEventListener("open", opened.resolve);
-  socket.addEventListener("error", opened.reject);
-  await opened.promise;
-  const { extensions } = socket;
-  socket.close();
-  httpServer.closeAllConnections();
-  httpServer.close();
-
-  return extensions;
-}
