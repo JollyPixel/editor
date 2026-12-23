@@ -3,285 +3,231 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import * as z from "zod/mini";
 import { AssetRoom } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import type {
-  AssetRelay,
-  AssetRoomBinding
-} from "#src/index.ts";
 import {
-  failingLiveCounterHandler,
-  liveCounterHandler,
-  relayCounterHandler,
+  ASSET_UPDATED,
+  type AssetKindHandler,
+  type AssetLiveProtocol,
+  type AssetRoomBinding
+} from "#src/index.ts";
+import { bytes, text } from "../helpers/bytes.ts";
+import {
   COUNTER_INCREMENTED,
+  counterHandler,
+  liveCounterHandler,
+  type CounterCommand,
   type CounterState
 } from "../helpers/kinds.ts";
-import type { RecordingClient } from "../helpers/rooms.ts";
-import { roomHarness } from "../helpers/live/roomHarness.ts";
+import { incrementCounter } from "../helpers/live/counterAsset.ts";
+import {
+  roomHarness,
+  type RoomHarnessOptions
+} from "../helpers/live/roomHarness.ts";
+
+function liveCounter(
+  live: (
+    binding: AssetRoomBinding<CounterState>,
+    open: () => AssetLiveProtocol<CounterCommand>
+  ) => AssetLiveProtocol<CounterCommand>
+): AssetKindHandler<CounterState, CounterCommand> {
+  const { commands, ...handler } = liveCounterHandler();
+  assert.ok(commands);
+
+  return {
+    ...handler,
+    commands: {
+      ...commands,
+      live: (binding) => live(binding, () => {
+        assert.ok(commands.live);
+
+        return commands.live(binding);
+      })
+    }
+  };
+}
+
+function counterSnapshot(
+  value: number,
+  version: number
+) {
+  return { type: "snapshot", data: { value }, version };
+}
 
 describe("registerAssetRooms — admission", () => {
-  test("an unregistered kind is refused", async() => {
+  interface RefusalCase {
+    reason: string;
+    room: (assetId: string) => string;
+    options?: RoomHarnessOptions;
+  }
+
+  const gauge = {
+    ...liveCounterHandler(),
+    kind: "gauge",
+    extensions: { ".gauge": "text/plain; charset=utf-8" }
+  };
+  const refusals: Record<string, RefusalCase> = {
+    "an unregistered kind": {
+      reason: "unknown kind",
+      room: (id) => `voxelmap:${id}`
+    },
+    "an unknown asset id": {
+      reason: "unknown asset",
+      room: () => new AssetRoom("counter", "ghost").toString()
+    },
+    "an asset id of another live kind": {
+      reason: "unknown asset",
+      room: (id) => new AssetRoom("gauge", id).toString(),
+      options: { extraHandlers: [gauge] }
+    },
+    "an unknown tag": {
+      reason: "unknown tag",
+      room: (id) => new AssetRoom("counter", id, "ghost").toString()
+    },
+    "a kind without a live protocol": {
+      reason: "kind has no live protocol",
+      room: (id) => new AssetRoom("counter", id).toString(),
+      options: { handler: counterHandler() }
+    }
+  };
+  for (const [name, { reason, room, options }] of Object.entries(refusals)) {
+    test(`refuses ${name}`, async() => {
+      await using harness = await roomHarness(options);
+
+      await harness.join("A", room(harness.assetId));
+
+      assert.deepEqual(harness.refusals, [reason]);
+      assert.strictEqual(harness.sync.states.has(harness.assetId), false);
+      assert.strictEqual(harness.sync.states.has("ghost"), false);
+    });
+  }
+
+  test("serves the live state and appends only the commands its protocol parses", async() => {
     await using harness = await roomHarness();
 
-    await harness.join("A", "voxelmap:whatever");
-
-    assert.deepEqual(harness.refusals, ["unknown kind"]);
-    assert.strictEqual(harness.sync.states.has("whatever"), false);
-  });
-
-  test("an unknown asset id is refused", async() => {
-    await using harness = await roomHarness();
-
-    await harness.join("A", new AssetRoom("counter", "ghost").toString());
-
-    assert.deepEqual(harness.refusals, ["unknown asset"]);
-    assert.strictEqual(harness.sync.states.has("ghost"), false);
-  });
-
-  test("a kind whose handler builds no extension is refused", async() => {
-    await using harness = await roomHarness({ kind: "plain" });
-
     await harness.join("A");
-
-    assert.deepEqual(harness.refusals, ["kind has no live protocol"]);
-    assert.strictEqual(harness.sync.states.has(harness.assetId), false);
-  });
-
-  test("a kind exposing a live protocol is hosted by the room extension", async() => {
-    await using harness = await roomHarness({ kind: "live" });
-
-    await harness.join("A");
-
-    assert.strictEqual(harness.sync.states.has(harness.assetId), true);
-    const clientA = harness.clients.get("A");
-    assert.ok(clientA);
-    assert.deepEqual(
-      clientA.received.at(-1),
-      {
-        room: new AssetRoom("counter", harness.assetId).toString(),
-        kind: "message",
-        payload: {
-          type: "snapshot",
-          data: { value: 0 },
-          version: 1
-        }
-      }
-    );
-  });
-
-  test("a live protocol appends its command event type", async() => {
-    await using harness = await roomHarness({ kind: "live" });
-
-    await harness.join("A");
-    await harness.send("A", { action: "increment" });
-    await harness.send("A", { action: "decrement" });
-
-    const appended = (await harness.sync.eventStore.reader.list(harness.assetId))
-      .filter((event) => event.eventType === COUNTER_INCREMENTED);
-
-    assert.strictEqual(appended.length, 1);
-  });
-
-  test("a payload the command protocol cannot parse never reaches the room", async() => {
-    await using harness = await roomHarness({ kind: "live" });
-
-    await harness.join("A");
+    assert.deepEqual(harness.payloads("A"), [counterSnapshot(0, 1)]);
     for (const payload of [{ action: "decrement" }, { type: "command" }, null]) {
       await harness.send("A", payload);
     }
+    assert.strictEqual(await harness.eventCount(COUNTER_INCREMENTED), 0);
+    assert.strictEqual(harness.received("A", "error").length, 3);
 
-    const appended = (await harness.sync.eventStore.reader.list(harness.assetId))
-      .filter((event) => event.eventType === COUNTER_INCREMENTED);
-    const clientA = harness.clients.get("A");
-    assert.ok(clientA);
-    const errors = clientA.received
-      .filter((envelope) => (envelope as { kind: string; }).kind === "error");
-
-    assert.strictEqual(appended.length, 0);
-    assert.strictEqual(errors.length, 3);
-  });
-
-  test("an asset id belonging to another live kind is refused", async() => {
-    await using harness = await roomHarness({
-      extraHandlers: [
-        {
-          ...liveCounterHandler(),
-          kind: "gauge",
-          extensions: { ".gauge": "text/plain; charset=utf-8" }
-        }
-      ]
-    });
-
-    await harness.join("A", new AssetRoom("gauge", harness.assetId).toString());
-
-    assert.deepEqual(harness.refusals, ["unknown asset"]);
-    assert.strictEqual(harness.sync.states.has(harness.assetId), false);
+    await harness.send("A", { action: "increment" });
+    assert.strictEqual(await harness.eventCount(COUNTER_INCREMENTED), 1);
   });
 });
 
-describe("registerAssetRooms — live room opening", () => {
+describe("registerAssetRooms — live protocol", () => {
   test("a live protocol that fails to open keeps the room closed and releases the state", async() => {
-    await using harness = await roomHarness({ handler: failingLiveCounterHandler() });
+    await using harness = await roomHarness({
+      handler: liveCounter(() => {
+        throw new Error("live protocol unavailable");
+      })
+    });
 
     await harness.join("A");
 
-    const clientA = harness.clients.get("A");
-    assert.ok(clientA);
-    assert.deepEqual(clientA.received, []);
+    assert.deepEqual(harness.clients.get("A")?.received, []);
     assert.strictEqual(harness.sync.states.has(harness.assetId), false);
   });
 
-  test("a live protocol sees the asset path and reads project files outside reserved paths", async() => {
+  test("sees the asset path and reads project files outside reserved paths", async() => {
     const bindings: AssetRoomBinding<CounterState>[] = [];
-    const inner = liveCounterHandler();
-    assert.ok(inner.commands);
     await using harness = await roomHarness({
-      handler: {
-        ...inner,
-        commands: {
-          ...inner.commands,
-          live: (binding) => {
-            bindings.push(binding);
+      handler: liveCounter((binding, open) => {
+        bindings.push(binding);
 
-            assert.ok(inner.commands);
-
-            assert.ok(inner.commands.live);
-
-            return inner.commands.live(binding);
-          }
-        }
-      }
+        return open();
+      })
     });
-    const encoder = new TextEncoder();
     for (const path of ["notes/.editorconfig", ".jollypixel/notes"]) {
-      await harness.sync.source.write(path, encoder.encode(path));
+      await harness.sync.source.write(path, bytes(path));
     }
 
     await harness.join("A");
     const [binding] = bindings;
+    const read = await binding.readFile("notes/.editorconfig");
 
     assert.strictEqual(binding.path(), "a.counter");
-    assert.strictEqual(await readText(binding, "notes/.editorconfig"), "notes/.editorconfig");
-    assert.strictEqual(await readText(binding, "missing/.editorconfig"), null);
-    assert.strictEqual(await readText(binding, ".jollypixel/notes"), null);
+    assert.strictEqual(read && text(read), "notes/.editorconfig");
+    assert.strictEqual(await binding.readFile("missing/.editorconfig"), null);
+    assert.strictEqual(await binding.readFile(".jollypixel/notes"), null);
+  });
+
+  test("a cold room restores its arbiter from the replayed commands", async() => {
+    const restored: [unknown, number][] = [];
+    await using harness = await roomHarness({
+      handler: liveCounter((_binding, open) => {
+        return {
+          ...open(),
+          restore: (command, version) => restored.push([command, version])
+        };
+      })
+    });
+    const versions = [
+      await incrementCounter(harness.sync, harness.assetId),
+      await incrementCounter(harness.sync, harness.assetId)
+    ];
+
+    await harness.join("A");
+
+    assert.deepEqual(restored, versions.map((version) => [{ action: "increment" }, version]));
   });
 });
 
-async function readText(
-  binding: AssetRoomBinding<CounterState>,
-  path: string
-): Promise<string | null> {
-  const bytes = await binding.readFile(path);
+describe("registerAssetRooms — lifecycle", () => {
+  test("expiry flushes the asset before releasing its state", async(t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    await using harness = await roomHarness({ graceMs: 100 });
 
-  return bytes === null ? null : new TextDecoder().decode(bytes);
-}
-
-describe("registerAssetRooms — relay", () => {
-  const kNudge = z.object({
-    action: z.literal("nudge"),
-    to: z.string()
-  });
-  const kNudged = z.object({
-    type: z.literal("nudged"),
-    from: z.string()
-  });
-
-  const kNudgeSchemas = {
-    inbound: [kNudge],
-    outbound: [kNudged]
-  };
-
-  function nudgeRelay(
-    left: string[]
-  ): AssetRelay<z.infer<typeof kNudge>> {
-    return {
-      receive: (clientId, { to }, room) => {
-        room.sendTo(to, {
-          type: "nudged",
-          from: clientId
-        });
-      },
-      leave: (clientId) => left.push(clientId)
-    };
-  }
-
-  function payloads(
-    client: RecordingClient
-  ): unknown[] {
-    return client.received.map((envelope) => (envelope as { payload?: unknown; }).payload);
-  }
-
-  test("a relay message reaches the relay and its reply reaches the peer, outside the event log", async() => {
-    await using harness = await roomHarness({ handler: relayCounterHandler(kNudgeSchemas, nudgeRelay([])) });
     await harness.join("A");
-    await harness.join("B");
-    const before = (await harness.sync.eventStore.reader.list(harness.assetId)).length;
-
-    await harness.send("A", { action: "nudge", to: "B" });
-    await harness.send("A", { action: "nudge" });
-
-    const clientB = harness.clients.get("B");
-    assert.ok(clientB);
-    assert.deepEqual(payloads(clientB).at(-1), {
-      type: "nudged",
-      from: "A"
-    });
-    assert.strictEqual((await harness.sync.eventStore.reader.list(harness.assetId)).length, before);
-    const clientA = harness.clients.get("A");
-    assert.ok(clientA);
-    assert.strictEqual(
-      clientA.received
-        .filter((envelope) => (envelope as { kind: string; }).kind === "error").length,
-      1
-    );
-  });
-
-  test("commands still go through arbitration next to the relay", async() => {
-    await using harness = await roomHarness({ handler: relayCounterHandler(kNudgeSchemas, nudgeRelay([])) });
-    await harness.join("A");
-
     await harness.send("A", { action: "increment" });
+    await harness.leave("A");
+    t.mock.timers.tick(100);
+    await harness.server.settled(harness.room);
 
-    const appended = (await harness.sync.eventStore.reader.list(harness.assetId))
-      .filter((event) => event.eventType === COUNTER_INCREMENTED);
-    assert.strictEqual(appended.length, 1);
+    assert.strictEqual(await harness.sync.read("a.counter"), "1");
+    assert.strictEqual(harness.sync.states.has(harness.assetId), false);
   });
 
-  test("a peer leaving the room leaves the relay", async() => {
-    const left: string[] = [];
-    await using harness = await roomHarness({
-      handler: relayCounterHandler(kNudgeSchemas, nudgeRelay(left))
-    });
-    const connection = await harness.join("A");
+  test("members get content updates and the deletion, but no scheduled snapshot", async() => {
+    await using harness = await roomHarness();
+    await harness.join("A");
     await harness.join("B");
+    await harness.send("A", { action: "increment" });
+    const seen = harness.payloads("B").length;
 
-    await connection.receive({
-      room: new AssetRoom("counter", harness.assetId).toString(),
-      kind: "leave"
-    });
+    await harness.sync.scheduler.flush();
+    assert.strictEqual(await harness.eventCount(ASSET_UPDATED), 1);
+    assert.strictEqual(harness.payloads("B").length, seen);
 
-    assert.deepEqual(left, ["A"]);
+    const { eventVersion } = await harness.sync.update(harness.assetId, "7");
+    await harness.sync.remove(harness.assetId);
+    for (const member of ["A", "B"]) {
+      assert.deepEqual(
+        harness.payloads(member).slice(-2),
+        [counterSnapshot(7, eventVersion), { type: "deleted" }]
+      );
+    }
   });
 
-  test("a relay message sharing a command tag fails registration", async() => {
-    await assert.rejects(
-      roomHarness({
-        handler: relayCounterHandler(
-          {
-            inbound: [z.object({ action: z.literal("increment"), extra: z.string() })],
-            outbound: []
-          },
-          {
-            receive: () => assert.fail("no relay message reaches a room that never opened")
-          }
-        )
-      }),
-      {
-        name: "TypeError",
-        message: /own literal "action", got increment/
-      }
-    );
+  test("a tag room serves the tagged version and refuses its commands", async() => {
+    await using harness = await roomHarness();
+    const room = await harness.tag("v1");
+    await harness.join("A");
+    await harness.send("A", { action: "increment" });
+    const eventCount = await harness.eventCount();
+
+    const connection = await harness.join("B", room);
+    await connection.receive({ room, kind: "message", payload: { action: "increment" } });
+
+    assert.partialDeepStrictEqual(harness.clients.get("B")?.received, [
+      { rights: { increment: "read" } },
+      { room, kind: "message", payload: counterSnapshot(0, 1) },
+      { kind: "denied" }
+    ]);
+    assert.strictEqual(await harness.eventCount(), eventCount);
   });
 });

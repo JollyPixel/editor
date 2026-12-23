@@ -1,33 +1,34 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
   MemoryAssetSource,
-  readJsonFile
+  readJsonFile,
+  writeJsonFile
 } from "#src/index.ts";
-import { bytes } from "./helpers/bytes.ts";
+import {
+  bytes,
+  text
+} from "./helpers/bytes.ts";
 
-describe("readJsonFile", () => {
-  test("returns null for a missing or malformed file", async() => {
-    const source = new MemoryAssetSource([
-      ["broken.json", bytes("{")]
-    ]);
+test("writeJsonFile writes indented JSON that readJsonFile parses", async() => {
+  const source = new MemoryAssetSource();
 
-    assert.strictEqual(await readJsonFile(source, "missing.json"), null);
-    assert.strictEqual(await readJsonFile(source, "broken.json"), null);
-  });
+  await writeJsonFile(source, "a.json", { a: 1 });
 
-  test("rethrows a read failure other than absence", async() => {
-    const source = new MemoryAssetSource();
+  assert.strictEqual(text(await source.read("a.json")), "{\n  \"a\": 1\n}\n");
+  assert.deepEqual(await readJsonFile(source, "a.json"), { a: 1 });
+});
 
-    await assert.rejects(
-      () => readJsonFile(source, "../outside.json"),
-      { name: "AssetPathEscapeError" }
-    );
-  });
+test("readJsonFile returns null only for a missing or malformed file", async() => {
+  const source = new MemoryAssetSource([["broken.json", bytes("{")]]);
+
+  assert.strictEqual(await readJsonFile(source, "missing.json"), null);
+  assert.strictEqual(await readJsonFile(source, "broken.json"), null);
+  await assert.rejects(
+    () => readJsonFile(source, "../outside.json"),
+    { name: "AssetPathEscapeError" }
+  );
 });

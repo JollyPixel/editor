@@ -10,6 +10,7 @@ import {
   InvalidAssetFileError,
   JsonAssetFile
 } from "#src/index.ts";
+import { bytes, text } from "../../../helpers/bytes.ts";
 
 class InvalidEntryError extends Error {}
 
@@ -26,17 +27,11 @@ const kFile = new JsonAssetFile({
   isInvalid: (error) => error instanceof InvalidEntryError
 });
 
-function bytes(
-  text: string
-): Uint8Array {
-  return new TextEncoder().encode(text);
-}
-
 describe("JsonAssetFile", () => {
   test("stores the compact form and expands it back", () => {
     const empty = kFile.encode({ names: [] });
 
-    assert.equal(new TextDecoder().decode(empty), "{}");
+    assert.equal(text(empty), "{}");
     assert.deepEqual(kFile.decode(empty), { names: [] });
     assert.deepEqual(kFile.decode(kFile.encode({ names: ["a"] })), { names: ["a"] });
   });
@@ -46,16 +41,13 @@ describe("JsonAssetFile", () => {
     assert.throws(() => kFile.decode(bytes("{\"names\":3}")), InvalidAssetFileError);
   });
 
-  test("reports an invalid entry met while loading as an invalid file", () => {
+  test("reports only an invalid entry met while loading as an invalid file", () => {
     assert.throws(
       () => kFile.load(bytes("{}"), () => {
         throw new InvalidEntryError("node a is listed twice");
       }),
-      InvalidAssetFileError
+      { name: "InvalidAssetFileError", message: /node a is listed twice/ }
     );
-  });
-
-  test("lets any other load failure through", () => {
     assert.throws(
       () => kFile.load(bytes("{}"), () => {
         throw new RangeError("bug");

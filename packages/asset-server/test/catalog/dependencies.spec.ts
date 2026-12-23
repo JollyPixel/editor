@@ -4,256 +4,150 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as EventStore from "@jolly-pixel/event-store";
+import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import {
   ASSET_CREATED,
   ASSET_UPDATED,
-  CatalogProjection,
-  type AssetEventDataMap,
-  type CatalogChange
+  type CatalogProjection
 } from "#src/index.ts";
-import { syncHarness, type SyncHarness } from "../helpers/backend.ts";
+import {
+  ACTOR,
+  syncHarness,
+  type SyncHarness
+} from "../helpers/backend.ts";
+import { bytes } from "../helpers/bytes.ts";
+import { sha256Hex } from "../helpers/hash.ts";
 import {
   LINK_TARGETS_SET,
   linkContent,
   linkHandler,
   linkReference
 } from "../helpers/kinds.ts";
-import { bytes } from "../helpers/bytes.ts";
-import { sha256Hex } from "../helpers/hash.ts";
+import { assetProject } from "../helpers/project.ts";
 
-// CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
-
-async function lastWrite(
+async function writtenEdges(
   harness: SyncHarness,
   assetId: string
-) {
-  const writes = (await harness.eventStore.reader.list(assetId))
-    .filter((event) => event.eventType === ASSET_CREATED ||
-      event.eventType === ASSET_UPDATED);
+): Promise<unknown> {
+  const write = (await harness.eventStore.reader.list(assetId))
+    .findLast(({ eventType }) => eventType === ASSET_CREATED || eventType === ASSET_UPDATED);
 
-  return writes.at(-1)?.eventData as { dependencies?: unknown; };
-}
-
-async function createLink(
-  harness: SyncHarness,
-  path: string,
-  ...targets: string[]
-): Promise<string> {
-  const created = await harness.writer.create({
-    path,
-    data: linkContent(...targets),
-    actor: kActor
-  });
-
-  return created.unwrap().assetId;
+  return (write?.eventData as { dependencies?: unknown; } | undefined)?.dependencies;
 }
 
 async function legacyCreated(
-  eventStore: EventStore.TypedEventStore<AssetEventDataMap>,
-  assetId: string,
+  eventStore: EventStore.EventStore,
+  kind: string,
   path: string,
-  data: Uint8Array
+  content: string
 ): Promise<void> {
+  const data = bytes(content);
   (await eventStore.writer.append({
-    assetType: "link",
-    assetId,
+    assetType: kind,
+    assetId: "old",
     eventType: ASSET_CREATED,
     eventData: {
       path,
-      kind: "link",
+      kind,
       hash: sha256Hex(data),
       size: data.byteLength,
       content: { type: "inline", data }
     },
-    actor: kActor
+    actor: ACTOR
   })).unwrap();
 }
 
 function unindexedIds(
   projection: CatalogProjection
 ): string[] {
-  return Array.from(
-    projection.unindexed(),
-    (record) => record.id.value
-  );
+  return Array.from(projection.unindexed(), ({ id }) => id.value);
 }
 
 describe("dependency edges on lifecycle events", () => {
   test("create and update record the handler's edges", async() => {
     await using harness = await syncHarness({ handlers: [linkHandler()] });
-    const assetId = await createLink(harness, "map.link", "a", "b");
+    const { assetId } = await harness.create("map.link", "a,b");
+    assert.deepEqual(await writtenEdges(harness, assetId), ["a", "b"].map(linkReference));
 
-    assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
-      linkReference("a"),
-      linkReference("b")
-    ]);
-
-    await harness.writer.update({
-      assetId,
-      data: linkContent("c"),
-      actor: kActor
-    });
-    assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
-      linkReference("c")
-    ]);
+    await harness.update(assetId, "c");
+    assert.deepEqual(await writtenEdges(harness, assetId), [linkReference("c")]);
   });
 
   test("explicit edges win, deduplicated and without self references", async() => {
     await using harness = await syncHarness({ handlers: [linkHandler()] });
-    const assetId = await createLink(harness, "map.link");
+    const { assetId } = await harness.create("map.link", "");
 
     await harness.writer.update({
       assetId,
       data: linkContent("ignored"),
-      dependencies: [
-        linkReference("x"),
-        linkReference(assetId),
-        linkReference("x")
-      ],
-      actor: kActor
+      dependencies: ["x", assetId, "x"].map(linkReference),
+      actor: ACTOR
     });
 
-    assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
-      linkReference("x")
-    ]);
+    assert.deepEqual(await writtenEdges(harness, assetId), [linkReference("x")]);
   });
 
   test("kinds without edges and unreadable content record none", async() => {
     await using harness = await syncHarness({ handlers: [linkHandler()] });
-    const binary = (await harness.writer.create({
-      path: "a.png",
-      data: bytes("png"),
-      actor: kActor
-    })).unwrap();
-    const broken = await createLink(harness, "broken.link", "!");
+    const binary = await harness.create("a.png", "png");
+    const broken = await harness.create("broken.link", "!");
 
-    const [binaryEvent] = await harness.eventStore.reader.list(binary.assetId);
-    const binaryWrite = binaryEvent.eventData as { dependencies: unknown; };
-    assert.deepEqual(binaryWrite.dependencies, []);
-    assert.deepEqual((await lastWrite(harness, broken)).dependencies, []);
+    assert.deepEqual(await writtenEdges(harness, binary.assetId), []);
+    assert.deepEqual(await writtenEdges(harness, broken.assetId), []);
   });
 
   test("reconcile records edges from disk content", async() => {
     await using harness = await syncHarness({ handlers: [linkHandler()] });
-    await harness.source.write("outside.link", linkContent("a"));
 
-    (await harness.reconciler.reconcile()).unwrap();
-    const link = harness.assetIndex.byPath("outside.link");
-    assert.ok(link);
-    const assetId = link.id;
-    assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
-      linkReference("a")
-    ]);
+    for (const targets of [["a"], ["b", "c"]]) {
+      await harness.source.write("outside.link", linkContent(...targets));
+      (await harness.reconciler.reconcile()).unwrap();
 
-    await harness.source.write("outside.link", linkContent("b", "c"));
-    (await harness.reconciler.reconcile()).unwrap();
-    assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
-      linkReference("b"),
-      linkReference("c")
-    ]);
+      const assetId = harness.assetIndex.byPath("outside.link")?.id ?? "";
+      assert.deepEqual(await writtenEdges(harness, assetId), targets.map(linkReference));
+    }
   });
 
   test("snapshots record edges from the live state", async() => {
     await using harness = await syncHarness({ handlers: [linkHandler()] });
-    const assetId = await createLink(harness, "map.link", "a");
+    const { assetId } = await harness.create("map.link", "a");
     await harness.projector.flush();
     await harness.states.acquire(assetId, "link");
 
-    (await harness.eventStore.writer.append({
-      assetType: "link",
-      assetId,
-      eventType: LINK_TARGETS_SET,
-      eventData: { action: "set", targets: ["b"] },
-      actor: kActor
-    })).unwrap();
+    await harness.append(assetId, "link", LINK_TARGETS_SET, { action: "set", targets: ["b"] });
     await harness.scheduler.flush(assetId);
 
-    assert.deepEqual((await lastWrite(harness, assetId)).dependencies, [
-      linkReference("b")
-    ]);
+    assert.deepEqual(await writtenEdges(harness, assetId), [linkReference("b")]);
   });
 });
 
-describe("CatalogProjection — dependency index", () => {
-  test("follows create, update, rename and delete", async() => {
-    await using harness = await syncHarness({ handlers: [linkHandler()] });
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-    projection.start();
-    const changes: CatalogChange[] = [];
-    projection.on("changed", (change) => changes.push(change));
+describe("createAssetBackend — dependency backfill", () => {
+  test("rewrites assets whose newest write has no edges, once", async() => {
+    const source = new MemoryAssetSource([["old.link", linkContent("tex")]]);
+    const eventStore = EventStore.persistence.memory();
+    await legacyCreated(eventStore, "link", "old.link", "tex");
 
-    const map = await createLink(harness, "map.link", "tex");
-    assert.deepEqual(projection.dependencies.listDependencies(map), [linkReference("tex")]);
-    assert.deepEqual(projection.dependencies.listDependents("tex"), [map]);
-    assert.deepEqual(
-      projection.listDependents("tex").map((record) => record.id.value),
-      [map]
-    );
-    assert.deepEqual(changes.at(-1)?.dependencies, [linkReference("tex")]);
+    const counts: number[] = [];
+    for (let start = 0; start < 2; start++) {
+      await using project = await assetProject({ source, eventStore });
+      const { catalog } = project.backend;
 
-    await harness.writer.update({
-      assetId: map,
-      data: linkContent("other"),
-      actor: kActor
-    });
-    assert.deepEqual(projection.dependencies.listDependents("tex"), []);
-    assert.deepEqual(projection.dependencies.listDependents("other"), [map]);
-
-    await harness.writer.rename({
-      assetId: map,
-      to: "renamed.link",
-      actor: kActor
-    });
-    assert.deepEqual(projection.dependencies.listDependencies(map), [linkReference("other")]);
-    assert.deepEqual(changes.at(-1)?.dependencies, [linkReference("other")]);
-
-    await harness.writer.remove({
-      assetId: map,
-      actor: kActor
-    });
-    assert.deepEqual(projection.dependencies.listDependencies(map), []);
-    assert.deepEqual(projection.dependencies.listDependents("other"), []);
-    assert.strictEqual(changes.at(-1)?.dependencies, undefined);
-    assert.deepEqual(projection.dependencies.toJSON(), {});
-
-    projection.close();
-  });
-
-  test("a deleted dependency keeps its dependents", async() => {
-    await using harness = await syncHarness({ handlers: [linkHandler()] });
-    const texture = await createLink(harness, "texture.link");
-    const map = await createLink(harness, "map.link", texture);
-    await harness.writer.remove({
-      assetId: texture,
-      actor: kActor
-    });
-
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-
-    assert.deepEqual(projection.dependencies.listDependents(texture), [map]);
-    assert.deepEqual(projection.dependencies.listDependencies(map), [linkReference(texture)]);
-  });
-
-  test("events without edges are reported as unindexed", async() => {
-    const eventStore = EventStore.persistence.memory<AssetEventDataMap>();
-    await legacyCreated(eventStore, "old", "old.link", linkContent("a"));
-
-    {
-      await using harness = await syncHarness({ eventStore });
-      const projection = new CatalogProjection({ projector: harness.projector });
-      projection.load();
-
-      assert.deepEqual(unindexedIds(projection), ["old"]);
-      assert.deepEqual(projection.dependencies.toJSON(), {});
+      assert.deepEqual(catalog.dependencies.listDependencies("old"), [linkReference("tex")]);
+      assert.deepEqual(unindexedIds(catalog), []);
+      counts.push((await eventStore.reader.list("old")).length);
     }
-    eventStore.close();
+    assert.deepEqual(counts, [2, 2]);
+  });
+
+  test("leaves kinds without edges alone", async() => {
+    const source = new MemoryAssetSource([["a.png", bytes("png")]]);
+    const eventStore = EventStore.persistence.memory();
+    await legacyCreated(eventStore, "binary", "a.png", "png");
+    await using project = await assetProject({ source, eventStore });
+
+    assert.strictEqual((await eventStore.reader.list("old")).length, 1);
+    assert.deepEqual(unindexedIds(project.backend.catalog), ["old"]);
   });
 });

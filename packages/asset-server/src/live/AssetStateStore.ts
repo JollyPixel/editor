@@ -61,6 +61,7 @@ export interface RecordedCommand<TCommand = unknown> {
 interface OpenAsset {
   readonly entry: AssetStateEntry;
   version: number;
+  unsavedVersion: number | undefined;
   commandsSinceCheckpoint: RecordedCommand<AssetCommandHeader>[] | null;
   readonly touchedParts: Set<string>;
   readonly folds: TaskChain;
@@ -130,6 +131,12 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
     return this.#open.get(assetId)?.version;
   }
 
+  unsavedVersion(
+    assetId: string
+  ): number | undefined {
+    return this.#open.get(assetId)?.unsavedVersion;
+  }
+
   touchedParts(
     assetId: string
   ): ReadonlySet<string> {
@@ -194,6 +201,7 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
         state: handler.create(assetId)
       },
       version: 0,
+      unsavedVersion: undefined,
       commandsSinceCheckpoint: [],
       touchedParts: new Set(),
       folds: new TaskChain()
@@ -279,9 +287,11 @@ export class AssetStateStore extends Emitter<AssetStateStoreEventMap> {
   ): void {
     open.version = event.eventVersion;
     if (kCheckpointEventTypes.has(event.eventType)) {
+      open.unsavedVersion = undefined;
       open.touchedParts.clear();
     }
     else if (command !== null) {
+      open.unsavedVersion = event.eventVersion;
       for (const partId of open.entry.handler.parts?.touched(command) ?? []) {
         open.touchedParts.add(partId);
       }

@@ -1,43 +1,28 @@
 // Import Node.js Dependencies
-import { Buffer } from "node:buffer";
+import assert from "node:assert/strict";
 import { once } from "node:events";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
+
+// Import Internal Dependencies
+import type { AssetStaticHandler } from "#src/node.ts";
 
 export interface CapturedResponse {
-  statusCode: number;
+  status: number | undefined;
   headers: http.IncomingHttpHeaders;
-  body: Buffer | null;
+  body: string;
   nexted: boolean;
 }
 
-export interface RequestOptions {
-  method?: string;
-  url: string;
-  headers?: Record<string, string>;
-}
-
-export type ConnectHandler = (
-  request: http.IncomingMessage,
-  response: http.ServerResponse,
-  next: () => void
-) => void;
-
 export async function send(
-  handler: ConnectHandler,
-  options: RequestOptions
+  handler: AssetStaticHandler,
+  path: string,
+  options: Pick<http.RequestOptions, "method" | "headers"> = {}
 ): Promise<CapturedResponse> {
-  const {
-    method = "GET",
-    url,
-    headers = {}
-  } = options;
-
   let nexted = false;
   const server = http.createServer((request, response) => {
     handler(request, response, () => {
       nexted = true;
-      response.statusCode = 204;
       response.end();
     });
   });
@@ -45,26 +30,21 @@ export async function send(
   await once(server, "listening");
 
   try {
+    const address = server.address();
+    assert.ok(address !== null && typeof address === "object");
     const request = http.request({
+      ...options,
       host: "127.0.0.1",
-      port: parsePort(server.address()),
-      method,
-      path: url,
-      headers
+      port: address.port,
+      path
     });
-    const responded = once(request, "response");
     request.end();
-    const [response]: http.IncomingMessage[] = await responded;
-    const chunks: Buffer[] = [];
-    for await (const chunk of response) {
-      chunks.push(chunk);
-    }
-    const body = Buffer.concat(chunks);
+    const [response]: http.IncomingMessage[] = await once(request, "response");
 
     return {
-      statusCode: response.statusCode ?? 0,
+      status: response.statusCode,
       headers: response.headers,
-      body: body.byteLength === 0 ? null : body,
+      body: await text(response),
       nexted
     };
   }
@@ -72,14 +52,4 @@ export async function send(
     server.closeAllConnections();
     server.close();
   }
-}
-
-function parsePort(
-  address: string | AddressInfo | null
-): number {
-  if (address === null || typeof address === "string") {
-    throw new Error("Test server is not listening on a TCP port");
-  }
-
-  return address.port;
 }

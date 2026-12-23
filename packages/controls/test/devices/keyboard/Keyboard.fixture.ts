@@ -1,82 +1,34 @@
-// Import Third-party Dependencies
-import { Window } from "happy-dom";
-
 // Import Internal Dependencies
 import {
   Keyboard,
-  type KeyboardOptions,
-  type KeyCode
+  type KeyboardOptions
 } from "../../../src/index.ts";
-import * as mocks from "../../mocks/index.ts";
+import { DocumentAdapter } from "../../mocks/index.ts";
+import {
+  createKeyEvent,
+  type KeyEventData
+} from "../../helpers/dom.ts";
 
-// CONSTANTS
-const kEmulatedBrowserWindow = new Window();
+export function createConnectedKeyboardFixture(
+  options: KeyboardOptions = {}
+) {
+  const documentAdapter = new DocumentAdapter();
+  const keyboard = new Keyboard({ documentAdapter, ...options });
+  keyboard.connect();
 
-export interface EventData extends Pick<
-  KeyboardEventInit,
-  "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "repeat"
-> {
-  code?: KeyCode;
-  key?: string;
-  /**
-   * Stands in for the composed path, which an undispatched event cannot supply.
-   */
-  target?: unknown;
-}
-
-export class KeyboardDocumentAdapter extends mocks.DocumentAdapter {
-  dispatchEvent(
-    type: "keydown" | "keypress" | "keyup",
-    eventData: EventData
+  function dispatch(
+    ...args: Parameters<typeof createKeyEvent>
   ) {
-    const event = new kEmulatedBrowserWindow.KeyboardEvent(type, {
-      code: eventData.code || "",
-      key: eventData.key || "",
-      ctrlKey: eventData.ctrlKey,
-      metaKey: eventData.metaKey,
-      shiftKey: eventData.shiftKey,
-      altKey: eventData.altKey,
-      repeat: eventData.repeat,
-      bubbles: true,
-      cancelable: true
-    });
-
-    if ("target" in eventData) {
-      Object.defineProperty(event, "composedPath", {
-        value: () => [eventData.target]
-      });
-    }
-
-    const listeners = this.listeners.get(type) ?? [];
-    listeners.forEach((listener) => listener(event));
+    const event = createKeyEvent(...args);
+    documentAdapter.dispatch(event.type, event);
 
     return event;
   }
-}
-
-export interface KeyboardFixture {
-  keyboard: Keyboard;
-  documentAdapter: KeyboardDocumentAdapter;
-}
-
-export function createConnectedKeyboardFixture(
-  options: Omit<KeyboardOptions, "documentAdapter"> = {}
-): KeyboardFixture {
-  const documentAdapter = new KeyboardDocumentAdapter();
-  const keyboard = new Keyboard({
-    ...options,
-    documentAdapter
-  });
-  keyboard.connect();
 
   return {
     keyboard,
-    documentAdapter
+    dispatch,
+    press: (eventData: KeyEventData) => dispatch("keydown", eventData).defaultPrevented,
+    release: (code: string) => dispatch("keyup", { code })
   };
-}
-
-export function createElement(
-  tagName: string
-) {
-  return kEmulatedBrowserWindow.document.createElement(tagName);
 }

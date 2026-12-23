@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -15,125 +12,88 @@ import {
   UnknownTagError,
   UnrestorableTagError
 } from "#src/index.ts";
+import { ACTOR } from "../../helpers/backend.ts";
+import { readBackups } from "../../helpers/backups.ts";
+import {
+  bytes,
+  text
+} from "../../helpers/bytes.ts";
+import { sha256Hex } from "../../helpers/hash.ts";
+import {
+  linkHandler,
+  linkReference,
+  TILE_CHANGED,
+  tileHandler
+} from "../../helpers/kinds.ts";
 import {
   tagHarness,
-  TAG_ACTOR,
   type TagHarness
-} from "../../helpers/tags/tagHarness.ts";
-import {
-  linkContent,
-  linkHandler
-} from "../../helpers/kinds.ts";
-import { bytes } from "../../helpers/bytes.ts";
-import { sha256Hex } from "../../helpers/hash.ts";
+} from "../../helpers/tags.ts";
 
-async function tag(
+async function restored(
   harness: TagHarness,
-  name: string
-): Promise<void> {
-  (await harness.tags.create({
-    assetId: harness.assetId,
-    name,
-    actor: TAG_ACTOR
-  })).unwrap();
-}
-
-function restore(
-  harness: TagHarness,
-  name: string
+  name: string,
+  assetId?: string
 ) {
-  return harness.tags.restore({
-    assetId: harness.assetId,
-    name,
-    actor: TAG_ACTOR
-  });
+  return (await harness.restore(name, assetId)).unwrap();
 }
 
 describe("AssetTags — restore", () => {
-  test("brings the tagged content back to the live state and the file", async() => {
+  test("brings the tagged content back to the live state and the file, and back again", async() => {
     await using harness = await tagHarness();
-    await harness.increment();
-    await harness.increment();
-    await tag(harness, "v1");
-    for (let index = 0; index < 3; index++) {
-      await harness.increment();
-    }
+    await harness.increment(2);
+    await harness.tag("v1");
+    await harness.increment(3);
 
-    const report = (await restore(harness, "v1")).unwrap();
+    const { restorePoint, ...report } = await restored(harness, "v1");
 
-    assert.strictEqual(report.restored, true);
-    assert.deepEqual(report.missing, []);
-    assert.strictEqual(report.restorePoint?.name, "restore/8");
-    assert.strictEqual(report.restorePoint?.hash, sha256Hex(bytes("5")));
-    assert.strictEqual(report.restorePoint?.message, "Before restoring \"v1\"");
-    assert.deepEqual(report.restorePoint?.actor, {
-      type: "system",
-      source: "restore"
-    });
+    assert.deepEqual(report, { restored: true, missing: [] });
+    assert.ok(restorePoint);
+    assert.strictEqual(restorePoint.name, "restore/8");
+    assert.strictEqual(restorePoint.hash, sha256Hex(bytes("5")));
+    assert.strictEqual(restorePoint.message, "Before restoring \"v1\"");
+    assert.deepEqual(restorePoint.actor, { type: "system", source: "restore" });
     assert.strictEqual(harness.liveValue(), 2);
-    assert.strictEqual(await harness.read("a.counter"), "2");
+    assert.strictEqual(await harness.sync.read("a.counter"), "2");
 
     const last = (await harness.sync.eventStore.reader.list(harness.assetId)).at(-1);
-    assert.ok(last);
-    assert.deepEqual(last.actor, TAG_ACTOR);
+    assert.deepEqual(last?.actor, ACTOR);
     assert.deepEqual(
       (last.eventData as { restoredFrom?: unknown; }).restoredFrom,
       { name: "v1", eventVersion: 4 }
     );
-  });
 
-  test("restoring the restore point undoes the restore", async() => {
-    await using harness = await tagHarness();
-    await tag(harness, "v1");
-    await harness.increment();
-    const { restorePoint } = (await restore(harness, "v1")).unwrap();
-
-    assert.ok(restorePoint);
-    (await restore(harness, restorePoint.name)).unwrap();
-
-    assert.strictEqual(harness.liveValue(), 1);
-    assert.strictEqual(await harness.read("a.counter"), "1");
+    await restored(harness, restorePoint.name);
+    assert.strictEqual(harness.liveValue(), 5);
+    assert.strictEqual(await harness.sync.read("a.counter"), "5");
   });
 
   test("adds no restore point when a tag already holds the current content", async() => {
     await using harness = await tagHarness();
+    await harness.tag("v1");
     await harness.increment();
-    await tag(harness, "v1");
-    await harness.increment();
-    await tag(harness, "v2");
+    await harness.tag("v2");
 
-    const report = (await restore(harness, "v1")).unwrap();
-
-    assert.strictEqual(report.restorePoint, undefined);
-    assert.deepEqual(
-      (await harness.tags.list(harness.assetId)).map(({ name }) => name),
-      ["v1", "v2"]
-    );
+    assert.deepEqual(await restored(harness, "v1"), { restored: true, missing: [] });
+    assert.deepEqual(await harness.names(), ["v1", "v2"]);
   });
 
   test("does nothing when the tagged content is the current content", async() => {
     await using harness = await tagHarness();
+    const { reader } = harness.sync.eventStore;
     await harness.increment();
-    await tag(harness, "v1");
-    const before = (await harness.sync.eventStore.reader.list(harness.assetId)).length;
+    await harness.tag("v1");
+    const before = await reader.list(harness.assetId);
 
-    const report = (await restore(harness, "v1")).unwrap();
-
-    assert.deepEqual(report, {
-      restored: false,
-      missing: []
-    });
-    assert.strictEqual(
-      (await harness.sync.eventStore.reader.list(harness.assetId)).length,
-      before
-    );
-    assert.strictEqual((await harness.tags.list(harness.assetId)).length, 1);
+    assert.deepEqual(await restored(harness, "v1"), { restored: false, missing: [] });
+    assert.strictEqual((await reader.list(harness.assetId)).length, before.length);
+    assert.deepEqual(await harness.names(), ["v1"]);
   });
 
   test("still works once compaction removed the events around the tag", async() => {
     await using harness = await tagHarness({ compact: true });
     await harness.increment();
-    await tag(harness, "v1");
+    await harness.tag("v1");
     for (let index = 0; index < 3; index++) {
       await harness.increment();
       await harness.sync.scheduler.flush(harness.assetId);
@@ -142,64 +102,35 @@ describe("AssetTags — restore", () => {
       checkpointEventTypes: ASSET_CHECKPOINT_EVENT_TYPES
     });
 
-    (await restore(harness, "v1")).unwrap();
+    await restored(harness, "v1");
 
     assert.strictEqual(harness.liveValue(), 1);
-    assert.strictEqual(await harness.read("a.counter"), "1");
+    assert.strictEqual(await harness.sync.read("a.counter"), "1");
   });
 
   test("keeps the current path of a renamed asset", async() => {
     await using harness = await tagHarness();
-    await tag(harness, "v1");
-    (await harness.sync.writer.rename({
-      assetId: harness.assetId,
-      to: "b.counter",
-      actor: TAG_ACTOR
-    })).unwrap();
+    await harness.tag("v1");
+    await harness.sync.rename(harness.assetId, "b.counter");
     await harness.increment();
 
-    (await restore(harness, "v1")).unwrap();
+    await restored(harness, "v1");
 
-    assert.strictEqual(await harness.read("b.counter"), "0");
-    assert.strictEqual(await harness.read("a.counter"), null);
+    assert.deepEqual(await harness.sync.files(), { "b.counter": "0" });
   });
 
   test("reports the tagged dependencies that no longer exist", async() => {
     await using harness = await tagHarness({ handlers: [linkHandler()] });
-    const target = (await harness.sync.writer.create({
-      path: "target.bin",
-      data: bytes("t"),
-      actor: TAG_ACTOR
-    })).unwrap();
-    const link = (await harness.sync.writer.create({
-      path: "a.link",
-      data: linkContent(target.assetId),
-      actor: TAG_ACTOR
-    })).unwrap();
-    (await harness.tags.create({
-      assetId: link.assetId,
-      name: "v1",
-      actor: TAG_ACTOR
-    })).unwrap();
-    (await harness.sync.writer.update({
-      assetId: link.assetId,
-      data: linkContent(),
-      actor: TAG_ACTOR
-    })).unwrap();
-    (await harness.sync.writer.remove({
-      assetId: target.assetId,
-      actor: TAG_ACTOR
-    })).unwrap();
+    const { sync } = harness;
+    const target = await sync.create("target.bin", "t");
+    const link = await sync.create("a.link", target.assetId);
+    await harness.tag("v1", undefined, link.assetId);
+    await sync.update(link.assetId, "");
+    await sync.remove(target.assetId);
 
-    const report = (await harness.tags.restore({
-      assetId: link.assetId,
-      name: "v1",
-      actor: TAG_ACTOR
-    })).unwrap();
+    const { missing } = await restored(harness, "v1", link.assetId);
 
-    assert.deepEqual(report.missing, [
-      { id: target.assetId, kind: "binary" }
-    ]);
+    assert.deepEqual(missing, [linkReference(target.assetId)]);
   });
 
   test("an edit landing during the restore fails it with a version conflict", async() => {
@@ -217,62 +148,83 @@ describe("AssetTags — restore", () => {
         };
       }
     });
-    await tag(harness, "v1");
+    await harness.tag("v1");
     await harness.increment();
     editing = true;
 
-    const restored = await restore(harness, "v1");
-
-    assert.ok(!restored.ok);
-    assert.ok(restored.val instanceof EventVersionConflictError);
+    assert.ok((await harness.restore("v1")).val instanceof EventVersionConflictError);
     assert.strictEqual(harness.liveValue(), 2);
   });
 
-  test("a deleted asset is not restored and keeps its tags", async() => {
+  test("refuses an unknown tag, and a deleted asset keeps its tags", async() => {
     await using harness = await tagHarness();
-    await tag(harness, "v1");
-    (await harness.sync.writer.remove({
-      assetId: harness.assetId,
-      actor: TAG_ACTOR
-    })).unwrap();
+    assert.ok((await harness.restore("v1")).val instanceof UnknownTagError);
 
-    const restored = await restore(harness, "v1");
+    await harness.tag("v1");
+    await harness.sync.remove(harness.assetId);
 
-    assert.ok(!restored.ok);
-    assert.ok(restored.val instanceof UnknownAssetError);
-    assert.deepEqual(
-      (await harness.tags.list(harness.assetId)).map(({ name }) => name),
-      ["v1"]
-    );
+    assert.ok((await harness.restore("v1")).val instanceof UnknownAssetError);
+    assert.deepEqual(await harness.names(), ["v1"]);
   });
 
-  test("an unknown tag is refused", async() => {
+  test("a tag on an event without content is neither listed nor restored", async() => {
     await using harness = await tagHarness();
-
-    const restored = await restore(harness, "v1");
-
-    assert.ok(!restored.ok);
-    assert.ok(restored.val instanceof UnknownTagError);
-  });
-
-  test("a tag on an event without content cannot be restored", async() => {
-    await using harness = await tagHarness();
-    const renamed = (await harness.sync.writer.rename({
-      assetId: harness.assetId,
-      to: "b.counter",
-      actor: TAG_ACTOR
-    })).unwrap();
-    await harness.increment();
+    const { eventVersion } = await harness.sync.rename(harness.assetId, "b.counter");
     (await harness.sync.eventStore.tags.create({
       assetId: harness.assetId,
       name: "renamed",
-      eventVersion: renamed.eventVersion,
-      actor: TAG_ACTOR
+      eventVersion,
+      actor: ACTOR
     })).unwrap();
 
-    const restored = await restore(harness, "renamed");
+    assert.deepEqual(await harness.names(), []);
+    assert.ok((await harness.restore("renamed")).val instanceof UnrestorableTagError);
+  });
+});
 
-    assert.ok(!restored.ok);
-    assert.ok(restored.val instanceof UnrestorableTagError);
+describe("AssetTags — parts", () => {
+  async function tilesHarness() {
+    const harness = await tagHarness({ handlers: [tileHandler()], path: "w.tiles" });
+    const { sync, assetId } = harness;
+
+    return {
+      ...harness,
+      async paint(tile: string, value: string) {
+        await sync.append(assetId, "tiles", TILE_CHANGED, { action: "paint", tile, value });
+        await sync.scheduler.snapshot(assetId);
+      }
+    };
+  }
+
+  test("a tag reads back and backs up every part at its part file path", async() => {
+    await using harness = await tilesHarness();
+    await harness.paint("b", "sand");
+    await harness.tag("v1");
+
+    const { parts = [] } = (await harness.tags.read(harness.assetId, "v1")).unwrap();
+
+    assert.deepEqual(
+      Array.from(parts, ([partId, data]) => [partId, text(data)]),
+      [["a", "grass"], ["b", "sand"]]
+    );
+    assert.deepEqual(
+      (await readBackups(harness.sync.source)).map(({ path }) => path),
+      ["w.tiles", "w.tiles.parts/a.tile", "w.tiles.parts/b.tile"]
+    );
+  });
+
+  test("restore drops newer parts, and brings back one changed under the same manifest", async() => {
+    await using harness = await tilesHarness();
+    await harness.tag("v1");
+
+    for (const [tile, value] of [["b", "sand"], ["a", "lava"]]) {
+      await harness.paint(tile, value);
+
+      assert.strictEqual((await restored(harness, "v1")).restored, true);
+      assert.deepEqual(await harness.sync.files(), {
+        "w.tiles": "a",
+        "w.tiles.parts/a.tile": "grass"
+      });
+    }
   });
 });

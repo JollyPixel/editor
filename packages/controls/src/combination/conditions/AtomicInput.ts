@@ -94,8 +94,6 @@ export class AtomicInput implements InputCondition {
           input,
           action
         );
-      default:
-        return false;
     }
   }
 
@@ -114,8 +112,6 @@ export class AtomicInput implements InputCondition {
         return input.keyboard.wasJustPressed(key);
       case "released":
         return input.keyboard.wasJustReleased(key);
-      default:
-        return false;
     }
   }
 
@@ -130,8 +126,6 @@ export class AtomicInput implements InputCondition {
         return input.mouse.wasJustPressed(button);
       case "released":
         return input.mouse.wasJustReleased(button);
-      default:
-        return false;
     }
   }
 
@@ -155,8 +149,6 @@ export class AtomicInput implements InputCondition {
           gamepad,
           button
         );
-      default:
-        return false;
     }
   }
 }

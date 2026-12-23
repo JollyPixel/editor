@@ -1,204 +1,165 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { sourceImplementations } from "./helpers/sourceImplementations.ts";
+import {
+  IndexedDbAssetSource,
+  MemoryAssetSource,
+  type AssetSource
+} from "#src/index.ts";
+import { FilesystemAssetSource } from "#src/node.ts";
 import {
   bytes,
   text
 } from "./helpers/bytes.ts";
+import { tempWorkspace } from "./helpers/tempWorkspace.ts";
 
-for (const implementation of sourceImplementations) {
-  describe(`${implementation.name} — AssetSource conformance`, () => {
-    test("round-trips written bytes", async() => {
-      await using fixture = await implementation.create();
+// CONSTANTS
+const kImplementations: Record<
+  string,
+  (t: TestContext) => Promise<AssetSource>
+> = {
+  MemoryAssetSource: async() => new MemoryAssetSource(),
+  FilesystemAssetSource: async(t) => new FilesystemAssetSource(
+    await tempWorkspace(t)
+  ),
+  IndexedDbAssetSource: async(t) => {
+    const source = await IndexedDbAssetSource.open({
+      name: crypto.randomUUID()
+    });
+    t.after(() => source.close());
 
-      await fixture.source.write("sprite.png", bytes("hello"));
+    return source;
+  }
+};
 
-      assert.strictEqual(
-        text(await fixture.source.read("sprite.png")),
-        "hello"
-      );
+for (const [name, create] of Object.entries(kImplementations)) {
+  describe(`${name} — AssetSource conformance`, () => {
+    test("writes, overwrites and deletes a file", async(t) => {
+      const source = await create(t);
+      assert.deepEqual(await source.list(), []);
+      assert.strictEqual(await source.exists("a/b.png"), false);
+
+      await source.write("a/b.png", bytes("one"));
+      await source.write("a\\b.png", bytes("two"));
+
+      assert.strictEqual(await source.exists("a/b.png"), true);
+      assert.strictEqual(text(await source.read("a/b.png")), "two");
+      assert.deepEqual(await source.list(), ["a/b.png"]);
+
+      await source.delete("a/b.png");
+      await source.delete("a/b.png");
+
+      assert.strictEqual(await source.exists("a/b.png"), false);
+      assert.deepEqual(await source.list(), []);
     });
 
-    test("overwrites an existing path", async() => {
-      await using fixture = await implementation.create();
+    test("does not share its bytes with the caller", async(t) => {
+      const source = await create(t);
+      const data = bytes("one");
 
-      await fixture.source.write("sprite.png", bytes("one"));
-      await fixture.source.write("sprite.png", bytes("two"));
+      await source.write("a.png", data);
+      data.fill(0);
+      (await source.read("a.png")).fill(0);
 
-      assert.strictEqual(
-        text(await fixture.source.read("sprite.png")),
-        "two"
-      );
+      assert.strictEqual(text(await source.read("a.png")), "one");
     });
 
-    test("reading a missing path rejects", async() => {
-      await using fixture = await implementation.create();
-
-      await assert.rejects(
-        () => fixture.source.read("missing.png"),
-        {
-          name: "AssetPathNotFoundError",
-          path: "missing.png"
-        }
-      );
-    });
-
-    test("reports whether a path exists", async() => {
-      await using fixture = await implementation.create();
-
-      assert.strictEqual(
-        await fixture.source.exists("sprite.png"),
-        false
-      );
-
-      await fixture.source.write("sprite.png", bytes("hello"));
-
-      assert.strictEqual(
-        await fixture.source.exists("sprite.png"),
-        true
-      );
-    });
-
-    test("writes a missing path without replacing it", async() => {
-      await using fixture = await implementation.create();
-
-      assert.strictEqual(
-        await fixture.source.writeIfAbsent("sprite.png", bytes("one")),
-        true
-      );
-      assert.strictEqual(
-        await fixture.source.writeIfAbsent("sprite.png", bytes("two")),
-        false
-      );
-      assert.strictEqual(
-        text(await fixture.source.read("sprite.png")),
-        "one"
-      );
-    });
-
-    test("allows only one concurrent conditional write", async() => {
-      await using fixture = await implementation.create();
+    test("writeIfAbsent lets a single write through", async(t) => {
+      const source = await create(t);
 
       const outcomes = await Promise.all([
-        fixture.source.writeIfAbsent("sprite.png", bytes("one")),
-        fixture.source.writeIfAbsent("sprite.png", bytes("two"))
+        source.writeIfAbsent("deep/nested/a.bin", bytes("one")),
+        source.writeIfAbsent("deep/nested/a.bin", bytes("two"))
       ]);
+      const winner = outcomes[0] ? "one" : "two";
 
       assert.deepEqual(outcomes.sort(), [false, true]);
-      assert.match(
-        text(await fixture.source.read("sprite.png")),
-        /^(one|two)$/
-      );
-    });
-
-    test("deleting a missing path is a no-op", async() => {
-      await using fixture = await implementation.create();
-
-      await fixture.source.delete("missing.png");
-
-      assert.deepEqual(await fixture.source.list(), []);
-    });
-
-    test("delete removes a written path", async() => {
-      await using fixture = await implementation.create();
-
-      await fixture.source.write("sprite.png", bytes("hello"));
-      await fixture.source.delete("sprite.png");
-
-      assert.deepEqual(await fixture.source.list(), []);
       assert.strictEqual(
-        await fixture.source.exists("sprite.png"),
+        await source.writeIfAbsent("deep/nested/a.bin", bytes("three")),
         false
       );
+      assert.strictEqual(text(await source.read("deep/nested/a.bin")), winner);
     });
 
-    test("list returns sorted root-relative POSIX paths", async() => {
-      await using fixture = await implementation.create();
+    test("lists sorted files and folders without the state directory", async(t) => {
+      const source = await create(t);
 
-      await fixture.source.write("b/second.png", bytes("2"));
-      await fixture.source.write("a.png", bytes("1"));
-      await fixture.source.write("b/first.png", bytes("3"));
+      for (const path of ["b/d/2.png", "a.png", "b/1.png", ".jollypixel/a.json"]) {
+        await source.write(path, bytes(path));
+      }
 
-      assert.deepEqual(await fixture.source.list(), [
-        "a.png",
-        "b/first.png",
-        "b/second.png"
-      ]);
-    });
-
-    test("nested paths round-trip", async() => {
-      await using fixture = await implementation.create();
-
+      assert.deepEqual(await source.list(), ["a.png", "b/1.png", "b/d/2.png"]);
+      assert.deepEqual(await source.folders(), ["b", "b/d"]);
+      assert.strictEqual(source.isIgnored(".jollypixel/a.json"), true);
+      assert.strictEqual(source.isIgnored("a.png"), false);
       assert.strictEqual(
-        await fixture.source.writeIfAbsent(
-          "deep/nested/dir/file.bin",
-          bytes("x")
-        ),
-        true
-      );
-
-      assert.strictEqual(
-        text(await fixture.source.read("deep/nested/dir/file.bin")),
-        "x"
+        text(await source.read(".jollypixel/a.json")),
+        ".jollypixel/a.json"
       );
     });
 
-    test("accepts a Windows separator and normalizes it", async() => {
-      await using fixture = await implementation.create();
+    test("creates an empty folder, which is not a file", async(t) => {
+      const source = await create(t);
 
-      await fixture.source.write("a\\b.png", bytes("x"));
+      await source.createFolder("maps/draft");
+      await source.createFolder("maps/draft");
 
-      assert.deepEqual(await fixture.source.list(), ["a/b.png"]);
-      assert.strictEqual(
-        text(await fixture.source.read("a/b.png")),
-        "x"
-      );
+      assert.deepEqual(await source.folders(), ["maps", "maps/draft"]);
+      assert.deepEqual(await source.list(), []);
+      assert.strictEqual(await source.exists("maps"), false);
+      for (const path of ["maps", "missing.png"]) {
+        await assert.rejects(
+          () => source.read(path),
+          { name: "AssetPathNotFoundError", path }
+        );
+      }
     });
 
-    test("rejects a path escaping the root", async() => {
-      await using fixture = await implementation.create();
+    test("deletes only the folders holding no file", async(t) => {
+      const source = await create(t);
+      await source.createFolder("maps/draft/deep");
+      await source.createFolder("mapsuffix");
+      await source.write("maps/world/a.json", bytes("{}"));
 
-      await assert.rejects(
-        () => fixture.source.write("../outside.png", bytes("x")),
-        { name: "AssetPathEscapeError" }
+      await source.deleteFolder("missing");
+      await source.deleteFolder("maps");
+      assert.deepEqual(
+        await source.folders(),
+        ["maps", "maps/world", "mapsuffix"]
       );
-      await assert.rejects(
-        () => fixture.source.read("../outside.png"),
-        { name: "AssetPathEscapeError" }
+
+      await source.delete("maps/world/a.json");
+      assert.deepEqual(
+        await source.folders(),
+        ["maps", "maps/world", "mapsuffix"]
       );
-      await assert.rejects(
-        () => fixture.source.exists("../outside.png"),
-        { name: "AssetPathEscapeError" }
-      );
-      await assert.rejects(
-        () => fixture.source.writeIfAbsent("../outside.png", bytes("x")),
-        { name: "AssetPathEscapeError" }
-      );
-      await assert.rejects(
-        () => fixture.source.delete("nested/../../outside.png"),
-        { name: "AssetPathEscapeError" }
-      );
+
+      await source.deleteFolder("maps");
+      assert.deepEqual(await source.folders(), ["mapsuffix"]);
     });
 
-    test("rejects an absolute path", async() => {
-      await using fixture = await implementation.create();
+    test("every operation rejects a path escaping the root", async(t) => {
+      const source = await create(t);
 
-      await assert.rejects(
-        () => fixture.source.write("/etc/passwd", bytes("x")),
-        { name: "AssetPathEscapeError" }
-      );
-    });
-
-    test("list is empty on a fresh source", async() => {
-      await using fixture = await implementation.create();
-
-      assert.deepEqual(await fixture.source.list(), []);
+      for (const path of ["../outside", "nested/../../outside", "/etc/passwd"]) {
+        for (const operation of [
+          () => source.read(path),
+          () => source.exists(path),
+          () => source.write(path, bytes("x")),
+          () => source.writeIfAbsent(path, bytes("x")),
+          () => source.delete(path),
+          () => source.createFolder(path),
+          () => source.deleteFolder(path)
+        ]) {
+          await assert.rejects(operation, { name: "AssetPathEscapeError" });
+        }
+      }
     });
   });
 }

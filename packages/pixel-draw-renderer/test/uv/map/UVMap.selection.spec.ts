@@ -1,248 +1,131 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  freeData,
+  makeRect,
   makeUvMap,
-  type EventPayload
+  recordEvents,
+  stackedData
 } from "../../helpers/uv/map.ts";
 
-describe("UVMap — selectedSlot", () => {
-  test("stays null for a stacked region", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-
-    map.select(region.id, "top");
-
-    assert.strictEqual(map.selectedSlot, null);
+function twoRegions() {
+  const map = makeUvMap();
+  map.restore(stackedData("stacked", makeRect(0, 0)));
+  map.restore({
+    ...freeData("free", {
+      left: makeRect(0, 0),
+      top: makeRect(4, 0),
+      front: makeRect(8, 0)
+    }),
+    activeFaces: ["top", "left"]
   });
 
-  test("defaults to front when an free region is selected without a face", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    map.applyState(region.id, "free");
+  return map;
+}
 
-    map.select(region.id);
-
-    assert.strictEqual(map.selectedSlot, "front");
+describe("UVMap selection", () => {
+  test("a free region selects the requested active slot, else its first one", () => {
+    const map = twoRegions();
+    for (const [id, slot, expected] of [
+      ["stacked", "top", null],
+      ["free", null, "top"],
+      ["free", "left", "left"],
+      ["free", "front", "top"]
+    ] as const) {
+      map.select(id, slot);
+      assert.deepEqual([map.selectedRegionId, map.selectedSlot], [id, expected], `${id} ${slot}`);
+    }
   });
 
-  test("keeps the requested face for an free region", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    map.applyState(region.id, "free");
+  test("reports each real change once, unknown ids none", () => {
+    const map = twoRegions();
+    const events = recordEvents(map, "selection-changed");
+    map.select("free");
+    map.select("free");
+    map.select("missing");
+    map.select("free", "left");
+    map.applyState("free", "stacked");
+    map.select(null);
+    map.select(null);
 
-    map.select(region.id, "bottom");
-
-    assert.strictEqual(map.selectedSlot, "bottom");
-  });
-
-  test("defaults to the first active face for custom topology", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 4,
-      height: 4,
-      activeSlots: ["top", "left"]
-    });
-
-    map.select(region.id);
-
-    assert.strictEqual(map.selectedSlot, "top");
-  });
-
-  test("replaces an inactive requested face with the first active face", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 4,
-      height: 4,
-      activeSlots: ["top", "left"]
-    });
-
-    map.select(region.id, "front");
-
-    assert.strictEqual(map.selectedSlot, "top");
-  });
-
-  test("is cleared and emits selection-changed when the selected region stacks", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    map.applyState(region.id, "free");
-    map.select(region.id, "bottom");
-    const events: EventPayload<"selection-changed">[] = [];
-    map.on("selection-changed", (e) => events.push(e));
-
-    map.applyState(region.id, "stacked");
-
-    assert.strictEqual(map.selectedSlot, null);
-    assert.deepStrictEqual(events, [
-      { selectedRegionId: region.id, selectedSlot: null }
+    assert.deepEqual(events.map((event) => [event.selectedRegionId, event.selectedSlot]), [
+      ["free", "top"],
+      ["free", "left"],
+      ["free", null],
+      [null, null]
     ]);
-  });
-
-  test("emits selection-changed when the face alone changes", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    map.applyState(region.id, "free");
-    map.select(region.id, "front");
-    const events: EventPayload<"selection-changed">[] = [];
-    map.on("selection-changed", (e) => events.push(e));
-
-    map.select(region.id, "back");
-    map.select(region.id, "back");
-
-    assert.strictEqual(events.length, 1);
-    assert.strictEqual(events[0].selectedSlot, "back");
   });
 });
 
-describe("UVMap — select / visibility", () => {
-  test("nothing is visible by default", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-
-    assert.ok(!map.isVisible(region.id));
-  });
-
-  test("a selected region becomes visible", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-
-    map.select(region.id);
-    assert.ok(map.isVisible(region.id));
-  });
-
-  test("showAll makes every region visible regardless of selection", () => {
-    const map = makeUvMap();
-    const a = map.create({ width: 4, height: 4 });
-    const b = map.create({ width: 4, height: 4 });
-
+describe("UVMap visibility", () => {
+  test("only the selected region is visible, unless showing all, and never a hidden one", () => {
+    const map = twoRegions();
+    function visible(): boolean[] {
+      return ["stacked", "free"].map((id) => map.isVisible(id));
+    }
+    assert.deepEqual(visible(), [false, false]);
+    map.select("free");
+    assert.deepEqual(visible(), [false, true]);
     map.showAll = true;
-    assert.ok(map.isVisible(a.id));
-    assert.ok(map.isVisible(b.id));
+    assert.deepEqual(visible(), [true, true]);
+    map.hiddenIds = ["free"];
+    assert.deepEqual(visible(), [true, false]);
+    assert.equal(map.isEditable("free"), false);
+    assert.equal(map.selectedRegionId, "free");
   });
 
-  test("ignores selecting an unknown id", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    map.select(region.id);
-
-    map.select("no-such");
-
-    assert.strictEqual(map.selectedRegionId, region.id);
+  test("each preference defaults off and reports only its real changes", () => {
+    const cases = [
+      ["showAll", "visibility-changed", false, true],
+      ["showRegionLabels", "label-visibility-changed", false, true],
+      ["showSizeLabels", "size-label-visibility-changed", false, true],
+      ["labelScope", "label-scope-changed", "all", "selected"]
+    ] as const;
+    for (const [property, type, off, on] of cases) {
+      const map = makeUvMap();
+      let changes = 0;
+      map.on("changed", () => changes++);
+      const events = recordEvents(map, type);
+      assert.equal(map[property], off, property);
+      for (const value of [on, on, off]) {
+        Reflect.set(map, property, value);
+      }
+      assert.deepEqual(events, [{ [property]: on }, { [property]: off }], property);
+      assert.equal(changes, 2, property);
+    }
   });
 
-  test("select(null) deselects", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    map.select(region.id);
-
-    map.select(null);
-
-    assert.strictEqual(map.selectedRegionId, null);
-  });
-
-  test("emits selection-changed only when the selection actually changes", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 4, height: 4 });
-    const events: EventPayload<"selection-changed">[] = [];
-    map.on("selection-changed", (e) => events.push(e));
-
-    map.select(region.id);
-    map.select(region.id);
-    map.select(null);
-
-    assert.strictEqual(events.length, 2);
-  });
-
-  test("emits visibility-changed only when showAll actually changes", () => {
-    const map = makeUvMap();
-    const events: EventPayload<"visibility-changed">[] = [];
-    map.on("visibility-changed", (e) => events.push(e));
-
-    map.showAll = true;
-    map.showAll = true;
-    map.showAll = false;
-
-    assert.strictEqual(events.length, 2);
-  });
-
-  test("region labels are hidden by default", () => {
-    assert.strictEqual(makeUvMap().showRegionLabels, false);
-  });
-
-  test("emits label-visibility-changed only when the preference changes", () => {
-    const map = makeUvMap();
-    const events: EventPayload<"label-visibility-changed">[] = [];
-    map.on("label-visibility-changed", (e) => events.push(e));
-
-    map.showRegionLabels = true;
-    map.showRegionLabels = true;
-    map.showRegionLabels = false;
-
-    assert.deepStrictEqual(events, [
-      { showRegionLabels: true },
-      { showRegionLabels: false }
-    ]);
-  });
-
-  test("size labels are hidden by default", () => {
-    assert.strictEqual(makeUvMap().showSizeLabels, false);
-  });
-
-  test("emits size-label-visibility-changed only when the preference changes", () => {
-    const map = makeUvMap();
-    const events: EventPayload<"size-label-visibility-changed">[] = [];
-    let changes = 0;
-    map.on("size-label-visibility-changed", (e) => events.push(e));
-    map.on("changed", () => changes++);
-
-    map.showSizeLabels = true;
-    map.showSizeLabels = true;
-    map.showSizeLabels = false;
-
-    assert.deepStrictEqual(events, [
-      { showSizeLabels: true },
-      { showSizeLabels: false }
-    ]);
-    assert.strictEqual(changes, 2);
-  });
-
-  test("labels every visible region by default", () => {
-    assert.strictEqual(makeUvMap().labelScope, "all");
-  });
-
-  test("emits label-scope-changed only when the scope changes", () => {
-    const map = makeUvMap();
-    const events: EventPayload<"label-scope-changed">[] = [];
-    let changes = 0;
-    map.on("label-scope-changed", (e) => events.push(e));
-    map.on("changed", () => changes++);
-
-    map.labelScope = "selected";
-    map.labelScope = "selected";
-    map.labelScope = "all";
-
-    assert.deepStrictEqual(events, [
-      { labelScope: "selected" },
-      { labelScope: "all" }
-    ]);
-    assert.strictEqual(changes, 2);
-  });
-
-  test("emits one consolidated change signal per visible mutation", () => {
+  test("overflow, locked and hidden ids are copied and report only real changes", () => {
     const map = makeUvMap();
     let changes = 0;
     map.on("changed", () => changes++);
+    for (const property of ["lockedIds", "hiddenIds"] as const) {
+      const ids = ["a", "b"];
+      map[property] = ids;
+      ids.push("c");
+      map[property] = new Set(["b", "a"]);
+      assert.deepEqual([...map[property]], ["a", "b"], property);
+      (map[property] as Set<string>).clear();
+      assert.equal(map[property].size, 2, property);
+    }
+    assert.equal(changes, 2);
 
-    const region = map.create({ width: 4, height: 4 });
-    map.select(region.id);
-    map.showRegionLabels = true;
-    map.showRegionLabels = true;
+    const stored = [-3, NaN, 2.7, 2, Infinity].map((overflow) => {
+      map.overflow = overflow;
 
-    assert.strictEqual(changes, 3);
+      return map.overflow;
+    });
+    assert.deepEqual(stored, [0, 0, 2, 2, Infinity]);
+    assert.equal(changes, 4);
+  });
+
+  test("endPreview reports how a drag ended", () => {
+    const map = makeUvMap();
+    const events = recordEvents(map, "region-drag-ended");
+    map.endPreview("r1", true);
+    assert.deepEqual(events, [{ id: "r1", committed: true }]);
   });
 });

@@ -197,8 +197,9 @@ export function createAssetServerPlugin(
       } satisfies HtmlTagDescriptor];
     },
     async closeBundle() {
-      await assetServer?.close();
+      const closing = assetServer;
       assetServer = null;
+      await closing?.close();
     }
   };
 }

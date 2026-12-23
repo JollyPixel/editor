@@ -83,18 +83,10 @@ export class Axis {
   sample(
     input: InputDevices
   ): number {
-    const sources = this.#sources;
-    if (sources.length === 1) {
-      return Math.min(
-        Math.max(sources[0].sample(input), -1),
-        1
-      ) * this.#factor;
-    }
-
     let tiedValue = 0;
     let magnitude = 0;
 
-    for (const source of sources) {
+    for (const source of this.#sources) {
       const sampled = Math.min(
         Math.max(source.sample(input), -1),
         1

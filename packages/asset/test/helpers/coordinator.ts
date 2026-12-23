@@ -10,32 +10,22 @@ import {
 } from "../../src/index.ts";
 
 // CONSTANTS
-export const TEXT_ASSET = new AssetType<string>("text");
+const kTextAsset = new AssetType<string>("text");
+export const GREETING = new AssetReference("greeting", kTextAsset);
+export const FAREWELL = new AssetReference("farewell", kTextAsset);
+const kMesh = new AssetReference("mesh", new AssetType("model"));
 
 export function createCoordinator(
-  load: AssetLoader<string>["load"]
+  load: AssetLoader<string>["load"] = async(record) => record.path.value
 ): AssetCoordinator {
   return new AssetCoordinator({
-    catalog: new AssetCatalog([
-      new AssetRecord({
-        id: "greeting",
-        kind: "text",
-        path: "memory:greeting"
-      }),
-      new AssetRecord({
-        id: "farewell",
-        kind: "text",
-        path: "memory:farewell"
-      })
-    ]),
-    loaders: new AssetLoaderRegistry().register(TEXT_ASSET, {
-      load
-    })
+    catalog: new AssetCatalog(
+      [GREETING, FAREWELL, kMesh].map(({ id, kind }) => new AssetRecord({
+        id,
+        kind,
+        path: `memory:${id}`
+      }))
+    ),
+    loaders: new AssetLoaderRegistry().register(kTextAsset, { load })
   });
-}
-
-export function textReference(
-  id: string
-): AssetReference<string> {
-  return new AssetReference(id, TEXT_ASSET);
 }

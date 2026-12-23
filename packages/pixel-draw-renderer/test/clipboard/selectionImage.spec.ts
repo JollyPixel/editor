@@ -1,5 +1,5 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -10,7 +10,6 @@ import {
   decodeRasterBlob,
   encodeSelectionPng
 } from "#src/clipboard/selectionImage.ts";
-import type { SelectionSnapshot } from "#src/clipboard/types.ts";
 
 // CONSTANTS
 const kLowAlphaPixels = [
@@ -18,115 +17,63 @@ const kLowAlphaPixels = [
   0, 0, 0, 0
 ];
 
-function installBitmapDecoder(): void {
+test("decodeRasterBlob converts the codec's exact samples to RGBA8 colors", async(t) => {
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "ImageDecoder");
+    Reflect.deleteProperty(globalThis, "createImageBitmap");
+  });
   Object.assign(globalThis, {
-    createImageBitmap: async() => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 2;
-      canvas.height = 1;
-
-      return Object.assign(canvas, {
-        close: () => undefined
-      });
-    }
-  });
-}
-
-describe("decodeRasterBlob", () => {
-  test("converts the codec's flat samples to the clipboard's RGBA8 objects", async() => {
-    Object.assign(globalThis, {
-      ImageDecoder: class {
-        completed = Promise.resolve();
-
-        async decode() {
-          return {
-            image: {
-              codedWidth: 2,
-              codedHeight: 1,
-              allocationSize: () => kLowAlphaPixels.length,
-              copyTo: async(buffer: Uint8ClampedArray) => {
-                buffer.set(kLowAlphaPixels);
-              },
-              close: () => undefined
-            }
-          };
-        }
-
-        close = (): void => undefined;
-      }
-    });
-    installBitmapDecoder();
-
-    try {
-      const image = await decodeRasterBlob(
-        new Blob(["png"], { type: "image/png" })
-      );
-
-      assert.deepStrictEqual(image, {
-        width: 2,
-        height: 1,
-        pixels: [
-          {
-            r: 200,
-            g: 100,
-            b: 50,
-            a: 3
-          },
-          {
-            r: 0,
-            g: 0,
-            b: 0,
-            a: 0
+    ImageDecoder: class {
+      completed = Promise.resolve();
+      close = (): void => undefined;
+      decode = async() => {
+        return {
+          image: {
+            codedWidth: 2,
+            codedHeight: 1,
+            allocationSize: () => kLowAlphaPixels.length,
+            copyTo: async(buffer: Uint8ClampedArray) => buffer.set(kLowAlphaPixels),
+            close: () => undefined
           }
-        ]
-      });
-    }
-    finally {
-      Reflect.deleteProperty(globalThis, "ImageDecoder");
-      Reflect.deleteProperty(globalThis, "createImageBitmap");
-    }
+        };
+      };
+    },
+    createImageBitmap: async() => Object.assign(
+      document.createElement("canvas"),
+      { width: 2, height: 1, close: () => undefined }
+    )
   });
+
+  assert.deepEqual(
+    await decodeRasterBlob(new Blob(["png"], { type: "image/png" })),
+    {
+      width: 2,
+      height: 1,
+      pixels: [
+        { r: 200, g: 100, b: 50, a: 3 },
+        { r: 0, g: 0, b: 0, a: 0 }
+      ]
+    }
+  );
 });
 
-describe("encodeSelectionPng", () => {
-  function snapshot(): SelectionSnapshot {
-    return {
-      rect: {
-        x: 0,
-        y: 0,
-        width: 2,
-        height: 1
-      },
-      pixels: [
-        {
-          r: 200,
-          g: 100,
-          b: 50,
-          a: 3
-        },
-        {
-          r: 10,
-          g: 20,
-          b: 30,
-          a: 255
-        }
-      ],
-      mask: [true, false]
-    };
-  }
-
-  test("writes low-alpha pixels exactly, with masked ones at alpha 0", async() => {
-    const blob = await encodeSelectionPng(snapshot());
-    const decoded = await decodePng(
-      new Uint8Array(await blob.arrayBuffer())
-    );
-
-    assert.strictEqual(blob.type, "image/png");
-    assert.strictEqual(decoded.width, 2);
-    assert.strictEqual(decoded.height, 1);
-    assert.deepStrictEqual([...decoded.data], [
-      200, 100, 50, 3,
-      10, 20, 30, 0
-    ]);
+test("encodeSelectionPng writes low-alpha pixels exactly, with masked ones at alpha 0", async() => {
+  const blob = await encodeSelectionPng({
+    rect: { x: 0, y: 0, width: 2, height: 1 },
+    pixels: [
+      { r: 200, g: 100, b: 50, a: 3 },
+      { r: 10, g: 20, b: 30, a: 255 }
+    ],
+    mask: [true, false]
   });
+  const decoded = await decodePng(
+    new Uint8Array(await blob.arrayBuffer())
+  );
+
+  assert.equal(blob.type, "image/png");
+  assert.deepEqual([decoded.width, decoded.height], [2, 1]);
+  assert.deepEqual(
+    [...decoded.data],
+    [200, 100, 50, 3, 10, 20, 30, 0]
+  );
 });

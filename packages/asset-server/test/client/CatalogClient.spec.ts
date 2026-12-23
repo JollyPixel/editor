@@ -5,227 +5,203 @@ import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
 import {
-  CATALOG_APPLIED,
-  CATALOG_CHANGED,
-  CATALOG_CREATE,
-  CATALOG_CREATE_FOLDER,
-  CATALOG_DELETE_FOLDER,
   CATALOG_FOLDERS,
-  CATALOG_MOVE_FOLDER,
+  CATALOG_ROOM,
   CATALOG_SNAPSHOT,
-  CatalogClient
+  CatalogClient,
+  CatalogUnavailableError
 } from "#src/client/index.ts";
-import { FakeCatalogRoom } from "../helpers/catalogRoom.ts";
+import {
+  connectedCatalog,
+  FakeCatalogRoom,
+  PIXELART_RECORD
+} from "../helpers/catalogRoom.ts";
 
-function snapshot(
-  room: FakeCatalogRoom
+function reference(
+  id: string
+): { id: string; kind: string; } {
+  return {
+    id,
+    kind: "pixelart"
+  };
+}
+
+function changed(
+  room: FakeCatalogRoom,
+  ...targets: string[]
 ): void {
-  room.receive({
-    type: CATALOG_SNAPSHOT,
-    manifest: {
-      version: 1,
-      assets: [
-        {
-          id: "a1",
-          kind: "pixelart",
-          path: "textures/a.pixelart"
-        }
-      ]
+  room.change({
+    eventType: "asset.updated",
+    assetId: "map",
+    record: {
+      id: "map",
+      kind: "voxelmap",
+      path: "map.voxelmap.json"
     },
-    folders: []
+    dependencies: targets.map(reference)
   });
 }
 
-async function flush(): Promise<void> {
-  await setImmediate();
+function dependencyEvents(
+  client: CatalogClient
+): string[] {
+  const emitted: string[] = [];
+  client.on("dependencies", (assetId) => emitted.push(assetId));
+
+  return emitted;
 }
 
-describe("CatalogClient", () => {
-  test("joins the room and mirrors the snapshot and later changes", async() => {
+describe("CatalogClient — mirrored catalog", () => {
+  test("joins, then applies the snapshot and each list of changes before one change event", async() => {
     const room = new FakeCatalogRoom();
     const client = new CatalogClient(room);
+    const seen: string[][] = [];
+    client.on("change", () => seen.push(Array.from(client.records(), ({ id }) => id)));
+
+    room.snapshot();
+    await client.ready;
+    const record = { id: "a2", kind: "pixelart", path: "textures/b.pixelart" };
+    room.change(
+      { eventType: "asset.created", assetId: "a2", record },
+      { eventType: "asset.deleted", assetId: "a1", record: null }
+    );
+
+    assert.equal(room.joins, 1);
+    assert.deepEqual(seen, [["a1"], ["a2"]]);
+    assert.deepEqual(client.record("a2"), record);
+  });
+
+  test("mirrors folder lists, and toSnapshot describes its current state", () => {
+    const { room, client } = connectedCatalog();
+    room.snapshot({ folders: ["maps"] });
+    assert.deepEqual([...client.folders()], ["maps"]);
     let changes = 0;
     client.on("change", () => changes++);
 
-    snapshot(room);
-    await client.ready;
-    room.receive({
-      type: CATALOG_CHANGED,
-      changes: [{
-        eventType: "asset.created",
-        assetId: "a2",
-        record: {
-          id: "a2",
-          kind: "pixelart",
-          path: "textures/b.pixelart"
-        }
-      }]
-    });
-    room.receive({
-      type: CATALOG_CHANGED,
-      changes: [{
-        eventType: "asset.deleted",
-        assetId: "a1",
-        record: null
-      }]
-    });
+    room.receive({ type: CATALOG_FOLDERS, folders: ["maps", "maps/draft"] });
 
-    assert.equal(room.joins, 1);
-    assert.equal(changes, 3);
-    assert.deepEqual([...client.records()].map(({ id }) => id), ["a2"]);
-    assert.equal(client.record("a2")?.path, "textures/b.pixelart");
-  });
-
-  test("toSnapshot describes its current state as a catalog:snapshot", async() => {
-    const room = new FakeCatalogRoom();
-    const client = new CatalogClient(room);
-
-    snapshot(room);
-    room.receive({
-      type: CATALOG_FOLDERS,
-      folders: ["textures"]
-    });
-    await client.ready;
-
+    assert.strictEqual(changes, 1);
+    assert.deepEqual([...client.folders()], ["maps", "maps/draft"]);
     assert.deepEqual(client.toSnapshot(), {
       type: CATALOG_SNAPSHOT,
       manifest: {
         version: 1,
-        assets: [
-          {
-            id: "a1",
-            kind: "pixelart",
-            path: "textures/a.pixelart"
-          }
-        ]
+        assets: [PIXELART_RECORD]
       },
       dependencies: {},
-      folders: ["textures"]
-    });
-  });
-
-  test("waits for the snapshot before sending a request", async() => {
-    const room = new FakeCatalogRoom();
-    const client = new CatalogClient(room);
-
-    void client.rename("a1", "textures/z.pixelart");
-    await flush();
-    assert.equal(room.sent.length, 0);
-
-    snapshot(room);
-    await flush();
-    assert.equal(room.sent.length, 1);
-  });
-
-  test("resolves a create with the applied asset id", async() => {
-    const room = new FakeCatalogRoom();
-    const client = new CatalogClient(room);
-    snapshot(room);
-
-    const created = client.create(
-      "textures/c.pixelart",
-      new Uint8Array([1, 2]),
-      { kind: "pixelart", onConflict: "suffix", from: ".png" }
-    );
-    await flush();
-    const [command] = room.sent;
-    room.receive({
-      type: CATALOG_APPLIED,
-      requestId: room.requestId(0),
-      command: CATALOG_CREATE,
-      assetId: "a3"
-    });
-
-    assert.equal(await created, "a3");
-    assert.deepEqual(command, {
-      type: CATALOG_CREATE,
-      requestId: room.requestId(0),
-      path: "textures/c.pixelart",
-      kind: "pixelart",
-      onConflict: "suffix",
-      content: Uint8Array.of(1, 2),
-      from: ".png",
-      companions: undefined
-    });
-  });
-
-  test("mirrors the folders of the snapshot and later folder lists", async() => {
-    const room = new FakeCatalogRoom();
-    const client = new CatalogClient(room);
-    let changes = 0;
-    client.on("change", () => changes++);
-
-    room.receive({
-      type: CATALOG_SNAPSHOT,
-      manifest: {
-        version: 1,
-        assets: []
-      },
-      folders: ["maps"]
-    });
-    await client.ready;
-    const atSnapshot = [...client.folders()];
-    room.receive({
-      type: CATALOG_FOLDERS,
       folders: ["maps", "maps/draft"]
     });
-
-    assert.deepEqual(atSnapshot, ["maps"]);
-    assert.deepEqual([...client.folders()], ["maps", "maps/draft"]);
-    assert.strictEqual(changes, 2);
   });
+});
 
-  test("sends folder commands and resolves with the folder path", async() => {
+describe("CatalogClient — dependencies", () => {
+  test("reads edges from the snapshot", () => {
     const room = new FakeCatalogRoom();
     const client = new CatalogClient(room);
-    snapshot(room);
-
-    const created = client.createFolder("maps/draft");
-    await flush();
-    room.receive({
-      type: CATALOG_APPLIED,
-      requestId: room.requestId(0),
-      command: CATALOG_CREATE_FOLDER,
-      path: "maps/draft"
-    });
-    const moved = client.moveFolder("maps", "levels");
-    await flush();
-    room.receive({
-      type: CATALOG_APPLIED,
-      requestId: room.requestId(1),
-      command: CATALOG_MOVE_FOLDER,
-      from: "maps",
-      path: "levels"
-    });
-    const removed = client.removeFolder("levels");
-    await flush();
-    room.receive({
-      type: CATALOG_APPLIED,
-      requestId: room.requestId(2),
-      command: CATALOG_DELETE_FOLDER,
-      path: "levels"
+    const emitted = dependencyEvents(client);
+    client.on("change", () => {
+      emitted.push(`change with ${client.dependencies.listDependents("a")}`);
     });
 
-    assert.strictEqual(await created, "maps/draft");
-    assert.strictEqual(await moved, "levels");
-    await removed;
-    assert.deepEqual(room.sent, [
-      {
-        type: CATALOG_CREATE_FOLDER,
-        requestId: room.requestId(0),
-        path: "maps/draft"
-      },
-      {
-        type: CATALOG_MOVE_FOLDER,
-        requestId: room.requestId(1),
-        from: "maps",
-        to: "levels"
-      },
-      {
-        type: CATALOG_DELETE_FOLDER,
-        requestId: room.requestId(2),
-        path: "levels"
+    room.snapshot({ dependencies: { map: [reference("a")], a: [reference("b")] } });
+
+    assert.deepEqual(client.dependencies.listDependencies("map"), [reference("a")]);
+    assert.deepEqual(emitted, ["change with map", "map", "a"]);
+  });
+
+  test("emits after the change event, only when an asset's edges change", () => {
+    const { room, client } = connectedCatalog();
+    const emitted = dependencyEvents(client);
+    const seen: string[][] = [];
+    client.on("change", () => seen.push(
+      client.dependencies.listDependencies("map").map(({ id }) => id)
+    ));
+
+    changed(room, "a");
+    changed(room, "a");
+    changed(room, "b");
+    room.change({ eventType: "asset.deleted", assetId: "map", record: null });
+
+    assert.deepEqual(emitted, ["map", "map", "map"]);
+    assert.deepEqual(seen, [["a"], ["a"], ["b"], []]);
+  });
+
+  test("a new snapshot drops the edges and records it no longer lists", () => {
+    const { room, client } = connectedCatalog();
+    changed(room, "a");
+    const emitted = dependencyEvents(client);
+
+    room.snapshot({ manifest: { version: 1, assets: [] } });
+
+    assert.deepEqual([...client.records()], []);
+    assert.deepEqual(emitted, ["map"]);
+    assert.deepEqual(client.dependencies.listDependents("a"), []);
+  });
+
+  test("listDependents lists only the dependents with a record", () => {
+    const { room, client } = connectedCatalog();
+    room.snapshot({ dependencies: { map: [reference("a")] } });
+    assert.deepEqual(client.listDependents("a"), []);
+
+    changed(room, "a");
+    assert.deepEqual(client.listDependents("a").map(({ path }) => path), ["map.voxelmap.json"]);
+  });
+});
+
+describe("CatalogClient.connect", () => {
+  test("opens the catalog room and resolves once the snapshot arrives", async(t) => {
+    const room = new FakeCatalogRoom();
+    const source = { room: t.mock.fn((_name: string) => room) };
+
+    const connecting = CatalogClient.connect(source, { timeoutMs: 60_000 });
+    room.snapshot();
+    const client = await connecting;
+
+    assert.deepEqual(source.room.mock.calls.map((call) => call.arguments), [[CATALOG_ROOM]]);
+    assert.strictEqual(room.joins, 1);
+    assert.deepEqual(client.record("a1"), PIXELART_RECORD);
+  });
+
+  test("rejects and leaves the room when no snapshot arrives in time", async(t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const room = new FakeCatalogRoom();
+
+    const connecting = CatalogClient.connect({ room: () => room }, { timeoutMs: 100 });
+    t.mock.timers.tick(100);
+
+    await assert.rejects(connecting, CatalogUnavailableError);
+    assert.strictEqual(room.leaves, 1);
+  });
+
+  test("rejects with the abort reason and leaves the room, before or while waiting", async() => {
+    const reason = new Error("token refused");
+
+    for (const abortedFirst of [true, false]) {
+      const room = new FakeCatalogRoom();
+      const controller = new AbortController();
+      if (abortedFirst) {
+        controller.abort(reason);
       }
-    ]);
+      const connecting = CatalogClient.connect({ room: () => room }, {
+        timeoutMs: 60_000,
+        signal: controller.signal
+      });
+      controller.abort(reason);
+
+      await assert.rejects(connecting, (error) => error === reason);
+      assert.strictEqual(room.leaves, 1);
+    }
+  });
+
+  test("dispose rejects pending requests and leaves the room", async() => {
+    const { room, client } = connectedCatalog();
+    const renamed = client.rename("a1", "textures/z.pixelart");
+    await setImmediate();
+    client.dispose();
+
+    await assert.rejects(renamed, /disposed/);
+    assert.equal(room.leaves, 1);
+    room.snapshot({ folders: ["late"] });
+    assert.deepEqual([...client.folders()], []);
   });
 });

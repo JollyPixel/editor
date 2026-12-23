@@ -1,224 +1,127 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  bindInputCondition,
-  HoldInput,
-  SequenceInputs,
-  InputCombination
-} from "../../src/combination/index.ts";
+import { InputCombination } from "../../src/combination/index.ts";
+import { AtomicInput } from "../../src/combination/conditions/index.ts";
 import { stubCondition } from "./Combination.fixture.ts";
-import {
-  createInputFixture,
-  type InputFixture
-} from "../helpers/input.ts";
-import { isApplePlatform } from "../../src/platform.ts";
+import { createInputFixture } from "../helpers/input.ts";
+import { mockPlatform } from "../helpers/globals.ts";
 
 describe("Controls.InputCombination", () => {
-  let canvas: InputFixture["canvas"];
-  let input: InputFixture["input"];
-  let press: InputFixture["press"];
-  let plug: InputFixture["plug"];
-
-  beforeEach(() => {
-    ({
-      canvas,
-      input,
-      press,
-      plug
-    } = createInputFixture());
+  test("isCombinedAction() only accepts a control followed by a known state", () => {
+    for (const action of ["KeyA.pressed", "left.down", "A.released"]) {
+      assert.equal(InputCombination.isCombinedAction(action), true, action);
+    }
+    for (const action of ["KeyA", 42, "KeyA.held", "KeyA.", ".down", "KeyA.down.up"]) {
+      assert.equal(InputCombination.isCombinedAction(action), false, String(action));
+    }
   });
 
-  test("isCombinedAction() distinguishes a dot-path action from a plain key", () => {
-    assert.strictEqual(InputCombination.isCombinedAction("KeyA.pressed"), true);
-    assert.strictEqual(InputCombination.isCombinedAction("KeyA"), false);
-    assert.strictEqual(InputCombination.isCombinedAction(42), false);
-  });
-
-  test("isCombinedAction() rejects an unknown or missing state segment", () => {
-    assert.strictEqual(InputCombination.isCombinedAction("KeyA.held"), false);
-    assert.strictEqual(InputCombination.isCombinedAction("KeyA."), false);
-    assert.strictEqual(InputCombination.isCombinedAction(".down"), false);
-    assert.strictEqual(InputCombination.isCombinedAction("KeyA.down.up"), false);
-  });
-
-  test("mouse() accepts the ANY and NONE sentinels", () => {
-    assert.strictEqual(InputCombination.mouse("NONE", "down").evaluate(input), true);
-    assert.strictEqual(InputCombination.mouse("ANY", "down").evaluate(input), false);
-  });
-
-  test("key() resolves an uppercase letter shorthand", () => {
-    press("KeyA");
-
-    assert.strictEqual(InputCombination.key("A.down").evaluate(input), true);
-  });
-
-  test("key() accepts a bare key with a default/explicit state, or a dot-path action", () => {
-    press("KeyA");
-
-    assert.strictEqual(InputCombination.key("KeyA").evaluate(input), false);
-    assert.strictEqual(InputCombination.key("KeyA", "down").evaluate(input), true);
-    assert.strictEqual(InputCombination.key("KeyA.down").evaluate(input), true);
-  });
-
-  test("mouse() accepts a bare button with a default/explicit state, or a dot-path action", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: 0 });
-    input.update();
-    input.update();
-
-    assert.strictEqual(InputCombination.mouse("left").evaluate(input), false);
-    assert.strictEqual(InputCombination.mouse("left", "down").evaluate(input), true);
-    assert.strictEqual(InputCombination.mouse("left.down").evaluate(input), true);
-  });
-
-  test("gamepad() builds an atomic gamepad condition", () => {
-    plug().buttons[0] = {
-      pressed: true,
-      value: 1
+  test("key(), mouse() and gamepad() follow each state of their control", () => {
+    const { input, canvas, keys, plug } = createInputFixture();
+    const pad = plug();
+    const { key, mouse, gamepad } = InputCombination;
+    const conditions = {
+      down: [key("KeyA", "down"), key("A.down"), mouse("left.down"), gamepad(0, 0, "down")],
+      pressed: [key("KeyA"), new AtomicInput("key", "KeyA"), mouse("left"), gamepad(0, "A")],
+      released: [key("KeyA.released"), mouse("left", "released"), gamepad(0, "A", "released")]
     };
-    input.update();
-
-    assert.strictEqual(InputCombination.gamepad(0, "A", "down").evaluate(input), true);
-  });
-
-  test("all() / atLeastOne() / none() accept a mix of conditions and dot-path actions", () => {
-    press("KeyA");
-
-    assert.strictEqual(
-      InputCombination.all("KeyA.down", stubCondition(true)).evaluate(input),
-      true
-    );
-    assert.strictEqual(
-      InputCombination.atLeastOne("KeyB.down", "KeyA.down").evaluate(input),
-      true
-    );
-    assert.strictEqual(
-      InputCombination.none("KeyB.down").evaluate(input),
-      true
-    );
-  });
-
-  test("sequence() / sequenceWithTimeout() build a SequenceInputs from dot-path actions", () => {
-    press("KeyA");
-    press("KeyB");
-
-    const sequence = InputCombination.sequenceWithTimeout(
-      50,
-      "KeyA.down",
-      "KeyB.down"
-    );
-
-    assert.ok(sequence instanceof SequenceInputs);
-    assert.strictEqual(sequence.evaluate(input), false);
-    assert.strictEqual(sequence.evaluate(input), true);
-  });
-
-  test("hold() builds a pressed/down HoldInput from a key", () => {
-    press("ControlLeft");
-
-    const hold = InputCombination.hold("ControlLeft");
-
-    assert.ok(hold instanceof HoldInput);
-    assert.strictEqual(hold.entry.evaluate(input), false);
-    assert.strictEqual(hold.sustain.evaluate(input), true);
-    assert.strictEqual(hold.evaluate(input), true);
-  });
-
-  test("hold() accepts explicit entry and sustain conditions", () => {
-    const entry = stubCondition(true);
-    const sustain = stubCondition(false);
-    const hold = InputCombination.hold(entry, sustain);
-
-    assert.strictEqual(hold.entry, entry);
-    assert.strictEqual(hold.sustain, sustain);
-    assert.strictEqual(hold.evaluate(input), false);
-
-    hold.reset();
-    assert.deepStrictEqual([entry.resetCalls, sustain.resetCalls], [1, 1]);
-  });
-
-  test("hold() throws when a condition has no sustain condition", () => {
-    assert.throws(
-      () => Reflect.apply(InputCombination.hold, InputCombination, [stubCondition(true)]),
-      TypeError
-    );
-  });
-
-  test("modifier, enter and movement presets alias both physical keys", () => {
-    assert.deepStrictEqual(
-      {
-        Control: InputCombination.Control.keys,
-        Shift: InputCombination.Shift.keys,
-        Alt: InputCombination.Alt.keys,
-        Meta: InputCombination.Meta.keys,
-        Enter: InputCombination.Enter.keys,
-        MoveUp: InputCombination.MoveUp.keys,
-        MoveDown: InputCombination.MoveDown.keys,
-        MoveLeft: InputCombination.MoveLeft.keys,
-        MoveRight: InputCombination.MoveRight.keys
-      },
-      {
-        Control: ["ControlLeft", "ControlRight"],
-        Shift: ["ShiftLeft", "ShiftRight"],
-        Alt: ["AltLeft", "AltRight"],
-        Meta: ["MetaLeft", "MetaRight"],
-        Enter: ["Enter", "NumpadEnter"],
-        MoveUp: ["KeyW", "ArrowUp"],
-        MoveDown: ["KeyS", "ArrowDown"],
-        MoveLeft: ["KeyA", "ArrowLeft"],
-        MoveRight: ["KeyD", "ArrowRight"]
+    function assertStates(expected: Record<keyof typeof conditions, boolean>) {
+      input.update();
+      for (const [state, value] of Object.entries(expected)) {
+        for (const condition of conditions[state as keyof typeof conditions]) {
+          assert.equal(condition.evaluate(input), value, state);
+        }
       }
-    );
+      assert.equal(mouse("ANY", "down").evaluate(input), expected.down);
+    }
+
+    assertStates({ down: false, pressed: false, released: false });
+
+    keys("+KeyA");
+    canvas.dispatchMouseEvent("mousedown");
+    pad.buttons[0] = { pressed: true, value: 1 };
+    assertStates({ down: true, pressed: true, released: false });
+    assertStates({ down: true, pressed: false, released: false });
+
+    keys("-KeyA");
+    canvas.dispatchMouseEvent("mouseup");
+    pad.buttons[0] = { pressed: false, value: 0 };
+    assertStates({ down: false, pressed: false, released: true });
   });
 
-  test("Mod aliases Meta on Apple platforms and Control elsewhere", () => {
-    const expected = isApplePlatform() ?
-      InputCombination.Meta.keys :
-      InputCombination.Control.keys;
+  test("composite helpers mix conditions, presets and dot-path actions", () => {
+    const { input, keys } = createInputFixture();
+    keys("+ControlRight +KeyS");
 
-    assert.deepStrictEqual(InputCombination.Mod.keys, expected);
+    const { Control } = InputCombination;
+    assert.equal(InputCombination.all(Control, "KeyS.down").evaluate(input), true);
+    assert.equal(InputCombination.all(Control, "KeyB.down").evaluate(input), false);
+    assert.equal(InputCombination.atLeastOne("KeyB.down", Control).evaluate(input), true);
+    assert.equal(InputCombination.none("KeyB.down", stubCondition(false)).evaluate(input), true);
+    assert.equal(InputCombination.none("KeyS.down").evaluate(input), false);
   });
 
-  test("presets are shared instances in the down state", () => {
-    assert.strictEqual(InputCombination.Shift, InputCombination.Shift);
-    assert.strictEqual(InputCombination.Shift.state, "down");
-    assert.strictEqual(
-      InputCombination.Shift.pressed,
-      InputCombination.Shift.pressed
-    );
+  test("sequence() and sequenceWithTimeout() match their steps in order", () => {
+    const { input, keys } = createInputFixture();
+    keys("+KeyA");
+
+    for (const sequence of [
+      InputCombination.sequence("KeyA.down", stubCondition(true)),
+      InputCombination.sequenceWithTimeout(50, "KeyA.down", stubCondition(true))
+    ]) {
+      assert.equal(sequence.evaluate(input), false);
+      assert.equal(sequence.evaluate(input), true);
+    }
   });
 
-  test("a preset composes into a chord", () => {
-    press("ControlRight");
-    press("KeyS");
+  test("hold() enters on a key press, or its entry, and lasts while it is sustained", () => {
+    const { input, keys } = createInputFixture();
+    const { entry, sustain } = InputCombination.hold("ControlLeft");
+    keys("+ControlLeft");
+    assert.deepEqual([entry.evaluate(input), sustain.evaluate(input)], [false, true]);
     input.update();
+    assert.deepEqual([entry.evaluate(input), sustain.evaluate(input)], [true, true]);
 
-    const save = bindInputCondition(
-      InputCombination.all(InputCombination.Control, "KeyS.pressed"),
-      input
-    );
-
-    assert.strictEqual(save(), true);
+    const conditions = [stubCondition(true), stubCondition(false)] as const;
+    const hold = InputCombination.hold(...conditions);
+    assert.equal(hold.evaluate(input), false);
+    hold.reset();
+    assert.deepEqual(conditions.map(({ resetCalls }) => resetCalls), [1, 1]);
+    assert.throws(() => Reflect.apply(InputCombination.hold, null, [conditions[0]]), TypeError);
   });
 
-  test("chains off an InputCombination factory", () => {
-    press("ShiftLeft");
-    press("ArrowRight");
+  test("presets alias both physical keys in the down state", () => {
+    const presets = {
+      Control: ["ControlLeft", "ControlRight"],
+      Shift: ["ShiftLeft", "ShiftRight"],
+      Alt: ["AltLeft", "AltRight"],
+      Meta: ["MetaLeft", "MetaRight"],
+      Enter: ["Enter", "NumpadEnter"],
+      MoveUp: ["KeyW", "ArrowUp"],
+      MoveDown: ["KeyS", "ArrowDown"],
+      MoveLeft: ["KeyA", "ArrowLeft"],
+      MoveRight: ["KeyD", "ArrowRight"]
+    } as const;
 
-    const dash = bindInputCondition(
-      InputCombination.all(
-        InputCombination.key("ShiftLeft", "down"),
-        InputCombination.key("ArrowRight", "down")
-      ),
-      input
-    );
-
-    assert.strictEqual(dash(), true);
+    for (const [name, keys] of Object.entries(presets)) {
+      const preset = InputCombination[name as keyof typeof presets];
+      assert.deepEqual([preset.state, preset.keys], ["down", keys]);
+    }
   });
+
+  for (const [platform, alias] of [["MacIntel", "Meta"], ["Win32", "Control"]] as const) {
+    test(`Mod aliases ${alias} on ${platform}`, async(t) => {
+      mockPlatform(t, platform);
+      const specifier = `../../src/combination/InputCombination.ts?${platform}`;
+      const fresh: { InputCombination: typeof InputCombination; } = await import(specifier);
+
+      assert.deepEqual(fresh.InputCombination.Mod.keys, InputCombination[alias].keys);
+    });
+  }
 });

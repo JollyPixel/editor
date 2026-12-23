@@ -8,11 +8,15 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { SelectionClipboard } from "#src/clipboard/SelectionClipboard.ts";
-import { encodeSelectionMetadata } from "#src/clipboard/selectionMetadata.ts";
+import {
+  SelectionClipboard,
+  type SelectionClipboardOptions
+} from "#src/clipboard/SelectionClipboard.ts";
+import {
+  encodeSelectionMetadata
+} from "#src/clipboard/selectionMetadata.ts";
 import {
   JOLLYPIXEL_CLIPBOARD_TYPE,
-  type ClipboardAdapter,
   type DecodedRasterImage,
   type SelectionSnapshot
 } from "#src/clipboard/types.ts";
@@ -26,191 +30,171 @@ const kSnapshot: SelectionSnapshot = {
   ],
   mask: [true, false]
 };
-
 const kImage: DecodedRasterImage = {
   width: 2,
   height: 1,
   pixels: kSnapshot.pixels
 };
 
-function makeItem(
-  data: Record<string, Blob>
-): ClipboardItem {
-  return {
-    types: Object.keys(data),
-    presentationStyle: "unspecified",
-    getType: async(type: string) => data[type]
-  };
+async function denied(): Promise<never> {
+  throw new Error("denied");
 }
 
-function makeAdapter(
-  options: {
-    read?: () => Promise<ClipboardItem[]>;
-    write?: (items: ClipboardItem[]) => Promise<void>;
-  } = {}
-): ClipboardAdapter {
-  return {
-    read: options.read ?? (async() => []),
-    write: options.write ?? (async() => undefined)
+function clipboardHolding(
+  data: Record<string, string>,
+  options: Partial<SelectionClipboardOptions> = {}
+): SelectionClipboard {
+  const item: ClipboardItem = {
+    types: Object.keys(data),
+    presentationStyle: "unspecified",
+    getType: async(type) => new Blob([data[type]], { type })
   };
+
+  return new SelectionClipboard({
+    adapter: {
+      read: async() => [item],
+      write: denied
+    },
+    decodeRaster: async() => kImage,
+    ...options
+  });
 }
 
 describe("SelectionClipboard", () => {
-  const previousClipboardItem = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "ClipboardItem"
-  );
   before(() => {
     Object.assign(globalThis, {
       ClipboardItem: window.ClipboardItem
     });
   });
   after(() => {
-    if (previousClipboardItem === undefined) {
-      Reflect.deleteProperty(globalThis, "ClipboardItem");
-    }
-    else {
-      Object.defineProperty(globalThis, "ClipboardItem", previousClipboardItem);
-    }
+    Reflect.deleteProperty(globalThis, "ClipboardItem");
   });
 
-  test("writes PNG plus custom metadata when the custom type is supported", async() => {
-    let written: ClipboardItem[] = [];
-    const clipboard = new SelectionClipboard({
-      adapter: makeAdapter({
-        write: async(items) => {
-          written = items;
-        }
-      }),
-      supportsType: (type) => type === JOLLYPIXEL_CLIPBOARD_TYPE
-    });
-
-    const result = await clipboard.copy(kSnapshot);
-
-    assert.strictEqual(result.code, "copied");
-    assert.deepStrictEqual(
-      written[0].types,
-      ["image/png", JOLLYPIXEL_CLIPBOARD_TYPE]
-    );
-  });
-
-  test("writes PNG only when custom formats are unavailable", async() => {
-    let written: ClipboardItem[] = [];
-    const clipboard = new SelectionClipboard({
-      adapter: makeAdapter({
-        write: async(items) => {
-          written = items;
-        }
-      }),
-      supportsType: () => false
-    });
-
-    await clipboard.copy(kSnapshot);
-
-    assert.deepStrictEqual(written[0].types, ["image/png"]);
-  });
-
-  test("keeps a defensive internal copy when system write fails", async() => {
-    const adapter = makeAdapter({
-      read: async() => {
-        throw new Error("denied");
-      },
-      write: async() => {
-        throw new Error("denied");
-      }
-    });
-    const clipboard = new SelectionClipboard({
-      adapter
-    });
-
-    const input = structuredClone(kSnapshot);
-    const copyResult = await clipboard.copy(input);
-    input.pixels[0].r = 99;
-    const pasteResult = await clipboard.read(8);
-
-    assert.strictEqual(copyResult.code, "copied-internal-only");
-    assert.strictEqual(pasteResult.result.source, "internal");
-    assert.ok(pasteResult.selection);
-    assert.strictEqual(pasteResult.selection.pixels[0].r, 1);
-  });
-
-  test("does not use stale internal data after a readable system clipboard has no image", async() => {
-    const adapter = makeAdapter({
-      read: async() => [makeItem({ "text/plain": new Blob(["text"]) })],
-      write: async() => {
-        throw new Error("denied");
-      }
-    });
-    const clipboard = new SelectionClipboard({
-      adapter
-    });
-    await clipboard.copy(kSnapshot);
-
-    const result = await clipboard.read(8);
-
-    assert.strictEqual(result.result.code, "no-image");
-    assert.strictEqual(result.selection, undefined);
-  });
-
-  test("accepts each supported raster type through the decoder", async() => {
-    for (const type of ["image/png", "image/jpeg", "image/webp", "image/gif"]) {
+  test("copies a PNG, plus its metadata when the browser supports the type", async() => {
+    for (const supported of [true, false]) {
+      const written: ClipboardItem[] = [];
       const clipboard = new SelectionClipboard({
-        adapter: makeAdapter({
-          read: async() => [makeItem({ [type]: new Blob([type], { type }) })]
-        }),
-        decodeRaster: async() => kImage
+        adapter: {
+          read: denied,
+          write: async(items) => void written.push(...items)
+        },
+        supportsType: (type) => supported && type === JOLLYPIXEL_CLIPBOARD_TYPE
       });
 
-      const result = await clipboard.read(8);
-
-      assert.strictEqual(result.result.code, "pasted");
-      assert.deepStrictEqual(
-        result.selection,
-        {
-          width: 2,
-          height: 1,
-          pixels: kImage.pixels,
-          mask: [true, true]
-        }
+      assert.deepEqual(await clipboard.copy(kSnapshot), {
+        operation: "copy",
+        code: "copied",
+        source: "system"
+      });
+      assert.deepEqual(
+        written.map((item) => item.types),
+        [["image/png", ...(supported ? [JOLLYPIXEL_CLIPBOARD_TYPE] : [])]]
       );
     }
   });
 
-  test("our own metadata pixels supersede the PNG raster", async() => {
-    const exact = [
+  test("pastes its own defensive copy when the system clipboard is unusable", async() => {
+    for (const [adapter, failure] of [
+      [null, "no-image"],
+      [{ read: denied, write: denied }, "access-denied"]
+    ] as const) {
+      const clipboard = new SelectionClipboard({ adapter });
+      assert.deepEqual(await clipboard.read(8), {
+        result: { operation: "paste", code: failure }
+      });
+
+      const input = structuredClone(kSnapshot);
+      assert.deepEqual(await clipboard.copy(input), {
+        operation: "copy",
+        code: "copied-internal-only",
+        source: "internal"
+      });
+      input.pixels[0].r = 99;
+      input.mask[0] = false;
+      input.rect.width = 1;
+
+      const { selection } = await clipboard.read(8);
+      assert.ok(selection);
+      selection.pixels[0].r = 99;
+      assert.deepEqual(await clipboard.read(2), {
+        result: { operation: "paste", code: "pasted", source: "internal" },
+        selection: { ...kImage, mask: [true, false] }
+      });
+      assert.deepEqual((await clipboard.read(1)).result, {
+        operation: "paste",
+        code: "image-too-large",
+        source: "internal",
+        maxSize: 1
+      });
+    }
+  });
+
+  test("ignores the internal copy once the system clipboard holds something else", async() => {
+    const clipboard = clipboardHolding({ "text/plain": "text" });
+    await clipboard.copy(kSnapshot);
+
+    assert.deepEqual(await clipboard.read(8), {
+      result: { operation: "paste", code: "no-image", source: "system" }
+    });
+  });
+
+  test("pastes every supported raster type, selecting its visible pixels", async() => {
+    for (const type of ["image/png", "image/jpeg", "image/webp", "image/gif"]) {
+      assert.deepEqual(
+        await clipboardHolding({ [type]: type }).read(2),
+        {
+          result: { operation: "paste", code: "pasted", source: "system" },
+          selection: { ...kImage, mask: [true, true] }
+        },
+        type
+      );
+    }
+  });
+
+  test("reports rasters that are undecodable, inconsistent, too large or empty", async() => {
+    const invisible = kImage.pixels.map((pixel) => {
+      return { ...pixel, a: 0 };
+    });
+
+    for (const [image, code] of [
+      [null, "decode-failed"],
+      [{ width: 0 }, "decode-failed"],
+      [{ height: 2 }, "decode-failed"],
+      [{ width: 9 }, "image-too-large"],
+      [{ height: 9 }, "image-too-large"],
+      [{ pixels: invisible }, "image-empty"]
+    ] as const) {
+      const clipboard = clipboardHolding({ "image/png": "png" }, {
+        decodeRaster: image === null ?
+          denied :
+          async() => Object.assign({}, kImage, image)
+      });
+      const { result, selection } = await clipboard.read(8);
+
+      assert.equal(result.code, code);
+      assert.equal(selection, undefined);
+    }
+  });
+
+  test("prefers valid selection metadata over the PNG raster", async() => {
+    const pixels = [
       { r: 200, g: 100, b: 50, a: 3 },
       { r: 5, g: 6, b: 7, a: 128 }
     ];
-    const clipboard = new SelectionClipboard({
-      adapter: makeAdapter({
-        read: async() => [makeItem({
-          "image/png": new Blob(["png"]),
-          [JOLLYPIXEL_CLIPBOARD_TYPE]: new Blob([
-            JSON.stringify(
-              encodeSelectionMetadata({
-                rect: { x: 0, y: 0, width: 2, height: 1 },
-                pixels: exact,
-                mask: [true, true]
-              })
-            )
-          ])
-        })]
-      }),
-      decodeRaster: async() => {
-        return {
-          width: 2,
-          height: 1,
-          pixels: [
-            { r: 170, g: 85, b: 85, a: 3 },
-            { r: 5, g: 6, b: 7, a: 128 }
-          ]
-        };
-      }
-    });
+    const metadata = JSON.stringify(
+      encodeSelectionMetadata({ ...kSnapshot, pixels })
+    );
 
-    const result = await clipboard.read(8);
+    for (const [text, selection] of [
+      [metadata, { width: 2, height: 1, pixels, mask: [true, false] }],
+      ["not-json", { ...kImage, mask: [true, true] }]
+    ] as const) {
+      const pasted = await clipboardHolding({
+        "image/png": "png",
+        [JOLLYPIXEL_CLIPBOARD_TYPE]: text
+      }).read(8);
 
-    assert.ok(result.selection);
-    assert.deepStrictEqual(result.selection.pixels, exact);
+      assert.deepEqual(pasted.selection, selection);
+    }
   });
 });

@@ -2,26 +2,15 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { TestContext } from "node:test";
 
-export interface TempWorkspace extends AsyncDisposable {
-  readonly root: string;
-}
-
-export async function tempWorkspace(): Promise<TempWorkspace> {
+export async function tempWorkspace(
+  t: TestContext
+): Promise<string> {
   const root = await fs.mkdtemp(
-    path.join(
-      os.tmpdir(),
-      "jolly-asset-source-"
-    )
+    path.join(os.tmpdir(), "jolly-asset-source-")
   );
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
 
-  return {
-    root,
-    async [Symbol.asyncDispose]() {
-      await fs.rm(
-        root,
-        { recursive: true, force: true }
-      );
-    }
-  };
+  return root;
 }

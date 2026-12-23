@@ -1,269 +1,109 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Zoom } from "#src/rendering/Zoom.ts";
 
-describe("Zoom", () => {
-  describe("constructor", () => {
-    test("throws when max < min", () => {
-      assert.throws(
-        () => new Zoom({
-          min: 4,
-          max: 2
-        }),
-        /Max zoom.*can't be under min zoom/
-      );
-    });
+function readState(
+  zoom: Zoom
+): [number, number, boolean] {
+  return [zoom.value, zoom.target, zoom.isAnimating];
+}
 
-    test("clamps the initial value to [min, max]", () => {
-      const zoom = new Zoom({
-        default: 100,
-        min: 1,
-        max: 32
-      });
-
-      assert.strictEqual(zoom.value, 32);
-      assert.strictEqual(zoom.target, 32);
-    });
-
-    test("defaults value to 4, min to 1, max to 32, sensitivity to 0.25, smoothing to 50", () => {
-      const zoom = new Zoom();
-
-      assert.strictEqual(zoom.value, 4);
-      assert.strictEqual(zoom.min, 1);
-      assert.strictEqual(zoom.max, 32);
-      assert.strictEqual(zoom.sensitivity, 0.25);
-      assert.strictEqual(zoom.smoothing, 50);
-      assert.strictEqual(zoom.isAnimating, false);
-    });
+describe("Zoom options", () => {
+  test("defaults to 4 within 1 and 32, with a 0.25 step and 50 ms of smoothing", () => {
+    const zoom = new Zoom();
+    assert.deepEqual(readState(zoom), [4, 4, false]);
+    assert.deepEqual([zoom.min, zoom.max, zoom.sensitivity, zoom.smoothing], [1, 32, 0.25, 50]);
   });
 
-  describe("sensitivity setter", () => {
-    test("updates sensitivity", () => {
-      const zoom = new Zoom();
-      zoom.sensitivity = 0.5;
+  test("clamps its values and rejects reversed bounds", () => {
+    assert.throws(() => new Zoom({ min: 4, max: 2 }), /Max zoom.*can't be under min zoom/);
+    const zoom = new Zoom({ default: 100, max: 8, sensitivity: -1, smoothing: -1 });
+    assert.deepEqual(readState(zoom), [8, 8, false]);
+    assert.deepEqual([zoom.sensitivity, zoom.smoothing], [0.01, 0]);
+    zoom.sensitivity = 0.5;
+    zoom.smoothing = 20;
+    assert.deepEqual([zoom.sensitivity, zoom.smoothing], [0.5, 20]);
+    zoom.sensitivity = -5;
+    zoom.smoothing = -5;
+    assert.deepEqual([zoom.sensitivity, zoom.smoothing], [0.01, 0]);
+  });
+});
 
-      assert.strictEqual(zoom.sensitivity, 0.5);
-    });
-
-    test("clamps to a minimum of 0.01", () => {
-      const zoom = new Zoom();
-      zoom.sensitivity = -5;
-
-      assert.strictEqual(zoom.sensitivity, 0.01);
-    });
+describe("Zoom steps", () => {
+  test("a notch multiplies the zoom by the sensitivity, halved at max", () => {
+    const cases: [string, ConstructorParameters<typeof Zoom>[0], number, number][] = [
+      ["in, at min", { default: 1 }, -100, 1.25],
+      ["out, at max", { default: 2, min: 0.25, max: 2 }, 100, 2 / 1.125],
+      ["snapped to a whole level", { default: 2.95 }, -1, 3],
+      ["not snapped below 1", { default: 0.5, min: 0.25, max: 0.5 }, 100, 0.5 / 1.125],
+      ["nothing", { default: 5 }, 0, 5],
+      ["clamped to min", { default: 1 }, 100, 1],
+      ["clamped to max", { default: 32 }, -100, 32],
+      ["equal bounds", { default: 2, min: 2, max: 2 }, -100, 2]
+    ];
+    for (const [name, options, delta, expected] of cases) {
+      const zoom = new Zoom({ ...options, smoothing: 0 });
+      const target = zoom.applyDelta(delta);
+      assert.ok(Math.abs(target - expected) < 1e-9, `${name}: ${target}`);
+      assert.deepEqual(readState(zoom), [target, target, false], name);
+    }
   });
 
-  describe("smoothing setter", () => {
-    test("clamps to a minimum of 0", () => {
-      const zoom = new Zoom();
-      zoom.smoothing = -5;
-
-      assert.strictEqual(zoom.smoothing, 0);
-    });
-
-    test("settles a running animation when set to 0", () => {
-      const zoom = new Zoom();
-      zoom.applyDelta(-100);
-      zoom.smoothing = 0;
-
-      assert.strictEqual(zoom.isAnimating, false);
-      assert.strictEqual(zoom.value, zoom.target);
-    });
-  });
-
-  describe("applyScale", () => {
-    test("multiplies the zoom by the scale, clamped, and ignores non-positive scales", () => {
-      const zoom = new Zoom({
-        default: 4,
-        max: 10,
-        smoothing: 0
-      });
-
-      zoom.applyScale(1.5);
-      assert.strictEqual(zoom.value, 6);
-
-      zoom.applyScale(0);
-      zoom.applyScale(-2);
-      assert.strictEqual(zoom.value, 6);
-
-      zoom.applyScale(4);
-      assert.strictEqual(zoom.value, 10);
-    });
-  });
-
-  describe("applyDelta", () => {
-    test("negative delta increases the target", () => {
-      const zoom = new Zoom({
-        default: 4
-      });
-      const after = zoom.applyDelta(-100);
-
-      assert.ok(after > 4, `zoom ${after} should be greater than 4`);
-      assert.strictEqual(zoom.target, after);
-    });
-
-    test("positive delta decreases the target", () => {
-      const zoom = new Zoom({
-        default: 4
-      });
-      const after = zoom.applyDelta(100);
-
-      assert.ok(after < 4, `zoom ${after} should be less than 4`);
-    });
-
-    test("leaves value unchanged while easing", () => {
-      const zoom = new Zoom({
-        default: 4
-      });
-      zoom.applyDelta(-100);
-
-      assert.strictEqual(zoom.value, 4);
-      assert.strictEqual(zoom.isAnimating, true);
-    });
-
-    test("applies the target at once without smoothing", () => {
-      const zoom = new Zoom({
-        default: 4,
-        smoothing: 0
-      });
-      zoom.applyDelta(-100);
-
-      assert.strictEqual(zoom.value, zoom.target);
-      assert.strictEqual(zoom.isAnimating, false);
-    });
-
-    test("scales by sensitivity per notch at min", () => {
-      const zoom = new Zoom({
-        default: 1,
-        sensitivity: 0.25,
-        smoothing: 0
-      });
-      zoom.applyDelta(-100);
-
-      assert.strictEqual(zoom.value, 1.25);
-    });
-
-    test("halves the relative step at max", () => {
-      const zoom = new Zoom({
-        default: 2,
-        min: 0.25,
-        max: 2,
-        sensitivity: 0.25,
-        smoothing: 0
-      });
-      zoom.applyDelta(100);
-
-      assert.ok(Math.abs(zoom.value - (2 / 1.125)) < 1e-9);
-    });
-
-    test("snaps a target within 3% of a whole zoom level", () => {
-      const zoom = new Zoom({
-        default: 2.95,
-        smoothing: 0
-      });
+  test("small deltas accumulate past a whole level", () => {
+    const zoom = new Zoom({ smoothing: 0 });
+    zoom.applyDelta(-1);
+    assert.equal(zoom.value, 4);
+    for (let notch = 0; notch < 20; notch++) {
       zoom.applyDelta(-1);
+    }
+    assert.ok(zoom.value > 4);
+  });
 
-      assert.strictEqual(zoom.value, 3);
-    });
+  test("applyScale multiplies the zoom, clamped, and ignores a scale that is not positive", () => {
+    const zoom = new Zoom({ max: 10, smoothing: 0 });
+    for (const [scale, expected] of [[1.5, 6], [0, 6], [-2, 6], [NaN, 6], [4, 10]]) {
+      assert.equal(zoom.applyScale(scale), expected, `${scale}`);
+      assert.equal(zoom.value, expected, `${scale}`);
+    }
+  });
+});
 
-    test("small deltas accumulate past a whole zoom level", () => {
-      const zoom = new Zoom({
-        default: 4,
-        smoothing: 0
-      });
-      zoom.applyDelta(-1);
-      assert.strictEqual(zoom.value, 4);
+describe("Zoom easing", () => {
+  test("update moves the value toward the target until it settles", () => {
+    const zoom = new Zoom();
+    assert.equal(zoom.update(16), false);
+    const target = zoom.applyDelta(-100);
+    assert.deepEqual(readState(zoom), [4, target, true]);
+    assert.equal(zoom.update(-5), true);
+    assert.ok(Math.abs(zoom.value - 4) < 1e-9, "time never runs backwards");
+    assert.equal(zoom.update(50), true);
+    assert.ok(Math.abs(Math.log(zoom.value / target) - (Math.log(4 / target) / Math.E)) < 1e-9);
+    assert.equal(zoom.update(1000), false);
+    assert.deepEqual(readState(zoom), [target, target, false]);
+  });
 
-      for (let i = 0; i < 20; i++) {
-        zoom.applyDelta(-1);
+  test("settle and a removed smoothing end the animation on its target", () => {
+    for (const end of [
+      (zoom: Zoom) => zoom.settle(),
+      (zoom: Zoom) => {
+        zoom.smoothing = 0;
       }
-      assert.ok(zoom.value > 4, `zoom ${zoom.value} should leave 4`);
-    });
-
-    test("clamps to min", () => {
-      const zoom = new Zoom({
-        default: 1,
-        min: 1
-      });
-      zoom.applyDelta(100);
-
-      assert.strictEqual(zoom.target, 1);
-    });
-
-    test("clamps to max", () => {
-      const zoom = new Zoom({
-        default: 32,
-        max: 32
-      });
-      zoom.applyDelta(-100);
-
-      assert.strictEqual(zoom.target, 32);
-    });
-  });
-
-  describe("update", () => {
-    test("returns false at rest", () => {
+    ]) {
       const zoom = new Zoom();
-
-      assert.strictEqual(zoom.update(16), false);
-    });
-
-    test("eases value toward the target", () => {
-      const zoom = new Zoom({
-        default: 4
-      });
-      const target = zoom.applyDelta(-100);
-
-      assert.strictEqual(zoom.update(16), true);
-      assert.ok(zoom.value > 4 && zoom.value < target);
-    });
-
-    test("settles on the target", () => {
-      const zoom = new Zoom({
-        default: 4
-      });
-      const target = zoom.applyDelta(-100);
-
-      assert.strictEqual(zoom.update(1000), false);
-      assert.strictEqual(zoom.value, target);
-      assert.strictEqual(zoom.isAnimating, false);
-    });
-  });
-
-  describe("jumpTo", () => {
-    test("lands on a clamped level at once and ignores a level that is not positive", () => {
-      const zoom = new Zoom({
-        default: 4,
-        max: 16
-      });
-      zoom.applyDelta(-100);
-
-      zoom.jumpTo(40);
-      zoom.jumpTo(0);
-
-      assert.deepEqual(
-        [zoom.value, zoom.target, zoom.isAnimating],
-        [16, 16, false]
-      );
-    });
-  });
-
-  describe("settle", () => {
-    test("jumps value to the target", () => {
-      const zoom = new Zoom({
-        default: 4
-      });
       const target = zoom.applyDelta(100);
-      zoom.settle();
+      end(zoom);
+      assert.deepEqual(readState(zoom), [target, target, false]);
+    }
+  });
 
-      assert.strictEqual(zoom.value, target);
-      assert.strictEqual(zoom.isAnimating, false);
-    });
+  test("jumpTo lands on a clamped level at once and ignores one that is not positive", () => {
+    const zoom = new Zoom({ max: 16 });
+    zoom.applyDelta(-100);
+    zoom.jumpTo(40);
+    zoom.jumpTo(0);
+    assert.deepEqual(readState(zoom), [16, 16, false]);
   });
 });

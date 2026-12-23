@@ -7,42 +7,38 @@ import {
 // Import Internal Dependencies
 import {
   Axis,
+  AxisMap,
   InputCombination
 } from "../../src/index.ts";
 
-test("Axis accepts keyboard and explicit mouse conditions", () => {
-  expect(Axis.buttons).type.toBeCallableWith(
-    "KeyW.down",
-    "KeyS.down"
-  );
-  expect(Axis.buttons).type.toBeCallableWith(
-    InputCombination.mouse("left.down"),
-    null
-  );
-});
+declare const target: { x: number; y: number; z: number; };
 
-test("mouse strings cannot reach keyboard conditions", () => {
-  expect(Axis.buttons).type.not.toBeCallableWith("left.down", null);
-  expect(InputCombination.key).type.not.toBeCallableWith("left.down");
-  expect(InputCombination.atLeastOne).type.not.toBeCallableWith("left.down");
-});
-
-test("Axis accepts bare keys and sentinels as halves", () => {
-  expect(Axis.buttons).type.toBeCallableWith("D", "A");
-  expect(Axis.buttons).type.not.toBeCallableWith("d", "a");
+test("halves accept keys, sentinels, keyboard actions and conditions", () => {
+  expect(Axis.buttons).type.toBeCallableWith("D", "KeyS.down");
   expect(Axis.buttons).type.toBeCallableWith("ANY");
+  expect(Axis.buttons).type.toBeCallableWith(InputCombination.mouse("left.down"), null);
+  expect(Axis.buttons).type.not.toBeCallableWith("d");
   expect(Axis.buttons).type.not.toBeCallableWith("KeyW.held");
+  expect(Axis.buttons).type.not.toBeCallableWith("left.down");
 });
 
-test("gamepadStick() takes a pad index and a stick axis", () => {
+test("gamepadStick() takes a pad index and a stick axis, and cannot nest as a source", () => {
   expect(Axis.gamepadStick(3, 1)).type.toBe<Axis>();
   expect(Axis.gamepadStick).type.not.toBeCallableWith(4, "LeftStickX");
   expect(Axis.gamepadStick).type.not.toBeCallableWith(0, "A");
+  expect(Axis.buttons("KeyW").or).type.not.toBeCallableWith(Axis.gamepadStick(0, "LeftStickY"));
 });
 
-test("resolved axes cannot nest as raw sources", () => {
-  const buttons = Axis.buttons("KeyW", "KeyS");
-  const stick = Axis.gamepadStick(0, "LeftStickY");
+test("AxisMap infers its names, and an explicit string map accepts any", () => {
+  const map = new AxisMap({ moveX: Axis.buttons("KeyD"), moveY: Axis.buttons("KeyW") });
 
-  expect(buttons.or).type.not.toBeCallableWith(stick);
+  expect(map).type.toBe<AxisMap<"moveX" | "moveY">>();
+  expect(map.names).type.toBe<Iterable<"moveX" | "moveY">>();
+  expect(map.value).type.not.toBeCallableWith("jump");
+  expect(map.vector2("moveX", "moveY", target)).type.toBe<typeof target>();
+  expect(map.vector3("moveX", "moveY", "moveX", target)).type.toBe<typeof target>();
+  expect(map.vector2).type.not.toBeCallableWith("moveX", "jump", target);
+  expect(map.vector2).type.not.toBeCallableWith("moveX", "moveY", { x: 0 });
+  expect(AxisMap).type.not.toBeConstructableWith({ moveX: "KeyD" });
+  expect(new AxisMap<string>({}).value).type.toBeCallableWith("anything");
 });

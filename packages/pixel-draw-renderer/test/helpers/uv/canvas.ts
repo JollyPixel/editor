@@ -1,32 +1,25 @@
 // Import Internal Dependencies
-import { LocalHistory } from "../history/LocalHistory.ts";
-import type { PixelArtCanvas } from "#src/PixelArtCanvas.ts";
+import type { PixelArtCanvasOptions } from "#src/PixelArtCanvas.ts";
+import { createCanvas } from "../canvas.ts";
 import {
-  createPixelArtCanvas,
-  type TestCanvasOptions
-} from "../canvas.ts";
-import { mouseEvent } from "../events.ts";
+  makeRect,
+  readBounds,
+  stackedData
+} from "./map.ts";
 
 export function createUvCanvas(
-  options: TestCanvasOptions = {}
-): PixelArtCanvas {
-  return createPixelArtCanvas({
-    zoom: {
-      default: 4
-    },
-    history: new LocalHistory(),
-    ...options
-  }).manager;
-}
+  options: PixelArtCanvasOptions = {}
+) {
+  const created = createCanvas({ defaultMode: "uv", ...options });
+  const { uv } = created.manager;
+  uv.restore(stackedData("r1", makeRect(0, 0)));
+  uv.select("r1");
+  created.commands.length = 0;
 
-export function drag(
-  manager: PixelArtCanvas,
-  from: { x: number; y: number; },
-  to: { x: number; y: number; }
-): void {
-  const canvas = manager.canvas();
-  canvas.dispatchEvent(mouseEvent("mousemove", from.x, from.y));
-  canvas.dispatchEvent(mouseEvent("mousedown", from.x, from.y));
-  canvas.dispatchEvent(mouseEvent("mousemove", to.x, to.y));
-  canvas.dispatchEvent(mouseEvent("mouseup", to.x, to.y));
+  return {
+    ...created,
+    uv,
+    bounds: (id = "r1") => readBounds(uv, id),
+    handles: () => created.overlay.querySelectorAll("[part='uv-resize-handle']").length
+  };
 }

@@ -1,280 +1,129 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
-  beforeEach,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { Mouse } from "../../../src/index.ts";
-import { MouseEventButton } from "../../../src/devices/mouse/Mouse.class.ts";
-import {
-  createConnectedMouseFixture,
-  MouseCanvasAdapter,
-  MouseDocumentAdapter
-} from "./Mouse.fixture.ts";
+import { createConnectedMouseFixture } from "./Mouse.fixture.ts";
 import { createTouch } from "../../mocks/index.ts";
 
 describe("Controls.Mouse motion", () => {
-  let mouse: Mouse;
-  let canvas: MouseCanvasAdapter;
-  let documentAdapter: MouseDocumentAdapter;
-
-  beforeEach(() => {
-    ({
-      mouse,
-      canvas,
-      documentAdapter
-    } = createConnectedMouseFixture());
-  });
-
-  afterEach(() => {
-    mouse.disconnect();
-  });
-
-  test("isMoving reflects the current delta", () => {
-    assert.strictEqual(mouse.isMoving(), false);
-
-    canvas.dispatchMouseEvent("mousemove", { clientX: 10, clientY: 0 });
-    mouse.update();
-
-    assert.strictEqual(mouse.isMoving(), true);
-  });
-
-  test("viewportPosition normalizes canvas-space coordinates into [-1, 1] with Y flipped", () => {
-    canvas.dispatchMouseEvent("mousemove", { clientX: 800, clientY: 0 });
-    mouse.update();
-
-    assert.deepStrictEqual(
-      mouse.viewportPosition,
-      { x: 1, y: 1 }
-    );
-  });
-
-  test("worldPosition scales the viewport position by half the canvas size", () => {
-    canvas.dispatchMouseEvent("mousemove", { clientX: 800, clientY: 0 });
-    mouse.update();
-
-    assert.deepStrictEqual(
-      mouse.worldPosition,
-      { x: 400, y: 300 }
-    );
-  });
-
-  test("viewportDelta inverts Y, and normalizes against canvas size when requested", () => {
-    canvas.dispatchMouseEvent("mousemove", { clientX: 10, clientY: 20 });
-    mouse.update();
-
-    assert.deepStrictEqual(
-      mouse.viewportDelta(),
-      { x: 10, y: -20 }
-    );
-    assert.deepStrictEqual(
-      mouse.viewportDelta(true),
-      { x: 0.025, y: -20 / 300 }
-    );
-  });
-
-  test("should handle mouse move event without pointer lock", () => {
-    const moveEvents: MouseEvent[] = [];
-    mouse.on("move", (event) => {
-      moveEvents.push(event);
-    });
-
-    canvas.dispatchMouseEvent(
-      "mousemove",
-      { clientX: 150, clientY: 200 }
-    );
-
-    mouse.update();
-
-    assert.strictEqual(moveEvents.length, 1);
-    assert.deepStrictEqual(mouse.position, { x: 150, y: 200 });
-  });
-
-  test("should calculate position delta correctly", () => {
-    canvas.dispatchMouseEvent("mousemove", { clientX: 100, clientY: 150 });
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.position, { x: 100, y: 150 });
-    assert.deepStrictEqual(mouse.delta, { x: 100, y: 150 });
-
-    canvas.dispatchMouseEvent("mousemove", { clientX: 120, clientY: 160 });
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.position, { x: 120, y: 160 });
-    assert.deepStrictEqual(mouse.delta, { x: 20, y: 10 });
-  });
-
-  test("should reset delta when no new position", () => {
-    canvas.dispatchMouseEvent("mousemove", { clientX: 100, clientY: 150 });
-    mouse.update();
-
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.delta, { x: 0, y: 0 });
-  });
-
-  test("the first touch drives the left button and the position", () => {
-    const touch = createTouch(4096, 100, 150);
-
-    canvas.dispatchTouchEvent("touchstart", [touch]);
-    mouse.update();
-    assert.strictEqual(mouse.wasJustPressed("left"), true);
-    assert.deepStrictEqual(mouse.position, { x: 100, y: 150 });
-
-    canvas.dispatchTouchEvent("touchmove", [createTouch(4096, 120, 160)]);
-    mouse.update();
-    assert.deepStrictEqual(mouse.delta, { x: 20, y: 10 });
-
-    canvas.dispatchTouchEvent("touchend", [touch]);
-    mouse.update();
-    assert.strictEqual(mouse.wasJustReleased("left"), true);
-  });
-
-  test("a second touch leaves the mouse alone", () => {
-    canvas.dispatchTouchEvent("touchstart", [createTouch(1, 100, 150)]);
-    mouse.update();
-
-    canvas.dispatchTouchEvent("touchstart", [createTouch(2, 300, 300)]);
-    canvas.dispatchTouchEvent("touchmove", [createTouch(2, 310, 310)]);
-    canvas.dispatchTouchEvent("touchend", [createTouch(2, 310, 310)]);
-    mouse.update();
-
-    assert.strictEqual(mouse.isDown("left"), true);
-    assert.deepStrictEqual(mouse.position, { x: 100, y: 150 });
-  });
-
-  test("keeps tracking a drag once the cursor leaves the canvas", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.middle });
-    mouse.update();
-
-    documentAdapter.dispatchMouseEvent("mousemove", {
-      clientX: 40,
-      clientY: 20
-    });
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.position, { x: 40, y: 20 });
-    assert.deepStrictEqual(mouse.delta, { x: 40, y: 20 });
-  });
-
-  test("ignores movement away from the canvas while no button is held", () => {
-    documentAdapter.dispatchMouseEvent("mousemove", {
-      clientX: 40,
-      clientY: 20
-    });
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.position, { x: 0, y: 0 });
-    assert.strictEqual(mouse.isMoving(), false);
-  });
-
-  test("should calculate position relative to canvas offset", () => {
-    canvas.rect = { left: 100, top: 50 };
-
-    canvas.dispatchMouseEvent("mousemove", { clientX: 250, clientY: 200 });
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.position, { x: 150, y: 150 });
-  });
-
-  test("does not force a layout read when the event exposes offsetX/offsetY", () => {
-    canvas.rect = { left: 100, top: 50 };
-    canvas.boundingClientRectCalls = 0;
-
-    for (let i = 0; i < 50; i++) {
-      canvas.dispatchMouseEvent("mousemove", { clientX: 250, clientY: 200 });
-    }
-
-    mouse.update();
-
-    assert.strictEqual(canvas.boundingClientRectCalls, 0);
-    assert.deepStrictEqual(mouse.position, { x: 150, y: 150 });
-  });
-
-  test("falls back to getBoundingClientRect() when offsets are unavailable", () => {
-    canvas.rect = { left: 100, top: 50 };
-    canvas.boundingClientRectCalls = 0;
-
-    canvas.dispatchMouseEvent("mousemove", {
-      clientX: 250,
-      clientY: 200,
-      omitOffsets: true
-    });
-
-    mouse.update();
-
-    assert.strictEqual(canvas.boundingClientRectCalls, 1);
-    assert.deepStrictEqual(mouse.position, { x: 150, y: 150 });
-  });
-
-  test("movement arriving after idle ticks still updates position and delta", () => {
-    for (let frame = 0; frame < 20; frame++) {
+  test("publishes the canvas position and the delta since the last update", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    function move(clientX: number, clientY: number) {
+      canvas.dispatchMouseEvent("mousemove", { clientX, clientY });
       mouse.update();
     }
 
-    canvas.dispatchMouseEvent("mousemove", { clientX: 42, clientY: 24 });
+    move(100, 150);
+    assert.deepEqual([mouse.position, mouse.delta], [{ x: 100, y: 150 }, { x: 100, y: 150 }]);
+    move(120, 160);
+    assert.deepEqual([mouse.position, mouse.delta], [{ x: 120, y: 160 }, { x: 20, y: 10 }]);
+    assert.equal(mouse.isMoving(), true);
+    move(120, 170);
+    assert.equal(mouse.isMoving(), true);
+
+    mouse.update();
+    assert.deepEqual(mouse.delta, { x: 0, y: 0 });
+    assert.equal(mouse.isMoving(), false);
+  });
+
+  test("converts the position and the delta to viewport and world space", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    canvas.dispatchMouseEvent("mousemove", { clientX: 600, clientY: 75 });
     mouse.update();
 
-    assert.deepStrictEqual(mouse.position, { x: 42, y: 24 });
-    assert.strictEqual(mouse.isMoving(), true);
+    assert.deepEqual(mouse.viewportPosition, { x: 0.5, y: 0.75 });
+    assert.deepEqual(mouse.worldPosition, { x: 200, y: 225 });
+    assert.deepEqual(mouse.viewportDelta(), { x: 600, y: -75 });
+    assert.deepEqual(mouse.viewportDelta(true), { x: 1.5, y: -0.25 });
+  });
 
+  test("only reads the canvas layout when the event exposes no offsets", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    canvas.rect = { left: 100, top: 50 };
+
+    canvas.dispatchMouseEvent("mousemove", { clientX: 250, clientY: 210 });
     mouse.update();
-    assert.strictEqual(mouse.isMoving(), false);
+    assert.deepEqual(mouse.position, { x: 150, y: 160 });
+    assert.equal(canvas.getBoundingClientRect.mock.callCount(), 0);
+
+    canvas.dispatchMouseEvent("mousemove", { clientX: 260, clientY: 230, offsetX: undefined });
+    mouse.update();
+    assert.deepEqual(mouse.position, { x: 160, y: 180 });
+    assert.equal(canvas.getBoundingClientRect.mock.callCount(), 1);
   });
 
-  test("is not hovering until the pointer reaches the canvas", () => {
-    assert.strictEqual(mouse.hovering, false);
+  test("tracks movement outside the canvas only while dragging", () => {
+    const { mouse, canvas, documentAdapter } = createConnectedMouseFixture();
+    let moves = 0;
+    mouse.on("move", () => moves++);
+    canvas.rect = { left: 10, top: 5 };
+    const move = { clientX: 40, clientY: 20 };
 
-    canvas.dispatch("mouseenter", {});
+    documentAdapter.dispatch("mousemove", move);
+    mouse.update();
+    assert.deepEqual(mouse.position, { x: 0, y: 0 });
 
-    assert.strictEqual(mouse.hovering, true);
+    canvas.dispatchMouseEvent("mousedown", { button: 4 });
+    documentAdapter.dispatch("mousemove", move);
+    mouse.update();
+    assert.deepEqual(mouse.position, { x: 30, y: 15 });
+    assert.equal(moves, 1);
   });
 
-  test("stops hovering once the pointer leaves the canvas", () => {
-    canvas.dispatch("mouseenter", {});
-    canvas.dispatch("mouseleave", {});
+  for (const end of ["touchend", "touchcancel"] as const) {
+    test(`the first touch drives the left button and the position until ${end}`, () => {
+      const { mouse, canvas } = createConnectedMouseFixture();
+      canvas.dispatchTouchEvent("touchstart", [createTouch(4096, 100, 150)]);
+      mouse.update();
+      assert.equal(mouse.wasJustPressed("left"), true);
+      assert.equal(mouse.hovering, true);
+      assert.deepEqual(mouse.position, { x: 100, y: 150 });
 
-    assert.strictEqual(mouse.hovering, false);
-  });
+      canvas.dispatchTouchEvent("touchstart", [createTouch(2, 300, 300)]);
+      canvas.dispatchTouchEvent("touchmove", [createTouch(2, 310, 310)]);
+      canvas.dispatchTouchEvent("touchend", [createTouch(2, 310, 310)]);
+      mouse.update();
+      assert.equal(mouse.isDown("left"), true);
+      assert.deepEqual(mouse.position, { x: 100, y: 150 });
+
+      canvas.dispatchTouchEvent("touchmove", [createTouch(4096, 120, 160)]);
+      mouse.update();
+      assert.deepEqual(mouse.delta, { x: 20, y: 10 });
+
+      canvas.dispatchTouchEvent(end, [createTouch(4096, 120, 160)]);
+      mouse.update();
+      assert.equal(mouse.wasJustReleased("left"), true);
+      assert.equal(mouse.hovering, false);
+    });
+  }
 
   test("emits enter and leave only when hovering changes", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
     const events: string[] = [];
     mouse.on("enter", () => events.push("enter"));
     mouse.on("leave", () => events.push("leave"));
+    const hovering = [mouse.hovering];
 
-    canvas.dispatch("mouseenter", {});
-    canvas.dispatch("mouseenter", {});
-    canvas.dispatch("mouseleave", {});
-    canvas.dispatch("mouseleave", {});
+    for (const type of ["mouseenter", "mouseenter", "mouseleave", "mouseleave"]) {
+      canvas.dispatch(type, {});
+      hovering.push(mouse.hovering);
+    }
+    canvas.dispatchMouseEvent("mousemove");
 
-    assert.deepStrictEqual(events, ["enter", "leave"]);
+    assert.deepEqual(hovering, [false, true, true, false, false]);
+    assert.deepEqual(events, ["enter", "leave", "enter"]);
   });
 
-  test("hovers again on a canvas move that follows a missed enter", () => {
-    canvas.dispatchMouseEvent("mousemove", { clientX: 10, clientY: 10 });
-
-    assert.strictEqual(mouse.hovering, true);
-  });
-
-  test("reset stops hovering, as the window losing focus does", () => {
-    canvas.dispatch("mouseenter", {});
-
-    mouse.reset();
-
-    assert.strictEqual(mouse.hovering, false);
-  });
-
-  test("keeps hovering while the first touch holds the canvas", () => {
-    const touch = createTouch(0, 100, 150);
-
-    canvas.dispatchTouchEvent("touchstart", [touch]);
-    assert.strictEqual(mouse.hovering, true);
-
-    canvas.dispatchTouchEvent("touchend", [touch]);
-    assert.strictEqual(mouse.hovering, false);
+  test("visible toggles the canvas cursor", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    assert.equal(mouse.visible, true);
+    mouse.visible = false;
+    assert.deepEqual([mouse.visible, canvas.style.cursor], [false, "none"]);
+    mouse.visible = true;
+    assert.deepEqual([mouse.visible, canvas.style.cursor], [true, "auto"]);
   });
 });

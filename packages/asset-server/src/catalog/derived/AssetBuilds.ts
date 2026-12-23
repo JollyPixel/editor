@@ -73,7 +73,7 @@ export class AssetBuilds {
 
     return handler.build === PASS_THROUGH_BUILD ?
       build() :
-      this.#builds.resolve(record, build);
+      this.#builds.resolve(assetId, build);
   }
 
   async #build(

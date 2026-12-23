@@ -1,243 +1,163 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
-  beforeEach,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type {
+import {
   Mouse,
-  ScrollSource
+  type LegacyWheelEvent,
+  type ScrollSource
 } from "../../../src/index.ts";
 import {
   createConnectedMouseFixture,
-  MouseCanvasAdapter,
   type WheelEventData
 } from "./Mouse.fixture.ts";
+import { mockPlatform } from "../../helpers/globals.ts";
 
 describe("Controls.Mouse wheel", () => {
-  let mouse: Mouse;
-  let canvas: MouseCanvasAdapter;
+  const cases: Array<[string, number[], scroll: [up: boolean, down: boolean, y: number]]> = [
+    ["a notch up", [120], [true, false, 1]],
+    ["a notch down", [-120], [false, true, -1]],
+    ["several notches", [120, 120, 120], [true, false, 3]],
+    ["opposite notches", [120, -120], [false, false, 0]]
+  ];
+  for (const [name, deltas, expected] of cases) {
+    test(`publishes ${name} for one update`, () => {
+      const { mouse, canvas } = createConnectedMouseFixture();
+      let events = 0;
+      mouse.on("wheel", () => events++);
+      for (const wheelDeltaY of deltas) {
+        canvas.dispatchWheelEvent({ wheelDeltaY });
+      }
+      mouse.update();
+      const [up, down, y] = expected;
 
-  beforeEach(() => {
-    ({
-      mouse,
-      canvas
-    } = createConnectedMouseFixture());
-  });
+      assert.equal(events, deltas.length);
+      assert.deepEqual([mouse.scrollUp, mouse.scrollDown, mouse.scroll.y], expected);
+      assert.equal(mouse.isDown("ANY"), up || down);
+      assert.equal(mouse.isScrolling(), y !== 0);
 
-  afterEach(() => {
-    mouse.disconnect();
-  });
-
-  test("publishes wheel and movement accumulated across samples", () => {
-    canvas.dispatchMouseEvent(
-      "mousemove",
-      { clientX: 20, clientY: 10 }
-    );
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    mouse.update();
-    mouse.update();
-
-    assert.deepStrictEqual(mouse.delta, { x: 0, y: 0 });
-    assert.strictEqual(mouse.scrollUp, false);
-
-    mouse.publish("frame");
-
-    assert.deepStrictEqual(mouse.delta, { x: 20, y: 10 });
-    assert.strictEqual(mouse.scrollUp, true);
-  });
-
-  test("should handle wheel scroll up", () => {
-    const wheelEvents: MouseEvent[] = [];
-    mouse.on("wheel", (event) => {
-      wheelEvents.push(event);
+      mouse.update();
+      assert.deepEqual([mouse.scrollUp, mouse.scrollDown, mouse.scroll.y], [false, false, 0]);
+      assert.equal(mouse.isScrolling(), false);
     });
+  }
 
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
+  test("scrollTo() writes both axes into the target and returns it", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    canvas.dispatchWheelEvent({ wheelDeltaX: -120 });
     mouse.update();
-
-    assert.strictEqual(wheelEvents.length, 1);
-    assert.strictEqual(mouse.scrollUp, true);
-    assert.strictEqual(mouse.scrollDown, false);
-  });
-
-  test("should handle wheel scroll down", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: -120 });
-    mouse.update();
-
-    assert.strictEqual(mouse.scrollUp, false);
-    assert.strictEqual(mouse.scrollDown, true);
-  });
-
-  test("accumulates several wheel events arriving within one frame", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    mouse.update();
-
-    assert.strictEqual(mouse.scrollUp, true);
-    assert.strictEqual(mouse.scrollDown, false);
-  });
-
-  test("a down notch following an up notch in the same frame nets out", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    canvas.dispatchWheelEvent({ wheelDelta: -120 });
-    mouse.update();
-
-    assert.strictEqual(mouse.scrollUp, false);
-    assert.strictEqual(mouse.scrollDown, false);
-  });
-
-  test("should clear scroll state after update", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    mouse.update();
-
-    assert.strictEqual(mouse.scrollUp, true);
-
-    mouse.update();
-
-    assert.strictEqual(mouse.scrollUp, false);
-  });
-
-  test("publishes the wheel magnitude, not only its direction", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    mouse.update();
-
-    assert.strictEqual(mouse.scroll.y, 3);
-    assert.strictEqual(mouse.isScrolling(), true);
-
-    mouse.update();
-
-    assert.deepStrictEqual(
-      mouse.scroll,
-      { x: 0, y: 0 }
-    );
-    assert.strictEqual(mouse.isScrolling(), false);
-  });
-
-  test("sums the notches every fixed step consumed into the frame", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    mouse.update();
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
-    mouse.update();
-    mouse.publish("frame");
-
-    assert.strictEqual(mouse.scroll.y, 2);
-  });
-
-  test("writes the scroll into a caller-owned vector", () => {
-    canvas.dispatchWheelEvent({ wheelDelta: -120 });
-    mouse.update();
-
     const out = { x: 0, y: 0 };
 
-    assert.strictEqual(mouse.scrollTo(out), out);
-    assert.deepStrictEqual(out, { x: 0, y: -1 });
+    assert.equal(mouse.scrollTo(out), out);
+    assert.deepEqual(out, { x: 1, y: 0 });
+    assert.equal(mouse.isScrolling(), true);
   });
 
-  test("a wheel notch arriving after idle ticks is not swallowed", () => {
-    for (let frame = 0; frame < 20; frame++) {
+  test("a frame sums the motion, notches and source of every step it spans", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    for (const clientX of [20, 50]) {
+      canvas.dispatchMouseEvent("mousemove", { clientX });
+      canvas.dispatchWheelEvent({ wheelDeltaY: 60 });
       mouse.update();
     }
-
-    canvas.dispatchWheelEvent({ wheelDelta: 120 });
     mouse.update();
+    assert.equal(mouse.scrollSource, null);
 
-    assert.strictEqual(mouse.scrollUp, true);
+    mouse.publish("frame");
+    assert.deepEqual(mouse.delta, { x: 50, y: 0 });
+    assert.equal(mouse.scroll.y, 1);
+    assert.equal(mouse.scrollSource, "touchpad");
+  });
+
+  test("up and down sampled before one step agree across every query", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    canvas.dispatchWheelEvent({ wheelDeltaY: 120 });
+    mouse.sample();
+    canvas.dispatchWheelEvent({ wheelDeltaY: -120 });
+    mouse.sample();
+    mouse.publish("step");
+
+    assert.deepEqual([
+      mouse.scrollUp,
+      mouse.isDown("scrollUp"),
+      mouse.wasJustPressed("scrollUp"),
+      mouse.scrollDown,
+      mouse.isDown("scrollDown")
+    ], [true, true, true, true, true]);
+  });
+
+  test("wheelDelta() reads the standard deltas on Apple platforms", (t) => {
+    mockPlatform(t, "MacIntel");
+    function wheelDelta(deltaMode: number) {
+      return Mouse.wheelDelta({
+        DOM_DELTA_PIXEL: 0,
+        DOM_DELTA_LINE: 1,
+        DOM_DELTA_PAGE: 2,
+        deltaMode,
+        deltaX: 60,
+        deltaY: -240
+      } as LegacyWheelEvent);
+    }
+
+    assert.deepEqual([0, 1, 2].map(wheelDelta), [[0.5, 2], [1, 1], [1, 1]]);
   });
 });
 
 describe("Controls.Mouse wheel source", () => {
-  let mouse: Mouse;
-  let canvas: MouseCanvasAdapter;
+  function createSourceDetector() {
+    const { mouse, canvas } = createConnectedMouseFixture();
 
-  beforeEach(() => {
-    ({
+    return {
       mouse,
-      canvas
-    } = createConnectedMouseFixture());
-  });
+      detectSource(eventData: WheelEventData): ScrollSource | null {
+        canvas.dispatchWheelEvent(eventData);
+        mouse.update();
 
-  afterEach(() => {
-    mouse.disconnect();
-  });
-
-  function detectSource(
-    eventData: WheelEventData
-  ): ScrollSource | null {
-    canvas.dispatchWheelEvent(eventData);
-    mouse.update();
-
-    return mouse.scrollSource;
+        return mouse.scrollSource;
+      }
+    };
   }
 
   const cases: Array<[string, WheelEventData, ScrollSource]> = [
     ["a whole notch", { wheelDeltaY: 120 }, "wheel"],
     ["a line-mode event", { wheelDeltaY: 36, deltaMode: 1 }, "wheel"],
     ["a partial notch", { wheelDeltaY: 36 }, "touchpad"],
+    ["a partial horizontal notch", { wheelDeltaX: 36, shiftKey: true }, "touchpad"],
     ["a horizontal swipe", { wheelDeltaX: -120, deltaX: 100 }, "touchpad"],
-    [
-      "Shift turning the wheel horizontal",
-      { wheelDeltaX: -120, deltaX: 100, shiftKey: true },
-      "wheel"
-    ],
+    ["Shift turning the wheel horizontal", { wheelDeltaX: -120, deltaX: 100, shiftKey: true }, "wheel"],
     ["a pinch", { wheelDeltaY: 12, ctrlKey: true }, "zoom"],
     ["Ctrl+wheel", { wheelDeltaY: 120, ctrlKey: true }, "zoom"]
   ];
   for (const [name, eventData, expected] of cases) {
     test(`reads ${name} as ${expected}`, () => {
-      assert.strictEqual(detectSource(eventData), expected);
+      assert.equal(createSourceDetector().detectSource(eventData), expected);
     });
   }
 
-  test("keeps a touchpad gesture through a whole-notch event", () => {
+  test("a touchpad gesture lasts until a pause or a reset", () => {
+    const { mouse, detectSource } = createSourceDetector();
     detectSource({ wheelDeltaY: 36, timeStamp: 0 });
 
-    assert.strictEqual(
-      detectSource({ wheelDeltaY: 120, timeStamp: 16 }),
-      "touchpad"
-    );
-  });
+    assert.equal(detectSource({ wheelDeltaY: 120, timeStamp: 200 }), "touchpad");
+    assert.equal(detectSource({ wheelDeltaY: 120, timeStamp: 401 }), "wheel");
 
-  test("starts a new gesture after a pause", () => {
-    detectSource({ wheelDeltaY: 36, timeStamp: 0 });
-
-    assert.strictEqual(
-      detectSource({ wheelDeltaY: 120, timeStamp: 1000 }),
-      "wheel"
-    );
-  });
-
-  test("clears the source once the scroll is consumed", () => {
-    detectSource({ wheelDeltaY: 36 });
-    mouse.update();
-
-    assert.strictEqual(mouse.scrollSource, null);
-  });
-
-  test("keeps the source for a frame spanning several fixed steps", () => {
-    canvas.dispatchWheelEvent({ wheelDeltaY: 36 });
-    mouse.update();
-    mouse.update();
-    mouse.publish("frame");
-
-    assert.strictEqual(mouse.scrollSource, "touchpad");
+    detectSource({ wheelDeltaY: 36, timeStamp: 410 });
+    mouse.reset();
+    assert.equal(detectSource({ wheelDeltaY: 120, timeStamp: 420 }), "wheel");
   });
 
   test("scrollDevice overrides detection but still reports zooms", () => {
+    const { mouse, detectSource } = createSourceDetector();
     mouse.scrollDevice = "touchpad";
-    assert.strictEqual(detectSource({ wheelDeltaY: 120 }), "touchpad");
+    assert.equal(mouse.scrollDevice, "touchpad");
+    assert.equal(detectSource({ wheelDeltaY: 120 }), "touchpad");
 
     mouse.scrollDevice = "wheel";
-    assert.strictEqual(detectSource({ wheelDeltaY: 36 }), "wheel");
-    assert.strictEqual(
-      detectSource({ wheelDeltaY: 12, ctrlKey: true }),
-      "zoom"
-    );
+    assert.equal(detectSource({ wheelDeltaY: 36 }), "wheel");
+    assert.equal(detectSource({ wheelDeltaY: 12, ctrlKey: true }), "zoom");
   });
 });

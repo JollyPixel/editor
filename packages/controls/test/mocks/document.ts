@@ -5,10 +5,9 @@ import { mock } from "node:test";
 import { EventTargetAdapter } from "./eventTarget.ts";
 
 export class DocumentAdapter extends EventTargetAdapter {
-  fullscreenElement: any = null;
-  pointerLockElement: any = null;
+  fullscreenElement: unknown = null;
+  pointerLockElement: unknown = null;
 
   exitPointerLock = mock.fn();
   exitFullscreen = mock.fn();
-  requestFullscreen = mock.fn();
 }

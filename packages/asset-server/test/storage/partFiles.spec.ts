@@ -1,12 +1,8 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
@@ -24,28 +20,27 @@ import {
   type TileCommand,
   type TileState
 } from "../helpers/kinds.ts";
-import {
-  bytes,
-  text
-} from "../helpers/bytes.ts";
+import { bytes } from "../helpers/bytes.ts";
 
-// CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
+function tilesHarness(
+  files: Record<string, string> = {}
+): Promise<SyncHarness> {
+  return syncHarness({
+    handlers: [tileHandler()],
+    source: new MemoryAssetSource(
+      Object.entries(files).map(([path, content]) => [path, bytes(content)])
+    )
+  });
+}
 
 async function tilesAsset(
   harness: SyncHarness,
   path = "w.tiles"
 ): Promise<string> {
-  const created = (await harness.writer.create({
-    path,
-    actor: kActor
-  })).unwrap();
+  const { assetId } = await harness.create(path);
   await harness.flush();
 
-  return created.assetId;
+  return assetId;
 }
 
 async function change(
@@ -54,26 +49,9 @@ async function change(
   command: TileCommand
 ): Promise<void> {
   await harness.states.acquire(assetId, "tiles");
-  (await harness.eventStore.writer.append({
-    assetType: "tiles",
-    assetId,
-    eventType: TILE_CHANGED,
-    eventData: command,
-    actor: kActor
-  })).unwrap();
+  await harness.append(assetId, "tiles", TILE_CHANGED, command);
   await harness.scheduler.snapshot(assetId);
   await harness.flush();
-}
-
-async function files(
-  harness: SyncHarness
-): Promise<Record<string, string>> {
-  const listed: Record<string, string> = {};
-  for (const path of await harness.source.list()) {
-    listed[path] = text(await harness.source.read(path));
-  }
-
-  return listed;
 }
 
 async function replayed(
@@ -87,104 +65,94 @@ async function replayed(
 }
 
 describe("AssetProjector — part files", () => {
-  test("writes each part beside the manifest and deletes erased ones", async() => {
-    await using harness = await syncHarness({
-      handlers: [tileHandler()]
-    });
+  test("follow their asset's edits, moves and deletion", async() => {
+    await using harness = await tilesHarness();
     const assetId = await tilesAsset(harness);
 
     await change(harness, assetId, { action: "paint", tile: "b", value: "sand" });
     await change(harness, assetId, { action: "erase", tile: "a" });
-
-    assert.deepEqual(await files(harness), {
+    assert.deepEqual(await harness.files(), {
       "w.tiles": "b",
       "w.tiles.parts/b.tile": "sand"
     });
-  });
 
-  test("a rename moves the parts folder and a delete removes it", async() => {
-    await using harness = await syncHarness({
-      handlers: [tileHandler()]
-    });
-    const assetId = await tilesAsset(harness);
-
-    await harness.writer.rename({ assetId, to: "maps/w.tiles", actor: kActor });
+    await harness.rename(assetId, "maps/w.tiles");
     await harness.flush();
-    assert.deepEqual(await files(harness), {
-      "maps/w.tiles": "a",
-      "maps/w.tiles.parts/a.tile": "grass"
+    assert.deepEqual(await harness.files(), {
+      "maps/w.tiles": "b",
+      "maps/w.tiles.parts/b.tile": "sand"
     });
-    assert.deepEqual(await harness.source.folders(), [
-      "maps",
-      "maps/w.tiles.parts"
-    ]);
+    assert.deepEqual(await harness.source.folders(), ["maps", "maps/w.tiles.parts"]);
 
-    await harness.writer.remove({ assetId, actor: kActor });
+    await harness.remove(assetId);
     await harness.flush();
-    assert.deepEqual(await files(harness), {});
+    assert.deepEqual(await harness.files(), {});
     assert.deepEqual(await harness.source.folders(), ["maps"]);
   });
 });
 
 describe("Reconciler — part files", () => {
-  test("an edited part file updates its asset, in a scoped pass too", async() => {
-    await using harness = await syncHarness({
-      handlers: [tileHandler()]
-    });
+  test("an edited part updates its asset, a missing one is kept", async() => {
+    await using harness = await tilesHarness();
+    const { source, reconciler } = harness;
     const assetId = await tilesAsset(harness);
+    const part = "w.tiles.parts/a.tile";
 
-    await harness.source.write("w.tiles.parts/a.tile", bytes("lava"));
-    const scoped = (
-      await harness.reconciler.reconcile(["w.tiles.parts/a.tile"])
-    ).unwrap();
-    await harness.source.write("w.tiles.parts/a.tile", bytes("snow"));
-    const full = (await harness.reconciler.reconcile()).unwrap();
+    await source.write(part, bytes("lava"));
+    const scoped = (await reconciler.reconcile([part])).unwrap();
+    await source.write(part, bytes("snow"));
+    const full = (await reconciler.reconcile()).unwrap();
+    await source.delete(part);
+    const missing = (await reconciler.reconcile()).unwrap();
 
-    assert.deepEqual([scoped.updated, full.updated], [1, 1]);
-    assert.deepEqual([scoped.created, full.created], [0, 0]);
+    assert.deepEqual(
+      [scoped, full, missing].map(({ updated, created }) => [updated, created]),
+      [[1, 0], [1, 0], [0, 0]]
+    );
     assert.deepEqual(await replayed(harness, assetId), { a: "snow" });
   });
 
-  test("a missing part file leaves its part in the asset", async() => {
-    await using harness = await syncHarness({
-      handlers: [tileHandler()]
-    });
+  test("a part the projector is still writing is left alone", async() => {
+    await using harness = await tilesHarness();
     const assetId = await tilesAsset(harness);
+    const part = "w.tiles.parts/a.tile";
+    const written = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const write = harness.source.write.bind(harness.source);
+    harness.source.write = async(path, data) => {
+      await write(path, data);
+      if (path === part) {
+        written.resolve();
+        await gate.promise;
+      }
+    };
+    const changed = change(harness, assetId, { action: "paint", tile: "a", value: "lava" });
+    await written.promise;
 
-    await harness.source.delete("w.tiles.parts/a.tile");
-    const report = (await harness.reconciler.reconcile()).unwrap();
+    const report = (await harness.reconciler.reconcile([part])).unwrap();
+    gate.resolve();
+    await changed;
 
     assert.strictEqual(report.updated, 0);
-    assert.deepEqual(await replayed(harness, assetId), { a: "grass" });
   });
 
   test("a fresh source creates the asset with its parts", async() => {
-    const source = new MemoryAssetSource();
-    await source.write("w.tiles", bytes("a,b"));
-    await source.write("w.tiles.parts/a.tile", bytes("grass"));
-    await source.write("w.tiles.parts/b.tile", bytes("sand"));
-    await using harness = await syncHarness({
-      handlers: [tileHandler()],
-      source
+    await using harness = await tilesHarness({
+      "w.tiles": "a,b",
+      "w.tiles.parts/a.tile": "grass",
+      "w.tiles.parts/b.tile": "sand",
+      "w.tiles.parts/notes.txt": "ignored"
     });
 
     const report = (await harness.reconciler.reconcile()).unwrap();
-    const [{ assetId }] = await harness.eventStore.reader.listAll();
+    const [{ assetId }] = await harness.lifecycle();
 
     assert.strictEqual(report.created, 1);
-    assert.deepEqual(await replayed(harness, assetId), {
-      a: "grass",
-      b: "sand"
-    });
+    assert.deepEqual(await replayed(harness, assetId), { a: "grass", b: "sand" });
   });
 
   test("a .parts folder of a kind without parts holds assets", async() => {
-    const source = new MemoryAssetSource();
-    await source.write("x.png.parts/a.tile", bytes("grass"));
-    await using harness = await syncHarness({
-      handlers: [tileHandler()],
-      source
-    });
+    await using harness = await tilesHarness({ "x.png.parts/a.tile": "grass" });
 
     const report = (await harness.reconciler.reconcile()).unwrap();
 
@@ -193,22 +161,25 @@ describe("Reconciler — part files", () => {
 });
 
 describe("CatalogFolders — part files", () => {
-  test("lists no parts folder", async() => {
-    await using harness = await syncHarness({
-      handlers: [tileHandler()]
-    });
-    const catalog = new CatalogProjection({ projector: harness.projector });
-    const folders = new CatalogFolders({
-      source: harness.source,
-      catalog,
-      flush: () => harness.flush(),
-      kinds: harness.kinds
-    });
+  test("lists no parts folder of the kinds it is given", async() => {
+    await using harness = await tilesHarness();
     await tilesAsset(harness, "maps/w.tiles");
+    const cases = [
+      { kinds: harness.kinds, expected: ["maps"] },
+      { kinds: undefined, expected: ["maps", "maps/w.tiles.parts"] }
+    ];
+    for (const { kinds, expected } of cases) {
+      const folders = new CatalogFolders({
+        source: harness.source,
+        catalog: new CatalogProjection({ projector: harness.projector }),
+        flush: () => harness.flush(),
+        kinds
+      });
 
-    await folders.refresh();
+      await folders.refresh();
 
-    assert.deepEqual(folders.toJSON(), ["maps"]);
-    folders.close();
+      assert.deepEqual(folders.toJSON(), expected);
+      folders.close();
+    }
   });
 });

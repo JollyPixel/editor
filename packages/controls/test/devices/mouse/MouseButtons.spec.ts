@@ -1,244 +1,118 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
-  beforeEach,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { Mouse } from "../../../src/index.ts";
-import { MouseEventButton } from "../../../src/devices/mouse/Mouse.class.ts";
-import {
-  createConnectedMouseFixture,
-  MouseCanvasAdapter,
-  MouseDocumentAdapter
-} from "./Mouse.fixture.ts";
+import { createConnectedMouseFixture } from "./Mouse.fixture.ts";
 
 describe("Controls.Mouse buttons", () => {
-  let mouse: Mouse;
-  let canvas: MouseCanvasAdapter;
-  let documentAdapter: MouseDocumentAdapter;
+  test("a press and release publish once each, by name, index and sentinel", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    function states() {
+      mouse.update();
+      const { isDown, wasJustPressed, wasJustReleased } = mouse.buttonState("right");
+      assert.deepEqual(
+        [mouse.isDown("right"), mouse.wasJustPressed(2), mouse.wasJustReleased("ANY")],
+        [isDown, wasJustPressed, wasJustReleased]
+      );
+      assert.deepEqual([mouse.isDown("ANY"), mouse.isDown("NONE")], [isDown, !isDown]);
 
-  beforeEach(() => {
-    ({
-      mouse,
-      canvas,
-      documentAdapter
-    } = createConnectedMouseFixture());
+      return [isDown, wasJustPressed, wasJustReleased, mouse.wasActive];
+    }
+
+    assert.deepEqual(states(), [false, false, false, false]);
+    canvas.dispatchMouseEvent("mousedown", { button: 2 });
+    assert.deepEqual(states(), [true, true, false, true]);
+    assert.equal(mouse.isDown("left"), false);
+    assert.deepEqual(states(), [true, false, false, true]);
+    canvas.dispatchMouseEvent("mouseup", { button: 2 });
+    assert.deepEqual(states(), [false, false, true, true]);
+    assert.deepEqual(states(), [false, false, false, false]);
   });
 
-  afterEach(() => {
-    mouse.disconnect();
+  test("a double click is a one-update pulse, and an unknown button is ignored", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    canvas.dispatchMouseEvent("dblclick");
+    canvas.dispatchMouseEvent("dblclick", { button: 7 });
+    canvas.dispatchMouseEvent("mousedown", { button: 7 });
+
+    mouse.update();
+    assert.equal(mouse.buttonState("left").doubleClicked, true);
+    assert.equal(mouse.isDown("ANY"), false);
+    mouse.update();
+    assert.equal(mouse.buttonState("left").doubleClicked, false);
   });
 
-  test("isDown resolves a named button, and handles ANY / NONE", () => {
-    assert.strictEqual(mouse.isDown("left"), false);
-    assert.strictEqual(mouse.isDown("NONE"), true);
-    assert.strictEqual(mouse.isDown("ANY"), false);
+  test("emits each event, prevents its default and focuses the canvas", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    const events: unknown[] = [];
+    mouse.on("down", (event) => events.push(event));
+    mouse.on("move", (event) => events.push(event));
+    mouse.on("up", (event) => events.push(event));
 
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
+    const dispatched = (["mousedown", "mousemove", "mouseup"] as const)
+      .map((type) => canvas.dispatchMouseEvent(type));
 
-    assert.strictEqual(mouse.isDown("left"), true);
-    assert.strictEqual(mouse.isDown(MouseEventButton.left), true);
-    assert.strictEqual(mouse.isDown("ANY"), true);
-    assert.strictEqual(mouse.isDown("NONE"), false);
+    assert.deepEqual(events, dispatched);
+    assert.ok(dispatched.every((event) => event.defaultPrevented));
+    assert.equal(canvas.focus.mock.callCount(), 1);
   });
 
-  test("wasJustPressed / wasJustReleased resolve a named button, and handle ANY / NONE", () => {
-    assert.strictEqual(mouse.wasJustPressed("NONE"), true);
-
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    mouse.update();
-    assert.strictEqual(mouse.wasJustPressed("left"), true);
-    assert.strictEqual(mouse.wasJustPressed("ANY"), true);
-    assert.strictEqual(mouse.wasJustPressed("NONE"), false);
-
-    canvas.dispatchMouseEvent("mouseup", { button: MouseEventButton.left });
-    mouse.update();
-    assert.strictEqual(mouse.wasJustReleased("left"), true);
-  });
-
-  test("preserves a complete click that occurs between input samples", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    canvas.dispatchMouseEvent("mouseup", { button: MouseEventButton.left });
-
-    mouse.update();
-
-    assert.strictEqual(mouse.wasJustPressed("left"), true);
-    assert.strictEqual(mouse.wasJustReleased("left"), true);
-
-    mouse.update();
-
-    assert.strictEqual(mouse.wasJustPressed("left"), false);
-    assert.strictEqual(mouse.wasJustReleased("left"), false);
-
-    mouse.publish("frame");
-
-    assert.strictEqual(mouse.wasJustPressed("left"), true);
-    assert.strictEqual(mouse.wasJustReleased("left"), true);
-
-    mouse.publish("frame");
-
-    assert.strictEqual(mouse.wasJustPressed("left"), false);
-    assert.strictEqual(mouse.wasJustReleased("left"), false);
-  });
-
-  test("publishes transitions accumulated across several input samples", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    mouse.update();
-    mouse.update();
-
-    assert.strictEqual(mouse.wasJustPressed("left"), false);
-
-    mouse.publish("frame");
-
-    assert.strictEqual(mouse.wasJustPressed("left"), true);
-  });
-
-  test("should handle mouse down event", () => {
-    const downEvents: MouseEvent[] = [];
-    mouse.on("down", (event) => {
-      downEvents.push(event);
-    });
-
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-
-    assert.strictEqual(downEvents.length, 1);
-    assert.strictEqual(mouse.isDown(MouseEventButton.left), true);
-    assert.strictEqual(canvas.focus.mock.calls.length, 1);
-  });
-
-  test("should handle mouse up event", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-
-    const upEvents: MouseEvent[] = [];
-    mouse.on("up", (event) => {
-      upEvents.push(event);
-    });
-
-    canvas.dispatchMouseEvent("mouseup", { button: MouseEventButton.left });
-
-    assert.strictEqual(upEvents.length, 1);
-    assert.strictEqual(mouse.isDown(MouseEventButton.left), false);
-  });
-
-  test("should handle double click event", () => {
-    canvas.dispatchMouseEvent("dblclick", { button: MouseEventButton.left });
-    mouse.update();
-
-    assert.strictEqual(
-      mouse.buttonState(MouseEventButton.left).doubleClicked,
-      true
-    );
-  });
-
-  test("doubleClicked is a one-frame pulse, not a permanent latch", () => {
-    canvas.dispatchMouseEvent("dblclick", { button: MouseEventButton.left });
-    mouse.update();
-    assert.strictEqual(
-      mouse.buttonState(MouseEventButton.left).doubleClicked,
-      true
-    );
-
-    mouse.update();
-
-    assert.strictEqual(
-      mouse.buttonState(MouseEventButton.left).doubleClicked,
-      false
-    );
-  });
-
-  test("should update button states correctly", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    mouse.update();
-
-    assert.strictEqual(mouse.buttonState(MouseEventButton.left).isDown, true);
-    assert.strictEqual(
-      mouse.buttonState(MouseEventButton.left).wasJustPressed,
-      true
-    );
-    assert.strictEqual(mouse.wasActive, true);
-
-    mouse.update();
-
-    assert.strictEqual(
-      mouse.buttonState(MouseEventButton.left).wasJustPressed,
-      false
-    );
-    assert.strictEqual(mouse.buttonState(MouseEventButton.left).isDown, true);
-
-    canvas.dispatchMouseEvent("mouseup", { button: MouseEventButton.left });
-    mouse.update();
-
-    assert.strictEqual(mouse.buttonState(MouseEventButton.left).isDown, false);
-    assert.strictEqual(
-      mouse.buttonState(MouseEventButton.left).wasJustReleased,
-      true
-    );
-  });
-
-  test("tracks a button index outside the seven known ones as not pressed", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: 9 });
-    mouse.update();
-
-    assert.strictEqual(mouse.isDown(9), false);
-    assert.strictEqual(mouse.isDown("ANY"), false);
-  });
-
-  test("should handle multiple buttons pressed simultaneously", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.right });
-    mouse.update();
-
-    assert.strictEqual(mouse.buttonState(MouseEventButton.left).isDown, true);
-    assert.strictEqual(mouse.buttonState(MouseEventButton.right).isDown, true);
-  });
-
-  test("releases a button let go of outside the canvas", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.middle });
-    mouse.update();
-
-    assert.strictEqual(mouse.isDown("middle"), true);
-
-    documentAdapter.dispatchMouseEvent("mouseup", {
-      button: MouseEventButton.middle
-    });
-    mouse.update();
-
-    assert.strictEqual(mouse.isDown("middle"), false);
-    assert.strictEqual(mouse.wasJustReleased("middle"), true);
-  });
-
-  test("handles a canvas event once, however far it bubbles", () => {
+  test("releases a button outside the canvas, and handles a bubbling event once", () => {
+    const { mouse, canvas, documentAdapter } = createConnectedMouseFixture();
     const events: string[] = [];
+    mouse.on("move", () => events.push("move"));
     mouse.on("up", () => events.push("up"));
 
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
-    const event = canvas.dispatchMouseEvent("mouseup", {
-      button: MouseEventButton.left
-    });
-    documentAdapter.replay("mouseup", event);
+    canvas.dispatchMouseEvent("mousedown");
+    documentAdapter.dispatch("mousemove", canvas.dispatchMouseEvent("mousemove"));
+    documentAdapter.dispatch("mouseup", canvas.dispatchMouseEvent("mouseup"));
+    assert.deepEqual(events, ["move", "up"]);
 
-    assert.deepStrictEqual(events, ["up"]);
+    canvas.dispatchMouseEvent("mousedown", { button: 1 });
+    documentAdapter.dispatch("mouseup", { button: 0 });
+    documentAdapter.dispatch("mouseup", { button: 1 });
+    mouse.update();
+    assert.equal(mouse.isDown("middle"), false);
+    assert.equal(mouse.wasJustReleased("middle"), true);
+    assert.deepEqual(events, ["move", "up", "up"]);
   });
 
-  test("a full press/release cycle still publishes every transition", () => {
-    canvas.dispatchMouseEvent("mousedown", { button: MouseEventButton.left });
+  test("reset() drops buttons, pending edges, motion, scroll and hovering", () => {
+    const { mouse, canvas } = createConnectedMouseFixture();
+    canvas.dispatchMouseEvent("mousemove", { clientX: 50, clientY: 60 });
     mouse.update();
-    assert.strictEqual(mouse.isDown("left"), true);
-    assert.strictEqual(mouse.wasJustPressed("left"), true);
+    canvas.dispatchMouseEvent("mousedown");
+    canvas.dispatchMouseEvent("mousemove", { clientX: 100, clientY: 200 });
+    canvas.dispatchWheelEvent({ wheelDeltaY: 120 });
 
+    mouse.reset();
     mouse.update();
-    assert.strictEqual(mouse.wasJustPressed("left"), false);
 
-    canvas.dispatchMouseEvent("mouseup", { button: MouseEventButton.left });
-    mouse.update();
-    assert.strictEqual(mouse.wasJustReleased("left"), true);
+    assert.equal(mouse.isDown("ANY"), false);
+    assert.equal(mouse.wasJustPressed("left"), false);
+    assert.deepEqual(mouse.position, { x: 0, y: 0 });
+    assert.equal(mouse.isMoving(), false);
+    assert.equal(mouse.isScrolling(), false);
+    assert.equal(mouse.hovering, false);
+  });
 
+  test("disconnect() stops listening to the canvas and the document", () => {
+    const { mouse, canvas, changePointerLock } = createConnectedMouseFixture();
+    const states: string[] = [];
+    mouse.on("lockStateChange", (state) => states.push(state));
+    mouse.disconnect();
+
+    canvas.dispatchMouseEvent("mousedown");
+    canvas.dispatchMouseEvent("mousemove", { clientX: 10, clientY: 10 });
+    changePointerLock(canvas);
     mouse.update();
-    assert.strictEqual(mouse.wasJustReleased("left"), false);
-    assert.strictEqual(mouse.wasActive, false);
+
+    assert.equal(mouse.isDown("ANY"), false);
+    assert.equal(mouse.isMoving(), false);
+    assert.deepEqual(states, []);
   });
 });

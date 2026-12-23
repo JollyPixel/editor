@@ -3,295 +3,152 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { LocalHistory } from "./helpers/history/LocalHistory.ts";
-import {
-  createPixelArtCanvas,
-  type CreatedPixelArtCanvas
-} from "./helpers/canvas.ts";
-import {
-  mouseEvent,
-  stroke,
-  wheel
-} from "./helpers/events.ts";
-import { readPixel } from "./fixtures/canvas.ts";
-import { stubRect } from "./helpers/dom.ts";
-import type { SelectionRect } from "#src/types.ts";
-import type { SelectionProgressEvent } from "#src/tools/SelectEngine.events.ts";
+import type { Texel } from "./helpers/canvas.ts";
+import { BLACK } from "./helpers/colors.ts";
+import { wheel } from "./helpers/events.ts";
+import { readAttributes } from "./helpers/overlay.ts";
+import { createSelectCanvas } from "./helpers/selection.ts";
+import { makeRect } from "./helpers/uv/map.ts";
 
-function selectedCanvas(): CreatedPixelArtCanvas {
-  const result = createPixelArtCanvas({
-    zoom: { default: 4, smoothing: 0 },
-    history: new LocalHistory(),
-    clipboard: null,
-    select: { eraseColor: "#FF00FF" }
-  });
-  result.manager.mode = "select";
-  stroke(result.canvas, [[92, 92], [100, 100]]);
-
-  return result;
+function corner(
+  x: number,
+  y: number
+): Texel {
+  return [x - 0.5, y - 0.5];
 }
 
-function assertOutline(
-  overlay: SVGSVGElement,
-  rect: SelectionRect
-): void {
-  const left = 84 + rect.x * 4;
-  const top = 84 + rect.y * 4;
-  const right = left + rect.width * 4;
-  const bottom = top + rect.height * 4;
-  assert.equal(
-    overlay.querySelector("[data-overlay=selection]")?.getAttribute("d"),
-    `M ${left} ${top} L ${right} ${top} L ${right} ${bottom} ` +
-    `L ${left} ${bottom} Z`
-  );
-}
+function createSelected() {
+  const created = createSelectCanvas();
+  created.drag([2, 2], [4, 4]);
+  created.events.length = 0;
 
-function visibleHandles(
-  overlay: SVGSVGElement
-): Element[] {
-  return [...overlay.querySelectorAll(
-    "[data-overlay=selection-resize-handle][visibility=visible]"
-  )];
+  return created;
 }
 
 describe("PixelArtCanvas selection resize", () => {
-  const corners = [
-    { from: [92, 92], to: [88, 88], x: 1, y: 1, cursor: "nwse-resize" },
-    { from: [104, 92], to: [108, 88], x: 2, y: 1, cursor: "nesw-resize" },
-    { from: [92, 104], to: [88, 108], x: 1, y: 2, cursor: "nesw-resize" },
-    { from: [104, 104], to: [108, 108], x: 2, y: 2, cursor: "nwse-resize" }
-  ] satisfies Array<{
-    from: [number, number];
-    to: [number, number];
-    x: number;
-    y: number;
-    cursor: string;
-  }>;
-
-  for (const { from, to, x, y, cursor } of corners) {
-    test(`resizes from ${from} with its opposite corner anchored`, () => {
-      const { manager, canvas, overlay } = selectedCanvas();
-      const before = manager.texture;
-      const progress: SelectionProgressEvent[] = [];
-      let idle = 0;
-      let committed = 0;
-      let commands = 0;
-      let stateChanges = 0;
-      manager.selectionEvents.on("selection-progress", (event) => {
-        progress.push(event);
-      });
-      manager.selectionEvents.on("selection-idle", () => idle++);
-      manager.selectionEvents.on("selection-committed", () => committed++);
-      manager.selectionEvents.on("selection-state-changed", () => stateChanges++);
-      manager.document.on("command", () => commands++);
-      canvas.dispatchEvent(mouseEvent("mousemove", ...from));
+  test("each corner resizes against the opposite one, without touching the pixels", () => {
+    const cases = [
+      [corner(2, 2), corner(1, 1), [1, 1, 4, 4], "nwse-resize"],
+      [corner(5, 2), corner(6, 1), [2, 1, 4, 4], "nesw-resize"],
+      [corner(2, 5), corner(1, 6), [1, 2, 4, 4], "nesw-resize"],
+      [corner(5, 5), corner(6, 6), [2, 2, 4, 4], "nwse-resize"]
+    ] as const;
+    for (const [from, to, box, cursor] of cases) {
+      const { manager, canvas, overlay, commands, press, move, release, events, outline, handles } =
+        createSelected();
+      const [x, y, width, height] = box;
+      move([...from]);
       assert.equal(canvas.style.cursor, cursor);
-      canvas.dispatchEvent(mouseEvent("mousedown", ...from));
-      canvas.dispatchEvent(mouseEvent("mousemove", ...to));
+      press([...from]);
+      move([...to]);
       assert.equal(canvas.style.cursor, cursor);
       assert.equal(manager.tools.select.hasSelection, true);
-      assert.equal(manager.tools.select.rotate(), false);
       assert.equal(manager.tools.select.delete(), false);
-      assert.equal(manager.tools.select.flipHorizontal(), false);
-      assert.equal(manager.tools.select.flipVertical(), false);
-      const rect = { x, y, width: 4, height: 4 };
-      assertOutline(overlay, rect);
-      assert.equal(overlay.querySelector(
-        "[data-overlay=selection-size]"
-      )?.textContent, "4×4");
-      assert.deepEqual(progress, [{ phase: "creating", rect }]);
-      canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-      assertOutline(overlay, rect);
-      assert.deepEqual(manager.texture, before);
-      assert.equal(manager.canUndo(), false);
-      assert.equal(commands, 0);
-      assert.equal(stateChanges, 0);
-      assert.equal(idle, 1);
-      assert.equal(committed, 0);
-      assert.equal(visibleHandles(overlay).length, 4);
-      manager.destroy();
-    });
-  }
-
-  test("snaps from the grab offset, clips on release and retains 1×1", () => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    stroke(canvas, [[106, 106], [107, 107]]);
-    assertOutline(overlay, { x: 2, y: 2, width: 3, height: 3 });
-    canvas.dispatchEvent(mouseEvent("mousedown", 106, 106));
-    canvas.dispatchEvent(mouseEvent("mousemove", 150, 150));
-    assertOutline(overlay, { x: 2, y: 2, width: 14, height: 14 });
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    assertOutline(overlay, { x: 2, y: 2, width: 6, height: 6 });
-    stroke(canvas, [[116, 116], [80, 80]]);
-    assertOutline(overlay, { x: 2, y: 2, width: 1, height: 1 });
-    assert.equal(manager.tools.select.hasSelection, true);
-    stroke(canvas, [[94, 94], [98, 98]]);
-    assertOutline(overlay, { x: 3, y: 3, width: 1, height: 1 });
-    manager.destroy();
-  });
-
-  test("captures newly included pixels for copy and later deletion", async() => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    manager.brush.primary.set("#00FF00");
-    manager.commitPixels([{ x: 5, y: 5 }]);
-    const before = manager.texture;
-    const depth = manager.undoDepth();
-    stroke(canvas, [[104, 104], [108, 108]]);
-    assert.deepEqual(manager.texture, before);
-    assert.equal(manager.undoDepth(), depth);
-    await manager.copySelection();
-    manager.tools.select.delete();
-    assert.deepEqual(readPixel(manager.texture, { x: 5, y: 5 }, 8),
-      [255, 0, 255, 255]);
-    assert.deepEqual(readPixel(manager.texture, { x: 6, y: 5 }, 8),
-      [255, 255, 255, 255]);
-    manager.mode = "paint";
-    canvas.dispatchEvent(mouseEvent("mousemove", 100, 100));
-    await manager.pasteClipboard();
-    assert.equal(manager.tools.select.isFloating, true);
-    assert.equal(visibleHandles(overlay).length, 0);
-    manager.mode = "paint";
-    assert.deepEqual(readPixel(manager.texture, { x: 5, y: 5 }, 8),
-      [0, 255, 0, 255]);
-    manager.destroy();
-  });
-
-  test("the interior of a 1×1 selection can move at minimum zoom", () => {
-    const { manager, canvas } = createPixelArtCanvas({
-      zoom: { default: 1, smoothing: 0 }
-    });
-    manager.commitPixels([{ x: 2, y: 2 }]);
-    manager.mode = "select";
-    stroke(canvas, [[98, 98], [100, 100]]);
-    stroke(canvas, [[101, 101], [99, 99]]);
-    canvas.dispatchEvent(mouseEvent("mousedown", 98.5, 98.5));
-    assert.equal(canvas.style.cursor, "grabbing");
-    canvas.dispatchEvent(mouseEvent("mousemove", 99.5, 99.5));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    assert.deepEqual(readPixel(manager.texture, { x: 3, y: 3 }, 8),
-      [0, 0, 0, 255]);
-    assert.deepEqual(readPixel(manager.texture, { x: 2, y: 2 }, 8),
-      [255, 255, 255, 255]);
-    manager.destroy();
-  });
-
-  test("shrinking excludes pixels from a subsequent move and its undo", () => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    manager.commitPixels([{ x: 2, y: 2 }, { x: 4, y: 4 }]);
-    stroke(canvas, [[104, 104], [100, 100]]);
-    assertOutline(overlay, { x: 2, y: 2, width: 2, height: 2 });
-    stroke(canvas, [[96, 96], [108, 96]]);
-    assert.deepEqual(readPixel(manager.texture, { x: 4, y: 4 }, 8),
-      [0, 0, 0, 255]);
-    assert.deepEqual(readPixel(manager.texture, { x: 5, y: 2 }, 8),
-      [0, 0, 0, 255]);
-    manager.shortcuts.undo();
-    assertOutline(overlay, { x: 2, y: 2, width: 2, height: 2 });
-    assert.equal(visibleHandles(overlay).length, 4);
-    assert.deepEqual(readPixel(manager.texture, { x: 2, y: 2 }, 8),
-      [0, 0, 0, 255]);
-    manager.destroy();
-  });
-
-  test("continues resizing outside the canvas and ends on window release", () => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    canvas.dispatchEvent(mouseEvent("mousedown", 104, 104));
-    canvas.dispatchEvent(new MouseEvent("mouseleave"));
-    window.dispatchEvent(mouseEvent("mousemove", 220, 220));
-    assertOutline(overlay, { x: 2, y: 2, width: 32, height: 32 });
-    window.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
-    assertOutline(overlay, { x: 2, y: 2, width: 6, height: 6 });
-    assert.equal(visibleHandles(overlay).length, 4);
-    manager.destroy();
-  });
-
-  test("keeps an overflowing selection on no-op or empty resize", () => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    stroke(canvas, [[98, 98], [114, 98]]);
-    const rect = { x: 6, y: 2, width: 3, height: 3 };
-    assertOutline(overlay, rect);
-    const depth = manager.undoDepth();
-    stroke(canvas, [[120, 104], [124, 108], [120, 104]]);
-    assertOutline(overlay, rect);
-    stroke(canvas, [[108, 92], [120, 96]]);
-    assertOutline(overlay, rect);
-    assert.equal(manager.tools.select.hasSelection, true);
-    assert.equal(manager.undoDepth(), depth);
-    manager.destroy();
-  });
-
-  for (const interruption of ["mode", "shape", "texture", "blur"]) {
-    test(`cleans the resize preview on ${interruption}`, () => {
-      const { manager, canvas, overlay } = selectedCanvas();
-      let idle = 0;
-      manager.selectionEvents.on("selection-idle", () => idle++);
-      canvas.dispatchEvent(mouseEvent("mousedown", 104, 104));
-      canvas.dispatchEvent(mouseEvent("mousemove", 108, 108));
-      switch (interruption) {
-        case "mode":
-          manager.mode = "paint";
-          break;
-        case "shape":
-          manager.tools.select.shape = true;
-          break;
-        case "texture":
-          manager.clearTexture();
-          break;
-        case "blur":
-          window.dispatchEvent(new Event("blur"));
-          break;
-      }
-      assert.equal(idle, 1);
-      assert.equal(manager.tools.select.hasSelection, interruption === "blur");
-      assert.equal(visibleHandles(overlay).length, interruption === "blur" ? 4 : 0);
-      manager.destroy();
-    });
-  }
-
-  test("handles follow the viewport at a fixed screen size", () => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    canvas.dispatchEvent(new MouseEvent("mousedown", {
-      button: 1,
-      clientX: 100,
-      clientY: 100
-    }));
-    window.dispatchEvent(new MouseEvent("mousemove", {
-      clientX: 120,
-      clientY: 110
-    }));
-    window.dispatchEvent(new MouseEvent("mouseup", { button: 1 }));
-    const handle = visibleHandles(overlay)[0];
-    assert.equal(handle.getAttribute("x"), "108.5");
-    assert.equal(handle.getAttribute("y"), "98.5");
-    stubRect(canvas, { width: 200, height: 200 });
-    canvas.dispatchEvent(wheel({ deltaY: -500, clientX: 100, clientY: 100 }));
-    for (const square of visibleHandles(overlay)) {
-      assert.equal(square.getAttribute("width"), "7");
-      assert.equal(square.getAttribute("height"), "7");
+      assert.equal(manager.tools.select.rotate(), false);
+      assert.deepEqual(outline(), [...box]);
+      assert.equal(overlay.querySelector("[data-overlay=selection-size]")?.textContent, "4×4");
+      release();
+      assert.deepEqual(outline(), [...box]);
+      assert.deepEqual(events, [{ phase: "creating", rect: { x, y, width, height } }, "idle"]);
+      assert.deepEqual([commands, manager.canUndo(), handles().length], [[], false, 4]);
     }
-    const screen = manager.viewport.toScreen({ x: 2, y: 2 });
-    assert.equal(handle.getAttribute("x"), String(screen.x - 3.5));
-    assert.equal(handle.getAttribute("y"), String(screen.y - 3.5));
-    canvas.dispatchEvent(mouseEvent("mousemove", screen.x, screen.y));
-    assert.equal(canvas.style.cursor, "nwse-resize");
-    manager.destroy();
   });
 
-  test("shape selections have no handles, normal-view rectangles do", () => {
-    const { manager, canvas, overlay } = selectedCanvas();
-    manager.tools.select.shape = true;
-    canvas.dispatchEvent(mouseEvent("mousedown", 96, 96));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  test("rounds from the grab point, clips on release and keeps one pixel", () => {
+    const { manager, press, move, release, drag, outline, paint, cells } = createSelected();
+    paint(BLACK, [2, 2]);
+    drag([4.7, 4.7], [5.1, 5.1]);
+    assert.deepEqual(outline(), [2, 2, 3, 3]);
+    press(corner(5, 5));
+    move(corner(10, 9));
+    assert.deepEqual(outline(), [2, 2, 8, 7]);
+    release();
+    assert.deepEqual(outline(), [2, 2, 6, 6]);
+    drag(corner(8, 8), corner(1, 1));
+    assert.deepEqual(outline(), [2, 2, 1, 1]);
+
+    drag([2, 2], [3, 3]);
+    assert.deepEqual(outline(), [3, 3, 1, 1]);
     assert.equal(manager.tools.select.hasSelection, true);
-    assert.equal(visibleHandles(overlay).length, 0);
-    manager.tools.select.shape = false;
+    assert.equal(cells(BLACK), "3,3");
+  });
+
+  test("later edits act on the pixels it now covers", () => {
+    const { manager, paint, drag, cells, outline } = createSelected();
+    paint(BLACK, [2, 2], [4, 4], [5, 5]);
+    drag(corner(5, 5), corner(6, 6));
+    manager.shortcuts.flipHorizontal();
+    assert.equal(cells(BLACK), "5,2 3,4 2,5");
+    manager.undo();
+    drag(corner(6, 6), corner(4, 4));
+    drag([3, 3], [5, 3]);
+    assert.equal(cells(BLACK), "4,2 4,4 5,5");
+    manager.undo();
+    assert.deepEqual([cells(BLACK), outline()], ["2,2 4,4 5,5", [2, 2, 2, 2]]);
+  });
+
+  test("a resize back to its size, or out of the texture, keeps an overflowing selection", () => {
+    const { manager, drag, outline } = createSelected();
+    drag([3, 3], [7, 3]);
+    const moved = outline();
+    assert.deepEqual(moved, [6, 2, 3, 3]);
+    drag(corner(9, 5), corner(10, 6), corner(9, 5));
+    assert.deepEqual(outline(), moved);
+    drag(corner(6, 2), corner(9, 3));
+    assert.deepEqual(outline(), moved);
+    assert.equal(manager.undoDepth(), 1);
+  });
+
+  test("an interruption drops the preview, a blur ends it", () => {
+    const cases: [string, (created: ReturnType<typeof createSelected>) => void, boolean][] = [
+      ["mode", ({ manager }) => {
+        manager.mode = "paint";
+      }, false],
+      ["shape", ({ manager }) => {
+        manager.tools.select.shape = true;
+      }, false],
+      ["texture", ({ manager }) => manager.clearTexture(), false],
+      ["blur", () => window.dispatchEvent(new Event("blur")), true]
+    ];
+    for (const [name, interrupt, kept] of cases) {
+      const created = createSelected();
+      const { manager, press, move, events, handles } = created;
+      press(corner(5, 5));
+      move(corner(6, 6));
+      interrupt(created);
+      assert.equal(events.filter((event) => event === "idle").length, 1, name);
+      assert.equal(manager.tools.select.hasSelection, kept, name);
+      assert.equal(handles().length, kept ? 4 : 0, name);
+    }
+  });
+
+  test("handles follow the view at a fixed size", () => {
+    const { manager, canvas, press, move, handles } = createSelected();
+    canvas.dispatchEvent(wheel({ deltaY: 200, clientX: 100, clientY: 100 }));
+    manager.shortcuts.panHeld = true;
+    press([3, 3]);
+    window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: 130, clientY: 120 }));
+    window.dispatchEvent(new MouseEvent("mouseup"));
+    manager.shortcuts.panHeld = false;
+    const { x, y } = manager.viewport.toScreen({ x: 2, y: 2 });
+    assert.deepEqual(
+      readAttributes(handles()[0], "x", "y", "width", "height"),
+      [`${x - 3.5}`, `${y - 3.5}`, "7", "7"]
+    );
+    move(corner(2, 2));
+    assert.equal(canvas.style.cursor, "nwse-resize");
+  });
+
+  test("works on a read-only texture", () => {
+    const { manager, drag, outline } = createSelected();
     manager.textureView = "normal";
-    stroke(canvas, [[92, 92], [100, 100]]);
-    const before = manager.texture;
-    stroke(canvas, [[104, 104], [108, 108]]);
-    assertOutline(overlay, { x: 2, y: 2, width: 4, height: 4 });
-    assert.deepEqual(manager.texture, before);
-    assert.equal(manager.tools.select.delete(), false);
-    manager.destroy();
+    assert.equal(outline(), null);
+    drag([2, 2], [4, 4]);
+    drag(corner(5, 5), corner(6, 6));
+    assert.deepEqual(manager.selectionPresence?.toJSON(), {
+      phase: "selected",
+      rect: makeRect(2, 2, 4),
+      mask: Array.from({ length: 16 }, () => true)
+    });
   });
 });

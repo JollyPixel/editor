@@ -5,149 +5,102 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { Window } from "happy-dom";
-
 // Import Internal Dependencies
 import {
   InvalidKeyChordError,
-  isApplePlatform,
   KeyBindings,
   KeyBindingSettings,
-  KeyChordConflictError,
-  type KeyBindingDefaults,
-  type KeyBindingMap
+  KeyChordConflictError
 } from "../../../../src/index.ts";
+import {
+  createKeyEvent,
+  MOD
+} from "../../../helpers/dom.ts";
 
-// CONSTANTS
-const kWindow = new Window();
-const kDefaults = {
-  undo: "Mod+z",
-  redo: ["Mod+y", "Mod+Shift+z"],
-  copy: "Mod+c"
-} as const satisfies KeyBindingDefaults<string>;
-const kMod = isApplePlatform() ?
-  { metaKey: true } :
-  { ctrlKey: true };
-
-function keydown(
-  letter: string
-): KeyboardEvent {
-  return new kWindow.KeyboardEvent("keydown", {
-    cancelable: true,
-    code: `Key${letter.toUpperCase()}`,
-    key: letter,
-    ...kMod
-  }) as unknown as KeyboardEvent;
-}
-
-function load(
-  overrides: unknown = {}
+function createSettings(
+  overrides?: unknown
 ) {
-  const warnings: string[] = [];
+  const dropped: string[] = [];
   const settings = new KeyBindingSettings({
-    defaults: kDefaults,
+    defaults: {
+      undo: "Mod+z",
+      redo: ["Mod+y", "Mod+Shift+z"],
+      copy: "Mod+c"
+    },
     overrides,
-    onDropped: (message) => warnings.push(message)
+    onDropped: (message) => dropped.push(message)
   });
+  const changes: unknown[] = [];
+  settings.on("change", (keyBindings) => changes.push(keyBindings.overrides));
 
   return {
     settings,
-    warnings
+    dropped,
+    changes
   };
 }
 
 describe("Controls.KeyBindingSettings", () => {
   test("starts from the overrides and reports each dropped entry", () => {
-    const { settings, warnings } = load({
-      undo: ["Mod+u"],
-      jump: "j"
-    });
+    const { settings, dropped } = createSettings({ undo: ["Mod+u"], jump: "j" });
 
-    assert.deepEqual(warnings, [
-      "Dropped the stored keybinding \"jump\": unknown action"
-    ]);
+    assert.deepEqual(dropped, ["Dropped the stored keybinding \"jump\": unknown action"]);
     assert.deepEqual(settings.chordsBoundTo("undo"), ["Mod+u"]);
+    assert.deepEqual(createSettings().dropped, []);
   });
 
   test("a rejected assign leaves the bindings unchanged and emits nothing", () => {
-    const { settings } = load();
-    const keyBindings = settings.keyBindings;
-    let changes = 0;
-    settings.on("change", () => changes++);
+    const { settings, changes } = createSettings();
+    const { keyBindings } = settings;
 
-    assert.throws(
-      () => settings.assign("copy", ["Mod+z"]),
-      KeyChordConflictError
-    );
-    assert.throws(
-      () => settings.assign("copy", ["ctrl+c"]),
-      InvalidKeyChordError
-    );
+    assert.throws(() => settings.assign("copy", ["Mod+z"]), KeyChordConflictError);
+    assert.throws(() => settings.assign("copy", ["ctrl+c"]), InvalidKeyChordError);
 
     assert.equal(settings.keyBindings, keyBindings);
-    assert.equal(changes, 0);
+    assert.deepEqual(changes, []);
   });
 
-  test("load() swaps two chords in a single change", () => {
-    const { settings } = load();
-    const received: KeyBindingMap<keyof typeof kDefaults>[] = [];
-    settings.on("change", (keyBindings) => received.push(keyBindings));
+  test("assign() and reset() emit the new map", () => {
+    const { settings, changes } = createSettings({ undo: ["Mod+u"] });
 
-    settings.load({
-      undo: ["Mod+c"],
-      copy: ["Mod+z"]
-    });
-
-    assert.equal(received.length, 1);
-    assert.deepEqual(settings.chordsBoundTo("undo"), ["Mod+c"]);
-    assert.deepEqual(settings.chordsBoundTo("copy"), ["Mod+z"]);
-  });
-
-  test("load() of the current bindings emits nothing", () => {
-    const { settings } = load({ undo: ["Mod+u"] });
-    let changes = 0;
-    settings.on("change", () => changes++);
-
-    settings.load({
-      undo: ["Mod+u"],
-      redo: ["Mod+y", "Mod+Shift+z"]
-    });
-
-    assert.equal(changes, 0);
-  });
-
-  test("emits the new map on every change", () => {
-    const { settings } = load({ undo: ["Mod+u"] });
-    const received: KeyBindingMap<keyof typeof kDefaults>[] = [];
-    settings.on("change", (keyBindings) => received.push(keyBindings));
-
-    settings.assign("undo", ["Mod+j"]);
+    settings.assign("copy", ["Mod+j"]);
+    settings.reset("undo");
     settings.reset();
 
-    assert.equal(received.length, 2);
-    assert.equal(received[1], settings.keyBindings);
-    assert.deepEqual(received[0].chordsBoundTo("undo").map(String), ["Mod+j"]);
-    assert.deepEqual(received[1].chordsBoundTo("undo").map(String), ["Mod+z"]);
+    assert.deepEqual(changes, [
+      { undo: ["Mod+u"], copy: ["Mod+j"] },
+      { copy: ["Mod+j"] },
+      {}
+    ]);
+    assert.deepEqual(settings.keyBindings.overrides, {});
+  });
+
+  test("load() emits one change for a swap and none for the current bindings", () => {
+    const { settings, changes } = createSettings();
+    const swapped = { undo: ["Mod+c"], copy: ["Mod+z"] };
+
+    settings.load({ redo: ["Mod+y", "Mod+Shift+z"] });
+    assert.deepEqual(changes, []);
+    settings.load(swapped);
+    settings.load(swapped);
+    assert.deepEqual(changes, [swapped]);
   });
 
   test("bind() routes the current chords and follows changes until released", () => {
-    const { settings } = load({ undo: ["Mod+u"] });
+    const { settings } = createSettings({ undo: ["Mod+u"] });
     const bindings = new KeyBindings();
-    const calls: string[] = [];
-    const release = settings.bind(bindings, {
-      undo: () => {
-        calls.push("undo");
-      }
-    });
+    function dispatch(letter: string) {
+      return bindings.dispatch(
+        createKeyEvent("keydown", { code: `Key${letter.toUpperCase()}`, key: letter, ...MOD })
+      );
+    }
+    const release = settings.bind(bindings, { undo: () => undefined });
 
-    bindings.dispatch(keydown("u"));
+    assert.deepEqual(["u", "j"].map(dispatch), [true, false]);
     settings.assign("undo", ["Mod+j"]);
-    bindings.dispatch(keydown("u"));
-    bindings.dispatch(keydown("j"));
+    assert.deepEqual(["u", "j"].map(dispatch), [false, true]);
     release();
-    bindings.dispatch(keydown("j"));
-
-    assert.deepEqual(calls, ["undo", "undo"]);
+    settings.assign("undo", ["Mod+u"]);
+    assert.deepEqual(["u", "j"].map(dispatch), [false, false]);
   });
 });

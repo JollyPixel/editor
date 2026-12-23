@@ -1,13 +1,6 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-
-// Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
-import { AssetId } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
 import {
@@ -16,211 +9,151 @@ import {
 } from "#src/index.ts";
 import {
   countingReads,
-  syncHarness
+  syncHarness,
+  type SyncHarness
 } from "../helpers/backend.ts";
-import { bytes } from "../helpers/bytes.ts";
+import {
+  linkHandler,
+  linkReference
+} from "../helpers/kinds.ts";
 
-// CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
+function following(
+  harness: SyncHarness
+) {
+  const projection = new CatalogProjection({ projector: harness.projector });
+  projection.load();
+  projection.start();
+  const changes: CatalogChange[] = [];
+  projection.on("changed", (change) => changes.push(change));
 
-describe("CatalogProjection — load mirrors the projector", () => {
-  test("reads no event from the log", async() => {
+  return {
+    projection,
+    changes,
+    [Symbol.dispose]: () => projection.close()
+  };
+}
+
+describe("CatalogProjection — load", () => {
+  test("mirrors the projector without reading the log", async() => {
     await using harness = await syncHarness();
-    await harness.writer.create({
-      path: "a.png",
-      data: bytes("0"),
-      actor: kActor
-    });
+    const { assetId } = await harness.create("a.png", "one");
+    await harness.create("b.png", "two");
+    const deleted = await harness.create("c.png", "three");
+    const updated = await harness.update(assetId, "four");
+    await harness.rename(assetId, "z.png");
+    await harness.remove(deleted.assetId);
 
     const counter = countingReads(harness.eventStore);
     const projection = new CatalogProjection({ projector: harness.projector });
     projection.load();
 
     assert.strictEqual(counter.read, 0);
-    assert.strictEqual(projection.size, 1);
-  });
-
-  test("carries the path and revision of a renamed asset", async() => {
-    await using harness = await syncHarness();
-    const created = (await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    })).unwrap();
-    const updated = (await harness.writer.update({
-      assetId: created.assetId,
-      data: bytes("two"),
-      actor: kActor
-    })).unwrap();
-    await harness.writer.rename({
-      assetId: created.assetId,
-      to: "b.png",
-      actor: kActor
-    });
-
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-
-    const record = projection.catalog.get(new AssetId(created.assetId));
-    assert.strictEqual(record.path.toString(), "b.png");
+    assert.strictEqual(projection.size, 2);
+    const { assets } = projection.snapshot();
+    assert.deepEqual(assets.map(({ path }) => path), ["z.png", "b.png"]);
     assert.strictEqual(
-      record.revision,
+      assets[0].revision,
       (updated.eventData as { hash: string; }).hash
-    );
-  });
-
-  test("leaves out a deleted asset", async() => {
-    await using harness = await syncHarness();
-    const created = (await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    })).unwrap();
-    await harness.writer.remove({
-      assetId: created.assetId,
-      actor: kActor
-    });
-
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-
-    assert.strictEqual(projection.size, 0);
-  });
-
-  test("lists assets in creation order", async() => {
-    await using harness = await syncHarness();
-    await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    });
-    await harness.writer.create({
-      path: "b.png",
-      data: bytes("two"),
-      actor: kActor
-    });
-
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-
-    assert.deepEqual(
-      projection.snapshot().assets.map((record) => record.path),
-      ["a.png", "b.png"]
-    );
-  });
-
-  test("revision carries the content hash", async() => {
-    await using harness = await syncHarness();
-    const created = (await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    })).unwrap();
-
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-
-    const [record] = projection.snapshot().assets;
-    assert.strictEqual(
-      record.revision,
-      harness.projector.desired(created.assetId)?.hash
     );
   });
 });
 
 describe("CatalogProjection — live changes", () => {
-  test("emits one change per lifecycle event", async() => {
+  test("emits one change per lifecycle event until closed", async() => {
     await using harness = await syncHarness();
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.load();
-    projection.start();
+    using followed = following(harness);
+    const { projection, changes } = followed;
 
-    const changes: CatalogChange[] = [];
-    projection.on("changed", (change) => changes.push(change));
-
-    const created = (await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    })).unwrap();
-    await harness.writer.remove({
-      assetId: created.assetId,
-      actor: kActor
-    });
+    const { assetId } = await harness.create("a.png", "one");
+    await harness.remove(assetId);
 
     assert.deepEqual(
-      changes.map((change) => change.eventType),
-      ["asset.created", "asset.deleted"]
+      changes.map(({ eventType, record }) => [eventType, record?.path]),
+      [
+        ["asset.created", "a.png"],
+        ["asset.deleted", undefined]
+      ]
     );
-    assert.strictEqual(changes[0].record?.path, "a.png");
     assert.strictEqual(changes[1].record, null);
+
     projection.close();
-  });
-
-  test("ignores events the projector skips", async() => {
-    await using harness = await syncHarness();
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.start();
-
-    const changes: CatalogChange[] = [];
-    projection.on("changed", (change) => changes.push(change));
-    await harness.eventStore.writer.append({
-      assetType: "counter",
-      assetId: "a1",
-      eventType: "counter.incremented",
-      eventData: {},
-      actor: kActor
-    });
-    await harness.eventStore.writer.append({
-      assetType: "binary",
-      assetId: "a1",
-      eventType: "asset.created",
-      eventData: { path: "a.png" },
-      actor: kActor
-    });
-
-    assert.deepEqual(changes, []);
+    await harness.create("b.png", "two");
+    assert.strictEqual(changes.length, 2);
     assert.strictEqual(projection.size, 0);
-    projection.close();
   });
 
-  test("a delete for an unknown asset emits nothing", async() => {
+  test("ignores domain events, malformed events and unknown deletes", async() => {
     await using harness = await syncHarness();
-    const projection = new CatalogProjection({ projector: harness.projector });
-    projection.start();
+    using followed = following(harness);
 
-    const changes: CatalogChange[] = [];
-    projection.on("changed", (change) => changes.push(change));
-    await harness.eventStore.writer.append({
-      assetType: "binary",
-      assetId: "ghost",
-      eventType: "asset.deleted",
-      eventData: {
-        path: "gone.png",
-        kind: "binary"
-      },
-      actor: kActor
+    await harness.append("a1", "counter", "counter.incremented", {});
+    await harness.append("a1", "binary", "asset.created", { path: "a.png" });
+    await harness.append("ghost", "binary", "asset.deleted", {
+      path: "gone.png",
+      kind: "binary"
     });
 
-    assert.deepEqual(changes, []);
-    projection.close();
+    assert.deepEqual(followed.changes, []);
+    assert.strictEqual(followed.projection.size, 0);
+  });
+});
+
+describe("CatalogProjection — dependency index", () => {
+  test("follows create, update, rename and delete", async() => {
+    await using harness = await syncHarness({ handlers: [linkHandler()] });
+    using followed = following(harness);
+    const { projection, changes } = followed;
+    const { dependencies } = projection;
+
+    const { assetId: map } = await harness.create("map.link", "tex");
+    assert.deepEqual(dependencies.listDependencies(map), [linkReference("tex")]);
+    assert.deepEqual(
+      projection.listDependents("tex").map((record) => record.id.value),
+      [map]
+    );
+    assert.deepEqual(changes.at(-1)?.dependencies, [linkReference("tex")]);
+
+    const { reachRevision } = projection;
+    await harness.update(map, "tex");
+    assert.strictEqual(projection.reachRevision, reachRevision, "same dependencies");
+
+    await harness.update(map, "other");
+    assert.deepEqual(dependencies.listDependents("tex"), []);
+    assert.deepEqual(dependencies.listDependents("other"), [map]);
+
+    await harness.rename(map, "renamed.link");
+    assert.deepEqual(dependencies.listDependencies(map), [linkReference("other")]);
+    assert.deepEqual(changes.at(-1)?.dependencies, [linkReference("other")]);
+
+    await harness.remove(map);
+    assert.strictEqual(changes.at(-1)?.dependencies, undefined);
+    assert.deepEqual(dependencies.toJSON(), {});
+    assert.deepEqual(dependencies.listDependents("other"), []);
   });
 
-  test("close stops following the projector", async() => {
-    await using harness = await syncHarness();
+  test("a new load forgets the assets deleted since", async() => {
+    await using harness = await syncHarness({ handlers: [linkHandler()] });
+    const { assetId } = await harness.create("map.link", "tex");
     const projection = new CatalogProjection({ projector: harness.projector });
-    projection.start();
-    projection.close();
+    projection.load();
 
-    await harness.writer.create({
-      path: "a.png",
-      data: bytes("one"),
-      actor: kActor
-    });
+    await harness.remove(assetId);
+    projection.load();
 
     assert.strictEqual(projection.size, 0);
+    assert.deepEqual(projection.dependencies.toJSON(), {});
+  });
+
+  test("a deleted dependency keeps its dependents", async() => {
+    await using harness = await syncHarness({ handlers: [linkHandler()] });
+    const { assetId: texture } = await harness.create("texture.link", "");
+    const { assetId: map } = await harness.create("map.link", texture);
+    await harness.remove(texture);
+
+    using followed = following(harness);
+    const { dependencies } = followed.projection;
+
+    assert.deepEqual(dependencies.listDependents(texture), [map]);
+    assert.deepEqual(dependencies.listDependencies(map), [linkReference(texture)]);
   });
 });

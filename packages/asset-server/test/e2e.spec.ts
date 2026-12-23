@@ -2,162 +2,118 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import path from "node:path";
 
 // Import Third-party Dependencies
 import * as EventStore from "@jolly-pixel/event-store";
 import { FilesystemAssetSource } from "@jolly-pixel/asset-source/node";
+import {
+  AssetRoom,
+  CATALOG_URL_PATH
+} from "@jolly-pixel/asset";
 import { Server } from "@jolly-pixel/network";
-import { AssetRoom } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
 import {
-  createAssetBackend,
-  CATALOG_APPLIED,
-  CATALOG_CHANGED,
-  CATALOG_CREATE,
-  CATALOG_DELETE,
-  CATALOG_ROOM,
   ASSET_INDEX_PATH,
   PROJECTION_STATE_PATH,
   STATE_GITIGNORE_PATH,
   TEXTURE_KIND,
-  textureAssetKind
+  textureAssetKind,
+  type AssetBackendOptions
 } from "#src/index.ts";
-import { tempDirectory } from "./helpers/tempDirectory.ts";
-import { liveCounterHandler } from "./helpers/kinds.ts";
+import { createCatalogHandler } from "#src/node.ts";
 import { bytes } from "./helpers/bytes.ts";
-import { serveCatalog } from "./helpers/catalog.ts";
+import { serveHandler } from "./helpers/httpServer.ts";
+import { liveCounterHandler } from "./helpers/kinds.ts";
+import { assetProject } from "./helpers/project.ts";
 import { recordingClient } from "./helpers/rooms.ts";
+import {
+  tempDirectory,
+  type TempDirectory
+} from "./helpers/tempDirectory.ts";
+
+function openProject(
+  directory: TempDirectory,
+  options: Partial<AssetBackendOptions> = {}
+) {
+  return assetProject({
+    source: new FilesystemAssetSource(directory.root),
+    handlers: [liveCounterHandler(), textureAssetKind()],
+    ...options
+  });
+}
+
+function joinAs(
+  server: Server,
+  clientId: string
+) {
+  const client = recordingClient(clientId);
+  const connection = server.connect(client, { subject: clientId, role: "default" });
+
+  return {
+    join: (room: string) => connection.receive({ room, kind: "join" }),
+    send: (room: string, payload: unknown) => connection.receive({
+      room,
+      kind: "message",
+      payload
+    }),
+    last: (room: string) => (client.received as { room: string; payload?: unknown; }[])
+      .findLast((envelope) => envelope.room === room)?.payload
+  };
+}
 
 describe("asset-server — end to end", () => {
   test("cold start, live edit, external drift and catalog agree", async(t) => {
     await using directory = await tempDirectory();
-    await using eventStore = EventStore.persistence.memory();
-
-    await fs.writeFile(
-      path.join(directory.root, "counter.counter"),
-      bytes("0")
-    );
-    await fs.mkdir(path.join(directory.root, "textures"));
-    await fs.writeFile(
-      path.join(directory.root, "textures", "grass.png"),
-      bytes("grass")
-    );
-
-    const source = new FilesystemAssetSource(directory.root);
+    await directory.write("counter.counter", "0");
+    await directory.write("textures/grass.bin", "grass");
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    await using backend = await createAssetBackend({
-      source,
-      eventStore,
-      handlers: [liveCounterHandler()],
-      snapshot: { delay: 1_000, maxDelay: 5_000 },
-      reconcile: {
-        watch: false
-      }
+    await using project = await openProject(directory, {
+      snapshot: { delay: 1_000, maxDelay: 5_000 }
     });
+    const { backend } = project;
 
-    assert.strictEqual(backend.catalog.size, 2);
-    const counterRecord = backend.catalog
-      .snapshot().assets
-      .find((record) => record.path === "counter.counter");
-    assert.ok(counterRecord);
-    assert.strictEqual(counterRecord.kind, "counter");
-    assert.strictEqual(
-      backend.catalog.snapshot().assets
-        .find((record) => record.path === "textures/grass.png")?.kind,
-      "binary"
-    );
+    const kinds = backend.catalog.snapshot().assets.map(({ path, kind }) => [path, kind]);
+    assert.deepEqual(Object.fromEntries(kinds), {
+      "counter.counter": "counter",
+      "textures/grass.bin": "binary"
+    });
+    assert.match(await directory.read(ASSET_INDEX_PATH), /"assets"/);
+    assert.match(await directory.read(STATE_GITIGNORE_PATH), /state\.json/);
+    assert.match(await directory.read(PROJECTION_STATE_PATH), /"checkpoints"/);
 
-    assert.match(
-      await fs.readFile(
-        path.join(directory.root, ASSET_INDEX_PATH),
-        "utf8"
-      ),
-      /"assets"/
-    );
-    assert.match(
-      await fs.readFile(
-        path.join(directory.root, STATE_GITIGNORE_PATH),
-        "utf8"
-      ),
-      /state\.json/
-    );
-    assert.match(
-      await fs.readFile(
-        path.join(directory.root, PROJECTION_STATE_PATH),
-        "utf8"
-      ),
-      /"checkpoints"/
-    );
-
+    const counter = backend.catalog.snapshot().assets.find(({ kind }) => kind === "counter");
+    assert.ok(counter);
     const server = new Server();
     backend.attach(server);
-    const room = new AssetRoom("counter", counterRecord.id).toString();
-
-    const connectionA = server.connect(recordingClient("A"), { subject: "A", role: "default" });
-    await connectionA.receive({ room, kind: "join" });
+    const room = new AssetRoom("counter", counter.id).toString();
+    const author = joinAs(server, "A");
+    await author.join(room);
     for (let index = 0; index < 3; index++) {
-      await connectionA.receive({
-        room,
-        kind: "message",
-        payload: { action: "increment" }
-      });
+      await author.send(room, { action: "increment" });
     }
-
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(directory.root, "counter.counter"),
-        "utf8"
-      ),
-      "0"
-    );
-
+    assert.strictEqual(await directory.read("counter.counter"), "0");
     t.mock.timers.tick(1_000);
-    await backend.flush(counterRecord.id);
+    await backend.flush(counter.id);
+    assert.strictEqual(await directory.read("counter.counter"), "3");
 
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(directory.root, "counter.counter"),
-        "utf8"
-      ),
-      "3"
-    );
-
-    await fs.writeFile(
-      path.join(directory.root, "textures", "grass.png"),
-      bytes("grass-edited")
-    );
-    await fs.rm(path.join(directory.root, "textures", "grass.png"));
-    await fs.writeFile(
-      path.join(directory.root, "textures", "dirt.png"),
-      bytes("grass-edited")
-    );
+    await fs.rm(directory.path("textures", "grass.bin"));
+    await directory.write("textures/dirt.bin", "grass");
     (await backend.reconcile()).unwrap();
     await backend.flush();
+    const events = await project.eventStore.reader.listAll({ eventTypePrefix: "asset." });
+    assert.partialDeepStrictEqual(events.at(-1), {
+      eventType: "asset.renamed",
+      actor: { type: "system", source: "fs-watcher" }
+    });
 
-    const drifted = backend.catalog.snapshot().assets
-      .find((record) => record.kind === "binary");
-    assert.ok(drifted);
-    assert.strictEqual(drifted.path, "textures/dirt.png");
+    await using http = await serveHandler(createCatalogHandler({ projection: backend.catalog }));
+    const response = await fetch(`${http.origin}${CATALOG_URL_PATH}`);
+    const { assets } = await response.json() as { assets: { path: string; }[]; };
+    assert.deepEqual(assets, JSON.parse(JSON.stringify(backend.catalog.snapshot().assets)));
     assert.deepEqual(
-      (await eventStore.reader.listAll({ eventTypePrefix: "asset." })).at(-1)?.actor,
-      { type: "system", source: "fs-watcher" }
-    );
-
-    await using catalogServer = await serveCatalog(backend.catalog);
-    const response = await fetch(
-      `${catalogServer.origin}/__jollypixel/catalog`
-    );
-    assert.strictEqual(response.status, 200);
-    assert.deepEqual(await response.json(), JSON.parse(
-      JSON.stringify(backend.catalog.snapshot())
-    ));
-    assert.deepEqual(
-      backend.catalog.snapshot().assets
-        .map((record) => record.path)
-        .sort(),
-      (await source.list()).sort()
+      assets.map(({ path }) => path).sort(),
+      ["counter.counter", "textures/dirt.bin"]
     );
 
     await server.close();
@@ -166,127 +122,61 @@ describe("asset-server — end to end", () => {
   test("a restart over the same directory emits no new lifecycle events", async() => {
     await using directory = await tempDirectory();
     await using eventStore = EventStore.persistence.memory();
+    await directory.write("a.png", "one");
 
-    await fs.writeFile(path.join(directory.root, "a.png"), bytes("one"));
-    const source = new FilesystemAssetSource(directory.root);
-
-    {
-      await using backend = await createAssetBackend({
-        source,
-        eventStore,
-        reconcile: {
-          watch: false
-        }
-      });
-      assert.strictEqual(backend.catalog.size, 1);
+    const counts: number[] = [];
+    for (let open = 0; open < 2; open++) {
+      await using project = await openProject(directory, { eventStore });
+      assert.strictEqual(project.backend.catalog.size, 1);
+      counts.push((await eventStore.reader.listAll({ eventTypePrefix: "asset." })).length);
     }
 
-    const before = (await eventStore.reader.listAll({ eventTypePrefix: "asset." })).length;
-
-    await using restarted = await createAssetBackend({
-      source: new FilesystemAssetSource(directory.root),
-      eventStore,
-      reconcile: {
-        watch: false
-      }
-    });
-
-    assert.strictEqual(
-      (await eventStore.reader.listAll({ eventTypePrefix: "asset." })).length,
-      before
-    );
-    assert.strictEqual(restarted.catalog.size, 1);
+    assert.deepEqual(counts, [1, 1]);
   });
 
   test("catalog commands from a client reach disk, peers and open rooms", async() => {
     await using directory = await tempDirectory();
-    await using eventStore = EventStore.persistence.memory();
-
-    await fs.writeFile(path.join(directory.root, "a.counter"), bytes("0"));
-    await using backend = await createAssetBackend({
-      source: new FilesystemAssetSource(directory.root),
-      eventStore,
-      handlers: [liveCounterHandler(), textureAssetKind()],
-      reconcile: {
-        watch: false
-      }
-    });
+    await directory.write("a.counter", "0");
+    await using project = await openProject(directory);
+    const { backend } = project;
     const server = new Server();
     backend.attach(server);
+    const author = await project.connect();
+    const peer = await project.connect();
+    const viewer = joinAs(server, "viewer");
 
-    const author = recordingClient("A");
-    const peer = recordingClient("B");
-    const [connectionA, connectionB] = [author, peer].map(
-      (handle) => server.connect(handle, { subject: handle.id, role: "default" })
-    );
-    for (const connection of [connectionA, connectionB]) {
-      await connection.receive({ room: CATALOG_ROOM, kind: "join" });
-    }
-
-    await connectionA.receive({
-      room: CATALOG_ROOM,
-      kind: "message",
-      payload: {
-        type: CATALOG_CREATE,
-        requestId: "r1",
-        path: "textures/grass.png",
-        content: bytes("grass")
-      }
-    });
+    const grass = await author.create("textures/grass.png", bytes("grass"));
     await backend.flush();
-
-    assert.strictEqual(
-      await fs.readFile(path.join(directory.root, "textures", "grass.png"), "utf8"),
-      "grass"
-    );
-    const changed = peer.received.at(-1) as {
-      payload: { type: string; changes: { record: { path: string; }; }[]; };
-    };
-    assert.strictEqual(changed.payload.type, CATALOG_CHANGED);
-    assert.strictEqual(changed.payload.changes[0].record.path, "textures/grass.png");
-    assert.strictEqual(
-      (author.received.at(-1) as { payload: { type: string; }; }).payload.type,
-      CATALOG_APPLIED
-    );
-
-    const grass = backend.catalog.snapshot().assets
-      .find((record) => record.path === "textures/grass.png");
-    assert.ok(grass);
-    const textureRoom = new AssetRoom(TEXTURE_KIND, grass.id).toString();
-    await connectionB.receive({ room: textureRoom, kind: "join" });
-    const snapshot = peer.received
-      .filter((envelope) => (envelope as { room: string; }).room === textureRoom)
-      .at(-1) as { payload: { type: string; data: unknown; }; };
-    assert.strictEqual(snapshot.payload.type, "snapshot");
-    assert.deepEqual(snapshot.payload.data, bytes("grass"));
-
-    const counter = backend.catalog.snapshot().assets
-      .find((record) => record.path === "a.counter");
-    assert.ok(counter);
-    const room = new AssetRoom("counter", counter.id).toString();
-    await connectionB.receive({ room, kind: "join" });
-
-    await connectionA.receive({
-      room: CATALOG_ROOM,
-      kind: "message",
-      payload: {
-        type: CATALOG_DELETE,
-        requestId: "r101",
-        assetIds: [counter.id]
-      }
+    assert.strictEqual(await directory.read("textures/grass.png"), "grass");
+    assert.strictEqual(peer.record(grass)?.path, "textures/grass.png");
+    const textureRoom = new AssetRoom(TEXTURE_KIND, grass).toString();
+    await viewer.join(textureRoom);
+    assert.partialDeepStrictEqual(viewer.last(textureRoom), {
+      type: "snapshot",
+      data: bytes("grass")
     });
-    await backend.flush();
 
-    assert.deepEqual(
-      peer.received.filter((envelope) => (envelope as { room: string; }).room === room).at(-1),
-      {
-        room,
-        kind: "message",
-        payload: { type: "deleted" }
-      }
-    );
-    await assert.rejects(fs.access(path.join(directory.root, "a.counter")));
+    const [counter] = Array.from(peer.records()).filter(({ kind }) => kind === "counter");
+    const counterRoom = new AssetRoom("counter", counter.id).toString();
+    await viewer.join(counterRoom);
+    await author.remove(counter.id);
+    await backend.flush();
+    assert.deepEqual(viewer.last(counterRoom), { type: "deleted" });
+    assert.strictEqual(peer.record(counter.id), undefined);
+    await assert.rejects(fs.access(directory.path("a.counter")), { code: "ENOENT" });
 
     await server.close();
+  });
+
+  test("a default Server carries a create larger than a mebibyte", async() => {
+    await using directory = await tempDirectory();
+    await using project = await openProject(directory);
+    const author = await project.connect();
+    const content = "x".repeat(2 * 1024 * 1024);
+
+    await author.create("large.bin", bytes(content));
+    await project.backend.flush();
+
+    assert.strictEqual(await directory.read("large.bin"), content);
   });
 });

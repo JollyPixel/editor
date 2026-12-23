@@ -1,28 +1,21 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { isApplePlatform } from "../src/platform.ts";
-import { mockPlatform } from "./helpers/platform.ts";
+import { mockPlatform } from "./helpers/globals.ts";
 
-describe("Controls.platform", () => {
-  for (const platform of ["MacIntel", "iPhone", "iPad"]) {
-    test(`isApplePlatform() is true on ${platform}`, (t) => {
-      mockPlatform(t, platform);
+for (const [platform, expected] of [
+  ["MacIntel", true],
+  ["iPhone", true],
+  ["iPad", true],
+  ["Win32", false],
+  ["Linux x86_64", false]
+] as const) {
+  test(`Controls.isApplePlatform() is ${expected} on ${platform}`, (t) => {
+    mockPlatform(t, platform);
 
-      assert.strictEqual(isApplePlatform(), true);
-    });
-  }
-
-  for (const platform of ["Win32", "Linux x86_64"]) {
-    test(`isApplePlatform() is false on ${platform}`, (t) => {
-      mockPlatform(t, platform);
-
-      assert.strictEqual(isApplePlatform(), false);
-    });
-  }
-});
+    assert.equal(isApplePlatform(), expected);
+  });
+}

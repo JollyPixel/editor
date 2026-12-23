@@ -13,23 +13,25 @@ export type TouchEventType =
 export class CanvasAdapter extends EventTargetAdapter {
   clientWidth = 800;
   clientHeight = 600;
-  style = {
-    cursor: "auto"
-  };
+  rect = { left: 0, top: 0 };
+  style = { cursor: "auto" };
 
   requestFullscreen = mock.fn(() => Promise.resolve());
   requestPointerLock = mock.fn(() => Promise.resolve());
   focus = mock.fn();
+  getBoundingClientRect = mock.fn(() => this.rect);
 
   dispatchTouchEvent(
     type: TouchEventType,
     touches: Touch[]
   ) {
-    this.dispatch(type, {
+    const event = {
       type,
       changedTouches: touches,
-      target: this,
-      preventDefault: () => void 0
-    });
+      preventDefault: mock.fn()
+    };
+    this.dispatch(type, event);
+
+    return event;
   }
 }

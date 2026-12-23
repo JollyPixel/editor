@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -24,12 +21,20 @@ function deleted(
   };
 }
 
+function changed(
+  ...assetIds: string[]
+): CatalogMessage {
+  return {
+    type: CATALOG_CHANGED,
+    changes: assetIds.map(deleted)
+  };
+}
+
 function recordingOutbox() {
   const sent: CatalogMessage[] = [];
-  const outbox = new CatalogOutbox((message) => sent.push(message));
 
   return {
-    outbox,
+    outbox: new CatalogOutbox((message) => sent.push(message)),
     sent
   };
 }
@@ -41,16 +46,7 @@ describe("CatalogOutbox", () => {
     outbox.pushChange(deleted("a1"));
     outbox.pushFolders(["maps"]);
 
-    assert.deepEqual(sent, [
-      {
-        type: CATALOG_CHANGED,
-        changes: [deleted("a1")]
-      },
-      {
-        type: CATALOG_FOLDERS,
-        folders: ["maps"]
-      }
-    ]);
+    assert.deepEqual(sent, [changed("a1"), { type: CATALOG_FOLDERS, folders: ["maps"] }]);
   });
 
   test("holds back a task's messages, then sends the latest folders and every change", async() => {
@@ -68,14 +64,8 @@ describe("CatalogOutbox", () => {
 
     assert.strictEqual(result, "done");
     assert.deepEqual(sent, [
-      {
-        type: CATALOG_FOLDERS,
-        folders: ["maps", "textures"]
-      },
-      {
-        type: CATALOG_CHANGED,
-        changes: [deleted("a1"), deleted("a2")]
-      }
+      { type: CATALOG_FOLDERS, folders: ["maps", "textures"] },
+      changed("a1", "a2")
     ]);
   });
 
@@ -89,38 +79,19 @@ describe("CatalogOutbox", () => {
 
     first.resolve();
     await held;
-    assert.strictEqual(sent.length, 1);
+    assert.deepEqual(sent, [changed("a1")]);
   });
 
-  test("an explicit flush sends what is held so far", async() => {
-    const { outbox, sent } = recordingOutbox();
-
-    await outbox.hold(async() => {
-      outbox.pushChange(deleted("a1"));
-      outbox.flush();
-      outbox.pushChange(deleted("a2"));
-    });
-
-    assert.deepEqual(sent, [
-      {
-        type: CATALOG_CHANGED,
-        changes: [deleted("a1")]
-      },
-      {
-        type: CATALOG_CHANGED,
-        changes: [deleted("a2")]
-      }
-    ]);
-  });
-
-  test("still sends what it held when the task throws", async() => {
+  test("an explicit flush, then a failing task, send what is held so far", async() => {
     const { outbox, sent } = recordingOutbox();
 
     await assert.rejects(outbox.hold(async() => {
       outbox.pushChange(deleted("a1"));
+      outbox.flush();
+      outbox.pushChange(deleted("a2"));
       throw new Error("boom");
-    }));
+    }), /boom/);
 
-    assert.strictEqual(sent.length, 1);
+    assert.deepEqual(sent, [changed("a1"), changed("a2")]);
   });
 });

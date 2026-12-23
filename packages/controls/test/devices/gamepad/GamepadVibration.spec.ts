@@ -1,8 +1,7 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
@@ -11,92 +10,38 @@ import { GamepadVibration } from "../../../src/index.ts";
 import * as mocks from "../../mocks/index.ts";
 
 describe("Controls.GamepadVibration", () => {
-  let actuator: ReturnType<typeof mocks.GamepadHapticActuator>;
-  let vibration: GamepadVibration;
+  test("resolves false until it wraps an actuator", async() => {
+    const vibration = new GamepadVibration();
+    assert.equal(vibration.canVibrate, false);
+    assert.equal(await vibration.pulse(1, 200), false);
+    assert.equal(await vibration.stop(), false);
 
-  beforeEach(() => {
-    actuator = mocks.GamepadHapticActuator();
-    vibration = new GamepadVibration(actuator);
+    vibration.actuator = mocks.GamepadHapticActuator();
+    assert.equal(vibration.canVibrate, true);
+    assert.equal(await vibration.pulse(1, 200), true);
   });
 
-  test("should report canVibrate as false without an actuator", () => {
-    const noActuator = new GamepadVibration();
+  test("pulse() plays a dual rumble by default and forwards custom options", async() => {
+    const actuator = mocks.GamepadHapticActuator();
+    const vibration = new GamepadVibration(actuator);
+    const custom = { startDelay: 50, strongMagnitude: 1, weakMagnitude: 0.2 };
 
-    assert.strictEqual(noActuator.canVibrate, false);
+    await vibration.pulse(0.6, 250);
+    await vibration.pulse(0.6, 250, { ...custom, effectType: "trigger-rumble" });
+
+    assert.deepEqual(actuator.playEffect.mock.calls.map((call) => call.arguments), [
+      ["dual-rumble", { duration: 250, startDelay: 0, strongMagnitude: 0.6, weakMagnitude: 0.6 }],
+      ["trigger-rumble", { duration: 250, ...custom }]
+    ]);
   });
 
-  test("should report canVibrate as true with an actuator", () => {
-    assert.strictEqual(vibration.canVibrate, true);
-  });
+  test("resolves false when the effect is preempted, and resets on stop", async() => {
+    const actuator = mocks.GamepadHapticActuator();
+    const vibration = new GamepadVibration(actuator);
+    actuator.playEffect.mock.mockImplementationOnce(() => Promise.resolve("preempted"));
 
-  test("should resolve false when pulsing without an actuator", async() => {
-    const noActuator = new GamepadVibration();
-
-    const result = await noActuator.pulse(1, 200);
-    assert.strictEqual(result, false);
-  });
-
-  test("should resolve false when stopping without an actuator", async() => {
-    const noActuator = new GamepadVibration();
-
-    const result = await noActuator.stop();
-    assert.strictEqual(result, false);
-  });
-
-  test("should play a dual-rumble effect with default magnitudes", async() => {
-    const result = await vibration.pulse(0.6, 250);
-
-    assert.strictEqual(result, true);
-    assert.strictEqual(actuator.playEffect.mock.callCount(), 1);
-    const [effectType, params] = actuator.playEffect.mock.calls[0].arguments;
-    assert.strictEqual(effectType, "dual-rumble");
-    assert.deepEqual(params, {
-      duration: 250,
-      startDelay: 0,
-      strongMagnitude: 0.6,
-      weakMagnitude: 0.6
-    });
-  });
-
-  test("should forward custom options to playEffect", async() => {
-    await vibration.pulse(0.6, 250, {
-      startDelay: 50,
-      strongMagnitude: 1,
-      weakMagnitude: 0.2,
-      effectType: "trigger-rumble"
-    });
-
-    const [effectType, params] = actuator.playEffect.mock.calls[0].arguments;
-    assert.strictEqual(effectType, "trigger-rumble");
-    assert.deepEqual(params, {
-      duration: 250,
-      startDelay: 50,
-      strongMagnitude: 1,
-      weakMagnitude: 0.2
-    });
-  });
-
-  test("should resolve false when the effect is preempted", async() => {
-    actuator.playEffect.mock.mockImplementationOnce(
-      () => Promise.resolve("preempted")
-    );
-
-    const result = await vibration.pulse(1, 200);
-    assert.strictEqual(result, false);
-  });
-
-  test("should call reset on stop", async() => {
-    const result = await vibration.stop();
-
-    assert.strictEqual(result, true);
-    assert.strictEqual(actuator.reset.mock.callCount(), 1);
-  });
-
-  test("should update the wrapped actuator via the actuator setter", async() => {
-    const noActuator = new GamepadVibration();
-    noActuator.actuator = actuator;
-
-    assert.strictEqual(noActuator.canVibrate, true);
-    assert.strictEqual(await noActuator.pulse(1, 100), true);
+    assert.equal(await vibration.pulse(1, 200), false);
+    assert.equal(await vibration.stop(), true);
+    assert.equal(actuator.reset.mock.callCount(), 1);
   });
 });

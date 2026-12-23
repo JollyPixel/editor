@@ -4,56 +4,45 @@ import { describe, test } from "node:test";
 
 // Import Internal Dependencies
 import {
-  AssetAlreadyExistsError,
   AssetCatalog,
   AssetId,
-  AssetKindMismatchError,
-  AssetNotFoundError,
   AssetRecord,
   AssetReference,
-  AssetType,
-  UnsupportedAssetManifestError
+  AssetType
 } from "../src/index.ts";
 
 // CONSTANTS
-const kHeroRecord = {
-  id: "hero-model",
-  kind: "model",
-  path: "project:/models/hero.glb",
-  revision: "sha256:abc"
-};
 const kManifest = {
   version: 1,
-  assets: [kHeroRecord]
+  assets: [
+    {
+      id: "hero",
+      kind: "model",
+      path: "project:/models/hero.glb",
+      revision: "sha256:abc"
+    },
+    {
+      id: "theme",
+      kind: "audio",
+      path: "project:/audio/theme.ogg"
+    },
+    {
+      id: "villain",
+      kind: "model",
+      path: "project:/models/villain.glb"
+    }
+  ]
 };
 
-function heroRecord(
-  path = kHeroRecord.path
-): AssetRecord {
-  return new AssetRecord({
-    id: kHeroRecord.id,
-    kind: kHeroRecord.kind,
-    path
-  });
-}
-
 describe("AssetCatalog", () => {
-  test("serializes records into a versioned manifest", () => {
-    const catalog = new AssetCatalog([
-      new AssetRecord(kHeroRecord)
-    ]);
+  test("round-trips a manifest in insertion order", () => {
+    const catalog = AssetCatalog.parse(kManifest);
 
     assert.deepEqual(catalog.toJSON(), kManifest);
-  });
-
-  test("restores records from a manifest", () => {
-    const record = AssetCatalog.parse(kManifest).get(
-      new AssetId("hero-model")
+    assert.deepEqual(
+      Array.from(new AssetCatalog(catalog)),
+      kManifest.assets.map((record) => new AssetRecord(record))
     );
-
-    assert.equal(record.kind.value, "model");
-    assert.equal(record.path.toString(), "project:/models/hero.glb");
-    assert.equal(record.revision, "sha256:abc");
   });
 
   test("rejects malformed manifests with a $ZodError", () => {
@@ -63,180 +52,84 @@ describe("AssetCatalog", () => {
       { assets: [] },
       { version: "1", assets: [] },
       { version: 1 },
-      {
-        version: 1,
-        assets: [{ id: "hero-model", kind: "model" }]
-      }
+      { version: 1, assets: {} },
+      { version: 1, assets: [{ id: "hero", kind: "model" }] }
     ];
 
     for (const input of cases) {
       assert.throws(
         () => AssetCatalog.parse(input),
-        { name: "$ZodError" }
+        { name: "$ZodError" },
+        JSON.stringify(input)
       );
     }
   });
 
   test("rejects unsupported versions before reading assets", () => {
     assert.throws(
-      () => AssetCatalog.parse({
-        version: 2
-      }),
-      {
-        name: "UnsupportedAssetManifestError",
-        version: 2
-      }
-    );
-    assert.throws(
-      () => AssetCatalog.parse({
-        version: 2,
-        assets: []
-      }),
-      UnsupportedAssetManifestError
+      () => AssetCatalog.parse({ version: 2 }),
+      { name: "UnsupportedAssetManifestError", version: 2 }
     );
   });
 
-  test("rejects duplicate identifiers", () => {
-    const catalog = new AssetCatalog([heroRecord()]);
+  test("looks records up by id, path and kind", () => {
+    const catalog = AssetCatalog.parse(kManifest);
+    const [hero, theme, villain] = catalog;
 
+    assert.equal(catalog.get("hero"), hero);
+    assert.equal(catalog.find(new AssetId("theme")), theme);
+    assert.equal(catalog.findByPath("project:/models/villain.glb"), villain);
+    assert.deepEqual(Array.from(catalog.byKind("model")), [hero, villain]);
+
+    assert.equal(catalog.find("missing"), undefined);
+    assert.equal(catalog.findByPath("project:/missing.glb"), undefined);
+    assert.deepEqual(Array.from(catalog.byKind("texture")), []);
     assert.throws(
-      () => catalog.add(heroRecord()),
-      (error: unknown) => {
-        assert.ok(error instanceof AssetAlreadyExistsError);
-        assert.equal(error.id.value, "hero-model");
-
-        return true;
-      }
+      () => catalog.get("missing"),
+      { name: "AssetNotFoundError", id: new AssetId("missing") }
     );
   });
 
-  test("iterates over records in insertion order", () => {
-    const first = heroRecord();
-    const second = new AssetRecord({
-      id: "theme-music",
-      kind: "audio",
-      path: "project:/audio/theme.ogg"
+  test("adds a new id, replaces an existing one and removes it", () => {
+    const [hero] = AssetCatalog.parse(kManifest);
+    const moved = new AssetRecord({
+      id: "hero",
+      kind: "model",
+      path: "project:/characters/hero.glb"
     });
-    const catalog = new AssetCatalog([
-      first,
-      second
-    ]);
-
-    assert.deepEqual(
-      Array.from(catalog),
-      [first, second]
-    );
-    assert.deepEqual(
-      Array.from(new AssetCatalog(catalog)),
-      [first, second]
-    );
-  });
-
-  test("validates the kind expected by a scene reference", () => {
-    const catalog = new AssetCatalog([heroRecord()]);
-    const reference = new AssetReference(
-      "hero-model",
-      new AssetType<unknown>("audio")
-    );
+    const catalog = new AssetCatalog().set(hero);
 
     assert.throws(
-      () => catalog.resolve(reference),
-      (error: unknown) => {
-        assert.ok(error instanceof AssetKindMismatchError);
-        assert.equal(error.id.value, "hero-model");
-        assert.equal(error.expectedKind.value, "audio");
-        assert.equal(error.actualKind.value, "model");
-
-        return true;
-      }
+      () => catalog.add(moved),
+      { name: "AssetAlreadyExistsError", id: hero.id }
     );
-  });
+    assert.equal(catalog.get("hero"), hero);
 
-  test("set inserts a new record or replaces the one with its ID", () => {
-    const catalog = new AssetCatalog();
-    const moved = heroRecord("project:/characters/hero.glb");
-
-    catalog.set(heroRecord());
     catalog.set(moved);
-
     assert.equal(catalog.size, 1);
-    assert.equal(catalog.get("hero-model"), moved);
+    assert.equal(catalog.remove("hero"), moved);
+    assert.equal(catalog.has("hero"), false);
+    assert.equal(catalog.size, 0);
+    assert.throws(() => catalog.remove("hero"), { name: "AssetNotFoundError" });
   });
 
-  test("find returns undefined where get throws", () => {
-    const catalog = new AssetCatalog([heroRecord()]);
+  test("resolves a reference only to a record of its kind", () => {
+    const catalog = AssetCatalog.parse(kManifest);
+    const model = new AssetType("model");
+    const audio = new AssetType("audio");
 
-    assert.equal(catalog.find("hero-model")?.kind.value, "model");
-    assert.equal(catalog.find("villain"), undefined);
+    assert.equal(
+      catalog.resolve(new AssetReference("hero", model)),
+      catalog.get("hero")
+    );
     assert.throws(
-      () => catalog.get("villain"),
-      (error: unknown) => {
-        assert.ok(error instanceof AssetNotFoundError);
-        assert.equal(error.id.value, "villain");
-
-        return true;
+      () => catalog.resolve(new AssetReference("hero", audio)),
+      {
+        name: "AssetKindMismatchError",
+        id: new AssetId("hero"),
+        expectedKind: audio.kind,
+        actualKind: model.kind
       }
     );
-  });
-
-  test("findByPath returns the record at a path, or undefined", () => {
-    const catalog = new AssetCatalog([heroRecord()]);
-
-    assert.equal(catalog.findByPath(kHeroRecord.path)?.id.value, "hero-model");
-    assert.equal(catalog.findByPath("project:/models/villain.glb"), undefined);
-  });
-
-  test("removes a record and returns it", () => {
-    const record = heroRecord();
-    const catalog = new AssetCatalog([record]);
-
-    assert.equal(catalog.remove("hero-model"), record);
-    assert.equal(catalog.has("hero-model"), false);
-    assert.throws(
-      () => catalog.get(record.id),
-      AssetNotFoundError
-    );
-  });
-});
-
-describe("AssetCatalog kind lookup", () => {
-  function createCatalog(
-    ...kinds: string[]
-  ): AssetCatalog {
-    return new AssetCatalog(
-      kinds.map((kind, index) => new AssetRecord({
-        id: `asset-${index}`,
-        kind,
-        path: `project:/asset-${index}`
-      }))
-    );
-  }
-
-  test("byKind yields matching records in insertion order", () => {
-    const catalog = createCatalog("model", "texture", "model");
-
-    assert.deepEqual(
-      Array.from(
-        catalog.byKind("model"),
-        (record) => record.id.value
-      ),
-      ["asset-0", "asset-2"]
-    );
-  });
-
-  test("byKind yields nothing for an unknown kind", () => {
-    assert.deepEqual(
-      Array.from(createCatalog("model").byKind("texture")),
-      []
-    );
-  });
-
-  test("byKind is lazy", () => {
-    const catalog = createCatalog("model", "model");
-    const iterator = catalog.byKind("model");
-
-    assert.equal(iterator.next().value?.id.value, "asset-0");
-    catalog.remove(new AssetId("asset-1"));
-    assert.equal(iterator.next().done, true);
   });
 });

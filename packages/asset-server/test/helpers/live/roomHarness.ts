@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
 import {
   Server,
   type RightsMap,
@@ -17,9 +16,12 @@ import {
   type AssetKindHandler,
   type ContentRefs
 } from "#src/index.ts";
-import { syncHarness, type SyncHarness } from "../backend.ts";
 import {
-  counterHandler,
+  ACTOR,
+  syncHarness,
+  type SyncHarness
+} from "../backend.ts";
+import {
   liveCounterHandler,
   type CounterState
 } from "../kinds.ts";
@@ -27,18 +29,11 @@ import { bytes } from "../bytes.ts";
 import { recordingLogger } from "../logger.ts";
 import { recordingClient, type RecordingClient } from "../rooms.ts";
 
-// CONSTANTS
-export const ROOM_ACTOR: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
-
-type CounterKind = "live" | "plain";
-
-const counterKinds: Record<CounterKind, () => AssetKindHandler<CounterState>> = {
-  live: () => liveCounterHandler(),
-  plain: () => counterHandler()
-};
+interface ServerEnvelope {
+  readonly kind: "message" | "denied" | "error" | "sync";
+  readonly payload?: unknown;
+  readonly event?: string;
+}
 
 export interface RoomHarness extends AsyncDisposable {
   readonly sync: SyncHarness;
@@ -46,15 +41,20 @@ export interface RoomHarness extends AsyncDisposable {
   readonly catalog: CatalogProjection;
   readonly tags: AssetTags;
   readonly assetId: string;
-  readonly clients: Map<string, RecordingClient>;
+  readonly room: string;
   readonly refusals: string[];
+  readonly clients: ReadonlyMap<string, RecordingClient>;
   join(clientId: string, room?: string): Promise<ServerConnection>;
   send(clientId: string, payload: unknown): Promise<void>;
+  leave(clientId: string): Promise<void>;
+  received(clientId: string, kind: ServerEnvelope["kind"]): ServerEnvelope[];
+  payloads(clientId: string): unknown[];
+  tag(name: string): Promise<string>;
+  eventCount(eventType?: string): Promise<number>;
 }
 
 export interface RoomHarnessOptions {
   graceMs?: number;
-  kind?: CounterKind;
   handler?: AssetKindHandler<CounterState, AssetCommandHeader, object>;
   extraHandlers?: AnyAssetKindHandler[];
   contentRefs?: ContentRefs;
@@ -78,10 +78,10 @@ export interface RoomHarnessOptions {
 export async function roomHarness(
   options: RoomHarnessOptions = {}
 ): Promise<RoomHarness> {
-  const { graceMs = 1_000, kind = "live" } = options;
+  const { graceMs = 1_000 } = options;
   const sync = await syncHarness({
     handlers: [
-      options.handler ?? counterKinds[kind](),
+      options.handler ?? liveCounterHandler(),
       ...options.extraHandlers ?? []
     ],
     snapshot: { delay: 0, maxDelay: 0 }
@@ -95,7 +95,7 @@ export async function roomHarness(
   const created = (await sync.writer.create({
     path: asset.path,
     ...(asset.data === undefined ? {} : { data: asset.data }),
-    actor: ROOM_ACTOR
+    actor: ACTOR
   })).unwrap();
   await sync.projector.flush();
 
@@ -108,17 +108,11 @@ export async function roomHarness(
     rights: options.rights
   });
   const { logger, records } = recordingLogger();
-  async function flush(
-    assetId: string
-  ): Promise<void> {
-    await sync.scheduler.flush(assetId);
-    await sync.projector.flush(assetId);
-  }
   const tags = new AssetTags({
     eventStore: sync.eventStore,
     projector: sync.projector,
     writer: sync.writer,
-    flush,
+    flush: sync.flush,
     backups: sync.backups,
     kinds: sync.kinds
   });
@@ -130,7 +124,7 @@ export async function roomHarness(
       catalog,
       source: sync.source,
       states: sync.states,
-      flush,
+      flush: sync.flush,
       tags,
       contentRefs: options.contentRefs,
       logger
@@ -145,6 +139,16 @@ export async function roomHarness(
 
   const clients = new Map<string, RecordingClient>();
   const connections = new Map<string, ServerConnection>();
+  const defaultRoom = new AssetRoom(asset.kind, created.assetId).toString();
+
+  function received(
+    clientId: string,
+    kind: ServerEnvelope["kind"]
+  ): ServerEnvelope[] {
+    const envelopes = (clients.get(clientId)?.received ?? []) as ServerEnvelope[];
+
+    return envelopes.filter((envelope) => envelope.kind === kind);
+  }
 
   return {
     sync,
@@ -153,15 +157,29 @@ export async function roomHarness(
     tags,
     clients,
     assetId: created.assetId,
+    room: defaultRoom,
+    received,
+    payloads: (clientId) => received(clientId, "message").map(({ payload }) => payload),
+    async tag(name) {
+      (await tags.create({
+        assetId: created.assetId,
+        name,
+        actor: ACTOR
+      })).unwrap();
+
+      return new AssetRoom(asset.kind, created.assetId, name).toString();
+    },
+    async eventCount(eventType) {
+      const events = await sync.eventStore.reader.list(created.assetId);
+
+      return events.filter((event) => eventType === undefined || event.eventType === eventType).length;
+    },
     get refusals() {
       return records
         .filter((record) => record.message === "asset room refused")
         .map((record) => String(record.metadata.reason));
     },
-    async join(
-      clientId,
-      room = new AssetRoom(asset.kind, created.assetId).toString()
-    ) {
+    async join(clientId, room = defaultRoom) {
       const handle = recordingClient(clientId);
       clients.set(clientId, handle);
       const connection = server.connect(handle, { subject: handle.id, role: "default" });
@@ -172,10 +190,13 @@ export async function roomHarness(
     },
     async send(clientId, payload) {
       await connections.get(clientId)?.receive({
-        room: new AssetRoom(asset.kind, created.assetId).toString(),
+        room: defaultRoom,
         kind: "message",
         payload
       });
+    },
+    async leave(clientId) {
+      await connections.get(clientId)?.receive({ room: defaultRoom, kind: "leave" });
     },
     async [Symbol.asyncDispose]() {
       await server.close();

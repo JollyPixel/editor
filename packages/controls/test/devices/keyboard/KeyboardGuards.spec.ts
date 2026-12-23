@@ -1,160 +1,137 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach,
-  afterEach
+  mock,
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type {
-  Keyboard,
-  KeyboardGuard
-} from "../../../src/index.ts";
-import {
-  createConnectedKeyboardFixture,
-  type KeyboardDocumentAdapter
-} from "./Keyboard.fixture.ts";
+import { isEditableTarget } from "../../../src/index.ts";
+import { createConnectedKeyboardFixture } from "./Keyboard.fixture.ts";
+import { createElement } from "../../helpers/dom.ts";
 
-class FakeGuard implements KeyboardGuard {
-  blocking = false;
-  listeners = new Set<() => void>();
+function createGuardedFixture() {
+  const fixture = createConnectedKeyboardFixture();
+  const listeners = new Set<() => void>();
+  const guard = {
+    blocks: mock.fn(() => false),
+    onEngage: mock.fn((listener: () => void) => {
+      listeners.add(listener);
 
-  blocks(): boolean {
-    return this.blocking;
-  }
+      return () => listeners.delete(listener);
+    })
+  };
 
-  onEngage(
-    listener: () => void
-  ): () => void {
-    this.listeners.add(listener);
-
-    return () => this.listeners.delete(listener);
-  }
-
-  engage(): void {
-    this.blocking = true;
-    for (const listener of this.listeners) {
-      listener();
-    }
-  }
+  return {
+    ...fixture,
+    guard,
+    listeners,
+    dispose: fixture.keyboard.addGuard(guard)
+  };
 }
 
 describe("Controls.Keyboard guards", () => {
-  let keyboard: Keyboard;
-  let documentAdapter: KeyboardDocumentAdapter;
-  let guard: FakeGuard;
-
-  beforeEach(() => {
-    ({
-      keyboard,
-      documentAdapter
-    } = createConnectedKeyboardFixture());
-    guard = new FakeGuard();
-  });
-
-  afterEach(() => {
-    keyboard.disconnect();
-  });
-
-  test("a blocking guard stops keydown from emitting or tracking state", () => {
-    keyboard.addGuard(guard);
-    guard.blocking = true;
+  test("a blocking guard drops keydown and keypress but never keyup", () => {
+    const { keyboard, dispatch, guard, release } = createGuardedFixture();
     const emitted: string[] = [];
-    keyboard.on("Escape", () => emitted.push("Escape"));
     keyboard.on("down", () => emitted.push("down"));
+    keyboard.on("up", () => emitted.push("up"));
 
-    documentAdapter.dispatchEvent("keydown", { code: "Escape" });
+    const allowed = dispatch("keydown", { code: "KeyW" });
+    assert.deepEqual(guard.blocks.mock.calls[0].arguments, [allowed]);
+    guard.blocks.mock.mockImplementation(() => true);
+    dispatch("keydown", { code: "Escape" });
+    dispatch("keypress", { key: "a" });
+    release("KeyW");
     keyboard.update();
 
-    assert.deepEqual(emitted, []);
-    assert.equal(keyboard.isDown("Escape"), false);
+    assert.deepEqual(emitted, ["down", "up"]);
     assert.equal(keyboard.wasJustPressed("Escape"), false);
-  });
-
-  test("a blocking guard stops keypress from producing characters", () => {
-    keyboard.addGuard(guard);
-    guard.blocking = true;
-
-    documentAdapter.dispatchEvent("keypress", { code: "KeyA", key: "a" });
-    keyboard.update();
-
+    assert.equal(keyboard.wasJustReleased("KeyW"), true);
     assert.equal(keyboard.char, "");
   });
 
-  test("the guard receives the dispatched event", () => {
-    const seen: KeyboardEvent[] = [];
-    keyboard.addGuard({
-      blocks(event) {
-        seen.push(event);
-
-        return false;
-      }
-    });
-
-    const event = documentAdapter.dispatchEvent("keydown", { code: "KeyA" });
-
-    assert.deepEqual(seen, [event]);
-    assert.equal(keyboard.isDown("KeyA"), true);
-  });
-
-  test("keyup is never guarded so held keys cannot stick", () => {
+  test("engaging a guard releases held keys, until its disposer removes it", () => {
+    const { keyboard, guard, listeners, dispose, press } = createGuardedFixture();
     keyboard.addGuard(guard);
-    documentAdapter.dispatchEvent("keydown", { code: "KeyW" });
-    keyboard.update();
+    assert.equal(guard.onEngage.mock.callCount(), 1);
 
-    guard.blocking = true;
-    const emitted: string[] = [];
-    keyboard.on("up", () => emitted.push("up"));
-    documentAdapter.dispatchEvent("keyup", { code: "KeyW" });
+    press({ code: "KeyW" });
     keyboard.update();
-
-    assert.deepEqual(emitted, ["up"]);
-    assert.equal(keyboard.wasJustReleased("KeyW"), true);
-  });
-
-  test("engaging releases held keys so polling consumers see a release edge", () => {
-    keyboard.addGuard(guard);
-    documentAdapter.dispatchEvent("keydown", { code: "KeyW" });
+    listeners.forEach((listener) => listener());
     keyboard.update();
-    keyboard.update();
-    assert.equal(keyboard.isDown("KeyW"), true);
-
-    guard.engage();
-    keyboard.update();
-
     assert.equal(keyboard.isDown("KeyW"), false);
     assert.equal(keyboard.wasJustReleased("KeyW"), true);
-  });
 
-  test("the returned disposer removes the guard and its engage subscription", () => {
-    const dispose = keyboard.addGuard(guard);
-    guard.blocking = true;
+    guard.blocks.mock.mockImplementation(() => true);
 
     dispose();
     dispose();
-    documentAdapter.dispatchEvent("keydown", { code: "KeyA" });
+    press({ code: "KeyA" });
 
     assert.equal(keyboard.isDown("KeyA"), true);
-    assert.equal(guard.listeners.size, 0);
+    assert.equal(listeners.size, 0);
   });
 
-  test("adding the same guard twice subscribes once", () => {
-    keyboard.addGuard(guard);
-    keyboard.addGuard(guard);
+  test("suspend() releases held keys and ignores new ones until every release", () => {
+    const { keyboard, press } = createConnectedKeyboardFixture();
+    press({ code: "KeyW" });
+    keyboard.update();
+    keyboard.bind("KeyA", () => assert.fail("bound while suspended"));
 
-    assert.equal(guard.listeners.size, 1);
+    const releaseFirst = keyboard.suspend();
+    const releaseSecond = keyboard.suspend();
+    press({ code: "KeyA" });
+    keyboard.update();
+    assert.equal(keyboard.wasJustReleased("KeyW"), true);
+    assert.equal(keyboard.isDown("ANY"), false);
+
+    releaseFirst();
+    releaseFirst();
+    assert.equal(keyboard.suspended, true);
+    releaseSecond();
+    press({ code: "KeyS" });
+    assert.equal(keyboard.suspended, false);
+    assert.equal(keyboard.isDown("KeyS"), true);
   });
 
-  test("editable targets stay ignored alongside guards", () => {
-    keyboard.addGuard(guard);
-    const input = documentAdapter.dispatchEvent("keydown", {
-      code: "KeyA",
-      target: { tagName: "INPUT" }
+  test("an editable target only lets keyup through", () => {
+    const { keyboard, dispatch, press } = createConnectedKeyboardFixture();
+    const target = createElement("input");
+    press({ code: "KeyW", target: createElement("div") });
+    assert.equal(keyboard.isDown("KeyW"), true);
+
+    press({ code: "KeyA", target });
+    dispatch("keypress", { key: "a", target });
+    dispatch("keyup", { code: "KeyW", target });
+    keyboard.update();
+
+    assert.equal(keyboard.isDown("ANY"), false);
+    assert.equal(keyboard.char, "");
+  });
+});
+
+describe("Controls.isEditableTarget", () => {
+  const input = createElement("input");
+  const div = createElement("div");
+  const cases: Array<[string, Parameters<typeof isEditableTarget>[0], boolean]> = [
+    ["an input anywhere in the composed path", { target: div, composedPath: () => [div, input] }, true],
+    ["a composed path without one, whatever the target", { target: input, composedPath: () => [div] }, false],
+    ["a contenteditable element", { composedPath: () => [{ isContentEditable: true }] }, true],
+    ["a textarea target without a composed path", { target: createElement("textarea") }, true],
+    ["a plain element", { target: div }, false],
+    ["an input without a type", { target: { tagName: "INPUT" } }, true],
+    ["a search input", { target: createElement("input", "search") }, true],
+    ["a range input", { target: createElement("input", "range") }, false],
+    ["an object that is not an element", { target: {} }, false],
+    ["a missing target", {}, false],
+    ["a null target", { target: null }, false],
+    ["a string target", { target: "input" }, false]
+  ];
+  for (const [name, event, expected] of cases) {
+    test(`is ${expected} for ${name}`, () => {
+      assert.equal(isEditableTarget(event), expected);
     });
-
-    assert.equal(input.defaultPrevented, false);
-    assert.equal(keyboard.isDown("KeyA"), false);
-  });
+  }
 });

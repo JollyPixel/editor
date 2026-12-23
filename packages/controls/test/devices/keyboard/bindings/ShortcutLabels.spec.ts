@@ -11,9 +11,9 @@ import {
   KeyboardLayoutStore,
   ShortcutLabels
 } from "../../../../src/index.ts";
-import { stubKeyboardLayout } from "../../../helpers/navigator.ts";
+import { stubKeyboardLayout } from "../../../helpers/globals.ts";
 
-function setup() {
+function createShortcuts() {
   const layout = new KeyboardLayoutStore();
   const settings = new KeyBindingSettings({
     defaults: {
@@ -32,41 +32,33 @@ function setup() {
 }
 
 describe("Controls.ShortcutLabels", () => {
-  test("appends the first chord of each bound action to the text", () => {
-    const { settings, shortcuts } = setup();
+  test("label() appends the first chord of each bound action", () => {
+    const { settings, shortcuts } = createShortcuts();
 
-    assert.equal(shortcuts.label("Edit", "copy", "paste"), "Edit (C / V)");
+    assert.equal(shortcuts.label("Edit", "copy", "pick", "paste"), "Edit (C / V)");
     assert.equal(shortcuts.label("Pick", "pick"), "Pick");
-    assert.equal(shortcuts.label("Copy", "copy", "pick"), "Copy (C)");
     assert.equal(shortcuts.format("pick"), null);
 
     settings.assign("copy", ["x"]);
     assert.equal(shortcuts.label("Copy", "copy"), "Copy (X)");
   });
 
-  test("names a key position by the letter the layout prints", async(t) => {
-    const { layout, shortcuts } = setup();
+  test("follows the layout, and notifies on each change until released", async(t) => {
+    const { layout, settings, shortcuts } = createShortcuts();
+    let changes = 0;
+    const stop = shortcuts.subscribe(() => changes++);
     stubKeyboardLayout(t, [["KeyW", "z"]]);
 
     assert.equal(shortcuts.format("forward"), "W");
     await layout.refresh();
     assert.equal(shortcuts.format("forward"), "Z");
-  });
-
-  test("notifies on a rebind and a layout change until released", async(t) => {
-    const { layout, settings, shortcuts } = setup();
-    let changes = 0;
-    const stop = shortcuts.subscribe(() => {
-      changes++;
-    });
-    stubKeyboardLayout(t, [["KeyW", "z"]]);
-
     settings.assign("copy", ["x"]);
-    await layout.refresh();
     assert.equal(changes, 2);
 
     stop();
     settings.reset();
+    stubKeyboardLayout(t, []);
+    await layout.refresh();
     assert.equal(changes, 2);
   });
 });

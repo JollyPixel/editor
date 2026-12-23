@@ -1,192 +1,68 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { compoundOutline } from "../../../src/uv/geometry/compoundOutline.ts";
-import type { UVCompoundPart } from "../../../src/uv/geometry/types.ts";
-import type { Vec2 } from "../../../src/types.ts";
+import { compoundOutline } from "#src/uv/geometry/compoundOutline.ts";
+import type {
+  UVCompoundPart,
+  UVTriangleCorner
+} from "#src/uv/geometry/types.ts";
 
-// CONSTANTS
-const kStairSideOpenAtTopLeft: readonly UVCompoundPart[] = [
-  { x: 0, y: 0.5, width: 1, height: 0.5 },
-  { x: 0.5, y: 0, width: 0.5, height: 0.5 }
-];
+type Rect = [number, number, number, number, UVTriangleCorner?];
 
-function startAtLowestPoint(
-  loop: readonly Vec2[]
-): Vec2[] {
-  const keys = loop.map((point) => `${point.x},${point.y}`);
-  const start = keys.indexOf([...keys].sort()[0]);
+function readPart(
+  [x, y, width, height, corner]: Rect
+): UVCompoundPart {
+  const rect = { x, y, width, height };
 
-  return [...loop.slice(start), ...loop.slice(0, start)].map((point) => {
-    return {
-      x: point.x,
-      y: point.y
-    };
+  return corner === undefined ? rect : { shape: "triangle", corner, rect };
+}
+
+function readLoops(
+  parts: Rect[]
+): string[] | undefined {
+  return compoundOutline(parts.map(readPart))?.map((loop) => {
+    const points = loop.map((point) => `${point.x},${point.y}`);
+    const start = points.indexOf([...points].sort()[0]);
+
+    return [...points.slice(start), ...points.slice(0, start)].join(" ");
   });
 }
 
-describe("compoundOutline", () => {
-  test("drops the edge two rectangles share, leaving one L loop", () => {
-    const loops = compoundOutline(kStairSideOpenAtTopLeft);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.strictEqual(loops.length, 1);
-    assert.deepStrictEqual(
-      startAtLowestPoint(loops[0]),
-      [
-        { x: 0, y: 0.5 },
-        { x: 0.5, y: 0.5 },
-        { x: 0.5, y: 0 },
-        { x: 1, y: 0 },
-        { x: 1, y: 1 },
-        { x: 0, y: 1 }
-      ]
-    );
-  });
-
-  test("drops the diagonal two triangles share, leaving the full square", () => {
-    const loops = compoundOutline([
-      {
-        shape: "triangle",
-        corner: "top-left",
-        rect: { x: 0, y: 0, width: 1, height: 1 }
-      },
-      {
-        shape: "triangle",
-        corner: "bottom-right",
-        rect: { x: 0, y: 0, width: 1, height: 1 }
-      }
-    ]);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.strictEqual(loops.length, 1);
-    assert.deepStrictEqual(
-      startAtLowestPoint(loops[0]),
-      [
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
-        { x: 1, y: 1 },
-        { x: 0, y: 1 }
-      ]
-    );
-  });
-
-  test("merges three quarters into a square missing one corner", () => {
-    const loops = compoundOutline([
-      { x: 0, y: 0.5, width: 0.5, height: 0.5 },
-      { x: 0.5, y: 0, width: 0.5, height: 0.5 },
-      { x: 0, y: 0, width: 0.5, height: 0.5 }
-    ]);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.strictEqual(loops.length, 1);
-    assert.deepStrictEqual(
-      startAtLowestPoint(loops[0]),
-      [
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
-        { x: 1, y: 0.5 },
-        { x: 0.5, y: 0.5 },
-        { x: 0.5, y: 1 },
-        { x: 0, y: 1 }
-      ]
-    );
-  });
-
-  test("keeps a triangle joined to a rectangle along its leg as one loop", () => {
-    const loops = compoundOutline([
-      { x: 0, y: 0.5, width: 1, height: 0.5 },
-      {
-        shape: "triangle",
-        corner: "bottom-left",
-        rect: { x: 0, y: 0, width: 1, height: 0.5 }
-      }
-    ]);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.strictEqual(loops.length, 1);
-    assert.deepStrictEqual(
-      startAtLowestPoint(loops[0]),
-      [
-        { x: 0, y: 0 },
-        { x: 1, y: 0.5 },
-        { x: 1, y: 1 },
-        { x: 0, y: 1 }
-      ]
-    );
-  });
-
-  test("traces a hole as its own loop", () => {
-    const loops = compoundOutline([
-      { x: 0, y: 0, width: 1, height: 0.25 },
-      { x: 0, y: 0.75, width: 1, height: 0.25 },
-      { x: 0, y: 0.25, width: 0.25, height: 0.5 },
-      { x: 0.75, y: 0.25, width: 0.25, height: 0.5 }
-    ]);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.strictEqual(loops.length, 2);
-
-    const [outer, counterClockwiseHole] = loops.map(startAtLowestPoint).sort(
-      (a, b) => a[0].x - b[0].x
-    );
-    assert.deepStrictEqual(outer, [
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 1, y: 1 },
-      { x: 0, y: 1 }
-    ]);
-    assert.deepStrictEqual(counterClockwiseHole, [
-      { x: 0.25, y: 0.25 },
-      { x: 0.25, y: 0.75 },
-      { x: 0.75, y: 0.75 },
-      { x: 0.75, y: 0.25 }
-    ]);
-  });
-
-  test("keeps parts touching by a single corner in separate loops", () => {
-    const loops = compoundOutline([
-      { x: 0, y: 0, width: 0.5, height: 0.5 },
-      { x: 0.5, y: 0.5, width: 0.5, height: 0.5 }
-    ]);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.strictEqual(loops.length, 2);
-    assert.deepStrictEqual(
-      loops.map((loop) => loop.length),
-      [4, 4]
-    );
-  });
-
-  test("outlines overlapping parts one by one, as they were drawn before", () => {
-    const loops = compoundOutline([
-      { x: 0, y: 0, width: 0.75, height: 0.75 },
-      { x: 0.25, y: 0.25, width: 0.75, height: 0.75 }
-    ]);
-
-    assert.ok(loops, "the parts stitch into loops");
-    assert.deepStrictEqual(
-      loops.map(startAtLowestPoint),
-      [
-        [
-          { x: 0, y: 0 },
-          { x: 0.75, y: 0 },
-          { x: 0.75, y: 0.75 },
-          { x: 0, y: 0.75 }
-        ],
-        [
-          { x: 0.25, y: 0.25 },
-          { x: 1, y: 0.25 },
-          { x: 1, y: 1 },
-          { x: 0.25, y: 1 }
-        ]
-      ]
-    );
-  });
-
-  test("returns null without parts", () => {
-    assert.strictEqual(compoundOutline([]), null);
-  });
+test("compoundOutline drops shared edges and traces each loop, holes counter-clockwise", () => {
+  const cases: Record<string, [Rect[], string[]]> = {
+    "two rectangles sharing an edge": [
+      [[0, 0.5, 1, 0.5], [0.5, 0, 0.5, 0.5]],
+      ["0,0.5 0.5,0.5 0.5,0 1,0 1,1 0,1"]
+    ],
+    "two triangles sharing a diagonal": [
+      [[0, 0, 1, 1, "top-left"], [0, 0, 1, 1, "bottom-right"]],
+      ["0,0 1,0 1,1 0,1"]
+    ],
+    "three quarters": [
+      [[0, 0.5, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0, 0.5, 0.5]],
+      ["0,0 1,0 1,0.5 0.5,0.5 0.5,1 0,1"]
+    ],
+    "a triangle on a rectangle": [
+      [[0, 0.5, 1, 0.5], [0, 0, 1, 0.5, "bottom-left"]],
+      ["0,0 1,0.5 1,1 0,1"]
+    ],
+    "a ring": [
+      [[0, 0, 1, 0.25], [0, 0.75, 1, 0.25], [0, 0.25, 0.25, 0.5], [0.75, 0.25, 0.25, 0.5]],
+      ["0,0 1,0 1,1 0,1", "0.25,0.25 0.25,0.75 0.75,0.75 0.75,0.25"]
+    ],
+    "parts touching by one corner": [
+      [[0, 0, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
+      ["0,0 0.5,0 0.5,0.5 0,0.5", "0.5,0.5 1,0.5 1,1 0.5,1"]
+    ],
+    "overlapping parts": [
+      [[0, 0, 0.75, 0.75], [0.25, 0.25, 0.75, 0.75]],
+      ["0,0 0.75,0 0.75,0.75 0,0.75", "0.25,0.25 1,0.25 1,1 0.25,1"]
+    ]
+  };
+  for (const [name, [parts, expected]] of Object.entries(cases)) {
+    assert.deepEqual(readLoops(parts)?.sort(), expected, name);
+  }
+  assert.equal(compoundOutline([]), null);
 });

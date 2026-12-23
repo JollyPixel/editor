@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { AssetRecord } from "@jolly-pixel/asset";
 import {
   Ok,
   type Result
@@ -19,7 +18,7 @@ export interface RevisionCacheOptions<T> {
 }
 
 interface CachedRevision<T> {
-  readonly revision: string | undefined;
+  readonly revision: string;
   readonly value: T;
 }
 
@@ -41,19 +40,18 @@ export class RevisionCache<T> {
   }
 
   resolve(
-    record: AssetRecord,
+    assetId: string,
     work: () => Promise<Result<T, Error>>
   ): Promise<Result<T, Error>> {
-    const assetId = record.id.value;
-    const { revision } = record;
+    const revision = this.#assets.revision(assetId);
     const cached = this.#cached.get(assetId);
     if (cached !== undefined && cached.revision === revision) {
       return Promise.resolve(Ok(cached.value));
     }
 
-    return this.#pending.run(`${assetId}@${revision ?? ""}`, async() => {
+    return this.#pending.run(`${assetId}@${revision}`, async() => {
       const result = await work();
-      if (result.ok && this.#assets.isCurrent(record)) {
+      if (result.ok && this.#assets.revision(assetId) === revision) {
         this.#cached.set(assetId, {
           revision,
           value: result.val

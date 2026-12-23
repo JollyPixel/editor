@@ -1,181 +1,91 @@
 // Import Internal Dependencies
 import { InteractionRouter } from "#src/input/InteractionRouter.ts";
 import { InteractionMode } from "#src/input/modes/InteractionMode.ts";
-import type { PointerPosition } from "#src/input/InputActions.ts";
-import type { BrushColorSlot } from "#src/tools/Brush.ts";
-import type {
-  Mode,
-  RotationDirection,
-  Vec2
-} from "#src/types.ts";
+import type { Mode, Vec2 } from "#src/types.ts";
 
-export interface FakeModeOptions {
-  cursor?: string;
-  writesPixels?: boolean;
-  pansOnPrimary?: boolean;
-}
+// CONSTANTS
+const kHooks = [
+  "onEnter",
+  "onExit",
+  "onPointerDown",
+  "onPointerMove",
+  "onPointerUp",
+  "onHover",
+  "onCursorMove",
+  "onMouseUp",
+  "onLineHeldChange",
+  "onSnapBypassHeldChange",
+  "onPickHeldChange",
+  "onBlur",
+  "onCtrlWheel",
+  "onSelectAll",
+  "onDelete",
+  "onRotate",
+  "onFlipHorizontal",
+  "onFlipVertical"
+] as const;
 
-export class FakeMode extends InteractionMode {
+class FakeMode extends InteractionMode {
   readonly id: Mode;
   readonly writesPixels: boolean;
   readonly pansOnPrimary: boolean;
-  readonly calls: string[] = [];
-  #cursor: string;
+  readonly calls: unknown[][] = [];
+  handled = true;
 
   constructor(
     id: Mode,
-    options: FakeModeOptions = {}
+    writesPixels = false,
+    pansOnPrimary = false
   ) {
     super();
     this.id = id;
-    this.#cursor = options.cursor ?? "";
-    this.writesPixels = options.writesPixels ?? false;
-    this.pansOnPrimary = options.pansOnPrimary ?? false;
-  }
+    this.writesPixels = writesPixels;
+    this.pansOnPrimary = pansOnPrimary;
+    for (const hook of kHooks) {
+      Object.assign(this, {
+        [hook]: (...args: unknown[]) => {
+          this.calls.push([hook, ...args]);
 
-  onExit(): void {
-    this.calls.push("exit");
+          return this.handled;
+        }
+      });
+    }
   }
 
   cursor(): string {
-    return this.#cursor;
+    return `${this.id}-cursor`;
   }
 
-  onPointerDown(
-    slot: BrushColorSlot,
-    position: PointerPosition,
-    ctrlKey: boolean
-  ): boolean {
-    const { texture, canvas } = position;
-    this.calls.push(
-      `down:${slot}:${texture.x},${texture.y}@${canvas.x},${canvas.y}${ctrlKey ? ":ctrl" : ""}`
-    );
-
-    return true;
-  }
-
-  onPointerMove(
-    slot: BrushColorSlot,
-    position: PointerPosition
-  ): void {
-    const { texture, canvas } = position;
-    this.calls.push(`move:${slot}:${texture.x},${texture.y}@${canvas.x},${canvas.y}`);
-  }
-
-  onPointerUp(
-    slot: BrushColorSlot
-  ): void {
-    this.calls.push(`up:${slot}`);
-  }
-
-  onHover(
-    position: Vec2 | null
-  ): void {
-    this.calls.push(position ? `hover:${position.x},${position.y}` : "hover:none");
-  }
-
-  onCursorMove(
-    position: Vec2 | null
-  ): void {
-    this.calls.push(position ? `cursor:${position.x},${position.y}` : "cursor:none");
-  }
-
-  onCtrlWheel(
-    delta: number
-  ): boolean {
-    this.calls.push(`ctrl-wheel:${delta}`);
-
-    return true;
-  }
-
-  onLineHeldChange(
-    held: boolean
-  ): void {
-    this.calls.push(held ? "line-held" : "line-released");
-  }
-
-  onSnapBypassHeldChange(
-    held: boolean
-  ): void {
-    this.calls.push(held ? "snap-bypass-held" : "snap-bypass-released");
-  }
-
-  onPickHeldChange(
-    held: boolean
-  ): void {
-    this.calls.push(held ? "pick-held" : "pick-released");
-  }
-
-  onBlur(): void {
-    this.calls.push("blur");
-  }
-
-  onDelete(): boolean {
-    this.calls.push("delete");
-
-    return true;
-  }
-
-  onRotate(direction: RotationDirection): boolean {
-    this.calls.push(`rotate:${direction}`);
-
-    return true;
-  }
-
-  onFlipHorizontal(): boolean {
-    this.calls.push("flip-horizontal");
-
-    return false;
-  }
-
-  onFlipVertical(): boolean {
-    this.calls.push("flip-vertical");
-
-    return true;
+  takeCalls(): unknown[][] {
+    return this.calls.splice(0);
   }
 }
 
-export interface Recorder {
-  cursor: string[];
-  modeChanges: [Mode, Mode][];
+export function createRouter() {
+  const paint = new FakeMode("paint", true);
+  const fill = new FakeMode("fill", true);
+  const select = new FakeMode("select");
+  const move = new FakeMode("move", false, true);
+  const cursors: string[] = [];
+  const modeChanges: [Mode, Mode][] = [];
+  const router = new InteractionRouter({
+    modes: [paint, fill, select, move],
+    defaultMode: "paint",
+    setCursor: (cursor) => cursors.push(cursor),
+    onModeChange: (mode, previous) => modeChanges.push([mode, previous])
+  });
+
+  return { router, paint, select, cursors, modeChanges };
 }
 
 export function pointerAt(
-  texture: Vec2,
-  canvas: Vec2 = texture
-): PointerPosition {
+  x: number,
+  y: number,
+  boundedTexture: Vec2 | null = { x, y }
+) {
   return {
-    canvas,
-    texture,
-    boundedTexture: texture
-  };
-}
-
-export function makeRouter(
-  options: {
-    modes?: FakeMode[];
-    defaultMode?: Mode;
-  } = {}
-): { router: InteractionRouter; recorder: Recorder; modes: FakeMode[]; } {
-  const modes = options.modes ?? [
-    new FakeMode("paint"),
-    new FakeMode("select", { cursor: "grab" })
-  ];
-  const recorder: Recorder = {
-    cursor: [],
-    modeChanges: []
-  };
-
-  const router = new InteractionRouter({
-    modes,
-    defaultMode: options.defaultMode ?? "paint",
-    setCursor: (cursor) => recorder.cursor.push(cursor),
-    onModeChange: (mode, previous) => recorder.modeChanges.push([mode, previous])
-  });
-
-  return {
-    router,
-    recorder,
-    modes
+    canvas: { x: x * 10, y: y * 10 },
+    texture: { x, y },
+    boundedTexture
   };
 }

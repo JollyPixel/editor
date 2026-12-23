@@ -1,139 +1,111 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach,
-  afterEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { Keyboard } from "../../../src/index.ts";
-import {
-  createConnectedKeyboardFixture,
-  type KeyboardDocumentAdapter
-} from "./Keyboard.fixture.ts";
+import { createConnectedKeyboardFixture } from "./Keyboard.fixture.ts";
 
 describe("Controls.Keyboard", () => {
-  let keyboard: Keyboard;
-  let documentAdapter: KeyboardDocumentAdapter;
+  test("publishes press, auto-repeat, and release once each, by code and shorthand", () => {
+    const { keyboard, press, release } = createConnectedKeyboardFixture();
+    function states() {
+      keyboard.update();
 
-  beforeEach(() => {
-    ({
-      keyboard,
-      documentAdapter
-    } = createConnectedKeyboardFixture());
+      return Object.entries({
+        down: keyboard.isDown("A") && keyboard.isDown("KeyA") && keyboard.isDown("ANY"),
+        downBefore: keyboard.wasDownLastUpdate("A"),
+        pressed: keyboard.wasJustPressed("A"),
+        repeated: keyboard.wasJustAutoRepeated("A"),
+        released: keyboard.wasJustReleased("A"),
+        active: keyboard.wasActive
+      }).filter(([, value]) => value).map(([name]) => name);
+    }
+
+    assert.deepEqual(states(), []);
+    assert.equal(keyboard.isDown("NONE"), true);
+    press({ code: "KeyA" });
+    assert.deepEqual(states(), ["down", "pressed", "active"]);
+    assert.equal(keyboard.isDown("KeyB"), false);
+    press({ code: "KeyA" });
+    assert.deepEqual(states(), ["down", "downBefore", "repeated", "active"]);
+    release("KeyA");
+    assert.deepEqual(states(), ["downBefore", "released", "active"]);
+    release("KeyA");
+    assert.deepEqual(states(), []);
   });
 
-  afterEach(() => {
-    keyboard.disconnect();
+  test("emits down, up and press beside the event of each code", () => {
+    const { keyboard, dispatch } = createConnectedKeyboardFixture();
+    const events: unknown[] = [];
+    for (const type of ["down", "KeyA", "press", "up"] as const) {
+      keyboard.on(type, (event) => events.push([type, event]));
+    }
+
+    const down = dispatch("keydown", { code: "KeyA" });
+    const press = dispatch("keypress", { key: "a" });
+    const up = dispatch("keyup", { code: "KeyA" });
+
+    assert.deepEqual(events, [["down", down], ["KeyA", down], ["press", press], ["up", up]]);
   });
 
-  test("starts with nothing held and inactive", () => {
-    assert.strictEqual(keyboard.wasActive, false);
-    assert.strictEqual(keyboard.isDown("NONE"), true);
-    assert.strictEqual(keyboard.isDown("ANY"), false);
-  });
-
-  test("a keydown holds the key under its code and its shorthand", () => {
-    documentAdapter.dispatchEvent("keydown", { code: "KeyA" });
-
-    assert.strictEqual(keyboard.isDown("A"), true);
-    assert.strictEqual(keyboard.isDown("KeyA"), true);
-    assert.strictEqual(keyboard.isDown("KeyB"), false);
-    assert.strictEqual(keyboard.isDown("ANY"), true);
-  });
-
-  test("update() publishes press, auto-repeat, and release once each", () => {
-    documentAdapter.dispatchEvent("keydown", { code: "KeyA" });
-    keyboard.update();
-    assert.strictEqual(keyboard.wasJustPressed("A"), true);
-    assert.strictEqual(keyboard.wasActive, true);
-
-    documentAdapter.dispatchEvent("keydown", { code: "KeyA" });
-    keyboard.update();
-    assert.strictEqual(keyboard.wasJustPressed("A"), false);
-    assert.strictEqual(keyboard.wasJustAutoRepeated("A"), true);
-
-    documentAdapter.dispatchEvent("keyup", { code: "KeyA" });
-    keyboard.update();
-    assert.strictEqual(keyboard.wasJustAutoRepeated("A"), false);
-    assert.strictEqual(keyboard.wasJustReleased("A"), true);
-    assert.strictEqual(keyboard.isDown("A"), false);
-
-    keyboard.update();
-    assert.strictEqual(keyboard.wasJustReleased("A"), false);
-  });
-
-  test("a tap between two updates reports the press and the release", () => {
-    documentAdapter.dispatchEvent("keydown", { code: "Space" });
-    documentAdapter.dispatchEvent("keyup", { code: "Space" });
-    keyboard.update();
-
-    assert.strictEqual(keyboard.wasJustPressed("Space"), true);
-    assert.strictEqual(keyboard.wasJustReleased("Space"), true);
-    assert.strictEqual(keyboard.isDown("Space"), false);
-  });
-
-  test("a keyup without a keydown reports nothing", () => {
-    documentAdapter.dispatchEvent("keyup", { code: "KeyA" });
-    keyboard.update();
-
-    assert.strictEqual(keyboard.wasJustReleased("ANY"), false);
-  });
-
-  test("typed characters reach the frame and the next step once each", () => {
-    documentAdapter.dispatchEvent("keypress", { key: "a" });
-    documentAdapter.dispatchEvent("keypress", { key: "\r" });
+  test("printable characters reach the frame and the next step once each", () => {
+    const { keyboard, dispatch } = createConnectedKeyboardFixture();
+    for (const key of ["a", " ", "\r", "Enter"]) {
+      dispatch("keypress", { key });
+    }
 
     keyboard.sample();
     keyboard.publish("frame");
-    assert.strictEqual(keyboard.char, "a");
-
+    assert.equal(keyboard.char, "a ");
     keyboard.update();
-    assert.strictEqual(keyboard.char, "a");
-
+    assert.equal(keyboard.char, "a ");
     keyboard.publish("frame");
-    assert.strictEqual(keyboard.char, "");
+    assert.equal(keyboard.char, "");
   });
 
-  test("reset() drops held keys, pending edges, and typed characters", () => {
-    documentAdapter.dispatchEvent("keydown", { code: "Space" });
-    documentAdapter.dispatchEvent("keypress", { key: "a" });
-    keyboard.sample();
+  test("reset() drops keys and characters, disconnect() ignores new ones", () => {
+    const { keyboard, dispatch } = createConnectedKeyboardFixture();
+    const events: string[] = [];
+    function type() {
+      dispatch("keydown", { code: "Space" });
+      dispatch("keypress", { key: "a" });
+      dispatch("keyup", { code: "KeyB" });
+      keyboard.sample();
+    }
 
+    type();
     keyboard.reset();
-    keyboard.update();
-
-    assert.strictEqual(keyboard.isDown("Space"), false);
-    assert.strictEqual(keyboard.wasJustPressed("Space"), false);
-    assert.strictEqual(keyboard.char, "");
-  });
-});
-
-describe("Controls.Keyboard preventControlKeys", () => {
-  test("prevents control keys and Alt combos by default", () => {
-    const { keyboard, documentAdapter } = createConnectedKeyboardFixture();
-
-    assert.equal(documentAdapter.dispatchEvent("keydown", { code: "F5" }).defaultPrevented, true);
-    assert.equal(
-      documentAdapter.dispatchEvent("keydown", { code: "KeyF", altKey: true }).defaultPrevented,
-      true
-    );
     keyboard.disconnect();
+    keyboard.on("press", () => events.push("press"));
+    keyboard.on("up", () => events.push("up"));
+    keyboard.publish("step");
+    assert.equal(keyboard.wasJustPressed("Space"), false);
+    assert.equal(keyboard.char, "");
+
+    type();
+    assert.equal(keyboard.isDown("ANY"), false);
+    assert.deepEqual(events, []);
   });
 
-  test("leaves browser defaults alone when disabled", () => {
-    const { keyboard, documentAdapter } = createConnectedKeyboardFixture({
-      preventControlKeys: false
-    });
+  test("prevents control keys and Alt combos, except Tab and Escape, unless disabled", () => {
+    const { keyboard, press } = createConnectedKeyboardFixture();
+    const permissive = createConnectedKeyboardFixture({ preventControlKeys: false });
+    const cases = [
+      [{ code: "F5" }, true],
+      [{ code: "ArrowUp" }, true],
+      [{ code: "KeyF", altKey: true }, true],
+      [{ code: "KeyF" }, false],
+      [{ code: "Tab" }, false],
+      [{ code: "Escape" }, false]
+    ] as const;
 
-    assert.equal(documentAdapter.dispatchEvent("keydown", { code: "F5" }).defaultPrevented, false);
-    assert.equal(
-      documentAdapter.dispatchEvent("keydown", { code: "KeyF", altKey: true }).defaultPrevented,
-      false
-    );
-    assert.equal(keyboard.isDown("F5"), true);
-    keyboard.disconnect();
+    for (const [eventData, prevented] of cases) {
+      assert.equal(press(eventData), prevented, eventData.code);
+      assert.equal(permissive.press(eventData), false, eventData.code);
+      assert.equal(keyboard.isDown(eventData.code), true);
+    }
   });
 });

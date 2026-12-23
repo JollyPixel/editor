@@ -1,111 +1,102 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { SelectionOutline } from "#src/rendering/overlays/SelectionOutline.ts";
+import { traceSelectionContour } from "#src/rendering/overlays/selectionContour.ts";
 import {
-  SelectionOutline
-} from "#src/rendering/overlays/SelectionOutline.ts";
-import {
+  makeBrush,
   makeSvg,
   makeViewport,
-  makeBrush
+  readAttributes
 } from "../../helpers/overlay.ts";
+import { makeRect } from "../../helpers/uv/map.ts";
 
 function makeOutline(
-  viewport = makeViewport()
-): { svg: SVGElement; overlay: SelectionOutline; } {
+  options?: ConstructorParameters<typeof SelectionOutline>[3]
+) {
   const svg = makeSvg();
+  const viewport = makeViewport(4, undefined, { x: 3, y: -5 });
 
   return {
     svg,
-    overlay: new SelectionOutline(svg, viewport, makeBrush())
+    outline: new SelectionOutline(svg, viewport, makeBrush(), options),
+    paths: () => [...svg.querySelectorAll("path")].map((path) => readAttributes(path, "visibility", "d")),
+    label: () => svg.querySelector("[data-overlay='selection-size']"),
+    handles: () => [...svg.querySelectorAll("[data-overlay='selection-resize-handle']")]
+      .map((handle) => readAttributes(handle, "visibility", "x", "y"))
   };
 }
 
 describe("SelectionOutline", () => {
-  test("draw() shows a dashed outline+inline path pair around the rect in screen space", () => {
-    const { svg, overlay } = makeOutline();
-
-    overlay.draw({ x: 1, y: 1, width: 2, height: 3 });
-
-    const paths = svg.querySelectorAll("path");
-    assert.strictEqual(paths.length, 2, "one outline path + one inline path");
-    for (const path of paths) {
-      assert.strictEqual(path.getAttribute("visibility"), "visible");
-      assert.strictEqual(path.getAttribute("d"), "M 4 4 L 12 4 L 12 16 L 4 16 Z");
-      assert.ok(path.getAttribute("stroke-dasharray"), "should be dashed");
+  test("draws a dashed pair around the rect, or along a partial mask", () => {
+    const { svg, outline, paths, label } = makeOutline();
+    const rect = makeRect(1, 2, 2);
+    const plain = ["visible", "M 7 3 L 15 3 L 15 11 L 7 11 Z"];
+    for (const [mask, expected] of [
+      [null, plain],
+      [[true, true, true, true], plain],
+      [[true, false, false, false], ["visible", "M 7 3 L 11 3 L 11 7 L 7 7 Z"]]
+    ] as const) {
+      outline.draw(rect, mask);
+      assert.deepEqual(paths(), [expected, expected]);
+      assert.equal(label()?.textContent, "2×2", "the label ignores the mask");
     }
+    assert.deepEqual(
+      [...svg.querySelectorAll("path")]
+        .map((path) => readAttributes(path, "stroke", "stroke-dasharray", "stroke-dashoffset")),
+      [["#000", "6 6", null], ["#FFF", "6 6", "6"]]
+    );
   });
 
-  test("a full-true mask draws the same rectangle as no mask", () => {
-    const { svg, overlay } = makeOutline();
-    const rect = { x: 1, y: 1, width: 2, height: 3 };
+  test("hides its label below two pixels and its handles unless resizable", () => {
+    const { outline, paths, label, handles } = makeOutline();
+    for (const [width, height, expected] of [
+      [8, 8, "visible"],
+      [1, 8, "hidden"],
+      [2, 2, "visible"],
+      [8, 1, "hidden"]
+    ] as const) {
+      outline.draw(makeRect(1, 2, width, height));
+      assert.equal(label()?.getAttribute("visibility"), expected, `${width}x${height}`);
+      assert.ok(handles().every(([visibility]) => visibility === "hidden"));
+    }
 
-    overlay.draw(rect);
-    const plain = svg.querySelector("path")?.getAttribute("d");
-    overlay.draw(rect, Array.from({ length: 6 }, () => true));
-
-    assert.strictEqual(svg.querySelector("path")?.getAttribute("d"), plain);
-  });
-
-  test("a partial mask traces the mask contour in screen space", () => {
-    const viewport = makeViewport();
-    viewport.camera = { x: 3, y: -5 };
-    const { svg, overlay } = makeOutline(viewport);
-
-    overlay.draw({ x: 1, y: 2, width: 2, height: 2 }, [
-      true, false,
-      false, false
+    outline.draw(makeRect(1, 2, 2), null, true);
+    assert.deepEqual(handles(), [
+      ["visible", "3.5", "-0.5"],
+      ["visible", "11.5", "-0.5"],
+      ["visible", "3.5", "7.5"],
+      ["visible", "11.5", "7.5"]
     ]);
-
-    for (const path of svg.querySelectorAll("path")) {
-      assert.strictEqual(path.getAttribute("visibility"), "visible");
-      assert.strictEqual(path.getAttribute("d"), "M 7 3 L 11 3 L 11 7 L 7 7 Z");
-    }
+    outline.clear();
+    assert.ok([...paths(), ...handles()].every(([visibility]) => visibility === "hidden"));
+    assert.equal(label()?.getAttribute("visibility"), "hidden");
   });
 
-  test("clear() hides the path pair", () => {
-    const { svg, overlay } = makeOutline();
-
-    overlay.draw({ x: 0, y: 0, width: 2, height: 2 }, [true, false, false, false]);
-    overlay.clear();
-
-    for (const path of svg.querySelectorAll("path")) {
-      assert.strictEqual(path.getAttribute("visibility"), "hidden");
-    }
+  test("can go without a size label", () => {
+    const { outline, paths, label } = makeOutline({ sizeLabel: false });
+    outline.draw(makeRect(1, 2, 8));
+    outline.clear();
+    assert.equal(label(), null);
+    assert.equal(paths().length, 2);
   });
+});
 
-  test("the size label reports the bounding box, not the traced mask", () => {
-    const { svg, overlay } = makeOutline();
-
-    overlay.draw({ x: 0, y: 0, width: 2, height: 2 }, [true, false, false, false]);
-
-    const label = svg.querySelector("[data-overlay='selection-size']");
-    assert.strictEqual(label?.getAttribute("visibility"), "visible");
-    assert.strictEqual(label?.textContent, "2×2");
-  });
-
-  test("the size label hides a selection narrower than 2 on either axis", () => {
-    const { svg, overlay } = makeOutline();
-
-    for (const rect of [
-      { width: 1, height: 1 },
-      { width: 1, height: 8 },
-      { width: 8, height: 1 }
-    ]) {
-      overlay.draw({ x: 0, y: 0, width: 8, height: 8 });
-      overlay.draw({ x: 0, y: 0, ...rect });
-
-      assert.strictEqual(
-        svg.querySelector("[data-overlay='selection-size']")
-          ?.getAttribute("visibility"),
-        "hidden",
-        `${rect.width}x${rect.height} is too small to label`
-      );
-    }
-  });
+test("traceSelectionContour walks each contour clockwise, splitting at a shared corner", () => {
+  const cases: [string, string[], string[]][] = [
+    ["one cell", ["#"], ["0,0 1,0 1,1 0,1"]],
+    ["full", ["##", "##"], ["0,0 2,0 2,2 0,2"]],
+    ["empty", ["..", ".."], []],
+    ["L", ["#.", "##"], ["0,0 1,0 1,1 2,1 2,2 0,2"]],
+    ["corner joined by a third cell", ["##", ".#"], ["0,0 2,0 2,2 1,2 1,1 0,1"]],
+    ["ring", ["###", "#.#", "###"], ["0,0 3,0 3,3 0,3", "2,1 1,1 1,2 2,2"]],
+    ["corner only", ["#.", ".#"], ["0,0 1,0 1,1 0,1", "1,1 2,1 2,2 1,2"]]
+  ];
+  for (const [name, rows, expected] of cases) {
+    const mask = [...rows.join("")].map((cell) => cell === "#");
+    const loops = traceSelectionContour(rows[0]?.length, rows.length, mask);
+    assert.deepEqual(loops.map((loop) => loop.map(({ x, y }) => `${x},${y}`).join(" ")), expected, name);
+  }
 });

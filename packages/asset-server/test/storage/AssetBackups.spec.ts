@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -25,41 +22,29 @@ import {
 describe("AssetBackups", () => {
   test("keeps one object per content and records every backup", async() => {
     const source = new MemoryAssetSource();
-    const backups = new AssetBackups(source);
     const data = bytes("pixels");
-
-    await backups.add(data, {
+    const hash = sha256Hex(data);
+    const tagged = {
       assetId: "a1",
       path: "a.pixelart",
       reason: "tag",
       tag: { name: "v1", message: "First pass" }
-    });
-    await new AssetBackups(source).add(data, {
+    } as const;
+    const edited = {
       assetId: "a1",
       path: "b.pixelart",
       reason: "external-edit"
-    });
+    } as const;
 
-    const hash = sha256Hex(data);
+    await new AssetBackups(source).add(data, tagged);
+    await new AssetBackups(source).add(data, edited);
+
     assert.strictEqual(await readObject(source, hash), "pixels");
     assert.deepEqual(
       (await readBackups(source)).map(({ createdAt: _, ...entry }) => entry),
       [
-        {
-          assetId: "a1",
-          path: "a.pixelart",
-          reason: "tag",
-          tag: { name: "v1", message: "First pass" },
-          hash,
-          size: 6
-        },
-        {
-          assetId: "a1",
-          path: "b.pixelart",
-          reason: "external-edit",
-          hash,
-          size: 6
-        }
+        { ...tagged, hash, size: 6 },
+        { ...edited, hash, size: 6 }
       ]
     );
   });
@@ -77,16 +62,11 @@ describe("AssetBackups", () => {
     };
     await writeJsonFile(source, BACKUP_LEDGER, {
       version: 1,
-      entries: [
-        kept,
-        { ...kept, reason: "unknown" },
-        { hash: "cd34" }
-      ]
+      entries: [kept, { ...kept, reason: "unknown" }, { hash: "cd34" }]
     });
     const { logger, records } = recordingLogger();
 
-    const backups = new AssetBackups(source, logger);
-    await backups.add(bytes("x"), {
+    await new AssetBackups(source, logger).add(bytes("x"), {
       assetId: "a2",
       path: "b.txt",
       reason: "external-edit"
@@ -97,10 +77,8 @@ describe("AssetBackups", () => {
       ["a1", "a2"]
     );
     assert.deepEqual(
-      records.map(({ level, message, metadata }) => {
-        return { level, message, dropped: metadata.dropped };
-      }),
-      [{ level: "warn", message: "state file entries dropped", dropped: 2 }]
+      records.map(({ level, metadata }) => [level, metadata.dropped]),
+      [["warn", 2]]
     );
   });
 });

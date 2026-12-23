@@ -5,191 +5,139 @@ import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
 import {
-  AssetNotReadyError,
   AssetReference,
-  type AssetRecord,
   AssetType
 } from "../../src/index.ts";
 import {
   createCoordinator,
-  TEXT_ASSET,
-  textReference
+  FAREWELL,
+  GREETING
 } from "../helpers/coordinator.ts";
 
-// CONSTANTS
-const kForeignTextAsset = new AssetType<string>("text");
-
-async function readSource(
-  record: AssetRecord
-): Promise<string> {
-  return record.path.toString();
-}
-
 describe("AssetCoordinator", () => {
-  test("returns a handle without scheduling an implicit load", async() => {
-    const coordinator = createCoordinator(readSource);
-    const reference = textReference("greeting");
-    const handle = coordinator.request(reference);
+  test("requests a handle without loading its asset", async(t) => {
+    const load = t.mock.fn(async() => "loaded");
+    const coordinator = createCoordinator(load);
+    const handle = coordinator.request(GREETING);
+    const notReady = {
+      name: "AssetNotReadyError",
+      id: GREETING.id,
+      status: "unloaded"
+    };
 
     await setImmediate();
 
+    assert.equal(load.mock.callCount(), 0);
     assert.equal(handle.status, "unloaded");
-    assert.throws(
-      () => handle.get(),
-      AssetNotReadyError
-    );
-    assert.throws(
-      () => coordinator.get(reference),
-      {
-        name: "AssetNotReadyError",
-        status: "unloaded"
-      }
-    );
+    assert.throws(() => handle.get(), notReady);
+    assert.throws(() => coordinator.get(GREETING), notReady);
   });
 
-  test("loads one dynamic asset explicitly", async() => {
-    const coordinator = createCoordinator(readSource);
-    const reference = textReference("greeting");
-    const handle = coordinator.request(reference);
+  test("keeps a loaded value in its own coordinator until evicted", async() => {
+    const coordinator = createCoordinator();
+    const handle = coordinator.request(GREETING);
 
-    const value = await coordinator.load(reference);
-
-    assert.equal(value, "memory:greeting");
+    assert.equal(await coordinator.load(GREETING), "memory:greeting");
+    assert.equal(handle.status, "ready");
     assert.equal(handle.get(), "memory:greeting");
-    assert.equal(coordinator.get(reference), "memory:greeting");
+    assert.equal(coordinator.get(GREETING), "memory:greeting");
+    assert.equal(createCoordinator().request(GREETING).status, "unloaded");
+
+    assert.equal(coordinator.evict(GREETING), "memory:greeting");
+    assert.equal(handle.status, "unloaded");
+    assert.equal(coordinator.evict(GREETING), undefined);
   });
 
   test("loads the assets a loader depends on into the same coordinator", async() => {
-    const coordinator = createCoordinator(async(record, context) => {
-      if (record.id.value === "farewell") {
+    const coordinator = createCoordinator(async(record, { assets }) => {
+      if (record.id.equals(FAREWELL.id)) {
         return "bye";
       }
-      const farewell = await context.assets.load(textReference("farewell"));
-      const found = context.assets.catalog.get("farewell").path.toString();
 
-      return `hello, ${farewell} from ${found}`;
+      return `${await assets.load(FAREWELL)} from ${assets.catalog.get("farewell").path}`;
     });
 
-    const greeting = await coordinator.load(textReference("greeting"));
-
-    assert.equal(greeting, "hello, bye from memory:farewell");
-    assert.equal(coordinator.get(textReference("farewell")), "bye");
+    assert.equal(await coordinator.load(GREETING), "bye from memory:farewell");
+    assert.equal(coordinator.get(FAREWELL), "bye");
   });
 
-  test("keeps loaded values scoped to one coordinator", async() => {
-    const reference = textReference("greeting");
-    const first = createCoordinator(readSource);
-    const second = createCoordinator(readSource);
+  test("loads an asset once for concurrent and later calls", async(t) => {
+    const load = t.mock.fn(async() => "loaded");
+    const coordinator = createCoordinator(load);
 
-    await first.load(reference);
-
-    assert.equal(first.request(reference).status, "ready");
-    assert.equal(second.request(reference).status, "unloaded");
-  });
-
-  test("deduplicates concurrent loads", async() => {
-    let loadCount = 0;
-    const coordinator = createCoordinator(async(record) => {
-      loadCount++;
-
-      return record.path.toString();
-    });
-    const reference = textReference("greeting");
-
-    const [first, second] = await Promise.all([
-      coordinator.load(reference),
-      coordinator.load(reference)
+    const values = await Promise.all([
+      coordinator.load(GREETING),
+      coordinator.load(GREETING)
     ]);
 
-    assert.equal(first, "memory:greeting");
-    assert.equal(second, "memory:greeting");
-    assert.equal(loadCount, 1);
+    assert.deepEqual(values, ["loaded", "loaded"]);
+    assert.equal(await coordinator.load(GREETING), "loaded");
+    assert.equal(load.mock.callCount(), 1);
   });
 
-  test("records failures and permits an explicit retry", async() => {
+  test("records a failure and permits an explicit retry", async(t) => {
     const failure = new Error("offline");
-    let loadCount = 0;
-    const coordinator = createCoordinator(async(record) => {
-      loadCount++;
-      if (loadCount === 1) {
-        throw failure;
-      }
+    const load = t.mock.fn(async() => "loaded");
+    load.mock.mockImplementationOnce(() => Promise.reject(failure));
+    const coordinator = createCoordinator(load);
+    const handle = coordinator.request(GREETING);
 
-      return record.path.toString();
-    });
-    const reference = textReference("greeting");
-    const handle = coordinator.request(reference);
-
-    await assert.rejects(coordinator.load(reference), failure);
+    await assert.rejects(coordinator.load(GREETING), failure);
     assert.equal(handle.status, "failed");
     assert.equal(handle.error, failure);
+    assert.throws(() => handle.get(), { status: "failed" });
 
-    await coordinator.load(reference);
-
-    assert.equal(handle.status, "ready");
+    await coordinator.load(GREETING);
     assert.equal(handle.error, undefined);
-    assert.equal(handle.get(), "memory:greeting");
+    assert.equal(handle.get(), "loaded");
   });
 
-  test("evict returns the ready value and resets the entry", async() => {
-    const coordinator = createCoordinator(readSource);
-    const reference = textReference("greeting");
-    const handle = coordinator.request(reference);
-    await coordinator.load(reference);
+  test("a load settling after evict does not replace a newer one", async(t) => {
+    const stale = Promise.withResolvers<string>();
+    const fresh = Promise.withResolvers<string>();
+    const load = t.mock.fn(() => fresh.promise);
+    load.mock.mockImplementationOnce(() => stale.promise);
+    const coordinator = createCoordinator(load);
 
-    assert.equal(coordinator.evict(reference), "memory:greeting");
-    assert.equal(handle.status, "unloaded");
-    assert.equal(coordinator.evict(reference), undefined);
-  });
+    const evicted = coordinator.load(GREETING);
+    assert.equal(coordinator.evict(GREETING), undefined);
+    const reloaded = coordinator.load(GREETING);
+    stale.resolve("stale");
 
-  test("a load settling after evict does not resurrect the entry", async() => {
-    const { promise, resolve } = Promise.withResolvers<string>();
-    const coordinator = createCoordinator(() => promise);
-    const reference = textReference("greeting");
-    const handle = coordinator.request(reference);
-
-    const pending = coordinator.load(reference);
-    coordinator.evict(reference);
-    resolve("stale");
-
-    assert.equal(await pending, "stale");
-    assert.equal(handle.status, "unloaded");
+    assert.equal(await evicted, "stale");
+    assert.equal(coordinator.request(GREETING).status, "loading");
+    fresh.resolve("fresh");
+    assert.equal(await reloaded, "fresh");
+    assert.equal(coordinator.get(GREETING), "fresh");
   });
 
   test("rejects another token for a kind with a registered loader", async() => {
-    const coordinator = createCoordinator(readSource);
-    const foreign = new AssetReference("greeting", kForeignTextAsset);
+    const coordinator = createCoordinator();
+    const foreign = new AssetReference("greeting", new AssetType("text"));
     const mismatch = {
       name: "AssetTypeMismatchError",
-      kind: TEXT_ASSET.kind
+      kind: GREETING.kind
     };
+    await coordinator.load(GREETING);
 
     assert.throws(() => coordinator.request(foreign), mismatch);
     assert.throws(() => coordinator.get(foreign), mismatch);
     assert.throws(() => coordinator.loadBatch([foreign]), mismatch);
-    await assert.rejects(coordinator.load(foreign), mismatch);
-
-    await coordinator.load(textReference("greeting"));
-
     assert.throws(() => coordinator.evict(foreign), mismatch);
-    assert.equal(
-      coordinator.get(textReference("greeting")),
-      "memory:greeting"
-    );
+    await assert.rejects(coordinator.load(foreign), mismatch);
+    assert.equal(coordinator.get(GREETING), "memory:greeting");
   });
 
-  test("can load only a cataloged asset of the reference's kind through its registered token", () => {
-    const coordinator = createCoordinator(readSource);
+  test("can load only a cataloged asset through the token of its loader", () => {
+    const coordinator = createCoordinator();
 
-    assert.equal(coordinator.canLoad(textReference("greeting")), true);
-    assert.equal(coordinator.canLoad(textReference("deleted")), false);
-    assert.equal(
-      coordinator.canLoad(new AssetReference("greeting", new AssetType("model"))),
-      false
-    );
-    assert.equal(
-      coordinator.canLoad(new AssetReference("greeting", kForeignTextAsset)),
-      false
-    );
+    assert.equal(coordinator.canLoad(GREETING), true);
+    for (const reference of [
+      new AssetReference("deleted", GREETING.type),
+      new AssetReference("mesh", GREETING.type),
+      new AssetReference("greeting", new AssetType("text"))
+    ]) {
+      assert.equal(coordinator.canLoad(reference), false, JSON.stringify(reference));
+    }
   });
 });

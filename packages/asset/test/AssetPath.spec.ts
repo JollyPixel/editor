@@ -5,149 +5,81 @@ import { describe, test } from "node:test";
 // Import Internal Dependencies
 import { AssetPath } from "../src/index.ts";
 
-function readParts(
-  path: AssetPath
-) {
-  return {
-    directory: path.directory,
-    name: path.name,
-    extension: path.extension
-  };
-}
-
 describe("AssetPath", () => {
-  describe("constructor", () => {
-    test("rejects a blank path", () => {
-      assert.throws(() => new AssetPath(" "), {
-        name: "TypeError",
-        message: /path must not be empty/
-      });
-    });
-
-    test("splits at the last slash and the first dot of the file name", () => {
-      assert.deepEqual(readParts(new AssetPath("maps/world.voxelmap.json")), {
-        directory: "maps/",
-        name: "world",
-        extension: ".voxelmap.json"
-      });
-    });
-
-    test("keeps a leading dot in the name", () => {
-      assert.deepEqual(readParts(new AssetPath(".hidden")), {
-        directory: "",
-        name: ".hidden",
-        extension: ""
-      });
-    });
-
-    test("ignores dots in the directory", () => {
-      assert.deepEqual(readParts(new AssetPath("v1.2/readme")), {
-        directory: "v1.2/",
-        name: "readme",
-        extension: ""
-      });
+  test("rejects a blank path", () => {
+    assert.throws(() => new AssetPath(" "), {
+      name: "TypeError",
+      message: /path must not be empty/
     });
   });
 
-  describe("from", () => {
-    test("wraps a string", () => {
-      const path = AssetPath.from("textures/block.pixelart");
+  test("splits at the last slash and the first dot after the name starts", () => {
+    const cases = [
+      ["maps/world.voxelmap.json", "maps/", "world", ".voxelmap.json"],
+      [".hidden", "", ".hidden", ""],
+      ["v1.2/docs/readme", "v1.2/docs/", "readme", ""]
+    ];
 
-      assert.ok(path instanceof AssetPath);
-      assert.strictEqual(path.toString(), "textures/block.pixelart");
-    });
+    for (const [value, ...parts] of cases) {
+      const { directory, name, extension } = new AssetPath(value);
 
-    test("returns an existing instance unchanged", () => {
-      const path = new AssetPath("textures/block.pixelart");
+      assert.deepEqual([directory, name, extension], parts, value);
+    }
+  });
 
-      assert.strictEqual(AssetPath.from(path), path);
+  test("wraps, compares and serializes the full path", () => {
+    const path = new AssetPath("maps/world.voxelmap.json");
+
+    assert.equal(AssetPath.from(path), path);
+    assert.ok(path.equals(AssetPath.from("maps/world.voxelmap.json")));
+    assert.ok(!path.equals(new AssetPath("maps/world.json")));
+    assert.equal(String(path), "maps/world.voxelmap.json");
+    assert.equal(
+      JSON.stringify({ path }),
+      "{\"path\":\"maps/world.voxelmap.json\"}"
+    );
+  });
+
+  test("derives paths with another name or extension", () => {
+    const path = new AssetPath("textures/block.pixelart");
+
+    assert.equal(path.withName("stone").value, "textures/stone.pixelart");
+    assert.equal(path.withExtension(".png").value, "textures/block.png");
+    assert.equal(path.withoutExtension().value, "textures/block");
+    assert.throws(() => path.withExtension("png"), {
+      name: "TypeError",
+      message: /extension must be empty or start with "\."/
     });
   });
 
-  describe("withName", () => {
-    test("keeps the directory and the extension", () => {
-      const path = new AssetPath("textures/block.pixelart");
-      const renamed = path.withName("stone");
+  test("matches the longest extension the path ends with", () => {
+    const path = new AssetPath("maps/forest.vmap.json");
 
-      assert.strictEqual(renamed.toString(), "textures/stone.pixelart");
-      assert.strictEqual(path.toString(), "textures/block.pixelart");
-    });
+    assert.equal(
+      path.matchExtension([".json", ".vmap.json", ".map.json", "json"]),
+      ".vmap.json"
+    );
+    assert.equal(path.matchExtension([".md"]), null);
   });
 
-  describe("withExtension", () => {
-    test("keeps the directory and the name", () => {
-      const path = new AssetPath("textures/block.pixelart");
+  test("resolves a specifier like a relative URL, decoded", () => {
+    const cases = [
+      ["scripts/Player.ts", "./tuning/speed.js", "scripts/tuning/speed.js"],
+      ["scripts/Player.ts", "../shared/my%20label", "shared/my label"],
+      ["scripts/Player.ts", "/Enemy.ts", "Enemy.ts"],
+      ["Player.ts", "./models/./ship.bin", "models/ship.bin"],
+      ["models/sale.obj", "50% off%20tag.png", "models/50% off tag.png"],
+      ["models/sale.obj", "bad%FF.png", "models/bad%FF.png"],
+      ["models/hero.fbx", "..\\textures\\skin.png", "textures/skin.png"],
+      ["project:/models/hero.gltf", "./hero.bin", "project:/models/hero.bin"]
+    ];
 
-      assert.strictEqual(
-        path.withExtension(".png").toString(),
-        "textures/block.png"
+    for (const [path, specifier, expected] of cases) {
+      assert.equal(
+        new AssetPath(path).resolve(specifier).value,
+        expected,
+        `${path} + ${specifier}`
       );
-      assert.strictEqual(path.withoutExtension().toString(), "textures/block");
-    });
-
-    test("rejects an extension without a leading dot", () => {
-      assert.throws(
-        () => new AssetPath("textures/block.pixelart").withExtension("png"),
-        {
-          name: "TypeError",
-          message: /extension must be empty or start with "\."/
-        }
-      );
-    });
-  });
-
-  describe("matchExtension", () => {
-    test("returns the longest extension the path ends with", () => {
-      const path = new AssetPath("maps/forest.vmap.json");
-
-      assert.strictEqual(
-        path.matchExtension([".json", ".vmap.json", ".map.json"]),
-        ".vmap.json"
-      );
-      assert.strictEqual(path.matchExtension([".md"]), null);
-    });
-  });
-
-  describe("resolve", () => {
-    test("resolves a specifier like a relative URL, decoded", () => {
-      const cases: Array<[path: string, specifier: string, expected: string]> = [
-        ["scripts/Player.ts", "./tuning/speed.js", "scripts/tuning/speed.js"],
-        ["scripts/Player.ts", "../shared/my%20label", "shared/my label"],
-        ["scripts/Player.ts", "/Enemy.ts", "Enemy.ts"],
-        ["Player.ts", "./models/./ship.bin", "models/ship.bin"],
-        ["models/sale.obj", "50% off%20tag.png", "models/50% off tag.png"],
-        ["models/hero.fbx", "..\\textures\\skin.png", "textures/skin.png"],
-        ["project:/models/hero.gltf", "./hero.bin", "project:/models/hero.bin"]
-      ];
-
-      for (const [path, specifier, expected] of cases) {
-        assert.strictEqual(
-          new AssetPath(path).resolve(specifier).toString(),
-          expected,
-          `${path} + ${specifier}`
-        );
-      }
-    });
-  });
-
-  describe("equals", () => {
-    test("compares the full path", () => {
-      const path = new AssetPath("maps/world.voxelmap.json");
-
-      assert.ok(path.equals(new AssetPath("maps/world.voxelmap.json")));
-      assert.ok(!path.equals(new AssetPath("maps/world.json")));
-    });
-  });
-
-  describe("serialization", () => {
-    test("serializes as the full path", () => {
-      const path = new AssetPath("maps/world.voxelmap.json");
-
-      assert.strictEqual(String(path), "maps/world.voxelmap.json");
-      assert.strictEqual(
-        JSON.stringify({ path }),
-        "{\"path\":\"maps/world.voxelmap.json\"}"
-      );
-    });
+    }
   });
 });

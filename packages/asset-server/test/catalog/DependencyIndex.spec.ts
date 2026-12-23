@@ -1,29 +1,34 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { DependencyIndex } from "#src/client/index.ts";
 
-function ref(
-  id: string
-): { id: string; kind: string; } {
-  return {
-    id,
-    kind: "pixelart"
-  };
+function refs(
+  ...ids: string[]
+): { id: string; kind: string; }[] {
+  return ids.map((id) => {
+    return { id, kind: "pixelart" };
+  });
+}
+
+function indexOf(
+  edges: Record<string, string[]>
+): DependencyIndex {
+  const index = new DependencyIndex();
+  for (const [assetId, targets] of Object.entries(edges)) {
+    index.set(assetId, refs(...targets));
+  }
+
+  return index;
 }
 
 describe("DependencyIndex", () => {
   test("indexes edges both ways", () => {
-    const index = new DependencyIndex();
-    index.set("map", [ref("a"), ref("b")]);
-    index.set("model", [ref("a")]);
+    const index = indexOf({ map: ["a", "b"], model: ["a"] });
 
-    assert.deepEqual(index.listDependencies("map"), [ref("a"), ref("b")]);
+    assert.deepEqual(index.listDependencies("map"), refs("a", "b"));
     assert.deepEqual(index.listDependents("a"), ["map", "model"]);
     assert.deepEqual(index.listDependents("b"), ["map"]);
     assert.deepEqual(index.listDependencies("unknown"), []);
@@ -33,10 +38,9 @@ describe("DependencyIndex", () => {
   test("set replaces the outgoing edges and reports a change", () => {
     const index = new DependencyIndex();
 
-    assert.strictEqual(index.set("map", [ref("a")]), true);
-    assert.strictEqual(index.set("map", [ref("a")]), false);
-    assert.strictEqual(index.set("map", [ref("b")]), true);
-
+    assert.strictEqual(index.set("map", refs("a")), true);
+    assert.strictEqual(index.set("map", refs("a")), false);
+    assert.strictEqual(index.set("map", refs("b")), true);
     assert.deepEqual(index.listDependents("a"), []);
     assert.deepEqual(index.listDependents("b"), ["map"]);
   });
@@ -50,9 +54,7 @@ describe("DependencyIndex", () => {
   });
 
   test("delete drops outgoing edges and keeps incoming ones", () => {
-    const index = new DependencyIndex();
-    index.set("map", [ref("a")]);
-    index.set("a", [ref("b")]);
+    const index = indexOf({ map: ["a"], a: ["b"] });
 
     assert.strictEqual(index.delete("a"), true);
     assert.strictEqual(index.delete("a"), false);
@@ -61,65 +63,40 @@ describe("DependencyIndex", () => {
     assert.deepEqual(index.listDependents("b"), []);
   });
 
-  test("transitiveDependencies walks transitive edges breadth first", () => {
-    const index = new DependencyIndex();
-    index.set("map", [ref("a"), ref("b")]);
-    index.set("a", [ref("c")]);
-    index.set("b", [ref("c"), ref("d")]);
+  test("transitiveDependencies walks breadth first, through cycles, without the root", () => {
+    const layered = indexOf({ map: ["a", "b"], a: ["c"], b: ["c", "d"] });
+    const cyclic = indexOf({ a: ["b"], b: ["c"], c: ["a", "b"] });
 
-    assert.deepEqual(
-      index.transitiveDependencies("map").map(({ id }) => id),
-      ["a", "b", "c", "d"]
-    );
-  });
-
-  test("transitiveDependencies terminates on cycles and never lists the root", () => {
-    const index = new DependencyIndex();
-    index.set("a", [ref("b")]);
-    index.set("b", [ref("c")]);
-    index.set("c", [ref("a"), ref("b")]);
-
-    assert.deepEqual(
-      index.transitiveDependencies("a").map(({ id }) => id),
-      ["b", "c"]
-    );
+    assert.deepEqual(layered.transitiveDependencies("map"), refs("a", "b", "c", "d"));
+    assert.deepEqual(cyclic.transitiveDependencies("a"), refs("b", "c"));
   });
 
   test("dependenciesFirst lists each asset once, after its dependencies", () => {
-    const index = new DependencyIndex();
-    index.set("map", [ref("a"), ref("b")]);
-    index.set("a", [ref("c")]);
-    index.set("b", [ref("c"), ref("map")]);
+    const index = indexOf({ map: ["a", "b"], a: ["c"], b: ["c", "map"] });
 
     assert.deepEqual(
-      index.dependenciesFirst([ref("map"), ref("c"), ref("e")])
-        .map(({ id }) => id),
-      ["c", "a", "b", "map", "e"]
+      index.dependenciesFirst(refs("map", "c", "e")),
+      refs("c", "a", "b", "map", "e")
     );
   });
 
-  test("returned edges are copies", () => {
+  test("copies the edges it takes and returns", () => {
     const index = new DependencyIndex();
-    const input = [ref("a")];
+    const input = refs("a");
     index.set("map", input);
     input[0].id = "mutated";
 
-    assert.deepEqual(index.listDependencies("map"), [ref("a")]);
+    assert.deepEqual(index.listDependencies("map"), refs("a"));
     assert.notStrictEqual(
       index.listDependencies("map")[0],
       index.listDependencies("map")[0]
     );
   });
 
-  test("toJSON maps each indexed asset to its edges", () => {
-    const index = new DependencyIndex();
-    index.set("map", [ref("a")]);
-    index.set("a", []);
+  test("toJSON maps each indexed asset to its edges until cleared", () => {
+    const index = indexOf({ map: ["a"], a: [] });
 
-    assert.deepEqual(index.toJSON(), {
-      map: [ref("a")],
-      a: []
-    });
+    assert.deepEqual(index.toJSON(), { map: refs("a"), a: [] });
 
     index.clear();
     assert.deepEqual(index.toJSON(), {});

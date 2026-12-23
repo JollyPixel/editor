@@ -1,38 +1,50 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { bindInputCondition } from "../../../src/combination/conditions/index.ts";
-import { stubCondition } from "../Combination.fixture.ts";
 import {
-  createInputFixture,
-  type InputFixture
-} from "../../helpers/input.ts";
+  AllInputs,
+  AtLeastOneInput,
+  bindInputCondition,
+  NoneInputs
+} from "../../../src/combination/conditions/index.ts";
+import { stubCondition } from "../Combination.fixture.ts";
+import { createInputFixture } from "../../helpers/input.ts";
 
-describe("Controls.bindInputCondition", () => {
-  let input: InputFixture["input"];
+describe("Controls.InputCondition composites", () => {
+  for (const { Composite, both, one, neither } of [
+    { Composite: AllInputs, both: true, one: false, neither: false },
+    { Composite: AtLeastOneInput, both: true, one: true, neither: false },
+    { Composite: NoneInputs, both: false, one: false, neither: true }
+  ]) {
+    test(`${Composite.name} combines its conditions and resets each`, () => {
+      const { input } = createInputFixture();
+      function evaluate(...results: boolean[]) {
+        return new Composite(results.map(stubCondition)).evaluate(input);
+      }
 
-  beforeEach(() => {
-    ({ input } = createInputFixture());
-  });
+      assert.equal(evaluate(true, true), both);
+      assert.equal(evaluate(true, false), one);
+      assert.equal(evaluate(false, true), one);
+      assert.equal(evaluate(false, false), neither);
 
-  test("binds a plain InputCondition object", () => {
-    const bound = bindInputCondition(stubCondition(true), input);
+      const conditions = [stubCondition(true), stubCondition(true)];
+      new Composite(conditions).reset();
+      assert.deepEqual(conditions.map(({ resetCalls }) => resetCalls), [1, 1]);
+    });
+  }
 
-    assert.strictEqual(bound(), true);
-  });
-
-  test("reset() on the bound function resets the condition", () => {
+  test("bindInputCondition() evaluates and resets the condition it wraps", () => {
+    const { input } = createInputFixture();
     const condition = stubCondition(true);
     const bound = bindInputCondition(condition, input);
 
+    assert.equal(bound(), true);
     bound.reset();
-
-    assert.strictEqual(condition.resetCalls, 1);
+    assert.equal(condition.resetCalls, 1);
   });
 });

@@ -1,269 +1,189 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { PixelArtCanvas } from "#src/PixelArtCanvas.ts";
-import type { PixelCommand } from "#src/sync/PixelCommand.ts";
-import { createPixelArtCanvas } from "./helpers/canvas.ts";
+import type { PeerStrokePixel } from "#src/types.ts";
 import {
-  mouseEvent,
-  moveTo
-} from "./helpers/events.ts";
+  createCanvas,
+  readCells,
+  type TestCanvas
+} from "./helpers/canvas.ts";
+import {
+  GREEN,
+  RED,
+  TRANSPARENT
+} from "./helpers/colors.ts";
 
-describe("PixelArtCanvas — line tool (Shift)", () => {
-  function makeManager(onCommand: (command: PixelCommand) => void): PixelArtCanvas {
-    return createPixelArtCanvas({
-      texture: { size: { x: 16, y: 16 } },
-      zoom: { default: 4 },
-      brush: { size: 1, maxSize: 1 },
-      onCommand
-    }).manager;
-  }
+// CONSTANTS
+const kBlended = { r: 255, g: 127, b: 127, a: 255 };
+const kRow = "1,1 2,1 3,1 4,1 5,1";
 
-  test("Shift-arm-then-mousedown commits a brush-stamped line as a single stroke", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    moveTo(canvas, 128, 100);
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 128, 100));
-
-    assert.strictEqual(events.length, 1);
-    const event = events[0];
-    assert.strictEqual(event.action, "stroke");
-    assert.strictEqual(event.metadata.positions.length, 8, "1px brush over an 8px-long horizontal line");
-    manager.destroy();
+function createLineCanvas() {
+  const created = createCanvas({
+    brush: { color: "#ff0000", secondaryColor: "#00ff00" }
   });
 
-  test("a translucent line blends with the pixels it crosses", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-    manager.brush.primary.set("#ff0000", 128 / 255);
+  return {
+    ...created,
+    drawn: () => created.commands.splice(0).map(readCells),
+    lastColor: () => {
+      const command = created.commands.at(-1);
 
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    moveTo(canvas, 104, 100);
-    canvas.dispatchEvent(mouseEvent("mousedown", 104, 100));
-
-    const [event] = events;
-    assert.strictEqual(event.action, "stroke");
-    assert.deepStrictEqual(event.metadata.color, { r: 255, g: 127, b: 127, a: 255 });
-    manager.destroy();
-  });
-
-  test("Shift then mousedown with no movement paints a single pixel (zero-length fallback)", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    canvas.dispatchEvent(mouseEvent("mousedown", 100, 100));
-
-    assert.strictEqual(events.length, 1);
-    const event = events[0];
-    assert.strictEqual(event.action, "stroke");
-    assert.strictEqual(event.metadata.positions.length, 1);
-    manager.destroy();
-  });
-
-  test("Shift-arm-then-right-click commits a line with the secondary color", () => {
-    const events: PixelCommand[] = [];
-    const manager = createPixelArtCanvas({
-      texture: { size: { x: 16, y: 16 } },
-      zoom: { default: 4 },
-      brush: {
-        size: 1,
-        maxSize: 1,
-        color: "#FF0000",
-        secondaryColor: "#00FF00"
-      },
-      onCommand: (event) => events.push(event)
-    }).manager;
-    const canvas = manager.canvas();
-
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    moveTo(canvas, 128, 100);
-
-    canvas.dispatchEvent(new MouseEvent("mousedown", {
-      button: 2, buttons: 2, clientX: 128, clientY: 100, bubbles: true
-    }));
-
-    assert.strictEqual(events.length, 1);
-    const event = events[0];
-    assert.strictEqual(event.action, "stroke");
-    assert.deepStrictEqual(event.metadata.color, { r: 0, g: 255, b: 0, a: 255 });
-    assert.strictEqual(event.metadata.positions.length, 8);
-    manager.destroy();
-  });
-
-  test("committing via mousedown does not chain into a freehand stroke while still held", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    moveTo(canvas, 128, 100);
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 128, 100));
-    canvas.dispatchEvent(mouseEvent("mousemove", 140, 100));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-    assert.strictEqual(events.length, 1, "no chained freehand stroke after the line commit");
-    manager.destroy();
-  });
-
-  test(
-    "holding Shift through a commit re-arms the line from the committed endpoint (chained polyline)",
-    () => {
-      const events: PixelCommand[] = [];
-      const manager = makeManager((event) => events.push(event));
-      const canvas = manager.canvas();
-
-      moveTo(canvas, 100, 100);
-      manager.shortcuts.lineHeld = true;
-      moveTo(canvas, 128, 100);
-
-      canvas.dispatchEvent(mouseEvent("mousedown", 128, 100));
-
-      assert.strictEqual(events.length, 1, "first segment committed");
-
-      moveTo(canvas, 128, 128);
-      canvas.dispatchEvent(mouseEvent("mousedown", 128, 128));
-
-      assert.strictEqual(events.length, 2, "second segment chained without re-pressing Shift");
-      const secondEvent = events[1];
-      assert.strictEqual(secondEvent.action, "stroke");
-      assert.strictEqual(
-        secondEvent.metadata.positions.length,
-        8,
-        "vertical 8px segment from the first segment's endpoint"
-      );
-      manager.destroy();
+      return command?.action === "stroke" ? command.metadata.color : null;
     }
-  );
+  };
+}
 
-  test("releasing Shift after a commit does not re-arm the line tool", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
+function countLines(
+  overlay: Element
+): number {
+  return overlay.querySelectorAll("line[visibility=visible]").length;
+}
 
-    moveTo(canvas, 100, 100);
+describe("PixelArtCanvas line", () => {
+  test("runs from the last click to the next, chaining while the key is held", () => {
+    const { manager, drag, move, press, release, drawn } = createLineCanvas();
+    drag([1, 1], [2, 1]);
+    move([3, 1]);
     manager.shortcuts.lineHeld = true;
-    moveTo(canvas, 128, 100);
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 128, 100));
+    assert.equal(manager.shortcuts.lineHeld, true);
+    move([4, 1]);
     manager.shortcuts.lineHeld = false;
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 128, 128));
-    canvas.dispatchEvent(mouseEvent("mousemove", 140, 128));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-    assert.strictEqual(events.length, 2, "first is the committed line, second is a normal freehand stroke");
-    const freehandEvent = events[1];
-    assert.strictEqual(freehandEvent.action, "stroke");
-    assert.notStrictEqual(
-      freehandEvent.metadata.positions.length,
-      8,
-      "not a rasterized 8px line — a freehand stroke instead"
-    );
-    manager.destroy();
-  });
-
-  test("Shift pressed mid-stroke commits the in-progress stroke, then commits the line on mouseup", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 100, 100));
-    canvas.dispatchEvent(mouseEvent("mousemove", 110, 100));
-
+    move([4, 2]);
     manager.shortcuts.lineHeld = true;
-
-    assert.strictEqual(
-      events.length,
-      1,
-      "the in-progress freehand stroke was committed when Shift armed the line"
-    );
-
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-    assert.strictEqual(events.length, 2, "releasing the mouse commits the armed line as a second stroke");
-    manager.destroy();
-  });
-
-  test("releasing lineHeld without mousedown cancels the line; the next click is freehand", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    moveTo(canvas, 128, 100);
+    press([5, 1]);
+    move([7, 1]);
+    release();
+    assert.deepEqual(drawn(), ["1,1 2,1", kRow]);
+    press([-1, 3]);
+    release();
+    drag([5, 3]);
+    assert.deepEqual(drawn(), ["5,1 5,2 5,3"]);
     manager.shortcuts.lineHeld = false;
-    assert.strictEqual(events.length, 0);
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 128, 100));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-    assert.strictEqual(events.length, 1);
-    const event = events[0];
-    assert.strictEqual(event.action, "stroke");
-    assert.deepStrictEqual(event.metadata.positions, [{ x: 15, y: 8 }]);
-    manager.destroy();
+    drag([7, 7]);
+    assert.deepEqual(drawn(), ["7,7"]);
   });
 
-  test("setting mode away from 'paint' cancels an armed line", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
-
-    moveTo(canvas, 100, 100);
+  test("starts at the first cursor position when nothing was clicked", () => {
+    const { manager, move, drag, drawn } = createLineCanvas();
     manager.shortcuts.lineHeld = true;
-    manager.mode = "move";
+    move([1, 1], [3, 1]);
+    manager.shortcuts.lineHeld = false;
+    move([4, 1]);
+    manager.shortcuts.lineHeld = true;
+    drag([5, 1]);
+    assert.deepEqual(drawn(), [kRow]);
+    drag([5, 1]);
+    assert.deepEqual(drawn(), ["5,1"]);
+  });
 
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    assert.strictEqual(events.length, 0, "the cancelled line must not commit on the next mouseup");
+  test("the key pressed mid-stroke records it, then draws a line on release", () => {
+    for (const [button, color] of [[0, RED], [2, GREEN]] as const) {
+      const { manager, press, move, release, drawn, lastColor } = createLineCanvas();
+      press([1, 1], button);
+      move([2, 1]);
+      manager.shortcuts.lineHeld = true;
+      assert.deepEqual(lastColor(), color);
+      assert.deepEqual(drawn(), ["1,1 2,1"]);
+      move([5, 1]);
+      release();
+      assert.deepEqual(lastColor(), color);
+      assert.deepEqual(drawn(), [kRow]);
+      press([1, 3]);
+      assert.deepEqual(drawn(), ["1,1 1,2 1,3"]);
+    }
+  });
 
+  test("uses the color of the clicked button, blended, or erases", () => {
+    const { manager, commands, drag, move, press, release, drawn, lastColor } = createLineCanvas();
+    drag([1, 1]);
+    manager.mode = "erase";
+    manager.shortcuts.lineHeld = true;
+    drag([3, 1]);
+    assert.deepEqual(lastColor(), TRANSPARENT);
+    assert.deepEqual(drawn(), ["1,1", "1,1 2,1 3,1"]);
+    manager.shortcuts.lineHeld = false;
     manager.mode = "paint";
-    moveTo(canvas, 128, 100);
-    canvas.dispatchEvent(mouseEvent("mousedown", 128, 100));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-    assert.strictEqual(events.length, 1);
-    const event = events[0];
-    assert.strictEqual(event.action, "stroke");
-    assert.deepStrictEqual(event.metadata.positions, [{ x: 15, y: 8 }]);
-    manager.destroy();
+    move([4, 1]);
+    manager.shortcuts.lineHeld = true;
+    press([3, 3], 2);
+    release();
+    assert.deepEqual(lastColor(), GREEN);
+    assert.deepEqual(drawn(), ["3,1 3,2 3,3"]);
+    manager.brush.primary.opacity = 128 / 255;
+    drag([5, 3]);
+    assert.deepEqual(commands.at(-1)?.metadata, {
+      positions: [{ x: 3, y: 3 }, { x: 4, y: 3 }, { x: 5, y: 3 }],
+      colors: [{ ...GREEN, r: 128, g: 127 }, kBlended, kBlended]
+    });
   });
 
-  test("window blur cancels an armed line", () => {
-    const events: PixelCommand[] = [];
-    const manager = makeManager((event) => events.push(event));
-    const canvas = manager.canvas();
+  test("its anchor outlives other clicks, but not a new texture", () => {
+    const cases: [string, (canvas: TestCanvas) => void, string][] = [
+      ["pick", ({ manager, drag }) => {
+        manager.tools.brush.pickArmed = true;
+        drag([3, 1]);
+      }, kRow],
+      ["pan", ({ manager, press, release }) => {
+        manager.shortcuts.panHeld = true;
+        press([3, 1]);
+        release();
+        manager.shortcuts.panHeld = false;
+      }, kRow],
+      ["select", ({ manager, drag }) => {
+        manager.mode = "select";
+        drag([3, 1]);
+        manager.mode = "paint";
+      }, kRow],
+      ["outside", ({ drag }) => drag([-1, -1]), kRow],
+      ["blur", () => window.dispatchEvent(new Event("blur")), kRow],
+      ["resize", ({ manager }) => {
+        manager.textureSize = { x: 8, y: 8 };
+      }, "4,1 5,1"],
+      ["replace", ({ manager }) => manager.clearTexture(), "4,1 5,1"]
+    ];
+    for (const [name, interact, expected] of cases) {
+      const canvas = createLineCanvas();
+      const { manager, drag, move, drawn } = canvas;
+      drag([1, 1]);
+      interact(canvas);
+      move([4, 1]);
+      manager.shortcuts.lineHeld = true;
+      drag([5, 1]);
+      assert.equal(drawn().at(-1), expected, name);
+    }
+  });
 
-    moveTo(canvas, 100, 100);
-    manager.shortcuts.lineHeld = true;
-    window.dispatchEvent(new Event("blur"));
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 100, 100));
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-    assert.strictEqual(
-      events.length,
-      1,
-      "after blur cancels the line, mousedown behaves as a normal freehand stroke"
-    );
-    manager.destroy();
+  test("releasing the key, a mode change, a blur or a new texture cancels it", () => {
+    const cases: [string, (canvas: TestCanvas) => void][] = [
+      ["release", ({ manager }) => {
+        manager.shortcuts.lineHeld = false;
+      }],
+      ["mode", ({ manager }) => {
+        manager.mode = "move";
+        manager.mode = "paint";
+      }],
+      ["blur", () => window.dispatchEvent(new Event("blur"))],
+      ["resize", ({ manager }) => {
+        manager.textureSize = { x: 8, y: 8 };
+      }]
+    ];
+    for (const [name, cancel] of cases) {
+      const canvas = createLineCanvas();
+      const { manager, overlay, commands, move, release, drag, drawn } = canvas;
+      const progress: PeerStrokePixel[][] = [];
+      manager.onStrokeProgress = (pixels) => progress.push(pixels);
+      move([1, 1]);
+      manager.shortcuts.lineHeld = true;
+      move([4, 1]);
+      assert.deepEqual([progress.at(-1)?.length, countLines(overlay)], [4, 2], name);
+      cancel(canvas);
+      assert.deepEqual([progress.at(-1), countLines(overlay)], [[], 0], name);
+      commands.length = 0;
+      release();
+      drag([4, 3]);
+      assert.deepEqual(drawn(), ["4,3"], name);
+    }
   });
 });

@@ -1,61 +1,32 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { setTimeout } from "node:timers/promises";
+import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import { FilesystemAssetSource } from "@jolly-pixel/asset-source/node";
 
 // Import Internal Dependencies
 import {
-  AssetKindRegistry,
-  AssetWriter
-} from "#src/index.ts";
-import { AssetIndex } from "#src/storage/AssetIndex.ts";
-import { AssetBackups } from "#src/storage/AssetBackups.ts";
-import { AssetPartFiles } from "#src/storage/AssetPartFiles.ts";
-import {
-  AssetProjector,
-  ProjectionState
-} from "#src/storage/projection/index.ts";
-import {
-  Reconciler,
   SourceWatcher,
   type SourceChangeHandler
 } from "#src/storage/reconcile/index.ts";
+import { syncHarness } from "../../helpers/backend.ts";
 import { tempDirectory } from "../../helpers/tempDirectory.ts";
-import { bytes } from "../../helpers/bytes.ts";
-
-async function lifecycleCount(
-  eventStore: EventStore.EventStore
-): Promise<number> {
-  return (await eventStore.reader.listAll({ eventTypePrefix: "asset." })).length;
-}
-
-async function waitFor(
-  predicate: () => Promise<boolean>,
-  timeoutMs = 5_000
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!await predicate()) {
-    if (Date.now() > deadline) {
-      throw new Error("timed out waiting for the watcher");
-    }
-
-    await setTimeout(25);
-  }
-}
+import { waitFor } from "../../helpers/waitFor.ts";
 
 function recordingWatcher(
+  t: TestContext,
   onChange: SourceChangeHandler = async() => void 0
-): { watcher: SourceWatcher; passes: string[][]; } {
+) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const passes: string[][] = [];
   const watcher = new SourceWatcher({
     source: new MemoryAssetSource(),
@@ -69,165 +40,107 @@ function recordingWatcher(
 
   return {
     watcher,
-    passes
+    passes,
+    async elapse() {
+      t.mock.timers.tick(100);
+      await watcher.settle();
+    }
   };
 }
 
 describe("SourceWatcher — debounce", () => {
   test("coalesces a burst of notifications into one call", async(t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { watcher, passes } = recordingWatcher();
+    const { watcher, passes, elapse } = recordingWatcher(t);
 
+    watcher.notify("a.png", "file");
+    t.mock.timers.tick(99);
     watcher.notify("a.png", "file");
     watcher.notify("maps", "folder");
     watcher.notify("c.png", "file");
-    t.mock.timers.tick(100);
-    await watcher.settle();
+    t.mock.timers.tick(99);
+    assert.deepEqual(passes, []);
+    await elapse();
 
     assert.deepEqual(passes, [["a.png", "c.png"]]);
   });
 
-  test("reports a path notified twice once", async(t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { watcher, passes } = recordingWatcher();
-
-    watcher.notify("a.png", "file");
-    watcher.notify("a.png", "file");
-    t.mock.timers.tick(100);
-    await watcher.settle();
-
-    assert.deepEqual(passes, [["a.png"]]);
-  });
-
   test("a burst that settles during a call runs one more call", async(t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { watcher, passes } = recordingWatcher(async() => {
+    let startedDuringFirst = 0;
+    const { watcher, passes, elapse } = recordingWatcher(t, async() => {
       if (passes.length === 1) {
+        await setImmediate();
         watcher.notify("maps", "folder");
         t.mock.timers.tick(100);
+        startedDuringFirst = passes.length - 1;
       }
     });
 
     watcher.notify("a.png", "file");
-    t.mock.timers.tick(100);
-    await watcher.settle();
+    await elapse();
 
     assert.deepEqual(passes, [["a.png"], []]);
+    assert.strictEqual(startedDuringFirst, 0);
   });
 
   test("keeps calling after a failing handler", async(t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { watcher, passes } = recordingWatcher(
+    const { watcher, passes, elapse } = recordingWatcher(
+      t,
       () => Promise.reject(new Error("folders unreadable"))
     );
 
     watcher.notify("a.png", "file");
-    t.mock.timers.tick(100);
-    await watcher.settle();
+    await elapse();
     watcher.notify("b.png", "file");
-    t.mock.timers.tick(100);
-    await watcher.settle();
+    await elapse();
 
-    assert.strictEqual(passes.length, 2);
+    assert.deepEqual(passes, [["a.png"], ["b.png"]]);
   });
 
   test("close leaves no timer armed", async(t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { watcher, passes } = recordingWatcher();
+    const { watcher, passes, elapse } = recordingWatcher(t);
 
     watcher.notify("a.png", "file");
     await watcher.close();
-    t.mock.timers.tick(1_000);
-    await watcher.settle();
+    await elapse();
 
     assert.deepEqual(passes, []);
   });
 
-  test("start is a no-op for a source without watch", async() => {
-    const { watcher } = recordingWatcher();
-
-    await watcher.start();
-
-    assert.strictEqual(watcher.watching, false);
-  });
-});
-
-describe("SourceWatcher — real filesystem (integration)", () => {
-  test("a file written outside the editor reaches the log", async() => {
-    await using directory = await tempDirectory();
-    await using eventStore = EventStore.persistence.memory();
-
-    const source = new FilesystemAssetSource(directory.root);
-    const kinds = new AssetKindRegistry();
-    const partFiles = new AssetPartFiles(kinds);
-    const state = await ProjectionState.load(source);
-    const projector = new AssetProjector({
-      source,
-      eventStore,
-      state,
-      backups: new AssetBackups(source),
-      partFiles
-    });
-    await projector.load();
-    projector.start();
-    const assetIndex = await AssetIndex.load(source);
-    const writer = new AssetWriter({
-      source,
-      eventStore,
-      kinds,
-      projector,
-      assetIndex
-    });
-    const reconciler = new Reconciler({
-      source,
-      projector,
-      writer,
-      partFiles,
-      kinds
-    });
-    const watcher = new SourceWatcher({
-      source,
-      onChange: async(files) => {
-        await reconciler.reconcile(files);
-      },
-      debounce: 50
-    });
-    await watcher.start();
-
-    try {
-      assert.strictEqual(watcher.watching, true);
-
-      await fs.writeFile(
-        path.join(directory.root, "external.png"),
-        bytes("from a tool")
-      );
-      await waitFor(async() => await lifecycleCount(eventStore) === 1);
-
-      const [event] = await eventStore.reader.listAll({
-        eventTypePrefix: "asset."
-      });
-      assert.strictEqual(event.eventType, "asset.created");
-      assert.deepEqual(event.actor, {
-        type: "system",
-        source: "fs-watcher"
-      });
-    }
-    finally {
-      await watcher.close();
-      await projector.close();
-    }
-  });
-});
-
-describe("SourceWatcher browser timers", () => {
-  test("clears numeric debounce handles on close", async(t) => {
-    const { watcher } = recordingWatcher();
+  test("close clears the numeric timer handles of a browser", async(t) => {
+    const { watcher } = recordingWatcher(t);
+    t.mock.timers.reset();
     t.mock.method(globalThis, "setTimeout", () => 1);
     const clear = t.mock.method(globalThis, "clearTimeout", () => void 0);
 
     watcher.notify("a.bin", "file");
     await watcher.close();
 
-    assert.equal(clear.mock.calls[0].arguments[0], 1);
+    assert.strictEqual(clear.mock.calls[0].arguments[0], 1);
+  });
+});
+
+describe("SourceWatcher — start", () => {
+  test("is a no-op for a source without watch", async(t) => {
+    const { watcher } = recordingWatcher(t);
+
+    await watcher.start();
+
+    assert.strictEqual(watcher.watching, false);
+  });
+
+  test("a file written outside the editor reaches the log", async() => {
+    await using directory = await tempDirectory();
+    await using harness = await syncHarness({
+      source: new FilesystemAssetSource(directory.root)
+    });
+    await harness.watcher.start();
+    assert.strictEqual(harness.watcher.watching, true);
+
+    await fs.writeFile(path.join(directory.root, "external.png"), "from a tool");
+    await waitFor(() => harness.projector.assetAt("external.png") !== null);
+
+    const [{ eventType, actor }] = await harness.lifecycle();
+    assert.strictEqual(eventType, "asset.created");
+    assert.deepEqual(actor, { type: "system", source: "fs-watcher" });
   });
 });

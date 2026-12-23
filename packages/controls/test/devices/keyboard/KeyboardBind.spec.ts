@@ -1,71 +1,74 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  beforeEach,
-  afterEach
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  isApplePlatform,
-  type Keyboard
+  KeyChord,
+  type KeyBindingChords,
+  type KeyBindingOptions
 } from "../../../src/index.ts";
 import {
-  createConnectedKeyboardFixture,
-  type EventData,
-  type KeyboardDocumentAdapter
-} from "./Keyboard.fixture.ts";
+  MOD,
+  type KeyEventData
+} from "../../helpers/dom.ts";
+import { createConnectedKeyboardFixture } from "./Keyboard.fixture.ts";
 
-// CONSTANTS
-const kMod: EventData = isApplePlatform() ?
-  { metaKey: true } :
-  { ctrlKey: true };
+function createBindFixture() {
+  const fixture = createConnectedKeyboardFixture();
+  const calls: string[] = [];
+
+  return {
+    ...fixture,
+    calls,
+    bind(
+      chords: KeyBindingChords,
+      name: string,
+      options: KeyBindingOptions & { handled?: boolean; } = {}
+    ) {
+      const { handled, ...bindingOptions } = options;
+
+      return fixture.keyboard.bind(chords, () => {
+        calls.push(name);
+
+        return handled;
+      }, bindingOptions);
+    }
+  };
+}
 
 describe("Controls.Keyboard bind", () => {
-  let keyboard: Keyboard;
-  let documentAdapter: KeyboardDocumentAdapter;
-
-  beforeEach(() => {
-    ({
-      keyboard,
-      documentAdapter
-    } = createConnectedKeyboardFixture());
-  });
-
-  afterEach(() => {
-    keyboard.disconnect();
-  });
-
-  function press(
-    eventData: EventData
-  ): boolean {
-    return documentAdapter.dispatchEvent("keydown", eventData).defaultPrevented;
-  }
-
   test("runs the handler for any listed chord and prevents the default", () => {
-    const calls: string[] = [];
-    keyboard.bind(["Mod+KeyY", "Mod+Shift+KeyZ"], (event) => {
-      calls.push(event.code);
-    });
+    const { bind, calls, press } = createBindFixture();
+    bind(["Mod+KeyY", KeyChord.parse("Mod+Shift+KeyZ")], "redo");
+    bind(new KeyChord({ code: "KeyQ" }), "pick");
 
-    assert.equal(press({ code: "KeyY", ...kMod }), true);
-    assert.equal(press({ code: "KeyZ", shiftKey: true, ...kMod }), true);
-    assert.equal(press({ code: "KeyZ", ...kMod }), false);
+    assert.equal(press({ code: "KeyY", ...MOD }), true);
+    assert.equal(press({ code: "KeyZ", shiftKey: true, ...MOD }), true);
+    assert.equal(press({ code: "KeyQ" }), true);
+    assert.equal(press({ code: "KeyZ", ...MOD }), false);
     assert.equal(press({ code: "KeyY" }), false);
+    assert.deepEqual(calls, ["redo", "redo", "pick"]);
+  });
 
-    assert.deepEqual(calls, ["KeyY", "KeyZ"]);
+  test("a letter chord runs on the key that prints the letter", () => {
+    const { bind, calls, press } = createBindFixture();
+    const release = bind("Mod+z", "undo");
+
+    assert.equal(press({ code: "KeyW", key: "z", ...MOD }), true);
+    assert.equal(press({ code: "KeyZ", key: "w", ...MOD }), false);
+    release();
+    assert.equal(press({ code: "KeyW", key: "z", ...MOD }), false);
+    assert.deepEqual(calls, ["undo"]);
   });
 
   test("ignores auto-repeat unless the binding opts in", () => {
-    const calls: string[] = [];
-    keyboard.bind("KeyG", () => {
-      calls.push("ghost");
-    });
-    keyboard.bind("BracketLeft", () => {
-      calls.push("shrink");
-    }, { repeat: true });
+    const { bind, calls, press } = createBindFixture();
+    bind("KeyG", "ghost");
+    bind("BracketLeft", "shrink", { repeat: true });
 
     press({ code: "KeyG", repeat: true });
     press({ code: "BracketLeft", repeat: true });
@@ -73,40 +76,37 @@ describe("Controls.Keyboard bind", () => {
     assert.deepEqual(calls, ["shrink"]);
   });
 
-  test("runs bindings by priority until one handles the key", () => {
-    const calls: string[] = [];
-    let placing = true;
-    keyboard.bind("Escape", () => {
-      calls.push("camera");
-    });
-    keyboard.bind("Escape", () => {
-      calls.push("placement");
+  test("code and letter bindings run by priority until one handles the key", () => {
+    const { bind, calls, press } = createBindFixture();
+    bind("KeyW", "code");
+    bind("z", "late letter");
+    bind("z", "declined letter", { priority: 1, handled: false });
 
-      return placing;
-    }, { priority: 1 });
-
-    press({ code: "Escape" });
-    placing = false;
-    const prevented = press({ code: "Escape" });
-
-    assert.deepEqual(calls, ["placement", "placement", "camera"]);
-    assert.equal(prevented, true);
+    assert.equal(press({ code: "KeyW", key: "z" }), true);
+    assert.deepEqual(calls, ["declined letter", "code"]);
   });
 
-  test("keeps the default when no binding handles the key", () => {
-    keyboard.bind("Enter", () => false);
+  test("a declined key keeps its default and is held", () => {
+    const { keyboard, bind, press } = createBindFixture();
+    bind("KeyK", "declined", { handled: false });
 
-    assert.equal(press({ code: "Enter" }), false);
+    assert.equal(press({ code: "KeyK" }), false);
+    assert.equal(keyboard.isDown("KeyK"), true);
+  });
+
+  test("a binding reached by code and by letter runs once", () => {
+    const { bind, calls, press } = createBindFixture();
+    bind(["z", "KeyZ"], "declined", { handled: false });
+
+    press({ code: "KeyZ", key: "z" });
+
+    assert.deepEqual(calls, ["declined"]);
   });
 
   test("the returned disposer removes only its binding", () => {
-    const calls: string[] = [];
-    const release = keyboard.bind("KeyR", () => {
-      calls.push("first");
-    }, { priority: 1 });
-    keyboard.bind("KeyR", () => {
-      calls.push("second");
-    });
+    const { bind, calls, press } = createBindFixture();
+    const release = bind("KeyR", "first", { priority: 1 });
+    bind("KeyR", "second");
 
     release();
     release();
@@ -115,85 +115,18 @@ describe("Controls.Keyboard bind", () => {
     assert.deepEqual(calls, ["second"]);
   });
 
-  test("does not run while the keyboard is suspended", () => {
-    let calls = 0;
-    keyboard.bind("KeyR", () => {
-      calls++;
-    });
-
-    const release = keyboard.suspend();
-    press({ code: "KeyR" });
-    release();
-
-    assert.equal(calls, 0);
-  });
-
-  test("a letter chord runs on the key that prints the letter", () => {
-    const calls: string[] = [];
-    const release = keyboard.bind("Mod+z", (event) => {
-      calls.push(event.code);
-    });
-
-    assert.equal(press({ code: "KeyW", key: "z", ...kMod }), true);
-    assert.equal(press({ code: "KeyZ", key: "w", ...kMod }), false);
-    release();
-    assert.equal(press({ code: "KeyW", key: "z", ...kMod }), false);
-
-    assert.deepEqual(calls, ["KeyW"]);
-  });
-
-  test("code and letter bindings share one priority order", () => {
-    const calls: string[] = [];
-    keyboard.bind("KeyW", () => {
-      calls.push("code");
-    });
-    keyboard.bind("z", () => {
-      calls.push("letter");
-
-      return false;
-    }, { priority: 1 });
-    keyboard.bind("z", () => {
-      calls.push("late letter");
-    });
-
-    press({ code: "KeyW", key: "z" });
-
-    assert.deepEqual(calls, ["letter", "code"]);
-  });
-
   test("a key that runs a binding is not held until its keyup", () => {
-    keyboard.bind("Mod+z", () => void 0);
+    const { keyboard, bind, press, release } = createBindFixture();
+    bind("Mod+z", "undo");
+    function heldAfter(eventData: KeyEventData) {
+      press({ code: "KeyW", key: "z", ...eventData });
 
-    press({ code: "KeyW", key: "z", ...kMod });
-    press({ code: "KeyW", key: "z", repeat: true, ...kMod });
-    keyboard.update();
-    assert.equal(keyboard.isDown("KeyW"), false);
-    assert.equal(keyboard.wasJustPressed("KeyW"), false);
+      return keyboard.isDown("KeyW");
+    }
 
-    documentAdapter.dispatchEvent("keyup", { code: "KeyW" });
-    press({ code: "KeyW", key: "z" });
-    keyboard.update();
-    assert.equal(keyboard.isDown("KeyW"), true);
-  });
-
-  test("a key whose bindings all decline is held", () => {
-    keyboard.bind("KeyK", () => false);
-
-    press({ code: "KeyK" });
-
-    assert.equal(keyboard.isDown("KeyK"), true);
-  });
-
-  test("a binding reached by code and by letter runs once", () => {
-    let calls = 0;
-    keyboard.bind(["z", "KeyZ"], () => {
-      calls++;
-
-      return false;
-    });
-
-    press({ code: "KeyZ", key: "z" });
-
-    assert.equal(calls, 1);
+    assert.equal(heldAfter(MOD), false);
+    assert.equal(heldAfter({ repeat: true, ...MOD }), false);
+    release("KeyW");
+    assert.equal(heldAfter({}), true);
   });
 });
