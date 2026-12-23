@@ -1,6 +1,12 @@
 version: 2
+registries:
+  vlt:
+    type: npm-registry
+    url: https://registry.vlt.io/upstream/npm/
 updates:
   - package-ecosystem: "npm"
+    registries:
+      - vlt
     directories:
       - "/"
       - "/docs"

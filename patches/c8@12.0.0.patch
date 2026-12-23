@@ -1,0 +1,12 @@
+diff --git a/lib/report.js b/lib/report.js
+index 1fa51dfc4b34c1f98e17f7caa4c6c25f80976e36..d3a6cd05b403d75715c21763cf2b7f73c78aa76a 100644
+--- a/lib/report.js
++++ b/lib/report.js
+@@ -514,6 +514,7 @@ class Report {
+   _normalizeSourceMapCache (v8SourceMapCache) {
+     const cache = {}
+     for (const fileURL of Object.keys(v8SourceMapCache)) {
++      if (!fileURL.startsWith('file:')) continue
+       cache[pathToFileURL(fileURLToPath(fileURL)).href] = v8SourceMapCache[fileURL]
+     }
+     return cache
