@@ -1,14 +1,13 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  FloatingSelection
+  FloatingSelection,
+  type FloatingSelectionOptions
 } from "#src/rendering/compositing/FloatingSelection.ts";
+import type { RGBA8 } from "#src/types.ts";
 import {
   canvasPixels,
   context2d,
@@ -16,192 +15,74 @@ import {
 } from "../../fixtures/canvas.ts";
 import { makeCanvas } from "../../helpers/dom.ts";
 import {
-  RED,
   BLUE,
   ERASE_COLOR,
+  GREEN,
+  RED,
+  rgba,
   TRANSPARENT
-} from "../../helpers/compositing/colors.ts";
+} from "../../helpers/colors.ts";
+import { makeRect } from "../../helpers/uv/map.ts";
 
-describe("FloatingSelection", () => {
-  describe("draw", () => {
-    test("is a no-op when nothing has been created", () => {
-      const overlay = new FloatingSelection();
-      const dest = makeCanvas(10);
+// CONSTANTS
+const kPair: FloatingSelectionOptions = {
+  sourceRect: makeRect(0, 0, 2, 1),
+  pixels: [RED, BLUE],
+  eraseColor: ERASE_COLOR
+};
 
-      assert.doesNotThrow(
-        () => overlay.draw(
-          context2d(dest)
-        ),
-        "draw should not throw when nothing has been created"
-      );
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 0, y: 0 }, dest.width),
-        [0, 0, 0, 0]
-      );
-    });
+function drawRow(
+  selection: FloatingSelection
+): number[][] {
+  const canvas = makeCanvas(5);
+  const context = context2d(canvas);
+  context.fillStyle = "#0f0";
+  context.fillRect(0, 0, 5, 1);
+  selection.draw(context);
+  const pixels = canvasPixels(canvas);
 
-    test("is a no-op after clear()", () => {
-      const overlay = new FloatingSelection();
-      overlay.create({
-        sourceRect: {
-          x: 0,
-          y: 0,
-          width: 1,
-          height: 1
-        },
-        pixels: [RED],
-        eraseColor: ERASE_COLOR
-      });
-      overlay.clear();
+  return Array.from(pixels.subarray(0, 5), (_, x) => readPixel(pixels, { x, y: 0 }, 5));
+}
 
-      const dest = makeCanvas(10);
-      overlay.draw(
-        context2d(dest)
-      );
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 0, y: 0 }, dest.width),
-        [0, 0, 0, 0]
-      );
-    });
-  });
+test("draws the moved pixels over a blanked source, both cut by the mask", () => {
+  const cases: [string, Partial<FloatingSelectionOptions>, number, RGBA8[]][] = [
+    ["at its source", {}, 0, [RED, BLUE, GREEN, GREEN, GREEN]],
+    ["moved", {}, 3, [ERASE_COLOR, ERASE_COLOR, GREEN, RED, BLUE]],
+    ["masked", { mask: [true, false] }, 3, [ERASE_COLOR, GREEN, GREEN, RED, GREEN]],
+    ["source kept", { blankSource: false }, 3, [GREEN, GREEN, GREEN, RED, BLUE]],
+    ["transparent erase", { eraseColor: TRANSPARENT }, 1, [TRANSPARENT, RED, BLUE, GREEN, GREEN]],
+    ["transparent pixel", { pixels: [TRANSPARENT, BLUE] }, 3, [
+      ERASE_COLOR,
+      ERASE_COLOR,
+      GREEN,
+      TRANSPARENT,
+      BLUE
+    ]]
+  ];
+  for (const [name, options, x, expected] of cases) {
+    const selection = new FloatingSelection();
+    selection.create({ ...kPair, ...options });
+    selection.updatePosition(makeRect(x, 0, 2, 1));
+    assert.deepEqual(drawRow(selection), expected.map(rgba), name);
+  }
+});
 
-  describe("create + draw", () => {
-    test("blits the captured pixels at sourceRect by default", () => {
-      const overlay = new FloatingSelection();
-      overlay.create({
-        sourceRect: {
-          x: 2,
-          y: 3,
-          width: 2,
-          height: 1
-        },
-        pixels: [RED, BLUE],
-        eraseColor: ERASE_COLOR
-      });
+test("reports each change while it floats, and draws nothing otherwise", () => {
+  const selection = new FloatingSelection();
+  let changes = 0;
+  selection.on("changed", () => changes++);
+  const untouched = Array.from({ length: 5 }, () => rgba(GREEN));
 
-      const dest = makeCanvas(10);
-      overlay.draw(
-        context2d(dest)
-      );
+  selection.clear();
+  selection.updatePosition(makeRect(1, 0, 2, 1));
+  assert.deepEqual(drawRow(selection), untouched);
+  assert.equal(changes, 0);
 
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 2, y: 3 }, dest.width),
-        [255, 0, 0, 255]
-      );
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 3, y: 3 }, dest.width),
-        [0, 0, 255, 255]
-      );
-    });
-  });
-
-  describe("updatePosition", () => {
-    test("moves the live overlay while leaving the source position blanked", () => {
-      const overlay = new FloatingSelection();
-      overlay.create({
-        sourceRect: {
-          x: 0,
-          y: 0,
-          width: 1,
-          height: 1
-        },
-        pixels: [RED],
-        eraseColor: ERASE_COLOR
-      });
-      overlay.updatePosition({
-        x: 5,
-        y: 5,
-        width: 1,
-        height: 1
-      });
-
-      const dest = makeCanvas(10);
-      overlay.draw(
-        context2d(dest)
-      );
-
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 0, y: 0 }, dest.width),
-        [9, 9, 9, 255]
-      );
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 5, y: 5 }, dest.width),
-        [255, 0, 0, 255]
-      );
-    });
-
-    test("blankSource: false leaves the source position untouched", () => {
-      const overlay = new FloatingSelection();
-      overlay.create({
-        sourceRect: {
-          x: 0,
-          y: 0,
-          width: 1,
-          height: 1
-        },
-        pixels: [RED],
-        eraseColor: ERASE_COLOR,
-        blankSource: false
-      });
-      overlay.updatePosition({
-        x: 5,
-        y: 5,
-        width: 1,
-        height: 1
-      });
-
-      const dest = makeCanvas(10);
-      overlay.draw(context2d(dest));
-
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 0, y: 0 }, dest.width),
-        [0, 0, 0, 0]
-      );
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 5, y: 5 }, dest.width),
-        [255, 0, 0, 255]
-      );
-    });
-
-    test("a transparent erase color removes source pixels instead of compositing over them", () => {
-      const overlay = new FloatingSelection();
-      overlay.create({
-        sourceRect: {
-          x: 0,
-          y: 0,
-          width: 2,
-          height: 1
-        },
-        pixels: [RED, RED],
-        eraseColor: TRANSPARENT
-      });
-      overlay.updatePosition({
-        x: 1,
-        y: 0,
-        width: 2,
-        height: 1
-      });
-
-      const dest = makeCanvas(10);
-      const destCtx = context2d(dest);
-      const initial = destCtx.createImageData(2, 1);
-      initial.data.set([
-        255, 0, 0, 255,
-        255, 0, 0, 255
-      ]);
-      destCtx.putImageData(initial, 0, 0);
-      overlay.draw(destCtx);
-
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 0, y: 0 }, dest.width),
-        [0, 0, 0, 0],
-        "the non-overlapping source edge is transparent during the drag"
-      );
-      assert.deepStrictEqual(
-        readPixel(canvasPixels(dest), { x: 1, y: 0 }, dest.width),
-        [255, 0, 0, 255],
-        "the moved selection is visible at its destination"
-      );
-    });
-  });
+  selection.create(kPair);
+  selection.updatePosition(makeRect(3, 0, 2, 1), false);
+  assert.deepEqual([changes, selection.isActive], [2, true]);
+  assert.deepEqual(drawRow(selection), [GREEN, GREEN, GREEN, RED, BLUE].map(rgba));
+  selection.clear();
+  assert.deepEqual([changes, selection.isActive], [3, false]);
+  assert.deepEqual(drawRow(selection), untouched);
 });

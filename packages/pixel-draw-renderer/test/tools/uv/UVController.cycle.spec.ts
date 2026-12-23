@@ -1,260 +1,116 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { DEFAULT_UV_SLOTS } from "#src/uv/region/UVRegion.ts";
-import { makeUvControllerSetup } from "../../helpers/uv/controller.ts";
+import { createUvController } from "../../helpers/uv/controller.ts";
 
-describe("UVController — cycling through an overlapping stack", () => {
-  test("a repeat click advances to the next face of the stack", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
+// CONSTANTS
+const kSquare = {
+  width: 8,
+  height: 8
+};
 
-    const picked: (string | null)[] = [];
-    for (let index = 0; index < DEFAULT_UV_SLOTS.length; index++) {
-      controller.handleStart({ x: 2, y: 2 });
-      controller.handleEnd();
+function sixFaces() {
+  const setup = createUvController();
+  const { id } = setup.map.create(kSquare);
+  setup.map.applyState(id, "free");
+
+  return { ...setup, id };
+}
+
+describe("UVController cycling through an overlapping stack", () => {
+  test("each repeat click selects the next face on release, wrapping around", () => {
+    const { map, controller, click } = sixFaces();
+    const picked: unknown[] = [];
+    for (let index = 0; index <= DEFAULT_UV_SLOTS.length; index++) {
+      click(2, 2);
       picked.push(map.selectedSlot);
     }
+    assert.deepEqual(picked, [...DEFAULT_UV_SLOTS, DEFAULT_UV_SLOTS[0]]);
 
-    assert.deepStrictEqual(
-      picked,
-      [...DEFAULT_UV_SLOTS],
-      "six stacked faces must each be reachable by clicking again"
-    );
-  });
-
-  test("wraps back to the first face after the last one", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    for (let index = 0; index < DEFAULT_UV_SLOTS.length; index++) {
-      controller.handleStart({ x: 2, y: 2 });
-      controller.handleEnd();
-    }
     controller.handleStart({ x: 2, y: 2 });
+    assert.equal(map.selectedSlot, "front");
     controller.handleEnd();
-
-    assert.strictEqual(map.selectedSlot, DEFAULT_UV_SLOTS[0]);
-  });
-
-  test("dragging a face out of the stack changes the stack, resetting the cycle", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleMove({ x: 22, y: 22 });
-    controller.handleEnd();
-
-    controller.handleStart({ x: 2, y: 2 });
-
-    assert.strictEqual(map.selectedSlot, "back");
-  });
-
-  test("an external selection change restarts the cycle on the selected face", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-    assert.strictEqual(map.selectedSlot, "front");
-
-    map.select(region.id, "top");
-    controller.handleStart({ x: 2, y: 2 });
-
-    assert.strictEqual(
-      map.selectedSlot,
-      "top",
-      "the overlay paints the selected face last, so it is the one hit first"
-    );
-
-    controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-
-    assert.strictEqual(
-      map.selectedSlot,
-      "bottom",
-      "the cycle then advances from the selected face"
-    );
-  });
-
-  test("a miss resets the cycle", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-    controller.handleStart({ x: 30, y: 30 });
-    controller.handleEnd();
-    map.showAll = true;
-    controller.handleStart({ x: 2, y: 2 });
-
-    assert.strictEqual(map.selectedSlot, "front");
-  });
-
-  test("a repeat click cycles on release, not on press", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
-
-    assert.strictEqual(map.selectedSlot, "front");
-
-    controller.handleEnd();
-
-    assert.strictEqual(map.selectedSlot, "back");
+    assert.equal(map.selectedSlot, "back");
   });
 
   test("dragging moves the face the cycle landed on without cycling", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
+    const { map, id, controller, click, drag, rect } = sixFaces();
+    click(2, 2);
+    click(2, 2);
+    drag([2, 2], [6, 6]);
     controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleMove({ x: 6, y: 6 });
-    controller.handleEnd();
-
-    const stored = map.get(region.id);
-    assert.ok(stored);
-    assert.deepStrictEqual(
-      stored.slotRect("back"),
-      { x: 4, y: 4, width: 8, height: 8 },
-      "the second click selected back, so back is what moves"
-    );
-    assert.deepStrictEqual(
-      stored.slotRect("top"),
-      { x: 0, y: 0, width: 8, height: 8 },
-      "pressing back must not cycle to top"
-    );
-    assert.strictEqual(map.selectedSlot, "back");
+    assert.equal(map.selectedSlot, "back");
+    assert.deepEqual(rect(id, "back"), { x: 4, y: 4, ...kSquare });
+    assert.deepEqual(rect(id, "top"), { x: 0, y: 0, ...kSquare });
   });
 
-  test("a cancelled press does not cycle", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
+  test("a cancelled press or a drag released where it started does not cycle", () => {
+    const { map, controller, click, drag } = sixFaces();
+    click(2, 2);
+    drag([2, 2]);
     controller.cancelDrag();
     controller.handleEnd();
+    assert.equal(map.selectedSlot, "front", "cancelled");
 
-    assert.strictEqual(map.selectedSlot, "front");
+    drag([2, 2], [20, 20], [2, 2]);
+    controller.handleEnd();
+    assert.equal(map.selectedSlot, "front", "returned");
   });
 
-  test("a drag released where it started does not cycle", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.applyState(region.id, "free");
-    map.showAll = true;
+  test("dragging a face out of the stack, a miss or an external selection restarts the cycle", () => {
+    const dragged = sixFaces();
+    dragged.drag([2, 2], [22, 22]);
+    dragged.controller.handleEnd();
+    dragged.controller.handleStart({ x: 2, y: 2 });
+    assert.equal(dragged.map.selectedSlot, "back");
 
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
-    controller.handleMove({ x: 20, y: 20 });
-    controller.handleMove({ x: 2, y: 2 });
-    controller.handleEnd();
+    const missed = sixFaces();
+    missed.click(2, 2);
+    missed.click(2, 2);
+    missed.click(30, 30);
+    missed.map.showAll = true;
+    missed.click(2, 2);
+    assert.equal(missed.map.selectedSlot, "front");
 
-    assert.strictEqual(map.selectedSlot, "front");
+    const { map, id, click } = sixFaces();
+    click(2, 2);
+    map.select(id, "top");
+    click(2, 2);
+    assert.equal(map.selectedSlot, "top", "the selected face is painted last, so it is hit first");
+    click(2, 2);
+    assert.equal(map.selectedSlot, "bottom");
   });
 
-  test("a face dragged over another one stays selected on the next click", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const below = map.create({ id: "below", width: 8, height: 8 });
-    const above = map.create({ id: "above", width: 8, height: 8 });
-    map.showAll = true;
-    map.move(below.id, { x: 0, y: 0, width: 8, height: 8 });
-    map.move(above.id, { x: 16, y: 16, width: 8, height: 8 });
-
-    controller.handleStart({ x: 20, y: 20 });
-    controller.handleMove({ x: 8, y: 8 });
-    controller.handleEnd();
-
-    controller.handleStart({ x: 6, y: 6 });
-
-    assert.strictEqual(
-      map.selectedRegionId,
-      "above",
-      "the region painted on top wins the hit, not the one created first"
-    );
-
-    controller.handleEnd();
-    controller.handleStart({ x: 6, y: 6 });
-
-    assert.strictEqual(
-      map.selectedRegionId,
-      "above",
-      "repeat clicks must not cycle down into a region that only overlaps"
-    );
-  });
-
-  test("a partly overlapped region is unreachable under the one on top", () => {
-    const { map, controller } = makeUvControllerSetup();
-    map.restore({
-      id: "below",
-      color: "#f00",
-      state: "stacked",
-      rect: { x: 0, y: 0, width: 8, height: 8 }
-    });
-    map.restore({
-      id: "above",
-      color: "#0f0",
-      state: "stacked",
-      rect: { x: 4, y: 4, width: 8, height: 8 }
-    });
-    map.showAll = true;
-
-    for (let index = 0; index < 4; index++) {
-      controller.handleStart({ x: 6, y: 6 });
-      controller.handleEnd();
-      assert.strictEqual(map.selectedRegionId, "above");
+  test("a miss that keeps the selection restarts the cycle on it", () => {
+    const { map, click } = createUvController({ deselectOnEmptyClick: false });
+    for (const id of ["first", "second"]) {
+      map.restore({ id, color: "#f00", state: "stacked", rect: { x: 0, y: 0, ...kSquare } });
     }
-
-    controller.handleStart({ x: 2, y: 2 });
-
-    assert.strictEqual(
-      map.selectedRegionId,
-      "below",
-      "the uncovered part of the region below stays selectable"
-    );
+    const picked: unknown[] = [];
+    for (const position of [2, 2, 20, 2, 2]) {
+      click(position, position);
+      picked.push(map.selectedRegionId);
+    }
+    assert.deepEqual(picked, ["first", "second", "second", "second", "first"]);
   });
 
-  test("a stacked region is a single-entry stack, so repeat clicks keep it selected", () => {
-    const { map, controller } = makeUvControllerSetup();
-    const region = map.create({ width: 8, height: 8 });
-    map.showAll = true;
-
-    controller.handleStart({ x: 2, y: 2 });
+  test("repeat clicks never reach a region that only partly overlaps", () => {
+    const { map, controller, click, drag } = createUvController();
+    for (const [id, position] of [["below", 0], ["above", 16]] as const) {
+      map.restore({ id, color: "#f00", state: "stacked", rect: { x: position, y: position, ...kSquare } });
+    }
+    drag([20, 20], [8, 8]);
     controller.handleEnd();
-    controller.handleStart({ x: 2, y: 2 });
-
-    assert.strictEqual(map.selectedRegionId, region.id);
-    assert.strictEqual(map.selectedSlot, null);
+    for (let index = 0; index < 3; index++) {
+      click(6, 6);
+      assert.equal(map.selectedRegionId, "above", `click ${index}`);
+    }
+    click(2, 2);
+    assert.equal(map.selectedRegionId, "below", "its uncovered part stays selectable");
+    click(2, 2);
+    assert.deepEqual([map.selectedRegionId, map.selectedSlot], ["below", null]);
   });
 });

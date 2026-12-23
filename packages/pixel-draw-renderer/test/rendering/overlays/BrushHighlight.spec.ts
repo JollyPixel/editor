@@ -1,129 +1,58 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { BrushHighlightView } from "#src/rendering/overlays/BrushHighlight.ts";
+import { LinePreview } from "#src/rendering/overlays/LinePreview.ts";
 import {
+  makeBrush,
   makeSvg,
   makeViewport,
-  makeBrush
+  readAttributes
 } from "../../helpers/overlay.ts";
 
-describe("BrushHighlightView", () => {
-  for (const { brushSize, transform } of [
-    {
-      brushSize: 1,
-      transform: "translate(10, 18) scale(4)"
-    },
-    {
-      brushSize: 2,
-      transform: "translate(6, 14) scale(8)"
-    }
-  ]) {
-    test(`update() snaps a size ${brushSize} highlight to the pixel grid of a panned camera`, () => {
-      const svg = makeSvg();
-      const viewport = makeViewport();
-      viewport.camera = {
-        x: 6,
-        y: 10
-      };
-      const overlay = new BrushHighlightView(
-        svg,
-        viewport,
-        makeBrush()
-      );
-
-      overlay.update(13, 21, () => brushSize);
-      const group = svg.querySelector("g");
-
-      assert.ok(group, "highlight group should exist");
-      assert.strictEqual(
-        group.getAttribute("visibility"),
-        "visible",
-        "highlight group should be visible"
-      );
-      assert.strictEqual(
-        group.getAttribute("transform"),
-        transform
-      );
-    });
+test("BrushHighlightView snaps to the pixel grid of a panned camera until hidden", () => {
+  const svg = makeSvg();
+  const highlight = new BrushHighlightView(svg, makeViewport(4, undefined, { x: 6, y: 10 }), makeBrush());
+  function read() {
+    return readAttributes(svg.querySelector("g"), "visibility", "transform");
   }
+  let size = 1;
+  assert.equal(read()[0], "hidden");
+  highlight.update(1, 1, () => size);
+  assert.deepEqual(read(), ["visible", "translate(-2, -2) scale(4)"]);
+  highlight.update(13, 21, () => size);
+  assert.deepEqual(read(), ["visible", "translate(10, 18) scale(4)"]);
+  size = 2;
+  highlight.refresh();
+  assert.deepEqual(read(), ["visible", "translate(6, 14) scale(8)"]);
 
-  test("update(null, null) hides the highlight", () => {
-    const svg = makeSvg();
-    const overlay = new BrushHighlightView(
-      svg,
-      makeViewport(),
-      makeBrush()
+  highlight.hide();
+  assert.equal(read()[0], "hidden");
+  highlight.refresh();
+  assert.equal(read()[0], "visible");
+  highlight.update(null, null, () => size);
+  assert.equal(read()[0], "hidden");
+  assert.deepEqual(
+    [...svg.querySelectorAll("rect")].map((rect) => rect.getAttribute("stroke")),
+    ["#FFF", "#000"]
+  );
+});
+
+test("LinePreview runs an outline and an inline through the pixel centers", () => {
+  const svg = makeSvg();
+  const preview = new LinePreview(svg, makeViewport(4, undefined, { x: 3, y: -5 }), makeBrush());
+  function read() {
+    return [...svg.querySelectorAll("line")].map(
+      (line) => readAttributes(line, "stroke", "visibility", "x1", "y1", "x2", "y2")
     );
-
-    overlay.update(10, 10, () => 1);
-    overlay.update(null, null, () => 1);
-
-    const group = svg.querySelector("g");
-    assert.ok(group);
-    assert.strictEqual(
-      group.getAttribute("visibility"),
-      "hidden",
-      "highlight group should be hidden"
-    );
-  });
-
-  test("refresh() redraws the current cursor position with the latest size", () => {
-    const svg = makeSvg();
-    let brushSize = 1;
-    const overlay = new BrushHighlightView(
-      svg,
-      makeViewport(),
-      makeBrush()
-    );
-
-    overlay.update(10, 10, () => brushSize);
-    brushSize = 2;
-    overlay.refresh();
-
-    const group = svg.querySelector("g");
-    assert.ok(
-      group?.getAttribute("transform")?.includes("scale(8)"),
-      "brush highlight should be scaled by brush size"
-    );
-  });
-
-  test("hide() hides the highlight", () => {
-    const svg = makeSvg();
-    const overlay = new BrushHighlightView(
-      svg,
-      makeViewport(),
-      makeBrush()
-    );
-
-    overlay.update(10, 10, () => 1);
-    overlay.hide();
-
-    const group = svg.querySelector("g");
-    assert.ok(group);
-    assert.strictEqual(
-      group.getAttribute("visibility"),
-      "hidden",
-      "highlight group should be hidden"
-    );
-  });
-
-  test("update() snaps to the cell under a cursor left of and above the texture", () => {
-    const svg = makeSvg();
-    const viewport = makeViewport();
-    viewport.camera = {
-      x: 6,
-      y: 10
-    };
-    const overlay = new BrushHighlightView(svg, viewport, makeBrush());
-
-    overlay.update(1, 1, () => 1);
-
-    assert.strictEqual(svg.querySelector("g")?.getAttribute("transform"), "translate(-2, -2) scale(4)");
-  });
+  }
+  preview.drawLine({ x: 1, y: 1 }, { x: 2, y: 1 });
+  assert.deepEqual(read(), [
+    ["#000", "visible", "9", "1", "13", "1"],
+    ["#FFF", "visible", "9", "1", "13", "1"]
+  ]);
+  preview.clear();
+  assert.deepEqual(read().map(([, visibility]) => visibility), ["hidden", "hidden"]);
 });

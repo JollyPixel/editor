@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -28,211 +25,147 @@ function input(
   faces: IslandFace[] = []
 ): NormalMapInput {
   const size = { x: rows[0].length, y: rows.length };
-  const pixels = new Uint8ClampedArray(size.x * size.y * 4);
-  rows.flat().forEach((grey, index) => {
-    pixels.set(
-      grey === kTransparent ? [0, 0, 0, 0] : [grey, grey, grey, 255],
-      index * 4
-    );
-  });
 
   return {
     size,
-    pixels,
+    pixels: Uint8ClampedArray.from(rows.flat().flatMap(
+      (grey) => (grey === kTransparent ? [0, 0, 0, 0] : [grey, grey, grey, 255])
+    )),
     islands: IslandMap.fromFaces(size, faces),
-    config: NormalMapConfig.create(settings)
+    config: NormalMapConfig.create({ border: "clamp", ...settings })
   };
 }
 
-function normalAt(
-  output: Uint8ClampedArray,
-  width: number,
-  x: number,
-  y: number
-): number[] {
-  const offset = ((y * width) + x) * 4;
+function normals(
+  source: NormalMapInput
+): number[][] {
+  const output = NormalMapGenerator.generate(source);
 
-  return [...output.subarray(offset, offset + 4)];
+  return Array.from(
+    { length: output.length / 4 },
+    (_, index) => [...output.subarray(index * 4, (index * 4) + 4)]
+  );
 }
 
-function rectFace(
+function face(
   regionId: string,
+  x: number,
   width: number,
-  height: number
+  height = 1
 ): IslandFace {
   return {
     regionId,
-    geometry: { x: 0, y: 0, width, height }
+    geometry: { x, y: 0, width, height }
   };
 }
 
 describe("NormalMapGenerator", () => {
-  test("a uniform texture is flat", () => {
-    const output = NormalMapGenerator.generate(input([
-      [90, 90, 90],
-      [90, 90, 90]
-    ]));
+  test("a uniform texture, or any texture without a config, is flat", () => {
+    const flat = Array.from({ length: 6 }, () => kFlat);
 
-    for (let index = 0; index < output.length; index += 4) {
-      assert.deepEqual([...output.subarray(index, index + 4)], kFlat);
+    assert.deepEqual(normals(input([[90, 90, 90], [90, 90, 90]])), flat);
+    assert.deepEqual(
+      normals({ ...input([[0, 255, 0, 255, 0, 255]]), config: null }),
+      flat
+    );
+  });
+
+  test("tilts the normal against the slope, with green pointing up", () => {
+    for (const [rows, settings, expected] of [
+      [[[0, 128, 255]], {}, [13, 128, 185, 255]],
+      [[[0], [128], [255]], {}, [128, 242, 185, 255]],
+      [[[0, 128, 255]], { invert: true }, [242, 128, 185, 255]],
+      [[[0, 128, 255]], { levels: 3 }, [0, 128, 128, 255]]
+    ] as const) {
+      const [, middle] = normals(input(rows.map((row) => [...row]), settings));
+
+      assert.deepEqual(middle, expected);
     }
   });
 
-  test("a disabled config is flat", () => {
-    const output = NormalMapGenerator.generate({
-      ...input([[0, 255]]),
-      config: null
+  test("weighs the luminance of each channel", () => {
+    const [red, green, blue] = [[255, 0, 0], [0, 255, 0], [0, 0, 255]].map((color) => {
+      const [first] = normals({
+        ...input([[0, 0]]),
+        pixels: Uint8ClampedArray.of(0, 0, 0, 255, ...color, 255)
+      });
+
+      return first[0];
     });
 
-    assert.deepEqual(normalAt(output, 2, 0, 0), kFlat);
+    assert.ok(green < red && red < blue && blue < 128);
   });
 
-  test("height rising to the right tilts the normal left", () => {
-    const output = NormalMapGenerator.generate(input([[0, 128, 255]], {
-      border: "clamp"
-    }));
+  test("transparent pixels encode flat, with a rim weighted by edgeIntensity", () => {
+    const row = [255, 255, kTransparent];
+    const [, rim, transparent] = normals(input([row]));
+    const [, softened] = normals(input([row], { edgeIntensity: 0 }));
 
-    assert.deepEqual(normalAt(output, 3, 1, 0), [13, 128, 185, 255]);
-  });
-
-  test("height rising downward tilts the normal up (green up)", () => {
-    const output = NormalMapGenerator.generate(input([[0], [128], [255]], {
-      border: "clamp"
-    }));
-
-    assert.deepEqual(normalAt(output, 1, 0, 1), [128, 242, 185, 255]);
-  });
-
-  test("invert flips the relief", () => {
-    const output = NormalMapGenerator.generate(input([[0, 128, 255]], {
-      border: "clamp",
-      invert: true
-    }));
-
-    assert.deepEqual(normalAt(output, 3, 1, 0), [242, 128, 185, 255]);
-  });
-
-  test("levels snap the normal to a few directions", () => {
-    const output = NormalMapGenerator.generate(input([[0, 128, 255]], {
-      border: "clamp",
-      levels: 3
-    }));
-
-    assert.deepEqual(normalAt(output, 3, 1, 0), [0, 128, 128, 255]);
-  });
-
-  test("transparent pixels encode flat", () => {
-    const output = NormalMapGenerator.generate(input([[0, kTransparent, 255]]));
-
-    assert.deepEqual(normalAt(output, 3, 1, 0), kFlat);
-  });
-
-  describe("edgeIntensity", () => {
-    test("keeps the rim around cut-outs at 1", () => {
-      const output = NormalMapGenerator.generate(input([[255, 255, kTransparent]], {
-        border: "clamp"
-      }));
-
-      assert.ok(normalAt(output, 3, 1, 0)[0] > 128);
-    });
-
-    test("removes the rim around cut-outs at 0", () => {
-      const output = NormalMapGenerator.generate(input([[255, 255, kTransparent]], {
-        border: "clamp",
-        edgeIntensity: 0
-      }));
-
-      assert.deepEqual(normalAt(output, 3, 1, 0), kFlat);
-    });
+    assert.deepEqual(transparent, kFlat);
+    assert.ok(rim[0] > 128);
+    assert.deepEqual(softened, kFlat);
   });
 
   describe("border", () => {
-    test("wrap reads the opposite edge of a single rect island", () => {
-      const output = NormalMapGenerator.generate(input(
-        [[0, 255, 255]],
-        { border: "wrap" },
-        [rectFace("tile", 3, 1)]
-      ));
+    test("wrap reads the opposite edge, only on a single rect island", () => {
+      const tile = [face("tile", 0, 3)];
 
-      assert.ok(normalAt(output, 3, 2, 0)[0] > 128);
-      assert.deepEqual(normalAt(output, 3, 0, 0), kFlat);
-    });
+      for (const [border, faces, wrapped] of [
+        ["wrap", tile, true],
+        ["clamp", tile, false],
+        ["wrap", [], false]
+      ] as const) {
+        const [first, , last] = normals(
+          input([[0, 255, 255]], { border }, [...faces])
+        );
 
-    test("clamp reads the edge pixel itself", () => {
-      const output = NormalMapGenerator.generate(input(
-        [[0, 255, 255]],
-        { border: "clamp" },
-        [rectFace("tile", 3, 1)]
-      ));
-
-      assert.deepEqual(normalAt(output, 3, 2, 0), kFlat);
-    });
-
-    test("wrap falls back to clamp on an island that is not one rect", () => {
-      const output = NormalMapGenerator.generate(input(
-        [[0, 255, 255]],
-        { border: "wrap" }
-      ));
-
-      assert.deepEqual(normalAt(output, 3, 2, 0), kFlat);
+        assert.equal(last[0] > 128, wrapped);
+        assert.equal(first[0] === 128, wrapped);
+      }
     });
 
     test("bevel rounds every edge of the island outward", () => {
       const rows = Array.from({ length: 5 }, () => [9, 9, 9, 9, 9]);
-      const output = NormalMapGenerator.generate(input(
+      const output = normals(input(
         rows,
         { border: "bevel", height: "flat" },
-        [rectFace("tile", 5, 5)]
+        [face("tile", 0, 5, 5)]
       ));
 
-      assert.deepEqual(normalAt(output, 5, 2, 2), kFlat);
-      assert.ok(normalAt(output, 5, 0, 2)[0] < 128);
-      assert.ok(normalAt(output, 5, 4, 2)[0] > 128);
-      assert.ok(normalAt(output, 5, 2, 0)[1] > 128);
-      assert.ok(normalAt(output, 5, 2, 4)[1] < 128);
+      assert.deepEqual(output[12], kFlat);
+      assert.ok(output[10][0] < 128);
+      assert.ok(output[14][0] > 128);
+      assert.ok(output[2][1] > 128);
+      assert.ok(output[22][1] < 128);
     });
   });
 
-  test("regions gives every same-colour area its own pillow", () => {
+  test("regions gives every same-color area its own pillow", () => {
     const rows = Array.from({ length: 3 }, () => [40, 40, 40, 200, 200, 200]);
-    const output = NormalMapGenerator.generate(input(rows, {
-      height: "regions",
-      border: "clamp"
-    }));
+    const output = normals(input(rows, { height: "regions" }));
 
-    assert.deepEqual(normalAt(output, 6, 1, 1), kFlat);
-    assert.ok(normalAt(output, 6, 2, 1)[0] > 128);
-    assert.ok(normalAt(output, 6, 3, 1)[0] < 128);
+    assert.deepEqual(output[7], kFlat);
+    assert.ok(output[8][0] > 128);
+    assert.ok(output[9][0] < 128);
   });
 
   test("islands never sample across their edge", () => {
-    const output = NormalMapGenerator.generate(input(
-      [[255, 255, 0, 0]],
-      { border: "clamp" },
-      [
-        { regionId: "a", geometry: { x: 0, y: 0, width: 2, height: 1 } },
-        { regionId: "b", geometry: { x: 2, y: 0, width: 2, height: 1 } }
-      ]
-    ));
+    const output = normals(
+      input([[255, 255, 0, 0]], {}, [face("a", 0, 2), face("b", 2, 2)])
+    );
 
-    assert.deepEqual(normalAt(output, 4, 1, 0), kFlat);
-    assert.deepEqual(normalAt(output, 4, 2, 0), kFlat);
+    assert.deepEqual(output, [kFlat, kFlat, kFlat, kFlat]);
   });
 
   test("an off zone flattens its island and keeps the others", () => {
-    const base = input(
-      [[0, 255, 0, 255]],
-      { border: "clamp" },
-      [{ regionId: "glass", geometry: { x: 0, y: 0, width: 2, height: 1 } }]
-    );
-    assert.ok(base.config);
-    const output = NormalMapGenerator.generate({
+    const base = input([[0, 255, 0, 255]], {}, [face("glass", 0, 2)]);
+    const output = normals({
       ...base,
-      config: base.config.withZone({ regionId: "glass", settings: "off" })
+      config: base.config?.withZone({ regionId: "glass", settings: "off" }) ?? null
     });
 
-    assert.deepEqual(normalAt(output, 4, 0, 0), kFlat);
-    assert.notDeepEqual(normalAt(output, 4, 2, 0), kFlat);
+    assert.deepEqual(output.slice(0, 2), [kFlat, kFlat]);
+    assert.notDeepEqual(output[2], kFlat);
   });
 
   test("rewriting the dirty area matches a full generation", () => {
@@ -242,23 +175,33 @@ describe("NormalMapGenerator", () => {
       () => Array.from({ length: 8 }, () => Math.floor(random() * 256))
     );
     const faces = [
-      { regionId: "a", geometry: { x: 0, y: 0, width: 4, height: 4 } },
-      { regionId: "b", geometry: { x: 4, y: 4, width: 4, height: 4 } }
-    ];
-    const before = input(rows, {}, faces);
-    const output = NormalMapGenerator.generate(before);
-
-    rows[0][3] = 255 - rows[0][3];
-    rows[5][5] = 255 - rows[5][5];
-    const after = input(rows, {}, faces);
-    const generator = new NormalMapGenerator();
-    for (const [x, y] of [[3, 0], [5, 5]]) {
-      const area = { x: x - 1, y: y - 1, width: 3, height: 3 };
-      for (const island of after.islands.islandsWithin(area)) {
-        generator.writeIsland(after, output, island, area);
+      face("a", 0, 4, 4),
+      {
+        regionId: "b",
+        geometry: { x: 4, y: 4, width: 4, height: 4 }
       }
-    }
+    ];
+    const dirty = [[3, 0], [5, 5]];
 
-    assert.deepEqual(output, NormalMapGenerator.generate(after));
+    for (const settings of [
+      { border: "wrap" },
+      { border: "bevel" },
+      { height: "regions" }
+    ] as const) {
+      const output = NormalMapGenerator.generate(input(rows, settings, faces));
+      for (const [x, y] of dirty) {
+        rows[y][x] = 255 - rows[y][x];
+      }
+      const after = input(rows, settings, faces);
+      const generator = new NormalMapGenerator();
+      for (const [x, y] of dirty) {
+        const area = { x: x - 1, y: y - 1, width: 3, height: 3 };
+        for (const island of after.islands.islandsWithin(area)) {
+          generator.writeIsland(after, output, island, area);
+        }
+      }
+
+      assert.deepEqual(output, NormalMapGenerator.generate(after));
+    }
   });
 });

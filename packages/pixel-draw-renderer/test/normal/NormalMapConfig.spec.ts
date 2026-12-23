@@ -1,15 +1,9 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  DEFAULT_NORMAL_MAP_SETTINGS,
-  NormalMapConfig
-} from "#src/normal/NormalMapConfig.ts";
+import { NormalMapConfig } from "#src/normal/NormalMapConfig.ts";
 import {
   InvalidNormalMapSettingsError
 } from "#src/normal/errors/InvalidNormalMapSettingsError.ts";
@@ -18,13 +12,22 @@ import type { NormalMapData } from "#src/normal/types.ts";
 function validData(): NormalMapData {
   return {
     defaults: {
-      ...DEFAULT_NORMAL_MAP_SETTINGS,
-      bevel: { ...DEFAULT_NORMAL_MAP_SETTINGS.bevel }
+      height: "luminance",
+      invert: false,
+      strength: 2,
+      border: "wrap",
+      bevel: { width: 1, profile: "round" },
+      edgeIntensity: 1,
+      levels: 0
     },
     zones: [
       {
         regionId: "brick",
-        settings: { height: "regions", strength: 4 }
+        settings: {
+          height: "regions",
+          strength: 4,
+          bevel: { width: 2, profile: "linear" }
+        }
       },
       {
         regionId: "glass",
@@ -35,188 +38,152 @@ function validData(): NormalMapData {
 }
 
 describe("NormalMapConfig", () => {
-  describe("create", () => {
-    test("uses the spec defaults", () => {
-      const config = NormalMapConfig.create();
+  test("create overrides the spec defaults", () => {
+    const { defaults } = validData();
 
-      assert.deepEqual(config.toJSON(), {
-        defaults: {
-          height: "luminance",
-          invert: false,
-          strength: 2,
-          border: "wrap",
-          bevel: { width: 1, profile: "round" },
-          edgeIntensity: 1,
-          levels: 0
-        },
-        zones: []
-      });
-    });
-
-    test("overrides the given defaults", () => {
-      const config = NormalMapConfig.create({ border: "bevel" });
-
-      assert.equal(config.defaults.border, "bevel");
-      assert.equal(config.defaults.height, "luminance");
-    });
-
-    test("throws on an invalid setting instead of dropping it", () => {
-      assert.throws(
-        () => NormalMapConfig.create({ strength: -1 }),
-        InvalidNormalMapSettingsError
-      );
-      assert.throws(
-        () => NormalMapConfig.create().withDefaults({ levels: 4 }),
-        InvalidNormalMapSettingsError
-      );
-      assert.throws(
-        () => NormalMapConfig.create().withZone({
-          regionId: "a",
-          settings: { strength: Number.NaN }
-        }),
-        InvalidNormalMapSettingsError
-      );
-    });
+    assert.deepEqual(NormalMapConfig.create().toJSON(), { defaults, zones: [] });
+    assert.deepEqual(
+      NormalMapConfig.create({ border: "bevel" }).defaults,
+      { ...defaults, border: "bevel" }
+    );
   });
 
-  describe("parse", () => {
-    test("round-trips valid data", () => {
-      const config = NormalMapConfig.parse(validData());
+  test("parse round-trips valid data without its unknown keys", () => {
+    const data = validData();
 
-      assert.deepEqual(config?.toJSON(), validData());
-    });
-
-    test("drops unknown setting keys", () => {
-      const data = validData();
-      const config = NormalMapConfig.parse({
+    assert.deepEqual(
+      NormalMapConfig.parse({
         ...data,
         defaults: { ...data.defaults, extra: true }
-      });
+      })?.toJSON(),
+      data
+    );
+  });
 
-      assert.ok(config);
-      assert.equal("extra" in config.defaults, false);
-    });
+  test("rejects invalid settings, in the defaults or in a zone", () => {
+    const { defaults } = validData();
 
-    for (const [label, mutate] of [
-      ["an incomplete defaults object", (data: NormalMapData) => {
-        Reflect.deleteProperty(data.defaults, "strength");
-      }],
-      ["an even levels count", (data: NormalMapData) => {
-        data.defaults.levels = 4;
-      }],
-      ["a negative strength", (data: NormalMapData) => {
-        data.defaults.strength = -1;
-      }],
-      ["a zero bevel width", (data: NormalMapData) => {
-        data.defaults.bevel = { width: 0, profile: "round" };
-      }],
-      ["an unknown height mode", (data: NormalMapData) => {
-        Reflect.set(data.defaults, "height", "depth");
-      }],
-      ["duplicate zone regions", (data: NormalMapData) => {
-        data.zones.push({ regionId: "brick", settings: "off" });
-      }],
-      ["an empty zone region id", (data: NormalMapData) => {
-        data.zones[0].regionId = "";
-      }]
-    ] as const) {
-      test(`rejects ${label}`, () => {
-        const data = validData();
-        mutate(data);
+    for (const patch of [
+      { height: "depth" },
+      { invert: 1 },
+      { strength: -1 },
+      { strength: Number.NaN },
+      { border: "mirror" },
+      { bevel: { width: 0, profile: "round" } },
+      { bevel: { width: 1, profile: "square" } },
+      { bevel: null },
+      { edgeIntensity: -1 },
+      { levels: 4 },
+      { levels: 1 }
+    ]) {
+      const invalid = { ...defaults, ...patch } as typeof defaults;
+      const zone = { regionId: "a", settings: invalid };
+      const label = JSON.stringify(patch);
 
-        assert.equal(NormalMapConfig.parse(data), null);
-      });
+      assert.equal(NormalMapConfig.parse({ defaults: invalid, zones: [] }), null, label);
+      assert.equal(NormalMapConfig.parse({ defaults, zones: [zone] }), null, label);
+      for (const run of [
+        () => NormalMapConfig.create(invalid),
+        () => NormalMapConfig.create().withDefaults(invalid),
+        () => NormalMapConfig.create().withZone(zone)
+      ]) {
+        assert.throws(run, InvalidNormalMapSettingsError, label);
+      }
     }
-
-    test("rejects non objects", () => {
-      assert.equal(NormalMapConfig.parse(null), null);
-      assert.equal(NormalMapConfig.parse([]), null);
-      assert.equal(NormalMapConfig.parse("normal"), null);
-    });
   });
 
-  describe("from", () => {
-    test("throws on defaults missing a setting", () => {
-      const { strength: _strength, ...defaults } = validData().defaults;
-      const data: NormalMapData = JSON.parse(JSON.stringify({ defaults, zones: [] }));
+  test("rejects incomplete defaults and malformed zones", () => {
+    const { defaults, zones } = validData();
+    const { strength: _strength, ...incomplete } = defaults;
 
-      assert.throws(
-        () => NormalMapConfig.from(data),
-        InvalidNormalMapSettingsError
-      );
-    });
-
-    test("throws on two zones for one region", () => {
-      const data = validData();
-      data.zones.push({ regionId: "brick", settings: "off" });
-
-      assert.throws(
-        () => NormalMapConfig.from(data),
-        RangeError
-      );
-    });
+    for (const value of [
+      null,
+      "normal",
+      [],
+      { defaults },
+      { defaults, zones: {} },
+      { defaults: [], zones },
+      { defaults: incomplete, zones },
+      { defaults, zones: [...zones, zones[0]] },
+      { defaults, zones: [null] },
+      { defaults, zones: [{ regionId: "", settings: "off" }] },
+      { defaults, zones: [{ regionId: "a", settings: null }] }
+    ]) {
+      assert.equal(NormalMapConfig.parse(value), null, JSON.stringify(value));
+    }
+    assert.throws(
+      () => NormalMapConfig.from({ defaults: incomplete as typeof defaults, zones }),
+      InvalidNormalMapSettingsError
+    );
+    assert.throws(
+      () => NormalMapConfig.from({ defaults, zones: [...zones, zones[0]] }),
+      RangeError
+    );
   });
 
-  describe("zones", () => {
-    test("withZone appends a new zone and replaces an existing one in place", () => {
-      const config = NormalMapConfig.from(validData())
-        .withZone({ regionId: "moss", settings: { invert: true } })
-        .withZone({ regionId: "brick", settings: "off" });
+  test("withZone inserts a new zone, or replaces an existing one in place", () => {
+    const config = NormalMapConfig.from(validData());
+    const moss = {
+      regionId: "moss",
+      settings: { invert: true }
+    };
 
+    for (const [index, expected] of [
+      [undefined, ["brick", "glass", "moss"]],
+      [0, ["moss", "brick", "glass"]],
+      [-3, ["moss", "brick", "glass"]],
+      [9, ["brick", "glass", "moss"]]
+    ] as const) {
       assert.deepEqual(
-        config.zones.map((zone) => zone.regionId),
-        ["brick", "glass", "moss"]
+        config.withZone(moss, index).zones.map((zone) => zone.regionId),
+        expected
       );
-      assert.equal(config.findZone("brick")?.settings, "off");
-    });
-
-    test("withZone inserts a new zone at the given index", () => {
-      const config = NormalMapConfig.from(validData())
-        .withZone({ regionId: "moss", settings: "off" }, 0);
-
-      assert.equal(config.indexOf("moss"), 0);
-    });
-
-    test("withoutZone removes the zone and returns the same config when absent", () => {
-      const config = NormalMapConfig.from(validData());
-
-      assert.equal(config.withoutZone("unknown"), config);
-      assert.equal(config.withoutZone("brick").indexOf("brick"), -1);
-    });
-
-    test("is immutable", () => {
-      const data = validData();
-      const config = NormalMapConfig.from(data);
-      data.zones[0].regionId = "changed";
-
-      assert.equal(config.zones[0].regionId, "brick");
-      assert.equal(Reflect.set(config.defaults, "strength", 10), false);
-      assert.equal(Reflect.set(config.defaults.bevel, "width", 3), false);
-      assert.equal(Object.isFrozen(config.zones[0]), true);
-    });
+    }
+    const replaced = config.withZone({ regionId: "brick", settings: "off" }, 1);
+    assert.equal(replaced.indexOf("brick"), 0);
+    assert.equal(replaced.findZone("brick")?.settings, "off");
   });
 
-  describe("resolve", () => {
-    test("returns the defaults when no zone matches", () => {
-      const config = NormalMapConfig.from(validData());
+  test("withoutZone removes the zone and returns the same config when absent", () => {
+    const config = NormalMapConfig.from(validData());
 
-      assert.deepEqual(config.resolve(["other"]), config.defaults);
-    });
+    assert.equal(config.withoutZone("unknown"), config);
+    assert.deepEqual(
+      config.withoutZone("brick").zones,
+      [{ regionId: "glass", settings: "off" }]
+    );
+  });
 
-    test("merges the zone over the defaults", () => {
-      const settings = NormalMapConfig.from(validData()).resolve(["brick"]);
+  test("is immutable and shares nothing with its data", () => {
+    const data = validData();
+    const config = NormalMapConfig.from(data);
 
-      assert.notEqual(settings, "off");
-      assert.equal(settings !== "off" && settings.height, "regions");
-      assert.equal(settings !== "off" && settings.strength, 4);
-      assert.equal(settings !== "off" && settings.border, "wrap");
-    });
+    for (const exposed of [data, config.toJSON()]) {
+      exposed.zones[0].regionId = "changed";
+      exposed.defaults.bevel.width = 9;
+      assert.deepEqual(config.toJSON(), validData());
+    }
+    for (const value of [
+      config.defaults,
+      config.defaults.bevel,
+      config.zones,
+      config.zones[0],
+      config.zones[0].settings
+    ]) {
+      assert.ok(Object.isFrozen(value));
+    }
+  });
 
-    test("lets the newest zone win on a shared island", () => {
-      const config = NormalMapConfig.from(validData());
+  test("resolve merges the newest matching zone over the defaults", () => {
+    const { defaults, zones } = validData();
+    const config = NormalMapConfig.from({ defaults, zones });
 
-      assert.equal(config.resolve(["brick", "glass"]), "off");
-      assert.equal(config.winningZone(["glass", "brick"])?.regionId, "glass");
-    });
+    assert.equal(config.resolve(["other"]), config.defaults);
+    assert.deepEqual(
+      config.resolve(["brick"]),
+      Object.assign({}, defaults, zones[0].settings)
+    );
+    assert.equal(config.resolve(["brick", "glass"]), "off");
+    assert.equal(config.winningZone(["glass", "brick"])?.regionId, "glass");
   });
 });

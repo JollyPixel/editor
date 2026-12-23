@@ -1,298 +1,209 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { UVRegionLayer } from "#src/rendering/overlays/UVRegions.ts";
+import type { UVGeometry } from "#src/uv/region/UVRegion.ts";
+import { readAttributes } from "../../helpers/overlay.ts";
 import {
-  makeSvg,
-  makeViewport
-} from "../../helpers/overlay.ts";
-import { makeUvMap } from "../../helpers/uv/map.ts";
-import { livePreview } from "../../helpers/uv/overlay.ts";
-import {
-  uvBorderRects,
-  uvCasingRects
-} from "../../helpers/uv/borders.ts";
+  freeData,
+  makeRect,
+  stackedData
+} from "../../helpers/uv/map.ts";
+import { createUvLayer } from "../../helpers/uv/overlay.ts";
 
-describe("UVRegionLayer — visibility follows UVMap state", () => {
-  test("renders nothing for a region that isn't selected or shown", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
+// CONSTANTS
+const kFree = freeData("r1", {
+  front: makeRect(0, 0),
+  back: makeRect(8, 0),
+  top: makeRect(16, 0)
+});
+const kNet = {
+  ...kFree,
+  state: "unfolded"
+} as const;
 
-    new UVRegionLayer(svg, makeViewport(), map);
-
-    map.create({ width: 4, height: 4 });
-
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      0,
-      "no rects when map is not selected or shown"
-    );
-  });
-
-  test("renders a solid border rect once its region is selected", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-
-    new UVRegionLayer(svg, makeViewport(), map);
-
-    const region = map.create({
-      width: 2,
-      height: 3,
-      id: "r1",
-      color: "#123456"
-    });
-    map.select(region.id);
-
-    const rects = uvBorderRects(svg);
-    assert.strictEqual(rects.length, 1);
-    assert.strictEqual(rects[0].getAttribute("x"), "0");
-    assert.strictEqual(rects[0].getAttribute("y"), "0");
-    assert.strictEqual(rects[0].getAttribute("width"), "8");
-    assert.strictEqual(rects[0].getAttribute("height"), "12");
-    assert.strictEqual(
-      rects[0].getAttribute("stroke"),
-      "#123456",
-      "the stroke color matches the region color"
-    );
-    assert.ok(
-      !rects[0].hasAttribute("stroke-dasharray"),
-      "solid, not dashed"
-    );
-    assert.notStrictEqual(
-      uvCasingRects(svg)[0].style.display,
-      "none",
-      "the classical border keeps its contrasting casing"
-    );
-  });
-
-  test("insets the casing so it never paints outside the border", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-
-    new UVRegionLayer(svg, makeViewport(), map);
-
-    const region = map.create({ width: 2, height: 3, id: "r1" });
-    map.select(region.id);
-
-    const [casing] = uvCasingRects(svg);
-    assert.strictEqual(casing.getAttribute("x"), "1");
-    assert.strictEqual(casing.getAttribute("y"), "1");
-    assert.strictEqual(casing.getAttribute("width"), "6");
-    assert.strictEqual(casing.getAttribute("height"), "10");
-  });
-
-  test("never inverts the casing rect on a region a few screen pixels wide", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-
-    new UVRegionLayer(svg, makeViewport(1), map);
-
-    const region = map.create({
-      width: 1,
-      height: 1,
-      id: "r1"
-    });
-    map.select(region.id);
-
-    const [casing] = uvCasingRects(svg);
-    assert.strictEqual(casing.getAttribute("width"), "0");
-    assert.strictEqual(casing.getAttribute("height"), "0");
-  });
-
-  test("showAll renders every region regardless of selection", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-
-    new UVRegionLayer(svg, makeViewport(), map);
-
-    map.create({
-      width: 2,
-      height: 2
-    });
-    map.create({
-      width: 2,
-      height: 2
-    });
+describe("UVRegionLayer borders", () => {
+  test("follow the visibility, position and deletion of the regions until destroyed", () => {
+    const { svg, map, layer, borders } = createUvLayer();
+    map.restore(stackedData("a", makeRect(0, 0, 2, 3)));
+    map.restore(stackedData("b", makeRect(4, 4)));
+    assert.deepEqual(borders(), []);
+    map.select("a");
+    assert.deepEqual(borders().map(({ box }) => box), [[0, 0, 8, 12]]);
     map.showAll = true;
+    map.move("b", makeRect(5, 5));
+    assert.deepEqual(borders().map(({ box }) => box), [[20, 20, 16, 16], [0, 0, 8, 12]]);
+    map.delete("a");
+    assert.equal(borders().length, 1);
+    map.showAll = false;
+    assert.equal(borders().length, 0);
 
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      2,
-      "two rects when showAll is true"
-    );
+    map.showAll = true;
+    map.showSizeLabels = true;
+    layer.editing = true;
+    layer.resizable = true;
+    map.select("b");
+    assert.ok(svg.querySelector("[part='uv-resize-handle']"));
+    layer.destroy();
+    map.move("b", makeRect(1, 1));
+    assert.equal(svg.childElementCount, 0);
   });
 
-  test("removes the rect once its region is deselected", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
+  test("are solid, over a contrasting casing inset by a pixel", () => {
+    const cases = [
+      ["#ffe08a", "#000000", 4, [1, 1, 6, 10]],
+      ["#123456", "#ffffff", 4, [1, 1, 6, 10]],
+      ["#123456", "#ffffff", 0.5, [0.5, 0.75, 0, 0]]
+    ] as const;
+    for (const [color, ink, zoom, box] of cases) {
+      const { map, viewport, layer, borders } = createUvLayer();
+      viewport.zoom.jumpTo(Math.max(1, zoom));
+      const rect = zoom < 1 ? makeRect(0, 0, 1) : makeRect(0, 0, 2, 3);
+      map.restore({ ...stackedData("r1", rect), color });
+      map.showAll = true;
+      layer.refresh();
+      const [border] = borders();
+      assert.deepEqual([border.color, border.width, border.dashed], [color, "2", false]);
+      assert.deepEqual(border.casing, {
+        box: zoom < 1 ? [0.5, 0.5, 0, 0] : [...box],
+        color: ink,
+        width: "4"
+      });
+    }
+  });
 
-    new UVRegionLayer(
-      svg,
-      makeViewport(),
-      map
-    );
+  test("the selected entry is painted last and tinted, thicker unless stacked", () => {
+    const { map, borders } = createUvLayer();
+    function read() {
+      return borders().map(({ width, fill, fillOpacity, opacity }) => [width, fill, fillOpacity, opacity]);
+    }
+    map.restore(kFree);
+    map.select("r1", "front");
+    const dimmed = ["2", "none", "", "0.45"];
+    assert.deepEqual(read(), [dimmed, dimmed, ["3", "#f00", "0.06", ""]]);
+    assert.deepEqual(borders().at(-1)?.box, [0, 0, 16, 16]);
 
-    const region = map.create({
-      width: 2,
-      height: 2
-    });
-    map.select(region.id);
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      1,
-      "one rect when region is selected"
-    );
+    map.applyState("r1", "unfolded");
+    assert.deepEqual(read(), Array.from({ length: 3 }, () => ["3", "#f00", "0.06", ""]));
 
+    map.applyState("r1", "stacked");
+    assert.deepEqual(read(), [["2", "#f00", "0.06", ""]]);
+    map.showAll = true;
     map.select(null);
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      0,
-      "no rect when region is deselected"
-    );
+    assert.deepEqual(read(), [["2", "none", "", ""]]);
   });
 
-  test("removes the rect once its region is deleted", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-
-    new UVRegionLayer(svg, makeViewport(), map);
-
-    const region = map.create({
-      width: 2,
-      height: 2
-    });
-    map.showAll = true;
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      1,
-      "one rect when showAll is true"
-    );
-
-    map.delete(region.id);
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      0,
-      "no rect when region is deleted"
-    );
+  test("outline each shape, a compound as the union of its parts", () => {
+    const rect = makeRect(0, 0);
+    const compound: UVGeometry = {
+      shape: "compound",
+      rect,
+      parts: [makeRect(0, 0.5, 1, 0.5), makeRect(0.5, 0, 0.5, 0.5)]
+    };
+    const cases: [UVGeometry, string][] = [
+      [rect, "M0,0L16,0L16,16L0,16Z"],
+      [{ shape: "triangle", corner: "top-left", rect }, "M0,0L16,0L0,16Z"],
+      [compound, "M0,8L8,8L8,0L16,0L16,16L0,16Z"]
+    ];
+    for (const [geometry, expected] of cases) {
+      const { map, borders } = createUvLayer();
+      map.restore({ ...kFree, faces: { left: geometry } });
+      map.select("r1");
+      assert.equal(borders()[0].path, expected);
+    }
   });
 
-  test("moving a visible region updates its screen position", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-
-    new UVRegionLayer(svg, makeViewport(), map);
-
-    const region = map.create({
-      width: 2,
-      height: 2
-    });
+  test("mark the top edge of a turned face, half of it when mirrored", () => {
+    const cases = [
+      [{}, null],
+      [{ rotation: 1 }, "16,3 16,13 11,8"],
+      [{ rotation: 2 }, "13,16 3,16 8,11"],
+      [{ rotation: 3 }, "0,13 0,3 5,8"],
+      [{ mirrored: true }, "3,0 8,0 8,5"]
+    ] as const;
+    const { map, borders } = createUvLayer();
     map.showAll = true;
-    map.move(
-      region.id,
-      { x: 5, y: 5, width: 2, height: 2 }
-    );
-
-    const [rect] = uvBorderRects(svg);
-    assert.strictEqual(rect.getAttribute("x"), "20");
-    assert.strictEqual(rect.getAttribute("y"), "20");
+    for (const [orientation, expected] of cases) {
+      map.restore(stackedData("r1", { ...makeRect(0, 0), ...orientation }));
+      assert.equal(borders()[0].marker, expected, JSON.stringify(orientation));
+    }
+    map.restore(stackedData("r1", makeRect(0, 0)));
+    assert.equal(borders()[0].marker, null);
   });
 });
 
-describe("UVRegionLayer — showLivePreview", () => {
-  test("renders the live preview instead of the stored region", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-    const overlay = new UVRegionLayer(
-      svg,
-      makeViewport(),
-      map
-    );
-
-    const region = map.create({
-      width: 2,
-      height: 2
-    });
-    map.showAll = true;
-
-    overlay.showLivePreview(
-      livePreview(map.previewMove(region.id, {
-        x: 9, y: 9, width: 2, height: 2
-      }))
-    );
-
-    const [rect] = uvBorderRects(svg);
-    assert.strictEqual(rect.getAttribute("x"), "36");
-    assert.strictEqual(rect.getAttribute("y"), "36");
-
-    overlay.showLivePreview(null);
-    assert.strictEqual(rect.getAttribute("x"), "0");
+test("a live preview replaces the stored geometry until it ends", () => {
+  const { map, layer, borders } = createUvLayer();
+  map.restore(kFree);
+  map.restore(stackedData("r2", makeRect(0, 8)));
+  map.showAll = true;
+  function readPositions(): string[] {
+    return borders().map(({ box: [x, y] }) => `${x},${y}`);
+  }
+  const stored = readPositions();
+  assert.deepEqual(stored, ["0,0", "32,0", "64,0", "0,32"]);
+  layer.showLivePreview({
+    regions: map.previewMoveGroup([
+      { id: "r1", rect: makeRect(9, 9), slot: "back" },
+      { id: "r2", rect: makeRect(10, 10), slot: null }
+    ]),
+    slot: null
   });
-
-  test("renders every previewed region instead of its stored rect", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-    const overlay = new UVRegionLayer(
-      svg,
-      makeViewport(),
-      map
-    );
-    map.create({ id: "outer", width: 8, height: 8 });
-    map.create({ id: "inner", width: 2, height: 2 });
-    map.move("inner", { x: 2, y: 2, width: 2, height: 2 });
-    map.showAll = true;
-
-    overlay.showLivePreview({
-      regions: map.previewMoveGroup([
-        { id: "outer", rect: { x: 10, y: 0, width: 8, height: 8 }, slot: null },
-        { id: "inner", rect: { x: 12, y: 2, width: 2, height: 2 }, slot: null }
-      ]),
-      slot: null
-    });
-
-    assert.deepStrictEqual(
-      uvBorderRects(svg).map((rect) => rect.getAttribute("x")).sort(),
-      ["40", "48"]
-    );
-  });
+  assert.deepEqual(readPositions(), ["0,0", "36,36", "64,0", "40,40"]);
+  layer.showLivePreview(null);
+  assert.deepEqual(readPositions(), stored);
 });
 
-describe("UVRegionLayer — destroy", () => {
-  test("stops reacting to UVMap events and removes its rects", () => {
-    const svg = makeSvg();
-    const map = makeUvMap({ x: 64, y: 64 });
-    const overlay = new UVRegionLayer(svg, makeViewport(), map);
+test("resize handles show only on a selected region being edited", () => {
+  const { svg, map, layer } = createUvLayer();
+  const region = map.restore(stackedData("r1", makeRect(2, 2)));
+  function handles() {
+    return [...svg.querySelectorAll("[part='uv-resize-handle']")]
+      .map((handle) => readAttributes(handle, "x", "y").join());
+  }
+  const corners = ["4.5,4.5", "20.5,4.5", "4.5,20.5", "20.5,20.5"];
+  map.select("r1");
+  layer.resizable = true;
+  assert.deepEqual(handles(), []);
+  layer.editing = true;
+  assert.deepEqual(handles(), corners);
 
-    const region = map.create({
-      width: 2,
-      height: 2
-    });
-    map.showAll = true;
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      1,
-      "one rect when showAll is true"
-    );
+  layer.showLivePreview({ regions: [region], slot: null });
+  assert.deepEqual(handles(), [], "while dragging");
+  layer.showLivePreview(null);
+  layer.showPeerPreviews(new Map([["peer", { region, face: null, color: "#0f0" }]]));
+  assert.deepEqual([handles(), layer.isPeerDragging("r1"), layer.isPeerDragging("r2")], [[], true, false]);
+  layer.showPeerPreviews(new Map());
+  map.lockedIds = ["r1"];
+  assert.deepEqual(handles(), [], "locked");
+  map.lockedIds = [];
+  assert.deepEqual(handles(), corners);
+  layer.resizable = false;
+  assert.deepEqual(handles(), []);
+  layer.resizable = true;
+  map.applyState("r1", "unfolded");
+  assert.deepEqual(handles(), [], "a net has only edges");
+  map.restore(kNet);
+  map.applyState("r1", "stacked");
+  map.select(null);
+  assert.deepEqual(handles(), []);
+});
 
-    overlay.destroy();
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      0,
-      "no rect after destroy"
-    );
-
-    map.move(
-      region.id,
-      { x: 1, y: 1, width: 2, height: 2 }
-    );
-    assert.strictEqual(
-      uvBorderRects(svg).length,
-      0,
-      "no rect after move"
-    );
-  });
+test("the overflow limit shows only while editing with a finite overflow", () => {
+  const { svg, map, layer } = createUvLayer();
+  function limit() {
+    return readAttributes(svg.querySelector("[part='uv-overflow-limit']"), "x", "y", "width", "height");
+  }
+  const none = [undefined, undefined, undefined, undefined];
+  map.overflow = 2;
+  assert.deepEqual(limit(), none);
+  layer.editing = true;
+  assert.deepEqual(limit(), ["-8", "-8", "272", "272"]);
+  assert.equal(svg.querySelector("[part='uv-overflow-limit-label']")?.textContent, "UV limit");
+  map.overflow = Infinity;
+  assert.deepEqual(limit(), none);
+  map.overflow = 1;
+  layer.editing = false;
+  assert.deepEqual(limit(), none);
 });

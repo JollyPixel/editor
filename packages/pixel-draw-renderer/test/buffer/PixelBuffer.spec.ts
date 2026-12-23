@@ -1,196 +1,267 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { PixelBuffer } from "#src/buffer/PixelBuffer.ts";
-import { TEST_MAX_SIZE } from "../helpers/buffer/maxSize.ts";
+import {
+  PixelBuffer,
+  type PixelBufferOptions
+} from "#src/buffer/PixelBuffer.ts";
+import {
+  BLUE,
+  RED,
+  TRANSPARENT,
+  WHITE,
+  rgba
+} from "../helpers/colors.ts";
+
+// CONSTANTS
+const kMaxSize = 32;
+const kColor = { r: 12, g: 34, b: 56, a: 78 };
+
+function createBuffer(
+  options: Partial<PixelBufferOptions> = {}
+): PixelBuffer {
+  return new PixelBuffer({
+    size: { x: 4, y: 4 },
+    maxSize: kMaxSize,
+    ...options
+  });
+}
 
 describe("PixelBuffer", () => {
-  describe("constructor", () => {
-    test("size returns the initial size", () => {
-      const buf = new PixelBuffer({
-        size: { x: 16, y: 8 },
-        maxSize: TEST_MAX_SIZE
-      });
-      assert.deepStrictEqual(buf.size(), { x: 16, y: 8 });
-    });
+  test("fills every pixel with the default color, opaque white unless given", () => {
+    const size = { x: 3, y: 2 };
 
-    test("fills the working buffer with defaultColor", () => {
-      const buf = new PixelBuffer({
-        size: { x: 4, y: 4 },
-        defaultColor: { r: 10, g: 20, b: 30, a: 255 },
-        maxSize: TEST_MAX_SIZE
-      });
+    for (const [defaultColor, expected] of [
+      [undefined, [255, 255, 255, 255]],
+      [kColor, [12, 34, 56, 78]],
+      ["#ff000080", [255, 0, 0, 128]]
+    ] as const) {
+      const buffer = createBuffer({ size, defaultColor });
 
-      assert.deepStrictEqual(
-        buf.samplePixel(1, 0),
-        [10, 20, 30, 255]
+      assert.deepEqual(buffer.size(), size);
+      assert.deepEqual(
+        [...buffer.pixels()],
+        Array.from({ length: 6 }, () => expected).flat()
       );
-      assert.deepStrictEqual(
-        buf.samplePixel(0, 0),
-        [10, 20, 30, 255]
-      );
-    });
-
-    test("defaults to opaque white", () => {
-      const buf = new PixelBuffer({
-        size: { x: 2, y: 2 },
-        maxSize: TEST_MAX_SIZE
-      });
-      assert.deepStrictEqual(
-        buf.samplePixel(1, 1),
-        [255, 255, 255, 255]
-      );
-    });
-
-    test("accepts defaultColor as a hex string", () => {
-      const buf = new PixelBuffer({
-        size: { x: 2, y: 2 },
-        defaultColor: "#ff000080",
-        maxSize: TEST_MAX_SIZE
-      });
-
-      assert.deepStrictEqual(
-        buf.samplePixel(1, 0),
-        [255, 0, 0, 128]
-      );
-    });
-
-    test("rejects invalid maxSize and dimensions", () => {
-      assert.throws(
-        () => new PixelBuffer({
-          size: { x: 1, y: 1 },
-          maxSize: 0
-        }),
-        RangeError
-      );
-      assert.throws(
-        () => new PixelBuffer({
-          size: { x: 33, y: 1 },
-          maxSize: TEST_MAX_SIZE
-        }),
-        RangeError
-      );
-      assert.throws(
-        () => new PixelBuffer({
-          size: { x: 1.5, y: 1 },
-          maxSize: TEST_MAX_SIZE
-        }),
-        RangeError
-      );
-    });
+    }
   });
 
-  describe("drawPixels / samplePixel", () => {
-    test("writes RGBA8 values to specified pixels", () => {
-      const buf = new PixelBuffer({
-        size: { x: 4, y: 4 },
-        maxSize: TEST_MAX_SIZE
-      });
-      buf.drawPixels([
-        { x: 1, y: 1 }
-      ], { r: 255, g: 0, b: 0, a: 255 });
-      assert.deepStrictEqual(
-        buf.samplePixel(1, 1),
-        [255, 0, 0, 255]
+  test("rejects invalid maximum sizes and dimensions", () => {
+    for (const options of [
+      { maxSize: 0 },
+      { maxSize: 1.5 },
+      { size: { x: kMaxSize + 1, y: 1 } },
+      { size: { x: 1, y: kMaxSize + 1 } },
+      { size: { x: 1.5, y: 1 } },
+      { size: { x: 1, y: 0 } }
+    ]) {
+      assert.throws(
+        () => createBuffer(options),
+        RangeError,
+        JSON.stringify(options)
       );
-    });
+    }
+  });
 
-    test("ignores invalid pixel positions instead of wrapping them into the next row", () => {
-      const buf = new PixelBuffer({
-        size: { x: 4, y: 4 },
-        maxSize: TEST_MAX_SIZE
-      });
-      buf.drawPixels([
-        { x: -1, y: 1 },
-        { x: 4, y: 0 },
-        { x: 4, y: 4 },
-        { x: 0.5, y: 0 }
-      ], { r: 1, g: 2, b: 3, a: 4 });
+  test("pixels() is a live view", () => {
+    const buffer = createBuffer();
 
-      assert.deepStrictEqual(
-        buf.samplePixel(0, 1),
-        [255, 255, 255, 255]
-      );
-      assert.deepStrictEqual(
-        buf.samplePixel(3, 0),
-        [255, 255, 255, 255]
-      );
-    });
+    buffer.pixels().set([1, 2, 3, 4], 0);
 
-    test("samplePixels reads in-bounds colors and out-of-bounds positions as transparent", () => {
-      const buf = new PixelBuffer({
-        size: { x: 4, y: 4 },
-        maxSize: TEST_MAX_SIZE
-      });
-      buf.drawPixels([
-        { x: 1, y: 1 }
-      ], { r: 255, g: 0, b: 0, a: 255 });
+    assert.deepEqual(buffer.samplePixel(0, 0), [1, 2, 3, 4]);
+  });
 
-      assert.deepStrictEqual(
-        buf.samplePixels([{ x: 1, y: 1 }, { x: -1, y: 1 }, { x: 4, y: 0 }]),
-        [
-          { r: 255, g: 0, b: 0, a: 255 },
-          { r: 0, g: 0, b: 0, a: 0 },
-          { r: 0, g: 0, b: 0, a: 0 }
-        ]
-      );
-    });
+  test("draws any iterable of positions and samples them back", () => {
+    const buffer = createBuffer();
 
-    test("samples out-of-bounds positions as transparent", () => {
-      const buf = new PixelBuffer({
-        size: { x: 2, y: 2 },
-        defaultColor: { r: 7, g: 8, b: 9, a: 255 },
-        maxSize: TEST_MAX_SIZE
-      });
+    buffer.drawPixels(
+      new Set([{ x: 1, y: 1 }, { x: 2, y: 3 }]),
+      kColor
+    );
 
-      assert.deepStrictEqual(buf.samplePixel(2, 0), [0, 0, 0, 0]);
-      assert.deepStrictEqual(buf.samplePixel(-1, 1), [0, 0, 0, 0]);
-      assert.deepStrictEqual(buf.samplePixel(0, -1), [0, 0, 0, 0]);
-      assert.deepStrictEqual(buf.samplePixel(1.5, 1), [0, 0, 0, 0]);
-    });
+    assert.deepEqual(buffer.samplePixel(1, 1), rgba(kColor));
+    assert.deepEqual(buffer.samplePixel(2, 3), rgba(kColor));
+    assert.deepEqual(buffer.samplePixel(3, 3), rgba(WHITE));
+  });
 
-    test("accepts a lazy iterable (generator), not just an array", () => {
-      const buf = new PixelBuffer({
-        size: { x: 4, y: 4 },
-        maxSize: TEST_MAX_SIZE
-      });
-      function* positions() {
-        yield { x: 1, y: 1 };
-        yield { x: 2, y: 2 };
+  test("ignores invalid positions on write and reads them as transparent", () => {
+    const buffer = createBuffer();
+    const invalid = [
+      { x: -1, y: 1 },
+      { x: 4, y: 0 },
+      { x: 0, y: -1 },
+      { x: 0, y: 4 },
+      { x: 0.5, y: 0 },
+      { x: 0, y: 0.5 }
+    ];
+
+    buffer.drawPixels(invalid, RED);
+
+    assert.ok(buffer.pixels().every((byte) => byte === 255));
+    for (const { x, y } of invalid) {
+      assert.deepEqual(buffer.samplePixel(x, y), [0, 0, 0, 0], `${x},${y}`);
+    }
+    assert.deepEqual(
+      buffer.samplePixels([{ x: 1, y: 1 }, ...invalid]),
+      [WHITE, ...invalid.map(() => TRANSPARENT)]
+    );
+  });
+
+  test("drawColorGroups writes each group's positions with its color", () => {
+    const buffer = createBuffer();
+
+    buffer.drawColorGroups([
+      {
+        color: RED,
+        positions: [{ x: 0, y: 0 }, { x: 1, y: 0 }]
+      },
+      {
+        color: BLUE,
+        positions: [{ x: 3, y: 3 }]
       }
+    ]);
 
-      buf.drawPixels(
-        positions(),
-        { r: 255, g: 0, b: 0, a: 255 }
+    assert.deepEqual(
+      buffer.samplePixels([
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 3, y: 3 },
+        { x: 2, y: 2 }
+      ]),
+      [RED, RED, BLUE, WHITE]
+    );
+  });
+
+  test("findPositions scans every pixel for the exact color, within the mask", () => {
+    const buffer = createBuffer({ size: { x: 3, y: 2 } });
+    const positions = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 1 }];
+    buffer.drawPixels(positions, RED);
+
+    assert.deepEqual(buffer.findPositions(RED), positions);
+    assert.deepEqual(
+      buffer.findPositions(RED, Uint8Array.from([0, 1, 1, 1, 1, 1])),
+      positions.slice(1)
+    );
+    for (const channel of ["r", "g", "b", "a"] as const) {
+      assert.deepEqual(
+        buffer.findPositions({ ...RED, [channel]: 7 }),
+        [],
+        channel
+      );
+    }
+  });
+
+  describe("drawMaskedRegion", () => {
+    test("writes only the masked cells", () => {
+      const buffer = createBuffer();
+
+      buffer.drawMaskedRegion(
+        { x: 1, y: 1, width: 2, height: 1 },
+        [kColor, BLUE],
+        [true, false]
       );
 
-      assert.deepStrictEqual(
-        buf.samplePixel(1, 1),
-        [255, 0, 0, 255]
-      );
-      assert.deepStrictEqual(
-        buf.samplePixel(2, 2),
-        [255, 0, 0, 255]
-      );
+      assert.deepEqual(buffer.samplePixel(1, 1), rgba(kColor));
+      assert.deepEqual(buffer.samplePixel(2, 1), rgba(WHITE));
+    });
+
+    test("keeps the source aligned when clipped on any edge", () => {
+      const cells = Array.from({ length: 9 }, (_, r) => {
+        return { r, g: 0, b: 0, a: 255 };
+      });
+
+      for (const [x, y, expected] of [
+        [-1, -1, [4, 255, 255, 8]],
+        [1, 1, [255, 255, 255, 0]]
+      ] as const) {
+        const buffer = createBuffer({ size: { x: 2, y: 2 } });
+        buffer.drawMaskedRegion(
+          { x, y, width: 3, height: 3 },
+          cells,
+          cells.map((_, index) => index % 4 === 0)
+        );
+
+        assert.deepEqual(
+          [0, 4, 8, 12].map((index) => buffer.pixels()[index]),
+          expected
+        );
+      }
     });
   });
 
-  describe("pixels", () => {
-    test("returns a live view sized width*height*4", () => {
-      const buf = new PixelBuffer({
-        size: { x: 4, y: 4 },
-        maxSize: TEST_MAX_SIZE
-      });
-      const pixels = buf.pixels();
-      pixels.set([1, 2, 3, 4], 0);
+  test("hasTransparency reports any non-opaque or out-of-bounds pixel of the rect", () => {
+    const buffer = createBuffer();
+    buffer.drawPixels([{ x: 0, y: 0 }], TRANSPARENT);
+    buffer.drawPixels([{ x: 3, y: 1 }], { ...RED, a: 254 });
 
-      assert.strictEqual(pixels.length, 4 * 4 * 4);
-      assert.deepStrictEqual(buf.samplePixel(0, 0), [1, 2, 3, 4]);
+    for (const [x, y, width, height, expected] of [
+      [1, 1, 2, 2, false],
+      [0, 0, 2, 2, true],
+      [2, 0, 2, 2, true],
+      [2, 2, 4, 1, true],
+      [0, 0, 0, 0, false]
+    ] as const) {
+      assert.equal(
+        buffer.hasTransparency({ x, y, width, height }),
+        expected,
+        `${width}x${height} at ${x},${y}`
+      );
+    }
+  });
+
+  describe("resize", () => {
+    test("keeps committed pixels through a shrink and fills new ones with the default color", () => {
+      const buffer = createBuffer({
+        size: { x: 6, y: 4 },
+        defaultColor: kColor
+      });
+      buffer.drawPixels([{ x: 5, y: 3 }], RED);
+      buffer.copyToMaster();
+      buffer.drawPixels([{ x: 0, y: 0 }], BLUE);
+
+      buffer.resize({ x: 2, y: 2 });
+      assert.deepEqual(buffer.size(), { x: 2, y: 2 });
+      assert.deepEqual(
+        buffer.samplePixel(0, 0),
+        rgba(kColor),
+        "uncommitted pixels are dropped"
+      );
+
+      buffer.resize({ x: 8, y: 5 });
+      assert.deepEqual(buffer.samplePixel(5, 3), rgba(RED));
+      assert.deepEqual(buffer.samplePixel(7, 4), rgba(kColor));
     });
+
+    test("rejects dimensions larger than maxSize", () => {
+      const buffer = createBuffer();
+
+      assert.throws(
+        () => buffer.resize({ x: kMaxSize + 1, y: 4 }),
+        RangeError
+      );
+      assert.deepEqual(buffer.size(), { x: 4, y: 4 });
+    });
+  });
+
+  test("replacePixels pads short data and replaces what later resizes restore", () => {
+    const buffer = createBuffer();
+    buffer.drawPixels([{ x: 3, y: 3 }], RED);
+    buffer.copyToMaster();
+
+    buffer.replacePixels(
+      new Uint8ClampedArray([1, 2, 3, 4]),
+      { x: 2, y: 2 }
+    );
+    assert.deepEqual(buffer.size(), { x: 2, y: 2 });
+    assert.deepEqual(
+      [...buffer.pixels()],
+      [1, 2, 3, 4, ...Array.from({ length: 12 }, () => 0)]
+    );
+
+    buffer.resize({ x: 4, y: 4 });
+    assert.deepEqual(buffer.samplePixel(0, 0), [1, 2, 3, 4]);
+    assert.deepEqual(buffer.samplePixel(3, 3), [0, 0, 0, 0]);
   });
 });

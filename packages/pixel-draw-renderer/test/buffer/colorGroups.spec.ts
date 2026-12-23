@@ -1,69 +1,33 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  groupPositionsByColor
-} from "#src/buffer/colorGroups.ts";
-import type { RGBA8 } from "#src/types.ts";
+import { groupPositionsByColor } from "#src/buffer/colorGroups.ts";
+import { BLUE, RED } from "../helpers/colors.ts";
 
-// CONSTANTS
-const kRed: RGBA8 = { r: 255, g: 0, b: 0, a: 255 };
-const kBlue: RGBA8 = { r: 0, g: 0, b: 255, a: 255 };
-
-describe("groupPositionsByColor", () => {
-  test("groups positions sharing an identical RGBA8 into one bucket", () => {
-    const positions = [
-      { x: 0, y: 0 },
-      { x: 1, y: 0 },
-      { x: 2, y: 0 }
-    ];
-    const colors = [
-      kRed,
-      kBlue,
-      kRed
-    ];
-
-    const groups = groupPositionsByColor(
-      positions,
-      colors
-    );
-
-    assert.strictEqual(groups.length, 2);
-    const redGroup = groups.find((g) => g.color.r === 255);
-    const blueGroup = groups.find((g) => g.color.b === 255);
-    assert.deepStrictEqual(
-      redGroup?.positions,
-      [
-        { x: 0, y: 0 },
-        { x: 2, y: 0 }
-      ]
-    );
-    assert.deepStrictEqual(
-      blueGroup?.positions,
-      [
-        { x: 1, y: 0 }
-      ]
-    );
+test("groupPositionsByColor groups the positions sharing a color", () => {
+  const [first, second, third] = [0, 1, 2].map((x) => {
+    return { x, y: 0 };
   });
 
-  test("does not collide non-byte colors in the numeric fast path", () => {
-    const positions = [
-      { x: 0, y: 0 },
-      { x: 1, y: 0 }
-    ];
-    const colors = [
+  assert.deepEqual(
+    groupPositionsByColor([first, second, third], [RED, BLUE, { ...RED }]),
+    [
+      { color: RED, positions: [first, third] },
+      { color: BLUE, positions: [second] }
+    ]
+  );
+});
+
+test("groupPositionsByColor doesn't collide colors outside the byte range", () => {
+  const groups = groupPositionsByColor(
+    [{ x: 0, y: 0 }, { x: 1, y: 0 }],
+    [
       { r: 0, g: 256, b: 0, a: 255 },
       { r: 1, g: 0, b: 0, a: 255 }
-    ];
+    ]
+  );
 
-    assert.strictEqual(
-      groupPositionsByColor(positions, colors).length,
-      2
-    );
-  });
+  assert.equal(groups.length, 2);
 });

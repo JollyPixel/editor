@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -12,128 +9,74 @@ import type {
   UVResizeTarget
 } from "#src/uv/region/layout/UVResizeTarget.ts";
 import { makeViewport } from "../../helpers/overlay.ts";
-import { UVRegion } from "#src/uv/region/UVRegion.ts";
-import type { SelectionRect } from "#src/types.ts";
 
 // CONSTANTS
 const kView = makeViewport(4, undefined, { x: 10, y: 10 });
-const kRect = {
-  x: 0,
-  y: 0,
-  width: 8,
-  height: 8
-};
+const kRect = { x: 0, y: 0, width: 8, height: 8 };
 const kEveryHandle: UVResizeHandle[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 const kNetHandles: UVResizeHandle[] = ["e", "s"];
 
 function target(
-  rect: SelectionRect,
-  handles = kEveryHandle,
-  slot: string | null = null
+  init: Partial<UVResizeTarget> = {}
 ): UVResizeTarget {
   return {
     id: "r1",
-    slot,
-    rect,
-    handles
+    slot: null,
+    rect: kRect,
+    handles: kEveryHandle,
+    ...init
   };
 }
 
-function stacked(): UVRegion {
-  return new UVRegion({
-    id: "r1",
-    color: "#f00",
-    state: "stacked",
-    rect: kRect
-  });
-}
-
 describe("resizeHandleAt", () => {
-  const targets = [target(kRect)];
-
-  test("finds corners and edges in canvas pixels", () => {
-    assert.equal(resizeHandleAt(targets, { x: 42, y: 42 }, kView)?.handle, "se");
-    assert.equal(resizeHandleAt(targets, { x: 8, y: 11 }, kView)?.handle, "nw");
-    assert.equal(resizeHandleAt(targets, { x: 26, y: 10 }, kView)?.handle, "n");
-    assert.equal(resizeHandleAt(targets, { x: 46, y: 26 }, kView)?.handle, "e");
-  });
-
-  test("leaves the middle and the outside for moving and picking", () => {
-    assert.equal(resizeHandleAt(targets, { x: 26, y: 26 }, kView), null);
-    assert.equal(resizeHandleAt(targets, { x: 60, y: 26 }, kView), null);
-    assert.equal(resizeHandleAt(targets, { x: 26, y: 50 }, kView), null);
-  });
-
-  test("keeps a move area inside a rectangle smaller than the reach", () => {
-    const small = [
-      target({
-        x: 0,
-        y: 0,
-        width: 3,
-        height: 3
-      })
+  test("finds the handle under a canvas point, leaving the middle and the outside", () => {
+    const small = { ...kRect, width: 3, height: 3 };
+    const cases: [string, UVResizeTarget, Record<string, UVResizeHandle | null>][] = [
+      ["every handle", target(), {
+        "42,42": "se",
+        "8,11": "nw",
+        "42,10": "ne",
+        "10,42": "sw",
+        "26,10": "n",
+        "26,42": "s",
+        "46,26": "e",
+        "10,26": "w",
+        "26,26": null,
+        "60,26": null,
+        "26,50": null
+      }],
+      ["smaller than the reach", target({ rect: small }), { "16,16": null, "21,16": "e" }],
+      ["net face", target({ handles: kNetHandles }), {
+        "41,39": "e",
+        "39,41": "s",
+        "44,44": null,
+        "11,26": null,
+        "26,11": null
+      }]
     ];
-
-    assert.equal(resizeHandleAt(small, { x: 16, y: 16 }, kView), null);
-    assert.equal(resizeHandleAt(small, { x: 21, y: 16 }, kView)?.handle, "e");
+    for (const [name, each, points] of cases) {
+      for (const [point, expected] of Object.entries(points)) {
+        const [x, y] = point.split(",").map(Number);
+        const hit = resizeHandleAt([each], { x, y }, kView);
+        assert.equal(hit?.handle ?? null, expected, `${name} at ${point}`);
+      }
+    }
   });
 
   test("resizes the face before a line two net faces share, from either side", () => {
     const net = [
-      target(kRect, kNetHandles, "front"),
-      target({ ...kRect, x: 8 }, kNetHandles, "back")
+      target({ handles: kNetHandles, slot: "front" }),
+      target({ handles: kNetHandles, slot: "back", rect: { ...kRect, x: 8 } })
     ];
-
     for (const x of [41, 43]) {
       const hit = resizeHandleAt(net, { x, y: 26 }, kView);
-      assert.deepEqual([hit?.id, hit?.slot, hit?.handle], ["r1", "front", "e"]);
+      assert.deepEqual([hit?.id, hit?.slot, hit?.handle], ["r1", "front", "e"], `x ${x}`);
     }
   });
 
-  test("offers a net face only its east and south edges", () => {
-    const face = [target(kRect, kNetHandles, "front")];
-
-    assert.equal(resizeHandleAt(face, { x: 41, y: 39 }, kView)?.handle, "e");
-    assert.equal(resizeHandleAt(face, { x: 39, y: 41 }, kView)?.handle, "s");
-    assert.equal(resizeHandleAt(face, { x: 44, y: 44 }, kView), null);
-    assert.equal(resizeHandleAt(face, { x: 11, y: 26 }, kView), null);
-    assert.equal(resizeHandleAt(face, { x: 26, y: 11 }, kView), null);
-  });
-});
-
-describe("resizeTargets", () => {
-  test("follows the region state", () => {
-    const region = stacked();
-
-    assert.deepEqual(
-      region.resizeTargets(null),
-      [target(kRect)]
-    );
-    assert.deepEqual(
-      region.free().resizeTargets("top"),
-      [target(kRect, kEveryHandle, "top")]
-    );
-    assert.deepEqual(
-      region.unfold().resizeTargets(null).map(({ slot, handles }) => [slot, handles]),
-      region.activeSlots.map((slot) => [slot, kNetHandles])
-    );
-  });
-
-  test("offers every handle on a free triangular face", () => {
-    const ramp = new UVRegion({
-      id: "r1",
-      color: "#f00",
-      state: "free",
-      faces: {
-        front: kRect,
-        left: {
-          shape: "triangle",
-          rect: kRect,
-          corner: "top-left"
-        }
-      }
-    });
-
-    assert.deepEqual(ramp.resizeTargets("left"), [target(kRect, kEveryHandle, "left")]);
+  test("prefers the target the point is inside of", () => {
+    const targets = [target({ slot: "left", rect: { ...kRect, x: 9 } }), target({ slot: "right" })];
+    assert.equal(resizeHandleAt(targets, { x: 40, y: 26 }, kView)?.slot, "right");
+    assert.equal(resizeHandleAt(targets.reverse(), { x: 40, y: 26 }, kView)?.slot, "right");
   });
 });

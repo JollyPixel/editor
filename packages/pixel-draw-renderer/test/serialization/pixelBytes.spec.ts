@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -16,93 +13,40 @@ import {
   InvalidPixelArtFileError
 } from "#src/serialization/errors/InvalidPixelArtFileError.ts";
 
-describe("pixel bytes", () => {
-  test("round-trips RGBA8 bytes through base64", () => {
-    const pixels = new Uint8ClampedArray([
-      10, 20, 30, 255,
-      0, 0, 0, 0
-    ]);
+// CONSTANTS
+const kSize = { x: 2, y: 2 };
+const kPixels = [
+  10, 20, 30, 255,
+  0, 0, 0, 0,
+  255, 0, 128, 64,
+  1, 2, 3, 4
+];
 
-    const decoded = decodePixelBytes(encodePixelBytes(pixels));
+test("pixel bytes use the padded base64 of the view, not of its backing buffer", () => {
+  const backing = Uint8Array.from([9, 9, 9, 9, 10, 20, 30, 255, 0, 0, 0, 0]);
 
-    assert.ok(decoded instanceof Uint8ClampedArray);
-    assert.deepStrictEqual([...decoded], [...pixels]);
-  });
-
-  test("writes and reads the standard padded base64 alphabet", () => {
-    const pixels = new Uint8ClampedArray([
-      10, 20, 30, 255,
-      0, 0, 0, 0
-    ]);
-
-    assert.strictEqual(encodePixelBytes(pixels), "ChQe/wAAAAA=");
-    assert.deepStrictEqual([...decodePixelBytes("ChQe/wAAAAA=")], [...pixels]);
-  });
-
-  test("encodes only the view, not its backing buffer", () => {
-    const backing = new Uint8Array([
-      1, 2, 3, 4,
-      5, 6, 7, 8
-    ]);
-    const view = backing.subarray(4);
-
-    const decoded = decodePixelBytes(encodePixelBytes(view));
-
-    assert.deepStrictEqual([...decoded], [
-      5, 6, 7, 8
-    ]);
-  });
+  assert.equal(encodePixelBytes(backing.subarray(4)), "ChQe/wAAAAA=");
+  assert.deepEqual(
+    decodePixelBytes("ChQe/wAAAAA="),
+    Uint8ClampedArray.from([10, 20, 30, 255, 0, 0, 0, 0])
+  );
 });
 
-describe("PNG pixels", () => {
-  const size = { x: 2, y: 2 };
-  const pixels = new Uint8ClampedArray([
-    10, 20, 30, 255,
-    0, 0, 0, 0,
-    255, 0, 128, 64,
-    1, 2, 3, 4
-  ]);
+test("PNG pixels hold the exact bytes within the size, read before the first await", async() => {
+  const source = Uint8ClampedArray.from([...kPixels, 7, 7, 7, 7]);
+  const encoding = encodePngPixels(source, kSize);
+  source.fill(0);
+  const encoded = await encoding;
 
-  test("round-trips RGBA8 bytes exactly, alpha included", async() => {
-    const encoded = await encodePngPixels(pixels, size);
-
-    assert.strictEqual(encoded.format, "png");
-    assert.deepStrictEqual(
-      [...await decodePngPixels(encoded, size)],
-      [...pixels]
-    );
-  });
-
-  test("reads the pixels before its first await", async() => {
-    const source = pixels.slice();
-
-    const encoding = encodePngPixels(source, size);
-    source.fill(0);
-
-    assert.deepStrictEqual(
-      [...await decodePngPixels(await encoding, size)],
-      [...pixels]
-    );
-  });
-
-  test("encodes only the pixels within the size", async() => {
-    const larger = new Uint8ClampedArray(pixels.length + 8);
-    larger.set(pixels);
-
-    const encoded = await encodePngPixels(larger, size);
-
-    assert.deepStrictEqual(
-      [...await decodePngPixels(encoded, size)],
-      [...pixels]
-    );
-  });
-
-  test("rejects PNG pixels of another size", async() => {
-    const encoded = await encodePngPixels(pixels, size);
-
+  assert.equal(encoded.format, "png");
+  assert.deepEqual(
+    [...await decodePngPixels(encoded, kSize)],
+    kPixels
+  );
+  for (const size of [{ x: 4, y: 2 }, { x: 2, y: 1 }]) {
     await assert.rejects(
-      decodePngPixels(encoded, { x: 4, y: 1 }),
+      decodePngPixels(encoded, size),
       InvalidPixelArtFileError
     );
-  });
+  }
 });

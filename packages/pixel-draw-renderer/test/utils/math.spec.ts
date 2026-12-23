@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -14,117 +11,69 @@ import {
   vec2Equal
 } from "#src/utils/math.ts";
 
-describe("clamp", () => {
-  test("returns the value unchanged when within range", () => {
-    assert.strictEqual(clamp(5, 0, 10), 5);
-  });
-
-  test("returns min when value is below range", () => {
-    assert.strictEqual(clamp(-5, 0, 10), 0);
-  });
-
-  test("returns max when value is above range", () => {
-    assert.strictEqual(clamp(15, 0, 10), 10);
-  });
+test("clamp keeps a value within its bounds", () => {
+  assert.deepEqual(
+    [5, -5, 15].map((value) => clamp(value, 0, 10)),
+    [5, 0, 10]
+  );
 });
 
-describe("clampRectPosition", () => {
-  test("leaves a rect unchanged when it already fits", () => {
-    const rect = { x: 2, y: 3, width: 4, height: 5 };
-    assert.deepStrictEqual(
-      clampRectPosition(rect, { x: 10, y: 10 }),
-      rect
+test("clampRectPosition moves a rect within the size without resizing it", () => {
+  for (const [x, y, side, expected] of [
+    [2, 3, 5, [2, 3]],
+    [8, 9, 5, [5, 5]],
+    [-5, -5, 5, [0, 0]],
+    [3, 3, 12, [0, 0]]
+  ] as const) {
+    assert.deepEqual(
+      clampRectPosition(
+        { x, y, width: side, height: side },
+        { x: 10, y: 10 }
+      ),
+      { x: expected[0], y: expected[1], width: side, height: side }
     );
-  });
-
-  test("clamps position to keep the rect within bounds without resizing it", () => {
-    const rect = { x: 8, y: 9, width: 5, height: 5 };
-    assert.deepStrictEqual(
-      clampRectPosition(rect, { x: 10, y: 10 }),
-      { x: 5, y: 5, width: 5, height: 5 }
-    );
-  });
-
-  test("clamps negative position to 0", () => {
-    const rect = { x: -5, y: -5, width: 4, height: 4 };
-    assert.deepStrictEqual(
-      clampRectPosition(rect, { x: 10, y: 10 }),
-      { x: 0, y: 0, width: 4, height: 4 }
-    );
-  });
+  }
 });
 
-describe("pointInRect", () => {
-  const rect = {
-    x: 2,
-    y: 3,
-    width: 4,
-    height: 5
-  };
+test("pointInRect includes the top-left edges and excludes the bottom-right ones", () => {
+  const rect = { x: 2, y: 3, width: 4, height: 5 };
 
-  test("returns true for a point inside the rect", () => {
-    assert.ok(pointInRect({ x: 3, y: 4 }, rect));
-  });
-
-  test("is inclusive of the top-left edge", () => {
-    assert.ok(pointInRect({ x: 2, y: 3 }, rect));
-  });
-
-  test("is exclusive of the right edge", () => {
-    assert.ok(!pointInRect({ x: 6, y: 4 }, rect));
-  });
-
-  test("is exclusive of the bottom edge", () => {
-    assert.ok(!pointInRect({ x: 3, y: 8 }, rect));
-  });
-
-  test("returns false for a point outside the rect", () => {
-    assert.ok(!pointInRect({ x: 0, y: 0 }, rect));
-  });
+  for (const [x, y, expected] of [
+    [2, 3, true],
+    [5, 7, true],
+    [6, 4, false],
+    [3, 8, false],
+    [1, 4, false],
+    [3, 2, false]
+  ] as const) {
+    assert.equal(pointInRect({ x, y }, rect), expected, `${x},${y}`);
+  }
 });
 
-describe("isVec2", () => {
-  test("returns true for a plain {x, y} object of numbers", () => {
-    assert.ok(isVec2({ x: 1, y: 2 }));
-  });
-
-  test("returns false for null", () => {
-    assert.ok(!isVec2(null));
-  });
-
-  test("returns false for a non-object", () => {
-    assert.ok(!isVec2("not a vec2"));
-    assert.ok(!isVec2(42));
-    assert.ok(!isVec2(undefined));
-  });
-
-  test("returns false when x or y is missing", () => {
-    assert.ok(!isVec2({ x: 1 }));
-    assert.ok(!isVec2({ y: 2 }));
-    assert.ok(!isVec2({}));
-  });
-
-  test("returns false when x or y is not a number", () => {
-    assert.ok(!isVec2({ x: "1", y: 2 }));
-    assert.ok(!isVec2({ x: 1, y: "2" }));
-  });
+test("isVec2 accepts only objects with two numeric coordinates", () => {
+  assert.ok(isVec2({ x: 1, y: 2 }));
+  for (const value of [
+    null,
+    undefined,
+    42,
+    "vec2",
+    {},
+    { x: 1 },
+    { y: 2 },
+    { x: "1", y: 2 },
+    { x: 1, y: "2" }
+  ]) {
+    assert.ok(!isVec2(value), JSON.stringify(value));
+  }
 });
 
-describe("vec2Equal", () => {
-  test("returns true for two points with the same coordinates", () => {
-    assert.ok(vec2Equal({ x: 1, y: 2 }, { x: 1, y: 2 }));
-  });
+test("vec2Equal compares coordinates and treats null as its own value", () => {
+  const point = { x: 1, y: 2 };
 
-  test("returns false for two points with different coordinates", () => {
-    assert.ok(!vec2Equal({ x: 1, y: 2 }, { x: 1, y: 3 }));
-  });
-
-  test("returns true when both are null", () => {
-    assert.ok(vec2Equal(null, null));
-  });
-
-  test("returns false when only one side is null", () => {
-    assert.ok(!vec2Equal(null, { x: 0, y: 0 }));
-    assert.ok(!vec2Equal({ x: 0, y: 0 }, null));
-  });
+  assert.ok(vec2Equal(point, { ...point }));
+  assert.ok(vec2Equal(null, null));
+  for (const other of [{ x: 1, y: 3 }, { x: 2, y: 2 }, null]) {
+    assert.ok(!vec2Equal(point, other));
+    assert.ok(!vec2Equal(other, point));
+  }
 });

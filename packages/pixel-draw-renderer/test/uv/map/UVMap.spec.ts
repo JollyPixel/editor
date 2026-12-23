@@ -1,187 +1,201 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  freeData,
+  makeRect,
   makeUvMap,
-  type EventPayload
+  recordEvents,
+  stackedData
 } from "../../helpers/uv/map.ts";
 
-describe("UVMap — create", () => {
-  test("accepts slot-named topology options", () => {
-    const uv = makeUvMap();
-    const region = uv.create({
-      width: 4,
-      height: 4,
-      activeSlots: ["side"],
-      slotGeometries: {
-        side: {
-          shape: "triangle",
-          corner: "top-left"
-        }
-      }
-    });
+// CONSTANTS
+const kSize = {
+  width: 4,
+  height: 4
+};
 
-    assert.deepStrictEqual(region.activeSlots, ["side"]);
-    const geometry = region.slotGeometry("side");
-    assert.ok("shape" in geometry);
-    assert.strictEqual(geometry.shape, "triangle");
-  });
-
-  test("creates a five-face ramp with triangular sides", () => {
+describe("UVMap create", () => {
+  test("places a stacked region at the origin, then cascades with another color", () => {
     const map = makeUvMap();
-    const region = map.create({
-      width: 8,
-      height: 8,
-      activeSlots: ["back", "left", "right", "top", "bottom"],
-      slotGeometries: {
-        left: { shape: "triangle", corner: "bottom-right" },
-        right: { shape: "triangle", corner: "bottom-right" }
-      }
-    });
+    const created = recordEvents(map, "region-created");
+    const first = map.create(kSize);
+    const second = map.create(kSize);
+    const third = map.create(kSize);
 
-    assert.strictEqual(region.state, "free");
-    assert.deepStrictEqual(region.listSlots().map(({ slot }) => slot), [
-      "back", "left", "right", "top", "bottom"
+    assert.equal(first.state, "stacked");
+    assert.deepEqual([first, second, third].map((region) => region.bounds), [
+      makeRect(0, 0),
+      makeRect(16, 0),
+      makeRect(0, 16)
     ]);
-    assert.deepStrictEqual(region.slotGeometry("left"), {
-      shape: "triangle", corner: "bottom-right", rect: { x: 0, y: 0, width: 8, height: 8 }
-    });
+    assert.match(first.color, /^#[0-9a-f]{6}$/i);
+    assert.notEqual(first.color, second.color);
+    assert.notEqual(first.id, second.id);
+    assert.deepEqual(created, [{ region: first }, { region: second }, { region: third }]);
+    assert.deepEqual([...map], [first, second, third]);
   });
 
-  test("creates a stacked ramp when requested", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 8,
-      height: 8,
-      state: "stacked",
-      activeSlots: ["back", "left", "right", "top", "bottom"],
-      slotGeometries: {
-        left: { shape: "triangle", corner: "bottom-right" },
-        right: { shape: "triangle", corner: "bottom-right" }
-      }
-    });
-
-    assert.strictEqual(region.state, "stacked");
-    assert.deepStrictEqual(region.listSlots().map(({ slot }) => slot), [null]);
-    assert.deepStrictEqual(region.toJSON().activeFaces, ["back", "left", "right", "top", "bottom"]);
-    assert.deepStrictEqual(region.toJSON().faces?.left, {
-      shape: "triangle", corner: "bottom-right", rect: { x: 0, y: 0, width: 8, height: 8 }
-    });
-  });
-  test("sizes a slot from its template while the stacked rect keeps the region size", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 16,
-      height: 16,
-      state: "stacked",
-      activeSlots: ["front", "top"],
-      slotGeometries: {
-        top: { shape: "rectangle", height: 23 }
-      }
-    });
-
-    assert.deepStrictEqual(region.bounds, { x: 0, y: 0, width: 16, height: 16 });
-    assert.deepStrictEqual(region.toJSON().faces?.top, {
-      x: 0, y: 0, width: 16, height: 23
-    });
-    assert.strictEqual(region.free().slotRect("top").height, 23);
-  });
-
-  test("clamps a slot template size to the canvas", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 8,
-      height: 8,
-      activeSlots: ["top"],
-      slotGeometries: {
-        top: { shape: "rectangle", width: 0, height: 10_000 }
-      }
-    });
-
-    assert.deepStrictEqual(region.slotRect("top"), {
-      x: 0, y: 0, width: 1, height: 32
-    });
-  });
-
-  test("creates a stacked region with the requested size at the origin, with a palette color", () => {
-    const map = makeUvMap();
-    const region = map.create({ width: 8, height: 8 });
-
-    assert.strictEqual(region.state, "stacked");
-    assert.deepStrictEqual(
-      region.slotRect("front"),
-      { x: 0, y: 0, width: 8, height: 8 }
-    );
-    assert.strictEqual(typeof region.color, "string");
-    assert.strictEqual([...map.regions].length, 1);
-  });
-
-  test("clamps width/height to the canvas size", () => {
+  test("takes an explicit identity and clamps the size to the canvas", () => {
     const map = makeUvMap({ x: 4, y: 4 });
-    const region = map.create({ width: 100, height: 100 });
-
-    assert.deepStrictEqual(
-      region.slotRect("front"),
-      { x: 0, y: 0, width: 4, height: 4 }
-    );
-  });
-
-  test("cascades subsequent regions instead of stacking them at the origin", () => {
-    const map = makeUvMap();
-    const a = map.create({ width: 8, height: 8 });
-    const b = map.create({ width: 8, height: 8 });
-
-    assert.notDeepStrictEqual(a.slotRect("front"), b.slotRect("front"));
-  });
-
-  test("assigns distinct colors from the palette to successive regions", () => {
-    const map = makeUvMap();
-    const a = map.create({ width: 4, height: 4 });
-    const b = map.create({ width: 4, height: 4 });
-
-    assert.notStrictEqual(a.color, b.color);
-  });
-
-  test("accepts an explicit id and color", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 4,
-      height: 4,
-      id: "custom-id",
+    const region = map.create({ id: "own", color: "#123456", name: "Grass", width: 100, height: 0 });
+    assert.deepEqual(region.toJSON(), {
+      name: "Grass",
+      ...stackedData("own", makeRect(0, 0, 4, 1)),
       color: "#123456"
     });
-
-    assert.strictEqual(region.id, "custom-id");
-    assert.strictEqual(region.color, "#123456");
   });
 
-  test("accepts an optional region name", () => {
-    const map = makeUvMap();
-    const region = map.create({
-      width: 4,
-      height: 4,
-      name: "Grass block"
-    });
+  test("gives custom slots their own shape and size, in the requested state", () => {
+    const ramp = {
+      width: 8,
+      height: 8,
+      activeSlots: ["back", "side", "top"],
+      slotGeometries: {
+        side: { shape: "triangle", corner: "bottom-right" },
+        top: { shape: "rectangle", width: 0, height: 10_000 }
+      }
+    } as const;
+    const side = { shape: "triangle", corner: "bottom-right", rect: makeRect(0, 0, 8) };
 
-    assert.strictEqual(region.name, "Grass block");
+    const free = makeUvMap().create(ramp);
+    assert.equal(free.state, "free");
+    assert.deepEqual(free.listSlots(), [
+      { slot: "back", geometry: makeRect(0, 0, 8) },
+      { slot: "side", geometry: side },
+      { slot: "top", geometry: makeRect(0, 0, 1, 32) }
+    ]);
+
+    const stacked = makeUvMap().create({ ...ramp, state: "stacked" });
+    assert.deepEqual(stacked.listSlots(), [{ slot: null, geometry: makeRect(0, 0, 8) }]);
+    assert.deepEqual(stacked.toJSON().activeFaces, ramp.activeSlots);
+    assert.deepEqual(stacked.toJSON().faces?.side, side);
+    assert.deepEqual(stacked.free().slotRect("top"), makeRect(0, 0, 1, 32));
+  });
+});
+
+describe("UVMap restore", () => {
+  test("adds a region as given, without moving the cascade", () => {
+    const map = makeUvMap();
+    const created = recordEvents(map, "region-created");
+    const data = freeData("r1", { front: makeRect(3, 3), top: makeRect(8, 0) });
+    const stored = map.restore(data);
+
+    assert.deepEqual(stored.toJSON(), { ...data, activeFaces: ["front", "top"] });
+    assert.equal(map.get("r1"), stored);
+    assert.equal(created.length, 1);
+    assert.deepEqual(map.create(kSize).bounds, makeRect(0, 0));
   });
 
-  test("emits a region-created event", () => {
+  test("reports a known id as a state change", () => {
     const map = makeUvMap();
-    const events: EventPayload<"region-created">[] = [];
-    map.on("region-created", (e) => events.push(e));
+    const region = map.create({ id: "r1", ...kSize });
+    map.on("region-created", () => assert.fail("region-created"));
+    const changed = recordEvents(map, "region-state-changed");
 
-    const region = map.create({ width: 4, height: 4 });
+    map.restore({ ...region.toJSON(), color: "#123456" });
+    assert.deepEqual(changed.map(({ previous }) => previous.color), [region.color]);
+    assert.deepEqual([...map].map(({ color }) => color), ["#123456"]);
+    assert.equal(map.restoreState(stackedData("missing", makeRect(0, 0))), false);
+  });
+});
 
-    assert.strictEqual(events.length, 1);
-    assert.deepStrictEqual(
-      events[0],
-      { region }
-    );
+describe("UVMap delete and clear", () => {
+  test("delete removes the region, and its selection", () => {
+    const map = makeUvMap();
+    const region = map.restore(freeData("r1", { front: makeRect(0, 0), top: makeRect(4, 0) }));
+    map.select("r1", "top");
+    const deleted = recordEvents(map, "region-deleted");
+    const selected = recordEvents(map, "selection-changed");
+
+    assert.equal(map.delete("missing"), false);
+    assert.equal(map.delete("r1"), true);
+    assert.equal(map.get("r1"), undefined);
+    assert.deepEqual(deleted, [{ region }]);
+    assert.deepEqual(selected, [{ selectedRegionId: null, selectedSlot: null }]);
+  });
+
+  test("clear deletes every region before a single selection and change event", () => {
+    const map = makeUvMap();
+    const first = map.create(kSize);
+    map.create(kSize);
+    map.select(first.id);
+    const events: string[] = [];
+    for (const type of ["region-deleted", "selection-changed", "changed"] as const) {
+      map.on(type, () => events.push(type));
+    }
+    map.clear();
+
+    assert.deepEqual(events, ["region-deleted", "region-deleted", "selection-changed", "changed"]);
+    const { bounds, color } = map.create(kSize);
+    assert.deepEqual([bounds, color], [first.bounds, first.color], "placement and colors start over");
+  });
+
+  test("clear terminates when a listener restores a region", () => {
+    const map = makeUvMap();
+    const first = map.create(kSize);
+    map.create(kSize);
+    map.on("region-deleted", ({ region }) => region.id === first.id && map.restore(region));
+    map.clear();
+
+    assert.deepEqual([...map], [first]);
+  });
+
+  test("a filtered clear keeps the other regions and the cascade", () => {
+    const map = makeUvMap();
+    const kept = map.create(kSize);
+    const gone = map.create(kSize);
+    map.clear((region) => region === gone);
+
+    assert.deepEqual([...map], [kept]);
+    assert.deepEqual(map.create(kSize).bounds, makeRect(0, 16));
+  });
+});
+
+describe("UVMap state and name", () => {
+  test("a transition reports the previous region, a redundant one nothing", () => {
+    const map = makeUvMap();
+    const region = map.create(kSize);
+    const changed = recordEvents(map, "region-state-changed");
+    for (const state of ["free", "unfolded", "stacked"] as const) {
+      const previous = map.get(region.id)?.toJSON();
+      assert.equal(map.applyState(region.id, state), true, state);
+      assert.equal(map.applyState(region.id, state), false, `already ${state}`);
+      const [event, ...rest] = changed.splice(0);
+      assert.equal(event.region, map.get(region.id), state);
+      assert.deepEqual(event.previous, previous, state);
+      assert.equal(event.net, state === "unfolded" ? map.net : null, state);
+      assert.deepEqual(rest, [], state);
+    }
+    assert.equal(map.applyState("missing", "free"), false);
+    assert.equal(map.unfold("missing"), false);
+  });
+
+  test("stacking on a face uses its rectangle, restoreState brings the faces back", () => {
+    const map = makeUvMap();
+    const region = map.restore(freeData("r1", { front: makeRect(0, 0), top: makeRect(12, 12) }));
+    assert.equal(map.applyState("r1", "stacked", "top"), true);
+    assert.deepEqual(map.get("r1")?.bounds, makeRect(12, 12));
+
+    map.on("region-created", () => assert.fail("region-created"));
+    assert.equal(map.restoreState(region.toJSON()), true);
+    assert.deepEqual(map.get("r1")?.toJSON(), region.toJSON());
+  });
+
+  test("rename changes only the name, keeping the selection", () => {
+    const map = makeUvMap();
+    const data = { ...freeData("r1", { front: makeRect(0, 0), top: makeRect(12, 12) }), name: "Torso" };
+    const before = map.restore(data).toJSON();
+    map.select("r1", "top");
+    const changed = recordEvents(map, "region-state-changed");
+
+    assert.equal(map.rename("r1", "Torso"), false);
+    assert.equal(map.rename("missing", "Chest"), false);
+    assert.equal(map.rename("r1", "Chest"), true);
+    assert.deepEqual(map.get("r1")?.toJSON(), { ...before, name: "Chest" });
+    assert.deepEqual(changed.map(({ previous }) => previous.name), ["Torso"]);
+    assert.deepEqual([map.selectedRegionId, map.selectedSlot], ["r1", "top"]);
   });
 });

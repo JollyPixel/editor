@@ -1,242 +1,224 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { readPixel } from "./fixtures/canvas.ts";
-import { shownPixel } from "./helpers/canvas.ts";
-import { mouseEvent } from "./helpers/events.ts";
-import { createSelectCanvas } from "./helpers/select-canvas/manager.ts";
+import {
+  readCells,
+  type Texel
+} from "./helpers/canvas.ts";
+import {
+  BLACK,
+  rgba,
+  WHITE
+} from "./helpers/colors.ts";
+import { stubRect } from "./helpers/dom.ts";
+import { FakeFrames } from "./helpers/frames.ts";
+import { createSelectCanvas } from "./helpers/selection.ts";
+import { makeRect } from "./helpers/uv/map.ts";
 
-describe("PixelArtCanvas — select mode", () => {
-  test("Delete falls back to transparent when the vacated rect has no in-bounds neighbors", () => {
-    const manager = createSelectCanvas();
-    const canvas = manager.canvas();
+// CONSTANTS
+const kSelected = { hasSelection: true, isFloating: false };
 
-    manager.commitPixels([{ x: 0, y: 0 }]);
-    manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 84, 84));
-    canvas.dispatchEvent(mouseEvent("mousemove", 112, 112));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    manager.shortcuts.delete();
-
-    assert.deepStrictEqual(
-      readPixel(manager.texture, { x: 0, y: 0 }, 8),
-      [0, 0, 0, 0]
-    );
-    manager.destroy();
+describe("PixelArtCanvas selection marquee", () => {
+  test("grows with the drag, past the texture until released", () => {
+    const { manager, canvas, press, move, release, events, outline } = createSelectCanvas();
+    press([5, 5]);
+    move([6, 6]);
+    assert.equal(canvas.style.cursor, "");
+    move([-1, 3]);
+    assert.deepEqual(outline(), [-1, 3, 7, 3]);
+    assert.equal(manager.tools.select.hasSelection, false);
+    release();
+    assert.deepEqual(outline(), [0, 3, 6, 3]);
+    assert.deepEqual(events, [
+      { phase: "creating", rect: makeRect(5, 5, 2) },
+      { phase: "creating", rect: makeRect(-1, 3, 7, 3) },
+      kSelected,
+      "idle"
+    ]);
+    assert.equal(canvas.style.cursor, "grab");
   });
 
-  test("select.eraseColor overrides the default erase color", () => {
-    const manager = createSelectCanvas({
-      select: { eraseColor: "#FF00FF" }
+  test("a click or a drag outside the texture selects nothing", () => {
+    for (const points of [[[2, 2]], [[-2, -2], [-1, -1]]] satisfies Texel[][]) {
+      const { manager, drag, events, outline } = createSelectCanvas();
+      const [from, ...rest] = points;
+      drag(from, ...rest);
+      assert.deepEqual([outline(), manager.tools.select.hasSelection], [null, false]);
+      assert.equal(events.at(-1), "idle");
+      assert.equal(manager.shortcuts.delete(), false);
+    }
+  });
+
+  test("the right button neither selects nor moves", () => {
+    const { press, move, release, drag, events, outline } = createSelectCanvas();
+    drag([5, 5], [6, 6]);
+    events.length = 0;
+    press([2, 2], 2);
+    move([4, 4]);
+    release();
+    assert.deepEqual([events, outline()], [[], [5, 5, 2, 2]]);
+  });
+
+  test("keeps its dragged corner under a still cursor when the view moves", () => {
+    const { manager, container, press, move, outline } = createSelectCanvas();
+    press([1, 1]);
+    move([6, 6]);
+    stubRect(container, { width: 300, height: 300 });
+    manager.onResize();
+    assert.deepEqual(outline(), [1, 1, 3, 3]);
+  });
+
+  test("pans the view when dragged to its edge", (t) => {
+    const frames = new FakeFrames(t);
+    const { manager, press, move, release, outline } = createSelectCanvas({
+      zoom: { default: 32 }
     });
-    const canvas = manager.canvas();
+    const { x } = manager.camera;
+    press([2, 2]);
+    move([5.3, 5.3]);
+    for (let frame = 0; frame < 3; frame++) {
+      frames.run(100);
+    }
+    release();
+    assert.ok(manager.camera.x < x);
+    assert.deepEqual(outline(), [2, 2, 6, 6]);
+  });
 
-    manager.commitPixels([{ x: 2, y: 2 }]);
-    manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-    canvas.dispatchEvent(mouseEvent("mousemove", 96, 92));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
+  test("can hide its size label", () => {
+    for (const [sizeLabel, expected] of [[undefined, "3×2"], [false, undefined]] as const) {
+      const { overlay, drag } = createSelectCanvas({ select: { sizeLabel } });
+      drag([2, 2], [4, 3]);
+      const label = overlay.querySelector("[data-overlay='selection-size'][visibility=visible]");
+      assert.equal(label?.textContent, expected);
+    }
+  });
+});
 
+describe("PixelArtCanvas selection move", () => {
+  test("previews the moved pixels, then commits them in one undoable edit", () => {
+    const { manager, canvas, commands, paint, press, move, release, drag, cells, shown, outline, events } =
+      createSelectCanvas();
+    paint(BLACK, [2, 2], [3, 2]);
+    drag([2, 2], [3, 2]);
+    commands.length = 0;
+    events.length = 0;
+    press([2, 2]);
+    assert.equal(canvas.style.cursor, "grabbing");
+    move([4, 4]);
+    assert.deepEqual([shown([2, 2]), shown([5, 4])], [rgba(WHITE), rgba(BLACK)]);
+    assert.equal(manager.shortcuts.delete(), false);
+    release();
+    assert.deepEqual(events, [
+      {
+        phase: "moving",
+        sourceRect: makeRect(2, 2, 2, 1),
+        liveRect: makeRect(4, 4, 2, 1),
+        mask: [true, true],
+        blankSource: true
+      },
+      "committed"
+    ]);
+    assert.equal(canvas.style.cursor, "grab");
+    assert.deepEqual(commands.map(({ action }) => action), ["select-edit"]);
+    assert.deepEqual([cells(BLACK), outline()], ["4,4 5,4", [4, 4, 2, 1]]);
+    manager.shortcuts.undo();
+    assert.deepEqual([cells(BLACK), outline()], ["2,2 3,2", [2, 2, 2, 1]]);
+    manager.shortcuts.redo();
+    assert.deepEqual([cells(BLACK), outline()], ["4,4 5,4", [4, 4, 2, 1]]);
+  });
+
+  test("dropped in place, or a click outside, commits nothing", () => {
+    const { commands, paint, drag, events, cells, manager, outline } = createSelectCanvas();
+    paint(BLACK, [2, 2]);
+    drag([2, 2], [3, 2]);
+    commands.length = 0;
+    events.length = 0;
+    drag([2, 2], [4, 4], [2, 2]);
+    assert.deepEqual(events.slice(-1), ["idle"]);
+    drag([5, 5], [6, 5]);
+    assert.deepEqual(outline(), [5, 5, 2, 1]);
+    assert.deepEqual(commands, []);
     manager.shortcuts.delete();
-
-    assert.deepStrictEqual(
-      readPixel(manager.texture, { x: 2, y: 2 }, 8),
-      [255, 0, 255, 255],
-      "erase color overridden by select.eraseColor"
-    );
-    manager.destroy();
+    assert.equal(cells(BLACK), "2,2");
   });
 
-  test("dragging a real (non-pasted) selection previews the source as vacated mid-drag", () => {
-    const manager = createSelectCanvas();
-    const canvas = manager.canvas();
+  test("past the edge records only the pixels inside, and still erases its source", () => {
+    const cases: [Texel, string][] = [
+      [[7, 2], "2,2 3,2 7,2"],
+      [[-4, -4], "2,2 3,2"]
+    ];
+    for (const [to, expected] of cases) {
+      const { manager, commands, paint, drag, cells } = createSelectCanvas();
+      paint(BLACK, [2, 2], [3, 2]);
+      drag([2, 2], [3, 2]);
+      drag([2, 2], to);
+      assert.equal(readCells(commands.at(-1)), expected);
+      assert.equal(cells(BLACK), to[0] === 7 ? "7,2" : "");
+      manager.undo();
+      assert.equal(cells(BLACK), "2,2 3,2");
+    }
+  });
 
-    manager.commitPixels([{ x: 2, y: 2 }]);
+  test("an undo restores the selection only in select mode, and never after a clear", () => {
+    const { manager, paint, drag, cells, outline } = createSelectCanvas();
+    paint(BLACK, [2, 2]);
+    drag([2, 2], [3, 2]);
+    drag([2, 2], [4, 4]);
+    manager.mode = "paint";
+    assert.equal(outline(), null);
+    manager.undo();
+    assert.equal(cells(BLACK), "2,2");
     manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-    canvas.dispatchEvent(mouseEvent("mousemove", 96, 92));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
+    assert.equal(manager.tools.select.hasSelection, false);
 
-    canvas.dispatchEvent(mouseEvent("mousedown", 95, 95));
-    canvas.dispatchEvent(mouseEvent("mousemove", 103, 103));
-
-    assert.deepStrictEqual(
-      shownPixel(manager, { x: 2, y: 2 }),
-      [255, 255, 255, 255],
-      "source previewed as vacated (dominant surrounding color) while a real move is in progress"
-    );
-
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-    manager.destroy();
+    manager.clearTexture();
+    drag([1, 1], [3, 3]);
+    manager.undo();
+    assert.equal(manager.tools.select.hasSelection, false);
   });
+});
 
-  test("dragging a just-pasted duplicate does NOT preview the original as vacated (regression)", async() => {
-    const manager = createSelectCanvas();
-    const canvas = manager.canvas();
-
-    manager.commitPixels([{ x: 2, y: 2 }]);
-    manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-    canvas.dispatchEvent(mouseEvent("mousemove", 96, 92));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    await manager.copySelection();
-    await manager.pasteClipboard();
-
-    const afterPaste = shownPixel(manager, { x: 2, y: 2 });
-
-    canvas.dispatchEvent(
-      mouseEvent("mousedown", 92, 92)
-    );
-    canvas.dispatchEvent(
-      mouseEvent("mousemove", 100, 100)
-    );
-
-    const midDrag = shownPixel(manager, { x: 2, y: 2 });
-    assert.deepStrictEqual(
-      midDrag,
-      afterPaste,
-      "unchanged from before the drag — nothing is actually being vacated"
-    );
-
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-    manager.destroy();
-  });
-
-  describe("cursor", () => {
-    test("drawing a brand-new rectangle keeps the plain cursor (not a grab motion)", () => {
-      const manager = createSelectCanvas();
-      const canvas = manager.canvas();
-
-      manager.mode = "select";
-      canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-      assert.strictEqual(canvas.style.cursor, "");
-
-      canvas.dispatchEvent(mouseEvent("mousemove", 96, 96));
-      assert.strictEqual(canvas.style.cursor, "");
-
-      manager.destroy();
+describe("PixelArtCanvas select all", () => {
+  test("selects the whole texture at its current size, without an edit", () => {
+    const { manager, canvas, commands, drag, events } = createSelectCanvas();
+    drag([1, 1], [2, 2]);
+    events.length = 0;
+    assert.equal(manager.shortcuts.selectAll(), true);
+    assert.equal(canvas.style.cursor, "grab");
+    assert.deepEqual(events, ["idle"]);
+    assert.equal(manager.undoDepth(), 0);
+    assert.deepEqual(commands, []);
+    manager.textureSize = { x: 3, y: 1 };
+    assert.equal(manager.tools.select.hasSelection, false);
+    manager.shortcuts.selectAll();
+    assert.deepEqual(manager.selectionPresence?.toJSON(), {
+      phase: "selected",
+      rect: makeRect(0, 0, 3, 1),
+      mask: [true, true, true]
     });
-
-    test("dragging an existing selection sets the cursor to grabbing, and back to grab on release", () => {
-      const manager = createSelectCanvas();
-      const canvas = manager.canvas();
-
-      manager.mode = "select";
-      canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-      canvas.dispatchEvent(mouseEvent("mousemove", 96, 96));
-      canvas.dispatchEvent(
-        new MouseEvent("mouseup", { bubbles: true })
-      );
-      assert.strictEqual(canvas.style.cursor, "grab");
-
-      canvas.dispatchEvent(mouseEvent("mousedown", 95, 95));
-      assert.strictEqual(canvas.style.cursor, "grabbing");
-
-      canvas.dispatchEvent(
-        new MouseEvent("mouseup", { bubbles: true })
-      );
-      assert.strictEqual(canvas.style.cursor, "grab");
-
-      manager.destroy();
-    });
   });
 
-  test("a plain click (no drag) does not create a selection", () => {
-    const manager = createSelectCanvas();
-    const canvas = manager.canvas();
-
-    manager.commitPixels([{ x: 2, y: 2 }]);
-    manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    manager.shortcuts.delete();
-
-    assert.deepStrictEqual(
-      readPixel(manager.texture, { x: 2, y: 2 }, 8),
-      [0, 0, 0, 255],
-      "no selection — nothing erased"
-    );
-    manager.destroy();
-  });
-
-  test("clicking outside the current selection discards it and starts a new one", () => {
-    const manager = createSelectCanvas();
-    const canvas = manager.canvas();
-
-    manager.commitPixels([{ x: 2, y: 2 }]);
-    manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 92, 92));
-    canvas.dispatchEvent(mouseEvent("mousemove", 96, 92));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 108, 108));
-    canvas.dispatchEvent(mouseEvent("mousemove", 112, 108));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    manager.shortcuts.delete();
-
-    assert.deepStrictEqual(
-      readPixel(manager.texture, { x: 2, y: 2 }, 8),
-      [0, 0, 0, 255],
-      "old selection untouched"
-    );
-    assert.deepStrictEqual(
-      readPixel(manager.texture, { x: 6, y: 6 }, 8),
-      [255, 255, 255, 255],
-      "new selection erased with the dominant (white) surrounding color"
-    );
-    manager.destroy();
-  });
-
-  test("dragging a selection out of texture bounds still erases its source", () => {
-    const manager = createSelectCanvas();
-    const canvas = manager.canvas();
-
-    manager.commitPixels([{ x: 1, y: 1 }]);
-    manager.mode = "select";
-    canvas.dispatchEvent(mouseEvent("mousedown", 88, 88));
-    canvas.dispatchEvent(mouseEvent("mousemove", 92, 88));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    canvas.dispatchEvent(mouseEvent("mousedown", 91, 91));
-    canvas.dispatchEvent(mouseEvent("mousemove", 3, 3));
-    canvas.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true })
-    );
-
-    assert.deepStrictEqual(
-      readPixel(manager.texture, { x: 1, y: 1 }, 8),
-      [255, 255, 255, 255],
-      "source erased with the dominant (white) surrounding color"
-    );
-    manager.destroy();
+  test("leaves a running gesture alone", () => {
+    const gestures: [string, Texel | null, Texel][] = [
+      ["creating", null, [2, 2]],
+      ["moving", [3, 3], [2, 2]],
+      ["resizing", [3, 3], [0.5, 0.5]]
+    ];
+    for (const [phase, selected, start] of gestures) {
+      const { manager, press, move, release, drag } = createSelectCanvas();
+      if (selected !== null) {
+        drag([1, 1], selected);
+      }
+      press(start);
+      move([5, 5]);
+      const presence = manager.selectionPresence?.toJSON();
+      assert.equal(presence?.phase, phase);
+      assert.equal(manager.shortcuts.selectAll(), false);
+      assert.deepEqual(manager.selectionPresence?.toJSON(), presence);
+      release();
+      assert.equal(manager.selectionPresence?.toJSON().phase, "selected");
+    }
   });
 });

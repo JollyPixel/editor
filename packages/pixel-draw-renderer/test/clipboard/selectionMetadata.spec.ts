@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -10,10 +7,7 @@ import {
   decodeSelectionMetadata,
   encodeSelectionMetadata
 } from "#src/clipboard/selectionMetadata.ts";
-import type {
-  DecodedRasterImage,
-  SelectionSnapshot
-} from "#src/clipboard/types.ts";
+import type { SelectionSnapshot } from "#src/clipboard/types.ts";
 
 // CONSTANTS
 const kSnapshot: SelectionSnapshot = {
@@ -24,84 +18,67 @@ const kSnapshot: SelectionSnapshot = {
   ],
   mask: [true, false]
 };
+const kFullMask = { encoding: "full" };
 
-const kImage: DecodedRasterImage = {
-  width: 2,
-  height: 1,
-  pixels: kSnapshot.pixels
-};
+function decode(
+  payload: unknown
+) {
+  return decodeSelectionMetadata(
+    typeof payload === "string" ? payload : JSON.stringify(payload),
+    { width: 2, height: 1, pixels: kSnapshot.pixels }
+  );
+}
 
-describe("selectionMetadata", () => {
-  test("encodes full and bitset masks in version 1 metadata", () => {
-    const full = encodeSelectionMetadata({
+test("selection metadata round-trips full and bitset masks with their pixels", () => {
+  for (const [mask, encoded] of [
+    [[true, true], kFullMask],
+    [[true, false], { encoding: "bitset", data: "AQ==" }]
+  ] as const) {
+    const metadata = encodeSelectionMetadata({
       ...kSnapshot,
-      mask: [true, true]
+      mask: [...mask]
     });
-    const bitset = encodeSelectionMetadata(kSnapshot);
 
-    assert.deepStrictEqual(full.mask, { encoding: "full" });
-    assert.deepStrictEqual(bitset.mask, { encoding: "bitset", data: "AQ==" });
-    assert.strictEqual(bitset.pixels, "AQIDBAUGB4A=");
-    assert.deepStrictEqual(
-      decodeSelectionMetadata(JSON.stringify(full), kImage),
-      { mask: [true, true], pixels: kSnapshot.pixels }
-    );
-    assert.deepStrictEqual(
-      decodeSelectionMetadata(JSON.stringify(bitset), kImage),
-      { mask: kSnapshot.mask, pixels: kSnapshot.pixels }
-    );
-  });
-
-  test("metadata without a pixel channel still decodes, falling back to the raster", () => {
-    const legacy = JSON.stringify({
+    assert.deepEqual(metadata, {
       version: 1,
       rect: kSnapshot.rect,
-      mask: { encoding: "full" }
+      mask: encoded,
+      pixels: "AQIDBAUGB4A="
     });
+    assert.deepEqual(decode(metadata), { mask, pixels: kSnapshot.pixels });
+  }
+});
 
-    assert.deepStrictEqual(
-      decodeSelectionMetadata(legacy, kImage),
-      { mask: [true, true], pixels: null }
-    );
-  });
-
-  test("rejects a pixel channel whose length does not match the image", () => {
-    const mismatched = JSON.stringify({
-      version: 1,
-      rect: kSnapshot.rect,
-      mask: { encoding: "full" },
-      pixels: "AAAA"
-    });
-
-    assert.deepStrictEqual(
-      decodeSelectionMetadata(mismatched, kImage),
-      { mask: [true, true], pixels: null }
-    );
-  });
-
-  test("rejects malformed, unsupported, mismatched, and invalid-mask metadata", () => {
-    const invalidPayloads = [
-      "not-json",
-      JSON.stringify({ version: 2, rect: kSnapshot.rect, mask: { encoding: "full" } }),
-      JSON.stringify({
-        version: 1,
-        rect: { ...kSnapshot.rect, width: 3 },
-        mask: { encoding: "full" }
-      }),
-      JSON.stringify({
+test("decodeSelectionMetadata drops a missing or mismatched pixel channel", () => {
+  for (const pixels of [undefined, 12, "AAAA", "A"]) {
+    assert.deepEqual(
+      decode({
         version: 1,
         rect: kSnapshot.rect,
-        mask: { encoding: "bitset", data: "" }
+        mask: kFullMask,
+        pixels
       }),
-      JSON.stringify({
-        version: 1,
-        rect: kSnapshot.rect,
-        mask: { encoding: "bitset", data: "@@==" }
-      })
-    ];
+      { mask: [true, true], pixels: null },
+      String(pixels)
+    );
+  }
+});
 
-    for (const payload of invalidPayloads) {
-      assert.strictEqual(decodeSelectionMetadata(payload, kImage), null);
-    }
-  });
+test("decodeSelectionMetadata rejects malformed or mismatched payloads", () => {
+  const valid = {
+    version: 1,
+    rect: kSnapshot.rect,
+    mask: kFullMask
+  };
+
+  for (const payload of [
+    "not-json",
+    { ...valid, version: 2 },
+    { ...valid, rect: { ...kSnapshot.rect, width: 3 } },
+    { ...valid, rect: { ...kSnapshot.rect, height: 2 } },
+    { ...valid, mask: { encoding: "bitset", data: "" } },
+    { ...valid, mask: { encoding: "bitset", data: "@@==" } }
+  ]) {
+    assert.equal(decode(payload), null, JSON.stringify(payload));
+  }
 });

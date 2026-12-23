@@ -1,198 +1,211 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
   createPixelArtFile,
   decodePixelArtFile,
+  deserializePixelDocument,
   encodePixelArtFile,
   InvalidPixelArtFileError,
-  deserializePixelDocument,
   serializePixelDocument
 } from "#src/serialization/index.ts";
-import type { PixelDocumentState } from "#src/sync/PixelDocumentState.ts";
+import { PixelDocumentState } from "#src/sync/PixelDocumentState.ts";
+import { PixelBuffer } from "#src/buffer/PixelBuffer.ts";
 import { NormalMapConfig } from "#src/normal/NormalMapConfig.ts";
 import { ColorPalette } from "#src/palette/ColorPalette.ts";
-import {
-  createDocumentState,
-  jsonBytes
-} from "../helpers/document/serialization.ts";
+import type { Vec2 } from "#src/types.ts";
+import { RED, rgba } from "../helpers/colors.ts";
 
-function enableNormalMap(
-  state: PixelDocumentState,
-  config: NormalMapConfig
-): void {
-  state.apply({
-    action: "normal-map-toggled",
-    metadata: { config: config.toJSON() }
+// CONSTANTS
+const kNet = {
+  id: "caps",
+  name: "Caps",
+  rows: [[["top", "bottom"], null, ["front"]]]
+};
+
+function createState(
+  size: Vec2 = { x: 2, y: 2 },
+  maxSize?: number
+): PixelDocumentState {
+  return new PixelDocumentState({
+    buffer: new PixelBuffer({ size, maxSize })
   });
 }
 
+function createFullState(): PixelDocumentState {
+  const state = createState({ x: 3, y: 2 });
+  state.buffer.drawPixels([{ x: 1, y: 1 }], RED);
+  state.uv.restore({
+    state: "stacked",
+    id: "region-1",
+    color: "#ff0000",
+    rect: { x: 0, y: 0, width: 2, height: 2 }
+  });
+  state.apply({
+    action: "palette-color-changed",
+    metadata: { index: 9, color: { r: 12, g: 34, b: 56, a: 128 } }
+  });
+  state.apply({
+    action: "uv-net-saved",
+    metadata: { net: kNet }
+  });
+  state.apply({
+    action: "uv-net-default-changed",
+    metadata: { id: kNet.id }
+  });
+  state.apply({
+    action: "normal-map-toggled",
+    metadata: {
+      config: NormalMapConfig.create({ strength: 4 })
+        .withZone({ regionId: "glass", settings: "off" })
+        .toJSON()
+    }
+  });
+
+  return state;
+}
+
+function throwsInvalidFile(
+  run: () => unknown,
+  message: RegExp
+): void {
+  assert.throws(run, { name: "InvalidPixelArtFileError", message });
+}
+
 describe("PixelArtFile", () => {
-  test("round-trips the palette including alpha and resets missing palettes", () => {
-    const source = createDocumentState({ x: 1, y: 1 });
-    const color = { r: 12, g: 34, b: 56, a: 128 };
-    source.apply({
-      action: "palette-color-changed",
-      metadata: { index: 9, color }
-    });
-    const target = createDocumentState({ x: 1, y: 1 });
+  test("round-trips the complete document state", () => {
+    const source = createFullState();
     const file = decodePixelArtFile(
       encodePixelArtFile(serializePixelDocument(source))
     );
+    const target = createState();
+
     deserializePixelDocument(file, target);
-    assert.deepEqual(target.palette.colorAt(9), color);
-    delete file.palette;
-    deserializePixelDocument(file, target);
-    assert.deepEqual(target.palette.toJSON(), ColorPalette.create().toJSON());
-  });
-
-  test("round-trips saved UV nets and leaves them out of files without any", () => {
-    const source = createDocumentState({ x: 1, y: 1 });
-    assert.equal("uvNets" in serializePixelDocument(source), false);
-    source.apply({
-      action: "uv-net-saved",
-      metadata: {
-        net: {
-          id: "caps",
-          name: "Caps",
-          rows: [[["top", "bottom"], null, ["front"]]]
-        }
-      }
-    });
-    source.apply({
-      action: "uv-net-default-changed",
-      metadata: { id: "caps" }
-    });
-    const target = createDocumentState({ x: 1, y: 1 });
-    deserializePixelDocument(
-      decodePixelArtFile(encodePixelArtFile(serializePixelDocument(source))),
-      target
-    );
-    assert.deepEqual(target.uvNets.toJSON(), source.uvNets.toJSON());
-  });
-
-  test("round-trips pixels and size", () => {
-    const source = createDocumentState({ x: 3, y: 2 });
-    source.buffer.drawPixels(
-      [{ x: 1, y: 1 }],
-      {
-        r: 10,
-        g: 20,
-        b: 30,
-        a: 255
-      }
-    );
-
-    const target = createDocumentState({ x: 1, y: 1 });
-    deserializePixelDocument(
-      decodePixelArtFile(encodePixelArtFile(serializePixelDocument(source))),
-      target
-    );
 
     assert.deepEqual(target.buffer.size(), { x: 3, y: 2 });
-    assert.deepEqual(target.buffer.pixels(), source.buffer.pixels());
+    assert.deepEqual(target.buffer.samplePixel(1, 1), rgba(RED));
+    assert.deepEqual(target.palette.colorAt(9), { r: 12, g: 34, b: 56, a: 128 });
+    assert.deepEqual(target.uvNets.toJSON(), { defaultId: "caps", nets: [kNet] });
+    assert.deepEqual(target.normalMap?.toJSON(), source.normalMap?.toJSON());
+    assert.deepEqual([...target.uv].map((region) => region.id), ["region-1"]);
+    assert.deepEqual(serializePixelDocument(target), file);
   });
 
-  test("round-trips UV regions", () => {
-    const source = createDocumentState({ x: 4, y: 4 });
-    source.uv.restore({
-      state: "stacked",
-      id: "region-1",
-      color: "#ff0000",
-      rect: {
-        x: 0,
-        y: 0,
-        width: 2,
-        height: 2
-      }
-    });
+  test("replaces the target state, so absent fields reset to their defaults", () => {
+    const target = createFullState();
+    const file = serializePixelDocument(createState());
+    assert.deepEqual(
+      Object.keys(file).sort(),
+      ["palette", "pixels", "size", "uvRegions", "version"]
+    );
+    delete file.palette;
 
-    const target = createDocumentState({ x: 4, y: 4 });
     deserializePixelDocument(
-      decodePixelArtFile(encodePixelArtFile(serializePixelDocument(source))),
+      decodePixelArtFile(encodePixelArtFile(file)),
       target
     );
 
     assert.deepEqual(
-      [...target.uv].map((region) => region.toJSON()),
-      [...source.uv].map((region) => region.toJSON())
+      serializePixelDocument(target),
+      serializePixelDocument(createState())
     );
   });
 
-  test("a file is complete state, not a patch", () => {
-    const source = createDocumentState({ x: 2, y: 2 });
-    const target = createDocumentState({ x: 2, y: 2 });
-    target.uv.restore({
+  test("rejects malformed fields", () => {
+    const region = {
+      id: "broken",
+      color: "#fff",
       state: "stacked",
-      id: "stale",
-      color: "#00ff00",
-      rect: {
-        x: 0,
-        y: 0,
-        width: 1,
-        height: 1
+      rect: { x: 0, y: 0, width: 1, height: 1 }
+    };
+    const palette = ColorPalette.create().toJSON();
+
+    for (const [field, values] of Object.entries({
+      version: [undefined, 2],
+      size: [{ x: 1.5, y: 1 }, { x: 0, y: 1 }, { x: 1 }],
+      pixels: [undefined, 12],
+      uvRegions: [
+        undefined,
+        [{ ...region, state: "free", faces: {} }],
+        [{ ...region, stackedFace: "missing" }]
+      ],
+      normalMap: [{ defaults: { strength: 2 }, zones: [] }],
+      palette: [
+        null,
+        [],
+        Array.from({ length: 257 }, () => RED),
+        [...palette, { ...RED, a: 256 }],
+        [...palette, { ...RED, r: 0.5 }]
+      ],
+      uvNets: [
+        null,
+        { nets: null },
+        { defaultId: 1, nets: [] },
+        { defaultId: "", nets: [] },
+        { nets: [{ ...kNet, id: "" }] },
+        { nets: [{ ...kNet, rows: [] }] },
+        { nets: [{ ...kNet, rows: [[["top"], ["top"]]] }] },
+        { nets: [{ ...kNet, rows: [["top"]] }] },
+        { nets: [kNet, kNet] }
+      ]
+    })) {
+      for (const value of values) {
+        const file = JSON.stringify({
+          ...createPixelArtFile({ x: 1, y: 1 }),
+          [field]: value
+        });
+        throwsInvalidFile(
+          () => decodePixelArtFile(new TextEncoder().encode(file)),
+          new RegExp(`: (unsupported )?${field} `)
+        );
       }
-    });
-
-    deserializePixelDocument(
-      decodePixelArtFile(encodePixelArtFile(serializePixelDocument(source))),
-      target
-    );
-
-    assert.deepEqual([...target.uv], []);
+    }
   });
 
-  test("round-trips the normal map settings", () => {
-    const source = createDocumentState({ x: 2, y: 2 });
-    const normalMap = NormalMapConfig.create({ strength: 4 })
-      .withZone({ regionId: "glass", settings: "off" });
-    enableNormalMap(source, normalMap);
-    const target = createDocumentState({ x: 2, y: 2 });
-
-    const file = decodePixelArtFile(
-      encodePixelArtFile(serializePixelDocument(source))
-    );
-    deserializePixelDocument(file, target);
-
-    assert.deepEqual(file.normalMap, normalMap.toJSON());
-    assert.deepEqual(target.normalMap?.toJSON(), normalMap.toJSON());
+  test("rejects a payload that is not a JSON object", () => {
+    for (const [payload, message] of [
+      ["{oops", /payload is not JSON/],
+      ["12", /payload is not an object/]
+    ] as const) {
+      throwsInvalidFile(
+        () => decodePixelArtFile(new TextEncoder().encode(payload)),
+        message
+      );
+    }
   });
 
-  test("a file without normal map settings leaves the feature off", () => {
-    const target = createDocumentState({ x: 2, y: 2 });
-    enableNormalMap(target, NormalMapConfig.create());
-    const file = serializePixelDocument(createDocumentState({ x: 2, y: 2 }));
+  test("refuses to load a size the buffer rejects or too few pixels", () => {
+    const state = createState({ x: 2, y: 2 }, 4);
 
-    deserializePixelDocument(decodePixelArtFile(jsonBytes(file)), target);
-
-    assert.equal("normalMap" in file, false);
-    assert.equal(target.normalMap, null);
+    throwsInvalidFile(
+      () => deserializePixelDocument(createPixelArtFile({ x: 5, y: 2 }), state),
+      /exceeds the buffer bounds/
+    );
+    throwsInvalidFile(
+      () => deserializePixelDocument({
+        ...createPixelArtFile({ x: 2, y: 2 }),
+        pixels: "AAAA"
+      }, state),
+      /pixels hold 3 bytes, expected 16/
+    );
   });
 });
 
 describe("createPixelArtFile", () => {
-  test("creates a transparent file of the given size", () => {
-    const file = createPixelArtFile({ x: 2, y: 3 });
-    const target = createDocumentState({ x: 1, y: 1 });
-    deserializePixelDocument(file, target);
-
-    assert.deepEqual(file.size, { x: 2, y: 3 });
-    assert.deepEqual(file.uvRegions, []);
-    assert.deepEqual(target.buffer.size(), { x: 2, y: 3 });
-    assert.ok(target.buffer.pixels().every((value) => value === 0));
-  });
-
-  test("encodes the given pixels as base64 RGBA8", () => {
-    const pixels = new Uint8ClampedArray([1, 2, 3, 4]);
-
-    const file = createPixelArtFile({ x: 1, y: 1 }, pixels);
-
-    assert.equal(file.pixels, "AQIDBA==");
+  test("creates a transparent file with the default palette, or the given pixels", () => {
+    assert.deepEqual(createPixelArtFile({ x: 1, y: 2 }), {
+      version: 1,
+      size: { x: 1, y: 2 },
+      pixels: "AAAAAAAAAAA=",
+      uvRegions: [],
+      palette: ColorPalette.create().toJSON()
+    });
+    assert.equal(
+      createPixelArtFile({ x: 1, y: 1 }, Uint8Array.of(1, 2, 3, 4)).pixels,
+      "AQIDBA=="
+    );
   });
 
   test("rejects an empty size or a pixel length mismatch", () => {

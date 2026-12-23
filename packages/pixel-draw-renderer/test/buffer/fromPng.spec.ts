@@ -1,101 +1,46 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Buffer } from "node:buffer";
-import { deflateSync } from "node:zlib";
+
+// Import Third-party Dependencies
+import { encodePng } from "@jolly-pixel/image";
 
 // Import Internal Dependencies
-import {
-  createPixelBufferFromPng
-} from "#src/buffer/fromPng.ts";
+import { createPixelBufferFromPng } from "#src/buffer/fromPng.ts";
 
-// CONSTANTS
-const kSignature = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-
-function chunk(
-  type: string,
-  data: Buffer
-): Buffer {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-
-  return Buffer.concat([
-    length,
-    Buffer.from(type, "ascii"),
-    data,
-    Buffer.alloc(4)
-  ]);
-}
-
-function unfilteredRgbaPng(
+function png(
   width: number,
   height: number
-): Uint8Array {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-
-  const stride = width * 4;
-  const scanlines = Buffer.alloc((stride + 1) * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const offset = (y * (stride + 1)) + 1 + (x * 4);
-      scanlines[offset] = x;
-      scanlines[offset + 1] = y;
-      scanlines[offset + 2] = 3;
-      scanlines[offset + 3] = 255;
-    }
-  }
-
-  return new Uint8Array(Buffer.concat([
-    kSignature,
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(scanlines)),
-    chunk("IEND", Buffer.alloc(0))
-  ]));
+): Promise<Uint8Array> {
+  return encodePng({
+    width,
+    height,
+    data: Uint8ClampedArray.from(
+      { length: width * height * 4 },
+      (_, index) => (index % 4 === 3 ? 255 : index % 251)
+    )
+  });
 }
 
-describe("createPixelBufferFromPng", () => {
-  test("sizes the buffer to the image and keeps its exact samples", async() => {
+test("createPixelBufferFromPng keeps the image size and its exact samples", async() => {
+  const buffer = await createPixelBufferFromPng(await png(2, 1));
+
+  assert.deepEqual(buffer.size(), { x: 2, y: 1 });
+  assert.deepEqual([...buffer.pixels()], [0, 1, 2, 255, 4, 5, 6, 255]);
+});
+
+test("createPixelBufferFromPng allows 2048, a larger image, or an explicit maxSize", async() => {
+  for (const [width, height, maxSize, expected] of [
+    [4, 4, undefined, 2048],
+    [2049, 1, undefined, 2049],
+    [1, 2049, undefined, 2049],
+    [4, 4, 64, 64]
+  ] as const) {
     const buffer = await createPixelBufferFromPng(
-      unfilteredRgbaPng(3, 2)
+      await png(width, height),
+      { maxSize }
     );
 
-    assert.deepEqual(buffer.size(), { x: 3, y: 2 });
-    assert.deepEqual(
-      [...buffer.pixels()].slice(0, 8),
-      [0, 0, 3, 255, 1, 0, 3, 255]
-    );
-  });
-
-  test("keeps the default ceiling for images smaller than it", async() => {
-    const buffer = await createPixelBufferFromPng(
-      unfilteredRgbaPng(4, 4)
-    );
-
-    assert.equal(buffer.maxSize, 2048);
-  });
-
-  test("raises the ceiling so an oversized atlas still fits", async() => {
-    const buffer = await createPixelBufferFromPng(
-      unfilteredRgbaPng(2049, 1)
-    );
-
-    assert.equal(buffer.maxSize, 2049);
-    assert.deepEqual(buffer.size(), { x: 2049, y: 1 });
-  });
-
-  test("honours an explicit maxSize", async() => {
-    const buffer = await createPixelBufferFromPng(
-      unfilteredRgbaPng(4, 4),
-      { maxSize: 64 }
-    );
-
-    assert.equal(buffer.maxSize, 64);
-  });
+    assert.equal(buffer.maxSize, expected);
+  }
 });
