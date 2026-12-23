@@ -18,24 +18,20 @@ const kOverviewTexelSpacing = SPLAT_TEXELS / OVERVIEW_SAMPLES;
 const kTileRowLength = SPLAT_TILE_TEXELS * SPLAT_CHANNELS;
 
 export class SplatMap {
-  #texels = SplatTexels.uniform(SPLAT_TEXEL_COUNT);
+  #texels: SplatTexels;
 
   constructor(
     texels?: SplatTexels
   ) {
-    if (texels !== undefined) {
-      this.load(texels);
-    }
+    this.#texels = texels === undefined ?
+      SplatTexels.uniform(SPLAT_TEXEL_COUNT) :
+      copyMap(texels);
   }
 
   load(
     texels: SplatTexels
   ): void {
-    if (texels.count !== SPLAT_TEXEL_COUNT) {
-      throw new RangeError(`A splat map needs ${SPLAT_TEXEL_COUNT} texels, got ${texels.count}.`);
-    }
-
-    this.#texels = texels.copy();
+    this.#texels = copyMap(texels);
   }
 
   copy(): SplatTexels {
@@ -108,4 +104,14 @@ export class SplatMap {
 
     return texel * SPLAT_CHANNELS;
   }
+}
+
+function copyMap(
+  texels: SplatTexels
+): SplatTexels {
+  if (texels.count !== SPLAT_TEXEL_COUNT) {
+    throw new RangeError(`A splat map needs ${SPLAT_TEXEL_COUNT} texels, got ${texels.count}.`);
+  }
+
+  return texels.copy();
 }

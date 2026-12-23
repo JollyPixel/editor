@@ -201,6 +201,17 @@ of discarding them; `revealHoles` does the same over any other mode, and
 `revealChunks` draws the chunk borders over any other mode. Uniforms
 select the mode, so switching does not recompile the shader.
 
+`TerrainView.wireframe`, off by default, draws the edges of the triangles the
+GPU draws, over the surface and over any overlay mode. The surface shader
+interpolates each vertex's grid coordinate in its node mesh: inside a
+triangle it reaches a whole number, or the quad's diagonal, only on the
+triangle's own edges, wherever seams and morphs move the vertices, so the
+lines are those edges at every LoD level. A uniform toggles it, like the
+overlay modes: no second draw and no shader recompile. A separate line
+material would draw the same edges but compiles a pipeline of its own, which
+takes a minute with this vertex stage. The editor's overlay toolbar toggles
+the wireframe and saves it in the browser with the other view settings.
+
 ### Slope overlay
 
 An overlay colours the surface by slope, on a ramp from 0° to 60° and above,

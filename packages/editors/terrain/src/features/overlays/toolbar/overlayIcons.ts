@@ -87,3 +87,14 @@ registerIcon("overlay-holes", svg`
     stroke-linejoin="round"
   />
 `, { tone: "violet" });
+
+registerIcon("overlay-wireframe", svg`
+  <path
+    class="tone-ink"
+    d="M4 4h16v16H4ZM12 4v16M4 12h16M4 4l16 16M12 4l8 8M4 12l8 8"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linejoin="round"
+  />
+`, { tone: "sky" });

@@ -72,7 +72,7 @@ export interface HeightFieldTextures {
   refined: Readonly<Record<RefinedTier, TierArrays>>;
   lookup: THREE.DataTexture;
   fades: THREE.DataTexture;
-  overview: THREE.DataTexture;
+  overview: THREE.DataArrayTexture;
 }
 
 export interface ChunkEntry {
@@ -223,7 +223,7 @@ export function createHeightField(
     function texel(
       offset: Vec2Node
     ): Vec4Node {
-      return textureLoad(textures.overview, ivec2(wrapped(grid.add(offset), OVERVIEW_TEXTURE_SIZE)));
+      return loadOverview(textures.overview, grid.add(offset));
     }
     const base = texel(vec2(0, 0));
     function corner(
@@ -391,6 +391,18 @@ export function wrapped(
   size: number
 ): Vec2Node {
   return value.sub(floor(value.div(size)).mul(size));
+}
+
+export function loadOverview(
+  overview: THREE.DataArrayTexture,
+  grid: Vec2Node
+): Vec4Node {
+  const texel = wrapped(grid, OVERVIEW_TEXTURE_SIZE);
+  const row = floor(texel.y.div(OVERVIEW_SAMPLES));
+
+  const local = vec2(texel.x, texel.y.sub(row.mul(OVERVIEW_SAMPLES)));
+
+  return textureLoad(overview, ivec2(local)).depth(int(row));
 }
 
 function holeExtent(

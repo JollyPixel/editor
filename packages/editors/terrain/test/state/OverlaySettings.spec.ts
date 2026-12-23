@@ -38,6 +38,19 @@ describe("OverlaySettings", () => {
     assert.equal(OverlaySettings.parse(null).lodDistance, 80);
   });
 
+  test("the wireframe stays on after a reload, whatever the overlay, and starts off", () => {
+    const storage = new MemoryStorageAdapter();
+    const settings = new OverlaySettings(storage);
+    settings.update({ wireframe: true });
+    settings.update({ overlay: "lod" });
+
+    const reloaded = new OverlaySettings(storage).options;
+
+    assert.deepEqual([reloaded.overlay, reloaded.wireframe], ["lod", true]);
+    assert.equal(OverlaySettings.parse(null).wireframe, false);
+    assert.equal(OverlaySettings.parse(JSON.stringify({ wireframe: "yes" })).wireframe, false);
+  });
+
   test("the LoD distance becomes the view's leaf range", () => {
     const ranges = OverlaySettings.lodRanges({ ...OverlaySettings.parse(null), lodDistance: 120 });
 

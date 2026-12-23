@@ -95,7 +95,7 @@ export class OverlayToolbar extends LitElement {
       return nothing;
     }
 
-    const { overlay } = settings.options;
+    const { overlay, wireframe } = settings.options;
 
     return html`
       <jolly-rail orientation="horizontal" floating role="toolbar" aria-label="Overlays">
@@ -110,6 +110,16 @@ export class OverlayToolbar extends LitElement {
               @click=${() => settings.update({ overlay: option })}
             ></jolly-tool-button>
           `)}
+        </jolly-rail-group>
+        <jolly-rail-group divided role="group" aria-label="Mesh">
+          <jolly-tool-button
+            data-overlay="wireframe"
+            flyout-side="below"
+            icon="overlay-wireframe"
+            label=${wireframe ? "Hide wireframe" : "Show wireframe"}
+            ?active=${wireframe}
+            @click=${() => settings.update({ wireframe: !wireframe })}
+          ></jolly-tool-button>
         </jolly-rail-group>
         ${overlay === "slope" ? this.#renderWalkableSlope() : nothing}
         ${overlay === "lod" ? this.#renderLodSettings() : nothing}

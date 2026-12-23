@@ -28,6 +28,7 @@ export interface OverlayOptions {
   overlay: TerrainOverlay;
   walkableSlope: number;
   lodDistance: number;
+  wireframe: boolean;
 }
 
 export type OverlaySettingsEvents = {
@@ -37,7 +38,8 @@ export type OverlaySettingsEvents = {
 const kDefaultOptions: Readonly<OverlayOptions> = Object.freeze({
   overlay: "none",
   walkableSlope: DEFAULT_WALKABLE_SLOPE,
-  lodDistance: 80
+  lodDistance: 80,
+  wireframe: false
 });
 
 export class OverlaySettings extends Emitter<OverlaySettingsEvents> {
@@ -50,7 +52,8 @@ export class OverlaySettings extends Emitter<OverlaySettingsEvents> {
     return Object.freeze({
       overlay: TERRAIN_OVERLAYS.find((known) => known === stored.overlay) ?? kDefaultOptions.overlay,
       walkableSlope: clampedNumber(stored.walkableSlope, kWalkableSlopeRange, "walkableSlope"),
-      lodDistance: clampedNumber(stored.lodDistance, LOD_DISTANCE_RANGE, "lodDistance")
+      lodDistance: clampedNumber(stored.lodDistance, LOD_DISTANCE_RANGE, "lodDistance"),
+      wireframe: typeof stored.wireframe === "boolean" ? stored.wireframe : kDefaultOptions.wireframe
     });
   }
 
@@ -94,7 +97,7 @@ export class OverlaySettings extends Emitter<OverlaySettingsEvents> {
 function clampedNumber(
   value: unknown,
   bounds: NumberBounds,
-  key: Exclude<keyof OverlayOptions, "overlay">
+  key: Exclude<keyof OverlayOptions, "overlay" | "wireframe">
 ): number {
   return typeof value === "number" && Number.isFinite(value) ?
     clamp(value, bounds.min, bounds.max) :

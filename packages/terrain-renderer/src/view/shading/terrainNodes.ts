@@ -76,6 +76,8 @@ export const SEAM_NONE = -64;
 export const NO_MORPH = 0;
 const kMorphStart = 0.7;
 const kLineColor = vec3(0.08, 0.09, 0.07);
+const kWireframeColor = vec3(0.04, 0.05, 0.04);
+const kWireframeOpacity = 0.6;
 const kLevelTint = 0.45;
 const kSlopeRampTop = Math.PI / 3;
 const kSlopeFlat = vec3(0.24, 0.58, 0.32);
@@ -110,6 +112,7 @@ export interface TerrainTextures extends HeightFieldTextures, SplatTextures, Mat
 
 export interface TerrainShading {
   material: MeshStandardNodeMaterial;
+  wireframe(shown: boolean): void;
   overlay(mode: TerrainOverlay): void;
   walkableSlope(degrees: number): void;
   cliff(cliff: Readonly<CliffSurface> | null): void;
@@ -308,6 +311,16 @@ export function createTerrainShading(
   const holeLineDistance = abs(fract(holeCellCoord.sub(0.5)).sub(0.5))
     .div(max(fwidth(holeCellCoord), vec2(1e-4)));
   const holeLine = float(1).sub(min(min(holeLineDistance.x, holeLineDistance.y), float(1)));
+  const wireframe = uniform(0);
+  const meshGrid = varying(grid.xy, "vTerrainMeshGrid");
+  const meshCell = floor(meshGrid);
+  const inCell = meshGrid.sub(meshCell);
+  const mainCell = fract(meshCell.x.add(meshCell.y).mul(0.5)).lessThan(0.25);
+  const meshWidth = max(fwidth(meshGrid), vec2(1e-4));
+  const axisDistance = min(inCell, float(1).sub(inCell)).div(meshWidth);
+  const diagonalDistance = abs(select(mainCell, inCell.x.sub(inCell.y), inCell.x.add(inCell.y).sub(1)))
+    .div(meshWidth.x.add(meshWidth.y).mul(0.5));
+  const meshEdge = float(1).sub(min(min(min(axisDistance.x, axisDistance.y), diagonalDistance), float(1)));
   const highlight = uniform(-1);
   const splatColor = splatOverlay(layers, highlight);
   const dither = fract(float(kDitherScale).mul(fract(dot(floor(screenCoordinate.xy), kDitherWeights))));
@@ -327,6 +340,9 @@ export function createTerrainShading(
     If(overlayIs("chunks").or(overlayIs("lod")).or(revealGrid.equal(1)), () => {
       color.assign(mix(color, kLineColor, line));
     });
+    If(wireframe.equal(1), () => {
+      color.assign(mix(color, kWireframeColor, meshEdge.mul(kWireframeOpacity)));
+    });
     If(fragmentEntry.highlighted, () => {
       color.assign(mix(color, kHighlightColor, kHighlightTint));
     });
@@ -339,6 +355,9 @@ export function createTerrainShading(
 
   return {
     material,
+    wireframe(shown) {
+      wireframe.value = shown ? 1 : 0;
+    },
     overlay(mode) {
       overlay.value = TERRAIN_OVERLAYS.indexOf(mode);
     },

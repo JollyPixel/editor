@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
 import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
 import { Terrain } from "#src/terrain/Terrain.ts";
+import { chunkOverview } from "#src/terrain/OverviewMap.ts";
 import {
   OVERVIEW_SAMPLE_COUNT,
   OVERVIEW_SAMPLES,
@@ -117,6 +118,27 @@ describe("OverviewMap", () => {
     terrain.removeChunk(kChunk);
     assert.equal(terrain.overview.samples(kChunk), undefined);
     assert.equal(terrain.overview.size, 0);
+  });
+
+  test("measures a loaded chunk from its latest heights, an unloaded one from its heights at unload", () => {
+    const terrain = new Terrain();
+    const chunk = terrain.addChunk(kChunk, { heights: new Float32Array(CHUNK_SAMPLE_COUNT) });
+    const spike = new Float32Array(TILE_SAMPLE_COUNT);
+    spike[17] = 30;
+    terrain.writeTile(new TileCoord(kChunk, 0, 2), spike);
+    spike[17] = -12;
+    terrain.writeTile(new TileCoord(kChunk, 3, 1), spike);
+
+    assert.deepEqual(terrain.overview.detail(kChunk), chunkOverview(chunk).detail);
+    const [entry] = terrain.overview.entries();
+    assert.deepEqual(entry?.detail, chunkOverview(chunk).detail);
+
+    spike[17] = 55;
+    terrain.writeTile(new TileCoord(kChunk, 2, 2), spike);
+    const atUnload = chunkOverview(chunk).detail;
+    terrain.unloadChunk(kChunk);
+    chunk.writeTile(1, 1, new Float32Array(TILE_SAMPLE_COUNT).fill(90));
+    assert.deepEqual(terrain.overview.detail(kChunk), atUnload);
   });
 
   test("an unloaded chunk keeps its samples and measure until samples written whole replace them", () => {

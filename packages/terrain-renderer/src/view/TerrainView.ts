@@ -90,6 +90,7 @@ export class TerrainView {
   #overlay: TerrainOverlay = "none";
   #revealHoles = false;
   #revealChunks = false;
+  #wireframe = false;
   #walkableSlope = DEFAULT_WALKABLE_SLOPE;
   #cliff: CliffSurface | null = null;
   #highlightedMaterial: number | null = null;
@@ -252,6 +253,18 @@ export class TerrainView {
   ) {
     this.#revealChunks = revealed;
     this.#shading.revealChunks(revealed);
+    this.#requestFrame();
+  }
+
+  get wireframe(): boolean {
+    return this.#wireframe;
+  }
+
+  set wireframe(
+    shown: boolean
+  ) {
+    this.#wireframe = shown;
+    this.#shading.wireframe(shown);
     this.#requestFrame();
   }
 
