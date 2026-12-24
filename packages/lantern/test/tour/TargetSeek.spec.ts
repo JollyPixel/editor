@@ -7,109 +7,80 @@ import { once } from "@openally/emitt";
 import type { AnchorRect } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import type {
-  TargetFrame,
-  TourStepOptions
-} from "#src/index.ts";
+import type { TourStepOptions } from "#src/index.ts";
 import { TourRun } from "#src/tour/TourRun.ts";
 import {
   step,
   tour
-} from "../helpers/tours.ts";
-
-interface Seeking {
-  run: TourRun;
-  warnings: string[];
-}
+} from "../helpers/definitions.ts";
 
 async function seeking(
-  ...targets: Array<TourStepOptions["target"]>
-): Promise<Seeking> {
+  target: TourStepOptions["target"]
+) {
   const warnings: string[] = [];
-  const run = new TourRun(tour(targets.map(
-    (target, index) => step(`step-${index}`, { target })
-  )), {
+  const run = new TourRun(tour([step("one", { target }), step("two", { target })]), {
     warn: (message) => warnings.push(message)
   });
+  assert.deepEqual(run.seek(0, (found) => found), { kind: "seeking" }, "before the step shows");
   await once(run, "step");
 
   return {
     run,
-    warnings
+    warnings,
+    seek: (now: number) => run.seek(now, (found) => found).kind
   };
 }
 
-function seek(
-  run: TourRun,
-  now: number
-): TargetFrame<Element | AnchorRect>["kind"] {
-  return run.seek(now, (found) => found).kind;
-}
-
 describe("TourRun target seeking", () => {
-  test("anchors a selector target found in the page", async() => {
+  test("anchors a selector target found in the page once it can be measured", async(t) => {
     const element = document.createElement("div");
     element.id = "lantern-target";
     document.body.append(element);
+    t.after(() => element.remove());
     const { run } = await seeking(["#lantern-target"]);
-    const frame = run.seek(0, (found) => found);
-    element.remove();
 
-    assert.deepEqual(frame, {
-      kind: "anchored",
-      anchor: element
-    });
+    assert.deepEqual(run.seek(0, () => null), { kind: "seeking" });
+    assert.deepEqual(run.seek(0, (found) => found), { kind: "anchored", anchor: element });
   });
 
-  test("seeks a missing target for one second, then centres the card and warns once", async() => {
-    const { run, warnings } = await seeking(["#missing"]);
+  test("seeks a missing target for one second per step, then centres the card and warns once", async() => {
+    const { run, warnings, seek } = await seeking(["#missing"]);
 
-    assert.deepEqual(
-      [100, 1099, 1100, 1600].map((now) => seek(run, now)),
-      ["seeking", "seeking", "centred", "centred"]
-    );
+    assert.deepEqual([100, 1099, 1100, 1600].map(seek), ["seeking", "seeking", "centred", "centred"]);
     assert.deepEqual(warnings, [
-      "Tour \"test.tour\" step \"step-0\": no target found for \"#missing\", the card is centred"
+      "Tour \"test.tour\" step \"one\": no target found for \"#missing\", the card is centred"
     ]);
+
+    await run.next();
+    assert.equal(seek(5000), "seeking");
   });
 
   test("lights a target that shows up after the card was centred", async() => {
     let rect: AnchorRect | null = null;
-    const { run } = await seeking(() => rect);
-    seek(run, 0);
-    seek(run, 1000);
+    const { seek, warnings } = await seeking(() => rect);
+    assert.deepEqual([0, 1000].map(seek), ["seeking", "centred"]);
+    assert.match(warnings[0], /no target found for the target function/);
+
     rect = {
       top: 0,
       left: 0,
       bottom: 10,
       right: 10
     };
-
-    assert.equal(seek(run, 2000), "anchored");
+    assert.equal(seek(2000), "anchored");
   });
 
-  test("centres the card and warns when the target function throws", async() => {
-    const { run, warnings } = await seeking(() => {
+  test("centres the card at once when the target function throws, or without a target", async() => {
+    const failing = await seeking(() => {
       throw new Error("no viewport");
     });
+    assert.deepEqual([0, 2000].map(failing.seek), ["centred", "centred"]);
+    assert.deepEqual(failing.warnings, [
+      "Tour \"test.tour\" step \"one\": target failed, Error: no viewport"
+    ]);
 
-    assert.equal(seek(run, 0), "centred");
-    assert.match(warnings[0], /step "step-0": target failed, Error: no viewport/);
-  });
-
-  test("seeks again on the next step after giving up", async() => {
-    const { run } = await seeking(["#missing"], ["#missing"]);
-    seek(run, 0);
-    seek(run, 1000);
-    await run.next();
-
-    assert.equal(seek(run, 5000), "seeking");
-  });
-
-  test("centres the card at once for a step without a target", async() => {
-    const { run, warnings } = await seeking(undefined);
-
-    assert.equal(seek(run, 0), "centred");
+    const { seek, warnings } = await seeking(undefined);
+    assert.equal(seek(0), "centred");
     assert.deepEqual(warnings, []);
   });
 });

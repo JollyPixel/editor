@@ -6,75 +6,47 @@ import assert from "node:assert/strict";
 import { parseBody } from "#src/tour/parseBody.ts";
 import { TourKeys } from "#src/tour/TourKeys.ts";
 
-function cameraKeys(): TourKeys {
-  const keys = new TourKeys();
-  const bound: Record<string, readonly string[]> = {
-    forward: ["Z", "↑"],
-    down: []
-  };
-  keys.provide("camera", (action) => bound[action]);
-
-  return keys;
-}
+// CONSTANTS
+const kBound: Record<string, readonly string[]> = {
+  forward: ["Z", "↑"],
+  down: []
+};
 
 describe("parseBody", () => {
-  test("replaces a key placeholder with the first key bound to the action", () => {
-    assert.deepEqual(parseBody("`{camera.forward}` flies", cameraKeys()), [
-      [
-        { kind: "kbd", text: "Z" },
-        { kind: "text", text: " flies" }
-      ]
-    ]);
-  });
+  const keys = new TourKeys();
+  keys.provide("camera", (action) => kBound[action]);
 
-  test("marks a placeholder whose action has no key as unbound", () => {
-    assert.deepEqual(parseBody("`{camera.down}`", cameraKeys()), [
-      [{ kind: "unbound", text: "unbound" }]
-    ]);
-  });
+  const bodies: Array<[string, string, string[][]]> = [
+    ["starts a paragraph at each blank line, not at a single line break",
+      "Pick a block.\nAny block.\n\n\nThen place it.\n",
+      [["text:Pick a block.\nAny block."], ["text:Then place it."]]],
+    ["renders backtick spans as keys", "Press `Ctrl+K` or `F1`.",
+      [["text:Press ", "kbd:Ctrl+K", "text: or ", "kbd:F1", "text:."]]],
+    ["keeps an unmatched backtick as text", "a ` b", [["text:a ` b"]]],
+    ["replaces a placeholder with the first key bound to the action", "`{camera.forward}` flies",
+      [["kbd:Z", "text: flies"]]],
+    ["marks a placeholder whose action has no key as unbound", "`{camera.down}`", [["unbound:unbound"]]],
+    ["keeps a placeholder no namespace resolves as written", "`{camera.jump}` `{map.tool.brush}` `{jump}`",
+      [["kbd:{camera.jump}", "text: ", "kbd:{map.tool.brush}", "text: ", "kbd:{jump}"]]]
+  ];
+  for (const [name, body, expected] of bodies) {
+    test(name, () => {
+      assert.deepEqual(
+        parseBody(body, keys).map((spans) => spans.map(({ kind, text }) => `${kind}:${text}`)),
+        expected
+      );
+    });
+  }
+});
 
-  test("keeps a placeholder no namespace resolves as written", () => {
-    const keys = cameraKeys();
+test("TourKeys resolves a namespace until its latest provider is released", () => {
+  const keys = new TourKeys();
+  const releaseFirst = keys.provide("map", () => ["W"]);
+  const release = keys.provide("map", (action) => [action]);
 
-    assert.deepEqual(parseBody("`{camera.jump}` `{map.tool.brush}`", keys), [
-      [
-        { kind: "kbd", text: "{camera.jump}" },
-        { kind: "text", text: " " },
-        { kind: "kbd", text: "{map.tool.brush}" }
-      ]
-    ]);
-  });
+  releaseFirst();
+  assert.deepEqual(keys.labels("map.tool.brush"), ["tool.brush"]);
 
-  test("stops resolving a namespace once its provider is released", () => {
-    const keys = new TourKeys();
-    const release = keys.provide("camera", () => ["W"]);
-    release();
-
-    assert.equal(keys.labels("camera.forward"), undefined);
-  });
-
-  test("starts a paragraph at each blank line, not at a single line break", () => {
-    assert.deepEqual(parseBody("Pick a block.\nAny block.\n\n\nThen place it.\n"), [
-      [{ kind: "text", text: "Pick a block.\nAny block." }],
-      [{ kind: "text", text: "Then place it." }]
-    ]);
-  });
-
-  test("renders backtick spans as keys", () => {
-    assert.deepEqual(parseBody("Press `Ctrl+K` or `F1`."), [
-      [
-        { kind: "text", text: "Press " },
-        { kind: "kbd", text: "Ctrl+K" },
-        { kind: "text", text: " or " },
-        { kind: "kbd", text: "F1" },
-        { kind: "text", text: "." }
-      ]
-    ]);
-  });
-
-  test("keeps an unmatched backtick as text", () => {
-    assert.deepEqual(parseBody("a ` b"), [
-      [{ kind: "text", text: "a ` b" }]
-    ]);
-  });
+  release();
+  assert.equal(keys.labels("map.tool.brush"), undefined);
 });

@@ -5,46 +5,19 @@ import { Window } from "happy-dom";
 const kEmulatedBrowserWindow = new Window({
   url: "http://localhost/"
 });
-const kDomGlobals = new Set([
-  "Comment",
-  "CSSStyleSheet",
-  "Document",
-  "DocumentFragment",
-  "DOMParser",
-  "Element",
-  "IntersectionObserver",
-  "MutationObserver",
-  "Node",
-  "NodeFilter",
-  "ResizeObserver",
-  "ShadowRoot",
-  "Text",
-  "TreeWalker"
+const kReplacedGlobals = new Set([
+  "Event",
+  "CustomEvent",
+  "EventTarget",
+  "MessageEvent"
 ]);
-const kDomConstructors = Object.fromEntries(
-  Object.keys(kEmulatedBrowserWindow)
-    .filter((key) => kDomGlobals.has(key) || /^HTML\w*Element$/.test(key))
-    .map((key) => [
-      key,
-      Reflect.get(kEmulatedBrowserWindow, key)
-    ])
-);
 
+for (const key of Object.keys(kEmulatedBrowserWindow)) {
+  if (kReplacedGlobals.has(key) || !(key in globalThis)) {
+    Reflect.set(globalThis, key, Reflect.get(kEmulatedBrowserWindow, key));
+  }
+}
 Object.assign(globalThis, {
-  ...kDomConstructors,
   window: kEmulatedBrowserWindow,
-  document: kEmulatedBrowserWindow.document,
-  customElements: kEmulatedBrowserWindow.customElements,
-  location: kEmulatedBrowserWindow.location,
-  sessionStorage: kEmulatedBrowserWindow.sessionStorage,
-  Event: kEmulatedBrowserWindow.Event,
-  CustomEvent: kEmulatedBrowserWindow.CustomEvent,
-  MessageEvent: kEmulatedBrowserWindow.MessageEvent,
-  EventTarget: kEmulatedBrowserWindow.EventTarget,
-  KeyboardEvent: kEmulatedBrowserWindow.KeyboardEvent,
-  PointerEvent: kEmulatedBrowserWindow.PointerEvent,
-  MouseEvent: kEmulatedBrowserWindow.MouseEvent,
-  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(
-    kEmulatedBrowserWindow
-  )
+  document: kEmulatedBrowserWindow.document
 });

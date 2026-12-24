@@ -5,87 +5,69 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   TargetPath,
-  Tour,
   TourDefinitionError,
-  type TourOptions,
+  type Tour,
   type TourStepOptions
 } from "#src/index.ts";
-import { step } from "../helpers/tours.ts";
-
-function options(
-  overrides: Partial<TourOptions> = {}
-): TourOptions {
-  return {
-    id: "voxel-map.basics",
-    version: 1,
-    title: "Basics",
-    steps: [step("welcome")],
-    ...overrides
-  };
-}
+import {
+  fail,
+  step,
+  tour
+} from "../helpers/definitions.ts";
 
 function withStep(
-  overrides: Partial<TourStepOptions>
-): TourOptions {
-  return options({
-    steps: [step("welcome", overrides)]
-  });
+  options: Partial<TourStepOptions>
+): () => Tour {
+  return () => tour([step("one", options)]);
 }
 
 describe("Tour", () => {
   test("fills the step defaults", () => {
-    const [welcome] = new Tour(options()).steps;
-
-    assert.equal(welcome.side, "below");
-    assert.equal(welcome.target, null);
-    assert.equal(welcome.image, null);
-    assert.equal(welcome.when, null);
-    assert.equal(welcome.enter, null);
-    assert.equal(welcome.until, null);
+    assert.deepEqual([...tour([step("one")])], [
+      {
+        id: "one",
+        title: "one",
+        body: "",
+        side: "below",
+        target: null,
+        image: null,
+        when: null,
+        enter: null,
+        until: null
+      }
+    ]);
   });
 
-  test("turns a selector list into a TargetPath", () => {
-    const [welcome] = new Tour(withStep({
-      target: ["jolly-editor-toolbar", "[data-tour=save]"]
-    })).steps;
+  test("turns a selector list into a TargetPath and keeps a target function", () => {
+    const selectors = ["jolly-editor-toolbar", "[data-tour=save]"];
+    const [first, second] = tour([
+      step("one", { target: selectors }),
+      step("two", { target: fail })
+    ]).steps;
 
-    assert.ok(welcome.target instanceof TargetPath);
-    assert.deepEqual([...welcome.target], ["jolly-editor-toolbar", "[data-tour=save]"]);
+    assert.ok(first.target instanceof TargetPath);
+    assert.deepEqual([...first.target], selectors);
+    assert.equal(second.target, fail);
   });
 
-  test("finds a step position by id", () => {
-    const tour = new Tour(options({
-      steps: [step("welcome"), step("blocks")]
-    }));
-
-    assert.equal(tour.stepIndex("blocks"), 1);
-    assert.equal(tour.stepIndex("missing"), -1);
-  });
-
-  const broken: Array<[string, string, TourOptions]> = [
-    ["an id that is not dotted identifiers", "id", options({ id: "voxel map" })],
-    ["a version of zero", "version", options({ version: 0 })],
-    ["a fractional version", "version", options({ version: 1.5 })],
-    ["a blank title", "title", options({ title: " " })],
-    ["no steps", "steps", options({ steps: [] })],
+  const broken: Array<[string, string, () => Tour]> = [
+    ["an id that is not dotted identifiers", "id", () => tour(undefined, { id: "voxel map" })],
+    ["a version of zero", "version", () => tour(undefined, { version: 0 })],
+    ["a fractional version", "version", () => tour(undefined, { version: 1.5 })],
+    ["a blank title", "title", () => tour(undefined, { title: " " })],
+    ["no steps", "steps", () => tour([])],
     ["a blank step id", "steps[0].id", withStep({ id: "" })],
     ["a blank step title", "steps[0].title", withStep({ title: "" })],
     ["an image without src", "steps[0].image.src", withStep({ image: { src: "", alt: "" } })],
     ["an empty selector list", "steps[0].target", withStep({ target: [] })],
     ["a blank selector", "steps[0].target[1]", withStep({ target: ["jolly-dock", " "] })],
     ["an unknown side", "steps[0].side", withStep({ side: "top" as "above" })],
-    [
-      "a repeated step id",
-      "steps[1].id",
-      options({ steps: [step("welcome"), step("welcome")] })
-    ]
+    ["a hook that is not a function", "steps[0].enter", withStep({ enter: "open" as unknown as () => void })],
+    ["a repeated step id", "steps[1].id", () => tour([step("one"), step("one")])]
   ];
-  for (const [label, field, definition] of broken) {
+  for (const [label, field, define] of broken) {
     test(`names the field for ${label}`, () => {
-      assert.throws(
-        () => new Tour(definition),
-        (error) => error instanceof TourDefinitionError && error.field === field
-      );
+      assert.throws(define, (error) => error instanceof TourDefinitionError && error.field === field);
     });
   }
 });

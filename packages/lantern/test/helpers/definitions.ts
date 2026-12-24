@@ -1,10 +1,41 @@
 // Import Internal Dependencies
 import {
+  Tour,
   Welcome,
-  type Tour,
+  type TourOptions,
+  type TourStepOptions,
   type WelcomeOptions,
   type WelcomePathOptions
 } from "#src/index.ts";
+
+export function fail(): never {
+  throw new Error("lost");
+}
+
+export function step(
+  id: string,
+  options: Partial<TourStepOptions> = {}
+): TourStepOptions {
+  return {
+    id,
+    title: id,
+    body: "",
+    ...options
+  };
+}
+
+export function tour(
+  steps: readonly TourStepOptions[] = [step("one"), step("two"), step("three")],
+  options: Partial<TourOptions> = {}
+): Tour {
+  return new Tour({
+    id: "test.tour",
+    version: 1,
+    title: "Test tour",
+    steps,
+    ...options
+  });
+}
 
 export function path(
   id: string,
@@ -12,9 +43,7 @@ export function path(
   options: Partial<WelcomePathOptions> = {}
 ): WelcomePathOptions {
   return {
-    id,
-    title: id,
-    body: "",
+    ...step(id),
     tours,
     ...options
   };
