@@ -1,155 +1,108 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-
-// Import Third-party Dependencies
 import {
-  GameLoop,
-  ManualFrameSource
-} from "@jolly-pixel/loop";
+  describe,
+  test,
+  type TestContext
+} from "node:test";
 
 // Import Internal Dependencies
-import {
-  watchGamepadActivity,
-  type GamepadActivityView
-} from "../../src/session/watchGamepadActivity.ts";
+import { watchGamepadActivity } from "../../src/session/watchGamepadActivity.ts";
+import { createRuntime } from "../helpers/createRuntime.ts";
 
-class FakeView extends EventTarget implements GamepadActivityView {
-  #frames = new Map<number, FrameRequestCallback>();
-  #nextId = 1;
+function startAsleep(
+  t: TestContext,
+  connectedGamepads: number
+) {
+  const polls = new Map<number, FrameRequestCallback>();
+  let nextId = 1;
+  t.mock.method(window, "requestAnimationFrame", (poll: FrameRequestCallback) => {
+    polls.set(nextId, poll);
 
-  get pending(): number {
-    return this.#frames.size;
-  }
-
-  requestAnimationFrame(
-    callback: FrameRequestCallback
-  ): number {
-    const id = this.#nextId++;
-    this.#frames.set(id, callback);
-
-    return id;
-  }
-
-  cancelAnimationFrame(
-    id: number
-  ): void {
-    this.#frames.delete(id);
-  }
-
-  flush(): void {
-    const frames = [...this.#frames.values()];
-    this.#frames.clear();
-    for (const callback of frames) {
-      callback(0);
-    }
-  }
-}
-
-class FakeGamepad {
-  connectedGamepads = 1;
-  held = false;
-  samples = 0;
-  wasActive = false;
-
-  sample(): void {
-    this.samples++;
-    this.wasActive = this.held;
-  }
-}
-
-function setup() {
-  const source = new ManualFrameSource();
-  const view = new FakeView();
-  const gamepad = new FakeGamepad();
-  const loop = new GameLoop({
-    source,
-    keepAlive: () => gamepad.held,
-    trailingRenders: 0
+    return nextId++;
   });
-  const activity = new AbortController();
-  watchGamepadActivity(
-    gamepad,
-    loop,
-    view,
-    activity.signal
-  );
-  const wakes: number[] = [];
-  loop.on("wake", () => wakes.push(gamepad.samples));
-  loop.start({});
+  t.mock.method(window, "cancelAnimationFrame", (id: number) => void polls.delete(id));
+  const { runtime, world, source } = createRuntime(t, {
+    renderOnDemand: true,
+    loop: { idleDelay: 0 }
+  });
+  const { gamepad } = world.input;
+  gamepad.connectedGamepads = connectedGamepads;
+  function sleep(): void {
+    source.run([16, 16]);
+    assert.equal(runtime.loop.sleeping, true);
+  }
+  runtime.start();
+  assert.equal(polls.size, 0);
+  sleep();
 
   return {
-    source,
-    loop,
-    view,
+    runtime,
     gamepad,
-    activity,
-    wakes
+    polls,
+    sleep,
+    poll(): void {
+      const pending = [...polls.values()];
+      polls.clear();
+      for (const callback of pending) {
+        callback(0);
+      }
+    }
   };
 }
 
 describe("watchGamepadActivity", () => {
-  test("polls a connected gamepad while asleep and wakes once it is held", () => {
-    const { loop, view, gamepad, wakes } = setup();
-    assert.equal(loop.sleeping, true);
+  test("polls a connected gamepad while asleep and wakes once it is held", (t) => {
+    const { runtime, gamepad, polls, poll } = startAsleep(t, 1);
 
-    view.flush();
-    view.flush();
+    poll();
+    poll();
     assert.equal(gamepad.samples, 2);
-    assert.deepEqual(wakes, []);
+    assert.equal(runtime.loop.sleeping, true);
 
-    gamepad.held = true;
-    view.flush();
-    assert.deepEqual(wakes, [3]);
-    assert.equal(loop.sleeping, false);
-    assert.equal(view.pending, 0);
+    gamepad.wasActive = true;
+    poll();
+    assert.equal(gamepad.samples, 3);
+    assert.equal(runtime.loop.sleeping, false);
+    assert.equal(polls.size, 0);
   });
 
-  test("does not poll while no gamepad is connected", () => {
-    const { view, gamepad } = setup();
-    gamepad.connectedGamepads = 0;
+  test("stops polling without a gamepad until one connects", (t) => {
+    const { runtime, gamepad, polls, poll } = startAsleep(t, 0);
 
-    view.flush();
+    poll();
     assert.equal(gamepad.samples, 0);
-    assert.equal(view.pending, 0);
+    assert.equal(polls.size, 0);
+
+    window.dispatchEvent(new window.Event("gamepadconnected"));
+    assert.equal(runtime.loop.sleeping, false);
   });
 
-  test("wakes the loop when a gamepad connects", () => {
-    const { view, gamepad, wakes } = setup();
-    gamepad.connectedGamepads = 0;
-    view.flush();
+  test("cancels its poll when the loop wakes or stops", (t) => {
+    const { runtime, polls, sleep } = startAsleep(t, 1);
+    assert.equal(polls.size, 1);
+    runtime.loop.invalidate();
+    assert.equal(polls.size, 0);
 
-    view.dispatchEvent(new Event("gamepadconnected"));
-    assert.deepEqual(wakes, [0]);
+    sleep();
+    runtime.loop.stop();
+    assert.equal(polls.size, 0);
+
+    runtime.stop();
+    runtime.start();
+    sleep();
+    assert.equal(polls.size, 1);
   });
 
-  test("polls only while the loop sleeps", () => {
-    const { loop, source, view, gamepad } = setup();
-
-    gamepad.held = true;
-    loop.invalidate();
-    assert.equal(view.pending, 0);
-
-    gamepad.held = false;
-    source.step(16);
-    assert.equal(loop.sleeping, true);
-    assert.equal(view.pending, 1);
-  });
-
-  test("stops polling once the loop stops", () => {
-    const { loop, view } = setup();
-
-    loop.stop();
-    assert.equal(view.pending, 0);
-  });
-
-  test("stops polling and listening once aborted", () => {
-    const { view, activity, wakes } = setup();
+  test("cancels its poll when aborted while the loop sleeps", (t) => {
+    const { runtime, gamepad, polls, sleep } = startAsleep(t, 1);
+    const activity = new AbortController();
+    watchGamepadActivity(gamepad, runtime.loop, window, activity.signal);
+    runtime.loop.invalidate();
+    sleep();
+    assert.equal(polls.size, 2);
 
     activity.abort();
-    assert.equal(view.pending, 0);
-
-    view.dispatchEvent(new Event("gamepadconnected"));
-    assert.deepEqual(wakes, []);
+    assert.equal(polls.size, 1);
   });
 });

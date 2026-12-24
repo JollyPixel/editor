@@ -3,121 +3,66 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 // Import Internal Dependencies
-import { reclaimCanvasFocus } from "../../src/session/reclaimCanvasFocus.ts";
+import {
+  createRuntime,
+  mount
+} from "../helpers/createRuntime.ts";
 
 describe("reclaimCanvasFocus", () => {
-  test("takes focus from a clicked button when the pointer enters the canvas", () => {
-    using page = startPage("<button>Play</button>");
-    page.focus("button");
-
-    page.enterCanvas();
-
-    assert.equal(document.activeElement, page.canvas);
-  });
-
-  test("takes focus from button-like inputs and roles", () => {
-    for (const markup of [
+  for (const [title, reclaimed, markups] of [
+    ["takes focus from buttons when the pointer enters the canvas", true, [
+      "<button>Play</button>",
       "<input type=\"checkbox\">",
       "<input type=\"radio\">",
       "<div role=\"button\" tabindex=\"0\">Play</div>",
       "<button role=\"radio\">Move</button>",
       "<button role=\"tab\">Scene</button>"
-    ]) {
-      using page = startPage(markup);
-      page.focus(":not(canvas)");
-
-      page.enterCanvas();
-
-      assert.equal(document.activeElement, page.canvas, markup);
-    }
-  });
-
-  test("takes focus from a button inside a shadow root", () => {
-    using page = startPage("");
-    const host = document.createElement("div");
-    page.root.append(host);
-    const button = document.createElement("button");
-    host.attachShadow({ mode: "open" }).append(button);
-    button.focus();
-
-    page.enterCanvas();
-
-    assert.equal(document.activeElement, page.canvas);
-  });
-
-  test("keeps focus on fields, lists and trees", () => {
-    for (const markup of [
+    ]],
+    ["keeps focus on fields, lists and trees", false, [
       "<input type=\"text\">",
+      "<input>",
       "<input type=\"range\">",
       "<textarea></textarea>",
       "<div role=\"treeitem\" tabindex=\"0\">Actor</div>",
       "<button role=\"option\">Grass</button>"
-    ]) {
-      using page = startPage(markup);
-      const field = page.focus(":not(canvas)");
-
-      page.enterCanvas();
-
-      assert.equal(document.activeElement, field, markup);
-    }
-  });
-
-  test("keeps focus on a button whose popup is open or that sits in one", () => {
-    for (const markup of [
+    ]],
+    ["keeps focus on a button whose popup is open or that sits in one", false, [
       "<button aria-expanded=\"true\">Shapes</button>",
       "<div popover><button>Cube</button></div>",
       "<dialog open><button>Cancel</button></dialog>"
-    ]) {
-      using page = startPage(markup);
-      const button = page.focus("button");
+    ]]
+  ] as const) {
+    test(title, (t) => {
+      const { canvas, runtime } = createRuntime(t, { focusCanvas: "viewport" });
+      const page = mount(t, document.createElement("div"));
+      runtime.start();
 
-      page.enterCanvas();
+      for (const markup of markups) {
+        page.innerHTML = markup;
+        const focused = page.querySelector<HTMLElement>("button, input, textarea, [tabindex]");
+        assert.ok(focused);
+        focused.focus();
+        assert.equal(document.activeElement, focused, markup);
 
-      assert.equal(document.activeElement, button, markup);
+        canvas.dispatchEvent(new window.Event("pointerenter"));
+        assert.equal(document.activeElement, reclaimed ? canvas : focused, markup);
+      }
+    });
+  }
+
+  test("looks for buttons and open popups through shadow roots", (t) => {
+    const { canvas, runtime } = createRuntime(t, { focusCanvas: "viewport" });
+    runtime.start();
+
+    for (const tagName of ["div", "dialog"]) {
+      const host = document.createElement("div");
+      mount(t, document.createElement(tagName)).append(host);
+      const button = document.createElement("button");
+      host.attachShadow({ mode: "open" }).append(button);
+      button.focus();
+
+      canvas.dispatchEvent(new window.Event("pointerenter"));
+      assert.equal(document.activeElement === canvas, tagName === "div", tagName);
     }
-  });
-
-  test("stops once the signal aborts", () => {
-    using page = startPage("<button>Play</button>");
-    const button = page.focus("button");
-
-    page.controller.abort();
-    page.enterCanvas();
-
-    assert.equal(document.activeElement, button);
   });
 });
-
-function startPage(
-  markup: string
-) {
-  const root = document.createElement("div");
-  root.innerHTML = markup;
-  const canvas = document.createElement("canvas");
-  canvas.tabIndex = -1;
-  document.body.append(root, canvas);
-  const controller = new AbortController();
-  reclaimCanvasFocus(canvas, controller.signal);
-
-  return {
-    root,
-    canvas,
-    controller,
-    focus(selector: string): HTMLElement {
-      const element = root.querySelector<HTMLElement>(selector);
-      assert.ok(element);
-      element.focus();
-      assert.equal(document.activeElement, element);
-
-      return element;
-    },
-    enterCanvas(): void {
-      canvas.dispatchEvent(new window.Event("pointerenter"));
-    },
-    [Symbol.dispose](): void {
-      controller.abort();
-      root.remove();
-      canvas.remove();
-    }
-  };
-}

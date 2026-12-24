@@ -1,180 +1,96 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-
-// Import Third-party Dependencies
-import { StatsRecorder } from "@jolly-pixel/profiler";
 import {
-  FrameCadence,
-  GameLoop,
-  ManualFrameSource
-} from "@jolly-pixel/loop";
+  describe,
+  test,
+  type TestContext
+} from "node:test";
 
 // Import Internal Dependencies
 import {
-  PerformanceStatsHud,
-  type PerformanceStatsHost
-} from "../../src/metrics/PerformanceStatsHud.ts";
-import { OverlayLayer } from "../../src/overlay/OverlayLayer.ts";
+  createRuntime,
+  mount
+} from "../helpers/createRuntime.ts";
 
-describe("PerformanceStatsHud", () => {
-  test("shows the idle badge on a loop already asleep", () => {
-    const { host, source, dispose } = createHost(0);
-    host.loop.start();
-    assert.equal(source.running, false);
-
-    const hud = new PerformanceStatsHud(host);
-
-    try {
-      assert.equal(queryBadge(host).hidden, false);
-    }
-    finally {
-      hud.dispose();
-      dispose();
-    }
-  });
-
-  test("the idle badge follows the loop sleeping and waking", () => {
-    const { host, source, dispose } = createHost(1);
-    host.loop.start();
-
-    const hud = new PerformanceStatsHud(host);
-
-    try {
-      const badge = queryBadge(host);
-      assert.equal(badge.hidden, true);
-
-      source.step(16);
-      assert.equal(badge.hidden, false);
-
-      host.loop.invalidate();
-      assert.equal(badge.hidden, true);
-
-      source.step(16);
-      host.loop.stop();
-      assert.equal(badge.hidden, true);
-    }
-    finally {
-      hud.dispose();
-      dispose();
-    }
-  });
-
-  test("the badge names a throttled or overloaded cadence while awake", () => {
-    const { host, source, cadence, dispose } = createHost(1);
-    host.loop.start();
-    const hud = new PerformanceStatsHud(host);
-
-    try {
-      const badge = queryBadge(host);
-      cadence.emit("change", {
-        state: "throttled",
-        refreshFps: 30,
-        displayFps: 60
-      });
-      assert.equal(badge.hidden, false);
-      assert.equal(badge.textContent, "THROTTLED");
-      assert.match(badge.title, /30 of 60 fps/);
-
-      source.step(16);
-      assert.equal(badge.textContent, "IDLE");
-
-      host.loop.invalidate();
-      assert.equal(badge.textContent, "THROTTLED");
-
-      cadence.emit("change", {
-        state: "overloaded",
-        refreshFps: 60,
-        displayFps: 60
-      });
-      assert.equal(badge.textContent, "OVERLOADED");
-
-      cadence.emit("change", {
-        state: "display",
-        refreshFps: 60,
-        displayFps: 60
-      });
-      assert.equal(badge.hidden, true);
-    }
-    finally {
-      hud.dispose();
-      dispose();
-    }
-  });
-
-  test("hidden hides the mounted HUD until shown again", () => {
-    const { host, dispose } = createHost(0);
-    const hud = new PerformanceStatsHud(host);
-    const frame = queryBadge(host).parentElement;
-    assert.ok(frame);
-
-    try {
-      assert.equal(hud.hidden, false);
-
-      hud.hidden = true;
-      assert.equal(frame.hidden, true);
-      assert.equal(host.overlay.element.contains(frame), true);
-
-      hud.hidden = false;
-      assert.equal(frame.hidden, false);
-    }
-    finally {
-      hud.dispose();
-      dispose();
-    }
-  });
-
-  test("dispose() unmounts the HUD and stops following the loop", () => {
-    const { host, source, dispose } = createHost(1);
-    host.loop.start();
-    const hud = new PerformanceStatsHud(host);
-    const badge = queryBadge(host);
-
-    hud.dispose();
-    source.step(16);
-
-    assert.equal(host.overlay.element.childElementCount, 0);
-    assert.equal(badge.hidden, true);
-    dispose();
-  });
-});
-
-function createHost(
-  trailingRenders: number
-) {
-  const canvas = document.createElement("canvas");
-  document.body.appendChild(canvas);
-  const source = new ManualFrameSource();
-  const loop = new GameLoop({
-    source,
-    keepAlive: () => false,
-    trailingRenders
-  });
-  const cadence = new FrameCadence(loop.scheduler);
-  const host: PerformanceStatsHost = {
-    recorder: new StatsRecorder(),
-    overlay: new OverlayLayer(canvas),
-    loop,
-    cadence
-  };
+function startRuntime(t: TestContext) {
+  const fixture = createRuntime(t, { renderOnDemand: true, loop: { idleDelay: 0 } });
+  fixture.runtime.start();
 
   return {
-    host,
-    source,
-    cadence,
-    dispose(): void {
-      host.overlay.dispose();
-      canvas.remove();
+    ...fixture,
+    sleep: () => fixture.source.run([16, 16]),
+    badge(): HTMLElement {
+      const badge = fixture.runtime.overlay.element.querySelector("span");
+      assert.ok(badge);
+
+      return badge;
     }
   };
 }
 
-function queryBadge(
-  host: PerformanceStatsHost
-): HTMLElement {
-  const badge = [...host.overlay.element.querySelectorAll("span")]
-    .find((element) => element.textContent === "IDLE");
-  assert.ok(badge);
+describe("PerformanceStatsHud", () => {
+  test("the idle badge follows the loop from mounting to dispose", async(t) => {
+    const { runtime, sleep, badge } = startRuntime(t);
+    sleep();
+    const hud = await runtime.metrics.mountHud();
+    const idle = badge();
+    assert.deepEqual([idle.hidden, idle.textContent], [false, "IDLE"]);
 
-  return badge;
-}
+    runtime.loop.invalidate();
+    assert.equal(idle.hidden, true);
+    sleep();
+    assert.equal(idle.hidden, false);
+    runtime.stop();
+    assert.equal(idle.hidden, true);
+
+    hud.dispose();
+    runtime.start();
+    sleep();
+    assert.equal(idle.hidden, true);
+    assert.equal(runtime.overlay.element.childElementCount, 0);
+  });
+
+  test("the badge names a throttled or overloaded cadence while awake", async(t) => {
+    const { runtime, sleep, badge } = startRuntime(t);
+    await runtime.metrics.mountHud();
+    const label = badge();
+
+    runtime.cadence.emit("change", { state: "throttled", refreshFps: 30.2, displayFps: 59.9 });
+    assert.deepEqual([label.hidden, label.textContent], [false, "THROTTLED"]);
+    assert.match(label.title, /30 of 60 fps/);
+    sleep();
+    assert.equal(label.textContent, "IDLE");
+    assert.match(label.title, /paused/);
+    runtime.loop.invalidate();
+    assert.equal(label.textContent, "THROTTLED");
+
+    runtime.cadence.emit("change", { state: "overloaded", refreshFps: 60, displayFps: 60 });
+    assert.equal(label.textContent, "OVERLOADED");
+    assert.match(label.title, /longer to draw/);
+    runtime.cadence.emit("change", { state: "display", refreshFps: 60, displayFps: 60 });
+    assert.equal(label.hidden, true);
+  });
+
+  test("shows the recorder where asked, in the page theme, until hidden", async(t) => {
+    const page = mount(t, document.createElement("jolly-scope"));
+    page.style.setProperty("color-scheme", "light");
+    const { runtime, badge } = startRuntime(t);
+    const hud = await runtime.metrics.mountHud();
+    const frame = badge().parentElement;
+    const slot = runtime.overlay.element.firstElementChild as HTMLElement;
+    assert.ok(frame);
+
+    assert.equal(frame.querySelector("jolly-stats")?.recorder, runtime.stats);
+    assert.equal(slot.querySelector("jolly-scope")?.getAttribute("theme"), "light");
+    assert.deepEqual([slot.style.top, slot.style.left, slot.style.pointerEvents], ["8px", "8px", "auto"]);
+    assert.equal(hud.hidden, false);
+    hud.hidden = true;
+    assert.deepEqual([hud.hidden, frame.hidden], [true, true]);
+    hud.hidden = false;
+    assert.equal(frame.hidden, false);
+
+    await runtime.metrics.mount({ position: "bottom-right", inset: 20 });
+    const moved = runtime.overlay.element.firstElementChild as HTMLElement;
+    assert.deepEqual([moved.style.bottom, moved.style.right], ["20px", "20px"]);
+  });
+});
