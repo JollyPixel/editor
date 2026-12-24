@@ -1,19 +1,16 @@
 // Import Node.js Dependencies
+import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { crc32, deflateSync } from "node:zlib";
 
 // CONSTANTS
-export const PNG_SIGNATURE = Buffer.from([
+const kSignature = Buffer.from([
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
 ]);
 export const FRAGILE_PIXELS = [
   200, 100, 50, 3,
   0, 0, 0, 0
 ];
-
-export interface PngHeaderOptions {
-  bitDepth?: number;
-  interlace?: number;
-}
 
 export function chunk(
   type: string,
@@ -34,7 +31,7 @@ export function header(
   width: number,
   height: number,
   colorType: number,
-  options: PngHeaderOptions = {}
+  options: { bitDepth?: number; interlace?: number; } = {}
 ): Buffer {
   const { bitDepth = 8, interlace = 0 } = options;
   const data = Buffer.alloc(13);
@@ -47,16 +44,50 @@ export function header(
   return chunk("IHDR", data);
 }
 
+export function idat(
+  scanlines: readonly number[]
+): Buffer {
+  return chunk("IDAT", deflateSync(Buffer.from(scanlines)));
+}
+
 export function png(
-  chunks: Buffer[]
+  ...chunks: Buffer[]
 ): Uint8Array<ArrayBuffer> {
-  const merged = Buffer.concat([
-    PNG_SIGNATURE,
+  return Uint8Array.from(Buffer.concat([
+    kSignature,
     ...chunks,
     chunk("IEND", Buffer.alloc(0))
-  ]);
-  const out = new Uint8Array(merged.length);
-  out.set(merged);
+  ]));
+}
 
-  return out;
+export function parsePng(
+  bytes: Uint8Array
+): [type: string, data: Buffer][] {
+  const buffer = Buffer.from(bytes);
+  assert.deepEqual(buffer.subarray(0, 8), kSignature);
+
+  const chunks: [string, Buffer][] = [];
+  for (let offset = 8; offset < buffer.length;) {
+    const end = offset + 8 + buffer.readUInt32BE(offset);
+    const type = buffer.toString("ascii", offset + 4, offset + 8);
+    assert.equal(
+      buffer.readUInt32BE(end),
+      crc32(buffer.subarray(offset + 4, end)),
+      `${type} CRC`
+    );
+    chunks.push([type, buffer.subarray(offset + 8, end)]);
+    offset = end + 4;
+  }
+
+  return chunks;
+}
+
+export async function rejectsPng(
+  action: () => Promise<unknown>,
+  message: RegExp
+): Promise<void> {
+  await assert.rejects(action, {
+    name: "InvalidPngError",
+    message
+  });
 }

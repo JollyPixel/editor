@@ -8,147 +8,112 @@ import {
   filterScanlines,
   fixedFilter,
   unfilterScanlines,
-  FILTER_TYPES
+  FILTER_TYPES,
+  type FilterType
 } from "#src/png/filters.ts";
 
 // CONSTANTS
-const kBytesPerPixel = 1;
-const kFirstRow = new Uint8ClampedArray(4);
+const kExtremes = [0, 1, 2, 127, 128, 129, 254, 255];
+const kHeight = 6;
 
-function chosenFilter(
-  row: Uint8ClampedArray,
-  above: Uint8ClampedArray
+function referencePaeth(
+  left: number,
+  up: number,
+  upLeft: number
 ): number {
-  return adaptiveFilter(
-    row,
-    above,
-    kBytesPerPixel,
-    new Uint8Array(row.length)
+  const estimate = left + up - upLeft;
+  const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map(
+    (value) => Math.abs(estimate - value)
   );
+  if (distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft) {
+    return left;
+  }
+
+  return distanceUp <= distanceUpLeft ? up : upLeft;
+}
+
+function referenceFilter(
+  samples: Uint8ClampedArray,
+  stride: number,
+  bytesPerPixel: number,
+  filterAt: (row: number) => FilterType
+): number[] {
+  return Array.from({ length: samples.length / stride }, (_, y) => {
+    const filtered = Array.from(samples.subarray(y * stride, (y + 1) * stride), (sample, x) => {
+      const at = y * stride + x;
+      const left = x < bytesPerPixel ? 0 : samples[at - bytesPerPixel];
+      const up = samples[at - stride] ?? 0;
+      const upLeft = x < bytesPerPixel ? 0 : samples[at - stride - bytesPerPixel] ?? 0;
+      const predictors = [0, left, up, Math.floor((left + up) / 2), referencePaeth(left, up, upLeft)];
+
+      return (sample - predictors[filterAt(y)] + 256) % 256;
+    });
+
+    return [filterAt(y), ...filtered];
+  }).flat();
 }
 
 describe("adaptiveFilter", () => {
-  it("picks None for a row whose samples are already near zero", () => {
-    const row = new Uint8ClampedArray([0, 3, 0, 3]);
-
-    assert.equal(chosenFilter(row, kFirstRow), 0);
-  });
-
-  it("picks Sub for a row that repeats horizontally", () => {
-    const row = new Uint8ClampedArray([90, 90, 90, 90]);
-
-    assert.equal(chosenFilter(row, kFirstRow), 1);
-  });
-
-  it("picks Up for a row identical to the one above", () => {
-    const above = new Uint8ClampedArray([10, 90, 200, 70]);
-    const row = new Uint8ClampedArray(above);
-
-    assert.equal(chosenFilter(row, above), 2);
-  });
-
-  it("picks Average when each sample is the midpoint of its two neighbours", () => {
-    const above = new Uint8ClampedArray([50, 100, 150, 200]);
-    const row = new Uint8ClampedArray([0, 50, 100, 150]);
-
-    assert.equal(chosenFilter(row, above), 3);
-  });
-
-  it("picks Paeth when neither neighbour alone predicts well", () => {
-    const above = new Uint8ClampedArray([146, 159, 245, 212]);
-    const row = new Uint8ClampedArray([162, 149, 176, 185]);
-
-    assert.equal(chosenFilter(row, above), 4);
-  });
-});
-
-describe("unfilterScanlines", () => {
-  const size = 8;
-  const bytesPerPixel = 4;
-  const samples = Uint8ClampedArray.from(
-    { length: size * size * bytesPerPixel },
-    (_, index) => (index * 97) % 251
-  );
-
-  for (const filter of FILTER_TYPES) {
-    it(`reverses filter ${filter} on every row`, () => {
-      const filtered = filterScanlines(
-        samples,
-        size,
-        size,
-        bytesPerPixel,
-        fixedFilter(filter)
+  const cases: [reason: string, filter: FilterType, above: number[], row: number[]][] = [
+    ["None for samples already near zero", 0, [0, 0, 0, 0], [0, 3, 0, 3]],
+    ["Sub for a row that repeats horizontally", 1, [0, 0, 0, 0], [90, 90, 90, 90]],
+    ["Up for a row identical to the one above", 2, [10, 90, 200, 70], [10, 90, 200, 70]],
+    ["Average for the midpoints of both neighbours", 3, [50, 100, 150, 200], [0, 50, 100, 150]],
+    ["Paeth when neither neighbour alone predicts well", 4, [146, 159, 245, 212], [162, 149, 176, 185]]
+  ];
+  for (const [reason, filter, above, row] of cases) {
+    it(`picks ${reason}`, () => {
+      const chosen = adaptiveFilter(
+        Uint8ClampedArray.from(row),
+        Uint8ClampedArray.from(above),
+        1,
+        new Uint8Array(row.length)
       );
 
-      assert.deepEqual(
-        [...unfilterScanlines(filtered, size, size, bytesPerPixel)],
-        [...samples]
-      );
+      assert.equal(chosen, filter);
     });
   }
 });
 
-describe("filterScanlines", () => {
-  const kExtremes = [0, 1, 2, 127, 128, 129, 254, 255];
-  const layouts = [
-    {
-      bytesPerPixel: 1,
-      width: 13
-    },
-    {
-      bytesPerPixel: 2,
-      width: 6
-    },
-    {
-      bytesPerPixel: 3,
-      width: 5
-    },
-    {
-      bytesPerPixel: 3,
-      width: 4
-    },
-    {
-      bytesPerPixel: 4,
-      width: 7
-    }
-  ];
-
-  for (const { bytesPerPixel, width } of layouts) {
-    const height = 6;
+describe("filterScanlines and unfilterScanlines", () => {
+  for (const [bytesPerPixel, width] of [[1, 13], [2, 6], [3, 5], [3, 4], [4, 7]]) {
+    const stride = width * bytesPerPixel;
     const samples = Uint8ClampedArray.from(
-      { length: width * height * bytesPerPixel },
+      { length: stride * kHeight },
       (_, index) => kExtremes[(index * 7 + (index >> 3)) % kExtremes.length]
     );
+    const strategies: [name: string, filterAt: (row: number) => FilterType][] = [
+      ...FILTER_TYPES.map((filter): [string, () => FilterType] => [`filter ${filter}`, () => filter]),
+      ["mixed filters", (row) => FILTER_TYPES[row % FILTER_TYPES.length]]
+    ];
 
-    for (const filter of FILTER_TYPES) {
-      it(`applies filter ${filter} as specified (${bytesPerPixel} B/px, width ${width})`, () => {
+    for (const [name, filterAt] of strategies) {
+      it(`apply and reverse ${name} as specified (${bytesPerPixel} B/px, width ${width})`, () => {
+        let row = 0;
         const filtered = filterScanlines(
           samples,
           width,
-          height,
+          kHeight,
           bytesPerPixel,
-          fixedFilter(filter)
+          (...args) => fixedFilter(filterAt(row++))(...args)
         );
 
+        assert.deepEqual([...filtered], referenceFilter(samples, stride, bytesPerPixel, filterAt));
         assert.deepEqual(
-          [...filtered],
-          referenceFilter(samples, width, height, bytesPerPixel, filter)
-        );
-        assert.deepEqual(
-          [...unfilterScanlines(filtered, width, height, bytesPerPixel)],
+          [...unfilterScanlines(filtered, width, kHeight, bytesPerPixel)],
           [...samples]
         );
       });
     }
   }
 
-  it("breaks Paeth ties in the order left, up, up-left", () => {
+  it("break Paeth ties in the order left, up, up-left", () => {
     const values = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 250, 253, 255];
 
     for (const left of values) {
       for (const up of values) {
         for (const upLeft of values) {
-          const samples = new Uint8ClampedArray([upLeft, up, left, 0]);
+          const samples = Uint8ClampedArray.of(upLeft, up, left, 0);
           const filtered = filterScanlines(samples, 2, 2, 1, fixedFilter(4));
 
           assert.equal(
@@ -161,81 +126,4 @@ describe("filterScanlines", () => {
       }
     }
   });
-
-  it("decodes rows that mix every filter at 4 bytes per pixel", () => {
-    const width = 3;
-    const height = FILTER_TYPES.length;
-    const samples = Uint8ClampedArray.from(
-      { length: width * height * 4 },
-      (_, index) => (index * 151) % 256
-    );
-    let row = 0;
-    const filtered = filterScanlines(
-      samples,
-      width,
-      height,
-      4,
-      (current, above, bytesPerPixel, out) => fixedFilter(FILTER_TYPES[row++])(
-        current,
-        above,
-        bytesPerPixel,
-        out
-      )
-    );
-
-    assert.deepEqual(
-      [...unfilterScanlines(filtered, width, height, 4)],
-      [...samples]
-    );
-  });
 });
-
-function referenceFilter(
-  samples: Uint8ClampedArray,
-  width: number,
-  height: number,
-  bytesPerPixel: number,
-  filter: number
-): number[] {
-  const stride = width * bytesPerPixel;
-  const out: number[] = [];
-
-  for (let y = 0; y < height; y++) {
-    out.push(filter);
-    for (let x = 0; x < stride; x++) {
-      const left = x < bytesPerPixel ? 0 : samples[y * stride + x - bytesPerPixel];
-      const up = y === 0 ? 0 : samples[(y - 1) * stride + x];
-      const upLeft = x < bytesPerPixel || y === 0 ?
-        0 :
-        samples[(y - 1) * stride + x - bytesPerPixel];
-      const predictors = [
-        0,
-        left,
-        up,
-        Math.floor((left + up) / 2),
-        referencePaeth(left, up, upLeft)
-      ];
-
-      out.push((samples[y * stride + x] - predictors[filter] + 256) % 256);
-    }
-  }
-
-  return out;
-}
-
-function referencePaeth(
-  left: number,
-  up: number,
-  upLeft: number
-): number {
-  const estimate = left + up - upLeft;
-  const distanceLeft = Math.abs(estimate - left);
-  const distanceUp = Math.abs(estimate - up);
-  const distanceUpLeft = Math.abs(estimate - upLeft);
-
-  if (distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft) {
-    return left;
-  }
-
-  return distanceUp <= distanceUpLeft ? up : upLeft;
-}
