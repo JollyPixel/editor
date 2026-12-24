@@ -13,7 +13,7 @@ import files from "@jolly-pixel/scripting/types";
 import { ScriptLanguageService } from "#src/language/ScriptLanguageService.ts";
 
 // CONSTANTS
-const kScript = `import { Behavior, SceneProperty } from "@jolly-pixel/ecs";
+const kScript = `import { Behavior, Easing, SceneProperty } from "@jolly-pixel/ecs";
 import { InputCombination, type InputCondition } from "@jolly-pixel/controls";
 import type { ColliderShape } from "@jolly-pixel/physics";
 import { RigidBody } from "@jolly-pixel/physics/ecs";
@@ -22,9 +22,10 @@ import { color } from "three/tsl";
 import { Enemy } from "./Enemy.ts";
 
 export class Player extends Behavior {
-  @SceneProperty({ type: "number" })
-  speed = 1;
+  @SceneProperty({ type: "Easing" })
+  ease = Easing.create("quad");
 
+  height: number = this.ease.evaluate(0.5);
   target = new Vector3();
   tint = color(1, 0, 0);
   enemy?: Enemy;
@@ -49,43 +50,23 @@ describe("ScriptLanguageService", () => {
     assert.deepEqual(service.diagnostics(kScript), []);
   });
 
-  test("types an easing property a behavior evaluates", () => {
-    const text = kScript
-      .replace("import { Behavior, SceneProperty }", "import { Behavior, Easing, SceneProperty }")
-      .replace("speed = 1;", [
-        "speed = 1;",
-        "",
-        "  @SceneProperty({ type: \"Easing\" })",
-        "  ease = Easing.create(\"quad\");",
-        "",
-        "  height(): number {",
-        "    return this.ease.evaluate(0.5);",
-        "  }"
-      ].join("\n"));
+  test("reports type errors, unresolved imports and syntax errors at their offset", () => {
+    const text = [
+      "const slow: number = null;",
+      "import { missing } from \"missing-module\";",
+      "missing(1 +);"
+    ].join("\n");
+    const [syntax, type, missing] = service.diagnostics(text);
 
-    assert.deepEqual(service.diagnostics(text), []);
-  });
-
-  test("reports a type error at its offset", () => {
-    const text = kScript.replace("speed = 1;", "speed = 1;\n  slow: number = \"no\";");
-
-    const [diagnostic] = service.diagnostics(text);
-
-    assert.deepEqual(diagnostic, {
+    assert.deepEqual(type, {
       start: text.indexOf("slow"),
       length: "slow".length,
       severity: "error",
-      message: "Type 'string' is not assignable to type 'number'.",
+      message: "Type 'null' is not assignable to type 'number'.",
       code: "ts(2322)"
     });
-  });
-
-  test("reports an import the game cannot resolve", () => {
-    const text = `import { missing } from "missing-module";\n${kScript}`;
-
-    const [diagnostic] = service.diagnostics(text);
-
-    assert.equal(diagnostic.code, "ts(2307)");
+    assert.equal(missing.code, "ts(2307)");
+    assert.equal(syntax.start, text.indexOf(");"));
   });
 
   test("completes the members of an engine type that start with the typed word", () => {
@@ -100,6 +81,8 @@ describe("ScriptLanguageService", () => {
       assert.equal(completion.start, offset - "addCo".length);
       assert.equal(completion.length, "addCo".length);
     }
+    assert.equal(service.completions("\n", 0).length, 100);
+    assert.deepEqual(service.completions("// note", 5), []);
   });
 
   test("describes the symbol under an offset", () => {
@@ -107,5 +90,6 @@ describe("ScriptLanguageService", () => {
 
     assert.equal(info?.start, kScript.indexOf("Vector3()"));
     assert.match(info?.signature ?? "", /Vector3\(x\?: number/);
+    assert.equal(service.quickInfo("\n", 0), null);
   });
 });
