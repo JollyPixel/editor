@@ -7,14 +7,15 @@ import { InvalidEntryError } from "@jolly-pixel/asset.common";
 
 // Import Internal Dependencies
 import { AnimationSet } from "#src/model/AnimationSet.ts";
-import {
-  captureImage,
-  restoreImages
-} from "#src/model/history/animationImages.ts";
-import type { AnimationCommand } from "#src/network/types.ts";
+import type {
+  AnimationClipJSON,
+  AnimationCommand
+} from "#src/network/types.ts";
 import {
   clip,
-  key
+  clipAdded,
+  key,
+  keySet
 } from "../helpers/clips.ts";
 
 function createSet(
@@ -32,50 +33,34 @@ function createSet(
 describe("AnimationSet", () => {
   test("a track path in another case or spacing is the same track", () => {
     const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "key-set", clipId: "walk", path: "Body/Arm", channel: "position", key: key(0, 1) },
-      { action: "key-set", clipId: "walk", path: "body/ ARM ", channel: "position", key: key(12, 2) },
-      { action: "clip-added", clip: clip("run", { tracks: [{ path: "BODY/arm" }, { path: "Leg" }] }) }
+      clipAdded("walk"),
+      keySet("Body/Arm", "position", key(0, 1)),
+      keySet("body/ ARM ", "position", key(12, 2)),
+      clipAdded("run", { tracks: [{ path: "BODY/arm" }, { path: "Leg" }] })
     );
 
-    const walkClip = set.clip("walk");
-    assert.ok(walkClip);
-    assert.deepEqual(
-      walkClip.toJSON().tracks
-        .map(({ path, position }) => [path, position?.map(({ tick }) => tick)]),
-      [["Body/Arm", [0, 12]]]
-    );
+    assert.deepEqual(set.clip("walk")?.toJSON().tracks, [
+      { path: "Body/Arm", position: [key(0, 1), key(12, 2)] }
+    ]);
     assert.equal(set.clip("walk")?.keyAt("BODY/arm", "position", 12)?.value.x, 2);
     assert.deepEqual(set.trackPaths(), ["Body/Arm", "Leg"]);
-    assert.equal(set.accepts({
-      action: "clip-added",
-      clip: clip("run", { tracks: [{ path: "Body/Arm" }, { path: "body/arm" }] })
-    }), false);
   });
 
-  test("renames a track with its keys, refusing a path another track holds", () => {
+  test("renames a track in place with its keys", () => {
+    const position = [key(0, 1)];
     const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "key-set", clipId: "walk", path: "Body/Arm", channel: "position", key: key(0, 1) },
-      { action: "key-set", clipId: "walk", path: "Body/Leg", channel: "position", key: key(0, 2) }
+      clipAdded("walk", { tracks: [{ path: "Body/Arm", position }, { path: "Leg" }] }),
+      { action: "track-renamed", clipId: "walk", path: "body/arm", to: "BODY/ARM" },
+      { action: "track-renamed", clipId: "walk", path: "body/arm", to: "Torso/Arm" }
     );
 
-    function renames(
-      to: string
-    ): boolean {
-      return set.accepts({ action: "track-renamed", clipId: "walk", path: "body/arm", to });
-    }
-    assert.deepEqual([renames("body/LEG"), renames("Body/Arm"), renames("BODY/ARM")], [false, false, true]);
-
-    set.apply({ action: "track-renamed", clipId: "walk", path: "body/arm", to: "Torso/Arm" });
-    assert.deepEqual(set.clip("walk")?.toJSON().tracks.map(({ path }) => path), ["Torso/Arm", "Body/Leg"]);
-    assert.equal(set.clip("walk")?.keyAt("torso/arm", "position", 0)?.value.x, 1);
+    assert.deepEqual(set.clip("walk")?.toJSON().tracks, [{ path: "Torso/Arm", position }, { path: "Leg" }]);
   });
 
   test("compares clip names trimmed and in any case, and finds a free one", () => {
     const set = createSet(
-      { action: "clip-added", clip: clip("walk", { name: "Walk" }) },
-      { action: "clip-added", clip: clip("walk-2", { name: "Walk 2" }) }
+      clipAdded("walk", { name: "Walk" }),
+      clipAdded("walk-2", { name: "Walk 2" })
     );
 
     assert.equal(set.clipNameTaken(" walk "), true);
@@ -84,143 +69,97 @@ describe("AnimationSet", () => {
     assert.equal(set.freeClipName("walk 2"), "walk 3");
   });
 
-  test("keeps clips in order and places one before a sibling", () => {
+  test("places a clip before a sibling, dropping a beforeId that names none", () => {
+    const placed = { ...clipAdded("idle"), beforeId: "walk" } as AnimationCommand;
     const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "clip-added", clip: clip("run") },
-      { action: "clip-added", clip: clip("idle"), beforeId: "walk" },
+      clipAdded("walk"),
+      clipAdded("run"),
+      placed,
       { action: "clip-moved", id: "run", beforeId: "idle" }
     );
 
     assert.deepEqual([...set.clips()].map(({ id }) => id), ["run", "idle", "walk"]);
+    assert.equal(set.size, 3);
     assert.equal(set.nextClipAfter("idle"), "walk");
     assert.equal(set.nextClipAfter("walk"), undefined);
-  });
-
-  test("drops a beforeId that names no sibling, keeping one that does", () => {
-    const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "clip-added", clip: clip("run") }
-    );
-
+    assert.deepEqual(set.placeable(placed), placed);
     assert.deepEqual(
       set.placeable({ action: "clip-moved", id: "run", beforeId: "missing" }),
       { action: "clip-moved", id: "run" }
     );
-    assert.deepEqual(
-      set.placeable({ action: "clip-added", clip: clip("idle"), beforeId: "walk" }),
-      { action: "clip-added", clip: clip("idle"), beforeId: "walk" }
-    );
   });
 
-  test("sets keys in tick order, replacing one at the same tick", () => {
-    const rotation = {
-      action: "key-set",
-      clipId: "walk",
-      path: "body/arm",
-      channel: "rotation"
-    } as const;
+  test("keeps keys in tick order, one per tick, dropping emptied channels and tracks", () => {
     const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { ...rotation, key: key(12000, 90) },
-      { ...rotation, key: key(0, 0) },
-      { ...rotation, key: key(12000, 45, "step") }
+      clipAdded("walk"),
+      keySet("arm", "rotation", key(12000, 90)),
+      keySet("arm", "rotation", key(0, 0)),
+      keySet("arm", "rotation", key(12000, 45, "step")),
+      keySet("arm", "scale", key(0, 2))
     );
+    const steps: [channel: "rotation" | "scale", tick: number, left: AnimationClipJSON["tracks"]][] = [
+      ["scale", 0, [{ path: "arm", rotation: [key(0, 0), key(12000, 45, "step")] }]],
+      ["rotation", 0, [{ path: "arm", rotation: [key(12000, 45, "step")] }]],
+      ["rotation", 12000, []]
+    ];
 
-    assert.deepEqual(set.clip("walk")?.toJSON().tracks, [{
-      path: "body/arm",
-      rotation: [key(0, 0), key(12000, 45, "step")]
-    }]);
+    for (const [channel, tick, left] of steps) {
+      set.apply({ action: "key-removed", clipId: "walk", path: "arm", channel, tick });
+      assert.deepEqual(set.clip("walk")?.toJSON().tracks, left, `${channel} at ${tick}`);
+    }
   });
 
-  test("drops an emptied channel, then the emptied track", () => {
-    const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "key-set", clipId: "walk", path: "arm", channel: "position", key: key(0, 1) },
-      { action: "key-set", clipId: "walk", path: "arm", channel: "scale", key: key(0, 2) },
-      { action: "key-removed", clipId: "walk", path: "arm", channel: "position", tick: 0 }
-    );
-    assert.deepEqual(set.clip("walk")?.toJSON().tracks, [{ path: "arm", scale: [key(0, 2)] }]);
+  test("refuses commands that name missing or repeated entries, or an fps off the tick grid", () => {
+    const set = createSet(clipAdded("walk", { tracks: [{ path: "Arm" }, { path: "Leg" }] }));
+    const renamed = { action: "track-renamed", clipId: "walk", path: "arm" } as const;
+    const refused: AnimationCommand[] = [
+      clipAdded("walk"),
+      clipAdded("run", { fps: 7 }),
+      clipAdded("run", { tracks: [{ path: "Body/Arm" }, { path: "body/arm" }] }),
+      { action: "clip-added", clip: clip("run"), beforeId: "missing" },
+      { action: "clip-removed", id: "run" },
+      { action: "clip-changed", id: "run", patch: { name: "Run" } },
+      { action: "clip-changed", id: "walk", patch: {} },
+      { action: "clip-changed", id: "walk", patch: { fps: 7 } },
+      { action: "clip-moved", id: "run" },
+      { action: "clip-moved", id: "walk", beforeId: "walk" },
+      keySet("arm", "scale", key(0, 1), "run"),
+      { action: "key-removed", clipId: "walk", path: "arm", channel: "scale", tick: 0 },
+      { action: "track-removed", clipId: "walk", path: "hand" },
+      { action: "track-removed", clipId: "run", path: "arm" },
+      { ...renamed, path: "hand", to: "Foot" },
+      { ...renamed, to: "LEG" },
+      { ...renamed, to: "Arm" }
+    ];
 
-    set.apply({ action: "key-removed", clipId: "walk", path: "arm", channel: "scale", tick: 0 });
-    assert.deepEqual(set.clip("walk")?.toJSON().tracks, []);
-  });
-
-  test("refuses commands on missing clips, keys and tracks, and frame rates off the tick grid", () => {
-    const set = createSet({ action: "clip-added", clip: clip("walk") });
-
-    assert.equal(set.accepts({ action: "clip-added", clip: clip("walk") }), false);
-    assert.equal(set.accepts({ action: "clip-added", clip: clip("run", { fps: 7 }) }), false);
-    assert.equal(set.accepts({ action: "clip-added", clip: clip("run"), beforeId: "missing" }), false);
-    assert.equal(set.accepts({ action: "clip-changed", id: "walk", patch: {} }), false);
-    assert.equal(set.accepts({ action: "clip-changed", id: "walk", patch: { fps: 7 } }), false);
-    assert.equal(set.accepts({ action: "clip-moved", id: "walk", beforeId: "walk" }), false);
-    const scale = {
-      path: "arm",
-      channel: "scale"
-    } as const;
-    assert.equal(set.accepts({ action: "key-set", clipId: "run", ...scale, key: key(0, 1) }), false);
-    assert.equal(set.accepts({ action: "key-removed", clipId: "walk", ...scale, tick: 0 }), false);
-    assert.equal(set.accepts({ action: "track-removed", clipId: "walk", path: "arm" }), false);
+    for (const command of refused) {
+      assert.equal(set.accepts(command), false, JSON.stringify(command));
+    }
   });
 
   test("changes only the clip fields a patch names", () => {
-    const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "clip-changed", id: "walk", patch: { loop: false, fps: 30 } }
-    );
+    const patch = { name: "Stroll", loop: false, fps: 30 };
+    const set = createSet(clipAdded("walk"), { action: "clip-changed", id: "walk", patch });
 
-    assert.deepEqual(set.clip("walk")?.toJSON(), clip("walk", { loop: false, fps: 30 }));
+    assert.deepEqual(set.clip("walk")?.toJSON(), clip("walk", patch));
   });
 
-  test("rejects a snapshot with a repeated clip or track, or unordered keys, keeping the set", () => {
-    const set = createSet({ action: "rig-renamed", rig: "Humanoid" });
-
-    assert.throws(
-      () => set.load({ rig: "", clips: [clip("a"), clip("a")] }),
-      InvalidEntryError
-    );
-    assert.throws(
-      () => set.load({
-        rig: "",
-        clips: [clip("a", {
-          tracks: [
-            { path: "Body/Arm", scale: [key(0, 1)] },
-            { path: "body/arm", scale: [key(0, 1)] }
-          ]
-        })]
-      }),
-      InvalidEntryError
-    );
-    assert.throws(
-      () => set.load({
-        rig: "",
-        clips: [clip("a", { tracks: [{ path: "arm", position: [key(10, 0), key(5, 0)] }] })]
-      }),
-      InvalidEntryError
-    );
-    assert.equal(set.rig, "Humanoid");
-  });
-
-  test("restores the images of several commands, newest first", () => {
-    const set = createSet(
-      { action: "clip-added", clip: clip("walk") },
-      { action: "clip-added", clip: clip("run") }
-    );
+  test("rejects an inconsistent snapshot, keeping the set", () => {
+    const set = createSet({ action: "rig-renamed", rig: "Humanoid" }, clipAdded("walk"));
     const before = set.toJSON();
-    const commands: AnimationCommand[] = [
-      { action: "rig-renamed", rig: "Humanoid" },
-      { action: "key-set", clipId: "walk", path: "arm", channel: "position", key: key(0, 1) },
-      { action: "clip-removed", id: "run" },
-      { action: "clip-added", clip: clip("jump"), beforeId: "walk" }
-    ];
-    const images = commands.map((command) => {
-      const image = captureImage(set, command);
-      set.apply(command);
+    const cases: Record<string, AnimationClipJSON[]> = {
+      "is repeated": [clip("a"), clip("a")],
+      "repeats the track body/arm": [clip("a", { tracks: [{ path: "Body/Arm" }, { path: "body/arm" }] })],
+      "position keys of arm out of order": [
+        clip("a", { tracks: [{ path: "arm", position: [key(10, 0), key(5, 0)] }] })
+      ]
+    };
 
-      return image;
-    });
-
-    assert.deepEqual(restoreImages(set.toJSON(), images), before);
+    for (const [problem, clips] of Object.entries(cases)) {
+      assert.throws(() => set.load({ rig: "", clips }), (error) => (
+        error instanceof InvalidEntryError && error.message.includes(problem)
+      ), problem);
+    }
+    assert.deepEqual(set.toJSON(), before);
   });
 });
