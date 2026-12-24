@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import { createHook } from "node:async_hooks";
 import {
   describe,
   test
@@ -127,6 +128,35 @@ describe("Accounts sign-in", () => {
     await assert.rejects(accounts.login(credentials("Bob"), REQUESTER), InvalidCredentialsError);
     await assert.rejects(accounts.provision("aLICE"), UsernameTakenError);
     assert.throws(() => accounts.openSession("nobody", false), AccountChangeRefusedError);
+  });
+});
+
+describe("Accounts password hashes", () => {
+  test("run two at once unless configured otherwise", async() => {
+    for (const [maxConcurrentHashes, expected] of [[undefined, 2], [1, 1]]) {
+      using accounts = new Accounts({
+        database: createDatabase(),
+        maxConcurrentHashes
+      });
+      const running = new Set<number>();
+      let peak = 0;
+      const hook = createHook({
+        init(id, type) {
+          if (type === "SCRYPTREQUEST") {
+            running.add(id);
+            peak = Math.max(peak, running.size);
+          }
+        },
+        before: (id) => running.delete(id)
+      }).enable();
+
+      await Promise.allSettled(
+        Array.from({ length: 4 }, () => accounts.login(kAlice, REQUESTER))
+      );
+      hook.disable();
+
+      assert.equal(peak, expected);
+    }
   });
 });
 

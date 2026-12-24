@@ -82,6 +82,15 @@ describe("ShareLinks", () => {
     assert.deepEqual(reopened.revoked, [`share:${slept.id}`]);
   });
 
+  test("waits for a distant expiry no longer than a timer can", (t) => {
+    const { mock } = t.mock.method(globalThis, "setTimeout");
+    using h = new RealmHarness(["Alice"]);
+
+    share(h, h.ids[0], Date.now() + 2 ** 40);
+
+    assert.deepEqual(mock.calls.map((call) => call.arguments[1]), [2 ** 31 - 1]);
+  });
+
   test("refuses an expiry that has already passed, and a creator that is not a member", () => {
     using h = new RealmHarness(["Alice"]);
 

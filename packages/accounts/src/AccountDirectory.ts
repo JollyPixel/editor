@@ -208,14 +208,8 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
   ): AccountEntity {
     const owner = this.database.transaction(() => {
       const actor = this.#actor(actorId);
-      actor.assertOwner();
-      const target = this.database.accounts.named(username);
-      if (target === null) {
-        throw new AccountChangeRefusedError(
-          `no account is named "${username.value}"`
-        );
-      }
-      target.assertNotOwner();
+      actor.assertOwner("transfers ownership");
+      const target = this.#existingAccount(username);
       const realms = new Set([
         ...this.database.memberships.realmIds(),
         ...this.#openRealmIds()
@@ -242,14 +236,8 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     username: Username
   ): AccountEntity {
     const { account, subjects } = this.database.transaction(() => {
-      this.#actor(actorId).assertOwner();
-      const target = this.database.accounts.named(username);
-      if (target === null) {
-        throw new AccountChangeRefusedError(
-          `no account is named "${username.value}"`
-        );
-      }
-      target.assertNotOwner();
+      this.#actor(actorId).assertOwner("deletes accounts");
+      const target = this.#existingAccount(username);
       const subjects = accountSubjects(
         target.id,
         this.database.issuedBy(target.id)
@@ -313,6 +301,20 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
     if (account === null) {
       throw new AccountChangeRefusedError(`no account has the id "${id}"`);
     }
+
+    return account;
+  }
+
+  #existingAccount(
+    username: Username
+  ): AccountEntity {
+    const account = this.database.accounts.named(username);
+    if (account === null) {
+      throw new AccountChangeRefusedError(
+        `no account is named "${username.value}"`
+      );
+    }
+    account.assertNotOwner();
 
     return account;
   }

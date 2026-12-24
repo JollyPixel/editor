@@ -195,9 +195,11 @@ describe("MemberDirectory refusals", () => {
     h.enroll(Membership.active(REALM, bob, "admin"));
 
     assertRefused(h, [
-      () => h.members.transferOwnership(bob, name("carol")),
-      () => h.members.deleteAccount(bob, name("carol"))
+      () => h.members.transferOwnership(bob, name("carol"))
     ], "only the owner transfers ownership");
+    assertRefused(h, [
+      () => h.members.deleteAccount(bob, name("carol"))
+    ], "only the owner deletes accounts");
   });
 
   test("protects the owner from every command, its own included", () => {

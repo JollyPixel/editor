@@ -9,15 +9,17 @@ import assert from "node:assert/strict";
 import {
   Client,
   LoopbackTransport,
-  Server
+  Server,
+  type RightsMap,
+  type RoomContext
 } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
   OTHER_REALM,
+  ROLES,
   RealmHarness,
-  name,
-  type RealmHarnessOptions
+  name
 } from "../helpers/RealmHarness.ts";
 import { solidPng } from "../helpers/solidPng.ts";
 import { Membership } from "#src/realm/Membership.ts";
@@ -25,20 +27,29 @@ import {
   AccountsRejectedError,
   AccountsRoster
 } from "#src/index.ts";
+import {
+  Accounts,
+  type AccountsRealm
+} from "#src/node.ts";
 
-class RosterServer extends RealmHarness implements AsyncDisposable {
+interface RosterServerOptions {
+  revocations?: boolean;
+  rights?: RightsMap;
+}
+
+class RosterServer implements AsyncDisposable {
   #joining: string[] = [];
   #clients: Client[] = [];
   #server: Server;
   #loopback: LoopbackTransport;
 
   constructor(
-    usernames: string[],
-    options?: RealmHarnessOptions,
-    revocations = true
+    realm: AccountsRealm,
+    options: RosterServerOptions = {}
   ) {
-    super(usernames, options);
+    const { revocations = true, rights } = options;
     this.#server = new Server({
+      rights,
       auth: {
         authenticate: () => {
           return {
@@ -47,11 +58,11 @@ class RosterServer extends RealmHarness implements AsyncDisposable {
           };
         },
         watchRevocations: revocations ?
-          (listener) => this.realm.watchRevocations(listener) :
+          (listener) => realm.watchRevocations(listener) :
           undefined
       }
     });
-    this.#server.register(this.realm.extension);
+    this.#server.register(realm.extension);
     this.#loopback = new LoopbackTransport({ server: this.#server });
   }
 
@@ -75,7 +86,6 @@ class RosterServer extends RealmHarness implements AsyncDisposable {
       client.destroy();
     }
     await this.#server.close();
-    this[Symbol.dispose]();
   }
 }
 
@@ -102,8 +112,9 @@ async function changed(
 
 describe("AccountsExtension roster", () => {
   test("pushes every account, its role and whether it is online, as peers join and leave", async() => {
-    await using server = new RosterServer(["Alice", "Bob"]);
-    const [alice, bob] = server.ids;
+    using h = new RealmHarness(["Alice", "Bob"]);
+    await using server = new RosterServer(h.realm);
+    const [alice, bob] = h.ids;
     const roster = await server.connect(alice);
     let bobs: AccountsRoster | undefined;
 
@@ -122,23 +133,25 @@ describe("AccountsExtension roster", () => {
   });
 
   test("pushes a change made outside the room, avatars included", async() => {
-    await using server = new RosterServer(["Alice", "Bob"]);
-    const [alice] = server.ids;
+    using h = new RealmHarness(["Alice", "Bob"]);
+    await using server = new RosterServer(h.realm);
+    const [alice] = h.ids;
     const roster = await server.connect(alice);
 
     assert.deepEqual(
-      await changed(roster, () => server.members.assignRole(alice, name("bob"), "member")),
+      await changed(roster, () => h.members.assignRole(alice, name("bob"), "member")),
       ["Alice:admin:on", "Bob:member:off"]
     );
     const image = await solidPng();
-    await changed(roster, () => server.accounts.replaceAvatar(alice, image));
-    assert.equal([...roster][0].avatar, server.accounts.account(alice)?.avatar);
+    await changed(roster, () => h.accounts.replaceAvatar(alice, image));
+    assert.equal([...roster][0].avatar, h.accounts.account(alice)?.avatar);
     assert.match([...roster][0].avatar ?? "", /avatar\?v=/);
   });
 
   test("pushes access requests to admins only", async() => {
-    await using server = new RosterServer(["Alice", "Bob"], { requests: ["Carol"] });
-    const [alice, bob, carol] = server.ids;
+    using h = new RealmHarness(["Alice", "Bob"], { requests: ["Carol"] });
+    await using server = new RosterServer(h.realm);
+    const [alice, bob, carol] = h.ids;
 
     const admin = await server.connect(alice);
     const spectator = await server.connect(bob);
@@ -151,12 +164,13 @@ describe("AccountsExtension roster", () => {
 
 describe("AccountsExtension commands", () => {
   test("applies each command and pushes the roster it leaves", async() => {
-    await using server = new RosterServer(["Alice", "Bob"], { requests: ["Carol", "Dave"] });
+    using h = new RealmHarness(["Alice", "Bob"], { requests: ["Carol", "Dave"] });
+    await using server = new RosterServer(h.realm);
     using _other = new RealmHarness(["Erin"], {
-      database: server.database,
+      database: h.database,
       realmId: OTHER_REALM
     });
-    const roster = await server.connect(server.ids[0]);
+    const roster = await server.connect(h.ids[0]);
 
     for (const [command, expected] of [
       [() => roster.assignRole("bob", "member"), ["Bob:member:off"]],
@@ -171,32 +185,84 @@ describe("AccountsExtension commands", () => {
     }
     assert.deepEqual(roster.requests, []);
     assert.deepEqual(Array.from(roster, ({ owner }) => owner), [false, true]);
-    assert.equal(server.database.accounts.size, 4);
+    assert.equal(h.database.accounts.size, 4);
   });
 
   test("answers an admin who demotes itself before revoking its connection", {
     timeout: 2_000
   }, async() => {
-    await using server = new RosterServer(["Alice", "Bob"]);
-    const [alice, bob] = server.ids;
-    server.members.assignRole(alice, name("bob"), "admin");
+    using h = new RealmHarness(["Alice", "Bob"]);
+    await using server = new RosterServer(h.realm);
+    const [alice, bob] = h.ids;
+    h.members.assignRole(alice, name("bob"), "admin");
     const roster = await server.connect(bob);
 
     await roster.assignRole("bob", "member");
   });
 
   test("rejects a command by the current role of its sender, or left unanswered", async() => {
-    await using server = new RosterServer(["Alice", "Bob", "Carol"], {}, false);
-    const [alice, bob] = server.ids;
-    server.enroll(Membership.active("project", bob, "admin"));
+    using h = new RealmHarness(["Alice", "Bob", "Carol"]);
+    await using server = new RosterServer(h.realm, { revocations: false });
+    const [alice, bob] = h.ids;
+    h.enroll(Membership.active("project", bob, "admin"));
     const roster = await server.connect(bob);
 
     await assert.rejects(roster.remove("!"), /^AccountsRejectedError: a username/);
-    server.members.assignRole(alice, name("bob"), "member");
+    h.members.assignRole(alice, name("bob"), "member");
     await assert.rejects(roster.remove("carol"), /only an admin manages accounts/);
     const pending = roster.remove("carol");
     roster.dispose();
     await assert.rejects(pending, AccountsRejectedError);
-    assert.equal(server.members.member(server.ids[2])?.username, "Carol");
+    assert.equal(h.members.member(h.ids[2])?.username, "Carol");
+  });
+
+  test("keeps the former owner admin of a realm open in the same process", async() => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const [alice, bob] = h.ids;
+    using accounts = new Accounts({ database: h.database });
+    const realm = accounts.realm("project", { roles: ROLES });
+    const other = accounts.realm(OTHER_REALM, { roles: ROLES });
+    await using server = new RosterServer(realm);
+    const roster = await server.connect(alice);
+
+    await roster.transferOwnership("bob");
+
+    assert.equal(accounts.owner()?.id, bob);
+    assert.equal(other.member(alice)?.role, "admin");
+  });
+
+  test("rejects a command the rights table denies", async() => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    await using server = new RosterServer(h.realm, {
+      rights: {
+        spectator: {
+          "accounts.accounts:remove": "void",
+          "accounts.*": "write"
+        }
+      }
+    });
+    const roster = await server.connect(h.ids[0]);
+
+    await roster.assignRole("bob", "member");
+    await assert.rejects(roster.remove("bob"), AccountsRejectedError);
+    assert.deepEqual(h.roster, ["Alice:admin", "Bob:member"]);
+  });
+
+  test("lets an unexpected failure through instead of answering it", () => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const context = {
+      identity: { subject: h.ids[0] },
+      room: { sendTo: () => assert.fail("the failure was answered") }
+    } as unknown as RoomContext;
+    h.database.close();
+
+    assert.throws(
+      () => h.realm.extension.onMessage("client", {
+        type: "accounts:remove",
+        requestId: "r1",
+        username: "bob"
+      }, context),
+      /database is not open/
+    );
   });
 });

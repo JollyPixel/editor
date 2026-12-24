@@ -20,7 +20,10 @@ import {
   REALM_TABLES,
   SQL_SCHEMA
 } from "#src/store/schema.ts";
-import { Accounts } from "#src/node.ts";
+import {
+  Accounts,
+  DEFAULT_SESSION_TTL_MS
+} from "#src/node.ts";
 
 describe("AccountsDatabase", () => {
   test("persists accounts and sessions to a file", async(t) => {
@@ -59,6 +62,26 @@ describe("AccountsDatabase", () => {
     using _h = new RealmHarness(["Alice"], { database });
 
     assert.equal(createDatabase(sqlite).accounts.size, 1);
+  });
+
+  test("purges the expired sessions and invitations when another one is created", (t) => {
+    t.mock.timers.enable({ apis: ["Date"] });
+    using sqlite = new DatabaseSync(":memory:");
+    using h = new RealmHarness(["Alice"], { database: createDatabase(sqlite) });
+    const [alice] = h.ids;
+    const accounts = new Accounts({ database: h.database });
+
+    for (const [table, create] of [
+      ["sessions", () => accounts.openSession(alice, false)],
+      ["invitations", () => h.realm.invitations.create(alice, { role: "member" })]
+    ] as const) {
+      create();
+      create();
+      assert.equal(sqlite.prepare(`SELECT * FROM ${table}`).all().length, 2, table);
+      t.mock.timers.tick(DEFAULT_SESSION_TTL_MS);
+      create();
+      assert.equal(sqlite.prepare(`SELECT * FROM ${table}`).all().length, 1, table);
+    }
   });
 
   test("stores the digest of a session, an agent token and an invitation, never their value", () => {
