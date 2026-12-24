@@ -7,157 +7,127 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  InvalidPreferencesError,
   Preferences,
-  definePreferences,
-  type PreferenceChange
+  type PreferenceChange,
+  type PreferenceOverrides
 } from "#src/index.ts";
+import { VIEW } from "./helpers/scopes.ts";
 
-// CONSTANTS
-const kCamera = definePreferences({
-  name: "camera",
-  label: "Camera",
-  fields: {
-    invertY: {
-      type: "boolean",
-      label: "Invert Y",
-      default: false
-    },
-    speed: {
-      type: "range",
-      label: "Speed",
-      min: 0.25,
-      max: 4,
-      default: 1
-    }
-  }
-});
+function record(
+  overrides: PreferenceOverrides = {}
+) {
+  const changes: PreferenceChange[] = [];
+  const seen: number[] = [];
+  const preferences = new Preferences({
+    overrides: [["view", overrides]],
+    write: (change) => changes.push(change)
+  });
+  preferences.watch(VIEW, (values) => seen.push(values.speed));
+
+  return { changes, seen, preferences };
+}
 
 describe("Preferences", () => {
-  test("a view shares values and writes, and its disposal drops only its own listeners", () => {
-    const changes: PreferenceChange[] = [];
-    const preferences = new Preferences({
-      write: (change) => changes.push(change)
-    });
-    const view = preferences.view();
-    const seen: string[] = [];
-    preferences.watch(kCamera, (values) => seen.push(`page ${values.speed}`));
-    view.watch(kCamera, (values) => seen.push(`view ${values.speed}`));
+  test("update writes and announces each change once, and skips a patch that changes nothing", () => {
+    const { changes, seen, preferences } = record({ grid: false, tabs: { a: "1" } });
+    const patch = { background: "#A0B1C2", speed: 2, tabs: { a: "2" } };
 
-    view.assign(kCamera, "speed", 2);
-    view.dispose();
-    view.watch(kCamera, (values) => seen.push(`late ${values.speed}`));
-    preferences.assign(kCamera, "speed", 3);
+    preferences.update(VIEW, patch);
+    preferences.update(VIEW, patch);
+    preferences.assign(VIEW, "tabs", { a: "3" });
+    preferences.assign(VIEW, "speed", 2);
+    assert.throws(() => preferences.assign(VIEW, "speed", 5), InvalidPreferencesError);
 
-    assert.deepEqual(seen, ["page 2", "view 2", "page 3"]);
-    assert.equal(view.values(kCamera).speed, 3);
-    assert.equal(changes.length, 2);
-  });
-
-  test("disposing a view keeps the same listener subscribed through another view", () => {
-    const preferences = new Preferences();
-    const first = preferences.view();
-    const second = preferences.view();
-    const scopes: string[] = [];
-    function listener(
-      scope: string
-    ): void {
-      scopes.push(scope);
-    }
-    first.subscribe(listener);
-    second.subscribe(listener);
-
-    first.dispose();
-    preferences.assign(kCamera, "speed", 2);
-
-    assert.deepEqual(scopes, ["camera"]);
-  });
-
-  test("writes and announces an assigned value", () => {
-    const changes: PreferenceChange[] = [];
-    const preferences = new Preferences({
-      write: (change) => changes.push(change)
-    });
-    const seen: boolean[] = [];
-    preferences.watch(kCamera, (values) => seen.push(values.invertY));
-
-    preferences.assign(kCamera, "invertY", true);
-    preferences.assign(kCamera, "invertY", true);
-
+    const stored = { ...patch, background: "#a0b1c2" };
     assert.deepEqual(changes, [
       {
-        scope: "camera",
-        patch: { invertY: true },
-        overrides: { invertY: true }
-      }
-    ]);
-    assert.deepEqual(seen, [true]);
-  });
-
-  test("update writes and announces a patch of several fields once", () => {
-    const changes: PreferenceChange[] = [];
-    const preferences = new Preferences({
-      write: (change) => changes.push(change)
-    });
-    let notified = 0;
-    preferences.watch(kCamera, () => notified++);
-
-    preferences.update(kCamera, {
-      invertY: true,
-      speed: 2
-    });
-
-    assert.deepEqual(changes, [
+        scope: "view",
+        patch: stored,
+        overrides: { grid: false, ...stored }
+      },
       {
-        scope: "camera",
-        patch: { invertY: true, speed: 2 },
-        overrides: { invertY: true, speed: 2 }
+        scope: "view",
+        patch: { tabs: { a: "3" } },
+        overrides: { grid: false, ...stored, tabs: { a: "3" } }
       }
     ]);
-    assert.equal(notified, 1);
+    assert.deepEqual(seen, [2, 2]);
   });
 
-  test("announces received overrides without writing them", () => {
-    const changes: PreferenceChange[] = [];
-    const preferences = new Preferences({
-      write: (change) => changes.push(change)
-    });
-    const seen: number[] = [];
-    preferences.watch(kCamera, (values) => seen.push(values.speed));
+  test("receive announces changed overrides without writing them", () => {
+    const { changes, seen, preferences } = record();
 
-    preferences.receive("camera", { speed: 2 });
+    preferences.receive("view", { speed: 2 });
+    preferences.receive("view", { speed: 2 });
+    preferences.receive("other", { speed: 3 });
 
     assert.deepEqual(seen, [2]);
     assert.deepEqual(changes, []);
+    assert.deepEqual([...preferences], [["view", { speed: 2 }], ["other", { speed: 3 }]]);
   });
 
-  test("reset writes every field back to its default in one change", () => {
-    const changes: PreferenceChange[] = [];
-    const preferences = new Preferences({
-      overrides: [["camera", { invertY: true, speed: 2 }]],
-      write: (change) => changes.push(change)
-    });
+  test("reset writes one field, then every field, back to its default", () => {
+    const { changes, preferences } = record({ grid: false, speed: 2 });
 
-    preferences.reset(kCamera);
+    preferences.reset(VIEW, "retired");
+    preferences.reset(VIEW, "grid");
+    preferences.reset(VIEW);
 
-    assert.deepEqual(preferences.values(kCamera), kCamera.defaults);
-    assert.equal(changes.length, 1);
-    assert.deepEqual(changes[0].overrides, {});
+    assert.deepEqual(changes, [
+      {
+        scope: "view",
+        patch: { grid: true },
+        overrides: { speed: 2 }
+      },
+      {
+        scope: "view",
+        patch: VIEW.defaults,
+        overrides: {}
+      }
+    ]);
+    assert.deepEqual(preferences.values(VIEW), VIEW.defaults);
     assert.deepEqual([...preferences], []);
   });
 
   test("replace writes the given overrides in place of the scope's, once", () => {
-    const changes: PreferenceChange[] = [];
-    const preferences = new Preferences({
-      overrides: [["camera", { invertY: true }]],
-      write: (change) => changes.push(change)
-    });
+    const { changes, preferences } = record({ grid: false });
 
-    preferences.replace(kCamera, { speed: 2 });
-    preferences.replace(kCamera, { speed: 2 });
+    preferences.replace(VIEW, { speed: 2 });
+    preferences.replace(VIEW, { speed: 2 });
 
-    assert.deepEqual(preferences.overrides("camera"), { speed: 2 });
-    assert.deepEqual(changes.map((change) => change.overrides), [
-      { speed: 2 }
+    assert.deepEqual(changes, [
+      {
+        scope: "view",
+        patch: { grid: true, speed: 2 },
+        overrides: { speed: 2 }
+      }
     ]);
+  });
+
+  test("a view shares values and writes, and its disposal drops only its own listeners", () => {
+    const { changes, seen, preferences } = record();
+    const view = preferences.view();
+    const calls: string[] = [];
+    function listener(
+      scope: string,
+      { speed }: PreferenceOverrides
+    ): void {
+      calls.push(`${scope} ${speed}`);
+    }
+    view.subscribe(listener);
+    const unsubscribe = preferences.subscribe(listener);
+
+    view.assign(VIEW, "speed", 2);
+    view.dispose();
+    view.subscribe(listener);
+    preferences.assign(VIEW, "speed", 3);
+    unsubscribe();
+    preferences.assign(VIEW, "speed", 4);
+
+    assert.deepEqual(calls, ["view 2", "view 2", "view 3"]);
+    assert.deepEqual(seen, [2, 3, 4]);
+    assert.equal(view.values(VIEW).speed, 4);
+    assert.equal(changes.length, 3);
   });
 });

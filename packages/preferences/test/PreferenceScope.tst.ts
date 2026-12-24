@@ -9,64 +9,36 @@ import {
   definePreferences,
   type PreferenceValues
 } from "#src/index.ts";
-
-// CONSTANTS
-const kView = definePreferences({
-  name: "view",
-  label: "View",
-  fields: {
-    grid: {
-      type: "boolean",
-      label: "Grid",
-      default: true
-    },
-    lighting: {
-      type: "enum",
-      label: "Lighting",
-      options: [
-        {
-          value: "day",
-          label: "Day"
-        },
-        {
-          value: "night",
-          label: "Night"
-        }
-      ],
-      default: "day"
-    },
-    frame: {
-      type: "chord",
-      label: "Frame",
-      default: []
-    }
-  }
-});
+import { VIEW } from "./helpers/scopes.ts";
 
 test("values take the type of their field", () => {
-  expect<PreferenceValues<typeof kView.fields>>().type.toBe<{
+  expect<PreferenceValues<typeof VIEW.fields>>().type.toBe<{
     readonly grid: boolean;
     readonly lighting: "day" | "night";
-    readonly frame: readonly string[];
+    readonly undo: readonly string[];
+    readonly speed: number;
+    readonly background: string | null;
+    readonly copy: readonly string[];
+    readonly forward: readonly string[];
+    readonly tabs: Readonly<Record<string, string>>;
   }>();
 });
 
 test("an enum default must be one of its options", () => {
+  const { lighting } = VIEW.fields;
+
+  expect(definePreferences).type.toBeCallableWith({
+    name: "view",
+    label: "View",
+    fields: {
+      lighting: { ...lighting, default: "night" }
+    }
+  });
   expect(definePreferences).type.not.toBeCallableWith({
     name: "view",
     label: "View",
     fields: {
-      lighting: {
-        type: "enum",
-        label: "Lighting",
-        options: [
-          {
-            value: "day",
-            label: "Day"
-          }
-        ],
-        default: "dusk"
-      }
+      lighting: { ...lighting, default: "dusk" }
     }
   });
 });
