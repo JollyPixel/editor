@@ -116,6 +116,29 @@ describe("CommandHistory refusal", () => {
       assert.deepEqual([...document.values.keys(), ...other.values.keys()], locked);
     }
   });
+
+  test("undo passes over the steps a listener undid or removed while it ran", () => {
+    for (const [react, expected] of [["undo", {}], ["removeScope", { a: 1, b: 1 }]] as const) {
+      const { history, document, refused } = setup();
+      document.set("a", 1);
+      document.set("b", 1);
+      document.set("c", 1);
+      document.applyRemote({ key: "c", value: 5 }, "alice");
+      document.applyRemote({ key: "c", value: undefined }, "alice");
+      let reacted = false;
+      history.on("skipped", () => {
+        if (!reacted) {
+          reacted = true;
+          history[react]("build");
+        }
+      });
+
+      history.undo("build");
+
+      assert.deepEqual(Object.fromEntries(document.values), expected, react);
+      assert.equal(refused.length, 1, react);
+    }
+  });
 });
 
 describe("CommandHistory receipts", () => {

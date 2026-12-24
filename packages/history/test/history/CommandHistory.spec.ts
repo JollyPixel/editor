@@ -104,6 +104,7 @@ describe("CommandHistory", () => {
     assert.deepEqual([history.undo("build"), history.redo("build")], [false, false]);
     document.set("c", 1);
     history.open("paint", "Inner").commit();
+    history.open("paint", "Inner").cancel();
     document.set("d", 2);
     step.commit();
     step.commit();

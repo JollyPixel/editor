@@ -65,4 +65,4 @@ Calls the source's `applyStep` with `basis` set for the change it emits.
 
 ### dispose(): void
 
-Stops following the source and drops every listener.
+Stops following the source: listeners hear nothing more.
