@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 
 // Import Third-party Dependencies
 import { readAssetArchive } from "@jolly-pixel/asset-server";
+import { STATE_DIRECTORY } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import { ARCHIVE_RETENTION_DAYS } from "#src/projects/api.ts";
@@ -156,6 +157,24 @@ describe("HostedArchives", () => {
     await projects.archives.purge();
     await projects.archives.purge();
     assert.deepEqual(forgotten, [kCastleId]);
+  });
+
+  test("purges in the background, logging what keeps it from reading the archives", async(t) => {
+    const logged = t.mock.method(console, "error", () => undefined);
+    await using harness = await ProjectsHarness.open({ castle: kCastleId });
+    await harness.projects.remove("castle");
+    pass(ARCHIVE_RETENTION_DAYS);
+
+    harness.projects.startPurge();
+    await harness.projects.archives[Symbol.asyncDispose]();
+    assert.deepEqual(harness.forgotten, [kCastleId]);
+
+    const archives = harness.folder.join(STATE_DIRECTORY, "archives");
+    await fs.rm(archives, { recursive: true });
+    await fs.writeFile(archives, "");
+    harness.projects.startPurge();
+    await harness.projects.archives[Symbol.asyncDispose]();
+    assert.equal(logged.mock.callCount(), 1);
   });
 
   test("exports an archived project without starting it, saying why one has no download", async() => {

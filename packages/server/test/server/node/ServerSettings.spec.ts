@@ -75,6 +75,7 @@ describe("ServerSettings", () => {
       const settings = ServerSettings.parse({ JOLLY_PROJECT: project });
       const { mount, state } = settings.hosting(kBase);
 
+      assert.equal(settings.hostsFolder, false);
       assert.equal(settings.projectRoot(kBase), root);
       assert.equal(state, path.join(root, ".jollypixel"));
       assert.deepEqual(mount.locate("/api/"), {
@@ -85,8 +86,10 @@ describe("ServerSettings", () => {
   });
 
   test("hosts the projects of JOLLY_PROJECTS under their slugs, its state beside them", () => {
-    const { mount, state } = ServerSettings.parse({ JOLLY_PROJECTS: "games" }).hosting(kBase);
+    const settings = ServerSettings.parse({ JOLLY_PROJECTS: "games" });
+    const { mount, state } = settings.hosting(kBase);
 
+    assert.equal(settings.hostsFolder, true);
     assert.equal(state, path.join(kBase, "games", ".jollypixel"));
     assert.deepEqual(mount.locate("/p/castle/api/"), {
       slug: "castle",

@@ -6,7 +6,10 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { MESSAGE_EVENT } from "@jolly-pixel/network";
+import {
+  MESSAGE_EVENT,
+  type PeerMetadata
+} from "@jolly-pixel/network";
 import type {
   Client,
   RoomRejectionEvent
@@ -21,10 +24,21 @@ import {
   AGENT_CHAT_HISTORY_LENGTH,
   AGENT_CHAT_SAY,
   AGENT_CHAT_TEXT_MAX_LENGTH,
+  AGENT_BRIDGE_TITLE_MAX_LENGTH,
+  parseAgentBridgeState,
+  parseAgentChatActivity,
   type AgentBridgeControl,
+  type AgentBridgeState,
+  type AgentChatActivity,
   type AgentChatCommand
 } from "#src/golem/chat.ts";
 import { AgentChatRefusedError } from "#src/golem/errors/AgentChatRefusedError.ts";
+import { AgentChatUnavailableError } from "#src/golem/errors/AgentChatUnavailableError.ts";
+import {
+  SHARES_URL_PATH,
+  createdShareReplySchema
+} from "#src/shares/api.ts";
+import { sendJson } from "../../helpers/requests.ts";
 import { serveBackend } from "../../helpers/serverBackend.ts";
 import { StudioClients } from "../../helpers/StudioClients.ts";
 
@@ -161,6 +175,74 @@ describe("AgentChatExtension", { timeout: kTimeoutMs }, () => {
       }
     ]);
     assert.deepEqual(strayed, []);
+  });
+
+  test("publishes a bridge's state and activity to its peers, refusing an invalid state", async() => {
+    await using backend = await serveBackend();
+    using clients = new StudioClients(backend);
+    const alice = await backend.signedIn("Alice");
+    const bridge = await joinChat(clients.holder((await clients.token(alice)).value));
+    const owner = await joinChat(clients.person(alice));
+    const state: AgentBridgeState = {
+      turn: "running",
+      tool: "asset_apply",
+      permissions: []
+    };
+    const activity: AgentChatActivity = {
+      label: "Building",
+      assetId: "map-overworld"
+    };
+    const published = Promise.withResolvers<void>();
+    function presence(): PeerMetadata | undefined {
+      return owner.room.peers.get(bridge.room.clientId ?? "")?.presence;
+    }
+    owner.room.on("peer-presence", () => {
+      if (parseAgentChatActivity(presence()) !== null) {
+        published.resolve();
+      }
+    });
+
+    assert.throws(
+      () => bridge.publishBridge({ ...state, tool: "x".repeat(AGENT_BRIDGE_TITLE_MAX_LENGTH + 1) }),
+      AgentChatRefusedError
+    );
+    bridge.publishBridge(state);
+    bridge.publishActivity(activity);
+    await published.promise;
+
+    assert.deepEqual(parseAgentBridgeState(presence()), state);
+    assert.deepEqual(parseAgentChatActivity(presence()), activity);
+    assert.equal(parseAgentBridgeState(undefined), null);
+  });
+
+  test("gives up a join that is refused, late or aborted, and a message once disposed", async() => {
+    await using backend = await serveBackend();
+    using clients = new StudioClients(backend);
+    const alice = await backend.signedIn("Alice");
+    const response = await sendJson(alice, new URL(SHARES_URL_PATH, backend.url), {
+      assetId: "map-overworld",
+      lifetime: "1d"
+    });
+    const { link } = createdShareReplySchema.parse(await response.json());
+    const reason = new Error("the studio closed");
+    const aborted = new AbortController();
+
+    await assert.rejects(joinChat(clients.holder(link.token)), AgentChatRefusedError);
+    await assert.rejects(
+      AgentChatClient.connect(clients.person(alice), { timeoutMs: 0 }),
+      AgentChatUnavailableError
+    );
+    const joining = AgentChatClient.connect(clients.person(alice), {
+      timeoutMs: kTimeoutMs,
+      signal: aborted.signal
+    });
+    aborted.abort(reason);
+    await assert.rejects(joining, reason);
+
+    const chat = await joinChat(clients.person(alice));
+    const said = chat.say("Hello");
+    chat[Symbol.dispose]();
+    await assert.rejects(said, /the chat was closed/);
   });
 
   test("refuses a message from a role that only reads, or longer than the text limit", async() => {

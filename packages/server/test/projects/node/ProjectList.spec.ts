@@ -157,6 +157,21 @@ describe("ProjectList", () => {
     assert.equal(await openList(folder).resolve("castle"), castle);
   });
 
+  test("discards a project by forgetting it, and reports a list it cannot read", async() => {
+    await using folder = await TempFolder.create();
+    const projects = openList(folder);
+    const castle = await folder.writeProject("castle");
+    await projects.add(castle);
+
+    await projects.discard("castle");
+    assert.deepEqual(await projects.list(), []);
+    await fs.access(castle);
+
+    await fs.rm(folder.join(kListFile));
+    await fs.mkdir(folder.join(kListFile));
+    await assert.rejects(projects.list(), { code: "EISDIR" });
+  });
+
   test("refuses a corrupt list file instead of replacing it", async() => {
     await using folder = await TempFolder.create();
     const file = await folder.write(kListFile, "{ not json");

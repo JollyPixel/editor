@@ -33,7 +33,8 @@ describe("AuditLog", () => {
     };
     for (const [assetType, eventType, eventData] of [
       ["settings", "settings.changed", change],
-      ["account", "account.removed", removed]
+      ["account", "account.removed", removed],
+      ["other", "other.event", {}]
     ] as const) {
       (await legacy.writer.append({
         assetType,

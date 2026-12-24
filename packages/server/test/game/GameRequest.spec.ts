@@ -31,6 +31,7 @@ describe("parseGameRequest", () => {
       ["", null],
       ["builds//r1/grass.png", null],
       ["builds/grass/r1", null],
+      ["builds/grass/r1/grass.png/more", null],
       ["scores", null]
     ] as const) {
       const { pathname, searchParams } = new URL(url, "http://game.invalid/");

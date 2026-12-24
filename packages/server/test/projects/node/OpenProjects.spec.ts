@@ -78,6 +78,16 @@ describe("OpenProjects", () => {
     assert.equal(lease.project, opened[0]);
   });
 
+  test("closes a project whose opening fails", async() => {
+    const { projects } = countingProjects(() => {
+      throw new Error("the disk is busy");
+    });
+
+    const opening = assert.rejects(projects.acquire("castle"), /the disk is busy/);
+    await projects.close("castle");
+    await opening;
+  });
+
   test("closes a project once it has had no lease for the idle delay", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const { projects, opened } = countingProjects();

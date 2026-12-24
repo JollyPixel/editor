@@ -56,6 +56,7 @@ describe("PreferenceScopes", () => {
       { name: "voxel-map", scopes: [kGrid], shared: [kStudio] }
     ]);
 
+    assert.deepEqual([...scopes], [kStudio, kGrid]);
     assert.deepEqual(scopes.readBy("voxel-map"), new Set(["studio", "grid"]));
     assert.deepEqual(scopes.readBy("unknown"), new Set(["studio"]));
     assert.throws(

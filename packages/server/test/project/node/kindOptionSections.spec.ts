@@ -98,6 +98,7 @@ describe("kindOptionSections", () => {
         default: "flat",
         labels: { smooth: "Smooth normals" }
       }))),
+      quality: z.optional(z.enum(["low"])),
       defaultSize: z.optional(z.object({
         x: z.int().check(z.gt(0), z.lt(200)),
         y: z.number().check(z.maximum(256))
@@ -119,6 +120,13 @@ describe("kindOptionSections", () => {
           { value: "smooth", label: "Smooth normals" }
         ],
         default: "flat"
+      },
+      {
+        type: "choice",
+        path: ["quality"],
+        label: "Quality",
+        options: [{ value: "low", label: "low" }],
+        default: undefined
       },
       {
         type: "vector2",

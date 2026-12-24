@@ -60,7 +60,7 @@ describe("JollyServer", () => {
     await assertFailure(await fetch(new URL("api/unknown", server.url)), 404, "not-found");
   });
 
-  test("answers a share link with the editor page, its base and launch first, until revoked", async() => {
+  test("answers a share link with the editor page, its base and launch first, else 404", async() => {
     await using server = await HostedServer.open({ single: true });
     const alice = await server.signedIn();
     const sharesUrl = new URL(SHARES_URL_PATH, server.url);
@@ -87,8 +87,12 @@ describe("JollyServer", () => {
     });
     assert.ok(rest.includes("./assets/index.js"));
 
+    const blockset = createdShareReplySchema.parse(await (await sendJson(alice, sharesUrl, {
+      assetId: "blockset-overworld",
+      lifetime: "1d"
+    })).json());
     await alice.fetch(new URL(link.id, sharesUrl), { method: "DELETE" });
-    for (const url of [pageUrl, new URL("unknown", pageUrl)]) {
+    for (const url of [pageUrl, new URL("unknown", pageUrl), new URL(blockset.link.token, pageUrl)]) {
       const refused = await fetch(url);
 
       assert.equal(refused.status, 404);
@@ -163,81 +167,6 @@ describe("JollyServer", () => {
     assert.match(
       await page.text(),
       /lacks the editors voxel-map and the kinds @jolly-pixel\/asset\.voxel-map$/
-    );
-  });
-});
-
-describe("JollyServer over a projects folder", () => {
-  test("serves each project of a folder under its slug", async() => {
-    await using server = await HostedServer.open({ projects: { castle: {}, forest: {} } });
-
-    const home = await fetch(server.url, { redirect: "manual" });
-    const bare = await fetch(new URL("p/castle?tab=map", server.url), { redirect: "manual" });
-    const upgrade = await requestUpgrade(server.projectUrl(DEFAULT_WEBSOCKET_PATH));
-    upgrade.socket.destroy();
-
-    assert.deepEqual([home.status, home.headers.get("location")], [302, "/projects/"]);
-    assert.deepEqual([bare.status, bare.headers.get("location")], [308, "/p/castle/?tab=map"]);
-    assert.equal(await (await fetch(server.projectUrl("/"))).text(), SHELL_HTML);
-    assert.equal(upgrade.statusCode, 101);
-    for (const [slug, status] of [["forest", 200], ["moon", 404]] as const) {
-      const manifest = await fetch(server.projectUrl(`/${PROJECT_MANIFEST_FILE}`, slug));
-
-      assert.equal(manifest.status, status, slug);
-    }
-  });
-
-  test("signs an account in once and lets it join another project in place", async() => {
-    await using server = await HostedServer.open({
-      projects: {
-        castle: {},
-        forest: {},
-        keep: { access: { join: "invite" } }
-      }
-    });
-    await server.signedIn("Alice");
-    const bob = await server.signedIn("Bob");
-    const [forest, keep] = ["forest", "keep"].map((slug) => bob.at(slug));
-
-    await assert.rejects(forest.me(), { code: "membership-required" });
-    const joined = await forest.join();
-    assert.ok(joined.status === "active");
-    assert.equal(joined.account.username, "Bob");
-    assert.equal((await forest.me())?.username, "Bob");
-    await assert.rejects(keep.join(), { code: "invitation-required" });
-  });
-
-  test("signs an account in at the root for the projects page", async() => {
-    await using server = await HostedServer.open();
-    await server.signedIn("Alice");
-    const visitor = server.rootVisitor();
-
-    assert.equal(await visitor.client.me(), null);
-    const account = await visitor.client.login("Alice", "correct horse");
-
-    assert.equal(account.username, "Alice");
-    assert.deepEqual(await visitor.client.me(), account);
-    assert.deepEqual((await server.listed(visitor)).projects.map(({ slug }) => slug), ["castle"]);
-  });
-
-  test("lets the first account claim a server without projects at the root", async() => {
-    await using server = await HostedServer.open({ projects: {} });
-    const alice = server.rootVisitor();
-
-    const { account, claimed, projects } = await server.listed();
-    assert.deepEqual([account, claimed, projects], [null, false, []]);
-    assert.equal((await alice.client.register("Alice", "correct horse")).status, "active");
-    assert.partialDeepStrictEqual(await server.listed(alice), {
-      account: {
-        username: "Alice",
-        owner: true
-      },
-      claimed: true
-    });
-    assert.equal((await sendJson(alice, server.projectsUrl, { slug: "moon" })).status, 201);
-    await assert.rejects(
-      server.rootVisitor().client.register("Bob", "correct horse"),
-      { code: "server-claimed" }
     );
   });
 });

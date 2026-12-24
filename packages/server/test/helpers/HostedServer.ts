@@ -53,6 +53,7 @@ export interface HostedServerOptions {
   projects?: Record<string, Record<string, unknown>>;
   files?: Record<string, unknown>;
   allowedHosts?: string[];
+  trustedSignInSecret?: string;
   /**
    * @default false
    */
@@ -64,7 +65,7 @@ export interface HostedServerOptions {
 }
 
 export interface HostedAccount extends Browser {
-  at(slug: string): AccountsClient;
+  at(slug: string, invitation?: string): AccountsClient;
 }
 
 export interface RootVisitor extends Pick<Browser, "fetch"> {
@@ -79,6 +80,7 @@ export class HostedServer implements AsyncDisposable {
       projects = { castle: {} },
       files = {},
       allowedHosts,
+      trustedSignInSecret,
       single = false,
       inMemory = true
     } = options;
@@ -117,6 +119,7 @@ export class HostedServer implements AsyncDisposable {
       allowedHosts,
       backend: {
         inMemory,
+        trustedSignInSecret,
         seed: await testSeed(),
         preferences: NO_SHELL_PREFERENCES
       }
@@ -127,7 +130,7 @@ export class HostedServer implements AsyncDisposable {
 
   readonly url: URL;
   readonly folder: TempFolder;
-  #server: JollyServer;
+  readonly studio: JollyServer;
   #single: boolean;
 
   constructor(
@@ -138,7 +141,7 @@ export class HostedServer implements AsyncDisposable {
   ) {
     this.folder = folder;
     this.url = url;
-    this.#server = server;
+    this.studio = server;
     this.#single = single;
   }
 
@@ -172,9 +175,10 @@ export class HostedServer implements AsyncDisposable {
 
     return {
       ...account,
-      at: (other) => new AccountsClient({
+      at: (other, invitation) => new AccountsClient({
         url: this.projectUrl(ACCOUNTS_URL_PATH, other),
-        fetch: account.fetch
+        fetch: account.fetch,
+        invitation
       })
     };
   }
@@ -198,7 +202,7 @@ export class HostedServer implements AsyncDisposable {
   }
 
   close(): Promise<void> {
-    return this.#server[Symbol.asyncDispose]();
+    return this.studio[Symbol.asyncDispose]();
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

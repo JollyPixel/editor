@@ -6,7 +6,10 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { Member } from "@jolly-pixel/accounts";
+import type {
+  AccountActivity,
+  Member
+} from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
 import { accountEntry } from "#src/audit/node/AuditEntry.ts";
@@ -107,6 +110,52 @@ describe("AuditFeed", () => {
     });
   });
 
+  test("keeps ids and tokens out of the account activity it shows", async() => {
+    using harness = await FeedHarness.open();
+    const actorId = "alice";
+    const account = {
+      actorId,
+      accountId: "bob",
+      username: "Bob"
+    };
+    const username = "Bob";
+    const activities = [
+      [
+        { type: "share-link-revoked", actorId, linkId: "secret", assetId: "map" },
+        { type: "share-link-revoked", asset: { id: "map", path: "map.voxelmap.json" } }
+      ],
+      [
+        { type: "agent-token-created", actorId, tokenId: "secret", name: "Builder" },
+        { type: "agent-token-created", name: "Builder" }
+      ],
+      [
+        { type: "invitation-revoked", actorId, invitationId: "secret", role: "member" },
+        { type: "invitation-revoked", role: "member" }
+      ],
+      [
+        { type: "registered", ...account, pending: true },
+        { type: "registered", username, pending: true }
+      ],
+      [
+        { type: "approved", ...account, role: "member" },
+        { type: "approved", username, role: "member" }
+      ],
+      [
+        { type: "role-changed", ...account, from: "member", to: "spectator" },
+        { type: "role-changed", username, from: "member", to: "spectator" }
+      ],
+      [{ type: "removed", ...account }, { type: "removed", username }]
+    ] satisfies [AccountActivity, object][];
+
+    for (const [activity, shown] of activities) {
+      harness.record(accountEntry(activity));
+      const [row] = harness.feed.page(ADMIN, { limit: 1 }).rows;
+
+      assert.ok(row.type === "account");
+      assert.deepEqual(row.activity, shown);
+    }
+  });
+
   test("points an edit run at its history versions only once both ends are kept apart", async() => {
     using harness = await FeedHarness.open();
     harness.edits("alice", "map", [0, 0], { from: 3, to: 9 });
@@ -130,6 +179,19 @@ describe("AuditFeed", () => {
       id: "bob"
     } as const;
     harness.edits("alice", "=cmd", [0, 1]);
+    harness.record({
+      type: "edits",
+      actor,
+      assetId: "gone",
+      count: 2,
+      from: at,
+      to: at,
+      versions: {
+        from: null,
+        to: null
+      },
+      summary: "2 blocks"
+    });
     harness.record(
       {
         type: "tag",
@@ -148,6 +210,26 @@ describe("AuditFeed", () => {
         action: "renamed",
         path: "new.bin",
         previousPath: "-old.bin"
+      },
+      {
+        type: "asset",
+        at,
+        actor,
+        assetId: "map",
+        action: "restored",
+        path: "map.voxelmap.json",
+        tag: "v1"
+      },
+      {
+        type: "asset",
+        at,
+        actor: {
+          type: "system",
+          source: "importer"
+        },
+        assetId: "map",
+        action: "created",
+        path: "map.voxelmap.json"
       },
       {
         type: "folder",
@@ -180,10 +262,24 @@ describe("AuditFeed", () => {
         "\"\"path\"\":\"\"map.voxelmap.json\"\"}}"
       ].join(",")}"`,
       `${bob},structure,folder moved,,maps -> levels`,
+      `${minutes[2]},${minutes[2]},importer,system,structure,asset created,map.voxelmap.json,`,
+      `${bob},structure,asset restored,map.voxelmap.json,v1`,
       `${bob},structure,asset renamed,new.bin,'-old.bin`,
       `${bob},structure,tag created,map.voxelmap.json,"v1: =HYPERLINK(""x""), done"`,
+      `${bob},edits,edits,gone,2 edits: 2 blocks`,
       `${minutes[0]},${minutes[1]},Alice,user,edits,edits,'=cmd.voxelmap.json,1 edit`,
       ""
     ].join("\r\n"));
+  });
+
+  test("exports every row, more than one read of the log holds", async() => {
+    using harness = await FeedHarness.open();
+    for (let minute = 0; minute < 501; minute++) {
+      harness.edits("alice", "map", [minute, minute]);
+    }
+
+    const csv = [...harness.feed.export(ADMIN, {})].join("");
+
+    assert.equal(new Set(csv.trimEnd().split("\r\n")).size, 1 + 501);
   });
 });

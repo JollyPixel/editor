@@ -119,7 +119,8 @@ describe("JollyServer projects", () => {
         castle: {},
         forest: { access: forest },
         keep: { access: { join: "invite", listed: true } },
-        cave: { access: { join: "request", description: "A hidden cave" } }
+        cave: { access: { join: "request", description: "A hidden cave" } },
+        draft: { id: undefined }
       }
     });
     await server.signedIn("Alice");

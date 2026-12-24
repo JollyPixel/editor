@@ -42,6 +42,10 @@ describe("ProjectSettings.replace", () => {
     assert.deepEqual(harness.policies, [CHANGED_SECTIONS.snapshot, CHANGED_SECTIONS.audit]);
     assert.partialDeepStrictEqual(reply, { ...CHANGED_SECTIONS, runtimeOptions });
     assert.deepEqual(harness.settings.sections(), { ...CHANGED_SECTIONS, runtimeOptions });
+    assert.deepEqual(
+      [project.physics, project.loop],
+      [CHANGED_SECTIONS.physics, CHANGED_SECTIONS.loop]
+    );
     assert.deepEqual(harness.audited().map(({ actor, change }) => [actor, change]), [
       { section: "kinds", ...kinds },
       ...([

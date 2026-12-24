@@ -46,6 +46,15 @@ describe("PlayerPage", () => {
     );
   });
 
+  test("writes the import map first in a page without a head", () => {
+    const page = PlayerPage.parse("<p>Loading</p>").withImports({ "./a.js": "./b.js" });
+
+    assert.equal(
+      page.toString(),
+      "<script type=\"importmap\">{\"imports\":{\"./a.js\":\"./b.js\"}}</script><p>Loading</p>"
+    );
+  });
+
   test("leaves a page without imports as it is", () => {
     const html = "<html><head></head></html>";
 

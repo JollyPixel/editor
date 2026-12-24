@@ -36,7 +36,7 @@ describe("ProjectFolder", () => {
     assert.deepEqual(await slugs(projects), ["castle", "forest"]);
   });
 
-  test("renames a project folder, refusing a taken name or one that cannot name a project", async() => {
+  test("renames and creates project folders, but never under a taken or unusable name", async() => {
     await using folder = await TempFolder.create();
     await folder.writeProject("castle");
     await folder.writeProject("forest");
@@ -46,6 +46,11 @@ describe("ProjectFolder", () => {
 
     for (const slug of ["fortress", "../moon"]) {
       await assert.rejects(projects.rename("forest", slug), ProjectFolderError, slug);
+      await assert.rejects(
+        projects.create(slug, () => assert.fail("nothing is created")),
+        ProjectFolderError,
+        slug
+      );
     }
     await assert.rejects(projects.rename("castle", "moon"), UnknownProjectError);
     assert.deepEqual(await slugs(projects), ["forest", "fortress"]);

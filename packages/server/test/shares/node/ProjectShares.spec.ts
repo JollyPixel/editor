@@ -56,6 +56,7 @@ describe("ProjectShares", () => {
       ...registration.account,
       role: "member"
     };
+    const records = new Set(kClosures.keys());
     const shares = new ProjectShares({
       realm,
       project: {
@@ -71,7 +72,7 @@ describe("ProjectShares", () => {
         }, "project.json")
       },
       catalog: {
-        record: (assetId) => (kClosures.has(assetId) ?
+        record: (assetId) => (records.has(assetId) ?
           { kind: new AssetKind("voxelmap") } :
           undefined),
         reachableFrom: (assetId) => kClosures.get(assetId) ?? new Set()
@@ -101,6 +102,10 @@ describe("ProjectShares", () => {
     assert.deepEqual(kRooms.filter((room) => shares.admits(guest, room)), kRooms.slice(0, 3));
     assert.equal(shares.scope(identity), null);
     assert.ok(kRooms.every((room) => shares.admits(identity, room)));
+
+    assert.deepEqual(shares.opened(link.token), { assetId: "map-1", kind: "voxelmap" });
+    records.delete("map-1");
+    assert.equal(shares.opened(link.token), null);
 
     shares.revoke(member, link.id);
     assert.deepEqual(kRooms.filter((room) => shares.admits(guest, room)), []);

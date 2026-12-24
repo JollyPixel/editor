@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { ShellPackages } from "#src/project/node/ShellPackages.ts";
+import { openTestProject } from "../../helpers/testProject.ts";
 
 // CONSTANTS
 const kLabels = {
@@ -41,6 +42,22 @@ const kShell = new ShellPackages({
 });
 
 describe("ShellPackages.missingFrom", () => {
+  test("offers the packages of the project a shell was compiled from", async() => {
+    const shell = ShellPackages.compiledFrom(await openTestProject());
+
+    const missing = shell.missingFrom({
+      editors: [],
+      kinds: []
+    });
+
+    assert.deepEqual(missing.map(({ adds }) => adds), ["voxel-map", "voxel-model"].map((name) => {
+      return {
+        editors: [`@jolly-pixel/editor.${name}`],
+        kinds: [`@jolly-pixel/asset.${name}`]
+      };
+    }));
+  });
+
   test("brings each missing editor with the kind packages of its kinds and their companions", () => {
     const missing = kShell.missingFrom({
       editors: [],
