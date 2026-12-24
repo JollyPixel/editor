@@ -13,60 +13,48 @@ import {
   SessionRenewal,
   type SessionRenewalOptions
 } from "../../src/accounts/SessionRenewal.ts";
+import { ALICE } from "../helpers/account.ts";
 
-// CONSTANTS
-const kAlice: Member = {
-  id: "alice-id",
-  username: "alice",
-  role: "default",
-  owner: false
-};
-const kBob: Member = {
-  ...kAlice,
-  id: "bob-id",
-  username: "bob"
-};
+function renewalProbe(
+  options: Partial<SessionRenewalOptions>
+) {
+  const outcomes: string[] = [];
+  const renewal = new SessionRenewal({
+    accountId: ALICE.id,
+    currentAccount: async() => null,
+    signIn: async() => ALICE,
+    reload: () => outcomes.push("reload"),
+    ...options
+  });
+  renewal.onRenewed(() => outcomes.push("renewed"));
+  renewal.onRenewed(() => assert.fail("unsubscribed"))();
 
-class RenewalProbe {
-  reloads = 0;
-  renewed = 0;
-  readonly renewal: SessionRenewal;
-
-  constructor(
-    options: Partial<SessionRenewalOptions>
-  ) {
-    this.renewal = new SessionRenewal({
-      accountId: kAlice.id,
-      currentAccount: async() => null,
-      signIn: async() => kAlice,
-      reload: () => {
-        this.reloads++;
-      },
-      ...options
-    });
-    this.renewal.onRenewed(() => {
-      this.renewed++;
-    });
-  }
+  return { renewal, outcomes };
 }
 
 describe("SessionRenewal", () => {
-  test("renews without asking to sign in when the session is valid again", async() => {
-    const probe = new RenewalProbe({
-      currentAccount: async() => kAlice,
-      signIn: () => assert.fail("asked to sign in")
-    });
+  test("renews the same account, and reloads for another or when the check fails", async() => {
+    const bob = { ...ALICE, id: "bob-id" };
+    for (const [name, options, outcome] of [
+      ["valid again", {
+        currentAccount: async() => ALICE,
+        signIn: () => assert.fail("asked to sign in")
+      }, "renewed"],
+      ["another account", { signIn: async() => bob }, "reload"],
+      ["offline", { currentAccount: () => Promise.reject(new Error("offline")) }, "reload"]
+    ] as const) {
+      const { renewal, outcomes } = renewalProbe(options);
 
-    await probe.renewal.renew();
+      await renewal.renew();
 
-    assert.equal(probe.renewed, 1);
-    assert.equal(probe.reloads, 0);
+      assert.deepEqual(outcomes, [outcome], name);
+    }
   });
 
   test("asks to sign in once for refusals that arrive while it is renewing", async() => {
     const signedIn = Promise.withResolvers<Member>();
     let signIns = 0;
-    const probe = new RenewalProbe({
+    const { renewal, outcomes } = renewalProbe({
       signIn: () => {
         signIns++;
 
@@ -74,30 +62,13 @@ describe("SessionRenewal", () => {
       }
     });
 
-    const first = probe.renewal.renew();
-    const second = probe.renewal.renew();
-    signedIn.resolve(kAlice);
-    await Promise.all([first, second]);
-    await probe.renewal.renew();
+    const refusals = [renewal.renew(), renewal.renew()];
+    signedIn.resolve(ALICE);
+    await Promise.all(refusals);
+    assert.equal(signIns, 1);
+    await renewal.renew();
 
     assert.equal(signIns, 2);
-    assert.equal(probe.renewed, 2);
-  });
-
-  test("reloads when another account signs in or the account check fails", async() => {
-    const other = new RenewalProbe({
-      signIn: async() => kBob
-    });
-    const offline = new RenewalProbe({
-      currentAccount: () => Promise.reject(new Error("offline"))
-    });
-
-    await other.renewal.renew();
-    await offline.renewal.renew();
-
-    assert.deepEqual(
-      [other.reloads, other.renewed, offline.reloads, offline.renewed],
-      [1, 0, 1, 0]
-    );
+    assert.deepEqual(outcomes, ["renewed", "renewed"]);
   });
 });

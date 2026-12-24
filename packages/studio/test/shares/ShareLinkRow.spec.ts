@@ -5,76 +5,60 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { ShareLink } from "@jolly-pixel/accounts";
-
 // Import Internal Dependencies
-import {
-  ShareLinkRow,
-  type ShareLinkLookups
-} from "../../src/shares/ShareLinkRow.ts";
-
-// CONSTANTS
-const kLookups: ShareLinkLookups = {
-  asset: (assetId) => (assetId === "map-1" ?
-    {
-      path: "maps/overworld.voxelmap.json",
-      kind: "voxelmap"
-    } :
-    undefined),
-  username: (accountId) => (accountId === "alice" ? "Alice" : undefined),
-  baseUrl: "http://studio.local/projects/demo/"
-};
-
-function link(
-  overrides: Partial<ShareLink>
-): ShareLink {
-  return {
-    id: "link-1",
-    token: "token-1",
-    assetId: "map-1",
-    createdBy: "alice",
-    createdAt: Date.UTC(2026, 9, 11, 12),
-    expiresAt: null,
-    ...overrides
-  };
-}
+import { ShareLinkRow } from "../../src/shares/ShareLinkRow.ts";
 
 describe("ShareLinkRow", () => {
-  test("names the asset and creator and builds the view URL against the studio base", () => {
-    const row = new ShareLinkRow(link({
-      expiresAt: Date.UTC(2026, 9, 18, 12)
-    }), kLookups);
-
-    assert.deepEqual({ ...row }, {
-      id: "link-1",
-      asset: "maps/overworld.voxelmap.json",
-      kind: "voxelmap",
-      url: "http://studio.local/projects/demo/view/token-1",
-      creator: "Alice",
-      created: "Oct 11, 2026",
-      expires: "Expires Oct 18, 2026"
-    });
-  });
-
-  test("still describes a link whose asset or creator is gone", () => {
-    const row = new ShareLinkRow(link({
-      assetId: "deleted",
-      createdBy: "bob"
-    }), kLookups);
-
-    assert.deepEqual(
-      [row.asset, row.kind, row.creator, row.expires],
-      ["Deleted asset", null, "a removed account", "Never expires"]
-    );
-  });
-
-  test("lists the newest link first", () => {
+  test("lists the newest link first, even when its asset or creator is gone", () => {
     const rows = ShareLinkRow.newestFirst([
-      link({ id: "old", createdAt: 1 }),
-      link({ id: "new", createdAt: 2 })
-    ], kLookups);
+      {
+        id: "old",
+        token: "token-1",
+        assetId: "map-1",
+        createdBy: "alice",
+        createdAt: Date.UTC(2026, 9, 11, 12),
+        expiresAt: Date.UTC(2026, 9, 18, 12)
+      },
+      {
+        id: "new",
+        token: "token-2",
+        assetId: "deleted",
+        createdBy: "bob",
+        createdAt: Date.UTC(2026, 9, 12, 12),
+        expiresAt: null
+      }
+    ], {
+      asset: (assetId) => (assetId === "map-1" ?
+        {
+          path: "maps/overworld.voxelmap.json",
+          kind: "voxelmap"
+        } :
+        undefined),
+      username: (accountId) => (accountId === "alice" ? "Alice" : undefined),
+      baseUrl: "http://studio.local/projects/demo/"
+    });
 
-    assert.deepEqual(rows.map((row) => row.id), ["new", "old"]);
+    assert.deepEqual(rows.map((row) => {
+      return { ...row };
+    }), [
+      {
+        id: "new",
+        asset: "Deleted asset",
+        kind: null,
+        url: "http://studio.local/projects/demo/view/token-2",
+        creator: "a removed account",
+        created: "Oct 12, 2026",
+        expires: "Never expires"
+      },
+      {
+        id: "old",
+        asset: "maps/overworld.voxelmap.json",
+        kind: "voxelmap",
+        url: "http://studio.local/projects/demo/view/token-1",
+        creator: "Alice",
+        created: "Oct 11, 2026",
+        expires: "Expires Oct 18, 2026"
+      }
+    ]);
   });
 });

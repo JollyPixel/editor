@@ -1,84 +1,116 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import {
   binaryAssetKind,
   createAssetBackend,
   textureAssetKind,
-  type AssetBackend,
   type AssetKindHandler,
   type BinaryAssetState
 } from "@jolly-pixel/asset-server";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import * as EventStore from "@jolly-pixel/event-store";
+import type {
+  GameSection,
+  PlayerBundle
+} from "@jolly-pixel/server";
+
+// Import Internal Dependencies
+import { OfflinePlayClient } from "../../src/play/offline/OfflinePlayClient.ts";
+import { OfflinePlayHost } from "../../src/play/offline/OfflinePlayHost.ts";
+import { MOON_SETTINGS } from "./gameSettings.ts";
 
 // CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "offline"
+const kSceneKind: AssetKindHandler<BinaryAssetState> = {
+  ...binaryAssetKind,
+  kind: "scene",
+  extensions: {
+    ".scene.json": "application/json"
+  }
+};
+const kScriptKind: AssetKindHandler<BinaryAssetState> = {
+  ...binaryAssetKind,
+  kind: "script",
+  extensions: {
+    ".ts": "text/plain"
+  },
+  build: {
+    type: "text/javascript",
+    build: async({ bytes }) => {
+      if (new TextDecoder().decode(bytes).includes("lodash")) {
+        throw new Error("\"lodash\" cannot be imported");
+      }
+
+      return bytes;
+    }
+  }
 };
 
-export interface OfflineGame extends AsyncDisposable {
-  readonly backend: AssetBackend;
-  create(path: string, content: string): Promise<string>;
-  revision(assetId: string): string;
-}
+let sessions = 0;
 
-function scriptKind(): AssetKindHandler<BinaryAssetState> {
+async function builtPlayer(): Promise<PlayerBundle> {
   return {
-    ...binaryAssetKind,
-    kind: "script",
-    extensions: {
-      ".ts": "text/plain"
-    },
-    build: {
-      type: "text/javascript",
-      build: (state) => (
-        new TextDecoder().decode(state.bytes).includes("lodash") ?
-          Promise.reject(new Error("\"lodash\" cannot be imported")) :
-          Promise.resolve(state.bytes)
-      )
-    }
+    page: "<script type=\"module\" src=\"../assets/play.js\"></script>",
+    files: new Map([
+      ["assets/play.js", new TextEncoder().encode("play()")]
+    ])
   };
 }
 
-export async function offlineGame(): Promise<OfflineGame> {
+export async function offlineGame(
+  player: () => Promise<PlayerBundle> = builtPlayer
+) {
+  const offline = `offline-play-${++sessions}`;
   const eventStore = EventStore.persistence.memory();
   const backend = await createAssetBackend({
     source: new MemoryAssetSource(),
     eventStore,
-    handlers: [
-      textureAssetKind(),
-      {
-        ...binaryAssetKind,
-        kind: "scene",
-        extensions: { ".scene.json": "application/json" }
-      },
-      scriptKind()
-    ],
+    handlers: [textureAssetKind(), kSceneKind, kScriptKind],
     reconcile: {
       watch: false
     }
   });
+  const game: GameSection = { start: null };
+  const stop = new OfflinePlayHost({
+    backend,
+    settings: { game, ...MOON_SETTINGS },
+    page: async() => "<html><head></head><body></body></html>",
+    player
+  }).serve(offline);
+  const client = new OfflinePlayClient(offline);
 
   return {
-    backend,
-    async create(path, content) {
+    offline,
+    game,
+    stop,
+    request: (path: string) => client.request(path),
+    async create(
+      path: string,
+      content = "{}"
+    ): Promise<string> {
       const created = await backend.writer.create({
         path,
         data: new TextEncoder().encode(content),
-        actor: kActor
+        actor: {
+          type: "user",
+          id: "offline"
+        }
       });
 
       return created.unwrap().assetId;
     },
-    revision(assetId) {
+    revision(
+      assetId: string
+    ): string {
       const revision = backend.catalog.record(assetId)?.revision;
-      if (revision === undefined) {
-        throw new Error(`"${assetId}" has no revision`);
-      }
+      assert.ok(revision);
 
       return revision;
     },
     async [Symbol.asyncDispose]() {
+      client.close();
+      stop();
       await backend.close();
       eventStore.close();
     }

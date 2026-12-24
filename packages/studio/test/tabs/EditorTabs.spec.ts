@@ -5,239 +5,193 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 // Import Internal Dependencies
 import { HOME_TAB_ID } from "../../src/tabs/EditorTabs.ts";
+import { frame } from "../helpers/editorFrames.ts";
 import {
   disposeHarness,
   harness,
   MAP_TAB,
   MODEL_TAB,
-  OTHER_TAB
+  OTHER_TAB,
+  tabItem
 } from "../helpers/editorTabs.ts";
 
 afterEach(disposeHarness);
 
 describe("EditorTabs", () => {
-  test("opens a tab with its frame and activates it", async() => {
-    const { tabs, strip, itemValues, findFrame, visibleFrames } = harness();
+  test("starts on the home tab it was given, which cannot close or move", () => {
+    const { tabs, strip, home, homeTab } = harness();
 
-    assert.equal(await tabs.open(MAP_TAB), true);
-
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-1"]);
-    assert.equal(strip.value, "map-1");
-    assert.equal(tabs.active, "map-1");
-    assert.ok(findFrame("map-1").src.endsWith(MAP_TAB.url));
-    assert.equal(findFrame("map-1").title, MAP_TAB.label);
-    assert.equal(visibleFrames().length, 1);
+    assert.equal(tabs.close(HOME_TAB_ID), false);
+    assert.equal(tabs.move(HOME_TAB_ID, 2), false);
+    assert.equal(strip.firstElementChild, homeTab);
+    assert.deepEqual([tabs.active, strip.value], [HOME_TAB_ID, HOME_TAB_ID]);
+    assert.equal(home.hidden, false);
+    assert.deepEqual(tabs.ids(), []);
   });
 
-  test("focuses an already open tab instead of duplicating it", async() => {
-    const { tabs, itemValues, findFrame } = harness();
-    await tabs.open(MAP_TAB);
+  test("opens a tab with its frame, and focuses it instead of opening it twice", async() => {
+    const { tabs, strip, home, items, loaded, shown } = harness();
+
+    assert.equal(await tabs.open(MAP_TAB), true);
+    assert.deepEqual([tabs.active, strip.value], ["map-1", "map-1"]);
+    assert.ok(frame().src.endsWith(MAP_TAB.url));
+    assert.equal(frame().title, MAP_TAB.label);
+    assert.equal(home.hidden, true);
     await tabs.open(MODEL_TAB);
-
-    assert.equal(tabs.active, "model-1");
-    assert.equal(findFrame("map-1").hidden, true);
-
+    assert.deepEqual(shown(), ["model-1"]);
     assert.equal(await tabs.open(MAP_TAB), true);
 
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-1", "model-1"]);
+    assert.deepEqual(items(), [HOME_TAB_ID, "map-1", "model-1"]);
     assert.equal(tabs.active, "map-1");
-    assert.equal(findFrame("map-1").hidden, false);
-    assert.equal(findFrame("model-1").hidden, true);
+    assert.deepEqual([loaded(), shown()], [["map-1", "model-1"], ["map-1"]]);
   });
 
-  test("closes a tab and focuses the most recently activated one", async() => {
-    const { tabs, itemValues, frames } = harness();
+  test("opens a tab in the background without loading its frame", async() => {
+    const { tabs, items, loaded, shown } = harness();
+    await tabs.open(MAP_TAB);
+
+    assert.equal(await tabs.open(MODEL_TAB, { focus: false }), true);
+
+    assert.deepEqual(items(), [HOME_TAB_ID, "map-1", "model-1"]);
+    assert.equal(tabs.active, "map-1");
+    assert.deepEqual(loaded(), ["map-1"]);
+    tabs.focus("model-1");
+    assert.deepEqual(shown(), ["model-1"]);
+  });
+
+  test("closing the active tab returns to the one activated before it, home included", async() => {
+    const { tabs, strip, home, items, loaded } = harness();
     await tabs.open(MAP_TAB);
     await tabs.open(MODEL_TAB);
     await tabs.open(OTHER_TAB);
     tabs.focus("model-1");
 
     assert.equal(tabs.close("model-1"), true);
-
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-1", "map-2"]);
-    assert.equal(frames.querySelectorAll("iframe").length, 2);
-    assert.equal(tabs.active, "map-2");
     assert.equal(tabs.close("model-1"), false);
-  });
+    assert.equal(tabs.active, "map-2");
+    assert.deepEqual(items(), [HOME_TAB_ID, "map-1", "map-2"]);
+    assert.deepEqual(loaded(), ["map-1", "map-2"]);
 
-  test("closing an inactive tab keeps the active one", async() => {
-    const { tabs, strip } = harness();
-    await tabs.open(MAP_TAB);
+    tabs.close("map-1");
+    assert.deepEqual([tabs.active, strip.value], ["map-2", "map-2"]);
+
+    tabs.focus(HOME_TAB_ID);
     await tabs.open(MODEL_TAB);
-
-    tabs.close("map-1");
-
-    assert.equal(tabs.active, "model-1");
-    assert.equal(strip.value, "model-1");
-  });
-
-  test("starts on the home tab it was given, which cannot close", () => {
-    const { tabs, strip, home, homeTab } = harness();
-
-    assert.equal(strip.firstElementChild, homeTab);
+    tabs.close("model-1");
     assert.equal(tabs.active, HOME_TAB_ID);
-    assert.equal(strip.value, HOME_TAB_ID);
-    assert.equal(home.hidden, false);
-    assert.equal(tabs.close(HOME_TAB_ID), false);
-    assert.equal(strip.firstElementChild, homeTab);
-    assert.deepEqual(tabs.ids(), []);
-  });
+    assert.deepEqual(tabs.ids(), ["map-2"]);
 
-  test("returns to home when the last tab closes", async() => {
-    const { tabs, strip, home } = harness();
-    await tabs.open(MAP_TAB);
-    assert.equal(home.hidden, true);
-
-    tabs.close("map-1");
-
-    assert.equal(tabs.active, HOME_TAB_ID);
-    assert.equal(strip.value, HOME_TAB_ID);
+    tabs.focus("map-2");
+    tabs.close("map-2");
+    assert.deepEqual([tabs.active, strip.value], [HOME_TAB_ID, HOME_TAB_ID]);
     assert.equal(home.hidden, false);
     assert.equal(tabs.size, 0);
   });
 
-  test("returns to home when it was activated after the other open tabs", async() => {
-    const { tabs, home } = harness();
-    await tabs.open(MAP_TAB);
-    tabs.focus(HOME_TAB_ID);
-    await tabs.open(MODEL_TAB);
-
-    tabs.close("model-1");
-
-    assert.equal(tabs.active, HOME_TAB_ID);
-    assert.equal(home.hidden, false);
-    assert.deepEqual(tabs.ids(), ["map-1"]);
-  });
-
   test("focusing home hides every frame and keeps them open", async() => {
-    const { tabs, home, visibleFrames } = harness();
+    const { tabs, home, loaded, shown } = harness();
     await tabs.open(MAP_TAB);
 
     assert.equal(tabs.focus(HOME_TAB_ID), true);
 
     assert.equal(home.hidden, false);
-    assert.deepEqual(visibleFrames(), []);
-    assert.equal(tabs.size, 1);
+    assert.deepEqual([loaded(), shown()], [["map-1"], []]);
   });
 
-  test("moves a tab on the strip's reorder event and keeps home first", async() => {
-    const { tabs, strip, itemValues } = harness();
+  test("follows the strip's change, reorder and close events, home staying first", async() => {
+    const { tabs, items, emit } = harness();
     await tabs.open(MAP_TAB);
     await tabs.open(MODEL_TAB);
     await tabs.open(OTHER_TAB);
 
-    strip.dispatchEvent(new CustomEvent("jolly-tab-reorder", {
-      detail: {
-        value: "map-2",
-        index: 1
-      }
-    }));
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-2", "map-1", "model-1"]);
-    assert.deepEqual(tabs.ids(), ["map-2", "map-1", "model-1"]);
-
-    assert.equal(tabs.move("map-2", 3), true);
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-1", "model-1", "map-2"]);
-
-    assert.equal(tabs.move("map-1", 0), true);
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-1", "model-1", "map-2"]);
-    assert.equal(tabs.move(HOME_TAB_ID, 2), false);
-  });
-
-  test("gives an editor tab its icon", async() => {
-    const { tabs, strip } = harness();
-    await tabs.open({
-      ...MAP_TAB,
-      icon: "kind:voxelmap"
-    });
-
-    assert.equal(Reflect.get(strip.children[1], "icon"), "kind:voxelmap");
-  });
-
-  test("gives an editor tab its tooltip", async() => {
-    const { tabs, strip } = harness();
-    await tabs.open({
-      ...MAP_TAB,
-      tooltip: "maps/overworld.voxelmap.json"
-    });
-    await tabs.open(MODEL_TAB);
-
-    assert.equal(
-      Reflect.get(strip.children[1], "tooltip"),
-      "maps/overworld.voxelmap.json"
-    );
-    assert.equal(Reflect.get(strip.children[2], "tooltip"), "");
-  });
-
-  test("follows the strip's change and close events", async() => {
-    const { tabs, strip } = harness();
-    await tabs.open(MAP_TAB);
-    await tabs.open(MODEL_TAB);
-
-    strip.dispatchEvent(new CustomEvent("jolly-tab-change", {
-      detail: { value: "map-1" }
-    }));
+    emit("jolly-tab-change", { value: "map-1" });
     assert.equal(tabs.active, "map-1");
-
-    strip.dispatchEvent(new CustomEvent("jolly-tab-close", {
-      detail: { value: "map-1" }
-    }));
-    assert.deepEqual(tabs.ids(), ["model-1"]);
+    emit("jolly-tab-reorder", { value: "map-2", index: 1 });
+    assert.deepEqual(items(), [HOME_TAB_ID, "map-2", "map-1", "model-1"]);
+    assert.deepEqual(tabs.ids(), ["map-2", "map-1", "model-1"]);
+    assert.equal(tabs.move("map-2", 3), true);
+    assert.equal(tabs.move("map-1", 0), true);
+    assert.deepEqual(items(), [HOME_TAB_ID, "map-1", "model-1", "map-2"]);
+    emit("jolly-tab-close", { value: "map-1" });
+    assert.deepEqual(tabs.ids(), ["model-1", "map-2"]);
   });
 
-  test("relabels an open tab", async() => {
-    const { tabs, strip, findFrame } = harness();
-    await tabs.open({
+  test("shows a tab's icon and tooltip, and relabels it", async() => {
+    const { tabs } = harness();
+    const tab = {
       ...MAP_TAB,
+      icon: "kind:voxelmap",
       tooltip: "maps/overworld.voxelmap.json"
-    });
-
-    assert.equal(tabs.relabel("map-1", {
+    } as const;
+    const title = {
       label: "renamed",
       tooltip: "maps/renamed.voxelmap.json"
-    }), true);
-    assert.equal(tabs.relabel("missing", { label: "x" }), false);
+    };
+    await tabs.open(tab);
+    await tabs.open(MODEL_TAB);
+    const item = tabItem("map-1");
 
-    const item = strip.children[1];
-    assert.equal(Reflect.get(item, "label"), "renamed");
-    assert.equal(Reflect.get(item, "tooltip"), "maps/renamed.voxelmap.json");
-    assert.equal(findFrame("map-1").title, "renamed");
-    assert.deepEqual(tabs.list(), [
-      {
-        ...MAP_TAB,
-        label: "renamed",
-        tooltip: "maps/renamed.voxelmap.json"
-      }
-    ]);
-
+    assert.deepEqual([item.icon, item.tooltip], [tab.icon, tab.tooltip]);
+    assert.equal(tabItem("model-1").tooltip, "");
+    assert.equal(tabs.relabel("map-1", title), true);
+    assert.equal(tabs.relabel("missing", title), false);
+    assert.deepEqual([item.label, item.tooltip], [title.label, title.tooltip]);
+    assert.equal(frame().title, "renamed");
+    assert.deepEqual(tabs.list(), [{ ...tab, ...title }, MODEL_TAB]);
     tabs.relabel("map-1", { label: "plain" });
-    assert.equal(Reflect.get(item, "tooltip"), "");
+    assert.equal(item.tooltip, "");
   });
 
-  test("opens a tab in the background without loading its frame", async() => {
-    const { tabs, frames, itemValues, findFrame } = harness();
+  test("reloads the active frame and defers an inactive one", async() => {
+    const { tabs, loaded, shown } = harness();
     await tabs.open(MAP_TAB);
+    await tabs.open(MODEL_TAB);
+    const model = document.querySelector("iframe[src*='model-1']");
 
-    assert.equal(await tabs.open(MODEL_TAB, { focus: false }), true);
+    assert.equal(tabs.reload("model-1"), true);
+    assert.equal(tabs.reload("map-1"), true);
+    assert.equal(tabs.reload("missing"), false);
 
-    assert.deepEqual(itemValues(), [HOME_TAB_ID, "map-1", "model-1"]);
-    assert.equal(tabs.active, "map-1");
-    assert.equal(frames.querySelectorAll("iframe").length, 1);
-
-    tabs.focus("model-1");
-
-    assert.equal(findFrame("model-1").hidden, false);
-    assert.equal(findFrame("map-1").hidden, true);
+    assert.deepEqual([loaded(), shown()], [["model-1"], ["model-1"]]);
+    assert.notEqual(frame(), model);
+    tabs.focus("map-1");
+    assert.deepEqual(shown(), ["map-1"]);
   });
 
-  test("reports each open, focus, move and close", async() => {
-    let changes = 0;
-    const { tabs } = harness({
-      onChange: () => {
-        changes++;
+  test("asks before the strip closes a tab marked unsaved", async() => {
+    const answers = [false, true];
+    const asked: string[] = [];
+    const { tabs, emit } = harness({
+      confirmClose: async(tab) => {
+        asked.push(tab.id);
+
+        return answers.shift() ?? true;
       }
+    });
+    await tabs.open(MAP_TAB);
+    await tabs.open(MODEL_TAB);
+    tabs.markUnsaved("map-1", true);
+
+    for (const [value, left] of [
+      ["map-1", ["map-1", "model-1"]],
+      ["map-1", ["model-1"]],
+      ["model-1", []]
+    ] as const) {
+      emit("jolly-tab-close", { value });
+      await setImmediate();
+      assert.deepEqual(tabs.ids(), left);
+    }
+    assert.deepEqual(asked, ["map-1", "map-1"]);
+  });
+
+  test("reports each open, focus, move and close, and nothing once disposed", async() => {
+    let changes = 0;
+    const { tabs, items, loaded, emit } = harness({
+      onChange: () => changes++
     });
 
     await tabs.open(MAP_TAB);
@@ -246,50 +200,54 @@ describe("EditorTabs", () => {
     tabs.move("model-1", 1);
     tabs.close("map-1");
     tabs.relabel("model-1", { label: "renamed" });
-
     assert.equal(changes, 5);
-  });
 
-  test("reloads the active frame and defers an inactive one", async() => {
-    const { tabs, frames, findFrame } = harness();
-    await tabs.open(MAP_TAB);
-    await tabs.open(MODEL_TAB);
-    const model = findFrame("model-1");
-
-    assert.equal(tabs.reload("model-1"), true);
-    assert.equal(tabs.reload("map-1"), true);
-    assert.equal(tabs.reload("missing"), false);
-
-    assert.notEqual(findFrame("model-1"), model);
-    assert.equal(findFrame("model-1").hidden, false);
-    assert.equal(frames.querySelectorAll("iframe").length, 1);
-
-    tabs.focus("map-1");
-
-    assert.equal(frames.querySelectorAll("iframe").length, 2);
-    assert.equal(findFrame("map-1").hidden, false);
-  });
-
-  test("dispose removes every tab, reports no change and stops listening", async() => {
-    let changes = 0;
-    const { tabs, strip, frames } = harness({
-      onChange: () => {
-        changes++;
-      }
-    });
-    await tabs.open(MAP_TAB);
-    await tabs.open(MODEL_TAB);
+    tabs.focus("model-1");
     changes = 0;
-
     tabs.dispose();
-    strip.dispatchEvent(new CustomEvent("jolly-tab-change", {
-      detail: { value: HOME_TAB_ID }
-    }));
-
+    emit("jolly-tab-change", { value: HOME_TAB_ID });
     assert.equal(changes, 0);
-    assert.equal(tabs.size, 0);
-    assert.equal(strip.children.length, 0);
-    assert.equal(frames.children.length, 0);
+    assert.deepEqual([tabs.size, items(), loaded()], [0, [], []]);
     assert.equal(tabs.active, HOME_TAB_ID);
+  });
+});
+
+describe("EditorTabs status", () => {
+  test("is busy from the frame's creation until its editor is ready", async() => {
+    const { tabs } = harness();
+    function statuses(): string[] {
+      return ["map-1", "model-1"].map((id) => tabItem(id).status);
+    }
+
+    await tabs.open(MAP_TAB);
+    await tabs.open(MODEL_TAB, { focus: false });
+    assert.deepEqual(statuses(), ["busy", "idle"]);
+    tabs.markState("map-1", "ready");
+    tabs.focus("model-1");
+    tabs.focus("map-1");
+    assert.deepEqual(statuses(), ["idle", "busy"]);
+    tabs.markState("model-1", "failed");
+    assert.deepEqual(statuses(), ["idle", "failed"]);
+    tabs.reload("model-1");
+    tabs.reload("map-1");
+    assert.deepEqual(statuses(), ["busy", "idle"]);
+  });
+
+  test("untilIdle waits until no tab is busy", async() => {
+    const { tabs } = harness();
+    await tabs.untilIdle();
+    await tabs.open(MAP_TAB);
+    await tabs.open(MODEL_TAB);
+    let idle = false;
+    void tabs.untilIdle().then(() => {
+      idle = true;
+    });
+
+    tabs.markState("map-1", "ready");
+    await Promise.resolve();
+    assert.equal(idle, false);
+    tabs.close("model-1");
+    await Promise.resolve();
+    assert.equal(idle, true);
   });
 });

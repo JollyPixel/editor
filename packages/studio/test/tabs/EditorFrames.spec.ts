@@ -9,11 +9,8 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   parseLaunchMessage,
-  type LaunchIdentity,
-  type ShellCommand
+  type LaunchIdentity
 } from "@jolly-pixel/editor.host";
-import { RUNTIME_PREFERENCES } from "@jolly-pixel/editor.host/preferences";
-import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
 import {
@@ -21,94 +18,65 @@ import {
   editorFrames,
   frame,
   FRAME_ORIGIN,
+  launchFrame,
   postFrom,
-  recordPosts,
-  scope
+  postFromFrame,
+  recordPosts
 } from "../helpers/editorFrames.ts";
 import { MAP_TAB } from "../helpers/editorTabs.ts";
 
-afterEach(disposeFrames);
+afterEach(() => {
+  disposeFrames();
+  document.head.replaceChildren();
+});
 
 describe("EditorFrames", () => {
   test("answers its own frame's ready message with the launch and the page appearance", () => {
-    scope();
-    editorFrames().show(MAP_TAB);
-    const posted = recordPosts(frame());
+    const scope = document.createElement("jolly-scope");
+    scope.setAttribute("theme", "dark");
+    scope.setAttribute("density", "comfortable");
+    document.body.append(scope);
+    const frames = editorFrames();
+    frames.show(MAP_TAB);
+    const posted = recordPosts();
 
     postFrom(window, { type: "jolly-ready" });
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
+    launchFrame();
 
-    assert.deepEqual(
-      posted.map(([message, origin]) => {
-        const launchMessage = parseLaunchMessage(message);
-        assert.ok(launchMessage);
-        const { ports, ...launch } = launchMessage;
-
-        return [launch, Object.keys(ports), origin];
-      }),
-      [
-        [
-          {
-            type: "jolly-launch",
-            target: "map-1",
-            appearance: { theme: "dark", density: "comfortable" },
-            identity: null,
-            socket: `${FRAME_ORIGIN}/ws-sync`,
-            preferences: {},
-            project: {
-              layers: {
-                render: [],
-                collision: []
-              },
-              runtimeOptions: {}
-            },
-            visible: true
-          },
-          ["catalog"],
-          FRAME_ORIGIN
-        ]
-      ]
-    );
+    assert.equal(posted.length, 1);
+    const { ports, ...launch } = parseLaunchMessage(posted[0]) ?? assert.fail("no launch");
+    assert.deepEqual(Object.keys(ports), ["catalog"]);
+    assert.deepEqual(launch, {
+      type: "jolly-launch",
+      target: "map-1",
+      appearance: { theme: "dark", density: "comfortable" },
+      identity: null,
+      socket: `${FRAME_ORIGIN}/ws-sync`,
+      preferences: {},
+      project: {
+        layers: {
+          render: [],
+          collision: []
+        },
+        runtimeOptions: {}
+      },
+      visible: true
+    });
+    assert.equal(frame().allow, "keyboard-map");
+    frames.dispose();
+    assert.equal(document.querySelector("iframe"), null);
   });
 
   test("launches with the sync socket of the project the page belongs to", () => {
     const base = document.createElement("base");
     base.href = "/p/castle/";
     document.head.append(base);
-    try {
-      editorFrames().show(MAP_TAB);
-      const posted = recordPosts(frame());
+    editorFrames().show(MAP_TAB);
+    const posted = recordPosts();
 
-      postFrom(frame().contentWindow, { type: "jolly-ready" });
+    launchFrame();
 
-      assert.equal(
-        parseLaunchMessage(posted[0]?.[0])?.socket,
-        `${FRAME_ORIGIN}/p/castle/ws-sync`
-      );
-    }
-    finally {
-      base.remove();
-    }
-  });
-
-  test("launches with the shell's preferences, then pushes each change", () => {
-    const preferences = new Preferences({
-      overrides: [["runtime", { stats: false }]]
-    });
-    editorFrames({ preferences }).show(MAP_TAB);
-    const posted = recordPosts(frame());
-
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    preferences.assign(RUNTIME_PREFERENCES, "profiler", true);
-
-    assert.deepEqual(
-      parseLaunchMessage(posted[0]?.[0])?.preferences,
-      { runtime: { stats: false } }
-    );
-    assert.deepEqual(posted[1], [
-      { type: "jolly-preferences", scope: "runtime", overrides: { stats: false, profiler: true } },
-      FRAME_ORIGIN
-    ]);
+    assert.equal(parseLaunchMessage(posted[0])?.socket, `${FRAME_ORIGIN}/p/castle/ws-sync`);
   });
 
   test("launches every frame as the shell's current peer", () => {
@@ -116,64 +84,36 @@ describe("EditorFrames", () => {
       username: "alice",
       peerId: "peer-alice"
     };
-    let identity = alice;
-    editorFrames({ identity: () => identity }).show(MAP_TAB);
-    const posted = recordPosts(frame());
-
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    identity = {
+    const drawn = {
       ...alice,
       avatar: "/api/accounts/peer-alice/avatar?v=2"
     };
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
+    let identity = alice;
+    editorFrames({ identity: () => identity }).show(MAP_TAB);
+    const posted = recordPosts();
+
+    launchFrame();
+    identity = drawn;
+    launchFrame();
 
     assert.deepEqual(
-      posted.map(([message]) => parseLaunchMessage(message)?.identity),
-      [
-        alice,
-        {
-          ...alice,
-          avatar: "/api/accounts/peer-alice/avatar?v=2"
-        }
-      ]
+      posted.map((message) => parseLaunchMessage(message)?.identity),
+      [alice, drawn]
     );
   });
 
-  test("sends a catalog port with each launch and stops the previous one", () => {
+  test("hands each launch a catalog and a console port, and stops the previous ones", () => {
+    const calls: string[] = [];
     const served: MessagePort[] = [];
-    const stopped: MessagePort[] = [];
     const frames = editorFrames({
       share: {
         serve: (connector) => {
-          served.push(connector);
+          const launch = served.push(connector);
+          calls.push(`serve ${launch}`);
 
-          return () => stopped.push(connector);
+          return () => calls.push(`stop ${launch}`);
         }
-      }
-    });
-    frames.show(MAP_TAB);
-    const transferred: unknown[] = [];
-    const { contentWindow } = frame();
-    assert.ok(contentWindow);
-    Object.assign(contentWindow, {
-      postMessage: (_message: unknown, _origin: string, transfer: unknown[]) => {
-        transferred.push(...transfer);
-      }
-    });
-
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    assert.strictEqual(served.length, 2);
-    assert.strictEqual(transferred.length, 2);
-    assert.deepEqual(stopped, [served[0]]);
-
-    frames.remove(MAP_TAB.id);
-    assert.deepEqual(stopped, served);
-  });
-
-  test("connects a console port with each launch and focuses the shown frame", () => {
-    const calls: string[] = [];
-    const frames = editorFrames({
+      },
       consoles: {
         connect: (id) => {
           calls.push(`connect ${id}`);
@@ -184,117 +124,84 @@ describe("EditorFrames", () => {
       }
     });
     frames.show(MAP_TAB);
-    const launches: Array<[unknown, unknown[]]> = [];
-    const { contentWindow } = frame();
-    assert.ok(contentWindow);
-    Object.assign(contentWindow, {
-      postMessage: (message: unknown, _origin: string, transfer: unknown[]) => {
-        if (parseLaunchMessage(message) !== undefined) {
-          launches.push([message, transfer]);
-        }
-      }
-    });
+    const transferred: Transferable[] = [];
+    const posted = recordPosts(frame().contentWindow, transferred);
 
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    frames.show(null);
-    frames.remove(MAP_TAB.id);
-
-    assert.deepEqual(calls, [
-      "focus map-1",
+    launchFrame();
+    assert.deepEqual(calls.splice(0).sort(), ["connect map-1", "focus map-1", "serve 1"]);
+    launchFrame();
+    assert.deepEqual(calls.splice(0).sort(), [
       "connect map-1",
       "disconnect map-1",
-      "connect map-1",
-      "focus null",
-      "disconnect map-1"
+      "serve 2",
+      "stop 1"
     ]);
-    for (const [message, transferred] of launches) {
-      const ports = parseLaunchMessage(message)?.ports;
-      assert.ok(ports?.catalog instanceof MessagePort);
-      assert.ok(ports.console instanceof MessagePort);
-      assert.deepEqual(transferred, [ports.catalog, ports.console]);
-    }
-    assert.strictEqual(launches.length, 2);
-  });
+    frames.show(null);
+    frames.remove(MAP_TAB.id);
+    assert.deepEqual(calls.sort(), ["disconnect map-1", "focus null", "stop 2"]);
 
-  test("lets an editor frame read the keyboard layout", () => {
-    editorFrames().show(MAP_TAB);
+    const ports = posted.flatMap((message) => {
+      const launch = parseLaunchMessage(message);
 
-    assert.equal(frame().allow, "keyboard-map");
+      return launch === undefined ? [] : [launch.ports.catalog, launch.ports.console];
+    });
+    assert.equal(ports.length, 4);
+    assert.ok(ports.every((port) => port instanceof MessagePort));
+    assert.deepEqual(transferred, ports);
   });
 
   test("routes a frame's shell command with its tab id", () => {
-    const received: Array<[ShellCommand, string]> = [];
+    const received: unknown[] = [];
     editorFrames({
-      onShellCommand: (command, from) => {
-        received.push([command, from]);
-      }
+      onShellCommand: (...args) => received.push(args)
     }).show(MAP_TAB);
-
-    postFrom(frame().contentWindow, {
+    const command = {
       type: "jolly-open-asset",
       target: "blockset-1"
-    });
-    postFrom(frame().contentWindow, {
-      type: "jolly-unknown"
-    });
+    };
 
-    assert.deepEqual(received, [
-      [
-        {
-          type: "jolly-open-asset",
-          target: "blockset-1"
-        },
-        "map-1"
-      ]
-    ]);
+    postFromFrame(command);
+    postFromFrame({ type: "jolly-unknown" });
+
+    assert.deepEqual(received, [[command, "map-1"]]);
   });
 
-  test("launches with the reveal asked before the launch, then posts later reveals right away", () => {
-    scope();
+  test("launches with what was asked before it, then posts later ones right away", () => {
     const frames = editorFrames();
     frames.show(MAP_TAB);
-    const posted = recordPosts(frame());
+    const posted = recordPosts();
 
     frames.reveal("map-1", "object:early");
-    assert.equal(posted.length, 0);
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-    frames.reveal("map-1", "object:later");
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
-
-    const messages = posted.map(([message]) => message);
-    assert.equal(messages.length, 3);
-    const [launch, later, relaunch] = messages;
-    assert.equal(parseLaunchMessage(launch)?.reveal, "object:early");
-    assert.deepEqual(later, { type: "jolly-reveal", key: "object:later" });
-    assert.notEqual(parseLaunchMessage(relaunch), undefined);
-    assert.equal(parseLaunchMessage(relaunch)?.reveal, undefined);
-  });
-
-  test("launches with the person to join asked before the launch, then posts later joins right away", () => {
-    scope();
-    const frames = editorFrames();
-    frames.show(MAP_TAB);
-    const posted = recordPosts(frame());
-
     frames.joinPeer("map-1", "ada");
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
+    frames.view("map-1", "release");
+    frames.followPeer("map-1", "ada");
+    assert.equal(posted.length, 0);
+    launchFrame();
+    frames.reveal("map-1", "object:later");
     frames.joinPeer("map-1", "bob");
-    postFrom(frame().contentWindow, { type: "jolly-ready" });
+    frames.view("map-1", "draft");
+    frames.followPeer("map-1", null);
+    launchFrame();
 
-    const [launch, later, relaunch] = posted.map(([message]) => message);
-    assert.equal(parseLaunchMessage(launch)?.joinPeer, "ada");
-    assert.deepEqual(later, { type: "jolly-join-peer", personId: "bob" });
-    assert.notEqual(parseLaunchMessage(relaunch), undefined);
-    assert.equal(parseLaunchMessage(relaunch)?.joinPeer, undefined);
-  });
-
-  test("dispose removes the frames", () => {
-    const frames = editorFrames();
-    frames.show(MAP_TAB);
-
-    frames.dispose();
-
-    assert.equal(document.querySelector("iframe"), null);
+    const [launch, ...later] = posted;
+    const relaunch = later.pop();
+    assert.partialDeepStrictEqual(parseLaunchMessage(launch), {
+      reveal: "object:early",
+      joinPeer: "ada",
+      tag: "release",
+      followPeer: "ada"
+    });
+    assert.deepEqual(later, [
+      { type: "jolly-reveal", key: "object:later" },
+      { type: "jolly-join-peer", personId: "bob" },
+      { type: "jolly-view", tag: "draft" },
+      { type: "jolly-follow-peer", personId: null }
+    ]);
+    const relaunched = parseLaunchMessage(relaunch);
+    assert.ok(relaunched);
+    assert.deepEqual(
+      [relaunched.reveal, relaunched.joinPeer, relaunched.followPeer],
+      [undefined, undefined, undefined]
+    );
   });
 });

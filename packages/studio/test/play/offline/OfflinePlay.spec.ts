@@ -9,225 +9,143 @@ import assert from "node:assert/strict";
 import { Preferences } from "@jolly-pixel/preferences";
 import {
   PlayerPage,
-  type GameSection,
-  type GameSettings,
   type PlayerBundle
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { OfflineUser } from "../../../src/accounts/OfflineUser.ts";
 import { OfflinePlayClient } from "../../../src/play/offline/OfflinePlayClient.ts";
-import { OfflinePlayHost } from "../../../src/play/offline/OfflinePlayHost.ts";
 import {
   PLAY_ACCEPTED,
+  PLAY_ROOT,
   PLAY_TIMEOUT_MS,
   playChannelName
 } from "../../../src/play/offline/protocol.ts";
 import { OfflineGameSettings } from "../../../src/project/OfflineGameSettings.ts";
 import { MOON_SETTINGS } from "../../helpers/gameSettings.ts";
-import {
-  offlineGame,
-  type OfflineGame
-} from "../../helpers/offlineGame.ts";
+import { offlineGame } from "../../helpers/offlineGame.ts";
 
-// CONSTANTS
-const kPage = "<html><head></head><body></body></html>";
+async function assertRefused(
+  pending: Response | Promise<Response>,
+  status: number,
+  code: string
+): Promise<void> {
+  const response = await pending;
 
-interface PlaySettings extends GameSettings {
-  game: GameSection;
-}
-
-interface PlaySession extends AsyncDisposable {
-  readonly offline: string;
-  readonly game: OfflineGame;
-  readonly client: OfflinePlayClient;
-  readonly stop: () => void;
-  readonly settings: PlaySettings;
-}
-
-let sessions = 0;
-
-function builtPlayer(): Promise<PlayerBundle> {
-  return Promise.resolve({
-    page: "<script type=\"module\" src=\"../assets/play.js\"></script>",
-    files: new Map([
-      ["assets/play.js", new TextEncoder().encode("play()")]
-    ])
-  });
-}
-
-async function playSession(
-  player: () => Promise<PlayerBundle> = builtPlayer
-): Promise<PlaySession> {
-  const offline = `offline-play-${++sessions}`;
-  const game = await offlineGame();
-  const settings: PlaySession["settings"] = {
-    game: { start: null },
-    ...MOON_SETTINGS
-  };
-  const stop = new OfflinePlayHost({
-    backend: game.backend,
-    settings,
-    page: () => Promise.resolve(kPage),
-    player
-  }).serve(offline);
-  const client = new OfflinePlayClient(offline);
-
-  return {
-    offline,
-    game,
-    client,
-    stop,
-    settings,
-    async [Symbol.asyncDispose]() {
-      client.close();
-      stop();
-      await game[Symbol.asyncDispose]();
-    }
-  };
+  assert.equal(response.status, status);
+  assert.equal((await response.json()).code, code);
 }
 
 describe("offline Play", () => {
   test("serves the play page with an import map of the project's scripts", async() => {
-    await using session = await playSession();
-    const script = await session.game.create("scripts/Player.ts", "export {};");
+    await using game = await offlineGame();
+    const script = await game.create("scripts/Player.ts", "export {};");
 
-    const response = await session.client.request("play/?start=arena&offline=studio");
+    const response = await game.request("play/?start=arena&offline=studio");
 
     assert.equal(response.status, 200);
     assert.equal(
       PlayerPage.parse(await response.text()).imports["../api/game/modules/scripts/Player"],
-      `../api/game/modules/scripts/Player.ts.js?revision=${session.game.revision(script)}`
+      `../api/game/modules/scripts/Player.ts.js?revision=${game.revision(script)}`
     );
   });
 
   test("serves the played scene's manifest with the offline settings, and each build at its URL", async() => {
-    await using session = await playSession();
-    const scene = await session.game.create("levels/arena.scene.json", "{}");
-    const texture = await session.game.create("textures/grass.png", "png");
+    await using game = await offlineGame();
+    const scene = await game.create("levels/arena.scene.json");
+    const texture = await game.create("textures/grass.png", "png");
+    await game.create("scripts/my player.ts", "export const speed = 1;");
 
-    const manifest = await (await session.client.request(
-      `api/game/?start=${scene}`
-    )).json();
-    const build = await session.client.request(
-      `api/game/${manifest.artifacts[texture]}`
-    );
+    const manifest = await (await game.request(`api/game/?start=${scene}`)).json();
 
     assert.equal(manifest.start, scene);
-    assert.deepEqual(manifest.physics, MOON_SETTINGS.physics);
-    assert.deepEqual(manifest.loop, MOON_SETTINGS.loop);
-    assert.equal(build.status, 200);
-    assert.equal(build.headers.get("content-type"), "image/png");
-    assert.equal(
-      build.headers.get("cache-control"),
-      "private, max-age=31536000, immutable"
-    );
-    assert.equal(await build.text(), "png");
+    assert.partialDeepStrictEqual(manifest, {
+      physics: MOON_SETTINGS.physics,
+      loop: MOON_SETTINGS.loop
+    });
+    for (const [path, type, cacheControl, body] of [
+      [manifest.artifacts[texture], "image/png", "private, max-age=31536000, immutable", "png"],
+      [
+        "modules/scripts/my%20player.ts.js?revision=older",
+        "text/javascript",
+        "private, no-cache",
+        "export const speed = 1;"
+      ]
+    ]) {
+      const build = await game.request(`api/game/${path}`);
+
+      assert.equal(build.status, 200);
+      assert.equal(build.headers.get("content-type"), type);
+      assert.equal(build.headers.get("cache-control"), cacheControl);
+      assert.equal(await build.text(), body);
+    }
   });
 
-  test("serves a script's build at its module path", async() => {
-    await using session = await playSession();
-    await session.game.create("scripts/my player.ts", "export const speed = 1;");
+  test("answers a refused build as build-failed, and a missing asset or route as not-found", async() => {
+    await using game = await offlineGame();
+    await game.create("scripts/Bad.ts", "import \"lodash\";");
 
-    const response = await session.client.request(
-      "api/game/modules/scripts/my%20player.ts.js?revision=older"
-    );
-
-    assert.equal(response.headers.get("cache-control"), "private, no-cache");
-    assert.equal(await response.text(), "export const speed = 1;");
-  });
-
-  test("answers a refused build as build-failed and a missing asset as not-found", async() => {
-    await using session = await playSession();
-    await session.game.create("scripts/Bad.ts", "import \"lodash\";");
-
-    const refused = await session.client.request("api/game/modules/scripts/Bad.ts.js");
-    const missing = await session.client.request("api/game/?start=missing");
-
-    assert.equal(refused.status, 422);
-    assert.equal((await refused.json()).code, "build-failed");
-    assert.equal(missing.status, 404);
-    assert.equal((await missing.json()).code, "not-found");
+    for (const [path, status, code] of [
+      ["api/game/modules/scripts/Bad.ts.js", 422, "build-failed"],
+      ["api/game/?start=missing", 404, "not-found"],
+      ["assets/play.js", 404, "not-found"]
+    ] as const) {
+      await assertRefused(game.request(path), status, code);
+    }
   });
 
   test("exports the game only once a default scene is set", async() => {
-    await using session = await playSession();
-    const scene = await session.game.create("levels/arena.scene.json", "{}");
+    await using game = await offlineGame();
+    const user = new OfflineUser(new Preferences(), new OfflineGameSettings(game.offline));
+    const scene = await game.create("levels/arena.scene.json");
 
-    const refused = await session.client.request("api/game/export");
-    session.settings.game = { start: scene };
-    const exported = await session.client.request("api/game/export?assets=all");
+    await assertRefused(game.request("api/game/export"), 409, "not-exportable");
+    game.game.start = scene;
+    const { fileName, blob } = await user.exportGame("reachable");
 
-    assert.equal(refused.status, 409);
-    assert.equal((await refused.json()).code, "not-exportable");
-    assert.equal(exported.status, 200);
-    assert.equal(exported.headers.get("content-type"), "application/zip");
-    assert.equal(
-      new TextDecoder().decode((await exported.bytes()).slice(0, 2)),
-      "PK"
-    );
-  });
-
-  test("downloads the exported game for the offline studio user", async() => {
-    await using session = await playSession();
-    session.settings.game = {
-      start: await session.game.create("levels/arena.scene.json", "{}")
-    };
-    const game = new OfflineGameSettings(session.offline);
-    const user = new OfflineUser(new Preferences(), game);
-
-    const download = await user.exportGame("reachable");
-
-    assert.equal(download.fileName, "game.zip");
-    assert.equal(download.blob.type, "application/zip");
+    assert.equal(fileName, "game.zip");
+    assert.equal(blob.type, "application/zip");
+    assert.equal(await blob.slice(0, 2).text(), "PK");
   });
 
   test("answers project-unavailable when no studio tab serves the project", async(context) => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const client = new OfflinePlayClient("offline-play-nobody");
-    try {
-      const pending = client.request("api/game/?start=arena");
-      context.mock.timers.tick(PLAY_TIMEOUT_MS);
-      const response = await pending;
 
-      assert.equal(response.status, 503);
-      assert.equal((await response.json()).code, "project-unavailable");
-    }
-    finally {
-      client.close();
-    }
+    const expired = client.request("api/game/?start=arena");
+    context.mock.timers.tick(PLAY_TIMEOUT_MS);
+    await assertRefused(expired, 503, "project-unavailable");
+
+    const closed = client.request("api/game/?start=arena");
+    client.close();
+    await assertRefused(closed, 503, "project-unavailable");
+    await assert.rejects(client.fetch("http://elsewhere/api/game/"), /serves only GET/);
+    await assert.rejects(client.fetch(PLAY_ROOT, { method: "POST" }), /serves only GET/);
   });
 
   test("answers project-unavailable when the serving tab closes before it replies", async(context) => {
     const exporting = Promise.withResolvers<void>();
-    await using session = await playSession(() => {
+    await using game = await offlineGame(() => {
       exporting.resolve();
 
       return Promise.withResolvers<PlayerBundle>().promise;
     });
-    session.settings.game = {
-      start: await session.game.create("levels/arena.scene.json", "{}")
-    };
-    const observer = new BroadcastChannel(playChannelName(session.offline));
+    game.game.start = await game.create("levels/arena.scene.json");
+    const observer = new BroadcastChannel(playChannelName(game.offline));
+    context.after(() => observer.close());
     const accepted = Promise.withResolvers<void>();
-    observer.addEventListener("message", (event) => {
-      if (event.data.type === PLAY_ACCEPTED) {
+    observer.addEventListener("message", ({ data }) => {
+      if (data.type === PLAY_ACCEPTED) {
         accepted.resolve();
       }
     });
     context.mock.timers.enable({ apis: ["setTimeout"] });
-    try {
-      const pending = session.client.request("api/game/export");
-      await Promise.all([exporting.promise, accepted.promise]);
-      session.stop();
-      context.mock.timers.tick(PLAY_TIMEOUT_MS);
-      const response = await pending;
 
-      assert.equal(response.status, 503);
-      assert.equal((await response.json()).code, "project-unavailable");
-    }
-    finally {
-      observer.close();
-    }
+    const pending = game.request("api/game/export");
+    await Promise.all([exporting.promise, accepted.promise]);
+    game.stop();
+    context.mock.timers.tick(PLAY_TIMEOUT_MS);
+
+    await assertRefused(pending, 503, "project-unavailable");
   });
 });

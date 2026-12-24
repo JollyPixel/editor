@@ -8,39 +8,43 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   DEFAULT_PROJECT_SECTIONS,
+  KindFilter,
   ProjectRights
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
+import { KindOptionsDraft } from "../../../src/project/KindOptionsDraft.ts";
 import { ProjectDrafts } from "../../../src/project/ProjectDrafts.ts";
+import { ProjectLinkList } from "../../../src/project/ProjectLinkList.ts";
 import { SettingsSections } from "../../../src/shell/settings/SettingsSections.ts";
+import { MOON_SETTINGS } from "../../helpers/gameSettings.ts";
 
 // CONSTANTS
 const kKindPackage = "@jolly-pixel/asset.voxel-map";
+const kSettings = new SettingsSections({
+  user: {
+    online: true,
+    rights: new ProjectRights({
+      share: true,
+      export: true,
+      readSettings: true,
+      editSettings: true,
+      audit: true,
+      manageAccess: true
+    })
+  },
+  shellScopes: [],
+  kindPackages: [
+    {
+      name: kKindPackage,
+      kinds: ["voxelmap"],
+      configurable: true,
+      sceneComponents: []
+    }
+  ]
+});
 
-function setup() {
-  const settings = new SettingsSections({
-    user: {
-      online: true,
-      rights: new ProjectRights({
-        share: true,
-        export: true,
-        readSettings: true,
-        editSettings: true,
-        audit: true,
-        manageAccess: true
-      })
-    },
-    shellScopes: [],
-    kindPackages: [
-      {
-        name: kKindPackage,
-        kinds: ["voxelmap"],
-        configurable: true,
-        sceneComponents: []
-      }
-    ]
-  });
+function projectDrafts(): ProjectDrafts {
   const drafts = new ProjectDrafts(() => undefined);
   drafts.rebase({
     revision: "1",
@@ -49,9 +53,7 @@ function setup() {
     kinds: [
       {
         name: kKindPackage,
-        options: {
-          size: 8
-        },
+        options: { size: 8 },
         sections: []
       }
     ],
@@ -69,117 +71,61 @@ function setup() {
     runtimeOptions: {}
   });
 
-  return {
-    drafts,
-    unsaved: () => [...settings]
-      .filter((section) => section.unsaved?.(drafts) ?? false)
-      .map((section) => section.id),
-    unsavedTabs: () => settings.tabs
-      .filter((tab) => tab.unsaved(drafts))
-      .map((tab) => tab.id)
-  };
+  return drafts;
 }
 
 describe("SettingsSections unsaved marks", () => {
-  test("marks General for new account and listing changes and Access for role changes only", () => {
-    const { drafts, unsaved } = setup();
-    const access = drafts.section("access").current;
+  test("marks the page that holds each unsaved section, and the Project tab", () => {
+    const access = projectDrafts().section("access").current;
     assert.ok(access !== null);
+    const cases: Array<[edit: (drafts: ProjectDrafts) => void, expected: string[]]> = [
+      [() => undefined, []],
+      [(drafts) => drafts.edit("access", access.withJoin("request")), ["project-general"]],
+      [(drafts) => drafts.edit("access", access.withListing(true)), ["project-general"]],
+      [(drafts) => drafts.edit("access", access.withDescription("A castle")), ["project-general"]],
+      [(drafts) => drafts.edit("access", access.addRole("editor")), ["project-access"]],
+      [
+        (drafts) => drafts.edit("access", access.addRole("editor").withDefaultRole("editor")),
+        ["project-general", "project-access"]
+      ],
+      [
+        (drafts) => drafts.edit("links", ProjectLinkList.from(["https://castle.dev/"])),
+        ["project-general"]
+      ],
+      [(drafts) => drafts.edit("kindFilter", new KindFilter(["voxelmap"])), ["project-general"]],
+      [(drafts) => drafts.edit("game", { start: "arena" }), ["project-game"]],
+      [(drafts) => drafts.edit("loop", MOON_SETTINGS.loop), ["project-game"]],
+      [(drafts) => drafts.edit("physics", MOON_SETTINGS.physics), ["project-game"]],
+      [(drafts) => drafts.edit("snapshot", { delay: 500, maxDelay: 30_000 }), ["project-storage"]],
+      [
+        (drafts) => drafts.edit("audit", { keepRowsDays: 365, keepVersionsDays: null }),
+        ["project-storage"]
+      ],
+      [
+        (drafts) => drafts.edit("kinds", KindOptionsDraft.from([
+          {
+            name: kKindPackage,
+            options: { size: 16 },
+            sections: []
+          }
+        ])),
+        [`kind-package:${kKindPackage}`]
+      ]
+    ];
 
-    assert.deepEqual(unsaved(), []);
+    for (const [edit, expected] of cases) {
+      const drafts = projectDrafts();
+      edit(drafts);
 
-    drafts.section("access").edit(access.withJoin("request"));
-    assert.deepEqual(unsaved(), ["project-general"]);
-
-    drafts.section("access").edit(access.withListing(true));
-    assert.deepEqual(unsaved(), ["project-general"]);
-
-    drafts.section("access").edit(access.withDescription("A castle"));
-    assert.deepEqual(unsaved(), ["project-general"]);
-
-    drafts.section("access").edit(access.addRole("editor"));
-    assert.deepEqual(unsaved(), ["project-access"]);
-
-    drafts.section("access").edit(access.addRole("editor").withDefaultRole("editor"));
-    assert.deepEqual(unsaved(), ["project-general", "project-access"]);
-  });
-
-  test("marks the page that holds each other unsaved section", () => {
-    const { drafts, unsaved } = setup();
-    const kinds = drafts.section("kinds").current;
-    const kindFilter = drafts.section("kindFilter").current;
-    const links = drafts.section("links").current;
-    assert.ok(kinds !== null);
-    assert.ok(kindFilter !== null);
-    assert.ok(links !== null);
-
-    drafts.section("links").edit(links.with("https://castle.dev"));
-    assert.deepEqual(unsaved(), ["project-general"]);
-
-    drafts.section("links").discard();
-    drafts.section("kindFilter").edit(kindFilter.with("voxelmap", false));
-    drafts.section("game").edit({ start: "arena" });
-    drafts.section("kinds").edit(kinds.with(kKindPackage, {
-      type: "number",
-      label: "Size",
-      path: ["size"]
-    }, 16));
-
-    assert.deepEqual(unsaved(), [
-      "project-general",
-      "project-game",
-      `kind-package:${kKindPackage}`
-    ]);
-  });
-
-  test("marks the Project tab while one of its pages is unsaved", () => {
-    const { drafts, unsavedTabs } = setup();
-    const kinds = drafts.section("kinds").current;
-    assert.ok(kinds !== null);
-
-    assert.deepEqual(unsavedTabs(), []);
-
-    drafts.section("kinds").edit(kinds.with(kKindPackage, {
-      type: "number",
-      label: "Size",
-      path: ["size"]
-    }, 16));
-
-    assert.deepEqual(unsavedTabs(), ["project"]);
-  });
-
-  test("marks Storage for an unsaved snapshot policy", () => {
-    const { drafts, unsaved } = setup();
-
-    drafts.section("snapshot").edit({
-      delay: 500,
-      maxDelay: 30_000
-    });
-
-    assert.deepEqual(unsaved(), ["project-storage"]);
-  });
-
-  test("marks Storage for an unsaved audit retention", () => {
-    const { drafts, unsaved } = setup();
-
-    drafts.section("audit").edit({
-      keepRowsDays: 365,
-      keepVersionsDays: null
-    });
-
-    assert.deepEqual(unsaved(), ["project-storage"]);
-  });
-
-  test("marks Game for unsaved physics or loop changes", () => {
-    const { drafts, unsaved } = setup();
-    const loop = drafts.section("loop").current;
-    assert.ok(loop !== null);
-
-    drafts.section("loop").edit({
-      ...loop,
-      fixedFps: loop.fixedFps + 1
-    });
-
-    assert.deepEqual(unsaved(), ["project-game"]);
+      assert.deepEqual(
+        [...kSettings].filter((section) => section.unsaved?.(drafts)).map(({ id }) => id),
+        expected,
+        String(edit)
+      );
+      assert.deepEqual(
+        kSettings.tabs.filter((tab) => tab.unsaved(drafts)).map(({ id }) => id),
+        expected.length === 0 ? [] : ["project"]
+      );
+    }
   });
 });

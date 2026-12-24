@@ -6,35 +6,31 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { AssetKindEntry } from "../../../src/catalog/AssetKindSet.ts";
 import { AssetPath } from "../../../src/catalog/AssetPath.ts";
 import {
   AssetTreeModel,
-  assetNodeId,
-  folderNodeId,
-  type AssetLeafData,
   type AssetRelocation
 } from "../../../src/catalog/AssetTreeModel.ts";
 import { commandsFailingAt } from "../../helpers/assetCommands.ts";
+import {
+  folderId,
+  kindEntry
+} from "../../helpers/assets.ts";
 import { createCompanionModel } from "../../helpers/assetTree.ts";
 
 // CONSTANTS
-const kMaps = folderNodeId(AssetPath.parse("maps"));
-const kMapKind: AssetKindEntry = {
-  kind: "voxelmap",
-  label: "Voxel map",
-  extension: ".voxelmap.json",
-  extensions: [".voxelmap.json"]
-};
+const kMapKind = kindEntry("voxelmap", "Voxel map", [".voxelmap.json"]);
+const kModel = createCompanionModel();
 
-function createRelocation(
+function relocation(
   from: string,
   to: string,
-  count: number
+  count: number,
+  type: AssetRelocation["type"] = "folder"
 ): AssetRelocation {
   return {
-    nodeId: folderNodeId(AssetPath.parse(from)),
-    type: "folder",
+    nodeId: folderId(from),
+    type,
     from: AssetPath.parse(from),
     to: AssetPath.parse(to),
     renames: Array.from({ length: count }, (_, index) => {
@@ -48,209 +44,156 @@ function createRelocation(
 
 describe("AssetCommands", () => {
   test("creates a new asset of a kind at a path, linking the chosen companions", async() => {
-    const { commands, created, errors } = commandsFailingAt(-1);
+    const { commands, created, errors } = commandsFailingAt(1);
+    const path = AssetPath.parse("maps/world.voxelmap.json");
+    const companions = { blockset: "shared-blockset" };
 
-    const assetId = await commands.create(
-      AssetPath.parse("maps/world.voxelmap.json"),
-      kMapKind,
-      { blockset: "shared-blockset" }
-    );
-
-    assert.equal(assetId, "created");
-    assert.deepEqual(created, [[
-      "maps/world.voxelmap.json",
-      null,
-      {
-        kind: "voxelmap",
-        onConflict: "suffix",
-        companions: { blockset: "shared-blockset" }
-      }
-    ]]);
+    assert.equal(await commands.create(path, kMapKind, companions), "created");
+    assert.deepEqual(created, [
+      [
+        "maps/world.voxelmap.json",
+        null,
+        {
+          kind: "voxelmap",
+          onConflict: "suffix",
+          companions
+        }
+      ]
+    ]);
     assert.deepEqual(errors, []);
-  });
-
-  test("reports a create the catalog refuses", async() => {
-    const { commands, errors } = commandsFailingAt(0);
-
-    const path = AssetPath.parse("world.voxelmap.json");
-
     assert.equal(await commands.create(path, kMapKind, {}), null);
-    assert.deepEqual(errors, ['Could not create "world": disk full']);
+    assert.deepEqual(errors, ["Could not create \"world\": disk full"]);
   });
 
-  test("says how many renames of a folder went through and returns it", async() => {
-    const { commands, errors } = commandsFailingAt(2);
-    const relocation = createRelocation("maps", "worlds", 3);
+  test("creates a folder, or reports the refusal", async() => {
+    const { commands, calls, errors } = commandsFailingAt(1);
+    const path = AssetPath.parse("maps/draft");
 
-    assert.equal(await commands.relocate([relocation], "rename"), relocation);
-    assert.deepEqual(errors, ['Renamed 2 of 3 assets under "maps": disk full']);
+    assert.equal(await commands.createFolder(path), true);
+    assert.deepEqual([calls, errors], [["createFolder maps/draft"], []]);
+    assert.equal(await commands.createFolder(path), false);
+    assert.deepEqual(errors, ["Could not create \"draft\": disk full"]);
   });
 
-  test("counts every asset of a move of several rows", async() => {
-    const { commands, errors, calls } = commandsFailingAt(2);
-    const failed = createRelocation("models", "world/models", 2);
-
-    assert.equal(
-      await commands.relocate([createRelocation("maps", "world/maps", 1), failed], "move"),
-      failed
-    );
-    assert.deepEqual(errors, ["Moved 2 of 3 assets: disk full"]);
-    assert.strictEqual(calls.at(-1), "moveFolder maps world/maps");
-  });
-
-  test("renames the assets of every row in one list", async() => {
+  test("renames the assets of every row in one list, then moves the folders", async() => {
     const { commands, lists, calls } = commandsFailingAt(-1);
 
-    await commands.relocate([
-      createRelocation("maps", "world/maps", 2),
-      createRelocation("models", "world/models", 1)
-    ], "move");
+    assert.equal(
+      await commands.relocate([
+        relocation("maps", "world/maps", 2),
+        relocation("a.png", "world/a.png", 1, "asset"),
+        relocation("models", "world/models", 1)
+      ], "move"),
+      null
+    );
 
-    assert.deepEqual(lists, ["rename 3"]);
-    assert.deepEqual(calls.slice(3), [
+    assert.deepEqual(lists, ["rename 4"]);
+    assert.deepEqual(calls.slice(4), [
       "moveFolder maps world/maps",
       "moveFolder models world/models"
     ]);
   });
 
-  test("deletes the assets of a deletion in one list", async() => {
-    const { commands, lists } = commandsFailingAt(-1);
+  test("says how far a relocation went and returns the row that failed", async() => {
+    const maps = relocation("maps", "worlds", 3);
+    const old = relocation("maps/old", "old", 1);
+    const nested = relocation("old", "maps/old", 1);
+    const models = relocation("models", "world/models", 2);
+    for (const [failAt, relocations, verb, failed, error] of [
+      [2, [maps], "rename", maps, "Renamed 2 of 3 assets under \"maps\": disk full"],
+      [2, [maps], "move", maps, "Moved 2 of 3 assets under \"maps\": disk full"],
+      [0, [maps], "rename", maps, "Could not rename \"maps\" to \"worlds\": disk full"],
+      [0, [old], "move", old, "Could not move \"old\" to the project root: disk full"],
+      [0, [nested], "move", nested, "Could not move \"old\" to \"maps\": disk full"],
+      [2, [old, models], "move", models, "Moved 2 of 3 assets: disk full"],
+      [1, [old], "rename", null, "Could not finish renaming \"old\": disk full"],
+      [1, [old], "move", null, "Could not finish moving \"old\": disk full"]
+    ] as const) {
+      const { commands, errors } = commandsFailingAt(failAt);
 
-    await commands.remove(createCompanionModel().planDeletion([kMaps]), true);
-
-    assert.deepEqual(lists, ["remove 3"]);
+      assert.equal(await commands.relocate(relocations, verb), failed, error);
+      assert.deepEqual(errors, [error]);
+    }
   });
 
-  test("names the project root when a move there fails", async() => {
-    const { commands, errors } = commandsFailingAt(0);
+  test("moves the folders before the row that failed", async() => {
+    const { commands, calls } = commandsFailingAt(1);
 
-    await commands.relocate([createRelocation("maps/old", "old", 1)], "move");
+    await commands.relocate([
+      relocation("maps", "world/maps", 1),
+      relocation("models", "world/models", 1)
+    ], "move");
 
-    assert.deepEqual(errors, ['Could not move "old" to the project root: disk full']);
+    assert.deepEqual(calls.slice(2), ["moveFolder maps world/maps"]);
+  });
+
+  test("deletes the assets of a deletion in one list, then its folders", async() => {
+    const { commands, lists, calls } = commandsFailingAt(-1);
+
+    await commands.remove(kModel.planDeletion([folderId("maps")]), true);
+
+    assert.deepEqual(lists, ["remove 3"]);
+    assert.deepEqual(calls.slice(3), ["removeFolder maps"]);
   });
 
   test("says how many deletions went through, under a folder or not", async() => {
-    const model = createCompanionModel();
-    const owner = commandsFailingAt(1);
-    await owner.commands.remove(
-      model.planDeletion([assetNodeId("map-overworld")]),
-      true
-    );
-    const folder = commandsFailingAt(1);
-    await folder.commands.remove(model.planDeletion([kMaps]), true);
+    for (const [failAt, nodeId, companions, error] of [
+      [1, "asset:map-overworld", true, "Deleted 1 of 2 assets: disk full"],
+      [1, folderId("maps"), true, "Deleted 1 of 3 assets under \"maps\": disk full"],
+      [0, "asset:map-overworld", false, "Could not delete \"overworld.voxelmap.json\": disk full"]
+    ] as const) {
+      const { commands, calls, errors } = commandsFailingAt(failAt);
 
-    assert.deepEqual(owner.errors, ["Deleted 1 of 2 assets: disk full"]);
-    assert.deepEqual(folder.errors, ['Deleted 1 of 3 assets under "maps": disk full']);
+      await commands.remove(kModel.planDeletion([nodeId]), companions);
+
+      assert.deepEqual(errors, [error]);
+      assert.equal(calls.length, failAt + 1);
+    }
   });
 
-  test("downloads the stored file of an asset under its name, or reports the failure", async(t) => {
-    const blobs: Blob[] = [];
-    const names: string[] = [];
-    t.mock.method(URL, "createObjectURL", (blob: Blob) => {
-      blobs.push(blob);
+  test("names the folder whose removal fails and keeps deleting the others", async() => {
+    const folders = ["drafts", "scratch"];
+    const model = new AssetTreeModel([], {
+      folders: folders.map((path) => AssetPath.parse(path))
+    });
+    const { commands, calls, errors } = commandsFailingAt(0);
+
+    await commands.remove(model.planDeletion(folders.map(folderId)), false);
+
+    assert.deepEqual(calls, ["removeFolder drafts", "removeFolder scratch"]);
+    assert.deepEqual(errors, ["Could not delete \"drafts\": disk full"]);
+  });
+
+  test("downloads the stored file or the archive of an asset, or reports the failure", async(t) => {
+    const saved: Promise<[name: string, type: string, content: string]>[] = [];
+    let blob = new Blob();
+    t.mock.method(URL, "createObjectURL", (next: Blob) => {
+      blob = next;
 
       return "blob:asset";
     });
     t.mock.method(URL, "revokeObjectURL", () => undefined);
     t.mock.method(HTMLAnchorElement.prototype, "click", function click(this: HTMLAnchorElement) {
-      names.push(this.download);
+      const { download } = this;
+      const { type } = blob;
+      saved.push(blob.text().then((content) => [download, type, content]));
     });
-    const { commands, errors } = commandsFailingAt(1);
-    const asset: AssetLeafData = {
+    const { commands, errors } = commandsFailingAt(2);
+    const asset = {
       type: "asset",
       id: "readme",
       kind: "text",
       path: AssetPath.parse("docs/README.md")
-    };
+    } as const;
 
     await commands.download(asset);
+    await commands.export(asset);
     await commands.download(asset);
 
-    assert.deepEqual(names, ["README.md"]);
-    assert.equal(await blobs[0]?.text(), "readme");
-    assert.deepEqual(errors, ['Could not download "README.md": disk full']);
-  });
-
-  test("creates a folder, or reports the refusal", async() => {
-    const created = commandsFailingAt(-1);
-    const refused = commandsFailingAt(0);
-
-    assert.equal(await created.commands.createFolder(AssetPath.parse("maps/draft")), true);
-    assert.equal(await refused.commands.createFolder(AssetPath.parse("maps/draft")), false);
-    assert.deepEqual(created.calls, ["createFolder maps/draft"]);
-    assert.deepEqual(refused.errors, ['Could not create "draft": disk full']);
-  });
-
-  test("moves a folder once its assets are renamed", async() => {
-    const { commands, calls } = commandsFailingAt(-1);
-
-    assert.equal(
-      await commands.relocate([createRelocation("maps", "worlds", 1)], "rename"),
-      null
-    );
-    assert.deepEqual(calls, [
-      "rename maps-0",
-      "moveFolder maps worlds"
+    assert.deepEqual(await Promise.all(saved), [
+      ["README.md", "", "readme"],
+      ["README.zip", "application/zip", "readme archive"]
     ]);
-  });
-
-  test("reports an unfinished folder move without undoing its renames", async() => {
-    const { commands, errors } = commandsFailingAt(1);
-
-    assert.equal(
-      await commands.relocate([createRelocation("maps", "worlds", 1)], "rename"),
-      null
-    );
-    assert.deepEqual(errors, ['Could not finish renaming "maps": disk full']);
-  });
-
-  test("leaves the folders alone when an asset moves", async() => {
-    const { commands, calls } = commandsFailingAt(-1);
-    const relocation: AssetRelocation = {
-      ...createRelocation("maps/a.png", "a.png", 1),
-      type: "asset"
-    };
-
-    await commands.relocate([relocation], "move");
-
-    assert.deepEqual(calls, ["rename maps/a.png-0"]);
-  });
-
-  test("deletes the folders of a deletion after their assets", async() => {
-    const { commands, calls } = commandsFailingAt(-1);
-    const deletion = createCompanionModel().planDeletion([kMaps]);
-
-    await commands.remove(deletion, false);
-
-    assert.strictEqual(calls.length, deletion.assets.length + 1);
-    assert.strictEqual(calls.at(-1), "removeFolder maps");
-  });
-
-  test("names the folder whose removal fails", async() => {
-    const drafts = AssetPath.parse("drafts");
-    const model = new AssetTreeModel([], { folders: [drafts] });
-    const { commands, errors } = commandsFailingAt(0);
-
-    await commands.remove(model.planDeletion([folderNodeId(drafts)]), false);
-
-    assert.deepEqual(errors, ['Could not delete "drafts": disk full']);
-  });
-
-  test("keeps deleting the other folders when one removal fails", async() => {
-    const drafts = AssetPath.parse("drafts");
-    const scratch = AssetPath.parse("scratch");
-    const model = new AssetTreeModel([], { folders: [drafts, scratch] });
-    const { commands, calls, errors } = commandsFailingAt(0);
-
-    await commands.remove(
-      model.planDeletion([folderNodeId(drafts), folderNodeId(scratch)]),
-      false
-    );
-
-    assert.deepEqual(calls, [
-      "removeFolder drafts",
-      "removeFolder scratch"
-    ]);
-    assert.deepEqual(errors, ['Could not delete "drafts": disk full']);
+    assert.deepEqual(errors, ["Could not download \"README.md\": disk full"]);
   });
 });

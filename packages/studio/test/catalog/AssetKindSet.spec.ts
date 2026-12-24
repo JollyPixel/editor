@@ -6,6 +6,8 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { DroppedFile } from "../../src/browser/DroppedFile.ts";
+import { AssetDrop } from "../../src/catalog/AssetDrop.ts";
 import {
   AssetKindSet,
   newAssetName,
@@ -13,286 +15,181 @@ import {
 } from "../../src/catalog/AssetKindSet.ts";
 import { AssetPath } from "../../src/catalog/AssetPath.ts";
 import { InvalidAssetNameError } from "../../src/catalog/errors/InvalidAssetNameError.ts";
+import {
+  kindEntry,
+  kindSet
+} from "../helpers/assets.ts";
 
 // CONSTANTS
-const kMap: AssetKindEntry = {
-  kind: "voxelmap",
-  label: "Voxel map",
-  extension: ".voxelmap.json",
-  extensions: [".voxelmap.json"],
+const kMap = kindEntry("voxelmap", "Voxel map", [".voxelmap.json"], {
   icon: "kind:voxelmap"
-};
-const kTexture: AssetKindEntry = {
-  kind: "texture",
-  label: "Texture",
-  extension: ".png",
-  extensions: [".png"]
-};
-const kKinds = new AssetKindSet({
-  kinds: [kMap, kTexture],
-  editors: [
-    {
-      package: "@jolly-pixel/editor.voxel-map",
-      kinds: ["voxelmap"]
-    }
-  ],
-  maxContentBytes: 1024
+});
+const kTexture = kindEntry("texture", "Texture", [".png"]);
+const kText = kindEntry("text", "Text", [".md", ".txt", ".json"]);
+const kKinds = kindSet([kTexture, kMap, kText], {
+  "voxel-map": ["voxelmap", "blockset"]
 });
 
 describe("AssetKindSet", () => {
   test("rows the kinds by the editor that opens them, then the kinds no editor opens", () => {
-    const kinds = new AssetKindSet({
-      kinds: [kTexture, kMap],
-      editors: [
-        {
-          package: "@jolly-pixel/editor.voxel-map",
-          kinds: ["voxelmap", "blockset"]
-        }
-      ],
-      maxContentBytes: 1024
-    });
-
-    assert.deepEqual(kinds.byEditor(), [
+    assert.deepEqual(kKinds.byEditor(), [
       {
         package: "@jolly-pixel/editor.voxel-map",
         kinds: [kMap]
       },
       {
         package: null,
-        kinds: [kTexture]
+        kinds: [kTexture, kText]
       }
     ]);
     assert.deepEqual(AssetKindSet.EMPTY.byEditor(), []);
   });
 
-  test("knows only the listed kinds", () => {
-    assert.equal(kKinds.has("voxelmap"), true);
-    assert.equal(kKinds.has("binary"), false);
-    assert.equal(AssetKindSet.EMPTY.has("voxelmap"), false);
-  });
+  test("describes a listed kind, and falls back for the others", () => {
+    const described = ["voxelmap", "texture", "binary"].map((kind) => [
+      kKinds.has(kind),
+      kKinds.findEntry(kind),
+      kKinds.kindIcon(kind),
+      kKinds.kindDetail(kind)
+    ]);
 
-  test("finds the entry of a listed kind", () => {
-    assert.deepEqual(kKinds.findEntry("voxelmap"), kMap);
-    assert.equal(kKinds.findEntry("binary"), undefined);
+    assert.deepEqual(described, [
+      [true, kMap, "kind:voxelmap", undefined],
+      [true, kTexture, "file", "no editor"],
+      [false, undefined, "file", "no editor"]
+    ]);
+    assert.deepEqual(kKinds.toOptions().slice(0, 2), [
+      { value: "texture", label: "Texture", icon: "file" },
+      { value: "voxelmap", label: "Voxel map", icon: "kind:voxelmap" }
+    ]);
+    assert.equal(newAssetName(kMap), "New voxel map");
   });
 
   test("stores an asset in one file unless its kind lists part files", () => {
-    const kinds = new AssetKindSet({
-      kinds: [
-        kMap,
-        {
-          kind: "terrain",
-          label: "Terrain",
-          extension: ".terrain.json",
-          extensions: [".terrain.json"],
-          parts: [".bin"]
-        }
-      ],
-      editors: [],
-      maxContentBytes: 1024
-    });
+    const kinds = kindSet([
+      kMap,
+      kindEntry("terrain", "Terrain", [".terrain.json"], { parts: [".bin"] })
+    ]);
 
-    assert.equal(kinds.storesOneFile("voxelmap"), true);
-    assert.equal(kinds.storesOneFile("binary"), true);
-    assert.equal(kinds.storesOneFile("terrain"), false);
-  });
-
-  test("names a new asset after the kind label", () => {
-    assert.equal(newAssetName(kMap), "New voxel map");
-    assert.equal(newAssetName(kTexture), "New texture");
-  });
-
-  test("falls back to the file icon", () => {
-    assert.equal(kKinds.kindIcon("voxelmap"), "kind:voxelmap");
-    assert.equal(kKinds.kindIcon("texture"), "file");
-    assert.equal(kKinds.kindIcon("binary"), "file");
+    assert.deepEqual(
+      ["voxelmap", "binary", "terrain"].map((kind) => kinds.storesOneFile(kind)),
+      [true, true, false]
+    );
   });
 
   test("limits content by the kind its name resolves to, else by the catalog's limit", () => {
-    const kinds = new AssetKindSet({
-      kinds: [
-        {
-          kind: "text",
-          label: "Text",
-          extension: ".md",
-          extensions: [".md", ".json"],
-          maxContentBytes: 8
-        },
-        {
-          kind: "model",
-          label: "Model",
-          extension: ".glb",
-          extensions: [".glb", ".fbx"],
-          maxContentBytes: 64
-        },
-        kTexture,
-        {
-          ...kMap,
-          maxContentBytes: 4
-        }
-      ],
-      editors: [],
-      maxContentBytes: 16
-    });
-    const cases: Array<[string, number]> = [
+    const kinds = kindSet([
+      { ...kText, maxContentBytes: 8 },
+      kindEntry("model", "Model", [".glb", ".fbx"], { maxContentBytes: 64 }),
+      kTexture,
+      { ...kMap, maxContentBytes: 4 }
+    ], {}, 16);
+
+    for (const [name, limit] of [
       ["hero.fbx", 64],
       ["hero.FBX", 16],
       ["world.voxelmap.json", 4],
       ["tiles.png", 16],
       ["notes.json", 8],
-      ["notes.txt", 16]
-    ];
-
-    for (const [name, limit] of cases) {
-      assert.strictEqual(kinds.contentLimit(kinds.resolve(name)), limit, name);
+      ["notes.pdf", 16]
+    ] as const) {
+      assert.equal(kinds.contentLimit(kinds.resolve(name)), limit, name);
     }
   });
 
-  test("details every kind no editor opens, listed or not", () => {
-    assert.equal(kKinds.kindDetail("voxelmap"), undefined);
-    assert.equal(kKinds.kindDetail("texture"), "no editor");
-    assert.equal(kKinds.kindDetail("binary"), "no editor");
+  test("displays a name without the extension of its kind, or whole when none applies", () => {
+    for (const [kind, name, displayed] of [
+      ["voxelmap", "cave.voxelmap.json", "cave"],
+      ["voxelmap", "v1.2 cave.voxelmap.json", "v1.2 cave"],
+      ["text", "config.json", "config"],
+      ["binary", "data.bin", "data.bin"],
+      ["voxelmap", "cave.json", "cave.json"],
+      ["voxelmap", ".voxelmap.json", ".voxelmap.json"]
+    ]) {
+      assert.equal(kKinds.trimExtension(kind, name), displayed, name);
+    }
   });
 
-  test("displays a name without the extension of its kind", () => {
-    assert.equal(
-      kKinds.trimExtension("voxelmap", "cave.voxelmap.json"),
-      "cave"
+  test("names an asset with an extension of its kind, appending the current one if missing", () => {
+    for (const [kind, path, name, renamed] of [
+      ["text", "docs/New text.md", "config.json", "docs/config.json"],
+      ["text", "docs/New text.md", "README.md", "docs/README.md"],
+      ["text", "docs/New text.md", "README", "docs/README.md"],
+      ["text", "docs/New text.md", "notes.v2", "docs/notes.v2.md"],
+      ["text", "docs/config.json", "settings", "docs/settings.json"],
+      ["voxelmap", "maps/a.voxelmap.json", "cave", "maps/cave.voxelmap.json"],
+      ["binary", "data/a.bin", "b", "data/b.bin"],
+      ["binary", "data/a.bin", "b.bin", "data/b.bin"]
+    ]) {
+      assert.equal(
+        kKinds.nameAsset(kind, AssetPath.parse(path), name).toString(),
+        renamed,
+        `${path} as ${name}`
+      );
+    }
+  });
+
+  test("refuses the extension of another kind, an empty name and a bare extension", () => {
+    const text = AssetPath.parse("docs/New text.md");
+
+    assert.throws(
+      () => kKinds.nameAsset("text", text, "logo.png"),
+      new InvalidAssetNameError("logo.png", "\".png\" files are Texture assets")
     );
-    assert.equal(
-      kKinds.trimExtension("voxelmap", "v1.2 cave.voxelmap.json"),
-      "v1.2 cave"
-    );
-    assert.equal(kKinds.trimExtension("texture", "grass.png"), "grass");
-  });
-
-  test("displays the whole name when the kind extension does not apply", () => {
-    assert.equal(kKinds.trimExtension("binary", "data.bin"), "data.bin");
-    assert.equal(kKinds.trimExtension("voxelmap", "cave.json"), "cave.json");
-    assert.equal(
-      kKinds.trimExtension("voxelmap", ".voxelmap.json"),
-      ".voxelmap.json"
-    );
-  });
-
-  describe("nameAsset", () => {
-    const kinds = new AssetKindSet({
-      kinds: [
-        kMap,
-        kTexture,
-        {
-          kind: "text",
-          label: "Text",
-          extension: ".md",
-          extensions: [".md", ".txt", ".json"]
-        }
-      ],
-      editors: [],
-      maxContentBytes: 1024
-    });
-    const draft = AssetPath.parse("docs/New text.md");
-
-    test("keeps a name ending in an extension of the kind", () => {
-      const cases: Array<[string, string]> = [
-        ["config.json", "docs/config.json"],
-        ["notes.txt", "docs/notes.txt"],
-        ["README.md", "docs/README.md"]
-      ];
-
-      for (const [name, path] of cases) {
-        assert.equal(kinds.nameAsset("text", draft, name).toString(), path, name);
-      }
-    });
-
-    test("appends the extension the asset already has when the name has none of a kind", () => {
-      assert.equal(kinds.nameAsset("text", draft, "README").toString(), "docs/README.md");
-      assert.equal(kinds.nameAsset("text", draft, "notes.v2").toString(), "docs/notes.v2.md");
-      assert.equal(
-        kinds.nameAsset("text", AssetPath.parse("docs/config.json"), "settings").toString(),
-        "docs/settings.json"
-      );
-      assert.equal(
-        kinds.nameAsset("voxelmap", AssetPath.parse("maps/a.voxelmap.json"), "cave").toString(),
-        "maps/cave.voxelmap.json"
-      );
-      assert.equal(
-        kinds.nameAsset("binary", AssetPath.parse("data/a.bin"), "b").toString(),
-        "data/b.bin"
-      );
-    });
-
-    test("keeps a name already ending in the extension of an asset of an unlisted kind", () => {
-      assert.equal(
-        kinds.nameAsset("binary", AssetPath.parse("data/a.bin"), "b.bin").toString(),
-        "data/b.bin"
-      );
-      assert.equal(
-        AssetKindSet.EMPTY.nameAsset("text", AssetPath.parse("docs/notes.md"), "readme.md").toString(),
-        "docs/readme.md"
-      );
-    });
-
-    test("displays a name without whichever extension of its kind it ends in", () => {
-      assert.equal(kinds.trimExtension("text", "config.json"), "config");
-      assert.equal(kinds.trimExtension("text", "notes.md"), "notes");
-    });
-
-    test("refuses a name ending in the extension of another kind", () => {
-      assert.throws(
-        () => kinds.nameAsset("text", draft, "logo.png"),
-        new InvalidAssetNameError("logo.png", "\".png\" files are Texture assets")
-      );
-      assert.throws(
-        () => kinds.nameAsset("text", draft, "cave.voxelmap.json"),
-        InvalidAssetNameError
-      );
-      assert.throws(
-        () => kinds.nameAsset("voxelmap", AssetPath.parse("maps/a.voxelmap.json"), "cave.json"),
-        InvalidAssetNameError
-      );
-    });
-
-    test("refuses an empty or extension-only name", () => {
-      assert.throws(() => kinds.nameAsset("text", draft, ""), InvalidAssetNameError);
-      assert.throws(() => kinds.nameAsset("text", draft, ".json"), InvalidAssetNameError);
-    });
-  });
-
-  test("offers the listed kinds in order", () => {
-    assert.deepEqual(kKinds.toOptions(), [
-      {
-        value: "voxelmap",
-        label: "Voxel map",
-        icon: "kind:voxelmap"
-      },
-      {
-        value: "texture",
-        label: "Texture",
-        icon: "file"
-      }
-    ]);
-    assert.deepEqual(AssetKindSet.EMPTY.toOptions(), []);
+    for (const [kind, name] of [
+      ["text", "cave.voxelmap.json"],
+      ["voxelmap", "cave.json"],
+      ["text", ""],
+      ["text", ".json"]
+    ]) {
+      assert.throws(() => kKinds.nameAsset(kind, text, name), InvalidAssetNameError, name);
+    }
   });
 
   test("copies and freezes its inputs", () => {
     const kinds: AssetKindEntry[] = [{ ...kTexture }];
-    const editorKinds = ["texture"];
-    const set = new AssetKindSet({
-      kinds,
-      editors: [
-        {
-          package: "@jolly-pixel/editor.texture",
-          kinds: editorKinds
-        }
-      ],
-      maxContentBytes: 1024
-    });
+    const opened = ["texture"];
+    const set = kindSet(kinds, { texture: opened });
     kinds.push(kMap);
-    editorKinds.push("voxelmap");
+    opened.push("voxelmap");
 
     assert.equal(set.has("voxelmap"), false);
-    assert.equal(set.kindDetail("voxelmap"), "no editor");
-    assert.equal(Object.isFrozen(set.entries), true);
-    assert.equal(Object.isFrozen(set.entries[0]), true);
+    assert.equal(set.canEdit("voxelmap"), false);
+    assert.ok(Object.isFrozen(set.entries));
+    assert.ok(Object.isFrozen(set.entries[0]));
+  });
+});
+
+describe("AssetDrop", () => {
+  test("sorts files into archives, one group per convertible format, and plain files", () => {
+    const pixelArt = kindEntry("pixelart", "Pixel art", [".pixelart"], {
+      convertsFrom: [".png"]
+    });
+    const [zip, hero, notes, idle] = ["pack.ZIP", "hero.png", "notes.txt", "hero.idle.PNG"]
+      .map((name) => new DroppedFile(new File([], name)));
+    const drop = new AssetDrop([zip, hero, notes, idle], kindSet([pixelArt, kTexture]));
+
+    assert.deepEqual(drop.archives, [zip]);
+    assert.deepEqual(drop.files, [notes]);
+    assert.deepEqual(drop.convertible, [
+      {
+        format: ".png",
+        files: [hero, idle],
+        kinds: [pixelArt]
+      }
+    ]);
+    assert.deepEqual([hero.name, idle.name], ["hero.png", "hero.idle.PNG"]);
+  });
+
+  test("keeps everything before the last extension in the stem of a file", () => {
+    for (const [name, stem, format] of [
+      ["hero.idle.PNG", "hero.idle", ".png"],
+      ["README", "README", ""],
+      [".gitignore", ".gitignore", ""]
+    ]) {
+      const file = new DroppedFile(new File([], name));
+
+      assert.deepEqual([file.stem, file.format], [stem, format]);
+    }
   });
 });

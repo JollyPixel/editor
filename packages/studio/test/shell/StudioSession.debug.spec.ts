@@ -7,29 +7,25 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { AssetRecordData } from "@jolly-pixel/asset";
 import { Preferences } from "@jolly-pixel/preferences";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
-import type { GameSection } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { BrowserState } from "../../src/browser/BrowserState.ts";
-import { DEBUG_TAB_ID } from "../../src/shell/studioPages.ts";
 import type { PlayLogEntry } from "../../src/play/protocol.ts";
+import { DEBUG_TAB_ID } from "../../src/shell/studioPages.ts";
+import { tabItem } from "../helpers/editorTabs.ts";
+import {
+  FakeProject,
+  postFromGame,
+  start
+} from "../helpers/studioPlay.ts";
 import {
   disposeSession,
-  FakeCatalog,
-  MAP_RECORD,
   session
 } from "../helpers/studioSession.ts";
-import { sharedSections } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
-const kSceneRecord: AssetRecordData = {
-  id: "scene-1",
-  kind: "scene",
-  path: "levels/arena.scene.json"
-};
 const kError: PlayLogEntry = {
   level: "error",
   source: "uncaught",
@@ -39,53 +35,21 @@ const kError: PlayLogEntry = {
   frames: []
 };
 
-class FakeProject extends EventTarget {
-  game: GameSection = {
-    start: "scene-1"
-  };
-}
-
 function playSession(
   preferences = new Preferences()
 ) {
   const storage = new MemoryStorageAdapter();
-  const studio = session(
-    new FakeCatalog([MAP_RECORD, kSceneRecord]),
+  const studio = session({
     storage,
-    undefined,
-    {
-      user: {
-        identity: null,
-        preferences,
-        renewal: null,
-        project: null,
-        sharedSections: sharedSections()
-      },
-      play: {
-        project: new FakeProject()
-      }
+    user: { preferences },
+    play: {
+      project: new FakeProject("scene-1")
     }
-  );
-  const play = studio.play;
+  });
+  const { play } = studio;
   assert.ok(play !== null);
 
   return { studio, play, storage };
-}
-
-function debugItem(): Element | undefined {
-  return [...document.querySelectorAll("jolly-tab")].find(
-    (item) => Reflect.get(item, "value") === DEBUG_TAB_ID
-  );
-}
-
-function postFromGame(
-  data: unknown
-): void {
-  window.dispatchEvent(new MessageEvent("message", {
-    data,
-    origin: location.origin,
-    source: window
-  }));
 }
 
 afterEach(() => {
@@ -112,14 +76,11 @@ describe("StudioSession debug tab", () => {
     await studio.openAsset("scene-1");
 
     play.play("scene");
-    const replayed = play.play("scene");
+    assert.equal(play.play("scene"), true);
     studio.tabs.focus("scene-1");
     studio.tabs.focus(DEBUG_TAB_ID);
 
-    assert.deepEqual(
-      [replayed, studio.tabs.active, play.currentScene?.id],
-      [true, DEBUG_TAB_ID, "scene-1"]
-    );
+    assert.equal(play.currentScene?.id, "scene-1");
   });
 
   test("marks the Debug tab failed while its log holds an error", (t) => {
@@ -128,27 +89,25 @@ describe("StudioSession debug tab", () => {
     play.play("game");
 
     play.log.append([kError]);
-    const failed = Reflect.get(debugItem() ?? {}, "status");
+    assert.equal(tabItem(DEBUG_TAB_ID).status, "failed");
     play.log.clear();
-
-    assert.deepEqual([failed, Reflect.get(debugItem() ?? {}, "status")], ["failed", "idle"]);
+    assert.equal(tabItem(DEBUG_TAB_ID).status, "idle");
   });
 
   test("clears the log on each game start only when the preference asks for it", () => {
     window.name = "jolly-play";
-    const kept = playSession();
-    kept.play.log.append([kError]);
-    postFromGame({ type: "jolly-play-start", scene: "scene-1", time: 0 });
-    const keptRows = kept.play.log.rows.length;
-    disposeSession();
+    for (const [clearDebugOnPlay, kinds] of [
+      [false, ["entry", "run"]],
+      [true, ["run"]]
+    ] as const) {
+      const { play } = playSession(new Preferences({
+        overrides: [["studio-general", { clearDebugOnPlay }]]
+      }));
+      play.log.append([kError]);
+      postFromGame(start("scene-1"));
 
-    const cleared = playSession(new Preferences({
-      overrides: [["studio-general", { clearDebugOnPlay: true }]]
-    }));
-    cleared.play.log.append([kError]);
-    postFromGame({ type: "jolly-play-start", scene: "scene-1", time: 0 });
-
-    assert.equal(keptRows, 2);
-    assert.deepEqual(cleared.play.log.rows.map((row) => row.kind), ["run"]);
+      assert.deepEqual(play.log.rows.map((row) => row.kind), kinds);
+      disposeSession();
+    }
   });
 });

@@ -20,66 +20,45 @@ function component(
     definition: {
       type,
       assets: Object.fromEntries(
-        Object.entries(slots).map(([name, kind]) => [name, { kind: { value: kind } }])
+        Object.entries(slots).map(([name, value]) => [name, { kind: { value } }])
       )
     },
-    label: type,
-    category: "3d",
-    form: () => [],
     optionalAssets
   };
 }
 
-function source(
-  kind: string
-) {
-  return {
-    descriptor: {
-      kind
-    },
-    documentKinds: [],
-    open: () => {
-      throw new Error("not opened in this test");
-    }
-  };
-}
-
-// CONSTANTS
-const kPackage = {
-  components: [
-    component("VoxelModel", { model: "voxelmodel" }),
-    component("Model", { model: "model", shader: "shader" }, ["shader"]),
-    component("Prop", { map: "voxelmap", font: "font" })
-  ],
-  assets: [
-    source("voxelmodel"),
-    source("model"),
-    source("voxelmap")
-  ]
-} as unknown as SceneComponentPackage;
-
 describe("PreviewKinds", () => {
-  const kinds = new PreviewKinds([
-    {
-      name: "@jolly-pixel/editor.voxel",
-      module: {
-        SCENE_COMPONENTS: kPackage
+  test("shows a kind that has an asset source with the component whose one required slot takes it", () => {
+    const kinds = new PreviewKinds([
+      {
+        name: "@jolly-pixel/editor.voxel",
+        module: {
+          SCENE_COMPONENTS: {
+            components: [
+              component("VoxelModel", { model: "voxelmodel" }),
+              component("Model", { model: "model", shader: "shader" }, ["shader"]),
+              component("Prop", { map: "voxelmap", font: "font" }),
+              component("Sound", { sound: "sound" })
+            ],
+            assets: ["voxelmodel", "model", "voxelmap"].map((kind) => {
+              return {
+                descriptor: { kind }
+              };
+            })
+          } as unknown as SceneComponentPackage
+        }
       }
-    }
-  ]);
+    ]);
 
-  test("shows a kind with the component whose one required slot takes it", () => {
     for (const [kind, type] of [["voxelmodel", "VoxelModel"], ["model", "Model"]]) {
       const preview = kinds.find(kind);
 
-      assert.strictEqual(preview?.component.definition.type, type, kind);
-      assert.strictEqual(preview?.slot, "model");
-      assert.strictEqual(preview?.source.descriptor.kind, kind);
+      assert.equal(preview?.component.definition.type, type);
+      assert.equal(preview.slot, "model");
+      assert.equal(preview.source.descriptor.kind, kind);
     }
-  });
-
-  test("shows no kind that lacks an asset source or a component of its own", () => {
-    assert.strictEqual(kinds.find("voxelmap"), undefined);
-    assert.strictEqual(kinds.find("font"), undefined);
+    for (const kind of ["voxelmap", "font", "sound"]) {
+      assert.equal(kinds.find(kind), undefined, kind);
+    }
   });
 });

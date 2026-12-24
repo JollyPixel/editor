@@ -8,50 +8,41 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   offlineName,
-  playRoute,
-  type PlayRouteSource
+  playRoute
 } from "../../../src/play/offline/offlineRequest.ts";
 
 // CONSTANTS
-const kRoot = new URL("https://games.example/studio/");
+const kRoot = "https://games.example/studio/";
 
 describe("playRoute", () => {
   test("serves the play page and the game API from the studio root, and nothing else", () => {
-    const cases: [PlayRouteSource, string | null][] = [
-      [
-        { url: "https://games.example/studio/play/?start=a&offline=studio", mode: "navigate" },
-        "play/?start=a&offline=studio"
-      ],
-      [
-        { url: "https://games.example/studio/play/index.html", mode: "navigate" },
-        "play/index.html"
-      ],
-      [
-        { url: "https://games.example/studio/api/game/builds/a/r/grass.png", mode: "cors" },
-        "api/game/builds/a/r/grass.png"
-      ],
-      [
-        { url: "https://games.example/studio/api/game/modules/Player.ts.js?revision=r", mode: "cors" },
-        "api/game/modules/Player.ts.js?revision=r"
-      ],
-      [{ url: "https://games.example/studio/play/sw.js", mode: "navigate" }, null],
-      [{ url: "https://games.example/studio/api/game/", mode: "navigate" }, null],
-      [{ url: "https://games.example/studio/assets/play.js", mode: "cors" }, null],
-      [{ url: "https://games.example/other/api/game/", mode: "cors" }, null],
-      [{ url: "https://cdn.example/studio/api/game/", mode: "cors" }, null]
-    ];
+    for (const [mode, path, served] of [
+      ["navigate", "play/?start=a&offline=studio", true],
+      ["navigate", "play/index.html", true],
+      ["cors", "api/game/builds/a/r/grass.png", true],
+      ["cors", "api/game/modules/Player.ts.js?revision=r", true],
+      ["navigate", "play/sw.js", false],
+      ["navigate", "api/game/", false],
+      ["cors", "assets/play.js", false],
+      ["cors", "https://games.example/other/api/game/", false],
+      ["cors", "https://cdn.example/studio/api/game/", false]
+    ] as const) {
+      const { href } = new URL(path, kRoot);
 
-    for (const [source, expected] of cases) {
-      assert.equal(playRoute(source, kRoot), expected, `${source.mode} ${source.url}`);
+      assert.equal(playRoute({ url: href, mode }, new URL(kRoot)), served ? path : null, `${mode} ${path}`);
     }
   });
 });
 
 describe("offlineName", () => {
   test("names the offline project of a play page opened offline only", () => {
-    assert.equal(offlineName("https://games.example/studio/play/?offline=studio"), "studio");
-    assert.equal(offlineName("https://games.example/studio/play/?start=a"), null);
-    assert.equal(offlineName("https://games.example/studio/play/?offline="), null);
-    assert.equal(offlineName(undefined), null);
+    for (const [page, name] of [
+      [`${kRoot}play/?offline=studio`, "studio"],
+      [`${kRoot}play/?start=a`, null],
+      [`${kRoot}play/?offline=`, null],
+      [undefined, null]
+    ] as const) {
+      assert.equal(offlineName(page), name, String(page));
+    }
   });
 });

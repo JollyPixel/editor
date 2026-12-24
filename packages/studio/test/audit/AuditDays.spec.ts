@@ -5,92 +5,81 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { AuditRow } from "@jolly-pixel/server";
-
 // Import Internal Dependencies
 import { auditDays } from "../../src/audit/AuditDays.ts";
-
-// CONSTANTS
-const kNow = new Date(2026, 11, 7, 15, 0).getTime();
+import { AuditFilters } from "../../src/audit/AuditFilters.ts";
+import { auditRow } from "../helpers/auditRow.ts";
 
 function folderRow(
-  at: number
-): AuditRow {
-  return {
-    id: at,
+  ...date: [year: number, month: number, day: number, hours: number, minutes: number]
+) {
+  return auditRow({
     type: "folder",
     action: "created",
-    actor: {
-      key: "user:alice-id",
-      id: "alice-id",
-      name: "Alice",
-      kind: "user"
-    },
-    at,
+    at: new Date(...date).getTime(),
     path: "art"
-  };
+  });
 }
 
 describe("auditDays", () => {
-  test("groups consecutive rows by local day, labelling today and yesterday", () => {
-    const rows = [
-      folderRow(new Date(2026, 11, 7, 14, 32).getTime()),
-      folderRow(new Date(2026, 11, 7, 0, 5).getTime()),
-      folderRow(new Date(2026, 11, 6, 23, 59).getTime()),
-      folderRow(new Date(2026, 11, 3, 10, 0).getTime())
-    ];
+  const now = new Date(2026, 11, 7, 15, 0).getTime();
 
-    const days = auditDays(rows, kNow);
-
-    assert.deepEqual(
-      days.map((day) => day.rows.length),
-      [2, 1, 1]
-    );
-    assert.equal(days[0].label, "Today");
-    assert.equal(days[1].label, "Yesterday");
+  test("groups consecutive rows by local day, naming the recent and dating the others", () => {
+    const days = auditDays([
+      folderRow(2026, 11, 7, 14, 32),
+      folderRow(2026, 11, 7, 0, 5),
+      folderRow(2026, 11, 6, 23, 59),
+      folderRow(2026, 11, 3, 10, 0),
+      folderRow(2025, 5, 1, 12, 0)
+    ], now);
     const older = new Intl.DateTimeFormat(undefined, {
       weekday: "long",
       day: "numeric",
       month: "long"
     }).format(new Date(2026, 11, 3));
-    assert.equal(
-      days[2].label,
-      older.charAt(0).toLocaleUpperCase() + older.slice(1)
+
+    assert.deepEqual(days.map((day) => day.rows.length), [2, 1, 1, 1]);
+    assert.deepEqual(
+      days.slice(0, 3).map((day) => day.label),
+      ["Today", "Yesterday", older.charAt(0).toLocaleUpperCase() + older.slice(1)]
     );
-  });
-
-  test("adds the year to days of another year", () => {
-    const day = new Date(2025, 5, 1, 12, 0);
-
-    const [only] = auditDays([folderRow(day.getTime())], kNow);
-
-    assert.match(only.label, /2025/);
+    assert.match(days[3].label, /2025/);
   });
 
   test("dates an edit run by its last edit", () => {
-    const row: AuditRow = {
-      id: 1,
+    const [only] = auditDays([auditRow({
       type: "edits",
-      actor: {
-        key: "user:alice-id",
-        id: "alice-id",
-        name: "Alice",
-        kind: "user"
-      },
-      asset: {
-        id: "asset-1",
-        path: "levels/forest"
-      },
+      asset: { id: "asset-1", path: "levels/forest" },
       count: 3,
       from: new Date(2026, 11, 6, 23, 58).getTime(),
       to: new Date(2026, 11, 7, 0, 2).getTime(),
       versions: null,
       summary: null
-    };
-
-    const [only] = auditDays([row], kNow);
+    })], now);
 
     assert.equal(only.label, "Today");
+  });
+});
+
+describe("AuditFilters", () => {
+  test("queries whole local days and drops the filters left blank or malformed", () => {
+    const filters = AuditFilters.NONE
+      .with({ actor: "alice-id", category: "accounts", from: "2026-12-06" })
+      .with({ actor: "", to: "2026-12-07" });
+
+    assert.deepEqual(filters.data, {
+      category: "accounts",
+      from: "2026-12-06",
+      to: "2026-12-07"
+    });
+    assert.deepEqual(filters.toQuery("cursor"), {
+      cursor: "cursor",
+      actor: undefined,
+      asset: undefined,
+      category: "accounts",
+      from: new Date(2026, 11, 6).getTime(),
+      to: new Date(2026, 11, 8).getTime() - 1
+    });
+    assert.equal(new AuditFilters({ to: "tomorrow" }).toQuery().to, undefined);
   });
 });

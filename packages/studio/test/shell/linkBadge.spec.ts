@@ -9,33 +9,16 @@ import assert from "node:assert/strict";
 import { linkBadge } from "../../src/shell/linkBadge.ts";
 
 describe("linkBadge", () => {
-  test("names a known platform from the host, subdomains included", () => {
-    assert.deepEqual(linkBadge("https://www.youtube.com/@castle"), {
-      label: "YouTube",
-      icon: "brand-youtube"
-    });
-    assert.deepEqual(linkBadge("https://youtu.be/abc"), {
-      label: "YouTube",
-      icon: "brand-youtube"
-    });
-    assert.deepEqual(linkBadge("https://twitter.com/castle"), {
-      label: "X",
-      icon: "brand-x"
-    });
-    assert.deepEqual(linkBadge("https://castle.itch.io/game"), {
-      label: "itch.io",
-      icon: "brand-itch"
-    });
-  });
-
-  test("names any other website by its host, without www", () => {
-    assert.deepEqual(linkBadge("https://www.castle.dev/about"), {
-      label: "castle.dev",
-      icon: "web"
-    });
-    assert.deepEqual(linkBadge("https://notyoutube.com/"), {
-      label: "notyoutube.com",
-      icon: "web"
-    });
+  test("names a known platform from the host, subdomains included, any other by its host", () => {
+    for (const [url, label, icon] of [
+      ["https://www.youtube.com/@castle", "YouTube", "brand-youtube"],
+      ["https://youtu.be/abc", "YouTube", "brand-youtube"],
+      ["https://twitter.com/castle", "X", "brand-x"],
+      ["https://castle.itch.io/game", "itch.io", "brand-itch"],
+      ["https://www.castle.dev/about", "castle.dev", "web"],
+      ["https://notyoutube.com/", "notyoutube.com", "web"]
+    ]) {
+      assert.deepEqual(linkBadge(url), { label, icon }, url);
+    }
   });
 });

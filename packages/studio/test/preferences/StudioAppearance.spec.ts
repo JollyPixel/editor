@@ -17,53 +17,47 @@ import {
   StudioAppearance
 } from "../../src/preferences/StudioAppearance.ts";
 
-function scopedPage(): Document {
+function studioAppearance(
+  stored: string
+) {
   document.body.replaceChildren(document.createElement("jolly-scope"));
+  const hint = new MemoryStorageAdapter();
+  hint.set(APPEARANCE_HINT_STORAGE_KEY, stored);
+  const page = new PageAppearance(document);
 
-  return document;
+  return {
+    page,
+    hinted: () => JSON.parse(hint.get(APPEARANCE_HINT_STORAGE_KEY) ?? "null"),
+    appearance: new StudioAppearance({ page, hint })
+  };
 }
 
+afterEach(() => document.body.replaceChildren());
+
 describe("StudioAppearance", () => {
-  afterEach(() => document.body.replaceChildren());
+  test("paints the last applied appearance before the account loads, and keeps what is set", () => {
+    const { page, hinted, appearance } = studioAppearance(
+      "{\"theme\":\"dark\",\"density\":\"compact\"}"
+    );
 
-  test("paints the last applied appearance before the account loads", () => {
-    const hint = new MemoryStorageAdapter();
-    hint.set(APPEARANCE_HINT_STORAGE_KEY, JSON.stringify({
-      theme: "dark",
-      density: "compact"
-    }));
-    const page = new PageAppearance(scopedPage());
-
-    new StudioAppearance({ page, hint });
-
-    assert.deepEqual(page.toJSON(), {
-      theme: "dark",
-      density: "compact"
-    });
+    assert.deepEqual(page.toJSON(), { theme: "dark", density: "compact" });
+    appearance.density = "comfortable";
+    assert.deepEqual(hinted(), { theme: "dark", density: "comfortable" });
   });
 
   test("writes changes to the account and follows its values", () => {
-    const hint = new MemoryStorageAdapter();
-    const page = new PageAppearance(scopedPage());
+    const { page, hinted, appearance } = studioAppearance("{unreadable");
     const preferences = new Preferences({
       overrides: [["studio", { density: "comfortable" }]]
     });
-    const appearance = new StudioAppearance({ page, hint });
 
     appearance.follow(preferences);
     appearance.theme = "light";
 
-    assert.deepEqual(preferences.overrides("studio"), {
-      density: "comfortable",
-      theme: "light"
-    });
-    assert.deepEqual(page.toJSON(), {
-      theme: "light",
-      density: "comfortable"
-    });
-    assert.deepEqual(
-      JSON.parse(hint.get(APPEARANCE_HINT_STORAGE_KEY) ?? "null"),
-      { theme: "light", density: "comfortable" }
-    );
+    const applied = { theme: "light", density: "comfortable" };
+    assert.deepEqual(preferences.overrides("studio"), applied);
+    assert.deepEqual(page.toJSON(), applied);
+    assert.deepEqual([appearance.theme, appearance.density], ["light", "comfortable"]);
+    assert.deepEqual(hinted(), applied);
   });
 });

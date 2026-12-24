@@ -13,84 +13,41 @@ import { DEFAULT_LOOP } from "@jolly-pixel/server";
 import {
   gameLoopOptions,
   warnOnceHalved,
-  type FrameRateChange,
-  type FrameRateChanges
+  type FrameRateChange
 } from "../../src/play/gameLoop.ts";
 
-class FakeGovernor implements FrameRateChanges {
-  #listeners: Array<(change: FrameRateChange) => void> = [];
-
-  once(
-    _event: "change",
-    listener: (change: FrameRateChange) => void
-  ): this {
-    this.#listeners.push(listener);
-
-    return this;
-  }
-
-  halve(
-    maxFps: number
-  ): void {
-    for (const listener of this.#listeners.splice(0)) {
-      listener({ maxFps });
-    }
-  }
-}
-
 describe("gameLoopOptions", () => {
-  test("keeps the adaptive frame rate and no pacing by default", () => {
-    assert.deepEqual(gameLoopOptions(DEFAULT_LOOP), {
-      frameRate: FrameRate.adaptive(),
-      loop: {
-        fixedFps: 60,
-        snapTolerance: 0
-      }
-    });
-  });
-
   test("maps each frame rate mode, the simulation rate and smooth pacing", () => {
-    const display = gameLoopOptions({
-      ...DEFAULT_LOOP,
-      fixedFps: 120,
-      frameRate: "display",
-      smoothPacing: true
-    });
-    const capped = gameLoopOptions({
-      ...DEFAULT_LOOP,
-      frameRate: "capped",
-      maxFps: 30
-    });
-
-    assert.deepEqual(display, {
-      frameRate: FrameRate.display(),
-      loop: {
-        fixedFps: 120,
-        snapTolerance: 2
-      }
-    });
-    assert.deepEqual(capped.frameRate, FrameRate.capped(30));
+    for (const [settings, frameRate, fixedFps, snapTolerance] of [
+      [{}, FrameRate.adaptive(), 60, 0],
+      [{ fixedFps: 120, frameRate: "display", smoothPacing: true }, FrameRate.display(), 120, 2],
+      [{ frameRate: "capped", maxFps: 30 }, FrameRate.capped(30), 60, 0]
+    ] as const) {
+      assert.deepEqual(gameLoopOptions({ ...DEFAULT_LOOP, ...settings }), {
+        frameRate,
+        loop: {
+          fixedFps,
+          snapTolerance
+        }
+      });
+    }
   });
 });
 
 describe("warnOnceHalved", () => {
-  test("warns with the halved rate on the first change only", () => {
-    const governor = new FakeGovernor();
-    const warnings: string[] = [];
-    warnOnceHalved(governor, (message) => warnings.push(message));
-
-    governor.halve(29.97);
-    governor.halve(30);
-
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /^Rendering at 30 fps/);
-  });
-
-  test("never warns without a governor", () => {
+  test("warns with the halved rate on the first change only, never without a governor", () => {
+    const listeners: Array<(change: FrameRateChange) => void> = [];
+    const governor = {
+      once: (_event: "change", listener: (change: FrameRateChange) => void) => listeners.push(listener)
+    };
     const warnings: string[] = [];
 
     warnOnceHalved(null, (message) => warnings.push(message));
+    warnOnceHalved(governor, (message) => warnings.push(message));
+    assert.equal(listeners.length, 1);
+    listeners[0]({ maxFps: 29.97 });
 
-    assert.deepEqual(warnings, []);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /^Rendering at 30 fps/);
   });
 });

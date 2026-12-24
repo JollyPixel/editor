@@ -6,39 +6,23 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { ACCOUNTS_URL_PATH } from "@jolly-pixel/accounts";
-import {
-  PROJECT_URL_PATH,
-  type ProjectSettingsReply,
-  type SettingsSectionBody,
-  type SettingsSectionName
+import type {
+  ProjectSettingsReply,
+  SettingsSectionBody,
+  SettingsSectionName
 } from "@jolly-pixel/server";
 import { DEFAULT_ACCESS } from "@jolly-pixel/server/node";
-import {
-  browser,
-  type ServedBackend
-} from "@jolly-pixel/server/testing";
 
 // Import Internal Dependencies
 import { KindOptionsDraft } from "../../src/project/KindOptionsDraft.ts";
-import { ProjectSettingsClient } from "../../src/project/ProjectSettingsClient.ts";
-import { serveBackend } from "../helpers/studioBackend.ts";
+import type { ProjectSettingsClient } from "../../src/project/ProjectSettingsClient.ts";
+import {
+  serveBackend,
+  signIn
+} from "../helpers/studioBackend.ts";
 
 // CONSTANTS
-const kPassword = "p".repeat(43);
-
-async function settingsClient(
-  backend: ServedBackend,
-  username: string
-): Promise<ProjectSettingsClient> {
-  const page = browser(new URL(`.${ACCOUNTS_URL_PATH}`, backend.url));
-  await page.client.register(username, kPassword);
-
-  return new ProjectSettingsClient({
-    url: new URL(`.${PROJECT_URL_PATH}`, backend.url),
-    fetch: page.fetch
-  });
-}
+const kVoxelMap = "@jolly-pixel/asset.voxel-map";
 
 async function update<TName extends SettingsSectionName>(
   client: ProjectSettingsClient,
@@ -54,44 +38,50 @@ async function update<TName extends SettingsSectionName>(
   });
 }
 
+function refusal(
+  status: number
+) {
+  return {
+    name: "ApiRequestError",
+    status
+  };
+}
+
 describe("/api/project/settings", () => {
   test("shows the access section to admins and nothing to a role without studio.$settings", async() => {
     await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-    const member = await settingsClient(backend, "Bob");
-
-    const settings = await admin.read();
-
-    assert.deepEqual((await admin.rights()).toJSON(), {
+    const { project: admin } = await signIn(backend, "Alice");
+    const { project: member } = await signIn(backend, "Bob");
+    const rights = {
       share: true,
       export: true,
       readSettings: true,
       editSettings: true,
       audit: true,
       manageAccess: true
-    });
+    };
+
+    const settings = await admin.read();
+
+    assert.deepEqual((await admin.rights()).toJSON(), rights);
     assert.equal(settings.name, "project");
     assert.deepEqual(settings.access, {
       ...DEFAULT_ACCESS,
       join: "open"
     });
     assert.deepEqual((await member.rights()).toJSON(), {
-      share: true,
-      export: true,
+      ...rights,
       readSettings: false,
       editSettings: false,
       audit: false,
       manageAccess: false
     });
-    await assert.rejects(member.read(), {
-      name: "ApiRequestError",
-      status: 403
-    });
+    await assert.rejects(member.read(), refusal(403));
   });
 
   test("lets a role naming studio.$settings edit the kinds but never the access section", async() => {
     await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
+    const { project: admin } = await signIn(backend, "Alice");
     const { access } = await admin.read();
     assert.ok(access !== undefined);
     await update(admin, "access", {
@@ -107,160 +97,74 @@ describe("/api/project/settings", () => {
       },
       renamedRoles: {}
     });
-    const member = await settingsClient(backend, "Bob");
-    const kinds = KindOptionsDraft.from((await member.read()).kinds).toJSON();
+    const { project: member } = await signIn(backend, "Bob");
+    const options = { voxelmap: { chunkSize: 8 } };
 
     const replaced = await update(member, "kinds", {
-      ...kinds,
-      "@jolly-pixel/asset.voxel-map": {
-        voxelmap: {
-          chunkSize: 8
-        }
-      }
+      ...KindOptionsDraft.from((await member.read()).kinds).toJSON(),
+      [kVoxelMap]: options
     });
 
-    const voxelMap = replaced.kinds.find(
-      ({ name }) => name === "@jolly-pixel/asset.voxel-map"
-    );
     assert.equal(replaced.access, undefined);
-    assert.deepEqual(voxelMap?.options, {
-      voxelmap: {
-        chunkSize: 8
-      }
-    });
+    assert.deepEqual(replaced.kinds.find(({ name }) => name === kVoxelMap)?.options, options);
     await assert.rejects(update(member, "access", {
       access,
       renamedRoles: {}
-    }, replaced.revision), {
-      name: "ApiRequestError",
-      status: 403
-    });
+    }, replaced.revision), refusal(403));
   });
 
-  test("hides the companion kinds from the kind filter of a new project", async() => {
+  test("shows the shared sections to every account but lets only studio.$settings edit them", async() => {
     await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-
-    assert.deepEqual((await admin.sections()).kindFilter.hidden, [
-      "blockset",
-      "pixelart",
-      "text",
-      "voxelanimation"
-    ]);
-  });
-
-  test("shows the kind filter to every account but lets only studio.$settings edit it", async() => {
-    await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-    const member = await settingsClient(backend, "Bob");
-
-    await update(admin, "kindFilter", {
-      hidden: ["voxelmodel"]
-    });
-
-    assert.deepEqual((await member.sections()).kindFilter.hidden, ["voxelmodel"]);
-    await assert.rejects(update(member, "kindFilter", {
-      hidden: []
-    }, (await admin.read()).revision), {
-      name: "ApiRequestError",
-      status: 403
-    });
-    await assert.rejects(update(admin, "kindFilter", {
-      hidden: ["unknown"]
-    }), {
-      name: "ApiRequestError",
-      status: 400
-    });
-  });
-
-  test("shows the default scene to every account but lets only studio.$settings edit it", async() => {
-    await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-    const member = await settingsClient(backend, "Bob");
-
-    assert.deepEqual((await member.sections()).game, { start: null });
-    const reply = await update(admin, "game", { start: "arena" });
-
-    assert.deepEqual(reply.game, { start: "arena" });
-    assert.deepEqual((await member.sections()).game, { start: "arena" });
-    await assert.rejects(update(member, "game", { start: null }, reply.revision), {
-      name: "ApiRequestError",
-      status: 403
-    });
-  });
-
-  test("shows the links to every account but lets only studio.$settings edit them", async() => {
-    await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-    const member = await settingsClient(backend, "Bob");
+    const { project: admin } = await signIn(backend, "Alice");
+    const { project: member } = await signIn(backend, "Bob");
+    const initial = await member.sections();
     const links = ["https://x.com/castle"];
 
-    assert.deepEqual((await member.sections()).links, []);
-    const reply = await update(admin, "links", links);
+    assert.deepEqual(
+      [initial.game, initial.links, initial.kindFilter.hidden],
+      [{ start: null }, [], ["blockset", "pixelart", "text", "voxelanimation"]]
+    );
+    await update(admin, "kindFilter", { hidden: ["voxelmodel"] });
+    await update(admin, "game", { start: "arena" });
+    const { revision } = await update(admin, "links", links);
 
-    assert.deepEqual((await member.sections()).links, links);
-    await assert.rejects(update(member, "links", [], reply.revision), {
-      name: "ApiRequestError",
-      status: 403
-    });
-    await assert.rejects(update(admin, "links", ["data:text/html,castle"]), {
-      name: "ApiRequestError",
-      status: 400
-    });
-    assert.deepEqual((await admin.sections()).links, links);
+    await assert.rejects(update(member, "kindFilter", { hidden: [] }, revision), refusal(403));
+    await assert.rejects(update(member, "game", { start: null }, revision), refusal(403));
+    await assert.rejects(update(member, "links", [], revision), refusal(403));
+    await assert.rejects(update(admin, "kindFilter", { hidden: ["unknown"] }), refusal(400));
+    await assert.rejects(update(admin, "links", ["data:text/html,castle"]), refusal(400));
+    const shown = await member.sections();
+    assert.deepEqual(
+      [shown.game, shown.links, shown.kindFilter.hidden],
+      [{ start: "arena" }, links, ["voxelmodel"]]
+    );
   });
 
-  test("answers 409 with the stale code to a batch read before another save", async() => {
+  test("refuses a stale batch, invalid kind options and dropping a role an account holds", async() => {
     await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-    const { revision } = await admin.read();
+    const { project: admin } = await signIn(backend, "Alice");
+    await signIn(backend, "Bob");
+    const { access, kinds, revision } = await admin.read();
+    assert.ok(access !== undefined);
     await update(admin, "game", { start: "arena" });
 
     await assert.rejects(update(admin, "game", { start: null }, revision), {
-      name: "ApiRequestError",
-      status: 409,
+      ...refusal(409),
       code: "stale-settings"
     });
-  });
-
-  test("answers 400 for invalid kind options and 409 for a role an account holds", async() => {
-    await using backend = await serveBackend();
-    const admin = await settingsClient(backend, "Alice");
-    await settingsClient(backend, "Bob");
-    const settings = await admin.read();
-    const kinds = KindOptionsDraft.from(settings.kinds).toJSON();
-    const { access } = settings;
-    assert.ok(access !== undefined);
-
-    await assert.rejects(
-      update(admin, "kinds", {
-        ...kinds,
-        "@jolly-pixel/asset.voxel-map": {
-          voxelmap: {
-            chunkSize: 0
-          }
-        }
-      }),
-      {
-        name: "ApiRequestError",
-        status: 400
-      }
-    );
-    await assert.rejects(
-      update(admin, "access", {
-        access: {
-          ...access,
-          roles: {
-            spectator: access.roles.spectator
-          },
-          defaultRole: "spectator"
+    await assert.rejects(update(admin, "kinds", {
+      ...KindOptionsDraft.from(kinds).toJSON(),
+      [kVoxelMap]: { voxelmap: { chunkSize: 0 } }
+    }), refusal(400));
+    await assert.rejects(update(admin, "access", {
+      access: {
+        ...access,
+        roles: {
+          spectator: access.roles.spectator
         },
-        renamedRoles: {}
-      }),
-      {
-        name: "ApiRequestError",
-        status: 409
-      }
-    );
+        defaultRole: "spectator"
+      },
+      renamedRoles: {}
+    }), refusal(409));
   });
 });

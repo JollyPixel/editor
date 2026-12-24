@@ -16,31 +16,24 @@ import {
 
 // CONSTANTS
 const kFov = 35;
-const kPitch = 0.5;
-const kYaw = Math.PI / 4;
 const kDirection = new THREE.Vector3().setFromSphericalCoords(
   1,
-  (Math.PI / 2) - kPitch,
-  kYaw
+  (Math.PI / 2) - 0.5,
+  Math.PI / 4
 );
-const kEdge = 1 / 1.05;
-const kEpsilon = 1e-6;
-
-interface Projection {
-  maxX: number;
-  maxY: number;
-  minX: number;
-  minY: number;
-  depths: number[];
-}
+const kSpan = 2 / 1.05;
+const kFlat = block([0, 0, 0], [64, 2, 64]);
+const kTower = block([0, 0, 0], [4, 40, 4]);
 
 function block(
-  min: [number, number, number],
-  max: [number, number, number]
+  min: THREE.Vector3Tuple,
+  max: THREE.Vector3Tuple
 ): THREE.Mesh {
-  const size = new THREE.Vector3(...max).sub(new THREE.Vector3(...min));
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z));
-  mesh.position.set(...new THREE.Vector3(...min).addScaledVector(size, 0.5).toArray());
+  const box = new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(...box.getSize(new THREE.Vector3()).toArray())
+  );
+  box.getCenter(mesh.position);
 
   return mesh;
 }
@@ -48,120 +41,86 @@ function block(
 function group(
   ...children: THREE.Object3D[]
 ): THREE.Group {
-  const root = new THREE.Group();
-  root.add(...children);
-
-  return root;
+  return new THREE.Group().add(...children);
 }
 
-function project(
-  camera: THREE.PerspectiveCamera,
-  points: Iterable<THREE.Vector3>
-): Projection {
-  camera.updateMatrixWorld();
-  const projection: Projection = {
-    maxX: -Infinity,
-    maxY: -Infinity,
-    minX: Infinity,
-    minY: Infinity,
-    depths: []
-  };
-  for (const point of points) {
-    const ndc = point.clone().project(camera);
-    projection.maxX = Math.max(projection.maxX, ndc.x);
-    projection.maxY = Math.max(projection.maxY, ndc.y);
-    projection.minX = Math.min(projection.minX, ndc.x);
-    projection.minY = Math.min(projection.minY, ndc.y);
-    projection.depths.push(ndc.z);
-  }
+function assertBounds(
+  object: THREE.Object3D,
+  min: THREE.Vector3Tuple,
+  max: THREE.Vector3Tuple
+): void {
+  const box = new THREE.Box3().setFromPoints([...boundsCorners(object)]);
 
-  return projection;
-}
-
-function largestSpan(
-  { maxX, maxY, minX, minY }: Projection
-): number {
-  return Math.max(maxX - minX, maxY - minY);
+  assert.deepEqual([box.min.toArray(), box.max.toArray()], [min, max]);
 }
 
 function framed(
   object: THREE.Object3D,
-  aspect?: number
-): Projection {
-  const points = Array.from(boundsCorners(object));
-  const framing = new PreviewFraming(points, kDirection);
+  options: { aspect?: number; direction?: THREE.Vector3; shown?: THREE.Object3D; } = {}
+) {
+  const { direction = kDirection, shown = object } = options;
+  const framing = new PreviewFraming(boundsCorners(object), direction);
   const camera = new THREE.PerspectiveCamera(
     kFov,
-    aspect ?? framing.aspect(kFov),
+    options.aspect ?? framing.aspect(kFov),
     0.1,
     10
   );
   framing.frame(camera);
+  camera.updateMatrixWorld();
+  const { min, max } = new THREE.Box3().setFromPoints(
+    Array.from(boundsCorners(shown), (point) => point.clone().project(camera))
+  );
 
-  return project(camera, points);
+  return {
+    min,
+    max,
+    camera,
+    width: max.x - min.x,
+    height: max.y - min.y,
+    span: Math.max(max.x - min.x, max.y - min.y)
+  };
+}
+
+function assertFits(
+  { min, max, span }: ReturnType<typeof framed>
+): void {
+  for (const edge of [max.x, max.y, -min.x, -min.y]) {
+    assert.ok(edge <= (kSpan / 2) + 1e-6, `${edge} passes the margin`);
+  }
+  assert.ok(Math.abs(span - kSpan) < 1e-4, "touches the margin");
+  assert.ok(
+    Math.abs(max.x + min.x) < 1e-4 || Math.abs(max.y + min.y) < 1e-4,
+    "is centered"
+  );
+  assert.ok(min.z > -1 && max.z < 1, "is not clipped");
 }
 
 describe("PreviewFraming", () => {
   for (const [name, object] of [
-    ["a flat map", block([0, 0, 0], [64, 2, 64])],
+    ["a flat map", kFlat],
     ["a cube", block([-8, -8, -8], [8, 8, 8])],
     ["a long strip away from the origin", block([100, 4, -30], [108, 5, 34])],
-    ["a tower", block([0, 0, 0], [4, 40, 4])],
+    ["a tower", kTower],
     ["scattered islands", group(
       block([-20, 0, -1], [-18, 1, 0]),
       block([0, 0, 0], [16, 9, 16]),
       block([-1, 0, 55], [3, 13, 61])
     )]
   ] as const) {
-    for (const aspect of [1, undefined]) {
-      const shape = aspect === undefined ? "its own shape" : "a square";
-
-      test(`keeps every corner of ${name} inside the margin of ${shape}`, () => {
-        const { maxX, maxY, minX, minY } = framed(object, aspect);
-
-        for (const edge of [maxX, maxY, -minX, -minY]) {
-          assert.ok(edge <= kEdge + kEpsilon, `${edge} passes the margin`);
-        }
-      });
-
-      test(`centers ${name} and touches the margin of ${shape}`, () => {
-        const { maxX, maxY, minX, minY } = framed(object, aspect);
-        const spanX = maxX - minX;
-        const spanY = maxY - minY;
-
-        assert.ok(Math.abs(Math.max(spanX, spanY) - (2 * kEdge)) < 1e-4);
-        assert.ok(Math.abs(maxX + minX) < 1e-4 || Math.abs(maxY + minY) < 1e-4);
-      });
-
-      test(`keeps ${name} between the near and far planes of ${shape}`, () => {
-        const { depths } = framed(object, aspect);
-
-        for (const depth of depths) {
-          assert.ok(depth > -1 && depth < 1, `${depth} is clipped`);
-        }
-      });
-    }
+    test(`fits ${name} in a square and in its own shape`, () => {
+      assertFits(framed(object, { aspect: 1 }));
+      assertFits(framed(object));
+    });
   }
 
-  test("gives a flat map a wide shape and a tower a tall one", () => {
-    const flat = new PreviewFraming(
-      boundsCorners(block([0, 0, 0], [64, 2, 64])),
-      kDirection
-    );
-    const tower = new PreviewFraming(
-      boundsCorners(block([0, 0, 0], [4, 40, 4])),
-      kDirection
-    );
+  test("gives a flat map a wide shape and a tower a tall one, filling both axes", () => {
+    const flat = framed(kFlat);
 
-    assert.ok(flat.aspect(kFov) > 1.5);
-    assert.ok(tower.aspect(kFov) < 0.5);
-  });
-
-  test("fills both axes of a frame shaped like the content", () => {
-    const { maxX, maxY, minX, minY } = framed(block([0, 0, 0], [64, 2, 64]));
-
-    assert.ok(maxX - minX > 2 * kEdge * 0.99);
-    assert.ok(maxY - minY > 2 * kEdge * 0.99);
+    assert.ok(flat.camera.aspect > 1.5);
+    assert.ok(framed(kTower).camera.aspect < 0.5);
+    assert.ok(flat.width > kSpan * 0.99);
+    assert.ok(flat.height > kSpan * 0.99);
   });
 
   test("frames scattered pieces closer than their combined box", () => {
@@ -169,82 +128,44 @@ describe("PreviewFraming", () => {
       block([-20, 0, -16], [-16, 2, -10]),
       block([40, 0, 50], [47, 2, 60])
     );
-    const corners = Array.from(boundsCorners(islands));
-    const pieces = new PreviewFraming(corners, kDirection);
-    const whole = new PreviewFraming(
-      boundsCorners(block([-20, 0, -16], [47, 2, 60])),
-      kDirection
-    );
-    const near = new THREE.PerspectiveCamera(kFov, 1, 0.1, 10);
-    const far = new THREE.PerspectiveCamera(kFov, 1, 0.1, 10);
-    pieces.frame(near);
-    whole.frame(far);
+    const whole = block([-20, 0, -16], [47, 2, 60]);
 
-    const spanNear = largestSpan(project(near, corners));
-    assert.ok(Math.abs(spanNear - (2 * kEdge)) < 1e-4);
-    assert.ok(largestSpan(project(far, corners)) < spanNear * 0.9);
+    assert.ok(framed(whole, { aspect: 1, shown: islands }).span < kSpan * 0.9);
   });
 
-  test("follows the transforms of nested meshes", () => {
-    const moved = block([0, 0, 0], [2, 2, 2]);
-    const parent = group(moved);
+  test("reads the bounds of nested meshes and of every instance of a batched mesh", () => {
+    const parent = group(block([0, 0, 0], [2, 2, 2]));
     parent.position.set(100, 0, 0);
     parent.scale.setScalar(2);
-
-    const corners = Array.from(boundsCorners(parent));
-    const box = new THREE.Box3().setFromPoints(corners);
-
-    assert.deepEqual(box.min.toArray(), [100, 0, 0]);
-    assert.deepEqual(box.max.toArray(), [104, 4, 4]);
-  });
-
-  test("reads the bounds of every instance of a batched mesh", () => {
     const batched = new THREE.BatchedMesh(2, 24, 36);
     const geometry = batched.addGeometry(new THREE.BoxGeometry(2, 2, 2));
-    batched.setMatrixAt(
-      batched.addInstance(geometry),
-      new THREE.Matrix4().makeTranslation(10, 0, 0)
-    );
-    batched.setMatrixAt(
-      batched.addInstance(geometry),
-      new THREE.Matrix4().makeTranslation(-10, 0, 0)
-    );
-
-    const box = new THREE.Box3().setFromPoints(Array.from(boundsCorners(batched)));
-
-    assert.deepEqual(box.min.toArray(), [-11, -1, -1]);
-    assert.deepEqual(box.max.toArray(), [11, 1, 1]);
-  });
-
-  test("frames content seen straight from above", () => {
-    const corners = Array.from(boundsCorners(block([0, 0, 0], [8, 1, 8])));
-    const camera = new THREE.PerspectiveCamera(kFov, 1, 0.1, 10);
-    new PreviewFraming(corners, new THREE.Vector3(0, 1, 0)).frame(camera);
-
-    const projection = project(camera, corners);
-    const { maxX, maxY, minX, minY } = projection;
-    for (const edge of [maxX, maxY, -minX, -minY]) {
-      assert.ok(edge <= kEdge + kEpsilon, `${edge} passes the margin`);
+    for (const x of [10, -10]) {
+      batched.setMatrixAt(
+        batched.addInstance(geometry),
+        new THREE.Matrix4().makeTranslation(x, 0, 0)
+      );
     }
-    assert.ok(Math.abs(largestSpan(projection) - (2 * kEdge)) < 1e-4);
+
+    assertBounds(parent, [100, 0, 0], [104, 4, 4]);
+    assertBounds(batched, [-11, -1, -1], [11, 1, 1]);
   });
 
-  test("looks from the given direction", () => {
-    const framing = new PreviewFraming(
-      boundsCorners(block([0, 0, 0], [10, 1, 10])),
-      kDirection
-    );
-    const camera = new THREE.PerspectiveCamera(kFov, 1, 0.1, 10);
-    framing.frame(camera);
+  test("looks from the given direction, straight from above included", () => {
+    for (const direction of [kDirection, new THREE.Vector3(0, 1, 0)]) {
+      const view = framed(block([0, 0, 0], [8, 1, 8]), { aspect: 1, direction });
 
-    const looking = camera.getWorldDirection(new THREE.Vector3());
-    assert.ok(looking.dot(kDirection) < -1 + 1e-6);
+      assertFits(view);
+      assert.ok(view.camera.getWorldDirection(new THREE.Vector3()).dot(direction) < -1 + 1e-6);
+    }
+  });
+
+  test("frames a shape seen edge-on, with no height, in a square", () => {
+    const edge = block([0, 0, 0], [8, 0, 0]);
+
+    assert.equal(framed(edge, { direction: new THREE.Vector3(0, 0, 1) }).camera.aspect, 1);
   });
 
   test("refuses an object that shows nothing", () => {
-    assert.throws(
-      () => new PreviewFraming(boundsCorners(new THREE.Group()), kDirection),
-      /shows nothing/
-    );
+    assert.throws(() => framed(new THREE.Group()), /shows nothing/);
   });
 });

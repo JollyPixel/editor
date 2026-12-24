@@ -1,23 +1,23 @@
 // Import Third-party Dependencies
-import type { AssetRecordData } from "@jolly-pixel/asset";
 import type { GameSection } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import {
-  StudioPlay,
-  type StudioPlayOptions
-} from "../../src/play/StudioPlay.ts";
-import {
   PlayLog,
   type PlayLogRow
 } from "../../src/play/PlayLog.ts";
+import {
+  StudioPlay,
+  type StudioPlayOptions
+} from "../../src/play/StudioPlay.ts";
+import { record } from "./assets.ts";
 
 // CONSTANTS
-const kRecords = new Map<string, AssetRecordData>([
-  ["arena", { id: "arena", kind: "scene", path: "levels/arena.scene.json" }],
-  ["menu", { id: "menu", kind: "scene", path: "menu.scene.json" }],
-  ["grass", { id: "grass", kind: "texture", path: "grass.png" }]
-]);
+const kRecords = new Map([
+  record("arena", "scene", "levels/arena.scene.json"),
+  record("menu", "scene", "menu.scene.json"),
+  record("grass", "texture", "grass.png")
+].map((asset) => [asset.id, asset]));
 
 export class FakeProject extends EventTarget {
   game: GameSection;
@@ -30,7 +30,7 @@ export class FakeProject extends EventTarget {
   }
 }
 
-export interface PlayProbe {
+export interface PlayProbe extends Disposable {
   readonly play: StudioPlay;
   readonly project: FakeProject;
   readonly opened: string[];
@@ -42,29 +42,35 @@ export function studioPlay(
     active?: string | null;
   } = {}
 ): PlayProbe {
+  const {
+    start = "arena",
+    active = null,
+    open = () => null,
+    ...rest
+  } = options;
   const opened: string[] = [];
-  const project = new FakeProject(options.start ?? null);
+  const project = new FakeProject(start);
   const play = new StudioPlay({
     catalog: {
       record: (id) => kRecords.get(id)
     },
     project,
-    activeAsset: () => options.active ?? null,
-    log: options.log ?? new PlayLog(),
-    query: options.query,
-    stats: options.stats,
+    activeAsset: () => active,
+    log: new PlayLog(),
     baseUrl: "http://localhost/studio/",
+    ...rest,
     open: (url, target) => {
-      opened.push(`${target} ${url.href}`);
+      opened.push(`${target} ${url.pathname}${url.search}`);
 
-      return options.open?.(url, target) ?? null;
+      return open(url, target);
     }
   });
 
   return {
     play,
     project,
-    opened
+    opened,
+    [Symbol.dispose]: () => play.dispose()
   };
 }
 
@@ -97,11 +103,14 @@ export function logs(
 }
 
 export function postFromGame(
-  data: unknown
+  data: unknown,
+  source: MessageEventSource | null = window,
+  origin = location.origin
 ): void {
   window.dispatchEvent(new MessageEvent("message", {
     data,
-    source: window
+    origin,
+    source
   }));
 }
 
@@ -110,5 +119,5 @@ export function describeRow(
 ): string {
   return row.kind === "run" ?
     `run ${row.scene}` :
-    `${row.entry.level} ${row.entry.message}`;
+    `${row.entry.level} ${row.entry.message} ×${row.count}`;
 }

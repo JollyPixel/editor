@@ -10,92 +10,123 @@ import { buildScript } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import { ScriptSources } from "../../../src/play/report/ScriptSources.ts";
+import { parseStack } from "../../../src/play/report/StackFrames.ts";
 
 // CONSTANTS
-const kModules = new URL("http://localhost/studio/api/game/modules/");
-const kSource = [
-  "interface Hit {",
-  "  damage: number;",
-  "}",
-  "",
-  "export function hit(value: Hit): number {",
-  "  throw new Error(String(value.damage));",
-  "}",
-  ""
-].join("\n");
+const kModules = "http://localhost/studio/api/game/modules/";
+const kHitUrl = `${kModules}scripts/My%20Hit.ts.js?revision=3`;
+const kSource = `interface Hit {
+  damage: number;
+}
+
+export function hit(value: Hit): number {
+  throw new Error(String(value.damage));
+}
+`;
 
 function scriptSources(
   code: string,
-  fetched: string[] = []
-): ScriptSources {
-  return new ScriptSources({
-    modules: kModules,
-    scriptId: (path) => (path === "scripts/My Hit.ts" ? "hit-1" : undefined),
-    fetch: (url) => {
-      fetched.push(url);
+  status = 200
+) {
+  const fetched: string[] = [];
 
-      return Promise.resolve(new Response(code));
-    }
-  });
+  return {
+    fetched,
+    sources: new ScriptSources({
+      modules: new URL(kModules),
+      scriptId: (path) => (path === "scripts/My Hit.ts" ? "hit-1" : undefined),
+      fetch: async(url) => {
+        fetched.push(url);
+
+        return new Response(code, { status });
+      }
+    })
+  };
 }
+
+describe("parseStack", () => {
+  test("reads Chromium, Firefox and Safari frames, named, anonymous and async", () => {
+    const script = "http://localhost/api/game/modules/Player.ts.js?revision=2";
+    const engine = "http://localhost/play/index.js";
+    const stack = [
+      "Error: boom",
+      `    at Player.update (${script}:12:5)`,
+      `    at ${engine}:3:9`,
+      `    at async load (${engine}:40:1)`,
+      "    at <anonymous>",
+      `update@${script}:12:5`,
+      `@${engine}:3:9`,
+      "    at native (not-a-url:1:2)"
+    ].join("\n");
+
+    assert.deepEqual(
+      parseStack(stack).map(({ call, url, line, column }) => [call, url, line, column]),
+      [
+        ["Player.update", script, 12, 5],
+        ["", engine, 3, 9],
+        ["load", engine, 40, 1],
+        ["update", script, 12, 5],
+        ["", engine, 3, 9]
+      ]
+    );
+  });
+});
 
 describe("ScriptSources", () => {
   test("maps a frame in a project script to the script and its source position", async() => {
     const code = await buildScript(kSource);
     const lines = code.split("\n");
-    const line = lines.findIndex((text) => text.includes("throw")) + 1;
-    const column = lines[line - 1].indexOf("throw") + 1;
-    const fetched: string[] = [];
-    const sources = scriptSources(code, fetched);
-    const url = `${kModules.href}scripts/My%20Hit.ts.js?revision=3`;
+    const index = lines.findIndex((text) => text.includes("throw"));
+    const { sources, fetched } = scriptSources(code);
+    const frame = {
+      call: "hit",
+      url: kHitUrl,
+      line: index + 1,
+      column: lines[index].indexOf("throw") + 1
+    };
 
-    const frame = await sources.resolve({ call: "hit", url, line, column });
-    await sources.resolve({ call: "hit", url, line, column });
+    await sources.resolve(frame);
 
-    assert.deepStrictEqual(frame, {
+    assert.deepEqual(await sources.resolve(frame), {
       call: "hit",
       file: "scripts/My Hit.ts",
       line: 6,
       column: 3,
       script: "hit-1"
     });
-    assert.deepStrictEqual(fetched, [url]);
+    assert.deepEqual(fetched, [kHitUrl]);
   });
 
-  test("keeps the position of a script served without a source map", async() => {
-    const sources = scriptSources("export const a = 1;\n");
+  test("keeps the position of a script served without a source map, or not served", async() => {
+    for (const [code, status] of [
+      ["export const a = 1;\n", 200],
+      [await buildScript(kSource), 404]
+    ] as const) {
+      const { sources } = scriptSources(code, status);
 
-    const frame = await sources.resolve({
-      call: "",
-      url: `${kModules.href}scripts/My%20Hit.ts.js`,
-      line: 1,
-      column: 14
-    });
-
-    assert.deepStrictEqual(frame, {
-      call: "",
-      file: "scripts/My Hit.ts",
-      line: 1,
-      column: 14,
-      script: "hit-1"
-    });
+      assert.deepEqual(await sources.resolve({ call: "", url: kHitUrl, line: 1, column: 14 }), {
+        call: "",
+        file: "scripts/My Hit.ts",
+        line: 1,
+        column: 14,
+        script: "hit-1"
+      });
+    }
   });
 
   test("leaves the frames outside project scripts as they are, without fetching", async() => {
-    const fetched: string[] = [];
-    const sources = scriptSources("", fetched);
+    const { sources, fetched } = scriptSources("");
 
-    const frames = await Promise.all([
+    for (const url of [
       "http://localhost/studio/play/index.js",
-      `${kModules.href}scripts/Unknown.ts.js`,
+      `${kModules}scripts/Unknown.ts.js`,
+      `${kModules}scripts/%E0%A4%A.ts.js`,
       "http://elsewhere/studio/api/game/modules/scripts/My%20Hit.ts.js"
-    ].map((url) => sources.resolve({ call: "run", url, line: 3, column: 9 })));
+    ]) {
+      const { file, script } = await sources.resolve({ call: "run", url, line: 3, column: 9 });
 
-    assert.deepStrictEqual(frames.map((frame) => [frame.file, frame.script]), [
-      ["http://localhost/studio/play/index.js", null],
-      [`${kModules.href}scripts/Unknown.ts.js`, null],
-      ["http://elsewhere/studio/api/game/modules/scripts/My%20Hit.ts.js", null]
-    ]);
-    assert.deepStrictEqual(fetched, []);
+      assert.deepEqual([file, script], [url, null]);
+    }
+    assert.deepEqual(fetched, []);
   });
 });

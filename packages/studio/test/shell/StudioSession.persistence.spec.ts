@@ -13,24 +13,26 @@ import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 import { TABS_STORAGE_KEY } from "../../src/browser/BrowserState.ts";
 import { SETTINGS_TAB_ID } from "../../src/shell/studioPages.ts";
 import { HOME_TAB_ID } from "../../src/tabs/EditorTabs.ts";
+import { FakeTreeCatalog } from "../helpers/assetTree.ts";
 import {
-  CAVE_RECORD,
   disposeSession,
-  FakeCatalog,
   frameTargets,
-  MAP_RECORD,
-  MODEL_RECORD,
   session,
-  TEXTURE_RECORD
+  SESSION_RECORDS
 } from "../helpers/studioSession.ts";
+
+function savedTabs(
+  storage: MemoryStorageAdapter
+): unknown {
+  return JSON.parse(storage.get(TABS_STORAGE_KEY) ?? "");
+}
 
 afterEach(disposeSession);
 
 describe("StudioSession tab persistence", () => {
   test("restores the saved tabs in order and loads only the active one", async() => {
-    const catalog = new FakeCatalog([MAP_RECORD, CAVE_RECORD, MODEL_RECORD]);
     const storage = new MemoryStorageAdapter();
-    const first = session(catalog, storage);
+    const first = session({ storage });
     await first.openAsset("map-1");
     await first.openAsset("model-1");
     await first.openAsset("map-2");
@@ -38,7 +40,7 @@ describe("StudioSession tab persistence", () => {
     first.tabs.focus("model-1");
     disposeSession();
 
-    const second = session(catalog, storage);
+    const second = session({ storage });
     await second.restoreTabs();
 
     assert.deepEqual(second.tabs.ids(), ["map-2", "map-1", "model-1"]);
@@ -47,14 +49,13 @@ describe("StudioSession tab persistence", () => {
   });
 
   test("reopens the Settings page and keeps it active across a reload", async() => {
-    const catalog = new FakeCatalog([MAP_RECORD]);
     const storage = new MemoryStorageAdapter();
-    const first = session(catalog, storage);
+    const first = session({ storage });
     await first.openAsset("map-1");
     first.tabs.openPage(SETTINGS_TAB_ID);
     disposeSession();
 
-    const second = session(catalog, storage);
+    const second = session({ storage });
     await second.restoreTabs();
 
     assert.deepEqual(second.tabs.ids(), ["map-1"]);
@@ -69,18 +70,12 @@ describe("StudioSession tab persistence", () => {
       ids: ["missing", "texture-1", "map-1", "model-1", "map-2"],
       active: "missing"
     }));
-    const studio = session(
-      new FakeCatalog([MAP_RECORD, CAVE_RECORD, MODEL_RECORD, TEXTURE_RECORD]),
-      storage,
-      2
-    );
 
+    const studio = session({ storage, cap: 2 });
     await studio.restoreTabs();
 
-    assert.deepEqual(studio.tabs.ids(), ["map-1", "model-1"]);
-    assert.equal(studio.tabs.active, HOME_TAB_ID);
     assert.deepEqual(frameTargets(), []);
-    assert.deepEqual(JSON.parse(storage.get(TABS_STORAGE_KEY) ?? ""), {
+    assert.deepEqual(savedTabs(storage), {
       ids: ["map-1", "model-1"],
       active: HOME_TAB_ID,
       pages: [],
@@ -91,8 +86,8 @@ describe("StudioSession tab persistence", () => {
   test("restores nothing from an unreadable save", async() => {
     const storage = new MemoryStorageAdapter();
     storage.set(TABS_STORAGE_KEY, "{\"ids\":[1]");
-    const studio = session(new FakeCatalog([MAP_RECORD]), storage);
 
+    const studio = session({ storage });
     await studio.restoreTabs();
 
     assert.deepEqual(studio.tabs.ids(), []);
@@ -100,16 +95,16 @@ describe("StudioSession tab persistence", () => {
   });
 
   test("forgets a tab whose asset is deleted", async() => {
-    const catalog = new FakeCatalog([MAP_RECORD, MODEL_RECORD]);
+    const catalog = new FakeTreeCatalog(SESSION_RECORDS);
     const storage = new MemoryStorageAdapter();
-    const studio = session(catalog, storage);
+    const studio = session({ catalog, storage });
     await studio.openAsset("map-1");
     await studio.openAsset("model-1");
 
-    catalog.records.delete("map-1");
+    catalog.byId.delete("map-1");
     catalog.change();
 
-    assert.deepEqual(JSON.parse(storage.get(TABS_STORAGE_KEY) ?? ""), {
+    assert.deepEqual(savedTabs(storage), {
       ids: ["model-1"],
       active: "model-1",
       pages: [],

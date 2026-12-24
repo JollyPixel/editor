@@ -8,13 +8,13 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   PLAY_LOG_CHANGE,
-  PlayLog,
-  type PlayLogRow
+  PlayLog
 } from "../../src/play/PlayLog.ts";
 import type {
   PlayLogEntry,
   PlayLogLevel
 } from "../../src/play/protocol.ts";
+import { describeRow } from "../helpers/studioPlay.ts";
 
 function entry(
   message: string,
@@ -30,77 +30,53 @@ function entry(
   };
 }
 
-function describeRow(
-  row: PlayLogRow
-): string {
-  return row.kind === "run" ?
-    `run ${row.scene}` :
-    `${row.entry.message} ×${row.count}`;
-}
-
 describe("PlayLog", () => {
-  test("merges identical messages in a row into one counted row", () => {
+  test("merges identical messages of a level in a row into one counted row", () => {
     const log = new PlayLog();
 
     log.start("arena", 0);
-    log.append([entry("tick"), entry("tick"), entry("hit"), entry("tick")]);
-    log.append([entry("tick")]);
-
-    assert.deepStrictEqual(log.rows.map(describeRow), [
-      "run arena",
-      "tick ×2",
-      "hit ×1",
-      "tick ×2"
-    ]);
-  });
-
-  test("keeps apart messages that differ by level", () => {
-    const log = new PlayLog();
-
+    log.append([entry("tick"), entry("tick"), entry("hit", "info"), entry("tick")]);
     log.append([entry("tick"), entry("tick", "warn")]);
 
-    assert.deepStrictEqual(log.rows.map(describeRow), ["tick ×1", "tick ×1"]);
-  });
-
-  test("counts messages by level, merged ones included", () => {
-    const log = new PlayLog();
-
-    log.append([entry("a"), entry("a"), entry("b", "warn"), entry("c", "info")]);
-
-    assert.deepStrictEqual(log.counts(), {
+    assert.deepEqual(log.rows.map(describeRow), [
+      "run arena",
+      "log tick ×2",
+      "info hit ×1",
+      "log tick ×2",
+      "warn tick ×1"
+    ]);
+    assert.deepEqual(log.counts(), {
       debug: 0,
-      log: 2,
+      log: 4,
       info: 1,
       warn: 1,
       error: 0
     });
   });
 
-  test("fails while one of its rows is an error, until cleared", () => {
+  test("fails while one of its rows is an error, until cleared, and announces each change", () => {
     const log = new PlayLog();
+    const failures: boolean[] = [];
+    log.addEventListener(PLAY_LOG_CHANGE, () => failures.push(log.failed));
 
+    log.start("arena", 0);
     log.append([entry("a", "warn")]);
-    const beforeError = log.failed;
     log.append([entry("boom", "error")]);
-    const afterError = log.failed;
     log.clear();
 
-    assert.deepStrictEqual([beforeError, afterError, log.failed], [false, true, false]);
-    assert.deepStrictEqual(log.rows, []);
+    assert.deepEqual(failures, [false, false, true, false]);
+    assert.deepEqual(log.rows, []);
   });
 
   test("empties itself when a run starts only while clearsOnStart answers true", () => {
     let clears = false;
     const log = new PlayLog({ clearsOnStart: () => clears });
 
-    log.start("arena", 0);
     log.append([entry("a")]);
     log.start("menu", 0);
-    const kept = log.rows.map(describeRow);
+    assert.deepEqual(log.rows.map(describeRow), ["log a ×1", "run menu"]);
     clears = true;
     log.start("arena", 0);
-
-    assert.deepEqual(kept, ["run arena", "a ×1", "run menu"]);
     assert.deepEqual(log.rows.map(describeRow), ["run arena"]);
   });
 
@@ -110,18 +86,6 @@ describe("PlayLog", () => {
     log.start("arena", 0);
     log.append([entry("a"), entry("b")]);
 
-    assert.deepStrictEqual(log.rows.map(describeRow), ["a ×1", "b ×1"]);
-  });
-
-  test("announces each start, append and clear", () => {
-    const log = new PlayLog();
-    let changes = 0;
-    log.addEventListener(PLAY_LOG_CHANGE, () => changes++);
-
-    log.start("arena", 0);
-    log.append([entry("a")]);
-    log.clear();
-
-    assert.equal(changes, 3);
+    assert.deepEqual(log.rows.map(describeRow), ["log a ×1", "log b ×1"]);
   });
 });

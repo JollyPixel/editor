@@ -11,32 +11,22 @@ import {
   agentSetupLine
 } from "../../src/golem/AgentSetupLine.ts";
 
-// CONSTANTS
-const kLauncher = "cmd /c \"C:\\Users\\me\\AppData\\Roaming\\JollyPixel\\golem\\jolly-golem.cmd\"";
+describe("AgentSetupLine", () => {
+  test("registers or bridges the launcher with the token and the studio URL", () => {
+    const options = {
+      launcher: "cmd /c \"C:\\golem\\jolly-golem.cmd\"",
+      studioUrl: "http://localhost:5173/",
+      token: "secret"
+    };
 
-describe("agentSetupLine", () => {
-  test("registers the launcher with the token and the studio URL", () => {
     assert.equal(
-      agentSetupLine({
-        launcher: kLauncher,
-        studioUrl: "http://localhost:5173/",
-        token: "secret"
-      }),
+      agentSetupLine(options),
       "claude mcp add jollypixel --env JOLLY_GOLEM_TOKEN=secret -- " +
-      `${kLauncher} mcp --url http://localhost:5173/`
+      `${options.launcher} mcp --url http://localhost:5173/`
     );
-  });
-});
-
-describe("agentBridgeLine", () => {
-  test("runs the launcher's bridge with the studio URL and the token", () => {
     assert.equal(
-      agentBridgeLine({
-        launcher: kLauncher,
-        studioUrl: "http://localhost:5173/",
-        token: "secret"
-      }),
-      `${kLauncher} bridge --url http://localhost:5173/ --token secret --agent claude`
+      agentBridgeLine(options),
+      `${options.launcher} bridge --url http://localhost:5173/ --token secret --agent claude`
     );
   });
 });

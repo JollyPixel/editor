@@ -1,16 +1,7 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { Preferences } from "@jolly-pixel/preferences";
-import { NotificationQueue } from "@jolly-pixel/ui";
-import { PreferenceScopes } from "@jolly-pixel/server";
-
 // Import Internal Dependencies
-import { SHELL_PREFERENCES } from "../../shared/preferences.ts";
-import { EditorFrames } from "../../src/tabs/EditorFrames.ts";
-import { idleShare } from "./catalogShare.ts";
-import { sharedSections } from "./gameSettings.ts";
 import {
   EditorTabs,
   HOME_TAB_ID,
@@ -18,6 +9,10 @@ import {
   type EditorTabsOptions,
   type TabItem
 } from "../../src/tabs/EditorTabs.ts";
+import {
+  disposeFrames,
+  editorFrames
+} from "./editorFrames.ts";
 
 // CONSTANTS
 export const MAP_TAB: EditorTab = {
@@ -32,52 +27,51 @@ export const MODEL_TAB: EditorTab = {
   label: "model.voxelmodel.json",
   url: "/editors/voxel-model/?target=model-1"
 };
-export const PAGE_ID = "settings";
 export const OTHER_TAB: EditorTab = {
   id: "map-2",
   editor: "voxel-map",
   label: "cave.voxelmap.json",
   url: "/editors/voxel-map/?target=map-2"
 };
+export const PAGE_ID = "settings";
 
-interface Harness {
-  tabs: EditorTabs;
-  editorFrames: EditorFrames;
-  strip: HTMLElement & { value: string; };
-  frames: HTMLElement;
-  home: HTMLElement;
-  homeTab: TabItem;
-  page: HTMLElement;
-  itemValues(): string[];
-  tabStatus(id: string): string;
-  findFrame(id: string): HTMLIFrameElement;
-  visibleFrames(): string[];
+let current: EditorTabs | undefined;
+
+export function tabSlots() {
+  const slots = {
+    strip: Object.assign(document.createElement("jolly-tabs"), {
+      value: ""
+    }),
+    frames: document.createElement("div"),
+    home: document.createElement("section"),
+    homeTab: Object.assign(document.createElement("jolly-tab"), {
+      value: HOME_TAB_ID
+    })
+  };
+  document.body.append(slots.strip, slots.frames, slots.home);
+
+  return slots;
 }
 
-let current: Harness | undefined;
+export function tabItem(
+  id: string
+): TabItem {
+  const item = [...document.querySelectorAll("jolly-tab")].find(
+    (tab) => tab.value === id
+  );
+  assert.ok(item, `tab ${id}`);
+
+  return item;
+}
 
 export function harness(
   options: Partial<EditorTabsOptions> = {}
-): Harness {
-  const strip = Object.assign(document.createElement("jolly-tabs"), {
-    value: ""
-  });
-  const frames = document.createElement("div");
-  const home = document.createElement("section");
+) {
+  const { strip, frames, home, homeTab } = tabSlots();
   const page = document.createElement("section");
-  const homeTab = createHomeTab();
-  document.body.append(strip, frames, home, page);
-  const editorFrames = new EditorFrames({
-    container: frames,
-    share: idleShare(),
-    notifications: new NotificationQueue(),
-    preferences: new Preferences(),
-    sharedSections: sharedSections(),
-    scopes: new PreferenceScopes(SHELL_PREFERENCES, [])
-  });
   const tabs = new EditorTabs({
     strip,
-    frames: editorFrames,
+    frames: editorFrames({ container: frames }),
     home,
     homeTab,
     pages: [
@@ -90,52 +84,31 @@ export function harness(
     ],
     ...options
   });
-  function frameList(): HTMLIFrameElement[] {
-    return [...frames.querySelectorAll("iframe")];
+  current = tabs;
+  function frameIds(
+    selector: string
+  ): string[] {
+    return Array.from(
+      frames.querySelectorAll<HTMLIFrameElement>(selector),
+      (frame) => new URL(frame.src).searchParams.get("target") ?? ""
+    );
   }
 
-  current = {
+  return {
     tabs,
-    editorFrames,
     strip,
-    frames,
     home,
     homeTab,
     page,
-    itemValues: () => [...strip.children].map(
-      (item) => String(Reflect.get(item, "value"))
-    ),
-    tabStatus: (id) => String(Reflect.get(
-      [...strip.children].find(
-        (item) => Reflect.get(item, "value") === id
-      ) ?? {},
-      "status"
-    )),
-    findFrame: (id) => {
-      const frame = frameList().find(
-        (candidate) => candidate.src.endsWith(`target=${id}`)
-      );
-      assert.ok(frame, `frame for ${id}`);
-
-      return frame;
-    },
-    visibleFrames: () => frameList()
-      .filter((frame) => !frame.hidden)
-      .map((frame) => frame.src)
+    items: () => Array.from(strip.children, (item) => String(Reflect.get(item, "value"))),
+    loaded: () => frameIds("iframe"),
+    shown: () => frameIds("iframe:not([hidden])"),
+    emit: (type: string, detail: object) => strip.dispatchEvent(new CustomEvent(type, { detail }))
   };
-
-  return current;
-}
-
-export function createHomeTab(): TabItem {
-  return Object.assign(document.createElement("jolly-tab"), {
-    value: HOME_TAB_ID
-  });
 }
 
 export function disposeHarness(): void {
-  current?.tabs.dispose();
-  current?.editorFrames.dispose();
+  current?.dispose();
   current = undefined;
-  document.body.replaceChildren();
+  disposeFrames();
 }

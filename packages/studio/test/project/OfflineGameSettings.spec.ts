@@ -19,63 +19,61 @@ import {
 } from "../../src/project/StudioProjectSettings.ts";
 import { MOON_SETTINGS } from "../helpers/gameSettings.ts";
 
-// CONSTANTS
-
 describe("OfflineGameSettings", () => {
-  test("keeps the default scene, the physics and the loop for the next page of the same project", () => {
+  test("keeps each section for the next page of the same project, announcing real changes", () => {
     const first = new OfflineGameSettings("offline-kept");
     const changes: string[] = [];
     first.addEventListener(GAME_CHANGE, () => changes.push(first.game.start ?? "none"));
-
-    first.update({ game: { start: "arena" } });
-    first.update({ physics: MOON_SETTINGS.physics });
-    first.update({ loop: MOON_SETTINGS.loop });
-    const next = new OfflineGameSettings("offline-kept");
-    const other = new OfflineGameSettings("offline-other");
-
-    assert.deepEqual(changes, ["arena"]);
-    assert.equal(next.game.start, "arena");
-    assert.deepEqual(next.physics, MOON_SETTINGS.physics);
-    assert.deepEqual(next.loop, MOON_SETTINGS.loop);
-    assert.equal(other.game.start, null);
-  });
-
-  test("keeps the layer names and tells listeners only when they change", () => {
-    const first = new OfflineGameSettings("offline-layers");
-    let changes = 0;
-    first.addEventListener(LAYERS_CHANGE, () => changes++);
+    first.addEventListener(LAYERS_CHANGE, () => changes.push("layers"));
     const layers = {
       render: ["World"],
       collision: ["Players"]
     };
 
-    first.update({ layers });
-    first.update({ layers });
     first.update({ game: { start: "arena" } });
-    const next = new OfflineGameSettings("offline-layers");
+    first.update({ physics: MOON_SETTINGS.physics });
+    first.update({ loop: MOON_SETTINGS.loop });
+    first.update({ layers });
+    first.update({ layers });
 
-    assert.equal(changes, 1);
+    const next = new OfflineGameSettings("offline-kept");
+    assert.deepEqual(changes, ["arena", "layers"]);
+    assert.equal(next.game.start, "arena");
+    assert.deepEqual(next.physics, MOON_SETTINGS.physics);
+    assert.deepEqual(next.loop, MOON_SETTINGS.loop);
     assert.deepEqual(next.layers, layers);
+    assert.equal(new OfflineGameSettings("offline-other").game.start, null);
   });
 
-  test("starts from the project defaults when the stored record is malformed", () => {
-    window.localStorage.setItem("jolly-pixel:offline-game:offline-broken", "{not json");
-    const broken = new OfflineGameSettings("offline-broken");
-    window.localStorage.setItem(
-      "jolly-pixel:offline-game:offline-partial",
-      JSON.stringify({
+  test("follows the settings another tab stores for the same project only", () => {
+    const settings = new OfflineGameSettings("offline-shared");
+    new OfflineGameSettings("offline-shared").update({ game: { start: "arena" } });
+    const [key, other] = ["offline-shared", "offline-other"].map(
+      (name) => `jolly-pixel:offline-game:${name}`
+    );
+
+    for (const [changed, start] of [[other, null], [key, "arena"]]) {
+      window.dispatchEvent(Object.assign(new Event("storage"), { key: changed }));
+      assert.equal(settings.game.start, start);
+    }
+  });
+
+  test("starts from the project defaults for what the stored record malforms", () => {
+    for (const [name, stored, start] of [
+      ["broken", "{not json", null],
+      ["partial", JSON.stringify({
         game: { start: "menu" },
         physics: { engine: "box2d" },
         loop: { fixedFps: 0 }
-      })
-    );
-    const partial = new OfflineGameSettings("offline-partial");
+      }), "menu"]
+    ] as const) {
+      window.localStorage.setItem(`jolly-pixel:offline-game:${name}`, stored);
 
-    assert.equal(broken.game.start, null);
-    assert.deepEqual(broken.physics, DEFAULT_PHYSICS);
-    assert.equal(partial.game.start, "menu");
-    assert.deepEqual(partial.physics, DEFAULT_PHYSICS);
-    assert.deepEqual(broken.loop, DEFAULT_LOOP);
-    assert.deepEqual(partial.loop, DEFAULT_LOOP);
+      const settings = new OfflineGameSettings(name);
+
+      assert.equal(settings.game.start, start);
+      assert.deepEqual(settings.physics, DEFAULT_PHYSICS);
+      assert.deepEqual(settings.loop, DEFAULT_LOOP);
+    }
   });
 });

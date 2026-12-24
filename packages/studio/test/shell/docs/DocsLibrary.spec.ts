@@ -11,22 +11,54 @@ import { SearchQuery } from "@jolly-pixel/ui";
 // Import Internal Dependencies
 import {
   DocsLibrary,
-  type DocsPage
+  type DocsPage,
+  type DocsPlace
 } from "../../../src/shell/docs/DocsLibrary.ts";
 
 // CONSTANTS
-const kIds = [
-  "ecs/README.md",
-  "ecs/docs/actor/actor.md",
-  "ecs/docs/systems/renderer.md",
-  "backend.three/README.md",
-  "backend.three/docs/guides/hello-world.md"
-];
+const kActor = "ecs/docs/actor/actor.md";
+const kCamera = "backend.three/docs/components/camera.md";
 const kLibrary = new DocsLibrary([
   {
     label: "ECS",
-    pages: kIds.map((id) => page(id, id)),
+    pages: [page("ecs/README.md", "Introduction")],
+    sections: [
+      {
+        label: "Core",
+        pages: [
+          page(kActor, "Actor"),
+          page("ecs/docs/systems/renderer.md", "Renderer")
+        ]
+      }
+    ]
+  },
+  {
+    label: "Backend Three",
+    pages: [page("backend.three/README.md", "Introduction")],
+    sections: [
+      {
+        label: "Components",
+        pages: [
+          page(kCamera, "Camera"),
+          page("backend.three/docs/components/controls.md", "Camera3DControls")
+        ]
+      }
+    ]
+  },
+  {
+    label: "Empty",
+    pages: [],
     sections: []
+  },
+  {
+    label: "Physics",
+    pages: [],
+    sections: [
+      {
+        label: "Guides",
+        pages: [page("physics/docs/guides/setup.md", "Setup")]
+      }
+    ]
   }
 ]);
 
@@ -37,132 +69,59 @@ function page(
   return {
     id,
     title,
-    load: () => Promise.resolve("")
+    load: async() => ""
   };
 }
 
-function link(
-  from: string,
-  href: string
-): string {
-  const source = kLibrary.find(from);
-  assert.ok(source !== undefined);
-  const target = kLibrary.link(source.page, href);
-
-  return typeof target === "string" ? target : target.id;
+function titles(
+  places: Iterable<DocsPlace>
+): string[] {
+  return Array.from(places, (place) => `${place.book.label}: ${place.page.title}`);
 }
 
-describe("DocsLibrary.link", () => {
-  const cases: [from: string, href: string, expected: string][] = [
-    ["ecs/docs/actor/actor.md", "../systems/renderer.md", "ecs/docs/systems/renderer.md"],
-    ["ecs/docs/actor/actor.md", "./actor.md?raw", "ecs/docs/actor/actor.md"],
-    [
-      "backend.three/README.md",
-      "./docs/guides/hello-world.md#next",
-      "backend.three/docs/guides/hello-world.md"
-    ],
-    [
-      "backend.three/docs/guides/hello-world.md",
-      "../../../ecs/README.md",
-      "ecs/README.md"
-    ],
-    [
-      "backend.three/docs/guides/hello-world.md",
-      "../../../loop/docs/gameloop.md",
-      "missing"
-    ],
-    ["ecs/README.md", "https://example.com/ecs/README.md", "external"],
-    ["ecs/README.md", "./docs/%E0%A4%A.md", "missing"]
-  ];
+describe("DocsLibrary", () => {
+  test("resolves a link of a page to another page, or tells it is external or missing", () => {
+    for (const [from, href, expected] of [
+      [kActor, "../systems/renderer.md", "ecs/docs/systems/renderer.md"],
+      [kActor, "./actor.md?raw", kActor],
+      ["backend.three/README.md", "./docs/components/camera.md#next", kCamera],
+      [kCamera, "../../../ecs/README.md", "ecs/README.md"],
+      [kCamera, "../../../loop/docs/gameloop.md", "missing"],
+      ["ecs/README.md", "https://example.com/ecs/README.md", "external"],
+      ["ecs/README.md", "./docs/%E0%A4%A.md", "missing"]
+    ]) {
+      const source = kLibrary.find(from);
+      assert.ok(source);
+      const target = kLibrary.link(source.page, href);
 
-  for (const [from, href, expected] of cases) {
-    test(`resolves "${href}" from ${from}`, () => {
-      assert.equal(link(from, href), expected);
-    });
-  }
-});
-
-describe("DocsLibrary books", () => {
-  const ecsIntro = page("ecs/README.md", "Introduction");
-  const world = page("ecs/docs/systems/world.md", "World");
-  const threeIntro = page("backend.three/README.md", "Introduction");
-  const camera = page("backend.three/docs/components/camera.md", "Camera");
-  const controls = page(
-    "backend.three/docs/components/camera-3d-controls.md",
-    "Camera3DControls"
-  );
-  const setup = page("physics/docs/guides/setup.md", "Setup");
-  const ecs = {
-    label: "ECS",
-    pages: [ecsIntro],
-    sections: [
-      {
-        label: "Systems",
-        pages: [world]
-      }
-    ]
-  };
-  const components = {
-    label: "Components",
-    pages: [camera, controls]
-  };
-  const three = {
-    label: "Backend Three",
-    pages: [threeIntro],
-    sections: [components]
-  };
-  const empty = {
-    label: "Empty",
-    pages: [],
-    sections: []
-  };
-  const physics = {
-    label: "Physics",
-    pages: [],
-    sections: [
-      {
-        label: "Guides",
-        pages: [setup]
-      }
-    ]
-  };
-  const library = new DocsLibrary([ecs, three, empty, physics]);
+      assert.equal(typeof target === "string" ? target : target.id, expected, href);
+    }
+  });
 
   test("find gives the book and section holding a page", () => {
-    const place = library.find(camera.id);
+    const place = kLibrary.find(kCamera);
 
-    assert.equal(place?.book, three);
-    assert.equal(place?.section, components);
-    assert.equal(library.find(ecsIntro.id)?.section, undefined);
+    assert.deepEqual(
+      [place?.book.label, place?.section?.label],
+      ["Backend Three", "Components"]
+    );
+    assert.equal(kLibrary.find("ecs/README.md")?.section, undefined);
   });
 
   test("openings give each book holding a page at its first page", () => {
-    assert.deepEqual(
-      library.openings.map((place) => `${place.book.label}: ${place.page.title}`),
-      [
-        "ECS: Introduction",
-        "Backend Three: Introduction",
-        "Physics: Setup"
-      ]
-    );
+    assert.deepEqual(titles(kLibrary.openings), [
+      "ECS: Introduction",
+      "Backend Three: Introduction",
+      "Physics: Setup"
+    ]);
   });
 
-  function titles(
-    text: string
-  ): string[] {
-    return library
-      .search(new SearchQuery(text))
-      .map((place) => `${place.book.label}: ${place.page.title}`);
-  }
-
   test("search matches page titles across every book", () => {
-    assert.deepEqual(titles("camera"), [
-      "Backend Three: Camera",
-      "Backend Three: Camera3DControls"
-    ]);
-    assert.deepEqual(titles("introduction"), [
-      "ECS: Introduction",
-      "Backend Three: Introduction"
-    ]);
+    for (const [text, expected] of [
+      ["camera", ["Backend Three: Camera", "Backend Three: Camera3DControls"]],
+      ["introduction", ["ECS: Introduction", "Backend Three: Introduction"]]
+    ] as const) {
+      assert.deepEqual(titles(kLibrary.search(new SearchQuery(text))), expected);
+    }
   });
 });

@@ -6,156 +6,150 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { AssetPath } from "../../../src/catalog/AssetPath.ts";
 import {
-  assetNodeId,
-  folderNodeId
-} from "../../../src/catalog/AssetTreeModel.ts";
-import { FakeTreeCatalog } from "../../helpers/assetTree.ts";
+  folderId,
+  record
+} from "../../helpers/assets.ts";
 import {
   MAP_RECORD,
-  treeView
+  treeView,
+  type TreeViewOptions
 } from "../../helpers/assetTreeView.ts";
 
 // CONSTANTS
-const kMaps = folderNodeId(AssetPath.parse("maps"));
-const kCaves = folderNodeId(AssetPath.parse("maps/caves"));
-const kSounds = folderNodeId(AssetPath.parse("sounds"));
+const kMaps = folderId("maps");
+const kCaves = folderId("maps/caves");
+const kSounds = folderId("sounds");
 
-function nestedCatalog(): FakeTreeCatalog {
-  return new FakeTreeCatalog([MAP_RECORD], ["maps", "maps/caves", "sounds"]);
+function nestedTree(
+  options: TreeViewOptions = {}
+) {
+  return treeView({
+    folders: ["maps", "maps/caves", "sounds"],
+    ...options
+  });
 }
 
 describe("AssetTreeView expansion", () => {
   test("starts with every folder expanded, those added later included", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view } = treeView(catalog);
-    const atFirst = view.expansion.expandedIds;
+    const { catalog, applyChange, expanded } = treeView();
 
+    assert.deepEqual(expanded(), [kMaps]);
     catalog.folderPaths.add("sounds");
-    catalog.change();
-    view.refresh();
+    applyChange();
 
-    assert.deepEqual(atFirst, [kMaps]);
-    assert.deepEqual(new Set(view.expansion.expandedIds), new Set([kMaps, kSounds]));
+    assert.deepEqual(expanded(), [kMaps, kSounds]);
   });
 
   test("reopens with the folders left collapsed", () => {
-    const { view, browserState } = treeView(nestedCatalog());
+    const { view, browserState } = nestedTree();
+
     view.expansion.toggle(kMaps);
 
-    const { view: reopened } = treeView(nestedCatalog(), { browserState });
-
-    assert.deepEqual(new Set(reopened.expansion.expandedIds), new Set([kCaves, kSounds]));
+    assert.deepEqual(nestedTree({ browserState }).expanded(), [kCaves, kSounds]);
   });
 
   test("collapses then expands every folder, nested ones included", () => {
-    const { view, browserState } = treeView(nestedCatalog());
+    const { view, browserState, expanded } = nestedTree();
 
     view.expansion.collapseAll();
-    const collapsed = view.expansion.expandedIds;
+    assert.deepEqual(expanded(), []);
     view.expansion.expandAll();
 
-    assert.deepEqual(collapsed, []);
-    assert.deepEqual(
-      new Set(view.expansion.expandedIds),
-      new Set([kMaps, kCaves, kSounds])
-    );
+    assert.deepEqual(expanded(), [kMaps, kCaves, kSounds]);
     assert.equal(browserState.collapsedFolders.size, 0);
   });
 
+  test("hands the tree the same expanded list until a folder toggles", () => {
+    const { view, applyChange } = treeView();
+    const before = view.expansion.expandedIds;
+
+    view.select([`asset:${MAP_RECORD.id}`]);
+    applyChange();
+
+    assert.equal(view.expansion.expandedIds, before);
+    view.expansion.toggle(kMaps, false);
+    assert.deepEqual(view.expansion.expandedIds, []);
+  });
+
+  test("keeps a renamed folder collapsed and selected under its new path", async() => {
+    const { view, browserState, applyChange, expanded } = treeView();
+    const world = folderId("world");
+    view.expansion.toggle(kMaps, false);
+    view.select([kMaps]);
+
+    await view.rename(kMaps, "world");
+    view.refresh();
+    assert.ok(view.model.has(kMaps));
+    assert.deepEqual(expanded(), []);
+    applyChange();
+
+    assert.ok(view.model.has(world));
+    assert.deepEqual(expanded(), []);
+    assert.deepEqual(view.selected, [world]);
+    assert.deepEqual(browserState.collapsedFolders, new Set(["world"]));
+  });
+
   test("a folder opened after a rename stays open when it takes its old name back", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view } = treeView(catalog);
-    const maps = folderNodeId(AssetPath.parse("maps"));
-    const world = folderNodeId(AssetPath.parse("world"));
-    view.expansion.toggle(maps, false);
-    await view.rename(maps, "world");
-    catalog.change();
-    view.refresh();
-    view.expansion.toggle(world, true);
+    const { view, applyChange, expanded } = treeView();
+    view.expansion.toggle(kMaps, false);
+    await view.rename(kMaps, "world");
+    applyChange();
 
-    await view.rename(world, "maps");
-    catalog.change();
-    view.refresh();
+    view.expansion.toggle(folderId("world"), true);
+    await view.rename(folderId("world"), "maps");
+    applyChange();
 
-    assert.deepEqual(view.expansion.expandedIds, [maps]);
+    assert.deepEqual(expanded(), [kMaps]);
   });
 
   test("a new asset opens every folder above it after collapse all", () => {
-    const catalog = new FakeTreeCatalog([
-      {
-        ...MAP_RECORD,
-        path: "maps/caves/deep.voxelmap.json"
-      }
-    ], ["maps", "maps/caves", "sounds"]);
-    const { view } = treeView(catalog);
-    view.select([assetNodeId(MAP_RECORD.id)]);
+    const { view, expanded } = nestedTree({
+      records: [record("deep", "voxelmap", "maps/caves/deep.voxelmap.json")]
+    });
+    view.select(["asset:deep"]);
     view.expansion.collapseAll();
 
     view.createAsset("voxelmap", view.selection().folder);
 
-    assert.deepEqual(new Set(view.expansion.expandedIds), new Set([kMaps, kCaves]));
+    assert.deepEqual(expanded(), [kMaps, kCaves]);
   });
 
   test("a collapsed folder follows its renamed parent while a kind filter hides it", async() => {
-    const catalog = nestedCatalog();
-    const { view, browserState } = treeView(catalog);
+    const { catalog, view, browserState, showKind, expanded } = nestedTree();
     view.expansion.toggle(kCaves, false);
-    view.filter("voxelmap");
-    view.refresh();
+    showKind("voxelmap");
 
     await view.rename(kMaps, "world");
     catalog.change();
-    view.filter("");
-    view.refresh();
+    showKind("");
 
     assert.deepEqual(browserState.collapsedFolders, new Set(["world/caves"]));
-    assert.deepEqual(
-      new Set(view.expansion.expandedIds),
-      new Set([folderNodeId(AssetPath.parse("world")), kSounds])
-    );
+    assert.deepEqual(expanded(), [kSounds, folderId("world")]);
   });
 
   test("a folder deleted while collapsed comes back expanded", () => {
-    const catalog = nestedCatalog();
-    const { view, browserState } = treeView(catalog);
+    const { catalog, view, browserState, applyChange, expanded } = nestedTree();
     view.expansion.toggle(kSounds, false);
+
     catalog.folderPaths.delete("sounds");
-    catalog.change();
-    view.refresh();
-    const stored = browserState.collapsedFolders;
-
+    applyChange();
+    assert.equal(browserState.collapsedFolders.size, 0);
     catalog.folderPaths.add("sounds");
-    catalog.change();
-    view.refresh();
+    applyChange();
 
-    assert.equal(stored.size, 0);
-    assert.ok(view.expansion.expandedIds.includes(kSounds));
-  });
-
-  test("a renamed folder stays collapsed until the catalog applies the rename", async() => {
-    const { view } = treeView(nestedCatalog());
-    view.expansion.toggle(kMaps, false);
-
-    await view.rename(kMaps, "world");
-    view.refresh();
-
-    assert.ok(view.model.has(kMaps));
-    assert.ok(!view.expansion.expandedIds.includes(kMaps));
+    assert.ok(expanded().includes(kSounds));
   });
 
   test("leaves the folders a kind filter hides as they were", () => {
-    const { view } = treeView(nestedCatalog());
+    const { view, showKind, expanded } = nestedTree();
     view.expansion.toggle(kSounds, false);
-    view.filter("voxelmap");
-    view.refresh();
 
+    showKind("voxelmap");
     view.expansion.collapseAll();
     view.expansion.expandAll();
-    view.filter("");
-    view.refresh();
+    showKind("");
 
-    assert.deepEqual(new Set(view.expansion.expandedIds), new Set([kMaps, kCaves]));
+    assert.deepEqual(expanded(), [kMaps, kCaves]);
   });
 });

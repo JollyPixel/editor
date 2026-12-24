@@ -1,13 +1,10 @@
 // Import Node.js Dependencies
 import {
-  after,
-  before,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import path from "node:path";
 
 // Import Third-party Dependencies
 import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
@@ -19,62 +16,40 @@ import { ServerSettings } from "@jolly-pixel/server/node";
 
 // Import Internal Dependencies
 import { devEnvironment } from "../../../vite/project/devProjects.ts";
-import {
-  createTempDir,
-  removeTempDir
-} from "../../helpers/tempDir.ts";
+import { TempDir } from "../../helpers/tempDir.ts";
 
-// CONSTANTS
-const kServe = new RunMode(
-  {
-    command: "serve",
-    mode: "development"
-  },
-  { port: PORTS.studio }
-);
-const kE2E = new RunMode(
-  {
-    command: "serve",
-    mode: "e2e"
-  },
-  { port: PORTS.studio }
-);
+function serve(
+  mode: string
+): RunMode {
+  return new RunMode({ command: "serve", mode }, { port: PORTS.studio });
+}
 
 describe("devEnvironment", () => {
-  let root: string;
-
-  before(async() => {
-    root = await createTempDir("studio-dev-projects-");
-  });
-
-  after(async() => {
-    await removeTempDir(root);
-  });
-
   test("hosts a projects folder holding a starter project, then leaves the folder as it is", async() => {
-    const studio = path.join(root, "first");
-    await fs.mkdir(studio);
+    await using studio = await TempDir.create();
 
-    const env = await devEnvironment({}, kServe, studio);
-    const starter = path.join(studio, "projects", "playground");
-    await fs.rm(path.join(starter, PROJECT_FILE_PATH));
-    await devEnvironment({}, kServe, studio);
+    const env = await devEnvironment({}, serve("development"), studio.root);
+    await fs.rm(studio.path("projects", "playground", PROJECT_FILE_PATH));
+    await devEnvironment({}, serve("development"), studio.root);
 
     assert.equal(ServerSettings.parse(env).hostsFolder, true);
-    assert.deepEqual(await fs.readdir(path.join(starter, ".jollypixel")), []);
+    assert.deepEqual(
+      await fs.readdir(studio.path("projects", "playground", ".jollypixel")),
+      []
+    );
   });
 
   test("keeps one project in e2e mode or when the environment picks the hosting", async() => {
-    const studio = path.join(root, "second");
-    await fs.mkdir(studio);
-    const single = { JOLLY_PROJECT: "mine" };
-    const folder = { JOLLY_PROJECTS: "elsewhere" };
-    const blank = { JOLLY_PROJECT: "" };
+    await using studio = await TempDir.create();
 
-    assert.deepEqual(await devEnvironment({}, kE2E, studio), {});
-    assert.equal(await devEnvironment(single, kServe, studio), single);
-    assert.equal(await devEnvironment(folder, kServe, studio), folder);
-    assert.equal(await devEnvironment(blank, kServe, studio), blank);
-    assert.deepEqual(await fs.readdir(studio), []);
+    assert.deepEqual(await devEnvironment({}, serve("e2e"), studio.root), {});
+    for (const env of [
+      { JOLLY_PROJECT: "mine" },
+      { JOLLY_PROJECTS: "elsewhere" },
+      { JOLLY_PROJECT: "" }
+    ]) {
+      assert.equal(await devEnvironment(env, serve("development"), studio.root), env);
+    }
+    assert.deepEqual(await fs.readdir(studio.root), []);
   });
 });

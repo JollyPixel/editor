@@ -1,7 +1,6 @@
 // Import Node.js Dependencies
 import {
   afterEach,
-  beforeEach,
   describe,
   test
 } from "node:test";
@@ -9,11 +8,11 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import type { Member } from "@jolly-pixel/accounts";
 import {
-  UNAUTHORIZED_CLOSE_CODE,
-  type PeerMetadata
-} from "@jolly-pixel/network";
+  AccountsRequestError,
+  type Member
+} from "@jolly-pixel/accounts";
+import { UNAUTHORIZED_CLOSE_CODE } from "@jolly-pixel/network";
 import {
   Client,
   type ClientSocket,
@@ -25,32 +24,30 @@ import { ProjectRights } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import {
   StudioSignedIn,
-  type StudioAccountsClient
+  type StudioAccountsClient,
+  type StudioSignInOptions
 } from "../../src/accounts/StudioSignedIn.ts";
 import { STUDIO_USER_CHANGE } from "../../src/accounts/StudioUser.ts";
 import { StudioClients } from "../../src/api/StudioClients.ts";
-import { AccountPreferences } from "../../src/preferences/AccountPreferences.ts";
+import { ALICE } from "../helpers/account.ts";
 import { DEFAULT_SECTIONS } from "../helpers/gameSettings.ts";
 
 // CONSTANTS
-const kAlice: Member = {
-  id: "alice-id",
-  username: "alice",
-  role: "member",
-  owner: false
+const kAccountState: Record<string, unknown> = {
+  "/api/preferences/": { scopes: {} },
+  "/api/project/": {
+    ...ProjectRights.NONE.toJSON(),
+    share: true
+  },
+  "/api/project/sections": DEFAULT_SECTIONS
 };
+const kNativeChannel = globalThis.BroadcastChannel;
 
 class IdleSocket implements ClientSocket {
-  readonly sent: string[] = [];
-  #listeners = new Map<
-    ClientSocketEventType,
-    Array<(event: ClientSocketEvent) => void>
-  >();
+  #listeners: Array<[ClientSocketEventType, (event: ClientSocketEvent) => void]> = [];
 
-  send(
-    data: string
-  ): void {
-    this.sent.push(data);
+  send(): void {
+    return undefined;
   }
 
   close(): void {
@@ -61,238 +58,210 @@ class IdleSocket implements ClientSocket {
     type: ClientSocketEventType,
     listener: (event: ClientSocketEvent) => void
   ): void {
-    this.#listeners.set(type, [
-      ...this.#listeners.get(type) ?? [],
-      listener
-    ]);
+    this.#listeners.push([type, listener]);
   }
 
   emit(
     type: ClientSocketEventType,
     event: ClientSocketEvent
   ): void {
-    for (const listener of this.#listeners.get(type) ?? []) {
-      listener(event);
+    for (const [listened, listener] of this.#listeners) {
+      if (listened === type) {
+        listener(event);
+      }
     }
   }
 }
 
-interface ApiProbe {
-  api: StudioClients;
-  requests: string[];
-  signIn(): void;
-}
-
-function accountApi(): ApiProbe {
+function signInHarness(
+  accounts: Partial<StudioAccountsClient> = {}
+) {
+  const channels: BroadcastChannel[] = [];
+  globalThis.BroadcastChannel = class extends kNativeChannel {
+    constructor(name: string) {
+      super(name);
+      channels.push(this);
+    }
+  };
   const requests: string[] = [];
-  let signedIn = false;
-  const replies: Record<string, unknown> = {
-    "/api/preferences/": { scopes: {} },
-    "/api/project/": {
-      ...ProjectRights.NONE.toJSON(),
-      share: true
-    },
-    "/api/project/sections": DEFAULT_SECTIONS
-  };
-
-  return {
-    requests,
-    signIn: () => {
-      signedIn = true;
-    },
-    api: StudioClients.at("http://localhost/", async(input) => {
-      const { pathname } = new URL(String(input));
-      requests.push(pathname);
-
-      return signedIn ?
-        Response.json(replies[pathname]) :
-        new Response(null, { status: 401 });
-    })
-  };
-}
-
-function idleConnect(
-  profile: PeerMetadata
-): Client {
-  return new Client({
-    profile,
-    socket: () => new IdleSocket()
-  });
-}
-
-interface SignedInProbe {
-  signedIn: StudioSignedIn;
-  sockets: IdleSocket[];
-}
-
-function signedInAs(
-  accounts: Partial<StudioAccountsClient> = {},
-  options: { fetch?: typeof fetch; reload?: () => void; } = {}
-): SignedInProbe {
   const sockets: IdleSocket[] = [];
-  const api = StudioClients.at("http://localhost/", options.fetch);
+  const replies: Response[] = [];
+  const state = {
+    reloads: 0,
+    signIns: 0,
+    signedIn: true
+  };
+  const options: StudioSignInOptions = {
+    accounts: {
+      me: async() => ALICE,
+      replaceAvatar: async() => ALICE,
+      logout: async() => undefined,
+      ...accounts
+    },
+    signIn: async() => {
+      state.signIns++;
+      state.signedIn = true;
+
+      return ALICE;
+    },
+    api: StudioClients.at("http://localhost/", async(input, init) => {
+      const { pathname, search } = new URL(String(input));
+      requests.push(`${init?.method} ${pathname}${search}`);
+
+      return replies.shift() ?? (state.signedIn ?
+        Response.json(kAccountState[pathname]) :
+        new Response(null, { status: 401 }));
+    }),
+    connect: (profile) => new Client({
+      profile,
+      socket: () => {
+        const socket = new IdleSocket();
+        sockets.push(socket);
+
+        return socket;
+      }
+    }),
+    reload: () => state.reloads++
+  };
 
   return {
+    options,
+    requests,
     sockets,
-    signedIn: new StudioSignedIn(kAlice, {
-      accounts: {
-        me: async() => kAlice,
-        replaceAvatar: async() => kAlice,
-        logout: async() => undefined,
-        ...accounts
-      },
-      signIn: async() => kAlice,
-      api,
-      rights: ProjectRights.NONE,
-      sections: DEFAULT_SECTIONS,
-      preferences: new AccountPreferences([], {
-        accountId: kAlice.id,
-        client: api.preferences,
-        channel: null
-      }),
-      connect: (profile) => new Client({
-        profile,
-        socket: () => {
-          const socket = new IdleSocket();
-          sockets.push(socket);
-
-          return socket;
-        }
-      }),
-      reload: options.reload ?? (() => undefined)
-    })
+    replies,
+    state,
+    open: () => StudioSignedIn.open(options),
+    [Symbol.dispose]: () => {
+      for (const channel of channels) {
+        channel.close();
+      }
+    }
   };
 }
+
+afterEach(() => {
+  globalThis.BroadcastChannel = kNativeChannel;
+});
+
+describe("StudioSignedIn.open", () => {
+  test("reads the account state once, while it checks the session", async() => {
+    const session = Promise.withResolvers<Member>();
+    using harness = signInHarness({
+      me: () => session.promise
+    });
+
+    const opening = harness.open();
+    await setImmediate();
+    assert.equal(harness.requests.length, 3);
+    session.resolve(ALICE);
+    const signedIn = await opening;
+
+    assert.equal(harness.requests.length, 3);
+    assert.equal(harness.state.signIns, 0);
+    assert.equal(signedIn.rights.allows("share"), true);
+  });
+
+  test("asks an outsider to sign in, then reads the account state again", async() => {
+    for (const me of [
+      async() => null,
+      () => Promise.reject(new AccountsRequestError(403, "membership-required", "no")),
+      () => Promise.reject(new AccountsRequestError(403, "account-pending", "no"))
+    ]) {
+      using harness = signInHarness({ me });
+      harness.state.signedIn = false;
+
+      const signedIn = await harness.open();
+
+      assert.equal(harness.state.signIns, 1);
+      assert.equal(signedIn.rights.allows("share"), true);
+    }
+
+    using offline = signInHarness({
+      me: () => Promise.reject(new Error("offline"))
+    });
+    await assert.rejects(offline.open(), /offline/);
+    assert.equal(offline.state.signIns, 0);
+  });
+});
 
 describe("StudioSignedIn", () => {
   test("renews a refused shell connection and reconnects it", async() => {
-    const { sockets } = signedInAs();
+    using harness = signInHarness();
+    await harness.open();
 
-    sockets[0]?.emit("close", { code: UNAUTHORIZED_CLOSE_CODE });
+    harness.sockets[0].emit("close", { code: UNAUTHORIZED_CLOSE_CODE });
     await setImmediate();
 
-    assert.equal(sockets.length, 2);
+    assert.equal(harness.sockets.length, 2);
   });
 
   test("reloads the page after adding a package, the settings after a refusal", async() => {
+    using harness = signInHarness();
+    const { replies, requests, state } = harness;
+    const signedIn = await harness.open();
     const addition = {
       revision: "1",
       name: "editor.terrain"
     };
-    let reloads = 0;
-    let reads = 0;
-    const replies = [
+
+    requests.length = 0;
+    replies.push(
       Response.json({ code: "stale-settings", message: "no" }, { status: 409 }),
-      new Response(null, { status: 204 })
-    ];
-    const { signedIn } = signedInAs({}, {
-      fetch: async(_url, init) => {
-        if (init?.method === "POST") {
-          return replies.shift() ?? Response.error();
-        }
-        reads++;
-
-        return Response.error();
-      },
-      reload: () => {
-        reloads++;
-      }
-    });
-
+      Response.error()
+    );
     await assert.rejects(signedIn.addPackage(addition), { status: 409 });
-    assert.equal(reloads, 0);
-    assert.equal(reads, 1);
+    assert.equal(state.reloads, 0);
+    assert.deepEqual(requests.map((request) => request.split(" ")[0]), ["POST", "GET"]);
 
+    replies.push(new Response(null, { status: 204 }));
     await signedIn.addPackage(addition);
-    assert.equal(reloads, 1);
+    assert.equal(state.reloads, 1);
   });
 
   test("launches editors with the avatar it was given last", async() => {
-    const { signedIn } = signedInAs({
+    const avatar = "/api/accounts/avatars/alice-id?v=2";
+    using harness = signInHarness({
       replaceAvatar: async() => {
-        return {
-          ...kAlice,
-          avatar: "/api/accounts/avatars/alice-id?v=2"
-        };
+        return { ...ALICE, avatar };
       }
     });
+    const signedIn = await harness.open();
     let changes = 0;
-    signedIn.addEventListener(STUDIO_USER_CHANGE, () => {
-      changes++;
-    });
+    signedIn.addEventListener(STUDIO_USER_CHANGE, () => changes++);
 
     await signedIn.replaceAvatar(new Blob());
 
-    assert.equal(signedIn.identity.avatar, "/api/accounts/avatars/alice-id?v=2");
-    assert.equal(signedIn.identity.peerId, kAlice.id);
+    assert.partialDeepStrictEqual(signedIn.identity, { avatar, peerId: ALICE.id });
     assert.equal(changes, 1);
   });
-});
 
-describe("StudioSignedIn.open", () => {
-  const channels: BroadcastChannel[] = [];
-  const NativeChannel = globalThis.BroadcastChannel;
+  test("reloads the page on sign-out, even when the server refuses it", async() => {
+    using harness = signInHarness({
+      logout: () => Promise.reject(new Error("offline"))
+    });
+    const signedIn = await harness.open();
 
-  beforeEach(() => {
-    globalThis.BroadcastChannel = class extends NativeChannel {
-      constructor(name: string) {
-        super(name);
-        channels.push(this);
-      }
-    };
+    await assert.rejects(signedIn.signOut(), /offline/);
+
+    assert.equal(harness.state.reloads, 1);
   });
 
-  afterEach(() => {
-    globalThis.BroadcastChannel = NativeChannel;
-    for (const channel of channels.splice(0)) {
-      channel.close();
+  test("downloads the project and the game", async() => {
+    using harness = signInHarness();
+    const signedIn = await harness.open();
+
+    for (const [download, fileName] of [
+      [() => signedIn.exportProject(), "project.zip"],
+      [() => signedIn.exportGame("all"), "game.zip"]
+    ] as const) {
+      harness.replies.push(new Response("zip", {
+        headers: {
+          "content-disposition": `attachment; filename="${fileName}"`
+        }
+      }));
+
+      assert.equal((await download()).fileName, fileName);
     }
-  });
-
-  test("reads the account state while it checks the session", async() => {
-    const { api, requests, signIn } = accountApi();
-    signIn();
-    const session = Promise.withResolvers<Member>();
-    const opening = StudioSignedIn.open({
-      accounts: {
-        me: () => session.promise,
-        replaceAvatar: async() => kAlice,
-        logout: async() => undefined
-      },
-      signIn: async() => kAlice,
-      api,
-      connect: idleConnect,
-      reload: () => undefined
-    });
-    await setImmediate();
-
-    assert.equal(requests.length, 3);
-    session.resolve(kAlice);
-    const signedIn = await opening;
-
-    assert.equal(requests.length, 3);
-    assert.equal(signedIn.rights.allows("share"), true);
-  });
-
-  test("reads the account state again once the user signs in", async() => {
-    const { api, signIn } = accountApi();
-
-    const signedIn = await StudioSignedIn.open({
-      accounts: {
-        me: async() => null,
-        replaceAvatar: async() => kAlice,
-        logout: async() => undefined
-      },
-      signIn: async() => {
-        signIn();
-
-        return kAlice;
-      },
-      api,
-      connect: idleConnect,
-      reload: () => undefined
-    });
-
-    assert.equal(signedIn.rights.allows("share"), true);
+    assert.match(harness.requests.at(-1) ?? "", /assets=all$/);
   });
 });

@@ -7,84 +7,106 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { STUDIO_PREFERENCES } from "../../shared/preferences.ts";
+import { BoundChord } from "../../src/keybindings/BoundChord.ts";
+import { HeldKey } from "../../src/keybindings/HeldKey.ts";
 import {
   KeyRecorder,
   type KeyRecording
 } from "../../src/keybindings/KeyRecorder.ts";
 
-interface RecorderProbe {
-  recorder: KeyRecorder;
-  target: EventTarget;
-  recorded: string[][];
+function press(
+  code: string,
+  key: string,
+  modifiers: KeyboardEventInit = {}
+): KeyboardEvent {
+  return new KeyboardEvent("keydown", {
+    cancelable: true,
+    code,
+    key,
+    ...modifiers
+  });
 }
 
-function recorder(): RecorderProbe {
+function recorder(
+  kind: KeyRecording["kind"]
+) {
   const target = new EventTarget();
   const recorded: string[][] = [];
-
-  return {
+  const changes: Array<string | undefined> = [];
+  const keys = new KeyRecorder({
     target,
-    recorded,
-    recorder: new KeyRecorder({
-      target,
-      onChange: () => undefined,
-      onRecorded: (_recording, bindings) => recorded.push([...bindings])
-    })
-  };
-}
-
-function recording(
-  kind: KeyRecording["kind"]
-): KeyRecording {
-  return {
+    onChange: () => changes.push(keys.recording?.action),
+    onRecorded: (_recording, bindings) => recorded.push([...bindings])
+  });
+  keys.start({
     scope: STUDIO_PREFERENCES,
     action: "forward",
     kind
-  };
-}
-
-function press(
-  target: EventTarget,
-  init: KeyboardEventInit
-): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", {
-    cancelable: true,
-    ...init
   });
-  target.dispatchEvent(event);
 
-  return event;
+  return { keys, target, recorded, changes };
 }
+
+describe("BoundChord", () => {
+  test("captures the printed letter, other keys by code, and Mod per platform", () => {
+    for (const [event, apple, value] of [
+      [press("KeyQ", "a"), false, "a"],
+      [press("KeyZ", "Z", { ctrlKey: true, shiftKey: true }), false, "Mod+Shift+z"],
+      [press("BracketLeft", "[", { altKey: true }), true, "Alt+BracketLeft"],
+      [press("Delete", "Delete", { metaKey: true }), true, "Mod+Delete"],
+      [press("Delete", "Delete", { metaKey: true }), false, "Delete"],
+      [press("ShiftLeft", "Shift"), false, undefined],
+      [press("Unidentified", "Dead"), false, undefined]
+    ] as const) {
+      assert.equal(BoundChord.capture(event, { apple })?.value, value);
+    }
+  });
+
+  test("labels a chord for the platform", () => {
+    assert.equal(BoundChord.parse("Mod+Shift+z", { apple: false })?.label, "Ctrl+Shift+Z");
+    assert.equal(BoundChord.parse("Mod+Shift+z", { apple: true })?.label, "⇧⌘Z");
+    assert.equal(BoundChord.parse("Shift+Mod+z"), null);
+  });
+});
+
+describe("HeldKey", () => {
+  test("captures a key position, both sides of a modifier, and no unnamed key", () => {
+    assert.deepEqual(
+      ["KeyW", "ControlRight", "Unidentified"].map((code) => HeldKey.capture({ code })?.codes),
+      [["KeyW"], ["ControlLeft", "ControlRight"], undefined]
+    );
+  });
+});
 
 describe("KeyRecorder", () => {
   test("records the held key position and stops", () => {
-    const { recorder: keys, target, recorded } = recorder();
-    keys.start(recording("key"));
+    const { keys, target, recorded, changes } = recorder("key");
+    const event = press("KeyW", "z");
 
-    const event = press(target, { key: "z", code: "KeyW" });
-    press(target, { key: "a", code: "KeyQ" });
+    target.dispatchEvent(event);
+    target.dispatchEvent(press("KeyQ", "a"));
+    keys.stop();
 
     assert.deepEqual(recorded, [["KeyW"]]);
     assert.equal(event.defaultPrevented, true);
     assert.equal(keys.recording, null);
+    assert.deepEqual(changes, ["forward", undefined]);
   });
 
   test("waits past a lone modifier for a shortcut", () => {
-    const { recorder: keys, target, recorded } = recorder();
-    keys.start(recording("chord"));
+    const { target, recorded } = recorder("chord");
 
-    press(target, { key: "Shift", code: "ShiftLeft", shiftKey: true });
-    press(target, { key: "F5", code: "F5", shiftKey: true });
+    target.dispatchEvent(press("ShiftLeft", "Shift", { shiftKey: true }));
+    target.dispatchEvent(press("F5", "F5", { shiftKey: true }));
 
     assert.deepEqual(recorded, [["Shift+F5"]]);
   });
 
   test("cancels on Escape without recording", () => {
-    const { recorder: keys, target, recorded } = recorder();
-    keys.start(recording("key"));
+    const { keys, target, recorded } = recorder("key");
 
-    press(target, { key: "Escape", code: "Escape" });
-    press(target, { key: "w", code: "KeyW" });
+    target.dispatchEvent(press("Escape", "Escape"));
+    target.dispatchEvent(press("KeyW", "w"));
 
     assert.deepEqual(recorded, []);
     assert.equal(keys.recording, null);

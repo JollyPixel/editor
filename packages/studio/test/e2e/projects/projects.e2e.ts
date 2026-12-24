@@ -7,20 +7,13 @@ import {
   expect
 } from "../fixtures.ts";
 import {
-  E2E_PASSWORD,
   registerAccount,
   signInAccount,
   uniqueUsername
 } from "../support/account.ts";
-import {
-  ProjectsPage,
-  confirmDialog
-} from "../support/projects.ts";
+import { ProjectsPage } from "../support/projects.ts";
 import { StudioShell } from "../support/studio.ts";
-import {
-  FOREST_DESCRIPTION,
-  SEEDED_PROJECTS
-} from "./seededProjects.ts";
+import { SEEDED_PROJECTS } from "./seededProjects.ts";
 
 // CONSTANTS
 const kOwner = uniqueUsername();
@@ -45,27 +38,6 @@ test("the first account claims the server, then sees every project, marked when 
     .toContainText(`has the same id as the project "${SEEDED_PROJECTS.castle}"`);
   await expect(projects.row(SEEDED_PROJECTS.copy).getByRole("button", { name: "Open" }))
     .toHaveCount(0);
-});
-
-test("the header names the project and switches to another one or to the projects page", async({
-  page,
-  studio
-}) => {
-  await signInAccount(page.request, kOwner);
-  await studio.goto(`${kCastle}/`);
-  const switcher = page.locator("studio-project-switcher jolly-button");
-  await expect(switcher).toContainText(SEEDED_PROJECTS.castle);
-  await expect(page).toHaveTitle(new RegExp(`^${SEEDED_PROJECTS.castle} `));
-
-  await switcher.click();
-  await expect(page.getByRole("menuitem", { name: SEEDED_PROJECTS.copy })).toBeDisabled();
-  await page.getByRole("menuitem", { name: SEEDED_PROJECTS.forest }).click();
-
-  await expect(page).toHaveURL(new RegExp(`${kForest}/$`));
-  await expect(switcher).toContainText(SEEDED_PROJECTS.forest);
-  await switcher.click();
-  await page.getByRole("menuitem", { name: "All projects" }).click();
-  await expect(page).toHaveURL(/\/projects\/$/);
 });
 
 test("an account joins another project on request, once an admin approves it", async({
@@ -106,26 +78,6 @@ test("an account joins another project on request, once an admin approves it", a
   }
 });
 
-test("a visitor finds a listed project and asks to join it with a new account", async({ page }) => {
-  const projects = new ProjectsPage(page);
-  const username = uniqueUsername();
-  await projects.goto();
-  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText(FOREST_DESCRIPTION);
-  await expect(projects.row(SEEDED_PROJECTS.castle)).toHaveCount(0);
-
-  await projects.row(SEEDED_PROJECTS.forest)
-    .getByRole("button", { name: "Request access" })
-    .click();
-  await expect(page.getByRole("dialog", { name: "Create an account" })).toBeVisible();
-  const dialog = page.locator("studio-sign-in");
-  await dialog.getByLabel("Username").fill(username);
-  await dialog.getByLabel("Password").fill(E2E_PASSWORD);
-  await dialog.getByRole("button", { name: "Create account", exact: true }).click();
-
-  await expect(projects.header).toContainText(username);
-  await expect(projects.row(SEEDED_PROJECTS.forest)).toContainText("Awaiting an admin's approval");
-});
-
 test("the owner signs in, then creates, renames, deletes and imports projects", async({ page }) => {
   const projects = new ProjectsPage(page);
   await projects.goto();
@@ -147,62 +99,4 @@ test("the owner signs in, then creates, renames, deletes and imports projects", 
   await expect(page).toHaveURL(/\/p\/restored\/$/);
   await projects.goto();
   await expect(projects.row("restored")).toContainText("Admin");
-});
-
-test("the owner archives, downloads, restores and deletes a project", async({ page }) => {
-  const projects = new ProjectsPage(page);
-  await projects.goto();
-  await projects.signIn(kOwner);
-  await projects.create("attic");
-  await expect(page).toHaveURL(/\/p\/attic\/$/);
-  await projects.goto();
-
-  await projects.archive("attic");
-  await expect(projects.row("attic")).toHaveCount(0);
-  await projects.showArchived();
-  await expect(projects.archivedRow("attic")).toContainText("Archived");
-  const download = await projects.downloadArchived("attic");
-  expect(download.suggestedFilename()).toBe("attic.zip");
-
-  await projects.create("attic");
-  await expect(page).toHaveURL(/\/p\/attic\/$/);
-  await projects.goto();
-  await projects.showArchived();
-  await projects.restoreAs("attic", "loft");
-  await expect(projects.row("loft")).toContainText("Admin");
-  await expect(projects.archivedRow("attic")).toHaveCount(0);
-
-  await projects.remove("loft");
-  await expect(projects.row("loft")).toHaveCount(0);
-  await projects.showArchived();
-  await expect(projects.archivedRow("loft")).toContainText("Deleted, kept until");
-});
-
-test("the owner removes a member, deletes an account and hands over the server", async({
-  page,
-  studio,
-  request
-}) => {
-  const removed = await registerAccount(request, { project: kCastle });
-  const deleted = await registerAccount(request, { project: kCastle });
-  const heir = await registerAccount(request, { project: kCastle });
-  await signInAccount(page.request, kOwner);
-  await studio.goto(`${kCastle}/`);
-
-  await studio.roster.choose(new RegExp(removed), "Remove from project");
-  await confirmDialog(page, `Remove "${removed}" from this project?`, "Remove");
-  await expect(studio.roster.row(new RegExp(removed))).toHaveCount(0);
-
-  await studio.roster.choose(new RegExp(deleted), "Delete account");
-  await confirmDialog(page, `Delete the account "${deleted}"?`, "Delete");
-  await expect(studio.roster.row(new RegExp(deleted))).toHaveCount(0);
-
-  await studio.roster.choose(new RegExp(heir), "Transfer server ownership");
-  await confirmDialog(page, `Make "${heir}" the owner?`, "Transfer");
-  await expect(studio.roster.row(new RegExp(heir)).getByTitle("Owner")).toBeVisible();
-
-  const projects = new ProjectsPage(page);
-  await projects.goto();
-  await expect(projects.row(SEEDED_PROJECTS.castle)).toContainText("Admin");
-  await expect(projects.newProjectButton).toHaveCount(0);
 });

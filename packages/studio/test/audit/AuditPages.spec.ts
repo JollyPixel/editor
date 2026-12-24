@@ -7,118 +7,89 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type {
-  AuditActor,
   AuditPage,
   AuditQuery,
   AuditRow
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import {
-  AuditPages,
-  type AuditPageSource
-} from "../../src/audit/AuditPages.ts";
+import { AuditPages } from "../../src/audit/AuditPages.ts";
+import { auditRow } from "../helpers/auditRow.ts";
 
-function settingsRow(
+function row(
   at: number
 ): AuditRow {
-  return {
-    id: at,
-    type: "settings",
-    actor: {
-      key: "user:alice-id",
-      id: "alice-id",
-      name: "Alice",
-      kind: "user"
-    },
+  return auditRow({
+    type: "folder",
+    action: "created",
     at,
-    section: "kinds",
-    before: {},
-    after: {}
-  };
+    path: "art"
+  });
 }
 
-class PendingPages implements AuditPageSource {
-  readonly queries: AuditQuery[] = [];
-  #replies: PromiseWithResolvers<AuditPage>[] = [];
+function pendingPages() {
+  const queries: AuditQuery[] = [];
+  const replies: PromiseWithResolvers<AuditPage>[] = [];
+  const pages = new AuditPages({
+    page: (query = {}) => {
+      queries.push(query);
+      const reply = Promise.withResolvers<AuditPage>();
+      replies.push(reply);
 
-  page(
-    query: AuditQuery
-  ): Promise<AuditPage> {
-    this.queries.push(query);
-    const reply = Promise.withResolvers<AuditPage>();
-    this.#replies.push(reply);
+      return reply.promise;
+    },
+    actors: async() => [row(1).actor],
+    export: () => Promise.reject(new Error("no export in this fake"))
+  });
 
-    return reply.promise;
-  }
-
-  answer(
-    index: number,
-    page: AuditPage
-  ): void {
-    this.#replies[index].resolve(page);
-  }
-
-  actors(): Promise<AuditActor[]> {
-    return Promise.resolve([]);
-  }
-
-  export(): Promise<never> {
-    return Promise.reject(new Error("no export in this fake"));
-  }
-
-  fail(
-    index: number,
-    message: string
-  ): void {
-    this.#replies[index].reject(new Error(message));
-  }
+  return { pages, queries, replies };
 }
 
 describe("AuditPages", () => {
   test("keeps the rows of the newest filter when an older reply lands last", async() => {
-    const source = new PendingPages();
-    const pages = new AuditPages(source);
+    const { pages, queries, replies } = pendingPages();
 
     const older = pages.filter({ actor: "alice-id" });
     const newer = pages.filter({ actor: "bob-id" });
-    source.answer(1, { rows: [settingsRow(2)], next: null });
+    replies[1].resolve({ rows: [row(2)], next: null });
     await newer;
-    source.answer(0, { rows: [settingsRow(1)], next: "cursor" });
+    assert.equal(pages.loading, true);
+    replies[0].resolve({ rows: [row(1)], next: "cursor" });
     await older;
 
-    assert.deepEqual(pages.rows, [settingsRow(2)]);
+    assert.equal(queries[1].actor, "bob-id");
+    assert.deepEqual(pages.rows, [row(2)]);
     assert.equal(pages.hasMore, false);
     assert.equal(pages.loading, false);
   });
 
   test("shows the newest failure and ignores one a newer request replaced", async() => {
-    const source = new PendingPages();
-    const pages = new AuditPages(source);
+    const { pages, replies } = pendingPages();
 
     const older = pages.reload();
     const newer = pages.reload();
-    source.fail(0, "stale");
+    replies[0].reject(new Error("stale"));
     await older;
     assert.equal(pages.error, null);
-    source.fail(1, "audit refused");
+    replies[1].reject(new Error("audit refused"));
     await newer;
 
     assert.equal(pages.error, "audit refused");
   });
 
-  test("appends the next page to the rows it has", async() => {
-    const source = new PendingPages();
-    const pages = new AuditPages(source);
+  test("appends the next page to the rows it has, and asks for none past the last", async() => {
+    const { pages, queries, replies } = pendingPages();
 
-    const first = pages.reload();
-    source.answer(0, { rows: [settingsRow(2)], next: "cursor" });
+    const first = pages.refresh();
+    replies[0].resolve({ rows: [row(2)], next: "cursor" });
     await first;
     const more = pages.more();
-    source.answer(1, { rows: [settingsRow(1)], next: null });
+    replies[1].resolve({ rows: [row(1)], next: null });
     await more;
+    await pages.more();
 
-    assert.equal(source.queries[1].cursor, "cursor");
-    assert.deepEqual(pages.rows, [settingsRow(2), settingsRow(1)]);
+    assert.deepEqual(pages.actors, [row(1).actor]);
+    assert.deepEqual(queries.map((query) => query.cursor), [undefined, "cursor"]);
+    assert.deepEqual(pages.rows, [row(2), row(1)]);
   });
 });

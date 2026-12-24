@@ -13,131 +13,145 @@ import {
   STUDIO_REQUEST_REPLY,
   STUDIO_REQUEST_TARGETS,
   studioCaptureTimeoutMs,
-  type StudioRequestBody
+  type StudioRequestBody,
+  type StudioSnapshot
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
+import {
+  StudioRequests,
+  type ProfiledPlay
+} from "../../src/golem/StudioRequests.ts";
 import { PlayStats } from "../../src/play/PlayStats.ts";
-import { StudioRequests } from "../../src/golem/StudioRequests.ts";
 
-function playing(
-  stats: PlayStats
-): void {
-  stats.apply({
-    type: "jolly-play-stats",
-    timeOrigin: performance.timeOrigin,
-    metrics: null,
-    snapshot: {},
-    frames: [],
-    spans: []
-  });
-}
+// CONSTANTS
+const kSnapshot: StudioSnapshot = {
+  type: "image/png",
+  data: "AA==",
+  width: 1,
+  height: 1,
+  views: ["iso"]
+};
 
-function studioRoom() {
+function setup(
+  play: ProfiledPlay | null
+) {
   const room = new FakeNetwork().connect("studio");
+  const open = ["map-1"];
+  const asked: unknown[] = [];
+  const requests = new StudioRequests(room, {
+    tabs: { ids: () => [...open] },
+    captureProfile: async(...args) => {
+      asked.push(args);
 
-  async function ask(
-    body: StudioRequestBody
-  ): Promise<unknown> {
-    room.emit("message", { type: STUDIO_REQUEST_ASKED, requestId: "1", body });
-    await setImmediate();
+      return "profile";
+    },
+    snapshot: async(...args) => {
+      asked.push(args);
 
-    return room.sent.at(-1);
-  }
+      return kSnapshot;
+    }
+  }, play);
 
-  return { room, ask };
+  return {
+    room,
+    open,
+    asked,
+    requests,
+    async ask(
+      body: StudioRequestBody
+    ): Promise<unknown> {
+      room.emit("message", { type: STUDIO_REQUEST_ASKED, requestId: "1", body });
+      await setImmediate();
+
+      return room.sent.at(-1);
+    }
+  };
 }
 
 describe("StudioRequests", () => {
   test("publishes its open tabs, and Play while it streams with the profiler", () => {
-    const { room } = studioRoom();
-    const open = ["map-1"];
     const stats = new PlayStats();
-    const requests = new StudioRequests(room, {
-      tabs: { ids: () => [...open] },
-      captureProfile: () => Promise.resolve(null),
-      snapshot: () => Promise.reject(new Error("No snapshot"))
-    }, {
+    const { room, open, requests } = setup({
       stats,
-      capture: () => Promise.resolve(null)
+      capture: async() => null
     });
+    function playing(): void {
+      stats.apply({
+        type: "jolly-play-stats",
+        timeOrigin: performance.timeOrigin,
+        metrics: null,
+        snapshot: {},
+        frames: [],
+        spans: []
+      });
+    }
 
     open.push("scene-1");
     requests.publish();
-    playing(stats);
+    playing();
     stats.reset();
     requests.dispose();
-    playing(stats);
+    playing();
 
     assert.deepEqual(room.sent, [
       { type: STUDIO_REQUEST_TARGETS, assetIds: ["map-1"], play: false },
-      { type: STUDIO_REQUEST_TARGETS, assetIds: ["map-1", "scene-1"], play: false },
-      { type: STUDIO_REQUEST_TARGETS, assetIds: ["map-1", "scene-1"], play: true },
-      { type: STUDIO_REQUEST_TARGETS, assetIds: ["map-1", "scene-1"], play: false }
+      { type: STUDIO_REQUEST_TARGETS, assetIds: open, play: false },
+      { type: STUDIO_REQUEST_TARGETS, assetIds: open, play: true },
+      { type: STUDIO_REQUEST_TARGETS, assetIds: open, play: false }
     ]);
   });
 
-  test("captures the asset or the game a request names, within the capture budget", async() => {
-    const { room, ask } = studioRoom();
-    const asked: unknown[] = [];
-    using _requests = new StudioRequests(room, {
-      tabs: { ids: () => [] },
-      captureProfile: (assetId, request) => {
-        asked.push({ assetId, ...request });
+  test("captures or snapshots what a request names, within the capture budget", async() => {
+    const { asked, ask } = setup({
+      stats: new PlayStats(),
+      capture: async(request) => {
+        asked.push(["play", request]);
 
-        return Promise.resolve({ assetId });
-      },
-      snapshot: () => Promise.reject(new Error("No snapshot"))
-    }, null);
+        return "play profile";
+      }
+    });
+    const reply = {
+      type: STUDIO_REQUEST_REPLY,
+      requestId: "1",
+      error: null
+    };
+    const request = {
+      frames: 30,
+      timeoutMs: studioCaptureTimeoutMs(30)
+    };
 
-    const asset = await ask({
+    assert.deepEqual(await ask({
       action: "capture",
       target: { kind: "asset", assetId: "map-1" },
       frames: 30
-    });
-    const play = await ask({ action: "capture", target: { kind: "play" }, frames: 30 });
-
-    assert.deepEqual(asked, [{ assetId: "map-1", frames: 30, timeoutMs: studioCaptureTimeoutMs(30) }]);
-    assert.deepEqual(asset, {
-      type: STUDIO_REQUEST_REPLY,
-      requestId: "1",
-      error: null,
-      result: { assetId: "map-1" }
-    });
-    assert.deepEqual(play, {
-      type: STUDIO_REQUEST_REPLY,
-      requestId: "1",
-      error: "This studio cannot play.",
-      result: null
-    });
-  });
-
-  test("takes the snapshot a request names", async() => {
-    const { room, ask } = studioRoom();
-    const asked: unknown[] = [];
-    using _requests = new StudioRequests(room, {
-      tabs: { ids: () => [] },
-      captureProfile: () => Promise.resolve(null),
-      snapshot: (assetId, views, size) => {
-        asked.push({ assetId, views, size });
-
-        return Promise.resolve({ type: "image/png", data: "AA==", width: 1, height: 1, views: ["iso"] });
-      }
-    }, null);
-
-    const answer = await ask({
+    }), { ...reply, result: "profile" });
+    assert.deepEqual(await ask({
+      action: "capture",
+      target: { kind: "play" },
+      frames: 30
+    }), { ...reply, result: "play profile" });
+    assert.deepEqual(await ask({
       action: "snapshot",
       target: { kind: "asset", assetId: "model-1" },
       views: ["iso", "top"],
       size: 512
-    });
+    }), { ...reply, result: kSnapshot });
+    assert.deepEqual(asked, [
+      ["map-1", request],
+      ["play", request],
+      ["model-1", ["iso", "top"], 512]
+    ]);
+  });
 
-    assert.deepEqual(asked, [{ assetId: "model-1", views: ["iso", "top"], size: 512 }]);
-    assert.deepEqual(answer, {
+  test("refuses to capture the game of a studio that cannot play", async() => {
+    const { ask } = setup(null);
+
+    assert.deepEqual(await ask({ action: "capture", target: { kind: "play" }, frames: 30 }), {
       type: STUDIO_REQUEST_REPLY,
       requestId: "1",
-      error: null,
-      result: { type: "image/png", data: "AA==", width: 1, height: 1, views: ["iso"] }
+      error: "This studio cannot play.",
+      result: null
     });
   });
 });

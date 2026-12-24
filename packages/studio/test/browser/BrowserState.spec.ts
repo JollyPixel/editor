@@ -11,44 +11,95 @@ import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 // Import Internal Dependencies
 import {
   BrowserState,
-  COLLAPSED_FOLDERS_STORAGE_KEY
+  COLLAPSED_FOLDERS_STORAGE_KEY,
+  TABS_STORAGE_KEY
 } from "../../src/browser/BrowserState.ts";
+import { FileDownload } from "../../src/browser/FileDownload.ts";
 import { TextZoom } from "../../src/shell/TextZoom.ts";
+import { SavedTabs } from "../../src/tabs/SavedTabs.ts";
 
-describe("BrowserState text zooms", () => {
-  test("reads back the zooms another state saved, each page keeping its own", () => {
+function snapshot(
+  state: BrowserState
+) {
+  return {
+    assetKind: state.assetKind,
+    settingsSection: state.settingsSection,
+    docsPage: state.docsPage,
+    docsZoom: state.docsZoom.percent,
+    readmeZoom: state.readmeZoom.percent,
+    exportTarget: state.exportTarget,
+    exportAssets: state.exportAssets,
+    collapsedFolders: [...state.collapsedFolders]
+  };
+}
+
+describe("BrowserState", () => {
+  test("reads back what another state saved, each field keeping its own", () => {
     const storage = new MemoryStorageAdapter();
-    assert.equal(new BrowserState(storage).docsZoom.percent, 100);
-    assert.equal(new BrowserState(storage).readmeZoom.percent, 100);
+    assert.deepEqual(snapshot(new BrowserState(storage)), {
+      assetKind: "",
+      settingsSection: "",
+      docsPage: "",
+      docsZoom: 100,
+      readmeZoom: 100,
+      exportTarget: "",
+      exportAssets: "reachable",
+      collapsedFolders: []
+    });
 
-    new BrowserState(storage).docsZoom = TextZoom.parse("130");
-    new BrowserState(storage).readmeZoom = TextZoom.parse("80");
+    Object.assign(new BrowserState(storage), {
+      assetKind: "voxelmap",
+      settingsSection: "loop",
+      docsPage: "ecs",
+      docsZoom: TextZoom.parse("130"),
+      readmeZoom: TextZoom.parse("80"),
+      exportTarget: "web",
+      exportAssets: "all",
+      collapsedFolders: new Set(["maps"])
+    });
 
-    assert.equal(new BrowserState(storage).docsZoom.percent, 130);
-    assert.equal(new BrowserState(storage).readmeZoom.percent, 80);
+    assert.deepEqual(snapshot(new BrowserState(storage)), {
+      assetKind: "voxelmap",
+      settingsSection: "loop",
+      docsPage: "ecs",
+      docsZoom: 130,
+      readmeZoom: 80,
+      exportTarget: "web",
+      exportAssets: "all",
+      collapsedFolders: ["maps"]
+    });
+  });
+
+  test("collapses no folder and restores no tab when what it stored is unreadable", () => {
+    for (const text of ["{", "{\"ids\":true}", "[1]"]) {
+      const storage = new MemoryStorageAdapter();
+      storage.set(COLLAPSED_FOLDERS_STORAGE_KEY, text);
+      storage.set(TABS_STORAGE_KEY, text);
+      const state = new BrowserState(storage);
+
+      assert.equal(state.collapsedFolders.size, 0, text);
+      assert.equal(state.tabs, SavedTabs.EMPTY, text);
+    }
   });
 });
 
-describe("BrowserState.collapsedFolders", () => {
-  test("reads back the folders another state saved", () => {
-    const storage = new MemoryStorageAdapter();
+describe("FileDownload.renamed", () => {
+  test("keeps its extension once, and the server's file name when the name is blank", () => {
+    const download = new FileDownload(new Blob(["zip"]), "Quest-game.zip");
 
-    new BrowserState(storage).collapsedFolders = new Set(["maps"]);
+    for (const [name, fileName] of [
+      ["Quest v2", "Quest v2.zip"],
+      [" quest.ZIP ", "quest.zip"],
+      ["builds/quest:final", "builds-quest-final.zip"],
+      ["  ", "Quest-game.zip"],
+      [" .zip ", "Quest-game.zip"]
+    ]) {
+      const renamed = download.renamed(name);
 
-    assert.deepEqual(
-      new BrowserState(storage).collapsedFolders,
-      new Set(["maps"])
-    );
-  });
-
-  test("is empty when nothing readable is stored", () => {
-    for (const text of [null, "{", "{\"maps\":true}", "[1]"]) {
-      const storage = new MemoryStorageAdapter();
-      if (text !== null) {
-        storage.set(COLLAPSED_FOLDERS_STORAGE_KEY, text);
-      }
-
-      assert.equal(new BrowserState(storage).collapsedFolders.size, 0);
+      assert.equal(renamed.fileName, fileName);
+      assert.equal(renamed.blob, download.blob);
     }
+    assert.equal(new FileDownload(download.blob, ".env").renamed("notes").fileName, "notes");
+    assert.equal(new FileDownload(download.blob, "LICENSE").renamed("notes").fileName, "notes");
   });
 });

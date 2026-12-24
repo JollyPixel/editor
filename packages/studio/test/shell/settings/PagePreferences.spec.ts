@@ -6,50 +6,30 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  definePreferences,
-  Preferences
-} from "@jolly-pixel/preferences";
+import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
 import { PagePreferences } from "../../../src/shell/settings/PagePreferences.ts";
-
-// CONSTANTS
-const kGrid = definePreferences({
-  name: "grid",
-  label: "Grid",
-  fields: {
-    visible: {
-      type: "boolean",
-      label: "Visible",
-      default: false
-    }
-  }
-});
-const kKeys = definePreferences({
-  name: "grid-keybindings",
-  label: "Grid",
-  fields: {
-    toggle: {
-      type: "chord",
-      label: "Toggle",
-      default: ["g"]
-    }
-  }
-});
+import {
+  chordScope,
+  toggleScope
+} from "../../helpers/preferenceScopes.ts";
 
 describe("PagePreferences", () => {
   test("resets every scope of the page, shortcuts included, and leaves the others", () => {
     const preferences = new Preferences({
       overrides: [
-        ["grid", { visible: true }],
+        ["grid", { enabled: true }],
         ["grid-keybindings", { toggle: ["h"] }],
         ["theme", { dark: true }]
       ]
     });
-    const page = new PagePreferences(preferences, [kGrid, kKeys]);
-    assert.equal(page.customized, true);
+    const page = new PagePreferences(
+      preferences,
+      [toggleScope("grid", "Grid"), chordScope("grid-keybindings", "Grid")]
+    );
 
+    assert.equal(page.customized, true);
     page.reset();
 
     assert.equal(page.customized, false);

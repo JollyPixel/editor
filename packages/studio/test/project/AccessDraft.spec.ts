@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { AccessDraft } from "../../src/project/AccessDraft.ts";
+import { roleSummaries } from "../../src/project/RoleSummary.ts";
 
 // CONSTANTS
 const kAccess = {
@@ -25,8 +26,10 @@ const kAccess = {
 } as const;
 
 describe("AccessDraft", () => {
+  const saved = AccessDraft.from(kAccess);
+
   test("adds a read-only role and refuses a built-in or taken name", () => {
-    const draft = AccessDraft.from(kAccess).addRole(" reviewer ");
+    const draft = saved.addRole(" reviewer ");
 
     assert.deepEqual(draft.roles, ["member", "spectator", "reviewer"]);
     assert.equal(draft.rules("reviewer").match("voxelmap.place")?.rule.right, "read");
@@ -37,66 +40,83 @@ describe("AccessDraft", () => {
   });
 
   test("refuses to delete the default role", () => {
-    const draft = AccessDraft.from(kAccess);
-
-    assert.throws(() => draft.deleteRole("spectator"), RangeError);
-    assert.deepEqual(draft.deleteRole("member").roles, ["spectator"]);
+    assert.throws(() => saved.deleteRole("spectator"), RangeError);
+    assert.deepEqual(saved.deleteRole("member").roles, ["spectator"]);
   });
 
   test("renames a role in place and sends its saved name with the change", () => {
-    const draft = AccessDraft.from(kAccess).renameRole("spectator", " viewer ");
+    const draft = saved.renameRole("spectator", " viewer ");
 
     assert.deepEqual(draft.roles, ["member", "viewer"]);
     assert.equal(draft.defaultRole, "viewer");
     assert.deepEqual(draft.rules("viewer").toJSON(), kAccess.roles.spectator);
     assert.deepEqual(draft.toChange().renamedRoles, { spectator: "viewer" });
-    assert.deepEqual(
-      draft.renameRole("viewer", "spectator").toChange().renamedRoles,
-      {}
-    );
+    assert.deepEqual(draft.renameRole("viewer", "spectator").toChange().renamedRoles, {});
   });
 
   test("keeps every saved role name until the draft is saved", () => {
-    const draft = AccessDraft.from(kAccess).renameRole("member", "editor");
-    const deleted = AccessDraft.from(kAccess).deleteRole("member");
+    const renamed = saved.renameRole("member", "editor");
 
-    assert.throws(() => draft.addRole("member"), RangeError);
-    assert.throws(() => draft.renameRole("spectator", "member"), RangeError);
-    assert.throws(() => draft.renameRole("editor", "spectator"), RangeError);
-    assert.throws(() => deleted.renameRole("spectator", "member"), RangeError);
+    assert.throws(() => renamed.addRole("member"), RangeError);
+    assert.throws(() => renamed.renameRole("spectator", "member"), RangeError);
+    assert.throws(() => renamed.renameRole("editor", "spectator"), RangeError);
+    assert.throws(() => saved.deleteRole("member").renameRole("spectator", "member"), RangeError);
   });
 
-  test("sends no rename for a role the draft added", () => {
-    const draft = AccessDraft.from(kAccess)
+  test("tells the saved name of a role, and sends no rename for one the draft added", () => {
+    const draft = saved
+      .renameRole("member", "editor")
       .addRole("reviewer")
       .renameRole("reviewer", "critic");
 
-    assert.deepEqual(draft.roles, ["member", "spectator", "critic"]);
-    assert.deepEqual(draft.toChange().renamedRoles, {});
+    assert.deepEqual(
+      draft.roles.map((role) => [role, draft.savedName(role)]),
+      [["editor", "member"], ["spectator", "spectator"], ["critic", null]]
+    );
+    assert.deepEqual(draft.toChange().renamedRoles, { member: "editor" });
   });
 
   test("names a created role after the free \"new role\" slots, saved names included", () => {
-    const saved = AccessDraft.from({
+    const renamed = AccessDraft.from({
       ...kAccess,
       roles: {
         ...kAccess.roles,
         "new role": {}
       }
-    });
-    const renamed = saved.renameRole("new role", "reviewer");
-    const created = renamed.addRole(renamed.newRoleName());
+    }).renameRole("new role", "reviewer");
 
     assert.equal(renamed.newRoleName(), "new role 2");
-    assert.equal(created.newRoleName(), "new role 3");
+    assert.equal(renamed.addRole("new role 2").newRoleName(), "new role 3");
+  });
+});
+
+describe("roleSummaries", () => {
+  const draft = AccessDraft.from({
+    ...kAccess,
+    roles: {
+      ...kAccess.roles,
+      critic: {}
+    }
+  })
+    .renameRole("member", "editor")
+    .addRole("reviewer");
+  const accounts = ["admin", "member", "member", "spectator"].map((role) => {
+    return { role };
   });
 
-  test("tells the saved name of a role, and none for a role not saved yet", () => {
-    const draft = AccessDraft.from(kAccess)
-      .renameRole("member", "editor")
-      .addRole("reviewer");
-
-    assert.equal(draft.savedName("editor"), "member");
-    assert.equal(draft.savedName("spectator"), "spectator");
-    assert.equal(draft.savedName("reviewer"), null);
+  test("counts members under the saved name and blocks deleting a role in use", () => {
+    assert.deepEqual(
+      roleSummaries(draft, accounts).map(
+        ({ name, heldAs, members, deleteBlocker }) => [name, heldAs, members, deleteBlocker]
+      ),
+      [
+        ["admin", "admin", 1, "Built in"],
+        ["guest", null, null, "Built in"],
+        ["editor", "member", 2, "2 accounts hold this role"],
+        ["spectator", "spectator", 1, "New accounts get this role"],
+        ["critic", "critic", 0, null],
+        ["reviewer", null, null, null]
+      ]
+    );
   });
 });

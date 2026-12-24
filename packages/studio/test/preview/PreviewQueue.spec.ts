@@ -7,70 +7,49 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { PreviewQueue } from "../../src/preview/PreviewQueue.ts";
-import {
-  servePreviews,
-  type PreviewRenderer
-} from "../../src/preview/page/servePreviews.ts";
-import type { PreviewView } from "../../src/preview/protocol.ts";
+import { servePreviews } from "../../src/preview/page/servePreviews.ts";
 
-// CONSTANTS
-const kSize = 512;
-
-class FakeRenderer implements PreviewRenderer {
-  readonly asked: string[] = [];
-  readonly views: PreviewView[][] = [];
-  #pending = new Map<string, PromiseWithResolvers<Uint8Array<ArrayBuffer>[]>>();
-
-  render(
-    assetId: string,
-    size: number,
-    views: readonly PreviewView[]
-  ): Promise<Uint8Array<ArrayBuffer>[]> {
-    this.asked.push(`${assetId}:${size}`);
-    this.views.push([...views]);
-    const pending = Promise.withResolvers<Uint8Array<ArrayBuffer>[]>();
-    this.#pending.set(assetId, pending);
-
-    return pending.promise;
-  }
-
-  finish(
-    assetId: string,
-    ...bytes: number[]
-  ): void {
-    this.finishViews(assetId, bytes);
-  }
-
-  finishViews(
-    assetId: string,
-    ...images: number[][]
-  ): void {
-    this.#pending.get(assetId)?.resolve(images.map((bytes) => Uint8Array.from(bytes)));
-  }
-
-  fail(
-    assetId: string,
-    reason: string
-  ): void {
-    this.#pending.get(assetId)?.reject(new Error(reason));
-  }
-}
+type RenderedViews = Uint8Array<ArrayBuffer>[];
 
 function connect(
   options: { timeoutMs?: number; } = {}
 ) {
   const channel = new MessageChannel();
-  const renderer = new FakeRenderer();
-  servePreviews(channel.port2, Promise.resolve(renderer));
+  const asked: string[] = [];
+  const renders: PromiseWithResolvers<RenderedViews>[] = [];
+  servePreviews(channel.port2, Promise.resolve({
+    render: (assetId, size, views) => {
+      asked.push(`${assetId}:${size}:${views.join("+")}`);
+      const render = Promise.withResolvers<RenderedViews>();
+      renders.push(render);
+
+      return render.promise;
+    }
+  }));
   const queue = new PreviewQueue({
     port: channel.port1,
-    size: () => kSize,
+    size: () => 512,
     ...options
   });
 
   return {
     queue,
-    renderer
+    asked,
+    async finish(
+      index: number,
+      ...images: number[]
+    ): Promise<void> {
+      await deliver();
+      renders[index].resolve(images.map((byte) => Uint8Array.of(byte)));
+    },
+    async fail(
+      index: number,
+      reason: string
+    ): Promise<void> {
+      await deliver();
+      renders[index].reject(new Error(reason));
+    },
+    [Symbol.dispose]: () => queue.dispose()
   };
 }
 
@@ -82,75 +61,67 @@ async function deliver(): Promise<void> {
 
 describe("PreviewQueue", () => {
   test("renders one asset at a time, in request order, as PNG bytes", async() => {
-    const { queue, renderer } = connect();
+    using previews = connect();
+    const { queue, asked, finish } = previews;
 
     const first = queue.preview("model");
     const second = queue.preview("map");
-    await deliver();
-    assert.deepStrictEqual(renderer.asked, ["model:512"]);
-
-    renderer.finish("model", 1, 2);
-    assert.deepStrictEqual(await first, {
+    await finish(0, 1);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(await first, {
       type: "image/png",
-      bytes: Uint8Array.from([1, 2])
+      bytes: Uint8Array.of(1)
     });
-    await deliver();
-    assert.deepStrictEqual(renderer.asked, ["model:512", "map:512"]);
-    renderer.finish("map", 3);
-    assert.deepStrictEqual((await second).bytes, Uint8Array.from([3]));
-    queue.dispose();
+    await finish(1, 3);
+
+    assert.deepEqual((await second).bytes, Uint8Array.of(3));
+    assert.deepEqual(asked, ["model:512:iso", "map:512:iso"]);
   });
 
   test("renders the views and size a render asks for, one image each", async() => {
-    const { queue, renderer } = connect();
+    using previews = connect();
+    const { queue, asked, finish } = previews;
 
     const sheet = queue.render("model", { views: ["front", "top"], size: 300 });
     const short = queue.render("map", { views: ["iso", "left"], size: 300 });
-    await deliver();
-    renderer.finishViews("model", [1], [2]);
-    assert.deepStrictEqual(await sheet, [
-      { view: "front", image: Uint8Array.from([1]) },
-      { view: "top", image: Uint8Array.from([2]) }
+    await finish(0, 1, 2);
+    assert.deepEqual(await sheet, [
+      { view: "front", image: Uint8Array.of(1) },
+      { view: "top", image: Uint8Array.of(2) }
     ]);
-    await deliver();
-    renderer.finishViews("map", [3]);
+    await finish(1, 3);
 
     await assert.rejects(short, /answered 1 images for 2 views/);
-    assert.deepStrictEqual(renderer.asked, ["model:300", "map:300"]);
-    assert.deepStrictEqual(renderer.views, [["front", "top"], ["iso", "left"]]);
-    queue.dispose();
+    assert.deepEqual(asked, ["model:300:front+top", "map:300:iso+left"]);
   });
 
   test("rejects a render the frame fails, then serves the next one", async() => {
-    const { queue, renderer } = connect();
+    using previews = connect();
+    const { queue, fail, finish } = previews;
 
     const failing = queue.preview("model");
     const next = queue.preview("map");
-    await deliver();
-    renderer.fail("model", "No scene component shows \"sound\" assets.");
-
+    await fail(0, "No scene component shows \"sound\" assets.");
     await assert.rejects(failing, /No scene component shows "sound" assets/);
-    await deliver();
-    renderer.finish("map", 7);
-    assert.deepStrictEqual((await next).bytes, Uint8Array.from([7]));
-    queue.dispose();
+    await finish(1, 7);
+
+    assert.deepEqual((await next).bytes, Uint8Array.of(7));
   });
 
   test("gives up on a render that times out and ignores its late reply", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { queue, renderer } = connect({ timeoutMs: 1_000 });
+    using previews = connect({ timeoutMs: 1_000 });
+    const { queue, finish } = previews;
 
     const slow = queue.preview("model");
     const next = queue.preview("map");
     await deliver();
     t.mock.timers.tick(1_000);
-
     await assert.rejects(slow, /Rendering "model" timed out/);
-    renderer.finish("model", 1);
-    await deliver();
-    renderer.finish("map", 2);
-    assert.deepStrictEqual((await next).bytes, Uint8Array.from([2]));
-    queue.dispose();
+    await finish(0, 1);
+    await finish(1, 2);
+
+    assert.deepEqual((await next).bytes, Uint8Array.of(2));
   });
 
   test("rejects every waiting render when disposed", async() => {
@@ -159,9 +130,8 @@ describe("PreviewQueue", () => {
 
     queue.dispose();
 
-    for (const render of pending) {
+    for (const render of [...pending, queue.preview("other")]) {
       await assert.rejects(render, /The preview frame closed/);
     }
-    await assert.rejects(queue.preview("other"), /The preview frame closed/);
   });
 });

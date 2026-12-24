@@ -8,67 +8,46 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { RoleRules } from "../../src/project/RoleRules.ts";
 
-// CONSTANTS
-const kSpectator = RoleRules.from({
-  "*.$join": "write",
-  "*.$presence": "write",
-  "*": "read"
-});
-
-function patterns(
-  rules: RoleRules
-): string[] {
-  return [...rules].map((rule) => rule.pattern);
-}
-
 describe("RoleRules", () => {
+  const spectator = RoleRules.from({
+    "*.$join": "write",
+    "*.$presence": "write",
+    "*": "read"
+  });
+
   test("match names the first rule whose pattern covers the key", () => {
-    assert.deepEqual(kSpectator.match("voxelmap.$join"), {
+    assert.deepEqual(spectator.match("voxelmap.$join"), {
       index: 0,
       rule: {
         pattern: "*.$join",
         right: "write"
       }
     });
-    assert.equal(kSpectator.match("voxelmap.place")?.index, 2);
-    assert.equal(RoleRules.from({ "voxelmap.*": "write" }).match("pixelart.draw"), null);
+    assert.equal(spectator.match("voxelmap.place")?.index, 2);
+    const maps = RoleRules.from({ "voxelmap.*": "write" });
+    assert.equal(maps.match("pixelart.draw"), null);
+    assert.equal(maps.effective("pixelart.draw"), "void");
   });
 
-  test("move reorders a rule, which changes the rule that matches", () => {
-    const moved = kSpectator.move(2, 0);
-
-    assert.deepEqual(patterns(moved), ["*", "*.$join", "*.$presence"]);
-    assert.equal(moved.match("voxelmap.$join")?.rule.right, "read");
-    assert.deepEqual(moved.toJSON(), {
-      "*": "read",
-      "*.$join": "write",
-      "*.$presence": "write"
-    });
-  });
-
-  test("keeps one rule per pattern when adding or editing", () => {
-    const added = kSpectator.withExact({ "*": "void" });
-    const edited = kSpectator.replace(0, {
-      pattern: "*",
-      right: "write"
-    });
-
-    assert.deepEqual(added.toJSON(), {
-      "*": "void",
-      "*.$join": "write",
-      "*.$presence": "write"
-    });
-    assert.deepEqual(edited.toJSON(), {
-      "*": "write",
-      "*.$presence": "write"
-    });
+  test("moves or removes a rule, and keeps one rule per pattern when adding or editing", () => {
+    for (const [rules, expected] of [
+      [spectator.move(2, 0), [["*", "read"], ["*.$join", "write"], ["*.$presence", "write"]]],
+      [spectator.move(0, 9), [["*.$presence", "write"], ["*", "read"], ["*.$join", "write"]]],
+      [spectator.move(9, 0), Object.entries(spectator.toJSON())],
+      [spectator.remove(0), [["*.$presence", "write"], ["*", "read"]]],
+      [spectator.withExact({ "*": "void" }), [["*", "void"], ["*.$join", "write"], ["*.$presence", "write"]]],
+      [spectator.replace(0, { pattern: "*", right: "write" }), [["*", "write"], ["*.$presence", "write"]]]
+    ] as const) {
+      assert.deepEqual(Object.entries(rules.toJSON()), expected);
+      assert.deepEqual([...rules].map(({ pattern, right }) => [pattern, right]), expected);
+    }
   });
 
   test("a named right ignores every wildcard and reads only its exact rule", () => {
-    const granted = kSpectator.withExact({ "studio.$settings": "read" });
+    const granted = spectator.withExact({ "studio.$settings": "read" });
 
-    assert.equal(kSpectator.effective("studio.$settings"), "read");
-    assert.equal(kSpectator.named("studio.$settings"), "void");
+    assert.equal(spectator.effective("studio.$settings"), "read");
+    assert.equal(spectator.named("studio.$settings"), "void");
     assert.equal(granted.named("studio.$settings"), "read");
     assert.equal(granted.match("studio.$settings")?.index, 0);
   });

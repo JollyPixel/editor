@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import { Window } from "happy-dom";
 
+// Import Internal Dependencies
+import "./decorators.ts";
+
 // CONSTANTS
 const kEmulatedBrowserWindow = new Window({
   url: "http://localhost/",
@@ -47,5 +50,12 @@ Object.assign(globalThis, {
   CustomEvent: kEmulatedBrowserWindow.CustomEvent,
   KeyboardEvent: kEmulatedBrowserWindow.KeyboardEvent,
   MessageEvent: kEmulatedBrowserWindow.MessageEvent,
-  EventTarget: kEmulatedBrowserWindow.EventTarget
+  EventTarget: kEmulatedBrowserWindow.EventTarget,
+  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(
+    kEmulatedBrowserWindow
+  )
+});
+Object.assign(kEmulatedBrowserWindow.HTMLElement.prototype, {
+  showPopover: () => undefined,
+  hidePopover: () => undefined
 });

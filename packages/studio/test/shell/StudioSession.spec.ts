@@ -8,37 +8,27 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { parseLaunchMessage } from "@jolly-pixel/editor.host";
+import { RUNTIME_PREFERENCES } from "@jolly-pixel/editor.host/preferences";
 import { Preferences } from "@jolly-pixel/preferences";
-import { MemoryStorageAdapter } from "@jolly-pixel/ui";
+import { PreferenceScopes } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { HOME_TAB_ID } from "../../src/tabs/EditorTabs.ts";
+import { record } from "../helpers/assets.ts";
+import { FakeTreeCatalog } from "../helpers/assetTree.ts";
 import {
   frame,
-  FRAME_ORIGIN,
+  launchFrame,
+  postFromFrame,
   recordPosts
 } from "../helpers/editorFrames.ts";
+import { tabItem } from "../helpers/editorTabs.ts";
 import {
-  CAVE_RECORD,
   disposeSession,
-  FakeCatalog,
   frameTargets,
-  MAP_RECORD,
-  MODEL_RECORD,
   session,
-  TEXTURE_RECORD
+  SESSION_RECORDS
 } from "../helpers/studioSession.ts";
-import { sharedSections } from "../helpers/gameSettings.ts";
-
-function postFromFrame(
-  data: unknown
-): void {
-  window.dispatchEvent(new MessageEvent("message", {
-    source: document.querySelector("iframe")?.contentWindow ?? null,
-    origin: "http://localhost",
-    data
-  }));
-}
 
 function unload(): boolean {
   const event = new Event("beforeunload", { cancelable: true });
@@ -51,90 +41,59 @@ afterEach(disposeSession);
 
 describe("StudioSession", () => {
   test("opens an asset in its editor, labelled without its extension", async() => {
-    const studio = session(new FakeCatalog([MAP_RECORD]));
+    const studio = session();
 
     assert.equal(await studio.openAsset("map-1"), true);
 
-    assert.deepEqual(studio.tabs.ids(), ["map-1"]);
-    const [tab] = studio.tabs.list();
-    assert.equal(tab.label, "overworld");
-    assert.equal(tab.tooltip, "maps/overworld.voxelmap.json");
-    const frame = document.querySelector("iframe");
-    assert.equal(frame?.title, "overworld");
-    assert.ok(frame?.src.endsWith("/editors/voxel-map/?target=map-1"));
+    assert.partialDeepStrictEqual(studio.tabs.list(), [
+      {
+        id: "map-1",
+        label: "overworld",
+        tooltip: "maps/overworld.voxelmap.json"
+      }
+    ]);
+    assert.equal(frame().title, "overworld");
+    assert.ok(frame().src.endsWith("/editors/voxel-map/?target=map-1"));
   });
 
   test("does not open an unknown asset or a kind without editor", async() => {
-    const studio = session(new FakeCatalog([TEXTURE_RECORD]));
+    const studio = session();
 
-    assert.equal(await studio.openAsset("missing"), false);
-    assert.equal(await studio.openAsset("texture-1"), false);
+    for (const assetId of ["missing", "texture-1"]) {
+      assert.equal(await studio.openAsset(assetId), false, assetId);
+      assert.equal(studio.canOpen(assetId), false, assetId);
+    }
     assert.deepEqual(studio.tabs.ids(), []);
   });
 
-  test("follows catalog renames and deletions", async() => {
-    const catalog = new FakeCatalog([MAP_RECORD]);
-    const studio = session(catalog);
-    await studio.openAsset("map-1");
-
-    catalog.records.set("map-1", {
-      ...MAP_RECORD,
-      path: "maps/cave.voxelmap.json"
-    });
-    catalog.change();
-    assert.equal(document.querySelector("iframe")?.title, "cave");
-    assert.equal(studio.tabs.list()[0].tooltip, "maps/cave.voxelmap.json");
-
-    catalog.records.delete("map-1");
-    catalog.change();
-    assert.deepEqual(studio.tabs.ids(), []);
-  });
-
-  test("reports tab changes, catalog renames included", async() => {
-    const catalog = new FakeCatalog([MAP_RECORD]);
+  test("follows and reports catalog renames and deletions until disposed", async() => {
+    const catalog = new FakeTreeCatalog(SESSION_RECORDS);
     const labels: string[][] = [];
-    const studio = session(
+    const studio = session({
       catalog,
-      new MemoryStorageAdapter(),
-      undefined,
-      {
-        onTabsChange: () => labels.push(
-          studio.tabs.list().map((tab) => tab.label)
-        )
-      }
-    );
+      onTabsChange: () => labels.push(studio.tabs.list().map((tab) => tab.label))
+    });
     await studio.openAsset("map-1");
 
-    catalog.records.set("map-1", {
-      ...MAP_RECORD,
-      path: "maps/cave.voxelmap.json"
-    });
+    catalog.byId.set("map-1", record("map-1", "voxelmap", "maps/plains.voxelmap.json"));
     catalog.change();
+    assert.equal(frame().title, "plains");
+    assert.equal(studio.tabs.list()[0].tooltip, "maps/plains.voxelmap.json");
+    catalog.byId.delete("map-1");
+    catalog.change();
+    assert.deepEqual(labels.slice(0, 3), [["overworld"], ["plains"], []]);
 
-    assert.deepEqual(labels, [
-      ["overworld"],
-      ["cave"]
-    ]);
+    studio.dispose();
+    labels.length = 0;
+    catalog.change();
+    assert.deepEqual(labels, []);
   });
 
-  test("opens the target of an editor's open-asset command", async() => {
-    const studio = session(new FakeCatalog([MAP_RECORD]));
+  test("opens the target of an editor's open-asset command, handing it the reveal", async() => {
+    const studio = session();
     await studio.openAsset("map-1");
+    const posted = recordPosts();
     studio.tabs.focus(HOME_TAB_ID);
-
-    postFromFrame({
-      type: "jolly-open-asset",
-      target: "map-1"
-    });
-    await Promise.resolve();
-
-    assert.equal(studio.tabs.active, "map-1");
-  });
-
-  test("hands the reveal of an open-asset command to the opened editor once it launches", async() => {
-    const studio = session(new FakeCatalog([MAP_RECORD]));
-    await studio.openAsset("map-1");
-    const posted = recordPosts(frame());
 
     postFromFrame({
       type: "jolly-open-asset",
@@ -142,13 +101,14 @@ describe("StudioSession", () => {
       reveal: "object:spawn"
     });
     await Promise.resolve();
-    postFromFrame({ type: "jolly-ready" });
+    launchFrame();
 
-    assert.equal(parseLaunchMessage(posted[0]?.[0])?.reveal, "object:spawn");
+    assert.equal(studio.tabs.active, "map-1");
+    assert.equal(parseLaunchMessage(posted[0])?.reveal, "object:spawn");
   });
 
   test("reloads the tabs of a rebuilt editor only", async() => {
-    const studio = session(new FakeCatalog([MAP_RECORD, CAVE_RECORD, MODEL_RECORD]));
+    const studio = session();
     await studio.openAsset("map-1");
     await studio.openAsset("map-2");
     await studio.openAsset("model-1");
@@ -157,127 +117,115 @@ describe("StudioSession", () => {
     studio.reloadEditor("voxel-map");
 
     assert.deepEqual(frameTargets(), ["model-1"]);
-    assert.equal(document.querySelector("iframe[src*='model-1']"), model);
+    assert.equal(frame(), model);
   });
 
-  test("toggles the console on an editor's toggle-console command", async() => {
-    let toggles = 0;
-    const studio = session(
-      new FakeCatalog([MAP_RECORD]),
-      new MemoryStorageAdapter(),
-      undefined,
-      {
-        console: {
-          toggle: () => {
-            toggles++;
-          }
-        }
-      }
-    );
+  test("hands an editor's console and in-eye commands to the shell", async() => {
+    const asked: string[] = [];
+    const studio = session({
+      console: {
+        toggle: () => asked.push("console")
+      },
+      onInEyeRequest: (personId) => asked.push(personId)
+    });
     await studio.openAsset("map-1");
 
-    postFromFrame({
-      type: "jolly-toggle-console"
-    });
+    postFromFrame({ type: "jolly-toggle-console" });
+    postFromFrame({ type: "jolly-in-eye", personId: "bob" });
 
-    assert.equal(toggles, 1);
-    assert.equal(studio.tabs.active, "map-1");
+    assert.deepEqual(asked, ["console", "bob"]);
   });
 
   test("renews the session on an editor's session-refused command, then tells the frames", async() => {
     let renewals = 0;
-    const renewed = new Set<() => void>();
-    const studio = session(
-      new FakeCatalog([MAP_RECORD]),
-      new MemoryStorageAdapter(),
-      undefined,
-      {
-        user: {
-          identity: null,
-          project: null,
-          sharedSections: sharedSections(),
-          preferences: new Preferences(),
-          renewal: {
-            async renew() {
-              renewals++;
-              for (const listener of renewed) {
-                listener();
-              }
-            },
-            onRenewed(listener) {
-              renewed.add(listener);
+    let renewed: (() => void) | undefined;
+    const studio = session({
+      user: {
+        renewal: {
+          async renew() {
+            renewals++;
+            renewed?.();
+          },
+          onRenewed(listener) {
+            renewed = listener;
 
-              return () => renewed.delete(listener);
-            }
+            return () => undefined;
           }
         }
       }
-    );
-    await studio.openAsset("map-1");
-    const posted = recordPosts(frame());
-
-    postFromFrame({
-      type: "jolly-session-refused"
     });
+    await studio.openAsset("map-1");
+    const posted = recordPosts();
+
+    postFromFrame({ type: "jolly-session-refused" });
 
     assert.equal(renewals, 1);
-    assert.deepEqual(posted, [
-      [{ type: "jolly-session-renewed" }, FRAME_ORIGIN]
-    ]);
+    assert.deepEqual(posted, [{ type: "jolly-session-renewed" }]);
   });
 
   test("marks the tab of an editor's unsaved command and asks before unloading until it closes", async() => {
-    const studio = session(new FakeCatalog([MAP_RECORD]));
+    const studio = session();
     await studio.openAsset("map-1");
-    const item = [...document.querySelectorAll("jolly-tab")].find(
-      (tab) => tab.value === "map-1"
-    );
-    postFromFrame({
-      type: "jolly-unsaved",
-      unsaved: true
-    });
-    assert.equal(item?.modified, true);
-    assert.equal(unload(), true);
 
-    postFromFrame({
-      type: "jolly-unsaved",
-      unsaved: false
-    });
-    assert.equal(item?.modified, false);
-    assert.equal(unload(), false);
+    for (const unsaved of [true, false, true]) {
+      postFromFrame({ type: "jolly-unsaved", unsaved });
 
-    postFromFrame({
-      type: "jolly-unsaved",
-      unsaved: true
-    });
+      assert.equal(tabItem("map-1").modified, unsaved);
+      assert.equal(unload(), unsaved);
+    }
     studio.tabs.close("map-1");
     assert.equal(unload(), false);
   });
 
-  test("follows the editor state a frame reports on its tab", async() => {
-    const studio = session(new FakeCatalog([MAP_RECORD]));
-    await studio.openAsset("map-1");
-    const item = [...document.querySelectorAll("jolly-tab")].find(
-      (tab) => tab.value === "map-1"
-    );
-    const statuses = (["ready", "switching", "failed"] as const).map((state) => {
-      postFromFrame({
-        type: "jolly-editor-state",
-        state
-      });
-
-      return item?.status;
+  test("follows the editor state a frame reports, and whether it mirrors its view", async() => {
+    let changes = 0;
+    const studio = session({
+      onViewSyncChange: () => changes++
     });
+    await studio.openAsset("map-1");
+    assert.equal(studio.tabs.viewUnsynced("map-1"), false);
 
-    assert.deepEqual(statuses, ["idle", "busy", "failed"]);
+    for (const [message, status, unsynced] of [
+      [{ type: "jolly-editor-state", state: "ready" }, "idle", true],
+      [{ type: "jolly-view-mirrored", mirrored: true }, "idle", false],
+      [{ type: "jolly-view-mirrored", mirrored: false }, "idle", true],
+      [{ type: "jolly-editor-state", state: "switching" }, "busy", false],
+      [{ type: "jolly-editor-state", state: "failed" }, "failed", false]
+    ] as const) {
+      postFromFrame(message);
+
+      assert.equal(tabItem("map-1").status, status);
+      assert.equal(studio.tabs.viewUnsynced("map-1"), unsynced);
+    }
+    assert.equal(changes, 5);
   });
 
-  test("dispose stops following the catalog", () => {
-    const catalog = new FakeCatalog([MAP_RECORD]);
-    const studio = session(catalog);
+  test("applies update-preferences and resends its overrides after a refused patch", async() => {
+    const preferences = new Preferences();
+    const studio = session({
+      user: { preferences },
+      scopes: new PreferenceScopes({
+        scopes: [],
+        common: [RUNTIME_PREFERENCES]
+      }, [])
+    });
+    await studio.openAsset("map-1");
+    const posted = recordPosts();
 
-    studio.dispose();
+    for (const [scope, patch] of [
+      ["runtime", { stats: false }],
+      ["runtime", { stats: true, viewHelper: "off" }],
+      ["missing", { stats: true }]
+    ] as const) {
+      postFromFrame({ type: "jolly-update-preferences", scope, patch });
+    }
 
-    assert.equal(catalog.listening, 0);
+    const shared = {
+      type: "jolly-preferences",
+      scope: "runtime",
+      overrides: { stats: false }
+    };
+    assert.deepEqual(preferences.overrides("runtime"), { stats: false });
+    assert.deepEqual(posted, [shared, shared]);
   });
 });

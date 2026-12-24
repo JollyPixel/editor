@@ -19,29 +19,6 @@ export interface SceneScript {
   behavior: string;
 }
 
-export interface SeedComponent {
-  type: string;
-  data?: Record<string, unknown>;
-  assets?: Record<string, { id: string; kind: string; }>;
-}
-
-export interface SeedActor {
-  name: string;
-  component: SeedComponent;
-  transform?: Record<"position" | "rotation" | "scale", { x: number; y: number; z: number; }>;
-}
-
-// CONSTANTS
-const kDefaultCamera: SeedActor = {
-  name: "Camera",
-  component: {
-    type: "Camera",
-    data: {
-      projectionMode: "perspective"
-    }
-  }
-};
-
 export class GameSeed implements Disposable {
   static async connect(
     request: APIRequestContext,
@@ -70,18 +47,11 @@ export class GameSeed implements Disposable {
     return this.#catalog.create(path, new TextEncoder().encode(content));
   }
 
-  createDefault(
-    path: string
-  ): Promise<string> {
-    return this.#catalog.create(path, null);
-  }
-
   createScene(
     path: string,
-    script: SceneScript,
-    actors?: readonly SeedActor[]
+    script: SceneScript
   ): Promise<string> {
-    return this.create(path, sceneSource(script, actors));
+    return this.create(path, sceneSource(script));
   }
 
   [Symbol.dispose](): void {
@@ -125,8 +95,7 @@ export class OfflineGameSeed {
 }
 
 function sceneSource(
-  script: SceneScript,
-  actors: readonly SeedActor[] = [kDefaultCamera]
+  { scriptId, behavior }: SceneScript
 ): string {
   return JSON.stringify({
     version: 1,
@@ -141,24 +110,26 @@ function sceneSource(
       }
     },
     actors: [
-      ...actors,
-      {
-        name: script.behavior,
-        component: {
-          type: "Script",
-          data: {
-            behavior: script.behavior,
-            properties: {}
-          },
-          assets: {
-            script: {
-              id: script.scriptId,
-              kind: "script"
-            }
+      actor("Camera", {
+        type: "Camera",
+        data: {
+          projectionMode: "perspective"
+        }
+      }),
+      actor(behavior, {
+        type: "Script",
+        data: {
+          behavior,
+          properties: {}
+        },
+        assets: {
+          script: {
+            id: scriptId,
+            kind: "script"
           }
         }
-      }
-    ].map(actor)
+      })
+    ]
   });
 }
 
@@ -186,13 +157,13 @@ export class PlayerWindow {
 }
 
 function actor(
-  { name, component, transform }: SeedActor
+  name: string,
+  component: Record<string, unknown>
 ): Record<string, unknown> {
   return {
     id: randomUUID(),
     name,
     parentId: null,
-    transform,
     components: [{
       id: randomUUID(),
       data: {},

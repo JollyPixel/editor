@@ -12,22 +12,14 @@ import type { PresencePeer } from "@jolly-pixel/ui";
 import { AssetOccupancy } from "../../src/catalog/AssetOccupancy.ts";
 
 function peer(
-  displayName: string
+  displayName: string,
+  clientId = displayName
 ): PresencePeer {
   return {
-    clientId: displayName.toLowerCase(),
-    displayName,
-    color: `var(--${displayName.toLowerCase()})`
-  };
-}
-
-function aliceTab(
-  clientId: string
-): PresencePeer {
-  return {
-    ...peer("Alice"),
     clientId,
-    peerId: "alice"
+    displayName,
+    peerId: displayName,
+    color: displayName.toLowerCase()
   };
 }
 
@@ -41,40 +33,23 @@ describe("AssetOccupancy", () => {
     ]);
 
     assert.deepEqual(occupancy.badges("map-1"), [
-      {
-        color: "var(--alice)",
-        title: "Alice · Editing"
-      },
-      {
-        color: "color-mix(in oklab, var(--bob) 40%, transparent)",
-        title: "Bob · Open"
-      },
-      {
-        color: "color-mix(in oklab, var(--cid) 40%, transparent)",
-        title: "Cid · Open"
-      }
+      { color: "alice", title: "Alice · Editing" },
+      { color: "color-mix(in oklab, bob 40%, transparent)", title: "Bob · Open" },
+      { color: "color-mix(in oklab, cid 40%, transparent)", title: "Cid · Open" }
     ]);
     assert.deepEqual(occupancy.badges("model-1"), []);
   });
 
   test("lists a person once per asset across connections, editing when any connection focuses it", () => {
     const occupancy = new AssetOccupancy([
-      [aliceTab("tab-1"), { open: ["map-1", "model-1"], focused: null }],
-      [aliceTab("tab-2"), { open: ["map-1"], focused: "map-1" }]
+      [peer("Alice", "tab-1"), { open: ["map-1", "model-1"], focused: null }],
+      [peer("Alice", "tab-2"), { open: ["map-1"], focused: "map-1" }]
     ]);
 
-    assert.deepEqual(occupancy.badges("map-1"), [
-      {
-        color: "var(--alice)",
-        title: "Alice · Editing"
-      }
-    ]);
-    assert.deepEqual(occupancy.badges("model-1"), [
-      {
-        color: "color-mix(in oklab, var(--alice) 40%, transparent)",
-        title: "Alice · Open"
-      }
-    ]);
+    assert.deepEqual(
+      ["map-1", "model-1"].map((id) => occupancy.badges(id).map((badge) => badge.title)),
+      [["Alice · Editing"], ["Alice · Open"]]
+    );
   });
 
   test("warns before a removal with the name of each occupant, once", () => {
@@ -86,21 +61,17 @@ describe("AssetOccupancy", () => {
       [peer("Cid"), { open: ["texture-1"], focused: null }]
     ]);
 
-    assert.deepEqual(
-      [
-        occupancy.removalWarning(["model-1"]),
-        occupancy.removalWarning(["texture-1"]),
-        occupancy.removalWarning(["blockset-1", "texture-1"]),
-        occupancy.removalWarning(["map-1", "blockset-1"]),
-        occupancy.removalWarning(["map-1", "texture-1"])
-      ],
-      [
-        null,
-        "Cid has it open: their editor will close.",
-        "Alice and Cid have some of them open: their editor will close.",
-        "Alice, Bob, Dan and 1 other have some of them open: their editor will close.",
-        "Alice, Bob, Cid and 2 others have some of them open: their editor will close."
-      ]
-    );
+    for (const [assetIds, warning] of [
+      [["model-1"], null],
+      [["texture-1"], "Cid has it"],
+      [["blockset-1", "texture-1"], "Alice and Cid have some of them"],
+      [["map-1", "blockset-1"], "Alice, Bob, Dan and 1 other have some of them"],
+      [["map-1", "texture-1"], "Alice, Bob, Cid and 2 others have some of them"]
+    ] as const) {
+      assert.equal(
+        occupancy.removalWarning(assetIds),
+        warning === null ? null : `${warning} open: their editor will close.`
+      );
+    }
   });
 });

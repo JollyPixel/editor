@@ -7,14 +7,12 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { playLogger } from "../../src/play/playLogger.ts";
-import type { PlayReport } from "../../src/play/report/PlayReporter.ts";
 
 function createPlayLogger(
   search = ""
 ) {
-  const written: unknown[][] = [];
-  const reports: PlayReport[] = [];
-  const causes: unknown[] = [];
+  const written: unknown[] = [];
+  const logged: unknown[][] = [];
   function write(
     ...values: unknown[]
   ): void {
@@ -27,18 +25,15 @@ function createPlayLogger(
       warn: write,
       error: write
     },
-    logged: (report, cause) => {
-      reports.push(report);
-      causes.push(cause);
-    }
+    logged: (...args) => logged.push(args)
   });
 
-  return { logger, written, reports, causes };
+  return { logger, written, logged };
 }
 
 describe("playLogger", () => {
   test("reports each engine warning as one line with its details and namespace", () => {
-    const { logger, reports, written } = createPlayLogger();
+    const { logger, logged, written } = createPlayLogger();
 
     logger.child({ namespace: "ecs.scene-instance" }).warn(
       "Missing asset skipped",
@@ -50,7 +45,7 @@ describe("playLogger", () => {
     );
     logger.child({ namespace: "ecs.world" }).info("Scene changed");
 
-    assert.deepStrictEqual(reports, [
+    assert.deepEqual(logged.map(([report]) => report), [
       {
         level: "warn",
         source: "logger",
@@ -63,46 +58,43 @@ describe("playLogger", () => {
   });
 
   test("reports a logged error with its stack and hands over its cause", async() => {
-    const { logger, reports, causes } = createPlayLogger();
+    const { logger, logged } = createPlayLogger();
     const error = new Error("unreachable");
+    const report = {
+      level: "error",
+      source: "logger"
+    };
 
-    await assert.rejects(
-      logger.step("scene", () => Promise.reject(error)),
-      error
-    );
+    await assert.rejects(logger.step("scene", () => Promise.reject(error)), error);
     logger.child({ namespace: "three" }).fatal("GPU device lost");
 
-    assert.deepStrictEqual(reports, [
-      {
-        level: "error",
-        source: "logger",
+    assert.deepEqual(logged, [
+      [{
+        ...report,
         namespace: "",
         message: "scene failed (error: unreachable)",
         trace: {
           origin: "error",
           stack: error.stack
         }
-      },
-      {
-        level: "error",
-        source: "logger",
+      }, error],
+      [{
+        ...report,
         namespace: "three",
         message: "GPU device lost",
         trace: null
-      }
+      }, undefined]
     ]);
-    assert.deepStrictEqual(causes, [error, undefined]);
   });
 
   test("enables every level for the namespaces of ?debug= and reports them as debug", () => {
-    const { logger, reports } = createPlayLogger("?debug=ecs.*");
+    const { logger, logged } = createPlayLogger("?debug=ecs.*");
 
     logger.child({ namespace: "ecs.world" }).trace("Tick");
     logger.child({ namespace: "three" }).debug("Hidden");
 
     assert.equal(logger.isLevelEnabled("trace"), true);
-    assert.deepStrictEqual(reports.map((report) => [report.level, report.message]), [
-      ["debug", "Tick"]
-    ]);
+    assert.equal(logged.length, 1);
+    assert.partialDeepStrictEqual(logged[0][0], { level: "debug", message: "Tick" });
   });
 });
