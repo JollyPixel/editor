@@ -11,42 +11,16 @@ import {
 
 // Import Internal Dependencies
 import {
+  COLLIDER_SETTINGS_DEFAULTS,
   RigidBody,
+  RIGID_BODY_DEFAULTS,
   type RigidBodySettings
 } from "#src/ecs/RigidBody.ts";
 import {
   RigidBodyDefinition,
   type RigidBodyEditView
 } from "#src/ecs/RigidBodyDefinition.ts";
-import { createPhysicsHarness } from "../helpers/engineWorld.ts";
-
-// CONSTANTS
-const kAssets = new Systems.ComponentAssets({}, {}, {
-  resolve: () => null
-});
-const kUnitBox = {
-  shape: {
-    type: "box",
-    halfExtents: { x: 0.5, y: 0.5, z: 0.5 }
-  },
-  offset: { x: 0, y: 0, z: 0 },
-  friction: 0.5,
-  restitution: 0,
-  density: 1,
-  sensor: false,
-  groups: { memberships: 0xFFFF, filter: 0xFFFF }
-};
-
-function context(
-  mode: Systems.SceneMode
-): Systems.ComponentContext {
-  return {
-    mode,
-    preview: false,
-    bindings: Systems.ComponentBindings.NONE,
-    assets: kAssets
-  };
-}
+import { createPhysicsHarness } from "../helpers/fakePhysics.ts";
 
 class SketchedBody extends ActorComponent implements RigidBodyEditView {
   settings: Readonly<RigidBodySettings>;
@@ -69,158 +43,112 @@ class SketchedBody extends ActorComponent implements RigidBodyEditView {
   }
 }
 
-describe("RigidBodyDefinition", () => {
+function setup(
+  mode: Systems.SceneMode
+) {
+  const { world, physics } = createPhysicsHarness();
   const definition = new RigidBodyDefinition(SketchedBody);
 
+  return {
+    actor: world.createActor("thing"),
+    physics,
+    definition,
+    create: (data: Systems.JSONObject) => definition.create(
+      world.createActor("created"),
+      definition.parse(data),
+      { mode } as Systems.ComponentContext
+    )
+  };
+}
+
+describe("RigidBodyDefinition", () => {
   it("falls back to defaults for missing or invalid fields", () => {
-    assert.deepEqual(definition.parse({ kind: "floating", gravityScale: "x" }), {
-      kind: "dynamic",
-      linearDamping: 0,
-      angularDamping: 0,
-      gravityScale: 1,
-      ccd: false,
-      lockRotations: false,
-      colliders: [kUnitBox]
-    });
-  });
+    const { definition } = setup("edit");
+    const defaults = COLLIDER_SETTINGS_DEFAULTS;
 
-  it("keeps an empty collider list and reads each invalid entry leniently", () => {
-    assert.deepEqual(definition.parse({ colliders: [] }).colliders, []);
     assert.deepEqual(
-      definition.parse({ colliders: [42, { shape: { type: "cone" } }] }).colliders,
-      [kUnitBox]
+      definition.parse({ kind: "floating", gravityScale: "x" }),
+      RIGID_BODY_DEFAULTS
     );
+    assert.deepEqual(definition.parse({ colliders: [] }).colliders, []);
+    assert.deepEqual(definition.parse({
+      colliders: [
+        42,
+        { shape: { type: "cone" } },
+        { shape: { type: "box", halfExtents: { x: 2 } }, offset: { y: 3 } },
+        { shape: { type: "sphere" }, groups: { memberships: "all" } },
+        { shape: { type: "capsule" }, groups: { memberships: 0b10, filter: 0x1_0005 } }
+      ]
+    }).colliders, [
+      defaults,
+      {
+        ...defaults,
+        shape: { type: "box", halfExtents: { x: 2, y: 0.5, z: 0.5 } },
+        offset: { x: 0, y: 3, z: 0 }
+      },
+      { ...defaults, shape: { type: "sphere", radius: 0.5 } },
+      {
+        ...defaults,
+        shape: { type: "capsule", halfHeight: 0.5, radius: 0.5 },
+        groups: { memberships: 0b10, filter: 0b101 }
+      }
+    ]);
   });
 
-  it("adds its edit view in edit mode without creating a body", () => {
-    const { world, physics } = createPhysicsHarness();
-    const actor = world.createActor("box");
+  it("creates and redraws its edit view in edit mode, without a body", () => {
+    const { physics, definition, create } = setup("edit");
 
-    const component = definition.create(
-      actor,
-      definition.parse({ kind: "kinematic" }),
-      context("edit")
-    );
+    const sketch = create({ kind: "kinematic" });
 
-    assert.ok(component instanceof SketchedBody);
-    assert.equal(component.settings.kind, "kinematic");
+    assert.ok(sketch instanceof SketchedBody);
+    assert.equal(sketch.settings.kind, "kinematic");
+    assert.equal(definition.apply(sketch, definition.parse({ colliders: [] })), true);
+    assert.deepEqual(sketch.settings.colliders, []);
+    assert.equal(definition.owns(sketch), false);
     assert.equal(physics.bodies.length, 0);
   });
 
-  it("redraws the edit view on apply and asks to rebuild a RigidBody", () => {
-    const { world } = createPhysicsHarness();
-    const data = definition.parse({});
-    const next = definition.parse({ colliders: [] });
-    const sketch = definition.create(
-      world.createActor("edited"),
-      data,
-      context("edit")
-    );
-    const body = definition.create(
-      world.createActor("played"),
-      data,
-      context("play")
-    );
-
-    assert.ok(sketch instanceof SketchedBody);
-    assert.equal(definition.apply(sketch, next), true);
-    assert.deepEqual(sketch.settings.colliders, []);
-    assert.ok(body instanceof RigidBody);
-    assert.equal(definition.apply(body, next), false);
-    assert.equal(body.settings.colliders.length, 1);
-  });
-
-  it("round-trips every scene shape through a play-mode component", () => {
-    const { world } = createPhysicsHarness();
-    const actor = world.createActor("thing");
+  it("round-trips every scene field through a RigidBody it asks to rebuild", () => {
+    const { definition, create } = setup("play");
     const material = {
-      friction: 0.5,
+      friction: 0.25,
       restitution: 0.4,
-      density: 1,
-      sensor: false,
-      offset: { x: 1, y: 0, z: 0 },
-      groups: { memberships: 0xFFFF, filter: 0xFFFF }
+      density: 2,
+      sensor: true,
+      offset: { x: 1, y: 2, z: 3 },
+      groups: { memberships: 0b10, filter: 0b101 }
     };
-    const colliders: Systems.JSONObject[] = [
-      {
-        ...material,
-        shape: {
-          type: "box",
-          halfExtents: { x: 1, y: 2, z: 3 }
-        }
-      },
-      {
-        ...material,
-        shape: {
-          type: "sphere",
-          radius: 2
-        }
-      },
-      {
-        ...material,
-        shape: {
-          type: "capsule",
-          halfHeight: 1,
-          radius: 0.25
-        }
-      }
-    ];
-    const data = definition.parse({
+    const data: Systems.JSONObject = {
       kind: "fixed",
-      colliders
-    });
+      linearDamping: 0.1,
+      angularDamping: 0.2,
+      gravityScale: 0.5,
+      ccd: true,
+      lockRotations: true,
+      colliders: [
+        { ...material, shape: { type: "box", halfExtents: { x: 1, y: 2, z: 3 } } },
+        { ...material, shape: { type: "sphere", radius: 2 } },
+        { ...material, shape: { type: "capsule", halfHeight: 1, radius: 0.25 } }
+      ]
+    };
 
-    const component = definition.create(actor, data, context("play"));
+    const component = create(data);
 
     assert.ok(component instanceof RigidBody);
     assert.equal(definition.owns(component), true);
-    assert.deepEqual(definition.capture(component), {
-      kind: "fixed",
-      linearDamping: 0,
-      angularDamping: 0,
-      gravityScale: 1,
-      ccd: false,
-      lockRotations: false,
-      colliders
-    });
+    assert.equal(definition.apply(component, definition.parse({})), false);
+    assert.deepEqual(definition.capture(component), data);
   });
 
-  it("round-trips collision groups, keeping 16 bits", () => {
-    const { world } = createPhysicsHarness();
-    const data = definition.parse({
-      colliders: [
-        { groups: { memberships: 0b10, filter: 0x1_0005 } },
-        { groups: { memberships: "all" } }
-      ]
-    });
-
-    const component = definition.create(world.createActor("thing"), data, context("play"));
-
-    assert.deepEqual(data.colliders.map(({ groups }) => groups), [
-      { memberships: 0b10, filter: 0b101 },
-      { memberships: 0xFFFF, filter: 0xFFFF }
-    ]);
-    assert.deepEqual(
-      (definition.capture(component).colliders as Systems.JSONObject[]).map(
-        ({ groups }) => groups
-      ),
-      [
-        { memberships: 0b10, filter: 0b101 },
-        { memberships: 0xFFFF, filter: 0xFFFF }
-      ]
-    );
-  });
-
-  it("does not own a RigidBody with a trimesh collider made in code", () => {
-    const { world } = createPhysicsHarness();
-    const actor = world.createActor("terrain");
+  it("neither owns nor saves a RigidBody with a trimesh collider made in code", () => {
+    const { actor, definition } = setup("play");
     const component = actor.addComponentAndGet(RigidBody, {
-      kind: "fixed",
       colliders: [
+        {},
         {
           shape: {
             type: "trimesh",
-            vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]),
+            vertices: new Float32Array(9),
             indices: new Uint32Array([0, 1, 2])
           }
         }
@@ -228,5 +156,6 @@ describe("RigidBodyDefinition", () => {
     });
 
     assert.equal(definition.owns(component), false);
+    assert.throws(() => definition.capture(component), /trimesh collider cannot be saved/);
   });
 });

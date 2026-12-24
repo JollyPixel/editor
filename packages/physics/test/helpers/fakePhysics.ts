@@ -1,68 +1,55 @@
+// Import Third-party Dependencies
+import { Systems } from "@jolly-pixel/ecs";
+import { FrameScheduler } from "@jolly-pixel/loop";
+
 // Import Internal Dependencies
-import type {
-  BodyDesc,
-  BodyKind,
-  CastHit,
-  ColliderDesc,
-  ContactEvent,
-  ContactListener,
-  PhysicsBackend,
-  PhysicsBody,
-  PhysicsCollider,
-  PhysicsWorld,
-  PhysicsWorldOptions,
-  QuaternionLike,
-  Ray,
-  ShapeCast,
-  ShapeOverlap,
-  Vector3Like
+import { PhysicsSystem } from "#src/ecs/PhysicsSystem.ts";
+import {
+  DEFAULT_GRAVITY,
+  IDENTITY_ROTATION,
+  type BodyDesc,
+  type ColliderDesc,
+  type ContactEvent,
+  type ContactListener,
+  type PhysicsBackend,
+  type PhysicsBody,
+  type PhysicsCollider,
+  type PhysicsWorld,
+  type PhysicsWorldOptions,
+  type QuaternionLike,
+  type Vector3Like
 } from "#src/index.ts";
 
-export type PhysicsCall =
-  | { type: "step"; seconds: number; }
-  | { type: "moveTo"; body: FakeBody; position: Vector3Like; };
-
-export class FakeCollider implements PhysicsCollider {
-  readonly body: FakeBody;
+export interface FakeCollider extends PhysicsCollider {
   readonly desc: ColliderDesc;
-  readonly sensor: boolean;
-  attached = true;
-
-  constructor(
-    body: FakeBody,
-    desc: ColliderDesc
-  ) {
-    this.body = body;
-    this.desc = desc;
-    this.sensor = desc.sensor ?? false;
-  }
-
-  detach(): void {
-    this.attached = false;
-  }
 }
 
+export type PhysicsCall =
+  | ["step", seconds: number]
+  | ["moveTo", position: Vector3Like, rotation?: QuaternionLike];
+
 export class FakeBody implements PhysicsBody {
-  readonly kind: BodyKind;
   readonly desc: BodyDesc;
-  readonly colliders: FakeCollider[] = [];
+  linearVelocity: Vector3Like = { x: 0, y: 0, z: 0 };
+  angularVelocity: Vector3Like = { x: 0, y: 0, z: 0 };
   removed = false;
 
   #position: Vector3Like;
   #rotation: QuaternionLike;
-  #linearVelocity = { x: 0, y: 0, z: 0 };
-  #angularVelocity = { x: 0, y: 0, z: 0 };
   #calls: PhysicsCall[];
 
   constructor(
     desc: BodyDesc,
     calls: PhysicsCall[]
   ) {
-    this.kind = desc.kind;
-    this.desc = desc;
+    this.desc = structuredClone(desc);
     this.#position = { ...desc.position ?? { x: 0, y: 0, z: 0 } };
-    this.#rotation = { ...desc.rotation ?? { x: 0, y: 0, z: 0, w: 1 } };
+    this.#rotation = { ...desc.rotation ?? IDENTITY_ROTATION };
     this.#calls = calls;
+  }
+
+  get kind() {
+    return this.desc.kind;
   }
 
   get position(): Vector3Like {
@@ -71,64 +58,26 @@ export class FakeBody implements PhysicsBody {
     return { ...this.#position };
   }
 
-  set position(
-    value: Vector3Like
-  ) {
-    this.#position = { ...value };
-  }
-
   get rotation(): QuaternionLike {
     this.#alive();
 
     return { ...this.#rotation };
   }
 
-  get linearVelocity(): Vector3Like {
-    this.#alive();
-
-    return { ...this.#linearVelocity };
-  }
-
-  set linearVelocity(
-    value: Vector3Like
-  ) {
-    this.#alive();
-    this.#linearVelocity = { ...value };
-  }
-
-  get angularVelocity(): Vector3Like {
-    this.#alive();
-
-    return { ...this.#angularVelocity };
-  }
-
-  set angularVelocity(
-    value: Vector3Like
-  ) {
-    this.#alive();
-    this.#angularVelocity = { ...value };
-  }
-
   teleport(
     position: Vector3Like,
-    rotation?: QuaternionLike
+    rotation: QuaternionLike = this.rotation
   ): void {
     this.#alive();
     this.#position = { ...position };
-    if (rotation !== undefined) {
-      this.#rotation = { ...rotation };
-    }
+    this.#rotation = { ...rotation };
   }
 
   moveTo(
-    position: Vector3Like
+    ...target: Parameters<PhysicsBody["moveTo"]>
   ): void {
     this.#alive();
-    this.#calls.push({
-      type: "moveTo",
-      body: this,
-      position: { ...position }
-    });
+    this.#calls.push(["moveTo", ...structuredClone(target)]);
   }
 
   applyImpulse(): void {
@@ -143,10 +92,13 @@ export class FakeBody implements PhysicsBody {
     desc: ColliderDesc
   ): FakeCollider {
     this.#alive();
-    const collider = new FakeCollider(this, desc);
-    this.colliders.push(collider);
 
-    return collider;
+    return {
+      body: this,
+      desc,
+      sensor: desc.sensor ?? false,
+      detach: () => undefined
+    };
   }
 
   remove(): void {
@@ -161,18 +113,19 @@ export class FakeBody implements PhysicsBody {
 }
 
 export class FakePhysicsWorld implements PhysicsWorld {
-  gravity = { x: 0, y: -9.81, z: 0 };
+  gravity: Vector3Like;
   readonly bodies: FakeBody[] = [];
   readonly calls: PhysicsCall[] = [];
   pendingContacts: ContactEvent[] = [];
-  nextHit: CastHit | null = null;
-  nextCastHit: CastHit | null = null;
-  nextOverlaps: PhysicsCollider[] = [];
-  onStep: () => void = () => undefined;
+  castRay: PhysicsWorld["castRay"] = () => null;
+  castShape: PhysicsWorld["castShape"] = () => null;
+  overlapShape: PhysicsWorld["overlapShape"] = () => [];
   disposed = false;
 
-  get liveBodies(): FakeBody[] {
-    return this.bodies.filter((body) => !body.removed);
+  constructor(
+    options: PhysicsWorldOptions = {}
+  ) {
+    this.gravity = options.gravity ?? DEFAULT_GRAVITY;
   }
 
   createBody(
@@ -189,34 +142,13 @@ export class FakePhysicsWorld implements PhysicsWorld {
     seconds: number
   ): void {
     this.#alive();
-    this.calls.push({ type: "step", seconds });
-    this.onStep();
+    this.calls.push(["step", seconds]);
   }
 
   drainContacts(
     listener: ContactListener
   ): void {
-    for (const event of this.pendingContacts.splice(0)) {
-      listener(event);
-    }
-  }
-
-  castRay(
-    _ray: Ray
-  ): CastHit | null {
-    return this.nextHit;
-  }
-
-  castShape(
-    _cast: ShapeCast
-  ): CastHit | null {
-    return this.nextCastHit;
-  }
-
-  overlapShape(
-    _overlap: ShapeOverlap
-  ): PhysicsCollider[] {
-    return [...this.nextOverlaps];
+    this.pendingContacts.splice(0).forEach(listener);
   }
 
   dispose(): void {
@@ -230,19 +162,32 @@ export class FakePhysicsWorld implements PhysicsWorld {
   }
 }
 
-export class FakePhysicsBackend implements PhysicsBackend {
-  readonly name = "fake";
-  readonly worlds: FakePhysicsWorld[] = [];
+export const FAKE_BACKEND: PhysicsBackend = {
+  name: "fake",
+  createWorld: (options) => new FakePhysicsWorld(options)
+};
 
-  createWorld(
-    options: PhysicsWorldOptions = {}
-  ): FakePhysicsWorld {
-    const world = new FakePhysicsWorld();
-    if (options.gravity !== undefined) {
-      world.gravity = { ...options.gravity };
+export function createPhysicsHarness(
+  options?: PhysicsWorldOptions
+) {
+  const world = new Systems.HeadlessWorld();
+  world.connect().start();
+  const system = PhysicsSystem.attach(world, FAKE_BACKEND, options);
+
+  return {
+    world,
+    system,
+    physics: system.physics as FakePhysicsWorld,
+    tick(
+      steps = 1,
+      alpha = 0
+    ): void {
+      world.tick({
+        ...new FrameScheduler().advance(0),
+        render: true,
+        steps,
+        alpha
+      });
     }
-    this.worlds.push(world);
-
-    return world;
-  }
+  };
 }
