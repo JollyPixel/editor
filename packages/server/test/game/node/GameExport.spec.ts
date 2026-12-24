@@ -4,103 +4,121 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import type { Readable } from "node:stream";
 
 // Import Third-party Dependencies
 import {
-  unzipSync,
-  type Unzipped
+  strFromU8,
+  strToU8,
+  unzipSync
 } from "fflate";
 
 // Import Internal Dependencies
-import { ProjectGame } from "#src/game/node/ProjectGame.ts";
+import type { GameExportAssets } from "#src/game/api.ts";
+import { GameBuildError } from "#src/game/errors/GameBuildError.ts";
+import { GameExportError } from "#src/game/errors/GameExportError.ts";
+import { GamePlayerError } from "#src/game/errors/GamePlayerError.ts";
+import { GameExport } from "#src/game/node/GameExport.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
+import { ProjectRightRefusedError } from "#src/project/errors/ProjectRightRefusedError.ts";
 import type { PhysicsEngine } from "#src/project/ProjectSections.ts";
 import {
   GAME_ACCESS,
-  MOON_SETTINGS,
-  gameAccount,
-  gameProject,
-  uses
+  GAME_SETTINGS,
+  GameProject,
+  gameAccount
 } from "../../helpers/gameProject.ts";
-import {
-  BUILT_PLAY_PAGE,
-  gameExport
-} from "../../helpers/gameExport.ts";
 
-async function unzip(
-  zip: Readable
-): Promise<Unzipped> {
-  return unzipSync(Buffer.concat(await zip.toArray()));
+// CONSTANTS
+const kPage = [
+  "<html><head>",
+  "<script type=\"importmap\">{\"imports\":{\"three\":\"../assets/three.js\"}}</script>",
+  "<script type=\"module\" crossorigin src=\"../assets/play.js\"></script>",
+  "<link rel=\"stylesheet\" href=\"../assets/play.css\">",
+  "</head><body></body></html>"
+].join("\n");
+
+interface ExportOptions {
+  assets?: GameExportAssets;
+  role?: string;
+  page?: string;
 }
 
-function text(
-  bytes: Uint8Array | undefined
-): string | undefined {
-  return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
+interface ExportedGame {
+  fileName: string;
+  engines: PhysicsEngine[];
+  files: Record<string, string>;
+  manifest: any;
+  paths: string[];
 }
 
-function fileText(
-  files: Unzipped,
-  path: string
-): string {
-  const bytes = files[path];
-  assert.ok(bytes, `${path} is in the archive`);
+async function exportGame(
+  project: GameProject,
+  start: string | null,
+  options: ExportOptions = {}
+): Promise<ExportedGame> {
+  const { assets = "reachable", role = "publisher", page = kPage } = options;
+  const engines: PhysicsEngine[] = [];
+  const gameExport = new GameExport({
+    project: {
+      access: GAME_ACCESS,
+      game: { start },
+      name: "Quest",
+      ...GAME_SETTINGS
+    },
+    backend: project.backend,
+    player: {
+      bundle: async(used) => {
+        engines.push(...used);
 
-  return new TextDecoder().decode(bytes);
-}
+        return {
+          page,
+          files: new Map([["assets/play.js", strToU8("play()")]])
+        };
+      }
+    }
+  });
+  const zip = await gameExport.export(gameAccount(role), assets);
+  const files = Object.fromEntries(
+    Object.entries(unzipSync(Buffer.concat(await zip.toArray())))
+      .map(([path, bytes]) => [path, strFromU8(bytes)])
+  );
+  const manifest = JSON.parse(files["game.json"]);
 
-function exportedPaths(
-  files: Unzipped
-): string[] {
-  const manifest = JSON.parse(fileText(files, "game.json"));
-
-  return manifest.assets.assets
-    .map(({ path }: { path: string; }) => path)
-    .sort();
+  return {
+    fileName: gameExport.fileName,
+    engines,
+    files,
+    manifest,
+    paths: manifest.assets.assets.map(({ path }: { path: string; }) => path).sort()
+  };
 }
 
 describe("GameExport", () => {
   test("zips the player for its physics engine, game.json and each build at its Play URL", async() => {
-    await using project = await gameProject();
+    await using project = await GameProject.open();
     const texture = await project.create("textures/my grass.png", "png");
-    const map = await project.create("maps/overworld.voxelmap.json", "{}");
-    const scene = await project.create(
+    const map = await project.create("maps/overworld.voxelmap.json");
+    const scene = await project.createUsing(
       "levels/arena.scene.json",
-      uses({ id: texture, kind: "texture" }, { id: map, kind: "voxelmap" })
+      { id: texture, kind: "texture" },
+      { id: map, kind: "voxelmap" }
     );
-    const engines: PhysicsEngine[] = [];
-    const exporter = gameExport(project, scene, BUILT_PLAY_PAGE, engines);
-    const played = new ProjectGame({
-      project: {
-        access: GAME_ACCESS,
-        ...MOON_SETTINGS
-      },
-      backend: project.backend
-    }).playable(gameAccount("publisher")).manifest(scene);
+    const played = project.game.playable(gameAccount("publisher")).manifest(scene);
 
-    const files = await unzip(
-      await exporter.export(gameAccount("publisher"), "reachable")
-    );
+    const { fileName, engines, files, manifest, paths } = await exportGame(project, scene);
 
-    const manifest = JSON.parse(fileText(files, "game.json"));
     const grass = manifest.artifacts[texture];
-    assert.equal(exporter.fileName, "Quest-game.zip");
+    assert.equal(fileName, "Quest-game.zip");
+    assert.deepEqual(engines, ["rapier"]);
+    assert.deepEqual(paths, ["levels/arena.scene.json", "textures/my grass.png"]);
     assert.equal(manifest.start, scene);
-    assert.deepEqual(exportedPaths(files), [
-      "levels/arena.scene.json",
-      "textures/my grass.png"
-    ]);
     assert.equal(grass, played.artifacts[texture]);
-    assert.deepEqual(manifest.physics, MOON_SETTINGS.physics);
-    assert.deepEqual(engines, [MOON_SETTINGS.physics.engine]);
-    assert.deepEqual(manifest.loop, MOON_SETTINGS.loop);
-    assert.deepEqual(manifest.runtimeOptions, MOON_SETTINGS.runtimeOptions);
-    assert.deepEqual(played.physics, MOON_SETTINGS.physics);
-    assert.deepEqual(played.loop, MOON_SETTINGS.loop);
-    assert.deepEqual(played.runtimeOptions, MOON_SETTINGS.runtimeOptions);
-    assert.equal(text(files[decodeURIComponent(grass)]), "png");
-    assert.equal(text(files["index.html"]), [
+    for (const { physics, loop, runtimeOptions } of [manifest, played]) {
+      assert.deepEqual({ physics, loop, runtimeOptions }, GAME_SETTINGS);
+    }
+    assert.equal(files[decodeURIComponent(grass)], "png");
+    assert.equal(files["assets/play.js"], "play()");
+    assert.equal(files["index.html"], [
       "<html><head><script type=\"importmap\">" +
       "{\"imports\":{\"three\":\"./assets/three.js\"}}</script>" +
       "<meta name=\"jolly-game\" content=\"exported\">",
@@ -108,83 +126,58 @@ describe("GameExport", () => {
       "<link rel=\"stylesheet\" href=\"./assets/play.css\">",
       "</head><body></body></html>"
     ].join("\n"));
-    assert.equal(text(files["assets/play.js"]), "play()");
   });
 
-  test("keeps every scene and what they reach, dropping the other assets unbuilt", async() => {
-    await using project = await gameProject();
+  test("keeps every scene and what they build from, dropping the other assets unbuilt", async() => {
+    await using project = await GameProject.open();
     const grass = await project.create("textures/grass.png", "png");
+    const concept = await project.create("references/concept.png", "png");
     await project.create("textures/unused.png", "png");
     await project.create("scripts/Broken.ts", "import \"lodash\";");
-    const blockset = await project.create(
+    const blockset = await project.createUsing(
       "maps/overworld.blockset.json",
-      uses({ id: grass, kind: "texture" })
+      { id: grass, kind: "texture" }
     );
-    const scene = await project.create(
+    const figure = await project.createUsing(
+      "models/man.figure.json",
+      { id: concept, kind: "texture" }
+    );
+    const scene = await project.createUsing(
       "levels/arena.scene.json",
-      uses({ id: blockset, kind: "blockset" })
+      { id: blockset, kind: "blockset" },
+      { id: figure, kind: "figure" }
     );
-    await project.create("levels/secret.scene.json", "{}");
+    await project.create("levels/secret.scene.json");
 
-    const zip = await gameExport(project, scene).export(
-      gameAccount("publisher"),
-      "reachable"
-    );
-
-    assert.deepEqual(exportedPaths(await unzip(zip)), [
+    assert.deepEqual((await exportGame(project, scene)).paths, [
       "levels/arena.scene.json",
       "levels/secret.scene.json",
       "maps/overworld.blockset.json",
+      "models/man.figure.json",
       "textures/grass.png"
     ]);
   });
 
-  test("drops an asset only the editor uses, which a build leaves out of its dependencies", async() => {
-    await using project = await gameProject();
-    const concept = await project.create("references/concept.png", "png");
-    const figure = await project.create(
-      "models/figure.figure.json",
-      uses({ id: concept, kind: "texture" })
-    );
-    const scene = await project.create(
-      "levels/arena.scene.json",
-      uses({ id: figure, kind: "figure" })
-    );
-
-    const zip = await gameExport(project, scene).export(
-      gameAccount("publisher"),
-      "reachable"
-    );
-
-    assert.deepEqual(exportedPaths(await unzip(zip)), [
-      "levels/arena.scene.json",
-      "models/figure.figure.json"
-    ]);
-  });
-
-  test("keeps the scripts a script imports and the files under a model's folder", async() => {
-    await using project = await gameProject();
-    await project.create("scripts/math/vector.ts", "export const zero = 0;");
-    const player = await project.create(
-      "scripts/Player.ts",
-      "import { zero } from \"./math/vector.js\";"
-    );
+  test("keeps imported scripts, named in the import map, and the files under a model's folder", async() => {
+    await using project = await GameProject.open();
+    const code = "import { zero } from \"./math/vector.js\";";
+    const vector = await project.create("scripts/math/vector.ts", "export const zero = 0;");
+    const player = await project.create("scripts/Player.ts", code);
     const ship = await project.create("models/ship.obj", "o ship");
     await project.create("models/ship.png", "png");
     await project.create("models/textures/hull.png", "png");
     await project.create("models/Spin.ts", "export {};");
     await project.create("props/crate.png", "png");
-    const scene = await project.create(
+    const scene = await project.createUsing(
       "levels/arena.scene.json",
-      uses({ id: player, kind: "script" }, { id: ship, kind: "model" })
+      { id: player, kind: "script" },
+      { id: ship, kind: "model" }
     );
 
-    const zip = await gameExport(project, scene).export(
-      gameAccount("publisher"),
-      "reachable"
-    );
+    const { files, manifest: { artifacts }, paths } = await exportGame(project, scene);
 
-    assert.deepEqual(exportedPaths(await unzip(zip)), [
+    const { imports } = PlayerPage.parse(files["index.html"]);
+    assert.deepEqual(paths, [
       "levels/arena.scene.json",
       "models/ship.obj",
       "models/ship.png",
@@ -192,47 +185,50 @@ describe("GameExport", () => {
       "scripts/Player.ts",
       "scripts/math/vector.ts"
     ]);
-  });
-
-  test("writes scripts as JavaScript beside their project paths, named in the import map", async() => {
-    await using project = await gameProject();
-    const vector = await project.create("scripts/math/vector.ts", "export const zero = 0;");
-    const player = await project.create(
-      "scripts/Player.ts",
-      "import { zero } from \"./math/vector\";"
-    );
-    const scene = await project.create(
-      "levels/arena.scene.json",
-      uses({ id: player, kind: "script" })
-    );
-
-    const files = await unzip(await gameExport(project, scene).export(
-      gameAccount("publisher"),
-      "reachable"
-    ));
-
-    const { artifacts } = JSON.parse(fileText(files, "game.json"));
-    const { imports } = PlayerPage.parse(fileText(files, "index.html"));
-    assert.equal(text(files["modules/scripts/math/vector.ts.js"]), "export const zero = 0;");
-    assert.equal(text(files["modules/scripts/Player.ts.js"]), "import { zero } from \"./math/vector\";");
+    assert.equal(files["modules/scripts/math/vector.ts.js"], "export const zero = 0;");
+    assert.equal(files["modules/scripts/Player.ts.js"], code);
     assert.equal(imports["./modules/scripts/math/vector"], `./${artifacts[vector]}`);
     assert.equal(imports["./modules/scripts/Player.ts"], `./${artifacts[player]}`);
   });
 
   test("keeps every buildable asset when asked for all of them", async() => {
-    await using project = await gameProject();
-    const scene = await project.create("levels/arena.scene.json", "{}");
+    await using project = await GameProject.open();
+    const scene = await project.create("levels/arena.scene.json");
     await project.create("textures/unused.png", "png");
-    await project.create("maps/overworld.voxelmap.json", "{}");
+    await project.create("maps/overworld.voxelmap.json");
 
-    const zip = await gameExport(project, scene).export(
-      gameAccount("publisher"),
-      "all"
+    assert.deepEqual(
+      (await exportGame(project, scene, { assets: "all" })).paths,
+      ["levels/arena.scene.json", "textures/unused.png"]
+    );
+  });
+
+  test("refuses a role without the export right, an unusable default scene or player page", async() => {
+    await using project = await GameProject.open();
+    const scene = await project.create("levels/arena.scene.json");
+    const texture = await project.create("textures/grass.png", "png");
+
+    await assert.rejects(exportGame(project, scene, { role: "player" }), ProjectRightRefusedError);
+    for (const start of [null, texture, "missing"]) {
+      await assert.rejects(exportGame(project, start), GameExportError, `${start}`);
+    }
+    await assert.rejects(
+      exportGame(project, scene, { page: kPage.replaceAll("../", "./") }),
+      GamePlayerError
+    );
+  });
+
+  test("stops the zip on the first reached asset whose build fails, naming it", async() => {
+    await using project = await GameProject.open();
+    const script = await project.create("scripts/Player.ts", "import \"lodash\";");
+    const scene = await project.createUsing(
+      "levels/arena.scene.json",
+      { id: script, kind: "script" }
     );
 
-    assert.deepEqual(exportedPaths(await unzip(zip)), [
-      "levels/arena.scene.json",
-      "textures/unused.png"
-    ]);
+    await assert.rejects(
+      exportGame(project, scene),
+      new GameBuildError("scripts/Player.ts", new Error("\"lodash\" cannot be imported"))
+    );
   });
 });

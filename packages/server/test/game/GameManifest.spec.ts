@@ -11,47 +11,28 @@ import { AssetRecord } from "@jolly-pixel/asset";
 // Import Internal Dependencies
 import { scriptImports } from "#src/game/GameManifest.ts";
 
-function record(
-  id: string,
-  kind: string,
-  path: string
-): AssetRecord {
-  return new AssetRecord({
-    id,
-    kind,
-    path,
-    revision: `${id}-rev`
-  });
-}
-
 describe("scriptImports", () => {
-  test("maps every form a relative import may take to the script's module, at the base", () => {
-    const imports = scriptImports([
-      record("player", "script", "scripts/Player.ts"),
-      record("enemy", "script", "scripts/ai/my enemy.ts"),
-      record("grass", "texture", "textures/grass.png")
-    ], "../api/game/");
+  test("maps every form a relative import may take to the script's module, escaped, at the base", () => {
+    const records = [
+      ["enemy", "script", "scripts/ai/my enemy.ts"],
+      ["odd", "script", "100%/why?#1.ts"],
+      ["grass", "texture", "textures/grass.png"]
+    ].map(([id, kind, path]) => new AssetRecord({
+      id,
+      kind,
+      path,
+      revision: `${id}-rev`
+    }));
 
-    const player = "../api/game/modules/scripts/Player.ts.js?revision=player-rev";
-    const enemy = "../api/game/modules/scripts/ai/my enemy.ts.js?revision=enemy-rev";
-    assert.deepEqual(imports, {
-      "../api/game/modules/scripts/Player": player,
-      "../api/game/modules/scripts/Player.js": player,
-      "../api/game/modules/scripts/Player.ts": player,
-      "../api/game/modules/scripts/ai/my enemy": enemy,
-      "../api/game/modules/scripts/ai/my enemy.js": enemy,
-      "../api/game/modules/scripts/ai/my enemy.ts": enemy
+    const enemy = "../api/game/modules/scripts/ai/my enemy";
+    const odd = "../api/game/modules/100%25/why%3F%231";
+    assert.deepEqual(scriptImports(records, "../api/game/"), {
+      [enemy]: `${enemy}.ts.js?revision=enemy-rev`,
+      [`${enemy}.js`]: `${enemy}.ts.js?revision=enemy-rev`,
+      [`${enemy}.ts`]: `${enemy}.ts.js?revision=enemy-rev`,
+      [odd]: `${odd}.ts.js?revision=odd-rev`,
+      [`${odd}.js`]: `${odd}.ts.js?revision=odd-rev`,
+      [`${odd}.ts`]: `${odd}.ts.js?revision=odd-rev`
     });
-  });
-
-  test("escapes the URL delimiters a project path may hold", () => {
-    const imports = scriptImports([
-      record("odd", "script", "100%/why?#1.ts")
-    ], "./");
-
-    assert.equal(
-      imports["./modules/100%25/why%3F%231.ts"],
-      "./modules/100%25/why%3F%231.ts.js?revision=odd-rev"
-    );
   });
 });

@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { PlayPage } from "#src/game/node/PlayPage.ts";
-import { ProjectGame } from "#src/game/node/ProjectGame.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
 import {
   PASSED_ON_STATUS,
@@ -15,10 +14,8 @@ import {
   type PagesServer
 } from "#src/testing.ts";
 import {
-  DEFAULT_GAME_SETTINGS,
-  GAME_ACCESS,
-  gameAccount,
-  gameProject
+  GameProject,
+  gameAccount
 } from "../../helpers/gameProject.ts";
 
 // CONSTANTS
@@ -27,10 +24,10 @@ const kPage = "<html><head><script type=\"importmap\">" +
 const kSessionCookie = "session=player";
 
 function servePlayPage(
-  game: ProjectGame,
+  { game }: GameProject,
   html = () => Promise.resolve(kPage)
 ): Promise<PagesServer> {
-  const page = new PlayPage({
+  return listen(new PlayPage({
     page: {
       html
     },
@@ -40,24 +37,15 @@ function servePlayPage(
         gameAccount("player") :
         null)
     }
-  });
-
-  return listen(page.middleware);
+  }).middleware);
 }
 
 describe("PlayPage", () => {
-  test("maps the account's scripts to their build URLs in the player's import map", async() => {
-    await using project = await gameProject();
+  test("maps the signed-in account's scripts to their build URLs, and passes other pages on", async() => {
+    await using project = await GameProject.open();
     const script = await project.create("scripts/Player.ts", "export {};");
-    const scene = await project.create("levels/arena.scene.json", "{}");
-    const game = new ProjectGame({
-      project: {
-        access: GAME_ACCESS,
-        ...DEFAULT_GAME_SETTINGS
-      },
-      backend: project.backend
-    });
-    await using server = await servePlayPage(game);
+    const scene = await project.create("levels/arena.scene.json");
+    await using server = await servePlayPage(project);
 
     const response = await server.fetch(`/play/?start=${scene}`, {
       headers: {
@@ -66,41 +54,22 @@ describe("PlayPage", () => {
     });
 
     const { imports } = PlayerPage.parse(await response.text());
-    const build = game.playable(gameAccount("player")).manifest(scene).artifacts[script];
+    const { artifacts } = project.game.playable(gameAccount("player")).manifest(scene);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(imports.three, "../assets/three.js");
-    assert.equal(imports["../api/game/modules/scripts/Player"], `../api/game/${build}`);
-  });
-
-  test("lists no script without a session, and passes other pages on", async() => {
-    await using project = await gameProject();
-    await project.create("scripts/Player.ts", "export {};");
-    await using server = await servePlayPage(new ProjectGame({
-      project: {
-        access: GAME_ACCESS,
-        ...DEFAULT_GAME_SETTINGS
-      },
-      backend: project.backend
-    }));
-
-    const page = await server.fetch("/play/index.html");
-    const other = await server.fetch("/play/assets/three.js");
-
-    assert.equal(await page.text(), kPage);
-    assert.equal(other.status, PASSED_ON_STATUS);
+    assert.equal(
+      imports["../api/game/modules/scripts/Player"],
+      `../api/game/${artifacts[script]}`
+    );
+    assert.equal(await (await server.fetch("/play/index.html")).text(), kPage);
+    assert.equal((await server.fetch("/play/assets/three.js")).status, PASSED_ON_STATUS);
   });
 
   test("answers a page it cannot read with a 500 that names no internals", async() => {
-    await using project = await gameProject();
+    await using project = await GameProject.open();
     await using server = await servePlayPage(
-      new ProjectGame({
-        project: {
-          access: GAME_ACCESS,
-          ...DEFAULT_GAME_SETTINGS
-        },
-        backend: project.backend
-      }),
+      project,
       () => Promise.reject(new Error("ENOENT: D:/studio/play/index.html"))
     );
 

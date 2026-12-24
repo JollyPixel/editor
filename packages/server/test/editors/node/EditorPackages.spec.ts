@@ -1,28 +1,25 @@
 // Import Node.js Dependencies
+import path from "node:path";
 import {
-  after,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 
 // Import Third-party Dependencies
 import { PackageResolver } from "@jolly-pixel/asset-server/node";
 
 // Import Internal Dependencies
-import { EditorPackage } from "#src/editors/node/EditorPackage.ts";
 import { EditorPackages } from "#src/editors/node/EditorPackages.ts";
 import { Project } from "#src/project/node/Project.ts";
+import { TempFolder } from "../../helpers/tempFolder.ts";
 import { FIRST_PARTY_PACKAGES } from "../../helpers/testProject.ts";
-import {
-  PackageRoots,
-  writeEditorPackage
-} from "../../helpers/editorPackages.ts";
 
 // CONSTANTS
-const kRoots = new PackageRoots();
+const kEditor = {
+  name: "voxel-map",
+  kinds: ["voxelmap"]
+};
 const kGridScope = {
   name: "voxel-map",
   label: "Voxel map",
@@ -35,87 +32,66 @@ const kGridScope = {
   }
 };
 const kPaletteScope = {
+  ...kGridScope,
   name: "pixel-art",
-  label: "Pixel art",
-  fields: {
-    palette: {
-      type: "boolean",
-      label: "Palette",
-      default: false
-    }
-  }
+  label: "Pixel art"
 };
 
-async function createPreferencesPackage(
-  root: string,
-  scopes: object
-): Promise<void> {
-  const directory = await writeEditorPackage(path.join(root, "editor"), {
-    name: "voxel-map",
-    kinds: ["voxelmap"],
-    preferences: "preferences.json"
-  });
-  await fs.writeFile(
-    path.join(directory, "preferences.json"),
-    JSON.stringify(scopes)
+async function readEditors(
+  folder: TempFolder,
+  manifests: Record<string, unknown>
+): Promise<EditorPackages> {
+  for (const [name, jollypixel] of Object.entries(manifests)) {
+    await folder.write(`${name}/package.json`, { jollypixel });
+  }
+
+  return EditorPackages.read(
+    Object.keys(manifests).map((name) => `./${name}`),
+    new PackageResolver(folder.path)
   );
 }
 
 describe("EditorPackages", () => {
-  after(() => kRoots.remove());
+  test("reads the manifest, page source and preference scopes of each located package", async() => {
+    await using folder = await TempFolder.create();
+    const html = await folder.write("voxel-map/index.html", "");
+    await folder.write("voxel-map/preferences.json", {
+      preferences: [kGridScope],
+      sharedPreferences: [kPaletteScope]
+    });
 
-  test("reads the editor manifest of each located package", async() => {
-    const root = await kRoots.create();
-    const voxelMap = await writeEditorPackage(path.join(root, "voxel-map"), {
-      name: "voxel-map",
-      kinds: ["voxelmap"],
-      page: "index.html"
+    const editors = await readEditors(folder, {
+      "voxel-map": {
+        editor: {
+          ...kEditor,
+          page: "index.html",
+          preferences: "preferences.json"
+        },
+        scene: "./scene",
+        preview: ["voxelmap"]
+      },
+      "pixel-art": {
+        editor: {
+          name: "pixel-art",
+          kinds: ["pixelart"],
+          dist: "dist-page"
+        }
+      }
     });
-    await fs.writeFile(path.join(voxelMap, "index.html"), "");
-    const pixelArt = await writeEditorPackage(path.join(root, "pixel-art"), {
-      name: "pixel-art",
-      kinds: ["pixelart"],
-      dist: "dist-page"
-    });
-    const editors = await EditorPackages.read(
-      ["./voxel-map", "./pixel-art"],
-      new PackageResolver(root)
+
+    assert.deepEqual(
+      Array.from(editors, ({ dist, page, previewKinds }) => [dist, page, previewKinds]),
+      [
+        [folder.join("voxel-map", "dist"), { kind: "source", html }, ["voxelmap"]],
+        [folder.join("pixel-art", "dist-page"), { kind: "built" }, []]
+      ]
     );
-
-    assert.deepEqual([...editors], [
-      new EditorPackage({
-        package: "./voxel-map",
-        name: "voxel-map",
-        kinds: ["voxelmap"],
-        dist: path.join(voxelMap, "dist"),
-        page: {
-          kind: "source",
-          html: path.join(voxelMap, "index.html")
-        },
-        preferences: [],
-        sharedPreferences: [],
-        previewKinds: []
-      }),
-      new EditorPackage({
-        package: "./pixel-art",
-        name: "pixel-art",
-        kinds: ["pixelart"],
-        dist: path.join(pixelArt, "dist-page"),
-        page: {
-          kind: "built"
-        },
-        preferences: [],
-        sharedPreferences: [],
-        previewKinds: []
-      })
-    ]);
     assert.deepEqual(editors.descriptors(), [
       {
-        name: "voxel-map",
+        ...kEditor,
         package: "./voxel-map",
-        kinds: ["voxelmap"],
-        preferences: [],
-        sharedPreferences: []
+        preferences: [kGridScope],
+        sharedPreferences: [kPaletteScope]
       },
       {
         name: "pixel-art",
@@ -125,91 +101,98 @@ describe("EditorPackages", () => {
         sharedPreferences: []
       }
     ]);
+    assert.deepEqual(
+      editors.editorScopes().map(({ name, scopes, shared }) => [
+        name,
+        scopes.map((scope) => scope.name),
+        shared.map((scope) => scope.name)
+      ]),
+      [["voxel-map", ["voxel-map"], ["pixel-art"]], ["pixel-art", [], []]]
+    );
   });
 
   test("reads the first-party editor packages by name", async() => {
     const [voxelMap, voxelModel, pixelArt] = await EditorPackages.read(
-      [
-        "@jolly-pixel/editor.voxel-map",
-        "@jolly-pixel/editor.voxel-model",
-        "@jolly-pixel/editor.pixel-art"
-      ],
-      Project.resolver(await kRoots.create(), FIRST_PARTY_PACKAGES)
+      ["voxel-map", "voxel-model", "pixel-art"].map((name) => `@jolly-pixel/editor.${name}`),
+      Project.resolver(path.resolve("/studio"), FIRST_PARTY_PACKAGES)
     );
 
-    assert.deepEqual(voxelMap.kinds, ["voxelmap"]);
-    assert.deepEqual(voxelModel.kinds, ["voxelmodel"]);
-    assert.deepEqual(pixelArt.kinds, ["pixelart"]);
+    assert.deepEqual(
+      [voxelMap.kinds, voxelModel.kinds, pixelArt.kinds],
+      [["voxelmap"], ["voxelmodel"], ["pixelart"]]
+    );
     assert.match(voxelMap.dist, /[\\/]voxel-map[\\/]dist$/);
     assert.match(pixelArt.dist, /[\\/]pixel-art[\\/]dist-page$/);
-    assert.strictEqual(voxelMap.page.kind, "source");
-  });
-
-  test("reads the declared and shared scopes of the package's preferences file", async() => {
-    const root = await kRoots.create();
-    await createPreferencesPackage(root, {
-      preferences: [kGridScope],
-      sharedPreferences: [kPaletteScope]
-    });
-
-    const editors = await EditorPackages.read(
-      ["./editor"],
-      new PackageResolver(root)
-    );
-    const [editor] = editors;
-
-    assert.deepEqual(editor.toDescriptor().preferences, [kGridScope]);
-    assert.deepEqual(editor.toDescriptor().sharedPreferences, [kPaletteScope]);
-    const [{ scopes, shared }] = editors.editorScopes();
-    assert.deepEqual(scopes.map((scope) => scope.name), ["voxel-map"]);
-    assert.deepEqual(shared.map((scope) => scope.name), ["pixel-art"]);
-  });
-
-  test("rejects a preferences file that holds no valid scope", async() => {
-    const root = await kRoots.create();
-    await createPreferencesPackage(root, {
-      preferences: [{ name: "Voxel Map" }],
-      sharedPreferences: []
-    });
-
-    await assert.rejects(
-      EditorPackages.read(["./editor"], new PackageResolver(root)),
-      /"\.\/editor" declares no valid preference scopes/
-    );
+    assert.equal(voxelMap.page.kind, "source");
   });
 
   test("marks a package installed in node_modules as prebuilt, without its page source", async() => {
-    const root = await kRoots.create();
-    await writeEditorPackage(
-      path.join(root, "node_modules", "editor"),
-      {
-        name: "voxel-map",
-        kinds: ["voxelmap"],
-        page: "index.html"
+    await using folder = await TempFolder.create();
+    await folder.write("node_modules/editor/package.json", {
+      jollypixel: {
+        editor: {
+          ...kEditor,
+          page: "index.html"
+        }
       }
-    );
-    const [editor] = await EditorPackages.read(
-      ["editor"],
-      new PackageResolver(root)
-    );
+    });
+
+    const [editor] = await EditorPackages.read(["editor"], new PackageResolver(folder.path));
 
     assert.deepEqual(editor.page, { kind: "prebuilt" });
   });
 
-  test("rejects a workspace package whose page source is missing", async() => {
-    const root = await kRoots.create();
-    const directory = await writeEditorPackage(path.join(root, "voxel-map"), {
-      name: "voxel-map",
-      kinds: ["voxelmap"],
-      page: "index.html"
+  test("rejects a package whose manifest, page source or preferences are invalid", async() => {
+    await using folder = await TempFolder.create();
+    await folder.write("editor/preferences.json", {
+      preferences: [{ name: "Voxel Map" }],
+      sharedPreferences: []
     });
+    const invalid = /"\.\/editor" declares an invalid "jollypixel" manifest:\n.*at jollypixel/s;
+
+    for (const [manifest, message] of [
+      [undefined, invalid],
+      [{ editor: { ...kEditor, name: "../escape" } }, invalid],
+      [{ editor: { ...kEditor, name: undefined } }, invalid],
+      [{ editor: { ...kEditor, kinds: [] } }, invalid],
+      [{ editor: { ...kEditor, kinds: [""] } }, invalid],
+      [{ editor: { ...kEditor, kinds: "voxelmap" } }, invalid],
+      [{ editor: { ...kEditor, dist: 1 } }, invalid],
+      [{ editor: { ...kEditor, page: "" } }, invalid],
+      [{ editor: { ...kEditor, preferences: "" } }, invalid],
+      [
+        { editor: kEditor, preview: ["voxelmap"] },
+        /"preview" lists kinds of the "scene" contribution\.\n.*at jollypixel\.preview/s
+      ],
+      [
+        { editor: kEditor, runtime: "./runtime", sceneComponents: { VoxelMap: {} } },
+        /not the editor.*at jollypixel\.runtime.*not the editor.*at jollypixel\.sceneComponents/s
+      ],
+      [
+        { editor: { ...kEditor, page: "index.html" } },
+        `"./editor" has no page source at "${folder.join("editor", "index.html")}".`
+      ],
+      [
+        { editor: { ...kEditor, preferences: "preferences.json" } },
+        /"\.\/editor" declares no valid preference scopes/
+      ]
+    ] as const) {
+      await assert.rejects(readEditors(folder, { editor: manifest }), {
+        name: "TypeError",
+        message
+      }, JSON.stringify(manifest));
+    }
+  });
+
+  test("rejects two packages declaring the same editor", async() => {
+    await using folder = await TempFolder.create();
 
     await assert.rejects(
-      EditorPackages.read(["./voxel-map"], new PackageResolver(root)),
-      {
-        name: "TypeError",
-        message: `"./voxel-map" has no page source at "${path.join(directory, "index.html")}".`
-      }
+      readEditors(folder, {
+        a: { editor: kEditor },
+        b: { editor: kEditor }
+      }),
+      /Editor "voxel-map" is declared by both "\.\/a" and "\.\/b"/
     );
   });
 });

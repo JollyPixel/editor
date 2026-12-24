@@ -14,70 +14,45 @@ import {
   voxelMapProject
 } from "#src/testing.ts";
 
+// CONSTANTS
+const kRoute = new ManifestRoute(voxelMapProject(import.meta.dirname, "/pkg/dist", {
+  previewKinds: ["voxelmap", "texture"]
+}));
+
 describe("ManifestRoute", () => {
-  test("previews a listed kind in the frame unless its handler draws previews", () => {
-    const route = new ManifestRoute(voxelMapProject(
-      import.meta.dirname,
-      "/pkg/dist",
-      {
-        previewKinds: ["voxelmap", "texture"]
-      }
-    ));
-    const previews = new Map(
-      ProjectManifest.parse(JSON.parse(route.source)).kinds
-        .map(({ kind, preview }) => [kind, preview])
-    );
+  test("describes each kind's preview and capabilities, and what each package declares", () => {
+    const { kinds, kindPackages } = ProjectManifest.parse(JSON.parse(kRoute.source));
 
-    assert.equal(previews.get("voxelmap"), "frame");
-    assert.equal(previews.get("texture"), "server");
-    assert.equal(previews.get("blockset"), undefined);
-  });
-
-  test("carries the capabilities of each kind and what each package configures and declares", () => {
-    const route = new ManifestRoute(voxelMapProject(import.meta.dirname, "/pkg/dist"));
-    const manifest = ProjectManifest.parse(JSON.parse(route.source));
-    const capabilities = new Map(
-      manifest.kinds.map(({ kind, capabilities = [] }) => [
-        kind,
-        capabilities.map(({ name }) => name)
-      ])
-    );
-
-    assert.deepEqual(capabilities.get("blockset"), ["blocks", "materials", "tileSize"]);
-    assert.deepEqual(capabilities.get("texture"), []);
     assert.deepEqual(
-      manifest.kindPackages.map(({ name, configurable, sceneComponents }) => [
-        name,
-        configurable,
-        sceneComponents
+      kinds
+        .map(({ kind, preview, capabilities = [] }) => [
+          kind,
+          preview,
+          ...capabilities.map(({ name }) => name)
+        ])
+        .filter(([kind]) => kind !== "voxelmap"),
+      [["blockset", undefined, "blocks", "materials", "tileSize"], ["texture", "server"]]
+    );
+    assert.equal(kinds.find(({ kind }) => kind === "voxelmap")?.preview, "frame");
+    assert.deepEqual(
+      kindPackages.map((declared) => [
+        declared.name,
+        declared.configurable,
+        declared.sceneComponents
       ]),
-      [[
-        "@jolly-pixel/asset.voxel-map",
-        true,
-        [
-          {
-            type: "VoxelMap",
-            assets: {
-              map: "voxelmap"
-            }
-          }
-        ]
-      ]]
+      [["@jolly-pixel/asset.voxel-map", true, [{ type: "VoxelMap", assets: { map: "voxelmap" } }]]]
     );
   });
 
   test("passes every other path to the next middleware", async() => {
-    const route = new ManifestRoute(voxelMapProject(import.meta.dirname, "/pkg/dist"));
-    await using server = await listen(route.middleware);
+    await using server = await listen(kRoute.middleware);
 
     for (const pathname of [
       "/node_modules/.vite/deps/lit.js",
       "/@fs/D:/project/src/index.ts",
       "/src/index.ts"
     ]) {
-      const response = await server.fetch(pathname);
-
-      assert.strictEqual(response.status, PASSED_ON_STATUS, pathname);
+      assert.equal((await server.fetch(pathname)).status, PASSED_ON_STATUS, pathname);
     }
   });
 });

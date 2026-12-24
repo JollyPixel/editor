@@ -13,178 +13,105 @@ import {
   DEFAULT_ACCESS,
   ProjectAccess
 } from "#src/project/node/ProjectAccess.ts";
+import type { ProjectRight } from "#src/project/ProjectRights.ts";
 
 // CONSTANTS
-const kSource = "project.json";
+const kRoles = ["admin", "member", "reviewer", "spectator", "guest"];
+
+function readAccess(
+  access?: Record<string, unknown>
+): ProjectAccess {
+  return ProjectAccess.read({ version: 1, access }, "project.json");
+}
 
 describe("ProjectAccess.read", () => {
-  test("applies the default roles to a project without an access section", () => {
-    const access = ProjectAccess.read({ version: 1 }, kSource);
+  test("applies the default roles and join mode to a project without an access section", () => {
+    const access = readAccess();
 
     assert.equal(access.roles.defaultRole, "spectator");
-    assert.deepEqual(Object.keys(access.rights), [
-      "admin",
-      "guest",
-      ...Object.keys(DEFAULT_ACCESS.roles)
-    ]);
+    assert.deepEqual(Object.keys(access.rights), ["admin", "guest", "member", "spectator"]);
     assert.deepEqual([...access.roles], ["admin", "member", "spectator"]);
     assert.equal(access.join, "request");
   });
 
-  test("reads how accounts join the project", () => {
-    const access = ProjectAccess.read({
-      access: {
-        join: "invite"
-      }
-    }, kSource);
-
-    assert.equal(access.join, "invite");
-    assert.equal(access.roles.defaultRole, "spectator");
-  });
-
-  test("reads declared roles and their rule order", () => {
-    const access = ProjectAccess.read({
-      access: {
-        defaultRole: "viewer",
-        roles: {
-          viewer: {
-            "*.$join": "write",
-            "*": "void"
-          }
+  test("reads the join mode, the declared roles and their rule order", () => {
+    const access = readAccess({
+      join: "invite",
+      defaultRole: "viewer",
+      roles: {
+        viewer: {
+          "*.$join": "write",
+          "*": "void"
         }
       }
-    }, kSource);
+    });
 
+    assert.equal(access.join, "invite");
     assert.equal(access.roles.defaultRole, "viewer");
-    assert.deepEqual(
-      Object.keys(access.rights.viewer),
-      ["*.$join", "*"]
-    );
+    assert.deepEqual(Object.keys(access.rights.viewer), ["*.$join", "*"]);
     assert.deepEqual([...access.roles], ["admin", "viewer"]);
   });
 
-  test("refuses to let a project declare a built-in role", () => {
-    for (const role of ["admin", "guest"]) {
-      assert.throws(
-        () => ProjectAccess.read({
-          access: {
-            roles: {
-              [role]: { "*": "read" },
-              spectator: { "*": "read" }
-            }
-          }
-        }, kSource),
-        new RegExp(`built-in "${role}" role`)
-      );
-    }
-  });
-
-  for (const { right, allows } of [
-    {
-      right: "studio.$share",
-      allows: (access: ProjectAccess, role: string) => access.projectRights(role).allows("share")
-    },
-    {
-      right: "studio.$export",
-      allows: (access: ProjectAccess, role: string) => access.projectRights(role).allows("export")
-    }
-  ]) {
-    test(`grants ${right} only to roles with write on it`, () => {
-      const access = ProjectAccess.read({
-        access: {
-          roles: {
-            ...DEFAULT_ACCESS.roles,
-            reviewer: {
-              [right]: "write",
-              "*": "read"
-            }
-          }
-        }
-      }, kSource);
-
-      assert.deepEqual(
-        ["admin", "member", "reviewer", "spectator", "guest"].filter(
-          (role) => allows(access, role)
-        ),
-        ["admin", "member", "reviewer"]
-      );
-    });
-  }
-
-  test("counts studio.$settings and studio.$audit only for admins and roles naming them", () => {
-    const access = ProjectAccess.read({
-      access: {
-        roles: {
-          ...DEFAULT_ACCESS.roles,
-          reviewer: {
-            "studio.$settings": "read",
-            "studio.$audit": "write",
-            "*": "write"
-          }
+  test("grants each project right to the roles that name it, or by wildcard for share and export", () => {
+    const access = readAccess({
+      roles: {
+        ...DEFAULT_ACCESS.roles,
+        reviewer: {
+          "studio.$settings": "read",
+          "studio.$audit": "write",
+          "studio.$share": "write",
+          "studio.$export": "write",
+          "*": "read"
         }
       }
-    }, kSource);
-    const roles = ["admin", "member", "reviewer", "spectator", "guest"];
+    });
 
-    const rights = roles.map((role) => access.projectRights(role));
-
-    assert.deepEqual(
-      rights.map((granted) => [granted.allows("readSettings"), granted.allows("editSettings")]),
-      [[true, true], [false, false], [true, false], [false, false], [false, false]]
-    );
-    assert.deepEqual(
-      roles.filter((_role, index) => rights[index].allows("audit")),
-      ["admin", "reviewer"]
-    );
-    assert.deepEqual(
-      roles.filter((_role, index) => rights[index].allows("manageAccess")),
-      ["admin"]
-    );
+    for (const [right, roles] of [
+      ["share", ["admin", "member", "reviewer"]],
+      ["export", ["admin", "member", "reviewer"]],
+      ["readSettings", ["admin", "reviewer"]],
+      ["editSettings", ["admin"]],
+      ["audit", ["admin", "reviewer"]],
+      ["manageAccess", ["admin"]]
+    ] satisfies [ProjectRight, string[]][]) {
+      assert.deepEqual(
+        kRoles.filter((role) => access.projectRights(role).allows(right)),
+        roles,
+        right
+      );
+    }
   });
 
   test("keeps guests out of the catalog and accounts rooms, read-only elsewhere", () => {
-    const access = ProjectAccess.read({ version: 1 }, kSource);
+    const access = readAccess();
     const table = new RightsTable(access.rights, access.roles.defaultRole);
 
-    assert.deepEqual(
-      [
-        "asset-catalog.$join",
-        "accounts.$join",
-        "asset-catalog-view.$join",
-        "voxelmap.$join",
-        "voxelmap.$presence",
-        "voxelmap.place"
-      ].map((key) => table.check("guest", key)),
-      ["void", "void", "write", "write", "write", "read"]
-    );
-  });
-
-  test("refuses a default role that names no declared role", () => {
-    for (const defaultRole of ["editor", "admin"]) {
-      assert.throws(
-        () => ProjectAccess.read({
-          access: {
-            defaultRole,
-            roles: {
-              member: { "*": "write" }
-            }
-          }
-        }, kSource),
-        /names no role/
-      );
+    for (const [key, right] of [
+      ["asset-catalog.$join", "void"],
+      ["accounts.$join", "void"],
+      ["asset-catalog-view.$join", "write"],
+      ["voxelmap.$join", "write"],
+      ["voxelmap.$presence", "write"],
+      ["voxelmap.place", "read"]
+    ]) {
+      assert.equal(table.check("guest", key), right, key);
     }
   });
 
-  test("refuses an unknown right", () => {
-    assert.throws(
-      () => ProjectAccess.read({
-        access: {
-          roles: {
-            spectator: { "*": "admin" }
-          }
-        }
-      }, kSource),
-      TypeError
-    );
+  test("refuses a built-in role, a default role naming none and an unknown right", () => {
+    const { roles } = DEFAULT_ACCESS;
+
+    for (const [access, message] of [
+      [{ roles: { ...roles, admin: { "*": "read" } } }, /built-in "admin" role/],
+      [{ roles: { ...roles, guest: { "*": "read" } } }, /built-in "guest" role/],
+      [{ roles, defaultRole: "editor" }, /names no role/],
+      [{ roles, defaultRole: "admin" }, /names no role/],
+      [{ roles: { spectator: { "*": "admin" } } }, /is invalid:/]
+    ] as const) {
+      assert.throws(() => readAccess(access), {
+        name: "InvalidSettingsError",
+        message
+      });
+    }
   });
 });

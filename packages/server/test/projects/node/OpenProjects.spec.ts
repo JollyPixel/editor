@@ -4,6 +4,7 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as settled } from "node:timers/promises";
 
 // Import Internal Dependencies
 import { OpenProjects } from "#src/projects/node/OpenProjects.ts";
@@ -12,15 +13,12 @@ import { OpenProjects } from "#src/projects/node/OpenProjects.ts";
 const kIdleMs = 1_000;
 
 class FakeProject implements AsyncDisposable {
-  readonly slug: string;
   closed = false;
-  #closing: Promise<void>;
+  #closing: Promise<void> | undefined;
 
   constructor(
-    slug: string,
-    closing: Promise<void> = Promise.resolve()
+    closing?: Promise<void>
   ) {
-    this.slug = slug;
     this.#closing = closing;
   }
 
@@ -31,16 +29,13 @@ class FakeProject implements AsyncDisposable {
 }
 
 function countingProjects(
-  open: (slug: string) => Promise<FakeProject> = async(slug) => new FakeProject(slug)
-): {
-  projects: OpenProjects<FakeProject>;
-  opened: FakeProject[];
-} {
+  open: () => FakeProject = () => new FakeProject()
+): { projects: OpenProjects<FakeProject>; opened: FakeProject[]; } {
   const opened: FakeProject[] = [];
   const projects = new OpenProjects<FakeProject>({
     idleMs: kIdleMs,
-    open: async(slug) => {
-      const project = await open(slug);
+    open: async() => {
+      const project = open();
       opened.push(project);
 
       return project;
@@ -51,12 +46,6 @@ function countingProjects(
     projects,
     opened
   };
-}
-
-function settled(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
 }
 
 describe("OpenProjects", () => {
@@ -73,42 +62,40 @@ describe("OpenProjects", () => {
   });
 
   test("opens again after a failed opening", async() => {
-    let attempts = 0;
-    const { projects, opened } = countingProjects(async(slug) => {
-      attempts++;
-      if (attempts === 1) {
+    let busy = true;
+    const { projects, opened } = countingProjects(() => {
+      if (busy) {
         throw new Error("the disk is busy");
       }
 
-      return new FakeProject(slug);
+      return new FakeProject();
     });
 
     await assert.rejects(projects.acquire("castle"), /the disk is busy/);
+    busy = false;
     using lease = await projects.acquire("castle");
 
     assert.equal(lease.project, opened[0]);
-    assert.equal(attempts, 2);
   });
 
-  test("closes a project once it has had no lease for the idle delay", async(context) => {
-    context.mock.timers.enable({ apis: ["setTimeout"] });
+  test("closes a project once it has had no lease for the idle delay", async(t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const { projects, opened } = countingProjects();
     const held = await projects.acquire("castle");
     const released = await projects.acquire("castle");
 
     released[Symbol.dispose]();
-    context.mock.timers.tick(kIdleMs);
+    t.mock.timers.tick(kIdleMs);
     await settled();
     assert.equal(opened[0].closed, false);
 
     held[Symbol.dispose]();
-    context.mock.timers.tick(kIdleMs - 1);
-    await settled();
-    assert.equal(opened[0].closed, false);
+    for (const [elapsed, closed] of [[kIdleMs - 1, false], [1, true]] as const) {
+      t.mock.timers.tick(elapsed);
+      await settled();
 
-    context.mock.timers.tick(1);
-    await settled();
-    assert.equal(opened[0].closed, true);
+      assert.equal(opened[0].closed, closed);
+    }
 
     using _reopened = await projects.acquire("castle");
     assert.equal(opened.length, 2);
@@ -116,9 +103,7 @@ describe("OpenProjects", () => {
 
   test("a request during the close waits, then opens the project again", async() => {
     const closing = Promise.withResolvers<void>();
-    const { projects, opened } = countingProjects(
-      async(slug) => new FakeProject(slug, closing.promise)
-    );
+    const { projects, opened } = countingProjects(() => new FakeProject(closing.promise));
     using _first = await projects.acquire("castle");
 
     const closed = projects.close("castle");
@@ -127,15 +112,13 @@ describe("OpenProjects", () => {
     await closed;
     using reopened = await reopening;
 
-    assert.equal(opened.length, 2);
     assert.equal(opened[0].closed, true);
     assert.equal(reopened.project, opened[1]);
   });
 
   test("retire closes the project and holds requests until its action finished", async() => {
     const { projects, opened } = countingProjects();
-    const first = await projects.acquire("castle");
-    first[Symbol.dispose]();
+    (await projects.acquire("castle"))[Symbol.dispose]();
     const moving = Promise.withResolvers<void>();
     const events: string[] = [];
 
@@ -155,10 +138,7 @@ describe("OpenProjects", () => {
     using _reopened = await reopening;
 
     assert.equal(await retired, "moved");
-    assert.deepEqual(events, [
-      "moved with castle closed: true",
-      "reopened"
-    ]);
+    assert.deepEqual(events, ["moved with castle closed: true", "reopened"]);
     assert.equal(opened.length, 2);
   });
 });

@@ -12,176 +12,117 @@ import {
 } from "#src/project/ProjectManifest.ts";
 
 // CONSTANTS
-const kEditors = [
-  {
-    name: "voxel-map",
-    package: "@jolly-pixel/editor.voxel-map",
-    kinds: ["voxelmap"],
-    preferences: [],
-    sharedPreferences: []
+const kGridScope = {
+  name: "voxel-map",
+  label: "Voxel map",
+  fields: {
+    grid: {
+      type: "boolean",
+      label: "Grid",
+      default: true
+    }
   }
-];
-const kKinds = [
-  {
-    kind: "voxelmap",
-    label: "Voxel map",
-    extension: ".voxelmap.json",
-    icon: {
-      svg: "<path/>",
-      tone: "green"
-    },
-    capabilities: [
-      {
-        name: "voxels",
-        label: "Voxels",
-        events: ["voxel-set", "voxels-patched"]
-      }
-    ],
-    convertsFrom: [],
-    extensions: [".voxelmap.json"],
-    companions: ["blockset"],
-    parts: [],
-    preview: "frame" as const
+};
+const kEditor = {
+  name: "voxel-map",
+  package: "@jolly-pixel/editor.voxel-map",
+  kinds: ["voxelmap"],
+  preferences: [kGridScope, { name: "Not Kebab" }],
+  sharedPreferences: [{ ...kGridScope, name: "pixel-art" }]
+};
+const kKind = {
+  kind: "voxelmap",
+  label: "Voxel map",
+  extension: ".voxelmap.json",
+  icon: {
+    svg: "<path/>",
+    tone: "green"
   },
-  {
-    kind: "blockset",
-    label: "Blockset",
-    extension: ".blockset.json",
-    convertsFrom: [".png"],
-    extensions: [".blockset.json"],
-    companions: [],
-    parts: [],
-    maxContentBytes: 2048,
-    preview: "server" as const
-  }
-];
-const kKindPackages = [
-  {
-    name: "@jolly-pixel/asset.voxel-map",
-    kinds: ["voxelmap", "blockset"],
-    configurable: true,
-    sceneComponents: [
-      {
-        type: "VoxelMap",
-        assets: {
-          map: "voxelmap"
+  capabilities: [
+    {
+      name: "voxels",
+      label: "Voxels",
+      events: ["voxel-set", "voxels-patched"]
+    }
+  ],
+  convertsFrom: [".png"],
+  extensions: [".voxelmap.json"],
+  companions: ["blockset"],
+  parts: [],
+  maxContentBytes: 2048,
+  preview: "frame" as const
+};
+const kManifest = {
+  editors: [kEditor],
+  kinds: [kKind],
+  kindPackages: [
+    {
+      name: "@jolly-pixel/asset.voxel-map",
+      kinds: ["voxelmap"],
+      configurable: true,
+      sceneComponents: [
+        {
+          type: "VoxelMap",
+          assets: {
+            map: "voxelmap"
+          }
         }
-      }
-    ]
-  }
-];
+      ]
+    }
+  ],
+  maxContentBytes: 2048
+};
 
 describe("ProjectManifest", () => {
-  test("parses back the JSON it serializes to", () => {
-    const manifest = ProjectManifest.parse(JSON.parse(JSON.stringify(
-      new ProjectManifest({
-        editors: kEditors,
-        kinds: kKinds,
-        kindPackages: kKindPackages,
-        maxContentBytes: 2048
-      })
-    )));
-
-    assert.deepEqual(manifest.editors, kEditors);
-    assert.deepEqual(manifest.kinds, kKinds);
-    assert.deepEqual(manifest.kindPackages, kKindPackages);
-    assert.equal(manifest.maxContentBytes, 2048);
-  });
-
-  test("drops the properties a descriptor does not declare", () => {
-    const manifest = ProjectManifest.parse({
-      editors: [
-        {
-          ...kEditors[0],
-          dist: "/secret"
-        }
-      ],
-      kinds: [
-        {
-          ...kKinds[1],
-          handler: "code"
-        }
-      ],
-      kindPackages: [],
-      maxContentBytes: 2048
+  test("parses back the JSON it serializes to, without undeclared properties", () => {
+    const manifest = new ProjectManifest({
+      ...kManifest,
+      editors: [{ ...kEditor, ...{ dist: "/secret" } }],
+      kinds: [{ ...kKind, ...{ handler: "code" } }]
     });
 
-    assert.deepEqual(manifest.editors, kEditors);
-    assert.deepEqual(manifest.kinds, [kKinds[1]]);
+    assert.deepEqual(
+      { ...ProjectManifest.parse(JSON.parse(JSON.stringify(manifest))) },
+      kManifest
+    );
   });
 
   test("lists the declared and shared scopes of every editor, skipping invalid ones", () => {
-    const manifest = new ProjectManifest({
-      editors: [
-        {
-          name: "voxel-map",
-          package: "@jolly-pixel/editor.voxel-map",
-          kinds: ["voxelmap"],
-          preferences: [
-            {
-              name: "voxel-map",
-              label: "Voxel map",
-              fields: {
-                grid: {
-                  type: "boolean",
-                  label: "Grid",
-                  default: true
-                }
-              }
-            },
-            {
-              name: "Not Kebab"
-            }
-          ],
-          sharedPreferences: [
-            {
-              name: "pixel-art",
-              label: "Pixel art",
-              fields: {
-                palette: {
-                  type: "boolean",
-                  label: "Palette",
-                  default: false
-                }
-              }
-            }
-          ]
-        }
-      ],
-      kinds: [],
-      kindPackages: [],
-      maxContentBytes: 2048
-    });
-    const [voxelMap] = manifest.editorScopes();
+    const [{ scopes, shared }] = new ProjectManifest(kManifest).editorScopes();
 
-    assert.deepEqual(voxelMap.scopes.map((scope) => scope.name), ["voxel-map"]);
-    assert.deepEqual(voxelMap.shared.map((scope) => scope.name), ["pixel-art"]);
+    assert.deepEqual(scopes.map((scope) => scope.name), ["voxel-map"]);
+    assert.deepEqual(shared.map((scope) => scope.name), ["pixel-art"]);
   });
 
   test("names the manifest file it rejects", () => {
-    const invalid: unknown[] = [
+    for (const invalid of [
       null,
-      { editors: kEditors },
-      {
-        editors: [{ name: "pixel-art", kinds: "pixelart" }],
-        kinds: []
-      },
-      {
-        editors: [],
-        kinds: [{ kind: "voxelmap", label: "Voxel map" }]
-      },
-      {
-        editors: [],
-        kinds: [{ ...kKinds[1], icon: { tone: "green" } }]
-      }
-    ];
-
-    for (const value of invalid) {
+      { ...kManifest, kinds: undefined },
+      { ...kManifest, editors: [{ ...kEditor, kinds: "voxelmap" }] },
+      { ...kManifest, kinds: [{ kind: "voxelmap", label: "Voxel map" }] },
+      { ...kManifest, kinds: [{ ...kKind, icon: { tone: "green" } }] }
+    ]) {
       assert.throws(
-        () => ProjectManifest.parse(value),
+        () => ProjectManifest.parse(invalid),
         (error) => error instanceof TypeError &&
           error.message.startsWith(`"${PROJECT_MANIFEST_FILE}" is invalid:`)
       );
     }
+  });
+
+  test("loads the manifest beside the page, naming the one a server does not answer", async(t) => {
+    const fetched = t.mock.method(globalThis, "fetch", async() => Response.json(kManifest));
+
+    assert.deepEqual({ ...await ProjectManifest.fetch("http://studio.test/p/castle/") }, kManifest);
+    assert.equal(
+      String(fetched.mock.calls[0].arguments[0]),
+      "http://studio.test/p/castle/project-manifest.json"
+    );
+
+    fetched.mock.mockImplementation(async() => new Response(null, { status: 503 }));
+    await assert.rejects(
+      ProjectManifest.fetch("http://studio.test/"),
+      /Unable to load "\/project-manifest\.json" \(503\)/
+    );
   });
 });

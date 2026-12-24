@@ -1,6 +1,4 @@
 // Import Node.js Dependencies
-import { randomBytes } from "node:crypto";
-import http from "node:http";
 import {
   describe,
   test
@@ -8,188 +6,105 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { ACCOUNTS_URL_PATH } from "@jolly-pixel/accounts";
 import {
   CATALOG_VIEW_ROOM,
   CatalogClient
 } from "@jolly-pixel/asset-server/client";
-import { WEBSOCKET_PROTOCOL } from "@jolly-pixel/network";
-import {
-  Client,
-  connectWebSocket
-} from "@jolly-pixel/network/client";
-import { Window } from "happy-dom";
+import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
-  createShareLink,
-  guestSocket
-} from "../../helpers/shares.ts";
-import { serveBackend } from "../../helpers/serverBackend.ts";
-import { browser } from "#src/testing.ts";
-import { auditPageSchema } from "#src/audit/api.ts";
+  AUDIT_URL_PATH,
+  auditPageSchema
+} from "#src/audit/api.ts";
+import { GOLEM_TOKENS_URL_PATH } from "#src/golem/api.ts";
 import {
-  GOLEM_TOKENS_URL_PATH,
-  createdAgentTokenReplySchema
-} from "#src/golem/api.ts";
+  SHARES_URL_PATH,
+  createdShareReplySchema
+} from "#src/shares/api.ts";
+import {
+  requestUpgrade,
+  sendJson
+} from "../../helpers/requests.ts";
+import { serveBackend } from "../../helpers/serverBackend.ts";
+import { StudioClients } from "../../helpers/StudioClients.ts";
 
 // CONSTANTS
-const kPassword = "p".repeat(43);
 const kTimeoutMs = 5_000;
 
 describe("ServerBackend", () => {
   test("a share link's guest reads only the closure of its asset", async() => {
     await using backend = await serveBackend();
-    const owner = browser(new URL(`.${ACCOUNTS_URL_PATH}`, backend.url));
-    await owner.client.register("Alice", kPassword);
-    const link = await createShareLink(owner, backend.url, "map-overworld");
+    using clients = new StudioClients(backend);
+    const created = await sendJson(
+      await backend.signedIn(),
+      new URL(SHARES_URL_PATH, backend.url),
+      { assetId: "map-overworld", lifetime: "1d" }
+    );
+    const { link } = createdShareReplySchema.parse(await created.json());
 
-    const guestPage = new Window({
-      url: backend.url.href
+    const catalog = await CatalogClient.connect(clients.holder(link.token), {
+      room: CATALOG_VIEW_ROOM,
+      timeoutMs: kTimeoutMs
     });
-    const guest = new Client({
-      reconnect: false,
-      socket: () => guestSocket(guestPage, backend.socketUrl, link.token)
-    });
-    try {
-      const catalog = await CatalogClient.connect(guest, {
-        room: CATALOG_VIEW_ROOM,
-        timeoutMs: kTimeoutMs
-      });
 
-      assert.deepEqual(
-        [...catalog.records()].map((record) => record.id).sort(),
-        ["blockset-overworld", "map-overworld"]
-      );
-    }
-    finally {
-      guest.destroy();
-      await guestPage.happyDOM.close();
-    }
+    assert.deepEqual(
+      [...catalog.records()].map((record) => record.id).sort(),
+      ["blockset-overworld", "map-overworld"]
+    );
   });
 
   test("an agent token edits as its owner's golem until it is revoked", async() => {
     await using backend = await serveBackend();
-    const [alice, bob] = [backend.browser(), backend.browser()];
-    await alice.client.register("Alice", kPassword);
-    await bob.client.register("Bob", kPassword);
-    const tokensUrl = new URL(`.${GOLEM_TOKENS_URL_PATH}`, backend.url);
-    const { token, value } = createdAgentTokenReplySchema.parse(
-      await (await bob.fetch(tokensUrl, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json"
-        },
-        body: JSON.stringify({ name: "Builder" })
-      })).json()
-    );
+    using clients = new StudioClients(backend);
+    const alice = await backend.signedIn("Alice");
+    const bob = await backend.signedIn("Bob");
+    const { token, value } = await clients.token(bob, "Builder");
+    const agent = clients.holder(value);
 
-    const agent = new Client({
-      reconnect: {
-        delays: [10]
-      },
-      socket: () => connectWebSocket({
-        url: backend.socketUrl,
-        credential: value
-      })
+    const catalog = await CatalogClient.connect(agent, { timeoutMs: kTimeoutMs });
+    await catalog.rename("map-overworld", "maps/renamed.voxelmap");
+
+    const audit = await alice.fetch(new URL(`${AUDIT_URL_PATH}?category=structure`, backend.url));
+    assert.deepEqual(auditPageSchema.parse(await audit.json()).rows[0].actor, {
+      key: `user:agent:${token.id}`,
+      id: `agent:${token.id}`,
+      name: "Builder (Bob)",
+      kind: "agent"
     });
-    try {
-      const catalog = await CatalogClient.connect(agent, {
-        timeoutMs: kTimeoutMs
-      });
-      await catalog.rename("map-overworld", "maps/renamed.voxelmap");
 
-      const audit = auditPageSchema.parse(
-        await (await alice.fetch(
-          new URL("./api/audit/?category=structure", backend.url)
-        )).json()
-      );
-      assert.deepEqual(audit.rows[0].actor, {
-        key: `user:agent:${token.id}`,
-        id: `agent:${token.id}`,
-        name: "Builder (Bob)",
-        kind: "agent"
-      });
+    const refused = Promise.withResolvers<void>();
+    agent.on("unauthorized", () => refused.resolve());
+    await bob.fetch(new URL(GOLEM_TOKENS_URL_PATH + token.id, backend.url), { method: "DELETE" });
+    await refused.promise;
+  });
 
-      const refused = Promise.withResolvers<void>();
-      agent.on("unauthorized", () => refused.resolve());
-      await bob.fetch(new URL(token.id, tokensUrl), {
-        method: "DELETE"
-      });
-      await refused.promise;
-    }
-    finally {
-      agent.destroy();
+  test("compresses its sockets with permessage-deflate only when asked", async() => {
+    for (const [compression, extensions] of [
+      [undefined, /^$/],
+      [true, /^permessage-deflate/]
+    ] as const) {
+      await using backend = await serveBackend({ compression });
+      const response = await requestUpgrade(new URL(DEFAULT_WEBSOCKET_PATH, backend.url));
+      response.socket.destroy();
+
+      assert.equal(response.statusCode, 101);
+      assert.match(response.headers["sec-websocket-extensions"] ?? "", extensions);
     }
   });
 
-  test("leaves its sockets uncompressed by default", async() => {
+  test("refuses an upgrade from another browser origin and accepts its own or none", async() => {
     await using backend = await serveBackend();
 
-    assert.equal(await negotiatedExtensions(backend.socketUrl), "");
-  });
+    for (const [headers, upgraded] of [
+      [{ origin: "http://evil.example" }, false],
+      [{ origin: backend.url.origin }, true],
+      [{}, true]
+    ] as const) {
+      const response = await requestUpgrade(new URL(DEFAULT_WEBSOCKET_PATH, backend.url), headers);
+      response.socket.destroy();
 
-  test("compresses its sockets with permessage-deflate when asked", async() => {
-    await using backend = await serveBackend({
-      compression: true
-    });
-
-    assert.match(
-      await negotiatedExtensions(backend.socketUrl),
-      /^permessage-deflate/
-    );
-  });
-
-  test("refuses an upgrade from another browser origin and accepts one without origin", async() => {
-    await using backend = await serveBackend();
-
-    const foreign = await upgrade(backend.socketUrl, {
-      Origin: "http://evil.example"
-    });
-    const local = await upgrade(backend.socketUrl);
-
-    assert.notEqual(foreign.statusCode, 101);
-    assert.equal(local.statusCode, 101);
+      assert.equal(response.statusCode === 101, upgraded, JSON.stringify(headers));
+    }
   });
 });
-
-async function negotiatedExtensions(
-  socketUrl: string
-): Promise<string> {
-  const response = await upgrade(socketUrl);
-  if (response.statusCode !== 101) {
-    throw new Error(`Upgrade refused: ${response.statusCode}`);
-  }
-
-  return response.headers["sec-websocket-extensions"] ?? "";
-}
-
-function upgrade(
-  socketUrl: string,
-  headers: Record<string, string> = {}
-): Promise<http.IncomingMessage> {
-  const upgraded = Promise.withResolvers<http.IncomingMessage>();
-  const request = http.request(socketUrl.replace(/^ws:/, "http:"), {
-    headers: {
-      Connection: "Upgrade",
-      Upgrade: "websocket",
-      "Sec-WebSocket-Version": "13",
-      "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
-      "Sec-WebSocket-Protocol": WEBSOCKET_PROTOCOL,
-      "Sec-WebSocket-Extensions": "permessage-deflate",
-      ...headers
-    }
-  });
-  request.once("upgrade", (response, socket) => {
-    socket.destroy();
-    upgraded.resolve(response);
-  });
-  request.once("response", (response) => {
-    response.resume();
-    upgraded.resolve(response);
-  });
-  request.once("error", upgraded.reject);
-  request.end();
-
-  return upgraded.promise;
-}
